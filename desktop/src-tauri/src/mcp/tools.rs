@@ -674,7 +674,7 @@ pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -
                         limit: args.limit,
                     },
                 )?;
-                to_json(&res)
+                to_json(&serde_json::json!({ "compactContext": res.compact_context }))
             })
         }
         MEMORY_GRAPH_SAVE => {

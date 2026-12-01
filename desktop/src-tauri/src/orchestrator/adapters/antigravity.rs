@@ -24,6 +24,14 @@ pub(crate) fn build_command(
     build_command_with_resume(program, user_args, role, model, access, message, None)
 }
 
+fn build_stdin_content(role: &str, message: &str, resume_conversation: Option<&str>) -> String {
+    if resume_conversation.is_some_and(|id| !id.trim().is_empty()) {
+        message.to_string()
+    } else {
+        format!("{role}\n\n{message}")
+    }
+}
+
 pub(crate) fn build_command_with_resume(
     program: &Path,
     user_args: &[String],
@@ -97,9 +105,10 @@ pub(super) async fn run_turn(
         super::inject_vokia_cli_env(&mut command, session, cli_path);
     }
     // O agy exige o valor colado ("-p=") e, com stream-json, lê uma mensagem NDJSON por linha no stdin.
+    let content = build_stdin_content(role, message, resume_conversation);
     let prompt = format!(
         "{}\n",
-        serde_json::json!({"event": "user", "message": {"content": format!("{role}\n\n{message}")}})
+        serde_json::json!({"event": "user", "message": {"content": content}})
     );
     let mut activity = TurnActivity::default();
     let mut plan_state = crate::orchestrator::turn_plan::ClaudePlanState::default();

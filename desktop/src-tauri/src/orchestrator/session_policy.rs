@@ -1,6 +1,17 @@
 pub const FRESH_AFTER_STALLS: u32 = 2;
 pub const SESSION_RECOVERY_LIMIT: u32 = 2;
 pub const SESSION_ROTATE_MESSAGES: u32 = 30;
+pub const SESSION_ROTATE_INPUT_TOKENS: u64 = 180_000;
+
+pub fn should_rotate_session(
+    has_live_or_resumed: bool,
+    messages: u32,
+    last_input_tokens: u64,
+) -> bool {
+    has_live_or_resumed
+        && (messages >= SESSION_ROTATE_MESSAGES
+            || last_input_tokens >= SESSION_ROTATE_INPUT_TOKENS)
+}
 pub const SESSION_IDLE_LIMIT_SECS: u64 = 600;
 pub const SESSION_REAP_INTERVAL_SECS: u64 = 180;
 pub const SESSION_CLOSE_TIMEOUT_SECS: u64 = 3;

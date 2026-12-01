@@ -1170,11 +1170,26 @@ fn link_memory_graph_edges(
     }
 }
 
+const MEMORY_NODE_MAX_CHARS: usize = 320;
+
+fn compact_node_fact(raw: &str) -> String {
+    let normalized: String = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if normalized.chars().count() <= MEMORY_NODE_MAX_CHARS {
+        return normalized;
+    }
+    let clipped: String = normalized
+        .chars()
+        .take(MEMORY_NODE_MAX_CHARS.saturating_sub(1))
+        .collect();
+    format!("{clipped}…")
+}
+
 pub(crate) fn save_memory_graph_fact(
     db: &Db,
     args: MemoryGraphSaveArgs,
 ) -> Result<ProjectMemory, String> {
-    let fact = args.fact.trim();
+    let compacted_fact = compact_node_fact(&args.fact);
+    let fact = compacted_fact.as_str();
     if fact.is_empty() {
         return Err("O fato da memória não pode ser vazio.".to_string());
     }

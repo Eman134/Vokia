@@ -323,7 +323,10 @@ impl PlanContinuation {
         }
 
         // Gatilho 3: `finish_check` — critérios de aceite / verificação pendentes sem evidência.
-        if !input.pending_verification_items.is_empty() && !input.has_verification_evidence {
+        if input.executed_action_tool
+            && !input.pending_verification_items.is_empty()
+            && !input.has_verification_evidence
+        {
             // Nunca interrompe quando o agente fez uma pergunta real esperando o usuário.
             if !is_waiting_for_human(&input.reply_text) {
                 if self.finish_check_count >= MAX_FINISH_CHECK_NUDGES {

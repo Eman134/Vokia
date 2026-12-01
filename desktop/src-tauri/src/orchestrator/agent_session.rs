@@ -246,8 +246,11 @@ async fn run_step(
             &current_provider,
         );
         let provider_switched = previous_provider.is_some();
-        let rotating_session =
-            held.guard.live.is_some() && held.guard.messages >= SESSION_ROTATE_MESSAGES;
+        let rotating_session = super::session_policy::should_rotate_session(
+            held.guard.live.is_some() || stored_session.is_some(),
+            held.guard.messages,
+            0,
+        );
         let handoff_prompts = if provider_switched || rotating_session {
             let reason = handoff_reason_label(fallback_reason, provider_switched, rotating_session);
             Some(build_handoff_prompts(
