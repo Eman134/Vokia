@@ -5,6 +5,7 @@ const SET_SETTING_COMMAND = 'set_setting'
 const ERASE_ALL_DATA_COMMAND = 'erase_all_data'
 
 export const THEME_SETTING_KEY = 'theme'
+export const APP_LANGUAGE_SETTING_KEY = 'app_language'
 export const AVATAR_PROFILES_SETTING_KEY = 'avatar_profiles'
 export const USER_NAME_SETTING_KEY = 'user_name'
 export const USER_AVATAR_SETTING_KEY = 'user_avatar'

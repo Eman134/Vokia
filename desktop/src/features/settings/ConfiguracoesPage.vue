@@ -17,6 +17,8 @@ import { useProviders } from '../providers/useProviders'
 import SettingRow from './SettingRow.vue'
 import SettingsSection from './SettingsSection.vue'
 import WebSearchSettingsSection from './WebSearchSettingsSection.vue'
+import { APP_LANGUAGE_SETTING_KEY, fetchSettings, saveSetting } from './settingsApi'
+import { i18n, LANGUAGE_OPTIONS, resolveLocale, type AppLanguage } from '../../i18n'
 import {
   AGENTS_SECTION_TITLE,
   FALLBACK_SECTION_TITLE,
@@ -61,10 +63,24 @@ watch(
 )
 
 const installedCount = computed(() => providersStore.providers.filter((p) => p.installed).length)
+const appLanguage = ref<AppLanguage>('auto')
 
 onMounted(async () => {
   await providersStore.load().catch(() => {})
+  const all = await fetchSettings().catch(() => ({} as Record<string, string>))
+  const saved = all[APP_LANGUAGE_SETTING_KEY] as AppLanguage | undefined
+  if (saved) {
+    appLanguage.value = saved
+    i18n.global.locale.value = resolveLocale(saved)
+  }
 })
+
+async function onLanguageChange(event: Event): Promise<void> {
+  const next = (event.target as HTMLSelectElement).value as AppLanguage
+  appLanguage.value = next
+  i18n.global.locale.value = resolveLocale(next)
+  await saveSetting(APP_LANGUAGE_SETTING_KEY, next).catch(() => {})
+}
 
 function edit(): void {
   draft.begin()
@@ -157,6 +173,31 @@ async function save(): Promise<void> {
               <UiButton variant="primary" size="lg" :disabled="!draft.valid || draft.saving" @press="save">Salvar</UiButton>
             </div>
           </template>
+        </section>
+
+        <section
+          v-if="activeSection === GENERAL_SECTION_TITLE"
+          aria-label="Idioma"
+          :class="PROFILE_CLASSES"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-control font-semibold text-ink">Idioma</h3>
+              <p class="text-caption text-muted">
+                Define o idioma base do Vokia ou orienta os agentes a seguir o idioma do usuário.
+              </p>
+            </div>
+            <select
+              :value="appLanguage"
+              aria-label="Idioma do Vokia"
+              class="rounded-md border border-line bg-paper px-3 py-1.5 text-control text-ink outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent"
+              @change="onLanguageChange"
+            >
+              <option v-for="opt in LANGUAGE_OPTIONS" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
         </section>
 
         <section

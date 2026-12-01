@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
+import { i18n } from './i18n'
 import { useTheme } from './features/theme/useTheme'
 import { useAvatarProfiles } from './features/identities/useAvatarProfiles'
 import { useUserProfile } from './features/profile/useUserProfile'
@@ -11,7 +12,7 @@ async function bootstrap(): Promise<void> {
   await useTheme(pinia).load()
   await useAvatarProfiles(pinia).load()
   await useUserProfile(pinia).load()
-  createApp(App).use(pinia).mount('#app')
+  createApp(App).use(pinia).use(i18n).mount('#app')
 }
 
 void bootstrap()
