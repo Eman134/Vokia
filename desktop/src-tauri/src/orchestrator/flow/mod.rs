@@ -390,6 +390,10 @@ fn worktree_wait(
     if !should_use(&snapshot.settings.worktree_policy, &snapshot, Some(item_id)) {
         return Ok(None);
     }
+    let project = load_project(app, project_id)?;
+    if !Path::new(&project.path).ancestors().any(|p| p.join(".git").exists()) {
+        return Ok(None);
+    }
     let db_state = app.state::<DbState>();
     let Some(db) = db_state.db() else {
         return Ok(None);
@@ -1198,7 +1202,9 @@ async fn working_dir(
     let (Some(snapshot), Some(item)) = (snapshot, item_id) else {
         return Ok(project_dir.to_path_buf());
     };
-    if !should_use(&snapshot.settings.worktree_policy, snapshot, Some(item)) {
+    if !should_use(&snapshot.settings.worktree_policy, snapshot, Some(item))
+        || !worktree::is_git_repo(project_dir).await
+    {
         return Ok(project_dir.to_path_buf());
     }
     let project = load_project(app, project_id)?;

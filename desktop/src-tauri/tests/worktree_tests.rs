@@ -368,3 +368,22 @@ fn preparo_que_falha_desfaz_o_worktree_e_o_proximo_pedido_prepara_de_novo() {
     let worktree = ensure_with_setup(&sandbox, "card-1", SETUP_OK).expect("segunda tentativa prepara");
     assert!(worktree.path.join(SETUP_MARK).exists());
 }
+
+#[test]
+fn pasta_comum_sem_git_nao_e_repositorio_e_limpeza_nao_falha() {
+    let sandbox = Sandbox::new();
+
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let is_repo = rt.block_on(is_git_repo(&sandbox.project));
+    assert!(!is_repo, "pasta comum sem .git não deve ser tratada como repo git");
+
+    let cleanup = rt
+        .block_on(super::cleanup_done(&sandbox.project, &sandbox.worktrees, "T1"))
+        .expect("cleanup_done em pasta comum não deve falhar");
+    assert_eq!(cleanup, CleanupOutcome::Absent);
+
+    let swept = rt
+        .block_on(sweep_dead_worktrees(&sandbox.project, &sandbox.worktrees, &HashSet::new()))
+        .expect("sweep_dead_worktrees em pasta comum não deve falhar");
+    assert!(swept.is_empty());
+}

@@ -167,6 +167,19 @@ fn find_git() -> Result<PathBuf, WorktreeError> {
         .map_err(|_| WorktreeError::GitNotInstalled(GIT_MISSING_MESSAGE.to_string()))
 }
 
+pub async fn is_git_repo(dir: &Path) -> bool {
+    if !dir.is_dir() {
+        return false;
+    }
+    let Ok(git_path) = find_git() else {
+        return false;
+    };
+    matches!(
+        git(&git_path, dir, &["rev-parse", "--is-inside-work-tree"]).await,
+        Ok(output) if output == "true"
+    )
+}
+
 fn spawn_error(error: RunError) -> WorktreeError {
     match error {
         RunError::Spawn(error) => {
@@ -455,6 +468,9 @@ pub async fn cleanup_done_with_teardown(
     item_id: &str,
     teardown_command: Option<&str>,
 ) -> Result<(CleanupOutcome, Option<String>), WorktreeError> {
+    if !is_git_repo(project_dir).await {
+        return Ok((CleanupOutcome::Absent, None));
+    }
     let name = safe_name(item_id);
     let path = worktrees_root.join(&name);
     let branch = format!("{BRANCH_PREFIX}{name}");
@@ -495,7 +511,7 @@ pub async fn sweep_dead_worktrees(
     worktrees_root: &Path,
     active_item_ids: &HashSet<String>,
 ) -> Result<Vec<String>, WorktreeError> {
-    if !project_dir.is_dir() {
+    if !is_git_repo(project_dir).await {
         return Ok(Vec::new());
     }
     let git_path = find_git()?;
