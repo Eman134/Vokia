@@ -36,7 +36,6 @@ const PILL_CLASSES = 'flex min-h-8.5 min-w-0 flex-1 items-center rounded-full bg
 const FIELD_TEXT_CLASSES = 'py-1.5 pl-2 pr-3.5 font-sans text-label leading-5 [overflow-wrap:anywhere]'
 const FIELD_CLASSES = `relative block field-sizing-content max-h-28 min-h-8 w-full min-w-0 resize-none border-0 bg-transparent ${FIELD_TEXT_CLASSES} text-transparent caret-ink outline-none placeholder:text-muted selection:bg-accent/25 selection:text-transparent`
 const AT_ICON_SIZE = 12
-const RAISED_ICON_SIZE = 9
 const ICON_SIZE_CLASSES = 'size-4 shrink-0'
 const ATTACH_CLASSES = 'size-6.5 shrink-0 px-0! text-muted hover:text-ink'
 const SEND_CLASSES = 'size-9 shrink-0 rounded-full px-0!'
@@ -424,18 +423,14 @@ async function useChip(id: string): Promise<void> {
                 segment.text
               }}</span>
               <span v-else :data-mention="segment.agent" class="relative text-accent">
-                <span
-                  v-if="segment.text.startsWith(MENTION_TRIGGER)"
-                  class="absolute top-1/2 left-0 -translate-y-1/2"
-                  ><AgentPortrait :who="segment.agent" :size="AT_ICON_SIZE"
-                /></span>
-                <span v-else class="absolute bottom-full left-0"
-                  ><AgentPortrait :who="segment.agent" :size="RAISED_ICON_SIZE"
-                /></span>
-                <span :class="segment.text.startsWith(MENTION_TRIGGER) ? 'text-transparent' : ''">{{
-                  segment.text.startsWith(MENTION_TRIGGER) ? MENTION_TRIGGER : ''
-                }}</span
-                >{{ segment.text.startsWith(MENTION_TRIGGER) ? segment.text.slice(MENTION_TRIGGER.length) : segment.text }}
+                <template v-if="segment.text.startsWith(MENTION_TRIGGER)">
+                  <span class="absolute top-1/2 left-0 -translate-y-1/2"
+                    ><AgentPortrait :who="segment.agent" :size="AT_ICON_SIZE"
+                  /></span>
+                  <span class="text-transparent">{{ MENTION_TRIGGER }}</span
+                  >{{ segment.text.slice(MENTION_TRIGGER.length) }}
+                </template>
+                <template v-else>{{ segment.text }}</template>
               </span>
             </template>
           </div>

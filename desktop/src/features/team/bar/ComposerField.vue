@@ -42,10 +42,9 @@ const emit = defineEmits<{
   'menu-open': [open: boolean]
 }>()
 
-// O ícone não pode ocupar largura no espelho, senão o texto desalinha do campo: sobre o @ ele cabe no
-// lugar do caractere; sem @, fica acima da primeira letra.
+// O ícone não pode ocupar largura no espelho, senão o texto desalinha do campo: só aparece sobre o @,
+// onde cabe no lugar do caractere.
 const AT_ICON_SIZE = 12
-const RAISED_ICON_SIZE = 9
 
 // Deve casar com o pl-2 do campo e do espelho, para o menu cair sobre o @.
 const FIELD_PADDING_X = 8
@@ -335,18 +334,14 @@ defineExpose({ isFocused, selectRecipient })
             segment.text
           }}</span>
           <span v-else :data-mention="segment.agent" class="relative text-accent">
-            <span
-              v-if="segment.text.startsWith(MENTION_TRIGGER)"
-              class="absolute top-1/2 left-0 -translate-y-1/2"
-              ><AgentPortrait :who="segment.agent" :size="AT_ICON_SIZE"
-            /></span>
-            <span v-else class="absolute bottom-full left-0"
-              ><AgentPortrait :who="segment.agent" :size="RAISED_ICON_SIZE"
-            /></span>
-            <span :class="segment.text.startsWith(MENTION_TRIGGER) ? 'text-transparent' : ''">{{
-              segment.text.startsWith(MENTION_TRIGGER) ? MENTION_TRIGGER : ''
-            }}</span
-            >{{ segment.text.startsWith(MENTION_TRIGGER) ? segment.text.slice(MENTION_TRIGGER.length) : segment.text }}
+            <template v-if="segment.text.startsWith(MENTION_TRIGGER)">
+              <span class="absolute top-1/2 left-0 -translate-y-1/2"
+                ><AgentPortrait :who="segment.agent" :size="AT_ICON_SIZE"
+              /></span>
+              <span class="text-transparent">{{ MENTION_TRIGGER }}</span
+              >{{ segment.text.slice(MENTION_TRIGGER.length) }}
+            </template>
+            <template v-else>{{ segment.text }}</template>
           </span>
         </template>
         <span v-if="queueHint" class="text-muted">{{ queueHint }}</span>
