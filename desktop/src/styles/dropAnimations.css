@@ -1,0 +1,211 @@
+[data-drop-animated='true'] [data-drop-part] {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+[data-drop-animated='true'] [data-drop-part='eyes'] {
+  transform-origin: center center;
+}
+
+/* Base / Feliz / Curioso / Focado: respiração sutil + piscar */
+[data-drop-animated='true'][data-drop-emotion='base'] [data-drop-part='body'],
+[data-drop-animated='true'][data-drop-emotion='base'] [data-drop-part='shine'],
+[data-drop-animated='true'][data-drop-emotion='base'] [data-drop-part='face'],
+[data-drop-animated='true'][data-drop-emotion='base'] [data-drop-part='extra'],
+[data-drop-animated='true'][data-drop-emotion='feliz'] [data-drop-part='body'],
+[data-drop-animated='true'][data-drop-emotion='feliz'] [data-drop-part='shine'],
+[data-drop-animated='true'][data-drop-emotion='feliz'] [data-drop-part='face'],
+[data-drop-animated='true'][data-drop-emotion='feliz'] [data-drop-part='extra'],
+[data-drop-animated='true'][data-drop-emotion='curioso'] [data-drop-part='body'],
+[data-drop-animated='true'][data-drop-emotion='curioso'] [data-drop-part='shine'],
+[data-drop-animated='true'][data-drop-emotion='curioso'] [data-drop-part='face'],
+[data-drop-animated='true'][data-drop-emotion='curioso'] [data-drop-part='extra'],
+[data-drop-animated='true'][data-drop-emotion='focado'] [data-drop-part='body'],
+[data-drop-animated='true'][data-drop-emotion='focado'] [data-drop-part='shine'],
+[data-drop-animated='true'][data-drop-emotion='focado'] [data-drop-part='face'],
+[data-drop-animated='true'][data-drop-emotion='focado'] [data-drop-part='extra'] {
+  animation: drop-breathe 3.6s ease-in-out infinite;
+}
+
+[data-drop-animated='true'][data-drop-emotion='base'] [data-drop-part='eyes'],
+[data-drop-animated='true'][data-drop-emotion='feliz'] [data-drop-part='eyes'],
+[data-drop-animated='true'][data-drop-emotion='curioso'] [data-drop-part='eyes'],
+[data-drop-animated='true'][data-drop-emotion='focado'] [data-drop-part='eyes'] {
+  animation: drop-blink 4.6s ease-in-out infinite;
+}
+
+/* Pensando: balanço concentrado + brilho pulsante */
+[data-drop-animated='true'][data-drop-emotion='pensando'] [data-drop-part='body'],
+[data-drop-animated='true'][data-drop-emotion='pensando'] [data-drop-part='face'],
+[data-drop-animated='true'][data-drop-emotion='pensando'] [data-drop-part='extra'] {
+  animation: drop-think-sway 2.2s ease-in-out infinite;
+}
+
+[data-drop-animated='true'][data-drop-emotion='pensando'] [data-drop-part='shine'] {
+  animation: drop-think-shine 1.6s ease-in-out infinite;
+}
+
+/* Atento: quique suave */
+[data-drop-animated='true'][data-drop-emotion='atento'] [data-drop-part='body'],
+[data-drop-animated='true'][data-drop-emotion='atento'] [data-drop-part='shine'],
+[data-drop-animated='true'][data-drop-emotion='atento'] [data-drop-part='face'],
+[data-drop-animated='true'][data-drop-emotion='atento'] [data-drop-part='extra'] {
+  animation: drop-attentive-bounce 1.5s ease-in-out infinite;
+}
+
+[data-drop-animated='true'][data-drop-emotion='atento'] [data-drop-part='shadow'] {
+  animation: drop-shadow-pulse 1.5s ease-in-out infinite;
+}
+
+/* Sonolento: respiração lenta */
+[data-drop-animated='true'][data-drop-emotion='sonolento'] [data-drop-part='body'],
+[data-drop-animated='true'][data-drop-emotion='sonolento'] [data-drop-part='shine'],
+[data-drop-animated='true'][data-drop-emotion='sonolento'] [data-drop-part='face'],
+[data-drop-animated='true'][data-drop-emotion='sonolento'] [data-drop-part='extra'] {
+  animation: drop-sleepy-breathe 5.2s ease-in-out infinite;
+}
+
+/* Preocupado: tremor curto não-infinito */
+[data-drop-animated='true'][data-drop-emotion='preocupado'] [data-drop-part='body'],
+[data-drop-animated='true'][data-drop-emotion='preocupado'] [data-drop-part='shine'],
+[data-drop-animated='true'][data-drop-emotion='preocupado'] [data-drop-part='face'],
+[data-drop-animated='true'][data-drop-emotion='preocupado'] [data-drop-part='extra'] {
+  animation: drop-worried-shake 0.35s ease-in-out 3;
+}
+
+/* Comemorando: pulo alegre */
+[data-drop-animated='true'][data-drop-emotion='comemorando'] [data-drop-part='body'],
+[data-drop-animated='true'][data-drop-emotion='comemorando'] [data-drop-part='shine'],
+[data-drop-animated='true'][data-drop-emotion='comemorando'] [data-drop-part='face'],
+[data-drop-animated='true'][data-drop-emotion='comemorando'] [data-drop-part='extra'] {
+  animation: drop-celebrate-jump 0.85s ease-in-out infinite;
+}
+
+[data-drop-animated='true'][data-drop-emotion='comemorando'] [data-drop-part='shadow'] {
+  animation: drop-shadow-jump 0.85s ease-in-out infinite;
+}
+
+@keyframes drop-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.025, 0.975);
+  }
+}
+
+@keyframes drop-blink {
+  0%,
+  44%,
+  50%,
+  100% {
+    transform: scaleY(1);
+  }
+  47% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes drop-think-sway {
+  0%,
+  100% {
+    transform: rotate(-2.5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(2.5deg) translateY(-1.2px);
+  }
+}
+
+@keyframes drop-think-shine {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: rotate(-2.5deg) translateY(0);
+  }
+  50% {
+    opacity: 0.9;
+    transform: rotate(2.5deg) translateY(-1.2px);
+  }
+}
+
+@keyframes drop-attentive-bounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  40% {
+    transform: translateY(-2.5px) scale(0.98, 1.03);
+  }
+  70% {
+    transform: translateY(0.5px) scale(1.02, 0.98);
+  }
+}
+
+@keyframes drop-shadow-pulse {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  40% {
+    transform: scaleX(0.88);
+    opacity: 0.75;
+  }
+}
+
+@keyframes drop-sleepy-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.04, 0.95);
+  }
+}
+
+@keyframes drop-worried-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-1.8px);
+  }
+  75% {
+    transform: translateX(1.8px);
+  }
+}
+
+@keyframes drop-celebrate-jump {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  45% {
+    transform: translateY(-4.5px) scale(0.96, 1.05);
+  }
+  80% {
+    transform: translateY(0.5px) scale(1.04, 0.95);
+  }
+}
+
+@keyframes drop-shadow-jump {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  45% {
+    transform: scaleX(0.76);
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-drop-animated='true'],
+  [data-drop-animated='true'] [data-drop-part] {
+    animation: none !important;
+    transition: none !important;
+  }
+}

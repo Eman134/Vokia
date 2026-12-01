@@ -6,6 +6,7 @@
 @import '@fontsource-variable/geist-mono/index.css';
 @import 'tailwindcss';
 @import './tokens.css';
+@import './dropAnimations.css';
 
 body {
   margin: 0;
