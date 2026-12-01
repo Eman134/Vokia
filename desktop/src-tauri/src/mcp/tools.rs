@@ -185,6 +185,8 @@ struct UpdateArgs {
     id: String,
     title: Option<String>,
     description: Option<String>,
+    #[serde(default)]
+    completed_stage_ids: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -377,11 +379,12 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             UPDATE_CARD,
-            "Edita o título ou a descrição de um card seu, ou do da conversa atual; descrição vazia não apaga a atual.",
+            "Edita título/descrição de um card, marca etapas concluídas (completed_stage_ids) e retorna a próxima etapa pendente e o agente responsável.",
             json!({
                 "id": { "type": "string" },
                 "title": { "type": "string", "maxLength": MAX_TITLE_CHARS },
                 "description": { "type": "string" },
+                "completed_stage_ids": { "type": "array", "items": { "type": "string" } },
             }),
             &["id"],
         ),
@@ -1005,21 +1008,63 @@ fn update_card(app: &AppHandle, binding: &Binding, args: UpdateArgs) -> ToolText
         .description
         .as_deref()
         .is_some_and(|description| !description.trim().is_empty());
-    if args.title.is_none() && !has_description {
+    let has_stages = !args.completed_stage_ids.is_empty();
+    if args.title.is_none() && !has_description && !has_stages {
         return Err(UPDATE_WITHOUT_FIELDS.to_string());
     }
     if let Some(title) = &args.title {
         ensure_title_length(title)?;
     }
-    apply(
-        app,
-        binding,
-        CardOperation::Update {
-            id: args.id,
-            title: args.title,
-            description: args.description,
-        },
-    )
+
+    let mut card_reply = None;
+    if args.title.is_some() || has_description {
+        card_reply = Some(apply(
+            app,
+            binding,
+            CardOperation::Update {
+                id: args.id.clone(),
+                title: args.title,
+                description: args.description,
+            },
+        )?);
+    }
+
+    if !has_stages {
+        return Ok(card_reply.unwrap_or_default());
+    }
+
+    let state = app.state::<crate::db::DbState>();
+    let db = state.require().map_err(|e| e.to_string())?;
+    for stage_id in &args.completed_stage_ids {
+        let trimmed = stage_id.trim();
+        if !trimmed.is_empty() {
+            let _ = db.set_task_stage_state(binding.project_id, trimmed, "concluida");
+        }
+    }
+
+    let orch = db.orchestration().map_err(|e| e.to_string())?;
+    let next_stage = orch
+        .task_stages
+        .iter()
+        .find(|s| {
+            s.project_id == binding.project_id
+                && s.item_id.starts_with(&format!("{}.", args.id))
+                && s.state != "concluida"
+        })
+        .map(|s| {
+            json!({
+                "stageId": s.item_id,
+                "agent": s.agent,
+                "layerId": s.layer_id,
+                "state": s.state,
+            })
+        });
+
+    to_json(&json!({
+        "itemId": args.id,
+        "completedStages": args.completed_stage_ids,
+        "nextStage": next_stage,
+    }))
 }
 
 #[derive(Deserialize)]
