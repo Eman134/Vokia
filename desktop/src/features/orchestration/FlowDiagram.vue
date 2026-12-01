@@ -1128,7 +1128,7 @@ onUnmounted(() => {
           :width="PORTRAIT_SIZE"
           :height="PORTRAIT_SIZE"
         >
-          <AgentPortrait :who="node.agent" :size="PORTRAIT_SIZE" />
+          <AgentPortrait :who="node.agent" :size="PORTRAIT_SIZE" live animated />
         </foreignObject>
         <text :x="nodeLeft(node.x) + TEXT_X_OFFSET" :y="nodeTop(node.y) + NAME_DY" class="fill-ink text-control font-semibold">
           {{ roster.nameOf(node.agent) }}

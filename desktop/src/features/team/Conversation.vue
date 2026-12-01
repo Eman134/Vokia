@@ -353,6 +353,8 @@ watch(
           v-if="feed.screen.kind === 'agent' || feed.screen.kind === 'copy'"
           :who="feed.screen.kind === 'copy' ? feed.screen.baseAgent : feed.screen.agent"
           :size="PORTRAIT_SIZES.chat"
+          live
+          animated
         />
         <div class="flex min-w-0 items-baseline gap-2">
           <span class="truncate text-lead text-ink" data-testid="conversation-screen">{{ screenLabel }}</span>
@@ -569,7 +571,7 @@ watch(
           data-testid="activity-live-block"
         >
           <span class="relative mt-0.5 flex shrink-0" aria-hidden="true">
-            <AgentPortrait :who="run.entry.agent.id" :size="PORTRAIT_SIZES.chat" />
+            <AgentPortrait :who="run.entry.agent.id" :size="PORTRAIT_SIZES.chat" live animated />
             <span :class="STATUS_DOT_CLASSES" />
           </span>
           <AgentThinking
@@ -587,7 +589,7 @@ watch(
         >
           <div :class="STATUS_PORTRAITS_CLASSES" aria-hidden="true">
             <span v-for="entry in group.entries" :key="entry.agent.id" class="relative flex shrink-0">
-              <AgentPortrait :who="entry.agent.id" :size="PORTRAIT_SIZES.chat" />
+              <AgentPortrait :who="entry.agent.id" :size="PORTRAIT_SIZES.chat" live animated />
               <span :class="STATUS_DOT_CLASSES" />
             </span>
           </div>

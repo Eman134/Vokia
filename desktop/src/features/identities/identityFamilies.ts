@@ -78,7 +78,7 @@ export const IDENTITY_FAMILIES: IdentityFamily[] = [
   },
   {
     id: 'cristais',
-    label: 'Cristais',
+    label: 'Gotas cristal',
     concepts: [
       {
         id: 'quarzo',

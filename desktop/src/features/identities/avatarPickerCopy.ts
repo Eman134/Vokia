@@ -8,12 +8,17 @@ export const PROFILE_EXPRESSION_LABEL = 'Expressão'
 export const SAVE_PROFILE_LABEL = 'Salvar perfil'
 export const CANCEL_PROFILE_LABEL = 'Cancelar'
 export const PROFILE_PREVIEW_LABEL = 'Prévia do perfil'
+export const PROFILE_PREVIEW_EMOTIONS_LABEL = 'Testar emoção na prévia'
 
 export const EXPRESSION_LABELS: Record<AvatarExpression, string> = {
   feliz: 'Feliz',
   curioso: 'Curioso',
   focado: 'Focado',
   sonolento: 'Sonolento',
+  pensando: 'Pensando',
+  atento: 'Atento',
+  preocupado: 'Preocupado',
+  comemorando: 'Comemorando',
 }
 
 export const PROFILE_NAME_INVALID = 'Nome inválido: use de 2 a 20 caracteres, com ao menos 2 letras ou dígitos.'

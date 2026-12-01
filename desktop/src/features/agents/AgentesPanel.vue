@@ -389,7 +389,7 @@ async function removeSelected(): Promise<void> {
         <div class="flex flex-col items-center gap-3 pb-1">
           <div class="relative">
             <UiSketchBox :class="FRAME_CLASSES" :seed="hashSeed(selected.id)" bold>
-              <AgentPortrait :who="selected.id" :size="FICHA_PORTRAIT_SIZE" />
+              <AgentPortrait :who="selected.id" :size="FICHA_PORTRAIT_SIZE" live animated />
             </UiSketchBox>
             <button
               v-if="!selected.builtin"

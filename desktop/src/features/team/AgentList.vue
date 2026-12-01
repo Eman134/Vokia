@@ -424,7 +424,7 @@ function closeChannelDialog(): void {
               @click="feed.showScreen({ kind: 'agent', agent: agent.id })"
             >
               <span class="relative flex shrink-0" aria-hidden="true">
-                <AgentPortrait :who="agent.id" :size="PORTRAIT_SIZES.stack" />
+                <AgentPortrait :who="agent.id" :size="PORTRAIT_SIZES.stack" live animated />
                 <UiHandLine v-if="isShown(agent.id)" variant="circle" draw :class="PORTRAIT_CIRCLE_CLASSES" />
               </span>
               <span class="flex min-w-0 flex-1 flex-col">

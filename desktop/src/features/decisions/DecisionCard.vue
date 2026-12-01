@@ -116,7 +116,7 @@ function dismissChoice(): void {
   >
     <p class="text-tiny text-muted">{{ KIND_LABELS[card.kind] }}</p>
     <p class="flex items-start gap-1.5 wrap-break-word text-label font-semibold text-ink">
-      <AgentPortrait :who="card.agent" :size="PORTRAIT_SIZES.stack" class="mt-0.5 shrink-0" />
+      <AgentPortrait :who="card.agent" :size="PORTRAIT_SIZES.stack" emotion="atento" animated class="mt-0.5 shrink-0" />
       <span class="min-w-0">{{ name }} · {{ card.title }}</span>
     </p>
     <div
