@@ -117,6 +117,26 @@ impl Db {
         Ok(())
     }
 
+    pub fn list_expired_sent_attachments(&self, max_age_ms: i64) -> Result<Vec<(i64, String)>, DbError> {
+        let conn = self.conn()?;
+        let mut statement = conn.prepare(&format!(
+            "SELECT project_id, id FROM attachments WHERE sent_at IS NOT NULL AND sent_at < ({NOW_MS_SQL} - ?1)"
+        ))?;
+        let rows = statement.query_map([max_age_ms], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn delete_expired_sent_attachments(&self, max_age_ms: i64) -> Result<(), DbError> {
+        let conn = self.conn()?;
+        conn.execute(
+            &format!(
+                "DELETE FROM attachments WHERE sent_at IS NOT NULL AND sent_at < ({NOW_MS_SQL} - ?1)"
+            ),
+            [max_age_ms],
+        )?;
+        Ok(())
+    }
+
     pub fn delete_project_attachments(&self, project_id: i64) -> Result<(), DbError> {
         let conn = self.conn()?;
         conn.execute(

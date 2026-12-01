@@ -222,8 +222,8 @@ pub(crate) async fn clear_conversation_exec(
             Some(review_snapshot),
         );
     }
+    attachments::purge_sent_files(app, db, args.project_id);
     if is_all {
-        attachments::purge_sent_files(app, db, args.project_id);
         orchestrator::forget_project(&app_state, args.project_id);
     }
     Ok(())

@@ -14,6 +14,7 @@ static ITEM_LOCKS: LazyLock<StdMutex<HashMap<PathBuf, Arc<AsyncMutex<()>>>>> =
 static PORT_ALLOCATIONS: LazyLock<StdMutex<HashMap<PathBuf, u16>>> =
     LazyLock::new(|| StdMutex::new(HashMap::new()));
 
+const TEMP_DIR: &str = "temp";
 const WORKTREES_DIR: &str = "worktrees";
 const BRANCH_PREFIX: &str = "vokia/";
 const SETUP_TIMEOUT: Duration = Duration::from_secs(300);
@@ -250,7 +251,7 @@ async fn run_teardown(path: &Path, command: &str, envs: &[(String, String)]) -> 
 
 // Pasta onde ficam os worktrees de um projeto; o agente trabalha e lista dentro dela.
 pub(crate) fn project_worktrees_dir(data_dir: &Path, project_id: i64) -> PathBuf {
-    data_dir.join(WORKTREES_DIR).join(project_id.to_string())
+    data_dir.join(TEMP_DIR).join(WORKTREES_DIR).join(project_id.to_string())
 }
 
 pub async fn create(

@@ -11,6 +11,7 @@ use crate::mcp::random_hex;
 
 pub use error::AttachmentError;
 
+pub const TEMP_DIR: &str = "temp";
 pub const ATTACHMENTS_DIR: &str = "attachments";
 pub const ATTACHMENT_MAX_BYTES: u64 = 20_971_520;
 pub const ATTACHMENTS_PER_MESSAGE: usize = 10;
@@ -169,8 +170,22 @@ pub fn purge_sent(db: &Db, data_dir: &Path, project_id: i64) -> Result<(), Attac
     Ok(db.delete_sent_attachments(project_id)?)
 }
 
+/// Remove anexos já enviados mais antigos que `max_age_days` para evitar acúmulo em disco.
+pub fn compact_old_attachments(db: &Db, data_dir: &Path, max_age_days: u64) -> Result<usize, AttachmentError> {
+    let max_age_ms = (max_age_days as i64).saturating_mul(86_400_000);
+    let expired = db.list_expired_sent_attachments(max_age_ms)?;
+    let count = expired.len();
+    for (project_id, id) in expired {
+        remove_dir(&project_path(data_dir, project_id).join(id))?;
+    }
+    if count > 0 {
+        db.delete_expired_sent_attachments(max_age_ms)?;
+    }
+    Ok(count)
+}
+
 fn project_path(data_dir: &Path, project_id: i64) -> PathBuf {
-    data_dir.join(ATTACHMENTS_DIR).join(project_id.to_string())
+    data_dir.join(TEMP_DIR).join(ATTACHMENTS_DIR).join(project_id.to_string())
 }
 
 fn ensure_fits(name: &str, size: u64) -> Result<(), AttachmentError> {
@@ -300,7 +315,7 @@ fn format_size(bytes: u64) -> String {
 }
 
 pub fn read_image_data_url(data_dir: &Path, path: &Path) -> Result<String, AttachmentError> {
-    let attachments_dir = data_dir.join(ATTACHMENTS_DIR);
+    let attachments_dir = data_dir.join(TEMP_DIR).join(ATTACHMENTS_DIR);
     let attachments_root = fs::canonicalize(&attachments_dir)
         .map_err(|_| AttachmentError::OutsideAttachmentsDir(path.display().to_string()))?;
     let target = fs::canonicalize(path)
@@ -385,7 +400,7 @@ mod tests {
     #[test]
     fn read_image_data_url_accepts_valid_attachment_image() {
         let root = temp_dir("valid");
-        let att_dir = root.join(ATTACHMENTS_DIR).join("1").join("abc123");
+        let att_dir = root.join(TEMP_DIR).join(ATTACHMENTS_DIR).join("1").join("abc123");
         fs::create_dir_all(&att_dir).unwrap();
         let img = att_dir.join("foto.png");
         fs::write(&img, b"\x89PNG\r\n").unwrap();
@@ -399,7 +414,7 @@ mod tests {
     #[test]
     fn read_image_data_url_rejects_outside_attachments_dir() {
         let root = temp_dir("outside");
-        fs::create_dir_all(root.join(ATTACHMENTS_DIR)).unwrap();
+        fs::create_dir_all(root.join(TEMP_DIR).join(ATTACHMENTS_DIR)).unwrap();
         let outside = root.join("secret.png");
         fs::write(&outside, b"\x89PNG").unwrap();
 
@@ -412,7 +427,7 @@ mod tests {
     #[test]
     fn read_image_data_url_rejects_non_image_extension() {
         let root = temp_dir("ext");
-        let att_dir = root.join(ATTACHMENTS_DIR).join("1").join("abc123");
+        let att_dir = root.join(TEMP_DIR).join(ATTACHMENTS_DIR).join("1").join("abc123");
         fs::create_dir_all(&att_dir).unwrap();
         let pdf = att_dir.join("doc.pdf");
         fs::write(&pdf, b"%PDF-1.4").unwrap();

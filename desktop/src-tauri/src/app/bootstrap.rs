@@ -83,6 +83,7 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     // Um anexo nunca enviado é sobra de rascunho; falha na limpeza não pode impedir o app de abrir.
     if let Some(db) = app.state::<DbState>().db() {
         let _ = attachments::purge_unsent(db, &data_dir);
+        let _ = attachments::compact_old_attachments(db, &data_dir, 7);
     }
     mcp::clear_stale_configs(&data_dir);
     app.manage(mcp::McpState::start(app.handle().clone()));
