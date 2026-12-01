@@ -29,7 +29,7 @@ const instructionsCount = computed(() => `${props.config.instructions.length} / 
   <section class="flex min-w-0 flex-col gap-4 rounded-md border border-line bg-surface p-4.5">
     <header class="flex items-center justify-between gap-3">
       <div class="flex min-w-0 items-center gap-2.5">
-        <AgentPortrait :who="agent" :size="PORTRAIT_SIZE" />
+        <AgentPortrait :who="agent" :size="PORTRAIT_SIZE" live animated />
         <div class="flex min-w-0 flex-col">
           <h3 class="truncate text-control font-bold text-ink">{{ roster.nameOf(agent) }}</h3>
           <span v-if="isLeader" class="text-small text-muted">{{ VIEW_COPY.leaderBadge }}</span>

@@ -75,7 +75,7 @@ function runStepLabel(run: AgentRun): string | undefined {
           <span class="size-1.5 rounded-full" :class="presence(agent, activity.runsOf(agent)).dot" />
         </span>
         <div class="flex min-w-0 items-center gap-2">
-          <AgentPortrait :who="agent" :size="PORTRAIT_SIZE" />
+          <AgentPortrait :who="agent" :size="PORTRAIT_SIZE" live animated />
           <span class="min-w-0 flex-1 truncate text-control font-semibold text-ink">{{ roster.nameOf(agent) }}</span>
           <UiBadge :status="badgeOf(agent, activity.runsOf(agent))" :label="presence(agent, activity.runsOf(agent)).label" />
         </div>
