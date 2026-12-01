@@ -11,7 +11,14 @@ import {
   profileSaveFailed,
   profilesDiscarded,
 } from './avatarPickerCopy'
-import { AVATAR_PROFILES, isRenderable, type AvatarExpression, type AvatarProfile, type AvatarShapeId } from './avatarProfiles'
+import {
+  AVATAR_PROFILES,
+  isRenderable,
+  normalizeShapeId,
+  type AvatarExpression,
+  type AvatarProfile,
+  type AvatarShapeId,
+} from './avatarProfiles'
 
 const STORAGE_VERSION = 1
 const PROFILE_NAME_MIN_CHARS = 2
@@ -40,7 +47,10 @@ function isValidStored(entry: unknown, takenIds: Set<string>): entry is AvatarPr
   if (typeof entry !== 'object' || entry === null) return false
   const { id, nome, forma, cor, expressao } = entry as Record<string, unknown>
   if (![id, nome, forma, cor, expressao].every((field) => typeof field === 'string')) return false
+  const normalizedShape = normalizeShapeId(forma as string)
+  if (normalizedShape === undefined) return false
   const profile = entry as AvatarProfile
+  profile.forma = normalizedShape
   if (!isNameLengthValid(profile.nome) || profile.id !== slugifyProfileName(profile.nome)) return false
   if (profile.id.length < PROFILE_NAME_MIN_CHARS || takenIds.has(profile.id) || !isRenderable(profile)) return false
   takenIds.add(profile.id)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiField from '../../ui/UiField.vue'
 import UiNotice from '../../ui/UiNotice.vue'
@@ -12,18 +12,29 @@ import {
   PROFILE_COLOR_LABEL,
   PROFILE_EXPRESSION_LABEL,
   PROFILE_NAME_LABEL,
+  PROFILE_PREVIEW_EMOTIONS_LABEL,
   PROFILE_PREVIEW_LABEL,
   PROFILE_SHAPE_LABEL,
   SAVE_PROFILE_LABEL,
 } from './avatarPickerCopy'
-import { AVATAR_COLORS, AVATAR_SHAPES, renderAvatarArt, type AvatarExpression, type AvatarShapeId } from './avatarProfiles'
+import {
+  AVATAR_COLORS,
+  AVATAR_SHAPES,
+  BASE_AVATAR_EXPRESSIONS,
+  renderAvatarArt,
+  type AvatarExpression,
+  type AvatarShapeId,
+  type BaseAvatarExpression,
+} from './avatarProfiles'
 import { AvatarProfileError, useAvatarProfiles } from './useAvatarProfiles'
 
 const AVATAR_SIZE = 40
 const PREVIEW_SIZE = 56
 const PREVIEW_PROFILE_ID = 'previa'
 const DEFAULT_SHAPE: AvatarShapeId = 'gota'
-const DEFAULT_EXPRESSION: AvatarExpression = 'feliz'
+const DEFAULT_EXPRESSION: BaseAvatarExpression = 'feliz'
+const PREVIEW_EMOTION_TIMEOUT_MS = 3000
+const ALL_PREVIEW_EXPRESSIONS = Object.keys(EXPRESSION_LABELS) as AvatarExpression[]
 
 const props = withDefaults(defineProps<{ labelId: string; unavailable?: Readonly<Record<string, string>> }>(), {
   unavailable: () => ({}),
@@ -49,14 +60,41 @@ const creating = ref(false)
 const draftName = ref('')
 const draftShape = ref<AvatarShapeId>(DEFAULT_SHAPE)
 const draftColor = ref(AVATAR_COLORS[0].id)
-const draftExpression = ref<AvatarExpression>(DEFAULT_EXPRESSION)
+const draftExpression = ref<BaseAvatarExpression>(DEFAULT_EXPRESSION)
+const previewEmotion = ref<AvatarExpression | null>(null)
 const creatorError = ref<string | null>(null)
 const saving = ref(false)
+let previewTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearPreviewTimer(): void {
+  if (previewTimer !== null) {
+    clearTimeout(previewTimer)
+    previewTimer = null
+  }
+}
+
+onScopeDispose(clearPreviewTimer)
+
+function togglePreviewEmotion(expression: AvatarExpression): void {
+  clearPreviewTimer()
+  if (previewEmotion.value === expression) {
+    previewEmotion.value = null
+    return
+  }
+  previewEmotion.value = expression
+  previewTimer = setTimeout(() => {
+    previewEmotion.value = null
+    previewTimer = null
+  }, PREVIEW_EMOTION_TIMEOUT_MS)
+}
+
+const activePreviewExpression = computed(() => previewEmotion.value ?? draftExpression.value)
 
 const shapeOptions = AVATAR_SHAPES.map((shape) => ({ label: shape.label, value: shape.id }))
-const shapeExpressions = computed(
-  () => Object.keys(AVATAR_SHAPES.find((shape) => shape.id === draftShape.value)?.faces ?? {}) as AvatarExpression[],
-)
+const shapeExpressions = computed(() => {
+  const faces = AVATAR_SHAPES.find((shape) => shape.id === draftShape.value)?.faces ?? {}
+  return BASE_AVATAR_EXPRESSIONS.filter((expression) => faces[expression] !== undefined)
+})
 const expressionOptions = computed(() =>
   shapeExpressions.value.map((expression) => ({ label: EXPRESSION_LABELS[expression], value: expression })),
 )
@@ -66,12 +104,17 @@ const previewArt = computed(() =>
     nome: draftName.value,
     forma: draftShape.value,
     cor: draftColor.value,
-    expressao: draftExpression.value,
+    expressao: activePreviewExpression.value,
   }),
 )
 
 watch(draftShape, () => {
   if (!shapeExpressions.value.includes(draftExpression.value)) draftExpression.value = DEFAULT_EXPRESSION
+})
+
+watch(draftExpression, () => {
+  clearPreviewTimer()
+  previewEmotion.value = null
 })
 
 function moveAvatar(event: KeyboardEvent, step: number): void {
@@ -97,6 +140,8 @@ async function openCreator(): Promise<void> {
 }
 
 function closeCreator(): void {
+  clearPreviewTimer()
+  previewEmotion.value = null
   creating.value = false
   draftName.value = ''
   draftShape.value = DEFAULT_SHAPE
@@ -211,9 +256,38 @@ async function saveProfile(): Promise<void> {
         />
       </div>
       <UiSegmented v-model="draftExpression" :options="expressionOptions" :label="PROFILE_EXPRESSION_LABEL" wrap />
-      <svg :width="PREVIEW_SIZE" :height="PREVIEW_SIZE" viewBox="0 0 64 64" role="img" :aria-label="PROFILE_PREVIEW_LABEL">
-        <g v-html="previewArt" />
-      </svg>
+      <div class="flex flex-wrap items-center gap-3">
+        <svg
+          :width="PREVIEW_SIZE"
+          :height="PREVIEW_SIZE"
+          viewBox="0 0 64 64"
+          role="img"
+          :aria-label="PROFILE_PREVIEW_LABEL"
+          data-drop-animated="true"
+          :data-drop-emotion="activePreviewExpression"
+          class="shrink-0"
+        >
+          <g v-html="previewArt" />
+        </svg>
+        <div role="group" :aria-label="PROFILE_PREVIEW_EMOTIONS_LABEL" class="flex flex-wrap gap-1">
+          <button
+            v-for="expression in ALL_PREVIEW_EXPRESSIONS"
+            :key="expression"
+            type="button"
+            :aria-pressed="activePreviewExpression === expression"
+            class="cursor-pointer rounded-sm border px-2 py-0.5 text-tiny transition-colors"
+            :class="[
+              INK_FOCUS_CLASSES,
+              activePreviewExpression === expression
+                ? 'border-accent bg-accent-soft text-ink font-semibold'
+                : 'border-line text-muted hover:bg-hover hover:text-ink',
+            ]"
+            @click="togglePreviewEmotion(expression)"
+          >
+            {{ EXPRESSION_LABELS[expression] }}
+          </button>
+        </div>
+      </div>
       <UiNotice v-if="creatorError !== null" :text="creatorError" @close="dismissCreatorError()" />
       <div class="flex justify-end gap-2">
         <UiButton variant="quiet" size="lg" @press="cancelCreator()">{{ CANCEL_PROFILE_LABEL }}</UiButton>
