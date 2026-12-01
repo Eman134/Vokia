@@ -53,6 +53,11 @@ function labelOf(profile: { id: string; nome: string }): string {
 }
 
 const store = useAvatarProfiles()
+const hasFreeAvatar = computed(() => store.all.some((profile) => ownerOf(profile.id) === undefined))
+
+function isDisabled(id: string): boolean {
+  return hasFreeAvatar.value && ownerOf(id) !== undefined
+}
 const group = ref<HTMLElement>()
 const creator = ref<HTMLElement>()
 const addButton = ref<HTMLElement>()
@@ -206,7 +211,7 @@ async function saveProfile(): Promise<void> {
         :aria-checked="selected === profile.id"
         :aria-label="labelOf(profile)"
         :title="ownerOf(profile.id) === undefined ? undefined : labelOf(profile)"
-        :disabled="ownerOf(profile.id) !== undefined"
+        :disabled="isDisabled(profile.id)"
         :tabindex="selected === profile.id ? 0 : -1"
         class="rounded-md p-1 disabled:opacity-40"
         :class="[INK_FOCUS_CLASSES, selected === profile.id ? HAND_SELECTED_CLASSES : 'border border-line']"

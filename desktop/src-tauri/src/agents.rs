@@ -18,7 +18,6 @@ const NAME_MIN_CHARS: usize = 2;
 const NAME_MAX_CHARS: usize = 20;
 pub(crate) const ROLE_MIN_CHARS: usize = 2;
 pub(crate) const ROLE_MAX_CHARS: usize = 40;
-const MAX_AGENTS: usize = 12;
 // Ids antigos ficam reservados: a rotina de renomeação dos dados roda a cada início e não pode alcançar um agente novo.
 const RESERVED_IDS: [&str; 8] = ["todos", "time", "user", "voce", "davi", "nina", "teo", "rui"];
 const AGENTS_FILE: &str = "agents.json";
@@ -256,7 +255,6 @@ pub struct TeamListing {
 
 #[derive(Debug)]
 pub enum AgentError {
-    LimitReached,
     InvalidName,
     ReservedName(String),
     NameInUse(String),
@@ -294,9 +292,6 @@ impl From<DbError> for AgentError {
 impl Display for AgentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            AgentError::LimitReached => {
-                write!(f, "O time já tem o máximo de {MAX_AGENTS} agentes.")
-            }
             AgentError::InvalidName => write!(
                 f,
                 "Nome inválido: use de {NAME_MIN_CHARS} a {NAME_MAX_CHARS} letras ou dígitos, começando por letra, sem espaço, @ ou :."
@@ -508,10 +503,6 @@ fn validate(
     editing: Option<&Agent>,
     provider: Option<&ProviderConfig>,
 ) -> Result<AgentProfile, AgentError> {
-    if editing.is_none() && team.len() >= MAX_AGENTS {
-        return Err(AgentError::LimitReached);
-    }
-
     let name = draft.name.trim();
     let name_chars = name.chars().count();
     let name_is_valid = (NAME_MIN_CHARS..=NAME_MAX_CHARS).contains(&name_chars)
@@ -551,8 +542,10 @@ fn validate(
     let avatar_owner = team
         .iter()
         .find(|profile| Some(&profile.id) != editing && profile.avatar == avatar);
-    if let Some(profile) = avatar_owner {
-        return Err(AgentError::AvatarInUse(profile.name.clone()));
+    if free_avatar(team).is_some() {
+        if let Some(profile) = avatar_owner {
+            return Err(AgentError::AvatarInUse(profile.name.clone()));
+        }
     }
 
     let resolved_model = match (draft.model.trim(), draft.model_tier, provider) {
@@ -1112,9 +1105,6 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
                 continue;
             }
             let team = team_of(&loaded, parsed.ember_override.as_ref());
-            if team.len() >= MAX_AGENTS {
-                break;
-            }
             let avatar = if team.iter().any(|other| other.avatar == default_avatar) {
                 match free_avatar(&team) {
                     Some(free) => free.to_string(),
