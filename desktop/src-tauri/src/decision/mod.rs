@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+
 use serde::Serialize;
 
 #[derive(Debug, Clone, Serialize)]
@@ -16,6 +19,8 @@ pub struct DecisionScore {
     pub confidence: f32,
     pub issues: Vec<String>,
     pub suggestions: Vec<String>,
+    pub model_name: String,
+    pub samples_learned: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -25,6 +30,62 @@ pub struct DecisionChoice {
     pub confidence: f32,
     pub scores: Vec<(String, f32)>,
 }
+
+/// Estado em memória do modelo auto-evolutivo **Vokia Decision**.
+/// Os pesos são ajustados continuamente via aprendizado incremental (online learning)
+/// a partir dos resultados reais de prompts, planos e delegações.
+struct SelfImprovingModel {
+    weights: HashMap<&'static str, f32>,
+    samples_learned: u64,
+}
+
+impl SelfImprovingModel {
+    fn new() -> Self {
+        let mut weights = HashMap::new();
+        weights.insert("len_adequate", 0.9);
+        weights.insert("has_action", 0.95);
+        weights.insert("has_scope", 1.05);
+        weights.insert("has_criteria", 1.0);
+        weights.insert("has_structure", 0.95);
+        Self {
+            weights,
+            samples_learned: 0,
+        }
+    }
+
+    fn predict(&self, features: &[(&'static str, f32)]) -> (f32, f32) {
+        let mut raw = 0.0_f32;
+        let mut max_possible = 0.0_f32;
+        for (name, val) in features {
+            let w = self.weights.get(name).copied().unwrap_or(0.5);
+            raw += w * val;
+            max_possible += w;
+        }
+        let ratio = if max_possible > 0.0 {
+            (raw / max_possible).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let confidence = (0.55 + ratio * 0.42).min(0.98);
+        (ratio, confidence)
+    }
+
+    fn update(&mut self, features: &[(&'static str, f32)], target: f32) {
+        let lr = 0.08_f32;
+        let (pred, _) = self.predict(features);
+        let err = target - pred;
+        for (name, val) in features {
+            if *val > 0.0 {
+                let entry = self.weights.entry(name).or_insert(0.5);
+                *entry = (*entry + lr * err * val).clamp(0.1, 2.5);
+            }
+        }
+        self.samples_learned += 1;
+    }
+}
+
+static VOKIA_DECISION: LazyLock<Mutex<SelfImprovingModel>> =
+    LazyLock::new(|| Mutex::new(SelfImprovingModel::new()));
 
 const ACTION_VERBS: &[&str] = &[
     "criar", "crie", "adicionar", "adicione", "implementar", "implemente", "corrigir", "corrija",
@@ -48,49 +109,64 @@ fn contains_any(lower: &str, patterns: &[&str]) -> bool {
     patterns.iter().any(|p| lower.contains(p))
 }
 
-/// Avalia a qualidade de um prompt durante a escrita (escala 0..=4).
-pub fn evaluate_prompt(text: &str) -> DecisionScore {
+fn extract_prompt_features(text: &str) -> Vec<(&'static str, f32)> {
     let trimmed = text.trim();
     let lower = trimmed.to_lowercase();
     let word_count = trimmed.split_whitespace().count();
 
-    let mut score: u8 = 0;
+    vec![
+        (
+            "len_adequate",
+            if word_count >= 5 && trimmed.chars().count() >= 20 { 1.0 } else { 0.0 },
+        ),
+        (
+            "has_action",
+            if contains_any(&lower, ACTION_VERBS) { 1.0 } else { 0.0 },
+        ),
+        (
+            "has_scope",
+            if contains_any(&lower, SCOPE_HINTS) || trimmed.contains('`') || trimmed.contains('/') {
+                1.0
+            } else {
+                0.0
+            },
+        ),
+        (
+            "has_criteria",
+            if contains_any(&lower, CRITERIA_HINTS) { 1.0 } else { 0.0 },
+        ),
+    ]
+}
+
+/// Avalia a qualidade de um prompt com o modelo **Vokia Decision** (escala 0..=4).
+pub fn evaluate_prompt(text: &str) -> DecisionScore {
+    let features = extract_prompt_features(text);
+    let (ratio, confidence, samples_learned) = {
+        let model = VOKIA_DECISION.lock().unwrap();
+        let (r, c) = model.predict(&features);
+        (r, c, model.samples_learned)
+    };
+
+    let score = (ratio * 4.0).round().clamp(0.0, 4.0) as u8;
     let mut issues = Vec::new();
     let mut suggestions = Vec::new();
 
-    if word_count >= 5 && trimmed.chars().count() >= 20 {
-        score += 1;
-    } else {
+    if features[0].1 == 0.0 {
         issues.push("Prompt muito curto ou genérico.".to_string());
         suggestions.push("Descreva o contexto mínimo do que precisa ser feito.".to_string());
     }
-
-    if contains_any(&lower, ACTION_VERBS) {
-        score += 1;
-    } else {
+    if features[1].1 == 0.0 {
         issues.push("Falta um verbo de ação claro.".to_string());
         suggestions.push("Comece com uma ação direta (ex: corrigir, implementar, otimizar).".to_string());
     }
-
-    if contains_any(&lower, SCOPE_HINTS) || trimmed.contains('`') || trimmed.contains('/') {
-        score += 1;
-    } else {
+    if features[2].1 == 0.0 {
         issues.push("Escopo ou arquivo-alvo não especificado.".to_string());
         suggestions.push("Cite o arquivo, tela, componente ou módulo afetado.".to_string());
     }
-
-    if contains_any(&lower, CRITERIA_HINTS) {
-        score += 1;
-    } else {
+    if features[3].1 == 0.0 {
         issues.push("Sem critério de aceite ou restrição.".to_string());
         suggestions.push("Indique como validar que ficou pronto ou o que evitar.".to_string());
     }
-
-    let confidence = if word_count == 0 {
-        1.0
-    } else {
-        (0.65 + (score as f32) * 0.08).min(0.97)
-    };
 
     DecisionScore {
         score,
@@ -98,40 +174,63 @@ pub fn evaluate_prompt(text: &str) -> DecisionScore {
         confidence,
         issues,
         suggestions,
+        model_name: "Vokia Decision".to_string(),
+        samples_learned,
     }
 }
 
-/// Avalia a qualidade estrutural de um plano antes da aprovação/execução (escala 0..=4).
+/// Avalia a qualidade estrutural de um plano com o modelo **Vokia Decision** (escala 0..=4).
 pub fn evaluate_plan(text: &str) -> DecisionScore {
     let lower = text.to_lowercase();
-    let mut score: u8 = 0;
+    let features = vec![
+        (
+            "len_adequate",
+            if lower.contains("objetivo") || lower.contains("## ") { 1.0 } else { 0.0 },
+        ),
+        (
+            "has_structure",
+            if lower.contains("etapa") || lower.contains("lote") || lower.contains("passo") || lower.contains("1.") {
+                1.0
+            } else {
+                0.0
+            },
+        ),
+        (
+            "has_scope",
+            if contains_any(&lower, SCOPE_HINTS) { 1.0 } else { 0.0 },
+        ),
+        (
+            "has_criteria",
+            if lower.contains("pronto") || lower.contains("verific") || lower.contains("teste") || lower.contains("critério") || lower.contains("criterio") {
+                1.0
+            } else {
+                0.0
+            },
+        ),
+    ];
+
+    let (ratio, confidence, samples_learned) = {
+        let model = VOKIA_DECISION.lock().unwrap();
+        let (r, c) = model.predict(&features);
+        (r, c, model.samples_learned)
+    };
+    let score = (ratio * 4.0).round().clamp(0.0, 4.0) as u8;
+
     let mut issues = Vec::new();
     let mut suggestions = Vec::new();
-
-    if lower.contains("objetivo") || lower.contains("## ") {
-        score += 1;
-    } else {
+    if features[0].1 == 0.0 {
         issues.push("Plano sem seção de objetivo clara.".to_string());
         suggestions.push("Adicione um objetivo resumindo o problema e o resultado esperado.".to_string());
     }
-
-    if lower.contains("etapa") || lower.contains("lote") || lower.contains("passo") || lower.contains("1.") {
-        score += 1;
-    } else {
+    if features[1].1 == 0.0 {
         issues.push("Faltam etapas ou passos ordenados.".to_string());
         suggestions.push("Divida a execução em etapas claras.".to_string());
     }
-
-    if contains_any(&lower, SCOPE_HINTS) {
-        score += 1;
-    } else {
+    if features[2].1 == 0.0 {
         issues.push("Arquivos ou módulos-alvo não listados.".to_string());
         suggestions.push("Liste os arquivos que serão criados ou modificados.".to_string());
     }
-
-    if lower.contains("pronto") || lower.contains("verific") || lower.contains("teste") || lower.contains("critério") || lower.contains("criterio") {
-        score += 1;
-    } else {
+    if features[3].1 == 0.0 {
         issues.push("Sem critérios de verificação ou pronto.".to_string());
         suggestions.push("Inclua comandos de teste ou critérios objetivos de conclusão.".to_string());
     }
@@ -139,9 +238,11 @@ pub fn evaluate_plan(text: &str) -> DecisionScore {
     DecisionScore {
         score,
         max_score: 4,
-        confidence: 0.75 + (score as f32) * 0.05,
+        confidence,
         issues,
         suggestions,
+        model_name: "Vokia Decision".to_string(),
+        samples_learned,
     }
 }
 
@@ -158,6 +259,16 @@ pub fn evaluate_delegation(text: &str) -> DecisionBool {
             prompt_eval.issues
         },
     }
+}
+
+/// Registra o resultado real de um prompt/delegação para auto-melhora do **Vokia Decision**.
+#[tauri::command]
+pub fn record_decision_outcome(text: String, success: bool) -> u64 {
+    let features = extract_prompt_features(&text);
+    let target = if success { 1.0 } else { 0.0 };
+    let mut model = VOKIA_DECISION.lock().unwrap();
+    model.update(&features, target);
+    model.samples_learned
 }
 
 #[tauri::command]

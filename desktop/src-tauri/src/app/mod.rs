@@ -115,6 +115,7 @@ pub(crate) fn run() {
             commands::agents::clear_all_temporary_overrides,
             crate::decision::evaluate_prompt_quality,
             crate::decision::evaluate_plan_quality,
+            crate::decision::record_decision_outcome,
             commands::agents::update_ember_llm,
             // roles
             commands::roles::role_list,

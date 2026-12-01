@@ -9,6 +9,7 @@ import AttachmentChips from '../attachments/AttachmentChips.vue'
 import CommandMenu from './CommandMenu.vue'
 import MentionMenu from './MentionMenu.vue'
 import TaskMentionMenu from './TaskMentionMenu.vue'
+import VokiaDecisionBadge from './VokiaDecisionBadge.vue'
 import { useBacklog } from '../backlog/useBacklog'
 import { useTriage } from '../backlog/useTriage'
 import { useRunItem } from '../backlog/useRunItem'
@@ -272,6 +273,7 @@ async function useChip(id: string): Promise<void> {
 
 <template>
   <div :class="FOOTER_CLASSES" data-testid="conversation-composer">
+    <VokiaDecisionBadge :text="draft" />
     <div
       v-if="requests.pendingQuote"
       class="flex items-center gap-2 rounded-sm border border-line bg-surface-2 px-2.5 py-1 text-tiny text-ink"

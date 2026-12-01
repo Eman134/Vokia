@@ -20,6 +20,7 @@ import { useErrorNotices } from '../balloon/useErrorNotices'
 import PanelShell from '../panel/PanelShell.vue'
 import { BAR_COLLAPSE_TOTAL_MS, BAR_FADE_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES } from './bar/barClasses'
 import ComposerField from './bar/ComposerField.vue'
+import VokiaDecisionBadge from './VokiaDecisionBadge.vue'
 import ExecutionModeSelector from './bar/ExecutionModeSelector.vue'
 import DecisionsButton from './bar/DecisionsButton.vue'
 import MemorySuggestionsButton from './bar/MemorySuggestionsButton.vue'
@@ -292,6 +293,7 @@ function onPointerLeave(): void {
       <MemorySuggestionsButton v-model:open="memoryOpen" />
       <DecisionsButton :expanded="expanded" />
       <QueueButton v-model:open="queueOpen" />
+      <VokiaDecisionBadge v-if="expanded" :text="draft" />
     </motion.form>
   </div>
   <OfflineNotice />
