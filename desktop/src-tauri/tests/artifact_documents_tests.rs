@@ -155,6 +155,7 @@ fn criacao_de_documentos_usa_template_e_sequencia_independente_por_projeto() {
                 title: "Checklist Release".to_string(),
                 summary: None,
                 body: None,
+                file_path: None,
                 tags: vec!["release".to_string()],
                 author: Some("Tester".to_string()),
             },
@@ -178,6 +179,7 @@ fn criacao_de_documentos_usa_template_e_sequencia_independente_por_projeto() {
                 title: "Checklist Deploy".to_string(),
                 summary: Some("Passos do deploy".to_string()),
                 body: Some("- [ ] Passo 1".to_string()),
+                file_path: None,
                 tags: vec![],
                 author: None,
             },
@@ -196,6 +198,7 @@ fn criacao_de_documentos_usa_template_e_sequencia_independente_por_projeto() {
                 title: "Checklist Outro Projeto".to_string(),
                 summary: None,
                 body: None,
+                file_path: None,
                 tags: vec![],
                 author: None,
             },
@@ -213,6 +216,7 @@ fn criacao_de_documentos_usa_template_e_sequencia_independente_por_projeto() {
                 title: "Espec Auth".to_string(),
                 summary: None,
                 body: None,
+                file_path: None,
                 tags: vec![],
                 author: None,
             },
@@ -237,6 +241,7 @@ fn tipo_invalido_e_recusado_pelo_catalogo_rust() {
                 title: "Doc".to_string(),
                 summary: None,
                 body: None,
+                file_path: None,
                 tags: vec![],
                 author: None,
             },
@@ -264,6 +269,7 @@ fn titulo_vazio_ou_so_com_espacos_e_recusado() {
                 title: "".to_string(),
                 summary: None,
                 body: None,
+                file_path: None,
                 tags: vec![],
                 author: None,
             },
@@ -280,6 +286,7 @@ fn titulo_vazio_ou_so_com_espacos_e_recusado() {
                 title: "   \t\n  ".to_string(),
                 summary: None,
                 body: None,
+                file_path: None,
                 tags: vec![],
                 author: None,
             },
@@ -296,6 +303,7 @@ fn titulo_vazio_ou_so_com_espacos_e_recusado() {
                 title: "Título Válido".to_string(),
                 summary: None,
                 body: None,
+                file_path: None,
                 tags: vec![],
                 author: None,
             },
@@ -329,6 +337,7 @@ fn patch_vazio_e_recusado_e_nao_altera_updated_at() {
                 title: "Checklist".to_string(),
                 summary: None,
                 body: None,
+                file_path: None,
                 tags: vec![],
                 author: None,
             },
@@ -349,6 +358,7 @@ fn patch_vazio_e_recusado_e_nao_altera_updated_at() {
                 title: "Doc".to_string(),
                 summary: None,
                 body: None,
+                file_path: None,
                 tags: vec![],
                 author: None,
             },
@@ -411,6 +421,7 @@ fn concorrencia_otimista_recusa_update_com_expected_updated_at_desatualizado() {
                 title: "ADR 001".to_string(),
                 summary: None,
                 body: None,
+                file_path: None,
                 tags: vec![],
                 author: None,
             },
@@ -493,6 +504,7 @@ fn marcacao_de_checkboxes_ignora_blocos_de_codigo_markdown_e_respeita_indices() 
                 title: "Guia".to_string(),
                 summary: None,
                 body: Some(body_original.to_string()),
+                file_path: None,
                 tags: vec![],
                 author: None,
             },
@@ -536,6 +548,7 @@ fn cascade_ao_excluir_projeto_remove_documentos_associados() {
             title: "Checklist 1".to_string(),
             summary: None,
             body: None,
+            file_path: None,
             tags: vec![],
             author: None,
         },
@@ -549,6 +562,7 @@ fn cascade_ao_excluir_projeto_remove_documentos_associados() {
             title: "Doc 2".to_string(),
             summary: None,
             body: None,
+            file_path: None,
             tags: vec![],
             author: None,
         },
@@ -594,6 +608,7 @@ fn get_artifact_unificado_devolve_plan_ou_document_com_fidelidade() {
                 title: "Arquitetura Hexagonal".to_string(),
                 summary: Some("Desenho da solução".to_string()),
                 body: Some("## Diagrama".to_string()),
+                file_path: None,
                 tags: vec!["arch".to_string()],
                 author: Some("Axiom".to_string()),
             },
@@ -681,4 +696,46 @@ fn catalogo_artifact_kinds_bate_com_check_do_schema_lendo_sqlite_master() {
         "Os tipos no CHECK do SQLite ({:?}) devem bater exatamente com ARTIFACT_KINDS ({:?})",
         check_kinds, catalog_kinds
     );
+}
+
+#[test]
+fn artefato_de_arquivo_exige_file_path_e_persiste_referencia() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let p = create_project(&db, "p_file_artifact");
+
+    let missing = db.create_artifact_document(
+        p,
+        NewArtifactDocument {
+            kind: "arquivo".to_string(),
+            title: "Vídeo final".to_string(),
+            summary: None,
+            body: None,
+            file_path: None,
+            tags: vec![],
+            author: Some("Marco".to_string()),
+        },
+    );
+    assert!(matches!(missing, Err(DbError::MissingArtifactFilePath)));
+
+    let created = db
+        .create_artifact_document(
+            p,
+            NewArtifactDocument {
+                kind: "arquivo".to_string(),
+                title: "Vídeo final".to_string(),
+                summary: Some("Render em 1080p".to_string()),
+                body: None,
+                file_path: Some("C:/videos/final.mp4".to_string()),
+                tags: vec!["video".to_string()],
+                author: Some("Marco".to_string()),
+            },
+        )
+        .expect("criar artefato de arquivo");
+    assert_eq!(created.id, "arquivo-1");
+    assert_eq!(created.file_path.as_deref(), Some("C:/videos/final.mp4"));
+
+    let summaries = db.list_artifact_summaries(p).expect("listar artefatos");
+    assert_eq!(summaries.len(), 1);
+    assert_eq!(summaries[0].file_path.as_deref(), Some("C:/videos/final.mp4"));
 }

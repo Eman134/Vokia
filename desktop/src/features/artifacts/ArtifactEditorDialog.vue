@@ -7,7 +7,7 @@ import { trapFocus } from '../backlog/dialogFocus'
 import { normalizeTag } from '../backlog/tags'
 import { useProjects } from '../projects/useProjects'
 import MarkdownText from '../team/MarkdownText.vue'
-import type { ArtifactDocument, ArtifactKindId, ArtifactKindInfo } from './artifactApi'
+import { pickArtifactFile, type ArtifactDocument, type ArtifactKindId, type ArtifactKindInfo } from './artifactApi'
 import {
   EDITOR_BODY_LABEL,
   EDITOR_BODY_MODE_LABEL,
@@ -18,6 +18,9 @@ import {
   EDITOR_DISCARD_LABEL,
   EDITOR_DISCARD_MESSAGE,
   EDITOR_EDIT_TITLE,
+  EDITOR_FILE_PATH_LABEL,
+  EDITOR_FILE_PATH_PLACEHOLDER,
+  EDITOR_FILE_PICK_LABEL,
   EDITOR_KEEP_LABEL,
   EDITOR_KIND_LABEL,
   EDITOR_PREVIEW_EMPTY,
@@ -63,6 +66,7 @@ const titleId = useId()
 const titleFieldId = useId()
 const summaryFieldId = useId()
 const tagsFieldId = useId()
+const filePathFieldId = useId()
 const bodyFieldId = useId()
 const dialog = ref<HTMLElement>()
 let previousFocus: HTMLElement | null = null
@@ -88,6 +92,7 @@ const kind = ref<ArtifactKindId>(initialKind)
 const title = ref(props.document?.title ?? '')
 const summary = ref(props.document?.summary ?? '')
 const tagsText = ref(tagsToText(props.document?.tags ?? []))
+const filePath = ref(props.document?.filePath ?? '')
 const body = ref(props.document?.body ?? templateOf(initialKind))
 const tab = ref<BodyTab>(WRITE_TAB)
 const askingDiscard = ref(false)
@@ -96,11 +101,14 @@ const baseline = ref({ updatedAt: props.document?.updatedAt, snapshot: snapshotO
 let lastTemplate = props.document ? '' : templateOf(initialKind)
 
 function snapshotOf(): string {
-  return JSON.stringify([kind.value, title.value.trim(), summary.value, textToTags(tagsText.value), body.value])
+  return JSON.stringify([kind.value, title.value.trim(), summary.value, filePath.value.trim(), textToTags(tagsText.value), body.value])
 }
 
 const dirty = computed(() => snapshotOf() !== baseline.value.snapshot)
-const canSubmit = computed(() => !artifacts.saving && title.value.trim() !== '')
+const isFileKind = computed(() => kind.value === 'arquivo' || filePath.value.trim() !== '')
+const canSubmit = computed(
+  () => !artifacts.saving && title.value.trim() !== '' && (kind.value !== 'arquivo' || filePath.value.trim() !== ''),
+)
 const tabOptions = [
   { label: EDITOR_WRITE_LABEL, value: WRITE_TAB },
   { label: EDITOR_PREVIEW_LABEL, value: PREVIEW_TAB },
@@ -139,14 +147,26 @@ function requestClose(): void {
   emit('close')
 }
 
+async function pickFile(): Promise<void> {
+  const chosen = await pickArtifactFile()
+  if (!chosen) return
+  filePath.value = chosen
+  if (title.value.trim() === '') {
+    const name = chosen.split(/[\\/]/).filter(Boolean).pop()
+    if (name) title.value = name
+  }
+}
+
 async function submit(): Promise<void> {
   if (!canSubmit.value) return
   const tags = textToTags(tagsText.value)
+  const trimmedFilePath = filePath.value.trim()
   const saved = props.document
     ? await artifacts.save(props.document.id, {
         title: title.value.trim(),
         summary: summary.value,
         body: body.value,
+        ...(trimmedFilePath !== '' || props.document.filePath !== undefined ? { filePath: trimmedFilePath } : {}),
         tags,
         expectedUpdatedAt: baseline.value.updatedAt,
       })
@@ -155,6 +175,7 @@ async function submit(): Promise<void> {
         title: title.value.trim(),
         summary: summary.value,
         body: body.value,
+        ...(trimmedFilePath !== '' ? { filePath: trimmedFilePath } : {}),
         tags,
       })
   if (saved) emit('saved', saved)
@@ -165,6 +186,7 @@ async function reload(): Promise<void> {
   if (!fresh) return
   title.value = fresh.title
   summary.value = fresh.summary
+  filePath.value = fresh.filePath ?? ''
   tagsText.value = tagsToText(fresh.tags)
   body.value = fresh.body
   baseline.value = { updatedAt: fresh.updatedAt, snapshot: snapshotOf() }
@@ -219,6 +241,20 @@ async function reload(): Promise<void> {
           :placeholder="EDITOR_SUMMARY_PLACEHOLDER"
           :class="[CONTROL_CLASSES, 'h-9']"
         />
+      </label>
+
+      <label v-if="isFileKind" class="flex flex-col gap-1.5" :for="filePathFieldId">
+        <span :class="LABEL_CLASSES">{{ EDITOR_FILE_PATH_LABEL }}</span>
+        <div class="flex gap-2">
+          <input
+            :id="filePathFieldId"
+            v-model="filePath"
+            data-testid="artifact-file-path"
+            :placeholder="EDITOR_FILE_PATH_PLACEHOLDER"
+            :class="[CONTROL_CLASSES, 'h-9 flex-1 font-mono text-small']"
+          />
+          <UiButton variant="quiet" size="sm" @press="pickFile">{{ EDITOR_FILE_PICK_LABEL }}</UiButton>
+        </div>
       </label>
 
       <label class="flex flex-col gap-1.5" :for="tagsFieldId">

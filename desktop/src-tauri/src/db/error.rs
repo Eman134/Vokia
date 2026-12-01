@@ -100,6 +100,7 @@ pub enum DbError {
     ArtifactFieldTooLong { field: &'static str, max: usize },
     EmptyArtifactTitle,
     EmptyArtifactPatch,
+    MissingArtifactFilePath,
     PlanNotFound,
     PlanStageStarted(String),
     PlanFileTooLarge { max: usize },
@@ -157,6 +158,7 @@ impl DbError {
                 | DbError::ArtifactCheckNotFound(_)
                 | DbError::ArtifactFieldTooLong { .. }
                 | DbError::EmptyArtifactTitle
+                | DbError::MissingArtifactFilePath
                 | DbError::EmptyArtifactPatch
                 | DbError::PlanNotFound
                 | DbError::PlanStageStarted(_)
@@ -427,6 +429,9 @@ impl fmt::Display for DbError {
                 write!(f, "O campo {field} do artefato passa de {max} caracteres.")
             }
             DbError::EmptyArtifactTitle => write!(f, "O título do artefato não pode ficar vazio."),
+            DbError::MissingArtifactFilePath => {
+                write!(f, "Artefatos do tipo 'arquivo' exigem o caminho do arquivo local (filePath).")
+            }
             DbError::EmptyArtifactPatch => {
                 write!(f, "Informe ao menos um campo para atualizar o artefato.")
             }

@@ -96,6 +96,9 @@ pub(crate) fn run() {
             commands::artifacts::import_plan,
             commands::artifacts::save_plan_markdown,
             commands::artifacts::pick_plan_file,
+            commands::artifacts::pick_artifact_file,
+            commands::artifacts::open_artifact_file,
+            commands::artifacts::reveal_artifact_file,
             commands::artifacts::set_artifact_criterion,
             // attachments
             commands::attachments::pick_attachment_files,

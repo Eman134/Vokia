@@ -13,6 +13,9 @@ const UPDATE_ITEM_PLAN_COMMAND = 'update_item_plan'
 const IMPORT_PLAN_COMMAND = 'import_plan'
 const SAVE_PLAN_MARKDOWN_COMMAND = 'save_plan_markdown'
 const PICK_PLAN_FILE_COMMAND = 'pick_plan_file'
+const PICK_ARTIFACT_FILE_COMMAND = 'pick_artifact_file'
+const OPEN_ARTIFACT_FILE_COMMAND = 'open_artifact_file'
+const REVEAL_ARTIFACT_FILE_COMMAND = 'reveal_artifact_file'
 const PLAN_ARTIFACT_PREFIX = 'plano-'
 
 // O backend só devolve texto; o conflito de edição é reconhecido por este trecho da mensagem (DbError::ArtifactConflict).
@@ -22,7 +25,7 @@ const STAGE_STARTED_PATTERN = /A etapa (\S+) já foi iniciada/
 
 export const PLAN_KIND = 'plano'
 
-export type ArtifactKindId = 'documento' | 'especificacao' | 'checklist' | 'arquitetura' | 'decisao'
+export type ArtifactKindId = 'documento' | 'especificacao' | 'checklist' | 'arquitetura' | 'decisao' | 'arquivo'
 
 export interface ArtifactKindInfo {
   kind: ArtifactKindId
@@ -36,6 +39,7 @@ export interface ArtifactSummary {
   kind: ArtifactKindId | typeof PLAN_KIND
   title: string
   summary: string
+  filePath?: string
   tags: string[]
   author?: string
   itemId?: string
@@ -48,6 +52,7 @@ export interface ArtifactDocument {
   title: string
   summary: string
   body: string
+  filePath?: string
   tags: string[]
   author?: string
   createdAt: number
@@ -86,6 +91,7 @@ export interface NewArtifactInput {
   title: string
   summary?: string
   body?: string
+  filePath?: string
   tags?: string[]
   author?: string
 }
@@ -94,6 +100,7 @@ export interface ArtifactPatch {
   title?: string
   summary?: string
   body?: string
+  filePath?: string
   tags?: string[]
   expectedUpdatedAt?: number
 }
@@ -164,6 +171,18 @@ export function savePlanMarkdown(suggestedName: string, content: string): Promis
 
 export function pickPlanFile(): Promise<PlanFile | null> {
   return invoke<PlanFile | null>(PICK_PLAN_FILE_COMMAND)
+}
+
+export function pickArtifactFile(): Promise<string | null> {
+  return invoke<string | null>(PICK_ARTIFACT_FILE_COMMAND)
+}
+
+export function openArtifactFile(projectId: number, id: string): Promise<void> {
+  return invoke<void>(OPEN_ARTIFACT_FILE_COMMAND, { projectId, id })
+}
+
+export function revealArtifactFile(projectId: number, id: string): Promise<void> {
+  return invoke<void>(REVEAL_ARTIFACT_FILE_COMMAND, { projectId, id })
 }
 
 export function startedStageOf(message: string): string | undefined {

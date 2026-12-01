@@ -13,7 +13,9 @@ use super::error::DbError;
 pub const TITLE_MAX_CHARS: usize = 200;
 pub const SUMMARY_MAX_CHARS: usize = 500;
 pub const BODY_MAX_CHARS: usize = 100_000;
+pub const FILE_PATH_MAX_CHARS: usize = 1000;
 pub const ARTIFACTS_DIR: &str = "artifacts";
+pub const KIND_FILE: &str = "arquivo";
 
 /// Grava uma cópia física do artefato em `data_dir/artifacts/<project_id>/<id>.<ext>`
 /// para permitir edição direta por agentes (ex: artefatos HTML ou Markdown).
@@ -48,7 +50,8 @@ const CHECK_MARK_OFFSET: usize = 3;
 
 const NOW_MS: &str = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
 
-const DOCUMENT_COLUMNS: &str = "id, kind, title, summary, body, tags, author, created_at, updated_at";
+const DOCUMENT_COLUMNS: &str =
+    "id, kind, title, summary, body, file_path, tags, author, created_at, updated_at";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,6 +61,8 @@ pub struct ArtifactDocument {
     pub title: String,
     pub summary: String,
     pub body: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_path: Option<String>,
     pub tags: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
@@ -72,6 +77,8 @@ pub struct ArtifactSummary {
     pub kind: String,
     pub title: String,
     pub summary: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_path: Option<String>,
     pub tags: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
@@ -87,7 +94,7 @@ pub enum ArtifactDetail {
     Document(ArtifactDocument),
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NewArtifactDocument {
     pub kind: String,
@@ -96,6 +103,8 @@ pub struct NewArtifactDocument {
     pub summary: Option<String>,
     #[serde(default)]
     pub body: Option<String>,
+    #[serde(default)]
+    pub file_path: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
@@ -111,6 +120,8 @@ pub struct ArtifactDocumentPatch {
     pub summary: Option<String>,
     #[serde(default)]
     pub body: Option<String>,
+    #[serde(default)]
+    pub file_path: Option<String>,
     #[serde(default)]
     pub tags: Option<Vec<String>>,
     #[serde(default)]
@@ -128,6 +139,10 @@ impl Db {
         let title = valid_title(&new.title)?;
         let summary = new.summary.unwrap_or_default();
         let body = new.body.unwrap_or_else(|| kind.template.to_string());
+        let file_path = normalize_file_path(new.file_path.as_deref())?;
+        if kind.kind == KIND_FILE && file_path.is_none() {
+            return Err(DbError::MissingArtifactFilePath);
+        }
         check_length("resumo", &summary, SUMMARY_MAX_CHARS)?;
         check_length("corpo", &body, BODY_MAX_CHARS)?;
         let mut conn = self.conn()?;
@@ -142,8 +157,8 @@ impl Db {
         tx.execute(
             &format!(
                 "INSERT INTO artifact_documents \
-                 (project_id, id, kind, seq, title, summary, body, tags, author, created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, {NOW_MS}, {NOW_MS})"
+                 (project_id, id, kind, seq, title, summary, body, file_path, tags, author, created_at, updated_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, {NOW_MS}, {NOW_MS})"
             ),
             params![
                 project_id,
@@ -153,6 +168,7 @@ impl Db {
                 title,
                 summary,
                 body,
+                file_path,
                 json_text(&new.tags)?,
                 new.author,
             ],
@@ -173,6 +189,7 @@ impl Db {
         if patch.title.is_none()
             && patch.summary.is_none()
             && patch.body.is_none()
+            && patch.file_path.is_none()
             && patch.tags.is_none()
         {
             return Err(DbError::EmptyArtifactPatch);
@@ -191,15 +208,25 @@ impl Db {
         };
         let summary = patch.summary.unwrap_or(current.summary);
         let body = patch.body.unwrap_or(current.body);
+        let file_path = match &patch.file_path {
+            Some(raw) => {
+                let normalized = normalize_file_path(Some(raw))?;
+                if current.kind == KIND_FILE && normalized.is_none() {
+                    return Err(DbError::MissingArtifactFilePath);
+                }
+                normalized
+            }
+            None => current.file_path,
+        };
         let tags = patch.tags.unwrap_or(current.tags);
         check_length("resumo", &summary, SUMMARY_MAX_CHARS)?;
         check_length("corpo", &body, BODY_MAX_CHARS)?;
         tx.execute(
             &format!(
-                "UPDATE artifact_documents SET title = ?3, summary = ?4, body = ?5, tags = ?6, \
+                "UPDATE artifact_documents SET title = ?3, summary = ?4, body = ?5, file_path = ?6, tags = ?7, \
                  updated_at = MAX({NOW_MS}, updated_at + 1) WHERE project_id = ?1 AND id = ?2"
             ),
-            params![project_id, id, title, summary, body, json_text(&tags)?],
+            params![project_id, id, title, summary, body, file_path, json_text(&tags)?],
         )?;
         let document = read_document(&tx, project_id, id)?
             .ok_or_else(|| DbError::ArtifactNotFound(id.to_string()))?;
@@ -254,10 +281,10 @@ impl Db {
         let conn = self.conn()?;
         ensure_project(&conn, project_id)?;
         let mut statement = conn.prepare(&format!(
-            "SELECT id, '{KIND_PLAN}' AS kind, title, summary, tags, author, item_id, updated_at \
+            "SELECT id, '{KIND_PLAN}' AS kind, title, summary, NULL AS file_path, tags, author, item_id, updated_at \
              FROM artifacts WHERE project_id = ?1 \
              UNION ALL \
-             SELECT id, kind, title, summary, tags, author, NULL, updated_at \
+             SELECT id, kind, title, summary, file_path, tags, author, NULL, updated_at \
              FROM artifact_documents WHERE project_id = ?1 \
              ORDER BY updated_at DESC"
         ))?;
@@ -294,6 +321,14 @@ fn valid_title(title: &str) -> Result<String, DbError> {
     Ok(trimmed.to_string())
 }
 
+fn normalize_file_path(raw: Option<&str>) -> Result<Option<String>, DbError> {
+    let Some(trimmed) = raw.map(str::trim).filter(|text| !text.is_empty()) else {
+        return Ok(None);
+    };
+    check_length("caminho do arquivo", trimmed, FILE_PATH_MAX_CHARS)?;
+    Ok(Some(trimmed.to_string()))
+}
+
 fn check_length(field: &'static str, text: &str, max: usize) -> Result<(), DbError> {
     if text.chars().count() > max {
         return Err(DbError::ArtifactFieldTooLong { field, max });
@@ -322,6 +357,7 @@ fn document_from_row(row: &Row<'_>) -> Result<ArtifactDocument, DbError> {
         title: row.get("title")?,
         summary: row.get("summary")?,
         body: row.get("body")?,
+        file_path: row.get("file_path")?,
         tags: json_list(row, "tags", &id)?,
         author: row.get("author")?,
         created_at: row.get("created_at")?,
@@ -336,6 +372,7 @@ fn summary_from_row(row: &Row<'_>) -> Result<ArtifactSummary, DbError> {
         kind: row.get("kind")?,
         title: row.get("title")?,
         summary: row.get("summary")?,
+        file_path: row.get("file_path")?,
         tags: json_list(row, "tags", &id)?,
         author: row.get("author")?,
         item_id: row.get("item_id")?,

@@ -133,6 +133,7 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
                 title: "ADR Decisão de Assinatura".to_string(),
                 summary: Some("Normalizar txid antes da validação".to_string()),
                 body: Some("Guardamos o payload bruto para checar HMAC SHA-256.".to_string()),
+                file_path: None,
                 tags: vec!["seguranca".to_string()],
                 author: Some("axiom".to_string()),
             },

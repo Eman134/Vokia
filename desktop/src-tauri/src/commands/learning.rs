@@ -1812,6 +1812,7 @@ mod tests {
                 title: "Spec CheckoutPix.tsx".to_string(),
                 summary: Some("Detalha o fluxo de parcelas".to_string()),
                 body: None,
+                file_path: None,
                 tags: vec!["checkout".to_string()],
                 author: Some("iara".to_string()),
             },

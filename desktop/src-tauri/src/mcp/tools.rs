@@ -543,7 +543,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             ARTIFACT,
-            "Gerencia artefatos do projeto (documentos, especificações, checklists, decisões, arquiteturas). Opções de op: list, read, create, update, check.",
+            "Gerencia artefatos do projeto (documentos, especificações, checklists, decisões, arquiteturas e arquivos locais como vídeo, imagem, áudio ou PDF). Opções de op: list, read, create, update, check.",
             json!({
                 "op": { "type": "string", "enum": ARTIFACT_OPS },
                 "id": { "type": "string" },
@@ -551,6 +551,7 @@ pub fn definitions() -> Vec<Value> {
                 "title": { "type": "string" },
                 "summary": { "type": "string" },
                 "body": { "type": "string" },
+                "file_path": { "type": "string" },
                 "tags": { "type": "array", "items": { "type": "string" } },
                 "index": { "type": "integer" },
                 "done": { "type": "boolean" },
@@ -1490,6 +1491,7 @@ struct ArtifactArgs {
     title: Option<String>,
     summary: Option<String>,
     body: Option<String>,
+    file_path: Option<String>,
     tags: Option<Vec<String>>,
     index: Option<usize>,
     done: Option<bool>,
@@ -1498,6 +1500,28 @@ struct ArtifactArgs {
 
 fn missing_artifact_field(op: &str, field: &str) -> String {
     format!("A operação '{op}' de artefato exige o campo '{field}'.")
+}
+
+fn resolve_artifact_file_path(
+    db: &Db,
+    project_id: i64,
+    raw: Option<String>,
+) -> Option<String> {
+    let trimmed = raw?.trim().to_string();
+    if trimmed.is_empty() {
+        return Some(String::new());
+    }
+    let candidate = std::path::Path::new(&trimmed);
+    if candidate.is_absolute() {
+        return Some(trimmed);
+    }
+    if let Ok(project) = db.project(project_id) {
+        let base = project.path.trim();
+        if !base.is_empty() {
+            return Some(std::path::Path::new(base).join(candidate).to_string_lossy().into_owned());
+        }
+    }
+    Some(trimmed)
 }
 
 fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -> ToolText {
@@ -1518,6 +1542,7 @@ fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -> ToolText 
         ARTIFACT_OP_CREATE => {
             let kind = args.kind.clone().ok_or_else(|| missing_artifact_field(op, "kind"))?;
             let title = args.title.clone().ok_or_else(|| missing_artifact_field(op, "title"))?;
+            let file_path = resolve_artifact_file_path(db, project_id, args.file_path);
             let document = db
                 .create_artifact_document(
                     project_id,
@@ -1526,6 +1551,7 @@ fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -> ToolText 
                         title,
                         summary: args.summary,
                         body: args.body,
+                        file_path,
                         tags: args.tags.unwrap_or_default(),
                         author: Some(binding.agent.as_str().to_string()),
                     },
@@ -1535,6 +1561,7 @@ fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -> ToolText 
             to_json(&document)
         }
         ARTIFACT_OP_UPDATE => {
+            let file_path = resolve_artifact_file_path(db, project_id, args.file_path);
             let document = db
                 .update_artifact_document(
                     project_id,
@@ -1543,6 +1570,7 @@ fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -> ToolText 
                         title: args.title,
                         summary: args.summary,
                         body: args.body,
+                        file_path,
                         tags: args.tags,
                         expected_updated_at: args.expected_updated_at,
                     },

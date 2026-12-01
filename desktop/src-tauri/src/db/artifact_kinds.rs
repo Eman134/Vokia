@@ -43,6 +43,12 @@ pub const ARTIFACT_KINDS: &[ArtifactKind] = &[
         description: "Registro de uma decisão técnica com contexto e consequências.",
         template: "## Contexto\n\n## Decisão\n\n## Consequências\n",
     },
+    ArtifactKind {
+        kind: "arquivo",
+        label: "Arquivo",
+        description: "Referência a um arquivo local (vídeo, imagem, áudio, PDF, código, etc.).",
+        template: "",
+    },
 ];
 
 pub fn find_kind(kind: &str) -> Option<&'static ArtifactKind> {

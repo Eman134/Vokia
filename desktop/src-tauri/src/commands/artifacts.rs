@@ -119,12 +119,35 @@ pub(crate) fn get_artifact_exec(
         .map_err(|error| error.to_string())
 }
 
+fn resolve_project_file_path(
+    db: &crate::db::Db,
+    project_id: i64,
+    raw: Option<String>,
+) -> Option<String> {
+    let trimmed = raw?.trim().to_string();
+    if trimmed.is_empty() {
+        return Some(String::new());
+    }
+    let candidate = std::path::Path::new(&trimmed);
+    if candidate.is_absolute() {
+        return Some(trimmed);
+    }
+    if let Ok(project) = db.project(project_id) {
+        let base = project.path.trim();
+        if !base.is_empty() {
+            return Some(std::path::Path::new(base).join(candidate).to_string_lossy().into_owned());
+        }
+    }
+    Some(trimmed)
+}
+
 pub(crate) fn create_artifact_exec(
     app: &AppHandle,
-    args: CreateArtifactArgs,
+    mut args: CreateArtifactArgs,
 ) -> Result<ArtifactDocument, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
+    args.document.file_path = resolve_project_file_path(db, args.project_id, args.document.file_path);
     let document = db
         .create_artifact_document(args.project_id, args.document)
         .map_err(|error| error.to_string())?;
@@ -134,10 +157,11 @@ pub(crate) fn create_artifact_exec(
 
 pub(crate) fn update_artifact_exec(
     app: &AppHandle,
-    args: UpdateArtifactArgs,
+    mut args: UpdateArtifactArgs,
 ) -> Result<ArtifactDocument, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
+    args.patch.file_path = resolve_project_file_path(db, args.project_id, args.patch.file_path);
     let document = db
         .update_artifact_document(args.project_id, &args.id, args.patch)
         .map_err(|error| error.to_string())?;
@@ -295,6 +319,105 @@ pub async fn pick_plan_file(app: AppHandle) -> Result<Option<PlanFile>, String> 
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
     Ok(Some(PlanFile { name, text }))
+}
+
+#[tauri::command]
+pub async fn pick_artifact_file(app: AppHandle) -> Result<Option<String>, String> {
+    let Some(chosen) = app.dialog().file().blocking_pick_file() else {
+        return Ok(None);
+    };
+    let path = chosen.into_path().map_err(|error| error.to_string())?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
+fn artifact_file_path(app: &AppHandle, args: ArtifactRefArgs) -> Result<std::path::PathBuf, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    let detail = db
+        .get_artifact(args.project_id, &args.id)
+        .map_err(|error| error.to_string())?;
+    let raw = match detail {
+        ArtifactDetail::Document(doc) => doc.file_path,
+        ArtifactDetail::Plan(_) => None,
+    }
+    .ok_or_else(|| "Este artefato não referencia um arquivo local.".to_string())?;
+    let path = std::path::PathBuf::from(&raw);
+    let resolved = if path.is_absolute() {
+        path
+    } else if let Ok(project) = db.project(args.project_id) {
+        let base = project.path.trim();
+        if base.is_empty() {
+            path
+        } else {
+            std::path::Path::new(base).join(path)
+        }
+    } else {
+        path
+    };
+    if !resolved.exists() {
+        return Err(format!("Arquivo não encontrado: {}", resolved.display()));
+    }
+    Ok(resolved)
+}
+
+fn spawn_os_open(path: &std::path::Path, reveal: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let mut cmd = if reveal {
+            let mut c = std::process::Command::new("explorer");
+            c.arg(format!("/select,{}", path.display()));
+            c
+        } else {
+            let mut c = std::process::Command::new("cmd");
+            c.args(["/C", "start", ""]).arg(path);
+            c
+        };
+        cmd.spawn().map_err(|error| error.to_string())?;
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let mut cmd = std::process::Command::new("open");
+        if reveal {
+            cmd.arg("-R");
+        }
+        cmd.arg(path);
+        cmd.spawn().map_err(|error| error.to_string())?;
+        return Ok(());
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let target = if reveal {
+            path.parent().unwrap_or(path)
+        } else {
+            path
+        };
+        std::process::Command::new("xdg-open")
+            .arg(target)
+            .spawn()
+            .map_err(|error| error.to_string())?;
+        return Ok(());
+    }
+}
+
+pub(crate) fn open_artifact_file_exec(app: &AppHandle, args: ArtifactRefArgs) -> Result<(), String> {
+    let path = artifact_file_path(app, args)?;
+    spawn_os_open(&path, false)
+}
+
+pub(crate) fn reveal_artifact_file_exec(app: &AppHandle, args: ArtifactRefArgs) -> Result<(), String> {
+    let path = artifact_file_path(app, args)?;
+    spawn_os_open(&path, true)
+}
+
+#[tauri::command]
+pub fn open_artifact_file(app: AppHandle, project_id: i64, id: String) -> Result<(), String> {
+    open_artifact_file_exec(&app, ArtifactRefArgs { project_id, id })
+}
+
+#[tauri::command]
+pub fn reveal_artifact_file(app: AppHandle, project_id: i64, id: String) -> Result<(), String> {
+    reveal_artifact_file_exec(&app, ArtifactRefArgs { project_id, id })
 }
 
 #[tauri::command]

@@ -134,11 +134,12 @@ const ARTIFACT_DOCUMENTS_SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS artifact_documents (
         project_id INTEGER NOT NULL,
         id TEXT NOT NULL,
-        kind TEXT NOT NULL CHECK (kind IN ('documento','especificacao','checklist','arquitetura','decisao')),
+        kind TEXT NOT NULL CHECK (kind IN ('documento','especificacao','checklist','arquitetura','decisao','arquivo')),
         seq INTEGER NOT NULL,
         title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 200),
         summary TEXT NOT NULL DEFAULT '' CHECK (length(summary) <= 500),
         body TEXT NOT NULL DEFAULT '' CHECK (length(body) <= 100000),
+        file_path TEXT,
         tags TEXT NOT NULL DEFAULT '[]',
         author TEXT,
         created_at INTEGER NOT NULL,
@@ -1143,6 +1144,27 @@ fn migrate_micro_tasks(tx: &Transaction) -> rusqlite::Result<()> {
     Ok(())
 }
 
+fn migrate_artifact_documents(tx: &Transaction) -> rusqlite::Result<()> {
+    let sql: String = tx.query_row(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'artifact_documents'",
+        [],
+        |row| row.get(0),
+    )?;
+    if !sql.contains("'arquivo'") {
+        tx.execute_batch("ALTER TABLE artifact_documents RENAME TO artifact_documents_legacy;")?;
+        tx.execute_batch(ARTIFACT_DOCUMENTS_SCHEMA)?;
+        tx.execute_batch(
+            "INSERT INTO artifact_documents
+             (project_id, id, kind, seq, title, summary, body, tags, author, created_at, updated_at)
+             SELECT project_id, id, kind, seq, title, summary, body, tags, author, created_at, updated_at
+             FROM artifact_documents_legacy;
+             DROP TABLE artifact_documents_legacy;
+             DROP TABLE IF EXISTS search_artifacts_fts;",
+        )?;
+    }
+    ensure_column(tx, "artifact_documents", "file_path", "TEXT")
+}
+
 pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     conn.execute_batch("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)")?;
     let current: i64 = conn.query_row(
@@ -1209,6 +1231,7 @@ pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     tx.execute_batch(&legacy_agent_sql())?;
     migrate_plan_artifacts(&tx)?;
     migrate_micro_tasks(&tx)?;
+    migrate_artifact_documents(&tx)?;
     migrate_search_fts(&tx)?;
     tx.commit()
 }

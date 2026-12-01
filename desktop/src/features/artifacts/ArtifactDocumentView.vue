@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { convertFileSrc } from '@tauri-apps/api/core'
 import { computed, ref } from 'vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
@@ -7,9 +8,10 @@ import UiMarker from '../../ui/UiMarker.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import { DEFAULT_JITTER, sketchLine } from '../../ui/sketch/sketchPath'
 import { tagLabel, tagMarkerTone } from '../backlog/tags'
+import { useProjects } from '../projects/useProjects'
 import { agentName } from '../team/agents'
 import MarkdownText from '../team/MarkdownText.vue'
-import type { ArtifactDocument } from './artifactApi'
+import { openArtifactFile, revealArtifactFile, type ArtifactDocument } from './artifactApi'
 import { WRAP_CLASSES } from './artifactCardClasses'
 import {
   DOCUMENT_ANONYMOUS_AUTHOR,
@@ -18,6 +20,9 @@ import {
   DOCUMENT_DELETE_MESSAGE,
   DOCUMENT_EDIT_LABEL,
   DOCUMENT_EMPTY_BODY,
+  DOCUMENT_FILE_MISSING_PREVIEW,
+  DOCUMENT_OPEN_FILE_LABEL,
+  DOCUMENT_REVEAL_FILE_LABEL,
 } from './artifactsCopy'
 import { useArtifacts } from './useArtifacts'
 
@@ -35,8 +40,54 @@ const props = defineProps<{ document: ArtifactDocument; kindLabel: string }>()
 const emit = defineEmits<{ edit: []; removed: [] }>()
 
 const artifacts = useArtifacts()
+const projects = useProjects()
 // Uma leitura recusada deixa o checkbox marcado no navegador; trocar a chave refaz o HTML a partir do documento.
 const renderKey = ref(0)
+const fileActionError = ref<string | null>(null)
+
+const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'm4v', 'mkv', 'avi', 'ogv'])
+const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif'])
+const AUDIO_EXTS = new Set(['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac'])
+
+const fileExt = computed(() => {
+  const raw = props.document.filePath ?? ''
+  const dot = raw.lastIndexOf('.')
+  return dot >= 0 ? raw.slice(dot + 1).toLowerCase() : ''
+})
+const fileKind = computed<'video' | 'image' | 'audio' | 'other' | null>(() => {
+  if (!props.document.filePath) return null
+  if (VIDEO_EXTS.has(fileExt.value)) return 'video'
+  if (IMAGE_EXTS.has(fileExt.value)) return 'image'
+  if (AUDIO_EXTS.has(fileExt.value)) return 'audio'
+  return 'other'
+})
+const fileUrl = computed(() => (props.document.filePath ? convertFileSrc(props.document.filePath) : ''))
+const fileName = computed(() => {
+  const raw = props.document.filePath ?? ''
+  return raw.split(/[\\/]/).filter(Boolean).pop() ?? raw
+})
+
+async function openFile(): Promise<void> {
+  const projectId = projects.selected?.id
+  if (!projectId) return
+  fileActionError.value = null
+  try {
+    await openArtifactFile(projectId, props.document.id)
+  } catch (error) {
+    fileActionError.value = error instanceof Error ? error.message : String(error)
+  }
+}
+
+async function revealFile(): Promise<void> {
+  const projectId = projects.selected?.id
+  if (!projectId) return
+  fileActionError.value = null
+  try {
+    await revealArtifactFile(projectId, props.document.id)
+  } catch (error) {
+    fileActionError.value = error instanceof Error ? error.message : String(error)
+  }
+}
 
 const author = computed(() => (props.document.author ? agentName(props.document.author) : DOCUMENT_ANONYMOUS_AUTHOR))
 const created = computed(() => new Date(props.document.createdAt).toLocaleString(DATE_LOCALE))
@@ -85,10 +136,28 @@ async function remove(): Promise<void> {
     </header>
 
     <UiNotice v-if="artifacts.error" :text="artifacts.error" @close="artifacts.clearFeedback()" />
+    <UiNotice v-else-if="fileActionError" :text="fileActionError" @close="fileActionError = null" />
+
+    <section v-if="document.filePath" aria-label="Arquivo referenciado" class="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface-2 p-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-control font-medium text-ink" :title="fileName">{{ fileName }}</p>
+          <p class="truncate font-mono text-tiny text-muted" :title="document.filePath">{{ document.filePath }}</p>
+        </div>
+        <div class="flex shrink-0 flex-wrap gap-2">
+          <UiButton variant="quiet" size="sm" @press="openFile">{{ DOCUMENT_OPEN_FILE_LABEL }}</UiButton>
+          <UiButton variant="quiet" size="sm" @press="revealFile">{{ DOCUMENT_REVEAL_FILE_LABEL }}</UiButton>
+        </div>
+      </div>
+      <video v-if="fileKind === 'video'" :src="fileUrl" controls preload="metadata" class="max-h-96 w-full rounded-sm bg-ink/5" />
+      <img v-else-if="fileKind === 'image'" :src="fileUrl" :alt="document.title" class="max-h-96 max-w-full rounded-sm object-contain" />
+      <audio v-else-if="fileKind === 'audio'" :src="fileUrl" controls class="w-full" />
+      <p v-else class="text-small text-muted">{{ DOCUMENT_FILE_MISSING_PREVIEW }}</p>
+    </section>
 
     <section aria-label="Conteúdo" class="min-w-0">
       <MarkdownText v-if="document.body.trim()" :key="renderKey" :text="document.body" tasks @toggle="toggle" />
-      <p v-else class="text-small text-muted">{{ DOCUMENT_EMPTY_BODY }}</p>
+      <p v-else-if="!document.filePath" class="text-small text-muted">{{ DOCUMENT_EMPTY_BODY }}</p>
     </section>
   </article>
 </template>
