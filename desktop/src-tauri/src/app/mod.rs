@@ -113,6 +113,7 @@ pub(crate) fn run() {
             commands::agents::set_temporary_override,
             commands::agents::clear_temporary_override,
             commands::agents::clear_all_temporary_overrides,
+            commands::agents::validate_agent_models,
             crate::decision::evaluate_prompt_quality,
             crate::decision::evaluate_plan_quality,
             crate::decision::record_decision_outcome,

@@ -42,6 +42,18 @@ export async function importDecisionModel(json: string): Promise<DecisionModelSn
   return invoke<DecisionModelSnapshot>('import_decision_model', { json })
 }
 
+export interface InvalidAgentModel {
+  agent: string
+  agentName: string
+  provider: string
+  model: string
+  availableModels: string[]
+}
+
+export async function validateAgentModels(): Promise<InvalidAgentModel[]> {
+  return invoke<InvalidAgentModel[]>('validate_agent_models')
+}
+
 export async function calibrateDecisionFromGraph(projectId: number): Promise<DecisionModelSnapshot> {
   return invoke<DecisionModelSnapshot>('calibrate_decision_from_graph', { projectId })
 }

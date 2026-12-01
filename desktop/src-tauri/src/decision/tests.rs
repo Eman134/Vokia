@@ -33,3 +33,23 @@ fn delegation_rejects_empty_and_accepts_actionable() {
         .value
     );
 }
+
+#[test]
+fn i18n_en_us_issues_suggestions_and_reasons() {
+    let prompt_en = evaluate_prompt_with_locale("fix it", Locale::EnUs);
+    assert!(prompt_en.issues.iter().any(|i| i.contains("too short")));
+    assert!(prompt_en.suggestions.iter().any(|s| s.contains("minimum context")));
+
+    let plan_en = evaluate_plan_with_locale("just do it", Locale::EnUs);
+    assert!(plan_en.issues.iter().any(|i| i.contains("clear goal")));
+
+    let del_en = evaluate_delegation_with_locale(
+        "Implement compaction in desktop/src-tauri/src/attachments/mod.rs and verify with cargo test.",
+        Locale::EnUs,
+    );
+    assert!(del_en.value);
+    assert_eq!(
+        del_en.reasons,
+        vec!["Delegation contains a goal and minimum context.".to_string()]
+    );
+}

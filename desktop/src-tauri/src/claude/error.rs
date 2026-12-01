@@ -95,6 +95,23 @@ impl ClaudeError {
     pub fn is_auth_or_billing(&self) -> bool {
         self.auth_or_billing_reason().is_some()
     }
+
+    pub fn invalid_model_message(&self) -> Option<String> {
+        match self {
+            ClaudeError::ForCli { inner, .. } => inner.invalid_model_message(),
+            ClaudeError::Reported(message) | ClaudeError::Exit { message, .. } => {
+                let lower = message.to_ascii_lowercase();
+                if lower.contains("invalid model selection")
+                    || lower.contains("is not recognized as a known model")
+                {
+                    Some(message.clone())
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }
+    }
 }
 
 pub fn classify_auth_or_billing_message(text: &str) -> Option<String> {

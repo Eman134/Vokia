@@ -3,16 +3,7 @@ import { computed, nextTick, ref, useId, watch } from 'vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import { useProjects } from '../projects/useProjects'
-import {
-  NEW_REQUEST_CANCEL_LABEL,
-  NEW_REQUEST_CREATING_LABEL,
-  NEW_REQUEST_DESCRIPTION_LABEL,
-  NEW_REQUEST_DESCRIPTION_PLACEHOLDER,
-  NEW_REQUEST_DIALOG_TITLE,
-  NEW_REQUEST_SUBMIT_LABEL,
-  NEW_REQUEST_TITLE_LABEL,
-  NEW_REQUEST_TITLE_PLACEHOLDER,
-} from './tasksPageCopy'
+import { TASKS_COPY } from './tasksPageCopy'
 import { trapFocus } from './dialogFocus'
 import { useBacklog } from './useBacklog'
 
@@ -75,25 +66,25 @@ function submit(): void {
       @keydown.esc.stop="backlog.cancelRequest()"
       @keydown.tab="trapFocus($event, dialog)"
     >
-      <b :id="titleId" class="text-control text-ink">{{ NEW_REQUEST_DIALOG_TITLE }}</b>
+      <b :id="titleId" class="text-control text-ink">{{ TASKS_COPY.newRequestDialogTitle }}</b>
       <label class="flex flex-col gap-1.5" :for="fieldTitleId">
-        <span :class="LABEL_CLASSES">{{ NEW_REQUEST_TITLE_LABEL }}</span>
+        <span :class="LABEL_CLASSES">{{ TASKS_COPY.newRequestTitleLabel }}</span>
         <input
           :id="fieldTitleId"
           v-model="draft.title"
           data-testid="new-request-title"
-          :placeholder="NEW_REQUEST_TITLE_PLACEHOLDER"
+          :placeholder="TASKS_COPY.newRequestTitlePlaceholder"
           :class="[CONTROL_CLASSES, 'h-9']"
           @keydown.enter="submit"
         />
       </label>
       <label class="flex flex-col gap-1.5" :for="descriptionId">
-        <span :class="LABEL_CLASSES">{{ NEW_REQUEST_DESCRIPTION_LABEL }}</span>
+        <span :class="LABEL_CLASSES">{{ TASKS_COPY.newRequestDescriptionLabel }}</span>
         <textarea
           :id="descriptionId"
           v-model="draft.description"
           data-testid="new-request-description"
-          :placeholder="NEW_REQUEST_DESCRIPTION_PLACEHOLDER"
+          :placeholder="TASKS_COPY.newRequestDescriptionPlaceholder"
           :rows="DESCRIPTION_ROWS"
           class="py-2"
           :class="CONTROL_CLASSES"
@@ -107,10 +98,10 @@ function submit(): void {
           :disabled="backlog.creating"
           @press="backlog.cancelRequest()"
         >
-          {{ NEW_REQUEST_CANCEL_LABEL }}
+          {{ TASKS_COPY.newRequestCancel }}
         </UiButton>
         <UiButton data-testid="new-request-submit" variant="primary" size="lg" :disabled="!canSubmit" @press="submit">
-          {{ backlog.creating ? NEW_REQUEST_CREATING_LABEL : NEW_REQUEST_SUBMIT_LABEL }}
+          {{ backlog.creating ? TASKS_COPY.newRequestCreating : TASKS_COPY.newRequestSubmit }}
         </UiButton>
       </div>
     </section>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
 import UiPageHeader from '../../ui/UiPageHeader.vue'
 import AgentPortrait from '../team/AgentPortrait.vue'
@@ -9,6 +10,7 @@ import MemoryList from './MemoryList.vue'
 import LearningSuggestionsPanel from './LearningSuggestionsPanel.vue'
 import { useLearningSuggestions } from './useLearningSuggestions'
 
+const { t } = useI18n()
 const learningStore = useLearningSuggestions()
 const roster = useRoster()
 
@@ -21,7 +23,6 @@ onMounted(() => {
 })
 
 const PAGE_CLASSES = `flex h-full min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto lg:overflow-hidden ${PAGE_INSET_CLASSES}`
-const PAGE_TITLE = 'Memória e grafo'
 const SECTIONS_CLASSES = 'flex min-h-0 flex-1 flex-col gap-4 lg:flex-row'
 const SECTION_CLASSES = 'flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-line bg-surface'
 const MEMORY_SECTION_CLASSES = `${SECTION_CLASSES} max-h-[420px] w-full shrink-0 lg:h-full lg:max-h-none lg:w-[310px] xl:w-[340px]`
@@ -31,12 +32,12 @@ const GRAPH_SECTION_CLASSES = `${SECTION_CLASSES} min-h-[420px] flex-1 lg:h-full
 <template>
   <main :class="PAGE_CLASSES">
     <div class="flex items-center gap-3">
-      <UiPageHeader :title="PAGE_TITLE" />
+      <UiPageHeader :title="t('memory.pageTitle')" />
       <span
         v-if="learningStore.pendingCount > 0"
         class="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-0.5 text-tiny font-semibold text-accent"
       >
-        {{ learningStore.pendingCount }} pendente{{ learningStore.pendingCount === 1 ? '' : 's' }}
+        {{ t('memory.pendingCount', { count: learningStore.pendingCount }) }}
       </span>
     </div>
 
@@ -44,19 +45,19 @@ const GRAPH_SECTION_CLASSES = `${SECTION_CLASSES} min-h-[420px] flex-1 lg:h-full
       <input
         v-model="learningStore.searchQuery"
         type="search"
-        placeholder="Buscar memórias, visão macro, arquivos ou cards…"
-        aria-label="Buscar na memória e grafo"
+        :placeholder="t('memory.searchPlaceholder')"
+        :aria-label="t('memory.searchAria')"
         class="h-8 w-full min-w-[220px] flex-1 rounded-md border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-muted focus:border-ink focus:outline-none sm:max-w-xs"
         data-testid="memory-search"
       />
-      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por agente">
+      <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('memory.filterByAgentAria')">
         <button
           type="button"
           class="cursor-pointer rounded-full border px-2.5 py-1 text-tiny font-medium transition-colors"
           :class="learningStore.agentFilter === null ? 'border-ink bg-ink text-bg' : 'border-line bg-surface text-muted hover:text-ink'"
           @click="learningStore.setAgentFilter(null)"
         >
-          Todos
+          {{ t('memory.all') }}
         </button>
         <button
           v-for="agent in roster.agents"
@@ -76,16 +77,16 @@ const GRAPH_SECTION_CLASSES = `${SECTION_CLASSES} min-h-[420px] flex-1 lg:h-full
         class="h-8 cursor-pointer rounded-md border border-line bg-surface-2 px-2.5 text-caption text-muted hover:text-ink"
         @click="learningStore.clearFilters()"
       >
-        Limpar filtros
+        {{ t('memory.clearFilters') }}
       </button>
     </div>
 
-    <LearningSuggestionsPanel title="Memória › Sugestões" />
+    <LearningSuggestionsPanel :title="t('memory.suggestionsTitle')" />
     <div :class="SECTIONS_CLASSES">
-      <section aria-label="Memória" :class="MEMORY_SECTION_CLASSES">
+      <section :aria-label="t('memory.memoryAria')" :class="MEMORY_SECTION_CLASSES">
         <MemoryList />
       </section>
-      <section aria-label="Grafo do código" :class="GRAPH_SECTION_CLASSES">
+      <section :aria-label="t('memory.graphAria')" :class="GRAPH_SECTION_CLASSES">
         <ContextGraphPanel />
       </section>
     </div>

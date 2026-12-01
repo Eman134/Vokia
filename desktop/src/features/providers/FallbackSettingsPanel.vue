@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiSelect from '../../ui/UiSelect.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
@@ -21,27 +22,29 @@ const CHIP_ACTIVE_CLASSES = 'border-accent bg-accent-soft text-accent'
 const CHIP_IDLE_CLASSES = 'border-line bg-surface text-muted hover:bg-hover hover:text-ink'
 const INPUT_CLASSES = `h-8 rounded-md border border-line bg-surface px-2.5 text-control text-ink ${INK_FOCUS_CLASSES}`
 
-const TIER_OPTIONS: readonly { label: string; value: ModelTier }[] = [
-  { label: 'Básico', value: 'basic' },
-  { label: 'Intermediário', value: 'intermediate' },
-  { label: 'Avançado', value: 'advanced' },
-]
+const { t } = useI18n()
 
-const TIER_LABELS: Record<ModelTier, string> = {
-  basic: 'Básico',
-  intermediate: 'Intermediário',
-  advanced: 'Avançado',
-}
+const TIER_OPTIONS = computed((): readonly { label: string; value: ModelTier }[] => [
+  { label: t('providers.tierBasic'), value: 'basic' },
+  { label: t('providers.tierIntermediate'), value: 'intermediate' },
+  { label: t('providers.tierAdvanced'), value: 'advanced' },
+])
 
-const MODE_OPTIONS: readonly { label: string; value: TargetMode }[] = [
-  { label: 'Por nível', value: 'tier' },
-  { label: 'Modelo específico', value: 'model' },
-]
+const TIER_LABELS = computed((): Record<ModelTier, string> => ({
+  basic: t('providers.tierBasic'),
+  intermediate: t('providers.tierIntermediate'),
+  advanced: t('providers.tierAdvanced'),
+}))
 
-const EFFORT_SELECT_OPTIONS: readonly { label: string; value: string }[] = [
-  { label: 'Padrão do provedor', value: '' },
+const MODE_OPTIONS = computed((): readonly { label: string; value: TargetMode }[] => [
+  { label: t('providers.modeByTier'), value: 'tier' },
+  { label: t('providers.modeSpecificModel'), value: 'model' },
+])
+
+const EFFORT_SELECT_OPTIONS = computed((): readonly { label: string; value: string }[] => [
+  { label: t('providers.defaultProviderEffort'), value: '' },
   ...REASONING_EFFORT_OPTIONS.map((opt) => ({ label: opt.label, value: opt.value })),
-]
+])
 
 const COOLDOWN_PRESETS: readonly { label: string; secs: number }[] = [
   { label: '1 min', secs: 60 },
@@ -50,11 +53,11 @@ const COOLDOWN_PRESETS: readonly { label: string; secs: number }[] = [
   { label: '15 min', secs: 900 },
 ]
 
-const REASON_LABELS: Record<OverrideReason, string> = {
-  'usage-limit': 'Limite de uso',
-  'model-unavailable': 'Modelo indisponível',
-  'manual-temp': 'Manual temporário',
-}
+const REASON_LABELS = computed((): Record<OverrideReason, string> => ({
+  'usage-limit': t('providers.reasonUsageLimit'),
+  'model-unavailable': t('providers.reasonModelUnavailable'),
+  'manual-temp': t('providers.reasonManualTemp'),
+}))
 
 const providersStore = useProviders()
 const activeLlm = useActiveLlm()
@@ -110,7 +113,7 @@ watch(
 
 const providerOptions = computed(() =>
   providersStore.providers.map((provider) => ({
-    label: provider.installed ? provider.label : `${provider.label} (não instalado)`,
+    label: provider.installed ? provider.label : t('providers.notInstalled', { label: provider.label }),
     value: provider.id,
   })),
 )
@@ -164,7 +167,7 @@ function describeTarget(item: Pick<FallbackChainItem, 'cli' | 'modelTier' | 'mod
   if (item.model) {
     parts.push(item.model)
   } else if (item.modelTier) {
-    parts.push(`Nível ${TIER_LABELS[item.modelTier]}`)
+    parts.push(`Nível ${TIER_LABELS.value[item.modelTier]}`)
   } else {
     parts.push('Modelo padrão')
   }

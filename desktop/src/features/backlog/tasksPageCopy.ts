@@ -1,9 +1,16 @@
+import { i18n } from '../../i18n'
 import type { BacklogColumn } from './backlogTypes'
 
+const t = (key: string) => i18n.global.t(key)
+
 export const TASKS_TITLE = 'Tasks'
+export function sprintsButtonLabel() { return t('backlog.sprintsButton') }
 export const SPRINTS_BUTTON_LABEL = 'Sprints'
+export function sprintAllLabel() { return t('backlog.sprintAll') }
 export const SPRINT_ALL_LABEL = 'Sprint: todas'
+export function sprintNoneLabel() { return t('backlog.sprintNone') }
 export const SPRINT_NONE_LABEL = 'Sem sprint'
+export function newRequestLabel() { return t('backlog.newRequest') }
 export const NEW_REQUEST_LABEL = 'Novo pedido'
 export const NEW_REQUEST_DIALOG_TITLE = 'Novo pedido'
 export const NEW_REQUEST_TITLE_LABEL = 'Título'
@@ -22,6 +29,29 @@ export const LOADING_TEXT = 'Carregando o backlog…'
 export const EMPTY_BOARD_TITLE = 'Nenhum item neste projeto.'
 export const EMPTY_BOARD_TEXT = 'Quando um pedido virar item, ele aparece aqui.'
 export const LOAD_ERROR_PREFIX = 'Não foi possível carregar o backlog: '
+
+export const TASKS_COPY = {
+  get title() { return t('backlog.title') },
+  get sprintsButton() { return t('backlog.sprintsButton') },
+  get sprintAll() { return t('backlog.sprintAll') },
+  get sprintNone() { return t('backlog.sprintNone') },
+  get newRequest() { return t('backlog.newRequest') },
+  get newRequestDialogTitle() { return t('backlog.newRequestDialogTitle') },
+  get newRequestTitleLabel() { return t('backlog.newRequestTitleLabel') },
+  get newRequestDescriptionLabel() { return t('backlog.newRequestDescriptionLabel') },
+  get newRequestTitlePlaceholder() { return t('backlog.newRequestTitlePlaceholder') },
+  get newRequestDescriptionPlaceholder() { return t('backlog.newRequestDescriptionPlaceholder') },
+  get newRequestCancel() { return t('common.cancel') },
+  get newRequestSubmit() { return t('backlog.createRequest') },
+  get newRequestCreating() { return t('backlog.creatingRequest') },
+  get noProjectNotice() { return t('backlog.noProjectNotice') },
+  get emptyColumn() { return t('backlog.emptyColumn') },
+  get allFeatures() { return t('backlog.allFeatures') },
+  get loading() { return t('backlog.loading') },
+  get emptyBoardTitle() { return t('backlog.emptyBoardTitle') },
+  get emptyBoardText() { return t('backlog.emptyBoardText') },
+  get loadErrorPrefix() { return t('backlog.loadErrorPrefix') },
+}
 
 export interface ColumnMeta {
   name: BacklogColumn

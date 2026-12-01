@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { TurnPlan, TurnPlanStep, TurnPlanStepStatus } from './events'
 import type { TurnPlanCardStatus } from './useTurnPlans'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -12,19 +13,19 @@ const props = defineProps<{
   defaultOpen?: boolean
 }>()
 
-const CARD_TITLE = 'Plano do turno'
-const REPLACED_TITLE = 'Plano anterior'
-const STATUS_LABELS: Record<TurnPlanCardStatus, string> = {
-  active: 'Em andamento',
-  completed: 'Concluído',
-  partial: 'Parcial',
-  replaced: 'Substituído',
-}
-const STEP_STATUS_SR: Record<TurnPlanStepStatus, string> = {
-  pending: 'Pendente',
-  in_progress: 'Em andamento',
-  completed: 'Concluída',
-}
+const { t } = useI18n()
+
+const STATUS_LABELS = computed((): Record<TurnPlanCardStatus, string> => ({
+  active: t('team.turnPlan.statusActive'),
+  completed: t('team.turnPlan.statusCompleted'),
+  partial: t('team.turnPlan.statusPartial'),
+  replaced: t('team.turnPlan.statusReplaced'),
+}))
+const STEP_STATUS_SR = computed((): Record<TurnPlanStepStatus, string> => ({
+  pending: t('team.turnPlan.stepPending'),
+  in_progress: t('team.turnPlan.stepInProgress'),
+  completed: t('team.turnPlan.stepCompleted'),
+}))
 
 const CARD_CLASSES = 'flex min-w-0 flex-col rounded-md border border-line bg-surface'
 const CARD_REPLACED_CLASSES = 'flex min-w-0 flex-col rounded-md border border-line/70 bg-surface-2/50'
@@ -61,9 +62,11 @@ const progressPercent = computed(() =>
   totalCount.value > 0 ? Math.round((completedCount.value / totalCount.value) * 100) : 0,
 )
 const progressLabel = computed(
-  () => `${completedCount.value}/${totalCount.value} ${completedCount.value === 1 ? 'concluída' : 'concluídas'}`,
+  () => t('team.turnPlan.progress', { done: completedCount.value, total: totalCount.value }),
 )
-const titleText = computed(() => (props.status === 'replaced' ? REPLACED_TITLE : (props.title ?? CARD_TITLE)))
+const titleText = computed(() =>
+  props.status === 'replaced' ? t('team.turnPlan.replacedTitle') : (props.title ?? t('team.turnPlan.title')),
+)
 const progressBarFillClasses = computed(() =>
   props.status === 'completed' ? 'bg-ok' : 'bg-accent',
 )

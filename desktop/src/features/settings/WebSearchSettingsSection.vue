@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiSelect from '../../ui/UiSelect.vue'
 import UiSwitch from '../../ui/UiSwitch.vue'
@@ -22,16 +23,18 @@ const LABEL_TEXT_CLASSES = 'text-label font-medium text-muted'
 const AUTO_PROVIDER_VALUE = ''
 const CUSTOM_PRESET_VALUE = 'custom'
 
-const MODE_OPTIONS: readonly { label: string; value: WebSearchMode }[] = [
-  { label: 'Provedor auxiliar (chamada efêmera sem arquivos)', value: 'auxiliary_provider' },
-  { label: 'Conector MCP / API de busca', value: 'mcp_connector' },
-  { label: 'Desativado', value: 'disabled' },
-]
+const { t } = useI18n()
 
-const PRESET_OPTIONS = [
+const MODE_OPTIONS = computed((): readonly { label: string; value: WebSearchMode }[] => [
+  { label: t('settings.webSearch.modeAuxiliary'), value: 'auxiliary_provider' },
+  { label: t('settings.webSearch.modeMcp'), value: 'mcp_connector' },
+  { label: t('settings.webSearch.modeDisabled'), value: 'disabled' },
+])
+
+const PRESET_OPTIONS = computed(() => [
   ...MCP_SEARCH_PRESETS.map((preset) => ({ label: preset.label, value: preset.id })),
-  { label: 'Personalizado', value: CUSTOM_PRESET_VALUE },
-]
+  { label: t('settings.webSearch.customPreset'), value: CUSTOM_PRESET_VALUE },
+])
 
 const providersStore = useProviders()
 
@@ -62,7 +65,7 @@ const eligibleAuxiliaryProviders = computed(() =>
 )
 
 const auxiliaryProviderOptions = computed(() => [
-  { label: 'Automático (primeiro provedor conectado com busca nativa)', value: AUTO_PROVIDER_VALUE },
+  { label: t('settings.webSearch.auxiliaryAuto'), value: AUTO_PROVIDER_VALUE },
   ...eligibleAuxiliaryProviders.value.map((p) => ({ label: p.label, value: p.id })),
 ])
 
@@ -124,7 +127,7 @@ async function toggleProviderNativeSearch(provider: ProviderWithStatus, nextValu
       hasNativeWebSearch: nextValue,
     })
   } catch (error) {
-    saveError.value = `Não foi possível atualizar ${provider.label}: ${String(error)}`
+    saveError.value = t('settings.webSearch.updateProviderError', { label: provider.label, error: String(error) })
   } finally {
     togglingProviderId.value = null
   }
@@ -162,9 +165,9 @@ async function saveSearchConfig(): Promise<void> {
       mcpConnector,
     }
     await saveSetting(WEB_SEARCH_SETTING_KEY, JSON.stringify(payload))
-    saveFeedback.value = 'Configuração de pesquisa web salva.'
+    saveFeedback.value = t('settings.webSearch.savedFeedback')
   } catch (error) {
-    saveError.value = `Erro ao salvar pesquisa: ${String(error)}`
+    saveError.value = t('settings.webSearch.saveError', { error: String(error) })
   } finally {
     saving.value = false
   }
@@ -173,77 +176,77 @@ async function saveSearchConfig(): Promise<void> {
 
 <template>
   <div class="flex flex-col gap-4" data-testid="web-search-settings">
-    <section :class="CARD_CLASSES" aria-label="Pesquisa web unificada">
+    <section :class="CARD_CLASSES" :aria-label="t('settings.webSearch.aria')">
       <div>
-        <h3 class="text-control font-semibold text-ink">Pesquisa web para provedores sem busca nativa</h3>
+        <h3 class="text-control font-semibold text-ink">{{ t('settings.webSearch.title') }}</h3>
         <p class="text-caption text-muted">
-          Provedores com busca nativa continuam usando sua busca inline (preservando prompt cache). Os demais usam o backend configurado abaixo.
+          {{ t('settings.webSearch.description') }}
         </p>
       </div>
 
       <label class="flex flex-col gap-1.5">
-        <span :class="LABEL_TEXT_CLASSES">Modo de pesquisa</span>
-        <UiSelect v-model="mode" :options="MODE_OPTIONS" label="Modo de pesquisa web" />
+        <span :class="LABEL_TEXT_CLASSES">{{ t('settings.webSearch.modeLabel') }}</span>
+        <UiSelect v-model="mode" :options="MODE_OPTIONS" :label="t('settings.webSearch.modeAria')" />
       </label>
 
       <div v-if="mode === 'auxiliary_provider'" class="flex flex-col gap-2">
         <label class="flex flex-col gap-1.5">
-          <span :class="LABEL_TEXT_CLASSES">Provedor auxiliar</span>
+          <span :class="LABEL_TEXT_CLASSES">{{ t('settings.webSearch.auxiliaryLabel') }}</span>
           <UiSelect
             v-model="auxiliaryProviderId"
             :options="auxiliaryProviderOptions"
-            label="Provedor auxiliar de pesquisa"
+            :label="t('settings.webSearch.auxiliaryAria')"
           />
         </label>
         <p v-if="eligibleAuxiliaryProviders.length === 0" class="text-small text-warn-text">
-          Nenhum provedor conectado possui busca web nativa ativa no momento. Conecte um provedor compatível ou use um conector MCP.
+          {{ t('settings.webSearch.noEligibleProviders') }}
         </p>
         <p v-else class="text-small text-muted">
-          Executa turno efêmero sem ferramentas locais nem arquivos do projeto, retornando apenas resumo e URLs fonte.
+          {{ t('settings.webSearch.auxiliaryHint') }}
         </p>
       </div>
 
       <div v-if="mode === 'mcp_connector'" class="flex flex-col gap-3 rounded-md border border-line bg-surface-2 p-4">
         <label class="flex flex-col gap-1.5">
-          <span :class="LABEL_TEXT_CLASSES">Preset de conector MCP</span>
+          <span :class="LABEL_TEXT_CLASSES">{{ t('settings.webSearch.presetLabel') }}</span>
           <UiSelect
             :model-value="selectedPreset"
             :options="PRESET_OPTIONS"
-            label="Preset de conector MCP"
+            :label="t('settings.webSearch.presetLabel')"
             @update:model-value="applyPreset(String($event))"
           />
         </label>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label class="flex flex-col gap-1">
-            <span :class="LABEL_TEXT_CLASSES">Nome do servidor</span>
+            <span :class="LABEL_TEXT_CLASSES">{{ t('settings.webSearch.serverName') }}</span>
             <input v-model="serverName" type="text" placeholder="brave-search" :class="INPUT_CLASSES" />
           </label>
           <label class="flex flex-col gap-1">
-            <span :class="LABEL_TEXT_CLASSES">Ferramenta (opcional)</span>
+            <span :class="LABEL_TEXT_CLASSES">{{ t('settings.webSearch.toolName') }}</span>
             <input v-model="toolName" type="text" placeholder="web_search" :class="INPUT_CLASSES" />
           </label>
         </div>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label class="flex flex-col gap-1">
-            <span :class="LABEL_TEXT_CLASSES">Comando (stdio)</span>
+            <span :class="LABEL_TEXT_CLASSES">{{ t('settings.webSearch.command') }}</span>
             <input v-model="command" type="text" placeholder="npx" :class="INPUT_CLASSES" />
           </label>
           <label class="flex flex-col gap-1">
-            <span :class="LABEL_TEXT_CLASSES">Argumentos</span>
+            <span :class="LABEL_TEXT_CLASSES">{{ t('settings.webSearch.args') }}</span>
             <input v-model="argsText" type="text" placeholder="-y @upstash/context7-mcp" :class="INPUT_CLASSES" />
           </label>
         </div>
 
         <label class="flex flex-col gap-1">
-          <span :class="LABEL_TEXT_CLASSES">URL HTTP MCP (opcional, substitui comando stdio)</span>
+          <span :class="LABEL_TEXT_CLASSES">{{ t('settings.webSearch.httpUrl') }}</span>
           <input v-model="url" type="url" placeholder="https://..." :class="INPUT_CLASSES" />
         </label>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label class="flex flex-col gap-1">
-            <span :class="LABEL_TEXT_CLASSES">Variável de ambiente (chave)</span>
+            <span :class="LABEL_TEXT_CLASSES">{{ t('settings.webSearch.envKey') }}</span>
             <input
               v-model="envKey"
               type="text"
@@ -252,7 +255,7 @@ async function saveSearchConfig(): Promise<void> {
             />
           </label>
           <label class="flex flex-col gap-1">
-            <span :class="LABEL_TEXT_CLASSES">Valor / Token</span>
+            <span :class="LABEL_TEXT_CLASSES">{{ t('settings.webSearch.envValue') }}</span>
             <input v-model="envValue" type="password" placeholder="••••••" :class="INPUT_CLASSES" />
           </label>
         </div>
@@ -268,16 +271,16 @@ async function saveSearchConfig(): Promise<void> {
           data-testid="save-web-search"
           @press="saveSearchConfig()"
         >
-          {{ saving ? 'Salvando...' : 'Salvar pesquisa' }}
+          {{ saving ? t('common.saving') : t('settings.webSearch.saveButton') }}
         </UiButton>
       </div>
     </section>
 
-    <section :class="CARD_CLASSES" aria-label="Busca web nativa por provedor">
+    <section :class="CARD_CLASSES" :aria-label="t('settings.webSearch.nativeSearchTitle')">
       <div>
-        <h3 class="text-control font-semibold text-ink">Busca web nativa por provedor</h3>
+        <h3 class="text-control font-semibold text-ink">{{ t('settings.webSearch.nativeSearchTitle') }}</h3>
         <p class="text-caption text-muted">
-          Quando ativado, o provedor usa sua busca embutida e não recebe a ferramenta <code>web_search</code> no prompt.
+          {{ t('settings.webSearch.nativeSearchDesc', { tool: 'web_search' }) }}
         </p>
       </div>
 
@@ -290,18 +293,18 @@ async function saveSearchConfig(): Promise<void> {
           <div class="flex min-w-0 flex-col">
             <span class="truncate text-control font-medium text-ink">{{ provider.label }}</span>
             <span class="text-small text-muted">
-              {{ provider.hasNativeWebSearch ? 'Usa busca nativa inline' : 'Usa pesquisa unificada do Vokia' }}
+              {{ provider.hasNativeWebSearch ? t('settings.webSearch.usesNativeSearch') : t('settings.webSearch.usesUnifiedSearch') }}
             </span>
           </div>
           <UiSwitch
             :model-value="Boolean(provider.hasNativeWebSearch)"
             :disabled="togglingProviderId === provider.id"
-            :label="`Busca web nativa em ${provider.label}`"
+            :label="t('settings.webSearch.nativeSearchSwitchAria', { label: provider.label })"
             @update:model-value="toggleProviderNativeSearch(provider, $event)"
           />
         </li>
       </ul>
-      <p v-else class="text-caption text-muted">Nenhum provedor carregado.</p>
+      <p v-else class="text-caption text-muted">{{ t('settings.webSearch.noProviders') }}</p>
     </section>
   </div>
 </template>

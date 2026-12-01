@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiChip from '../../ui/UiChip.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiNotice from '../../ui/UiNotice.vue'
@@ -12,7 +13,7 @@ import ProjectCard from './ProjectCard.vue'
 import ProjectEditForm from './ProjectEditForm.vue'
 import ContextGraphModal from '../memory/ContextGraphModal.vue'
 import { scanProjectGraph } from '../memory/learningApi'
-import { NEW_PROJECT_LABEL, PROJECTS_TITLE } from './projetosCopy'
+import { PROJECTS_COPY } from './projetosCopy'
 import {
   isProjectError,
   type PermissionLevel,
@@ -21,10 +22,10 @@ import {
 } from './projectsApi'
 import { useProjects } from './useProjects'
 
-const NO_PROJECTS_TEXT = 'Nenhum projeto ainda. Crie o primeiro para começar.'
 const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto ${PAGE_INSET_CLASSES}`
 const GRID_CLASSES = 'grid grid-cols-[repeat(auto-fill,minmax(min(440px,100%),1fr))] gap-4.5'
 
+const { t } = useI18n()
 const navigation = useNavigation()
 const projectsStore = useProjects()
 const feed = useFeed()
@@ -86,7 +87,12 @@ async function scanProject(project: Project) {
   scanNotice.value = null
   try {
     const outcome = await scanProjectGraph(project.id)
-    scanNotice.value = `Grafo de ${project.name} atualizado por ${outcome.agent}: ${outcome.createdMemories} memórias e ${outcome.linkedFiles} arquivos conectados.`
+    scanNotice.value = t('projects.graphScanned', {
+      name: project.name,
+      agent: outcome.agent,
+      memories: outcome.createdMemories,
+      files: outcome.linkedFiles,
+    })
   } catch (cause) {
     failure.value = describe(cause)
   } finally {
@@ -105,16 +111,16 @@ onMounted(async () => {
 
 <template>
   <section :class="PAGE_CLASSES">
-    <UiPageHeader :title="PROJECTS_TITLE">
+    <UiPageHeader :title="PROJECTS_COPY.title">
       <template #actions>
-        <UiChip kind="add" data-testid="new-project" :label="`+ ${NEW_PROJECT_LABEL}`" @press="navigation.goTo('novo-projeto')" />
+        <UiChip kind="add" data-testid="new-project" :label="`+ ${PROJECTS_COPY.newProject}`" @press="navigation.goTo('novo-projeto')" />
       </template>
     </UiPageHeader>
 
     <UiNotice v-if="failure" :text="failure" @close="failure = null" />
     <UiNotice v-if="scanNotice" :text="scanNotice" @close="scanNotice = null" />
 
-    <UiEmpty v-if="projectsStore.loaded && projectsStore.projects.length === 0" :title="NO_PROJECTS_TEXT" />
+    <UiEmpty v-if="projectsStore.loaded && projectsStore.projects.length === 0" :title="t('projects.noProjectsText')" />
 
     <div :class="GRID_CLASSES">
       <ProjectCard

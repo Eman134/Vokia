@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
 import {
   PAGE_LABELS,
   PROJECT_LIST_PAGE,
@@ -42,7 +43,6 @@ const GROUP = 'flex flex-col gap-0.5'
 const SECTION_DIVIDER = 'my-0.5 h-px w-full shrink-0 bg-graphite-soft'
 const ICON_SIZE = 17
 const SEARCH_ICON = 'M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M10.8 10.8 14 14'
-const SEARCH_LABEL = 'Buscar'
 const SEARCH_SHORTCUT = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘K' : 'Ctrl+K'
 const SEARCH_KBD = 'ml-auto rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-tiny text-faint'
 const NEW_PROJECT_ICON = 'M8 3v10M3 8h10'
@@ -60,6 +60,7 @@ const SUBLIST = `grid transition-[grid-template-rows,opacity] ${RAIL_MOTION}`
 const SUBLIST_OPEN = 'grid-rows-[1fr] opacity-100'
 const SUBLIST_CLOSED = 'grid-rows-[0fr] opacity-0'
 
+const { t } = useI18n()
 const navigation = useNavigation()
 // Novo projeto é página fora do trilho: o item Projetos segue ativo enquanto ela aparece.
 const railPage = computed<AppPage>(() =>
@@ -79,7 +80,7 @@ watch(
 )
 const itemSize = computed(() => [ITEM, expanded.value && ITEM_EXPANDED_PAD])
 const togglePath = computed(() => `${PANEL_ICON} ${expanded.value ? PANEL_COLLAPSE_ARROW : PANEL_EXPAND_ARROW}`)
-const toggleLabel = computed(() => (expanded.value ? 'Recolher menu' : 'Expandir menu'))
+const toggleLabel = computed(() => (expanded.value ? t('nav.collapseMenu') : t('nav.expandMenu')))
 const hasSingleProject = computed(() => projectsStore.projects.length === 1)
 const pinBusyId = ref<number | null>(null)
 
@@ -147,7 +148,7 @@ function toggleProject(project: Project) {
       <button
         type="button"
         :class="`${ICON_BOX} rounded-md text-ink [--logo-cut:var(--color-paper)] ${INK_FOCUS_CLASSES}`"
-        aria-label="Vokia, início"
+        :aria-label="t('nav.homeAria')"
         title="Vokia"
         @click="navigation.goTo(PROJECT_LIST_PAGE)"
       >
@@ -161,18 +162,18 @@ function toggleProject(project: Project) {
       type="button"
       data-testid="rail-global-search"
       :class="[itemSize, ITEM_OFF, 'shrink-0', expanded && 'w-full']"
-      :aria-label="`${SEARCH_LABEL} (${SEARCH_SHORTCUT})`"
-      :title="`${SEARCH_LABEL} (${SEARCH_SHORTCUT})`"
+      :aria-label="`${t('nav.search')} (${SEARCH_SHORTCUT})`"
+      :title="`${t('nav.search')} (${SEARCH_SHORTCUT})`"
       @click="globalSearch.openDialog()"
     >
       <span :class="ICON_BOX">
         <UiIcon class="flex-none" :path="SEARCH_ICON" :size="ICON_SIZE" />
       </span>
-      <span v-if="expanded" :class="LABEL">{{ SEARCH_LABEL }}</span>
+      <span v-if="expanded" :class="LABEL">{{ t('nav.search') }}</span>
       <kbd v-if="expanded" :class="SEARCH_KBD">{{ SEARCH_SHORTCUT }}</kbd>
     </button>
 
-    <nav aria-label="Workspace" :class="[GROUP, 'shrink-0', expanded && 'w-full']">
+    <nav :aria-label="t('nav.workspace')" :class="[GROUP, 'shrink-0', expanded && 'w-full']">
       <button
         v-for="item in WORKSPACE_ITEMS"
         :key="item.page"
@@ -194,7 +195,7 @@ function toggleProject(project: Project) {
     <div v-if="projectsStore.projects.length > 0 || projectsStore.loaded" :class="SECTION_DIVIDER" aria-hidden="true" />
     <nav
       v-if="projectsStore.projects.length > 0"
-      aria-label="Projetos"
+      :aria-label="t('nav.projects')"
       :class="[GROUP, 'shrink-0', expanded && 'w-full']"
     >
       <template v-for="(project, index) in projectsStore.projects" :key="project.id">
@@ -230,8 +231,8 @@ function toggleProject(project: Project) {
                 ? 'text-accent opacity-100 hover:bg-hover'
                 : 'text-faint opacity-0 group-hover/proj:opacity-100 focus-visible:opacity-100 hover:bg-hover hover:text-ink',
             ]"
-            :aria-label="project.pinned ? `Desafixar ${project.name}` : `Fixar ${project.name}`"
-            :title="project.pinned ? `Desafixar ${project.name}` : `Fixar ${project.name}`"
+            :aria-label="project.pinned ? t('nav.unpinProject', { name: project.name }) : t('nav.pinProject', { name: project.name })"
+            :title="project.pinned ? t('nav.unpinProject', { name: project.name }) : t('nav.pinProject', { name: project.name })"
             :aria-pressed="project.pinned"
             @click.stop="togglePinProject(project)"
           >
@@ -267,7 +268,7 @@ function toggleProject(project: Project) {
       </template>
     </nav>
     <div v-else class="min-h-0 flex-1">
-      <nav v-if="projectsStore.loaded" aria-label="Projetos" :class="[GROUP, 'shrink-0', expanded && 'w-full']">
+      <nav v-if="projectsStore.loaded" :aria-label="t('nav.projects')" :class="[GROUP, 'shrink-0', expanded && 'w-full']">
         <button
           type="button"
           :class="[itemSize, ITEM_OFF]"
@@ -311,7 +312,7 @@ function toggleProject(project: Project) {
         <span :class="ICON_BOX">
           <UiIcon class="flex-none" :path="togglePath" :size="ICON_SIZE" />
         </span>
-        <span v-if="expanded" :class="LABEL">Recolher</span>
+        <span v-if="expanded" :class="LABEL">{{ t('nav.collapse') }}</span>
       </button>
       <UsageAvatar class="-ml-0.75" :expanded="expanded" />
     </div>

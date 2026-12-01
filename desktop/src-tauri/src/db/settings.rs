@@ -8,6 +8,8 @@ use super::error::DbError;
 const SETTING_THEME: &str = "theme";
 // Espelha THEME_CHOICES de src/features/theme/useTheme.ts.
 const THEME_VALUES: &[&str] = &["light", "dark", "system"];
+pub const SETTING_APP_LANGUAGE: &str = "app_language";
+const APP_LANGUAGE_VALUES: &[&str] = &["auto", "pt-BR", "en", "en-US", "es"];
 pub const SETTING_PERMISSION_GRANT: &str = "permission_grant";
 pub const SETTING_AUTO_TRIAGE: &str = "auto_triage";
 pub const SETTING_ACTIVE_LLM: &str = "active_llm";
@@ -53,6 +55,10 @@ enum SettingRule {
 
 const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     (SETTING_THEME, SettingRule::OneOf(THEME_VALUES)),
+    (
+        SETTING_APP_LANGUAGE,
+        SettingRule::OneOf(APP_LANGUAGE_VALUES),
+    ),
     (
         SETTING_PERMISSION_GRANT,
         SettingRule::OneOf(PERMISSION_GRANT_VALUES),
@@ -200,6 +206,11 @@ impl Db {
         Ok(settings
             .get(SETTING_NOTIFICATIONS_ENABLED)
             .map_or(true, |value| value == "true"))
+    }
+
+    pub fn app_language(&self) -> Result<Option<String>, DbError> {
+        let settings = self.load_settings()?;
+        Ok(settings.get(SETTING_APP_LANGUAGE).cloned())
     }
 }
 

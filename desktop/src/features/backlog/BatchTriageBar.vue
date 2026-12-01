@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import { BATCH_BAR_WRAP_CLASSES } from '../team/bar/barClasses'
 
@@ -17,19 +18,17 @@ const emit = defineEmits<{
 
 const PILL_CLASSES =
   'pointer-events-auto flex items-center gap-2.5 rounded-full border border-line bg-surface py-1.5 pr-2 pl-3.5 shadow-bar'
-const CLEAR_TITLE = 'Limpar seleção (Esc)'
 
+const { t } = useI18n()
 const barRef = ref<HTMLElement | null>(null)
 let previousFocus: HTMLElement | null = null
 
 const isVisible = computed(() => props.selectedCount > 0 || props.batchActive === true)
-const countLabel = computed(() =>
-  props.selectedCount === 1 ? '1 selecionado' : `${props.selectedCount} selecionados`,
-)
-const triageLabel = computed(() => `Triar ${countLabel.value}`)
+const countLabel = computed(() => t('backlog.batch.selectedCount', { count: props.selectedCount }))
+const triageLabel = computed(() => t('backlog.batch.triageAction', { label: countLabel.value }))
 const batchStatusLabel = computed(() => {
   const remaining = props.queueCount ?? 0
-  return remaining > 0 ? `Triando lote · ${remaining} na fila` : 'Triando lote…'
+  return remaining > 0 ? t('backlog.batch.triagingWithQueue', { count: remaining }) : t('backlog.batch.triaging')
 })
 
 function onFocusIn(event: FocusEvent): void {
@@ -60,7 +59,7 @@ defineExpose({ restoreFocusIfInside })
     ref="barRef"
     :class="BATCH_BAR_WRAP_CLASSES"
     role="region"
-    aria-label="Triagem em lote"
+    :aria-label="t('backlog.batch.regionAria')"
     data-testid="batch-triage-bar"
     @focusin="onFocusIn"
   >
@@ -70,7 +69,7 @@ defineExpose({ restoreFocusIfInside })
           {{ countLabel }}
         </span>
         <span v-if="queueCount && queueCount > 0" class="text-meta text-muted tabular-nums">
-          · {{ queueCount }} na fila
+          {{ t('backlog.batch.inQueue', { count: queueCount }) }}
         </span>
         <UiButton
           variant="primary"
@@ -86,12 +85,12 @@ defineExpose({ restoreFocusIfInside })
           variant="quiet"
           size="sm"
           class="h-7 rounded-full px-2 text-small"
-          :title="CLEAR_TITLE"
-          aria-label="Limpar seleção"
+          :title="t('backlog.batch.clearTitle')"
+          :aria-label="t('backlog.batch.clearAria')"
           data-testid="batch-triage-clear"
           @press="onClear"
         >
-          Limpar
+          {{ t('backlog.batch.clear') }}
         </UiButton>
       </template>
       <span v-else class="pr-1.5 text-caption text-muted tabular-nums" data-testid="batch-triage-status">

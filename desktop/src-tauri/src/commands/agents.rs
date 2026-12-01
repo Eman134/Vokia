@@ -403,3 +403,48 @@ pub async fn update_ember_llm(
     )
     .await
 }
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InvalidAgentModel {
+    pub agent: String,
+    pub agent_name: String,
+    pub provider: String,
+    pub model: String,
+    pub available_models: Vec<String>,
+}
+
+#[tauri::command]
+pub fn validate_agent_models(app: AppHandle) -> Result<Vec<InvalidAgentModel>, String> {
+    let providers = app.state::<ProviderRegistry>();
+    let registry = app.state::<AgentRegistry>();
+    let listing = registry.listing(&providers).map_err(|e| e.to_string())?;
+    let mut invalid = Vec::new();
+    for agent in listing.agents {
+        let model = agent.model.trim();
+        if model.is_empty() {
+            continue;
+        }
+        let provider_id = agent.cli.as_str();
+        let Ok(provider) = providers.get(provider_id) else {
+            continue;
+        };
+        if provider.models.is_empty() {
+            continue;
+        }
+        let is_valid = provider
+            .models
+            .iter()
+            .any(|m| m.eq_ignore_ascii_case(model));
+        if !is_valid {
+            invalid.push(InvalidAgentModel {
+                agent: agent.id.to_string(),
+                agent_name: agent.name,
+                provider: provider_id.to_string(),
+                model: model.to_string(),
+                available_models: provider.models,
+            });
+        }
+    }
+    Ok(invalid)
+}

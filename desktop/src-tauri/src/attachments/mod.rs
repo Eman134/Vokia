@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::db::Db;
 use crate::mcp::random_hex;
 
-pub use error::AttachmentError;
+pub use error::{AttachmentError, IoAction};
 
 pub const TEMP_DIR: &str = "temp";
 pub const ATTACHMENTS_DIR: &str = "attachments";
@@ -45,7 +45,7 @@ pub struct Attachment {
 
 pub fn project_dir(data_dir: &Path, project_id: i64) -> Result<PathBuf, AttachmentError> {
     let dir = project_path(data_dir, project_id);
-    fs::create_dir_all(&dir).map_err(|error| io_error("criar a pasta de anexos", &dir, error))?;
+    fs::create_dir_all(&dir).map_err(|error| io_error(IoAction::CreateAttachmentsDir, &dir, error))?;
     Ok(dir)
 }
 
@@ -59,7 +59,7 @@ pub fn save_file(
     let metadata = match fs::metadata(source) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Err(not_a_file()),
-        Err(error) => return Err(io_error("ler o arquivo", source, error)),
+        Err(error) => return Err(io_error(IoAction::ReadFile, source, error)),
     };
     if !metadata.is_file() {
         return Err(not_a_file());
@@ -72,7 +72,7 @@ pub fn save_file(
     ensure_fits(&name, metadata.len())?;
     store(db, data_dir, project_id, &name, |target| {
         fs::copy(source, target)
-            .map_err(|error| io_error("copiar o arquivo", source, error))
+            .map_err(|error| io_error(IoAction::CopyFile, source, error))
     })
 }
 
@@ -88,7 +88,7 @@ pub fn save_bytes(
     }
     ensure_fits(name, bytes.len() as u64)?;
     store(db, data_dir, project_id, name, |target| {
-        fs::write(target, bytes).map_err(|error| io_error("gravar o anexo", target, error))?;
+        fs::write(target, bytes).map_err(|error| io_error(IoAction::WriteAttachment, target, error))?;
         Ok(bytes.len() as u64)
     })
 }
@@ -208,7 +208,7 @@ fn store(
     let id = random_hex(ID_BYTES)?;
     let name = sanitize_name(name);
     let dir = project_dir(data_dir, project_id)?.join(&id);
-    fs::create_dir_all(&dir).map_err(|error| io_error("criar a pasta do anexo", &dir, error))?;
+    fs::create_dir_all(&dir).map_err(|error| io_error(IoAction::CreateAttachmentDir, &dir, error))?;
     let target = dir.join(&name);
     let result = write(&target).and_then(|size| {
         let attachment = Attachment {
@@ -231,14 +231,14 @@ fn store(
 fn remove_dir(dir: &Path) -> Result<(), AttachmentError> {
     match fs::remove_dir_all(dir) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
-            Err(io_error("apagar a pasta do anexo", dir, error))
+            Err(io_error(IoAction::DeleteAttachmentDir, dir, error))
         }
         _ => Ok(()),
     }
 }
 
-fn io_error(action: &str, path: &Path, error: io::Error) -> AttachmentError {
-    AttachmentError::Io(format!("{action} ({})", path.display()), error)
+fn io_error(action: IoAction, path: &Path, error: io::Error) -> AttachmentError {
+    AttachmentError::Io(action, path.display().to_string(), error)
 }
 
 fn split_extension(name: &str) -> (&str, &str) {
@@ -326,7 +326,7 @@ pub fn read_image_data_url(data_dir: &Path, path: &Path) -> Result<String, Attac
         ));
     }
     let metadata = fs::metadata(&target)
-        .map_err(|error| io_error("ler metadados do anexo", &target, error))?;
+        .map_err(|error| io_error(IoAction::ReadMetadata, &target, error))?;
     if !metadata.is_file() {
         return Err(AttachmentError::NotAFile(path.display().to_string()));
     }
@@ -343,7 +343,7 @@ pub fn read_image_data_url(data_dir: &Path, path: &Path) -> Result<String, Attac
     let mime = image_mime_type(&target)
         .ok_or_else(|| AttachmentError::UnsupportedImage(path.display().to_string()))?;
     let bytes =
-        fs::read(&target).map_err(|error| io_error("ler a imagem anexada", &target, error))?;
+        fs::read(&target).map_err(|error| io_error(IoAction::ReadAttachedImage, &target, error))?;
     Ok(format!("data:{mime};base64,{}", encode_base64(&bytes)))
 }
 

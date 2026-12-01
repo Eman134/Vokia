@@ -5,6 +5,8 @@ import { isBetweenAgents, type FeedEntry } from './timeline'
 import { useRoster } from './useRoster'
 import { useTemporaryOverrides } from '../providers/useTemporaryOverrides'
 import TemporaryOverrideBadge from '../agents/TemporaryOverrideBadge.vue'
+import InvalidModelModal from '../agents/InvalidModelModal.vue'
+import { useNavigation } from '../../shell/useNavigation'
 import type { AgentProfile } from './teamApi'
 import type { Speaker, VokiaTaskResult } from './events'
 import { permissionResultRow } from './permissionSummary'
@@ -45,6 +47,13 @@ import { DEFAULT_JITTER, sketchArrow } from '../../ui/sketch/sketchPath'
 const props = defineProps<{ entry: FeedEntry }>()
 
 const roster = useRoster()
+const navigation = useNavigation()
+const invalidModelModalOpen = ref(false)
+
+function isInvalidModelError(msg: string): boolean {
+  const lower = msg.toLowerCase()
+  return lower.includes('invalid model selection') || lower.includes('is not recognized as a known model')
+}
 const overrides = useTemporaryOverrides()
 const userProfile = useUserProfile()
 const backlog = useBacklog()
@@ -694,11 +703,40 @@ const graphModalMeta = computed(() => {
   </div>
   <div
     v-else-if="entry.type === 'error'"
-    class="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-caption text-danger"
+    class="flex flex-col gap-2 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-caption text-danger"
     data-testid="log-error-entry"
   >
-    <UiIcon class="mt-0.5 shrink-0" :path="ERROR_ICON_PATH" :size="ICON_SIZE" />
-    <span class="min-w-0 flex-1 wrap-break-word">{{ entry.message }}</span>
+    <div class="flex items-start gap-2">
+      <UiIcon class="mt-0.5 shrink-0" :path="ERROR_ICON_PATH" :size="ICON_SIZE" />
+      <div class="min-w-0 flex-1 wrap-break-word">
+        <p v-if="isInvalidModelError(entry.message)" class="font-semibold">
+          {{ $t('invalidModel.bannerTitle', 'O modelo selecionado é inválido para este provedor.') }}
+        </p>
+        <p class="opacity-90">{{ entry.message }}</p>
+      </div>
+    </div>
+    <div v-if="isInvalidModelError(entry.message)" class="flex flex-wrap gap-2 pl-6">
+      <button
+        type="button"
+        class="cursor-pointer rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
+        @click="invalidModelModalOpen = true"
+      >
+        {{ $t('invalidModel.configureAgent', 'Configurar agente') }}
+      </button>
+      <button
+        type="button"
+        class="cursor-pointer rounded-md border border-line bg-paper px-2.5 py-1 text-xs text-ink hover:bg-surface-2"
+        @click="navigation.goTo('agentes')"
+      >
+        {{ $t('invalidModel.delegateOther', 'Delegar a outro agente') }}
+      </button>
+    </div>
+    <InvalidModelModal
+      v-if="isInvalidModelError(entry.message)"
+      :open="invalidModelModalOpen"
+      :error-message="entry.message"
+      @close="invalidModelModalOpen = false"
+    />
   </div>
   <UsageLimitFailedNotice v-else-if="entry.type === 'usage-limit-failed'" :entry="entry" />
   <p v-else-if="entry.type === 'notice'" class="text-caption text-muted">{{ entry.text }}</p>

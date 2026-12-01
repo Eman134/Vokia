@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiButton from '../../ui/UiButton.vue'
 import UiIcon from '../../ui/UiIcon.vue'
@@ -11,19 +12,21 @@ import { useLogs, type LogEntry, type LogKind } from './useLogs'
 
 type LogFilter = 'all' | 'unread' | LogKind
 
-const FILTERS: ReadonlyArray<{ id: LogFilter; label: string }> = [
-  { id: 'all', label: 'Todos' },
-  { id: 'unread', label: 'Não lidos' },
-  { id: 'error', label: 'Erros' },
-  { id: 'decision', label: 'Decisões' },
-  { id: 'popup', label: 'Popups' },
-]
+const { t, locale } = useI18n()
 
-const KIND_LABELS: Record<LogKind, string> = {
-  error: 'Erro',
-  decision: 'Decisão',
-  popup: 'Popup',
-}
+const FILTERS = computed((): ReadonlyArray<{ id: LogFilter; label: string }> => [
+  { id: 'all', label: t('team.logs.filterAll') },
+  { id: 'unread', label: t('team.logs.filterUnread') },
+  { id: 'error', label: t('team.logs.filterErrors') },
+  { id: 'decision', label: t('team.logs.filterDecisions') },
+  { id: 'popup', label: t('team.logs.filterPopups') },
+])
+
+const KIND_LABELS = computed((): Record<LogKind, string> => ({
+  error: t('team.logs.kindError'),
+  decision: t('team.logs.kindDecision'),
+  popup: t('team.logs.kindPopup'),
+}))
 
 const KIND_BADGE_CLASSES: Record<LogKind, string> = {
   error: 'bg-danger/15 text-danger',
@@ -31,15 +34,8 @@ const KIND_BADGE_CLASSES: Record<LogKind, string> = {
   popup: 'bg-surface-2 text-muted',
 }
 
-const MARK_ALL_READ_LABEL = 'Marcar todos como lidos'
-const MARK_READ_LABEL = 'Marcar como lido'
-const MARK_UNREAD_LABEL = 'Marcar como não lido'
-const READ_LABEL = 'Lido'
-const EMPTY_FILTER_TEXT = 'Nenhum log nesta visualização.'
-
 const ERROR_ICON_PATH = 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z M8 5v3.5M8 10.8v.4'
 const CHECK_ICON_PATH = 'M3.5 8.5 6.5 11.5 12.5 4.5'
-const TIME_FORMAT = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
 const logs = useLogs()
 const filter = ref<LogFilter>('all')
@@ -51,14 +47,14 @@ const filteredItems = computed<LogEntry[]>(() => {
 })
 
 function formatTime(ms: number): string {
-  return TIME_FORMAT.format(ms)
+  return new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }).format(ms)
 }
 </script>
 
 <template>
   <div v-if="logs.items.length > 0" class="flex w-full min-w-0 flex-col gap-3" data-testid="logs-panel">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Filtrar logs">
+      <div class="flex flex-wrap items-center gap-1" role="group" :aria-label="t('team.logs.filterAria')">
         <button
           v-for="option in FILTERS"
           :key="option.id"
@@ -84,12 +80,12 @@ function formatTime(ms: number): string {
         data-testid="logs-mark-all-read"
         @press="logs.markAllRead()"
       >
-        {{ MARK_ALL_READ_LABEL }}
+        {{ t('team.logs.markAllRead') }}
       </UiButton>
     </div>
 
     <p v-if="filteredItems.length === 0" class="py-4 text-center text-caption text-muted">
-      {{ EMPTY_FILTER_TEXT }}
+      {{ t('team.logs.emptyFilter') }}
     </p>
 
     <ol v-else class="flex w-full min-w-0 flex-col gap-2">
@@ -133,13 +129,13 @@ function formatTime(ms: number): string {
             type="button"
             class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-tiny font-medium text-muted hover:bg-hover hover:text-ink"
             :class="INK_FOCUS_CLASSES"
-            :aria-label="logs.isRead(item.id) ? MARK_UNREAD_LABEL : MARK_READ_LABEL"
-            :title="logs.isRead(item.id) ? MARK_UNREAD_LABEL : MARK_READ_LABEL"
+            :aria-label="logs.isRead(item.id) ? t('team.logs.markUnread') : t('team.logs.markRead')"
+            :title="logs.isRead(item.id) ? t('team.logs.markUnread') : t('team.logs.markRead')"
             data-testid="log-toggle-read"
             @click="logs.toggleRead(item.id)"
           >
             <UiIcon :path="CHECK_ICON_PATH" :size="12" />
-            <span>{{ logs.isRead(item.id) ? READ_LABEL : MARK_READ_LABEL }}</span>
+            <span>{{ logs.isRead(item.id) ? t('team.logs.read') : t('team.logs.markRead') }}</span>
           </button>
         </div>
 
@@ -157,8 +153,8 @@ function formatTime(ms: number): string {
         <div v-else-if="item.kind === 'decision'" class="flex flex-col gap-1 text-ink">
           <MarkdownText :text="item.title" tasks class="font-medium text-caption!" />
           <MarkdownText v-if="item.detail" :text="item.detail" tasks class="text-caption! text-muted" />
-          <p v-if="item.answer" class="text-tiny text-ok">Respondida: {{ item.answer }}</p>
-          <p v-else-if="item.undone" class="text-tiny text-muted">Resposta desfeita (pendente)</p>
+          <p v-if="item.answer" class="text-tiny text-ok">{{ t('team.logs.answered', { answer: item.answer }) }}</p>
+          <p v-else-if="item.undone" class="text-tiny text-muted">{{ t('team.logs.answerUndone') }}</p>
         </div>
 
         <div v-else class="flex flex-col gap-1 text-ink">

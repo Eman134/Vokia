@@ -1,6 +1,10 @@
+import { i18n } from '../../i18n'
+
+const t = (key: string) => i18n.global.t(key)
+
 export type SettingsActionId = 'rever-onboarding' | 'abrir-estatisticas' | 'verificar-atualizacoes'
 
-type SettingsAction = { label: string; variant: 'quiet' | 'danger'; id?: SettingsActionId }
+type SettingsAction = { readonly label: string; variant: 'quiet' | 'danger'; id?: SettingsActionId }
 
 type SettingsControl =
   | { kind: 'theme' }
@@ -15,13 +19,13 @@ type SettingsControl =
   | { kind: 'notifications-enabled' }
   | { kind: 'app-version' }
   | { kind: 'switch'; on: boolean }
-  | { kind: 'segmented'; options: readonly string[]; selected: string }
-  | { kind: 'select'; options: readonly string[] }
+  | { kind: 'segmented'; readonly options: readonly string[]; readonly selected: string }
+  | { kind: 'select'; readonly options: readonly string[] }
   | { kind: 'input'; value: string; unit?: string }
   | { kind: 'value'; text: string; note: string }
   | { kind: 'code'; values: readonly string[]; tone?: 'ok' | 'danger' }
-  | { kind: 'keys'; keys: readonly string[] }
-  | { kind: 'actions'; actions: readonly SettingsAction[] }
+  | { kind: 'keys'; readonly keys: readonly string[] }
+  | { kind: 'actions'; readonly actions: readonly SettingsAction[] }
   | { kind: 'erase-data' }
 
 interface SettingsMoment {
@@ -31,18 +35,18 @@ interface SettingsMoment {
 }
 
 export type SettingsItem =
-  | { kind: 'group'; label: string; hint?: string }
-  | { kind: 'row'; label: string; hint?: string; control: SettingsControl }
-  | { kind: 'cli'; code: string; name: string; version: string; status: string; detail: string; action: string }
+  | { kind: 'group'; readonly label: string; readonly hint?: string }
+  | { kind: 'row'; readonly label: string; readonly hint?: string; control: SettingsControl }
+  | { kind: 'cli'; code: string; name: string; version: string; readonly status: string; detail: string; readonly action: string }
   | { kind: 'usage'; label: string; detail: string; percent: number }
   | { kind: 'live-usage' }
   | { kind: 'moments'; items: readonly SettingsMoment[] }
-  | { kind: 'note'; text: string }
+  | { kind: 'note'; readonly text: string }
 
 interface SettingsSectionData {
   title: string
-  description: string
-  action?: string
+  readonly description: string
+  readonly action?: string
   items: readonly SettingsItem[]
 }
 
@@ -51,22 +55,47 @@ export const AGENTS_SECTION_TITLE = 'Agentes e conexões'
 export const FALLBACK_SECTION_TITLE = 'Fallback e roteamento'
 export const SEARCH_SECTION_TITLE = 'Pesquisa'
 
+const SECTION_LABEL_KEYS: Record<string, string> = {
+  [GENERAL_SECTION_TITLE]: 'settings.sectionNames.general',
+  'Barra de ação e avisos': 'settings.sectionNames.actionBar',
+  'Atualizações': 'settings.sectionNames.updates',
+  'Privacidade e dados': 'settings.sectionNames.privacy',
+  [AGENTS_SECTION_TITLE]: 'settings.sectionNames.agents',
+  [FALLBACK_SECTION_TITLE]: 'settings.sectionNames.fallback',
+  [SEARCH_SECTION_TITLE]: 'settings.sectionNames.search',
+  'Execução': 'settings.sectionNames.execution',
+  'Permissões': 'settings.sectionNames.permissions',
+  'Memória e Skills': 'settings.sectionNames.memorySkills',
+  'Uso e limites': 'settings.sectionNames.usageLimits',
+}
+
+export function settingsSectionLabel(sectionId: string): string {
+  const key = SECTION_LABEL_KEYS[sectionId]
+  return key ? t(key) : sectionId
+}
+
 export interface SettingsNavGroup {
-  label: string
+  readonly label: string
   sections: readonly string[]
 }
 
 export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = [
   {
-    label: 'Aplicativo',
+    get label() {
+      return t('settings.groups.app')
+    },
     sections: [GENERAL_SECTION_TITLE, 'Barra de ação e avisos', 'Atualizações', 'Privacidade e dados'],
   },
   {
-    label: 'IA e Provedores',
+    get label() {
+      return t('settings.groups.aiProviders')
+    },
     sections: [AGENTS_SECTION_TITLE, FALLBACK_SECTION_TITLE, SEARCH_SECTION_TITLE],
   },
   {
-    label: 'Fluxo e Segurança',
+    get label() {
+      return t('settings.groups.flowSecurity')
+    },
     sections: ['Execução', 'Permissões', 'Memória e Skills', 'Uso e limites'],
   },
 ]
@@ -74,492 +103,912 @@ export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = [
 export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
   {
     title: GENERAL_SECTION_TITLE,
-    description: 'aparência e o básico do app',
+    get description() {
+      return t('settings.sections.general.description')
+    },
     items: [
-      { kind: 'row', label: 'Tema', control: { kind: 'theme' } },
       {
         kind: 'row',
-        label: 'Idioma',
-        control: { kind: 'select', options: ['Português (Brasil)', 'English', 'Español'] },
+        get label() {
+          return t('settings.sections.general.theme')
+        },
+        control: { kind: 'theme' },
       },
       {
         kind: 'row',
-        label: 'Densidade',
-        hint: 'compacta mostra mais cards no kanban e no mapa',
-        control: { kind: 'segmented', options: ['Confortável', 'Compacta'], selected: 'Confortável' },
+        get label() {
+          return t('settings.sections.general.language')
+        },
+        control: { kind: 'select', options: ['Português (Brasil)', 'English (US)'] },
       },
       {
         kind: 'row',
-        label: 'Abrir a Vokia ao iniciar o computador',
-        hint: 'o time retoma de onde parou',
+        get label() {
+          return t('settings.sections.general.density')
+        },
+        get hint() {
+          return t('settings.sections.general.densityHint')
+        },
+        control: {
+          kind: 'segmented',
+          get options() {
+            return [t('settings.sections.general.densityComfortable'), t('settings.sections.general.densityCompact')]
+          },
+          get selected() {
+            return t('settings.sections.general.densityComfortable')
+          },
+        },
+      },
+      {
+        kind: 'row',
+        get label() {
+          return t('settings.sections.general.autostart')
+        },
+        get hint() {
+          return t('settings.sections.general.autostartHint')
+        },
         control: { kind: 'switch', on: false },
       },
       {
         kind: 'row',
-        label: 'Atalhos',
-        hint: 'procurar, mencionar um agente, pausar o time',
-        control: { kind: 'keys', keys: ['⌘K', '@', 'Espaço'] },
+        get label() {
+          return t('settings.sections.general.shortcuts')
+        },
+        get hint() {
+          return t('settings.sections.general.shortcutsHint')
+        },
+        control: {
+          kind: 'keys',
+          get keys() {
+            return ['⌘K', '@', t('settings.sections.general.spaceKey')]
+          },
+        },
       },
       {
         kind: 'row',
-        label: 'Tour e configuração inicial',
-        hint: 'as seis etapas de boas-vindas, conexões, projeto, time, pedido e pronto',
+        get label() {
+          return t('settings.sections.general.tour')
+        },
+        get hint() {
+          return t('settings.sections.general.tourHint')
+        },
         control: {
           kind: 'actions',
-          actions: [{ label: 'Rever o onboarding', variant: 'quiet', id: 'rever-onboarding' }],
+          actions: [
+            {
+              get label() {
+                return t('settings.sections.general.reviewOnboarding')
+              },
+              variant: 'quiet',
+              id: 'rever-onboarding',
+            },
+          ],
         },
       },
     ],
   },
   {
     title: AGENTS_SECTION_TITLE,
-    description: 'os CLIs que a Vokia usa; o login é sempre o do próprio CLI',
-    action: 'Verificar de novo',
+    get description() {
+      return t('settings.sections.agents.description')
+    },
+    get action() {
+      return t('settings.sections.agents.action')
+    },
     items: [
       {
         kind: 'cli',
         code: 'CC',
         name: 'Claude Code',
         version: 'v2.1.4',
-        status: 'Logado',
+        get status() {
+          return t('settings.sections.agents.loggedIn')
+        },
         detail: '· plano Max · Opus e Sonnet',
-        action: 'Testar',
+        get action() {
+          return t('settings.sections.agents.test')
+        },
       },
       {
         kind: 'cli',
         code: 'CX',
         name: 'Codex',
         version: 'v0.48.0',
-        status: 'Logado',
+        get status() {
+          return t('settings.sections.agents.loggedIn')
+        },
         detail: '· conta ChatGPT Plus',
-        action: 'Testar',
+        get action() {
+          return t('settings.sections.agents.test')
+        },
       },
       {
         kind: 'cli',
         code: 'GH',
         name: 'GitHub CLI',
         version: 'v2.62',
-        status: 'Logado como @kayke',
+        get status() {
+          return t('settings.sections.agents.loggedInAs')
+        },
         detail: '· clonar, PRs e issues',
-        action: 'Trocar conta',
+        get action() {
+          return t('settings.sections.agents.switchAccount')
+        },
       },
       {
         kind: 'cli',
         code: 'G',
         name: 'Git',
         version: '2.47',
-        status: 'Pronto',
+        get status() {
+          return t('settings.sections.agents.ready')
+        },
         detail: '· user.name Kayke',
-        action: 'Ver config',
+        get action() {
+          return t('settings.sections.agents.viewConfig')
+        },
       },
-      { kind: 'group', label: 'Modelo padrão por camada' },
+      {
+        kind: 'group',
+        get label() {
+          return t('settings.sections.agents.defaultModelGroup')
+        },
+      },
       {
         kind: 'row',
-        label: 'Liderança',
-        hint: 'planeja, divide em cards e revisa lotes',
+        get label() {
+          return t('settings.sections.agents.leadership')
+        },
+        get hint() {
+          return t('settings.sections.agents.leadershipHint')
+        },
         control: { kind: 'select', options: ['Claude Code · Opus', 'Claude Code · Sonnet', 'Codex · GPT-5'] },
       },
       {
         kind: 'row',
-        label: 'Interface e Serviços',
-        hint: 'implementação; cada agente pode trocar em Agentes',
+        get label() {
+          return t('settings.sections.agents.uiServices')
+        },
+        get hint() {
+          return t('settings.sections.agents.uiServicesHint')
+        },
         control: { kind: 'select', options: ['Claude Code · Sonnet', 'Codex · GPT-5', 'Claude Code · Opus'] },
       },
       {
         kind: 'row',
-        label: 'Qualidade',
-        hint: 'revisão e testes',
+        get label() {
+          return t('settings.sections.agents.quality')
+        },
+        get hint() {
+          return t('settings.sections.agents.qualityHint')
+        },
         control: { kind: 'select', options: ['Claude Code · Sonnet', 'Codex · GPT-5'] },
       },
       {
         kind: 'row',
-        label: 'Pesquisa',
-        hint: 'comparar, pesquisar e resumir',
+        get label() {
+          return t('settings.sections.agents.research')
+        },
+        get hint() {
+          return t('settings.sections.agents.researchHint')
+        },
         control: { kind: 'select', options: ['Codex · GPT-5', 'Claude Code · Sonnet'] },
       },
       {
         kind: 'row',
-        label: 'Micro-tarefas',
-        hint: 'o que a líder desdobra de uma feature; ela sobe o modelo se a tarefa pedir',
+        get label() {
+          return t('settings.sections.agents.microTasks')
+        },
+        get hint() {
+          return t('settings.sections.agents.microTasksHint')
+        },
         control: { kind: 'select', options: ['Claude Code · Haiku', 'Codex · GPT-5 mini', 'Claude Code · Sonnet'] },
       },
       {
         kind: 'note',
-        text: 'A Vokia nunca lê nem guarda tokens. Para trocar de conta, use o próprio CLI e clique em Verificar de novo.',
+        get text() {
+          return t('settings.sections.agents.note')
+        },
       },
     ],
   },
   {
     title: 'Execução',
-    description: 'quanto o time roda ao mesmo tempo e quando para',
+    get description() {
+      return t('settings.sections.execution.description')
+    },
     items: [
       {
         kind: 'row',
-        label: 'Agentes ao mesmo tempo',
-        hint: 'somando todos os projetos',
+        get label() {
+          return t('settings.sections.execution.concurrentAgents')
+        },
+        get hint() {
+          return t('settings.sections.execution.concurrentAgentsHint')
+        },
         control: { kind: 'input', value: '4' },
       },
       {
         kind: 'row',
-        label: 'Devoluções antes de chamar você',
-        hint: '1ª: a líder detalha o roteiro e o mesmo modelo tenta de novo · 2ª: sobe o modelo · depois disso, decisão para você. O que faltou vira fato na memória. Igual em todas as setas da Orquestração.',
-        control: { kind: 'input', value: '2', unit: 'vezes' },
+        get label() {
+          return t('settings.sections.execution.returnsBeforeAsking')
+        },
+        get hint() {
+          return t('settings.sections.execution.returnsBeforeAskingHint')
+        },
+        control: {
+          kind: 'input',
+          value: '2',
+          get unit() {
+            return t('settings.sections.execution.timesUnit')
+          },
+        },
       },
       {
         kind: 'row',
-        label: 'Tempo máximo por tarefa',
-        hint: 'o agente pausa e explica onde parou',
+        get label() {
+          return t('settings.sections.execution.maxTaskTime')
+        },
+        get hint() {
+          return t('settings.sections.execution.maxTaskTimeHint')
+        },
         control: { kind: 'input', value: '30', unit: 'min' },
       },
       {
         kind: 'row',
-        label: 'Pausar automaticamente ao atingir limite',
-        hint: 'pausa o time e agenda retomada automática; desligado, avisa na conversa',
+        get label() {
+          return t('settings.sections.execution.autoPauseOnLimit')
+        },
+        get hint() {
+          return t('settings.sections.execution.autoPauseOnLimitHint')
+        },
         control: { kind: 'auto-pause-on-limit' },
       },
       {
         kind: 'row',
-        label: 'Continuação automática de turnos',
-        hint: 'retoma turnos encerrados com etapas pendentes no plano, anúncio sem execução ou queda da CLI',
+        get label() {
+          return t('settings.sections.execution.continuation')
+        },
+        get hint() {
+          return t('settings.sections.execution.continuationHint')
+        },
         control: { kind: 'continuation-enabled' },
       },
       {
         kind: 'row',
-        label: 'Limite de continuações por pedido',
-        hint: 'teto de retomadas automáticas antes de devolver o controle a você (padrão 5)',
+        get label() {
+          return t('settings.sections.execution.continuationMax')
+        },
+        get hint() {
+          return t('settings.sections.execution.continuationMaxHint')
+        },
         control: { kind: 'continuation-max-count' },
       },
       {
         kind: 'group',
-        label: 'Precisa do meu ok',
-        hint: 'um lugar só para o que espera você; o resto anda sozinho',
+        get label() {
+          return t('settings.sections.execution.needsMyOkGroup')
+        },
+        get hint() {
+          return t('settings.sections.execution.needsMyOkHint')
+        },
       },
       {
         kind: 'row',
-        label: 'Classificação do pedido',
-        hint: 'a barra mostra "parece pequeno / parece feature" e espera o clique',
+        get label() {
+          return t('settings.sections.execution.requestClassification')
+        },
+        get hint() {
+          return t('settings.sections.execution.requestClassificationHint')
+        },
         control: { kind: 'switch', on: true },
       },
       {
         kind: 'row',
-        label: 'Proposta da feature',
-        hint: 'as micro-tarefas só vão para Pronto depois do seu ok',
+        get label() {
+          return t('settings.sections.execution.featureProposal')
+        },
+        get hint() {
+          return t('settings.sections.execution.featureProposalHint')
+        },
         control: { kind: 'switch', on: true },
       },
       {
         kind: 'row',
-        label: 'A cada lote',
-        hint: 'o próximo lote só começa com o seu ok',
+        get label() {
+          return t('settings.sections.execution.eachBatch')
+        },
+        get hint() {
+          return t('settings.sections.execution.eachBatchHint')
+        },
         control: { kind: 'switch', on: true },
       },
       {
         kind: 'row',
-        label: 'Merge e push',
-        hint: 'PR e merge sempre passam por você',
+        get label() {
+          return t('settings.sections.execution.mergePush')
+        },
+        get hint() {
+          return t('settings.sections.execution.mergePushHint')
+        },
         control: { kind: 'switch', on: true },
       },
       {
         kind: 'row',
-        label: 'Exigir testes antes de concluir um card',
-        hint: 'Qualidade roda a suíte e anexa a evidência',
+        get label() {
+          return t('settings.sections.execution.requireTests')
+        },
+        get hint() {
+          return t('settings.sections.execution.requireTestsHint')
+        },
         control: { kind: 'switch', on: true },
       },
-      { kind: 'group', label: 'Worktrees' },
+      {
+        kind: 'group',
+        get label() {
+          return t('settings.sections.execution.worktreesGroup')
+        },
+      },
       {
         kind: 'row',
-        label: 'Pasta dos worktrees',
-        hint: 'um por feature, fora da sua branch',
+        get label() {
+          return t('settings.sections.execution.worktreesFolder')
+        },
+        get hint() {
+          return t('settings.sections.execution.worktreesFolderHint')
+        },
         control: { kind: 'code', values: ['.vokia/worktrees/'] },
       },
       {
         kind: 'row',
-        label: 'Prefixo das branches',
-        hint: 'ex.: vokia/pagamento-pix',
+        get label() {
+          return t('settings.sections.execution.branchPrefix')
+        },
+        get hint() {
+          return t('settings.sections.execution.branchPrefixHint')
+        },
         control: { kind: 'code', values: ['vokia/'] },
       },
       {
         kind: 'row',
-        label: 'Apagar worktrees de features concluídas',
-        hint: 'depois do merge, mantém a branch',
+        get label() {
+          return t('settings.sections.execution.deleteCompletedWorktrees')
+        },
+        get hint() {
+          return t('settings.sections.execution.deleteCompletedWorktreesHint')
+        },
         control: { kind: 'switch', on: true },
       },
     ],
   },
   {
     title: 'Permissões',
-    description: 'o que os agentes fazem sozinhos e o que pede a sua aprovação',
+    get description() {
+      return t('settings.sections.permissions.description')
+    },
     items: [
-      { kind: 'group', label: 'Pedir aprovação antes de' },
+      {
+        kind: 'group',
+        get label() {
+          return t('settings.sections.permissions.askBeforeGroup')
+        },
+      },
       {
         kind: 'row',
-        label: 'Instalar dependências',
-        hint: 'npm, pnpm, pip e afins',
+        get label() {
+          return t('settings.sections.permissions.installDeps')
+        },
+        get hint() {
+          return t('settings.sections.permissions.installDepsHint')
+        },
         control: { kind: 'switch', on: true },
       },
-      { kind: 'row', label: 'git push e abrir PR', control: { kind: 'switch', on: true } },
       {
         kind: 'row',
-        label: 'Acessar a internet',
-        hint: 'fora da documentação liberada',
+        get label() {
+          return t('settings.sections.permissions.gitPushPr')
+        },
         control: { kind: 'switch', on: true },
       },
-      { kind: 'row', label: 'Mexer fora do worktree', control: { kind: 'switch', on: true } },
-      { kind: 'row', label: 'Apagar arquivos', control: { kind: 'switch', on: true } },
-      { kind: 'group', label: 'Modo de execução' },
       {
         kind: 'row',
-        label: 'Como os pedidos de permissão são decididos',
-        hint: 'vale para o projeto selecionado e volta a manual ao fechar o app; o mesmo seletor fica na barra de ações',
+        get label() {
+          return t('settings.sections.permissions.internetAccess')
+        },
+        get hint() {
+          return t('settings.sections.permissions.internetAccessHint')
+        },
+        control: { kind: 'switch', on: true },
+      },
+      {
+        kind: 'row',
+        get label() {
+          return t('settings.sections.permissions.outsideWorktree')
+        },
+        control: { kind: 'switch', on: true },
+      },
+      {
+        kind: 'row',
+        get label() {
+          return t('settings.sections.permissions.deleteFiles')
+        },
+        control: { kind: 'switch', on: true },
+      },
+      {
+        kind: 'group',
+        get label() {
+          return t('settings.sections.permissions.executionModeGroup')
+        },
+      },
+      {
+        kind: 'row',
+        get label() {
+          return t('settings.sections.permissions.executionModeRow')
+        },
+        get hint() {
+          return t('settings.sections.permissions.executionModeHint')
+        },
         control: { kind: 'execution-mode' },
       },
-      { kind: 'group', label: 'Comandos' },
+      {
+        kind: 'group',
+        get label() {
+          return t('settings.sections.permissions.commandsGroup')
+        },
+      },
       {
         kind: 'row',
-        label: 'Aprovação de comando',
-        hint: 'vale pela sessão do agente ou só para aquela vez',
+        get label() {
+          return t('settings.sections.permissions.commandApproval')
+        },
+        get hint() {
+          return t('settings.sections.permissions.commandApprovalHint')
+        },
         control: { kind: 'permission-grant' },
       },
       {
         kind: 'row',
-        label: 'Sempre permitidos',
+        get label() {
+          return t('settings.sections.permissions.alwaysAllowed')
+        },
         control: { kind: 'code', values: ['npm test', 'pnpm lint', 'git status'], tone: 'ok' },
       },
       {
         kind: 'row',
-        label: 'Sempre bloqueados',
+        get label() {
+          return t('settings.sections.permissions.alwaysBlocked')
+        },
         control: { kind: 'code', values: ['rm -rf /', 'git push --force'], tone: 'danger' },
       },
       {
         kind: 'note',
-        text: 'Cada agente pode ter regras próprias em Agentes › Permissões. As aprovações chegam na barra de ação como decisões.',
+        get text() {
+          return t('settings.sections.permissions.note')
+        },
       },
     ],
   },
   {
     title: 'Barra de ação e avisos',
-    description: 'como a barra de baixo, a chama e as notificações se comportam',
+    get description() {
+      return t('settings.sections.actionBar.description')
+    },
     items: [
       {
         kind: 'row',
-        label: 'Notificações nativas do sistema',
-        hint: 'avisa quando uma decisão precisa de você com a janela fora de foco',
+        get label() {
+          return t('settings.sections.actionBar.nativeNotifications')
+        },
+        get hint() {
+          return t('settings.sections.actionBar.nativeNotificationsHint')
+        },
         control: { kind: 'notifications-enabled' },
       },
       {
         kind: 'row',
-        label: 'Modo da barra',
-        hint: 'automática abre ao passar o mouse ou focar no campo',
-        control: { kind: 'segmented', options: ['Automática', 'Compacta', 'Sempre aberta'], selected: 'Automática' },
-      },
-      {
-        kind: 'row',
-        label: 'Fora do app',
-        hint: 'com a Vokia minimizada, a barra fica no Windows: na bandeja, na barra de tarefas ou presa na lateral',
+        get label() {
+          return t('settings.sections.actionBar.barMode')
+        },
+        get hint() {
+          return t('settings.sections.actionBar.barModeHint')
+        },
         control: {
           kind: 'segmented',
-          options: ['Desligada', 'Ícone na bandeja', 'Na barra de tarefas', 'Lateral da tela'],
-          selected: 'Ícone na bandeja',
+          get options() {
+            return [
+              t('settings.sections.actionBar.barModeAuto'),
+              t('settings.sections.actionBar.barModeCompact'),
+              t('settings.sections.actionBar.barModeAlwaysOpen'),
+            ]
+          },
+          get selected() {
+            return t('settings.sections.actionBar.barModeAuto')
+          },
         },
       },
       {
         kind: 'row',
-        label: 'Mostrar a chama na barra',
-        hint: 'muda com o estado: trabalhando, pensando, precisa de você, concluído, erro',
+        get label() {
+          return t('settings.sections.actionBar.outsideApp')
+        },
+        get hint() {
+          return t('settings.sections.actionBar.outsideAppHint')
+        },
+        control: {
+          kind: 'segmented',
+          get options() {
+            return [
+              t('settings.sections.actionBar.outsideOff'),
+              t('settings.sections.actionBar.outsideTray'),
+              t('settings.sections.actionBar.outsideTaskbar'),
+              t('settings.sections.actionBar.outsideSide'),
+            ]
+          },
+          get selected() {
+            return t('settings.sections.actionBar.outsideTray')
+          },
+        },
+      },
+      {
+        kind: 'row',
+        get label() {
+          return t('settings.sections.actionBar.showFlame')
+        },
+        get hint() {
+          return t('settings.sections.actionBar.showFlameHint')
+        },
         control: { kind: 'switch', on: true },
       },
       {
         kind: 'row',
-        label: 'Mostrar fluxos em etapas na barra',
-        hint: 'onboarding e novo projeto com anel de progresso',
+        get label() {
+          return t('settings.sections.actionBar.showStepFlows')
+        },
+        get hint() {
+          return t('settings.sections.actionBar.showStepFlowsHint')
+        },
         control: { kind: 'switch', on: true },
       },
-      { kind: 'group', label: 'Momentos' },
+      {
+        kind: 'group',
+        get label() {
+          return t('settings.sections.actionBar.momentsGroup')
+        },
+      },
       {
         kind: 'moments',
-        items: [
-          { label: 'Memória', hint: 'fato novo numa conversa', on: true },
-          { label: 'Grafo', hint: 'arquivos ou artefatos ligados', on: true },
-          { label: 'Decisão', hint: 'algo que vira ADR', on: true },
-          { label: 'Skill', hint: 'um jeito de trabalhar repetido', on: true },
-          { label: 'Conflito', hint: 'dois agentes no mesmo arquivo', on: true },
-          { label: 'Festa', hint: 'feature concluída', on: false },
-        ],
+        items: [],
       },
       {
         kind: 'row',
-        label: 'Quanto tempo o balão fica',
-        hint: 'sem resposta vai para Memória › Sugestões',
+        get label() {
+          return t('settings.sections.actionBar.balloonDuration')
+        },
+        get hint() {
+          return t('settings.sections.actionBar.balloonDurationHint')
+        },
         control: { kind: 'input', value: '8', unit: 's' },
       },
-      { kind: 'group', label: 'Notificações do sistema' },
+      {
+        kind: 'group',
+        get label() {
+          return t('settings.sections.actionBar.systemNotificationsGroup')
+        },
+      },
       {
         kind: 'row',
-        label: 'Erro ou teste falhando',
+        get label() {
+          return t('settings.sections.actionBar.errorOrTestFail')
+        },
         control: { kind: 'switch', on: true },
       },
       {
         kind: 'row',
-        label: 'Lote ou feature concluída',
+        get label() {
+          return t('settings.sections.actionBar.batchOrFeatureDone')
+        },
         control: { kind: 'switch', on: false },
       },
       {
         kind: 'row',
-        label: 'Não perturbe',
-        hint: 'a chama continua mudando, só os avisos esperam',
-        control: { kind: 'segmented', options: ['Desligado', '22h às 8h', 'Em foco'], selected: '22h às 8h' },
+        get label() {
+          return t('settings.sections.actionBar.dnd')
+        },
+        get hint() {
+          return t('settings.sections.actionBar.dndHint')
+        },
+        control: {
+          kind: 'segmented',
+          get options() {
+            return [
+              t('settings.sections.actionBar.dndOff'),
+              t('settings.sections.actionBar.dndNight'),
+              t('settings.sections.actionBar.dndFocus'),
+            ]
+          },
+          get selected() {
+            return t('settings.sections.actionBar.dndNight')
+          },
+        },
       },
     ],
   },
   {
     title: 'Memória e Skills',
-    description: 'revisão assíncrona de memórias, sugestões de skills e grafo do projeto',
+    get description() {
+      return t('settings.sections.memorySkills.description')
+    },
     items: [
       {
         kind: 'row',
-        label: 'Revisão automática de memórias e skills',
-        hint: 'extrai aprendizados duráveis em segundo plano usando modelo leve',
+        get label() {
+          return t('settings.sections.memorySkills.autoReview')
+        },
+        get hint() {
+          return t('settings.sections.memorySkills.autoReviewHint')
+        },
         control: { kind: 'learning-mode' },
       },
       {
         kind: 'row',
-        label: 'Cadência por turnos concluídos',
-        hint: 'dispara revisão em background a cada N turnos (além de card concluído, ociosidade e limpeza)',
+        get label() {
+          return t('settings.sections.memorySkills.turnCadence')
+        },
+        get hint() {
+          return t('settings.sections.memorySkills.turnCadenceHint')
+        },
         control: { kind: 'learning-turn-cadence' },
       },
       {
         kind: 'row',
-        label: 'Confirmar antes de guardar um fato',
-        hint: 'sugestões dos agentes esperam o seu ok',
+        get label() {
+          return t('settings.sections.memorySkills.confirmFact')
+        },
+        get hint() {
+          return t('settings.sections.memorySkills.confirmFactHint')
+        },
         control: { kind: 'switch', on: true },
       },
       {
         kind: 'row',
-        label: 'Extrair fatos de artefatos',
-        hint: 'diagramas, documentos e ADRs viram fatos com origem',
+        get label() {
+          return t('settings.sections.memorySkills.extractFromArtifacts')
+        },
+        get hint() {
+          return t('settings.sections.memorySkills.extractFromArtifactsHint')
+        },
         control: { kind: 'switch', on: true },
       },
       {
         kind: 'row',
-        label: 'Aprender suas preferências',
-        hint: 'ex.: "nunca instalar dependência sem pedir"',
+        get label() {
+          return t('settings.sections.memorySkills.learnPreferences')
+        },
+        get hint() {
+          return t('settings.sections.memorySkills.learnPreferencesHint')
+        },
         control: { kind: 'switch', on: true },
       },
       {
         kind: 'row',
-        label: 'Atualizar o grafo a cada commit',
+        get label() {
+          return t('settings.sections.memorySkills.updateGraphCommit')
+        },
         control: { kind: 'switch', on: true },
       },
       {
         kind: 'row',
-        label: 'Avisar artefato desatualizado',
-        hint: 'quando um arquivo ligado muda e o artefato não acompanha',
+        get label() {
+          return t('settings.sections.memorySkills.warnOutdatedArtifact')
+        },
+        get hint() {
+          return t('settings.sections.memorySkills.warnOutdatedArtifactHint')
+        },
         control: { kind: 'switch', on: true },
       },
       {
         kind: 'row',
-        label: 'Onde fica',
-        hint: 'Markdown e JSON versionados com o código',
+        get label() {
+          return t('settings.sections.memorySkills.storageLocation')
+        },
+        get hint() {
+          return t('settings.sections.memorySkills.storageLocationHint')
+        },
         control: { kind: 'code', values: ['.vokia/memory/', '.vokia/artifacts/links.json'] },
       },
       {
         kind: 'row',
-        label: 'Reindexar o grafo',
+        get label() {
+          return t('settings.sections.memorySkills.reindexGraph')
+        },
         hint: 'loja-online · 1.284 arquivos · há 3 min',
-        control: { kind: 'actions', actions: [{ label: 'Reindexar agora', variant: 'quiet' }] },
+        control: {
+          kind: 'actions',
+          actions: [
+            {
+              get label() {
+                return t('settings.sections.memorySkills.reindexNow')
+              },
+              variant: 'quiet',
+            },
+          ],
+        },
       },
     ],
   },
   {
     title: 'Uso e limites',
-    description: 'o custo é dos seus planos; a Vokia mede e segura o time antes do limite',
+    get description() {
+      return t('settings.sections.usageLimits.description')
+    },
     items: [
       { kind: 'live-usage' },
       {
         kind: 'row',
-        label: 'Pausar o time quando a cota passar de',
-        hint: 'retoma sozinho quando a janela renova',
+        get label() {
+          return t('settings.sections.usageLimits.pauseAtQuota')
+        },
+        get hint() {
+          return t('settings.sections.usageLimits.pauseAtQuotaHint')
+        },
         control: { kind: 'usage-pause-threshold' },
       },
       {
         kind: 'row',
-        label: 'Avisar quando passar de',
+        get label() {
+          return t('settings.sections.usageLimits.warnAt')
+        },
         control: { kind: 'input', value: '75', unit: '%' },
       },
       {
         kind: 'row',
-        label: 'Modo econômico perto do limite',
-        hint: 'liderança passa para Sonnet e o grafo corta o contexto',
+        get label() {
+          return t('settings.sections.usageLimits.economyMode')
+        },
+        get hint() {
+          return t('settings.sections.usageLimits.economyModeHint')
+        },
         control: { kind: 'switch', on: true },
       },
       {
         kind: 'row',
-        label: 'Relatório completo',
-        hint: 'gasto por agente, projeto e camada',
-        control: { kind: 'actions', actions: [{ label: 'Abrir Estatísticas', variant: 'quiet', id: 'abrir-estatisticas' }] },
+        get label() {
+          return t('settings.sections.usageLimits.fullReport')
+        },
+        get hint() {
+          return t('settings.sections.usageLimits.fullReportHint')
+        },
+        control: {
+          kind: 'actions',
+          actions: [
+            {
+              get label() {
+                return t('settings.sections.usageLimits.openStats')
+              },
+              variant: 'quiet',
+              id: 'abrir-estatisticas',
+            },
+          ],
+        },
       },
     ],
   },
   {
     title: 'Atualizações',
-    description: 'a Vokia se atualiza pelo GitHub Releases',
+    get description() {
+      return t('settings.sections.updates.description')
+    },
     items: [
       {
         kind: 'row',
-        label: 'Versão instalada',
-        hint: 'verificação automática ao abrir em builds de produção',
+        get label() {
+          return t('settings.sections.updates.installedVersion')
+        },
+        get hint() {
+          return t('settings.sections.updates.installedVersionHint')
+        },
         control: { kind: 'app-version' },
       },
       {
         kind: 'row',
-        label: 'Procurar atualização',
-        hint: 'consulta o GitHub Releases agora',
-        control: { kind: 'actions', actions: [{ label: 'Verificar agora', variant: 'quiet', id: 'verificar-atualizacoes' }] },
+        get label() {
+          return t('settings.sections.updates.checkUpdate')
+        },
+        get hint() {
+          return t('settings.sections.updates.checkUpdateHint')
+        },
+        control: {
+          kind: 'actions',
+          actions: [
+            {
+              get label() {
+                return t('settings.sections.updates.checkNow')
+              },
+              variant: 'quiet',
+              id: 'verificar-atualizacoes',
+            },
+          ],
+        },
       },
     ],
   },
   {
     title: SEARCH_SECTION_TITLE,
-    description: 'pesquisa web unificada para provedores sem busca nativa',
+    get description() {
+      return t('settings.sections.search.description')
+    },
     items: [],
   },
   {
     title: 'Privacidade e dados',
-    description: 'tudo fica no seu computador',
+    get description() {
+      return t('settings.sections.privacy.description')
+    },
     items: [
       {
         kind: 'row',
-        label: 'Telemetria de uso',
-        hint: 'contagens anônimas, sem código, prompts ou conversas',
+        get label() {
+          return t('settings.sections.privacy.telemetry')
+        },
+        get hint() {
+          return t('settings.sections.privacy.telemetryHint')
+        },
         control: { kind: 'switch', on: false },
       },
       {
         kind: 'row',
-        label: 'Relatórios de erro',
-        hint: 'só a pilha do erro e a versão',
+        get label() {
+          return t('settings.sections.privacy.errorReports')
+        },
+        get hint() {
+          return t('settings.sections.privacy.errorReportsHint')
+        },
         control: { kind: 'switch', on: false },
       },
       {
         kind: 'row',
-        label: 'Dados do app',
-        hint: 'configurações, times e histórico das conversas',
+        get label() {
+          return t('settings.sections.privacy.appData')
+        },
+        get hint() {
+          return t('settings.sections.privacy.appDataHint')
+        },
         control: { kind: 'code', values: ['~/.vokia'] },
       },
       {
         kind: 'row',
-        label: 'Configurações',
-        hint: 'leve times, permissões e preferências para outro computador',
+        get label() {
+          return t('settings.sections.privacy.configBackup')
+        },
+        get hint() {
+          return t('settings.sections.privacy.configBackupHint')
+        },
         control: {
           kind: 'actions',
           actions: [
-            { label: 'Exportar', variant: 'quiet' },
-            { label: 'Importar', variant: 'quiet' },
+            {
+              get label() {
+                return t('settings.sections.privacy.export')
+              },
+              variant: 'quiet',
+            },
+            {
+              get label() {
+                return t('settings.sections.privacy.import')
+              },
+              variant: 'quiet',
+            },
           ],
         },
       },
       {
         kind: 'row',
-        label: 'Apagar dados do app',
-        hint: 'projetos, conversas, backlog e planos; inclui as configurações (tema e permissões voltam ao padrão); não mexe nos repositórios',
+        get label() {
+          return t('settings.sections.privacy.eraseData')
+        },
+        get hint() {
+          return t('settings.sections.privacy.eraseDataHint')
+        },
         control: { kind: 'erase-data' },
       },
     ],

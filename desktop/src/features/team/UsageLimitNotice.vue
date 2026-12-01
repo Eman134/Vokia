@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import { useUsageLimit } from '../usage/useUsageLimit'
 
-const RESUME_LABEL = 'Retomar'
-
+const { t } = useI18n()
 const usageLimit = useUsageLimit()
 </script>
 
@@ -19,7 +19,7 @@ const usageLimit = useUsageLimit()
       data-testid="usage-limit-resume"
       @press="usageLimit.resume()"
     >
-      {{ RESUME_LABEL }}
+      {{ t('team.usageLimit.resume') }}
     </UiButton>
   </div>
 </template>

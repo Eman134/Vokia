@@ -22,8 +22,9 @@ import { useMoments } from './features/balloon/useMoments'
 import { useInterruptedRuns } from './features/panel/useInterruptedRuns'
 import SplashScreen from './features/system/SplashScreen.vue'
 import UiEmpty from './ui/UiEmpty.vue'
+import { useI18n } from 'vue-i18n'
 
-const UNBUILT_PAGE_TEXT = 'Página ainda sem tela no app.'
+const { t } = useI18n()
 
 const connection = useConnection()
 const navigation = useNavigation()
@@ -82,7 +83,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
       v-else
       class="flex-1 justify-center"
       :title="PAGE_LABELS[navigation.page]"
-      :text="UNBUILT_PAGE_TEXT"
+      :text="t('app.unbuiltPage')"
     />
     <ActionBar @compose="backlog.startRequest()" />
   </div>

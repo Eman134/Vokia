@@ -1,13 +1,16 @@
+import { i18n } from '../../i18n'
 import type { DecisionKind } from '../team/events'
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  params ? i18n.global.t(key, params) : i18n.global.t(key)
 
 export type CardKind = DecisionKind | 'permissao'
 
 export const UNDO_WINDOW_MS = 8000
 export const PANEL_TITLE = 'Decisões'
-const PANEL_TITLE_SINGULAR = 'Decisão'
 
 export function panelTitleFor(count: number): string {
-  return count === 1 ? PANEL_TITLE_SINGULAR : PANEL_TITLE
+  return count === 1 ? t('decisions.panelTitleSingular') : t('decisions.panelTitle')
 }
 export const RESOLVED_TITLE = 'Resolvidas agora'
 export const UNDO_LABEL = 'Desfazer'
@@ -18,57 +21,68 @@ export const CHOOSE_LABEL = 'Escolher'
 export const ANSWER_LABEL = 'Responder'
 export const OTHER_FIELD_LABEL = 'Ou escreva outra opção'
 
+export const DECISIONS_COPY = {
+  get resolvedTitle() { return t('decisions.resolvedTitle') },
+  get undo() { return t('decisions.undo') },
+  get emptyTitle() { return t('decisions.emptyTitle') },
+  get emptyText() { return t('decisions.emptyText') },
+  get chooseHint() { return t('decisions.chooseHint') },
+  get choose() { return t('decisions.choose') },
+  get answer() { return t('decisions.answer') },
+  get otherFieldLabel() { return t('decisions.otherFieldLabel') },
+}
+
 export const PERMISSION_ALLOW = 'allow'
 export const PERMISSION_DENY = 'deny'
 export const PERMISSION_ALWAYS = 'always'
 
 export const KIND_LABELS: Record<CardKind, string> = {
-  aprovacao: 'Aprovação',
-  escolha: 'Escolha',
-  pergunta: 'Pergunta',
-  revisao: 'Revisão',
-  validacao: 'Validação',
-  permissao: 'Permissão',
+  get aprovacao() { return t('decisions.kind.aprovacao') },
+  get escolha() { return t('decisions.kind.escolha') },
+  get pergunta() { return t('decisions.kind.pergunta') },
+  get revisao() { return t('decisions.kind.revisao') },
+  get validacao() { return t('decisions.kind.validacao') },
+  get permissao() { return t('decisions.kind.permissao') },
 }
 
 export const VALIDATION_RETURN_LABEL = 'Devolver'
 export const VALIDATION_RETURN_PREFIX = 'Devolver: '
 export const RETURN_MOTIVE_PLACEHOLDER = 'Motivo da devolução'
-export const VALIDATION_RETURN_MESSAGE = (agent: string): string => `Devolvido a ${agent}`
+export const VALIDATION_RETURN_MESSAGE = (agent: string): string => t('decisions.returnedTo', { agent })
 
 export type ActionVariant = 'approve' | 'danger' | 'quiet'
 
 export interface CardAction {
   id: string
-  label: string
+  readonly label: string
   variant: ActionVariant
-  answer: string
+  readonly answer: string
   message: (agent: string, subject: string) => string
   disabled?: boolean
 }
 
 const APPROVE_ACTION: CardAction = {
   id: 'approve',
-  label: 'Aprovar',
+  get label() { return t('decisions.approve') },
   variant: 'approve',
-  answer: 'Aprovado',
-  message: (agent, subject) => `${agent} pode seguir: ${subject}`,
+  get answer() { return t('decisions.approvedAnswer') },
+  message: (agent, subject) => t('decisions.approvedMessage', { agent, subject }),
 }
 
 const DENY_ACTION: CardAction = {
   id: 'deny',
-  label: 'Negar',
+  get label() { return t('decisions.deny') },
   variant: 'danger',
-  answer: 'Negado',
-  message: (agent, subject) => `${subject} negado · ${agent} vai procurar outro caminho`,
+  get answer() { return t('decisions.deniedAnswer') },
+  message: (agent, subject) => t('decisions.deniedMessage', { agent, subject }),
 }
 
 const ALWAYS_ACTION: CardAction = {
   id: 'always',
-  label: 'Sempre neste projeto',
+  get label() { return t('decisions.alwaysInProject') },
   variant: 'quiet',
-  answer: 'Aprovado, e vale sempre neste projeto',
-  message: (_agent, subject) => `${subject} liberado sempre neste projeto`,
+  get answer() { return t('decisions.alwaysAnswer') },
+  message: (_agent, subject) => t('decisions.alwaysMessage', { subject }),
 }
 
 const PERMISSION_ACTIONS: readonly CardAction[] = [
@@ -93,10 +107,11 @@ export function actionsFor(kind: CardKind, _agent: string): CardAction[] {
 }
 
 export function optionMessage(kind: DecisionKind, agent: string, answer: string): string {
-  return kind === 'escolha' ? `${agent} segue com: ${answer}` : `${agent} vai usar: ${answer}`
+  return kind === 'escolha'
+    ? t('decisions.choiceMessage', { agent, answer })
+    : t('decisions.questionMessage', { agent, answer })
 }
 
-// Escolha, pergunta e revisão com opções aceitam também uma resposta digitada; o texto tem prioridade sobre a opção marcada.
 export function acceptsTypedAnswer(kind: CardKind, _optionCount: number): boolean {
   return kind === 'escolha' || kind === 'pergunta'
 }

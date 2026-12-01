@@ -1,12 +1,16 @@
 import type { RailPage } from '../../shell/railNav'
+import { i18n } from '../../i18n'
 import type { TeamStatus } from './status'
 
 export const PAGE_PLACEHOLDER: Partial<Record<RailPage, (project: string) => string>> = {
-  projetos: () => 'Peça algo e escolha o projeto',
-  conversas: (project) => (project ? `Mensagem para #${project}` : ''),
+  projetos: () => i18n.global.t('team.composer.placeholderProjects'),
+  conversas: (project) => (project ? i18n.global.t('team.composer.placeholderChannel', { project }) : ''),
 }
 
-export const QUEUE_SUFFIX = ' · entra na fila dele'
+export const QUEUE_SUFFIX = '' // kept for compatibility; use queueSuffix()
+export function queueSuffix(): string {
+  return i18n.global.t('team.composer.queueSuffix')
+}
 
 export function placeholderFor(
   page: RailPage | null,

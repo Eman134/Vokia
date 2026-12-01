@@ -6,6 +6,8 @@ use std::time::Duration;
 
 use tokio::sync::Mutex as AsyncMutex;
 
+use crate::i18n::Locale;
+
 use super::process::{run, run_with_env, tail, RunError, GIT_MISSING_MESSAGE, GIT_PROGRAM};
 
 // Uma trava por pasta de card: réplicas do mesmo card esperam uma só criação; cards diferentes não se bloqueiam.
@@ -38,6 +40,62 @@ pub enum WorktreeError {
     SetupFailed { path: PathBuf, output: String },
     SetupTimedOut(PathBuf),
     UncommittedChanges(PathBuf),
+}
+
+impl WorktreeError {
+    /// Formata o erro no idioma especificado.
+    #[allow(dead_code)]
+    pub fn localized(&self, locale: Locale) -> String {
+        if locale == Locale::PtBr {
+            return self.to_string();
+        }
+        match self {
+            WorktreeError::GitNotInstalled(message) => {
+                if message == GIT_MISSING_MESSAGE {
+                    "Git is not installed or not in PATH.".to_string()
+                } else if let Some(rest) = message.strip_prefix("Não foi possível executar o git: ")
+                {
+                    format!("Could not run git: {rest}")
+                } else {
+                    message.clone()
+                }
+            }
+            WorktreeError::NoBaseBranch => {
+                "The project is not on a branch; worktrees require a base branch.".to_string()
+            }
+            WorktreeError::NameConflict(name) => format!(
+                "Another item already uses the name {name} for branch and folder; nothing was created."
+            ),
+            WorktreeError::PathTooLong(path) => {
+                format!("The path {path} exceeds {MAX_PATH_CHARS} characters.")
+            }
+            WorktreeError::Git(output) => {
+                if output == "O git não respondeu." {
+                    "Git did not respond.".to_string()
+                } else if let Some(rest) = output.strip_prefix("contagem de commits inválida: ") {
+                    format!("Git rejected the command:\ninvalid commit count: {rest}")
+                } else {
+                    format!("Git rejected the command:\n{output}")
+                }
+            }
+            WorktreeError::Io(message) => {
+                format!("Could not create the worktrees folder: {message}")
+            }
+            WorktreeError::SetupFailed { path, output } => format!(
+                "The setup command failed in {}; the worktree was kept.\n{output}",
+                path.display()
+            ),
+            WorktreeError::SetupTimedOut(path) => format!(
+                "The setup command exceeded {} s in {}; the worktree was kept.",
+                SETUP_TIMEOUT.as_secs(),
+                path.display()
+            ),
+            WorktreeError::UncommittedChanges(path) => format!(
+                "{} has uncommitted changes; the worktree was kept.",
+                path.display()
+            ),
+        }
+    }
 }
 
 impl fmt::Display for WorktreeError {

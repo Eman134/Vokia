@@ -1,24 +1,27 @@
 import type UiBadge from '../../ui/UiBadge.vue'
+import { i18n } from '../../i18n'
 import { COLUMN_LABEL, type TaskCardAction, type BacklogColumn, type BacklogOrigin, type BacklogState } from './backlogTypes'
 import type { TaskStageState } from '../orchestration/orchestrationTypes'
 import type { BreakdownStatus } from './planBreakdown'
+
+const t = (key: string) => i18n.global.t(key)
 
 type BadgeStatus = InstanceType<typeof UiBadge>['$props']['status']
 export type ActionLabel = 'Triar' | 'Revisar' | 'Iniciar'
 
 export const STATE_CHIP: Record<BacklogState, string> = {
-  vazio: 'não triado',
-  triagem: 'triagem',
-  gerando: 'escrevendo',
-  proposto: 'proposta',
-  vinculado: 'pronto',
+  get vazio() { return t('backlog.stateChip.vazio') },
+  get triagem() { return t('backlog.stateChip.triagem') },
+  get gerando() { return t('backlog.stateChip.gerando') },
+  get proposto() { return t('backlog.stateChip.proposto') },
+  get vinculado() { return t('backlog.stateChip.vinculado') },
 }
 export const PLAN_DIALOG_CHIP: Record<BacklogState, string> = {
-  vazio: 'sem plano',
-  triagem: 'triagem',
-  gerando: 'escrevendo…',
-  proposto: 'esperando você',
-  vinculado: 'vinculado',
+  get vazio() { return t('backlog.planDialogChip.vazio') },
+  get triagem() { return t('backlog.planDialogChip.triagem') },
+  get gerando() { return t('backlog.planDialogChip.gerando') },
+  get proposto() { return t('backlog.planDialogChip.proposto') },
+  get vinculado() { return t('backlog.planDialogChip.vinculado') },
 }
 export const STATE_BADGE: Record<BacklogState, BadgeStatus> = {
   vazio: 'backlog',
@@ -35,10 +38,10 @@ export const MICRO_STATUS_BADGE: Record<BreakdownStatus, BadgeStatus> = {
   concluído: 'trabalhando',
 }
 export const FLOW_STATE_LABEL: Record<TaskStageState, string> = {
-  em_andamento: 'em andamento',
-  aguardando: 'aguardando',
-  escalada: 'escalada',
-  concluida: 'concluída',
+  get em_andamento() { return t('backlog.flowState.em_andamento') },
+  get aguardando() { return t('backlog.flowState.aguardando') },
+  get escalada() { return t('backlog.flowState.escalada') },
+  get concluida() { return t('backlog.flowState.concluida') },
 }
 export const BADGE_DOT: Record<BadgeStatus, string> = {
   trabalhando: 'bg-ok',
@@ -48,8 +51,17 @@ export const BADGE_DOT: Record<BadgeStatus, string> = {
   backlog: 'bg-muted',
   lote: 'bg-accent',
 }
+export function autoClosedLabel(): string {
+  return t('backlog.autoClosed')
+}
 export const AUTO_CLOSED_LABEL = 'concluída automaticamente'
+export function reopenLabel(): string {
+  return t('backlog.reopen')
+}
 export const REOPEN_LABEL = 'Reabrir'
+export function reopenMotivePlaceholder(): string {
+  return t('backlog.reopenMotivePlaceholder')
+}
 export const REOPEN_MOTIVE_PLACEHOLDER = 'Por que reabrir?'
 export const DONE_COLUMN_NAME = 'Done'
 export const CLOSED_BY_AUTOMATIC = 'automatico'
@@ -66,9 +78,9 @@ export const COLUMN_CHIP: Partial<Record<BacklogColumn, { label: string; status:
 }
 
 export const ORIGIN_LABEL: Record<BacklogOrigin, string> = {
-  usuario: 'Você',
-  conversa: 'Conversa',
-  agente: 'Agente',
+  get usuario() { return t('backlog.origin.usuario') },
+  get conversa() { return t('backlog.origin.conversa') },
+  get agente() { return t('backlog.origin.agente') },
 }
 
 export const STATE_ACTION: Partial<Record<BacklogState, ActionLabel>> = {
@@ -81,10 +93,10 @@ export const ACTION_ID: Record<ActionLabel, TaskCardAction> = {
   Iniciar: 'iniciar',
 }
 export const ACTION_TITLE: Record<TaskCardAction, string> = {
-  triar: 'Mandar para a triagem da líder',
-  revisar: 'Ver a proposta do plano',
-  vincular: 'Vincular plano',
-  iniciar: 'Iniciar com o agente do plano',
+  get triar() { return t('backlog.actionTitle.triar') },
+  get revisar() { return t('backlog.actionTitle.revisar') },
+  get vincular() { return t('backlog.actionTitle.vincular') },
+  get iniciar() { return t('backlog.actionTitle.iniciar') },
 }
 
 export const FEATURE_COLOR: Record<string, string> = {

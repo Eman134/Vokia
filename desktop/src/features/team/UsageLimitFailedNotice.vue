@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiIcon from '../../ui/UiIcon.vue'
 import { useUsage } from '../usage/useUsage'
@@ -15,9 +16,8 @@ import { useRoster } from './useRoster'
 const props = defineProps<{ entry: FeedUsageLimitFailed }>()
 
 const WARNING_ICON_PATH = 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z M8 5v3.5M8 10.8v.4'
-const RETRY_LABEL = 'Tentar de novo'
-const RETRY_FALLBACK_TEXT = 'Continue de onde parou'
 
+const { t } = useI18n()
 const feed = useFeed()
 const requests = useRequests()
 const roster = useRoster()
@@ -33,11 +33,11 @@ const resetHint = computed(() => {
   if (!props.entry.resetsAt) {
     return null
   }
-  return `O limite volta ${resetCountdownLabel(props.entry.resetsAt, usage.now)}.`
+  return t('team.usageLimit.resetHint', { when: resetCountdownLabel(props.entry.resetsAt, usage.now) })
 })
 
 const migrateLabel = computed(() =>
-  alternativeTarget.value ? `Continuar com o ${alternativeTarget.value.label}` : '',
+  alternativeTarget.value ? t('team.usageLimit.continueWith', { label: alternativeTarget.value.label }) : '',
 )
 
 onMounted(async () => {
@@ -62,7 +62,7 @@ function findRetryMessage(): VokiaMessage | undefined {
 
 async function retryRequest(): Promise<void> {
   const source = findRetryMessage()
-  const text = source?.text ?? RETRY_FALLBACK_TEXT
+  const text = source?.text ?? t('team.usageLimit.retryFallback')
   await requests.send(text, props.entry.agent, {
     projectId: props.entry.projectId,
     channelId: props.entry.channelId ?? source?.channelId,
@@ -115,7 +115,7 @@ async function onRetry(): Promise<void> {
       <UiIcon class="mt-0.5 shrink-0" :path="WARNING_ICON_PATH" :size="16" />
       <div class="flex min-w-0 flex-1 flex-col gap-0.5">
         <span class="font-semibold">
-          Limite de uso atingido por {{ agentName(entry.agent) }}
+          {{ t('team.usageLimit.hitBy', { name: agentName(entry.agent) }) }}
         </span>
         <span class="wrap-break-word text-muted">
           {{ entry.message }}
@@ -141,7 +141,7 @@ async function onRetry(): Promise<void> {
         data-testid="usage-limit-failed-retry"
         @press="onRetry"
       >
-        {{ RETRY_LABEL }}
+        {{ t('team.usageLimit.retry') }}
       </UiButton>
     </div>
     <p v-if="actionError" role="alert" class="pl-6 text-small text-danger">{{ actionError }}</p>

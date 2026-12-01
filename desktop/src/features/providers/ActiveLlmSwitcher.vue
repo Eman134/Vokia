@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import UiButton from '../../ui/UiButton.vue'
 import { AGENTS_SECTION_TITLE } from '../settings/configuracoesSample'
@@ -9,6 +10,7 @@ import { EFFORT_LABELS } from './providerModelCatalog'
 import { useActiveLlm } from './useActiveLlm'
 import { useProviders } from './useProviders'
 
+const { t } = useI18n()
 const open = defineModel<boolean>('open')
 
 const activeLlm = useActiveLlm()
@@ -65,11 +67,11 @@ const activeModelLabel = computed(() => {
 })
 
 const activeTooltip = computed(() => {
-  if (!activeProviderLabel.value) return 'Selecionar provedor, modelo e esforço'
-  const parts = [`Provedor ativo: ${activeProviderLabel.value}`]
+  if (!activeProviderLabel.value) return t('providers.selectPrompt')
+  const parts = [t('providers.activeProvider', { label: activeProviderLabel.value })]
   if (activeModelLabel.value) parts.push(activeModelLabel.value)
   if (activeLlm.active.reasoningEffort) {
-    parts.push(`Esforço: ${EFFORT_LABELS[activeLlm.active.reasoningEffort]}`)
+    parts.push(t('providers.effortLabel', { label: EFFORT_LABELS[activeLlm.active.reasoningEffort] }))
   }
   return parts.join(' · ')
 })

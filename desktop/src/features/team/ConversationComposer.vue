@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useNavigation } from '../../shell/useNavigation'
@@ -29,11 +30,6 @@ import { useFeed } from './useFeed'
 import { useRequests } from './useRequests'
 import { useRoster } from './useRoster'
 
-const FALLBACK_PLACEHOLDER = 'Mensagem para o time'
-const FIELD_LABEL = 'Mensagem rápida'
-const SEND_LABEL = 'Enviar'
-const ATTACH_LABEL = 'Anexar arquivo'
-const COMMANDS_LABEL = 'Comandos'
 const FOOTER_CLASSES = 'flex shrink-0 flex-col gap-1.5 border-t border-line bg-paper px-4 py-2.5'
 // Mesma pílula da ActionBar: o clipe e o @ moram dentro dela, à esquerda, e o campo não tem borda própria.
 const PILL_CLASSES = 'flex min-h-8.5 min-w-0 flex-1 items-center rounded-full bg-surface-2 pl-1.5 focus-within:outline-2 focus-within:outline-solid focus-within:outline-ink'
@@ -49,6 +45,7 @@ const CHIP_CLASSES = `cursor-pointer rounded-sm border border-line px-2 py-0.5 f
 // Só o que tem texto pronto para o agente: /pausar e /lembrar ainda não existem e /setup não é de conversa.
 const chips = SLASH_COMMANDS.filter((command) => command.enabled && command.id !== 'setup')
 
+const { t } = useI18n()
 const connection = useConnection()
 const feed = useFeed()
 const requests = useRequests()
@@ -102,12 +99,12 @@ const queuedCounts = computed<Record<string, number>>(() => {
 })
 const recipientTooltip = computed(() =>
   selectedMentionRecipient.value
-    ? `Destinatário: ${roster.nameOf(selectedMentionRecipient.value)} (trocar agente)`
-    : 'Escolher agente destinatário',
+    ? t('team.composer.recipientChange', { name: roster.nameOf(selectedMentionRecipient.value) })
+    : t('team.composer.recipientChoose'),
 )
 
 function queueCountLabel(count: number): string {
-  return `${count} na fila`
+  return t('team.composer.inQueue', { count })
 }
 
 watch(draft, (text) => {
@@ -202,14 +199,14 @@ async function selectTaskForCommand(itemId: string): Promise<void> {
   if (cmd === 'triar') {
     if (isUnassigned(item)) {
       await useTriage().requestTriage(item)
-      feed.notify(`Triagem iniciada para ${item.id} (${item.title}).`)
+      feed.notify(t('team.composer.triageStarted', { id: item.id, title: item.title }))
       return
     }
   } else if (cmd === 'iniciar') {
     const runItem = useRunItem()
     if (runItem.canRun(item.id)) {
       await runItem.run(item.id)
-      feed.notify(`Execução iniciada para ${item.id} (${item.title}).`)
+      feed.notify(t('team.composer.runStarted', { id: item.id, title: item.title }))
       return
     }
   }
@@ -226,7 +223,7 @@ const placeholder = computed(
       rosterOrder.value,
       activeThread.value?.title,
       triageTarget.value,
-    ) ?? FALLBACK_PLACEHOLDER,
+    ) ?? t('team.composer.fallbackPlaceholder'),
 )
 const hasContent = computed(() => draft.value.trim() !== '' || attachments.attachments.value.length > 0)
 const canSend = computed(() => hasContent.value && !connection.checking && !attachments.saving.value)
@@ -279,18 +276,18 @@ async function useChip(id: string): Promise<void> {
       class="flex items-center gap-2 rounded-sm border border-line bg-surface-2 px-2.5 py-1 text-tiny text-ink"
       data-testid="conversation-quote-preview"
     >
-      <span class="shrink-0 font-semibold">Citando {{ requests.pendingQuote.author }}:</span>
+      <span class="shrink-0 font-semibold">{{ t('team.composer.quoting', { author: requests.pendingQuote.author }) }}</span>
       <span class="min-w-0 flex-1 truncate text-muted">{{ requests.pendingQuote.text }}</span>
       <button
         type="button"
         class="shrink-0 cursor-pointer rounded-sm px-1 text-muted hover:bg-hover hover:text-ink"
-        aria-label="Remover citação"
+        :aria-label="t('team.composer.removeQuote')"
         @click="requests.clearPendingQuote()"
       >
         ×
       </button>
     </div>
-    <div role="group" :aria-label="COMMANDS_LABEL" class="flex flex-wrap items-center gap-1.5">
+    <div role="group" :aria-label="t('team.composer.commandsLabel')" class="flex flex-wrap items-center gap-1.5">
       <button
         v-for="command in chips"
         :key="command.id"
@@ -303,11 +300,11 @@ async function useChip(id: string): Promise<void> {
       </button>
     </div>
     <div v-if="feed.screen.kind === 'triage' && triageItems.length > 0" class="flex items-center gap-2 text-tiny text-muted">
-      <span class="shrink-0 font-medium">Triagem:</span>
+      <span class="shrink-0 font-medium">{{ t('team.composer.triageLabel') }}</span>
       <select
         :value="selectedTriageItem?.id ?? ''"
         class="h-6 max-w-xs cursor-pointer rounded-sm border border-line bg-surface px-1.5 text-tiny text-ink focus:border-ink focus:outline-none"
-        aria-label="Selecionar triagem"
+        :aria-label="t('team.composer.selectTriage')"
         data-testid="triage-target-select"
         @change="triage.selectedTriageId = ($event.target as HTMLSelectElement).value"
       >
@@ -347,7 +344,7 @@ async function useChip(id: string): Promise<void> {
       <ul
         v-if="taskCommandMatch && taskCommandMatch.items.length > 0"
         role="listbox"
-        aria-label="Selecionar task"
+        :aria-label="t('team.composer.selectTask')"
         class="absolute bottom-full left-0 z-30 mb-1.5 max-h-56 w-80 max-w-full overflow-y-auto rounded-md border border-line bg-surface p-1 shadow-paper"
       >
         <li v-for="item in taskCommandMatch.items" :key="item.id">
@@ -366,8 +363,8 @@ async function useChip(id: string): Promise<void> {
           variant="quiet"
           size="sm"
           :class="ATTACH_CLASSES"
-          :aria-label="ATTACH_LABEL"
-          :title="ATTACH_LABEL"
+          :aria-label="t('team.composer.attachLabel')"
+          :title="t('team.composer.attachLabel')"
           :disabled="attachments.saving.value"
           data-testid="conversation-composer-attach"
           @press="attachments.pickFiles()"
@@ -388,7 +385,7 @@ async function useChip(id: string): Promise<void> {
           floating="absolute"
           trigger-variant="ghost"
           :trigger-class="selectedMentionRecipient ? 'size-6.5 justify-center !px-0 text-accent' : 'size-6.5 justify-center !px-0 text-muted hover:text-ink'"
-          label="Escolher agente destinatário"
+          :label="t('team.composer.recipientChoose')"
           :title="recipientTooltip"
           test-id="conversation-agent-picker"
           @select="onPickRecipient"
@@ -451,7 +448,7 @@ async function useChip(id: string): Promise<void> {
             :aria-expanded="menuOpen"
             :aria-controls="menuOpen && menuCount > 0 ? listboxId : undefined"
             :aria-activedescendant="activeOptionId"
-            :aria-label="FIELD_LABEL"
+            :aria-label="t('team.composer.fieldLabel')"
             :placeholder="placeholder"
             :class="FIELD_CLASSES"
             data-testid="conversation-composer-field"
@@ -467,7 +464,7 @@ async function useChip(id: string): Promise<void> {
           />
         </div>
       </div>
-      <UiButton variant="primary" size="lg" :class="SEND_CLASSES" :aria-label="SEND_LABEL" :title="SEND_LABEL" :disabled="!canSend" @press="submit">
+      <UiButton variant="primary" size="lg" :class="SEND_CLASSES" :aria-label="t('team.composer.sendLabel')" :title="t('team.composer.sendLabel')" :disabled="!canSend" @press="submit">
         <svg viewBox="0 0 20 20" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3.5 10.2c4.2-.2 8.4-.1 12.6-.2" />
           <path d="M11.8 5.2c1.6 1.7 3.1 3.3 4.7 4.8-1.6 1.6-3.2 3.2-4.8 4.8" />

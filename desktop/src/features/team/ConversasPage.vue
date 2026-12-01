@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { HIDDEN_SCROLLBAR_CLASSES, PAGE_INSET_CLASSES } from '../../ui/pageLayout'
 import UiPageHeader from '../../ui/UiPageHeader.vue'
 import { useProjects } from '../projects/useProjects'
@@ -14,6 +15,7 @@ const PANELS_CLASSES = `flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto ${H
 // Abaixo de lg (1024 px) não cabe a coluna de fila: ela vira aba da conversa.
 const WIDE_MEDIA_QUERY = '(min-width: 64rem)'
 
+const { t } = useI18n()
 const projectsStore = useProjects()
 const conversationTab = useConversationTab()
 // Sem item na fila a seção (e a aba dela no modo estreito) não aparece.
@@ -36,7 +38,7 @@ onUnmounted(() => {
 
 <template>
   <main :class="PAGE_CLASSES">
-    <UiPageHeader title="Conversas" :project-name="projectName" />
+    <UiPageHeader :title="t('team.pageTitle')" :project-name="projectName" />
     <div :class="PANELS_CLASSES">
       <AgentList />
       <Conversation :fila-em-aba="!wide && hasQueue">

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { PAGE_LABELS } from '../../shell/railNav'
 import { useNavigation } from '../../shell/useNavigation'
 import UiButton from '../../ui/UiButton.vue'
@@ -18,7 +19,7 @@ import SettingRow from './SettingRow.vue'
 import SettingsSection from './SettingsSection.vue'
 import WebSearchSettingsSection from './WebSearchSettingsSection.vue'
 import { APP_LANGUAGE_SETTING_KEY, fetchSettings, saveSetting } from './settingsApi'
-import { i18n, LANGUAGE_OPTIONS, resolveLocale, type AppLanguage } from '../../i18n'
+import { applyAppLanguage, LANGUAGE_OPTIONS, normalizeAppLanguage, type AppLanguage } from '../../i18n'
 import {
   AGENTS_SECTION_TITLE,
   FALLBACK_SECTION_TITLE,
@@ -26,6 +27,7 @@ import {
   SEARCH_SECTION_TITLE,
   SETTINGS_NAV_GROUPS,
   SETTINGS_SECTIONS,
+  settingsSectionLabel,
 } from './configuracoesSample'
 
 const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col overflow-y-auto ${PAGE_INSET_CLASSES}`
@@ -34,13 +36,13 @@ const NAV_ITEM_ACTIVE_CLASSES = 'font-semibold text-ink'
 const NAV_ITEM_IDLE_CLASSES = 'text-muted hover:bg-surface-2 hover:text-ink'
 const NAV_ITEM_MARK_CLASSES = `${HAND_MARK_CLASSES} bottom-0.5 left-3 w-[calc(100%-1.5rem)]`
 const NAV_CLASSES = 'flex w-full shrink-0 flex-col gap-3 lg:w-[220px]'
-const PROFILE_TITLE = 'Seu perfil'
 const PROFILE_AVATAR_SIZE = 40
 const PROFILE_CLASSES = 'flex max-w-[860px] flex-col gap-4 rounded-md border border-line bg-surface p-4'
 const COLUMN_CLASSES = 'flex min-w-0 max-w-[860px] flex-1 basis-0 flex-col gap-4'
 
 const ALL_NAV_SECTIONS = new Set<string>(SETTINGS_NAV_GROUPS.flatMap((group) => group.sections))
 
+const { t } = useI18n()
 const profile = useUserProfile()
 const draft = useProfileDraft()
 const providersStore = useProviders()
@@ -68,17 +70,15 @@ const appLanguage = ref<AppLanguage>('auto')
 onMounted(async () => {
   await providersStore.load().catch(() => {})
   const all = await fetchSettings().catch(() => ({} as Record<string, string>))
-  const saved = all[APP_LANGUAGE_SETTING_KEY] as AppLanguage | undefined
-  if (saved) {
-    appLanguage.value = saved
-    i18n.global.locale.value = resolveLocale(saved)
-  }
+  const saved = normalizeAppLanguage(all[APP_LANGUAGE_SETTING_KEY])
+  appLanguage.value = saved
+  applyAppLanguage(saved)
 })
 
 async function onLanguageChange(event: Event): Promise<void> {
   const next = (event.target as HTMLSelectElement).value as AppLanguage
   appLanguage.value = next
-  i18n.global.locale.value = resolveLocale(next)
+  applyAppLanguage(next)
   await saveSetting(APP_LANGUAGE_SETTING_KEY, next).catch(() => {})
 }
 
@@ -97,7 +97,7 @@ async function save(): Promise<void> {
     <UiPageHeader :title="PAGE_LABELS.config" />
 
     <div class="mt-5 flex flex-col items-start gap-6 lg:flex-row">
-      <nav aria-label="Seções" :class="NAV_CLASSES">
+      <nav :aria-label="t('settings.sectionsAria')" :class="NAV_CLASSES">
         <div v-for="group in SETTINGS_NAV_GROUPS" :key="group.label" class="flex flex-col gap-0.5">
           <span class="px-3 pb-1 text-tiny font-semibold uppercase tracking-wide text-faint">
             {{ group.label }}
@@ -110,7 +110,7 @@ async function save(): Promise<void> {
             :class="[NAV_ITEM_CLASSES, title === activeSection ? NAV_ITEM_ACTIVE_CLASSES : NAV_ITEM_IDLE_CLASSES]"
             @click="activeSection = title"
           >
-            {{ title }}
+            {{ settingsSectionLabel(title) }}
             <UiHandLine :class="[NAV_ITEM_MARK_CLASSES, handReveal(title === activeSection)]" />
           </button>
         </div>
@@ -122,7 +122,7 @@ async function save(): Promise<void> {
               :class="installedCount > 0 ? 'bg-ok' : 'bg-warn'"
               aria-hidden="true"
             />
-            Provedores ({{ installedCount }}/{{ providersStore.providers.length }})
+            {{ t('settings.providersCount', { installed: installedCount, total: providersStore.providers.length }) }}
           </span>
           <ul v-if="providersStore.providers.length > 0" class="flex flex-col gap-1">
             <li v-for="provider in providersStore.providers" :key="provider.id">
@@ -139,11 +139,11 @@ async function save(): Promise<void> {
                   />
                   <span class="truncate text-ink">{{ provider.label }}</span>
                 </span>
-                <span class="shrink-0 text-tiny text-muted">Editar</span>
+                <span class="shrink-0 text-tiny text-muted">{{ t('common.edit') }}</span>
               </button>
             </li>
           </ul>
-          <span v-else class="text-muted">Nenhum provedor carregado</span>
+          <span v-else class="text-muted">{{ t('settings.noProvidersLoaded') }}</span>
           <UiButton
             data-testid="open-setup-llms"
             variant="quiet"
@@ -151,50 +151,50 @@ async function save(): Promise<void> {
             class="w-full"
             @press="providersStore.openSetup()"
           >
-            Configurar LLMs
+            {{ t('settings.configureLlms') }}
           </UiButton>
         </div>
       </nav>
 
       <div :class="COLUMN_CLASSES">
-        <section v-if="activeSection === GENERAL_SECTION_TITLE" :class="PROFILE_CLASSES" data-testid="profile-row" :aria-label="PROFILE_TITLE">
+        <section v-if="activeSection === GENERAL_SECTION_TITLE" :class="PROFILE_CLASSES" data-testid="profile-row" :aria-label="t('settings.yourProfile')">
           <div class="flex items-center gap-3">
             <UserAvatar :size="PROFILE_AVATAR_SIZE" />
             <div class="flex min-w-0 flex-1 flex-col">
-              <span class="text-label text-muted">{{ PROFILE_TITLE }}</span>
+              <span class="text-label text-muted">{{ t('settings.yourProfile') }}</span>
               <b class="truncate text-control text-ink" :title="profile.displayName">{{ profile.displayName }}</b>
             </div>
-            <UiButton v-if="!editing" variant="quiet" size="lg" @press="edit">Editar</UiButton>
+            <UiButton v-if="!editing" variant="quiet" size="lg" @press="edit">{{ t('common.edit') }}</UiButton>
           </div>
           <template v-if="editing">
             <UserProfileForm />
             <div class="flex justify-end gap-2">
-              <UiButton variant="quiet" size="lg" @press="editing = false">Cancelar</UiButton>
-              <UiButton variant="primary" size="lg" :disabled="!draft.valid || draft.saving" @press="save">Salvar</UiButton>
+              <UiButton variant="quiet" size="lg" @press="editing = false">{{ t('common.cancel') }}</UiButton>
+              <UiButton variant="primary" size="lg" :disabled="!draft.valid || draft.saving" @press="save">{{ t('common.save') }}</UiButton>
             </div>
           </template>
         </section>
 
         <section
           v-if="activeSection === GENERAL_SECTION_TITLE"
-          aria-label="Idioma"
+          :aria-label="t('settings.languageTitle')"
           :class="PROFILE_CLASSES"
         >
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 class="text-control font-semibold text-ink">Idioma</h3>
+              <h3 class="text-control font-semibold text-ink">{{ t('settings.languageTitle') }}</h3>
               <p class="text-caption text-muted">
-                Define o idioma base do Vokia ou orienta os agentes a seguir o idioma do usuário.
+                {{ t('settings.languageDescription') }}
               </p>
             </div>
             <select
               :value="appLanguage"
-              aria-label="Idioma do Vokia"
+              :aria-label="t('settings.languageAria')"
               class="rounded-md border border-line bg-paper px-3 py-1.5 text-control text-ink outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent"
               @change="onLanguageChange"
             >
               <option v-for="opt in LANGUAGE_OPTIONS" :key="opt.value" :value="opt.value">
-                {{ opt.label }}
+                {{ opt.labelKey ? t(opt.labelKey) : opt.label }}
               </option>
             </select>
           </div>
@@ -203,14 +203,14 @@ async function save(): Promise<void> {
         <section
           v-if="activeSection === AGENTS_SECTION_TITLE"
           data-testid="settings-providers-panel"
-          aria-label="Provedores conectados"
+          :aria-label="t('settings.connectedProvidersAria')"
           class="flex flex-col gap-3 rounded-md border border-line bg-surface p-5"
         >
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-control font-semibold text-ink">Provedores e conexões</h3>
+              <h3 class="text-control font-semibold text-ink">{{ t('settings.providersAndConnections') }}</h3>
               <p class="text-caption text-muted">
-                Conecte, ative/desative, gerencie variáveis de ambiente ou desconecte cada provedor.
+                {{ t('settings.providersAndConnectionsDesc') }}
               </p>
             </div>
             <div class="flex items-center gap-2">
@@ -219,14 +219,14 @@ async function save(): Promise<void> {
                 size="sm"
                 @press="providersStore.checkStatus()"
               >
-                Verificar todos
+                {{ t('settings.checkAll') }}
               </UiButton>
               <UiButton
                 variant="quiet"
                 size="sm"
                 @press="providersStore.openAddProvider()"
               >
-                + Adicionar provedor
+                {{ t('settings.addProvider') }}
               </UiButton>
             </div>
           </div>
@@ -247,7 +247,7 @@ async function save(): Promise<void> {
         <template v-for="section in SETTINGS_SECTIONS" :key="section.title">
           <SettingsSection
             v-if="section.title === activeSection && section.title !== SEARCH_SECTION_TITLE && section.title !== AGENTS_SECTION_TITLE"
-            :title="section.title"
+            :title="settingsSectionLabel(section.title)"
             :description="section.description"
             :action="section.action"
           >

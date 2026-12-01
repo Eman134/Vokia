@@ -10,12 +10,12 @@ use crate::db::{
     Placement, PlacementDraft, Team, TeamDraft, TeamFlowDraft,
 };
 use crate::events::{Speaker, VokiaEvent, EVENT_NAME};
+use crate::i18n::{locale_from_app, tr};
 use crate::orchestration::seed;
 use crate::orchestrator;
 use crate::state::AppState;
 
 const MOVEMENTS_LIMIT: i64 = 20;
-const NOTIFY_FAILED_MESSAGE: &str = "A alteração foi gravada, mas a tela não foi avisada: ";
 
 fn load_team_and_seed(db: &Db, registry: &AgentRegistry) -> Result<crate::agents::Team, String> {
     let team = registry.team().map_err(|error| error.to_string())?;
@@ -64,8 +64,13 @@ fn write<T>(
         .map_err(|error| error.to_string())?;
     let value = operation(db).map_err(|error| write_error_text(&error))?;
     close_all_sessions(app);
+    let notify_prefix = tr(
+        locale_from_app(app),
+        "A alteração foi gravada, mas a tela não foi avisada: ",
+        "The change was saved, but the UI could not be notified: ",
+    );
     app.emit(EVENT_NAME, VokiaEvent::OrchestrationChanged)
-        .map_err(|error| format!("{NOTIFY_FAILED_MESSAGE}{error}."))?;
+        .map_err(|error| format!("{notify_prefix}{error}."))?;
     Ok(value)
 }
 

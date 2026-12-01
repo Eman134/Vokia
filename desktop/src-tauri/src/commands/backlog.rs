@@ -6,11 +6,10 @@ use crate::db::{
     AgentActor, BacklogItem, BacklogSnapshot, CardOperation, CardResult, DbState, GitRefLinkInput,
     ItemPlanInput, Link, NewCard,
 };
+use crate::i18n::{locale_from_app, tr};
 use crate::orchestrator::{self, emit_backlog_changed};
 use crate::projects::{self, GitRefs};
 use crate::state::AppState;
-
-const MISSING_RESULT: &str = "O banco não devolveu o card criado.";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -194,7 +193,14 @@ fn create_request_from_proposal_impl(
     db.apply_card_operations(args.project_id, &actor, &[operation])
         .map_err(|error| error.to_string())?
         .pop()
-        .ok_or_else(|| MISSING_RESULT.to_string())
+        .ok_or_else(|| {
+            tr(
+                locale_from_app(app),
+                "O banco não devolveu o card criado.",
+                "Database did not return the created card.",
+            )
+            .to_string()
+        })
 }
 
 pub(crate) fn move_backlog_item_exec(

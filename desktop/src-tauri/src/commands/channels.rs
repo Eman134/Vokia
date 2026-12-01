@@ -4,20 +4,13 @@ use tauri::{AppHandle, Manager};
 use crate::agents::{Agent, AgentRegistry};
 use crate::db::{Channel, DbState};
 use crate::events::Speaker;
+use crate::i18n::{locale_from_app, tr, Locale};
 use crate::orchestrator::{emit_message, MessageScope};
 
 const GENERAL_CHANNEL: &str = "geral";
 const NAME_MIN_CHARS: usize = 2;
 const NAME_MAX_CHARS: usize = 32;
 const MIN_MEMBERS: usize = 2;
-const INVALID_NAME_MESSAGE: &str =
-    "Nome de canal inválido: use de 2 a 32 letras minúsculas, números ou hífen.";
-const GENERAL_TAKEN_MESSAGE: &str = "O canal #geral já existe.";
-const TOO_FEW_MEMBERS_MESSAGE: &str = "Um canal precisa de pelo menos 2 agentes.";
-const EMPTY_MESSAGE: &str = "O texto da mensagem não pode ser vazio.";
-const NOT_MEMBER_MESSAGE: &str = "Você não é membro deste canal.";
-const POST_FAILED_MESSAGE: &str =
-    "Não foi possível gravar a mensagem agora. Tente de novo mais tarde.";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -63,13 +56,17 @@ pub(crate) fn create_channel_exec(
     app: &AppHandle,
     args: CreateChannelArgs,
 ) -> Result<Channel, String> {
+    let locale = locale_from_app(app);
     let team = app
         .state::<AgentRegistry>()
         .team()
         .map_err(|error| error.to_string())?;
-    let (name, members) = normalize_channel(&args.name, &args.members, |id| {
-        Agent::from_stored(id).is_some_and(|agent| team.profile(&agent).is_some())
-    })?;
+    let (name, members) = normalize_channel_with_locale(
+        &args.name,
+        &args.members,
+        |id| Agent::from_stored(id).is_some_and(|agent| team.profile(&agent).is_some()),
+        locale,
+    )?;
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
     db.create_channel(args.project_id, &name, &members)
@@ -80,13 +77,17 @@ pub(crate) fn update_channel_exec(
     app: &AppHandle,
     args: UpdateChannelArgs,
 ) -> Result<Channel, String> {
+    let locale = locale_from_app(app);
     let team = app
         .state::<AgentRegistry>()
         .team()
         .map_err(|error| error.to_string())?;
-    let (name, members) = normalize_channel(&args.name, &args.members, |id| {
-        Agent::from_stored(id).is_some_and(|agent| team.profile(&agent).is_some())
-    })?;
+    let (name, members) = normalize_channel_with_locale(
+        &args.name,
+        &args.members,
+        |id| Agent::from_stored(id).is_some_and(|agent| team.profile(&agent).is_some()),
+        locale,
+    )?;
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
     db.update_channel(args.project_id, args.id, &name, &members)
@@ -146,23 +147,41 @@ pub fn delete_channel(app: AppHandle, project_id: i64, id: i64) -> Result<(), St
     delete_channel_exec(&app, DeleteChannelArgs { project_id, id })
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn normalize_channel(
     name: &str,
     members: &[String],
     is_agent: impl Fn(&str) -> bool,
 ) -> Result<(String, Vec<String>), String> {
-    let name = normalize_name(name)?;
+    normalize_channel_with_locale(name, members, is_agent, Locale::PtBr)
+}
+
+pub(crate) fn normalize_channel_with_locale(
+    name: &str,
+    members: &[String],
+    is_agent: impl Fn(&str) -> bool,
+    locale: Locale,
+) -> Result<(String, Vec<String>), String> {
+    let name = normalize_name(name, locale)?;
     let mut distinct: Vec<String> = Vec::with_capacity(members.len());
     for id in members {
         if !is_agent(id) {
-            return Err(format!("Agente desconhecido: {id}."));
+            return Err(match locale {
+                Locale::PtBr => format!("Agente desconhecido: {id}."),
+                Locale::EnUs => format!("Unknown agent: {id}."),
+            });
         }
         if !distinct.contains(id) {
             distinct.push(id.clone());
         }
     }
     if distinct.len() < MIN_MEMBERS {
-        return Err(TOO_FEW_MEMBERS_MESSAGE.to_string());
+        return Err(tr(
+            locale,
+            "Um canal precisa de pelo menos 2 agentes.",
+            "A channel needs at least 2 agents.",
+        )
+        .to_string());
     }
     Ok((name, distinct))
 }
@@ -181,24 +200,42 @@ pub(crate) fn post_agent_message(
     channel: &str,
     text: &str,
 ) -> Result<(), String> {
+    let locale = locale_from_app(app);
+    let post_failed = || {
+        tr(
+            locale,
+            "Não foi possível gravar a mensagem agora. Tente de novo mais tarde.",
+            "Could not save the message right now. Please try again later.",
+        )
+        .to_string()
+    };
     let text = text.trim();
     if text.is_empty() {
-        return Err(EMPTY_MESSAGE.to_string());
+        return Err(tr(
+            locale,
+            "O texto da mensagem não pode ser vazio.",
+            "Message text cannot be empty.",
+        )
+        .to_string());
     }
     let name = plain_name(channel);
     let state = app.state::<DbState>();
-    let db = state
-        .require()
-        .map_err(|_| POST_FAILED_MESSAGE.to_string())?;
-    let channels = db
-        .list_channels(project_id)
-        .map_err(|_| POST_FAILED_MESSAGE.to_string())?;
+    let db = state.require().map_err(|_| post_failed())?;
+    let channels = db.list_channels(project_id).map_err(|_| post_failed())?;
     let found = channels
         .into_iter()
         .find(|candidate| candidate.name == name)
-        .ok_or_else(|| format!("O canal #{name} não existe neste projeto."))?;
+        .ok_or_else(|| match locale {
+            Locale::PtBr => format!("O canal #{name} não existe neste projeto."),
+            Locale::EnUs => format!("Channel #{name} does not exist in this project."),
+        })?;
     if !found.members.iter().any(|member| member == agent.as_str()) {
-        return Err(NOT_MEMBER_MESSAGE.to_string());
+        return Err(tr(
+            locale,
+            "Você não é membro deste canal.",
+            "You are not a member of this channel.",
+        )
+        .to_string());
     }
     emit_message(
         app,
@@ -214,10 +251,10 @@ pub(crate) fn post_agent_message(
         None,
         None,
     )
-    .map_err(|_| POST_FAILED_MESSAGE.to_string())
+    .map_err(|_| post_failed())
 }
 
-fn normalize_name(raw: &str) -> Result<String, String> {
+fn normalize_name(raw: &str, locale: Locale) -> Result<String, String> {
     let name = plain_name(raw);
     let length = name.chars().count();
     let valid_chars = name
@@ -225,10 +262,20 @@ fn normalize_name(raw: &str) -> Result<String, String> {
         .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
     if !(NAME_MIN_CHARS..=NAME_MAX_CHARS).contains(&length) || !valid_chars || name.starts_with('-')
     {
-        return Err(INVALID_NAME_MESSAGE.to_string());
+        return Err(tr(
+            locale,
+            "Nome de canal inválido: use de 2 a 32 letras minúsculas, números ou hífen.",
+            "Invalid channel name: use 2 to 32 lowercase letters, numbers, or hyphens.",
+        )
+        .to_string());
     }
     if name == GENERAL_CHANNEL {
-        return Err(GENERAL_TAKEN_MESSAGE.to_string());
+        return Err(tr(
+            locale,
+            "O canal #geral já existe.",
+            "The #geral channel already exists.",
+        )
+        .to_string());
     }
     Ok(name)
 }

@@ -7,10 +7,10 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::attachments::{self, Attachment, AttachmentError, ATTACHMENTS_PER_MESSAGE};
 use crate::db::{Db, DbState};
+use crate::i18n::{locale_from_app, tr, Locale};
 
 const PROJECT_HEADER: &str = "x-vokia-project";
 const NAME_HEADER: &str = "x-vokia-name";
-const RAW_BODY_EXPECTED: &str = "corpo binário esperado";
 
 #[tauri::command]
 pub async fn pick_attachment_files(app: AppHandle) -> Vec<String> {
@@ -48,6 +48,7 @@ pub(crate) async fn save_attachment_files_exec(
     app: &AppHandle,
     args: SaveAttachmentFilesArgs,
 ) -> Result<Vec<Attachment>, String> {
+    let locale = locale_from_app(app);
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
     let data_dir = data_dir(app)?;
@@ -55,7 +56,7 @@ pub(crate) async fn save_attachment_files_exec(
         return Err(AttachmentError::TooMany {
             limit: ATTACHMENTS_PER_MESSAGE,
         }
-        .to_string());
+        .localized(locale));
     }
     let mut saved = Vec::with_capacity(args.paths.len());
     for path in &args.paths {
@@ -63,7 +64,7 @@ pub(crate) async fn save_attachment_files_exec(
             Ok(attachment) => saved.push(attachment),
             Err(error) => {
                 discard_all(db, &data_dir, args.project_id, &saved);
-                return Err(error.to_string());
+                return Err(error.localized(locale));
             }
         }
     }
@@ -74,10 +75,11 @@ pub(crate) async fn discard_attachment_exec(
     app: &AppHandle,
     args: DiscardAttachmentArgs,
 ) -> Result<(), String> {
+    let locale = locale_from_app(app);
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
     attachments::discard(db, &data_dir(app)?, args.project_id, &args.id)
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.localized(locale))
 }
 
 #[tauri::command]
@@ -95,17 +97,18 @@ pub async fn save_attachment_bytes(
     state: State<'_, DbState>,
     request: Request<'_>,
 ) -> Result<Attachment, String> {
+    let locale = locale_from_app(&app);
     let InvokeBody::Raw(bytes) = request.body() else {
-        return Err(RAW_BODY_EXPECTED.to_string());
+        return Err(tr(locale, "corpo binário esperado", "binary body expected").to_string());
     };
-    let project_id = header(&request, PROJECT_HEADER)?
+    let project_id = header(&request, PROJECT_HEADER, locale)?
         .parse::<i64>()
-        .map_err(|_| header_error(PROJECT_HEADER))?;
-    let name =
-        percent_decode(header(&request, NAME_HEADER)?).ok_or_else(|| header_error(NAME_HEADER))?;
+        .map_err(|_| header_error(PROJECT_HEADER, locale))?;
+    let name = percent_decode(header(&request, NAME_HEADER, locale)?)
+        .ok_or_else(|| header_error(NAME_HEADER, locale))?;
     let db = state.require().map_err(|error| error.to_string())?;
     attachments::save_bytes(db, &data_dir(&app)?, project_id, &name, bytes)
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.localized(locale))
 }
 
 #[tauri::command]
@@ -117,8 +120,9 @@ pub(crate) fn read_attachment_preview_exec(
     app: &AppHandle,
     args: ReadAttachmentPreviewArgs,
 ) -> Result<String, String> {
+    let locale = locale_from_app(app);
     attachments::read_image_data_url(&data_dir(app)?, Path::new(&args.path))
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.localized(locale))
 }
 
 #[tauri::command]
@@ -151,16 +155,19 @@ fn discard_all(db: &Db, data_dir: &Path, project_id: i64, saved: &[Attachment]) 
     }
 }
 
-fn header<'a>(request: &'a Request<'_>, name: &str) -> Result<&'a str, String> {
+fn header<'a>(request: &'a Request<'_>, name: &str, locale: Locale) -> Result<&'a str, String> {
     request
         .headers()
         .get(name)
         .and_then(|value| value.to_str().ok())
-        .ok_or_else(|| header_error(name))
+        .ok_or_else(|| header_error(name, locale))
 }
 
-fn header_error(name: &str) -> String {
-    format!("cabeçalho {name} ausente ou inválido")
+fn header_error(name: &str, locale: Locale) -> String {
+    match locale {
+        Locale::PtBr => format!("cabeçalho {name} ausente ou inválido"),
+        Locale::EnUs => format!("missing or invalid {name} header"),
+    }
 }
 
 fn percent_decode(encoded: &str) -> Option<String> {

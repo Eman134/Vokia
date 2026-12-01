@@ -1,29 +1,57 @@
 import { createI18n } from 'vue-i18n'
+import { APP_LANGUAGE_SETTING_KEY, fetchSettings } from '../features/settings/settingsApi'
+import ptBR from './locales/pt-BR.json'
+import enUS from './locales/en-US.json'
 
-export type AppLanguage = 'auto' | 'pt-BR' | 'en' | 'es'
+export type AppLanguage = 'auto' | 'pt-BR' | 'en-US'
+export type ResolvedLocale = 'pt-BR' | 'en-US'
 
-export const LANGUAGE_OPTIONS: { value: AppLanguage; label: string }[] = [
-  { value: 'auto', label: 'Seguir idioma do usuário (Automático)' },
+export const LANGUAGE_OPTIONS: { value: AppLanguage; labelKey?: string; label: string }[] = [
+  { value: 'auto', labelKey: 'settings.languageAuto', label: 'Seguir idioma do sistema (Automático)' },
   { value: 'pt-BR', label: 'Português (Brasil)' },
-  { value: 'en', label: 'English' },
-  { value: 'es', label: 'Español' },
+  { value: 'en-US', label: 'English (US)' },
 ]
 
-export function resolveLocale(lang: AppLanguage): 'pt-BR' | 'en' | 'es' {
-  if (lang !== 'auto') return lang
+export function normalizeAppLanguage(raw: string | undefined): AppLanguage {
+  if (raw === 'pt-BR' || raw === 'en-US' || raw === 'auto') return raw
+  if (raw === 'en' || raw?.toLowerCase().startsWith('en-')) return 'en-US'
+  return 'auto'
+}
+
+export function resolveLocale(lang: AppLanguage): ResolvedLocale {
+  if (lang === 'pt-BR' || lang === 'en-US') return lang
   const nav = typeof navigator !== 'undefined' ? navigator.language : 'pt-BR'
-  if (nav.startsWith('en')) return 'en'
-  if (nav.startsWith('es')) return 'es'
+  if (nav.toLowerCase().startsWith('en')) return 'en-US'
   return 'pt-BR'
 }
 
 export const i18n = createI18n({
   legacy: false,
-  locale: 'pt-BR',
+  locale: resolveLocale('auto'),
   fallbackLocale: 'pt-BR',
   messages: {
-    'pt-BR': {},
-    en: {},
-    es: {},
+    'pt-BR': ptBR,
+    'en-US': enUS,
   },
 })
+
+export function applyAppLanguage(lang: AppLanguage): ResolvedLocale {
+  const resolved = resolveLocale(lang)
+  i18n.global.locale.value = resolved
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = resolved
+  }
+  return resolved
+}
+
+export async function loadAppLanguage(): Promise<AppLanguage> {
+  try {
+    const settings = await fetchSettings()
+    const lang = normalizeAppLanguage(settings[APP_LANGUAGE_SETTING_KEY])
+    applyAppLanguage(lang)
+    return lang
+  } catch {
+    applyAppLanguage('auto')
+    return 'auto'
+  }
+}

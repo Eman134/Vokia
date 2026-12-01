@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::db::DbState;
+use crate::i18n::{locale_from_app, tr, Locale};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -133,11 +134,13 @@ const SCOPE_HINTS: &[&str] = &[
     ".rs", ".ts", ".tsx", ".vue", ".js", ".mjs", ".py", ".md", ".json", ".sql",
     "src/", "desktop/", "tests/", "arquivo", "função", "funcao", "tabela", "componente",
     "tela", "botão", "botao", "endpoint", "comando", "mcp", "grafo", "worktree", "anexo",
+    "file", "function", "table", "component", "screen", "button", "command", "graph", "attachment",
 ];
 
 const CRITERIA_HINTS: &[&str] = &[
     "critério", "criterio", "pronto", "quando", "deve", "não fazer", "nao fazer",
     "evitar", "sem ", "apenas", "limite", "teste", "cargo", "npm", "validar", "garantir",
+    "criteria", "done", "when", "must", "avoid", "without ", "only", "limit", "verify", "ensure",
 ];
 
 fn contains_any(lower: &str, patterns: &[&str]) -> bool {
@@ -174,7 +177,13 @@ fn extract_prompt_features(text: &str) -> Vec<(&'static str, f32)> {
 }
 
 /// Avalia a qualidade de um prompt com o modelo **Vokia Decision** (escala 0..=4).
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn evaluate_prompt(text: &str) -> DecisionScore {
+    evaluate_prompt_with_locale(text, Locale::PtBr)
+}
+
+/// Avalia a qualidade de um prompt no idioma informado.
+pub fn evaluate_prompt_with_locale(text: &str, locale: Locale) -> DecisionScore {
     let features = extract_prompt_features(text);
     let (ratio, confidence, samples_learned) = {
         let model = VOKIA_DECISION.lock().unwrap();
@@ -187,20 +196,76 @@ pub fn evaluate_prompt(text: &str) -> DecisionScore {
     let mut suggestions = Vec::new();
 
     if features[0].1 == 0.0 {
-        issues.push("Prompt muito curto ou genérico.".to_string());
-        suggestions.push("Descreva o contexto mínimo do que precisa ser feito.".to_string());
+        issues.push(
+            tr(
+                locale,
+                "Prompt muito curto ou genérico.",
+                "Prompt is too short or generic.",
+            )
+            .to_string(),
+        );
+        suggestions.push(
+            tr(
+                locale,
+                "Descreva o contexto mínimo do que precisa ser feito.",
+                "Describe the minimum context of what needs to be done.",
+            )
+            .to_string(),
+        );
     }
     if features[1].1 == 0.0 {
-        issues.push("Falta um verbo de ação claro.".to_string());
-        suggestions.push("Comece com uma ação direta (ex: corrigir, implementar, otimizar).".to_string());
+        issues.push(
+            tr(
+                locale,
+                "Falta um verbo de ação claro.",
+                "Missing a clear action verb.",
+            )
+            .to_string(),
+        );
+        suggestions.push(
+            tr(
+                locale,
+                "Comece com uma ação direta (ex: corrigir, implementar, otimizar).",
+                "Start with a direct action (e.g. fix, implement, optimize).",
+            )
+            .to_string(),
+        );
     }
     if features[2].1 == 0.0 {
-        issues.push("Escopo ou arquivo-alvo não especificado.".to_string());
-        suggestions.push("Cite o arquivo, tela, componente ou módulo afetado.".to_string());
+        issues.push(
+            tr(
+                locale,
+                "Escopo ou arquivo-alvo não especificado.",
+                "Target scope or file is not specified.",
+            )
+            .to_string(),
+        );
+        suggestions.push(
+            tr(
+                locale,
+                "Cite o arquivo, tela, componente ou módulo afetado.",
+                "Mention the affected file, screen, component, or module.",
+            )
+            .to_string(),
+        );
     }
     if features[3].1 == 0.0 {
-        issues.push("Sem critério de aceite ou restrição.".to_string());
-        suggestions.push("Indique como validar que ficou pronto ou o que evitar.".to_string());
+        issues.push(
+            tr(
+                locale,
+                "Sem critério de aceite ou restrição.",
+                "No acceptance criteria or constraints.",
+            )
+            .to_string(),
+        );
+        suggestions.push(
+            tr(
+                locale,
+                "Indique como validar que ficou pronto ou o que evitar.",
+                "State how to verify completion or what to avoid.",
+            )
+            .to_string(),
+        );
     }
 
     DecisionScore {
@@ -215,16 +280,36 @@ pub fn evaluate_prompt(text: &str) -> DecisionScore {
 }
 
 /// Avalia a qualidade estrutural de um plano com o modelo **Vokia Decision** (escala 0..=4).
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn evaluate_plan(text: &str) -> DecisionScore {
+    evaluate_plan_with_locale(text, Locale::PtBr)
+}
+
+/// Avalia a qualidade estrutural de um plano no idioma informado.
+pub fn evaluate_plan_with_locale(text: &str, locale: Locale) -> DecisionScore {
     let lower = text.to_lowercase();
     let features = vec![
         (
             "len_adequate",
-            if lower.contains("objetivo") || lower.contains("## ") { 1.0 } else { 0.0 },
+            if lower.contains("objetivo")
+                || lower.contains("objective")
+                || lower.contains("goal")
+                || lower.contains("## ")
+            {
+                1.0
+            } else {
+                0.0
+            },
         ),
         (
             "has_structure",
-            if lower.contains("etapa") || lower.contains("lote") || lower.contains("passo") || lower.contains("1.") {
+            if lower.contains("etapa")
+                || lower.contains("lote")
+                || lower.contains("passo")
+                || lower.contains("step")
+                || lower.contains("phase")
+                || lower.contains("1.")
+            {
                 1.0
             } else {
                 0.0
@@ -236,7 +321,15 @@ pub fn evaluate_plan(text: &str) -> DecisionScore {
         ),
         (
             "has_criteria",
-            if lower.contains("pronto") || lower.contains("verific") || lower.contains("teste") || lower.contains("critério") || lower.contains("criterio") {
+            if lower.contains("pronto")
+                || lower.contains("verific")
+                || lower.contains("teste")
+                || lower.contains("critério")
+                || lower.contains("criterio")
+                || lower.contains("done")
+                || lower.contains("test")
+                || lower.contains("criteria")
+            {
                 1.0
             } else {
                 0.0
@@ -254,20 +347,76 @@ pub fn evaluate_plan(text: &str) -> DecisionScore {
     let mut issues = Vec::new();
     let mut suggestions = Vec::new();
     if features[0].1 == 0.0 {
-        issues.push("Plano sem seção de objetivo clara.".to_string());
-        suggestions.push("Adicione um objetivo resumindo o problema e o resultado esperado.".to_string());
+        issues.push(
+            tr(
+                locale,
+                "Plano sem seção de objetivo clara.",
+                "Plan lacks a clear goal section.",
+            )
+            .to_string(),
+        );
+        suggestions.push(
+            tr(
+                locale,
+                "Adicione um objetivo resumindo o problema e o resultado esperado.",
+                "Add a goal summarizing the problem and expected outcome.",
+            )
+            .to_string(),
+        );
     }
     if features[1].1 == 0.0 {
-        issues.push("Faltam etapas ou passos ordenados.".to_string());
-        suggestions.push("Divida a execução em etapas claras.".to_string());
+        issues.push(
+            tr(
+                locale,
+                "Faltam etapas ou passos ordenados.",
+                "Missing ordered stages or steps.",
+            )
+            .to_string(),
+        );
+        suggestions.push(
+            tr(
+                locale,
+                "Divida a execução em etapas claras.",
+                "Break execution into clear steps.",
+            )
+            .to_string(),
+        );
     }
     if features[2].1 == 0.0 {
-        issues.push("Arquivos ou módulos-alvo não listados.".to_string());
-        suggestions.push("Liste os arquivos que serão criados ou modificados.".to_string());
+        issues.push(
+            tr(
+                locale,
+                "Arquivos ou módulos-alvo não listados.",
+                "Target files or modules are not listed.",
+            )
+            .to_string(),
+        );
+        suggestions.push(
+            tr(
+                locale,
+                "Liste os arquivos que serão criados ou modificados.",
+                "List the files that will be created or modified.",
+            )
+            .to_string(),
+        );
     }
     if features[3].1 == 0.0 {
-        issues.push("Sem critérios de verificação ou pronto.".to_string());
-        suggestions.push("Inclua comandos de teste ou critérios objetivos de conclusão.".to_string());
+        issues.push(
+            tr(
+                locale,
+                "Sem critérios de verificação ou pronto.",
+                "No verification or completion criteria.",
+            )
+            .to_string(),
+        );
+        suggestions.push(
+            tr(
+                locale,
+                "Inclua comandos de teste ou critérios objetivos de conclusão.",
+                "Include test commands or objective completion criteria.",
+            )
+            .to_string(),
+        );
     }
 
     DecisionScore {
@@ -282,14 +431,26 @@ pub fn evaluate_plan(text: &str) -> DecisionScore {
 }
 
 /// Verifica se uma mensagem de delegação entre agentes tem contexto mínimo acionável.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn evaluate_delegation(text: &str) -> DecisionBool {
-    let prompt_eval = evaluate_prompt(text);
+    evaluate_delegation_with_locale(text, Locale::PtBr)
+}
+
+/// Verifica se uma mensagem de delegação entre agentes tem contexto mínimo acionável no idioma informado.
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn evaluate_delegation_with_locale(text: &str, locale: Locale) -> DecisionBool {
+    let prompt_eval = evaluate_prompt_with_locale(text, locale);
     let value = prompt_eval.score >= 2 && text.trim().chars().count() >= 25;
     DecisionBool {
         value,
         confidence: prompt_eval.confidence,
         reasons: if value {
-            vec!["Delegação contém objetivo e contexto mínimo.".to_string()]
+            vec![tr(
+                locale,
+                "Delegação contém objetivo e contexto mínimo.",
+                "Delegation contains a goal and minimum context.",
+            )
+            .to_string()]
         } else {
             prompt_eval.issues
         },
@@ -307,13 +468,13 @@ pub fn record_decision_outcome(text: String, success: bool) -> u64 {
 }
 
 #[tauri::command]
-pub fn evaluate_prompt_quality(text: String) -> DecisionScore {
-    evaluate_prompt(&text)
+pub fn evaluate_prompt_quality(app: AppHandle, text: String) -> DecisionScore {
+    evaluate_prompt_with_locale(&text, locale_from_app(&app))
 }
 
 #[tauri::command]
-pub fn evaluate_plan_quality(text: String) -> DecisionScore {
-    evaluate_plan(&text)
+pub fn evaluate_plan_quality(app: AppHandle, text: String) -> DecisionScore {
+    evaluate_plan_with_locale(&text, locale_from_app(&app))
 }
 
 const MODEL_FILE_NAME: &str = "vokia-decision-model.json";

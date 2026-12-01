@@ -1,13 +1,6 @@
-<script lang="ts">
-export const EMPTY_FEED_TITLE = 'Nenhuma mensagem ainda.'
-export const EMPTY_SCREEN_TITLE_PREFIX = 'Nenhuma mensagem com '
-export const EMPTY_SCREEN_TITLE_SUFFIX = ' ainda.'
-export const NO_PROJECT_TITLE = 'Nenhum projeto ainda.'
-export const NO_PROJECT_TEXT = 'Crie um projeto para começar a conversar com o time.'
-</script>
-
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { useNavigation, type PendingMessageTarget } from '../../shell/useNavigation'
 import type { TurnActivity, TurnPlan, TurnPlanStep } from './events'
@@ -62,27 +55,23 @@ const PANEL_CLASSES =
 // Altura fixa: conversa de agente (retrato, nome e papel) e canal ocupam o mesmo cabeçalho.
 const HEADER_CLASSES = 'flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line px-3 md:h-14 md:gap-4 md:px-4.5'
 const BODY_CLASSES = `flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2.5 md:px-4 md:py-3 ${HIDDEN_SCROLLBAR_CLASSES}`
-const TABS_LABEL = 'Abas da conversa'
 const TABS_CLASSES = 'flex gap-5'
 const TAB_CLASSES = `group relative cursor-pointer whitespace-nowrap pb-1.5 text-label font-medium ${INK_FOCUS_CLASSES}`
 const TAB_ON = 'text-ink'
 const TAB_OFF = 'text-muted hover:text-ink'
 const TAB_MARK = `${HAND_MARK_CLASSES} -bottom-0.5 left-0 w-full`
-const TAB_LABELS = { conversa: 'Conversa', fila: 'Fila' } as const
-const TRIAGE_ROLE_NONE = 'Nenhum card em triagem'
-
-function triageRole(count: number): string {
-  if (count === 0) return TRIAGE_ROLE_NONE
-  return `${count} ${count === 1 ? 'card' : 'cards'} em triagem`
-}
-const CLEAR_CONVERSATION_LABEL = 'Limpar conversa'
-const CLEAR_CONVERSATION_TITLE = 'Limpar conversa?'
-const CLEAR_CONVERSATION_MESSAGE = 'Apaga apenas as mensagens desta conversa e compacta o contexto.'
 const CLEAR_BUTTON_CLASSES = `flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-ink ${INK_FOCUS_CLASSES}`
 const CLEAR_POPUP_CLASSES =
   'absolute right-0 top-full z-30 mt-1.5 flex w-64 flex-col gap-2.5 rounded-lg border border-line bg-surface p-3 shadow-paper'
 const HIGHLIGHT_MESSAGE_CLASSES = 'rounded-md bg-accent-soft/70 ring-1 ring-accent transition-colors'
 const HIGHLIGHT_DURATION_MS = 2200
+
+const { t } = useI18n()
+
+function triageRole(count: number): string {
+  if (count === 0) return t('team.triageNone')
+  return t('team.triageCount', { count })
+}
 
 const feed = useFeed()
 const logs = useLogs()
@@ -148,7 +137,7 @@ const screenRole = computed(() => {
     return feed.screen.agent ? `${col} · ${agentName(feed.screen.agent)}` : col
   }
   if (feed.screen.kind === 'triage') return triageRole(backlog.triagingIds.size)
-  if (feed.screen.kind === 'logs') return 'Erros, decisões e avisos do sistema'
+  if (feed.screen.kind === 'logs') return t('team.logsSubtitle')
   return ''
 })
 
@@ -314,7 +303,7 @@ async function clearConversation(): Promise<void> {
   try {
     await feed.clearFeed()
   } catch (error) {
-    clearFailure.value = `Não foi possível limpar a conversa: ${String(error)}`
+    clearFailure.value = t('team.clearError', { error: String(error) })
   }
 }
 
@@ -371,7 +360,7 @@ watch(
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-3">
-        <div role="tablist" :aria-label="TABS_LABEL" :class="TABS_CLASSES">
+        <div role="tablist" :aria-label="t('team.tabsAria')" :class="TABS_CLASSES">
           <button
             type="button"
             role="tab"
@@ -379,7 +368,7 @@ watch(
             :class="[TAB_CLASSES, aba === 'conversa' ? TAB_ON : TAB_OFF]"
             @click="aba = 'conversa'"
           >
-            {{ TAB_LABELS.conversa }}
+            {{ t('team.tabConversation') }}
             <UiHandLine :class="[TAB_MARK, handReveal(aba === 'conversa')]" />
           </button>
           <button
@@ -390,7 +379,7 @@ watch(
             :class="[TAB_CLASSES, aba === 'fila' ? TAB_ON : TAB_OFF]"
             @click="aba = 'fila'"
           >
-            {{ TAB_LABELS.fila }}
+            {{ t('team.tabQueue') }}
             <UiHandLine :class="[TAB_MARK, handReveal(aba === 'fila')]" />
           </button>
         </div>
@@ -398,8 +387,8 @@ watch(
           <button
             type="button"
             :class="CLEAR_BUTTON_CLASSES"
-            :title="CLEAR_CONVERSATION_LABEL"
-            :aria-label="CLEAR_CONVERSATION_LABEL"
+            :title="t('team.clearConversation')"
+            :aria-label="t('team.clearConversation')"
             :aria-expanded="confirmingClear"
             data-testid="confirm-open"
             @click="confirmingClear = !confirmingClear"
@@ -424,19 +413,19 @@ watch(
           <div
             v-if="confirmingClear"
             role="dialog"
-            :aria-label="CLEAR_CONVERSATION_LABEL"
+            :aria-label="t('team.clearConversation')"
             :class="CLEAR_POPUP_CLASSES"
           >
             <div class="flex flex-col gap-0.5">
-              <p class="text-caption font-semibold text-ink">{{ CLEAR_CONVERSATION_TITLE }}</p>
-              <p class="text-xs text-muted">{{ CLEAR_CONVERSATION_MESSAGE }}</p>
+              <p class="text-caption font-semibold text-ink">{{ t('team.clearConversationTitle') }}</p>
+              <p class="text-xs text-muted">{{ t('team.clearConversationMessage') }}</p>
             </div>
             <div class="flex items-center justify-end gap-2">
               <UiButton variant="quiet" size="sm" data-testid="confirm-cancel" @press="confirmingClear = false">
-                Cancelar
+                {{ t('common.cancel') }}
               </UiButton>
               <UiButton variant="danger" size="sm" data-testid="confirm-accept" @press="clearConversation">
-                Limpar
+                {{ t('team.clearAction') }}
               </UiButton>
             </div>
           </div>
@@ -446,7 +435,7 @@ watch(
     <div
       v-if="!filaAberta && feed.screen.kind === 'thread' && activeThread && (activeThread.participants.length > 0 || activeThread.subthreads.length > 0 || taskProgressPlan)"
       class="z-20 flex shrink-0 flex-col gap-1.5 border-b border-line bg-surface px-4 py-2"
-      aria-label="Painel da thread"
+      :aria-label="t('team.threadPanelAria')"
       data-testid="thread-instances-bar"
     >
       <div v-if="activeThread.participants.length > 0" class="flex flex-wrap items-center gap-1.5">
@@ -456,7 +445,7 @@ watch(
           :class="!feed.screen.agent ? 'border-ink bg-ink text-bg' : 'border-line bg-surface-2 text-muted hover:text-ink'"
           @click="feed.showScreen({ kind: 'thread', itemId: activeThread.itemId, subItemId: feed.screen.subItemId })"
         >
-          Todos ({{ activeThread.participants.length }})
+          {{ t('team.allParticipants', { count: activeThread.participants.length }) }}
         </button>
         <button
           v-for="participant in activeThread.participants"
@@ -480,7 +469,7 @@ watch(
         </button>
       </div>
       <div v-if="activeThread.subthreads.length > 0" class="flex flex-wrap items-center gap-1.5" data-testid="thread-subthreads-bar">
-        <span class="text-tiny font-medium text-muted">Subthreads:</span>
+        <span class="text-tiny font-medium text-muted">{{ t('team.subthreads') }}</span>
         <button
           v-for="sub in activeThread.subthreads"
           :key="sub.itemId"
@@ -514,7 +503,7 @@ watch(
         v-if="taskProgressPlan"
         :plan="taskProgressPlan.plan"
         :status="taskProgressPlan.status"
-        title="Progresso da task"
+        :title="t('team.taskProgressTitle')"
         compact
         :default-open="false"
       />
@@ -524,12 +513,12 @@ watch(
       <UiNotice v-if="clearFailure" class="mb-6" :text="clearFailure" @close="clearFailure = null" />
       <TriageChannelPanel v-if="feed.screen.kind === 'triage'" />
       <LogsChannelPanel v-else-if="feed.screen.kind === 'logs'" />
-      <UiEmpty v-if="projectsStore.loaded && projectsStore.selected === null" class="m-auto" :title="NO_PROJECT_TITLE" :text="NO_PROJECT_TEXT">
+      <UiEmpty v-if="projectsStore.loaded && projectsStore.selected === null" class="m-auto" :title="t('team.noProjectTitle')" :text="t('team.noProjectText')">
         <template #mascot>
           <VokiaMascot look="tudo-em-dia" />
         </template>
       </UiEmpty>
-      <UiEmpty v-else-if="!hasVisibleElements && feed.feed.length === 0" class="m-auto" :title="EMPTY_FEED_TITLE">
+      <UiEmpty v-else-if="!hasVisibleElements && feed.feed.length === 0" class="m-auto" :title="t('team.emptyFeedTitle')">
         <template #mascot>
           <VokiaMascot look="tudo-em-dia" />
         </template>
@@ -537,7 +526,7 @@ watch(
       <UiEmpty
         v-else-if="!hasVisibleElements"
         class="m-auto"
-        :title="EMPTY_SCREEN_TITLE_PREFIX + screenLabel + EMPTY_SCREEN_TITLE_SUFFIX"
+        :title="t('team.emptyScreenTitle', { label: screenLabel })"
       >
         <template #mascot>
           <VokiaMascot look="tudo-em-dia" />

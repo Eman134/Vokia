@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AgentPortrait from './AgentPortrait.vue'
 import AgentProjectIcons from './AgentProjectIcons.vue'
 import AgentPicker from '../agents/AgentPicker.vue'
@@ -34,7 +35,6 @@ import UiIcon from '../../ui/UiIcon.vue'
 import { HAND_DRAWN_RADIUS, HAND_MARK_CLASSES, INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiNotice from '../../ui/UiNotice.vue'
 
-const NEW_CHANNEL_LABEL = 'Novo canal'
 const TRIAGE_SCREEN: ConversationScreen = { kind: 'triage' }
 const LOGS_SCREEN: ConversationScreen = { kind: 'logs' }
 const THREAD_CATEGORY_ICON: Record<ThreadCategoryKey, string> = {
@@ -55,8 +55,6 @@ const PANEL_CLASSES =
   'relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden p-1.5 max-md:max-h-[45vh] md:w-56 md:py-2 md:pl-1.5 md:pr-3 lg:w-64 xl:w-72'
 const QUEUE_BADGE_CLASSES =
   'absolute right-1.5 top-1 grid min-w-4 place-items-center rounded-full bg-accent-soft px-1 text-tiny font-semibold text-accent'
-const MENTION_LABEL = 'Mencionar'
-const OPEN_CONVERSATION_PREFIX = 'Abrir conversa de '
 const CARD_CLASSES = `flex w-full cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 pr-7 text-left ${INK_FOCUS_CLASSES}`
 const MENTION_CLASSES =
   `absolute right-1.5 bottom-1 grid size-5 cursor-pointer place-items-center rounded-full text-tiny font-semibold text-muted transition-[transform,color,background-color] duration-150 ease-out enabled:hover:scale-115 enabled:hover:bg-accent-soft enabled:hover:text-accent focus-visible:scale-115 focus-visible:bg-accent-soft focus-visible:text-accent disabled:opacity-40 motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
@@ -71,11 +69,8 @@ const COPY_CLASSES = `flex w-full cursor-pointer items-start gap-1.5 rounded-md 
 const COPY_SELECTED_CLASSES = `border-[1.5px]! border-ink! bg-surface-2 ${HAND_DRAWN_RADIUS}`
 const COPY_CONNECTOR_PATH = 'M5 3 C4.6 10 4.8 16 5.6 19.2 C8.5 20 13 19.7 17 19.4'
 const COPY_THINKING_DOT_CLASSES = 'size-1 rounded-full bg-current animate-pulse motion-reduce:animate-none'
-const THREADS_LABEL = 'Threads'
-const COPIES_LIST_LABEL = 'Cópias'
-const COPY_NOUN_SINGULAR = 'cópia'
-const COPY_NOUN_PLURAL = 'cópias'
 
+const { t } = useI18n()
 const connection = useConnection()
 const feed = useFeed()
 const logs = useLogs()
@@ -104,7 +99,7 @@ function presence(agent: Agent) {
 }
 
 function copiesLabel(count: number): string {
-  return `${count} ${count === 1 ? COPY_NOUN_SINGULAR : COPY_NOUN_PLURAL}`
+  return t('team.sidebar.copyCount', { count })
 }
 
 function isShown(agent: Agent): boolean {
@@ -248,7 +243,7 @@ function closeChannelDialog(): void {
     <div :class="['flex min-h-0 flex-1 flex-col', stripCollapsed && 'max-md:hidden']">
       <div
         role="tablist"
-        aria-label="Alternar entre canais e agentes"
+        :aria-label="t('team.sidebar.switchTabsAria')"
         class="mb-2 grid shrink-0 grid-cols-2 gap-1 rounded-md border border-line bg-surface-2 p-0.5"
       >
         <button
@@ -260,7 +255,7 @@ function closeChannelDialog(): void {
           data-testid="sidebar-tab-canais"
           @click="sidebarTab = 'canais'"
         >
-          Canais / Threads
+          {{ t('team.sidebar.tabChannelsThreads') }}
         </button>
         <button
           type="button"
@@ -271,21 +266,21 @@ function closeChannelDialog(): void {
           data-testid="sidebar-tab-agentes"
           @click="sidebarTab = 'agentes'"
         >
-          Agentes ({{ roster.agents.length }})
+          {{ t('team.sidebar.tabAgentsCount', { count: roster.agents.length }) }}
         </button>
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto pr-1">
       <template v-if="sidebarTab === 'canais'">
       <div class="mb-1 flex flex-wrap items-center justify-between gap-1.5">
-        <h2 class="text-small font-semibold text-muted">Canais</h2>
-        <UiChip kind="add" :label="`+ ${NEW_CHANNEL_LABEL}`" @press="openChannelDialog()" />
+        <h2 class="text-small font-semibold text-muted">{{ t('team.sidebar.channels') }}</h2>
+        <UiChip kind="add" :label="`+ ${t('team.sidebar.newChannel')}`" @press="openChannelDialog()" />
       </div>
       <ul class="mb-1.5 flex flex-col gap-0.5">
         <li>
           <button
             type="button"
             :class="[CHANNEL_CLASSES, 'gap-1.5', channelShown(GENERAL_CHANNEL_NAME) ? SELECTED_TEXT_CLASSES : UNSELECTED_CLASSES]"
-            :aria-label="`Abrir canal #${GENERAL_CHANNEL_NAME}`"
+            :aria-label="t('team.sidebar.openChannelAria', { name: GENERAL_CHANNEL_NAME })"
             :aria-pressed="channelShown(GENERAL_CHANNEL_NAME)"
             @click="feed.showScreen({ kind: 'channel', channel: GENERAL_CHANNEL_NAME })"
           >
@@ -304,7 +299,7 @@ function closeChannelDialog(): void {
           <button
             type="button"
             :class="[CHANNEL_CLASSES, 'gap-1.5', triageShown() ? SELECTED_TEXT_CLASSES : UNSELECTED_CLASSES]"
-            :aria-label="`Abrir canal ${TRIAGE_CHANNEL_NAME}`"
+            :aria-label="t('team.sidebar.openChannelRawAria', { name: TRIAGE_CHANNEL_NAME })"
             :aria-pressed="triageShown()"
             @click="feed.showScreen(TRIAGE_SCREEN)"
           >
@@ -320,7 +315,7 @@ function closeChannelDialog(): void {
           <button
             type="button"
             :class="[CHANNEL_CLASSES, 'gap-1.5', logsShown() ? SELECTED_TEXT_CLASSES : UNSELECTED_CLASSES]"
-            aria-label="Abrir canal #logs"
+            :aria-label="t('team.sidebar.openLogsAria')"
             :aria-pressed="logsShown()"
             data-testid="channel-logs"
             @click="feed.showScreen(LOGS_SCREEN)"
@@ -344,7 +339,7 @@ function closeChannelDialog(): void {
           <button
             type="button"
             :class="[CHANNEL_CLASSES, channelShown(channel.id) ? SELECTED_TEXT_CLASSES : UNSELECTED_CLASSES]"
-            :aria-label="`Abrir canal #${channel.name}`"
+            :aria-label="t('team.sidebar.openChannelAria', { name: channel.name })"
             :aria-pressed="channelShown(channel.id)"
             @click="feed.showScreen({ kind: 'channel', channel: channel.id })"
           >
@@ -356,7 +351,7 @@ function closeChannelDialog(): void {
         </li>
       </ul>
       <template v-if="threadCategories.length > 0">
-        <h2 class="mb-1 mt-0.5 text-small font-semibold text-muted">{{ THREADS_LABEL }}</h2>
+        <h2 class="mb-1 mt-0.5 text-small font-semibold text-muted">{{ t('team.sidebar.threads') }}</h2>
         <div v-for="category in threadCategories" :key="category.key" class="mb-1.5">
           <button
             type="button"
@@ -385,7 +380,7 @@ function closeChannelDialog(): void {
       </template>
       <template v-else>
       <div class="mb-1 flex items-center justify-between gap-1.5">
-        <h2 class="text-small font-semibold text-muted">Agentes</h2>
+        <h2 class="text-small font-semibold text-muted">{{ t('team.sidebar.agents') }}</h2>
         <AgentPicker
           v-if="roster.agents.length > 0"
           :model-value="activeAgentId"
@@ -395,8 +390,8 @@ function closeChannelDialog(): void {
           floating="fixed"
           trigger-variant="ghost"
           trigger-class="h-6 px-1.5 text-tiny"
-          label="Ir rapidamente para um agente"
-          title="Buscar e alternar agente"
+          :label="t('team.sidebar.jumpToAgent')"
+          :title="t('team.sidebar.searchAndSwitchAgent')"
           test-id="agent-list-picker"
           @select="onJumpToAgent"
         >
@@ -414,7 +409,7 @@ function closeChannelDialog(): void {
               <circle cx="11" cy="11" r="8" />
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
-            <span>Buscar</span>
+            <span>{{ t('team.sidebar.search') }}</span>
           </template>
         </AgentPicker>
       </div>
@@ -424,7 +419,7 @@ function closeChannelDialog(): void {
             <button
               type="button"
               :class="[CARD_CLASSES, isShown(agent.id) ? SELECTED_TEXT_CLASSES : UNSELECTED_CLASSES]"
-              :aria-label="OPEN_CONVERSATION_PREFIX + agent.name"
+              :aria-label="t('team.sidebar.openConversationWith', { name: agent.name })"
               :aria-pressed="isShown(agent.id)"
               @click="feed.showScreen({ kind: 'agent', agent: agent.id })"
             >
@@ -450,7 +445,7 @@ function closeChannelDialog(): void {
             <button
               type="button"
               :class="MENTION_CLASSES"
-              :aria-label="`${MENTION_LABEL} ${agent.name}`"
+              :aria-label="`${t('team.sidebar.mention')} ${agent.name}`"
               :disabled="connection.checking"
               @click="requests.requestMention(agent.id)"
             >
@@ -459,14 +454,14 @@ function closeChannelDialog(): void {
             <span
               v-if="requests.queuedFor(agent.id).length > 0"
               :class="QUEUE_BADGE_CLASSES"
-              :title="`${requests.queuedFor(agent.id).length} na fila`"
+              :title="t('team.composer.inQueue', { count: requests.queuedFor(agent.id).length })"
             >
               {{ requests.queuedFor(agent.id).length }}
             </span>
           </div>
           <ul
             v-if="agentCopies.copiesOf(agent.id).length"
-            :aria-label="`${COPIES_LIST_LABEL} de ${agent.name}`"
+            :aria-label="t('team.sidebar.copiesOf', { name: agent.name })"
             class="mt-0.5 ml-2 flex flex-col gap-0.5"
           >
             <li v-for="copy in agentCopies.copiesOf(agent.id)" :key="copy.id">

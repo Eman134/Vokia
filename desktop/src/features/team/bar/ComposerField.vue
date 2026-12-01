@@ -7,7 +7,7 @@ import { useRequests } from '../useRequests'
 import { agentName } from '../agents'
 import { useRoster } from '../useRoster'
 import { useTeamStatus } from '../useTeamStatus'
-import { placeholderFor, QUEUE_SUFFIX } from '../composerPlaceholder'
+import { placeholderFor, queueSuffix } from '../composerPlaceholder'
 import { composerHighlightSegments, findTaskMentions, mentionSegments, mentionSpans, MENTION_TRIGGER } from '../composerMentions'
 import { findAgentMentions } from '../agentMentions'
 import { useBacklog } from '../../backlog/useBacklog'
@@ -163,7 +163,7 @@ const queueHint = computed(() => {
     return null
   }
   const onlyMentions = segments.value.every((segment) => segment.agent !== null || segment.text.trim() === '')
-  return onlyMentions ? QUEUE_SUFFIX : null
+  return onlyMentions ? queueSuffix() : null
 })
 
 // O campo é desmontado offline; sem o false final o pai ficaria com o menu aberto sem menu visível.

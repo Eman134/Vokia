@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { evaluatePromptQuality, type DecisionScore } from './decisionApi'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   text: string
@@ -50,7 +53,7 @@ watch(
       v-if="thinking"
       class="rounded-full bg-surface-2 px-2.5 py-0.5 text-[11px] text-muted"
     >
-      Vokia Decision pensando…
+      {{ t('team.decisionBadge.thinking') }}
     </div>
     <div
       v-else-if="result"
@@ -72,7 +75,7 @@ watch(
         {{ result.suggestions[0] }}
       </span>
       <span v-else class="text-emerald-600/80 dark:text-emerald-400/80">
-        Prompt claro e acionável
+        {{ t('team.decisionBadge.clearPrompt') }}
       </span>
     </div>
   </div>

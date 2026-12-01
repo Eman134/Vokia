@@ -4,6 +4,7 @@ use tauri::{AppHandle, Manager};
 use crate::agents::{name_key, AgentProfile, AgentRegistry};
 use crate::db::search::{resolve_limit, GlobalSearchQuery, GlobalSearchResponse, SearchGroup, SearchHit, SearchKind};
 use crate::db::DbState;
+use crate::i18n::{locale_from_app, Locale};
 
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -22,10 +23,16 @@ pub(crate) struct GlobalSearchArgs {
     pub offset: Option<usize>,
 }
 
-fn parse_offset(cursor: Option<&str>, offset: Option<usize>) -> Result<usize, String> {
+fn parse_offset(
+    cursor: Option<&str>,
+    offset: Option<usize>,
+    locale: Locale,
+) -> Result<usize, String> {
     if let Some(raw) = cursor.map(str::trim).filter(|value| !value.is_empty()) {
-        raw.parse::<usize>()
-            .map_err(|_| format!("Cursor de paginação inválido: {raw}"))
+        raw.parse::<usize>().map_err(|_| match locale {
+            Locale::PtBr => format!("Cursor de paginação inválido: {raw}"),
+            Locale::EnUs => format!("Invalid pagination cursor: {raw}"),
+        })
     } else {
         Ok(offset.unwrap_or(0))
     }
@@ -198,7 +205,7 @@ pub(crate) fn global_search_exec(
     app: &AppHandle,
     args: GlobalSearchArgs,
 ) -> Result<GlobalSearchResponse, String> {
-    let offset = parse_offset(args.cursor.as_deref(), args.offset)?;
+    let offset = parse_offset(args.cursor.as_deref(), args.offset, locale_from_app(app))?;
     let limit = resolve_limit(args.limit);
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;

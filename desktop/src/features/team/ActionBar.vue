@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch, type ComponentPublicInstance } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { motion } from 'motion-v'
 import type { ComposeSize } from './pageActions'
 import { useConnection } from './useConnection'
@@ -47,6 +48,7 @@ const emit = defineEmits<{
   compose: [size: ComposeSize]
 }>()
 
+const { t } = useI18n()
 const connection = useConnection()
 const feed = useFeed()
 const flow = useFlow()
@@ -267,11 +269,11 @@ function onPointerLeave(): void {
         class="flex max-w-48 shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-tiny text-ink"
         data-testid="composer-quote-chip"
       >
-        <span class="truncate">Citando {{ requests.pendingQuote.author }}</span>
+        <span class="truncate">{{ t('team.composer.quotingShort', { author: requests.pendingQuote.author }) }}</span>
         <button
           type="button"
           class="cursor-pointer text-muted hover:text-ink"
-          aria-label="Remover citação"
+          :aria-label="t('team.composer.removeQuote')"
           @click="requests.clearPendingQuote()"
         >
           ×

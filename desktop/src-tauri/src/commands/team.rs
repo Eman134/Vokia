@@ -300,7 +300,12 @@ pub(crate) fn enqueue_queued_request_exec(
     args: EnqueueQueuedRequestArgs,
 ) -> Result<QueuedRequestRecord, String> {
     if args.to == Agent::ember() {
-        return Err("O Ember não possui fila; envie o pedido diretamente para ele delegar.".to_string());
+        return Err(crate::i18n::tr(
+            crate::i18n::locale_from_app(app),
+            "O Ember não possui fila; envie o pedido diretamente para ele delegar.",
+            "Ember does not have a queue; send the request directly for delegation.",
+        )
+        .to_string());
     }
     ensure_agent_exists(&app.state::<AgentRegistry>(), &args.to)?;
     let state = app.state::<DbState>();

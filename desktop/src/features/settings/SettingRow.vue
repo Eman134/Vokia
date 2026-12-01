@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import ThemeSwitch from '../theme/ThemeSwitch.vue'
 import { useFeed } from '../team/useFeed'
 import { useTheme } from '../theme/useTheme'
@@ -36,6 +37,7 @@ import {
   saveSetting,
 } from './settingsApi'
 
+const { t } = useI18n()
 const props = defineProps<{ item: SettingsItem }>()
 const projects = useProjects()
 const consoleStore = useConsole()
@@ -45,7 +47,6 @@ const modeProjectId = computed(() => projects.selected?.id ?? null)
 const { warningOpen: bypassWarningOpen, choose: chooseMode, acceptWarning: acceptBypassWarning } = useModeChoice(modeProjectId)
 const projectMode = computed(() => executionMode.modeOf(modeProjectId.value))
 const MODE_OPTIONS = EXECUTION_MODES.map((mode) => ({ label: EXECUTION_MODE_INFO[mode].label, value: mode }))
-const NO_PROJECT_TEXT = 'Selecione um projeto'
 const theme = useTheme()
 const avatarProfiles = useAvatarProfiles()
 const navigation = useNavigation()
@@ -64,8 +65,10 @@ const PERMISSION_GRANT_KEY = 'permission_grant'
 const GRANT_CHOICES = ['session', 'once'] as const
 type GrantChoice = (typeof GRANT_CHOICES)[number]
 const DEFAULT_GRANT: GrantChoice = 'session'
-const GRANT_LABELS: Record<GrantChoice, string> = { session: 'Por sessão', once: 'Uma vez' }
-const GRANT_OPTIONS = GRANT_CHOICES.map((choice) => ({ label: GRANT_LABELS[choice], value: choice }))
+const GRANT_OPTIONS = computed(() => [
+  { label: t('settings.grantSession'), value: 'session' as GrantChoice },
+  { label: t('settings.grantOnce'), value: 'once' as GrantChoice },
+])
 const ERROR_CLASSES = 'text-small text-danger'
 const STACK_CLASSES = 'flex flex-col items-end gap-1'
 // Limita a largura do controle: a mensagem de confirmação é longa e, sem limite, empurra o rótulo para uma coluna estreita.
@@ -79,12 +82,12 @@ const notificationsEnabled = ref(true)
 const notificationsError = ref<string | null>(null)
 const PAUSE_THRESHOLD_CHOICES = ['85', '90', '95', 'off'] as const
 type PauseThresholdChoice = (typeof PAUSE_THRESHOLD_CHOICES)[number]
-const PAUSE_THRESHOLD_OPTIONS: readonly { label: string; value: PauseThresholdChoice }[] = [
+const PAUSE_THRESHOLD_OPTIONS = computed((): readonly { label: string; value: PauseThresholdChoice }[] => [
   { label: '85%', value: '85' },
   { label: '90%', value: '90' },
   { label: '95%', value: '95' },
-  { label: 'Desligado', value: 'off' },
-]
+  { label: t('common.off'), value: 'off' },
+])
 const usagePauseThreshold = ref<PauseThresholdChoice>('90')
 const usagePauseThresholdError = ref<string | null>(null)
 const DEFAULT_CONTINUATION_ENABLED = true
@@ -98,20 +101,20 @@ const continuationMaxCountError = ref<string | null>(null)
 const LEARNING_MODES = ['ask', 'off', 'auto'] as const
 type LearningModeChoice = (typeof LEARNING_MODES)[number]
 const DEFAULT_LEARNING_MODE: LearningModeChoice = 'ask'
-const LEARNING_MODE_OPTIONS: readonly { label: string; value: LearningModeChoice }[] = [
-  { label: 'Perguntar antes', value: 'ask' },
-  { label: 'Desligado', value: 'off' },
-  { label: 'Automático', value: 'auto' },
-]
+const LEARNING_MODE_OPTIONS = computed((): readonly { label: string; value: LearningModeChoice }[] => [
+  { label: t('settings.learningAsk'), value: 'ask' },
+  { label: t('settings.learningOff'), value: 'off' },
+  { label: t('settings.learningAuto'), value: 'auto' },
+])
 const LEARNING_CADENCES = ['10', '20', '40', '0'] as const
 type LearningCadenceChoice = (typeof LEARNING_CADENCES)[number]
 const DEFAULT_LEARNING_CADENCE: LearningCadenceChoice = '20'
-const LEARNING_CADENCE_OPTIONS: readonly { label: string; value: LearningCadenceChoice }[] = [
+const LEARNING_CADENCE_OPTIONS = computed((): readonly { label: string; value: LearningCadenceChoice }[] => [
   { label: '10', value: '10' },
   { label: '20', value: '20' },
   { label: '40', value: '40' },
-  { label: 'Desligado', value: '0' },
-]
+  { label: t('settings.learningOff'), value: '0' },
+])
 const learningMode = ref<LearningModeChoice>(DEFAULT_LEARNING_MODE)
 const learningModeError = ref<string | null>(null)
 const learningCadence = ref<LearningCadenceChoice>(DEFAULT_LEARNING_CADENCE)
@@ -125,7 +128,7 @@ async function eraseEverything(): Promise<void> {
   try {
     await eraseAllData()
   } catch (error) {
-    eraseError.value = `Não foi possível apagar os dados: ${String(error)}`
+    eraseError.value = t('settings.errors.eraseFailed', { error: String(error) })
     erasing.value = false
     return
   }
@@ -137,7 +140,7 @@ async function eraseEverything(): Promise<void> {
     await avatarProfiles.load()
     navigation.goTo(ONBOARDING_PAGE)
   } catch (error) {
-    eraseError.value = `Dados apagados, mas a tela não recarregou: ${String(error)}`
+    eraseError.value = t('settings.errors.eraseReloadFailed', { error: String(error) })
   } finally {
     erasing.value = false
   }
@@ -154,7 +157,7 @@ async function loadGrant(): Promise<void> {
       grant.value = stored
     }
   } catch (error) {
-    grantError.value = `Não foi possível ler a aprovação de comandos: ${String(error)}`
+    grantError.value = t('settings.errors.readGrant', { error: String(error) })
   }
 }
 
@@ -164,7 +167,7 @@ async function chooseGrant(next: GrantChoice): Promise<void> {
     await saveSetting(PERMISSION_GRANT_KEY, next)
     grantError.value = null
   } catch (error) {
-    grantError.value = `Não foi possível salvar a aprovação de comandos: ${String(error)}`
+    grantError.value = t('settings.errors.saveGrant', { error: String(error) })
   }
 }
 
@@ -173,7 +176,7 @@ async function loadAutoPauseOnLimit(): Promise<void> {
     const stored = (await fetchSettings())[AUTO_PAUSE_ON_LIMIT_SETTING_KEY]
     autoPauseOnLimit.value = stored === 'true'
   } catch (error) {
-    autoPauseError.value = `Não foi possível ler a pausa automática: ${String(error)}`
+    autoPauseError.value = t('settings.errors.readAutoPause', { error: String(error) })
   }
 }
 
@@ -184,7 +187,7 @@ async function toggleAutoPauseOnLimit(next: boolean): Promise<void> {
     autoPauseError.value = null
   } catch (error) {
     autoPauseOnLimit.value = !next
-    autoPauseError.value = `Não foi possível salvar a pausa automática: ${String(error)}`
+    autoPauseError.value = t('settings.errors.saveAutoPause', { error: String(error) })
   }
 }
 
@@ -193,7 +196,7 @@ async function loadContinuationEnabled(): Promise<void> {
     const stored = (await fetchSettings())[CONTINUATION_ENABLED_SETTING_KEY]
     continuationEnabled.value = stored === undefined ? DEFAULT_CONTINUATION_ENABLED : stored === 'true'
   } catch (error) {
-    continuationEnabledError.value = `Não foi possível ler a continuação automática: ${String(error)}`
+    continuationEnabledError.value = t('settings.errors.readContinuation', { error: String(error) })
   }
 }
 
@@ -204,7 +207,7 @@ async function toggleContinuationEnabled(next: boolean): Promise<void> {
     continuationEnabledError.value = null
   } catch (error) {
     continuationEnabled.value = !next
-    continuationEnabledError.value = `Não foi possível salvar a continuação automática: ${String(error)}`
+    continuationEnabledError.value = t('settings.errors.saveContinuation', { error: String(error) })
   }
 }
 
@@ -216,7 +219,7 @@ async function loadContinuationMaxCount(): Promise<void> {
       continuationMaxCount.value = parsed
     }
   } catch (error) {
-    continuationMaxCountError.value = `Não foi possível ler o limite de continuações: ${String(error)}`
+    continuationMaxCountError.value = t('settings.errors.readContinuationMax', { error: String(error) })
   }
 }
 
@@ -237,7 +240,7 @@ async function commitContinuationMaxCount(event: Event): Promise<void> {
   } catch (error) {
     continuationMaxCount.value = previous
     input.value = String(previous)
-    continuationMaxCountError.value = `Não foi possível salvar o limite de continuações: ${String(error)}`
+    continuationMaxCountError.value = t('settings.errors.saveContinuationMax', { error: String(error) })
   }
 }
 
@@ -248,7 +251,7 @@ async function loadLearningMode(): Promise<void> {
       learningMode.value = stored as LearningModeChoice
     }
   } catch (error) {
-    learningModeError.value = `Não foi possível ler o modo de revisão: ${String(error)}`
+    learningModeError.value = t('settings.errors.readLearningMode', { error: String(error) })
   }
 }
 
@@ -261,7 +264,7 @@ async function chooseLearningMode(next: string): Promise<void> {
     learningModeError.value = null
   } catch (error) {
     learningMode.value = prev
-    learningModeError.value = `Não foi possível salvar o modo de revisão: ${String(error)}`
+    learningModeError.value = t('settings.errors.saveLearningMode', { error: String(error) })
   }
 }
 
@@ -272,7 +275,7 @@ async function loadLearningCadence(): Promise<void> {
       learningCadence.value = stored as LearningCadenceChoice
     }
   } catch (error) {
-    learningCadenceError.value = `Não foi possível ler a cadência de revisão: ${String(error)}`
+    learningCadenceError.value = t('settings.errors.readLearningCadence', { error: String(error) })
   }
 }
 
@@ -285,7 +288,7 @@ async function chooseLearningCadence(next: string): Promise<void> {
     learningCadenceError.value = null
   } catch (error) {
     learningCadence.value = prev
-    learningCadenceError.value = `Não foi possível salvar a cadência de revisão: ${String(error)}`
+    learningCadenceError.value = t('settings.errors.saveLearningCadence', { error: String(error) })
   }
 }
 
@@ -296,7 +299,7 @@ async function loadUsagePauseThreshold(): Promise<void> {
       usagePauseThreshold.value = stored as PauseThresholdChoice
     }
   } catch (error) {
-    usagePauseThresholdError.value = `Não foi possível ler o limiar de pausa: ${String(error)}`
+    usagePauseThresholdError.value = t('settings.errors.readUsageThreshold', { error: String(error) })
   }
 }
 
@@ -308,7 +311,7 @@ async function chooseUsagePauseThreshold(next: PauseThresholdChoice): Promise<vo
     usagePauseThresholdError.value = null
   } catch (error) {
     usagePauseThreshold.value = prev
-    usagePauseThresholdError.value = `Não foi possível salvar o limiar de pausa: ${String(error)}`
+    usagePauseThresholdError.value = t('settings.errors.saveUsageThreshold', { error: String(error) })
   }
 }
 
@@ -317,7 +320,7 @@ async function loadNotificationsEnabled(): Promise<void> {
     const stored = (await fetchSettings())[NOTIFICATIONS_ENABLED_SETTING_KEY]
     notificationsEnabled.value = stored === undefined ? true : stored === 'true'
   } catch (error) {
-    notificationsError.value = `Não foi possível ler as notificações: ${String(error)}`
+    notificationsError.value = t('settings.errors.readNotifications', { error: String(error) })
   }
 }
 
@@ -328,7 +331,7 @@ async function toggleNotificationsEnabled(next: boolean): Promise<void> {
     notificationsError.value = null
   } catch (error) {
     notificationsEnabled.value = !next
-    notificationsError.value = `Não foi possível salvar as notificações: ${String(error)}`
+    notificationsError.value = t('settings.errors.saveNotifications', { error: String(error) })
   }
 }
 
@@ -437,7 +440,7 @@ function toOptions(labels: readonly string[]) {
         </div>
       </template>
     </template>
-    <p v-else class="text-caption text-muted">Nenhum uso de plano carregado ainda.</p>
+    <p v-else class="text-caption text-muted">{{ t('settings.noPlanUsage') }}</p>
   </div>
 
   <div v-else-if="item.kind === 'moments'" :class="MOMENTS_CLASSES">
@@ -471,7 +474,7 @@ function toOptions(labels: readonly string[]) {
         <div class="flex items-baseline gap-1.5">
           <b class="text-control text-ink">{{ updater.currentVersion ?? '0.21.0' }}</b>
           <span class="text-small text-muted">
-            {{ updater.readyText ?? (updater.status === 'idle' ? 'em dia' : updater.status) }}
+            {{ updater.readyText ?? (updater.status === 'idle' ? t('settings.upToDate') : updater.status) }}
           </span>
         </div>
         <p v-if="updater.checkError" role="alert" :class="ERROR_CLASSES">{{ updater.checkError }}</p>
@@ -479,7 +482,7 @@ function toOptions(labels: readonly string[]) {
       <div v-else-if="item.control.kind === 'notifications-enabled'" :class="STACK_CLASSES">
         <UiSwitch
           :model-value="notificationsEnabled"
-          label="Notificações nativas"
+          :label="t('settings.nativeNotificationsLabel')"
           @update:model-value="toggleNotificationsEnabled"
         />
         <p v-if="notificationsError" role="alert" :class="ERROR_CLASSES">{{ notificationsError }}</p>
@@ -488,18 +491,18 @@ function toOptions(labels: readonly string[]) {
         <UiSegmented
           :options="GRANT_OPTIONS"
           :model-value="grant"
-          label="Aprovação de comando"
+          :label="t('settings.commandApprovalLabel')"
           @update:model-value="chooseGrant"
         />
         <p v-if="grantError" role="alert" :class="ERROR_CLASSES">{{ grantError }}</p>
       </div>
       <div v-else-if="item.control.kind === 'execution-mode'" :class="STACK_CLASSES" data-testid="execution-mode-setting">
-        <span v-if="modeProjectId === null" class="text-small text-muted">{{ NO_PROJECT_TEXT }}</span>
+        <span v-if="modeProjectId === null" class="text-small text-muted">{{ t('settings.selectProject') }}</span>
         <UiSelect
           v-else
           :model-value="projectMode"
           :options="MODE_OPTIONS"
-          label="Modo de execução"
+          :label="t('settings.executionModeLabel')"
           @update:model-value="chooseMode($event as ExecutionMode)"
         />
         <p v-if="modeProjectId !== null" class="text-small" :class="EXECUTION_MODE_INFO[projectMode].warn ? 'text-warn-text' : 'text-muted'">
@@ -511,7 +514,7 @@ function toOptions(labels: readonly string[]) {
       <div v-else-if="item.control.kind === 'auto-pause-on-limit'" :class="STACK_CLASSES">
         <UiSwitch
           :model-value="autoPauseOnLimit"
-          label="Pausar automaticamente ao atingir limite"
+          :label="t('settings.autoPauseOnLimitLabel')"
           data-testid="auto-pause-on-limit-switch"
           @update:model-value="toggleAutoPauseOnLimit"
         />
@@ -521,7 +524,7 @@ function toOptions(labels: readonly string[]) {
         <UiSegmented
           :options="PAUSE_THRESHOLD_OPTIONS"
           :model-value="usagePauseThreshold"
-          label="Limiar de pausa automática de cota"
+          :label="t('settings.usagePauseThresholdLabel')"
           data-testid="usage-pause-threshold-segmented"
           @update:model-value="chooseUsagePauseThreshold"
         />
@@ -530,7 +533,7 @@ function toOptions(labels: readonly string[]) {
       <div v-else-if="item.control.kind === 'continuation-enabled'" :class="STACK_CLASSES">
         <UiSwitch
           :model-value="continuationEnabled"
-          label="Continuação automática de turnos"
+          :label="t('settings.continuationEnabledLabel')"
           data-testid="continuation-enabled-switch"
           @update:model-value="toggleContinuationEnabled"
         />
@@ -548,7 +551,7 @@ function toOptions(labels: readonly string[]) {
             :class="[INPUT_CLASSES, INK_FOCUS_CLASSES]"
             @change="commitContinuationMaxCount"
           />
-          <span class="text-caption text-muted">turnos</span>
+          <span class="text-caption text-muted">{{ t('settings.turnsUnit') }}</span>
         </div>
         <p v-if="continuationMaxCountError" role="alert" :class="ERROR_CLASSES">{{ continuationMaxCountError }}</p>
       </div>
@@ -556,7 +559,7 @@ function toOptions(labels: readonly string[]) {
         <UiSegmented
           :options="LEARNING_MODE_OPTIONS"
           :model-value="learningMode"
-          label="Modo de revisão automática"
+          :label="t('settings.learningModeLabel')"
           data-testid="learning-mode-segmented"
           @update:model-value="chooseLearningMode"
         />
@@ -566,7 +569,7 @@ function toOptions(labels: readonly string[]) {
         <UiSegmented
           :options="LEARNING_CADENCE_OPTIONS"
           :model-value="learningCadence"
-          label="Cadência de turnos para revisão"
+          :label="t('settings.learningCadenceLabel')"
           data-testid="learning-turn-cadence-segmented"
           @update:model-value="chooseLearningCadence"
         />
@@ -574,9 +577,9 @@ function toOptions(labels: readonly string[]) {
       </div>
       <div v-else-if="item.control.kind === 'erase-data'" :class="ERASE_CLASSES">
         <UiConfirm
-          label="Apagar…"
-          message="Apaga todos os projetos, conversas, backlog, planos e também as configurações (tema e permissões voltam ao padrão). Não pode ser desfeito."
-          confirm-label="Apagar tudo"
+          :label="t('settings.eraseLabel')"
+          :message="t('settings.eraseMessage')"
+          :confirm-label="t('settings.eraseConfirm')"
           :busy="erasing"
           @confirm="eraseEverything"
         />
