@@ -8,6 +8,7 @@ mod claude;
 mod commands;
 mod console_log;
 mod db;
+mod decision;
 mod events;
 mod mcp;
 mod orchestration;
