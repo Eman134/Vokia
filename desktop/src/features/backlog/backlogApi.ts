@@ -20,6 +20,7 @@ const UPDATE_SPRINT_COMMAND = 'update_sprint'
 const CLOSE_SPRINT_COMMAND = 'close_sprint'
 const DELETE_SPRINT_COMMAND = 'delete_sprint'
 const SET_ITEM_SPRINT_COMMAND = 'set_item_sprint'
+const SET_ITEM_EFFORT_COMMAND = 'set_item_effort'
 
 export const EMPTY_PLAN_STATE = 'vazio'
 
@@ -142,4 +143,8 @@ export function deleteSprint(projectId: number, id: string): Promise<void> {
 
 export function setItemSprint(projectId: number, itemId: string, sprintId: string | null): Promise<void> {
   return invoke<void>(SET_ITEM_SPRINT_COMMAND, { projectId, itemId, sprintId })
+}
+
+export function setItemEffort(projectId: number, itemId: string, effort: number | null): Promise<void> {
+  return invoke<void>(SET_ITEM_EFFORT_COMMAND, { projectId, itemId, effort })
 }

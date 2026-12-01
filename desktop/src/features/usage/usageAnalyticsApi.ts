@@ -123,6 +123,7 @@ export interface TaskBreakdown {
   projectId: number | null
   title: string | null
   publicId: string | null
+  effort: number | null
   turns: number
   inputTokens: number
   cachedInputTokens: number

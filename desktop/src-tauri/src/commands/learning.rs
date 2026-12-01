@@ -1664,6 +1664,7 @@ mod tests {
             column: Some(column.to_string()),
             priority: None,
             estimate: None,
+            effort: None,
             questions: Vec::new(),
             micro: if files.is_empty() {
                 Vec::new()

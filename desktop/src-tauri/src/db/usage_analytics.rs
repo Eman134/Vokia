@@ -268,6 +268,7 @@ pub struct TaskBreakdown {
     pub project_id: Option<i64>,
     pub title: Option<String>,
     pub public_id: Option<String>,
+    pub effort: Option<i64>,
     pub turns: u64,
     pub input_tokens: u64,
     pub cached_input_tokens: u64,
@@ -362,6 +363,7 @@ struct StoredUsageRow {
     card_id: Option<String>,
     card_title: Option<String>,
     card_public_id: Option<String>,
+    card_effort: Option<i64>,
     agent_id: String,
     provider_id: String,
     model: String,
@@ -730,7 +732,7 @@ impl Db {
         let end_exclusive_ms = local_day_start_ms(to_date + Duration::days(1), offset)?;
 
         let mut sql = String::from(
-            "SELECT u.occurred_at, u.project_id, u.card_id, b.title, b.public_id,
+            "SELECT u.occurred_at, u.project_id, u.card_id, b.title, b.public_id, b.effort,
                     u.agent_id, u.provider_id, u.model,
                     u.input_tokens, u.cached_input_tokens, u.cache_write_tokens, u.output_tokens, u.thought_tokens,
                     u.cost_usd_estimated, u.price_basis, u.is_fallback, u.duration_ms
@@ -776,18 +778,19 @@ impl Db {
                     card_id: row.get(2)?,
                     card_title: row.get(3)?,
                     card_public_id: row.get(4)?,
-                    agent_id: row.get(5)?,
-                    provider_id: row.get(6)?,
-                    model: row.get(7)?,
-                    input_tokens: row.get::<_, i64>(8)?.max(0) as u64,
-                    cached_input_tokens: row.get::<_, i64>(9)?.max(0) as u64,
-                    cache_write_tokens: row.get::<_, i64>(10)?.max(0) as u64,
-                    output_tokens: row.get::<_, i64>(11)?.max(0) as u64,
-                    thought_tokens: row.get::<_, i64>(12)?.max(0) as u64,
-                    cost_usd_estimated: row.get(13)?,
-                    price_basis: row.get(14)?,
-                    is_fallback: row.get::<_, i64>(15)? != 0,
-                    duration_ms: row.get::<_, i64>(16)?.max(0) as u64,
+                    card_effort: row.get(5)?,
+                    agent_id: row.get(6)?,
+                    provider_id: row.get(7)?,
+                    model: row.get(8)?,
+                    input_tokens: row.get::<_, i64>(9)?.max(0) as u64,
+                    cached_input_tokens: row.get::<_, i64>(10)?.max(0) as u64,
+                    cache_write_tokens: row.get::<_, i64>(11)?.max(0) as u64,
+                    output_tokens: row.get::<_, i64>(12)?.max(0) as u64,
+                    thought_tokens: row.get::<_, i64>(13)?.max(0) as u64,
+                    cost_usd_estimated: row.get(14)?,
+                    price_basis: row.get(15)?,
+                    is_fallback: row.get::<_, i64>(16)? != 0,
+                    duration_ms: row.get::<_, i64>(17)?.max(0) as u64,
                 })
             })?;
             mapped.collect::<rusqlite::Result<Vec<_>>>()?
@@ -799,7 +802,7 @@ impl Db {
         let mut provider_map: BTreeMap<String, Bucket> = BTreeMap::new();
         let mut agent_map: BTreeMap<String, Bucket> = BTreeMap::new();
         let mut model_map: BTreeMap<(String, String), Bucket> = BTreeMap::new();
-        let mut task_map: BTreeMap<String, (Option<i64>, Option<String>, Option<String>, Bucket)> =
+        let mut task_map: BTreeMap<String, (Option<i64>, Option<String>, Option<String>, Option<i64>, Bucket)> =
             BTreeMap::new();
 
         let mut cache_savings_usd = 0.0_f64;
@@ -835,7 +838,7 @@ impl Db {
             {
                 let entry = task_map
                     .entry(card_id.to_string())
-                    .or_insert_with(|| (row.project_id, row.card_title.clone(), row.card_public_id.clone(), Bucket::default()));
+                    .or_insert_with(|| (row.project_id, row.card_title.clone(), row.card_public_id.clone(), row.card_effort, Bucket::default()));
                 if entry.0.is_none() {
                     entry.0 = row.project_id;
                 }
@@ -845,7 +848,10 @@ impl Db {
                 if entry.2.is_none() {
                     entry.2 = row.card_public_id.clone();
                 }
-                entry.3.add(row);
+                if entry.3.is_none() {
+                    entry.3 = row.card_effort;
+                }
+                entry.4.add(row);
             }
 
             let counts = TokenCounts {
@@ -986,7 +992,7 @@ impl Db {
 
         let mut by_task: Vec<TaskBreakdown> = task_map
             .into_iter()
-            .map(|(card_id, (project_id, title, public_id, bucket))| {
+            .map(|(card_id, (project_id, title, public_id, effort, bucket))| {
                 let total_tokens = bucket.total_tokens();
                 let tokens_per_sec = if bucket.duration_ms > 0 {
                     Some(((total_tokens as f64) / (bucket.duration_ms as f64 / 1000.0) * 10.0).round() / 10.0)
@@ -998,6 +1004,7 @@ impl Db {
                     project_id,
                     title,
                     public_id,
+                    effort,
                     turns: bucket.turns,
                     input_tokens: bucket.input_tokens,
                     cached_input_tokens: bucket.cached_input_tokens,

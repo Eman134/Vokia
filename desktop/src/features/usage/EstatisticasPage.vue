@@ -15,6 +15,13 @@ import UiTable from '../../ui/UiTable.vue'
 import { useProjects } from '../projects/useProjects'
 import { useProviders } from '../providers/useProviders'
 import AgentPortrait from '../team/AgentPortrait.vue'
+import {
+  FIBONACCI_EFFORT_META,
+  effortMetaFor,
+  estimateEffortFromUsage,
+  type EffortMeta,
+  type FibonacciEffort,
+} from '../backlog/effort'
 import { useRoster } from '../team/useRoster'
 import { formatTokenCount } from '../team/messageUsageFormat'
 import {
@@ -113,11 +120,27 @@ const DAILY_COLUMNS = [
 
 const TASK_COLUMNS = [
   { key: 'task', title: 'Task' },
+  { key: 'effort', title: 'Esforço' },
   { key: 'turns', title: 'Turnos', align: 'right' as const },
-  { key: 'duration', title: 'Tempo', align: 'right' as const },
+  { key: 'duration', title: 'Tempo IA', align: 'right' as const },
+  { key: 'comparison', title: 'Humano vs IA', align: 'right' as const },
   { key: 'tokens', title: 'Tokens', align: 'right' as const },
   { key: 'rate', title: 'Razão (tok/s)', align: 'right' as const },
   { key: 'cost', title: 'Equiv. API', align: 'right' as const },
+]
+
+type TaskChartMode = 'effort' | 'tasks'
+type TaskChartMetric = 'tokens' | 'duration' | 'human_vs_ai'
+
+const TASK_CHART_MODE_OPTIONS: { label: string; value: TaskChartMode }[] = [
+  { label: 'Esforço (Fibonacci)', value: 'effort' },
+  { label: 'Por task', value: 'tasks' },
+]
+
+const TASK_CHART_METRIC_OPTIONS: { label: string; value: TaskChartMetric }[] = [
+  { label: 'Humano vs IA', value: 'human_vs_ai' },
+  { label: 'Tokens', value: 'tokens' },
+  { label: 'Tempo IA', value: 'duration' },
 ]
 
 const analytics = useUsageAnalytics()
@@ -223,17 +246,17 @@ interface StackedBarSegment {
   providerId: string
   label: string
   value: number
+  formattedValue: string
   heightPercent: number
   colorClass: string
-  tooltip: string
 }
 
 interface StackedBarDay {
   date: string
   shortLabel: string
   totalValue: number
+  totalFormatted: string
   segments: StackedBarSegment[]
-  summaryTooltip: string
 }
 
 function shortDateLabel(isoDate: string): string {
@@ -280,16 +303,14 @@ const stackedDays = computed<StackedBarDay[]>(() => {
       providerId: seg.providerId,
       label: seg.label,
       value: seg.value,
+      formattedValue:
+        metric === 'tokens' ? formatTokenCount(seg.value) : formatEstimatedUsd(seg.value),
       heightPercent: maxTotal > 0 ? Math.max((seg.value / maxTotal) * 100, 3) : 0,
       colorClass: seg.colorClass,
-      tooltip:
-        metric === 'tokens'
-          ? `${item.date} · ${seg.label}: ${INT_FORMAT.format(seg.value)} tokens`
-          : `${item.date} · ${seg.label}: ${formatEstimatedUsd(seg.value)}`,
     }))
     const totalFormatted =
       metric === 'tokens'
-        ? `${INT_FORMAT.format(item.totalValue)} tokens`
+        ? formatTokenCount(item.totalValue)
         : item.totalValue > 0
           ? formatEstimatedUsd(item.totalValue)
           : UNPRICED_COST_LABEL
@@ -297,8 +318,8 @@ const stackedDays = computed<StackedBarDay[]>(() => {
       date: item.date,
       shortLabel: shortDateLabel(item.date),
       totalValue: item.totalValue,
+      totalFormatted,
       segments,
-      summaryTooltip: `${item.date}: ${totalFormatted}`,
     }
   })
 })
@@ -351,7 +372,119 @@ const agentPieSlices = computed<AgentPieSlice[]>(() => {
   })
 })
 
+interface FloatingTooltipPos {
+  x: number
+  y: number
+  wrapperWidth: number
+  placeBelow: boolean
+}
+
+function anchorTooltipToElement(
+  wrapper: HTMLElement | null,
+  target: Element | null,
+  topThreshold = 44,
+): FloatingTooltipPos | null {
+  if (!wrapper || !target) return null
+  const wrapperRect = wrapper.getBoundingClientRect()
+  const targetRect = target.getBoundingClientRect()
+  const x = targetRect.left - wrapperRect.left + targetRect.width / 2
+  const y = targetRect.top - wrapperRect.top + targetRect.height / 2
+  return { x, y, wrapperWidth: wrapperRect.width, placeBelow: y < topThreshold }
+}
+
+function anchorTooltipToPoint(
+  wrapper: HTMLElement | null,
+  clientX: number,
+  clientY: number,
+  topThreshold = 44,
+): FloatingTooltipPos | null {
+  if (!wrapper) return null
+  const wrapperRect = wrapper.getBoundingClientRect()
+  const x = clientX - wrapperRect.left
+  const y = clientY - wrapperRect.top
+  return { x, y, wrapperWidth: wrapperRect.width, placeBelow: y < topThreshold }
+}
+
+function tooltipStyleFor(
+  pos: FloatingTooltipPos | null,
+  edgeMargin = 140,
+  offsetY = 12,
+): Record<string, string> {
+  if (!pos) return {}
+  const top = `${pos.y}px`
+  const translateY = pos.placeBelow ? `${offsetY}px` : `calc(-100% - ${offsetY}px)`
+  if (pos.x < edgeMargin) {
+    return {
+      left: `${Math.max(0, pos.x - 12)}px`,
+      top,
+      transform: `translate(0, ${translateY})`,
+    }
+  }
+  if (pos.wrapperWidth - pos.x < edgeMargin) {
+    return {
+      right: `${Math.max(0, pos.wrapperWidth - pos.x - 12)}px`,
+      top,
+      transform: `translate(0, ${translateY})`,
+    }
+  }
+  return {
+    left: `${pos.x}px`,
+    top,
+    transform: `translate(-50%, ${translateY})`,
+  }
+}
+
+const stackedChartWrapperRef = ref<HTMLElement | null>(null)
+const hoveredStackedDay = ref<StackedBarDay | null>(null)
+const hoveredStackedPos = ref<FloatingTooltipPos | null>(null)
+
+function onStackedDayMove(day: StackedBarDay, event: MouseEvent) {
+  hoveredStackedDay.value = day
+  hoveredStackedPos.value = anchorTooltipToPoint(
+    stackedChartWrapperRef.value,
+    event.clientX,
+    event.clientY,
+    56,
+  )
+}
+
+function onStackedDayLeave() {
+  hoveredStackedDay.value = null
+  hoveredStackedPos.value = null
+}
+
+const hoveredStackedTooltipStyle = computed(() =>
+  tooltipStyleFor(hoveredStackedPos.value, 110, 10),
+)
+
 const hoveredPieAgent = ref<string | null>(null)
+const pieChartWrapperRef = ref<HTMLElement | null>(null)
+const hoveredPiePos = ref<FloatingTooltipPos | null>(null)
+
+const hoveredPieSlice = computed(() =>
+  hoveredPieAgent.value
+    ? agentPieSlices.value.find((s) => s.agentId === hoveredPieAgent.value) ?? null
+    : null,
+)
+
+function onPieSliceMove(slice: AgentPieSlice, event: MouseEvent) {
+  hoveredPieAgent.value = slice.agentId
+  hoveredPiePos.value = anchorTooltipToPoint(
+    pieChartWrapperRef.value,
+    event.clientX,
+    event.clientY,
+    40,
+  )
+}
+
+function onPieSliceLeave() {
+  hoveredPieAgent.value = null
+  hoveredPiePos.value = null
+}
+
+const hoveredPieTooltipStyle = computed(() =>
+  tooltipStyleFor(hoveredPiePos.value, 90, 10),
+)
 
 const modelRows = computed(() =>
   (data.value?.byModel ?? []).map((row) => ({
@@ -383,6 +516,25 @@ const dailyRows = computed(() =>
 )
 
 const hoveredLineIndex = ref<number | null>(null)
+const lineChartWrapperRef = ref<HTMLElement | null>(null)
+const hoveredLinePos = ref<FloatingTooltipPos | null>(null)
+
+function onLinePointEnter(index: number, event: MouseEvent) {
+  hoveredLineIndex.value = index
+  hoveredLinePos.value = anchorTooltipToElement(
+    lineChartWrapperRef.value,
+    event.currentTarget as SVGCircleElement | null,
+  )
+}
+
+function onLinePointLeave() {
+  hoveredLineIndex.value = null
+  hoveredLinePos.value = null
+}
+
+const hoveredLineTooltipStyle = computed(() =>
+  tooltipStyleFor(hoveredLinePos.value, 180, 12),
+)
 
 const LINE_CHART_W = 680
 const LINE_CHART_H = 190
@@ -447,30 +599,271 @@ function projectNameOf(projectId: number | null): string | null {
   return projectsStore.projects.find((p) => p.id === projectId)?.name ?? null
 }
 
-const taskRows = computed(() =>
-  (data.value?.byTask ?? []).map((row) => ({
+function formatSpeedup(ratio: number | null): string {
+  if (ratio === null || !Number.isFinite(ratio) || ratio <= 0) return '—'
+  if (ratio >= 100) return `${Math.round(ratio)}x`
+  if (ratio >= 10) return `${ratio.toFixed(1)}x`
+  return `${ratio.toFixed(2)}x`
+}
+
+const taskChartMode = ref<TaskChartMode>('effort')
+const taskChartMetric = ref<TaskChartMetric>('human_vs_ai')
+const selectedEffortFilter = ref<FibonacciEffort | null>(null)
+
+const enrichedTasks = computed(() =>
+  (data.value?.byTask ?? []).map((row) => {
+    const explicit = effortMetaFor(row.effort)
+    const effort = explicit ?? estimateEffortFromUsage(row.totalTokens, row.durationMs, row.turns)
+    const effortEstimated = explicit === null
+    const humanDurationMs = effort.humanDurationMs
+    const speedup = row.durationMs > 0 ? humanDurationMs / row.durationMs : null
+    return {
+      ...row,
+      code: row.publicId ?? row.cardId,
+      displayTitle: row.title ?? row.cardId,
+      project: projectNameOf(row.projectId),
+      effort,
+      effortEstimated,
+      humanDurationMs,
+      speedup,
+    }
+  }),
+)
+
+const taskRows = computed(() => {
+  const list = selectedEffortFilter.value
+    ? enrichedTasks.value.filter((row) => row.effort.level === selectedEffortFilter.value)
+    : enrichedTasks.value
+  return list.map((row) => ({
     cardId: row.cardId,
-    code: row.publicId ?? row.cardId,
-    title: row.title ?? row.cardId,
-    project: projectNameOf(row.projectId),
+    code: row.code,
+    title: row.displayTitle,
+    project: row.project,
+    effortLevel: row.effort.level,
+    effortLabel: row.effort.label,
+    effortEstimated: row.effortEstimated,
+    effortBadgeClass: row.effort.badgeClass,
     turns: INT_FORMAT.format(row.turns),
     duration: formatDurationMs(row.durationMs),
+    humanDuration: formatDurationMs(row.humanDurationMs),
+    speedup: formatSpeedup(row.speedup),
     tokens: formatTokenCount(row.totalTokens),
     tokensDetail: `Ent. ${formatTokenCount(row.inputTokens)} · Saída ${formatTokenCount(row.outputTokens + row.thoughtTokens)}`,
     rate: formatTokensPerSec(row.tokensPerSec),
     cost: formatEstimatedUsd(row.costUsdEstimated),
     unpriced: row.unpricedTurns > 0 && row.costUsdEstimated === null,
-  })),
+  }))
+})
+
+interface EffortBucketItem {
+  meta: EffortMeta
+  count: number
+  totalTokens: number
+  totalDurationMs: number
+  totalHumanDurationMs: number
+  speedup: number | null
+  totalTurns: number
+  totalCostUsd: number | null
+  metricValue: number
+  metricFormatted: string
+  heightPercent: number
+  humanHeightPercent: number
+  aiHeightPercent: number
+  sampleTitles: string[]
+}
+
+const taskEffortBuckets = computed<EffortBucketItem[]>(() => {
+  const tasks = enrichedTasks.value
+  if (tasks.length === 0) return []
+  const metric = taskChartMetric.value
+  const raw = FIBONACCI_EFFORT_META.map((meta) => {
+    const group = tasks.filter((t) => t.effort.level === meta.level)
+    const totalTokens = group.reduce((acc, t) => acc + t.totalTokens, 0)
+    const totalDurationMs = group.reduce((acc, t) => acc + t.durationMs, 0)
+    const totalHumanDurationMs = group.reduce((acc, t) => acc + t.humanDurationMs, 0)
+    const speedup = totalDurationMs > 0 && totalHumanDurationMs > 0 ? totalHumanDurationMs / totalDurationMs : null
+    const totalTurns = group.reduce((acc, t) => acc + t.turns, 0)
+    const priced = group.filter((t) => t.costUsdEstimated !== null)
+    const totalCostUsd =
+      priced.length > 0 ? priced.reduce((acc, t) => acc + (t.costUsdEstimated ?? 0), 0) : null
+    const metricValue =
+      metric === 'tokens'
+        ? totalTokens
+        : metric === 'duration'
+          ? totalDurationMs
+          : totalHumanDurationMs
+    return {
+      meta,
+      count: group.length,
+      totalTokens,
+      totalDurationMs,
+      totalHumanDurationMs,
+      speedup,
+      totalTurns,
+      totalCostUsd,
+      metricValue,
+      metricFormatted:
+        metric === 'tokens'
+          ? formatTokenCount(totalTokens)
+          : metric === 'duration'
+            ? formatDurationMs(totalDurationMs)
+            : formatSpeedup(speedup),
+      sampleTitles: group.slice(0, 3).map((t) => `${t.code} ${t.displayTitle}`),
+    }
+  })
+  const maxVal = Math.max(1, ...raw.map((b) => b.metricValue))
+  const maxComparisonMs = Math.max(
+    1,
+    ...raw.flatMap((b) => [b.totalHumanDurationMs, b.totalDurationMs]),
+  )
+  return raw.map((b) => ({
+    ...b,
+    heightPercent: b.count > 0 ? Math.max((b.metricValue / maxVal) * 100, 6) : 0,
+    humanHeightPercent:
+      b.count > 0 ? Math.max((b.totalHumanDurationMs / maxComparisonMs) * 100, 6) : 0,
+    aiHeightPercent:
+      b.count > 0 && b.totalDurationMs > 0
+        ? Math.max((b.totalDurationMs / maxComparisonMs) * 100, 4)
+        : 0,
+  }))
+})
+
+interface TaskBarItem {
+  cardId: string
+  code: string
+  title: string
+  project: string | null
+  effort: EffortMeta
+  effortEstimated: boolean
+  turns: number
+  totalTokens: number
+  durationMs: number
+  humanDurationMs: number
+  speedup: number | null
+  cost: string
+  rate: string
+  metricValue: number
+  metricFormatted: string
+  widthPercent: number
+  humanWidthPercent: number
+  aiWidthPercent: number
+}
+
+const taskBarItems = computed<TaskBarItem[]>(() => {
+  const tasks = enrichedTasks.value
+  if (tasks.length === 0) return []
+  const metric = taskChartMetric.value
+  const sorted = [...tasks]
+    .sort((a, b) =>
+      metric === 'tokens'
+        ? b.totalTokens - a.totalTokens
+        : metric === 'duration'
+          ? b.durationMs - a.durationMs
+          : b.humanDurationMs - a.humanDurationMs,
+    )
+    .slice(0, 12)
+  const maxVal = Math.max(
+    1,
+    ...sorted.map((t) =>
+      metric === 'tokens'
+        ? t.totalTokens
+        : metric === 'duration'
+          ? t.durationMs
+          : t.humanDurationMs,
+    ),
+  )
+  const maxComparisonMs = Math.max(
+    1,
+    ...sorted.flatMap((t) => [t.humanDurationMs, t.durationMs]),
+  )
+  return sorted.map((t) => {
+    const metricValue =
+      metric === 'tokens'
+        ? t.totalTokens
+        : metric === 'duration'
+          ? t.durationMs
+          : t.humanDurationMs
+    return {
+      cardId: t.cardId,
+      code: t.code,
+      title: t.displayTitle,
+      project: t.project,
+      effort: t.effort,
+      effortEstimated: t.effortEstimated,
+      turns: t.turns,
+      totalTokens: t.totalTokens,
+      durationMs: t.durationMs,
+      humanDurationMs: t.humanDurationMs,
+      speedup: t.speedup,
+      cost: formatEstimatedUsd(t.costUsdEstimated),
+      rate: formatTokensPerSec(t.tokensPerSec),
+      metricValue,
+      metricFormatted:
+        metric === 'tokens'
+          ? formatTokenCount(t.totalTokens)
+          : metric === 'duration'
+            ? formatDurationMs(t.durationMs)
+            : `${formatDurationMs(t.humanDurationMs)} → ${formatDurationMs(t.durationMs)}`,
+      widthPercent: Math.max((metricValue / maxVal) * 100, 4),
+      humanWidthPercent: Math.max((t.humanDurationMs / maxComparisonMs) * 100, 4),
+      aiWidthPercent: t.durationMs > 0 ? Math.max((t.durationMs / maxComparisonMs) * 100, 3) : 0,
+    }
+  })
+})
+
+const taskChartWrapperRef = ref<HTMLElement | null>(null)
+const hoveredEffortBucket = ref<EffortBucketItem | null>(null)
+const hoveredTaskBar = ref<TaskBarItem | null>(null)
+const hoveredTaskChartPos = ref<FloatingTooltipPos | null>(null)
+
+function onEffortBucketMove(bucket: EffortBucketItem, event: MouseEvent) {
+  hoveredTaskBar.value = null
+  hoveredEffortBucket.value = bucket
+  hoveredTaskChartPos.value = anchorTooltipToPoint(
+    taskChartWrapperRef.value,
+    event.clientX,
+    event.clientY,
+    56,
+  )
+}
+
+function onTaskBarMove(item: TaskBarItem, event: MouseEvent) {
+  hoveredEffortBucket.value = null
+  hoveredTaskBar.value = item
+  hoveredTaskChartPos.value = anchorTooltipToPoint(
+    taskChartWrapperRef.value,
+    event.clientX,
+    event.clientY,
+    56,
+  )
+}
+
+function onTaskChartLeave() {
+  hoveredEffortBucket.value = null
+  hoveredTaskBar.value = null
+  hoveredTaskChartPos.value = null
+}
+
+const hoveredTaskChartTooltipStyle = computed(() =>
+  tooltipStyleFor(hoveredTaskChartPos.value, 140, 10),
 )
 
+function toggleEffortFilter(level: FibonacciEffort) {
+  selectedEffortFilter.value = selectedEffortFilter.value === level ? null : level
+}
+
 const taskSummary = computed(() => {
-  const tasks = data.value?.byTask ?? []
+  const tasks = enrichedTasks.value
   const totalDurationMs = tasks.reduce((acc, row) => acc + row.durationMs, 0)
+  const totalHumanDurationMs = tasks.reduce((acc, row) => acc + row.humanDurationMs, 0)
   const totalTokens = tasks.reduce((acc, row) => acc + row.totalTokens, 0)
   const avgRate = totalDurationMs > 0 ? (totalTokens / (totalDurationMs / 1000)) : null
+  const speedup = totalDurationMs > 0 && totalHumanDurationMs > 0 ? totalHumanDurationMs / totalDurationMs : null
   return {
     count: tasks.length,
     totalDuration: formatDurationMs(totalDurationMs),
+    totalHumanDuration: formatDurationMs(totalHumanDurationMs),
+    speedup: formatSpeedup(speedup),
     avgRate: formatTokensPerSec(avgRate),
   }
 })
@@ -658,29 +1051,52 @@ onMounted(async () => {
             </span>
           </div>
 
-          <div
-            v-if="stackedDays.length > 0"
-            class="flex h-48 items-end gap-1.5 overflow-x-auto border-b border-line pt-4 pb-1"
-            role="img"
-            aria-label="Gráfico empilhado de uso diário por provedor"
-          >
+          <div v-if="stackedDays.length > 0" ref="stackedChartWrapperRef" class="relative">
             <div
-              v-for="day in stackedDays"
-              :key="day.date"
-              class="flex h-full min-w-8 flex-1 flex-col items-center justify-end gap-1"
-              :title="day.summaryTooltip"
+              class="flex h-48 items-end gap-1.5 overflow-x-auto border-b border-line pt-4 pb-1"
+              role="img"
+              aria-label="Gráfico empilhado de uso diário por provedor"
             >
-              <div class="flex h-36 w-full max-w-10 flex-col-reverse justify-start gap-px overflow-hidden rounded-t-sm bg-surface-2">
-                <div
-                  v-for="segment in day.segments"
-                  :key="segment.providerId"
-                  class="w-full transition-all"
-                  :class="segment.colorClass"
-                  :style="{ height: `${segment.heightPercent}%` }"
-                  :title="segment.tooltip"
-                />
+              <div
+                v-for="day in stackedDays"
+                :key="day.date"
+                class="flex h-full min-w-8 flex-1 cursor-pointer flex-col items-center justify-end gap-1"
+                @mouseenter="onStackedDayMove(day, $event)"
+                @mousemove="onStackedDayMove(day, $event)"
+                @mouseleave="onStackedDayLeave"
+              >
+                <div class="flex h-36 w-full max-w-10 flex-col-reverse justify-start gap-px overflow-hidden rounded-t-sm bg-surface-2">
+                  <div
+                    v-for="segment in day.segments"
+                    :key="segment.providerId"
+                    class="w-full transition-all"
+                    :class="segment.colorClass"
+                    :style="{ height: `${segment.heightPercent}%` }"
+                  />
+                </div>
+                <span class="text-tiny tabular-nums text-muted">{{ day.shortLabel }}</span>
               </div>
-              <span class="text-tiny tabular-nums text-muted">{{ day.shortLabel }}</span>
+            </div>
+            <div
+              v-if="hoveredStackedDay && hoveredStackedPos"
+              class="pointer-events-none absolute z-20 flex min-w-44 flex-col gap-1 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-2 text-caption tabular-nums text-muted shadow-paper"
+              :style="hoveredStackedTooltipStyle"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <strong class="text-ink">{{ hoveredStackedDay.date }}</strong>
+                <span class="font-semibold text-ink">{{ hoveredStackedDay.totalFormatted }}</span>
+              </div>
+              <div
+                v-for="segment in hoveredStackedDay.segments"
+                :key="segment.providerId"
+                class="flex items-center justify-between gap-3 text-meta"
+              >
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="size-2 rounded-xs" :class="segment.colorClass" aria-hidden="true" />
+                  <span>{{ segment.label }}</span>
+                </span>
+                <span class="font-mono text-ink">{{ segment.formattedValue }}</span>
+              </div>
             </div>
           </div>
         </section>
@@ -691,7 +1107,7 @@ onMounted(async () => {
             <p class="text-meta text-muted">Distribuição do total de tokens entre os agentes no período.</p>
           </div>
           <div v-if="agentPieSlices.length > 0" class="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
-            <div class="relative grid size-48 shrink-0 place-items-center">
+            <div ref="pieChartWrapperRef" class="relative grid size-48 shrink-0 place-items-center">
               <svg viewBox="0 0 200 200" class="size-48 -rotate-90" role="img" aria-label="Gráfico de pizza de consumo de tokens por agente">
                 <circle
                   v-for="slice in agentPieSlices"
@@ -706,18 +1122,38 @@ onMounted(async () => {
                   :stroke-dashoffset="slice.dashOffset"
                   class="cursor-pointer transition-all duration-150"
                   :opacity="hoveredPieAgent && hoveredPieAgent !== slice.agentId ? 0.45 : 1"
-                  @mouseenter="hoveredPieAgent = slice.agentId"
-                  @mouseleave="hoveredPieAgent = null"
+                  @mouseenter="onPieSliceMove(slice, $event)"
+                  @mousemove="onPieSliceMove(slice, $event)"
+                  @mouseleave="onPieSliceLeave"
                   @click="agentModel = agentModel === slice.agentId ? ALL_VALUE : slice.agentId"
-                >
-                  <title>{{ slice.name }}: {{ formatTokenCount(slice.tokens) }} ({{ slice.percent.toFixed(1) }}%)</title>
-                </circle>
+                />
               </svg>
-              <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span class="text-tiny text-muted">Total</span>
-                <span class="text-card-title font-semibold tabular-nums text-ink">
-                  {{ formatTokenCount(data.totals.totalTokens) }}
-                </span>
+              <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+                <template v-if="hoveredPieSlice">
+                  <span class="max-w-full truncate text-tiny text-muted">{{ hoveredPieSlice.name }}</span>
+                  <span class="text-card-title font-semibold tabular-nums text-ink">
+                    {{ formatTokenCount(hoveredPieSlice.tokens) }}
+                  </span>
+                  <span class="text-tiny font-semibold tabular-nums text-muted">
+                    {{ hoveredPieSlice.percent.toFixed(1) }}%
+                  </span>
+                </template>
+                <template v-else>
+                  <span class="text-tiny text-muted">Total</span>
+                  <span class="text-card-title font-semibold tabular-nums text-ink">
+                    {{ formatTokenCount(data.totals.totalTokens) }}
+                  </span>
+                </template>
+              </div>
+              <div
+                v-if="hoveredPieSlice && hoveredPiePos"
+                class="pointer-events-none absolute z-20 flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-1.5 text-caption tabular-nums text-muted shadow-paper"
+                :style="hoveredPieTooltipStyle"
+              >
+                <span class="size-2 rounded-full" :style="{ backgroundColor: hoveredPieSlice.color }" aria-hidden="true" />
+                <strong class="text-ink">{{ hoveredPieSlice.name }}</strong>
+                <span>· {{ formatTokenCount(hoveredPieSlice.tokens) }}</span>
+                <span class="font-semibold text-ink">({{ hoveredPieSlice.percent.toFixed(1) }}%)</span>
               </div>
             </div>
             <ul class="flex min-w-0 flex-1 flex-col gap-1.5 self-stretch justify-center">
@@ -762,7 +1198,7 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div v-if="tokenLineChart" class="flex flex-col gap-2">
+        <div v-if="tokenLineChart" ref="lineChartWrapperRef" class="relative">
           <div class="w-full overflow-x-auto">
             <svg
               :viewBox="`0 0 ${LINE_CHART_W} ${LINE_CHART_H}`"
@@ -834,23 +1270,32 @@ onMounted(async () => {
                   fill="var(--color-accent)"
                   stroke="var(--color-surface)"
                   stroke-width="1.5"
-                  class="cursor-pointer transition-all duration-100"
-                  @mouseenter="hoveredLineIndex = pt.index"
-                  @mouseleave="hoveredLineIndex = null"
-                >
-                  <title>{{ pt.date }} · {{ formatTokenCount(pt.totalTokens) }} tokens (saída+pens: {{ formatTokenCount(pt.outputTotal) }}) · {{ pt.turns }} turnos · {{ pt.duration }} · {{ pt.cost }}</title>
-                </circle>
+                  class="pointer-events-none transition-all duration-100"
+                />
+                <circle
+                  :cx="pt.x"
+                  :cy="pt.yTotal"
+                  r="10"
+                  fill="transparent"
+                  class="cursor-pointer"
+                  @mouseenter="onLinePointEnter(pt.index, $event)"
+                  @mouseleave="onLinePointLeave"
+                />
               </g>
             </svg>
           </div>
-          <p v-if="hoveredLineIndex !== null && tokenLineChart.points[hoveredLineIndex]" class="text-caption tabular-nums text-muted">
+          <div
+            v-if="hoveredLineIndex !== null && hoveredLinePos && tokenLineChart.points[hoveredLineIndex]"
+            class="pointer-events-none absolute z-20 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-1.5 text-caption tabular-nums text-muted shadow-paper"
+            :style="hoveredLineTooltipStyle"
+          >
             <strong class="text-ink">{{ tokenLineChart.points[hoveredLineIndex].date }}</strong>
             · Total {{ formatTokenCount(tokenLineChart.points[hoveredLineIndex].totalTokens) }}
             · Saída+pens {{ formatTokenCount(tokenLineChart.points[hoveredLineIndex].outputTotal) }}
             · {{ tokenLineChart.points[hoveredLineIndex].turns }} turno(s)
             · {{ tokenLineChart.points[hoveredLineIndex].duration }}
             · {{ tokenLineChart.points[hoveredLineIndex].cost }}
-          </p>
+          </div>
         </div>
         <p v-else class="text-caption text-muted">Sem dados diários para exibir a linha de consumo.</p>
       </section>
@@ -860,16 +1305,228 @@ onMounted(async () => {
           <div>
             <h2 class="text-lead text-ink">Estatísticas por task</h2>
             <p class="text-meta text-muted">
-              Consumo de tokens, tempo gasto e razão de vazão (tokens/s) por card executado.
+              Consumo de tokens, tempo gasto, razão de vazão (tokens/s) e classificação por esforço (Fibonacci) por card executado.
             </p>
           </div>
-          <div v-if="taskSummary.count > 0" class="flex flex-wrap items-center gap-2 text-meta tabular-nums text-muted">
-            <span>{{ taskSummary.count }} task(s)</span>
-            <span>· Tempo {{ taskSummary.totalDuration }}</span>
-            <span>· Média {{ taskSummary.avgRate }}</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <div v-if="taskSummary.count > 0" class="flex flex-wrap items-center gap-2 text-meta tabular-nums text-muted">
+              <span>{{ taskSummary.count }} task(s)</span>
+              <span>· Humano est. <strong class="text-ink">{{ taskSummary.totalHumanDuration }}</strong></span>
+              <span>vs IA <strong class="text-ok">{{ taskSummary.totalDuration }}</strong></span>
+              <span v-if="taskSummary.speedup !== '—'" class="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-tiny font-semibold text-ok">
+                {{ taskSummary.speedup }} mais rápido
+              </span>
+              <span>· Média {{ taskSummary.avgRate }}</span>
+            </div>
+            <template v-if="enrichedTasks.length > 0">
+              <UiSegmented v-model="taskChartMode" :options="TASK_CHART_MODE_OPTIONS" label="Visualização do gráfico de tasks" />
+              <UiSegmented v-model="taskChartMetric" :options="TASK_CHART_METRIC_OPTIONS" label="Métrica do gráfico de tasks" />
+            </template>
           </div>
         </div>
-        <UiTable v-if="taskRows.length > 0" :columns="TASK_COLUMNS" :rows="taskRows" :min-width="640">
+
+        <div v-if="enrichedTasks.length > 0" ref="taskChartWrapperRef" class="relative rounded-md border border-line bg-surface-2/40 p-3.5">
+          <div v-if="taskChartMode === 'effort'" class="flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-meta text-muted">
+              <div class="flex flex-wrap items-center gap-3">
+                <span>Distribuição por nível de esforço Fibonacci (clique em uma barra para filtrar a tabela)</span>
+                <div v-if="taskChartMetric === 'human_vs_ai'" class="flex items-center gap-3">
+                  <span class="inline-flex items-center gap-1">
+                    <span class="size-2.5 rounded-xs bg-muted/45" aria-hidden="true" />
+                    <span class="text-ink">Humano est.</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1">
+                    <span class="size-2.5 rounded-xs bg-ok" aria-hidden="true" />
+                    <span class="text-ink">IA real</span>
+                  </span>
+                </div>
+              </div>
+              <button
+                v-if="selectedEffortFilter !== null"
+                type="button"
+                class="cursor-pointer rounded-sm border border-line bg-surface px-2 py-0.5 text-tiny font-medium text-ink hover:bg-hover"
+                @click="selectedEffortFilter = null"
+              >
+                Filtro: Fib {{ selectedEffortFilter }} ×
+              </button>
+            </div>
+            <div
+              class="flex h-44 items-end gap-3 border-b border-line pt-4 pb-1"
+              role="img"
+              aria-label="Gráfico de consumo e tempo por nível de esforço Fibonacci das tasks"
+            >
+              <button
+                v-for="bucket in taskEffortBuckets"
+                :key="bucket.meta.level"
+                type="button"
+                class="flex h-full min-w-12 flex-1 cursor-pointer flex-col items-center justify-end gap-1 rounded-sm px-1 transition-opacity"
+                :class="selectedEffortFilter !== null && selectedEffortFilter !== bucket.meta.level ? 'opacity-45' : 'opacity-100'"
+                @mouseenter="onEffortBucketMove(bucket, $event)"
+                @mousemove="onEffortBucketMove(bucket, $event)"
+                @mouseleave="onTaskChartLeave"
+                @click="toggleEffortFilter(bucket.meta.level)"
+              >
+                <span class="text-tiny font-medium tabular-nums text-muted">
+                  {{ bucket.count > 0 ? (taskChartMetric === 'human_vs_ai' && bucket.speedup ? `${bucket.count} · ${formatSpeedup(bucket.speedup)}` : `${bucket.count} task(s)`) : '—' }}
+                </span>
+                <div
+                  v-if="taskChartMetric === 'human_vs_ai'"
+                  class="flex h-28 w-full max-w-16 items-end justify-center gap-1 rounded-t-sm bg-surface-2 px-1"
+                >
+                  <div
+                    class="w-1/2 rounded-t-sm bg-muted/45 transition-all duration-150"
+                    :style="{ height: `${bucket.humanHeightPercent}%` }"
+                  />
+                  <div
+                    class="w-1/2 rounded-t-sm bg-ok transition-all duration-150"
+                    :style="{ height: `${bucket.aiHeightPercent}%` }"
+                  />
+                </div>
+                <div v-else class="flex h-28 w-full max-w-14 items-end overflow-hidden rounded-t-sm bg-surface-2">
+                  <div
+                    class="w-full rounded-t-sm transition-all duration-150"
+                    :class="bucket.meta.barClass"
+                    :style="{ height: `${bucket.heightPercent}%` }"
+                  />
+                </div>
+                <div class="flex flex-col items-center leading-tight">
+                  <span class="font-mono text-caption font-semibold text-ink">Fib {{ bucket.meta.level }}</span>
+                  <span class="text-tiny text-muted">{{ bucket.meta.label }} ({{ bucket.meta.humanLabel }})</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div v-else class="flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-meta text-muted">
+              <span>
+                Top {{ taskBarItems.length }} task(s) por
+                {{ taskChartMetric === 'tokens' ? 'consumo de tokens' : taskChartMetric === 'duration' ? 'tempo da IA' : 'tempo humano estimado vs IA real' }},
+                coloridas pelo esforço Fibonacci.
+              </span>
+              <div v-if="taskChartMetric === 'human_vs_ai'" class="flex items-center gap-3">
+                <span class="inline-flex items-center gap-1">
+                  <span class="size-2.5 rounded-xs bg-muted/45" aria-hidden="true" />
+                  <span class="text-ink">Humano est.</span>
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <span class="size-2.5 rounded-xs bg-ok" aria-hidden="true" />
+                  <span class="text-ink">IA real</span>
+                </span>
+              </div>
+            </div>
+            <div class="flex flex-col gap-1.5" role="img" aria-label="Gráfico de barras horizontais por task">
+              <div
+                v-for="item in taskBarItems"
+                :key="item.cardId"
+                class="flex cursor-pointer items-center gap-2.5 rounded-sm px-1.5 py-1 transition-colors hover:bg-surface"
+                @mouseenter="onTaskBarMove(item, $event)"
+                @mousemove="onTaskBarMove(item, $event)"
+                @mouseleave="onTaskChartLeave"
+              >
+                <span
+                  class="w-9 shrink-0 rounded-sm border px-1 py-0.5 text-center font-mono text-tiny font-semibold"
+                  :class="item.effort.badgeClass"
+                >
+                  F{{ item.effort.level }}
+                </span>
+                <div class="flex w-44 shrink-0 items-center gap-1.5 truncate text-caption">
+                  <span class="shrink-0 font-mono text-tiny text-muted">{{ item.code }}</span>
+                  <span class="truncate font-medium text-ink">{{ item.title }}</span>
+                </div>
+                <div v-if="taskChartMetric === 'human_vs_ai'" class="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <div class="h-2 w-full overflow-hidden rounded-xs bg-surface-2">
+                    <div
+                      class="h-full rounded-xs bg-muted/45 transition-all duration-150"
+                      :style="{ width: `${item.humanWidthPercent}%` }"
+                    />
+                  </div>
+                  <div class="h-2 w-full overflow-hidden rounded-xs bg-surface-2">
+                    <div
+                      class="h-full rounded-xs bg-ok transition-all duration-150"
+                      :style="{ width: `${item.aiWidthPercent}%` }"
+                    />
+                  </div>
+                </div>
+                <div v-else class="h-3.5 min-w-0 flex-1 overflow-hidden rounded-sm bg-surface-2">
+                  <div
+                    class="h-full rounded-sm transition-all duration-150"
+                    :class="item.effort.barClass"
+                    :style="{ width: `${item.widthPercent}%` }"
+                  />
+                </div>
+                <span class="w-28 shrink-0 text-right font-mono text-meta tabular-nums text-ink">
+                  {{ item.metricFormatted }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div
+            v-if="hoveredEffortBucket && hoveredTaskChartPos"
+            class="pointer-events-none absolute z-20 flex min-w-56 max-w-80 flex-col gap-1 rounded-md border border-line bg-surface px-2.5 py-2 text-caption tabular-nums text-muted shadow-paper"
+            :style="hoveredTaskChartTooltipStyle"
+          >
+            <div class="flex items-center justify-between gap-3">
+              <strong class="text-ink">Esforço Fib {{ hoveredEffortBucket.meta.level }} · {{ hoveredEffortBucket.meta.label }}</strong>
+              <span class="font-semibold text-ink">{{ hoveredEffortBucket.count }} task(s)</span>
+            </div>
+            <div class="flex items-center justify-between gap-3 text-meta">
+              <span>Humano est. vs IA</span>
+              <span class="font-mono text-ink">
+                {{ formatDurationMs(hoveredEffortBucket.totalHumanDurationMs) }} → {{ formatDurationMs(hoveredEffortBucket.totalDurationMs) }}
+                <strong v-if="hoveredEffortBucket.speedup" class="text-ok">({{ formatSpeedup(hoveredEffortBucket.speedup) }})</strong>
+              </span>
+            </div>
+            <div class="flex items-center justify-between gap-3 text-meta">
+              <span>Tokens</span>
+              <span class="font-mono text-ink">{{ formatTokenCount(hoveredEffortBucket.totalTokens) }}</span>
+            </div>
+            <div class="flex items-center justify-between gap-3 text-meta">
+              <span>Turnos</span>
+              <span class="font-mono text-ink">{{ INT_FORMAT.format(hoveredEffortBucket.totalTurns) }}</span>
+            </div>
+            <div v-if="hoveredEffortBucket.totalCostUsd !== null" class="flex items-center justify-between gap-3 text-meta">
+              <span>Equiv. API</span>
+              <span class="font-mono text-ink">{{ formatEstimatedUsd(hoveredEffortBucket.totalCostUsd) }}</span>
+            </div>
+            <div v-if="hoveredEffortBucket.sampleTitles.length > 0" class="mt-0.5 border-t border-line pt-1 text-tiny text-muted">
+              <div v-for="title in hoveredEffortBucket.sampleTitles" :key="title" class="truncate">
+                • {{ title }}
+              </div>
+            </div>
+          </div>
+
+          <div
+            v-if="hoveredTaskBar && hoveredTaskChartPos"
+            class="pointer-events-none absolute z-20 flex min-w-56 max-w-80 flex-col gap-1 rounded-md border border-line bg-surface px-2.5 py-2 text-caption tabular-nums text-muted shadow-paper"
+            :style="hoveredTaskChartTooltipStyle"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <strong class="truncate text-ink">{{ hoveredTaskBar.code }} · {{ hoveredTaskBar.title }}</strong>
+              <span class="shrink-0 font-mono text-tiny font-semibold text-ink">
+                Fib {{ hoveredTaskBar.effort.level }}{{ hoveredTaskBar.effortEstimated ? ' (est.)' : '' }}
+              </span>
+            </div>
+            <div class="flex items-center justify-between gap-3 text-meta">
+              <span>Humano est. vs IA</span>
+              <span class="font-mono text-ink">
+                {{ formatDurationMs(hoveredTaskBar.humanDurationMs) }} → {{ formatDurationMs(hoveredTaskBar.durationMs) }}
+                <strong v-if="hoveredTaskBar.speedup" class="text-ok">({{ formatSpeedup(hoveredTaskBar.speedup) }})</strong>
+              </span>
+            </div>
+            <div class="flex items-center justify-between gap-3 text-meta">
+              <span>Tokens / Turnos</span>
+              <span class="font-mono text-ink">{{ formatTokenCount(hoveredTaskBar.totalTokens) }} · {{ hoveredTaskBar.turns }} turno(s)</span>
+            </div>
+            <div class="flex items-center justify-between gap-3 text-meta">
+              <span>Razão / Equiv. API</span>
+              <span class="font-mono text-ink">{{ hoveredTaskBar.rate }} · {{ hoveredTaskBar.cost }}</span>
+            </div>
+          </div>
+        </div>
+
+        <UiTable v-if="taskRows.length > 0" :columns="TASK_COLUMNS" :rows="taskRows" :min-width="760">
           <template #cell-task="{ row }">
             <div class="flex min-w-0 flex-col">
               <div class="flex items-center gap-1.5">
@@ -877,6 +1534,24 @@ onMounted(async () => {
                 <span class="truncate font-medium text-ink">{{ row.title }}</span>
               </div>
               <span v-if="row.project" class="text-tiny text-muted">{{ row.project }}</span>
+            </div>
+          </template>
+          <template #cell-effort="{ row }">
+            <span
+              class="inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-mono text-tiny font-semibold"
+              :class="String(row.effortBadgeClass)"
+              :title="row.effortEstimated ? 'Estimado automaticamente pelo uso (não definido no card)' : 'Definido no card / triagem'"
+            >
+              Fib {{ row.effortLevel }} · {{ row.effortLabel }}{{ row.effortEstimated ? ' (est.)' : '' }}
+            </span>
+          </template>
+          <template #cell-comparison="{ row }">
+            <div class="flex items-center justify-end gap-1.5 tabular-nums">
+              <span class="text-muted">{{ row.humanDuration }} →</span>
+              <span class="font-medium text-ink">{{ row.duration }}</span>
+              <span v-if="row.speedup !== '—'" class="rounded-sm bg-surface-2 px-1 py-0.5 font-mono text-tiny font-semibold text-ok">
+                {{ row.speedup }}
+              </span>
             </div>
           </template>
           <template #cell-tokens="{ row }">

@@ -185,6 +185,7 @@ struct UpdateArgs {
     id: String,
     title: Option<String>,
     description: Option<String>,
+    effort: Option<i64>,
     #[serde(default)]
     completed_stage_ids: Vec<String>,
 }
@@ -379,11 +380,12 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             UPDATE_CARD,
-            "Edita título/descrição de um card, marca etapas concluídas (completed_stage_ids) e retorna a próxima etapa pendente e o agente responsável.",
+            "Edita título/descrição/esforço Fibonacci de um card, marca etapas concluídas (completed_stage_ids) e retorna a próxima etapa pendente e o agente responsável.",
             json!({
                 "id": { "type": "string" },
                 "title": { "type": "string", "maxLength": MAX_TITLE_CHARS },
                 "description": { "type": "string" },
+                "effort": { "type": "integer", "enum": [1, 2, 3, 5, 8, 13], "description": "Esforço estimado em escala Fibonacci (1=trivial, 2=baixo, 3=médio, 5=alto, 8=muito alto, 13=épico)." },
                 "completed_stage_ids": { "type": "array", "items": { "type": "string" } },
             }),
             &["id"],
@@ -1009,7 +1011,8 @@ fn update_card(app: &AppHandle, binding: &Binding, args: UpdateArgs) -> ToolText
         .as_deref()
         .is_some_and(|description| !description.trim().is_empty());
     let has_stages = !args.completed_stage_ids.is_empty();
-    if args.title.is_none() && !has_description && !has_stages {
+    let has_effort = args.effort.is_some();
+    if args.title.is_none() && !has_description && !has_stages && !has_effort {
         return Err(UPDATE_WITHOUT_FIELDS.to_string());
     }
     if let Some(title) = &args.title {
@@ -1027,6 +1030,18 @@ fn update_card(app: &AppHandle, binding: &Binding, args: UpdateArgs) -> ToolText
                 description: args.description,
             },
         )?);
+    }
+
+    if let Some(effort) = args.effort {
+        let state = app.state::<crate::db::DbState>();
+        let db = state.require().map_err(|e| e.to_string())?;
+        db.set_item_effort(binding.project_id, &args.id, Some(effort))
+            .map_err(|error| refusal_or_system(&error))?;
+        let msg = format!("Esforço do card {} definido como Fib {}.", args.id, effort);
+        record_backlog_change(app, binding, vec![msg.clone()]);
+        if card_reply.is_none() && !has_stages {
+            return Ok(msg);
+        }
     }
 
     if !has_stages {

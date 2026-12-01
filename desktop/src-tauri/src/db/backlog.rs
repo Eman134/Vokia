@@ -67,16 +67,16 @@ const PLAN_CARD_CREATED_TEXT: &str = "Etapa criada pelo plano aceito do item";
 const PLAN_IMPORTED_TEXT: &str = "Plano importado";
 
 const ITEM_COLUMNS: &str = "id, public_id, title, \"type\", state, stage, triage_step, parent, feature, \
-    description, plan, who, \"by\", is_new, \"column\", priority, estimate, tags, tasks, criteria, \
+    description, plan, who, \"by\", is_new, \"column\", priority, estimate, effort, tags, tasks, criteria, \
     questions, links, activity, children_total, children_done, origin, branch, worktree_path, \
     closed_by, auto_attempts, plan_note, sprint_id, cycle_started_at";
 
 const UPSERT_ITEM_SQL: &str = "INSERT INTO backlog_items (project_id, id, public_id, title, \"type\", state, \
     stage, triage_step, parent, feature, description, plan, who, \"by\", is_new, \"column\", \
-    priority, estimate, tags, tasks, criteria, questions, links, activity, children_total, \
+    priority, estimate, effort, tags, tasks, criteria, questions, links, activity, children_total, \
     children_done, origin, plan_note, sprint_id, position) \
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, \
-    ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, \
+    ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, \
     (SELECT COALESCE(MAX(position), 0) + 1 FROM backlog_items WHERE project_id = ?1)) \
     ON CONFLICT(project_id, id) DO UPDATE SET \
     public_id = COALESCE(excluded.public_id, backlog_items.public_id), \
@@ -85,6 +85,7 @@ const UPSERT_ITEM_SQL: &str = "INSERT INTO backlog_items (project_id, id, public
     feature = excluded.feature, description = excluded.description, plan = excluded.plan, \
     who = excluded.who, \"by\" = excluded.\"by\", is_new = excluded.is_new, \
     \"column\" = excluded.\"column\", priority = excluded.priority, estimate = excluded.estimate, \
+    effort = COALESCE(excluded.effort, backlog_items.effort), \
     tags = excluded.tags, tasks = excluded.tasks, criteria = excluded.criteria, \
     questions = excluded.questions, links = excluded.links, activity = excluded.activity, \
     children_total = excluded.children_total, children_done = excluded.children_done, \
@@ -234,6 +235,8 @@ pub struct BacklogItem {
     pub priority: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub estimate: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<i64>,
     #[serde(default)]
     pub questions: Vec<TriageQuestion>,
     #[serde(default)]
@@ -523,6 +526,34 @@ impl Db {
         let changed = conn.execute(
             "UPDATE backlog_items SET priority = ?3 WHERE project_id = ?1 AND id = ?2",
             params![project_id, item_id, normalized],
+        )?;
+        if changed == 0 {
+            return Err(DbError::BacklogItemNotFound(item_id.to_string()));
+        }
+        Ok(())
+    }
+
+    pub fn set_item_effort(
+        &self,
+        project_id: i64,
+        item_id: &str,
+        effort: Option<i64>,
+    ) -> Result<(), DbError> {
+        if let Some(value) = effort {
+            if !matches!(value, 1 | 2 | 3 | 5 | 8 | 13) {
+                return Err(DbError::BacklogItemData {
+                    item_id: item_id.to_string(),
+                    reason: format!(
+                        "Esforço inválido ({value}). Use um valor Fibonacci: 1, 2, 3, 5, 8 ou 13."
+                    ),
+                });
+            }
+        }
+        let conn = self.conn()?;
+        ensure_project(&conn, project_id)?;
+        let changed = conn.execute(
+            "UPDATE backlog_items SET effort = ?3 WHERE project_id = ?1 AND id = ?2",
+            params![project_id, item_id, effort],
         )?;
         if changed == 0 {
             return Err(DbError::BacklogItemNotFound(item_id.to_string()));
@@ -1571,6 +1602,7 @@ fn fresh_card(id: &str, draft: CardDraft<'_>) -> BacklogItem {
         column: Some(DEFAULT_COLUMN.to_string()),
         priority: None,
         estimate: None,
+        effort: None,
         questions: Vec::new(),
         micro: Vec::new(),
         criteria: Vec::new(),
@@ -2289,6 +2321,7 @@ fn upsert_item(conn: &Connection, project_id: i64, item: &BacklogItem) -> Result
             item.column.as_deref().unwrap_or(DEFAULT_COLUMN),
             item.priority,
             item.estimate,
+            item.effort,
             to_json(&item.id, "tags", &item.tags)?,
             to_json(&item.id, "tasks", &item.micro)?,
             to_json(&item.id, "criteria", &item.criteria)?,
@@ -2453,6 +2486,7 @@ fn broken_item_from_row(row: &Row<'_>, error: DbError) -> rusqlite::Result<Backl
         column: BOARD_COLUMNS.contains(&column.as_str()).then_some(column),
         priority: None,
         estimate: None,
+        effort: None,
         questions: Vec::new(),
         micro: Vec::new(),
         criteria: Vec::new(),
@@ -2499,6 +2533,7 @@ fn item_from_row(row: &Row<'_>) -> Result<BacklogItem, DbError> {
         column: Some(row.get("column")?),
         priority: row.get("priority")?,
         estimate: row.get("estimate")?,
+        effort: row.get("effort").ok().flatten(),
         questions: json_column(row, "questions", &id)?,
         micro: json_column(row, "tasks", &id)?,
         criteria: json_column(row, "criteria", &id)?,

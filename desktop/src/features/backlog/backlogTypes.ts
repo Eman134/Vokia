@@ -147,6 +147,7 @@ export interface BacklogItem {
   column?: BacklogColumn
   priority?: string
   estimate?: string
+  effort?: number | null
   sprintId?: string | null
   lastActivityAt?: number | null
   interactionCount?: number

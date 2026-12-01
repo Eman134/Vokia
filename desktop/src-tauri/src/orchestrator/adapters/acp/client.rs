@@ -367,6 +367,48 @@ enum PromptFailure {
     Error(ClaudeError),
 }
 
+const BACKGROUND_RECHECK_INTERVAL: Duration = Duration::from_secs(60);
+const MAX_BACKGROUND_WAIT: Duration = Duration::from_secs(3600);
+
+async fn should_extend_idle_deadline(
+    handle: &AcpSessionHandle,
+    transport: &AcpTransport,
+    activity: &TurnActivity,
+    prompt_started: Instant,
+) -> bool {
+    if !transport.is_alive() || prompt_started.elapsed() >= MAX_BACKGROUND_WAIT {
+        return false;
+    }
+    if activity.tools.iter().any(|t| t.status == ToolStatus::Running) {
+        return true;
+    }
+    let pid = transport.pid();
+    let has_child = tokio::task::spawn_blocking(move || crate::claude::has_active_child_process(pid))
+        .await
+        .unwrap_or(false);
+    if has_child {
+        return true;
+    }
+    if handle.flavor.checks_background_via_session_list() {
+        if let Ok(list_res) = transport
+            .request("session/list", json!({}), Duration::from_secs(5))
+            .await
+        {
+            if let Some(sessions) = list_res.get("sessions").and_then(Json::as_array) {
+                let any_running = sessions.iter().any(|sess| {
+                    sess.get("status")
+                        .and_then(Json::as_str)
+                        .is_some_and(|s| s.eq_ignore_ascii_case("running"))
+                });
+                if any_running {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 async fn execute_single_prompt(
     handle: &mut AcpSessionHandle,
     access: Access<'_>,
@@ -395,6 +437,7 @@ async fn execute_single_prompt(
     let mut tool_index: HashMap<String, usize> = HashMap::new();
     let mut work_steps = WorkStepCollector::new();
     let mut last_at = Instant::now();
+    let prompt_started = Instant::now();
     let mut usage: Option<TurnUsage> = None;
 
     let idle_deadline = tokio::time::sleep(limit);
@@ -406,6 +449,12 @@ async fn execute_single_prompt(
                 break res;
             }
             _ = &mut idle_deadline => {
+                if should_extend_idle_deadline(handle, transport, &activity, prompt_started).await {
+                    idle_deadline
+                        .as_mut()
+                        .reset(tokio::time::Instant::now() + BACKGROUND_RECHECK_INTERVAL);
+                    continue;
+                }
                 break Err(TransportError::Timeout(limit));
             }
             incoming = transport.recv_incoming() => {

@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS backlog_items (
         "column" TEXT NOT NULL DEFAULT 'Backlog',
         priority TEXT,
         estimate TEXT,
+        effort INTEGER,
         tags TEXT NOT NULL DEFAULT '[]',
         tasks TEXT NOT NULL DEFAULT '[]',
         criteria TEXT NOT NULL DEFAULT '[]',

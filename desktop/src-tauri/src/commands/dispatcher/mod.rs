@@ -112,6 +112,7 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("backlog", "move_backlog_item", "Move um item do backlog para outra coluna.", "Para mover um card de coluna; as colunas válidas são as do quadro, e Done só o usuário conclui.", empty_object_schema),
     exposed("backlog", "reorder_backlog_column", "Reordena os cards de uma coluna do backlog.", "Para definir a ordem dos cards dentro de uma coluna (projectId, column, itemIds).", empty_object_schema),
     exposed("backlog", "set_item_priority", "Define ou limpa a prioridade de um item do backlog.", "Para definir a prioridade de um card (projectId, itemId, priority: Baixa|Média|Alta|Urgente ou vazio para limpar).", empty_object_schema),
+    exposed("backlog", "set_item_effort", "Define ou limpa o esforço Fibonacci de um item do backlog.", "Para definir o esforço de um card (projectId, itemId, effort: 1|2|3|5|8|13 ou null para limpar).", empty_object_schema),
     exposed("backlog", "return_task", "Devolve uma task concluída ao líder com um motivo.", "Para devolver ao líder uma task concluída com um motivo obrigatório; o card volta a In progress.", empty_object_schema),
     exposed("backlog", "stop_task_run", "Interrompe a execução, fila ou delegação ativa de um card.", "Para parar imediatamente uma task em andamento (projectId, itemId) e devolvê-la para Ready.", empty_object_schema),
     exposed("backlog", "save_item_plan", "Grava o plano de um item do backlog (proposal no protocolo #plano-pronto com #lote, que é o formato recomendado; qualquer texto é aceito).", "Para gravar o plano de execução de um card.", schema_save_item_plan),
@@ -425,6 +426,10 @@ async fn run(
             parse_args(arguments)?,
         )),
         "set_item_priority" => json_result(backlog::set_item_priority_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "set_item_effort" => json_result(backlog::set_item_effort_exec(
             app,
             parse_args(arguments)?,
         )),

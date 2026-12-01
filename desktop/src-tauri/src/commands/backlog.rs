@@ -66,6 +66,14 @@ pub(crate) struct SetItemPriorityArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub(crate) struct SetItemEffortArgs {
+    pub project_id: i64,
+    pub item_id: String,
+    pub effort: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct BacklogLabelArgs {
     pub project_id: i64,
     pub item_id: String,
@@ -237,6 +245,18 @@ pub(crate) fn set_item_priority_exec(
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
     db.set_item_priority(args.project_id, &args.item_id, &args.priority)
+        .map_err(|error| error.to_string())?;
+    notify_backlog_changed(app, args.project_id);
+    Ok(())
+}
+
+pub(crate) fn set_item_effort_exec(
+    app: &AppHandle,
+    args: SetItemEffortArgs,
+) -> Result<(), String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    db.set_item_effort(args.project_id, &args.item_id, args.effort)
         .map_err(|error| error.to_string())?;
     notify_backlog_changed(app, args.project_id);
     Ok(())
@@ -506,6 +526,23 @@ pub fn set_item_priority(
             project_id,
             item_id,
             priority,
+        },
+    )
+}
+
+#[tauri::command]
+pub fn set_item_effort(
+    app: AppHandle,
+    project_id: i64,
+    item_id: String,
+    effort: Option<i64>,
+) -> Result<(), String> {
+    set_item_effort_exec(
+        &app,
+        SetItemEffortArgs {
+            project_id,
+            item_id,
+            effort,
         },
     )
 }

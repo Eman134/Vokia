@@ -20,6 +20,7 @@ import {
   STATE_BADGE,
 } from './backlogLabels'
 import { returnTask } from './backlogApi'
+import { FIBONACCI_EFFORT_META } from './effort'
 import { useFeed } from '../team/useFeed'
 import { useDecisions } from '../decisions/useDecisions'
 import { useBtw } from '../team/bar/useBtw'
@@ -307,6 +308,14 @@ function onSprintChange(event: Event): void {
   const target = event.target as HTMLSelectElement
   const sprintId = target.value.trim() || null
   void backlog.setItemSprint(item.value.id, sprintId)
+}
+
+function onEffortChange(event: Event): void {
+  if (!item.value) return
+  const target = event.target as HTMLSelectElement
+  const parsed = Number(target.value)
+  const effort = target.value.trim() && Number.isFinite(parsed) ? parsed : null
+  void backlog.setItemEffort(item.value.id, effort)
 }
 
 function formatLastActivity(ms: number | null): string | undefined {
@@ -955,6 +964,21 @@ watch(
                     <option value="">Sem sprint</option>
                     <option v-for="sprint in backlog.sprints" :key="sprint.id" :value="sprint.id">
                       {{ sprint.name }}
+                    </option>
+                  </select>
+                </dd>
+                <dt class="text-muted">Esforço</dt>
+                <dd class="min-w-0">
+                  <select
+                    :value="item.effort ?? ''"
+                    aria-label="Selecionar esforço Fibonacci do card"
+                    data-testid="task-effort-picker"
+                    class="h-7 w-full cursor-pointer rounded-sm border border-line bg-surface px-2 text-caption text-ink focus:border-ink focus:outline-none"
+                    @change="onEffortChange"
+                  >
+                    <option value="">Não definido</option>
+                    <option v-for="opt in FIBONACCI_EFFORT_META" :key="opt.level" :value="opt.level">
+                      Fib {{ opt.level }} · {{ opt.label }} ({{ opt.humanLabel }} humano)
                     </option>
                   </select>
                 </dd>

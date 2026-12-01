@@ -64,6 +64,7 @@ pub(crate) fn run() {
             commands::backlog::move_backlog_item,
             commands::backlog::reorder_backlog_column,
             commands::backlog::set_item_priority,
+            commands::backlog::set_item_effort,
             commands::backlog::return_task,
             commands::backlog::stop_task_run,
             commands::backlog::save_item_plan,
