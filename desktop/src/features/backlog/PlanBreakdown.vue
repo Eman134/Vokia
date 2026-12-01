@@ -89,18 +89,6 @@ function onRowKeydown(event: KeyboardEvent): void {
         </button>
 
         <button
-          v-if="step.stageId"
-          type="button"
-          data-testid="breakdown-open-stage"
-          class="shrink-0 cursor-pointer font-mono text-meta text-accent hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent"
-          :title="`Abrir ${step.id}`"
-          @click="emit('open-stage', step.stageId)"
-        >
-          {{ step.id }}
-        </button>
-        <span v-else class="shrink-0 font-mono text-meta text-muted">{{ step.id }}</span>
-
-        <button
           type="button"
           :class="ROW_BUTTON_CLASSES"
           @click="toggle(step.id)"
