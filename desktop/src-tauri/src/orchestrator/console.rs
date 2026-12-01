@@ -4,7 +4,7 @@ use std::sync::{Mutex, PoisonError};
 use tauri::{AppHandle, Manager};
 
 use crate::claude::{ConsoleKind, ConsoleLine, TurnActivity};
-use crate::events::VokiaEvent;
+use crate::events::{AgentChildNode, VokiaEvent};
 use crate::orchestrator::turn_plan::{next_turn_id, TurnPlan, TurnPlanSnapshot};
 use crate::session_key::SessionKey;
 use crate::state::AppState;
@@ -84,6 +84,18 @@ impl<'a> ConsoleSink<'a> {
                 project_id: self.key.project_id,
                 activity,
                 item_id: self.item_id.clone(),
+            },
+        );
+    }
+
+    pub(super) fn children(&self, children: Vec<AgentChildNode>) {
+        let _ = emit(
+            self.app,
+            VokiaEvent::AgentChildren {
+                agent: self.key.agent.clone(),
+                project_id: Some(self.key.project_id),
+                item_id: self.item_id.clone(),
+                children,
             },
         );
     }

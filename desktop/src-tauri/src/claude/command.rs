@@ -125,12 +125,49 @@ pub fn kill_process_tree(pid: u32) {
     let _ = command.output();
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessChildInfo {
+    pub pid: u32,
+    pub parent_pid: u32,
+    pub name: String,
+}
+
+const MAX_DESCENDANT_PROCESSES: usize = 24;
+
+/// Lista processos filhos (e descendentes) ativos a partir de `root_pid` em ordem BFS.
+pub fn list_descendant_processes(root_pid: u32) -> Vec<ProcessChildInfo> {
+    if root_pid == 0 {
+        return Vec::new();
+    }
+    let all = snapshot_processes();
+    if all.is_empty() {
+        return Vec::new();
+    }
+    let mut result = Vec::new();
+    let mut queue = std::collections::VecDeque::from([root_pid]);
+    let mut seen = std::collections::HashSet::from([root_pid]);
+    while let Some(parent) = queue.pop_front() {
+        for proc_info in &all {
+            if proc_info.parent_pid == parent && seen.insert(proc_info.pid) {
+                result.push(proc_info.clone());
+                if result.len() >= MAX_DESCENDANT_PROCESSES {
+                    return result;
+                }
+                queue.push_back(proc_info.pid);
+            }
+        }
+    }
+    result
+}
+
 /// Verifica se existe algum processo filho ativo descendente de `pid`.
 /// Usado para não encerrar por ociosidade quando a CLI está aguardando testes ou builds longos.
 pub fn has_active_child_process(pid: u32) -> bool {
-    if pid == 0 {
-        return false;
-    }
+    !list_descendant_processes(pid).is_empty()
+}
+
+fn snapshot_processes() -> Vec<ProcessChildInfo> {
     #[cfg(windows)]
     {
         use std::mem::size_of;
@@ -144,16 +181,25 @@ pub fn has_active_child_process(pid: u32) -> bool {
         unsafe {
             let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
             if snapshot == INVALID_HANDLE_VALUE {
-                return false;
+                return Vec::new();
             }
             let mut entry: PROCESSENTRY32W = std::mem::zeroed();
             entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
-            let mut found = false;
+            let mut list = Vec::new();
             if Process32FirstW(snapshot, &mut entry) != 0 {
                 loop {
-                    if entry.th32ParentProcessID == pid && entry.th32ProcessID != pid {
-                        found = true;
-                        break;
+                    let len = entry
+                        .szExeFile
+                        .iter()
+                        .position(|&c| c == 0)
+                        .unwrap_or(entry.szExeFile.len());
+                    let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
+                    if !name.eq_ignore_ascii_case("conhost.exe") {
+                        list.push(ProcessChildInfo {
+                            pid: entry.th32ProcessID,
+                            parent_pid: entry.th32ParentProcessID,
+                            name,
+                        });
                     }
                     if Process32NextW(snapshot, &mut entry) == 0 {
                         break;
@@ -161,18 +207,39 @@ pub fn has_active_child_process(pid: u32) -> bool {
                 }
             }
             CloseHandle(snapshot);
-            found
+            list
         }
     }
     #[cfg(not(windows))]
     {
-        std::process::Command::new("pgrep")
-            .args(["-P", &pid.to_string()])
+        let Ok(output) = std::process::Command::new("ps")
+            .args(["-eo", "pid=,ppid=,comm="])
             .stdin(Stdio::null())
-            .stdout(Stdio::null())
             .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|status| status.success())
+            .output()
+        else {
+            return Vec::new();
+        };
+        if !output.status.success() {
+            return Vec::new();
+        }
+        String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .filter_map(|line| {
+                let mut parts = line.split_whitespace();
+                let pid = parts.next()?.parse::<u32>().ok()?;
+                let parent_pid = parts.next()?.parse::<u32>().ok()?;
+                let name = parts.collect::<Vec<_>>().join(" ");
+                if name.is_empty() {
+                    return None;
+                }
+                Some(ProcessChildInfo {
+                    pid,
+                    parent_pid,
+                    name,
+                })
+            })
+            .collect()
     }
 }
 

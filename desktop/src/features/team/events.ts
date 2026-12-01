@@ -127,12 +127,29 @@ export interface VokiaMessage {
   foreignInstance?: boolean
 }
 
+export interface AgentChildNode {
+  id: string
+  kind: 'session' | 'process'
+  label: string
+  state: AgentState
+  pid?: number
+  parentPid?: number
+}
+
 export interface VokiaAgentState {
   type: 'agent-state'
   agent: Agent
   state: AgentState
   projectId: number | null
   itemId?: string
+}
+
+export interface VokiaAgentChildren {
+  type: 'agent-children'
+  agent: Agent
+  projectId: number | null
+  itemId?: string
+  children: AgentChildNode[]
 }
 
 export interface FeedNotice {
@@ -490,6 +507,7 @@ export interface VokiaLearningSuggestionsChanged {
 export type VokiaEvent =
   | VokiaMessage
   | VokiaAgentState
+  | VokiaAgentChildren
   | VokiaAgentActivity
   | VokiaTurnPlanUpdated
   | VokiaTurnContinuation

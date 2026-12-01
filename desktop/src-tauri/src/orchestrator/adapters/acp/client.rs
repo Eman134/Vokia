@@ -369,6 +369,73 @@ enum PromptFailure {
 
 const BACKGROUND_RECHECK_INTERVAL: Duration = Duration::from_secs(60);
 const MAX_BACKGROUND_WAIT: Duration = Duration::from_secs(3600);
+const CHILDREN_POLL_INTERVAL: Duration = Duration::from_secs(4);
+
+async fn collect_agent_children(
+    handle: &AcpSessionHandle,
+    transport: &AcpTransport,
+    root_session_id: &str,
+    include_sessions: bool,
+) -> Vec<crate::events::AgentChildNode> {
+    use crate::events::{AgentChildNode, AgentState};
+
+    let mut nodes = Vec::new();
+    if include_sessions && handle.flavor.checks_background_via_session_list() {
+        if let Ok(list_res) = transport
+            .request("session/list", json!({}), Duration::from_secs(3))
+            .await
+        {
+            if let Some(sessions) = list_res.get("sessions").and_then(Json::as_array) {
+                for sess in sessions {
+                    let Some(sid) = extract_session_id(sess) else {
+                        continue;
+                    };
+                    if sid == root_session_id {
+                        continue;
+                    }
+                    let status = sess.get("status").and_then(Json::as_str).unwrap_or("");
+                    let state = if status.eq_ignore_ascii_case("running") {
+                        AgentState::Thinking
+                    } else if status.eq_ignore_ascii_case("waiting") {
+                        AgentState::Waiting
+                    } else {
+                        AgentState::Idle
+                    };
+                    let title = sess
+                        .get("title")
+                        .and_then(Json::as_str)
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or(&sid);
+                    nodes.push(AgentChildNode {
+                        id: format!("sess:{sid}"),
+                        kind: "session".to_string(),
+                        label: title.to_string(),
+                        state,
+                        pid: None,
+                        parent_pid: None,
+                    });
+                }
+            }
+        }
+    }
+
+    let pid = transport.pid();
+    let procs = tokio::task::spawn_blocking(move || crate::claude::list_descendant_processes(pid))
+        .await
+        .unwrap_or_default();
+    for proc_info in procs {
+        nodes.push(AgentChildNode {
+            id: format!("proc:{}", proc_info.pid),
+            kind: "process".to_string(),
+            label: proc_info.name,
+            state: AgentState::Thinking,
+            pid: Some(proc_info.pid),
+            parent_pid: Some(proc_info.parent_pid),
+        });
+    }
+    nodes
+}
 
 async fn should_extend_idle_deadline(
     handle: &AcpSessionHandle,
@@ -439,6 +506,10 @@ async fn execute_single_prompt(
     let mut last_at = Instant::now();
     let prompt_started = Instant::now();
     let mut usage: Option<TurnUsage> = None;
+    let mut last_children: Vec<crate::events::AgentChildNode> = Vec::new();
+    let mut children_tick_count: u64 = 0;
+    let mut children_interval = tokio::time::interval(CHILDREN_POLL_INTERVAL);
+    children_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
     let idle_deadline = tokio::time::sleep(limit);
     tokio::pin!(idle_deadline);
@@ -456,6 +527,22 @@ async fn execute_single_prompt(
                     continue;
                 }
                 break Err(TransportError::Timeout(limit));
+            }
+            _ = children_interval.tick(), if console.is_some() => {
+                children_tick_count += 1;
+                let include_sessions = children_tick_count % 2 == 1;
+                let next_children = collect_agent_children(
+                    handle,
+                    transport,
+                    &session_id,
+                    include_sessions,
+                ).await;
+                if next_children != last_children {
+                    last_children = next_children.clone();
+                    if let Some(c) = console {
+                        c.children(next_children);
+                    }
+                }
             }
             incoming = transport.recv_incoming() => {
                 let Some(msg) = incoming else {
@@ -478,6 +565,12 @@ async fn execute_single_prompt(
             }
         }
     };
+
+    if !last_children.is_empty() {
+        if let Some(c) = console {
+            c.children(Vec::new());
+        }
+    }
 
     // Drena notificações que chegaram imediatamente antes da resposta final do prompt.
     while let Some(msg) = transport.try_recv_incoming() {

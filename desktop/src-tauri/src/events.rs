@@ -46,6 +46,19 @@ impl From<Agent> for Speaker {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentChildNode {
+    pub id: String,
+    pub kind: String,
+    pub label: String,
+    pub state: AgentState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pid: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_pid: Option<u32>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AgentState {
@@ -159,6 +172,14 @@ pub enum VokiaEvent {
         project_id: Option<i64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         item_id: Option<String>,
+    },
+    #[serde(rename_all = "camelCase")]
+    AgentChildren {
+        agent: Agent,
+        project_id: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        item_id: Option<String>,
+        children: Vec<AgentChildNode>,
     },
     // Etapa atual de uma task com card: sai a cada movimento, julgamento do líder, conclusão e reenvio ou escalada.
     TaskStage {

@@ -3,7 +3,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { useNavigation, type PendingMessageTarget } from '../../shell/useNavigation'
-import type { TurnActivity, TurnPlan, TurnPlanStep } from './events'
+import type { Agent, AgentChildNode, TurnActivity, TurnPlan, TurnPlanStep } from './events'
+import { presenceOf } from './agentStateStyle'
 import type { TurnPlanCardStatus } from './useTurnPlans'
 import { useConversationTab } from './conversationTabs'
 import { agentName } from './agents'
@@ -96,6 +97,54 @@ function channelName(target: number | typeof GENERAL_CHANNEL_NAME): string | nul
 const threads = useThreads()
 const backlog = useBacklog()
 const activeThread = computed(() => (feed.screen.kind === 'thread' ? threads.find(feed.screen.itemId) : undefined))
+
+const activeAgentId = computed<Agent | null>(() => {
+  if (feed.screen.kind === 'agent') return feed.screen.agent
+  if (feed.screen.kind === 'copy') return feed.screen.copyId
+  return null
+})
+
+interface ChildTreeRow {
+  node: AgentChildNode
+  depth: number
+  isLast: boolean
+  presence: { label: string; dot: string }
+}
+
+const activeAgentChildren = computed<ChildTreeRow[]>(() => {
+  const agentId = activeAgentId.value
+  if (!agentId) return []
+  const raw = feed.childrenOf(agentId)
+  if (raw.length === 0) return []
+  const byPid = new Map<number, AgentChildNode>()
+  for (const node of raw) {
+    if (node.pid !== undefined) {
+      byPid.set(node.pid, node)
+    }
+  }
+  const depthOf = (node: AgentChildNode): number => {
+    if (node.kind === 'session' || node.parentPid === undefined) return 0
+    let depth = 0
+    let curr: AgentChildNode | undefined = node
+    const seen = new Set<number>()
+    while (curr?.parentPid !== undefined && byPid.has(curr.parentPid) && !seen.has(curr.parentPid)) {
+      seen.add(curr.parentPid)
+      depth += 1
+      curr = byPid.get(curr.parentPid)
+    }
+    return Math.min(depth, 4)
+  }
+  return raw.map((node, index) => ({
+    node,
+    depth: depthOf(node),
+    isLast: index === raw.length - 1,
+    presence: presenceOf(node.state, false),
+  }))
+})
+
+const activeAgentPresence = computed(() =>
+  activeAgentId.value ? presenceOf(feed.stateOf(activeAgentId.value), false) : null,
+)
 const activeSubthread = computed(() => {
   const current = feed.screen
   if (current.kind !== 'thread' || !current.subItemId) return undefined
@@ -434,6 +483,35 @@ watch(
         </div>
       </div>
     </header>
+    <div
+      v-if="!filaAberta && activeAgentId && activeAgentChildren.length > 0 && activeAgentPresence"
+      class="z-20 flex shrink-0 flex-col gap-1 border-b border-line bg-surface px-4 py-2"
+      aria-label="Árvore de processos e subagentes em execução"
+      data-testid="agent-children-tree"
+    >
+      <div class="flex items-center gap-2 text-tiny font-medium text-ink">
+        <span class="size-2 shrink-0 rounded-full" :class="activeAgentPresence.dot" aria-hidden="true" />
+        <span>{{ screenLabel }}</span>
+        <span class="text-muted">· {{ activeAgentPresence.label }}</span>
+        <span class="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-muted">
+          {{ activeAgentChildren.length }} em segundo plano
+        </span>
+      </div>
+      <ul class="flex flex-col gap-0.5 pl-1">
+        <li
+          v-for="row in activeAgentChildren"
+          :key="row.node.id"
+          class="flex items-center gap-1.5 text-tiny tabular-nums"
+          :style="{ paddingLeft: `${row.depth * 14}px` }"
+        >
+          <span class="select-none font-mono text-muted">{{ row.isLast ? '└─' : '├─' }}</span>
+          <span class="size-1.5 shrink-0 rounded-full" :class="row.presence.dot" aria-hidden="true" />
+          <span class="truncate font-medium text-ink">{{ row.node.label }}</span>
+          <span v-if="row.node.pid" class="font-mono text-muted">#{{ row.node.pid }}</span>
+          <span class="text-muted">· {{ row.presence.label }}</span>
+        </li>
+      </ul>
+    </div>
     <div
       v-if="!filaAberta && feed.screen.kind === 'thread' && activeThread && (activeThread.participants.length > 0 || activeThread.subthreads.length > 0 || taskProgressPlan)"
       class="z-20 flex shrink-0 flex-col gap-1.5 border-b border-line bg-surface px-4 py-2"

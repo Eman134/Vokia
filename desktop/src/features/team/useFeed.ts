@@ -52,6 +52,7 @@ export const useFeed = defineStore('feed', () => {
   const globalStateItem = ref<Record<Agent, string | undefined>>({})
   const liveActivity = ref<Record<string, TurnActivity>>({})
   const liveActivityItem = ref<Record<string, string | undefined>>({})
+  const liveChildren = ref<Record<string, import('./events').AgentChildNode[]>>({})
   const permissions = ref<VokiaPermission[]>([])
   const control = useAgentControl()
   const projects = useProjects()
@@ -283,6 +284,18 @@ export const useFeed = defineStore('feed', () => {
         recordState(event)
         recordActivity(event)
         break
+      case 'agent-children': {
+        const resolvedProjectId = event.projectId ?? lastProject.value[event.agent] ?? null
+        if (resolvedProjectId !== null) {
+          const key = projectAgentKey(resolvedProjectId, event.agent)
+          if (event.children.length > 0) {
+            liveChildren.value[key] = event.children
+          } else {
+            delete liveChildren.value[key]
+          }
+        }
+        break
+      }
       case 'permission':
         permissions.value.push(event)
         break
@@ -440,6 +453,13 @@ export const useFeed = defineStore('feed', () => {
     const key = projectAgentKey(projectId, agent)
     delete liveActivity.value[key]
     delete liveActivityItem.value[key]
+    delete liveChildren.value[key]
+  }
+
+  function childrenOf(agent: Agent): import('./events').AgentChildNode[] {
+    const project = projects.selected
+    if (project === null) return []
+    return liveChildren.value[projectAgentKey(project.id, agent)] ?? []
   }
 
   function liveActivityOf(agent: Agent, itemId?: string): TurnActivity | undefined {
@@ -524,6 +544,7 @@ export const useFeed = defineStore('feed', () => {
     pendingSince,
     pendingAgents,
     liveActivityOf,
+    childrenOf,
     stepLabelOf,
     activeAgents,
     timeline,
