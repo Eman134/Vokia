@@ -1,7 +1,12 @@
 use std::collections::HashMap;
+use std::fs;
+use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager};
+
+use crate::db::DbState;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -31,33 +36,63 @@ pub struct DecisionChoice {
     pub scores: Vec<(String, f32)>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecisionModelSnapshot {
+    pub model_name: String,
+    pub version: u32,
+    pub weights: HashMap<String, f32>,
+    pub samples_learned: u64,
+    pub graph_signals_used: u64,
+}
+
 /// Estado em memória do modelo auto-evolutivo **Vokia Decision**.
 /// Os pesos são ajustados continuamente via aprendizado incremental (online learning)
-/// a partir dos resultados reais de prompts, planos e delegações.
+/// a partir dos resultados reais de prompts, planos, delegações e do grafo de memória.
 struct SelfImprovingModel {
-    weights: HashMap<&'static str, f32>,
+    weights: HashMap<String, f32>,
     samples_learned: u64,
+    graph_signals_used: u64,
 }
 
 impl SelfImprovingModel {
     fn new() -> Self {
         let mut weights = HashMap::new();
-        weights.insert("len_adequate", 0.9);
-        weights.insert("has_action", 0.95);
-        weights.insert("has_scope", 1.05);
-        weights.insert("has_criteria", 1.0);
-        weights.insert("has_structure", 0.95);
+        weights.insert("len_adequate".to_string(), 0.9);
+        weights.insert("has_action".to_string(), 0.95);
+        weights.insert("has_scope".to_string(), 1.05);
+        weights.insert("has_criteria".to_string(), 1.0);
+        weights.insert("has_structure".to_string(), 0.95);
         Self {
             weights,
             samples_learned: 0,
+            graph_signals_used: 0,
         }
+    }
+
+    fn snapshot(&self) -> DecisionModelSnapshot {
+        DecisionModelSnapshot {
+            model_name: "Vokia Decision".to_string(),
+            version: 1,
+            weights: self.weights.clone(),
+            samples_learned: self.samples_learned,
+            graph_signals_used: self.graph_signals_used,
+        }
+    }
+
+    fn apply_snapshot(&mut self, snap: DecisionModelSnapshot) {
+        for (k, v) in snap.weights {
+            self.weights.insert(k, v.clamp(0.1, 2.5));
+        }
+        self.samples_learned = snap.samples_learned;
+        self.graph_signals_used = snap.graph_signals_used;
     }
 
     fn predict(&self, features: &[(&'static str, f32)]) -> (f32, f32) {
         let mut raw = 0.0_f32;
         let mut max_possible = 0.0_f32;
         for (name, val) in features {
-            let w = self.weights.get(name).copied().unwrap_or(0.5);
+            let w = self.weights.get(*name).copied().unwrap_or(0.5);
             raw += w * val;
             max_possible += w;
         }
@@ -76,7 +111,7 @@ impl SelfImprovingModel {
         let err = target - pred;
         for (name, val) in features {
             if *val > 0.0 {
-                let entry = self.weights.entry(name).or_insert(0.5);
+                let entry = self.weights.entry((*name).to_string()).or_insert(0.5);
                 *entry = (*entry + lr * err * val).clamp(0.1, 2.5);
             }
         }
@@ -279,6 +314,51 @@ pub fn evaluate_prompt_quality(text: String) -> DecisionScore {
 #[tauri::command]
 pub fn evaluate_plan_quality(text: String) -> DecisionScore {
     evaluate_plan(&text)
+}
+
+const MODEL_FILE_NAME: &str = "vokia-decision-model.json";
+
+#[tauri::command]
+pub fn save_decision_model(app: AppHandle) -> Result<String, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(MODEL_FILE_NAME);
+    let snap = VOKIA_DECISION.lock().unwrap().snapshot();
+    let json = serde_json::to_string_pretty(&snap).map_err(|e| e.to_string())?;
+    fs::write(&path, json).map_err(|e| e.to_string())?;
+    Ok(path.display().to_string())
+}
+
+#[tauri::command]
+pub fn export_decision_model() -> Result<String, String> {
+    let snap = VOKIA_DECISION.lock().unwrap().snapshot();
+    serde_json::to_string_pretty(&snap).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn import_decision_model(json: String) -> Result<DecisionModelSnapshot, String> {
+    let snap: DecisionModelSnapshot = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    let mut model = VOKIA_DECISION.lock().unwrap();
+    model.apply_snapshot(snap);
+    Ok(model.snapshot())
+}
+
+/// Calibra o **Vokia Decision** usando os fatos e arestas do grafo de memória do projeto.
+#[tauri::command]
+pub fn calibrate_decision_from_graph(
+    app: AppHandle,
+    project_id: i64,
+) -> Result<DecisionModelSnapshot, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|e| e.to_string())?;
+    let memories = db.list_project_memories(project_id).unwrap_or_default();
+    let mut model = VOKIA_DECISION.lock().unwrap();
+    for mem in memories.iter().filter(|m| m.is_active()) {
+        let features = extract_prompt_features(&mem.fact);
+        model.update(&features, 1.0);
+        model.graph_signals_used += 1;
+    }
+    Ok(model.snapshot())
 }
 
 #[cfg(test)]

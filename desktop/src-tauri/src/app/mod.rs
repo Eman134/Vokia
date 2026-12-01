@@ -116,6 +116,10 @@ pub(crate) fn run() {
             crate::decision::evaluate_prompt_quality,
             crate::decision::evaluate_plan_quality,
             crate::decision::record_decision_outcome,
+            crate::decision::save_decision_model,
+            crate::decision::export_decision_model,
+            crate::decision::import_decision_model,
+            crate::decision::calibrate_decision_from_graph,
             commands::agents::update_ember_llm,
             // roles
             commands::roles::role_list,
