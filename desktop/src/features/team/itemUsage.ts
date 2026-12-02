@@ -51,8 +51,8 @@ export function activeThinkingMsForItem(input: ActiveThinkingInput): number {
   if (projectId === null || projectId === undefined) return 0
   let total = 0
   for (const [agent, state] of Object.entries(states)) {
-    if (state !== 'thinking') continue
-    if (stateItem[agent] !== itemId) continue
+    if (state !== 'thinking' && state !== 'sending') continue
+    if (!matchesItem(stateItem[agent], itemId)) continue
     if (lastProject[agent] !== projectId) continue
     const since = stateSince[agent]
     if (since === undefined || !Number.isFinite(since)) continue

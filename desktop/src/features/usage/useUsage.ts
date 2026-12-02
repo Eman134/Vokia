@@ -106,9 +106,17 @@ export const useUsage = defineStore('usage', () => {
       })
     }
     if (candidates.length === 0) return null
-    const primaryCli = activeLlm.active.cli.trim()
+    const primaryCli = activeLlm.active.cli.trim().toLowerCase()
     if (primaryCli) {
-      const primaryMatch = candidates.find((item) => item.provider.providerId === primaryCli)
+      const matchesPrimary = (pid: string): boolean => {
+        const lower = pid.toLowerCase()
+        if (lower === primaryCli) return true
+        if ((primaryCli === 'antigravity' && lower === 'gemini') || (primaryCli === 'gemini' && lower === 'antigravity')) {
+          return true
+        }
+        return false
+      }
+      const primaryMatch = candidates.find((item) => matchesPrimary(item.provider.providerId))
       if (primaryMatch) return primaryMatch
     }
     if (activeLlm.fallback.enabled) {
@@ -241,6 +249,7 @@ export const useUsage = defineStore('usage', () => {
   }
 
   async function start(): Promise<void> {
+    if (!activeLlm.loaded) void activeLlm.load()
     if (running) return
     running = true
     if (providersStore.providers.length === 0) {

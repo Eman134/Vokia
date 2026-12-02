@@ -34,7 +34,7 @@ export function useItemUsage(itemId: () => string | undefined): ComputedRef<Item
     const projectId = projects.selected?.id
     if (id === undefined || projectId === undefined) return false
     return Object.entries(feed.states).some(
-      ([agent, state]) => state === 'thinking' && feed.stateItem[agent] === id && feed.lastProject[agent] === projectId,
+      ([agent, state]) => (state === 'thinking' || state === 'sending') && (feed.stateItem[agent] === id || (feed.stateItem[agent]?.startsWith(`${id}.`) ?? false)) && feed.lastProject[agent] === projectId,
     )
   })
 

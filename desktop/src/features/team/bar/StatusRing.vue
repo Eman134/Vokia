@@ -77,8 +77,16 @@ const stepTitle = computed(() =>
   flow.active ? `Etapa ${flow.step} de ${flow.total} · ${flow.names[flow.step - 1]}` : '',
 )
 const isParallel = computed(() => feed.activeAgents.length >= 2)
-const visibleParallelAgents = computed(() => feed.activeAgents.slice(0, MAX_PARALLEL_AVATARS))
-const extraParallelCount = computed(() => Math.max(0, feed.activeAgents.length - MAX_PARALLEL_AVATARS))
+// Agentes "em espera" / pausados ficam à esquerda; trabalhando e mais recentes ficam à direita sobrepondo os anteriores.
+const orderedParallelAgents = computed(() => {
+  const rank = (agent: Agent): number => {
+    if (control.isPaused(agent) || feed.stateOf(agent) === 'waiting') return 0
+    return 1
+  }
+  return [...feed.activeAgents].sort((a, b) => rank(a.id) - rank(b.id))
+})
+const visibleParallelAgents = computed(() => orderedParallelAgents.value.slice(-MAX_PARALLEL_AVATARS))
+const extraParallelCount = computed(() => Math.max(0, orderedParallelAgents.value.length - MAX_PARALLEL_AVATARS))
 const parallelTooltip = computed(() =>
   feed.activeAgents
     .map((agent) => {
@@ -177,25 +185,26 @@ function dotClass(agent: Agent): string {
       </span>
     </span>
     <span v-else data-testid="agent-dash" class="flex shrink-0 items-center">
-      <span class="flex items-center -space-x-1.5">
+      <span
+        v-if="extraParallelCount > 0"
+        class="mr-1 inline-flex h-5 items-center rounded-full bg-surface-2 px-1.5 text-tiny font-semibold text-muted"
+      >
+        +{{ extraParallelCount }}
+      </span>
+      <span class="flex items-center -space-x-2.5">
         <span
-          v-for="agent in visibleParallelAgents"
+          v-for="(agent, idx) in visibleParallelAgents"
           :key="agent.id"
-          class="relative inline-flex rounded-full bg-surface ring-2 ring-surface"
+          class="relative inline-flex rounded-full bg-surface ring-2 ring-surface transition-transform duration-150 hover:z-20"
+          :style="{ zIndex: idx + 1 }"
         >
-          <AgentPortrait :who="agent.id" :size="20" />
+          <AgentPortrait :who="agent.id" :size="22" />
           <span
             class="absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-1 ring-surface"
             :class="dotClass(agent.id)"
             aria-hidden="true"
           />
         </span>
-      </span>
-      <span
-        v-if="extraParallelCount > 0"
-        class="ml-1 inline-flex h-5 items-center rounded-full bg-surface-2 px-1.5 text-tiny font-semibold text-muted"
-      >
-        +{{ extraParallelCount }}
       </span>
     </span>
   </span>

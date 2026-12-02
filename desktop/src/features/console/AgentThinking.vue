@@ -24,6 +24,7 @@ const THINKING_LABEL = 'Pensando…'
 const STOP_LABEL = 'Parar'
 const STOP_ICON_PATH = 'M4.5 4.5h7v7h-7z'
 const TICK_MS = 1000
+const TIME_FORMAT = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const DOT_CLASSES = 'size-2 fill-current motion-reduce:animate-none'
 const DOT_ANIMATIONS = ['animate-dot-1', 'animate-dot-2', 'animate-dot-3']
 
@@ -108,8 +109,11 @@ const label = computed(() => {
 
 <template>
   <div class="group flex min-w-0 max-w-xl flex-col gap-1">
-    <span class="flex min-w-0 items-center gap-2 text-caption text-muted">
-      <span class="min-w-0 truncate" :title="agent.name">{{ agent.name }}</span>
+    <span class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-caption text-muted">
+      <span class="font-semibold text-ink" :title="agent.name">{{ agent.name }}</span>
+      <span v-if="agent.title || agent.role" class="text-xs text-muted">{{ agent.title || agent.role }}</span>
+      <time v-if="since !== undefined" class="text-xs text-muted">{{ TIME_FORMAT.format(since) }}</time>
+      <span v-if="agent.model" class="text-xs text-muted">· {{ agent.model }}</span>
       <button
         type="button"
         class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium text-danger opacity-0 transition-opacity duration-150 hover:bg-danger-soft focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40 motion-reduce:transition-none"

@@ -1,0 +1,171 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import UiButton from '../../ui/UiButton.vue'
+import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { KIND_LABELS, optionMessage } from '../decisions/decisionCopy'
+import { useDecisions } from '../decisions/useDecisions'
+import { useProjects } from '../projects/useProjects'
+import { agentName } from './agents'
+import type { Agent } from './events'
+import type { InlineDecision } from './inlineDecision'
+import MarkdownText from './MarkdownText.vue'
+import { useRequests } from './useRequests'
+
+const props = defineProps<{
+  decision: InlineDecision
+  agent: Agent
+  itemId?: string
+}>()
+
+const decisionsStore = useDecisions()
+const requests = useRequests()
+const projects = useProjects()
+
+const otherText = ref('')
+const answeredWith = ref<string | null>(null)
+const detailRequested = ref(false)
+const sending = ref(false)
+
+const speakerLabel = computed(() => agentName(props.agent))
+
+const pendingCard = computed(() =>
+  decisionsStore.cards.find(
+    (card) =>
+      card.decisionId !== null &&
+      card.agent === props.agent &&
+      card.title.trim().toLowerCase() === props.decision.title.trim().toLowerCase(),
+  ) ?? null,
+)
+
+const displayOptions = computed(() => {
+  if (props.decision.options.length > 0) return props.decision.options
+  if (props.decision.kind === 'aprovacao') return ['Aprovar', 'Recusar']
+  return []
+})
+
+async function submitAnswer(answer: string): Promise<void> {
+  const clean = answer.trim()
+  if (!clean || sending.value) return
+  sending.value = true
+  try {
+    if (pendingCard.value && pendingCard.value.decisionId !== null) {
+      await decisionsStore.answer(
+        pendingCard.value.decisionId,
+        clean,
+        optionMessage(props.decision.kind, speakerLabel.value, clean),
+      )
+    } else {
+      const projectId = projects.selected?.id
+      if (projectId !== undefined) {
+        const prompt = `Sobre "${props.decision.title}": ${clean}`
+        await requests.send(prompt, props.agent, {
+          projectId,
+          itemId: props.itemId,
+        })
+      }
+    }
+    answeredWith.value = clean
+    otherText.value = ''
+  } finally {
+    sending.value = false
+  }
+}
+
+async function requestMoreDetail(): Promise<void> {
+  if (detailRequested.value || sending.value) return
+  const projectId = projects.selected?.id
+  if (projectId === undefined) return
+  detailRequested.value = true
+  const optionsHint =
+    displayOptions.value.length > 0 ? ` Opções apresentadas: ${displayOptions.value.join(', ')}.` : ''
+  const prompt = `Detalhe melhor o que você quer dizer com a decisão "${props.decision.title}".${optionsHint} Explique o contexto, impactos e prós/contras de cada opção para que eu possa decidir.`
+  await requests.send(prompt, props.agent, {
+    projectId,
+    itemId: props.itemId,
+  })
+}
+</script>
+
+<template>
+  <div
+    class="mt-1.5 flex w-full max-w-xl flex-col gap-2.5 rounded-xl border border-line bg-surface-2/80 p-3.5"
+    data-testid="inline-decision-card"
+  >
+    <header class="flex items-start justify-between gap-2">
+      <div class="flex min-w-0 flex-col gap-0.5">
+        <span class="text-tiny font-semibold uppercase tracking-wider text-accent">
+          {{ KIND_LABELS[decision.kind] }}
+        </span>
+        <h4 class="wrap-break-word text-control font-semibold text-ink">
+          {{ decision.title }}
+        </h4>
+      </div>
+      <button
+        type="button"
+        class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-tiny font-medium text-muted transition-colors hover:border-ink hover:text-ink disabled:opacity-50"
+        :class="INK_FOCUS_CLASSES"
+        :disabled="detailRequested || sending"
+        title="Pedir ao agente para explicar melhor esta decisão"
+        data-testid="inline-decision-detail-btn"
+        @click="requestMoreDetail()"
+      >
+        <span aria-hidden="true">?</span>
+        <span>{{ detailRequested ? 'Detalhamento pedido' : 'Detalhar melhor' }}</span>
+      </button>
+    </header>
+
+    <MarkdownText
+      v-if="decision.detail"
+      :text="decision.detail"
+      class="text-caption leading-relaxed text-muted"
+    />
+
+    <div
+      v-if="answeredWith !== null"
+      class="flex items-center gap-2 rounded-lg bg-ok-soft px-3 py-1.5 text-caption font-medium text-ok"
+      data-testid="inline-decision-answered"
+    >
+      <span aria-hidden="true">✓</span>
+      <span>Respondido: {{ answeredWith }}</span>
+    </div>
+
+    <template v-else>
+      <div v-if="displayOptions.length > 0" class="flex flex-wrap gap-1.5" data-testid="inline-decision-options">
+        <button
+          v-for="option in displayOptions"
+          :key="option"
+          type="button"
+          class="cursor-pointer rounded-lg border border-line bg-surface px-3 py-1.5 text-caption font-medium text-ink transition-colors hover:border-ink hover:bg-hover disabled:opacity-50"
+          :class="INK_FOCUS_CLASSES"
+          :disabled="sending"
+          @click="submitAnswer(option)"
+        >
+          {{ option }}
+        </button>
+      </div>
+
+      <form
+        class="flex items-center gap-1.5"
+        data-testid="inline-decision-other-form"
+        @submit.prevent="submitAnswer(otherText)"
+      >
+        <input
+          v-model="otherText"
+          type="text"
+          placeholder="Outro… digite sua resposta"
+          :disabled="sending"
+          class="h-8 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-muted focus:ring-2 focus:ring-accent focus:outline-none disabled:opacity-50"
+          data-testid="inline-decision-other-input"
+        />
+        <UiButton
+          type="submit"
+          variant="primary"
+          size="sm"
+          :disabled="sending || otherText.trim() === ''"
+        >
+          Responder
+        </UiButton>
+      </form>
+    </template>
+  </div>
+</template>

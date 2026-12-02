@@ -23,8 +23,10 @@ import {
   taskStartedRow,
   type ActivityRowModel,
 } from './activitySummary'
+import InlineDecisionCard from './InlineDecisionCard.vue'
+import { extractInlineDecisions } from './inlineDecision'
 import MarkdownText from './MarkdownText.vue'
-import { formatCostUsd, formatThinkingDuration, formatUsageModel, tokenSplit } from './messageUsageFormat'
+import { formatCostUsd, formatUsageModel, tokenSplit } from './messageUsageFormat'
 import TokenUsageChart from './TokenUsageChart.vue'
 import { extractAttachments } from '../attachments/attachmentBlock'
 import AttachmentPreviewList from '../attachments/AttachmentPreviewList.vue'
@@ -103,11 +105,6 @@ const agentUsage = computed(() =>
 const usageModel = computed(() => formatUsageModel(agentUsage.value))
 const usageCost = computed(() => formatCostUsd(agentUsage.value?.costUsd))
 const usageSplit = computed(() => tokenSplit(agentUsage.value))
-const thinkingDuration = computed(() =>
-  props.entry.type === 'message' && props.entry.from !== 'user'
-    ? formatThinkingDuration(props.entry.activity?.thinkingMs)
-    : null,
-)
 
 const runCard = computed(() => {
   const { entry } = props
@@ -129,6 +126,7 @@ const confirmations = computed(() =>
     : { rows: [], rest: '' },
 )
 const agentContent = computed(() => extractAttachments(confirmations.value.rest))
+const agentParsed = computed(() => extractInlineDecisions(agentContent.value.text))
 
 const AVATAR_SIZE = PORTRAIT_SIZES.chat
 const META_AVATAR_SIZE = PORTRAIT_SIZES.stack
@@ -138,8 +136,6 @@ const USAGE_REVEAL_CLASSES =
 
 const TIME_FORMAT = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const ERROR_ICON_PATH = 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z M8 5v3.5M8 10.8v.4'
-const THINKING_ICON_PATH =
-  'M9 4a3 3 0 0 0-3 3v1a3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3 3 3 0 0 0 3-3V7a3 3 0 0 0-3-3z M15 4a3 3 0 0 1 3 3v1a3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3 3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z'
 const ICON_SIZE = 16
 const EXCHANGE_ARROW_WIDTH = 40
 const EXCHANGE_ARROW_HEIGHT = 14
@@ -391,27 +387,6 @@ const graphModalMeta = computed(() => {
         <time class="text-xs text-muted">{{ TIME_FORMAT.format(entry.time) }}</time>
         <span v-if="usageModel" data-testid="message-usage" class="text-xs text-muted">· {{ usageModel }}</span>
         <span
-          v-if="thinkingDuration"
-          data-testid="message-thinking-duration"
-          class="inline-flex items-center gap-1 text-xs text-muted tabular-nums"
-          :title="`Pensou por ${thinkingDuration}`"
-        >
-          <span aria-hidden="true">·</span>
-          <svg
-            viewBox="0 0 24 24"
-            class="size-3 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.75"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path :d="THINKING_ICON_PATH" />
-          </svg>
-          <span>{{ thinkingDuration }}</span>
-        </span>
-        <span
           v-if="usageCost || usageSplit"
           data-testid="message-usage-detail"
           :class="USAGE_REVEAL_CLASSES"
@@ -506,27 +481,6 @@ const graphModalMeta = computed(() => {
         <time class="text-xs text-muted">{{ TIME_FORMAT.format(entry.time) }}</time>
         <span v-if="usageModel" data-testid="message-usage" class="text-xs text-muted">· {{ usageModel }}</span>
         <span
-          v-if="thinkingDuration"
-          data-testid="message-thinking-duration"
-          class="inline-flex items-center gap-1 text-xs text-muted tabular-nums"
-          :title="`Pensou por ${thinkingDuration}`"
-        >
-          <span aria-hidden="true">·</span>
-          <svg
-            viewBox="0 0 24 24"
-            class="size-3 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.75"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path :d="THINKING_ICON_PATH" />
-          </svg>
-          <span>{{ thinkingDuration }}</span>
-        </span>
-        <span
           v-if="usageCost || usageSplit"
           data-testid="message-usage-detail"
           :class="USAGE_REVEAL_CLASSES"
@@ -576,27 +530,6 @@ const graphModalMeta = computed(() => {
         />
         <time class="text-xs text-muted">{{ TIME_FORMAT.format(entry.time) }}</time>
         <span v-if="usageModel" data-testid="message-usage" class="text-xs text-muted">· {{ usageModel }}</span>
-        <span
-          v-if="thinkingDuration"
-          data-testid="message-thinking-duration"
-          class="inline-flex items-center gap-1 text-xs text-muted tabular-nums"
-          :title="`Pensou por ${thinkingDuration}`"
-        >
-          <span aria-hidden="true">·</span>
-          <svg
-            viewBox="0 0 24 24"
-            class="size-3 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.75"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path :d="THINKING_ICON_PATH" />
-          </svg>
-          <span>{{ thinkingDuration }}</span>
-        </span>
         <span
           v-if="usageCost || usageSplit"
           data-testid="message-usage-detail"
@@ -682,7 +615,14 @@ const graphModalMeta = computed(() => {
         <ul v-if="confirmations.rows.length > 0" class="flex min-w-0 flex-col gap-1 text-caption text-muted" data-testid="vokia-confirmations">
           <ActivityRow v-for="row in confirmations.rows" :key="row.id" :row="row" />
         </ul>
-        <MarkdownText v-if="agentContent.text !== ''" :class="READING_WIDTH_CLASSES" :text="agentContent.text" />
+        <MarkdownText v-if="agentParsed.cleanText !== ''" :class="READING_WIDTH_CLASSES" :text="agentParsed.cleanText" />
+        <InlineDecisionCard
+          v-for="(dec, decIdx) in agentParsed.decisions"
+          :key="decIdx"
+          :decision="dec"
+          :agent="entry.from"
+          :item-id="entry.itemId"
+        />
         <AttachmentPreviewList
           v-if="agentContent.attachments.length > 0"
           :attachments="agentContent.attachments"
