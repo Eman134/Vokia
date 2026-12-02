@@ -12,6 +12,7 @@ import { useExecutionMode } from '../permissions/useExecutionMode'
 import { useModeChoice } from '../permissions/useModeChoice'
 import { useConsole } from '../console/useConsole'
 import { MOMENT_DEFINITIONS, useMoments } from '../balloon/useMoments'
+import { useGuidedTour } from '../onboarding/useGuidedTour'
 import { useUpdater } from '../updater/useUpdater'
 import { useUsage } from '../usage/useUsage'
 import { primaryWindowsOf, providerDisplayName, renewsLabel } from '../usage/usagePlans'
@@ -55,7 +56,10 @@ const usage = useUsage()
 const moments = useMoments()
 const ONBOARDING_PAGE = 'onboarding'
 const ACTION_HANDLERS: Record<SettingsActionId, () => void> = {
-  'rever-onboarding': () => navigation.goTo(ONBOARDING_PAGE),
+  'rever-onboarding': () => {
+    useGuidedTour().resetTour()
+    navigation.goTo(ONBOARDING_PAGE)
+  },
   'abrir-estatisticas': () => navigation.goTo('estatisticas'),
   'verificar-atualizacoes': () => void updater.check(),
 }

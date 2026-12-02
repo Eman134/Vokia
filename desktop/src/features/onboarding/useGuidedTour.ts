@@ -170,7 +170,7 @@ export const useGuidedTour = defineStore('guidedTour', () => {
   })
 
   const currentStep = computed<TourStep | null>(() => {
-    if (!loaded.value || state.value.skippedAll || navigation.page === 'onboarding') return null
+    if (!loaded.value || state.value.skippedAll || state.value.tourCompleted || navigation.page === 'onboarding') return null
     if (tourActive.value) {
       return eligibleSteps.value[tourIndex.value] ?? null
     }
@@ -294,6 +294,14 @@ export const useGuidedTour = defineStore('guidedTour', () => {
     void persist()
   }
 
+  function resetTour(): void {
+    tourActive.value = false
+    tourIndex.value = 0
+    dismissedForNow.value = false
+    state.value = { ...DEFAULT_STATE }
+    void persist()
+  }
+
   async function runTestPrompt(): Promise<void> {
     if (testStatus.value === 'running') return
     if (projects.selected === null) {
@@ -360,6 +368,7 @@ export const useGuidedTour = defineStore('guidedTour', () => {
     prevStep,
     skipCurrent,
     skipAll,
+    resetTour,
     runTestPrompt,
   }
 })

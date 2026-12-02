@@ -13,14 +13,6 @@ const emit = defineEmits<{ open: []; edit: []; pin: []; graph: []; scan: [] }>()
 
 const { t } = useI18n()
 
-const CARD_CLASSES = 'relative flex min-w-0 flex-col gap-4 overflow-hidden rounded-sm bg-surface py-5.5 pr-5.5 pl-7 shadow-paper'
-const SPINE_CLASSES = 'absolute inset-y-0 left-0 w-1.5'
-const HEADER_CLASSES = 'flex min-w-0 items-center gap-3.5'
-const BADGE_CLASSES = 'size-7 shrink-0'
-const NAME_CLASSES = 'truncate text-card-title font-bold text-ink'
-const PATH_CLASSES = 'truncate font-mono text-meta text-muted'
-const FOOTER_CLASSES = 'mt-auto flex flex-wrap items-center gap-2.5'
-
 const spineColor = computed(() => `var(--color-project-${projectColorOf(props.project)})`)
 const path = computed(() => props.project.path || PROJECTS_COPY.emptyPath)
 const originLabel = computed(() =>
@@ -31,61 +23,118 @@ const originLabel = computed(() =>
 </script>
 
 <template>
-  <article :class="CARD_CLASSES" data-testid="project-card">
-    <span :class="SPINE_CLASSES" :style="{ backgroundColor: spineColor }" aria-hidden="true" />
-    <div :class="HEADER_CLASSES">
-      <ProjectIcon :icon="project.symbol" :color="projectColorOf(project)" :class="BADGE_CLASSES" data-testid="project-card-icon" />
-      <div class="min-w-0">
-        <div class="flex min-w-0 items-center gap-2">
-          <b :class="NAME_CLASSES" class="min-w-0 block">{{ project.name }}</b>
-          <UiBadge v-if="project.pinned" status="lote" :label="t('projects.pinned')" />
+  <article
+    :class="[
+      'relative flex min-w-0 flex-col gap-3.5 overflow-hidden rounded-lg border bg-surface p-5 pl-6.5 shadow-paper transition-all hover:border-ink/25',
+      project.selected ? 'border-ink/30 ring-1 ring-ink/15' : 'border-line',
+    ]"
+    data-testid="project-card"
+  >
+    <span class="absolute inset-y-0 left-0 w-1.5" :style="{ backgroundColor: spineColor }" aria-hidden="true" />
+
+    <header class="flex min-w-0 items-start justify-between gap-3">
+      <div class="flex min-w-0 items-center gap-3">
+        <ProjectIcon
+          :icon="project.symbol"
+          :color="projectColorOf(project)"
+          class="size-8 shrink-0"
+          data-testid="project-card-icon"
+        />
+        <div class="min-w-0">
+          <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+            <h2 class="truncate text-card-title font-bold text-ink">{{ project.name }}</h2>
+            <UiBadge v-if="project.selected" status="livre" label="Ativo" />
+            <UiBadge v-if="project.pinned" status="lote" :label="t('projects.pinned')" />
+          </div>
+          <p class="truncate font-mono text-meta text-muted" :title="path">{{ path }}</p>
         </div>
-        <div :class="PATH_CLASSES" :title="path">{{ path }}</div>
       </div>
-    </div>
-    <p v-if="project.description" class="text-body text-muted">{{ project.description }}</p>
-    <div :class="FOOTER_CLASSES">
+
+      <div class="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          class="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          :class="project.pinned ? 'text-accent' : ''"
+          :title="project.pinned ? t('projects.unpin') : t('projects.pin')"
+          :aria-label="project.pinned ? t('projects.unpin') : t('projects.pin')"
+          :disabled="!project.pinned && project.path.trim() === ''"
+          data-testid="project-card-pin"
+          @click="emit('pin')"
+        >
+          <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9.8 2.2 13.8 6.2 11.4 7.3 9.7 10.6 5.4 6.3 8.7 4.6Z" />
+            <path d="M6.8 9.2 2.5 13.5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink"
+          :title="PROJECTS_COPY.edit"
+          :aria-label="PROJECTS_COPY.edit"
+          data-testid="project-card-edit"
+          @click="emit('edit')"
+        >
+          <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11.5 2.5a1.5 1.5 0 0 1 2.1 2.1L5.4 12.8 2.5 13.5l.7-2.9Z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="flex min-w-0 flex-wrap items-center gap-2">
       <UiBadge status="backlog" :label="originLabel" />
-      <span class="ml-auto" />
-      <UiButton
-        variant="quiet"
-        size="sm"
-        class="gap-1.5"
-        data-testid="project-card-graph"
-        @press="emit('graph')"
-      >
-        <svg class="size-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="4" cy="4" r="2" />
-          <circle cx="12" cy="4.5" r="2" />
-          <circle cx="8" cy="12" r="2" />
-          <path d="M5.7 5.1L7 10.2M10.3 5.5L8.9 10.2M6 4.1l4 .3" />
-        </svg>
-        {{ t('projects.graph') }}
-      </UiButton>
-      <UiButton
-        variant="quiet"
-        size="sm"
-        data-testid="project-card-scan"
-        :disabled="scanning || project.path.trim() === ''"
-        @press="emit('scan')"
-      >
-        {{ scanning ? t('projects.scanningGraph') : t('projects.scanGraph') }}
-      </UiButton>
-      <UiButton
-        variant="quiet"
-        size="sm"
-        data-testid="project-card-pin"
-        :disabled="!project.pinned && project.path.trim() === ''"
-        @press="emit('pin')"
-      >
-        {{ project.pinned ? t('projects.unpin') : t('projects.pin') }}
-      </UiButton>
-      <UiButton variant="quiet" size="sm" data-testid="project-card-edit" @press="emit('edit')">
-        {{ PROJECTS_COPY.edit }}
-      </UiButton>
-      <UiButton variant="primary" size="lg" data-testid="project-card-open" @press="emit('open')">
+    </div>
+
+    <p v-if="project.description" class="line-clamp-2 text-caption leading-relaxed text-muted">
+      {{ project.description }}
+    </p>
+
+    <footer class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-3">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <UiButton
+          variant="quiet"
+          size="sm"
+          class="gap-1.5"
+          data-testid="project-card-graph"
+          @press="emit('graph')"
+        >
+          <svg class="size-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="4" cy="4" r="2" />
+            <circle cx="12" cy="4.5" r="2" />
+            <circle cx="8" cy="12" r="2" />
+            <path d="M5.7 5.1L7 10.2M10.3 5.5L8.9 10.2M6 4.1l4 .3" />
+          </svg>
+          {{ t('projects.graph') }}
+        </UiButton>
+        <UiButton
+          variant="quiet"
+          size="sm"
+          class="gap-1.5"
+          data-testid="project-card-scan"
+          :disabled="scanning || project.path.trim() === ''"
+          @press="emit('scan')"
+        >
+          <svg
+            :class="['size-3.5 shrink-0', scanning && 'animate-spin']"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="8" cy="8" r="5.5" />
+            <path d="M8 8 11.5 5.5" />
+            <circle cx="8" cy="8" r="1.2" fill="currentColor" />
+          </svg>
+          {{ scanning ? t('projects.scanningGraph') : t('projects.scanGraph') }}
+        </UiButton>
+      </div>
+
+      <UiButton variant="primary" size="sm" data-testid="project-card-open" @press="emit('open')">
         {{ PROJECTS_COPY.open }}
       </UiButton>
-    </div>
+    </footer>
   </article>
 </template>

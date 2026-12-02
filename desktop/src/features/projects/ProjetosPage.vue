@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UiButton from '../../ui/UiButton.vue'
 import UiChip from '../../ui/UiChip.vue'
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
@@ -12,7 +14,7 @@ import { useConsole } from '../console/useConsole'
 import ProjectCard from './ProjectCard.vue'
 import ProjectEditForm from './ProjectEditForm.vue'
 import ContextGraphModal from '../memory/ContextGraphModal.vue'
-import { scanProjectGraph } from '../memory/learningApi'
+import { useGraphScan } from '../memory/useGraphScan'
 import { PROJECTS_COPY } from './projetosCopy'
 import {
   isProjectError,
@@ -23,20 +25,39 @@ import {
 import { useProjects } from './useProjects'
 
 const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto ${PAGE_INSET_CLASSES}`
-const GRID_CLASSES = 'grid grid-cols-[repeat(auto-fill,minmax(min(440px,100%),1fr))] gap-4.5'
+const GRID_CLASSES = 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'
 
 const { t } = useI18n()
 const navigation = useNavigation()
 const projectsStore = useProjects()
 const feed = useFeed()
 const consoleStore = useConsole()
+const graphScan = useGraphScan()
+
 const failure = ref<string | null>(null)
-const scanNotice = ref<string | null>(null)
+const query = ref('')
 const editingId = ref<number | null>(null)
 const graphProjectId = ref<number | null>(null)
-const scanningProjectId = ref<number | null>(null)
+const confirmScanProject = ref<Project | null>(null)
+
 const editing = computed(() => projectsStore.projects.find((project) => project.id === editingId.value) ?? null)
 const graphProject = computed(() => projectsStore.projects.find((project) => project.id === graphProjectId.value) ?? null)
+
+const filteredProjects = computed(() => {
+  const term = query.value.trim().toLowerCase()
+  const sorted = [...projectsStore.projects].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
+    if (a.selected !== b.selected) return a.selected ? -1 : 1
+    return 0
+  })
+  if (!term) return sorted
+  return sorted.filter(
+    (p) =>
+      p.name.toLowerCase().includes(term) ||
+      p.path.toLowerCase().includes(term) ||
+      (p.originRepo?.toLowerCase().includes(term) ?? false),
+  )
+})
 
 function describe(cause: unknown): string {
   if (isProjectError(cause)) return cause.message
@@ -80,24 +101,16 @@ async function togglePin(project: Project) {
   }
 }
 
-async function scanProject(project: Project) {
-  if (scanningProjectId.value !== null) return
-  scanningProjectId.value = project.id
-  failure.value = null
-  scanNotice.value = null
-  try {
-    const outcome = await scanProjectGraph(project.id)
-    scanNotice.value = t('projects.graphScanned', {
-      name: project.name,
-      agent: outcome.agent,
-      memories: outcome.createdMemories,
-      files: outcome.linkedFiles,
-    })
-  } catch (cause) {
-    failure.value = describe(cause)
-  } finally {
-    scanningProjectId.value = null
-  }
+function requestScan(project: Project) {
+  if (graphScan.scanningProjectId !== null) return
+  confirmScanProject.value = project
+}
+
+async function confirmAndStartScan() {
+  const project = confirmScanProject.value
+  if (!project) return
+  confirmScanProject.value = null
+  await graphScan.startScan(project)
 }
 
 onMounted(async () => {
@@ -117,24 +130,76 @@ onMounted(async () => {
       </template>
     </UiPageHeader>
 
+    <div
+      v-if="projectsStore.projects.length > 0"
+      class="flex flex-wrap items-center justify-between gap-3"
+    >
+      <div class="relative min-w-56 flex-1 max-w-md">
+        <input
+          v-model="query"
+          type="search"
+          placeholder="Buscar por nome, caminho ou repositório..."
+          aria-label="Buscar projetos"
+          class="w-full rounded-md border border-line bg-surface px-3 py-1.5 text-caption text-ink placeholder:text-faint focus:border-ink/40 focus:outline-none"
+        />
+      </div>
+      <span class="text-caption text-muted">
+        {{ filteredProjects.length }} {{ filteredProjects.length === 1 ? 'projeto' : 'projetos' }}
+      </span>
+    </div>
+
     <UiNotice v-if="failure" :text="failure" @close="failure = null" />
-    <UiNotice v-if="scanNotice" :text="scanNotice" @close="scanNotice = null" />
 
     <UiEmpty v-if="projectsStore.loaded && projectsStore.projects.length === 0" :title="t('projects.noProjectsText')" />
+    <UiEmpty v-else-if="projectsStore.loaded && filteredProjects.length === 0" title="Nenhum projeto encontrado para essa busca." />
 
     <div :class="GRID_CLASSES">
       <ProjectCard
-        v-for="project in projectsStore.projects"
+        v-for="project in filteredProjects"
         :key="project.id"
         :project="project"
-        :scanning="scanningProjectId === project.id"
+        :scanning="graphScan.scanningProjectId === project.id"
         @open="open(project)"
         @edit="editingId = project.id"
         @pin="togglePin(project)"
         @graph="graphProjectId = project.id"
-        @scan="scanProject(project)"
+        @scan="requestScan(project)"
       />
     </div>
+
+    <Teleport to="body">
+      <div
+        v-if="confirmScanProject"
+        class="fixed inset-0 z-60 flex items-center justify-center bg-paper/75 p-4 backdrop-blur-[1px]"
+        data-testid="project-scan-confirm"
+        @mousedown.self="confirmScanProject = null"
+        @keydown.esc.window="confirmScanProject = null"
+      >
+        <div role="dialog" aria-modal="true" class="flex w-full max-w-md flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-paper">
+          <div class="flex items-start justify-between gap-2">
+            <h2 class="text-control font-bold text-ink">Mapear grafo de memória</h2>
+            <UiCloseButton @press="confirmScanProject = null" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <p class="text-caption leading-relaxed text-muted">
+              O agente fará uma varredura somente leitura em <strong>{{ confirmScanProject.name }}</strong> para identificar módulos, fluxos e convenções e preencher o grafo de memória.
+            </p>
+            <p class="text-caption text-muted">
+              Você será redirecionado para o canal geral para acompanhar o andamento.
+            </p>
+          </div>
+          <div class="flex justify-end gap-2">
+            <UiButton variant="quiet" size="sm" @press="confirmScanProject = null">
+              Cancelar
+            </UiButton>
+            <UiButton variant="primary" size="sm" data-testid="project-scan-confirm-start" @press="confirmAndStartScan">
+              Iniciar mapeamento
+            </UiButton>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
     <ContextGraphModal
       :open="graphProject !== null"
       :project-id="graphProject?.id ?? null"

@@ -31,6 +31,7 @@ import { GENERAL_CHANNEL_NAME, LOGS_CHANNEL_NAME, TRIAGE_CHANNEL_NAME } from '..
 import { useBacklog } from '../backlog/useBacklog'
 import VokiaMascot from '../brand/VokiaMascot.vue'
 import { useProjects } from '../projects/useProjects'
+import { useGraphScan } from '../memory/useGraphScan'
 import UiButton from '../../ui/UiButton.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import { HAND_MARK_CLASSES, INK_FOCUS_CLASSES, handReveal } from '../../ui/handDrawn'
@@ -191,6 +192,7 @@ const screenRole = computed(() => {
 })
 
 const projectsStore = useProjects()
+const graphScan = useGraphScan()
 const scopedPendingAgents = computed<AgentProfile[]>(() => {
   if (feed.screen.kind === 'copy') {
     const { copyId, baseAgent } = feed.screen
@@ -489,6 +491,29 @@ watch(
         </div>
       </div>
     </header>
+    <div
+      v-if="graphScan.scanningProjectId !== null && graphScan.scanningProjectId === projectsStore.selected?.id"
+      class="z-20 flex shrink-0 items-center gap-2.5 border-b border-line bg-surface-2 px-4 py-2 text-caption text-ink"
+      role="status"
+      data-testid="graph-scan-banner"
+    >
+      <span class="size-2 shrink-0 animate-pulse rounded-full bg-accent" aria-hidden="true" />
+      <span class="min-w-0 flex-1 truncate">
+        Mapeando grafo de memória de <strong>{{ graphScan.scanningProjectName }}</strong> — varredura somente leitura em andamento...
+      </span>
+    </div>
+    <div
+      v-else-if="graphScan.lastResult && graphScan.lastResult.projectId === projectsStore.selected?.id"
+      class="z-20 flex shrink-0 items-center justify-between gap-2.5 border-b border-line bg-surface-2 px-4 py-2 text-caption text-ink"
+      role="status"
+      data-testid="graph-scan-done"
+    >
+      <span class="min-w-0 flex-1 truncate">{{ graphScan.lastResult.text }}</span>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <UiButton variant="quiet" size="sm" @press="navigation.goTo('memoria')">Ver memória</UiButton>
+        <UiButton variant="quiet" size="sm" @press="graphScan.clearFeedback()">Fechar</UiButton>
+      </div>
+    </div>
     <div
       v-if="!filaAberta && activeAgentId && activeAgentChildren.length > 0 && activeAgentPresence"
       class="z-20 flex shrink-0 flex-col gap-1 border-b border-line bg-surface px-4 py-2"
