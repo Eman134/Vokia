@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import UiButton from '../../ui/UiButton.vue'
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiSegmented from '../../ui/UiSegmented.vue'
 import UiSelect from '../../ui/UiSelect.vue'
 import UiSwitch from '../../ui/UiSwitch.vue'
 import { EVENT_OPTIONS, VIEW_COPY } from './orchestrationLabels'
 import { GATEWAY_KIND_VALUES, type GatewayKind, type WhenEvent } from './orchestrationTypes'
+
+const ICON_BTN_CLASSES =
+  'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink motion-reduce:transition-none'
 
 export interface GatewayExit {
   key: string
@@ -29,12 +32,24 @@ const KIND_OPTIONS = GATEWAY_KIND_VALUES.map((value) => ({
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-4 rounded-md border border-line bg-surface p-4.5">
-    <header class="flex items-center justify-between gap-3">
-      <h3 class="truncate text-control font-bold text-ink">{{ kind === 'paralelo' ? VIEW_COPY.gatewayParallel : VIEW_COPY.gatewayExclusive }}</h3>
+  <section class="flex min-w-0 flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-paper">
+    <header class="flex items-center justify-between gap-3 border-b border-line/60 pb-3">
+      <h3 class="truncate text-control font-bold text-ink">
+        {{ kind === 'paralelo' ? VIEW_COPY.gatewayParallel : VIEW_COPY.gatewayExclusive }}
+      </h3>
       <div class="flex shrink-0 items-center gap-1">
-        <UiButton variant="quiet" size="sm" @press="emit('remove')">{{ VIEW_COPY.removeGateway }}</UiButton>
-        <UiButton variant="quiet" size="sm" @press="emit('close')">{{ VIEW_COPY.close }}</UiButton>
+        <button
+          type="button"
+          :class="ICON_BTN_CLASSES"
+          :aria-label="VIEW_COPY.removeGateway"
+          :title="VIEW_COPY.removeGateway"
+          @click="emit('remove')"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+          </svg>
+        </button>
+        <UiCloseButton @press="emit('close')" />
       </div>
     </header>
 
@@ -48,10 +63,14 @@ const KIND_OPTIONS = GATEWAY_KIND_VALUES.map((value) => ({
       />
     </div>
 
-    <div v-if="kind === 'exclusivo'" class="flex flex-col gap-2">
+    <div v-if="kind === 'exclusivo'" class="flex flex-col gap-2.5">
       <span class="text-label font-medium text-muted">{{ VIEW_COPY.gatewayExits }}</span>
       <p v-if="exits.length === 0" class="text-small text-muted">{{ VIEW_COPY.gatewayNoExits }}</p>
-      <div v-for="exit in exits" :key="exit.key" class="flex flex-col gap-1.5 rounded-md border border-line p-2.5">
+      <div
+        v-for="exit in exits"
+        :key="exit.key"
+        class="flex flex-col gap-2.5 rounded-lg border border-line/80 bg-paper/40 p-3"
+      >
         <span class="truncate text-control font-semibold text-ink">{{ exit.label }}</span>
         <div class="flex items-center justify-between gap-2">
           <span class="text-small text-muted">{{ VIEW_COPY.exitEvent }}</span>
@@ -62,7 +81,7 @@ const KIND_OPTIONS = GATEWAY_KIND_VALUES.map((value) => ({
             @update:model-value="emit('setEvent', exit.key, $event as WhenEvent)"
           />
         </div>
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center justify-between gap-2 border-t border-line/50 pt-2">
           <span class="text-small text-muted">{{ VIEW_COPY.exitDefault }}</span>
           <UiSwitch :model-value="exit.isDefault" :label="VIEW_COPY.exitDefault" @update:model-value="emit('setDefault', exit.key)" />
         </div>

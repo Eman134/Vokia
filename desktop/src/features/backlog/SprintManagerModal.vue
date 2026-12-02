@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
+import UiDeleteButton from '../../ui/UiDeleteButton.vue'
+import UiEditButton from '../../ui/UiEditButton.vue'
 import UiBadge from '../../ui/UiBadge.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import type { Sprint, SprintStatus } from './backlogTypes'
@@ -332,15 +334,11 @@ onBeforeUnmount(restoreFocus)
                   >
                     Ativar
                   </button>
-                  <button
+                  <UiEditButton
                     v-if="sprint.status !== 'encerrada'"
-                    type="button"
                     :disabled="busy"
-                    :class="ACTION_BUTTON_CLASSES"
-                    @click="openEditForm(sprint)"
-                  >
-                    Editar
-                  </button>
+                    @press="openEditForm(sprint)"
+                  />
                   <button
                     v-if="sprint.status === 'ativa'"
                     type="button"
@@ -351,16 +349,11 @@ onBeforeUnmount(restoreFocus)
                   >
                     Encerrar
                   </button>
-                  <button
-                    type="button"
+                  <UiDeleteButton
                     :disabled="busy"
-                    class="text-danger"
-                    :class="ACTION_BUTTON_CLASSES"
                     data-testid="sprint-delete-btn"
-                    @click="deletingId = sprint.id; closingId = null"
-                  >
-                    Excluir
-                  </button>
+                    @press="deletingId = sprint.id; closingId = null"
+                  />
                 </div>
               </div>
 

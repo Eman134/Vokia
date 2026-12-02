@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onUnmounted, ref, watch } from 'vue'
 import UiButton from '../../../ui/UiButton.vue'
+import UiCloseButton from '../../../ui/UiCloseButton.vue'
 
 const props = defineProps<{
   open: boolean
@@ -63,14 +64,7 @@ function onTextareaKeydown(event: KeyboardEvent): void {
       >
         <header class="flex items-center justify-between gap-2">
           <h2 class="text-control font-semibold text-ink">Editar prompt</h2>
-          <button
-            type="button"
-            class="grid size-7 cursor-pointer place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink"
-            aria-label="Fechar editor"
-            @click="emit('close')"
-          >
-            ×
-          </button>
+          <UiCloseButton @press="emit('close')" />
         </header>
 
         <textarea

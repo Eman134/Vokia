@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useNavigation } from '../../shell/useNavigation'
 import UiButton from '../../ui/UiButton.vue'
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiField from '../../ui/UiField.vue'
 import UiNotice from '../../ui/UiNotice.vue'
@@ -524,14 +525,7 @@ async function removeSelected(): Promise<void> {
             >
               <header class="flex items-center justify-between gap-2">
                 <h2 class="text-control font-semibold text-ink">Avançado · {{ selected.name }}</h2>
-                <button
-                  type="button"
-                  class="grid size-7 cursor-pointer place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink"
-                  aria-label="Fechar"
-                  @click="showAdvanced = false"
-                >
-                  ×
-                </button>
+                <UiCloseButton @press="showAdvanced = false" />
               </header>
           <!-- Cérebro -->
           <section class="flex flex-col gap-1.5">

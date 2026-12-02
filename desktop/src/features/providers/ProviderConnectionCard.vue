@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import UiButton from '../../ui/UiButton.vue'
+import UiDeleteButton from '../../ui/UiDeleteButton.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import UiSwitch from '../../ui/UiSwitch.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -587,7 +588,13 @@ async function removeEnvVar(key: string): Promise<void> {
             </span>
             <span v-else class="truncate font-mono text-muted">{{ item.value }}</span>
           </div>
-          <UiButton variant="quiet" size="sm" @press="removeEnvVar(item.key)">Remover</UiButton>
+          <UiDeleteButton
+            label="Remover"
+            confirm-title="Remover variável"
+            :confirm-message="`Remover a variável ${item.key}?`"
+            confirm-label="Remover"
+            @press="removeEnvVar(item.key)"
+          />
         </li>
       </ul>
       <p v-else class="text-small text-muted">Nenhuma variável configurada.</p>

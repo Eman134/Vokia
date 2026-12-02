@@ -56,6 +56,11 @@ function isInvalidModelError(msg: string): boolean {
   const lower = msg.toLowerCase()
   return lower.includes('invalid model selection') || lower.includes('is not recognized as a known model')
 }
+
+function invalidModelAgentId(msg: string): string | undefined {
+  const match = /\[agent:([^\]]+)\]/i.exec(msg)
+  return match?.[1]?.trim() || undefined
+}
 const overrides = useTemporaryOverrides()
 const userProfile = useUserProfile()
 const backlog = useBacklog()
@@ -642,6 +647,53 @@ const graphModalMeta = computed(() => {
     </div>
   </div>
   <div
+    v-else-if="entry.type === 'error' && isInvalidModelError(entry.message)"
+    class="flex flex-col gap-2.5 rounded-lg border border-warn/40 bg-surface p-3.5 text-caption text-ink shadow-paper"
+    data-testid="invalid-model-decision"
+  >
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="rounded-sm bg-warn-soft px-1.5 py-0.5 text-tiny font-semibold text-warn-text">
+        {{ $t('invalidModel.decisionBadge', 'Decisão') }}
+      </span>
+      <p class="font-semibold text-ink">
+        {{
+          invalidModelAgentId(entry.message)
+            ? `Modelo inválido para ${roster.nameOf(invalidModelAgentId(entry.message)!)}`
+            : $t('invalidModel.bannerTitle', 'O modelo selecionado é inválido para este provedor.')
+        }}
+      </p>
+    </div>
+    <p class="text-caption text-muted">
+      {{ $t('invalidModel.decisionHint', 'O modelo configurado não foi aceito pelo provedor. Selecione o próximo modelo válido para corrigir e abrir a página do agente.') }}
+    </p>
+    <details class="text-tiny text-muted">
+      <summary class="cursor-pointer select-none hover:text-ink">Ver detalhe técnico</summary>
+      <p class="mt-1 whitespace-pre-wrap font-mono opacity-85">{{ entry.message }}</p>
+    </details>
+    <div class="flex flex-wrap gap-2">
+      <button
+        type="button"
+        class="cursor-pointer rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-bg hover:opacity-90"
+        @click="invalidModelModalOpen = true"
+      >
+        {{ $t('invalidModel.fixAndOpenAgent', 'Corrigir para próximo modelo válido') }}
+      </button>
+      <button
+        type="button"
+        class="cursor-pointer rounded-md border border-line bg-paper px-3 py-1.5 text-xs text-ink hover:bg-surface-2"
+        @click="navigation.goTo('agentes')"
+      >
+        {{ $t('invalidModel.openAgentPage', 'Abrir página do agente') }}
+      </button>
+    </div>
+    <InvalidModelModal
+      :open="invalidModelModalOpen"
+      :error-message="entry.message"
+      :agent-id="invalidModelAgentId(entry.message)"
+      @close="invalidModelModalOpen = false"
+    />
+  </div>
+  <div
     v-else-if="entry.type === 'error'"
     class="flex flex-col gap-2 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-caption text-danger"
     data-testid="log-error-entry"
@@ -649,34 +701,9 @@ const graphModalMeta = computed(() => {
     <div class="flex items-start gap-2">
       <UiIcon class="mt-0.5 shrink-0" :path="ERROR_ICON_PATH" :size="ICON_SIZE" />
       <div class="min-w-0 flex-1 wrap-break-word">
-        <p v-if="isInvalidModelError(entry.message)" class="font-semibold">
-          {{ $t('invalidModel.bannerTitle', 'O modelo selecionado é inválido para este provedor.') }}
-        </p>
         <p class="opacity-90">{{ entry.message }}</p>
       </div>
     </div>
-    <div v-if="isInvalidModelError(entry.message)" class="flex flex-wrap gap-2 pl-6">
-      <button
-        type="button"
-        class="cursor-pointer rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
-        @click="invalidModelModalOpen = true"
-      >
-        {{ $t('invalidModel.configureAgent', 'Configurar agente') }}
-      </button>
-      <button
-        type="button"
-        class="cursor-pointer rounded-md border border-line bg-paper px-2.5 py-1 text-xs text-ink hover:bg-surface-2"
-        @click="navigation.goTo('agentes')"
-      >
-        {{ $t('invalidModel.delegateOther', 'Delegar a outro agente') }}
-      </button>
-    </div>
-    <InvalidModelModal
-      v-if="isInvalidModelError(entry.message)"
-      :open="invalidModelModalOpen"
-      :error-message="entry.message"
-      @close="invalidModelModalOpen = false"
-    />
   </div>
   <UsageLimitFailedNotice v-else-if="entry.type === 'usage-limit-failed'" :entry="entry" />
   <p v-else-if="entry.type === 'notice'" class="text-caption text-muted">{{ entry.text }}</p>

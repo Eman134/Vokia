@@ -5,6 +5,7 @@ export const RESTART_LABEL = 'Reiniciar'
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 import VokiaMascot from '../brand/VokiaMascot.vue'
 import MarkdownText from '../team/MarkdownText.vue'
 import { useUpdater } from './useUpdater'
@@ -46,8 +47,9 @@ const installLabel = computed<string>(() => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="update-prompt-title"
-      class="w-130 max-w-full rounded-md border border-line bg-surface p-6 shadow-paper"
+      class="relative w-130 max-w-full rounded-md border border-line bg-surface p-6 shadow-paper"
     >
+      <UiCloseButton v-if="!updater.busy" class="absolute right-3 top-3 z-10" @press="updater.dismissUpdate()" />
       <template v-if="updater.status === 'ready'">
         <div class="flex flex-col items-center gap-3 text-center">
           <VokiaMascot look="atualizacao-pronta" />

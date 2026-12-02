@@ -1203,6 +1203,13 @@ pub async fn run_memory_review_for_project(
         Ok(reply) => reply,
         Err(err) => {
             eprintln!("[memory_review] execução discreta falhou: {err}");
+            let agent_tag = agent.map(|a| format!(" [agent:{a}]")).unwrap_or_default();
+            let _ = crate::orchestrator::emit::emit(
+                app,
+                crate::events::VokiaEvent::Error {
+                    message: format!("[memory_review]{agent_tag} {err}"),
+                },
+            );
             return Ok(ReviewOutcome::skipped("failed"));
         }
     };

@@ -2,6 +2,8 @@
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
+import UiDeleteButton from '../../ui/UiDeleteButton.vue'
+import UiEditButton from '../../ui/UiEditButton.vue'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiCombobox from '../../ui/UiCombobox.vue'
 import UiCommandBlock from '../../ui/UiCommandBlock.vue'
@@ -540,15 +542,12 @@ async function saveAddWithoutTest(): Promise<void> {
               >
                 {{ testingId === provider.id ? 'Testando...' : 'Testar' }}
               </UiButton>
-              <UiButton variant="quiet" size="sm" @press="openEditModal(provider)">Editar</UiButton>
-              <UiButton
+              <UiEditButton @press="openEditModal(provider)" />
+              <UiDeleteButton
                 v-if="!provider.builtinSeed && provider.id !== 'claude'"
-                variant="danger"
-                size="sm"
+                label="Remover"
                 @press="openRemoveModal(provider)"
-              >
-                Remover
-              </UiButton>
+              />
             </div>
           </div>
 

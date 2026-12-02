@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
+import UiDeleteButton from '../../ui/UiDeleteButton.vue'
+import UiEditButton from '../../ui/UiEditButton.vue'
 import UiSelect from '../../ui/UiSelect.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import UiSwitch from '../../ui/UiSwitch.vue'
@@ -503,16 +505,17 @@ async function saveConfig(): Promise<void> {
                 >
                   ↓
                 </UiButton>
-                <UiButton
-                  variant="quiet"
-                  size="sm"
+                <UiEditButton
+                  :label="expandedIndex === index ? 'Fechar edição' : 'Editar'"
                   @press="expandedIndex = expandedIndex === index ? null : index"
-                >
-                  {{ expandedIndex === index ? 'Fechar' : 'Editar' }}
-                </UiButton>
-                <UiButton variant="danger" size="sm" @press="removeStep(index)">
-                  Remover
-                </UiButton>
+                />
+                <UiDeleteButton
+                  label="Remover"
+                  confirm-title="Remover fallback"
+                  :confirm-message="`Remover ${item.cli} da ordem de fallback?`"
+                  confirm-label="Remover"
+                  @press="removeStep(index)"
+                />
               </div>
             </div>
 

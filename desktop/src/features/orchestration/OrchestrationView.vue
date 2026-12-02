@@ -653,7 +653,7 @@ onUnmounted(() => {
       />
     </div>
 
-    <PanelOverlay v-if="lineEditors.length > 0" @close="clearSelection()">
+    <PanelOverlay v-if="lineEditors.length > 0" hide-close @close="clearSelection()">
       <FlowLinePanel
         :title="VIEW_COPY.lineTitle"
         :lines="lineEditors"
@@ -664,7 +664,7 @@ onUnmounted(() => {
         @remove="removeLineByKey"
       />
     </PanelOverlay>
-    <PanelOverlay v-else-if="editingEnd" @close="clearSelection()">
+    <PanelOverlay v-else-if="editingEnd" hide-close @close="clearSelection()">
       <FlowLinePanel
         :title="VIEW_COPY.endTitle"
         :lines="endEditors"
@@ -687,7 +687,7 @@ onUnmounted(() => {
         @remove="removeFromFlow(selectedNode)"
       />
     </PanelOverlay>
-    <PanelOverlay v-else-if="selectedGateway" @close="clearSelection()">
+    <PanelOverlay v-else-if="selectedGateway" hide-close @close="clearSelection()">
       <FlowGatewayPanel
         :key="selectedGateway.id"
         :kind="selectedGateway.kind"
