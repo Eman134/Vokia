@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import UiButton from '../../ui/UiButton.vue'
 import UiSketchBox from '../../ui/UiSketchBox.vue'
@@ -20,15 +21,15 @@ type StepId = 'boas-vindas' | 'nome' | 'foto' | 'provedores' | 'pronto'
 interface OnboardingStep {
   id: StepId
   view: Component
-  forwardLabel: string
+  forwardLabelKey: string
 }
 
 const STEPS: readonly OnboardingStep[] = [
-  { id: 'boas-vindas', view: BoasVindasStep, forwardLabel: 'Começar' },
-  { id: 'nome', view: NomeStep, forwardLabel: 'Continuar' },
-  { id: 'foto', view: FotoStep, forwardLabel: 'Continuar' },
-  { id: 'provedores', view: ProvedoresStep, forwardLabel: 'Continuar' },
-  { id: 'pronto', view: ProntoStep, forwardLabel: 'Abrir projetos' },
+  { id: 'boas-vindas', view: BoasVindasStep, forwardLabelKey: 'onboarding.steps.start' },
+  { id: 'nome', view: NomeStep, forwardLabelKey: 'onboarding.steps.continue' },
+  { id: 'foto', view: FotoStep, forwardLabelKey: 'onboarding.steps.continue' },
+  { id: 'provedores', view: ProvedoresStep, forwardLabelKey: 'onboarding.steps.continue' },
+  { id: 'pronto', view: ProntoStep, forwardLabelKey: 'onboarding.steps.openProjects' },
 ]
 // Último passo de perfil: é onde nome e foto são salvos juntos.
 const SAVE_STEP_ID: StepId = 'foto'
@@ -43,6 +44,7 @@ const MARK_LOGO_SIZE = 20
 const ARROW_SIZE = 14
 const ARROW_PATH = 'M3 8h9M8.5 4.5 12 8l-3.5 3.5'
 
+const { t } = useI18n()
 const navigation = useNavigation()
 const profile = useUserProfile()
 const profileDraft = useProfileDraft()
@@ -107,9 +109,9 @@ async function forward(): Promise<void> {
       <UiStepDots :total="STEPS.length" :current="index" />
       <component :is="current.view" />
       <footer class="flex w-full items-center gap-2" :class="isFirst ? 'justify-center' : 'justify-between'">
-        <UiButton v-if="!isFirst" variant="quiet" size="lg" @press="back">Voltar</UiButton>
+        <UiButton v-if="!isFirst" variant="quiet" size="lg" @press="back">{{ t('common.back') }}</UiButton>
         <UiButton variant="primary" size="lg" :disabled="forwardDisabled" @press="forward">
-          {{ current.forwardLabel }}
+          {{ t(current.forwardLabelKey) }}
           <svg
             :width="ARROW_SIZE"
             :height="ARROW_SIZE"

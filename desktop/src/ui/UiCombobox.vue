@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { INK_FOCUS_CLASSES } from './handDrawn'
+const { t } = useI18n()
 const props = withDefaults(
   defineProps<{
     modelValue: string
@@ -17,11 +19,12 @@ const props = withDefaults(
     placeholder: undefined,
     disabled: false,
     loading: false,
-    refreshLabel: 'Atualizar',
+    refreshLabel: undefined,
     showRefresh: false,
     id: undefined,
   },
 )
+const resolvedRefreshLabel = computed(() => props.refreshLabel ?? t('ui.refresh'))
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -201,7 +204,7 @@ const REFRESH_CLASSES =
         type="button"
         tabindex="-1"
         :disabled="disabled"
-        aria-label="Alternar sugestões"
+        :aria-label="t('ui.toggleSuggestions')"
         class="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted enabled:hover:text-ink disabled:cursor-default disabled:opacity-40"
         @mousedown.prevent
         @click="toggleDropdown"
@@ -228,7 +231,7 @@ const REFRESH_CLASSES =
         class="absolute right-0 left-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-md border border-line bg-surface py-1 shadow-paper"
       >
         <li v-if="loading && filteredOptions.length === 0" class="px-3 py-1.5 text-caption text-muted">
-          Carregando...
+          {{ t('common.loading') }}
         </li>
         <li
           v-for="(option, index) in filteredOptions"
@@ -257,7 +260,7 @@ const REFRESH_CLASSES =
       v-if="showRefresh"
       type="button"
       :disabled="disabled || loading"
-      :aria-label="refreshLabel"
+      :aria-label="resolvedRefreshLabel"
       :class="REFRESH_CLASSES"
       @click="onRefresh"
     >
@@ -275,7 +278,7 @@ const REFRESH_CLASSES =
         <path d="M21 12a9 9 0 1 1-2.64-6.36" />
         <path d="M21 3v6h-6" />
       </svg>
-      <span>{{ refreshLabel }}</span>
+      <span>{{ resolvedRefreshLabel }}</span>
     </button>
   </div>
 </template>

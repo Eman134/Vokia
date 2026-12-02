@@ -5,16 +5,14 @@ export interface SearchPickerOption {
   disabled?: boolean
   keywords?: string
 }
-
-const DEFAULT_EMPTY_TEXT = 'Nenhum item disponível.'
-const DEFAULT_PLACEHOLDER = 'Selecionar'
-const DEFAULT_SEARCH_PLACEHOLDER = 'Buscar…'
-const DEFAULT_SEARCH_LABEL = 'Filtrar opções'
 </script>
 
 <script setup lang="ts" generic="T extends SearchPickerOption">
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from './handDrawn'
+
+const { t } = useI18n()
 
 const POPOVER_GAP = 6
 const VIEWPORT_MARGIN = 12
@@ -54,10 +52,10 @@ const props = withDefaults(
     testId?: string
   }>(),
   {
-    placeholder: DEFAULT_PLACEHOLDER,
-    searchPlaceholder: DEFAULT_SEARCH_PLACEHOLDER,
-    searchLabel: DEFAULT_SEARCH_LABEL,
-    emptyText: DEFAULT_EMPTY_TEXT,
+    placeholder: undefined,
+    searchPlaceholder: undefined,
+    searchLabel: undefined,
+    emptyText: undefined,
     emptyQueryText: undefined,
     disabled: false,
     externalFilter: false,
@@ -72,6 +70,11 @@ const props = withDefaults(
     testId: undefined,
   },
 )
+
+const resolvedPlaceholder = computed(() => props.placeholder ?? t('ui.selectPlaceholder'))
+const resolvedSearchPlaceholder = computed(() => props.searchPlaceholder ?? t('ui.searchPlaceholder'))
+const resolvedSearchLabel = computed(() => props.searchLabel ?? t('ui.filterOptions'))
+const resolvedEmptyText = computed(() => props.emptyText ?? t('ui.emptyItems'))
 
 const model = defineModel<string | null>({ default: null })
 const open = defineModel<boolean>('open', { default: false })
@@ -126,7 +129,7 @@ const emptyMessage = computed(() => {
   if (trimmed !== '') {
     return props.emptyQueryText ? props.emptyQueryText(trimmed) : `Nenhum resultado para «${trimmed}»`
   }
-  return props.emptyText
+  return resolvedEmptyText.value
 })
 
 const absolutePositionClasses = computed(() => {
@@ -378,7 +381,7 @@ defineExpose({
     >
       <slot name="trigger" :selected="selectedItem" :open="open" :toggle="toggle">
         <span :class="['min-w-0 truncate', selectedItem ? 'text-ink' : 'text-muted']">
-          {{ selectedItem?.label ?? placeholder }}
+          {{ selectedItem?.label ?? resolvedPlaceholder }}
         </span>
         <svg
           class="size-3.5 shrink-0 text-muted transition-transform duration-150 motion-reduce:transition-none"
@@ -434,8 +437,8 @@ defineExpose({
             :aria-expanded="open"
             :aria-controls="listboxId"
             :aria-activedescendant="activeOptionId"
-            :aria-label="searchLabel"
-            :placeholder="searchPlaceholder"
+            :aria-label="resolvedSearchLabel"
+            :placeholder="resolvedSearchPlaceholder"
             :data-testid="testId ? `${testId}-search` : undefined"
             :class="SEARCH_INPUT_CLASSES"
             @keydown="onSearchKeydown"

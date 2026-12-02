@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { t } from '../../i18n'
 
 const GET_SETTINGS_COMMAND = 'get_settings'
 const SET_SETTING_COMMAND = 'set_setting'
@@ -42,7 +43,7 @@ export interface WebSearchSettings {
 
 export interface McpSearchPreset {
   id: string
-  label: string
+  readonly label: string
   serverName: string
   command: string
   args: string[]
@@ -53,7 +54,9 @@ export interface McpSearchPreset {
 export const MCP_SEARCH_PRESETS: readonly McpSearchPreset[] = [
   {
     id: 'context7',
-    label: 'Context7 (Documentação)',
+    get label() {
+      return t('settings.webSearch.context7Label')
+    },
     serverName: 'context7',
     command: 'npx',
     args: ['-y', '@upstash/context7-mcp'],

@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import type { Agent, ConsoleEntry, VokiaConsoleLine } from '../team/events'
 import { projectAgentKey } from '../team/projectAgentKey'
 import { useProjects } from '../projects/useProjects'
@@ -44,7 +45,7 @@ export const useConsole = defineStore('console', () => {
       merge(projectAgentKey(project.id, agent), await fetchAgentConsole(project.id, agent))
     } catch (error) {
       if (projects.selected?.id === project.id) {
-        loadErrors.value[agent] = `Não foi possível carregar o console: ${String(error)}`
+        loadErrors.value[agent] = t('console.loadError', { error: String(error) })
       }
     }
   }

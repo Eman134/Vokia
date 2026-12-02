@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import UiButton from '../../ui/UiButton.vue'
 import VokiaMascot from '../brand/VokiaMascot.vue'
 import { useGuidedTour } from './useGuidedTour'
 
+const { t } = useI18n()
 const tour = useGuidedTour()
 const navigation = useNavigation()
 </script>
@@ -21,10 +23,10 @@ const navigation = useNavigation()
         <div class="min-w-0">
           <p class="text-[11px] font-medium uppercase tracking-wide text-muted">
             <template v-if="tour.isGuidedSequence">
-              Etapa {{ tour.currentStepNumber }} de {{ tour.totalSteps }}
+              {{ t('onboarding.tour.stepOf', { current: tour.currentStepNumber, total: tour.totalSteps }) }}
             </template>
             <template v-else>
-              Primeira vez aqui
+              {{ t('onboarding.tour.firstTimeHere') }}
             </template>
           </p>
           <h3 class="truncate text-control font-semibold text-ink">{{ tour.currentStep.title }}</h3>
@@ -35,7 +37,7 @@ const navigation = useNavigation()
         class="shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-caption text-muted transition-colors hover:bg-hover hover:text-ink"
         @click="tour.skipAll()"
       >
-        Pular onboarding
+        {{ t('onboarding.tour.skipOnboarding') }}
       </button>
     </header>
 
@@ -48,7 +50,7 @@ const navigation = useNavigation()
       class="flex flex-col gap-2 rounded-md border border-line bg-paper/80 p-2.5"
     >
       <span class="text-[11px] font-medium uppercase tracking-wide text-muted">
-        Prompt pronto
+        {{ t('onboarding.tour.presetPrompt') }}
       </span>
       <p class="text-caption leading-relaxed text-ink">
         {{ tour.presetPrompt }}
@@ -60,7 +62,7 @@ const navigation = useNavigation()
           :disabled="tour.testStatus === 'running'"
           @press="tour.runTestPrompt()"
         >
-          {{ tour.testStatus === 'running' ? 'Executando...' : 'Executar' }}
+          {{ tour.testStatus === 'running' ? t('onboarding.tour.running') : t('onboarding.tour.run') }}
         </UiButton>
         <button
           v-if="tour.testStatus === 'done'"
@@ -68,11 +70,11 @@ const navigation = useNavigation()
           class="cursor-pointer text-caption font-medium text-ink underline underline-offset-2"
           @click="navigation.goTo('conversas')"
         >
-          Abrir conversa
+          {{ t('onboarding.tour.openConversation') }}
         </button>
       </div>
       <p v-if="tour.testStatus === 'running'" class="text-caption text-muted">
-        Aguardando resposta do orquestrador...
+        {{ t('onboarding.tour.waitingOrchestrator') }}
       </p>
       <div
         v-else-if="tour.testStatus === 'done' && tour.testResultText"
@@ -101,7 +103,7 @@ const navigation = useNavigation()
 
     <footer class="flex items-center justify-between gap-2 pt-0.5">
       <UiButton variant="quiet" size="sm" @press="tour.skipCurrent()">
-        Pular esta
+        {{ t('onboarding.tour.skipThis') }}
       </UiButton>
       <div class="flex items-center gap-1.5">
         <UiButton
@@ -110,7 +112,7 @@ const navigation = useNavigation()
           size="sm"
           @press="tour.prevStep()"
         >
-          Voltar
+          {{ t('common.back') }}
         </UiButton>
         <UiButton
           v-if="!tour.isGuidedSequence"
@@ -118,14 +120,14 @@ const navigation = useNavigation()
           size="sm"
           @press="tour.startTour()"
         >
-          Tour guiado
+          {{ t('onboarding.tour.guidedTour') }}
         </UiButton>
         <UiButton variant="primary" size="sm" @press="tour.nextStep()">
           <template v-if="tour.isGuidedSequence">
-            {{ tour.currentStepNumber >= tour.totalSteps ? 'Concluir' : 'Próximo' }}
+            {{ tour.currentStepNumber >= tour.totalSteps ? t('onboarding.tour.finish') : t('common.next') }}
           </template>
           <template v-else>
-            Entendi
+            {{ t('onboarding.tour.gotIt') }}
           </template>
         </UiButton>
       </div>

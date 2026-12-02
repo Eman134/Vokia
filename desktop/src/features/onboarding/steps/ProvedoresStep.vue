@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../../ui/UiButton.vue'
 import UiNotice from '../../../ui/UiNotice.vue'
 import UiSegmented from '../../../ui/UiSegmented.vue'
@@ -10,11 +11,13 @@ import type { ModelTier } from '../../team/teamApi'
 import { useOnboardingLlm } from '../useOnboardingLlm'
 import StepHeading from './StepHeading.vue'
 
-const EFFORT_OPTIONS: readonly { label: string; value: ModelTier }[] = [
-  { label: 'Básico', value: 'basic' },
-  { label: 'Intermediário', value: 'intermediate' },
-  { label: 'Avançado', value: 'advanced' },
-]
+const { t } = useI18n()
+
+const EFFORT_OPTIONS = computed((): readonly { label: string; value: ModelTier }[] => [
+  { label: t('providers.tierBasic'), value: 'basic' },
+  { label: t('providers.tierIntermediate'), value: 'intermediate' },
+  { label: t('providers.tierAdvanced'), value: 'advanced' },
+])
 
 const providersStore = useProviders()
 const onboardingLlm = useOnboardingLlm()
@@ -41,15 +44,15 @@ const connectedProviders = computed(() =>
 )
 
 const providerOptions = computed(() => [
-  { label: 'Escolher depois', value: '' },
+  { label: t('onboarding.providers.chooseLater'), value: '' },
   ...providersStore.providers.map((p) => ({
-    label: `${p.label}${p.diagnosticState === 'connected' || p.connectionStatus === 'connected' ? '' : p.installed ? ' (sem login)' : ' (não instalado)'}`,
+    label: `${p.label}${p.diagnosticState === 'connected' || p.connectionStatus === 'connected' ? '' : p.installed ? t('onboarding.providers.notLoggedInSuffix') : t('onboarding.providers.notInstalledSuffix')}`,
     value: p.id,
   })),
 ])
 
 const fallbackOptions = computed(() => [
-  { label: 'Nenhum', value: '' },
+  { label: t('common.none'), value: '' },
   ...providersStore.providers
     .filter((p) => p.id !== onboardingLlm.defaultCli)
     .map((p) => ({ label: p.label, value: p.id })),
@@ -82,18 +85,18 @@ function selectProvider(id: string): void {
 <template>
   <div data-testid="onboarding-providers-step" class="flex w-full flex-col gap-6">
     <StepHeading
-      title="Conecte suas LLMs"
-      text="Escolha livremente qualquer provedor para conectar (Claude, Codex, OpenCode, Gemini ou customizado) e avance assim que quiser."
+      :title="t('onboarding.providers.title')"
+      :text="t('onboarding.providers.text')"
     />
 
     <UiNotice
       v-if="!providersStore.loading && connectedProviders.length === 0"
-      text="Nenhum provedor conectado ainda. Conecte qualquer provedor abaixo (ou ative o modo gratuito do OpenCode) ou avance para configurar depois."
+      :text="t('onboarding.providers.noneConnectedNotice')"
     />
 
     <div class="flex flex-wrap items-center justify-between gap-2">
       <span class="text-label font-medium text-muted">
-        {{ connectedProviders.length }} de {{ providersStore.providers.length }} conectados
+        {{ t('onboarding.providers.connectedCount', { connected: connectedProviders.length, total: providersStore.providers.length }) }}
       </span>
       <div class="flex flex-wrap items-center gap-2">
         <UiButton
@@ -103,7 +106,7 @@ function selectProvider(id: string): void {
           :disabled="rechecking || providersStore.loading"
           @press="recheckConnections()"
         >
-          {{ rechecking ? 'Verificando…' : 'Reverificar conexão' }}
+          {{ rechecking ? t('onboarding.providers.checking') : t('onboarding.providers.recheck') }}
         </UiButton>
         <UiButton
           data-testid="onboarding-open-setup"
@@ -111,7 +114,7 @@ function selectProvider(id: string): void {
           size="sm"
           @press="providersStore.openAddProvider()"
         >
-          + Adicionar provedor customizado
+          {{ t('onboarding.providers.addCustom') }}
         </UiButton>
       </div>
     </div>
@@ -128,35 +131,35 @@ function selectProvider(id: string): void {
     </div>
 
     <div class="flex flex-col gap-3.5 rounded-md border border-line bg-surface p-4">
-      <span class="text-control font-semibold text-ink">Preferência para o time</span>
+      <span class="text-control font-semibold text-ink">{{ t('onboarding.providers.teamPreference') }}</span>
 
       <label v-if="providerOptions.length > 0" class="flex flex-col gap-1.5">
-        <span class="text-label font-medium text-muted">Provedor preferido</span>
+        <span class="text-label font-medium text-muted">{{ t('onboarding.providers.preferredProvider') }}</span>
         <UiSelect
           v-model="onboardingLlm.defaultCli"
           data-testid="onboarding-default-provider"
           :options="providerOptions"
-          label="Provedor preferido"
+          :label="t('onboarding.providers.preferredProvider')"
         />
       </label>
 
       <div class="flex flex-col gap-1.5">
-        <span class="text-label font-medium text-muted">Nível de Esforço/Inteligência</span>
+        <span class="text-label font-medium text-muted">{{ t('onboarding.providers.effortLevel') }}</span>
         <UiSegmented
           v-model="onboardingLlm.effortLevel"
           data-testid="onboarding-effort-level"
           :options="EFFORT_OPTIONS"
-          label="Nível de Esforço/Inteligência"
+          :label="t('onboarding.providers.effortLevel')"
         />
       </div>
 
       <label v-if="providersStore.providers.length >= 2" class="flex flex-col gap-1.5">
-        <span class="text-label font-medium text-muted">Provedor Fallback</span>
+        <span class="text-label font-medium text-muted">{{ t('onboarding.providers.fallbackProvider') }}</span>
         <UiSelect
           v-model="onboardingLlm.fallbackCli"
           data-testid="onboarding-fallback-provider"
           :options="fallbackOptions"
-          label="Provedor Fallback"
+          :label="t('onboarding.providers.fallbackProvider')"
         />
       </label>
     </div>

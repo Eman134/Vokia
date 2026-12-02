@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from './UiButton.vue'
 import MarkdownText from '../features/team/MarkdownText.vue'
 import { INK_FOCUS_CLASSES } from './handDrawn'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   fact: string
@@ -30,7 +33,7 @@ const quickSummary = computed(() => {
       class="w-full cursor-pointer text-left"
       :class="INK_FOCUS_CLASSES"
       :aria-expanded="expanded"
-      :title="expanded ? 'Recolher memória' : 'Expandir memória'"
+      :title="expanded ? t('ui.collapseMemory') : t('ui.expandMemory')"
       @click="expanded = !expanded"
     >
       <MarkdownText v-if="expanded" :text="fact" class="text-caption text-ink" />
@@ -40,7 +43,7 @@ const quickSummary = computed(() => {
       <span class="min-w-0 truncate text-tiny text-muted" :title="`${author} · ${usage}`">
         {{ author }}
       </span>
-      <UiButton variant="quiet" size="sm" @press="emit('forget')">Esquecer</UiButton>
+      <UiButton variant="quiet" size="sm" @press="emit('forget')">{{ t('ui.forget') }}</UiButton>
     </footer>
   </article>
 </template>

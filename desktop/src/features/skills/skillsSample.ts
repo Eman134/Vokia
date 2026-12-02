@@ -1,24 +1,27 @@
-export const SKILLS_TITLE = 'Skills'
-export const SKILL_FROM_MEMORY_LABEL = 'criada da memória'
-export const SKILL_MATRIX_TITLE = 'Quem usa o quê'
-export const SKILL_MATRIX_SKILL_HEADER = 'Skill'
+import { t } from '../../i18n'
+
+export const SKILLS_TITLE = t('nav.skills')
+export const SKILL_FROM_MEMORY_LABEL = t('skills.fromMemoryLabel')
+export const SKILL_MATRIX_TITLE = t('skills.matrixTitle')
+export const SKILL_MATRIX_SKILL_HEADER = t('skills.matrixSkillHeader')
 
 export interface SkillSample {
   name: string
-  description: string
+  readonly description: string
   featured?: boolean
   origin?: string
   fromMemory?: boolean
   tags?: readonly string[]
-  boundTo?: string
+  readonly boundTo?: string
 }
 
 export const SKILL_SAMPLES: readonly SkillSample[] = [
   {
     name: 'Superpowers',
     origin: 'obra/superpowers',
-    description:
-      'Pensar antes de codar, planejar em etapas, testar primeiro e provar que terminou. Alimenta a tela Plano.',
+    get description() {
+      return t('skills.samples.superpowersDesc')
+    },
     featured: true,
     tags: [
       'brainstorm',
@@ -32,29 +35,37 @@ export const SKILL_SAMPLES: readonly SkillSample[] = [
   {
     name: 'shadcn/ui',
     origin: 'shadcn/skills',
-    description: 'Contexto certo dos componentes, dos primitivos Radix e Base UI e do registry do projeto.',
-    boundTo: 'Frontend e Designer',
+    get description() {
+      return t('skills.samples.shadcnDesc')
+    },
+    get boundTo() {
+      return t('skills.samples.shadcnBoundTo')
+    },
   },
   {
     name: 'pix-loja-online',
-    description: 'Gerada de 6 memórias do projeto: txid, expiração do QR, sandbox do PSP e confirmação.',
+    get description() {
+      return t('skills.samples.pixDesc')
+    },
     fromMemory: true,
-    boundTo: 'Backend, Integrações e QA',
+    get boundTo() {
+      return t('skills.samples.pixBoundTo')
+    },
   },
 ]
 
 export interface SkillMatrixOccupation {
   who: string
-  title: string
+  readonly title: string
 }
 
 export const SKILL_MATRIX_OCCUPATIONS: readonly SkillMatrixOccupation[] = [
-  { who: 'ember', title: 'Tech Lead' },
-  { who: 'davi', title: 'Frontend' },
-  { who: 'nina', title: 'Backend' },
-  { who: 'leo', title: 'Integrações' },
-  { who: 'teo', title: 'QA' },
-  { who: 'rui', title: 'Pesquisa' },
+  { who: 'ember', get title() { return t('skills.occupations.ember') } },
+  { who: 'davi', get title() { return t('skills.occupations.davi') } },
+  { who: 'nina', get title() { return t('skills.occupations.nina') } },
+  { who: 'leo', get title() { return t('skills.occupations.leo') } },
+  { who: 'teo', get title() { return t('skills.occupations.teo') } },
+  { who: 'rui', get title() { return t('skills.occupations.rui') } },
 ]
 
 export interface SkillMatrixRow {

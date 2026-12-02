@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import { fetchSettings, saveSetting, USER_AVATAR_SETTING_KEY, USER_NAME_SETTING_KEY } from '../settings/settingsApi'
 import { findUserIcon, type UserAvatarChoice } from './userIcons'
 
@@ -7,7 +8,6 @@ export type ProfileStep = 'nome' | 'foto'
 
 export const USER_NAME_MIN_CHARS = 2
 export const USER_NAME_MAX_CHARS = 20
-const DEFAULT_DISPLAY_NAME = 'Você'
 const DEFAULT_INITIAL = 'V'
 
 export function isUserNameValid(name: string): boolean {
@@ -26,9 +26,9 @@ function parseAvatar(raw: string | undefined): UserAvatarChoice | null {
     if (typeof parsed !== 'object' || parsed === null) return null
     const { icone } = parsed as Record<string, unknown>
     if (typeof icone === 'string' && findUserIcon(icone)) return { icone }
-    console.warn('Foto do perfil salva não existe mais; usando a inicial.')
+    console.warn(t('profile.errors.avatarMissing'))
   } catch {
-    console.warn('Foto do perfil salva ilegível; usando a inicial.')
+    console.warn(t('profile.errors.avatarUnreadable'))
   }
   return null
 }
@@ -39,7 +39,7 @@ export const useUserProfile = defineStore('userProfile', () => {
   // Falso enquanto get_settings não respondeu ou falhou: sem isso, erro de leitura pareceria "nome não existe".
   const loaded = ref(false)
 
-  const displayName = computed(() => name.value ?? DEFAULT_DISPLAY_NAME)
+  const displayName = computed(() => name.value ?? t('profile.defaultDisplayName'))
   const initial = computed(() => initialOf(name.value ?? ''))
   const pendingStep = computed<ProfileStep | null>(() => {
     if (!loaded.value) return null
@@ -55,7 +55,7 @@ export const useUserProfile = defineStore('userProfile', () => {
       avatar.value = parseAvatar(settings[USER_AVATAR_SETTING_KEY])
       loaded.value = true
     } catch (error) {
-      console.error(`Não foi possível ler o perfil salvo: ${String(error)}`)
+      console.error(t('profile.errors.readFailed', { error: String(error) }))
     }
   }
 
@@ -67,15 +67,15 @@ export const useUserProfile = defineStore('userProfile', () => {
     try {
       await saveSetting(USER_AVATAR_SETTING_KEY, JSON.stringify(nextAvatar))
     } catch (error) {
-      throw new Error(`Não foi possível salvar a foto do perfil: ${String(error)}`)
+      throw new Error(t('profile.errors.saveAvatarFailed', { error: String(error) }))
     }
     try {
       await saveSetting(USER_NAME_SETTING_KEY, trimmed)
     } catch (error) {
       await saveSetting(USER_AVATAR_SETTING_KEY, previousAvatar).catch((revertError) =>
-        console.error(`Não foi possível restaurar a foto anterior: ${String(revertError)}`),
+        console.error(t('profile.errors.restoreAvatarFailed', { error: String(revertError) })),
       )
-      throw new Error(`Não foi possível salvar o nome do perfil: ${String(error)}`)
+      throw new Error(t('profile.errors.saveNameFailed', { error: String(error) }))
     }
     name.value = trimmed
     avatar.value = nextAvatar

@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import { THEME_SETTING_KEY, fetchSettings, saveSetting } from '../settings/settingsApi'
 
 export const THEME_CHOICES = ['light', 'dark', 'system'] as const
@@ -33,7 +34,7 @@ export const useTheme = defineStore('theme', () => {
       applyTheme(theme)
     } catch (error) {
       // O motivo do banco indisponível já aparece no feed (useFeed.restoreHistory); aqui só mantém o tema padrão.
-      console.error(`Não foi possível ler o tema salvo: ${String(error)}`)
+      console.error(t('theme.readError', { error: String(error) }))
     }
   }
 
@@ -44,7 +45,7 @@ export const useTheme = defineStore('theme', () => {
       await saveSetting(THEME_SETTING_KEY, next)
       persistError.value = null
     } catch (error) {
-      persistError.value = `Não foi possível salvar o tema: ${String(error)}`
+      persistError.value = t('theme.saveError', { error: String(error) })
     }
   }
 

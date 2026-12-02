@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { t } from '../../i18n'
 import {
   discardAttachment,
   pickAttachmentFiles,
@@ -35,12 +36,12 @@ export function useComposerAttachments() {
     if (projectId.value !== null && projectId.value !== selected.id) {
       const owner = projects.projects.find((project) => project.id === projectId.value)
       feed.notify(
-        `Os anexos pendentes são de #${owner?.name ?? projectId.value}. Envie ou remova antes de anexar em outro projeto.`,
+        t('attachments.pendingFromOtherProject', { project: owner?.name ?? projectId.value }),
       )
       return null
     }
     if (attachments.value.length + incoming > ATTACHMENTS_PER_MESSAGE) {
-      feed.notify(`Máximo de ${ATTACHMENTS_PER_MESSAGE} anexos por mensagem.`)
+      feed.notify(t('attachments.maxPerMessage', { max: ATTACHMENTS_PER_MESSAGE }))
       return null
     }
     return selected.id

@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { i18n } from '../../i18n'
+import { t } from '../../i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import type { AppPage } from '../../shell/railNav'
 import { useProjects } from '../projects/useProjects'
@@ -23,101 +23,179 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     id: 'projetos',
     page: 'projetos',
-    title: 'Seus projetos',
-    description: 'Centralize seus repositórios e pastas de trabalho. Aqui você cria, fixa e alterna entre projetos.',
-    firstActionHint: 'Primeira ação: clique em "+ Novo projeto" para conectar uma pasta ou repositório GitHub.',
+    get title() {
+      return t('onboarding.tour.steps.projetos.title')
+    },
+    get description() {
+      return t('onboarding.tour.steps.projetos.description')
+    },
+    get firstActionHint() {
+      return t('onboarding.tour.steps.projetos.firstActionHint')
+    },
   },
   {
     id: 'novo-projeto',
     page: 'novo-projeto',
-    title: 'Criar primeiro projeto',
-    description: 'Escolha uma pasta local ou conecte um repositório GitHub para os agentes trabalharem.',
-    firstActionHint: 'Primeira ação: selecione a origem, dê um nome e conclua a criação.',
+    get title() {
+      return t('onboarding.tour.steps.novoProjeto.title')
+    },
+    get description() {
+      return t('onboarding.tour.steps.novoProjeto.description')
+    },
+    get firstActionHint() {
+      return t('onboarding.tour.steps.novoProjeto.firstActionHint')
+    },
   },
   {
     id: 'agentes',
     page: 'agentes',
-    title: '1. Configurar os agentes',
-    description: 'Ajuste o modelo, instruções, permissões, habilidades e opções avançadas de cada agente do elenco.',
-    firstActionHint: 'Primeira ação: clique em um agente para revisar o modelo e as instruções do papel.',
+    get title() {
+      return t('onboarding.tour.steps.agentes.title')
+    },
+    get description() {
+      return t('onboarding.tour.steps.agentes.description')
+    },
+    get firstActionHint() {
+      return t('onboarding.tour.steps.agentes.firstActionHint')
+    },
   },
   {
     id: 'mapa',
     page: 'mapa',
-    title: '2. Criar times e fazer o fluxo',
-    description: 'Organize seus times, posicione os agentes no diagrama, defina o líder e conecte as etapas do fluxo.',
-    firstActionHint: 'Primeira ação: clique em um agente no diagrama e escolha "Configurar" para ajustar instâncias.',
+    get title() {
+      return t('onboarding.tour.steps.mapa.title')
+    },
+    get description() {
+      return t('onboarding.tour.steps.mapa.description')
+    },
+    get firstActionHint() {
+      return t('onboarding.tour.steps.mapa.firstActionHint')
+    },
     requiresProject: true,
   },
   {
     id: 'teste-fluxo',
     page: 'mapa',
-    title: '3. Testar criação de time e fluxo',
-    description: 'Execute um pedido pronto para pedir ao orquestrador que monte um time e configure o fluxo automaticamente.',
-    firstActionHint: 'Clique em "Executar" abaixo para rodar o teste e ver o resultado em tempo real.',
+    get title() {
+      return t('onboarding.tour.steps.testeFluxo.title')
+    },
+    get description() {
+      return t('onboarding.tour.steps.testeFluxo.description')
+    },
+    get firstActionHint() {
+      return t('onboarding.tour.steps.testeFluxo.firstActionHint')
+    },
     requiresProject: true,
     interactiveTest: true,
   },
   {
     id: 'conversas',
     page: 'conversas',
-    title: '4. Iniciar um pedido',
-    description: 'Converse com o orquestrador, acompanhe delegações em paralelo e veja cada etapa executada.',
-    firstActionHint: 'Primeira ação: envie um pedido na barra inferior ou use @ para chamar um agente específico.',
+    get title() {
+      return t('onboarding.tour.steps.conversas.title')
+    },
+    get description() {
+      return t('onboarding.tour.steps.conversas.description')
+    },
+    get firstActionHint() {
+      return t('onboarding.tour.steps.conversas.firstActionHint')
+    },
     requiresProject: true,
   },
   {
     id: 'backlog',
     page: 'backlog',
-    title: '5. Backlog e execução',
-    description: 'Organize cards em colunas (Backlog, Ready, In progress, In review, Done) e acompanhe critérios.',
-    firstActionHint: 'Primeira ação: crie um card ou mova uma tarefa para iniciar o fluxo dos agentes.',
+    get title() {
+      return t('onboarding.tour.steps.backlog.title')
+    },
+    get description() {
+      return t('onboarding.tour.steps.backlog.description')
+    },
+    get firstActionHint() {
+      return t('onboarding.tour.steps.backlog.firstActionHint')
+    },
     requiresProject: true,
   },
   {
     id: 'canvas',
     page: 'canvas',
-    title: '6. Artefatos',
-    description: 'Consulte planos técnicos, especificações e arquivos gerados pelos agentes em um só lugar.',
-    firstActionHint: 'Primeira ação: abra um plano ou documento criado durante uma tarefa.',
+    get title() {
+      return t('onboarding.tour.steps.canvas.title')
+    },
+    get description() {
+      return t('onboarding.tour.steps.canvas.description')
+    },
+    get firstActionHint() {
+      return t('onboarding.tour.steps.canvas.firstActionHint')
+    },
     requiresProject: true,
   },
   {
     id: 'diff',
     page: 'diff',
-    title: '7. Revisão de código (Diff)',
-    description: 'Revise as alterações de arquivos produzidas pelos agentes antes de aprovar ou commitar.',
-    firstActionHint: 'Primeira ação: selecione um arquivo modificado para inspecionar o diff.',
+    get title() {
+      return t('onboarding.tour.steps.diff.title')
+    },
+    get description() {
+      return t('onboarding.tour.steps.diff.description')
+    },
+    get firstActionHint() {
+      return t('onboarding.tour.steps.diff.firstActionHint')
+    },
     requiresProject: true,
   },
   {
     id: 'memoria',
     page: 'memoria',
-    title: '8. Memória do projeto',
-    description: 'Veja fatos, decisões e aprendizados duráveis que o time registra entre conversas.',
-    firstActionHint: 'Primeira ação: explore as memórias salvas ou remova itens desatualizados.',
+    get title() {
+      return t('onboarding.tour.steps.memoria.title')
+    },
+    get description() {
+      return t('onboarding.tour.steps.memoria.description')
+    },
+    get firstActionHint() {
+      return t('onboarding.tour.steps.memoria.firstActionHint')
+    },
     requiresProject: true,
   },
   {
     id: 'skills',
     page: 'skills',
-    title: '9. Habilidades (Skills)',
-    description: 'Crie e gerencie habilidades reutilizáveis para orientar o comportamento dos agentes.',
-    firstActionHint: 'Primeira ação: crie uma skill e atribua aos agentes que devem segui-la.',
+    get title() {
+      return t('onboarding.tour.steps.skills.title')
+    },
+    get description() {
+      return t('onboarding.tour.steps.skills.description')
+    },
+    get firstActionHint() {
+      return t('onboarding.tour.steps.skills.firstActionHint')
+    },
   },
   {
     id: 'estatisticas',
     page: 'estatisticas',
-    title: '10. Estatísticas e uso',
-    description: 'Acompanhe o consumo dos provedores, janelas de limite e histórico de uso do time.',
-    firstActionHint: 'Primeira ação: confira o ritmo de uso do provedor principal.',
+    get title() {
+      return t('onboarding.tour.steps.estatisticas.title')
+    },
+    get description() {
+      return t('onboarding.tour.steps.estatisticas.description')
+    },
+    get firstActionHint() {
+      return t('onboarding.tour.steps.estatisticas.firstActionHint')
+    },
   },
   {
     id: 'config',
     page: 'config',
-    title: '11. Configurações',
-    description: 'Ajuste tema, idioma, provedores de IA, notificações e momentos como a Festa.',
-    firstActionHint: 'Primeira ação: revise as preferências de Momentos e notificações.',
+    get title() {
+      return t('onboarding.tour.steps.config.title')
+    },
+    get description() {
+      return t('onboarding.tour.steps.config.description')
+    },
+    get firstActionHint() {
+      return t('onboarding.tour.steps.config.firstActionHint')
+    },
   },
 ]
 
@@ -152,13 +230,7 @@ export const useGuidedTour = defineStore('guidedTour', () => {
   const testError = ref<string | null>(null)
   const testFeedStartIndex = ref(0)
 
-  const presetPrompt = computed(() => {
-    const locale = String(i18n.global.locale.value || 'pt-BR').toLowerCase()
-    if (locale.startsWith('en')) {
-      return 'Create a team for this project with the available agents and configure a complete orchestration flow between them.'
-    }
-    return 'Crie um time para este projeto com os agentes disponíveis e configure um fluxo de orquestração completo entre eles.'
-  })
+  const presetPrompt = computed(() => t('onboarding.tour.defaultPresetPrompt'))
 
   const eligibleSteps = computed(() => {
     const hasProject = projects.selected !== null
@@ -306,7 +378,7 @@ export const useGuidedTour = defineStore('guidedTour', () => {
     if (testStatus.value === 'running') return
     if (projects.selected === null) {
       testStatus.value = 'error'
-      testError.value = 'Selecione ou crie um projeto antes de executar o teste.'
+      testError.value = t('onboarding.tour.selectProjectError')
       return
     }
     testStatus.value = 'running'
@@ -317,7 +389,7 @@ export const useGuidedTour = defineStore('guidedTour', () => {
     const sent = await requests.send(presetPrompt.value, DEFAULT_RECIPIENT)
     if (!sent) {
       testStatus.value = 'error'
-      testError.value = 'Não foi possível enviar o pedido de teste.'
+      testError.value = t('onboarding.tour.sendTestError')
     }
   }
 

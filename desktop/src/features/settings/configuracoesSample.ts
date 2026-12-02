@@ -821,7 +821,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
         get label() {
           return t('settings.sections.memorySkills.reindexGraph')
         },
-        hint: 'loja-online · 1.284 arquivos · há 3 min',
+        get hint() {
+          return t('settings.sections.memorySkills.reindexSampleHint')
+        },
         control: {
           kind: 'actions',
           actions: [

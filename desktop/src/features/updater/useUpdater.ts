@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import {
   checkForUpdate,
   getAppVersion,
@@ -34,7 +35,7 @@ export const useUpdater = defineStore('updater', () => {
   const releaseDate = computed<string | null>(() => update.value?.date ?? null)
   const notes = computed<string | null>(() => update.value?.body?.trim() ?? null)
   const readyText = computed<string | null>(() =>
-    version.value === null ? null : `Versão ${version.value} pronta`,
+    version.value === null ? null : t('updater.versionReady', { version: version.value }),
   )
   const progressPercent = computed<number | null>(() =>
     totalBytes.value ? Math.round((downloadedBytes.value / totalBytes.value) * PERCENT) : null,
@@ -71,7 +72,7 @@ export const useUpdater = defineStore('updater', () => {
         upToDate.value = true
       }
     } catch (error) {
-      checkError.value = `Não foi possível verificar atualizações: ${String(error)}`
+      checkError.value = t('updater.checkError', { error: String(error) })
     } finally {
       checking.value = false
     }
@@ -103,7 +104,7 @@ export const useUpdater = defineStore('updater', () => {
       status.value = 'ready'
     } catch (error) {
       status.value = 'failed'
-      installError.value = `Não foi possível atualizar: ${String(error)}`
+      installError.value = t('updater.installError', { error: String(error) })
     }
   }
 
@@ -111,7 +112,7 @@ export const useUpdater = defineStore('updater', () => {
     try {
       await relaunchApp()
     } catch (error) {
-      installError.value = `Não foi possível reiniciar: ${String(error)}`
+      installError.value = t('updater.restartError', { error: String(error) })
     }
   }
 
@@ -123,7 +124,7 @@ export const useUpdater = defineStore('updater', () => {
     try {
       await current?.close()
     } catch (error) {
-      console.error(`Não foi possível liberar a atualização: ${String(error)}`)
+      console.error(t('updater.releaseError', { error: String(error) }))
     }
   }
 

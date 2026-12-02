@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import type { VokiaExecutionModeChanged } from '../team/events'
 import { fetchExecutionMode, saveExecutionMode } from './executionModeApi'
 import { DEFAULT_EXECUTION_MODE, EXECUTION_MODE_INFO, type ExecutionMode } from './executionModes'
@@ -29,7 +30,7 @@ export const useExecutionMode = defineStore('execution-mode', () => {
     try {
       modeByProject.value[projectId] = await fetchExecutionMode(projectId)
     } catch (failure) {
-      error.value = `Não foi possível ler o modo de execução: ${String(failure)}`
+      error.value = t('permissions.executionMode.readError', { error: String(failure) })
     }
   }
 
@@ -47,7 +48,7 @@ export const useExecutionMode = defineStore('execution-mode', () => {
       await saveExecutionMode(projectId, mode)
       error.value = null
     } catch (failure) {
-      error.value = `Não foi possível mudar para o modo ${EXECUTION_MODE_INFO[mode].label}: ${String(failure)}`
+      error.value = t('permissions.executionMode.setError', { label: EXECUTION_MODE_INFO[mode].label, error: String(failure) })
     }
   }
 

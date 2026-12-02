@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { nextTick, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { trapFocus } from '../backlog/dialogFocus'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 
+const { t } = useI18n()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ accept: [] }>()
 
-const WARNING_TITLE = 'Ligar o bypass total?'
-const WARNING_TEXT =
-  'Com o bypass total, os agentes deste projeto passam a ter os pedidos de permissão aprovados automaticamente, sem perguntar. Nada pede a sua confirmação, nem apagar nem push forçado fora do projeto. Use só em projetos em que você confia nos agentes; o modo volta a manual ao fechar o app.'
 const OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-paper/70 p-4'
 const FRAME_CLASSES = 'relative border border-line w-100 max-w-full rounded-md bg-surface shadow-paper'
 const DIALOG_CLASSES = 'flex max-h-[calc(100dvh-2rem)] flex-col gap-4 overflow-y-auto p-5'
@@ -56,11 +55,11 @@ function accept(): void {
           @keydown.esc.stop="close"
           @keydown.tab="trapFocus($event, dialog)"
         >
-          <h3 :id="titleId" class="text-control font-bold text-ink">{{ WARNING_TITLE }}</h3>
-          <p class="text-caption text-muted">{{ WARNING_TEXT }}</p>
+          <h3 :id="titleId" class="text-control font-bold text-ink">{{ t('permissions.bypass.title') }}</h3>
+          <p class="text-caption text-muted">{{ t('permissions.bypass.text') }}</p>
           <div class="flex justify-end gap-2">
-            <UiButton ref="cancelButton" variant="quiet" size="lg" @press="close">Cancelar</UiButton>
-            <UiButton variant="danger" size="lg" data-testid="bypass-accept" @press="accept">Ligar bypass</UiButton>
+            <UiButton ref="cancelButton" variant="quiet" size="lg" @press="close">{{ t('common.cancel') }}</UiButton>
+            <UiButton variant="danger" size="lg" data-testid="bypass-accept" @press="accept">{{ t('permissions.bypass.confirm') }}</UiButton>
           </div>
         </section>
       </div>

@@ -47,7 +47,7 @@ const executionMode = useExecutionMode()
 const modeProjectId = computed(() => projects.selected?.id ?? null)
 const { warningOpen: bypassWarningOpen, choose: chooseMode, acceptWarning: acceptBypassWarning } = useModeChoice(modeProjectId)
 const projectMode = computed(() => executionMode.modeOf(modeProjectId.value))
-const MODE_OPTIONS = EXECUTION_MODES.map((mode) => ({ label: EXECUTION_MODE_INFO[mode].label, value: mode }))
+const MODE_OPTIONS = computed(() => EXECUTION_MODES.map((mode) => ({ label: EXECUTION_MODE_INFO[mode].label, value: mode })))
 const theme = useTheme()
 const avatarProfiles = useAvatarProfiles()
 const navigation = useNavigation()
@@ -481,7 +481,7 @@ function toOptions(labels: readonly string[]) {
         <div class="flex items-baseline gap-1.5">
           <b class="text-control text-ink">{{ updater.currentVersion ?? '0.24.2' }}</b>
           <span class="text-small text-muted">
-            {{ updater.checking ? 'Verificando…' : (updater.readyText ?? (updater.status === 'idle' ? t('settings.upToDate') : updater.status)) }}
+            {{ updater.checking ? t('settings.checking') : (updater.readyText ?? (updater.status === 'idle' ? t('settings.upToDate') : updater.status)) }}
           </span>
         </div>
         <p v-if="updater.checkError" role="alert" :class="ERROR_CLASSES">{{ updater.checkError }}</p>
@@ -633,7 +633,7 @@ function toOptions(labels: readonly string[]) {
             :disabled="!action.id || (action.id === 'verificar-atualizacoes' && updater.checking)"
             @press="action.id && ACTION_HANDLERS[action.id]()"
           >
-            {{ action.id === 'verificar-atualizacoes' && updater.checking ? 'Verificando…' : action.label }}
+            {{ action.id === 'verificar-atualizacoes' && updater.checking ? t('settings.checking') : action.label }}
           </UiButton>
         </div>
         <template v-if="item.control.actions.some((a) => a.id === 'verificar-atualizacoes')">
