@@ -1,29 +1,30 @@
+import { t } from '../../i18n'
 import { renderAvatarArt, resolveAvatarProfile } from './avatarProfiles'
 
 const registryArt = (profileId: string): string => renderAvatarArt(resolveAvatarProfile(profileId))
 
 export const IDENTITY_RECURSOS = {
-  agente: 'Agentes',
-  equipe: 'Equipes',
+  get agente() { return t('identities.recursos.agente') },
+  get equipe() { return t('identities.recursos.equipe') },
 } as const
 
 export const IDENTITY_ESTILOS = {
-  personagem: 'Personagem',
-  robo: 'Robô',
-  criatura: 'Criatura',
-  mitologico: 'Mitológico',
-  geometrico: 'Geométrico',
-  abstrato: 'Abstrato',
-  elemento: 'Elemento',
-  mineral: 'Mineral e joia',
-  objeto: 'Objeto',
-  pixel: 'Pixel / low-poly',
+  get personagem() { return t('identities.estilos.personagem') },
+  get robo() { return t('identities.estilos.robo') },
+  get criatura() { return t('identities.estilos.criatura') },
+  get mitologico() { return t('identities.estilos.mitologico') },
+  get geometrico() { return t('identities.estilos.geometrico') },
+  get abstrato() { return t('identities.estilos.abstrato') },
+  get elemento() { return t('identities.estilos.elemento') },
+  get mineral() { return t('identities.estilos.mineral') },
+  get objeto() { return t('identities.estilos.objeto') },
+  get pixel() { return t('identities.estilos.pixel') },
 } as const
 
 export const IDENTITY_PALETAS = {
-  quente: 'Quente',
-  fria: 'Fria',
-  neutra: 'Neutra',
+  get quente() { return t('identities.paletas.quente') },
+  get fria() { return t('identities.paletas.fria') },
+  get neutra() { return t('identities.paletas.neutra') },
 } as const
 
 export type IdentityRecurso = keyof typeof IDENTITY_RECURSOS
@@ -48,7 +49,7 @@ export interface IdentityFamily {
 export const IDENTITY_FAMILIES: IdentityFamily[] = [
   {
     id: 'gotas',
-    label: 'Gotas',
+    get label() { return t('identities.families.gotas') },
     concepts: [
       {
         id: 'lume',
@@ -78,7 +79,7 @@ export const IDENTITY_FAMILIES: IdentityFamily[] = [
   },
   {
     id: 'cristais',
-    label: 'Gotas cristal',
+    get label() { return t('identities.families.cristais') },
     concepts: [
       {
         id: 'quarzo',
@@ -108,7 +109,7 @@ export const IDENTITY_FAMILIES: IdentityFamily[] = [
   },
   {
     id: 'automatos',
-    label: 'Autômatos',
+    get label() { return t('identities.families.automatos') },
     concepts: [
       {
         id: 'ferro',
@@ -138,7 +139,7 @@ export const IDENTITY_FAMILIES: IdentityFamily[] = [
   },
   {
     id: 'mascaras',
-    label: 'Máscaras',
+    get label() { return t('identities.families.mascaras') },
     concepts: [
       {
         id: 'anpu',
@@ -168,7 +169,7 @@ export const IDENTITY_FAMILIES: IdentityFamily[] = [
   },
   {
     id: 'espiritos',
-    label: 'Espíritos',
+    get label() { return t('identities.families.espiritos') },
     concepts: [
       {
         id: 'argos',
@@ -206,7 +207,7 @@ export const IDENTITY_FAMILIES: IdentityFamily[] = [
   },
   {
     id: 'formas',
-    label: 'Formas',
+    get label() { return t('identities.families.formas') },
     concepts: [
       {
         id: 'orbe',
@@ -244,7 +245,7 @@ export const IDENTITY_FAMILIES: IdentityFamily[] = [
   },
   {
     id: 'elementos',
-    label: 'Elementos',
+    get label() { return t('identities.families.elementos') },
     concepts: [
       {
         id: 'ignis',
@@ -282,7 +283,7 @@ export const IDENTITY_FAMILIES: IdentityFamily[] = [
   },
   {
     id: 'objetos-vivos',
-    label: 'Objetos vivos',
+    get label() { return t('identities.families.objetosVivos') },
     concepts: [
       {
         id: 'codex',
@@ -320,7 +321,7 @@ export const IDENTITY_FAMILIES: IdentityFamily[] = [
   },
   {
     id: 'pixel-low-poly',
-    label: 'Pixel e low-poly',
+    get label() { return t('identities.families.pixelLowPoly') },
     concepts: [
       {
         id: 'bit',
@@ -342,7 +343,7 @@ export const IDENTITY_FAMILIES: IdentityFamily[] = [
   },
   {
     id: 'minerais-e-joias',
-    label: 'Minerais e joias',
+    get label() { return t('identities.families.mineraisJoias') },
     concepts: [
       {
         id: 'rubra',

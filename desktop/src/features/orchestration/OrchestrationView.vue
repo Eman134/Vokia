@@ -29,12 +29,12 @@ const DROP_ZONE_SELECTOR = '[data-flow-canvas]'
 const GHOST_OFFSET_PX = 12
 const GHOST_PORTRAIT_SIZE = 28
 const ALIGN_ICON_SIZE = 16
-const ALIGN_ACTIONS: readonly { mode: AlignMode; axis: AlignAxis; label: string; path: string }[] = [
+const ALIGN_ACTIONS = computed<{ mode: AlignMode; axis: AlignAxis; label: string; path: string }[]>(() => [
   { mode: 'center', axis: 'vertical', label: VIEW_COPY.alignCenterVertical, path: 'M12 2v20M7 6h10v4H7zM9 14h6v4H9z' },
   { mode: 'center', axis: 'horizontal', label: VIEW_COPY.alignCenterHorizontal, path: 'M2 12h20M6 7v10h4V7zM14 9v6h4V9z' },
   { mode: 'border', axis: 'vertical', label: VIEW_COPY.alignBorderVertical, path: 'M4 2v20M8 6h10v4H8zM8 14h6v4H8z' },
   { mode: 'border', axis: 'horizontal', label: VIEW_COPY.alignBorderHorizontal, path: 'M2 4h20M6 8h4v10H6zM14 8h4v6h-4z' },
-]
+])
 
 const GATEWAY_DRAG_PREFIX = 'gateway:'
 const GATEWAY_CHIP_ICON = 'M12 3l8 9-8 9-8-9z'

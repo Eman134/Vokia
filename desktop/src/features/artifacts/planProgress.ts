@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import { COLUMN_CHIP, STATE_BADGE, STATE_CHIP } from '../backlog/backlogLabels'
 import { DEFAULT_COLUMN, READY_COLUMN, type BacklogColumn, type BacklogItem, type BacklogState } from '../backlog/backlogTypes'
 import { planArtifactId } from './artifactApi'
@@ -7,7 +8,6 @@ type StageChip = NonNullable<(typeof COLUMN_CHIP)[BacklogColumn]>
 const PERCENT_SCALE = 100
 const DONE_COLUMN: BacklogColumn = 'Done'
 const IN_REVIEW_COLUMN: BacklogColumn = 'In review'
-const PENDING_CHIP: StageChip = { label: 'pendente', status: 'backlog' }
 const UNSTARTED_COLUMNS: readonly BacklogColumn[] = [DEFAULT_COLUMN, READY_COLUMN]
 const STAGE_NUMBER = /^\d+$/
 
@@ -31,7 +31,7 @@ export function isStageDone(stage: BacklogItem): boolean {
 }
 
 export function stageChip(stage: BacklogItem): StageChip {
-  return (stage.column && COLUMN_CHIP[stage.column]) || PENDING_CHIP
+  return (stage.column && COLUMN_CHIP[stage.column]) || { label: t('artifacts.stagePending'), status: 'backlog' }
 }
 
 const LINKED_STATE: BacklogState = 'vinculado'

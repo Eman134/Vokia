@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiBadge from '../../ui/UiBadge.vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiCheckbox from '../../ui/UiCheckbox.vue'
@@ -24,21 +25,6 @@ import {
   type ArtifactCriterion,
   type PlanArtifactDetail,
 } from './artifactApi'
-import {
-  DOCUMENT_DELETE_CONFIRM_LABEL,
-  DOCUMENT_DELETE_LABEL,
-  DOCUMENT_DELETE_MESSAGE,
-  PLAN_CARD_CRITERIA_TITLE,
-  PLAN_CRITERIA_TITLE,
-  PLAN_DOWNLOAD_ARIA,
-  PLAN_DOWNLOAD_LABEL,
-  PLAN_EDIT_LABEL,
-  PLAN_RETRY_LABEL,
-  PLAN_RISKS_TITLE,
-  PLAN_SAVED_NOTICE,
-  PLAN_STAGES_TITLE,
-  STAGE_OPEN_LABEL,
-} from './artifactsCopy'
 import PlanEditorDialog from './PlanEditorDialog.vue'
 import { planFileName, planToMarkdown } from './planMarkdown'
 import PlanStageRow from './PlanStageRow.vue'
@@ -60,6 +46,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ removed: [] }>()
 
+const { t } = useI18n()
 const backlog = useBacklog()
 const artifactsStore = useArtifacts()
 const itemPlan = useItemPlan()
@@ -140,7 +127,7 @@ async function download(): Promise<void> {
       state: props.state,
     })
     const path = await savePlanMarkdown(planFileName(props.item), content)
-    if (path) notice.value = PLAN_SAVED_NOTICE(path)
+    if (path) notice.value = t('artifacts.plan.savedNotice', { path })
   } catch (error) {
     notice.value = messageOf(error)
   } finally {
@@ -169,20 +156,20 @@ function saved(fresh: PlanArtifactDetail): void {
 </script>
 
 <template>
-  <article class="flex min-w-0 flex-col gap-6" :aria-label="`Plano de ${item.title}`">
+  <article class="flex min-w-0 flex-col gap-6" :aria-label="t('artifacts.plan.detailAria', { title: item.title })">
     <header class="flex min-w-0 flex-col gap-2">
-      <p class="text-caption text-muted">Artefatos › Plano · <span class="font-mono">{{ item.id }}</span></p>
+      <p class="text-caption text-muted">{{ t('artifacts.plan.breadcrumb') }} · <span class="font-mono">{{ item.id }}</span></p>
       <div class="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-2.5">
         <h3 :class="['min-w-0 flex-1 text-lead text-ink', WRAP_CLASSES]">{{ item.title }}</h3>
         <div class="flex flex-wrap items-center gap-2">
           <UiBadge :status="chip.status" :label="chip.label" />
-          <UiButton variant="quiet" size="sm" data-testid="plan-open-card" @press="openCard(item.id)">{{ STAGE_OPEN_LABEL }}</UiButton>
+          <UiButton variant="quiet" size="sm" data-testid="plan-open-card" @press="openCard(item.id)">{{ t('artifacts.plan.openCard') }}</UiButton>
           <UiButton
             variant="quiet"
             size="sm"
             class="gap-1.5"
             data-testid="plan-download"
-            :aria-label="PLAN_DOWNLOAD_ARIA"
+            :aria-label="t('artifacts.plan.downloadAria')"
             :disabled="!artifact || downloading"
             @press="download"
           >
@@ -200,25 +187,25 @@ function saved(fresh: PlanArtifactDetail): void {
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <path d="m7 10 5 5 5-5" />
             </svg>
-            <span>{{ PLAN_DOWNLOAD_LABEL }}</span>
+            <span>{{ t('artifacts.plan.download') }}</span>
           </UiButton>
           <UiButton variant="quiet" size="sm" data-testid="plan-edit" :disabled="!artifact" @press="editing = true">
-            {{ PLAN_EDIT_LABEL }}
+            {{ t('artifacts.plan.edit') }}
           </UiButton>
           <UiConfirm
-            :label="DOCUMENT_DELETE_LABEL"
-            :message="DOCUMENT_DELETE_MESSAGE"
-            :confirm-label="DOCUMENT_DELETE_CONFIRM_LABEL"
+            :label="t('common.delete')"
+            :message="t('artifacts.document.deleteMessage')"
+            :confirm-label="t('artifacts.document.deleteConfirm')"
             :busy="artifactsStore.saving"
             @confirm="remove"
           />
         </div>
       </div>
-      <p v-if="proposal.estimate" class="text-small text-muted">Estimativa: {{ proposal.estimate }}</p>
+      <p v-if="proposal.estimate" class="text-small text-muted">{{ t('artifacts.plan.estimate', { estimate: proposal.estimate }) }}</p>
       <p v-if="proposal.summary" :class="['whitespace-pre-wrap text-body text-ink', WRAP_CLASSES]">{{ proposal.summary }}</p>
       <div v-if="progress" class="flex flex-col gap-1.5">
         <div class="flex flex-wrap justify-between gap-x-3 text-meta text-muted">
-          <span>{{ progress.done }} de {{ progress.total }} etapas feitas</span>
+          <span>{{ t('artifacts.plan.stagesDone', { done: progress.done, total: progress.total }) }}</span>
           <span>{{ progress.percent }}%</span>
         </div>
         <UiProgress :value="progress.percent" pencil />
@@ -228,12 +215,12 @@ function saved(fresh: PlanArtifactDetail): void {
     <UiNotice v-if="notice" :text="notice" data-testid="plan-notice" @close="notice = null" />
     <div v-if="loadError" class="flex min-w-0 flex-wrap items-center gap-3 rounded-md bg-surface-2 py-2 pl-3.5 pr-2 text-caption text-ink" role="alert">
       <p class="min-w-0 flex-1">{{ loadError }}</p>
-      <UiButton variant="quiet" size="sm" data-testid="plan-retry" @press="load">{{ PLAN_RETRY_LABEL }}</UiButton>
+      <UiButton variant="quiet" size="sm" data-testid="plan-retry" @press="load">{{ t('artifacts.plan.retry') }}</UiButton>
     </div>
     <UiSkeleton v-else-if="loading" type="heading, paragraph, card" />
 
-    <section :aria-label="PLAN_STAGES_TITLE" :class="SECTION_CLASSES">
-      <h4 :class="SECTION_TITLE_CLASSES">{{ PLAN_STAGES_TITLE }}</h4>
+    <section :aria-label="t('artifacts.plan.stagesTitle')" :class="SECTION_CLASSES">
+      <h4 :class="SECTION_TITLE_CLASSES">{{ t('artifacts.plan.stagesTitle') }}</h4>
       <div v-if="stages.length" class="flex flex-col gap-3">
         <PlanStageRow v-for="stage in stages" :key="stage.id" :stage="stage" :parent-title="item.title" />
       </div>
@@ -247,10 +234,10 @@ function saved(fresh: PlanArtifactDetail): void {
 
     <section
       v-if="artifact?.criteria.length || item.criteria?.length"
-      :aria-label="PLAN_CRITERIA_TITLE"
+      :aria-label="t('artifacts.plan.criteriaTitle')"
       :class="SECTION_CLASSES"
     >
-      <h4 :class="SECTION_TITLE_CLASSES">{{ PLAN_CRITERIA_TITLE }}</h4>
+      <h4 :class="SECTION_TITLE_CLASSES">{{ t('artifacts.plan.criteriaTitle') }}</h4>
       <ul v-if="artifact?.criteria.length" class="flex flex-col gap-2" data-testid="plan-criteria">
         <li v-for="criterion in artifact.criteria" :key="criterion.id">
           <UiCheckbox :checked="criterion.done" @change="toggleCriterion(criterion)">{{ criterion.text }}</UiCheckbox>
@@ -258,7 +245,7 @@ function saved(fresh: PlanArtifactDetail): void {
       </ul>
 
       <div v-if="item.criteria?.length" class="flex flex-col gap-2">
-        <h5 :class="SUBSECTION_TITLE_CLASSES">{{ PLAN_CARD_CRITERIA_TITLE }}</h5>
+        <h5 :class="SUBSECTION_TITLE_CLASSES">{{ t('artifacts.plan.cardCriteriaTitle') }}</h5>
         <ul class="flex flex-col gap-2">
           <li v-for="criterion in item.criteria" :key="criterion.id">
             <UiCheckbox :checked="criterion.done" @change="backlog.toggleCriterion(item.id, criterion.id)">
@@ -269,8 +256,8 @@ function saved(fresh: PlanArtifactDetail): void {
       </div>
     </section>
 
-    <section v-if="proposal.risk" :aria-label="PLAN_RISKS_TITLE" :class="SECTION_CLASSES">
-      <h4 :class="SECTION_TITLE_CLASSES">{{ PLAN_RISKS_TITLE }}</h4>
+    <section v-if="proposal.risk" :aria-label="t('artifacts.plan.risksTitle')" :class="SECTION_CLASSES">
+      <h4 :class="SECTION_TITLE_CLASSES">{{ t('artifacts.plan.risksTitle') }}</h4>
       <p :class="['text-small text-ink', WRAP_CLASSES]">{{ proposal.risk }}</p>
     </section>
 

@@ -1,3 +1,4 @@
+import { i18n, t } from '../../i18n'
 import {
   FLOW_END,
   FLOW_START,
@@ -34,10 +35,6 @@ export interface ValidationInput {
   gateways: readonly ValidationGateway[]
   edges: readonly ValidationEdge[]
 }
-
-const START_NEEDS_ONE_EXIT = 'O início precisa de exatamente uma ligação de saída.'
-const END_NEEDS_ENTRY = 'O fim precisa de ao menos uma ligação de entrada.'
-const COMMUNICATION_SAME_ROW = 'A comunicação liga só agentes da mesma linha.'
 
 function problem(code: FlowProblem['code'], node: string | null, message: string): FlowProblem {
   return { code, node, message }
@@ -88,36 +85,36 @@ export function validateFlow(input: ValidationInput, nameOf: (id: string) => str
   const levelOf = new Map(nodes.map((node) => [node.id, node.y]))
   const label = (id: string): string => {
     const kind = gatewayKind.get(id)
-    return kind === undefined ? nameOf(id) : `gateway ${kind}`
+    return kind === undefined ? nameOf(id) : t('orchestration.validation.gatewayLabel', { kind })
   }
   const problems: FlowProblem[] = []
 
   if (flow.filter((edge) => edge.from === FLOW_START).length !== 1) {
-    problems.push(problem('V1', FLOW_START, START_NEEDS_ONE_EXIT))
+    problems.push(problem('V1', FLOW_START, t('orchestration.validation.startNeedsOneExit')))
   }
-  if (!flow.some((edge) => edge.to === FLOW_END)) problems.push(problem('V2', FLOW_END, END_NEEDS_ENTRY))
+  if (!flow.some((edge) => edge.to === FLOW_END)) problems.push(problem('V2', FLOW_END, t('orchestration.validation.endNeedsEntry')))
   for (const node of nodes) {
     if (!flow.some((edge) => edge.to === node.id) || !flow.some((edge) => edge.from === node.id)) {
-      problems.push(problem('V3', node.id, `${label(node.id)} precisa de uma ligação de entrada e uma de saída.`))
+      problems.push(problem('V3', node.id, t('orchestration.validation.nodeNeedsEntryAndExit', { label: label(node.id) })))
     }
   }
   const fromStart = reach(flow, FLOW_START, false)
   const toEnd = reach(flow, FLOW_END, true)
   for (const id of [...nodes.map((node) => node.id), ...gateways.map((gateway) => gateway.id)]) {
     if (!fromStart.has(id) || !toEnd.has(id)) {
-      problems.push(problem('V4', id, `${label(id)} não está no caminho do início ao fim.`))
+      problems.push(problem('V4', id, t('orchestration.validation.nodeNotOnPath', { label: label(id) })))
     }
   }
   for (const gateway of gateways) {
     if (!gatewayIsValid(flow, gateway)) {
-      problems.push(problem('V5', gateway.id, `O gateway ${gateway.kind} está com ligações inválidas.`))
+      problems.push(problem('V5', gateway.id, t('orchestration.validation.gatewayInvalid', { kind: gateway.kind })))
     }
   }
   for (const edge of edges.filter((candidate) => candidate.link === 'comunicacao')) {
     const from = levelOf.get(edge.from)
     const to = levelOf.get(edge.to)
     const sameRow = from !== undefined && to !== undefined && Math.abs(from - to) <= SAME_LEVEL_TOLERANCE
-    if (!sameRow) problems.push(problem('V6', edge.from, COMMUNICATION_SAME_ROW))
+    if (!sameRow) problems.push(problem('V6', edge.from, t('orchestration.validation.communicationSameRow')))
   }
   const known = (id: string): boolean =>
     id === FLOW_START || id === FLOW_END || levelOf.has(id) || gatewayKind.has(id)
@@ -126,7 +123,7 @@ export function validateFlow(input: ValidationInput, nameOf: (id: string) => str
     for (const id of [edge.from, edge.to]) {
       if (!known(id) && !reported.has(id)) {
         reported.add(id)
-        problems.push(problem('V7', id, `${nameOf(id)} não é deste time.`))
+        problems.push(problem('V7', id, t('orchestration.validation.notInTeam', { name: nameOf(id) })))
       }
     }
   }
@@ -134,5 +131,5 @@ export function validateFlow(input: ValidationInput, nameOf: (id: string) => str
 }
 
 export function problemCountLabel(count: number): string {
-  return count === 1 ? '1 problema' : `${count} problemas`
+  return i18n.global.t('orchestration.validation.problemCount', { count }, count)
 }

@@ -1,10 +1,11 @@
 import { computed } from 'vue'
+import { t } from '../../i18n'
 import { useDecisions } from '../decisions/useDecisions'
 import { STATE_LABELS } from '../team/agentStateStyle'
 import type { Agent, VokiaMessage } from '../team/events'
 import { useFeed } from '../team/useFeed'
 import { useRequests } from '../team/useRequests'
-import { PAUSED_STEP, type AgentStatus } from './nowCopy'
+import type { AgentStatus } from './nowCopy'
 import { useAgentControl } from './useAgentControl'
 
 export const RECENT_ACTIONS_LIMIT = 8
@@ -68,7 +69,7 @@ export function useAgentActivity(agent: Agent) {
   })
   const step = computed(() => {
     if (status.value === 'pausado') {
-      return PAUSED_STEP
+      return t('panel.pausedStep')
     }
     const state = feed.stateOf(agent)
     if (state === 'thinking' || state === 'sending') {

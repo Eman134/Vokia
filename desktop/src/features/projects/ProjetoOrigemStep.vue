@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiField from '../../ui/UiField.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
@@ -11,12 +13,6 @@ import {
   SEGMENTED_OPTION_CLASSES,
 } from '../../ui/UiSegmented.vue'
 import { storeToRefs } from 'pinia'
-import {
-  CANCEL_LABEL,
-  CHOOSE_LABEL,
-  LINKED_REPO_LABEL,
-  PICK_FOLDER_LABEL,
-} from './projetosCopy'
 import ProjectColorPicker from './ProjectColorPicker.vue'
 import ProjectIconPicker from './ProjectIconPicker.vue'
 import type { CloneMode, OriginKind } from './projectsApi'
@@ -28,10 +24,12 @@ interface ToggleOption<T extends string> {
   testid: string
 }
 
-const ORIGIN_OPTIONS: readonly ToggleOption<OriginKind>[] = [
-  { label: 'Pasta', value: 'folder', testid: 'origin-folder' },
-  { label: 'GitHub', value: 'github', testid: 'origin-github' },
-]
+const { t } = useI18n()
+
+const originOptions = computed<readonly ToggleOption<OriginKind>[]>(() => [
+  { label: t('projects.folderOrigin'), value: 'folder', testid: 'origin-folder' },
+  { label: t('projects.githubOrigin'), value: 'github', testid: 'origin-github' },
+])
 const MODE_OPTIONS: readonly ToggleOption<CloneMode>[] = [
   { label: 'Link', value: 'link', testid: 'mode-link' },
   { label: 'Fork', value: 'fork', testid: 'mode-fork' },
@@ -52,9 +50,9 @@ function errorFor(field: string): string | undefined {
 
 <template>
   <div class="flex flex-col gap-5.5">
-    <div role="group" aria-label="Origem" :class="GROUP_CLASSES">
+    <div role="group" :aria-label="t('projects.wizard.originAria')" :class="GROUP_CLASSES">
       <button
-        v-for="option in ORIGIN_OPTIONS"
+        v-for="option in originOptions"
         :key="option.value"
         type="button"
         :data-testid="option.testid"
@@ -69,16 +67,16 @@ function errorFor(field: string): string | undefined {
 
     <template v-if="originKind === 'folder'">
       <div class="flex items-end gap-2">
-        <UiField v-model="path" class="min-w-0 flex-1" label="Pasta do projeto" :error="errorFor('path')" data-testid="field-path" />
+        <UiField v-model="path" class="min-w-0 flex-1" :label="t('projects.wizard.projectFolderLabel')" :error="errorFor('path')" data-testid="field-path" />
         <UiButton variant="quiet" size="lg" data-testid="pick-folder" @press="wizard.choosePath">
-          {{ PICK_FOLDER_LABEL }}
+          {{ t('projects.wizard.pickFolder') }}
         </UiButton>
       </div>
-      <p v-if="linkedRepo" data-testid="linked-repo" class="text-caption text-muted">{{ LINKED_REPO_LABEL }} · {{ linkedRepo }}</p>
+      <p v-if="linkedRepo" data-testid="linked-repo" class="text-caption text-muted">{{ t('projects.wizard.linkedRepo') }} · {{ linkedRepo }}</p>
     </template>
     <template v-else>
-      <UiField v-model="repo" label="Repositório" hint="dono/repo ou link" :error="errorFor('repo')" data-testid="field-repo" />
-      <div role="group" aria-label="Modo" :class="GROUP_CLASSES">
+      <UiField v-model="repo" :label="t('projects.wizard.repoLabel')" :hint="t('projects.wizard.repoHint')" :error="errorFor('repo')" data-testid="field-repo" />
+      <div role="group" :aria-label="t('projects.wizard.modeAria')" :class="GROUP_CLASSES">
         <button
           v-for="option in MODE_OPTIONS"
           :key="option.value"
@@ -93,15 +91,15 @@ function errorFor(field: string): string | undefined {
         </button>
       </div>
       <div class="flex items-end gap-2">
-        <UiField v-model="parentDir" class="min-w-0 flex-1" label="Clonar em" :error="errorFor('parentDir')" data-testid="field-parent" />
-        <UiButton variant="quiet" size="lg" @press="wizard.chooseParent">{{ PICK_FOLDER_LABEL }}</UiButton>
+        <UiField v-model="parentDir" class="min-w-0 flex-1" :label="t('projects.wizard.cloneIntoLabel')" :error="errorFor('parentDir')" data-testid="field-parent" />
+        <UiButton variant="quiet" size="lg" @press="wizard.chooseParent">{{ t('projects.wizard.pickFolder') }}</UiButton>
       </div>
-      <UiField v-model="branch" label="Branch · opcional" :error="errorFor('branch')" data-testid="field-branch" />
+      <UiField v-model="branch" :label="t('projects.wizard.branchOptionalLabel')" :error="errorFor('branch')" data-testid="field-branch" />
     </template>
 
     <UiField
       :model-value="name"
-      label="Nome"
+      :label="t('projects.edit.nameLabel')"
       data-testid="field-name"
       @update:model-value="wizard.setName"
     />
@@ -110,16 +108,16 @@ function errorFor(field: string): string | undefined {
       <p v-if="errorFor('symbol')" role="alert" class="text-small text-danger">{{ errorFor('symbol') }}</p>
     </div>
     <ProjectColorPicker v-model="color" />
-    <UiField v-model="description" label="Descrição · opcional" data-testid="field-description" />
+    <UiField v-model="description" :label="t('projects.wizard.descriptionOptionalLabel')" data-testid="field-description" />
 
     <p v-if="errorFor('general')" role="alert" class="text-small text-danger">{{ errorFor('general') }}</p>
 
     <div :class="FOOTER_CLASSES">
       <UiButton variant="quiet" size="lg" data-testid="step-back" @press="wizard.back">
-        {{ CANCEL_LABEL }}
+        {{ t('common.cancel') }}
       </UiButton>
       <UiButton variant="primary" size="lg" :disabled="busy" data-testid="step-choose" @press="wizard.inspect">
-        {{ CHOOSE_LABEL }}
+        {{ t('projects.wizard.choose') }}
       </UiButton>
     </div>
   </div>

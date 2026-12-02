@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import ProjectIcon from './ProjectIcon.vue'
 import { HAND_SELECTED_CLASSES, INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { PROJECT_ICON_KEYS, PROJECT_ICONS } from './projectIcons'
 
 const model = defineModel<string>({ required: true })
+const { t } = useI18n()
 
-const ICON_LABEL = 'Ícone do projeto'
 const ICON_BUTTON_CLASSES =
   `grid size-10 cursor-pointer place-items-center rounded-md border ${INK_FOCUS_CLASSES}`
 const ICON_ACTIVE_CLASSES = `${HAND_SELECTED_CLASSES} text-ink`
@@ -14,7 +15,7 @@ const ICON_INACTIVE_CLASSES = 'border-line text-muted hover:border-faint hover:t
 
 <template>
   <div class="flex flex-col gap-1.5">
-    <span id="project-icon-label" class="text-label font-medium text-muted">{{ ICON_LABEL }}</span>
+    <span id="project-icon-label" class="text-label font-medium text-muted">{{ t('projects.edit.iconLabel') }}</span>
     <div role="radiogroup" aria-labelledby="project-icon-label" class="flex flex-wrap gap-2" data-testid="field-symbol">
       <button
         v-for="key in PROJECT_ICON_KEYS"

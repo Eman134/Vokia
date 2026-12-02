@@ -1,22 +1,14 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
 import { useProjects } from '../projects/useProjects'
 import type { InterruptedRun } from '../team/teamApi'
 import { useRoster } from '../team/useRoster'
-import {
-  DISCARD_LABEL,
-  INTERRUPTED_NOTE,
-  INTERRUPTED_TITLE,
-  RESUME_LEADER_LABEL,
-  RESUME_REQUEST_LABEL,
-} from './nowCopy'
 import { useAgentControl } from './useAgentControl'
 import { useInterruptedRuns } from './useInterruptedRuns'
 
-const DISCARD_MESSAGE = 'Descarta o pedido interrompido. Não dá para retomar depois.'
-const DISCARD_CONFIRM_LABEL = 'Descartar pedido'
-
+const { t } = useI18n()
 const interrupted = useInterruptedRuns()
 const roster = useRoster()
 const projects = useProjects()
@@ -43,9 +35,9 @@ function isPausedRun(run: InterruptedRun): boolean {
     data-testid="interrupted-runs"
   >
     <summary class="cursor-pointer text-label font-semibold text-ink">
-      {{ INTERRUPTED_TITLE }} {{ interrupted.runs.length }}
+      {{ t('panel.interruptedTitle') }} {{ interrupted.runs.length }}
     </summary>
-    <p class="text-caption text-muted">{{ INTERRUPTED_NOTE }}</p>
+    <p class="text-caption text-muted">{{ t('panel.interruptedNote') }}</p>
     <ul class="flex flex-col gap-2">
       <li
         v-for="run in interrupted.runs"
@@ -64,7 +56,7 @@ function isPausedRun(run: InterruptedRun): boolean {
             data-testid="interrupted-resume-leader"
             @press="interrupted.resume(run)"
           >
-            {{ RESUME_LEADER_LABEL }}
+            {{ t('panel.resumeLeader') }}
           </UiButton>
           <UiButton
             v-else
@@ -74,12 +66,12 @@ function isPausedRun(run: InterruptedRun): boolean {
             data-testid="interrupted-resume"
             @press="interrupted.resume(run)"
           >
-            {{ RESUME_REQUEST_LABEL }}
+            {{ t('panel.resume') }}
           </UiButton>
           <UiConfirm
-            :label="DISCARD_LABEL"
-            :message="DISCARD_MESSAGE"
-            :confirm-label="DISCARD_CONFIRM_LABEL"
+            :label="t('panel.discard')"
+            :message="t('panel.discardMessage')"
+            :confirm-label="t('panel.discardConfirm')"
             data-testid="interrupted-discard"
             @confirm="interrupted.discard(run)"
           />

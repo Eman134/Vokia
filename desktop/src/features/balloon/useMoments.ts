@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { t } from '../../i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import type { MascotLook } from '../brand/mascotArt'
 import { fetchSettings, MOMENTS_CONFIG_SETTING_KEY, saveSetting } from '../settings/settingsApi'
@@ -24,48 +25,48 @@ export interface MomentDefinition {
 export const MOMENT_DEFINITIONS: readonly MomentDefinition[] = [
   {
     kind: 'memory',
-    label: 'Memória',
-    hint: 'fato novo numa conversa',
+    get label() { return t('balloon.moments.memory.label') },
+    get hint() { return t('balloon.moments.memory.hint') },
     defaultEnabled: true,
     mascot: 'piscando',
     source: 'conversa',
   },
   {
     kind: 'graph',
-    label: 'Grafo',
-    hint: 'arquivos ou artefatos ligados',
+    get label() { return t('balloon.moments.graph.label') },
+    get hint() { return t('balloon.moments.graph.hint') },
     defaultEnabled: true,
     mascot: 'animado',
     source: 'grafo',
   },
   {
     kind: 'decision',
-    label: 'Decisão',
-    hint: 'algo que vira ADR',
+    get label() { return t('balloon.moments.decision.label') },
+    get hint() { return t('balloon.moments.decision.hint') },
     defaultEnabled: true,
     mascot: 'piscando',
     source: 'chat',
   },
   {
     kind: 'skill',
-    label: 'Skill',
-    hint: 'um jeito de trabalhar repetido',
+    get label() { return t('balloon.moments.skill.label') },
+    get hint() { return t('balloon.moments.skill.hint') },
     defaultEnabled: true,
     mascot: 'animado',
     source: 'conversa',
   },
   {
     kind: 'conflict',
-    label: 'Conflito',
-    hint: 'dois agentes no mesmo arquivo',
+    get label() { return t('balloon.moments.conflict.label') },
+    get hint() { return t('balloon.moments.conflict.hint') },
     defaultEnabled: true,
     mascot: 'precisa-de-voce',
     source: 'codigo',
   },
   {
     kind: 'celebration',
-    label: 'Festa',
-    hint: 'feature concluída',
+    get label() { return t('balloon.moments.celebration.label') },
+    get hint() { return t('balloon.moments.celebration.hint') },
     defaultEnabled: true,
     mascot: 'feliz',
     source: 'conversa',
@@ -83,7 +84,6 @@ const DEFAULT_PREFERENCES: MomentsPreferences = {
 
 // Após 3 dispensas seguidas do mesmo tipo na sessão, o momento silencia automaticamente para evitar fadiga.
 const ADAPTIVE_DISMISS_THRESHOLD = 3
-const DISMISS_ACTION_LABEL = 'Agora não'
 
 export interface EmitMomentInput {
   kind: MomentKind
@@ -136,7 +136,7 @@ export const useMoments = defineStore('moments', () => {
       saveError.value = null
     } catch (error) {
       preferences.value = { ...preferences.value, [kind]: previous }
-      saveError.value = `Não foi possível salvar preferência de momento: ${String(error)}`
+      saveError.value = t('balloon.moments.saveError', { error: String(error) })
     }
   }
 
@@ -171,12 +171,12 @@ export const useMoments = defineStore('moments', () => {
           run: async () => {
             consecutiveDismissals.set(input.kind, 0)
             await input.onAccept()
-            return input.confirmText ?? 'Feito'
+            return input.confirmText ?? t('balloon.moments.done')
           },
         },
         {
           id: 'later',
-          label: DISMISS_ACTION_LABEL,
+          label: t('balloon.moments.later'),
           run: () => {
             consecutiveDismissals.set(
               input.kind,
@@ -194,10 +194,10 @@ export const useMoments = defineStore('moments', () => {
     const shown = emitMoment({
       kind: 'celebration',
       dedupeKey: `task-done:${itemId}`,
-      title: 'Feature concluída!',
+      title: t('balloon.moments.celebration.title'),
       text: title,
-      actionLabel: 'Ver no Backlog',
-      confirmText: 'Aberto no Backlog',
+      actionLabel: t('balloon.moments.viewInBacklog'),
+      confirmText: t('balloon.moments.openedInBacklog'),
       onAccept: () => {
         navigation.goTo('backlog')
       },
@@ -216,10 +216,10 @@ export const useMoments = defineStore('moments', () => {
       emitMoment({
         kind: 'conflict',
         dedupeKey: `conflict:${event.message.slice(0, 60)}`,
-        title: 'Dois agentes podem colidir no mesmo arquivo',
+        title: t('balloon.moments.conflict.title'),
         text: event.message,
-        actionLabel: 'Ordenar no plano',
-        confirmText: 'Aberto no Backlog',
+        actionLabel: t('balloon.moments.conflict.action'),
+        confirmText: t('balloon.moments.openedInBacklog'),
         onAccept: () => {
           navigation.goTo('backlog')
         },

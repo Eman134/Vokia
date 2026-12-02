@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import { useLogs } from '../team/useLogs'
 import {
   ALERT_TIMEOUT_MS,
@@ -10,8 +11,6 @@ import {
   type BalloonKind,
   type BalloonSource,
 } from './balloonTypes'
-
-const DISMISS_LABEL = 'Dispensar'
 
 const KIND_TIMEOUT_MS: Partial<Record<BalloonKind, number>> = {
   moment: MOMENT_TIMEOUT_MS,
@@ -126,7 +125,7 @@ export const useBalloons = defineStore('balloons', () => {
         source,
         title,
         text,
-        actions: [{ id: 'dismiss', label: DISMISS_LABEL }],
+        actions: [{ id: 'dismiss', label: t('balloon.dismiss') }],
       },
       options,
     )

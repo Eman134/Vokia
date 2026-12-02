@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiField from '../../ui/UiField.vue'
 import UiSelect from '../../ui/UiSelect.vue'
-import { CANCEL_LABEL, SAVE_LABEL } from '../agents/agentFormCopy'
 import type { Agent } from '../team/events'
 import { useRoster } from '../team/useRoster'
 import ModalPanel from './ModalPanel.vue'
@@ -28,6 +28,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ save: [edit: TeamEdit]; cancel: [] }>()
 
+const { t } = useI18n()
 const roster = useRoster()
 const name = ref(props.initialName)
 const instructions = ref(props.initialInstructions)
@@ -68,8 +69,8 @@ function save(): void {
         </label>
       </fieldset>
       <div class="flex justify-end gap-2">
-        <UiButton variant="quiet" size="lg" @press="emit('cancel')">{{ CANCEL_LABEL }}</UiButton>
-        <UiButton variant="primary" size="lg" :disabled="!canSave" @press="save">{{ SAVE_LABEL }}</UiButton>
+        <UiButton variant="quiet" size="lg" @press="emit('cancel')">{{ t('common.cancel') }}</UiButton>
+        <UiButton variant="primary" size="lg" :disabled="!canSave" @press="save">{{ t('common.save') }}</UiButton>
       </div>
     </form>
   </ModalPanel>

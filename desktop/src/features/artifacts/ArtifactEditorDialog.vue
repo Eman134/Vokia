@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import UiSegmented from '../../ui/UiSegmented.vue'
@@ -8,35 +9,7 @@ import { normalizeTag } from '../backlog/tags'
 import { useProjects } from '../projects/useProjects'
 import MarkdownText from '../team/MarkdownText.vue'
 import { pickArtifactFile, type ArtifactDocument, type ArtifactKindId, type ArtifactKindInfo } from './artifactApi'
-import {
-  EDITOR_BODY_LABEL,
-  EDITOR_BODY_MODE_LABEL,
-  EDITOR_CANCEL_LABEL,
-  EDITOR_CONFLICT_MESSAGE,
-  EDITOR_CREATE_LABEL,
-  EDITOR_CREATE_TITLE,
-  EDITOR_DISCARD_LABEL,
-  EDITOR_DISCARD_MESSAGE,
-  EDITOR_EDIT_TITLE,
-  EDITOR_FILE_PATH_LABEL,
-  EDITOR_FILE_PATH_PLACEHOLDER,
-  EDITOR_FILE_PICK_LABEL,
-  EDITOR_KEEP_LABEL,
-  EDITOR_KIND_LABEL,
-  EDITOR_PREVIEW_EMPTY,
-  EDITOR_PREVIEW_LABEL,
-  EDITOR_RELOAD_LABEL,
-  EDITOR_SAVE_LABEL,
-  EDITOR_SAVING_LABEL,
-  EDITOR_SUMMARY_LABEL,
-  EDITOR_SUMMARY_PLACEHOLDER,
-  EDITOR_TAGS_LABEL,
-  EDITOR_TAGS_PLACEHOLDER,
-  EDITOR_TITLE_LABEL,
-  EDITOR_TITLE_MAX_CHARS,
-  EDITOR_TITLE_PLACEHOLDER,
-  EDITOR_WRITE_LABEL,
-} from './artifactsCopy'
+import { EDITOR_TITLE_MAX_CHARS } from './artifactsCopy'
 import { useArtifacts } from './useArtifacts'
 
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -60,6 +33,7 @@ type BodyTab = typeof WRITE_TAB | typeof PREVIEW_TAB
 const props = defineProps<{ document?: ArtifactDocument }>()
 const emit = defineEmits<{ close: []; saved: [document: ArtifactDocument] }>()
 
+const { t } = useI18n()
 const artifacts = useArtifacts()
 const projects = useProjects()
 const titleId = useId()
@@ -109,10 +83,10 @@ const isFileKind = computed(() => kind.value === 'arquivo' || filePath.value.tri
 const canSubmit = computed(
   () => !artifacts.saving && title.value.trim() !== '' && (kind.value !== 'arquivo' || filePath.value.trim() !== ''),
 )
-const tabOptions = [
-  { label: EDITOR_WRITE_LABEL, value: WRITE_TAB },
-  { label: EDITOR_PREVIEW_LABEL, value: PREVIEW_TAB },
-] as const
+const tabOptions = computed(() => [
+  { label: t('artifacts.editor.write'), value: WRITE_TAB },
+  { label: t('artifacts.editor.preview'), value: PREVIEW_TAB },
+])
 
 // Trocar de tipo com o corpo ainda igual ao template anterior troca o template; texto já editado fica.
 watch(kind, (next) => {
@@ -210,16 +184,16 @@ async function reload(): Promise<void> {
       @keydown.enter.ctrl.exact.prevent="submit"
       @keydown.enter.meta.exact.prevent="submit"
     >
-      <b :id="titleId" class="text-control text-ink">{{ editing ? EDITOR_EDIT_TITLE : EDITOR_CREATE_TITLE }}</b>
+      <b :id="titleId" class="text-control text-ink">{{ editing ? t('artifacts.editor.editTitle') : t('artifacts.editor.createTitle') }}</b>
 
       <div v-if="!editing" class="flex flex-col gap-1.5">
-        <span :class="LABEL_CLASSES">{{ EDITOR_KIND_LABEL }}</span>
-        <UiSegmented v-model="kind" :options="kindOptions" :label="EDITOR_KIND_LABEL" wrap />
+        <span :class="LABEL_CLASSES">{{ t('artifacts.editor.kindLabel') }}</span>
+        <UiSegmented v-model="kind" :options="kindOptions" :label="t('artifacts.editor.kindLabel')" wrap />
       </div>
 
       <label class="flex flex-col gap-1.5" :for="titleFieldId">
         <span class="flex items-baseline justify-between gap-3">
-          <span :class="LABEL_CLASSES">{{ EDITOR_TITLE_LABEL }}</span>
+          <span :class="LABEL_CLASSES">{{ t('artifacts.editor.titleLabel') }}</span>
           <span class="text-tiny text-faint">{{ title.length }}/{{ EDITOR_TITLE_MAX_CHARS }}</span>
         </span>
         <input
@@ -227,51 +201,51 @@ async function reload(): Promise<void> {
           v-model="title"
           data-testid="artifact-title"
           :maxlength="EDITOR_TITLE_MAX_CHARS"
-          :placeholder="EDITOR_TITLE_PLACEHOLDER"
+          :placeholder="t('artifacts.editor.titlePlaceholder')"
           :class="[CONTROL_CLASSES, 'h-9']"
         />
       </label>
 
       <label class="flex flex-col gap-1.5" :for="summaryFieldId">
-        <span :class="LABEL_CLASSES">{{ EDITOR_SUMMARY_LABEL }}</span>
+        <span :class="LABEL_CLASSES">{{ t('artifacts.editor.summaryLabel') }}</span>
         <input
           :id="summaryFieldId"
           v-model="summary"
           data-testid="artifact-summary"
-          :placeholder="EDITOR_SUMMARY_PLACEHOLDER"
+          :placeholder="t('artifacts.editor.summaryPlaceholder')"
           :class="[CONTROL_CLASSES, 'h-9']"
         />
       </label>
 
       <label v-if="isFileKind" class="flex flex-col gap-1.5" :for="filePathFieldId">
-        <span :class="LABEL_CLASSES">{{ EDITOR_FILE_PATH_LABEL }}</span>
+        <span :class="LABEL_CLASSES">{{ t('artifacts.editor.filePathLabel') }}</span>
         <div class="flex gap-2">
           <input
             :id="filePathFieldId"
             v-model="filePath"
             data-testid="artifact-file-path"
-            :placeholder="EDITOR_FILE_PATH_PLACEHOLDER"
+            :placeholder="t('artifacts.editor.filePathPlaceholder')"
             :class="[CONTROL_CLASSES, 'h-9 flex-1 font-mono text-small']"
           />
-          <UiButton variant="quiet" size="sm" @press="pickFile">{{ EDITOR_FILE_PICK_LABEL }}</UiButton>
+          <UiButton variant="quiet" size="sm" @press="pickFile">{{ t('artifacts.editor.filePickLabel') }}</UiButton>
         </div>
       </label>
 
       <label class="flex flex-col gap-1.5" :for="tagsFieldId">
-        <span :class="LABEL_CLASSES">{{ EDITOR_TAGS_LABEL }}</span>
+        <span :class="LABEL_CLASSES">{{ t('artifacts.editor.tagsLabel') }}</span>
         <input
           :id="tagsFieldId"
           v-model="tagsText"
           data-testid="artifact-tags"
-          :placeholder="EDITOR_TAGS_PLACEHOLDER"
+          :placeholder="t('artifacts.editor.tagsPlaceholder')"
           :class="[CONTROL_CLASSES, 'h-9']"
         />
       </label>
 
       <div class="flex min-w-0 flex-col gap-1.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <label :class="LABEL_CLASSES" :for="bodyFieldId">{{ EDITOR_BODY_LABEL }}</label>
-          <UiSegmented v-model="tab" :options="tabOptions" :label="EDITOR_BODY_MODE_LABEL" />
+          <label :class="LABEL_CLASSES" :for="bodyFieldId">{{ t('artifacts.editor.bodyLabel') }}</label>
+          <UiSegmented v-model="tab" :options="tabOptions" :label="t('artifacts.editor.bodyModeLabel')" />
         </div>
         <textarea
           v-if="tab === WRITE_TAB"
@@ -285,27 +259,27 @@ async function reload(): Promise<void> {
         />
         <div v-else class="max-h-96 min-h-40 overflow-y-auto rounded-md border border-line bg-surface p-3" data-testid="artifact-preview">
           <MarkdownText v-if="body.trim()" :text="body" />
-          <p v-else class="text-small text-muted">{{ EDITOR_PREVIEW_EMPTY }}</p>
+          <p v-else class="text-small text-muted">{{ t('artifacts.editor.previewEmpty') }}</p>
         </div>
       </div>
 
       <div v-if="artifacts.conflict" class="flex min-w-0 flex-wrap items-center gap-3 rounded-md bg-surface-2 py-2 pl-3.5 pr-2 text-caption text-ink" role="alert">
-        <p class="min-w-0 flex-1">{{ EDITOR_CONFLICT_MESSAGE }}</p>
-        <UiButton variant="quiet" size="sm" data-testid="artifact-reload" @press="reload">{{ EDITOR_RELOAD_LABEL }}</UiButton>
+        <p class="min-w-0 flex-1">{{ t('artifacts.editor.conflictMessage') }}</p>
+        <UiButton variant="quiet" size="sm" data-testid="artifact-reload" @press="reload">{{ t('artifacts.editor.reload') }}</UiButton>
       </div>
       <UiNotice v-else-if="artifacts.error" :text="artifacts.error" @close="artifacts.clearFeedback()" />
 
       <div v-if="askingDiscard" class="flex min-w-0 flex-wrap items-center gap-2" role="alert">
-        <p class="min-w-0 flex-1 text-caption text-muted">{{ EDITOR_DISCARD_MESSAGE }}</p>
-        <UiButton variant="quiet" size="sm" data-testid="artifact-keep" @press="askingDiscard = false">{{ EDITOR_KEEP_LABEL }}</UiButton>
-        <UiButton variant="danger" size="sm" data-testid="artifact-discard" @press="emit('close')">{{ EDITOR_DISCARD_LABEL }}</UiButton>
+        <p class="min-w-0 flex-1 text-caption text-muted">{{ t('artifacts.editor.discardMessage') }}</p>
+        <UiButton variant="quiet" size="sm" data-testid="artifact-keep" @press="askingDiscard = false">{{ t('artifacts.editor.keepEditing') }}</UiButton>
+        <UiButton variant="danger" size="sm" data-testid="artifact-discard" @press="emit('close')">{{ t('artifacts.editor.discard') }}</UiButton>
       </div>
       <div v-else class="flex justify-end gap-2">
         <UiButton data-testid="artifact-cancel" variant="quiet" size="lg" :disabled="artifacts.saving" @press="requestClose">
-          {{ EDITOR_CANCEL_LABEL }}
+          {{ t('common.cancel') }}
         </UiButton>
         <UiButton data-testid="artifact-submit" variant="primary" size="lg" :disabled="!canSubmit" @press="submit">
-          {{ artifacts.saving ? EDITOR_SAVING_LABEL : editing ? EDITOR_SAVE_LABEL : EDITOR_CREATE_LABEL }}
+          {{ artifacts.saving ? t('common.saving') : editing ? t('common.save') : t('artifacts.editor.createSubmit') }}
         </UiButton>
       </div>
     </section>

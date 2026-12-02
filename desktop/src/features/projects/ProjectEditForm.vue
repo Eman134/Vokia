@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
@@ -10,25 +11,23 @@ import ProjectColorPicker from './ProjectColorPicker.vue'
 import ProjectIconPicker from './ProjectIconPicker.vue'
 import ProjectPermissionRules from './ProjectPermissionRules.vue'
 import { projectColorOf } from './projectColors'
-import { CANCEL_LABEL, EMPTY_PATH_TEXT, SAVE_LABEL } from './projetosCopy'
 import { SETUP_COMMAND_MAX_CHARS, type PermissionLevel, type Project, type ProjectEdit } from './projectsApi'
 
 const props = defineProps<{ project: Project }>()
 const emit = defineEmits<{ save: [input: ProjectEdit, level: PermissionLevel]; cancel: []; remove: [] }>()
 
-const PATH_LABEL = 'Pasta'
-const PERMISSION_LABEL = 'Permissões'
-const PERMISSION_OPTIONS: { label: string; value: PermissionLevel }[] = [
-  { label: 'Liberado', value: 'liberado' },
-  { label: 'Edição', value: 'edicao' },
-  { label: 'Leitura', value: 'leitura' },
-]
-const PERMISSION_HINTS: Record<PermissionLevel, string> = {
-  liberado: 'Lê, edita e roda os comandos da lista segura.',
-  edicao: 'Lê e edita arquivos, sem rodar comandos.',
-  leitura: 'Só lê os arquivos da pasta.',
-}
-const DIALOG_TITLE = 'Editar projeto'
+const { t } = useI18n()
+
+const permissionOptions = computed<{ label: string; value: PermissionLevel }[]>(() => [
+  { label: t('projects.edit.permissionLiberado'), value: 'liberado' },
+  { label: t('projects.edit.permissionEdicao'), value: 'edicao' },
+  { label: t('projects.edit.permissionLeitura'), value: 'leitura' },
+])
+const permissionHints = computed<Record<PermissionLevel, string>>(() => ({
+  liberado: t('projects.edit.permissionHintLiberado'),
+  edicao: t('projects.edit.permissionHintEdicao'),
+  leitura: t('projects.edit.permissionHintLeitura'),
+}))
 const NAME_FIELD_SELECTOR = 'input'
 const OVERLAY_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4'
 const DIALOG_CLASSES =
@@ -48,16 +47,12 @@ const color = ref<string>(projectColorOf(props.project))
 const level = ref<PermissionLevel>(props.project.permissionLevel)
 const setupCommand = ref(props.project.setupCommand ?? '')
 const teardownCommand = ref(props.project.teardownCommand ?? '')
-const SETUP_COMMAND_LABEL = 'Comando de preparo (opcional)'
-const SETUP_COMMAND_HINT = 'Roda dentro do worktree de cada item; até 300 caracteres.'
-const TEARDOWN_COMMAND_LABEL = 'Comando de encerramento (opcional)'
-const TEARDOWN_COMMAND_HINT = 'Roda antes de remover o worktree; até 300 caracteres.'
-const SETUP_COMMAND_TOO_LONG = `Use no máximo ${SETUP_COMMAND_MAX_CHARS} caracteres.`
+const setupCommandTooLong = computed(() => t('projects.edit.commandTooLong', { max: SETUP_COMMAND_MAX_CHARS }))
 const setupCommandError = computed(() =>
-  [...setupCommand.value].length > SETUP_COMMAND_MAX_CHARS ? SETUP_COMMAND_TOO_LONG : undefined,
+  [...setupCommand.value].length > SETUP_COMMAND_MAX_CHARS ? setupCommandTooLong.value : undefined,
 )
 const teardownCommandError = computed(() =>
-  [...teardownCommand.value].length > SETUP_COMMAND_MAX_CHARS ? SETUP_COMMAND_TOO_LONG : undefined,
+  [...teardownCommand.value].length > SETUP_COMMAND_MAX_CHARS ? setupCommandTooLong.value : undefined,
 )
 
 function close(): void {
@@ -98,52 +93,52 @@ onMounted(() => dialog.value?.querySelector<HTMLElement>(NAME_FIELD_SELECTOR)?.f
       @keydown.tab="trapFocus($event, dialog)"
     >
     <UiCloseButton class="absolute right-3 top-3 z-10" @press="close()" />
-    <h2 :id="titleId" class="text-control font-bold text-ink">{{ DIALOG_TITLE }}</h2>
-    <UiField v-model="name" label="Nome" data-testid="edit-name" />
+    <h2 :id="titleId" class="text-control font-bold text-ink">{{ t('projects.edit.title') }}</h2>
+    <UiField v-model="name" :label="t('projects.edit.nameLabel')" data-testid="edit-name" />
     <div class="flex flex-col gap-1.5">
-      <span class="text-label font-medium text-muted">{{ PATH_LABEL }}</span>
-      <div :class="PATH_CLASSES" :title="project.path">{{ project.path || EMPTY_PATH_TEXT }}</div>
+      <span class="text-label font-medium text-muted">{{ t('projects.edit.pathLabel') }}</span>
+      <div :class="PATH_CLASSES" :title="project.path">{{ project.path || t('projects.emptyPath') }}</div>
     </div>
     <ProjectIconPicker v-model="symbol" />
     <ProjectColorPicker v-model="color" />
-    <UiField v-model="description" label="Descrição" data-testid="edit-description" />
+    <UiField v-model="description" :label="t('projects.edit.descriptionLabel')" data-testid="edit-description" />
     <UiField
       v-model="setupCommand"
-      :label="SETUP_COMMAND_LABEL"
-      :hint="SETUP_COMMAND_HINT"
+      :label="t('projects.edit.setupCommandLabel')"
+      :hint="t('projects.edit.setupCommandHint')"
       :error="setupCommandError"
       data-testid="edit-setup-command"
     />
     <UiField
       v-model="teardownCommand"
-      :label="TEARDOWN_COMMAND_LABEL"
-      :hint="TEARDOWN_COMMAND_HINT"
+      :label="t('projects.edit.teardownCommandLabel')"
+      :hint="t('projects.edit.teardownCommandHint')"
       :error="teardownCommandError"
       data-testid="edit-teardown-command"
     />
     <div class="flex flex-col gap-1.5">
       <UiSegmented
         v-model="level"
-        :options="PERMISSION_OPTIONS"
-        :label="PERMISSION_LABEL"
+        :options="permissionOptions"
+        :label="t('projects.edit.permissionLabel')"
         data-testid="edit-permission"
       />
-      <p class="text-caption text-muted">{{ PERMISSION_HINTS[level] }}</p>
+      <p class="text-caption text-muted">{{ permissionHints[level] }}</p>
     </div>
     <ProjectPermissionRules :project-id="project.id" />
     <div :class="FOOTER_CLASSES">
       <UiConfirm
         class="mr-auto"
-        label="Excluir"
-        message="Remove o projeto, conversas, backlog e planos do app. A pasta no disco não é apagada."
-        confirm-label="Excluir projeto"
+        :label="t('common.delete')"
+        :message="t('projects.edit.deleteMessage')"
+        :confirm-label="t('projects.edit.deleteConfirm')"
         @confirm="emit('remove')"
       />
       <UiButton variant="quiet" size="lg" data-testid="edit-cancel" @press="close()">
-        {{ CANCEL_LABEL }}
+        {{ t('common.cancel') }}
       </UiButton>
       <UiButton variant="primary" size="lg" data-testid="edit-save" :disabled="Boolean(setupCommandError || teardownCommandError)" @press="submit">
-        {{ SAVE_LABEL }}
+        {{ t('common.save') }}
       </UiButton>
     </div>
     </section>

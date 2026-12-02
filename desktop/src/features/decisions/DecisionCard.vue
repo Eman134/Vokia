@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiChip from '../../ui/UiChip.vue'
 import UiField from '../../ui/UiField.vue'
@@ -14,12 +15,8 @@ import { PORTRAIT_SIZES } from '../team/portraitArt'
 import {
   acceptsTypedAnswer,
   actionsFor,
-  ANSWER_LABEL,
-  CHOOSE_HINT,
-  CHOOSE_LABEL,
   chosenAnswer as pickAnswer,
   KIND_LABELS,
-  OTHER_FIELD_LABEL,
   optionMessage,
   PERMISSION_ALWAYS,
   PERMISSION_DENY,
@@ -29,6 +26,7 @@ import { useDecisions, type PanelCard } from './useDecisions'
 
 const props = defineProps<{ card: PanelCard }>()
 
+const { t } = useI18n()
 const decisions = useDecisions()
 const backlog = useBacklog()
 const navigation = useNavigation()
@@ -55,7 +53,7 @@ const validationCriteria = computed(() => {
   const criteria = validationTask.value?.criteria ?? []
   if (criteria.length === 0) return null
   const done = criteria.filter((c) => c.done).length
-  return `${done}/${criteria.length} critérios`
+  return t('decisions.criteriaCount', { done, total: criteria.length })
 })
 
 watch(otherText, (text) => {
@@ -84,7 +82,7 @@ function run(action: CardAction): void {
 function viewValidationCard(): void {
   const itemId = props.card.itemId
   if (props.card.decisionId !== null) {
-    decisions.dismiss(props.card.decisionId, `Validação de ${props.card.title} aberta no card`)
+    decisions.dismiss(props.card.decisionId, t('decisions.validationOpened', { title: props.card.title }))
   }
   decisions.open = false
   if (itemId) {
@@ -104,7 +102,7 @@ function submitChoice(): void {
 
 function dismissChoice(): void {
   if (props.card.decisionId === null) return
-  decisions.dismiss(props.card.decisionId, `Decisão de ${name.value} ignorada`)
+  decisions.dismiss(props.card.decisionId, t('decisions.dismissedBy', { agent: name.value }))
 }
 </script>
 
@@ -153,14 +151,14 @@ function dismissChoice(): void {
           @press="choose(option)"
         />
       </div>
-      <UiField v-model="otherText" class="mt-2" :label="OTHER_FIELD_LABEL" @keydown.enter.prevent="submitChoice" />
+      <UiField v-model="otherText" class="mt-2" :label="t('decisions.otherFieldLabel')" @keydown.enter.prevent="submitChoice" />
       <div class="mt-2 flex items-center justify-end gap-2">
-        <span v-if="card.kind === 'escolha' && chosenAnswer === ''" class="mr-auto text-caption text-muted">{{ CHOOSE_HINT }}</span>
+        <span v-if="card.kind === 'escolha' && chosenAnswer === ''" class="mr-auto text-caption text-muted">{{ t('decisions.chooseHint') }}</span>
         <UiButton variant="quiet" size="sm" data-testid="decision-dismiss" @press="dismissChoice">
-          Ignorar
+          {{ t('decisions.dismiss') }}
         </UiButton>
         <UiButton variant="approve" size="sm" :disabled="chosenAnswer === ''" @press="submitChoice">
-          {{ card.kind === 'escolha' ? CHOOSE_LABEL : ANSWER_LABEL }}
+          {{ card.kind === 'escolha' ? t('decisions.choose') : t('decisions.answer') }}
         </UiButton>
       </div>
     </template>
@@ -172,7 +170,7 @@ function dismissChoice(): void {
         data-testid="validation-view-card"
         @press="viewValidationCard"
       >
-        Visualizar
+        {{ t('decisions.view') }}
       </UiButton>
       <UiButton
         v-for="action in actions"
@@ -185,7 +183,7 @@ function dismissChoice(): void {
         {{ action.label }}
       </UiButton>
       <UiButton v-if="card.decisionId !== null" variant="quiet" size="sm" data-testid="decision-dismiss" @press="dismissChoice">
-        Ignorar
+        {{ t('decisions.dismiss') }}
       </UiButton>
     </div>
   </li>

@@ -1,13 +1,15 @@
+import { t } from '../../i18n'
+
 // As chaves casam com os tokens --color-project-* de styles/tokens.css e com PROJECT_COLORS de projects/manage.rs.
 export const PROJECT_COLORS = {
-  rose: { label: 'Rosa' },
-  peach: { label: 'Pêssego' },
-  yellow: { label: 'Amarelo' },
-  green: { label: 'Verde' },
-  teal: { label: 'Turquesa' },
-  blue: { label: 'Azul' },
-  purple: { label: 'Roxo' },
-  pink: { label: 'Magenta' },
+  rose: { get label() { return t('projects.colors.rose') } },
+  peach: { get label() { return t('projects.colors.peach') } },
+  yellow: { get label() { return t('projects.colors.yellow') } },
+  green: { get label() { return t('projects.colors.green') } },
+  teal: { get label() { return t('projects.colors.teal') } },
+  blue: { get label() { return t('projects.colors.blue') } },
+  purple: { get label() { return t('projects.colors.purple') } },
+  pink: { get label() { return t('projects.colors.pink') } },
 } as const
 
 export type ProjectColorKey = keyof typeof PROJECT_COLORS

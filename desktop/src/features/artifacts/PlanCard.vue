@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiBadge from '../../ui/UiBadge.vue'
 import UiProgress from '../../ui/UiProgress.vue'
 import { DEFAULT_JITTER, sketchRect } from '../../ui/sketch/sketchPath'
@@ -24,9 +25,11 @@ const props = defineProps<{
 
 defineEmits<{ open: [] }>()
 
+const { t } = useI18n()
+
 const progress = computed(() => planProgress(props.stages))
 const stageCount = computed(() => (props.stages.length > 0 ? props.stages.length : props.proposal.lots.length))
-const stageLabel = computed(() => `${stageCount.value} ${stageCount.value === 1 ? 'etapa' : 'etapas'}`)
+const stageLabel = computed(() => t('artifacts.plan.stageCount', { count: stageCount.value }, stageCount.value))
 const chip = computed(() => planChip(props.state, props.item.column))
 const summary = computed(() => plainSummary(props.proposal.summary))
 const finished = computed(() => isStageDone(props.item))
@@ -35,13 +38,13 @@ const cardColumn = computed(() => (props.state === 'vinculado' || props.item.col
 </script>
 
 <template>
-  <button type="button" :class="CARD_CLASSES" :style="sheetTilt(item.id)" :aria-label="`Abrir plano ${item.title}`" @click="$emit('open')">
+  <button type="button" :class="CARD_CLASSES" :style="sheetTilt(item.id)" :aria-label="t('artifacts.plan.openAria', { title: item.title })" @click="$emit('open')">
     <!-- O plano se distingue pela aba desenhada à mão, não pela cor do fundo. -->
     <span aria-hidden="true" :class="TAB_CLASSES" :style="{ width: `${TAB_WIDTH}px`, height: `${TAB_HEIGHT}px` }">
       <svg class="absolute inset-0 overflow-visible text-graphite" :viewBox="`0 0 ${TAB_WIDTH} ${TAB_HEIGHT}`" fill="none" stroke="currentColor">
         <path :d="TAB_PATH" stroke-width="1.2" stroke-linecap="round" vector-effect="non-scaling-stroke" />
       </svg>
-      plano
+      {{ t('artifacts.plan.tabLabel') }}
     </span>
     <span class="flex min-w-0 flex-wrap items-center gap-2.5 pt-1">
       <span :class="['min-w-0 flex-1 text-lead', finished ? 'text-muted' : 'text-ink', WRAP_CLASSES]">{{ item.title }}</span>
@@ -50,7 +53,7 @@ const cardColumn = computed(() => (props.state === 'vinculado' || props.item.col
     <span v-if="summary" :class="['text-small text-muted', SUMMARY_LINES_CLASSES, WRAP_CLASSES]">{{ summary }}</span>
     <span :class="CARD_FOOTER_CLASSES">
       <span v-if="progress" class="flex flex-wrap justify-between gap-x-3">
-        <span>{{ progress.done }} de {{ progress.total }} etapas feitas</span>
+        <span>{{ t('artifacts.plan.stagesDone', { done: progress.done, total: progress.total }) }}</span>
         <span>{{ progress.percent }}%</span>
       </span>
       <UiProgress v-if="progress" :value="progress.percent" pencil />

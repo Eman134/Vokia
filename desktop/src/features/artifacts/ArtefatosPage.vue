@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiButton from '../../ui/UiButton.vue'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
@@ -23,28 +24,7 @@ import ArtifactCard from './ArtifactCard.vue'
 import ArtifactDocumentView from './ArtifactDocumentView.vue'
 import ArtifactEditorDialog from './ArtifactEditorDialog.vue'
 import ArtifactListRow from './ArtifactListRow.vue'
-import {
-  ARTIFACTS_ALL_LABEL,
-  ARTIFACTS_BACK_LABEL,
-  ARTIFACTS_EMPTY_TITLE,
-  ARTIFACTS_FILTER_LABEL,
-  ARTIFACTS_NEW_LABEL,
-  ARTIFACTS_OPENING_TEXT,
-  ARTIFACTS_PLANS_LABEL,
-  CLEAR_FILTERS_LABEL,
-  GROUP_LABEL,
-  IMPORT_LABEL,
-  kindTabLabel,
-  LAYOUT_LABEL,
-  LAYOUT_OPTIONS,
-  NOTHING_FOUND_TITLE,
-  PLAN_KIND_LABEL,
-  SEARCH_CLEAR_LABEL,
-  SEARCH_LABEL,
-  SEARCH_PLACEHOLDER,
-  STATE_FILTER_LABEL,
-  STATE_FILTER_OPTIONS,
-} from './artifactsCopy'
+import { groupLabel, kindTabLabel, layoutOptions, stateFilterOptions } from './artifactsCopy'
 import { DEFAULT_VIEW, readView, writeView, type ArtifactsView } from './artifactsView'
 import PlanArtifact from './PlanArtifact.vue'
 import PlanCard from './PlanCard.vue'
@@ -76,6 +56,7 @@ interface Opened {
   id: string
 }
 
+const { t } = useI18n()
 const backlog = useBacklog()
 const itemPlan = useItemPlan()
 const artifacts = useArtifacts()
@@ -102,8 +83,8 @@ function kindLabelOf(kind: string): string {
 const filter = ref<string>(ALL_FILTER)
 const filterOptions = computed<{ value: string; label: string }[]>(() => {
   const options = [
-    { value: ALL_FILTER, label: `${ARTIFACTS_ALL_LABEL} ${total.value}` },
-    { value: PLANS_FILTER, label: `${ARTIFACTS_PLANS_LABEL} ${plans.value.length}` },
+    { value: ALL_FILTER, label: `${t('artifacts.all')} ${total.value}` },
+    { value: PLANS_FILTER, label: `${t('artifacts.plans')} ${plans.value.length}` },
   ]
   for (const info of artifacts.kinds) {
     const count = documents.value.filter((document) => document.kind === info.kind).length
@@ -176,10 +157,12 @@ const groups = computed(() =>
   ),
 )
 const showGroupTitles = computed(() => groups.value.length > 1 || groups.value[0]?.id === CLOSED_GROUP)
+const stateOptions = computed(() => stateFilterOptions())
+const viewLayoutOptions = computed(() => layoutOptions())
 const stateModel = computed({
   get: (): StateFilter => view.value.state,
   set: (value) => {
-    view.value.state = STATE_FILTER_OPTIONS.find((option) => option.value === value)?.value ?? ALL_STATES
+    view.value.state = stateOptions.value.find((option) => option.value === value)?.value ?? ALL_STATES
   },
 })
 
@@ -194,7 +177,7 @@ function clearFilters(): void {
 }
 
 function kindOf(entry: CatalogEntry): string {
-  return entry.document ? kindLabelOf(entry.document.kind) : PLAN_KIND_LABEL
+  return entry.document ? kindLabelOf(entry.document.kind) : t('artifacts.planKindLabel')
 }
 
 function chipOf(entry: CatalogEntry): ReturnType<typeof planChip> | undefined {
@@ -204,10 +187,10 @@ function chipOf(entry: CatalogEntry): ReturnType<typeof planChip> | undefined {
 function progressOf(entry: CatalogEntry): string | undefined {
   if (entry.plan) {
     const progress = planProgress(entry.plan.stages)
-    return progress ? `${progress.done} de ${progress.total} etapas` : undefined
+    return progress ? t('artifacts.progressStages', { done: progress.done, total: progress.total }) : undefined
   }
   const checklist = entry.document ? artifacts.progress[entry.document.id] : undefined
-  return checklist && checklist.total > 0 ? `${checklist.done} de ${checklist.total} itens` : undefined
+  return checklist && checklist.total > 0 ? t('artifacts.progressItems', { done: checklist.done, total: checklist.total }) : undefined
 }
 
 function openEntry(entry: CatalogEntry): void {
@@ -319,17 +302,17 @@ function saved(document: ArtifactDocument): void {
           :disabled="!projectsStore.selected"
           @press="importing = true"
         >
-          {{ IMPORT_LABEL }}
+          {{ t('artifacts.import.button') }}
         </UiButton>
         <UiCreateButton v-if="!opened" :disabled="!projectsStore.selected" @press="openCreate">
-          {{ ARTIFACTS_NEW_LABEL }}
+          {{ t('artifacts.newArtifact') }}
         </UiCreateButton>
       </template>
     </UiPageHeader>
 
     <template v-if="openedPlan">
       <div>
-        <UiButton variant="quiet" size="sm" @press="back">{{ ARTIFACTS_BACK_LABEL }}</UiButton>
+        <UiButton variant="quiet" size="sm" @press="back">{{ t('common.back') }}</UiButton>
       </div>
       <PlanArtifact
         :key="openedPlan.item.id"
@@ -343,7 +326,7 @@ function saved(document: ArtifactDocument): void {
 
     <template v-else-if="viewingDocument">
       <div>
-        <UiButton variant="quiet" size="sm" @press="back">{{ ARTIFACTS_BACK_LABEL }}</UiButton>
+        <UiButton variant="quiet" size="sm" @press="back">{{ t('common.back') }}</UiButton>
       </div>
       <ArtifactDocumentView
         v-if="openedDocument"
@@ -352,35 +335,35 @@ function saved(document: ArtifactDocument): void {
         @edit="openEdit"
         @removed="back"
       />
-      <p v-else-if="artifacts.opening" class="text-small text-muted">{{ ARTIFACTS_OPENING_TEXT }}</p>
+      <p v-else-if="artifacts.opening" class="text-small text-muted">{{ t('artifacts.opening') }}</p>
       <UiNotice v-else-if="artifacts.error" :text="artifacts.error" @close="artifacts.clearFeedback()" />
     </template>
 
     <template v-else>
       <UiNotice v-if="artifacts.error" :text="artifacts.error" @close="artifacts.clearFeedback()" />
       <div class="flex flex-wrap items-center gap-3">
-        <UiSegmented v-model="filter" :options="filterOptions" :label="ARTIFACTS_FILTER_LABEL" wrap />
+        <UiSegmented v-model="filter" :options="filterOptions" :label="t('artifacts.filterLabel')" wrap />
         <div class="ml-auto flex min-w-0 flex-wrap items-center gap-2">
           <div class="relative w-64 max-w-full">
             <input
               v-model="view.query"
               type="text"
               :class="SEARCH_CLASSES"
-              :aria-label="SEARCH_LABEL"
-              :placeholder="SEARCH_PLACEHOLDER"
+              :aria-label="t('artifacts.searchLabel')"
+              :placeholder="t('artifacts.searchPlaceholder')"
               data-testid="artifacts-search"
             />
-            <button v-if="view.query" type="button" :class="SEARCH_CLEAR_CLASSES" :aria-label="SEARCH_CLEAR_LABEL" @click="view.query = ''">×</button>
+            <button v-if="view.query" type="button" :class="SEARCH_CLEAR_CLASSES" :aria-label="t('artifacts.searchClear')" @click="view.query = ''">×</button>
           </div>
-          <UiSelect v-model="stateModel" :options="STATE_FILTER_OPTIONS" :label="STATE_FILTER_LABEL" data-testid="artifacts-state" />
-          <UiSegmented v-model="view.layout" :options="LAYOUT_OPTIONS" :label="LAYOUT_LABEL" />
+          <UiSelect v-model="stateModel" :options="stateOptions" :label="t('artifacts.stateFilterLabel')" data-testid="artifacts-state" />
+          <UiSegmented v-model="view.layout" :options="viewLayoutOptions" :label="t('artifacts.layoutLabel')" />
         </div>
       </div>
 
       <div :class="AREA_CLASSES">
         <div aria-hidden="true" :class="DOT_GRID_CLASSES" />
         <div v-if="groups.length" :class="GROUPS_CLASSES">
-          <section v-for="group in groups" :key="group.id" class="flex flex-col gap-2" :aria-label="GROUP_LABEL[group.id]" :data-testid="`artifacts-group-${group.id}`">
+          <section v-for="group in groups" :key="group.id" class="flex flex-col gap-2" :aria-label="groupLabel(group.id)" :data-testid="`artifacts-group-${group.id}`">
             <button
               v-if="group.id === CLOSED_GROUP"
               type="button"
@@ -391,11 +374,11 @@ function saved(document: ArtifactDocument): void {
               @click="view.doneOpen = !view.doneOpen"
             >
               <span aria-hidden="true">{{ groupOpen(group.id) ? '▾' : '▸' }}</span>
-              {{ GROUP_LABEL[group.id] }}
+              {{ groupLabel(group.id) }}
               <span :class="GROUP_COUNT_CLASSES">{{ group.entries.length }}</span>
             </button>
             <h3 v-else-if="showGroupTitles" :class="GROUP_TITLE_CLASSES">
-              {{ GROUP_LABEL[group.id] }}
+              {{ groupLabel(group.id) }}
               <span :class="GROUP_COUNT_CLASSES">{{ group.entries.length }}</span>
             </h3>
             <div v-show="groupOpen(group.id)" :id="`artifacts-group-body-${group.id}`">
@@ -436,10 +419,10 @@ function saved(document: ArtifactDocument): void {
         </div>
         <div v-else :class="EMPTY_AREA_CLASSES">
           <UiSkeleton v-if="artifacts.loading && total === 0" type="list-item-two-line" :count="4" class="w-full max-w-2xl" />
-          <UiEmpty v-else-if="total === 0" :title="ARTIFACTS_EMPTY_TITLE" />
-          <UiEmpty v-else :title="NOTHING_FOUND_TITLE">
+          <UiEmpty v-else-if="total === 0" :title="t('artifacts.emptyTitle')" />
+          <UiEmpty v-else :title="t('artifacts.nothingFound')">
             <template #action>
-              <UiButton variant="quiet" size="sm" data-testid="artifacts-clear-filters" @press="clearFilters">{{ CLEAR_FILTERS_LABEL }}</UiButton>
+              <UiButton variant="quiet" size="sm" data-testid="artifacts-clear-filters" @press="clearFilters">{{ t('artifacts.clearFilters') }}</UiButton>
             </template>
           </UiEmpty>
         </div>

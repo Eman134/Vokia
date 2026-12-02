@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 defineProps<{ name: string }>()
 const emit = defineEmits<{ edit: []; remove: [] }>()
 
+const { t } = useI18n()
+
 const TRIGGER_GLYPH = '⋯'
-const DELETE_MESSAGE = 'Apaga o canal. As mensagens dele voltam para #geral.'
-const DELETE_LABEL = 'Excluir canal'
-const EDIT_LABEL = 'Editar canal'
 const TRIGGER_CLASSES =
   `absolute right-1 top-1/2 grid size-5 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-label font-bold text-muted transition-opacity duration-150 hover:bg-hover hover:text-ink focus-visible:opacity-100 ${INK_FOCUS_CLASSES} motion-reduce:transition-none`
 const TRIGGER_IDLE_CLASSES = 'opacity-0 group-hover:opacity-100'
@@ -21,8 +21,6 @@ const EDIT_ITEM_CLASSES = 'text-ink hover:bg-hover [&_svg]:text-muted hover:[&_s
 const DELETE_ITEM_CLASSES = 'text-danger hover:bg-danger/10'
 const ICON_CLASSES = 'size-4 shrink-0 transition-colors duration-150'
 const CONFIRM_MESSAGE_CLASSES = 'px-2 pt-1 text-caption text-muted'
-const CANCEL_LABEL = 'Cancelar'
-const CONFIRM_LABEL = 'Excluir'
 
 const open = ref(false)
 const confirming = ref(false)
@@ -75,22 +73,22 @@ onUnmounted(() => {
     <button
       type="button"
       :class="[TRIGGER_CLASSES, !open && TRIGGER_IDLE_CLASSES]"
-      :aria-label="`Ações do canal #${name}`"
-      :title="`Ações do canal #${name}`"
+      :aria-label="t('channels.menuActionsAria', { name })"
+      :title="t('channels.menuActionsAria', { name })"
       aria-haspopup="menu"
       :aria-expanded="open"
       @click="toggle"
     >
       {{ TRIGGER_GLYPH }}
     </button>
-    <div v-if="open" role="menu" :aria-label="`Ações do canal #${name}`" :class="POPOVER_CLASSES">
+    <div v-if="open" role="menu" :aria-label="t('channels.menuActionsAria', { name })" :class="POPOVER_CLASSES">
       <template v-if="!confirming">
         <button type="button" role="menuitem" :class="[ITEM_CLASSES, EDIT_ITEM_CLASSES]" @click="edit">
           <svg :class="ICON_CLASSES" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 20h9" />
             <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
           </svg>
-          {{ EDIT_LABEL }}
+          {{ t('channels.editTitle') }}
         </button>
         <hr class="mx-1 border-t border-line" />
         <button type="button" role="menuitem" :class="[ITEM_CLASSES, DELETE_ITEM_CLASSES]" @click="confirming = true">
@@ -100,14 +98,14 @@ onUnmounted(() => {
             <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
             <path d="M10 11v6M14 11v6" />
           </svg>
-          {{ DELETE_LABEL }}
+          {{ t('channels.deleteChannel') }}
         </button>
       </template>
       <template v-else>
-        <p :class="CONFIRM_MESSAGE_CLASSES">{{ DELETE_MESSAGE }}</p>
+        <p :class="CONFIRM_MESSAGE_CLASSES">{{ t('channels.deleteMessage') }}</p>
         <div class="flex gap-1.5">
-          <UiButton variant="quiet" size="sm" class="flex-1" @press="confirming = false">{{ CANCEL_LABEL }}</UiButton>
-          <UiButton variant="danger" size="sm" class="flex-1" data-testid="confirm-accept" @press="confirm">{{ CONFIRM_LABEL }}</UiButton>
+          <UiButton variant="quiet" size="sm" class="flex-1" @press="confirming = false">{{ t('common.cancel') }}</UiButton>
+          <UiButton variant="danger" size="sm" class="flex-1" data-testid="confirm-accept" @press="confirm">{{ t('common.delete') }}</UiButton>
         </div>
       </template>
     </div>

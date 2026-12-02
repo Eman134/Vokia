@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import { useBalloons } from '../balloon/useBalloons'
 import { useProjects } from '../projects/useProjects'
 import type { Agent, VokiaDecision } from '../team/events'
@@ -40,7 +41,6 @@ export interface AnswerLogEntry {
 }
 
 const ANSWER_LOG_LIMIT = 200
-const DECISION_PENDING_TITLE = 'Decisão pendente'
 
 export const useDecisions = defineStore('decisions', () => {
   const feed = useFeed()
@@ -95,7 +95,7 @@ export const useDecisions = defineStore('decisions', () => {
       }
       // Com o painel aberto a decisão já está à vista.
       if (!open.value && belongsToSelectedProject(event.projectId)) {
-        balloons.alert(DECISION_PENDING_TITLE, event.title, 'conversa', { log: false })
+        balloons.alert(t('decisions.pendingTitle'), event.title, 'conversa', { log: false })
       }
     }
   }
@@ -117,7 +117,7 @@ export const useDecisions = defineStore('decisions', () => {
     awaiting.set(id, { decision, answer: text, timer: setTimeout(() => void send(id), UNDO_WINDOW_MS) })
   }
 
-  function dismiss(id: number, message = 'Decisão ignorada'): void {
+  function dismiss(id: number, message = t('decisions.dismissedDefault')): void {
     const decision = pending.value.find((candidate) => candidate.id === id)
     if (decision === undefined) {
       return

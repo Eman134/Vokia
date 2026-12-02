@@ -138,20 +138,20 @@ onMounted(async () => {
         <input
           v-model="query"
           type="search"
-          placeholder="Buscar por nome, caminho ou repositório..."
-          aria-label="Buscar projetos"
+          :placeholder="t('projects.searchPlaceholder')"
+          :aria-label="t('projects.searchAria')"
           class="w-full rounded-md border border-line bg-surface px-3 py-1.5 text-caption text-ink placeholder:text-faint focus:border-ink/40 focus:outline-none"
         />
       </div>
       <span class="text-caption text-muted">
-        {{ filteredProjects.length }} {{ filteredProjects.length === 1 ? 'projeto' : 'projetos' }}
+        {{ t('projects.projectCount', { count: filteredProjects.length }, filteredProjects.length) }}
       </span>
     </div>
 
     <UiNotice v-if="failure" :text="failure" @close="failure = null" />
 
     <UiEmpty v-if="projectsStore.loaded && projectsStore.projects.length === 0" :title="t('projects.noProjectsText')" />
-    <UiEmpty v-else-if="projectsStore.loaded && filteredProjects.length === 0" title="Nenhum projeto encontrado para essa busca." />
+    <UiEmpty v-else-if="projectsStore.loaded && filteredProjects.length === 0" :title="t('projects.noSearchResults')" />
 
     <div :class="GRID_CLASSES">
       <ProjectCard
@@ -177,23 +177,25 @@ onMounted(async () => {
       >
         <div role="dialog" aria-modal="true" class="flex w-full max-w-md flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-paper">
           <div class="flex items-start justify-between gap-2">
-            <h2 class="text-control font-bold text-ink">Mapear grafo de memória</h2>
+            <h2 class="text-control font-bold text-ink">{{ t('projects.scanConfirmTitle') }}</h2>
             <UiCloseButton @press="confirmScanProject = null" />
           </div>
           <div class="flex flex-col gap-1.5">
-            <p class="text-caption leading-relaxed text-muted">
-              O agente fará uma varredura somente leitura em <strong>{{ confirmScanProject.name }}</strong> para identificar módulos, fluxos e convenções e preencher o grafo de memória.
-            </p>
+            <i18n-t keypath="projects.scanConfirmBody" tag="p" class="text-caption leading-relaxed text-muted">
+              <template #name>
+                <strong>{{ confirmScanProject.name }}</strong>
+              </template>
+            </i18n-t>
             <p class="text-caption text-muted">
-              Você será redirecionado para o canal geral para acompanhar o andamento.
+              {{ t('projects.scanConfirmFollow') }}
             </p>
           </div>
           <div class="flex justify-end gap-2">
             <UiButton variant="quiet" size="sm" @press="confirmScanProject = null">
-              Cancelar
+              {{ t('common.cancel') }}
             </UiButton>
             <UiButton variant="primary" size="sm" data-testid="project-scan-confirm-start" @press="confirmAndStartScan">
-              Iniciar mapeamento
+              {{ t('projects.scanConfirmStart') }}
             </UiButton>
           </div>
         </div>
@@ -203,7 +205,7 @@ onMounted(async () => {
     <ContextGraphModal
       :open="graphProject !== null"
       :project-id="graphProject?.id ?? null"
-      :title="graphProject ? `Grafo · ${graphProject.name}` : 'Grafo do projeto'"
+      :title="graphProject ? t('projects.graphTitleNamed', { name: graphProject.name }) : t('projects.graphTitleDefault')"
       query=""
       context-text=""
       :meta-summary="graphProject?.path"

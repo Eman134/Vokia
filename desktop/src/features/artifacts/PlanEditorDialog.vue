@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import UiSelect from '../../ui/UiSelect.vue'
@@ -16,40 +17,6 @@ import {
   startedStageOf,
   type PlanArtifactDetail,
 } from './artifactApi'
-import {
-  EDITOR_CANCEL_LABEL,
-  EDITOR_DISCARD_LABEL,
-  EDITOR_KEEP_LABEL,
-  EDITOR_RELOAD_LABEL,
-  EDITOR_SAVE_LABEL,
-  EDITOR_SAVING_LABEL,
-  EDITOR_TAGS_LABEL,
-  EDITOR_TAGS_PLACEHOLDER,
-  PLAN_EDITOR_ADD_STAGE_LABEL,
-  PLAN_EDITOR_CONFLICT_MESSAGE,
-  PLAN_EDITOR_CONTEXT_LABEL,
-  PLAN_EDITOR_DISCARD_MESSAGE,
-  PLAN_EDITOR_DONE_LABEL,
-  PLAN_EDITOR_ESTIMATE_LABEL,
-  PLAN_EDITOR_ESTIMATE_PLACEHOLDER,
-  PLAN_EDITOR_FILES_LABEL,
-  PLAN_EDITOR_LIMITS_LABEL,
-  PLAN_EDITOR_MOVE_DOWN_LABEL,
-  PLAN_EDITOR_MOVE_UP_LABEL,
-  PLAN_EDITOR_REMOVE_STAGE_LABEL,
-  PLAN_EDITOR_RISK_LABEL,
-  PLAN_EDITOR_SCRIPT_LABEL,
-  PLAN_EDITOR_STAGE_GOAL_LABEL,
-  PLAN_EDITOR_STAGE_TASKS_LABEL,
-  PLAN_EDITOR_STAGE_TITLE_LABEL,
-  PLAN_EDITOR_STAGES_LABEL,
-  PLAN_EDITOR_STARTED_HINT,
-  PLAN_EDITOR_STEPS_LABEL,
-  PLAN_EDITOR_SUMMARY_LABEL,
-  PLAN_EDITOR_TITLE,
-  PLAN_EDITOR_WHO_LABEL,
-  PLAN_EDITOR_WHO_NONE,
-} from './artifactsCopy'
 import { isStageStarted, matchStages } from './planProgress'
 
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -93,6 +60,7 @@ const STAGE_MARK_CLASSES =
 const props = defineProps<{ item: BacklogItem; artifact: PlanArtifactDetail; stages: BacklogItem[] }>()
 const emit = defineEmits<{ close: []; saved: [artifact: PlanArtifactDetail] }>()
 
+const { t } = useI18n()
 const itemPlan = useItemPlan()
 const projects = useProjects()
 const roster = useRoster()
@@ -225,7 +193,7 @@ function isRefused(stage: StageDraft): boolean {
 }
 
 function whoOptions(stage: StageDraft): { value: string; label: string }[] {
-  const options = [{ value: '', label: PLAN_EDITOR_WHO_NONE }, ...roster.agents.map((agent) => ({ value: agent.id, label: agent.name }))]
+  const options = [{ value: '', label: t('artifacts.planEditor.whoNone') }, ...roster.agents.map((agent) => ({ value: agent.id, label: agent.name }))]
   const who = stage.who.trim()
   return who === '' || options.some((option) => option.value === who) ? options : [...options, { value: who, label: who }]
 }
@@ -324,31 +292,31 @@ async function reload(): Promise<void> {
       @keydown.enter.ctrl.exact.prevent="submit"
       @keydown.enter.meta.exact.prevent="submit"
     >
-      <b :id="titleId" class="text-control text-ink">{{ PLAN_EDITOR_TITLE }} · {{ item.title }}</b>
+      <b :id="titleId" class="text-control text-ink">{{ t('artifacts.plan.edit') }} · {{ item.title }}</b>
 
       <label class="flex flex-col gap-1.5">
-        <span :class="LABEL_CLASSES">{{ PLAN_EDITOR_SUMMARY_LABEL }}</span>
+        <span :class="LABEL_CLASSES">{{ t('artifacts.editor.summaryLabel') }}</span>
         <textarea v-model="summary" data-testid="plan-editor-summary" :rows="SUMMARY_ROWS" :class="TEXTAREA_CLASSES" />
       </label>
 
       <div class="grid gap-3 sm:grid-cols-2">
         <label class="flex flex-col gap-1.5">
-          <span :class="LABEL_CLASSES">{{ PLAN_EDITOR_ESTIMATE_LABEL }}</span>
-          <input v-model="estimate" :placeholder="PLAN_EDITOR_ESTIMATE_PLACEHOLDER" :class="INPUT_CLASSES" />
+          <span :class="LABEL_CLASSES">{{ t('artifacts.planEditor.estimateLabel') }}</span>
+          <input v-model="estimate" :placeholder="t('artifacts.planEditor.estimatePlaceholder')" :class="INPUT_CLASSES" />
         </label>
         <label class="flex flex-col gap-1.5">
-          <span :class="LABEL_CLASSES">{{ EDITOR_TAGS_LABEL }}</span>
-          <input v-model="tagsText" :placeholder="EDITOR_TAGS_PLACEHOLDER" :class="INPUT_CLASSES" />
+          <span :class="LABEL_CLASSES">{{ t('artifacts.editor.tagsLabel') }}</span>
+          <input v-model="tagsText" :placeholder="t('artifacts.editor.tagsPlaceholder')" :class="INPUT_CLASSES" />
         </label>
       </div>
 
       <label class="flex flex-col gap-1.5">
-        <span :class="LABEL_CLASSES">{{ PLAN_EDITOR_RISK_LABEL }}</span>
+        <span :class="LABEL_CLASSES">{{ t('artifacts.plan.risksTitle') }}</span>
         <input v-model="risk" :class="INPUT_CLASSES" />
       </label>
 
       <div class="flex min-w-0 flex-col gap-2">
-        <span :class="LABEL_CLASSES">{{ PLAN_EDITOR_STAGES_LABEL }}</span>
+        <span :class="LABEL_CLASSES">{{ t('artifacts.plan.stagesTitle') }}</span>
         <ol class="flex flex-col gap-2.5">
           <li
             v-for="(stage, index) in drafts"
@@ -361,21 +329,21 @@ async function reload(): Promise<void> {
               <input
                 v-model="stage.title"
                 data-testid="plan-editor-stage-title"
-                :aria-label="`${PLAN_EDITOR_STAGE_TITLE_LABEL} da etapa ${index + 1}`"
-                :placeholder="PLAN_EDITOR_STAGE_TITLE_LABEL"
+                :aria-label="t('artifacts.planEditor.stageTitleAria', { index: index + 1 })"
+                :placeholder="t('artifacts.editor.titleLabel')"
                 :class="INPUT_CLASSES"
               />
               <UiButton
                 variant="quiet"
                 size="sm"
-                :aria-label="PLAN_EDITOR_MOVE_UP_LABEL"
+                :aria-label="t('artifacts.planEditor.moveUp')"
                 :disabled="index === 0"
                 @press="moveStage(index, -1)"
               >↑</UiButton>
               <UiButton
                 variant="quiet"
                 size="sm"
-                :aria-label="PLAN_EDITOR_MOVE_DOWN_LABEL"
+                :aria-label="t('artifacts.planEditor.moveDown')"
                 :disabled="index === drafts.length - 1"
                 @press="moveStage(index, 1)"
               >↓</UiButton>
@@ -384,17 +352,17 @@ async function reload(): Promise<void> {
                 size="sm"
                 data-testid="plan-editor-remove"
                 :disabled="isStarted(stage)"
-                :title="isStarted(stage) ? PLAN_EDITOR_STARTED_HINT : undefined"
+                :title="isStarted(stage) ? t('artifacts.planEditor.startedHint') : undefined"
                 @press="removeStage(index)"
-              >{{ PLAN_EDITOR_REMOVE_STAGE_LABEL }}</UiButton>
+              >{{ t('artifacts.planEditor.removeStage') }}</UiButton>
             </div>
 
             <label class="flex flex-col gap-1.5">
-              <span :class="LABEL_CLASSES">{{ PLAN_EDITOR_STAGE_GOAL_LABEL }}</span>
+              <span :class="LABEL_CLASSES">{{ t('artifacts.planEditor.stageGoalLabel') }}</span>
               <input v-model="stage.goal" :class="INPUT_CLASSES" />
             </label>
             <label class="flex flex-col gap-1.5">
-              <span :class="LABEL_CLASSES">{{ PLAN_EDITOR_STAGE_TASKS_LABEL }}</span>
+              <span :class="LABEL_CLASSES">{{ t('artifacts.planEditor.stageTasksLabel') }}</span>
               <textarea v-model="stage.tasks" :rows="TEXTAREA_ROWS" :class="TEXTAREA_CLASSES" />
             </label>
 
@@ -405,31 +373,31 @@ async function reload(): Promise<void> {
               :aria-expanded="stage.scriptOpen"
               @click="stage.scriptOpen = !stage.scriptOpen"
             >
-              <span aria-hidden="true">{{ stage.scriptOpen ? '▾' : '▸' }}</span>{{ PLAN_EDITOR_SCRIPT_LABEL }}
+              <span aria-hidden="true">{{ stage.scriptOpen ? '▾' : '▸' }}</span>{{ t('artifacts.planEditor.scriptLabel') }}
             </button>
             <div v-if="stage.scriptOpen" class="flex flex-col gap-2.5 rounded-md bg-surface-2 p-3">
               <div class="flex flex-col gap-1.5">
-                <span :class="LABEL_CLASSES">{{ PLAN_EDITOR_WHO_LABEL }}</span>
-                <UiSelect v-model="stage.who" :options="whoOptions(stage)" :label="PLAN_EDITOR_WHO_LABEL" />
+                <span :class="LABEL_CLASSES">{{ t('artifacts.planEditor.whoLabel') }}</span>
+                <UiSelect v-model="stage.who" :options="whoOptions(stage)" :label="t('artifacts.planEditor.whoLabel')" />
               </div>
               <label class="flex flex-col gap-1.5">
-                <span :class="LABEL_CLASSES">{{ PLAN_EDITOR_CONTEXT_LABEL }}</span>
+                <span :class="LABEL_CLASSES">{{ t('artifacts.planEditor.contextLabel') }}</span>
                 <textarea v-model="stage.context" :rows="TEXTAREA_ROWS" :class="TEXTAREA_CLASSES" />
               </label>
               <label class="flex flex-col gap-1.5">
-                <span :class="LABEL_CLASSES">{{ PLAN_EDITOR_FILES_LABEL }}</span>
+                <span :class="LABEL_CLASSES">{{ t('artifacts.planEditor.filesLabel') }}</span>
                 <input v-model="stage.files" :class="INPUT_CLASSES" />
               </label>
               <label class="flex flex-col gap-1.5">
-                <span :class="LABEL_CLASSES">{{ PLAN_EDITOR_STEPS_LABEL }}</span>
+                <span :class="LABEL_CLASSES">{{ t('artifacts.planEditor.stepsLabel') }}</span>
                 <textarea v-model="stage.steps" :rows="TEXTAREA_ROWS" :class="TEXTAREA_CLASSES" />
               </label>
               <label class="flex flex-col gap-1.5">
-                <span :class="LABEL_CLASSES">{{ PLAN_EDITOR_DONE_LABEL }}</span>
+                <span :class="LABEL_CLASSES">{{ t('artifacts.planEditor.doneLabel') }}</span>
                 <textarea v-model="stage.done" :rows="TEXTAREA_ROWS" :class="TEXTAREA_CLASSES" />
               </label>
               <label class="flex flex-col gap-1.5">
-                <span :class="LABEL_CLASSES">{{ PLAN_EDITOR_LIMITS_LABEL }}</span>
+                <span :class="LABEL_CLASSES">{{ t('artifacts.planEditor.limitsLabel') }}</span>
                 <textarea v-model="stage.limits" :rows="TEXTAREA_ROWS" :class="TEXTAREA_CLASSES" />
               </label>
             </div>
@@ -437,7 +405,7 @@ async function reload(): Promise<void> {
         </ol>
         <div>
           <UiButton variant="quiet" size="sm" data-testid="plan-editor-add" @press="addStage">
-            + {{ PLAN_EDITOR_ADD_STAGE_LABEL }}
+            + {{ t('artifacts.planEditor.addStage') }}
           </UiButton>
         </div>
       </div>
@@ -447,20 +415,20 @@ async function reload(): Promise<void> {
         class="flex min-w-0 flex-wrap items-center gap-3 rounded-md bg-surface-2 py-2 pl-3.5 pr-2 text-caption text-ink"
         role="alert"
       >
-        <p class="min-w-0 flex-1">{{ PLAN_EDITOR_CONFLICT_MESSAGE }}</p>
-        <UiButton variant="quiet" size="sm" data-testid="plan-editor-reload" @press="reload">{{ EDITOR_RELOAD_LABEL }}</UiButton>
+        <p class="min-w-0 flex-1">{{ t('artifacts.planEditor.conflictMessage') }}</p>
+        <UiButton variant="quiet" size="sm" data-testid="plan-editor-reload" @press="reload">{{ t('artifacts.editor.reload') }}</UiButton>
       </div>
       <UiNotice v-else-if="error" :text="error" role="alert" @close="error = null" />
 
       <div v-if="askingDiscard" class="flex min-w-0 flex-wrap items-center gap-2" role="alert">
-        <p class="min-w-0 flex-1 text-caption text-muted">{{ PLAN_EDITOR_DISCARD_MESSAGE }}</p>
-        <UiButton variant="quiet" size="sm" @press="askingDiscard = false">{{ EDITOR_KEEP_LABEL }}</UiButton>
-        <UiButton variant="danger" size="sm" @press="emit('close')">{{ EDITOR_DISCARD_LABEL }}</UiButton>
+        <p class="min-w-0 flex-1 text-caption text-muted">{{ t('artifacts.planEditor.discardMessage') }}</p>
+        <UiButton variant="quiet" size="sm" @press="askingDiscard = false">{{ t('artifacts.editor.keepEditing') }}</UiButton>
+        <UiButton variant="danger" size="sm" @press="emit('close')">{{ t('artifacts.editor.discard') }}</UiButton>
       </div>
       <div v-else class="flex justify-end gap-2">
-        <UiButton variant="quiet" size="lg" :disabled="saving" @press="requestClose">{{ EDITOR_CANCEL_LABEL }}</UiButton>
+        <UiButton variant="quiet" size="lg" :disabled="saving" @press="requestClose">{{ t('common.cancel') }}</UiButton>
         <UiButton variant="primary" size="lg" data-testid="plan-editor-save" :disabled="saving" @press="submit">
-          {{ saving ? EDITOR_SAVING_LABEL : EDITOR_SAVE_LABEL }}
+          {{ saving ? t('common.saving') : t('common.save') }}
         </UiButton>
       </div>
     </section>

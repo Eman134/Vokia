@@ -1,6 +1,7 @@
 import { watch } from 'vue'
 import { defineStore } from 'pinia'
 import { invoke } from '@tauri-apps/api/core'
+import { t } from '../../i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import { listProviders } from '../providers/providersApi'
 import { DEFAULT_RECIPIENT } from '../team/agents'
@@ -11,9 +12,8 @@ import { useRoster } from '../team/useRoster'
 import { useProjects } from '../projects/useProjects'
 import type { BalloonAction, BalloonItem } from './balloonTypes'
 import { useBalloons } from './useBalloons'
-import { buildWorktreeFixPrompt, FIX_LABEL, FIX_SENT_TEXT, worktreeConflictName } from './worktreeConflictFix'
+import { buildWorktreeFixPrompt, FIX_LABEL, fixSentText, worktreeConflictName } from './worktreeConflictFix'
 
-const DISMISS_LABEL = 'Dispensar'
 const ERROR_ID = (index: number) => `error:${index}`
 const LIMIT_ERROR_TEXT = 'Limite esgotado'
 
@@ -43,7 +43,7 @@ function extractAvailableModelsFromError(message: string): string[] {
 
 function buildErrorBalloon(index: number, message: string, fix: BalloonAction | undefined): BalloonItem {
   const { title, detail } = errorSummary(message)
-  const dismiss: BalloonAction = { id: 'dismiss', label: DISMISS_LABEL, primary: fix === undefined }
+  const dismiss: BalloonAction = { id: 'dismiss', label: t('balloon.dismiss'), primary: fix === undefined }
   return {
     id: ERROR_ID(index),
     kind: 'error',
@@ -73,7 +73,7 @@ export const useErrorNotices = defineStore('errorNotices', () => {
       primary: true,
       run: () => {
         void requests.send(buildWorktreeFixPrompt(name, message), DEFAULT_RECIPIENT, { projectId: projects.selected?.id })
-        return FIX_SENT_TEXT
+        return fixSentText()
       },
     }
   }
@@ -104,7 +104,7 @@ export const useErrorNotices = defineStore('errorNotices', () => {
     if (nextModel) {
       actions.push({
         id: 'apply-valid-model',
-        label: `Corrigir para ${nextModel}`,
+        label: t('balloon.invalidModel.fixAction', { model: nextModel }),
         primary: true,
         run: async () => {
           await invoke('set_temporary_override', {
@@ -113,29 +113,33 @@ export const useErrorNotices = defineStore('errorNotices', () => {
             model: nextModel,
           })
           navigation.goTo('agentes')
-          return `Modelo atualizado para ${nextModel}`
+          return t('balloon.invalidModel.updated', { model: nextModel })
         },
       })
     }
     actions.push({
       id: 'open-agents',
-      label: 'Abrir Agentes',
+      label: t('balloon.invalidModel.openAgents'),
       primary: !nextModel,
       run: () => {
         navigation.goTo('agentes')
       },
     })
-    actions.push({ id: 'dismiss', label: DISMISS_LABEL })
+    actions.push({ id: 'dismiss', label: t('balloon.dismiss') })
+
+    const detailText = badModel
+      ? nextModel
+        ? t('balloon.invalidModel.detailWithNext', { model: badModel, nextModel })
+        : t('balloon.invalidModel.detail', { model: badModel })
+      : t('balloon.invalidModel.detailFallback')
 
     balloons.enqueue({
       id: ERROR_ID(index),
       kind: 'error',
       source: 'conversa',
       mascot: 'precisa-de-voce',
-      title: `Modelo inválido · ${agentLabel}`,
-      text: badModel
-        ? `O modelo "${badModel}" não é reconhecido pelo provedor.${nextModel ? ` Próximo modelo válido: ${nextModel}.` : ''}`
-        : 'O modelo configurado é inválido para este provedor.',
+      title: t('balloon.invalidModel.title', { agent: agentLabel }),
+      text: detailText,
       actions,
     })
   }

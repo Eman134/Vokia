@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import UiBadge from '../../ui/UiBadge.vue'
 import UiHandDivider from '../../ui/UiHandDivider.vue'
@@ -30,6 +31,7 @@ const STATE_PRIORITY: readonly AgentState[] = ['waiting', 'thinking', 'sending',
 
 const props = defineProps<{ agents: readonly Agent[] }>()
 
+const { t } = useI18n()
 const feed = useFeed()
 const roster = useRoster()
 const control = useAgentControl()
@@ -77,7 +79,7 @@ const teamGroups = computed<ActivityGroup[]>(() => {
   if (unplaced.length > 0) {
     groups.push({
       id: 'sem-time',
-      name: 'Sem time',
+      name: t('teammap.noTeam'),
       entries: unplaced.map((agent) => ({ agent, maxInstances: 1 })),
     })
   }
@@ -141,7 +143,7 @@ function runStepLabel(run: AgentRun): string | undefined {
             <span
               v-if="maxInstances > 1"
               class="shrink-0 rounded-full bg-surface-2 px-1.5 py-0.5 text-tiny font-medium text-muted"
-              :title="`Até ${maxInstances} instâncias em paralelo`"
+              :title="t('teammap.maxInstancesTitle', { count: maxInstances })"
               data-testid="agent-max-instances"
             >
               ×{{ maxInstances }} inst.

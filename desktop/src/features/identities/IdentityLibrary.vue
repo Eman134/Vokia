@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   IDENTITY_ESTILOS,
   IDENTITY_FAMILIES,
@@ -16,11 +17,13 @@ const ALL = 'todos'
 const COMPARE_LIMIT = 4
 const LIST_GLYPH_SIZE = 32
 
-const FILTERS = [
-  { key: 'recurso', label: 'Recurso', options: IDENTITY_RECURSOS },
-  { key: 'estilo', label: 'Estilo', options: IDENTITY_ESTILOS },
-  { key: 'paleta', label: 'Paleta', options: IDENTITY_PALETAS },
-] as const
+const { t } = useI18n()
+
+const FILTERS = computed(() => [
+  { key: 'recurso', label: t('identities.library.filterRecurso'), options: IDENTITY_RECURSOS },
+  { key: 'estilo', label: t('identities.library.filterEstilo'), options: IDENTITY_ESTILOS },
+  { key: 'paleta', label: t('identities.library.filterPaleta'), options: IDENTITY_PALETAS },
+] as const)
 
 const COMPARE_BACKGROUNDS = [
   { id: 'claro', surface: 'bg-surface', text: 'text-ink' },
@@ -36,7 +39,7 @@ const filters = reactive({ recurso: ALL, estilo: ALL, paleta: ALL })
 const selected = ref<CompareRef[]>([])
 
 const matchesFilters = (concept: IdentityConcept) =>
-  FILTERS.every(({ key }) => filters[key] === ALL || concept[key] === filters[key])
+  FILTERS.value.every(({ key }) => filters[key] === ALL || concept[key] === filters[key])
 
 const visibleFamilies = computed(() =>
   IDENTITY_FAMILIES.map((family) => ({ ...family, concepts: family.concepts.filter(matchesFilters) })).filter(
@@ -63,7 +66,7 @@ function toggleCompare(familyId: string, conceptId: string) {
 }
 
 function clearAll() {
-  for (const { key } of FILTERS) filters[key] = ALL
+  for (const { key } of FILTERS.value) filters[key] = ALL
   selected.value = []
 }
 </script>
@@ -71,10 +74,9 @@ function clearAll() {
 <template>
   <section class="mx-auto flex max-w-[1500px] flex-col gap-9 p-6">
     <header class="flex flex-col gap-2">
-      <h1 class="text-title font-semibold text-ink">Identidades visuais</h1>
+      <h1 class="text-title font-semibold text-ink">{{ t('identities.library.title') }}</h1>
       <p class="max-w-[72ch] text-lead text-muted">
-        Uma biblioteca de avatares, emblemas e símbolos para agentes, projetos, documentos, equipes, fluxos e
-        recursos. Cada conceito tem uma família, variações e marcas de estado que não dependem só de cor.
+        {{ t('identities.library.subtitle') }}
       </p>
     </header>
 
@@ -85,7 +87,7 @@ function clearAll() {
           v-model="filters[filter.key]"
           class="h-8 rounded-md border border-line bg-surface px-2 text-control text-ink"
         >
-          <option :value="ALL">Todos</option>
+          <option :value="ALL">{{ t('identities.library.all') }}</option>
           <option v-for="(text, value) in filter.options" :key="value" :value="value">{{ text }}</option>
         </select>
       </label>
@@ -94,16 +96,15 @@ function clearAll() {
         class="h-8 rounded-md border border-line bg-surface px-3 text-control text-ink"
         @click="clearAll"
       >
-        Limpar
+        {{ t('identities.library.clear') }}
       </button>
     </div>
 
     <section v-if="compareItems.length" class="flex flex-col gap-4">
       <div class="flex flex-wrap items-baseline gap-3">
-        <h2 class="text-section text-ink">Comparar</h2>
+        <h2 class="text-section text-ink">{{ t('identities.library.compare') }}</h2>
         <span class="text-caption text-muted">
-          {{ compareItems.length }} de {{ COMPARE_LIMIT }} escolhidos · tamanhos {{ COMPARE_SIZES.join(', ') }} em
-          fundo claro e escuro, estados e variações
+          {{ t('identities.library.compareSummary', { count: compareItems.length, limit: COMPARE_LIMIT, sizes: COMPARE_SIZES.join(', ') }) }}
         </span>
       </div>
       <div class="grid grid-cols-2 gap-3 max-md:grid-cols-1">

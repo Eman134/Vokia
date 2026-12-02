@@ -24,10 +24,10 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ update: [patch: Partial<FlowEdgeMeta>]; setKind: [kind: LineKind] }>()
 
-const KIND_OPTIONS = [
+const KIND_OPTIONS = computed(() => [
   { value: 'sync' as const, label: VIEW_COPY.lineSync },
   { value: 'async' as const, label: VIEW_COPY.lineAsync },
-]
+])
 const actionOptions = computed(() => props.actions.map((value) => ({ value, label: EDGE_ACTION_LABELS[value] })))
 const instructionsCount = computed(() => `${props.meta.instructions.length} / ${INSTRUCTIONS_MAX_CHARS}`)
 // 0 no seletor é "padrão": o limite do mapa (pair_turn_limit) vale.

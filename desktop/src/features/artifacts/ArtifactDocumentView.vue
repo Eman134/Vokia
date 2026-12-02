@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { convertFileSrc } from '@tauri-apps/api/core'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
@@ -13,20 +14,8 @@ import { agentName } from '../team/agents'
 import MarkdownText from '../team/MarkdownText.vue'
 import { openArtifactFile, revealArtifactFile, type ArtifactDocument } from './artifactApi'
 import { WRAP_CLASSES } from './artifactCardClasses'
-import {
-  DOCUMENT_ANONYMOUS_AUTHOR,
-  DOCUMENT_DELETE_CONFIRM_LABEL,
-  DOCUMENT_DELETE_LABEL,
-  DOCUMENT_DELETE_MESSAGE,
-  DOCUMENT_EDIT_LABEL,
-  DOCUMENT_EMPTY_BODY,
-  DOCUMENT_FILE_MISSING_PREVIEW,
-  DOCUMENT_OPEN_FILE_LABEL,
-  DOCUMENT_REVEAL_FILE_LABEL,
-} from './artifactsCopy'
 import { useArtifacts } from './useArtifacts'
 
-const DATE_LOCALE = 'pt-BR'
 const MARGIN_HEIGHT = 400
 const MARGIN_SEED = 4
 // A margem de caderno é um traço vertical que estica com a folha; o desenho cabe numa altura fixa.
@@ -39,6 +28,7 @@ const TITLE_CLASSES = `text-card-title text-ink ${WRAP_CLASSES}`
 const props = defineProps<{ document: ArtifactDocument; kindLabel: string }>()
 const emit = defineEmits<{ edit: []; removed: [] }>()
 
+const { t, locale } = useI18n()
 const artifacts = useArtifacts()
 const projects = useProjects()
 // Uma leitura recusada deixa o checkbox marcado no navegador; trocar a chave refaz o HTML a partir do documento.
@@ -89,9 +79,9 @@ async function revealFile(): Promise<void> {
   }
 }
 
-const author = computed(() => (props.document.author ? agentName(props.document.author) : DOCUMENT_ANONYMOUS_AUTHOR))
-const created = computed(() => new Date(props.document.createdAt).toLocaleString(DATE_LOCALE))
-const updated = computed(() => new Date(props.document.updatedAt).toLocaleString(DATE_LOCALE))
+const author = computed(() => (props.document.author ? agentName(props.document.author) : t('artifacts.document.anonymousAuthor')))
+const created = computed(() => new Date(props.document.createdAt).toLocaleString(locale.value))
+const updated = computed(() => new Date(props.document.updatedAt).toLocaleString(locale.value))
 
 async function toggle(index: number, done: boolean): Promise<void> {
   await artifacts.toggleCheck(props.document.id, index, done)
@@ -104,12 +94,12 @@ async function remove(): Promise<void> {
 </script>
 
 <template>
-  <article :class="SHEET_CLASSES" :aria-label="`Artefato ${document.title}`">
+  <article :class="SHEET_CLASSES" :aria-label="t('artifacts.document.ariaLabel', { title: document.title })">
     <svg :class="MARGIN_CLASSES" :viewBox="`0 0 8 ${MARGIN_HEIGHT}`" preserveAspectRatio="none" fill="none" stroke="currentColor" aria-hidden="true">
       <path :d="MARGIN_PATH" stroke-width="1.2" stroke-linecap="round" vector-effect="non-scaling-stroke" />
     </svg>
     <header class="flex min-w-0 flex-col gap-2">
-      <p class="text-caption text-muted">Artefatos › {{ kindLabel }} · <span class="font-mono">{{ document.id }}</span></p>
+      <p class="text-caption text-muted">{{ t('artifacts.document.breadcrumb', { kind: kindLabel }) }} · <span class="font-mono">{{ document.id }}</span></p>
       <div class="flex flex-wrap items-center gap-2.5">
         <div class="min-w-0 flex-1">
           <h3 :class="TITLE_CLASSES">{{ document.title }}</h3>
@@ -117,18 +107,18 @@ async function remove(): Promise<void> {
         </div>
         <div class="flex shrink-0 flex-wrap items-center gap-2">
           <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-edit" @press="emit('edit')">
-            {{ DOCUMENT_EDIT_LABEL }}
+            {{ t('common.edit') }}
           </UiButton>
           <UiConfirm
-            :label="DOCUMENT_DELETE_LABEL"
-            :message="DOCUMENT_DELETE_MESSAGE"
-            :confirm-label="DOCUMENT_DELETE_CONFIRM_LABEL"
+            :label="t('common.delete')"
+            :message="t('artifacts.document.deleteMessage')"
+            :confirm-label="t('artifacts.document.deleteConfirm')"
             :busy="artifacts.saving"
             @confirm="remove"
           />
         </div>
       </div>
-      <p class="text-small text-muted">{{ author }} · criado em {{ created }} · atualizado em {{ updated }}</p>
+      <p class="text-small text-muted">{{ t('artifacts.document.meta', { author, created, updated }) }}</p>
       <p v-if="document.summary" :class="['whitespace-pre-wrap text-body text-ink', WRAP_CLASSES]">{{ document.summary }}</p>
       <div v-if="document.tags.length" class="flex flex-wrap gap-1.5">
         <UiMarker v-for="tag in document.tags" :key="tag" :tone="tagMarkerTone(tag)" class="text-meta">{{ tagLabel(tag) }}</UiMarker>
@@ -138,26 +128,26 @@ async function remove(): Promise<void> {
     <UiNotice v-if="artifacts.error" :text="artifacts.error" @close="artifacts.clearFeedback()" />
     <UiNotice v-else-if="fileActionError" :text="fileActionError" @close="fileActionError = null" />
 
-    <section v-if="document.filePath" aria-label="Arquivo referenciado" class="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface-2 p-3">
+    <section v-if="document.filePath" :aria-label="t('artifacts.document.referencedFileAria')" class="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface-2 p-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0 flex-1">
           <p class="truncate text-control font-medium text-ink" :title="fileName">{{ fileName }}</p>
           <p class="truncate font-mono text-tiny text-muted" :title="document.filePath">{{ document.filePath }}</p>
         </div>
         <div class="flex shrink-0 flex-wrap gap-2">
-          <UiButton variant="quiet" size="sm" @press="openFile">{{ DOCUMENT_OPEN_FILE_LABEL }}</UiButton>
-          <UiButton variant="quiet" size="sm" @press="revealFile">{{ DOCUMENT_REVEAL_FILE_LABEL }}</UiButton>
+          <UiButton variant="quiet" size="sm" @press="openFile">{{ t('artifacts.document.openFile') }}</UiButton>
+          <UiButton variant="quiet" size="sm" @press="revealFile">{{ t('artifacts.document.revealFile') }}</UiButton>
         </div>
       </div>
       <video v-if="fileKind === 'video'" :src="fileUrl" controls preload="metadata" class="max-h-96 w-full rounded-sm bg-ink/5" />
       <img v-else-if="fileKind === 'image'" :src="fileUrl" :alt="document.title" class="max-h-96 max-w-full rounded-sm object-contain" />
       <audio v-else-if="fileKind === 'audio'" :src="fileUrl" controls class="w-full" />
-      <p v-else class="text-small text-muted">{{ DOCUMENT_FILE_MISSING_PREVIEW }}</p>
+      <p v-else class="text-small text-muted">{{ t('artifacts.document.fileMissingPreview') }}</p>
     </section>
 
-    <section aria-label="Conteúdo" class="min-w-0">
+    <section :aria-label="t('artifacts.document.contentAria')" class="min-w-0">
       <MarkdownText v-if="document.body.trim()" :key="renderKey" :text="document.body" tasks @toggle="toggle" />
-      <p v-else-if="!document.filePath" class="text-small text-muted">{{ DOCUMENT_EMPTY_BODY }}</p>
+      <p v-else-if="!document.filePath" class="text-small text-muted">{{ t('artifacts.document.emptyBody') }}</p>
     </section>
   </article>
 </template>

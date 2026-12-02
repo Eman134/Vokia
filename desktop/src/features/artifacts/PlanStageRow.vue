@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiBadge from '../../ui/UiBadge.vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiCheckbox from '../../ui/UiCheckbox.vue'
@@ -17,7 +18,6 @@ const CHECK_PATH = sketchCheck(CHECK_BOX, CHECK_BOX, CHECK_SEED, DEFAULT_JITTER)
 const STRIKE_CLASSES = 'pointer-events-none absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 text-muted'
 import { useBacklog } from '../backlog/useBacklog'
 import { useOpenCard } from './useOpenCard'
-import { STAGE_COLUMN_LABEL, STAGE_OPEN_LABEL } from './artifactsCopy'
 import { progressOf, stageChip, stagesOf } from './planProgress'
 
 const WRAP_CLASSES = 'wrap-break-word'
@@ -25,6 +25,7 @@ const ROW_CLASSES = 'flex min-w-0 flex-col gap-3 rounded-md border border-line p
 const EMPTY_PROGRESS = { done: 0, total: 0, percent: 0 }
 
 const props = defineProps<{ stage: BacklogItem; parentTitle?: string }>()
+const { t } = useI18n()
 
 const backlog = useBacklog()
 const column = computed<BacklogColumn>(() => props.stage.column ?? DEFAULT_COLUMN)
@@ -55,7 +56,7 @@ const childProgress = computed(
 </script>
 
 <template>
-  <article :class="ROW_CLASSES" :aria-label="`Etapa ${stage.title}`">
+  <article :class="ROW_CLASSES" :aria-label="t('artifacts.plan.stageAria', { title: stage.title })">
     <header class="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:gap-2.5">
       <div class="flex min-w-0 flex-1 flex-col gap-0.5">
         <p v-if="parentTitle" class="truncate text-meta text-muted">↳ {{ parentTitle }}</p>
@@ -75,16 +76,16 @@ const childProgress = computed(
       <UiSelect
         :model-value="column"
         :options="columnOptions"
-        :label="STAGE_COLUMN_LABEL"
+        :label="t('artifacts.plan.stageColumnLabel')"
         data-testid="stage-column"
         @update:model-value="moveTo"
       />
-      <UiButton variant="quiet" size="sm" data-testid="stage-open" @press="openCard(stage.id)">{{ STAGE_OPEN_LABEL }}</UiButton>
+      <UiButton variant="quiet" size="sm" data-testid="stage-open" @press="openCard(stage.id)">{{ t('artifacts.plan.openCard') }}</UiButton>
     </div>
 
     <div v-if="childProgress.total > 0" class="flex flex-col gap-1.5">
       <div class="flex flex-wrap justify-between gap-x-3 text-meta text-muted">
-        <span>{{ childProgress.done }} de {{ childProgress.total }} critérios dos filhos marcados</span>
+        <span>{{ t('artifacts.plan.childCriteriaProgress', { done: childProgress.done, total: childProgress.total }) }}</span>
         <span>{{ childProgress.percent }}%</span>
       </div>
       <UiProgress :value="childProgress.percent" pencil />

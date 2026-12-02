@@ -1,5 +1,7 @@
+import { t } from '../../i18n'
+
 export const ACTIVITY_COPY = {
-  title: 'Atividade',
-  projects: 'Projetos',
-  copies: (count: number): string => `${count} cópias em execução`,
+  get title() { return t('teammap.title') },
+  get projects() { return t('nav.projects') },
+  copies: (count: number): string => t('teammap.copies', { count }),
 } as const

@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import type { IdentityPaleta } from './identityFamilies'
 
 export type AvatarShapeId =
@@ -55,14 +56,14 @@ export interface AvatarProfile {
 }
 
 export const AVATAR_COLORS: AvatarColor[] = [
-  { id: 'azul', label: 'Azul', base: '#4f7cff', shade: '#2f56d6', paleta: 'fria' },
-  { id: 'laranja', label: 'Laranja', base: '#f08a3c', shade: '#c8611c', paleta: 'quente' },
-  { id: 'amarelo', label: 'Amarelo', base: '#e8b931', shade: '#b88c12', paleta: 'quente' },
-  { id: 'vermelho', label: 'Vermelho', base: '#e0524a', shade: '#b0332c', paleta: 'quente' },
-  { id: 'rosa', label: 'Rosa', base: '#e0609a', shade: '#b83d74', paleta: 'quente' },
-  { id: 'roxo', label: 'Roxo', base: '#8b6cf0', shade: '#6345cc', paleta: 'fria' },
-  { id: 'verde-agua', label: 'Verde-água', base: '#2bb3a8', shade: '#1a857c', paleta: 'fria' },
-  { id: 'onix', label: 'Ônix', base: '#2b2f4a', shade: '#1a1d33', paleta: 'neutra' },
+  { id: 'azul', get label() { return t('identities.colors.azul') }, base: '#4f7cff', shade: '#2f56d6', paleta: 'fria' },
+  { id: 'laranja', get label() { return t('identities.colors.laranja') }, base: '#f08a3c', shade: '#c8611c', paleta: 'quente' },
+  { id: 'amarelo', get label() { return t('identities.colors.amarelo') }, base: '#e8b931', shade: '#b88c12', paleta: 'quente' },
+  { id: 'vermelho', get label() { return t('identities.colors.vermelho') }, base: '#e0524a', shade: '#b0332c', paleta: 'quente' },
+  { id: 'rosa', get label() { return t('identities.colors.rosa') }, base: '#e0609a', shade: '#b83d74', paleta: 'quente' },
+  { id: 'roxo', get label() { return t('identities.colors.roxo') }, base: '#8b6cf0', shade: '#6345cc', paleta: 'fria' },
+  { id: 'verde-agua', get label() { return t('identities.colors.verdeAgua') }, base: '#2bb3a8', shade: '#1a857c', paleta: 'fria' },
+  { id: 'onix', get label() { return t('identities.colors.onix') }, base: '#2b2f4a', shade: '#1a1d33', paleta: 'neutra' },
 ]
 
 function wrapFace(eyes: string, mouth: string): string {
@@ -125,7 +126,7 @@ function dropParts(parts: { shadow: string; body: string; shine: string; extra?:
 export const AVATAR_SHAPES: AvatarShape[] = [
   {
     id: 'gota',
-    label: 'Gota',
+    get label() { return t('identities.shapes.gota') },
     body: (color) =>
       dropParts({
         shadow: `<ellipse cx="32" cy="58" rx="14" ry="2.5" fill="#1c1c21" opacity=".12"></ellipse>`,
@@ -136,7 +137,7 @@ export const AVATAR_SHAPES: AvatarShape[] = [
   },
   {
     id: 'gota-alongada',
-    label: 'Gota alongada',
+    get label() { return t('identities.shapes.gotaAlongada') },
     body: (color) =>
       dropParts({
         shadow: `<ellipse cx="32" cy="59" rx="12" ry="2.2" fill="#1c1c21" opacity=".12"></ellipse>`,
@@ -147,7 +148,7 @@ export const AVATAR_SHAPES: AvatarShape[] = [
   },
   {
     id: 'gota-dupla',
-    label: 'Gota dupla',
+    get label() { return t('identities.shapes.gotaDupla') },
     body: (color) =>
       dropParts({
         shadow: `<ellipse cx="32" cy="58" rx="15" ry="2.5" fill="#1c1c21" opacity=".12"></ellipse>`,
@@ -158,7 +159,7 @@ export const AVATAR_SHAPES: AvatarShape[] = [
   },
   {
     id: 'gota-folha',
-    label: 'Gota folha',
+    get label() { return t('identities.shapes.gotaFolha') },
     body: (color) =>
       dropParts({
         shadow: `<ellipse cx="32" cy="58" rx="14" ry="2.4" fill="#1c1c21" opacity=".12"></ellipse>`,
@@ -169,7 +170,7 @@ export const AVATAR_SHAPES: AvatarShape[] = [
   },
   {
     id: 'gota-nuvem',
-    label: 'Gota fofa',
+    get label() { return t('identities.shapes.gotaNuvem') },
     body: (color) =>
       dropParts({
         shadow: `<ellipse cx="32" cy="58" rx="16" ry="2.5" fill="#1c1c21" opacity=".12"></ellipse>`,
@@ -180,7 +181,7 @@ export const AVATAR_SHAPES: AvatarShape[] = [
   },
   {
     id: 'gota-chama',
-    label: 'Gota em chama',
+    get label() { return t('identities.shapes.gotaChama') },
     body: (color) =>
       dropParts({
         shadow: `<ellipse cx="32" cy="60" rx="14" ry="2.5" fill="#1c1c21" opacity=".12"></ellipse>`,
@@ -192,7 +193,7 @@ export const AVATAR_SHAPES: AvatarShape[] = [
   },
   {
     id: 'gota-cristal',
-    label: 'Gota cristal',
+    get label() { return t('identities.shapes.gotaCristal') },
     body: (color) =>
       dropParts({
         shadow: `<ellipse cx="32" cy="58" rx="14" ry="2.4" fill="#1c1c21" opacity=".12"></ellipse>`,
@@ -204,7 +205,7 @@ export const AVATAR_SHAPES: AvatarShape[] = [
   },
   {
     id: 'gota-escudo',
-    label: 'Gota escudo',
+    get label() { return t('identities.shapes.gotaEscudo') },
     body: (color) =>
       dropParts({
         shadow: `<ellipse cx="32" cy="59" rx="13" ry="2.3" fill="#1c1c21" opacity=".12"></ellipse>`,
@@ -216,7 +217,7 @@ export const AVATAR_SHAPES: AvatarShape[] = [
   },
   {
     id: 'gota-estrela',
-    label: 'Gota estrela',
+    get label() { return t('identities.shapes.gotaEstrela') },
     body: (color) =>
       dropParts({
         shadow: `<ellipse cx="32" cy="58" rx="14" ry="2.4" fill="#1c1c21" opacity=".12"></ellipse>`,

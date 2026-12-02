@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useChannels } from './useChannels'
 import type { Channel } from './channelsApi'
 import type { Agent } from '../team/events'
@@ -14,12 +15,6 @@ const NAME_MIN_CHARS = 2
 const NAME_MAX_CHARS = 32
 const INVALID_NAME_CHARS = /[^a-z0-9-]/g
 const WHITESPACE = /\s+/g
-const CREATE_LABEL = 'Criar canal'
-const SAVE_LABEL = 'Salvar alterações'
-const CANCEL_LABEL = 'Cancelar'
-const SELECT_ALL_LABEL = 'Selecionar todos'
-const CLEAR_LABEL = 'Limpar seleção'
-const NAME_RULES = 'Letras minúsculas, números e hífens, sem espaços.'
 const SECTION_LABEL_CLASSES = 'text-caption font-semibold text-ink'
 const NAME_FIELD_CLASSES =
   'flex h-10 items-center gap-1 rounded-md border border-line bg-surface-2 px-3 transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/30 motion-reduce:transition-none'
@@ -37,6 +32,7 @@ const LINK_CLASSES =
 const props = defineProps<{ channel?: Channel }>()
 const emit = defineEmits<{ done: []; cancel: [] }>()
 
+const { t } = useI18n()
 const channels = useChannels()
 const roster = useRoster()
 const name = ref(props.channel?.name ?? '')
@@ -47,10 +43,9 @@ const failure = ref<string | null>(null)
 const allSelected = computed(() => roster.agents.length > 0 && members.value.length === roster.agents.length)
 const membersEnough = computed(() => members.value.length >= MIN_MEMBERS)
 const canSubmit = computed(() => name.value.length >= NAME_MIN_CHARS && membersEnough.value && !busy.value)
-const membersSummary = computed(() => {
-  const count = members.value.length
-  return `${count} ${count === 1 ? 'agente selecionado' : 'agentes selecionados'} · mínimo ${MIN_MEMBERS}`
-})
+const membersSummary = computed(() =>
+  t('channels.membersSummary', { count: members.value.length, min: MIN_MEMBERS }, members.value.length),
+)
 
 function normalizeName(raw: string): string {
   return raw.toLowerCase().replace(WHITESPACE, '-').replace(INVALID_NAME_CHARS, '')
@@ -88,7 +83,7 @@ async function submit(): Promise<void> {
 <template>
   <form class="flex min-h-0 flex-col gap-5" @submit.prevent="submit">
     <div class="flex flex-col gap-1.5">
-      <label for="channel-name" :class="SECTION_LABEL_CLASSES">Nome do canal</label>
+      <label for="channel-name" :class="SECTION_LABEL_CLASSES">{{ t('channels.nameLabel') }}</label>
       <div :class="NAME_FIELD_CLASSES">
         <span class="text-control font-semibold text-muted" aria-hidden="true">#</span>
         <input
@@ -98,19 +93,19 @@ async function submit(): Promise<void> {
           :maxlength="NAME_MAX_CHARS"
           autocomplete="off"
           spellcheck="false"
-          placeholder="ex: squad-frontend"
+          :placeholder="t('channels.namePlaceholder')"
           class="min-w-0 flex-1 bg-transparent text-control text-ink outline-none placeholder:text-faint"
           @input="onNameInput"
         />
         <span class="text-tiny tabular-nums text-faint">{{ name.length }}/{{ NAME_MAX_CHARS }}</span>
       </div>
-      <p class="text-caption text-muted">{{ NAME_RULES }}</p>
+      <p class="text-caption text-muted">{{ t('channels.nameRules') }}</p>
     </div>
     <fieldset class="flex min-h-0 flex-col gap-2">
       <div class="flex items-center justify-between gap-2">
-        <legend :class="SECTION_LABEL_CLASSES">Agentes participantes</legend>
+        <legend :class="SECTION_LABEL_CLASSES">{{ t('channels.membersLabel') }}</legend>
         <button type="button" :class="LINK_CLASSES" @click="toggleAll">
-          {{ allSelected ? CLEAR_LABEL : SELECT_ALL_LABEL }}
+          {{ allSelected ? t('channels.clearSelection') : t('channels.selectAll') }}
         </button>
       </div>
       <ul class="flex max-h-60 min-h-0 flex-col gap-1.5 overflow-y-auto pr-0.5">
@@ -134,7 +129,7 @@ async function submit(): Promise<void> {
     </fieldset>
     <UiNotice v-if="failure" :text="failure" @close="failure = null" />
     <div class="flex items-center justify-end gap-2 border-t border-line pt-4">
-      <button type="button" :class="CANCEL_CLASSES" @click="emit('cancel')">{{ CANCEL_LABEL }}</button>
+      <button type="button" :class="CANCEL_CLASSES" @click="emit('cancel')">{{ t('common.cancel') }}</button>
       <button type="submit" :class="SUBMIT_CLASSES" :disabled="!canSubmit">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path v-if="channel" d="M5 12l5 5L20 7" />
@@ -143,7 +138,7 @@ async function submit(): Promise<void> {
             <line x1="5" y1="12" x2="19" y2="12" />
           </template>
         </svg>
-        <span>{{ channel ? SAVE_LABEL : CREATE_LABEL }}</span>
+        <span>{{ channel ? t('channels.saveChanges') : t('channels.createChannel') }}</span>
       </button>
     </div>
   </form>

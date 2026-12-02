@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useProjects } from '../projects/useProjects'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import type { Agent, VokiaBatchProgress } from '../team/events'
 import { useRoster } from '../team/useRoster'
 import { useOrchestration } from './useOrchestration'
 
-const DONE_NOTE = 'Todos os agentes retornaram.'
-
+const { t } = useI18n()
 const orchestration = useOrchestration()
 const projects = useProjects()
 const roster = useRoster()
@@ -48,7 +48,7 @@ function isComplete(batch: VokiaBatchProgress): boolean {
 <template>
   <section
     v-if="openBatches.length > 0"
-    aria-label="Lotes em andamento"
+    :aria-label="t('orchestration.batch.ariaLabel')"
     class="flex flex-col gap-2.5 rounded-xl border border-line bg-surface p-3"
     data-testid="batch-progress-list"
   >
@@ -59,10 +59,10 @@ function isComplete(batch: VokiaBatchProgress): boolean {
     >
       <div class="flex items-center justify-between gap-2">
         <span class="text-caption font-semibold text-ink">
-          Delegação de {{ roster.nameOf(batch.leader) }}
+          {{ t('orchestration.batch.delegatedBy', { name: roster.nameOf(batch.leader) }) }}
         </span>
         <span class="rounded-full bg-surface-2 px-2 py-0.5 text-tiny font-medium text-muted tabular-nums">
-          {{ batch.returned }}/{{ batch.total }} retornaram
+          {{ t('orchestration.batch.returnedCount', { returned: batch.returned, total: batch.total }) }}
         </span>
       </div>
 
@@ -80,24 +80,24 @@ function isComplete(batch: VokiaBatchProgress): boolean {
             v-if="row.status === 'returned'"
             class="shrink-0 text-tiny font-semibold text-ok"
           >
-            ✓ Retornou
+            ✓ {{ t('orchestration.batch.returned') }}
           </span>
           <span
             v-else-if="row.status === 'running'"
             class="shrink-0 animate-pulse text-tiny font-semibold text-accent"
           >
-            ● Trabalhando
+            ● {{ t('orchestration.batch.running') }}
           </span>
           <span
             v-else
             class="shrink-0 text-tiny text-muted"
           >
-            ○ Aguardando
+            ○ {{ t('orchestration.batch.pending') }}
           </span>
         </li>
       </ul>
 
-      <p v-if="isComplete(batch)" class="text-small text-muted">{{ DONE_NOTE }}</p>
+      <p v-if="isComplete(batch)" class="text-small text-muted">{{ t('orchestration.batch.allReturned') }}</p>
     </div>
   </section>
 </template>
