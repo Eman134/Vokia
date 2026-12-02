@@ -398,7 +398,8 @@
       "agents": "Agents",
       "jumpToAgent": "Jump to an agent",
       "searchAndSwitchAgent": "Search and switch agent",
-      "search": "Search"
+      "search": "Search",
+      "resizeAria": "Resize conversations sidebar"
     },
     "queue": {
       "teamTitle": "Team queue",

@@ -487,7 +487,10 @@ fn prompts_diferenciam_citacao_de_nome_e_delegacao_explicita_ou_arroba() {
         for mode in [ToolPromptMode::Mcp, ToolPromptMode::VokiaCli, ToolPromptMode::None] {
             let prompt = role(profile, None, "Roster.", None, "Contexto.", mode, ToolScope::Coordinator, None);
             assert!(prompt.contains("@"), "{prompt}");
-            assert!(prompt.contains("citar o nome"), "{prompt}");
+            assert!(
+                prompt.contains("citar o nome") || prompt.contains("mentioning the name"),
+                "{prompt}"
+            );
         }
         let interp = interpreter_role(team, None, None);
         assert!(interp.contains("@"), "{interp}");

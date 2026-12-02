@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useProjects } from '../projects/useProjects'
-import type { VokiaBatchProgress } from '../team/events'
+import AgentPortrait from '../team/AgentPortrait.vue'
+import type { Agent, VokiaBatchProgress } from '../team/events'
 import { useRoster } from '../team/useRoster'
 import { useOrchestration } from './useOrchestration'
 
-const BATCH_LABEL = 'Lote de'
-const RETURNED_LABEL = 'trocas voltaram:'
-const RUNNING_LABEL = 'em andamento:'
-const DONE_NOTE = 'Todas as trocas voltaram.'
+const DONE_NOTE = 'Todos os agentes retornaram.'
 
 const orchestration = useOrchestration()
 const projects = useProjects()
@@ -18,13 +16,28 @@ const openBatches = computed(() =>
   [...orchestration.batches.values()].filter((batch) => batch.projectId === projects.selected?.id),
 )
 
-function progressText(batch: VokiaBatchProgress): string {
-  const head = `${BATCH_LABEL} ${roster.nameOf(batch.leader)}: ${batch.returned} de ${batch.total} ${RETURNED_LABEL}`
-  if (batch.running.length === 0) {
-    return head
-  }
-  const names = batch.running.map((agent) => roster.nameOf(agent)).join(', ')
-  return `${head} ${RUNNING_LABEL} ${names}`
+interface BatchStepRow {
+  agent: Agent
+  name: string
+  status: 'returned' | 'running' | 'pending'
+}
+
+function stepRows(batch: VokiaBatchProgress): BatchStepRow[] {
+  const agents = batch.dispatched?.length ? batch.dispatched : batch.running
+  const returnedSet = new Set(batch.returnedAgents ?? [])
+  const runningSet = new Set(batch.running)
+  return agents.map((agent) => {
+    const status = returnedSet.has(agent)
+      ? 'returned'
+      : runningSet.has(agent)
+        ? 'running'
+        : 'pending'
+    return {
+      agent,
+      name: roster.nameOf(agent),
+      status,
+    }
+  })
 }
 
 function isComplete(batch: VokiaBatchProgress): boolean {
@@ -36,10 +49,54 @@ function isComplete(batch: VokiaBatchProgress): boolean {
   <section
     v-if="openBatches.length > 0"
     aria-label="Lotes em andamento"
-    class="flex flex-col gap-2 rounded-md border border-line bg-surface p-3"
+    class="flex flex-col gap-2.5 rounded-xl border border-line bg-surface p-3"
+    data-testid="batch-progress-list"
   >
-    <div v-for="batch in openBatches" :key="`${batch.projectId}:${batch.leader}`" class="flex flex-col gap-0.5">
-      <p class="text-caption text-ink">{{ progressText(batch) }}</p>
+    <div
+      v-for="batch in openBatches"
+      :key="`${batch.projectId}:${batch.leader}`"
+      class="flex flex-col gap-2"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-caption font-semibold text-ink">
+          Delegação de {{ roster.nameOf(batch.leader) }}
+        </span>
+        <span class="rounded-full bg-surface-2 px-2 py-0.5 text-tiny font-medium text-muted tabular-nums">
+          {{ batch.returned }}/{{ batch.total }} retornaram
+        </span>
+      </div>
+
+      <ul v-if="stepRows(batch).length > 0" class="flex flex-col gap-1">
+        <li
+          v-for="row in stepRows(batch)"
+          :key="row.agent"
+          class="flex items-center justify-between gap-2 rounded-lg bg-surface-2/70 px-2.5 py-1.5 text-caption"
+        >
+          <span class="flex min-w-0 items-center gap-2">
+            <AgentPortrait :who="row.agent" :size="18" />
+            <span class="truncate font-medium text-ink">{{ row.name }}</span>
+          </span>
+          <span
+            v-if="row.status === 'returned'"
+            class="shrink-0 text-tiny font-semibold text-ok"
+          >
+            ✓ Retornou
+          </span>
+          <span
+            v-else-if="row.status === 'running'"
+            class="shrink-0 animate-pulse text-tiny font-semibold text-accent"
+          >
+            ● Trabalhando
+          </span>
+          <span
+            v-else
+            class="shrink-0 text-tiny text-muted"
+          >
+            ○ Aguardando
+          </span>
+        </li>
+      </ul>
+
       <p v-if="isComplete(batch)" class="text-small text-muted">{{ DONE_NOTE }}</p>
     </div>
   </section>

@@ -410,6 +410,8 @@ export interface VokiaBatchProgress {
   returned: number
   total: number
   running: Agent[]
+  dispatched?: Agent[]
+  returnedAgents?: Agent[]
   done: boolean
 }
 

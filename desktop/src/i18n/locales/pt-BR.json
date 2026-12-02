@@ -398,7 +398,8 @@
       "agents": "Agentes",
       "jumpToAgent": "Ir rapidamente para um agente",
       "searchAndSwitchAgent": "Buscar e alternar agente",
-      "search": "Buscar"
+      "search": "Buscar",
+      "resizeAria": "Redimensionar barra lateral de conversas"
     },
     "queue": {
       "teamTitle": "Fila do time",

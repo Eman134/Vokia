@@ -354,6 +354,8 @@ pub enum VokiaEvent {
         returned: usize,
         total: usize,
         running: Vec<Agent>,
+        dispatched: Vec<Agent>,
+        returned_agents: Vec<Agent>,
         done: bool,
     },
     #[serde(rename_all = "camelCase")]

@@ -118,6 +118,8 @@ fn progress_event(batch: &Batch, done: bool) -> VokiaEvent {
         returned: batch.returned.len(),
         total: batch.dispatched.len(),
         running,
+        dispatched: batch.dispatched.clone(),
+        returned_agents: batch.returned.clone(),
         done,
     }
 }

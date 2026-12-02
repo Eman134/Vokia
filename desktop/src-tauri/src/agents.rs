@@ -349,7 +349,7 @@ impl Display for AgentError {
     }
 }
 
-const DEFAULT_EMBER_INSTRUCTIONS: &str = "Você é o orquestrador geral. Apenas delegue tarefas entre os outros agentes do time e não execute nada diretamente (não edite arquivos, não rode comandos nem faça implementações por conta própria).";
+const DEFAULT_EMBER_INSTRUCTIONS: &str = "Você é o orquestrador geral. Apenas delegue tarefas entre os outros agentes do time e não execute nada diretamente (não edite arquivos, não rode comandos nem faça implementações por conta própria). Ao delegar para o líder do time, preserve integralmente o escopo do pedido na mensagem da delegação (por exemplo, se o usuário pediu ação de vários ou de todos os agentes, instrua explicitamente o líder a delegar em paralelo para eles e retornar o resultado consolidado).";
 
 fn builtin(id: Agent, name: &str, role: &str, avatar: &str) -> AgentProfile {
     let is_ember = id == Agent::ember();
