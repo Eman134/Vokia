@@ -91,6 +91,29 @@ impl Db {
              WHERE project_id = ?1 AND id = ?2",
             params![project_id, artifact_id],
         )?;
+        if let (Some(item_id), Some(lot_str)) = (
+            artifact_id.strip_prefix("plano-"),
+            criterion_id.strip_prefix(CRITERION_ID_PREFIX),
+        ) {
+            if let Ok(lot_number) = lot_str.parse::<u32>() {
+                let stage_id = format!("plano-{item_id}.{lot_number}");
+                let target_col = if done { "In review" } else { "In progress" };
+                tx.execute(
+                    "UPDATE backlog_items SET \"column\" = ?3 \
+                     WHERE project_id = ?1 AND id = ?2 AND \"column\" != 'Done'",
+                    params![project_id, stage_id, target_col],
+                )?;
+                let stage_state = if done { "concluida" } else { "em_andamento" };
+                tx.execute(
+                    "UPDATE orch_task_stages SET state = ?3, \
+                     updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) \
+                     WHERE project_id = ?1 AND item_id = ?2",
+                    params![project_id, stage_id, stage_state],
+                )?;
+                super::backlog::refresh_children(&tx, project_id, item_id)?;
+                super::backlog::sync_parent_column(&tx, project_id, item_id)?;
+            }
+        }
         tx.commit()?;
         Ok(())
     }

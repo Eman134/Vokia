@@ -116,13 +116,18 @@ export function breakdownOf(
     if (stage) matchedStageIds.add(stage.id)
 
     const who = (stage?.who?.trim() || lot.script?.who?.trim()) || undefined
+    const details = flowDetails(stage?.id, stage ? statusFromColumn(stage.column) : 'proposta', flow)
+    const criterionDone = item.criteria?.some((c) => c.id === `crit-${lot.n}` && c.done) ?? false
+    if (criterionDone && details.status !== 'em andamento') {
+      details.status = 'concluído'
+    }
 
     steps.push({
       id: `${item.id}.${lot.n}`,
       n: lot.n,
       title: stage?.title || lot.title,
       ...(who ? { who } : {}),
-      ...flowDetails(stage?.id, stage ? statusFromColumn(stage.column) : 'proposta', flow),
+      ...details,
       goal: lot.meta,
       tasks: splitTasks(lot.tasks),
       ...(lot.script ? { script: lot.script.block } : {}),

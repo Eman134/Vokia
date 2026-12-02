@@ -191,3 +191,47 @@ export function pickClosestWorkStepEntry(
   }
   return best
 }
+
+export interface FormattedWorkStep {
+  icon: "command" | "edit" | "search" | "provider" | "app" | "web" | "other"
+  summary: string
+  detail?: string
+  failed: boolean
+}
+
+export function formatWorkStepDisplay(raw: string): FormattedWorkStep {
+  const firstLine = raw.split("\n")[0]?.trim() ?? raw.trim()
+  const failed = /\(failed\)$/i.test(firstLine)
+  const clean = firstLine.replace(/\s*\((ok|running|failed)\)$/i, "").trim()
+
+  if (clean.startsWith("$ ")) {
+    const cmd = clean.slice(2).trim()
+    return { icon: "command", summary: failed ? "Falha no comando" : "Executou comando", detail: cmd, failed }
+  }
+  if (/^files:/i.test(clean) || /^files\s*\(/i.test(firstLine)) {
+    const detail = clean.replace(/^files\s*(?:\([^)]*\))?:\s*/i, "").trim()
+    return { icon: "edit", summary: "Editou arquivos", detail: detail || undefined, failed }
+  }
+  if (/^searched:/i.test(clean)) {
+    return { icon: "web", summary: "Buscou na web", detail: clean.slice("searched:".length).trim(), failed }
+  }
+  if (/^tool\s+/i.test(clean)) {
+    const name = clean.slice(5).trim()
+    if (name.startsWith("mcp__")) {
+      const parts = name.slice(5).split("__")
+      const server = parts[0] || "mcp"
+      const fn = parts.slice(1).join("__") || name
+      return {
+        icon: server === "vokia" ? "app" : "provider",
+        summary: server === "vokia" ? "Usou ferramenta Vokia (MCP)" : `Usou MCP · ${server}`,
+        detail: fn,
+        failed,
+      }
+    }
+    if (name.startsWith("vokia/")) {
+      return { icon: "app", summary: "Usou ferramenta Vokia", detail: name.slice(6), failed }
+    }
+    return { icon: "provider", summary: "Usou ferramenta", detail: name, failed }
+  }
+  return { icon: "other", summary: clean, failed }
+}

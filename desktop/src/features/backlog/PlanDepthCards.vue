@@ -1,9 +1,15 @@
 <script lang="ts">
-import type { PlanDepth } from './useItemPlan'
+import type { PlanDepth, PlanDetailLevel } from './useItemPlan'
 
 export const DEPTH_LABELS: Record<PlanDepth, string> = {
-  rapido: 'rápido',
+  rapido: 'básico',
   completo: 'completo',
+}
+
+export const DETAIL_LEVEL_LABELS: Record<PlanDetailLevel, string> = {
+  basico: 'Básico',
+  medio: 'Médio',
+  detalhado: 'Muito detalhado',
 }
 </script>
 
@@ -16,8 +22,8 @@ const emit = defineEmits<{ chosen: [] }>()
 
 const DEPTH_LABEL = 'Profundidade do plano'
 const DEPTH_OPTIONS: { id: PlanDepth; title: string; effect: string }[] = [
-  { id: 'rapido', title: 'Rápido', effect: 'Um lote, sem pesquisa. Bom para ajustes pequenos.' },
-  { id: 'completo', title: 'Completo', effect: 'Lê o código e a memória e quebra em vários lotes.' },
+  { id: 'rapido', title: 'Básico', effect: 'Delega apenas ao agente Líder, sem incluir todo o time.' },
+  { id: 'completo', title: 'Completo', effect: 'Inclui todo o time e quebra em lotes por etapa.' },
 ]
 const CARD_CLASSES = `flex cursor-pointer flex-col gap-1 rounded-md border-[1.5px] border-line p-2.5 text-left hover:bg-surface-2 ${INK_FOCUS_CLASSES}`
 const SWITCH_KEYS = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']

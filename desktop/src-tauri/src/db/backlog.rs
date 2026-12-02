@@ -106,7 +106,7 @@ const INSERT_PLAN_CARD_SQL: &str = "INSERT INTO backlog_items (project_id, id, t
 const REFRESH_CHILDREN_SQL: &str = "UPDATE backlog_items SET \
     children_total = (SELECT NULLIF(COUNT(*), 0) FROM backlog_items AS child \
         WHERE child.project_id = ?1 AND child.parent = ?2 AND child.archived_at IS NULL), \
-    children_done = (SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE SUM(child.\"column\" = ?3) END \
+    children_done = (SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE SUM(child.\"column\" IN (?3, ?4)) END \
         FROM backlog_items AS child \
         WHERE child.project_id = ?1 AND child.parent = ?2 AND child.archived_at IS NULL) \
     WHERE project_id = ?1 AND id = ?2";
@@ -1782,11 +1782,12 @@ pub(super) fn sync_plan_stage(
         params![project_id, stage_id, stage_column],
     )?;
     set_plan_criterion_done(conn, project_id, &parent, number, done)?;
+    refresh_children(conn, project_id, &parent)?;
     sync_parent_column(conn, project_id, &parent)
 }
 
 // Pai em In review quando todas as etapas ativas estão em revisão; em In progress quando alguma já começou.
-fn sync_parent_column(conn: &Connection, project_id: i64, parent: &str) -> Result<(), DbError> {
+pub(super) fn sync_parent_column(conn: &Connection, project_id: i64, parent: &str) -> Result<(), DbError> {
     let mut statement = conn.prepare(
         "SELECT \"column\" FROM backlog_items WHERE project_id = ?1 AND parent = ?2 AND archived_at IS NULL",
     )?;
@@ -2002,7 +2003,10 @@ fn insert_plan_card(
 }
 
 pub(super) fn refresh_children(conn: &Connection, project_id: i64, parent_id: &str) -> rusqlite::Result<()> {
-    conn.execute(REFRESH_CHILDREN_SQL, params![project_id, parent_id, DONE_COLUMN])?;
+    conn.execute(
+        REFRESH_CHILDREN_SQL,
+        params![project_id, parent_id, DONE_COLUMN, IN_REVIEW_COLUMN],
+    )?;
     Ok(())
 }
 

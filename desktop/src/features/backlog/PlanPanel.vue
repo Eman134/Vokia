@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
 import UiMarker from '../../ui/UiMarker.vue'
+import UiSegmented from '../../ui/UiSegmented.vue'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import MarkdownText from '../team/MarkdownText.vue'
 import type { Agent } from '../team/events'
@@ -17,7 +18,7 @@ import { useRunItem } from './useRunItem'
 import { parseProposal } from './planProposal'
 import PlanAdjustForm from './PlanAdjustForm.vue'
 import PlanAgentCast from './PlanAgentCast.vue'
-import PlanDepthCards, { DEPTH_LABELS } from './PlanDepthCards.vue'
+import PlanDepthCards, { DEPTH_LABELS, DETAIL_LEVEL_LABELS } from './PlanDepthCards.vue'
 import PlanDraftSheet from './PlanDraftSheet.vue'
 import PlanLinkPicker from './PlanLinkPicker.vue'
 import PlanNoteField from './PlanNoteField.vue'
@@ -25,12 +26,14 @@ import PlanSlotPicker from './PlanSlotPicker.vue'
 import { tagLabel, tagMarkerTone } from './tags'
 import {
   DEFAULT_DEPTH,
+  DEFAULT_DETAIL_LEVEL,
   NO_PLAN_TEXT,
   PLAN_TAB_BY_ACTION,
   PLAN_STEPS,
   REVIEWED_PLAN_META,
   useItemPlan,
   type PlanDepth,
+  type PlanDetailLevel,
 } from './useItemPlan'
 
 // simplified: modo do modal de item, sem pedido de plano; o Triar leva ao fluxo completo do PlanDialog.
@@ -67,6 +70,12 @@ const roster = useRoster()
 const decisions = useDecisions()
 const agent = ref<Agent>(DEFAULT_RECIPIENT)
 const depth = ref<PlanDepth>(DEFAULT_DEPTH)
+const detailLevel = ref<PlanDetailLevel>(DEFAULT_DETAIL_LEVEL)
+const DETAIL_LEVEL_OPTIONS: readonly { label: string; value: PlanDetailLevel }[] = [
+  { label: DETAIL_LEVEL_LABELS.basico, value: 'basico' },
+  { label: DETAIL_LEVEL_LABELS.medio, value: 'medio' },
+  { label: DETAIL_LEVEL_LABELS.detalhado, value: 'detalhado' },
+]
 const note = ref(props.item.planNote ?? '')
 const adjusting = ref(false)
 
@@ -81,7 +90,7 @@ const pendingQuestion = computed(() => itemPlan.hasPendingQuestion(props.item.id
 
 function requestPlan(): void {
   if (requestBlocked.value) return
-  void itemPlan.request(props.item.id, agent.value, depth.value, note.value)
+  void itemPlan.request(props.item.id, agent.value, depth.value, note.value, detailLevel.value)
 }
 
 
@@ -131,6 +140,15 @@ function onCardAction(action: TaskCardAction): void {
             </template>
           </PlanSlotPicker>.
         </p>
+        <div class="flex flex-wrap items-center gap-2" data-testid="plan-detail-level">
+          <span class="text-caption font-medium text-muted">Detalhamento do plano:</span>
+          <UiSegmented
+            v-model="detailLevel"
+            :options="DETAIL_LEVEL_OPTIONS"
+            label="Nível de detalhamento do plano"
+            wrap
+          />
+        </div>
         <PlanNoteField v-model="note" :agent-name="chosenAgentName" @submit="requestPlan" />
         <UiButton class="self-start" variant="primary" size="lg" :disabled="requestBlocked" @press="requestPlan">
           Pedir plano

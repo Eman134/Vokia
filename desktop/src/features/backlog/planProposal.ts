@@ -1,5 +1,5 @@
 import type { BacklogItem, ScriptBlock } from './backlogTypes'
-import type { PlanDepth } from './useItemPlan'
+import type { PlanDepth, PlanDetailLevel } from './useItemPlan'
 
 export const PLAN_READY_MARKER = '#plano-pronto'
 const ESTIMATE_MARKER = '#estimativa'
@@ -33,10 +33,10 @@ const SCRIPT_KEY = {
 
 const RESEARCH_INSTRUCTION =
   'Pesquise o código relevante da pasta do projeto com as ferramentas de leitura, entenda o que deve ser feito e decomponha em lotes pequenos e verificáveis.'
-const QUICK_INSTRUCTION = 'Seja rápido: um lote e sem pesquisa extensa.'
-const FULL_INSTRUCTION = 'Faça uma pesquisa completa antes de propor.'
+const QUICK_INSTRUCTION = 'Triagem básica: delegue apenas ao agente Líder (sem incluir todo o time) e mantenha um plano enxuto.'
+const FULL_INSTRUCTION = 'Triagem completa: faça uma pesquisa completa e inclua todo o time necessário nas etapas.'
 const QUESTION_INSTRUCTION =
-  'Se faltar informação, pergunte antes de propor terminando a resposta com uma linha: #decisao pergunta|<título>|<detalhe>|<opção1>;<opção2>. Quando o usuário responder, continue a pesquisa.'
+  'Naturalmente na triagem, sempre que precisar e houver dúvidas ou ambiguidades de acordo com o nível de detalhamento, abra uma decisão para o usuário (terminando a resposta com #decisao pergunta|<título>|<detalhe>|<opção1>;<opção2> ou via request_decision), a menos que seja solicitado explicitamente para não ter perguntas e seguir recomendações. Quando o usuário responder, continue a pesquisa.'
 const USER_NOTE_PREFIX = 'Instruções do usuário (têm prioridade sobre o resto):'
 export const PLAN_PROTOCOL_HINT =
   'primeira linha #plano-pronto e depois, um marcador por linha: #estimativa ~<tempo>, uma linha #lote <n>|<título>|<meta>|<tarefa>; <tarefa> por lote (ao menos um), se quiser uma linha #roteiro <n>|quem:<agente>~modelo:<modelo>~ctx:<contexto>~arq:<arquivo>, <arquivo>~passo:<passo>~pronto:<critério>~nao:<limite>~apos:<n>, <n> por lote (passo, pronto e nao podem se repetir; apos: lista os lotes que terminam antes, sem apos: vale o lote anterior, apos:0 começa junto do lote 1 e lotes com o mesmo apos: rodam em paralelo), #risco <frase curta>, #etiquetas <etiqueta>, <etiqueta> (livres, em minúsculas) e, se quiser, um resumo.'
@@ -184,11 +184,17 @@ function userNoteParagraphs(item: BacklogItem): string[] {
   return note ? [`${USER_NOTE_PREFIX}\n${note}`] : []
 }
 
-export function buildPlanPrompt(item: BacklogItem, depth: PlanDepth): string {
+const DETAIL_LEVEL_INSTRUCTIONS: Record<PlanDetailLevel, string> = {
+  basico: 'Nível de detalhamento BÁSICO: no card deixe apenas o resumo curto; no artefato do plano descreva objetivamente cada etapa e o que o agente deve fazer.',
+  medio: 'Nível de detalhamento MÉDIO: no card deixe um resumo claro; no artefato do plano descreva bem cada etapa, arquivos/contexto principais e o que cada agente deve fazer.',
+  detalhado: 'Nível de detalhamento MUITO DETALHADO: no card deixe apenas o resumo; no artefato do plano descreva minuciosamente cada etapa, contexto, arquivos, passos exatos, critérios de pronto e limites do que cada agente deve fazer.',
+}
+
+export function buildPlanPrompt(item: BacklogItem, depth: PlanDepth, detailLevel: PlanDetailLevel = 'medio'): string {
   const parts = [`Triagem do item "${item.title}".`]
   if (item.description) parts.push(`Descrição: ${item.description}`)
   if (item.criteria?.length) parts.push(`Critérios:\n${item.criteria.map((criterion) => `- ${criterion.text}`).join(LINE_SEPARATOR)}`)
-  parts.push(RESEARCH_INSTRUCTION, depth === 'rapido' ? QUICK_INSTRUCTION : FULL_INSTRUCTION, QUESTION_INSTRUCTION)
+  parts.push(RESEARCH_INSTRUCTION, depth === 'rapido' ? QUICK_INSTRUCTION : FULL_INSTRUCTION, DETAIL_LEVEL_INSTRUCTIONS[detailLevel], QUESTION_INSTRUCTION)
   parts.push(...userNoteParagraphs(item), FINAL_INSTRUCTION)
   return parts.join(PARAGRAPH_SEPARATOR)
 }

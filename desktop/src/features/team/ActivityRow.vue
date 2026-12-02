@@ -89,7 +89,11 @@ async function showPreview(): Promise<void> {
     @pointerenter="showPreview"
     @pointerleave="hovering = false"
   >
-    <div class="flex min-w-0 max-w-full items-center gap-1.5" :class="row.failed ? 'text-danger' : ''">
+    <div
+      class="flex min-w-0 max-w-full items-center gap-1.5"
+      :class="[row.failed ? 'text-danger' : '', row.items?.length && 'cursor-pointer']"
+      @click="row.items?.length && (open = !open)"
+    >
       <svg :class="SVG_CLASSES" viewBox="0 0 24 24" aria-hidden="true">
         <path :d="ICON_PATHS[row.icon]" />
       </svg>
@@ -103,14 +107,14 @@ async function showPreview(): Promise<void> {
       </UiTooltip>
       <UiTooltip v-else-if="row.text" :text="row.text" class="min-w-0 truncate text-ink">{{ row.text }}</UiTooltip>
       <span v-if="row.meta" class="shrink-0 text-muted">{{ row.meta }}</span>
-      <span v-if="row.count && row.count > 1" :class="COUNT_CLASSES" :title="`${row.count} ocorrências`" data-testid="activity-count">×{{ row.count }}</span>
+      <span v-if="row.count && row.count > 1" :class="COUNT_CLASSES" :title="`${row.count} ocorrências`" data-testid="activity-count">{{ row.count }}x</span>
       <button
         v-if="row.items"
         type="button"
         class="shrink-0 cursor-pointer text-muted hover:text-ink" :class="INK_FOCUS_CLASSES"
         :aria-expanded="open"
         :aria-controls="listId"
-        @click="open = !open"
+        @click.stop="open = !open"
       >
         <span aria-hidden="true">{{ open ? '▾' : '▸' }}</span>
       </button>

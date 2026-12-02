@@ -32,6 +32,7 @@ import {
 
 export type PlanTab = 'vincular' | 'pedir'
 export type PlanDepth = 'rapido' | 'completo'
+export type PlanDetailLevel = 'basico' | 'medio' | 'detalhado'
 
 export const DEFAULT_PLAN_TAB: PlanTab = 'pedir'
 export const PLAN_TAB_BY_ACTION: Record<Exclude<TaskCardAction, 'iniciar'>, PlanTab> = {
@@ -40,6 +41,7 @@ export const PLAN_TAB_BY_ACTION: Record<Exclude<TaskCardAction, 'iniciar'>, Plan
   vincular: 'vincular',
 }
 export const DEFAULT_DEPTH: PlanDepth = 'completo'
+export const DEFAULT_DETAIL_LEVEL: PlanDetailLevel = 'medio'
 export const PLAN_STEPS = [
   'Ler o item e o backlog',
   'Ler memória e o grafo do código',
@@ -220,12 +222,12 @@ export const useItemPlan = defineStore('itemPlan', () => {
     return accepted
   }
 
-  async function request(itemId: string, agent: Agent, depth: PlanDepth, note = ''): Promise<void> {
+  async function request(itemId: string, agent: Agent, depth: PlanDepth, note = '', detailLevel: PlanDetailLevel = DEFAULT_DETAIL_LEVEL): Promise<void> {
     const item = backlog.items.find((current) => current.id === itemId)
     if (!item) return
     backlog.setPlanNote(itemId, note)
     void triage.requestTriage(item)
-    if (await dispatch(item, agent, buildPlanPrompt(item, depth))) {
+    if (await dispatch(item, agent, buildPlanPrompt(item, depth, detailLevel))) {
       balloons.alert(PLAN_STARTED_TITLE, `${agentName(agent)} está escrevendo o plano de ${item.title}.`)
     }
   }
@@ -235,13 +237,14 @@ export const useItemPlan = defineStore('itemPlan', () => {
     agent: Agent = DEFAULT_RECIPIENT,
     depth: PlanDepth = DEFAULT_DEPTH,
     note = '',
+    detailLevel: PlanDetailLevel = DEFAULT_DETAIL_LEVEL,
   ): Promise<RunResult | 'rejected'> {
     const item = backlog.items.find((current) => current.id === itemId)
     if (!item) return 'rejected'
     if (note !== '') backlog.setPlanNote(itemId, note)
     void triage.requestTriage(item)
     return new Promise<RunResult | 'rejected'>((resolve) => {
-      dispatch(item, agent, buildPlanPrompt(item, depth), resolve)
+      dispatch(item, agent, buildPlanPrompt(item, depth, detailLevel), resolve)
         .then((accepted) => {
           if (!accepted) resolve('rejected')
         })

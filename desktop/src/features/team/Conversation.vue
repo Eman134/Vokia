@@ -227,20 +227,26 @@ const activeThreadItemId = computed(() =>
 const taskProgressPlan = computed<{ plan: TurnPlan; status: TurnPlanCardStatus } | null>(() => {
   if (feed.screen.kind !== 'thread' || !activeThreadItemId.value) return null
   const card = backlog.items.find((item) => item.id === activeThreadItemId.value)
-  const subs = !feed.screen.subItemId ? (activeThread.value?.subthreads ?? []) : []
+  const subs = activeThread.value?.subthreads ?? []
+  const criteria = card?.criteria ?? []
   const steps: TurnPlanStep[] =
     subs.length > 0
-      ? subs.map((sub) => ({
-          id: sub.itemId,
-          text: `${sub.publicId ?? sub.itemId} · ${sub.title}`,
-          status:
-            sub.column === 'Done'
+      ? subs.map((sub, index) => {
+          const lotMatch = /\.(\d+)$/.exec(sub.itemId)
+          const lotNumber = lotMatch ? Number(lotMatch[1]) : index + 1
+          const criterionDone = criteria.some((c) => c.id === `crit-${lotNumber}` && c.done)
+          const isCompleted = sub.column === 'Done' || sub.column === 'In review' || criterionDone
+          return {
+            id: sub.itemId,
+            text: `${sub.publicId ?? sub.itemId} · ${sub.title}`,
+            status: isCompleted
               ? 'completed'
               : sub.status === 'working' || sub.column === 'In progress'
                 ? 'in_progress'
                 : 'pending',
-        }))
-      : (card?.criteria ?? []).map((criterion) => ({
+          }
+        })
+      : criteria.map((criterion) => ({
           id: criterion.id,
           text: criterion.text,
           status: criterion.done ? 'completed' : 'pending',

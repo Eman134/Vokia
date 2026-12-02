@@ -491,6 +491,52 @@ function defaultRow(
       failed,
     }
   }
+  if (tool.category === 'mcp') {
+    const mcpName = tool.name.startsWith('mcp__') ? tool.name.slice(5) : tool.name
+    const sep = mcpName.indexOf('__')
+    const server = sep !== -1 ? mcpName.slice(0, sep) : 'mcp'
+    const fnName = sep !== -1 ? mcpName.slice(sep + 2) : mcpName
+    const normalized = fnName.replace(/-/g, '_').toLowerCase()
+    const running = tool.status === 'running'
+    if (server === 'vokia') {
+      if (normalized === 'delegate') {
+        return {
+          id: tool.callId,
+          icon: 'agent',
+          verb: running ? 'Delegando via MCP' : failed ? 'Tentou delegar via MCP' : 'Delegou via MCP',
+          chip: tool.target ? { label: tool.target, title: tool.target, icon: 'generic' } : undefined,
+          failed,
+        }
+      }
+      if (normalized === 'artifact_set_criterion' || normalized === 'set_criterion') {
+        return {
+          id: tool.callId,
+          icon: 'check',
+          verb: running ? 'Concluindo critério' : failed ? 'Tentou concluir critério' : 'Critério concluído',
+          text: tool.target || undefined,
+          failed,
+        }
+      }
+      const spec = VOKIA_COMMAND_SPECS[normalized]
+      if (spec) {
+        return {
+          id: tool.callId,
+          icon: spec.icon,
+          verb: running ? spec.running : failed ? spec.failed : spec.done,
+          chip: tool.target ? { label: tool.target, title: tool.target, icon: 'generic' } : (spec.defaultChip ? { label: spec.defaultChip, title: tool.name, icon: 'generic' } : undefined),
+          failed,
+        }
+      }
+    }
+    return {
+      id: tool.callId,
+      icon: 'provider',
+      verb: running ? `Usando MCP (${server})` : failed ? `Falha no MCP (${server})` : `Usou MCP (${server})`,
+      chip: { label: fnName, title: tool.target || tool.name, icon: 'generic' },
+      text: tool.target || undefined,
+      failed,
+    }
+  }
   if (tool.category === 'command') {
     const cliRow = vokiaCliRow(tool, nameOf, criterionTextOf)
     if (cliRow) return cliRow
@@ -702,25 +748,46 @@ function buildRows(
   })
 }
 
-// Só linhas simples se fundem: as que têm lista ou prévia carregam conteúdo próprio que o contador esconderia.
-function repeatKey(row: ActivityRowModel): string | undefined {
+// Só linhas simples se fundem: as que têm prévia carregam conteúdo próprio que o contador esconderia.
+function groupVerbKey(row: ActivityRowModel): string | undefined {
   if (row.items !== undefined || row.preview !== undefined) return undefined
-  return JSON.stringify([row.icon, row.verb, row.chip?.label, row.chip?.title, row.chip?.icon, row.text, row.meta, row.command, row.failed])
+  return JSON.stringify([row.verb, row.failed])
 }
 
-// Funde linhas consecutivas idênticas (mesmo verbo, alvo e status) em uma, na posição da primeira, com o total em `count`.
+function rowDetailLabel(row: ActivityRowModel): string {
+  return row.command || row.chip?.title || row.chip?.label || row.text || row.verb
+}
+
+// Funde linhas consecutivas repetidas (mesmo verbo e status) em uma com contagem e lista expansível.
 export function groupRepeatedRows(rows: readonly ActivityRowModel[]): ActivityRowModel[] {
   const grouped: ActivityRowModel[] = []
-  let previousKey: string | undefined
+  let previousVerbKey: string | undefined
+  let lastSingleDetail: string | undefined
   for (const row of rows) {
-    const key = repeatKey(row)
+    const verbKey = groupVerbKey(row)
     const last = grouped[grouped.length - 1]
-    if (key !== undefined && key === previousKey && last) {
-      last.count = (last.count ?? 1) + 1
+    if (verbKey !== undefined && verbKey === previousVerbKey && last) {
+      const detail = rowDetailLabel(row)
+      if (!last.items) {
+        if (lastSingleDetail !== undefined && lastSingleDetail === detail) {
+          last.count = (last.count ?? 1) + 1
+        } else {
+          last.items = [lastSingleDetail ?? rowDetailLabel(last), detail]
+          last.count = last.items.length
+          delete last.chip
+          delete last.text
+          delete last.command
+          delete last.meta
+        }
+      } else {
+        last.items.push(detail)
+        last.count = last.items.length
+      }
     } else {
       grouped.push({ ...row })
+      lastSingleDetail = verbKey !== undefined ? rowDetailLabel(row) : undefined
     }
-    previousKey = key
+    previousVerbKey = verbKey
   }
   return grouped
 }

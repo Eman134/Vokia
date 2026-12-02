@@ -6,6 +6,7 @@ type StageChip = NonNullable<(typeof COLUMN_CHIP)[BacklogColumn]>
 
 const PERCENT_SCALE = 100
 const DONE_COLUMN: BacklogColumn = 'Done'
+const IN_REVIEW_COLUMN: BacklogColumn = 'In review'
 const PENDING_CHIP: StageChip = { label: 'pendente', status: 'backlog' }
 const UNSTARTED_COLUMNS: readonly BacklogColumn[] = [DEFAULT_COLUMN, READY_COLUMN]
 const STAGE_NUMBER = /^\d+$/
@@ -26,7 +27,7 @@ export function stagesOf(items: readonly BacklogItem[], planId: string): Backlog
 }
 
 export function isStageDone(stage: BacklogItem): boolean {
-  return stage.column === DONE_COLUMN
+  return stage.column === DONE_COLUMN || stage.column === IN_REVIEW_COLUMN
 }
 
 export function stageChip(stage: BacklogItem): StageChip {

@@ -82,7 +82,7 @@ const childProgress = computed(
       <UiButton variant="quiet" size="sm" data-testid="stage-open" @press="openCard(stage.id)">{{ STAGE_OPEN_LABEL }}</UiButton>
     </div>
 
-    <div v-if="children.length" class="flex flex-col gap-1.5">
+    <div v-if="childProgress.total > 0" class="flex flex-col gap-1.5">
       <div class="flex flex-wrap justify-between gap-x-3 text-meta text-muted">
         <span>{{ childProgress.done }} de {{ childProgress.total }} critérios dos filhos marcados</span>
         <span>{{ childProgress.percent }}%</span>
