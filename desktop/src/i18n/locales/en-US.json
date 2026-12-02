@@ -176,7 +176,7 @@
         "description": "the CLIs Vokia uses; login is always handled by each CLI",
         "action": "Check again",
         "loggedIn": "Logged in",
-        "loggedInAs": "Logged in as @kayke",
+        "loggedInAs": "Logged in as {'@'}kayke",
         "ready": "Ready",
         "test": "Test",
         "switchAccount": "Switch account",
@@ -707,7 +707,7 @@
       "paused": {
         "status": "Team paused",
         "detail": "resume from the bar",
-        "placeholder": "Ask the project something or mention @someone"
+        "placeholder": "Ask the project something or mention {'@'}someone"
       },
       "done": {
         "status": "Request completed",
@@ -717,17 +717,17 @@
       "rest": {
         "status": "All caught up",
         "detail": "nothing running",
-        "placeholder": "Ask the project something or mention @someone"
+        "placeholder": "Ask the project something or mention {'@'}someone"
       },
       "needsYou": {
         "status": "Needs you",
-        "placeholder": "Reply or mention @someone"
+        "placeholder": "Reply or mention {'@'}someone"
       },
       "working": {
         "runningTasks": "Running tasks",
         "agentWorking": "{name} working",
         "oneAgent": "an agent",
-        "messageTo": "Message @{name}"
+        "messageTo": "Message {'@'}{name}"
       }
     },
     "threads": {
@@ -2795,7 +2795,7 @@
       }
     },
     "dialog": {
-      "placeholder": "Search projects, cards (#), agents (@), actions (>), artifacts, and messages...",
+      "placeholder": "Search projects, cards (#), agents ({'@'}), actions (>), artifacts, and messages...",
       "label": "Global search",
       "emptyTitle": "No results found.",
       "emptyHint": "Try another term or switch the filter above.",
@@ -2808,7 +2808,7 @@
       "hintGroups": "groups",
       "hintOpen": "open",
       "hintCards": "#cards",
-      "hintAgents": "@agents",
+      "hintAgents": "{'@'}agents",
       "hintActions": ">actions"
     }
   },
@@ -2889,7 +2889,7 @@
         "conversas": {
           "title": "4. Start a request",
           "description": "Chat with the orchestrator, follow parallel delegations, and watch each step execute.",
-          "firstActionHint": "First action: send a request in the bottom bar or use @ to call a specific agent."
+          "firstActionHint": "First action: send a request in the bottom bar or use {'@'} to call a specific agent."
         },
         "backlog": {
           "title": "5. Backlog and execution",
@@ -3390,7 +3390,7 @@
     "pausedNotice": "{agent} paused",
     "resumedNotice": "{agent} resumed",
     "elapsedMinutes": "{count}m ago",
-    "messageFieldLabel": "Message for @{name} · joins their queue"
+    "messageFieldLabel": "Message for {'@'}{name} · joins their queue"
   },
   "balloon": {
     "dismiss": "Dismiss",

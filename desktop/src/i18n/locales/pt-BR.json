@@ -176,7 +176,7 @@
         "description": "os CLIs que a Vokia usa; o login é sempre o do próprio CLI",
         "action": "Verificar de novo",
         "loggedIn": "Logado",
-        "loggedInAs": "Logado como @kayke",
+        "loggedInAs": "Logado como {'@'}kayke",
         "ready": "Pronto",
         "test": "Testar",
         "switchAccount": "Trocar conta",
@@ -707,7 +707,7 @@
       "paused": {
         "status": "Time pausado",
         "detail": "retome pela barra",
-        "placeholder": "Peça algo ao projeto ou mencione @alguém"
+        "placeholder": "Peça algo ao projeto ou mencione {'@'}alguém"
       },
       "done": {
         "status": "Pedido concluído",
@@ -717,17 +717,17 @@
       "rest": {
         "status": "Tudo em dia",
         "detail": "nada rodando",
-        "placeholder": "Peça algo ao projeto ou mencione @alguém"
+        "placeholder": "Peça algo ao projeto ou mencione {'@'}alguém"
       },
       "needsYou": {
         "status": "Precisa de você",
-        "placeholder": "Responda ou mencione @alguém"
+        "placeholder": "Responda ou mencione {'@'}alguém"
       },
       "working": {
         "runningTasks": "Executando tarefas",
         "agentWorking": "{name} trabalhando",
         "oneAgent": "um agente",
-        "messageTo": "Mensagem para @{name}"
+        "messageTo": "Mensagem para {'@'}{name}"
       }
     },
     "threads": {
@@ -2795,7 +2795,7 @@
       }
     },
     "dialog": {
-      "placeholder": "Buscar projetos, cards (#), agentes (@), ações (>), artefatos e mensagens...",
+      "placeholder": "Buscar projetos, cards (#), agentes ({'@'}), ações (>), artefatos e mensagens...",
       "label": "Busca global",
       "emptyTitle": "Nenhum resultado encontrado.",
       "emptyHint": "Tente outro termo ou troque o filtro acima.",
@@ -2808,7 +2808,7 @@
       "hintGroups": "grupos",
       "hintOpen": "abrir",
       "hintCards": "#cards",
-      "hintAgents": "@agentes",
+      "hintAgents": "{'@'}agentes",
       "hintActions": ">ações"
     }
   },
@@ -2889,7 +2889,7 @@
         "conversas": {
           "title": "4. Iniciar um pedido",
           "description": "Converse com o orquestrador, acompanhe delegações em paralelo e veja cada etapa executada.",
-          "firstActionHint": "Primeira ação: envie um pedido na barra inferior ou use @ para chamar um agente específico."
+          "firstActionHint": "Primeira ação: envie um pedido na barra inferior ou use {'@'} para chamar um agente específico."
         },
         "backlog": {
           "title": "5. Backlog e execução",
@@ -3390,7 +3390,7 @@
     "pausedNotice": "{agent} pausado",
     "resumedNotice": "{agent} retomado",
     "elapsedMinutes": "há {count} min",
-    "messageFieldLabel": "Mensagem para @{name} · entra na fila dele"
+    "messageFieldLabel": "Mensagem para {'@'}{name} · entra na fila dele"
   },
   "balloon": {
     "dismiss": "Dispensar",
