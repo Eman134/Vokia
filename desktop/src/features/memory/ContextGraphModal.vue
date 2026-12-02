@@ -4,19 +4,12 @@ import MarkdownText from '../team/MarkdownText.vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
-import {
-  DEFAULT_JITTER,
-  sketchDiamond,
-  sketchEllipse,
-  sketchQuadratic,
-  sketchRect,
-} from '../../ui/sketch/sketchPath'
+import ContextGraphCanvas from './ContextGraphCanvas.vue'
 import { useLearningSuggestions } from './useLearningSuggestions'
 import {
   getContextGraph,
   memoryGraphQuery,
   memoryGraphSave,
-  scanProjectGraph,
   type ContextGraphEdge,
   type ContextGraphNode,
   type ContextGraphOptimization,
@@ -53,186 +46,7 @@ const draftCategory = ref<'decisao' | 'macro' | 'mapa-arquivos' | 'arquivo'>('de
 const draftKeywords = ref('')
 const draftFiles = ref('')
 const saving = ref(false)
-const scanningRepo = ref(false)
 const saveFeedback = ref<string | null>(null)
-
-async function runRepoScan(): Promise<void> {
-  if (!props.projectId || scanningRepo.value) return
-  scanningRepo.value = true
-  error.value = null
-  saveFeedback.value = null
-  try {
-    const outcome = await scanProjectGraph(props.projectId)
-    saveFeedback.value = `Varredura concluída por ${outcome.agent}: ${outcome.createdMemories} memórias e ${outcome.linkedFiles} arquivos conectados.`
-    await learning.load(props.projectId)
-    await load()
-  } catch (err) {
-    error.value = `Falha na varredura do repositório: ${String(err)}`
-  } finally {
-    scanningRepo.value = false
-  }
-}
-
-const NODE_COLOR: Record<ContextGraphNode['kind'], string> = {
-  decision: 'var(--color-mark-pink)',
-  keyword: 'var(--color-mark-blue)',
-  memory: 'var(--color-mark-green)',
-  card: 'var(--color-mark-yellow)',
-  file: 'var(--color-accent-soft)',
-  artifact: 'var(--color-warn-soft)',
-}
-
-function hashSeed(id: string): number {
-  let h = 2166136261
-  for (let i = 0; i < id.length; i += 1) {
-    h ^= id.charCodeAt(i)
-    h = Math.imul(h, 16777619)
-  }
-  return h >>> 0
-}
-
-function modalNodeSketchPath(pos: { node: ContextGraphNode; radius: number }): string {
-  const d = pos.radius * 2
-  const seed = hashSeed(pos.node.id)
-  if (pos.node.kind === 'decision') return sketchDiamond(d + 4, d + 4, seed, DEFAULT_JITTER * 0.85)
-  if (pos.node.kind === 'artifact') return sketchRect(d + 2, d + 2, seed, DEFAULT_JITTER * 0.85)
-  return sketchEllipse(d + 3, d + 3, seed, DEFAULT_JITTER * 0.85)
-}
-
-function modalNodeOffset(pos: { node: ContextGraphNode; radius: number }): number {
-  if (pos.node.kind === 'decision') return pos.radius + 2
-  if (pos.node.kind === 'artifact') return pos.radius + 1
-  return pos.radius + 1.5
-}
-
-const positionedNodes = computed(() => {
-  const all = nodes.value
-  if (all.length === 0) return []
-  const deg = new Map<string, number>()
-  for (const e of edges.value) {
-    deg.set(e.source, (deg.get(e.source) ?? 0) + 1)
-    deg.set(e.target, (deg.get(e.target) ?? 0) + 1)
-  }
-  const W = 680
-  const H = 280
-  const cx = W / 2
-  const cy = H / 2
-  const sim = all.map((node, i) => {
-    const angle = (2 * Math.PI * i) / Math.max(1, all.length)
-    const r = node.kind === 'card' ? 60 : 105
-    const degree = deg.get(node.id) ?? 0
-    return {
-      node,
-      x: cx + Math.cos(angle) * r,
-      y: cy + Math.sin(angle) * r,
-      vx: 0,
-      vy: 0,
-      radius: Math.min(15, 6 + Math.sqrt(degree) * 3),
-    }
-  })
-  const byId = new Map(sim.map((s, idx) => [s.node.id, idx]))
-  for (let step = 0; step < 80; step++) {
-    const cool = 1 - step / 90
-    for (let i = 0; i < sim.length; i++) {
-      for (let j = i + 1; j < sim.length; j++) {
-        const a = sim[i]
-        const b = sim[j]
-        const dx = b.x - a.x || 1
-        const dy = b.y - a.y || 1
-        const d2 = Math.max(4, dx * dx + dy * dy)
-        const f = (2400 / d2) * cool
-        const d = Math.sqrt(d2)
-        a.vx -= (dx / d) * f
-        a.vy -= (dy / d) * f
-        b.vx += (dx / d) * f
-        b.vy += (dy / d) * f
-      }
-    }
-    for (const e of edges.value) {
-      const ia = byId.get(e.source)
-      const ib = byId.get(e.target)
-      if (ia === undefined || ib === undefined) continue
-      const a = sim[ia]
-      const b = sim[ib]
-      const dx = b.x - a.x
-      const dy = b.y - a.y
-      const d = Math.max(1, Math.sqrt(dx * dx + dy * dy))
-      const f = (d - 95) * 0.06 * cool
-      a.vx += (dx / d) * f
-      a.vy += (dy / d) * f
-      b.vx -= (dx / d) * f
-      b.vy -= (dy / d) * f
-    }
-    for (const s of sim) {
-      s.vx += (cx - s.x) * 0.02 * cool
-      s.vy += (cy - s.y) * 0.02 * cool
-      s.x = Math.max(46, Math.min(W - 46, s.x + s.vx * 0.65))
-      s.y = Math.max(32, Math.min(H - 36, s.y + s.vy * 0.65))
-      s.vx *= 0.55
-      s.vy *= 0.55
-    }
-  }
-  const halfW = (s: (typeof sim)[number]) => Math.max(s.radius + 10, (Math.min(22, s.node.label.length) * 5.6 + 14) / 2)
-  const halfH = (s: (typeof sim)[number]) => s.radius + 16
-  for (let pass = 0; pass < 30; pass++) {
-    let moved = false
-    for (let i = 0; i < sim.length; i++) {
-      for (let j = i + 1; j < sim.length; j++) {
-        const a = sim[i]
-        const b = sim[j]
-        let dx = b.x - a.x
-        let dy = b.y - a.y
-        if (dx === 0 && dy === 0) {
-          dx = 0.5
-          dy = 0.5
-        }
-        const ox = halfW(a) + halfW(b) - Math.abs(dx)
-        const oy = halfH(a) + halfH(b) - Math.abs(dy)
-        if (ox > 0 && oy > 0) {
-          moved = true
-          if (ox < oy) {
-            const push = (ox / 2) + 0.5
-            const sign = dx >= 0 ? 1 : -1
-            a.x = Math.max(46, Math.min(W - 46, a.x - sign * push))
-            b.x = Math.max(46, Math.min(W - 46, b.x + sign * push))
-          } else {
-            const push = (oy / 2) + 0.5
-            const sign = dy >= 0 ? 1 : -1
-            a.y = Math.max(32, Math.min(H - 36, a.y - sign * push))
-            b.y = Math.max(32, Math.min(H - 36, b.y + sign * push))
-          }
-        }
-      }
-    }
-    if (!moved) break
-  }
-  return sim
-})
-
-const positionedEdges = computed(() => {
-  const map = new Map(positionedNodes.value.map((p) => [p.node.id, p]))
-  const list: Array<{ edge: ContextGraphEdge; d: string }> = []
-  for (const edge of edges.value) {
-    const src = map.get(edge.source)
-    const dst = map.get(edge.target)
-    if (!src || !dst) continue
-    const dx = dst.x - src.x
-    const dy = dst.y - src.y
-    const cx = (src.x + dst.x) / 2 - dy * 0.12
-    const cy = (src.y + dst.y) / 2 + dx * 0.12
-    list.push({
-      edge,
-      d: sketchQuadratic(
-        { x: src.x, y: src.y },
-        { x: cx, y: cy },
-        { x: dst.x, y: dst.y },
-        hashSeed(edge.id),
-        DEFAULT_JITTER,
-      ),
-    })
-  }
-  return list
-})
 
 const selectedNode = computed(() => nodes.value.find((n) => n.id === selectedNodeId.value) ?? null)
 
@@ -341,73 +155,17 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
           <div class="rounded-md border border-line bg-surface-2">
             <div class="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2 text-meta text-muted">
               <span>Grafo relacionado ({{ nodes.length }} nós · {{ edges.length }} conexões)</span>
-              <div class="flex items-center gap-2">
-                <UiSkeleton v-if="loading" type="list-item-two-line" :count="2" />
-                <UiButton
-                  v-if="projectId"
-                  variant="quiet"
-                  size="sm"
-                  :disabled="scanningRepo"
-                  data-testid="modal-scan-repo"
-                  @press="runRepoScan"
-                >
-                  {{ scanningRepo ? 'Mapeando repositório...' : 'Mapear repositório' }}
-                </UiButton>
-              </div>
+              <UiSkeleton v-if="loading" type="list-item-two-line" :count="2" />
             </div>
             <div v-if="nodes.length === 0 && !loading" class="p-4 text-caption text-muted">
               Nenhum nó conectado ainda para este contexto.
             </div>
-            <div
+            <ContextGraphCanvas
               v-else
-              class="relative h-[280px] w-full overflow-hidden"
-              style="background-color: light-dark(#fcf6e3, #17171c);"
-            >
-              <svg viewBox="0 0 680 280" preserveAspectRatio="xMidYMid meet" class="h-full w-full">
-                <path
-                  v-for="item in positionedEdges"
-                  :key="item.edge.id"
-                  :d="item.d"
-                  :stroke="item.edge.kind === 'conflict_risk' ? 'var(--color-warn)' : item.edge.kind === 'touches_file' || item.edge.kind === 'about_card' ? 'var(--color-ok)' : item.edge.kind === 'has_keyword' ? 'var(--color-accent)' : 'var(--color-graphite)'"
-                  :stroke-opacity="selectedNodeId ? (item.edge.source === selectedNodeId || item.edge.target === selectedNodeId ? 1 : 0.16) : 0.65"
-                  stroke-width="1.4"
-                  stroke-linecap="round"
-                  fill="none"
-                />
-                <g
-                  v-for="pos in positionedNodes"
-                  :key="pos.node.id"
-                  class="cursor-pointer"
-                  @click="selectedNodeId = selectedNodeId === pos.node.id ? null : pos.node.id"
-                >
-                  <g :transform="`translate(${pos.x - modalNodeOffset(pos) + 1.5}, ${pos.y - modalNodeOffset(pos) + 2})`">
-                    <path :d="modalNodeSketchPath(pos)" :fill="NODE_COLOR[pos.node.kind]" fill-opacity="0.92" />
-                  </g>
-                  <g :transform="`translate(${pos.x - modalNodeOffset(pos)}, ${pos.y - modalNodeOffset(pos)})`">
-                    <path
-                      :d="modalNodeSketchPath(pos)"
-                      fill="none"
-                      :stroke="selectedNodeId === pos.node.id ? 'var(--color-accent)' : 'var(--color-ink)'"
-                      :stroke-width="selectedNodeId === pos.node.id ? 2 : 1.4"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </g>
-                  <text
-                    :x="pos.x"
-                    :y="pos.y + pos.radius + 15"
-                    text-anchor="middle"
-                    fill="var(--color-ink)"
-                    font-size="10.5"
-                    font-weight="600"
-                    class="pointer-events-none select-none"
-                    style="paint-order: stroke; stroke: light-dark(#fcf6e3, #17171c); stroke-width: 4px; stroke-linejoin: round;"
-                  >
-                    {{ pos.node.label.length > 26 ? `${pos.node.label.slice(0, 25)}…` : pos.node.label }}
-                  </text>
-                </g>
-              </svg>
-            </div>
+              v-model:selected-node-id="selectedNodeId"
+              :nodes="nodes"
+              :edges="edges"
+            />
             <div v-if="selectedNode" class="flex items-start gap-2.5 border-t border-line bg-surface px-3.5 py-2.5 text-small text-ink">
               <span class="mt-0.5 shrink-0 rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny font-semibold text-accent">{{ selectedNode.kind }}</span>
               <MarkdownText
