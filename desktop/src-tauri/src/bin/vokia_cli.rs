@@ -494,6 +494,9 @@ where
             })
         }
         "artifact" => parse_artifact(rest, read_stdin),
+        "submit-for-review" => parse_submit_for_review(rest),
+        "memory-graph-query" => parse_memory_graph_query(rest),
+        "memory-graph-save" => parse_memory_graph_save(rest),
         "list-movements" => no_args_cmd("list_movements", rest),
         "post-channel-message" => {
             let flags = parse_flags(rest, &["--channel", "--text"])?;
@@ -526,6 +529,79 @@ fn item_only_cmd(tool: &str, rest: &[String]) -> Result<Action, String> {
     Ok(Action::CallTool {
         name: tool.to_string(),
         arguments: json!({ "item_id": item_id }),
+    })
+}
+
+fn flag_value(flags: &[(String, String)], key: &str) -> Option<String> {
+    flags.iter().rev().find(|(k, _)| k == key).map(|(_, v)| v.clone())
+}
+
+fn parse_submit_for_review(rest: &[String]) -> Result<Action, String> {
+    let flags = parse_flags(rest, &["--item-id", "--note"])?;
+    let mut args = serde_json::Map::new();
+    if let Some(item_id) = flag_value(&flags, "--item-id") {
+        args.insert("item_id".into(), Value::String(item_id));
+    }
+    if let Some(note) = flag_value(&flags, "--note") {
+        args.insert("note".into(), Value::String(note));
+    }
+    Ok(Action::CallTool {
+        name: "submit_for_review".to_string(),
+        arguments: Value::Object(args),
+    })
+}
+
+fn parse_memory_graph_query(rest: &[String]) -> Result<Action, String> {
+    let flags = parse_flags(rest, &["--query", "--limit"])?;
+    let query = require_one(&flags, "--query")?;
+    let mut args = serde_json::Map::new();
+    args.insert("query".into(), Value::String(query));
+    if let Some(limit_raw) = flag_value(&flags, "--limit") {
+        let limit = limit_raw
+            .trim()
+            .parse::<usize>()
+            .map_err(|_| "--limit precisa ser um número inteiro positivo".to_string())?;
+        args.insert("limit".into(), Value::Number(limit.into()));
+    }
+    Ok(Action::CallTool {
+        name: "memory_graph_query".to_string(),
+        arguments: Value::Object(args),
+    })
+}
+
+fn parse_memory_graph_save(rest: &[String]) -> Result<Action, String> {
+    let flags = parse_flags(
+        rest,
+        &["--fact", "--category", "--card-id", "--file", "--keyword"],
+    )?;
+    let fact = require_one(&flags, "--fact")?;
+    let mut args = serde_json::Map::new();
+    args.insert("fact".into(), Value::String(fact));
+    if let Some(category) = flag_value(&flags, "--category") {
+        args.insert("category".into(), Value::String(category));
+    }
+    if let Some(card_id) = flag_value(&flags, "--card-id") {
+        args.insert("card_id".into(), Value::String(card_id));
+    }
+    let files: Vec<Value> = flags
+        .iter()
+        .filter(|(k, _)| k == "--file")
+        .map(|(_, v)| Value::String(v.clone()))
+        .collect();
+    if !files.is_empty() {
+        args.insert("files".into(), Value::Array(files));
+    }
+    let keywords: Vec<Value> = flags
+        .iter()
+        .filter(|(k, _)| k == "--keyword")
+        .map(|(_, v)| Value::String(v.clone()))
+        .collect();
+    if !keywords.is_empty() {
+        args.insert("keywords".into(), Value::Array(keywords));
+    }
+    Ok(Action::CallTool {
+        name: "memory_graph_save".to_string(),
+        arguments: Value::Object(args),
     })
 }
 
@@ -1037,6 +1113,9 @@ Uso:
   vokia-cli list-agents
   vokia-cli save-item-plan --item-id <id> (--json <json> | --stdin)
   vokia-cli set-criterion --artifact-id <a> --criterion-id <c> --done <true|false>
+  vokia-cli submit-for-review [--item-id <id>] [--note <n>]
+  vokia-cli memory-graph-query --query <q> [--limit <n>]
+  vokia-cli memory-graph-save --fact <f> [--category <c>] [--card-id <id>] [--file <p>]... [--keyword <k>]...
   vokia-cli list-movements
   vokia-cli post-channel-message --channel <c> --text <t>
   vokia-cli artifact --op <list|read|create|update|check> [--id <id>] [--kind <k>] [--title <t>]

@@ -398,3 +398,63 @@ fn delegate_recusa_ping_seconds_que_nao_e_inteiro_positivo() {
         assert_eq!(error, "--ping-seconds precisa ser um número inteiro de segundos", "{invalid:?}");
     }
 }
+
+#[test]
+fn submit_for_review_e_memory_graph_subcomandos_mapeiam_para_tools_mcp() {
+    let submit = parse_args(
+        &s(&["submit-for-review", "--item-id", "055-done", "--note", "Pronto"]),
+        || Ok(String::new()),
+    )
+    .unwrap();
+    assert_eq!(
+        submit,
+        Action::CallTool {
+            name: "submit_for_review".to_string(),
+            arguments: json!({ "item_id": "055-done", "note": "Pronto" }),
+        }
+    );
+
+    let query = parse_args(
+        &s(&["memory-graph-query", "--query", "doneGrouping", "--limit", "5"]),
+        || Ok(String::new()),
+    )
+    .unwrap();
+    assert_eq!(
+        query,
+        Action::CallTool {
+            name: "memory_graph_query".to_string(),
+            arguments: json!({ "query": "doneGrouping", "limit": 5 }),
+        }
+    );
+
+    let save = parse_args(
+        &s(&[
+            "memory-graph-save",
+            "--fact",
+            "Usar groupDoneItems",
+            "--category",
+            "pattern",
+            "--card-id",
+            "055-done",
+            "--file",
+            "doneGrouping.ts",
+            "--keyword",
+            "done",
+        ]),
+        || Ok(String::new()),
+    )
+    .unwrap();
+    assert_eq!(
+        save,
+        Action::CallTool {
+            name: "memory_graph_save".to_string(),
+            arguments: json!({
+                "fact": "Usar groupDoneItems",
+                "category": "pattern",
+                "card_id": "055-done",
+                "files": ["doneGrouping.ts"],
+                "keywords": ["done"],
+            }),
+        }
+    );
+}
