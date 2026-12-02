@@ -1066,3 +1066,39 @@ fn worker_lista_so_as_ferramentas_de_trabalho_e_coordenador_lista_todas() {
     assert_eq!(worker.len(), 20);
     assert_eq!(coordinator.len(), 28);
 }
+
+#[test]
+fn read_card_e_list_backlog_expoem_closed_at() {
+    let world = world();
+    let project = world.project("closed-at-mcp");
+    let caller = world.leader(project);
+    let created = world
+        .db()
+        .create_card(
+            project,
+            &crate::db::NewCard {
+                title: "Card concluído MCP".to_string(),
+                description: None,
+                origin: "usuario".to_string(),
+                links: Vec::new(),
+            },
+        )
+        .unwrap();
+    world.db().close_card(project, &created.id, "usuario").unwrap();
+
+    let read_res = world.call(&caller, "read_card", json!({ "id": created.id }));
+    assert!(!read_res.is_error, "read_card falhou: {}", read_res.text);
+    assert!(
+        read_res.text.contains("closedAt"),
+        "read_card deve expor closedAt: {}",
+        read_res.text
+    );
+
+    let list_res = world.call(&caller, "list_backlog", json!({ "column": "Done" }));
+    assert!(!list_res.is_error, "list_backlog falhou: {}", list_res.text);
+    assert!(
+        list_res.text.contains("closedAt"),
+        "list_backlog deve expor closedAt: {}",
+        list_res.text
+    );
+}
