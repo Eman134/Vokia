@@ -690,5 +690,31 @@
     "alwaysMessage": "{subject} always allowed in this project",
     "choiceMessage": "{agent} proceeds with: {answer}",
     "questionMessage": "{agent} will use: {answer}"
+  },
+  "runItem": {
+    "descriptionHeading": "Description",
+    "criteriaHeading": "Criteria",
+    "planHeading": "Plan",
+    "threadNote": "Card: {itemId}. Reply and notify in this thread, always citing the card id.",
+    "runClosing": "Notify Ember when starting and finishing.",
+    "resumeVerificationNote": "Resume and stage verification: check the actual state in the worktree/repository and the criteria above; validate what is already implemented (including pending stages already ahead), mark verified criteria, and proceed only with the remaining work until finished and submitted for review.",
+    "sentNote": "Execution sent to {agent}.",
+    "queuedSuffix": " is busy; the request is waiting in its queue.",
+    "doneNote": "Execution completed by {agent}.",
+    "notSentNote": "Execution was not sent.",
+    "failedNote": "Execution failed; check the error in the bar.",
+    "cancelledNote": "Execution cancelled in the queue.",
+    "stoppedNote": "Execution stopped by user.",
+    "pausedNote": "Execution paused due to usage limit; resume from the bar notice.",
+    "interruptedNote": "Execution interrupted: the app was closed or the project switched before finishing.",
+    "movedNote": "Execution finished ({label}) with the card already moved.",
+    "pendingDecision": "There is a pending question or decision on this card. Answer before starting or confirm to proceed.",
+    "stopFailed": "Could not stop agent execution: {error}",
+    "result": {
+      "finished": "finished",
+      "failed": "failed",
+      "paused": "paused",
+      "cancelled": "cancelled"
+    }
   }
 }

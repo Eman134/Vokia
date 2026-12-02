@@ -8,36 +8,19 @@ import { useFeed } from '../team/useFeed'
 import { useProjects } from '../projects/useProjects'
 import type { BacklogItem } from './backlogTypes'
 import { stopTaskRun } from './backlogApi'
+import { i18n } from '../../i18n'
 import { useBacklog, type RunColumn } from './useBacklog'
 import { useItemPlan } from './useItemPlan'
 import { isRunnableColumn } from './runnableColumn'
 
 const RUN_TITLE_PREFIX = 'Execute o item'
-const DESCRIPTION_HEADING = 'Descrição'
-const CRITERIA_HEADING = 'Critérios'
-const PLAN_HEADING = 'Plano'
-const THREAD_NOTE = (itemId: string) =>
-  `Card: ${itemId}. Responda e avise nesta thread, sempre citando o id do card.`
-const RUN_CLOSING = 'Avise Ember ao começar e ao terminar.'
 const SENT_PREFIX = 'Execução enviada para '
 const QUEUED_SUFFIX = ' está ocupado; o pedido espera na fila dele.'
-const SENT_NOTE = (agent: string) => `${SENT_PREFIX}${agent}.`
-const QUEUED_NOTE = (agent: string) => `${agent}${QUEUED_SUFFIX}`
-const DONE_NOTE = (agent: string) => `Execução concluída por ${agent}.`
-const NOT_SENT_NOTE = 'A execução não foi enviada.'
-const FAILED_NOTE = 'A execução falhou; veja o erro na barra.'
-const CANCELLED_NOTE = 'Execução cancelada na fila.'
-const STOPPED_NOTE = 'Execução interrompida pelo usuário.'
-const PAUSED_NOTE = 'Execução pausada pelo limite de uso; retome pelo aviso da barra.'
-const INTERRUPTED_NOTE = 'Execução interrompida: o app foi fechado ou o projeto trocado antes do fim.'
-const MOVED_NOTE = (label: string) => `Execução terminou (${label}) com o card já movido.`
-const RESULT_LABEL: Record<RunResult, string> = {
-  finished: 'concluída',
-  failed: 'falhou',
-  paused: 'pausada',
-  cancelled: 'cancelada',
-}
 // Com o card nessas colunas há execução (ou resto dela): Rodar não envia outro pedido.
+
+function tr(key: string, params?: Record<string, unknown>): string {
+  return params ? i18n.global.t(key, params) : i18n.global.t(key)
+}
 
 interface Settlement {
   result: RunResult
@@ -51,23 +34,21 @@ interface AwayRun {
 }
 
 export function buildRunPrompt(item: BacklogItem, planText: string): string {
-  const sections = [`${RUN_TITLE_PREFIX} "${item.title}".`, THREAD_NOTE(item.id)]
-  if (item.description) sections.push(`${DESCRIPTION_HEADING}: ${item.description}`)
+  const sections = [`${RUN_TITLE_PREFIX} "${item.title}".`, tr('runItem.threadNote', { itemId: item.id })]
+  if (item.description) sections.push(`${tr('runItem.descriptionHeading')}: ${item.description}`)
   const criteria = item.criteria ?? []
   if (criteria.length > 0) {
     const hasCompleted = criteria.some((criterion) => criterion.done)
     const list = criteria
       .map((criterion) => `- [${criterion.done ? 'x' : ' '}] ${criterion.id}: ${criterion.text}`)
       .join('\n')
-    sections.push(`${CRITERIA_HEADING}:\n${list}`)
+    sections.push(`${tr('runItem.criteriaHeading')}:\n${list}`)
     if (hasCompleted || (item.activity?.length ?? 0) > 0) {
-      sections.push(
-        'Retomada e verificação de etapas: confira o estado real no worktree/repositório e nos critérios acima; valide o que já foi implementado (incluindo etapas pendentes já adiantadas), marque os critérios verificados e prossiga apenas com o restante até concluir e enviar para revisão.',
-      )
+      sections.push(tr('runItem.resumeVerificationNote'))
     }
   }
-  if (planText) sections.push(`${PLAN_HEADING}:\n${planText}`)
-  sections.push(RUN_CLOSING)
+  if (planText) sections.push(`${tr('runItem.planHeading')}:\n${planText}`)
+  sections.push(tr('runItem.runClosing'))
   return sections.join('\n\n')
 }
 
@@ -91,13 +72,13 @@ function runKey(projectId: number, itemId: string): string {
 function outcomeOf(result: RunResult, agent: Agent): { column: RunColumn; note: string } {
   switch (result) {
     case 'finished':
-      return { column: 'In review', note: DONE_NOTE(agentName(agent)) }
+      return { column: 'In review', note: tr('runItem.doneNote', { agent: agentName(agent) }) }
     case 'failed':
-      return { column: 'Ready', note: FAILED_NOTE }
+      return { column: 'Ready', note: tr('runItem.failedNote') }
     case 'paused':
-      return { column: 'Ready', note: PAUSED_NOTE }
+      return { column: 'Ready', note: tr('runItem.pausedNote') }
     case 'cancelled':
-      return { column: 'Ready', note: CANCELLED_NOTE }
+      return { column: 'Ready', note: tr('runItem.cancelledNote') }
   }
 }
 
@@ -150,7 +131,7 @@ export const useRunItem = defineStore('runItem', () => {
     const item = findItem(itemId)
     if (item === undefined) return
     if (item.column !== 'In progress') {
-      backlog.addActivity(itemId, MOVED_NOTE(RESULT_LABEL[result]))
+      backlog.addActivity(itemId, tr('runItem.movedNote', { label: tr(`runItem.result.${result}`) }))
       return
     }
     const { column, note } = outcomeOf(result, agent)
@@ -167,7 +148,9 @@ export const useRunItem = defineStore('runItem', () => {
   }
 
   function noteQueued(projectId: number, itemId: string, agent: Agent): void {
-    if (isLoaded(projectId)) backlog.addActivity(itemId, QUEUED_NOTE(agentName(agent)))
+    if (isLoaded(projectId)) {
+      backlog.addActivity(itemId, `${agentName(agent)}${tr('runItem.queuedSuffix')}`)
+    }
   }
 
   // Execução do app que ficou In progress sem resultado em memória (app fechado ou projeto trocado) volta a Ready;
@@ -180,7 +163,7 @@ export const useRunItem = defineStore('runItem', () => {
     }
     for (const item of backlog.items) {
       if (item.column === 'In progress' && running.value[runKey(projectId, item.id)] !== true && isOwnRun(item)) {
-        backlog.setRunColumn(item.id, 'Ready', INTERRUPTED_NOTE)
+        backlog.setRunColumn(item.id, 'Ready', tr('runItem.interruptedNote'))
       }
     }
   }
@@ -208,7 +191,7 @@ export const useRunItem = defineStore('runItem', () => {
     const projectId = backlog.loadedProjectId
     if (item === undefined || projectId === null || !canRun(itemId)) return
     if (!options?.ignorePendingDecision && hasPendingDecision(itemId)) {
-      feed.notify('Há uma pergunta ou decisão pendente neste card. Responda antes de iniciar ou confirme para seguir.')
+      feed.notify(tr('runItem.pendingDecision'))
       return
     }
     if (itemPlan.stateFor(item) === 'proposto') {
@@ -216,7 +199,7 @@ export const useRunItem = defineStore('runItem', () => {
     }
     const agent = delegateTo ?? itemPlan.planOf(itemId).agent ?? DEFAULT_RECIPIENT
     running.value[runKey(projectId, itemId)] = true
-    backlog.setRunColumn(itemId, 'In progress', SENT_NOTE(agentName(agent)))
+    backlog.setRunColumn(itemId, 'In progress', tr('runItem.sentNote', { agent: agentName(agent) }))
     const accepted = await requests.send(buildRunPrompt(item, planTextOf(itemId)), agent, {
       projectId,
       itemId,
@@ -225,7 +208,7 @@ export const useRunItem = defineStore('runItem', () => {
     })
     if (!accepted) {
       delete running.value[runKey(projectId, itemId)]
-      if (isLoaded(projectId)) backlog.setRunColumn(itemId, 'Ready', NOT_SENT_NOTE)
+      if (isLoaded(projectId)) backlog.setRunColumn(itemId, 'Ready', tr('runItem.notSentNote'))
     }
   }
 
@@ -237,11 +220,14 @@ export const useRunItem = defineStore('runItem', () => {
     try {
       await stopTaskRun(projectId, itemId)
     } catch (error) {
-      backlog.addActivity(itemId, `Não foi possível interromper no agente: ${error instanceof Error ? error.message : String(error)}`)
+      backlog.addActivity(
+        itemId,
+        tr('runItem.stopFailed', { error: error instanceof Error ? error.message : String(error) }),
+      )
     }
     const current = findItem(itemId)
     if (!cancelledInQueue && current?.column === 'In progress') {
-      backlog.setRunColumn(itemId, 'Ready', STOPPED_NOTE)
+      backlog.setRunColumn(itemId, 'Ready', tr('runItem.stoppedNote'))
     }
   }
 

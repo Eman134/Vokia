@@ -31,6 +31,7 @@ Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre co
 ## Frontend (Vue 3 + Vite + Tailwind v4)
 
 - Use os tokens de `src/styles/tokens.css` (`text-ink`, `text-muted`, `bg-surface`, `border-line`, `accent`, `ok`...). Eles usam `light-dark()` e já servem os temas claro e escuro. Não escreva cores fixas.
+- **Sempre use i18n (`useI18n()` / `i18n.global.t()`) com chaves em `src/i18n/locales/pt-BR.json` e `en-US.json` para todos os textos exibidos ao usuário; nunca deixe strings de interface ou mensagens hardcoded.**
 - Botão habilitado: `cursor-pointer`. Desabilitado: `disabled:cursor-not-allowed`.
 - Modal e popover: `Escape` fecha, clique fora fecha e o foco é tratado (`focus-within`, devolver o foco a quem abriu). Referências: o popup de limpar conversa em `features/team/Conversation.vue` e o diálogo de canal em `AgentList.vue`.
 - Constantes nomeadas para classes repetidas e textos, como nos componentes existentes.

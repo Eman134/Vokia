@@ -690,5 +690,31 @@
     "alwaysMessage": "{subject} liberado sempre neste projeto",
     "choiceMessage": "{agent} segue com: {answer}",
     "questionMessage": "{agent} vai usar: {answer}"
+  },
+  "runItem": {
+    "descriptionHeading": "Descrição",
+    "criteriaHeading": "Critérios",
+    "planHeading": "Plano",
+    "threadNote": "Card: {itemId}. Responda e avise nesta thread, sempre citando o id do card.",
+    "runClosing": "Avise Ember ao começar e ao terminar.",
+    "resumeVerificationNote": "Retomada e verificação de etapas: confira o estado real no worktree/repositório e nos critérios acima; valide o que já foi implementado (incluindo etapas pendentes já adiantadas), marque os critérios verificados e prossiga apenas com o restante até concluir e enviar para revisão.",
+    "sentNote": "Execução enviada para {agent}.",
+    "queuedSuffix": " está ocupado; o pedido espera na fila dele.",
+    "doneNote": "Execução concluída por {agent}.",
+    "notSentNote": "A execução não foi enviada.",
+    "failedNote": "A execução falhou; veja o erro na barra.",
+    "cancelledNote": "Execução cancelada na fila.",
+    "stoppedNote": "Execução interrompida pelo usuário.",
+    "pausedNote": "Execução pausada pelo limite de uso; retome pelo aviso da barra.",
+    "interruptedNote": "Execução interrompida: o app foi fechado ou o projeto trocado antes do fim.",
+    "movedNote": "Execução terminou ({label}) com o card já movido.",
+    "pendingDecision": "Há uma pergunta ou decisão pendente neste card. Responda antes de iniciar ou confirme para seguir.",
+    "stopFailed": "Não foi possível interromper no agente: {error}",
+    "result": {
+      "finished": "concluída",
+      "failed": "falhou",
+      "paused": "pausada",
+      "cancelled": "cancelada"
+    }
   }
 }
