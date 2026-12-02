@@ -75,6 +75,10 @@ jobs:
         working-directory: desktop
         run: npm ci --prefer-offline --no-audit --no-fund
 
+      - name: Compilar vokia-cli
+        working-directory: desktop
+        run: cargo build --release --bin vokia-cli --manifest-path src-tauri/Cargo.toml
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
