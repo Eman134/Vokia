@@ -55,6 +55,12 @@ export interface MentionTask {
   title: string
 }
 
+export interface MentionArtifact {
+  id: string
+  title: string
+  kind: string
+}
+
 function highlightMentions(html: string, agents: readonly MentionAgent[]): string {
   let out = ''
   let cursor = 0
@@ -81,9 +87,30 @@ function highlightTaskMentions(html: string, tasks: readonly MentionTask[]): str
   })
 }
 
+function renderArtifactLink(label: string, artifactId: string): string {
+  const safeId = escapeHtml(artifactId)
+  const safeLabel = label || safeId
+  return `<button type="button" data-artifact-id="${safeId}" class="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 align-baseline text-small font-medium text-accent hover:bg-hover hover:underline" title="${safeId}">${FILE_ICON_SVG}<span class="truncate">${safeLabel}</span></button>`
+}
+
+function highlightArtifactMentions(html: string, artifacts: readonly MentionArtifact[]): string {
+  if (artifacts.length === 0) return html
+  const byId = new Map<string, MentionArtifact>()
+  for (const artifact of artifacts) {
+    byId.set(artifact.id.toLowerCase(), artifact)
+  }
+  return html.replace(/(^|[\s(])#?((?:documento|especificacao|checklist|arquitetura|decisao|arquivo|plano)-\d+)(?![\p{L}\p{N}_-])/giu, (full, prefix: string, rawId: string) => {
+    const artifact = byId.get(rawId.toLowerCase())
+    if (!artifact) return full
+    const label = `${escapeHtml(artifact.title)} (${escapeHtml(artifact.id)})`
+    return `${prefix}${renderArtifactLink(label, artifact.id)}`
+  })
+}
+
 export interface MarkdownOptions {
   taskList?: boolean
   taskMentions?: readonly MentionTask[]
+  artifactMentions?: readonly MentionArtifact[]
 }
 
 interface TaskCounter {
@@ -95,9 +122,10 @@ function taskListItem(
   index: number,
   mentions: readonly MentionAgent[],
   taskMentions: readonly MentionTask[],
+  artifactMentions: readonly MentionArtifact[],
 ): string {
   const checked = match[1] === ' ' ? '' : ' checked'
-  return `<li class="list-none"><label class="inline-flex cursor-pointer items-start gap-2"><input type="checkbox" class="mt-1 cursor-pointer" data-check-index="${index}"${checked}><span>${formatInline(match[2].trim(), mentions, taskMentions)}</span></label></li>`
+  return `<li class="list-none"><label class="inline-flex cursor-pointer items-start gap-2"><input type="checkbox" class="mt-1 cursor-pointer" data-check-index="${index}"${checked}><span>${formatInline(match[2].trim(), mentions, taskMentions, artifactMentions)}</span></label></li>`
 }
 
 function startsBlock(line: string, fences: FenceRules): boolean {
@@ -172,9 +200,10 @@ function renderTableCell(
   align: TableAlign,
   mentions: readonly MentionAgent[],
   taskMentions: readonly MentionTask[],
+  artifactMentions: readonly MentionArtifact[],
 ): string {
   const attr = align ? ` style="text-align:${align}"` : ''
-  return `<${tag}${attr}>${formatInline(raw, mentions, taskMentions)}</${tag}>`
+  return `<${tag}${attr}>${formatInline(raw, mentions, taskMentions, artifactMentions)}</${tag}>`
 }
 
 function renderFileLink(label: string, escapedUrl: string): string {
@@ -196,6 +225,7 @@ function formatInline(
   raw: string,
   mentions: readonly MentionAgent[],
   taskMentions: readonly MentionTask[] = [],
+  artifactMentions: readonly MentionArtifact[] = [],
 ): string {
   // Trechos já prontos (código e links) ficam guardados e só voltam no fim,
   // para que negrito, itálico e menções não mexam dentro deles.
@@ -207,9 +237,11 @@ function formatInline(
   text = escapeHtml(text)
   text = text.replace(LINK, (_, label: string, url: string) =>
     hold(
-      url.startsWith('file://')
-        ? renderFileLink(label, url)
-        : `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`,
+      url.startsWith('artifact:')
+        ? renderArtifactLink(label, url.replace(/^artifact:(?:\/\/)?/, ''))
+        : url.startsWith('file://')
+          ? renderFileLink(label, url)
+          : `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`,
     ),
   )
   text = text
@@ -219,6 +251,7 @@ function formatInline(
     .replace(ITALIC_UNDER, '$1<em>$2</em>')
   text = highlightMentions(text, mentions)
   text = highlightTaskMentions(text, taskMentions)
+  text = highlightArtifactMentions(text, artifactMentions)
   return text.replace(PLACEHOLDER, (_, index: string) => stash[Number(index)])
 }
 
@@ -226,6 +259,7 @@ function renderBlocks(
   lines: readonly string[],
   mentions: readonly MentionAgent[],
   taskMentions: readonly MentionTask[] = [],
+  artifactMentions: readonly MentionArtifact[] = [],
   tasks: TaskCounter | null = null,
 ): string {
   const html: string[] = []
@@ -257,7 +291,7 @@ function renderBlocks(
     const heading = HEADING.exec(line)
     if (heading) {
       const level = heading[1].length + 2
-      html.push(`<h${level}>${formatInline(heading[2], mentions, taskMentions)}</h${level}>`)
+      html.push(`<h${level}>${formatInline(heading[2], mentions, taskMentions, artifactMentions)}</h${level}>`)
       i++
       continue
     }
@@ -274,7 +308,7 @@ function renderBlocks(
         quoted.push(QUOTE.exec(lines[i])![1])
         i++
       }
-      html.push(`<blockquote>${renderBlocks(quoted, mentions, taskMentions)}</blockquote>`)
+      html.push(`<blockquote>${renderBlocks(quoted, mentions, taskMentions, artifactMentions)}</blockquote>`)
       continue
     }
 
@@ -286,8 +320,8 @@ function renderBlocks(
         const task = tasks !== null && listPattern === UL_ITEM ? TASK_ITEM.exec(lines[i]) : null
         items.push(
           task && tasks
-            ? taskListItem(task, tasks.next++, mentions, taskMentions)
-            : `<li>${formatInline(listPattern.exec(lines[i])![1], mentions, taskMentions)}</li>`,
+            ? taskListItem(task, tasks.next++, mentions, taskMentions, artifactMentions)
+            : `<li>${formatInline(listPattern.exec(lines[i])![1], mentions, taskMentions, artifactMentions)}</li>`,
         )
         i++
       }
@@ -299,14 +333,14 @@ function renderBlocks(
     if (table) {
       const { headers, alignments } = table
       const headerHtml = headers
-        .map((cell, col) => renderTableCell('th', cell, alignments[col], mentions, taskMentions))
+        .map((cell, col) => renderTableCell('th', cell, alignments[col], mentions, taskMentions, artifactMentions))
         .join('')
       i += 2
       const bodyRows: string[] = []
       while (i < lines.length && lines[i].trim() !== '' && lines[i].includes('|') && !startsBlock(lines[i], fences)) {
         const cells = splitTableRow(lines[i])
         const rowHtml = headers
-          .map((_, col) => renderTableCell('td', cells[col] ?? '', alignments[col], mentions, taskMentions))
+          .map((_, col) => renderTableCell('td', cells[col] ?? '', alignments[col], mentions, taskMentions, artifactMentions))
           .join('')
         bodyRows.push(`<tr>${rowHtml}</tr>`)
         i++
@@ -323,7 +357,7 @@ function renderBlocks(
       !startsBlock(lines[i], fences) &&
       !parseTableHeader(lines, i)
     ) {
-      paragraph.push(formatInline(lines[i], mentions, taskMentions))
+      paragraph.push(formatInline(lines[i], mentions, taskMentions, artifactMentions))
       i++
     }
     html.push(`<p>${paragraph.join('<br>')}</p>`)
@@ -415,5 +449,11 @@ export function renderMarkdown(
   // Com taskList, "- [ ]" vira checkbox numerado (data-check-index); citações não entram na contagem.
   const tasks = options.taskList ? { next: 0 } : null
   const normalized = normalizeRichText(source)
-  return renderBlocks(normalized.replace(/\r\n?/g, '\n').split('\n'), agents, options.taskMentions ?? [], tasks)
+  return renderBlocks(
+    normalized.replace(/\r\n?/g, '\n').split('\n'),
+    agents,
+    options.taskMentions ?? [],
+    options.artifactMentions ?? [],
+    tasks,
+  )
 }
