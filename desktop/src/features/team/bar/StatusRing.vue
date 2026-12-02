@@ -9,6 +9,8 @@ import { FLOW_LABEL } from '../flowSteps'
 import { PAUSED_DOT_CLASS } from '../agentStateStyle'
 import type { Agent } from '../events'
 import { useAgentControl } from '../../panel/useAgentControl'
+import { usePanelTab } from '../../panel/usePanelTab'
+import { useBacklog } from '../../backlog/useBacklog'
 import { MAX_PERCENT } from '../../usage/usagePlans'
 import { DEFAULT_JITTER, sketchEllipse } from '../../../ui/sketch/sketchPath'
 import VokiaDecisionMascot from './VokiaDecisionMascot.vue'
@@ -54,6 +56,8 @@ const feed = useFeed()
 const flow = useFlow()
 const statusStore = useTeamStatus()
 const control = useAgentControl()
+const panelTab = usePanelTab()
+const backlog = useBacklog()
 const needsYou = computed(() => !flow.active && statusStore.status === 'needs-you')
 const showDecisionRing = computed(
   () => Boolean(props.hasDraft || props.decisionThinking || props.decisionScore != null) && !flow.active && statusStore.status !== 'working' && !needsYou.value,
@@ -102,7 +106,36 @@ const parallelTooltip = computed(() =>
     })
     .join('\n'),
 )
-const parallelNames = computed(() => feed.activeAgents.map((a) => a.name).join(', '))
+const parallelSummary = computed(() => {
+  const stepSummaries: string[] = []
+  const taskTitles: string[] = []
+  for (const agent of feed.activeAgents) {
+    const step = feed.stepLabelOf(agent.id)?.trim()
+    if (step && !stepSummaries.includes(step)) {
+      stepSummaries.push(step)
+    }
+    const itemId = feed.itemOf(agent.id)
+    if (itemId) {
+      const title = backlog.items.find((item) => item.id === itemId)?.title?.trim() ?? itemId
+      if (title && !taskTitles.includes(title)) {
+        taskTitles.push(title)
+      }
+    }
+  }
+  if (stepSummaries.length > 0) {
+    return stepSummaries.slice(0, 2).join(' · ')
+  }
+  if (taskTitles.length > 0) {
+    return taskTitles.slice(0, 2).join(' · ')
+  }
+  return 'Executando tarefas'
+})
+
+function openNowPanel(): void {
+  if (isParallel.value) {
+    panelTab.openOn('agora')
+  }
+}
 
 const statusLabel = computed(() => (flow.flow === null ? statusStore.statusText : FLOW_LABEL[flow.flow]))
 const ringTitle = computed(() => {
@@ -126,7 +159,17 @@ function dotClass(agent: Agent): string {
 </script>
 
 <template>
-  <span class="inline-flex shrink-0 items-center" :title="ringTitle">
+  <span
+    class="inline-flex shrink-0 items-center"
+    :class="isParallel ? 'cursor-pointer transition-opacity hover:opacity-85' : undefined"
+    :role="isParallel ? 'button' : undefined"
+    :tabindex="isParallel ? 0 : undefined"
+    :aria-label="isParallel ? 'Abrir aba Acontecendo agora' : undefined"
+    :title="ringTitle"
+    @click.stop="openNowPanel"
+    @keydown.enter.stop="openNowPanel"
+    @keydown.space.prevent.stop="openNowPanel"
+  >
     <span
       v-if="!isParallel"
       class="relative inline-flex size-7.5 shrink-0 items-center justify-center"
@@ -209,15 +252,17 @@ function dotClass(agent: Agent): string {
     </span>
   </span>
   <span v-if="!expanded || flow.active || !canAsk" class="flex min-w-0 flex-col" :class="expanded ? undefined : 'pr-2'">
-    <span v-if="isParallel" class="flex min-w-0 items-center gap-1.5" :title="parallelTooltip">
-      <span class="shrink-0 rounded-full bg-accent-soft px-1.5 py-0.5 text-tiny font-semibold text-accent">
-        {{ feed.activeAgents.length }} em paralelo
-      </span>
+    <span
+      v-if="isParallel"
+      class="flex min-w-0 cursor-pointer items-center"
+      :title="parallelTooltip"
+      @click.stop="openNowPanel"
+    >
       <span
         class="text-label font-medium text-ink"
         :class="[collapsing ? 'overflow-hidden whitespace-nowrap' : 'truncate', { 'max-xl:hidden': !canAsk }]"
       >
-        {{ parallelNames }}
+        {{ parallelSummary }}
       </span>
     </span>
     <span

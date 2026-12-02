@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { AgentProfile } from '../team/teamApi'
 import type { AgentState, ToolActivity, TurnActivity } from '../team/events'
-import { activityRows, formatClock, type ActivityRowModel, type AgentNameOf, type CardTitleOf, type CriterionTextOf } from '../team/activitySummary'
+import { activityRows, formatClock, summarizeThinking, type ActivityRowModel, type AgentNameOf, type CardTitleOf, type CriterionTextOf } from '../team/activitySummary'
 import CompactToolRows from '../team/CompactToolRows.vue'
 import MarkdownText from '../team/MarkdownText.vue'
 import TurnPlanCard from '../team/TurnPlanCard.vue'
@@ -81,7 +81,9 @@ const timelineSegments = computed<LiveSegment[]>(() => {
 })
 
 const thinkingPreview = computed(() =>
-  props.state === 'thinking' ? props.activity?.thinkingText?.trim() || undefined : undefined,
+  props.state === 'thinking' && props.activity?.thinkingText
+    ? summarizeThinking(props.activity.thinkingText, 140) || undefined
+    : undefined,
 )
 const stepLabel = computed(() =>
   props.state === 'thinking' ? props.activity?.currentStepLabel?.trim() || undefined : undefined,
@@ -146,9 +148,9 @@ const label = computed(() => {
         />
       </ul>
     </template>
-    <div v-if="thinkingPreview" class="line-clamp-4 min-w-0">
-      <MarkdownText :text="thinkingPreview" />
-    </div>
+    <p v-if="thinkingPreview" class="line-clamp-2 min-w-0 text-caption italic text-muted/85">
+      {{ thinkingPreview }}
+    </p>
     <span class="flex min-w-0 items-center gap-2 text-caption text-muted">
       <span class="min-w-0 truncate" :title="`${agent.name} · ${label}`" data-testid="agent-thinking-label">
         {{ label }}

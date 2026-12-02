@@ -978,6 +978,13 @@ fn split_mcp_tool_name(raw: &str) -> (Option<String>, String) {
             }
         }
     }
+    if let Some(rest) = raw.strip_prefix("mcp_") {
+        if let Some((server, name)) = rest.split_once('_') {
+            if !server.is_empty() && !name.is_empty() {
+                return (Some(server.to_string()), name.to_string());
+            }
+        }
+    }
     if let Some((server, name)) = raw.split_once('/') {
         if !server.is_empty() && !name.is_empty() {
             return (Some(server.to_string()), name.to_string());

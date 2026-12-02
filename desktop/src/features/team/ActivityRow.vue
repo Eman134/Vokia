@@ -99,12 +99,18 @@ async function showPreview(): Promise<void> {
       </svg>
       <UiTooltip v-if="row.command" :text="row.verb" class="min-w-0 truncate font-semibold text-ink">{{ row.verb }}</UiTooltip>
       <span v-else class="shrink-0 font-semibold text-ink">{{ row.verb }}</span>
-      <UiTooltip v-if="row.chip" :text="row.chip.title" :class="CHIP_CLASSES" data-testid="activity-chip">
+      <UiTooltip v-if="row.chip && row.chip.title" :text="row.chip.title" :class="CHIP_CLASSES" data-testid="activity-chip">
         <svg :class="SVG_CLASSES" viewBox="0 0 24 24" aria-hidden="true" :data-icon="row.chip.icon">
           <path :d="ICON_PATHS[row.chip.icon]" />
         </svg>
         <span class="truncate">{{ row.chip.label }}</span>
       </UiTooltip>
+      <span v-else-if="row.chip" :class="CHIP_CLASSES" data-testid="activity-chip">
+        <svg :class="SVG_CLASSES" viewBox="0 0 24 24" aria-hidden="true" :data-icon="row.chip.icon">
+          <path :d="ICON_PATHS[row.chip.icon]" />
+        </svg>
+        <span class="truncate">{{ row.chip.label }}</span>
+      </span>
       <UiTooltip v-else-if="row.text" :text="row.text" class="min-w-0 truncate text-ink">{{ row.text }}</UiTooltip>
       <span v-if="row.meta" class="shrink-0 text-muted">{{ row.meta }}</span>
       <span v-if="row.count && row.count > 1" :class="COUNT_CLASSES" :title="`${row.count} ocorrências`" data-testid="activity-count">{{ row.count }}x</span>

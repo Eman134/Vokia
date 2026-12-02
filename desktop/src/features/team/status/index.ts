@@ -67,7 +67,7 @@ export function needsYouCopy(): StatusCopy {
 export function workingCopy(agents: readonly AgentProfile[], stepLabel?: string): StatusCopy {
   if (agents.length > 1) {
     return {
-      status: `${agents.length} em paralelo`,
+      status: stepLabel || 'Executando tarefas',
       detail: stepLabel ?? '',
       placeholder: 'Peça algo e escolha o projeto',
     }

@@ -41,6 +41,39 @@ const DELEGATION_WAITING = '· aguardando'
 const DELEGATION_ANSWERED = '· respondeu'
 const DELEGATION_DONE = '· concluída'
 const THINKING_VERB = 'Pensou'
+
+export function summarizeThinking(raw: string, maxChars = 160): string {
+  const plain = raw
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^\s{0,3}(?:#{1,6}|>|[-*+]|\d+\.)\s+/gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!plain) return ''
+  if (plain.length <= maxChars) return plain
+
+  const sentences = plain
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+
+  let candidate = plain
+  if (sentences.length > 1) {
+    const last = sentences[sentences.length - 1]!
+    const prev = sentences[sentences.length - 2]!
+    const combined = `${prev} ${last}`
+    candidate = combined.length <= maxChars ? combined : last
+  }
+
+  if (candidate.length <= maxChars) return candidate
+  const sliced = candidate.slice(0, maxChars - 1)
+  const lastSpace = sliced.lastIndexOf(' ')
+  const cut = lastSpace > maxChars * 0.5 ? sliced.slice(0, lastSpace) : sliced
+  return `${cut.trimEnd()}…`
+}
 const THINKING_ROW_ID = 'thinking'
 export type CardTitleOf = (cardId: string) => string | undefined
 export type AgentNameOf = (id: string) => string | undefined
@@ -654,16 +687,29 @@ function stripMarkdownLinks(text: string): string {
   return text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
 }
 
+function compactPlanTitle(raw: string, maxChars = 60): string {
+  const cleaned = stripMarkdownLinks(raw)
+    .split(LINE_BREAK, 1)[0]
+    ?.replace(/^Objetivo:\s*/i, '')
+    .trim()
+  if (!cleaned) return 'Plano'
+  if (cleaned.length <= maxChars) return cleaned
+  const sliced = cleaned.slice(0, maxChars - 1)
+  const lastSpace = sliced.lastIndexOf(' ')
+  const cut = lastSpace > maxChars * 0.5 ? sliced.slice(0, lastSpace) : sliced
+  return `${cut.trimEnd()}…`
+}
+
 export function protocolMessageRow(text: string): ActivityRowModel | null {
   if (isFinalReply(text)) {
     const parsed = parseProposal(text)
     const rawTitle = (parsed.summary || text.split(LINE_BREAK, 1)[0] || 'Plano').trim()
-    const title = stripMarkdownLinks(rawTitle).split(LINE_BREAK, 1)[0]?.trim() || 'Plano'
+    const title = compactPlanTitle(rawTitle)
     return {
       id: 'protocol-plan-ready',
       icon: 'artifact',
       verb: 'Plano pronto',
-      chip: { label: title, title, icon: 'document' },
+      chip: { label: title, title: '', icon: 'document' },
       failed: false,
     }
   }

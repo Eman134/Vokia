@@ -122,7 +122,19 @@ const runCard = computed(() => {
 const protocolRow = computed(() => {
   const { entry } = props
   if (entry.type !== 'message') return null
-  return protocolMessageRow(entry.text)
+  const row = protocolMessageRow(entry.text)
+  if (row?.id === 'protocol-plan-ready' && entry.itemId && row.chip) {
+    const item = backlog.items.find((candidate) => candidate.id === entry.itemId)
+    const cardTitle = item?.title?.trim()
+    const shortId = entry.itemId.match(/^(\d{2,4})-/)?.[1] ?? entry.itemId
+    const label = cardTitle
+      ? cardTitle.startsWith(shortId)
+        ? cardTitle
+        : `${shortId} · ${cardTitle}`
+      : `${shortId} · ${row.chip.label}`
+    return { ...row, chip: { ...row.chip, label, title: '' } }
+  }
+  return row
 })
 
 const confirmations = computed(() =>
@@ -316,12 +328,7 @@ const graphModalMeta = computed(() => {
         <ActivityRow :row="runCard" />
       </ul>
       <ul v-else-if="protocolRow" class="flex min-w-0 max-w-full flex-row items-center gap-1.5 text-caption text-muted">
-        <ActivityRow
-          :row="protocolRow.id === 'protocol-plan-ready' && entry.type === 'message' && entry.itemId && protocolRow.chip
-            ? { ...protocolRow, chip: { ...protocolRow.chip, label: `${entry.itemId} · ${protocolRow.chip.label}` } }
-            : protocolRow"
-          class="min-w-0"
-        />
+        <ActivityRow :row="protocolRow" class="min-w-0" />
         <button
           v-if="protocolRow.id === 'protocol-plan-ready' && entry.type === 'message' && entry.itemId"
           type="button"
@@ -595,12 +602,7 @@ const graphModalMeta = computed(() => {
         </span>
       </div>
       <ul v-else-if="protocolRow" class="flex min-w-0 flex-row items-center gap-1.5 text-caption text-muted">
-        <ActivityRow
-          :row="protocolRow.id === 'protocol-plan-ready' && entry.type === 'message' && entry.itemId && protocolRow.chip
-            ? { ...protocolRow, chip: { ...protocolRow.chip, label: `${entry.itemId} · ${protocolRow.chip.label}` } }
-            : protocolRow"
-          class="min-w-0"
-        />
+        <ActivityRow :row="protocolRow" class="min-w-0" />
         <button
           v-if="protocolRow.id === 'protocol-plan-ready' && entry.type === 'message' && entry.itemId"
           type="button"
