@@ -1,0 +1,173 @@
+use serde::Deserialize;
+use tauri::{AppHandle, Manager};
+
+use crate::commands::artifacts::notify_artifacts_changed;
+use crate::db::{
+    Db, DbState, ItemPlanInput,
+    ArtifactDocumentPatch, NewArtifactDocument,
+};
+
+use super::super::registry::Binding;
+use super::{
+    ARTIFACT_OPS, refusal_or_system, to_json, ToolText,
+    CRITERION_DONE, CRITERION_UNDONE,
+    ARTIFACT_OP_CHECK, ARTIFACT_OP_CREATE, ARTIFACT_OP_LIST, ARTIFACT_OP_READ, ARTIFACT_OP_UPDATE,
+};
+use super::backlog::record_backlog_change;
+
+#[derive(Deserialize)]
+pub(super) struct SavePlanArgs {
+    item_id: String,
+    #[serde(flatten)]
+    plan: ItemPlanInput,
+}
+
+#[derive(Deserialize)]
+pub(super) struct CriterionArgs {
+    artifact_id: String,
+    criterion_id: String,
+    done: bool,
+}
+pub(super) fn save_item_plan(app: &AppHandle, binding: &Binding, args: SavePlanArgs) -> ToolText {
+    {
+        let state = app.state::<DbState>();
+        let db = state.require().map_err(|error| refusal_or_system(&error))?;
+        if let Err(error) = db.save_item_plan(binding.project_id, &args.item_id, &args.plan) {
+            return Err(refusal_or_system(&error));
+        }
+        crate::commands::learning::prepopulate_card_graph_from_plan(
+            db,
+            binding.project_id,
+            &args.item_id,
+            binding.agent.as_str(),
+            &args.plan,
+        );
+    }
+    let message = format!("Plano do card {} gravado.", args.item_id);
+    record_backlog_change(app, binding, vec![message.clone()]);
+    Ok(message)
+}
+
+pub(super) fn set_artifact_criterion(app: &AppHandle, binding: &Binding, args: CriterionArgs) -> ToolText {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| refusal_or_system(&error))?;
+    db.set_artifact_criterion(binding.project_id, &args.artifact_id, &args.criterion_id, args.done)
+        .map_err(|error| refusal_or_system(&error))?;
+    let mark = if args.done { CRITERION_DONE } else { CRITERION_UNDONE };
+    let message = format!("Critério {} do plano {} {mark}.", args.criterion_id, args.artifact_id);
+    record_backlog_change(app, binding, vec![message.clone()]);
+    Ok(message)
+}
+
+#[derive(Deserialize)]
+pub(super) struct ArtifactArgs {
+    op: String,
+    id: Option<String>,
+    kind: Option<String>,
+    title: Option<String>,
+    summary: Option<String>,
+    body: Option<String>,
+    file_path: Option<String>,
+    tags: Option<Vec<String>>,
+    index: Option<usize>,
+    done: Option<bool>,
+    expected_updated_at: Option<i64>,
+}
+
+fn missing_artifact_field(op: &str, field: &str) -> String {
+    format!("A operação '{op}' de artefato exige o campo '{field}'.")
+}
+
+fn resolve_artifact_file_path(
+    db: &Db,
+    project_id: i64,
+    raw: Option<String>,
+) -> Option<String> {
+    let trimmed = raw?.trim().to_string();
+    if trimmed.is_empty() {
+        return Some(String::new());
+    }
+    let candidate = std::path::Path::new(&trimmed);
+    if candidate.is_absolute() {
+        return Some(trimmed);
+    }
+    if let Ok(project) = db.project(project_id) {
+        let base = project.path.trim();
+        if !base.is_empty() {
+            return Some(std::path::Path::new(base).join(candidate).to_string_lossy().into_owned());
+        }
+    }
+    Some(trimmed)
+}
+
+pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -> ToolText {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| refusal_or_system(&error))?;
+    let project_id = binding.project_id;
+    let op = args.op.as_str();
+    let id = || args.id.clone().ok_or_else(|| missing_artifact_field(op, "id"));
+    match op {
+        ARTIFACT_OP_LIST => to_json(
+            &db.list_artifact_summaries(project_id)
+                .map_err(|error| refusal_or_system(&error))?,
+        ),
+        ARTIFACT_OP_READ => to_json(
+            &db.get_artifact(project_id, &id()?)
+                .map_err(|error| refusal_or_system(&error))?,
+        ),
+        ARTIFACT_OP_CREATE => {
+            let kind = args.kind.clone().ok_or_else(|| missing_artifact_field(op, "kind"))?;
+            let title = args.title.clone().ok_or_else(|| missing_artifact_field(op, "title"))?;
+            let file_path = resolve_artifact_file_path(db, project_id, args.file_path);
+            let document = db
+                .create_artifact_document(
+                    project_id,
+                    NewArtifactDocument {
+                        kind,
+                        title,
+                        summary: args.summary,
+                        body: args.body,
+                        file_path,
+                        tags: args.tags.unwrap_or_default(),
+                        author: Some(binding.agent.as_str().to_string()),
+                    },
+                )
+                .map_err(|error| refusal_or_system(&error))?;
+            notify_artifacts_changed(app, project_id);
+            to_json(&document)
+        }
+        ARTIFACT_OP_UPDATE => {
+            let file_path = resolve_artifact_file_path(db, project_id, args.file_path);
+            let document = db
+                .update_artifact_document(
+                    project_id,
+                    &id()?,
+                    ArtifactDocumentPatch {
+                        title: args.title,
+                        summary: args.summary,
+                        body: args.body,
+                        file_path,
+                        tags: args.tags,
+                        expected_updated_at: args.expected_updated_at,
+                    },
+                )
+                .map_err(|error| refusal_or_system(&error))?;
+            notify_artifacts_changed(app, project_id);
+            to_json(&document)
+        }
+        ARTIFACT_OP_CHECK => {
+            let index = args.index.ok_or_else(|| missing_artifact_field(op, "index"))?;
+            let done = args.done.ok_or_else(|| missing_artifact_field(op, "done"))?;
+            let document = db
+                .set_artifact_check(project_id, &id()?, index, done)
+                .map_err(|error| refusal_or_system(&error))?;
+            notify_artifacts_changed(app, project_id);
+            to_json(&document)
+        }
+        other => Err(format!(
+            "Operação de artefato desconhecida: {other}. Use {}.",
+            ARTIFACT_OPS.join(", ")
+        )),
+    }
+}
+

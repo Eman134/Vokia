@@ -1,0 +1,419 @@
+use serde::Deserialize;
+use serde_json::Value;
+use tauri::{AppHandle, Manager};
+
+use crate::agents::{Agent, AgentRegistry, Team};
+use crate::commands::channels::post_agent_message;
+use crate::commands::dispatcher::list_commands_filtered;
+use crate::commands::orchestration::{read_movements, read_orchestration};
+use crate::db::{
+    DbState, OrchestrationSnapshot,
+    REQUEST_KIND_VALUES, WHEN_EVENT_VALUES,
+};
+use crate::events::{DecisionKind, RequestProposal};
+use crate::orchestration::policy::check_intent;
+use crate::orchestrator::{variables_listing, with_cache};
+use crate::state::AppState;
+use crate::task::{Change, VarValue};
+
+use super::super::registry::Binding;
+use super::super::slot::{Delegation, DelegationIntent, SlotDecision};
+use super::backlog::{ember_delegation_to_leader, ensure_title_length};
+use super::{
+    decision_kind_names, refusal_or_system, to_json, ToolText, VARIABLES_FAILURE, DECISION_ALREADY_REGISTERED, DECISION_CHOICE_WITHOUT_OPTIONS,
+    DECISION_EMPTY_TITLE, DECISION_REGISTERED, DELEGATION_CONTINUE, DELEGATION_DUPLICATE,
+    DELEGATION_EMPTY_REQUEST, DELEGATION_GENERAL_KIND, DELEGATION_LIMIT, DELEGATION_NO_ITEM,
+    DELEGATION_NOTICE_STATUS, DELEGATION_PENDING_STATUS, DELEGATION_REGISTERED, DELEGATION_TO_SELF, EMPTY_VALUE, INVALID_OP, MAX_DELEGATIONS_PER_REPLY, NON_INTEGER_VALUE, NO_VARIABLES_IN_EXCHANGE, OP_APPEND, OP_SET,
+    PROPOSAL_ALREADY_REGISTERED, PROPOSAL_EMPTY_TITLE, PROPOSAL_REGISTERED,
+    SYSTEM_FAILURE, UNSUPPORTED_VALUE,
+};
+#[derive(Deserialize)]
+pub(super) struct SetVariableArgs {
+    name: String,
+    op: String,
+    value: Value,
+    share: Option<bool>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct DelegateArgs {
+    agent: String,
+    request: String,
+    kind: Option<String>,
+    event: Option<String>,
+    item_id: Option<String>,
+    ping_seconds: Option<u64>,
+    notify: Option<bool>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct DecisionArgs {
+    kind: String,
+    title: String,
+    detail: Option<String>,
+    options: Option<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct ProposalArgs {
+    title: String,
+    detail: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct CommandsListArgs {
+    domain: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct PostChannelArgs {
+    channel: String,
+    text: String,
+}
+
+pub(super) fn get_variables(app: &AppHandle, binding: &Binding) -> ToolText {
+    let state = app.state::<AppState>();
+    with_cache(&state, binding.project_id, |cache| {
+        Ok(variables_listing(cache, &binding.agent))
+    })
+    .map_err(|_| VARIABLES_FAILURE.to_string())
+}
+
+pub(super) fn set_variable(app: &AppHandle, binding: &Binding, args: SetVariableArgs) -> ToolText {
+    if !binding.slot.lock().variables_enabled {
+        return Err(NO_VARIABLES_IN_EXCHANGE.to_string());
+    }
+    let name = args.name.trim().to_string();
+    let changes = variable_changes(&name, &args)?;
+    let team = app
+        .state::<AgentRegistry>()
+        .team()
+        .map_err(|_| VARIABLES_FAILURE.to_string())?;
+    let state = app.state::<AppState>();
+    let applied = with_cache(&state, binding.project_id, |cache| {
+        Ok(cache.apply_changes(&binding.agent, changes, &team))
+    })
+    .map_err(|_| VARIABLES_FAILURE.to_string())?;
+    if !applied.rejected.is_empty() {
+        return Err(format!(
+            "Variável recusada: {}.",
+            applied.rejected.join("; ")
+        ));
+    }
+    let mut slot = binding.slot.lock();
+    slot.variables.created_variable |= applied.created_variable;
+    slot.variables.changed_value |= applied.changed_value;
+    slot.variables.accepted.extend(applied.accepted);
+    Ok(format!("Variável {name} registrada."))
+}
+
+fn variable_changes(name: &str, args: &SetVariableArgs) -> Result<Vec<Change>, String> {
+    let share = args.share.unwrap_or(true);
+    match args.op.as_str() {
+        OP_SET => Ok(vec![Change::Set {
+            name: name.to_string(),
+            value: variable_value(&args.value)?,
+            share,
+        }]),
+        OP_APPEND => Ok(vec![Change::Append {
+            name: name.to_string(),
+            item: item_text(&args.value)?,
+            share,
+        }]),
+        _ => Err(INVALID_OP.to_string()),
+    }
+}
+
+// Texto numérico vira número, como na linha `$nome = valor`.
+fn variable_value(value: &Value) -> Result<VarValue, String> {
+    match value {
+        Value::Number(number) => number
+            .as_i64()
+            .map(VarValue::Number)
+            .ok_or_else(|| NON_INTEGER_VALUE.to_string()),
+        Value::String(text) if !text.trim().is_empty() => Ok(VarValue::from_text(text.trim())),
+        Value::String(_) => Err(EMPTY_VALUE.to_string()),
+        _ => Err(UNSUPPORTED_VALUE.to_string()),
+    }
+}
+
+fn item_text(value: &Value) -> Result<String, String> {
+    match value {
+        Value::Number(number) => Ok(number.to_string()),
+        Value::String(text) if !text.trim().is_empty() => Ok(text.trim().to_string()),
+        Value::String(_) => Err(EMPTY_VALUE.to_string()),
+        _ => Err(UNSUPPORTED_VALUE.to_string()),
+    }
+}
+
+pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -> ToolText {
+    let request = args.request.trim();
+    if request.is_empty() {
+        return Err(DELEGATION_EMPTY_REQUEST.to_string());
+    }
+    let team = app
+        .state::<AgentRegistry>()
+        .team()
+        .map_err(|_| SYSTEM_FAILURE.to_string())?;
+    let name = args.agent.trim();
+    let Some(helper) = team.named(name) else {
+        let colleagues: Vec<&str> = team
+            .profiles()
+            .iter()
+            .filter(|profile| profile.id != binding.agent)
+            .map(|profile| profile.name.as_str())
+            .collect();
+        return Err(format!(
+            "Não existe agente chamado {name}. Colegas: {}.",
+            colleagues.join(", ")
+        ));
+    };
+    if helper == binding.agent {
+        return Err(DELEGATION_TO_SELF.to_string());
+    }
+    let kind = optional_choice(args.kind.as_deref(), REQUEST_KIND_VALUES, KIND_INVALID)?;
+    let event = optional_choice(args.event.as_deref(), WHEN_EVENT_VALUES, EVENT_INVALID)?;
+    let notify = args.notify.unwrap_or(false);
+    let item_id = args
+        .item_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|item| !item.is_empty())
+        .map(str::to_string)
+        .or_else(|| binding.slot.lock().item_id.clone());
+    if item_id.is_some() && !notify {
+        let providers = app.state::<crate::providers::ProviderRegistry>();
+        let has_tools = team
+            .profile(&helper)
+            .is_some_and(|profile| crate::orchestrator::cli_has_tools(&profile.cli, &providers));
+        if !has_tools {
+            return Err(format!(
+                "{} usa uma CLI sem suporte a ferramentas (MCP ou Vokia CLI) e não pode receber delegação de card.",
+                team.name_of(&helper)
+            ));
+        }
+    }
+    check_item(app, binding.project_id, item_id.as_deref())?;
+    let intent = DelegationIntent {
+        kind: kind.map(str::to_string),
+        event: event.map(str::to_string),
+        item_id,
+        ping_seconds: args.ping_seconds,
+        notify,
+    };
+    match delegation_room(&binding.slot.lock().delegations, &helper, &intent)? {
+        Room::Repeated => return Ok(DELEGATION_DUPLICATE.to_string()),
+        Room::Open => {}
+    }
+    if !notify {
+        if binding.agent == Agent::ember() {
+            ember_delegation_to_leader(app, binding, &helper, intent.item_id.as_deref())?;
+        }
+        let snapshot = orchestration_snapshot(app)?;
+        check_intent(snapshot.as_ref(), &team, &binding.agent, &helper, kind, event)?;
+    }
+    let mut slot = binding.slot.lock();
+    slot.delegations.push(Delegation {
+        agent: helper,
+        request: request.to_string(),
+        intent,
+    });
+    Ok(delegation_registered(&slot.delegations, &team))
+}
+
+enum Room {
+    Open,
+    Repeated,
+}
+
+// Repetido não ocupa vaga; o teto é só de pedidos de trabalho, para um aviso não tomar a vaga de uma delegação.
+fn delegation_room(
+    registered: &[Delegation],
+    helper: &Agent,
+    intent: &DelegationIntent,
+) -> Result<Room, String> {
+    let repeated = registered.iter().any(|delegation| {
+        delegation.agent == *helper
+            && delegation.intent.item_id == intent.item_id
+            && delegation.intent.kind == intent.kind
+    });
+    if repeated {
+        return Ok(Room::Repeated);
+    }
+    let work = registered
+        .iter()
+        .filter(|delegation| !delegation.intent.notify)
+        .count();
+    if !intent.notify && work >= MAX_DELEGATIONS_PER_REPLY {
+        return Err(DELEGATION_LIMIT.to_string());
+    }
+    Ok(Room::Open)
+}
+
+fn delegation_registered(delegations: &[Delegation], team: &Team) -> String {
+    let lines: Vec<String> = delegations
+        .iter()
+        .map(|delegation| {
+            let status = if delegation.intent.notify {
+                DELEGATION_NOTICE_STATUS
+            } else {
+                DELEGATION_PENDING_STATUS
+            };
+            format!(
+                "- {} · {} · {} · {status}",
+                team.name_of(&delegation.agent),
+                delegation.intent.kind.as_deref().unwrap_or(DELEGATION_GENERAL_KIND),
+                delegation.intent.item_id.as_deref().unwrap_or(DELEGATION_NO_ITEM),
+            )
+        })
+        .collect();
+    format!(
+        "{DELEGATION_REGISTERED}
+Delegações nesta resposta:
+{}
+{DELEGATION_CONTINUE}",
+        lines.join("
+")
+    )
+}
+
+const KIND_INVALID: &str = "Tipo de pedido inválido.";
+const EVENT_INVALID: &str = "Evento inválido.";
+
+fn optional_choice<'a>(
+    value: Option<&'a str>,
+    allowed: &[&str],
+    invalid: &str,
+) -> Result<Option<&'a str>, String> {
+    let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    if allowed.contains(&value) {
+        Ok(Some(value))
+    } else {
+        Err(format!("{invalid} Use um destes: {}.", allowed.join(", ")))
+    }
+}
+
+// Item de outro projeto não existe aqui: a conferência é sempre no backlog do projeto da troca.
+fn check_item(app: &AppHandle, project_id: i64, item: Option<&str>) -> Result<(), String> {
+    let Some(item) = item.map(str::trim).filter(|item| !item.is_empty()) else {
+        return Ok(());
+    };
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|_| SYSTEM_FAILURE.to_string())?;
+    let backlog = db
+        .list_backlog(project_id)
+        .map_err(|_| SYSTEM_FAILURE.to_string())?;
+    if backlog.items.iter().any(|candidate| candidate.id == item) {
+        Ok(())
+    } else {
+        Err(format!(
+            "O item {item} não existe no backlog deste projeto."
+        ))
+    }
+}
+
+pub(super) fn orchestration_snapshot(app: &AppHandle) -> Result<Option<OrchestrationSnapshot>, String> {
+    let state = app.state::<DbState>();
+    let Some(db) = state.db() else {
+        return Ok(None);
+    };
+    db.orchestration()
+        .map(Some)
+        .map_err(|_| SYSTEM_FAILURE.to_string())
+}
+
+pub(super) fn request_decision(binding: &Binding, args: DecisionArgs) -> ToolText {
+    let kind = DecisionKind::parse(args.kind.trim()).ok_or_else(|| {
+        format!(
+            "Tipo de decisão inválido. Use um destes: {}.",
+            decision_kind_names().join(", ")
+        )
+    })?;
+    let title = args.title.trim();
+    if title.is_empty() {
+        return Err(DECISION_EMPTY_TITLE.to_string());
+    }
+    let options: Vec<String> = args
+        .options
+        .unwrap_or_default()
+        .iter()
+        .map(|option| option.trim())
+        .filter(|option| !option.is_empty())
+        .map(str::to_string)
+        .collect();
+    if kind == DecisionKind::Escolha && options.is_empty() {
+        return Err(DECISION_CHOICE_WITHOUT_OPTIONS.to_string());
+    }
+    let mut slot = binding.slot.lock();
+    if slot.decision.is_some() {
+        return Err(DECISION_ALREADY_REGISTERED.to_string());
+    }
+    slot.decision = Some(SlotDecision {
+        kind,
+        title: title.to_string(),
+        detail: args.detail.unwrap_or_default().trim().to_string(),
+        options,
+    });
+    Ok(DECISION_REGISTERED.to_string())
+}
+
+pub(super) fn propose_request(binding: &Binding, args: ProposalArgs) -> ToolText {
+    let title = args.title.trim();
+    if title.is_empty() {
+        return Err(PROPOSAL_EMPTY_TITLE.to_string());
+    }
+    ensure_title_length(title)?;
+    let mut slot = binding.slot.lock();
+    if slot.proposal.is_some() {
+        return Err(PROPOSAL_ALREADY_REGISTERED.to_string());
+    }
+    slot.proposal = Some(RequestProposal {
+        title: title.to_string(),
+        detail: args.detail.unwrap_or_default().trim().to_string(),
+    });
+    Ok(PROPOSAL_REGISTERED.to_string())
+}
+
+
+pub(super) fn get_orchestration(app: &AppHandle) -> ToolText {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| refusal_or_system(&error))?;
+    let registry = app.state::<AgentRegistry>();
+    let snapshot = read_orchestration(db, &registry)
+        .map_err(|_| SYSTEM_FAILURE.to_string())?;
+    to_json(&snapshot)
+}
+
+pub(super) fn list_agents(app: &AppHandle) -> ToolText {
+    let listing = app
+        .state::<AgentRegistry>()
+        .listing(&app.state::<crate::providers::ProviderRegistry>())
+        .map_err(|_| SYSTEM_FAILURE.to_string())?;
+    to_json(&listing)
+}
+
+pub(super) fn list_movements(app: &AppHandle, binding: &Binding) -> ToolText {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| refusal_or_system(&error))?;
+    let movements =
+        read_movements(db, binding.project_id).map_err(|_| SYSTEM_FAILURE.to_string())?;
+    to_json(&movements)
+}
+
+pub(super) fn app_commands_list(args: CommandsListArgs) -> ToolText {
+    to_json(&list_commands_filtered(args.domain.as_deref()))
+}
+
+pub(super) fn post_channel_message(app: &AppHandle, binding: &Binding, args: PostChannelArgs) -> ToolText {
+    post_agent_message(
+        app,
+        binding.project_id,
+        &binding.agent,
+        &args.channel,
+        &args.text,
+    )?;
+    Ok(format!("Mensagem gravada no canal {}.", args.channel.trim()))
+}
+
