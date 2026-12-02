@@ -27,7 +27,7 @@ mod work_steps;
 
 pub use agent_sessions::AgentPause;
 pub use approvals::ApprovalHistory;
-pub use artifacts::Artifact;
+pub use artifacts::{Artifact, ArtifactCriterion};
 pub(crate) use artifacts::artifact_id;
 pub(crate) use backlog::plan_stage_number;
 pub use artifact_documents::{

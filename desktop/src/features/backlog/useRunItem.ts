@@ -55,7 +55,16 @@ export function buildRunPrompt(item: BacklogItem, planText: string): string {
   if (item.description) sections.push(`${DESCRIPTION_HEADING}: ${item.description}`)
   const criteria = item.criteria ?? []
   if (criteria.length > 0) {
-    sections.push(`${CRITERIA_HEADING}:\n${criteria.map((criterion) => `- ${criterion.text}`).join('\n')}`)
+    const hasCompleted = criteria.some((criterion) => criterion.done)
+    const list = criteria
+      .map((criterion) => `- [${criterion.done ? 'x' : ' '}] ${criterion.id}: ${criterion.text}`)
+      .join('\n')
+    sections.push(`${CRITERIA_HEADING}:\n${list}`)
+    if (hasCompleted || (item.activity?.length ?? 0) > 0) {
+      sections.push(
+        'Retomada e verificação de etapas: confira o estado real no worktree/repositório e nos critérios acima; valide o que já foi implementado (incluindo etapas pendentes já adiantadas), marque os critérios verificados e prossiga apenas com o restante até concluir e enviar para revisão.',
+      )
+    }
   }
   if (planText) sections.push(`${PLAN_HEADING}:\n${planText}`)
   sections.push(RUN_CLOSING)

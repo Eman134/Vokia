@@ -271,12 +271,14 @@ async fn continue_run(
         .map_err(FlowError::Runs)?;
     // Fluxo que já delegou não cabe a um agente só: o Ember recebe o estado parcial e coordena a continuação.
     let to_ember = !progress.handoffs.is_empty() && agent != Agent::ember();
-    let (recipient, item_id) = if to_ember {
-        (Agent::ember(), None)
-    } else {
-        (agent, run.item_id.clone())
-    };
-    let text = continuation(run, &progress, to_ember);
+    let recipient = if to_ember { Agent::ember() } else { agent };
+    let item_id = run.item_id.clone();
+    let mut text = continuation(run, &progress, to_ember);
+    if let (Some(card_id), Some(db)) = (item_id.as_deref(), db_state.db()) {
+        if let Ok(criteria) = db.plan_criteria(run.project_id, card_id) {
+            text = append_plan_criteria_section(text, &criteria);
+        }
+    }
     let mut context = RequestContext::new(
         run.run_id.and_then(|id| u64::try_from(id).ok()),
         item_id,
@@ -326,6 +328,24 @@ fn continuation(run: &InterruptedRun, progress: &RunProgress, to_ember: bool) ->
         lines.push(EMBER_COORDINATION.to_string());
     }
     lines.join("\n")
+}
+
+fn append_plan_criteria_section(
+    mut text: String,
+    criteria: &[crate::db::ArtifactCriterion],
+) -> String {
+    if criteria.is_empty() {
+        return text;
+    }
+    text.push_str("\n\nCritérios do plano (verifique novamente o estado real no worktree/card antes de continuar):\n");
+    for criterion in criteria {
+        let mark = if criterion.done { "x" } else { " " };
+        text.push_str(&format!("- [{mark}] {}: {}\n", criterion.id, criterion.text));
+    }
+    text.push_str(
+        "Valide o que já foi concluído, marque critérios pendentes já implementados e execute/delegue as etapas restantes até finalizar.",
+    );
+    text
 }
 
 fn handoff_line(handoff: &RunHandoff) -> String {

@@ -641,6 +641,10 @@ pub(crate) async fn stop_task_flow(
         let _ = state.sessions.interrupt_turn(key).await;
     }
 
+    if let Ok(mut decisions) = state.decisions.lock() {
+        decisions.retain(|_, d| !(d.project_id == project_id && d.item_id.as_deref() == Some(item_id)));
+    }
+
     if let Some(db) = app.state::<DbState>().db() {
         if let Ok(card) = db.read_card(project_id, item_id) {
             if card.column.as_deref() == Some("In progress") {

@@ -166,6 +166,10 @@ pub async fn open_acp_session(
     Ok((handle, recovery_handoff))
 }
 
+fn drain_incoming(transport: &AcpTransport) {
+    while transport.try_recv_incoming().is_some() {}
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn open_or_resume_session(
     transport: &AcpTransport,
@@ -190,6 +194,7 @@ async fn open_or_resume_session(
             .await
         {
             Ok(res) => {
+                drain_incoming(transport);
                 let sid = extract_session_id(&res).unwrap_or_else(|| existing_id.to_string());
                 return Ok((sid, None));
             }
@@ -200,6 +205,7 @@ async fn open_or_resume_session(
                     .await
                 {
                     Ok(res) => {
+                        drain_incoming(transport);
                         let sid = extract_session_id(&res).unwrap_or_else(|| existing_id.to_string());
                         return Ok((sid, None));
                     }
@@ -496,6 +502,7 @@ async fn execute_single_prompt(
     });
 
     let transport = &handle.transport;
+    drain_incoming(transport);
     let prompt_fut = transport.request_unbounded("session/prompt", prompt_params);
     tokio::pin!(prompt_fut);
 

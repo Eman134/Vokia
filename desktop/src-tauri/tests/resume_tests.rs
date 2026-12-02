@@ -132,3 +132,25 @@ fn texto_longo_e_cortado_em_1500_caracteres_sem_quebrar_multibyte() {
     assert!(body.chars().all(|c| c == MULTIBYTE));
     assert_eq!(kept[0], format!("{prefix}{exact}"));
 }
+
+#[test]
+fn append_plan_criteria_section_lista_criterios_concluidos_e_pendentes_para_revalidacao() {
+    let base = "Retomada".to_string();
+    let criteria = vec![
+        crate::db::ArtifactCriterion {
+            id: "c1".to_string(),
+            text: "Backend".to_string(),
+            done: true,
+        },
+        crate::db::ArtifactCriterion {
+            id: "c2".to_string(),
+            text: "Frontend".to_string(),
+            done: false,
+        },
+    ];
+    let with_criteria = append_plan_criteria_section(base.clone(), &criteria);
+    assert!(with_criteria.contains("- [x] c1: Backend"));
+    assert!(with_criteria.contains("- [ ] c2: Frontend"));
+    assert!(with_criteria.contains("verifique novamente o estado real"));
+    assert_eq!(append_plan_criteria_section(base.clone(), &[]), base);
+}
