@@ -9,7 +9,7 @@ import type {
   VokiaTurnContinuation,
 } from './events'
 import type { Channel } from '../channels/channelsApi'
-import { channelOf, GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
+import { channelOf, GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import { isAutomaticPermission } from './permissionSummary'
 
 export type FeedEntry =
@@ -190,21 +190,32 @@ export function screenEntries(
   }
 }
 
-// #geral recebe o que não tem canal específico, os pedidos de permissão (E7) e os avisos e erros, que não pertencem a canal nenhum;
-// canal específico recebe só as suas mensagens. A conclusão de tarefa segue o canal de origem; sem canal (registro antigo), vai para #geral.
+function entryHasItem(entry: FeedEntry): boolean {
+  return (
+    (entry.type === 'message' ||
+      entry.type === 'task-result' ||
+      entry.type === 'usage-limit-failed' ||
+      entry.type === 'turn-continuation') &&
+    entry.itemId != null
+  )
+}
+
 function entryInChannel(entry: FeedEntry, target: number | typeof GENERAL_CHANNEL_NAME, channels: readonly Channel[]): boolean {
+  if (entryHasItem(entry)) {
+    return false
+  }
   if (entry.type === 'task-result' || entry.type === 'usage-limit-failed' || entry.type === 'turn-continuation') {
     const channel = entry.channelId ?? null
-    return target === GENERAL_CHANNEL_NAME ? channel === null : channel === target
+    return target === GENERAL_CHANNEL_NAME ? channel === GENERAL_CHANNEL_ID : channel === target
   }
-  if (entry.type === 'permission-result' || entry.type === 'notice' || entry.type === 'error') {
+  if (entry.type === 'notice') {
     return target === GENERAL_CHANNEL_NAME
   }
   if (entry.type !== 'message') {
     return false
   }
   const channel = channelOf(entry, channels)
-  return target === GENERAL_CHANNEL_NAME ? channel === null : channel === target
+  return target === GENERAL_CHANNEL_NAME ? channel === GENERAL_CHANNEL_ID : channel === target
 }
 
 export function buildTimeline(feed: readonly FeedEntry[], includeErrors = false): TimelineItem[] {

@@ -2,11 +2,15 @@ import type { Agent, VokiaMessage } from '../team/events'
 import type { Channel } from './channelsApi'
 
 export const GENERAL_CHANNEL_NAME = 'geral'
+export const GENERAL_CHANNEL_ID = 0
 export const TRIAGE_CHANNEL_NAME = 'triagem'
 export const LOGS_CHANNEL_NAME = 'logs'
 
-// Mensagem com o usuário fica em #geral e na tela do agente, nunca em canal específico (P6).
+// Mensagem com o usuário fica em #geral (channelId = 0) ou na tela do agente (channelId = null), nunca em canal específico (P6).
 export function channelOf(message: VokiaMessage, channels: readonly Channel[]): number | null {
+  if (message.channelId === GENERAL_CHANNEL_ID) {
+    return GENERAL_CHANNEL_ID
+  }
   if (message.channelId !== undefined) {
     return channels.some((channel) => channel.id === message.channelId) ? message.channelId : null
   }

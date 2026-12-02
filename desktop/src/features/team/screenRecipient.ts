@@ -1,5 +1,5 @@
 import type { AppPage } from '../../shell/railNav'
-import { GENERAL_CHANNEL_NAME, TRIAGE_CHANNEL_NAME } from '../channels/channelRouting'
+import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME, TRIAGE_CHANNEL_NAME } from '../channels/channelRouting'
 import type { Channel } from '../channels/channelsApi'
 import { DEFAULT_RECIPIENT } from './agents'
 import type { Agent } from './events'
@@ -66,6 +66,9 @@ export function screenDestination(
       channelId: null,
       itemId: triageTarget.itemId,
     }
+  }
+  if (page === CONVERSATIONS_PAGE && screen.kind === 'channel' && screen.channel === GENERAL_CHANNEL_NAME) {
+    return { to: mention ?? DEFAULT_RECIPIENT, channelId: GENERAL_CHANNEL_ID }
   }
   const channel = screenChannel(page, screen, channels)
   if (channel !== null) {

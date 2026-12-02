@@ -56,7 +56,7 @@ impl Db {
             "agent" | "copy" => {
                 if let Some(agent) = scope.and_then(|s| s.agent.as_deref()) {
                     tx.execute(
-                        "DELETE FROM messages WHERE project_id = ?1 AND channel_id IS NULL AND (\"from\" = ?2 OR \"to\" = ?2)",
+                        "DELETE FROM messages WHERE project_id = ?1 AND channel_id IS NULL AND item_id IS NULL AND (\"from\" = ?2 OR \"to\" = ?2)",
                         params![project_id, agent],
                     )?;
                     tx.execute(
@@ -71,7 +71,7 @@ impl Db {
             }
             "general" => {
                 tx.execute(
-                    "DELETE FROM messages WHERE project_id = ?1 AND channel_id IS NULL",
+                    "DELETE FROM messages WHERE project_id = ?1 AND channel_id = 0 AND item_id IS NULL",
                     [project_id],
                 )?;
             }

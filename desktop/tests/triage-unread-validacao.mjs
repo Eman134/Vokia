@@ -27,7 +27,8 @@ const msg = (from, to, time, extra = {}) => ({ type: 'message', from, to, text: 
 const incoming = (screen, feed) => latestIncomingTime(screenEntries(feed, screen, CHANNELS, undefined, TRIAGING))
 
 const FEED = [
-  msg('ember', 'user', 10),
+  msg('ember', 'user', 10, { channelId: 0 }),
+  msg('ember', 'user', 15), // DM individual com Ember: não entra em #geral
   msg('kairo', 'vexa', 20, { channelId: 7 }),
   msg('axiom', 'sentry', 30, { itemId: 'item-1' }),
   msg('kairo', 'vexa', 40, { itemId: 'item-2' }),
@@ -52,8 +53,8 @@ test('chaves de tela: geral, canal criado, triagem e thread', () => {
 })
 
 test('mensagem não lida detectada em #geral, canal criado, thread e #triagem', () => {
-  assert.equal(incoming({ kind: 'channel', channel: 'geral' }, FEED), 50)
-  assert.equal(incoming({ kind: 'channel', channel: 7 }, FEED), 40)
+  assert.equal(incoming({ kind: 'channel', channel: 'geral' }, FEED), 10)
+  assert.equal(incoming({ kind: 'channel', channel: 7 }, FEED), 20)
   assert.equal(incoming({ kind: 'thread', itemId: 'item-2' }, FEED), 40)
   assert.equal(incoming({ kind: 'triage' }, FEED), 50)
 })

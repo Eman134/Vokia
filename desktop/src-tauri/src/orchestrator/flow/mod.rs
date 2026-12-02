@@ -1876,6 +1876,12 @@ fn find_channel(
     team: &Team,
 ) -> Option<FoundChannel> {
     let wanted = channel_id?;
+    if wanted == 0 {
+        return Some(FoundChannel {
+            id: 0,
+            note: "Mensagem enviada no canal #geral.".to_string(),
+        });
+    }
     let channels = app
         .state::<DbState>()
         .db()?
