@@ -248,9 +248,10 @@ async fn continue_run(
             text = append_plan_criteria_section(text, &criteria);
         }
     }
+    let context_item_id = if to_ember { None } else { item_id };
     let mut context = RequestContext::new(
         run.run_id.and_then(|id| u64::try_from(id).ok()),
-        item_id,
+        context_item_id,
         None,
     );
     context.resumed_run = Some(run.id);

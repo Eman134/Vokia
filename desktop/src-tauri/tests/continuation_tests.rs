@@ -326,6 +326,7 @@ fn finish_check_dispara_ate_3_vezes_sem_evidencia_e_conclui_com_evidencia() {
         let decision = engine.consider(&TurnEndInput {
             reply_text: "Implementação finalizada.".to_string(),
             pending_verification_items: criteria.clone(),
+            executed_action_tool: true,
             has_verification_evidence: false,
             ..Default::default()
         });
@@ -345,6 +346,7 @@ fn finish_check_dispara_ate_3_vezes_sem_evidencia_e_conclui_com_evidencia() {
         engine.consider(&TurnEndInput {
             reply_text: "Implementação finalizada.".to_string(),
             pending_verification_items: criteria.clone(),
+            executed_action_tool: true,
             has_verification_evidence: false,
             ..Default::default()
         }),

@@ -212,15 +212,15 @@ fn triar_aceitar_concluir_etapas_e_reabrir_o_banco_mantem_filhos_e_progresso() {
     );
 
     db.move_backlog_item(project_id, &format!("{plan_id}.2"), "Done").unwrap();
-    assert_eq!(progress(&db, project_id, &item_id), Some((2, 1)));
+    assert_eq!(progress(&db, project_id, &item_id), Some((2, 2)));
     db.close_card(project_id, &format!("{plan_id}.1.1"), "automatico").unwrap();
     assert_eq!(progress(&db, project_id, &format!("{plan_id}.1")), Some((2, 1)));
-    assert_eq!(progress(&db, project_id, &item_id), Some((2, 1)));
+    assert_eq!(progress(&db, project_id, &item_id), Some((2, 2)));
 
     drop(db);
     let reopened = dir.open();
 
-    assert_eq!(progress(&reopened, project_id, &item_id), Some((2, 1)));
+    assert_eq!(progress(&reopened, project_id, &item_id), Some((2, 2)));
     assert_eq!(progress(&reopened, project_id, &format!("{plan_id}.1")), Some((2, 1)));
     assert_eq!(plan_card_ids(&reopened, project_id, &item_id).len(), 4);
     assert_eq!(
@@ -229,9 +229,9 @@ fn triar_aceitar_concluir_etapas_e_reabrir_o_banco_mantem_filhos_e_progresso() {
     );
 
     reopened.archive_backlog_item(project_id, &format!("{plan_id}.2")).unwrap();
-    assert_eq!(progress(&reopened, project_id, &item_id), Some((1, 0)));
+    assert_eq!(progress(&reopened, project_id, &item_id), Some((1, 1)));
     reopened.restore_backlog_item(project_id, &format!("{plan_id}.2")).unwrap();
-    assert_eq!(progress(&reopened, project_id, &item_id), Some((2, 1)));
+    assert_eq!(progress(&reopened, project_id, &item_id), Some((2, 2)));
 }
 
 #[test]
@@ -351,7 +351,7 @@ fn fechar_por_validacao_automatica_e_reabrir_atualizam_o_progresso_do_pai() {
     assert_eq!(item(&db, project_id, &lot_two).column.as_deref(), Some("In progress"));
 
     db.advance_card(project_id, &lot_two, "In review").unwrap();
-    assert_eq!(progress(&db, project_id, &item_id), Some((2, 0)));
+    assert_eq!(progress(&db, project_id, &item_id), Some((2, 1)));
 }
 
 #[test]

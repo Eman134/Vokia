@@ -232,7 +232,7 @@ fn comando_base_e_de_agente_definem_no_proxy_para_o_loopback() {
     assert_eq!(no_proxy(&agent).as_deref(), Some("127.0.0.1,localhost"));
 }
 
-const VOKIA_TOOLS: [&str; 27] = [
+const VOKIA_TOOLS: [&str; 28] = [
     "mcp__vokia__list_backlog",
     "mcp__vokia__read_card",
     "mcp__vokia__create_card",
@@ -241,6 +241,7 @@ const VOKIA_TOOLS: [&str; 27] = [
     "mcp__vokia__backlog_add_label",
     "mcp__vokia__backlog_remove_label",
     "mcp__vokia__backlog_set_responsible",
+    "mcp__vokia__submit_for_review",
     "mcp__vokia__backlog_archive_item",
     "mcp__vokia__backlog_restore_item",
     "mcp__vokia__backlog_delete_item",

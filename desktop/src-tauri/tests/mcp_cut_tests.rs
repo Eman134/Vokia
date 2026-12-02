@@ -10,7 +10,7 @@ use crate::task::TaskKind;
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 const TOOLS_RULE_TEXT: &str =
-    "Use as ferramentas do Vokia para ler e mexer no backlog, pedir uma decisão ao usuário e ler ou gravar as variáveis da tarefa; nunca invente ids.";
+    "Use Vokia tools to read/update backlog, request user decisions, and manage task variables; NEVER invent IDs or paste full plans into request_decision.";
 const DELEGATE_TOOL_TEXT: &str = "delegate (agent, request";
 const OLD_MARKERS: [&str; 6] = ["#card", "#decisao", "@<Nome>", "$nome", "@time", "+= item"];
 
