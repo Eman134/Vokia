@@ -124,6 +124,18 @@ async function enterProject(project: Project) {
   }
 }
 
+async function openProjectSubpage(project: Project, page: AppPage) {
+  try {
+    if (projectsStore.selected?.id !== project.id) {
+      await projectsStore.select(project.id)
+    }
+    openProject.value = project.name
+    navigation.goTo(page)
+  } catch (cause) {
+    feed.feed.push({ type: 'error', message: cause instanceof Error ? cause.message : String(cause) })
+  }
+}
+
 function toggleProject(project: Project) {
   if (projectsStore.selected?.id === project.id && !isProjectPage(navigation.page)) {
     openProject.value = project.name
@@ -254,7 +266,7 @@ function toggleProject(project: Project) {
               :aria-current="isActiveSubpage(project.name, item.page) ? 'page' : undefined"
               :aria-label="item.label"
               :title="item.label"
-              @click="navigation.goTo(item.page)"
+              @click="openProjectSubpage(project, item.page)"
             >
               <span :class="ICON_BOX">
                 <UiIcon class="flex-none" :path="item.path" :size="ICON_SIZE" />

@@ -19,6 +19,9 @@ import { useUpdater } from './features/updater/useUpdater'
 import { useUsage } from './features/usage/useUsage'
 import { useLimitNotices } from './features/usage/useLimitNotices'
 import { useMoments } from './features/balloon/useMoments'
+import CelebrationOverlay from './features/balloon/CelebrationOverlay.vue'
+import GuidedTourOverlay from './features/onboarding/GuidedTourOverlay.vue'
+import { useGuidedTour } from './features/onboarding/useGuidedTour'
 import { useInterruptedRuns } from './features/panel/useInterruptedRuns'
 import SplashScreen from './features/system/SplashScreen.vue'
 import UiEmpty from './ui/UiEmpty.vue'
@@ -35,6 +38,7 @@ const updater = useUpdater()
 const usage = useUsage()
 const limitNotices = useLimitNotices()
 const moments = useMoments()
+const guidedTour = useGuidedTour()
 const interruptedRuns = useInterruptedRuns()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
 const showRail = computed(() => navigation.page !== 'onboarding')
@@ -58,6 +62,7 @@ onMounted(updater.check)
 onMounted(usage.start)
 onMounted(limitNotices.start)
 onMounted(moments.start)
+onMounted(guidedTour.start)
 onMounted(interruptedRuns.start)
 onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
 onUnmounted(connection.stop)
@@ -94,4 +99,6 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   <ProviderSetupDialog />
   <GlobalSearchDialog />
   <UpdatePrompt />
+  <CelebrationOverlay />
+  <GuidedTourOverlay />
 </template>

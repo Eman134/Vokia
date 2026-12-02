@@ -20,6 +20,7 @@ export const LEARNING_MODE_SETTING_KEY = 'learning_mode'
 export const LEARNING_TURN_CADENCE_SETTING_KEY = 'learning_turn_cadence'
 export const NOTIFICATIONS_ENABLED_SETTING_KEY = 'notifications_enabled'
 export const MOMENTS_CONFIG_SETTING_KEY = 'moments_config'
+export const GUIDED_TOUR_STATE_SETTING_KEY = 'guided_tour_state'
 
 export type WebSearchMode = 'auxiliary_provider' | 'mcp_connector' | 'disabled'
 

@@ -1,6 +1,7 @@
 import { nextTick, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useNavigation } from '../../shell/useNavigation'
+import { useGuidedTour } from '../onboarding/useGuidedTour'
 import { DEFAULT_PROJECT_COLOR } from './projectColors'
 import { DEFAULT_PROJECT_ICON } from './projectIcons'
 import {
@@ -53,6 +54,7 @@ const ERROR_FIELD: Record<ProjectErrorCode, ErrorField> = {
 
 export const useNovoProjeto = defineStore('newProject', () => {
   const navigation = useNavigation()
+  const guidedTour = useGuidedTour()
   const projects = useProjects()
 
   const step = ref<WizardStep>(FIRST_STEP)
@@ -192,10 +194,14 @@ export const useNovoProjeto = defineStore('newProject', () => {
     busy.value = true
     error.value = null
     try {
-      await createProject(buildInput())
-      await projects.load()
+      const wasEmpty = projects.projects.length === 0
+      const created = await createProject(buildInput())
+      await projects.select(created.id)
       reset()
       navigation.goTo('projetos')
+      if (wasEmpty) {
+        guidedTour.onFirstProjectCreated()
+      }
     } catch (cause) {
       error.value = { field: 'general', message: messageOf(cause) }
     } finally {
