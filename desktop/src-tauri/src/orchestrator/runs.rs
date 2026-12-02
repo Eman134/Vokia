@@ -235,11 +235,6 @@ pub(super) fn pause_run(
             run_id: id,
         },
     )?;
-    if limit.resets_at > 0 {
-        if let Some(run_id) = id {
-            schedule_auto_resume(app.clone(), key.project_id, run_id, limit.resets_at);
-        }
-    }
     Ok(())
 }
 

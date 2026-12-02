@@ -190,7 +190,7 @@ pub(super) async fn handle_request_from(
         project_id,
         agent: resolved_agent,
     };
-    if context.resumed_run.is_none() && is_agent_paused(app, project_id, &key.agent) {
+    if is_agent_paused(app, project_id, &key.agent) {
         return Ok(RequestOutcome::Paused);
     }
     if context.steer {
