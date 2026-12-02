@@ -131,10 +131,10 @@ const props = defineProps<{
   problems: ReadonlyMap<string, readonly string[]>
 }>()
 const emit = defineEmits<{
-  select: [agent: Agent, additive: boolean]
+  select: [agent: Agent, additive: boolean, point?: { x: number; y: number }]
   moveNodes: [agents: Agent[], dx: number, dy: number]
   moveEndpoint: [which: 'start' | 'end', point: FlowPoint]
-  marquee: [agents: Agent[]]
+  marquee: [agents: Agent[], point?: { x: number; y: number }]
   clearSelection: []
   link: [from: Agent, to: Agent]
   // As alturas são as do desenho (posição automática inclusa), não só as gravadas.
@@ -670,7 +670,7 @@ function onActionEnd(event: PointerEvent): void {
   if (!current) return
   if (current.kind !== 'pan') keepContentInView()
   if (current.kind === 'node' && !current.moved) {
-    emit('select', current.agent, current.additive)
+    emit('select', current.agent, current.additive, { x: event.clientX, y: event.clientY })
     return
   }
   if (current.kind === 'endpoint' && !current.moved) {
@@ -685,7 +685,7 @@ function onActionEnd(event: PointerEvent): void {
     if (!current.additive) emit('clearSelection')
     return
   }
-  if (world) emit('marquee', agentsInside(layout.value.nodes, current.start, world))
+  if (world) emit('marquee', agentsInside(layout.value.nodes, current.start, world), { x: event.clientX, y: event.clientY })
 }
 
 function stopAction(): void {

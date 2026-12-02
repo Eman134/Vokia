@@ -13,7 +13,7 @@ import FlowLinePanel, { type LineEditor } from './FlowLinePanel.vue'
 import FlowNodePanel from './FlowNodePanel.vue'
 import PanelOverlay from './PanelOverlay.vue'
 import { endLineKey, lineKey, START_LINE_KEY, type FlowEdge, type LineKind } from './flowGraph'
-import { configChanges, toTeamFlowDraft, validationInputOf } from './flowSync'
+import { configChanges, flowSourceFrom, toTeamFlowDraft, validationInputOf } from './flowSync'
 import { problemCountLabel, SAME_LEVEL_TOLERANCE, validateFlow } from './flowValidation'
 import { VIEW_COPY } from './orchestrationLabels'
 import { GATEWAY_KIND_VALUES, type FlowProblem, type GatewayKind, type OrchestrationSnapshot } from './orchestrationTypes'
@@ -149,6 +149,14 @@ async function saveFlow(): Promise<void> {
   }
 }
 
+function discardChanges(): void {
+  const current = snapshot.value
+  if (!current || !dirty.value || saving.value) return
+  clearSelection()
+  refusedProblems.value = []
+  draft.load(flowSourceFrom(current, props.teamId))
+}
+
 const selectedNode = computed<Agent | null>(() => (selection.value?.kind === 'node' ? selection.value.id : null))
 const selectedGateway = computed(() => {
   const current = selection.value
@@ -174,6 +182,9 @@ const pairLimit = computed(() => snapshot.value?.settings.pairTurnLimit ?? 0)
 // Janela da ligação clicada e janela do fim (como cada agente chega até ele).
 const editingLine = ref<string | null>(null)
 const editingEnd = ref(false)
+const nodeActionMenu = ref<{ agent: Agent; x: number; y: number } | null>(null)
+const nodeConfigOpen = ref(false)
+const alignMenuPoint = ref<{ x: number; y: number } | null>(null)
 const GATEWAY_ACTIONS = ['delegar', 'devolver'] as const
 let hintTimer: ReturnType<typeof setTimeout> | null = null
 const selectedLineKey = computed<string | null>(() => (selection.value?.kind === 'line' ? selection.value.key : null))
@@ -185,6 +196,9 @@ function clearSelection(): void {
   groupSelection.value = []
   editingLine.value = null
   editingEnd.value = false
+  nodeActionMenu.value = null
+  nodeConfigOpen.value = false
+  alignMenuPoint.value = null
 }
 
 function nodeLabel(id: string): string {
@@ -311,21 +325,52 @@ function removeSelectedLine(): void {
   else removeLine(key)
 }
 
-// Shift acrescenta ou tira o nó do grupo; sem Shift, o nó clicado vira a seleção única.
-function onFlowSelect(agent: Agent, additive: boolean): void {
+// Shift acrescenta ou tira o nó do grupo; sem Shift, o nó clicado vira a seleção única e abre a opção Configurar perto do mouse.
+function onFlowSelect(agent: Agent, additive: boolean, point?: { x: number; y: number }): void {
   if (gateways.value.some((gateway) => gateway.id === agent)) {
+    nodeActionMenu.value = null
+    nodeConfigOpen.value = false
+    alignMenuPoint.value = null
     selection.value = { kind: 'gateway', id: agent }
     groupSelection.value = []
     return
   }
   selection.value = { kind: 'node', id: agent }
   if (!additive) {
+    alignMenuPoint.value = null
     groupSelection.value = [agent]
+    if (point) {
+      nodeConfigOpen.value = false
+      nodeActionMenu.value = { agent, x: point.x, y: point.y }
+    } else {
+      nodeActionMenu.value = null
+      nodeConfigOpen.value = true
+    }
     return
   }
-  groupSelection.value = groupSelection.value.includes(agent)
+  nodeActionMenu.value = null
+  nodeConfigOpen.value = false
+  const nextGroup = groupSelection.value.includes(agent)
     ? groupSelection.value.filter((member) => member !== agent)
     : [...groupSelection.value, agent]
+  groupSelection.value = nextGroup
+  alignMenuPoint.value = nextGroup.length >= 2 && point ? point : null
+}
+
+function openNodeConfig(): void {
+  if (!nodeActionMenu.value) return
+  selection.value = { kind: 'node', id: nodeActionMenu.value.agent }
+  nodeActionMenu.value = null
+  nodeConfigOpen.value = true
+}
+
+function floatingMenuStyle(point: { x: number; y: number }, approxWidth = 148): Record<string, string> {
+  const maxX = typeof window === 'undefined' ? point.x : Math.max(12, window.innerWidth - approxWidth)
+  const maxY = typeof window === 'undefined' ? point.y : Math.max(12, window.innerHeight - 52)
+  return {
+    left: `${Math.min(maxX, point.x + 8)}px`,
+    top: `${Math.min(maxY, point.y + 8)}px`,
+  }
 }
 
 function setExitEvent(key: string, event: WhenEvent): void {
@@ -443,9 +488,12 @@ function organize(mode: AlignMode, axis: AlignAxis): void {
 }
 
 // Seleção por quadrado: os nós dentro dele viram o grupo; o nó de configuração sai.
-function onMarquee(agents: Agent[]): void {
+function onMarquee(agents: Agent[], point?: { x: number; y: number }): void {
   selection.value = null
+  nodeActionMenu.value = null
+  nodeConfigOpen.value = false
   groupSelection.value = agents
+  alignMenuPoint.value = agents.length >= 2 && point ? point : null
 }
 
 watch(snapshot, (next) => {
@@ -549,41 +597,12 @@ onUnmounted(() => {
         </ul>
       </section>
 
-      <div
-        v-if="groupSelection.length >= 1"
-        role="group"
-        :aria-label="VIEW_COPY.organize"
-        class="flex flex-wrap items-center gap-1"
-      >
-        <UiButton
-          v-for="action in ALIGN_ACTIONS"
-          :key="`${action.mode}-${action.axis}`"
-          variant="quiet"
-          size="sm"
-          :disabled="groupSelection.length < 2"
-          :aria-label="action.label"
-          :title="action.label"
-          @press="organize(action.mode, action.axis)"
-        >
-          <svg
-            :width="ALIGN_ICON_SIZE"
-            :height="ALIGN_ICON_SIZE"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path :d="action.path" />
-          </svg>
-        </UiButton>
-      </div>
-
       <div class="flex flex-wrap items-center gap-2">
         <UiButton variant="primary" size="sm" :disabled="!canSave" @press="saveFlow">
           {{ saving ? VIEW_COPY.savingFlow : VIEW_COPY.saveFlow }}
+        </UiButton>
+        <UiButton v-if="dirty" variant="quiet" size="sm" :disabled="saving" @press="discardChanges">
+          {{ VIEW_COPY.discardConfirm }}
         </UiButton>
         <span v-if="dirty" class="text-small text-muted">{{ VIEW_COPY.unsaved }}</span>
         <span v-if="hint" class="text-small text-danger" role="status">{{ hint }}</span>
@@ -656,7 +675,7 @@ onUnmounted(() => {
         @remove="removeLineByKey"
       />
     </PanelOverlay>
-    <PanelOverlay v-else-if="selectedNode" @close="clearSelection()">
+    <PanelOverlay v-else-if="selectedNode && nodeConfigOpen" hide-close @close="clearSelection()">
       <FlowNodePanel
         :key="selectedNode"
         :agent="selectedNode"
@@ -680,6 +699,50 @@ onUnmounted(() => {
         @remove="removeSelectedGateway"
       />
     </PanelOverlay>
+
+    <div
+      v-if="nodeActionMenu"
+      class="fixed z-40 rounded-md border border-line bg-surface p-1 shadow-md"
+      :style="floatingMenuStyle(nodeActionMenu)"
+      @pointerdown.stop
+    >
+      <UiButton variant="quiet" size="sm" @press="openNodeConfig">
+        {{ VIEW_COPY.configure }}
+      </UiButton>
+    </div>
+
+    <div
+      v-if="groupSelection.length >= 2 && alignMenuPoint"
+      role="group"
+      :aria-label="VIEW_COPY.organize"
+      class="fixed z-40 flex items-center gap-1 rounded-md border border-line bg-surface p-1 shadow-md"
+      :style="floatingMenuStyle(alignMenuPoint, 184)"
+      @pointerdown.stop
+    >
+      <UiButton
+        v-for="action in ALIGN_ACTIONS"
+        :key="`${action.mode}-${action.axis}`"
+        variant="quiet"
+        size="sm"
+        :aria-label="action.label"
+        :title="action.label"
+        @press="organize(action.mode, action.axis)"
+      >
+        <svg
+          :width="ALIGN_ICON_SIZE"
+          :height="ALIGN_ICON_SIZE"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path :d="action.path" />
+        </svg>
+      </UiButton>
+    </div>
 
     <div
       v-if="agentDrag?.dragging"

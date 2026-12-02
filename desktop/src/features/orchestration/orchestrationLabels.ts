@@ -96,6 +96,7 @@ export const VIEW_COPY = {
   recenter: 'Centralizar visão',
   zoomOut: 'Afastar',
   close: 'Fechar',
+  configure: 'Configurar',
   instructions: 'Instruções',
   instances: 'Instâncias',
   saveAgent: 'Salvar agente',
