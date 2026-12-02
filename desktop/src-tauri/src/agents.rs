@@ -349,7 +349,10 @@ impl Display for AgentError {
     }
 }
 
+const DEFAULT_EMBER_INSTRUCTIONS: &str = "Você é o orquestrador geral. Apenas delegue tarefas entre os outros agentes do time e não execute nada diretamente (não edite arquivos, não rode comandos nem faça implementações por conta própria).";
+
 fn builtin(id: Agent, name: &str, role: &str, avatar: &str) -> AgentProfile {
+    let is_ember = id == Agent::ember();
     AgentProfile {
         id,
         name: name.to_string(),
@@ -363,7 +366,11 @@ fn builtin(id: Agent, name: &str, role: &str, avatar: &str) -> AgentProfile {
         fallback: Vec::new(),
         command: CLAUDE_CLI.to_string(),
         builtin: true,
-        extra_instructions: String::new(),
+        extra_instructions: if is_ember {
+            DEFAULT_EMBER_INSTRUCTIONS.to_string()
+        } else {
+            String::new()
+        },
         title: None,
         description: None,
         chat_color: None,
@@ -695,8 +702,15 @@ fn team_of(stored: &[AgentProfile], ember_override: Option<&EmberOverride>) -> V
 fn with_instructions(profile: AgentProfile, instructions: &BTreeMap<String, String>) -> AgentProfile {
     let extra_instructions = instructions
         .get(profile.id.as_str())
+        .filter(|text| !text.trim().is_empty())
         .cloned()
-        .unwrap_or_default();
+        .unwrap_or_else(|| {
+            if profile.id == Agent::ember() {
+                DEFAULT_EMBER_INSTRUCTIONS.to_string()
+            } else {
+                String::new()
+            }
+        });
     AgentProfile {
         extra_instructions,
         ..profile

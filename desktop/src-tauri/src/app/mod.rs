@@ -193,6 +193,7 @@ pub(crate) fn run() {
             commands::learning::dismiss_learning_suggestion,
             commands::learning::list_project_memories,
             commands::learning::save_project_memory,
+            commands::learning::forget_project_memory,
             commands::learning::get_context_graph,
             commands::learning::memory_graph_query,
             commands::learning::memory_graph_save,

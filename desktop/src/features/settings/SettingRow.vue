@@ -336,6 +336,9 @@ async function toggleNotificationsEnabled(next: boolean): Promise<void> {
 }
 
 onMounted(() => {
+  if (props.item.kind === 'row' && props.item.control.kind === 'app-version') {
+    void updater.ensureVersion()
+  }
   if (props.item.kind === 'row' && props.item.control.kind === 'permission-grant') {
     void loadGrant()
   }
@@ -472,9 +475,9 @@ function toOptions(labels: readonly string[]) {
       <ThemeSwitch v-if="item.control.kind === 'theme'" />
       <div v-else-if="item.control.kind === 'app-version'" :class="STACK_CLASSES">
         <div class="flex items-baseline gap-1.5">
-          <b class="text-control text-ink">{{ updater.currentVersion ?? '0.21.0' }}</b>
+          <b class="text-control text-ink">{{ updater.currentVersion ?? '0.23.1' }}</b>
           <span class="text-small text-muted">
-            {{ updater.readyText ?? (updater.status === 'idle' ? t('settings.upToDate') : updater.status) }}
+            {{ updater.checking ? 'Verificando…' : (updater.readyText ?? (updater.status === 'idle' ? t('settings.upToDate') : updater.status)) }}
           </span>
         </div>
         <p v-if="updater.checkError" role="alert" :class="ERROR_CLASSES">{{ updater.checkError }}</p>
@@ -616,18 +619,25 @@ function toOptions(labels: readonly string[]) {
       <template v-else-if="item.control.kind === 'keys'">
         <kbd v-for="key in item.control.keys" :key="key" :class="KEY_CLASSES">{{ key }}</kbd>
       </template>
-      <template v-else-if="item.control.kind === 'actions'">
-        <UiButton
-          v-for="action in item.control.actions"
-          :key="action.label"
-          :variant="action.variant"
-          size="sm"
-          :disabled="!action.id"
-          @press="action.id && ACTION_HANDLERS[action.id]()"
-        >
-          {{ action.label }}
-        </UiButton>
-      </template>
+      <div v-else-if="item.control.kind === 'actions'" :class="STACK_CLASSES">
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <UiButton
+            v-for="action in item.control.actions"
+            :key="action.label"
+            :variant="action.variant"
+            size="sm"
+            :disabled="!action.id || (action.id === 'verificar-atualizacoes' && updater.checking)"
+            @press="action.id && ACTION_HANDLERS[action.id]()"
+          >
+            {{ action.id === 'verificar-atualizacoes' && updater.checking ? 'Verificando…' : action.label }}
+          </UiButton>
+        </div>
+        <template v-if="item.control.actions.some((a) => a.id === 'verificar-atualizacoes')">
+          <p v-if="updater.checkError" role="alert" :class="ERROR_CLASSES">{{ updater.checkError }}</p>
+          <p v-else-if="updater.readyText" class="text-small text-ok">{{ updater.readyText }}</p>
+          <p v-else-if="updater.upToDate" class="text-small text-muted">{{ t('settings.upToDate') }}</p>
+        </template>
+      </div>
     </div>
   </div>
 </template>

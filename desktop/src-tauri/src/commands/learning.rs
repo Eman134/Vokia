@@ -272,6 +272,28 @@ pub(crate) fn list_project_memories_exec(
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ForgetProjectMemoryArgs {
+    pub project_id: i64,
+    pub memory_id: String,
+}
+
+pub(crate) fn forget_project_memory_exec(
+    app: &AppHandle,
+    args: ForgetProjectMemoryArgs,
+) -> Result<bool, String> {
+    let db_state = app.state::<DbState>();
+    let db = db_state.require().map_err(|e| e.to_string())?;
+    let deleted = db
+        .forget_project_memory(args.project_id, args.memory_id.trim())
+        .map_err(|e| e.to_string())?;
+    if deleted {
+        emit_learning_changed(app, args.project_id);
+    }
+    Ok(deleted)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SaveProjectMemoryArgs {
     pub project_id: i64,
     pub fact: String,
@@ -933,6 +955,14 @@ pub fn save_project_memory(
     args: SaveProjectMemoryArgs,
 ) -> Result<ProjectMemory, String> {
     save_project_memory_exec(&app, args)
+}
+
+#[tauri::command]
+pub fn forget_project_memory(
+    app: AppHandle,
+    args: ForgetProjectMemoryArgs,
+) -> Result<bool, String> {
+    forget_project_memory_exec(&app, args)
 }
 
 fn extract_domain_keywords(text: &str, max: usize) -> Vec<String> {

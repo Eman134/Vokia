@@ -7,6 +7,7 @@ import { useNavigation } from '../../shell/useNavigation'
 import {
   applyLearningSuggestion,
   dismissLearningSuggestion,
+  forgetProjectMemory,
   listLearningSuggestions,
   listProjectMemories,
   runMemoryReview,
@@ -107,6 +108,29 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
     }
   }
 
+  async function forgetMemory(memoryId: string): Promise<boolean> {
+    const projectId = activeProjectId.value
+    if (projectId === undefined) return false
+    const nextBusy = new Set(busyIds.value)
+    nextBusy.add(memoryId)
+    busyIds.value = nextBusy
+    error.value = null
+    try {
+      const deleted = await forgetProjectMemory(projectId, memoryId)
+      if (deleted) {
+        memories.value = memories.value.filter((item) => item.id !== memoryId)
+      }
+      return deleted
+    } catch (err) {
+      error.value = `Não foi possível esquecer a memória: ${String(err)}`
+      return false
+    } finally {
+      const doneBusy = new Set(busyIds.value)
+      doneBusy.delete(memoryId)
+      busyIds.value = doneBusy
+    }
+  }
+
   async function triggerReview(projectId: number): Promise<ReviewOutcome | null> {
     reviewing.value = true
     error.value = null
@@ -168,6 +192,7 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
     load,
     apply,
     dismiss,
+    forgetMemory,
     triggerReview,
     bindEvents,
   }

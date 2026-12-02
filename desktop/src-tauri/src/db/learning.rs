@@ -528,6 +528,19 @@ impl Db {
         Ok(deleted > 0)
     }
 
+    pub fn forget_project_memory(
+        &self,
+        project_id: i64,
+        memory_id: &str,
+    ) -> Result<bool, DbError> {
+        let conn = self.conn()?;
+        let deleted = conn.execute(
+            "DELETE FROM project_memories WHERE project_id = ?1 AND id = ?2",
+            params![project_id, memory_id],
+        )?;
+        Ok(deleted > 0)
+    }
+
     pub fn insert_learning_suggestion(
         &self,
         suggestion: &NewLearningSuggestion<'_>,

@@ -163,6 +163,8 @@ onMounted(() => {
       :options="FILTER_OPTIONS"
       :model-value="activeFilter"
       label="Filtrar memórias por origem"
+      wrap
+      class="w-full max-w-full"
       @update:model-value="activeFilter = $event as MemoryFilter"
     />
   </div>
@@ -213,7 +215,13 @@ onMounted(() => {
         <div v-if="fact.chip" class="flex items-center gap-1.5">
           <span :class="chipClass(fact.chip.tone)">{{ fact.chip.label }}</span>
         </div>
-        <UiMemoryCard class="w-full" :fact="fact.fact" :author="fact.author" :usage="fact.usage" />
+        <UiMemoryCard
+          class="w-full"
+          :fact="fact.fact"
+          :author="fact.author"
+          :usage="fact.usage"
+          @forget="store.forgetMemory(fact.key)"
+        />
       </div>
     </li>
   </ol>

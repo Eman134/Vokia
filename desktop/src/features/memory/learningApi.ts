@@ -147,6 +147,12 @@ export function saveProjectMemory(projectId: number, fact: string): Promise<Proj
   })
 }
 
+export function forgetProjectMemory(projectId: number, memoryId: string): Promise<boolean> {
+  return invoke<boolean>('forget_project_memory', {
+    args: { projectId, memoryId },
+  })
+}
+
 export interface MemoryGraphQueryResult {
   memories: ProjectMemory[]
   decisions: string[]

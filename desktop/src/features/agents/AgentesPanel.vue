@@ -45,22 +45,22 @@ import {
 } from './agentesCopy'
 
 const COLUMNS_CLASSES =
-  'grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)]'
-const LIST_CLASSES = 'flex w-full min-w-0 flex-col gap-3 rounded-md bg-surface p-5'
-const FICHA_CLASSES = 'flex w-full min-w-0 flex-col gap-4 rounded-md border border-line bg-surface p-5'
+  'grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)]'
+const LIST_CLASSES = 'flex w-full min-w-0 flex-col gap-3 rounded-md bg-surface p-4'
+const FICHA_CLASSES = 'flex w-full min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-4'
 const SECTION_CARD_CLASSES =
   'flex flex-col divide-y divide-line overflow-hidden rounded-md border border-line bg-surface'
 const SECTION_TITLE_CLASSES = 'px-1 text-small font-semibold uppercase tracking-wider text-muted'
 const IDENTITY_INPUT_CLASSES =
   `w-full min-w-0 rounded-md border border-line bg-surface px-3 py-1.5 text-control text-ink placeholder:text-faint disabled:bg-surface-2 disabled:text-muted ${INK_FOCUS_CLASSES}`
 const ROW_BASE_CLASSES =
-  'flex cursor-pointer items-center gap-3 rounded-md border-[1.5px] px-3 py-2 text-left'
+  'flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md border-[1.5px] px-2.5 py-2 text-left'
 const ROW_ACTIVE_CLASSES = HAND_SELECTED_CLASSES
 const ROW_INACTIVE_CLASSES = 'border-transparent hover:bg-surface-2'
 const NAME_CLASSES = 'truncate text-control font-semibold text-ink'
 const FRAME_CLASSES = 'shrink-0 p-0.5'
-const PORTRAIT_SIZE = 32
-const FICHA_PORTRAIT_SIZE = 64
+const PORTRAIT_SIZE = 28
+const FICHA_PORTRAIT_SIZE = 44
 
 const TIER_LABELS: Record<ModelTier, string> = {
   basic: 'Básico',
@@ -83,6 +83,7 @@ const selectedId = ref<string | null>(null)
 const dialog = ref<{ agent?: AgentProfile } | null>(null)
 const modelPickerOpen = ref(false)
 const activeSubpanel = ref<AgentSubpanelId | null>(null)
+const showAdvanced = ref(false)
 const subpanelTrigger = ref<HTMLElement | null>(null)
 const failure = ref<string | null>(null)
 const saving = ref(false)
@@ -114,6 +115,7 @@ watch(
   (agent, prev) => {
     if (agent?.id !== prev?.id) {
       activeSubpanel.value = null
+      showAdvanced.value = false
       failure.value = null
       if (identityTimer) {
         clearTimeout(identityTimer)
@@ -352,71 +354,77 @@ async function removeSelected(): Promise<void> {
         </div>
       </div>
       <p v-if="visible.length === 0" class="text-caption text-muted">{{ NO_AGENTS_TEXT }}</p>
-      <button
-        v-for="agent in visible"
-        :key="agent.id"
-        type="button"
-        :class="[ROW_BASE_CLASSES, selected?.id === agent.id ? ROW_ACTIVE_CLASSES : ROW_INACTIVE_CLASSES]"
-        :aria-pressed="selected?.id === agent.id"
-        @click="selectedId = agent.id"
-      >
-        <UiSketchBox :class="FRAME_CLASSES" :seed="hashSeed(agent.id)">
-          <AgentPortrait :who="agent.id" :size="PORTRAIT_SIZE" />
-        </UiSketchBox>
-        <span class="flex min-w-0 flex-1 flex-col">
-          <span class="flex items-center gap-1.5">
-            <b :class="NAME_CLASSES">{{ agent.name }}</b>
-            <span
-              v-if="findChatColor(agent.chatColor)"
-              class="size-2.5 shrink-0 rounded-full border border-project-line"
-              :class="findChatColor(agent.chatColor)?.swatchClass"
-              aria-hidden="true"
-            />
-            <TemporaryOverrideBadge
-              v-if="overrides.byAgent(agent.id)"
-              :override="overrides.byAgent(agent.id)!"
-              :restoring="Boolean(overrides.restoring[agent.id])"
-              @restore="overrides.restore(agent.id)"
-            />
+      <div v-else class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3" data-testid="agents-mini-cards">
+        <button
+          v-for="agent in visible"
+          :key="agent.id"
+          type="button"
+          :class="[ROW_BASE_CLASSES, selected?.id === agent.id ? ROW_ACTIVE_CLASSES : ROW_INACTIVE_CLASSES]"
+          :aria-pressed="selected?.id === agent.id"
+          @click="selectedId = agent.id"
+        >
+          <UiSketchBox :class="FRAME_CLASSES" :seed="hashSeed(agent.id)">
+            <AgentPortrait :who="agent.id" :size="PORTRAIT_SIZE" />
+          </UiSketchBox>
+          <span class="flex min-w-0 flex-1 flex-col">
+            <span class="flex items-center gap-1">
+              <b :class="NAME_CLASSES">{{ agent.name }}</b>
+              <span
+                v-if="findChatColor(agent.chatColor)"
+                class="size-2 shrink-0 rounded-full border border-project-line"
+                :class="findChatColor(agent.chatColor)?.swatchClass"
+                aria-hidden="true"
+              />
+              <TemporaryOverrideBadge
+                v-if="overrides.byAgent(agent.id)"
+                :override="overrides.byAgent(agent.id)!"
+                :restoring="Boolean(overrides.restoring[agent.id])"
+                @restore="overrides.restore(agent.id)"
+              />
+            </span>
+            <span class="truncate text-small text-muted">{{ agent.title || agent.role }}</span>
           </span>
-          <span class="truncate text-caption text-muted">{{ agent.title || agent.role }}</span>
-        </span>
-      </button>
+        </button>
+      </div>
     </div>
 
     <aside v-if="selected" :class="FICHA_CLASSES">
-        <!-- Cabeçalho de Identidade -->
-        <div class="flex flex-col items-center gap-3 pb-1">
-          <div class="relative">
-            <UiSketchBox :class="FRAME_CLASSES" :seed="hashSeed(selected.id)" bold>
-              <AgentPortrait :who="selected.id" :size="FICHA_PORTRAIT_SIZE" live animated />
-            </UiSketchBox>
-            <button
-              v-if="!selected.builtin"
-              type="button"
-              class="absolute -right-1.5 -bottom-1.5 grid size-6 cursor-pointer place-items-center rounded-full border border-line bg-surface text-tiny text-ink shadow-seg hover:bg-surface-2"
-              :class="INK_FOCUS_CLASSES"
-              aria-label="Editar avatar"
-              title="Editar avatar"
-              @click="openSubpanel('avatar', $event)"
-            >
-              &#9998;
-            </button>
+        <!-- Cabeçalho de Identidade compacto -->
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center gap-3">
+            <div class="relative shrink-0">
+              <UiSketchBox :class="FRAME_CLASSES" :seed="hashSeed(selected.id)" bold>
+                <AgentPortrait :who="selected.id" :size="FICHA_PORTRAIT_SIZE" live animated />
+              </UiSketchBox>
+              <button
+                v-if="!selected.builtin"
+                type="button"
+                class="absolute -right-1 -bottom-1 grid size-5 cursor-pointer place-items-center rounded-full border border-line bg-surface text-tiny text-ink shadow-seg hover:bg-surface-2"
+                :class="INK_FOCUS_CLASSES"
+                aria-label="Editar avatar"
+                title="Editar avatar"
+                @click="openSubpanel('avatar', $event)"
+              >
+                &#9998;
+              </button>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-caption font-medium text-muted">{{ selected.role }}</span>
+                <TemporaryOverrideBadge
+                  v-if="overrides.byAgent(selected.id)"
+                  :override="overrides.byAgent(selected.id)!"
+                  :restoring="Boolean(overrides.restoring[selected.id])"
+                  @restore="overrides.restore(selected.id)"
+                />
+                <span v-if="identitySaved" class="text-tiny text-ok">Salvo</span>
+              </div>
+              <p v-if="selected.builtin" class="text-small text-muted">{{ BUILTIN_TEXT }}</p>
+            </div>
           </div>
 
-          <div class="flex items-center gap-2">
-            <span class="text-caption text-muted">{{ selected.role }}</span>
-            <TemporaryOverrideBadge
-              v-if="overrides.byAgent(selected.id)"
-              :override="overrides.byAgent(selected.id)!"
-              :restoring="Boolean(overrides.restoring[selected.id])"
-              @restore="overrides.restore(selected.id)"
-            />
-            <span v-if="identitySaved" class="text-tiny text-ok">Salvo</span>
-          </div>
-
-          <div class="flex w-full flex-col gap-2">
-            <label class="flex flex-col gap-1">
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label class="flex flex-col gap-0.5">
               <span class="text-small font-medium text-muted">Nome</span>
               <input
                 v-model="draftName"
@@ -426,7 +434,7 @@ async function removeSelected(): Promise<void> {
                 @input="scheduleIdentitySave()"
               />
             </label>
-            <label class="flex flex-col gap-1">
+            <label class="flex flex-col gap-0.5">
               <span class="text-small font-medium text-muted">Título</span>
               <input
                 v-model="draftTitle"
@@ -438,27 +446,25 @@ async function removeSelected(): Promise<void> {
                 @input="scheduleIdentitySave()"
               />
             </label>
-            <label class="flex flex-col gap-1">
-              <span class="text-small font-medium text-muted">Descrição</span>
-              <textarea
-                v-model="draftDescription"
-                rows="2"
-                maxlength="500"
-                :placeholder="DESCRIPTION_PLACEHOLDER"
-                :class="IDENTITY_INPUT_CLASSES"
-                :disabled="selected.builtin"
-                @input="scheduleIdentitySave()"
-              />
-            </label>
           </div>
-          <p v-if="selected.builtin" class="w-full text-small text-muted">{{ BUILTIN_TEXT }}</p>
+          <label class="flex flex-col gap-0.5">
+            <span class="text-small font-medium text-muted">Descrição</span>
+            <input
+              v-model="draftDescription"
+              type="text"
+              maxlength="500"
+              :placeholder="DESCRIPTION_PLACEHOLDER"
+              :class="IDENTITY_INPUT_CLASSES"
+              :disabled="selected.builtin"
+              @input="scheduleIdentitySave()"
+            />
+          </label>
         </div>
 
         <UiNotice v-if="failure !== null" :text="failure" @close="failure = null" />
 
-        <!-- Cérebro -->
+        <!-- Configurações essenciais -->
         <section class="flex flex-col gap-1.5">
-          <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_BRAIN }}</h3>
           <div :class="SECTION_CARD_CLASSES">
             <AgentSettingsRow
               label="Modelo"
@@ -467,59 +473,9 @@ async function removeSelected(): Promise<void> {
               @press="modelPickerOpen = true"
             />
             <AgentSettingsRow
-              label="Modelos de reserva"
-              :summary="backupSummary"
-              @press="openSubpanel('backup', $event)"
-            />
-            <AgentSettingsRow
-              label="Cor do chat"
-              :summary="chatColorInfo?.label ?? 'Nenhuma'"
-              :swatch-class="chatColorInfo?.swatchClass ?? null"
-              @press="openSubpanel('chatColor', $event)"
-            />
-          </div>
-        </section>
-
-        <!-- Sabe -->
-        <section class="flex flex-col gap-1.5">
-          <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_KNOWS }}</h3>
-          <div :class="SECTION_CARD_CLASSES">
-            <AgentSettingsRow
               label="Instruções"
               :summary="instructionsSummary"
               @press="openSubpanel('instructions', $event)"
-            />
-            <AgentSettingsRow
-              label="Memórias"
-              :summary="`${learning.memories.length} salvas`"
-              @press="openAgentMemories()"
-            />
-            <AgentSettingsRow
-              label="Habilidades"
-              summary="0 atribuídas"
-              @press="openSubpanel('skills', $event)"
-            />
-            <AgentSettingsRow
-              label="Arquivos"
-              summary="0 B"
-              @press="openSubpanel('files', $event)"
-            />
-            <AgentSettingsRow
-              label="Artefatos"
-              :summary="`${artifacts.documents.length} ligados`"
-              @press="openSubpanel('artifacts', $event)"
-            />
-          </div>
-        </section>
-
-        <!-- Faz -->
-        <section class="flex flex-col gap-1.5">
-          <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_DOES }}</h3>
-          <div :class="SECTION_CARD_CLASSES">
-            <AgentSettingsRow
-              label="Rotinas"
-              summary="0 configuradas"
-              @press="openSubpanel('routines', $event)"
             />
             <AgentSettingsRow
               label="Uso"
@@ -527,52 +483,116 @@ async function removeSelected(): Promise<void> {
               @press="openUsageForAgent()"
             />
             <AgentSettingsRow
-              label="Apps / MCP"
-              :summary="transportSummary"
-              @press="openSubpanel('mcp', $event)"
-            />
-            <AgentSettingsRow
-              label="Exportar / Compartilhar agente"
-              summary="JSON"
-              @press="openSubpanel('export', $event)"
-            />
-          </div>
-        </section>
-
-        <!-- Regras -->
-        <section class="flex flex-col gap-1.5">
-          <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_RULES }}</h3>
-          <div :class="SECTION_CARD_CLASSES">
-            <AgentSettingsRow
               label="Permissões"
               :summary="permissionsSummary"
               @press="openSubpanel('permissions', $event)"
             />
             <AgentSettingsRow
-              label="Pastas"
-              :summary="foldersSummary"
-              :chevron="(selected.extraDirs?.length ?? 0) === 0 ? 'plus' : 'right'"
-              @press="openSubpanel('folders', $event)"
-            />
-            <AgentSettingsRow
-              label="Avançado"
-              @press="openSubpanel('advanced', $event)"
+              label="Habilidades"
+              summary="0 atribuídas"
+              @press="openSubpanel('skills', $event)"
             />
           </div>
         </section>
 
-        <!-- Me notificar -->
-        <section class="flex flex-col gap-1.5">
-          <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_NOTIFY }}</h3>
-          <div :class="SECTION_CARD_CLASSES">
-            <AgentSettingsRow
-              label="Modo"
-              :summary="notificationSummary"
-              @press="openSubpanel('notifications', $event)"
-            />
-          </div>
-          <p class="px-1 text-small text-muted">{{ NOTIFICATION_NOTE }}</p>
-        </section>
+        <button
+          type="button"
+          class="flex cursor-pointer items-center justify-between rounded-md border border-line bg-surface-2 px-3 py-1.5 text-caption font-medium text-muted transition-colors hover:text-ink"
+          :class="INK_FOCUS_CLASSES"
+          :aria-expanded="showAdvanced"
+          data-testid="agent-advanced-toggle"
+          @click="showAdvanced = !showAdvanced"
+        >
+          <span>Avançado</span>
+          <span>{{ showAdvanced ? '−' : '+' }}</span>
+        </button>
+
+        <template v-if="showAdvanced">
+          <!-- Cérebro -->
+          <section class="flex flex-col gap-1.5">
+            <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_BRAIN }}</h3>
+            <div :class="SECTION_CARD_CLASSES">
+              <AgentSettingsRow
+                label="Modelos de reserva"
+                :summary="backupSummary"
+                @press="openSubpanel('backup', $event)"
+              />
+              <AgentSettingsRow
+                label="Cor do chat"
+                :summary="chatColorInfo?.label ?? 'Nenhuma'"
+                :swatch-class="chatColorInfo?.swatchClass ?? null"
+                @press="openSubpanel('chatColor', $event)"
+              />
+            </div>
+          </section>
+
+          <!-- Sabe -->
+          <section class="flex flex-col gap-1.5">
+            <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_KNOWS }}</h3>
+            <div :class="SECTION_CARD_CLASSES">
+              <AgentSettingsRow
+                label="Memórias"
+                :summary="`${learning.memories.length} salvas`"
+                @press="openAgentMemories()"
+              />
+              <AgentSettingsRow
+                label="Arquivos"
+                summary="0 B"
+                @press="openSubpanel('files', $event)"
+              />
+              <AgentSettingsRow
+                label="Artefatos"
+                :summary="`${artifacts.documents.length} ligados`"
+                @press="openSubpanel('artifacts', $event)"
+              />
+            </div>
+          </section>
+
+          <!-- Faz -->
+          <section class="flex flex-col gap-1.5">
+            <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_DOES }}</h3>
+            <div :class="SECTION_CARD_CLASSES">
+              <AgentSettingsRow
+                label="Rotinas"
+                summary="0 configuradas"
+                @press="openSubpanel('routines', $event)"
+              />
+              <AgentSettingsRow
+                label="Apps / MCP"
+                :summary="transportSummary"
+                @press="openSubpanel('mcp', $event)"
+              />
+              <AgentSettingsRow
+                label="Exportar / Compartilhar agente"
+                summary="JSON"
+                @press="openSubpanel('export', $event)"
+              />
+            </div>
+          </section>
+
+          <!-- Regras & Notificações -->
+          <section class="flex flex-col gap-1.5">
+            <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_RULES }} & {{ SECTION_NOTIFY }}</h3>
+            <div :class="SECTION_CARD_CLASSES">
+              <AgentSettingsRow
+                label="Pastas"
+                :summary="foldersSummary"
+                :chevron="(selected.extraDirs?.length ?? 0) === 0 ? 'plus' : 'right'"
+                @press="openSubpanel('folders', $event)"
+              />
+              <AgentSettingsRow
+                label="Modo de notificação"
+                :summary="notificationSummary"
+                @press="openSubpanel('notifications', $event)"
+              />
+              <AgentSettingsRow
+                label="Configurações avançadas"
+                @press="openSubpanel('advanced', $event)"
+              />
+            </div>
+            <p class="px-1 text-small text-muted">{{ NOTIFICATION_NOTE }}</p>
+          </section>
+        </template>
     </aside>
 
     <AgentSettingsSubpanel

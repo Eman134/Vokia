@@ -12,7 +12,7 @@ import { useRoles } from './useRoles'
 
 type AgentesTab = 'agentes' | 'papeis'
 
-const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto ${PAGE_INSET_CLASSES}`
+const PAGE_CLASSES = `flex h-full min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden ${PAGE_INSET_CLASSES}`
 const TABS = computed((): readonly { label: string; value: AgentesTab }[] => [
   { label: AGENTS_COPY.tabAgents, value: 'agentes' },
   { label: AGENTS_COPY.tabRoles, value: 'papeis' },
@@ -41,7 +41,7 @@ onMounted(loadAll)
       <UiSegmented v-model="tab" :options="TABS" :label="AGENTS_COPY.pageTitle" wrap />
     </div>
     <UiNotice v-if="loadError !== null" :text="loadError" @close="loadError = null" />
-    <AgentesPanel v-if="tab === 'agentes'" />
-    <PapeisPanel v-else />
+    <AgentesPanel v-if="tab === 'agentes'" class="min-h-0 flex-1" />
+    <PapeisPanel v-else class="min-h-0 flex-1" />
   </section>
 </template>
