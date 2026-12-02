@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useProjects } from '../projects/useProjects'
 import { useFeed } from '../team/useFeed'
+import { useMoments } from '../balloon/useMoments'
 import type { VokiaMessage } from '../team/events'
 import {
   archiveBacklogItem,
@@ -199,11 +200,24 @@ export const useBacklog = defineStore('backlog', () => {
     try {
       const snapshot = await fetchBacklog(projectId)
       if (seq !== loadSeq) return false
+      const wasSameProject = loadedProjectId.value === projectId
+      const previousColumns = wasSameProject
+        ? new Map(items.value.map((item) => [item.id, item.column ?? DEFAULT_COLUMN]))
+        : null
       items.value = snapshot.items
       planEntries.value = snapshot.plans
       sprints.value = snapshot.sprints ?? []
       loadedProjectId.value = projectId
       loadError.value = null
+      if (previousColumns !== null) {
+        const moments = useMoments()
+        for (const item of snapshot.items) {
+          const prev = previousColumns.get(item.id)
+          if (prev !== undefined && prev !== 'Done' && (item.column ?? DEFAULT_COLUMN) === 'Done') {
+            moments.celebrateTask(item.id, item.title)
+          }
+        }
+      }
       return true
     } catch (error) {
       if (seq === loadSeq) {
@@ -283,7 +297,11 @@ export const useBacklog = defineStore('backlog', () => {
   function moveTo(id: string, column: BacklogColumn): void {
     const item = editable(id)
     if (!item || !MOVABLE_COLUMNS.includes(column) || column === (item.column ?? DEFAULT_COLUMN)) return
+    const previous = item.column ?? DEFAULT_COLUMN
     item.column = column
+    if (column === 'Done' && previous !== 'Done') {
+      useMoments().celebrateTask(item.id, item.title)
+    }
     enqueue(id, (projectId) => moveBacklogItem(projectId, id, column))
   }
 

@@ -66,7 +66,7 @@ export const MOMENT_DEFINITIONS: readonly MomentDefinition[] = [
     kind: 'celebration',
     label: 'Festa',
     hint: 'feature concluída',
-    defaultEnabled: false,
+    defaultEnabled: true,
     mascot: 'feliz',
     source: 'conversa',
   },
@@ -78,7 +78,7 @@ const DEFAULT_PREFERENCES: MomentsPreferences = {
   decision: true,
   skill: true,
   conflict: true,
-  celebration: false,
+  celebration: true,
 }
 
 // Após 3 dispensas seguidas do mesmo tipo na sessão, o momento silencia automaticamente para evitar fadiga.
@@ -99,6 +99,7 @@ export const useMoments = defineStore('moments', () => {
   const preferences = ref<MomentsPreferences>({ ...DEFAULT_PREFERENCES })
   const loaded = ref(false)
   const saveError = ref<string | null>(null)
+  const celebrationBurstId = ref(0)
   const emittedKeys = new Set<string>()
   const consecutiveDismissals = new Map<MomentKind, number>()
   let unlisten: UnlistenFn | null = null
@@ -188,6 +189,24 @@ export const useMoments = defineStore('moments', () => {
     return true
   }
 
+  function celebrateTask(itemId: string, title: string): void {
+    const navigation = useNavigation()
+    const shown = emitMoment({
+      kind: 'celebration',
+      dedupeKey: `task-done:${itemId}`,
+      title: 'Feature concluída!',
+      text: title,
+      actionLabel: 'Ver no Backlog',
+      confirmText: 'Aberto no Backlog',
+      onAccept: () => {
+        navigation.goTo('backlog')
+      },
+    })
+    if (shown) {
+      celebrationBurstId.value += 1
+    }
+  }
+
   function handleEvent(event: VokiaEvent): void {
     const navigation = useNavigation()
     if (event.type === 'backlog-changed') {
@@ -227,10 +246,12 @@ export const useMoments = defineStore('moments', () => {
     preferences,
     loaded,
     saveError,
+    celebrationBurstId,
     load,
     setEnabled,
     isKindActive,
     emitMoment,
+    celebrateTask,
     start,
     stop,
   }

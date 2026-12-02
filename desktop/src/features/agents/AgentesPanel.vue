@@ -497,7 +497,7 @@ async function removeSelected(): Promise<void> {
 
         <button
           type="button"
-          class="flex cursor-pointer items-center justify-between rounded-md border border-line bg-surface-2 px-3 py-1.5 text-caption font-medium text-muted transition-colors hover:text-ink"
+          class="flex cursor-pointer items-center justify-between rounded-md border border-line bg-surface px-3.5 py-2.5 text-caption font-medium text-ink transition-colors hover:bg-surface-2"
           :class="INK_FOCUS_CLASSES"
           aria-haspopup="dialog"
           :aria-expanded="showAdvanced"
