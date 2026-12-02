@@ -1,21 +1,23 @@
-export const DIALOG_TITLE = 'Novo agente'
-export const EDIT_TITLE = 'Editar agente'
-export const NAME_LABEL = 'Nome'
-export const ROLE_LABEL = 'Papel'
-export const NO_ROLES_HINT = 'Nenhum papel cadastrado. Crie um papel na aba Papéis antes de criar o agente.'
-export const AVATAR_LABEL = 'Avatar'
-export const DEFAULT_PROVIDER_LABEL = 'Provedor Padrão'
+import { t } from '../../i18n'
+
+export const DIALOG_TITLE = t('agents.form.dialogTitle')
+export const EDIT_TITLE = t('agents.form.editTitle')
+export const NAME_LABEL = t('agents.form.nameLabel')
+export const ROLE_LABEL = t('agents.form.roleLabel')
+export const NO_ROLES_HINT = t('agents.form.noRolesHint')
+export const AVATAR_LABEL = t('agents.form.avatarLabel')
+export const DEFAULT_PROVIDER_LABEL = t('agents.form.defaultProviderLabel')
 export const CLI_LABEL = DEFAULT_PROVIDER_LABEL
-export const FALLBACK_PROVIDER_LABEL = 'Provedor Fallback'
-export const EFFORT_LEVEL_LABEL = 'Nível de Esforço/Inteligência'
+export const FALLBACK_PROVIDER_LABEL = t('agents.form.fallbackProviderLabel')
+export const EFFORT_LEVEL_LABEL = t('agents.form.effortLevelLabel')
 export const EFFORT_LEVEL_OPTIONS = [
-  { label: 'Básico', value: 'basic' },
-  { label: 'Intermediário', value: 'intermediate' },
-  { label: 'Avançado', value: 'advanced' },
+  { get label() { return t('providers.tierBasic') }, value: 'basic' },
+  { get label() { return t('providers.tierIntermediate') }, value: 'intermediate' },
+  { get label() { return t('providers.tierAdvanced') }, value: 'advanced' },
 ] as const
-export const MODEL_LABEL = 'Modelo'
-export const TEAM_LABEL = 'Time'
-export const LAYER_LABEL = 'Camada'
-export const CANCEL_LABEL = 'Cancelar'
-export const CREATE_LABEL = 'Criar'
-export const SAVE_LABEL = 'Salvar'
+export const MODEL_LABEL = t('agents.form.modelLabel')
+export const TEAM_LABEL = t('agents.form.teamLabel')
+export const LAYER_LABEL = t('agents.form.layerLabel')
+export const CANCEL_LABEL = t('common.cancel')
+export const CREATE_LABEL = t('common.create')
+export const SAVE_LABEL = t('common.save')

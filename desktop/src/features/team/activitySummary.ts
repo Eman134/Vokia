@@ -1,5 +1,5 @@
 import { commandPhrase, friendlyCommand } from './appCommandLabel'
-import { i18n } from '../../i18n'
+import { i18n, t } from '../../i18n'
 import type {
   CommandDomain,
   ToolActivity,
@@ -25,23 +25,11 @@ const MIN_THINKING_MS = MS_PER_SECOND
 const PATH_SEPARATOR = /[\\/]/
 const MINUS = '−'
 const VOKIA_TOOL_PREFIX = 'mcp__vokia__'
-const FOUND_VERB = 'Encontrou'
-const TASKS_CREATED_VERB = 'Tarefas criadas'
 // Só "completed" foi capturado; outros status caem no verbo genérico até haver captura.
-const TASK_UPDATE_VERBS: Partial<Record<string, string>> = { completed: 'Concluiu tarefa' }
-const TASK_UPDATE_FALLBACK_VERB = 'Atualizou tarefa'
-const STARTED_VERB = 'Iniciou tarefa'
-const TASK_STARTED_VERB = 'Task iniciada'
 const TASK_STARTED_ID = 'task-started'
 const DELEGATION_COMMAND = /^maestri\s+ask\s+(?:"([^"]+)"|'([^']+)'|(\S+))\s*([\s\S]*)$/
 const WRAPPING_QUOTES = /^(["'])([\s\S]*)\1$/
 const LINE_BREAK = '\n'
-const DELEGATION_VERB = 'Delegou a'
-const DELEGATION_FAILED_VERB = 'Tentou delegar a'
-const DELEGATION_WAITING = '· aguardando'
-const DELEGATION_ANSWERED = '· respondeu'
-const DELEGATION_DONE = '· concluída'
-const THINKING_VERB = 'Pensou'
 
 export function summarizeThinking(raw: string, maxChars = 160): string {
   const plain = raw
@@ -96,37 +84,8 @@ const GROUP_OF: Record<ToolCategory, ClauseGroup> = {
   other: 'tool',
 }
 
-const CLAUSE: Record<ClauseGroup, (count: number) => string> = {
-  read: (count) => `leu ${count} ${count === 1 ? 'arquivo' : 'arquivos'}`,
-  search: (count) => `buscou ${count} ${count === 1 ? 'vez' : 'vezes'}`,
-  list: (count) => `listou ${count} ${count === 1 ? 'diretório' : 'diretórios'}`,
-  command: (count) => `executou ${count} ${count === 1 ? 'comando' : 'comandos'}`,
-  edit: (count) => `editou ${count} ${count === 1 ? 'arquivo' : 'arquivos'}`,
-  web: (count) => `buscou na web ${count} ${count === 1 ? 'vez' : 'vezes'}`,
-  mcp: (count) => `usou ${count} ${count === 1 ? 'integração' : 'integrações'}`,
-  app: (count) => `executou ${count} ${count === 1 ? 'ação' : 'ações'} no Vokia`,
-  agent: (count) => `executou ${count} ${count === 1 ? 'agente' : 'agentes'}`,
-  tool: (count) => `usou ${count} ${count === 1 ? 'ferramenta' : 'ferramentas'}`,
-}
-
-interface RowVerbs {
-  running: string
-  done: string
-  failed: string
-}
-
-const ROW_VERBS: Record<ToolCategory, RowVerbs> = {
-  read: { running: 'Lendo', done: 'Leu', failed: 'Tentou ler' },
-  edit: { running: 'Editando', done: 'Editou', failed: 'Tentou editar' },
-  command: { running: 'Executando', done: 'Executou', failed: 'Tentou executar' },
-  search: { running: 'Buscando', done: 'Buscou', failed: 'Tentou buscar' },
-  list: { running: 'Listando', done: 'Listou', failed: 'Tentou listar' },
-  web: { running: 'Buscando na web', done: 'Buscou na web', failed: 'Tentou buscar na web' },
-  mcp: { running: 'Usando', done: 'Usou', failed: 'Tentou usar' },
-  app: { running: 'Usando', done: 'Usou', failed: 'Tentou usar' },
-  agent: { running: 'Executando agente', done: 'Executou agente', failed: 'Tentou executar agente' },
-  plan: { running: 'Atualizando o plano', done: 'Atualizou o plano', failed: 'Tentou atualizar o plano' },
-  other: { running: 'Usando', done: 'Usou', failed: 'Tentou usar' },
+function clauseFor(group: ClauseGroup, count: number): string {
+  return t(`activity.clauses.${group}`, { count })
 }
 
 export type RowIconKind =
@@ -224,12 +183,15 @@ export function activityClauses(tools: readonly ToolActivity[]): string[] {
     const group = GROUP_OF[tool.category]
     counts.set(group, (counts.get(group) ?? 0) + 1)
   }
-  return [...counts].map(([group, count]) => CLAUSE[group](count))
+  return [...counts].map(([group, count]) => clauseFor(group, count))
 }
 
 function joinClauses(clauses: readonly string[]): string {
   if (clauses.length <= 1) return clauses.join('')
-  return `${clauses.slice(0, -1).join(', ')} e ${clauses[clauses.length - 1]}`
+  return t('activity.clauses.andJoin', {
+    init: clauses.slice(0, -1).join(', '),
+    last: clauses[clauses.length - 1],
+  })
 }
 
 export function activitySentence(tools: readonly ToolActivity[]): string {
@@ -252,13 +214,12 @@ export function formatClock(ms: number): string {
 
 export function thinkingRow(thinkingMs: number): ActivityRowModel {
   const seconds = Math.floor(Math.max(thinkingMs, MIN_THINKING_MS) / MS_PER_SECOND)
-  return { id: THINKING_ROW_ID, icon: 'thinking', verb: THINKING_VERB, text: `${seconds}s`, failed: false }
+  return { id: THINKING_ROW_ID, icon: 'thinking', verb: t('activity.verbs.thought'), text: `${seconds}s`, failed: false }
 }
 
 function verbFor(category: ToolCategory, status: ToolStatus): string {
-  const verbs = ROW_VERBS[category]
-  if (status === 'failed') return verbs.failed
-  return status === 'running' ? verbs.running : verbs.done
+  const phase = status === 'failed' ? 'failed' : status === 'running' ? 'running' : 'done'
+  return t(`activity.rowVerbs.${category}.${phase}`)
 }
 
 function chipOf(target: string): ActivityChip {
@@ -275,7 +236,7 @@ function shownName(tool: ToolActivity): string {
 }
 
 function countLabel(count: number): string {
-  return `${count} ${count === 1 ? 'arquivo' : 'arquivos'}`
+  return t('activity.fileCount', { count })
 }
 
 function rangeLabel(from: number, to: number): string {
@@ -297,7 +258,7 @@ function foundRow(tool: ToolActivity, detail: FoundDetail, icon: RowIconKind): A
   return {
     id: tool.callId,
     icon,
-    verb: tool.status === 'ok' ? FOUND_VERB : verbFor(tool.category, tool.status),
+    verb: tool.status === 'ok' ? t('activity.verbs.found') : verbFor(tool.category, tool.status),
     chip: patternChip(tool.target),
     meta: `· ${countLabel(detail.count)}`,
     items: detail.names.length > 0 ? detail.names : undefined,
@@ -322,11 +283,15 @@ function delegationRow(tool: ToolActivity, delegation: Delegation): ActivityRowM
   const failed = tool.status === 'failed'
   const lines = tool.result?.split(LINE_BREAK).filter((line) => line.trim() !== '')
   const answered = tool.status === 'ok' && lines !== undefined && lines.length > 0
-  const state = answered ? `${DELEGATION_ANSWERED} · ${lines[0]}` : tool.status === 'ok' ? DELEGATION_DONE : DELEGATION_WAITING
+  const state = answered
+    ? `${t('activity.delegation.answered')} · ${lines[0]}`
+    : tool.status === 'ok'
+      ? t('activity.delegation.done')
+      : t('activity.delegation.waiting')
   return {
     id: tool.callId,
     icon: 'delegate',
-    verb: failed ? DELEGATION_FAILED_VERB : DELEGATION_VERB,
+    verb: failed ? t('activity.verbs.delegatedFailed') : t('activity.verbs.delegatedTo'),
     chip: { label: delegation.agent, title: delegation.prompt, icon: 'generic' },
     meta: failed ? undefined : state,
     items: answered ? lines : undefined,
@@ -461,10 +426,11 @@ function vokiaCliRow(
     const agentId = parseVokiaCliFlag(rest, 'agent')
     const itemId = parseVokiaCliFlag(rest, 'item-id') ?? parseVokiaCliFlag(rest, 'itemId')
     const agentLabel = agentId ? (nameOf(agentId) ?? agentId) : undefined
+    const phase = running ? 'running' : failed ? 'failed' : 'done'
     return {
       id: tool.callId,
       icon: 'agent',
-      verb: running ? 'Delegando via Vokia' : failed ? 'Tentou delegar via Vokia' : 'Delegou via Vokia',
+      verb: t(`activity.vokiaCli.delegate.${phase}`),
       chip: agentLabel ? { label: agentLabel, title: raw, icon: 'generic' } : undefined,
       meta: itemId ? `· ${itemId}` : undefined,
       failed,
@@ -475,10 +441,11 @@ function vokiaCliRow(
     const critId = parseVokiaCliFlag(rest, 'criterion-id') ?? parseVokiaCliFlag(rest, 'criterionId')
     const artId = parseVokiaCliFlag(rest, 'artifact-id') ?? parseVokiaCliFlag(rest, 'artifactId')
     const critText = critId ? criterionTextOf?.(artId, critId) : undefined
+    const phase = running ? 'running' : failed ? 'failed' : 'done'
     return {
       id: tool.callId,
       icon: 'check',
-      verb: running ? 'Concluindo critério' : failed ? 'Tentou concluir critério' : 'Critério concluído',
+      verb: t(`activity.vokiaCommands.set_criterion.${phase}`),
       text: critText ?? critId,
       chip: artId ? { label: artId, title: raw, icon: 'generic' } : undefined,
       failed,
@@ -543,7 +510,7 @@ function defaultRow(
     return {
       id: tool.callId,
       icon: 'search',
-      verb: tool.status === 'running' ? 'Consultando grafo de memória' : 'Consultou grafo de memória',
+      verb: t(`activity.mcp.memoryGraphQuery.${tool.status === 'running' ? 'running' : 'done'}`),
       text: tool.target || undefined,
       failed,
     }
@@ -552,7 +519,7 @@ function defaultRow(
     return {
       id: tool.callId,
       icon: 'artifact',
-      verb: tool.status === 'running' ? 'Salvando no grafo de memória' : 'Salvou no grafo de memória',
+      verb: t(`activity.mcp.memoryGraphSave.${tool.status === 'running' ? 'running' : 'done'}`),
       text: tool.target || undefined,
       failed,
     }
@@ -562,12 +529,13 @@ function defaultRow(
     const fnName = parsedMcp.fn
     const normalized = normalizedMcp
     const running = tool.status === 'running'
+    const phase = running ? 'running' : failed ? 'failed' : 'done'
     if (server === 'vokia') {
       if (normalized === 'delegate') {
         return {
           id: tool.callId,
           icon: 'agent',
-          verb: running ? 'Delegando via MCP' : failed ? 'Tentou delegar via MCP' : 'Delegou via MCP',
+          verb: t(`activity.mcp.vokiaDelegate.${phase}`),
           chip: tool.target ? { label: tool.target, title: tool.target, icon: 'generic' } : undefined,
           failed,
         }
@@ -576,7 +544,7 @@ function defaultRow(
         return {
           id: tool.callId,
           icon: 'check',
-          verb: running ? 'Concluindo critério' : failed ? 'Tentou concluir critério' : 'Critério concluído',
+          verb: t(`activity.vokiaCommands.set_criterion.${phase}`),
           text: tool.target || undefined,
           failed,
         }
@@ -595,7 +563,7 @@ function defaultRow(
       return {
         id: tool.callId,
         icon: ROW_ICON.app,
-        verb: running ? 'Usando ferramenta Vokia' : failed ? 'Falha na ferramenta Vokia' : 'Usou ferramenta Vokia',
+        verb: t(`activity.mcp.vokiaTool.${phase}`),
         chip: { label: fnName, title: tool.target || tool.name, icon: 'generic' },
         text: tool.target || undefined,
         failed,
@@ -604,7 +572,7 @@ function defaultRow(
     return {
       id: tool.callId,
       icon: 'provider',
-      verb: running ? `Usando MCP (${server})` : failed ? `Falha no MCP (${server})` : `Usou MCP (${server})`,
+      verb: t(`activity.mcp.serverTool.${phase}`, { server }),
       chip: { label: fnName, title: tool.target || tool.name, icon: 'generic' },
       text: tool.target || undefined,
       failed,
@@ -636,15 +604,15 @@ function taskCreatedRow(created: readonly ToolActivity[]): ActivityRowModel {
   return {
     id: first.callId,
     icon: ROW_ICON[first.category],
-    verb: TASKS_CREATED_VERB,
-    meta: `· ${created.length} ${created.length === 1 ? 'tarefa' : 'tarefas'}`,
+    verb: t('activity.verbs.tasksCreated'),
+    meta: t('activity.taskCount', { count: created.length }),
     items: created.map((tool) => tool.target),
     failed: false,
   }
 }
 
 function taskUpdatedRow(tool: ToolActivity, detail: TaskUpdatedDetail, created: readonly ToolActivity[]): ActivityRowModel {
-  const verb = TASK_UPDATE_VERBS[detail.status] ?? TASK_UPDATE_FALLBACK_VERB
+  const verb = detail.status === 'completed' ? t('activity.verbs.taskCompleted') : t('activity.verbs.taskUpdated')
   const icon = ROW_ICON[tool.category]
   const failed = tool.status === 'failed'
   const index = created.findIndex((task) => task.detail?.kind === 'created' && task.detail.id === detail.taskId)
@@ -665,21 +633,19 @@ function taskUpdatedRow(tool: ToolActivity, detail: TaskUpdatedDetail, created: 
 function startedRow(tool: ToolActivity, detail: StartedDetail, titleOf: CardTitleOf): ActivityRowModel[] {
   const title = titleOf(detail.cardId)
   if (tool.status !== 'ok' || title === undefined) return []
-  return [{ id: tool.callId, icon: ROW_ICON[tool.category], verb: STARTED_VERB, text: title, failed: false }]
+  return [{ id: tool.callId, icon: ROW_ICON[tool.category], verb: t('activity.verbs.taskStarted'), text: title, failed: false }]
 }
 
-const TASK_CONCLUDED_VERB = 'Tarefa concluída'
-const TASK_INTERRUPTED_VERB = 'Tarefa interrompida'
-const CONTINUATION_VERB = 'Continuação automática'
+const CONTINUATION_MARKER_PREFIX = 'Continuação automática'
 
 export function continuationRow(entry: VokiaTurnContinuation, speakerName: string): ActivityRowModel {
-  const detail = entry.marker.startsWith(CONTINUATION_VERB)
-    ? entry.marker.slice(CONTINUATION_VERB.length).trim()
+  const detail = entry.marker.startsWith(CONTINUATION_MARKER_PREFIX)
+    ? entry.marker.slice(CONTINUATION_MARKER_PREFIX.length).trim()
     : `${entry.attempt}/${entry.maxAttempts}`
   return {
     id: `turn-continuation-${entry.time}-${entry.attempt}`,
     icon: 'flow',
-    verb: CONTINUATION_VERB,
+    verb: t('activity.verbs.continuation'),
     text: detail,
     meta: `· ${speakerName}`,
     failed: false,
@@ -691,7 +657,7 @@ export function taskResultRow(id: string, objective: string, concluded: boolean,
   return {
     id,
     icon: concluded ? 'check' : 'warning',
-    verb: concluded ? TASK_CONCLUDED_VERB : TASK_INTERRUPTED_VERB,
+    verb: concluded ? t('activity.verbs.taskConcluded') : t('activity.verbs.taskInterrupted'),
     chip: { label: objective, title: `${objective} — ${detail}`, icon: 'generic' },
     failed: !concluded,
   }
@@ -702,16 +668,16 @@ export function taskStartedRow(title: string): ActivityRowModel {
   return {
     id: TASK_STARTED_ID,
     icon: 'command',
-    verb: TASK_STARTED_VERB,
+    verb: t('activity.verbs.cardStarted'),
     chip: { label: title, title, icon: 'generic' },
     failed: false,
   }
 }
 
-const PROTOCOL_PREFIXES: ReadonlyArray<{ prefix: string; verb: string; quoted?: boolean }> = [
-  { prefix: 'Triagem do item ', verb: 'Triagem' },
-  { prefix: 'Ajuste o plano do item ', verb: 'Ajuste de plano' },
-  { prefix: 'Plano "', verb: 'Planejamento', quoted: true },
+const PROTOCOL_PREFIXES: ReadonlyArray<{ prefix: string; verbKey: string; quoted?: boolean; isTriage?: boolean }> = [
+  { prefix: 'Triagem do item ', verbKey: 'activity.protocol.triage', isTriage: true },
+  { prefix: 'Ajuste o plano do item ', verbKey: 'activity.protocol.planAdjust' },
+  { prefix: 'Plano "', verbKey: 'activity.protocol.planning', quoted: true },
 ]
 
 function extractProtocolTitle(firstLine: string, prefix: string, quoted?: boolean): string {
@@ -732,7 +698,7 @@ function compactPlanTitle(raw: string, maxChars = 60): string {
     .split(LINE_BREAK, 1)[0]
     ?.replace(/^Objetivo:\s*/i, '')
     .trim()
-  if (!cleaned) return 'Plano'
+  if (!cleaned) return t('activity.protocol.planFallback')
   if (cleaned.length <= maxChars) return cleaned
   const sliced = cleaned.slice(0, maxChars - 1)
   const lastSpace = sliced.lastIndexOf(' ')
@@ -743,27 +709,27 @@ function compactPlanTitle(raw: string, maxChars = 60): string {
 export function protocolMessageRow(text: string): ActivityRowModel | null {
   if (isFinalReply(text)) {
     const parsed = parseProposal(text)
-    const rawTitle = (parsed.summary || text.split(LINE_BREAK, 1)[0] || 'Plano').trim()
+    const rawTitle = (parsed.summary || text.split(LINE_BREAK, 1)[0] || t('activity.protocol.planFallback')).trim()
     const title = compactPlanTitle(rawTitle)
     return {
       id: 'protocol-plan-ready',
       icon: 'artifact',
-      verb: 'Plano pronto',
+      verb: t('activity.protocol.planReady'),
       chip: { label: title, title: '', icon: 'document' },
       failed: false,
     }
   }
 
-  for (const { prefix, verb, quoted } of PROTOCOL_PREFIXES) {
+  for (const { prefix, verbKey, quoted, isTriage } of PROTOCOL_PREFIXES) {
     if (!text.startsWith(prefix)) continue
     const firstLine = text.split(LINE_BREAK, 1)[0] ?? ''
     const title = extractProtocolTitle(firstLine, prefix, quoted)
     return {
       id: 'protocol-prompt',
       icon: 'artifact',
-      verb,
+      verb: t(verbKey),
       chip: { label: title, title, icon: 'generic' },
-      items: verb === 'Triagem' ? undefined : text.split(LINE_BREAK).filter((line) => line.trim() !== ''),
+      items: isTriage ? undefined : text.split(LINE_BREAK).filter((line) => line.trim() !== ''),
       failed: false,
     }
   }

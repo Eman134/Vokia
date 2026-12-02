@@ -1,16 +1,16 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiIcon from '../../ui/UiIcon.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { DEFAULT_JITTER, sketchCheck } from '../../ui/sketch/sketchPath'
 import type { BacklogCriterion } from './backlogTypes'
 
-withDefaults(
-  defineProps<{
-    criteria: readonly BacklogCriterion[]
-    title?: string
-  }>(),
-  { title: 'Critérios de aceite' },
-)
+defineProps<{
+  criteria: readonly BacklogCriterion[]
+  title?: string
+}>()
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   toggle: [id: string]
@@ -27,7 +27,7 @@ const BOX_UNCHECKED_CLASSES = 'border-graphite'
 
 <template>
   <section data-testid="acceptance-criteria">
-    <h3 class="mb-1.5 text-label font-semibold text-ink">{{ title }}</h3>
+    <h3 class="mb-1.5 text-label font-semibold text-ink">{{ title ?? t('backlog.plan.acceptanceCriteriaDefault') }}</h3>
     <ul class="flex flex-col gap-1">
       <li v-for="criterion in criteria" :key="criterion.id">
         <button

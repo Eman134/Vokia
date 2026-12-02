@@ -5,7 +5,7 @@ import AgentPortrait from '../AgentPortrait.vue'
 import { useFeed } from '../useFeed'
 import { useFlow } from '../useFlow'
 import { useTeamStatus } from '../useTeamStatus'
-import { FLOW_LABEL } from '../flowSteps'
+import { flowLabel } from '../flowSteps'
 import { PAUSED_DOT_CLASS } from '../agentStateStyle'
 import type { Agent } from '../events'
 import { useAgentControl } from '../../panel/useAgentControl'
@@ -66,7 +66,7 @@ const ringDashArray = computed(() => {
   return statusStore.status === 'working' ? SPINNING_RING_DASH : FULL_RING_DASH
 })
 const stepTitle = computed(() =>
-  flow.active ? `Etapa ${flow.step} de ${flow.total} · ${flow.names[flow.step - 1]}` : '',
+  flow.active ? t('team.statusRing.flowStep', { step: flow.step, total: flow.total, name: flow.names[flow.step - 1] }) : '',
 )
 const isParallel = computed(() => feed.activeAgents.length >= 2)
 // Agentes "em espera" / pausados ficam à esquerda; trabalhando e mais recentes ficam à direita sobrepondo os anteriores.
@@ -84,12 +84,12 @@ const parallelTooltip = computed(() =>
     .map((agent) => {
       const step = feed.stepLabelOf(agent.id)
       const stateText = control.isPaused(agent.id)
-        ? 'pausado'
+        ? t('team.statusRing.paused')
         : feed.permissions.some((p) => p.agent === agent.id)
-          ? 'aguardando permissão'
+          ? t('team.statusRing.waitingPermission')
           : feed.stateOf(agent.id) === 'waiting'
-            ? 'aguardando'
-            : step ?? 'trabalhando'
+            ? t('team.statusRing.waiting')
+            : step ?? t('team.statusRing.working')
       return `${agent.name}: ${stateText}`
     })
     .join('\n'),
@@ -116,7 +116,7 @@ const parallelSummary = computed(() => {
   if (taskTitles.length > 0) {
     return taskTitles.slice(0, 2).join(' · ')
   }
-  return 'Executando tarefas'
+  return t('team.statusRing.runningTasks')
 })
 
 function openNowPanel(): void {
@@ -125,7 +125,7 @@ function openNowPanel(): void {
   }
 }
 
-const statusLabel = computed(() => (flow.flow === null ? statusStore.statusText : FLOW_LABEL[flow.flow]))
+const statusLabel = computed(() => (flow.flow === null ? statusStore.statusText : flowLabel(flow.flow)))
 const ringTitle = computed(() => {
   if (isParallel.value) return parallelTooltip.value
   if (showDecisionRing.value && props.decisionScore != null) {
@@ -152,7 +152,7 @@ function dotClass(agent: Agent): string {
     :class="isParallel ? 'cursor-pointer transition-opacity hover:opacity-85' : undefined"
     :role="isParallel ? 'button' : undefined"
     :tabindex="isParallel ? 0 : undefined"
-    :aria-label="isParallel ? 'Abrir aba Acontecendo agora' : undefined"
+    :aria-label="isParallel ? t('team.statusRing.openNowTab') : undefined"
     :title="ringTitle"
     @click.stop="openNowPanel"
     @keydown.enter.stop="openNowPanel"

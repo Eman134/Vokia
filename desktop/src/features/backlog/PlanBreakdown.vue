@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiBadge from '../../ui/UiBadge.vue'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import MarkdownText from '../team/MarkdownText.vue'
@@ -19,6 +20,7 @@ const emit = defineEmits<{
   'open-stage': [stageId: string]
 }>()
 
+const { t } = useI18n()
 const expanded = defineModel<Set<string>>('expanded', { required: true })
 const listRoot = ref<HTMLElement>()
 const roster = useRoster()
@@ -69,7 +71,7 @@ function onRowKeydown(event: KeyboardEvent): void {
 <template>
   <section ref="listRoot" class="flex flex-col gap-2" data-testid="plan-breakdown">
     <div class="flex items-baseline justify-between gap-2">
-      <h3 :class="HEADER_TITLE_CLASSES">Desdobramento</h3>
+      <h3 :class="HEADER_TITLE_CLASSES">{{ t('backlog.plan.breakdown.title') }}</h3>
       <span class="text-caption text-muted">{{ MICRO_SUMMARY(breakdown.steps.length, doneCount) }}</span>
     </div>
 
@@ -117,11 +119,11 @@ function onRowKeydown(event: KeyboardEvent): void {
         />
         <div v-else :class="FALLBACK_PANEL_CLASSES">
           <div v-if="step.tasks.length" class="flex flex-col gap-1">
-            <h4 class="font-semibold text-ink">Tarefas</h4>
+            <h4 class="font-semibold text-ink">{{ t('backlog.plan.breakdown.tasksHeading') }}</h4>
             <MarkdownText :text="tasksMarkdown(step.tasks)" class="text-caption text-muted" />
           </div>
           <div v-if="step.goal" class="flex flex-col gap-1">
-            <h4 class="font-semibold text-ink">Pronto quando</h4>
+            <h4 class="font-semibold text-ink">{{ t('backlog.plan.breakdown.doneHeading') }}</h4>
             <MarkdownText :text="step.goal" class="text-caption text-muted" />
           </div>
         </div>

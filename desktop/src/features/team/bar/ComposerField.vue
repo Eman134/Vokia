@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useConnection } from '../useConnection'
 import { useFeed } from '../useFeed'
 import { useFlow } from '../useFlow'
@@ -12,7 +13,7 @@ import { composerHighlightSegments, findTaskMentions, mentionSegments, mentionSp
 import { findAgentMentions } from '../agentMentions'
 import { useBacklog } from '../../backlog/useBacklog'
 import AgentPortrait from '../AgentPortrait.vue'
-import { FLOW_PLACEHOLDER } from '../flowSteps'
+import { flowPlaceholder } from '../flowSteps'
 import { screenDestination, screenPlaceholder } from '../screenRecipient'
 import { useChannels } from '../../channels/useChannels'
 import type { Agent } from '../events'
@@ -27,7 +28,7 @@ import type { useComposerAttachments } from '../../attachments/useComposerAttach
 import AgentPicker from '../../agents/AgentPicker.vue'
 import UiButton from '../../../ui/UiButton.vue'
 
-const ATTACH_LABEL = 'Anexar arquivo'
+const { t } = useI18n()
 
 const props = defineProps<{
   canAsk: boolean
@@ -78,11 +79,11 @@ const queuedCounts = computed<Record<string, number>>(() => {
 })
 const recipientTooltip = computed(() =>
   selectedMentionRecipient.value
-    ? `Destinatário: ${roster.nameOf(selectedMentionRecipient.value)} (trocar agente)`
-    : 'Escolher agente destinatário',
+    ? t('team.composer.recipientChange', { name: roster.nameOf(selectedMentionRecipient.value) })
+    : t('team.composer.recipientChoose'),
 )
 function queueCountLabel(count: number): string {
-  return `${count} na fila`
+  return t('team.composer.inQueue', { count })
 }
 function onPickRecipient(agentId: Agent | null): void {
   if (!agentId) return
@@ -99,9 +100,11 @@ function cycleDeliveryMode(): void {
   deliveryMode.value = order[(idx + 1) % order.length]!
 }
 const deliveryLabel = computed(() => {
-  if (deliveryMode.value === 'now') return 'Agora'
-  if (deliveryMode.value === 'queue') return 'Na fila'
-  return recipient.value && feed.stateOf(recipient.value) !== 'idle' ? 'Fila' : 'Auto'
+  if (deliveryMode.value === 'now') return t('team.composer.deliveryNow')
+  if (deliveryMode.value === 'queue') return t('team.composer.deliveryQueued')
+  return recipient.value && feed.stateOf(recipient.value) !== 'idle'
+    ? t('team.composer.deliveryQueue')
+    : t('team.composer.deliveryAuto')
 })
 const caret = ref(0)
 const scrollLeft = ref(0)
@@ -132,7 +135,7 @@ const {
 } = useComposerMenus({ draft, caret, confirmed, locked, placeCaret })
 const placeholder = computed(() =>
   flow.flow !== null
-    ? FLOW_PLACEHOLDER[flow.flow]
+    ? flowPlaceholder(flow.flow)
     : placeholderFor(
         props.railPage,
         projectsStore.selected?.name ?? '',
@@ -298,8 +301,8 @@ defineExpose({ isFocused, selectRecipient })
       variant="quiet"
       size="sm"
       class="size-6.5 shrink-0 !px-0 text-muted hover:text-ink"
-      :aria-label="ATTACH_LABEL"
-      :title="ATTACH_LABEL"
+      :aria-label="t('team.composer.attachLabel')"
+      :title="t('team.composer.attachLabel')"
       :disabled="attachments.saving.value || locked"
       @press="attachments.pickFiles()"
     >
@@ -319,7 +322,7 @@ defineExpose({ isFocused, selectRecipient })
       floating="absolute"
       trigger-variant="ghost"
       :trigger-class="selectedMentionRecipient ? 'size-6.5 justify-center !px-0 text-accent' : 'size-6.5 justify-center !px-0 text-muted hover:text-ink'"
-      label="Escolher agente destinatário"
+      :label="t('team.composer.recipientChoose')"
       :title="recipientTooltip"
       test-id="action-bar-agent-picker"
       @select="onPickRecipient"
@@ -434,8 +437,8 @@ defineExpose({ isFocused, selectRecipient })
       v-if="ultraExpanded"
       type="button"
       class="ml-auto inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink"
-      title="Abrir editor expandido"
-      aria-label="Abrir editor expandido"
+      :title="t('team.composer.openExpandedEditor')"
+      :aria-label="t('team.composer.openExpandedEditor')"
       data-testid="composer-expand-modal"
       @click="emit('open-modal')"
     >
@@ -454,8 +457,8 @@ defineExpose({ isFocused, selectRecipient })
             ? 'bg-surface text-ink'
             : 'text-muted hover:text-ink'
       "
-      :title="`Modo de envio: ${deliveryLabel} (clique para alternar entre Auto, Entrar agora e Na fila)`"
-      :aria-label="`Modo de envio: ${deliveryLabel}`"
+      :title="t('team.composer.deliveryModeTitle', { mode: deliveryLabel })"
+      :aria-label="t('team.composer.deliveryModeAria', { mode: deliveryLabel })"
       @click="cycleDeliveryMode"
     >
       {{ deliveryLabel }}

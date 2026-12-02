@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import type { ToolActivity, ToolStatus, TurnActivity } from './events'
 import type { HistoryWorkStepEntry } from './teamApi'
 import { parseMcpToolName } from './activitySummary'
@@ -218,59 +219,53 @@ export interface FormattedWorkStep {
   failed: boolean
 }
 
-interface McpStepLabel {
-  icon: FormattedWorkStep['icon']
-  ok: string
-  failed: string
-}
-
-const VOKIA_MCP_LABELS: Readonly<Record<string, McpStepLabel>> = {
-  list_backlog: { icon: 'app', ok: 'Listou backlog', failed: 'Falha ao listar backlog' },
-  read_card: { icon: 'app', ok: 'Leu card', failed: 'Falha ao ler card' },
-  create_card: { icon: 'app', ok: 'Criou card', failed: 'Falha ao criar card' },
-  create_backlog_item: { icon: 'app', ok: 'Criou card', failed: 'Falha ao criar card' },
-  move_card: { icon: 'app', ok: 'Moveu card', failed: 'Falha ao mover card' },
-  move_backlog_item: { icon: 'app', ok: 'Moveu card', failed: 'Falha ao mover card' },
-  update_card: { icon: 'edit', ok: 'Atualizou card', failed: 'Falha ao atualizar card' },
-  update_backlog_item: { icon: 'edit', ok: 'Atualizou card', failed: 'Falha ao atualizar card' },
-  delegate: { icon: 'app', ok: 'Delegou tarefa', failed: 'Falha ao delegar tarefa' },
-  app_command_call: { icon: 'command', ok: 'Executou comando Vokia', failed: 'Falha no comando Vokia' },
-  app_commands_list: { icon: 'search', ok: 'Listou comandos Vokia', failed: 'Falha ao listar comandos' },
-  command_search: { icon: 'search', ok: 'Buscou comando', failed: 'Falha ao buscar comando' },
-  get_orchestration: { icon: 'app', ok: 'Consultou orquestração', failed: 'Falha ao consultar orquestração' },
-  list_agents: { icon: 'app', ok: 'Listou agentes', failed: 'Falha ao listar agentes' },
-  save_item_plan: { icon: 'edit', ok: 'Gravou plano', failed: 'Falha ao gravar plano' },
-  update_item_plan: { icon: 'edit', ok: 'Atualizou plano', failed: 'Falha ao atualizar plano' },
-  set_criterion: { icon: 'edit', ok: 'Atualizou critério', failed: 'Falha ao atualizar critério' },
-  artifact_set_criterion: { icon: 'edit', ok: 'Atualizou critério', failed: 'Falha ao atualizar critério' },
-  create_artifact: { icon: 'edit', ok: 'Criou artefato', failed: 'Falha ao criar artefato' },
-  get_artifact: { icon: 'app', ok: 'Leu artefato', failed: 'Falha ao ler artefato' },
-  list_artifacts: { icon: 'app', ok: 'Listou artefatos', failed: 'Falha ao listar artefatos' },
-  request_decision: { icon: 'app', ok: 'Solicitou decisão', failed: 'Falha ao solicitar decisão' },
-  propose_request: { icon: 'app', ok: 'Propôs demanda', failed: 'Falha ao propor demanda' },
-  submit_for_review: { icon: 'app', ok: 'Enviou para revisão', failed: 'Falha ao enviar para revisão' },
-  get_variables: { icon: 'app', ok: 'Leu variáveis', failed: 'Falha ao ler variáveis' },
-  set_variable: { icon: 'edit', ok: 'Definiu variável', failed: 'Falha ao definir variável' },
-  web_search: { icon: 'web', ok: 'Buscou na web', failed: 'Falha na busca web' },
-  memory_graph_query: { icon: 'search', ok: 'Consultou memória', failed: 'Falha ao consultar memória' },
-  memory_graph_save: { icon: 'edit', ok: 'Salvou na memória', failed: 'Falha ao salvar na memória' },
+const VOKIA_MCP_ICON_BY_FN: Readonly<Record<string, FormattedWorkStep['icon']>> = {
+  list_backlog: 'app',
+  read_card: 'app',
+  create_card: 'app',
+  create_backlog_item: 'app',
+  move_card: 'app',
+  move_backlog_item: 'app',
+  update_card: 'edit',
+  update_backlog_item: 'edit',
+  delegate: 'app',
+  app_command_call: 'command',
+  app_commands_list: 'search',
+  command_search: 'search',
+  get_orchestration: 'app',
+  list_agents: 'app',
+  save_item_plan: 'edit',
+  update_item_plan: 'edit',
+  set_criterion: 'edit',
+  artifact_set_criterion: 'edit',
+  create_artifact: 'edit',
+  get_artifact: 'app',
+  list_artifacts: 'app',
+  request_decision: 'app',
+  propose_request: 'app',
+  submit_for_review: 'app',
+  get_variables: 'app',
+  set_variable: 'edit',
+  web_search: 'web',
+  memory_graph_query: 'search',
+  memory_graph_save: 'edit',
 }
 
 function formatMcpStep(rawName: string, extraDetail: string | undefined, failed: boolean): FormattedWorkStep {
   const { server, fn } = parseMcpToolName(rawName)
-  if (server === 'vokia' || (!server && Object.hasOwn(VOKIA_MCP_LABELS, fn))) {
-    const spec = VOKIA_MCP_LABELS[fn]
-    if (spec) {
+  if (server === 'vokia' || (!server && Object.hasOwn(VOKIA_MCP_ICON_BY_FN, fn))) {
+    const icon = VOKIA_MCP_ICON_BY_FN[fn]
+    if (icon) {
       return {
-        icon: spec.icon,
-        summary: failed ? spec.failed : spec.ok,
+        icon,
+        summary: t(`activity.workSteps.mcp.${fn}.${failed ? 'failed' : 'ok'}`),
         detail: extraDetail || fn,
         failed,
       }
     }
     return {
       icon: 'app',
-      summary: failed ? 'Falha na ferramenta Vokia' : 'Usou ferramenta Vokia',
+      summary: t(failed ? 'activity.workSteps.vokiaToolFailed' : 'activity.workSteps.vokiaToolOk'),
       detail: extraDetail || fn,
       failed,
     }
@@ -278,14 +273,14 @@ function formatMcpStep(rawName: string, extraDetail: string | undefined, failed:
   if (server) {
     return {
       icon: 'provider',
-      summary: failed ? `Falha MCP · ${server}` : `Usou MCP · ${server}`,
+      summary: t(failed ? 'activity.workSteps.mcpServerFailed' : 'activity.workSteps.mcpServerOk', { server }),
       detail: extraDetail ? `${fn} · ${extraDetail}` : fn,
       failed,
     }
   }
   return {
     icon: 'provider',
-    summary: failed ? 'Falha na ferramenta' : 'Usou ferramenta',
+    summary: t(failed ? 'activity.workSteps.toolFailed' : 'activity.workSteps.toolOk'),
     detail: extraDetail ? `${fn} · ${extraDetail}` : fn,
     failed,
   }
@@ -302,14 +297,19 @@ export function formatWorkStepDisplay(raw: string): FormattedWorkStep {
       const [toolToken, ...rest] = cmd.split(/\s+/)
       return formatMcpStep(toolToken!, rest.join(' ').trim() || undefined, failed)
     }
-    return { icon: "command", summary: failed ? "Falha no comando" : "Executou comando", detail: cmd, failed }
+    return {
+      icon: "command",
+      summary: t(failed ? "activity.workSteps.commandFailed" : "activity.workSteps.commandOk"),
+      detail: cmd,
+      failed,
+    }
   }
   if (/^files:/i.test(clean) || /^files\s*\(/i.test(firstLine)) {
     const detail = clean.replace(/^files\s*(?:\([^)]*\))?:\s*/i, "").trim()
-    return { icon: "edit", summary: "Editou arquivos", detail: detail || undefined, failed }
+    return { icon: "edit", summary: t("activity.workSteps.editedFiles"), detail: detail || undefined, failed }
   }
   if (/^searched:/i.test(clean)) {
-    return { icon: "web", summary: "Buscou na web", detail: clean.slice("searched:".length).trim(), failed }
+    return { icon: "web", summary: t("activity.workSteps.webSearched"), detail: clean.slice("searched:".length).trim(), failed }
   }
   if (/^tool\s+/i.test(clean)) {
     const body = clean.slice(5).trim()

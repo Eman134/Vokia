@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
@@ -91,6 +92,8 @@ const STAGE_COLUMN: Record<KanbanStage, BacklogColumn> = {
   done: 'Done',
 }
 
+const { t, locale } = useI18n()
+
 const backlog = useBacklog()
 const itemPlan = useItemPlan()
 const runItem = useRunItem()
@@ -128,17 +131,17 @@ type ColumnSortKey =
   | 'activity-desc'
   | 'interactions-desc'
 
-const SORT_OPTIONS: { value: ColumnSortKey; label: string }[] = [
-  { value: 'default', label: 'Padrão' },
-  { value: 'id-desc', label: 'Mais recentes' },
-  { value: 'activity-desc', label: 'Atividade recente' },
-  { value: 'interactions-desc', label: 'Mais interações' },
-  { value: 'id-asc', label: 'ID (A–Z)' },
-  { value: 'title-asc', label: 'Título (A–Z)' },
-  { value: 'title-desc', label: 'Título (Z–A)' },
-  { value: 'priority', label: 'Prioridade' },
-  { value: 'progress', label: 'Progresso' },
-]
+const SORT_OPTIONS = computed<{ value: ColumnSortKey; label: string }[]>(() => [
+  { value: 'default', label: t('backlog.page.sortDefault') },
+  { value: 'id-desc', label: t('backlog.page.sortIdDesc') },
+  { value: 'activity-desc', label: t('backlog.page.sortActivityDesc') },
+  { value: 'interactions-desc', label: t('backlog.page.sortInteractionsDesc') },
+  { value: 'id-asc', label: t('backlog.page.sortIdAsc') },
+  { value: 'title-asc', label: t('backlog.page.sortTitleAsc') },
+  { value: 'title-desc', label: t('backlog.page.sortTitleDesc') },
+  { value: 'priority', label: t('backlog.page.sortPriority') },
+  { value: 'progress', label: t('backlog.page.sortProgress') },
+])
 
 const ALL_FILTER_VALUE = '__all__'
 const UNASSIGNED_FILTER_VALUE = '__unassigned__'
@@ -325,10 +328,10 @@ function sortCards(cards: BacklogItem[], key: ColumnSortKey): BacklogItem[] {
   copy.sort((a, b) => {
     const aId = a.publicId ?? a.id
     const bId = b.publicId ?? b.id
-    if (key === 'title-asc') return a.title.localeCompare(b.title, 'pt-BR')
-    if (key === 'title-desc') return b.title.localeCompare(a.title, 'pt-BR')
-    if (key === 'id-asc') return aId.localeCompare(bId, 'pt-BR', { numeric: true })
-    if (key === 'id-desc') return bId.localeCompare(aId, 'pt-BR', { numeric: true })
+    if (key === 'title-asc') return a.title.localeCompare(b.title, locale.value)
+    if (key === 'title-desc') return b.title.localeCompare(a.title, locale.value)
+    if (key === 'id-asc') return aId.localeCompare(bId, locale.value, { numeric: true })
+    if (key === 'id-desc') return bId.localeCompare(aId, locale.value, { numeric: true })
     if (key === 'priority') return priorityRank(a.priority) - priorityRank(b.priority)
     if (key === 'progress') return progressRatio(b) - progressRatio(a)
     if (key === 'activity-desc') return (effectiveLastActivityAt(b) ?? 0) - (effectiveLastActivityAt(a) ?? 0)
@@ -458,7 +461,7 @@ onUnmounted(() => {
 function canDropOnColumn(item: BacklogItem, target: BacklogColumn): { allowed: boolean; reason?: string } {
   const source = columnOf(item)
   if (source === target) return { allowed: true }
-  if (item.error) return { allowed: false, reason: 'Card com erro não pode ser movido.' }
+  if (item.error) return { allowed: false, reason: t('backlog.page.errorCardLocked') }
   return { allowed: true }
 }
 
@@ -569,7 +572,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
   const sourceColumn = columnOf(item)
   if (sourceColumn === targetColumn) {
     if (hasActiveFilters.value) {
-      feed.notify('Limpe os filtros para reordenar os cards da coluna.')
+      feed.notify(t('backlog.page.clearFiltersToReorder'))
       return
     }
     const currentOrder = columns.value.find((c) => c.name === targetColumn)?.cards.map((c) => c.id) ?? []
@@ -650,15 +653,15 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
         v-model="searchQuery"
         type="search"
         :class="SEARCH_INPUT_CLASSES"
-        placeholder="Buscar por ID, título, etiqueta ou responsável…"
-        aria-label="Buscar cards no backlog"
+        :placeholder="t('backlog.page.searchPlaceholder')"
+        :aria-label="t('backlog.page.searchAria')"
         data-testid="backlog-search"
       />
       <div class="relative lg:hidden">
         <button
           type="button"
           class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-caption text-ink hover:bg-hover"
-          aria-label="Filtros"
+          :aria-label="t('backlog.page.filters')"
           :aria-expanded="filtersOpen"
           data-testid="backlog-filters-toggle"
           @click="filtersOpen = !filtersOpen"
@@ -666,7 +669,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
           <svg viewBox="0 0 16 16" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M2 3h12l-4.5 5.2v4l-3 1.3V8.2L2 3Z" />
           </svg>
-          <span>Filtros</span>
+          <span>{{ t('backlog.page.filters') }}</span>
           <span v-if="activeFilterCount > 0" class="rounded-full bg-accent px-1.5 text-tiny font-semibold text-accent-ink">
             {{ activeFilterCount }}
           </span>
@@ -676,29 +679,29 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
           class="absolute right-0 top-full z-30 mt-1.5 flex w-64 flex-col gap-2 rounded-md border border-line bg-surface p-3 shadow-paper"
         >
           <UiSegmented v-if="featureOptions.length > 1" v-model="featureFilter" :options="featureOptions" label="Feature" wrap />
-          <select v-model="ownerFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" aria-label="Filtrar por responsável">
-            <option :value="ALL_FILTER_VALUE">Responsável: todos</option>
-            <option :value="UNASSIGNED_FILTER_VALUE">Sem responsável</option>
+          <select v-model="ownerFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterOwnerAria')">
+            <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.ownerAll') }}</option>
+            <option :value="UNASSIGNED_FILTER_VALUE">{{ t('backlog.page.ownerUnassigned') }}</option>
             <option v-for="owner in ownerOptions" :key="owner.value" :value="owner.value">{{ owner.label }}</option>
           </select>
-          <select v-if="tagOptions.length > 0" v-model="tagFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" aria-label="Filtrar por etiqueta">
-            <option :value="ALL_FILTER_VALUE">Etiqueta: todas</option>
+          <select v-if="tagOptions.length > 0" v-model="tagFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterTagAria')">
+            <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.tagAll') }}</option>
             <option v-for="tag in tagOptions" :key="tag" :value="tag">{{ tag }}</option>
           </select>
-          <select v-model="typeFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" aria-label="Filtrar por tipo">
-            <option :value="ALL_FILTER_VALUE">Tipo: todos</option>
-            <option value="task">Tasks</option>
-            <option value="feature">Features</option>
+          <select v-model="typeFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterTypeAria')">
+            <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.typeAll') }}</option>
+            <option value="task">{{ t('backlog.page.typeTasks') }}</option>
+            <option value="feature">{{ t('backlog.page.typeFeatures') }}</option>
           </select>
-          <select v-model="sprintFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" aria-label="Filtrar por sprint">
+          <select v-model="sprintFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterSprintAria')">
             <option :value="SPRINT_ALL_FILTER">{{ SPRINT_ALL_LABEL }}</option>
             <option :value="SPRINT_NONE_FILTER">{{ SPRINT_NONE_LABEL }}</option>
             <option v-for="sprint in backlog.sprints" :key="sprint.id" :value="sprint.id">{{ sprint.name }}</option>
           </select>
-          <select v-model="timeFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" aria-label="Filtrar por tempo">
+          <select v-model="timeFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterTimeAria')">
             <option v-for="opt in TIME_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select>
-          <select v-model="interactionFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" aria-label="Filtrar por interações">
+          <select v-model="interactionFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterInteractionsAria')">
             <option v-for="opt in INTERACTION_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select>
           <button
@@ -707,38 +710,38 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
             class="h-7 cursor-pointer rounded-md border border-line bg-surface-2 px-2 text-caption text-muted hover:text-ink"
             @click="clearFilters(); filtersOpen = false"
           >
-            Limpar filtros
+            {{ t('backlog.page.clearFilters') }}
           </button>
         </div>
       </div>
 
       <div class="hidden lg:flex lg:flex-wrap lg:items-center lg:gap-2">
         <UiSegmented v-if="featureOptions.length > 1" v-model="featureFilter" :options="featureOptions" label="Feature" />
-        <select v-model="ownerFilter" :class="FILTER_SELECT_CLASSES" aria-label="Filtrar por responsável" data-testid="filter-owner">
-          <option :value="ALL_FILTER_VALUE">Responsável: todos</option>
-          <option :value="UNASSIGNED_FILTER_VALUE">Sem responsável</option>
+        <select v-model="ownerFilter" :class="FILTER_SELECT_CLASSES" :aria-label="t('backlog.page.filterOwnerAria')" data-testid="filter-owner">
+          <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.ownerAll') }}</option>
+          <option :value="UNASSIGNED_FILTER_VALUE">{{ t('backlog.page.ownerUnassigned') }}</option>
           <option v-for="owner in ownerOptions" :key="owner.value" :value="owner.value">
             {{ owner.label }}
           </option>
         </select>
-        <select v-if="tagOptions.length > 0" v-model="tagFilter" :class="FILTER_SELECT_CLASSES" aria-label="Filtrar por etiqueta" data-testid="filter-tag">
-          <option :value="ALL_FILTER_VALUE">Etiqueta: todas</option>
+        <select v-if="tagOptions.length > 0" v-model="tagFilter" :class="FILTER_SELECT_CLASSES" :aria-label="t('backlog.page.filterTagAria')" data-testid="filter-tag">
+          <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.tagAll') }}</option>
           <option v-for="tag in tagOptions" :key="tag" :value="tag">{{ tag }}</option>
         </select>
-        <select v-model="typeFilter" :class="FILTER_SELECT_CLASSES" aria-label="Filtrar por tipo" data-testid="filter-type">
-          <option :value="ALL_FILTER_VALUE">Tipo: todos</option>
-          <option value="task">Tasks</option>
-          <option value="feature">Features</option>
+        <select v-model="typeFilter" :class="FILTER_SELECT_CLASSES" :aria-label="t('backlog.page.filterTypeAria')" data-testid="filter-type">
+          <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.typeAll') }}</option>
+          <option value="task">{{ t('backlog.page.typeTasks') }}</option>
+          <option value="feature">{{ t('backlog.page.typeFeatures') }}</option>
         </select>
-        <select v-model="sprintFilter" :class="FILTER_SELECT_CLASSES" aria-label="Filtrar por sprint" data-testid="filter-sprint">
+        <select v-model="sprintFilter" :class="FILTER_SELECT_CLASSES" :aria-label="t('backlog.page.filterSprintAria')" data-testid="filter-sprint">
           <option :value="SPRINT_ALL_FILTER">{{ SPRINT_ALL_LABEL }}</option>
           <option :value="SPRINT_NONE_FILTER">{{ SPRINT_NONE_LABEL }}</option>
           <option v-for="sprint in backlog.sprints" :key="sprint.id" :value="sprint.id">{{ sprint.name }}</option>
         </select>
-        <select v-model="timeFilter" :class="FILTER_SELECT_CLASSES" aria-label="Filtrar por tempo" data-testid="filter-time">
+        <select v-model="timeFilter" :class="FILTER_SELECT_CLASSES" :aria-label="t('backlog.page.filterTimeAria')" data-testid="filter-time">
           <option v-for="opt in TIME_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
         </select>
-        <select v-model="interactionFilter" :class="FILTER_SELECT_CLASSES" aria-label="Filtrar por interações" data-testid="filter-interactions">
+        <select v-model="interactionFilter" :class="FILTER_SELECT_CLASSES" :aria-label="t('backlog.page.filterInteractionsAria')" data-testid="filter-interactions">
           <option v-for="opt in INTERACTION_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
         </select>
         <button
@@ -747,11 +750,11 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
           class="h-8 cursor-pointer rounded-md border border-line bg-surface-2 px-2.5 text-caption text-muted hover:text-ink"
           @click="clearFilters"
         >
-          Limpar
+          {{ t('backlog.page.clear') }}
         </button>
       </div>
       <span v-if="topLevelItems.length > 0" class="ml-auto text-tiny text-muted tabular-nums">
-        {{ visibleItems.length }} de {{ topLevelItems.length }}
+        {{ t('backlog.page.countOf', { visible: visibleItems.length, total: topLevelItems.length }) }}
       </span>
     </div>
 
@@ -778,7 +781,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
         <div
           :key="projectsStore.selected?.id"
           role="list"
-          aria-label="Colunas do backlog"
+          :aria-label="t('backlog.page.columnsAria')"
           :aria-busy="backlog.loading"
           :class="[GRID_CLASSES, draggingId !== null && '[&_[data-card-id]]:pointer-events-none']"
         >
@@ -806,8 +809,8 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
                   type="button"
                   class="relative inline-flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink"
                   :class="columnSort[column.name] !== 'default' && 'text-accent'"
-                  :title="`Ordenar ${COLUMN_LABEL[column.name]}: ${SORT_OPTIONS.find((o) => o.value === columnSort[column.name])?.label ?? 'Padrão'}`"
-                  :aria-label="`Ordenar ${COLUMN_LABEL[column.name]}`"
+                  :title="t('backlog.page.sortColumnTitle', { column: COLUMN_LABEL[column.name], sort: SORT_OPTIONS.find((o) => o.value === columnSort[column.name])?.label ?? t('backlog.page.sortDefault') })"
+                  :aria-label="t('backlog.page.sortColumnAria', { column: COLUMN_LABEL[column.name] })"
                   :aria-expanded="openSortColumn === column.name"
                   :data-testid="`sort-${column.name}`"
                   @click="openSortColumn = openSortColumn === column.name ? null : column.name"

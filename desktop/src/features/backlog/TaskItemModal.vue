@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiBadge from '../../ui/UiBadge.vue'
 import UiMarker from '../../ui/UiMarker.vue'
 import UiButton from '../../ui/UiButton.vue'
@@ -89,19 +90,7 @@ const POPOVER_CLASSES = 'absolute z-30 mt-1.5 rounded-md border border-line bg-s
 const MENU_ITEM_CLASSES = `flex w-full cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-caption text-ink hover:bg-hover disabled:cursor-not-allowed disabled:opacity-45 ${INK_FOCUS_CLASSES}`
 const CONFIRM_OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-paper/70 p-4'
 const CONFIRM_FRAME_CLASSES = 'relative w-100 max-w-full rounded-md border border-line bg-surface p-5 shadow-paper'
-const TRIAGE_PLAN_TEXT = 'Plano sai da triagem'
-const ARCHIVE_LABEL = 'Arquivar card'
-const ARCHIVE_MESSAGE = 'Tira o card do quadro sem apagar o histórico. Você pode restaurá-lo depois.'
-const ARCHIVE_CONFIRM_LABEL = 'Arquivar'
-const DELETE_LABEL = 'Remover card'
-const DELETE_MESSAGE = 'Remove o card definitivamente. Não dá para desfazer.'
-const DELETE_CASCADE_MESSAGE = 'Este item tem um plano vinculado. Remover mesmo assim apagará o item, o plano e as etapas filhas.'
-const DELETE_CONFIRM_LABEL = 'Remover'
-const DELETE_CASCADE_CONFIRM_LABEL = 'Remover mesmo assim'
-const DISCARD_PLAN_LABEL = 'Descartar plano'
-const DISCARD_PLAN_MESSAGE = 'Apaga o plano proposto e volta o card para sem plano.'
-const NO_LEADER_TEXT = 'Sem responsável · nenhum líder configurado'
-const OPEN_THREAD_LABEL = 'Abrir thread'
+const { t, locale } = useI18n()
 
 const backlog = useBacklog()
 const itemQuestions = useItemQuestions()
@@ -126,7 +115,7 @@ function sendCardBtw(): void {
   void btw.ask({
     projectId: projects.selected?.id ?? null,
     agent: targetAgent,
-    question: `Sobre o card ${code} (${current.title}): ${text}`,
+    question: t('backlog.modal.btwQuestion', { code, title: current.title, text }),
   })
 }
 const leaderName = computed(() => agentName(DEFAULT_RECIPIENT))
@@ -193,13 +182,13 @@ const pendingReviewDecision = computed(() =>
 async function approvePendingReview(): Promise<void> {
   if (!pendingReviewDecision.value) return
   const decision = pendingReviewDecision.value
-  const answer = decision.kind === 'revisao' ? 'Lote aprovado' : 'Aprovar'
+  const answer = decision.kind === 'revisao' ? t('backlog.modal.reviewApproveLot') : t('decisions.approve')
   await decisions.answer(decision.id, answer, answer)
 }
 async function returnPendingReview(): Promise<void> {
   if (!pendingReviewDecision.value) return
   const decision = pendingReviewDecision.value
-  const motive = reopenMotive.value.trim() || 'Devolvido para ajustes na revisão.'
+  const motive = reopenMotive.value.trim() || t('backlog.modal.reviewDefaultReturn')
   reopenMotive.value = ''
   await decisions.answer(decision.id, motive, motive)
 }
@@ -271,11 +260,11 @@ async function togglePlanCriterion(criterionId: string): Promise<void> {
 
 // Sem plano ou com a proposta esperando o usuário, o selo só repetiria o que o conteúdo do modal já mostra.
 const showStateBadge = computed(() => planState.value !== 'vazio' && planState.value !== 'proposto')
-const planText = computed(() => (planState.value === 'triagem' ? TRIAGE_PLAN_TEXT : undefined))
+const planText = computed(() => (planState.value === 'triagem' ? t('backlog.modal.triagePlanText') : undefined))
 
 function responsibleLabel(current: BacklogItem): string {
   if (!isUnassigned(current)) return roster.nameOf(current.who)
-  return triage.isWithoutLeader(current.id) ? NO_LEADER_TEXT : UNASSIGNED_TEXT
+  return triage.isWithoutLeader(current.id) ? t('backlog.modal.noLeaderText') : UNASSIGNED_TEXT
 }
 
 const openTasksCountByAgent = computed<Record<string, number>>(() => {
@@ -290,7 +279,7 @@ const openTasksCountByAgent = computed<Record<string, number>>(() => {
 })
 
 function openTasksLabel(count: number): string {
-  return `${count} ${count === 1 ? 'task aberta' : 'tasks abertas'}`
+  return t('backlog.modal.openTasksCount', { count }, count)
 }
 
 function onAssignOwner(agentId: Agent | null): void {
@@ -320,7 +309,7 @@ function onEffortChange(event: Event): void {
 
 function formatLastActivity(ms: number | null): string | undefined {
   if (ms === null) return undefined
-  return new Date(ms).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+  return new Date(ms).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
 }
 
 const details = computed(() => {
@@ -331,21 +320,21 @@ const details = computed(() => {
   const interactionsLabel =
     interactionCount > 0 || openQuestions > 0
       ? openQuestions > 0
-        ? `${interactionCount} (${openQuestions} ${openQuestions === 1 ? 'pergunta aberta' : 'perguntas abertas'})`
+        ? t('backlog.modal.detailInteractionsOpen', { total: interactionCount, open: openQuestions }, openQuestions)
         : `${interactionCount}`
       : undefined
   const lastActivityLabel = formatLastActivity(effectiveLastActivityAt(current))
   const rows: [string, string | undefined][] = [
-    ['Tipo', current.type === 'feature' ? 'Feature' : 'Tarefa'],
-    ['Aberto por', current.by],
-    ['Origem', ORIGIN_LABEL[current.origin]],
-    ['Feature', current.feature],
-    ['Prioridade', current.priority],
-    ['Estimativa', current.estimate],
-    ['Interações', interactionsLabel],
-    ['Última atividade', lastActivityLabel],
-    ['Custo', usage.value.turns > 0 ? (formatCostUsd(usage.value.costUsd) ?? undefined) : undefined],
-    ['Tempo', usage.value.workMs > 0 ? (formatThinkingDuration(usage.value.workMs) ?? undefined) : undefined],
+    [t('backlog.modal.detailType'), current.type === 'feature' ? t('backlog.modal.detailTypeFeature') : t('backlog.modal.detailTypeTask')],
+    [t('backlog.modal.detailOpenedBy'), current.by],
+    [t('backlog.modal.detailOrigin'), ORIGIN_LABEL[current.origin]],
+    [t('backlog.modal.detailFeature'), current.feature],
+    [t('backlog.modal.detailPriority'), current.priority],
+    [t('backlog.modal.detailEstimate'), current.estimate],
+    [t('backlog.modal.detailInteractions'), interactionsLabel],
+    [t('backlog.modal.detailLastActivity'), lastActivityLabel],
+    [t('backlog.modal.detailCost'), usage.value.turns > 0 ? (formatCostUsd(usage.value.costUsd) ?? undefined) : undefined],
+    [t('backlog.modal.detailTime'), usage.value.workMs > 0 ? (formatThinkingDuration(usage.value.workMs) ?? undefined) : undefined],
   ]
   return rows.filter((row): row is [string, string] => Boolean(row[1]))
 })
@@ -498,9 +487,9 @@ async function copyIdentifier(): Promise<void> {
   const identifier = current.publicId ?? current.id
   try {
     await navigator.clipboard.writeText(identifier)
-    feed.notify(`Identificador ${identifier} copiado.`)
+    feed.notify(t('backlog.modal.idCopied', { id: identifier }))
   } catch {
-    feed.notify(`Não foi possível copiar ${identifier}.`)
+    feed.notify(t('backlog.modal.idCopyFailed', { id: identifier }))
   }
 }
 
@@ -554,23 +543,23 @@ const confirmMeta = computed(() => {
   switch (pendingConfirm.value) {
     case 'archive':
       return {
-        title: ARCHIVE_LABEL,
-        message: ARCHIVE_MESSAGE,
-        confirmLabel: ARCHIVE_CONFIRM_LABEL,
+        title: t('backlog.modal.archiveLabel'),
+        message: t('backlog.modal.archiveMessage'),
+        confirmLabel: t('backlog.modal.archiveConfirm'),
         variant: 'primary' as const,
       }
     case 'delete':
       return {
-        title: DELETE_LABEL,
-        message: current?.plan ? DELETE_CASCADE_MESSAGE : DELETE_MESSAGE,
-        confirmLabel: current?.plan ? DELETE_CASCADE_CONFIRM_LABEL : DELETE_CONFIRM_LABEL,
+        title: t('backlog.modal.deleteLabel'),
+        message: current?.plan ? t('backlog.modal.deleteCascadeMessage') : t('backlog.modal.deleteMessage'),
+        confirmLabel: current?.plan ? t('backlog.modal.deleteCascadeConfirm') : t('backlog.modal.deleteConfirm'),
         variant: 'danger' as const,
       }
     case 'discard-plan':
       return {
-        title: DISCARD_PLAN_LABEL,
-        message: DISCARD_PLAN_MESSAGE,
-        confirmLabel: DISCARD_PLAN_LABEL,
+        title: t('backlog.modal.discardPlanLabel'),
+        message: t('backlog.modal.discardPlanMessage'),
+        confirmLabel: t('backlog.modal.discardPlanLabel'),
         variant: 'danger' as const,
       }
     default:
@@ -644,7 +633,7 @@ watch(
           <header class="flex flex-col gap-2">
             <div class="flex flex-wrap items-center gap-2 text-caption text-muted">
               <UiButton v-if="parentStack.length > 0" variant="quiet" size="sm" data-testid="modal-back-to-parent" @press="goBackToParent">
-                ← Voltar ao item
+                {{ t('backlog.modal.backToParent') }}
               </UiButton>
               <span class="font-mono font-semibold text-ink">{{ item.publicId ?? item.id }}</span>
               <span v-if="item.publicId && item.publicId !== item.id" class="font-mono text-tiny text-muted">({{ item.id }})</span>
@@ -656,7 +645,7 @@ watch(
                   :aria-expanded="statusMenuOpen"
                   aria-haspopup="menu"
                   data-testid="task-status-picker"
-                  :title="isActiveRun ? 'Em execução — use Parar execução para alterar a coluna' : 'Alterar status do card'"
+                  :title="isActiveRun ? t('backlog.modal.statusActiveRunTitle') : t('backlog.modal.statusChangeTitle')"
                   class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-line bg-surface-2 px-2 py-0.5 text-tiny font-medium text-ink transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-70"
                   @click="statusMenuOpen = !statusMenuOpen; moreMenuOpen = false"
                 >
@@ -678,7 +667,7 @@ watch(
                   >
                     <span class="size-2 shrink-0 rounded-full" :class="BADGE_DOT[COLUMN_CHIP[target]?.status ?? 'backlog']" aria-hidden="true" />
                     <span class="flex-1">{{ COLUMN_LABEL[target] }}</span>
-                    <span v-if="target === column" class="text-tiny font-semibold text-accent">Atual</span>
+                    <span v-if="target === column" class="text-tiny font-semibold text-accent">{{ t('backlog.modal.statusCurrent') }}</span>
                   </button>
                 </div>
               </div>
@@ -695,19 +684,19 @@ watch(
                 <button
                   type="button"
                   :class="HEADER_PILL_CLASSES"
-                  title="Perguntar ou comentar com o agente do card (/btw)"
+                  :title="t('backlog.modal.btwTitle')"
                   data-testid="task-quick-btw"
                   @click="btwOpen = !btwOpen"
                 >
                   <svg viewBox="0 0 16 16" class="size-3 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z" />
                   </svg>
-                  <span>Perguntar</span>
+                  <span>{{ t('backlog.modal.btwButton') }}</span>
                 </button>
                 <button
                   type="button"
                   :class="HEADER_PILL_CLASSES"
-                  title="Abrir grafo e contexto da task"
+                  :title="t('backlog.modal.graphTitle')"
                   data-testid="modal-open-task-graph"
                   @click="graphModalOpen = true"
                 >
@@ -717,13 +706,13 @@ watch(
                     <circle cx="8" cy="12" r="1.5" />
                     <path d="M4.8 4.8 7 10.7M11.2 4.8 9 10.7M5 4h6" />
                   </svg>
-                  <span>Grafo</span>
+                  <span>{{ t('backlog.modal.graphButton') }}</span>
                 </button>
                 <button
                   v-if="navigation.page !== 'backlog'"
                   type="button"
                   :class="HEADER_PILL_CLASSES"
-                  title="Abrir na tela de Tasks"
+                  :title="t('backlog.modal.tasksTitle')"
                   data-testid="modal-open-external-tasks"
                   @click="openInTasks()"
                 >
@@ -732,7 +721,7 @@ watch(
                     <path d="M9.5 2H14v4.5" />
                     <path d="M14 2L7.5 8.5" />
                   </svg>
-                  <span>Tasks</span>
+                  <span>{{ t('backlog.modal.tasksButton') }}</span>
                 </button>
 
                 <div ref="moreMenuRef" class="relative">
@@ -740,8 +729,8 @@ watch(
                     type="button"
                     :aria-expanded="moreMenuOpen"
                     aria-haspopup="menu"
-                    aria-label="Mais ações do card"
-                    title="Mais ações"
+                    :aria-label="t('backlog.modal.moreActionsAria')"
+                    :title="t('backlog.modal.moreActionsTitle')"
                     data-testid="task-more-actions"
                     :class="HEADER_PILL_CLASSES"
                     @click="moreMenuOpen = !moreMenuOpen; statusMenuOpen = false"
@@ -754,7 +743,7 @@ watch(
                   </button>
                   <div v-if="moreMenuOpen" role="menu" class="right-0 w-52" :class="POPOVER_CLASSES">
                     <button type="button" role="menuitem" data-testid="task-copy-id" :class="MENU_ITEM_CLASSES" @click="copyIdentifier()">
-                      Copiar identificador
+                      {{ t('backlog.modal.copyId') }}
                     </button>
                     <button type="button" role="menuitem" :class="MENU_ITEM_CLASSES" @click="openConversations()">
                       {{ CONVERSATIONS_LABEL }}
@@ -766,11 +755,11 @@ watch(
                       :class="MENU_ITEM_CLASSES"
                       @click="openConfirm('discard-plan')"
                     >
-                      {{ DISCARD_PLAN_LABEL }}
+                      {{ t('backlog.modal.discardPlanLabel') }}
                     </button>
                     <div class="my-1 border-t border-line" />
                     <button type="button" role="menuitem" :class="MENU_ITEM_CLASSES" @click="openConfirm('archive')">
-                      {{ ARCHIVE_LABEL }}
+                      {{ t('backlog.modal.archiveLabel') }}
                     </button>
                     <button
                       type="button"
@@ -779,7 +768,7 @@ watch(
                       :class="MENU_ITEM_CLASSES"
                       @click="openConfirm('delete')"
                     >
-                      {{ DELETE_LABEL }}
+                      {{ t('backlog.modal.deleteLabel') }}
                     </button>
                   </div>
                 </div>
@@ -798,16 +787,16 @@ watch(
                 v-model="btwDraft"
                 type="text"
                 class="min-w-0 flex-1 rounded-sm border border-line bg-surface px-2.5 py-1 text-caption text-ink outline-none focus:border-ink"
-                :placeholder="`Pergunte ou comente sobre ${item.publicId ?? item.id} para ${isUnassigned(item) ? 'Ember' : agentName(item.who)}…`"
+                :placeholder="t('backlog.modal.btwPlaceholder', { code: item.publicId ?? item.id, agent: isUnassigned(item) ? 'Ember' : agentName(item.who) })"
                 autofocus
               />
               <UiButton type="submit" variant="primary" size="sm" :disabled="btwDraft.trim() === ''">
-                Enviar
+                {{ t('backlog.modal.send') }}
               </UiButton>
             </form>
           </header>
 
-          <section class="flex flex-wrap items-center gap-1.5" aria-label="Etiquetas">
+          <section class="flex flex-wrap items-center gap-1.5" :aria-label="t('backlog.modal.tagsAria')">
             <UiMarker
               v-for="tag in item.tags"
               :key="tag"
@@ -815,9 +804,9 @@ watch(
               class="inline-flex items-center gap-1 text-meta whitespace-nowrap"
             >
               {{ tagLabel(tag) }}
-              <button type="button" :aria-label="`Remover ${tagLabel(tag)}`" @click="removeTag(tag)">×</button>
+              <button type="button" :aria-label="t('backlog.modal.removeTagAria', { tag: tagLabel(tag) })" @click="removeTag(tag)">×</button>
             </UiMarker>
-            <UiChip kind="add" label="+ etiqueta" @press="addingTag = !addingTag" />
+            <UiChip kind="add" :label="t('backlog.modal.addTagChip')" @press="addingTag = !addingTag" />
           </section>
           <div v-if="addingTag" class="flex flex-wrap items-center gap-1.5">
             <UiChip
@@ -830,8 +819,8 @@ watch(
             <input
               v-model="newTag"
               :maxlength="TAG_MAX_LENGTH"
-              aria-label="Nova etiqueta"
-              placeholder="Nova etiqueta"
+              :aria-label="t('backlog.modal.newTagLabel')"
+              :placeholder="t('backlog.modal.newTagLabel')"
               class="h-7 rounded-sm border border-line bg-surface px-2.5 text-label text-ink placeholder:text-faint"
               @keydown.enter.prevent="submitNewTag"
             />
@@ -841,7 +830,7 @@ watch(
         <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] overflow-y-auto max-md:grid-cols-[minmax(0,1fr)]">
           <div class="flex min-w-0 flex-col gap-5 border-r border-line px-6 py-5 max-md:border-r-0">
             <section v-if="item.description">
-              <h3 class="mb-1 text-label font-semibold text-ink">Descrição</h3>
+              <h3 class="mb-1 text-label font-semibold text-ink">{{ t('backlog.modal.descriptionHeading') }}</h3>
               <MarkdownText v-if="descriptionContent.text" :text="descriptionContent.text" />
               <AttachmentPreviewList
                 v-if="descriptionContent.attachments.length > 0"
@@ -888,7 +877,7 @@ watch(
 
             <AcceptanceCriteria
               v-if="planArtifact?.criteria.length"
-              title="Critérios do plano"
+              :title="t('backlog.plan.planCriteriaTitle')"
               :criteria="planArtifact.criteria"
               data-testid="plan-criteria-in-card"
               @toggle="togglePlanCriterion"
@@ -906,22 +895,22 @@ watch(
               data-testid="card-review-result"
             >
               <div class="flex items-center justify-between gap-2">
-                <h3 class="text-label font-semibold text-ink">Resultado da revisão</h3>
+                <h3 class="text-label font-semibold text-ink">{{ t('backlog.modal.reviewResultHeading') }}</h3>
                 <span class="text-tiny text-muted">{{ pendingReviewDecision.title }}</span>
               </div>
               <MarkdownText v-if="pendingReviewDecision.detail" :text="pendingReviewDecision.detail" tasks class="text-caption text-ink" />
               <div class="flex flex-wrap items-center gap-2 pt-1">
                 <UiButton variant="approve" size="sm" data-testid="card-review-approve" @press="void approvePendingReview()">
-                  Aprovar
+                  {{ t('decisions.approve') }}
                 </UiButton>
                 <UiButton variant="quiet" size="sm" data-testid="card-review-return" @press="void returnPendingReview()">
-                  Devolver
+                  {{ t('backlog.modal.returnAction') }}
                 </UiButton>
               </div>
             </section>
 
             <section v-if="item.activity?.length">
-              <h3 class="mb-1 text-label font-semibold text-ink">Atividade</h3>
+              <h3 class="mb-1 text-label font-semibold text-ink">{{ t('backlog.modal.activityHeading') }}</h3>
               <ul class="flex flex-col gap-1 text-caption text-muted">
                 <li v-for="entry in item.activity" :key="entry.id">
                   <time :title="entry.at">{{ activityTime(entry.at) }}</time> · {{ entry.text }}
@@ -932,9 +921,9 @@ watch(
 
           <aside class="flex min-w-0 flex-col gap-4 bg-bg px-5.5 py-5">
             <section>
-              <h3 class="mb-1.5 text-label font-semibold text-ink">Detalhes</h3>
+              <h3 class="mb-1.5 text-label font-semibold text-ink">{{ t('backlog.modal.detailsHeading') }}</h3>
               <dl class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5 text-caption">
-                <dt class="text-muted">Responsável</dt>
+                <dt class="text-muted">{{ t('backlog.modal.responsibleLabel') }}</dt>
                 <dd class="min-w-0">
                   <AgentPicker
                     :model-value="isUnassigned(item) ? null : item.who"
@@ -946,39 +935,39 @@ watch(
                     floating="fixed"
                     trigger-variant="compact"
                     trigger-class="w-full"
-                    label="Alterar responsável do card"
+                    :label="t('backlog.modal.changeOwnerLabel')"
                     test-id="task-owner-picker"
                     @select="onAssignOwner"
                   />
                 </dd>
-                <dt class="text-muted">Sprint</dt>
+                <dt class="text-muted">{{ t('backlog.modal.sprintLabel') }}</dt>
                 <dd class="min-w-0">
                   <select
                     :value="item.sprintId ?? ''"
                     :disabled="backlog.sprints.length === 0 && !item.sprintId"
-                    aria-label="Selecionar sprint do card"
+                    :aria-label="t('backlog.modal.selectSprintAria')"
                     data-testid="task-sprint-picker"
                     class="h-7 w-full cursor-pointer rounded-sm border border-line bg-surface px-2 text-caption text-ink focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                     @change="onSprintChange"
                   >
-                    <option value="">Sem sprint</option>
+                    <option value="">{{ t('backlog.sprintNone') }}</option>
                     <option v-for="sprint in backlog.sprints" :key="sprint.id" :value="sprint.id">
                       {{ sprint.name }}
                     </option>
                   </select>
                 </dd>
-                <dt class="text-muted">Esforço</dt>
+                <dt class="text-muted">{{ t('backlog.modal.effortLabel') }}</dt>
                 <dd class="min-w-0">
                   <select
                     :value="item.effort ?? ''"
-                    aria-label="Selecionar esforço Fibonacci do card"
+                    :aria-label="t('backlog.modal.selectEffortAria')"
                     data-testid="task-effort-picker"
                     class="h-7 w-full cursor-pointer rounded-sm border border-line bg-surface px-2 text-caption text-ink focus:border-ink focus:outline-none"
                     @change="onEffortChange"
                   >
-                    <option value="">Não definido</option>
+                    <option value="">{{ t('backlog.modal.effortUndefined') }}</option>
                     <option v-for="opt in FIBONACCI_EFFORT_META" :key="opt.level" :value="opt.level">
-                      Fib {{ opt.level }} · {{ opt.label }} ({{ opt.humanLabel }} humano)
+                      {{ t('backlog.modal.effortOption', { level: opt.level, label: opt.label, human: opt.humanLabel }) }}
                     </option>
                   </select>
                 </dd>
@@ -996,7 +985,7 @@ watch(
               :breakdown="breakdown"
             />
             <section v-else class="flex flex-col gap-1">
-              <h3 class="text-label font-semibold text-ink">Plano</h3>
+              <h3 class="text-label font-semibold text-ink">{{ t('backlog.modal.planHeading') }}</h3>
               <p v-if="planText" class="whitespace-pre-wrap text-control text-ink">{{ planText }}</p>
               <p class="text-caption text-muted">{{ PLAN_HINT[planState] }}</p>
               <PlanPanel :item="item" simplified />
@@ -1015,19 +1004,19 @@ watch(
         <footer class="flex flex-wrap items-center gap-3 border-t border-line px-6 py-3.5">
           <div class="flex min-w-0 items-center gap-3">
             <UiButton variant="quiet" size="sm" @press="openThread">
-              {{ OPEN_THREAD_LABEL }}
+              {{ t('backlog.modal.openThread') }}
             </UiButton>
             <span v-if="isActiveRun" class="inline-flex items-center gap-1.5 text-caption text-ink">
               <span class="size-2 animate-pulse rounded-full bg-accent" aria-hidden="true" />
-              Em execução…
+              {{ t('backlog.modal.runningStatus') }}
             </span>
             <span v-else-if="isPlanBusy" class="inline-flex items-center gap-1.5 text-caption text-ink">
               <span class="size-2 animate-pulse rounded-full bg-accent" aria-hidden="true" />
-              {{ planState === 'triagem' ? 'Triagem em andamento…' : 'Escrevendo plano…' }}
+              {{ planState === 'triagem' ? t('backlog.modal.triageStatus') : t('backlog.modal.writingPlanStatus') }}
             </span>
             <span v-else-if="column === 'In review'" class="inline-flex items-center gap-1.5 text-caption text-muted">
               <span class="size-2 rounded-full bg-warn" aria-hidden="true" />
-              Aguardando sua revisão
+              {{ t('backlog.modal.inReviewStatus') }}
             </span>
           </div>
 
@@ -1040,7 +1029,7 @@ watch(
                 data-testid="stop-item"
                 @press="stopActiveWork"
               >
-                {{ stopping ? 'Parando…' : 'Parar execução' }}
+                {{ stopping ? t('backlog.modal.stopping') : t('backlog.modal.stopRun') }}
               </UiButton>
             </template>
 
@@ -1052,7 +1041,7 @@ watch(
                 data-testid="cancel-plan"
                 @press="stopActiveWork"
               >
-                {{ planState === 'triagem' ? 'Parar triagem' : 'Cancelar plano' }}
+                {{ planState === 'triagem' ? t('backlog.modal.stopTriage') : t('backlog.modal.cancelPlan') }}
               </UiButton>
             </template>
 
@@ -1063,7 +1052,7 @@ watch(
                 data-testid="return-to-ready"
                 @press="moveTo(READY_COLUMN)"
               >
-                Devolver
+                {{ t('backlog.modal.returnAction') }}
               </UiButton>
               <UiButton
                 variant="approve"
@@ -1071,7 +1060,7 @@ watch(
                 data-testid="complete-item"
                 @press="moveTo(DONE_COLUMN_NAME)"
               >
-                Concluir
+                {{ t('backlog.modal.completeAction') }}
               </UiButton>
             </template>
 
@@ -1104,7 +1093,7 @@ watch(
                 size="lg"
                 @press="openConfirm('discard-plan')"
               >
-                Descartar proposta
+                {{ t('backlog.modal.discardProposal') }}
               </UiButton>
               <AgentPicker
                 v-if="planState === 'vinculado' && column === READY_COLUMN && delegateTargets.length > 0"
@@ -1128,10 +1117,10 @@ watch(
                 size="lg"
                 data-testid="run-item"
                 :disabled="!runItem.canRun(item.id)"
-                :title="hasPendingDecision ? 'Há uma decisão pendente; clique para seguir mesmo assim' : undefined"
+                :title="hasPendingDecision ? t('backlog.modal.pendingDecisionTitle') : undefined"
                 @press="onMainAction"
               >
-                {{ hasPendingDecision ? 'Seguir mesmo assim' : planState === 'proposto' ? 'Aprovar e iniciar' : MAIN_ACTION_LABEL }}
+                {{ hasPendingDecision ? t('backlog.modal.continueAnyway') : planState === 'proposto' ? t('backlog.modal.approveAndStart') : MAIN_ACTION_LABEL }}
               </UiButton>
             </template>
           </div>
@@ -1163,7 +1152,7 @@ watch(
             <p class="text-caption text-muted">{{ confirmMeta.message }}</p>
             <div class="flex justify-end gap-2">
               <UiButton ref="confirmCancelBtn" variant="quiet" size="lg" @press="closeConfirm()">
-                Cancelar
+                {{ t('common.cancel') }}
               </UiButton>
               <UiButton :variant="confirmMeta.variant" size="lg" @press="acceptConfirm()">
                 {{ confirmMeta.confirmLabel }}
@@ -1178,7 +1167,7 @@ watch(
       v-if="graphModalOpen"
       :open="graphModalOpen"
       :project-id="projects.selected?.id"
-      :title="`Grafo da task — ${item.publicId ?? item.id}`"
+      :title="t('backlog.modal.graphModalTitle', { code: item.publicId ?? item.id })"
       :query="item.id"
       :context-text="taskGraphContext"
       :card-id="item.id"

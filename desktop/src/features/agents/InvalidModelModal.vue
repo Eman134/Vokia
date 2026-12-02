@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { invoke } from '@tauri-apps/api/core'
 import { useNavigation } from '../../shell/useNavigation'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
@@ -17,6 +18,7 @@ const emit = defineEmits<{
   applied: [model: string]
 }>()
 
+const { t } = useI18n()
 const navigation = useNavigation()
 const roster = useRoster()
 const targetAgent = ref('')
@@ -134,10 +136,10 @@ async function applyModel(): Promise<void> {
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <h3 class="text-base font-semibold text-ink">
-            {{ $t('invalidModel.modalTitle', 'Selecionar novo modelo válido') }}
+            {{ t('invalidModel.modalTitle') }}
           </h3>
           <p class="mt-1 text-xs text-muted">
-            {{ $t('invalidModel.modalDesc', 'Escolha o agente alvo e um modelo disponível nos provedores para continuar.') }}
+            {{ t('invalidModel.modalDesc') }}
           </p>
         </div>
         <UiCloseButton @press="emit('close')" />
@@ -145,7 +147,7 @@ async function applyModel(): Promise<void> {
 
       <div class="mt-4 flex flex-col gap-3">
         <label class="flex flex-col gap-1">
-          <span class="text-xs font-medium text-muted">{{ $t('invalidModel.targetAgent', 'Agente alvo') }}</span>
+          <span class="text-xs font-medium text-muted">{{ t('invalidModel.targetAgent') }}</span>
           <select
             v-model="targetAgent"
             class="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink outline-none"
@@ -158,14 +160,14 @@ async function applyModel(): Promise<void> {
 
         <label class="flex flex-col gap-1">
           <span class="text-xs font-medium text-muted">
-            {{ $t('invalidModel.modelLabel', 'Modelo') }} {{ loadingModels ? `(${$t('invalidModel.loadingProviders', 'carregando provedores...')})` : '' }}
+            {{ t('invalidModel.modelLabel') }} {{ loadingModels ? `(${t('invalidModel.loadingProviders')})` : '' }}
           </span>
           <select
             v-model="selectedModel"
             class="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink outline-none"
           >
             <option value="" disabled>
-              {{ $t('invalidModel.selectPlaceholder', 'Selecione um modelo...') }}
+              {{ t('invalidModel.selectPlaceholder') }}
             </option>
             <option v-for="m in modelChoices" :key="m.value" :value="m.value">
               {{ m.label }}
@@ -182,7 +184,7 @@ async function applyModel(): Promise<void> {
           class="cursor-pointer rounded-md border border-line px-3 py-1.5 text-xs text-ink hover:bg-surface-2"
           @click="emit('close')"
         >
-          {{ $t('common.cancel', 'Cancelar') }}
+          {{ t('common.cancel') }}
         </button>
         <button
           type="button"
@@ -190,7 +192,7 @@ async function applyModel(): Promise<void> {
           class="cursor-pointer rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
           @click="applyModel"
         >
-          {{ saving ? '...' : $t('invalidModel.applyAndContinue', 'Aplicar e continuar') }}
+          {{ saving ? '...' : t('invalidModel.applyAndContinue') }}
         </button>
       </div>
     </div>

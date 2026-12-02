@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import type { AppPage } from '../../shell/railNav'
 import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME, TRIAGE_CHANNEL_NAME } from '../channels/channelRouting'
 import type { Channel } from '../channels/channelsApi'
@@ -6,9 +7,13 @@ import type { Agent } from './events'
 import type { ConversationScreen } from './timeline'
 
 export const CONVERSATIONS_PAGE: AppPage = 'conversas'
-export const GENERAL_SCREEN_PLACEHOLDER = 'Mensagem para o time · #geral'
+export function generalScreenPlaceholder(): string {
+  return t('team.screen.generalPlaceholder')
+}
 // #triagem só agrupa as threads em triagem: o que se escreve nela vai para #geral, como em qualquer conversa sem card.
-export const TRIAGE_SCREEN_PLACEHOLDER = `Mensagem para o time · #${TRIAGE_CHANNEL_NAME} responde em #${GENERAL_CHANNEL_NAME}`
+export function triageScreenPlaceholder(): string {
+  return t('team.screen.triagePlaceholder', { triage: TRIAGE_CHANNEL_NAME, general: GENERAL_CHANNEL_NAME })
+}
 
 // A tela aberta fica velha fora de Conversas; por isso o destino e o texto só valem nela.
 export function screenAgent(page: AppPage | null, screen: ConversationScreen): Agent | null {
@@ -94,25 +99,27 @@ export function screenPlaceholder(
   if (screen.kind === 'thread') {
     if (screen.agent) {
       return threadTitle
-        ? `Mensagem para ${nameOf(screen.agent)} em ${threadTitle}`
-        : `Mensagem para ${nameOf(screen.agent)} na thread`
+        ? t('team.screen.threadAgentTitle', { agent: nameOf(screen.agent), title: threadTitle })
+        : t('team.screen.threadAgent', { agent: nameOf(screen.agent) })
     }
-    return threadTitle ? `Mensagem na thread de ${threadTitle}` : 'Mensagem na thread'
+    return threadTitle ? t('team.screen.threadTitle', { title: threadTitle }) : t('team.screen.thread')
   }
-  if (screen.kind === 'logs') return 'Canal #logs (somente leitura)'
-  if (screen.kind === 'agent') return `Mensagem para ${nameOf(screen.agent)}`
-  if (screen.kind === 'copy') return `Mensagem para ${nameOf(screen.baseAgent)} ${screen.number}`
+  if (screen.kind === 'logs') return t('team.screen.logsReadOnly')
+  if (screen.kind === 'agent') return t('team.screen.agent', { agent: nameOf(screen.agent) })
+  if (screen.kind === 'copy') return t('team.screen.copy', { agent: nameOf(screen.baseAgent), number: screen.number })
   const channel = screenChannel(page, screen, channels)
   if (channel !== null) {
     const to = channelRecipient(channel, rosterOrder)
-    return to === null ? `Mensagem para #${channel.name}` : `Mensagem para #${channel.name} · vai para ${nameOf(to)}`
+    return to === null
+      ? t('team.screen.channel', { channel: channel.name })
+      : t('team.screen.channelTo', { channel: channel.name, agent: nameOf(to) })
   }
   if (screen.kind === 'triage') {
     if (triageTarget) {
-      const targetName = triageTarget.agent ? nameOf(triageTarget.agent) : 'líder da triagem'
-      return `Conversar com ${targetName} sobre ${triageTarget.label ?? triageTarget.itemId}`
+      const targetName = triageTarget.agent ? nameOf(triageTarget.agent) : t('team.screen.triageLeader')
+      return t('team.screen.triageWith', { agent: targetName, target: triageTarget.label ?? triageTarget.itemId })
     }
-    return TRIAGE_SCREEN_PLACEHOLDER
+    return triageScreenPlaceholder()
   }
-  return screen.kind === 'channel' && screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_SCREEN_PLACEHOLDER : undefined
+  return screen.kind === 'channel' && screen.channel === GENERAL_CHANNEL_NAME ? generalScreenPlaceholder() : undefined
 }

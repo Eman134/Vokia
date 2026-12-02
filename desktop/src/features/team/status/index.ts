@@ -1,3 +1,4 @@
+import { t } from '../../../i18n'
 import type { AgentProfile } from '../teamApi'
 import { errorSummary } from '../errorSummary'
 import { doneRule } from './doneRule'
@@ -21,19 +22,39 @@ export const STATUS_RULES: readonly StatusRule[] = [
 export const STATUS_PRIORITY: readonly TeamStatus[] = STATUS_RULES.map((rule) => rule.status)
 export const DONE_HOLD_MS = 15000
 
-const ERROR_PLACEHOLDER = 'Explique o que esperava'
-
 export const STATUS_COPY: Record<Exclude<TeamStatus, 'working' | 'needs-you' | 'error'>, StatusCopy> = {
   paused: {
-    status: 'Time pausado',
-    detail: 'retome pela barra',
-    placeholder: 'Peça algo ao projeto ou mencione @alguém',
+    get status() {
+      return t('team.status.paused.status')
+    },
+    get detail() {
+      return t('team.status.paused.detail')
+    },
+    get placeholder() {
+      return t('team.status.paused.placeholder')
+    },
   },
-  done: { status: 'Pedido concluído', detail: 'tudo certo', placeholder: 'Peça a próxima feature' },
+  done: {
+    get status() {
+      return t('team.status.done.status')
+    },
+    get detail() {
+      return t('team.status.done.detail')
+    },
+    get placeholder() {
+      return t('team.status.done.placeholder')
+    },
+  },
   rest: {
-    status: 'Tudo em dia',
-    detail: 'nada rodando',
-    placeholder: 'Peça algo ao projeto ou mencione @alguém',
+    get status() {
+      return t('team.status.rest.status')
+    },
+    get detail() {
+      return t('team.status.rest.detail')
+    },
+    get placeholder() {
+      return t('team.status.rest.placeholder')
+    },
   },
 }
 
@@ -52,30 +73,30 @@ export function resolveTeamStatus(input: TeamStatusInput): TeamStatus {
 
 // O erro real vai no título do status; sem mensagem o título fica vazio, sem texto fixo.
 export function errorCopy(message: string): StatusCopy {
-  return { status: errorSummary(message).title, detail: '', placeholder: ERROR_PLACEHOLDER }
+  return { status: errorSummary(message).title, detail: '', placeholder: t('team.status.errorPlaceholder') }
 }
 
 // O contador de decisões já mostra quantas esperam; repetir aqui só polui a barra.
 export function needsYouCopy(): StatusCopy {
   return {
-    status: 'Precisa de você',
+    status: t('team.status.needsYou.status'),
     detail: '',
-    placeholder: 'Responda ou mencione @alguém',
+    placeholder: t('team.status.needsYou.placeholder'),
   }
 }
 
 export function workingCopy(agents: readonly AgentProfile[], stepLabel?: string): StatusCopy {
   if (agents.length > 1) {
     return {
-      status: stepLabel || 'Executando tarefas',
+      status: stepLabel || t('team.status.working.runningTasks'),
       detail: stepLabel ?? '',
-      placeholder: 'Peça algo e escolha o projeto',
+      placeholder: t('team.composer.placeholderProjects'),
     }
   }
   const [agent] = agents
   return {
-    status: stepLabel ? agent.name : `${agent.name} trabalhando`,
-    detail: stepLabel ?? 'um agente',
-    placeholder: `Mensagem para @${agent.name}`,
+    status: stepLabel ? agent.name : t('team.status.working.agentWorking', { name: agent.name }),
+    detail: stepLabel ?? t('team.status.working.oneAgent'),
+    placeholder: t('team.status.working.messageTo', { name: agent.name }),
   }
 }

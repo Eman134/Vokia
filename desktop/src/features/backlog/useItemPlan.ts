@@ -1,5 +1,6 @@
 import { nextTick, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { i18n, t } from '../../i18n'
 import type { Agent } from '../team/events'
 import { useRequests, type RunResult } from '../team/useRequests'
 import { useProjects } from '../projects/useProjects'
@@ -43,19 +44,19 @@ export const PLAN_TAB_BY_ACTION: Record<Exclude<TaskCardAction, 'iniciar'>, Plan
 export const DEFAULT_DEPTH: PlanDepth = 'completo'
 export const DEFAULT_DETAIL_LEVEL: PlanDetailLevel = 'medio'
 export const PLAN_STEPS = [
-  'Ler o item e o backlog',
-  'Ler memória e o grafo do código',
-  'Quebrar em lotes e tarefas',
-  'Estimar e escolher quem faz',
+  t('backlog.plan.step1'),
+  t('backlog.plan.step2'),
+  t('backlog.plan.step3'),
+  t('backlog.plan.step4'),
 ] as const
-const PLAN_STARTED_TITLE = 'Plano iniciado'
-export const NO_PLAN_TEXT = 'Este item ainda não tem plano. O plano é opcional: você pode iniciar a task direto.'
+const PLAN_STARTED_TITLE = t('backlog.plan.startedTitle')
+export const NO_PLAN_TEXT = t('backlog.plan.noPlanText')
 
 export const REVIEWED_PLAN_META = 'proposta aceita'
-const PLAN_LINE_PROPOSED = 'proposta'
-export const PLAN_LINE_GENERATING = 'escrevendo o plano…'
-const NO_REPLY_ERROR = 'O agente terminou sem mandar um plano.'
-const NO_PROJECT_ERROR = 'Nenhum projeto está selecionado.'
+const PLAN_LINE_PROPOSED = t('backlog.plan.lineProposed')
+export const PLAN_LINE_GENERATING = t('backlog.plan.lineGenerating')
+const NO_REPLY_ERROR = t('backlog.plan.noReplyError')
+const NO_PROJECT_ERROR = t('backlog.plan.noProjectError')
 
 export interface LinkedPlan {
   id: string
@@ -120,7 +121,7 @@ export const useItemPlan = defineStore('itemPlan', () => {
     if (state === 'proposto' && saved?.agent) return [agentName(saved.agent), PLAN_LINE_PROPOSED].join(PLAN_LINE_SEPARATOR)
     if (state === 'gerando' && saved?.agent) {
       const open = item.questions?.filter((question) => question.id.startsWith(DECISION_QUESTION_PREFIX) && question.selected === undefined).length ?? 0
-      const text = open > 0 ? `${open} ${open === 1 ? 'pergunta' : 'perguntas'} para você` : PLAN_LINE_GENERATING
+      const text = open > 0 ? i18n.global.t('backlog.plan.questionsForYou', { count: open }, open) : PLAN_LINE_GENERATING
       return [agentName(saved.agent), text].join(PLAN_LINE_SEPARATOR)
     }
     return item.plan
@@ -228,7 +229,7 @@ export const useItemPlan = defineStore('itemPlan', () => {
     backlog.setPlanNote(itemId, note)
     void triage.requestTriage(item)
     if (await dispatch(item, agent, buildPlanPrompt(item, depth, detailLevel))) {
-      balloons.alert(PLAN_STARTED_TITLE, `${agentName(agent)} está escrevendo o plano de ${item.title}.`)
+      balloons.alert(PLAN_STARTED_TITLE, t('backlog.plan.startedBody', { agent: agentName(agent), title: item.title }))
     }
   }
 

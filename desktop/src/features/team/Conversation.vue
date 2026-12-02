@@ -499,7 +499,7 @@ watch(
     >
       <span class="size-2 shrink-0 animate-pulse rounded-full bg-accent" aria-hidden="true" />
       <span class="min-w-0 flex-1 truncate">
-        Mapeando grafo de memória de <strong>{{ graphScan.scanningProjectName }}</strong> — varredura somente leitura em andamento...
+        {{ t('team.graphScan.scanningPrefix') }}<strong>{{ graphScan.scanningProjectName }}</strong>{{ t('team.graphScan.scanningSuffix') }}
       </span>
     </div>
     <div
@@ -510,14 +510,14 @@ watch(
     >
       <span class="min-w-0 flex-1 truncate">{{ graphScan.lastResult.text }}</span>
       <div class="flex shrink-0 items-center gap-1.5">
-        <UiButton variant="quiet" size="sm" @press="navigation.goTo('memoria')">Ver memória</UiButton>
-        <UiButton variant="quiet" size="sm" @press="graphScan.clearFeedback()">Fechar</UiButton>
+        <UiButton variant="quiet" size="sm" @press="navigation.goTo('memoria')">{{ t('team.graphScan.viewMemory') }}</UiButton>
+        <UiButton variant="quiet" size="sm" @press="graphScan.clearFeedback()">{{ t('common.close') }}</UiButton>
       </div>
     </div>
     <div
       v-if="!filaAberta && activeAgentId && activeAgentChildren.length > 0 && activeAgentPresence"
       class="z-20 flex shrink-0 flex-col gap-1 border-b border-line bg-surface px-4 py-2"
-      aria-label="Árvore de processos e subagentes em execução"
+      :aria-label="t('team.childrenTree.aria')"
       data-testid="agent-children-tree"
     >
       <div class="flex items-center gap-2 text-tiny font-medium text-ink">
@@ -525,7 +525,7 @@ watch(
         <span>{{ screenLabel }}</span>
         <span class="text-muted">· {{ activeAgentPresence.label }}</span>
         <span class="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-muted">
-          {{ activeAgentChildren.length }} em segundo plano
+          {{ t('team.childrenTree.backgroundCount', { count: activeAgentChildren.length }) }}
         </span>
       </div>
       <ul class="flex flex-col gap-0.5 pl-1">

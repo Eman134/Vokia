@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import {
   checkConnection,
   listenConnectionChanges,
@@ -88,7 +89,7 @@ export const useConnection = defineStore('connection', () => {
       pollTimer = setInterval(() => void refreshConnection(), CONNECTIVITY_POLL_INTERVAL_MS)
       ready.value = true
     } catch (error) {
-      startupError.value = `Não foi possível iniciar o Vokia: ${String(error)}`
+      startupError.value = t('team.connection.startupError', { error: String(error) })
     }
   }
 

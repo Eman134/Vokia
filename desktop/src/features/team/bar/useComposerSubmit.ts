@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { t } from '../../../i18n'
 import { DEFAULT_RECIPIENT } from '../agents'
 import { mentionSpans } from '../composerMentions'
 import { expandCommand, parseLocalCommand } from '../slashCommands'
@@ -64,7 +65,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     const localCommand = parseLocalCommand(text)
     if (localCommand?.action === 'btw') {
       if (!localCommand.arg) {
-        feed.notify('Escreva sua pergunta após /btw.')
+        feed.notify(t('team.commands.btwMissingArg'))
         return
       }
       const mention = mentionSpans(draft.value, confirmed.value)[0]?.agent ?? null
@@ -96,7 +97,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     if (localCommand?.action === 'triar' || localCommand?.action === 'iniciar') {
       const projectId = projects.selected?.id
       if (projectId === undefined) {
-        feed.notify('Selecione um projeto antes de executar este comando.')
+        feed.notify(t('team.commands.selectProjectFirst'))
         return
       }
       const backlog = useBacklog()
@@ -114,33 +115,37 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
       draft.value = ''
       confirmed.value = new Set()
       if (!item) {
-        feed.notify(`Nenhum item em ${targetColumn} encontrado${localCommand.arg ? ` para "${localCommand.arg}"` : ''}.`)
+        feed.notify(
+          localCommand.arg
+            ? t('team.commands.noItemFoundFor', { column: targetColumn, query: localCommand.arg })
+            : t('team.commands.noItemFound', { column: targetColumn }),
+        )
         return
       }
       if (localCommand.action === 'triar') {
         if (!isUnassigned(item)) {
           backlog.open(item.id)
-          feed.notify(`${item.id} já possui responsável; ficha aberta.`)
+          feed.notify(t('team.commands.alreadyAssigned', { id: item.id }))
           return
         }
         await useTriage().requestTriage(item)
-        feed.notify(`Triagem iniciada para ${item.id} (${item.title}).`)
+        feed.notify(t('team.composer.triageStarted', { id: item.id, title: item.title }))
       } else {
         const runItem = useRunItem()
         if (!runItem.canRun(item.id)) {
           backlog.open(item.id)
-          feed.notify(`${item.id} não pode ser iniciado agora; ficha aberta.`)
+          feed.notify(t('team.commands.cannotStartNow', { id: item.id }))
           return
         }
         await runItem.run(item.id)
-        feed.notify(`Execução iniciada para ${item.id} (${item.title}).`)
+        feed.notify(t('team.composer.runStarted', { id: item.id, title: item.title }))
       }
       return
     }
     if (localCommand?.action === 'pausar') {
       const projectId = projects.selected?.id
       if (projectId === undefined) {
-        feed.notify('Selecione um projeto para pausar ou retomar agentes.')
+        feed.notify(t('team.commands.selectProjectPause'))
         return
       }
       const control = useAgentControl()
@@ -153,12 +158,12 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
           mention ??
           roster.agents.find((a) => a.id.toLowerCase() === arg || a.name.toLowerCase() === arg)?.id
         if (!target) {
-          feed.notify(`Agente "${localCommand.arg}" não encontrado.`)
+          feed.notify(t('team.commands.agentNotFound', { name: localCommand.arg }))
           return
         }
         const pausing = !control.isPaused(target, projectId)
         await (pausing ? control.pause(target) : control.resume(target))
-        feed.notify(`${agentName(target)} ${pausing ? 'pausado' : 'retomado'}.`)
+        feed.notify(t(pausing ? 'team.commands.agentPaused' : 'team.commands.agentResumed', { name: agentName(target) }))
       } else {
         const anyActive = roster.agents.some((a) => !control.isPaused(a.id, projectId))
         for (const a of roster.agents) {
@@ -168,25 +173,25 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
             await control.resume(a.id)
           }
         }
-        feed.notify(anyActive ? 'Time pausado neste projeto.' : 'Time retomado neste projeto.')
+        feed.notify(t(anyActive ? 'team.commands.teamPaused' : 'team.commands.teamResumed'))
       }
       return
     }
     if (localCommand?.action === 'lembrar') {
       const projectId = projects.selected?.id
       if (projectId === undefined) {
-        feed.notify('Selecione um projeto para salvar uma memória.')
+        feed.notify(t('team.commands.selectProjectMemory'))
         return
       }
       if (!localCommand.arg) {
-        feed.notify('Escreva o fato a guardar após /lembrar.')
+        feed.notify(t('team.commands.rememberMissingArg'))
         return
       }
       draft.value = ''
       confirmed.value = new Set()
       try {
         const saved = await saveProjectMemory(projectId, localCommand.arg)
-        feed.notify(`Memória salva: "${saved.fact}"`)
+        feed.notify(t('team.commands.memorySaved', { fact: saved.fact }))
       } catch (error) {
         feed.feed.push({ type: 'error', message: String(error) })
       }

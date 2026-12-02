@@ -54,15 +54,15 @@ export const BADGE_DOT: Record<BadgeStatus, string> = {
 export function autoClosedLabel(): string {
   return t('backlog.autoClosed')
 }
-export const AUTO_CLOSED_LABEL = 'concluída automaticamente'
+export const AUTO_CLOSED_LABEL = t('backlog.autoClosed')
 export function reopenLabel(): string {
   return t('backlog.reopen')
 }
-export const REOPEN_LABEL = 'Reabrir'
+export const REOPEN_LABEL = t('backlog.reopen')
 export function reopenMotivePlaceholder(): string {
   return t('backlog.reopenMotivePlaceholder')
 }
-export const REOPEN_MOTIVE_PLACEHOLDER = 'Por que reabrir?'
+export const REOPEN_MOTIVE_PLACEHOLDER = t('backlog.reopenMotivePlaceholder')
 export const DONE_COLUMN_NAME = 'Done'
 export const CLOSED_BY_AUTOMATIC = 'automatico'
 

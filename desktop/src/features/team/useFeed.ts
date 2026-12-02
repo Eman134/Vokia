@@ -1,6 +1,7 @@
 import { useExecutionMode } from '../permissions/useExecutionMode'
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import {
   type Agent,
   type AgentState,
@@ -184,7 +185,7 @@ export const useFeed = defineStore('feed', () => {
     } catch (error) {
       feed.value.push({
         type: 'error',
-        message: `Não foi possível carregar o histórico: ${String(error)}`,
+        message: t('team.feed.loadHistoryError', { error: String(error) }),
       })
     }
   }
@@ -236,7 +237,7 @@ export const useFeed = defineStore('feed', () => {
     } catch (error) {
       feed.value.push({
         type: 'error',
-        message: `Não foi possível carregar as pausas dos agentes: ${String(error)}`,
+        message: t('team.feed.loadPausesError', { error: String(error) }),
       })
     }
   }

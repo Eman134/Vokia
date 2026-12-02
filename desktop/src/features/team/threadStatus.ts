@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import type { BacklogColumn } from '../backlog/backlogTypes'
 
 export type ThreadStatus = 'working' | 'needs-you' | 'idle' | 'done'
@@ -68,12 +69,12 @@ export function categorizeThreads<
     .slice(0, RECENT_LIMIT)
 
   const categories: ThreadCategory<T>[] = [
-    { key: 'recent', label: 'Recentes', items: recent, defaultOpen: true },
-    { key: 'needs-you', label: 'Precisa de você', items: needsYou, defaultOpen: true },
-    { key: 'in-progress', label: 'Em andamento', items: inProgress, defaultOpen: true },
-    { key: 'in-review', label: 'Em revisão', items: inReview, defaultOpen: true },
-    { key: 'ready', label: 'Pronto', items: ready, defaultOpen: false },
-    { key: 'done', label: 'Concluídas', items: done, defaultOpen: false },
+    { key: 'recent', label: t('team.threads.categoryRecent'), items: recent, defaultOpen: true },
+    { key: 'needs-you', label: t('team.threads.categoryNeedsYou'), items: needsYou, defaultOpen: true },
+    { key: 'in-progress', label: t('team.threads.categoryInProgress'), items: inProgress, defaultOpen: true },
+    { key: 'in-review', label: t('team.threads.categoryInReview'), items: inReview, defaultOpen: true },
+    { key: 'ready', label: t('team.threads.categoryReady'), items: ready, defaultOpen: false },
+    { key: 'done', label: t('team.threads.categoryDone'), items: done, defaultOpen: false },
   ]
   return categories.filter((category) => category.items.length > 0)
 }

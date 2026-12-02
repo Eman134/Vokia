@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { resetCountdownLabel } from '../usage/usagePlans'
 
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -26,14 +27,16 @@ const emit = defineEmits<{
   restore: []
 }>()
 
-const REASON_LABELS: Record<string, string> = {
-  'usage-limit': 'Limite esgotado',
-  usage_limit: 'Limite esgotado',
-  limit_exhausted: 'Limite esgotado',
-  'model-unavailable': 'Modelo sem acesso',
-  model_unavailable: 'Modelo sem acesso',
-  'manual-temp': 'Troca temporária',
-  manual: 'Troca temporária',
+const { t } = useI18n()
+
+const REASON_KEY_MAP: Record<string, string> = {
+  'usage-limit': 'agents.override.reasonUsageLimit',
+  usage_limit: 'agents.override.reasonUsageLimit',
+  limit_exhausted: 'agents.override.reasonUsageLimit',
+  'model-unavailable': 'agents.override.reasonModelUnavailable',
+  model_unavailable: 'agents.override.reasonModelUnavailable',
+  'manual-temp': 'agents.override.reasonManualTemp',
+  manual: 'agents.override.reasonManualTemp',
 }
 
 const rootRef = ref<HTMLElement | null>(null)
@@ -41,7 +44,10 @@ const popoverRef = ref<HTMLElement | null>(null)
 const isOpen = ref(false)
 const popoverPos = ref({ top: 0, left: 0 })
 
-const reasonLabel = computed(() => REASON_LABELS[props.override.reason] ?? props.override.reason)
+const reasonLabel = computed(() => {
+  const key = REASON_KEY_MAP[props.override.reason]
+  return key ? t(key) : props.override.reason
+})
 
 const countdownText = computed(() => {
   const raw = props.override.expiresAt
@@ -52,12 +58,12 @@ const countdownText = computed(() => {
 
 const tooltipText = computed(() => {
   const parts = [
-    `Temporário: ${props.override.cli} · ${props.override.model}`,
-    `Original: ${props.override.originalCli} · ${props.override.originalModel}`,
-    `Motivo: ${reasonLabel.value}`,
+    t('agents.override.tooltipTemp', { cli: props.override.cli, model: props.override.model }),
+    t('agents.override.tooltipOriginal', { cli: props.override.originalCli, model: props.override.originalModel }),
+    t('agents.override.tooltipReason', { reason: reasonLabel.value }),
   ]
   if (countdownText.value) {
-    parts.push(`Expira ${countdownText.value}`)
+    parts.push(t('agents.override.tooltipExpires', { when: countdownText.value }))
   }
   return parts.join('\n')
 })
@@ -108,7 +114,7 @@ function onRestore() {
       type="button"
       data-testid="temporary-override-badge"
       :title="tooltipText"
-      :aria-label="`Uso temporário: ${override.cli} ${override.model}. Original: ${override.originalCli} ${override.originalModel}`"
+      :aria-label="t('agents.override.ariaLabel', { cli: override.cli, model: override.model, originalCli: override.originalCli, originalModel: override.originalModel })"
       :aria-expanded="isOpen"
       aria-haspopup="dialog"
       class="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm bg-warn-soft text-warn-text hover:opacity-90" :class="INK_FOCUS_CLASSES"
@@ -136,7 +142,7 @@ function onRestore() {
         v-if="isOpen"
         ref="popoverRef"
         role="dialog"
-        aria-label="Detalhes da troca temporária"
+        :aria-label="t('agents.override.dialogAria')"
         class="fixed z-70 w-64 rounded-md border border-line bg-surface p-3 text-caption text-ink shadow-seg"
         :style="{ top: `${popoverPos.top}px`, left: `${popoverPos.left}px` }"
         @keydown="onKeydown"
@@ -145,16 +151,16 @@ function onRestore() {
       >
       <dl class="flex flex-col gap-1.5">
         <div class="flex flex-col gap-0.5">
-          <dt class="text-label font-medium text-muted">Temporário</dt>
+          <dt class="text-label font-medium text-muted">{{ t('agents.override.labelTemp') }}</dt>
           <dd class="font-medium text-warn-text">{{ override.cli }} · {{ override.model }}</dd>
         </div>
         <div class="flex flex-col gap-0.5">
-          <dt class="text-label font-medium text-muted">Original</dt>
+          <dt class="text-label font-medium text-muted">{{ t('agents.override.labelOriginal') }}</dt>
           <dd class="text-ink">{{ override.originalCli }} · {{ override.originalModel }}</dd>
         </div>
         <div class="flex items-center justify-between gap-2 text-small text-muted">
           <span>{{ reasonLabel }}</span>
-          <span v-if="countdownText">Expira {{ countdownText }}</span>
+          <span v-if="countdownText">{{ t('agents.override.expiresPrefix', { when: countdownText }) }}</span>
         </div>
       </dl>
 
@@ -166,7 +172,7 @@ function onRestore() {
           class="inline-flex h-7 cursor-pointer items-center justify-center rounded-md bg-warn-soft px-2.5 text-label font-medium text-warn-text hover:opacity-90 disabled:cursor-default disabled:opacity-40" :class="INK_FOCUS_CLASSES"
           @click="onRestore"
         >
-          {{ restoring ? 'Restaurando...' : 'Restaurar original' }}
+          {{ restoring ? t('agents.override.restoring') : t('agents.override.restoreOriginal') }}
         </button>
       </div>
       </div>

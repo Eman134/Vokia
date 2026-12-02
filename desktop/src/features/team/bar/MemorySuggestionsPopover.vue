@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../../shell/useNavigation'
 import { useLearningSuggestions } from '../../memory/useLearningSuggestions'
 import UiBadge from '../../../ui/UiBadge.vue'
@@ -7,6 +8,7 @@ import UiButton from '../../../ui/UiButton.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
+const { t } = useI18n()
 const learning = useLearningSuggestions()
 const navigation = useNavigation()
 
@@ -39,15 +41,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <div
         class="w-88 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface p-2 shadow-paper"
         role="dialog"
-        aria-label="Sugestões de memória"
+        :aria-label="t('team.memorySuggestions.title')"
         data-testid="memory-suggestions-popover"
       >
       <div class="flex items-center justify-between px-1.5 pb-1.5">
         <p class="text-caption font-semibold text-ink">
-          Sugestões de memória ({{ learning.pendingCount }})
+          {{ t('team.memorySuggestions.heading', { count: learning.pendingCount }) }}
         </p>
         <UiButton variant="quiet" size="sm" @press="openMemoryPage">
-          Abrir Memória
+          {{ t('team.memorySuggestions.openMemory') }}
         </UiButton>
       </div>
 
@@ -60,7 +62,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           <div class="flex items-center gap-1.5">
             <UiBadge
               :status="item.kind === 'skill' ? 'lote' : 'backlog'"
-              :label="item.kind === 'skill' ? 'Skill' : 'Memória'"
+              :label="item.kind === 'skill' ? t('team.memorySuggestions.kindSkill') : t('team.memorySuggestions.kindMemory')"
             />
             <span class="min-w-0 flex-1 truncate text-caption font-semibold text-ink">
               {{ item.title }}
@@ -79,7 +81,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               :disabled="learning.busyIds.has(item.id)"
               @press="learning.apply(item.id)"
             >
-              Aplicar
+              {{ t('team.memorySuggestions.apply') }}
             </UiButton>
             <UiButton
               variant="quiet"
@@ -87,7 +89,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               :disabled="learning.busyIds.has(item.id)"
               @press="learning.dismiss(item.id)"
             >
-              Descartar
+              {{ t('team.memorySuggestions.dismiss') }}
             </UiButton>
           </div>
         </li>

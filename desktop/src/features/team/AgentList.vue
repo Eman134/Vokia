@@ -130,7 +130,7 @@ const queuedCounts = computed<Record<string, number>>(() => {
 })
 
 function queueCountLabel(count: number): string {
-  return `${count} na fila`
+  return t('team.composer.inQueue', { count })
 }
 
 function onJumpToAgent(agentId: Agent | null): void {
@@ -251,7 +251,7 @@ function closeChannelDialog(): void {
       :aria-expanded="!stripCollapsed"
       @click="toggleStrip"
     >
-      Canais e agentes
+      {{ t('team.sidebar.channelsAndAgents') }}
       <span aria-hidden="true">{{ stripCollapsed ? '▾' : '▴' }}</span>
     </button>
     <div

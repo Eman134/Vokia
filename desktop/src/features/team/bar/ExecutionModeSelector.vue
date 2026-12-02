@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import BypassWarning from '../../permissions/BypassWarning.vue'
 import { EXECUTION_MODE_INFO, EXECUTION_MODES, type ExecutionMode } from '../../permissions/executionModes'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
@@ -10,8 +11,7 @@ import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 
 const open = defineModel<boolean>('open', { required: true })
 
-const LABEL_PREFIX = 'Modo de execução:'
-const LIST_LABEL = 'Modo de execução'
+const { t } = useI18n()
 const OPTION_CLASSES = `flex w-full cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left ${INK_FOCUS_CLASSES}`
 const ICON_CLASSES = 'size-4 shrink-0'
 
@@ -20,7 +20,7 @@ const projects = useProjects()
 const projectId = computed(() => projects.selected?.id ?? null)
 const mode = computed(() => store.modeOf(projectId.value))
 const current = computed(() => EXECUTION_MODE_INFO[mode.value])
-const buttonLabel = computed(() => `${LABEL_PREFIX} ${current.value.label}`)
+const buttonLabel = computed(() => t('team.executionMode.buttonLabel', { label: current.value.label }))
 const { warningOpen, choose, acceptWarning } = useModeChoice(projectId)
 const rootRef = ref<HTMLElement>()
 const triggerRef = ref<{ $el: HTMLElement } | null>(null)
@@ -119,7 +119,7 @@ onUnmounted(() => {
       <ul
         :id="listId"
         role="listbox"
-        :aria-label="LIST_LABEL"
+        :aria-label="t('settings.executionModeLabel')"
         class="flex w-72 flex-col gap-0.5 rounded-md border border-line bg-surface p-1.5 shadow-paper"
         data-testid="execution-mode-list"
         @keydown="onListKeydown"

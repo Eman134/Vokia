@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiCombobox from '../../ui/UiCombobox.vue'
@@ -40,6 +41,7 @@ import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 const props = defineProps<{ agent?: AgentProfile }>()
 const emit = defineEmits<{ saved: [profile: AgentProfile]; close: [] }>()
 
+const { t } = useI18n()
 const roster = useRoster()
 const roles = useRoles()
 const providersStore = useProviders()
@@ -86,10 +88,10 @@ const failure = ref<string | null>(null)
 const discoverError = ref<string | null>(null)
 const discoveredModels = ref<string[]>([])
 
-const MODEL_MODE_OPTIONS = [
-  { label: 'Por nível', value: 'tier' },
-  { label: 'Modelo específico', value: 'custom' },
-] as const
+const MODEL_MODE_OPTIONS = computed(() => [
+  { label: t('providers.modeByTier'), value: 'tier' },
+  { label: t('providers.modeSpecificModel'), value: 'custom' },
+])
 
 const discoveringModels = computed(() => Boolean(providersStore.discovering[cli.value]))
 
@@ -183,7 +185,7 @@ const fallbackCliOptions = computed(() => {
     ? roster.presets.filter((candidate) => (candidate.toolTransport ?? (candidate.supportsMcp ? 'mcp-native' : 'none')) !== 'none')
     : roster.presets
   return [
-    { label: 'Usar fallback global', value: '' },
+    { label: t('agents.form.useGlobalFallback'), value: '' },
     ...compatible.map((candidate) => ({ label: candidate.label, value: candidate.id })),
   ]
 })
@@ -360,16 +362,16 @@ onMounted(focusName)
           <UiField
             v-if="!isBuiltin"
             v-model="title"
-            label="Título"
-            placeholder="Descreva o que seu agente faz"
+            :label="t('agents.form.titleLabel')"
+            :placeholder="t('agents.titlePlaceholder')"
           />
           <label v-if="!isBuiltin" class="flex flex-col gap-1.5">
-            <span class="text-label font-medium text-muted">Descrição</span>
+            <span class="text-label font-medium text-muted">{{ t('agents.form.descriptionLabel') }}</span>
             <textarea
               v-model="description"
               rows="2"
               maxlength="500"
-              placeholder="Escopo e responsabilidades usadas na delegação"
+              :placeholder="t('agents.descriptionPlaceholder')"
               :class="`w-full min-w-0 rounded-md border border-line bg-surface px-3 py-2 text-control text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`"
             />
           </label>
@@ -380,7 +382,7 @@ onMounted(focusName)
               :options="roleOptions"
               :label="ROLE_LABEL"
               :disabled="isBuiltin"
-              placeholder="Escolha um papel"
+              :placeholder="t('agents.form.rolePlaceholder')"
             />
           </label>
           <p v-if="roleOptions.length === 0" class="text-caption text-muted">{{ NO_ROLES_HINT }}</p>
@@ -392,7 +394,7 @@ onMounted(focusName)
 
         <label v-if="!isBuiltin" class="flex cursor-pointer items-center gap-2 text-caption text-ink">
           <input v-model="followDefaultLlm" type="checkbox" class="size-4 accent-accent" />
-          <span>Seguir padrão global do Vokia</span>
+          <span>{{ t('agents.form.followGlobalDefault') }}</span>
         </label>
 
         <template v-if="isBuiltin || !followDefaultLlm">
@@ -405,7 +407,7 @@ onMounted(focusName)
                 :class="`cursor-pointer rounded-sm px-1.5 py-0.5 text-small font-medium text-accent hover:bg-hover ${INK_FOCUS_CLASSES}`"
                 @click="modelPickerOpen = true"
               >
-                Abrir catálogo
+                {{ t('agents.form.openCatalog') }}
               </button>
             </div>
             <UiSelect
@@ -418,7 +420,7 @@ onMounted(focusName)
               v-if="isBuiltin && !selectedProviderSupportsPerCommandPermissions"
               class="text-small text-muted"
             >
-              Este provedor segue o nível de sandbox da CLI sem confirmação comando a comando.
+              {{ t('agents.form.sandboxHint') }}
             </p>
           </div>
 
@@ -440,7 +442,7 @@ onMounted(focusName)
                 :label="EFFORT_LEVEL_LABEL"
               />
               <p v-if="resolvedTierModel" class="text-small text-muted">
-                Resolve para: <span class="font-mono text-ink">{{ resolvedTierModel }}</span>
+                {{ t('agents.form.resolvesTo') }} <span class="font-mono text-ink">{{ resolvedTierModel }}</span>
               </p>
             </template>
 
@@ -453,8 +455,8 @@ onMounted(focusName)
                   :options="modelOptions"
                   :loading="discoveringModels"
                   :show-refresh="true"
-                  refresh-label="Atualizar modelos"
-                  placeholder="Digite ou selecione um modelo"
+                  :refresh-label="t('agents.form.refreshModels')"
+                  :placeholder="t('agents.form.modelPlaceholder')"
                   @refresh="refreshModels()"
                 />
               </label>
@@ -466,11 +468,11 @@ onMounted(focusName)
               data-testid="agent-reasoning-effort"
               class="flex items-center justify-between gap-2 pt-1"
             >
-              <span class="text-label font-medium text-muted">Esforço de raciocínio</span>
+              <span class="text-label font-medium text-muted">{{ t('agents.form.reasoningEffort') }}</span>
               <UiSegmented
                 v-model="currentReasoningEffortValue"
                 :options="effortSegmentedOptions"
-                label="Esforço de raciocínio"
+                :label="t('agents.form.reasoningEffort')"
               />
             </div>
           </div>
@@ -533,7 +535,7 @@ onMounted(focusName)
 
     <ProviderModelPickerModal
       :open="modelPickerOpen"
-      title="Selecionar modelo do agente"
+      :title="t('agents.form.selectModelTitle')"
       :selected-provider-id="cli"
       :selected-model="model"
       :selected-model-tier="modelMode === 'tier' ? modelTier : null"

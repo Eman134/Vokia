@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import { trapFocus } from '../backlog/dialogFocus'
 import UiButton from '../../ui/UiButton.vue'
@@ -54,53 +55,55 @@ export type AgentSubpanelId =
   | 'advanced'
   | 'notifications'
 
-const SUBPANEL_TITLES: Record<AgentSubpanelId, string> = {
-  avatar: 'Avatar do agente',
-  backup: 'Modelos de reserva',
-  chatColor: 'Cor do chat',
-  instructions: 'Instruções',
-  memories: 'Memórias',
-  skills: 'Habilidades',
-  files: 'Arquivos',
-  artifacts: 'Artefatos',
-  routines: 'Rotinas',
-  mcp: 'Apps / MCP',
-  export: 'Exportar / Compartilhar agente',
-  permissions: 'Permissões',
-  folders: 'Pastas permitidas',
-  advanced: 'Avançado',
-  notifications: 'Me notificar',
-}
+const { t } = useI18n()
 
-const BACKUP_MODE_OPTIONS: { label: string; value: AgentBackupMode }[] = [
-  { label: 'Fallback global', value: 'global' },
-  { label: 'Perguntar antes', value: 'ask' },
-  { label: 'Automático', value: 'auto' },
-]
+const SUBPANEL_TITLES = computed<Record<AgentSubpanelId, string>>(() => ({
+  avatar: t('agents.subpanel.titles.avatar'),
+  backup: t('agents.subpanel.titles.backup'),
+  chatColor: t('agents.subpanel.titles.chatColor'),
+  instructions: t('agents.subpanel.titles.instructions'),
+  memories: t('agents.subpanel.titles.memories'),
+  skills: t('agents.subpanel.titles.skills'),
+  files: t('agents.subpanel.titles.files'),
+  artifacts: t('agents.subpanel.titles.artifacts'),
+  routines: t('agents.subpanel.titles.routines'),
+  mcp: t('agents.subpanel.titles.mcp'),
+  export: t('agents.subpanel.titles.export'),
+  permissions: t('agents.subpanel.titles.permissions'),
+  folders: t('agents.subpanel.titles.folders'),
+  advanced: t('agents.subpanel.titles.advanced'),
+  notifications: t('agents.subpanel.titles.notifications'),
+}))
 
-const NOTIFICATION_MODE_OPTIONS: { label: string; value: AgentNotificationMode; hint: string }[] = [
+const BACKUP_MODE_OPTIONS = computed<{ label: string; value: AgentBackupMode }[]>(() => [
+  { label: t('agents.panel.backupGlobal'), value: 'global' },
+  { label: t('agents.panel.backupAsk'), value: 'ask' },
+  { label: t('agents.panel.backupAuto').replace(' ({models})', ''), value: 'auto' },
+])
+
+const NOTIFICATION_MODE_OPTIONS = computed<{ label: string; value: AgentNotificationMode; hint: string }[]>(() => [
   {
-    label: 'Padrão do app (Todas)',
+    label: t('agents.panel.notifyDefault'),
     value: 'default',
-    hint: 'Segue a configuração global de notificações do Vokia.',
+    hint: t('agents.subpanel.notifyDefaultHint'),
   },
   {
-    label: 'Só quando precisar de mim',
+    label: t('agents.panel.notifyNeedsMe'),
     value: 'needs_me',
-    hint: 'Notifica apenas quando abrir uma decisão, aprovação ou pergunta.',
+    hint: t('agents.subpanel.notifyNeedsMeHint'),
   },
   {
-    label: 'Silenciar',
+    label: t('agents.panel.notifyMute'),
     value: 'mute',
-    hint: 'Não dispara notificações nativas mesmo com turnos concluídos em segundo plano.',
+    hint: t('agents.subpanel.notifyMuteHint'),
   },
-]
+])
 
-const TIER_OPTIONS: { label: string; value: ModelTier }[] = [
-  { label: 'Básico', value: 'basic' },
-  { label: 'Intermediário', value: 'intermediate' },
-  { label: 'Avançado', value: 'advanced' },
-]
+const TIER_OPTIONS = computed<{ label: string; value: ModelTier }[]>(() => [
+  { label: t('providers.tierBasic'), value: 'basic' },
+  { label: t('providers.tierIntermediate'), value: 'intermediate' },
+  { label: t('providers.tierAdvanced'), value: 'advanced' },
+])
 
 const props = defineProps<{
   agent: AgentProfile
@@ -182,14 +185,14 @@ const providerOptions = computed(() =>
 const currentTransportLabel = computed(() => {
   const preset = currentPreset.value
   const transport = preset?.toolTransport ?? (preset?.supportsMcp ? 'mcp-native' : 'none')
-  if (transport === 'mcp-native') return 'MCP nativo'
-  if (transport === 'vokia-cli') return 'Vokia CLI'
-  return 'Só texto'
+  if (transport === 'mcp-native') return t('agents.panel.transportMcp')
+  if (transport === 'vokia-cli') return t('agents.panel.transportCli')
+  return t('agents.panel.transportTextOnly')
 })
 
 const currentPermissionLabel = computed(() => {
   const mode = executionMode.modeOf(projects.selected?.id)
-  return EXECUTION_MODE_INFO[mode]?.label ?? 'Leitura'
+  return EXECUTION_MODE_INFO[mode]?.label ?? t('agents.panel.permReadFallback')
 })
 
 const exportedProfileJson = computed(() => {
@@ -331,7 +334,7 @@ function downloadExportJson(): void {
     <div v-if="subpanel === 'avatar'" class="flex flex-col gap-3">
       <p v-if="agent.builtin" class="text-caption text-muted">{{ BUILTIN_TEXT }}</p>
       <div v-else class="flex flex-col gap-2">
-        <span :id="avatarLabelId" class="text-label font-medium text-muted">Escolha um retrato</span>
+        <span :id="avatarLabelId" class="text-label font-medium text-muted">{{ t('agents.subpanel.choosePortrait') }}</span>
         <AvatarPicker v-model="avatarModel" :label-id="avatarLabelId" :unavailable="avatarOwners" />
       </div>
     </div>
@@ -339,9 +342,9 @@ function downloadExportJson(): void {
     <!-- Modelos de reserva -->
     <div v-else-if="subpanel === 'backup'" class="flex flex-col gap-4">
       <div class="flex flex-col gap-1.5">
-        <span class="text-label font-medium text-muted">Política de failover</span>
+        <span class="text-label font-medium text-muted">{{ t('agents.subpanel.failoverPolicy') }}</span>
         <UiSegmented
-          label="Política de failover"
+          :label="t('agents.subpanel.failoverPolicy')"
           :model-value="agent.backupMode ?? 'global'"
           :options="BACKUP_MODE_OPTIONS"
           :disabled="saving"
@@ -350,9 +353,9 @@ function downloadExportJson(): void {
       </div>
 
       <div class="flex flex-col gap-2">
-        <span class="text-label font-medium text-muted">Ordem de modelos de reserva</span>
+        <span class="text-label font-medium text-muted">{{ t('agents.subpanel.backupOrder') }}</span>
         <p v-if="agent.fallback.length === 0" class="text-caption text-muted">
-          Nenhum modelo de reserva específico. Usando fallback global quando necessário.
+          {{ t('agents.subpanel.noBackupModels') }}
         </p>
         <ul v-else class="flex flex-col gap-1.5">
           <li
@@ -361,7 +364,7 @@ function downloadExportJson(): void {
             class="flex items-center justify-between gap-2 rounded-md border border-line bg-surface-2 px-3 py-2 text-caption"
           >
             <span class="truncate font-medium text-ink">
-              {{ index + 1 }}. {{ item.cli }} · {{ item.model || item.modelTier || 'padrão' }}
+              {{ index + 1 }}. {{ item.cli }} · {{ item.model || item.modelTier || t('agents.subpanel.defaultModelFallback') }}
             </span>
             <span class="flex items-center gap-1">
               <button
@@ -369,7 +372,7 @@ function downloadExportJson(): void {
                 class="cursor-pointer rounded-sm px-1.5 py-0.5 text-small text-muted hover:bg-surface hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                 :class="INK_FOCUS_CLASSES"
                 :disabled="index === 0 || saving || agent.builtin"
-                aria-label="Mover para cima"
+                :aria-label="t('agents.subpanel.moveUp')"
                 @click="moveBackupTarget(index, -1)"
               >
                 &uarr;
@@ -379,7 +382,7 @@ function downloadExportJson(): void {
                 class="cursor-pointer rounded-sm px-1.5 py-0.5 text-small text-muted hover:bg-surface hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                 :class="INK_FOCUS_CLASSES"
                 :disabled="index === agent.fallback.length - 1 || saving || agent.builtin"
-                aria-label="Mover para baixo"
+                :aria-label="t('agents.subpanel.moveDown')"
                 @click="moveBackupTarget(index, 1)"
               >
                 &darr;
@@ -389,7 +392,7 @@ function downloadExportJson(): void {
                 class="cursor-pointer rounded-sm px-1.5 py-0.5 text-small text-danger hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
                 :class="INK_FOCUS_CLASSES"
                 :disabled="saving || agent.builtin"
-                aria-label="Remover modelo de reserva"
+                :aria-label="t('agents.subpanel.removeBackup')"
                 @click="removeBackupTarget(index)"
               >
                 &times;
@@ -400,15 +403,15 @@ function downloadExportJson(): void {
 
         <div v-if="!agent.builtin" class="flex flex-wrap items-end gap-2 pt-1">
           <label class="flex min-w-28 flex-1 flex-col gap-1">
-            <span class="text-small text-muted">Provedor</span>
-            <UiSelect v-model="newBackupCli" :options="providerOptions" label="Provedor reserva" />
+            <span class="text-small text-muted">{{ t('agents.subpanel.providerLabel') }}</span>
+            <UiSelect v-model="newBackupCli" :options="providerOptions" :label="t('agents.subpanel.providerReserveAria')" />
           </label>
           <label class="flex min-w-28 flex-1 flex-col gap-1">
-            <span class="text-small text-muted">Nível</span>
-            <UiSelect v-model="newBackupTier" :options="TIER_OPTIONS" label="Nível reserva" />
+            <span class="text-small text-muted">{{ t('agents.subpanel.tierLabel') }}</span>
+            <UiSelect v-model="newBackupTier" :options="TIER_OPTIONS" :label="t('agents.subpanel.tierReserveAria')" />
           </label>
           <UiButton variant="quiet" size="sm" :disabled="saving" @press="addBackupTarget()">
-            Adicionar
+            {{ t('common.add') }}
           </UiButton>
         </div>
       </div>
@@ -417,7 +420,7 @@ function downloadExportJson(): void {
     <!-- Cor do chat -->
     <div v-else-if="subpanel === 'chatColor'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
-        Destaque opcional do agente nas conversas, adaptado aos temas claro e escuro.
+        {{ t('agents.subpanel.chatColorHint') }}
       </p>
       <div class="grid grid-cols-2 gap-2">
         <button
@@ -431,7 +434,7 @@ function downloadExportJson(): void {
           @click="emit('patch', { chatColor: null })"
         >
           <span class="size-3.5 rounded-full border border-line bg-surface-2" aria-hidden="true" />
-          <span>Nenhuma</span>
+          <span>{{ t('common.none') }}</span>
         </button>
         <button
           v-for="color in AGENT_CHAT_COLORS"
@@ -456,7 +459,7 @@ function downloadExportJson(): void {
     <!-- Instruções -->
     <div v-else-if="subpanel === 'instructions'" class="flex flex-col gap-3">
       <div class="rounded-md border border-line bg-surface-2 px-3 py-2 text-caption text-muted">
-        Papel atual: <strong class="font-semibold text-ink">{{ agent.role }}</strong>
+        {{ t('agents.subpanel.currentRole') }} <strong class="font-semibold text-ink">{{ agent.role }}</strong>
       </div>
       <AgentInstructions :key="agent.id" :agent="agent" />
     </div>
@@ -464,8 +467,7 @@ function downloadExportJson(): void {
     <!-- Memórias -->
     <div v-else-if="subpanel === 'memories'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
-        {{ learning.memories.length }} memória(s) salva(s) no projeto ativo ·
-        {{ learning.pendingMemoryCount }} sugestão(ões) pendente(s).
+        {{ t('agents.subpanel.memoriesSummary', { memories: learning.memories.length, pending: learning.pendingMemoryCount }) }}
       </p>
       <ul v-if="learning.memories.length > 0" class="flex max-h-56 flex-col gap-1.5 overflow-y-auto">
         <li
@@ -479,7 +481,7 @@ function downloadExportJson(): void {
       </ul>
       <div class="flex justify-end">
         <UiButton variant="quiet" size="sm" @press="navigation.goTo('memoria')">
-          Abrir Memória
+          {{ t('agents.subpanel.openMemory') }}
         </UiButton>
       </div>
     </div>
@@ -487,11 +489,11 @@ function downloadExportJson(): void {
     <!-- Habilidades -->
     <div v-else-if="subpanel === 'skills'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
-        Gerencie as habilidades (`SKILL.md`) disponíveis para o time e para este agente.
+        {{ t('agents.subpanel.skillsHint') }}
       </p>
       <div class="flex justify-end">
         <UiButton variant="quiet" size="sm" @press="navigation.goTo('skills')">
-          Abrir Habilidades
+          {{ t('agents.subpanel.openSkills') }}
         </UiButton>
       </div>
     </div>
@@ -499,14 +501,14 @@ function downloadExportJson(): void {
     <!-- Arquivos -->
     <div v-else-if="subpanel === 'files'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
-        Nenhum arquivo de referência anexado diretamente a este agente. Anexos de conversa ficam na pasta do projeto ativo.
+        {{ t('agents.subpanel.filesHint') }}
       </p>
     </div>
 
     <!-- Artefatos -->
     <div v-else-if="subpanel === 'artifacts'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
-        {{ artifacts.documents.length }} artefato(s) no projeto ativo.
+        {{ t('agents.subpanel.artifactsSummary', { count: artifacts.documents.length }) }}
       </p>
       <ul v-if="artifacts.documents.length > 0" class="flex max-h-56 flex-col gap-1.5 overflow-y-auto">
         <li
@@ -520,7 +522,7 @@ function downloadExportJson(): void {
       </ul>
       <div class="flex justify-end">
         <UiButton variant="quiet" size="sm" @press="navigation.goTo('canvas')">
-          Abrir Artefatos
+          {{ t('agents.subpanel.openArtifacts') }}
         </UiButton>
       </div>
     </div>
@@ -528,9 +530,9 @@ function downloadExportJson(): void {
     <!-- Rotinas -->
     <div v-else-if="subpanel === 'routines'" class="flex flex-col gap-3">
       <div class="rounded-md border border-line bg-surface-2 px-3.5 py-3 text-caption text-muted">
-        <p class="font-medium text-ink">0 configuradas</p>
+        <p class="font-medium text-ink">{{ t('agents.subpanel.routinesZero') }}</p>
         <p class="mt-1">
-          Agendamentos recorrentes e gatilhos de repositório para este agente aparecerão aqui quando habilitados.
+          {{ t('agents.subpanel.routinesHint') }}
         </p>
       </div>
     </div>
@@ -538,9 +540,9 @@ function downloadExportJson(): void {
     <!-- Apps / MCP -->
     <div v-else-if="subpanel === 'mcp'" class="flex flex-col gap-3">
       <div class="rounded-md border border-line bg-surface-2 px-3.5 py-3 text-caption">
-        <p class="font-medium text-ink">Transporte ativo: {{ currentTransportLabel }}</p>
+        <p class="font-medium text-ink">{{ t('agents.subpanel.activeTransport', { transport: currentTransportLabel }) }}</p>
         <p class="mt-1 text-muted">
-          Provedor: {{ currentPreset?.label ?? agent.cli }}. Todas as ferramentas MCP do projeto ficam disponíveis quando o transporte suportar ferramentas.
+          {{ t('agents.subpanel.mcpHint', { provider: currentPreset?.label ?? agent.cli }) }}
         </p>
       </div>
     </div>
@@ -548,15 +550,15 @@ function downloadExportJson(): void {
     <!-- Exportar / Compartilhar -->
     <div v-else-if="subpanel === 'export'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
-        Perfil exportável em JSON sem credenciais nem tokens.
+        {{ t('agents.subpanel.exportHint') }}
       </p>
       <pre class="max-h-56 overflow-auto rounded-md border border-line bg-surface-2 p-3 font-mono text-small text-ink">{{ exportedProfileJson }}</pre>
       <div class="flex justify-end gap-2">
         <UiButton variant="quiet" size="sm" @press="copyExportJson()">
-          {{ copiedExport ? 'Copiado' : 'Copiar JSON' }}
+          {{ copiedExport ? t('agents.subpanel.copied') : t('agents.subpanel.copyJson') }}
         </UiButton>
         <UiButton variant="primary" size="sm" @press="downloadExportJson()">
-          Baixar JSON
+          {{ t('agents.subpanel.downloadJson') }}
         </UiButton>
       </div>
     </div>
@@ -564,14 +566,14 @@ function downloadExportJson(): void {
     <!-- Permissões -->
     <div v-else-if="subpanel === 'permissions'" class="flex flex-col gap-3">
       <div class="rounded-md border border-line bg-surface-2 px-3.5 py-3 text-caption">
-        <p class="font-medium text-ink">Modo do projeto: {{ currentPermissionLabel }}</p>
+        <p class="font-medium text-ink">{{ t('agents.subpanel.projectMode', { mode: currentPermissionLabel }) }}</p>
         <p class="mt-1 text-muted">
-          Aprovação e bloqueio de comandos são gerenciados por projeto e nas regras globais.
+          {{ t('agents.subpanel.permissionsHint') }}
         </p>
       </div>
       <div class="flex justify-end">
-        <UiButton variant="quiet" size="sm" @press="navigation.openSettingsSection('Permissões')">
-          Configurar permissões
+        <UiButton variant="quiet" size="sm" @press="navigation.openSettingsSection(t('settings.sectionNames.permissions'))">
+          {{ t('agents.subpanel.configurePermissions') }}
         </UiButton>
       </div>
     </div>
@@ -579,7 +581,7 @@ function downloadExportJson(): void {
     <!-- Pastas -->
     <div v-else-if="subpanel === 'folders'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
-        Diretórios adicionais passados como <code class="font-mono text-ink">--add-dir</code> ao iniciar turnos deste agente.
+        {{ t('agents.subpanel.foldersHint', { flag: '--add-dir' }) }}
       </p>
       <ul v-if="(agent.extraDirs ?? []).length > 0" class="flex flex-col gap-1.5">
         <li
@@ -593,25 +595,25 @@ function downloadExportJson(): void {
             class="cursor-pointer rounded-sm px-1.5 py-0.5 text-small text-danger hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
             :class="INK_FOCUS_CLASSES"
             :disabled="saving || agent.builtin"
-            aria-label="Remover pasta"
+            :aria-label="t('agents.subpanel.removeFolder')"
             @click="removeExtraDir(index)"
           >
             &times;
           </button>
         </li>
       </ul>
-      <p v-else class="text-caption text-muted">Nenhuma pasta adicional configurada.</p>
+      <p v-else class="text-caption text-muted">{{ t('agents.subpanel.noExtraFolders') }}</p>
 
       <div v-if="!agent.builtin" class="flex items-end gap-2">
         <UiField
           v-model="newDir"
           class="min-w-0 flex-1"
-          label="Adicionar diretório"
-          placeholder="C:\caminho\adicional"
+          :label="t('agents.subpanel.addDirectory')"
+          :placeholder="t('agents.subpanel.addDirectoryPlaceholder')"
           @keydown.enter.prevent="addExtraDir()"
         />
         <UiButton variant="quiet" size="sm" :disabled="saving || !newDir.trim()" @press="addExtraDir()">
-          Adicionar
+          {{ t('common.add') }}
         </UiButton>
       </div>
     </div>
@@ -620,11 +622,11 @@ function downloadExportJson(): void {
     <div v-else-if="subpanel === 'advanced'" class="flex flex-col gap-4">
       <div class="flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2 px-3.5 py-2.5">
         <div class="min-w-0">
-          <p class="text-control font-medium text-ink">Seguir LLM global</p>
-          <p class="text-small text-muted">Usa o provedor/modelo ativo globalmente como primeira opção.</p>
+          <p class="text-control font-medium text-ink">{{ t('agents.subpanel.followGlobalLlm') }}</p>
+          <p class="text-small text-muted">{{ t('agents.subpanel.followGlobalLlmHint') }}</p>
         </div>
         <UiSwitch
-          label="Seguir LLM global"
+          :label="t('agents.subpanel.followGlobalLlm')"
           :model-value="agent.followDefaultLlm"
           :disabled="saving || agent.builtin"
           @update:model-value="emit('patch', { followDefaultLlm: $event })"
@@ -658,20 +660,20 @@ function downloadExportJson(): void {
             :disabled="saving || !commandDraft.trim() || commandDraft.trim() === agent.command"
             @press="saveCommand()"
           >
-            Salvar
+            {{ t('common.save') }}
           </UiButton>
         </div>
       </div>
 
       <div class="rounded-md border border-line bg-surface-2 px-3.5 py-2.5 text-caption text-muted">
-        <p class="font-medium text-ink">Quando ocupado: enfileirar (queue) ou corrigir (steer)</p>
+        <p class="font-medium text-ink">{{ t('agents.subpanel.queueOrSteerTitle') }}</p>
         <p class="mt-1">
-          Pedidos enviados durante um turno ativo entram na fila por padrão; você pode enviar correção imediata (steer) na barra do compositor.
+          {{ t('agents.subpanel.queueOrSteerHint') }}
         </p>
       </div>
 
       <div v-if="!agent.builtin" class="mt-2 flex items-center justify-between border-t border-line pt-4">
-        <span class="text-caption text-muted">Zona de exclusão</span>
+        <span class="text-caption text-muted">{{ t('agents.subpanel.dangerZone') }}</span>
         <UiConfirm
           :label="DELETE_LABEL"
           :message="DELETE_AGENT_MESSAGE"

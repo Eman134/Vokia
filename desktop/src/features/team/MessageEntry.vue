@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { agentName, DEFAULT_RECIPIENT } from './agents'
 import { isBetweenAgents, type FeedEntry } from './timeline'
 import { useRoster } from './useRoster'
@@ -48,6 +49,7 @@ import { DEFAULT_JITTER, sketchArrow } from '../../ui/sketch/sketchPath'
 
 const props = defineProps<{ entry: FeedEntry }>()
 
+const { t, locale } = useI18n()
 const roster = useRoster()
 const navigation = useNavigation()
 const invalidModelModalOpen = ref(false)
@@ -147,11 +149,10 @@ const agentParsed = computed(() => extractInlineDecisions(agentContent.value.tex
 
 const AVATAR_SIZE = PORTRAIT_SIZES.chat
 const META_AVATAR_SIZE = PORTRAIT_SIZES.stack
-const PROPOSAL_LABEL = 'Virar pedido'
 const USAGE_REVEAL_CLASSES =
   'flex items-center gap-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none'
 
-const TIME_FORMAT = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
+const timeFormat = computed(() => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }))
 const ERROR_ICON_PATH = 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z M8 5v3.5M8 10.8v.4'
 const ICON_SIZE = 16
 const EXCHANGE_ARROW_WIDTH = 40
@@ -183,9 +184,9 @@ function taskResultLine(entry: VokiaTaskResult): ActivityRowModel {
 }
 
 function taskResultDetail(entry: VokiaTaskResult): string {
-  const turns = `${entry.turns} ${entry.turns === 1 ? 'turno' : 'turnos'}`
+  const turns = t('team.message.turnsCount', { count: entry.turns })
   const agents = entry.agents.map(agentName).join(', ')
-  return [turns, agents, TIME_FORMAT.format(entry.time)].filter(Boolean).join(' · ')
+  return [turns, agents, timeFormat.value.format(entry.time)].filter(Boolean).join(' · ')
 }
 
 function speakerName(speaker: Speaker): string {
@@ -245,12 +246,12 @@ watch(exchangeBodyRef, (el, prev) => {
 
 function exchangeBadge(text: string): string {
   const lower = text.trimStart().toLowerCase()
-  if (lower.startsWith('triagem')) return 'Triagem'
-  if (lower.startsWith('implemente o lote') || lower.startsWith('lote ')) return 'Etapa'
-  if (lower.startsWith('pedido de plano')) return 'Plano'
-  if (lower.startsWith('pedido de implementação')) return 'Implementação'
-  if (lower.startsWith('pedido de revisão') || lower.startsWith('revis')) return 'Revisão'
-  return 'Delegação'
+  if (lower.startsWith('triagem')) return t('team.message.badgeTriage')
+  if (lower.startsWith('implemente o lote') || lower.startsWith('lote ')) return t('team.message.badgeStep')
+  if (lower.startsWith('pedido de plano')) return t('team.message.badgePlan')
+  if (lower.startsWith('pedido de implementação')) return t('team.message.badgeImplementation')
+  if (lower.startsWith('pedido de revisão') || lower.startsWith('revis')) return t('team.message.badgeReview')
+  return t('team.message.badgeDelegation')
 }
 
 function exchangeHeadline(text: string): string {
@@ -294,8 +295,8 @@ const graphModalMeta = computed(() => {
         <button
           type="button"
           class="inline-flex cursor-pointer items-center justify-center rounded-sm p-0.5 text-muted opacity-0 transition-opacity hover:text-accent focus-visible:opacity-100 group-hover:opacity-100"
-          title="Citar mensagem"
-          aria-label="Citar mensagem"
+          :title="t('team.message.quoteMessage')"
+          :aria-label="t('team.message.quoteMessage')"
           data-testid="message-quote-btn"
           @click.stop="quoteMessage()"
         >
@@ -306,8 +307,8 @@ const graphModalMeta = computed(() => {
         <button
           type="button"
           class="inline-flex cursor-pointer items-center justify-center rounded-sm p-0.5 text-muted opacity-0 transition-opacity hover:text-accent focus-visible:opacity-100 group-hover:opacity-100"
-          title="Ver grafo e contexto da mensagem"
-          aria-label="Ver grafo e contexto da mensagem"
+          :title="t('team.message.viewGraph')"
+          :aria-label="t('team.message.viewGraph')"
           data-testid="message-graph-btn"
           @click.stop="graphModalOpen = true"
         >
@@ -322,7 +323,7 @@ const graphModalMeta = computed(() => {
         <span v-if="entry.to !== DEFAULT_RECIPIENT" class="text-small text-muted">
           → {{ speakerName(entry.to) }}
         </span>
-        <time class="text-xs text-muted">{{ TIME_FORMAT.format(entry.time) }}</time>
+        <time class="text-xs text-muted">{{ timeFormat.format(entry.time) }}</time>
       </div>
       <ul v-if="runCard" class="flex min-w-0 max-w-full flex-col gap-1 text-caption text-muted" data-testid="task-started">
         <ActivityRow :row="runCard" />
@@ -333,8 +334,8 @@ const graphModalMeta = computed(() => {
           v-if="protocolRow.id === 'protocol-plan-ready' && entry.type === 'message' && entry.itemId"
           type="button"
           class="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink"
-          title="Ver artefato completo"
-          aria-label="Ver artefato completo"
+          :title="t('team.message.viewArtifact')"
+          :aria-label="t('team.message.viewArtifact')"
           @click="backlog.open(entry.itemId)"
         >
           <svg viewBox="0 0 20 20" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -396,7 +397,7 @@ const graphModalMeta = computed(() => {
           <AgentPortrait :who="entry.to" :size="META_AVATAR_SIZE" />
           {{ speakerName(entry.to) }}
         </span>
-        <time class="text-xs text-muted">{{ TIME_FORMAT.format(entry.time) }}</time>
+        <time class="text-xs text-muted">{{ timeFormat.format(entry.time) }}</time>
         <span v-if="usageModel" data-testid="message-usage" class="text-xs text-muted">· {{ usageModel }}</span>
         <span
           v-if="usageCost || usageSplit"
@@ -409,8 +410,8 @@ const graphModalMeta = computed(() => {
         <button
           type="button"
           class="inline-flex cursor-pointer items-center justify-center rounded-sm p-0.5 text-muted opacity-0 transition-opacity hover:text-accent focus-visible:opacity-100 group-hover:opacity-100"
-          title="Citar delegação"
-          aria-label="Citar delegação"
+          :title="t('team.message.quoteDelegation')"
+          :aria-label="t('team.message.quoteDelegation')"
           data-testid="message-quote-btn"
           @click.stop="quoteMessage()"
         >
@@ -421,8 +422,8 @@ const graphModalMeta = computed(() => {
         <button
           type="button"
           class="inline-flex cursor-pointer items-center justify-center rounded-sm p-0.5 text-muted opacity-0 transition-opacity hover:text-accent focus-visible:opacity-100 group-hover:opacity-100"
-          title="Ver grafo e contexto da mensagem"
-          aria-label="Ver grafo e contexto da mensagem"
+          :title="t('team.message.viewGraph')"
+          :aria-label="t('team.message.viewGraph')"
           data-testid="message-graph-btn"
           @click.stop="graphModalOpen = true"
         >
@@ -448,7 +449,7 @@ const graphModalMeta = computed(() => {
             class="shrink-0 cursor-pointer text-tiny font-medium text-accent hover:underline"
             @click.stop="exchangeExpanded = !exchangeExpanded"
           >
-            {{ exchangeExpanded ? 'Recolher' : 'Ver tudo' }}
+            {{ t(exchangeExpanded ? 'team.message.collapse' : 'team.message.expand') }}
           </button>
         </div>
         <div
@@ -490,7 +491,7 @@ const graphModalMeta = computed(() => {
           :restoring="Boolean(overrides.restoring[entry.from])"
           @restore="overrides.restore(entry.from)"
         />
-        <time class="text-xs text-muted">{{ TIME_FORMAT.format(entry.time) }}</time>
+        <time class="text-xs text-muted">{{ timeFormat.format(entry.time) }}</time>
         <span v-if="usageModel" data-testid="message-usage" class="text-xs text-muted">· {{ usageModel }}</span>
         <span
           v-if="usageCost || usageSplit"
@@ -540,7 +541,7 @@ const graphModalMeta = computed(() => {
           :restoring="Boolean(overrides.restoring[entry.from])"
           @restore="overrides.restore(entry.from)"
         />
-        <time class="text-xs text-muted">{{ TIME_FORMAT.format(entry.time) }}</time>
+        <time class="text-xs text-muted">{{ timeFormat.format(entry.time) }}</time>
         <span v-if="usageModel" data-testid="message-usage" class="text-xs text-muted">· {{ usageModel }}</span>
         <span
           v-if="usageCost || usageSplit"
@@ -553,8 +554,8 @@ const graphModalMeta = computed(() => {
         <button
           type="button"
           class="inline-flex cursor-pointer items-center justify-center rounded-sm p-0.5 text-muted opacity-0 transition-opacity hover:text-accent focus-visible:opacity-100 group-hover:opacity-100"
-          title="Citar mensagem"
-          aria-label="Citar mensagem"
+          :title="t('team.message.quoteMessage')"
+          :aria-label="t('team.message.quoteMessage')"
           data-testid="message-quote-btn"
           @click.stop="quoteMessage()"
         >
@@ -565,8 +566,8 @@ const graphModalMeta = computed(() => {
         <button
           type="button"
           class="inline-flex cursor-pointer items-center justify-center rounded-sm p-0.5 text-muted opacity-0 transition-opacity hover:text-accent focus-visible:opacity-100 group-hover:opacity-100"
-          title="Ver grafo e contexto da mensagem"
-          aria-label="Ver grafo e contexto da mensagem"
+          :title="t('team.message.viewGraph')"
+          :aria-label="t('team.message.viewGraph')"
           data-testid="message-graph-btn"
           @click.stop="graphModalOpen = true"
         >
@@ -607,8 +608,8 @@ const graphModalMeta = computed(() => {
           v-if="protocolRow.id === 'protocol-plan-ready' && entry.type === 'message' && entry.itemId"
           type="button"
           class="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink"
-          title="Ver artefato completo"
-          aria-label="Ver artefato completo"
+          :title="t('team.message.viewArtifact')"
+          :aria-label="t('team.message.viewArtifact')"
           @click="backlog.open(entry.itemId)"
         >
           <svg viewBox="0 0 20 20" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -644,7 +645,7 @@ const graphModalMeta = computed(() => {
         :disabled="entry.projectId === null || backlog.proposalCreated(entry)"
         @press="backlog.createFromProposal(entry)"
       >
-        {{ PROPOSAL_LABEL }}
+        {{ t('team.message.turnIntoRequest') }}
       </UiButton>
     </div>
   </div>
@@ -660,7 +661,7 @@ const graphModalMeta = computed(() => {
       <p class="font-semibold text-ink">
         {{
           invalidModelAgentId(entry.message)
-            ? `Modelo inválido para ${roster.nameOf(invalidModelAgentId(entry.message)!)}`
+            ? t('team.message.invalidModelFor', { name: roster.nameOf(invalidModelAgentId(entry.message)!) })
             : $t('invalidModel.bannerTitle', 'O modelo selecionado é inválido para este provedor.')
         }}
       </p>
@@ -669,7 +670,7 @@ const graphModalMeta = computed(() => {
       {{ $t('invalidModel.decisionHint', 'O modelo configurado não foi aceito pelo provedor. Selecione o próximo modelo válido para corrigir e abrir a página do agente.') }}
     </p>
     <details class="text-tiny text-muted">
-      <summary class="cursor-pointer select-none hover:text-ink">Ver detalhe técnico</summary>
+      <summary class="cursor-pointer select-none hover:text-ink">{{ t('team.message.viewTechnicalDetail') }}</summary>
       <p class="mt-1 whitespace-pre-wrap font-mono opacity-85">{{ entry.message }}</p>
     </details>
     <div class="flex flex-wrap gap-2">
@@ -734,7 +735,7 @@ const graphModalMeta = computed(() => {
     v-if="entry.type === 'message' && graphModalOpen"
     :open="graphModalOpen"
     :project-id="graphModalProjectId"
-    title="Grafo e contexto da mensagem"
+    :title="t('team.message.graphTitle')"
     :query="graphModalQuery"
     :context-text="entry.text"
     :card-id="entry.itemId"

@@ -1,6 +1,7 @@
 // Markdown mínimo para as mensagens do chat. Todo texto é escapado antes de virar HTML,
 // então o resultado é seguro para v-html: nada digitado pelo usuário vira tag ou atributo.
 
+import { t } from '../../i18n'
 import { findAgentMentions } from './agentMentions'
 import { parseProposal, PLAN_READY_MARKER } from '../backlog/planProposal'
 
@@ -386,37 +387,39 @@ function formatProtocolToMarkdown(raw: string): string {
   const parts: string[] = []
 
   if (prefix) parts.push(`**${prefix.replace(/:$/, '')}**`)
-  if (parsed.estimate) parts.push(`- **Estimativa:** \`${parsed.estimate}\``)
-  if (parsed.risk) parts.push(`- **Risco:** ${parsed.risk}`)
+  if (parsed.estimate) parts.push(`- **${t('team.markdown.estimate')}:** \`${parsed.estimate}\``)
+  if (parsed.risk) parts.push(`- **${t('team.markdown.risk')}:** ${parsed.risk}`)
   if (parsed.tags.length > 0) {
-    parts.push(`- **Etiquetas:** ${parsed.tags.map((t) => `\`${t}\``).join(' ')}`)
+    parts.push(`- **${t('team.markdown.tags')}:** ${parsed.tags.map((tag) => `\`${tag}\``).join(' ')}`)
   }
 
   for (const lot of parsed.lots) {
     const meta = lot.meta ? ` *(${lot.meta})*` : ''
-    parts.push(`\n#### Lote ${lot.n} — ${lot.title}${meta}`)
-    if (lot.tasks) parts.push(`- **Tarefas:** ${lot.tasks}`)
+    parts.push(`\n#### ${t('team.markdown.lotHeading', { n: lot.n, title: lot.title })}${meta}`)
+    if (lot.tasks) parts.push(`- **${t('team.markdown.tasks')}:** ${lot.tasks}`)
     const s = lot.script
     if (s) {
       const metaLine: string[] = []
-      if (s.who) metaLine.push(`**Agente:** @${s.who}`)
-      if (s.model) metaLine.push(`**Modelo:** ${s.model}`)
-      if (s.after && s.after.length > 0) metaLine.push(`**Após:** lote ${s.after.join(', ')}`)
+      if (s.who) metaLine.push(`**${t('team.markdown.agent')}:** @${s.who}`)
+      if (s.model) metaLine.push(`**${t('team.markdown.model')}:** ${s.model}`)
+      if (s.after && s.after.length > 0) {
+        metaLine.push(`**${t('team.markdown.after')}:** ${t('team.markdown.afterLot', { lots: s.after.join(', ') })}`)
+      }
       if (metaLine.length > 0) parts.push(`- ${metaLine.join(' · ')}`)
-      if (s.block.context) parts.push(`- **Contexto:** ${s.block.context}`)
+      if (s.block.context) parts.push(`- **${t('team.markdown.context')}:** ${s.block.context}`)
       if (s.block.files.length > 0) {
-        parts.push(`- **Arquivos:** ${s.block.files.map((f) => `\`${f}\``).join(', ')}`)
+        parts.push(`- **${t('team.markdown.files')}:** ${s.block.files.map((f) => `\`${f}\``).join(', ')}`)
       }
       if (s.block.steps.length > 0) {
-        parts.push('**Passos:**')
+        parts.push(`**${t('team.markdown.steps')}:**`)
         s.block.steps.forEach((step, idx) => parts.push(`${idx + 1}. ${step}`))
       }
       if (s.block.done.length > 0) {
-        parts.push('**Critérios de pronto:**')
+        parts.push(`**${t('team.markdown.doneCriteria')}:**`)
         s.block.done.forEach((done) => parts.push(`- [ ] ${done}`))
       }
       if (s.block.limits.length > 0) {
-        parts.push('**Limites:**')
+        parts.push(`**${t('team.markdown.limits')}:**`)
         s.block.limits.forEach((limit) => parts.push(`- ${limit}`))
       }
     }

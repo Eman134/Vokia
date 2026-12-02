@@ -1,6 +1,11 @@
+import { t } from '../../i18n'
 import type { MarkerTone } from '../../ui/UiMarker.vue'
 
-const KNOWN_LABEL: Record<string, string> = { ui: 'interface', divida: 'dívida técnica', cliente: 'pedido de cliente' }
+const KNOWN_LABEL_KEY: Record<string, string> = {
+  ui: 'backlog.tags.ui',
+  divida: 'backlog.tags.divida',
+  cliente: 'backlog.tags.cliente',
+}
 const KNOWN_COLOR: Record<string, string> = {
   bug: 'danger',
   urgente: 'warn',
@@ -33,7 +38,8 @@ export function normalizeTag(raw: string): string | null {
 }
 
 export function tagLabel(tag: string): string {
-  return KNOWN_LABEL[tag] ?? tag
+  const key = KNOWN_LABEL_KEY[tag]
+  return key ? t(key) : tag
 }
 
 export function tagColor(tag: string): string {

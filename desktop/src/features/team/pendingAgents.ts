@@ -1,3 +1,4 @@
+import { i18n } from '../../i18n'
 import type { Channel } from '../channels/channelsApi'
 import { GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import { STATE_LABELS } from './agentStateStyle'
@@ -124,8 +125,11 @@ export function formatPendingStatusLabel(groups: readonly PendingAgentGroup[]): 
   return groups
     .map((group) => {
       const names = group.entries.map((entry) => entry.agent.name).join(', ')
-      const verb = group.entries.length === 1 ? 'está' : 'estão'
-      return `${names} ${verb} ${STATE_LABELS[group.state]}`
+      return i18n.global.t(
+        'team.pendingStatus',
+        { names, state: STATE_LABELS[group.state] },
+        group.entries.length,
+      )
     })
     .join('; ')
 }

@@ -1,3 +1,4 @@
+import { i18n, t } from '../../i18n'
 import type { TurnUsage } from './events'
 
 const THOUSAND = 1_000
@@ -5,7 +6,10 @@ const MILLION = 1_000_000
 const CENT = 0.01
 const MS_PER_SECOND = 1_000
 const SECONDS_PER_MINUTE = 60
-const INT_FORMAT = new Intl.NumberFormat('pt-BR')
+
+function formatInt(value: number): string {
+  return new Intl.NumberFormat(i18n.global.locale.value).format(value)
+}
 
 export function formatTokenCount(value: number): string {
   if (!Number.isFinite(value) || value < 0) return '0'
@@ -92,24 +96,28 @@ export function formatUsageDetails(usage?: TurnUsage): UsageDetail[] {
   if (!usage) return []
   const details: UsageDetail[] = []
   const model = formatUsageModel(usage)
-  if (model) details.push({ label: 'Modelo', value: model })
-  if (usage.inputTokens != null) details.push({ label: 'Entrada', value: `${INT_FORMAT.format(usage.inputTokens)} tokens` })
-  if (usage.outputTokens != null) details.push({ label: 'Saída', value: `${INT_FORMAT.format(usage.outputTokens)} tokens` })
+  if (model) details.push({ label: t('team.usage.model'), value: model })
+  if (usage.inputTokens != null) {
+    details.push({ label: t('team.usage.input'), value: t('team.usage.tokensValue', { count: formatInt(usage.inputTokens) }) })
+  }
+  if (usage.outputTokens != null) {
+    details.push({ label: t('team.usage.output'), value: t('team.usage.tokensValue', { count: formatInt(usage.outputTokens) }) })
+  }
   if (usage.cachedInputTokens != null && usage.cachedInputTokens > 0) {
-    details.push({ label: 'Cache (leitura)', value: `${INT_FORMAT.format(usage.cachedInputTokens)} tokens` })
+    details.push({ label: t('team.usage.cacheRead'), value: t('team.usage.tokensValue', { count: formatInt(usage.cachedInputTokens) }) })
   }
   if (usage.cacheWriteTokens != null && usage.cacheWriteTokens > 0) {
-    details.push({ label: 'Cache (escrita)', value: `${INT_FORMAT.format(usage.cacheWriteTokens)} tokens` })
+    details.push({ label: t('team.usage.cacheWrite'), value: t('team.usage.tokensValue', { count: formatInt(usage.cacheWriteTokens) }) })
   }
   if (usage.thoughtTokens != null && usage.thoughtTokens > 0) {
-    details.push({ label: 'Pensamento', value: `${INT_FORMAT.format(usage.thoughtTokens)} tokens` })
+    details.push({ label: t('team.usage.thought'), value: t('team.usage.tokensValue', { count: formatInt(usage.thoughtTokens) }) })
   }
   if (usage.inputTokens != null || usage.outputTokens != null) {
     const total = (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0)
-    details.push({ label: 'Total', value: `${INT_FORMAT.format(total)} tokens` })
+    details.push({ label: t('team.usage.total'), value: t('team.usage.tokensValue', { count: formatInt(total) }) })
   }
   const cost = formatCostUsd(usage.costUsd)
-  if (cost !== null) details.push({ label: 'Custo', value: cost })
+  if (cost !== null) details.push({ label: t('team.usage.cost'), value: cost })
   return details
 }
 
@@ -117,23 +125,23 @@ export function formatUsageTooltip(usage?: TurnUsage): string {
   if (!usage) return ''
   const parts: string[] = []
   if (usage.provider?.trim()) {
-    parts.push(`Provedor: ${usage.provider.trim()}`)
+    parts.push(`${t('team.usage.provider')}: ${usage.provider.trim()}`)
   }
   if (usage.model?.trim()) {
-    parts.push(`Modelo: ${usage.model.trim()}`)
+    parts.push(`${t('team.usage.model')}: ${usage.model.trim()}`)
   }
   if (usage.inputTokens != null) {
-    parts.push(`Entrada: ${INT_FORMAT.format(usage.inputTokens)} tokens`)
+    parts.push(`${t('team.usage.input')}: ${t('team.usage.tokensValue', { count: formatInt(usage.inputTokens) })}`)
   }
   if (usage.cachedInputTokens != null && usage.cachedInputTokens > 0) {
-    parts.push(`Cache: ${INT_FORMAT.format(usage.cachedInputTokens)} tokens`)
+    parts.push(`${t('team.usage.cache')}: ${t('team.usage.tokensValue', { count: formatInt(usage.cachedInputTokens) })}`)
   }
   if (usage.outputTokens != null) {
-    parts.push(`Saída: ${INT_FORMAT.format(usage.outputTokens)} tokens`)
+    parts.push(`${t('team.usage.output')}: ${t('team.usage.tokensValue', { count: formatInt(usage.outputTokens) })}`)
   }
   const cost = formatCostUsd(usage.costUsd)
   if (cost !== null) {
-    parts.push(`Custo: ${cost}`)
+    parts.push(`${t('team.usage.cost')}: ${cost}`)
   }
   return parts.join(' · ')
 }

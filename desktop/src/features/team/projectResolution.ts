@@ -1,4 +1,13 @@
+import { t } from '../../i18n'
 import type { Project } from '../projects/projectsApi'
+
+export function askProjectNotice(): string {
+  return t('team.projectResolution.askProject')
+}
+
+export function noProjectNotice(): string {
+  return t('team.projectResolution.noProject')
+}
 
 export const ASK_PROJECT_NOTICE =
   'Não sei a qual projeto este pedido se refere. Cite o nome do projeto na mensagem ou fixe um projeto na barra de ação para eu usar sempre ele.'

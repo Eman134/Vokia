@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import type { Agent, VokiaRequestSettled } from './events'
 import { DEFAULT_RECIPIENT, findNamedAgent } from './agents'
 import {
@@ -16,7 +17,7 @@ import { fetchDbProblem } from '../projects/projectsApi'
 import { useProjects } from '../projects/useProjects'
 import { useRoster } from './useRoster'
 import { projectAgentKey } from './projectAgentKey'
-import { ASK_PROJECT_NOTICE, NO_PROJECT_NOTICE, resolveProject } from './projectResolution'
+import { askProjectNotice, noProjectNotice, resolveProject } from './projectResolution'
 import { useConnection } from './useConnection'
 import { useFeed } from './useFeed'
 
@@ -36,8 +37,6 @@ export interface QueuedRequest {
   onRejected?: () => void
   onSettled?: (result: RunResult) => void
 }
-
-const ATTACHMENTS_OTHER_PROJECT_NOTICE = 'Os anexos são de outro projeto. Selecione o projeto deles para enviar.'
 
 export type QueueMove = 'up' | 'down'
 
@@ -107,7 +106,7 @@ export const useRequests = defineStore('requests', () => {
     try {
       callback()
     } catch (error) {
-      feed.feed.push({ type: 'error', message: `Não foi possível atualizar o pedido: ${String(error)}` })
+      feed.feed.push({ type: 'error', message: t('team.requests.updateError', { error: String(error) }) })
     }
   }
 
@@ -168,7 +167,7 @@ export const useRequests = defineStore('requests', () => {
         }
         queue.value.splice(index, 1)
         void removeQueuedRequest(head.id).catch((error) => {
-          feed.feed.push({ type: 'error', message: `Não foi possível remover o pedido da fila: ${String(error)}` })
+          feed.feed.push({ type: 'error', message: t('team.requests.removeError', { error: String(error) }) })
         })
         inFlightByLane.set(lane, head)
         try {
@@ -255,7 +254,7 @@ export const useRequests = defineStore('requests', () => {
     target.text = text
     target.editing = false
     void updateQueuedRequest(id, text).catch((error) => {
-      feed.feed.push({ type: 'error', message: `Não foi possível salvar a edição da fila: ${String(error)}` })
+      feed.feed.push({ type: 'error', message: t('team.requests.saveEditError', { error: String(error) }) })
     })
     void drain()
     return true
@@ -277,7 +276,7 @@ export const useRequests = defineStore('requests', () => {
       queue.value[index] = queue.value[neighbor]!
       queue.value[neighbor] = moved
       void moveQueuedRequest(id, move).catch((error) => {
-        feed.feed.push({ type: 'error', message: `Não foi possível reordenar a fila: ${String(error)}` })
+        feed.feed.push({ type: 'error', message: t('team.requests.reorderError', { error: String(error) }) })
       })
     }
     void drain()
@@ -293,7 +292,7 @@ export const useRequests = defineStore('requests', () => {
       }
       queue.value.splice(index, 1)
       void removeQueuedRequest(id).catch((error) => {
-        feed.feed.push({ type: 'error', message: `Não foi possível remover o pedido da fila: ${String(error)}` })
+        feed.feed.push({ type: 'error', message: t('team.requests.removeQueueError', { error: String(error) }) })
       })
     }
     void drain()
@@ -328,14 +327,14 @@ export const useRequests = defineStore('requests', () => {
       feed.feed.push({ type: 'error', message: String(error) })
       return
     }
-    feed.notify(NO_PROJECT_NOTICE)
+    feed.notify(noProjectNotice())
   }
 
   async function targetProjectId(text: string, recipient: Agent): Promise<number | null> {
     const selected = projects.selected
     const resolution = resolveProject(text, projects.projects, selected?.id ?? null)
     if (resolution.kind === 'ask') {
-      feed.notify(ASK_PROJECT_NOTICE)
+      feed.notify(askProjectNotice())
       return null
     }
     if (resolution.kind === 'no-project') {
@@ -399,7 +398,7 @@ export const useRequests = defineStore('requests', () => {
       return false
     }
     if (attachments.length > 0 && projectId !== options?.attachmentsProjectId) {
-      feed.notify(ATTACHMENTS_OTHER_PROJECT_NOTICE)
+      feed.notify(t('team.requests.attachmentsOtherProject'))
       return false
     }
     // Um id de canal só vale no projeto da tela; texto que aponta outro projeto vai sem canal.

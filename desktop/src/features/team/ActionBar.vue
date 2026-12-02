@@ -324,10 +324,10 @@ function onPointerLeave(): void {
             <button
               type="submit"
               class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-ink px-2.5 text-caption font-semibold text-bg transition-opacity hover:opacity-90"
-              title="Enviar (Enter)"
+              :title="t('team.composer.sendShortcutTitle')"
               data-testid="action-bar-ultra-send"
             >
-              <span>Enviar</span>
+              <span>{{ t('team.composer.sendLabel') }}</span>
               <span aria-hidden="true">↵</span>
             </button>
           </div>

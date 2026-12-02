@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Agent, TurnActivity } from './events'
 import { listTurnWorkSteps, type HistoryWorkStepEntry } from './teamApi'
 import {
@@ -41,6 +42,7 @@ const BADGE_HANDOFF_CLASSES = 'rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny
 const BADGE_OMITTED_CLASSES = 'rounded-sm bg-warn-soft px-1.5 py-0.5 text-tiny font-medium text-warn-text'
 const STEP_ITEM_CLASSES = 'flex min-w-0 items-center gap-1.5 text-meta leading-note text-ink'
 
+const { t } = useI18n()
 const open = ref(false)
 const hoveredIndex = ref<number | null>(null)
 const loading = ref(false)
@@ -88,15 +90,9 @@ const hoveredSummary = computed(() => {
   return step.detail ? `${step.summary} · ${step.detail}` : step.summary
 })
 
-const toggleLabel = computed(() => {
-  const count = totalCount.value
-  return count === 1 ? '1 etapa' : `${count} etapas`
-})
+const toggleLabel = computed(() => t('team.workSteps.stepCount', { count: totalCount.value }))
 
-const omittedLabel = computed(() => {
-  const count = omittedCount.value
-  return count === 1 ? '1 passo anterior omitido' : `${count} passos anteriores omitidos`
-})
+const omittedLabel = computed(() => t('team.workSteps.omittedCount', { count: omittedCount.value }))
 
 async function fetchPersistedSteps(): Promise<void> {
   if (loaded.value || loading.value || props.projectId === null) return
@@ -151,7 +147,7 @@ onMounted(() => {
       <div
         v-if="inlineSteps.length > 0"
         class="inline-flex min-w-0 max-w-full items-center"
-        aria-label="Linha do tempo das etapas executadas"
+        :aria-label="t('team.workSteps.timelineAria')"
         data-testid="work-steps-inline-timeline"
       >
         <template v-for="(step, idx) in inlineSteps" :key="idx">
@@ -179,7 +175,7 @@ onMounted(() => {
           v-if="hiddenInlineCount > 0"
           type="button"
           class="ml-1 shrink-0 cursor-pointer rounded-sm px-1 text-tiny font-semibold text-muted hover:bg-surface-2 hover:text-ink"
-          :title="`Mais ${hiddenInlineCount} ${hiddenInlineCount === 1 ? 'etapa' : 'etapas'}`"
+          :title="t('team.workSteps.moreSteps', { count: hiddenInlineCount })"
           data-testid="work-steps-more-dots"
           @click="toggle"
         >
@@ -200,7 +196,7 @@ onMounted(() => {
           {{ omittedLabel }}
         </span>
         <span v-if="isFallback && effectiveProvider" class="text-tiny text-muted">
-          Provedor: {{ effectiveProvider }}
+          {{ t('team.workSteps.provider', { provider: effectiveProvider }) }}
         </span>
       </div>
       <UiSkeleton v-if="loading && activeSteps.length === 0" type="list-item" :count="3" />

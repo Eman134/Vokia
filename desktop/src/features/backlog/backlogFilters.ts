@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import type { BacklogItem, Sprint } from './backlogTypes'
 
 export const SPRINT_ALL_FILTER = '__all__'
@@ -26,20 +27,20 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const ACTIVITY_DATE_PATTERN = /^(\d{2})\/(\d{2})\/(\d{4}),\s*(\d{2}):(\d{2})(?::(\d{2}))?$/
 
 export const TIME_FILTER_OPTIONS: readonly { value: TimeFilter; label: string }[] = [
-  { value: 'todos', label: 'Tempo: todos' },
-  { value: 'hoje', label: 'Hoje' },
-  { value: 'ultimos-7d', label: 'Últimos 7 dias' },
-  { value: 'ultimos-30d', label: 'Últimos 30 dias' },
-  { value: 'janela-sprint', label: 'Janela da sprint ativa' },
-  { value: 'sem-atividade-7d', label: 'Sem atividade há 7+ dias' },
+  { value: 'todos', get label() { return t('backlog.filters.timeAll') } },
+  { value: 'hoje', get label() { return t('backlog.filters.timeToday') } },
+  { value: 'ultimos-7d', get label() { return t('backlog.filters.timeLast7d') } },
+  { value: 'ultimos-30d', get label() { return t('backlog.filters.timeLast30d') } },
+  { value: 'janela-sprint', get label() { return t('backlog.filters.timeSprintWindow') } },
+  { value: 'sem-atividade-7d', get label() { return t('backlog.filters.timeNoActivity7d') } },
 ]
 
 export const INTERACTION_FILTER_OPTIONS: readonly { value: InteractionFilter; label: string }[] = [
-  { value: 'todas', label: 'Interações: todas' },
-  { value: 'perguntas-abertas', label: 'Com perguntas abertas' },
-  { value: 'alta-5+', label: 'Alta interação (5+)' },
-  { value: 'com-interacoes', label: 'Com interações' },
-  { value: 'sem-interacoes', label: 'Sem interações' },
+  { value: 'todas', get label() { return t('backlog.filters.interactionsAll') } },
+  { value: 'perguntas-abertas', get label() { return t('backlog.filters.interactionsOpenQuestions') } },
+  { value: 'alta-5+', get label() { return t('backlog.filters.interactionsHigh') } },
+  { value: 'com-interacoes', get label() { return t('backlog.filters.interactionsWith') } },
+  { value: 'sem-interacoes', get label() { return t('backlog.filters.interactionsNone') } },
 ]
 
 export function parseActivityTimestamp(at: string): number | null {

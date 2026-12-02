@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { KIND_LABELS, optionMessage } from '../decisions/decisionCopy'
@@ -17,6 +18,7 @@ const props = defineProps<{
   itemId?: string
 }>()
 
+const { t } = useI18n()
 const decisionsStore = useDecisions()
 const requests = useRequests()
 const projects = useProjects()
@@ -39,7 +41,7 @@ const pendingCard = computed(() =>
 
 const displayOptions = computed(() => {
   if (props.decision.options.length > 0) return props.decision.options
-  if (props.decision.kind === 'aprovacao') return ['Aprovar', 'Recusar']
+  if (props.decision.kind === 'aprovacao') return [t('decisions.approve'), t('team.triage.reject')]
   return []
 })
 
@@ -57,7 +59,7 @@ async function submitAnswer(answer: string): Promise<void> {
     } else {
       const projectId = projects.selected?.id
       if (projectId !== undefined) {
-        const prompt = `Sobre "${props.decision.title}": ${clean}`
+        const prompt = t('team.inlineDecision.replyPrompt', { title: props.decision.title, answer: clean })
         await requests.send(prompt, props.agent, {
           projectId,
           itemId: props.itemId,
@@ -77,8 +79,10 @@ async function requestMoreDetail(): Promise<void> {
   if (projectId === undefined) return
   detailRequested.value = true
   const optionsHint =
-    displayOptions.value.length > 0 ? ` Opções apresentadas: ${displayOptions.value.join(', ')}.` : ''
-  const prompt = `Detalhe melhor o que você quer dizer com a decisão "${props.decision.title}".${optionsHint} Explique o contexto, impactos e prós/contras de cada opção para que eu possa decidir.`
+    displayOptions.value.length > 0
+      ? t('team.inlineDecision.detailOptionsHint', { options: displayOptions.value.join(', ') })
+      : ''
+  const prompt = t('team.inlineDecision.detailPrompt', { title: props.decision.title, optionsHint })
   await requests.send(prompt, props.agent, {
     projectId,
     itemId: props.itemId,
@@ -105,12 +109,12 @@ async function requestMoreDetail(): Promise<void> {
         class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-tiny font-medium text-muted transition-colors hover:border-ink hover:text-ink disabled:opacity-50"
         :class="INK_FOCUS_CLASSES"
         :disabled="detailRequested || sending"
-        title="Pedir ao agente para explicar melhor esta decisão"
+        :title="t('team.inlineDecision.detailTitle')"
         data-testid="inline-decision-detail-btn"
         @click="requestMoreDetail()"
       >
         <span aria-hidden="true">?</span>
-        <span>{{ detailRequested ? 'Detalhamento pedido' : 'Detalhar melhor' }}</span>
+        <span>{{ t(detailRequested ? 'team.inlineDecision.detailRequested' : 'team.inlineDecision.detailAction') }}</span>
       </button>
     </header>
 
@@ -126,7 +130,7 @@ async function requestMoreDetail(): Promise<void> {
       data-testid="inline-decision-answered"
     >
       <span aria-hidden="true">✓</span>
-      <span>Respondido: {{ answeredWith }}</span>
+      <span>{{ t('team.inlineDecision.answered', { answer: answeredWith }) }}</span>
     </div>
 
     <template v-else>
@@ -152,7 +156,7 @@ async function requestMoreDetail(): Promise<void> {
         <input
           v-model="otherText"
           type="text"
-          placeholder="Outro… digite sua resposta"
+          :placeholder="t('team.inlineDecision.otherPlaceholder')"
           :disabled="sending"
           class="h-8 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-muted focus:ring-2 focus:ring-accent focus:outline-none disabled:opacity-50"
           data-testid="inline-decision-other-input"
@@ -163,7 +167,7 @@ async function requestMoreDetail(): Promise<void> {
           size="sm"
           :disabled="sending || otherText.trim() === ''"
         >
-          Responder
+          {{ t('decisions.answer') }}
         </UiButton>
       </form>
     </template>

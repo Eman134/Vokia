@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import type { RailPage } from '../../shell/railNav'
 
 export type ComposeSize = 'feature'
@@ -10,40 +11,56 @@ export interface PageAction {
 
 export const ACTION_SHORTCUT_MODIFIER = 'Alt'
 
-export const PAGE_ACTIONS: Record<RailPage, PageAction[]> = {
-  projetos: [{ id: 'novo-projeto', label: 'Novo projeto' }],
+const PAGE_ACTION_DEFS: Record<RailPage, Array<{ id: string; size?: ComposeSize }>> = {
+  projetos: [{ id: 'novo-projeto' }],
   mapa: [
-    { id: 'pausar-time', label: 'Pausar time' },
-    { id: 'nova-feature', label: 'Nova feature', size: 'feature' },
+    { id: 'pausar-time' },
+    { id: 'nova-feature', size: 'feature' },
   ],
   backlog: [
-    { id: 'novo-pedido', label: 'Novo pedido', size: 'feature' },
-    { id: 'triar-pendentes', label: 'Triar pendentes' },
+    { id: 'novo-pedido', size: 'feature' },
+    { id: 'triar-pendentes' },
   ],
   conversas: [
-    { id: 'nova-conversa', label: 'Nova conversa' },
-    { id: 'pausar-todos', label: 'Pausar todos' },
+    { id: 'nova-conversa' },
+    { id: 'pausar-todos' },
   ],
   canvas: [
-    { id: 'novo-artefato', label: 'Novo artefato' },
-    { id: 'gerar-cards', label: 'Gerar cards' },
+    { id: 'novo-artefato' },
+    { id: 'gerar-cards' },
   ],
   memoria: [
-    { id: 'revisar-fatos', label: 'Revisar fatos' },
-    { id: 'buscar-na-memoria', label: 'Buscar na memória' },
+    { id: 'revisar-fatos' },
+    { id: 'buscar-na-memoria' },
   ],
   agentes: [
-    { id: 'novo-agente', label: 'Novo agente' },
-    { id: 'enhance', label: 'Enhance' },
+    { id: 'novo-agente' },
+    { id: 'enhance' },
   ],
-  estatisticas: [{ id: 'exportar', label: 'Exportar' }],
+  estatisticas: [{ id: 'exportar' }],
   skills: [
-    { id: 'nova-skill', label: 'Nova skill' },
-    { id: 'buscar-skill', label: 'Buscar skill' },
+    { id: 'nova-skill' },
+    { id: 'buscar-skill' },
   ],
   diff: [
-    { id: 'pedir-correcao', label: 'Pedir correção' },
-    { id: 'abrir-pr', label: 'Abrir PR' },
+    { id: 'pedir-correcao' },
+    { id: 'abrir-pr' },
   ],
-  config: [{ id: 'verificar-clis', label: 'Verificar CLIs' }],
+  config: [{ id: 'verificar-clis' }],
 }
+
+export function pageActionsFor(page: RailPage): PageAction[] {
+  return PAGE_ACTION_DEFS[page].map((def) => ({
+    ...def,
+    label: t(`team.pageActions.${def.id}`),
+  }))
+}
+
+export const PAGE_ACTIONS = new Proxy({} as Record<RailPage, PageAction[]>, {
+  get(_target, prop: string) {
+    if (typeof prop === 'string' && Object.hasOwn(PAGE_ACTION_DEFS, prop)) {
+      return pageActionsFor(prop as RailPage)
+    }
+    return undefined
+  },
+})

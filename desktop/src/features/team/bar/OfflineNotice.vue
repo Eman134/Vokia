@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useConnection } from '../useConnection'
 import { BAR_WRAP_CLASSES, PILL_CLASSES } from './barClasses'
 
+const { t } = useI18n()
 const connection = useConnection()
 </script>
 
@@ -24,7 +26,7 @@ const connection = useConnection()
         <path d="M2 8.8a15 15 0 0 1 20 0" />
         <path d="M3 3l18 18" />
       </svg>
-      <span class="text-label font-semibold text-danger">Sem conexão</span>
+      <span class="text-label font-semibold text-danger">{{ t('team.offline') }}</span>
     </div>
   </div>
 </template>

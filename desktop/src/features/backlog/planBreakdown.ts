@@ -1,3 +1,4 @@
+import { i18n, t } from '../../i18n'
 import { planProgress, type Progress } from '../artifacts/planProgress'
 import type { BacklogColumn, BacklogItem, ScriptBlock } from './backlogTypes'
 import type { OrchTaskStage, TaskStageState } from '../orchestration/orchestrationTypes'
@@ -41,16 +42,16 @@ export interface PlanBreakdown {
 const PLAN_PREFIX = 'plano-'
 const TASK_SEPARATOR = ';'
 
-const LINK_PREFIX_KIND: readonly [string, string][] = [
-  ['plano-', 'plano'],
-  ['adr-', 'ADR'],
-  ['doc-', 'doc'],
-  ['spec-', 'spec'],
+const LINK_PREFIX_KIND: readonly [string, () => string][] = [
+  ['plano-', () => t('backlog.plan.linkKindPlan')],
+  ['adr-', () => 'ADR'],
+  ['doc-', () => 'doc'],
+  ['spec-', () => 'spec'],
 ]
 
 export function linkKind(id: string): string {
   const lower = id.toLowerCase()
-  return LINK_PREFIX_KIND.find(([prefix]) => lower.startsWith(prefix))?.[1] ?? 'link'
+  return LINK_PREFIX_KIND.find(([prefix]) => lower.startsWith(prefix))?.[1]() ?? 'link'
 }
 
 const COLUMN_STATUS: Partial<Record<BacklogColumn, BreakdownStatus>> = {
@@ -94,8 +95,7 @@ function directStageNumber(stageId: string, itemId: string): number | undefined 
 }
 
 export function planSummaryLabel(count: number, estimate?: string): string {
-  const noun = count === 1 ? 'micro-tarefa' : 'micro-tarefas'
-  const base = `${count} ${noun}`
+  const base = i18n.global.t('backlog.plan.summaryCount', { count }, count)
   const trimmedEstimate = estimate?.trim()
   return trimmedEstimate ? `${base} · ${trimmedEstimate}` : base
 }

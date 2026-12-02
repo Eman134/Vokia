@@ -1,3 +1,5 @@
+import { t } from '../../i18n'
+
 export type FibonacciEffort = 1 | 2 | 3 | 5 | 8 | 13
 
 export interface EffortMeta {
@@ -15,7 +17,7 @@ const HOUR_MS = 60 * MINUTE_MS
 export const FIBONACCI_EFFORT_META: readonly EffortMeta[] = [
   {
     level: 1,
-    label: 'Trivial',
+    get label() { return t('backlog.effort.trivial') },
     humanLabel: '~30m',
     humanDurationMs: 30 * MINUTE_MS,
     barClass: 'bg-muted/45',
@@ -23,7 +25,7 @@ export const FIBONACCI_EFFORT_META: readonly EffortMeta[] = [
   },
   {
     level: 2,
-    label: 'Baixo',
+    get label() { return t('backlog.effort.low') },
     humanLabel: '~2h',
     humanDurationMs: 2 * HOUR_MS,
     barClass: 'bg-ok/75',
@@ -31,7 +33,7 @@ export const FIBONACCI_EFFORT_META: readonly EffortMeta[] = [
   },
   {
     level: 3,
-    label: 'Médio',
+    get label() { return t('backlog.effort.medium') },
     humanLabel: '~4h',
     humanDurationMs: 4 * HOUR_MS,
     barClass: 'bg-accent/70',
@@ -39,7 +41,7 @@ export const FIBONACCI_EFFORT_META: readonly EffortMeta[] = [
   },
   {
     level: 5,
-    label: 'Alto',
+    get label() { return t('backlog.effort.high') },
     humanLabel: '~8h',
     humanDurationMs: 8 * HOUR_MS,
     barClass: 'bg-accent',
@@ -47,7 +49,7 @@ export const FIBONACCI_EFFORT_META: readonly EffortMeta[] = [
   },
   {
     level: 8,
-    label: 'Muito alto',
+    get label() { return t('backlog.effort.veryHigh') },
     humanLabel: '~20h',
     humanDurationMs: 20 * HOUR_MS,
     barClass: 'bg-warn',
@@ -55,7 +57,7 @@ export const FIBONACCI_EFFORT_META: readonly EffortMeta[] = [
   },
   {
     level: 13,
-    label: 'Épico',
+    get label() { return t('backlog.effort.epic') },
     humanLabel: '~40h',
     humanDurationMs: 40 * HOUR_MS,
     barClass: 'bg-danger',

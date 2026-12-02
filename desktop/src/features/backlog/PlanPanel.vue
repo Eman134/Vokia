@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
 import UiMarker from '../../ui/UiMarker.vue'
@@ -39,20 +40,14 @@ import {
 // simplified: modo do modal de item, sem pedido de plano; o Triar leva ao fluxo completo do PlanDialog.
 const props = defineProps<{ item: BacklogItem; simplified?: boolean }>()
 
+const { t } = useI18n()
+
 const SIMPLIFIED_FRAME = 'rounded-md border border-line p-3'
-const DISCARD_MESSAGE = 'Descarta a proposta do plano. Dá para pedir outra depois.'
-const PENDING_QUESTION_TEXT = 'Há uma pergunta esperando você no painel de Decisões.'
-const UNREVIEWED_PLAN_HINT = `Plano ainda não revisado; ele só vai para ${COLUMN_LABEL.Ready} depois da revisão.`
 const TRIAGE_ACTION = { label: 'Triar', id: 'triar' } as const
-const AGENT_SLOT_LABEL = 'Escolher quem planeja'
-const DEPTH_SLOT_LABEL = 'Escolher a profundidade'
 const SLOT_PORTRAIT_SIZE = 20
-const CHECKING_REASON = 'Verificando a conexão com os agentes.'
-const ADJUST_HINT = 'o que ajustar?'
-const NOTE_CONTEXT_PREFIX = 'Vai junto a nota salva:'
 
 const lotsLabel = (count: number, estimate: string): string => {
-  const base = `propôs ${count} ${count === 1 ? 'lote' : 'lotes'}`
+  const base = t('backlog.plan.panel.proposedLots', { count }, count)
   return estimate ? `${base}, ${estimate}` : base
 }
 
@@ -71,11 +66,11 @@ const decisions = useDecisions()
 const agent = ref<Agent>(DEFAULT_RECIPIENT)
 const depth = ref<PlanDepth>(DEFAULT_DEPTH)
 const detailLevel = ref<PlanDetailLevel>(DEFAULT_DETAIL_LEVEL)
-const DETAIL_LEVEL_OPTIONS: readonly { label: string; value: PlanDetailLevel }[] = [
+const DETAIL_LEVEL_OPTIONS = computed<readonly { label: string; value: PlanDetailLevel }[]>(() => [
   { label: DETAIL_LEVEL_LABELS.basico, value: 'basico' },
   { label: DETAIL_LEVEL_LABELS.medio, value: 'medio' },
   { label: DETAIL_LEVEL_LABELS.detalhado, value: 'detalhado' },
-]
+])
 const note = ref(props.item.planNote ?? '')
 const adjusting = ref(false)
 
@@ -83,7 +78,7 @@ const current = computed(() => itemPlan.planOf(props.item.id))
 const canUnlink = computed(() => UNLINKABLE_COLUMNS.includes(props.item.column ?? DEFAULT_COLUMN))
 const agentName = computed(() => roster.profileOf(current.value.agent ?? agent.value)?.name ?? '')
 const chosenAgentName = computed(() => roster.profileOf(agent.value)?.name ?? agent.value)
-const blockedReason = computed(() => (connection.checking ? CHECKING_REASON : null))
+const blockedReason = computed(() => (connection.checking ? t('backlog.plan.panel.checkingReason') : null))
 const requestBlocked = computed(() => blockedReason.value !== null)
 const parsed = computed(() => parseProposal(current.value.proposal ?? ''))
 const pendingQuestion = computed(() => itemPlan.hasPendingQuestion(props.item.id))
@@ -122,8 +117,8 @@ function onCardAction(action: TaskCardAction): void {
 
       <template v-else>
         <p class="text-section leading-[2] text-ink" data-testid="plan-sentence">
-          Peça a
-          <PlanSlotPicker :label="AGENT_SLOT_LABEL" data-testid="plan-agent-slot">
+          {{ t('backlog.plan.panel.askPrefix') }}
+          <PlanSlotPicker :label="t('backlog.plan.panel.agentSlotLabel')" data-testid="plan-agent-slot">
             <template #value>
               <AgentPortrait :who="agent" :size="SLOT_PORTRAIT_SIZE" />
               {{ chosenAgentName }}
@@ -132,8 +127,8 @@ function onCardAction(action: TaskCardAction): void {
               <PlanAgentCast v-model="agent" @chosen="close" />
             </template>
           </PlanSlotPicker>
-          um plano
-          <PlanSlotPicker :label="DEPTH_SLOT_LABEL" data-testid="plan-depth-slot">
+          {{ t('backlog.plan.panel.aPlanPrefix') }}
+          <PlanSlotPicker :label="t('backlog.plan.panel.depthSlotLabel')" data-testid="plan-depth-slot">
             <template #value>{{ DEPTH_LABELS[depth] }}</template>
             <template #default="{ close }">
               <PlanDepthCards v-model="depth" @chosen="close" />
@@ -141,17 +136,17 @@ function onCardAction(action: TaskCardAction): void {
           </PlanSlotPicker>.
         </p>
         <div class="flex flex-wrap items-center gap-2" data-testid="plan-detail-level">
-          <span class="text-caption font-medium text-muted">Detalhamento do plano:</span>
+          <span class="text-caption font-medium text-muted">{{ t('backlog.plan.panel.detailLevelHeading') }}</span>
           <UiSegmented
             v-model="detailLevel"
             :options="DETAIL_LEVEL_OPTIONS"
-            label="Nível de detalhamento do plano"
+            :label="t('backlog.plan.panel.detailLevelAria')"
             wrap
           />
         </div>
         <PlanNoteField v-model="note" :agent-name="chosenAgentName" @submit="requestPlan" />
         <UiButton class="self-start" variant="primary" size="lg" :disabled="requestBlocked" @press="requestPlan">
-          Pedir plano
+          {{ t('backlog.plan.panel.requestPlan') }}
         </UiButton>
         <p v-if="blockedReason" class="text-caption text-muted" role="status">{{ blockedReason }}</p>
       </template>
@@ -166,7 +161,7 @@ function onCardAction(action: TaskCardAction): void {
         @answer="decisions.setOpen(true)"
       />
       <template v-else>
-        <p class="text-control font-medium text-ink">{{ agentName }} está escrevendo o plano</p>
+        <p class="text-control font-medium text-ink">{{ t('backlog.plan.panel.writingPlan', { agent: agentName }) }}</p>
         <ol class="flex flex-col gap-1 text-caption text-muted">
           <li v-for="(step, index) in PLAN_STEPS" :key="step">
             {{ index < PLAN_STEPS.length - 1 ? '✓' : '…' }} {{ step }}
@@ -174,8 +169,8 @@ function onCardAction(action: TaskCardAction): void {
         </ol>
         <p v-if="current.interim" class="whitespace-pre-wrap text-caption text-muted">{{ current.interim }}</p>
         <template v-if="pendingQuestion">
-          <p class="text-control text-ink">{{ PENDING_QUESTION_TEXT }}</p>
-          <UiButton class="self-start" variant="approve" size="sm" @press="decisions.setOpen(true)">Responder</UiButton>
+          <p class="text-control text-ink">{{ t('backlog.plan.panel.pendingQuestion') }}</p>
+          <UiButton class="self-start" variant="approve" size="sm" @press="decisions.setOpen(true)">{{ t('decisions.answer') }}</UiButton>
         </template>
       </template>
       <div class="flex flex-wrap gap-2">
@@ -185,9 +180,9 @@ function onCardAction(action: TaskCardAction): void {
           size="sm"
           @press="itemPlan.promoteInterim(item.id)"
         >
-          Usar a última resposta como proposta
+          {{ t('backlog.plan.panel.useLastReply') }}
         </UiButton>
-        <UiButton variant="quiet" size="sm" @press="itemPlan.cancel(item.id)">Cancelar</UiButton>
+        <UiButton variant="quiet" size="sm" @press="itemPlan.cancel(item.id)">{{ t('common.cancel') }}</UiButton>
       </div>
     </template>
 
@@ -203,40 +198,40 @@ function onCardAction(action: TaskCardAction): void {
             <p v-if="lot.tasks" class="text-caption text-muted">{{ lot.tasks }}</p>
           </li>
         </ol>
-        <p v-if="parsed.risk" class="text-caption text-ink">Risco: {{ parsed.risk }}</p>
+        <p v-if="parsed.risk" class="text-caption text-ink">{{ t('backlog.plan.panel.riskPrefix', { risk: parsed.risk }) }}</p>
         <div v-if="parsed.tags.length" class="flex flex-wrap items-center gap-1.5">
-          <span class="text-caption text-muted">Etiquetas sugeridas</span>
+          <span class="text-caption text-muted">{{ t('backlog.plan.panel.suggestedTags') }}</span>
           <UiMarker v-for="tag in parsed.tags" :key="tag" :tone="tagMarkerTone(tag)" class="text-meta">{{ tagLabel(tag) }}</UiMarker>
         </div>
         <MarkdownText v-if="parsed.summary" :text="parsed.summary" class="text-caption! text-muted!" />
       </template>
       <template v-else>
-        <p class="text-label font-semibold text-ink">Proposta de {{ agentName }}</p>
+        <p class="text-label font-semibold text-ink">{{ t('backlog.plan.panel.proposalFrom', { agent: agentName }) }}</p>
         <MarkdownText v-if="current.proposal" :text="current.proposal" />
       </template>
       <div class="flex flex-wrap gap-2">
-        <UiButton variant="approve" size="lg" @press="itemPlan.accept(item.id)">Aprovar plano</UiButton>
-        <UiButton variant="primary" size="lg" @press="acceptAndRun(item.id)">Aprovar e implementar</UiButton>
-        <UiButton variant="quiet" size="lg" :aria-expanded="adjusting" @press="adjusting = !adjusting">Ajustar</UiButton>
+        <UiButton variant="approve" size="lg" @press="itemPlan.accept(item.id)">{{ t('backlog.plan.panel.approvePlan') }}</UiButton>
+        <UiButton variant="primary" size="lg" @press="acceptAndRun(item.id)">{{ t('backlog.plan.panel.approveAndRun') }}</UiButton>
+        <UiButton variant="quiet" size="lg" :aria-expanded="adjusting" @press="adjusting = !adjusting">{{ t('backlog.plan.panel.adjust') }}</UiButton>
         <UiConfirm
-          label="Descartar"
-          :message="DISCARD_MESSAGE"
-          confirm-label="Descartar proposta"
+          :label="t('backlog.plan.panel.discard')"
+          :message="t('backlog.plan.panel.discardMessage')"
+          :confirm-label="t('backlog.plan.panel.discardConfirm')"
           @confirm="itemPlan.discard(item.id)"
         />
       </div>
       <div v-if="adjusting" class="flex flex-col gap-1.5 border-l-[1.5px] border-ink-pen pl-3">
-        <span class="font-hand text-annotation text-ink-pen">{{ ADJUST_HINT }}</span>
+        <span class="font-hand text-annotation text-ink-pen">{{ t('backlog.plan.panel.adjustHint') }}</span>
         <PlanAdjustForm @submit="sendAdjust" />
-        <p v-if="item.planNote" class="line-clamp-2 text-meta text-muted">{{ NOTE_CONTEXT_PREFIX }} {{ item.planNote }}</p>
+        <p v-if="item.planNote" class="line-clamp-2 text-meta text-muted">{{ t('backlog.plan.panel.noteContextPrefix') }} {{ item.planNote }}</p>
       </div>
     </template>
 
     <template v-else>
       <p class="text-control font-medium text-ink">{{ current.plan?.name }}</p>
       <p class="text-caption text-muted">{{ current.plan?.meta }}</p>
-      <p v-if="current.plan?.meta !== REVIEWED_PLAN_META && (props.item.column ?? DEFAULT_COLUMN) === DEFAULT_COLUMN" class="text-caption text-muted">{{ UNREVIEWED_PLAN_HINT }}</p>
-      <UiButton v-if="canUnlink" class="self-start" variant="quiet" size="sm" @press="itemPlan.unlink(item.id)">Desvincular</UiButton>
+      <p v-if="current.plan?.meta !== REVIEWED_PLAN_META && (props.item.column ?? DEFAULT_COLUMN) === DEFAULT_COLUMN" class="text-caption text-muted">{{ t('backlog.plan.panel.unreviewedHint', { ready: COLUMN_LABEL.Ready }) }}</p>
+      <UiButton v-if="canUnlink" class="self-start" variant="quiet" size="sm" @press="itemPlan.unlink(item.id)">{{ t('backlog.plan.panel.unlink') }}</UiButton>
     </template>
   </div>
 </template>

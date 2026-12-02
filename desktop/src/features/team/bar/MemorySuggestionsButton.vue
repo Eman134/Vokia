@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useFlow } from '../useFlow'
 import { useProjects } from '../../projects/useProjects'
 import { useLearningSuggestions } from '../../memory/useLearningSuggestions'
@@ -8,6 +9,7 @@ import MemorySuggestionsPopover from './MemorySuggestionsPopover.vue'
 
 const open = defineModel<boolean>('open')
 
+const { t } = useI18n()
 const flow = useFlow()
 const projects = useProjects()
 const learning = useLearningSuggestions()
@@ -42,8 +44,8 @@ onMounted(() => {
       variant="quiet"
       size="sm"
       class="gap-1.5 px-2"
-      aria-label="Sugestões de memória pendentes"
-      title="Sugestões de memória pendentes"
+      :aria-label="t('team.memorySuggestions.pendingTitle')"
+      :title="t('team.memorySuggestions.pendingTitle')"
       aria-haspopup="dialog"
       :aria-expanded="open"
       data-testid="memory-suggestions-button"

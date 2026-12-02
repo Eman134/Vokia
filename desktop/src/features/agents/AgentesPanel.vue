@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
@@ -63,11 +64,13 @@ const FRAME_CLASSES = 'shrink-0 p-0.5'
 const PORTRAIT_SIZE = 28
 const FICHA_PORTRAIT_SIZE = 44
 
-const TIER_LABELS: Record<ModelTier, string> = {
-  basic: 'Básico',
-  intermediate: 'Intermediário',
-  advanced: 'Avançado',
-}
+const { t } = useI18n()
+
+const TIER_LABELS = computed<Record<ModelTier, string>>(() => ({
+  basic: t('providers.tierBasic'),
+  intermediate: t('providers.tierIntermediate'),
+  advanced: t('providers.tierAdvanced'),
+}))
 
 const roster = useRoster()
 const providers = useProviders()
@@ -136,35 +139,35 @@ const modelSummary = computed(() => {
   const preset = roster.presets.find((p) => p.id === agent.cli)
   const providerLabel = preset?.label ?? agent.cli
   const baseModel = agent.modelTier
-    ? `${TIER_LABELS[agent.modelTier]} (${agent.model})`
+    ? `${TIER_LABELS.value[agent.modelTier]} (${agent.model})`
     : agent.model
   const effort = normalizeReasoningEffort(agent.reasoningEffort)
   const effortText = effort ? ` · ${EFFORT_LABELS[effort]}` : ''
-  const prefix = agent.followDefaultLlm ? 'Padrão global · ' : ''
+  const prefix = agent.followDefaultLlm ? t('agents.panel.globalDefaultPrefix') : ''
   return `${prefix}${providerLabel} · ${baseModel}${effortText}`
 })
 
 const backupSummary = computed(() => {
   const agent = selected.value
-  if (!agent) return 'Fallback global'
-  if (agent.backupMode === 'ask') return 'Perguntar antes'
+  if (!agent) return t('agents.panel.backupGlobal')
+  if (agent.backupMode === 'ask') return t('agents.panel.backupAsk')
   if (agent.backupMode === 'auto') {
     const count = agent.fallback.length
-    return count > 0 ? `Automático (${count} ${count === 1 ? 'modelo' : 'modelos'})` : 'Automático (0 modelos)'
+    return t('agents.panel.backupAuto', { models: t('agents.panel.modelsCount', { count }, count) })
   }
   if (agent.fallback.length > 0) {
-    return `${agent.fallback.length} ${agent.fallback.length === 1 ? 'modelo' : 'modelos'}`
+    return t('agents.panel.modelsCount', { count: agent.fallback.length }, agent.fallback.length)
   }
-  return 'Fallback global'
+  return t('agents.panel.backupGlobal')
 })
 
 const chatColorInfo = computed(() => findChatColor(selected.value?.chatColor))
 
 const notificationSummary = computed(() => {
   const mode = selected.value?.notificationMode
-  if (mode === 'needs_me') return 'Só quando precisar de mim'
-  if (mode === 'mute') return 'Silenciar'
-  return 'Padrão do app (Todas)'
+  if (mode === 'needs_me') return t('agents.panel.notifyNeedsMe')
+  if (mode === 'mute') return t('agents.panel.notifyMute')
+  return t('agents.panel.notifyDefault')
 })
 
 const transportSummary = computed(() => {
@@ -172,25 +175,25 @@ const transportSummary = computed(() => {
   if (!agent) return ''
   const preset = roster.presets.find((p) => p.id === agent.cli)
   const transport = preset?.toolTransport ?? (preset?.supportsMcp ? 'mcp-native' : 'none')
-  if (transport === 'mcp-native') return 'MCP nativo'
-  if (transport === 'vokia-cli') return 'Vokia CLI'
-  return 'Só texto'
+  if (transport === 'mcp-native') return t('agents.panel.transportMcp')
+  if (transport === 'vokia-cli') return t('agents.panel.transportCli')
+  return t('agents.panel.transportTextOnly')
 })
 
 const permissionsSummary = computed(() => {
   const mode = executionMode.modeOf(projects.selected?.id)
-  return EXECUTION_MODE_INFO[mode]?.label ?? 'Leitura'
+  return EXECUTION_MODE_INFO[mode]?.label ?? t('agents.panel.permReadFallback')
 })
 
 const foldersSummary = computed(() => {
   const count = selected.value?.extraDirs?.length ?? 0
-  if (count === 0) return 'Nenhuma adicionada'
-  return count === 1 ? '1 pasta' : `${count} pastas`
+  if (count === 0) return t('agents.panel.foldersNone')
+  return t('agents.panel.foldersCount', { count }, count)
 })
 
 const instructionsSummary = computed(() => {
   const len = selected.value?.extraInstructions.trim().length ?? 0
-  return len > 0 ? `${len} chars` : 'Padrão'
+  return len > 0 ? t('agents.panel.charsCount', { count: len }) : t('agents.panel.defaultWord')
 })
 
 function buildDraft(agent: AgentProfile, overridesDraft: Partial<AgentDraft> = {}): AgentDraft {
@@ -402,8 +405,8 @@ async function removeSelected(): Promise<void> {
                 type="button"
                 class="absolute -right-1 -bottom-1 grid size-5 cursor-pointer place-items-center rounded-full border border-line bg-surface text-tiny text-ink shadow-seg hover:bg-surface-2"
                 :class="INK_FOCUS_CLASSES"
-                aria-label="Editar avatar"
-                title="Editar avatar"
+                :aria-label="t('agents.panel.editAvatar')"
+                :title="t('agents.panel.editAvatar')"
                 @click="openSubpanel('avatar', $event)"
               >
                 &#9998;
@@ -418,7 +421,7 @@ async function removeSelected(): Promise<void> {
                   :restoring="Boolean(overrides.restoring[selected.id])"
                   @restore="overrides.restore(selected.id)"
                 />
-                <span v-if="identitySaved" class="text-tiny text-ok">Salvo</span>
+                <span v-if="identitySaved" class="text-tiny text-ok">{{ t('agents.panel.saved') }}</span>
               </div>
               <p v-if="selected.builtin" class="text-small text-muted">{{ BUILTIN_TEXT }}</p>
             </div>
@@ -426,7 +429,7 @@ async function removeSelected(): Promise<void> {
 
           <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label class="flex flex-col gap-0.5">
-              <span class="text-small font-medium text-muted">Nome</span>
+              <span class="text-small font-medium text-muted">{{ t('agents.panel.nameLabel') }}</span>
               <input
                 v-model="draftName"
                 type="text"
@@ -436,7 +439,7 @@ async function removeSelected(): Promise<void> {
               />
             </label>
             <label class="flex flex-col gap-0.5">
-              <span class="text-small font-medium text-muted">Título</span>
+              <span class="text-small font-medium text-muted">{{ t('agents.panel.titleLabel') }}</span>
               <input
                 v-model="draftTitle"
                 type="text"
@@ -449,7 +452,7 @@ async function removeSelected(): Promise<void> {
             </label>
           </div>
           <label class="flex flex-col gap-0.5">
-            <span class="text-small font-medium text-muted">Descrição</span>
+            <span class="text-small font-medium text-muted">{{ t('agents.panel.descriptionLabel') }}</span>
             <input
               v-model="draftDescription"
               type="text"
@@ -468,29 +471,29 @@ async function removeSelected(): Promise<void> {
         <section class="flex flex-col gap-1.5">
           <div :class="SECTION_CARD_CLASSES">
             <AgentSettingsRow
-              label="Modelo"
+              :label="t('agents.panel.modelLabel')"
               :summary="modelSummary"
               chevron="down"
               @press="modelPickerOpen = true"
             />
             <AgentSettingsRow
-              label="Instruções"
+              :label="t('agents.panel.instructionsLabel')"
               :summary="instructionsSummary"
               @press="openSubpanel('instructions', $event)"
             />
             <AgentSettingsRow
-              label="Uso"
-              summary="Ver estatísticas"
+              :label="t('agents.panel.usageLabel')"
+              :summary="t('agents.panel.viewStats')"
               @press="openUsageForAgent()"
             />
             <AgentSettingsRow
-              label="Permissões"
+              :label="t('agents.panel.permissionsLabel')"
               :summary="permissionsSummary"
               @press="openSubpanel('permissions', $event)"
             />
             <AgentSettingsRow
-              label="Habilidades"
-              summary="0 atribuídas"
+              :label="t('agents.panel.skillsLabel')"
+              :summary="t('agents.panel.skillsSummary')"
               @press="openSubpanel('skills', $event)"
             />
           </div>
@@ -505,7 +508,7 @@ async function removeSelected(): Promise<void> {
           data-testid="agent-advanced-toggle"
           @click="showAdvanced = true"
         >
-          <span>Avançado</span>
+          <span>{{ t('agents.panel.advancedLabel') }}</span>
           <span aria-hidden="true">›</span>
         </button>
 
@@ -520,11 +523,11 @@ async function removeSelected(): Promise<void> {
             <div
               role="dialog"
               aria-modal="true"
-              :aria-label="`Configurações avançadas · ${selected.name}`"
+              :aria-label="t('agents.panel.advancedModalAria', { name: selected.name })"
               class="flex max-h-[85vh] w-[92vw] max-w-lg flex-col gap-4 overflow-y-auto rounded-[20px] border border-line bg-surface p-5 shadow-paper"
             >
               <header class="flex items-center justify-between gap-2">
-                <h2 class="text-control font-semibold text-ink">Avançado · {{ selected.name }}</h2>
+                <h2 class="text-control font-semibold text-ink">{{ t('agents.panel.advancedTitle', { name: selected.name }) }}</h2>
                 <UiCloseButton @press="showAdvanced = false" />
               </header>
           <!-- Cérebro -->
@@ -532,13 +535,13 @@ async function removeSelected(): Promise<void> {
             <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_BRAIN }}</h3>
             <div :class="SECTION_CARD_CLASSES">
               <AgentSettingsRow
-                label="Modelos de reserva"
+                :label="t('agents.panel.backupModelsLabel')"
                 :summary="backupSummary"
                 @press="showAdvanced = false; openSubpanel('backup', $event)"
               />
               <AgentSettingsRow
-                label="Cor do chat"
-                :summary="chatColorInfo?.label ?? 'Nenhuma'"
+                :label="t('agents.panel.chatColorLabel')"
+                :summary="chatColorInfo?.label ?? t('common.none')"
                 :swatch-class="chatColorInfo?.swatchClass ?? null"
                 @press="showAdvanced = false; openSubpanel('chatColor', $event)"
               />
@@ -550,18 +553,18 @@ async function removeSelected(): Promise<void> {
             <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_KNOWS }}</h3>
             <div :class="SECTION_CARD_CLASSES">
               <AgentSettingsRow
-                label="Memórias"
-                :summary="`${learning.memories.length} salvas`"
+                :label="t('agents.panel.memoriesLabel')"
+                :summary="t('agents.panel.memoriesSaved', { count: learning.memories.length })"
                 @press="showAdvanced = false; openAgentMemories()"
               />
               <AgentSettingsRow
-                label="Arquivos"
+                :label="t('agents.panel.filesLabel')"
                 summary="0 B"
                 @press="showAdvanced = false; openSubpanel('files', $event)"
               />
               <AgentSettingsRow
-                label="Artefatos"
-                :summary="`${artifacts.documents.length} ligados`"
+                :label="t('agents.panel.artifactsLabel')"
+                :summary="t('agents.panel.artifactsLinked', { count: artifacts.documents.length })"
                 @press="showAdvanced = false; openSubpanel('artifacts', $event)"
               />
             </div>
@@ -572,17 +575,17 @@ async function removeSelected(): Promise<void> {
             <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_DOES }}</h3>
             <div :class="SECTION_CARD_CLASSES">
               <AgentSettingsRow
-                label="Rotinas"
-                summary="0 configuradas"
+                :label="t('agents.panel.routinesLabel')"
+                :summary="t('agents.panel.routinesZero')"
                 @press="showAdvanced = false; openSubpanel('routines', $event)"
               />
               <AgentSettingsRow
-                label="Apps / MCP"
+                :label="t('agents.panel.appsMcpLabel')"
                 :summary="transportSummary"
                 @press="showAdvanced = false; openSubpanel('mcp', $event)"
               />
               <AgentSettingsRow
-                label="Exportar / Compartilhar agente"
+                :label="t('agents.panel.exportShareLabel')"
                 summary="JSON"
                 @press="showAdvanced = false; openSubpanel('export', $event)"
               />
@@ -594,18 +597,18 @@ async function removeSelected(): Promise<void> {
             <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_RULES }} & {{ SECTION_NOTIFY }}</h3>
             <div :class="SECTION_CARD_CLASSES">
               <AgentSettingsRow
-                label="Pastas"
+                :label="t('agents.panel.foldersLabel')"
                 :summary="foldersSummary"
                 :chevron="(selected.extraDirs?.length ?? 0) === 0 ? 'plus' : 'right'"
                 @press="showAdvanced = false; openSubpanel('folders', $event)"
               />
               <AgentSettingsRow
-                label="Modo de notificação"
+                :label="t('agents.panel.notificationModeLabel')"
                 :summary="notificationSummary"
                 @press="showAdvanced = false; openSubpanel('notifications', $event)"
               />
               <AgentSettingsRow
-                label="Configurações avançadas"
+                :label="t('agents.panel.advancedSettingsLabel')"
                 @press="showAdvanced = false; openSubpanel('advanced', $event)"
               />
             </div>
@@ -632,7 +635,7 @@ async function removeSelected(): Promise<void> {
     <ProviderModelPickerModal
       v-if="selected"
       :open="modelPickerOpen"
-      title="Selecionar modelo do agente"
+      :title="t('agents.form.selectModelTitle')"
       :selected-provider-id="selected.cli"
       :selected-model="selected.model"
       :selected-model-tier="selected.modelTier ?? null"

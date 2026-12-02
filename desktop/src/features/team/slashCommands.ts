@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import { findTrigger, type TriggerMatch } from './composerMentions'
 
 export interface SlashCommand {
@@ -11,27 +12,72 @@ export interface SlashCommand {
 export const SLASH_COMMANDS: readonly SlashCommand[] = [
   {
     id: 'btw',
-    description: 'pergunta rápida sem interromper nem entrar na fila',
+    get description() {
+      return t('team.slashCommands.btw.description')
+    },
     enabled: true,
     action: 'btw',
   },
   {
     id: 'plano',
-    description: 'quebrar o pedido em lotes',
+    get description() {
+      return t('team.slashCommands.plano.description')
+    },
     enabled: true,
-    prompt: 'Quebre este pedido em lotes, com tarefas curtas por lote: ',
+    get prompt() {
+      return t('team.slashCommands.plano.prompt')
+    },
   },
   {
     id: 'revisar',
-    description: 'chamar o revisor agora',
+    get description() {
+      return t('team.slashCommands.revisar.description')
+    },
     enabled: true,
-    prompt: 'Faça agora a revisão do que foi feito até aqui. ',
+    get prompt() {
+      return t('team.slashCommands.revisar.prompt')
+    },
   },
-  { id: 'pausar', description: 'pausar ou retomar um agente ou o time', enabled: true, action: 'pausar' },
-  { id: 'lembrar', description: 'salvar um fato na memória do projeto', enabled: true, action: 'lembrar' },
-  { id: 'setup', description: 'configurar ou adicionar um provedor de LLM', enabled: true, action: 'setup' },
-  { id: 'triar', description: 'iniciar triagem de um item do backlog', enabled: true, action: 'triar' },
-  { id: 'iniciar', description: 'iniciar um item pronto do backlog', enabled: true, action: 'iniciar' },
+  {
+    id: 'pausar',
+    get description() {
+      return t('team.slashCommands.pausar.description')
+    },
+    enabled: true,
+    action: 'pausar',
+  },
+  {
+    id: 'lembrar',
+    get description() {
+      return t('team.slashCommands.lembrar.description')
+    },
+    enabled: true,
+    action: 'lembrar',
+  },
+  {
+    id: 'setup',
+    get description() {
+      return t('team.slashCommands.setup.description')
+    },
+    enabled: true,
+    action: 'setup',
+  },
+  {
+    id: 'triar',
+    get description() {
+      return t('team.slashCommands.triar.description')
+    },
+    enabled: true,
+    action: 'triar',
+  },
+  {
+    id: 'iniciar',
+    get description() {
+      return t('team.slashCommands.iniciar.description')
+    },
+    enabled: true,
+    action: 'iniciar',
+  },
 ]
 
 export const COMMAND_TRIGGER = '/'

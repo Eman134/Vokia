@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiBadge from '../../ui/UiBadge.vue'
 import UiSketchBox from '../../ui/UiSketchBox.vue'
@@ -85,9 +86,8 @@ const CHECKBOX_ON_CLASSES = 'inline-flex border-accent bg-accent text-accent-ink
 const CHECKBOX_OFF_CLASSES = 'hidden border-line bg-surface text-transparent hover:border-ink group-hover:inline-flex group-focus-within:inline-flex'
 const ID_CLASSES = 'shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-tiny font-bold tracking-wide text-ink'
 const TAG_CLASSES = 'max-w-[110px] truncate rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny text-muted'
+const { t } = useI18n()
 const CHECK_PATH = 'M3.5 8.5 6.5 11.5 12.5 5'
-const QUEUED_TEXT = 'Na fila de triagem…'
-const GENERATING_TEXT = 'Escrevendo o plano…'
 
 const roster = useRoster()
 const itemUsage = useItemUsage(() => props.item.id)
@@ -116,9 +116,9 @@ const progress = computed(() => {
     const criteriaTotal = criteria?.length ?? 0
     const total = Math.max(hasChildren ? children.total : criteriaTotal, DONE_SEGMENTS)
     const text = hasChildren
-      ? `${children.total} micro-tarefas · ${children.total} feitas`
+      ? t('backlog.microSummary', { total: children.total, done: children.total })
       : criteriaTotal > 0
-        ? `${criteriaTotal} ${criteriaTotal === 1 ? 'critério' : 'critérios'} · ${criteriaTotal} ${criteriaTotal === 1 ? 'feito' : 'feitos'}`
+        ? t('backlog.card.criteriaCount', { total: criteriaTotal, done: criteriaTotal }, criteriaTotal)
         : undefined
     return { total, filled: total, fillClass: 'bg-ok', text, statusText: undefined }
   }
@@ -128,7 +128,7 @@ const progress = computed(() => {
       total: children.total,
       filled,
       fillClass: 'bg-ok',
-      text: `${children.total} micro-tarefas · ${filled} feitas`,
+      text: t('backlog.microSummary', { total: children.total, done: filled }),
       statusText: undefined,
     }
   }
@@ -136,10 +136,10 @@ const progress = computed(() => {
     return { total: TRIAGE_STEP_COUNT, filled: triageStep ?? 0, fillClass: 'bg-accent', text: undefined, statusText: props.planLine }
   }
   if (props.state === 'gerando') {
-    return { total: TRIAGE_STEP_COUNT, filled: 1, fillClass: 'bg-accent', text: undefined, statusText: props.planLine ?? GENERATING_TEXT }
+    return { total: TRIAGE_STEP_COUNT, filled: 1, fillClass: 'bg-accent', text: undefined, statusText: props.planLine ?? t('backlog.card.generating') }
   }
   if (props.queued) {
-    return { total: TRIAGE_STEP_COUNT, filled: 0, fillClass: 'bg-accent', text: undefined, statusText: QUEUED_TEXT }
+    return { total: TRIAGE_STEP_COUNT, filled: 0, fillClass: 'bg-accent', text: undefined, statusText: t('backlog.card.queued') }
   }
   if (criteria && criteria.length > 0) {
     const filled = criteria.filter((criterion) => criterion.done).length
@@ -148,7 +148,7 @@ const progress = computed(() => {
       total,
       filled,
       fillClass: 'bg-ok',
-      text: `${total} ${total === 1 ? 'critério' : 'critérios'} · ${filled} ${filled === 1 ? 'feito' : 'feitos'}`,
+      text: t('backlog.card.criteriaCount', { total, done: filled }, total),
       statusText: undefined,
     }
   }
@@ -195,7 +195,7 @@ function onCardClick(event: MouseEvent): void {
         v-if="!isCompact && effortMeta"
         class="shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-tiny font-semibold"
         :class="effortMeta.badgeClass"
-        :title="`Esforço Fib ${effortMeta.level} · ${effortMeta.label} (${effortMeta.humanLabel} humano)`"
+        :title="t('backlog.card.effortTitle', { level: effortMeta.level, label: effortMeta.label, human: effortMeta.humanLabel })"
         data-testid="card-effort-badge"
       >
         Fib {{ effortMeta.level }}
@@ -203,7 +203,7 @@ function onCardClick(event: MouseEvent): void {
       <span
         v-if="!isCompact && sprintName"
         class="max-w-[120px] truncate rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny text-muted"
-        :title="`Sprint: ${sprintName}`"
+        :title="t('backlog.card.sprintTitle', { name: sprintName })"
         data-testid="card-sprint-badge"
       >
         {{ sprintName }}
@@ -215,7 +215,7 @@ function onCardClick(event: MouseEvent): void {
           type="button"
           role="checkbox"
           :aria-checked="selected"
-          :aria-label="`Selecionar ${item.title}`"
+          :aria-label="t('backlog.card.selectAria', { title: item.title })"
           :class="[CHECKBOX_BASE_CLASSES, selected ? CHECKBOX_ON_CLASSES : CHECKBOX_OFF_CLASSES]"
           data-testid="card-select"
           @click.stop="emit('toggleSelect', $event.shiftKey)"
@@ -250,7 +250,7 @@ function onCardClick(event: MouseEvent): void {
     </div>
     <p v-if="usageText && !isCompact" class="hidden text-meta text-muted xl:block" data-testid="card-usage">{{ usageText }}</p>
     <p v-if="item.error" role="alert" class="text-caption font-semibold text-danger">
-      Erro ao ler este item: {{ item.error.reason }}
+      {{ t('backlog.card.readError', { reason: item.error.reason }) }}
     </p>
 
     <div

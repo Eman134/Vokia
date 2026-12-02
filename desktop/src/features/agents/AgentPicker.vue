@@ -1,13 +1,6 @@
-<script lang="ts">
-const DEFAULT_LABEL = 'Selecionar agente'
-const DEFAULT_PLACEHOLDER = 'Selecionar agente'
-const DEFAULT_SEARCH_PLACEHOLDER = 'Buscar por nome, papel ou provedor…'
-const DEFAULT_SEARCH_LABEL = 'Buscar agente'
-const DEFAULT_EMPTY_TEXT = 'Nenhum agente disponível.'
-</script>
-
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiSearchPicker from '../../ui/UiSearchPicker.vue'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import type { Agent } from '../team/events'
@@ -67,9 +60,9 @@ const props = withDefaults(
     busyFirst: false,
     counts: undefined,
     countLabel: undefined,
-    label: DEFAULT_LABEL,
-    placeholder: DEFAULT_PLACEHOLDER,
-    searchPlaceholder: DEFAULT_SEARCH_PLACEHOLDER,
+    label: undefined,
+    placeholder: undefined,
+    searchPlaceholder: undefined,
     disabled: false,
     placement: 'bottom',
     align: 'start',
@@ -90,6 +83,7 @@ const emit = defineEmits<{
   select: [agentId: Agent | null]
 }>()
 
+const { t } = useI18n()
 const roster = useRoster()
 const feed = useFeed()
 const control = useAgentControl()
@@ -160,11 +154,11 @@ function onSelect(item: AgentPickerOption): void {
     v-model:query="query"
     :items="options"
     external-filter
-    :label="label"
-    :placeholder="allowAll ? allLabel : placeholder"
-    :search-placeholder="searchPlaceholder"
-    :search-label="DEFAULT_SEARCH_LABEL"
-    :empty-text="DEFAULT_EMPTY_TEXT"
+    :label="label ?? t('agents.picker.defaultLabel')"
+    :placeholder="allowAll ? allLabel : (placeholder ?? t('agents.picker.defaultPlaceholder'))"
+    :search-placeholder="searchPlaceholder ?? t('agents.picker.searchPlaceholder')"
+    :search-label="t('agents.picker.searchLabel')"
+    :empty-text="t('agents.picker.emptyText')"
     :empty-query-text="emptyAgentSearchMessage"
     :disabled="disabled"
     :placement="placement"
@@ -210,7 +204,7 @@ function onSelect(item: AgentPickerOption): void {
             <path d="M11.5 9.5c1.5.3 2.5 1.5 2.5 3.5" />
           </svg>
           <span :class="['min-w-0 truncate', selectedProfile || allowAll ? 'text-ink' : 'text-muted']">
-            {{ selectedProfile ? selectedProfile.name : allowAll ? allLabel : placeholder }}
+            {{ selectedProfile ? selectedProfile.name : allowAll ? allLabel : (placeholder ?? t('agents.picker.defaultPlaceholder')) }}
           </span>
         </span>
         <svg
@@ -312,7 +306,7 @@ function onSelect(item: AgentPickerOption): void {
     <template #option="{ item }">
       <span v-if="item.kind === 'all'" class="flex min-w-0 flex-col">
         <span class="truncate text-control font-semibold text-ink">{{ item.label }}</span>
-        <span class="truncate text-tiny text-muted">Exibir todos os membros do time</span>
+        <span class="truncate text-tiny text-muted">{{ t('agents.picker.showAllMembers') }}</span>
       </span>
 
       <span v-else class="flex min-w-0 flex-col gap-0.5">
