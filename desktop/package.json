@@ -9,6 +9,7 @@
     "typecheck": "vue-tsc --noEmit",
     "tauri": "tauri",
     "tauri:dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
+    "tauri:build": "tauri build --config {\"bundle\":{\"resources\":{\"target/release/vokia-cli.exe\":\"vokia-cli.exe\"}}}",
     "icons": "tauri icon app-icon.svg && tauri icon app-icon-dev.svg -o src-tauri/icons-dev"
   },
   "dependencies": {

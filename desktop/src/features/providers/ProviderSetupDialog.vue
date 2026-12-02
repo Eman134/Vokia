@@ -9,13 +9,11 @@ import UiCombobox from '../../ui/UiCombobox.vue'
 import UiCommandBlock from '../../ui/UiCommandBlock.vue'
 import UiField from '../../ui/UiField.vue'
 import UiNotice from '../../ui/UiNotice.vue'
-import UiSelect from '../../ui/UiSelect.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import { trapFocus } from '../backlog/dialogFocus'
 import type {
   InspectCliResult,
   ProviderConfig,
-  ProviderProtocol,
   ProviderWithStatus,
   TestProviderResult,
   ToolTransport,
@@ -25,16 +23,6 @@ import { useRoster } from '../team/useRoster'
 import type { ModelTier } from '../team/teamApi'
 
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
-const PROTOCOL_OPTIONS: readonly { label: string; value: ProviderProtocol }[] = [
-  { label: 'Generic CLI', value: 'generic-cli' },
-  { label: 'ACP (Agent Client Protocol)', value: 'acp' },
-  { label: 'Claude Live', value: 'claude-live' },
-  { label: 'Codex App Server', value: 'codex-app-server' },
-  { label: 'Codex JSONL', value: 'codex-jsonl' },
-  { label: 'OpenCode JSON', value: 'open-code-json' },
-  { label: 'Antigravity Stream', value: 'antigravity-stream' },
-]
-
 const TRANSPORT_LABELS: Record<ToolTransport, string> = {
   'mcp-native': 'MCP nativo',
   'vokia-cli': 'Vokia CLI',
@@ -44,7 +32,6 @@ const TRANSPORT_LABELS: Record<ToolTransport, string> = {
 function effectiveTransport(provider: ProviderConfig): ToolTransport {
   if (provider.toolTransport === 'none') return 'none'
   if (
-    provider.supportsMcp ||
     provider.protocol === 'claude-live' ||
     provider.protocol === 'codex-app-server' ||
     provider.protocol === 'codex-jsonl' ||
@@ -52,9 +39,7 @@ function effectiveTransport(provider: ProviderConfig): ToolTransport {
   ) {
     return 'mcp-native'
   }
-  if (provider.toolTransport) return provider.toolTransport
-  if (provider.protocol === 'open-code-json' || provider.protocol === 'generic-cli') return 'vokia-cli'
-  return 'none'
+  return 'vokia-cli'
 }
 
 const providersStore = useProviders()
@@ -676,10 +661,6 @@ async function saveAddWithoutTest(): Promise<void> {
               placeholder="Modelo avançado"
             />
           </label>
-          <label class="flex flex-col gap-1.5">
-            <span class="text-label font-medium text-muted">Protocolo</span>
-            <UiSelect v-model="editingDraft.protocol" :options="PROTOCOL_OPTIONS" label="Protocolo" />
-          </label>
         </div>
 
         <p v-if="editDiscoverWarning" class="text-small text-warn-text">{{ editDiscoverWarning }}</p>
@@ -864,13 +845,9 @@ async function saveAddWithoutTest(): Promise<void> {
           <span v-if="jsonError" role="alert" class="text-small text-danger">{{ jsonError }}</span>
         </label>
 
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <UiField v-model="addDraft.id" label="ID" />
           <UiField v-model="addDraft.label" label="Nome" />
-          <label class="flex flex-col gap-1.5">
-            <span class="text-label font-medium text-muted">Protocolo</span>
-            <UiSelect v-model="addDraft.protocol" :options="PROTOCOL_OPTIONS" label="Protocolo" />
-          </label>
           <UiField v-model="addDraft.defaultCommand" label="Comando" />
         </div>
 

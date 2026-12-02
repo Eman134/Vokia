@@ -362,29 +362,20 @@ pub struct ProviderConfig {
 
 impl ProviderConfig {
     pub fn effective_tool_transport(&self) -> ToolTransport {
-        let has_mcp = self.supports_mcp
-            || matches!(
-                self.protocol,
-                ProviderProtocol::ClaudeLive
-                    | ProviderProtocol::CodexAppServer
-                    | ProviderProtocol::CodexJsonl
-                    | ProviderProtocol::Acp
-            );
-        if has_mcp {
-            if self.tool_transport == Some(ToolTransport::None) {
-                return ToolTransport::None;
-            }
+        if self.tool_transport == Some(ToolTransport::None) {
+            return ToolTransport::None;
+        }
+        let protocol_supports_mcp = matches!(
+            self.protocol,
+            ProviderProtocol::ClaudeLive
+                | ProviderProtocol::CodexAppServer
+                | ProviderProtocol::CodexJsonl
+                | ProviderProtocol::Acp
+        );
+        if protocol_supports_mcp {
             return ToolTransport::McpNative;
         }
-        if let Some(transport) = self.tool_transport {
-            return transport;
-        }
-        match self.protocol {
-            ProviderProtocol::OpenCodeJson
-            | ProviderProtocol::AntigravityStream
-            | ProviderProtocol::GenericCli => ToolTransport::VokiaCli,
-            _ => ToolTransport::McpNative,
-        }
+        ToolTransport::VokiaCli
     }
 
     pub fn has_tools(&self) -> bool {
@@ -1338,6 +1329,18 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Vec<ProviderConfig>, Provider
             }
         }
         if let Some(seed) = seeds.iter().find(|s| s.id == provider.id) {
+            if provider.protocol != seed.protocol {
+                provider.protocol = seed.protocol;
+                updated = true;
+            }
+            if provider.supports_mcp != seed.supports_mcp {
+                provider.supports_mcp = seed.supports_mcp;
+                updated = true;
+            }
+            if provider.tool_transport != seed.tool_transport {
+                provider.tool_transport = seed.tool_transport;
+                updated = true;
+            }
             if !has_native_field && provider.has_native_web_search != seed.has_native_web_search {
                 provider.has_native_web_search = seed.has_native_web_search;
                 updated = true;

@@ -610,8 +610,16 @@ fn locate_vokia_cli() -> Option<PathBuf> {
     } else {
         "vokia-cli"
     };
-    let candidate = dir.join(bin);
-    candidate.is_file().then_some(candidate)
+    let direct = dir.join(bin);
+    if direct.is_file() {
+        return Some(direct);
+    }
+    let resources = dir.join("resources").join(bin);
+    if resources.is_file() {
+        return Some(resources);
+    }
+    let macos_resources = dir.parent()?.join("Resources").join(bin);
+    macos_resources.is_file().then_some(macos_resources)
 }
 
 pub(crate) fn inject_vokia_cli_env(

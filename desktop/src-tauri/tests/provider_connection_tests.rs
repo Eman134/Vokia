@@ -10,7 +10,10 @@ use crate::provider_auth::{
 use crate::provider_env::{
     redact_registered_secrets, validate_env_var_name, ProviderEnvRegistry,
 };
-use crate::providers::{AuthFlowKind, ProviderAuthProbe, ProviderConfig, ProviderProtocol, ProviderRegistry};
+use crate::providers::{
+    AuthFlowKind, ProviderAuthProbe, ProviderConfig, ProviderProtocol, ProviderRegistry,
+    ToolTransport,
+};
 use crate::usage::model::{ProviderPlanUsage, UsageWindow, FIVE_HOUR_MINS};
 use crate::usage::UsageEngine;
 
@@ -247,4 +250,59 @@ fn declarative_providers_have_no_mandatory_default_and_respect_usage_pause_thres
 
     engine.set_pause_threshold(None);
     assert!(!engine.is_provider_paused_by_limit("codex", None, 1_000));
+}
+
+#[test]
+fn effective_tool_transport_prioritizes_mcp_and_falls_back_to_vokia_cli() {
+    let mut base = ProviderRegistry::seeded()
+        .get("antigravity")
+        .expect("antigravity");
+
+    for protocol in [
+        ProviderProtocol::Acp,
+        ProviderProtocol::ClaudeLive,
+        ProviderProtocol::CodexAppServer,
+        ProviderProtocol::CodexJsonl,
+    ] {
+        base.protocol = protocol;
+        base.supports_mcp = false;
+        base.tool_transport = Some(ToolTransport::VokiaCli);
+        assert_eq!(base.effective_tool_transport(), ToolTransport::McpNative);
+    }
+
+    for protocol in [
+        ProviderProtocol::AntigravityStream,
+        ProviderProtocol::OpenCodeJson,
+        ProviderProtocol::GenericCli,
+    ] {
+        base.protocol = protocol;
+        base.supports_mcp = true;
+        base.tool_transport = Some(ToolTransport::McpNative);
+        assert_eq!(base.effective_tool_transport(), ToolTransport::VokiaCli);
+    }
+
+    base.tool_transport = Some(ToolTransport::None);
+    assert_eq!(base.effective_tool_transport(), ToolTransport::None);
+}
+
+#[test]
+fn read_or_seed_restores_builtin_protocol_and_transport() {
+    let dir = std::env::temp_dir().join(format!(
+        "vokia-provider-seed-restore-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    let registry = ProviderRegistry::load(&dir);
+    let mut antigravity = registry.get("antigravity").expect("antigravity");
+    antigravity.protocol = ProviderProtocol::AntigravityStream;
+    antigravity.supports_mcp = false;
+    antigravity.tool_transport = Some(ToolTransport::VokiaCli);
+    registry.save_provider(antigravity).expect("save drifted");
+
+    let reloaded = ProviderRegistry::load(&dir);
+    let restored = reloaded.get("antigravity").expect("antigravity");
+    assert_eq!(restored.protocol, ProviderProtocol::Acp);
+    assert!(restored.supports_mcp);
+    assert_eq!(restored.tool_transport, Some(ToolTransport::McpNative));
+    let _ = fs::remove_dir_all(&dir);
 }
