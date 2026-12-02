@@ -21,6 +21,8 @@ import type {
   ToolTransport,
 } from './providersApi'
 import { SETUP_ADD_PROVIDER_TOKEN, useProviders } from './useProviders'
+import { useRoster } from '../team/useRoster'
+import type { ModelTier } from '../team/teamApi'
 
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 const PROTOCOL_OPTIONS: readonly { label: string; value: ProviderProtocol }[] = [
@@ -56,6 +58,14 @@ function effectiveTransport(provider: ProviderConfig): ToolTransport {
 }
 
 const providersStore = useProviders()
+const roster = useRoster()
+const originalEditTiers = ref<{ basic: string; intermediate: string; advanced: string } | null>(null)
+const confirmApplyTiers = ref<{ changed: ModelTier[] } | null>(null)
+const TIER_LABELS: Record<ModelTier, string> = {
+  basic: 'Básico',
+  intermediate: 'Intermediário',
+  advanced: 'Avançado',
+}
 const titleId = useId()
 const editTitleId = useId()
 const addTitleId = useId()
@@ -219,6 +229,8 @@ async function openEditModal(provider: ProviderWithStatus): Promise<void> {
   const cloned = cloneConfig(provider)
   cloned.toolTransport = effectiveTransport(provider)
   editingDraft.value = cloned
+  originalEditTiers.value = { ...cloned.tiers }
+  confirmApplyTiers.value = null
   editDiscoverWarning.value = null
   editTestResult.value = null
   actionError.value = null
@@ -263,18 +275,63 @@ async function testEditDraft(): Promise<void> {
   }
 }
 
-async function saveEditDraft(): Promise<void> {
+async function commitEditSave(applyToAgents: boolean): Promise<void> {
   if (!editingDraft.value) return
+  const draft = editingDraft.value
+  const changed = confirmApplyTiers.value?.changed ?? []
+  confirmApplyTiers.value = null
   savingEdit.value = true
   actionError.value = null
   try {
-    await providersStore.save(editingDraft.value)
+    await providersStore.save(draft)
+    if (applyToAgents && changed.length > 0) {
+      for (const agent of roster.agents) {
+        const tier = agent.modelTier
+        if (!tier || !changed.includes(tier)) continue
+        if (agent.cli !== draft.id && !agent.followDefaultLlm) continue
+        const nextModel = draft.tiers[tier]?.trim()
+        if (!nextModel) continue
+        if (agent.id === 'ember') {
+          await roster.updateEmber({ cli: draft.id, modelTier: tier, model: nextModel })
+        } else {
+          await roster.update(agent.id, {
+            name: agent.name,
+            role: agent.role,
+            avatar: agent.avatar,
+            cli: draft.id,
+            modelTier: tier,
+            model: nextModel,
+            reasoningEffort: agent.reasoningEffort ?? null,
+            command: agent.command,
+            followDefaultLlm: agent.followDefaultLlm,
+            fallback: agent.fallback,
+            title: agent.title ?? null,
+            description: agent.description ?? null,
+            chatColor: agent.chatColor ?? null,
+            extraDirs: agent.extraDirs ?? [],
+          })
+        }
+      }
+    }
     editingDraft.value = null
   } catch (err) {
     actionError.value = String(err)
   } finally {
     savingEdit.value = false
   }
+}
+
+async function saveEditDraft(): Promise<void> {
+  if (!editingDraft.value) return
+  const tiers: ModelTier[] = ['basic', 'intermediate', 'advanced']
+  const changed = tiers.filter(
+    (tier) => (editingDraft.value!.tiers[tier] ?? '').trim() !== (originalEditTiers.value?.[tier] ?? '').trim(),
+  )
+  if (changed.length > 0 && roster.agents.length > 0) {
+    confirmApplyTiers.value = { changed }
+    return
+  }
+  await commitEditSave(false)
 }
 
 async function openRemoveModal(provider: ProviderWithStatus): Promise<void> {
@@ -645,6 +702,36 @@ async function saveAddWithoutTest(): Promise<void> {
               {{ savingEdit ? 'Salvando...' : 'Salvar' }}
             </UiButton>
           </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Modal dedicado: Confirmar aplicação de nível aos agentes -->
+    <div
+      v-if="confirmApplyTiers && editingDraft"
+      class="fixed inset-0 z-70 flex items-center justify-center bg-overlay p-4"
+      @mousedown.self="confirmApplyTiers = null"
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        class="flex w-full max-w-md flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-paper"
+      >
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="text-control font-bold text-ink">Aplicar nível nos agentes existentes?</h3>
+          <UiCloseButton @press="confirmApplyTiers = null" />
+        </div>
+        <p class="text-caption leading-relaxed text-muted">
+          Você alterou {{ confirmApplyTiers.changed.map((t) => TIER_LABELS[t]).join(', ') }} em
+          <strong>{{ editingDraft.label }}</strong>. Deseja aplicar os novos modelos em todos os agentes existentes que utilizam esses níveis?
+        </p>
+        <div class="flex flex-wrap justify-end gap-2">
+          <UiButton variant="quiet" size="sm" :disabled="savingEdit" @press="commitEditSave(false)">
+            Não, só no provedor
+          </UiButton>
+          <UiButton variant="primary" size="sm" :disabled="savingEdit" @press="commitEditSave(true)">
+            {{ savingEdit ? 'Aplicando...' : 'Sim, aplicar nos agentes' }}
+          </UiButton>
         </div>
       </section>
     </div>
