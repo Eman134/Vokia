@@ -502,6 +502,7 @@ async fn execute_single_prompt(
     });
 
     let transport = &handle.transport;
+    tokio::task::yield_now().await;
     drain_incoming(transport);
     let prompt_fut = transport.request_unbounded("session/prompt", prompt_params);
     tokio::pin!(prompt_fut);
