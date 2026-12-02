@@ -808,3 +808,79 @@ fn card_criado_pelo_usuario_tambem_recebe_id_derivado_do_titulo() {
     assert_eq!(second.id, "T2");
     assert_eq!(db.read_card(project_id, &first.id).unwrap().title, "Tornar a tela responsiva");
 }
+
+#[test]
+fn closed_at_e_gravado_preservado_e_limpo_no_ciclo_do_done() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let project_id = project(&db, "closed-at-cycle");
+    let created = db
+        .create_card(
+            project_id,
+            &NewCard {
+                title: "Card para concluir".to_string(),
+                description: None,
+                origin: "usuario".to_string(),
+                links: Vec::new(),
+            },
+        )
+        .unwrap();
+    assert_eq!(created.closed_at, None);
+
+    db.move_backlog_item(project_id, &created.id, "Done").unwrap();
+    let in_done = db.read_card(project_id, &created.id).unwrap();
+    let first_closed_at = in_done.closed_at.expect("closed_at deveria ser gravado ao mover para Done");
+
+    db.move_backlog_item(project_id, &created.id, "Done").unwrap();
+    let edited_in_done = db.read_card(project_id, &created.id).unwrap();
+    assert_eq!(
+        edited_in_done.closed_at,
+        Some(first_closed_at),
+        "mover/manter card já no Done deve preservar closed_at"
+    );
+
+    db.move_backlog_item(project_id, &created.id, "In progress").unwrap();
+    let reopened_by_move = db.read_card(project_id, &created.id).unwrap();
+    assert_eq!(reopened_by_move.closed_at, None, "mover para fora do Done deve limpar closed_at");
+
+    db.close_card(project_id, &created.id, "usuario").unwrap();
+    let closed_again = db.read_card(project_id, &created.id).unwrap();
+    assert!(closed_again.closed_at.is_some(), "close_card deve gravar closed_at");
+
+    db.reopen_card(project_id, &created.id).unwrap();
+    let reopened = db.read_card(project_id, &created.id).unwrap();
+    assert_eq!(reopened.closed_at, None, "reopen_card deve limpar closed_at");
+}
+
+#[test]
+fn migracao_faz_backfill_de_closed_at_para_cards_no_done() {
+    let dir = TempDir::new();
+    {
+        let db = dir.open();
+        let project_id = project(&db, "backfill-closed-at");
+        let created = db
+            .create_card(
+                project_id,
+                &NewCard {
+                    title: "Card antigo no Done".to_string(),
+                    description: None,
+                    origin: "usuario".to_string(),
+                    links: Vec::new(),
+                },
+            )
+            .unwrap();
+        db.move_backlog_item(project_id, &created.id, "Done").unwrap();
+        let conn = rusqlite::Connection::open(dir.0.join("vokia.db")).unwrap();
+        conn.execute("UPDATE backlog_items SET closed_at = NULL WHERE id = ?1", [&created.id])
+            .unwrap();
+    }
+
+    let db = dir.open();
+    let projects = db.list_projects().unwrap();
+    let project_id = projects[0].id;
+    let card = db.list_backlog(project_id).unwrap().items.into_iter().next().unwrap();
+    assert!(
+        card.closed_at.is_some(),
+        "migração deveria preencher closed_at via backfill para card já no Done"
+    );
+}

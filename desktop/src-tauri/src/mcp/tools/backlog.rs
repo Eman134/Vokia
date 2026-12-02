@@ -94,14 +94,18 @@ pub(super) fn list_backlog(app: &AppHandle, binding: &Binding, args: ListArgs) -
         .iter()
         .rev()
         .map(|item| {
-            format!(
+            let base = format!(
                 "{} | {} | {} | {} | {}",
                 item.id,
                 item.title,
                 column_of(item),
                 item.who,
                 item.origin
-            )
+            );
+            match item.closed_at {
+                Some(ms) => format!("{base} | closedAt: {ms}"),
+                None => base,
+            }
         })
         .collect();
     if skipped > 0 {
@@ -130,11 +134,14 @@ pub(crate) fn card_text(db: &Db, project_id: i64, id: &str) -> ToolText {
         format!("Coluna: {}", column_of(&card)),
         format!("Dono: {}", card.who),
         format!("Origem: {}", card.origin),
-        format!(
-            "Descrição: {}",
-            card.description.as_deref().unwrap_or(NO_DESCRIPTION)
-        ),
     ];
+    if let Some(closed_at) = card.closed_at {
+        lines.push(format_closed_at(closed_at));
+    }
+    lines.push(format!(
+        "Descrição: {}",
+        card.description.as_deref().unwrap_or(NO_DESCRIPTION)
+    ));
     lines.extend(progress_lines(db, project_id, &card)?);
     lines.extend(
         card.activity[recent..]
@@ -142,6 +149,19 @@ pub(crate) fn card_text(db: &Db, project_id: i64, id: &str) -> ToolText {
             .map(|activity| format!("- {} {}", activity.at, activity.text)),
     );
     Ok(lines.join("\n"))
+}
+
+fn format_closed_at(ms: i64) -> String {
+    match chrono::DateTime::from_timestamp_millis(ms) {
+        Some(dt) => {
+            let local = dt.with_timezone(&chrono::Local);
+            format!(
+                "Concluído em: {} (closedAt: {ms})",
+                local.format("%d/%m/%Y, %H:%M:%S")
+            )
+        }
+        None => format!("Concluído em: (closedAt: {ms})"),
+    }
 }
 
 // Progresso por etapa: a etapa diz qual critério do plano marcar; o plano lista as etapas e os critérios marcados.

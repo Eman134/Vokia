@@ -300,7 +300,10 @@ export const useBacklog = defineStore('backlog', () => {
     const previous = item.column ?? DEFAULT_COLUMN
     item.column = column
     if (column === 'Done' && previous !== 'Done') {
+      item.closedAt ??= Date.now()
       useMoments().celebrateTask(item.id, item.title)
+    } else if (column !== 'Done' && previous === 'Done') {
+      item.closedAt = null
     }
     enqueue(id, (projectId) => moveBacklogItem(projectId, id, column))
   }

@@ -29,6 +29,7 @@ import {
   type BacklogState,
 } from './backlogTypes'
 import { cardActionFor } from './cardAction'
+import { effectiveClosedAt, formatFullClosedAt, formatRelativeClosedAt } from './doneGrouping'
 import { effortMetaFor } from './effort'
 import BacklogPlanActions from './BacklogPlanActions.vue'
 import { extractAttachments } from '../attachments/attachmentBlock'
@@ -99,6 +100,10 @@ const extraTagsCount = computed(() => Math.max(0, props.item.tags.length - MAX_V
 const descriptionContent = computed(() => extractAttachments(props.item.description ?? ''))
 const compactDescription = computed(() => descriptionContent.value.text.trim())
 const isCompact = computed(() => props.density === 'compact')
+const isCompactDone = computed(() => isCompact.value && props.column === DONE_COLUMN)
+const closedAtMs = computed(() => (isCompactDone.value ? effectiveClosedAt(props.item) : null))
+const relativeClosedAt = computed(() => formatRelativeClosedAt(closedAtMs.value))
+const fullClosedAt = computed(() => formatFullClosedAt(closedAtMs.value))
 
 const chip = computed(
   () => COLUMN_CHIP[props.column] ?? { label: STATE_CHIP[props.state], status: STATE_BADGE[props.state] },
@@ -186,6 +191,28 @@ function onCardClick(event: MouseEvent): void {
     @keydown.enter.self="emit('open')"
   >
     <UiSketchBox v-if="item.error" tone="danger" class="pointer-events-none absolute inset-0" />
+    <div v-if="isCompactDone" class="flex items-center gap-1.5" data-testid="card-done-compact-row">
+      <span class="size-2 shrink-0 rounded-full" :class="BADGE_DOT[chip.status]" :title="chip.label" aria-hidden="true" />
+      <span class="sr-only">{{ chip.label }}:</span>
+      <span :class="ID_CLASSES" data-testid="card-id">{{ displayId }}</span>
+      <h3 class="min-w-0 flex-1 truncate text-caption font-bold text-ink" :title="item.title">
+        {{ item.title }}
+      </h3>
+      <span v-if="!floating" class="shrink-0" :title="ownerName">
+        <UserAvatar v-if="isUnassigned(item)" :size="COMPACT_AVATAR_SIZE" />
+        <AgentPortrait v-else :who="item.who" :size="COMPACT_AVATAR_SIZE" />
+      </span>
+      <span
+        v-if="relativeClosedAt"
+        class="shrink-0 text-tiny tabular-nums text-muted"
+        :title="fullClosedAt"
+        data-testid="card-done-relative-time"
+      >
+        {{ relativeClosedAt }}
+      </span>
+    </div>
+
+    <template v-else>
     <header class="flex flex-wrap items-center gap-1.5">
       <span class="size-2 shrink-0 rounded-full" :class="BADGE_DOT[chip.status]" :title="chip.label" aria-hidden="true" />
       <span class="sr-only">{{ chip.label }}:</span>
@@ -288,5 +315,6 @@ function onCardClick(event: MouseEvent): void {
         />
       </div>
     </div>
+    </template>
   </article>
 </template>

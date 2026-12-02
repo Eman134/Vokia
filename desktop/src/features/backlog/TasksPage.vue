@@ -40,6 +40,10 @@ import {
   ALL_FEATURES_VALUE,
   TASKS_TITLE,
   COLUMN_META,
+  DONE_COLLAPSE_LABEL,
+  DONE_EXPAND_LABEL,
+  DONE_SHOW_ALL_LABEL,
+  DONE_SHOW_LESS_LABEL,
   EMPTY_BOARD_TEXT,
   EMPTY_BOARD_TITLE,
   EMPTY_COLUMN_TEXT,
@@ -49,6 +53,12 @@ import {
   SPRINT_NONE_LABEL,
   SPRINTS_BUTTON_LABEL,
 } from './tasksPageCopy'
+import {
+  DONE_RECENT_LIMIT,
+  groupDoneItems,
+  readDoneCollapsed,
+  writeDoneCollapsed,
+} from './doneGrouping'
 import {
   COLUMN_LABEL,
   DEFAULT_COLUMN,
@@ -80,7 +90,11 @@ const COLUMN_COUNT_CLASSES = 'text-tiny lg:text-caption text-muted'
 const COLUMN_UNDERLINE_CLASSES = 'pointer-events-none absolute inset-x-0 bottom-0 h-1.5'
 const EMPTY_COLUMN_CLASSES = 'font-hand text-annotation text-faint'
 const GRID_SCROLL_CLASSES = 'min-w-0 md:min-h-0 md:flex-1'
-const GRID_CLASSES = 'grid min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2.5 md:h-full md:grid-cols-5 md:items-stretch'
+const GRID_BASE_CLASSES = 'grid min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2.5 md:h-full md:items-stretch'
+const GRID_EXPANDED_CLASSES = `${GRID_BASE_CLASSES} md:grid-cols-5`
+const GRID_COLLAPSED_CLASSES =
+  `${GRID_BASE_CLASSES} md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem]`
+const DONE_COLUMN: BacklogColumn = 'Done'
 const COLUMN_CLASSES = 'flex min-w-0 flex-col gap-1.5 lg:gap-2.5 md:min-h-0 md:overflow-y-auto md:pb-bar-clearance md:pr-0.5'
 const BOARD_AREA_CLASSES = 'flex min-h-0 flex-1 flex-col'
 const EMPTY_BOARD_CLASSES = 'flex flex-1 items-center justify-center'
@@ -261,11 +275,32 @@ function clearFilters(): void {
   interactionFilter.value = DEFAULT_INTERACTION_FILTER
 }
 
+const doneCollapsed = ref(
+  projectsStore.selected?.id !== undefined ? readDoneCollapsed(projectsStore.selected.id) : false,
+)
+const doneOlderOpen = ref(false)
+const doneShowAll = ref(false)
+
+function toggleDoneCollapsed(): void {
+  doneCollapsed.value = !doneCollapsed.value
+  const projectId = projectsStore.selected?.id
+  if (projectId !== undefined) {
+    writeDoneCollapsed(projectId, doneCollapsed.value)
+  }
+}
+
+function toggleDoneShowAll(): void {
+  doneShowAll.value = !doneShowAll.value
+}
+
 watch(
   () => projectsStore.selected?.id,
-  () => {
+  (projectId) => {
     clearFilters()
     sprintManagerOpen.value = false
+    doneCollapsed.value = projectId !== undefined ? readDoneCollapsed(projectId) : false
+    doneOlderOpen.value = false
+    doneShowAll.value = false
   },
 )
 
@@ -369,6 +404,20 @@ const columns = computed(() =>
     ),
   })),
 )
+
+const doneGrouping = computed(() => {
+  const doneCards = columns.value.find((column) => column.name === DONE_COLUMN)?.cards ?? []
+  const grouped = groupDoneItems(doneCards, Date.now(), doneShowAll.value)
+  const sortKey = columnSort.value[DONE_COLUMN]
+  if (sortKey === 'default') return grouped
+  return {
+    ...grouped,
+    groups: grouped.groups.map((group) => ({
+      ...group,
+      items: sortCards(group.items, sortKey),
+    })),
+  }
+})
 
 const NON_TRIAGEABLE_STATES: readonly BacklogState[] = ['gerando', 'triagem', 'proposto']
 const batchBarRef = ref<InstanceType<typeof BatchTriageBar> | null>(null)
@@ -783,111 +832,225 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
           role="list"
           :aria-label="t('backlog.page.columnsAria')"
           :aria-busy="backlog.loading"
-          :class="[GRID_CLASSES, draggingId !== null && '[&_[data-card-id]]:pointer-events-none']"
+          :class="[doneCollapsed ? GRID_COLLAPSED_CLASSES : GRID_EXPANDED_CLASSES, draggingId !== null && '[&_[data-card-id]]:pointer-events-none']"
         >
-          <section
-            v-for="column in columns"
-            :key="column.name"
-            role="listitem"
-            :aria-label="COLUMN_LABEL[column.name]"
-            :data-drop-column="column.name"
-            :data-testid="`column-${column.name}`"
-            :class="[
-              COLUMN_CLASSES,
-              'rounded-md transition-colors',
-              dragOverColumn === column.name && (columnDropAllowed(column.name) ? 'bg-accent-soft/25 ring-2 ring-accent/40' : 'opacity-65'),
-            ]"
-          >
-            <div :class="COLUMN_HEADER_CLASSES">
-              <div :class="COLUMN_TITLE_CLASSES">
-                <b>{{ COLUMN_LABEL[column.name] }}</b>
+          <template v-for="column in columns" :key="column.name">
+            <section
+              v-if="column.name === DONE_COLUMN && doneCollapsed"
+              role="listitem"
+              :aria-label="COLUMN_LABEL[column.name]"
+              :data-drop-column="column.name"
+              data-testid="done-collapsed-strip"
+              :class="[
+                'flex min-w-0 rounded-md border border-line/60 bg-surface/60 transition-colors md:min-h-0 md:pb-bar-clearance',
+                dragOverColumn === column.name && (columnDropAllowed(column.name) ? 'bg-accent-soft/25 ring-2 ring-accent/40' : 'opacity-65'),
+              ]"
+            >
+              <button
+                type="button"
+                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-muted transition-colors hover:bg-hover hover:text-ink md:flex-col md:justify-start md:gap-3 md:px-1 md:py-2.5"
+                :aria-label="`${DONE_EXPAND_LABEL} ${COLUMN_LABEL[column.name]}`"
+                :title="`${DONE_EXPAND_LABEL} ${COLUMN_LABEL[column.name]}`"
+                @click="toggleDoneCollapsed"
+              >
+                <svg viewBox="0 0 16 16" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 3.5 5.5 8 10 12.5" />
+                </svg>
+                <span class="font-semibold text-small text-ink md:[writing-mode:vertical-rl] md:rotate-180">
+                  {{ COLUMN_LABEL[column.name] }}
+                </span>
                 <span :class="COLUMN_COUNT_CLASSES">{{ column.cards.length }}</span>
-                <UiHandLine :class="COLUMN_UNDERLINE_CLASSES" :style="{ color: colorVar(column.colorToken) }" />
-              </div>
-              <div class="relative shrink-0" data-sort-menu>
-                <button
-                  type="button"
-                  class="relative inline-flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink"
-                  :class="columnSort[column.name] !== 'default' && 'text-accent'"
-                  :title="t('backlog.page.sortColumnTitle', { column: COLUMN_LABEL[column.name], sort: SORT_OPTIONS.find((o) => o.value === columnSort[column.name])?.label ?? t('backlog.page.sortDefault') })"
-                  :aria-label="t('backlog.page.sortColumnAria', { column: COLUMN_LABEL[column.name] })"
-                  :aria-expanded="openSortColumn === column.name"
-                  :data-testid="`sort-${column.name}`"
-                  @click="openSortColumn = openSortColumn === column.name ? null : column.name"
-                >
-                  <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M5 3v10M5 3 2.8 5.2M5 3l2.2 2.2M11 13V3M11 13l-2.2-2.2M11 13l2.2-2.2" />
-                  </svg>
-                  <span
-                    v-if="columnSort[column.name] !== 'default'"
-                    class="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-accent"
-                    aria-hidden="true"
-                  />
-                </button>
-                <div
-                  v-if="openSortColumn === column.name"
-                  role="menu"
-                  class="absolute right-0 top-full z-30 mt-1 flex min-w-36 flex-col gap-0.5 rounded-md border border-line bg-surface p-1 shadow-paper"
-                >
+              </button>
+            </section>
+            <section
+              v-else
+              role="listitem"
+              :aria-label="COLUMN_LABEL[column.name]"
+              :data-drop-column="column.name"
+              :data-testid="`column-${column.name}`"
+              :class="[
+                COLUMN_CLASSES,
+                'rounded-md transition-colors',
+                dragOverColumn === column.name && (columnDropAllowed(column.name) ? 'bg-accent-soft/25 ring-2 ring-accent/40' : 'opacity-65'),
+              ]"
+            >
+              <div :class="COLUMN_HEADER_CLASSES">
+                <div :class="COLUMN_TITLE_CLASSES">
+                  <b>{{ COLUMN_LABEL[column.name] }}</b>
+                  <span :class="COLUMN_COUNT_CLASSES">{{ column.cards.length }}</span>
+                  <UiHandLine :class="COLUMN_UNDERLINE_CLASSES" :style="{ color: colorVar(column.colorToken) }" />
+                </div>
+                <div class="flex shrink-0 items-center gap-0.5">
+                  <div class="relative shrink-0" data-sort-menu>
+                    <button
+                      type="button"
+                      class="relative inline-flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink"
+                      :class="columnSort[column.name] !== 'default' && 'text-accent'"
+                      :title="t('backlog.page.sortColumnTitle', { column: COLUMN_LABEL[column.name], sort: SORT_OPTIONS.find((o) => o.value === columnSort[column.name])?.label ?? t('backlog.page.sortDefault') })"
+                      :aria-label="t('backlog.page.sortColumnAria', { column: COLUMN_LABEL[column.name] })"
+                      :aria-expanded="openSortColumn === column.name"
+                      :data-testid="`sort-${column.name}`"
+                      @click="openSortColumn = openSortColumn === column.name ? null : column.name"
+                    >
+                      <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5 3v10M5 3 2.8 5.2M5 3l2.2 2.2M11 13V3M11 13l-2.2-2.2M11 13l2.2-2.2" />
+                      </svg>
+                      <span
+                        v-if="columnSort[column.name] !== 'default'"
+                        class="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-accent"
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <div
+                      v-if="openSortColumn === column.name"
+                      role="menu"
+                      class="absolute right-0 top-full z-30 mt-1 flex min-w-36 flex-col gap-0.5 rounded-md border border-line bg-surface p-1 shadow-paper"
+                    >
+                      <button
+                        v-for="opt in SORT_OPTIONS"
+                        :key="opt.value"
+                        type="button"
+                        role="menuitem"
+                        class="cursor-pointer rounded-sm px-2.5 py-1.5 text-left text-caption transition-colors hover:bg-hover"
+                        :class="columnSort[column.name] === opt.value ? 'bg-accent-soft font-semibold text-accent' : 'text-ink'"
+                        @click="columnSort[column.name] = opt.value; openSortColumn = null"
+                      >
+                        {{ opt.label }}
+                      </button>
+                    </div>
+                  </div>
                   <button
-                    v-for="opt in SORT_OPTIONS"
-                    :key="opt.value"
+                    v-if="column.name === DONE_COLUMN"
                     type="button"
-                    role="menuitem"
-                    class="cursor-pointer rounded-sm px-2.5 py-1.5 text-left text-caption transition-colors hover:bg-hover"
-                    :class="columnSort[column.name] === opt.value ? 'bg-accent-soft font-semibold text-accent' : 'text-ink'"
-                    @click="columnSort[column.name] = opt.value; openSortColumn = null"
+                    class="inline-flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink"
+                    :aria-label="`${DONE_COLLAPSE_LABEL} ${COLUMN_LABEL[column.name]}`"
+                    :title="`${DONE_COLLAPSE_LABEL} ${COLUMN_LABEL[column.name]}`"
+                    data-testid="done-collapse-btn"
+                    @click="toggleDoneCollapsed"
                   >
-                    {{ opt.label }}
+                    <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M6 3.5 10.5 8 6 12.5" />
+                    </svg>
                   </button>
                 </div>
               </div>
-            </div>
-            <span v-if="!backlog.loading && !isEmptyBoard && column.cards.length === 0" :class="EMPTY_COLUMN_CLASSES">{{ EMPTY_COLUMN_TEXT }}</span>
-            <template
-              v-for="(item, cardIdx) in cardsForRender(column.name, column.cards)"
-              :key="item.id"
-            >
-              <div
-                v-if="showDropGhostAt(column.name, cardIdx)"
-                class="rounded-sm border-2 border-dashed border-accent/60 bg-accent-soft/35 px-2.5 py-2 text-caption text-accent/80 select-none"
-                :style="{ minHeight: `${Math.min(dragCardSize.height, 84)}px` }"
-                aria-hidden="true"
-                data-testid="drop-ghost"
-              >
-                <span class="font-mono text-tiny font-bold">{{ draggingItem?.publicId ?? draggingItem?.id }}</span>
-                <p class="truncate font-semibold">{{ draggingItem?.title }}</p>
-              </div>
-              <TaskCard
-                :item="item"
-                :column="column.name"
-                :state="itemPlan.stateFor(item)"
-                :plan-line="itemPlan.lineFor(item)"
-                :proposal="itemPlan.proposalFor(item)"
-                :sprint-name="backlog.sprintById(item.sprintId)?.name"
-                :density="column.name === DEFAULT_COLUMN ? 'compact' : 'full'"
-                :selectable="column.name === DEFAULT_COLUMN && canSelectForTriage(item)"
-                :selected="column.name === DEFAULT_COLUMN && selection.selected.has(item.id)"
-                :queued="triage.isQueued(item.id)"
-                :dragging="draggingId === item.id"
-                @pointerdown="onCardPointerDown($event, item)"
-                @open="onOpenCardSafe(item.id)"
-                @action="onCardAction(item.id, $event)"
-                @toggle-select="onToggleSelect(item.id, $event)"
-              />
-            </template>
-            <div
-              v-if="showDropGhostAt(column.name, cardsForRender(column.name, column.cards).length)"
-              class="rounded-sm border-2 border-dashed border-accent/60 bg-accent-soft/35 px-2.5 py-2 text-caption text-accent/80 select-none"
-              :style="{ minHeight: `${Math.min(dragCardSize.height, 84)}px` }"
-              aria-hidden="true"
-              data-testid="drop-ghost"
-            >
-              <span class="font-mono text-tiny font-bold">{{ draggingItem?.publicId ?? draggingItem?.id }}</span>
-              <p class="truncate font-semibold">{{ draggingItem?.title }}</p>
-            </div>
-            <UiSkeleton v-if="backlog.loading" type="card" :count="2" />
-          </section>
+              <span v-if="!backlog.loading && !isEmptyBoard && column.cards.length === 0" :class="EMPTY_COLUMN_CLASSES">{{ EMPTY_COLUMN_TEXT }}</span>
+              <template v-if="column.name === DONE_COLUMN">
+                <template v-for="group in doneGrouping.groups" :key="group.key">
+                  <button
+                    v-if="group.key === 'older'"
+                    type="button"
+                    class="mt-1 flex w-full cursor-pointer items-center justify-between gap-1.5 rounded-sm px-1 py-0.5 text-left text-tiny font-semibold uppercase tracking-wide text-muted transition-colors hover:bg-hover hover:text-ink"
+                    :aria-expanded="doneOlderOpen"
+                    data-testid="done-older-toggle"
+                    @click="doneOlderOpen = !doneOlderOpen"
+                  >
+                    <span>{{ group.label }}</span>
+                    <svg
+                      viewBox="0 0 16 16"
+                      class="size-3 shrink-0 transition-transform"
+                      :class="doneOlderOpen && 'rotate-180'"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M4 6l4 4 4-4" />
+                    </svg>
+                  </button>
+                  <div v-else class="px-1 pt-1 text-tiny font-semibold uppercase tracking-wide text-muted">
+                    {{ group.label }}
+                  </div>
+                  <template v-if="group.key !== 'older' || doneOlderOpen">
+                    <TaskCard
+                      v-for="item in cardsForRender(column.name, group.items)"
+                      :key="item.id"
+                      :item="item"
+                      :column="column.name"
+                      :state="itemPlan.stateFor(item)"
+                      :plan-line="itemPlan.lineFor(item)"
+                      :proposal="itemPlan.proposalFor(item)"
+                      :sprint-name="backlog.sprintById(item.sprintId)?.name"
+                      density="compact"
+                      :selectable="false"
+                      :selected="false"
+                      :queued="triage.isQueued(item.id)"
+                      :dragging="draggingId === item.id"
+                      @pointerdown="onCardPointerDown($event, item)"
+                      @open="onOpenCardSafe(item.id)"
+                      @action="onCardAction(item.id, $event)"
+                    />
+                  </template>
+                </template>
+                <div
+                  v-if="dragOverColumn === DONE_COLUMN && columnDropAllowed(DONE_COLUMN)"
+                  class="rounded-sm border-2 border-dashed border-accent/60 bg-accent-soft/35 px-2.5 py-2 text-caption text-accent/80 select-none"
+                  :style="{ minHeight: `${Math.min(dragCardSize.height, 44)}px` }"
+                  aria-hidden="true"
+                  data-testid="drop-ghost"
+                >
+                  <span class="font-mono text-tiny font-bold">{{ draggingItem?.publicId ?? draggingItem?.id }}</span>
+                  <p class="truncate font-semibold">{{ draggingItem?.title }}</p>
+                </div>
+                <button
+                  v-if="doneGrouping.totalCount > DONE_RECENT_LIMIT"
+                  type="button"
+                  data-testid="done-show-all"
+                  class="mt-1 self-start cursor-pointer rounded-sm px-1 py-0.5 text-caption font-medium text-accent transition-colors hover:underline"
+                  @click="toggleDoneShowAll"
+                >
+                  {{ doneShowAll ? DONE_SHOW_LESS_LABEL : `${DONE_SHOW_ALL_LABEL} (${doneGrouping.totalCount})` }}
+                </button>
+              </template>
+              <template v-else>
+                <template
+                  v-for="(item, cardIdx) in cardsForRender(column.name, column.cards)"
+                  :key="item.id"
+                >
+                  <div
+                    v-if="showDropGhostAt(column.name, cardIdx)"
+                    class="rounded-sm border-2 border-dashed border-accent/60 bg-accent-soft/35 px-2.5 py-2 text-caption text-accent/80 select-none"
+                    :style="{ minHeight: `${Math.min(dragCardSize.height, 84)}px` }"
+                    aria-hidden="true"
+                    data-testid="drop-ghost"
+                  >
+                    <span class="font-mono text-tiny font-bold">{{ draggingItem?.publicId ?? draggingItem?.id }}</span>
+                    <p class="truncate font-semibold">{{ draggingItem?.title }}</p>
+                  </div>
+                  <TaskCard
+                    :item="item"
+                    :column="column.name"
+                    :state="itemPlan.stateFor(item)"
+                    :plan-line="itemPlan.lineFor(item)"
+                    :proposal="itemPlan.proposalFor(item)"
+                    :sprint-name="backlog.sprintById(item.sprintId)?.name"
+                    :density="column.name === DEFAULT_COLUMN ? 'compact' : 'full'"
+                    :selectable="column.name === DEFAULT_COLUMN && canSelectForTriage(item)"
+                    :selected="column.name === DEFAULT_COLUMN && selection.selected.has(item.id)"
+                    :queued="triage.isQueued(item.id)"
+                    :dragging="draggingId === item.id"
+                    @pointerdown="onCardPointerDown($event, item)"
+                    @open="onOpenCardSafe(item.id)"
+                    @action="onCardAction(item.id, $event)"
+                    @toggle-select="onToggleSelect(item.id, $event)"
+                  />
+                </template>
+                <div
+                  v-if="showDropGhostAt(column.name, cardsForRender(column.name, column.cards).length)"
+                  class="rounded-sm border-2 border-dashed border-accent/60 bg-accent-soft/35 px-2.5 py-2 text-caption text-accent/80 select-none"
+                  :style="{ minHeight: `${Math.min(dragCardSize.height, 84)}px` }"
+                  aria-hidden="true"
+                  data-testid="drop-ghost"
+                >
+                  <span class="font-mono text-tiny font-bold">{{ draggingItem?.publicId ?? draggingItem?.id }}</span>
+                  <p class="truncate font-semibold">{{ draggingItem?.title }}</p>
+                </div>
+              </template>
+              <UiSkeleton v-if="backlog.loading" type="card" :count="2" />
+            </section>
+          </template>
         </div>
       </div>
       <div v-if="isEmptyBoard" :class="EMPTY_BOARD_CLASSES">
@@ -920,7 +1083,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
           :plan-line="itemPlan.lineFor(draggingItem)"
           :proposal="itemPlan.proposalFor(draggingItem)"
           :sprint-name="backlog.sprintById(draggingItem.sprintId)?.name"
-          :density="columnOf(draggingItem) === DEFAULT_COLUMN ? 'compact' : 'full'"
+          :density="columnOf(draggingItem) === DEFAULT_COLUMN || columnOf(draggingItem) === DONE_COLUMN ? 'compact' : 'full'"
           :queued="triage.isQueued(draggingItem.id)"
           floating
         />

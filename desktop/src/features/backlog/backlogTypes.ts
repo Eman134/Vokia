@@ -154,6 +154,7 @@ export interface BacklogItem {
   effort?: number | null
   sprintId?: string | null
   lastActivityAt?: number | null
+  closedAt?: number | null
   interactionCount?: number
   questions?: TriageQuestion[]
   criteria?: BacklogCriterion[]
