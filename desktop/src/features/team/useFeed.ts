@@ -146,7 +146,42 @@ export const useFeed = defineStore('feed', () => {
   function sinceOf(agent: Agent): number | undefined {
     return stateSince.value[agent]
   }
-  const activeAgents = computed<AgentProfile[]>(() => selectActiveAgents(roster.agents, states.value))
+  const activeAgents = computed<AgentProfile[]>(() => {
+    const known = selectActiveAgents(roster.agents, states.value)
+    const knownIds = new Set(roster.agents.map((agent) => agent.id))
+    const extras = Object.entries(states.value)
+      .filter(([id, state]) => !knownIds.has(id) && state !== 'idle')
+      .map(([id]) => profileForPending(id))
+    return [...known, ...extras]
+  })
+  function waitingFor(agent: Agent): Agent[] {
+    if (stateOf(agent) !== 'waiting') return []
+    const myItem = stateItem.value[agent]
+    const targets = new Set<Agent>()
+    for (const [other, state] of Object.entries(states.value)) {
+      if (other === agent || (state !== 'thinking' && state !== 'sending')) continue
+      if (myItem !== undefined && stateItem.value[other] === myItem) {
+        targets.add(other)
+      }
+    }
+    if (targets.size > 0) return [...targets]
+    for (let i = feed.value.length - 1; i >= 0; i -= 1) {
+      const entry = feed.value[i]!
+      if (entry.type === 'message' && entry.from === agent && entry.to !== 'user') {
+        const targetState = stateOf(entry.to)
+        if (targetState === 'thinking' || targetState === 'sending') {
+          targets.add(entry.to)
+          break
+        }
+      }
+    }
+    return [...targets]
+  }
+  function waitingLabel(agent: Agent): string | undefined {
+    const targets = waitingFor(agent)
+    if (targets.length === 0) return undefined
+    return t('panel.waitingFor', { name: targets.map((id) => roster.nameOf(id)).join(', ') })
+  }
   const channels = useChannels()
   const projectPermissions = computed(() =>
     permissions.value.filter((permission) => isSelectedProject(permission.projectId)),
@@ -548,6 +583,8 @@ export const useFeed = defineStore('feed', () => {
     childrenOf,
     stepLabelOf,
     activeAgents,
+    waitingFor,
+    waitingLabel,
     timeline,
     screen,
     showScreen,

@@ -78,9 +78,15 @@ export const useTeamStatus = defineStore('teamStatus', () => {
   )
   const copy = computed(() => {
     if (status.value === 'working') {
-      const stepLabel = feed.activeAgents
-        .map((agent) => feed.stepLabelOf(agent.id))
-        .find((label): label is string => label !== undefined)
+      const running = feed.activeAgents.filter((agent) => {
+        const state = feed.stateOf(agent.id)
+        return state === 'thinking' || state === 'sending'
+      })
+      const stepLabel =
+        running.map((agent) => feed.stepLabelOf(agent.id)).find((label): label is string => label !== undefined) ??
+        feed.activeAgents
+          .map((agent) => feed.stepLabelOf(agent.id) ?? feed.waitingLabel(agent.id))
+          .find((label): label is string => label !== undefined)
       return workingCopy(feed.activeAgents, stepLabel)
     }
     if (status.value === 'error') {

@@ -78,6 +78,12 @@ export function useAgentActivity(agent: Agent) {
         return liveStep
       }
     }
+    if (state === 'waiting') {
+      const waiting = feed.waitingLabel(agent)
+      if (waiting !== undefined) {
+        return waiting
+      }
+    }
     return STATE_LABELS[state]
   })
 

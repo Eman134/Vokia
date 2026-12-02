@@ -764,6 +764,13 @@
       "timelineAria": "Linha do tempo das etapas executadas",
       "moreSteps": "Mais {count} etapa | Mais {count} etapas",
       "provider": "Provedor: {provider}"
+    },
+    "agentState": {
+      "sending": "enviando",
+      "thinking": "pensando",
+      "waiting": "esperando",
+      "idle": "livre",
+      "paused": "pausado"
     }
   },
   "backlog": {
@@ -3390,7 +3397,8 @@
     "pausedNotice": "{agent} pausado",
     "resumedNotice": "{agent} retomado",
     "elapsedMinutes": "há {count} min",
-    "messageFieldLabel": "Mensagem para {'@'}{name} · entra na fila dele"
+    "messageFieldLabel": "Mensagem para {'@'}{name} · entra na fila dele",
+    "waitingFor": "Aguardando {name}"
   },
   "balloon": {
     "dismiss": "Dispensar",

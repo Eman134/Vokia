@@ -764,6 +764,13 @@
       "timelineAria": "Executed steps timeline",
       "moreSteps": "{count} more step | {count} more steps",
       "provider": "Provider: {provider}"
+    },
+    "agentState": {
+      "sending": "sending",
+      "thinking": "thinking",
+      "waiting": "waiting",
+      "idle": "idle",
+      "paused": "paused"
     }
   },
   "backlog": {
@@ -3390,7 +3397,8 @@
     "pausedNotice": "{agent} paused",
     "resumedNotice": "{agent} resumed",
     "elapsedMinutes": "{count}m ago",
-    "messageFieldLabel": "Message for {'@'}{name} · joins their queue"
+    "messageFieldLabel": "Message for {'@'}{name} · joins their queue",
+    "waitingFor": "Waiting for {name}"
   },
   "balloon": {
     "dismiss": "Dismiss",
