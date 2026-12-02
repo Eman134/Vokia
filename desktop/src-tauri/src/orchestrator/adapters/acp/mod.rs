@@ -13,7 +13,7 @@ use tokio::sync::Mutex as AsyncMutex;
 
 use crate::agents::{is_agent_or_replica, Agent};
 use crate::claude::{Access, ClaudeError, Reply};
-use crate::mcp::{McpRelayManager, McpSession, StdioMcpServerConfig};
+use crate::mcp::{McpRelayManager, McpSession, StdioMcpServerConfig, VokiaMcpBridge};
 use crate::orchestrator::adapters::ConsoleSink;
 use crate::orchestrator::session_pool::NO_PID;
 use crate::permissions::PermissionGate;
@@ -195,9 +195,18 @@ impl AcpRuntimePool {
             let mut needs_reopen = false;
             {
                 let h = handle_arc.lock().await;
-                if !h.is_alive() || h.needs_context_rotation() {
+                if !h.is_alive()
+                    || h.needs_context_rotation()
+                    || (h.relay_guard.is_none() && mcp_session.is_some())
+                {
                     h.terminate();
                     needs_reopen = true;
+                } else if let Some(guard) = &h.relay_guard {
+                    let bridge = mcp_session.map(|s| VokiaMcpBridge {
+                        url: s.url().to_string(),
+                        token: s.token().to_string(),
+                    });
+                    guard.update_vokia_bridge(bridge);
                 }
             }
             if needs_reopen {

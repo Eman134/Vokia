@@ -289,6 +289,10 @@ impl RelaySessionGuard {
         self.state.token.as_str()
     }
 
+    pub fn update_vokia_bridge(&self, bridge: Option<VokiaMcpBridge>) {
+        self.state.update_vokia_bridge(bridge);
+    }
+
     #[allow(dead_code)]
     pub fn dir(&self) -> &Path {
         &self.dir
