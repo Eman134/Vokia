@@ -133,7 +133,8 @@
       "usesNativeSearch": "Uses inline native search",
       "usesUnifiedSearch": "Uses Vokia unified search",
       "nativeSearchSwitchAria": "Native web search on {label}",
-      "noProviders": "No providers loaded."
+      "noProviders": "No providers loaded.",
+      "context7Label": "Context7 (Docs)"
     },
     "groups": {
       "app": "Application",
@@ -297,7 +298,8 @@
         "storageLocation": "Storage location",
         "storageLocationHint": "Markdown and JSON versioned with the code",
         "reindexGraph": "Reindex graph",
-        "reindexNow": "Reindex now"
+        "reindexNow": "Reindex now",
+        "reindexSampleHint": "online-store · 1,284 files · 3 min ago"
       },
       "usageLimits": {
         "description": "the cost belongs to your plans; Vokia tracks and pauses the team before the limit",
@@ -336,7 +338,8 @@
         "eraseData": "Erase app data",
         "eraseDataHint": "projects, conversations, backlog, and plans; includes settings (theme and permissions reset to default); does not touch repositories"
       }
-    }
+    },
+    "checking": "Checking…"
   },
   "team": {
     "pageTitle": "Conversations",
@@ -378,7 +381,15 @@
       "selectTask": "Select task",
       "placeholderProjects": "Ask for something and choose a project",
       "placeholderChannel": "Message #{project}",
-      "queueSuffix": " · joins their queue"
+      "queueSuffix": " · joins their queue",
+      "deliveryAuto": "Auto",
+      "deliveryNow": "Now",
+      "deliveryQueue": "Queue",
+      "deliveryQueued": "Queued",
+      "deliveryModeTitle": "Send mode: {mode} (click to cycle between Auto, Send now, and Queued)",
+      "deliveryModeAria": "Send mode: {mode}",
+      "openExpandedEditor": "Open expanded editor",
+      "sendShortcutTitle": "Send (Enter)"
     },
     "sidebar": {
       "newChannel": "New channel",
@@ -399,7 +410,8 @@
       "jumpToAgent": "Jump to an agent",
       "searchAndSwitchAgent": "Search and switch agent",
       "search": "Search",
-      "resizeAria": "Resize conversations sidebar"
+      "resizeAria": "Resize conversations sidebar",
+      "channelsAndAgents": "Channels & agents"
     },
     "queue": {
       "teamTitle": "Team queue",
@@ -476,6 +488,282 @@
     "decisionBadge": {
       "thinking": "Vokia Decision thinking…",
       "clearPrompt": "Clear and actionable prompt"
+    },
+    "offline": "Offline",
+    "pendingStatus": "{names} is {state} | {names} are {state}",
+    "activity": {
+      "openHint": "Click to open file",
+      "occurrences": "{count} occurrences"
+    },
+    "executionMode": {
+      "buttonLabel": "Execution mode: {label}"
+    },
+    "memorySuggestions": {
+      "pendingTitle": "Pending memory suggestions",
+      "title": "Memory suggestions",
+      "heading": "Memory suggestions ({count})",
+      "openMemory": "Open Memory",
+      "kindSkill": "Skill",
+      "kindMemory": "Memory",
+      "apply": "Apply",
+      "dismiss": "Dismiss"
+    },
+    "statusRing": {
+      "flowStep": "Step {step} of {total} · {name}",
+      "paused": "paused",
+      "waitingPermission": "waiting for permission",
+      "waiting": "waiting",
+      "working": "working",
+      "runningTasks": "Running tasks",
+      "openNowTab": "Open Happening now tab"
+    },
+    "commands": {
+      "btwMissingArg": "Write your question after /btw.",
+      "selectProjectFirst": "Select a project before running this command.",
+      "noItemFound": "No item found in {column}.",
+      "noItemFoundFor": "No item found in {column} for \"{query}\".",
+      "alreadyAssigned": "{id} already has an assignee; card opened.",
+      "cannotStartNow": "{id} cannot be started right now; card opened.",
+      "selectProjectPause": "Select a project to pause or resume agents.",
+      "agentNotFound": "Agent \"{name}\" not found.",
+      "agentPaused": "{name} paused.",
+      "agentResumed": "{name} resumed.",
+      "teamPaused": "Team paused in this project.",
+      "teamResumed": "Team resumed in this project.",
+      "selectProjectMemory": "Select a project to save a memory.",
+      "rememberMissingArg": "Write the fact to save after /lembrar.",
+      "memorySaved": "Memory saved: \"{fact}\""
+    },
+    "graphScan": {
+      "scanningPrefix": "Mapping memory graph for ",
+      "scanningSuffix": " — read-only scan in progress...",
+      "viewMemory": "View memory"
+    },
+    "childrenTree": {
+      "aria": "Running processes and subagents tree",
+      "backgroundCount": "{count} in background"
+    },
+    "flow": {
+      "steps": {
+        "onboarding": [
+          "Welcome",
+          "Name",
+          "Photo",
+          "Providers",
+          "Ready"
+        ],
+        "novo-projeto": [
+          "Source",
+          "Team",
+          "Request"
+        ]
+      },
+      "placeholders": {
+        "onboarding": "Ask Vokia about the setup",
+        "novo-projeto": "Ask something about project setup"
+      },
+      "labels": {
+        "onboarding": "Onboarding",
+        "novo-projeto": "New project"
+      }
+    },
+    "goal": {
+      "verdict": "Verifier: {label}.",
+      "states": {
+        "atingido": "ACHIEVED",
+        "incompleto": "INCOMPLETE",
+        "sem-avanco": "NO PROGRESS",
+        "repetindo": "REPEATING"
+      }
+    },
+    "inlineDecision": {
+      "replyPrompt": "Regarding \"{title}\": {answer}",
+      "detailOptionsHint": " Presented options: {options}.",
+      "detailPrompt": "Please elaborate on what you mean by the decision \"{title}\".{optionsHint} Explain the context, impacts, and pros/cons of each option so I can decide.",
+      "detailTitle": "Ask the agent to explain this decision better",
+      "detailRequested": "Details requested",
+      "detailAction": "Explain more",
+      "answered": "Answered: {answer}",
+      "otherPlaceholder": "Other… type your answer"
+    },
+    "markdown": {
+      "estimate": "Estimate",
+      "risk": "Risk",
+      "tags": "Tags",
+      "lotHeading": "Batch {n} — {title}",
+      "tasks": "Tasks",
+      "agent": "Agent",
+      "model": "Model",
+      "after": "After",
+      "afterLot": "batch {lots}",
+      "context": "Context",
+      "files": "Files",
+      "steps": "Steps",
+      "doneCriteria": "Done criteria",
+      "limits": "Limits"
+    },
+    "message": {
+      "turnIntoRequest": "Turn into request",
+      "turnsCount": "{count} turn | {count} turns",
+      "badgeTriage": "Triage",
+      "badgeStep": "Step",
+      "badgePlan": "Plan",
+      "badgeImplementation": "Implementation",
+      "badgeReview": "Review",
+      "badgeDelegation": "Delegation",
+      "quoteMessage": "Quote message",
+      "quoteDelegation": "Quote delegation",
+      "viewGraph": "View message graph and context",
+      "viewArtifact": "View full artifact",
+      "collapse": "Collapse",
+      "expand": "View all",
+      "invalidModelFor": "Invalid model for {name}",
+      "viewTechnicalDetail": "View technical detail",
+      "graphTitle": "Message graph and context"
+    },
+    "usage": {
+      "provider": "Provider",
+      "model": "Model",
+      "input": "Input",
+      "output": "Output",
+      "cache": "Cache",
+      "cacheRead": "Cache (read)",
+      "cacheWrite": "Cache (write)",
+      "thought": "Thinking",
+      "total": "Total",
+      "cost": "Cost",
+      "tokensValue": "{count} tokens"
+    },
+    "pageActions": {
+      "novo-projeto": "New project",
+      "pausar-time": "Pause team",
+      "nova-feature": "New feature",
+      "novo-pedido": "New request",
+      "triar-pendentes": "Triage pending",
+      "nova-conversa": "New conversation",
+      "pausar-todos": "Pause all",
+      "novo-artefato": "New artifact",
+      "gerar-cards": "Generate cards",
+      "revisar-fatos": "Review facts",
+      "buscar-na-memoria": "Search memory",
+      "novo-agente": "New agent",
+      "enhance": "Enhance",
+      "exportar": "Export",
+      "nova-skill": "New skill",
+      "buscar-skill": "Search skill",
+      "pedir-correcao": "Request fix",
+      "abrir-pr": "Open PR",
+      "verificar-clis": "Check CLIs"
+    },
+    "projectResolution": {
+      "askProject": "I don't know which project this request is for. Mention the project name in your message or pin a project in the action bar to always use it.",
+      "noProject": "No project yet. Create a project to send requests."
+    },
+    "screen": {
+      "generalPlaceholder": "Message the team · #geral",
+      "triagePlaceholder": "Message the team · #{triage} replies in #{general}",
+      "threadAgentTitle": "Message {agent} in {title}",
+      "threadAgent": "Message {agent} in thread",
+      "threadTitle": "Message in {title} thread",
+      "thread": "Message in thread",
+      "logsReadOnly": "Channel #logs (read-only)",
+      "agent": "Message {agent}",
+      "copy": "Message {agent} {number}",
+      "channel": "Message #{channel}",
+      "channelTo": "Message #{channel} · goes to {agent}",
+      "triageLeader": "triage leader",
+      "triageWith": "Chat with {agent} about {target}"
+    },
+    "slashCommands": {
+      "btw": {
+        "description": "quick question without interrupting or queuing"
+      },
+      "plano": {
+        "description": "break the request into batches",
+        "prompt": "Break this request into batches, with short tasks per batch: "
+      },
+      "revisar": {
+        "description": "call the reviewer now",
+        "prompt": "Review what has been done so far right now. "
+      },
+      "pausar": {
+        "description": "pause or resume an agent or the team"
+      },
+      "lembrar": {
+        "description": "save a fact to project memory"
+      },
+      "setup": {
+        "description": "configure or add an LLM provider"
+      },
+      "triar": {
+        "description": "start triage for a backlog item"
+      },
+      "iniciar": {
+        "description": "start a ready backlog item"
+      }
+    },
+    "status": {
+      "errorPlaceholder": "Explain what you expected",
+      "paused": {
+        "status": "Team paused",
+        "detail": "resume from the bar",
+        "placeholder": "Ask the project something or mention @someone"
+      },
+      "done": {
+        "status": "Request completed",
+        "detail": "all good",
+        "placeholder": "Ask for the next feature"
+      },
+      "rest": {
+        "status": "All caught up",
+        "detail": "nothing running",
+        "placeholder": "Ask the project something or mention @someone"
+      },
+      "needsYou": {
+        "status": "Needs you",
+        "placeholder": "Reply or mention @someone"
+      },
+      "working": {
+        "runningTasks": "Running tasks",
+        "agentWorking": "{name} working",
+        "oneAgent": "an agent",
+        "messageTo": "Message @{name}"
+      }
+    },
+    "threads": {
+      "categoryRecent": "Recent",
+      "categoryNeedsYou": "Needs you",
+      "categoryInProgress": "In progress",
+      "categoryInReview": "In review",
+      "categoryReady": "Ready",
+      "categoryDone": "Completed",
+      "openTask": "Open task",
+      "resumeOrCheck": "Resume / check",
+      "needsYouDot": "needs you",
+      "openThreadAria": "Open thread {title}",
+      "subthreadCount": "{count} subthread(s)"
+    },
+    "connection": {
+      "startupError": "Could not start Vokia: {error}"
+    },
+    "feed": {
+      "loadHistoryError": "Could not load history: {error}",
+      "loadPausesError": "Could not load agent pauses: {error}"
+    },
+    "requests": {
+      "attachmentsOtherProject": "The attachments belong to another project. Select their project to send.",
+      "updateError": "Could not update request: {error}",
+      "removeError": "Could not remove request from queue: {error}",
+      "saveEditError": "Could not save queue edit: {error}",
+      "reorderError": "Could not reorder queue: {error}",
+      "removeQueueError": "Could not remove the request from the queue: {error}"
+    },
+    "workSteps": {
+      "stepCount": "{count} step | {count} steps",
+      "omittedCount": "{count} previous step omitted | {count} previous steps omitted",
+      "timelineAria": "Executed steps timeline",
+      "moreSteps": "{count} more step | {count} more steps",
+      "provider": "Provider: {provider}"
     }
   },
   "backlog": {
@@ -547,6 +835,306 @@
       "inQueue": "· {count} queued",
       "triagingWithQueue": "Triaging batch · {count} queued",
       "triaging": "Triaging batch…"
+    },
+    "columns": {
+      "backlog": "Backlog",
+      "ready": "Ready",
+      "inProgress": "In progress",
+      "inReview": "In review",
+      "done": "Done"
+    },
+    "unassigned": "Unassigned",
+    "autoColumnsHint": "{inProgress} and {inReview} run automatically",
+    "readyBlockedHint": "{ready} is for items with a reviewed plan; without a plan, start the task directly",
+    "delegateTo": "Delegate to",
+    "otherOption": "Other…",
+    "questionsTitle": "{leader}'s questions · triage",
+    "otherPlaceholder": "Write your answer for {leader}",
+    "otherInputLabel": "Your answer",
+    "microSummary": "{total} micro-tasks · {done} done",
+    "microExplanation": "Each micro-task comes with a closed script: context, files, steps, test, and limits. Lightweight models only execute; {leader} makes the decisions. If a micro-task returns from review, {leader} details the script with what was missing and the same model tries again; only on the 2nd attempt does it escalate the model; after that, it asks you. What was missing becomes a fact in memory, and similar future scripts start out detailed.",
+    "openConversations": "Open conversations",
+    "modalStateChip": {
+      "triagem": "Triage",
+      "vazio": "Untriaged",
+      "gerando": "Writing plan",
+      "proposto": "Proposal"
+    },
+    "planHint": {
+      "triagem": "The leader reads the code and memory, asks what is missing, and breaks down the feature.",
+      "vazio": "The plan is optional: start the task directly, send it to the leader for triage, or link an existing plan.",
+      "gerando": "Updates automatically while the agent writes.",
+      "proposto": "Approve or adjust the proposal; the plan is optional and you can start the task without it.",
+      "vinculado": "Cards enter the team's kanban."
+    },
+    "filters": {
+      "timeAll": "Time: all",
+      "timeToday": "Today",
+      "timeLast7d": "Last 7 days",
+      "timeLast30d": "Last 30 days",
+      "timeSprintWindow": "Active sprint window",
+      "timeNoActivity7d": "No activity for 7+ days",
+      "interactionsAll": "Interactions: all",
+      "interactionsOpenQuestions": "With open questions",
+      "interactionsHigh": "High interaction (5+)",
+      "interactionsWith": "With interactions",
+      "interactionsNone": "No interactions"
+    },
+    "effort": {
+      "trivial": "Trivial",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "veryHigh": "Very high",
+      "epic": "Epic"
+    },
+    "tags": {
+      "ui": "interface",
+      "divida": "tech debt",
+      "cliente": "client request"
+    },
+    "plan": {
+      "step1": "Read item and backlog",
+      "step2": "Read memory and code graph",
+      "step3": "Break into lots and tasks",
+      "step4": "Estimate and assign owners",
+      "startedTitle": "Plan started",
+      "startedBody": "{agent} is writing the plan for {title}.",
+      "noPlanText": "This item does not have a plan yet. The plan is optional: you can start the task directly.",
+      "reviewedMeta": "proposal accepted",
+      "lineProposed": "proposal",
+      "lineGenerating": "writing plan…",
+      "questionsForYou": "{count} question for you | {count} questions for you",
+      "noReplyError": "The agent finished without sending a plan.",
+      "noProjectError": "No project is selected.",
+      "summaryCount": "{count} micro-task | {count} micro-tasks",
+      "linkKindPlan": "plan",
+      "acceptanceCriteriaDefault": "Acceptance criteria",
+      "planCriteriaTitle": "Plan criteria",
+      "microScript": {
+        "detailedTag": "v2 · more detailed",
+        "returnedNote": "Same owner, more detailed script.",
+        "learnedTitle": "Starts with · learned from memory",
+        "authorNote": "written by {leader}",
+        "returnedTitle": "Returned from review · {leader} added",
+        "closingNote": "If anything deviates from the script, it stops and returns to {leader} instead of improvising.",
+        "titleWithWho": "Script for {who}",
+        "titleDefault": "Script",
+        "contextHeading": "Receives as context",
+        "filesHeading": "Can only touch",
+        "stepsHeading": "Steps",
+        "doneHeading": "Done when",
+        "limitsHeading": "Cannot"
+      },
+      "breakdown": {
+        "title": "Breakdown",
+        "tasksHeading": "Tasks",
+        "doneHeading": "Done when"
+      },
+      "depth": {
+        "label": "Plan depth",
+        "basicLabel": "basic",
+        "fullLabel": "full",
+        "detailBasic": "Basic",
+        "detailMedium": "Medium",
+        "detailDetailed": "Very detailed",
+        "basicTitle": "Basic",
+        "basicEffect": "Delegates only to the Leader agent, without including the whole team.",
+        "fullTitle": "Full",
+        "fullEffect": "Includes the whole team and splits into lots per stage."
+      },
+      "note": {
+        "askAgent": "and tell {agent}:",
+        "placeholder": "E.g.: reuse the card flow; do not touch the orders schema.",
+        "hint": "Optional. Saved on the item, sent with the request, and takes priority over everything else."
+      },
+      "draft": {
+        "writing": "is writing the plan",
+        "waiting": "No draft yet. Text appears here as it arrives.",
+        "question": "{agent} asked something before continuing. The question is in the Decisions panel."
+      },
+      "panel": {
+        "discardMessage": "Discards the plan proposal. You can request another later.",
+        "discardConfirm": "Discard proposal",
+        "pendingQuestion": "There is a question waiting for you in the Decisions panel.",
+        "unreviewedHint": "Plan not yet reviewed; it only moves to {ready} after review.",
+        "agentSlotLabel": "Choose planner",
+        "depthSlotLabel": "Choose depth",
+        "checkingReason": "Checking connection with agents.",
+        "adjustHint": "what to adjust?",
+        "noteContextPrefix": "Includes saved note:",
+        "proposedLots": "proposed {count} lot | proposed {count} lots",
+        "askPrefix": "Ask",
+        "aPlanPrefix": "for a",
+        "detailLevelHeading": "Plan detail:",
+        "detailLevelAria": "Plan detail level",
+        "requestPlan": "Request plan",
+        "writingPlan": "{agent} is writing the plan",
+        "useLastReply": "Use last reply as proposal",
+        "riskPrefix": "Risk: {risk}",
+        "suggestedTags": "Suggested tags",
+        "proposalFrom": "Proposal from {agent}",
+        "approvePlan": "Approve plan",
+        "approveAndRun": "Approve and implement",
+        "adjust": "Adjust",
+        "discard": "Discard",
+        "unlink": "Unlink"
+      }
+    },
+    "sprints": {
+      "statusActive": "Active",
+      "statusPlanned": "Planned",
+      "statusClosed": "Closed",
+      "fromDate": "From {date}",
+      "untilDate": "Until {date}",
+      "errMissingName": "Enter the sprint name.",
+      "errInvalidDates": "End date cannot be earlier than start date.",
+      "modalTitle": "Sprints and milestones",
+      "modalSubtitle": "Plan cycles, track deliveries, and move pending items when closing.",
+      "newSprint": "New sprint",
+      "editSprint": "Edit sprint",
+      "nameLabel": "Name",
+      "namePlaceholder": "E.g.: Sprint 1 — Authentication",
+      "goalLabel": "Goal (optional)",
+      "goalPlaceholder": "What needs to be ready by the end of this cycle?",
+      "startLabel": "Start",
+      "endLabel": "End",
+      "saveChanges": "Save changes",
+      "createSprint": "Create sprint",
+      "empty": "No sprints created in this project yet.",
+      "activate": "Activate",
+      "close": "Close",
+      "closePrompt": "Close {name} and optionally move pending items:",
+      "movePendingAria": "Move pending items to",
+      "leaveUnassigned": "Leave pending without sprint",
+      "moveTo": "Move to: {name}",
+      "confirmClose": "Confirm close",
+      "deletePrompt": "Delete this sprint? Linked cards will have no sprint.",
+      "confirmDelete": "Confirm delete"
+    },
+    "card": {
+      "queued": "In triage queue…",
+      "generating": "Writing plan…",
+      "criteriaCount": "{total} criterion · {done} done | {total} criteria · {done} done",
+      "effortTitle": "Effort Fib {level} · {label} ({human} human)",
+      "sprintTitle": "Sprint: {name}",
+      "selectAria": "Select {title}",
+      "readError": "Error reading this item: {reason}"
+    },
+    "modal": {
+      "triagePlanText": "Plan leaves triage",
+      "archiveLabel": "Archive card",
+      "archiveMessage": "Removes the card from the board without deleting history. You can restore it later.",
+      "archiveConfirm": "Archive",
+      "deleteLabel": "Delete card",
+      "deleteMessage": "Permanently deletes the card. Cannot be undone.",
+      "deleteCascadeMessage": "This item has a linked plan. Deleting anyway will remove the item, plan, and child stages.",
+      "deleteConfirm": "Delete",
+      "deleteCascadeConfirm": "Delete anyway",
+      "discardPlanLabel": "Discard plan",
+      "discardPlanMessage": "Deletes the proposed plan and returns the card to no plan.",
+      "noLeaderText": "Unassigned · no leader configured",
+      "openThread": "Open thread",
+      "btwQuestion": "About card {code} ({title}): {text}",
+      "reviewApproveLot": "Lot approved",
+      "reviewDefaultReturn": "Returned for review adjustments.",
+      "openTasksCount": "{count} open task | {count} open tasks",
+      "idCopied": "Identifier {id} copied.",
+      "idCopyFailed": "Could not copy {id}.",
+      "backToParent": "← Back to item",
+      "statusActiveRunTitle": "Running — use Stop execution to change column",
+      "statusChangeTitle": "Change card status",
+      "statusCurrent": "Current",
+      "btwTitle": "Ask or comment with the card's agent (/btw)",
+      "btwButton": "Ask",
+      "graphTitle": "Open task graph and context",
+      "graphButton": "Graph",
+      "tasksTitle": "Open in Tasks screen",
+      "tasksButton": "Tasks",
+      "moreActionsAria": "More card actions",
+      "moreActionsTitle": "More actions",
+      "copyId": "Copy identifier",
+      "btwPlaceholder": "Ask or comment about {code} to {agent}…",
+      "send": "Send",
+      "tagsAria": "Tags",
+      "removeTagAria": "Remove {tag}",
+      "addTagChip": "+ tag",
+      "newTagLabel": "New tag",
+      "descriptionHeading": "Description",
+      "reviewResultHeading": "Review result",
+      "activityHeading": "Activity",
+      "detailsHeading": "Details",
+      "detailType": "Type",
+      "detailTypeFeature": "Feature",
+      "detailTypeTask": "Task",
+      "detailOpenedBy": "Opened by",
+      "detailOrigin": "Origin",
+      "detailFeature": "Feature",
+      "detailPriority": "Priority",
+      "detailEstimate": "Estimate",
+      "detailInteractions": "Interactions",
+      "detailInteractionsOpen": "{total} ({open} open question) | {total} ({open} open questions)",
+      "detailLastActivity": "Last activity",
+      "detailCost": "Cost",
+      "detailTime": "Time",
+      "responsibleLabel": "Assignee",
+      "changeOwnerLabel": "Change card assignee",
+      "sprintLabel": "Sprint",
+      "selectSprintAria": "Select card sprint",
+      "effortLabel": "Effort",
+      "selectEffortAria": "Select card Fibonacci effort",
+      "effortUndefined": "Not set",
+      "effortOption": "Fib {level} · {label} ({human} human)",
+      "planHeading": "Plan",
+      "runningStatus": "Running…",
+      "triageStatus": "Triage in progress…",
+      "writingPlanStatus": "Writing plan…",
+      "inReviewStatus": "Waiting for your review",
+      "stopping": "Stopping…",
+      "stopRun": "Stop execution",
+      "stopTriage": "Stop triage",
+      "cancelPlan": "Cancel plan",
+      "returnAction": "Return",
+      "completeAction": "Complete",
+      "discardProposal": "Discard proposal",
+      "pendingDecisionTitle": "There is a pending decision; click to continue anyway",
+      "continueAnyway": "Continue anyway",
+      "approveAndStart": "Approve and start",
+      "graphModalTitle": "Task graph — {code}"
+    },
+    "page": {
+      "sortDefault": "Default",
+      "sortIdDesc": "Newest",
+      "sortActivityDesc": "Recent activity",
+      "sortInteractionsDesc": "Most interactions",
+      "sortIdAsc": "ID (A–Z)",
+      "sortTitleAsc": "Title (A–Z)",
+      "sortTitleDesc": "Title (Z–A)",
+      "sortPriority": "Priority",
+      "sortProgress": "Progress",
+      "errorCardLocked": "Card with error cannot be moved.",
+      "clearFiltersToReorder": "Clear filters to reorder cards in the column.",
+      "searchPlaceholder": "Search by ID, title, tag or assignee…",
+      "searchAria": "Search cards in backlog",
+      "filters": "Filters",
+      "filterOwnerAria": "Filter by assignee",
+      "ownerAll": "Assignee: all",
+      "ownerUnassigned": "Unassigned",
+      "filterTagAria": "Filter by tag",
+      "tagAll": "Tag: all",
+      "filterTypeAria": "Filter by type",
+      "typeAll": "Type: all",
+      "typeTasks": "Tasks",
+      "typeFeatures": "Features",
+      "filterSprintAria": "Filter by sprint",
+      "filterTimeAria": "Filter by time",
+      "filterInteractionsAria": "Filter by interactions",
+      "clearFilters": "Clear filters",
+      "clear": "Clear",
+      "countOf": "{visible} of {total}",
+      "columnsAria": "Backlog columns",
+      "sortColumnTitle": "Sort {column}: {sort}",
+      "sortColumnAria": "Sort {column}"
     }
   },
   "projects": {
@@ -589,8 +1177,102 @@
       "createWithoutRequest": "Create without request",
       "summaryHeading": "Project summary",
       "folderNotChosen": "Folder not chosen yet",
-      "targetFolder": "target folder"
-    }
+      "targetFolder": "target folder",
+      "originAria": "Origin",
+      "modeAria": "Mode",
+      "projectFolderLabel": "Project folder",
+      "repoLabel": "Repository",
+      "repoHint": "owner/repo or URL",
+      "cloneIntoLabel": "Clone into",
+      "branchOptionalLabel": "Branch · optional",
+      "descriptionOptionalLabel": "Description · optional"
+    },
+    "colors": {
+      "rose": "Rose",
+      "peach": "Peach",
+      "yellow": "Yellow",
+      "green": "Green",
+      "teal": "Teal",
+      "blue": "Blue",
+      "purple": "Purple",
+      "pink": "Magenta"
+    },
+    "icons": {
+      "folder": "Folder",
+      "circle": "Circle",
+      "target": "Target",
+      "triangle": "Triangle",
+      "square": "Square",
+      "diamond": "Diamond",
+      "document": "Document",
+      "diagram": "Diagram",
+      "whiteboard": "Whiteboard",
+      "star": "Star",
+      "heart": "Heart",
+      "bolt": "Bolt",
+      "flag": "Flag",
+      "bookmark": "Bookmark",
+      "hexagon": "Hexagon",
+      "cross": "Cross",
+      "moon": "Moon",
+      "cloud": "Cloud",
+      "leaf": "Leaf",
+      "bars": "Chart",
+      "lock": "Lock",
+      "bell": "Bell",
+      "mountain": "Mountain",
+      "sun": "Sun"
+    },
+    "edit": {
+      "iconLabel": "Project icon",
+      "title": "Edit project",
+      "nameLabel": "Name",
+      "pathLabel": "Folder",
+      "descriptionLabel": "Description",
+      "setupCommandLabel": "Setup command (optional)",
+      "setupCommandHint": "Runs inside each item's worktree; up to 300 characters.",
+      "teardownCommandLabel": "Teardown command (optional)",
+      "teardownCommandHint": "Runs before removing the worktree; up to 300 characters.",
+      "commandTooLong": "Use at most {max} characters.",
+      "permissionLabel": "Permissions",
+      "permissionLiberado": "Allowed",
+      "permissionEdicao": "Edit only",
+      "permissionLeitura": "Read only",
+      "permissionHintLiberado": "Reads, edits, and runs safe-listed commands.",
+      "permissionHintEdicao": "Reads and edits files, without running commands.",
+      "permissionHintLeitura": "Only reads files in the folder.",
+      "deleteMessage": "Removes the project, conversations, backlog, and plans from the app. The folder on disk is not deleted.",
+      "deleteConfirm": "Delete project"
+    },
+    "permissionRules": {
+      "label": "Always allowed permissions",
+      "emptyText": "None. When you choose \"Allow always\" on a request, it appears here.",
+      "removeLabel": "Remove",
+      "removeMessage": "The command will ask for permission again in this project.",
+      "removeConfirm": "Remove permission",
+      "noRecord": "No record",
+      "lastUsed": "Last used",
+      "created": "Created",
+      "timeNow": "{prefix}: now",
+      "timeMinutes": "{prefix}: {count} min ago",
+      "timeHours": "{prefix}: {count} h ago",
+      "timeDays": "{prefix}: {count} d ago",
+      "noneSaved": "No saved rules",
+      "activeCount": "{count} active rule | {count} active rules",
+      "buttonLabel": "Permissions ({count})",
+      "modalAria": "Project permissions",
+      "modalSubtitle": "Sorted by last used in this project."
+    },
+    "searchPlaceholder": "Search by name, path, or repository...",
+    "searchAria": "Search projects",
+    "projectCount": "{count} project | {count} projects",
+    "noSearchResults": "No projects found matching this search.",
+    "scanConfirmTitle": "Map memory graph",
+    "scanConfirmBody": "The agent will perform a read-only scan on {name} to identify modules, flows, and conventions and populate the memory graph.",
+    "scanConfirmFollow": "You will be redirected to the general channel to follow progress.",
+    "scanConfirmStart": "Start mapping",
+    "graphTitleNamed": "Graph · {name}",
+    "graphTitleDefault": "Project graph"
   },
   "agents": {
     "pageTitle": "Agents",
@@ -627,7 +1309,179 @@
     "sectionNotify": "Notify me",
     "titlePlaceholder": "Describe what your agent does",
     "descriptionPlaceholder": "Scope and responsibilities used in delegation",
-    "notificationNote": "Muting the app globally also mutes the agent."
+    "notificationNote": "Muting the app globally also mutes the agent.",
+    "chatColors": {
+      "accent": "Blue pen",
+      "projectRose": "Rose",
+      "projectPeach": "Peach",
+      "projectYellow": "Yellow",
+      "projectGreen": "Green",
+      "projectTeal": "Teal",
+      "projectBlue": "Blue",
+      "projectPurple": "Purple",
+      "projectPink": "Magenta"
+    },
+    "form": {
+      "dialogTitle": "New agent",
+      "editTitle": "Edit agent",
+      "nameLabel": "Name",
+      "roleLabel": "Role",
+      "rolePlaceholder": "Choose a role",
+      "noRolesHint": "No roles registered. Create a role in the Roles tab before creating the agent.",
+      "avatarLabel": "Avatar",
+      "defaultProviderLabel": "Default Provider",
+      "fallbackProviderLabel": "Fallback Provider",
+      "effortLevelLabel": "Effort/Intelligence Level",
+      "modelLabel": "Model",
+      "teamLabel": "Team",
+      "layerLabel": "Layer",
+      "titleLabel": "Title",
+      "descriptionLabel": "Description",
+      "followGlobalDefault": "Follow Vokia global default",
+      "openCatalog": "Open catalog",
+      "sandboxHint": "This provider follows the CLI sandbox level without per-command confirmation.",
+      "resolvesTo": "Resolves to:",
+      "refreshModels": "Refresh models",
+      "modelPlaceholder": "Type or select a model",
+      "reasoningEffort": "Reasoning effort",
+      "useGlobalFallback": "Use global fallback",
+      "selectModelTitle": "Select agent model"
+    },
+    "override": {
+      "reasonUsageLimit": "Usage limit reached",
+      "reasonModelUnavailable": "Model unavailable",
+      "reasonManualTemp": "Temporary switch",
+      "tooltipTemp": "Temporary: {cli} · {model}",
+      "tooltipOriginal": "Original: {cli} · {model}",
+      "tooltipReason": "Reason: {reason}",
+      "tooltipExpires": "Expires {when}",
+      "ariaLabel": "Temporary override: {cli} {model}. Original: {originalCli} {originalModel}",
+      "dialogAria": "Temporary override details",
+      "labelTemp": "Temporary",
+      "labelOriginal": "Original",
+      "expiresPrefix": "Expires {when}",
+      "restoring": "Restoring...",
+      "restoreOriginal": "Restore original"
+    },
+    "picker": {
+      "defaultLabel": "Select agent",
+      "defaultPlaceholder": "Select agent",
+      "searchPlaceholder": "Search by name, role or provider…",
+      "searchLabel": "Search agent",
+      "emptyText": "No agents available.",
+      "showAllMembers": "Show all team members"
+    },
+    "panel": {
+      "editAvatar": "Edit avatar",
+      "saved": "Saved",
+      "nameLabel": "Name",
+      "titleLabel": "Title",
+      "descriptionLabel": "Description",
+      "modelLabel": "Model",
+      "instructionsLabel": "Instructions",
+      "usageLabel": "Usage",
+      "viewStats": "View statistics",
+      "permissionsLabel": "Permissions",
+      "skillsLabel": "Skills",
+      "skillsSummary": "0 assigned",
+      "advancedLabel": "Advanced",
+      "advancedModalAria": "Advanced settings · {name}",
+      "advancedTitle": "Advanced · {name}",
+      "backupModelsLabel": "Backup models",
+      "chatColorLabel": "Chat color",
+      "memoriesLabel": "Memories",
+      "memoriesSaved": "{count} saved",
+      "filesLabel": "Files",
+      "artifactsLabel": "Artifacts",
+      "artifactsLinked": "{count} linked",
+      "routinesLabel": "Routines",
+      "routinesZero": "0 configured",
+      "appsMcpLabel": "Apps / MCP",
+      "exportShareLabel": "Export / Share agent",
+      "foldersLabel": "Folders",
+      "notificationModeLabel": "Notification mode",
+      "advancedSettingsLabel": "Advanced settings",
+      "globalDefaultPrefix": "Global default · ",
+      "backupGlobal": "Global fallback",
+      "backupAsk": "Ask before",
+      "backupAuto": "Automatic ({models})",
+      "modelsCount": "{count} model | {count} models",
+      "notifyNeedsMe": "Only when needing me",
+      "notifyMute": "Mute",
+      "notifyDefault": "App default (All)",
+      "transportMcp": "Native MCP",
+      "transportCli": "Vokia CLI",
+      "transportTextOnly": "Text only",
+      "permReadFallback": "Read-only",
+      "foldersNone": "None added",
+      "foldersCount": "{count} folder | {count} folders",
+      "charsCount": "{count} chars",
+      "defaultWord": "Default"
+    },
+    "subpanel": {
+      "titles": {
+        "avatar": "Agent avatar",
+        "backup": "Backup models",
+        "chatColor": "Chat color",
+        "instructions": "Instructions",
+        "memories": "Memories",
+        "skills": "Skills",
+        "files": "Files",
+        "artifacts": "Artifacts",
+        "routines": "Routines",
+        "mcp": "Apps / MCP",
+        "export": "Export / Share agent",
+        "permissions": "Permissions",
+        "folders": "Allowed folders",
+        "advanced": "Advanced",
+        "notifications": "Notify me"
+      },
+      "choosePortrait": "Choose a portrait",
+      "failoverPolicy": "Failover policy",
+      "backupOrder": "Backup model order",
+      "noBackupModels": "No specific backup models. Using global fallback when needed.",
+      "defaultModelFallback": "default",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "removeBackup": "Remove backup model",
+      "providerLabel": "Provider",
+      "providerReserveAria": "Backup provider",
+      "tierLabel": "Level",
+      "tierReserveAria": "Backup level",
+      "chatColorHint": "Optional agent highlight in conversations, adapted to light and dark themes.",
+      "currentRole": "Current role:",
+      "memoriesSummary": "{memories} memory(ies) saved in active project · {pending} pending suggestion(s).",
+      "openMemory": "Open Memory",
+      "skillsHint": "Manage skills (`SKILL.md`) available to the team and this agent.",
+      "openSkills": "Open Skills",
+      "filesHint": "No reference files attached directly to this agent. Conversation attachments are stored in the active project folder.",
+      "artifactsSummary": "{count} artifact(s) in active project.",
+      "openArtifacts": "Open Artifacts",
+      "routinesZero": "0 configured",
+      "routinesHint": "Recurring schedules and repository triggers for this agent will appear here when enabled.",
+      "activeTransport": "Active transport: {transport}",
+      "mcpHint": "Provider: {provider}. All project MCP tools are available when the transport supports tools.",
+      "exportHint": "Exportable JSON profile without credentials or tokens.",
+      "copied": "Copied",
+      "copyJson": "Copy JSON",
+      "downloadJson": "Download JSON",
+      "projectMode": "Project mode: {mode}",
+      "permissionsHint": "Command approval and blocking are managed per project and in global rules.",
+      "configurePermissions": "Configure permissions",
+      "foldersHint": "Additional directories passed as {flag} when starting turns for this agent.",
+      "removeFolder": "Remove folder",
+      "noExtraFolders": "No additional folders configured.",
+      "addDirectory": "Add directory",
+      "addDirectoryPlaceholder": "C:\\extra\\path",
+      "followGlobalLlm": "Follow global LLM",
+      "followGlobalLlmHint": "Uses the globally active provider/model as first choice.",
+      "queueOrSteerTitle": "When busy: queue or steer",
+      "queueOrSteerHint": "Requests sent during an active turn are queued by default; you can send an immediate correction (steer) in the composer bar.",
+      "dangerZone": "Danger zone",
+      "notifyDefaultHint": "Follows Vokia's global notification settings.",
+      "notifyNeedsMeHint": "Notifies only when a decision, approval or question is opened.",
+      "notifyMuteHint": "Does not trigger native notifications even when turns finish in the background."
+    }
   },
   "providers": {
     "selectPrompt": "Select provider, model, and effort",
@@ -642,7 +1496,197 @@
     "reasonUsageLimit": "Usage limit",
     "reasonModelUnavailable": "Model unavailable",
     "reasonManualTemp": "Temporary manual",
-    "notInstalled": "{label} (not installed)"
+    "notInstalled": "{label} (not installed)",
+    "connect": "Connect",
+    "checking": "Checking...",
+    "testing": "Testing...",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing...",
+    "remove": "Remove",
+    "removing": "Removing...",
+    "restore": "Restore",
+    "free": "Free",
+    "usingCredits": "Using credits",
+    "limitUntil": "Limit until {time}",
+    "freeGroup": "{label} · Free",
+    "otherModels": "Other models",
+    "testOk": "Test OK ({ms} ms)",
+    "testFailed": "Test failed",
+    "effort": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "max": "Maximum"
+    },
+    "status": {
+      "checking": "Checking",
+      "connected": "Connected",
+      "signedOut": "Signed out",
+      "missing": "Missing",
+      "notInstalled": "Not installed",
+      "limitReached": "Limit reached",
+      "error": "Error"
+    },
+    "fallback": {
+      "title": "Automatic fallback chain",
+      "description": "When the primary provider hits a usage limit or rejects the model, turns follow the order below.",
+      "statusActive": "Active · {count} step | Active · {count} steps",
+      "statusDisabled": "Disabled",
+      "enableLabel": "Enable automatic fallback",
+      "cooldownTitle": "Cooldown after failure or limit",
+      "cooldownHint": "Wait time before retrying the original provider.",
+      "cooldownAria": "Cooldown in seconds",
+      "primaryBadge": "Primary",
+      "changePrimary": "Change primary",
+      "cooldownArrow": "If limit reached or failed (cooldown {secs}s)",
+      "dragToReorder": "Drag to reorder",
+      "moveUp": "Move step up",
+      "moveDown": "Move step down",
+      "closeEdit": "Close editor",
+      "removeTitle": "Remove fallback",
+      "removeMessage": "Remove {cli} from the fallback order?",
+      "providerLabel": "Provider",
+      "providerFallbackLabel": "Fallback provider",
+      "selectionLabel": "Selection",
+      "modeLabel": "Mode",
+      "selectionModeLabel": "Selection mode",
+      "tierFieldLabel": "Tier",
+      "tierFallbackLabel": "Fallback tier",
+      "modelLabel": "Model",
+      "modelFallbackLabel": "Fallback model",
+      "modelIdPlaceholder": "Model ID",
+      "reasoningLabel": "Reasoning",
+      "emptyChain": "No steps in the fallback chain. Add a provider below to ensure automatic continuity.",
+      "addStep": "+ Add step",
+      "routeLabel": "Route:",
+      "unsavedChanges": "Unsaved changes",
+      "discard": "Discard",
+      "saveChain": "Save chain",
+      "overridesTitle": "Active temporary overrides",
+      "overridesDesc": "Agents temporarily using another provider/model in this session.",
+      "restoreAll": "Restore all",
+      "noOverrides": "No agents in temporary fallback right now.",
+      "undefined": "Undefined",
+      "tierDescription": "{tier} tier",
+      "defaultModel": "Default model",
+      "reasoningDescription": "Reasoning {effort}",
+      "warnNotInstalled": "Provider not installed or disconnected.",
+      "warnRepeatsPrimary": "Repeats the primary model exactly.",
+      "warnDuplicatesStep": "Duplicates step {step}.",
+      "saved": "Fallback chain saved.",
+      "saveError": "Could not save: {error}"
+    },
+    "card": {
+      "sourcePath": "System PATH",
+      "sourceKnownDir": "Default folder",
+      "sourceExplicit": "Explicit path",
+      "disabledByUser": "Disabled by user in Settings.",
+      "disabled": "Disabled",
+      "cliNotFound": "CLI not found in PATH.",
+      "selected": "Selected",
+      "useThis": "Use this",
+      "reconnect": "Reconnect",
+      "check": "Check",
+      "theKey": "the key",
+      "pasteKeyPlaceholder": "Paste {target}",
+      "saveKey": "Save key",
+      "starting": "Starting...",
+      "activateFreeMode": "Activate free mode",
+      "startConnection": "Start connection",
+      "linkLabel": "Link:",
+      "shortCodeLabel": "Short code:",
+      "pasteAuthCode": "Paste the authorization code",
+      "sendCode": "Send code",
+      "enableProvider": "Enable {label}",
+      "active": "Active",
+      "hideEnv": "Hide environment",
+      "env": "Environment",
+      "disconnect": "Disconnect",
+      "disconnectConfirm": "Disconnect {label}?",
+      "disconnecting": "Disconnecting...",
+      "confirmDisconnect": "Confirm disconnect",
+      "envTitle": "Environment variables & gateways",
+      "savedInVault": "saved in vault",
+      "removeEnvTitle": "Remove variable",
+      "removeEnvMessage": "Remove variable {key}?",
+      "noEnvVars": "No variables configured.",
+      "envNamePlaceholder": "VARIABLE_NAME",
+      "envValuePlaceholder": "Value",
+      "sensitive": "Sensitive"
+    },
+    "picker": {
+      "title": "Select model",
+      "searchPlaceholder": "Search models or services",
+      "emptySearch": "No models found for this filter.",
+      "manageModels": "Manage models",
+      "backupModels": "Backup models",
+      "connectProvider": "Connect provider",
+      "nextTurnHint": "The switch takes effect on the next turn.",
+      "providersAria": "Providers",
+      "selectedProviderTitle": "Selected provider",
+      "remainingQuota": "Remaining quota",
+      "missingCliHint": "Install this provider's CLI or point to the executable in settings.",
+      "signedOutHint": "Sign in to the CLI to list and use this provider's models.",
+      "installCli": "Install CLI",
+      "recheck": "Check again",
+      "freeModeBanner": "Free mode active. Connect for paid models.",
+      "reasoningEffortAria": "Reasoning effort",
+      "effortFor": "Effort for",
+      "tempCount": "{count} temporary | {count} temporary"
+    },
+    "setup": {
+      "title": "LLM Providers",
+      "subtitle": "Manage available models or add new CLIs.",
+      "newProvider": "New provider",
+      "installed": "Installed",
+      "transportMcp": "Native MCP",
+      "transportVokiaCli": "Vokia CLI",
+      "transportNone": "Text only",
+      "connectionOk": "Connection OK ({ms} ms)",
+      "editTitle": "Edit {label}",
+      "basicPlaceholder": "Basic model",
+      "intermediatePlaceholder": "Intermediate model",
+      "advancedPlaceholder": "Advanced model",
+      "applyTiersTitle": "Apply tier to existing agents?",
+      "applyTiersBody": "You changed {tiers} in {label}. Apply the new models to all existing agents using those tiers?",
+      "applyTiersNo": "No, provider only",
+      "applyTiersYes": "Yes, apply to agents",
+      "applying": "Applying...",
+      "removeTitle": "Remove {label}?",
+      "removeBody": "The provider will be removed from settings. You can add it again whenever you want.",
+      "addTitle": "Add LLM provider",
+      "providerName": "Provider name",
+      "baseCommand": "Base command",
+      "exampleGemini": "e.g. gemini",
+      "confirmHelpPre": "Confirm running",
+      "confirmHelpPost": "(5s, no shell)",
+      "inspecting": "Inspecting...",
+      "inspectCli": "Inspect CLI (--help)",
+      "generating": "Generating...",
+      "buildPrompt": "Generate prompt",
+      "configuring": "Configuring...",
+      "autoConfigure": "Auto-configure with agent",
+      "foundExecutable": "Found: {path}",
+      "executableNotFound": "Executable not found in PATH",
+      "autoConfigPromptLabel": "Auto-configuration prompt",
+      "copied": "Copied!",
+      "copyPrompt": "Copy prompt",
+      "pasteJsonLabel": "Paste configuration JSON",
+      "applyJson": "Apply JSON",
+      "fieldId": "ID",
+      "fieldName": "Name",
+      "fieldCommand": "Command",
+      "saveAnyway": "Save anyway",
+      "testAndSave": "Test and save",
+      "noDetails": "no details",
+      "tryAnotherProvider": "try another provider",
+      "errorModelUnavailable": "Model unavailable on your account ({detail}). Choose another discovered model.",
+      "errorLimit": "Usage limit reached ({detail}).",
+      "errorTestFailed": "Failed to test provider.",
+      "copyError": "Could not copy: {error}",
+      "invalidJsonMissing": "Invalid JSON: provide at least \"id\" and \"defaultCommand\".",
+      "invalidJsonParse": "Invalid JSON: {error}"
+    }
   },
   "memory": {
     "pageTitle": "Memory & graph",
@@ -654,7 +1698,115 @@
     "clearFilters": "Clear filters",
     "suggestionsTitle": "Memory › Suggestions",
     "memoryAria": "Memory",
-    "graphAria": "Code graph"
+    "graphAria": "Code graph",
+    "sample": {
+      "graphDescription": "connected decisions, keywords, memories, cards, files, and artifacts",
+      "graphEmptyTitle": "No nodes in the graph yet",
+      "memoryNote": "Saved in .vokia/memory/ as Markdown, versioned with the code. Each fact records its origin: conversation, task, or artifact."
+    },
+    "graphModal": {
+      "loadError": "Error loading graph: {error}",
+      "savedFeedback": "Saved to memory graph for future optimizations.",
+      "saveError": "Could not save: {error}",
+      "relatedGraph": "Related graph ({nodes} nodes · {edges} edges)",
+      "emptyContext": "No connected nodes yet for this context.",
+      "fullContext": "Full context",
+      "noTextContent": "No text content.",
+      "optimizeAndSave": "Optimize and save to graph",
+      "catDecision": "Decision / Rule",
+      "catMacro": "Macro view",
+      "catFileMap": "File map",
+      "catFile": "File",
+      "filesPlaceholder": "Comma-separated files (e.g. src/main.rs, src/App.vue)",
+      "keywordsPlaceholder": "Comma-separated keywords (e.g. triage, graph, auth)",
+      "factPlaceholder": "Relevant summary for future turns...",
+      "saveButton": "Save to graph",
+      "linkedHeading": "Linked memories and suggestions"
+    },
+    "graphPanel": {
+      "title": "Knowledge Graph",
+      "loadError": "Could not build graph: {error}",
+      "refresh": "Refresh",
+      "refreshing": "Refreshing...",
+      "emptyText": "When memories, active cards, work steps, or artifacts exist in the project, the graph appears here.",
+      "allCount": "All ({count})",
+      "zoomOut": "Zoom out",
+      "zoomIn": "Zoom in",
+      "resetZoom": "Reset",
+      "agentsLabel": "Agents:",
+      "connectionsCount": "Connections ({count})",
+      "isolatedNode": "Isolated node — no edges recorded yet.",
+      "optimizationsTitle": "Suggested optimizations",
+      "noOptimizations": "No pending optimizations for the current graph state.",
+      "hideOpt": "Hide",
+      "focusOpt": "Focus on graph",
+      "kindDecision": "Decision",
+      "kindKeyword": "Keyword",
+      "kindMemory": "Memory",
+      "kindCard": "Card",
+      "kindFile": "File",
+      "kindArtifact": "Artifact"
+    },
+    "suggestions": {
+      "title": "Learning suggestions",
+      "pendingAria": "{count} pending suggestion | {count} pending suggestions",
+      "reviewNow": "Review now",
+      "analyzing": "Analyzing...",
+      "empty": "No pending suggestions right now.",
+      "before": "Before",
+      "after": "After",
+      "skillScopeAria": "Skill scope",
+      "scopeProject": "Project (.vokia/skills)",
+      "scopeGlobal": "Global (~/.vokia/skills)",
+      "sourceCard": "Card {id}",
+      "backgroundReview": "Background review",
+      "discard": "Discard",
+      "apply": "Apply",
+      "applying": "Applying...",
+      "opAdd": "Add memory",
+      "opUpdate": "Update",
+      "opForget": "Forget memory",
+      "opCreate": "Create skill",
+      "kindMemory": "Memory",
+      "kindSkill": "SKILL.md",
+      "loadError": "Could not load learning suggestions: {error}",
+      "applyError": "Could not apply suggestion: {error}",
+      "dismissError": "Could not dismiss suggestion: {error}",
+      "forgetError": "Could not forget memory: {error}",
+      "reviewError": "Could not run review: {error}",
+      "momentSingleTitle": "This looks like a project fact or skill",
+      "momentMultiTitle": "{count} new learning suggestions",
+      "momentText": "Review and approve suggested memories or skills in 1 click.",
+      "momentAction": "Save to memory",
+      "momentConfirm": "Opened in Memory"
+    },
+    "list": {
+      "filterAll": "All",
+      "filterMacro": "Macro view",
+      "filterFileMap": "File map",
+      "filterByAgent": "By agent",
+      "filterDecisions": "Decisions",
+      "filterArtifacts": "Artifacts",
+      "filterReturns": "Returns",
+      "filterPreferences": "Preferences",
+      "chipReturn": "return",
+      "chipArtifact": "artifact",
+      "chipPinned": "pinned",
+      "chipManual": "manual",
+      "yourPreference": "your preference",
+      "teamAuthor": "Team",
+      "preferenceUsage": "your preference · applies to all agents",
+      "toConfirmCount": "{count} to confirm",
+      "filterOriginAria": "Filter memories by origin",
+      "suggestedBy": "{author} suggested · waiting for you to confirm",
+      "discard": "Discard",
+      "save": "Save",
+      "saving": "Saving..."
+    },
+    "graphScan": {
+      "started": "Mapping memory graph for \"{name}\" (read-only scan)...",
+      "completed": "Mapping of \"{name}\" completed by {agent}: {memories} memories created and {files} files linked to the memory graph."
+    }
   },
   "decisions": {
     "panelTitle": "Decisions",
@@ -689,7 +1841,14 @@
     "alwaysAnswer": "Approved, and always allowed in this project",
     "alwaysMessage": "{subject} always allowed in this project",
     "choiceMessage": "{agent} proceeds with: {answer}",
-    "questionMessage": "{agent} will use: {answer}"
+    "questionMessage": "{agent} will use: {answer}",
+    "criteriaCount": "{done}/{total} criteria",
+    "validationOpened": "Validation for {title} opened in card",
+    "dismissedBy": "Decision from {agent} dismissed",
+    "dismiss": "Dismiss",
+    "view": "View",
+    "pendingTitle": "Pending decision",
+    "dismissedDefault": "Decision dismissed"
   },
   "runItem": {
     "descriptionHeading": "Description",
@@ -733,66 +1892,1664 @@
         "agents": "Agents",
         "movements": "Movements"
       },
-      "commands": { "running": "Listing commands", "done": "Listed commands", "failed": "Tried to list commands" },
-      "tools": { "running": "Listing tools", "done": "Listed tools", "failed": "Tried to list tools" },
-      "app_commands_list": { "running": "Listing commands", "done": "Listed commands", "failed": "Tried to list commands" },
-      "app_command_call": { "running": "Running Vokia command", "done": "Ran Vokia command", "failed": "Tried to run Vokia command" },
-      "command_search": { "running": "Searching command", "done": "Searched command", "failed": "Tried to search command" },
-      "list_projects": { "running": "Listing projects", "done": "Listed projects", "failed": "Tried to list projects" },
-      "create_project": { "running": "Creating project", "done": "Created project", "failed": "Tried to create project" },
-      "update_project": { "running": "Updating project", "done": "Updated project", "failed": "Tried to update project" },
-      "delete_project": { "running": "Removing project", "done": "Removed project", "failed": "Tried to remove project" },
-      "list_backlog": { "running": "Listing backlog", "done": "Listed backlog", "failed": "Tried to list backlog" },
-      "read_card": { "running": "Reading card", "done": "Read card", "failed": "Tried to read card" },
-      "create_card": { "running": "Creating card", "done": "Created card", "failed": "Tried to create card" },
-      "move_card": { "running": "Moving card", "done": "Moved card", "failed": "Tried to move card" },
-      "move_backlog_item": { "running": "Moving card", "done": "Moved card", "failed": "Tried to move card" },
-      "update_card": { "running": "Updating card", "done": "Updated card", "failed": "Tried to update card" },
-      "update_backlog_item": { "running": "Updating card", "done": "Updated card", "failed": "Tried to update card" },
-      "backlog_add_label": { "running": "Adding label", "done": "Added label", "failed": "Tried to add label" },
-      "backlog_remove_label": { "running": "Removing label", "done": "Removed label", "failed": "Tried to remove label" },
-      "backlog_set_responsible": { "running": "Setting assignee", "done": "Set assignee", "failed": "Tried to set assignee" },
-      "backlog_archive_item": { "running": "Archiving card", "done": "Archived card", "failed": "Tried to archive card" },
-      "backlog_restore_item": { "running": "Restoring card", "done": "Restored card", "failed": "Tried to restore card" },
-      "backlog_delete_item": { "running": "Deleting card", "done": "Deleted card", "failed": "Tried to delete card" },
-      "submit_for_review": { "running": "Submitting for review", "done": "Submitted for review", "failed": "Tried to submit for review" },
-      "save_item_plan": { "running": "Saving plan", "done": "Saved plan", "failed": "Tried to save plan" },
-      "update_item_plan": { "running": "Updating plan", "done": "Updated plan", "failed": "Tried to update plan" },
-      "import_plan": { "running": "Importing plan", "done": "Imported plan", "failed": "Tried to import plan" },
-      "set_criterion": { "running": "Completing criterion", "done": "Completed criterion", "failed": "Tried to complete criterion" },
-      "artifact_set_criterion": { "running": "Completing criterion", "done": "Completed criterion", "failed": "Tried to complete criterion" },
-      "get_artifact": { "running": "Reading artifact", "done": "Read artifact", "failed": "Tried to read artifact" },
-      "list_artifacts": { "running": "Listing artifacts", "done": "Listed artifacts", "failed": "Tried to list artifacts" },
-      "artifacts": { "running": "Listing artifacts", "done": "Listed artifacts", "failed": "Tried to list artifacts" },
-      "create_artifact": { "running": "Creating artifact", "done": "Created artifact", "failed": "Tried to create artifact" },
-      "update_artifact": { "running": "Updating artifact", "done": "Updated artifact", "failed": "Tried to update artifact" },
-      "delete_artifact": { "running": "Deleting artifact", "done": "Deleted artifact", "failed": "Tried to delete artifact" },
-      "artifact": { "running": "Managing artifact", "done": "Managed artifact", "failed": "Tried to manage artifact" },
-      "request_decision": { "running": "Requesting decision", "done": "Requested decision", "failed": "Tried to request decision" },
-      "answer_decision": { "running": "Answering decision", "done": "Answered decision", "failed": "Tried to answer decision" },
-      "dismiss_decision": { "running": "Dismissing decision", "done": "Dismissed decision", "failed": "Tried to dismiss decision" },
-      "propose_request": { "running": "Proposing card", "done": "Proposed card", "failed": "Tried to propose card" },
-      "memory_graph_query": { "running": "Querying memory graph", "done": "Queried memory graph", "failed": "Tried to query memory graph" },
-      "memory_graph_save": { "running": "Saving to memory graph", "done": "Saved to memory graph", "failed": "Tried to save to memory graph" },
-      "get_context_graph": { "running": "Building context graph", "done": "Built context graph", "failed": "Tried to build context graph" },
-      "list_project_memories": { "running": "Listing memories", "done": "Listed memories", "failed": "Tried to list memories" },
-      "save_project_memory": { "running": "Saving memory", "done": "Saved memory", "failed": "Tried to save memory" },
-      "run_memory_review": { "running": "Reviewing memories", "done": "Reviewed memories", "failed": "Tried to review memories" },
-      "list_learning_suggestions": { "running": "Listing suggestions", "done": "Listed suggestions", "failed": "Tried to list suggestions" },
-      "apply_learning_suggestion": { "running": "Applying suggestion", "done": "Applied suggestion", "failed": "Tried to apply suggestion" },
-      "dismiss_learning_suggestion": { "running": "Dismissing suggestion", "done": "Dismissed suggestion", "failed": "Tried to dismiss suggestion" },
-      "history_search": { "running": "Searching history", "done": "Searched history", "failed": "Tried to search history" },
-      "history_read": { "running": "Reading history", "done": "Read history", "failed": "Tried to read history" },
-      "list_turn_work_steps": { "running": "Checking work steps", "done": "Checked work steps", "failed": "Tried to check work steps" },
-      "web_search": { "running": "Searching the web", "done": "Searched the web", "failed": "Tried to search the web" },
-      "get_variables": { "running": "Reading variables", "done": "Read variables", "failed": "Tried to read variables" },
-      "set_variable": { "running": "Updating variable", "done": "Updated variable", "failed": "Tried to update variable" },
-      "get_orchestration": { "running": "Reading orchestration", "done": "Read orchestration", "failed": "Tried to read orchestration" },
-      "list_agents": { "running": "Listing agents", "done": "Listed agents", "failed": "Tried to list agents" },
-      "list_movements": { "running": "Listing movements", "done": "Listed movements", "failed": "Tried to list movements" },
-      "post_channel_message": { "running": "Posting in channel", "done": "Posted in channel", "failed": "Tried to post in channel" },
-      "send_request": { "running": "Sending request", "done": "Sent request", "failed": "Tried to send request" },
-      "ask_btw": { "running": "Asking /btw", "done": "Asked /btw", "failed": "Tried to ask /btw" }
+      "commands": {
+        "running": "Listing commands",
+        "done": "Listed commands",
+        "failed": "Tried to list commands"
+      },
+      "tools": {
+        "running": "Listing tools",
+        "done": "Listed tools",
+        "failed": "Tried to list tools"
+      },
+      "app_commands_list": {
+        "running": "Listing commands",
+        "done": "Listed commands",
+        "failed": "Tried to list commands"
+      },
+      "app_command_call": {
+        "running": "Running Vokia command",
+        "done": "Ran Vokia command",
+        "failed": "Tried to run Vokia command"
+      },
+      "command_search": {
+        "running": "Searching command",
+        "done": "Searched command",
+        "failed": "Tried to search command"
+      },
+      "list_projects": {
+        "running": "Listing projects",
+        "done": "Listed projects",
+        "failed": "Tried to list projects"
+      },
+      "create_project": {
+        "running": "Creating project",
+        "done": "Created project",
+        "failed": "Tried to create project"
+      },
+      "update_project": {
+        "running": "Updating project",
+        "done": "Updated project",
+        "failed": "Tried to update project"
+      },
+      "delete_project": {
+        "running": "Removing project",
+        "done": "Removed project",
+        "failed": "Tried to remove project"
+      },
+      "list_backlog": {
+        "running": "Listing backlog",
+        "done": "Listed backlog",
+        "failed": "Tried to list backlog"
+      },
+      "read_card": {
+        "running": "Reading card",
+        "done": "Read card",
+        "failed": "Tried to read card"
+      },
+      "create_card": {
+        "running": "Creating card",
+        "done": "Created card",
+        "failed": "Tried to create card"
+      },
+      "move_card": {
+        "running": "Moving card",
+        "done": "Moved card",
+        "failed": "Tried to move card"
+      },
+      "move_backlog_item": {
+        "running": "Moving card",
+        "done": "Moved card",
+        "failed": "Tried to move card"
+      },
+      "update_card": {
+        "running": "Updating card",
+        "done": "Updated card",
+        "failed": "Tried to update card"
+      },
+      "update_backlog_item": {
+        "running": "Updating card",
+        "done": "Updated card",
+        "failed": "Tried to update card"
+      },
+      "backlog_add_label": {
+        "running": "Adding label",
+        "done": "Added label",
+        "failed": "Tried to add label"
+      },
+      "backlog_remove_label": {
+        "running": "Removing label",
+        "done": "Removed label",
+        "failed": "Tried to remove label"
+      },
+      "backlog_set_responsible": {
+        "running": "Setting assignee",
+        "done": "Set assignee",
+        "failed": "Tried to set assignee"
+      },
+      "backlog_archive_item": {
+        "running": "Archiving card",
+        "done": "Archived card",
+        "failed": "Tried to archive card"
+      },
+      "backlog_restore_item": {
+        "running": "Restoring card",
+        "done": "Restored card",
+        "failed": "Tried to restore card"
+      },
+      "backlog_delete_item": {
+        "running": "Deleting card",
+        "done": "Deleted card",
+        "failed": "Tried to delete card"
+      },
+      "submit_for_review": {
+        "running": "Submitting for review",
+        "done": "Submitted for review",
+        "failed": "Tried to submit for review"
+      },
+      "save_item_plan": {
+        "running": "Saving plan",
+        "done": "Saved plan",
+        "failed": "Tried to save plan"
+      },
+      "update_item_plan": {
+        "running": "Updating plan",
+        "done": "Updated plan",
+        "failed": "Tried to update plan"
+      },
+      "import_plan": {
+        "running": "Importing plan",
+        "done": "Imported plan",
+        "failed": "Tried to import plan"
+      },
+      "set_criterion": {
+        "running": "Completing criterion",
+        "done": "Completed criterion",
+        "failed": "Tried to complete criterion"
+      },
+      "artifact_set_criterion": {
+        "running": "Completing criterion",
+        "done": "Completed criterion",
+        "failed": "Tried to complete criterion"
+      },
+      "get_artifact": {
+        "running": "Reading artifact",
+        "done": "Read artifact",
+        "failed": "Tried to read artifact"
+      },
+      "list_artifacts": {
+        "running": "Listing artifacts",
+        "done": "Listed artifacts",
+        "failed": "Tried to list artifacts"
+      },
+      "artifacts": {
+        "running": "Listing artifacts",
+        "done": "Listed artifacts",
+        "failed": "Tried to list artifacts"
+      },
+      "create_artifact": {
+        "running": "Creating artifact",
+        "done": "Created artifact",
+        "failed": "Tried to create artifact"
+      },
+      "update_artifact": {
+        "running": "Updating artifact",
+        "done": "Updated artifact",
+        "failed": "Tried to update artifact"
+      },
+      "delete_artifact": {
+        "running": "Deleting artifact",
+        "done": "Deleted artifact",
+        "failed": "Tried to delete artifact"
+      },
+      "artifact": {
+        "running": "Managing artifact",
+        "done": "Managed artifact",
+        "failed": "Tried to manage artifact"
+      },
+      "request_decision": {
+        "running": "Requesting decision",
+        "done": "Requested decision",
+        "failed": "Tried to request decision"
+      },
+      "answer_decision": {
+        "running": "Answering decision",
+        "done": "Answered decision",
+        "failed": "Tried to answer decision"
+      },
+      "dismiss_decision": {
+        "running": "Dismissing decision",
+        "done": "Dismissed decision",
+        "failed": "Tried to dismiss decision"
+      },
+      "propose_request": {
+        "running": "Proposing card",
+        "done": "Proposed card",
+        "failed": "Tried to propose card"
+      },
+      "memory_graph_query": {
+        "running": "Querying memory graph",
+        "done": "Queried memory graph",
+        "failed": "Tried to query memory graph"
+      },
+      "memory_graph_save": {
+        "running": "Saving to memory graph",
+        "done": "Saved to memory graph",
+        "failed": "Tried to save to memory graph"
+      },
+      "get_context_graph": {
+        "running": "Building context graph",
+        "done": "Built context graph",
+        "failed": "Tried to build context graph"
+      },
+      "list_project_memories": {
+        "running": "Listing memories",
+        "done": "Listed memories",
+        "failed": "Tried to list memories"
+      },
+      "save_project_memory": {
+        "running": "Saving memory",
+        "done": "Saved memory",
+        "failed": "Tried to save memory"
+      },
+      "run_memory_review": {
+        "running": "Reviewing memories",
+        "done": "Reviewed memories",
+        "failed": "Tried to review memories"
+      },
+      "list_learning_suggestions": {
+        "running": "Listing suggestions",
+        "done": "Listed suggestions",
+        "failed": "Tried to list suggestions"
+      },
+      "apply_learning_suggestion": {
+        "running": "Applying suggestion",
+        "done": "Applied suggestion",
+        "failed": "Tried to apply suggestion"
+      },
+      "dismiss_learning_suggestion": {
+        "running": "Dismissing suggestion",
+        "done": "Dismissed suggestion",
+        "failed": "Tried to dismiss suggestion"
+      },
+      "history_search": {
+        "running": "Searching history",
+        "done": "Searched history",
+        "failed": "Tried to search history"
+      },
+      "history_read": {
+        "running": "Reading history",
+        "done": "Read history",
+        "failed": "Tried to read history"
+      },
+      "list_turn_work_steps": {
+        "running": "Checking work steps",
+        "done": "Checked work steps",
+        "failed": "Tried to check work steps"
+      },
+      "web_search": {
+        "running": "Searching the web",
+        "done": "Searched the web",
+        "failed": "Tried to search the web"
+      },
+      "get_variables": {
+        "running": "Reading variables",
+        "done": "Read variables",
+        "failed": "Tried to read variables"
+      },
+      "set_variable": {
+        "running": "Updating variable",
+        "done": "Updated variable",
+        "failed": "Tried to update variable"
+      },
+      "get_orchestration": {
+        "running": "Reading orchestration",
+        "done": "Read orchestration",
+        "failed": "Tried to read orchestration"
+      },
+      "list_agents": {
+        "running": "Listing agents",
+        "done": "Listed agents",
+        "failed": "Tried to list agents"
+      },
+      "list_movements": {
+        "running": "Listing movements",
+        "done": "Listed movements",
+        "failed": "Tried to list movements"
+      },
+      "post_channel_message": {
+        "running": "Posting in channel",
+        "done": "Posted in channel",
+        "failed": "Tried to post in channel"
+      },
+      "send_request": {
+        "running": "Sending request",
+        "done": "Sent request",
+        "failed": "Tried to send request"
+      },
+      "ask_btw": {
+        "running": "Asking /btw",
+        "done": "Asked /btw",
+        "failed": "Tried to ask /btw"
+      }
+    },
+    "fileCount": "{count} file | {count} files",
+    "taskCount": "· {count} task | · {count} tasks",
+    "verbs": {
+      "found": "Found",
+      "tasksCreated": "Tasks created",
+      "taskCompleted": "Completed task",
+      "taskUpdated": "Updated task",
+      "taskStarted": "Started task",
+      "cardStarted": "Task started",
+      "delegatedTo": "Delegated to",
+      "delegatedFailed": "Tried to delegate to",
+      "thought": "Thought",
+      "taskConcluded": "Task completed",
+      "taskInterrupted": "Task interrupted",
+      "continuation": "Auto-continuation"
+    },
+    "delegation": {
+      "waiting": "· waiting",
+      "answered": "· replied",
+      "done": "· completed"
+    },
+    "clauses": {
+      "andJoin": "{init} and {last}",
+      "read": "read {count} file | read {count} files",
+      "search": "searched {count} time | searched {count} times",
+      "list": "listed {count} directory | listed {count} directories",
+      "command": "ran {count} command | ran {count} commands",
+      "edit": "edited {count} file | edited {count} files",
+      "web": "searched the web {count} time | searched the web {count} times",
+      "mcp": "used {count} integration | used {count} integrations",
+      "app": "ran {count} Vokia action | ran {count} Vokia actions",
+      "agent": "ran {count} agent | ran {count} agents",
+      "tool": "used {count} tool | used {count} tools"
+    },
+    "rowVerbs": {
+      "read": {
+        "running": "Reading",
+        "done": "Read",
+        "failed": "Tried to read"
+      },
+      "edit": {
+        "running": "Editing",
+        "done": "Edited",
+        "failed": "Tried to edit"
+      },
+      "command": {
+        "running": "Running",
+        "done": "Ran",
+        "failed": "Tried to run"
+      },
+      "search": {
+        "running": "Searching",
+        "done": "Searched",
+        "failed": "Tried to search"
+      },
+      "list": {
+        "running": "Listing",
+        "done": "Listed",
+        "failed": "Tried to list"
+      },
+      "web": {
+        "running": "Searching web",
+        "done": "Searched web",
+        "failed": "Tried web search"
+      },
+      "mcp": {
+        "running": "Using",
+        "done": "Used",
+        "failed": "Tried to use"
+      },
+      "app": {
+        "running": "Using",
+        "done": "Used",
+        "failed": "Tried to use"
+      },
+      "agent": {
+        "running": "Running agent",
+        "done": "Ran agent",
+        "failed": "Tried to run agent"
+      },
+      "plan": {
+        "running": "Updating plan",
+        "done": "Updated plan",
+        "failed": "Tried to update plan"
+      },
+      "other": {
+        "running": "Using",
+        "done": "Used",
+        "failed": "Tried to use"
+      }
+    },
+    "vokiaCli": {
+      "delegate": {
+        "running": "Delegating via Vokia",
+        "done": "Delegated via Vokia",
+        "failed": "Tried to delegate via Vokia"
+      }
+    },
+    "mcp": {
+      "memoryGraphQuery": {
+        "running": "Querying memory graph",
+        "done": "Queried memory graph"
+      },
+      "memoryGraphSave": {
+        "running": "Saving to memory graph",
+        "done": "Saved to memory graph"
+      },
+      "vokiaDelegate": {
+        "running": "Delegating via MCP",
+        "done": "Delegated via MCP",
+        "failed": "Tried to delegate via MCP"
+      },
+      "vokiaTool": {
+        "running": "Using Vokia tool",
+        "done": "Used Vokia tool",
+        "failed": "Vokia tool failed"
+      },
+      "serverTool": {
+        "running": "Using MCP ({server})",
+        "done": "Used MCP ({server})",
+        "failed": "MCP failed ({server})"
+      }
+    },
+    "protocol": {
+      "triage": "Triage",
+      "planAdjust": "Plan adjustment",
+      "planning": "Planning",
+      "planFallback": "Plan",
+      "planReady": "Plan ready"
+    },
+    "appCommands": {
+      "fallback": {
+        "running": "Using command",
+        "done": "Used command",
+        "failed": "Tried to use command"
+      },
+      "actions": {
+        "create": {
+          "running": "Creating",
+          "done": "Created",
+          "failed": "Tried to create"
+        },
+        "update": {
+          "running": "Updating",
+          "done": "Updated",
+          "failed": "Tried to update"
+        },
+        "delete": {
+          "running": "Deleting",
+          "done": "Deleted",
+          "failed": "Tried to delete"
+        },
+        "save": {
+          "running": "Saving",
+          "done": "Saved",
+          "failed": "Tried to save"
+        },
+        "set": {
+          "running": "Setting",
+          "done": "Set",
+          "failed": "Tried to set"
+        },
+        "list": {
+          "running": "Listing",
+          "done": "Listed",
+          "failed": "Tried to list"
+        },
+        "get": {
+          "running": "Getting",
+          "done": "Got",
+          "failed": "Tried to get"
+        }
+      },
+      "entities": {
+        "role": "role",
+        "agent": "agent",
+        "team": "team",
+        "layer": "layer",
+        "channel": "channel",
+        "project": "project",
+        "provider": "provider",
+        "setting": "setting",
+        "backlog_item": "card",
+        "item_plan": "plan",
+        "artifact": "artifact"
+      },
+      "overrides": {
+        "set_agent_instructions": {
+          "running": "Setting agent instructions",
+          "done": "Set agent instructions",
+          "failed": "Tried to set agent instructions"
+        },
+        "send_request": {
+          "running": "Sending request",
+          "done": "Sent request",
+          "failed": "Tried to send request"
+        },
+        "answer_decision": {
+          "running": "Answering decision",
+          "done": "Answered decision",
+          "failed": "Tried to answer decision"
+        },
+        "place_agent": {
+          "running": "Placing agent",
+          "done": "Placed agent",
+          "failed": "Tried to place agent"
+        },
+        "reorder_layers": {
+          "running": "Reordering layers",
+          "done": "Reordered layers",
+          "failed": "Tried to reorder layers"
+        },
+        "global_search": {
+          "running": "Searching workspace",
+          "done": "Searched workspace",
+          "failed": "Tried to search workspace"
+        }
+      }
+    },
+    "workSteps": {
+      "commandOk": "Ran command",
+      "commandFailed": "Command failed",
+      "editedFiles": "Edited files",
+      "webSearched": "Searched web",
+      "vokiaToolOk": "Used Vokia tool",
+      "vokiaToolFailed": "Vokia tool failed",
+      "mcpServerOk": "Used MCP · {server}",
+      "mcpServerFailed": "MCP failed · {server}",
+      "toolOk": "Used tool",
+      "toolFailed": "Tool failed",
+      "mcp": {
+        "list_backlog": {
+          "ok": "Listed backlog",
+          "failed": "Failed to list backlog"
+        },
+        "read_card": {
+          "ok": "Read card",
+          "failed": "Failed to read card"
+        },
+        "create_card": {
+          "ok": "Created card",
+          "failed": "Failed to create card"
+        },
+        "create_backlog_item": {
+          "ok": "Created card",
+          "failed": "Failed to create card"
+        },
+        "move_card": {
+          "ok": "Moved card",
+          "failed": "Failed to move card"
+        },
+        "move_backlog_item": {
+          "ok": "Moved card",
+          "failed": "Failed to move card"
+        },
+        "update_card": {
+          "ok": "Updated card",
+          "failed": "Failed to update card"
+        },
+        "update_backlog_item": {
+          "ok": "Updated card",
+          "failed": "Failed to update card"
+        },
+        "delegate": {
+          "ok": "Delegated task",
+          "failed": "Failed to delegate task"
+        },
+        "app_command_call": {
+          "ok": "Ran Vokia command",
+          "failed": "Vokia command failed"
+        },
+        "app_commands_list": {
+          "ok": "Listed Vokia commands",
+          "failed": "Failed to list commands"
+        },
+        "command_search": {
+          "ok": "Searched command",
+          "failed": "Failed to search command"
+        },
+        "get_orchestration": {
+          "ok": "Checked orchestration",
+          "failed": "Failed to check orchestration"
+        },
+        "list_agents": {
+          "ok": "Listed agents",
+          "failed": "Failed to list agents"
+        },
+        "save_item_plan": {
+          "ok": "Saved plan",
+          "failed": "Failed to save plan"
+        },
+        "update_item_plan": {
+          "ok": "Updated plan",
+          "failed": "Failed to update plan"
+        },
+        "set_criterion": {
+          "ok": "Updated criterion",
+          "failed": "Failed to update criterion"
+        },
+        "artifact_set_criterion": {
+          "ok": "Updated criterion",
+          "failed": "Failed to update criterion"
+        },
+        "create_artifact": {
+          "ok": "Created artifact",
+          "failed": "Failed to create artifact"
+        },
+        "get_artifact": {
+          "ok": "Read artifact",
+          "failed": "Failed to read artifact"
+        },
+        "list_artifacts": {
+          "ok": "Listed artifacts",
+          "failed": "Failed to list artifacts"
+        },
+        "request_decision": {
+          "ok": "Requested decision",
+          "failed": "Failed to request decision"
+        },
+        "propose_request": {
+          "ok": "Proposed request",
+          "failed": "Failed to propose request"
+        },
+        "submit_for_review": {
+          "ok": "Submitted for review",
+          "failed": "Failed to submit for review"
+        },
+        "get_variables": {
+          "ok": "Read variables",
+          "failed": "Failed to read variables"
+        },
+        "set_variable": {
+          "ok": "Set variable",
+          "failed": "Failed to set variable"
+        },
+        "web_search": {
+          "ok": "Searched web",
+          "failed": "Web search failed"
+        },
+        "memory_graph_query": {
+          "ok": "Queried memory",
+          "failed": "Failed to query memory"
+        },
+        "memory_graph_save": {
+          "ok": "Saved to memory",
+          "failed": "Failed to save to memory"
+        }
+      }
+    }
+  },
+  "usage": {
+    "ariaEmpty": "Plan usage: no data",
+    "ariaUsingCredits": "{label} using credits",
+    "ariaSummary": "Plan usage: {parts}",
+    "startupError": "Could not start plan usage: {error}",
+    "updatedNow": "updated just now",
+    "updatedAgo": "updated {minutes} min ago",
+    "window": {
+      "fiveHour": "5h",
+      "daily": "daily",
+      "weekly": "weekly",
+      "monthly": "monthly"
+    },
+    "state": {
+      "usingCredits": "using credits",
+      "paused": "paused",
+      "nearLimit": "near limit",
+      "ok": "ok"
+    },
+    "renews": {
+      "indefinite": "indefinite renewal",
+      "inMinutes": "renews in {minutes} min",
+      "inDaysHours": "renews in {days}d {hours}h",
+      "inDays": "renews in {days}d",
+      "inHoursMinutes": "renews in {hours}h {minutes}m"
+    },
+    "countdown": {
+      "hourOne": "{count} hour",
+      "hourOther": "{count} hours",
+      "minuteOne": "{count} minute",
+      "minuteOther": "{count} minutes",
+      "inPair": "in {first} and {second}",
+      "inSingle": "in {first}"
+    },
+    "notice": {
+      "source": "plan usage",
+      "warn75Text": "Claude at {percent}% of the 5h window. {renews}. Switch leadership to Sonnet until renewal?",
+      "economyMode": "Economy mode",
+      "notNow": "Not now",
+      "pause90Title": "Team paused by limit",
+      "pause90Text": "Claude reached {percent}% of the 5h window. The team will resume automatically when the window renews ({renews}).",
+      "continueWithCodex": "Continue with Codex",
+      "wait": "Wait",
+      "renewedTitle": "Window renewed, team is back",
+      "renewedText": "Claude at {fiveHour}% of 5h and {sevenDay}% of weekly."
+    },
+    "limit": {
+      "continuingWith": "Temporarily continuing with {label}",
+      "exhaustedTitle": "Limit reached",
+      "resetsWhen": "Limit resets {when}.",
+      "migratePromptWithWhen": "Limit resets {when}. Migrate {agent} to {provider} and continue?",
+      "migratePrompt": "Migrate {agent} to {provider} and continue?",
+      "useAvailableModel": "Use available model temporarily",
+      "usingTempModel": "Temporarily using {model}",
+      "openSetup": "Open Setup",
+      "modelUnavailableTitle": "Model unavailable",
+      "modelUnavailableText": "{provider} rejected model \"{model}\" ({detail}).",
+      "providerDisabledTitle": "{label} disabled",
+      "providerDisabledText": "{label} was automatically disabled ({reason}) and will no longer be used by agents.",
+      "configureProviders": "Configure providers"
+    },
+    "panel": {
+      "title": "Plan usage",
+      "creditsBadge": "Using credits",
+      "readFailed": "last read failed",
+      "noDataBadge": "no data",
+      "unavailableBadge": "unavailable",
+      "noDataText": "No usage data available",
+      "abovePace": "high pace",
+      "refresh": "Refresh",
+      "paceAbove": "Above sustainable pace: {quotaLeft}% quota left vs. {timeLeft}% time left",
+      "paceSustainable": "Sustainable pace: {quotaLeft}% quota left vs. {timeLeft}% time left",
+      "openAnalytics": "View in Statistics"
+    },
+    "analytics": {
+      "periodCustom": "Custom",
+      "unpriced": "Unpriced",
+      "pageTitle": "Statistics",
+      "pageSubtitle": "Historical consumption decoupled from conversations by provider, model, project, and agent. Clearing chat history preserves all metrics.",
+      "costBadge": "API-equivalent estimate",
+      "costDisclaimerDefault": "USD values are API-equivalent estimates (they do not represent additional charges on your subscription).",
+      "emptyTitle": "No records in period",
+      "emptyText": "No completed turns were found for the selected filters. Adjust the period or clear filters to see history.",
+      "metricTokens": "Tokens",
+      "metricCost": "API equiv. cost",
+      "refresh": "Refresh",
+      "refreshing": "Refreshing…",
+      "periodAria": "Statistics period",
+      "fromLabel": "From",
+      "fromAria": "Start date",
+      "toLabel": "To",
+      "toAria": "End date",
+      "apply": "Apply",
+      "allProjects": "All projects",
+      "filterProjectAria": "Filter by project",
+      "allAgents": "All agents",
+      "filterAgentAria": "Filter by agent",
+      "allProviders": "All providers",
+      "filterProviderAria": "Filter by provider",
+      "tableVersion": "table",
+      "totalTokens": "Total tokens",
+      "inOutShort": "In {input} · Out {output}",
+      "thoughtShort": "Think {thought}",
+      "unpricedTurnsCount": "{count} turn without cost estimate | {count} turns without cost estimate",
+      "allPricedTurns": "All {count} turn priced | All {count} turns priced",
+      "savingsTitle": "Savings (cache + light tiers)",
+      "savingsDetail": "{amount} saved · cache {percent}%",
+      "turnsAndTime": "Turns & time",
+      "durationLabel": "Duration {duration}",
+      "fallbackCount": "{count} fallback | {count} fallbacks",
+      "unpricedNoticePre": "{count} turn used a model without a known rate in the local table: full tokens are counted normally and cost appears as | {count} turns used models without a known rate in the local table: full tokens are counted normally and cost appears as",
+      "unpricedNoticePost": "(never $0.00).",
+      "dailyByProviderTitle": "Daily usage by provider",
+      "dailyByProviderSubtitle": "Grouped by day in timezone {timezone} ({offset}).",
+      "chartMetricAria": "Chart metric",
+      "dailyStackedAria": "Stacked chart of daily usage by provider",
+      "tokensByAgentTitle": "Token consumption by agent",
+      "tokensByAgentSubtitle": "Distribution of total tokens across agents in the period.",
+      "agentPieAria": "Pie chart of token consumption by agent",
+      "totalLabel": "Total",
+      "noAgentTokens": "No token consumption by agent in the period.",
+      "tokensOverTimeTitle": "Token consumption over time",
+      "tokensOverTimeSubtitle": "Daily evolution of total tokens and output + thinking in the period.",
+      "outputPlusThought": "Output + think",
+      "tokensLineAria": "Line chart of token consumption over time",
+      "lineTooltip": "Total {total} · Out+think {output} · {turns} turn(s) · {duration} · {cost}",
+      "noDailyData": "No daily data to display the consumption line.",
+      "tasksStatsTitle": "Statistics by task",
+      "tasksStatsSubtitle": "Token consumption, time spent, throughput (tokens/s), and Fibonacci effort classification per executed card.",
+      "taskCount": "{count} task | {count} tasks",
+      "humanEst": "Est. human",
+      "vsAi": "vs AI",
+      "faster": "{speedup} faster",
+      "avgRate": "Avg {rate}",
+      "taskChartModeAria": "Task chart view",
+      "taskChartMetricAria": "Task chart metric",
+      "modeEffort": "Effort (Fibonacci)",
+      "modeByTask": "By task",
+      "metricHumanVsAi": "Human vs AI",
+      "metricAiTime": "AI time",
+      "effortDistHint": "Distribution by Fibonacci effort level (click a bar to filter the table)",
+      "aiReal": "Actual AI",
+      "clearEffortFilter": "Filter: Fib {level} ×",
+      "taskEffortChartAria": "Chart of consumption and time by task Fibonacci effort level",
+      "topTasksPrefix": "Top {count} task(s) by",
+      "topTasksTokens": "token consumption",
+      "topTasksDuration": "AI time",
+      "topTasksHumanVsAi": "estimated human time vs actual AI",
+      "topTasksSuffix": ", colored by Fibonacci effort.",
+      "taskBarsAria": "Horizontal bar chart by task",
+      "effortTooltipHeader": "Effort Fib {level} · {label}",
+      "humanVsAiLabel": "Est. human vs AI",
+      "turnsLabel": "Turns",
+      "apiEquivLabel": "API equiv.",
+      "estSuffix": "(est.)",
+      "tokensTurnsLabel": "Tokens / Turns",
+      "rateApiLabel": "Rate / API equiv.",
+      "turnsCount": "{count} turn | {count} turns",
+      "effortEstimatedTitle": "Automatically estimated from usage (not set on card)",
+      "effortDefinedTitle": "Set on card / triage",
+      "noTasksInPeriod": "No tasks linked to turns in this period.",
+      "byAgentTitle": "Consumption by agent",
+      "byModelTitle": "Consumption by model",
+      "dailyTableTitle": "Daily table",
+      "dailyTableMeta": "Exact numeric values · {badge}",
+      "colAgent": "Agent",
+      "colTurns": "Turns",
+      "colInput": "Input",
+      "colCache": "Cache",
+      "colOutputThought": "Output (+ think)",
+      "colCost": "API equiv.",
+      "colModel": "Model",
+      "colTokens": "Tokens",
+      "colThought": "Thinking",
+      "colDate": "Date",
+      "colCacheRead": "Cache read",
+      "colCacheWrite": "Cache write",
+      "colOutput": "Output",
+      "colTotalTokens": "Total tokens",
+      "colDuration": "Time",
+      "colCostEst": "API equiv. estimate",
+      "colTask": "Task",
+      "colEffort": "Effort",
+      "colAiTime": "AI time",
+      "colRate": "Rate (tok/s)"
+    }
+  },
+  "search": {
+    "chips": {
+      "all": "All",
+      "actions": "Actions",
+      "projects": "Projects",
+      "agents": "Agents",
+      "cards": "Cards",
+      "artifacts": "Plans & Artifacts",
+      "memories": "Memories",
+      "messages": "Messages"
+    },
+    "groups": {
+      "recent": "Recent",
+      "actions": "Quick actions & Settings",
+      "projects": "Projects",
+      "agents": "Agents",
+      "cards": "Cards",
+      "artifacts": "Plans & Artifacts",
+      "memories": "Memories",
+      "messages": "Messages"
+    },
+    "artifactKinds": {
+      "plan": "Plan",
+      "document": "Document",
+      "spec": "Specification",
+      "checklist": "Checklist",
+      "architecture": "Architecture",
+      "decision": "Decision",
+      "default": "Artifact"
+    },
+    "badges": {
+      "action": "Action",
+      "settings": "Settings",
+      "screen": "Screen",
+      "project": "Project",
+      "activeProject": "Active project",
+      "agent": "Agent",
+      "card": "Card",
+      "memory": "Memory",
+      "suggestion": "Suggestion",
+      "message": "Message"
+    },
+    "actions": {
+      "newRequestSubWithProject": "Create a card in the current project's backlog",
+      "newRequestSubNoProject": "Select a project to create a request",
+      "newProjectSub": "Add local folder or GitHub repository",
+      "providersTitle": "Providers & LLMs",
+      "providersSub": "Configure CLIs, default models, and fallback",
+      "toggleRailSub": "Toggle navigation rail width",
+      "pinSub": "Keep project pinned as default across switches",
+      "settingsTitle": "Settings › {section}",
+      "pageActionSub": "Page action for {page} (⌥{index})",
+      "pages": {
+        "conversas": "Chat with agents, channels, and threads",
+        "backlog": "Kanban board and project requests",
+        "canvas": "Plans, specs, checklists, and decisions",
+        "projetos": "Project list and management",
+        "agentes": "Agent roster and roles",
+        "mapa": "Layers, teams, and orchestration flow",
+        "estatisticas": "Token usage, costs, and limits",
+        "memoria": "Learned facts and project graph",
+        "config": "General Vokia preferences"
+      }
+    },
+    "dialog": {
+      "placeholder": "Search projects, cards (#), agents (@), actions (>), artifacts, and messages...",
+      "label": "Global search",
+      "emptyTitle": "No results found.",
+      "emptyHint": "Try another term or switch the filter above.",
+      "clear": "Clear search",
+      "currentProject": "Current project",
+      "filtersAria": "Search filters",
+      "limitToProject": "Limit search to {name}",
+      "loadMore": "Show more in {group}",
+      "hintNavigate": "navigate",
+      "hintGroups": "groups",
+      "hintOpen": "open",
+      "hintCards": "#cards",
+      "hintAgents": "@agents",
+      "hintActions": ">actions"
+    }
+  },
+  "onboarding": {
+    "steps": {
+      "start": "Get started",
+      "continue": "Continue",
+      "openProjects": "Open projects"
+    },
+    "welcome": {
+      "title": "Welcome to Vokia",
+      "note": "your team starts here",
+      "text": "A team of AI agents working on your code, right on your computer. Before getting started, there are two quick steps: your name and your photo."
+    },
+    "ready": {
+      "title": "All set",
+      "titleNamed": "All set, {name}",
+      "text": "Your profile and providers live in Settings (or type /setup), where you can change them anytime."
+    },
+    "providers": {
+      "title": "Connect your LLMs",
+      "text": "Freely choose any provider to connect (Claude, Codex, OpenCode, Gemini or custom) and continue whenever you're ready.",
+      "noneConnectedNotice": "No provider connected yet. Connect any provider below (or enable OpenCode's free mode) or continue to configure later.",
+      "connectedCount": "{connected} of {total} connected",
+      "checking": "Checking…",
+      "recheck": "Recheck connection",
+      "addCustom": "+ Add custom provider",
+      "teamPreference": "Team preference",
+      "preferredProvider": "Preferred provider",
+      "effortLevel": "Effort/Intelligence Level",
+      "fallbackProvider": "Fallback Provider",
+      "chooseLater": "Choose later",
+      "notLoggedInSuffix": " (not logged in)",
+      "notInstalledSuffix": " (not installed)"
+    },
+    "tour": {
+      "stepOf": "Step {current} of {total}",
+      "firstTimeHere": "First time here",
+      "skipOnboarding": "Skip onboarding",
+      "presetPrompt": "Ready prompt",
+      "running": "Running...",
+      "run": "Run",
+      "openConversation": "Open conversation",
+      "waitingOrchestrator": "Waiting for orchestrator response...",
+      "skipThis": "Skip this",
+      "guidedTour": "Guided tour",
+      "finish": "Finish",
+      "gotIt": "Got it",
+      "defaultPresetPrompt": "Create a team for this project with the available agents and configure a complete orchestration flow between them.",
+      "selectProjectError": "Select or create a project before running the test.",
+      "sendTestError": "Could not send the test request.",
+      "steps": {
+        "projetos": {
+          "title": "Your projects",
+          "description": "Centralize your repositories and working folders. Here you create, pin, and switch between projects.",
+          "firstActionHint": "First action: click \"+ New project\" to connect a folder or GitHub repository."
+        },
+        "novoProjeto": {
+          "title": "Create first project",
+          "description": "Choose a local folder or connect a GitHub repository for the agents to work on.",
+          "firstActionHint": "First action: select the source, give it a name, and finish creating."
+        },
+        "agentes": {
+          "title": "1. Configure agents",
+          "description": "Adjust the model, instructions, permissions, skills, and advanced options for each agent in the roster.",
+          "firstActionHint": "First action: click an agent to review its model and role instructions."
+        },
+        "mapa": {
+          "title": "2. Create teams and build the flow",
+          "description": "Organize your teams, position agents on the diagram, set the lead, and connect flow steps.",
+          "firstActionHint": "First action: click an agent on the diagram and choose \"Configure\" to adjust instances."
+        },
+        "testeFluxo": {
+          "title": "3. Test team and flow creation",
+          "description": "Run a ready prompt asking the orchestrator to assemble a team and configure the flow automatically.",
+          "firstActionHint": "Click \"Run\" below to execute the test and watch the result in real time."
+        },
+        "conversas": {
+          "title": "4. Start a request",
+          "description": "Chat with the orchestrator, follow parallel delegations, and watch each step execute.",
+          "firstActionHint": "First action: send a request in the bottom bar or use @ to call a specific agent."
+        },
+        "backlog": {
+          "title": "5. Backlog and execution",
+          "description": "Organize cards in columns (Backlog, Ready, In progress, In review, Done) and track criteria.",
+          "firstActionHint": "First action: create a card or move a task to start the agents' flow."
+        },
+        "canvas": {
+          "title": "6. Artifacts",
+          "description": "Browse technical plans, specs, and files generated by agents in one place.",
+          "firstActionHint": "First action: open a plan or document created during a task."
+        },
+        "diff": {
+          "title": "7. Code review (Diff)",
+          "description": "Review file changes produced by agents before approving or committing.",
+          "firstActionHint": "First action: select a modified file to inspect the diff."
+        },
+        "memoria": {
+          "title": "8. Project memory",
+          "description": "View durable facts, decisions, and learnings that the team records across conversations.",
+          "firstActionHint": "First action: explore saved memories or remove outdated items."
+        },
+        "skills": {
+          "title": "9. Skills",
+          "description": "Create and manage reusable skills to guide agent behavior.",
+          "firstActionHint": "First action: create a skill and assign it to the agents that should follow it."
+        },
+        "estatisticas": {
+          "title": "10. Statistics and usage",
+          "description": "Track provider consumption, limit windows, and team usage history.",
+          "firstActionHint": "First action: check the usage pace of the primary provider."
+        },
+        "config": {
+          "title": "11. Settings",
+          "description": "Adjust theme, language, AI providers, notifications, and moments like Party.",
+          "firstActionHint": "First action: review Moments and notification preferences."
+        }
+      }
+    }
+  },
+  "skills": {
+    "analyzingMemory": "Analyzing memory...",
+    "createFromMemory": "Create from memory",
+    "suggestionsTitle": "Skills › Suggestions",
+    "fromMemoryLabel": "created from memory",
+    "matrixTitle": "Who uses what",
+    "matrixSkillHeader": "Skill",
+    "samples": {
+      "superpowersDesc": "Think before coding, plan in steps, test first, and prove completion. Feeds the Plan screen.",
+      "shadcnDesc": "Right context for components, Radix and Base UI primitives, and the project registry.",
+      "shadcnBoundTo": "Frontend and Designer",
+      "pixDesc": "Generated from 6 project memories: txid, QR expiration, PSP sandbox, and confirmation.",
+      "pixBoundTo": "Backend, Integrations, and QA"
+    },
+    "occupations": {
+      "ember": "Tech Lead",
+      "davi": "Frontend",
+      "nina": "Backend",
+      "leo": "Integrations",
+      "teo": "QA",
+      "rui": "Research"
+    }
+  },
+  "theme": {
+    "readError": "Could not read saved theme: {error}",
+    "saveError": "Could not save theme: {error}"
+  },
+  "updater": {
+    "readyHint": "installs on restart",
+    "restart": "Restart",
+    "installNow": "Update now",
+    "downloading": "Downloading...",
+    "installing": "Installing...",
+    "newVersionAvailable": "New version available",
+    "versionInstalled": "Vokia {version} · installed: {current}",
+    "publishedOn": "Published on {date}",
+    "noReleaseNotes": "No release notes.",
+    "later": "Later",
+    "versionReady": "Version {version} ready",
+    "checkError": "Could not check for updates: {error}",
+    "installError": "Could not update: {error}",
+    "restartError": "Could not restart: {error}",
+    "releaseError": "Could not release update: {error}"
+  },
+  "ui": {
+    "refresh": "Refresh",
+    "toggleSuggestions": "Toggle suggestions",
+    "collapseMemory": "Collapse memory",
+    "expandMemory": "Expand memory",
+    "forget": "Forget",
+    "emptyItems": "No items available.",
+    "selectPlaceholder": "Select",
+    "searchPlaceholder": "Search…",
+    "filterOptions": "Filter options"
+  },
+  "profile": {
+    "defaultDisplayName": "You",
+    "icons": {
+      "sol": "Sun",
+      "lua": "Moon",
+      "estrela": "Star",
+      "raio": "Bolt",
+      "folha": "Leaf",
+      "onda": "Wave",
+      "montanha": "Mountain",
+      "coracao": "Heart"
+    },
+    "errors": {
+      "avatarMissing": "Saved profile photo no longer exists; using initial.",
+      "avatarUnreadable": "Saved profile photo unreadable; using initial.",
+      "readFailed": "Could not read saved profile: {error}",
+      "saveAvatarFailed": "Could not save profile photo: {error}",
+      "restoreAvatarFailed": "Could not restore previous photo: {error}",
+      "saveNameFailed": "Could not save profile name: {error}"
+    }
+  },
+  "permissions": {
+    "bypass": {
+      "title": "Enable full bypass?",
+      "text": "With full bypass, agents in this project have permission requests approved automatically without asking. Nothing requires your confirmation, not even deleting files or force-pushing outside the project. Only use this in projects where you trust the agents; the mode resets to manual when closing the app.",
+      "confirm": "Enable bypass"
+    },
+    "executionMode": {
+      "planejamento": {
+        "label": "Planning",
+        "description": "Agents only read and present the plan; nothing is modified."
+      },
+      "manual": {
+        "label": "Manual",
+        "description": "Each permission request waits for your decision."
+      },
+      "auto": {
+        "label": "Auto",
+        "description": "Approves safe actions within the project and only asks on more sensitive requests."
+      },
+      "bypass": {
+        "label": "Full bypass",
+        "description": "Approves everything automatically without asking. Use only in trusted projects."
+      },
+      "readError": "Could not read execution mode: {error}",
+      "setError": "Could not switch to {label} mode: {error}"
+    }
+  },
+  "attachments": {
+    "pendingFromOtherProject": "Pending attachments belong to #{project}. Send or remove them before attaching to another project.",
+    "maxPerMessage": "Maximum of {max} attachments per message."
+  },
+  "console": {
+    "noAgentTitle": "Choose an agent from the list to view their terminal.",
+    "answerInConversation": "Reply in Conversation",
+    "terminalAria": "{name}'s terminal",
+    "empty": "No output yet.",
+    "jumpToEnd": "Jump to end",
+    "shortcuts": "enter send · esc exit",
+    "waitingPermission": "{name} is waiting for your permission.",
+    "talkToPlaceholder": "talk to {name}",
+    "loadError": "Could not load console: {error}"
+  },
+  "invalidModel": {
+    "modalTitle": "Select a valid model",
+    "modalDesc": "Choose the target agent and an available provider model to continue.",
+    "targetAgent": "Target agent",
+    "modelLabel": "Model",
+    "loadingProviders": "loading providers...",
+    "selectPlaceholder": "Select a model...",
+    "applyAndContinue": "Apply and continue"
+  },
+  "artifacts": {
+    "updatedNow": "updated just now",
+    "updatedMinutes": "updated {count}m ago",
+    "updatedHours": "updated {count}h ago",
+    "updatedDays": "updated {count}d ago",
+    "kindPlural": {
+      "documento": "Documents",
+      "especificacao": "Specs",
+      "checklist": "Checklists",
+      "arquitetura": "Architectures",
+      "decisao": "Decisions"
+    },
+    "groups": {
+      "precisa": "Needs you",
+      "execucao": "In progress",
+      "prontos": "Ready",
+      "concluidos": "Completed",
+      "documentos": "Documents"
+    },
+    "states": {
+      "todos": "All states",
+      "proposta": "Proposal",
+      "pronto": "Ready",
+      "execucao": "In progress",
+      "concluido": "Completed"
+    },
+    "layout": {
+      "grade": "Grid",
+      "lista": "List"
+    },
+    "stagePending": "pending",
+    "all": "All",
+    "plans": "Plans",
+    "planKindLabel": "Plan",
+    "progressStages": "{done} of {total} stages",
+    "progressItems": "{done} of {total} items",
+    "newArtifact": "New artifact",
+    "opening": "Opening artifact…",
+    "filterLabel": "Artifact type",
+    "searchLabel": "Search artifacts",
+    "searchPlaceholder": "Search by title, ID, or summary",
+    "searchClear": "Clear search",
+    "stateFilterLabel": "State",
+    "layoutLabel": "View",
+    "emptyTitle": "No artifacts",
+    "nothingFound": "Nothing found",
+    "clearFilters": "Clear filters",
+    "planMarkdown": {
+      "scriptHeading": "Script",
+      "context": "Context",
+      "files": "Files",
+      "steps": "Steps",
+      "doneWhen": "Done when",
+      "limits": "Do not",
+      "who": "Who",
+      "status": "Status",
+      "proposedStatus": "proposal",
+      "goal": "Goal",
+      "tasks": "Tasks",
+      "card": "Card",
+      "state": "State",
+      "estimate": "Estimate",
+      "stagesHeading": "Stages",
+      "criteriaHeading": "Criteria",
+      "risksHeading": "Risks",
+      "tags": "Tags"
+    },
+    "document": {
+      "anonymousAuthor": "You",
+      "ariaLabel": "Artifact {title}",
+      "breadcrumb": "Artifacts › {kind}",
+      "deleteMessage": "Delete this artifact? This cannot be undone.",
+      "deleteConfirm": "Delete artifact",
+      "meta": "{author} · created {created} · updated {updated}",
+      "referencedFileAria": "Referenced file",
+      "openFile": "Open file",
+      "revealFile": "Show in folder",
+      "fileMissingPreview": "Preview unavailable for this format; open the file in your system.",
+      "contentAria": "Content",
+      "emptyBody": "This artifact has no content."
+    },
+    "plan": {
+      "stageAria": "Stage {title}",
+      "stageColumnLabel": "Stage column",
+      "openCard": "Open card",
+      "childCriteriaProgress": "{done} of {total} child criteria checked",
+      "stageCount": "{count} stage | {count} stages",
+      "openAria": "Open plan {title}",
+      "tabLabel": "plan",
+      "stagesDone": "{done} of {total} stages done",
+      "savedNotice": "Plan saved to {path}",
+      "detailAria": "Plan for {title}",
+      "breadcrumb": "Artifacts › Plan",
+      "downloadAria": "Download plan as Markdown",
+      "download": "Download",
+      "edit": "Edit plan",
+      "estimate": "Estimate: {estimate}",
+      "retry": "Try again",
+      "stagesTitle": "Stages",
+      "criteriaTitle": "Plan criteria",
+      "cardCriteriaTitle": "Card criteria",
+      "risksTitle": "Risks"
+    },
+    "editor": {
+      "write": "Write",
+      "preview": "Preview",
+      "editTitle": "Edit artifact",
+      "createTitle": "New artifact",
+      "kindLabel": "Type",
+      "titleLabel": "Title",
+      "titlePlaceholder": "Name the artifact",
+      "summaryLabel": "Summary",
+      "summaryPlaceholder": "One or two sentences (optional)",
+      "filePathLabel": "Local file",
+      "filePathPlaceholder": "Absolute or project-relative path (e.g., output/video.mp4)",
+      "filePickLabel": "Choose file…",
+      "tagsLabel": "Tags",
+      "tagsPlaceholder": "comma-separated (optional)",
+      "bodyLabel": "Body",
+      "bodyModeLabel": "Body mode",
+      "previewEmpty": "Nothing to show yet.",
+      "conflictMessage": "This artifact was modified by someone else or an agent after you opened it. Reload to see the current version.",
+      "reload": "Reload",
+      "discardMessage": "Discard changes to this artifact?",
+      "keepEditing": "Keep editing",
+      "discard": "Discard",
+      "createSubmit": "Create artifact"
+    },
+    "planEditor": {
+      "whoNone": "Unassigned",
+      "estimateLabel": "Estimate",
+      "estimatePlaceholder": "~2 h",
+      "stageTitleAria": "Stage {index} title",
+      "moveUp": "Move stage up",
+      "moveDown": "Move stage down",
+      "startedHint": "This stage has already started and cannot be removed from the plan.",
+      "removeStage": "Remove",
+      "stageGoalLabel": "Goal",
+      "stageTasksLabel": "Tasks (one per line)",
+      "scriptLabel": "Script",
+      "whoLabel": "Who",
+      "contextLabel": "Context",
+      "filesLabel": "Files (comma-separated)",
+      "stepsLabel": "Steps (one per line)",
+      "doneLabel": "Done when (one per line)",
+      "limitsLabel": "Do not (one per line)",
+      "addStage": "Add stage",
+      "conflictMessage": "This plan was modified by someone else or an agent after you opened it. Reload to see the current version.",
+      "discardMessage": "Discard changes to this plan?"
+    },
+    "import": {
+      "button": "Import plan",
+      "title": "Import plan",
+      "sourceFile": "File",
+      "sourcePaste": "Paste text",
+      "sourceLabel": "Plan source",
+      "pickFile": "Choose file",
+      "noFile": "No file chosen.",
+      "pasteLabel": "Plan text",
+      "pastePlaceholder": "Paste the Markdown or plain text plan here",
+      "recognized": "Vokia plan recognized",
+      "freeText": "Free text: an agent can organize it into stages, or you can save it as is",
+      "agentLabel": "Organized by",
+      "answerText": "The agent asked a question.",
+      "answerLabel": "Answer in card",
+      "deleteCardMessage": "Triage was cancelled. Delete the card created for this plan?",
+      "keepCard": "Keep card",
+      "deleteCard": "Delete card",
+      "deleteCardWarning": "The card is permanently deleted. This cannot be undone.",
+      "continue": "Continue",
+      "savePlan": "Save plan",
+      "openPlan": "Open plan",
+      "accept": "Accept and create stages",
+      "saveAsIs": "Save as is",
+      "triageWith": "Triage with {agent}"
+    }
+  },
+  "orchestration": {
+    "events": {
+      "plano_aprovado": "Plan approved",
+      "tarefa_concluida": "Task completed",
+      "revisao_reprovou": "Review rejected",
+      "testes_falharam": "Tests failed",
+      "revisao_aprovou": "Review approved",
+      "pedido_de_ajuda": "Help requested"
+    },
+    "actions": {
+      "delegar": "Delegate",
+      "devolver": "Return",
+      "escalar": "Call user",
+      "consultar": "Consult"
+    },
+    "flowTitle": "Orchestration flow",
+    "flowStart": "Start",
+    "flowEnd": "End",
+    "leaderBadge": "Leader",
+    "setLeader": "Set as leader",
+    "emptyFlowTitle": "Build the flow",
+    "emptyFlowStepOne": "Drag an agent from the list",
+    "emptyFlowStepTwo": "Choose the leader",
+    "lineAuto": "Start and end",
+    "lineCommunication": "Communication",
+    "communicates": "communicates",
+    "gatewayParallel": "Parallel gateway",
+    "gatewayExclusive": "Exclusive gateway",
+    "lineTitle": "Connection",
+    "endTitle": "How it reaches the end",
+    "endNoLines": "No agent reaches the end yet. Drag a connection to the end.",
+    "lineTypeLabel": "Line type",
+    "lineAction": "Action",
+    "turnLimit": "Turn limit",
+    "turnLimitDefault": "Default ({limit})",
+    "lineInstruction": "Instruction",
+    "lineInstructionHint": "How the agent should act on this path.",
+    "communicationHint": "Communication only between agents on the same row.",
+    "gatewayType": "Gateway type",
+    "gatewayKindParallel": "Parallel",
+    "gatewayKindExclusive": "Exclusive",
+    "gatewayExits": "Exits",
+    "gatewayNoExits": "Connect the gateway to exits.",
+    "exitEvent": "When",
+    "exitDefault": "Default exit",
+    "removeGateway": "Remove gateway",
+    "lineLegend": "Connection legend",
+    "teamName": "Team name",
+    "newTeam": "New team",
+    "editTeamTitle": "Edit team",
+    "leaderAutomatic": "Automatic",
+    "deleteTeamTitle": "Remove team",
+    "teamMenu": "Team options",
+    "noTeams": "No teams yet.",
+    "noFlowYet": "No flow yet",
+    "noLeader": "No leader",
+    "agentSingular": "agent",
+    "agentPlural": "agents",
+    "editTeam": "Edit team",
+    "removeTeam": "Remove",
+    "removeTeamConfirm": "Agents on this team will be paused (unplaced) and the team will be removed. Tasks they lead pass to Ember. The team flow is also discarded.",
+    "backToTeams": "Teams",
+    "teamsTitle": "Teams",
+    "loadingTeams": "Loading teams…",
+    "saveFlow": "Save flow",
+    "unsaved": "unsaved",
+    "noLayer": "Create a layer before saving the flow.",
+    "discardTitle": "Discard unsaved changes?",
+    "discardConfirm": "Discard",
+    "discardKeep": "Keep editing",
+    "agentsTitle": "Agents",
+    "noAgents": "No agents in the roster.",
+    "criteria": "Criteria",
+    "worktreesMax": "Max worktrees",
+    "removeArrow": "Remove arrow",
+    "removeAgent": "Remove from flow",
+    "lineSync": "Synchronous",
+    "lineAsync": "Asynchronous",
+    "organize": "Organize",
+    "alignCenterVertical": "Centers vertically",
+    "alignCenterHorizontal": "Centers horizontally",
+    "alignBorderVertical": "Edges vertically",
+    "alignBorderHorizontal": "Edges horizontally",
+    "zoomIn": "Zoom in",
+    "recenter": "Recenter view",
+    "zoomOut": "Zoom out",
+    "configure": "Configure",
+    "instructions": "Instructions",
+    "instances": "Instances",
+    "saveAgent": "Save agent",
+    "noPlacementPossible": "Create a layer and a team before placing agents.",
+    "validation": {
+      "gatewayLabel": "{kind} gateway",
+      "startNeedsOneExit": "Start needs exactly one outgoing connection.",
+      "endNeedsEntry": "End needs at least one incoming connection.",
+      "nodeNeedsEntryAndExit": "{label} needs one incoming and one outgoing connection.",
+      "nodeNotOnPath": "{label} is not on a path from start to end.",
+      "gatewayInvalid": "The {kind} gateway has invalid connections.",
+      "communicationSameRow": "Communication only connects agents on the same row.",
+      "notInTeam": "{name} is not on this team.",
+      "problemCount": "1 problem | {count} problems"
+    },
+    "batch": {
+      "ariaLabel": "Batches in progress",
+      "delegatedBy": "Delegated by {name}",
+      "returnedCount": "{returned}/{total} returned",
+      "returned": "Returned",
+      "running": "Working",
+      "pending": "Waiting",
+      "allReturned": "All agents have returned."
+    }
+  },
+  "channels": {
+    "editTitle": "Edit channel",
+    "newTitle": "New channel",
+    "editSubtitle": "Change the name or who participates in this channel.",
+    "newSubtitle": "Create a focused space for discussions with specific agents.",
+    "membersSummary": "{count} agent selected · minimum {min} | {count} agents selected · minimum {min}",
+    "nameLabel": "Channel name",
+    "namePlaceholder": "e.g. squad-frontend",
+    "nameRules": "Lowercase letters, numbers, and hyphens, no spaces.",
+    "membersLabel": "Participating agents",
+    "clearSelection": "Clear selection",
+    "selectAll": "Select all",
+    "saveChanges": "Save changes",
+    "createChannel": "Create channel",
+    "menuActionsAria": "Actions for channel #{name}",
+    "deleteChannel": "Delete channel",
+    "deleteMessage": "Deletes the channel. Its messages return to #general.",
+    "unreadMessages": "Unread messages"
+  },
+  "panel": {
+    "nowTab": "Happening now",
+    "allTab": "All",
+    "pause": "Pause",
+    "resume": "Resume",
+    "openChat": "Open chat",
+    "interruptedTitle": "Interrupted",
+    "interruptedNote": "The app closed while this request was running. Nothing was resent automatically; Resume continues where it left off.",
+    "resumeLeader": "Resume via leader",
+    "discard": "Discard",
+    "discardMessage": "Discards the interrupted request. It cannot be resumed later.",
+    "discardConfirm": "Discard request",
+    "pausedStep": "paused by you",
+    "nowTitle": "Now",
+    "recentTitle": "Recent actions",
+    "queueTitle": "Queue",
+    "doneToday": "Done today",
+    "you": "you",
+    "noTask": "No request in progress",
+    "noRecent": "No actions yet",
+    "agentTabQueued": "{name} {queued} queued",
+    "pausedBadge": "1 paused | {count} paused",
+    "pausedProjectFallback": "removed project",
+    "pausedNotice": "{agent} paused",
+    "resumedNotice": "{agent} resumed",
+    "elapsedMinutes": "{count}m ago",
+    "messageFieldLabel": "Message for @{name} · joins their queue"
+  },
+  "balloon": {
+    "dismiss": "Dismiss",
+    "worktreeFix": {
+      "sent": "Fix request sent",
+      "prompt": "Worktree creation failed: {message}\n\nThe app creates the branch `{prefix}{name}` and a worktree folder named `{name}`. One of them already exists.\n\nInvestigate with git (`git worktree list` and `git branch --list '{prefix}{name}'`) whether it is leftover from a previous run of the same item or belongs to another item.\n\nChoose the safest solution: reuse the existing worktree, remove orphan branch and folder that have no commits or uncommitted changes, or use a uniquely suffixed name. Never delete uncommitted work without asking me.\n\nThen resolve it so the item can be started again and tell me what you did."
+    },
+    "invalidModel": {
+      "fixAction": "Switch to {model}",
+      "updated": "Model updated to {model}",
+      "openAgents": "Open Agents",
+      "detailWithNext": "Model \"{model}\" is not recognized by the provider. Next valid model: {nextModel}.",
+      "detail": "Model \"{model}\" is not recognized by the provider.",
+      "detailFallback": "The configured model is invalid for this provider.",
+      "title": "Invalid model · {agent}"
+    },
+    "moments": {
+      "later": "Not now",
+      "saveError": "Could not save moment preference: {error}",
+      "done": "Done",
+      "viewInBacklog": "View in Backlog",
+      "openedInBacklog": "Opened in Backlog",
+      "memory": {
+        "label": "Memory",
+        "hint": "new fact in a conversation"
+      },
+      "graph": {
+        "label": "Graph",
+        "hint": "linked files or artifacts"
+      },
+      "decision": {
+        "label": "Decision",
+        "hint": "something that becomes an ADR"
+      },
+      "skill": {
+        "label": "Skill",
+        "hint": "a repeated way of working"
+      },
+      "conflict": {
+        "label": "Conflict",
+        "hint": "two agents on the same file",
+        "title": "Two agents may collide on the same file",
+        "action": "Order in plan"
+      },
+      "celebration": {
+        "label": "Celebration",
+        "hint": "feature completed",
+        "title": "Feature completed!"
+      }
+    },
+    "request": {
+      "started": "Already started. You can follow progress in Conversations.",
+      "backendQueued": "Joined {agent}'s queue at #{position}. Already sent and cannot be undone. You can follow progress in Conversations.",
+      "paused": "Paused for {agent}: the request leaves the queue when you resume.",
+      "queued": "Queued at #{position}. You can follow progress in Conversations.",
+      "sentTitle": "Sent to {agent}",
+      "viewConversation": "View conversation",
+      "alreadyStarted": "Already started, cannot undo",
+      "undone": "Request removed from queue"
+    }
+  },
+  "teammap": {
+    "title": "Activity",
+    "copies": "{count} copies running",
+    "noTeam": "No team",
+    "maxInstancesTitle": "Up to {count} parallel instances"
+  },
+  "identities": {
+    "picker": {
+      "newProfile": "New profile",
+      "profileName": "Profile name",
+      "profileShape": "Shape",
+      "profileColor": "Color",
+      "profileExpression": "Expression",
+      "saveProfile": "Save profile",
+      "profilePreview": "Profile preview",
+      "profilePreviewEmotions": "Test emotion in preview",
+      "nameInvalid": "Invalid name: use 2 to 20 characters, with at least 2 letters or digits.",
+      "nameInUse": "Name in use: a profile with that name already exists.",
+      "combinationInvalid": "Invalid combination of shape, color, and expression.",
+      "loadBadFormat": "invalid format.",
+      "saveFailed": "Could not save profile: {reason}",
+      "loadUnreadable": "Could not read saved avatar profiles: {reason}",
+      "profilesDiscarded": "1 invalid saved avatar profile ignored. | {count} invalid saved avatar profiles ignored."
+    },
+    "expressions": {
+      "feliz": "Happy",
+      "curioso": "Curious",
+      "focado": "Focused",
+      "sonolento": "Sleepy",
+      "pensando": "Thinking",
+      "atento": "Alert",
+      "preocupado": "Worried",
+      "comemorando": "Celebrating"
+    },
+    "colors": {
+      "azul": "Blue",
+      "laranja": "Orange",
+      "amarelo": "Yellow",
+      "vermelho": "Red",
+      "rosa": "Pink",
+      "roxo": "Purple",
+      "verdeAgua": "Teal",
+      "onix": "Onyx"
+    },
+    "shapes": {
+      "gota": "Drop",
+      "gotaAlongada": "Tall drop",
+      "gotaDupla": "Double drop",
+      "gotaFolha": "Leaf drop",
+      "gotaNuvem": "Fluffy drop",
+      "gotaChama": "Flame drop",
+      "gotaCristal": "Crystal drop",
+      "gotaEscudo": "Shield drop",
+      "gotaEstrela": "Star drop"
+    },
+    "recursos": {
+      "agente": "Agents",
+      "equipe": "Teams"
+    },
+    "estilos": {
+      "personagem": "Character",
+      "robo": "Robot",
+      "criatura": "Creature",
+      "mitologico": "Mythological",
+      "geometrico": "Geometric",
+      "abstrato": "Abstract",
+      "elemento": "Element",
+      "mineral": "Mineral & gem",
+      "objeto": "Object",
+      "pixel": "Pixel / low-poly"
+    },
+    "paletas": {
+      "quente": "Warm",
+      "fria": "Cool",
+      "neutra": "Neutral"
+    },
+    "families": {
+      "gotas": "Drops",
+      "cristais": "Crystal drops",
+      "automatos": "Automatons",
+      "mascaras": "Masks",
+      "espiritos": "Spirits",
+      "formas": "Shapes",
+      "elementos": "Elements",
+      "objetosVivos": "Living objects",
+      "pixelLowPoly": "Pixel & low-poly",
+      "mineraisJoias": "Minerals & gems"
+    },
+    "library": {
+      "filterRecurso": "Resource",
+      "filterEstilo": "Style",
+      "filterPaleta": "Palette",
+      "title": "Visual identities",
+      "subtitle": "A library of avatars, badges, and symbols for agents, projects, documents, teams, flows, and resources. Each concept has a family, variations, and state marks that do not rely on color alone.",
+      "all": "All",
+      "clear": "Clear",
+      "compare": "Compare",
+      "compareSummary": "{count} of {limit} selected · sizes {sizes} on light and dark backgrounds, states, and variations"
     }
   }
 }

@@ -133,7 +133,8 @@
       "usesNativeSearch": "Usa busca nativa inline",
       "usesUnifiedSearch": "Usa pesquisa unificada do Vokia",
       "nativeSearchSwitchAria": "Busca web nativa em {label}",
-      "noProviders": "Nenhum provedor carregado."
+      "noProviders": "Nenhum provedor carregado.",
+      "context7Label": "Context7 (Documentação)"
     },
     "groups": {
       "app": "Aplicativo",
@@ -297,7 +298,8 @@
         "storageLocation": "Onde fica",
         "storageLocationHint": "Markdown e JSON versionados com o código",
         "reindexGraph": "Reindexar o grafo",
-        "reindexNow": "Reindexar agora"
+        "reindexNow": "Reindexar agora",
+        "reindexSampleHint": "loja-online · 1.284 arquivos · há 3 min"
       },
       "usageLimits": {
         "description": "o custo é dos seus planos; a Vokia mede e segura o time antes do limite",
@@ -336,7 +338,8 @@
         "eraseData": "Apagar dados do app",
         "eraseDataHint": "projetos, conversas, backlog e planos; inclui as configurações (tema e permissões voltam ao padrão); não mexe nos repositórios"
       }
-    }
+    },
+    "checking": "Verificando…"
   },
   "team": {
     "pageTitle": "Conversas",
@@ -378,7 +381,15 @@
       "selectTask": "Selecionar task",
       "placeholderProjects": "Peça algo e escolha o projeto",
       "placeholderChannel": "Mensagem para #{project}",
-      "queueSuffix": " · entra na fila dele"
+      "queueSuffix": " · entra na fila dele",
+      "deliveryAuto": "Auto",
+      "deliveryNow": "Agora",
+      "deliveryQueue": "Fila",
+      "deliveryQueued": "Na fila",
+      "deliveryModeTitle": "Modo de envio: {mode} (clique para alternar entre Auto, Entrar agora e Na fila)",
+      "deliveryModeAria": "Modo de envio: {mode}",
+      "openExpandedEditor": "Abrir editor expandido",
+      "sendShortcutTitle": "Enviar (Enter)"
     },
     "sidebar": {
       "newChannel": "Novo canal",
@@ -399,7 +410,8 @@
       "jumpToAgent": "Ir rapidamente para um agente",
       "searchAndSwitchAgent": "Buscar e alternar agente",
       "search": "Buscar",
-      "resizeAria": "Redimensionar barra lateral de conversas"
+      "resizeAria": "Redimensionar barra lateral de conversas",
+      "channelsAndAgents": "Canais e agentes"
     },
     "queue": {
       "teamTitle": "Fila do time",
@@ -476,6 +488,282 @@
     "decisionBadge": {
       "thinking": "Vokia Decision pensando…",
       "clearPrompt": "Prompt claro e acionável"
+    },
+    "offline": "Sem conexão",
+    "pendingStatus": "{names} está {state} | {names} estão {state}",
+    "activity": {
+      "openHint": "Clique para abrir o arquivo",
+      "occurrences": "{count} ocorrências"
+    },
+    "executionMode": {
+      "buttonLabel": "Modo de execução: {label}"
+    },
+    "memorySuggestions": {
+      "pendingTitle": "Sugestões de memória pendentes",
+      "title": "Sugestões de memória",
+      "heading": "Sugestões de memória ({count})",
+      "openMemory": "Abrir Memória",
+      "kindSkill": "Skill",
+      "kindMemory": "Memória",
+      "apply": "Aplicar",
+      "dismiss": "Descartar"
+    },
+    "statusRing": {
+      "flowStep": "Etapa {step} de {total} · {name}",
+      "paused": "pausado",
+      "waitingPermission": "aguardando permissão",
+      "waiting": "aguardando",
+      "working": "trabalhando",
+      "runningTasks": "Executando tarefas",
+      "openNowTab": "Abrir aba Acontecendo agora"
+    },
+    "commands": {
+      "btwMissingArg": "Escreva sua pergunta após /btw.",
+      "selectProjectFirst": "Selecione um projeto antes de executar este comando.",
+      "noItemFound": "Nenhum item em {column} encontrado.",
+      "noItemFoundFor": "Nenhum item em {column} encontrado para \"{query}\".",
+      "alreadyAssigned": "{id} já possui responsável; ficha aberta.",
+      "cannotStartNow": "{id} não pode ser iniciado agora; ficha aberta.",
+      "selectProjectPause": "Selecione um projeto para pausar ou retomar agentes.",
+      "agentNotFound": "Agente \"{name}\" não encontrado.",
+      "agentPaused": "{name} pausado.",
+      "agentResumed": "{name} retomado.",
+      "teamPaused": "Time pausado neste projeto.",
+      "teamResumed": "Time retomado neste projeto.",
+      "selectProjectMemory": "Selecione um projeto para salvar uma memória.",
+      "rememberMissingArg": "Escreva o fato a guardar após /lembrar.",
+      "memorySaved": "Memória salva: \"{fact}\""
+    },
+    "graphScan": {
+      "scanningPrefix": "Mapeando grafo de memória de ",
+      "scanningSuffix": " — varredura somente leitura em andamento...",
+      "viewMemory": "Ver memória"
+    },
+    "childrenTree": {
+      "aria": "Árvore de processos e subagentes em execução",
+      "backgroundCount": "{count} em segundo plano"
+    },
+    "flow": {
+      "steps": {
+        "onboarding": [
+          "Boas-vindas",
+          "Nome",
+          "Foto",
+          "Provedores",
+          "Pronto"
+        ],
+        "novo-projeto": [
+          "Origem",
+          "Time",
+          "Pedido"
+        ]
+      },
+      "placeholders": {
+        "onboarding": "Pergunte à Vokia sobre a configuração",
+        "novo-projeto": "Pergunte algo sobre a configuração do projeto"
+      },
+      "labels": {
+        "onboarding": "Onboarding",
+        "novo-projeto": "Novo projeto"
+      }
+    },
+    "goal": {
+      "verdict": "Verificador: {label}.",
+      "states": {
+        "atingido": "ATINGIDO",
+        "incompleto": "INCOMPLETO",
+        "sem-avanco": "SEM AVANÇO",
+        "repetindo": "REPETIÇÃO"
+      }
+    },
+    "inlineDecision": {
+      "replyPrompt": "Sobre \"{title}\": {answer}",
+      "detailOptionsHint": " Opções apresentadas: {options}.",
+      "detailPrompt": "Detalhe melhor o que você quer dizer com a decisão \"{title}\".{optionsHint} Explique o contexto, impactos e prós/contras de cada opção para que eu possa decidir.",
+      "detailTitle": "Pedir ao agente para explicar melhor esta decisão",
+      "detailRequested": "Detalhamento pedido",
+      "detailAction": "Detalhar melhor",
+      "answered": "Respondido: {answer}",
+      "otherPlaceholder": "Outro… digite sua resposta"
+    },
+    "markdown": {
+      "estimate": "Estimativa",
+      "risk": "Risco",
+      "tags": "Etiquetas",
+      "lotHeading": "Lote {n} — {title}",
+      "tasks": "Tarefas",
+      "agent": "Agente",
+      "model": "Modelo",
+      "after": "Após",
+      "afterLot": "lote {lots}",
+      "context": "Contexto",
+      "files": "Arquivos",
+      "steps": "Passos",
+      "doneCriteria": "Critérios de pronto",
+      "limits": "Limites"
+    },
+    "message": {
+      "turnIntoRequest": "Virar pedido",
+      "turnsCount": "{count} turno | {count} turnos",
+      "badgeTriage": "Triagem",
+      "badgeStep": "Etapa",
+      "badgePlan": "Plano",
+      "badgeImplementation": "Implementação",
+      "badgeReview": "Revisão",
+      "badgeDelegation": "Delegação",
+      "quoteMessage": "Citar mensagem",
+      "quoteDelegation": "Citar delegação",
+      "viewGraph": "Ver grafo e contexto da mensagem",
+      "viewArtifact": "Ver artefato completo",
+      "collapse": "Recolher",
+      "expand": "Ver tudo",
+      "invalidModelFor": "Modelo inválido para {name}",
+      "viewTechnicalDetail": "Ver detalhe técnico",
+      "graphTitle": "Grafo e contexto da mensagem"
+    },
+    "usage": {
+      "provider": "Provedor",
+      "model": "Modelo",
+      "input": "Entrada",
+      "output": "Saída",
+      "cache": "Cache",
+      "cacheRead": "Cache (leitura)",
+      "cacheWrite": "Cache (escrita)",
+      "thought": "Pensamento",
+      "total": "Total",
+      "cost": "Custo",
+      "tokensValue": "{count} tokens"
+    },
+    "pageActions": {
+      "novo-projeto": "Novo projeto",
+      "pausar-time": "Pausar time",
+      "nova-feature": "Nova feature",
+      "novo-pedido": "Novo pedido",
+      "triar-pendentes": "Triar pendentes",
+      "nova-conversa": "Nova conversa",
+      "pausar-todos": "Pausar todos",
+      "novo-artefato": "Novo artefato",
+      "gerar-cards": "Gerar cards",
+      "revisar-fatos": "Revisar fatos",
+      "buscar-na-memoria": "Buscar na memória",
+      "novo-agente": "Novo agente",
+      "enhance": "Enhance",
+      "exportar": "Exportar",
+      "nova-skill": "Nova skill",
+      "buscar-skill": "Buscar skill",
+      "pedir-correcao": "Pedir correção",
+      "abrir-pr": "Abrir PR",
+      "verificar-clis": "Verificar CLIs"
+    },
+    "projectResolution": {
+      "askProject": "Não sei a qual projeto este pedido se refere. Cite o nome do projeto na mensagem ou fixe um projeto na barra de ação para eu usar sempre ele.",
+      "noProject": "Nenhum projeto ainda. Crie um projeto para enviar pedidos."
+    },
+    "screen": {
+      "generalPlaceholder": "Mensagem para o time · #geral",
+      "triagePlaceholder": "Mensagem para o time · #{triage} responde em #{general}",
+      "threadAgentTitle": "Mensagem para {agent} em {title}",
+      "threadAgent": "Mensagem para {agent} na thread",
+      "threadTitle": "Mensagem na thread de {title}",
+      "thread": "Mensagem na thread",
+      "logsReadOnly": "Canal #logs (somente leitura)",
+      "agent": "Mensagem para {agent}",
+      "copy": "Mensagem para {agent} {number}",
+      "channel": "Mensagem para #{channel}",
+      "channelTo": "Mensagem para #{channel} · vai para {agent}",
+      "triageLeader": "líder da triagem",
+      "triageWith": "Conversar com {agent} sobre {target}"
+    },
+    "slashCommands": {
+      "btw": {
+        "description": "pergunta rápida sem interromper nem entrar na fila"
+      },
+      "plano": {
+        "description": "quebrar o pedido em lotes",
+        "prompt": "Quebre este pedido em lotes, com tarefas curtas por lote: "
+      },
+      "revisar": {
+        "description": "chamar o revisor agora",
+        "prompt": "Faça agora a revisão do que foi feito até aqui. "
+      },
+      "pausar": {
+        "description": "pausar ou retomar um agente ou o time"
+      },
+      "lembrar": {
+        "description": "salvar um fato na memória do projeto"
+      },
+      "setup": {
+        "description": "configurar ou adicionar um provedor de LLM"
+      },
+      "triar": {
+        "description": "iniciar triagem de um item do backlog"
+      },
+      "iniciar": {
+        "description": "iniciar um item pronto do backlog"
+      }
+    },
+    "status": {
+      "errorPlaceholder": "Explique o que esperava",
+      "paused": {
+        "status": "Time pausado",
+        "detail": "retome pela barra",
+        "placeholder": "Peça algo ao projeto ou mencione @alguém"
+      },
+      "done": {
+        "status": "Pedido concluído",
+        "detail": "tudo certo",
+        "placeholder": "Peça a próxima feature"
+      },
+      "rest": {
+        "status": "Tudo em dia",
+        "detail": "nada rodando",
+        "placeholder": "Peça algo ao projeto ou mencione @alguém"
+      },
+      "needsYou": {
+        "status": "Precisa de você",
+        "placeholder": "Responda ou mencione @alguém"
+      },
+      "working": {
+        "runningTasks": "Executando tarefas",
+        "agentWorking": "{name} trabalhando",
+        "oneAgent": "um agente",
+        "messageTo": "Mensagem para @{name}"
+      }
+    },
+    "threads": {
+      "categoryRecent": "Recentes",
+      "categoryNeedsYou": "Precisa de você",
+      "categoryInProgress": "Em andamento",
+      "categoryInReview": "Em revisão",
+      "categoryReady": "Pronto",
+      "categoryDone": "Concluídas",
+      "openTask": "Abrir task",
+      "resumeOrCheck": "Retomar / verificar",
+      "needsYouDot": "precisa de você",
+      "openThreadAria": "Abrir thread {title}",
+      "subthreadCount": "{count} subthread(s)"
+    },
+    "connection": {
+      "startupError": "Não foi possível iniciar o Vokia: {error}"
+    },
+    "feed": {
+      "loadHistoryError": "Não foi possível carregar o histórico: {error}",
+      "loadPausesError": "Não foi possível carregar as pausas dos agentes: {error}"
+    },
+    "requests": {
+      "attachmentsOtherProject": "Os anexos são de outro projeto. Selecione o projeto deles para enviar.",
+      "updateError": "Não foi possível atualizar o pedido: {error}",
+      "removeError": "Não foi possível remover o pedido da fila: {error}",
+      "saveEditError": "Não foi possível salvar a edição da fila: {error}",
+      "reorderError": "Não foi possível reordenar a fila: {error}",
+      "removeQueueError": "Não foi possível remover o pedido da fila: {error}"
+    },
+    "workSteps": {
+      "stepCount": "{count} etapa | {count} etapas",
+      "omittedCount": "{count} passo anterior omitido | {count} passos anteriores omitidos",
+      "timelineAria": "Linha do tempo das etapas executadas",
+      "moreSteps": "Mais {count} etapa | Mais {count} etapas",
+      "provider": "Provedor: {provider}"
     }
   },
   "backlog": {
@@ -547,6 +835,306 @@
       "inQueue": "· {count} na fila",
       "triagingWithQueue": "Triando lote · {count} na fila",
       "triaging": "Triando lote…"
+    },
+    "columns": {
+      "backlog": "A fazer",
+      "ready": "Pronto",
+      "inProgress": "Em andamento",
+      "inReview": "Em revisão",
+      "done": "Concluído"
+    },
+    "unassigned": "Sem responsável",
+    "autoColumnsHint": "{inProgress} e {inReview} andam sozinhos",
+    "readyBlockedHint": "{ready} é para item com plano revisado; sem plano, inicie a task direto",
+    "delegateTo": "Delegar a",
+    "otherOption": "Outro…",
+    "questionsTitle": "Perguntas de {leader} · triagem",
+    "otherPlaceholder": "Escreva sua resposta para a {leader}",
+    "otherInputLabel": "Sua resposta",
+    "microSummary": "{total} micro-tarefas · {done} feitas",
+    "microExplanation": "Cada micro-tarefa vem com um roteiro fechado: contexto, arquivos, passos, teste e limites. Modelos leves só executam; quem decide é a {leader}. Se uma micro-tarefa volta da revisão, a {leader} detalha o roteiro com o que faltou e o mesmo modelo tenta de novo; só na 2ª vez sobe o modelo; depois disso, chama você. O que faltou vira fato na memória, e os próximos roteiros parecidos já nascem detalhados.",
+    "openConversations": "Abrir conversas",
+    "modalStateChip": {
+      "triagem": "Triagem",
+      "vazio": "Não triado",
+      "gerando": "Escrevendo plano",
+      "proposto": "Proposta"
+    },
+    "planHint": {
+      "triagem": "A líder lê o código e a memória, pergunta o que faltar e desdobra a feature.",
+      "vazio": "O plano é opcional: inicie a task direto, mande para a triagem da líder ou vincule um plano que já existe.",
+      "gerando": "Atualiza sozinho enquanto o agente escreve.",
+      "proposto": "Aprove ou ajuste a proposta; o plano é opcional e você pode iniciar a task sem ele.",
+      "vinculado": "Os cards entram no kanban do time."
+    },
+    "filters": {
+      "timeAll": "Tempo: todos",
+      "timeToday": "Hoje",
+      "timeLast7d": "Últimos 7 dias",
+      "timeLast30d": "Últimos 30 dias",
+      "timeSprintWindow": "Janela da sprint ativa",
+      "timeNoActivity7d": "Sem atividade há 7+ dias",
+      "interactionsAll": "Interações: todas",
+      "interactionsOpenQuestions": "Com perguntas abertas",
+      "interactionsHigh": "Alta interação (5+)",
+      "interactionsWith": "Com interações",
+      "interactionsNone": "Sem interações"
+    },
+    "effort": {
+      "trivial": "Trivial",
+      "low": "Baixo",
+      "medium": "Médio",
+      "high": "Alto",
+      "veryHigh": "Muito alto",
+      "epic": "Épico"
+    },
+    "tags": {
+      "ui": "interface",
+      "divida": "dívida técnica",
+      "cliente": "pedido de cliente"
+    },
+    "plan": {
+      "step1": "Ler o item e o backlog",
+      "step2": "Ler memória e o grafo do código",
+      "step3": "Quebrar em lotes e tarefas",
+      "step4": "Estimar e escolher quem faz",
+      "startedTitle": "Plano iniciado",
+      "startedBody": "{agent} está escrevendo o plano de {title}.",
+      "noPlanText": "Este item ainda não tem plano. O plano é opcional: você pode iniciar a task direto.",
+      "reviewedMeta": "proposta aceita",
+      "lineProposed": "proposta",
+      "lineGenerating": "escrevendo o plano…",
+      "questionsForYou": "{count} pergunta para você | {count} perguntas para você",
+      "noReplyError": "O agente terminou sem mandar um plano.",
+      "noProjectError": "Nenhum projeto está selecionado.",
+      "summaryCount": "{count} micro-tarefa | {count} micro-tarefas",
+      "linkKindPlan": "plano",
+      "acceptanceCriteriaDefault": "Critérios de aceite",
+      "planCriteriaTitle": "Critérios do plano",
+      "microScript": {
+        "detailedTag": "v2 · mais detalhado",
+        "returnedNote": "Mesmo responsável, roteiro mais detalhado.",
+        "learnedTitle": "Já nasce com · aprendido da memória",
+        "authorNote": "escrito pela {leader}",
+        "returnedTitle": "Voltou da revisão · a {leader} acrescentou",
+        "closingNote": "Se algo fugir do roteiro, ele para e devolve para a {leader} em vez de improvisar.",
+        "titleWithWho": "Roteiro para {who}",
+        "titleDefault": "Roteiro",
+        "contextHeading": "Recebe de contexto",
+        "filesHeading": "Pode mexer só em",
+        "stepsHeading": "Passos",
+        "doneHeading": "Pronto quando",
+        "limitsHeading": "Não pode"
+      },
+      "breakdown": {
+        "title": "Desdobramento",
+        "tasksHeading": "Tarefas",
+        "doneHeading": "Pronto quando"
+      },
+      "depth": {
+        "label": "Profundidade do plano",
+        "basicLabel": "básico",
+        "fullLabel": "completo",
+        "detailBasic": "Básico",
+        "detailMedium": "Médio",
+        "detailDetailed": "Muito detalhado",
+        "basicTitle": "Básico",
+        "basicEffect": "Delega apenas ao agente Líder, sem incluir todo o time.",
+        "fullTitle": "Completo",
+        "fullEffect": "Inclui todo o time e quebra em lotes por etapa."
+      },
+      "note": {
+        "askAgent": "e diga a {agent}:",
+        "placeholder": "Ex.: reaproveite o fluxo do cartão; não mexa no schema de pedidos.",
+        "hint": "Opcional. Fica salva no item, vai junto com o pedido e tem prioridade sobre o resto."
+      },
+      "draft": {
+        "writing": "está escrevendo o plano",
+        "waiting": "Ainda sem rascunho. O texto aparece aqui conforme chega.",
+        "question": "{agent} perguntou algo antes de continuar. A pergunta está no painel de Decisões."
+      },
+      "panel": {
+        "discardMessage": "Descarta a proposta do plano. Dá para pedir outra depois.",
+        "discardConfirm": "Descartar proposta",
+        "pendingQuestion": "Há uma pergunta esperando você no painel de Decisões.",
+        "unreviewedHint": "Plano ainda não revisado; ele só vai para {ready} depois da revisão.",
+        "agentSlotLabel": "Escolher quem planeja",
+        "depthSlotLabel": "Escolher a profundidade",
+        "checkingReason": "Verificando a conexão com os agentes.",
+        "adjustHint": "o que ajustar?",
+        "noteContextPrefix": "Vai junto a nota salva:",
+        "proposedLots": "propôs {count} lote | propôs {count} lotes",
+        "askPrefix": "Peça a",
+        "aPlanPrefix": "um plano",
+        "detailLevelHeading": "Detalhamento do plano:",
+        "detailLevelAria": "Nível de detalhamento do plano",
+        "requestPlan": "Pedir plano",
+        "writingPlan": "{agent} está escrevendo o plano",
+        "useLastReply": "Usar a última resposta como proposta",
+        "riskPrefix": "Risco: {risk}",
+        "suggestedTags": "Etiquetas sugeridas",
+        "proposalFrom": "Proposta de {agent}",
+        "approvePlan": "Aprovar plano",
+        "approveAndRun": "Aprovar e implementar",
+        "adjust": "Ajustar",
+        "discard": "Descartar",
+        "unlink": "Desvincular"
+      }
+    },
+    "sprints": {
+      "statusActive": "Ativa",
+      "statusPlanned": "Planejadas",
+      "statusClosed": "Encerradas",
+      "fromDate": "A partir de {date}",
+      "untilDate": "Até {date}",
+      "errMissingName": "Informe o nome da sprint.",
+      "errInvalidDates": "A data final não pode ser anterior à data inicial.",
+      "modalTitle": "Sprints e milestones",
+      "modalSubtitle": "Planeje ciclos, acompanhe entregas e mova pendências ao encerrar.",
+      "newSprint": "Nova sprint",
+      "editSprint": "Editar sprint",
+      "nameLabel": "Nome",
+      "namePlaceholder": "Ex.: Sprint 1 — Autenticação",
+      "goalLabel": "Objetivo (opcional)",
+      "goalPlaceholder": "O que precisa estar pronto ao fim deste ciclo?",
+      "startLabel": "Início",
+      "endLabel": "Fim",
+      "saveChanges": "Salvar alterações",
+      "createSprint": "Criar sprint",
+      "empty": "Nenhuma sprint criada neste projeto ainda.",
+      "activate": "Ativar",
+      "close": "Encerrar",
+      "closePrompt": "Encerrar {name} e opcionalmente mover pendências:",
+      "movePendingAria": "Mover itens pendentes para",
+      "leaveUnassigned": "Deixar pendentes sem sprint",
+      "moveTo": "Mover para: {name}",
+      "confirmClose": "Confirmar encerramento",
+      "deletePrompt": "Excluir esta sprint? Os cards vinculados ficam sem sprint.",
+      "confirmDelete": "Confirmar exclusão"
+    },
+    "card": {
+      "queued": "Na fila de triagem…",
+      "generating": "Escrevendo o plano…",
+      "criteriaCount": "{total} critério · {done} feito | {total} critérios · {done} feitos",
+      "effortTitle": "Esforço Fib {level} · {label} ({human} humano)",
+      "sprintTitle": "Sprint: {name}",
+      "selectAria": "Selecionar {title}",
+      "readError": "Erro ao ler este item: {reason}"
+    },
+    "modal": {
+      "triagePlanText": "Plano sai da triagem",
+      "archiveLabel": "Arquivar card",
+      "archiveMessage": "Tira o card do quadro sem apagar o histórico. Você pode restaurá-lo depois.",
+      "archiveConfirm": "Arquivar",
+      "deleteLabel": "Remover card",
+      "deleteMessage": "Remove o card definitivamente. Não dá para desfazer.",
+      "deleteCascadeMessage": "Este item tem um plano vinculado. Remover mesmo assim apagará o item, o plano e as etapas filhas.",
+      "deleteConfirm": "Remover",
+      "deleteCascadeConfirm": "Remover mesmo assim",
+      "discardPlanLabel": "Descartar plano",
+      "discardPlanMessage": "Apaga o plano proposto e volta o card para sem plano.",
+      "noLeaderText": "Sem responsável · nenhum líder configurado",
+      "openThread": "Abrir thread",
+      "btwQuestion": "Sobre o card {code} ({title}): {text}",
+      "reviewApproveLot": "Lote aprovado",
+      "reviewDefaultReturn": "Devolvido para ajustes na revisão.",
+      "openTasksCount": "{count} task aberta | {count} tasks abertas",
+      "idCopied": "Identificador {id} copiado.",
+      "idCopyFailed": "Não foi possível copiar {id}.",
+      "backToParent": "← Voltar ao item",
+      "statusActiveRunTitle": "Em execução — use Parar execução para alterar a coluna",
+      "statusChangeTitle": "Alterar status do card",
+      "statusCurrent": "Atual",
+      "btwTitle": "Perguntar ou comentar com o agente do card (/btw)",
+      "btwButton": "Perguntar",
+      "graphTitle": "Abrir grafo e contexto da task",
+      "graphButton": "Grafo",
+      "tasksTitle": "Abrir na tela de Tasks",
+      "tasksButton": "Tasks",
+      "moreActionsAria": "Mais ações do card",
+      "moreActionsTitle": "Mais ações",
+      "copyId": "Copiar identificador",
+      "btwPlaceholder": "Pergunte ou comente sobre {code} para {agent}…",
+      "send": "Enviar",
+      "tagsAria": "Etiquetas",
+      "removeTagAria": "Remover {tag}",
+      "addTagChip": "+ etiqueta",
+      "newTagLabel": "Nova etiqueta",
+      "descriptionHeading": "Descrição",
+      "reviewResultHeading": "Resultado da revisão",
+      "activityHeading": "Atividade",
+      "detailsHeading": "Detalhes",
+      "detailType": "Tipo",
+      "detailTypeFeature": "Feature",
+      "detailTypeTask": "Tarefa",
+      "detailOpenedBy": "Aberto por",
+      "detailOrigin": "Origem",
+      "detailFeature": "Feature",
+      "detailPriority": "Prioridade",
+      "detailEstimate": "Estimativa",
+      "detailInteractions": "Interações",
+      "detailInteractionsOpen": "{total} ({open} pergunta aberta) | {total} ({open} perguntas abertas)",
+      "detailLastActivity": "Última atividade",
+      "detailCost": "Custo",
+      "detailTime": "Tempo",
+      "responsibleLabel": "Responsável",
+      "changeOwnerLabel": "Alterar responsável do card",
+      "sprintLabel": "Sprint",
+      "selectSprintAria": "Selecionar sprint do card",
+      "effortLabel": "Esforço",
+      "selectEffortAria": "Selecionar esforço Fibonacci do card",
+      "effortUndefined": "Não definido",
+      "effortOption": "Fib {level} · {label} ({human} humano)",
+      "planHeading": "Plano",
+      "runningStatus": "Em execução…",
+      "triageStatus": "Triagem em andamento…",
+      "writingPlanStatus": "Escrevendo plano…",
+      "inReviewStatus": "Aguardando sua revisão",
+      "stopping": "Parando…",
+      "stopRun": "Parar execução",
+      "stopTriage": "Parar triagem",
+      "cancelPlan": "Cancelar plano",
+      "returnAction": "Devolver",
+      "completeAction": "Concluir",
+      "discardProposal": "Descartar proposta",
+      "pendingDecisionTitle": "Há uma decisão pendente; clique para seguir mesmo assim",
+      "continueAnyway": "Seguir mesmo assim",
+      "approveAndStart": "Aprovar e iniciar",
+      "graphModalTitle": "Grafo da task — {code}"
+    },
+    "page": {
+      "sortDefault": "Padrão",
+      "sortIdDesc": "Mais recentes",
+      "sortActivityDesc": "Atividade recente",
+      "sortInteractionsDesc": "Mais interações",
+      "sortIdAsc": "ID (A–Z)",
+      "sortTitleAsc": "Título (A–Z)",
+      "sortTitleDesc": "Título (Z–A)",
+      "sortPriority": "Prioridade",
+      "sortProgress": "Progresso",
+      "errorCardLocked": "Card com erro não pode ser movido.",
+      "clearFiltersToReorder": "Limpe os filtros para reordenar os cards da coluna.",
+      "searchPlaceholder": "Buscar por ID, título, etiqueta ou responsável…",
+      "searchAria": "Buscar cards no backlog",
+      "filters": "Filtros",
+      "filterOwnerAria": "Filtrar por responsável",
+      "ownerAll": "Responsável: todos",
+      "ownerUnassigned": "Sem responsável",
+      "filterTagAria": "Filtrar por etiqueta",
+      "tagAll": "Etiqueta: todas",
+      "filterTypeAria": "Filtrar por tipo",
+      "typeAll": "Tipo: todos",
+      "typeTasks": "Tasks",
+      "typeFeatures": "Features",
+      "filterSprintAria": "Filtrar por sprint",
+      "filterTimeAria": "Filtrar por tempo",
+      "filterInteractionsAria": "Filtrar por interações",
+      "clearFilters": "Limpar filtros",
+      "clear": "Limpar",
+      "countOf": "{visible} de {total}",
+      "columnsAria": "Colunas do backlog",
+      "sortColumnTitle": "Ordenar {column}: {sort}",
+      "sortColumnAria": "Ordenar {column}"
     }
   },
   "projects": {
@@ -589,8 +1177,102 @@
       "createWithoutRequest": "Criar sem pedido",
       "summaryHeading": "Resumo do projeto",
       "folderNotChosen": "Pasta ainda não escolhida",
-      "targetFolder": "pasta de destino"
-    }
+      "targetFolder": "pasta de destino",
+      "originAria": "Origem",
+      "modeAria": "Modo",
+      "projectFolderLabel": "Pasta do projeto",
+      "repoLabel": "Repositório",
+      "repoHint": "dono/repo ou link",
+      "cloneIntoLabel": "Clonar em",
+      "branchOptionalLabel": "Branch · opcional",
+      "descriptionOptionalLabel": "Descrição · opcional"
+    },
+    "colors": {
+      "rose": "Rosa",
+      "peach": "Pêssego",
+      "yellow": "Amarelo",
+      "green": "Verde",
+      "teal": "Turquesa",
+      "blue": "Azul",
+      "purple": "Roxo",
+      "pink": "Magenta"
+    },
+    "icons": {
+      "folder": "Pasta",
+      "circle": "Círculo",
+      "target": "Alvo",
+      "triangle": "Triângulo",
+      "square": "Quadrado",
+      "diamond": "Losango",
+      "document": "Documento",
+      "diagram": "Diagrama",
+      "whiteboard": "Whiteboard",
+      "star": "Estrela",
+      "heart": "Coração",
+      "bolt": "Raio",
+      "flag": "Bandeira",
+      "bookmark": "Marcador",
+      "hexagon": "Hexágono",
+      "cross": "Cruz",
+      "moon": "Lua",
+      "cloud": "Nuvem",
+      "leaf": "Folha",
+      "bars": "Gráfico",
+      "lock": "Cadeado",
+      "bell": "Sino",
+      "mountain": "Montanha",
+      "sun": "Sol"
+    },
+    "edit": {
+      "iconLabel": "Ícone do projeto",
+      "title": "Editar projeto",
+      "nameLabel": "Nome",
+      "pathLabel": "Pasta",
+      "descriptionLabel": "Descrição",
+      "setupCommandLabel": "Comando de preparo (opcional)",
+      "setupCommandHint": "Roda dentro do worktree de cada item; até 300 caracteres.",
+      "teardownCommandLabel": "Comando de encerramento (opcional)",
+      "teardownCommandHint": "Roda antes de remover o worktree; até 300 caracteres.",
+      "commandTooLong": "Use no máximo {max} caracteres.",
+      "permissionLabel": "Permissões",
+      "permissionLiberado": "Liberado",
+      "permissionEdicao": "Edição",
+      "permissionLeitura": "Leitura",
+      "permissionHintLiberado": "Lê, edita e roda os comandos da lista segura.",
+      "permissionHintEdicao": "Lê e edita arquivos, sem rodar comandos.",
+      "permissionHintLeitura": "Só lê os arquivos da pasta.",
+      "deleteMessage": "Remove o projeto, conversas, backlog e planos do app. A pasta no disco não é apagada.",
+      "deleteConfirm": "Excluir projeto"
+    },
+    "permissionRules": {
+      "label": "Permissões sempre permitidas",
+      "emptyText": "Nenhuma. Ao escolher \"Permitir sempre\" num pedido, ela aparece aqui.",
+      "removeLabel": "Remover",
+      "removeMessage": "O comando volta a pedir permissão neste projeto.",
+      "removeConfirm": "Remover permissão",
+      "noRecord": "Sem registro",
+      "lastUsed": "Último uso",
+      "created": "Criada",
+      "timeNow": "{prefix}: agora",
+      "timeMinutes": "{prefix}: há {count} min",
+      "timeHours": "{prefix}: há {count} h",
+      "timeDays": "{prefix}: há {count} d",
+      "noneSaved": "Nenhuma regra salva",
+      "activeCount": "{count} regra ativa | {count} regras ativas",
+      "buttonLabel": "Permissões ({count})",
+      "modalAria": "Permissões do projeto",
+      "modalSubtitle": "Ordenadas pelo último uso neste projeto."
+    },
+    "searchPlaceholder": "Buscar por nome, caminho ou repositório...",
+    "searchAria": "Buscar projetos",
+    "projectCount": "{count} projeto | {count} projetos",
+    "noSearchResults": "Nenhum projeto encontrado para essa busca.",
+    "scanConfirmTitle": "Mapear grafo de memória",
+    "scanConfirmBody": "O agente fará uma varredura somente leitura em {name} para identificar módulos, fluxos e convenções e preencher o grafo de memória.",
+    "scanConfirmFollow": "Você será redirecionado para o canal geral para acompanhar o andamento.",
+    "scanConfirmStart": "Iniciar mapeamento",
+    "graphTitleNamed": "Grafo · {name}",
+    "graphTitleDefault": "Grafo do projeto"
   },
   "agents": {
     "pageTitle": "Agentes",
@@ -627,7 +1309,179 @@
     "sectionNotify": "Me notificar",
     "titlePlaceholder": "Descreva o que seu agente faz",
     "descriptionPlaceholder": "Escopo e responsabilidades usadas na delegação",
-    "notificationNote": "Silenciar globalmente o app também silencia o agente."
+    "notificationNote": "Silenciar globalmente o app também silencia o agente.",
+    "chatColors": {
+      "accent": "Caneta azul",
+      "projectRose": "Rosa",
+      "projectPeach": "Pêssego",
+      "projectYellow": "Amarelo",
+      "projectGreen": "Verde",
+      "projectTeal": "Turquesa",
+      "projectBlue": "Azul",
+      "projectPurple": "Roxo",
+      "projectPink": "Magenta"
+    },
+    "form": {
+      "dialogTitle": "Novo agente",
+      "editTitle": "Editar agente",
+      "nameLabel": "Nome",
+      "roleLabel": "Papel",
+      "rolePlaceholder": "Escolha um papel",
+      "noRolesHint": "Nenhum papel cadastrado. Crie um papel na aba Papéis antes de criar o agente.",
+      "avatarLabel": "Avatar",
+      "defaultProviderLabel": "Provedor Padrão",
+      "fallbackProviderLabel": "Provedor Fallback",
+      "effortLevelLabel": "Nível de Esforço/Inteligência",
+      "modelLabel": "Modelo",
+      "teamLabel": "Time",
+      "layerLabel": "Camada",
+      "titleLabel": "Título",
+      "descriptionLabel": "Descrição",
+      "followGlobalDefault": "Seguir padrão global do Vokia",
+      "openCatalog": "Abrir catálogo",
+      "sandboxHint": "Este provedor segue o nível de sandbox da CLI sem confirmação comando a comando.",
+      "resolvesTo": "Resolve para:",
+      "refreshModels": "Atualizar modelos",
+      "modelPlaceholder": "Digite ou selecione um modelo",
+      "reasoningEffort": "Esforço de raciocínio",
+      "useGlobalFallback": "Usar fallback global",
+      "selectModelTitle": "Selecionar modelo do agente"
+    },
+    "override": {
+      "reasonUsageLimit": "Limite esgotado",
+      "reasonModelUnavailable": "Modelo sem acesso",
+      "reasonManualTemp": "Troca temporária",
+      "tooltipTemp": "Temporário: {cli} · {model}",
+      "tooltipOriginal": "Original: {cli} · {model}",
+      "tooltipReason": "Motivo: {reason}",
+      "tooltipExpires": "Expira {when}",
+      "ariaLabel": "Uso temporário: {cli} {model}. Original: {originalCli} {originalModel}",
+      "dialogAria": "Detalhes da troca temporária",
+      "labelTemp": "Temporário",
+      "labelOriginal": "Original",
+      "expiresPrefix": "Expira {when}",
+      "restoring": "Restaurando...",
+      "restoreOriginal": "Restaurar original"
+    },
+    "picker": {
+      "defaultLabel": "Selecionar agente",
+      "defaultPlaceholder": "Selecionar agente",
+      "searchPlaceholder": "Buscar por nome, papel ou provedor…",
+      "searchLabel": "Buscar agente",
+      "emptyText": "Nenhum agente disponível.",
+      "showAllMembers": "Exibir todos os membros do time"
+    },
+    "panel": {
+      "editAvatar": "Editar avatar",
+      "saved": "Salvo",
+      "nameLabel": "Nome",
+      "titleLabel": "Título",
+      "descriptionLabel": "Descrição",
+      "modelLabel": "Modelo",
+      "instructionsLabel": "Instruções",
+      "usageLabel": "Uso",
+      "viewStats": "Ver estatísticas",
+      "permissionsLabel": "Permissões",
+      "skillsLabel": "Habilidades",
+      "skillsSummary": "0 atribuídas",
+      "advancedLabel": "Avançado",
+      "advancedModalAria": "Configurações avançadas · {name}",
+      "advancedTitle": "Avançado · {name}",
+      "backupModelsLabel": "Modelos de reserva",
+      "chatColorLabel": "Cor do chat",
+      "memoriesLabel": "Memórias",
+      "memoriesSaved": "{count} salvas",
+      "filesLabel": "Arquivos",
+      "artifactsLabel": "Artefatos",
+      "artifactsLinked": "{count} ligados",
+      "routinesLabel": "Rotinas",
+      "routinesZero": "0 configuradas",
+      "appsMcpLabel": "Apps / MCP",
+      "exportShareLabel": "Exportar / Compartilhar agente",
+      "foldersLabel": "Pastas",
+      "notificationModeLabel": "Modo de notificação",
+      "advancedSettingsLabel": "Configurações avançadas",
+      "globalDefaultPrefix": "Padrão global · ",
+      "backupGlobal": "Fallback global",
+      "backupAsk": "Perguntar antes",
+      "backupAuto": "Automático ({models})",
+      "modelsCount": "{count} modelo | {count} modelos",
+      "notifyNeedsMe": "Só quando precisar de mim",
+      "notifyMute": "Silenciar",
+      "notifyDefault": "Padrão do app (Todas)",
+      "transportMcp": "MCP nativo",
+      "transportCli": "Vokia CLI",
+      "transportTextOnly": "Só texto",
+      "permReadFallback": "Leitura",
+      "foldersNone": "Nenhuma adicionada",
+      "foldersCount": "{count} pasta | {count} pastas",
+      "charsCount": "{count} chars",
+      "defaultWord": "Padrão"
+    },
+    "subpanel": {
+      "titles": {
+        "avatar": "Avatar do agente",
+        "backup": "Modelos de reserva",
+        "chatColor": "Cor do chat",
+        "instructions": "Instruções",
+        "memories": "Memórias",
+        "skills": "Habilidades",
+        "files": "Arquivos",
+        "artifacts": "Artefatos",
+        "routines": "Rotinas",
+        "mcp": "Apps / MCP",
+        "export": "Exportar / Compartilhar agente",
+        "permissions": "Permissões",
+        "folders": "Pastas permitidas",
+        "advanced": "Avançado",
+        "notifications": "Me notificar"
+      },
+      "choosePortrait": "Escolha um retrato",
+      "failoverPolicy": "Política de failover",
+      "backupOrder": "Ordem de modelos de reserva",
+      "noBackupModels": "Nenhum modelo de reserva específico. Usando fallback global quando necessário.",
+      "defaultModelFallback": "padrão",
+      "moveUp": "Mover para cima",
+      "moveDown": "Mover para baixo",
+      "removeBackup": "Remover modelo de reserva",
+      "providerLabel": "Provedor",
+      "providerReserveAria": "Provedor reserva",
+      "tierLabel": "Nível",
+      "tierReserveAria": "Nível reserva",
+      "chatColorHint": "Destaque opcional do agente nas conversas, adaptado aos temas claro e escuro.",
+      "currentRole": "Papel atual:",
+      "memoriesSummary": "{memories} memória(s) salva(s) no projeto ativo · {pending} sugestão(ões) pendente(s).",
+      "openMemory": "Abrir Memória",
+      "skillsHint": "Gerencie as habilidades (`SKILL.md`) disponíveis para o time e para este agente.",
+      "openSkills": "Abrir Habilidades",
+      "filesHint": "Nenhum arquivo de referência anexado diretamente a este agente. Anexos de conversa ficam na pasta do projeto ativo.",
+      "artifactsSummary": "{count} artefato(s) no projeto ativo.",
+      "openArtifacts": "Abrir Artefatos",
+      "routinesZero": "0 configuradas",
+      "routinesHint": "Agendamentos recorrentes e gatilhos de repositório para este agente aparecerão aqui quando habilitados.",
+      "activeTransport": "Transporte ativo: {transport}",
+      "mcpHint": "Provedor: {provider}. Todas as ferramentas MCP do projeto ficam disponíveis quando o transporte suportar ferramentas.",
+      "exportHint": "Perfil exportável em JSON sem credenciais nem tokens.",
+      "copied": "Copiado",
+      "copyJson": "Copiar JSON",
+      "downloadJson": "Baixar JSON",
+      "projectMode": "Modo do projeto: {mode}",
+      "permissionsHint": "Aprovação e bloqueio de comandos são gerenciados por projeto e nas regras globais.",
+      "configurePermissions": "Configurar permissões",
+      "foldersHint": "Diretórios adicionais passados como {flag} ao iniciar turnos deste agente.",
+      "removeFolder": "Remover pasta",
+      "noExtraFolders": "Nenhuma pasta adicional configurada.",
+      "addDirectory": "Adicionar diretório",
+      "addDirectoryPlaceholder": "C:\\caminho\\adicional",
+      "followGlobalLlm": "Seguir LLM global",
+      "followGlobalLlmHint": "Usa o provedor/modelo ativo globalmente como primeira opção.",
+      "queueOrSteerTitle": "Quando ocupado: enfileirar (queue) ou corrigir (steer)",
+      "queueOrSteerHint": "Pedidos enviados durante um turno ativo entram na fila por padrão; você pode enviar correção imediata (steer) na barra do compositor.",
+      "dangerZone": "Zona de exclusão",
+      "notifyDefaultHint": "Segue a configuração global de notificações do Vokia.",
+      "notifyNeedsMeHint": "Notifica apenas quando abrir uma decisão, aprovação ou pergunta.",
+      "notifyMuteHint": "Não dispara notificações nativas mesmo com turnos concluídos em segundo plano."
+    }
   },
   "providers": {
     "selectPrompt": "Selecionar provedor, modelo e esforço",
@@ -642,7 +1496,197 @@
     "reasonUsageLimit": "Limite de uso",
     "reasonModelUnavailable": "Modelo indisponível",
     "reasonManualTemp": "Manual temporário",
-    "notInstalled": "{label} (não instalado)"
+    "notInstalled": "{label} (não instalado)",
+    "connect": "Conectar",
+    "checking": "Verificando...",
+    "testing": "Testando...",
+    "refresh": "Atualizar",
+    "refreshing": "Atualizando...",
+    "remove": "Remover",
+    "removing": "Removendo...",
+    "restore": "Restaurar",
+    "free": "Grátis",
+    "usingCredits": "Usando créditos",
+    "limitUntil": "Limite até {time}",
+    "freeGroup": "{label} · Grátis",
+    "otherModels": "Outros modelos",
+    "testOk": "Teste OK ({ms} ms)",
+    "testFailed": "Falha no teste",
+    "effort": {
+      "low": "Baixo",
+      "medium": "Médio",
+      "high": "Alto",
+      "max": "Máximo"
+    },
+    "status": {
+      "checking": "Verificando",
+      "connected": "Conectado",
+      "signedOut": "Sem login",
+      "missing": "Ausente",
+      "notInstalled": "Não instalado",
+      "limitReached": "Limite atingido",
+      "error": "Erro"
+    },
+    "fallback": {
+      "title": "Cadeia de fallback automático",
+      "description": "Quando o provedor principal atingir limite de uso ou recusar o modelo, os turnos seguem a ordem abaixo.",
+      "statusActive": "Ativo · {count} passo | Ativo · {count} passos",
+      "statusDisabled": "Desativado",
+      "enableLabel": "Ativar fallback automático",
+      "cooldownTitle": "Cooldown após falha ou limite",
+      "cooldownHint": "Tempo de espera antes de tentar o provedor original novamente.",
+      "cooldownAria": "Cooldown em segundos",
+      "primaryBadge": "Principal",
+      "changePrimary": "Trocar principal",
+      "cooldownArrow": "Se atingir limite ou falhar (cooldown {secs}s)",
+      "dragToReorder": "Arraste para reordenar",
+      "moveUp": "Mover passo para cima",
+      "moveDown": "Mover passo para baixo",
+      "closeEdit": "Fechar edição",
+      "removeTitle": "Remover fallback",
+      "removeMessage": "Remover {cli} da ordem de fallback?",
+      "providerLabel": "Provedor",
+      "providerFallbackLabel": "Provedor de fallback",
+      "selectionLabel": "Seleção",
+      "modeLabel": "Modo",
+      "selectionModeLabel": "Modo de seleção",
+      "tierFieldLabel": "Nível",
+      "tierFallbackLabel": "Nível de fallback",
+      "modelLabel": "Modelo",
+      "modelFallbackLabel": "Modelo de fallback",
+      "modelIdPlaceholder": "ID do modelo",
+      "reasoningLabel": "Raciocínio",
+      "emptyChain": "Nenhum passo na cadeia de fallback. Adicione um provedor abaixo para garantir continuidade automática.",
+      "addStep": "+ Adicionar passo",
+      "routeLabel": "Rota:",
+      "unsavedChanges": "Alterações não salvas",
+      "discard": "Descartar",
+      "saveChain": "Salvar cadeia",
+      "overridesTitle": "Desvios temporários ativos",
+      "overridesDesc": "Agentes que estão usando temporariamente outro provedor/modelo nesta sessão.",
+      "restoreAll": "Restaurar todos",
+      "noOverrides": "Nenhum agente em fallback temporário no momento.",
+      "undefined": "Não definido",
+      "tierDescription": "Nível {tier}",
+      "defaultModel": "Modelo padrão",
+      "reasoningDescription": "Raciocínio {effort}",
+      "warnNotInstalled": "Provedor não instalado ou desconectado.",
+      "warnRepeatsPrimary": "Repete exatamente o modelo principal.",
+      "warnDuplicatesStep": "Duplica o passo {step}.",
+      "saved": "Cadeia de fallback salva.",
+      "saveError": "Não foi possível salvar: {error}"
+    },
+    "card": {
+      "sourcePath": "PATH do sistema",
+      "sourceKnownDir": "Pasta padrão",
+      "sourceExplicit": "Caminho explícito",
+      "disabledByUser": "Desativado pelo usuário em Configurações.",
+      "disabled": "Desativado",
+      "cliNotFound": "CLI não encontrada no PATH.",
+      "selected": "Selecionado",
+      "useThis": "Usar este",
+      "reconnect": "Reconectar",
+      "check": "Verificar",
+      "theKey": "a chave",
+      "pasteKeyPlaceholder": "Cole {target}",
+      "saveKey": "Salvar chave",
+      "starting": "Iniciando...",
+      "activateFreeMode": "Ativar modo gratuito",
+      "startConnection": "Iniciar conexão",
+      "linkLabel": "Link:",
+      "shortCodeLabel": "Código curto:",
+      "pasteAuthCode": "Cole o código de autorização",
+      "sendCode": "Enviar código",
+      "enableProvider": "Ativar {label}",
+      "active": "Ativo",
+      "hideEnv": "Ocultar ambiente",
+      "env": "Ambiente",
+      "disconnect": "Desconectar",
+      "disconnectConfirm": "Deseja desconectar {label}?",
+      "disconnecting": "Desconectando...",
+      "confirmDisconnect": "Confirmar desconexão",
+      "envTitle": "Variáveis de ambiente & gateways",
+      "savedInVault": "salvo no cofre",
+      "removeEnvTitle": "Remover variável",
+      "removeEnvMessage": "Remover a variável {key}?",
+      "noEnvVars": "Nenhuma variável configurada.",
+      "envNamePlaceholder": "NOME_DA_VARIAVEL",
+      "envValuePlaceholder": "Valor",
+      "sensitive": "Sensível"
+    },
+    "picker": {
+      "title": "Selecionar modelo",
+      "searchPlaceholder": "Buscar modelos ou serviços",
+      "emptySearch": "Nenhum modelo encontrado para esse filtro.",
+      "manageModels": "Gerenciar modelos",
+      "backupModels": "Modelos de backup",
+      "connectProvider": "Conectar provedor",
+      "nextTurnHint": "A troca entra em vigor no próximo turno.",
+      "providersAria": "Provedores",
+      "selectedProviderTitle": "Provedor selecionado",
+      "remainingQuota": "Cota restante",
+      "missingCliHint": "Instale a CLI deste provedor ou aponte o executável nas configurações.",
+      "signedOutHint": "Faça login na CLI para listar e usar os modelos deste provedor.",
+      "installCli": "Instalar CLI",
+      "recheck": "Verificar novamente",
+      "freeModeBanner": "Modo gratuito ativo. Conecte para modelos pagos.",
+      "reasoningEffortAria": "Esforço de raciocínio",
+      "effortFor": "Esforço para",
+      "tempCount": "{count} temporário | {count} temporários"
+    },
+    "setup": {
+      "title": "Provedores de LLM",
+      "subtitle": "Gerencie os modelos disponíveis ou adicione novas CLIs.",
+      "newProvider": "Novo provedor",
+      "installed": "Instalado",
+      "transportMcp": "MCP nativo",
+      "transportVokiaCli": "Vokia CLI",
+      "transportNone": "Só texto",
+      "connectionOk": "Conexão OK ({ms} ms)",
+      "editTitle": "Editar {label}",
+      "basicPlaceholder": "Modelo básico",
+      "intermediatePlaceholder": "Modelo intermediário",
+      "advancedPlaceholder": "Modelo avançado",
+      "applyTiersTitle": "Aplicar nível nos agentes existentes?",
+      "applyTiersBody": "Você alterou {tiers} em {label}. Deseja aplicar os novos modelos em todos os agentes existentes que utilizam esses níveis?",
+      "applyTiersNo": "Não, só no provedor",
+      "applyTiersYes": "Sim, aplicar nos agentes",
+      "applying": "Aplicando...",
+      "removeTitle": "Remover {label}?",
+      "removeBody": "O provedor será removido da lista de configurações. Você poderá adicioná-lo novamente quando quiser.",
+      "addTitle": "Adicionar provedor de LLM",
+      "providerName": "Nome do provedor",
+      "baseCommand": "Comando base",
+      "exampleGemini": "ex.: gemini",
+      "confirmHelpPre": "Confirmar execução de",
+      "confirmHelpPost": "(5s, sem shell)",
+      "inspecting": "Inspecionando...",
+      "inspectCli": "Inspecionar CLI (--help)",
+      "generating": "Gerando...",
+      "buildPrompt": "Gerar prompt",
+      "configuring": "Configurando...",
+      "autoConfigure": "Auto-configurar com agente",
+      "foundExecutable": "Encontrado: {path}",
+      "executableNotFound": "Executável não encontrado no PATH",
+      "autoConfigPromptLabel": "Prompt de auto-configuração",
+      "copied": "Copiado!",
+      "copyPrompt": "Copiar prompt",
+      "pasteJsonLabel": "Colar JSON de configuração",
+      "applyJson": "Aplicar JSON",
+      "fieldId": "ID",
+      "fieldName": "Nome",
+      "fieldCommand": "Comando",
+      "saveAnyway": "Salvar mesmo assim",
+      "testAndSave": "Testar e salvar",
+      "noDetails": "sem detalhes",
+      "tryAnotherProvider": "tente outro provedor",
+      "errorModelUnavailable": "Modelo indisponível na sua conta ({detail}). Escolha outro modelo descoberto.",
+      "errorLimit": "Limite de uso atingido ({detail}).",
+      "errorTestFailed": "Falha ao testar provedor.",
+      "copyError": "Não foi possível copiar: {error}",
+      "invalidJsonMissing": "JSON inválido: informe ao menos \"id\" e \"defaultCommand\".",
+      "invalidJsonParse": "JSON inválido: {error}"
+    }
   },
   "memory": {
     "pageTitle": "Memória e grafo",
@@ -654,7 +1698,115 @@
     "clearFilters": "Limpar filtros",
     "suggestionsTitle": "Memória › Sugestões",
     "memoryAria": "Memória",
-    "graphAria": "Grafo do código"
+    "graphAria": "Grafo do código",
+    "sample": {
+      "graphDescription": "decisões, palavras-chave, memórias, cards, arquivos e artefatos conectados",
+      "graphEmptyTitle": "Nenhum nó no grafo ainda",
+      "memoryNote": "Salva em .vokia/memory/ como Markdown, versionada com o código. Cada fato guarda a origem: conversa, tarefa ou artefato."
+    },
+    "graphModal": {
+      "loadError": "Erro ao carregar grafo: {error}",
+      "savedFeedback": "Salvo no grafo de memória para otimizações futuras.",
+      "saveError": "Não foi possível salvar: {error}",
+      "relatedGraph": "Grafo relacionado ({nodes} nós · {edges} conexões)",
+      "emptyContext": "Nenhum nó conectado ainda para este contexto.",
+      "fullContext": "Contexto completo",
+      "noTextContent": "Sem conteúdo textual.",
+      "optimizeAndSave": "Otimizar e salvar no grafo",
+      "catDecision": "Decisão / Regra",
+      "catMacro": "Visão macro",
+      "catFileMap": "Mapa de arquivos",
+      "catFile": "Arquivo",
+      "filesPlaceholder": "Arquivos separados por vírgula (ex: src/main.rs, src/App.vue)",
+      "keywordsPlaceholder": "Palavras-chave separadas por vírgula (ex: triagem, grafo, auth)",
+      "factPlaceholder": "Resumo relevante para futuros turnos...",
+      "saveButton": "Salvar no grafo",
+      "linkedHeading": "Memórias e sugestões vinculadas"
+    },
+    "graphPanel": {
+      "title": "Grafo de Conhecimento",
+      "loadError": "Não foi possível montar o grafo: {error}",
+      "refresh": "Atualizar",
+      "refreshing": "Atualizando...",
+      "emptyText": "Quando memórias, cards ativos, passos de trabalho ou artefatos existirem no projeto, o grafo aparece aqui.",
+      "allCount": "Todos ({count})",
+      "zoomOut": "Diminuir zoom",
+      "zoomIn": "Aumentar zoom",
+      "resetZoom": "Reset",
+      "agentsLabel": "Agentes:",
+      "connectionsCount": "Conexões ({count})",
+      "isolatedNode": "Nó isolado — sem arestas registradas ainda.",
+      "optimizationsTitle": "Otimizações sugeridas",
+      "noOptimizations": "Nenhuma otimização pendente para o estado atual do grafo.",
+      "hideOpt": "Ocultar",
+      "focusOpt": "Focar no grafo",
+      "kindDecision": "Decisão",
+      "kindKeyword": "Palavra-chave",
+      "kindMemory": "Memória",
+      "kindCard": "Card",
+      "kindFile": "Arquivo",
+      "kindArtifact": "Artefato"
+    },
+    "suggestions": {
+      "title": "Sugestões de aprendizado",
+      "pendingAria": "{count} sugestão pendente | {count} sugestões pendentes",
+      "reviewNow": "Revisar agora",
+      "analyzing": "Analisando...",
+      "empty": "Nenhuma sugestão pendente no momento.",
+      "before": "Antes",
+      "after": "Depois",
+      "skillScopeAria": "Escopo da skill",
+      "scopeProject": "Projeto (.vokia/skills)",
+      "scopeGlobal": "Global (~/.vokia/skills)",
+      "sourceCard": "Card {id}",
+      "backgroundReview": "Revisão em background",
+      "discard": "Descartar",
+      "apply": "Aplicar",
+      "applying": "Aplicando...",
+      "opAdd": "Adicionar memória",
+      "opUpdate": "Atualizar",
+      "opForget": "Remover memória",
+      "opCreate": "Criar skill",
+      "kindMemory": "Memória",
+      "kindSkill": "SKILL.md",
+      "loadError": "Não foi possível carregar sugestões de aprendizado: {error}",
+      "applyError": "Não foi possível aplicar a sugestão: {error}",
+      "dismissError": "Não foi possível descartar a sugestão: {error}",
+      "forgetError": "Não foi possível esquecer a memória: {error}",
+      "reviewError": "Não foi possível executar a revisão: {error}",
+      "momentSingleTitle": "Isso parece um fato ou skill do projeto",
+      "momentMultiTitle": "{count} novas sugestões de aprendizado",
+      "momentText": "Revise e aprove memórias ou skills sugeridas em 1 clique.",
+      "momentAction": "Guardar na memória",
+      "momentConfirm": "Aberto em Memória"
+    },
+    "list": {
+      "filterAll": "Todas",
+      "filterMacro": "Visão macro",
+      "filterFileMap": "Mapa de arquivos",
+      "filterByAgent": "Por agente",
+      "filterDecisions": "Decisões",
+      "filterArtifacts": "Artefatos",
+      "filterReturns": "Devoluções",
+      "filterPreferences": "Preferências",
+      "chipReturn": "devolução",
+      "chipArtifact": "artefato",
+      "chipPinned": "fixada",
+      "chipManual": "manual",
+      "yourPreference": "sua preferência",
+      "teamAuthor": "Time",
+      "preferenceUsage": "sua preferência · vale para todos os agentes",
+      "toConfirmCount": "{count} para confirmar",
+      "filterOriginAria": "Filtrar memórias por origem",
+      "suggestedBy": "{author} sugeriu · espera você confirmar",
+      "discard": "Descartar",
+      "save": "Guardar",
+      "saving": "Guardando..."
+    },
+    "graphScan": {
+      "started": "Mapeando grafo de memória de \"{name}\" (varredura somente leitura)...",
+      "completed": "Mapeamento de \"{name}\" concluído por {agent}: {memories} memórias criadas e {files} arquivos vinculados ao grafo de memória."
+    }
   },
   "decisions": {
     "panelTitle": "Decisões",
@@ -689,7 +1841,14 @@
     "alwaysAnswer": "Aprovado, e vale sempre neste projeto",
     "alwaysMessage": "{subject} liberado sempre neste projeto",
     "choiceMessage": "{agent} segue com: {answer}",
-    "questionMessage": "{agent} vai usar: {answer}"
+    "questionMessage": "{agent} vai usar: {answer}",
+    "criteriaCount": "{done}/{total} critérios",
+    "validationOpened": "Validação de {title} aberta no card",
+    "dismissedBy": "Decisão de {agent} ignorada",
+    "dismiss": "Ignorar",
+    "view": "Visualizar",
+    "pendingTitle": "Decisão pendente",
+    "dismissedDefault": "Decisão ignorada"
   },
   "runItem": {
     "descriptionHeading": "Descrição",
@@ -733,66 +1892,1664 @@
         "agents": "Agentes",
         "movements": "Movimentos"
       },
-      "commands": { "running": "Listando comandos", "done": "Listou comandos", "failed": "Tentou listar comandos" },
-      "tools": { "running": "Listando ferramentas", "done": "Listou ferramentas", "failed": "Tentou listar ferramentas" },
-      "app_commands_list": { "running": "Listando comandos", "done": "Listou comandos", "failed": "Tentou listar comandos" },
-      "app_command_call": { "running": "Executando comando Vokia", "done": "Executou comando Vokia", "failed": "Tentou executar comando Vokia" },
-      "command_search": { "running": "Buscando comando", "done": "Buscou comando", "failed": "Tentou buscar comando" },
-      "list_projects": { "running": "Listando projetos", "done": "Listou projetos", "failed": "Tentou listar projetos" },
-      "create_project": { "running": "Criando projeto", "done": "Criou projeto", "failed": "Tentou criar projeto" },
-      "update_project": { "running": "Atualizando projeto", "done": "Atualizou projeto", "failed": "Tentou atualizar projeto" },
-      "delete_project": { "running": "Removendo projeto", "done": "Removeu projeto", "failed": "Tentou remover projeto" },
-      "list_backlog": { "running": "Listando backlog", "done": "Listou backlog", "failed": "Tentou listar backlog" },
-      "read_card": { "running": "Lendo card", "done": "Leu card", "failed": "Tentou ler card" },
-      "create_card": { "running": "Criando card", "done": "Criou card", "failed": "Tentou criar card" },
-      "move_card": { "running": "Movendo card", "done": "Moveu card", "failed": "Tentou mover card" },
-      "move_backlog_item": { "running": "Movendo card", "done": "Moveu card", "failed": "Tentou mover card" },
-      "update_card": { "running": "Atualizando card", "done": "Atualizou card", "failed": "Tentou atualizar card" },
-      "update_backlog_item": { "running": "Atualizando card", "done": "Atualizou card", "failed": "Tentou atualizar card" },
-      "backlog_add_label": { "running": "Adicionando etiqueta", "done": "Adicionou etiqueta", "failed": "Tentou adicionar etiqueta" },
-      "backlog_remove_label": { "running": "Removendo etiqueta", "done": "Removeu etiqueta", "failed": "Tentou remover etiqueta" },
-      "backlog_set_responsible": { "running": "Definindo responsável", "done": "Definiu responsável", "failed": "Tentou definir responsável" },
-      "backlog_archive_item": { "running": "Arquivando card", "done": "Arquivou card", "failed": "Tentou arquivar card" },
-      "backlog_restore_item": { "running": "Restaurando card", "done": "Restaurou card", "failed": "Tentou restaurar card" },
-      "backlog_delete_item": { "running": "Removendo card", "done": "Removeu card", "failed": "Tentou remover card" },
-      "submit_for_review": { "running": "Enviando para revisão", "done": "Enviou para revisão", "failed": "Tentou enviar para revisão" },
-      "save_item_plan": { "running": "Gravando plano", "done": "Gravou plano", "failed": "Tentou gravar plano" },
-      "update_item_plan": { "running": "Atualizando plano", "done": "Atualizou plano", "failed": "Tentou atualizar plano" },
-      "import_plan": { "running": "Importando plano", "done": "Importou plano", "failed": "Tentou importar plano" },
-      "set_criterion": { "running": "Concluindo critério", "done": "Critério concluído", "failed": "Tentou concluir critério" },
-      "artifact_set_criterion": { "running": "Concluindo critério", "done": "Critério concluído", "failed": "Tentou concluir critério" },
-      "get_artifact": { "running": "Lendo artefato", "done": "Leu artefato", "failed": "Tentou ler artefato" },
-      "list_artifacts": { "running": "Listando artefatos", "done": "Listou artefatos", "failed": "Tentou listar artefatos" },
-      "artifacts": { "running": "Listando artefatos", "done": "Listou artefatos", "failed": "Tentou listar artefatos" },
-      "create_artifact": { "running": "Criando artefato", "done": "Criou artefato", "failed": "Tentou criar artefato" },
-      "update_artifact": { "running": "Atualizando artefato", "done": "Atualizou artefato", "failed": "Tentou atualizar artefato" },
-      "delete_artifact": { "running": "Removendo artefato", "done": "Removeu artefato", "failed": "Tentou remover artefato" },
-      "artifact": { "running": "Gerenciando artefato", "done": "Gerenciou artefato", "failed": "Tentou gerenciar artefato" },
-      "request_decision": { "running": "Pedindo decisão", "done": "Pediu decisão", "failed": "Tentou pedir decisão" },
-      "answer_decision": { "running": "Respondendo decisão", "done": "Respondeu decisão", "failed": "Tentou responder decisão" },
-      "dismiss_decision": { "running": "Descartando decisão", "done": "Descartou decisão", "failed": "Tentou descartar decisão" },
-      "propose_request": { "running": "Propondo card", "done": "Propôs card", "failed": "Tentou propor card" },
-      "memory_graph_query": { "running": "Consultando grafo", "done": "Consultou grafo", "failed": "Tentou consultar grafo" },
-      "memory_graph_save": { "running": "Salvando no grafo", "done": "Salvou no grafo", "failed": "Tentou salvar no grafo" },
-      "get_context_graph": { "running": "Montando grafo de contexto", "done": "Montou grafo de contexto", "failed": "Tentou montar grafo" },
-      "list_project_memories": { "running": "Listando memórias", "done": "Listou memórias", "failed": "Tentou listar memórias" },
-      "save_project_memory": { "running": "Salvando memória", "done": "Salvou memória", "failed": "Tentou salvar memória" },
-      "run_memory_review": { "running": "Revisando memórias", "done": "Revisou memórias", "failed": "Tentou revisar memórias" },
-      "list_learning_suggestions": { "running": "Listando sugestões", "done": "Listou sugestões", "failed": "Tentou listar sugestões" },
-      "apply_learning_suggestion": { "running": "Aplicando sugestão", "done": "Aplicou sugestão", "failed": "Tentou aplicar sugestão" },
-      "dismiss_learning_suggestion": { "running": "Descartando sugestão", "done": "Descartou sugestão", "failed": "Tentou descartar sugestão" },
-      "history_search": { "running": "Buscando no histórico", "done": "Buscou no histórico", "failed": "Tentou buscar no histórico" },
-      "history_read": { "running": "Lendo histórico", "done": "Leu histórico", "failed": "Tentou ler histórico" },
-      "list_turn_work_steps": { "running": "Consultando etapas", "done": "Consultou etapas", "failed": "Tentou consultar etapas" },
-      "web_search": { "running": "Pesquisando na web", "done": "Pesquisou na web", "failed": "Tentou pesquisar na web" },
-      "get_variables": { "running": "Lendo variáveis", "done": "Leu variáveis", "failed": "Tentou ler variáveis" },
-      "set_variable": { "running": "Atualizando variável", "done": "Atualizou variável", "failed": "Tentou atualizar variável" },
-      "get_orchestration": { "running": "Lendo orquestração", "done": "Leu orquestração", "failed": "Tentou ler orquestração" },
-      "list_agents": { "running": "Listando agentes", "done": "Listou agentes", "failed": "Tentou listar agentes" },
-      "list_movements": { "running": "Listando movimentos", "done": "Listou movimentos", "failed": "Tentou listar movimentos" },
-      "post_channel_message": { "running": "Postando no canal", "done": "Postou no canal", "failed": "Tentou postar no canal" },
-      "send_request": { "running": "Enviando pedido", "done": "Enviou pedido", "failed": "Tentou enviar pedido" },
-      "ask_btw": { "running": "Perguntando /btw", "done": "Perguntou /btw", "failed": "Tentou perguntar /btw" }
+      "commands": {
+        "running": "Listando comandos",
+        "done": "Listou comandos",
+        "failed": "Tentou listar comandos"
+      },
+      "tools": {
+        "running": "Listando ferramentas",
+        "done": "Listou ferramentas",
+        "failed": "Tentou listar ferramentas"
+      },
+      "app_commands_list": {
+        "running": "Listando comandos",
+        "done": "Listou comandos",
+        "failed": "Tentou listar comandos"
+      },
+      "app_command_call": {
+        "running": "Executando comando Vokia",
+        "done": "Executou comando Vokia",
+        "failed": "Tentou executar comando Vokia"
+      },
+      "command_search": {
+        "running": "Buscando comando",
+        "done": "Buscou comando",
+        "failed": "Tentou buscar comando"
+      },
+      "list_projects": {
+        "running": "Listando projetos",
+        "done": "Listou projetos",
+        "failed": "Tentou listar projetos"
+      },
+      "create_project": {
+        "running": "Criando projeto",
+        "done": "Criou projeto",
+        "failed": "Tentou criar projeto"
+      },
+      "update_project": {
+        "running": "Atualizando projeto",
+        "done": "Atualizou projeto",
+        "failed": "Tentou atualizar projeto"
+      },
+      "delete_project": {
+        "running": "Removendo projeto",
+        "done": "Removeu projeto",
+        "failed": "Tentou remover projeto"
+      },
+      "list_backlog": {
+        "running": "Listando backlog",
+        "done": "Listou backlog",
+        "failed": "Tentou listar backlog"
+      },
+      "read_card": {
+        "running": "Lendo card",
+        "done": "Leu card",
+        "failed": "Tentou ler card"
+      },
+      "create_card": {
+        "running": "Criando card",
+        "done": "Criou card",
+        "failed": "Tentou criar card"
+      },
+      "move_card": {
+        "running": "Movendo card",
+        "done": "Moveu card",
+        "failed": "Tentou mover card"
+      },
+      "move_backlog_item": {
+        "running": "Movendo card",
+        "done": "Moveu card",
+        "failed": "Tentou mover card"
+      },
+      "update_card": {
+        "running": "Atualizando card",
+        "done": "Atualizou card",
+        "failed": "Tentou atualizar card"
+      },
+      "update_backlog_item": {
+        "running": "Atualizando card",
+        "done": "Atualizou card",
+        "failed": "Tentou atualizar card"
+      },
+      "backlog_add_label": {
+        "running": "Adicionando etiqueta",
+        "done": "Adicionou etiqueta",
+        "failed": "Tentou adicionar etiqueta"
+      },
+      "backlog_remove_label": {
+        "running": "Removendo etiqueta",
+        "done": "Removeu etiqueta",
+        "failed": "Tentou remover etiqueta"
+      },
+      "backlog_set_responsible": {
+        "running": "Definindo responsável",
+        "done": "Definiu responsável",
+        "failed": "Tentou definir responsável"
+      },
+      "backlog_archive_item": {
+        "running": "Arquivando card",
+        "done": "Arquivou card",
+        "failed": "Tentou arquivar card"
+      },
+      "backlog_restore_item": {
+        "running": "Restaurando card",
+        "done": "Restaurou card",
+        "failed": "Tentou restaurar card"
+      },
+      "backlog_delete_item": {
+        "running": "Removendo card",
+        "done": "Removeu card",
+        "failed": "Tentou remover card"
+      },
+      "submit_for_review": {
+        "running": "Enviando para revisão",
+        "done": "Enviou para revisão",
+        "failed": "Tentou enviar para revisão"
+      },
+      "save_item_plan": {
+        "running": "Gravando plano",
+        "done": "Gravou plano",
+        "failed": "Tentou gravar plano"
+      },
+      "update_item_plan": {
+        "running": "Atualizando plano",
+        "done": "Atualizou plano",
+        "failed": "Tentou atualizar plano"
+      },
+      "import_plan": {
+        "running": "Importando plano",
+        "done": "Importou plano",
+        "failed": "Tentou importar plano"
+      },
+      "set_criterion": {
+        "running": "Concluindo critério",
+        "done": "Critério concluído",
+        "failed": "Tentou concluir critério"
+      },
+      "artifact_set_criterion": {
+        "running": "Concluindo critério",
+        "done": "Critério concluído",
+        "failed": "Tentou concluir critério"
+      },
+      "get_artifact": {
+        "running": "Lendo artefato",
+        "done": "Leu artefato",
+        "failed": "Tentou ler artefato"
+      },
+      "list_artifacts": {
+        "running": "Listando artefatos",
+        "done": "Listou artefatos",
+        "failed": "Tentou listar artefatos"
+      },
+      "artifacts": {
+        "running": "Listando artefatos",
+        "done": "Listou artefatos",
+        "failed": "Tentou listar artefatos"
+      },
+      "create_artifact": {
+        "running": "Criando artefato",
+        "done": "Criou artefato",
+        "failed": "Tentou criar artefato"
+      },
+      "update_artifact": {
+        "running": "Atualizando artefato",
+        "done": "Atualizou artefato",
+        "failed": "Tentou atualizar artefato"
+      },
+      "delete_artifact": {
+        "running": "Removendo artefato",
+        "done": "Removeu artefato",
+        "failed": "Tentou remover artefato"
+      },
+      "artifact": {
+        "running": "Gerenciando artefato",
+        "done": "Gerenciou artefato",
+        "failed": "Tentou gerenciar artefato"
+      },
+      "request_decision": {
+        "running": "Pedindo decisão",
+        "done": "Pediu decisão",
+        "failed": "Tentou pedir decisão"
+      },
+      "answer_decision": {
+        "running": "Respondendo decisão",
+        "done": "Respondeu decisão",
+        "failed": "Tentou responder decisão"
+      },
+      "dismiss_decision": {
+        "running": "Descartando decisão",
+        "done": "Descartou decisão",
+        "failed": "Tentou descartar decisão"
+      },
+      "propose_request": {
+        "running": "Propondo card",
+        "done": "Propôs card",
+        "failed": "Tentou propor card"
+      },
+      "memory_graph_query": {
+        "running": "Consultando grafo",
+        "done": "Consultou grafo",
+        "failed": "Tentou consultar grafo"
+      },
+      "memory_graph_save": {
+        "running": "Salvando no grafo",
+        "done": "Salvou no grafo",
+        "failed": "Tentou salvar no grafo"
+      },
+      "get_context_graph": {
+        "running": "Montando grafo de contexto",
+        "done": "Montou grafo de contexto",
+        "failed": "Tentou montar grafo"
+      },
+      "list_project_memories": {
+        "running": "Listando memórias",
+        "done": "Listou memórias",
+        "failed": "Tentou listar memórias"
+      },
+      "save_project_memory": {
+        "running": "Salvando memória",
+        "done": "Salvou memória",
+        "failed": "Tentou salvar memória"
+      },
+      "run_memory_review": {
+        "running": "Revisando memórias",
+        "done": "Revisou memórias",
+        "failed": "Tentou revisar memórias"
+      },
+      "list_learning_suggestions": {
+        "running": "Listando sugestões",
+        "done": "Listou sugestões",
+        "failed": "Tentou listar sugestões"
+      },
+      "apply_learning_suggestion": {
+        "running": "Aplicando sugestão",
+        "done": "Aplicou sugestão",
+        "failed": "Tentou aplicar sugestão"
+      },
+      "dismiss_learning_suggestion": {
+        "running": "Descartando sugestão",
+        "done": "Descartou sugestão",
+        "failed": "Tentou descartar sugestão"
+      },
+      "history_search": {
+        "running": "Buscando no histórico",
+        "done": "Buscou no histórico",
+        "failed": "Tentou buscar no histórico"
+      },
+      "history_read": {
+        "running": "Lendo histórico",
+        "done": "Leu histórico",
+        "failed": "Tentou ler histórico"
+      },
+      "list_turn_work_steps": {
+        "running": "Consultando etapas",
+        "done": "Consultou etapas",
+        "failed": "Tentou consultar etapas"
+      },
+      "web_search": {
+        "running": "Pesquisando na web",
+        "done": "Pesquisou na web",
+        "failed": "Tentou pesquisar na web"
+      },
+      "get_variables": {
+        "running": "Lendo variáveis",
+        "done": "Leu variáveis",
+        "failed": "Tentou ler variáveis"
+      },
+      "set_variable": {
+        "running": "Atualizando variável",
+        "done": "Atualizou variável",
+        "failed": "Tentou atualizar variável"
+      },
+      "get_orchestration": {
+        "running": "Lendo orquestração",
+        "done": "Leu orquestração",
+        "failed": "Tentou ler orquestração"
+      },
+      "list_agents": {
+        "running": "Listando agentes",
+        "done": "Listou agentes",
+        "failed": "Tentou listar agentes"
+      },
+      "list_movements": {
+        "running": "Listando movimentos",
+        "done": "Listou movimentos",
+        "failed": "Tentou listar movimentos"
+      },
+      "post_channel_message": {
+        "running": "Postando no canal",
+        "done": "Postou no canal",
+        "failed": "Tentou postar no canal"
+      },
+      "send_request": {
+        "running": "Enviando pedido",
+        "done": "Enviou pedido",
+        "failed": "Tentou enviar pedido"
+      },
+      "ask_btw": {
+        "running": "Perguntando /btw",
+        "done": "Perguntou /btw",
+        "failed": "Tentou perguntar /btw"
+      }
+    },
+    "fileCount": "{count} arquivo | {count} arquivos",
+    "taskCount": "· {count} tarefa | · {count} tarefas",
+    "verbs": {
+      "found": "Encontrou",
+      "tasksCreated": "Tarefas criadas",
+      "taskCompleted": "Concluiu tarefa",
+      "taskUpdated": "Atualizou tarefa",
+      "taskStarted": "Iniciou tarefa",
+      "cardStarted": "Task iniciada",
+      "delegatedTo": "Delegou a",
+      "delegatedFailed": "Tentou delegar a",
+      "thought": "Pensou",
+      "taskConcluded": "Tarefa concluída",
+      "taskInterrupted": "Tarefa interrompida",
+      "continuation": "Continuação automática"
+    },
+    "delegation": {
+      "waiting": "· aguardando",
+      "answered": "· respondeu",
+      "done": "· concluída"
+    },
+    "clauses": {
+      "andJoin": "{init} e {last}",
+      "read": "leu {count} arquivo | leu {count} arquivos",
+      "search": "buscou {count} vez | buscou {count} vezes",
+      "list": "listou {count} diretório | listou {count} diretórios",
+      "command": "executou {count} comando | executou {count} comandos",
+      "edit": "editou {count} arquivo | editou {count} arquivos",
+      "web": "buscou na web {count} vez | buscou na web {count} vezes",
+      "mcp": "usou {count} integração | usou {count} integrações",
+      "app": "executou {count} ação no Vokia | executou {count} ações no Vokia",
+      "agent": "executou {count} agente | executou {count} agentes",
+      "tool": "usou {count} ferramenta | usou {count} ferramentas"
+    },
+    "rowVerbs": {
+      "read": {
+        "running": "Lendo",
+        "done": "Leu",
+        "failed": "Tentou ler"
+      },
+      "edit": {
+        "running": "Editando",
+        "done": "Editou",
+        "failed": "Tentou editar"
+      },
+      "command": {
+        "running": "Executando",
+        "done": "Executou",
+        "failed": "Tentou executar"
+      },
+      "search": {
+        "running": "Buscando",
+        "done": "Buscou",
+        "failed": "Tentou buscar"
+      },
+      "list": {
+        "running": "Listando",
+        "done": "Listou",
+        "failed": "Tentou listar"
+      },
+      "web": {
+        "running": "Buscando na web",
+        "done": "Buscou na web",
+        "failed": "Tentou buscar na web"
+      },
+      "mcp": {
+        "running": "Usando",
+        "done": "Usou",
+        "failed": "Tentou usar"
+      },
+      "app": {
+        "running": "Usando",
+        "done": "Usou",
+        "failed": "Tentou usar"
+      },
+      "agent": {
+        "running": "Executando agente",
+        "done": "Executou agente",
+        "failed": "Tentou executar agente"
+      },
+      "plan": {
+        "running": "Atualizando o plano",
+        "done": "Atualizou o plano",
+        "failed": "Tentou atualizar o plano"
+      },
+      "other": {
+        "running": "Usando",
+        "done": "Usou",
+        "failed": "Tentou usar"
+      }
+    },
+    "vokiaCli": {
+      "delegate": {
+        "running": "Delegando via Vokia",
+        "done": "Delegou via Vokia",
+        "failed": "Tentou delegar via Vokia"
+      }
+    },
+    "mcp": {
+      "memoryGraphQuery": {
+        "running": "Consultando grafo de memória",
+        "done": "Consultou grafo de memória"
+      },
+      "memoryGraphSave": {
+        "running": "Salvando no grafo de memória",
+        "done": "Salvou no grafo de memória"
+      },
+      "vokiaDelegate": {
+        "running": "Delegando via MCP",
+        "done": "Delegou via MCP",
+        "failed": "Tentou delegar via MCP"
+      },
+      "vokiaTool": {
+        "running": "Usando ferramenta Vokia",
+        "done": "Usou ferramenta Vokia",
+        "failed": "Falha na ferramenta Vokia"
+      },
+      "serverTool": {
+        "running": "Usando MCP ({server})",
+        "done": "Usou MCP ({server})",
+        "failed": "Falha no MCP ({server})"
+      }
+    },
+    "protocol": {
+      "triage": "Triagem",
+      "planAdjust": "Ajuste de plano",
+      "planning": "Planejamento",
+      "planFallback": "Plano",
+      "planReady": "Plano pronto"
+    },
+    "appCommands": {
+      "fallback": {
+        "running": "Usando comando",
+        "done": "Usou comando",
+        "failed": "Tentou usar comando"
+      },
+      "actions": {
+        "create": {
+          "running": "Criando",
+          "done": "Criou",
+          "failed": "Tentou criar"
+        },
+        "update": {
+          "running": "Atualizando",
+          "done": "Atualizou",
+          "failed": "Tentou atualizar"
+        },
+        "delete": {
+          "running": "Removendo",
+          "done": "Removeu",
+          "failed": "Tentou remover"
+        },
+        "save": {
+          "running": "Salvando",
+          "done": "Salvou",
+          "failed": "Tentou salvar"
+        },
+        "set": {
+          "running": "Definindo",
+          "done": "Definiu",
+          "failed": "Tentou definir"
+        },
+        "list": {
+          "running": "Consultando",
+          "done": "Consultou",
+          "failed": "Tentou consultar"
+        },
+        "get": {
+          "running": "Consultando",
+          "done": "Consultou",
+          "failed": "Tentou consultar"
+        }
+      },
+      "entities": {
+        "role": "o papel",
+        "agent": "o agente",
+        "team": "o time",
+        "layer": "a camada",
+        "channel": "o canal",
+        "project": "o projeto",
+        "provider": "o provedor",
+        "setting": "a configuração",
+        "backlog_item": "o card",
+        "item_plan": "o plano",
+        "artifact": "o artefato"
+      },
+      "overrides": {
+        "set_agent_instructions": {
+          "running": "Definindo instruções do agente",
+          "done": "Definiu instruções do agente",
+          "failed": "Tentou definir instruções do agente"
+        },
+        "send_request": {
+          "running": "Enviando pedido",
+          "done": "Enviou pedido",
+          "failed": "Tentou enviar pedido"
+        },
+        "answer_decision": {
+          "running": "Respondendo decisão",
+          "done": "Respondeu decisão",
+          "failed": "Tentou responder decisão"
+        },
+        "place_agent": {
+          "running": "Posicionando o agente",
+          "done": "Posicionou o agente",
+          "failed": "Tentou posicionar o agente"
+        },
+        "reorder_layers": {
+          "running": "Reordenando as camadas",
+          "done": "Reordenou as camadas",
+          "failed": "Tentou reordenar as camadas"
+        },
+        "global_search": {
+          "running": "Buscando no workspace",
+          "done": "Buscou no workspace",
+          "failed": "Tentou buscar no workspace"
+        }
+      }
+    },
+    "workSteps": {
+      "commandOk": "Executou comando",
+      "commandFailed": "Falha no comando",
+      "editedFiles": "Editou arquivos",
+      "webSearched": "Buscou na web",
+      "vokiaToolOk": "Usou ferramenta Vokia",
+      "vokiaToolFailed": "Falha na ferramenta Vokia",
+      "mcpServerOk": "Usou MCP · {server}",
+      "mcpServerFailed": "Falha MCP · {server}",
+      "toolOk": "Usou ferramenta",
+      "toolFailed": "Falha na ferramenta",
+      "mcp": {
+        "list_backlog": {
+          "ok": "Listou backlog",
+          "failed": "Falha ao listar backlog"
+        },
+        "read_card": {
+          "ok": "Leu card",
+          "failed": "Falha ao ler card"
+        },
+        "create_card": {
+          "ok": "Criou card",
+          "failed": "Falha ao criar card"
+        },
+        "create_backlog_item": {
+          "ok": "Criou card",
+          "failed": "Falha ao criar card"
+        },
+        "move_card": {
+          "ok": "Moveu card",
+          "failed": "Falha ao mover card"
+        },
+        "move_backlog_item": {
+          "ok": "Moveu card",
+          "failed": "Falha ao mover card"
+        },
+        "update_card": {
+          "ok": "Atualizou card",
+          "failed": "Falha ao atualizar card"
+        },
+        "update_backlog_item": {
+          "ok": "Atualizou card",
+          "failed": "Falha ao atualizar card"
+        },
+        "delegate": {
+          "ok": "Delegou tarefa",
+          "failed": "Falha ao delegar tarefa"
+        },
+        "app_command_call": {
+          "ok": "Executou comando Vokia",
+          "failed": "Falha no comando Vokia"
+        },
+        "app_commands_list": {
+          "ok": "Listou comandos Vokia",
+          "failed": "Falha ao listar comandos"
+        },
+        "command_search": {
+          "ok": "Buscou comando",
+          "failed": "Falha ao buscar comando"
+        },
+        "get_orchestration": {
+          "ok": "Consultou orquestração",
+          "failed": "Falha ao consultar orquestração"
+        },
+        "list_agents": {
+          "ok": "Listou agentes",
+          "failed": "Falha ao listar agentes"
+        },
+        "save_item_plan": {
+          "ok": "Gravou plano",
+          "failed": "Falha ao gravar plano"
+        },
+        "update_item_plan": {
+          "ok": "Atualizou plano",
+          "failed": "Falha ao atualizar plano"
+        },
+        "set_criterion": {
+          "ok": "Atualizou critério",
+          "failed": "Falha ao atualizar critério"
+        },
+        "artifact_set_criterion": {
+          "ok": "Atualizou critério",
+          "failed": "Falha ao atualizar critério"
+        },
+        "create_artifact": {
+          "ok": "Criou artefato",
+          "failed": "Falha ao criar artefato"
+        },
+        "get_artifact": {
+          "ok": "Leu artefato",
+          "failed": "Falha ao ler artefato"
+        },
+        "list_artifacts": {
+          "ok": "Listou artefatos",
+          "failed": "Falha ao listar artefatos"
+        },
+        "request_decision": {
+          "ok": "Solicitou decisão",
+          "failed": "Falha ao solicitar decisão"
+        },
+        "propose_request": {
+          "ok": "Propôs demanda",
+          "failed": "Falha ao propor demanda"
+        },
+        "submit_for_review": {
+          "ok": "Enviou para revisão",
+          "failed": "Falha ao enviar para revisão"
+        },
+        "get_variables": {
+          "ok": "Leu variáveis",
+          "failed": "Falha ao ler variáveis"
+        },
+        "set_variable": {
+          "ok": "Definiu variável",
+          "failed": "Falha ao definir variável"
+        },
+        "web_search": {
+          "ok": "Buscou na web",
+          "failed": "Falha na busca web"
+        },
+        "memory_graph_query": {
+          "ok": "Consultou memória",
+          "failed": "Falha ao consultar memória"
+        },
+        "memory_graph_save": {
+          "ok": "Salvou na memória",
+          "failed": "Falha ao salvar na memória"
+        }
+      }
+    }
+  },
+  "usage": {
+    "ariaEmpty": "Uso dos planos: sem dados",
+    "ariaUsingCredits": "{label} usando créditos",
+    "ariaSummary": "Uso dos planos: {parts}",
+    "startupError": "Não foi possível iniciar o uso dos planos: {error}",
+    "updatedNow": "atualizado agora",
+    "updatedAgo": "atualizado há {minutes} min",
+    "window": {
+      "fiveHour": "5 h",
+      "daily": "diária",
+      "weekly": "semanal",
+      "monthly": "mensal"
+    },
+    "state": {
+      "usingCredits": "usando créditos",
+      "paused": "pausado",
+      "nearLimit": "perto do limite",
+      "ok": "ok"
+    },
+    "renews": {
+      "indefinite": "renovação indefinida",
+      "inMinutes": "renova em {minutes} min",
+      "inDaysHours": "renova em {days} d {hours} h",
+      "inDays": "renova em {days} d",
+      "inHoursMinutes": "renova em {hours} h {minutes}"
+    },
+    "countdown": {
+      "hourOne": "{count} hora",
+      "hourOther": "{count} horas",
+      "minuteOne": "{count} minuto",
+      "minuteOther": "{count} minutos",
+      "inPair": "em {first} e {second}",
+      "inSingle": "em {first}"
+    },
+    "notice": {
+      "source": "uso do plano",
+      "warn75Text": "Claude em {percent}% da janela de 5 h. {renews}. Passar a liderança para Sonnet até renovar?",
+      "economyMode": "Modo econômico",
+      "notNow": "Agora não",
+      "pause90Title": "Time pausado pelo limite",
+      "pause90Text": "O Claude chegou a {percent}% da janela de 5 h. O time volta sozinho quando a janela renovar ({renews}).",
+      "continueWithCodex": "Continuar com o Codex",
+      "wait": "Esperar",
+      "renewedTitle": "Janela renovada, o time voltou",
+      "renewedText": "Claude em {fiveHour}% de 5 h e {sevenDay}% da semana."
+    },
+    "limit": {
+      "continuingWith": "Continuando temporariamente com {label}",
+      "exhaustedTitle": "Limite esgotado",
+      "resetsWhen": "O limite volta {when}.",
+      "migratePromptWithWhen": "O limite volta {when}. Deseja migrar {agent} para {provider} e continuar?",
+      "migratePrompt": "Deseja migrar {agent} para {provider} e continuar?",
+      "useAvailableModel": "Usar modelo disponível temporariamente",
+      "usingTempModel": "Usando temporariamente {model}",
+      "openSetup": "Abrir Setup",
+      "modelUnavailableTitle": "Modelo sem acesso",
+      "modelUnavailableText": "{provider} recusou o modelo \"{model}\" ({detail}).",
+      "providerDisabledTitle": "{label} desativado",
+      "providerDisabledText": "{label} foi desativado automaticamente ({reason}) e não será mais usado pelos agentes.",
+      "configureProviders": "Configurar provedores"
+    },
+    "panel": {
+      "title": "Uso dos planos",
+      "creditsBadge": "Usando créditos",
+      "readFailed": "última leitura falhou",
+      "noDataBadge": "sem dados",
+      "unavailableBadge": "indisponível",
+      "noDataText": "Sem dados de uso disponíveis",
+      "abovePace": "ritmo alto",
+      "refresh": "Atualizar",
+      "paceAbove": "Ritmo acima do sustentável: {quotaLeft}% cota restante vs. {timeLeft}% tempo restante",
+      "paceSustainable": "Ritmo sustentável: {quotaLeft}% cota restante vs. {timeLeft}% tempo restante",
+      "openAnalytics": "Ver em Estatísticas"
+    },
+    "analytics": {
+      "periodCustom": "Personalizado",
+      "unpriced": "Sem estimativa",
+      "pageTitle": "Estatísticas",
+      "pageSubtitle": "Consumo histórico desacoplado das conversas por provedor, modelo, projeto e agente. Limpar o histórico de chat preserva todas as métricas.",
+      "costBadge": "Estimativa equivalente à API",
+      "costDisclaimerDefault": "Valores em USD são estimativas equivalentes à API (não representam cobrança adicional sobre a sua assinatura).",
+      "emptyTitle": "Sem registros no período",
+      "emptyText": "Nenhum turno concluído foi encontrado para os filtros selecionados. Ajuste o período ou remova filtros para ver o histórico.",
+      "metricTokens": "Tokens",
+      "metricCost": "Custo equiv. API",
+      "refresh": "Atualizar",
+      "refreshing": "Atualizando…",
+      "periodAria": "Período das estatísticas",
+      "fromLabel": "De",
+      "fromAria": "Data inicial",
+      "toLabel": "Até",
+      "toAria": "Data final",
+      "apply": "Aplicar",
+      "allProjects": "Todos os projetos",
+      "filterProjectAria": "Filtrar por projeto",
+      "allAgents": "Todos os agentes",
+      "filterAgentAria": "Filtrar por agente",
+      "allProviders": "Todos os provedores",
+      "filterProviderAria": "Filtrar por provedor",
+      "tableVersion": "tabela",
+      "totalTokens": "Total de tokens",
+      "inOutShort": "Ent. {input} · Saída {output}",
+      "thoughtShort": "Pens. {thought}",
+      "unpricedTurnsCount": "{count} turno sem estimativa de custo | {count} turnos sem estimativa de custo",
+      "allPricedTurns": "Todos os {count} turno precificado | Todos os {count} turnos precificados",
+      "savingsTitle": "Economia (cache + tiers leves)",
+      "savingsDetail": "{amount} economizados · cache {percent}%",
+      "turnsAndTime": "Turnos e tempo",
+      "durationLabel": "Duração {duration}",
+      "fallbackCount": "{count} fallback | {count} fallbacks",
+      "unpricedNoticePre": "{count} turno usou modelo sem tarifa conhecida na tabela local: os tokens completos são contabilizados normalmente e o custo aparece como | {count} turnos usaram modelo sem tarifa conhecida na tabela local: os tokens completos são contabilizados normalmente e o custo aparece como",
+      "unpricedNoticePost": "(nunca $0.00).",
+      "dailyByProviderTitle": "Uso diário por provedor",
+      "dailyByProviderSubtitle": "Agrupado por dia no fuso {timezone} ({offset}).",
+      "chartMetricAria": "Métrica do gráfico",
+      "dailyStackedAria": "Gráfico empilhado de uso diário por provedor",
+      "tokensByAgentTitle": "Consumo de tokens por agente",
+      "tokensByAgentSubtitle": "Distribuição do total de tokens entre os agentes no período.",
+      "agentPieAria": "Gráfico de pizza de consumo de tokens por agente",
+      "totalLabel": "Total",
+      "noAgentTokens": "Sem consumo de tokens por agente no período.",
+      "tokensOverTimeTitle": "Consumo de tokens ao longo do tempo",
+      "tokensOverTimeSubtitle": "Evolução diária do total de tokens e de saída + pensamento no período.",
+      "outputPlusThought": "Saída + pens.",
+      "tokensLineAria": "Gráfico de linha do consumo de tokens ao longo do tempo",
+      "lineTooltip": "Total {total} · Saída+pens {output} · {turns} turno(s) · {duration} · {cost}",
+      "noDailyData": "Sem dados diários para exibir a linha de consumo.",
+      "tasksStatsTitle": "Estatísticas por task",
+      "tasksStatsSubtitle": "Consumo de tokens, tempo gasto, razão de vazão (tokens/s) e classificação por esforço (Fibonacci) por card executado.",
+      "taskCount": "{count} task | {count} tasks",
+      "humanEst": "Humano est.",
+      "vsAi": "vs IA",
+      "faster": "{speedup} mais rápido",
+      "avgRate": "Média {rate}",
+      "taskChartModeAria": "Visualização do gráfico de tasks",
+      "taskChartMetricAria": "Métrica do gráfico de tasks",
+      "modeEffort": "Esforço (Fibonacci)",
+      "modeByTask": "Por task",
+      "metricHumanVsAi": "Humano vs IA",
+      "metricAiTime": "Tempo IA",
+      "effortDistHint": "Distribuição por nível de esforço Fibonacci (clique em uma barra para filtrar a tabela)",
+      "aiReal": "IA real",
+      "clearEffortFilter": "Filtro: Fib {level} ×",
+      "taskEffortChartAria": "Gráfico de consumo e tempo por nível de esforço Fibonacci das tasks",
+      "topTasksPrefix": "Top {count} task(s) por",
+      "topTasksTokens": "consumo de tokens",
+      "topTasksDuration": "tempo da IA",
+      "topTasksHumanVsAi": "tempo humano estimado vs IA real",
+      "topTasksSuffix": ", coloridas pelo esforço Fibonacci.",
+      "taskBarsAria": "Gráfico de barras horizontais por task",
+      "effortTooltipHeader": "Esforço Fib {level} · {label}",
+      "humanVsAiLabel": "Humano est. vs IA",
+      "turnsLabel": "Turnos",
+      "apiEquivLabel": "Equiv. API",
+      "estSuffix": "(est.)",
+      "tokensTurnsLabel": "Tokens / Turnos",
+      "rateApiLabel": "Razão / Equiv. API",
+      "turnsCount": "{count} turno | {count} turnos",
+      "effortEstimatedTitle": "Estimado automaticamente pelo uso (não definido no card)",
+      "effortDefinedTitle": "Definido no card / triagem",
+      "noTasksInPeriod": "Nenhuma task vinculada aos turnos deste período.",
+      "byAgentTitle": "Consumo por agente",
+      "byModelTitle": "Consumo por modelo",
+      "dailyTableTitle": "Tabela diária",
+      "dailyTableMeta": "Valores numéricos exatos · {badge}",
+      "colAgent": "Agente",
+      "colTurns": "Turnos",
+      "colInput": "Entrada",
+      "colCache": "Cache",
+      "colOutputThought": "Saída (+ pens.)",
+      "colCost": "Equiv. API",
+      "colModel": "Modelo",
+      "colTokens": "Tokens",
+      "colThought": "Pensamento",
+      "colDate": "Data",
+      "colCacheRead": "Cache leitura",
+      "colCacheWrite": "Cache escrita",
+      "colOutput": "Saída",
+      "colTotalTokens": "Total tokens",
+      "colDuration": "Tempo",
+      "colCostEst": "Estimativa equiv. API",
+      "colTask": "Task",
+      "colEffort": "Esforço",
+      "colAiTime": "Tempo IA",
+      "colRate": "Razão (tok/s)"
+    }
+  },
+  "search": {
+    "chips": {
+      "all": "Tudo",
+      "actions": "Ações",
+      "projects": "Projetos",
+      "agents": "Agentes",
+      "cards": "Cards",
+      "artifacts": "Planos & Artefatos",
+      "memories": "Memórias",
+      "messages": "Mensagens"
+    },
+    "groups": {
+      "recent": "Recentes",
+      "actions": "Ações rápidas e Configurações",
+      "projects": "Projetos",
+      "agents": "Agentes",
+      "cards": "Cards",
+      "artifacts": "Planos & Artefatos",
+      "memories": "Memórias",
+      "messages": "Mensagens"
+    },
+    "artifactKinds": {
+      "plan": "Plano",
+      "document": "Documento",
+      "spec": "Especificação",
+      "checklist": "Checklist",
+      "architecture": "Arquitetura",
+      "decision": "Decisão",
+      "default": "Artefato"
+    },
+    "badges": {
+      "action": "Ação",
+      "settings": "Configuração",
+      "screen": "Tela",
+      "project": "Projeto",
+      "activeProject": "Projeto ativo",
+      "agent": "Agente",
+      "card": "Card",
+      "memory": "Memória",
+      "suggestion": "Sugestão",
+      "message": "Mensagem"
+    },
+    "actions": {
+      "newRequestSubWithProject": "Criar um card no backlog do projeto atual",
+      "newRequestSubNoProject": "Selecione um projeto para criar um pedido",
+      "newProjectSub": "Adicionar pasta local ou repositório GitHub",
+      "providersTitle": "Provedores e LLMs",
+      "providersSub": "Configurar CLIs, modelos padrão e fallback",
+      "toggleRailSub": "Alternar largura do trilho de navegação",
+      "pinSub": "Manter projeto acessível como padrão entre trocas",
+      "settingsTitle": "Configurações › {section}",
+      "pageActionSub": "Ação da página {page} (⌥{index})",
+      "pages": {
+        "conversas": "Chat com agentes, canais e threads",
+        "backlog": "Quadro kanban e pedidos do projeto",
+        "canvas": "Planos, especificações, checklists e decisões",
+        "projetos": "Lista e gerenciamento de projetos",
+        "agentes": "Elenco de agentes e papéis",
+        "mapa": "Camadas, times e fluxo de orquestração",
+        "estatisticas": "Consumo de tokens, custos e limites",
+        "memoria": "Fatos aprendidos e grafo do projeto",
+        "config": "Preferências gerais do Vokia"
+      }
+    },
+    "dialog": {
+      "placeholder": "Buscar projetos, cards (#), agentes (@), ações (>), artefatos e mensagens...",
+      "label": "Busca global",
+      "emptyTitle": "Nenhum resultado encontrado.",
+      "emptyHint": "Tente outro termo ou troque o filtro acima.",
+      "clear": "Limpar busca",
+      "currentProject": "Projeto atual",
+      "filtersAria": "Filtros da busca",
+      "limitToProject": "Limitar busca a {name}",
+      "loadMore": "Mostrar mais em {group}",
+      "hintNavigate": "navegar",
+      "hintGroups": "grupos",
+      "hintOpen": "abrir",
+      "hintCards": "#cards",
+      "hintAgents": "@agentes",
+      "hintActions": ">ações"
+    }
+  },
+  "onboarding": {
+    "steps": {
+      "start": "Começar",
+      "continue": "Continuar",
+      "openProjects": "Abrir projetos"
+    },
+    "welcome": {
+      "title": "Boas-vindas à Vokia",
+      "note": "seu time começa aqui",
+      "text": "Um time de agentes de IA trabalhando no seu código, no seu computador. Antes de começar, são dois passos rápidos: seu nome e sua foto."
+    },
+    "ready": {
+      "title": "Tudo pronto",
+      "titleNamed": "Tudo pronto, {name}",
+      "text": "Seu perfil e seus provedores ficam em Configurações (ou digite /setup), onde dá para mudar quando quiser."
+    },
+    "providers": {
+      "title": "Conecte suas LLMs",
+      "text": "Escolha livremente qualquer provedor para conectar (Claude, Codex, OpenCode, Gemini ou customizado) e avance assim que quiser.",
+      "noneConnectedNotice": "Nenhum provedor conectado ainda. Conecte qualquer provedor abaixo (ou ative o modo gratuito do OpenCode) ou avance para configurar depois.",
+      "connectedCount": "{connected} de {total} conectados",
+      "checking": "Verificando…",
+      "recheck": "Reverificar conexão",
+      "addCustom": "+ Adicionar provedor customizado",
+      "teamPreference": "Preferência para o time",
+      "preferredProvider": "Provedor preferido",
+      "effortLevel": "Nível de Esforço/Inteligência",
+      "fallbackProvider": "Provedor Fallback",
+      "chooseLater": "Escolher depois",
+      "notLoggedInSuffix": " (sem login)",
+      "notInstalledSuffix": " (não instalado)"
+    },
+    "tour": {
+      "stepOf": "Etapa {current} de {total}",
+      "firstTimeHere": "Primeira vez aqui",
+      "skipOnboarding": "Pular onboarding",
+      "presetPrompt": "Prompt pronto",
+      "running": "Executando...",
+      "run": "Executar",
+      "openConversation": "Abrir conversa",
+      "waitingOrchestrator": "Aguardando resposta do orquestrador...",
+      "skipThis": "Pular esta",
+      "guidedTour": "Tour guiado",
+      "finish": "Concluir",
+      "gotIt": "Entendi",
+      "defaultPresetPrompt": "Crie um time para este projeto com os agentes disponíveis e configure um fluxo de orquestração completo entre eles.",
+      "selectProjectError": "Selecione ou crie um projeto antes de executar o teste.",
+      "sendTestError": "Não foi possível enviar o pedido de teste.",
+      "steps": {
+        "projetos": {
+          "title": "Seus projetos",
+          "description": "Centralize seus repositórios e pastas de trabalho. Aqui você cria, fixa e alterna entre projetos.",
+          "firstActionHint": "Primeira ação: clique em \"+ Novo projeto\" para conectar uma pasta ou repositório GitHub."
+        },
+        "novoProjeto": {
+          "title": "Criar primeiro projeto",
+          "description": "Escolha uma pasta local ou conecte um repositório GitHub para os agentes trabalharem.",
+          "firstActionHint": "Primeira ação: selecione a origem, dê um nome e conclua a criação."
+        },
+        "agentes": {
+          "title": "1. Configurar os agentes",
+          "description": "Ajuste o modelo, instruções, permissões, habilidades e opções avançadas de cada agente do elenco.",
+          "firstActionHint": "Primeira ação: clique em um agente para revisar o modelo e as instruções do papel."
+        },
+        "mapa": {
+          "title": "2. Criar times e fazer o fluxo",
+          "description": "Organize seus times, posicione os agentes no diagrama, defina o líder e conecte as etapas do fluxo.",
+          "firstActionHint": "Primeira ação: clique em um agente no diagrama e escolha \"Configurar\" para ajustar instâncias."
+        },
+        "testeFluxo": {
+          "title": "3. Testar criação de time e fluxo",
+          "description": "Execute um pedido pronto para pedir ao orquestrador que monte um time e configure o fluxo automaticamente.",
+          "firstActionHint": "Clique em \"Executar\" abaixo para rodar o teste e ver o resultado em tempo real."
+        },
+        "conversas": {
+          "title": "4. Iniciar um pedido",
+          "description": "Converse com o orquestrador, acompanhe delegações em paralelo e veja cada etapa executada.",
+          "firstActionHint": "Primeira ação: envie um pedido na barra inferior ou use @ para chamar um agente específico."
+        },
+        "backlog": {
+          "title": "5. Backlog e execução",
+          "description": "Organize cards em colunas (Backlog, Ready, In progress, In review, Done) e acompanhe critérios.",
+          "firstActionHint": "Primeira ação: crie um card ou mova uma tarefa para iniciar o fluxo dos agentes."
+        },
+        "canvas": {
+          "title": "6. Artefatos",
+          "description": "Consulte planos técnicos, especificações e arquivos gerados pelos agentes em um só lugar.",
+          "firstActionHint": "Primeira ação: abra um plano ou documento criado durante uma tarefa."
+        },
+        "diff": {
+          "title": "7. Revisão de código (Diff)",
+          "description": "Revise as alterações de arquivos produzidas pelos agentes antes de aprovar ou commitar.",
+          "firstActionHint": "Primeira ação: selecione um arquivo modificado para inspecionar o diff."
+        },
+        "memoria": {
+          "title": "8. Memória do projeto",
+          "description": "Veja fatos, decisões e aprendizados duráveis que o time registra entre conversas.",
+          "firstActionHint": "Primeira ação: explore as memórias salvas ou remova itens desatualizados."
+        },
+        "skills": {
+          "title": "9. Habilidades (Skills)",
+          "description": "Crie e gerencie habilidades reutilizáveis para orientar o comportamento dos agentes.",
+          "firstActionHint": "Primeira ação: crie uma skill e atribua aos agentes que devem segui-la."
+        },
+        "estatisticas": {
+          "title": "10. Estatísticas e uso",
+          "description": "Acompanhe o consumo dos provedores, janelas de limite e histórico de uso do time.",
+          "firstActionHint": "Primeira ação: confira o ritmo de uso do provedor principal."
+        },
+        "config": {
+          "title": "11. Configurações",
+          "description": "Ajuste tema, idioma, provedores de IA, notificações e momentos como a Festa.",
+          "firstActionHint": "Primeira ação: revise as preferências de Momentos e notificações."
+        }
+      }
+    }
+  },
+  "skills": {
+    "analyzingMemory": "Analisando memória...",
+    "createFromMemory": "Criar da memória",
+    "suggestionsTitle": "Skills › Sugestões",
+    "fromMemoryLabel": "criada da memória",
+    "matrixTitle": "Quem usa o quê",
+    "matrixSkillHeader": "Skill",
+    "samples": {
+      "superpowersDesc": "Pensar antes de codar, planejar em etapas, testar primeiro e provar que terminou. Alimenta a tela Plano.",
+      "shadcnDesc": "Contexto certo dos componentes, dos primitivos Radix e Base UI e do registry do projeto.",
+      "shadcnBoundTo": "Frontend e Designer",
+      "pixDesc": "Gerada de 6 memórias do projeto: txid, expiração do QR, sandbox do PSP e confirmação.",
+      "pixBoundTo": "Backend, Integrações e QA"
+    },
+    "occupations": {
+      "ember": "Tech Lead",
+      "davi": "Frontend",
+      "nina": "Backend",
+      "leo": "Integrações",
+      "teo": "QA",
+      "rui": "Pesquisa"
+    }
+  },
+  "theme": {
+    "readError": "Não foi possível ler o tema salvo: {error}",
+    "saveError": "Não foi possível salvar o tema: {error}"
+  },
+  "updater": {
+    "readyHint": "instala quando reiniciar",
+    "restart": "Reiniciar",
+    "installNow": "Atualizar agora",
+    "downloading": "Baixando...",
+    "installing": "Instalando...",
+    "newVersionAvailable": "Nova versão disponível",
+    "versionInstalled": "Vokia {version} · instalada: {current}",
+    "publishedOn": "Publicada em {date}",
+    "noReleaseNotes": "Sem notas de versão.",
+    "later": "Depois",
+    "versionReady": "Versão {version} pronta",
+    "checkError": "Não foi possível verificar atualizações: {error}",
+    "installError": "Não foi possível atualizar: {error}",
+    "restartError": "Não foi possível reiniciar: {error}",
+    "releaseError": "Não foi possível liberar a atualização: {error}"
+  },
+  "ui": {
+    "refresh": "Atualizar",
+    "toggleSuggestions": "Alternar sugestões",
+    "collapseMemory": "Recolher memória",
+    "expandMemory": "Expandir memória",
+    "forget": "Esquecer",
+    "emptyItems": "Nenhum item disponível.",
+    "selectPlaceholder": "Selecionar",
+    "searchPlaceholder": "Buscar…",
+    "filterOptions": "Filtrar opções"
+  },
+  "profile": {
+    "defaultDisplayName": "Você",
+    "icons": {
+      "sol": "Sol",
+      "lua": "Lua",
+      "estrela": "Estrela",
+      "raio": "Raio",
+      "folha": "Folha",
+      "onda": "Onda",
+      "montanha": "Montanha",
+      "coracao": "Coração"
+    },
+    "errors": {
+      "avatarMissing": "Foto do perfil salva não existe mais; usando a inicial.",
+      "avatarUnreadable": "Foto do perfil salva ilegível; usando a inicial.",
+      "readFailed": "Não foi possível ler o perfil salvo: {error}",
+      "saveAvatarFailed": "Não foi possível salvar a foto do perfil: {error}",
+      "restoreAvatarFailed": "Não foi possível restaurar a foto anterior: {error}",
+      "saveNameFailed": "Não foi possível salvar o nome do perfil: {error}"
+    }
+  },
+  "permissions": {
+    "bypass": {
+      "title": "Ligar o bypass total?",
+      "text": "Com o bypass total, os agentes deste projeto passam a ter os pedidos de permissão aprovados automaticamente, sem perguntar. Nada pede a sua confirmação, nem apagar nem push forçado fora do projeto. Use só em projetos em que você confia nos agentes; o modo volta a manual ao fechar o app.",
+      "confirm": "Ligar bypass"
+    },
+    "executionMode": {
+      "planejamento": {
+        "label": "Planejamento",
+        "description": "Os agentes só leem e apresentam o plano; nada é alterado."
+      },
+      "manual": {
+        "label": "Manual",
+        "description": "Cada pedido de permissão espera a sua decisão."
+      },
+      "auto": {
+        "label": "Auto",
+        "description": "Aprova o que é seguro dentro do projeto e só pergunta nos pedidos mais exigentes."
+      },
+      "bypass": {
+        "label": "Bypass total",
+        "description": "Aprova tudo sozinho, sem pedir confirmação. Use só em projetos de confiança."
+      },
+      "readError": "Não foi possível ler o modo de execução: {error}",
+      "setError": "Não foi possível mudar para o modo {label}: {error}"
+    }
+  },
+  "attachments": {
+    "pendingFromOtherProject": "Os anexos pendentes são de #{project}. Envie ou remova antes de anexar em outro projeto.",
+    "maxPerMessage": "Máximo de {max} anexos por mensagem."
+  },
+  "console": {
+    "noAgentTitle": "Escolha um agente na lista para ver o terminal dele.",
+    "answerInConversation": "Responder em Conversa",
+    "terminalAria": "Terminal de {name}",
+    "empty": "Nenhuma saída ainda.",
+    "jumpToEnd": "Ir para o fim",
+    "shortcuts": "enter enviar · esc sair",
+    "waitingPermission": "{name} espera sua permissão.",
+    "talkToPlaceholder": "fale com {name}",
+    "loadError": "Não foi possível carregar o console: {error}"
+  },
+  "invalidModel": {
+    "modalTitle": "Selecionar novo modelo válido",
+    "modalDesc": "Escolha o agente alvo e um modelo disponível nos provedores para continuar.",
+    "targetAgent": "Agente alvo",
+    "modelLabel": "Modelo",
+    "loadingProviders": "carregando provedores...",
+    "selectPlaceholder": "Selecione um modelo...",
+    "applyAndContinue": "Aplicar e continuar"
+  },
+  "artifacts": {
+    "updatedNow": "atualizado agora",
+    "updatedMinutes": "atualizado há {count} min",
+    "updatedHours": "atualizado há {count} h",
+    "updatedDays": "atualizado há {count} d",
+    "kindPlural": {
+      "documento": "Documentos",
+      "especificacao": "Especificações",
+      "checklist": "Checklists",
+      "arquitetura": "Arquiteturas",
+      "decisao": "Decisões"
+    },
+    "groups": {
+      "precisa": "Precisa de você",
+      "execucao": "Em execução",
+      "prontos": "Prontos",
+      "concluidos": "Concluídos",
+      "documentos": "Documentos"
+    },
+    "states": {
+      "todos": "Todos os estados",
+      "proposta": "Proposta",
+      "pronto": "Pronto",
+      "execucao": "Em execução",
+      "concluido": "Concluído"
+    },
+    "layout": {
+      "grade": "Grade",
+      "lista": "Lista"
+    },
+    "stagePending": "pendente",
+    "all": "Todos",
+    "plans": "Planos",
+    "planKindLabel": "Plano",
+    "progressStages": "{done} de {total} etapas",
+    "progressItems": "{done} de {total} itens",
+    "newArtifact": "Novo artefato",
+    "opening": "Abrindo o artefato…",
+    "filterLabel": "Tipo de artefato",
+    "searchLabel": "Buscar artefatos",
+    "searchPlaceholder": "Buscar por título, ID ou resumo",
+    "searchClear": "Limpar busca",
+    "stateFilterLabel": "Estado",
+    "layoutLabel": "Visualização",
+    "emptyTitle": "Nenhum artefato",
+    "nothingFound": "Nada encontrado",
+    "clearFilters": "Limpar filtros",
+    "planMarkdown": {
+      "scriptHeading": "Roteiro",
+      "context": "Contexto",
+      "files": "Arquivos",
+      "steps": "Passos",
+      "doneWhen": "Pronto quando",
+      "limits": "Não fazer",
+      "who": "Quem",
+      "status": "Status",
+      "proposedStatus": "proposta",
+      "goal": "Meta",
+      "tasks": "Tarefas",
+      "card": "Card",
+      "state": "Estado",
+      "estimate": "Estimativa",
+      "stagesHeading": "Etapas",
+      "criteriaHeading": "Critérios",
+      "risksHeading": "Riscos",
+      "tags": "Etiquetas"
+    },
+    "document": {
+      "anonymousAuthor": "Você",
+      "ariaLabel": "Artefato {title}",
+      "breadcrumb": "Artefatos › {kind}",
+      "deleteMessage": "Excluir este artefato? Não dá para desfazer.",
+      "deleteConfirm": "Excluir artefato",
+      "meta": "{author} · criado em {created} · atualizado em {updated}",
+      "referencedFileAria": "Arquivo referenciado",
+      "openFile": "Abrir arquivo",
+      "revealFile": "Mostrar na pasta",
+      "fileMissingPreview": "Pré-visualização indisponível para este formato; abra o arquivo no sistema.",
+      "contentAria": "Conteúdo",
+      "emptyBody": "Este artefato não tem conteúdo."
+    },
+    "plan": {
+      "stageAria": "Etapa {title}",
+      "stageColumnLabel": "Coluna da etapa",
+      "openCard": "Abrir card",
+      "childCriteriaProgress": "{done} de {total} critérios dos filhos marcados",
+      "stageCount": "{count} etapa | {count} etapas",
+      "openAria": "Abrir plano {title}",
+      "tabLabel": "plano",
+      "stagesDone": "{done} de {total} etapas feitas",
+      "savedNotice": "Plano salvo em {path}",
+      "detailAria": "Plano de {title}",
+      "breadcrumb": "Artefatos › Plano",
+      "downloadAria": "Baixar plano em Markdown",
+      "download": "Baixar",
+      "edit": "Editar plano",
+      "estimate": "Estimativa: {estimate}",
+      "retry": "Tentar de novo",
+      "stagesTitle": "Etapas",
+      "criteriaTitle": "Critérios do plano",
+      "cardCriteriaTitle": "Critérios do card",
+      "risksTitle": "Riscos"
+    },
+    "editor": {
+      "write": "Escrever",
+      "preview": "Pré-visualizar",
+      "editTitle": "Editar artefato",
+      "createTitle": "Novo artefato",
+      "kindLabel": "Tipo",
+      "titleLabel": "Título",
+      "titlePlaceholder": "Dê um nome ao artefato",
+      "summaryLabel": "Resumo",
+      "summaryPlaceholder": "Uma ou duas frases (opcional)",
+      "filePathLabel": "Arquivo local",
+      "filePathPlaceholder": "Caminho absoluto ou relativo à pasta do projeto (ex.: output/video.mp4)",
+      "filePickLabel": "Escolher arquivo…",
+      "tagsLabel": "Etiquetas",
+      "tagsPlaceholder": "separe com vírgula (opcional)",
+      "bodyLabel": "Corpo",
+      "bodyModeLabel": "Modo do corpo",
+      "previewEmpty": "Nada para mostrar ainda.",
+      "conflictMessage": "Este artefato foi alterado por outra pessoa ou agente depois que você abriu a edição. Recarregue para ver a versão atual.",
+      "reload": "Recarregar",
+      "discardMessage": "Descartar as alterações deste artefato?",
+      "keepEditing": "Continuar editando",
+      "discard": "Descartar",
+      "createSubmit": "Criar artefato"
+    },
+    "planEditor": {
+      "whoNone": "Sem responsável",
+      "estimateLabel": "Estimativa",
+      "estimatePlaceholder": "~2 h",
+      "stageTitleAria": "Título da etapa {index}",
+      "moveUp": "Subir etapa",
+      "moveDown": "Descer etapa",
+      "startedHint": "Esta etapa já começou e não pode ser removida do plano.",
+      "removeStage": "Remover",
+      "stageGoalLabel": "Meta",
+      "stageTasksLabel": "Tarefas (uma por linha)",
+      "scriptLabel": "Roteiro",
+      "whoLabel": "Quem",
+      "contextLabel": "Contexto",
+      "filesLabel": "Arquivos (separe com vírgula)",
+      "stepsLabel": "Passos (um por linha)",
+      "doneLabel": "Pronto quando (um por linha)",
+      "limitsLabel": "Não fazer (um por linha)",
+      "addStage": "Adicionar etapa",
+      "conflictMessage": "Este plano foi alterado por outra pessoa ou agente depois que você abriu a edição. Recarregue para ver a versão atual.",
+      "discardMessage": "Descartar as alterações deste plano?"
+    },
+    "import": {
+      "button": "Importar plano",
+      "title": "Importar plano",
+      "sourceFile": "Arquivo",
+      "sourcePaste": "Colar texto",
+      "sourceLabel": "Origem do plano",
+      "pickFile": "Escolher arquivo",
+      "noFile": "Nenhum arquivo escolhido.",
+      "pasteLabel": "Texto do plano",
+      "pastePlaceholder": "Cole aqui o plano em Markdown ou texto",
+      "recognized": "Plano do Vokia reconhecido",
+      "freeText": "Texto livre: um agente pode organizar em etapas, ou você salva como está",
+      "agentLabel": "Quem organiza",
+      "answerText": "O agente fez uma pergunta.",
+      "answerLabel": "Responda no card",
+      "deleteCardMessage": "A triagem foi cancelada. Apagar o card criado para este plano?",
+      "keepCard": "Manter card",
+      "deleteCard": "Apagar card",
+      "deleteCardWarning": "O card some de vez. Não dá para desfazer.",
+      "continue": "Continuar",
+      "savePlan": "Salvar plano",
+      "openPlan": "Abrir plano",
+      "accept": "Aceitar e criar etapas",
+      "saveAsIs": "Salvar como está",
+      "triageWith": "Triar com {agent}"
+    }
+  },
+  "orchestration": {
+    "events": {
+      "plano_aprovado": "Plano aprovado",
+      "tarefa_concluida": "Tarefa concluída",
+      "revisao_reprovou": "Revisão reprovou",
+      "testes_falharam": "Testes falharam",
+      "revisao_aprovou": "Revisão aprovou",
+      "pedido_de_ajuda": "Pedido de ajuda"
+    },
+    "actions": {
+      "delegar": "Delegar",
+      "devolver": "Devolver",
+      "escalar": "Chamar o usuário",
+      "consultar": "Consultar"
+    },
+    "flowTitle": "Fluxo de orquestração",
+    "flowStart": "Início",
+    "flowEnd": "Fim",
+    "leaderBadge": "Líder",
+    "setLeader": "Definir como líder",
+    "emptyFlowTitle": "Monte o fluxo",
+    "emptyFlowStepOne": "Arraste um agente da lista",
+    "emptyFlowStepTwo": "Escolha o líder",
+    "lineAuto": "Início e fim",
+    "lineCommunication": "Comunicação",
+    "communicates": "comunica",
+    "gatewayParallel": "Gateway paralelo",
+    "gatewayExclusive": "Gateway exclusivo",
+    "lineTitle": "Ligação",
+    "endTitle": "Como chega ao fim",
+    "endNoLines": "Nenhum agente chega ao fim ainda. Arraste uma ligação até o fim.",
+    "lineTypeLabel": "Tipo de linha",
+    "lineAction": "Ação",
+    "turnLimit": "Limite de turnos",
+    "turnLimitDefault": "Padrão ({limit})",
+    "lineInstruction": "Instrução",
+    "lineInstructionHint": "Como o agente deve agir neste caminho.",
+    "communicationHint": "Comunicação só entre agentes da mesma linha.",
+    "gatewayType": "Tipo de gateway",
+    "gatewayKindParallel": "Paralelo",
+    "gatewayKindExclusive": "Exclusivo",
+    "gatewayExits": "Saídas",
+    "gatewayNoExits": "Ligue o gateway às saídas.",
+    "exitEvent": "Quando",
+    "exitDefault": "Saída padrão",
+    "removeGateway": "Remover gateway",
+    "lineLegend": "Legenda das ligações",
+    "teamName": "Nome do time",
+    "newTeam": "Novo time",
+    "editTeamTitle": "Editar time",
+    "leaderAutomatic": "Automático",
+    "deleteTeamTitle": "Remover time",
+    "teamMenu": "Opções do time",
+    "noTeams": "Nenhum time ainda.",
+    "noFlowYet": "Sem fluxo ainda",
+    "noLeader": "Sem líder",
+    "agentSingular": "agente",
+    "agentPlural": "agentes",
+    "editTeam": "Editar time",
+    "removeTeam": "Remover",
+    "removeTeamConfirm": "Os agentes deste time serão pausados (ficarão sem posição) e o time será removido. As tasks que eles conduzem passam ao Ember. O fluxo do time também é descartado.",
+    "backToTeams": "Times",
+    "teamsTitle": "Times",
+    "loadingTeams": "Carregando os times…",
+    "saveFlow": "Salvar fluxo",
+    "unsaved": "não salvo",
+    "noLayer": "Crie uma camada antes de salvar o fluxo.",
+    "discardTitle": "Descartar mudanças não salvas?",
+    "discardConfirm": "Descartar",
+    "discardKeep": "Continuar editando",
+    "agentsTitle": "Agentes",
+    "noAgents": "Nenhum agente no elenco.",
+    "criteria": "Critérios",
+    "worktreesMax": "Worktrees máximos",
+    "removeArrow": "Remover seta",
+    "removeAgent": "Remover do fluxo",
+    "lineSync": "Síncrona",
+    "lineAsync": "Assíncrona",
+    "organize": "Organizar",
+    "alignCenterVertical": "Centros na vertical",
+    "alignCenterHorizontal": "Centros na horizontal",
+    "alignBorderVertical": "Bordas na vertical",
+    "alignBorderHorizontal": "Bordas na horizontal",
+    "zoomIn": "Aproximar",
+    "recenter": "Centralizar visão",
+    "zoomOut": "Afastar",
+    "configure": "Configurar",
+    "instructions": "Instruções",
+    "instances": "Instâncias",
+    "saveAgent": "Salvar agente",
+    "noPlacementPossible": "Crie uma camada e um time antes de posicionar agentes.",
+    "validation": {
+      "gatewayLabel": "gateway {kind}",
+      "startNeedsOneExit": "O início precisa de exatamente uma ligação de saída.",
+      "endNeedsEntry": "O fim precisa de ao menos uma ligação de entrada.",
+      "nodeNeedsEntryAndExit": "{label} precisa de uma ligação de entrada e uma de saída.",
+      "nodeNotOnPath": "{label} não está no caminho do início ao fim.",
+      "gatewayInvalid": "O gateway {kind} está com ligações inválidas.",
+      "communicationSameRow": "A comunicação liga só agentes da mesma linha.",
+      "notInTeam": "{name} não é deste time.",
+      "problemCount": "1 problema | {count} problemas"
+    },
+    "batch": {
+      "ariaLabel": "Lotes em andamento",
+      "delegatedBy": "Delegação de {name}",
+      "returnedCount": "{returned}/{total} retornaram",
+      "returned": "Retornou",
+      "running": "Trabalhando",
+      "pending": "Aguardando",
+      "allReturned": "Todos os agentes retornaram."
+    }
+  },
+  "channels": {
+    "editTitle": "Editar canal",
+    "newTitle": "Novo canal",
+    "editSubtitle": "Altere o nome ou quem participa deste canal.",
+    "newSubtitle": "Crie um espaço focado para discussões com agentes específicos.",
+    "membersSummary": "{count} agente selecionado · mínimo {min} | {count} agentes selecionados · mínimo {min}",
+    "nameLabel": "Nome do canal",
+    "namePlaceholder": "ex: squad-frontend",
+    "nameRules": "Letras minúsculas, números e hífens, sem espaços.",
+    "membersLabel": "Agentes participantes",
+    "clearSelection": "Limpar seleção",
+    "selectAll": "Selecionar todos",
+    "saveChanges": "Salvar alterações",
+    "createChannel": "Criar canal",
+    "menuActionsAria": "Ações do canal #{name}",
+    "deleteChannel": "Excluir canal",
+    "deleteMessage": "Apaga o canal. As mensagens dele voltam para #geral.",
+    "unreadMessages": "Mensagens não lidas"
+  },
+  "panel": {
+    "nowTab": "Acontecendo agora",
+    "allTab": "Todos",
+    "pause": "Pausar",
+    "resume": "Retomar",
+    "openChat": "Abrir conversa",
+    "interruptedTitle": "Interrompidos",
+    "interruptedNote": "O app fechou com este pedido em andamento. Nada foi reenviado sozinho; Retomar continua de onde parou.",
+    "resumeLeader": "Retomar pelo líder",
+    "discard": "Descartar",
+    "discardMessage": "Descarta o pedido interrompido. Não dá para retomar depois.",
+    "discardConfirm": "Descartar pedido",
+    "pausedStep": "pausado por você",
+    "nowTitle": "Agora",
+    "recentTitle": "Últimas ações",
+    "queueTitle": "Fila",
+    "doneToday": "Feitas hoje",
+    "you": "você",
+    "noTask": "Nenhum pedido em andamento",
+    "noRecent": "Nenhuma ação ainda",
+    "agentTabQueued": "{name} {queued} na fila",
+    "pausedBadge": "1 pausado | {count} pausados",
+    "pausedProjectFallback": "projeto removido",
+    "pausedNotice": "{agent} pausado",
+    "resumedNotice": "{agent} retomado",
+    "elapsedMinutes": "há {count} min",
+    "messageFieldLabel": "Mensagem para @{name} · entra na fila dele"
+  },
+  "balloon": {
+    "dismiss": "Dispensar",
+    "worktreeFix": {
+      "sent": "Pedido de correção enviado",
+      "prompt": "A criação do worktree falhou: {message}\n\nO app cria a branch `{prefix}{name}` e uma pasta de worktree com o nome `{name}`. Alguma das duas já existe.\n\nInvestigue com git (`git worktree list` e `git branch --list '{prefix}{name}'`) se é resto de uma execução anterior do mesmo item ou se pertence a outro item.\n\nEscolha a solução mais segura: reaproveitar o worktree existente, remover a branch e a pasta órfãs que não tenham commits nem alterações não commitadas, ou usar um nome com sufixo único. Nunca apague trabalho não commitado sem me perguntar.\n\nDepois resolva para que o item possa ser iniciado de novo e me diga o que fez."
+    },
+    "invalidModel": {
+      "fixAction": "Corrigir para {model}",
+      "updated": "Modelo atualizado para {model}",
+      "openAgents": "Abrir Agentes",
+      "detailWithNext": "O modelo \"{model}\" não é reconhecido pelo provedor. Próximo modelo válido: {nextModel}.",
+      "detail": "O modelo \"{model}\" não é reconhecido pelo provedor.",
+      "detailFallback": "O modelo configurado é inválido para este provedor.",
+      "title": "Modelo inválido · {agent}"
+    },
+    "moments": {
+      "later": "Agora não",
+      "saveError": "Não foi possível salvar preferência de momento: {error}",
+      "done": "Feito",
+      "viewInBacklog": "Ver no Backlog",
+      "openedInBacklog": "Aberto no Backlog",
+      "memory": {
+        "label": "Memória",
+        "hint": "fato novo numa conversa"
+      },
+      "graph": {
+        "label": "Grafo",
+        "hint": "arquivos ou artefatos ligados"
+      },
+      "decision": {
+        "label": "Decisão",
+        "hint": "algo que vira ADR"
+      },
+      "skill": {
+        "label": "Skill",
+        "hint": "um jeito de trabalhar repetido"
+      },
+      "conflict": {
+        "label": "Conflito",
+        "hint": "dois agentes no mesmo arquivo",
+        "title": "Dois agentes podem colidir no mesmo arquivo",
+        "action": "Ordenar no plano"
+      },
+      "celebration": {
+        "label": "Festa",
+        "hint": "feature concluída",
+        "title": "Feature concluída!"
+      }
+    },
+    "request": {
+      "started": "Já começou. Você vê o andamento nas Conversas.",
+      "backendQueued": "Entrou na fila de {agent}, em {position}º. Já foi enviado e não dá para desfazer. Você vê o andamento nas Conversas.",
+      "paused": "Pausado para {agent}: o pedido sai da fila quando você retomar.",
+      "queued": "Entrou na fila, em {position}º. Você vê o andamento nas Conversas.",
+      "sentTitle": "Mandado para {agent}",
+      "viewConversation": "Ver conversa",
+      "alreadyStarted": "Já começou, não dá para desfazer",
+      "undone": "Pedido retirado da fila"
+    }
+  },
+  "teammap": {
+    "title": "Atividade",
+    "copies": "{count} cópias em execução",
+    "noTeam": "Sem time",
+    "maxInstancesTitle": "Até {count} instâncias em paralelo"
+  },
+  "identities": {
+    "picker": {
+      "newProfile": "Novo perfil",
+      "profileName": "Nome do perfil",
+      "profileShape": "Forma",
+      "profileColor": "Cor",
+      "profileExpression": "Expressão",
+      "saveProfile": "Salvar perfil",
+      "profilePreview": "Prévia do perfil",
+      "profilePreviewEmotions": "Testar emoção na prévia",
+      "nameInvalid": "Nome inválido: use de 2 a 20 caracteres, com ao menos 2 letras ou dígitos.",
+      "nameInUse": "Nome em uso: já existe um perfil com esse nome.",
+      "combinationInvalid": "Combinação de forma, cor e expressão inválida.",
+      "loadBadFormat": "formato inválido.",
+      "saveFailed": "Não foi possível salvar o perfil: {reason}",
+      "loadUnreadable": "Não foi possível ler os perfis de avatar salvos: {reason}",
+      "profilesDiscarded": "1 perfil de avatar salvo inválido ignorado. | {count} perfis de avatar salvos inválidos ignorados."
+    },
+    "expressions": {
+      "feliz": "Feliz",
+      "curioso": "Curioso",
+      "focado": "Focado",
+      "sonolento": "Sonolento",
+      "pensando": "Pensando",
+      "atento": "Atento",
+      "preocupado": "Preocupado",
+      "comemorando": "Comemorando"
+    },
+    "colors": {
+      "azul": "Azul",
+      "laranja": "Laranja",
+      "amarelo": "Amarelo",
+      "vermelho": "Vermelho",
+      "rosa": "Rosa",
+      "roxo": "Roxo",
+      "verdeAgua": "Verde-água",
+      "onix": "Ônix"
+    },
+    "shapes": {
+      "gota": "Gota",
+      "gotaAlongada": "Gota alongada",
+      "gotaDupla": "Gota dupla",
+      "gotaFolha": "Gota folha",
+      "gotaNuvem": "Gota fofa",
+      "gotaChama": "Gota em chama",
+      "gotaCristal": "Gota cristal",
+      "gotaEscudo": "Gota escudo",
+      "gotaEstrela": "Gota estrela"
+    },
+    "recursos": {
+      "agente": "Agentes",
+      "equipe": "Equipes"
+    },
+    "estilos": {
+      "personagem": "Personagem",
+      "robo": "Robô",
+      "criatura": "Criatura",
+      "mitologico": "Mitológico",
+      "geometrico": "Geométrico",
+      "abstrato": "Abstrato",
+      "elemento": "Elemento",
+      "mineral": "Mineral e joia",
+      "objeto": "Objeto",
+      "pixel": "Pixel / low-poly"
+    },
+    "paletas": {
+      "quente": "Quente",
+      "fria": "Fria",
+      "neutra": "Neutra"
+    },
+    "families": {
+      "gotas": "Gotas",
+      "cristais": "Gotas cristal",
+      "automatos": "Autômatos",
+      "mascaras": "Máscaras",
+      "espiritos": "Espíritos",
+      "formas": "Formas",
+      "elementos": "Elementos",
+      "objetosVivos": "Objetos vivos",
+      "pixelLowPoly": "Pixel e low-poly",
+      "mineraisJoias": "Minerais e joias"
+    },
+    "library": {
+      "filterRecurso": "Recurso",
+      "filterEstilo": "Estilo",
+      "filterPaleta": "Paleta",
+      "title": "Identidades visuais",
+      "subtitle": "Uma biblioteca de avatares, emblemas e símbolos para agentes, projetos, documentos, equipes, fluxos e recursos. Cada conceito tem uma família, variações e marcas de estado que não dependem só de cor.",
+      "all": "Todos",
+      "clear": "Limpar",
+      "compare": "Comparar",
+      "compareSummary": "{count} de {limit} escolhidos · tamanhos {sizes} em fundo claro e escuro, estados e variações"
     }
   }
 }

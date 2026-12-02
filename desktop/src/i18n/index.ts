@@ -35,6 +35,10 @@ export const i18n = createI18n({
   },
 })
 
+export function t(key: string, params?: Record<string, unknown>): string {
+  return params ? i18n.global.t(key, params) : i18n.global.t(key)
+}
+
 export function applyAppLanguage(lang: AppLanguage): ResolvedLocale {
   const resolved = resolveLocale(lang)
   i18n.global.locale.value = resolved
