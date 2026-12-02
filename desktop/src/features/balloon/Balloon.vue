@@ -76,7 +76,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         <p v-if="store.confirmations[item.id] !== undefined" class="mt-2 text-label font-semibold text-ok">
           {{ store.confirmations[item.id] }}
         </p>
-        <div v-else-if="item.actions.length > 0" class="mt-2 flex justify-end gap-2">
+        <div v-else-if="item.actions.length > 0" class="mt-2 flex flex-wrap justify-end gap-1.5">
           <UiButton
             v-for="action in item.actions"
             :key="action.id"
