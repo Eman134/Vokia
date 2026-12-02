@@ -30,6 +30,14 @@ export const EMPTY_BOARD_TITLE = 'Nenhum item neste projeto.'
 export const EMPTY_BOARD_TEXT = 'Quando um pedido virar item, ele aparece aqui.'
 export const LOAD_ERROR_PREFIX = 'Não foi possível carregar o backlog: '
 
+export const DONE_GROUP_TODAY_LABEL = 'Hoje'
+export const DONE_GROUP_WEEK_LABEL = 'Esta semana'
+export const DONE_GROUP_OLDER_LABEL = 'Anteriores'
+export const DONE_SHOW_ALL_LABEL = 'Ver todos'
+export const DONE_SHOW_LESS_LABEL = 'Mostrar menos'
+export const DONE_COLLAPSE_LABEL = 'Recolher'
+export const DONE_EXPAND_LABEL = 'Expandir'
+
 export const TASKS_COPY = {
   get title() { return t('backlog.title') },
   get sprintsButton() { return t('backlog.sprintsButton') },
