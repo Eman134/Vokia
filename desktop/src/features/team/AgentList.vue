@@ -27,6 +27,7 @@ import type { Agent } from './events'
 import { useAgentControl } from '../panel/useAgentControl'
 import { SAME_FOLDER_TEXT, worktreeFolder, type AgentCopy } from './agentCopies'
 import { useAgentCopies } from './useAgentCopies'
+import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, useSidebarResize } from './useSidebarResize'
 import { useProjects } from '../projects/useProjects'
 import UiChip from '../../ui/UiChip.vue'
 import UiHandDivider from '../../ui/UiHandDivider.vue'
@@ -51,8 +52,10 @@ const TRIAGE_ICON_PATH =
   'M2.4 3.4 Q8 2.8 13.6 3.5 Q11.4 6.6 9.5 8.8 Q9.3 11.2 9.4 13.3 Q8 13.9 6.6 13.1 Q6.7 10.9 6.5 8.8 Q4.5 6.5 2.4 3.4 M7.9 1.6 Q8.1 2.2 7.8 2.8'
 const LOGS_ICON_PATH =
   'M2.6 3.3 Q8 2.7 13.4 3.4 Q13.9 8 13.3 12.7 Q8 13.3 2.7 12.6 Q2.1 8 2.6 3.3 M4.6 6.1 Q5.7 7 6.5 7.4 Q5.5 8.1 4.5 8.9 M7.6 8.9 Q9.4 8.7 11.2 9 M4.7 10.8 Q7.6 10.5 10.6 10.9'
-const PANEL_CLASSES =
-  'relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden p-1.5 max-md:max-h-[45vh] md:w-56 md:py-2 md:pl-1.5 md:pr-3 lg:w-64 xl:w-72'
+const PANEL_BASE_CLASSES =
+  'relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden p-1.5 max-md:max-h-[45vh] md:max-w-[calc(100%-17.5rem)] md:py-2 md:pl-1.5 md:pr-3'
+const PANEL_DEFAULT_WIDTH_CLASSES = 'md:w-56 lg:w-64 xl:w-72'
+const PANEL_CUSTOM_WIDTH_CLASSES = 'md:w-[var(--sidebar-width)]'
 const QUEUE_BADGE_CLASSES =
   'absolute right-1.5 top-1 grid min-w-4 place-items-center rounded-full bg-accent-soft px-1 text-tiny font-semibold text-accent'
 const CARD_CLASSES = `flex w-full cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 pr-7 text-left ${INK_FOCUS_CLASSES}`
@@ -86,6 +89,14 @@ const editing = ref<Channel | null>(null)
 const stripCollapsed = ref(true)
 const channelError = ref<string | null>(null)
 const opener = ref<HTMLElement | null>(null)
+const asideRef = ref<HTMLElement | null>(null)
+const {
+  width: customWidth,
+  isResizing,
+  startResize,
+  resetWidth,
+  onResizeKeyDown,
+} = useSidebarResize(asideRef)
 
 // Cópias surgem e somem com os turnos: recarrega quando o projeto ou o estado de algum agente muda.
 watch(
@@ -229,7 +240,11 @@ function closeChannelDialog(): void {
 </script>
 
 <template>
-  <aside :class="PANEL_CLASSES">
+  <aside
+    ref="asideRef"
+    :class="[PANEL_BASE_CLASSES, customWidth !== null ? PANEL_CUSTOM_WIDTH_CLASSES : PANEL_DEFAULT_WIDTH_CLASSES]"
+    :style="customWidth !== null ? { '--sidebar-width': `${customWidth}px` } : undefined"
+  >
     <button
       type="button"
       class="mb-2 flex w-full items-center justify-between text-small font-semibold text-muted md:hidden"
@@ -239,7 +254,24 @@ function closeChannelDialog(): void {
       Canais e agentes
       <span aria-hidden="true">{{ stripCollapsed ? '▾' : '▴' }}</span>
     </button>
-    <UiHandDivider class="absolute inset-y-0 right-0 h-full max-md:hidden" />
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      :aria-label="t('team.sidebar.resizeAria')"
+      :aria-valuemin="MIN_SIDEBAR_WIDTH"
+      :aria-valuemax="MAX_SIDEBAR_WIDTH"
+      :aria-valuenow="customWidth ?? undefined"
+      tabindex="0"
+      class="group absolute inset-y-0 right-0 z-10 flex w-3 cursor-col-resize touch-none select-none justify-end outline-none max-md:hidden focus-visible:bg-accent/15"
+      @pointerdown="startResize"
+      @dblclick="resetWidth"
+      @keydown="onResizeKeyDown"
+    >
+      <UiHandDivider
+        class="h-full transition-colors duration-150"
+        :class="isResizing ? 'text-ink' : 'group-hover:text-ink group-focus-visible:text-ink'"
+      />
+    </div>
     <div :class="['flex min-h-0 flex-1 flex-col', stripCollapsed && 'max-md:hidden']">
       <div
         role="tablist"
@@ -250,7 +282,7 @@ function closeChannelDialog(): void {
           type="button"
           role="tab"
           :aria-selected="sidebarTab === 'canais'"
-          class="cursor-pointer rounded-sm px-2 py-1 text-tiny font-semibold transition-colors"
+          class="min-w-0 cursor-pointer truncate rounded-sm px-2 py-1 text-tiny font-semibold transition-colors"
           :class="sidebarTab === 'canais' ? 'bg-surface text-ink shadow-seg' : 'text-muted hover:text-ink'"
           data-testid="sidebar-tab-canais"
           @click="sidebarTab = 'canais'"
@@ -261,7 +293,7 @@ function closeChannelDialog(): void {
           type="button"
           role="tab"
           :aria-selected="sidebarTab === 'agentes'"
-          class="cursor-pointer rounded-sm px-2 py-1 text-tiny font-semibold transition-colors"
+          class="min-w-0 cursor-pointer truncate rounded-sm px-2 py-1 text-tiny font-semibold transition-colors"
           :class="sidebarTab === 'agentes' ? 'bg-surface text-ink shadow-seg' : 'text-muted hover:text-ink'"
           data-testid="sidebar-tab-agentes"
           @click="sidebarTab = 'agentes'"

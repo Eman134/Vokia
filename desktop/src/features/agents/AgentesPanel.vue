@@ -499,15 +499,40 @@ async function removeSelected(): Promise<void> {
           type="button"
           class="flex cursor-pointer items-center justify-between rounded-md border border-line bg-surface-2 px-3 py-1.5 text-caption font-medium text-muted transition-colors hover:text-ink"
           :class="INK_FOCUS_CLASSES"
+          aria-haspopup="dialog"
           :aria-expanded="showAdvanced"
           data-testid="agent-advanced-toggle"
-          @click="showAdvanced = !showAdvanced"
+          @click="showAdvanced = true"
         >
           <span>Avançado</span>
-          <span>{{ showAdvanced ? '−' : '+' }}</span>
+          <span aria-hidden="true">›</span>
         </button>
 
-        <template v-if="showAdvanced">
+        <Teleport to="body">
+          <div
+            v-if="showAdvanced"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
+            data-testid="agent-advanced-modal"
+            @mousedown.self="showAdvanced = false"
+            @keydown.esc.window="showAdvanced = false"
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              :aria-label="`Configurações avançadas · ${selected.name}`"
+              class="flex max-h-[85vh] w-[92vw] max-w-lg flex-col gap-4 overflow-y-auto rounded-[20px] border border-line bg-surface p-5 shadow-paper"
+            >
+              <header class="flex items-center justify-between gap-2">
+                <h2 class="text-control font-semibold text-ink">Avançado · {{ selected.name }}</h2>
+                <button
+                  type="button"
+                  class="grid size-7 cursor-pointer place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink"
+                  aria-label="Fechar"
+                  @click="showAdvanced = false"
+                >
+                  ×
+                </button>
+              </header>
           <!-- Cérebro -->
           <section class="flex flex-col gap-1.5">
             <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_BRAIN }}</h3>
@@ -515,13 +540,13 @@ async function removeSelected(): Promise<void> {
               <AgentSettingsRow
                 label="Modelos de reserva"
                 :summary="backupSummary"
-                @press="openSubpanel('backup', $event)"
+                @press="showAdvanced = false; openSubpanel('backup', $event)"
               />
               <AgentSettingsRow
                 label="Cor do chat"
                 :summary="chatColorInfo?.label ?? 'Nenhuma'"
                 :swatch-class="chatColorInfo?.swatchClass ?? null"
-                @press="openSubpanel('chatColor', $event)"
+                @press="showAdvanced = false; openSubpanel('chatColor', $event)"
               />
             </div>
           </section>
@@ -533,17 +558,17 @@ async function removeSelected(): Promise<void> {
               <AgentSettingsRow
                 label="Memórias"
                 :summary="`${learning.memories.length} salvas`"
-                @press="openAgentMemories()"
+                @press="showAdvanced = false; openAgentMemories()"
               />
               <AgentSettingsRow
                 label="Arquivos"
                 summary="0 B"
-                @press="openSubpanel('files', $event)"
+                @press="showAdvanced = false; openSubpanel('files', $event)"
               />
               <AgentSettingsRow
                 label="Artefatos"
                 :summary="`${artifacts.documents.length} ligados`"
-                @press="openSubpanel('artifacts', $event)"
+                @press="showAdvanced = false; openSubpanel('artifacts', $event)"
               />
             </div>
           </section>
@@ -555,17 +580,17 @@ async function removeSelected(): Promise<void> {
               <AgentSettingsRow
                 label="Rotinas"
                 summary="0 configuradas"
-                @press="openSubpanel('routines', $event)"
+                @press="showAdvanced = false; openSubpanel('routines', $event)"
               />
               <AgentSettingsRow
                 label="Apps / MCP"
                 :summary="transportSummary"
-                @press="openSubpanel('mcp', $event)"
+                @press="showAdvanced = false; openSubpanel('mcp', $event)"
               />
               <AgentSettingsRow
                 label="Exportar / Compartilhar agente"
                 summary="JSON"
-                @press="openSubpanel('export', $event)"
+                @press="showAdvanced = false; openSubpanel('export', $event)"
               />
             </div>
           </section>
@@ -578,21 +603,23 @@ async function removeSelected(): Promise<void> {
                 label="Pastas"
                 :summary="foldersSummary"
                 :chevron="(selected.extraDirs?.length ?? 0) === 0 ? 'plus' : 'right'"
-                @press="openSubpanel('folders', $event)"
+                @press="showAdvanced = false; openSubpanel('folders', $event)"
               />
               <AgentSettingsRow
                 label="Modo de notificação"
                 :summary="notificationSummary"
-                @press="openSubpanel('notifications', $event)"
+                @press="showAdvanced = false; openSubpanel('notifications', $event)"
               />
               <AgentSettingsRow
                 label="Configurações avançadas"
-                @press="openSubpanel('advanced', $event)"
+                @press="showAdvanced = false; openSubpanel('advanced', $event)"
               />
             </div>
             <p class="px-1 text-small text-muted">{{ NOTIFICATION_NOTE }}</p>
           </section>
-        </template>
+            </div>
+          </div>
+        </Teleport>
     </aside>
 
     <AgentSettingsSubpanel

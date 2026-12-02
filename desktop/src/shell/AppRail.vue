@@ -35,7 +35,7 @@ const ITEM_EXPANDED_PAD = 'pr-2.5'
 const ICON_BOX = 'grid size-9.5 [@media(max-height:860px)]:size-8.5 [@media(max-height:740px)]:size-7.5 flex-none place-items-center'
 const PROJECT_BADGE = 'size-4.5 flex-none'
 // SVG não estica por left/right como uma div: a largura precisa ser explícita para o traço não vazar do botão.
-const ACTIVE_MARK = `${HAND_MARK_CLASSES} text-ink-pen! bottom-0.5 left-2.5 w-[calc(100%-1.25rem)]`
+const ACTIVE_MARK = `${HAND_MARK_CLASSES} text-ink-pen! bottom-0.5 left-1.5 w-[calc(100%-0.75rem)]`
 const ITEM_ON = 'text-ink-pen'
 const ITEM_OFF = 'text-muted hover:bg-hover hover:text-ink'
 const TOGGLE = 'cursor-pointer bg-transparent text-ink'
@@ -55,7 +55,7 @@ const PANEL_EXPAND_ARROW = 'M9 6l2 2-2 2'
 const LABEL = 'overflow-hidden text-ellipsis text-label'
 // O nome do projeto saiu do cabeçalho das páginas e vive aqui, no estilo manuscrito.
 const PROJECT_LABEL = 'overflow-hidden text-ellipsis font-hand text-annotation'
-const RAIL_MOTION = 'duration-180 ease-[ease]'
+const RAIL_MOTION = 'duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]'
 const SUBLIST = `grid transition-[grid-template-rows,opacity] ${RAIL_MOTION}`
 const SUBLIST_OPEN = 'grid-rows-[1fr] opacity-100'
 const SUBLIST_CLOSED = 'grid-rows-[0fr] opacity-0'
@@ -140,7 +140,7 @@ function toggleProject(project: Project) {
 
 <template>
   <div
-    :class="`relative flex h-full shrink-0 flex-col items-start gap-3 bg-paper px-4.75 py-5 [@media(max-height:860px)]:gap-2 [@media(max-height:860px)]:py-3.5 [@media(max-height:740px)]:gap-1.5 [@media(max-height:740px)]:px-3.5 [@media(max-height:740px)]:py-2.5 font-sans transition-[width] motion-reduce:transition-none ${RAIL_MOTION}`"
+    :class="`relative flex h-full shrink-0 flex-col items-start gap-3 bg-paper px-[25px] py-5 [@media(max-height:860px)]:gap-2 [@media(max-height:860px)]:py-3.5 [@media(max-height:740px)]:gap-1.5 [@media(max-height:740px)]:py-2.5 font-sans transition-[width] ${RAIL_MOTION}`"
     :style="{ width: `${expanded ? RAIL_EXPANDED_WIDTH : RAIL_COLLAPSED_WIDTH}px` }"
   >
     <UiHandDivider class="absolute inset-y-0 right-0 h-full text-line!" />
@@ -157,7 +157,7 @@ function toggleProject(project: Project) {
       <span v-if="expanded" class="order-2 text-lead text-ink">Vokia</span>
     </div>
 
-    <div class="flex min-h-0 w-full flex-1 flex-col gap-3 [@media(max-height:860px)]:gap-2 [@media(max-height:740px)]:gap-1.5 overflow-y-auto pr-0.5">
+    <div class="flex min-h-0 w-full flex-1 flex-col items-start gap-3 [@media(max-height:860px)]:gap-2 [@media(max-height:740px)]:gap-1.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     <button
       type="button"
       data-testid="rail-global-search"
@@ -285,7 +285,7 @@ function toggleProject(project: Project) {
     </div>
     </div>
 
-    <div class="mt-auto flex shrink-0 flex-col items-start gap-1 pl-0.5">
+    <div class="mt-auto flex shrink-0 flex-col items-start gap-1">
       <button
         type="button"
         :class="[itemSize, isActive('config') ? ITEM_ON : ITEM_OFF]"
