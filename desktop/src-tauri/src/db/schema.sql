@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS backlog_items (
         children_done INTEGER,
         position INTEGER NOT NULL, origin TEXT NOT NULL DEFAULT 'usuario',
         sprint_id TEXT,
+        closed_at INTEGER,
         PRIMARY KEY (project_id, id)
     );
 

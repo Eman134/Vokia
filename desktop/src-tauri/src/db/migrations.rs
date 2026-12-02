@@ -4,7 +4,7 @@ use crate::agents::AGENT_ID_RENAMES;
 use crate::plan_proposal::parse_proposal;
 
 use super::artifacts::replace_artifact;
-use super::backlog::refresh_children;
+use super::backlog::{parse_activity_timestamp_ms, refresh_children, Activity};
 use super::orchestration::{FLOW_END, FLOW_START, INSERT_EDGE_SQL};
 
 const SCHEMA: &str = include_str!("schema.sql");
@@ -1165,6 +1165,37 @@ fn migrate_artifact_documents(tx: &Transaction) -> rusqlite::Result<()> {
     ensure_column(tx, "artifact_documents", "file_path", "TEXT")
 }
 
+// Preenche closed_at apenas para cards já em Done sem data; mantém NULL se não houver histórico.
+fn backfill_done_closed_at(tx: &Transaction) -> rusqlite::Result<()> {
+    let mut stmt = tx.prepare(
+        "SELECT project_id, id, activity, cycle_started_at FROM backlog_items \
+         WHERE \"column\" = 'Done' AND closed_at IS NULL",
+    )?;
+    let rows: Vec<(i64, String, String, Option<i64>)> = stmt
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    drop(stmt);
+
+    for (project_id, id, activity_raw, cycle_started_at) in rows {
+        let activity_ts = serde_json::from_str::<Vec<Activity>>(&activity_raw)
+            .ok()
+            .and_then(|entries| {
+                entries
+                    .iter()
+                    .filter_map(|entry| parse_activity_timestamp_ms(&entry.at))
+                    .max()
+            });
+        if let Some(closed_at) = activity_ts.or(cycle_started_at) {
+            tx.execute(
+                "UPDATE backlog_items SET closed_at = ?3 \
+                 WHERE project_id = ?1 AND id = ?2 AND closed_at IS NULL",
+                rusqlite::params![project_id, id, closed_at],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     conn.execute_batch("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)")?;
     let current: i64 = conn.query_row(
@@ -1225,8 +1256,10 @@ pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     ensure_column(&tx, "messages", "usage", "TEXT")?;
     ensure_column(&tx, "messages", "task_result", "TEXT")?;
     ensure_column(&tx, "permission_rules", "last_used_at", "INTEGER")?;
+    ensure_column(&tx, "backlog_items", "closed_at", "INTEGER")?;
     make_orchestration_global(&tx)?;
     migrate_flow(&tx)?;
+    backfill_done_closed_at(&tx)?;
     tx.execute_batch("DROP TABLE IF EXISTS orch_rules")?;
     tx.execute_batch(&legacy_agent_sql())?;
     migrate_plan_artifacts(&tx)?;

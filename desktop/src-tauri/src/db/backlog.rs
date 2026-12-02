@@ -69,14 +69,15 @@ const PLAN_IMPORTED_TEXT: &str = "Plano importado";
 const ITEM_COLUMNS: &str = "id, public_id, title, \"type\", state, stage, triage_step, parent, feature, \
     description, plan, who, \"by\", is_new, \"column\", priority, estimate, effort, tags, tasks, criteria, \
     questions, links, activity, children_total, children_done, origin, branch, worktree_path, \
-    closed_by, auto_attempts, plan_note, sprint_id, cycle_started_at";
+    closed_by, closed_at, auto_attempts, plan_note, sprint_id, cycle_started_at";
 
 const UPSERT_ITEM_SQL: &str = "INSERT INTO backlog_items (project_id, id, public_id, title, \"type\", state, \
     stage, triage_step, parent, feature, description, plan, who, \"by\", is_new, \"column\", \
     priority, estimate, effort, tags, tasks, criteria, questions, links, activity, children_total, \
-    children_done, origin, plan_note, sprint_id, position) \
+    children_done, origin, plan_note, sprint_id, closed_at, position) \
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, \
     ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, \
+    CASE WHEN ?16 = 'Done' THEN COALESCE(?31, CAST(unixepoch('subsec') * 1000 AS INTEGER)) ELSE NULL END, \
     (SELECT COALESCE(MAX(position), 0) + 1 FROM backlog_items WHERE project_id = ?1)) \
     ON CONFLICT(project_id, id) DO UPDATE SET \
     public_id = COALESCE(excluded.public_id, backlog_items.public_id), \
@@ -90,7 +91,15 @@ const UPSERT_ITEM_SQL: &str = "INSERT INTO backlog_items (project_id, id, public
     questions = excluded.questions, links = excluded.links, activity = excluded.activity, \
     children_total = excluded.children_total, children_done = excluded.children_done, \
     plan_note = excluded.plan_note, \
-    sprint_id = COALESCE(excluded.sprint_id, backlog_items.sprint_id)";
+    sprint_id = COALESCE(excluded.sprint_id, backlog_items.sprint_id), \
+    closed_at = CASE \
+        WHEN excluded.\"column\" = 'Done' THEN \
+            CASE \
+                WHEN backlog_items.\"column\" = 'Done' AND backlog_items.closed_at IS NOT NULL THEN backlog_items.closed_at \
+                ELSE COALESCE(excluded.closed_at, CAST(unixepoch('subsec') * 1000 AS INTEGER)) \
+            END \
+        ELSE NULL \
+    END";
 
 const INSERT_CARD_SQL: &str = "INSERT INTO backlog_items (project_id, id, title, \"type\", state, \
     is_new, \"column\", who, \"by\", description, origin, activity, links, position) \
@@ -254,6 +263,8 @@ pub struct BacklogItem {
     // Quem concluiu o card (usuario ou automatico) e quantas devoluções da validação automática ele já teve.
     #[serde(default)]
     pub closed_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed_at: Option<i64>,
     #[serde(default)]
     pub auto_attempts: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -441,7 +452,11 @@ impl Db {
         ensure_project(&tx, project_id)?;
         let changed = tx.execute(
             "UPDATE backlog_items SET \"column\" = ?3, \
-                closed_by = CASE WHEN ?3 = ?4 THEN ?5 ELSE NULL END \
+                closed_by = CASE WHEN ?3 = ?4 THEN ?5 ELSE NULL END, \
+                closed_at = CASE \
+                    WHEN ?3 = ?4 THEN COALESCE(CASE WHEN \"column\" = ?4 THEN closed_at ELSE NULL END, CAST(unixepoch('subsec') * 1000 AS INTEGER)) \
+                    ELSE NULL \
+                END \
              WHERE project_id = ?1 AND id = ?2",
             params![project_id, id, column, DONE_COLUMN, CLOSED_BY_USER],
         )?;
@@ -659,7 +674,12 @@ impl Db {
         let tx = conn.transaction()?;
         ensure_project(&tx, project_id)?;
         let changed = tx.execute(
-            "UPDATE backlog_items SET \"column\" = ?3, closed_by = ?4 WHERE project_id = ?1 AND id = ?2",
+            "UPDATE backlog_items SET \"column\" = ?3, closed_by = ?4, \
+                closed_at = CASE \
+                    WHEN \"column\" = ?3 AND closed_at IS NOT NULL THEN closed_at \
+                    ELSE CAST(unixepoch('subsec') * 1000 AS INTEGER) \
+                END \
+             WHERE project_id = ?1 AND id = ?2",
             params![project_id, id, DONE_COLUMN, closed_by],
         )?;
         if changed == 0 {
@@ -676,7 +696,7 @@ impl Db {
         let tx = conn.transaction()?;
         ensure_project(&tx, project_id)?;
         let changed = tx.execute(
-            "UPDATE backlog_items SET \"column\" = ?3, closed_by = NULL, auto_attempts = 0, \
+            "UPDATE backlog_items SET \"column\" = ?3, closed_by = NULL, closed_at = NULL, auto_attempts = 0, \
                 cycle_started_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) \
              WHERE project_id = ?1 AND id = ?2",
             params![project_id, id, IN_PROGRESS_COLUMN],
@@ -1613,6 +1633,7 @@ fn fresh_card(id: &str, draft: CardDraft<'_>) -> BacklogItem {
         branch: None,
         worktree_path: None,
         closed_by: None,
+        closed_at: None,
         auto_attempts: 0,
         sprint_id: None,
         last_activity_at: None,
@@ -2340,6 +2361,7 @@ fn upsert_item(conn: &Connection, project_id: i64, item: &BacklogItem) -> Result
                 .as_deref()
                 .map(str::trim)
                 .filter(|value| !value.is_empty()),
+            item.closed_at,
         ],
     )?;
     Ok(())
@@ -2432,7 +2454,7 @@ fn enrich_item_metrics(
     .max();
 }
 
-fn parse_activity_timestamp_ms(raw: &str) -> Option<i64> {
+pub(super) fn parse_activity_timestamp_ms(raw: &str) -> Option<i64> {
     let naive = NaiveDateTime::parse_from_str(raw.trim(), ACTIVITY_TIME_FORMAT).ok()?;
     naive
         .and_local_timezone(Local)
@@ -2482,6 +2504,7 @@ fn broken_item_from_row(row: &Row<'_>, error: DbError) -> rusqlite::Result<Backl
         branch: row.get("branch")?,
         worktree_path: row.get("worktree_path")?,
         closed_by: row.get("closed_by")?,
+        closed_at: row.get("closed_at").ok().flatten(),
         auto_attempts: row.get("auto_attempts")?,
         sprint_id: row.get("sprint_id").ok().flatten(),
         last_activity_at: row.get("cycle_started_at").ok().flatten(),
@@ -2547,6 +2570,7 @@ fn item_from_row(row: &Row<'_>) -> Result<BacklogItem, DbError> {
         branch: row.get("branch")?,
         worktree_path: row.get("worktree_path")?,
         closed_by: row.get("closed_by")?,
+        closed_at: row.get("closed_at")?,
         auto_attempts: row.get("auto_attempts")?,
         sprint_id: row.get("sprint_id")?,
         last_activity_at: row.get("cycle_started_at")?,

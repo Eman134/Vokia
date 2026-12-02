@@ -1844,6 +1844,7 @@ mod tests {
             branch: None,
             worktree_path: None,
             closed_by: None,
+            closed_at: None,
             auto_attempts: 0,
             sprint_id: None,
             last_activity_at: None,
