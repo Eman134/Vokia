@@ -98,13 +98,29 @@ pub async fn open_acp_session(
     };
 
     let relay_endpoint = relay_guard.as_ref().map(RelaySessionGuard::endpoint);
-    let spec = flavor.build_spawn_spec(
+    let mut spec = flavor.build_spawn_spec(
         program,
         user_args,
         access,
         relay_endpoint.as_ref(),
         &temp_dir,
     )?;
+    if let (Some(endpoint), Some(cli_path)) = (
+        relay_endpoint.as_ref(),
+        crate::orchestrator::adapters::resolve_vokia_cli_path(),
+    ) {
+        spec.command.env("VOKIA_URL", &endpoint.vokia_url);
+        spec.command.env("VOKIA_TOKEN", &endpoint.token);
+        spec.command.env("VOKIA_CLI", &cli_path);
+        if let Some(bin_dir) = cli_path.parent() {
+            let existing = std::env::var_os("PATH").unwrap_or_default();
+            let mut paths = vec![bin_dir.to_path_buf()];
+            paths.extend(std::env::split_paths(&existing));
+            if let Ok(joined) = std::env::join_paths(paths) {
+                spec.command.env("PATH", joined);
+            }
+        }
+    }
 
     let transport = AcpTransport::spawn(spec, pid_sink)?;
 
