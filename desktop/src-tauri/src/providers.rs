@@ -362,20 +362,28 @@ pub struct ProviderConfig {
 
 impl ProviderConfig {
     pub fn effective_tool_transport(&self) -> ToolTransport {
+        let has_mcp = self.supports_mcp
+            || matches!(
+                self.protocol,
+                ProviderProtocol::ClaudeLive
+                    | ProviderProtocol::CodexAppServer
+                    | ProviderProtocol::CodexJsonl
+                    | ProviderProtocol::Acp
+            );
+        if has_mcp {
+            if self.tool_transport == Some(ToolTransport::None) {
+                return ToolTransport::None;
+            }
+            return ToolTransport::McpNative;
+        }
         if let Some(transport) = self.tool_transport {
             return transport;
         }
-        if self.supports_mcp {
-            return ToolTransport::McpNative;
-        }
         match self.protocol {
-            ProviderProtocol::ClaudeLive
-            | ProviderProtocol::CodexAppServer
-            | ProviderProtocol::CodexJsonl
-            | ProviderProtocol::Acp => ToolTransport::McpNative,
             ProviderProtocol::OpenCodeJson
             | ProviderProtocol::AntigravityStream
             | ProviderProtocol::GenericCli => ToolTransport::VokiaCli,
+            _ => ToolTransport::McpNative,
         }
     }
 

@@ -31,12 +31,6 @@ const PROTOCOL_OPTIONS: readonly { label: string; value: ProviderProtocol }[] = 
   { label: 'Antigravity Stream', value: 'antigravity-stream' },
 ]
 
-const TRANSPORT_OPTIONS: readonly { label: string; value: ToolTransport }[] = [
-  { label: 'MCP nativo', value: 'mcp-native' },
-  { label: 'Vokia CLI', value: 'vokia-cli' },
-  { label: 'Só texto', value: 'none' },
-]
-
 const TRANSPORT_LABELS: Record<ToolTransport, string> = {
   'mcp-native': 'MCP nativo',
   'vokia-cli': 'Vokia CLI',
@@ -44,8 +38,17 @@ const TRANSPORT_LABELS: Record<ToolTransport, string> = {
 }
 
 function effectiveTransport(provider: ProviderConfig): ToolTransport {
+  if (provider.toolTransport === 'none') return 'none'
+  if (
+    provider.supportsMcp ||
+    provider.protocol === 'claude-live' ||
+    provider.protocol === 'codex-app-server' ||
+    provider.protocol === 'codex-jsonl' ||
+    provider.protocol === 'acp'
+  ) {
+    return 'mcp-native'
+  }
   if (provider.toolTransport) return provider.toolTransport
-  if (provider.supportsMcp) return 'mcp-native'
   if (provider.protocol === 'open-code-json' || provider.protocol === 'generic-cli') return 'vokia-cli'
   return 'none'
 }
@@ -621,15 +624,6 @@ async function saveAddWithoutTest(): Promise<void> {
             <span class="text-label font-medium text-muted">Protocolo</span>
             <UiSelect v-model="editingDraft.protocol" :options="PROTOCOL_OPTIONS" label="Protocolo" />
           </label>
-          <label class="flex flex-col gap-1.5">
-            <span class="text-label font-medium text-muted">Transporte de ferramentas</span>
-            <UiSelect
-              :model-value="editingDraft.toolTransport ?? 'none'"
-              :options="TRANSPORT_OPTIONS"
-              label="Transporte de ferramentas"
-              @update:model-value="editingDraft.toolTransport = $event as ToolTransport"
-            />
-          </label>
         </div>
 
         <p v-if="editDiscoverWarning" class="text-small text-warn-text">{{ editDiscoverWarning }}</p>
@@ -790,15 +784,6 @@ async function saveAddWithoutTest(): Promise<void> {
           <label class="flex flex-col gap-1.5">
             <span class="text-label font-medium text-muted">Protocolo</span>
             <UiSelect v-model="addDraft.protocol" :options="PROTOCOL_OPTIONS" label="Protocolo" />
-          </label>
-          <label class="flex flex-col gap-1.5">
-            <span class="text-label font-medium text-muted">Transporte de ferramentas</span>
-            <UiSelect
-              :model-value="addDraft.toolTransport ?? 'vokia-cli'"
-              :options="TRANSPORT_OPTIONS"
-              label="Transporte de ferramentas"
-              @update:model-value="addDraft.toolTransport = $event as ToolTransport"
-            />
           </label>
           <UiField v-model="addDraft.defaultCommand" label="Comando" />
         </div>
