@@ -1,9 +1,13 @@
 import { watch } from 'vue'
 import { defineStore } from 'pinia'
+import { invoke } from '@tauri-apps/api/core'
+import { useNavigation } from '../../shell/useNavigation'
+import { listProviders } from '../providers/providersApi'
 import { DEFAULT_RECIPIENT } from '../team/agents'
 import { errorSummary } from '../team/errorSummary'
 import { useFeed } from '../team/useFeed'
 import { useRequests } from '../team/useRequests'
+import { useRoster } from '../team/useRoster'
 import { useProjects } from '../projects/useProjects'
 import type { BalloonAction, BalloonItem } from './balloonTypes'
 import { useBalloons } from './useBalloons'
@@ -11,6 +15,31 @@ import { buildWorktreeFixPrompt, FIX_LABEL, FIX_SENT_TEXT, worktreeConflictName 
 
 const DISMISS_LABEL = 'Dispensar'
 const ERROR_ID = (index: number) => `error:${index}`
+const LIMIT_ERROR_TEXT = 'Limite esgotado'
+
+function isInvalidModelError(message: string): boolean {
+  const lower = message.toLowerCase()
+  return lower.includes('invalid model selection') || lower.includes('is not recognized as a known model')
+}
+
+function extractInvalidModelName(message: string): string | null {
+  const quoted = /--model\s+"([^"]+)"/i.exec(message)?.[1]
+  if (quoted) return quoted
+  return /model\s+([^\s]+)\s+is not recognized/i.exec(message)?.[1] ?? null
+}
+
+function extractTargetAgent(message: string): string | undefined {
+  return /\[agent:([^\]]+)\]/i.exec(message)?.[1]?.trim() || undefined
+}
+
+function extractAvailableModelsFromError(message: string): string[] {
+  const marker = 'Available models:'
+  const idx = message.indexOf(marker)
+  if (idx === -1) return []
+  const raw = message.slice(idx + marker.length).trim()
+  const matches = raw.match(/[A-Z][A-Za-z0-9.\s]+?\([^)]+\)/g)
+  return matches ? matches.map((m) => m.trim()) : []
+}
 
 function buildErrorBalloon(index: number, message: string, fix: BalloonAction | undefined): BalloonItem {
   const { title, detail } = errorSummary(message)
@@ -25,18 +54,16 @@ function buildErrorBalloon(index: number, message: string, fix: BalloonAction | 
   }
 }
 
-const LIMIT_ERROR_TEXT = 'Limite esgotado'
-
-// Erro sai do feed e vira balão que só fecha ao dispensar: o tipo 'error' não tem timer de sumir.
 export const useErrorNotices = defineStore('errorNotices', () => {
   const feed = useFeed()
   const balloons = useBalloons()
   const requests = useRequests()
   const projects = useProjects()
+  const navigation = useNavigation()
+  const roster = useRoster()
   const announced = new WeakSet<object>()
   let count = 0
 
-  // Conflito de nome de worktree: o pedido vai para a líder com o erro, para ela investigar e resolver.
   function fixFor(message: string): BalloonAction | undefined {
     const name = worktreeConflictName(message)
     if (name === undefined) return undefined
@@ -51,6 +78,68 @@ export const useErrorNotices = defineStore('errorNotices', () => {
     }
   }
 
+  async function enqueueInvalidModelDecision(index: number, message: string): Promise<void> {
+    const targetAgent = extractTargetAgent(message) ?? roster.agents[0]?.id ?? DEFAULT_RECIPIENT
+    const agentLabel = roster.nameOf(targetAgent)
+    const badModel = extractInvalidModelName(message)
+
+    let nextCli = 'antigravity'
+    let nextModel = extractAvailableModelsFromError(message)[0] ?? ''
+    try {
+      const providers = await listProviders()
+      for (const provider of providers) {
+        if (!provider.installed || provider.models.length === 0) continue
+        const candidate = provider.models.find((m) => m !== badModel)
+        if (candidate) {
+          nextCli = provider.id
+          nextModel = candidate
+          break
+        }
+      }
+    } catch {
+      // Usa fallback da lista presente na mensagem do provedor.
+    }
+
+    const actions: BalloonAction[] = []
+    if (nextModel) {
+      actions.push({
+        id: 'apply-valid-model',
+        label: `Corrigir para ${nextModel}`,
+        primary: true,
+        run: async () => {
+          await invoke('set_temporary_override', {
+            agent: targetAgent,
+            cli: nextCli,
+            model: nextModel,
+          })
+          navigation.goTo('agentes')
+          return `Modelo atualizado para ${nextModel}`
+        },
+      })
+    }
+    actions.push({
+      id: 'open-agents',
+      label: 'Abrir Agentes',
+      primary: !nextModel,
+      run: () => {
+        navigation.goTo('agentes')
+      },
+    })
+    actions.push({ id: 'dismiss', label: DISMISS_LABEL })
+
+    balloons.enqueue({
+      id: ERROR_ID(index),
+      kind: 'error',
+      source: 'conversa',
+      mascot: 'precisa-de-voce',
+      title: `Modelo inválido · ${agentLabel}`,
+      text: badModel
+        ? `O modelo "${badModel}" não é reconhecido pelo provedor.${nextModel ? ` Próximo modelo válido: ${nextModel}.` : ''}`
+        : 'O modelo configurado é inválido para este provedor.',
+      actions,
+    })
+  }
+
   watch(
     () => feed.feed.length,
     () => {
@@ -59,6 +148,10 @@ export const useErrorNotices = defineStore('errorNotices', () => {
         announced.add(entry)
         if (entry.message === LIMIT_ERROR_TEXT) continue
         count += 1
+        if (isInvalidModelError(entry.message)) {
+          void enqueueInvalidModelDecision(count, entry.message)
+          continue
+        }
         balloons.enqueue(buildErrorBalloon(count, entry.message, fixFor(entry.message)))
       }
     },
