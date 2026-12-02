@@ -698,3 +698,32 @@ fn settings_persiste_e_valida_continuation_enabled_e_max_count_e_expoe_no_dispat
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn lider_com_criterios_pendentes_dispara_finish_check_mesmo_com_evidencia_previa() {
+    let mut engine = PlanContinuation::default();
+    let decision = engine.consider(&TurnEndInput {
+        reply_text: "Critérios c1 e c2 marcados no plano.".to_string(),
+        executed_action_tool: false,
+        has_verification_evidence: true,
+        is_leader: true,
+        has_pending_plan_criteria: true,
+        pending_verification_items: vec![
+            "c3: Coluna Done agrupada".to_string(),
+            "c4: Testes e QA".to_string(),
+        ],
+        ..Default::default()
+    });
+
+    match decision {
+        ContinuationDecision::Continue {
+            trigger, prompt, ..
+        } => {
+            assert_eq!(trigger, ContinuationTrigger::FinishCheck);
+            assert!(prompt.contains("você é o líder"));
+            assert!(prompt.contains("c3: Coluna Done agrupada"));
+            assert!(prompt.contains("c4: Testes e QA"));
+        }
+        other => panic!("esperava Continue(FinishCheck), recebeu {other:?}"),
+    }
+}

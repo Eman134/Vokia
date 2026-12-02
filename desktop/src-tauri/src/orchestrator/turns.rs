@@ -296,6 +296,8 @@ pub(super) async fn run_turns(
                             || has_pending_queued_job(state, key),
                         pending_verification_items: Vec::new(),
                         has_verification_evidence: chain_verified,
+                        is_leader: false,
+                        has_pending_plan_criteria: false,
                         compaction_failed: failure_kind == TurnFailureKind::Compaction,
                         provider_exited_abruptly: failure_kind == TurnFailureKind::ProviderExit,
                         work_steps_blocks: load_recent_work_steps_for(
@@ -863,6 +865,8 @@ pub(super) async fn run_turns(
                     || has_pending_queued_job(state, key),
                 pending_verification_items: load_pending_verification_items(exchange),
                 has_verification_evidence: chain_verified,
+                is_leader: is_turn_leader(exchange, &turn.speaker),
+                has_pending_plan_criteria: has_open_plan_criteria(exchange),
                 compaction_failed: false,
                 provider_exited_abruptly: false,
                 work_steps_blocks: Vec::new(),
@@ -2002,6 +2006,26 @@ fn has_pending_queued_job(state: &AppState, key: &SessionKey) -> bool {
         .flow
         .lock()
         .is_ok_and(|flow| flow.pending.get(key).is_some_and(|queue| !queue.is_empty()))
+}
+
+fn is_turn_leader(exchange: &Exchange<'_>, speaker: &Agent) -> bool {
+    let Some(snapshot) = exchange.orchestration else {
+        return false;
+    };
+    snapshot.settings.leader_agent == speaker.as_str()
+        || snapshot
+            .teams
+            .iter()
+            .any(|team| team.leader_agent.as_deref() == Some(speaker.as_str()))
+}
+
+fn has_open_plan_criteria(exchange: &Exchange<'_>) -> bool {
+    if let (Some(item_id), Some(db)) = (exchange.item_id, exchange.app.state::<DbState>().db()) {
+        if let Ok(criteria) = db.plan_criteria(exchange.key.project_id, item_id) {
+            return criteria.iter().any(|c| !c.done);
+        }
+    }
+    false
 }
 
 fn load_pending_verification_items(exchange: &Exchange<'_>) -> Vec<String> {

@@ -107,6 +107,8 @@ pub struct TurnEndInput {
     pub cancelled: bool,
     pub pending_verification_items: Vec<String>,
     pub has_verification_evidence: bool,
+    pub is_leader: bool,
+    pub has_pending_plan_criteria: bool,
     pub compaction_failed: bool,
     pub provider_exited_abruptly: bool,
     pub work_steps_blocks: Vec<String>,
@@ -322,10 +324,12 @@ impl PlanContinuation {
             };
         }
 
-        // Gatilho 3: `finish_check` — critérios de aceite / verificação pendentes sem evidência.
-        if input.executed_action_tool
-            && !input.pending_verification_items.is_empty()
-            && !input.has_verification_evidence
+        // Gatilho 3: `finish_check` — critérios de aceite / verificação pendentes sem evidência,
+        // ou líder encerrando turno com critérios do plano ainda pendentes.
+        let leader_with_open_criteria = input.is_leader && input.has_pending_plan_criteria;
+        let unverified_turn = input.executed_action_tool && !input.has_verification_evidence;
+        if !input.pending_verification_items.is_empty()
+            && (leader_with_open_criteria || unverified_turn)
         {
             // Nunca interrompe quando o agente fez uma pergunta real esperando o usuário.
             if !is_waiting_for_human(&input.reply_text) {
@@ -343,7 +347,11 @@ impl PlanContinuation {
                 }
                 self.total_count += 1;
                 self.finish_check_count += 1;
-                let prompt = build_finish_check_prompt(&input.pending_verification_items);
+                let prompt = if leader_with_open_criteria {
+                    build_leader_criteria_prompt(&input.pending_verification_items)
+                } else {
+                    build_finish_check_prompt(&input.pending_verification_items)
+                };
                 let marker = format_continuation_marker(
                     self.total_count,
                     self.config.max_count,
@@ -701,6 +709,25 @@ fn build_finish_check_prompt(pending_items: &[String]) -> String {
     }
     lines.push(
         "Execute a verificação necessária (ex.: testes, build ou checagem dos critérios acima) e reporte a evidência concreta antes de finalizar."
+            .to_string(),
+    );
+    lines.join("\n")
+}
+
+fn build_leader_criteria_prompt(pending_items: &[String]) -> String {
+    let mut lines = Vec::with_capacity(pending_items.len() + 3);
+    lines.push(
+        "Continuação automática: você é o líder e ainda há critérios do plano pendentes antes de concluir a task:"
+            .to_string(),
+    );
+    for item in pending_items.iter().take(12) {
+        let trimmed = item.trim();
+        if !trimmed.is_empty() {
+            lines.push(format!("- {trimmed}"));
+        }
+    }
+    lines.push(
+        "Consulte o plano/card e a orquestração (get_orchestration) para verificar a próxima etapa e quem é responsável (inclusive integração/merge de branches de lotes concluídos), delegue ou execute diretamente sem abrir request_decision para o usuário (a menos que haja ambiguidade real de requisito) e só finalize após concluir e verificar todos os critérios."
             .to_string(),
     );
     lines.join("\n")
