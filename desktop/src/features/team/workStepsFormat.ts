@@ -1,5 +1,6 @@
 import type { ToolActivity, ToolStatus, TurnActivity } from './events'
 import type { HistoryWorkStepEntry } from './teamApi'
+import { parseMcpToolName } from './activitySummary'
 
 const WORK_STEPS_OPEN = '[work steps]'
 const WORK_STEPS_CLOSE = '[end work steps]'
@@ -253,27 +254,6 @@ const VOKIA_MCP_LABELS: Readonly<Record<string, McpStepLabel>> = {
   web_search: { icon: 'web', ok: 'Buscou na web', failed: 'Falha na busca web' },
   memory_graph_query: { icon: 'search', ok: 'Consultou memória', failed: 'Falha ao consultar memória' },
   memory_graph_save: { icon: 'edit', ok: 'Salvou na memória', failed: 'Falha ao salvar na memória' },
-}
-
-function parseMcpToolName(rawName: string): { server?: string; fn: string } {
-  if (rawName.startsWith('mcp__')) {
-    const parts = rawName.slice(5).split('__')
-    const server = parts[0] || undefined
-    const fn = parts.slice(1).join('__') || rawName
-    return { server, fn }
-  }
-  if (rawName.startsWith('mcp_')) {
-    const rest = rawName.slice(4)
-    const idx = rest.indexOf('_')
-    if (idx > 0 && idx < rest.length - 1) {
-      return { server: rest.slice(0, idx), fn: rest.slice(idx + 1) }
-    }
-  }
-  const slashIdx = rawName.indexOf('/')
-  if (slashIdx > 0 && slashIdx < rawName.length - 1) {
-    return { server: rawName.slice(0, slashIdx), fn: rawName.slice(slashIdx + 1) }
-  }
-  return { fn: rawName }
 }
 
 function formatMcpStep(rawName: string, extraDetail: string | undefined, failed: boolean): FormattedWorkStep {

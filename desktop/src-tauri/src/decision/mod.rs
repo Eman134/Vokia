@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::fs;
-use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 
 use serde::{Deserialize, Serialize};
@@ -27,14 +26,6 @@ pub struct DecisionScore {
     pub suggestions: Vec<String>,
     pub model_name: String,
     pub samples_learned: u64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DecisionChoice {
-    pub selected: String,
-    pub confidence: f32,
-    pub scores: Vec<(String, f32)>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

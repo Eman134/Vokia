@@ -1,5 +1,3 @@
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
-
 use tauri::{AppHandle, Manager};
 
 use crate::agents::{replica_of, Agent, AgentError, AgentRegistry};
@@ -90,8 +88,6 @@ pub(super) fn end_run(app: &AppHandle, id: Option<i64>) -> Result<(), FlowError>
     }
 }
 
-const AUTO_RESUME_BUFFER_SECS: u64 = 2;
-
 pub(super) fn auto_pause_on_limit(app: &AppHandle) -> bool {
     let state = app.state::<DbState>();
     let Some(db) = state.db() else {
@@ -149,33 +145,6 @@ pub(super) fn interrupt_paused_run(
 ) -> Result<(), FlowError> {
     interrupt_in_db(app, id)?;
     emit_state(app, key.project_id, key.agent.clone(), AgentState::Idle, item_id)
-}
-
-fn schedule_auto_resume(app: AppHandle, project_id: i64, run_id: i64, resets_at: u64) {
-    let now_secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-    let wait_secs = resets_at
-        .saturating_sub(now_secs)
-        .saturating_add(AUTO_RESUME_BUFFER_SECS);
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_secs(wait_secs)).await;
-        if !auto_pause_on_limit(&app) {
-            return;
-        }
-        let still_interrupted = app
-            .state::<DbState>()
-            .db()
-            .and_then(|db| db.interrupted_runs().ok())
-            .is_some_and(|runs| {
-                runs.iter()
-                    .any(|run| run.id == run_id && run.project_id == project_id)
-            });
-        if !still_interrupted {
-            return;
-        }
-        let _ = resume_run(&app, &app.state::<AppState>(), run_id).await;
-    });
 }
 
 fn base_agent_obj(agent: &Agent) -> Agent {

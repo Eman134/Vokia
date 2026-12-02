@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { DEFAULT_JITTER, sketchEllipse } from '../../ui/sketch/sketchPath'
-import VokiaDecisionMascot from './bar/VokiaDecisionMascot.vue'
+import VokiaDecisionRing from './bar/VokiaDecisionRing.vue'
 import { usePromptDecision } from './usePromptDecision'
 
 const { t } = useI18n()
@@ -13,30 +12,12 @@ const props = defineProps<{
 
 const { thinking, result } = usePromptDecision(() => props.text)
 
-const RING_BOX = 32
-const RING_CENTER = RING_BOX / 2
-const RING_RADIUS = 13
-const RING_STROKE = 2.5
-const RING_OFFSET = RING_CENTER - RING_RADIUS
-const RING_SEED = 5
-const RING_PATH = sketchEllipse(RING_RADIUS * 2, RING_RADIUS * 2, RING_SEED, DEFAULT_JITTER)
-const PATH_LENGTH = 100
 const SEGMENT_COUNT = 4
-const SEGMENT_ARC = 20
-const SEGMENT_GAP = 5
-const SEGMENT_STEP = SEGMENT_ARC + SEGMENT_GAP
-const SEGMENT_TRACK_DASH = `${SEGMENT_ARC} ${SEGMENT_GAP}`
-const SEGMENT_SINGLE_DASH = `${SEGMENT_ARC} ${PATH_LENGTH - SEGMENT_ARC}`
-const SEGMENT_OFFSETS = Array.from({ length: SEGMENT_COUNT }, (_, i) => -i * SEGMENT_STEP)
 
 const clampedScore = computed(() => {
   if (!result.value) return 0
   return Math.max(0, Math.min(SEGMENT_COUNT, Math.round(result.value.score)))
 })
-
-const activeSegmentStrokeClass = computed(() =>
-  clampedScore.value > 0 ? 'stroke-ok' : 'stroke-line',
-)
 
 const ringTitle = computed(() => {
   if (!result.value) return 'Vokia Decision'
@@ -55,39 +36,7 @@ const ringTitle = computed(() => {
       :title="ringTitle"
       data-testid="conversation-decision-ring"
     >
-      <svg
-        class="size-full shrink-0"
-        :class="{ 'animate-pulse': thinking }"
-        :viewBox="`0 0 ${RING_BOX} ${RING_BOX}`"
-        fill="none"
-        :stroke-width="RING_STROKE"
-        aria-hidden="true"
-      >
-        <g :transform="`translate(${RING_OFFSET} ${RING_OFFSET})`">
-          <path
-            :d="RING_PATH"
-            class="stroke-line"
-            :pathLength="PATH_LENGTH"
-            stroke-linecap="round"
-            :stroke-dasharray="SEGMENT_TRACK_DASH"
-          />
-          <path
-            v-for="(offset, index) in SEGMENT_OFFSETS"
-            v-show="result && index < clampedScore"
-            :key="index"
-            :d="RING_PATH"
-            :class="activeSegmentStrokeClass"
-            class="transition-colors duration-200"
-            :pathLength="PATH_LENGTH"
-            stroke-linecap="round"
-            :stroke-dasharray="SEGMENT_SINGLE_DASH"
-            :stroke-dashoffset="offset"
-          />
-        </g>
-      </svg>
-      <span class="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <VokiaDecisionMascot :score="clampedScore" :thinking="thinking" :size="18" />
-      </span>
+      <VokiaDecisionRing :score="clampedScore" :has-score="Boolean(result)" :thinking="thinking" />
     </span>
     <div
       v-if="thinking"

@@ -1,6 +1,3 @@
-use std::fs;
-use std::path::{Path, PathBuf};
-
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
@@ -14,33 +11,7 @@ pub const TITLE_MAX_CHARS: usize = 200;
 pub const SUMMARY_MAX_CHARS: usize = 500;
 pub const BODY_MAX_CHARS: usize = 100_000;
 pub const FILE_PATH_MAX_CHARS: usize = 1000;
-pub const ARTIFACTS_DIR: &str = "artifacts";
 pub const KIND_FILE: &str = "arquivo";
-
-/// Grava uma cópia física do artefato em `data_dir/artifacts/<project_id>/<id>.<ext>`
-/// para permitir edição direta por agentes (ex: artefatos HTML ou Markdown).
-pub fn sync_artifact_file(
-    data_dir: &Path,
-    project_id: i64,
-    id: &str,
-    kind: &str,
-    body: &str,
-) -> std::io::Result<PathBuf> {
-    let dir = data_dir.join(ARTIFACTS_DIR).join(project_id.to_string());
-    fs::create_dir_all(&dir)?;
-    let trimmed = body.trim_start().to_ascii_lowercase();
-    let ext = if kind.eq_ignore_ascii_case("html")
-        || trimmed.starts_with("<!doctype html")
-        || trimmed.starts_with("<html")
-    {
-        "html"
-    } else {
-        "md"
-    };
-    let path = dir.join(format!("{id}.{ext}"));
-    fs::write(&path, body)?;
-    Ok(path)
-}
 
 const FENCE: &str = "```";
 const CHECK_OPEN: &str = "- [ ]";

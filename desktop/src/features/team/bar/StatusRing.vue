@@ -13,7 +13,7 @@ import { usePanelTab } from '../../panel/usePanelTab'
 import { useBacklog } from '../../backlog/useBacklog'
 import { MAX_PERCENT } from '../../usage/usagePlans'
 import { DEFAULT_JITTER, sketchEllipse } from '../../../ui/sketch/sketchPath'
-import VokiaDecisionMascot from './VokiaDecisionMascot.vue'
+import VokiaDecisionRing from './VokiaDecisionRing.vue'
 
 const MAX_PARALLEL_AVATARS = 4
 
@@ -43,14 +43,7 @@ const FULL_RING_DASH = `${PATH_LENGTH} 0`
 const DRAWING_RING_DASH = `${PATH_LENGTH} ${PATH_LENGTH}`
 const SPINNING_RING_DASH = `${SPINNING_ARC} ${PATH_LENGTH - SPINNING_ARC}`
 
-// 4 segmentos iguais ao redor do círculo (20 de traço + 5 de espaço = 25 por quadrante).
 const SEGMENT_COUNT = 4
-const SEGMENT_ARC = 20
-const SEGMENT_GAP = 5
-const SEGMENT_STEP = SEGMENT_ARC + SEGMENT_GAP
-const SEGMENT_TRACK_DASH = `${SEGMENT_ARC} ${SEGMENT_GAP}`
-const SEGMENT_SINGLE_DASH = `${SEGMENT_ARC} ${PATH_LENGTH - SEGMENT_ARC}`
-const SEGMENT_OFFSETS = Array.from({ length: SEGMENT_COUNT }, (_, i) => -i * SEGMENT_STEP)
 
 const feed = useFeed()
 const flow = useFlow()
@@ -66,9 +59,6 @@ const clampedScore = computed(() => {
   if (props.decisionScore == null) return 0
   return Math.max(0, Math.min(SEGMENT_COUNT, Math.round(props.decisionScore)))
 })
-const activeSegmentStrokeClass = computed(() =>
-  clampedScore.value > 0 ? 'stroke-ok' : 'stroke-line',
-)
 
 const ringDashArray = computed(() => {
   if (flow.active) return `${flow.progress * PATH_LENGTH} ${PATH_LENGTH}`
@@ -173,39 +163,22 @@ function dotClass(agent: Agent): string {
       class="relative inline-flex size-7.5 shrink-0 items-center justify-center"
       data-testid="status-ring-circle"
     >
+      <VokiaDecisionRing
+        v-if="showDecisionRing"
+        :score="clampedScore"
+        :has-score="decisionScore != null"
+        :thinking="decisionThinking"
+      />
       <svg
+        v-else
         class="size-full shrink-0"
-        :class="{
-          'animate-spin': !flow.active && statusStore.status === 'working',
-          'animate-pulse': showDecisionRing && decisionThinking,
-        }"
+        :class="{ 'animate-spin': !flow.active && statusStore.status === 'working' }"
         :viewBox="`0 0 ${RING_BOX} ${RING_BOX}`"
         fill="none"
         :stroke-width="RING_STROKE"
         aria-hidden="true"
       >
-        <g v-if="showDecisionRing" :transform="`translate(${RING_OFFSET} ${RING_OFFSET})`">
-          <path
-            :d="RING_PATH"
-            class="stroke-line"
-            :pathLength="PATH_LENGTH"
-            stroke-linecap="round"
-            :stroke-dasharray="SEGMENT_TRACK_DASH"
-          />
-          <path
-            v-for="(offset, index) in SEGMENT_OFFSETS"
-            v-show="decisionScore != null && index < clampedScore"
-            :key="index"
-            :d="RING_PATH"
-            :class="activeSegmentStrokeClass"
-            class="transition-colors duration-200"
-            :pathLength="PATH_LENGTH"
-            stroke-linecap="round"
-            :stroke-dasharray="SEGMENT_SINGLE_DASH"
-            :stroke-dashoffset="offset"
-          />
-        </g>
-        <g v-else :transform="`translate(${RING_OFFSET} ${RING_OFFSET})`">
+        <g :transform="`translate(${RING_OFFSET} ${RING_OFFSET})`">
           <path :d="RING_PATH" class="stroke-line" />
           <path
             :d="RING_PATH"
@@ -216,14 +189,6 @@ function dotClass(agent: Agent): string {
           />
         </g>
       </svg>
-      <span
-        v-if="showDecisionRing"
-        class="pointer-events-none absolute inset-0 flex items-center justify-center"
-        data-testid="vokia-decision-mascot"
-        :data-score="clampedScore"
-      >
-        <VokiaDecisionMascot :score="clampedScore" :thinking="decisionThinking" :size="18" />
-      </span>
     </span>
     <span v-else data-testid="agent-dash" class="flex shrink-0 items-center">
       <span

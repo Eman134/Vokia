@@ -506,7 +506,7 @@ function vokiaCliRow(
   }
 }
 
-function parseMcpToolName(rawName: string): { server?: string; fn: string } {
+export function parseMcpToolName(rawName: string): { server?: string; fn: string } {
   if (rawName.startsWith('mcp__')) {
     const rest = rawName.slice(5)
     const sep = rest.indexOf('__')
@@ -522,6 +522,10 @@ function parseMcpToolName(rawName: string): { server?: string; fn: string } {
       return { server: rest.slice(0, sep), fn: rest.slice(sep + 1) }
     }
     return { server: 'mcp', fn: rest }
+  }
+  const slashIdx = rawName.indexOf('/')
+  if (slashIdx > 0 && slashIdx < rawName.length - 1) {
+    return { server: rawName.slice(0, slashIdx), fn: rawName.slice(slashIdx + 1) }
   }
   return { fn: rawName }
 }

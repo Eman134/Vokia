@@ -156,13 +156,6 @@ impl FlowError {
         }
     }
 
-    pub fn invalid_model(&self) -> Option<String> {
-        match self {
-            FlowError::Claude(error) => error.invalid_model_message(),
-            _ => None,
-        }
-    }
-
     pub fn auth_or_billing(&self) -> Option<(Option<&str>, String)> {
         match self {
             FlowError::ProviderDisabled { provider, reason } => {

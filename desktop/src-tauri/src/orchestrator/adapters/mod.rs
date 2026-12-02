@@ -627,8 +627,17 @@ pub(crate) fn inject_vokia_cli_env(
     session: &McpSession,
     cli_path: &Path,
 ) {
-    command.env("VOKIA_URL", session.url());
-    command.env("VOKIA_TOKEN", session.token());
+    inject_vokia_cli_env_parts(command, session.url(), session.token(), cli_path);
+}
+
+pub(crate) fn inject_vokia_cli_env_parts(
+    command: &mut Command,
+    url: &str,
+    token: &str,
+    cli_path: &Path,
+) {
+    command.env("VOKIA_URL", url);
+    command.env("VOKIA_TOKEN", token);
     command.env("VOKIA_CLI", cli_path);
     if let Some(bin_dir) = cli_path.parent() {
         let existing = std::env::var_os("PATH").unwrap_or_default();
