@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { evaluatePromptQuality, type DecisionScore } from './decisionApi'
+import { usePromptDecision } from './usePromptDecision'
 
 const { t } = useI18n()
 
@@ -9,32 +8,7 @@ const props = defineProps<{
   text: string
 }>()
 
-const thinking = ref(false)
-const result = ref<DecisionScore | null>(null)
-let timer: ReturnType<typeof setTimeout> | null = null
-
-watch(
-  () => props.text,
-  (val) => {
-    if (timer) clearTimeout(timer)
-    const trimmed = val.trim()
-    if (trimmed.length < 4) {
-      result.value = null
-      thinking.value = false
-      return
-    }
-    thinking.value = true
-    timer = setTimeout(async () => {
-      try {
-        result.value = await evaluatePromptQuality(trimmed)
-      } catch {
-        result.value = null
-      } finally {
-        thinking.value = false
-      }
-    }, 320)
-  },
-)
+const { thinking, result } = usePromptDecision(() => props.text)
 </script>
 
 <template>

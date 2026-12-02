@@ -45,18 +45,31 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
     data-testid="decision-panel"
     class="pointer-events-auto absolute bottom-full mb-3 w-96 max-w-full rounded-md border border-line bg-surface p-3 shadow-paper"
   >
-    <div role="tablist" class="mb-2 flex gap-3">
+    <div class="mb-2 flex items-center justify-between gap-2">
+      <div role="tablist" class="flex gap-3">
+        <button
+          v-for="entry in tabs"
+          :key="entry.id"
+          type="button"
+          role="tab"
+          :aria-selected="panelTab.tab === entry.id"
+          class="cursor-pointer text-label font-semibold"
+          :class="[INK_FOCUS_CLASSES, panelTab.tab === entry.id ? 'text-ink' : 'text-muted hover:text-ink']"
+          @click="panelTab.tab = entry.id"
+        >
+          {{ entry.label }} <span data-testid="panel-tab-count">{{ entry.count }}</span>
+        </button>
+      </div>
       <button
-        v-for="entry in tabs"
-        :key="entry.id"
         type="button"
-        role="tab"
-        :aria-selected="panelTab.tab === entry.id"
-        class="cursor-pointer text-label font-semibold"
-        :class="[INK_FOCUS_CLASSES, panelTab.tab === entry.id ? 'text-ink' : 'text-muted hover:text-ink']"
-        @click="panelTab.tab = entry.id"
+        class="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+        :class="INK_FOCUS_CLASSES"
+        aria-label="Fechar"
+        title="Fechar (Esc)"
+        data-testid="decision-panel-close"
+        @click="decisions.setOpen(false)"
       >
-        {{ entry.label }} <span data-testid="panel-tab-count">{{ entry.count }}</span>
+        ×
       </button>
     </div>
     <DecisionPanel v-if="panelTab.tab === 'decisoes'" />

@@ -36,10 +36,13 @@ const props = defineProps<{
   railPage: RailPage | null
   pill: HTMLElement | null
   attachments: ReturnType<typeof useComposerAttachments>
+  ultraExpanded?: boolean
 }>()
 
 const emit = defineEmits<{
   'menu-open': [open: boolean]
+  submit: []
+  'open-modal': []
 }>()
 
 // O ícone não pode ocupar largura no espelho, senão o texto desalinha do campo: só aparece sobre o @,
@@ -103,7 +106,7 @@ const deliveryLabel = computed(() => {
 const caret = ref(0)
 const scrollLeft = ref(0)
 const menuLeft = ref(0)
-const inputRef = ref<HTMLInputElement | null>(null)
+const inputRef = ref<HTMLInputElement | HTMLTextAreaElement | null>(null)
 const wrapperRef = ref<HTMLElement | null>(null)
 const measureRef = ref<HTMLElement | null>(null)
 
@@ -259,13 +262,37 @@ function selectRecipient(agentId: Agent): void {
   insertAtCaret(target)
 }
 
+function autoResizeTextarea(): void {
+  const el = inputRef.value
+  if (!el || !(el instanceof HTMLTextAreaElement)) return
+  el.style.height = 'auto'
+  el.style.height = `${Math.min(el.scrollHeight, 176)}px`
+}
+
+watch([draft, () => props.ultraExpanded], () => {
+  void nextTick(autoResizeTextarea)
+})
+
+function onTextareaKeydown(event: KeyboardEvent): void {
+  onKeydown(event)
+  if (event.defaultPrevented) return
+  if (event.key === 'Enter' && !event.shiftKey && !menuOpen.value) {
+    event.preventDefault()
+    emit('submit')
+  }
+}
+
 defineExpose({ isFocused, selectRecipient })
 </script>
 
 <template>
   <div
     v-if="canAsk && !composerHidden"
-    class="flex h-8.5 min-w-28 flex-1 items-center rounded-full bg-surface-2 pl-1.5 focus-within:outline-2 focus-within:outline-solid focus-within:outline-accent"
+    :class="
+      ultraExpanded
+        ? 'flex w-full min-w-0 flex-wrap items-center gap-1.5 rounded-[20px] bg-surface-2 px-3.5 py-2.5 focus-within:ring-2 focus-within:ring-accent focus-within:outline-none'
+        : 'flex h-8.5 min-w-28 flex-1 items-center rounded-full bg-surface-2 pl-1.5 focus-within:outline-2 focus-within:outline-solid focus-within:outline-accent'
+    "
   >
     <UiButton
       variant="quiet"
@@ -320,6 +347,38 @@ defineExpose({ isFocused, selectRecipient })
       @remove="attachments.remove($event)"
     />
     <div
+      v-if="ultraExpanded"
+      ref="wrapperRef"
+      class="order-first basis-full relative w-full min-w-0"
+    >
+      <textarea
+        ref="inputRef"
+        v-model="draft"
+        rows="3"
+        role="combobox"
+        aria-autocomplete="list"
+        :aria-expanded="menuOpen"
+        :aria-controls="menuOpen && menuCount > 0 ? listboxId : undefined"
+        :aria-activedescendant="activeOptionId"
+        class="max-h-44 min-h-18 w-full resize-none bg-transparent py-0.5 text-label leading-relaxed text-ink caret-ink outline-none placeholder:text-muted selection:bg-accent/25 disabled:opacity-40"
+        :placeholder="placeholder"
+        :disabled="locked"
+        @keydown="onTextareaKeydown"
+        @keydown.backspace="onBackspace"
+        @input="syncCaret"
+        @click="syncCaret"
+        @keyup="syncCaret"
+        @select="syncCaret"
+        @scroll="syncCaret"
+        @blur="dismissMenu"
+        @paste="onPaste"
+      />
+      <span ref="measureRef" class="invisible pointer-events-none absolute whitespace-pre">{{
+        draft.slice(0, activeMatch?.start ?? 0)
+      }}</span>
+    </div>
+    <div
+      v-else
       ref="wrapperRef"
       class="relative h-full min-w-0 flex-1 overflow-hidden rounded-r-full"
     >
@@ -371,6 +430,19 @@ defineExpose({ isFocused, selectRecipient })
         @paste="onPaste"
       />
     </div>
+    <button
+      v-if="ultraExpanded"
+      type="button"
+      class="ml-auto inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink"
+      title="Abrir editor expandido"
+      aria-label="Abrir editor expandido"
+      data-testid="composer-expand-modal"
+      @click="emit('open-modal')"
+    >
+      <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M15 3h6v6 M9 21H3v-6 M21 3l-7 7 M3 21l7-7" />
+      </svg>
+    </button>
     <button
       v-if="showDeliveryToggle"
       type="button"

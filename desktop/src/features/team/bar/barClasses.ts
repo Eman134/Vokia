@@ -10,6 +10,8 @@ export const BATCH_BAR_WRAP_CLASSES = `${BAR_POSITION_BASE} ${BATCH_BAR_BOTTOM_C
 // Largura e altura da pílula são animadas pelo `layout` do Motion (FLIP com mola), não por transição CSS.
 export const PILL_CLASSES =
   'pointer-events-auto relative flex h-12 items-center gap-3 rounded-full border border-line bg-surface pl-2.5 pr-1.5 shadow-bar'
+export const PILL_ULTRA_CLASSES =
+  'pointer-events-auto relative flex flex-col items-stretch gap-2 rounded-[28px] border border-line bg-surface px-3 py-2.5 shadow-bar'
 // O conteúdo some aos poucos antes da barra, em vez de aparecer cortado atrás dela; não captura o ponteiro.
 export const BAR_FADE_CLASSES = `pointer-events-none fixed z-30 bottom-0 left-[var(--rail-w,0px)] right-0 h-24 bg-linear-to-t from-bg to-transparent transition-[left] ${BAR_MOTION_CLASSES}`
 export const BAR_SPRING = { type: 'spring', stiffness: 850, damping: 58 } as const

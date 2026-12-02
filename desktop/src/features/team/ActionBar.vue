@@ -19,16 +19,16 @@ import Balloon from '../balloon/Balloon.vue'
 import BtwWindow from './bar/BtwWindow.vue'
 import { useErrorNotices } from '../balloon/useErrorNotices'
 import PanelShell from '../panel/PanelShell.vue'
-import { BAR_COLLAPSE_TOTAL_MS, BAR_FADE_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES } from './bar/barClasses'
+import { BAR_COLLAPSE_TOTAL_MS, BAR_FADE_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
 import ComposerField from './bar/ComposerField.vue'
-import VokiaDecisionBadge from './VokiaDecisionBadge.vue'
+import PromptEditorModal from './bar/PromptEditorModal.vue'
+import { usePromptDecision } from './usePromptDecision'
 import ExecutionModeSelector from './bar/ExecutionModeSelector.vue'
 import DecisionsButton from './bar/DecisionsButton.vue'
 import MemorySuggestionsButton from './bar/MemorySuggestionsButton.vue'
 import OfflineNotice from './bar/OfflineNotice.vue'
 import QueueButton from './bar/QueueButton.vue'
 import StatusRing from './bar/StatusRing.vue'
-import ActiveLlmSwitcher from '../providers/ActiveLlmSwitcher.vue'
 import { useLearningSuggestions } from '../memory/useLearningSuggestions'
 import { useComposerSubmit } from './bar/useComposerSubmit'
 import { hasComposerContent, showsInlinePermission } from './bar/inlinePermission'
@@ -37,7 +37,10 @@ import { listenFileDrops } from '../attachments/attachmentsApi'
 
 const COMPACT_WIDTH_CLASS = 'w-fit max-w-[min(32rem,100%)]'
 const COLLAPSE_MS = BAR_COLLAPSE_TOTAL_MS
+const HOVER_LINGER_MS = 1400
 const EXPANDED_WIDTH_CLASS = 'w-full max-w-full'
+const ULTRA_EXPANDED_WIDTH_CLASS = 'w-full max-w-3xl'
+const ULTRA_EXPANDED_CHARS = 90
 // Em janelas estreitas os controles ao redor do campo tomam a largura toda; menos espaço entre eles devolve o mínimo ao campo.
 const NARROW_GAP_CLASS = 'max-sm:gap-1.5'
 // Abaixo de sm a coluna do trilho deixaria a pílula estreita demais para os controles: ela passa a ocupar a janela com 16 px de margem.
@@ -55,16 +58,18 @@ const flow = useFlow()
 const pillRef = ref<ComponentPublicInstance | null>(null)
 const pillElement = computed(() => pillRef.value?.$el ?? null)
 const { draft, confirmed, deliveryMode, attachments, submit } = useComposerSubmit()
+const { thinking: decisionThinking, result: decisionResult } = usePromptDecision(() => draft.value)
 const hovered = ref(false)
 const collapsing = ref(false)
 let collapseTimer: ReturnType<typeof setTimeout> | undefined
+let hoverLingerTimer: ReturnType<typeof setTimeout> | undefined
 const focusWithin = ref(false)
 const queueOpen = ref(false)
 const memoryOpen = ref(false)
 const menuOpen = ref(false)
-const llmSwitcherOpen = ref(false)
 const modeOpen = ref(false)
 const agentPickerOpen = ref(false)
+const promptModalOpen = ref(false)
 const { railPage } = usePageActions((size) => emit('compose', size))
 
 const hasDraft = computed(() => hasComposerContent(draft.value, attachments.attachments.value.length, confirmed.value.size))
@@ -76,9 +81,9 @@ const interacting = computed(
     menuOpen.value ||
     queueOpen.value ||
     memoryOpen.value ||
-    llmSwitcherOpen.value ||
     modeOpen.value ||
-    agentPickerOpen.value,
+    agentPickerOpen.value ||
+    promptModalOpen.value,
 )
 const inlinePermission = computed(() =>
   showsInlinePermission({
@@ -89,6 +94,7 @@ const inlinePermission = computed(() =>
 )
 const pillExpanded = computed(() => interacting.value || inlinePermission.value)
 const expanded = computed(() => flow.active || pillExpanded.value)
+const ultraExpanded = computed(() => !promptModalOpen.value && canAsk.value && expanded.value && !inlinePermission.value && !flow.active && (draft.value.length >= ULTRA_EXPANDED_CHARS || draft.value.includes('\n')))
 const canAsk = computed(() => flow.flow !== 'onboarding')
 const statusStore = useTeamStatus()
 const requests = useRequests()
@@ -101,6 +107,7 @@ useErrorNotices()
 const layoutKey = computed(() =>
   [
     interacting.value,
+    ultraExpanded.value,
     inlinePermission.value,
     flow.active,
     flow.flow,
@@ -118,6 +125,9 @@ const layoutKey = computed(() =>
   ].join('|'),
 )
 const pillWidthClass = computed(() => {
+  if (ultraExpanded.value) {
+    return ULTRA_EXPANDED_WIDTH_CLASS
+  }
   if (canAsk.value && pillExpanded.value) {
     return EXPANDED_WIDTH_CLASS
   }
@@ -137,7 +147,6 @@ watch(menuOpen, (open) => {
   if (open) {
     queueOpen.value = false
     memoryOpen.value = false
-    llmSwitcherOpen.value = false
     modeOpen.value = false
     agentPickerOpen.value = false
   }
@@ -146,7 +155,6 @@ watch(menuOpen, (open) => {
 watch(queueOpen, (open) => {
   if (open) {
     memoryOpen.value = false
-    llmSwitcherOpen.value = false
     modeOpen.value = false
     agentPickerOpen.value = false
   }
@@ -155,16 +163,6 @@ watch(queueOpen, (open) => {
 watch(memoryOpen, (open) => {
   if (open) {
     queueOpen.value = false
-    llmSwitcherOpen.value = false
-    modeOpen.value = false
-    agentPickerOpen.value = false
-  }
-})
-
-watch(llmSwitcherOpen, (open) => {
-  if (open) {
-    queueOpen.value = false
-    memoryOpen.value = false
     modeOpen.value = false
     agentPickerOpen.value = false
   }
@@ -174,7 +172,6 @@ watch(modeOpen, (open) => {
   if (open) {
     queueOpen.value = false
     memoryOpen.value = false
-    llmSwitcherOpen.value = false
     agentPickerOpen.value = false
   }
 })
@@ -183,7 +180,6 @@ watch(agentPickerOpen, (open) => {
   if (open) {
     queueOpen.value = false
     memoryOpen.value = false
-    llmSwitcherOpen.value = false
     modeOpen.value = false
   }
 })
@@ -218,6 +214,7 @@ onUnmounted(() => {
   unmounted = true
   stopFileDrops?.()
   clearTimeout(collapseTimer)
+  clearTimeout(hoverLingerTimer)
 })
 
 function onFocusOut(event: FocusEvent): void {
@@ -226,14 +223,26 @@ function onFocusOut(event: FocusEvent): void {
   }
 }
 
+function onPointerEnter(): void {
+  clearTimeout(hoverLingerTimer)
+  hovered.value = true
+}
+
+function scheduleHoverCollapse(): void {
+  clearTimeout(hoverLingerTimer)
+  hoverLingerTimer = setTimeout(() => {
+    hovered.value = false
+  }, HOVER_LINGER_MS)
+}
+
 function reconcileHover(): void {
   if (!pillElement.value?.matches(':hover')) {
-    hovered.value = false
+    scheduleHoverCollapse()
   }
 }
 
 function onPointerLeave(): void {
-  hovered.value = false
+  scheduleHoverCollapse()
 }
 </script>
 
@@ -248,55 +257,139 @@ function onPointerLeave(): void {
       layout
       :layout-dependency="layoutKey"
       :transition="BAR_SPRING"
-      :class="[PILL_CLASSES, NARROW_GAP_CLASS, pillWidthClass]"
-      @pointerenter="hovered = true"
+      :class="[ultraExpanded ? PILL_ULTRA_CLASSES : PILL_CLASSES, NARROW_GAP_CLASS, pillWidthClass]"
+      @pointerenter="onPointerEnter"
       @pointerleave="onPointerLeave"
       @focusin="focusWithin = true"
       @focusout="onFocusOut"
       @submit.prevent="submit"
     >
-      <StatusRing :expanded="expanded" :collapsing="collapsing" :can-ask="canAsk" />
-      <PermissionInline v-if="inlinePermission" />
-      <PausedAgents />
-      <UsageLimitNotice />
-      <FlowSteps v-if="flow.active" />
-      <div class="flex shrink-0 items-center gap-0.5 empty:hidden">
-        <ExecutionModeSelector v-if="canAsk && expanded && !flow.active && !inlinePermission" v-model:open="modeOpen" />
-        <ActiveLlmSwitcher v-if="canAsk && expanded && !inlinePermission && !flow.active" v-model:open="llmSwitcherOpen" />
-      </div>
       <div
-        v-if="requests.pendingQuote && expanded"
-        class="flex max-w-48 shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-tiny text-ink"
-        data-testid="composer-quote-chip"
-      >
-        <span class="truncate">{{ t('team.composer.quotingShort', { author: requests.pendingQuote.author }) }}</span>
-        <button
-          type="button"
-          class="cursor-pointer text-muted hover:text-ink"
-          :aria-label="t('team.composer.removeQuote')"
-          @click="requests.clearPendingQuote()"
-        >
-          ×
-        </button>
-      </div>
-      <ComposerField
-        v-model:draft="draft"
-        v-model:confirmed="confirmed"
-        v-model:delivery-mode="deliveryMode"
-        v-model:agent-picker-open="agentPickerOpen"
-        :can-ask="canAsk"
-        :interacting="interacting"
-        :inline-permission="inlinePermission"
-        :rail-page="railPage"
-        :pill="pillElement"
-        :attachments="attachments"
-        @menu-open="menuOpen = $event"
+        v-if="hovered"
+        class="pointer-events-auto absolute -inset-x-5 -top-7 -bottom-3 -z-10 rounded-full"
+        aria-hidden="true"
+        data-testid="action-bar-safe-hover-zone"
       />
-      <MemorySuggestionsButton v-model:open="memoryOpen" />
-      <DecisionsButton :expanded="expanded" />
-      <QueueButton v-model:open="queueOpen" />
-      <VokiaDecisionBadge v-if="expanded" :text="draft" />
+      <template v-if="ultraExpanded">
+        <ComposerField
+          v-model:draft="draft"
+          v-model:confirmed="confirmed"
+          v-model:delivery-mode="deliveryMode"
+          v-model:agent-picker-open="agentPickerOpen"
+          :can-ask="canAsk"
+          :interacting="interacting"
+          :inline-permission="inlinePermission"
+          :rail-page="railPage"
+          :pill="pillElement"
+          :attachments="attachments"
+          ultra-expanded
+          @menu-open="menuOpen = $event"
+          @submit="submit"
+          @open-modal="promptModalOpen = true"
+        />
+        <div class="flex items-center justify-between gap-2 px-0.5">
+          <div class="flex min-w-0 items-center gap-2">
+            <StatusRing
+              :expanded="expanded"
+              :collapsing="collapsing"
+              :can-ask="canAsk"
+              :has-draft="hasDraft"
+              :decision-score="decisionResult?.score ?? null"
+              :decision-thinking="decisionThinking"
+              :decision-suggestion="decisionResult?.suggestions[0] ?? null"
+            />
+            <ExecutionModeSelector v-model:open="modeOpen" />
+            <PausedAgents />
+            <UsageLimitNotice />
+            <div
+              v-if="requests.pendingQuote"
+              class="flex max-w-48 shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-tiny text-ink"
+              data-testid="composer-quote-chip"
+            >
+              <span class="truncate">{{ t('team.composer.quotingShort', { author: requests.pendingQuote.author }) }}</span>
+              <button
+                type="button"
+                class="cursor-pointer text-muted hover:text-ink"
+                :aria-label="t('team.composer.removeQuote')"
+                @click="requests.clearPendingQuote()"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+          <div class="flex shrink-0 items-center gap-1">
+            <MemorySuggestionsButton v-model:open="memoryOpen" />
+            <DecisionsButton :expanded="expanded" />
+            <QueueButton v-model:open="queueOpen" />
+            <button
+              type="submit"
+              class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-ink px-2.5 text-caption font-semibold text-bg transition-opacity hover:opacity-90"
+              title="Enviar (Enter)"
+              data-testid="action-bar-ultra-send"
+            >
+              <span>Enviar</span>
+              <span aria-hidden="true">↵</span>
+            </button>
+          </div>
+        </div>
+      </template>
+      <template v-else>
+        <StatusRing
+          :expanded="expanded"
+          :collapsing="collapsing"
+          :can-ask="canAsk"
+          :has-draft="hasDraft"
+          :decision-score="decisionResult?.score ?? null"
+          :decision-thinking="decisionThinking"
+          :decision-suggestion="decisionResult?.suggestions[0] ?? null"
+        />
+        <PermissionInline v-if="inlinePermission" />
+        <PausedAgents />
+        <UsageLimitNotice />
+        <FlowSteps v-if="flow.active" />
+        <div class="flex shrink-0 items-center gap-0.5 empty:hidden">
+          <ExecutionModeSelector v-if="canAsk && expanded && !flow.active && !inlinePermission" v-model:open="modeOpen" />
+        </div>
+        <div
+          v-if="requests.pendingQuote && expanded"
+          class="flex max-w-48 shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-tiny text-ink"
+          data-testid="composer-quote-chip"
+        >
+          <span class="truncate">{{ t('team.composer.quotingShort', { author: requests.pendingQuote.author }) }}</span>
+          <button
+            type="button"
+            class="cursor-pointer text-muted hover:text-ink"
+            :aria-label="t('team.composer.removeQuote')"
+            @click="requests.clearPendingQuote()"
+          >
+            ×
+          </button>
+        </div>
+        <ComposerField
+          v-model:draft="draft"
+          v-model:confirmed="confirmed"
+          v-model:delivery-mode="deliveryMode"
+          v-model:agent-picker-open="agentPickerOpen"
+          :can-ask="canAsk"
+          :interacting="interacting"
+          :inline-permission="inlinePermission"
+          :rail-page="railPage"
+          :pill="pillElement"
+          :attachments="attachments"
+          @menu-open="menuOpen = $event"
+          @submit="submit"
+        />
+        <MemorySuggestionsButton v-model:open="memoryOpen" />
+        <DecisionsButton :expanded="expanded" />
+        <QueueButton v-model:open="queueOpen" />
+      </template>
     </motion.form>
   </div>
+  <PromptEditorModal
+    v-model:draft="draft"
+    :open="promptModalOpen"
+    @close="promptModalOpen = false"
+    @submit="promptModalOpen = false; submit()"
+  />
   <OfflineNotice />
 </template>
