@@ -66,11 +66,9 @@ const clampedScore = computed(() => {
   if (props.decisionScore == null) return 0
   return Math.max(0, Math.min(SEGMENT_COUNT, Math.round(props.decisionScore)))
 })
-const activeSegmentStrokeClass = computed(() => {
-  if (clampedScore.value >= 3) return 'stroke-emerald-500 dark:stroke-emerald-400'
-  if (clampedScore.value === 2) return 'stroke-amber-500 dark:stroke-amber-400'
-  return 'stroke-rose-500 dark:stroke-rose-400'
-})
+const activeSegmentStrokeClass = computed(() =>
+  clampedScore.value > 0 ? 'stroke-ok' : 'stroke-line',
+)
 
 const ringDashArray = computed(() => {
   if (flow.active) return `${flow.progress * PATH_LENGTH} ${PATH_LENGTH}`

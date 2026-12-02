@@ -34,11 +34,9 @@ const clampedScore = computed(() => {
   return Math.max(0, Math.min(SEGMENT_COUNT, Math.round(result.value.score)))
 })
 
-const activeSegmentStrokeClass = computed(() => {
-  if (clampedScore.value >= 3) return 'stroke-emerald-500 dark:stroke-emerald-400'
-  if (clampedScore.value === 2) return 'stroke-amber-500 dark:stroke-amber-400'
-  return 'stroke-rose-500 dark:stroke-rose-400'
-})
+const activeSegmentStrokeClass = computed(() =>
+  clampedScore.value > 0 ? 'stroke-ok' : 'stroke-line',
+)
 
 const ringTitle = computed(() => {
   if (!result.value) return 'Vokia Decision'
