@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { t } from '../../i18n'
 import { VOKIA_EVENT, type VokiaEvent } from '../team/events'
 import { useMoments } from '../balloon/useMoments'
 import { useNavigation } from '../../shell/useNavigation'
@@ -61,7 +62,7 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
       suggestions.value = sugList
       memories.value = memList
     } catch (err) {
-      error.value = `Não foi possível carregar sugestões de aprendizado: ${String(err)}`
+      error.value = t('memory.suggestions.loadError', { error: String(err) })
     } finally {
       loading.value = false
     }
@@ -80,7 +81,7 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
       }
       return true
     } catch (err) {
-      error.value = `Não foi possível aplicar a sugestão: ${String(err)}`
+      error.value = t('memory.suggestions.applyError', { error: String(err) })
       return false
     } finally {
       const doneBusy = new Set(busyIds.value)
@@ -99,7 +100,7 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
       suggestions.value = suggestions.value.filter((item) => item.id !== id)
       return true
     } catch (err) {
-      error.value = `Não foi possível descartar a sugestão: ${String(err)}`
+      error.value = t('memory.suggestions.dismissError', { error: String(err) })
       return false
     } finally {
       const doneBusy = new Set(busyIds.value)
@@ -122,7 +123,7 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
       }
       return deleted
     } catch (err) {
-      error.value = `Não foi possível esquecer a memória: ${String(err)}`
+      error.value = t('memory.suggestions.forgetError', { error: String(err) })
       return false
     } finally {
       const doneBusy = new Set(busyIds.value)
@@ -139,7 +140,7 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
       await load(projectId)
       return outcome
     } catch (err) {
-      error.value = `Não foi possível executar a revisão: ${String(err)}`
+      error.value = t('memory.suggestions.reviewError', { error: String(err) })
       return null
     } finally {
       reviewing.value = false
@@ -161,11 +162,11 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
           dedupeKey: `learning:${payload.projectId}:${Date.now()}`,
           title:
             payload.newCount === 1
-              ? 'Isso parece um fato ou skill do projeto'
-              : `${payload.newCount} novas sugestões de aprendizado`,
-          text: 'Revise e aprove memórias ou skills sugeridas em 1 clique.',
-          actionLabel: 'Guardar na memória',
-          confirmText: 'Aberto em Memória',
+              ? t('memory.suggestions.momentSingleTitle')
+              : t('memory.suggestions.momentMultiTitle', { count: payload.newCount }),
+          text: t('memory.suggestions.momentText'),
+          actionLabel: t('memory.suggestions.momentAction'),
+          confirmText: t('memory.suggestions.momentConfirm'),
           onAccept: () => {
             navigation.goTo('memoria')
           },

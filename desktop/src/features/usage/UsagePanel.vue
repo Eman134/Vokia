@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import type { ProviderPlanUsage, ProviderUsageWindow } from '../team/events'
@@ -23,14 +25,16 @@ import {
 defineProps<{ panelId: string }>()
 const emit = defineEmits<{ close: [] }>()
 
-const PANEL_TITLE = 'Uso dos planos'
-const CREDITS_BADGE_LABEL = 'Usando créditos'
-const READ_FAILED_LABEL = 'última leitura falhou'
-const NO_DATA_BADGE_LABEL = 'sem dados'
-const UNAVAILABLE_BADGE_LABEL = 'indisponível'
-const NO_DATA_TEXT = 'Sem dados de uso disponíveis'
-const ABOVE_PACE_LABEL = 'ritmo alto'
-const REFRESH_LABEL = 'Atualizar'
+const { t } = useI18n()
+
+const PANEL_TITLE = computed(() => t('usage.panel.title'))
+const CREDITS_BADGE_LABEL = computed(() => t('usage.panel.creditsBadge'))
+const READ_FAILED_LABEL = computed(() => t('usage.panel.readFailed'))
+const NO_DATA_BADGE_LABEL = computed(() => t('usage.panel.noDataBadge'))
+const UNAVAILABLE_BADGE_LABEL = computed(() => t('usage.panel.unavailableBadge'))
+const NO_DATA_TEXT = computed(() => t('usage.panel.noDataText'))
+const ABOVE_PACE_LABEL = computed(() => t('usage.panel.abovePace'))
+const REFRESH_LABEL = computed(() => t('usage.panel.refresh'))
 
 function hasWindows(provider: ProviderPlanUsage): boolean {
   return allWindowsOf(provider).length > 0
@@ -61,8 +65,8 @@ function paceTooltip(window: ProviderUsageWindow): string | undefined {
   const timeLeft = Math.round(pace.remainingTimePercent)
   const quotaLeft = Math.round(pace.remainingQuotaPercent)
   return pace.status === 'above-pace'
-    ? `Ritmo acima do sustentável: ${quotaLeft}% cota restante vs. ${timeLeft}% tempo restante`
-    : `Ritmo sustentável: ${quotaLeft}% cota restante vs. ${timeLeft}% tempo restante`
+    ? t('usage.panel.paceAbove', { quotaLeft, timeLeft })
+    : t('usage.panel.paceSustainable', { quotaLeft, timeLeft })
 }
 
 function paceMarkerClass(window: ProviderUsageWindow): string {
@@ -228,7 +232,7 @@ function isAbovePace(window: ProviderUsageWindow): boolean {
           class="grid h-8 flex-1 cursor-pointer place-items-center rounded-md bg-ink text-caption font-semibold text-bg"
           @click="openAnalytics"
         >
-          Ver em Estatísticas
+          {{ t('usage.panel.openAnalytics') }}
         </button>
       </div>
     </template>

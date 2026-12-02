@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import { PAGE_LABELS, type AppPage, type RailPage } from '../../shell/railNav'
 import { useNavigation } from '../../shell/useNavigation'
 import { useRail } from '../../shell/useRail'
@@ -101,34 +102,34 @@ export interface FilterChipOption {
 }
 
 export const FILTER_CHIPS: readonly FilterChipOption[] = [
-  { id: 'all', label: 'Tudo' },
-  { id: 'actions', label: 'Ações', prefix: '>' },
-  { id: 'projects', label: 'Projetos' },
-  { id: 'agents', label: 'Agentes', prefix: '@' },
-  { id: 'cards', label: 'Cards', prefix: '#' },
-  { id: 'artifacts', label: 'Planos & Artefatos' },
-  { id: 'memories', label: 'Memórias' },
-  { id: 'messages', label: 'Mensagens' },
+  { id: 'all', get label() { return t('search.chips.all') } },
+  { id: 'actions', get label() { return t('search.chips.actions') }, prefix: '>' },
+  { id: 'projects', get label() { return t('search.chips.projects') } },
+  { id: 'agents', get label() { return t('search.chips.agents') }, prefix: '@' },
+  { id: 'cards', get label() { return t('search.chips.cards') }, prefix: '#' },
+  { id: 'artifacts', get label() { return t('search.chips.artifacts') } },
+  { id: 'memories', get label() { return t('search.chips.memories') } },
+  { id: 'messages', get label() { return t('search.chips.messages') } },
 ]
 
 export const GROUP_LABELS: Record<PaletteGroupId, string> = {
-  recent: 'Recentes',
-  actions: 'Ações rápidas e Configurações',
-  projects: 'Projetos',
-  agents: 'Agentes',
-  cards: 'Cards',
-  artifacts: 'Planos & Artefatos',
-  memories: 'Memórias',
-  messages: 'Mensagens',
+  get recent() { return t('search.groups.recent') },
+  get actions() { return t('search.groups.actions') },
+  get projects() { return t('search.groups.projects') },
+  get agents() { return t('search.groups.agents') },
+  get cards() { return t('search.groups.cards') },
+  get artifacts() { return t('search.groups.artifacts') },
+  get memories() { return t('search.groups.memories') },
+  get messages() { return t('search.groups.messages') },
 }
 
 const ARTIFACT_KIND_LABELS: Record<string, string> = {
-  plano: 'Plano',
-  documento: 'Documento',
-  especificacao: 'Especificação',
-  checklist: 'Checklist',
-  arquitetura: 'Arquitetura',
-  decisao: 'Decisão',
+  get plano() { return t('search.artifactKinds.plan') },
+  get documento() { return t('search.artifactKinds.document') },
+  get especificacao() { return t('search.artifactKinds.spec') },
+  get checklist() { return t('search.artifactKinds.checklist') },
+  get arquitetura() { return t('search.artifactKinds.architecture') },
+  get decisao() { return t('search.artifactKinds.decision') },
 }
 
 function readRecents(): RecentSearchEntry[] {
@@ -244,9 +245,9 @@ export const useGlobalSearch = defineStore('global-search', () => {
       {
         key: 'action:new-request',
         group: 'actions',
-        badge: 'Ação',
-        title: 'Novo pedido',
-        subtitle: hasProject ? 'Criar um card no backlog do projeto atual' : 'Selecione um projeto para criar um pedido',
+        badge: t('search.badges.action'),
+        title: t('backlog.newRequest'),
+        subtitle: hasProject ? t('search.actions.newRequestSubWithProject') : t('search.actions.newRequestSubNoProject'),
         keywords: 'novo pedido criar card task feature backlog',
         target: { kind: 'action', actionId: 'new-request' },
         priority: currentPage === 'backlog' || currentPage === 'conversas' ? 0 : 2,
@@ -254,9 +255,9 @@ export const useGlobalSearch = defineStore('global-search', () => {
       {
         key: 'action:new-project',
         group: 'actions',
-        badge: 'Ação',
-        title: 'Novo projeto',
-        subtitle: 'Adicionar pasta local ou repositório GitHub',
+        badge: t('search.badges.action'),
+        title: t('nav.novoProjeto'),
+        subtitle: t('search.actions.newProjectSub'),
         keywords: 'novo projeto pasta repositorio github criar',
         target: { kind: 'page', page: 'novo-projeto' },
         priority: currentPage === 'projetos' ? 0 : 4,
@@ -264,9 +265,9 @@ export const useGlobalSearch = defineStore('global-search', () => {
       {
         key: 'action:providers',
         group: 'actions',
-        badge: 'Configuração',
-        title: 'Provedores e LLMs',
-        subtitle: 'Configurar CLIs, modelos padrão e fallback',
+        badge: t('search.badges.settings'),
+        title: t('search.actions.providersTitle'),
+        subtitle: t('search.actions.providersSub'),
         keywords: 'provedores providers llm claude codex gemini opencode modelos cli',
         target: { kind: 'providers' },
         priority: 1,
@@ -274,9 +275,9 @@ export const useGlobalSearch = defineStore('global-search', () => {
       {
         key: 'action:toggle-rail',
         group: 'actions',
-        badge: 'Ação',
-        title: rail.expanded ? 'Recolher menu lateral' : 'Expandir menu lateral',
-        subtitle: 'Alternar largura do trilho de navegação',
+        badge: t('search.badges.action'),
+        title: rail.expanded ? t('nav.collapseMenu') : t('nav.expandMenu'),
+        subtitle: t('search.actions.toggleRailSub'),
         keywords: 'menu lateral trilho sidebar recolher expandir',
         target: { kind: 'action', actionId: 'toggle-rail' },
         priority: 8,
@@ -285,20 +286,20 @@ export const useGlobalSearch = defineStore('global-search', () => {
 
     const pageItems: Array<PaletteItem & { priority: number }> = (
       [
-        ['conversas', 'Chat com agentes, canais e threads'],
-        ['backlog', 'Quadro kanban e pedidos do projeto'],
-        ['canvas', 'Planos, especificações, checklists e decisões'],
-        ['projetos', 'Lista e gerenciamento de projetos'],
-        ['agentes', 'Elenco de agentes e papéis'],
-        ['mapa', 'Camadas, times e fluxo de orquestração'],
-        ['estatisticas', 'Consumo de tokens, custos e limites'],
-        ['memoria', 'Fatos aprendidos e grafo do projeto'],
-        ['config', 'Preferências gerais do Vokia'],
+        ['conversas', t('search.actions.pages.conversas')],
+        ['backlog', t('search.actions.pages.backlog')],
+        ['canvas', t('search.actions.pages.canvas')],
+        ['projetos', t('search.actions.pages.projetos')],
+        ['agentes', t('search.actions.pages.agentes')],
+        ['mapa', t('search.actions.pages.mapa')],
+        ['estatisticas', t('search.actions.pages.estatisticas')],
+        ['memoria', t('search.actions.pages.memoria')],
+        ['config', t('search.actions.pages.config')],
       ] as const
     ).map(([page, subtitle], idx) => ({
       key: `page:${page}`,
       group: 'actions' as const,
-      badge: 'Tela',
+      badge: t('search.badges.screen'),
       title: PAGE_LABELS[page],
       subtitle,
       keywords: `${PAGE_LABELS[page]} ${page} ${subtitle}`,
@@ -314,8 +315,8 @@ export const useGlobalSearch = defineStore('global-search', () => {
       return {
         key: `settings:${section.title}`,
         group: 'actions' as const,
-        badge: 'Configuração',
-        title: `Configurações › ${section.title}`,
+        badge: t('search.badges.settings'),
+        title: t('search.actions.settingsTitle', { section: section.title }),
         subtitle: section.description,
         keywords: `configuracoes settings ${section.title} ${section.description} ${itemLabels}`,
         target: { kind: 'settings' as const, section: section.title },
@@ -335,7 +336,7 @@ export const useGlobalSearch = defineStore('global-search', () => {
               group: 'actions' as const,
               badge: PAGE_LABELS[currentRailPage],
               title: action.label,
-              subtitle: `Ação da página ${PAGE_LABELS[currentRailPage]} (⌥${idx + 1})`,
+              subtitle: t('search.actions.pageActionSub', { page: PAGE_LABELS[currentRailPage], index: idx + 1 }),
               keywords: `${action.label} ${PAGE_LABELS[currentRailPage]} ${currentRailPage} acao pagina`,
               target: { kind: 'action' as const, actionId: `page:${action.id}:${action.size ?? ''}` },
               priority: idx,
@@ -347,11 +348,11 @@ export const useGlobalSearch = defineStore('global-search', () => {
             {
               key: 'action:toggle-pin-project',
               group: 'actions',
-              badge: 'Projeto',
+              badge: t('search.badges.project'),
               title: projects.selected.pinned
-                ? `Desafixar ${projects.selected.name}`
-                : `Fixar ${projects.selected.name}`,
-              subtitle: 'Manter projeto acessível como padrão entre trocas',
+                ? t('nav.unpinProject', { name: projects.selected.name })
+                : t('nav.pinProject', { name: projects.selected.name }),
+              subtitle: t('search.actions.pinSub'),
               keywords: `fixar desafixar pin projeto ${projects.selected.name}`,
               target: { kind: 'action', actionId: 'toggle-pin-project' },
               priority: 3,
@@ -382,7 +383,7 @@ export const useGlobalSearch = defineStore('global-search', () => {
       return list.slice(0, 5).map((project) => ({
         key: `project:${project.id}`,
         group: 'projects',
-        badge: project.selected ? 'Projeto ativo' : 'Projeto',
+        badge: project.selected ? t('search.badges.activeProject') : t('search.badges.project'),
         title: project.name,
         subtitle: project.description || project.path,
         target: { kind: 'project', projectId: project.id },
@@ -396,7 +397,7 @@ export const useGlobalSearch = defineStore('global-search', () => {
       .map((project) => ({
         key: `project:${project.id}`,
         group: 'projects',
-        badge: project.selected ? 'Projeto ativo' : 'Projeto',
+        badge: project.selected ? t('search.badges.activeProject') : t('search.badges.project'),
         title: project.name,
         subtitle: project.description || project.path,
         snippet: highlightMatch(project.description || project.path, tokens),
@@ -414,7 +415,7 @@ export const useGlobalSearch = defineStore('global-search', () => {
       .map((agent) => ({
         key: `agent:${agent.id}`,
         group: 'agents',
-        badge: 'Agente',
+        badge: t('search.badges.agent'),
         title: agent.name,
         subtitle: `${agent.role} · ${agent.cli}`,
         snippet: highlightMatch(`${agent.role} · ${agent.cli} (${agent.model})`, tokens),
@@ -430,7 +431,7 @@ export const useGlobalSearch = defineStore('global-search', () => {
     ).map((fact, idx) => ({
       key: `memory-local:${idx}`,
       group: 'memories',
-      badge: fact.suggested ? 'Sugestão' : 'Memória',
+      badge: fact.suggested ? t('search.badges.suggestion') : t('search.badges.memory'),
       title: fact.text,
       subtitle: `${fact.author} · ${fact.usage}`,
       snippet: highlightMatch(fact.text, tokens),
@@ -446,7 +447,7 @@ export const useGlobalSearch = defineStore('global-search', () => {
         return {
           key: `project:${pid}`,
           group: 'projects',
-          badge: projects.selected?.id === pid ? 'Projeto ativo' : 'Projeto',
+          badge: projects.selected?.id === pid ? t('search.badges.activeProject') : t('search.badges.project'),
           title: hit.title,
           subtitle: hit.subtitle,
           snippet: hit.snippet,
@@ -457,7 +458,7 @@ export const useGlobalSearch = defineStore('global-search', () => {
         return {
           key: `agent:${hit.id}`,
           group: 'agents',
-          badge: 'Agente',
+          badge: t('search.badges.agent'),
           title: hit.title,
           subtitle: hit.subtitle,
           snippet: hit.snippet,
@@ -468,7 +469,7 @@ export const useGlobalSearch = defineStore('global-search', () => {
         return {
           key: `card:${hit.projectId}:${hit.id}`,
           group: 'cards',
-          badge: hit.column ?? 'Card',
+          badge: hit.column ?? t('search.badges.card'),
           title: hit.title,
           subtitle: hit.subtitle,
           snippet: hit.snippet,
@@ -494,7 +495,7 @@ export const useGlobalSearch = defineStore('global-search', () => {
         return {
           key: `artifact:${hit.projectId}:${hit.id}`,
           group: 'artifacts',
-          badge: ARTIFACT_KIND_LABELS[hit.artifactKind ?? ''] ?? 'Artefato',
+          badge: ARTIFACT_KIND_LABELS[hit.artifactKind ?? ''] ?? t('search.artifactKinds.default'),
           title: hit.title,
           subtitle: hit.subtitle,
           snippet: hit.snippet,
@@ -506,7 +507,7 @@ export const useGlobalSearch = defineStore('global-search', () => {
         return {
           key: `memory:${hit.projectId ?? 0}:${hit.id}`,
           group: 'memories',
-          badge: 'Memória',
+          badge: t('search.badges.memory'),
           title: hit.title,
           subtitle: hit.subtitle,
           snippet: hit.snippet,
@@ -516,12 +517,12 @@ export const useGlobalSearch = defineStore('global-search', () => {
       case 'messages': {
         if (hit.projectId === undefined) return null
         const sender = hit.fromAgent ?? 'user'
-        const senderLabel = sender === 'user' ? 'Você' : roster.nameOf(sender)
-        const receiverLabel = hit.toAgent ? (hit.toAgent === 'user' ? 'Você' : roster.nameOf(hit.toAgent)) : ''
+        const senderLabel = sender === 'user' ? t('backlog.origin.usuario') : roster.nameOf(sender)
+        const receiverLabel = hit.toAgent ? (hit.toAgent === 'user' ? t('backlog.origin.usuario') : roster.nameOf(hit.toAgent)) : ''
         return {
           key: `message:${hit.projectId}:${hit.id}`,
           group: 'messages',
-          badge: 'Mensagem',
+          badge: t('search.badges.message'),
           title: hit.title,
           subtitle: [
             receiverLabel ? `${senderLabel} → ${receiverLabel}` : senderLabel,

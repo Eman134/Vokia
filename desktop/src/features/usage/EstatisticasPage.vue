@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiBadge from '../../ui/UiBadge.vue'
@@ -26,7 +27,6 @@ import { useRoster } from '../team/useRoster'
 import { formatTokenCount } from '../team/messageUsageFormat'
 import {
   PERIOD_OPTIONS,
-  UNPRICED_COST_LABEL,
   formatDurationMs,
   formatEstimatedUsd,
   useUsageAnalytics,
@@ -35,15 +35,15 @@ import {
 
 type ChartMetric = 'tokens' | 'cost'
 
-const PAGE_TITLE = 'Estatísticas'
-const PAGE_SUBTITLE =
-  'Consumo histórico desacoplado das conversas por provedor, modelo, projeto e agente. Limpar o histórico de chat preserva todas as métricas.'
-const COST_BADGE_LABEL = 'Estimativa equivalente à API'
-const COST_DISCLAIMER_DEFAULT =
-  'Valores em USD são estimativas equivalentes à API (não representam cobrança adicional sobre a sua assinatura).'
-const EMPTY_TITLE = 'Sem registros no período'
-const EMPTY_TEXT =
-  'Nenhum turno concluído foi encontrado para os filtros selecionados. Ajuste o período ou remova filtros para ver o histórico.'
+const { t, locale } = useI18n()
+
+const PAGE_TITLE = computed(() => t('usage.analytics.pageTitle'))
+const PAGE_SUBTITLE = computed(() => t('usage.analytics.pageSubtitle'))
+const COST_BADGE_LABEL = computed(() => t('usage.analytics.costBadge'))
+const COST_DISCLAIMER_DEFAULT = computed(() => t('usage.analytics.costDisclaimerDefault'))
+const EMPTY_TITLE = computed(() => t('usage.analytics.emptyTitle'))
+const EMPTY_TEXT = computed(() => t('usage.analytics.emptyText'))
+const UNPRICED_COST_LABEL = computed(() => t('usage.analytics.unpriced'))
 const ALL_VALUE = '__all__'
 
 const PAGE_CLASSES = `min-w-0 flex-1 overflow-y-auto ${PAGE_INSET_CLASSES}`
@@ -51,10 +51,10 @@ const CARD_CLASSES = 'flex min-w-0 flex-col gap-1.5 rounded-md border border-lin
 const SECTION_CARD_CLASSES = 'flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-4'
 const DATE_INPUT_CLASSES = `h-9 rounded-md border border-line bg-surface px-2.5 text-control text-ink transition-colors hover:border-faint ${INK_FOCUS_CLASSES}`
 
-const CHART_METRIC_OPTIONS: readonly { label: string; value: ChartMetric }[] = [
-  { label: 'Tokens', value: 'tokens' },
-  { label: 'Custo equiv. API', value: 'cost' },
-]
+const CHART_METRIC_OPTIONS = computed((): readonly { label: string; value: ChartMetric }[] => [
+  { label: t('usage.analytics.metricTokens'), value: 'tokens' },
+  { label: t('usage.analytics.metricCost'), value: 'cost' },
+])
 
 const PROVIDER_BAR_CLASSES: Record<string, string> = {
   claude: 'bg-feature-orange',
@@ -86,62 +86,62 @@ const PIE_COLORS = [
 const PIE_RADIUS = 72
 const PIE_CIRCUMFERENCE = 2 * Math.PI * PIE_RADIUS
 
-const INT_FORMAT = new Intl.NumberFormat('pt-BR')
+const INT_FORMAT = computed(() => new Intl.NumberFormat(locale.value))
 
-const AGENT_COLUMNS = [
-  { key: 'agent', title: 'Agente' },
-  { key: 'turns', title: 'Turnos', align: 'right' as const },
-  { key: 'input', title: 'Entrada', align: 'right' as const },
-  { key: 'cache', title: 'Cache', align: 'right' as const },
-  { key: 'output', title: 'Saída (+ pens.)', align: 'right' as const },
-  { key: 'cost', title: 'Equiv. API', align: 'right' as const },
-]
+const AGENT_COLUMNS = computed(() => [
+  { key: 'agent', title: t('usage.analytics.colAgent') },
+  { key: 'turns', title: t('usage.analytics.colTurns'), align: 'right' as const },
+  { key: 'input', title: t('usage.analytics.colInput'), align: 'right' as const },
+  { key: 'cache', title: t('usage.analytics.colCache'), align: 'right' as const },
+  { key: 'output', title: t('usage.analytics.colOutputThought'), align: 'right' as const },
+  { key: 'cost', title: t('usage.analytics.colCost'), align: 'right' as const },
+])
 
-const MODEL_COLUMNS = [
-  { key: 'model', title: 'Modelo' },
-  { key: 'turns', title: 'Turnos', align: 'right' as const },
-  { key: 'tokens', title: 'Tokens', align: 'right' as const },
-  { key: 'thought', title: 'Pensamento', align: 'right' as const },
-  { key: 'cost', title: 'Equiv. API', align: 'right' as const },
-]
+const MODEL_COLUMNS = computed(() => [
+  { key: 'model', title: t('usage.analytics.colModel') },
+  { key: 'turns', title: t('usage.analytics.colTurns'), align: 'right' as const },
+  { key: 'tokens', title: t('usage.analytics.colTokens'), align: 'right' as const },
+  { key: 'thought', title: t('usage.analytics.colThought'), align: 'right' as const },
+  { key: 'cost', title: t('usage.analytics.colCost'), align: 'right' as const },
+])
 
-const DAILY_COLUMNS = [
-  { key: 'date', title: 'Data' },
-  { key: 'turns', title: 'Turnos', align: 'right' as const },
-  { key: 'input', title: 'Entrada', align: 'right' as const },
-  { key: 'cacheRead', title: 'Cache leitura', align: 'right' as const },
-  { key: 'cacheWrite', title: 'Cache escrita', align: 'right' as const },
-  { key: 'output', title: 'Saída', align: 'right' as const },
-  { key: 'thought', title: 'Pensamento', align: 'right' as const },
-  { key: 'total', title: 'Total tokens', align: 'right' as const },
-  { key: 'duration', title: 'Tempo', align: 'right' as const },
-  { key: 'cost', title: 'Estimativa equiv. API', align: 'right' as const },
-]
+const DAILY_COLUMNS = computed(() => [
+  { key: 'date', title: t('usage.analytics.colDate') },
+  { key: 'turns', title: t('usage.analytics.colTurns'), align: 'right' as const },
+  { key: 'input', title: t('usage.analytics.colInput'), align: 'right' as const },
+  { key: 'cacheRead', title: t('usage.analytics.colCacheRead'), align: 'right' as const },
+  { key: 'cacheWrite', title: t('usage.analytics.colCacheWrite'), align: 'right' as const },
+  { key: 'output', title: t('usage.analytics.colOutput'), align: 'right' as const },
+  { key: 'thought', title: t('usage.analytics.colThought'), align: 'right' as const },
+  { key: 'total', title: t('usage.analytics.colTotalTokens'), align: 'right' as const },
+  { key: 'duration', title: t('usage.analytics.colDuration'), align: 'right' as const },
+  { key: 'cost', title: t('usage.analytics.colCostEst'), align: 'right' as const },
+])
 
-const TASK_COLUMNS = [
-  { key: 'task', title: 'Task' },
-  { key: 'effort', title: 'Esforço' },
-  { key: 'turns', title: 'Turnos', align: 'right' as const },
-  { key: 'duration', title: 'Tempo IA', align: 'right' as const },
-  { key: 'comparison', title: 'Humano vs IA', align: 'right' as const },
-  { key: 'tokens', title: 'Tokens', align: 'right' as const },
-  { key: 'rate', title: 'Razão (tok/s)', align: 'right' as const },
-  { key: 'cost', title: 'Equiv. API', align: 'right' as const },
-]
+const TASK_COLUMNS = computed(() => [
+  { key: 'task', title: t('usage.analytics.colTask') },
+  { key: 'effort', title: t('usage.analytics.colEffort') },
+  { key: 'turns', title: t('usage.analytics.colTurns'), align: 'right' as const },
+  { key: 'duration', title: t('usage.analytics.colAiTime'), align: 'right' as const },
+  { key: 'comparison', title: t('usage.analytics.metricHumanVsAi'), align: 'right' as const },
+  { key: 'tokens', title: t('usage.analytics.colTokens'), align: 'right' as const },
+  { key: 'rate', title: t('usage.analytics.colRate'), align: 'right' as const },
+  { key: 'cost', title: t('usage.analytics.colCost'), align: 'right' as const },
+])
 
 type TaskChartMode = 'effort' | 'tasks'
 type TaskChartMetric = 'tokens' | 'duration' | 'human_vs_ai'
 
-const TASK_CHART_MODE_OPTIONS: { label: string; value: TaskChartMode }[] = [
-  { label: 'Esforço (Fibonacci)', value: 'effort' },
-  { label: 'Por task', value: 'tasks' },
-]
+const TASK_CHART_MODE_OPTIONS = computed((): { label: string; value: TaskChartMode }[] => [
+  { label: t('usage.analytics.modeEffort'), value: 'effort' },
+  { label: t('usage.analytics.modeByTask'), value: 'tasks' },
+])
 
-const TASK_CHART_METRIC_OPTIONS: { label: string; value: TaskChartMetric }[] = [
-  { label: 'Humano vs IA', value: 'human_vs_ai' },
-  { label: 'Tokens', value: 'tokens' },
-  { label: 'Tempo IA', value: 'duration' },
-]
+const TASK_CHART_METRIC_OPTIONS = computed((): { label: string; value: TaskChartMetric }[] => [
+  { label: t('usage.analytics.metricHumanVsAi'), value: 'human_vs_ai' },
+  { label: t('usage.analytics.metricTokens'), value: 'tokens' },
+  { label: t('usage.analytics.metricAiTime'), value: 'duration' },
+])
 
 const analytics = useUsageAnalytics()
 const projectsStore = useProjects()
@@ -165,7 +165,7 @@ const periodModel = computed<PeriodPreset>({
 })
 
 const projectOptions = computed(() => [
-  { label: 'Todos os projetos', value: ALL_VALUE },
+  { label: t('usage.analytics.allProjects'), value: ALL_VALUE },
   ...projectsStore.projects.map((p) => ({ label: p.name, value: String(p.id) })),
 ])
 
@@ -187,7 +187,7 @@ const agentOptions = computed(() => {
     }
   }
   return [
-    { label: 'Todos os agentes', value: ALL_VALUE },
+    { label: t('usage.analytics.allAgents'), value: ALL_VALUE },
     ...Array.from(seen.entries()).map(([value, label]) => ({ label, value })),
   ]
 })
@@ -210,7 +210,7 @@ const providerOptions = computed(() => {
     }
   }
   return [
-    { label: 'Todos os provedores', value: ALL_VALUE },
+    { label: t('usage.analytics.allProviders'), value: ALL_VALUE },
     ...Array.from(seen.entries()).map(([value, label]) => ({ label, value })),
   ]
 })
@@ -313,7 +313,7 @@ const stackedDays = computed<StackedBarDay[]>(() => {
         ? formatTokenCount(item.totalValue)
         : item.totalValue > 0
           ? formatEstimatedUsd(item.totalValue)
-          : UNPRICED_COST_LABEL
+          : UNPRICED_COST_LABEL.value
     return {
       date: item.date,
       shortLabel: shortDateLabel(item.date),
@@ -328,7 +328,7 @@ const agentRows = computed(() =>
   (data.value?.byAgent ?? []).map((row) => ({
     agentId: row.agentId,
     agent: roster.nameOf(row.agentId),
-    turns: INT_FORMAT.format(row.turns),
+    turns: INT_FORMAT.value.format(row.turns),
     input: formatTokenCount(row.inputTokens),
     cache: formatTokenCount(row.cachedInputTokens + row.cacheWriteTokens),
     output:
@@ -490,7 +490,7 @@ const modelRows = computed(() =>
   (data.value?.byModel ?? []).map((row) => ({
     model: row.model,
     provider: providerLabel(row.providerId),
-    turns: INT_FORMAT.format(row.turns),
+    turns: INT_FORMAT.value.format(row.turns),
     tokens: formatTokenCount(row.totalTokens),
     thought: row.thoughtTokens > 0 ? formatTokenCount(row.thoughtTokens) : '—',
     cost: formatEstimatedUsd(row.costUsdEstimated),
@@ -502,13 +502,13 @@ const modelRows = computed(() =>
 const dailyRows = computed(() =>
   [...(data.value?.daily ?? [])].reverse().map((row) => ({
     date: row.date,
-    turns: INT_FORMAT.format(row.turns),
-    input: INT_FORMAT.format(row.inputTokens),
-    cacheRead: INT_FORMAT.format(row.cachedInputTokens),
-    cacheWrite: INT_FORMAT.format(row.cacheWriteTokens),
-    output: INT_FORMAT.format(row.outputTokens),
-    thought: INT_FORMAT.format(row.thoughtTokens),
-    total: INT_FORMAT.format(row.totalTokens),
+    turns: INT_FORMAT.value.format(row.turns),
+    input: INT_FORMAT.value.format(row.inputTokens),
+    cacheRead: INT_FORMAT.value.format(row.cachedInputTokens),
+    cacheWrite: INT_FORMAT.value.format(row.cacheWriteTokens),
+    output: INT_FORMAT.value.format(row.outputTokens),
+    thought: INT_FORMAT.value.format(row.thoughtTokens),
+    total: INT_FORMAT.value.format(row.totalTokens),
     duration: formatDurationMs(row.durationMs),
     cost: formatEstimatedUsd(row.costUsdEstimated),
     unpriced: row.unpricedTurns > 0 && row.costUsdEstimated === null,
@@ -643,12 +643,15 @@ const taskRows = computed(() => {
     effortLabel: row.effort.label,
     effortEstimated: row.effortEstimated,
     effortBadgeClass: row.effort.badgeClass,
-    turns: INT_FORMAT.format(row.turns),
+    turns: INT_FORMAT.value.format(row.turns),
     duration: formatDurationMs(row.durationMs),
     humanDuration: formatDurationMs(row.humanDurationMs),
     speedup: formatSpeedup(row.speedup),
     tokens: formatTokenCount(row.totalTokens),
-    tokensDetail: `Ent. ${formatTokenCount(row.inputTokens)} · Saída ${formatTokenCount(row.outputTokens + row.thoughtTokens)}`,
+    tokensDetail: t('usage.analytics.inOutShort', {
+      input: formatTokenCount(row.inputTokens),
+      output: formatTokenCount(row.outputTokens + row.thoughtTokens),
+    }),
     rate: formatTokensPerSec(row.tokensPerSec),
     cost: formatEstimatedUsd(row.costUsdEstimated),
     unpriced: row.unpricedTurns > 0 && row.costUsdEstimated === null,
@@ -889,33 +892,33 @@ onMounted(async () => {
       <template #actions>
         <UiBadge status="lote" :label="COST_BADGE_LABEL" />
         <UiButton variant="quiet" size="sm" :disabled="loading" @press="analytics.load()">
-          {{ loading ? 'Atualizando…' : 'Atualizar' }}
+          {{ loading ? t('usage.analytics.refreshing') : t('usage.analytics.refresh') }}
         </UiButton>
       </template>
     </UiPageHeader>
 
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-3">
-        <UiSegmented v-model="periodModel" :options="PERIOD_OPTIONS" label="Período das estatísticas" wrap />
+        <UiSegmented v-model="periodModel" :options="PERIOD_OPTIONS" :label="t('usage.analytics.periodAria')" wrap />
 
         <div v-if="period === 'custom'" class="flex flex-wrap items-center gap-2">
           <label class="flex items-center gap-1.5 text-caption text-muted">
-            <span>De</span>
-            <input v-model="draftFrom" type="date" aria-label="Data inicial" :class="DATE_INPUT_CLASSES" />
+            <span>{{ t('usage.analytics.fromLabel') }}</span>
+            <input v-model="draftFrom" type="date" :aria-label="t('usage.analytics.fromAria')" :class="DATE_INPUT_CLASSES" />
           </label>
           <label class="flex items-center gap-1.5 text-caption text-muted">
-            <span>Até</span>
-            <input v-model="draftTo" type="date" aria-label="Data final" :class="DATE_INPUT_CLASSES" />
+            <span>{{ t('usage.analytics.toLabel') }}</span>
+            <input v-model="draftTo" type="date" :aria-label="t('usage.analytics.toAria')" :class="DATE_INPUT_CLASSES" />
           </label>
           <UiButton variant="primary" size="lg" :disabled="loading || !draftFrom || !draftTo" @press="applyCustom">
-            Aplicar
+            {{ t('usage.analytics.apply') }}
           </UiButton>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <UiSelect v-model="projectModel" :options="projectOptions" label="Filtrar por projeto" class="w-44 max-w-full" />
-        <UiSelect v-model="providerModel" :options="providerOptions" label="Filtrar por provedor" class="w-44 max-w-full" />
+        <UiSelect v-model="projectModel" :options="projectOptions" :label="t('usage.analytics.filterProjectAria')" class="w-44 max-w-full" />
+        <UiSelect v-model="providerModel" :options="providerOptions" :label="t('usage.analytics.filterProviderAria')" class="w-44 max-w-full" />
       </div>
     </div>
 
@@ -923,7 +926,7 @@ onMounted(async () => {
       v-if="agentOptions.length > 1"
       class="flex flex-wrap items-center gap-1.5"
       role="group"
-      aria-label="Filtrar por agente"
+      :aria-label="t('usage.analytics.filterAgentAria')"
     >
       <button
         v-for="option in agentOptions"
@@ -946,7 +949,7 @@ onMounted(async () => {
     <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-2 px-3.5 py-2 text-caption text-muted">
       <span>{{ data?.costDisclaimer ?? COST_DISCLAIMER_DEFAULT }}</span>
       <span v-if="data" class="tabular-nums text-meta">
-        {{ data.range.from }} → {{ data.range.to }} ({{ data.range.timezone }}, {{ data.range.offset }}) · tabela
+        {{ data.range.from }} → {{ data.range.to }} ({{ data.range.timezone }}, {{ data.range.offset }}) · {{ t('usage.analytics.tableVersion') }}
         {{ data.pricingVersion }}
       </span>
     </div>
@@ -968,14 +971,14 @@ onMounted(async () => {
     <template v-else-if="data">
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <article :class="CARD_CLASSES">
-          <p class="text-caption text-muted">Total de tokens</p>
+          <p class="text-caption text-muted">{{ t('usage.analytics.totalTokens') }}</p>
           <p class="text-section font-semibold tabular-nums text-ink">
             {{ formatTokenCount(data.totals.totalTokens) }}
           </p>
           <p class="text-meta tabular-nums text-muted">
-            Ent. {{ formatTokenCount(data.totals.inputTokens) }} · Saída {{ formatTokenCount(data.totals.outputTokens) }}
+            {{ t('usage.analytics.inOutShort', { input: formatTokenCount(data.totals.inputTokens), output: formatTokenCount(data.totals.outputTokens) }) }}
             <template v-if="data.totals.thoughtTokens > 0">
-              · Pens. {{ formatTokenCount(data.totals.thoughtTokens) }}
+              · {{ t('usage.analytics.thoughtShort', { thought: formatTokenCount(data.totals.thoughtTokens) }) }}
             </template>
           </p>
         </article>
@@ -987,34 +990,33 @@ onMounted(async () => {
           </p>
           <p class="text-meta text-muted">
             <template v-if="data.totals.unpricedTurns > 0">
-              {{ data.totals.unpricedTurns }} turno(s) sem estimativa de custo
+              {{ t('usage.analytics.unpricedTurnsCount', { count: data.totals.unpricedTurns }, data.totals.unpricedTurns) }}
             </template>
             <template v-else>
-              Todos os {{ INT_FORMAT.format(data.totals.pricedTurns) }} turno(s) precificados
+              {{ t('usage.analytics.allPricedTurns', { count: INT_FORMAT.format(data.totals.pricedTurns) }, data.totals.pricedTurns) }}
             </template>
           </p>
         </article>
 
         <article :class="CARD_CLASSES">
-          <p class="text-caption text-muted">Economia (cache + tiers leves)</p>
+          <p class="text-caption text-muted">{{ t('usage.analytics.savingsTitle') }}</p>
           <p class="text-section font-semibold tabular-nums text-ok">
             {{ data.savings.savingsPercent.toFixed(1) }}%
           </p>
           <p class="text-meta tabular-nums text-muted">
-            {{ formatEstimatedUsd(data.savings.totalSavingsUsd) }} economizados · cache
-            {{ data.savings.cacheHitPercent.toFixed(1) }}%
+            {{ t('usage.analytics.savingsDetail', { amount: formatEstimatedUsd(data.savings.totalSavingsUsd), percent: data.savings.cacheHitPercent.toFixed(1) }) }}
           </p>
         </article>
 
         <article :class="CARD_CLASSES">
-          <p class="text-caption text-muted">Turnos e tempo</p>
+          <p class="text-caption text-muted">{{ t('usage.analytics.turnsAndTime') }}</p>
           <p class="text-section font-semibold tabular-nums text-ink">
             {{ INT_FORMAT.format(data.totals.turns) }}
           </p>
           <p class="text-meta tabular-nums text-muted">
-            Duração {{ formatDurationMs(data.totals.durationMs) }}
+            {{ t('usage.analytics.durationLabel', { duration: formatDurationMs(data.totals.durationMs) }) }}
             <template v-if="data.totals.fallbackTurns > 0">
-              · {{ data.totals.fallbackTurns }} fallback(s)
+              · {{ t('usage.analytics.fallbackCount', { count: data.totals.fallbackTurns }, data.totals.fallbackTurns) }}
             </template>
           </p>
         </article>
@@ -1024,20 +1026,20 @@ onMounted(async () => {
         v-if="data.totals.unpricedTurns > 0"
         class="rounded-md border border-line bg-warn-soft px-3.5 py-2 text-caption text-warn-text"
       >
-        {{ data.totals.unpricedTurns }} turno(s) usaram modelo sem tarifa conhecida na tabela local: os tokens completos
-        são contabilizados normalmente e o custo aparece como <strong>{{ UNPRICED_COST_LABEL }}</strong> (nunca $0.00).
+        {{ t('usage.analytics.unpricedNoticePre', { count: data.totals.unpricedTurns }, data.totals.unpricedTurns) }}
+        <strong>{{ UNPRICED_COST_LABEL }}</strong> {{ t('usage.analytics.unpricedNoticePost') }}
       </div>
 
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <section :class="SECTION_CARD_CLASSES">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-lead text-ink">Uso diário por provedor</h2>
+              <h2 class="text-lead text-ink">{{ t('usage.analytics.dailyByProviderTitle') }}</h2>
               <p class="text-meta text-muted">
-                Agrupado por dia no fuso {{ data.range.timezone }} ({{ data.range.offset }}).
+                {{ t('usage.analytics.dailyByProviderSubtitle', { timezone: data.range.timezone, offset: data.range.offset }) }}
               </p>
             </div>
-            <UiSegmented v-model="chartMetric" :options="CHART_METRIC_OPTIONS" label="Métrica do gráfico" />
+            <UiSegmented v-model="chartMetric" :options="CHART_METRIC_OPTIONS" :label="t('usage.analytics.chartMetricAria')" />
           </div>
 
           <div class="flex flex-wrap items-center gap-3 text-meta text-muted">
@@ -1055,7 +1057,7 @@ onMounted(async () => {
             <div
               class="flex h-48 items-end gap-1.5 overflow-x-auto border-b border-line pt-4 pb-1"
               role="img"
-              aria-label="Gráfico empilhado de uso diário por provedor"
+              :aria-label="t('usage.analytics.dailyStackedAria')"
             >
               <div
                 v-for="day in stackedDays"
@@ -1103,12 +1105,12 @@ onMounted(async () => {
 
         <section :class="SECTION_CARD_CLASSES">
           <div>
-            <h2 class="text-lead text-ink">Consumo de tokens por agente</h2>
-            <p class="text-meta text-muted">Distribuição do total de tokens entre os agentes no período.</p>
+            <h2 class="text-lead text-ink">{{ t('usage.analytics.tokensByAgentTitle') }}</h2>
+            <p class="text-meta text-muted">{{ t('usage.analytics.tokensByAgentSubtitle') }}</p>
           </div>
           <div v-if="agentPieSlices.length > 0" class="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
             <div ref="pieChartWrapperRef" class="relative grid size-48 shrink-0 place-items-center">
-              <svg viewBox="0 0 200 200" class="size-48 -rotate-90" role="img" aria-label="Gráfico de pizza de consumo de tokens por agente">
+              <svg viewBox="0 0 200 200" class="size-48 -rotate-90" role="img" :aria-label="t('usage.analytics.agentPieAria')">
                 <circle
                   v-for="slice in agentPieSlices"
                   :key="slice.agentId"
@@ -1139,7 +1141,7 @@ onMounted(async () => {
                   </span>
                 </template>
                 <template v-else>
-                  <span class="text-tiny text-muted">Total</span>
+                  <span class="text-tiny text-muted">{{ t('usage.analytics.totalLabel') }}</span>
                   <span class="text-card-title font-semibold tabular-nums text-ink">
                     {{ formatTokenCount(data.totals.totalTokens) }}
                   </span>
@@ -1174,26 +1176,26 @@ onMounted(async () => {
               </li>
             </ul>
           </div>
-          <p v-else class="text-caption text-muted">Sem consumo de tokens por agente no período.</p>
+          <p v-else class="text-caption text-muted">{{ t('usage.analytics.noAgentTokens') }}</p>
         </section>
       </div>
 
       <section :class="SECTION_CARD_CLASSES">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-lead text-ink">Consumo de tokens ao longo do tempo</h2>
+            <h2 class="text-lead text-ink">{{ t('usage.analytics.tokensOverTimeTitle') }}</h2>
             <p class="text-meta text-muted">
-              Evolução diária do total de tokens e de saída + pensamento no período.
+              {{ t('usage.analytics.tokensOverTimeSubtitle') }}
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-3 text-meta text-muted">
             <span class="inline-flex items-center gap-1.5">
               <span class="h-0.5 w-4 rounded-full bg-accent" aria-hidden="true" />
-              <span class="text-ink">Total de tokens</span>
+              <span class="text-ink">{{ t('usage.analytics.totalTokens') }}</span>
             </span>
             <span class="inline-flex items-center gap-1.5">
               <span class="h-0.5 w-4 border-t-2 border-dashed border-ok" aria-hidden="true" />
-              <span class="text-ink">Saída + pens.</span>
+              <span class="text-ink">{{ t('usage.analytics.outputPlusThought') }}</span>
             </span>
           </div>
         </div>
@@ -1204,7 +1206,7 @@ onMounted(async () => {
               :viewBox="`0 0 ${LINE_CHART_W} ${LINE_CHART_H}`"
               class="h-48 w-full min-w-[460px]"
               role="img"
-              aria-label="Gráfico de linha do consumo de tokens ao longo do tempo"
+              :aria-label="t('usage.analytics.tokensLineAria')"
             >
               <defs>
                 <linearGradient id="vokia-tokens-area" x1="0" y1="0" x2="0" y2="1">
@@ -1290,37 +1292,39 @@ onMounted(async () => {
             :style="hoveredLineTooltipStyle"
           >
             <strong class="text-ink">{{ tokenLineChart.points[hoveredLineIndex].date }}</strong>
-            · Total {{ formatTokenCount(tokenLineChart.points[hoveredLineIndex].totalTokens) }}
-            · Saída+pens {{ formatTokenCount(tokenLineChart.points[hoveredLineIndex].outputTotal) }}
-            · {{ tokenLineChart.points[hoveredLineIndex].turns }} turno(s)
-            · {{ tokenLineChart.points[hoveredLineIndex].duration }}
-            · {{ tokenLineChart.points[hoveredLineIndex].cost }}
+            · {{ t('usage.analytics.lineTooltip', {
+              total: formatTokenCount(tokenLineChart.points[hoveredLineIndex].totalTokens),
+              output: formatTokenCount(tokenLineChart.points[hoveredLineIndex].outputTotal),
+              turns: tokenLineChart.points[hoveredLineIndex].turns,
+              duration: tokenLineChart.points[hoveredLineIndex].duration,
+              cost: tokenLineChart.points[hoveredLineIndex].cost,
+            }) }}
           </div>
         </div>
-        <p v-else class="text-caption text-muted">Sem dados diários para exibir a linha de consumo.</p>
+        <p v-else class="text-caption text-muted">{{ t('usage.analytics.noDailyData') }}</p>
       </section>
 
       <section :class="SECTION_CARD_CLASSES">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-lead text-ink">Estatísticas por task</h2>
+            <h2 class="text-lead text-ink">{{ t('usage.analytics.tasksStatsTitle') }}</h2>
             <p class="text-meta text-muted">
-              Consumo de tokens, tempo gasto, razão de vazão (tokens/s) e classificação por esforço (Fibonacci) por card executado.
+              {{ t('usage.analytics.tasksStatsSubtitle') }}
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <div v-if="taskSummary.count > 0" class="flex flex-wrap items-center gap-2 text-meta tabular-nums text-muted">
-              <span>{{ taskSummary.count }} task(s)</span>
-              <span>· Humano est. <strong class="text-ink">{{ taskSummary.totalHumanDuration }}</strong></span>
-              <span>vs IA <strong class="text-ok">{{ taskSummary.totalDuration }}</strong></span>
+              <span>{{ t('usage.analytics.taskCount', { count: taskSummary.count }, taskSummary.count) }}</span>
+              <span>· {{ t('usage.analytics.humanEst') }} <strong class="text-ink">{{ taskSummary.totalHumanDuration }}</strong></span>
+              <span>{{ t('usage.analytics.vsAi') }} <strong class="text-ok">{{ taskSummary.totalDuration }}</strong></span>
               <span v-if="taskSummary.speedup !== '—'" class="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-tiny font-semibold text-ok">
-                {{ taskSummary.speedup }} mais rápido
+                {{ t('usage.analytics.faster', { speedup: taskSummary.speedup }) }}
               </span>
-              <span>· Média {{ taskSummary.avgRate }}</span>
+              <span>· {{ t('usage.analytics.avgRate', { rate: taskSummary.avgRate }) }}</span>
             </div>
             <template v-if="enrichedTasks.length > 0">
-              <UiSegmented v-model="taskChartMode" :options="TASK_CHART_MODE_OPTIONS" label="Visualização do gráfico de tasks" />
-              <UiSegmented v-model="taskChartMetric" :options="TASK_CHART_METRIC_OPTIONS" label="Métrica do gráfico de tasks" />
+              <UiSegmented v-model="taskChartMode" :options="TASK_CHART_MODE_OPTIONS" :label="t('usage.analytics.taskChartModeAria')" />
+              <UiSegmented v-model="taskChartMetric" :options="TASK_CHART_METRIC_OPTIONS" :label="t('usage.analytics.taskChartMetricAria')" />
             </template>
           </div>
         </div>
@@ -1329,15 +1333,15 @@ onMounted(async () => {
           <div v-if="taskChartMode === 'effort'" class="flex flex-col gap-2">
             <div class="flex flex-wrap items-center justify-between gap-2 text-meta text-muted">
               <div class="flex flex-wrap items-center gap-3">
-                <span>Distribuição por nível de esforço Fibonacci (clique em uma barra para filtrar a tabela)</span>
+                <span>{{ t('usage.analytics.effortDistHint') }}</span>
                 <div v-if="taskChartMetric === 'human_vs_ai'" class="flex items-center gap-3">
                   <span class="inline-flex items-center gap-1">
                     <span class="size-2.5 rounded-xs bg-muted/45" aria-hidden="true" />
-                    <span class="text-ink">Humano est.</span>
+                    <span class="text-ink">{{ t('usage.analytics.humanEst') }}</span>
                   </span>
                   <span class="inline-flex items-center gap-1">
                     <span class="size-2.5 rounded-xs bg-ok" aria-hidden="true" />
-                    <span class="text-ink">IA real</span>
+                    <span class="text-ink">{{ t('usage.analytics.aiReal') }}</span>
                   </span>
                 </div>
               </div>
@@ -1347,13 +1351,13 @@ onMounted(async () => {
                 class="cursor-pointer rounded-sm border border-line bg-surface px-2 py-0.5 text-tiny font-medium text-ink hover:bg-hover"
                 @click="selectedEffortFilter = null"
               >
-                Filtro: Fib {{ selectedEffortFilter }} ×
+                {{ t('usage.analytics.clearEffortFilter', { level: selectedEffortFilter }) }}
               </button>
             </div>
             <div
               class="flex h-44 items-end gap-3 border-b border-line pt-4 pb-1"
               role="img"
-              aria-label="Gráfico de consumo e tempo por nível de esforço Fibonacci das tasks"
+              :aria-label="t('usage.analytics.taskEffortChartAria')"
             >
               <button
                 v-for="bucket in taskEffortBuckets"
@@ -1367,7 +1371,7 @@ onMounted(async () => {
                 @click="toggleEffortFilter(bucket.meta.level)"
               >
                 <span class="text-tiny font-medium tabular-nums text-muted">
-                  {{ bucket.count > 0 ? (taskChartMetric === 'human_vs_ai' && bucket.speedup ? `${bucket.count} · ${formatSpeedup(bucket.speedup)}` : `${bucket.count} task(s)`) : '—' }}
+                  {{ bucket.count > 0 ? (taskChartMetric === 'human_vs_ai' && bucket.speedup ? `${bucket.count} · ${formatSpeedup(bucket.speedup)}` : t('usage.analytics.taskCount', { count: bucket.count }, bucket.count)) : '—' }}
                 </span>
                 <div
                   v-if="taskChartMetric === 'human_vs_ai'"
@@ -1400,22 +1404,21 @@ onMounted(async () => {
           <div v-else class="flex flex-col gap-2">
             <div class="flex flex-wrap items-center justify-between gap-2 text-meta text-muted">
               <span>
-                Top {{ taskBarItems.length }} task(s) por
-                {{ taskChartMetric === 'tokens' ? 'consumo de tokens' : taskChartMetric === 'duration' ? 'tempo da IA' : 'tempo humano estimado vs IA real' }},
-                coloridas pelo esforço Fibonacci.
+                {{ t('usage.analytics.topTasksPrefix', { count: taskBarItems.length }) }}
+                {{ taskChartMetric === 'tokens' ? t('usage.analytics.topTasksTokens') : taskChartMetric === 'duration' ? t('usage.analytics.topTasksDuration') : t('usage.analytics.topTasksHumanVsAi') }}{{ t('usage.analytics.topTasksSuffix') }}
               </span>
               <div v-if="taskChartMetric === 'human_vs_ai'" class="flex items-center gap-3">
                 <span class="inline-flex items-center gap-1">
                   <span class="size-2.5 rounded-xs bg-muted/45" aria-hidden="true" />
-                  <span class="text-ink">Humano est.</span>
+                  <span class="text-ink">{{ t('usage.analytics.humanEst') }}</span>
                 </span>
                 <span class="inline-flex items-center gap-1">
                   <span class="size-2.5 rounded-xs bg-ok" aria-hidden="true" />
-                  <span class="text-ink">IA real</span>
+                  <span class="text-ink">{{ t('usage.analytics.aiReal') }}</span>
                 </span>
               </div>
             </div>
-            <div class="flex flex-col gap-1.5" role="img" aria-label="Gráfico de barras horizontais por task">
+            <div class="flex flex-col gap-1.5" role="img" :aria-label="t('usage.analytics.taskBarsAria')">
               <div
                 v-for="item in taskBarItems"
                 :key="item.cardId"
@@ -1468,26 +1471,26 @@ onMounted(async () => {
             :style="hoveredTaskChartTooltipStyle"
           >
             <div class="flex items-center justify-between gap-3">
-              <strong class="text-ink">Esforço Fib {{ hoveredEffortBucket.meta.level }} · {{ hoveredEffortBucket.meta.label }}</strong>
-              <span class="font-semibold text-ink">{{ hoveredEffortBucket.count }} task(s)</span>
+              <strong class="text-ink">{{ t('usage.analytics.effortTooltipHeader', { level: hoveredEffortBucket.meta.level, label: hoveredEffortBucket.meta.label }) }}</strong>
+              <span class="font-semibold text-ink">{{ t('usage.analytics.taskCount', { count: hoveredEffortBucket.count }, hoveredEffortBucket.count) }}</span>
             </div>
             <div class="flex items-center justify-between gap-3 text-meta">
-              <span>Humano est. vs IA</span>
+              <span>{{ t('usage.analytics.humanVsAiLabel') }}</span>
               <span class="font-mono text-ink">
                 {{ formatDurationMs(hoveredEffortBucket.totalHumanDurationMs) }} → {{ formatDurationMs(hoveredEffortBucket.totalDurationMs) }}
                 <strong v-if="hoveredEffortBucket.speedup" class="text-ok">({{ formatSpeedup(hoveredEffortBucket.speedup) }})</strong>
               </span>
             </div>
             <div class="flex items-center justify-between gap-3 text-meta">
-              <span>Tokens</span>
+              <span>{{ t('usage.analytics.colTokens') }}</span>
               <span class="font-mono text-ink">{{ formatTokenCount(hoveredEffortBucket.totalTokens) }}</span>
             </div>
             <div class="flex items-center justify-between gap-3 text-meta">
-              <span>Turnos</span>
+              <span>{{ t('usage.analytics.turnsLabel') }}</span>
               <span class="font-mono text-ink">{{ INT_FORMAT.format(hoveredEffortBucket.totalTurns) }}</span>
             </div>
             <div v-if="hoveredEffortBucket.totalCostUsd !== null" class="flex items-center justify-between gap-3 text-meta">
-              <span>Equiv. API</span>
+              <span>{{ t('usage.analytics.apiEquivLabel') }}</span>
               <span class="font-mono text-ink">{{ formatEstimatedUsd(hoveredEffortBucket.totalCostUsd) }}</span>
             </div>
             <div v-if="hoveredEffortBucket.sampleTitles.length > 0" class="mt-0.5 border-t border-line pt-1 text-tiny text-muted">
@@ -1505,22 +1508,22 @@ onMounted(async () => {
             <div class="flex items-center justify-between gap-2">
               <strong class="truncate text-ink">{{ hoveredTaskBar.code }} · {{ hoveredTaskBar.title }}</strong>
               <span class="shrink-0 font-mono text-tiny font-semibold text-ink">
-                Fib {{ hoveredTaskBar.effort.level }}{{ hoveredTaskBar.effortEstimated ? ' (est.)' : '' }}
+                Fib {{ hoveredTaskBar.effort.level }}{{ hoveredTaskBar.effortEstimated ? ` ${t('usage.analytics.estSuffix')}` : '' }}
               </span>
             </div>
             <div class="flex items-center justify-between gap-3 text-meta">
-              <span>Humano est. vs IA</span>
+              <span>{{ t('usage.analytics.humanVsAiLabel') }}</span>
               <span class="font-mono text-ink">
                 {{ formatDurationMs(hoveredTaskBar.humanDurationMs) }} → {{ formatDurationMs(hoveredTaskBar.durationMs) }}
                 <strong v-if="hoveredTaskBar.speedup" class="text-ok">({{ formatSpeedup(hoveredTaskBar.speedup) }})</strong>
               </span>
             </div>
             <div class="flex items-center justify-between gap-3 text-meta">
-              <span>Tokens / Turnos</span>
-              <span class="font-mono text-ink">{{ formatTokenCount(hoveredTaskBar.totalTokens) }} · {{ hoveredTaskBar.turns }} turno(s)</span>
+              <span>{{ t('usage.analytics.tokensTurnsLabel') }}</span>
+              <span class="font-mono text-ink">{{ formatTokenCount(hoveredTaskBar.totalTokens) }} · {{ t('usage.analytics.turnsCount', { count: hoveredTaskBar.turns }, hoveredTaskBar.turns) }}</span>
             </div>
             <div class="flex items-center justify-between gap-3 text-meta">
-              <span>Razão / Equiv. API</span>
+              <span>{{ t('usage.analytics.rateApiLabel') }}</span>
               <span class="font-mono text-ink">{{ hoveredTaskBar.rate }} · {{ hoveredTaskBar.cost }}</span>
             </div>
           </div>
@@ -1540,9 +1543,9 @@ onMounted(async () => {
             <span
               class="inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-mono text-tiny font-semibold"
               :class="String(row.effortBadgeClass)"
-              :title="row.effortEstimated ? 'Estimado automaticamente pelo uso (não definido no card)' : 'Definido no card / triagem'"
+              :title="row.effortEstimated ? t('usage.analytics.effortEstimatedTitle') : t('usage.analytics.effortDefinedTitle')"
             >
-              Fib {{ row.effortLevel }} · {{ row.effortLabel }}{{ row.effortEstimated ? ' (est.)' : '' }}
+              Fib {{ row.effortLevel }} · {{ row.effortLabel }}{{ row.effortEstimated ? ` ${t('usage.analytics.estSuffix')}` : '' }}
             </span>
           </template>
           <template #cell-comparison="{ row }">
@@ -1564,12 +1567,12 @@ onMounted(async () => {
             <span :class="row.unpriced ? 'text-muted italic' : ''">{{ row.cost }}</span>
           </template>
         </UiTable>
-        <p v-else class="text-caption text-muted">Nenhuma task vinculada aos turnos deste período.</p>
+        <p v-else class="text-caption text-muted">{{ t('usage.analytics.noTasksInPeriod') }}</p>
       </section>
 
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <section :class="SECTION_CARD_CLASSES">
-          <h2 class="text-lead text-ink">Consumo por agente</h2>
+          <h2 class="text-lead text-ink">{{ t('usage.analytics.byAgentTitle') }}</h2>
           <UiTable :columns="AGENT_COLUMNS" :rows="agentRows" :min-width="460">
             <template #cell-agent="{ row }">
               <span class="inline-flex items-center gap-2 font-medium text-ink">
@@ -1584,7 +1587,7 @@ onMounted(async () => {
         </section>
 
         <section :class="SECTION_CARD_CLASSES">
-          <h2 class="text-lead text-ink">Consumo por modelo</h2>
+          <h2 class="text-lead text-ink">{{ t('usage.analytics.byModelTitle') }}</h2>
           <UiTable :columns="MODEL_COLUMNS" :rows="modelRows" :min-width="460">
             <template #cell-model="{ row }">
               <div class="flex flex-col">
@@ -1601,9 +1604,9 @@ onMounted(async () => {
 
       <section :class="SECTION_CARD_CLASSES">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 class="text-lead text-ink">Tabela diária</h2>
+          <h2 class="text-lead text-ink">{{ t('usage.analytics.dailyTableTitle') }}</h2>
           <span class="text-meta text-muted">
-            Valores numéricos exatos · {{ COST_BADGE_LABEL }}
+            {{ t('usage.analytics.dailyTableMeta', { badge: COST_BADGE_LABEL }) }}
           </span>
         </div>
         <UiTable :columns="DAILY_COLUMNS" :rows="dailyRows" :min-width="760">

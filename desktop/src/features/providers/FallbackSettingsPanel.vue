@@ -139,7 +139,7 @@ function providerOf(cli: string) {
 }
 
 function providerLabel(cli: string): string {
-  return providerOf(cli)?.label ?? (cli || 'Não definido')
+  return providerOf(cli)?.label ?? (cli || t('providers.fallback.undefined'))
 }
 
 function isProviderInstalled(cli: string): boolean {
@@ -169,27 +169,27 @@ function describeTarget(item: Pick<FallbackChainItem, 'cli' | 'modelTier' | 'mod
   if (item.model) {
     parts.push(item.model)
   } else if (item.modelTier) {
-    parts.push(`Nível ${TIER_LABELS.value[item.modelTier]}`)
+    parts.push(t('providers.fallback.tierDescription', { tier: TIER_LABELS.value[item.modelTier] }))
   } else {
-    parts.push('Modelo padrão')
+    parts.push(t('providers.fallback.defaultModel'))
   }
   const effort = normalizeReasoningEffort(item.reasoningEffort)
   if (effort) {
-    parts.push(`Raciocínio ${EFFORT_LABELS[effort]}`)
+    parts.push(t('providers.fallback.reasoningDescription', { effort: EFFORT_LABELS[effort] }))
   }
   return parts.join(' · ')
 }
 
 function stepWarning(item: FallbackChainItem, index: number): string | null {
   if (!isProviderInstalled(item.cli)) {
-    return 'Provedor não instalado ou desconectado.'
+    return t('providers.fallback.warnNotInstalled')
   }
   if (
     activeLlm.active.cli === item.cli &&
     (activeLlm.active.model ?? null) === (item.model ?? null) &&
     (activeLlm.active.modelTier ?? null) === (item.modelTier ?? null)
   ) {
-    return 'Repete exatamente o modelo principal.'
+    return t('providers.fallback.warnRepeatsPrimary')
   }
   const duplicateIndex = chain.value.findIndex(
     (other, idx) =>
@@ -199,7 +199,7 @@ function stepWarning(item: FallbackChainItem, index: number): string | null {
       (other.modelTier ?? null) === (item.modelTier ?? null),
   )
   if (duplicateIndex !== -1 && duplicateIndex < index) {
-    return `Duplica o passo ${duplicateIndex + 1}.`
+    return t('providers.fallback.warnDuplicatesStep', { step: duplicateIndex + 1 })
   }
   return null
 }
@@ -354,9 +354,9 @@ async function saveConfig(): Promise<void> {
       cooldownSecs: Math.max(0, Number(cooldownSecs.value) || 0),
       chain: chain.value,
     })
-    feedbackMsg.value = 'Cadeia de fallback salva.'
+    feedbackMsg.value = t('providers.fallback.saved')
   } catch (error) {
-    feedbackError.value = `Não foi possível salvar: ${String(error)}`
+    feedbackError.value = t('providers.fallback.saveError', { error: String(error) })
   } finally {
     saving.value = false
   }
@@ -373,30 +373,30 @@ async function saveConfig(): Promise<void> {
     </section>
   </div>
   <div v-else class="flex flex-col gap-4">
-    <section data-testid="fallback-chain-editor" aria-label="Fallback e roteamento" :class="PANEL_CLASSES">
+    <section data-testid="fallback-chain-editor" :aria-label="t('settings.sectionNames.fallback')" :class="PANEL_CLASSES">
       <div class="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
         <div class="flex flex-col gap-1">
           <div class="flex items-center gap-2">
-            <h3 class="text-control font-semibold text-ink">Cadeia de fallback automático</h3>
+            <h3 class="text-control font-semibold text-ink">{{ t('providers.fallback.title') }}</h3>
             <span
               class="rounded-sm px-2 py-0.5 text-tiny font-semibold"
               :class="enabled ? 'bg-ok-soft text-ok' : 'bg-surface-2 text-muted'"
             >
-              {{ enabled ? `Ativo · ${chain.length} ${chain.length === 1 ? 'passo' : 'passos'}` : 'Desativado' }}
+              {{ enabled ? t('providers.fallback.statusActive', { count: chain.length }, chain.length) : t('providers.fallback.statusDisabled') }}
             </span>
           </div>
           <p class="text-caption text-muted">
-            Quando o provedor principal atingir limite de uso ou recusar o modelo, os turnos seguem a ordem abaixo.
+            {{ t('providers.fallback.description') }}
           </p>
         </div>
-        <UiSwitch v-model="enabled" label="Ativar fallback automático" />
+        <UiSwitch v-model="enabled" :label="t('providers.fallback.enableLabel')" />
       </div>
 
       <!-- Cooldown -->
       <div class="flex flex-wrap items-center justify-between gap-3" :class="!enabled && 'opacity-50 pointer-events-none'">
         <div class="flex flex-col gap-0.5">
-          <span class="text-label font-medium text-ink">Cooldown após falha ou limite</span>
-          <span class="text-small text-muted">Tempo de espera antes de tentar o provedor original novamente.</span>
+          <span class="text-label font-medium text-ink">{{ t('providers.fallback.cooldownTitle') }}</span>
+          <span class="text-small text-muted">{{ t('providers.fallback.cooldownHint') }}</span>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
           <button
@@ -413,7 +413,7 @@ async function saveConfig(): Promise<void> {
               v-model.number="cooldownSecs"
               type="number"
               min="0"
-              aria-label="Cooldown em segundos"
+              :aria-label="t('providers.fallback.cooldownAria')"
               class="w-20"
               :class="INPUT_CLASSES"
             />
@@ -427,7 +427,7 @@ async function saveConfig(): Promise<void> {
         <div :class="CARD_CLASSES" class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
             <span class="grid h-6 min-w-14 place-items-center rounded-sm bg-accent-soft px-2 text-tiny font-semibold text-accent">
-              Principal
+              {{ t('providers.fallback.primaryBadge') }}
             </span>
             <span
               class="size-2 shrink-0 rounded-full"
@@ -440,13 +440,13 @@ async function saveConfig(): Promise<void> {
             </div>
           </div>
           <UiButton variant="quiet" size="sm" @press="providersStore.openSetup()">
-            Trocar principal
+            {{ t('providers.fallback.changePrimary') }}
           </UiButton>
         </div>
 
         <div class="flex items-center gap-2 pl-4 text-tiny text-muted">
           <span class="h-4 w-px bg-line" aria-hidden="true" />
-          <span>Se atingir limite ou falhar (cooldown {{ cooldownSecs }}s)</span>
+          <span>{{ t('providers.fallback.cooldownArrow', { secs: cooldownSecs }) }}</span>
         </div>
 
         <ul v-if="chain.length > 0" class="flex flex-col gap-2">
@@ -467,7 +467,7 @@ async function saveConfig(): Promise<void> {
               <div class="flex min-w-0 items-center gap-2.5">
                 <span
                   class="cursor-grab text-muted select-none active:cursor-grabbing"
-                  title="Arraste para reordenar"
+                  :title="t('providers.fallback.dragToReorder')"
                   aria-hidden="true"
                 >
                   ⋮⋮
@@ -491,7 +491,7 @@ async function saveConfig(): Promise<void> {
                   variant="quiet"
                   size="sm"
                   :disabled="index === 0"
-                  aria-label="Mover passo para cima"
+                  :aria-label="t('providers.fallback.moveUp')"
                   @press="moveStep(index, index - 1)"
                 >
                   ↑
@@ -500,20 +500,20 @@ async function saveConfig(): Promise<void> {
                   variant="quiet"
                   size="sm"
                   :disabled="index === chain.length - 1"
-                  aria-label="Mover passo para baixo"
+                  :aria-label="t('providers.fallback.moveDown')"
                   @press="moveStep(index, index + 1)"
                 >
                   ↓
                 </UiButton>
                 <UiEditButton
-                  :label="expandedIndex === index ? 'Fechar edição' : 'Editar'"
+                  :label="expandedIndex === index ? t('providers.fallback.closeEdit') : t('common.edit')"
                   @press="expandedIndex = expandedIndex === index ? null : index"
                 />
                 <UiDeleteButton
-                  label="Remover"
-                  confirm-title="Remover fallback"
-                  :confirm-message="`Remover ${item.cli} da ordem de fallback?`"
-                  confirm-label="Remover"
+                  :label="t('providers.remove')"
+                  :confirm-title="t('providers.fallback.removeTitle')"
+                  :confirm-message="t('providers.fallback.removeMessage', { cli: item.cli })"
+                  :confirm-label="t('providers.remove')"
                   @press="removeStep(index)"
                 />
               </div>
@@ -529,60 +529,60 @@ async function saveConfig(): Promise<void> {
               class="mt-3 grid grid-cols-1 gap-2.5 border-t border-line pt-3 sm:grid-cols-2 lg:grid-cols-4"
             >
               <label class="flex flex-col gap-1 text-small text-muted">
-                <span>Provedor</span>
+                <span>{{ t('providers.fallback.providerLabel') }}</span>
                 <UiSelect
                   :model-value="item.cli"
                   :options="providerOptions"
-                  label="Provedor"
+                  :label="t('providers.fallback.providerLabel')"
                   @update:model-value="updateStepCli(index, $event ?? '')"
                 />
               </label>
 
               <label class="flex flex-col gap-1 text-small text-muted">
-                <span>Seleção</span>
+                <span>{{ t('providers.fallback.selectionLabel') }}</span>
                 <UiSelect
                   :model-value="targetModeOf(item)"
                   :options="MODE_OPTIONS"
-                  label="Seleção"
+                  :label="t('providers.fallback.selectionLabel')"
                   @update:model-value="updateStepMode(index, $event as TargetMode)"
                 />
               </label>
 
               <label v-if="targetModeOf(item) === 'tier'" class="flex flex-col gap-1 text-small text-muted">
-                <span>Nível</span>
+                <span>{{ t('providers.fallback.tierFieldLabel') }}</span>
                 <UiSelect
                   :model-value="item.modelTier ?? 'intermediate'"
                   :options="TIER_OPTIONS"
-                  label="Nível"
+                  :label="t('providers.fallback.tierFieldLabel')"
                   @update:model-value="updateStepTier(index, $event as ModelTier)"
                 />
               </label>
 
               <label v-else class="flex flex-col gap-1 text-small text-muted">
-                <span>Modelo</span>
+                <span>{{ t('providers.fallback.modelLabel') }}</span>
                 <UiSelect
                   v-if="modelOptionsFor(item.cli).length > 0"
                   :model-value="item.model ?? ''"
                   :options="modelOptionsFor(item.cli)"
-                  label="Modelo"
+                  :label="t('providers.fallback.modelLabel')"
                   @update:model-value="updateStepModel(index, $event ?? '')"
                 />
                 <input
                   v-else
                   :value="item.model ?? ''"
                   type="text"
-                  placeholder="ID do modelo"
+                  :placeholder="t('providers.fallback.modelIdPlaceholder')"
                   :class="INPUT_CLASSES"
                   @input="updateStepModel(index, ($event.target as HTMLInputElement).value)"
                 />
               </label>
 
               <label class="flex flex-col gap-1 text-small text-muted">
-                <span>Raciocínio</span>
+                <span>{{ t('providers.fallback.reasoningLabel') }}</span>
                 <UiSelect
                   :model-value="item.reasoningEffort ?? ''"
                   :options="EFFORT_SELECT_OPTIONS"
-                  label="Raciocínio"
+                  :label="t('providers.fallback.reasoningLabel')"
                   @update:model-value="updateStepEffort(index, $event ?? '')"
                 />
               </label>
@@ -590,7 +590,7 @@ async function saveConfig(): Promise<void> {
           </li>
         </ul>
         <div v-else class="rounded-md border border-dashed border-line px-4 py-5 text-center text-caption text-muted">
-          Nenhum passo na cadeia de fallback. Adicione um provedor abaixo para garantir continuidade automática.
+          {{ t('providers.fallback.emptyChain') }}
         </div>
       </div>
 
@@ -600,51 +600,51 @@ async function saveConfig(): Promise<void> {
         class="flex flex-wrap items-end gap-2 rounded-md border border-line bg-surface-2/40 p-3"
       >
         <label class="flex flex-col gap-1 text-small text-muted">
-          <span>Provedor</span>
-          <UiSelect :model-value="newCli" :options="providerOptions" label="Provedor de fallback" @update:model-value="onNewCliChange" />
+          <span>{{ t('providers.fallback.providerLabel') }}</span>
+          <UiSelect :model-value="newCli" :options="providerOptions" :label="t('providers.fallback.providerFallbackLabel')" @update:model-value="onNewCliChange" />
         </label>
         <label class="flex flex-col gap-1 text-small text-muted">
-          <span>Modo</span>
+          <span>{{ t('providers.fallback.modeLabel') }}</span>
           <UiSelect
             :model-value="newMode"
             :options="MODE_OPTIONS"
-            label="Modo de seleção"
+            :label="t('providers.fallback.selectionModeLabel')"
             @update:model-value="onNewModeChange($event as TargetMode)"
           />
         </label>
         <label v-if="newMode === 'tier'" class="flex flex-col gap-1 text-small text-muted">
-          <span>Nível</span>
-          <UiSelect v-model="newTier" :options="TIER_OPTIONS" label="Nível de fallback" />
+          <span>{{ t('providers.fallback.tierFieldLabel') }}</span>
+          <UiSelect v-model="newTier" :options="TIER_OPTIONS" :label="t('providers.fallback.tierFallbackLabel')" />
         </label>
         <label v-else class="flex flex-col gap-1 text-small text-muted">
-          <span>Modelo</span>
+          <span>{{ t('providers.fallback.modelLabel') }}</span>
           <UiSelect
             v-if="modelOptionsFor(newCli).length > 0"
             v-model="newModel"
             :options="modelOptionsFor(newCli)"
-            label="Modelo de fallback"
+            :label="t('providers.fallback.modelFallbackLabel')"
           />
           <input
             v-else
             v-model="newModel"
             type="text"
-            placeholder="ID do modelo"
+            :placeholder="t('providers.fallback.modelIdPlaceholder')"
             :class="INPUT_CLASSES"
           />
         </label>
         <label class="flex flex-col gap-1 text-small text-muted">
-          <span>Raciocínio</span>
-          <UiSelect v-model="newEffort" :options="EFFORT_SELECT_OPTIONS" label="Raciocínio" />
+          <span>{{ t('providers.fallback.reasoningLabel') }}</span>
+          <UiSelect v-model="newEffort" :options="EFFORT_SELECT_OPTIONS" :label="t('providers.fallback.reasoningLabel')" />
         </label>
         <UiButton variant="quiet" size="sm" :disabled="!newCli" @press="addStep()">
-          + Adicionar passo
+          {{ t('providers.fallback.addStep') }}
         </UiButton>
       </div>
 
       <!-- Preview da rota + Ações de salvamento -->
       <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
         <div class="flex min-w-0 flex-wrap items-center gap-1.5 text-small text-muted">
-          <span class="font-medium text-ink">Rota:</span>
+          <span class="font-medium text-ink">{{ t('providers.fallback.routeLabel') }}</span>
           <span>{{ providerLabel(activeLlm.active.cli) }}</span>
           <template v-for="(item, idx) in chain" :key="`route-${idx}`">
             <span aria-hidden="true">→</span>
@@ -654,7 +654,7 @@ async function saveConfig(): Promise<void> {
 
         <div class="flex items-center gap-2">
           <span v-if="hasUnsavedChanges" class="text-small font-medium text-warn-text">
-            Alterações não salvas
+            {{ t('providers.fallback.unsavedChanges') }}
           </span>
           <UiButton
             v-if="hasUnsavedChanges"
@@ -663,7 +663,7 @@ async function saveConfig(): Promise<void> {
             :disabled="saving"
             @press="discardChanges()"
           >
-            Descartar
+            {{ t('providers.fallback.discard') }}
           </UiButton>
           <UiButton
             variant="primary"
@@ -671,7 +671,7 @@ async function saveConfig(): Promise<void> {
             :disabled="saving || !hasUnsavedChanges"
             @press="saveConfig()"
           >
-            {{ saving ? 'Salvando...' : 'Salvar cadeia' }}
+            {{ saving ? t('common.saving') : t('providers.fallback.saveChain') }}
           </UiButton>
         </div>
       </div>
@@ -682,14 +682,14 @@ async function saveConfig(): Promise<void> {
 
     <!-- Desvios temporários ativos -->
     <section
-      aria-label="Desvios temporários ativos"
+      :aria-label="t('providers.fallback.overridesTitle')"
       class="flex flex-col gap-3 rounded-md border border-line bg-surface p-5"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 class="text-control font-semibold text-ink">Desvios temporários ativos</h3>
+          <h3 class="text-control font-semibold text-ink">{{ t('providers.fallback.overridesTitle') }}</h3>
           <p class="text-caption text-muted">
-            Agentes que estão usando temporariamente outro provedor/modelo nesta sessão.
+            {{ t('providers.fallback.overridesDesc') }}
           </p>
         </div>
         <UiButton
@@ -698,7 +698,7 @@ async function saveConfig(): Promise<void> {
           size="sm"
           @press="activeLlm.clearAllOverrides()"
         >
-          Restaurar todos
+          {{ t('providers.fallback.restoreAll') }}
         </UiButton>
       </div>
 
@@ -720,11 +720,11 @@ async function saveConfig(): Promise<void> {
             </span>
           </div>
           <UiButton variant="quiet" size="sm" @press="activeLlm.clearOverride(ov.agent)">
-            Restaurar
+            {{ t('providers.restore') }}
           </UiButton>
         </li>
       </ul>
-      <p v-else class="text-caption text-muted">Nenhum agente em fallback temporário no momento.</p>
+      <p v-else class="text-caption text-muted">{{ t('providers.fallback.noOverrides') }}</p>
     </section>
   </div>
 </template>

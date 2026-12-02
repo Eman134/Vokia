@@ -1,3 +1,5 @@
+import { t } from '../../i18n'
+
 export interface MemoryFact {
   text: string
   // null marca a preferência do usuário, que usa a inicial em vez do retrato.
@@ -58,6 +60,10 @@ export const MEMORY_FACTS: readonly MemoryFact[] = [
     suggested: true,
   },
 ]
+
+export function getMemoryNote(): string {
+  return t('memory.sample.memoryNote')
+}
 
 export const MEMORY_NOTE =
   'Salva em .vokia/memory/ como Markdown, versionada com o código. Cada fato guarda a origem: conversa, tarefa ou artefato.'

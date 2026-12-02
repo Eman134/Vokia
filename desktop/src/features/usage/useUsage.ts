@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import { useProviders } from '../providers/useProviders'
 import { useActiveLlm } from '../providers/useActiveLlm'
 import type {
@@ -170,7 +171,7 @@ export const useUsage = defineStore('usage', () => {
 
   const ariaLabel = computed(() => {
     if (providerList.value.length === 0) {
-      return 'Uso dos planos: sem dados'
+      return t('usage.ariaEmpty')
     }
     const parts = providerList.value
       .map((provider) => {
@@ -178,12 +179,12 @@ export const useUsage = defineStore('usage', () => {
         if (!window) return null
         const label = providerShortName(provider)
         if (isUsingCredits(provider)) {
-          return `${label} usando créditos`
+          return t('usage.ariaUsingCredits', { label })
         }
         return `${label} ${window.percent}%`
       })
       .filter((item): item is string => item !== null)
-    return parts.length > 0 ? `Uso dos planos: ${parts.join(', ')}` : 'Uso dos planos: sem dados'
+    return parts.length > 0 ? t('usage.ariaSummary', { parts: parts.join(', ') }) : t('usage.ariaEmpty')
   })
 
   function refreshClock(): void {
@@ -277,7 +278,7 @@ export const useUsage = defineStore('usage', () => {
       }
     } catch (error) {
       running = false
-      startupError.value = `Não foi possível iniciar o uso dos planos: ${String(error)}`
+      startupError.value = t('usage.startupError', { error: String(error) })
     }
   }
 

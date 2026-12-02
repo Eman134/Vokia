@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import type { BalloonItem } from '../balloon/balloonTypes'
 import type { MascotLook } from '../brand/mascotArt'
 import { PAUSE_THRESHOLD, WARN_THRESHOLD, renewsLabel } from './usagePlans'
@@ -31,7 +32,7 @@ export function buildLimitBalloon(kind: LimitNoticeKind, context: LimitContext):
   const { fiveHourPercent, sevenDayPercent, resetsAt, nowMs } = context
   const id = `limit:${kind}:${resetsAt}`
   const mascot = LIMIT_MASCOT[kind]
-  const source = 'uso do plano'
+  const source = 'uso do plano' as const
 
   if (kind === 'warn75') {
     return {
@@ -39,11 +40,14 @@ export function buildLimitBalloon(kind: LimitNoticeKind, context: LimitContext):
       kind: 'limit',
       source,
       title: '75%',
-      text: `Claude em ${fiveHourPercent}% da janela de 5 h. ${renewsLabel(resetsAt, nowMs)}. Passar a liderança para Sonnet até renovar?`,
+      text: t('usage.notice.warn75Text', {
+        percent: fiveHourPercent,
+        renews: renewsLabel(resetsAt, nowMs),
+      }),
       mascot,
       actions: [
-        { id: 'economy', label: 'Modo econômico', disabled: true },
-        { id: 'later', label: 'Agora não' },
+        { id: 'economy', label: t('usage.notice.economyMode'), disabled: true },
+        { id: 'later', label: t('usage.notice.notNow') },
       ],
     }
   }
@@ -53,12 +57,15 @@ export function buildLimitBalloon(kind: LimitNoticeKind, context: LimitContext):
       id,
       kind: 'limit',
       source,
-      title: 'Time pausado pelo limite',
-      text: `O Claude chegou a ${fiveHourPercent}% da janela de 5 h. O time volta sozinho quando a janela renovar (${renewsLabel(resetsAt, nowMs)}).`,
+      title: t('usage.notice.pause90Title'),
+      text: t('usage.notice.pause90Text', {
+        percent: fiveHourPercent,
+        renews: renewsLabel(resetsAt, nowMs),
+      }),
       mascot,
       actions: [
-        { id: 'codex', label: 'Continuar com o Codex', disabled: true },
-        { id: 'wait', label: 'Esperar' },
+        { id: 'codex', label: t('usage.notice.continueWithCodex'), disabled: true },
+        { id: 'wait', label: t('usage.notice.wait') },
       ],
     }
   }
@@ -67,8 +74,11 @@ export function buildLimitBalloon(kind: LimitNoticeKind, context: LimitContext):
     id,
     kind: 'limit',
     source,
-    title: 'Janela renovada, o time voltou',
-    text: `Claude em ${fiveHourPercent}% de 5 h e ${sevenDayPercent}% da semana.`,
+    title: t('usage.notice.renewedTitle'),
+    text: t('usage.notice.renewedText', {
+      fiveHour: fiveHourPercent,
+      sevenDay: sevenDayPercent,
+    }),
     mascot,
     actions: [{ id: 'ok', label: 'Ok' }],
   }

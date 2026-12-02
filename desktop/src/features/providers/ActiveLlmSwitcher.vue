@@ -140,7 +140,7 @@ function handleOpenBackup(): void {
       variant="quiet"
       size="sm"
       class="w-7 px-0"
-      aria-label="Selecionar provedor, modelo e esforço"
+      :aria-label="t('providers.selectPrompt')"
       :title="activeTooltip"
       aria-haspopup="dialog"
       :aria-expanded="Boolean(open)"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiDeleteButton from '../../ui/UiDeleteButton.vue'
@@ -23,11 +24,13 @@ import { useRoster } from '../team/useRoster'
 import type { ModelTier } from '../team/teamApi'
 
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
-const TRANSPORT_LABELS: Record<ToolTransport, string> = {
-  'mcp-native': 'MCP nativo',
-  'vokia-cli': 'Vokia CLI',
-  none: 'Só texto',
-}
+const { t } = useI18n()
+
+const TRANSPORT_LABELS = computed<Record<ToolTransport, string>>(() => ({
+  'mcp-native': t('providers.setup.transportMcp'),
+  'vokia-cli': t('providers.setup.transportVokiaCli'),
+  none: t('providers.setup.transportNone'),
+}))
 
 function effectiveTransport(provider: ProviderConfig): ToolTransport {
   if (provider.toolTransport === 'none') return 'none'
@@ -46,11 +49,11 @@ const providersStore = useProviders()
 const roster = useRoster()
 const originalEditTiers = ref<{ basic: string; intermediate: string; advanced: string } | null>(null)
 const confirmApplyTiers = ref<{ changed: ModelTier[] } | null>(null)
-const TIER_LABELS: Record<ModelTier, string> = {
-  basic: 'Básico',
-  intermediate: 'Intermediário',
-  advanced: 'Avançado',
-}
+const TIER_LABELS = computed<Record<ModelTier, string>>(() => ({
+  basic: t('providers.tierBasic'),
+  intermediate: t('providers.tierIntermediate'),
+  advanced: t('providers.tierAdvanced'),
+}))
 const titleId = useId()
 const editTitleId = useId()
 const addTitleId = useId()
@@ -188,12 +191,12 @@ function closeMain(): void {
 
 function formatTestError(result: TestProviderResult): string {
   if (result.errorKind === 'model-unavailable') {
-    return `Modelo indisponível na sua conta (${result.errorMessage ?? 'sem detalhes'}). Escolha outro modelo descoberto.`
+    return t('providers.setup.errorModelUnavailable', { detail: result.errorMessage ?? t('providers.setup.noDetails') })
   }
   if (result.errorKind === 'limit') {
-    return `Limite de uso atingido (${result.errorMessage ?? 'tente outro provedor'}).`
+    return t('providers.setup.errorLimit', { detail: result.errorMessage ?? t('providers.setup.tryAnotherProvider') })
   }
-  return result.errorMessage ?? 'Falha ao testar provedor.'
+  return result.errorMessage ?? t('providers.setup.errorTestFailed')
 }
 
 async function testFromList(provider: ProviderWithStatus): Promise<void> {
@@ -405,7 +408,7 @@ async function copyPrompt(): Promise<void> {
     await navigator.clipboard.writeText(setupPrompt.value)
     copiedPrompt.value = true
   } catch (err) {
-    actionError.value = `Não foi possível copiar: ${String(err)}`
+    actionError.value = t('providers.setup.copyError', { error: String(err) })
   }
 }
 
@@ -444,13 +447,13 @@ function parseAndApplyJson(): boolean {
   try {
     const parsed = JSON.parse(raw) as Partial<ProviderConfig>
     if (!parsed || typeof parsed !== 'object' || !parsed.id || !parsed.defaultCommand) {
-      jsonError.value = 'JSON inválido: informe ao menos "id" e "defaultCommand".'
+      jsonError.value = t('providers.setup.invalidJsonMissing')
       return false
     }
     applyConfigToAddDraft(parsed as ProviderConfig)
     return true
   } catch (err) {
-    jsonError.value = `JSON inválido: ${String(err)}`
+    jsonError.value = t('providers.setup.invalidJsonParse', { error: String(err) })
     return false
   }
 }
@@ -522,11 +525,11 @@ async function saveAddWithoutTest(): Promise<void> {
     >
       <header class="flex items-center justify-between gap-3">
         <div>
-          <h2 :id="titleId" class="text-control font-bold text-ink">Provedores de LLM</h2>
-          <p class="text-caption text-muted">Gerencie os modelos disponíveis ou adicione novas CLIs.</p>
+          <h2 :id="titleId" class="text-control font-bold text-ink">{{ t('providers.setup.title') }}</h2>
+          <p class="text-caption text-muted">{{ t('providers.setup.subtitle') }}</p>
         </div>
         <div class="flex items-center gap-2">
-          <UiCreateButton @press="openAddModal()">Novo provedor</UiCreateButton>
+          <UiCreateButton @press="openAddModal()">{{ t('providers.setup.newProvider') }}</UiCreateButton>
           <UiCloseButton @press="closeMain()" />
         </div>
       </header>
@@ -559,7 +562,7 @@ async function saveAddWithoutTest(): Promise<void> {
                     class="inline-flex h-5 items-center rounded-sm px-2 text-small font-medium"
                     :class="provider.installed ? 'bg-ok-soft text-ok' : 'bg-surface-2 text-muted'"
                   >
-                    {{ provider.installed ? 'Instalado' : 'Ausente' }}
+                    {{ provider.installed ? t('providers.setup.installed') : t('providers.status.missing') }}
                   </span>
                   <span
                     data-testid="provider-tool-transport"
@@ -582,12 +585,12 @@ async function saveAddWithoutTest(): Promise<void> {
                 :disabled="testingId === provider.id"
                 @press="testFromList(provider)"
               >
-                {{ testingId === provider.id ? 'Testando...' : 'Testar' }}
+                {{ testingId === provider.id ? t('providers.testing') : t('settings.sections.agents.test') }}
               </UiButton>
               <UiEditButton @press="openEditModal(provider)" />
               <UiDeleteButton
                 v-if="!provider.builtinSeed && provider.id !== 'claude'"
-                label="Remover"
+                :label="t('providers.remove')"
                 @press="openRemoveModal(provider)"
               />
             </div>
@@ -600,7 +603,7 @@ async function saveAddWithoutTest(): Promise<void> {
           >
             {{
               listTestResults[provider.id]!.ok
-                ? `Conexão OK (${listTestResults[provider.id]!.latencyMs} ms)`
+                ? t('providers.setup.connectionOk', { ms: listTestResults[provider.id]!.latencyMs })
                 : formatTestError(listTestResults[provider.id]!)
             }}
           </p>
@@ -626,7 +629,7 @@ async function saveAddWithoutTest(): Promise<void> {
       >
         <div class="flex items-center justify-between gap-3">
           <div>
-            <h3 :id="editTitleId" class="text-control font-bold text-ink">Editar {{ editingDraft.label }}</h3>
+            <h3 :id="editTitleId" class="text-control font-bold text-ink">{{ t('providers.setup.editTitle', { label: editingDraft.label }) }}</h3>
             <p class="font-mono text-small text-muted">{{ editingDraft.defaultCommand }}</p>
           </div>
           <UiCloseButton @press="closeEditModal()" />
@@ -634,31 +637,31 @@ async function saveAddWithoutTest(): Promise<void> {
 
         <div class="flex flex-col gap-3">
           <label class="flex flex-col gap-1.5">
-            <span class="text-label font-medium text-muted">Básico</span>
+            <span class="text-label font-medium text-muted">{{ t('providers.tierBasic') }}</span>
             <UiCombobox
               v-model="editingDraft.tiers.basic"
               :options="editingDraft.models"
               :loading="Boolean(providersStore.discovering[editingDraft.id])"
               show-refresh
-              refresh-label="Atualizar"
-              placeholder="Modelo básico"
+              :refresh-label="t('providers.refresh')"
+              :placeholder="t('providers.setup.basicPlaceholder')"
               @refresh="refreshEditModels()"
             />
           </label>
           <label class="flex flex-col gap-1.5">
-            <span class="text-label font-medium text-muted">Intermediário</span>
+            <span class="text-label font-medium text-muted">{{ t('providers.tierIntermediate') }}</span>
             <UiCombobox
               v-model="editingDraft.tiers.intermediate"
               :options="editingDraft.models"
-              placeholder="Modelo intermediário"
+              :placeholder="t('providers.setup.intermediatePlaceholder')"
             />
           </label>
           <label class="flex flex-col gap-1.5">
-            <span class="text-label font-medium text-muted">Avançado</span>
+            <span class="text-label font-medium text-muted">{{ t('providers.tierAdvanced') }}</span>
             <UiCombobox
               v-model="editingDraft.tiers.advanced"
               :options="editingDraft.models"
-              placeholder="Modelo avançado"
+              :placeholder="t('providers.setup.advancedPlaceholder')"
             />
           </label>
         </div>
@@ -670,17 +673,17 @@ async function saveAddWithoutTest(): Promise<void> {
           class="text-small"
           :class="editTestResult.ok ? 'text-ok' : 'text-danger'"
         >
-          {{ editTestResult.ok ? `Conexão OK (${editTestResult.latencyMs} ms)` : formatTestError(editTestResult) }}
+          {{ editTestResult.ok ? t('providers.setup.connectionOk', { ms: editTestResult.latencyMs }) : formatTestError(editTestResult) }}
         </p>
 
         <div class="flex items-center justify-between gap-2 border-t border-line pt-3">
           <UiButton variant="quiet" size="lg" :disabled="testingEdit" @press="testEditDraft()">
-            {{ testingEdit ? 'Testando...' : 'Testar' }}
+            {{ testingEdit ? t('providers.testing') : t('settings.sections.agents.test') }}
           </UiButton>
           <div class="flex items-center gap-2">
-            <UiButton variant="quiet" size="lg" @press="closeEditModal()">Cancelar</UiButton>
+            <UiButton variant="quiet" size="lg" @press="closeEditModal()">{{ t('common.cancel') }}</UiButton>
             <UiButton variant="primary" size="lg" :disabled="savingEdit" @press="saveEditDraft()">
-              {{ savingEdit ? 'Salvando...' : 'Salvar' }}
+              {{ savingEdit ? t('common.saving') : t('common.save') }}
             </UiButton>
           </div>
         </div>
@@ -699,19 +702,18 @@ async function saveAddWithoutTest(): Promise<void> {
         class="flex w-full max-w-md flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-paper"
       >
         <div class="flex items-start justify-between gap-2">
-          <h3 class="text-control font-bold text-ink">Aplicar nível nos agentes existentes?</h3>
+          <h3 class="text-control font-bold text-ink">{{ t('providers.setup.applyTiersTitle') }}</h3>
           <UiCloseButton @press="confirmApplyTiers = null" />
         </div>
         <p class="text-caption leading-relaxed text-muted">
-          Você alterou {{ confirmApplyTiers.changed.map((t) => TIER_LABELS[t]).join(', ') }} em
-          <strong>{{ editingDraft.label }}</strong>. Deseja aplicar os novos modelos em todos os agentes existentes que utilizam esses níveis?
+          {{ t('providers.setup.applyTiersBody', { tiers: confirmApplyTiers.changed.map((tier) => TIER_LABELS[tier]).join(', '), label: editingDraft.label }) }}
         </p>
         <div class="flex flex-wrap justify-end gap-2">
           <UiButton variant="quiet" size="sm" :disabled="savingEdit" @press="commitEditSave(false)">
-            Não, só no provedor
+            {{ t('providers.setup.applyTiersNo') }}
           </UiButton>
           <UiButton variant="primary" size="sm" :disabled="savingEdit" @press="commitEditSave(true)">
-            {{ savingEdit ? 'Aplicando...' : 'Sim, aplicar nos agentes' }}
+            {{ savingEdit ? t('providers.setup.applying') : t('providers.setup.applyTiersYes') }}
           </UiButton>
         </div>
       </section>
@@ -734,15 +736,15 @@ async function saveAddWithoutTest(): Promise<void> {
         @keydown.tab="trapFocus($event, removeDialog)"
       >
         <h3 :id="removeTitleId" class="text-control font-bold text-ink">
-          Remover {{ removingProvider.label }}?
+          {{ t('providers.setup.removeTitle', { label: removingProvider.label }) }}
         </h3>
         <p class="text-caption text-muted">
-          O provedor será removido da lista de configurações. Você poderá adicioná-lo novamente quando quiser.
+          {{ t('providers.setup.removeBody') }}
         </p>
         <div class="flex justify-end gap-2">
-          <UiButton variant="quiet" size="lg" :disabled="removing" @press="closeRemoveModal()">Cancelar</UiButton>
+          <UiButton variant="quiet" size="lg" :disabled="removing" @press="closeRemoveModal()">{{ t('common.cancel') }}</UiButton>
           <UiButton variant="danger" size="lg" :disabled="removing" @press="confirmRemove()">
-            {{ removing ? 'Removendo...' : 'Remover' }}
+            {{ removing ? t('providers.removing') : t('providers.remove') }}
           </UiButton>
         </div>
       </section>
@@ -765,18 +767,18 @@ async function saveAddWithoutTest(): Promise<void> {
         @keydown.tab="trapFocus($event, addDialog)"
       >
         <div class="flex items-center justify-between gap-3">
-          <h3 :id="addTitleId" class="text-control font-bold text-ink">Adicionar provedor de LLM</h3>
+          <h3 :id="addTitleId" class="text-control font-bold text-ink">{{ t('providers.setup.addTitle') }}</h3>
           <UiCloseButton @press="closeAddModal()" />
         </div>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <UiField v-model="cliName" label="Nome do provedor" hint="ex.: gemini" />
-          <UiField v-model="cliCommand" label="Comando base" hint="ex.: gemini" />
+          <UiField v-model="cliName" :label="t('providers.setup.providerName')" :hint="t('providers.setup.exampleGemini')" />
+          <UiField v-model="cliCommand" :label="t('providers.setup.baseCommand')" :hint="t('providers.setup.exampleGemini')" />
         </div>
 
         <label class="flex items-center gap-2 text-caption text-ink">
           <input v-model="inspectConfirmed" type="checkbox" class="accent-accent" />
-          <span>Confirmar execução de <code class="font-mono">--help</code> (5s, sem shell)</span>
+          <span>{{ t('providers.setup.confirmHelpPre') }} <code class="font-mono">--help</code> {{ t('providers.setup.confirmHelpPost') }}</span>
         </label>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -787,7 +789,7 @@ async function saveAddWithoutTest(): Promise<void> {
             :disabled="!canInspect"
             @press="runInspect()"
           >
-            {{ inspecting ? 'Inspecionando...' : 'Inspecionar CLI (--help)' }}
+            {{ inspecting ? t('providers.setup.inspecting') : t('providers.setup.inspectCli') }}
           </UiButton>
           <UiButton
             variant="quiet"
@@ -795,7 +797,7 @@ async function saveAddWithoutTest(): Promise<void> {
             :disabled="generatingPrompt || !cliName.trim() || !cliCommand.trim()"
             @press="runBuildPrompt()"
           >
-            {{ generatingPrompt ? 'Gerando...' : 'Gerar prompt' }}
+            {{ generatingPrompt ? t('providers.setup.generating') : t('providers.setup.buildPrompt') }}
           </UiButton>
           <UiButton
             data-testid="setup-auto-btn"
@@ -804,7 +806,7 @@ async function saveAddWithoutTest(): Promise<void> {
             :disabled="autoConfiguring || !cliName.trim() || !cliCommand.trim()"
             @press="runAutoConfigure()"
           >
-            {{ autoConfiguring ? 'Configurando...' : 'Auto-configurar com agente' }}
+            {{ autoConfiguring ? t('providers.setup.configuring') : t('providers.setup.autoConfigure') }}
           </UiButton>
         </div>
 
@@ -812,8 +814,8 @@ async function saveAddWithoutTest(): Promise<void> {
           <span class="text-caption font-medium" :class="inspectResult.found ? 'text-ok' : 'text-warn-text'">
             {{
               inspectResult.found
-                ? `Encontrado: ${inspectResult.programPath ?? cliCommand}`
-                : 'Executável não encontrado no PATH'
+                ? t('providers.setup.foundExecutable', { path: inspectResult.programPath ?? cliCommand })
+                : t('providers.setup.executableNotFound')
             }}
           </span>
           <UiCommandBlock v-if="inspectResult.helpText" class="max-h-32 overflow-y-auto" :command="inspectResult.helpText" />
@@ -821,9 +823,9 @@ async function saveAddWithoutTest(): Promise<void> {
 
         <div v-if="setupPrompt" class="flex flex-col gap-2">
           <div class="flex items-center justify-between">
-            <span class="text-label font-medium text-muted">Prompt de auto-configuração</span>
+            <span class="text-label font-medium text-muted">{{ t('providers.setup.autoConfigPromptLabel') }}</span>
             <UiButton data-testid="setup-copy-prompt-btn" variant="quiet" size="sm" @press="copyPrompt()">
-              {{ copiedPrompt ? 'Copiado!' : 'Copiar prompt' }}
+              {{ copiedPrompt ? t('providers.setup.copied') : t('providers.setup.copyPrompt') }}
             </UiButton>
           </div>
           <UiCommandBlock class="max-h-36 overflow-y-auto" :command="setupPrompt" />
@@ -831,9 +833,9 @@ async function saveAddWithoutTest(): Promise<void> {
 
         <label class="flex flex-col gap-1.5">
           <span class="flex items-center justify-between text-label font-medium text-muted">
-            <span>Colar JSON de configuração</span>
+            <span>{{ t('providers.setup.pasteJsonLabel') }}</span>
             <button type="button" class="cursor-pointer text-accent hover:underline" @click="parseAndApplyJson()">
-              Aplicar JSON
+              {{ t('providers.setup.applyJson') }}
             </button>
           </span>
           <textarea
@@ -846,15 +848,15 @@ async function saveAddWithoutTest(): Promise<void> {
         </label>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <UiField v-model="addDraft.id" label="ID" />
-          <UiField v-model="addDraft.label" label="Nome" />
-          <UiField v-model="addDraft.defaultCommand" label="Comando" />
+          <UiField v-model="addDraft.id" :label="t('providers.setup.fieldId')" />
+          <UiField v-model="addDraft.label" :label="t('providers.setup.fieldName')" />
+          <UiField v-model="addDraft.defaultCommand" :label="t('providers.setup.fieldCommand')" />
         </div>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <UiField v-model="addDraft.tiers.basic" label="Básico" />
-          <UiField v-model="addDraft.tiers.intermediate" label="Intermediário" />
-          <UiField v-model="addDraft.tiers.advanced" label="Avançado" />
+          <UiField v-model="addDraft.tiers.basic" :label="t('providers.tierBasic')" />
+          <UiField v-model="addDraft.tiers.intermediate" :label="t('providers.tierIntermediate')" />
+          <UiField v-model="addDraft.tiers.advanced" :label="t('providers.tierAdvanced')" />
         </div>
 
         <p
@@ -862,11 +864,11 @@ async function saveAddWithoutTest(): Promise<void> {
           class="text-caption"
           :class="addTestResult.ok ? 'text-ok' : 'text-danger'"
         >
-          {{ addTestResult.ok ? `Teste OK (${addTestResult.latencyMs} ms)` : formatTestError(addTestResult) }}
+          {{ addTestResult.ok ? t('providers.testOk', { ms: addTestResult.latencyMs }) : formatTestError(addTestResult) }}
         </p>
 
         <div class="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
-          <UiButton variant="quiet" size="lg" @press="closeAddModal()">Cancelar</UiButton>
+          <UiButton variant="quiet" size="lg" @press="closeAddModal()">{{ t('common.cancel') }}</UiButton>
           <UiButton
             v-if="addTestResult && !addTestResult.ok"
             variant="quiet"
@@ -874,7 +876,7 @@ async function saveAddWithoutTest(): Promise<void> {
             :disabled="savingAdd"
             @press="saveAddWithoutTest()"
           >
-            Salvar mesmo assim
+            {{ t('providers.setup.saveAnyway') }}
           </UiButton>
           <UiButton
             data-testid="setup-test-save-btn"
@@ -883,7 +885,7 @@ async function saveAddWithoutTest(): Promise<void> {
             :disabled="!canTestAndSaveAdd"
             @press="testAndSaveAdd()"
           >
-            {{ testingAdd ? 'Testando...' : savingAdd ? 'Salvando...' : 'Testar e salvar' }}
+            {{ testingAdd ? t('providers.testing') : savingAdd ? t('common.saving') : t('providers.setup.testAndSave') }}
           </UiButton>
         </div>
       </section>

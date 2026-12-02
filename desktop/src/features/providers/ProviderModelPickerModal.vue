@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
@@ -47,7 +48,7 @@ const props = withDefaults(
     busy?: boolean
   }>(),
   {
-    title: 'Selecionar modelo',
+    title: undefined,
     selectedProviderId: null,
     selectedModel: null,
     selectedModelTier: null,
@@ -66,14 +67,17 @@ const emit = defineEmits<{
   openBackup: []
 }>()
 
-const SEARCH_PLACEHOLDER = 'Buscar modelos ou serviços'
-const EMPTY_SEARCH_TEXT = 'Nenhum modelo encontrado para esse filtro.'
-const MANAGE_MODELS_LABEL = 'Gerenciar modelos'
-const BACKUP_MODELS_LABEL = 'Modelos de backup'
-const CONNECT_PROVIDER_LABEL = 'Conectar provedor'
-const REFRESH_LABEL = 'Atualizar'
-const REFRESHING_LABEL = 'Atualizando...'
-const NEXT_TURN_HINT = 'A troca entra em vigor no próximo turno.'
+const { t } = useI18n()
+
+const resolvedTitle = computed(() => props.title ?? t('providers.picker.title'))
+const SEARCH_PLACEHOLDER = computed(() => t('providers.picker.searchPlaceholder'))
+const EMPTY_SEARCH_TEXT = computed(() => t('providers.picker.emptySearch'))
+const MANAGE_MODELS_LABEL = computed(() => t('providers.picker.manageModels'))
+const BACKUP_MODELS_LABEL = computed(() => t('providers.picker.backupModels'))
+const CONNECT_PROVIDER_LABEL = computed(() => t('providers.picker.connectProvider'))
+const REFRESH_LABEL = computed(() => t('providers.refresh'))
+const REFRESHING_LABEL = computed(() => t('providers.refreshing'))
+const NEXT_TURN_HINT = computed(() => t('providers.picker.nextTurnHint'))
 
 const STATUS_DOT_CLASSES: Record<ProviderRailStatus, string> = {
   connected: 'bg-ok',
@@ -448,7 +452,7 @@ async function refreshAll(): Promise<void> {
         <!-- Cabeçalho -->
         <header class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div class="flex min-w-0 items-center gap-2.5">
-            <h2 :id="titleId" class="truncate text-control font-bold text-ink">{{ title }}</h2>
+            <h2 :id="titleId" class="truncate text-control font-bold text-ink">{{ resolvedTitle }}</h2>
             <span
               v-if="midTurnHint"
               data-testid="model-selector-next-turn-hint"
@@ -472,7 +476,7 @@ async function refreshAll(): Promise<void> {
             data-testid="provider-rail"
             role="tablist"
             aria-orientation="vertical"
-            aria-label="Provedores"
+            :aria-label="t('providers.picker.providersAria')"
             class="flex w-48 shrink-0 flex-col gap-1 overflow-y-auto border-r border-line bg-surface-2/50 p-2 sm:w-52"
           >
             <button
@@ -508,7 +512,7 @@ async function refreshAll(): Promise<void> {
                     <span
                       v-if="rail.isActive"
                       class="size-1.5 shrink-0 rounded-full bg-accent"
-                      title="Provedor selecionado"
+                      :title="t('providers.picker.selectedProviderTitle')"
                       aria-hidden="true"
                     />
                   </span>
@@ -531,7 +535,7 @@ async function refreshAll(): Promise<void> {
               >
                 <div class="flex items-center justify-between gap-1 text-tiny">
                   <span v-if="rail.quota.usingCredits" class="font-medium text-accent">
-                    Usando créditos
+                    {{ t('providers.usingCredits') }}
                   </span>
                   <span
                     v-else-if="rail.quota.limitedUntilLabel"
@@ -539,7 +543,7 @@ async function refreshAll(): Promise<void> {
                   >
                     {{ rail.quota.limitedUntilLabel }}
                   </span>
-                  <span v-else class="text-muted">Cota restante</span>
+                  <span v-else class="text-muted">{{ t('providers.picker.remainingQuota') }}</span>
                   <span
                     v-if="!rail.quota.usingCredits"
                     class="shrink-0 font-mono tabular-nums text-muted"
@@ -615,8 +619,8 @@ async function refreshAll(): Promise<void> {
                   {{
                     selectedRailItem.statusDetail ??
                     (selectedRailItem.status === 'missing'
-                      ? 'Instale a CLI deste provedor ou aponte o executável nas configurações.'
-                      : 'Faça login na CLI para listar e usar os modelos deste provedor.')
+                      ? t('providers.picker.missingCliHint')
+                      : t('providers.picker.signedOutHint'))
                   }}
                 </p>
               </div>
@@ -643,7 +647,7 @@ async function refreshAll(): Promise<void> {
                   size="sm"
                   @press="openProviderSetup(selectedRailItem.id)"
                 >
-                  Instalar CLI
+                  {{ t('providers.picker.installCli') }}
                 </UiButton>
                 <UiButton
                   v-else
@@ -652,7 +656,7 @@ async function refreshAll(): Promise<void> {
                   size="sm"
                   @press="openProviderSetup(selectedRailItem.id)"
                 >
-                  Conectar
+                  {{ t('providers.connect') }}
                 </UiButton>
                 <UiButton
                   data-testid="provider-action-recheck"
@@ -661,7 +665,7 @@ async function refreshAll(): Promise<void> {
                   :disabled="recheckingProvider === selectedRailItem.id"
                   @press="recheckSelectedProvider()"
                 >
-                  {{ recheckingProvider === selectedRailItem.id ? 'Verificando...' : 'Verificar novamente' }}
+                  {{ recheckingProvider === selectedRailItem.id ? t('providers.checking') : t('providers.picker.recheck') }}
                 </UiButton>
               </div>
             </div>
@@ -672,13 +676,13 @@ async function refreshAll(): Promise<void> {
                 v-if="showFreeUpgradeBanner && selectedRailItem"
                 class="flex items-center justify-between gap-2 border-b border-line bg-surface-2/60 px-3.5 py-2 text-small"
               >
-                <span class="text-muted">Modo gratuito ativo. Conecte para modelos pagos.</span>
+                <span class="text-muted">{{ t('providers.picker.freeModeBanner') }}</span>
                 <button
                   type="button"
                   class="shrink-0 cursor-pointer font-medium text-accent hover:underline"
                   @click="openProviderSetup(selectedRailItem.id)"
                 >
-                  Conectar
+                  {{ t('providers.connect') }}
                 </button>
               </div>
 
@@ -711,7 +715,7 @@ async function refreshAll(): Promise<void> {
                       v-if="section.isFreeSection"
                       class="rounded-sm bg-ok-soft px-1.5 py-0.5 text-tiny font-semibold text-ok"
                     >
-                      Grátis
+                      {{ t('providers.free') }}
                     </span>
                   </div>
 
@@ -754,7 +758,7 @@ async function refreshAll(): Promise<void> {
                           data-testid="model-free-badge"
                           class="inline-flex h-4.5 shrink-0 items-center rounded-sm bg-ok-soft px-1.5 text-tiny font-medium text-ok"
                         >
-                          Grátis
+                          {{ t('providers.free') }}
                         </span>
                       </div>
 
@@ -780,7 +784,7 @@ async function refreshAll(): Promise<void> {
                         v-if="item.supportedEfforts.length > 0"
                         data-testid="model-effort-selector"
                         role="group"
-                        aria-label="Esforço de raciocínio"
+                        :aria-label="t('providers.picker.reasoningEffortAria')"
                         class="inline-flex items-center rounded-sm border border-line bg-surface-2 p-0.5"
                         @click.stop
                       >
@@ -834,7 +838,7 @@ async function refreshAll(): Promise<void> {
                 class="flex items-center justify-between gap-2 border-t border-line bg-surface-2/40 px-3.5 py-2"
               >
                 <span class="truncate text-tiny text-muted">
-                  Esforço para <strong class="font-medium text-ink">{{ highlightedModel.displayName }}</strong>
+                  {{ t('providers.picker.effortFor') }} <strong class="font-medium text-ink">{{ highlightedModel.displayName }}</strong>
                 </span>
                 <div class="inline-flex shrink-0 items-center rounded-sm border border-line bg-surface-2 p-0.5">
                   <button
@@ -924,13 +928,13 @@ async function refreshAll(): Promise<void> {
               v-if="showOverrides && activeLlm.overrides.length > 0"
               class="flex items-center gap-2"
             >
-              <span class="text-warn-text">{{ activeLlm.overrides.length }} temporário(s)</span>
+              <span class="text-warn-text">{{ t('providers.picker.tempCount', { count: activeLlm.overrides.length }, activeLlm.overrides.length) }}</span>
               <button
                 type="button"
                 class="cursor-pointer font-medium text-ink hover:underline"
                 @click="activeLlm.clearAllOverrides()"
               >
-                Restaurar
+                {{ t('providers.restore') }}
               </button>
             </div>
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiDeleteButton from '../../ui/UiDeleteButton.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
@@ -33,20 +34,21 @@ const emit = defineEmits<{
   select: [id: string]
 }>()
 
+const { t } = useI18n()
 const providersStore = useProviders()
 
-const STATUS_BADGE_MAP: Record<ProviderDiagnosticState, { label: string; classes: string; dot: string }> = {
-  connected: { label: 'Conectado', classes: 'bg-ok-soft text-ok', dot: 'bg-ok' },
-  installed_signed_out: { label: 'Sem login', classes: 'bg-warn-soft text-warn-text', dot: 'bg-warn' },
-  not_installed: { label: 'Não instalado', classes: 'bg-surface-2 text-muted', dot: 'bg-faint' },
-  error: { label: 'Erro', classes: 'bg-surface-2 text-danger', dot: 'bg-danger' },
-}
+const STATUS_BADGE_MAP = computed<Record<ProviderDiagnosticState, { label: string; classes: string; dot: string }>>(() => ({
+  connected: { label: t('providers.status.connected'), classes: 'bg-ok-soft text-ok', dot: 'bg-ok' },
+  installed_signed_out: { label: t('providers.status.signedOut'), classes: 'bg-warn-soft text-warn-text', dot: 'bg-warn' },
+  not_installed: { label: t('providers.status.notInstalled'), classes: 'bg-surface-2 text-muted', dot: 'bg-faint' },
+  error: { label: t('providers.status.error'), classes: 'bg-surface-2 text-danger', dot: 'bg-danger' },
+}))
 
-const SOURCE_LABELS: Record<string, string> = {
-  path: 'PATH do sistema',
-  'known-dir': 'Pasta padrão',
-  explicit: 'Caminho explícito',
-}
+const SOURCE_LABELS = computed<Record<string, string>>(() => ({
+  path: t('providers.card.sourcePath'),
+  'known-dir': t('providers.card.sourceKnownDir'),
+  explicit: t('providers.card.sourceExplicit'),
+}))
 
 const diagnosticState = computed<ProviderDiagnosticState>(() => {
   if (props.provider.diagnosticState) return props.provider.diagnosticState
@@ -56,10 +58,10 @@ const diagnosticState = computed<ProviderDiagnosticState>(() => {
   return 'connected'
 })
 
-const statusMeta = computed(() => STATUS_BADGE_MAP[diagnosticState.value])
+const statusMeta = computed(() => STATUS_BADGE_MAP.value[diagnosticState.value])
 const isEnabled = computed(() => props.provider.enabled !== false)
 const sourceLabel = computed(() =>
-  props.provider.executableSource ? SOURCE_LABELS[props.provider.executableSource] ?? props.provider.executableSource : null,
+  props.provider.executableSource ? SOURCE_LABELS.value[props.provider.executableSource] ?? props.provider.executableSource : null,
 )
 
 const connectExpanded = ref(false)
@@ -219,7 +221,7 @@ async function toggleEnabled(next: boolean): Promise<void> {
   await providersStore.setEnabled(
     props.provider.id,
     next,
-    next ? null : 'Desativado pelo usuário em Configurações.',
+    next ? null : t('providers.card.disabledByUser'),
   )
 }
 
@@ -331,10 +333,10 @@ async function removeEnvVar(key: string): Promise<void> {
           </div>
 
           <p v-if="!isEnabled" class="text-small text-warn-text">
-            Desativado{{ provider.disabledReason ? `: ${provider.disabledReason}` : '' }}
+            {{ t('providers.card.disabled') }}{{ provider.disabledReason ? `: ${provider.disabledReason}` : '' }}
           </p>
           <p v-else-if="diagnosticState === 'not_installed'" class="text-small text-muted">
-            {{ provider.installHint ?? 'CLI não encontrada no PATH.' }}
+            {{ provider.installHint ?? t('providers.card.cliNotFound') }}
           </p>
           <p v-else-if="diagnosticState === 'error' && provider.statusDetail" class="text-small text-danger">
             {{ provider.statusDetail }}
@@ -354,7 +356,7 @@ async function removeEnvVar(key: string): Promise<void> {
           :disabled="!isEnabled"
           @press="emit('select', provider.id)"
         >
-          {{ selected ? 'Selecionado' : 'Usar este' }}
+          {{ selected ? t('providers.card.selected') : t('providers.card.useThis') }}
         </UiButton>
 
         <UiButton
@@ -364,7 +366,7 @@ async function removeEnvVar(key: string): Promise<void> {
           size="sm"
           @press="toggleConnect"
         >
-          {{ diagnosticState === 'connected' ? 'Reconectar' : 'Conectar' }}
+          {{ diagnosticState === 'connected' ? t('providers.card.reconnect') : t('providers.connect') }}
         </UiButton>
 
         <UiButton
@@ -373,7 +375,7 @@ async function removeEnvVar(key: string): Promise<void> {
           :disabled="providersStore.checkingStatus[provider.id]"
           @press="runCheckStatus"
         >
-          {{ providersStore.checkingStatus[provider.id] ? 'Verificando...' : 'Verificar' }}
+          {{ providersStore.checkingStatus[provider.id] ? t('providers.checking') : t('providers.card.check') }}
         </UiButton>
 
         <UiButton
@@ -382,17 +384,17 @@ async function removeEnvVar(key: string): Promise<void> {
           :disabled="testing || !provider.installed"
           @press="runTest"
         >
-          {{ testing ? 'Testando...' : 'Testar' }}
+          {{ testing ? t('providers.testing') : t('settings.sections.agents.test') }}
         </UiButton>
 
         <UiButton variant="quiet" size="sm" @press="providersStore.openSetup(provider.id)">
-          Editar
+          {{ t('common.edit') }}
         </UiButton>
       </div>
     </div>
 
     <p v-if="testResult" class="text-small" :class="testResult.ok ? 'text-ok' : 'text-danger'">
-      {{ testResult.ok ? `Teste OK (${testResult.latencyMs} ms)` : testResult.errorMessage ?? 'Falha no teste' }}
+      {{ testResult.ok ? t('providers.testOk', { ms: testResult.latencyMs }) : testResult.errorMessage ?? t('providers.testFailed') }}
     </p>
     <p v-if="logoutMessage" class="text-small text-ok">{{ logoutMessage }}</p>
 
@@ -430,7 +432,7 @@ async function removeEnvVar(key: string): Promise<void> {
           v-model="apiKeyInput"
           type="password"
           autocomplete="off"
-          :placeholder="`Cole ${activeFlow.envVar ?? 'a chave'}`"
+          :placeholder="t('providers.card.pasteKeyPlaceholder', { target: activeFlow.envVar ?? t('providers.card.theKey') })"
           class="h-8 min-w-52 flex-1 rounded-md border border-line bg-surface px-2.5 text-caption text-ink"
           :class="INK_FOCUS_CLASSES"
         />
@@ -440,7 +442,7 @@ async function removeEnvVar(key: string): Promise<void> {
           :disabled="loginBusy || !apiKeyInput.trim()"
           @press="runStartFlow(activeFlow)"
         >
-          {{ loginBusy ? 'Salvando...' : 'Salvar chave' }}
+          {{ loginBusy ? t('common.saving') : t('providers.card.saveKey') }}
         </UiButton>
       </div>
 
@@ -451,7 +453,7 @@ async function removeEnvVar(key: string): Promise<void> {
           :disabled="loginBusy"
           @press="runStartFlow(activeFlow)"
         >
-          {{ loginBusy ? 'Iniciando...' : activeFlow.kind === 'free-no-login' ? 'Ativar modo gratuito' : 'Iniciar conexão' }}
+          {{ loginBusy ? t('providers.card.starting') : activeFlow.kind === 'free-no-login' ? t('providers.card.activateFreeMode') : t('providers.card.startConnection') }}
         </UiButton>
         <UiButton
           v-if="loginState && (loginState.phase === 'awaiting-browser' || loginState.phase === 'awaiting-device-code' || loginState.phase === 'awaiting-paste-code')"
@@ -459,7 +461,7 @@ async function removeEnvVar(key: string): Promise<void> {
           size="sm"
           @press="cancelFlow"
         >
-          Cancelar
+          {{ t('common.cancel') }}
         </UiButton>
       </div>
 
@@ -471,7 +473,7 @@ async function removeEnvVar(key: string): Promise<void> {
           {{ loginState.message }}
         </p>
         <div v-if="loginState.url" class="flex flex-wrap items-center gap-2">
-          <span class="text-muted">Link:</span>
+          <span class="text-muted">{{ t('providers.card.linkLabel') }}</span>
           <a
             :href="loginState.url"
             target="_blank"
@@ -482,7 +484,7 @@ async function removeEnvVar(key: string): Promise<void> {
           </a>
         </div>
         <div v-if="loginState.userCode" class="flex items-center gap-2">
-          <span class="text-muted">Código curto:</span>
+          <span class="text-muted">{{ t('providers.card.shortCodeLabel') }}</span>
           <code class="rounded-sm bg-surface-2 px-2 py-0.5 font-mono text-control font-bold text-ink">
             {{ loginState.userCode }}
           </code>
@@ -492,12 +494,12 @@ async function removeEnvVar(key: string): Promise<void> {
             v-model="pasteCodeInput"
             type="password"
             autocomplete="off"
-            placeholder="Cole o código de autorização"
+            :placeholder="t('providers.card.pasteAuthCode')"
             class="h-8 min-w-52 flex-1 rounded-md border border-line bg-surface px-2.5 text-caption text-ink"
             :class="INK_FOCUS_CLASSES"
           />
           <UiButton variant="primary" size="sm" :disabled="loginBusy || !pasteCodeInput.trim()" @press="submitCode">
-            Enviar código
+            {{ t('providers.card.sendCode') }}
           </UiButton>
         </div>
       </div>
@@ -510,10 +512,10 @@ async function removeEnvVar(key: string): Promise<void> {
       <div class="flex items-center gap-2">
         <UiSwitch
           :model-value="isEnabled"
-          :label="`Ativar ${provider.label}`"
+          :label="t('providers.card.enableProvider', { label: provider.label })"
           @update:model-value="toggleEnabled"
         />
-        <span class="text-small text-muted">{{ isEnabled ? 'Ativo' : 'Desativado' }}</span>
+        <span class="text-small text-muted">{{ isEnabled ? t('providers.card.active') : t('providers.card.disabled') }}</span>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -523,7 +525,7 @@ async function removeEnvVar(key: string): Promise<void> {
           size="sm"
           @press="toggleEnvSection"
         >
-          {{ envExpanded ? 'Ocultar ambiente' : 'Ambiente' }}
+          {{ envExpanded ? t('providers.card.hideEnv') : t('providers.card.env') }}
         </UiButton>
         <UiButton
           v-if="provider.logout && diagnosticState === 'connected'"
@@ -532,7 +534,7 @@ async function removeEnvVar(key: string): Promise<void> {
           size="sm"
           @press="logoutConfirmOpen = true"
         >
-          Desconectar
+          {{ t('providers.card.disconnect') }}
         </UiButton>
       </div>
     </div>
@@ -542,12 +544,12 @@ async function removeEnvVar(key: string): Promise<void> {
       class="flex flex-col gap-2 rounded-md border border-line bg-warn-soft p-3 text-small"
     >
       <p class="font-medium text-warn-text">
-        {{ provider.logout?.warning ?? `Deseja desconectar ${provider.label}?` }}
+        {{ provider.logout?.warning ?? t('providers.card.disconnectConfirm', { label: provider.label }) }}
       </p>
       <div class="flex justify-end gap-2">
-        <UiButton variant="quiet" size="sm" @press="logoutConfirmOpen = false">Cancelar</UiButton>
+        <UiButton variant="quiet" size="sm" @press="logoutConfirmOpen = false">{{ t('common.cancel') }}</UiButton>
         <UiButton variant="danger" size="sm" :disabled="loggingOut" @press="confirmLogout">
-          {{ loggingOut ? 'Desconectando...' : 'Confirmar desconexão' }}
+          {{ loggingOut ? t('providers.card.disconnecting') : t('providers.card.confirmDisconnect') }}
         </UiButton>
       </div>
     </div>
@@ -559,7 +561,7 @@ async function removeEnvVar(key: string): Promise<void> {
       class="flex flex-col gap-3 rounded-md border border-line bg-surface-2 p-3"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-small font-semibold text-ink">Variáveis de ambiente &amp; gateways</span>
+        <span class="text-small font-semibold text-ink">{{ t('providers.card.envTitle') }}</span>
         <div v-if="(provider.envPresets?.length ?? 0) > 0" class="flex flex-wrap gap-1">
           <button
             v-for="preset in provider.envPresets"
@@ -584,26 +586,26 @@ async function removeEnvVar(key: string): Promise<void> {
           <div class="flex min-w-0 items-center gap-2">
             <code class="font-mono font-semibold text-ink">{{ item.key }}</code>
             <span v-if="item.sensitive" class="rounded-sm bg-ok-soft px-1.5 py-0.5 text-tiny text-ok">
-              {{ item.stored ? 'salvo no cofre' : item.status }}
+              {{ item.stored ? t('providers.card.savedInVault') : item.status }}
             </span>
             <span v-else class="truncate font-mono text-muted">{{ item.value }}</span>
           </div>
           <UiDeleteButton
-            label="Remover"
-            confirm-title="Remover variável"
-            :confirm-message="`Remover a variável ${item.key}?`"
-            confirm-label="Remover"
+            :label="t('providers.remove')"
+            :confirm-title="t('providers.card.removeEnvTitle')"
+            :confirm-message="t('providers.card.removeEnvMessage', { key: item.key })"
+            :confirm-label="t('providers.remove')"
             @press="removeEnvVar(item.key)"
           />
         </li>
       </ul>
-      <p v-else class="text-small text-muted">Nenhuma variável configurada.</p>
+      <p v-else class="text-small text-muted">{{ t('providers.card.noEnvVars') }}</p>
 
       <div class="flex flex-wrap items-center gap-2">
         <input
           v-model="envKeyInput"
           type="text"
-          placeholder="NOME_DA_VARIAVEL"
+          :placeholder="t('providers.card.envNamePlaceholder')"
           class="h-8 w-44 rounded-md border border-line bg-surface px-2 font-mono text-small text-ink"
           :class="INK_FOCUS_CLASSES"
         />
@@ -611,13 +613,13 @@ async function removeEnvVar(key: string): Promise<void> {
           v-model="envValueInput"
           :type="envSensitiveInput ? 'password' : 'text'"
           autocomplete="off"
-          placeholder="Valor"
+          :placeholder="t('providers.card.envValuePlaceholder')"
           class="h-8 min-w-40 flex-1 rounded-md border border-line bg-surface px-2 text-small text-ink"
           :class="INK_FOCUS_CLASSES"
         />
         <label class="flex cursor-pointer items-center gap-1.5 text-small text-ink">
           <input v-model="envSensitiveInput" type="checkbox" class="cursor-pointer" />
-          Sensível
+          {{ t('providers.card.sensitive') }}
         </label>
         <UiButton
           variant="primary"
@@ -625,7 +627,7 @@ async function removeEnvVar(key: string): Promise<void> {
           :disabled="envSaving || !envKeyInput.trim() || !envValueInput.trim()"
           @press="saveEnvVar"
         >
-          {{ envSaving ? 'Salvando...' : 'Salvar' }}
+          {{ envSaving ? t('common.saving') : t('common.save') }}
         </UiButton>
       </div>
       <p v-if="envError" class="text-small text-danger">{{ envError }}</p>

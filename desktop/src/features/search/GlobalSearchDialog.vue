@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
@@ -47,13 +48,15 @@ const LOAD_MORE_CLASSES =
 const FOOTER_CLASSES =
   'flex flex-wrap items-center justify-between gap-2 border-t border-line bg-paper px-4 py-2 text-tiny text-muted'
 
+const { t } = useI18n()
+
 const SEARCH_ICON_PATH = 'M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M10.8 10.8 14 14'
-const PLACEHOLDER = 'Buscar projetos, cards (#), agentes (@), ações (>), artefatos e mensagens...'
-const DIALOG_LABEL = 'Busca global'
-const EMPTY_TITLE = 'Nenhum resultado encontrado.'
-const EMPTY_HINT = 'Tente outro termo ou troque o filtro acima.'
-const CLEAR_LABEL = 'Limpar busca'
-const CURRENT_PROJECT_LABEL = 'Projeto atual'
+const PLACEHOLDER = computed(() => t('search.dialog.placeholder'))
+const DIALOG_LABEL = computed(() => t('search.dialog.label'))
+const EMPTY_TITLE = computed(() => t('search.dialog.emptyTitle'))
+const EMPTY_HINT = computed(() => t('search.dialog.emptyHint'))
+const CLEAR_LABEL = computed(() => t('search.dialog.clear'))
+const CURRENT_PROJECT_LABEL = computed(() => t('search.dialog.currentProject'))
 
 const search = useGlobalSearch()
 const projects = useProjects()
@@ -240,7 +243,7 @@ function canLoadMore(group: PaletteGroup): boolean {
           <kbd :class="KBD_CLASSES">Esc</kbd>
         </div>
 
-        <div role="toolbar" aria-label="Filtros da busca" :class="FILTER_BAR_CLASSES">
+        <div role="toolbar" :aria-label="t('search.dialog.filtersAria')" :class="FILTER_BAR_CLASSES">
           <button
             v-for="chip in FILTER_CHIPS"
             :key="chip.id"
@@ -265,7 +268,7 @@ function canLoadMore(group: PaletteGroup): boolean {
               'ml-auto',
               search.currentProjectOnly ? CHIP_ACTIVE_CLASSES : CHIP_IDLE_CLASSES,
             ]"
-            :title="`Limitar busca a ${projects.selected.name}`"
+            :title="t('search.dialog.limitToProject', { name: projects.selected.name })"
             @click="search.currentProjectOnly = !search.currentProjectOnly; inputRef?.focus()"
           >
             {{ CURRENT_PROJECT_LABEL }}
@@ -330,7 +333,7 @@ function canLoadMore(group: PaletteGroup): boolean {
                 :class="LOAD_MORE_CLASSES"
                 @click="group.backendKind && search.loadMore(group.backendKind)"
               >
-                Mostrar mais em {{ group.label }}
+                {{ t('search.dialog.loadMore', { group: group.label }) }}
               </button>
             </section>
           </template>
@@ -353,21 +356,21 @@ function canLoadMore(group: PaletteGroup): boolean {
             <span class="inline-flex items-center gap-1">
               <kbd :class="KBD_CLASSES">↑</kbd>
               <kbd :class="KBD_CLASSES">↓</kbd>
-              navegar
+              {{ t('search.dialog.hintNavigate') }}
             </span>
             <span class="inline-flex items-center gap-1">
               <kbd :class="KBD_CLASSES">Tab</kbd>
-              grupos
+              {{ t('search.dialog.hintGroups') }}
             </span>
             <span class="inline-flex items-center gap-1">
               <kbd :class="KBD_CLASSES">Enter</kbd>
-              abrir
+              {{ t('search.dialog.hintOpen') }}
             </span>
           </div>
           <div class="flex items-center gap-2 font-mono text-tiny text-faint">
-            <span>#cards</span>
-            <span>@agentes</span>
-            <span>&gt;ações</span>
+            <span>{{ t('search.dialog.hintCards') }}</span>
+            <span>{{ t('search.dialog.hintAgents') }}</span>
+            <span>{{ t('search.dialog.hintActions') }}</span>
           </div>
         </footer>
       </section>

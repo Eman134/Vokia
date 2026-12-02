@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiSelect from '../../ui/UiSelect.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
@@ -12,26 +13,27 @@ const props = defineProps<{
   title?: string
 }>()
 
+const { t } = useI18n()
 const store = useLearningSuggestions()
 const projects = useProjects()
 const selectedScopes = reactive<Record<string, SkillScope>>({})
 
-const SCOPE_OPTIONS: readonly { label: string; value: SkillScope }[] = [
-  { label: 'Projeto (.vokia/skills)', value: 'project' },
-  { label: 'Global (~/.vokia/skills)', value: 'global' },
-]
+const SCOPE_OPTIONS = computed((): readonly { label: string; value: SkillScope }[] => [
+  { label: t('memory.suggestions.scopeProject'), value: 'project' },
+  { label: t('memory.suggestions.scopeGlobal'), value: 'global' },
+])
 
-const OPERATION_LABELS: Record<SuggestionOperation, string> = {
-  add: 'Adicionar memória',
-  update: 'Atualizar',
-  forget: 'Remover memória',
-  create: 'Criar skill',
-}
+const OPERATION_LABELS = computed<Record<SuggestionOperation, string>>(() => ({
+  add: t('memory.suggestions.opAdd'),
+  update: t('memory.suggestions.opUpdate'),
+  forget: t('memory.suggestions.opForget'),
+  create: t('memory.suggestions.opCreate'),
+}))
 
-const KIND_LABELS: Record<SuggestionKind, string> = {
-  memory: 'Memória',
-  skill: 'SKILL.md',
-}
+const KIND_LABELS = computed<Record<SuggestionKind, string>>(() => ({
+  memory: t('memory.suggestions.kindMemory'),
+  skill: t('memory.suggestions.kindSkill'),
+}))
 
 const CARD_CLASSES = 'flex flex-col gap-3 rounded-md border border-line bg-surface p-4'
 const HEADER_CLASSES = 'flex flex-wrap items-center justify-between gap-2'
@@ -74,18 +76,18 @@ onMounted(() => {
 
 <template>
   <section
-    :aria-label="props.title ?? 'Sugestões de aprendizado'"
+    :aria-label="props.title ?? t('memory.suggestions.title')"
     class="flex flex-col gap-3 rounded-md border border-line bg-surface p-4"
     data-testid="learning-suggestions-panel"
   >
     <div :class="HEADER_CLASSES">
       <div class="flex items-center gap-2">
-        <h2 class="text-lead text-ink">{{ props.title ?? 'Sugestões de aprendizado' }}</h2>
+        <h2 class="text-lead text-ink">{{ props.title ?? t('memory.suggestions.title') }}</h2>
         <span
           v-if="visibleSuggestions.length > 0"
           :class="BADGE_CLASSES"
           data-testid="learning-suggestions-badge"
-          :aria-label="`${visibleSuggestions.length} sugestões pendentes`"
+          :aria-label="t('memory.suggestions.pendingAria', { count: visibleSuggestions.length }, visibleSuggestions.length)"
         >
           {{ visibleSuggestions.length }}
         </span>
@@ -97,7 +99,7 @@ onMounted(() => {
         :disabled="store.reviewing"
         @press="store.triggerReview(currentProjectId)"
       >
-        {{ store.reviewing ? 'Analisando...' : 'Revisar agora' }}
+        {{ store.reviewing ? t('memory.suggestions.analyzing') : t('memory.suggestions.reviewNow') }}
       </UiButton>
     </div>
 
@@ -108,7 +110,7 @@ onMounted(() => {
     <UiSkeleton v-if="store.loading && visibleSuggestions.length === 0" type="list-item-two-line" :count="2" />
 
     <p v-else-if="visibleSuggestions.length === 0" class="text-caption text-muted">
-      Nenhuma sugestão pendente no momento.
+      {{ t('memory.suggestions.empty') }}
     </p>
 
     <ul v-else class="flex flex-col gap-3">
@@ -137,9 +139,9 @@ onMounted(() => {
         </p>
 
         <div v-if="item.previousContent" class="flex flex-col gap-1.5">
-          <span class="text-tiny font-medium text-muted">Antes</span>
+          <span class="text-tiny font-medium text-muted">{{ t('memory.suggestions.before') }}</span>
           <pre :class="DIFF_BEFORE_CLASSES">{{ item.previousContent }}</pre>
-          <span class="text-tiny font-medium text-ok">Depois</span>
+          <span class="text-tiny font-medium text-ok">{{ t('memory.suggestions.after') }}</span>
           <pre :class="DIFF_AFTER_CLASSES">{{ item.content }}</pre>
         </div>
         <pre v-else :class="PREVIEW_CLASSES">{{ item.content }}</pre>
@@ -149,11 +151,11 @@ onMounted(() => {
             v-if="item.kind === 'skill'"
             :model-value="scopeFor(item)"
             :options="SCOPE_OPTIONS"
-            label="Escopo da skill"
+            :label="t('memory.suggestions.skillScopeAria')"
             @update:model-value="(val) => val && setScope(item.id, val)"
           />
           <span v-else class="text-tiny text-muted">
-            {{ item.sourceCardId ? `Card ${item.sourceCardId}` : 'Revisão em background' }}
+            {{ item.sourceCardId ? t('memory.suggestions.sourceCard', { id: item.sourceCardId }) : t('memory.suggestions.backgroundReview') }}
           </span>
 
           <div class="ml-auto flex items-center gap-2">
@@ -163,7 +165,7 @@ onMounted(() => {
               :disabled="isBusy(item.id)"
               @press="store.dismiss(item.id)"
             >
-              Descartar
+              {{ t('memory.suggestions.discard') }}
             </UiButton>
             <UiButton
               variant="primary"
@@ -171,7 +173,7 @@ onMounted(() => {
               :disabled="isBusy(item.id)"
               @press="store.apply(item.id, item.kind === 'skill' ? scopeFor(item) : undefined)"
             >
-              {{ isBusy(item.id) ? 'Aplicando...' : 'Aplicar' }}
+              {{ isBusy(item.id) ? t('memory.suggestions.applying') : t('memory.suggestions.apply') }}
             </UiButton>
           </div>
         </div>

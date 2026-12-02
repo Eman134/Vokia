@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import MarkdownText from '../team/MarkdownText.vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
@@ -31,6 +32,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { t } = useI18n()
 const learning = useLearningSuggestions()
 
 const loading = ref(false)
@@ -73,7 +75,7 @@ async function load(): Promise<void> {
     }
     memories.value = res.memories
   } catch (err) {
-    error.value = `Erro ao carregar grafo: ${String(err)}`
+    error.value = t('memory.graphModal.loadError', { error: String(err) })
   } finally {
     loading.value = false
   }
@@ -99,15 +101,15 @@ async function saveToGraph(): Promise<void> {
       keywords,
       files: files.length > 0 ? files : undefined,
       cardId: props.cardId,
-      author: props.agent ?? 'você',
+      author: props.agent ?? t('backlog.origin.usuario').toLowerCase(),
     })
-    saveFeedback.value = 'Salvo no grafo de memória para otimizações futuras.'
+    saveFeedback.value = t('memory.graphModal.savedFeedback')
     draftKeywords.value = ''
     draftFiles.value = ''
     await learning.load(props.projectId)
     await load()
   } catch (err) {
-    saveFeedback.value = `Não foi possível salvar: ${String(err)}`
+    saveFeedback.value = t('memory.graphModal.saveError', { error: String(err) })
   } finally {
     saving.value = false
   }
@@ -154,11 +156,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
 
           <div class="rounded-md border border-line bg-surface-2">
             <div class="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2 text-meta text-muted">
-              <span>Grafo relacionado ({{ nodes.length }} nós · {{ edges.length }} conexões)</span>
+              <span>{{ t('memory.graphModal.relatedGraph', { nodes: nodes.length, edges: edges.length }) }}</span>
               <UiSkeleton v-if="loading" type="list-item-two-line" :count="2" />
             </div>
             <div v-if="nodes.length === 0 && !loading" class="p-4 text-caption text-muted">
-              Nenhum nó conectado ainda para este contexto.
+              {{ t('memory.graphModal.emptyContext') }}
             </div>
             <ContextGraphCanvas
               v-else
@@ -178,43 +180,43 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
 
           <div class="grid gap-4 md:grid-cols-2">
             <div class="flex min-w-0 flex-col gap-1.5 rounded-md border border-line p-3.5">
-              <h3 class="text-label font-semibold text-ink">Contexto completo</h3>
+              <h3 class="text-label font-semibold text-ink">{{ t('memory.graphModal.fullContext') }}</h3>
               <MarkdownText
-                :text="contextText || 'Sem conteúdo textual.'"
+                :text="contextText || t('memory.graphModal.noTextContent')"
                 tasks
                 class="max-h-48 overflow-y-auto wrap-break-word text-small! text-ink"
               />
             </div>
 
             <div class="flex flex-col gap-2 rounded-md border border-line p-3.5">
-              <h3 class="text-label font-semibold text-ink">Otimizar e salvar no grafo</h3>
+              <h3 class="text-label font-semibold text-ink">{{ t('memory.graphModal.optimizeAndSave') }}</h3>
               <select
                 v-model="draftCategory"
                 class="rounded-sm border border-line bg-surface px-2 py-1 text-small text-ink"
               >
-                <option value="decisao">Decisão / Regra</option>
-                <option value="macro">Visão macro</option>
-                <option value="mapa-arquivos">Mapa de arquivos</option>
-                <option value="arquivo">Arquivo</option>
+                <option value="decisao">{{ t('memory.graphModal.catDecision') }}</option>
+                <option value="macro">{{ t('memory.graphModal.catMacro') }}</option>
+                <option value="mapa-arquivos">{{ t('memory.graphModal.catFileMap') }}</option>
+                <option value="arquivo">{{ t('memory.graphModal.catFile') }}</option>
               </select>
               <input
                 v-if="draftCategory === 'arquivo' || draftCategory === 'mapa-arquivos'"
                 v-model="draftFiles"
                 type="text"
                 class="w-full rounded-sm border border-line bg-surface px-2 py-1 font-mono text-small text-ink"
-                placeholder="Arquivos separados por vírgula (ex: src/main.rs, src/App.vue)"
+                :placeholder="t('memory.graphModal.filesPlaceholder')"
               />
               <input
                 v-model="draftKeywords"
                 type="text"
                 class="w-full rounded-sm border border-line bg-surface px-2 py-1 text-small text-ink"
-                placeholder="Palavras-chave separadas por vírgula (ex: triagem, grafo, auth)"
+                :placeholder="t('memory.graphModal.keywordsPlaceholder')"
               />
               <textarea
                 v-model="draftFact"
                 rows="4"
                 class="w-full rounded-sm border border-line bg-surface p-2 text-small text-ink"
-                placeholder="Resumo relevante para futuros turnos..."
+                :placeholder="t('memory.graphModal.factPlaceholder')"
               />
               <div class="flex items-center justify-between gap-2">
                 <span v-if="saveFeedback" class="text-tiny text-muted">{{ saveFeedback }}</span>
@@ -225,14 +227,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
                   :disabled="saving || !draftFact.trim() || projectId == null"
                   @press="saveToGraph"
                 >
-                  {{ saving ? 'Salvando...' : 'Salvar no grafo' }}
+                  {{ saving ? t('common.saving') : t('memory.graphModal.saveButton') }}
                 </UiButton>
               </div>
             </div>
           </div>
 
           <div v-if="memories.length > 0 || optimizations.length > 0" class="flex flex-col gap-2 rounded-md border border-line p-3.5">
-            <h3 class="text-label font-semibold text-ink">Memórias e sugestões vinculadas</h3>
+            <h3 class="text-label font-semibold text-ink">{{ t('memory.graphModal.linkedHeading') }}</h3>
             <ul class="flex flex-col gap-2 text-small text-ink">
               <li
                 v-for="mem in memories.slice(0, 5)"

@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import {
   getUsageAnalytics,
   type UsageAnalyticsQuery,
@@ -13,7 +14,7 @@ export const PERIOD_OPTIONS: readonly { label: string; value: PeriodPreset }[] =
   { label: '14 d', value: '14' },
   { label: '30 d', value: '30' },
   { label: '90 d', value: '90' },
-  { label: 'Personalizado', value: 'custom' },
+  { get label() { return t('usage.analytics.periodCustom') }, value: 'custom' },
 ]
 
 export const UNPRICED_COST_LABEL = 'Sem estimativa'
@@ -49,7 +50,7 @@ function detectTimezone(): string {
 }
 
 export function formatEstimatedUsd(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return UNPRICED_COST_LABEL
+  if (value === null || !Number.isFinite(value)) return t('usage.analytics.unpriced')
   if (value > 0 && value < CENT) return `$${value.toFixed(4)}`
   return `$${value.toFixed(2)}`
 }

@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import { useProjects } from '../projects/useProjects'
 import type { Project } from '../projects/projectsApi'
@@ -34,10 +35,15 @@ export const useGraphScan = defineStore('graphScan', () => {
       }
       feed.showScreen({ kind: 'all' })
       navigation.goTo('conversas')
-      feed.notify(`Mapeando grafo de memória de "${project.name}" (varredura somente leitura)...`)
+      feed.notify(t('memory.graphScan.started', { name: project.name }))
 
       const outcome = await scanProjectGraph(project.id)
-      const summary = `Mapeamento de "${project.name}" concluído por ${outcome.agent}: ${outcome.createdMemories} memórias criadas e ${outcome.linkedFiles} arquivos vinculados ao grafo de memória.`
+      const summary = t('memory.graphScan.completed', {
+        name: project.name,
+        agent: outcome.agent,
+        memories: outcome.createdMemories,
+        files: outcome.linkedFiles,
+      })
       lastResult.value = { projectId: project.id, text: summary }
       feed.notify(summary)
     } catch (cause) {

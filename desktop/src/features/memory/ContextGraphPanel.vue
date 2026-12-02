@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import MarkdownText from '../team/MarkdownText.vue'
 import { useProjects } from '../projects/useProjects'
@@ -23,7 +24,6 @@ import {
   type ContextGraphOptimization,
   type ContextGraphOptimizationKind,
 } from './learningApi'
-import { GRAPH_DESCRIPTION, GRAPH_EMPTY_TITLE } from './memoriaSample'
 
 interface SimNode {
   node: ContextGraphNode
@@ -40,14 +40,16 @@ interface PositionedEdge {
   d: string
 }
 
-const KIND_LABEL: Record<ContextGraphNodeKind, string> = {
-  decision: 'Decisão',
-  keyword: 'Palavra-chave',
-  memory: 'Memória',
-  card: 'Card',
-  file: 'Arquivo',
-  artifact: 'Artefato',
-}
+const { t } = useI18n()
+
+const KIND_LABEL = computed<Record<ContextGraphNodeKind, string>>(() => ({
+  decision: t('memory.graphPanel.kindDecision'),
+  keyword: t('memory.graphPanel.kindKeyword'),
+  memory: t('memory.graphPanel.kindMemory'),
+  card: t('memory.graphPanel.kindCard'),
+  file: t('memory.graphPanel.kindFile'),
+  artifact: t('memory.graphPanel.kindArtifact'),
+}))
 
 const KIND_COLOR: Record<ContextGraphNodeKind, string> = {
   decision: 'var(--color-mark-pink)',
@@ -104,7 +106,7 @@ async function loadGraph(projectId: number | undefined): Promise<void> {
     draggedPositions.value = {}
     resetView()
   } catch (err) {
-    error.value = `Não foi possível montar o grafo: ${String(err)}`
+    error.value = t('memory.graphPanel.loadError', { error: String(err) })
     graph.value = null
   } finally {
     loading.value = false
@@ -556,8 +558,8 @@ function nodeColor(node: ContextGraphNode): string {
   <div class="flex h-full min-h-0 flex-col">
   <div class="flex shrink-0 flex-wrap items-baseline justify-between gap-2 px-4.5 py-3">
     <div class="flex flex-wrap items-baseline gap-2">
-      <h2 class="text-lead text-ink">Grafo de Conhecimento</h2>
-      <p class="text-caption text-muted">{{ GRAPH_DESCRIPTION }}</p>
+      <h2 class="text-lead text-ink">{{ t('memory.graphPanel.title') }}</h2>
+      <p class="text-caption text-muted">{{ t('memory.sample.graphDescription') }}</p>
     </div>
     <UiButton
       v-if="projects.selected"
@@ -566,7 +568,7 @@ function nodeColor(node: ContextGraphNode): string {
       :disabled="loading"
       @press="loadGraph(projects.selected?.id)"
     >
-      {{ loading ? 'Atualizando...' : 'Atualizar' }}
+      {{ loading ? t('memory.graphPanel.refreshing') : t('memory.graphPanel.refresh') }}
     </UiButton>
   </div>
 
@@ -579,8 +581,8 @@ function nodeColor(node: ContextGraphNode): string {
   <UiEmpty
     v-else-if="!hasNodes && !loading"
     class="px-4.5 pb-6"
-    :title="GRAPH_EMPTY_TITLE"
-    text="Quando memórias, cards ativos, passos de trabalho ou artefatos existirem no projeto, o grafo aparece aqui."
+    :title="t('memory.sample.graphEmptyTitle')"
+    :text="t('memory.graphPanel.emptyText')"
   />
 
   <template v-else-if="hasNodes">
@@ -603,7 +605,7 @@ function nodeColor(node: ContextGraphNode): string {
             :class="activeKindFilter === 'all' ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'"
             @click="activeKindFilter = 'all'"
           >
-            Todos ({{ graph?.nodes.length ?? 0 }})
+            {{ t('memory.graphPanel.allCount', { count: graph?.nodes.length ?? 0 }) }}
           </button>
           <button
             v-for="kind in (['decision', 'keyword', 'memory', 'card', 'file', 'artifact'] as const)"
@@ -620,10 +622,10 @@ function nodeColor(node: ContextGraphNode): string {
 
         <!-- Bottom-left zoom controls -->
         <div class="absolute bottom-3 left-3 z-[1] flex items-center gap-1 rounded-md border border-line bg-surface/95 p-1 text-tiny text-ink shadow-seg backdrop-blur-sm">
-          <button type="button" class="cursor-pointer rounded-sm px-2 py-0.5 hover:bg-hover" title="Diminuir zoom" @click="adjustZoom(-0.15)">−</button>
+          <button type="button" class="cursor-pointer rounded-sm px-2 py-0.5 hover:bg-hover" :title="t('memory.graphPanel.zoomOut')" @click="adjustZoom(-0.15)">−</button>
           <span class="px-1 tabular-nums text-muted">{{ Math.round(zoom * 100) }}%</span>
-          <button type="button" class="cursor-pointer rounded-sm px-2 py-0.5 hover:bg-hover" title="Aumentar zoom" @click="adjustZoom(0.15)">+</button>
-          <button type="button" class="cursor-pointer rounded-sm px-2 py-0.5 text-muted hover:bg-hover hover:text-ink" @click="resetView()">Reset</button>
+          <button type="button" class="cursor-pointer rounded-sm px-2 py-0.5 hover:bg-hover" :title="t('memory.graphPanel.zoomIn')" @click="adjustZoom(0.15)">+</button>
+          <button type="button" class="cursor-pointer rounded-sm px-2 py-0.5 text-muted hover:bg-hover hover:text-ink" @click="resetView()">{{ t('memory.graphPanel.resetZoom') }}</button>
         </div>
 
         <!-- Excalidraw Hand-Drawn SVG Constellation -->
@@ -717,7 +719,7 @@ function nodeColor(node: ContextGraphNode): string {
             class="cursor-pointer text-meta text-muted hover:text-ink"
             @click="selectedNodeId = null"
           >
-            Fechar
+            {{ t('common.close') }}
           </button>
         </div>
 
@@ -729,7 +731,7 @@ function nodeColor(node: ContextGraphNode): string {
         />
 
         <div v-if="selectedNode.agents.length > 0" class="flex flex-wrap items-center gap-1.5">
-          <span class="text-tiny text-muted">Agentes:</span>
+          <span class="text-tiny text-muted">{{ t('memory.graphPanel.agentsLabel') }}</span>
           <span
             v-for="agent in selectedNode.agents"
             :key="agent"
@@ -742,10 +744,10 @@ function nodeColor(node: ContextGraphNode): string {
 
         <div class="flex flex-col gap-1.5 border-t border-line pt-3">
           <span class="text-tiny font-semibold text-muted">
-            Conexões ({{ selectedNeighbors.length }})
+            {{ t('memory.graphPanel.connectionsCount', { count: selectedNeighbors.length }) }}
           </span>
           <p v-if="selectedNeighbors.length === 0" class="text-tiny text-muted">
-            Nó isolado — sem arestas registradas ainda.
+            {{ t('memory.graphPanel.isolatedNode') }}
           </p>
           <div v-else class="flex max-h-56 flex-col gap-1 overflow-y-auto">
             <button
@@ -764,9 +766,9 @@ function nodeColor(node: ContextGraphNode): string {
     </div>
 
     <div class="flex max-h-40 shrink-0 flex-col gap-2 overflow-y-auto border-t border-line px-4.5 py-2.5">
-      <h3 class="text-label font-semibold text-ink">Otimizações sugeridas</h3>
+      <h3 class="text-label font-semibold text-ink">{{ t('memory.graphPanel.optimizationsTitle') }}</h3>
       <p v-if="optimizations.length === 0" class="text-small text-muted">
-        Nenhuma otimização pendente para o estado atual do grafo.
+        {{ t('memory.graphPanel.noOptimizations') }}
       </p>
       <ul v-else class="flex flex-col gap-2">
         <li
@@ -785,7 +787,7 @@ function nodeColor(node: ContextGraphNode): string {
               size="sm"
               @press="toggleOptFiles(opt)"
             >
-              {{ expandedOptId === opt.id ? 'Ocultar' : 'Focar no grafo' }}
+              {{ expandedOptId === opt.id ? t('memory.graphPanel.hideOpt') : t('memory.graphPanel.focusOpt') }}
             </UiButton>
           </div>
           <div v-if="expandedOptId === opt.id && opt.files.length > 0" class="flex flex-wrap gap-1.5">

@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import type {
   ProviderPlanUsage,
   ProviderUsageWindow,
@@ -36,32 +37,32 @@ export interface EffortOption {
 }
 
 export const REASONING_EFFORT_OPTIONS: readonly EffortOption[] = [
-  { value: 'low', label: 'Baixo' },
-  { value: 'medium', label: 'Médio' },
-  { value: 'high', label: 'Alto' },
-  { value: 'max', label: 'Máximo' },
+  { value: 'low', get label() { return t('providers.effort.low') } },
+  { value: 'medium', get label() { return t('providers.effort.medium') } },
+  { value: 'high', get label() { return t('providers.effort.high') } },
+  { value: 'max', get label() { return t('providers.effort.max') } },
 ]
 
 export const EFFORT_LABELS: Record<ReasoningEffort, string> = {
-  low: 'Baixo',
-  medium: 'Médio',
-  high: 'Alto',
-  max: 'Máximo',
+  get low() { return t('providers.effort.low') },
+  get medium() { return t('providers.effort.medium') },
+  get high() { return t('providers.effort.high') },
+  get max() { return t('providers.effort.max') },
 }
 
 export const RAIL_STATUS_LABELS: Record<ProviderRailStatus, string> = {
-  checking: 'Verificando',
-  connected: 'Conectado',
-  'signed-out': 'Sem login',
-  missing: 'Ausente',
-  'limit-reached': 'Limite atingido',
-  error: 'Erro',
+  get checking() { return t('providers.status.checking') },
+  get connected() { return t('providers.status.connected') },
+  get 'signed-out'() { return t('providers.status.signedOut') },
+  get missing() { return t('providers.status.missing') },
+  get 'limit-reached'() { return t('providers.status.limitReached') },
+  get error() { return t('providers.status.error') },
 }
 
 const TIER_BADGE_LABELS: Record<ModelTier, string> = {
-  basic: 'Básico',
-  intermediate: 'Intermediário',
-  advanced: 'Avançado',
+  get basic() { return t('providers.tierBasic') },
+  get intermediate() { return t('providers.tierIntermediate') },
+  get advanced() { return t('providers.tierAdvanced') },
 }
 
 const CANONICAL_EFFORT_ORDER: readonly ReasoningEffort[] = ['low', 'medium', 'high', 'max']
@@ -269,12 +270,12 @@ function findProviderQuotaSummary(
     const exhaustedWindow = worst && isWindowExhausted(worst, nowMs) ? worst : null
     if (exhaustedWindow) {
       const hhmm = formatLimitTimeHHMM(exhaustedWindow.resetsAt)
-      limitedUntilLabel = hhmm ? `Limite até ${hhmm}` : 'Limite atingido'
+      limitedUntilLabel = hhmm ? t('providers.limitUntil', { time: hhmm }) : t('providers.status.limitReached')
     } else if (providerLimit) {
       const hhmm = formatLimitTimeHHMM(
         providerLimit.resetsAt ?? Math.floor(providerLimit.releaseAtMs / MS_PER_SECOND),
       )
-      limitedUntilLabel = hhmm ? `Limite até ${hhmm}` : 'Limite atingido'
+      limitedUntilLabel = hhmm ? t('providers.limitUntil', { time: hhmm }) : t('providers.status.limitReached')
     }
   }
 
@@ -424,10 +425,10 @@ function resolveModelLimitBadge(params: {
   )
   if (matchingGroup && isWindowExhausted(matchingGroup.window, nowMs)) {
     if (usage?.creditsAvailable === true) {
-      return { kind: 'credits', label: 'Usando créditos' }
+      return { kind: 'credits', label: t('providers.usingCredits') }
     }
     const hhmm = formatLimitTimeHHMM(matchingGroup.window.resetsAt)
-    return { kind: 'limit', label: hhmm ? `Limite até ${hhmm}` : 'Limite atingido' }
+    return { kind: 'limit', label: hhmm ? t('providers.limitUntil', { time: hhmm }) : t('providers.status.limitReached') }
   }
 
   // 2. Verifica limites ativos registrados por (providerId, model)
@@ -440,12 +441,12 @@ function resolveModelLimitBadge(params: {
   )
   if (matchingLimit) {
     if (usage?.creditsAvailable === true) {
-      return { kind: 'credits', label: 'Usando créditos' }
+      return { kind: 'credits', label: t('providers.usingCredits') }
     }
     const hhmm = formatLimitTimeHHMM(
       matchingLimit.resetsAt ?? Math.floor(matchingLimit.releaseAtMs / MS_PER_SECOND),
     )
-    return { kind: 'limit', label: hhmm ? `Limite até ${hhmm}` : 'Limite atingido' }
+    return { kind: 'limit', label: hhmm ? t('providers.limitUntil', { time: hhmm }) : t('providers.status.limitReached') }
   }
 
   // 3. Verifica janelas globais do provedor (5h / semanal / terciária)
@@ -456,10 +457,10 @@ function resolveModelLimitBadge(params: {
     const exhausted = providerWindows.find((w) => isWindowExhausted(w, nowMs))
     if (exhausted) {
       if (usage.creditsAvailable === true) {
-        return { kind: 'credits', label: 'Usando créditos' }
+        return { kind: 'credits', label: t('providers.usingCredits') }
       }
       const hhmm = formatLimitTimeHHMM(exhausted.resetsAt)
-      return { kind: 'limit', label: hhmm ? `Limite até ${hhmm}` : 'Limite atingido' }
+      return { kind: 'limit', label: hhmm ? t('providers.limitUntil', { time: hhmm }) : t('providers.status.limitReached') }
     }
   }
 
@@ -586,13 +587,13 @@ export function buildCollapsedModelSections(params: {
     let subGroup: string | null = null
     if (usePrefixGrouping) {
       if (bucket.isFree) {
-        subGroup = `${provider.label} · Grátis`
+        subGroup = t('providers.freeGroup', { label: provider.label })
       } else {
         const slashIdx = bucket.baseModelId.indexOf('/')
         if (slashIdx > 0) {
           subGroup = formatServiceGroupLabel(bucket.baseModelId.slice(0, slashIdx), provider)
         } else {
-          subGroup = 'Outros modelos'
+          subGroup = t('providers.otherModels')
         }
       }
     }
@@ -657,12 +658,13 @@ export function buildCollapsedModelSections(params: {
   }
 
   // Agrupamento by-prefix-free-first: Grátis sempre primeiro, seguido por serviço (Go antes dos demais)
-  const freeLabel = `${provider.label} · Grátis`
+  const freeLabel = t('providers.freeGroup', { label: provider.label })
+  const otherLabel = t('providers.otherModels')
   const goLabel = `${provider.label} Go`
   const sectionMap = new Map<string, CollapsedModelItem[]>()
 
   for (const item of items) {
-    const groupLabel = item.subGroup ?? 'Outros modelos'
+    const groupLabel = item.subGroup ?? otherLabel
     const existing = sectionMap.get(groupLabel)
     if (existing) {
       existing.push(item)
@@ -676,8 +678,8 @@ export function buildCollapsedModelSections(params: {
     if (b === freeLabel) return 1
     if (a === goLabel) return -1
     if (b === goLabel) return 1
-    if (a === 'Outros modelos') return 1
-    if (b === 'Outros modelos') return -1
+    if (a === otherLabel) return 1
+    if (b === otherLabel) return -1
     return a.localeCompare(b)
   })
 

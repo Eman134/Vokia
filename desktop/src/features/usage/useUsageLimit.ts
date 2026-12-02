@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import type { BalloonItem } from '../balloon/balloonTypes'
 import { useBalloons } from '../balloon/useBalloons'
 import type {
@@ -89,7 +90,7 @@ export const useUsageLimit = defineStore('usageLimit', () => {
       if (runId !== null) {
         await resume(runId)
       }
-      return `Continuando temporariamente com ${target.label}`
+      return t('usage.limit.continuingWith', { label: target.label })
     } catch (error) {
       feed.feed.push({ type: 'error', message: String(error) })
     }
@@ -105,10 +106,10 @@ export const useUsageLimit = defineStore('usageLimit', () => {
           id: balloonId,
           kind: 'limit',
           source: 'uso do plano',
-          title: 'Limite esgotado',
-          text: `O limite volta ${when}.`,
+          title: t('usage.limit.exhaustedTitle'),
+          text: t('usage.limit.resetsWhen', { when }),
           mascot: 'pausado',
-          actions: [{ id: 'wait', label: 'Esperar', primary: true }],
+          actions: [{ id: 'wait', label: t('usage.notice.wait'), primary: true }],
         })
       }
       return
@@ -121,33 +122,33 @@ export const useUsageLimit = defineStore('usageLimit', () => {
           id: balloonId,
           kind: 'limit',
           source: 'uso do plano',
-          title: 'Limite esgotado',
-          text: `O limite volta ${when}.`,
+          title: t('usage.limit.exhaustedTitle'),
+          text: t('usage.limit.resetsWhen', { when }),
           mascot: 'pausado',
-          actions: [{ id: 'wait', label: 'Esperar', primary: true }],
+          actions: [{ id: 'wait', label: t('usage.notice.wait'), primary: true }],
         })
       }
       return
     }
     const text =
       when !== null
-        ? `O limite volta ${when}. Deseja migrar ${profile.name} para ${target.label} e continuar?`
-        : `Deseja migrar ${profile.name} para ${target.label} e continuar?`
+        ? t('usage.limit.migratePromptWithWhen', { when, agent: profile.name, provider: target.label })
+        : t('usage.limit.migratePrompt', { agent: profile.name, provider: target.label })
     enqueueOrReplace({
       id: balloonId,
       kind: 'limit',
       source: 'uso do plano',
-      title: 'Limite esgotado',
+      title: t('usage.limit.exhaustedTitle'),
       text,
       mascot: 'pausado',
       actions: [
         {
           id: 'migrate',
-          label: `Continuar temporariamente com ${target.label}`,
+          label: t('usage.limit.continuingWith', { label: target.label }),
           primary: true,
           run: () => migrateAndContinue(profile, target, event.runId, event.resetsAt),
         },
-        { id: 'wait', label: 'Esperar' },
+        { id: 'wait', label: t('usage.notice.wait') },
       ],
     })
   }
@@ -165,7 +166,7 @@ export const useUsageLimit = defineStore('usageLimit', () => {
     if (profile && preset && fallbackModel && fallbackModel !== event.model) {
       actions.push({
         id: 'use-available-model',
-        label: 'Usar modelo disponível temporariamente',
+        label: t('usage.limit.useAvailableModel'),
         primary: true,
         run: async () => {
           await useActiveLlm().applyOverride({
@@ -175,13 +176,13 @@ export const useUsageLimit = defineStore('usageLimit', () => {
             model: fallbackModel,
             reason: 'model-unavailable',
           })
-          return `Usando temporariamente ${fallbackModel}`
+          return t('usage.limit.usingTempModel', { model: fallbackModel })
         },
       })
     }
     actions.push({
       id: 'open-setup',
-      label: 'Abrir Setup',
+      label: t('usage.limit.openSetup'),
       run: () => {
         useProviders().openSetup(event.provider)
       },
@@ -191,8 +192,12 @@ export const useUsageLimit = defineStore('usageLimit', () => {
       id: `model-unavailable:${event.agent}`,
       kind: 'limit',
       source: 'uso do plano',
-      title: 'Modelo sem acesso',
-      text: `${event.provider} recusou o modelo "${event.model}" (${event.detail}).`,
+      title: t('usage.limit.modelUnavailableTitle'),
+      text: t('usage.limit.modelUnavailableText', {
+        provider: event.provider,
+        model: event.model,
+        detail: event.detail,
+      }),
       mascot: 'pausado',
       actions,
     })
@@ -203,13 +208,13 @@ export const useUsageLimit = defineStore('usageLimit', () => {
       id: `provider-disabled:${event.provider}`,
       kind: 'limit',
       source: 'uso do plano',
-      title: `${event.label} desativado`,
-      text: `${event.label} foi desativado automaticamente (${event.reason}) e não será mais usado pelos agentes.`,
+      title: t('usage.limit.providerDisabledTitle', { label: event.label }),
+      text: t('usage.limit.providerDisabledText', { label: event.label, reason: event.reason }),
       mascot: 'pausado',
       actions: [
         {
           id: 'open-provider-setup',
-          label: 'Configurar provedores',
+          label: t('usage.limit.configureProviders'),
           primary: true,
           run: () => {
             useProviders().openSetup(event.provider)

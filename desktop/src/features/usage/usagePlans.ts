@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import type {
   PaceStatus,
   ProviderPlanUsage,
@@ -101,10 +102,10 @@ export function providerShortName(
 export function windowKindLabel(kind: UsageWindowKind, customLabel?: string): string {
   const trimmed = customLabel?.trim()
   if (trimmed) return trimmed
-  if (kind === 'five-hour') return '5 h'
-  if (kind === 'daily') return 'diária'
-  if (kind === 'weekly') return 'semanal'
-  if (kind === 'monthly') return 'mensal'
+  if (kind === 'five-hour') return t('usage.window.fiveHour')
+  if (kind === 'daily') return t('usage.window.daily')
+  if (kind === 'weekly') return t('usage.window.weekly')
+  if (kind === 'monthly') return t('usage.window.monthly')
   const mins = kind.custom
   if (mins >= MINUTES_PER_HOUR && mins % MINUTES_PER_HOUR === 0) {
     return `${mins / MINUTES_PER_HOUR} h`
@@ -184,11 +185,11 @@ export function stateOf(
   percent: number,
   thresholds: ProviderThresholds = DEFAULT_THRESHOLDS,
   usingCredits = false,
-): { label: 'usando créditos' | 'pausado' | 'perto do limite' | 'ok'; tone: 'accent' | 'danger' | 'warn' | 'muted' } {
-  if (usingCredits) return { label: 'usando créditos', tone: 'accent' }
-  if (percent >= thresholds.pause) return { label: 'pausado', tone: 'danger' }
-  if (percent >= thresholds.warn) return { label: 'perto do limite', tone: 'warn' }
-  return { label: 'ok', tone: 'muted' }
+): { label: string; tone: 'accent' | 'danger' | 'warn' | 'muted' } {
+  if (usingCredits) return { label: t('usage.state.usingCredits'), tone: 'accent' }
+  if (percent >= thresholds.pause) return { label: t('usage.state.paused'), tone: 'danger' }
+  if (percent >= thresholds.warn) return { label: t('usage.state.nearLimit'), tone: 'warn' }
+  return { label: t('usage.state.ok'), tone: 'muted' }
 }
 
 export function clampPercent(percent: number): number {
@@ -201,33 +202,41 @@ export function ringDash(percent: number, radius: number): string {
 }
 
 export function renewsLabel(resetsAt: number, nowMs: number): string {
-  if (resetsAt <= 0) return 'renovação indefinida'
+  if (resetsAt <= 0) return t('usage.renews.indefinite')
   const minutes = Math.max(0, Math.ceil((resetsAt * MS_PER_SECOND - nowMs) / MS_PER_MINUTE))
-  if (minutes < MINUTES_PER_HOUR) return `renova em ${minutes} min`
+  if (minutes < MINUTES_PER_HOUR) return t('usage.renews.inMinutes', { minutes })
   const totalHours = Math.floor(minutes / MINUTES_PER_HOUR)
   if (totalHours >= HOURS_PER_DAY) {
     const days = Math.floor(totalHours / HOURS_PER_DAY)
     const remHours = totalHours % HOURS_PER_DAY
-    return remHours > 0 ? `renova em ${days} d ${remHours} h` : `renova em ${days} d`
+    return remHours > 0
+      ? t('usage.renews.inDaysHours', { days, hours: remHours })
+      : t('usage.renews.inDays', { days })
   }
   const rest = String(minutes % MINUTES_PER_HOUR).padStart(2, '0')
-  return `renova em ${totalHours} h ${rest}`
+  return t('usage.renews.inHoursMinutes', { hours: totalHours, minutes: rest })
 }
 
 export function resetCountdownLabel(resetsAt: number, nowMs: number): string {
   const totalMinutes = Math.max(0, Math.ceil((resetsAt * MS_PER_SECOND - nowMs) / MS_PER_MINUTE))
   const hours = Math.floor(totalMinutes / MINUTES_PER_HOUR)
   const minutes = totalMinutes % MINUTES_PER_HOUR
+  const hourStr =
+    hours === 1 ? t('usage.countdown.hourOne', { count: hours }) : t('usage.countdown.hourOther', { count: hours })
+  const minuteStr =
+    minutes === 1
+      ? t('usage.countdown.minuteOne', { count: minutes })
+      : t('usage.countdown.minuteOther', { count: minutes })
   if (hours > 0 && minutes > 0) {
-    return `em ${hours} ${hours === 1 ? 'hora' : 'horas'} e ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`
+    return t('usage.countdown.inPair', { first: hourStr, second: minuteStr })
   }
   if (hours > 0) {
-    return `em ${hours} ${hours === 1 ? 'hora' : 'horas'}`
+    return t('usage.countdown.inSingle', { first: hourStr })
   }
-  return `em ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`
+  return t('usage.countdown.inSingle', { first: minuteStr })
 }
 
 export function updatedLabel(updatedAtMs: number, nowMs: number): string {
   const minutes = Math.max(0, Math.floor((nowMs - updatedAtMs) / MS_PER_MINUTE))
-  return minutes < 1 ? 'atualizado agora' : `atualizado há ${minutes} min`
+  return minutes < 1 ? t('usage.updatedNow') : t('usage.updatedAgo', { minutes })
 }
