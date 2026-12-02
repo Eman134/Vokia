@@ -4,6 +4,7 @@ import { useBacklog } from '../backlog/useBacklog'
 import type { BacklogColumn } from '../backlog/backlogTypes'
 import { useDecisions } from '../decisions/useDecisions'
 import { useProjects } from '../projects/useProjects'
+import { useOrchestration } from '../orchestration/useOrchestration'
 import type { Agent } from './events'
 import { showsAsThread, threadStatus, type ThreadStatus } from './threadStatus'
 import { isBetweenAgents } from './timeline'
@@ -63,6 +64,16 @@ export const useThreads = defineStore('threads', () => {
     }
 
     const projectId = projects.selected?.id
+    const orchestration = useOrchestration()
+    const snapshot = orchestration.snapshot
+    const rootLeader = (): Agent | null => {
+      if (snapshot) {
+        if (snapshot.settings.leaderAgent) return snapshot.settings.leaderAgent
+        const teamLeader = snapshot.teams.find((t) => t.leaderAgent)?.leaderAgent
+        if (teamLeader) return teamLeader
+      }
+      return null
+    }
     const waitingOnYou = new Set(
       feed.permissions
         .filter((permission) => permission.projectId === null || permission.projectId === projectId)
@@ -89,7 +100,9 @@ export const useThreads = defineStore('threads', () => {
         title: item.title,
         column,
         parentId: item.parent,
-        assignee: participants.at(-1) ?? null,
+        assignee: item.parent
+          ? (participants.at(-1) ?? null)
+          : (rootLeader() ?? participants[0] ?? participants.at(-1) ?? null),
         participants,
         lastActivity: bucket?.lastActivity ?? 0,
         messageCount: bucket?.messageCount ?? 0,

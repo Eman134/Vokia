@@ -499,6 +499,26 @@ function vokiaCliRow(
   }
 }
 
+function parseMcpToolName(rawName: string): { server?: string; fn: string } {
+  if (rawName.startsWith('mcp__')) {
+    const rest = rawName.slice(5)
+    const sep = rest.indexOf('__')
+    if (sep > 0) {
+      return { server: rest.slice(0, sep), fn: rest.slice(sep + 2) }
+    }
+    return { server: 'mcp', fn: rest }
+  }
+  if (rawName.startsWith('mcp_')) {
+    const rest = rawName.slice(4)
+    const sep = rest.indexOf('_')
+    if (sep > 0 && sep < rest.length - 1) {
+      return { server: rest.slice(0, sep), fn: rest.slice(sep + 1) }
+    }
+    return { server: 'mcp', fn: rest }
+  }
+  return { fn: rawName }
+}
+
 function defaultRow(
   tool: ToolActivity,
   icon: RowIconKind,
@@ -506,7 +526,9 @@ function defaultRow(
   nameOf: AgentNameOf,
   criterionTextOf?: CriterionTextOf,
 ): ActivityRowModel {
-  if (tool.name === 'mcp__vokia__memory_graph_query' || tool.name === 'memory_graph_query') {
+  const parsedMcp = parseMcpToolName(tool.name)
+  const normalizedMcp = parsedMcp.fn.replace(/-/g, '_').toLowerCase()
+  if (normalizedMcp === 'memory_graph_query') {
     return {
       id: tool.callId,
       icon: 'search',
@@ -515,7 +537,7 @@ function defaultRow(
       failed,
     }
   }
-  if (tool.name === 'mcp__vokia__memory_graph_save' || tool.name === 'memory_graph_save') {
+  if (normalizedMcp === 'memory_graph_save') {
     return {
       id: tool.callId,
       icon: 'artifact',
@@ -524,12 +546,10 @@ function defaultRow(
       failed,
     }
   }
-  if (tool.category === 'mcp') {
-    const mcpName = tool.name.startsWith('mcp__') ? tool.name.slice(5) : tool.name
-    const sep = mcpName.indexOf('__')
-    const server = sep !== -1 ? mcpName.slice(0, sep) : 'mcp'
-    const fnName = sep !== -1 ? mcpName.slice(sep + 2) : mcpName
-    const normalized = fnName.replace(/-/g, '_').toLowerCase()
+  if (tool.category === 'mcp' || parsedMcp.server !== undefined) {
+    const server = parsedMcp.server ?? 'mcp'
+    const fnName = parsedMcp.fn
+    const normalized = normalizedMcp
     const running = tool.status === 'running'
     if (server === 'vokia') {
       if (normalized === 'delegate') {
@@ -559,6 +579,14 @@ function defaultRow(
           chip: tool.target ? { label: tool.target, title: tool.target, icon: 'generic' } : (spec.defaultChip ? { label: spec.defaultChip, title: tool.name, icon: 'generic' } : undefined),
           failed,
         }
+      }
+      return {
+        id: tool.callId,
+        icon: ROW_ICON.app,
+        verb: running ? 'Usando ferramenta Vokia' : failed ? 'Falha na ferramenta Vokia' : 'Usou ferramenta Vokia',
+        chip: { label: fnName, title: tool.target || tool.name, icon: 'generic' },
+        text: tool.target || undefined,
+        failed,
       }
     }
     return {
