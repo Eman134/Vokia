@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useId } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Agent, TurnActivity } from './events'
 import { listTurnWorkSteps, type HistoryWorkStepEntry } from './teamApi'
@@ -41,6 +41,9 @@ const PANEL_CLASSES =
 const BADGE_HANDOFF_CLASSES = 'rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny font-medium text-accent'
 const BADGE_OMITTED_CLASSES = 'rounded-sm bg-warn-soft px-1.5 py-0.5 text-tiny font-medium text-warn-text'
 const STEP_ITEM_CLASSES = 'flex min-w-0 items-center gap-1.5 text-meta leading-note text-ink'
+const MODAL_BACKDROP_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4'
+const MODAL_DIALOG_CLASSES =
+  'flex max-h-[80vh] w-full max-w-2xl flex-col gap-3 rounded-lg border border-line bg-surface p-5 shadow-paper outline-none'
 
 const { t } = useI18n()
 const open = ref(false)
@@ -113,6 +116,36 @@ async function fetchPersistedSteps(): Promise<void> {
   }
 }
 
+const dialogRef = ref<HTMLElement | null>(null)
+let previousFocus: HTMLElement | null = null
+
+function close(): void {
+  open.value = false
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && open.value) {
+    event.stopPropagation()
+    close()
+  }
+}
+
+function restoreFocus(): void {
+  previousFocus?.focus()
+  previousFocus = null
+}
+
+watch(open, (isOpen) => {
+  if (isOpen) {
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    window.addEventListener('keydown', onKeydown)
+    requestAnimationFrame(() => dialogRef.value?.focus())
+  } else {
+    window.removeEventListener('keydown', onKeydown)
+    restoreFocus()
+  }
+})
+
 async function toggle(): Promise<void> {
   open.value = !open.value
   if (open.value && !loaded.value) {
@@ -124,6 +157,11 @@ onMounted(() => {
   if (props.isFallback && localParsed.value.steps.length === 0 && props.projectId !== null) {
     void fetchPersistedSteps()
   }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  restoreFocus()
 })
 </script>
 
@@ -190,40 +228,75 @@ onMounted(() => {
         {{ hoveredSummary }}
       </span>
     </div>
-    <div v-if="open" :id="panelId" :class="PANEL_CLASSES" data-testid="work-steps-panel">
-      <div v-if="omittedCount > 0 || (isFallback && effectiveProvider)" class="flex flex-wrap items-center gap-1.5">
-        <span v-if="omittedCount > 0" :class="BADGE_OMITTED_CLASSES" data-testid="work-steps-omitted">
-          {{ omittedLabel }}
-        </span>
-        <span v-if="isFallback && effectiveProvider" class="text-tiny text-muted">
-          {{ t('team.workSteps.provider', { provider: effectiveProvider }) }}
-        </span>
-      </div>
-      <UiSkeleton v-if="loading && activeSteps.length === 0" type="list-item" :count="3" />
-      <ul v-else class="flex min-w-0 flex-col gap-1">
-        <li
-          v-for="(step, idx) in formattedSteps"
-          :key="idx"
-          :class="[STEP_ITEM_CLASSES, step.failed && 'text-danger']"
-          data-testid="work-steps-item"
+    <Teleport to="body">
+      <div
+        v-if="open"
+        :class="MODAL_BACKDROP_CLASSES"
+        @mousedown.self="close"
+      >
+        <div
+          ref="dialogRef"
+          :id="panelId"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="toggleLabel"
+          tabindex="-1"
+          :class="MODAL_DIALOG_CLASSES"
+          data-testid="work-steps-panel"
         >
-          <svg
-            class="size-3.5 shrink-0 fill-none stroke-current stroke-2"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path :d="STEP_ICON_PATHS[step.icon]" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          <span class="shrink-0 font-medium">{{ step.summary }}</span>
-          <span
-            v-if="step.detail"
-            class="min-w-0 truncate rounded-sm bg-surface px-1.5 py-0.5 font-mono text-tiny text-muted"
-            :title="step.detail"
-          >
-            {{ step.detail }}
-          </span>
-        </li>
-      </ul>
-    </div>
+          <header class="flex items-center justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-2">
+              <h2 class="text-title font-semibold text-ink">{{ toggleLabel }}</h2>
+              <span v-if="isFallback && effectiveProvider" :class="BADGE_HANDOFF_CLASSES" data-testid="work-steps-handoff">
+                Handoff · {{ effectiveProvider }}
+              </span>
+            </div>
+            <button
+              type="button"
+              class="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink"
+              :aria-label="t('common.close')"
+              @click="close"
+            >
+              ×
+            </button>
+          </header>
+          <div :class="PANEL_CLASSES" class="mt-0 flex-1 overflow-y-auto">
+            <div v-if="omittedCount > 0 || (isFallback && effectiveProvider)" class="flex flex-wrap items-center gap-1.5">
+              <span v-if="omittedCount > 0" :class="BADGE_OMITTED_CLASSES" data-testid="work-steps-omitted">
+                {{ omittedLabel }}
+              </span>
+              <span v-if="isFallback && effectiveProvider" class="text-tiny text-muted">
+                {{ t('team.workSteps.provider', { provider: effectiveProvider }) }}
+              </span>
+            </div>
+            <UiSkeleton v-if="loading && activeSteps.length === 0" type="list-item" :count="3" />
+            <ul v-else class="flex min-w-0 flex-col gap-1">
+              <li
+                v-for="(step, idx) in formattedSteps"
+                :key="idx"
+                :class="[STEP_ITEM_CLASSES, step.failed && 'text-danger']"
+                data-testid="work-steps-item"
+              >
+                <svg
+                  class="size-3.5 shrink-0 fill-none stroke-current stroke-2"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path :d="STEP_ICON_PATHS[step.icon]" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="shrink-0 font-medium">{{ step.summary }}</span>
+                <span
+                  v-if="step.detail"
+                  class="min-w-0 truncate rounded-sm bg-surface px-1.5 py-0.5 font-mono text-tiny text-muted"
+                  :title="step.detail"
+                >
+                  {{ step.detail }}
+                </span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
