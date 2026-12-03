@@ -270,7 +270,6 @@ pub enum AgentError {
     BuiltinLocked(String),
     LoadFailed(String),
     SaveFailed(String),
-    InstanceSuffixReserved(String),
     PositionHeld(String),
     InstructionsTooLong,
     InvalidTitle,
@@ -319,10 +318,6 @@ impl Display for AgentError {
             AgentError::BuiltinLocked(name) => {
                 write!(f, "{name} é um agente embutido e não pode ser alterado.")
             }
-            AgentError::InstanceSuffixReserved(id) => write!(
-                f,
-                "O id {id} termina em -<número>, sufixo reservado para as réplicas de agentes."
-            ),
             AgentError::InstructionsTooLong => write!(
                 f,
                 "As instruções extras passam de {INSTRUCTIONS_MAX_CHARS} caracteres."
@@ -447,9 +442,31 @@ pub(crate) fn replica_id(base: &Agent, n: u32) -> Agent {
     Agent(format!("{}-{n}", base.as_str()))
 }
 
-fn ends_with_number_suffix(id: &str) -> bool {
-    id.rsplit_once('-')
-        .is_some_and(|(_, digits)| !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()))
+fn parse_agent_seq(id: &str) -> Option<u64> {
+    let suffix = id.strip_prefix("agent")?;
+    if suffix.is_empty() || !suffix.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    suffix.parse::<u64>().ok().filter(|&n| n >= 1)
+}
+
+fn max_agent_seq(agents: &[AgentProfile]) -> u64 {
+    agents
+        .iter()
+        .filter_map(|profile| parse_agent_seq(profile.id.as_str()))
+        .max()
+        .unwrap_or(0)
+}
+
+fn allocate_agent_id(team: &[AgentProfile], next_seq: u64) -> (Agent, u64) {
+    let mut seq = next_seq.max(max_agent_seq(team).saturating_add(1)).max(1);
+    while team
+        .iter()
+        .any(|profile| profile.id.as_str() == format!("agent{seq}"))
+    {
+        seq = seq.saturating_add(1);
+    }
+    (Agent(format!("agent{seq}")), seq.saturating_add(1))
 }
 
 fn is_agent_id(id: &str) -> bool {
@@ -507,7 +524,7 @@ fn validate_command(reserved: &[String], command: &str) -> Result<(), AgentError
 fn validate(
     draft: &AgentDraft,
     team: &[AgentProfile],
-    editing: Option<&Agent>,
+    id: &Agent,
     provider: Option<&ProviderConfig>,
 ) -> Result<AgentProfile, AgentError> {
     let name = draft.name.trim();
@@ -520,16 +537,12 @@ fn validate(
     }
 
     let key = name_key(name);
-    if ends_with_number_suffix(&key) {
-        return Err(AgentError::InstanceSuffixReserved(key));
-    }
     if RESERVED_IDS.contains(&key.as_str()) {
         return Err(AgentError::ReservedName(name.to_string()));
     }
-    let clash = team.iter().find(|profile| {
-        Some(&profile.id) != editing
-            && (profile.id.as_str() == key || name_key(&profile.name) == key)
-    });
+    let clash = team
+        .iter()
+        .find(|profile| &profile.id != id && name_key(&profile.name) == key);
     if let Some(profile) = clash {
         return Err(AgentError::NameInUse(profile.name.clone()));
     }
@@ -548,7 +561,7 @@ fn validate(
     }
     let avatar_owner = team
         .iter()
-        .find(|profile| Some(&profile.id) != editing && profile.avatar == avatar);
+        .find(|profile| &profile.id != id && profile.avatar == avatar);
     if free_avatar(team).is_some() {
         if let Some(profile) = avatar_owner {
             return Err(AgentError::AvatarInUse(profile.name.clone()));
@@ -587,7 +600,7 @@ fn validate(
     )?;
 
     Ok(AgentProfile {
-        id: editing.cloned().unwrap_or(Agent(key)),
+        id: id.clone(),
         name: name.to_string(),
         role: role.to_string(),
         avatar: avatar.to_string(),
@@ -784,6 +797,12 @@ struct AgentsFile {
     roster_migrated: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     ember_override: Option<EmberOverride>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    next_id: u64,
+}
+
+fn is_zero(value: &u64) -> bool {
+    *value == 0
 }
 
 // Agentes gravados e instruções extras por id (inclusive dos embutidos, que não ficam em `agents`).
@@ -792,6 +811,7 @@ struct Stored {
     agents: Vec<AgentProfile>,
     instructions: BTreeMap<String, String>,
     ember_override: Option<EmberOverride>,
+    next_id: u64,
 }
 
 pub struct AgentRegistry {
@@ -842,12 +862,9 @@ impl AgentRegistry {
             .map_err(|_| AgentError::UnknownCli(draft.cli.clone()))?;
         let mut state = self.lock();
         let stored = stored_mut(&mut state)?;
-        let profile = validate(
-            draft,
-            &team_of(&stored.agents, stored.ember_override.as_ref()),
-            None,
-            Some(&provider),
-        )?;
+        let team = team_of(&stored.agents, stored.ember_override.as_ref());
+        let (id, next_id) = allocate_agent_id(&team, stored.next_id);
+        let profile = validate(draft, &team, &id, Some(&provider))?;
         let mut next = stored.agents.clone();
         next.push(profile.clone());
         write_file(
@@ -855,9 +872,11 @@ impl AgentRegistry {
             &next,
             &stored.instructions,
             stored.ember_override.as_ref(),
+            next_id,
         )
         .map_err(AgentError::SaveFailed)?;
         stored.agents = next;
+        stored.next_id = next_id;
         Ok(profile)
     }
 
@@ -883,7 +902,7 @@ impl AgentRegistry {
         let profile = validate(
             draft,
             &team_of(&stored.agents, stored.ember_override.as_ref()),
-            Some(id),
+            id,
             Some(&provider),
         )?;
         let mut next = stored.agents.clone();
@@ -893,6 +912,7 @@ impl AgentRegistry {
             &next,
             &stored.instructions,
             stored.ember_override.as_ref(),
+            stored.next_id,
         )
         .map_err(AgentError::SaveFailed)?;
         stored.agents = next;
@@ -950,6 +970,7 @@ impl AgentRegistry {
             &stored.agents,
             &stored.instructions,
             Some(&override_cfg),
+            stored.next_id,
         )
         .map_err(AgentError::SaveFailed)?;
         stored.ember_override = Some(override_cfg);
@@ -981,6 +1002,7 @@ impl AgentRegistry {
             &agents,
             &instructions,
             stored.ember_override.as_ref(),
+            stored.next_id,
         )
         .map_err(AgentError::SaveFailed)?;
         stored.agents = agents;
@@ -1011,6 +1033,7 @@ impl AgentRegistry {
             &stored.agents,
             &instructions,
             stored.ember_override.as_ref(),
+            stored.next_id,
         )
         .map_err(AgentError::SaveFailed)?;
         stored.instructions = instructions;
@@ -1043,11 +1066,12 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
         let seeds = initial_agents();
         let instructions = BTreeMap::new();
         fs::create_dir_all(dir).map_err(|error| load_failed(file, error))?;
-        write_file(file, &seeds, &instructions, None).map_err(|detail| load_failed(file, detail))?;
+        write_file(file, &seeds, &instructions, None, 1).map_err(|detail| load_failed(file, detail))?;
         return Ok(Stored {
             agents: seeds,
             instructions,
             ember_override: None,
+            next_id: 1,
         });
     }
     let text = fs::read_to_string(file).map_err(|error| load_failed(file, error))?;
@@ -1101,13 +1125,14 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
             draft.avatar = free.to_string();
             rewrite = true;
         }
-        let validated = validate(&draft, &team, None, None).map_err(|error| load_failed(file, error))?;
-        if validated.id != profile.id {
-            return Err(load_failed(
-                file,
-                format!("o id {} não bate com o nome {}", profile.id, profile.name),
-            ));
+        if !is_agent_id(profile.id.as_str()) {
+            return Err(load_failed(file, format!("id {} inválido", profile.id)));
         }
+        if loaded.iter().any(|other| other.id == profile.id) {
+            return Err(load_failed(file, format!("id {} duplicado", profile.id)));
+        }
+        let validated =
+            validate(&draft, &team, &profile.id, None).map_err(|error| load_failed(file, error))?;
         loaded.push(validated);
     }
     if !parsed.roster_migrated {
@@ -1151,12 +1176,17 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
         }
         rewrite = true;
     }
+    let next_id = parsed
+        .next_id
+        .max(max_agent_seq(&loaded).saturating_add(1))
+        .max(1);
     if rewrite {
         write_file(
             file,
             &loaded,
             &parsed.instructions,
             parsed.ember_override.as_ref(),
+            next_id,
         )
         .map_err(|detail| load_failed(file, detail))?;
     }
@@ -1164,6 +1194,7 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
         agents: loaded,
         instructions: parsed.instructions,
         ember_override: parsed.ember_override,
+        next_id,
     })
 }
 
@@ -1218,6 +1249,7 @@ fn write_file(
     agents: &[AgentProfile],
     instructions: &BTreeMap<String, String>,
     ember_override: Option<&EmberOverride>,
+    next_id: u64,
 ) -> Result<(), String> {
     let text = serde_json::to_string_pretty(&AgentsFile {
         version: FILE_VERSION,
@@ -1225,6 +1257,7 @@ fn write_file(
         instructions: instructions.clone(),
         roster_migrated: true,
         ember_override: ember_override.cloned(),
+        next_id,
     })
     .map_err(|error| error.to_string())?;
     write_atomic(file, AGENTS_FILE_TMP, &text)

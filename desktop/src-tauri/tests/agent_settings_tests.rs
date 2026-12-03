@@ -323,3 +323,110 @@ fn notification_mode_controls_native_notification_eligibility() {
     // Sem perfil ou notification_mode None segue o padrão do app
     assert!(should_notify_agent(None, NotificationKind::TurnFinished));
 }
+
+#[test]
+fn sequential_unique_agent_ids_and_indicative_names() {
+    let dir = std::env::temp_dir().join(format!(
+        "vokia-agent-seq-ids-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&dir).unwrap();
+
+    let registry = AgentRegistry::load(&dir);
+    let providers = ProviderRegistry::seeded();
+
+    let make_draft = |name: &str, avatar: &str| AgentDraft {
+        name: name.to_string(),
+        role: "Researcher".to_string(),
+        avatar: avatar.to_string(),
+        cli: "claude".to_string(),
+        model: "sonnet".to_string(),
+        model_tier: None,
+        reasoning_effort: None,
+        follow_default_llm: false,
+        fallback: Vec::new(),
+        command: "claude".to_string(),
+        title: None,
+        description: None,
+        chat_color: None,
+        extra_dirs: Vec::new(),
+        notification_mode: None,
+        backup_mode: None,
+    };
+
+    let first = registry.create(&make_draft("Atlas", "onix"), &providers).unwrap();
+    assert_eq!(first.id.as_str(), "agent1");
+    assert_eq!(first.name, "Atlas");
+
+    let second = registry.create(&make_draft("Nova", "ambar"), &providers).unwrap();
+    assert_eq!(second.id.as_str(), "agent2");
+    assert_eq!(second.name, "Nova");
+
+    // Remover agent1 não reutiliza o id sequencial
+    registry.remove(&first.id).unwrap();
+    let third = registry.create(&make_draft("Luna", "onix"), &providers).unwrap();
+    assert_eq!(third.id.as_str(), "agent3");
+
+    // Renomear mantém o id fixo
+    let renamed = registry
+        .update(&second.id, &make_draft("Marquinho", "ambar"), &providers)
+        .unwrap();
+    assert_eq!(renamed.id.as_str(), "agent2");
+    assert_eq!(renamed.name, "Marquinho");
+
+    // Recarregar do disco preserva ids, nomes indicativos e contador sequencial
+    let reloaded = AgentRegistry::load(&dir);
+    let team = reloaded.team().unwrap();
+    assert_eq!(team.profile(&second.id).unwrap().name, "Marquinho");
+    let fourth = reloaded.create(&make_draft("Vega", "ambar-rubi"), &providers).unwrap();
+    assert_eq!(fourth.id.as_str(), "agent4");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn loads_agents_json_when_id_differs_from_name() {
+    let dir = std::env::temp_dir().join(format!(
+        "vokia-agent-id-name-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&dir).unwrap();
+
+    let json = serde_json::json!({
+        "version": 1,
+        "rosterMigrated": true,
+        "agents": [
+            {
+                "id": "marco",
+                "name": "Marquinho",
+                "role": "Diretor de Vídeo",
+                "avatar": "ambar",
+                "cli": "claude",
+                "model": "sonnet",
+                "command": "claude",
+                "followDefaultLlm": true,
+                "fallback": []
+            }
+        ],
+        "instructions": {
+            "marco": "Diretor do time."
+        }
+    });
+    fs::write(dir.join("agents.json"), serde_json::to_string_pretty(&json).unwrap()).unwrap();
+
+    let registry = AgentRegistry::load(&dir);
+    let team = registry.team().expect("deve carregar mesmo com id != slug do nome");
+    let marco = team.profiles().iter().find(|p| p.id.as_str() == "marco").unwrap();
+    assert_eq!(marco.name, "Marquinho");
+    assert_eq!(marco.extra_instructions, "Diretor do time.");
+
+    let _ = fs::remove_dir_all(&dir);
+}

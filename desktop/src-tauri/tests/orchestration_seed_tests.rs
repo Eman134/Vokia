@@ -285,7 +285,7 @@ fn agente_novo_criado_depois_da_semente_fica_sem_posicao_ate_alguem_posicionar()
     db.seed_orchestration(&build(&registry.team().unwrap()))
         .unwrap();
 
-    registry.create(&draft("Lia"), &ProviderRegistry::seeded()).unwrap();
+    let created = registry.create(&draft("Lia"), &ProviderRegistry::seeded()).unwrap();
 
     let ids: Vec<String> = placement_layers(&db)
         .into_iter()
@@ -295,8 +295,8 @@ fn agente_novo_criado_depois_da_semente_fica_sem_posicao_ate_alguem_posicionar()
         .team()
         .unwrap()
         .ids()
-        .any(|id| id.as_str() == "lia"));
-    assert!(!ids.contains(&"lia".to_string()));
+        .any(|id| id == &created.id));
+    assert!(!ids.contains(&created.id.as_str().to_string()));
     assert_eq!(ids.len(), 5);
 }
 
