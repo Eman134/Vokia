@@ -350,7 +350,7 @@ const VOKIA_COMMAND_SPECS: Readonly<Record<string, VokiaCommandSpec>> = {
   backlog_archive_item: { icon: 'backlog', chipFields: ['id', 'itemId'] },
   backlog_restore_item: { icon: 'backlog', chipFields: ['id', 'itemId'] },
   backlog_delete_item: { icon: 'backlog', chipFields: ['id', 'itemId'] },
-  submit_for_review: { icon: 'check', chipFields: ['itemId', 'id'] },
+  submit_for_review: { icon: 'check', chipFields: ['item_id', 'itemId', 'id'] },
   save_item_plan: { icon: 'artifact', chipFields: ['item-id', 'itemId'] },
   update_item_plan: { icon: 'artifact', chipFields: ['itemId'] },
   import_plan: { icon: 'artifact', chipFields: ['title'] },

@@ -47,6 +47,7 @@ function effectiveTransport(provider: ProviderConfig): ToolTransport {
 
 const providersStore = useProviders()
 const roster = useRoster()
+const directMode = computed(() => providersStore.setupInitialProvider.trim() !== '')
 const originalEditTiers = ref<{ basic: string; intermediate: string; advanced: string } | null>(null)
 const confirmApplyTiers = ref<{ changed: ModelTier[] } | null>(null)
 const TIER_LABELS = computed<Record<ModelTier, string>>(() => ({
@@ -151,27 +152,41 @@ watch(
     removingProvider.value = null
     addOpen.value = false
 
+    const initial = providersStore.setupInitialProvider.trim()
+    if (initial === SETUP_ADD_PROVIDER_TOKEN) {
+      openAddModal('')
+    } else if (initial) {
+      const normalized = initial.toLowerCase()
+      const preloaded = providersStore.providers.find(
+        (p) => p.id.toLowerCase() === normalized || p.label.toLowerCase() === normalized,
+      )
+      if (preloaded) {
+        void openEditModal(preloaded)
+      }
+    }
+
     try {
       await providersStore.load()
     } catch {
       // erro já registrado em providersStore.error
     }
 
-    const initial = providersStore.setupInitialProvider.trim()
     if (initial === SETUP_ADD_PROVIDER_TOKEN) {
-      openAddModal('')
+      if (!addOpen.value) openAddModal('')
       return
     }
     if (initial) {
-      const normalized = initial.toLowerCase()
-      const existing = providersStore.providers.find(
-        (p) => p.id.toLowerCase() === normalized || p.label.toLowerCase() === normalized,
-      )
-      if (existing) {
-        openEditModal(existing)
-        return
+      if (!editingDraft.value) {
+        const normalized = initial.toLowerCase()
+        const existing = providersStore.providers.find(
+          (p) => p.id.toLowerCase() === normalized || p.label.toLowerCase() === normalized,
+        )
+        if (existing) {
+          openEditModal(existing)
+          return
+        }
+        openAddModal(initial)
       }
-      openAddModal(initial)
       return
     }
 
@@ -229,6 +244,7 @@ async function openEditModal(provider: ProviderWithStatus): Promise<void> {
 function closeEditModal(): void {
   if (savingEdit.value) return
   editingDraft.value = null
+  if (directMode.value) closeMain()
 }
 
 async function refreshEditModels(): Promise<void> {
@@ -332,6 +348,7 @@ async function openRemoveModal(provider: ProviderWithStatus): Promise<void> {
 function closeRemoveModal(): void {
   if (removing.value) return
   removingProvider.value = null
+  if (directMode.value) closeMain()
 }
 
 async function confirmRemove(): Promise<void> {
@@ -367,6 +384,7 @@ async function openAddModal(initial = ''): Promise<void> {
 function closeAddModal(): void {
   if (savingAdd.value) return
   addOpen.value = false
+  if (directMode.value) closeMain()
 }
 
 const canInspect = computed(() => cliCommand.value.trim() !== '' && inspectConfirmed.value && !inspecting.value)
@@ -513,6 +531,7 @@ async function saveAddWithoutTest(): Promise<void> {
     @click.self="closeMain()"
   >
     <section
+      v-if="!editingDraft && !addOpen && !removingProvider && !directMode"
       ref="dialog"
       role="dialog"
       aria-modal="true"

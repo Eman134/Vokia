@@ -57,3 +57,38 @@ export async function validateAgentModels(): Promise<InvalidAgentModel[]> {
 export async function calibrateDecisionFromGraph(projectId: number): Promise<DecisionModelSnapshot> {
   return invoke<DecisionModelSnapshot>('calibrate_decision_from_graph', { projectId })
 }
+
+export interface RoutingCandidate {
+  id: string
+  name: string
+  role: string
+  instructions: string
+}
+
+export interface RoutingScore {
+  agentId: string
+  score: number
+}
+
+export interface RoutingDecision {
+  agentId: string | null
+  confidence: number
+  scores: RoutingScore[]
+  modelName: string
+  samplesLearned: number
+}
+
+export async function routeMessageDecision(
+  text: string,
+  candidates: readonly RoutingCandidate[],
+): Promise<RoutingDecision> {
+  return invoke<RoutingDecision>('route_message_decision', { text, candidates })
+}
+
+export async function recordRoutingDecision(
+  text: string,
+  agentId: string,
+  positive = true,
+): Promise<number> {
+  return invoke<number>('record_routing_decision', { text, agentId, positive })
+}

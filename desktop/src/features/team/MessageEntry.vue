@@ -25,11 +25,14 @@ import {
   type ActivityRowModel,
 } from './activitySummary'
 import InlineDecisionCard from './InlineDecisionCard.vue'
-import { extractInlineDecisions } from './inlineDecision'
+import { extractChannelInvites, extractInlineDecisions } from './inlineDecision'
+import { useChannels } from '../channels/useChannels'
+import { useFeed } from './useFeed'
 import MarkdownText from './MarkdownText.vue'
 import { formatCostUsd, formatUsageModel, tokenSplit } from './messageUsageFormat'
 import TokenUsageChart from './TokenUsageChart.vue'
 import { extractAttachments } from '../attachments/attachmentBlock'
+import { extractAgentVisualPreviews } from '../attachments/visualPreviews'
 import AttachmentPreviewList from '../attachments/AttachmentPreviewList.vue'
 import AgentPortrait from './AgentPortrait.vue'
 import UsageLimitFailedNotice from './UsageLimitFailedNotice.vue'
@@ -144,8 +147,47 @@ const confirmations = computed(() =>
     ? splitVokiaConfirmations(props.entry.text)
     : { rows: [], rest: '' },
 )
+const channelsStore = useChannels()
+const feedStore = useFeed()
+const dismissedInvites = ref<Record<string, boolean>>({})
 const agentContent = computed(() => extractAttachments(confirmations.value.rest))
-const agentParsed = computed(() => extractInlineDecisions(agentContent.value.text))
+const agentDecisions = computed(() => extractInlineDecisions(agentContent.value.text))
+const agentInviteSplit = computed(() => extractChannelInvites(agentDecisions.value.cleanText))
+const agentParsed = computed(() => ({
+  cleanText: agentInviteSplit.value.cleanText,
+  decisions: agentDecisions.value.decisions,
+}))
+const activeChannelForEntry = computed(() => {
+  const entry = props.entry
+  if (entry.type !== 'message' || typeof entry.channelId !== 'number' || entry.channelId <= 0) {
+    return null
+  }
+  return channelsStore.channels.find((c) => c.id === entry.channelId) ?? null
+})
+const pendingChannelInvites = computed(() => {
+  const channel = activeChannelForEntry.value
+  if (!channel) return []
+  return agentInviteSplit.value.invites.filter(
+    (id) => !dismissedInvites.value[id] && !channel.members.includes(id) && roster.profileOf(id) !== undefined,
+  )
+})
+async function acceptChannelInvite(agentId: string): Promise<void> {
+  const channel = activeChannelForEntry.value
+  if (!channel) return
+  dismissedInvites.value = { ...dismissedInvites.value, [agentId]: true }
+  await channelsStore.update(channel.id, channel.name, [...channel.members, agentId])
+  feedStore.notify(t('team.channelInvite.added', { name: roster.nameOf(agentId), channel: channel.name }))
+}
+const agentVisualPreviews = computed(() =>
+  props.entry.type === 'message' && props.entry.from !== 'user'
+    ? extractAgentVisualPreviews(
+        agentParsed.value.cleanText,
+        props.entry.activity?.tools,
+        projects.selected?.path,
+        agentContent.value.attachments,
+      )
+    : [],
+)
 
 const AVATAR_SIZE = PORTRAIT_SIZES.chat
 const META_AVATAR_SIZE = PORTRAIT_SIZES.stack
@@ -631,10 +673,35 @@ const graphModalMeta = computed(() => {
           :agent="entry.from"
           :item-id="entry.itemId"
         />
+        <div
+          v-if="pendingChannelInvites.length > 0"
+          class="flex flex-wrap items-center gap-1.5 pt-1"
+          data-testid="channel-invite-actions"
+        >
+          <template v-for="inviteId in pendingChannelInvites" :key="inviteId">
+            <UiButton variant="primary" size="sm" @press="acceptChannelInvite(inviteId)">
+              + {{ t('team.channelInvite.addAgent', { name: roster.nameOf(inviteId) }) }}
+            </UiButton>
+            <UiButton
+              variant="quiet"
+              size="sm"
+              @press="dismissedInvites = { ...dismissedInvites, [inviteId]: true }"
+            >
+              {{ t('team.channelInvite.dismiss') }}
+            </UiButton>
+          </template>
+        </div>
         <AttachmentPreviewList
           v-if="agentContent.attachments.length > 0"
           :attachments="agentContent.attachments"
           class="mt-1"
+        />
+        <AttachmentPreviewList
+          v-if="agentVisualPreviews.length > 0"
+          :attachments="agentVisualPreviews"
+          compact
+          class="mt-1"
+          data-testid="agent-visual-previews"
         />
       </template>
       <UiButton

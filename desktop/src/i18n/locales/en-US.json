@@ -339,7 +339,9 @@
         "eraseDataHint": "projects, conversations, backlog, and plans; includes settings (theme and permissions reset to default); does not touch repositories"
       }
     },
-    "checking": "Checking…"
+    "checking": "Checking…",
+    "primaryProviderTitle": "Primary provider",
+    "primaryProviderDesc": "Sets the default provider and the 3 tier models shared by your agents."
   },
   "team": {
     "pageTitle": "Conversations",
@@ -771,6 +773,11 @@
       "waiting": "waiting",
       "idle": "idle",
       "paused": "paused"
+    },
+    "channelInvite": {
+      "addAgent": "Add {name} to channel",
+      "dismiss": "Dismiss",
+      "added": "Added {name} to #{channel}."
     }
   },
   "backlog": {
@@ -1192,7 +1199,29 @@
       "repoHint": "owner/repo or URL",
       "cloneIntoLabel": "Clone into",
       "branchOptionalLabel": "Branch · optional",
-      "descriptionOptionalLabel": "Description · optional"
+      "descriptionOptionalLabel": "Description · optional",
+      "parentRequired": "Choose a destination folder.",
+      "activeAgentsCount": "{count} active agents · leader {leader}",
+      "connectedProviders": "Connected providers: {list}",
+      "noConnectedProviders": "No connected providers yet",
+      "step2PermissionLabel": "Initial project permission",
+      "step2TeamLabel": "Active roster for this project",
+      "step2AutoScanLabel": "Automatically scan memory graph after creation",
+      "step2AutoScanHint": "Indexes repository files, decisions, and modules in the background.",
+      "step3AgentLabel": "First request recipient (optional)",
+      "step3RequestLabel": "First request for the team (optional)",
+      "step3RequestPlaceholder": "e.g., Map the project architecture, identify improvement areas, and draft an initial plan.",
+      "step3QuickPromptsLabel": "Quick starters",
+      "step3Starter1": "Map the project architecture and core modules",
+      "step3Starter2": "Review structure, tests, and suggest top improvements",
+      "createAndSend": "Create and send request",
+      "summaryOrigin": "Origin",
+      "summaryType": "Type",
+      "summaryName": "Name",
+      "summaryPermission": "Permission",
+      "summaryGraph": "Initial graph",
+      "summaryGraphOn": "Scan automatically",
+      "summaryGraphOff": "Manual"
     },
     "colors": {
       "rose": "Rose",
@@ -1423,7 +1452,9 @@
       "foldersNone": "None added",
       "foldersCount": "{count} folder | {count} folders",
       "charsCount": "{count} chars",
-      "defaultWord": "Default"
+      "defaultWord": "Default",
+      "quickTierLabel": "Quick tier (follows primary provider)",
+      "applyAllTier": "Apply to all:"
     },
     "subpanel": {
       "titles": {
@@ -2849,7 +2880,8 @@
       "fallbackProvider": "Fallback Provider",
       "chooseLater": "Choose later",
       "notLoggedInSuffix": " (not logged in)",
-      "notInstalledSuffix": " (not installed)"
+      "notInstalledSuffix": " (not installed)",
+      "tierModelsTitle": "Models by tier (Basic, Intermediate, and Advanced)"
     },
     "tour": {
       "stepOf": "Step {current} of {total}",

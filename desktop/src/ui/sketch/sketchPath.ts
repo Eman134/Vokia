@@ -158,6 +158,36 @@ export function sketchArrow(x1: number, y1: number, x2: number, y2: number, seed
   return shaft + wing(ARROW_HEAD_ANGLE, 1) + wing(-ARROW_HEAD_ANGLE, 2)
 }
 
+export function sketchCurvedArrow(
+  from: Point,
+  control: Point,
+  to: Point,
+  seed: number,
+  jitter: number,
+  headSize = ARROW_HEAD_MAX,
+): string {
+  const shaft = sketchQuadratic(from, control, to, seed, jitter)
+  const dx = finite(to.x) - finite(control.x)
+  const dy = finite(to.y) - finite(control.y)
+  const tangentLen = Math.hypot(dx, dy)
+  if (tangentLen === 0) {
+    return shaft
+  }
+  const span = Math.hypot(finite(to.x) - finite(from.x), finite(to.y) - finite(from.y))
+  const head = Math.min(span * ARROW_HEAD_RATIO, size(headSize))
+  const back = Math.atan2(dy, dx) + Math.PI
+  const wing = (turn: number, offset: number) =>
+    sketchLine(
+      to.x,
+      to.y,
+      to.x + Math.cos(back + turn) * head,
+      to.y + Math.sin(back + turn) * head,
+      seed + offset,
+      jitter,
+    )
+  return shaft + wing(ARROW_HEAD_ANGLE, 1) + wing(-ARROW_HEAD_ANGLE, 2)
+}
+
 export function sketchCheck(w: number, h: number, seed: number, jitter: number): string {
   const width = size(w)
   const height = size(h)

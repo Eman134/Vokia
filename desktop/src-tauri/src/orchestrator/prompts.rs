@@ -568,9 +568,14 @@ fn layer_sections(layer: Option<&LayerContext>) -> String {
         .collect()
 }
 
-pub(super) fn channel_note(name: &str, member_names: &[String]) -> String {
+pub(super) fn channel_note(name: &str, member_names: &[String], outside_agents: &[String]) -> String {
+    let outside = if outside_agents.is_empty() {
+        String::new()
+    } else {
+        format!(" Fora do canal: {}.", outside_agents.join(", "))
+    };
     format!(
-        "{CHANNEL_NOTE_PREFIX}{name} (membros: {}).",
+        "{CHANNEL_NOTE_PREFIX}{name} (membros: {}).{outside} Canal compartilhado estilo Discord: participe da discussão no seu escopo; se o assunto for totalmente fora do seu contexto, diga brevemente que não se aplica; se precisar de um agente fora do canal, inclua `#convidar-canal <id>` na resposta.",
         member_names.join(", ")
     )
 }

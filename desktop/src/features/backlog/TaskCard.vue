@@ -68,7 +68,6 @@ const emit = defineEmits<{
 
 const DONE_SEGMENTS = 1
 const DONE_COLUMN: BacklogColumn = 'Done'
-const AVATAR_SIZE = 22
 const COMPACT_AVATAR_SIZE = 18
 const MAX_VISIBLE_TAGS = 3
 const CARD_HOVER_CLASSES =
@@ -251,7 +250,7 @@ function onCardClick(event: MouseEvent): void {
             <path :d="CHECK_PATH" />
           </svg>
         </button>
-        <span v-if="isCompact" class="shrink-0" :title="ownerName">
+        <span class="shrink-0" :title="ownerName">
           <UserAvatar v-if="isUnassigned(item)" :size="COMPACT_AVATAR_SIZE" />
           <AgentPortrait v-else :who="item.who" :size="COMPACT_AVATAR_SIZE" />
         </span>
@@ -292,12 +291,8 @@ function onCardClick(event: MouseEvent): void {
       </div>
     </div>
 
-    <div v-if="!isCompact" class="mt-auto flex items-center gap-1.5 pt-0.5 lg:gap-2">
-      <BacklogPlanActions v-if="action" :action="action" class="hidden lg:flex" @action="emit('action', $event)" />
-      <span class="ml-auto shrink-0" :title="ownerName">
-        <UserAvatar v-if="isUnassigned(item)" :size="AVATAR_SIZE" />
-        <AgentPortrait v-else :who="item.who" :size="AVATAR_SIZE" />
-      </span>
+    <div v-if="!isCompact && action" class="mt-auto flex items-center gap-1.5 pt-0.5 lg:gap-2">
+      <BacklogPlanActions :action="action" class="hidden lg:flex" @action="emit('action', $event)" />
     </div>
 
     <div v-if="progress" class="flex flex-col gap-1" data-testid="card-progress">

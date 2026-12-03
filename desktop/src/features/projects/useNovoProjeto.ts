@@ -1,7 +1,11 @@
 import { nextTick, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import { useNavigation } from '../../shell/useNavigation'
+import { useGraphScan } from '../memory/useGraphScan'
 import { useGuidedTour } from '../onboarding/useGuidedTour'
+import type { Agent } from '../team/events'
+import { useRequests } from '../team/useRequests'
 import { DEFAULT_PROJECT_COLOR } from './projectColors'
 import { DEFAULT_PROJECT_ICON } from './projectIcons'
 import {
@@ -13,6 +17,7 @@ import {
   type CloneMode,
   type NewProjectInput,
   type OriginKind,
+  type PermissionLevel,
   type ProjectErrorCode,
 } from './projectsApi'
 import { useProjects } from './useProjects'
@@ -25,7 +30,6 @@ export interface WizardError {
   message: string
 }
 
-const PARENT_REQUIRED_MESSAGE = 'Escolha a pasta de destino.'
 const FIRST_STEP: WizardStep = 1
 const LAST_STEP: WizardStep = 3
 
@@ -69,9 +73,15 @@ export const useNovoProjeto = defineStore('newProject', () => {
   const symbol = ref<string>(DEFAULT_PROJECT_ICON)
   const color = ref<string>(DEFAULT_PROJECT_COLOR)
   const description = ref('')
+  const permissionLevel = ref<PermissionLevel>('edicao')
+  const autoScanGraph = ref(true)
+  const firstRequest = ref('')
+  const firstRequestAgent = ref<Agent | null>(null)
   const nameEdited = ref(false)
   const busy = ref(false)
   const error = ref<WizardError | null>(null)
+  const graphScan = useGraphScan()
+  const requests = useRequests()
 
   watch([path, repo, parentDir, branch], () => {
     error.value = null
@@ -113,7 +123,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
       } else {
         linkedRepo.value = null
         if (parentDir.value.trim() === '') {
-          error.value = { field: 'parentDir', message: PARENT_REQUIRED_MESSAGE }
+          error.value = { field: 'parentDir', message: t('projects.wizard.parentRequired') }
           return
         }
         const info = await inspectGithubRepo(repo.value.trim())
@@ -154,6 +164,10 @@ export const useNovoProjeto = defineStore('newProject', () => {
     symbol.value = DEFAULT_PROJECT_ICON
     color.value = DEFAULT_PROJECT_COLOR
     description.value = ''
+    permissionLevel.value = 'edicao'
+    autoScanGraph.value = true
+    firstRequest.value = ''
+    firstRequestAgent.value = null
     nameEdited.value = false
     busy.value = false
     error.value = null
@@ -189,18 +203,33 @@ export const useNovoProjeto = defineStore('newProject', () => {
     }
   }
 
-  async function create() {
+  async function create(sendInitial = false) {
     if (busy.value) return
     busy.value = true
     error.value = null
     try {
       const wasEmpty = projects.projects.length === 0
+      const initialPrompt = sendInitial ? firstRequest.value.trim() : ''
+      const initialAgent = firstRequestAgent.value
+      const scanAfter = autoScanGraph.value
+      const chosenPermission = permissionLevel.value
       const created = await createProject(buildInput())
+      if (chosenPermission !== created.permissionLevel) {
+        await projects.setPermission(created.id, chosenPermission)
+      }
       await projects.select(created.id)
       reset()
-      navigation.goTo('projetos')
+      if (scanAfter) {
+        void graphScan.startScan(created)
+      }
       if (wasEmpty) {
         guidedTour.onFirstProjectCreated()
+      }
+      if (initialPrompt !== '') {
+        await navigation.enterProject(created)
+        await requests.send(initialPrompt, initialAgent, { projectId: created.id })
+      } else {
+        await navigation.enterProject(created)
       }
     } catch (cause) {
       error.value = { field: 'general', message: messageOf(cause) }
@@ -210,7 +239,8 @@ export const useNovoProjeto = defineStore('newProject', () => {
   }
 
   return {
-    step, originKind, path, repo, mode, parentDir, branch, linkedRepo, name, symbol, color, description, busy, error,
+    step, originKind, path, repo, mode, parentDir, branch, linkedRepo, name, symbol, color, description,
+    permissionLevel, autoScanGraph, firstRequest, firstRequestAgent, busy, error,
     choosePath, chooseParent, inspect, setName, setSymbol, next, back, goBackTo, create, reset,
   }
 })

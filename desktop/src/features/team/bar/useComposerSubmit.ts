@@ -12,6 +12,7 @@ import { useBtw } from './useBtw'
 import { agentName } from '../agents'
 import { useProjects } from '../../projects/useProjects'
 import { useTriage } from '../../backlog/useTriage'
+import { recordRoutingDecision, routeMessageDecision, type RoutingCandidate } from '../decisionApi'
 import { useRunItem } from '../../backlog/useRunItem'
 import { isUnassigned } from '../../backlog/backlogTypes'
 import { useAgentControl } from '../../panel/useAgentControl'
@@ -259,8 +260,35 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     }
     const forceMode = deliveryMode.value === 'auto' ? undefined : deliveryMode.value
     deliveryMode.value = 'auto'
+    let resolvedTo = expandedCommand ? (to ?? DEFAULT_RECIPIENT) : to
+    // Complemento de auto-roteamento via Vokia Decision quando não há @menção explícita em canais.
+    const currentScreen = feed.screen
+    if (mention === null && currentScreen.kind === 'channel' && rawBody.trim().length >= 4) {
+      const activeChannel =
+        currentScreen.channel !== 'geral'
+          ? channels.channels.find((c) => c.id === currentScreen.channel) ?? null
+          : null
+      const pool = activeChannel
+        ? roster.agents.filter((a) => activeChannel.members.includes(a.id))
+        : roster.agents
+      if (pool.length > 0) {
+        const candidates: RoutingCandidate[] = pool.map((a) => ({
+          id: a.id,
+          name: a.name,
+          role: a.role,
+          instructions: a.extraInstructions ?? '',
+        }))
+        const decision = await routeMessageDecision(rawBody, candidates).catch(() => null)
+        if (decision?.agentId && decision.confidence >= 0.58) {
+          resolvedTo = decision.agentId
+        }
+      }
+    }
+    if (resolvedTo) {
+      void recordRoutingDecision(rawBody, resolvedTo, true).catch(() => {})
+    }
     if (
-      !(await requests.send(finalBody, expandedCommand ? (to ?? DEFAULT_RECIPIENT) : to, {
+      !(await requests.send(finalBody, resolvedTo, {
         channelId: channelId ?? undefined,
         itemId: itemId ?? undefined,
         attachments: batch.ids,

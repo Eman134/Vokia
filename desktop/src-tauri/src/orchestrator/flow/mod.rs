@@ -1888,16 +1888,27 @@ fn find_channel(
         .list_channels(project_id)
         .ok()?;
     let channel = channels.into_iter().find(|channel| channel.id == wanted)?;
-    let names: Vec<String> = channel
+    let member_ids: Vec<Agent> = channel
         .members
         .iter()
         .filter_map(|member| Agent::from_stored(member))
         .filter(|agent| team.profile(agent).is_some())
-        .map(|agent| team.name_of(&agent).to_string())
+        .collect();
+    let names: Vec<String> = member_ids
+        .iter()
+        .map(|agent| team.name_of(agent).to_string())
+        .collect();
+    let outside: Vec<String> = team
+        .ids()
+        .filter(|agent| !member_ids.contains(agent))
+        .filter_map(|agent| {
+            team.profile(agent)
+                .map(|p| format!("{} ({}: {})", p.name, p.id, p.role))
+        })
         .collect();
     Some(FoundChannel {
         id: channel.id,
-        note: channel_note(&channel.name, &names),
+        note: channel_note(&channel.name, &names, &outside),
     })
 }
 

@@ -1015,3 +1015,27 @@ fn roteiro_fora_de_ordem_vincula_o_plano_sem_criar_etapas_e_avisa_no_card() {
     let note = item(&db, project_id, &item_id).activity.last().unwrap().text.clone();
     assert!(note.contains("sem criar as etapas"), "{note}");
 }
+
+#[test]
+fn etapas_sem_agente_alocam_o_lider_ao_iniciar_plano_ou_execucao() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let project_id = project(&db, "a");
+    let item_id = card(&db, project_id, "Login");
+    let plan_id = format!("plano-{item_id}");
+    db.save_item_plan(project_id, &item_id, &linked(&item_id, &item_id, Some(PROPOSAL)))
+        .unwrap();
+
+    let stage_one = item(&db, project_id, &format!("{plan_id}.1"));
+    let subtask = item(&db, project_id, &format!("{plan_id}.1.1"));
+    assert_eq!(stage_one.who, "axiom");
+    assert_eq!(subtask.who, "axiom");
+
+    // Simula etapa previamente sem responsável; ao iniciar execução do card, aloca o líder.
+    let mut unallocated = stage_one.clone();
+    unallocated.who = String::new();
+    db.save_backlog_item(project_id, &unallocated).unwrap();
+    db.start_card(project_id, &item_id).unwrap();
+
+    assert_eq!(item(&db, project_id, &format!("{plan_id}.1")).who, "axiom");
+}

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
@@ -19,23 +20,38 @@ import RoleDialog from './RoleDialog.vue'
 import type { Role } from './rolesApi'
 import { useRoles } from './useRoles'
 
-const LIST_CLASSES = 'flex w-full min-w-0 flex-col gap-3 rounded-md bg-surface p-4'
-const FICHA_CLASSES = 'flex w-full min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-4'
+const LIST_CLASSES = 'flex w-full min-w-0 flex-col gap-2.5 rounded-md bg-surface p-4'
+const FICHA_CLASSES =
+  'flex w-full min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-4 lg:sticky lg:top-0'
 const ROW_BASE_CLASSES = 'flex cursor-pointer flex-col gap-0.5 rounded-md border-[1.5px] px-3 py-2 text-left'
 const ROW_ACTIVE_CLASSES = HAND_SELECTED_CLASSES
 const ROW_INACTIVE_CLASSES = 'border-transparent hover:bg-hover'
 const NAME_CLASSES = 'truncate text-control font-semibold text-ink'
-const COLUMNS_CLASSES = 'grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)]'
-const BODY_CLASSES = 'whitespace-pre-wrap text-body text-ink'
+const COLUMNS_CLASSES =
+  'grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-4 overflow-y-auto pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,460px)]'
+const BODY_CLASSES = 'whitespace-pre-wrap text-body leading-relaxed text-ink'
 
+const { t } = useI18n()
 const roles = useRoles()
 const selectedId = ref<string | null>(null)
 const dialog = ref<{ role?: Role } | null>(null)
 const failure = ref<string | null>(null)
 const removing = ref(false)
+const instructionsExpanded = ref(false)
 
 const selected = computed(
   () => roles.roles.find((role) => role.id === selectedId.value) ?? roles.roles[0] ?? null,
+)
+const instructionsText = computed(() => selected.value?.instructions || ROLE_EMPTY_INSTRUCTIONS)
+const isLongInstructions = computed(
+  () => instructionsText.value.length > 320 || instructionsText.value.split('\n').length > 7,
+)
+
+watch(
+  () => selected.value?.id,
+  () => {
+    instructionsExpanded.value = false
+  },
 )
 
 function onSaved(role: Role): void {
@@ -77,22 +93,49 @@ async function removeSelected(): Promise<void> {
     </div>
 
     <aside v-if="selected" :class="FICHA_CLASSES">
-      <div class="flex flex-col gap-1">
-        <b :class="NAME_CLASSES">{{ selected.name }}</b>
-        <span class="text-caption text-muted">{{ selected.description || ROLE_EMPTY_DESCRIPTION }}</span>
+      <div class="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-3">
+        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <b :class="NAME_CLASSES">{{ selected.name }}</b>
+          <span class="text-caption text-muted">{{ selected.description || ROLE_EMPTY_DESCRIPTION }}</span>
+        </div>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <UiButton variant="primary" size="sm" @press="dialog = { role: selected }">{{ EDIT_LABEL }}</UiButton>
+          <UiConfirm
+            :label="DELETE_LABEL"
+            :message="ROLE_DELETE_MESSAGE"
+            :confirm-label="DELETE_CONFIRM_LABEL"
+            :busy="removing"
+            @confirm="removeSelected()"
+          />
+        </div>
       </div>
-      <p :class="BODY_CLASSES">{{ selected.instructions || ROLE_EMPTY_INSTRUCTIONS }}</p>
-      <UiNotice v-if="failure !== null" :text="failure" @close="failure = null" />
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <UiConfirm
-          :label="DELETE_LABEL"
-          :message="ROLE_DELETE_MESSAGE"
-          :confirm-label="DELETE_CONFIRM_LABEL"
-          :busy="removing"
-          @confirm="removeSelected()"
+
+      <div class="relative">
+        <p
+          :class="[
+            BODY_CLASSES,
+            !instructionsExpanded && isLongInstructions ? 'max-h-52 overflow-hidden' : 'max-h-[55vh] overflow-y-auto pr-1',
+          ]"
+        >
+          {{ instructionsText }}
+        </p>
+        <div
+          v-if="!instructionsExpanded && isLongInstructions"
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-surface to-transparent"
         />
-        <UiButton variant="quiet" size="lg" @press="dialog = { role: selected }">{{ EDIT_LABEL }}</UiButton>
       </div>
+
+      <button
+        v-if="isLongInstructions"
+        type="button"
+        class="self-start cursor-pointer text-caption font-medium text-accent hover:underline"
+        @click="instructionsExpanded = !instructionsExpanded"
+      >
+        {{ t(instructionsExpanded ? 'team.message.collapse' : 'team.message.expand') }}
+      </button>
+
+      <UiNotice v-if="failure !== null" :text="failure" @close="failure = null" />
     </aside>
 
     <RoleDialog v-if="dialog" :role="dialog.role" @saved="onSaved" @close="dialog = null" />

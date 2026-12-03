@@ -66,6 +66,7 @@ const FICHA_PORTRAIT_SIZE = 44
 
 const { t } = useI18n()
 
+const TIER_KEYS: readonly ModelTier[] = ['basic', 'intermediate', 'advanced']
 const TIER_LABELS = computed<Record<ModelTier, string>>(() => ({
   basic: t('providers.tierBasic'),
   intermediate: t('providers.tierIntermediate'),
@@ -260,6 +261,41 @@ function scheduleIdentitySave(): void {
   }, 450)
 }
 
+async function setAgentTier(agent: AgentProfile, tier: ModelTier): Promise<void> {
+  saving.value = true
+  failure.value = null
+  try {
+    if (agent.builtin) {
+      await roster.updateEmber({
+        cli: agent.cli,
+        modelTier: tier,
+        model: null,
+        reasoningEffort: agent.reasoningEffort ?? null,
+        fallback: agent.fallback,
+      })
+    } else {
+      await roster.update(
+        agent.id,
+        buildDraft(agent, {
+          modelTier: tier,
+          model: undefined,
+          followDefaultLlm: true,
+        }),
+      )
+    }
+  } catch (error) {
+    failure.value = String(error)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function applyTierToAll(tier: ModelTier): Promise<void> {
+  for (const agent of roster.agents) {
+    await setAgentTier(agent, tier)
+  }
+}
+
 async function handleModelSelect(payload: ModelSelectionPayload): Promise<void> {
   const agent = selected.value
   modelPickerOpen.value = false
@@ -355,6 +391,21 @@ async function removeSelected(): Promise<void> {
         <div class="flex flex-wrap items-center gap-2">
           <UiButton variant="quiet" size="lg" @press="providers.openSetup()">{{ CONFIGURE_LLMS_LABEL }}</UiButton>
           <UiCreateButton @press="dialog = {}">{{ NEW_AGENT_LABEL }}</UiCreateButton>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2">
+        <span class="text-tiny font-medium text-muted">{{ t('agents.panel.applyAllTier') }}</span>
+        <div class="flex flex-wrap items-center gap-1">
+          <UiButton
+            v-for="tier in TIER_KEYS"
+            :key="tier"
+            variant="quiet"
+            size="sm"
+            :disabled="saving"
+            @press="applyTierToAll(tier)"
+          >
+            {{ TIER_LABELS[tier] }}
+          </UiButton>
         </div>
       </div>
       <p v-if="visible.length === 0" class="text-caption text-muted">{{ NO_AGENTS_TEXT }}</p>
@@ -468,13 +519,38 @@ async function removeSelected(): Promise<void> {
         <UiNotice v-if="failure !== null" :text="failure" @close="failure = null" />
 
         <!-- Configurações essenciais -->
-        <section class="flex flex-col gap-1.5">
+        <section class="flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2">
+            <span class="text-tiny font-medium text-muted">{{ t('agents.panel.quickTierLabel') }}</span>
+            <div class="flex items-center gap-1">
+              <button
+                v-for="tier in TIER_KEYS"
+                :key="tier"
+                type="button"
+                :disabled="saving"
+                :class="[
+                  'cursor-pointer rounded-sm border px-2 py-0.5 text-tiny font-medium transition-colors',
+                  selected.modelTier === tier && selected.followDefaultLlm
+                    ? 'border-accent bg-accent-soft text-accent'
+                    : 'border-line bg-surface text-muted hover:bg-hover hover:text-ink',
+                ]"
+                @click="setAgentTier(selected, tier)"
+              >
+                {{ TIER_LABELS[tier] }}
+              </button>
+            </div>
+          </div>
           <div :class="SECTION_CARD_CLASSES">
             <AgentSettingsRow
               :label="t('agents.panel.modelLabel')"
               :summary="modelSummary"
               chevron="down"
               @press="modelPickerOpen = true"
+            />
+            <AgentSettingsRow
+              :label="t('agents.panel.backupModelsLabel')"
+              :summary="backupSummary"
+              @press="openSubpanel('backup', $event)"
             />
             <AgentSettingsRow
               :label="t('agents.panel.instructionsLabel')"

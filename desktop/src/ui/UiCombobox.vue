@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { INK_FOCUS_CLASSES } from './handDrawn'
@@ -37,9 +37,22 @@ const listboxId = computed(() => `${inputId.value}-listbox`)
 
 const rootRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
+const listboxRef = ref<HTMLUListElement | null>(null)
 const isOpen = ref(false)
 const activeIndex = ref(-1)
 const filterActive = ref(false)
+const dropdownCoords = ref({ top: 0, left: 0, width: 0 })
+
+function updateDropdownPosition() {
+  const el = inputRef.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  const maxListHeight = 224
+  const spaceBelow = window.innerHeight - rect.bottom
+  const openUpward = spaceBelow < maxListHeight + 8 && rect.top > maxListHeight + 8
+  const top = openUpward ? Math.max(8, rect.top - maxListHeight - 4) : rect.bottom + 4
+  dropdownCoords.value = { top, left: rect.left, width: rect.width }
+}
 
 const filteredOptions = computed(() => {
   if (!filterActive.value) return props.options
@@ -72,6 +85,7 @@ function openDropdown(enableFilter: boolean) {
   isOpen.value = true
   const currentIdx = filteredOptions.value.indexOf(props.modelValue)
   activeIndex.value = currentIdx >= 0 ? currentIdx : filteredOptions.value.length > 0 ? 0 : -1
+  void nextTick(updateDropdownPosition)
 }
 
 function closeDropdown() {
@@ -163,9 +177,25 @@ function onKeydown(event: KeyboardEvent) {
 
 function onFocusOut(event: FocusEvent) {
   const nextTarget = event.relatedTarget as Node | null
-  if (nextTarget && rootRef.value?.contains(nextTarget)) return
+  if (nextTarget && (rootRef.value?.contains(nextTarget) || listboxRef.value?.contains(nextTarget))) return
   closeDropdown()
 }
+
+watch(showDropdown, (visible) => {
+  if (visible) {
+    void nextTick(updateDropdownPosition)
+    window.addEventListener('scroll', updateDropdownPosition, true)
+    window.addEventListener('resize', updateDropdownPosition)
+  } else {
+    window.removeEventListener('scroll', updateDropdownPosition, true)
+    window.removeEventListener('resize', updateDropdownPosition)
+  }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', updateDropdownPosition, true)
+  window.removeEventListener('resize', updateDropdownPosition)
+})
 
 function onRefresh() {
   if (props.disabled || props.loading) return
@@ -224,36 +254,44 @@ const REFRESH_CLASSES =
         </svg>
       </button>
 
-      <ul
-        v-if="showDropdown"
-        :id="listboxId"
-        role="listbox"
-        class="absolute right-0 left-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-md border border-line bg-surface py-1 shadow-paper"
-      >
-        <li v-if="loading && filteredOptions.length === 0" class="px-3 py-1.5 text-caption text-muted">
-          {{ t('common.loading') }}
-        </li>
-        <li
-          v-for="(option, index) in filteredOptions"
-          :id="`${inputId}-option-${index}`"
-          :key="option"
-          role="option"
-          :aria-selected="option === modelValue"
-          :class="[
-            'cursor-pointer px-3 py-1.5 text-control',
-            index === activeIndex
-              ? 'bg-hover text-ink'
-              : option === modelValue
-                ? 'bg-accent-soft text-accent'
-                : 'text-ink hover:bg-hover',
-          ]"
-          @mousedown.prevent
-          @mouseenter="activeIndex = index"
-          @click="selectOption(option)"
+      <Teleport to="body">
+        <ul
+          v-if="showDropdown"
+          :id="listboxId"
+          ref="listboxRef"
+          role="listbox"
+          class="fixed z-[70] max-h-56 overflow-y-auto rounded-md border border-line bg-surface py-1 shadow-paper"
+          :style="{
+            top: `${dropdownCoords.top}px`,
+            left: `${dropdownCoords.left}px`,
+            width: `${dropdownCoords.width}px`,
+          }"
         >
-          {{ option }}
-        </li>
-      </ul>
+          <li v-if="loading && filteredOptions.length === 0" class="px-3 py-1.5 text-caption text-muted">
+            {{ t('common.loading') }}
+          </li>
+          <li
+            v-for="(option, index) in filteredOptions"
+            :id="`${inputId}-option-${index}`"
+            :key="option"
+            role="option"
+            :aria-selected="option === modelValue"
+            :class="[
+              'cursor-pointer px-3 py-1.5 text-control',
+              index === activeIndex
+                ? 'bg-hover text-ink'
+                : option === modelValue
+                  ? 'bg-accent-soft text-accent'
+                  : 'text-ink hover:bg-hover',
+            ]"
+            @mousedown.prevent
+            @mouseenter="activeIndex = index"
+            @click="selectOption(option)"
+          >
+            {{ option }}
+          </li>
+        </ul>
+      </Teleport>
     </div>
 
     <button

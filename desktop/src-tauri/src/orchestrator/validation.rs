@@ -162,7 +162,10 @@ pub(crate) fn submit_card_for_review(
 ) -> Result<(), FlowError> {
     let db_state = app.state::<DbState>();
     let db = db_state.require()?;
-    let item = db.read_card(project_id, item_id)?;
+    let mut item = db.read_card(project_id, item_id)?;
+    while let Some(parent_id) = item.parent.as_deref() {
+        item = db.read_card(project_id, parent_id)?;
+    }
     if item.column.as_deref() != Some("Done") && item.column.as_deref() != Some("In review") {
         db.advance_card(project_id, &item.id, "In review")?;
         emit_backlog_changed(app, project_id)?;

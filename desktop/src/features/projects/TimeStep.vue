@@ -1,19 +1,98 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
-import { BACK_LABEL, CONTINUE_TO_REQUEST_LABEL, TEAM_FOOTER_HINT } from './projetosCopy'
+import UiHandLine from '../../ui/UiHandLine.vue'
+import { handReveal } from '../../ui/handDrawn'
+import {
+  SEGMENTED_ACTIVE_CLASSES,
+  SEGMENTED_GROUP_CLASSES,
+  SEGMENTED_INACTIVE_CLASSES,
+  SEGMENTED_MARK_CLASSES,
+  SEGMENTED_OPTION_CLASSES,
+} from '../../ui/UiSegmented.vue'
+import AgentPortrait from '../team/AgentPortrait.vue'
+import { useRoster } from '../team/useRoster'
+import type { PermissionLevel } from './projectsApi'
 import { useNovoProjeto } from './useNovoProjeto'
 
+const { t } = useI18n()
 const wizard = useNovoProjeto()
+const roster = useRoster()
+const { permissionLevel, autoScanGraph } = storeToRefs(wizard)
+
+const permissionOptions = computed<{ label: string; value: PermissionLevel; hint: string }[]>(() => [
+  { label: t('projects.edit.permissionRead'), value: 'leitura', hint: t('projects.edit.permissionReadHint') },
+  { label: t('projects.edit.permissionEdit'), value: 'edicao', hint: t('projects.edit.permissionEditHint') },
+  { label: t('projects.edit.permissionFull'), value: 'liberado', hint: t('projects.edit.permissionFullHint') },
+])
+const activeHint = computed(
+  () => permissionOptions.value.find((o) => o.value === permissionLevel.value)?.hint ?? '',
+)
 </script>
 
 <template>
   <div class="flex flex-col gap-5.5">
-    <p class="text-body text-muted">{{ TEAM_FOOTER_HINT }}</p>
+    <div class="flex flex-col gap-2">
+      <span class="text-label font-medium text-ink">{{ t('projects.wizard.step2PermissionLabel') }}</span>
+      <div role="group" :aria-label="t('projects.wizard.step2PermissionLabel')" :class="`${SEGMENTED_GROUP_CLASSES} w-fit`">
+        <button
+          v-for="option in permissionOptions"
+          :key="option.value"
+          type="button"
+          :data-testid="`wizard-permission-${option.value}`"
+          :aria-pressed="permissionLevel === option.value"
+          :class="[
+            `cursor-pointer ${SEGMENTED_OPTION_CLASSES}`,
+            permissionLevel === option.value ? SEGMENTED_ACTIVE_CLASSES : SEGMENTED_INACTIVE_CLASSES,
+          ]"
+          @click="permissionLevel = option.value"
+        >
+          {{ option.label }}
+          <UiHandLine :class="[SEGMENTED_MARK_CLASSES, handReveal(permissionLevel === option.value)]" />
+        </button>
+      </div>
+      <p class="text-caption text-muted">{{ activeHint }}</p>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <span class="text-label font-medium text-ink">{{ t('projects.wizard.step2TeamLabel') }}</span>
+      <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <li
+          v-for="agent in roster.agents"
+          :key="agent.id"
+          class="flex items-center gap-2.5 rounded-md border border-line bg-surface-2 px-3 py-2"
+        >
+          <AgentPortrait :who="agent.id" :size="26" />
+          <div class="min-w-0 flex-1">
+            <span class="block truncate text-caption font-semibold text-ink">{{ agent.name }}</span>
+            <span class="block truncate text-tiny text-muted">{{ agent.role }}</span>
+          </div>
+        </li>
+      </ul>
+      <p class="text-caption text-muted">{{ t('projects.wizard.teamFooterHint') }}</p>
+    </div>
+
+    <label class="flex cursor-pointer items-start gap-2.5 rounded-md border border-line bg-surface-2 px-3.5 py-2.5">
+      <input
+        v-model="autoScanGraph"
+        type="checkbox"
+        class="mt-0.5 size-4 cursor-pointer accent-accent"
+        data-testid="wizard-auto-scan"
+      />
+      <span class="flex flex-col gap-0.5">
+        <span class="text-caption font-medium text-ink">{{ t('projects.wizard.step2AutoScanLabel') }}</span>
+        <span class="text-tiny text-muted">{{ t('projects.wizard.step2AutoScanHint') }}</span>
+      </span>
+    </label>
 
     <div class="flex items-center justify-end gap-3">
-      <UiButton variant="quiet" size="lg" data-testid="step-back" @press="wizard.back">{{ BACK_LABEL }}</UiButton>
+      <UiButton variant="quiet" size="lg" data-testid="step-back" @press="wizard.back">
+        {{ t('common.back') }}
+      </UiButton>
       <UiButton variant="primary" size="lg" data-testid="step-continue" @press="wizard.next">
-        {{ CONTINUE_TO_REQUEST_LABEL }}
+        {{ t('projects.wizard.continueToRequest') }}
       </UiButton>
     </div>
   </div>

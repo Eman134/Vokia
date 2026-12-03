@@ -339,7 +339,9 @@
         "eraseDataHint": "projetos, conversas, backlog e planos; inclui as configurações (tema e permissões voltam ao padrão); não mexe nos repositórios"
       }
     },
-    "checking": "Verificando…"
+    "checking": "Verificando…",
+    "primaryProviderTitle": "Provedor principal",
+    "primaryProviderDesc": "Define o provedor padrão e os modelos dos 3 níveis usados pelos agentes."
   },
   "team": {
     "pageTitle": "Conversas",
@@ -771,6 +773,11 @@
       "waiting": "esperando",
       "idle": "livre",
       "paused": "pausado"
+    },
+    "channelInvite": {
+      "addAgent": "Adicionar {name} ao canal",
+      "dismiss": "Ignorar",
+      "added": "{name} adicionado ao canal #{channel}."
     }
   },
   "backlog": {
@@ -1192,7 +1199,29 @@
       "repoHint": "dono/repo ou link",
       "cloneIntoLabel": "Clonar em",
       "branchOptionalLabel": "Branch · opcional",
-      "descriptionOptionalLabel": "Descrição · opcional"
+      "descriptionOptionalLabel": "Descrição · opcional",
+      "parentRequired": "Escolha a pasta de destino.",
+      "activeAgentsCount": "{count} agentes ativos · líder {leader}",
+      "connectedProviders": "Provedores conectados: {list}",
+      "noConnectedProviders": "Nenhum provedor conectado ainda",
+      "step2PermissionLabel": "Permissão inicial do projeto",
+      "step2TeamLabel": "Elenco ativo neste projeto",
+      "step2AutoScanLabel": "Mapear grafo de memória automaticamente após criar",
+      "step2AutoScanHint": "Indexa arquivos, decisões e módulos do repositório em segundo plano.",
+      "step3AgentLabel": "Destinatário do primeiro pedido (opcional)",
+      "step3RequestLabel": "Primeiro pedido para o time (opcional)",
+      "step3RequestPlaceholder": "Ex.: Mapeie a arquitetura do projeto, identifique pontos de melhoria e crie um plano inicial.",
+      "step3QuickPromptsLabel": "Sugestões rápidas",
+      "step3Starter1": "Mapear a arquitetura do projeto e principais módulos",
+      "step3Starter2": "Revisar estrutura, testes e sugerir melhorias prioritárias",
+      "createAndSend": "Criar e enviar pedido",
+      "summaryOrigin": "Origem",
+      "summaryType": "Tipo",
+      "summaryName": "Nome",
+      "summaryPermission": "Permissão",
+      "summaryGraph": "Grafo inicial",
+      "summaryGraphOn": "Mapear automaticamente",
+      "summaryGraphOff": "Manual"
     },
     "colors": {
       "rose": "Rosa",
@@ -1423,7 +1452,9 @@
       "foldersNone": "Nenhuma adicionada",
       "foldersCount": "{count} pasta | {count} pastas",
       "charsCount": "{count} chars",
-      "defaultWord": "Padrão"
+      "defaultWord": "Padrão",
+      "quickTierLabel": "Nível rápido (segue o provedor principal)",
+      "applyAllTier": "Aplicar a todos:"
     },
     "subpanel": {
       "titles": {
@@ -2849,7 +2880,8 @@
       "fallbackProvider": "Provedor Fallback",
       "chooseLater": "Escolher depois",
       "notLoggedInSuffix": " (sem login)",
-      "notInstalledSuffix": " (não instalado)"
+      "notInstalledSuffix": " (não instalado)",
+      "tierModelsTitle": "Modelos por nível (Básico, Intermediário e Avançado)"
     },
     "tour": {
       "stepOf": "Etapa {current} de {total}",

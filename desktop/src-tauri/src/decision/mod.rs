@@ -28,12 +28,41 @@ pub struct DecisionScore {
     pub samples_learned: u64,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoutingCandidate {
+    pub id: String,
+    pub name: String,
+    pub role: String,
+    #[serde(default)]
+    pub instructions: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoutingScore {
+    pub agent_id: String,
+    pub score: f32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoutingDecision {
+    pub agent_id: Option<String>,
+    pub confidence: f32,
+    pub scores: Vec<RoutingScore>,
+    pub model_name: String,
+    pub samples_learned: u64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DecisionModelSnapshot {
     pub model_name: String,
     pub version: u32,
     pub weights: HashMap<String, f32>,
+    #[serde(default)]
+    pub routing_weights: HashMap<String, HashMap<String, f32>>,
     pub samples_learned: u64,
     pub graph_signals_used: u64,
 }
@@ -43,6 +72,7 @@ pub struct DecisionModelSnapshot {
 /// a partir dos resultados reais de prompts, planos, delegações e do grafo de memória.
 struct SelfImprovingModel {
     weights: HashMap<String, f32>,
+    routing_weights: HashMap<String, HashMap<String, f32>>,
     samples_learned: u64,
     graph_signals_used: u64,
 }
@@ -57,6 +87,7 @@ impl SelfImprovingModel {
         weights.insert("has_structure".to_string(), 0.95);
         Self {
             weights,
+            routing_weights: HashMap::new(),
             samples_learned: 0,
             graph_signals_used: 0,
         }
@@ -67,6 +98,7 @@ impl SelfImprovingModel {
             model_name: "Vokia Decision".to_string(),
             version: 1,
             weights: self.weights.clone(),
+            routing_weights: self.routing_weights.clone(),
             samples_learned: self.samples_learned,
             graph_signals_used: self.graph_signals_used,
         }
@@ -75,6 +107,12 @@ impl SelfImprovingModel {
     fn apply_snapshot(&mut self, snap: DecisionModelSnapshot) {
         for (k, v) in snap.weights {
             self.weights.insert(k, v.clamp(0.1, 2.5));
+        }
+        for (agent_id, token_map) in snap.routing_weights {
+            let entry = self.routing_weights.entry(agent_id).or_default();
+            for (tok, w) in token_map {
+                entry.insert(tok, w.clamp(0.0, 4.0));
+            }
         }
         self.samples_learned = snap.samples_learned;
         self.graph_signals_used = snap.graph_signals_used;
@@ -511,6 +549,116 @@ pub fn calibrate_decision_from_graph(
         model.graph_signals_used += 1;
     }
     Ok(model.snapshot())
+}
+
+const ROUTING_STOPWORDS: &[&str] = &[
+    "para", "com", "sem", "que", "uma", "uns", "das", "dos", "nos", "nas", "por", "como", "isso",
+    "aqui", "the", "and", "for", "with", "this", "that", "from", "into", "please", "favor",
+];
+
+fn tokenize_routing(text: &str) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut tokens = Vec::new();
+    for raw in text.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-') {
+        let tok = raw.trim().to_ascii_lowercase();
+        if tok.len() < 3 || ROUTING_STOPWORDS.contains(&tok.as_str()) {
+            continue;
+        }
+        if seen.insert(tok.clone()) {
+            tokens.push(tok);
+        }
+    }
+    tokens
+}
+
+pub fn route_message(text: &str, candidates: &[RoutingCandidate]) -> RoutingDecision {
+    let model = VOKIA_DECISION.lock().unwrap();
+    let tokens = tokenize_routing(text);
+    if candidates.is_empty() || tokens.is_empty() {
+        return RoutingDecision {
+            agent_id: None,
+            confidence: 0.0,
+            scores: Vec::new(),
+            model_name: "Vokia Decision".to_string(),
+            samples_learned: model.samples_learned,
+        };
+    }
+
+    let mut scores: Vec<RoutingScore> = candidates
+        .iter()
+        .map(|candidate| {
+            let role_tokens = tokenize_routing(&candidate.role);
+            let instr_tokens = tokenize_routing(&candidate.instructions);
+            let name_lower = candidate.name.to_ascii_lowercase();
+            let learned = model.routing_weights.get(&candidate.id);
+            let mut raw = 0.0_f32;
+            for tok in &tokens {
+                if tok == &name_lower {
+                    raw += 1.5;
+                }
+                if role_tokens.iter().any(|r| r == tok || r.contains(tok) || tok.contains(r)) {
+                    raw += 1.2;
+                }
+                if instr_tokens.iter().any(|i| i == tok) {
+                    raw += 0.7;
+                }
+                if let Some(w) = learned.and_then(|map| map.get(tok)) {
+                    raw += *w;
+                }
+            }
+            RoutingScore {
+                agent_id: candidate.id.clone(),
+                score: raw,
+            }
+        })
+        .collect();
+
+    scores.sort_by(|a, b| b.score.total_cmp(&a.score));
+    let top = scores.first().map_or(0.0, |s| s.score);
+    let second = scores.get(1).map_or(0.0, |s| s.score);
+    if top <= 0.0 {
+        return RoutingDecision {
+            agent_id: None,
+            confidence: 0.0,
+            scores,
+            model_name: "Vokia Decision".to_string(),
+            samples_learned: model.samples_learned,
+        };
+    }
+    let margin = (top - second).max(0.0);
+    let confidence = ((top / (top + 2.0)) * 0.55 + (margin / (top + 0.5)) * 0.45).clamp(0.0, 0.98);
+    RoutingDecision {
+        agent_id: scores.first().map(|s| s.agent_id.clone()),
+        confidence,
+        scores,
+        model_name: "Vokia Decision".to_string(),
+        samples_learned: model.samples_learned,
+    }
+}
+
+pub fn record_routing_outcome(text: &str, agent_id: &str, positive: bool) -> u64 {
+    let tokens = tokenize_routing(text);
+    let delta = if positive { 0.35_f32 } else { -0.15_f32 };
+    let mut model = VOKIA_DECISION.lock().unwrap();
+    if !tokens.is_empty() && !agent_id.trim().is_empty() {
+        let entry = model.routing_weights.entry(agent_id.to_string()).or_default();
+        for tok in tokens {
+            let current = entry.get(&tok).copied().unwrap_or(0.0);
+            entry.insert(tok, (current + delta).clamp(0.0, 4.0));
+        }
+        model.samples_learned += 1;
+    }
+    model.samples_learned
+}
+
+#[tauri::command]
+pub fn route_message_decision(text: String, candidates: Vec<RoutingCandidate>) -> RoutingDecision {
+    route_message(&text, &candidates)
+}
+
+#[tauri::command]
+pub fn record_routing_decision(text: String, agent_id: String, positive: bool) -> u64 {
+    record_routing_outcome(&text, &agent_id, positive)
 }
 
 #[cfg(test)]

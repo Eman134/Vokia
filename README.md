@@ -1,18 +1,120 @@
+<div align="center">
+
 # Vokia
 
-Vokia é um app desktop local que orquestra agentes do Claude Code. Você pede algo ao time pela barra de ação: a Iara, tech lead, responde e pode delegar ao Davi, dev frontend, que responde à Iara; a Iara então devolve o resumo.
+**Local-first desktop workspace to orchestrate AI engineering teams — with Kanban, git worktrees, and live supervision.**
 
-## Estado atual
+Every agent in Vokia runs locally on top of the CLIs and subscriptions you already have (**Claude Code**, **Codex**, **OpenCode**, **Gemini / Antigravity**, and custom providers) — with its own role, model tier, isolated worktree, MCP tools, and memory graph.
+Delegate tasks like a real team. Watch every step live. Approve what matters.
 
-MVP. O instalador atual é para Windows x64, no formato NSIS.
+![Tauri 2](https://img.shields.io/badge/Tauri-2.x-FFC131?logo=tauri&logoColor=black)
+![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white)
+![Vue 3](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-local--first-003B57?logo=sqlite&logoColor=white)
+[![Release](https://img.shields.io/github/v/release/Eman134/Vokia?label=release&color=1084fe&cacheSeconds=300)](https://github.com/Eman134/Vokia/releases/latest)
 
-## Requisitos
+<br>
 
-- Node.js e npm
-- Rust (toolchain stable)
-- Claude Code CLI instalada e no PATH (`npm install -g @anthropic-ai/claude-code`), e logada com `claude auth login`
+<a href="https://github.com/Eman134/Vokia/releases/latest">
+  <img src="https://img.shields.io/github/v/release/Eman134/Vokia?style=for-the-badge&label=%E2%AC%87%EF%B8%8F%20%20Download%20for%20Windows%20%28x64%29&labelColor=070707&color=4cc2ff&cacheSeconds=300" alt="Download latest Vokia for Windows (.exe)" height="40">
+</a>
 
-## Rodar em desenvolvimento
+<sub>[latest release](https://github.com/Eman134/Vokia/releases/latest) &nbsp;·&nbsp; Windows x64 NSIS installer &nbsp;·&nbsp; signed auto-updater (`latest.json`) &nbsp;·&nbsp; [all releases](https://github.com/Eman134/Vokia/releases)</sub>
+
+</div>
+
+---
+
+## Why Vokia
+
+Most AI coding tools give you a single chat window. Vokia gives you an **orchestrated workspace** where a coordinator, a tech lead, specialists, and QA work together on real repositories:
+
+- **Local-first & BYO subscriptions** — runs directly against your installed CLIs (`claude`, `codex`, `opencode`, `gemini`, or custom CLIs) with zero cloud lock-in.
+- **Native MCP + `vokia-cli` fallback** — every session receives structured tools (`list_backlog`, `read_card`, `delegate`, `save_item_plan`, `submit_for_review`, `memory_graph_*`) and falls back cleanly to `vokia-cli` when native MCP isn't available.
+- **Isolated execution** — parallel stages run in dedicated **git worktrees** so agents never trample each other's working tree.
+
+---
+
+## Features
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🧠 Multi-provider brains & automatic fallback
+
+Pick a provider and model tier (**Basic**, **Intermediate**, **Advanced**) per agent — Claude Code, Codex, OpenCode, Gemini/Antigravity, or custom CLIs — with reasoning effort controls, quota tracking, and automatic fallback on rate limits or billing/auth failures.
+
+</td>
+<td width="50%" valign="top">
+
+### 📋 Backlog, plans & stage routing
+
+Turn requests into structured cards (`#plano-pronto`) with Fibonacci effort, acceptance criteria, and multi-stage batches (`#roteiro`). Stages auto-allocate owners (falling back to the team leader), sync progress in real time, and move cards to **In review** when ready.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 🙋 Inline approvals & final validation
+
+Permission requests, ambiguous product questions, and final review gates (`Concluir` / `Devolver`) surface as structured decision cards right in the conversation and action bar — keeping you in control of risky edits, commands, and merges.
+
+</td>
+<td width="50%" valign="top">
+
+### 🕸️ Orchestration flow & team map
+
+Design visual execution graphs (`FlowDiagram`) connecting teams, roles, layers, and review gates. Watch live agent state (`thinking`, `sending`, `waiting for <Agent>`, `idle`), parallel replicas, and active worktrees on the team map.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 🧬 Project memory graph & learning
+
+Persist architectural decisions, file maps, and patterns in a local SQLite **memory graph** (`memory_graph_query` / `memory_graph_save`), plus reviewable learning suggestions extracted from real runs.
+
+</td>
+<td width="50%" valign="top">
+
+### 🌐 Channels, threads & bilingual UI
+
+Separate `#geral`, `#triagem`, `#logs`, custom channels, direct agent chats, and card/stage threads — with full **PT-BR** and **EN-US** internationalization (`vue-i18n`), global search (`Cmd/Ctrl+K`), and live usage/cost analytics.
+
+</td>
+</tr>
+</table>
+
+---
+
+## Architecture
+
+- **`desktop/`**: Tauri 2 desktop app with **Vue 3 + TypeScript + Tailwind CSS** (`src/`) and **Rust** core (`src-tauri/`).
+- **Rust core (`desktop/src-tauri/src/`)**:
+  - `orchestrator/`: turn execution, continuation engine, batch/flow routing, prompts, validation, and session lifecycle.
+  - `mcp/`: built-in local MCP server (`tools/mod.rs`, `backlog.rs`, `coordination.rs`, `artifacts.rs`) + `bin/vokia_cli.rs` CLI fallback.
+  - `providers.rs` & `claude/` / `codex_app_server/` / `orchestrator/adapters/`: provider registry, ACP/JSONL/App-Server adapters, and usage readers.
+  - `db/`: local SQLite persistence, migrations, backlog, plan artifacts, channels, memory graph, and usage telemetry.
+  - `permissions/` & `projects/`: permission broker, git worktrees, branches, and workspace inspection.
+- **Frontend (`desktop/src/`)**:
+  - Unidirectional flow: `Component → Pinia Store (useX.ts) → Service (xApi.ts) → Tauri IPC`.
+  - Design tokens in `desktop/src/styles/tokens.css` and complete `pt-BR` / `en-US` dictionaries in `desktop/src/i18n/locales/`.
+
+---
+
+## Development
+
+### Prerequisites
+
+- **Node.js** (20+) & **npm**
+- **Rust** (`stable` toolchain)
+- At least one supported CLI installed and authenticated (e.g., `claude`, `codex`, `opencode`, or `gemini`)
+
+### Run in development
 
 ```bash
 cd desktop
@@ -20,69 +122,41 @@ npm install
 npm run tauri:dev
 ```
 
-Em desenvolvimento, a checagem de atualização não roda.
+*(Auto-updater checks are disabled in dev mode.)*
 
-## Build local
-
-```bash
-cd desktop
-npm run tauri build
-```
-
-O instalador NSIS é gerado em `desktop/src-tauri/target/release/bundle/nsis`. O build local não exige chave de assinatura.
-
-## Verificações
+### Checks & local build
 
 ```bash
+# Frontend typecheck & production bundle
 cd desktop
 npm run typecheck
 npm run build
+
+# Rust checks & unit/integration tests
+cd src-tauri
+cargo check --bins
+cargo test --quiet -- --skip live_session
+
+# Local Windows NSIS installer (desktop/src-tauri/target/release/bundle/nsis)
+cd ..
+npm run tauri:build
 ```
 
-## Publicar uma versão
+---
 
-1. Suba a versão em `desktop/package.json` e mantenha o mesmo número em `desktop/src-tauri/Cargo.toml`.
-2. Crie um tag anotado `vX.Y.Z` cuja mensagem contenha as notas de versão: `git tag -a vX.Y.Z -m "<notas>"`.
-3. Envie o tag: `git push origin vX.Y.Z`.
-4. A Action `release` (`.github/workflows/release.yml`) compila no Windows, assina o instalador e cria um **rascunho** de release com o instalador, o arquivo de assinatura e o `latest.json`. Ela falha se o número do tag não bater com `desktop/package.json`.
-5. Confira o rascunho no GitHub e clique em **Publicar**. Só depois disso as instalações existentes enxergam a atualização.
+## Releasing
 
-Editar as notas no rascunho não altera o `latest.json`: o texto de notas vem da mensagem do tag.
+1. Bump the version consistently in `desktop/package.json`, `desktop/package-lock.json`, `desktop/src-tauri/Cargo.toml`, and `desktop/src-tauri/Cargo.lock`.
+2. Create an **annotated** tag `vX.Y.Z` with release notes in the tag message:
+   ```bash
+   git tag -a vX.Y.Z -m "Vokia vX.Y.Z ..."
+   git push origin main vX.Y.Z
+   ```
+3. The [release workflow](.github/workflows/release.yml) builds `vokia-cli`, bundles and signs the Windows NSIS installer, generates `latest.json`, and creates a draft release.
+4. Publish the release on GitHub (`latest`) so existing installations receive the update.
 
-Secrets necessários, cadastrados em Settings > Secrets and variables > Actions do repositório:
+---
 
-- `TAURI_SIGNING_PRIVATE_KEY`: conteúdo da chave privada de assinatura.
-- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: senha da chave.
+## Documentation
 
-A chave privada nunca vai para o repositório. Detalhes do fluxo de distribuição e atualização estão em [docs/vokia-visao-de-produto.md](docs/vokia-visao-de-produto.md), seção 6.6.
-
-## Estrutura
-
-- `desktop/`: app Tauri 2 com frontend em Vue 3 (`src/`) e núcleo em Rust (`src-tauri/`).
-- `docs/`: visão do produto e protótipos (`docs/prototipo/`).
-- `.github/workflows/`: workflow de release.
-
-Núcleo Rust (`desktop/src-tauri/src/`):
-- `main.rs`: ponto de entrada; declara os módulos e monta o Builder do Tauri.
-- `state.rs`: `AppState` (CLI, cache, fila de fluxos, sessões, permissões e decisões pendentes).
-- `events.rs`: eventos enviados ao frontend (`vokia://event`).
-- `session_key.rs`: chave (projeto, agente) das sessões.
-- `agents.rs`: registro do time (`agents.json`), perfis e validação.
-- `commands/`: comandos Tauri por domínio (`team`, `projects`, `agents`, `settings`, `backlog`); só delegam.
-- `orchestrator/`: fluxo dos pedidos, turnos, sessões dos agentes, prompts e marcadores.
-- `claude/`: integração com a CLI do Claude Code (localizar, montar o comando, sessão viva, stream, permissões do stream) e checagem de alcance da API.
-- `db/`: SQLite (conexão, migrações, projetos, mensagens, sessões, aprovações, configurações, backlog).
-- `projects/`: pastas, git, GitHub (gh) e árvore da pasta do projeto.
-- `task/`: definição da tarefa e variáveis (cache).
-- `permissions/`: pedidos de permissão (broker) e nível do projeto.
-- `shell/`: janela principal, instância única e bandeja.
-
-Frontend (`desktop/src/`):
-- `main.ts` e `App.vue` na raiz; `styles/` com tokens e CSS global; `shell/` com a moldura do app.
-- `features/<nome>/`: componentes, store (`useX.ts`), serviço (`xApi.ts`) quando a feature fala com o Tauri, e tipos (ex.: `features/team/events.ts`, que espelha `events.rs`). Hoje: `team`, `updater` e `theme`.
-- Camadas em uma direção: componente → store → serviço → Tauri. Só os serviços importam `@tauri-apps`.
-- Tokens de design só em `desktop/src/styles/tokens.css`; constantes nomeadas no topo do arquivo que as usa.
-
-## Documentação
-
-- [Visão de produto](docs/vokia-visao-de-produto.md)
+- [Product Vision (`docs/vokia-visao-de-produto.md`)](docs/vokia-visao-de-produto.md)

@@ -15,6 +15,7 @@ import ProjectCard from './ProjectCard.vue'
 import ProjectEditForm from './ProjectEditForm.vue'
 import ContextGraphModal from '../memory/ContextGraphModal.vue'
 import { useGraphScan } from '../memory/useGraphScan'
+import { DEFAULT_JITTER, sketchCurvedArrow } from '../../ui/sketch/sketchPath'
 import { PROJECTS_COPY } from './projetosCopy'
 import {
   isProjectError,
@@ -26,6 +27,14 @@ import { useProjects } from './useProjects'
 
 const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto ${PAGE_INSET_CLASSES}`
 const GRID_CLASSES = 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'
+const EMPTY_PROJECT_ARROW = sketchCurvedArrow(
+  { x: 10, y: 80 },
+  { x: 96, y: 74 },
+  { x: 120, y: 8 },
+  11,
+  DEFAULT_JITTER,
+  12,
+)
 
 const { t } = useI18n()
 const navigation = useNavigation()
@@ -126,7 +135,27 @@ onMounted(async () => {
   <section :class="PAGE_CLASSES">
     <UiPageHeader :title="PROJECTS_COPY.title">
       <template #actions>
-        <UiChip kind="add" data-testid="new-project" :label="`+ ${PROJECTS_COPY.newProject}`" @press="navigation.goTo('novo-projeto')" />
+        <div class="relative inline-flex">
+          <UiChip kind="add" data-testid="new-project" :label="`+ ${PROJECTS_COPY.newProject}`" @press="navigation.goTo('novo-projeto')" />
+          <svg
+            v-if="projectsStore.loaded && projectsStore.projects.length === 0"
+            viewBox="0 0 140 90"
+            width="140"
+            height="90"
+            fill="none"
+            stroke="currentColor"
+            aria-hidden="true"
+            data-testid="empty-new-project-arrow"
+            class="empty-arrow-draw pointer-events-none absolute top-full right-6 mt-1.5 select-none text-graphite"
+          >
+            <path
+              :d="EMPTY_PROJECT_ARROW"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </div>
       </template>
     </UiPageHeader>
 
@@ -220,3 +249,26 @@ onMounted(async () => {
     />
   </section>
 </template>
+
+<style scoped>
+.empty-arrow-draw path {
+  stroke-dasharray: 420;
+  animation: empty-arrow-draw 380ms ease-out both;
+}
+
+@keyframes empty-arrow-draw {
+  from {
+    stroke-dashoffset: 420;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-arrow-draw path {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
+</style>

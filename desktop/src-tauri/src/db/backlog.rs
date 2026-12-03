@@ -618,6 +618,10 @@ impl Db {
             return Ok(());
         }
         let _ = self.approve_proposed_plan(project_id, id);
+        if let Ok(conn) = self.conn() {
+            let leader = plan_leader_id(&conn);
+            let _ = ensure_stage_owners(&conn, project_id, id, &leader);
+        }
         let tags = running_tags(&item.tags);
         if item.column.as_deref() != Some(IN_PROGRESS_COLUMN) {
             self.advance_card(project_id, id, IN_PROGRESS_COLUMN)?;
@@ -1692,9 +1696,58 @@ fn roteiro_refusal(conn: &Connection, item: &BacklogItem, draft: &PlanDraft) -> 
     Ok(plan_script_refusal(&snapshot, team, &lots))
 }
 
-// Quem do lote vira o responsável da etapa; sem roteiro, segue o responsável do card.
-fn stage_owner<'a>(item: &'a BacklogItem, lot: &'a PlanLot) -> &'a str {
-    lot.who.as_deref().unwrap_or(item.who.as_str())
+fn is_unallocated_owner(who: &str) -> bool {
+    let trimmed = who.trim();
+    trimmed.is_empty() || trimmed == USER_OWNER
+}
+
+fn plan_leader_id(conn: &Connection) -> String {
+    let snapshot = read_snapshot(conn).ok();
+    crate::orchestration::snapshot::leader_of(snapshot.as_ref())
+        .as_str()
+        .to_string()
+}
+
+// Quem do lote vira o responsável da etapa; sem roteiro, segue o responsável do card ou o líder.
+fn stage_owner<'a>(item: &'a BacklogItem, lot: &'a PlanLot, leader: &'a str) -> &'a str {
+    lot.who
+        .as_deref()
+        .map(str::trim)
+        .filter(|who| !who.is_empty())
+        .unwrap_or_else(|| {
+            if is_unallocated_owner(&item.who) {
+                leader
+            } else {
+                item.who.as_str()
+            }
+        })
+}
+
+fn ensure_stage_owners(
+    conn: &Connection,
+    project_id: i64,
+    parent_id: &str,
+    leader: &str,
+) -> Result<(), DbError> {
+    let mut stmt = conn.prepare(
+        "SELECT id, who FROM backlog_items WHERE project_id = ?1 AND parent = ?2 AND archived_at IS NULL",
+    )?;
+    let children: Vec<(String, String)> = stmt
+        .query_map(params![project_id, parent_id], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    for (child_id, child_who) in children {
+        let effective = if is_unallocated_owner(&child_who) {
+            conn.execute(
+                "UPDATE backlog_items SET who = ?3 WHERE project_id = ?1 AND id = ?2",
+                params![project_id, child_id, leader],
+            )?;
+            leader.to_string()
+        } else {
+            child_who
+        };
+        ensure_stage_owners(conn, project_id, &child_id, &effective)?;
+    }
+    Ok(())
 }
 
 fn create_plan_cards(
@@ -1706,11 +1759,12 @@ fn create_plan_cards(
 ) -> Result<(), DbError> {
     let plan_id = artifact_id(&item.id);
     let author = author.unwrap_or(item.who.as_str());
+    let leader = plan_leader_id(conn);
     for lot in &draft.lots {
         let stage = PlanCard {
             id: format!("{plan_id}.{}", lot.n),
             parent: &item.id,
-            who: stage_owner(item, lot),
+            who: stage_owner(item, lot, &leader),
             title: &lot.title,
             description: Some(lot.meta.as_str()).filter(|meta| !meta.is_empty()),
         };
@@ -1951,6 +2005,7 @@ fn sync_plan_cards(
 ) -> Result<(), DbError> {
     let plan_id = artifact_id(&item.id);
     let author = author.unwrap_or(item.who.as_str());
+    let leader = plan_leader_id(conn);
     let stored = plan_children(conn, project_id, &item.id)?;
     let stage_prefix = format!("{plan_id}.");
     let stage_titles: Vec<&str> = draft.lots.iter().map(|lot| lot.title.as_str()).collect();
@@ -1962,7 +2017,7 @@ fn sync_plan_cards(
         .map(|(lot, id)| PlanCard {
             id,
             parent: &item.id,
-            who: stage_owner(item, lot),
+            who: stage_owner(item, lot, &leader),
             title: &lot.title,
             description: Some(lot.meta.as_str()).filter(|meta| !meta.is_empty()),
         })
@@ -2045,6 +2100,7 @@ fn parent_of(conn: &Connection, project_id: i64, id: &str) -> Result<Option<Stri
 fn refresh_parent_of(conn: &Connection, project_id: i64, id: &str) -> Result<(), DbError> {
     if let Some(parent) = parent_of(conn, project_id, id)? {
         refresh_children(conn, project_id, &parent)?;
+        sync_parent_column(conn, project_id, &parent)?;
     }
     Ok(())
 }

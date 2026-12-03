@@ -12,8 +12,10 @@ import UserAvatar from '../profile/UserAvatar.vue'
 import UserProfileForm from '../profile/UserProfileForm.vue'
 import { useProfileDraft } from '../profile/useProfileDraft'
 import { useUserProfile } from '../profile/useUserProfile'
+import ActiveLlmSwitcher from '../providers/ActiveLlmSwitcher.vue'
 import FallbackSettingsPanel from '../providers/FallbackSettingsPanel.vue'
 import ProviderConnectionCard from '../providers/ProviderConnectionCard.vue'
+import { useActiveLlm } from '../providers/useActiveLlm'
 import { useProviders } from '../providers/useProviders'
 import SettingRow from './SettingRow.vue'
 import SettingsSection from './SettingsSection.vue'
@@ -46,7 +48,12 @@ const { t } = useI18n()
 const profile = useUserProfile()
 const draft = useProfileDraft()
 const providersStore = useProviders()
+const activeLlm = useActiveLlm()
 const navigation = useNavigation()
+const primaryProvider = computed(() => {
+  const id = activeLlm.active.cli || providersStore.providers.find((p) => p.installed)?.id || ''
+  return providersStore.providers.find((p) => p.id === id) ?? null
+})
 const editing = ref(false)
 
 const initialSection = navigation.takePendingSettingsSection()
@@ -64,7 +71,6 @@ watch(
   },
 )
 
-const installedCount = computed(() => providersStore.providers.filter((p) => p.installed).length)
 const appLanguage = ref<AppLanguage>('auto')
 
 onMounted(async () => {
@@ -113,46 +119,6 @@ async function save(): Promise<void> {
             {{ settingsSectionLabel(title) }}
             <UiHandLine :class="[NAV_ITEM_MARK_CLASSES, handReveal(title === activeSection)]" />
           </button>
-        </div>
-
-        <div class="mt-1 flex w-full flex-col gap-2.5 rounded-md bg-surface-2 p-3 text-small">
-          <span class="flex items-center gap-1.5 font-semibold text-ink">
-            <span
-              class="size-2 rounded-full"
-              :class="installedCount > 0 ? 'bg-ok' : 'bg-warn'"
-              aria-hidden="true"
-            />
-            {{ t('settings.providersCount', { installed: installedCount, total: providersStore.providers.length }) }}
-          </span>
-          <ul v-if="providersStore.providers.length > 0" class="flex flex-col gap-1">
-            <li v-for="provider in providersStore.providers" :key="provider.id">
-              <button
-                type="button"
-                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left hover:bg-hover"
-                @click="providersStore.openSetup(provider.id)"
-              >
-                <span class="flex min-w-0 items-center gap-1.5">
-                  <span
-                    class="size-1.5 shrink-0 rounded-full"
-                    :class="provider.installed ? 'bg-ok' : 'bg-faint'"
-                    aria-hidden="true"
-                  />
-                  <span class="truncate text-ink">{{ provider.label }}</span>
-                </span>
-                <span class="shrink-0 text-tiny text-muted">{{ t('common.edit') }}</span>
-              </button>
-            </li>
-          </ul>
-          <span v-else class="text-muted">{{ t('settings.noProvidersLoaded') }}</span>
-          <UiButton
-            data-testid="open-setup-llms"
-            variant="quiet"
-            size="sm"
-            class="w-full"
-            @press="providersStore.openSetup()"
-          >
-            {{ t('settings.configureLlms') }}
-          </UiButton>
         </div>
       </nav>
 
@@ -204,8 +170,35 @@ async function save(): Promise<void> {
           v-if="activeSection === AGENTS_SECTION_TITLE"
           data-testid="settings-providers-panel"
           :aria-label="t('settings.connectedProvidersAria')"
-          class="flex flex-col gap-3 rounded-md border border-line bg-surface p-5"
+          class="flex flex-col gap-4 rounded-md border border-line bg-surface p-5"
         >
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface-2/60 p-3.5">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-control font-semibold text-ink">{{ t('settings.primaryProviderTitle') }}</h3>
+                <span v-if="primaryProvider" class="rounded-full bg-accent-soft px-2 py-0.5 text-tiny font-semibold text-accent">
+                  {{ primaryProvider.label }}
+                </span>
+              </div>
+              <p class="mt-0.5 text-caption text-muted">{{ t('settings.primaryProviderDesc') }}</p>
+              <div v-if="primaryProvider" class="mt-2 flex flex-wrap gap-2 text-tiny">
+                <span class="rounded-sm border border-line bg-surface px-2 py-0.5 text-muted">
+                  <strong class="text-ink">{{ t('providers.tierBasic') }}:</strong>
+                  <span class="font-mono"> {{ primaryProvider.tiers.basic || primaryProvider.defaultModel || '—' }}</span>
+                </span>
+                <span class="rounded-sm border border-line bg-surface px-2 py-0.5 text-muted">
+                  <strong class="text-ink">{{ t('providers.tierIntermediate') }}:</strong>
+                  <span class="font-mono"> {{ primaryProvider.tiers.intermediate || primaryProvider.defaultModel || '—' }}</span>
+                </span>
+                <span class="rounded-sm border border-line bg-surface px-2 py-0.5 text-muted">
+                  <strong class="text-ink">{{ t('providers.tierAdvanced') }}:</strong>
+                  <span class="font-mono"> {{ primaryProvider.tiers.advanced || primaryProvider.defaultModel || '—' }}</span>
+                </span>
+              </div>
+            </div>
+            <ActiveLlmSwitcher />
+          </div>
+
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-control font-semibold text-ink">{{ t('settings.providersAndConnections') }}</h3>

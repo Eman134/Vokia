@@ -60,3 +60,29 @@ export function extractInlineDecisions(text: string): {
     decisions,
   }
 }
+
+const CHANNEL_INVITE_RE = /#convidar-canal\s+([a-z0-9_-]+)/gi
+
+/**
+ * Extrai convites de canal (`#convidar-canal <agent_id>`) da resposta de um agente,
+ * devolvendo o texto limpo e a lista única de IDs sugeridos.
+ */
+export function extractChannelInvites(text: string): {
+  cleanText: string
+  invites: string[]
+} {
+  const invites: string[] = []
+  const seen = new Set<string>()
+  const cleanText = text
+    .replace(CHANNEL_INVITE_RE, (_full, id: string) => {
+      const normalized = id.trim().toLowerCase()
+      if (normalized && !seen.has(normalized)) {
+        seen.add(normalized)
+        invites.push(normalized)
+      }
+      return ''
+    })
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return { cleanText, invites }
+}

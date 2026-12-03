@@ -19,7 +19,7 @@ import {
   type PendingAgentEntry,
 } from './pendingAgents'
 import MessageEntry from './MessageEntry.vue'
-import TurnPlanCard from './TurnPlanCard.vue'
+import TaskProgressTimeline from './TaskProgressTimeline.vue'
 import AutoPermissionGroup from './AutoPermissionGroup.vue'
 import PermissionRow from './PermissionRow.vue'
 import AgentPortrait from './AgentPortrait.vue'
@@ -544,7 +544,7 @@ watch(
       </ul>
     </div>
     <div
-      v-if="!filaAberta && feed.screen.kind === 'thread' && activeThread && (activeThread.participants.length > 0 || activeThread.subthreads.length > 0 || taskProgressPlan)"
+      v-if="!filaAberta && feed.screen.kind === 'thread' && activeThread && (activeThread.participants.length > 0 || activeThread.subthreads.length > 0)"
       class="z-20 flex shrink-0 flex-col gap-1.5 border-b border-line bg-surface px-4 py-2"
       :aria-label="t('team.threadPanelAria')"
       data-testid="thread-instances-bar"
@@ -610,14 +610,6 @@ watch(
           <span class="truncate">{{ sub.title }}</span>
         </button>
       </div>
-      <TurnPlanCard
-        v-if="taskProgressPlan"
-        :plan="taskProgressPlan.plan"
-        :status="taskProgressPlan.status"
-        :title="t('team.taskProgressTitle')"
-        compact
-        :default-open="false"
-      />
     </div>
     <section ref="scroller" :class="BODY_CLASSES" @scroll="onScroll">
     <template v-if="!filaAberta">
@@ -717,6 +709,14 @@ watch(
     </template>
     <slot v-else name="fila" />
     </section>
-    <ConversationComposer v-if="!filaAberta && projectsStore.selected !== null" />
+    <ConversationComposer v-if="!filaAberta && projectsStore.selected !== null">
+      <template #top>
+        <TaskProgressTimeline
+          v-if="taskProgressPlan"
+          :plan="taskProgressPlan.plan"
+          :status="taskProgressPlan.status"
+        />
+      </template>
+    </ConversationComposer>
   </section>
 </template>

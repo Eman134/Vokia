@@ -125,6 +125,8 @@ pub(crate) fn run() {
             crate::decision::export_decision_model,
             crate::decision::import_decision_model,
             crate::decision::calibrate_decision_from_graph,
+            crate::decision::route_message_decision,
+            crate::decision::record_routing_decision,
             commands::agents::update_ember_llm,
             // roles
             commands::roles::role_list,

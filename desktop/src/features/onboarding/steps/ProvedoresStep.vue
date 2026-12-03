@@ -2,22 +2,15 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../../ui/UiButton.vue'
+import UiCombobox from '../../../ui/UiCombobox.vue'
 import UiNotice from '../../../ui/UiNotice.vue'
-import UiSegmented from '../../../ui/UiSegmented.vue'
 import UiSelect from '../../../ui/UiSelect.vue'
 import ProviderConnectionCard from '../../providers/ProviderConnectionCard.vue'
 import { useProviders } from '../../providers/useProviders'
-import type { ModelTier } from '../../team/teamApi'
 import { useOnboardingLlm } from '../useOnboardingLlm'
 import StepHeading from './StepHeading.vue'
 
 const { t } = useI18n()
-
-const EFFORT_OPTIONS = computed((): readonly { label: string; value: ModelTier }[] => [
-  { label: t('providers.tierBasic'), value: 'basic' },
-  { label: t('providers.tierIntermediate'), value: 'intermediate' },
-  { label: t('providers.tierAdvanced'), value: 'advanced' },
-])
 
 const providersStore = useProviders()
 const onboardingLlm = useOnboardingLlm()
@@ -76,6 +69,35 @@ watch(
     }
   },
 )
+
+const selectedProvider = computed(
+  () => providersStore.providers.find((p) => p.id === onboardingLlm.defaultCli) ?? null,
+)
+const refreshingModels = ref(false)
+
+watch(
+  () => [onboardingLlm.defaultCli, selectedProvider.value?.tiers.basic, selectedProvider.value?.tiers.intermediate, selectedProvider.value?.tiers.advanced],
+  () => {
+    const p = selectedProvider.value
+    if (!p) return
+    onboardingLlm.tierModels = {
+      basic: p.tiers.basic || p.defaultModel || '',
+      intermediate: p.tiers.intermediate || p.defaultModel || '',
+      advanced: p.tiers.advanced || p.defaultModel || '',
+    }
+  },
+  { immediate: true },
+)
+
+async function refreshSelectedModels(): Promise<void> {
+  if (!selectedProvider.value || refreshingModels.value) return
+  refreshingModels.value = true
+  try {
+    await providersStore.discover(selectedProvider.value.id)
+  } finally {
+    refreshingModels.value = false
+  }
+}
 
 function selectProvider(id: string): void {
   onboardingLlm.defaultCli = id
@@ -143,14 +165,38 @@ function selectProvider(id: string): void {
         />
       </label>
 
-      <div class="flex flex-col gap-1.5">
-        <span class="text-label font-medium text-muted">{{ t('onboarding.providers.effortLevel') }}</span>
-        <UiSegmented
-          v-model="onboardingLlm.effortLevel"
-          data-testid="onboarding-effort-level"
-          :options="EFFORT_OPTIONS"
-          :label="t('onboarding.providers.effortLevel')"
-        />
+      <div v-if="selectedProvider" class="flex flex-col gap-2.5">
+        <span class="text-label font-medium text-muted">{{ t('onboarding.providers.tierModelsTitle') }}</span>
+        <div class="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+          <div class="flex flex-col gap-1">
+            <span class="text-tiny font-medium text-muted">{{ t('providers.tierBasic') }}</span>
+            <UiCombobox
+              v-model="onboardingLlm.tierModels.basic"
+              :options="selectedProvider.models"
+              :loading="refreshingModels"
+              :show-refresh="false"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <span class="text-tiny font-medium text-muted">{{ t('providers.tierIntermediate') }}</span>
+            <UiCombobox
+              v-model="onboardingLlm.tierModels.intermediate"
+              :options="selectedProvider.models"
+              :loading="refreshingModels"
+              :show-refresh="false"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <span class="text-tiny font-medium text-muted">{{ t('providers.tierAdvanced') }}</span>
+            <UiCombobox
+              v-model="onboardingLlm.tierModels.advanced"
+              :options="selectedProvider.models"
+              :loading="refreshingModels"
+              show-refresh
+              @refresh="refreshSelectedModels()"
+            />
+          </div>
+        </div>
       </div>
 
       <label v-if="providersStore.providers.length >= 2" class="flex flex-col gap-1.5">

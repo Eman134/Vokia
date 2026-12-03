@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { ModelTier } from '../team/teamApi'
+import { useProviders } from '../providers/useProviders'
 import { fetchSettings, saveSetting } from '../settings/settingsApi'
 
 export const ACTIVE_LLM_SETTING_KEY = 'active_llm'
@@ -9,6 +10,11 @@ export const LLM_FALLBACK_SETTING_KEY = 'llm_fallback'
 export const useOnboardingLlm = defineStore('onboardingLlm', () => {
   const defaultCli = ref('')
   const effortLevel = ref<ModelTier>('intermediate')
+  const tierModels = ref<{ basic: string; intermediate: string; advanced: string }>({
+    basic: '',
+    intermediate: '',
+    advanced: '',
+  })
   const fallbackCli = ref('')
   const initialized = ref(false)
 
@@ -50,6 +56,22 @@ export const useOnboardingLlm = defineStore('onboardingLlm', () => {
 
   async function persist(): Promise<void> {
     if (defaultCli.value) {
+      const providersStore = useProviders()
+      const current = providersStore.providers.find((p) => p.id === defaultCli.value)
+      if (current) {
+        const nextTiers = {
+          basic: tierModels.value.basic.trim() || current.tiers.basic,
+          intermediate: tierModels.value.intermediate.trim() || current.tiers.intermediate,
+          advanced: tierModels.value.advanced.trim() || current.tiers.advanced,
+        }
+        if (
+          nextTiers.basic !== current.tiers.basic ||
+          nextTiers.intermediate !== current.tiers.intermediate ||
+          nextTiers.advanced !== current.tiers.advanced
+        ) {
+          await providersStore.save({ ...current, tiers: nextTiers })
+        }
+      }
       await saveSetting(
         ACTIVE_LLM_SETTING_KEY,
         JSON.stringify({ cli: defaultCli.value, modelTier: effortLevel.value, model: null }),
@@ -67,5 +89,5 @@ export const useOnboardingLlm = defineStore('onboardingLlm', () => {
     }
   }
 
-  return { defaultCli, effortLevel, fallbackCli, initialized, initFromSettings, persist }
+  return { defaultCli, effortLevel, tierModels, fallbackCli, initialized, initFromSettings, persist }
 })

@@ -32,7 +32,7 @@ const submitting = ref(false)
 const failure = ref<string | null>(null)
 
 const TEXTAREA_CLASSES =
-  `min-h-40 w-full min-w-0 rounded-md border border-line bg-surface px-3 py-2 text-control text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
+  `min-h-72 w-full min-w-0 resize-y rounded-md border border-line bg-surface px-3 py-2 text-control leading-relaxed text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
 const READ_ONLY_NAME_CLASSES = 'flex h-9 items-center rounded-md border border-line bg-surface px-3 text-control text-muted'
 
 function focusFirst(): void {
@@ -82,7 +82,7 @@ onMounted(focusFirst)
       aria-modal="true"
       :aria-labelledby="titleId"
       tabindex="-1"
-      class="relative flex max-h-full w-120 max-w-full flex-col gap-4 overflow-y-auto rounded-md border border-line bg-surface p-5 shadow-paper"
+      class="relative flex max-h-[90vh] w-full max-w-3xl flex-col gap-4 overflow-y-auto rounded-md border border-line bg-surface p-6 shadow-paper"
       @keydown.esc.stop="close()"
       @keydown.tab="trapFocus($event, dialog)"
     >
@@ -99,7 +99,7 @@ onMounted(focusFirst)
         <UiField v-model="description" :label="ROLE_DESCRIPTION_LABEL" />
         <label class="flex flex-col gap-1.5">
           <span class="text-label font-medium text-muted">{{ ROLE_INSTRUCTIONS_LABEL }}</span>
-          <textarea v-model="instructions" :class="TEXTAREA_CLASSES" rows="8" />
+          <textarea v-model="instructions" :class="TEXTAREA_CLASSES" rows="14" />
         </label>
       </fieldset>
       <UiNotice v-if="failure !== null" :text="failure" @close="dismissFailure()" />

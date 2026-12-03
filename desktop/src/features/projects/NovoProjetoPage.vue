@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import { useFlow } from '../team/useFlow'
+import { useRoster } from '../team/useRoster'
+import { useProviders } from '../providers/useProviders'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
 import UiPageHeader from '../../ui/UiPageHeader.vue'
 import UiStepDots from '../../ui/UiStepDots.vue'
@@ -10,12 +12,7 @@ import PrimeiroPedidoStep from './PrimeiroPedidoStep.vue'
 import ProjetoOrigemStep from './ProjetoOrigemStep.vue'
 import TimeStep from './TimeStep.vue'
 import ProjectIcon from './ProjectIcon.vue'
-import {
-  getCreatesItems,
-  getStepTitles,
-  PROJECTS_COPY,
-  SAMPLE_TEAM_PREVIEW,
-} from './projetosCopy'
+import { getCreatesItems, getStepTitles } from './projetosCopy'
 import { useNovoProjeto, type WizardStep } from './useNovoProjeto'
 
 const PREVIEW_PORTRAIT_SIZE = 28
@@ -28,6 +25,8 @@ const HEADING_CLASSES = 'text-label font-medium text-muted'
 const { t } = useI18n()
 const wizard = useNovoProjeto()
 const flow = useFlow()
+const roster = useRoster()
+const providers = useProviders()
 
 flow.start('novo-projeto', wizard.step)
 watch(
@@ -43,13 +42,28 @@ onBeforeUnmount(() => flow.finish())
 const stepTitles = computed(() => getStepTitles())
 const createsItems = computed(() => getCreatesItems())
 const index = computed(() => wizard.step - 1)
-const previewName = computed(() => wizard.name || 'novo-projeto')
+const previewName = computed(() => wizard.name || t('projects.steps.newProject'))
 const previewPath = computed(() =>
   wizard.originKind === 'folder'
     ? wizard.path || t('projects.wizard.folderNotChosen')
     : `${wizard.repo || 'owner/repo'} → ${wizard.parentDir || t('projects.wizard.targetFolder')}`,
 )
 const previewOrigin = computed(() => (wizard.originKind === 'folder' ? t('projects.folderOrigin') : t('projects.githubOrigin')))
+const previewAgents = computed(() => roster.agents.slice(0, 6))
+const leaderName = computed(() => roster.agents.find((a) => a.id === 'axiom')?.name ?? roster.agents[0]?.name ?? 'Ember')
+const connectedProvidersText = computed(() => {
+  const ready = providers.providers
+    .filter((p) => p.installed)
+    .map((p) => p.label || p.id)
+  return ready.length > 0
+    ? t('projects.wizard.connectedProviders', { list: ready.join(', ') })
+    : t('projects.wizard.noConnectedProviders')
+})
+const permissionLabel = computed(() => {
+  if (wizard.permissionLevel === 'leitura') return t('projects.edit.permissionRead')
+  if (wizard.permissionLevel === 'liberado') return t('projects.edit.permissionFull')
+  return t('projects.edit.permissionEdit')
+})
 </script>
 
 <template>
@@ -66,7 +80,7 @@ const previewOrigin = computed(() => (wizard.originKind === 'folder' ? t('projec
 
       <aside :class="PREVIEW_CLASSES">
         <template v-if="wizard.step === 1">
-          <h2 :class="HEADING_CLASSES">{{ PROJECTS_COPY.previewHeading }}</h2>
+          <h2 :class="HEADING_CLASSES">{{ t('projects.wizard.previewHeading') }}</h2>
           <div class="flex items-center gap-3">
             <span class="grid size-10 place-items-center rounded-md bg-accent-soft text-accent">
               <ProjectIcon :icon="wizard.symbol" class="size-5" data-testid="preview-icon" />
@@ -77,38 +91,45 @@ const previewOrigin = computed(() => (wizard.originKind === 'folder' ? t('projec
             </div>
           </div>
           <p class="text-caption text-muted">{{ previewOrigin }}</p>
-          <h2 :class="HEADING_CLASSES">{{ PROJECTS_COPY.teamNextHeading }}</h2>
+          <h2 :class="HEADING_CLASSES">{{ t('projects.wizard.teamNextHeading') }}</h2>
           <div class="flex">
             <AgentPortrait
-              v-for="(who, position) in SAMPLE_TEAM_PREVIEW"
-              :key="who"
-              :who="who"
+              v-for="(agent, position) in previewAgents"
+              :key="agent.id"
+              :who="agent.id"
               :size="PREVIEW_PORTRAIT_SIZE"
               :class="position > 0 && '-ml-2'"
             />
           </div>
-          <h2 :class="HEADING_CLASSES">{{ PROJECTS_COPY.createsHeading }}</h2>
+          <h2 :class="HEADING_CLASSES">{{ t('projects.wizard.createsHeading') }}</h2>
           <ul class="flex flex-col gap-1.5 text-caption text-muted">
             <li v-for="item in createsItems" :key="item.name">
               <span class="font-mono text-ink">{{ item.name }}</span> {{ item.text }}
             </li>
           </ul>
-          <p class="text-caption text-muted">{{ PROJECTS_COPY.createsNote }}</p>
-          <p class="text-caption text-muted">{{ PROJECTS_COPY.cliNote }}</p>
+          <p class="text-caption text-muted">{{ t('projects.wizard.createsNote') }}</p>
+          <p class="text-caption text-muted">{{ connectedProvidersText }}</p>
         </template>
         <template v-else-if="wizard.step === 2">
-          <h2 :class="HEADING_CLASSES">{{ PROJECTS_COPY.mapPreviewHeading }}</h2>
+          <h2 :class="HEADING_CLASSES">{{ t('projects.wizard.mapPreviewHeading') }}</h2>
           <p class="text-caption text-ink">{{ previewName }}</p>
-          <p class="text-caption text-muted">{{ PROJECTS_COPY.mapPreviewNote }}</p>
-          <h2 :class="HEADING_CLASSES">{{ PROJECTS_COPY.sharedHeading }}</h2>
-          <p class="text-caption text-muted">{{ PROJECTS_COPY.sharedNote }}</p>
+          <p class="text-caption text-muted">
+            {{ t('projects.wizard.activeAgentsCount', { count: roster.agents.length, leader: leaderName }) }}
+          </p>
+          <h2 :class="HEADING_CLASSES">{{ t('projects.wizard.sharedHeading') }}</h2>
+          <p class="text-caption text-muted">{{ t('projects.wizard.sharedNote') }}</p>
         </template>
         <template v-else>
-          <h2 :class="HEADING_CLASSES">{{ PROJECTS_COPY.summaryHeading }}</h2>
+          <h2 :class="HEADING_CLASSES">{{ t('projects.wizard.summaryHeading') }}</h2>
           <dl class="flex flex-col gap-1.5 text-caption">
-            <div class="flex gap-2"><dt class="w-24 text-muted">Origem</dt><dd class="min-w-0 truncate text-ink">{{ previewPath }}</dd></div>
-            <div class="flex gap-2"><dt class="w-24 text-muted">Tipo</dt><dd class="text-ink">{{ previewOrigin }}</dd></div>
-            <div class="flex gap-2"><dt class="w-24 text-muted">Nome</dt><dd class="text-ink">{{ previewName }}</dd></div>
+            <div class="flex gap-2"><dt class="w-24 text-muted">{{ t('projects.wizard.summaryOrigin') }}</dt><dd class="min-w-0 truncate text-ink">{{ previewPath }}</dd></div>
+            <div class="flex gap-2"><dt class="w-24 text-muted">{{ t('projects.wizard.summaryType') }}</dt><dd class="text-ink">{{ previewOrigin }}</dd></div>
+            <div class="flex gap-2"><dt class="w-24 text-muted">{{ t('projects.wizard.summaryName') }}</dt><dd class="text-ink">{{ previewName }}</dd></div>
+            <div class="flex gap-2"><dt class="w-24 text-muted">{{ t('projects.wizard.summaryPermission') }}</dt><dd class="text-ink">{{ permissionLabel }}</dd></div>
+            <div class="flex gap-2">
+              <dt class="w-24 text-muted">{{ t('projects.wizard.summaryGraph') }}</dt>
+              <dd class="text-ink">{{ wizard.autoScanGraph ? t('projects.wizard.summaryGraphOn') : t('projects.wizard.summaryGraphOff') }}</dd>
+            </div>
           </dl>
         </template>
       </aside>
