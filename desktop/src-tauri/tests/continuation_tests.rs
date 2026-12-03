@@ -729,3 +729,65 @@ fn lider_com_criterios_pendentes_dispara_finish_check_mesmo_com_evidencia_previa
         other => panic!("esperava Continue(FinishCheck), recebeu {other:?}"),
     }
 }
+
+#[test]
+fn plano_pronto_ou_nao_aprovado_para_continuacao_automatica_mesmo_com_criterios_pendentes() {
+    let mut engine = PlanContinuation::default();
+
+    let with_marker = engine.consider(&TurnEndInput {
+        reply_text: "#plano-pronto\n#lote 1|Dedup|Evitar colisão|Ajustar upload".to_string(),
+        is_leader: true,
+        has_pending_plan_criteria: true,
+        pending_verification_items: vec!["c1: Implementar deduplicação".to_string()],
+        ..Default::default()
+    });
+    assert_eq!(
+        with_marker,
+        ContinuationDecision::Stopped {
+            reason: ContinuationStopReason::PendingPlanApproval,
+            trigger: None,
+        }
+    );
+
+    let with_flag = engine.consider(&TurnEndInput {
+        reply_text: "Plano salvo no card.".to_string(),
+        awaiting_plan_approval: true,
+        is_leader: true,
+        has_pending_plan_criteria: true,
+        pending_verification_items: vec!["c1: Implementar deduplicação".to_string()],
+        ..Default::default()
+    });
+    assert_eq!(
+        with_flag,
+        ContinuationDecision::Stopped {
+            reason: ContinuationStopReason::PendingPlanApproval,
+            trigger: None,
+        }
+    );
+}
+
+#[test]
+fn coluna_fora_da_execucao_bloqueia_continuacao_automatica() {
+    let mut engine = PlanContinuation::default();
+    let decision = engine.consider(&TurnEndInput {
+        reply_text: "Card ainda no Backlog.".to_string(),
+        turn_plan: Some(plan_with(vec![step(
+            "s1",
+            "Implementar",
+            TurnPlanStepStatus::Pending,
+        )])),
+        blocked_by_card_column: true,
+        is_leader: true,
+        has_pending_plan_criteria: true,
+        pending_verification_items: vec!["c1: Critério".to_string()],
+        ..Default::default()
+    });
+
+    assert_eq!(
+        decision,
+        ContinuationDecision::Stopped {
+            reason: ContinuationStopReason::BlockedByCardColumn,
+            trigger: None,
+        }
+    );
+}

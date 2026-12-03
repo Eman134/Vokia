@@ -67,6 +67,8 @@ pub enum ContinuationStopReason {
     Cancelled,
     UsageLimitPaused,
     PendingHumanDecision,
+    PendingPlanApproval,
+    BlockedByCardColumn,
     Stagnated,
     MaxCountReached,
     NextStepCapReached,
@@ -109,6 +111,8 @@ pub struct TurnEndInput {
     pub has_verification_evidence: bool,
     pub is_leader: bool,
     pub has_pending_plan_criteria: bool,
+    pub awaiting_plan_approval: bool,
+    pub blocked_by_card_column: bool,
     pub compaction_failed: bool,
     pub provider_exited_abruptly: bool,
     pub work_steps_blocks: Vec<String>,
@@ -252,6 +256,22 @@ impl PlanContinuation {
                 max_attempts: self.config.max_count,
                 prompt,
                 marker,
+            };
+        }
+
+        // Não inicia implementação/verificação quando há plano aguardando aprovação
+        // ou quando o card está fora das colunas de execução ativa (Backlog, Ready, Done).
+        if input.awaiting_plan_approval || crate::plan_proposal::contains_plan_ready(&input.reply_text)
+        {
+            return ContinuationDecision::Stopped {
+                reason: ContinuationStopReason::PendingPlanApproval,
+                trigger: None,
+            };
+        }
+        if input.blocked_by_card_column {
+            return ContinuationDecision::Stopped {
+                reason: ContinuationStopReason::BlockedByCardColumn,
+                trigger: None,
             };
         }
 

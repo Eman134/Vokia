@@ -298,6 +298,8 @@ pub(super) async fn run_turns(
                         has_verification_evidence: chain_verified,
                         is_leader: false,
                         has_pending_plan_criteria: false,
+                        awaiting_plan_approval: false,
+                        blocked_by_card_column: false,
                         compaction_failed: failure_kind == TurnFailureKind::Compaction,
                         provider_exited_abruptly: failure_kind == TurnFailureKind::ProviderExit,
                         work_steps_blocks: load_recent_work_steps_for(
@@ -845,6 +847,8 @@ pub(super) async fn run_turns(
                     .get(&turn.speaker, Some(project_id), *item_id)
                     .map(|snap| snap.plan)
             });
+            let (awaiting_plan_approval, blocked_by_card_column) =
+                card_continuation_gates(exchange, &visible);
             let continuation_input = TurnEndInput {
                 reply_text: visible.clone(),
                 turn_plan,
@@ -867,6 +871,8 @@ pub(super) async fn run_turns(
                 has_verification_evidence: chain_verified,
                 is_leader: is_turn_leader(exchange, &turn.speaker),
                 has_pending_plan_criteria: has_open_plan_criteria(exchange),
+                awaiting_plan_approval,
+                blocked_by_card_column,
                 compaction_failed: false,
                 provider_exited_abruptly: false,
                 work_steps_blocks: Vec::new(),
@@ -2017,6 +2023,24 @@ fn is_turn_leader(exchange: &Exchange<'_>, speaker: &Agent) -> bool {
             .teams
             .iter()
             .any(|team| team.leader_agent.as_deref() == Some(speaker.as_str()))
+}
+
+fn card_continuation_gates(exchange: &Exchange<'_>, visible: &str) -> (bool, bool) {
+    let plan_ready_in_reply = crate::plan_proposal::contains_plan_ready(visible);
+    let Some(item_id) = exchange.item_id else {
+        return (plan_ready_in_reply, false);
+    };
+    let db_state = exchange.app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return (plan_ready_in_reply, false);
+    };
+    let Ok(card) = db.read_card(exchange.key.project_id, item_id) else {
+        return (plan_ready_in_reply, false);
+    };
+    let unapproved_plan = matches!(card.state.as_str(), "triagem" | "gerando" | "proposto");
+    let column = card.column.as_deref().unwrap_or("Backlog");
+    let blocked_column = !matches!(column, "In progress" | "In review");
+    (plan_ready_in_reply || unapproved_plan, blocked_column)
 }
 
 fn has_open_plan_criteria(exchange: &Exchange<'_>) -> bool {
