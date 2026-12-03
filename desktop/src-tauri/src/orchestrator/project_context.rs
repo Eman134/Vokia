@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex as StdMutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -7,6 +7,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::db::{DbState, Project, ORIGIN_GITHUB};
 use crate::projects::{self, FolderTree};
+use crate::providers::ProviderProtocol;
 
 use super::error::FlowError;
 
@@ -55,6 +56,10 @@ pub(super) const ROOT_INSTRUCTIONS_LABEL: &str = "Instruções da raiz do projet
 // Por arquivo: o texto vai em toda sessão nova, então um arquivo gigante não pode tomar o prompt.
 pub(super) const ROOT_INSTRUCTIONS_MAX_CHARS: usize = 8000;
 pub(super) const ROOT_INSTRUCTIONS_TRUNCATED: &str = "[incompleto: leia o arquivo para o resto]";
+pub(super) const GLOBAL_INSTRUCTION_FILE_MAX_CHARS: usize = ROOT_INSTRUCTIONS_MAX_CHARS;
+pub(super) const GLOBAL_INSTRUCTIONS_MAX_CHARS: usize = 16_000;
+pub(super) const GLOBAL_INSTRUCTIONS_TRUNCATED: &str =
+    "[incompleto: instruções globais truncadas pelo limite de contexto]";
 const RESERVED_FOOTER_CHARS: usize = 64;
 
 pub(super) fn load_project(app: &AppHandle, project_id: i64) -> Result<Project, FlowError> {
@@ -198,10 +203,188 @@ fn root_instructions(dir: &Path) -> Vec<(&'static str, String)> {
 }
 
 fn capped_instructions(text: &str) -> String {
-    match text.char_indices().nth(ROOT_INSTRUCTIONS_MAX_CHARS) {
-        Some((cut, _)) => format!("{}\n{ROOT_INSTRUCTIONS_TRUNCATED}", &text[..cut]),
+    capped_instructions_with_limit(text, ROOT_INSTRUCTIONS_MAX_CHARS, ROOT_INSTRUCTIONS_TRUNCATED)
+}
+
+fn capped_instructions_with_limit(text: &str, max_chars: usize, marker: &str) -> String {
+    match text.char_indices().nth(max_chars) {
+        Some((cut, _)) => format!("{}\n{marker}", &text[..cut]),
         None => text.to_string(),
     }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct GlobalInstructionsEnv {
+    pub(super) claude_config_dir: Option<PathBuf>,
+    pub(super) codex_home: Option<PathBuf>,
+    pub(super) xdg_config_home: Option<PathBuf>,
+}
+
+impl GlobalInstructionsEnv {
+    pub(super) fn from_process() -> Self {
+        Self {
+            claude_config_dir: non_empty_env_path("CLAUDE_CONFIG_DIR"),
+            codex_home: non_empty_env_path("CODEX_HOME"),
+            xdg_config_home: non_empty_env_path("XDG_CONFIG_HOME"),
+        }
+    }
+}
+
+fn non_empty_env_path(key: &str) -> Option<PathBuf> {
+    let value = std::env::var_os(key)?;
+    let text = value.to_string_lossy();
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(PathBuf::from(trimmed))
+}
+
+pub(super) fn global_instructions(
+    home_dir: Option<&Path>,
+    protocol: ProviderProtocol,
+    provider_id: &str,
+) -> Option<String> {
+    global_instructions_for_provider(
+        home_dir,
+        &GlobalInstructionsEnv::from_process(),
+        protocol,
+        provider_id,
+    )
+}
+
+pub(super) fn global_instructions_for_provider(
+    home_dir: Option<&Path>,
+    env: &GlobalInstructionsEnv,
+    protocol: ProviderProtocol,
+    provider_id: &str,
+) -> Option<String> {
+    let mut candidates = collect_claude_global_paths(home_dir, env);
+    candidates.extend(collect_provider_global_paths(
+        home_dir,
+        env,
+        protocol,
+        provider_id,
+    ));
+
+    let mut seen_paths = HashSet::new();
+    let mut seen_contents = HashSet::new();
+    let mut sections = Vec::new();
+
+    for path in candidates {
+        let canonical = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+        if !seen_paths.insert(canonical) {
+            continue;
+        }
+        let raw = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(err) => {
+                eprintln!("Não foi possível ler {}: {err}", path.display());
+                continue;
+            }
+        };
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || !seen_contents.insert(trimmed.to_string()) {
+            continue;
+        }
+        let capped = capped_instructions_with_limit(
+            trimmed,
+            GLOBAL_INSTRUCTION_FILE_MAX_CHARS,
+            ROOT_INSTRUCTIONS_TRUNCATED,
+        );
+        let origin = display_global_origin(&path, home_dir);
+        sections.push(format!("[{origin}]\n{capped}"));
+    }
+
+    if sections.is_empty() {
+        return None;
+    }
+    let combined = sections.join("\n\n");
+    Some(capped_instructions_with_limit(
+        &combined,
+        GLOBAL_INSTRUCTIONS_MAX_CHARS,
+        GLOBAL_INSTRUCTIONS_TRUNCATED,
+    ))
+}
+
+fn collect_claude_global_paths(
+    home_dir: Option<&Path>,
+    env: &GlobalInstructionsEnv,
+) -> Vec<PathBuf> {
+    let Some(claude_dir) = env
+        .claude_config_dir
+        .clone()
+        .or_else(|| home_dir.map(|home| home.join(".claude")))
+    else {
+        return Vec::new();
+    };
+    let mut paths = vec![claude_dir.join("CLAUDE.md")];
+    let rules_dir = claude_dir.join("rules");
+    let Ok(entries) = std::fs::read_dir(&rules_dir) else {
+        return paths;
+    };
+    let mut rule_files: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.is_file()
+                && path
+                    .extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+        })
+        .collect();
+    rule_files.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
+    paths.extend(rule_files);
+    paths
+}
+
+fn collect_provider_global_paths(
+    home_dir: Option<&Path>,
+    env: &GlobalInstructionsEnv,
+    protocol: ProviderProtocol,
+    provider_id: &str,
+) -> Vec<PathBuf> {
+    let id = provider_id.trim().to_ascii_lowercase();
+    if matches!(
+        protocol,
+        ProviderProtocol::CodexAppServer | ProviderProtocol::CodexJsonl
+    ) || id == "codex"
+    {
+        return env
+            .codex_home
+            .clone()
+            .or_else(|| home_dir.map(|home| home.join(".codex")))
+            .map(|dir| vec![dir.join("AGENTS.md")])
+            .unwrap_or_default();
+    }
+    if protocol == ProviderProtocol::OpenCodeJson || id == "opencode" {
+        return env
+            .xdg_config_home
+            .clone()
+            .or_else(|| home_dir.map(|home| home.join(".config")))
+            .map(|dir| vec![dir.join("opencode").join("AGENTS.md")])
+            .unwrap_or_default();
+    }
+    if protocol == ProviderProtocol::AntigravityStream
+        || matches!(id.as_str(), "antigravity" | "gemini-cli" | "gemini")
+    {
+        return home_dir
+            .map(|home| vec![home.join(".gemini").join("GEMINI.md")])
+            .unwrap_or_default();
+    }
+    Vec::new()
+}
+
+fn display_global_origin(path: &Path, home_dir: Option<&Path>) -> String {
+    if let Some(home) = home_dir {
+        if let Ok(rel) = path.strip_prefix(home) {
+            let normalized = rel.to_string_lossy().replace('\\', "/");
+            return format!("~/{normalized}");
+        }
+    }
+    path.display().to_string()
 }
 
 fn project_identity(project: &Project) -> String {
