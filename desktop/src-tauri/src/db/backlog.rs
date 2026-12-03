@@ -577,6 +577,25 @@ impl Db {
         Ok(())
     }
 
+    pub fn set_item_worktree(
+        &self,
+        project_id: i64,
+        item_id: &str,
+        worktree_path: Option<&str>,
+        branch: Option<&str>,
+    ) -> Result<(), DbError> {
+        let conn = self.conn()?;
+        ensure_project(&conn, project_id)?;
+        let changed = conn.execute(
+            "UPDATE backlog_items SET worktree_path = ?3, branch = ?4 WHERE project_id = ?1 AND id = ?2",
+            params![project_id, item_id, worktree_path, branch],
+        )?;
+        if changed == 0 {
+            return Err(DbError::BacklogItemNotFound(item_id.to_string()));
+        }
+        Ok(())
+    }
+
     // Worktrees em uso por um líder, em todos os projetos: cards dele em In progress que já têm worktree.
     pub fn count_team_worktrees(&self, leader: &str) -> Result<i64, DbError> {
         let conn = self.conn()?;
