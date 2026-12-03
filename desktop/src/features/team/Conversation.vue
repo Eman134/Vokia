@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { useNavigation, type PendingMessageTarget } from '../../shell/useNavigation'
-import type { Agent, AgentChildNode, TurnActivity, TurnPlan, TurnPlanStep } from './events'
+import type { Agent, TurnActivity, TurnPlan, TurnPlanStep } from './events'
 import { presenceOf } from './agentStateStyle'
 import type { TurnPlanCardStatus } from './useTurnPlans'
 import { useConversationTab } from './conversationTabs'
@@ -105,42 +105,12 @@ const activeAgentId = computed<Agent | null>(() => {
   return null
 })
 
-interface ChildTreeRow {
-  node: AgentChildNode
-  depth: number
-  isLast: boolean
-  presence: { label: string; dot: string }
-}
+import { buildAgentChildrenTree, type ChildTreeRow } from './agentChildrenTree'
 
 const activeAgentChildren = computed<ChildTreeRow[]>(() => {
   const agentId = activeAgentId.value
   if (!agentId) return []
-  const raw = feed.childrenOf(agentId)
-  if (raw.length === 0) return []
-  const byPid = new Map<number, AgentChildNode>()
-  for (const node of raw) {
-    if (node.pid !== undefined) {
-      byPid.set(node.pid, node)
-    }
-  }
-  const depthOf = (node: AgentChildNode): number => {
-    if (node.kind === 'session' || node.parentPid === undefined) return 0
-    let depth = 0
-    let curr: AgentChildNode | undefined = node
-    const seen = new Set<number>()
-    while (curr?.parentPid !== undefined && byPid.has(curr.parentPid) && !seen.has(curr.parentPid)) {
-      seen.add(curr.parentPid)
-      depth += 1
-      curr = byPid.get(curr.parentPid)
-    }
-    return Math.min(depth, 4)
-  }
-  return raw.map((node, index) => ({
-    node,
-    depth: depthOf(node),
-    isLast: index === raw.length - 1,
-    presence: presenceOf(node.state, false),
-  }))
+  return buildAgentChildrenTree(feed.childrenOf(agentId))
 })
 
 const activeAgentPresence = computed(() =>
