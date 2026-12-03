@@ -33,7 +33,11 @@ const { previews, expanded } = useAttachmentPreviews(() => props.attachments)
         data-testid="attachment-expand"
         @click.stop="expanded = attachment"
       >
-        <UiIcon :path="attachmentIconPath(attachment.name)" class="size-3.5 shrink-0 text-muted" />
+        <img
+          :src="previews[attachment.path]"
+          :alt="attachment.name"
+          class="size-4 shrink-0 rounded-xs object-cover"
+        />
         <span class="max-w-28 truncate">{{ attachment.name }}</span>
       </button>
       <template v-else>

@@ -121,6 +121,10 @@ function sendCardBtw(): void {
 const leaderName = computed(() => agentName(DEFAULT_RECIPIENT))
 const reopening = ref(false)
 const reopenMotive = ref('')
+const requestingReviewChange = ref(false)
+const reviewChangeMotive = ref('')
+const triageNewStageOnly = ref(true)
+const submittingReviewChange = ref(false)
 const titleId = useId()
 const confirmTitleId = useId()
 const dialog = ref<HTMLElement>()
@@ -159,6 +163,26 @@ async function reopen(): Promise<void> {
     await returnTask(projectId, current.id, motive)
   } catch (error) {
     feed.feed.push({ type: 'error', message: error instanceof Error ? error.message : String(error) })
+  }
+}
+
+async function submitReviewChange(): Promise<void> {
+  const projectId = backlog.loadedProjectId
+  const current = item.value
+  const motive = reviewChangeMotive.value.trim()
+  if (projectId === null || current === null || motive === '' || submittingReviewChange.value) return
+  submittingReviewChange.value = true
+  const instruction = triageNewStageOnly.value
+    ? `[Nova etapa] Triar apenas esta nova etapa, adicionar ao plano existente (save_item_plan) e executar: ${motive}`
+    : motive
+  reviewChangeMotive.value = ''
+  requestingReviewChange.value = false
+  try {
+    await returnTask(projectId, current.id, instruction)
+  } catch (error) {
+    feed.feed.push({ type: 'error', message: error instanceof Error ? error.message : String(error) })
+  } finally {
+    submittingReviewChange.value = false
   }
 }
 
@@ -1046,22 +1070,61 @@ watch(
             </template>
 
             <template v-else-if="column === 'In review'">
-              <UiButton
-                variant="quiet"
-                size="lg"
-                data-testid="return-to-ready"
-                @press="moveTo(READY_COLUMN)"
-              >
-                {{ t('backlog.modal.returnAction') }}
-              </UiButton>
-              <UiButton
-                variant="approve"
-                size="lg"
-                data-testid="complete-item"
-                @press="moveTo(DONE_COLUMN_NAME)"
-              >
-                {{ t('backlog.modal.completeAction') }}
-              </UiButton>
+              <template v-if="requestingReviewChange">
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                  <input
+                    v-model="reviewChangeMotive"
+                    :aria-label="t('backlog.modal.requestChangePlaceholder')"
+                    :placeholder="t('backlog.modal.requestChangePlaceholder')"
+                    :class="OTHER_INPUT_CLASSES"
+                    data-testid="review-change-input"
+                    @keydown.enter.prevent="submitReviewChange"
+                  />
+                  <label class="inline-flex cursor-pointer items-center gap-1.5 text-caption text-ink">
+                    <input
+                      v-model="triageNewStageOnly"
+                      type="checkbox"
+                      class="size-3.5 accent-accent"
+                      data-testid="review-triage-new-stage"
+                    />
+                    <span>{{ t('backlog.modal.triageNewStageOnly') }}</span>
+                  </label>
+                  <UiButton
+                    variant="quiet"
+                    size="sm"
+                    @press="requestingReviewChange = false"
+                  >
+                    {{ t('common.cancel') }}
+                  </UiButton>
+                  <UiButton
+                    variant="primary"
+                    size="lg"
+                    :disabled="reviewChangeMotive.trim() === '' || submittingReviewChange"
+                    data-testid="review-send-change"
+                    @press="submitReviewChange"
+                  >
+                    {{ t('backlog.modal.sendChangeAndResume') }}
+                  </UiButton>
+                </div>
+              </template>
+              <template v-else>
+                <UiButton
+                  variant="quiet"
+                  size="lg"
+                  data-testid="return-to-ready"
+                  @press="requestingReviewChange = true"
+                >
+                  {{ t('backlog.modal.requestChangeAction') }}
+                </UiButton>
+                <UiButton
+                  variant="approve"
+                  size="lg"
+                  data-testid="complete-item"
+                  @press="moveTo(DONE_COLUMN_NAME)"
+                >
+                  {{ t('backlog.modal.completeAction') }}
+                </UiButton>
+              </template>
             </template>
 
             <template v-else-if="column === DONE_COLUMN_NAME">

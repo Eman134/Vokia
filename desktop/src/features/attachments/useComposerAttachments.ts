@@ -45,6 +45,21 @@ export function insertAttachmentMarkers(
   }
 }
 
+export function removeAttachmentMarker(text: string, name: string): string {
+  const marker = `[${name}]`
+  if (!text.includes(marker)) {
+    return text
+  }
+  return text.split(marker).join('').replace(/ {2,}/g, ' ').trim()
+}
+
+export function unplacedAttachments(
+  text: string,
+  attachments: readonly Attachment[],
+): Attachment[] {
+  return attachments.filter((attachment) => !text.includes(`[${attachment.name}]`))
+}
+
 export interface AttachmentBatch {
   ids: string[]
   projectId: number | null

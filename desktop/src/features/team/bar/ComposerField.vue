@@ -9,7 +9,14 @@ import { agentName } from '../agents'
 import { useRoster } from '../useRoster'
 import { useTeamStatus } from '../useTeamStatus'
 import { placeholderFor, queueSuffix } from '../composerPlaceholder'
-import { composerHighlightSegments, findTaskMentions, mentionSegments, mentionSpans, MENTION_TRIGGER } from '../composerMentions'
+import {
+  composerHighlightSegments,
+  findAttachmentMentions,
+  findTaskMentions,
+  mentionSegments,
+  mentionSpans,
+  MENTION_TRIGGER,
+} from '../composerMentions'
 import { findAgentMentions } from '../agentMentions'
 import { useBacklog } from '../../backlog/useBacklog'
 import AgentPortrait from '../AgentPortrait.vue'
@@ -24,7 +31,15 @@ import TaskMentionMenu from '../TaskMentionMenu.vue'
 import CommandMenu from '../CommandMenu.vue'
 import { useComposerMenus } from './useComposerMenus'
 import AttachmentChips from '../../attachments/AttachmentChips.vue'
-import { insertAttachmentMarkers, type useComposerAttachments } from '../../attachments/useComposerAttachments'
+import InlineAttachmentChip from '../../attachments/InlineAttachmentChip.vue'
+import UiImageViewer from '../../../ui/UiImageViewer.vue'
+import { useAttachmentPreviews } from '../../attachments/useAttachmentPreviews'
+import {
+  insertAttachmentMarkers,
+  removeAttachmentMarker,
+  unplacedAttachments,
+  type useComposerAttachments,
+} from '../../attachments/useComposerAttachments'
 import AgentPicker from '../../agents/AgentPicker.vue'
 import UiButton from '../../../ui/UiButton.vue'
 
@@ -144,6 +159,27 @@ const placeholder = computed(() =>
         screenPlaceholder(props.railPage, feed.screen, agentName, channelsStore.channels, rosterOrder.value),
       ),
 )
+const { previews: attachmentPreviews, expanded: expandedAttachment } = useAttachmentPreviews(
+  () => props.attachments.attachments.value,
+)
+const leadingAttachments = computed(() =>
+  unplacedAttachments(draft.value, props.attachments.attachments.value),
+)
+
+function previewSrcOf(id: string): string | null {
+  const path = props.attachments.attachments.value.find((a) => a.id === id)?.path
+  return path ? (attachmentPreviews.value[path] ?? null) : null
+}
+
+function expandInlineAttachment(id: string): void {
+  expandedAttachment.value = props.attachments.attachments.value.find((item) => item.id === id) ?? null
+}
+
+function removeInlineAttachment(id: string, name: string): void {
+  draft.value = removeAttachmentMarker(draft.value, name)
+  void props.attachments.remove(id)
+}
+
 const spans = computed(() => mentionSpans(draft.value, confirmed.value))
 const recipient = computed<Agent | null>(
   () =>
@@ -157,6 +193,7 @@ const highlightSegments = computed(() =>
     draft.value,
     findAgentMentions(draft.value, roster.agents).map(({ start, end, agent }) => ({ start, end, agent: agent.id })),
     findTaskMentions(draft.value, backlog.items),
+    findAttachmentMentions(draft.value, props.attachments.attachments.value),
   ),
 )
 const queueHint = computed(() => {
@@ -352,7 +389,7 @@ defineExpose({ isFocused, selectRecipient })
       </template>
     </AgentPicker>
     <AttachmentChips
-      :attachments="attachments.attachments.value"
+      :attachments="leadingAttachments"
       :saving="attachments.saving.value"
       class="max-w-[45%]"
       @remove="attachments.remove($event)"
@@ -395,7 +432,7 @@ defineExpose({ isFocused, selectRecipient })
     >
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute inset-y-0 left-0 flex items-center whitespace-pre pl-2 pr-3.5 text-label"
+        class="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center whitespace-pre pl-2 pr-3.5 text-label"
         :style="{ transform: `translateX(${-scrollLeft}px)` }"
       >
         <template v-for="(segment, index) in highlightSegments" :key="index">
@@ -403,6 +440,15 @@ defineExpose({ isFocused, selectRecipient })
           <span v-else-if="segment.kind === 'task'" :data-task-mention="segment.itemId" class="font-mono text-accent">{{
             segment.text
           }}</span>
+          <InlineAttachmentChip
+            v-else-if="segment.kind === 'attachment'"
+            :attachment-id="segment.attachmentId"
+            :name="segment.name"
+            :marker-text="segment.text"
+            :preview-src="previewSrcOf(segment.attachmentId)"
+            @expand="expandInlineAttachment"
+            @remove="removeInlineAttachment"
+          />
           <span v-else :data-mention="segment.agent" class="relative text-accent">
             <template v-if="segment.text.startsWith(MENTION_TRIGGER)">
               <span class="absolute top-1/2 left-0 -translate-y-1/2"
@@ -495,5 +541,10 @@ defineExpose({ isFocused, selectRecipient })
     :active-index="highlightedIndex"
     :left="menuLeft"
     @choose="chooseMentionAgent"
+  />
+  <UiImageViewer
+    :src="expandedAttachment ? (attachmentPreviews[expandedAttachment.path] ?? null) : null"
+    :alt="expandedAttachment?.name ?? ''"
+    @close="expandedAttachment = null"
   />
 </template>

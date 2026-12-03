@@ -2,6 +2,7 @@ import { normalizeName, useRoster } from './useRoster'
 import type { Agent } from './events'
 import { escapeRegExp } from './agentMentions'
 import type { BacklogItem } from '../backlog/backlogTypes'
+import type { Attachment } from '../attachments/attachmentsApi'
 
 export const MENTION_TRIGGER = '@'
 export const TASK_MENTION_TRIGGER = '#'
@@ -22,6 +23,13 @@ export interface TaskMentionSpan {
   end: number
   itemId: string
   label: string
+}
+
+export interface AttachmentMentionSpan {
+  start: number
+  end: number
+  attachmentId: string
+  name: string
 }
 
 export function findTrigger(text: string, caret: number, trigger: string): TriggerMatch | null {
@@ -137,19 +145,55 @@ export type HighlightSegment =
   | { kind: 'text'; text: string }
   | { kind: 'agent'; text: string; agent: Agent }
   | { kind: 'task'; text: string; itemId: string }
+  | { kind: 'attachment'; text: string; attachmentId: string; name: string }
+
+export function findAttachmentMentions(
+  text: string,
+  attachments: readonly Pick<Attachment, 'id' | 'name'>[],
+): AttachmentMentionSpan[] {
+  if (attachments.length === 0 || !text.includes('[')) {
+    return []
+  }
+  const spans: AttachmentMentionSpan[] = []
+  for (const attachment of attachments) {
+    const marker = `[${attachment.name}]`
+    let from = 0
+    while (from < text.length) {
+      const idx = text.indexOf(marker, from)
+      if (idx === -1) break
+      spans.push({
+        start: idx,
+        end: idx + marker.length,
+        attachmentId: attachment.id,
+        name: attachment.name,
+      })
+      from = idx + marker.length
+    }
+  }
+  return spans.sort((a, b) => a.start - b.start)
+}
 
 export function composerHighlightSegments(
   text: string,
   agentSpans: readonly MentionSpan[],
   taskSpans: readonly TaskMentionSpan[],
+  attachmentSpans: readonly AttachmentMentionSpan[] = [],
 ): HighlightSegment[] {
   type Combined =
     | { kind: 'agent'; start: number; end: number; agent: Agent }
     | { kind: 'task'; start: number; end: number; itemId: string }
+    | { kind: 'attachment'; start: number; end: number; attachmentId: string; name: string }
 
   const combined: Combined[] = [
     ...agentSpans.map((span) => ({ kind: 'agent' as const, start: span.start, end: span.end, agent: span.agent })),
     ...taskSpans.map((span) => ({ kind: 'task' as const, start: span.start, end: span.end, itemId: span.itemId })),
+    ...attachmentSpans.map((span) => ({
+      kind: 'attachment' as const,
+      start: span.start,
+      end: span.end,
+      attachmentId: span.attachmentId,
+      name: span.name,
+    })),
   ].sort((a, b) => a.start - b.start)
 
   const segments: HighlightSegment[] = []
@@ -161,8 +205,15 @@ export function composerHighlightSegments(
     }
     if (span.kind === 'agent') {
       segments.push({ kind: 'agent', text: text.slice(span.start, span.end), agent: span.agent })
-    } else {
+    } else if (span.kind === 'task') {
       segments.push({ kind: 'task', text: text.slice(span.start, span.end), itemId: span.itemId })
+    } else {
+      segments.push({
+        kind: 'attachment',
+        text: text.slice(span.start, span.end),
+        attachmentId: span.attachmentId,
+        name: span.name,
+      })
     }
     cursor = span.end
   }
