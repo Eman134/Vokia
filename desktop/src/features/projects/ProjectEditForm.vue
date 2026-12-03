@@ -19,14 +19,14 @@ const emit = defineEmits<{ save: [input: ProjectEdit, level: PermissionLevel]; c
 const { t } = useI18n()
 
 const permissionOptions = computed<{ label: string; value: PermissionLevel }[]>(() => [
-  { label: t('projects.edit.permissionLiberado'), value: 'liberado' },
-  { label: t('projects.edit.permissionEdicao'), value: 'edicao' },
-  { label: t('projects.edit.permissionLeitura'), value: 'leitura' },
+  { label: t('projects.edit.permissionFull'), value: 'liberado' },
+  { label: t('projects.edit.permissionEdit'), value: 'edicao' },
+  { label: t('projects.edit.permissionRead'), value: 'leitura' },
 ])
 const permissionHints = computed<Record<PermissionLevel, string>>(() => ({
-  liberado: t('projects.edit.permissionHintLiberado'),
-  edicao: t('projects.edit.permissionHintEdicao'),
-  leitura: t('projects.edit.permissionHintLeitura'),
+  liberado: t('projects.edit.permissionFullHint'),
+  edicao: t('projects.edit.permissionEditHint'),
+  leitura: t('projects.edit.permissionReadHint'),
 }))
 const NAME_FIELD_SELECTOR = 'input'
 const OVERLAY_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4'
