@@ -480,7 +480,12 @@ async function useChip(id: string): Promise<void> {
                   <span class="text-transparent">{{ MENTION_TRIGGER }}</span
                   >{{ segment.text.slice(MENTION_TRIGGER.length) }}
                 </template>
-                <template v-else>{{ segment.text }}</template>
+                <template v-else>
+                  <span class="pointer-events-none absolute -top-1.5 -left-1.5"
+                    ><AgentPortrait :who="segment.agent" :size="10"
+                  /></span>
+                  {{ segment.text }}
+                </template>
               </span>
             </template>
           </div>
