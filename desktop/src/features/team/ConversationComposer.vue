@@ -7,6 +7,7 @@ import { useNavigation } from '../../shell/useNavigation'
 import AgentPicker from '../agents/AgentPicker.vue'
 import AgentPortrait from './AgentPortrait.vue'
 import AttachmentChips from '../attachments/AttachmentChips.vue'
+import { insertAttachmentMarkers } from '../attachments/useComposerAttachments'
 import CommandMenu from './CommandMenu.vue'
 import MentionMenu from './MentionMenu.vue'
 import TaskMentionMenu from './TaskMentionMenu.vue'
@@ -254,11 +255,17 @@ function onBackspace(event: KeyboardEvent): void {
 }
 
 // Só intercepta quando há arquivo (ex.: print); colar texto segue o caminho padrão do campo.
-function onPaste(event: ClipboardEvent): void {
+async function onPaste(event: ClipboardEvent): Promise<void> {
   const files = Array.from(event.clipboardData?.files ?? [])
   if (files.length === 0) return
   event.preventDefault()
-  void attachments.addFiles(files)
+  const start = field.value?.selectionStart ?? draft.value.length
+  const end = field.value?.selectionEnd ?? start
+  const saved = await attachments.addFiles(files)
+  if (saved.length === 0) return
+  const next = insertAttachmentMarkers(draft.value, start, end, saved)
+  draft.value = next.text
+  await placeCaret(next.caret)
 }
 
 async function useChip(id: string): Promise<void> {

@@ -24,7 +24,7 @@ import TaskMentionMenu from '../TaskMentionMenu.vue'
 import CommandMenu from '../CommandMenu.vue'
 import { useComposerMenus } from './useComposerMenus'
 import AttachmentChips from '../../attachments/AttachmentChips.vue'
-import type { useComposerAttachments } from '../../attachments/useComposerAttachments'
+import { insertAttachmentMarkers, type useComposerAttachments } from '../../attachments/useComposerAttachments'
 import AgentPicker from '../../agents/AgentPicker.vue'
 import UiButton from '../../../ui/UiButton.vue'
 
@@ -223,13 +223,21 @@ async function placeCaret(position: number): Promise<void> {
 }
 
 // Só intercepta quando há arquivo (ex.: print); colar texto segue o caminho padrão do input.
-function onPaste(event: ClipboardEvent): void {
+async function onPaste(event: ClipboardEvent): Promise<void> {
   const files = Array.from(event.clipboardData?.files ?? [])
   if (files.length === 0) {
     return
   }
   event.preventDefault()
-  void props.attachments.addFiles(files)
+  const start = inputRef.value?.selectionStart ?? draft.value.length
+  const end = inputRef.value?.selectionEnd ?? start
+  const saved = await props.attachments.addFiles(files)
+  if (saved.length === 0) {
+    return
+  }
+  const next = insertAttachmentMarkers(draft.value, start, end, saved)
+  draft.value = next.text
+  await placeCaret(next.caret)
 }
 
 function onBackspace(event: KeyboardEvent): void {
