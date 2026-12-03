@@ -754,8 +754,14 @@ impl Db {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            params.push(SqlValue::Text(agent_id.to_string()));
-            sql.push_str(&format!(" AND u.agent_id = ?{}", params.len()));
+            let base = crate::agents::replica_of(agent_id).map_or(agent_id, |(base, _)| base);
+            params.push(SqlValue::Text(base.to_string()));
+            let exact_idx = params.len();
+            params.push(SqlValue::Text(format!("{base}-[0-9]*")));
+            let glob_idx = params.len();
+            sql.push_str(&format!(
+                " AND (u.agent_id = ?{exact_idx} OR u.agent_id GLOB ?{glob_idx})"
+            ));
         }
         if let Some(provider_id) = query
             .provider_id
@@ -825,7 +831,12 @@ impl Db {
                 .entry(row.provider_id.clone())
                 .or_default()
                 .add(row);
-            agent_map.entry(row.agent_id.clone()).or_default().add(row);
+            let base_agent = crate::agents::replica_of(&row.agent_id)
+                .map_or(row.agent_id.as_str(), |(base, _)| base);
+            agent_map
+                .entry(base_agent.to_string())
+                .or_default()
+                .add(row);
             model_map
                 .entry((row.provider_id.clone(), row.model.clone()))
                 .or_default()
