@@ -765,4 +765,108 @@ mod parallel_improvements {
         assert!(g2.is_ok(), "refinery_lock de projetos diferentes não deve bloquear");
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn worktree_context_e_persistencia_cobrem_sequencial_paralelo_e_limpeza() {
+        let (app, dir) = setup();
+        let db_state = app.state::<DbState>();
+        let db = db_state.require().expect("db");
+        let dir_str = dir.to_string_lossy().to_string();
+        let project = db
+            .insert_project(&crate::db::NewProject {
+                name: "Proj",
+                path: &dir_str,
+                description: "",
+                symbol: "folder",
+                origin_kind: "folder",
+                origin_repo: None,
+            })
+            .expect("projeto");
+        let pid = project.id;
+
+        let card1 = db
+            .create_card(
+                pid,
+                &crate::db::NewCard {
+                    title: "Card 1".to_string(),
+                    description: None,
+                    origin: "usuario".to_string(),
+                    links: Vec::new(),
+                },
+            )
+            .expect("card1");
+        db.advance_card(pid, &card1.id, "In progress").unwrap();
+
+        let flow = FlowQueue::default();
+        let wt_root = dir.join("worktrees");
+
+        // 1. Task sequencial isolada: sem worktree existente, sem outro card ativo, sem paralelismo
+        let isolated =
+            resolve_worktree_context(Some(&db), &flow, pid, &card1.id, &wt_root, false, None)
+                .unwrap();
+        assert_eq!(isolated.target_item_id, card1.id);
+        assert!(!isolated.context.has_existing_worktree);
+        assert!(!isolated.context.project_in_use);
+        assert!(!isolated.context.parallel_intent);
+        assert!(!crate::orchestration::worktree_policy::should_use(
+            "paralelo",
+            &isolated.context,
+            Some(&isolated.target_item_id)
+        ));
+
+        // 2. Persistência de worktree_path/branch e count_team_worktrees
+        db.set_item_worktree(pid, &card1.id, Some("/tmp/wt/card-1"), Some("feat/card-1"))
+            .unwrap();
+        let card = db.read_card(pid, &card1.id).unwrap();
+        assert_eq!(card.worktree_path.as_deref(), Some("/tmp/wt/card-1"));
+        assert_eq!(card.branch.as_deref(), Some("feat/card-1"));
+        assert_eq!(db.count_team_worktrees(&card1.who).unwrap(), 1);
+        assert_eq!(db.count_team_worktrees("outro-agente").unwrap(), 0);
+
+        // Limpeza de worktree (como watchdog::done_cleanup em Removed/Absent)
+        db.set_item_worktree(pid, &card1.id, None, None).unwrap();
+        let cleared = db.read_card(pid, &card1.id).unwrap();
+        assert!(cleared.worktree_path.is_none());
+        assert!(cleared.branch.is_none());
+        assert_eq!(db.count_team_worktrees(&card1.who).unwrap(), 0);
+
+        // Card inexistente retorna erro
+        assert!(db
+            .set_item_worktree(pid, "inexistente", Some("/tmp/wt"), Some("b"))
+            .is_err());
+
+        // 3. Dois cards simultâneos no mesmo projeto -> project_in_use = true
+        let card2 = db
+            .create_card(
+                pid,
+                &crate::db::NewCard {
+                    title: "Card 2".to_string(),
+                    description: None,
+                    origin: "usuario".to_string(),
+                    links: Vec::new(),
+                },
+            )
+            .expect("card2");
+        db.advance_card(pid, &card2.id, "In progress").unwrap();
+        let mut flow_busy = FlowQueue::default();
+        flow_busy.open_branches.insert((pid, card2.id.clone()), 1);
+        let concurrent = resolve_worktree_context(
+            Some(&db),
+            &flow_busy,
+            pid,
+            &card1.id,
+            &wt_root,
+            false,
+            None,
+        )
+        .unwrap();
+        assert!(concurrent.context.project_in_use);
+        assert!(crate::orchestration::worktree_policy::should_use(
+            "paralelo",
+            &concurrent.context,
+            Some(&concurrent.target_item_id)
+        ));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
