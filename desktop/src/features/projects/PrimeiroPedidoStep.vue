@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiNotice from '../../ui/UiNotice.vue'
+import { DEFAULT_JITTER, sketchArrow, sketchCurvedArrow } from '../../ui/sketch/sketchPath'
 import { useNovoProjeto } from './useNovoProjeto'
 
 interface GuideStepItem {
@@ -17,6 +18,17 @@ interface GuideStepItem {
 const { t } = useI18n()
 const wizard = useNovoProjeto()
 const { busy, error, linkedRepo, originKind } = storeToRefs(wizard)
+
+const RIGHT_ARROW_PATH = sketchArrow(2, 10, 26, 10, 7, DEFAULT_JITTER)
+const DOWN_ARROW_PATH = sketchArrow(10, 2, 10, 22, 9, DEFAULT_JITTER)
+const ROW_RETURN_ARROW_PATH = sketchCurvedArrow(
+  { x: 52, y: 2 },
+  { x: 46, y: 18 },
+  { x: 8, y: 24 },
+  13,
+  DEFAULT_JITTER,
+  7,
+)
 
 const guideSteps = computed<GuideStepItem[]>(() => [
   {
@@ -57,6 +69,15 @@ const guideSteps = computed<GuideStepItem[]>(() => [
     iconPath: 'M5 3.5v9l7-4.5-7-4.5Z',
   },
 ])
+
+const guideRows = computed(() => {
+  const steps = guideSteps.value
+  return [
+    [steps[0], steps[1]],
+    [steps[2], steps[3]],
+    [steps[4], steps[5]],
+  ]
+})
 </script>
 
 <template>
@@ -69,58 +90,143 @@ const guideSteps = computed<GuideStepItem[]>(() => [
       {{ t('projects.wizard.guideIntro') }}
     </p>
 
-    <ol class="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="wizard-getting-started-guide">
-      <li
-        v-for="item in guideSteps"
-        :key="item.number"
-        class="flex flex-col gap-2 rounded-lg border p-3.5 transition-colors"
-        :class="
-          item.current
-            ? 'border-accent/40 bg-accent-soft/25'
-            : 'border-line bg-surface-2/70'
-        "
-      >
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex min-w-0 items-center gap-2">
-            <span
-              class="grid size-6 shrink-0 place-items-center rounded-md text-tiny font-semibold"
-              :class="
-                item.current
-                  ? 'bg-accent text-white'
-                  : 'border border-line bg-surface text-ink'
-              "
-            >
-              {{ item.number }}
-            </span>
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              class="size-4 shrink-0"
-              :class="item.current ? 'text-accent' : 'text-muted'"
-            >
-              <path :d="item.iconPath" />
-            </svg>
-            <span class="truncate text-caption font-semibold text-ink">{{ item.title }}</span>
+    <div class="flex flex-col gap-1.5" data-testid="wizard-getting-started-guide">
+      <template v-for="(row, rowIdx) in guideRows" :key="rowIdx">
+        <div class="grid grid-cols-1 items-stretch gap-1.5 sm:grid-cols-[1fr_auto_1fr] sm:gap-2">
+          <!-- Left card -->
+          <div
+            class="flex flex-col gap-2 rounded-lg border p-3.5 transition-colors"
+            :class="
+              row[0].current
+                ? 'border-accent/25 bg-accent-soft/15'
+                : 'border-line/80 bg-surface-2/45'
+            "
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex min-w-0 items-center gap-2">
+                <span
+                  class="grid size-6 shrink-0 place-items-center rounded-md text-tiny font-semibold"
+                  :class="
+                    row[0].current
+                      ? 'border border-accent/25 bg-accent/12 text-accent'
+                      : 'border border-line/80 bg-surface text-muted'
+                  "
+                >
+                  {{ row[0].number }}
+                </span>
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  class="size-4 shrink-0"
+                  :class="row[0].current ? 'text-accent/80' : 'text-muted/80'"
+                >
+                  <path :d="row[0].iconPath" />
+                </svg>
+                <span class="truncate text-caption font-semibold text-ink">{{ row[0].title }}</span>
+              </div>
+
+              <span
+                v-if="row[0].current"
+                class="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-tiny font-medium text-accent/90"
+              >
+                {{ t('projects.wizard.guideStep1Badge') }}
+              </span>
+            </div>
+
+            <p class="text-tiny leading-relaxed text-muted">
+              {{ row[0].description }}
+            </p>
           </div>
 
-          <span
-            v-if="item.current"
-            class="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-tiny font-medium text-accent"
+          <!-- Arrow between left and right card -->
+          <div class="flex items-center justify-center text-graphite/65">
+            <svg
+              viewBox="0 0 28 20"
+              width="28"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              aria-hidden="true"
+              class="hidden sm:block"
+            >
+              <path :d="RIGHT_ARROW_PATH" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <svg
+              viewBox="0 0 20 24"
+              width="20"
+              height="24"
+              fill="none"
+              stroke="currentColor"
+              aria-hidden="true"
+              class="block sm:hidden"
+            >
+              <path :d="DOWN_ARROW_PATH" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+
+          <!-- Right card -->
+          <div
+            class="flex flex-col gap-2 rounded-lg border border-line/80 bg-surface-2/45 p-3.5 transition-colors"
           >
-            {{ t('projects.wizard.guideStep1Badge') }}
-          </span>
+            <div class="flex min-w-0 items-center gap-2">
+              <span
+                class="grid size-6 shrink-0 place-items-center rounded-md border border-line/80 bg-surface text-tiny font-semibold text-muted"
+              >
+                {{ row[1].number }}
+              </span>
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                class="size-4 shrink-0 text-muted/80"
+              >
+                <path :d="row[1].iconPath" />
+              </svg>
+              <span class="truncate text-caption font-semibold text-ink">{{ row[1].title }}</span>
+            </div>
+
+            <p class="text-tiny leading-relaxed text-muted">
+              {{ row[1].description }}
+            </p>
+          </div>
         </div>
 
-        <p class="text-tiny leading-relaxed text-muted">
-          {{ item.description }}
-        </p>
-      </li>
-    </ol>
+        <!-- Arrow between rows (2 -> 3, 4 -> 5) -->
+        <div v-if="rowIdx < guideRows.length - 1" class="flex justify-center text-graphite/65">
+          <svg
+            viewBox="0 0 60 28"
+            width="60"
+            height="28"
+            fill="none"
+            stroke="currentColor"
+            aria-hidden="true"
+            class="hidden sm:block"
+          >
+            <path :d="ROW_RETURN_ARROW_PATH" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <svg
+            viewBox="0 0 20 24"
+            width="20"
+            height="24"
+            fill="none"
+            stroke="currentColor"
+            aria-hidden="true"
+            class="block sm:hidden"
+          >
+            <path :d="DOWN_ARROW_PATH" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+      </template>
+    </div>
 
     <div v-if="error?.field === 'general'" data-testid="create-error">
       <UiNotice :text="error.message" @close="error = null" />
