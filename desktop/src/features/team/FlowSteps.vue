@@ -32,13 +32,17 @@ function stepTitle(name: string, index: number): string {
 </script>
 
 <template>
-  <div class="flex min-w-0 items-center">
-    <ol class="flex min-w-0 items-center gap-1 max-md:gap-0.5">
-      <li v-for="(name, index) in flow.names" :key="name" class="min-w-0">
+  <div class="flex min-w-0 max-w-full items-center overflow-hidden">
+    <ol class="flex min-w-0 max-w-full items-center gap-1 max-md:gap-0.5">
+      <li
+        v-for="(name, index) in flow.names"
+        :key="name"
+        :class="stateOf(index) === 'atual' ? 'min-w-0 max-w-full' : 'shrink-0'"
+      >
         <button
           type="button"
-          class="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-0.5 text-label"
-          :class="[STEP_CLASSES[stateOf(index)], stateOf(index) === 'atual' ? 'pr-2.5 max-lg:pr-0.5' : '']"
+          class="flex h-7 max-w-full items-center gap-1.5 rounded-full px-1 text-label transition-colors"
+          :class="[STEP_CLASSES[stateOf(index)], stateOf(index) === 'atual' ? 'min-w-0 pr-3 max-lg:pr-1' : '']"
           :title="stepTitle(name, index)"
           :aria-current="stateOf(index) === 'atual' ? 'step' : undefined"
           :disabled="stateOf(index) !== 'feita'"
@@ -48,7 +52,7 @@ function stepTitle(name: string, index: number): string {
             class="grid size-5.5 shrink-0 place-items-center rounded-full text-small font-bold"
             :class="DOT_CLASSES[stateOf(index)]"
           >{{ stateOf(index) === 'feita' ? '✓' : index + 1 }}</span>
-          <span v-if="stateOf(index) === 'atual'" class="truncate pr-1 max-lg:hidden">{{ name }}</span>
+          <span v-if="stateOf(index) === 'atual'" class="max-w-36 truncate pr-0.5 max-lg:hidden">{{ name }}</span>
         </button>
       </li>
     </ol>
