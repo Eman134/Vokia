@@ -1169,7 +1169,8 @@
     "steps": {
       "newProject": "New project",
       "buildTeam": "Build the team",
-      "firstRequest": "First request"
+      "firstRequest": "First request",
+      "gettingStarted": "Getting started"
     },
     "wizard": {
       "previewHeading": "Preview in Projects",
@@ -1182,6 +1183,22 @@
       "cliNote": "Claude Code and Codex logged in",
       "teamFooterHint": "you can change the team anytime",
       "continueToRequest": "Continue to request",
+      "continueToGuide": "Continue",
+      "finish": "Finish",
+      "guideIntro": "All set! Follow this quick Vokia walkthrough to get started:",
+      "guideStep1Badge": "Done here",
+      "guideStep1Title": "Create your project",
+      "guideStep1Desc": "Link a local folder or GitHub repository with tailored permissions.",
+      "guideStep2Title": "Customize and create agents",
+      "guideStep2Desc": "Configure providers, tier models, and each agent's personality.",
+      "guideStep3Title": "Create roles",
+      "guideStep3Desc": "Define clear instructions and responsibilities for every role.",
+      "guideStep4Title": "Create agent teams",
+      "guideStep4Desc": "Organize who collaborates, who leads, and how the team works in channels.",
+      "guideStep5Title": "Create your first task",
+      "guideStep5Desc": "Ask an agent directly in chat or create a card on the Tasks page.",
+      "guideStep6Title": "Run and track",
+      "guideStep6Desc": "Start execution and follow plans, stages, and deliverables in real time.",
       "mapPreviewHeading": "Map preview",
       "mapPreviewNote": "3 agents · leader distributes",
       "sharedHeading": "Shared agents",

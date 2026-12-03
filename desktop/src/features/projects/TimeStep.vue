@@ -92,7 +92,7 @@ const activeHint = computed(
         {{ t('common.back') }}
       </UiButton>
       <UiButton variant="primary" size="lg" data-testid="step-continue" @press="wizard.next">
-        {{ t('projects.wizard.continueToRequest') }}
+        {{ t('projects.wizard.continueToGuide') }}
       </UiButton>
     </div>
   </div>

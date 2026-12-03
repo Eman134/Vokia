@@ -37,7 +37,7 @@ export const SAVE_LABEL = 'Salvar'
 export const EMPTY_PATH_TEXT = 'Sem pasta definida'
 
 export function getStepTitles(): readonly string[] {
-  return [t('projects.steps.newProject'), t('projects.steps.buildTeam'), t('projects.steps.firstRequest')]
+  return [t('projects.steps.newProject'), t('projects.steps.buildTeam'), t('projects.steps.gettingStarted')]
 }
 export const STEP_TITLES = ['Novo projeto', 'Montar o time', 'Primeiro pedido'] as const
 export const PREVIEW_HEADING = 'Prévia em Projetos'

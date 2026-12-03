@@ -1169,7 +1169,8 @@
     "steps": {
       "newProject": "Novo projeto",
       "buildTeam": "Montar o time",
-      "firstRequest": "Primeiro pedido"
+      "firstRequest": "Primeiro pedido",
+      "gettingStarted": "Primeiros passos"
     },
     "wizard": {
       "previewHeading": "Prévia em Projetos",
@@ -1182,6 +1183,22 @@
       "cliNote": "Claude Code e Codex logados",
       "teamFooterHint": "dá para mudar o time a qualquer momento",
       "continueToRequest": "Continuar para o pedido",
+      "continueToGuide": "Continuar",
+      "finish": "Finalizar",
+      "guideIntro": "Tudo pronto! Veja o passo a passo do Vokia para começar:",
+      "guideStep1Badge": "Feito aqui",
+      "guideStep1Title": "Crie seu projeto",
+      "guideStep1Desc": "Conecte uma pasta local ou repositório GitHub com as permissões ideais.",
+      "guideStep2Title": "Customize e crie agentes",
+      "guideStep2Desc": "Ajuste provedores, modelos por nível e a personalidade de cada agente.",
+      "guideStep3Title": "Crie papéis",
+      "guideStep3Desc": "Defina instruções e responsabilidades claras para cada função do elenco.",
+      "guideStep4Title": "Crie times para os agentes",
+      "guideStep4Desc": "Organize quem colabora, quem lidera e como o time interage nos canais.",
+      "guideStep5Title": "Crie a primeira task",
+      "guideStep5Desc": "Peça diretamente para um agente no chat ou crie o card na página de Tarefas.",
+      "guideStep6Title": "Execute e acompanhe",
+      "guideStep6Desc": "Inicie a execução e acompanhe planos, etapas e entregas em tempo real.",
       "mapPreviewHeading": "Prévia do mapa",
       "mapPreviewNote": "3 agentes · líder distribui",
       "sharedHeading": "Agentes compartilhados",
