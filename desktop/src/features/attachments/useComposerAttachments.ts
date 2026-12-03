@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { t } from '../../i18n'
 import {
   discardAttachment,
+  PASTED_IMAGE_NAME,
   pickAttachmentFiles,
   saveAttachmentBytes,
   saveAttachmentFiles,
@@ -12,6 +13,37 @@ import { NO_PROJECT_NOTICE } from '../team/projectResolution'
 import { useProjects } from '../projects/useProjects'
 
 export const ATTACHMENTS_PER_MESSAGE = 10
+
+export function deduplicateFileName(name: string, existingNames: Iterable<string>): string {
+  const taken = new Set(existingNames)
+  if (!taken.has(name)) {
+    return name
+  }
+  const lastDot = name.lastIndexOf('.')
+  const hasExtension = lastDot > 0 && lastDot < name.length - 1
+  const stem = hasExtension ? name.slice(0, lastDot) : name
+  const ext = hasExtension ? name.slice(lastDot) : ''
+  let suffix = 2
+  while (taken.has(`${stem}-${suffix}${ext}`)) {
+    suffix += 1
+  }
+  return `${stem}-${suffix}${ext}`
+}
+
+export function insertAttachmentMarkers(
+  text: string,
+  start: number,
+  end: number,
+  saved: readonly Pick<Attachment, 'name'>[],
+): { text: string; caret: number } {
+  const marker = saved.map((attachment) => `[${attachment.name}]`).join(' ')
+  const safeStart = Math.max(0, Math.min(start, text.length))
+  const safeEnd = Math.max(safeStart, Math.min(end, text.length))
+  return {
+    text: `${text.slice(0, safeStart)}${marker}${text.slice(safeEnd)}`,
+    caret: safeStart + marker.length,
+  }
+}
 
 export interface AttachmentBatch {
   ids: string[]
@@ -55,13 +87,13 @@ export function useComposerAttachments() {
     attachments.value = [...attachments.value, ...saved]
   }
 
-  async function guard(incoming: number, save: (project: number, sink: Attachment[]) => Promise<void>): Promise<void> {
+  async function guard(incoming: number, save: (project: number, sink: Attachment[]) => Promise<void>): Promise<Attachment[]> {
     if (incoming === 0 || saving.value) {
-      return
+      return []
     }
     const project = targetProject(incoming)
     if (project === null) {
-      return
+      return []
     }
     saving.value = true
     const saved: Attachment[] = []
@@ -73,6 +105,7 @@ export function useComposerAttachments() {
       append(project, saved)
       saving.value = false
     }
+    return saved
   }
 
   async function addPaths(paths: string[]): Promise<void> {
@@ -89,10 +122,15 @@ export function useComposerAttachments() {
     }
   }
 
-  async function addFiles(files: File[]): Promise<void> {
-    await guard(files.length, async (project, sink) => {
+  async function addFiles(files: File[]): Promise<Attachment[]> {
+    return guard(files.length, async (project, sink) => {
+      const existingNames = new Set(attachments.value.map((attachment) => attachment.name))
       for (const file of files) {
-        sink.push(await saveAttachmentBytes(project, file))
+        const baseName = file.name === '' ? PASTED_IMAGE_NAME : file.name
+        const uniqueName = deduplicateFileName(baseName, existingNames)
+        existingNames.add(uniqueName)
+        const targetFile = uniqueName === file.name ? file : new File([file], uniqueName, { type: file.type })
+        sink.push(await saveAttachmentBytes(project, targetFile))
       }
     })
   }

@@ -10,7 +10,7 @@ const DISCARD_ATTACHMENT_COMMAND = 'discard_attachment'
 const READ_ATTACHMENT_PREVIEW_COMMAND = 'read_attachment_preview'
 const PROJECT_HEADER = 'x-vokia-project'
 const NAME_HEADER = 'x-vokia-name'
-const PASTED_IMAGE_NAME = 'imagem-colada.png'
+export const PASTED_IMAGE_NAME = 'imagem-colada.png'
 const DROP_EVENT_TYPE = 'drop'
 // Igual a ATTACHMENT_MAX_BYTES do Rust: recusar antes de ler evita carregar na memória um arquivo que o backend rejeitaria.
 export const ATTACHMENT_MAX_BYTES = 20_971_520
