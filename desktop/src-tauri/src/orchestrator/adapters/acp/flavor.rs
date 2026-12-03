@@ -137,6 +137,9 @@ impl AcpFlavor for OpenCodeFlavor {
 
         let mut cfg = serde_json::Map::new();
         cfg.insert("tools".to_string(), Json::Object(tools_map));
+        if let Some(instructions) = load_opencode_global_instructions() {
+            cfg.insert("instructions".to_string(), instructions);
+        }
 
         if let Some(endpoint) = relay {
             let mut mcp_map = serde_json::Map::new();
@@ -207,6 +210,47 @@ impl AcpFlavor for OpenCodeFlavor {
     fn checks_background_via_session_list(&self) -> bool {
         true
     }
+}
+
+fn non_empty_env_path(key: &str) -> Option<PathBuf> {
+    let value = std::env::var_os(key)?;
+    let trimmed = value.to_string_lossy();
+    let trimmed = trimmed.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(PathBuf::from(trimmed))
+}
+
+fn load_opencode_global_instructions() -> Option<Json> {
+    let explicit_config = non_empty_env_path("OPENCODE_CONFIG");
+    let xdg_config_home = non_empty_env_path("XDG_CONFIG_HOME");
+    let home_dir = non_empty_env_path("HOME").or_else(|| non_empty_env_path("USERPROFILE"));
+    load_opencode_global_instructions_from(
+        explicit_config.as_deref(),
+        xdg_config_home.as_deref(),
+        home_dir.as_deref(),
+    )
+}
+
+pub(in crate::orchestrator) fn load_opencode_global_instructions_from(
+    explicit_config: Option<&Path>,
+    xdg_config_home: Option<&Path>,
+    home_dir: Option<&Path>,
+) -> Option<Json> {
+    let config_path = explicit_config.map(Path::to_path_buf).or_else(|| {
+        xdg_config_home
+            .map(Path::to_path_buf)
+            .or_else(|| home_dir.map(|home| home.join(".config")))
+            .map(|dir| dir.join("opencode").join("opencode.json"))
+    })?;
+    let raw = std::fs::read_to_string(config_path).ok()?;
+    let parsed: Json = serde_json::from_str(&raw).ok()?;
+    let instructions = parsed.as_object()?.get("instructions")?;
+    if instructions.is_null() {
+        return None;
+    }
+    Some(instructions.clone())
 }
 
 pub struct GeminiFlavor {
@@ -362,4 +406,64 @@ pub fn build_acp_mcp_servers(relay: Option<&RelayEndpoint>) -> Vec<Json> {
         }));
     }
     servers
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn load_opencode_global_instructions_respeita_precedencia_e_ignora_invalidos() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("vokia-opencode-{nanos}"));
+        let home = root.join("home");
+        let xdg = root.join("xdg");
+        let explicit = root.join("explicit.json");
+        std::fs::create_dir_all(home.join(".config/opencode")).unwrap();
+        std::fs::create_dir_all(xdg.join("opencode")).unwrap();
+
+        std::fs::write(
+            home.join(".config/opencode/opencode.json"),
+            r#"{"instructions": ["home.md"]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            xdg.join("opencode/opencode.json"),
+            r#"{"instructions": ["xdg.md"]}"#,
+        )
+        .unwrap();
+        std::fs::write(&explicit, r#"{"instructions": ["explicit.md"]}"#).unwrap();
+
+        assert_eq!(
+            load_opencode_global_instructions_from(Some(&explicit), Some(&xdg), Some(&home)),
+            Some(json!(["explicit.md"]))
+        );
+        assert_eq!(
+            load_opencode_global_instructions_from(None, Some(&xdg), Some(&home)),
+            Some(json!(["xdg.md"]))
+        );
+        assert_eq!(
+            load_opencode_global_instructions_from(None, None, Some(&home)),
+            Some(json!(["home.md"]))
+        );
+
+        let null_cfg = root.join("null.json");
+        std::fs::write(&null_cfg, r#"{"instructions": null}"#).unwrap();
+        assert_eq!(
+            load_opencode_global_instructions_from(Some(&null_cfg), None, None),
+            None
+        );
+
+        let invalid_cfg = root.join("invalid.json");
+        std::fs::write(&invalid_cfg, "{broken").unwrap();
+        assert_eq!(
+            load_opencode_global_instructions_from(Some(&invalid_cfg), None, None),
+            None
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
