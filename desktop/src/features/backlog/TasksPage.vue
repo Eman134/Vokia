@@ -15,6 +15,7 @@ import { useRoster } from '../team/useRoster'
 import TaskCard from './TaskCard.vue'
 import BatchTriageBar from './BatchTriageBar.vue'
 import SprintManagerModal from './SprintManagerModal.vue'
+import ArchivedItemsModal from './ArchivedItemsModal.vue'
 import {
   DEFAULT_INTERACTION_FILTER,
   DEFAULT_TIME_FILTER,
@@ -163,6 +164,7 @@ const UNASSIGNED_FILTER_VALUE = '__unassigned__'
 const dismissedError = ref(false)
 const filtersOpen = ref(false)
 const sprintManagerOpen = ref(false)
+const archivedModalOpen = ref(false)
 const openSortColumn = ref<BacklogColumn | null>(null)
 
 function onSortMenuPointerDown(e: PointerEvent): void {
@@ -298,6 +300,7 @@ watch(
   (projectId) => {
     clearFilters()
     sprintManagerOpen.value = false
+    archivedModalOpen.value = false
     doneCollapsed.value = projectId !== undefined ? readDoneCollapsed(projectId) : false
     doneOlderOpen.value = false
     doneShowAll.value = false
@@ -681,6 +684,15 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
     <UiPageHeader :title="TASKS_TITLE">
       <template #actions>
         <div class="flex items-center gap-2">
+          <button
+            type="button"
+            :disabled="!projectsStore.selected"
+            class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-caption font-medium text-ink hover:bg-hover disabled:cursor-not-allowed disabled:opacity-45"
+            data-testid="open-archived-items"
+            @click="archivedModalOpen = true"
+          >
+            {{ t('backlog.page.archivedButton') }}
+          </button>
           <button
             type="button"
             :disabled="!projectsStore.selected"
@@ -1090,5 +1102,6 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
       </div>
     </Teleport>
     <SprintManagerModal :open="sprintManagerOpen" @close="sprintManagerOpen = false" />
+    <ArchivedItemsModal :open="archivedModalOpen" @close="archivedModalOpen = false" />
   </section>
 </template>

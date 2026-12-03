@@ -1148,11 +1148,20 @@
       "filterTimeAria": "Filter by time",
       "filterInteractionsAria": "Filter by interactions",
       "clearFilters": "Clear filters",
+      "archivedButton": "Archived",
       "clear": "Clear",
       "countOf": "{visible} of {total}",
       "columnsAria": "Backlog columns",
       "sortColumnTitle": "Sort {column}: {sort}",
       "sortColumnAria": "Sort {column}"
+    },
+    "archived": {
+      "title": "Archived cards",
+      "searchPlaceholder": "Search archived cards…",
+      "empty": "No archived cards in this project.",
+      "emptyFiltered": "No archived cards match this filter.",
+      "restore": "Restore",
+      "restoring": "Restoring…"
     }
   },
   "projects": {

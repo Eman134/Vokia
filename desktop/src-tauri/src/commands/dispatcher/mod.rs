@@ -124,6 +124,7 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("backlog", "set_backlog_responsible", "Define ou troca o agente responsável por um item do backlog.", "Para definir ou trocar o responsável de um card (projectId, itemId, agent); o agente precisa existir no elenco. Trocar um responsável já definido cabe ao Ember ou ao responsável atual; indicar o próprio responsável não faz nada.", empty_object_schema),
     exposed("backlog", "archive_backlog_item", "Arquiva um item do backlog.", "Para arquivar um card que saiu de uso sem apagá-lo.", empty_object_schema),
     exposed("backlog", "restore_backlog_item", "Restaura um item arquivado do backlog.", "Para trazer de volta um card arquivado.", empty_object_schema),
+    exposed("backlog", "list_archived_backlog_items", "Lista os itens arquivados de um projeto.", "Para consultar os cards arquivados de um projeto; parâmetro projectId.", schema_project_id),
     exposed("backlog", "delete_backlog_item", "Exclui um item do backlog.", "Para excluir um card definitivamente; ação destrutiva.", empty_object_schema),
     exposed("backlog", "list_sprints", "Lista as sprints/milestones de um projeto com totalItems e doneItems.", "Para consultar as sprints planejadas, ativa e encerradas de um projeto; parâmetro projectId.", schema_project_id),
     exposed("backlog", "create_sprint", "Cria uma sprint/milestone no projeto. Parâmetros: projectId, name (1..120), goal (opcional), startsAt/endsAt (epoch ms opcionais), status (planejada|ativa|encerrada, padrão planejada).", "Para criar uma sprint ou milestone no projeto; apenas uma sprint pode ficar ativa por projeto.", schema_create_sprint),
@@ -463,6 +464,10 @@ async fn run(
             parse_args(arguments)?,
         )),
         "restore_backlog_item" => json_result(backlog::restore_backlog_item_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "list_archived_backlog_items" => json_result(backlog::list_archived_backlog_items_exec(
             app,
             parse_args(arguments)?,
         )),

@@ -13,6 +13,8 @@ const RETURN_TASK_COMMAND = 'return_task'
 const STOP_TASK_RUN_COMMAND = 'stop_task_run'
 const SAVE_ITEM_PLAN_COMMAND = 'save_item_plan'
 const ARCHIVE_BACKLOG_ITEM_COMMAND = 'archive_backlog_item'
+const RESTORE_BACKLOG_ITEM_COMMAND = 'restore_backlog_item'
+const LIST_ARCHIVED_BACKLOG_ITEMS_COMMAND = 'list_archived_backlog_items'
 const DELETE_BACKLOG_ITEM_COMMAND = 'delete_backlog_item'
 const LIST_SPRINTS_COMMAND = 'list_sprints'
 const CREATE_SPRINT_COMMAND = 'create_sprint'
@@ -107,6 +109,14 @@ export function saveItemPlan(projectId: number, itemId: string, plan: ItemPlanIn
 
 export function archiveBacklogItem(projectId: number, itemId: string): Promise<void> {
   return invoke<void>(ARCHIVE_BACKLOG_ITEM_COMMAND, { projectId, itemId })
+}
+
+export function restoreBacklogItem(projectId: number, itemId: string): Promise<void> {
+  return invoke<void>(RESTORE_BACKLOG_ITEM_COMMAND, { projectId, itemId })
+}
+
+export function listArchivedBacklogItems(projectId: number): Promise<BacklogItem[]> {
+  return invoke<BacklogItem[]>(LIST_ARCHIVED_BACKLOG_ITEMS_COMMAND, { projectId })
 }
 
 export function deleteBacklogItem(projectId: number, itemId: string, cascade = false): Promise<void> {

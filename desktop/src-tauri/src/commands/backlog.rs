@@ -374,6 +374,16 @@ pub(crate) fn restore_backlog_item_exec(
     Ok(())
 }
 
+pub(crate) fn list_archived_backlog_items_exec(
+    app: &AppHandle,
+    args: ProjectIdArgs,
+) -> Result<Vec<BacklogItem>, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    db.list_archived_items(args.project_id)
+        .map_err(|error| error.to_string())
+}
+
 pub(crate) fn delete_backlog_item_exec(
     app: &AppHandle,
     args: BacklogItemArgs,
@@ -627,6 +637,14 @@ pub fn restore_backlog_item(
             item_id,
         },
     )
+}
+
+#[tauri::command]
+pub fn list_archived_backlog_items(
+    app: AppHandle,
+    project_id: i64,
+) -> Result<Vec<BacklogItem>, String> {
+    list_archived_backlog_items_exec(&app, ProjectIdArgs { project_id })
 }
 
 #[tauri::command]

@@ -900,6 +900,17 @@ impl Db {
         Err(DbError::BacklogItemNotArchived)
     }
 
+    pub fn list_archived_items(&self, project_id: i64) -> Result<Vec<BacklogItem>, DbError> {
+        let conn = self.conn()?;
+        ensure_project(&conn, project_id)?;
+        let mut statement = conn.prepare(&format!(
+            "SELECT {ITEM_COLUMNS} FROM backlog_items WHERE project_id = ?1 AND archived_at IS NOT NULL ORDER BY archived_at DESC, position ASC"
+        ))?;
+        let rows = statement.query_map([project_id], read_item)?;
+        rows.collect::<rusqlite::Result<Vec<BacklogItem>>>()
+            .map_err(Into::into)
+    }
+
     pub fn delete_backlog_item(&self, project_id: i64, item_id: &str) -> Result<(), DbError> {
         self.delete_backlog_item_with_cascade(project_id, item_id, false)
     }

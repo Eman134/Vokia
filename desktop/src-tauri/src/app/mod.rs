@@ -76,6 +76,7 @@ pub(crate) fn run() {
             commands::backlog::set_backlog_responsible,
             commands::backlog::archive_backlog_item,
             commands::backlog::restore_backlog_item,
+            commands::backlog::list_archived_backlog_items,
             commands::backlog::delete_backlog_item,
             // sprints
             commands::sprints::list_sprints,
