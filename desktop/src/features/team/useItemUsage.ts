@@ -1,6 +1,14 @@
 import { computed, onScopeDispose, ref, watch, type ComputedRef } from 'vue'
 import { useProjects } from '../projects/useProjects'
-import { activeThinkingMsForItem, EMPTY_ITEM_USAGE, itemUsageIn, type ItemUsage } from './itemUsage'
+import {
+  activeThinkingMsForItem,
+  EMPTY_ITEM_USAGE,
+  EMPTY_ITEM_USAGE_BREAKDOWN,
+  itemUsageBreakdownIn,
+  itemUsageIn,
+  type ItemUsage,
+  type ItemUsageBreakdown,
+} from './itemUsage'
 import { useFeed } from './useFeed'
 
 const CLOCK_TICK_MS = 1_000
@@ -64,5 +72,54 @@ export function useItemUsage(itemId: () => string | undefined): ComputedRef<Item
       now: nowTick.value,
     })
     return activeMs > 0 ? { ...base, workMs: base.workMs + activeMs } : base
+  })
+}
+
+export function useItemUsageBreakdown(itemId: () => string | undefined): ComputedRef<ItemUsageBreakdown> {
+  const feed = useFeed()
+  const projects = useProjects()
+  const token = Symbol()
+
+  const isThinkingOnItem = computed(() => {
+    const id = itemId()
+    const projectId = projects.selected?.id
+    if (id === undefined || projectId === undefined) return false
+    return Object.entries(feed.states).some(
+      ([agent, state]) =>
+        (state === 'thinking' || state === 'sending') &&
+        (feed.stateItem[agent] === id || (feed.stateItem[agent]?.startsWith(`${id}.`) ?? false)) &&
+        feed.lastProject[agent] === projectId,
+    )
+  })
+
+  watch(
+    isThinkingOnItem,
+    (active) => {
+      if (active) retainClock(token)
+      else releaseClock(token)
+    },
+    { immediate: true },
+  )
+
+  onScopeDispose(() => releaseClock(token))
+
+  return computed(() => {
+    const id = itemId()
+    if (id === undefined) return EMPTY_ITEM_USAGE_BREAKDOWN
+    return itemUsageBreakdownIn(
+      feed.feed,
+      id,
+      isThinkingOnItem.value
+        ? {
+            itemId: id,
+            projectId: projects.selected?.id,
+            states: feed.states,
+            stateSince: feed.stateSince,
+            stateItem: feed.stateItem,
+            lastProject: feed.lastProject,
+            now: nowTick.value,
+          }
+        : undefined,
+    )
   })
 }

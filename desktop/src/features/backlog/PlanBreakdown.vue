@@ -5,6 +5,7 @@ import UiBadge from '../../ui/UiBadge.vue'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import MarkdownText from '../team/MarkdownText.vue'
 import { useRoster } from '../team/useRoster'
+import { formatItemUsage, type ItemUsage } from '../team/itemUsage'
 import { showsStepStatus, toggleStep } from './breakdownAccordion'
 import { FLOW_STATE_LABEL, MICRO_STATUS_BADGE } from './backlogLabels'
 import { MICRO_EXPLANATION, MICRO_SUMMARY } from './backlogTypes'
@@ -14,6 +15,7 @@ import type { PlanBreakdown } from './planBreakdown'
 const props = defineProps<{
   breakdown: PlanBreakdown
   leader: string
+  stageUsage?: Readonly<Record<string, ItemUsage>>
 }>()
 
 const emit = defineEmits<{
@@ -99,6 +101,13 @@ function onRowKeydown(event: KeyboardEvent): void {
           <span :class="BADGES_WRAP_CLASSES">
             <AgentPortrait v-if="step.who" :who="step.who" :size="MICRO_PORTRAIT_SIZE" />
             <span v-if="step.who" class="text-tiny text-muted" data-testid="breakdown-who">{{ roster.nameOf(step.who) }}</span>
+            <span
+              v-if="stageUsage?.[step.id] && formatItemUsage(stageUsage[step.id]!)"
+              class="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-tiny text-muted tabular-nums"
+              data-testid="breakdown-usage"
+            >
+              {{ formatItemUsage(stageUsage[step.id]!) }}
+            </span>
             <span v-if="step.layer" class="text-tiny text-muted" data-testid="breakdown-layer">{{ step.layer }}</span>
             <span v-if="step.edge" class="text-tiny text-muted" data-testid="breakdown-edge">{{ step.edge }}</span>
             <UiBadge

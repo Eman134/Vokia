@@ -1091,6 +1091,7 @@
       "detailLastActivity": "Última atividade",
       "detailCost": "Custo",
       "detailTime": "Tempo",
+      "timeByAgent": "Tempo por agente",
       "responsibleLabel": "Responsável",
       "changeOwnerLabel": "Alterar responsável do card",
       "sprintLabel": "Sprint",

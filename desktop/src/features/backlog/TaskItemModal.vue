@@ -65,8 +65,9 @@ import { useRunItem } from './useRunItem'
 import { useTriage } from './useTriage'
 import { trapFocus } from './dialogFocus'
 import { useRoster } from '../team/useRoster'
-import { useItemUsage } from '../team/useItemUsage'
+import { useItemUsage, useItemUsageBreakdown } from '../team/useItemUsage'
 import { formatCostUsd, formatThinkingDuration } from '../team/messageUsageFormat'
+import AgentPortrait from '../team/AgentPortrait.vue'
 import { agentName, DEFAULT_RECIPIENT } from '../team/agents'
 import { useNavigation } from '../../shell/useNavigation'
 import { extractAttachments } from '../attachments/attachmentBlock'
@@ -149,6 +150,7 @@ const pendingQuestions = computed(() =>
   (item.value?.questions ?? []).filter((question) => !question.selected?.trim()),
 )
 const usage = useItemUsage(() => item.value?.id)
+const usageBreakdown = useItemUsageBreakdown(() => item.value?.id)
 const descriptionContent = computed(() => extractAttachments(item.value?.description ?? ''))
 
 // O motivo é obrigatório; o líder recebe a task de volta e o card sai de Done.
@@ -896,6 +898,7 @@ watch(
               v-model:expanded="expandedMicro"
               :breakdown="breakdown"
               :leader="leaderName"
+              :stage-usage="usageBreakdown.byStage"
               @open-stage="openStage"
             />
 
@@ -1000,6 +1003,35 @@ watch(
                   <dd class="wrap-break-word text-ink">{{ value }}</dd>
                 </template>
               </dl>
+              <div
+                v-if="usageBreakdown.byAgent.length > 0"
+                class="mt-1 flex flex-col gap-1.5 border-t border-line/60 pt-2"
+                data-testid="task-time-by-agent"
+              >
+                <span class="text-tiny font-semibold text-muted">{{ t('backlog.modal.timeByAgent') }}</span>
+                <ul class="flex flex-col gap-1">
+                  <li
+                    v-for="entry in usageBreakdown.byAgent"
+                    :key="entry.agent"
+                    class="flex items-center justify-between gap-2 text-caption"
+                  >
+                    <span class="flex min-w-0 items-center gap-1.5 text-ink">
+                      <AgentPortrait :who="entry.agent" :size="16" />
+                      <span class="truncate">{{ roster.nameOf(entry.agent) }}</span>
+                    </span>
+                    <span class="shrink-0 font-mono text-tiny text-muted tabular-nums">
+                      {{
+                        [
+                          entry.workMs > 0 ? formatThinkingDuration(entry.workMs) : null,
+                          entry.costUsd > 0 ? formatCostUsd(entry.costUsd) : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')
+                      }}
+                    </span>
+                  </li>
+                </ul>
+              </div>
             </section>
 
             <PlanSummaryCard
