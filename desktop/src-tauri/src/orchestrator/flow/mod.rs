@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 use std::time::{Duration, Instant};
@@ -9,18 +9,21 @@ use crate::agents::replica_of;
 use crate::attachments;
 use crate::agents::{Agent, AgentError, AgentProfile, AgentRegistry, Team};
 use crate::claude::{LimitName, ProjectAccess, TurnActivity, TurnUsage, UsageLimit};
-use crate::db::{DbError, DbState, OrchestrationSnapshot};
+use crate::db::{BacklogItem, Db, DbError, DbState, OrchestrationSnapshot};
 use crate::events::{AgentState, DecisionKind, Speaker, VokiaEvent};
 use crate::mcp::McpState;
 use crate::orchestration::counters::TaskCounters;
 use crate::orchestration::instances;
 use crate::orchestration::policy::{self, placed_participants, Passage, Verdict};
-use crate::orchestration::worktree_policy::{leader_limit, should_use};
+use crate::orchestration::worktree_policy::{
+    leader_limit, plan_has_parallel_stages, should_use, WorktreeContext,
+};
 use crate::projects::worktree;
 use crate::roles::RoleRegistry;
 use crate::session_key::SessionKey;
 use crate::state::{
-    ActiveDelegation, AppState, DeferredSettlement, PendingDecision, QueuedJob, RequestContext,
+    ActiveDelegation, AppState, DeferredSettlement, FlowQueue, PendingDecision, QueuedJob,
+    RequestContext,
     WaitingDelegation, WaitingReason, DEFAULT_DELEGATION_PING_SECS, MAX_DELEGATION_PING_SECS,
     MIN_DELEGATION_PING_SECS,
 };
@@ -435,6 +438,161 @@ pub(super) fn dispatch_flow(
     )
 }
 
+struct ResolvedWorktree {
+    target_item_id: String,
+    target_card: Option<BacklogItem>,
+    context: WorktreeContext,
+}
+
+fn resolve_root_card(
+    db: &Db,
+    project_id: i64,
+    item_id: &str,
+) -> Result<Option<(BacklogItem, BacklogItem)>, FlowError> {
+    let card = match db.read_card(project_id, item_id) {
+        Ok(card) => card,
+        Err(DbError::BacklogItemNotFound(_) | DbError::ProjectNotFound(_)) => return Ok(None),
+        Err(error) => return Err(FlowError::Orchestration(error)),
+    };
+    let mut root = card.clone();
+    let mut seen = HashSet::new();
+    seen.insert(root.id.clone());
+    while let Some(parent_id) = root.parent.as_deref() {
+        if !seen.insert(parent_id.to_string()) {
+            break;
+        }
+        match db.read_card(project_id, parent_id) {
+            Ok(parent) => root = parent,
+            Err(DbError::BacklogItemNotFound(_) | DbError::ProjectNotFound(_)) => break,
+            Err(error) => return Err(FlowError::Orchestration(error)),
+        }
+    }
+    Ok(Some((card, root)))
+}
+
+fn resolve_root_id(db: &Db, project_id: i64, item_id: &str) -> Result<String, FlowError> {
+    Ok(resolve_root_card(db, project_id, item_id)?
+        .map(|(_, root)| root.id)
+        .unwrap_or_else(|| item_id.to_string()))
+}
+
+fn project_has_other_active_root(
+    db: Option<&Db>,
+    flow: &FlowQueue,
+    project_id: i64,
+    current_root_id: &str,
+) -> Result<bool, FlowError> {
+    let mut active_items: Vec<&str> = Vec::new();
+    for (key, active_item) in &flow.running {
+        if key.project_id == project_id && !active_item.trim().is_empty() {
+            active_items.push(active_item.as_str());
+        }
+    }
+    for ((pid, active_item), count) in &flow.open_branches {
+        if *pid == project_id && *count > 0 && !active_item.trim().is_empty() {
+            active_items.push(active_item.as_str());
+        }
+    }
+    for ((pid, _, _), delegation) in &flow.active_delegations {
+        if *pid == project_id {
+            if let Some(active_item) = delegation.item_id.as_deref() {
+                if !active_item.trim().is_empty() {
+                    active_items.push(active_item);
+                }
+            }
+        }
+    }
+    for active_item in active_items {
+        let other_root = match db {
+            Some(db) => resolve_root_id(db, project_id, active_item)?,
+            None => active_item.to_string(),
+        };
+        if other_root != current_root_id {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn resolve_worktree_context(
+    db: Option<&Db>,
+    flow: &FlowQueue,
+    project_id: i64,
+    item_id: &str,
+    worktrees_root: &Path,
+    is_parallel: bool,
+    batch_id: Option<u64>,
+) -> Result<ResolvedWorktree, FlowError> {
+    let batch_parallel = batch_id
+        .and_then(|id| flow.batches.get(&id))
+        .is_some_and(|batch| batch.dispatched.len() > 1 || batch.pending > 1);
+    let cards = match db {
+        Some(db) => resolve_root_card(db, project_id, item_id)?,
+        None => None,
+    };
+    let Some((card, root)) = cards else {
+        let open_branches_parallel = flow
+            .open_branches
+            .get(&(project_id, item_id.to_string()))
+            .copied()
+            .unwrap_or(0)
+            > 1;
+        return Ok(ResolvedWorktree {
+            target_item_id: item_id.to_string(),
+            target_card: None,
+            context: WorktreeContext {
+                has_existing_worktree: worktree::worktree_path_for(worktrees_root, item_id)
+                    .is_dir(),
+                project_in_use: project_has_other_active_root(db, flow, project_id, item_id)?,
+                parallel_intent: is_parallel || batch_parallel || open_branches_parallel,
+            },
+        });
+    };
+    let deps = match db {
+        Some(db) => db
+            .plan_dependencies(project_id, &root.id)
+            .map_err(FlowError::Orchestration)?,
+        None => Vec::new(),
+    };
+    let plan_parallel = plan_has_parallel_stages(&deps);
+    let open_branches_parallel = flow
+        .open_branches
+        .get(&(project_id, root.id.clone()))
+        .copied()
+        .unwrap_or(0)
+        > 1
+        || flow
+            .open_branches
+            .get(&(project_id, card.id.clone()))
+            .copied()
+            .unwrap_or(0)
+            > 1;
+    // Etapa sequencial de plano reutiliza o card raiz para não duplicar worktree nem alternar pasta.
+    let target_card = if card.parent.is_some() && !plan_parallel && !is_parallel {
+        root.clone()
+    } else {
+        card.clone()
+    };
+    let target_item_id = target_card.id.clone();
+    let has_existing_worktree = target_card
+        .worktree_path
+        .as_deref()
+        .is_some_and(|path| !path.trim().is_empty())
+        || worktree::worktree_path_for(worktrees_root, &target_item_id).is_dir();
+    let project_in_use = project_has_other_active_root(db, flow, project_id, &root.id)?;
+    let parallel_intent =
+        is_parallel || batch_parallel || open_branches_parallel || plan_parallel;
+    Ok(ResolvedWorktree {
+        target_item_id,
+        target_card: Some(target_card),
+        context: WorktreeContext {
+            has_existing_worktree,
+            project_in_use,
+            parallel_intent,
+        },
+    })
+}
+
 // Card que ainda não tem worktree e cujo líder já usa o máximo dele: o pedido espera.
 struct WorktreeWait {
     leader: String,
@@ -451,6 +609,7 @@ fn policy_of(app: &AppHandle, snapshot: &OrchestrationSnapshot) -> String {
 
 fn worktree_wait(
     app: &AppHandle,
+    state: &AppState,
     project_id: i64,
     context: &RequestContext,
 ) -> Result<Option<WorktreeWait>, FlowError> {
@@ -460,34 +619,52 @@ fn worktree_wait(
     let Some(snapshot) = load_orchestration(app)? else {
         return Ok(None);
     };
-    if !should_use(&policy_of(app, &snapshot), &snapshot, Some(item_id)) {
+    let db_state = app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return Ok(None);
+    };
+    let root = worktree::project_worktrees_dir(
+        &app.path().app_data_dir().map_err(FlowError::ArchivePath)?,
+        project_id,
+    );
+    let resolved = {
+        let flow = state.flow.lock().map_err(|_| FlowError::QueuePoisoned)?;
+        resolve_worktree_context(
+            Some(db),
+            &flow,
+            project_id,
+            item_id,
+            &root,
+            context.parallel,
+            context.batch,
+        )?
+    };
+    let Some(target_card) = resolved.target_card else {
+        return Ok(None);
+    };
+    if !should_use(
+        &policy_of(app, &snapshot),
+        &resolved.context,
+        Some(&resolved.target_item_id),
+    ) {
         return Ok(None);
     }
     let project = load_project(app, project_id)?;
     if !Path::new(&project.path).ancestors().any(|p| p.join(".git").exists()) {
         return Ok(None);
     }
-    let db_state = app.state::<DbState>();
-    let Some(db) = db_state.db() else {
-        return Ok(None);
-    };
-    let card = match db.read_card(project_id, item_id) {
-        Ok(card) => card,
-        Err(DbError::BacklogItemNotFound(_)) => return Ok(None),
-        Err(error) => return Err(FlowError::Orchestration(error)),
-    };
-    if card.worktree_path.is_some() {
+    if target_card.worktree_path.is_some() {
         return Ok(None);
     }
-    let Some(max) = leader_limit(&snapshot, &card.who) else {
+    let Some(max) = leader_limit(&snapshot, &target_card.who) else {
         return Ok(None);
     };
     let in_use = db
-        .count_team_worktrees(&card.who)
+        .count_team_worktrees(&target_card.who)
         .map_err(FlowError::Orchestration)?;
     Ok((in_use >= max).then(|| WorktreeWait {
-        leader: card.who,
-        item_id: item_id.to_string(),
+        leader: target_card.who,
+        item_id: resolved.target_item_id,
         max,
     }))
 }
@@ -523,7 +700,7 @@ fn start_dispatch(
             });
         return Ok(());
     }
-    if let Some(wait) = worktree_wait(app, project_id, &parallel)? {
+    if let Some(wait) = worktree_wait(app, state, project_id, &parallel)? {
         if announce {
             if let Some(leader) = Agent::from_stored(&wait.leader) {
                 let text = format!(
@@ -1439,17 +1616,43 @@ async fn run_exchange(
 }
 
 // Pedido com card roda no worktree do card quando a política manda; sem card, na pasta do projeto.
+#[allow(clippy::too_many_arguments)]
 async fn working_dir(
     app: &AppHandle,
+    state: &AppState,
     project_id: i64,
     item_id: Option<&str>,
     snapshot: Option<&OrchestrationSnapshot>,
     project_dir: &Path,
+    is_parallel: bool,
+    batch_id: Option<u64>,
 ) -> Result<PathBuf, FlowError> {
     let (Some(snapshot), Some(item)) = (snapshot, item_id) else {
         return Ok(project_dir.to_path_buf());
     };
-    if !should_use(&policy_of(app, snapshot), snapshot, Some(item)) {
+    let root = worktree::project_worktrees_dir(
+        &app.path().app_data_dir().map_err(FlowError::ArchivePath)?,
+        project_id,
+    );
+    let db_state = app.state::<DbState>();
+    let db = db_state.db();
+    let resolved = {
+        let flow = state.flow.lock().map_err(|_| FlowError::QueuePoisoned)?;
+        resolve_worktree_context(
+            db,
+            &flow,
+            project_id,
+            item,
+            &root,
+            is_parallel,
+            batch_id,
+        )?
+    };
+    if !should_use(
+        &policy_of(app, snapshot),
+        &resolved.context,
+        Some(&resolved.target_item_id),
+    ) {
         return Ok(project_dir.to_path_buf());
     }
     if !worktree::can_branch(project_dir).await {
@@ -1461,11 +1664,14 @@ async fn working_dir(
         return Ok(project_dir.to_path_buf());
     }
     let project = load_project(app, project_id)?;
-    let root = worktree::project_worktrees_dir(
-        &app.path().app_data_dir().map_err(FlowError::ArchivePath)?,
-        project_id,
-    );
-    let worktree = match worktree::ensure(project_dir, &root, item, project.setup_command.as_deref()).await {
+    let worktree = match worktree::ensure(
+        project_dir,
+        &root,
+        &resolved.target_item_id,
+        project.setup_command.as_deref(),
+    )
+    .await
+    {
         Ok(worktree) => worktree,
         Err(error) => {
             if let Ok(db) = app.state::<DbState>().require() {
@@ -1478,6 +1684,21 @@ async fn working_dir(
             return Err(FlowError::Worktree(error));
         }
     };
+    if let Some(db) = db {
+        let path_str = worktree.path.to_string_lossy();
+        match db.set_item_worktree(
+            project_id,
+            &resolved.target_item_id,
+            Some(path_str.as_ref()),
+            Some(&worktree.branch),
+        ) {
+            Ok(()) => {
+                let _ = emit_backlog_changed(app, project_id);
+            }
+            Err(DbError::BacklogItemNotFound(_)) => {}
+            Err(error) => return Err(FlowError::Orchestration(error)),
+        }
+    }
     Ok(worktree.path)
 }
 
@@ -1531,10 +1752,13 @@ async fn run_parallel_item(
     let orchestration = load_orchestration(app)?;
     let working = working_dir(
         app,
+        state,
         key.project_id,
         item_id,
         orchestration.as_ref(),
         &project_dir,
+        true,
+        batch,
     )
     .await?;
     let (objective, variables) =
@@ -2072,10 +2296,13 @@ async fn exchange_turns(
     let orchestration = load_orchestration(app)?;
     let working = working_dir(
         app,
+        state,
         key.project_id,
         item_id,
         orchestration.as_ref(),
         &project_dir,
+        false,
+        None,
     )
     .await?;
     let mut definition = match interpret_task(

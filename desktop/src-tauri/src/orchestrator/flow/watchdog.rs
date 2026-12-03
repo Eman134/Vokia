@@ -260,17 +260,7 @@ async fn done_cleanup(
         &app.path().app_data_dir().map_err(FlowError::ArchivePath)?,
         project_id,
     );
-    let safe_dir_name: String = item_id
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
-                c
-            } else {
-                '-'
-            }
-        })
-        .collect();
-    let worktree_path = root.join(safe_dir_name);
+    let worktree_path = worktree::worktree_path_for(&root, item_id);
     app.state::<AppState>()
         .sessions
         .release_worktree(project_id, item_id, Some(&worktree_path))
@@ -286,6 +276,16 @@ async fn done_cleanup(
     if let Some(warning) = teardown_warning {
         if let Ok(db) = app.state::<DbState>().require() {
             let _ = db.add_card_activity(project_id, item_id, &warning);
+        }
+    }
+    if matches!(
+        outcome,
+        worktree::CleanupOutcome::Removed | worktree::CleanupOutcome::Absent
+    ) {
+        if let Some(db) = app.state::<DbState>().db() {
+            if db.set_item_worktree(project_id, item_id, None, None).is_ok() {
+                let _ = emit_backlog_changed(app, project_id);
+            }
         }
     }
     Ok(outcome)
