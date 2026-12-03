@@ -325,6 +325,10 @@ pub(crate) fn project_worktrees_dir(data_dir: &Path, project_id: i64) -> PathBuf
     data_dir.join(TEMP_DIR).join(WORKTREES_DIR).join(project_id.to_string())
 }
 
+pub(crate) fn worktree_path_for(worktrees_root: &Path, item_id: &str) -> PathBuf {
+    worktrees_root.join(safe_name(item_id))
+}
+
 pub async fn create(
     project_dir: &Path,
     worktrees_root: &Path,
