@@ -7,6 +7,7 @@ import type {
   ToolChange,
   ToolDetail,
   ToolStatus,
+  TurnActivity,
   VokiaTurnContinuation,
 } from './events'
 import { fileIconOf, type FileIconKind } from './fileIcon'
@@ -767,6 +768,34 @@ export function splitVokiaConfirmations(text: string): VokiaConfirmations {
     })
   }
   return rows.length === 0 ? { rows, rest: text } : { rows, rest: rest.join(LINE_BREAK).trim() }
+}
+
+export interface ActiveToolBadge {
+  icon: RowIconKind
+  label: string
+}
+
+export function activeToolSummary(
+  activity: TurnActivity | undefined,
+  titleOf: CardTitleOf,
+  nameOf: AgentNameOf,
+): ActiveToolBadge | null {
+  if (!activity) return null
+  const activeTool =
+    [...activity.tools].reverse().find((tool) => tool.status === 'running') ?? activity.tools.at(-1)
+  if (activeTool) {
+    const row = activityRows([activeTool], titleOf, nameOf)[0]
+    if (row) {
+      const detail = row.chip?.label ?? row.text
+      const label = detail ? `${row.verb} ${detail}` : row.verb
+      return { icon: row.icon, label }
+    }
+  }
+  const fallback = activity.currentStepLabel?.trim()
+  if (fallback) {
+    return { icon: 'thinking', label: fallback }
+  }
+  return null
 }
 
 export function activityRows(

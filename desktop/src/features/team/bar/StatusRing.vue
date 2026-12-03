@@ -4,7 +4,10 @@ import { useI18n } from 'vue-i18n'
 import AgentPortrait from '../AgentPortrait.vue'
 import { useFeed } from '../useFeed'
 import { useFlow } from '../useFlow'
+import { useRoster } from '../useRoster'
 import { useTeamStatus } from '../useTeamStatus'
+import { activeToolSummary, type RowIconKind } from '../activitySummary'
+import { ACTIVITY_ICON_PATHS } from '../activityIcons'
 import { flowLabel } from '../flowSteps'
 import { PAUSED_DOT_CLASS } from '../agentStateStyle'
 import type { Agent } from '../events'
@@ -28,6 +31,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const roster = useRoster()
 
 const RING_BOX = 32
 const RING_CENTER = RING_BOX / 2
@@ -94,13 +98,24 @@ const parallelTooltip = computed(() =>
     })
     .join('\n'),
 )
-const parallelSummary = computed(() => {
-  const stepSummaries: string[] = []
+function badgeForAgent(agentId: Agent) {
+  return activeToolSummary(
+    feed.liveActivityOf(agentId),
+    (id) => backlog.items.find((item) => item.id === id)?.title,
+    (id) => roster.nameOf(id),
+  )
+}
+
+const parallelStepItems = computed<Array<{ icon: RowIconKind | null; label: string }>>(() => {
+  const items: Array<{ icon: RowIconKind | null; label: string }> = []
+  const seen = new Set<string>()
   const taskTitles: string[] = []
   for (const agent of feed.activeAgents) {
-    const step = feed.stepLabelOf(agent.id)?.trim()
-    if (step && !stepSummaries.includes(step)) {
-      stepSummaries.push(step)
+    const badge = badgeForAgent(agent.id)
+    const step = badge?.label ?? feed.stepLabelOf(agent.id)?.trim()
+    if (step && !seen.has(step)) {
+      seen.add(step)
+      items.push({ icon: badge?.icon ?? null, label: step })
     }
     const itemId = feed.itemOf(agent.id)
     if (itemId) {
@@ -110,13 +125,20 @@ const parallelSummary = computed(() => {
       }
     }
   }
-  if (stepSummaries.length > 0) {
-    return stepSummaries.slice(0, 2).join(' · ')
+  if (items.length > 0) {
+    return items.slice(0, 2)
   }
   if (taskTitles.length > 0) {
-    return taskTitles.slice(0, 2).join(' · ')
+    return [{ icon: null, label: taskTitles.slice(0, 2).join(' · ') }]
   }
-  return t('team.statusRing.runningTasks')
+  return [{ icon: null, label: t('team.statusRing.runningTasks') }]
+})
+
+const singleActiveIcon = computed<RowIconKind | null>(() => {
+  if (isParallel.value || flow.flow !== null || statusStore.status !== 'working') return null
+  const agent = feed.activeAgents[0]
+  if (!agent) return null
+  return badgeForAgent(agent.id)?.icon ?? null
 })
 
 function openNowPanel(): void {
@@ -217,20 +239,31 @@ function dotClass(agent: Agent): string {
   <span v-if="!expanded || flow.active || !canAsk" class="flex min-w-0 flex-col" :class="expanded ? undefined : 'pr-2'">
     <span
       v-if="isParallel"
-      class="flex min-w-0 cursor-pointer items-center"
+      class="flex min-w-0 cursor-pointer items-center gap-1"
       :title="parallelTooltip"
       @click.stop="openNowPanel"
     >
       <span
-        class="text-label font-medium text-ink"
+        class="inline-flex min-w-0 items-center gap-1 text-label font-medium text-ink"
         :class="[collapsing ? 'overflow-hidden whitespace-nowrap' : 'truncate', { 'max-xl:hidden': !canAsk }]"
       >
-        {{ parallelSummary }}
+        <template v-for="(stepItem, idx) in parallelStepItems" :key="idx">
+          <span v-if="idx > 0" class="shrink-0 text-muted" aria-hidden="true">·</span>
+          <svg
+            v-if="stepItem.icon"
+            class="size-3.5 shrink-0 fill-none stroke-current stroke-2 text-muted"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path :d="ACTIVITY_ICON_PATHS[stepItem.icon]" />
+          </svg>
+          <span class="truncate">{{ stepItem.label }}</span>
+        </template>
       </span>
     </span>
     <span
       v-else
-      class="text-label font-semibold"
+      class="inline-flex min-w-0 items-center gap-1 text-label font-semibold"
       :class="[
         statusStore.limitExhausted
           ? 'text-warn-text'
@@ -242,7 +275,15 @@ function dotClass(agent: Agent): string {
       ]"
       :title="statusLabel"
     >
-      {{ statusLabel }}
+      <svg
+        v-if="singleActiveIcon"
+        class="size-3.5 shrink-0 fill-none stroke-current stroke-2 text-muted"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <path :d="ACTIVITY_ICON_PATHS[singleActiveIcon]" />
+      </svg>
+      <span class="truncate">{{ statusLabel }}</span>
     </span>
     <span
       v-if="flow.active"

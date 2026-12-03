@@ -7,6 +7,8 @@ import { useUsageLimit } from '../usage/useUsageLimit'
 import { usageLimitText } from '../usage/usageLimitCopy'
 import { useFeed } from './useFeed'
 import { useRoster } from './useRoster'
+import { useBacklog } from '../backlog/useBacklog'
+import { activeToolSummary } from './activitySummary'
 import {
   DONE_HOLD_MS,
   errorCopy,
@@ -24,6 +26,7 @@ const ERROR_HOLD_MS = 10_000
 export const useTeamStatus = defineStore('teamStatus', () => {
   const feed = useFeed()
   const roster = useRoster()
+  const backlog = useBacklog()
   const control = useAgentControl()
   const usage = useUsage()
   const usageLimit = useUsageLimit()
@@ -76,6 +79,15 @@ export const useTeamStatus = defineStore('teamStatus', () => {
       now: now.value,
     }),
   )
+  function activeStepFor(agentId: Parameters<typeof feed.stepLabelOf>[0]): string | undefined {
+    const tool = activeToolSummary(
+      feed.liveActivityOf(agentId),
+      (id) => backlog.items.find((item) => item.id === id)?.title,
+      (id) => roster.nameOf(id),
+    )
+    return tool?.label ?? feed.stepLabelOf(agentId)
+  }
+
   const copy = computed(() => {
     if (status.value === 'working') {
       const running = feed.activeAgents.filter((agent) => {
@@ -83,9 +95,9 @@ export const useTeamStatus = defineStore('teamStatus', () => {
         return state === 'thinking' || state === 'sending'
       })
       const stepLabel =
-        running.map((agent) => feed.stepLabelOf(agent.id)).find((label): label is string => label !== undefined) ??
+        running.map((agent) => activeStepFor(agent.id)).find((label): label is string => label !== undefined) ??
         feed.activeAgents
-          .map((agent) => feed.stepLabelOf(agent.id) ?? feed.waitingLabel(agent.id))
+          .map((agent) => activeStepFor(agent.id) ?? feed.waitingLabel(agent.id))
           .find((label): label is string => label !== undefined)
       return workingCopy(feed.activeAgents, stepLabel)
     }
