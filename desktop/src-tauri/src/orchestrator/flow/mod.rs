@@ -1328,7 +1328,7 @@ async fn run_parallel_item(
     let project_dir = project_dir_of(&project)?;
     let attachments_dir = attachments_dir(app, key.project_id)?;
     let context = if item_id.is_some() {
-        project_context_without_tree(&project)
+        project_context(&project, None)
     } else {
         let tree = scan_structure(&project_dir).await;
         project_context(&project, tree.as_ref())

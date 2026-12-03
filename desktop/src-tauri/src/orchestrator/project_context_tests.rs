@@ -178,3 +178,133 @@ fn sem_arquivo_ou_com_arquivo_vazio_nao_ha_secao_de_instrucoes() {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+fn temp_global_dir(label: &str) -> PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!("vokia-global-instr-{label}-{nanos}"));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn global_instructions_carrega_claude_config_dir_e_rules_ordenadas() {
+    let root = temp_global_dir("claude-rules");
+    let home = root.join("home");
+    let custom_claude = root.join("custom-claude");
+    std::fs::create_dir_all(home.join(".claude")).unwrap();
+    std::fs::create_dir_all(custom_claude.join("rules")).unwrap();
+    std::fs::write(home.join(".claude/CLAUDE.md"), "home-ignored").unwrap();
+    std::fs::write(custom_claude.join("CLAUDE.md"), "claude-base").unwrap();
+    std::fs::write(custom_claude.join("rules/02-second.md"), "rule-two").unwrap();
+    std::fs::write(custom_claude.join("rules/01-first.md"), "rule-one").unwrap();
+    std::fs::write(custom_claude.join("rules/notes.txt"), "ignored-txt").unwrap();
+
+    let env = GlobalInstructionsEnv {
+        claude_config_dir: Some(custom_claude),
+        codex_home: None,
+        xdg_config_home: None,
+    };
+
+    let result = global_instructions_for_provider(
+        Some(&home),
+        &env,
+        ProviderProtocol::ClaudeLive,
+        "claude",
+    )
+    .expect("deveria carregar instruções do CLAUDE_CONFIG_DIR");
+
+    assert!(!result.contains("home-ignored"));
+    assert!(!result.contains("ignored-txt"));
+    let base_pos = result.find("claude-base").unwrap();
+    let first_pos = result.find("rule-one").unwrap();
+    let second_pos = result.find("rule-two").unwrap();
+    assert!(base_pos < first_pos && first_pos < second_pos);
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn global_instructions_carrega_codex_home_e_opencode_xdg() {
+    let root = temp_global_dir("codex-opencode");
+    let home = root.join("home");
+    let codex_home = root.join("codex-home");
+    let xdg_home = root.join("xdg");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&codex_home).unwrap();
+    std::fs::create_dir_all(xdg_home.join("opencode")).unwrap();
+    std::fs::write(codex_home.join("AGENTS.md"), "codex-rules").unwrap();
+    std::fs::write(xdg_home.join("opencode/AGENTS.md"), "opencode-rules").unwrap();
+
+    let env = GlobalInstructionsEnv {
+        claude_config_dir: None,
+        codex_home: Some(codex_home),
+        xdg_config_home: Some(xdg_home),
+    };
+
+    let codex = global_instructions_for_provider(
+        Some(&home),
+        &env,
+        ProviderProtocol::CodexAppServer,
+        "codex",
+    )
+    .unwrap();
+    assert!(codex.contains("codex-rules"));
+    assert!(!codex.contains("opencode-rules"));
+
+    let opencode = global_instructions_for_provider(
+        Some(&home),
+        &env,
+        ProviderProtocol::Acp,
+        "opencode",
+    )
+    .unwrap();
+    assert!(opencode.contains("opencode-rules"));
+    assert!(!opencode.contains("codex-rules"));
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn global_instructions_deduplica_conteudo_trunca_utf8_e_ignora_ausentes() {
+    let root = temp_global_dir("dedup-utf8");
+    let home = root.join("home");
+    std::fs::create_dir_all(home.join(".claude/rules")).unwrap();
+    std::fs::create_dir_all(home.join(".codex")).unwrap();
+
+    let utf8_long = "á".repeat(GLOBAL_INSTRUCTION_FILE_MAX_CHARS + 50);
+    std::fs::write(home.join(".claude/CLAUDE.md"), &utf8_long).unwrap();
+    std::fs::write(home.join(".claude/rules/01.md"), "   \n\t ").unwrap();
+    std::fs::write(home.join(".codex/AGENTS.md"), &utf8_long).unwrap();
+
+    let env = GlobalInstructionsEnv {
+        claude_config_dir: None,
+        codex_home: None,
+        xdg_config_home: None,
+    };
+
+    let result = global_instructions_for_provider(
+        Some(&home),
+        &env,
+        ProviderProtocol::CodexJsonl,
+        "codex",
+    )
+    .unwrap();
+    assert!(result.contains(ROOT_INSTRUCTIONS_TRUNCATED));
+    // Conteúdo idêntico em ~/.codex/AGENTS.md é deduplicado.
+    assert_eq!(result.matches(ROOT_INSTRUCTIONS_TRUNCATED).count(), 1);
+
+    let empty_root = temp_global_dir("empty");
+    assert!(global_instructions_for_provider(
+        Some(&empty_root),
+        &env,
+        ProviderProtocol::GenericCli,
+        "generic",
+    )
+    .is_none());
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&empty_root);
+}

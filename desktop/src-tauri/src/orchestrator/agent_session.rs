@@ -47,8 +47,6 @@ use super::session_pool::{ExchangeSessions, NO_PID};
 use super::turns::Exchange;
 use super::work_steps::{build_handoff_packet, HandoffInput, HandoffMessage};
 
-const GLOBAL_INSTRUCTIONS_PATH: &str = ".claude/CLAUDE.md";
-
 pub(super) const SESSION_CLOSE_GRACE: Duration = Duration::from_secs(SESSION_CLOSE_TIMEOUT_SECS);
 pub(super) const SESSION_IDLE_LIMIT: Duration = Duration::from_secs(SESSION_IDLE_LIMIT_SECS);
 
@@ -185,7 +183,8 @@ async fn run_step(
             project_context,
             tool_mode,
             scope,
-            global_instructions(app, adapter.is_claude()).as_deref(),
+            global_instructions(app, candidate.provider.protocol, &candidate.provider.id)
+                .as_deref(),
             candidate.provider.has_native_web_search,
             web_search_configured,
         );
@@ -1337,27 +1336,20 @@ mod provider_session_tests;
 
 pub(super) type PreloadedSession = (LiveSession, Option<String>, Place, (String, String));
 
-// O Claude roda sem setting sources, então o CLAUDE.md global do usuário só chega pelo prompt.
-fn global_instructions(app: &AppHandle, is_claude: bool) -> Option<String> {
-    if !is_claude {
-        return None;
-    }
+// Instruções globais são carregadas para todos os provedores e injetadas via role.
+fn global_instructions(
+    app: &AppHandle,
+    protocol: ProviderProtocol,
+    provider_id: &str,
+) -> Option<String> {
     let home = match app.path().home_dir() {
-        Ok(home) => home,
+        Ok(home) => Some(home),
         Err(err) => {
             eprintln!("Não foi possível localizar a pasta do usuário: {err}");
-            return None;
-        }
-    };
-    let path = home.join(GLOBAL_INSTRUCTIONS_PATH);
-    match std::fs::read_to_string(&path) {
-        Ok(text) => Some(text),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
-        Err(err) => {
-            eprintln!("Não foi possível ler {}: {err}", path.display());
             None
         }
-    }
+    };
+    super::project_context::global_instructions(home.as_deref(), protocol, provider_id)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1401,7 +1393,7 @@ pub(super) fn open_preloaded_session(
         project_context,
         tool_mode,
         scope,
-        global_instructions(app, candidate.provider.protocol == ProviderProtocol::ClaudeLive)
+        global_instructions(app, candidate.provider.protocol, &candidate.provider.id)
             .as_deref(),
         candidate.provider.has_native_web_search,
         web_search_configured,
