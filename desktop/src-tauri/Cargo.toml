@@ -1,6 +1,6 @@
 [package]
 name = "vokia"
-version = "0.25.1"
+version = "0.25.2"
 edition = "2021"
 default-run = "vokia"
 # tests/ guarda módulos de teste incluídos por #[path] nos fontes, não crates de integração.
