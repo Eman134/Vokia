@@ -62,7 +62,7 @@ pub(super) fn sweep_stalled_stages(app: &AppHandle) {
                     continue;
                 }
                 let text = STALL_RESEND_TEXT.replace("{item}", item);
-                spawn_stage_request(app, stage.project_id, item, agent, &text);
+                spawn_silent_stage_request(app, stage.project_id, item, agent, &text);
                 let _ = emit_stage(app, stage.project_id, item);
             }
             StallAction::Escalate => {
@@ -79,7 +79,7 @@ pub(super) fn sweep_stalled_stages(app: &AppHandle) {
                             .replace("{item}", item)
                             .replace("{agent}", agent.as_str())
                             .replace("{retries}", &stage.retries.to_string());
-                        spawn_stage_request(app, stage.project_id, item, leader, &text);
+                        spawn_silent_stage_request(app, stage.project_id, item, leader, &text);
                     }
                     _ => {
                         let message = STALL_NO_LEADER_TEXT
@@ -146,12 +146,28 @@ fn has_pending_delegation(state: &AppState, project_id: i64, item_id: &str) -> b
 
 // Pedido de retomada ao agente (ou ao líder): entra pelo mesmo caminho de um pedido novo, preso ao card.
 pub(in crate::orchestrator) fn spawn_stage_request(app: &AppHandle, project_id: i64, item_id: &str, recipient: Agent, text: &str) {
+    spawn_stage_request_inner(app, project_id, item_id, recipient, text, false);
+}
+
+fn spawn_silent_stage_request(app: &AppHandle, project_id: i64, item_id: &str, recipient: Agent, text: &str) {
+    spawn_stage_request_inner(app, project_id, item_id, recipient, text, true);
+}
+
+fn spawn_stage_request_inner(
+    app: &AppHandle,
+    project_id: i64,
+    item_id: &str,
+    recipient: Agent,
+    text: &str,
+    silent: bool,
+) {
     let app = app.clone();
     let text = text.to_string();
     let item_id = item_id.to_string();
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
-        let context = RequestContext::new(None, Some(item_id), None);
+        let mut context = RequestContext::new(None, Some(item_id), None);
+        context.silent = silent;
         let _ = handle_request(&app, &state, &text, recipient, project_id, context).await;
     });
 }

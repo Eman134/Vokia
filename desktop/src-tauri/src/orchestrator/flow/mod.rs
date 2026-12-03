@@ -84,6 +84,49 @@ fn pick_ember_instance(state: &AppState, project_id: i64) -> Agent {
     .unwrap_or_else(Agent::ember)
 }
 
+fn pick_team_instance(
+    app: &AppHandle,
+    state: &AppState,
+    project_id: i64,
+    recipient: &Agent,
+    item_id: Option<&str>,
+) -> Agent {
+    if replica_of(recipient.as_str()).is_some() {
+        return recipient.clone();
+    }
+    let max_instances = load_orchestration(app)
+        .ok()
+        .flatten()
+        .and_then(|snapshot| placement_of(&snapshot, recipient).map(|p| p.max_instances))
+        .unwrap_or(1);
+    if max_instances <= 1 {
+        return recipient.clone();
+    }
+    let Ok(flow) = state.flow.lock() else {
+        return recipient.clone();
+    };
+    instances::pick_with_affinity(
+        recipient,
+        max_instances,
+        |candidate| {
+            let key = SessionKey {
+                project_id,
+                agent: candidate.clone(),
+            };
+            flow.pending.contains_key(&key) || flow.running.contains_key(&key)
+        },
+        |candidate| {
+            item_id.is_some_and(|item| {
+                state
+                    .turn_plans
+                    .get(candidate, Some(project_id), Some(item))
+                    .is_some()
+            })
+        },
+    )
+    .unwrap_or_else(|| recipient.clone())
+}
+
 pub async fn handle_request(
     app: &AppHandle,
     state: &AppState,
@@ -140,11 +183,13 @@ pub(super) async fn handle_request_from(
         }
     }
     // Nova mensagem do usuário cancela imediatamente qualquer continuação automática em curso.
-    if from == Speaker::User {
+    if from == Speaker::User && !context.silent {
         state.continuations.cancel_agent(project_id, &recipient);
     }
     // Retomada não repete o pedido no feed: o pedido original já está gravado; só avisa quem continua.
-    if context.resumed_run.is_some() {
+    if context.silent {
+        // Ping interno silencioso: envia o pedido ao agente sem poluir o histórico do chat.
+    } else if context.resumed_run.is_some() {
         emit_message(
             app,
             project_id,
@@ -181,8 +226,12 @@ pub(super) async fn handle_request_from(
                 .mark_attachments_sent(project_id, &context.attachments)?;
         }
     }
-    let resolved_agent = if recipient == Agent::ember() && context.resumed_run.is_none() {
-        pick_ember_instance(state, project_id)
+    let resolved_agent = if context.resumed_run.is_none() {
+        if recipient == Agent::ember() {
+            pick_ember_instance(state, project_id)
+        } else {
+            pick_team_instance(app, state, project_id, &recipient, context.item_id.as_deref())
+        }
     } else {
         recipient
     };
@@ -474,9 +523,20 @@ fn start_dispatch(
         return Ok(());
     }
     let mut flow = state.flow.lock().map_err(|_| FlowError::QueuePoisoned)?;
-    let Some(agent) = instances::pick(base, max_instances, |agent| {
-        flow.pending.contains_key(&key_of(agent))
-    }) else {
+    let Some(agent) = instances::pick_with_affinity(
+        base,
+        max_instances,
+        |agent| {
+            let k = key_of(agent);
+            flow.pending.contains_key(&k) || flow.running.contains_key(&k)
+        },
+        |agent| {
+            parallel
+                .item_id
+                .as_deref()
+                .is_some_and(|item| state.turn_plans.get(agent, Some(project_id), Some(item)).is_some())
+        },
+    ) else {
         let key = key_of(base);
         let pending = flow.pending.entry(key.clone()).or_default();
         push_pending_job(app, pending, &key, request.to_string(), parallel);

@@ -22,6 +22,23 @@ pub(crate) fn pick(
         .find(|agent| !busy(agent))
 }
 
+// Reaproveita primeiro uma instância ociosa com afinidade (ex.: sessão/contexto prévio do mesmo card)
+// antes de abrir uma nova réplica no pool.
+pub(crate) fn pick_with_affinity(
+    base: &Agent,
+    max_instances: i64,
+    busy: impl Fn(&Agent) -> bool,
+    preferred: impl Fn(&Agent) -> bool,
+) -> Option<Agent> {
+    let candidates = || {
+        std::iter::once(base.clone())
+            .chain((2..=max_instances).map(|n| replica_id(base, n as u32)))
+    };
+    candidates()
+        .find(|agent| !busy(agent) && preferred(agent))
+        .or_else(|| candidates().find(|agent| !busy(agent)))
+}
+
 #[cfg(test)]
 #[path = "../../tests/instances_tests.rs"]
 mod tests;

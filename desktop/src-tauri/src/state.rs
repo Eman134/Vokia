@@ -88,6 +88,9 @@ pub struct RequestContext {
     // Correção de rumo (steering) enviada durante um turno ativo, sem esperar o término completo.
     #[serde(default)]
     pub steer: bool,
+    // Disparo interno silencioso (ex.: watchdog de etapa parada): não grava mensagem no chat como se fosse do usuário.
+    #[serde(default)]
+    pub silent: bool,
 }
 
 impl RequestContext {
@@ -106,6 +109,7 @@ impl RequestContext {
             ping_seconds: None,
             reply_to: None,
             steer: false,
+            silent: false,
         }
     }
 }

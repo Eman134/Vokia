@@ -15,6 +15,10 @@ export function cardActionFor(
 ): CardAction | undefined {
   if (item.error) return undefined
   if (column === READY_COLUMN && state === 'vinculado') return { label: 'Iniciar', id: 'iniciar' }
+  if (column === READY_COLUMN && state === 'proposto') {
+    const label = STATE_ACTION.proposto
+    return label && { label, id: ACTION_ID[label] }
+  }
   if (column !== DEFAULT_COLUMN) return undefined
   const label = STATE_ACTION[effectiveState(state, item)]
   return label && { label, id: ACTION_ID[label] }
