@@ -191,7 +191,12 @@ export const useMoments = defineStore('moments', () => {
 
   function celebrateTask(itemId: string, title: string): void {
     const navigation = useNavigation()
-    if (navigation.page === 'backlog') return
+    if (navigation.page === 'backlog') {
+      if (isKindActive('celebration')) {
+        celebrationBurstId.value += 1
+      }
+      return
+    }
     const shown = emitMoment({
       kind: 'celebration',
       dedupeKey: `task-done:${itemId}`,
