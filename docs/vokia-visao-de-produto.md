@@ -145,6 +145,7 @@ Os agentes falam com a Vokia por um servidor MCP local (`src-tauri/src/mcp/`). O
 
 - **Escopo:** trabalhadores não veem as ferramentas de coordenação.
 - **Decisão por marcador:** se o agente pergunta com a linha `#decisao tipo|título|contexto|opção A;opção B` em vez de chamar `request_decision`, com ou sem MCP, a linha vira a mesma decisão do painel, ligada ao card, e sai da conversa. Vale a mesma regra do `request_decision`; marcador malformado é recusado, o agente refaz a resposta com o motivo e a recusa fica na atividade do card.
+- **Card da troca:** um pedido ligado a um card (inclusive a resposta a uma decisão) continua esse card: o prompt manda registrar a mudança com `update_card` e `save_item_plan`, e o agente só cria outro card se o pedido pedir outro item. Títulos que só diferem em caixa, acento, espaços ou pontuação final são o mesmo card; criar um equivalente ao card da própria troca é recusado com o id a usar.
 - **Catálogo completo sob demanda:** os demais ~150 comandos do app saem por `app_commands_list` / `app_command_call` (e `commands/list`, `commands/call`), com descoberta por `command_search`. Histórico antigo sai por `history_search` e `history_read`, sem gastar LLM para resumir.
 - **Watchdog de delegações:** `ping_seconds` configurável (5 a 300 s, padrão 20 s). Uma etapa parada há 180 s recebe um ping silencioso de retomada.
 

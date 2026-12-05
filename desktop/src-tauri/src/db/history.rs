@@ -411,7 +411,7 @@ fn fold_char(ch: char) -> char {
     }
 }
 
-fn fold_str(input: &str) -> String {
+pub(super) fn fold_str(input: &str) -> String {
     input.chars().map(fold_char).collect()
 }
 

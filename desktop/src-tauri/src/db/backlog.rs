@@ -15,6 +15,7 @@ use super::artifacts::{
 };
 use super::connection::Db;
 use super::error::DbError;
+use super::history::fold_str;
 use super::orchestration::read_snapshot;
 use super::sprints::{read_sprints, Sprint};
 
@@ -1413,6 +1414,18 @@ fn ensure_item(conn: &Connection, project_id: i64, item_id: &str) -> Result<(), 
     .ok_or_else(|| DbError::BacklogItemNotFound(item_id.to_string()))
 }
 
+// Só pontuação de frase: `+` e `#` no fim mudam o sentido (C, C++, C#).
+const SENTENCE_PUNCTUATION: &[char] = &['.', '!', '?', ':', ';', ',', '…'];
+
+// Títulos que só diferem em caixa, acento, espaços ou pontuação final são o mesmo card.
+fn title_key(raw: &str) -> String {
+    let words = fold_str(raw).split_whitespace().collect::<Vec<_>>().join(" ");
+    words
+        .trim_end_matches(SENTENCE_PUNCTUATION)
+        .trim_end()
+        .to_string()
+}
+
 // Mesma regra do normalizeTag do front: espaços colapsados e minúsculas, para comparar etiquetas.
 fn label_key(raw: &str) -> String {
     raw.split_whitespace()
@@ -1591,7 +1604,7 @@ fn next_card_id(conn: &Connection, project_id: i64, _title: &str) -> Result<(Str
 }
 
 fn ensure_title_free(conn: &Connection, project_id: i64, title: &str) -> Result<(), DbError> {
-    let wanted = title.trim().to_lowercase();
+    let wanted = title_key(title);
     let mut statement = conn.prepare(
         "SELECT id, title FROM backlog_items WHERE project_id = ?1 AND \"column\" <> ?2",
     )?;
@@ -1600,7 +1613,7 @@ fn ensure_title_free(conn: &Connection, project_id: i64, title: &str) -> Result<
     })?;
     for row in rows {
         let (id, existing) = row?;
-        if existing.trim().to_lowercase() == wanted {
+        if title_key(&existing) == wanted {
             return Err(DbError::DuplicateCardTitle(id));
         }
     }
@@ -2170,7 +2183,12 @@ fn create_agent_card(
     responsible: Option<&CardResponsible>,
 ) -> Result<CardResult, DbError> {
     let title = normalized_title(title)?;
-    ensure_title_free(conn, project_id, &title)?;
+    ensure_title_free(conn, project_id, &title).map_err(|error| match error {
+        DbError::DuplicateCardTitle(id) if actor.current_card.as_deref() == Some(id.as_str()) => {
+            DbError::CurrentCardTitle(id)
+        }
+        other => other,
+    })?;
     let (id, position) = next_card_id(conn, project_id, &title)?;
     let (owner, created) = match responsible {
         Some(responsible) => (
@@ -2329,7 +2347,7 @@ fn update_agent_card(
         new_description.is_some() && new_description.as_deref() != card.description.as_deref();
     if title_changes {
         let new = new_title.as_deref().unwrap_or_default();
-        if new.to_lowercase() != card.title.trim().to_lowercase() {
+        if title_key(new) != title_key(&card.title) {
             ensure_title_free(conn, project_id, new)?;
         }
     }

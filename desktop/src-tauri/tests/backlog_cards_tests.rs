@@ -246,6 +246,85 @@ fn titulo_duplicado_ignora_caixa_e_espacos_e_so_libera_com_o_card_em_done() {
 }
 
 #[test]
+fn titulo_equivalente_por_acento_espacos_internos_ou_ponto_final_e_duplicado() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let project_id = project(&db, "a");
+    let id = db
+        .apply_card_operations(project_id, &vexa(), &[create("Menu de edição nas threads")])
+        .unwrap()[0]
+        .id
+        .clone();
+
+    for variant in ["menu de EDICAO nas threads", "Menu de edição   nas threads.", "Menu de edição nas threads!"] {
+        let error = refused(db.apply_card_operations(project_id, &vexa(), &[create(variant)]));
+
+        assert!(
+            matches!(&error, DbError::DuplicateCardTitle(found) if *found == id),
+            "{variant}: {error:?}"
+        );
+    }
+    db.apply_card_operations(
+        project_id,
+        &vexa(),
+        &[create("Menu de edição nos canais"), create("Suporte a C"), create("Suporte a C++")],
+    )
+    .unwrap();
+    assert_eq!(titles(&db, project_id).len(), 4);
+}
+
+#[test]
+fn criar_card_equivalente_ao_card_da_troca_e_recusado_apontando_para_ele() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let project_id = project(&db, "a");
+    let id = db
+        .apply_card_operations(project_id, &vexa(), &[create("Revisar login")])
+        .unwrap()[0]
+        .id
+        .clone();
+    let working_on_it = actor("axiom", "Axiom", Some(&id));
+
+    let error =
+        refused(db.apply_card_operations(project_id, &working_on_it, &[create("revisar login.")]));
+
+    assert!(
+        matches!(&error, DbError::CurrentCardTitle(found) if *found == id),
+        "{error:?}"
+    );
+    assert!(error.is_card_refusal());
+    assert!(error.to_string().contains("update_card"), "{error}");
+    assert_eq!(titles(&db, project_id), vec!["Revisar login"]);
+}
+
+#[test]
+fn corrigir_so_o_acento_do_proprio_titulo_nao_e_duplicado() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let project_id = project(&db, "a");
+    let id = db
+        .apply_card_operations(project_id, &vexa(), &[create("Menu de edicao")])
+        .unwrap()[0]
+        .id
+        .clone();
+
+    let results = db
+        .apply_card_operations(
+            project_id,
+            &vexa(),
+            &[CardOperation::Update {
+                id: id.clone(),
+                title: Some("Menu de edição".to_string()),
+                description: None,
+            }],
+        )
+        .unwrap();
+
+    assert_eq!(results[0].outcome, CardOutcome::Updated);
+    assert_eq!(titles(&db, project_id), vec!["Menu de edição"]);
+}
+
+#[test]
 fn dois_criar_com_o_mesmo_titulo_na_mesma_resposta_recusam_e_nenhum_grava() {
     let dir = TempDir::new();
     let db = dir.open();
@@ -750,7 +829,7 @@ fn id_do_card_colidido_ganha_sufixo_numerico_crescente() {
     let ids = created_ids(
         &db,
         project_id,
-        &["Revisar login", "Revisar login!", "revisar-login", "Revisar  login?"],
+        &["Revisar login", "Revisar-login", "revisar_login", "Revisar login 2"],
     );
 
     assert_eq!(ids, vec!["T1", "T2", "T3", "T4"]);
@@ -762,7 +841,7 @@ fn id_do_card_nao_colide_com_slug_que_ja_termina_em_numero() {
     let db = dir.open();
     let project_id = project(&db, "slug-sufixo");
 
-    let ids = created_ids(&db, project_id, &["Revisar login 2", "Revisar login", "Revisar login!"]);
+    let ids = created_ids(&db, project_id, &["Revisar login 2", "Revisar login", "Revisar-login"]);
 
     assert_eq!(ids, vec!["T1", "T2", "T3"]);
 }

@@ -93,7 +93,8 @@ impl<'a> Exchange<'a> {
         if let Some(item_id) = self.item_id {
             if let Ok(text) = crate::mcp::tools::card_text(db, self.key.project_id, item_id) {
                 seen_ids.insert(item_id.to_string());
-                sections.push(text);
+                // Sem a regra, a resposta a uma decisão de triagem virava card novo em vez de continuar este.
+                sections.push(format!("{text}\n{}", current_card_rule(item_id)));
             }
         }
 
@@ -106,6 +107,12 @@ impl<'a> Exchange<'a> {
 
         (!sections.is_empty()).then(|| sections.join("\n\n---\n\n"))
     }
+}
+
+fn current_card_rule(item_id: &str) -> String {
+    format!(
+        "Este pedido continua o card {item_id}: registre o que mudar nele com update_card e save_item_plan; crie outro card só se o pedido pedir outro item."
+    )
 }
 
 pub(super) fn extract_mentioned_card_ids(

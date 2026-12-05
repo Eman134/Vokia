@@ -58,6 +58,7 @@ pub enum DbError {
     MessageProposalData(String),
     EmptyCardTitle,
     DuplicateCardTitle(String),
+    CurrentCardTitle(String),
     InvalidBacklogOrigin(String),
     AgentOriginNotAllowed,
     AgentForbiddenColumn(String),
@@ -124,6 +125,7 @@ impl DbError {
             self,
             DbError::EmptyCardTitle
                 | DbError::DuplicateCardTitle(_)
+                | DbError::CurrentCardTitle(_)
                 | DbError::InvalidBacklogColumn(_)
                 | DbError::InvalidBacklogPriority(_)
                 | DbError::InvalidBacklogReorder(_)
@@ -321,6 +323,10 @@ impl fmt::Display for DbError {
             DbError::DuplicateCardTitle(id) => {
                 write!(f, "Já existe o card {id} com esse título.")
             }
+            DbError::CurrentCardTitle(id) => write!(
+                f,
+                "O card {id} já é o card deste pedido: atualize-o com update_card (e save_item_plan) em vez de criar outro."
+            ),
             DbError::InvalidBacklogOrigin(value) => write!(f, "A origem {value} não existe."),
             DbError::AgentOriginNotAllowed => {
                 write!(f, "A origem agente só vale para card criado por agente.")
