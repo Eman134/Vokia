@@ -10,7 +10,7 @@ use crate::db::{
     DbState, OrchestrationSnapshot,
     REQUEST_KIND_VALUES, WHEN_EVENT_VALUES,
 };
-use crate::events::{DecisionKind, RequestProposal};
+use crate::events::RequestProposal;
 use crate::orchestration::policy::check_intent;
 use crate::orchestrator::{variables_listing, with_cache};
 use crate::state::AppState;
@@ -20,8 +20,8 @@ use super::super::registry::Binding;
 use super::super::slot::{Delegation, DelegationIntent, SlotDecision};
 use super::backlog::{ember_delegation_to_leader, ensure_title_length};
 use super::{
-    decision_kind_names, refusal_or_system, to_json, ToolText, VARIABLES_FAILURE, DECISION_ALREADY_REGISTERED, DECISION_CHOICE_WITHOUT_OPTIONS,
-    DECISION_EMPTY_TITLE, DECISION_REGISTERED, DELEGATION_CONTINUE, DELEGATION_DUPLICATE,
+    refusal_or_system, to_json, ToolText, VARIABLES_FAILURE, DECISION_ALREADY_REGISTERED,
+    DECISION_REGISTERED, DELEGATION_CONTINUE, DELEGATION_DUPLICATE,
     DELEGATION_EMPTY_REQUEST, DELEGATION_GENERAL_KIND, DELEGATION_LIMIT, DELEGATION_NO_ITEM,
     DELEGATION_NOTICE_STATUS, DELEGATION_PENDING_STATUS, DELEGATION_REGISTERED, DELEGATION_TO_SELF, EMPTY_VALUE, INVALID_OP, MAX_DELEGATIONS_PER_REPLY, NON_INTEGER_VALUE, NO_VARIABLES_IN_EXCHANGE, OP_APPEND, OP_SET,
     PROPOSAL_ALREADY_REGISTERED, PROPOSAL_EMPTY_TITLE, PROPOSAL_REGISTERED,
@@ -325,37 +325,17 @@ pub(super) fn orchestration_snapshot(app: &AppHandle) -> Result<Option<Orchestra
 }
 
 pub(super) fn request_decision(binding: &Binding, args: DecisionArgs) -> ToolText {
-    let kind = DecisionKind::parse(args.kind.trim()).ok_or_else(|| {
-        format!(
-            "Tipo de decisão inválido. Use um destes: {}.",
-            decision_kind_names().join(", ")
-        )
-    })?;
-    let title = args.title.trim();
-    if title.is_empty() {
-        return Err(DECISION_EMPTY_TITLE.to_string());
-    }
-    let options: Vec<String> = args
-        .options
-        .unwrap_or_default()
-        .iter()
-        .map(|option| option.trim())
-        .filter(|option| !option.is_empty())
-        .map(str::to_string)
-        .collect();
-    if kind == DecisionKind::Escolha && options.is_empty() {
-        return Err(DECISION_CHOICE_WITHOUT_OPTIONS.to_string());
-    }
+    let decision = SlotDecision::validated(
+        &args.kind,
+        &args.title,
+        args.detail.as_deref().unwrap_or_default(),
+        args.options.iter().flatten().map(String::as_str),
+    )?;
     let mut slot = binding.slot.lock();
     if slot.decision.is_some() {
         return Err(DECISION_ALREADY_REGISTERED.to_string());
     }
-    slot.decision = Some(SlotDecision {
-        kind,
-        title: title.to_string(),
-        detail: args.detail.unwrap_or_default().trim().to_string(),
-        options,
-    });
+    slot.decision = Some(decision);
     Ok(DECISION_REGISTERED.to_string())
 }
 

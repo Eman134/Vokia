@@ -41,7 +41,6 @@ use super::loop_guard::{
     idle_limit_message, pass_limit_message, rejection_message, LoopGuard, PassCounter,
     LOOP_MESSAGE, LOOP_REPEAT_LIMIT, PASS_REPEAT_LIMIT, REJECTION_LIMIT, SEM_AVANCO_LIMIT,
 };
-use super::markers::ParsedDecision;
 use super::prompts::{StepPrompts, ToolPromptMode, ALTERNATE_INSTRUCTION, REJECTION_PREFIX};
 use super::session_pool::ExchangeSessions;
 use super::text_fallback::{read_reply, TextContext, TextReply};
@@ -418,9 +417,7 @@ pub(super) async fn run_turns(
             },
             &reply,
         )?;
-        let raised = decision
-            .map(|decision| (decision, visible.clone()))
-            .or_else(|| text_decision.map(ParsedDecision::split));
+        let raised = decision.or(text_decision).map(|decision| (decision, visible.clone()));
         // Decisão, proposta de card e ferramenta que escreve ou executa são trabalho, mesmo num pedido que parecia conversa.
         let worked = activity.as_ref().is_some_and(|activity| {
             activity.tools.iter().any(|tool| {

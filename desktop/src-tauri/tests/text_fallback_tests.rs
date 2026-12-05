@@ -5,13 +5,15 @@ use tauri::Manager;
 
 use super::*;
 use crate::agents::AgentRegistry;
+use crate::events::DecisionKind;
 use crate::db::{DbState, NewProject};
 use crate::mcp::support::build_app;
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 const OLD_MARKER_LINES: &str =
-    "Texto.\n#card criar Fantasma|x\n#decisao pergunta|Posso?||\n$contagem = 3\n@Vexa: revise isso";
+    "Texto.\n#card criar Fantasma|x\n$contagem = 3\n@Vexa: revise isso";
+const CHOICE_WITHOUT_OPTIONS: &str = "Uma decisão do tipo escolha precisa de opções.";
 
 struct World {
     app: tauri::App,
@@ -144,8 +146,65 @@ fn sem_mcp_decisao_vira_decisao_para_subir_e_a_linha_some_do_texto() {
     assert_eq!(decision.title, "Qual caminho?");
     assert_eq!(decision.detail, "Com detalhe");
     assert_eq!(decision.options, ["A", "B"]);
-    assert_eq!(decision.visible, "Preciso decidir.");
+    assert_eq!(reply.visible, "Preciso decidir.");
     assert!(world.cards().is_empty());
+}
+
+#[test]
+fn com_mcp_decisao_em_texto_tambem_vira_decisao_e_a_linha_some_do_texto() {
+    let world = world();
+
+    let reply = world.read(
+        true,
+        "axiom",
+        "Preciso decidir.
+#decisao escolha|Qual caminho?|Com detalhe|A;B",
+    );
+    let decision = reply.decision.expect("a linha #decisao deveria ser lida com ferramentas");
+
+    assert_eq!(decision.kind, DecisionKind::Escolha);
+    assert_eq!(decision.title, "Qual caminho?");
+    assert_eq!(decision.options, ["A", "B"]);
+    assert_eq!(reply.visible, "Preciso decidir.");
+    assert!(reply.rejected.is_empty(), "{:?}", reply.rejected);
+}
+
+#[test]
+fn decisao_malformada_e_recusada_com_o_motivo_e_nao_aparece_no_texto() {
+    let world = world();
+
+    for with_tools in [false, true] {
+        let reply = world.read(with_tools, "axiom", "Vou perguntar.
+#decisao escolha|Qual?|Contexto|");
+
+        assert!(reply.decision.is_none());
+        assert_eq!(reply.rejected, [CHOICE_WITHOUT_OPTIONS], "com ferramentas: {with_tools}");
+        assert_eq!(reply.visible, "Vou perguntar.");
+    }
+}
+
+#[test]
+fn decisao_com_tipo_desconhecido_ou_sem_titulo_e_recusada() {
+    let world = world();
+
+    let unknown = world.read(false, "axiom", "#decisao talvez|Qual?||A;B");
+    let untitled = world.read(false, "axiom", "#decisao pergunta|  ||");
+
+    assert!(unknown.rejected[0].starts_with("Tipo de decisão inválido."), "{:?}", unknown.rejected);
+    assert_eq!(untitled.rejected, ["O título da decisão não pode ser vazio."]);
+}
+
+#[test]
+fn decisao_malformada_recusa_a_resposta_inteira_e_nada_e_gravado() {
+    let world = world();
+
+    let reply = world.read(false, "axiom", "#card criar Fantasma|x
+$bom = 1
+#decisao escolha|Qual?||");
+
+    assert!(!reply.cards.changed);
+    assert!(world.cards().is_empty());
+    assert_eq!(world.number("bom"), None);
 }
 
 #[test]
@@ -208,7 +267,7 @@ fn com_mcp_so_a_linha_de_mencao_age_e_as_outras_aparecem_como_texto_sem_executar
     assert_eq!(reply.delegation, Some((vexa(), "revise isso".to_string())));
     assert_eq!(
         reply.visible,
-        "Texto.\n#card criar Fantasma|x\n#decisao pergunta|Posso?||\n$contagem = 3"
+        "Texto.\n#card criar Fantasma|x\n$contagem = 3"
     );
     assert!(reply.decision.is_none());
     assert!(reply.rejected.is_empty());

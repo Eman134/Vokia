@@ -4,12 +4,53 @@ use crate::agents::Agent;
 use crate::events::{DecisionKind, RequestProposal};
 use crate::task::Change;
 
+use super::tools::decision_kind_names;
+
+const DECISION_EMPTY_TITLE: &str = "O título da decisão não pode ser vazio.";
+const DECISION_CHOICE_WITHOUT_OPTIONS: &str = "Uma decisão do tipo escolha precisa de opções.";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotDecision {
     pub kind: DecisionKind,
     pub title: String,
     pub detail: String,
     pub options: Vec<String>,
+}
+
+impl SlotDecision {
+    // Mesma regra para request_decision e para o marcador #decisao: escolha sem opções não tem como ser respondida.
+    pub fn validated<'a>(
+        kind: &str,
+        title: &str,
+        detail: &str,
+        options: impl IntoIterator<Item = &'a str>,
+    ) -> Result<SlotDecision, String> {
+        let kind = DecisionKind::parse(kind.trim()).ok_or_else(|| {
+            format!(
+                "Tipo de decisão inválido. Use um destes: {}.",
+                decision_kind_names().join(", ")
+            )
+        })?;
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(DECISION_EMPTY_TITLE.to_string());
+        }
+        let options: Vec<String> = options
+            .into_iter()
+            .map(str::trim)
+            .filter(|option| !option.is_empty())
+            .map(str::to_string)
+            .collect();
+        if kind == DecisionKind::Escolha && options.is_empty() {
+            return Err(DECISION_CHOICE_WITHOUT_OPTIONS.to_string());
+        }
+        Ok(SlotDecision {
+            kind,
+            title: title.to_string(),
+            detail: detail.trim().to_string(),
+            options,
+        })
+    }
 }
 
 // O que as chamadas de variável aceitaram na troca: alimenta o feed e a contagem de avanço da meta.

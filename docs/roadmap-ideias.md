@@ -52,7 +52,6 @@ A ordem segue dependência e risco: primeiro o que corrige o que existe, depois 
 
 | ID | Item |
 |---|---|
-| [104](backlog/104.md) | Marcador de decisão em texto vira decisão real |
 | [105](backlog/105.md) | Resposta de decisão edita o card de origem |
 | [106](backlog/106.md) | Foco do composer ao trocar de modo |
 | [107](backlog/107.md) | Erros das CLIs com UX clara |

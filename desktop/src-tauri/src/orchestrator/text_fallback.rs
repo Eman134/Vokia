@@ -5,6 +5,9 @@ use crate::db::{AgentActor, CardOperation, CardOutcome, DbState};
 use crate::state::AppState;
 use crate::task::Applied;
 
+use crate::mcp::SlotDecision;
+
+use super::emit::emit_backlog_changed;
 use super::error::FlowError;
 use super::markers::{
     find_delegation, parse_decision, parse_reply, without_delegation_lines, ParsedDecision,
@@ -13,6 +16,7 @@ use super::markers::{
 use super::turns::with_cache;
 
 const MAX_CARD_OPERATIONS: usize = 10;
+const DECISION_MARK_REFUSED: &str = "Marcador #decisao recusado";
 
 pub(super) struct TextContext<'a> {
     pub(super) app: &'a AppHandle,
@@ -27,31 +31,48 @@ pub(super) struct TextContext<'a> {
 #[derive(Default)]
 pub(super) struct TextReply {
     pub(super) visible: String,
-    pub(super) decision: Option<ParsedDecision>,
+    pub(super) decision: Option<SlotDecision>,
     pub(super) delegation: Option<(Agent, String)>,
     pub(super) applied: Applied,
     pub(super) cards: AppliedCards,
     pub(super) rejected: Vec<String>,
 }
 
-// Com ferramentas só a linha `@Nome:` é lida; os outros marcadores são texto comum.
+// Com ferramentas só `#decisao` e a linha `@Nome:` são lidos; os outros marcadores são texto comum.
 pub(super) fn read_reply(
     with_tools: bool,
     context: &TextContext<'_>,
     reply: &str,
 ) -> Result<TextReply, FlowError> {
+    // Há provedor com MCP que pergunta pelo marcador em vez de chamar request_decision: sem isso o turno "concluía".
+    if let Some(ParsedDecision { decision, visible }) = parse_decision(reply) {
+        let visible = if with_tools {
+            without_delegation_lines(&visible, context.speaker, context.team)
+        } else {
+            parse_reply(&visible, context.speaker, context.team).visible
+        };
+        return match decision {
+            Ok(decision) => Ok(TextReply {
+                visible,
+                decision: Some(decision),
+                ..TextReply::default()
+            }),
+            // Nada da resposta é aplicado: o agente refaz tudo com o motivo, sem duplicar card nem variável.
+            Err(reason) => {
+                record_decision_refusal(context, &reason)?;
+                Ok(TextReply {
+                    visible,
+                    rejected: vec![reason],
+                    ..TextReply::default()
+                })
+            }
+        };
+    }
     if with_tools {
         // Só a menção a um colega vira ação e sai do texto; o resto é fala do agente.
         return Ok(TextReply {
             visible: without_delegation_lines(reply, context.speaker, context.team),
             delegation: find_delegation(reply, context.speaker, context.team),
-            ..TextReply::default()
-        });
-    }
-    if let Some(mut decision) = parse_decision(reply) {
-        decision.visible = parse_reply(&decision.visible, context.speaker, context.team).visible;
-        return Ok(TextReply {
-            decision: Some(decision),
             ..TextReply::default()
         });
     }
@@ -82,6 +103,22 @@ pub(super) fn read_reply(
         cards,
         rejected,
     })
+}
+
+// O item do pedido pode não ser um card; sem onde registrar, o motivo ainda volta ao agente pela recusa.
+fn record_decision_refusal(context: &TextContext<'_>, reason: &str) -> Result<(), FlowError> {
+    let Some(item_id) = context.item_id else {
+        return Ok(());
+    };
+    let db_state = context.app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return Ok(());
+    };
+    let text = format!("{DECISION_MARK_REFUSED}: {reason}");
+    if db.add_card_activity(context.project_id, item_id, &text).is_ok() {
+        emit_backlog_changed(context.app, context.project_id)?;
+    }
+    Ok(())
 }
 
 #[derive(Default)]

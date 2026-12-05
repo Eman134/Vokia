@@ -1469,10 +1469,7 @@ async fn answer_once(
         emit_backlog_changed(exchange.app, project_id)?;
     }
     // Decisões, propostas e confirmações da réplica entram no registro da tarefa, como no líder.
-    let decision = reply
-        .outcome
-        .decision
-        .or_else(|| read.decision.map(|parsed| parsed.split().0));
+    let decision = reply.outcome.decision.or(read.decision);
     if let Some(decision) = decision {
         open_decision(
             exchange.app,

@@ -2,7 +2,7 @@
 
 Requisitos que **ainda não estão implementados** ou estão parciais. O backlog é temporário: quando um requisito fica pronto, o arquivo sai de `backlog/` e o comportamento passa a ser descrito em [vokia-visao-de-produto.md](vokia-visao-de-produto.md), que é a referência do produto.
 
-Revisado no código em 2026-12-04 (v0.25.7). Os requisitos concluídos até aqui (001 a 009, 011 a 017, 021 a 032, 035, 036, 040, 042, 045, 052 a 056, 058, 062 a 070, 072, 073 e 075 a 101) foram removidos; o histórico deles está no git.
+Revisado no código em 2026-12-04 (v0.25.7). Os requisitos concluídos até aqui (001 a 009, 011 a 017, 021 a 032, 035, 036, 040, 042, 045, 052 a 056, 058, 062 a 070, 072, 073, 075 a 101 e 104) foram removidos; o histórico deles está no git.
 
 ## A · Barra de ação
 
@@ -67,7 +67,6 @@ Itens da investigação em [roadmap-ideias.md](roadmap-ideias.md), com as decis�
 
 | ID | Nome | O que faz | Documento |
 | --- | --- | --- | --- |
-| 104 | Marcador de decisão em texto vira decisão real | Garante que uma pergunta do agente ao usuário sempre abre uma decisão, mesmo quando o provedor responde com o marcador de texto `#decisao` em vez de chamar `request_decision`. | [104](backlog/104.md) |
 | 105 | Resposta de decisão edita o card de origem | Faz a resposta a uma decisão de triagem continuar o mesmo card, em vez de o orquestrador criar um card novo. | [105](backlog/105.md) |
 | 106 | Foco do composer ao trocar de modo | Mantém o cursor e o foco no texto quando o composer da barra cresce de estendido para super estendido. | [106](backlog/106.md) |
 | 107 | Erros das CLIs com UX clara | Traduz falhas das CLIs em mensagens curtas, com causa e ação, em vez de despejar a saída bruta. | [107](backlog/107.md) |

@@ -1,6 +1,5 @@
 use crate::agents::{Agent, Team};
 use crate::db::CardOperation;
-use crate::events::DecisionKind;
 use crate::mcp::SlotDecision;
 use crate::task::{parse_update_line, Change};
 
@@ -18,11 +17,9 @@ const CARD_EMPTY_TITLE: &str = "o título do card não pode ser vazio";
 const DELEGATION_MARK: char = '@';
 const DELEGATION_SEPARATOR: char = ':';
 
+// A linha #decisao sai do texto mesmo malformada: o motivo da recusa volta ao agente.
 pub(super) struct ParsedDecision {
-    pub(super) kind: DecisionKind,
-    pub(super) title: String,
-    pub(super) detail: String,
-    pub(super) options: Vec<String>,
+    pub(super) decision: Result<SlotDecision, String>,
     pub(super) visible: String,
 }
 
@@ -40,42 +37,22 @@ pub(super) fn parse_decision(reply: &str) -> Option<ParsedDecision> {
         .map(|(_, line)| *line)
         .collect();
     Some(ParsedDecision {
-        visible: visible.join(
-            "
-",
-        ),
-        ..decision
+        decision,
+        visible: visible.join("\n"),
     })
 }
 
-fn decision_line(line: &str) -> Option<ParsedDecision> {
+fn decision_line(line: &str) -> Option<Result<SlotDecision, String>> {
     let rest = line.trim().strip_prefix(DECISION_MARK)?;
     let mut fields = rest.splitn(DECISION_FIELD_COUNT, DECISION_FIELD_SEPARATOR);
-    let kind = DecisionKind::parse(fields.next()?.trim())?;
-    let title = fields.next()?.trim();
-    if title.is_empty() {
-        return None;
-    }
-    let detail = fields.next().unwrap_or_default().trim();
-    let options: Vec<String> = fields
+    let kind = fields.next().unwrap_or_default();
+    let title = fields.next().unwrap_or_default();
+    let detail = fields.next().unwrap_or_default();
+    let options = fields
         .next()
         .unwrap_or_default()
-        .split(DECISION_OPTION_SEPARATOR)
-        .map(str::trim)
-        .filter(|option| !option.is_empty())
-        .map(str::to_string)
-        .collect();
-    // Escolha sem opções não tem como ser respondida; a linha vira texto comum.
-    if kind == DecisionKind::Escolha && options.is_empty() {
-        return None;
-    }
-    Some(ParsedDecision {
-        kind,
-        title: title.to_string(),
-        detail: detail.to_string(),
-        options,
-        visible: String::new(),
-    })
+        .split(DECISION_OPTION_SEPARATOR);
+    Some(SlotDecision::validated(kind, title, detail, options))
 }
 
 pub(super) struct ParsedReply {
@@ -178,19 +155,5 @@ fn move_operation(args: &str) -> Result<CardOperation, String> {
             })
         }
         _ => Err(CARD_INCOMPLETE.to_string()),
-    }
-}
-
-impl ParsedDecision {
-    pub(super) fn split(self) -> (SlotDecision, String) {
-        (
-            SlotDecision {
-                kind: self.kind,
-                title: self.title,
-                detail: self.detail,
-                options: self.options,
-            },
-            self.visible,
-        )
     }
 }

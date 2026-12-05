@@ -119,12 +119,10 @@ const DELEGATION_TO_SELF: &str = "Você não pode delegar a si mesmo.";
 const DECISION_REGISTERED: &str = "Decisão registrada. Termine a resposta agora.";
 const DECISION_ALREADY_REGISTERED: &str =
     "Já há uma decisão registrada nesta resposta. Termine a resposta agora.";
-const DECISION_EMPTY_TITLE: &str = "O título da decisão não pode ser vazio.";
 
 const PROPOSAL_REGISTERED: &str = "Proposta registrada. Escreva a resposta normalmente.";
 const PROPOSAL_ALREADY_REGISTERED: &str = "Já há um pedido proposto nesta resposta.";
 const PROPOSAL_EMPTY_TITLE: &str = "O título do pedido não pode ser vazio.";
-const DECISION_CHOICE_WITHOUT_OPTIONS: &str = "Uma decisão do tipo escolha precisa de opções.";
 const CHECKED_MARK: &str = "[x]";
 const UNCHECKED_MARK: &str = "[ ]";
 const CRITERION_DONE: &str = "marcado";
