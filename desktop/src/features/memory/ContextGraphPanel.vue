@@ -40,6 +40,9 @@ interface PositionedEdge {
   d: string
 }
 
+import GraphClusterMembers from './GraphClusterMembers.vue'
+import GraphCompactionBar from './GraphCompactionBar.vue'
+
 const { t } = useI18n()
 
 const KIND_LABEL = computed<Record<ContextGraphNodeKind, string>>(() => ({
@@ -49,6 +52,7 @@ const KIND_LABEL = computed<Record<ContextGraphNodeKind, string>>(() => ({
   card: t('memory.graphPanel.kindCard'),
   file: t('memory.graphPanel.kindFile'),
   artifact: t('memory.graphPanel.kindArtifact'),
+  cluster: t('memory.graphPanel.kindCluster'),
 }))
 
 const KIND_COLOR: Record<ContextGraphNodeKind, string> = {
@@ -58,6 +62,7 @@ const KIND_COLOR: Record<ContextGraphNodeKind, string> = {
   card: 'var(--color-mark-yellow)',
   file: 'var(--color-accent-soft)',
   artifact: 'var(--color-warn-soft)',
+  cluster: 'var(--color-surface-2)',
 }
 
 const BADGE_CLASSES: Record<ContextGraphOptimizationKind, string> = {
@@ -76,6 +81,7 @@ const error = ref<string | null>(null)
 const selectedNodeId = ref<string | null>(null)
 const hoveredNodeId = ref<string | null>(null)
 const activeKindFilter = ref<ContextGraphNodeKind | 'all'>('all')
+const showAll = ref(false)
 const expandedOptId = ref<string | null>(null)
 
 // Pan, zoom & node drag state for the organic constellation view
@@ -100,7 +106,7 @@ async function loadGraph(projectId: number | undefined): Promise<void> {
   loading.value = true
   error.value = null
   try {
-    graph.value = await getContextGraph(projectId)
+    graph.value = await getContextGraph(projectId, !showAll.value)
     selectedNodeId.value = null
     expandedOptId.value = null
     draggedPositions.value = {}
@@ -198,8 +204,8 @@ function onNodeClick(id: string): void {
 }
 
 watch(
-  () => projects.selected?.id,
-  (projectId) => {
+  () => [projects.selected?.id, showAll.value] as const,
+  ([projectId]) => {
     void loadGraph(projectId)
   },
   { immediate: true },
@@ -503,6 +509,7 @@ const kindCounts = computed(() => {
     card: 0,
     file: 0,
     artifact: 0,
+    cluster: 0,
   }
   for (const n of graph.value?.nodes ?? []) {
     counts[n.kind] = (counts[n.kind] ?? 0) + 1
@@ -571,6 +578,7 @@ function nodeColor(node: ContextGraphNode): string {
       {{ loading ? t('memory.graphPanel.refreshing') : t('memory.graphPanel.refresh') }}
     </UiButton>
   </div>
+  <GraphCompactionBar v-model:show-all="showAll" :compaction="graph?.compaction" />
 
   <p v-if="error" class="px-4.5 pb-4 text-caption text-danger">
     {{ error }}
@@ -724,6 +732,7 @@ function nodeColor(node: ContextGraphNode): string {
         </div>
 
         <h3 class="wrap-break-word text-label font-semibold text-ink">{{ selectedNode.label }}</h3>
+        <GraphClusterMembers :compaction="graph?.compaction" :node-id="selectedNode.id" />
         <MarkdownText
           v-if="selectedNode.subtitle || selectedNode.path"
           :text="(selectedNode.subtitle ?? selectedNode.path)!"

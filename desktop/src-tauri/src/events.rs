@@ -70,6 +70,12 @@ pub enum AgentState {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
+pub enum CompactionScope {
+    Session,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum DecisionKind {
     Aprovacao,
     Escolha,
@@ -246,6 +252,16 @@ pub enum VokiaEvent {
         // Modo de execução que aprovou o pedido; ausente quando foi uma regra salva.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mode: Option<ExecutionMode>,
+    },
+    // O contexto de um agente foi compactado (sessão rotacionada com pacote de passagem); tamanhos em tokens, o "depois" estimado.
+    #[serde(rename_all = "camelCase")]
+    ContextCompacted {
+        project_id: i64,
+        agent: Agent,
+        item_id: Option<String>,
+        scope: CompactionScope,
+        before_tokens: u64,
+        after_tokens: u64,
     },
     // Modelo e motivo escolhidos para a etapa de um card: a interface mostra e deixa o usuário trocar o nível.
     #[serde(rename_all = "camelCase")]

@@ -314,7 +314,9 @@
         "economyAuto": "Ligar sozinho perto do limite",
         "economyAutoHint": "ao passar do aviso de cota: perguntar, ligar automático ou nunca; volta a Normal quando renova",
         "routing": "Modelo por tipo de etapa",
-        "routingHint": "pesquisa e etapas simples usam o modelo leve (ou um grátis do provedor); etapas grandes e devolvidas sobem de nível"
+        "routingHint": "pesquisa e etapas simples usam o modelo leve (ou um grátis do provedor); etapas grandes e devolvidas sobem de nível",
+        "autoCompact": "Compactar contexto automaticamente",
+        "autoCompactHint": "ao passar dessa parte da janela de contexto, a sessão do agente recomeça com um pacote de passagem (plano, etapa atual, decisões, arquivos e mensagens recentes)"
       },
       "updates": {
         "description": "a Vokia se atualiza pelo GitHub Releases",
@@ -382,7 +384,8 @@
       "ask": "Perguntar",
       "on": "Automático",
       "off": "Desligado"
-    }
+    },
+    "autoCompactLabel": "Porcentagem do contexto para compactar"
   },
   "team": {
     "pageTitle": "Conversas",
@@ -1866,7 +1869,8 @@
       "kindMemory": "Memória",
       "kindCard": "Card",
       "kindFile": "Arquivo",
-      "kindArtifact": "Artefato"
+      "kindArtifact": "Artefato",
+      "kindCluster": "Grupo"
     },
     "suggestions": {
       "title": "Sugestões de aprendizado",
@@ -1927,6 +1931,13 @@
     "graphScan": {
       "started": "Mapeando grafo de memória de \"{name}\" (varredura somente leitura)...",
       "completed": "Mapeamento de \"{name}\" concluído por {agent}: {memories} memórias criadas e {files} arquivos vinculados ao grafo de memória."
+    },
+    "graphCompaction": {
+      "summary": "Grafo compactado: {before} nós viraram {after}. Só os nós longe do foco foram agrupados.",
+      "showingAll": "Mostrando todos os nós.",
+      "showAll": "Mostrar tudo",
+      "compact": "Compactar",
+      "members": "{count} nós neste grupo"
     }
   },
   "decisions": {
@@ -3740,5 +3751,8 @@
     "enabledLabel": "Escolher o modelo de cada etapa pela classe dela",
     "tierLabel": "Nível de modelo da classe {class}",
     "effortLabel": "Esforço de raciocínio da classe {class}"
+  },
+  "contextCompaction": {
+    "session": "Contexto de {agent} compactado: {before} → {after} tokens. A etapa continua numa sessão nova com o pacote de passagem."
   }
 }

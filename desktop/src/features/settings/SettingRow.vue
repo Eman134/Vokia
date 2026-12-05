@@ -35,6 +35,7 @@ import {
   LEARNING_TURN_CADENCE_SETTING_KEY,
   NOTIFICATIONS_ENABLED_SETTING_KEY,
   USAGE_PAUSE_THRESHOLD_SETTING_KEY,
+  AUTO_COMPACT_PERCENT_SETTING_KEY,
   eraseAllData,
   fetchSettings,
   saveSetting,
@@ -101,6 +102,14 @@ const PAUSE_THRESHOLD_OPTIONS = computed((): readonly { label: string; value: Pa
   { label: '95%', value: '95' },
   { label: t('common.off'), value: 'off' },
 ])
+const AUTO_COMPACT_CHOICES = ['50', '60', '70', '80', '90', 'off'] as const
+type AutoCompactChoice = (typeof AUTO_COMPACT_CHOICES)[number]
+const DEFAULT_AUTO_COMPACT: AutoCompactChoice = '70'
+const AUTO_COMPACT_OPTIONS = computed((): readonly { label: string; value: AutoCompactChoice }[] =>
+  AUTO_COMPACT_CHOICES.map((value) => ({ label: value === 'off' ? t('common.off') : `${value}%`, value })),
+)
+const autoCompact = ref<AutoCompactChoice>(DEFAULT_AUTO_COMPACT)
+const autoCompactError = ref<string | null>(null)
 const usagePauseThreshold = ref<PauseThresholdChoice>('90')
 const usagePauseThresholdError = ref<string | null>(null)
 const DEFAULT_CONTINUATION_ENABLED = true
@@ -328,6 +337,29 @@ async function chooseUsagePauseThreshold(next: PauseThresholdChoice): Promise<vo
   }
 }
 
+async function loadAutoCompact(): Promise<void> {
+  try {
+    const stored = (await fetchSettings())[AUTO_COMPACT_PERCENT_SETTING_KEY]
+    if (AUTO_COMPACT_CHOICES.some((choice) => choice === stored)) {
+      autoCompact.value = stored as AutoCompactChoice
+    }
+  } catch (error) {
+    autoCompactError.value = t('settings.errors.readUsageThreshold', { error: String(error) })
+  }
+}
+
+async function chooseAutoCompact(next: AutoCompactChoice): Promise<void> {
+  const previous = autoCompact.value
+  autoCompact.value = next
+  try {
+    await saveSetting(AUTO_COMPACT_PERCENT_SETTING_KEY, next)
+    autoCompactError.value = null
+  } catch (error) {
+    autoCompact.value = previous
+    autoCompactError.value = t('settings.errors.saveUsageThreshold', { error: String(error) })
+  }
+}
+
 async function loadNotificationsEnabled(): Promise<void> {
   try {
     const stored = (await fetchSettings())[NOTIFICATIONS_ENABLED_SETTING_KEY]
@@ -360,6 +392,9 @@ onMounted(() => {
   }
   if (props.item.kind === 'row' && props.item.control.kind === 'usage-pause-threshold') {
     void loadUsagePauseThreshold()
+  }
+  if (props.item.kind === 'row' && props.item.control.kind === 'auto-compact-percent') {
+    void loadAutoCompact()
   }
   if (props.item.kind === 'row' && (props.item.control.kind === 'economy-level' || props.item.control.kind === 'economy-auto')) {
     void economy.load()
@@ -560,6 +595,16 @@ function toOptions(labels: readonly string[]) {
         <p v-if="economy.error" role="alert" :class="ERROR_CLASSES">{{ economy.error }}</p>
       </div>
       <RoutingTableEditor v-else-if="item.control.kind === 'routing-table'" />
+      <div v-else-if="item.control.kind === 'auto-compact-percent'" :class="STACK_CLASSES">
+        <UiSegmented
+          :options="AUTO_COMPACT_OPTIONS"
+          :model-value="autoCompact"
+          :label="t('settings.autoCompactLabel')"
+          data-testid="auto-compact-segmented"
+          @update:model-value="chooseAutoCompact"
+        />
+        <p v-if="autoCompactError" role="alert" :class="ERROR_CLASSES">{{ autoCompactError }}</p>
+      </div>
       <div v-else-if="item.control.kind === 'economy-auto'" :class="STACK_CLASSES">
         <UiSegmented
           :options="ECONOMY_AUTO_OPTIONS"

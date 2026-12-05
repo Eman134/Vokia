@@ -1469,8 +1469,9 @@ fn labeled_request(request: &str, intent: &DelegationIntent) -> String {
         .as_deref()
         .and_then(|kind| KIND_LABELS.iter().find(|(name, _)| *name == kind))
         .map(|(_, label)| *label);
+    let request = crate::task::summarize_terminal_output(request);
     match (label, intent.item_id.as_deref()) {
-        (None, _) => request.to_string(),
+        (None, _) => request,
         (Some(label), Some(item)) => format!("{label} de {item}: {request}"),
         (Some(label), None) => format!("{label}: {request}"),
     }

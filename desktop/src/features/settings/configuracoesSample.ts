@@ -15,6 +15,7 @@ type SettingsControl =
   | { kind: 'economy-level' }
   | { kind: 'economy-auto' }
   | { kind: 'routing-table' }
+  | { kind: 'auto-compact-percent' }
   | { kind: 'continuation-enabled' }
   | { kind: 'continuation-max-count' }
   | { kind: 'learning-mode' }
@@ -894,6 +895,16 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
           return t('settings.sections.usageLimits.routingHint')
         },
         control: { kind: 'routing-table' },
+      },
+      {
+        kind: 'row',
+        get label() {
+          return t('settings.sections.usageLimits.autoCompact')
+        },
+        get hint() {
+          return t('settings.sections.usageLimits.autoCompactHint')
+        },
+        control: { kind: 'auto-compact-percent' },
       },
       {
         kind: 'row',

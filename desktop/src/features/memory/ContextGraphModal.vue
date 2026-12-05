@@ -6,6 +6,8 @@ import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import ContextGraphCanvas from './ContextGraphCanvas.vue'
+import GraphClusterMembers from './GraphClusterMembers.vue'
+import GraphCompactionBar from './GraphCompactionBar.vue'
 import { useLearningSuggestions } from './useLearningSuggestions'
 import {
   getContextGraph,
@@ -14,6 +16,7 @@ import {
   type ContextGraphEdge,
   type ContextGraphNode,
   type ContextGraphOptimization,
+  type GraphCompaction,
   type ProjectMemory,
 } from './learningApi'
 
@@ -41,6 +44,8 @@ const nodes = ref<ContextGraphNode[]>([])
 const edges = ref<ContextGraphEdge[]>([])
 const memories = ref<ProjectMemory[]>([])
 const optimizations = ref<ContextGraphOptimization[]>([])
+const compaction = ref<GraphCompaction | undefined>(undefined)
+const showAll = ref(false)
 const selectedNodeId = ref<string | null>(null)
 
 const draftFact = ref('')
@@ -62,16 +67,18 @@ async function load(): Promise<void> {
   draftFact.value = cleanText.length > 220 ? `${cleanText.slice(0, 217)}…` : cleanText
   try {
     const q = props.query.trim()
-    const res = await memoryGraphQuery(props.projectId, q, 20)
+    const res = await memoryGraphQuery(props.projectId, q, 20, !showAll.value)
     if (res.nodes.length === 0 && q !== '') {
-      const full = await getContextGraph(props.projectId)
+      const full = await getContextGraph(props.projectId, !showAll.value)
       nodes.value = full.nodes
       edges.value = full.edges
       optimizations.value = full.optimizations
+      compaction.value = full.compaction
     } else {
       nodes.value = res.nodes
       edges.value = res.edges
       optimizations.value = res.optimizations
+      compaction.value = res.compaction
     }
     memories.value = res.memories
   } catch (err) {
@@ -122,7 +129,7 @@ function onKeyDown(e: KeyboardEvent): void {
 }
 
 watch(
-  () => [props.open, props.projectId, props.query],
+  () => [props.open, props.projectId, props.query, showAll.value],
   () => {
     if (props.open) void load()
   },
@@ -159,6 +166,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
               <span>{{ t('memory.graphModal.relatedGraph', { nodes: nodes.length, edges: edges.length }) }}</span>
               <UiSkeleton v-if="loading" type="list-item-two-line" :count="2" />
             </div>
+            <GraphCompactionBar v-model:show-all="showAll" :compaction="compaction" />
             <div v-if="nodes.length === 0 && !loading" class="p-4 text-caption text-muted">
               {{ t('memory.graphModal.emptyContext') }}
             </div>
@@ -170,6 +178,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
             />
             <div v-if="selectedNode" class="flex items-start gap-2.5 border-t border-line bg-surface px-3.5 py-2.5 text-small text-ink">
               <span class="mt-0.5 shrink-0 rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny font-semibold text-accent">{{ selectedNode.kind }}</span>
+              <GraphClusterMembers :compaction="compaction" :node-id="selectedNode.id" />
               <MarkdownText
                 :text="selectedNode.subtitle ?? selectedNode.path ?? selectedNode.label"
                 tasks

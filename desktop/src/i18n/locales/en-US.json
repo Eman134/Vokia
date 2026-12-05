@@ -314,7 +314,9 @@
         "economyAuto": "Turn on by itself near the limit",
         "economyAutoHint": "when quota passes the warning: ask, turn on automatically or never; goes back to Normal when it renews",
         "routing": "Model per step type",
-        "routingHint": "research and simple steps use the light model (or a free one from the provider); large and returned steps move up a level"
+        "routingHint": "research and simple steps use the light model (or a free one from the provider); large and returned steps move up a level",
+        "autoCompact": "Compact context automatically",
+        "autoCompactHint": "past this share of the context window the agent's session restarts with a handoff packet (plan, current step, decisions, files and recent messages)"
       },
       "updates": {
         "description": "Vokia updates via GitHub Releases",
@@ -382,7 +384,8 @@
       "ask": "Ask",
       "on": "Automatic",
       "off": "Off"
-    }
+    },
+    "autoCompactLabel": "Context percentage to compact at"
   },
   "team": {
     "pageTitle": "Conversations",
@@ -1866,7 +1869,8 @@
       "kindMemory": "Memory",
       "kindCard": "Card",
       "kindFile": "File",
-      "kindArtifact": "Artifact"
+      "kindArtifact": "Artifact",
+      "kindCluster": "Group"
     },
     "suggestions": {
       "title": "Learning suggestions",
@@ -1927,6 +1931,13 @@
     "graphScan": {
       "started": "Mapping memory graph for \"{name}\" (read-only scan)...",
       "completed": "Mapping of \"{name}\" completed by {agent}: {memories} memories created and {files} files linked to the memory graph."
+    },
+    "graphCompaction": {
+      "summary": "Graph compacted: {before} nodes became {after}. Only nodes far from the focus were grouped.",
+      "showingAll": "Showing every node.",
+      "showAll": "Show all",
+      "compact": "Compact",
+      "members": "{count} nodes in this group"
     }
   },
   "decisions": {
@@ -3740,5 +3751,8 @@
     "enabledLabel": "Pick each step's model by its class",
     "tierLabel": "Model level for the {class} class",
     "effortLabel": "Reasoning effort for the {class} class"
+  },
+  "contextCompaction": {
+    "session": "{agent}'s context compacted: {before} → {after} tokens. The step continues in a new session with the handoff packet."
   }
 }

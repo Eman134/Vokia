@@ -26,6 +26,7 @@ const NODE_COLOR: Record<ContextGraphNodeKind, string> = {
   card: 'var(--color-mark-yellow)',
   file: 'var(--color-accent-soft)',
   artifact: 'var(--color-warn-soft)',
+  cluster: 'var(--color-surface-2)',
 }
 
 const props = defineProps<{

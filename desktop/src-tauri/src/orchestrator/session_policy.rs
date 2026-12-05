@@ -1,16 +1,40 @@
 pub const FRESH_AFTER_STALLS: u32 = 2;
 pub const SESSION_RECOVERY_LIMIT: u32 = 2;
-pub const SESSION_ROTATE_MESSAGES: u32 = 30;
-pub const SESSION_ROTATE_INPUT_TOKENS: u64 = 180_000;
+use crate::claude::TurnUsage;
 
-pub fn should_rotate_session(
-    has_live_or_resumed: bool,
-    messages: u32,
-    last_input_tokens: u64,
-) -> bool {
-    has_live_or_resumed
-        && (messages >= SESSION_ROTATE_MESSAGES
-            || last_input_tokens >= SESSION_ROTATE_INPUT_TOKENS)
+pub const SESSION_ROTATE_MESSAGES: u32 = 30;
+const PERCENT_SCALE: u64 = 100;
+// Estimativa só para mostrar o tamanho do pacote de passagem; a contagem real é a do provedor.
+pub const CHARS_PER_TOKEN: usize = 4;
+
+// Quanto da janela de contexto a última chamada ocupou; sem janela informada pelo provedor, só vale a regra por mensagens.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ContextLoad {
+    pub tokens: u64,
+    pub window: Option<u64>,
+}
+
+impl ContextLoad {
+    pub fn from_usage(usage: &TurnUsage) -> Self {
+        Self {
+            tokens: usage.context_tokens.unwrap_or(0),
+            window: usage.context_window,
+        }
+    }
+
+    pub fn percent(&self) -> Option<u64> {
+        let window = self.window.filter(|window| *window > 0)?;
+        Some(self.tokens * PERCENT_SCALE / window)
+    }
+}
+
+// Uma só decisão para os dois pontos que rotacionam: abrir sessão nova e montar o pacote de passagem.
+pub fn rotation_due(messages: u32, load: &ContextLoad, compact_percent: Option<u8>) -> bool {
+    messages >= SESSION_ROTATE_MESSAGES
+        || compact_percent.is_some_and(|limit| {
+            load.percent()
+                .is_some_and(|used| used >= u64::from(limit))
+        })
 }
 pub const SESSION_IDLE_LIMIT_SECS: u64 = 600;
 pub const SESSION_REAP_INTERVAL_SECS: u64 = 180;

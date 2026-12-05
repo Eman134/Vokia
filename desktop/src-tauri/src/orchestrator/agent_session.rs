@@ -8,11 +8,12 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::{Agent, AgentProfile, Team};
 use crate::claude::{Access, ClaudeError, LiveSession, ProjectAccess, Reply, TurnActivity, TurnUsage};
+use crate::db::AUTO_COMPACT_DEFAULT_PERCENT;
 use crate::db::{
     load_recent_work_steps_safe, work_steps_session_key, Db, DbError, DbState,
     OrchestrationSnapshot, GRANT_SESSION, SETTING_AUTO_TRIAGE, SETTING_PERMISSION_GRANT,
 };
-use crate::events::{AgentState, Speaker, VokiaEvent};
+use crate::events::{AgentState, CompactionScope, Speaker, VokiaEvent};
 use crate::mcp::{
     Binding, ExchangeOutcome, ExchangeSlot, ExternalMcpServer, McpServer, McpSession, McpState,
     ToolScope, CONFIG_DIR,
@@ -43,8 +44,8 @@ use super::prompts::{
 };
 use crate::roles::RoleRegistry;
 use super::session_policy::{
-    call_mode, CallMode, SESSION_CLOSE_TIMEOUT_SECS, SESSION_IDLE_LIMIT_SECS,
-    SESSION_RECOVERY_LIMIT, SESSION_ROTATE_MESSAGES,
+    call_mode, CallMode, ContextLoad, CHARS_PER_TOKEN, SESSION_CLOSE_TIMEOUT_SECS,
+    SESSION_IDLE_LIMIT_SECS, SESSION_RECOVERY_LIMIT,
 };
 use super::session_pool::{ExchangeSessions, NO_PID};
 use super::turns::Exchange;
@@ -282,21 +283,33 @@ async fn run_step(
             &current_provider,
         );
         let provider_switched = previous_provider.is_some();
-        let rotating_session = super::session_policy::should_rotate_session(
-            held.guard.live.is_some() || stored_session.is_some(),
-            held.guard.messages,
-            0,
-        );
+        held.guard.compact_percent = compact_percent(app);
+        let rotating_session =
+            (held.guard.live.is_some() || stored_session.is_some()) && held.guard.rotation_due();
         let handoff_prompts = if provider_switched || rotating_session {
             let reason = handoff_reason_label(fallback_reason, provider_switched, rotating_session);
-            Some(build_handoff_prompts(
+            let handoff = build_handoff_prompts(
                 exchange,
                 agent,
                 prompts,
                 previous_provider.as_ref(),
                 &current_provider,
                 Some(reason),
-            ))
+            );
+            if rotating_session && !provider_switched {
+                emit(
+                    app,
+                    VokiaEvent::ContextCompacted {
+                        project_id: key.project_id,
+                        agent: agent.clone(),
+                        item_id: exchange.item_id.map(str::to_string),
+                        scope: CompactionScope::Session,
+                        before_tokens: held.guard.context.tokens,
+                        after_tokens: (handoff.opening.chars().count() / CHARS_PER_TOKEN) as u64,
+                    },
+                )?;
+            }
+            Some(handoff)
         } else {
             None
         };
@@ -612,6 +625,13 @@ fn paused_agents(app: &AppHandle, project_id: i64) -> Result<Vec<Agent>, FlowErr
 
 const AUTO_TRIAGE_ENABLED: &str = "true";
 
+fn compact_percent(app: &AppHandle) -> Option<u8> {
+    app.state::<DbState>()
+        .db()
+        .and_then(|db| db.auto_compact_percent().ok())
+        .unwrap_or(Some(AUTO_COMPACT_DEFAULT_PERCENT))
+}
+
 fn setting_equals(app: &AppHandle, key: &str, expected: &str) -> Result<bool, FlowError> {
     let state = app.state::<DbState>();
     let Some(db) = state.db() else {
@@ -825,6 +845,8 @@ fn build_handoff_prompts(
 }
 
 fn compact_context_text(raw: &str, max_chars: usize) -> String {
+    let raw = crate::task::summarize_terminal_output(raw);
+    let raw = raw.as_str();
     // Tool-result clearing: remove blocos verbosos de stdout/compilação antes de compactar.
     let mut cleaned_lines: Vec<&str> = Vec::new();
     let mut skipping_verbose = false;
@@ -1050,6 +1072,8 @@ pub(super) struct AgentSession {
     pub(super) live: Option<LiveSession>,
     pub(super) session_id: Option<String>,
     pub(super) messages: u32,
+    pub(super) context: ContextLoad,
+    pub(super) compact_percent: Option<u8>,
     pub(super) recoveries: u32,
     pub(super) fresh_only: bool,
     pub(super) last_used: Option<Instant>,
@@ -1065,6 +1089,10 @@ impl AgentSession {
     pub(super) fn begin_exchange(&mut self) {
         self.recoveries = 0;
         self.fresh_only = false;
+    }
+
+    pub(super) fn rotation_due(&self) -> bool {
+        super::session_policy::rotation_due(self.messages, &self.context, self.compact_percent)
     }
 
     pub(super) fn forget_grants(&self) {
@@ -1154,6 +1182,10 @@ impl AgentSession {
             self.close_live().await;
         }
         if self.live.is_none() {
+            if self.rotation_due() {
+                self.session_id = None;
+                store.clear()?;
+            }
             if self.session_id.is_none() {
                 self.session_id = store.load()?.filter(|id| !id.contains(':'));
             }
@@ -1164,7 +1196,7 @@ impl AgentSession {
             };
             return Ok(Some(attempt));
         }
-        if self.messages >= SESSION_ROTATE_MESSAGES {
+        if self.rotation_due() {
             self.close_live().await;
             self.session_id = None;
             return Ok(Some(Attempt::Open));
@@ -1228,6 +1260,11 @@ impl AgentSession {
                     Attempt::Open | Attempt::Minimal => 1,
                     Attempt::Reuse | Attempt::Resume => self.messages + 1,
                 };
+                self.context = reply
+                    .usage
+                    .as_ref()
+                    .map(ContextLoad::from_usage)
+                    .unwrap_or_default();
                 self.last_used = Some(Instant::now());
                 self.preloaded_at = None;
                 self.provider_key = Some((call.adapter.config().id.clone(), call.model.clone()));

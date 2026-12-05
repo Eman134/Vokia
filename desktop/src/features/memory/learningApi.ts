@@ -53,7 +53,7 @@ export interface ReviewOutcome {
   model?: string
 }
 
-export type ContextGraphNodeKind = 'memory' | 'decision' | 'keyword' | 'card' | 'file' | 'artifact'
+export type ContextGraphNodeKind = 'memory' | 'decision' | 'keyword' | 'card' | 'file' | 'artifact' | 'cluster'
 export type ContextGraphEdgeKind =
   | 'task_path'
   | 'conflict_risk'
@@ -98,11 +98,24 @@ export interface ContextGraphOptimization {
   cardIds: string[]
 }
 
+export interface CompactedGroup {
+  id: string
+  kind: string
+  members: ContextGraphNode[]
+}
+
+export interface GraphCompaction {
+  groups: CompactedGroup[]
+  beforeNodes: number
+  afterNodes: number
+}
+
 export interface ContextGraph {
   projectId: number
   nodes: ContextGraphNode[]
   edges: ContextGraphEdge[]
   optimizations: ContextGraphOptimization[]
+  compaction?: GraphCompaction
 }
 
 export function listLearningSuggestions(
@@ -161,11 +174,12 @@ export interface MemoryGraphQueryResult {
   nodes: ContextGraphNode[]
   edges: ContextGraphEdge[]
   optimizations: ContextGraphOptimization[]
+  compaction?: GraphCompaction
 }
 
-export function getContextGraph(projectId: number): Promise<ContextGraph> {
+export function getContextGraph(projectId: number, compact = false): Promise<ContextGraph> {
   return invoke<ContextGraph>('get_context_graph', {
-    args: { projectId },
+    args: { projectId, compact },
   })
 }
 
@@ -173,9 +187,10 @@ export function memoryGraphQuery(
   projectId: number,
   query: string,
   limit = 20,
+  compact = false,
 ): Promise<MemoryGraphQueryResult> {
   return invoke<MemoryGraphQueryResult>('memory_graph_query', {
-    args: { projectId, query, limit },
+    args: { projectId, query, limit, compact },
   })
 }
 

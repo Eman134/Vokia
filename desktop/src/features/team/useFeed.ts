@@ -292,6 +292,17 @@ export const useFeed = defineStore('feed', () => {
         delete liveActivityItem.value[key]
       }
     }),
+    onEvent('context-compacted', (event) => {
+      if (event.projectId === projects.selected?.id) {
+        notify(
+          t(`contextCompaction.${event.scope}`, {
+            agent: agentName(event.agent),
+            before: event.beforeTokens,
+            after: event.afterTokens,
+          }),
+        )
+      }
+    }),
     onEvent('turn-continuation', (event) => {
       if (event.projectId === projects.selected?.id) {
         feed.value.push(event)

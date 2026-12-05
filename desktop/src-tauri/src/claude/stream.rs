@@ -165,6 +165,9 @@ pub(super) struct CliResponse {
     model_usage: Option<Json>,
     #[serde(skip)]
     assistant_model: Option<String>,
+    // Entrada da última chamada do turno (não a soma do turno): é o que ocupa a janela de contexto agora.
+    #[serde(skip)]
+    assistant_context_tokens: Option<u64>,
 }
 
 impl CliResponse {
@@ -222,8 +225,19 @@ impl CliResponse {
             thought_tokens: None,
             cost_usd,
             is_fallback: None,
+            context_tokens: self.assistant_context_tokens,
+            context_window: self.context_window(),
             ..Default::default()
         })
+    }
+
+    fn context_window(&self) -> Option<u64> {
+        self.model_usage
+            .as_ref()
+            .and_then(Json::as_object)
+            .and_then(|map| map.values().next())
+            .and_then(|model| model.get("contextWindow"))
+            .and_then(Json::as_u64)
     }
 }
 
@@ -263,6 +277,7 @@ pub(super) struct StreamAccumulator {
     response: Option<CliResponse>,
     limits: Option<RateLimits>,
     assistant_model: Option<String>,
+    assistant_context_tokens: Option<u64>,
 }
 
 impl StreamAccumulator {
@@ -288,6 +303,9 @@ impl StreamAccumulator {
                     {
                         self.assistant_model = Some(model.to_string());
                     }
+                    if let Some(tokens) = context_tokens_of(&value) {
+                        self.assistant_context_tokens = Some(tokens);
+                    }
                 }
             }
             // Um formato novo de limite não pode derrubar a conversa: a linha é ignorada.
@@ -306,8 +324,16 @@ impl StreamAccumulator {
         if response.assistant_model.is_none() {
             response.assistant_model = self.assistant_model;
         }
+        response.assistant_context_tokens = self.assistant_context_tokens;
         Ok((response, self.limits))
     }
+}
+
+fn context_tokens_of(assistant_line: &Json) -> Option<u64> {
+    let usage = assistant_line.pointer("/message/usage")?;
+    let part = |key: &str| usage.get(key).and_then(Json::as_u64).unwrap_or(0);
+    let total = part("input_tokens") + part("cache_read_input_tokens") + part("cache_creation_input_tokens");
+    (total > 0).then_some(total)
 }
 
 pub(super) fn parse_stream(

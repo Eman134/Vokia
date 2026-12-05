@@ -209,6 +209,16 @@ export interface VokiaPermissionByRule {
   mode?: AutoApprovalMode
 }
 
+export interface VokiaContextCompacted {
+  type: 'context-compacted'
+  projectId: number
+  agent: Agent
+  itemId: string | null
+  scope: 'session'
+  beforeTokens: number
+  afterTokens: number
+}
+
 export interface VokiaStepRouted {
   type: 'step-routed'
   projectId: number
@@ -538,6 +548,7 @@ export type VokiaEvent =
   | VokiaPermission
   | VokiaPermissionClosed
   | VokiaPermissionByRule
+  | VokiaContextCompacted
   | VokiaStepRouted
   | VokiaEconomyLevelChanged
   | VokiaExecutionModeChanged

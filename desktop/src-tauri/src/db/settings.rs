@@ -23,6 +23,10 @@ pub const SETTING_CONTINUATION_MAX_COUNT: &str = "continuationMaxCount";
 pub const SETTING_LEARNING_MODE: &str = "learning_mode";
 pub const SETTING_LEARNING_TURN_CADENCE: &str = "learning_turn_cadence";
 pub const SETTING_NOTIFICATIONS_ENABLED: &str = "notifications_enabled";
+pub const SETTING_AUTO_COMPACT_PERCENT: &str = "auto_compact_percent";
+pub const AUTO_COMPACT_OFF: &str = "off";
+pub const AUTO_COMPACT_DEFAULT_PERCENT: u8 = 70;
+const AUTO_COMPACT_VALUES: &[&str] = &["50", "60", "70", "80", "90", AUTO_COMPACT_OFF];
 pub const SETTING_ROUTING_TABLE: &str = "routing_table";
 pub const SETTING_ECONOMY_LEVEL: &str = "economy_level";
 pub const SETTING_ECONOMY_AUTO: &str = "economy_auto";
@@ -116,6 +120,7 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     ),
     (SETTING_NOTIFICATIONS_ENABLED, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_ROUTING_TABLE, SettingRule::Json),
+    (SETTING_AUTO_COMPACT_PERCENT, SettingRule::OneOf(AUTO_COMPACT_VALUES)),
     (SETTING_ECONOMY_LEVEL, SettingRule::OneOf(ECONOMY_LEVEL_VALUES)),
     (SETTING_ECONOMY_AUTO, SettingRule::OneOf(ECONOMY_AUTO_VALUES)),
     (SETTING_ECONOMY_ENGAGED_BY_AUTO, SettingRule::OneOf(BOOL_VALUES)),
@@ -134,6 +139,7 @@ const SETTING_DEFAULTS: &[(&str, &str)] = &[
     (SETTING_LEARNING_TURN_CADENCE, "20"),
     (SETTING_NOTIFICATIONS_ENABLED, "true"),
     (SETTING_ECONOMY_LEVEL, ECONOMY_LEVEL_NORMAL),
+    (SETTING_AUTO_COMPACT_PERCENT, "70"),
     (SETTING_ECONOMY_AUTO, ECONOMY_AUTO_ASK),
     (SETTING_ECONOMY_ENGAGED_BY_AUTO, "false"),
 ];
@@ -171,6 +177,19 @@ impl Db {
             params![key, value],
         )?;
         Ok(())
+    }
+
+    // Porcentagem do contexto a partir da qual a sessão é rotacionada com pacote de passagem; None = desligado.
+    pub fn auto_compact_percent(&self) -> Result<Option<u8>, DbError> {
+        let settings = self.load_settings()?;
+        let value = settings
+            .get(SETTING_AUTO_COMPACT_PERCENT)
+            .map_or("70", String::as_str);
+        Ok(if value == AUTO_COMPACT_OFF {
+            None
+        } else {
+            Some(value.parse().unwrap_or(AUTO_COMPACT_DEFAULT_PERCENT))
+        })
     }
 
     pub fn auto_pause_on_limit(&self) -> Result<bool, DbError> {

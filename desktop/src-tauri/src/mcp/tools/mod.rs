@@ -579,6 +579,7 @@ pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -
                         project_id: binding.project_id,
                         query: args.query,
                         limit: args.limit,
+                        compact: false,
                     },
                 )?;
                 to_json(&serde_json::json!({ "compactContext": res.compact_context }))
