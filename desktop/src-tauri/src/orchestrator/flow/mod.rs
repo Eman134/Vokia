@@ -71,6 +71,8 @@ use crate::task::Change;
 // Sem configuração de gate, a junção segue o padrão do projeto: revisão a cada lote.
 const HUMAN_GATE_LOTE: &str = "lote";
 const EMBER_MAX_INSTANCES: i64 = 3;
+const WORKTREE_WITHOUT_COMMITS: &str =
+    "O repositório ainda não tem commits; o card roda na pasta do projeto, sem worktree.";
 
 fn pick_ember_instance(state: &AppState, project_id: i64) -> Agent {
     let Ok(flow) = state.flow.lock() else {
@@ -1271,9 +1273,15 @@ async fn working_dir(
     let (Some(snapshot), Some(item)) = (snapshot, item_id) else {
         return Ok(project_dir.to_path_buf());
     };
-    if !should_use(&snapshot.settings.worktree_policy, snapshot, Some(item))
-        || !worktree::is_git_repo(project_dir).await
-    {
+    if !should_use(&snapshot.settings.worktree_policy, snapshot, Some(item)) {
+        return Ok(project_dir.to_path_buf());
+    }
+    if !worktree::can_branch(project_dir).await {
+        if worktree::is_git_repo(project_dir).await {
+            if let Ok(db) = app.state::<DbState>().require() {
+                let _ = db.add_card_activity(project_id, item, WORKTREE_WITHOUT_COMMITS);
+            }
+        }
         return Ok(project_dir.to_path_buf());
     }
     let project = load_project(app, project_id)?;

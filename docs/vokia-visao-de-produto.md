@@ -177,7 +177,7 @@ O núcleo fica em `orchestrator/` (turnos, sessões, fluxo, continuação) e `or
 - Cada card que executa ganha um **git worktree** na pasta `worktrees` do projeto e uma branch `vokia/<id>`. A política de worktree é por projeto.
 - **Preparo:** comando de setup e de encerramento (teardown) por projeto, com as variáveis `VOKIA_WORKTREE_PATH`, `VOKIA_PROJECT_ROOT`, `VOKIA_CARD_ID` e `VOKIA_PORT` (porta própria por card). Se o setup falha, o worktree é revertido; falhas aparecem na atividade do card.
 - **Limpeza:** o worktree é removido ao concluir o card (o teardown roda antes) e worktrees mortos são varridos.
-- O projeto precisa estar numa branch; sem branch base, a criação falha com o motivo. Conflito de nome de worktree aparece em balão com a ação **Corrigir**.
+- O projeto precisa estar numa branch com pelo menos um commit. Num repositório ainda sem commits, o card roda na pasta do projeto, sem worktree, e a atividade do card diz por quê. Sem branch base, a criação falha com o motivo. Conflito de nome de worktree aparece em balão com a ação **Corrigir**.
 
 ### 6.7 Permissões e modos de execução
 

@@ -180,6 +180,19 @@ pub async fn is_git_repo(dir: &Path) -> bool {
     )
 }
 
+// Repositório recém-criado tem branch atual mas nenhum commit: `worktree add` recusa com "invalid reference".
+pub async fn can_branch(dir: &Path) -> bool {
+    if !is_git_repo(dir).await {
+        return false;
+    }
+    let Ok(git_path) = find_git() else {
+        return false;
+    };
+    git(&git_path, dir, &["rev-parse", "--verify", "--quiet", "HEAD"])
+        .await
+        .is_ok()
+}
+
 fn spawn_error(error: RunError) -> WorktreeError {
     match error {
         RunError::Spawn(error) => {

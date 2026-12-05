@@ -195,6 +195,28 @@ fn caminho_acima_do_limite_e_recusado_antes_de_criar() {
 }
 
 #[test]
+fn repositorio_sem_commits_nao_tem_base_para_worktree() {
+    let sandbox = Sandbox::new();
+    git_in(&sandbox.project, &["init", "-b", MAIN_BRANCH]);
+
+    assert!(!tauri::async_runtime::block_on(can_branch(&sandbox.project)));
+}
+
+#[test]
+fn repositorio_com_commit_tem_base_para_worktree() {
+    let sandbox = Sandbox::with_repo();
+
+    assert!(tauri::async_runtime::block_on(can_branch(&sandbox.project)));
+}
+
+#[test]
+fn pasta_sem_git_nao_tem_base_para_worktree() {
+    let sandbox = Sandbox::new();
+
+    assert!(!tauri::async_runtime::block_on(can_branch(&sandbox.project)));
+}
+
+#[test]
 fn projeto_sem_git_e_recusado_sem_criar_pasta_de_worktrees() {
     let sandbox = Sandbox::new();
 
