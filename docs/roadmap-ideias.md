@@ -17,7 +17,7 @@ Conferido no código; não entra no roadmap:
 - Plano proposto é artefato; Markdown e tabelas no chat; i18n pt-BR/en-US.
 - Estado "Aguardando <agente>"; árvore de shells e subagentes em execução.
 - Botão "Mapear grafo" e grafo de memória inspirado no Vesalius/MemPalace (bi-temporal).
-- Erro de limite de uso tratado em balão (`UsageLimitFailedNotice`) — revisar no item 107.
+- Erro de limite de uso tratado em balão (`UsageLimitFailedNotice`). Erros das CLIs resumidos para todos os provedores, com detalhes recolhidos e cartão de provedor ausente ou sem login.
 
 ## 2. Decisões tomadas
 
@@ -53,7 +53,6 @@ A ordem segue dependência e risco: primeiro o que corrige o que existe, depois 
 | ID | Item |
 |---|---|
 | [106](backlog/106.md) | Foco do composer ao trocar de modo |
-| [107](backlog/107.md) | Erros das CLIs com UX clara |
 | [108](backlog/108.md) | Despacho de eventos do front por registro (inversão de dependência) |
 
 Conferir no código antes de abrir requisito (podem já estar resolvidos): texto "workspace" no trilho e alinhamento dos ícones recolhido/expandido; título "Etapas" sem etapas; selo "temporário" só na mensagem em que o fallback ocorreu, salvo no banco; estado do agente sem alternar durante uma tarefa; mensagens alinhadas em telas estreitas; texto quebrado da barra ("2 em paralelo · … ☰ · entra na fila dele").

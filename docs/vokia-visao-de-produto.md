@@ -200,6 +200,7 @@ O núcleo fica em `orchestrator/` (turnos, sessões, fluxo, continuação) e `or
 - **Ritmo:** prevê quando a janela acaba no ritmo atual.
 - **Limiares:** aviso em **75%** e pausa em **90%** (ajustáveis). A **pausa automática** é opcional e vem desligada; ligada, pausa os agentes de verdade e retoma quando a janela renova (com 30 s de folga; sem horário de renovação, rechecagem a cada 15 min).
 - **Failover:** ao bater no limite, a cadeia de fallback assume e devolve ao provedor principal quando ele volta.
+- **Erros das CLIs:** valem para qualquer provedor (Claude, Codex, OpenCode, Antigravity). A conversa e o balão mostram só um resumo curto na primeira linha ("A sessão da CLI <provedor> foi encerrada.", "Limite esgotado"); stack trace e JSON ficam recolhidos em "Ver detalhe técnico". Limite informado só no texto de saída abre o fluxo de limite, e texto de login inválido desativa o provedor, sem despejar a saída bruta.
 
 ### 6.9 Vokia Decision
 
@@ -286,6 +287,7 @@ Fixa no centro inferior de **todas as telas**, inclusive no onboarding e no novo
 
 - Balões empilhados acima da barra, um conjunto fixo, sem rolagem, com "fechar todos". Alertas temporários de 5 s (plano iniciado, task delegada, decisão pendente) e erros com origem visível.
 - **Limite de plano:** balão com o mascote em 75% (aviso) e 90% (pausa) e ao renovar.
+- **Provedor ausente ou sem login:** cartão no canto superior direito para cada provedor usado por algum agente que não está instalado ou logado, com o nome dele, o comando de instalação ou de login e "Ver detalhes" recolhido. "Verificar de novo" refaz o diagnóstico sem reiniciar o app; "Dispensar" fecha até a próxima verificação.
 - **Momentos do time** (fato novo, decisão, conflito, conclusão…): preferências por tipo salvas e silenciamento adaptativo quando você ignora vários seguidos.
 - **Festa:** balões e confetes ao concluir um card (ligada por padrão). Na página Tasks a celebração fica no quadro, sem o popup da barra.
 

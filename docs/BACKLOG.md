@@ -68,7 +68,6 @@ Itens da investigação em [roadmap-ideias.md](roadmap-ideias.md), com as decis�
 | ID | Nome | O que faz | Documento |
 | --- | --- | --- | --- |
 | 106 | Foco do composer ao trocar de modo | Mantém o cursor e o foco no texto quando o composer da barra cresce de estendido para super estendido. | [106](backlog/106.md) |
-| 107 | Erros das CLIs com UX clara | Traduz falhas das CLIs em mensagens curtas, com causa e ação, em vez de despejar a saída bruta. | [107](backlog/107.md) |
 | 108 | Despacho de eventos do front por registro | Tira o `switch` central de `useFeed.apply` e faz cada store registrar os tipos de evento que trata (inversão de dependência). | [108](backlog/108.md) |
 
 ### Etapa 1 · Custo e eficiência
