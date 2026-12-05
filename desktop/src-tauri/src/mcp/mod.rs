@@ -85,6 +85,10 @@ pub(crate) mod support;
 mod backlog_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_advisor_tests.rs"]
+mod advisor_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_decision_tests.rs"]
 mod decision_tests;
 

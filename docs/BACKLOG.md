@@ -78,7 +78,7 @@ Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produt
 | ID | Nome | O que faz | Documento |
 | --- | --- | --- | --- |
 | 114 | Meta-pedidos sobre o próprio Vokia | Faz o Ember entender pedidos sobre a equipe e a configuração, não só sobre o código do projeto. | [114](backlog/114.md) |
-| 115 | Advisor | Dá uma segunda opinião barata ao Ember e aos líderes antes de delegar ou concluir. | [115](backlog/115.md) |
+| 115 | Advisor | Agente barato que guia nível e esforço por etapa, revisa entregas e responde consultas dos agentes. | [115](backlog/115.md) |
 | 116 | Agentes observadores | Permite que um agente fora do fluxo comente, reaja ou opine numa conversa quando um gatilho bate. | [116](backlog/116.md) |
 | 117 | Seta de retorno com limite de voltas | Modela loops como implementador → tester → revisor com limite explícito. | [117](backlog/117.md) |
 | 118 | Personalidade por tags e instruções em camadas | Dá personalidade e regras específicas aos agentes sem duplicar instruções. | [118](backlog/118.md) |

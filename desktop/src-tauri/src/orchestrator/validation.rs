@@ -9,6 +9,7 @@ use crate::state::{AppState, RequestContext};
 
 use super::emit::{emit_backlog_changed, emit_feed_note, emit_state, now_millis};
 use super::error::FlowError;
+use super::advisor;
 use super::flow::{handle_request, handle_request_from, load_orchestration, report_failure};
 use super::turns::open_decision;
 
@@ -108,7 +109,13 @@ pub(super) async fn on_flow_end(
         return Ok(());
     }
     let open_decision = has_open_decision(state, project_id, item_id)?;
-    match evaluate(&item, open_decision, finished) {
+    let mut check = evaluate(&item, open_decision, finished);
+    if matches!(check, FinalCheck::Passed { .. }) {
+        if let Some(objection) = advisor::review_delivery(app, project_id, item_id).await {
+            check = FinalCheck::Failed(vec![format!("revisão do Advisor: {objection}")]);
+        }
+    }
+    match check {
         FinalCheck::Passed { met, total } => {
             db.close_card(project_id, item_id, CLOSED_BY_AUTOMATIC)?;
             let text = format!("Concluí {item_id} automaticamente: critérios {met}/{total}.");
@@ -250,6 +257,7 @@ fn send_back(
             },
         )?;
     }
+    advisor::reevaluate_after_return(app, project_id, &item.id, speaker, motive);
     let text = format!("Devolvo {} · {}: {motive}.", item.id, item.title);
     let context = RequestContext::new(None, Some(item.id.clone()), None);
     let app = app.clone();

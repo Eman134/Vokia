@@ -1583,7 +1583,10 @@ pub(super) fn record_passage(
     {
         // Nada na tela depende das passagens, exceto a etapa da task com card, que sai a cada movimento.
         Ok(()) => match item_id {
-            Some(item) => emit_stage(app, project_id, item),
+            Some(item) => {
+                super::advisor::qa_on_passage(app, project_id, item, from, to);
+                emit_stage(app, project_id, item)
+            }
             None => Ok(()),
         },
         Err(error) => emit(

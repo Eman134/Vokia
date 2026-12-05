@@ -1,7 +1,9 @@
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
+use crate::agents::Agent;
 use crate::db::DbState;
+use crate::orchestrator::advisor::consult_for_agent;
 use crate::orchestrator::advisor_config::{AdvisorConfig, AdvisorSettings};
 
 #[derive(Deserialize)]
@@ -28,6 +30,26 @@ pub(crate) fn set_advisor_config_exec(
     let config = AdvisorConfig::load(db).with_settings(args.project_id, args.settings)?;
     config.save(db)?;
     Ok(config)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AskAdvisorArgs {
+    pub project_id: Option<i64>,
+    pub item_id: Option<String>,
+    pub question: Option<String>,
+}
+
+pub(crate) async fn ask_advisor_exec(
+    app: &AppHandle,
+    caller: Option<&Agent>,
+    bound_project_id: Option<i64>,
+    args: AskAdvisorArgs,
+) -> Result<String, String> {
+    let project_id = bound_project_id
+        .or(args.project_id)
+        .ok_or_else(|| "Informe o projeto em `projectId`.".to_string())?;
+    consult_for_agent(app, project_id, caller, args.item_id.as_deref(), args.question.as_deref()).await
 }
 
 #[tauri::command]

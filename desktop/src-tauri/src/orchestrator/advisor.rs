@@ -13,7 +13,7 @@ use crate::plan_proposal::{parse_proposal, PlanLot};
 use crate::providers::ModelTier;
 use crate::state::AppState;
 
-use super::advisor_config::{AdvisorConfig, AdvisorMode};
+use super::advisor_config::{AdvisorConfig, AdvisorMode, AdvisorSettings};
 use super::economy_config::is_effort;
 use super::emit::{emit_feed_note, now_millis};
 use super::error::FlowError;
@@ -27,6 +27,11 @@ const UNCHANGED: &str = "-";
 const MARKER_VERDICT: &str = "#veredito";
 const MARKER_STAGE: &str = "#etapa";
 const STAGE_FIELDS: usize = 4;
+const CONTEXT_ACTIVITY_LINES: usize = 12;
+const QA_MIN_EFFORT: i64 = 5;
+const CONSULT_ACTIVITY_PREFIX: &str = "Advisor consultado por";
+const CONSULT_INSTRUCTIONS: &str = "\nDê um parecer curto (até 8 linhas): comece com `seguir`, `ajustar` ou `escalar`, depois os passos objetivos e, se couber, o nível e o esforço recomendados para a etapa.";
+const CONSULT_REMINDER: &str = "O parecer é uma recomendação: pese com seriedade, mas adapte se a evidência do código disser outra coisa. Se discordar por um dado que o Advisor não viu, consulte de novo com esse dado em vez de mudar de rumo em silêncio.";
 
 const ANSWER_APPLY: [&str; 2] = ["Aplicar", "Apply"];
 const ANSWER_ALWAYS: [&str; 2] = ["Aplicar e sempre automático", "Apply and always automatic"];
@@ -166,11 +171,9 @@ pub(crate) fn on_plan_approved(app: &AppHandle, project_id: i64, item_id: &str) 
     let app = app.clone();
     let item_id = item_id.to_string();
     tauri::async_runtime::spawn(async move {
-        let outcome = tokio::time::timeout(TURN_TIMEOUT, advise_plan(&app, project_id, &item_id)).await;
-        let failure = match outcome {
-            Ok(Ok(())) => return,
-            Ok(Err(error)) => error,
-            Err(_) => "o Advisor demorou demais para responder".to_string(),
+        let failure = match advise_plan(&app, project_id, &item_id).await {
+            Ok(()) => return,
+            Err(error) => error,
         };
         let locale = locale_from_app(&app);
         let text = format!(
@@ -198,25 +201,15 @@ async fn advise_plan(app: &AppHandle, project_id: i64, item_id: &str) -> Result<
     if lots.is_empty() {
         return Ok(());
     }
-    let state = app.state::<AppState>();
-    let team = app.state::<crate::agents::AgentRegistry>().team().map_err(|error| error.to_string())?;
-    let mut profile = team
-        .profile(&Agent::advisor())
-        .cloned()
-        .ok_or_else(|| "o agente Advisor não existe".to_string())?;
-    profile.model_tier = Some(settings.light_tier);
-    let role = profile.extra_instructions.clone();
-    let cli = state.cli().unwrap_or_else(|_| PathBuf::from("claude"));
     let prompt = plan_prompt(&card.title, card.description.as_deref().unwrap_or_default(), card.effort, &lots);
-    let reply = ask_with_fallback(app, &state, &cli, &Agent::advisor(), &profile, &prompt, &role)
-        .await
-        .map_err(|error| error.to_string())?;
+    let reply = consult(app, settings.light_tier, &prompt).await?;
     let valid: Vec<u32> = lots.iter().map(|lot| lot.n).collect();
-    let advice = parse_advice(&reply.text, &valid).ok_or_else(|| "a resposta não veio no formato esperado".to_string())?;
+    let advice = parse_advice(&reply, &valid).ok_or_else(|| "a resposta não veio no formato esperado".to_string())?;
     let picks = picks_for(&advice, &lots);
     if picks.is_empty() {
         return Ok(());
     }
+    let state = app.state::<AppState>();
     match settings.mode {
         AdvisorMode::Auto => {
             let applied = apply_picks(app, project_id, item_id, &picks, OverrideSource::Advisor)?;
@@ -226,6 +219,189 @@ async fn advise_plan(app: &AppHandle, project_id: i64, item_id: &str) -> Result<
         AdvisorMode::Ask => ask_to_apply(app, &state, project_id, item_id, &advice, &picks).map_err(|error| error.to_string()),
         AdvisorMode::Off => Ok(()),
     }
+}
+
+// Um turno do Advisor no nível pedido, pela mesma cadeia de fallback dos demais agentes.
+async fn consult(app: &AppHandle, tier: ModelTier, prompt: &str) -> Result<String, String> {
+    let state = app.state::<AppState>();
+    let team = app.state::<crate::agents::AgentRegistry>().team().map_err(|error| error.to_string())?;
+    let mut profile = team
+        .profile(&Agent::advisor())
+        .cloned()
+        .ok_or_else(|| "o agente Advisor não existe".to_string())?;
+    profile.model_tier = Some(tier);
+    let role = profile.extra_instructions.clone();
+    let cli = state.cli().unwrap_or_else(|_| PathBuf::from("claude"));
+    let advisor = Agent::advisor();
+    let turn = ask_with_fallback(app, &state, &cli, &advisor, &profile, prompt, &role);
+    match tokio::time::timeout(TURN_TIMEOUT, turn).await {
+        Ok(reply) => reply.map(|reply| reply.text).map_err(|error| error.to_string()),
+        Err(_) => Err("o Advisor demorou demais para responder".to_string()),
+    }
+}
+
+fn settings_of(app: &AppHandle, project_id: i64) -> Result<AdvisorSettings, String> {
+    let db_state = app.state::<DbState>();
+    let db = db_state.require().map_err(|error| error.to_string())?;
+    Ok(AdvisorConfig::load(db).settings_for(project_id).clone())
+}
+
+fn card_context(app: &AppHandle, project_id: i64, item_id: &str) -> Result<String, String> {
+    let db_state = app.state::<DbState>();
+    let db = db_state.require().map_err(|error| error.to_string())?;
+    let card = db.read_card(project_id, item_id).map_err(|error| error.to_string())?;
+    let mut text = format!("Card {} · {}\n{}\n", card.id, card.title, card.description.as_deref().unwrap_or_default());
+    if let Some(plan) = db.plan_proposal_text(project_id, item_id).map_err(|error| error.to_string())? {
+        text.push_str(&format!("\nPlano:\n{plan}\n"));
+    }
+    text.push_str("\nCritérios de aceite:\n");
+    for criterion in &card.criteria {
+        text.push_str(&format!("- [{}] {}\n", if criterion.done { "x" } else { " " }, criterion.text));
+    }
+    text.push_str("\nAtividade recente:\n");
+    let skip = card.activity.len().saturating_sub(CONTEXT_ACTIVITY_LINES);
+    for entry in card.activity.iter().skip(skip) {
+        text.push_str(&format!("- {}\n", entry.text));
+    }
+    Ok(text)
+}
+
+fn note(app: &AppHandle, project_id: i64, text: &str) {
+    let _ = emit_feed_note(app, project_id, Speaker::Agent(Agent::advisor()), text, now_millis().unwrap_or(0));
+}
+
+// Consulta de um agente (ou da pessoa) sem descrever nada: o contexto do card vai por conta do backend.
+pub(crate) async fn consult_for_agent(
+    app: &AppHandle,
+    project_id: i64,
+    caller: Option<&Agent>,
+    item_id: Option<&str>,
+    question: Option<&str>,
+) -> Result<String, String> {
+    let settings = settings_of(app, project_id)?;
+    if settings.mode == AdvisorMode::Off {
+        return Err("O Advisor está desligado neste projeto.".to_string());
+    }
+    let who = caller.map_or("usuário".to_string(), ToString::to_string);
+    let mut prompt = String::new();
+    if let Some(item_id) = item_id {
+        let db_state = app.state::<DbState>();
+        let db = db_state.require().map_err(|error| error.to_string())?;
+        let marker = format!("{CONSULT_ACTIVITY_PREFIX} {who}");
+        let used = db
+            .read_card(project_id, item_id)
+            .map_err(|error| error.to_string())?
+            .activity
+            .iter()
+            .filter(|entry| entry.text.starts_with(&marker))
+            .count();
+        if used >= usize::try_from(settings.max_consults_per_step).unwrap_or(usize::MAX) {
+            return Err(format!(
+                "Limite de {} consultas ao Advisor neste card atingido; siga com o que já foi orientado.",
+                settings.max_consults_per_step
+            ));
+        }
+        prompt.push_str(&card_context(app, project_id, item_id)?);
+    }
+    prompt.push_str(&format!("\nQuem consulta: {who}.\n"));
+    if let Some(question) = question.map(str::trim).filter(|question| !question.is_empty()) {
+        prompt.push_str(&format!("Foco da consulta: {question}\n"));
+    }
+    prompt.push_str(CONSULT_INSTRUCTIONS);
+    let reply = consult(app, settings.consult_tier, &prompt).await?;
+    if let Some(item_id) = item_id {
+        let db_state = app.state::<DbState>();
+        if let Ok(db) = db_state.require() {
+            let _ = db.add_card_activity(project_id, item_id, &format!("{CONSULT_ACTIVITY_PREFIX} {who}."));
+        }
+    }
+    note(app, project_id, &format!("{who} consultou o Advisor: {}", reply.trim()));
+    Ok(format!("{reply}\n\n{CONSULT_REMINDER}"))
+}
+
+// Revisão antes de fechar o card: Some(motivo) quando o Advisor pede ajuste. Falha do Advisor nunca barra a entrega.
+pub(crate) async fn review_delivery(app: &AppHandle, project_id: i64, item_id: &str) -> Option<String> {
+    let settings = settings_of(app, project_id).ok()?;
+    if settings.mode == AdvisorMode::Off || !settings.review {
+        return None;
+    }
+    let prompt = format!(
+        "{}\nRevise se a entrega cumpre os critérios e o plano. Responda só com `#veredito seguir|ajustar|escalar <motivo em uma frase>`; use seguir quando estiver pronto.",
+        card_context(app, project_id, item_id).ok()?
+    );
+    let outcome = consult(app, settings.consult_tier, &prompt).await;
+    let advice = match outcome.map(|text| parse_advice(&text, &[])) {
+        Ok(Some(advice)) => advice,
+        Ok(None) => return None,
+        Err(error) => {
+            note(app, project_id, &format!("O Advisor não conseguiu revisar {item_id}: {error}"));
+            return None;
+        }
+    };
+    note(app, project_id, &format!("Revisão do Advisor em {item_id}: {}", advice.summary));
+    (advice.verdict != Verdict::Follow).then_some(advice.summary)
+}
+
+// QA na passagem de etapa: resumo e verificação, só em card de esforço médio ou maior, solto para não prender a passagem.
+pub(crate) fn qa_on_passage(app: &AppHandle, project_id: i64, item_id: &str, from: &Agent, to: &Agent) {
+    let (app, item_id) = (app.clone(), item_id.to_string());
+    let (from, to) = (from.to_string(), to.to_string());
+    tauri::async_runtime::spawn(async move {
+        let Ok(settings) = settings_of(&app, project_id) else { return };
+        if settings.mode == AdvisorMode::Off || !settings.handoff_qa {
+            return;
+        }
+        let db_state = app.state::<DbState>();
+        let Ok(db) = db_state.require() else { return };
+        let Ok(card) = db.read_card(project_id, &item_id) else { return };
+        if card.effort.unwrap_or(0) < QA_MIN_EFFORT {
+            return;
+        }
+        let Ok(context) = card_context(&app, project_id, &item_id) else { return };
+        let prompt = format!(
+            "{context}\nPassagem de {from} para {to}. Resuma em até 4 linhas o que foi feito e aponte o que {to} deve conferir antes de seguir. Sem marcadores."
+        );
+        match consult(&app, settings.consult_tier, &prompt).await {
+            Ok(text) => note(&app, project_id, &format!("QA da passagem {from} → {to} em {item_id}: {}", text.trim())),
+            Err(error) => note(&app, project_id, &format!("O Advisor não conseguiu fazer o QA de {item_id}: {error}")),
+        }
+    });
+}
+
+// Devolução: o Advisor decide se o agente precisa de mais modelo. Automático aplica; perguntar só recomenda no feed.
+pub(crate) fn reevaluate_after_return(app: &AppHandle, project_id: i64, item_id: &str, agent: &Agent, motive: &str) {
+    let (app, item_id, agent, motive) = (app.clone(), item_id.to_string(), agent.clone(), motive.to_string());
+    tauri::async_runtime::spawn(async move {
+        let Ok(settings) = settings_of(&app, project_id) else { return };
+        if settings.mode == AdvisorMode::Off || !settings.reevaluate || agent.is_outside_map() {
+            return;
+        }
+        let Ok(context) = card_context(&app, project_id, &item_id) else { return };
+        let prompt = format!(
+            "{context}\nO card voltou a {agent} pelo motivo: {motive}.\nDecida se {agent} precisa de mais modelo para refazer. Responda só com marcadores:\n\
+             #veredito seguir|ajustar|escalar <resumo>\n#etapa 1|<nível ou ->|<esforço ou ->|<motivo curto>\n(nível: basic, intermediate ou advanced; esforço: low, medium, high, xhigh ou max; sem mudança, use seguir.)"
+        );
+        let advice = match consult(&app, settings.consult_tier, &prompt).await {
+            Ok(text) => parse_advice(&text, &[1]),
+            Err(error) => {
+                note(&app, project_id, &format!("O Advisor não conseguiu reavaliar {item_id}: {error}"));
+                return;
+            }
+        };
+        let Some(stage) = advice.as_ref().and_then(|advice| advice.stages.first()) else { return };
+        let summary = advice.as_ref().map_or("", |advice| advice.summary.as_str());
+        if settings.mode == AdvisorMode::Auto {
+            let db_state = app.state::<DbState>();
+            let Ok(db) = db_state.require() else { return };
+            let step = StepOverride { tier: stage.tier, effort: stage.effort.clone(), source: OverrideSource::Advisor };
+            if set_advisor_override(db, project_id, &item_id, &agent, step).unwrap_or(false) {
+                note(&app, project_id, &format!("O Advisor reforçou o modelo de {agent} em {item_id}: {summary}"));
+            }
+        } else {
+            let wanted = describe(&[StagePick { n: stage.n, agent: agent.to_string(), tier: stage.tier, effort: stage.effort.clone(), reason: stage.reason.clone() }]);
+            note(&app, project_id, &format!("O Advisor recomenda reforçar {agent} em {item_id} ({wanted}): {summary}"));
+        }
+    });
 }
 
 fn apply_picks(

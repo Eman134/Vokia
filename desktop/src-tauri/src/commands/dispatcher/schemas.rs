@@ -33,6 +33,17 @@ pub(super) fn schema_set_advisor_config() -> Value {
     )
 }
 
+pub(super) fn schema_ask_advisor() -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "question": { "type": "string" },
+        }),
+        &[],
+    )
+}
+
 pub(super) fn schema_set_routing_table() -> Value {
     obj_schema(json!({ "table": { "type": "object" } }), &["table"])
 }
