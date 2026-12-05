@@ -272,13 +272,13 @@ async function setAgentTier(agent: AgentProfile, tier: ModelTier): Promise<void>
         model: null,
         reasoningEffort: agent.reasoningEffort ?? null,
         fallback: agent.fallback,
+        followDefaultLlm: true,
       })
     } else {
       await roster.update(
         agent.id,
         buildDraft(agent, {
           modelTier: tier,
-          model: undefined,
           followDefaultLlm: true,
         }),
       )
@@ -310,6 +310,7 @@ async function handleModelSelect(payload: ModelSelectionPayload): Promise<void> 
         model: payload.model,
         reasoningEffort: payload.reasoningEffort,
         fallback: agent.fallback,
+        followDefaultLlm: false,
       })
     } else {
       const nextPreset = roster.presets.find((p) => p.id === payload.cli)

@@ -1495,6 +1495,7 @@ fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
             Some("opus".to_string()),
             Some("high".to_string()),
             vec![],
+            None,
             &providers,
         )
         .expect("update_builtin_llm com Claude deve ter sucesso");
@@ -1548,6 +1549,7 @@ fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
             Some("base".to_string()),
             None,
             vec![],
+            None,
             &providers,
         )
         .expect_err("update_builtin_llm com ToolTransport::None deve falhar");

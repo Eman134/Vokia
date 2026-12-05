@@ -221,6 +221,8 @@ pub struct BuiltinOverride {
     pub reasoning_effort: Option<String>,
     #[serde(default)]
     pub fallback: Vec<LlmTarget>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow_default_llm: Option<bool>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -401,7 +403,6 @@ fn builtin(id: Agent, name: &str, role: &str, avatar: &str) -> AgentProfile {
 fn builtins() -> Vec<AgentProfile> {
     let advisor = AgentProfile {
         model_tier: Some(ModelTier::Basic),
-        follow_default_llm: false,
         ..builtin(Agent::advisor(), "Advisor", "Revisor e consultor", ADVISOR)
     };
     vec![builtin(Agent::ember(), "Ember", "Orquestrador geral", "ember"), advisor]
@@ -733,6 +734,9 @@ fn team_of(stored: &[AgentProfile], overrides: &BuiltinOverrides) -> Vec<AgentPr
                 profile.model_tier = override_cfg.model_tier;
                 profile.reasoning_effort = override_cfg.reasoning_effort.clone();
                 profile.fallback = override_cfg.fallback.clone();
+                if let Some(follow) = override_cfg.follow_default_llm {
+                    profile.follow_default_llm = follow;
+                }
             }
             profile
         })
@@ -952,6 +956,7 @@ impl AgentRegistry {
         model: Option<String>,
         reasoning_effort: Option<String>,
         fallback: Vec<LlmTarget>,
+        follow_default_llm: Option<bool>,
         providers: &ProviderRegistry,
     ) -> Result<AgentProfile, AgentError> {
         let builtin_name = builtins()
@@ -992,6 +997,7 @@ impl AgentRegistry {
             model_tier,
             reasoning_effort: normalized_effort,
             fallback,
+            follow_default_llm,
         };
         let mut state = self.lock();
         let stored = stored_mut(&mut state)?;

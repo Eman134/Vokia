@@ -65,6 +65,7 @@ pub(crate) struct UpdateBuiltinLlmArgs {
     pub model: Option<String>,
     pub reasoning_effort: Option<String>,
     pub fallback: Option<Vec<LlmTarget>>,
+    pub follow_default_llm: Option<bool>,
 }
 
 pub(crate) fn list_agents_exec(app: &AppHandle) -> Result<TeamListing, String> {
@@ -299,6 +300,7 @@ pub(crate) async fn update_builtin_llm_exec(
             args.model,
             args.reasoning_effort,
             args.fallback.unwrap_or_default(),
+            args.follow_default_llm,
             &app.state::<ProviderRegistry>(),
         )
         .map_err(|error| error.to_string())?;
@@ -393,6 +395,7 @@ pub async fn update_builtin_llm(
     model: Option<String>,
     reasoning_effort: Option<String>,
     fallback: Option<Vec<LlmTarget>>,
+    follow_default_llm: Option<bool>,
 ) -> Result<AgentProfile, String> {
     update_builtin_llm_exec(
         &app,
@@ -403,6 +406,7 @@ pub async fn update_builtin_llm(
             model,
             reasoning_effort,
             fallback,
+            follow_default_llm,
         },
     )
     .await

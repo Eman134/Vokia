@@ -305,6 +305,7 @@ async function submit(): Promise<void> {
         model: effectiveModel.value,
         reasoningEffort: effectiveEffort,
         fallback,
+        followDefaultLlm: followDefaultLlm.value,
       })
     } else {
       const draft: AgentDraft = {
@@ -392,12 +393,12 @@ onMounted(focusName)
           <AvatarPicker v-model="avatar" :label-id="`${titleId}-avatar`" :unavailable="avatarOwners" />
         </div>
 
-        <label v-if="!isBuiltin" class="flex cursor-pointer items-center gap-2 text-caption text-ink">
+        <label class="flex cursor-pointer items-center gap-2 text-caption text-ink">
           <input v-model="followDefaultLlm" type="checkbox" class="size-4 accent-accent" />
           <span>{{ t('agents.form.followGlobalDefault') }}</span>
         </label>
 
-        <template v-if="isBuiltin || !followDefaultLlm">
+        <template v-if="!followDefaultLlm">
           <div class="flex flex-col gap-1.5">
             <div class="flex items-center justify-between gap-2">
               <span class="text-label font-medium text-muted">{{ DEFAULT_PROVIDER_LABEL }}</span>

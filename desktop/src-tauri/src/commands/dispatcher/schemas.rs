@@ -223,6 +223,7 @@ pub(super) fn schema_update_builtin_llm() -> Value {
             "model": { "type": "string" },
             "reasoningEffort": { "type": "string", "description": "Esforço de raciocínio (low, medium, high, max)" },
             "fallback": { "type": "array" },
+            "followDefaultLlm": { "type": "boolean", "description": "true segue o provedor principal; false usa o provedor e o modelo escolhidos" },
         }),
         &["agent"],
     )

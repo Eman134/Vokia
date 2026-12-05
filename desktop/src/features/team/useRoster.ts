@@ -54,6 +54,7 @@ export const useRoster = defineStore('roster', () => {
     model?: string | null
     reasoningEffort?: ReasoningEffort | null
     fallback?: LlmTarget[] | null
+    followDefaultLlm?: boolean | null
   }): Promise<AgentProfile> {
     const profile = await updateBuiltinLlm(id, params)
     agents.value = agents.value.map((agent) => (agent.id === profile.id ? profile : agent))

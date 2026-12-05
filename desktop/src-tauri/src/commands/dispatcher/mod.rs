@@ -178,7 +178,7 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("agents", "set_temporary_override", "Aplica uma troca temporária de LLM a um agente.", "Para forçar um agente a usar outro provedor ou modelo por um tempo, por exemplo ao bater limite de uso.", schema_set_temporary_override),
     exposed("agents", "clear_temporary_override", "Remove a troca temporária de LLM de um agente.", "Para devolver um agente ao provedor e modelo originais.", schema_agent),
     exposed("agents", "clear_all_temporary_overrides", "Remove todas as trocas temporárias de LLM.", "Para desfazer todas as trocas temporárias de LLM de uma vez.", empty_object_schema),
-    exposed("agents", "update_builtin_llm", "Atualiza o LLM de um agente embutido. Parâmetros: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback.", "Para mudar o LLM do Ember ou do Advisor e a lista de fallback; o Ember exige provedor com ferramentas.", schema_update_builtin_llm),
+    exposed("agents", "update_builtin_llm", "Atualiza o LLM de um agente embutido. Parâmetros: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true segue o provedor principal).", "Para mudar o LLM do Ember ou do Advisor e a lista de fallback; o Ember exige provedor com ferramentas.", schema_update_builtin_llm),
     exposed("roles", "role_list", "Lista os papéis.", "Para ver os papéis disponíveis antes de criar ou editar um agente.", empty_object_schema),
     exposed("roles", "role_create", "Cria um papel.", "Para criar um papel novo com nome, descrição e instruções.", schema_role_create),
     exposed("roles", "role_update", "Edita um papel.", "Para editar um papel existente; precisa do id.", schema_id_edit),

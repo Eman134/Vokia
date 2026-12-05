@@ -361,6 +361,7 @@ export function updateBuiltinLlm(agent: Agent, params: {
   model?: string | null
   reasoningEffort?: ReasoningEffort | null
   fallback?: LlmTarget[] | null
+  followDefaultLlm?: boolean | null
 }): Promise<AgentProfile> {
   return invoke<AgentProfile>(UPDATE_BUILTIN_LLM_COMMAND, {
     agent,
@@ -369,6 +370,7 @@ export function updateBuiltinLlm(agent: Agent, params: {
     model: params.model ?? null,
     reasoningEffort: params.reasoningEffort ?? null,
     fallback: params.fallback ?? null,
+    followDefaultLlm: params.followDefaultLlm ?? null,
   })
 }
 
