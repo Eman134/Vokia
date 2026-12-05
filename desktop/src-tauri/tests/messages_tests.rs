@@ -310,7 +310,7 @@ fn task_result_com_json_corrompido_faz_fallback_para_mensagem_sem_derrubar_histo
 }
 
 #[test]
-fn frontend_balloon_oculta_origem_em_erro_e_use_feed_so_sugere_migracao_para_limite_esgotado() {
+fn frontend_balloon_oculta_origem_em_erro_e_so_sugere_migracao_para_limite_esgotado() {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let balloon_vue = fs::read_to_string(manifest.join("../src/features/balloon/Balloon.vue"))
         .expect("deve ler Balloon.vue");
@@ -319,11 +319,11 @@ fn frontend_balloon_oculta_origem_em_erro_e_use_feed_so_sugere_migracao_para_lim
         "Balloon.vue não deve exibir rótulo de origem"
     );
 
-    let use_feed = fs::read_to_string(manifest.join("../src/features/team/useFeed.ts"))
-        .expect("deve ler useFeed.ts");
+    let usage_limit = fs::read_to_string(manifest.join("../src/features/usage/useUsageLimit.ts"))
+        .expect("deve ler useUsageLimit.ts");
     assert!(
-        use_feed.contains("event.isError && event.from !== 'user' && event.text === 'Limite esgotado'"),
-        "useFeed.ts só deve sugerir migração de limite quando text === 'Limite esgotado'"
+        usage_limit.contains("event.isError && event.from !== 'user' && event.text === 'Limite esgotado'"),
+        "useUsageLimit.ts só deve sugerir migração de limite quando text === 'Limite esgotado'"
     );
 }
 
