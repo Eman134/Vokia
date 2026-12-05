@@ -21,33 +21,38 @@ import SettingRow from './SettingRow.vue'
 import SettingsSection from './SettingsSection.vue'
 import WebSearchSettingsSection from './WebSearchSettingsSection.vue'
 import FirecrawlSettingsSection from './FirecrawlSettingsSection.vue'
+import McpConnectionsSection from '../mcp/McpConnectionsSection.vue'
 import { APP_LANGUAGE_SETTING_KEY, fetchSettings, saveSetting } from './settingsApi'
 import { applyAppLanguage, LANGUAGE_OPTIONS, normalizeAppLanguage, type AppLanguage } from '../../i18n'
 import {
   AGENTS_SECTION_TITLE,
   FALLBACK_SECTION_TITLE,
   GENERAL_SECTION_TITLE,
+  MCP_SECTION_TITLE,
   SEARCH_SECTION_TITLE,
   SETTINGS_NAV_GROUPS,
   SETTINGS_SECTIONS,
   settingsSectionLabel,
 } from './configuracoesSample'
 
-const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col overflow-y-auto ${PAGE_INSET_CLASSES}`
+const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col max-lg:overflow-y-auto lg:overflow-hidden ${PAGE_INSET_CLASSES}`
 const NAV_ITEM_CLASSES = `group relative block w-full cursor-pointer rounded-md px-3 py-2 text-left text-control ${INK_FOCUS_CLASSES}`
 const NAV_ITEM_ACTIVE_CLASSES = 'font-semibold text-ink'
 const NAV_ITEM_IDLE_CLASSES = 'text-muted hover:bg-surface-2 hover:text-ink'
 const NAV_ITEM_MARK_CLASSES = `${HAND_MARK_CLASSES} bottom-0.5 left-3 w-[calc(100%-1.5rem)]`
-const NAV_CLASSES = 'flex w-full shrink-0 flex-col gap-3 lg:w-[220px]'
+const NAV_CLASSES = 'flex w-full shrink-0 flex-col gap-3 max-lg:flex-row max-lg:flex-wrap max-lg:gap-x-6 lg:max-h-full lg:w-[220px] lg:overflow-y-auto'
 const PROFILE_AVATAR_SIZE = 40
 const PROFILE_CLASSES = 'flex max-w-[860px] flex-col gap-4 rounded-md border border-line bg-surface p-4'
-const COLUMN_CLASSES = 'flex min-w-0 max-w-[860px] flex-1 basis-0 flex-col gap-4'
+const COLUMN_NARROW_CLASSES = 'max-w-[860px]'
+const COLUMN_WIDE_CLASSES = 'max-w-[1280px]'
+const COLUMN_CLASSES = 'flex min-w-0 flex-1 basis-0 flex-col gap-4 lg:h-full lg:overflow-x-hidden lg:overflow-y-auto lg:pr-2'
 
 const ALL_NAV_SECTIONS = new Set<string>(SETTINGS_NAV_GROUPS.flatMap((group) => group.sections))
 
 const { t } = useI18n()
 const profile = useUserProfile()
 const draft = useProfileDraft()
+const CUSTOM_SECTIONS: readonly string[] = [SEARCH_SECTION_TITLE, AGENTS_SECTION_TITLE, MCP_SECTION_TITLE]
 const providersStore = useProviders()
 const activeLlm = useActiveLlm()
 const navigation = useNavigation()
@@ -103,7 +108,7 @@ async function save(): Promise<void> {
   <div :class="PAGE_CLASSES">
     <UiPageHeader :title="PAGE_LABELS.config" />
 
-    <div class="mt-5 flex flex-col items-start gap-6 lg:flex-row">
+    <div class="mt-5 flex min-h-0 flex-1 flex-col items-start gap-6 lg:flex-row">
       <nav :aria-label="t('settings.sectionsAria')" :class="NAV_CLASSES">
         <div v-for="group in SETTINGS_NAV_GROUPS" :key="group.label" class="flex flex-col gap-0.5">
           <span class="px-3 pb-1 text-tiny font-semibold uppercase tracking-wide text-faint">
@@ -123,7 +128,7 @@ async function save(): Promise<void> {
         </div>
       </nav>
 
-      <div :class="COLUMN_CLASSES">
+      <div :class="[COLUMN_CLASSES, activeSection === MCP_SECTION_TITLE ? COLUMN_WIDE_CLASSES : COLUMN_NARROW_CLASSES]">
         <section v-if="activeSection === GENERAL_SECTION_TITLE" :class="PROFILE_CLASSES" data-testid="profile-row" :aria-label="t('settings.yourProfile')">
           <div class="flex items-center gap-3">
             <UserAvatar :size="PROFILE_AVATAR_SIZE" />
@@ -241,9 +246,11 @@ async function save(): Promise<void> {
           <FirecrawlSettingsSection />
         </div>
 
+        <McpConnectionsSection v-if="activeSection === MCP_SECTION_TITLE" />
+
         <template v-for="section in SETTINGS_SECTIONS" :key="section.title">
           <SettingsSection
-            v-if="section.title === activeSection && section.title !== SEARCH_SECTION_TITLE && section.title !== AGENTS_SECTION_TITLE"
+            v-if="section.title === activeSection && !CUSTOM_SECTIONS.includes(section.title)"
             :title="settingsSectionLabel(section.title)"
             :description="section.description"
             :action="section.action"

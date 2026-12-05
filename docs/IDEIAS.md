@@ -1,4 +1,13 @@
-# Pesquisa · OpenBot e Orquestradores de IA para Desenvolvimento
+# Ideias · Vokia
+
+Pesquisas de referência reunidas num só arquivo: cada parte é uma pesquisa independente, com data, fontes e ligação com os IDs do [backlog](BACKLOG.md).
+
+- [Parte 1 · OpenBot e orquestradores](#pesquisa--openbot-e-orquestradores-de-ia-para-desenvolvimento)
+- [Parte 2 · Tucano e Synara](#pesquisa--tucano-e-synara)
+
+---
+
+## Pesquisa · OpenBot e Orquestradores de IA para Desenvolvimento
 
 > **Data:** 2026-11-25  
 > **Objetivo:** Levantar como o **OpenBot** (`nightly-labs/openbot`) e os principais orquestradores de IA voltados a desenvolvimento implementam conexão com provedores (**Claude, Codex, OpenCode e Gemini**), seletores de provedor/agente, buscas e pesquisas, estatísticas de uso, janelas de horas/semanais e rastreamento de etapas — traduzindo tudo em recomendações técnicas concretas para evoluir o **Vokia**.  
@@ -6,7 +15,7 @@
 
 ---
 
-## Sumário
+### Sumário
 
 1. [Diagnóstico do Vokia hoje vs. lacunas mapeadas](#1-diagnóstico-do-vokia-hoje-vs-lacunas-mapeadas)
 2. [Análise profunda do OpenBot](#2-análise-profunda-do-openbot)
@@ -32,7 +41,7 @@
 
 ---
 
-## 1. Diagnóstico do Vokia hoje vs. lacunas mapeadas
+### 1. Diagnóstico do Vokia hoje vs. lacunas mapeadas
 
 Com base na leitura direta do código atual do Vokia (`desktop/src-tauri/src/` e `desktop/src/features/`):
 
@@ -46,17 +55,17 @@ Com base na leitura direta do código atual do Vokia (`desktop/src-tauri/src/` e
 
 ---
 
-## 2. Análise profunda do OpenBot
+### 2. Análise profunda do OpenBot
 
 O **OpenBot** (`nightly-labs/openbot`, site `openbot.run`) é um workspace desktop/web/mobile local-first (monorepo Bun + Electron + SolidJS + Effect + SQLite) feito para operar times persistentes de agentes de IA usando as assinaturas e CLIs que o usuário já possui. Diferente do Vokia, o OpenBot **não** é focado exclusivamente em engenharia de software (ele cobre trabalho geral, browser, Computer Use, canais, rotinas, WhatsApp/Slack/Discord/Telegram e workflows visuais), mas sua engenharia de **infraestrutura de provedores, cotas, busca e confiabilidade de turnos** é hoje uma das mais maduras em código aberto.
 
-### 2.1 Conexão e ciclo de vida dos 4 provedores
+#### 2.1 Conexão e ciclo de vida dos 4 provedores
 
 No OpenBot, todo provedor é modelado em duas camadas desacopladas:
 1. **Descriptor declarativo** (`packages/contracts/src/agent-providers.ts`): define `id`, `displayName`, `cliName`, `authKind`, `pickerOrder`, `localCodeSignIn`, `skillFolders`, `workspaceInstructionFiles`, `workspaceEnforcement`, `steer` (`native | deferred | reported`), `concurrentTurns` e `reportsUsage`.
 2. **Driver de execução** (`src/backend/provider-drivers.ts`): implementa o protocolo real, descoberta de modelos, autenticação, isolamento de processo, leitura de cotas e atualização de binário.
 
-#### Protocolos usados para cada um dos 4 provedores
+##### Protocolos usados para cada um dos 4 provedores
 
 | Provedor | Protocolo no OpenBot | Como conecta e executa | Diferença chave para o Vokia hoje |
 |---|---|---|---|
@@ -65,7 +74,7 @@ No OpenBot, todo provedor é modelado em duas camadas desacopladas:
 | **OpenCode** (`opencode`) | **ACP (`opencode acp`)** (`acp-client.ts` + `acp-flavor-opencode.ts`) | Usa o **Agent Client Protocol (ACP)** padronizado sobre stdio. Para evitar vazamento de processos MCP stdio no OpenCode 2.x, o OpenBot sobe um **relay local Streamable HTTP em `127.0.0.1` com bearer token** (`mcp-stdio-relay.ts`) compartilhado por diretório. Desativa tools redundantes (`question`, `opencode_*_mcp_resources`) via `OPENCODE_CONFIG`, economizando ~11,7% de tokens por turno. Suporta modelos **grátis sem conta** (`opencode/big-pickle`, etc.) e chaves **OpenCode Go**. | Vokia usa `opencode run --format json` + `VokiaCli`. Adotar `opencode acp` dá MCP nativo, steering (`_session/steering`), eventos estruturados de plano e suporte a subagentes em background (`unsentBackgroundTurns`). |
 | **Gemini** (`antigravity`) | **ACP (`antigravity acp`)** (`acp-flavor-antigravity.ts`) | Usa a CLI oficial `google-antigravity/antigravity-cli` em modo ACP (exibida ao usuário como **"Gemini"** — Google AI Pro/Ultra ou `GEMINI_API_KEY`). Isola credenciais por conta com `--gemini-dir`, `--app-data-dir` e `WSL_DISTRO_NAME` para armazenar o OAuth em arquivo (`antigravity-oauth-token`) em vez de colidir no Keychain global. Suporta steering por segundo `session/prompt` (v1.5+). | Vokia já usa `agy` em `stream-json`, mas sem ACP, sem leitura de cota do Code Assist e sem expor "Gemini" de forma amigável. Além disso, o Vokia pode avaliar suportar **`gemini` (`@google/gemini-cli`)** como alternativa/modo API direta além do `agy` (planos Google AI Pro/Ultra). |
 
-#### Padrões de conexão, autenticação e gestão de processos do OpenBot
+##### Padrões de conexão, autenticação e gestão de processos do OpenBot
 
 - **Taxonomia de login (`docs/architecture/integrations.md`)**:
   - **Loopback callback** (`http://127.0.0.1:<porta>/...`): Codex browser sign-in e servidores MCP OAuth.
@@ -84,9 +93,9 @@ No OpenBot, todo provedor é modelado em duas camadas desacopladas:
 
 ---
 
-### 2.2 Seletor de provedores/modelos e seletor de agentes
+#### 2.2 Seletor de provedores/modelos e seletor de agentes
 
-#### A. Seletor de Provedor e Modelo (`ProviderModelPicker.tsx` + `provider-model-options.ts`)
+##### A. Seletor de Provedor e Modelo (`ProviderModelPicker.tsx` + `provider-model-options.ts`)
 
 Diferente de uma lista corrida única, o seletor do OpenBot combina **navegação por provedor (trilho/abas)** + **busca rápida** + **metadados operacionais em tempo real**:
 
@@ -101,7 +110,7 @@ Diferente de uma lista corrida única, o seletor do OpenBot combina **navegaçã
    - Se a janela de 5h ou semanal do provedor/modelo está esgotada (`spentUsageWindow`), o próprio item no seletor indica visualmente **bloqueado até `HH:MM`** (ou **"Usando créditos"** no Codex quando `creditsAvailable === true`, mantendo o modelo selecionável).
    - Permite configurar uma **cadeia de Backup Models** (até 8 modelos ordenados) por agente com failover automático e retorno automático ao modelo principal após o reset.
 
-#### B. Seletor de Agentes (`AgentPicker.tsx` + `SearchPicker.tsx`)
+##### B. Seletor de Agentes (`AgentPicker.tsx` + `SearchPicker.tsx`)
 
 O OpenBot extrai um primitivo reutilizável (`SearchPicker<T>`) que alimenta o **`AgentPicker`**:
 - Popover com campo de busca instantânea + navegação por teclado (`↑/↓/Enter/Esc`).
@@ -110,7 +119,7 @@ O OpenBot extrai um primitivo reutilizável (`SearchPicker<T>`) que alimenta o *
 
 ---
 
-### 2.3 Buscas e pesquisas (app, histórico, ferramentas e web/browser)
+#### 2.3 Buscas e pesquisas (app, histórico, ferramentas e web/browser)
 
 O OpenBot resolve "busca e pesquisa" em **4 camadas distintas**, cada uma otimizada para custo de tokens e latência:
 
@@ -123,7 +132,7 @@ O OpenBot resolve "busca e pesquisa" em **4 camadas distintas**, cada uma otimiz
 
 ---
 
-### 2.4 Estatísticas de uso e analytics locais
+#### 2.4 Estatísticas de uso e analytics locais
 
 A camada de analytics de uso (`docs/architecture/analytics.md` + `src/backend/database/agent-usage.ts` + `src/backend/agent/usage-collection.ts`) foi desenhada com regras muito sólidas para evitar distorções comuns:
 
@@ -143,11 +152,11 @@ A camada de analytics de uso (`docs/architecture/analytics.md` + `src/backend/da
 
 ---
 
-### 2.5 Janelas de 5 horas, semanais e controle de limites
+#### 2.5 Janelas de 5 horas, semanais e controle de limites
 
 Esta é uma das áreas mais avançadas do OpenBot (`packages/team-client/src/plan-limits.ts`, `src/backend/agent/account-usage.ts`, `src/backend/agent/usage-limit-gate.ts` e `docs/architecture/providers.md`).
 
-#### Modelo unificado de cotas (`AccountUsageLimit`)
+##### Modelo unificado de cotas (`AccountUsageLimit`)
 
 Todos os provedores são normalizados para a mesma estrutura:
 - **`primary`**: janela curta (normalmente **5 horas = 300 min**).
@@ -156,7 +165,7 @@ Todos os provedores são normalizados para a mesma estrutura:
 - **`groups[]`** (opcional): grupos de modelos com cotas separadas (ex.: Gemini/Antigravity separa *"Gemini Models"* de *"Gemini 4 Argon"*).
 - **`creditsAvailable`**: booleano que indica se o plano continua operando em créditos extras mesmo com a janela em 100% (ex.: ChatGPT/Codex).
 
-#### Como o OpenBot classifica janelas e calcula o ritmo (Pace)
+##### Como o OpenBot classifica janelas e calcula o ritmo (Pace)
 
 Em `plan-limits.ts`:
 - **Detecção automática da janela (`planLimitWindowKind`)** com tolerância de ±5%:
@@ -174,7 +183,7 @@ Em `plan-limits.ts`:
   - Calcula `((resetsAt - now) / windowDuration) * 100`.
   - Permite desenhar uma **marca de ritmo** sobre a barra da janela semanal ou de 5h: se faltam 60% da semana mas só restam 25% da cota, o usuário enxerga imediatamente que está queimando cota acima do ritmo sustentável.
 
-#### Como o OpenBot lê a cota de cada um dos 4 provedores
+##### Como o OpenBot lê a cota de cada um dos 4 provedores
 
 | Provedor | Fonte técnica usada pelo OpenBot | Janelas obtidas | Observações críticas |
 |---|---|---|---|
@@ -183,7 +192,7 @@ Em `plan-limits.ts`:
 | **OpenCode (Go)** | `GET https://opencode.ai/zen/go/v1/usage` com `Authorization: Bearer <key>` (`src/backend/opencode-usage.ts`) | `rolling` (300 min / 5h), `weekly` (10.080 min / 7d) e `monthly` (43.200 min / 30d). A janela secundária escolhe a mais restritiva entre semanal e mensal, e a outra vai para `tertiary`. | Se não há chave salva no app, lê em modo **read-only** (busy timeout 100 ms) na mesma ordem do T3 Code: tabela `credential` do `opencode.db` → `auth.json` (`opencode-go`) → `OPENCODE_API_KEY` → `auth.json` (`opencode`). Modelos gratuitos não têm cota Go. |
 | **Gemini (Antigravity)** | `POST cloudcode-pa.googleapis.com/v1internal:loadCodeAssist` → obtém `cloudaicompanionProject` → `POST daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary` (`src/backend/antigravity-usage.ts`) | Grupos de modelos (`groups[]`), cada um com buckets classificados por regex em **5 horas** (`5h / five-hour`) e **Semanal** (`week`). | Usa o `access_token` local do arquivo de token sem tentar dar refresh (só uma sessão CLI ativa renova). Requer `User-Agent` compatível com o cliente desktop. Quando o usuário usa `GEMINI_API_KEY`, não há cota de plano (somente erro de quota/429). |
 
-#### Pacing de leitura (`UsageReadGate`) e Gate de Failover (`UsageLimitGate`)
+##### Pacing de leitura (`UsageReadGate`) e Gate de Failover (`UsageLimitGate`)
 
 Dois mecanismos do OpenBot evitam bugs gravíssimos em produção:
 1. **`UsageReadGate`** (inspirado no T3 Code, CodexBar e OpenUsage):
@@ -197,11 +206,11 @@ Dois mecanismos do OpenBot evitam bugs gravíssimos em produção:
 
 ---
 
-### 2.6 Etapas, rastreamento e motor anti-abandono de tarefas
+#### 2.6 Etapas, rastreamento e motor anti-abandono de tarefas
 
 O ponto que mais chama atenção para o Vokia — *"as etapas realizadas para a tarefa, para não deixar a tarefa se perder"* — é implementado no OpenBot por **quatro engrenagens integradas**:
 
-#### 1. Plano vivo normalizado por turno (`ConversationPlan` + `plan-updates.ts`)
+##### 1. Plano vivo normalizado por turno (`ConversationPlan` + `plan-updates.ts`)
 Independentemente do provedor escolhido, o OpenBot normaliza o checklist interno do agente para um único contrato (`ipc-conversation-plan.ts`):
 ```ts
 interface ConversationPlan {
@@ -220,7 +229,7 @@ Como cada provedor alimenta esse plano:
 - **OpenCode / Gemini (ACP)**: converte entradas de plano ACP via **`acpPlanSteps`**.
 - **UI**: renderiza um card de plano vivo na conversa (`agent-plan-card-v1`) e oculta automaticamente planos anteriores substituídos por turnos mais novos (`replacedConversationPlans`), mantendo a interface limpa.
 
-#### 2. Motor Anti-abandono (`PlanContinuation` em `plan-continuation.ts`)
+##### 2. Motor Anti-abandono (`PlanContinuation` em `plan-continuation.ts`)
 É o mecanismo que impede o agente de "largar a tarefa pela metade" — problema clássico em agentes autônomos. Ao fim de cada turno, `PlanContinuation.consider()` decide se deve injetar uma continuação automática na fila, com **5 modos**:
 
 1. **`plan` (Etapas abertas no plano)**: se o plano vivo ainda tem etapas `pending` ou `inProgress` (excluindo etapas que já vinham abertas de um plano anterior não relacionado), continua automaticamente listando as etapas pendentes.
@@ -235,13 +244,13 @@ Como cada provedor alimenta esse plano:
 
 > Se o usuário mandar uma nova mensagem (`othersQueued`) ou clicar em Parar (`cancel`), a cadeia de continuação é cancelada imediatamente.
 
-#### 3. Rastreamento legível de passos em tempo real (`step-labels.ts`)
+##### 3. Rastreamento legível de passos em tempo real (`step-labels.ts`)
 Em vez de mostrar apenas *"Executando Bash..."* ou payloads brutos, `stepLabel(item)` traduz cada evento de ferramenta em um rótulo conciso e amigável (com segredos redigidos):
 - Ações estruturadas do Codex (`commandActions`: `read`, `listFiles`, `search`) → *"Lendo `providers.rs`"*, *"Listando `src/`"*, *"Buscando `'rateLimit'`"*.
 - Comandos shell quebrados por pipe/operadores (`&&`, `||`, `;`), ignorando wrappers (`bash -lc`, `sudo`, `cd`, `export`) → mapeia `rg`/`grep` (*buscando texto*), `git status/diff/log` (*verificando git*), `cat`/`jq`/`sed` (*lendo arquivo*), `curl`/`wget` (*acessando host*), `du`/`df`/`ps` (*medindo disco/processos*).
 - Buscas web (`webSearch`, `openbot.web_search`) → *"Pesquisando na web: '...' "*.
 
-#### 4. Captura de `[work steps]` e Handoff de 32 KB (`handoff-tool-steps.ts` + `providers.md`)
+##### 4. Captura de `[work steps]` e Handoff de 32 KB (`handoff-tool-steps.ts` + `providers.md`)
 Quando uma sessão troca de provedor (ex.: Claude bateu limite → cai para Codex ou Gemini) ou precisa rotacionar por contexto cheio, o OpenBot **não** começa do zero nem envia um dump gigante. Ele monta um **pacote determinístico de handoff de até 32.000 caracteres**:
 - **24.000 chars**: mensagens recentes (preservando início e fim de mensagens muito grandes);
 - **4.000 chars**: excertos mais antigos;
@@ -250,7 +259,7 @@ Quando uma sessão troca de provedor (ex.: Claude bateu limite → cai para Code
 
 ---
 
-### 2.7 Outros diferenciais relevantes do OpenBot
+#### 2.7 Outros diferenciais relevantes do OpenBot
 
 - **Steering vs. Queue por provedor (`busy-message mode`)**: permite enviar uma correção durante o turno em andamento (`steer`) com bloco `<openbot_steer>` instruindo o modelo a não abandonar o trabalho atual, ou enfileirar (`queue`) para o próximo turno; se o steer chegar tarde e o turno encerrar sem lê-lo (`unreadSteers`), o OpenBot **devolve automaticamente** a mensagem para a fila (`restoreUnsteered`) — nada se perde!
 - **Side threads / Tasks paralelas por agente (`AgentTasks`)**: um mesmo agente pode abrir subtarefas paralelas (com limite configurável, padrão 4), ramificar uma conversa a partir de qualquer mensagem (*Branch from here*), e ter sua fila FIFO persistida em SQLite à prova de crash.
@@ -260,7 +269,7 @@ Quando uma sessão troca de provedor (ex.: Claude bateu limite → cai para Code
 
 ---
 
-## 3. Levantamento completo de orquestradores de IA para desenvolvimento
+### 3. Levantamento completo de orquestradores de IA para desenvolvimento
 
 O ecossistema de orquestração de agentes de código em 2025–2026 amadureceu em torno de **5 grandes famílias arquiteturais**:
 1. **Workspaces Multi-Agente Desktop/IDE** (OpenBot, Vokia, T3 Code, Orca, Superset, Emdash, Conductor, Crystal)
@@ -269,7 +278,7 @@ O ecossistema de orquestração de agentes de código em 2025–2026 amadureceu 
 4. **Enxames & Multiplexers de Terminal (TUI/CLI)** (Claude Code Agent Teams, Claude Squad, OpenCode + `oh-my-opencode`, Agent-Deck, Amux, Overstory)
 5. **Agentes Autônomos 24/7 & Utilitários de Telemetria** (Hermes Agent, OpenClaw, CodexBar, OpenUsage)
 
-### 3.1 Matriz comparativa geral
+#### 3.1 Matriz comparativa geral
 
 | Orquestrador | Foco / Metáfora | Interface | Multi-provedor (Claude/Codex/OpenCode/Gemini) | Isolamento de código | Rastreamento de etapas / tarefas | Cotas (5h/Semanal) & Analytics | Principal diferencial |
 |---|---|---|---|---|---|---|---|
@@ -293,49 +302,49 @@ O ecossistema de orquestração de agentes de código em 2025–2026 amadureceu 
 
 ---
 
-### 3.2 Análise detalhada por orquestrador
+#### 3.2 Análise detalhada por orquestrador
 
-#### 1. **T3 Code** (`pingdotgg/t3code`) — *Referência em arquitetura limpa e ciclo de edição*
+##### 1. **T3 Code** (`pingdotgg/t3code`) — *Referência em arquitetura limpa e ciclo de edição*
 - **O que faz melhor que quase todos:** separa estritamente **decisão** de **efeito colateral** (*"Orchestration stays pure, UI stays dumb"*), grava todo estado da orquestração como **event log em SQLite**, oferece **checkpoint por turno com desfazer** (revertendo código + estado da conversa), diff em 4 escopos, vigilância automática de PR/CI (*Watch a pull request*), **Queues vs. Steers** e **handoff de contexto entre provedores** com teto de tokens.
 - **O que aproveitar no Vokia:** além do que já está no [plano-de-melhorias.md](plano-de-melhorias.md), o padrão de polling espaçado de cotas e leitura do banco `opencode.db` para uso do OpenCode Go.
 
-#### 2. **Orca** (`stablyai/orca`) — *Referência em revisão de código e loop com CI*
+##### 2. **Orca** (`stablyai/orca`) — *Referência em revisão de código e loop com CI*
 - **O que faz melhor:** fecha o ciclo *código → revisão → CI → merge* dentro do app: comentários na linha do diff viram pedidos diretos ao agente, falhas de CI/reviews no GitHub voltam automaticamente ao agente com limite de tentativas, permite **corrida paralela** (rodar a mesma task em dois agentes/modelos diferentes e escolher o melhor diff) e mantém **paridade total entre UI e CLI**.
 - **O que aproveitar no Vokia:** o Vokia já adotou a regra de ouro de paridade MCP/CLI no `CLAUDE.md`; vale absorver o modo "A/B de dois agentes/provedores" no futuro (item 046) e os comentários inline no diff.
 
-#### 3. **Maestri** (`themaestri.app`) — *Referência em orquestração visual com terminais reais*
+##### 3. **Maestri** (`themaestri.app`) — *Referência em orquestração visual com terminais reais*
 - **O que faz melhor:** em vez de abstrair tudo em caixas de chat, coloca terminais PTY reais de Claude, Codex, Gemini e OpenCode em um **canvas infinito**, permite ligar agentes com setas, anexar notas adesivas, portais de browser e emuladores Android, além de gerenciar **floors** (worktrees isolados) e rotinas agendadas.
 - **O que aproveitar no Vokia:** o Vokia já possui o conceito de **Mapa do time / Orquestração visual**; pode se inspirar na clareza do estado de cada agente/floor e nos portais de browser/preview integrados.
 
-#### 4. **Superset** (ex-Paradev) e **Crystal** — *Referência em UX desktop de worktrees paralelos*
+##### 4. **Superset** (ex-Paradev) e **Crystal** — *Referência em UX desktop de worktrees paralelos*
 - **O que fazem melhor:** foco obsessivo em eliminar atrito ao rodar vários agentes CLI em paralelo no mesmo repositório — criação instantânea de worktree, alocação automática de portas sem conflito, terminal + preview embutido e comparação limpa de diffs.
 - **O que aproveitar no Vokia:** variáveis e alocação de porta por worktree (item 036) + painel de comparação rápida de mudanças por worktree/micro-tarefa.
 
-#### 5. **OpenAI Symphony** e **Gas Town / Gas City** (Beads) — *Referência em durabilidade e escala*
+##### 5. **OpenAI Symphony** e **Gas Town / Gas City** (Beads) — *Referência em durabilidade e escala*
 - **Symphony:** formaliza a transição de *chat-centric* para *work-item-centric* — o agente pega um card, trabalha isolado, executa a verificação e entrega um **pacote de evidência (*proof-of-work*)** para aprovação humana. Isso valida 100% a tese central do Vokia (*"Evidência antes de pronto"* + Replay de feature).
 - **Gas Town / Beads:** resolve o problema de "o agente se perdeu após crash ou janela cheia" gravando o grafo de trabalho e estado de execução em **Beads** (estruturas leves versionadas no próprio Git) e usando um agente dedicado (**Refinery**) apenas como fila de merge/rebase para evitar caos quando vários agentes terminam ao mesmo tempo.
 - **O que aproveitar no Vokia:** reforçar a persistência de etapas/progresso em arquivos versionados no worktree (`.vokia/progress.md` / estado estruturado) e considerar uma etapa/fila dedicada de integração/merge quando múltiplas micro-tarefas fecham em paralelo.
 
-#### 6. **OpenHands** (ex-OpenDevin) e **Emdash** — *Referência em sandboxing e colaboração em time*
+##### 6. **OpenHands** (ex-OpenDevin) e **Emdash** — *Referência em sandboxing e colaboração em time*
 - **OpenHands:** padrão-ouro open-source em isolamento via containers/sandboxes reproduzíveis e arquitetura orientada a fluxo de eventos (*Event Stream*).
 - **Emdash:** destaca-se por ambientes híbridos (local + SSH + Cloud) e compartilhamento de configurações MCP/secrets entre desenvolvedores do mesmo time.
 
-#### 7. **OpenCode + `oh-my-opencode` (OmO)** — *Referência em roteamento multi-modelo*
+##### 7. **OpenCode + `oh-my-opencode` (OmO)** — *Referência em roteamento multi-modelo*
 - **O que faz melhor:** demonstra na prática o padrão **"Orquestra de Modelos"** (*Model Orchestra*): usar um modelo de raciocínio forte (ex.: Claude Opus/Sonnet ou GPT-6) para planejar, modelos rápidos/econômicos (Codex/OpenCode/Haiku/Flash) para implementar em paralelo, e outro modelo (ex.: Gemini ou modelo distinto) para revisar — reduzindo viés de auto-revisão e cortando custos/consumo de janela de 5h.
 - **O que aproveitar no Vokia:** o Vokia já tem a arquitetura de **micro-tarefas com `ModelTier` (`basic/intermediate/advanced`)**; combinar isso com **revisão cross-provider** (ex.: se Claude implementou, Codex ou Gemini revisa) eleva muito a qualidade.
 
-#### 8. **Paperclip** — *Referência em governança e orçamento*
+##### 8. **Paperclip** — *Referência em governança e orçamento*
 - **O que faz melhor:** introduz **budgets rígidos por agente/projeto** (pausa automática ao atingir teto de gasto ou cota) e ciclos de *heartbeat* para manter agentes sincronizados com metas maiores.
 - **O que aproveitar no Vokia:** limites de consumo configuráveis por projeto/agente além dos limites globais do plano (5h / semanal).
 
-#### 9. **Claude Code Agent Teams**, **Hermes Agent** e **CodexBar / OpenUsage**
+##### 9. **Claude Code Agent Teams**, **Hermes Agent** e **CodexBar / OpenUsage**
 - **Claude Code Agent Teams:** destaque para **file locking** cooperativo entre agentes que trabalham no mesmo repositório (complementa o aviso de colisão do CodeGraph previsto na visão do Vokia).
 - **Hermes Agent:** referência absoluta em **auto-melhoria contínua** (transformar correções recorrentes e sequências de ferramentas bem-sucedidas em arquivos `SKILL.md` reutilizáveis).
 - **CodexBar / OpenUsage:** referências especializadas em telemetria de cotas (janelas de 5h e 7 dias) lendo credenciais locais sem duplicar login — inclusive serviram de referência direta para o `UsageReadGate` do OpenBot.
 
 ---
 
-### 3.3 Padrões convergentes do mercado (2025–2026)
+#### 3.3 Padrões convergentes do mercado (2025–2026)
 
 Ao cruzar os 15+ orquestradores pesquisados, ficam claros **7 consensos técnicos** que se tornaram padrão mínimo da categoria:
 
@@ -349,13 +358,13 @@ Ao cruzar os 15+ orquestradores pesquisados, ficam claros **7 consensos técnico
 
 ---
 
-## 4. Plano técnico de adoção no Vokia
+### 4. Plano técnico de adoção no Vokia
 
 Todas as propostas abaixo respeitam as diretrizes de [`CLAUDE.md`](../CLAUDE.md) (lógica em `commands/*.rs` via `_exec`, exposição unificada em `dispatcher.rs` para MCP + `vokia-cli`, frontend Vue 3 + Pinia com `tokens.css` sem cores fixas).
 
-### 4.1 Arquitetura para os 4 provedores (Claude, Codex, OpenCode, Gemini)
+#### 4.1 Arquitetura para os 4 provedores (Claude, Codex, OpenCode, Gemini)
 
-#### Matriz alvo dos 4 provedores iniciais no Vokia
+##### Matriz alvo dos 4 provedores iniciais no Vokia
 
 | Provedor (`id`) | Nome exibido | Protocolo alvo no Rust | Sessão & Steering | Ferramentas Vokia | Leitura de Cotas (5h / Semanal) |
 |---|---|---|---|---|---|
@@ -366,7 +375,7 @@ Todas as propostas abaixo respeitam as diretrizes de [`CLAUDE.md`](../CLAUDE.md)
 
 > **Decisão recomendada sobre ACP:** implementar **um único cliente ACP em Rust** (`desktop/src-tauri/src/orchestrator/adapters/acp/`) com "flavors" pequenos por provedor (`opencode`, `gemini/antigravity`). Isso resolve **OpenCode e Gemini de uma só vez** e já deixa o Vokia pronto para adicionar Cursor, Cline, Copilot, Mistral ou agentes ACP customizados no futuro quase sem código novo.
 
-#### Melhorias de conexão e autenticação
+##### Melhorias de conexão e autenticação
 - **Verificação real de status (`provider_status_exec`)**: distinguir claramente `Não instalado` → `Instalado, sem login` → `Conectado (versão X)` → `Erro de autenticação/rede`.
 - **Fluxo de login assistido por provedor** (mantendo o princípio do Vokia de **não guardar senhas** — a CLI continua dona da credencial):
   - Botão **"Conectar"** na tela de Provedores / Onboarding dispara o fluxo nativo da CLI (`claude auth login`, `codex login --device-auth`, `agy acp --login`, ou campo de chave opcional para OpenCode Go / `GEMINI_API_KEY`), exibindo link/código no modal e validando a conexão ao concluir.
@@ -374,9 +383,9 @@ Todas as propostas abaixo respeitam as diretrizes de [`CLAUDE.md`](../CLAUDE.md)
 
 ---
 
-### 4.2 Seletor de modelos e seletor de agentes
+#### 4.2 Seletor de modelos e seletor de agentes
 
-#### 1. Evolução do `ActiveLlmSwitcher.vue` → Seletor estilo OpenBot
+##### 1. Evolução do `ActiveLlmSwitcher.vue` → Seletor estilo OpenBot
 Aproveitando a base já construída em `desktop/src/features/providers/ActiveLlmSwitcher.vue`:
 - **Coluna/trilho lateral de provedores** à esquerda do modal com os 4 provedores (Claude, Codex, OpenCode, Gemini), cada um com **ícone próprio**, bolinha de estado (`Conectado`, `Ausente`, `Limite atingido`) e mini-indicador de cota.
 - **Painel de modelos à direita**:
@@ -387,7 +396,7 @@ Aproveitando a base já construída em `desktop/src/features/providers/ActiveLlm
   - **Indicador de cota no item**: se a janela de 5h ou semanal daquele provedor/modelo está em 100%, mostrar badge *"Limite até 18:30"* (ou *"Usando créditos"* no Codex) e destacar o backup ativo.
 - **Cadeia de Backup Models por agente e global**: evoluir `fallback.rs` para suportar retorno automático (`usageLimitReturn`) quando a janela do modelo principal renovar e failover transparente quando o erro ocorrer antes de qualquer efeito (`!acted`).
 
-#### 2. Novo componente reutilizável `AgentPicker.vue`
+##### 2. Novo componente reutilizável `AgentPicker.vue`
 Criar um popover pesquisável (`desktop/src/features/agents/AgentPicker.vue`, usando tokens de `tokens.css`, fechamento por `Escape`/clique fora e gestão de foco):
 - Lista todos os agentes do projeto/workspace com **avatar**, **nome**, **papel (role)**, **chip do provedor/modelo atual** (ex.: `Claude · Sonnet`, `Codex · GPT-6`) e **contador de fila/status** à direita.
 - **Onde usar no Vokia:**
@@ -398,9 +407,9 @@ Criar um popover pesquisável (`desktop/src/features/agents/AgentPicker.vue`, us
 
 ---
 
-### 4.3 Motor de cotas multi-provedor (5h / Semanal / Mensal) e estatísticas
+#### 4.3 Motor de cotas multi-provedor (5h / Semanal / Mensal) e estatísticas
 
-#### A. Backend unificado de cotas (`desktop/src-tauri/src/usage/`)
+##### A. Backend unificado de cotas (`desktop/src-tauri/src/usage/`)
 Substituir o acoplamento exclusivo ao `claude` por um subsistema multi-provedor:
 1. **Contrato unificado (`ProviderUsageSnapshot`)**:
    ```rust
@@ -440,7 +449,7 @@ Substituir o acoplamento exclusivo ao `claude` por um subsistema multi-provedor:
 4. **Cálculo de Ritmo (Pace)**:
    - Para cada janela (especialmente a **semanal** e a de **5 horas**), exibir além da barra de `% usada` um marcador vertical indicando **onde o tempo da janela está agora** (ex.: *"42% da semana restante · 65% da cota restante — folgado"* vs. *"70% da semana restante · 25% da cota restante — ritmo alto"*).
 
-#### B. Frontend de Cotas (`usagePlans.ts`, `UsageAvatar.vue`, `UsagePanel.vue`)
+##### B. Frontend de Cotas (`usagePlans.ts`, `UsageAvatar.vue`, `UsagePanel.vue`)
 - Remover o `PLANS = [{ id: 'cc' }]` fixo: renderizar dinamicamente todos os provedores conectados que reportam uso (**Claude, Codex, OpenCode Go, Gemini**).
 - No **anéis do avatar no trilho**: mostrar o estado agregado (pior janela ativa) ou anéis duplos/indicador por provedor, e no **`UsagePanel.vue`** listar uma seção por provedor com:
   - Janela de **5 h**, **Semanal (7 d)** e **Mensal (30 d)** quando existir;
@@ -449,7 +458,7 @@ Substituir o acoplamento exclusivo ao `claude` por um subsistema multi-provedor:
   - Indicador visual de **ritmo (pace)**;
   - Badge *"Usando créditos"* quando aplicável (Codex).
 
-#### C. Estatísticas de Uso em SQLite (`db/usage_analytics.rs`)
+##### C. Estatísticas de Uso em SQLite (`db/usage_analytics.rs`)
 - Tabela `usage_records` independente da tabela de mensagens (limpar conversa nunca apaga métricas):
   - Colunas: `id`, `occurred_at`, `project_id`, `card_id`, `agent_id`, `provider_id`, `model`, `origin` (`card`, `quick`, `triage`, `review`, `background`), `input_tokens`, `cached_input_tokens`, `cache_write_tokens`, `output_tokens`, `thought_tokens`, `cost_usd_estimated`, `price_basis`, `is_fallback`, `duration_ms`.
 - Comandos expostos no `dispatcher.rs` (disponíveis na UI, MCP e `vokia-cli`):
@@ -458,7 +467,7 @@ Substituir o acoplamento exclusivo ao `claude` por um subsistema multi-provedor:
 
 ---
 
-### 4.4 Rastreamento de etapas e anti-abandono por turno
+#### 4.4 Rastreamento de etapas e anti-abandono por turno
 
 Aqui está o maior ganho prático para **"não deixar a tarefa se perder"** no Vokia, complementando os planos/lotes que o Vokia já tem:
 
@@ -482,7 +491,7 @@ Aqui está o maior ganho prático para **"não deixar a tarefa se perder"** no V
 
 ---
 
-### 4.5 Busca global, descoberta de ferramentas e pesquisa
+#### 4.5 Busca global, descoberta de ferramentas e pesquisa
 
 1. **Paleta de Busca Global (`⌘K` / `Ctrl+K`)**:
    - Busca unificada em: **Projetos**, **Cards/Features do Backlog**, **Agentes** (salto direto para conversa), **Planos**, **Artefatos**, **Memórias**, **Mensagens de conversas** (FTS5 no SQLite) e **Ações/Configurações**.
@@ -498,7 +507,7 @@ Aqui está o maior ganho prático para **"não deixar a tarefa se perder"** no V
 
 ---
 
-### 4.6 Priorização sugerida por ondas
+#### 4.6 Priorização sugerida por ondas
 
 Alinhada ao [plano-de-melhorias.md](plano-de-melhorias.md) (complementando o ciclo de entrega com a camada multi-provedor, cotas e confiabilidade de etapas):
 
@@ -511,7 +520,7 @@ Alinhada ao [plano-de-melhorias.md](plano-de-melhorias.md) (complementando o cic
 
 ---
 
-## 5. Fontes e referências
+### 5. Fontes e referências
 
 - **OpenBot (código-fonte e documentação arquitetural inspecionados diretamente):**
   - Repositório: [`nightly-labs/openbot`](https://github.com/nightly-labs/openbot) (`openbot.run`)
@@ -536,3 +545,89 @@ Alinhada ao [plano-de-melhorias.md](plano-de-melhorias.md) (complementando o cic
   - [`CLAUDE.md`](../CLAUDE.md), [`docs/vokia-visao-de-produto.md`](vokia-visao-de-produto.md), [`docs/plano-de-melhorias.md`](plano-de-melhorias.md)
   - `desktop/src-tauri/src/providers.rs`, `desktop/src-tauri/src/orchestrator/adapters/{mod,codex,opencode,antigravity}.rs`, `desktop/src-tauri/src/orchestrator/{plan_stages,fallback}.rs`, `desktop/src-tauri/src/claude/stream.rs`
   - `desktop/src/features/providers/ActiveLlmSwitcher.vue`, `desktop/src/features/usage/{usagePlans,useUsage,UsagePanel}.ts/.vue`
+
+---
+
+## Pesquisa · Tucano e Synara
+
+> **Data:** 2026-12-05
+> **Objetivo:** Levantar features e implementações do [Tucano](https://github.com/eduwxyz/tucano) e do [Synara](https://github.com/Emanuele-web04/synara) que valham integrar ao Vokia.
+> **Relacionado:** [Backlog](BACKLOG.md) · [Visão de produto](vokia-visao-de-produto.md) · [Parte 1 · OpenBot](#pesquisa--openbot-e-orquestradores-de-ia-para-desenvolvimento)
+
+### Como ler
+
+- **[lido]** = vi o código ou o texto do doc. **[inferido]** = só nome de arquivo ou tipos; confirmar antes de implementar.
+- A coluna "Já existe?" vem de um `rg` em `desktop/src-tauri/src`. "Não achei" significa nenhum resultado nos módulos esperados, não prova de ausência. Reconferir na hora de implementar.
+- Os números entre parênteses (037, 039…) são IDs do [backlog](BACKLOG.md).
+
+### Os dois projetos
+
+- **Tucano** (Electron, React, SQLite): time de agentes em canais, com governança forte (aprovação por chamada exata, limites por agente, memória e skills curadas pelo usuário). Roda sobre as CLIs instaladas (Claude Code, Codex, Cursor, Grok, Cline, Hermes, OpenCode, Pi). Parente mais próximo do Vokia em **orquestração**.
+- **Synara** (Electron, Effect, Bun): workspace de agentes de código centrado em projeto, thread, worktree gerenciado e revisão. Parente mais próximo do Vokia em **entrega**: diff, Git, PR e CI.
+
+### Já coberto pelo Vokia (não repropor)
+
+Roteamento pelo Ember, planos com etapas e dependências, worktree por card, handoff de 32 KB entre provedores, motor de cota 5h/semanal/mensal com failover, continuação automática, `loop_guard`, watchdog, Advisor, Vokia Decision, grafo de memória bi-temporal, MCP enxuto com `commands/list`, `vokia-cli`, modos de permissão com "sempre neste projeto", busca global e `history_search`.
+
+### Onda 1 · Alto valor, baixo custo
+
+| # | Ideia | Origem | Como o original faz | Já existe no Vokia? | Proposta |
+|---|---|---|---|---|---|
+| 1 | **Engine falsa para E2E** | Tucano README | `TUCANO_FAKE_ENGINES=1` troca as CLIs por um engine roteirizado e um time de exemplo; `scripts/screens.mjs` sobe o build com Playwright num banco temporário. Testes do core usam saídas gravadas das CLIs. | Não achei provedor fake ou mock em `src-tauri/src`. | Provedor `fake` roteirizado em `providers.rs` para E2E determinístico de orquestração, plano e revisão sem assinatura. Casa com `cargo test -- --skip live_session`. |
+| 2 | **`delegate` com `continuar`, `pronto` e `prazo`** | Tucano `delegations.ts` [lido] | `pedir` aceita `continuar` (mesma thread), `pronto` (definição de pronto em uma frase) e `prazo_horas`. Tetos: 5 pedidos por resposta, 12 abertos por agente. O resultado volta e o solicitante é chamado uma vez para o lote. | Não achei esses argumentos em `mcp/`. A tool `delegate` existe (`mcp/tools/mod.rs`); confirmar a assinatura. | Argumentos opcionais no `delegate` e os dois tetos. Sem tool nova no `tools/list`. |
+| 3 | **Nota "Parei este trabalho" com Continuar** | Tucano `guide/limites.md` [lido] | Freios: 3 respostas sem mudança, mesma resposta 3 vezes, 2 h sem novidade, 100 respostas. Ao parar, deixa nota com motivo, o que ficou pronto e onde parou; **Continuar** retoma dali. | Parcial: `orchestrator/loop_guard.rs` tem os limites de 3 (repetição, recusa, sem avanço) e uma mensagem fixa. Faltam o teto de 2 h e 100 respostas e a nota estruturada com retomada. | Evoluir o `loop_guard` para gerar a nota e o botão Continuar. Soma-se ao 041. |
+| 4 | **Teto por resposta (% da cota)** | Tucano `guide/limites.md` [lido] | Cada resposta pausa ao gastar 10% do limite mensal do agente; segue sozinha até 10 vezes enquanto houver folga, depois pergunta. | Não achei. Há pausa em 90% da janela (`usage/`), não por turno. | Teto por turno. Combina com o 049. |
+| 5 | **Cadeia de modelos reserva e várias contas** | Tucano `CHANGELOG` 0.3.3 [lido] | Até 4 reservas por agente, cada uma com modelo e login próprios, tentadas em ordem; troca de conta do mesmo harness antes das reservas. | Parcial: `usage/limit_gate.rs` guarda um único `fallback_provider_id` e `fallback_model` por limite. | Lista ordenada por agente e contas múltiplas por harness. Maior do que parece: toca `agent_session.rs` e credenciais. |
+| 6 | **Memória: "Ainda valem?" e registro de esquecidas** | Tucano `guide/memoria.md` [lido] | Memória sem confirmação há muito tempo vira pergunta (Ainda vale / Esquecer); o que foi esquecido fica registrado para não ser reaprendido. | Parcial: `forget_project_memory` existe em `commands/learning.rs`; não achei registro que impeça reaprender nem revisão por idade. | Revisão periódica e registro de esquecidas, sobre o `valid_until` do grafo. Complementa 103. |
+| 7 | **Skills com histórico e "como está indo"** | Tucano `guide/skills.md` [lido] | Proposta do agente só entra com Aprovar; cada mudança tem histórico com "Voltar a esta"; mostra como terminaram as respostas que usaram a skill; importa `.skill` ou `.md`. | Parcial: `db/migrations.rs` já tem sugestões `kind IN ('memory','skill')` com escopo projeto ou global. Não achei histórico de versões nem métrica de resultado. | Versionar e medir resultado. Alimenta 136 e 137. |
+| 7a | **Aprovação atrelada à chamada exata** | Tucano `policy.ts` [lido] | `approvalHash` = SHA-256 de conector, tool e argumentos em JSON canônico (chaves ordenadas). Aprovar executa exatamente aquela chamada; mudou qualquer argumento, pede de novo. | Não achei hash ou vínculo equivalente em `permissions/`. | Reaproveitar o desenho nas decisões de permissão manual. Pequeno e testável. |
+| 8 | **Estados de preparação visíveis e reenvio seguro** | Synara `docs/core-concepts.md` [lido] | A tarefa aparece na barra antes de o worktree ficar pronto ("Preparing worktree"); se falhar, o prompt fica salvo para tentar de novo; um segundo envio vira aviso, não duplica. | Os itens 122 (Enviando) e 129 estão pendentes; não verifiquei o fluxo atual de criação de worktree. | Entra em 122 e 129. |
+| 9 | **Visão Prioridade nas notificações** | Synara `docs/core-concepts.md` [lido] | Lista primeiro o que espera resposta, depois o concluído não visto, depois o que roda; as linhas não saltam enquanto você trabalha. | Não verifiquei a seção 6.12 de notificações. | Melhora o balão e as notificações. Sem backend novo. |
+
+### Onda 2 · Entrega e automação
+
+| # | Ideia | Origem | Como o original faz | Encaixe no Vokia |
+|---|---|---|---|---|
+| 10 | **Vigia de CI com decisão pura** | Synara `pullRequestAutoFixDecision.ts` [inferido: li cabeçalho e tipos, não o corpo] | Uma função pura devolve `wait`, `disable` (PR fechado ou thread indisponível), `pause`, `update` ou `fix(headSha, attempt, switchBranch)` a cada poll; há `PULL_REQUEST_AUTO_FIX_MAX_ATTEMPTS`, usa `threadHasInFlightTurn` e volta ao branch original depois do turno. | Modelo direto para o **039**: função pura sem rede, testável. Ler o corpo antes de copiar as regras de pausa. |
+| 11 | **Checkpoint como commit com trailers** | Synara `checkpointing/historyIntegration.ts` [lido] | O checkpoint é um commit cuja mensagem leva os trailers `Synara-Head` (HEAD no momento) e `Synara-Head-Reflog` (SHA-256 do reflog). Servem para separar o que o turno editou do histórico que ele só deu checkout. Há parsers de `git diff -z`. | Base do **037** e do **038**. Armazenamento e restauração são [inferido]: ler `Layers/` e `Services/` antes. |
+| 12 | **Gatilhos por webhook com assinatura** | Tucano `hook-checks.ts` [lido] | Detecta o serviço pelo cabeçalho (GitHub, Stripe, Standard Webhooks), valida HMAC sobre os bytes brutos, recusa assinatura fora de 5 min (`TOLERANCE_S`) e **deduplica pelo id da entrega**. A rotina mostra a origem ("GitHub · push"). | Base do **047**. O Vokia não tem servidor: listener em loopback e, opcionalmente, túnel (Tucano usa relay próprio; Synara usa Cloudflare). Decisão em aberto. |
+| 13 | **Parada por falhas consecutivas** | Synara `automation/stopPolicy.ts` [lido] | `stopAfterConsecutiveFailures` (número ou nulo) com atalho booleano `stopOnError` que vira o padrão. `schedule`, `runEnvelope` e `runResult` ficam em arquivos separados [inferido]. | Junto do **047**: uma automação que falha N vezes seguidas se desliga. |
+| 14 | **Inbox de issues com cota de API** | Synara `githubInbox/githubInbox.logic.ts` [lido] | Snapshot por repositório com TTL de 4 min; sondas 304 estendem a vida até 30 min; para de reler abaixo de 200 pontos GraphQL; backoff de 30 s dobrando até 10 min; refresh manual reaproveita leitura de 10 s. | Base do **048**. As constantes e as regras puras servem de ponto de partida. |
+| 14a | **Servir o último snapshot bom durante o 429** | Synara `providerUsage/rateLimitResilience.ts` [lido] | Guarda o último snapshot limpo por credencial e o serve com nota de dado velho durante o cooldown, respeitando `Retry-After` limitado a 15 min; mapa limitado a 32 chaves. | Parcial: `usage/read_gate.rs` já tem backoff (5, 10, 20, 40, 60 min). Falta servir o último dado bom com aviso em vez de esvaziar o painel. |
+| 14b | **Contabilidade de tokens do Claude** | Synara `docs/claude-token-accounting.md`, `docs/claude-cache-diagnostics.md` [lido] | Conta cada resposta uma vez por `message.id` e soma só os aumentos; `result.modelUsage` é acumulado e, num resume, o primeiro resultado vira só linha de base; relatório offline de cache a partir do JSONL nativo, sem dados sensíveis. | Verificar se o `economy` do Vokia tem esses erros de dupla contagem. Toca o **102**. |
+
+### Onda 3 · Segurança e integração externa
+
+| # | Ideia | Origem | Como o original faz | Encaixe no Vokia |
+|---|---|---|---|---|
+| 15 | **Segurar para aprovar; "sempre permitir" bloqueado em alto risco** | Tucano `guide/aprovacoes.md` [lido] | Alto risco exige segurar o botão (dois toques no Telegram). "Sempre permitir" não vale para alto risco. O prazo de expiração é configurável (1 h, 24 h, 7 dias). | Parcial: `permissions/broker.rs` já expira o pedido (`PERMISSION_WAIT_LIMIT` → `Expired`), com prazo fixo. Faltam prazo configurável, o gesto de segurar e a trava do "sempre". Aprovação pelo celular entra com o 051. |
+| 15a | **O Tuca aplica na hora o que é só do app e confirma o que dá acesso** | Tucano `tuca-apply.ts` [lido] | Criar agente, time, canal e rotina, e mudar nome, papel, instruções, modelo e esforço, entram sozinhos com **Desfazer** por `UNDO_HOURS`. Mudança que concede acesso ou gasta dinheiro (alcance de conector, limite do mês) espera um cartão. `splitChange` separa o que aplica agora do que precisa de clique. | Modelo direto para o **114** (meta-pedidos sobre o próprio Vokia): separar mudanças reversíveis de mudanças de acesso. |
+| 15b | **Pergunta de decisão única (escolha, sim/não, nota)** | Tucano `classifiers.ts` [lido] | Uma forma única de pergunta (`choice`, `yesno`, `score`) com `instructions` e `criteria`, escrita uma vez e roteada para o provedor que a pessoa escolheu. | **Descartado por ora.** O Vokia Decision (0 a 4) é local e treinável; não há ganho claro. Reavaliar no **050** se o motor mudar. |
+| 16 | **Integração externa com escopo e revogação** | Synara `docs/external-mcp.md` [lido] | O usuário cria uma integração com projetos escolhidos e permissões; padrão seguro: só tarefas criadas por ela, worktrees isolados e aprovação obrigatória. Pareamento por troca única de credencial; o app gera o prompt de setup para agentes e o JSON para clientes manuais; credencial revogável; verificação com `synara_overview`. | Evolui `mcp/external.rs` e o `vokia-cli`. O gerador de prompt de setup e os estados Aguardando, Pareado, Conectado são o ganho de UX. |
+| 17 | **Gate de recurso beta autoritativo** | Synara `AGENTS.md` [lido] | `BETA_ONLY_FEATURES`: recusar no servidor, esconder na web, estado persistido inerte no Stable. Diagnóstico só no Beta, por allowlist com redação. | Viabiliza o canal beta, hoje sem requisito. |
+| 18 | **Remoto e celular** | Synara `remotePairing`, `docs/cloudflare-remote.md`; Tucano `telegram.ts` [inferido] | Pareamento por dispositivo com tunnel; Telegram com botões de aprovação. | **051**, fora do marco 1.0.0. Telegram é o caminho mais barato. |
+
+### Onda 4 · Maiores, avaliar com calma
+
+- **Hubs** (Synara `docs/hubs.md`): uma conversa coordenadora com várias threads, instruções e memória compartilhadas e uma Library de arquivos entregues, também para trabalho sem código. Próximo do Ember mais Artefatos; serve de modelo para o 130.
+- **Navegador do agente com anotação de elemento** (Synara `browserAnnotations`, vault de cookies) e **computador isolado em Docker** (Tucano): 144, 145 e 140.
+- **Blocos de resposta** ` ```draft ` e ` ```items ` (Tucano `CHANGELOG` 0.3.4): cartão com destinatário e botão de copiar; cartão de itens contados por situação. Entra no 121.
+- **Gateway MCP com URL secreta por turno** (Tucano `README`): cada turno recebe uma URL com só as tools daquele agente. O `tools/list` por papel do Vokia já cobre o essencial; avaliar só se surgir caso de abuso.
+
+### Decisões de design que divergem do Vokia
+
+- **Isolamento do harness.** O Tucano roda cada CLI com home própria, sem hooks, plugins e MCPs do usuário. O Vokia quer o oposto no 138 (aproveitar regras globais). Escolher conscientemente: reprodutibilidade contra familiaridade.
+- **Sem servidor.** Ambos evitam um backend próprio; o relay do Tucano e o tunnel do Synara são as saídas. Afeta 12 e 18.
+- **Plataforma.** Ambos cobrem macOS, Linux e Windows; o Vokia mira Windows x64.
+
+### Lacunas desta pesquisa
+
+- Itens [inferido] (10, parte do 11 e do 13) dependem de ler o corpo dos arquivos antes de implementar.
+- Não li `Layers/` e `Services/` de `checkpointing`, `automation` e `githubInbox`, nem `gateway.ts` do Tucano.
+- Não executei nenhum dos dois apps; nada aqui é medição de comportamento.
+- A coluna "Já existe?" é um `rg` de um passo.
+
+### Fontes
+
+- Tucano: [README](https://github.com/eduwxyz/tucano), [CHANGELOG](https://github.com/eduwxyz/tucano/blob/main/CHANGELOG.md), [SECURITY](https://github.com/eduwxyz/tucano/blob/main/SECURITY.md), `src/core/` (`policy.ts`, `tuca-apply.ts`, `classifiers.ts`, `hook-checks.ts`, `delegations.ts`, `followups.ts`, `guide/*.md`).
+- Synara: [README](https://github.com/Emanuele-web04/synara), [AGENTS.md](https://github.com/Emanuele-web04/synara/blob/main/AGENTS.md), `docs/` (`external-mcp.md`, `hubs.md`, `core-concepts.md`, `claude-token-accounting.md`, `claude-cache-diagnostics.md`), `apps/server/src/` (`automation`, `checkpointing`, `githubInbox`, `providerUsage`, `pullRequestAutoFix`).

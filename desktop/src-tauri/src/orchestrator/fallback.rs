@@ -281,10 +281,21 @@ pub fn resolve_candidates_with(
             None,
         ));
     }
+    let requested_tier = match global_active {
+        Some(global) if profile.follow_default_llm => global.model_tier,
+        _ => profile.model_tier,
+    };
     for target in global_fallback {
         raw_targets.push((
             target.cli.clone(),
-            target.model_tier,
+            target.model_tier.or_else(|| {
+                target
+                    .model
+                    .as_deref()
+                    .is_none_or(str::is_empty)
+                    .then_some(requested_tier)
+                    .flatten()
+            }),
             target.model.clone().unwrap_or_default(),
             target.reasoning_effort.clone(),
             None,

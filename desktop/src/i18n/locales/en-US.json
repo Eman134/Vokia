@@ -152,7 +152,8 @@
       "execution": "Execution",
       "permissions": "Permissions",
       "memorySkills": "Memory & Skills",
-      "usageLimits": "Usage & limits"
+      "usageLimits": "Usage & limits",
+      "mcp": "MCP connections"
     },
     "sections": {
       "general": {
@@ -347,6 +348,9 @@
         "import": "Import",
         "eraseData": "Erase app data",
         "eraseDataHint": "projects, conversations, backlog, and plans; includes settings (theme and permissions reset to default); does not touch repositories"
+      },
+      "mcp": {
+        "description": "Third-party MCP servers that agents can use."
       }
     },
     "checking": "Checking…",
@@ -1620,7 +1624,6 @@
     "tierAdvanced": "Advanced",
     "modeByTier": "By tier",
     "modeSpecificModel": "Specific model",
-    "defaultProviderEffort": "Provider default",
     "reasonUsageLimit": "Usage limit",
     "reasonModelUnavailable": "Model unavailable",
     "reasonManualTemp": "Temporary manual",
@@ -1671,20 +1674,11 @@
       "dragToReorder": "Drag to reorder",
       "moveUp": "Move step up",
       "moveDown": "Move step down",
-      "closeEdit": "Close editor",
+      "editTiers": "Edit provider tiers",
       "removeTitle": "Remove fallback",
       "removeMessage": "Remove {cli} from the fallback order?",
       "providerLabel": "Provider",
       "providerFallbackLabel": "Fallback provider",
-      "selectionLabel": "Selection",
-      "modeLabel": "Mode",
-      "selectionModeLabel": "Selection mode",
-      "tierFieldLabel": "Tier",
-      "tierFallbackLabel": "Fallback tier",
-      "modelLabel": "Model",
-      "modelFallbackLabel": "Fallback model",
-      "modelIdPlaceholder": "Model ID",
-      "reasoningLabel": "Reasoning",
       "emptyChain": "No steps in the fallback chain. Add a provider below to ensure automatic continuity.",
       "addStep": "+ Add step",
       "routeLabel": "Route:",
@@ -2996,7 +2990,6 @@
       "run": "Run",
       "openConversation": "Open conversation",
       "waitingOrchestrator": "Waiting for orchestrator response...",
-      "skipThis": "Skip this",
       "guidedTour": "Guided tour",
       "finish": "Finish",
       "gotIt": "Got it",
@@ -3824,5 +3817,104 @@
     "lightTier": "Tier for light tasks and triage",
     "consultTier": "Tier for consultations and review",
     "maxConsults": "Consultations per step (maximum)"
+  },
+  "mcp": {
+    "intro": "Connect third-party MCP servers so agents can use external tools (docs, browser, GitHub, tasks). You choose which projects each one applies to.",
+    "connected": {
+      "title": "Connected",
+      "emptyTitle": "No servers connected",
+      "emptyText": "Pick one from the catalog below or add a custom server."
+    },
+    "custom": "Custom server",
+    "tokenCostWarning": "Every enabled server adds its tools to every agent session and increases token usage. Enable only what the project needs.",
+    "catalogTitle": "Catalog",
+    "search": "Search servers",
+    "noResults": "No servers found",
+    "connect": "Connect",
+    "remove": "Remove",
+    "removeConfirm": "Remove {name} and delete its stored secrets?",
+    "remote": "remote",
+    "localProcess": "local process",
+    "oauthSoon": "Coming soon",
+    "oauthHint": "This server only supports OAuth login, which Vokia doesn't do yet. If you have a token, use a custom server.",
+    "defaultEnabled": "Enable {name} by default in all projects",
+    "actionError": "Could not complete: {error}",
+    "status": {
+      "ready": "ready",
+      "needsConsent": "needs confirmation",
+      "connected": "connected"
+    },
+    "project": {
+      "label": "In this project: {project}",
+      "inherit": "Default",
+      "on": "On",
+      "off": "Off"
+    },
+    "category": {
+      "all": "All",
+      "code": "Code",
+      "browser": "Browser",
+      "docs": "Documentation",
+      "productivity": "Productivity",
+      "data": "Data",
+      "memory": "Memory and reasoning"
+    },
+    "extraArg": {
+      "filesystem": "Folder the server may read and change"
+    },
+    "catalog": {
+      "context7": "Up-to-date library documentation right in the prompt.",
+      "playwright": "Drives a browser to test and inspect pages.",
+      "github": "Repositories, issues, pull requests and code search. Needs an access token.",
+      "filesystem": "Reads and writes files in a folder you allow.",
+      "memory": "Knowledge-graph memory stored on your machine.",
+      "sequential-thinking": "Helps the agent reason in reviewable steps.",
+      "fetch": "Downloads pages and converts them to text for the agent.",
+      "git": "Reads and operates local Git repositories.",
+      "linear": "Linear issues and projects. Needs an API key.",
+      "notion": "Notion pages and databases.",
+      "sentry": "Sentry errors and alerts for debugging.",
+      "figma": "Reads Figma designs to generate code."
+    },
+    "dialog": {
+      "connectTitle": "Connect {name}",
+      "editTitle": "Edit {name}",
+      "customTitle": "Custom server",
+      "subtitle": "Review what will run before enabling it for agents.",
+      "tabsLabel": "How to add",
+      "tab": {
+        "form": "Form",
+        "import": "Import JSON"
+      },
+      "importLabel": "Paste the contents of a .mcp.json",
+      "importRead": "Read JSON",
+      "importError": "JSON not accepted: {error}",
+      "name": "Name",
+      "transport": "Server type",
+      "transportStdio": "Local process",
+      "transportHttp": "Remote (HTTP)",
+      "url": "Server URL",
+      "command": "Command",
+      "args": "Arguments (one per line)",
+      "env": "Environment variables (KEY=value)",
+      "secrets": "Secrets",
+      "secretName": "Variable name",
+      "secretValue": "Value",
+      "secretSaved": "Already stored; leave empty to keep",
+      "addSecret": "Add secret",
+      "removeSecret": "Remove secret",
+      "willRun": "Vokia will run this command on your machine:",
+      "willConnect": "Agents will connect to:",
+      "downloadedCode": "This command downloads and runs code from a public package without asking. Continue only if you trust the source.",
+      "sendsToThirdParty": "Anything the agent sends to this server leaves your machine for a third-party service.",
+      "defaultEnabled": "Enable by default in all projects",
+      "consent": "I have read the command or URL above and allow agents to use this server.",
+      "test": "Test",
+      "testing": "Testing…",
+      "connect": "Connect",
+      "testOk": "Connection ok: {count} tools in {ms} ms.",
+      "testError": "Test failed: {error}",
+      "saveError": "Could not save: {error}"
+    }
   }
 }

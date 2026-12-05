@@ -22,9 +22,6 @@ export interface ActiveLlmConfig {
 
 export interface FallbackChainItem {
   cli: string
-  modelTier?: ModelTier | null
-  model?: string | null
-  reasoningEffort?: ReasoningEffort | null
 }
 
 export interface FallbackConfig {
@@ -34,6 +31,11 @@ export interface FallbackConfig {
 }
 
 const DEFAULT_COOLDOWN_SECS = 300
+
+// A cadeia guarda só a ordem dos provedores; o modelo vem do nível de cada provedor.
+function toChainItems(raw: readonly FallbackChainItem[]): FallbackChainItem[] {
+  return raw.map(({ cli }) => ({ cli }))
+}
 
 export const useActiveLlm = defineStore('activeLlm', () => {
   // Sem provedor padrão obrigatório: enquanto não houver escolha salva, fica vazio até o catálogo resolver.
@@ -66,12 +68,12 @@ export const useActiveLlm = defineStore('activeLlm', () => {
           | Partial<FallbackConfig>
           | FallbackChainItem[]
         if (Array.isArray(raw)) {
-          fallback.value = { enabled: true, cooldownSecs: DEFAULT_COOLDOWN_SECS, chain: raw }
+          fallback.value = { enabled: true, cooldownSecs: DEFAULT_COOLDOWN_SECS, chain: toChainItems(raw) }
         } else {
           fallback.value = {
             enabled: raw.enabled ?? true,
             cooldownSecs: typeof raw.cooldownSecs === 'number' ? raw.cooldownSecs : DEFAULT_COOLDOWN_SECS,
-            chain: Array.isArray(raw.chain) ? raw.chain : [],
+            chain: Array.isArray(raw.chain) ? toChainItems(raw.chain) : [],
           }
         }
       }
@@ -112,7 +114,7 @@ export const useActiveLlm = defineStore('activeLlm', () => {
     fallback.value = {
       enabled: config.enabled,
       cooldownSecs: config.cooldownSecs,
-      chain: [...config.chain],
+      chain: toChainItems(config.chain),
     }
     await saveSetting(LLM_FALLBACK_SETTING_KEY, JSON.stringify(fallback.value))
   }

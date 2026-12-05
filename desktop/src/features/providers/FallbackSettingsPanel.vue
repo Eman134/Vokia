@@ -9,12 +9,10 @@ import UiSkeleton from '../../ui/UiSkeleton.vue'
 import UiSwitch from '../../ui/UiSwitch.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import type { OverrideReason } from '../team/events'
-import type { ModelTier, ReasoningEffort } from '../team/teamApi'
-import { EFFORT_LABELS, REASONING_EFFORT_OPTIONS, normalizeReasoningEffort } from './providerModelCatalog'
-import { useActiveLlm, type FallbackChainItem } from './useActiveLlm'
+import type { ModelTier } from '../team/teamApi'
+import { EFFORT_LABELS, normalizeReasoningEffort } from './providerModelCatalog'
+import { useActiveLlm, type ActiveLlmConfig, type FallbackChainItem } from './useActiveLlm'
 import { useProviders } from './useProviders'
-
-type TargetMode = 'tier' | 'model'
 
 const PANEL_CLASSES = 'flex flex-col gap-5 rounded-md border border-line bg-surface p-5'
 const CARD_CLASSES = 'rounded-md border border-line bg-surface-2/50 p-3.5'
@@ -38,16 +36,6 @@ const TIER_LABELS = computed((): Record<ModelTier, string> => ({
   advanced: t('providers.tierAdvanced'),
 }))
 
-const MODE_OPTIONS = computed((): readonly { label: string; value: TargetMode }[] => [
-  { label: t('providers.modeByTier'), value: 'tier' },
-  { label: t('providers.modeSpecificModel'), value: 'model' },
-])
-
-const EFFORT_SELECT_OPTIONS = computed((): readonly { label: string; value: string }[] => [
-  { label: t('providers.defaultProviderEffort'), value: '' },
-  ...REASONING_EFFORT_OPTIONS.map((opt) => ({ label: opt.label, value: opt.value })),
-])
-
 const COOLDOWN_PRESETS: readonly { label: string; secs: number }[] = [
   { label: '1 min', secs: 60 },
   { label: '2 min', secs: 120 },
@@ -67,15 +55,10 @@ const activeLlm = useActiveLlm()
 const enabled = ref(true)
 const cooldownSecs = ref(300)
 const chain = ref<FallbackChainItem[]>([])
-const expandedIndex = ref<number | null>(null)
 const dragFromIndex = ref<number | null>(null)
 const dragOverIndex = ref<number | null>(null)
 
 const newCli = ref('')
-const newMode = ref<TargetMode>('tier')
-const newTier = ref<ModelTier>('intermediate')
-const newModel = ref('')
-const newEffort = ref('')
 
 const initialLoading = ref(true)
 const saving = ref(false)
@@ -146,25 +129,15 @@ function isProviderInstalled(cli: string): boolean {
   return providerOf(cli)?.installed ?? false
 }
 
-function modelsForCli(cli: string): string[] {
+function tiersSummary(cli: string): string {
   const provider = providerOf(cli)
-  if (!provider) return []
-  const list = [...provider.models]
-  if (provider.defaultModel && !list.includes(provider.defaultModel)) {
-    list.unshift(provider.defaultModel)
-  }
-  return list
+  if (!provider) return ''
+  return TIER_OPTIONS.value
+    .map((tier) => `${tier.label}: ${provider.tiers[tier.value]?.trim() || provider.defaultModel || '—'}`)
+    .join(' · ')
 }
 
-function modelOptionsFor(cli: string): { label: string; value: string }[] {
-  return modelsForCli(cli).map((model) => ({ label: model, value: model }))
-}
-
-function targetModeOf(item: FallbackChainItem): TargetMode {
-  return item.model ? 'model' : 'tier'
-}
-
-function describeTarget(item: Pick<FallbackChainItem, 'cli' | 'modelTier' | 'model' | 'reasoningEffort'>): string {
+function describeTarget(item: ActiveLlmConfig): string {
   const parts: string[] = []
   if (item.model) {
     parts.push(item.model)
@@ -184,74 +157,14 @@ function stepWarning(item: FallbackChainItem, index: number): string | null {
   if (!isProviderInstalled(item.cli)) {
     return t('providers.fallback.warnNotInstalled')
   }
-  if (
-    activeLlm.active.cli === item.cli &&
-    (activeLlm.active.model ?? null) === (item.model ?? null) &&
-    (activeLlm.active.modelTier ?? null) === (item.modelTier ?? null)
-  ) {
+  if (activeLlm.active.cli === item.cli) {
     return t('providers.fallback.warnRepeatsPrimary')
   }
-  const duplicateIndex = chain.value.findIndex(
-    (other, idx) =>
-      idx !== index &&
-      other.cli === item.cli &&
-      (other.model ?? null) === (item.model ?? null) &&
-      (other.modelTier ?? null) === (item.modelTier ?? null),
-  )
-  if (duplicateIndex !== -1 && duplicateIndex < index) {
+  const duplicateIndex = chain.value.findIndex((other, idx) => idx < index && other.cli === item.cli)
+  if (duplicateIndex !== -1) {
     return t('providers.fallback.warnDuplicatesStep', { step: duplicateIndex + 1 })
   }
   return null
-}
-
-function updateStepCli(index: number, cli: string): void {
-  const next = [...chain.value]
-  const current = next[index]
-  if (!current) return
-  const models = modelsForCli(cli)
-  next[index] = {
-    ...current,
-    cli,
-    model: current.model ? models[0] ?? null : null,
-    modelTier: current.model ? null : current.modelTier ?? 'intermediate',
-  }
-  chain.value = next
-}
-
-function updateStepMode(index: number, mode: TargetMode): void {
-  const next = [...chain.value]
-  const current = next[index]
-  if (!current) return
-  const models = modelsForCli(current.cli)
-  next[index] =
-    mode === 'model'
-      ? { ...current, model: current.model ?? models[0] ?? providerOf(current.cli)?.defaultModel ?? '', modelTier: null }
-      : { ...current, model: null, modelTier: current.modelTier ?? 'intermediate' }
-  chain.value = next
-}
-
-function updateStepTier(index: number, tier: ModelTier): void {
-  const next = [...chain.value]
-  const current = next[index]
-  if (!current) return
-  next[index] = { ...current, modelTier: tier, model: null }
-  chain.value = next
-}
-
-function updateStepModel(index: number, model: string): void {
-  const next = [...chain.value]
-  const current = next[index]
-  if (!current) return
-  next[index] = { ...current, model: model.trim() || null, modelTier: null }
-  chain.value = next
-}
-
-function updateStepEffort(index: number, effort: string): void {
-  const next = [...chain.value]
-  const current = next[index]
-  if (!current) return
-  next[index] = { ...current, reasoningEffort: (effort || null) as ReasoningEffort | null }
-  chain.value = next
 }
 
 function moveStep(from: number, to: number): void {
@@ -260,59 +173,17 @@ function moveStep(from: number, to: number): void {
   const [item] = next.splice(from, 1)
   next.splice(to, 0, item)
   chain.value = next
-  if (expandedIndex.value === from) {
-    expandedIndex.value = to
-  } else if (expandedIndex.value === to) {
-    expandedIndex.value = from
-  }
 }
 
 function removeStep(index: number): void {
   chain.value = chain.value.filter((_, idx) => idx !== index)
-  if (expandedIndex.value === index) {
-    expandedIndex.value = null
-  } else if (expandedIndex.value !== null && expandedIndex.value > index) {
-    expandedIndex.value -= 1
-  }
 }
 
 function addStep(): void {
   if (!newCli.value) return
-  const effort = (newEffort.value || null) as ReasoningEffort | null
-  const models = modelsForCli(newCli.value)
-  const item: FallbackChainItem =
-    newMode.value === 'model'
-      ? {
-          cli: newCli.value,
-          model: newModel.value.trim() || models[0] || providerOf(newCli.value)?.defaultModel || null,
-          modelTier: null,
-          reasoningEffort: effort,
-        }
-      : {
-          cli: newCli.value,
-          modelTier: newTier.value,
-          model: null,
-          reasoningEffort: effort,
-        }
-  chain.value = [...chain.value, item]
-  expandedIndex.value = chain.value.length - 1
+  chain.value = [...chain.value, { cli: newCli.value }]
   feedbackMsg.value = null
   feedbackError.value = null
-}
-
-function onNewCliChange(cli: string | undefined): void {
-  const next = cli ?? ''
-  newCli.value = next
-  if (newMode.value === 'model') {
-    newModel.value = modelsForCli(next)[0] ?? ''
-  }
-}
-
-function onNewModeChange(mode: TargetMode): void {
-  newMode.value = mode
-  if (mode === 'model' && !newModel.value) {
-    newModel.value = modelsForCli(newCli.value)[0] ?? ''
-  }
 }
 
 function onDragStart(index: number): void {
@@ -339,7 +210,6 @@ function onDragEnd(): void {
 
 function discardChanges(): void {
   syncFromStore()
-  expandedIndex.value = null
   feedbackMsg.value = null
   feedbackError.value = null
 }
@@ -482,7 +352,7 @@ async function saveConfig(): Promise<void> {
                 />
                 <div class="flex min-w-0 flex-col">
                   <span class="truncate text-control font-medium text-ink">{{ providerLabel(item.cli) }}</span>
-                  <span class="truncate text-small text-muted">{{ describeTarget(item) }}</span>
+                  <span class="truncate text-small text-muted">{{ tiersSummary(item.cli) }}</span>
                 </div>
               </div>
 
@@ -505,10 +375,7 @@ async function saveConfig(): Promise<void> {
                 >
                   ↓
                 </UiButton>
-                <UiEditButton
-                  :label="expandedIndex === index ? t('providers.fallback.closeEdit') : t('common.edit')"
-                  @press="expandedIndex = expandedIndex === index ? null : index"
-                />
+                <UiEditButton :label="t('providers.fallback.editTiers')" @press="providersStore.openSetup(item.cli)" />
                 <UiDeleteButton
                   :label="t('providers.remove')"
                   :confirm-title="t('providers.fallback.removeTitle')"
@@ -523,70 +390,6 @@ async function saveConfig(): Promise<void> {
               {{ stepWarning(item, index) }}
             </p>
 
-            <!-- Edição inline do passo -->
-            <div
-              v-if="expandedIndex === index"
-              class="mt-3 grid grid-cols-1 gap-2.5 border-t border-line pt-3 sm:grid-cols-2 lg:grid-cols-4"
-            >
-              <label class="flex flex-col gap-1 text-small text-muted">
-                <span>{{ t('providers.fallback.providerLabel') }}</span>
-                <UiSelect
-                  :model-value="item.cli"
-                  :options="providerOptions"
-                  :label="t('providers.fallback.providerLabel')"
-                  @update:model-value="updateStepCli(index, $event ?? '')"
-                />
-              </label>
-
-              <label class="flex flex-col gap-1 text-small text-muted">
-                <span>{{ t('providers.fallback.selectionLabel') }}</span>
-                <UiSelect
-                  :model-value="targetModeOf(item)"
-                  :options="MODE_OPTIONS"
-                  :label="t('providers.fallback.selectionLabel')"
-                  @update:model-value="updateStepMode(index, $event as TargetMode)"
-                />
-              </label>
-
-              <label v-if="targetModeOf(item) === 'tier'" class="flex flex-col gap-1 text-small text-muted">
-                <span>{{ t('providers.fallback.tierFieldLabel') }}</span>
-                <UiSelect
-                  :model-value="item.modelTier ?? 'intermediate'"
-                  :options="TIER_OPTIONS"
-                  :label="t('providers.fallback.tierFieldLabel')"
-                  @update:model-value="updateStepTier(index, $event as ModelTier)"
-                />
-              </label>
-
-              <label v-else class="flex flex-col gap-1 text-small text-muted">
-                <span>{{ t('providers.fallback.modelLabel') }}</span>
-                <UiSelect
-                  v-if="modelOptionsFor(item.cli).length > 0"
-                  :model-value="item.model ?? ''"
-                  :options="modelOptionsFor(item.cli)"
-                  :label="t('providers.fallback.modelLabel')"
-                  @update:model-value="updateStepModel(index, $event ?? '')"
-                />
-                <input
-                  v-else
-                  :value="item.model ?? ''"
-                  type="text"
-                  :placeholder="t('providers.fallback.modelIdPlaceholder')"
-                  :class="INPUT_CLASSES"
-                  @input="updateStepModel(index, ($event.target as HTMLInputElement).value)"
-                />
-              </label>
-
-              <label class="flex flex-col gap-1 text-small text-muted">
-                <span>{{ t('providers.fallback.reasoningLabel') }}</span>
-                <UiSelect
-                  :model-value="item.reasoningEffort ?? ''"
-                  :options="EFFORT_SELECT_OPTIONS"
-                  :label="t('providers.fallback.reasoningLabel')"
-                  @update:model-value="updateStepEffort(index, $event ?? '')"
-                />
-              </label>
-            </div>
           </li>
         </ul>
         <div v-else class="rounded-md border border-dashed border-line px-4 py-5 text-center text-caption text-muted">
@@ -601,40 +404,7 @@ async function saveConfig(): Promise<void> {
       >
         <label class="flex flex-col gap-1 text-small text-muted">
           <span>{{ t('providers.fallback.providerLabel') }}</span>
-          <UiSelect :model-value="newCli" :options="providerOptions" :label="t('providers.fallback.providerFallbackLabel')" @update:model-value="onNewCliChange" />
-        </label>
-        <label class="flex flex-col gap-1 text-small text-muted">
-          <span>{{ t('providers.fallback.modeLabel') }}</span>
-          <UiSelect
-            :model-value="newMode"
-            :options="MODE_OPTIONS"
-            :label="t('providers.fallback.selectionModeLabel')"
-            @update:model-value="onNewModeChange($event as TargetMode)"
-          />
-        </label>
-        <label v-if="newMode === 'tier'" class="flex flex-col gap-1 text-small text-muted">
-          <span>{{ t('providers.fallback.tierFieldLabel') }}</span>
-          <UiSelect v-model="newTier" :options="TIER_OPTIONS" :label="t('providers.fallback.tierFallbackLabel')" />
-        </label>
-        <label v-else class="flex flex-col gap-1 text-small text-muted">
-          <span>{{ t('providers.fallback.modelLabel') }}</span>
-          <UiSelect
-            v-if="modelOptionsFor(newCli).length > 0"
-            v-model="newModel"
-            :options="modelOptionsFor(newCli)"
-            :label="t('providers.fallback.modelFallbackLabel')"
-          />
-          <input
-            v-else
-            v-model="newModel"
-            type="text"
-            :placeholder="t('providers.fallback.modelIdPlaceholder')"
-            :class="INPUT_CLASSES"
-          />
-        </label>
-        <label class="flex flex-col gap-1 text-small text-muted">
-          <span>{{ t('providers.fallback.reasoningLabel') }}</span>
-          <UiSelect v-model="newEffort" :options="EFFORT_SELECT_OPTIONS" :label="t('providers.fallback.reasoningLabel')" />
+          <UiSelect v-model="newCli" :options="providerOptions" :label="t('providers.fallback.providerFallbackLabel')" />
         </label>
         <UiButton variant="quiet" size="sm" :disabled="!newCli" @press="addStep()">
           {{ t('providers.fallback.addStep') }}

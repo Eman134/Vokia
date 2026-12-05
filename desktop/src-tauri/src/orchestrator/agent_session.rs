@@ -1623,6 +1623,7 @@ impl McpLaunch {
             scope,
             external: crate::firecrawl::session_server(app, project_id)
                 .into_iter()
+                .chain(crate::mcp::connections::session_servers(app, project_id))
                 .collect(),
         }))
     }

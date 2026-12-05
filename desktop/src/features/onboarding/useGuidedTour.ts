@@ -345,16 +345,6 @@ export const useGuidedTour = defineStore('guidedTour', () => {
     }
   }
 
-  function skipCurrent(): void {
-    const active = currentStep.value
-    if (active) markStepSeen(active.id)
-    if (tourActive.value) {
-      nextStep()
-    } else {
-      dismissedForNow.value = true
-    }
-  }
-
   function skipAll(): void {
     tourActive.value = false
     dismissedForNow.value = true
@@ -438,7 +428,6 @@ export const useGuidedTour = defineStore('guidedTour', () => {
     onFirstProjectCreated,
     nextStep,
     prevStep,
-    skipCurrent,
     skipAll,
     resetTour,
     runTestPrompt,

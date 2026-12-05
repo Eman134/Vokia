@@ -60,6 +60,7 @@ export const GENERAL_SECTION_TITLE = 'Geral'
 export const AGENTS_SECTION_TITLE = 'Agentes e conexões'
 export const FALLBACK_SECTION_TITLE = 'Fallback e roteamento'
 export const SEARCH_SECTION_TITLE = 'Pesquisa'
+export const MCP_SECTION_TITLE = 'Conexões MCP'
 
 const SECTION_LABEL_KEYS: Record<string, string> = {
   [GENERAL_SECTION_TITLE]: 'settings.sectionNames.general',
@@ -69,6 +70,7 @@ const SECTION_LABEL_KEYS: Record<string, string> = {
   [AGENTS_SECTION_TITLE]: 'settings.sectionNames.agents',
   [FALLBACK_SECTION_TITLE]: 'settings.sectionNames.fallback',
   [SEARCH_SECTION_TITLE]: 'settings.sectionNames.search',
+  [MCP_SECTION_TITLE]: 'settings.sectionNames.mcp',
   'Execução': 'settings.sectionNames.execution',
   'Permissões': 'settings.sectionNames.permissions',
   'Memória e Skills': 'settings.sectionNames.memorySkills',
@@ -96,7 +98,7 @@ export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = [
     get label() {
       return t('settings.groups.aiProviders')
     },
-    sections: [AGENTS_SECTION_TITLE, FALLBACK_SECTION_TITLE, SEARCH_SECTION_TITLE],
+    sections: [AGENTS_SECTION_TITLE, FALLBACK_SECTION_TITLE, SEARCH_SECTION_TITLE, MCP_SECTION_TITLE],
   },
   {
     get label() {
@@ -994,6 +996,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
     title: SEARCH_SECTION_TITLE,
     get description() {
       return t('settings.sections.search.description')
+    },
+    items: [],
+  },
+  {
+    title: MCP_SECTION_TITLE,
+    get description() {
+      return t('settings.sections.mcp.description')
     },
     items: [],
   },

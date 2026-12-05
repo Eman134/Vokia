@@ -31,6 +31,7 @@ pub const SETTING_ROUTING_TABLE: &str = "routing_table";
 pub const SETTING_ECONOMY_CONFIG: &str = "economy_config";
 pub const SETTING_STEP_OVERRIDES: &str = "step_overrides";
 pub const SETTING_ADVISOR_CONFIG: &str = "advisor_config";
+pub const SETTING_MCP_CONNECTIONS: &str = "mcp_connections";
 pub const SETTING_ECONOMY_LEVEL: &str = "economy_level";
 pub const SETTING_ECONOMY_AUTO: &str = "economy_auto";
 pub const SETTING_ECONOMY_ENGAGED_BY_AUTO: &str = "economy_engaged_by_auto";
@@ -126,6 +127,7 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     (SETTING_ECONOMY_CONFIG, SettingRule::Json),
     (SETTING_STEP_OVERRIDES, SettingRule::Json),
     (SETTING_ADVISOR_CONFIG, SettingRule::Json),
+    (SETTING_MCP_CONNECTIONS, SettingRule::Json),
     (SETTING_AUTO_COMPACT_PERCENT, SettingRule::OneOf(AUTO_COMPACT_VALUES)),
     (SETTING_ECONOMY_LEVEL, SettingRule::OneOf(ECONOMY_LEVEL_VALUES)),
     (SETTING_ECONOMY_AUTO, SettingRule::OneOf(ECONOMY_AUTO_VALUES)),

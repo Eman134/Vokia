@@ -152,7 +152,8 @@
       "execution": "Execução",
       "permissions": "Permissões",
       "memorySkills": "Memória e Skills",
-      "usageLimits": "Uso e limites"
+      "usageLimits": "Uso e limites",
+      "mcp": "Conexões MCP"
     },
     "sections": {
       "general": {
@@ -347,6 +348,9 @@
         "import": "Importar",
         "eraseData": "Apagar dados do app",
         "eraseDataHint": "projetos, conversas, backlog e planos; inclui as configurações (tema e permissões voltam ao padrão); não mexe nos repositórios"
+      },
+      "mcp": {
+        "description": "Servidores MCP de terceiros que os agentes podem usar."
       }
     },
     "checking": "Verificando…",
@@ -1620,7 +1624,6 @@
     "tierAdvanced": "Avançado",
     "modeByTier": "Por nível",
     "modeSpecificModel": "Modelo específico",
-    "defaultProviderEffort": "Padrão do provedor",
     "reasonUsageLimit": "Limite de uso",
     "reasonModelUnavailable": "Modelo indisponível",
     "reasonManualTemp": "Manual temporário",
@@ -1671,20 +1674,11 @@
       "dragToReorder": "Arraste para reordenar",
       "moveUp": "Mover passo para cima",
       "moveDown": "Mover passo para baixo",
-      "closeEdit": "Fechar edição",
+      "editTiers": "Editar níveis do provedor",
       "removeTitle": "Remover fallback",
       "removeMessage": "Remover {cli} da ordem de fallback?",
       "providerLabel": "Provedor",
       "providerFallbackLabel": "Provedor de fallback",
-      "selectionLabel": "Seleção",
-      "modeLabel": "Modo",
-      "selectionModeLabel": "Modo de seleção",
-      "tierFieldLabel": "Nível",
-      "tierFallbackLabel": "Nível de fallback",
-      "modelLabel": "Modelo",
-      "modelFallbackLabel": "Modelo de fallback",
-      "modelIdPlaceholder": "ID do modelo",
-      "reasoningLabel": "Raciocínio",
       "emptyChain": "Nenhum passo na cadeia de fallback. Adicione um provedor abaixo para garantir continuidade automática.",
       "addStep": "+ Adicionar passo",
       "routeLabel": "Rota:",
@@ -2996,7 +2990,6 @@
       "run": "Executar",
       "openConversation": "Abrir conversa",
       "waitingOrchestrator": "Aguardando resposta do orquestrador...",
-      "skipThis": "Pular esta",
       "guidedTour": "Tour guiado",
       "finish": "Concluir",
       "gotIt": "Entendi",
@@ -3824,5 +3817,104 @@
     "lightTier": "Nível em tarefas leves e triagem",
     "consultTier": "Nível em consulta e revisão",
     "maxConsults": "Consultas por etapa (máximo)"
+  },
+  "mcp": {
+    "intro": "Conecte servidores MCP de terceiros para que os agentes usem ferramentas externas (documentação, navegador, GitHub, tarefas). Você escolhe em quais projetos cada um vale.",
+    "connected": {
+      "title": "Conectados",
+      "emptyTitle": "Nenhum servidor conectado",
+      "emptyText": "Escolha um do catálogo abaixo ou adicione um servidor personalizado."
+    },
+    "custom": "Servidor personalizado",
+    "tokenCostWarning": "Cada servidor ligado soma suas ferramentas a toda sessão dos agentes e aumenta o uso de tokens. Ligue só o que o projeto precisa.",
+    "catalogTitle": "Catálogo",
+    "search": "Buscar servidor",
+    "noResults": "Nenhum servidor encontrado",
+    "connect": "Conectar",
+    "remove": "Remover",
+    "removeConfirm": "Remover {name} e apagar os segredos guardados?",
+    "remote": "remoto",
+    "localProcess": "processo local",
+    "oauthSoon": "Em breve",
+    "oauthHint": "Este servidor só aceita login OAuth, que o Vokia ainda não faz. Se você tiver um token, use um servidor personalizado.",
+    "defaultEnabled": "Ligar {name} por padrão em todos os projetos",
+    "actionError": "Não foi possível concluir: {error}",
+    "status": {
+      "ready": "pronto",
+      "needsConsent": "precisa de confirmação",
+      "connected": "conectado"
+    },
+    "project": {
+      "label": "Neste projeto: {project}",
+      "inherit": "Padrão",
+      "on": "Ligado",
+      "off": "Desligado"
+    },
+    "category": {
+      "all": "Todos",
+      "code": "Código",
+      "browser": "Navegador",
+      "docs": "Documentação",
+      "productivity": "Produtividade",
+      "data": "Dados",
+      "memory": "Memória e raciocínio"
+    },
+    "extraArg": {
+      "filesystem": "Pasta que o servidor pode ler e alterar"
+    },
+    "catalog": {
+      "context7": "Documentação atualizada de bibliotecas direto no prompt.",
+      "playwright": "Controla um navegador para testar e inspecionar páginas.",
+      "github": "Repositórios, issues, pull requests e busca de código. Pede um token de acesso.",
+      "filesystem": "Lê e escreve arquivos numa pasta que você libera.",
+      "memory": "Memória em grafo de conhecimento, guardada na sua máquina.",
+      "sequential-thinking": "Ajuda o agente a raciocinar em passos revisáveis.",
+      "fetch": "Baixa páginas e converte em texto para o agente ler.",
+      "git": "Lê e opera repositórios Git locais.",
+      "linear": "Issues e projetos do Linear. Pede uma chave de API.",
+      "notion": "Páginas e bancos do Notion.",
+      "sentry": "Erros e alertas do Sentry para depurar.",
+      "figma": "Lê designs do Figma para gerar código."
+    },
+    "dialog": {
+      "connectTitle": "Conectar {name}",
+      "editTitle": "Editar {name}",
+      "customTitle": "Servidor personalizado",
+      "subtitle": "Confira o que será executado antes de liberar aos agentes.",
+      "tabsLabel": "Como adicionar",
+      "tab": {
+        "form": "Formulário",
+        "import": "Importar JSON"
+      },
+      "importLabel": "Cole o conteúdo de um .mcp.json",
+      "importRead": "Ler JSON",
+      "importError": "JSON não aceito: {error}",
+      "name": "Nome",
+      "transport": "Tipo de servidor",
+      "transportStdio": "Processo local",
+      "transportHttp": "Remoto (HTTP)",
+      "url": "URL do servidor",
+      "command": "Comando",
+      "args": "Argumentos (um por linha)",
+      "env": "Variáveis de ambiente (CHAVE=valor)",
+      "secrets": "Segredos",
+      "secretName": "Nome da variável",
+      "secretValue": "Valor",
+      "secretSaved": "Já guardado; deixe vazio para manter",
+      "addSecret": "Adicionar segredo",
+      "removeSecret": "Remover segredo",
+      "willRun": "O Vokia vai executar este comando na sua máquina:",
+      "willConnect": "Os agentes vão se conectar a:",
+      "downloadedCode": "Este comando baixa e executa código de um pacote público sem pedir confirmação. Só continue se você confia na origem.",
+      "sendsToThirdParty": "O que o agente enviar a este servidor sai da sua máquina para o serviço de terceiros.",
+      "defaultEnabled": "Ligar por padrão em todos os projetos",
+      "consent": "Confirmo que li o comando ou a URL acima e autorizo os agentes a usarem este servidor.",
+      "test": "Testar",
+      "testing": "Testando…",
+      "connect": "Conectar",
+      "testOk": "Conexão ok: {count} ferramentas em {ms} ms.",
+      "testError": "Falha no teste: {error}",
+      "saveError": "Não foi possível salvar: {error}"
+    }
   }
 }

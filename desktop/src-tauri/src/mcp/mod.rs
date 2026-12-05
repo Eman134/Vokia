@@ -1,3 +1,5 @@
+pub mod catalog;
+pub mod connections;
 mod external;
 mod protocol;
 mod registry;

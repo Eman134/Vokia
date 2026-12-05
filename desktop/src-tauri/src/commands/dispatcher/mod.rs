@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
-use crate::db::SETTING_FIRECRAWL;
+use crate::db::{SETTING_FIRECRAWL, SETTING_MCP_CONNECTIONS};
 use crate::events::Agent;
 use crate::orchestrator::firecrawl_consent;
 use crate::state::AppState;
@@ -12,7 +12,7 @@ use crate::projects::ProjectError;
 use super::{
     advisor, agents, artifacts, attachments, backlog, channels, command_search, economy, execution_mode, firecrawl,
     history,
-    learning, orchestration, projects, providers, roles, routing, search, settings, sprints, team,
+    learning, mcp_connections, orchestration, projects, providers, roles, routing, search, settings, sprints, team,
     turn_plan, usage, usage_analytics, web_search,
 };
 
@@ -101,6 +101,13 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("usage", "set_economy_config", "Grava a configuração do modo Econômico. Parâmetro: config (o objeto completo de get_economy_config). tierCap: basic|intermediate|advanced ou null; effortCap: low|medium|high|xhigh|max ou null; agents: exceções por agente (exempt ignora o modo); maxParallel e maxInstances: inteiros >= 1 ou null; turnGapSecs: segundos entre turnos; memoryContextChars: 400 a 2200; worktreePolicy: \"paralelo\", \"nunca\" ou null (mantém a política do mapa). Vale só enquanto o nível for Econômico.", "Para ajustar quanto o modo Econômico poupa, em cima do time e do mapa que a pessoa montou.", schema_set_economy_config),
     exposed("usage", "set_economy_level", "Define o modo econômico do app inteiro. Parâmetro: level (\"normal\" ou \"economic\"). Devolve o mesmo que get_economy_level. A escolha manual não volta sozinha a Normal quando a cota renova.", "Para poupar cota quando o limite de um provedor está perto, ou para voltar ao desempenho normal.", schema_set_economy_level),
     exposed("usage", "get_advisor_config", "Devolve a configuração do Advisor: { defaults, projects } com { mode: \"off\"|\"ask\"|\"auto\", triage, review, reevaluate, handoffQa, lightTier, consultTier, maxConsultsPerStep }; projects é indexado pelo id do projeto e herda defaults quando ausente. Sem parâmetros.", "Para ver se o Advisor está ligado num projeto e o que ele faz (triagem, revisão, reavaliação, QA na passagem de etapa).", empty_object_schema),
+    exposed("providers", "list_mcp_catalog", "Lista o catálogo embutido de servidores MCP conhecidos: id, name, category, transport (http|stdio), url ou command+args, secrets pedidos, extraArg, local (funciona sem rede), oauthOnly (ainda não conectável) e docs. Sem parâmetros.", "Para saber que servidores MCP de terceiros o Vokia sabe conectar.", empty_object_schema),
+    exposed("providers", "list_mcp_connections", "Lista os servidores MCP de terceiros conectados: { servers: [{ id, name, transport, url|command+args, defaultEnabled, consentedAt, secretKeys, secretsSaved }], projects } onde projects[projectId][id] é \"on\" ou \"off\" (ausente herda defaultEnabled). Nunca devolve valores de segredo. Sem parâmetros.", "Para ver quais MCPs de terceiros estão conectados e em quais projetos valem.", empty_object_schema),
+    ui_only("providers", "save_mcp_connection", "Conecta ou edita um servidor MCP de terceiros, com segredos e consentimento (só a interface)."),
+    ui_only("providers", "remove_mcp_connection", "Remove um servidor MCP de terceiros e seus segredos (só a interface)."),
+    ui_only("providers", "set_mcp_project_enabled", "Liga ou desliga um servidor MCP num projeto (só a interface)."),
+    ui_only("providers", "test_mcp_connection", "Abre o servidor MCP e lista suas ferramentas (só a interface)."),
+    ui_only("providers", "import_mcp_json", "Lê um .mcp.json e devolve rascunhos de conexão (só a interface)."),
     exposed("usage", "set_advisor_config", "Altera a configuração do Advisor. Parâmetros: projectId (omitido altera o padrão do app) e settings (mesmo formato de defaults; omitido com projectId devolve o projeto ao padrão). Devolve a configuração salva.", "Para ligar, desligar ou ajustar o Advisor (perguntar ou automático) num projeto, ou mudar o padrão do app.", schema_set_advisor_config),
     exposed("usage", "ask_advisor", "Consulta o Advisor (parecer curto de um modelo mais forte). Sem descrever o problema: o Vokia envia o card, plano, critérios e atividade. Parâmetros: itemId (card em andamento, recomendado), question (foco opcional) e projectId (opcional para agentes). Devolve o parecer (seguir|ajustar|escalar + passos). É recomendação: pese, mas adapte se a evidência do código divergir; se discordar com um dado novo, consulte de novo. Consulte antes de começar trabalho grande, antes de declarar pronto, quando travar e antes de mudar de abordagem. Há limite de consultas por card; falha se o Advisor estiver desligado no projeto.", "Para pedir orientação ao Advisor em checkpoints da tarefa.", schema_ask_advisor),
     exposed("usage", "get_routing_table", "Devolve a tabela de roteamento de modelo por classe de etapa: { enabled, research, simple, standard, complex }, cada classe com { tier: \"basic\"|\"intermediate\"|\"advanced\"|null, effort: string|null }. Sem parâmetros.", "Para ver que nível de modelo e esforço cada tipo de etapa recebe (pesquisa e etapa simples usam o modelo leve; etapa grande usa o avançado).", empty_object_schema),
@@ -431,6 +438,8 @@ async fn run(
         "ask_advisor" => json_result(
             advisor::ask_advisor_exec(app, caller, bound_project_id, parse_args(arguments)?).await,
         ),
+        "list_mcp_catalog" => json_result(Ok::<_, String>(mcp_connections::list_mcp_catalog_exec())),
+        "list_mcp_connections" => json_result(mcp_connections::list_mcp_connections_exec(app)),
         "get_advisor_config" => json_result(advisor::get_advisor_config_exec(app)),
         "set_advisor_config" => {
             json_result(advisor::set_advisor_config_exec(app, parse_args(arguments)?))
@@ -694,7 +703,10 @@ async fn run(
         "get_settings" => json_result(settings::get_settings_exec(app)),
         "set_setting" => {
             let args: settings::SetSettingArgs = parse_args(arguments)?;
-            refuse_agent_consent(caller, args.key == SETTING_FIRECRAWL)?;
+            refuse_agent_consent(
+                caller,
+                args.key == SETTING_FIRECRAWL || args.key == SETTING_MCP_CONNECTIONS,
+            )?;
             json_result(settings::set_setting_exec(app, args).await)
         }
         "get_usage_analytics" => json_result(usage_analytics::get_usage_analytics_exec(

@@ -8,6 +8,7 @@ pub(crate) mod advisor;
 pub(crate) mod economy;
 pub(crate) mod execution_mode;
 pub(crate) mod firecrawl;
+pub(crate) mod mcp_connections;
 pub(crate) mod graph_compact;
 pub(crate) mod history;
 pub(crate) mod learning;
