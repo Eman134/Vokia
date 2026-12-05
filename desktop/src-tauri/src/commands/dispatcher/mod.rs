@@ -10,7 +10,7 @@ use crate::state::AppState;
 use crate::projects::ProjectError;
 
 use super::{
-    agents, artifacts, attachments, backlog, channels, command_search, economy, execution_mode, firecrawl,
+    advisor, agents, artifacts, attachments, backlog, channels, command_search, economy, execution_mode, firecrawl,
     history,
     learning, orchestration, projects, providers, roles, routing, search, settings, sprints, team,
     turn_plan, usage, usage_analytics, web_search,
@@ -100,6 +100,8 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("usage", "get_economy_config", "Devolve o que o modo Econômico muda: { tierCap, effortCap, agents: { <agentId>: { exempt, tierCap, effortCap } }, maxParallel, maxInstances, turnGapSecs, memoryContextChars, worktreePolicy }. Sem parâmetros.", "Para ver os tetos do modo Econômico antes de alterá-los.", empty_object_schema),
     exposed("usage", "set_economy_config", "Grava a configuração do modo Econômico. Parâmetro: config (o objeto completo de get_economy_config). tierCap: basic|intermediate|advanced ou null; effortCap: low|medium|high|xhigh|max ou null; agents: exceções por agente (exempt ignora o modo); maxParallel e maxInstances: inteiros >= 1 ou null; turnGapSecs: segundos entre turnos; memoryContextChars: 400 a 2200; worktreePolicy: \"paralelo\", \"nunca\" ou null (mantém a política do mapa). Vale só enquanto o nível for Econômico.", "Para ajustar quanto o modo Econômico poupa, em cima do time e do mapa que a pessoa montou.", schema_set_economy_config),
     exposed("usage", "set_economy_level", "Define o modo econômico do app inteiro. Parâmetro: level (\"normal\" ou \"economic\"). Devolve o mesmo que get_economy_level. A escolha manual não volta sozinha a Normal quando a cota renova.", "Para poupar cota quando o limite de um provedor está perto, ou para voltar ao desempenho normal.", schema_set_economy_level),
+    exposed("usage", "get_advisor_config", "Devolve a configuração do Advisor: { defaults, projects } com { mode: \"off\"|\"ask\"|\"auto\", triage, review, reevaluate, handoffQa, lightTier, consultTier, maxConsultsPerStep }; projects é indexado pelo id do projeto e herda defaults quando ausente. Sem parâmetros.", "Para ver se o Advisor está ligado num projeto e o que ele faz (triagem, revisão, reavaliação, QA na passagem de etapa).", empty_object_schema),
+    exposed("usage", "set_advisor_config", "Altera a configuração do Advisor. Parâmetros: projectId (omitido altera o padrão do app) e settings (mesmo formato de defaults; omitido com projectId devolve o projeto ao padrão). Devolve a configuração salva.", "Para ligar, desligar ou ajustar o Advisor (perguntar ou automático) num projeto, ou mudar o padrão do app.", schema_set_advisor_config),
     exposed("usage", "get_routing_table", "Devolve a tabela de roteamento de modelo por classe de etapa: { enabled, research, simple, standard, complex }, cada classe com { tier: \"basic\"|\"intermediate\"|\"advanced\"|null, effort: string|null }. Sem parâmetros.", "Para ver que nível de modelo e esforço cada tipo de etapa recebe (pesquisa e etapa simples usam o modelo leve; etapa grande usa o avançado).", empty_object_schema),
     exposed("usage", "set_routing_table", "Substitui a tabela de roteamento de modelo por classe de etapa. Parâmetro: table (mesmo formato de get_routing_table; tier null mantém o modelo configurado no agente). Devolve a tabela salva.", "Para ajustar quanto cada tipo de etapa gasta de cota, ou desligar o roteamento com enabled=false.", schema_set_routing_table),
     exposed("usage", "set_step_model", "Troca o nível de modelo e o esforço de raciocínio de um agente num card até voltar ao automático. Parâmetros: projectId, itemId, agent, tier (\"basic\"|\"intermediate\"|\"advanced\") e effort (\"low\"|\"medium\"|\"high\"|\"xhigh\"|\"max\"); cada um é opcional e, com os dois omitidos ou null, a etapa volta ao roteamento automático.", "Para forçar um modelo mais forte ou mais barato, ou mais ou menos raciocínio, numa etapa específica, sem mexer na configuração do agente.", schema_set_step_model),
@@ -424,6 +426,10 @@ async fn run(
         "load_history" => json_result(projects::load_history_exec(app, parse_args(arguments)?)),
         "set_permission_level" => {
             json_result(projects::set_permission_level_exec(app, parse_args(arguments)?).await)
+        }
+        "get_advisor_config" => json_result(advisor::get_advisor_config_exec(app)),
+        "set_advisor_config" => {
+            json_result(advisor::set_advisor_config_exec(app, parse_args(arguments)?))
         }
         "get_routing_table" => json_result(routing::get_routing_table_exec(app)),
         "set_routing_table" => {

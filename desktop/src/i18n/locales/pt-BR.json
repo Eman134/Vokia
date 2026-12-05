@@ -318,7 +318,9 @@
         "autoCompact": "Compactar contexto automaticamente",
         "autoCompactHint": "ao passar dessa parte da janela de contexto, a sessão do agente recomeça com um pacote de passagem (plano, etapa atual, decisões, arquivos e mensagens recentes)",
         "economyConfig": "Ajustes do modo econômico",
-        "economyConfigHint": "o que o modo Econômico limita, sobre o time e o mapa que você montou; só vale enquanto ele estiver ligado"
+        "economyConfigHint": "o que o modo Econômico limita, sobre o time e o mapa que você montou; só vale enquanto ele estiver ligado",
+        "advisorConfig": "Advisor",
+        "advisorConfigHint": "Agente barato que revisa entregas e sugere nível e esforço de modelo por etapa. Configure por projeto ou para o app inteiro."
       },
       "updates": {
         "description": "a Vokia se atualiza pelo GitHub Releases",
@@ -3791,5 +3793,36 @@
   },
   "contextCompaction": {
     "session": "Contexto de {agent} compactado: {before} → {after} tokens. A etapa continua numa sessão nova com o pacote de passagem."
+  },
+  "advisor": {
+    "readError": "Não foi possível ler a configuração do Advisor: {error}",
+    "saveError": "Não foi possível salvar a configuração do Advisor: {error}",
+    "scope": {
+      "label": "Vale para",
+      "app": "Padrão do app",
+      "reset": "Voltar ao padrão",
+      "inherited": "Usando o padrão do app"
+    },
+    "mode": {
+      "label": "Modo",
+      "off": "Desligado",
+      "ask": "Perguntar",
+      "auto": "Automático",
+      "hint": {
+        "off": "O Advisor não participa: o modelo vem da configuração do agente e da tabela de roteamento.",
+        "ask": "O Advisor propõe nível e esforço e você decide se aplica.",
+        "auto": "O Advisor aplica sozinho o nível e o esforço que recomendar, respeitando o teto do modo Econômico."
+      }
+    },
+    "roles": {
+      "heading": "O que o Advisor faz",
+      "triage": "Triagem e plano: definir nível e esforço por etapa",
+      "review": "Revisar a implementação antes de fechar o card",
+      "reevaluate": "Reavaliar durante a execução (devoluções e travas)",
+      "handoffQa": "Ler, resumir e verificar na passagem de etapa"
+    },
+    "lightTier": "Nível em tarefas leves e triagem",
+    "consultTier": "Nível em consulta e revisão",
+    "maxConsults": "Consultas por etapa (máximo)"
   }
 }

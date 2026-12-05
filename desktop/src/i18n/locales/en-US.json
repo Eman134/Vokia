@@ -318,7 +318,9 @@
         "autoCompact": "Compact context automatically",
         "autoCompactHint": "past this share of the context window the agent's session restarts with a handoff packet (plan, current step, decisions, files and recent messages)",
         "economyConfig": "Economy mode settings",
-        "economyConfigHint": "what Economy mode limits, on top of the team and map you built; applies only while it is on"
+        "economyConfigHint": "what Economy mode limits, on top of the team and map you built; applies only while it is on",
+        "advisorConfig": "Advisor",
+        "advisorConfigHint": "A cheap agent that reviews deliveries and suggests the model tier and effort per step. Set it per project or for the whole app."
       },
       "updates": {
         "description": "Vokia updates via GitHub Releases",
@@ -3791,5 +3793,36 @@
   },
   "contextCompaction": {
     "session": "{agent}'s context compacted: {before} → {after} tokens. The step continues in a new session with the handoff packet."
+  },
+  "advisor": {
+    "readError": "Could not read the Advisor settings: {error}",
+    "saveError": "Could not save the Advisor settings: {error}",
+    "scope": {
+      "label": "Applies to",
+      "app": "App default",
+      "reset": "Back to default",
+      "inherited": "Using the app default"
+    },
+    "mode": {
+      "label": "Mode",
+      "off": "Off",
+      "ask": "Ask",
+      "auto": "Automatic",
+      "hint": {
+        "off": "The Advisor stays out: the model comes from the agent settings and the routing table.",
+        "ask": "The Advisor proposes a tier and effort and you decide whether to apply it.",
+        "auto": "The Advisor applies the tier and effort it recommends on its own, within the Economic mode cap."
+      }
+    },
+    "roles": {
+      "heading": "What the Advisor does",
+      "triage": "Triage and plan: set tier and effort per step",
+      "review": "Review the implementation before closing the card",
+      "reevaluate": "Reassess during execution (returns and blockers)",
+      "handoffQa": "Read, summarize and verify when a step hands off"
+    },
+    "lightTier": "Tier for light tasks and triage",
+    "consultTier": "Tier for consultations and review",
+    "maxConsults": "Consultations per step (maximum)"
   }
 }

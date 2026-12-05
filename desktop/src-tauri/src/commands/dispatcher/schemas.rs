@@ -23,6 +23,16 @@ pub(super) fn schema_agent() -> Value {
     obj_schema(json!({ "agent": { "type": "string" } }), &["agent"])
 }
 
+pub(super) fn schema_set_advisor_config() -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "settings": { "type": "object" },
+        }),
+        &[],
+    )
+}
+
 pub(super) fn schema_set_routing_table() -> Value {
     obj_schema(json!({ "table": { "type": "object" } }), &["table"])
 }

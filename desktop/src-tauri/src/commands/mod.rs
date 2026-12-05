@@ -4,6 +4,7 @@ pub(crate) mod attachments;
 pub(crate) mod backlog;
 pub(crate) mod channels;
 pub(crate) mod command_search;
+pub(crate) mod advisor;
 pub(crate) mod economy;
 pub(crate) mod execution_mode;
 pub(crate) mod firecrawl;
