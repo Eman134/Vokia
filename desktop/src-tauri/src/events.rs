@@ -180,6 +180,8 @@ pub enum VokiaEvent {
         state: AgentState,
         project_id: Option<i64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        channel_id: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         item_id: Option<String>,
     },
     #[serde(rename_all = "camelCase")]
@@ -234,6 +236,8 @@ pub enum VokiaEvent {
         approved_before: u32,
         suggest_always: bool,
         root_command: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        channel_id: Option<i64>,
     },
     #[serde(rename_all = "camelCase")]
     PermissionClosed {
@@ -298,6 +302,8 @@ pub enum VokiaEvent {
         options: Vec<String>,
         project_id: Option<i64>,
         item_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        channel_id: Option<i64>,
     },
     #[serde(rename_all = "camelCase")]
     PlanUsage {

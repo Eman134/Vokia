@@ -15,6 +15,7 @@ import {
   filterPendingAgentsForScreen,
   formatPendingStatusLabel,
   groupPendingAgentsByState,
+  isOriginInScreen,
   isPendingState,
   type PendingAgentEntry,
 } from './pendingAgents'
@@ -192,6 +193,7 @@ const scopedPendingAgents = computed<AgentProfile[]>(() => {
     channels: channels.channels,
     thread: activeThread.value,
     agentItems: feed.stateItem,
+    agentChannels: feed.stateChannel,
     triagingIds: backlog.triagingIds,
   })
 })
@@ -248,13 +250,14 @@ const quietGroups = computed(() => {
 const hasVisibleElements = computed(
   () =>
     feed.timeline.length > 0 ||
-    feed.permissions.length > 0 ||
+    screenPermissions.value.length > 0 ||
     scopedLiveRuns.value.length > 0 ||
     quietGroups.value.length > 0 ||
     (feed.screen.kind === 'triage' && backlog.triagingIds.size > 0) ||
     (feed.screen.kind === 'logs' && logs.items.length > 0),
 )
 const pendingLabel = computed(() => formatPendingStatusLabel(pendingGroups.value))
+const screenPermissions = computed(() => feed.permissions.filter((permission) => isOriginInScreen(permission.channelId, feed.screen)))
 const scroller = ref<HTMLElement | null>(null)
 const { onScroll, followEnd } = useFollowEnd(scroller)
 const clearFailure = ref<string | null>(null)
@@ -342,7 +345,7 @@ async function clearConversation(): Promise<void> {
 watch(
   [
     () => feed.feed.length,
-    () => feed.permissions.length,
+    () => screenPermissions.value.length,
     () => scopedPendingAgents.value.map((agent) => agent.id).join(','),
     () => scopedLiveRuns.value.reduce((total, run) => total + run.activity.tools.length, 0),
     () => feed.screen,
@@ -631,8 +634,8 @@ watch(
             <MessageEntry :entry="item.entry" />
           </div>
         </li>
-        <li v-if="feed.permissions[0]" :key="feed.permissions[0].id">
-          <PermissionRow :permission="feed.permissions[0]" :pending-count="feed.permissions.length" />
+        <li v-if="screenPermissions[0]" :key="screenPermissions[0].id">
+          <PermissionRow :permission="screenPermissions[0]" :pending-count="screenPermissions.length" />
         </li>
         <DecisionCard v-for="card in consentCards" :key="card.key" :card="card" />
       </ol>

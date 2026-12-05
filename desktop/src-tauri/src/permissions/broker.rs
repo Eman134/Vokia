@@ -187,6 +187,7 @@ impl PermissionBroker {
             approved_before: history.approved,
             suggest_always: suggests_always(&history, now),
             root_command: root.clone(),
+            channel_id: crate::orchestrator::agent_channel(app, project_id, &agent),
         };
         if app.emit(EVENT_NAME, event).is_err() {
             self.forget(&request.id);
@@ -458,6 +459,7 @@ fn emit_agent_state(
             agent: agent.clone(),
             state,
             project_id: Some(project_id),
+            channel_id: crate::orchestrator::agent_channel(app, project_id, agent),
             item_id: item_id.map(str::to_string),
         },
     );

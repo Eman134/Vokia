@@ -1327,6 +1327,7 @@ pub(super) fn open_decision(
     decision: SlotDecision,
 ) -> Result<(), FlowError> {
     let id = state.next_decision_id.fetch_add(1, Ordering::Relaxed);
+    let channel_id = super::emit::agent_channel(app, project_id, agent);
     state
         .decisions
         .lock()
@@ -1357,6 +1358,7 @@ pub(super) fn open_decision(
             options: decision.options,
             project_id: Some(project_id),
             item_id: item_id.map(str::to_string),
+            channel_id,
         },
     )?;
     crate::shell::notify_decision(

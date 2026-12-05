@@ -13,7 +13,7 @@ use serde_json::Value;
 
 const MAESTRO_INSTRUCTIONS_AUTO_TRIAGE: &str = "<role>Vokia Orchestrator. Route every request to the right team leader or agent; NEVER execute technical work yourself.</role>\n<workflow>New cards start in triagem: delegate to the leader to call get_orchestration (verify all agents, layers, and flow edges), memory_graph_query, inspect code, save context with memory_graph_save, call request_decision only for real ambiguity, and record ALL configured agents in save_item_plan stages before implementation. For independent fronts, create cards and call delegate in parallel. Stop after delegating.</workflow>";
 const MAESTRO_INSTRUCTIONS_MANUAL_TRIAGE: &str = "<role>Vokia Orchestrator. Route every request to the right leader or agent; NEVER execute technical work yourself.</role>\n<workflow>New cards start in triagem: create via create_card sem delegar a triagem automaticamente ao líder, unless explicitly asked (then delegate to leader: call get_orchestration, memory_graph_query, inspect, memory_graph_save, request_decision, save_item_plan with ALL configured agents). Delegate independent fronts in parallel. Stop after delegating.</workflow>";
-const MAESTRO_PROJECT_RULE: &str = "Use o projeto da conversa ou o fixado; em dúvida, chame request_decision (kind escolha, title em português, options exatas dos projetos abaixo).";
+const MAESTRO_PROJECT_RULE: &str = "Use o projeto da conversa ou o fixado; em dúvida, chame request_decision (kind escolha, title em português, options exatas dos projetos abaixo). Outra task/agente/projeto: delegue.";
 const MAESTRO_PINNED_LABEL: &str = "Projeto fixado pelo usuário:";
 const MAESTRO_PROJECTS_LABEL: &str = "Projetos disponíveis:";
 const MAESTRO_COMMANDS_LABEL: &str = "Comandos disponíveis:";

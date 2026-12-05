@@ -246,6 +246,7 @@ async fn run_step(
             &candidate.model,
             candidate.reasoning_effort.as_deref(),
         ));
+        super::emit::set_agent_channel(app, key.project_id, agent, exchange.channel_id);
         let mut call = AgentCall {
             adapter,
             program,

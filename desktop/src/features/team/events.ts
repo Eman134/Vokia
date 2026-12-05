@@ -143,6 +143,7 @@ export interface VokiaAgentState {
   agent: Agent
   state: AgentState
   projectId: number | null
+  channelId?: number
   itemId?: string
 }
 
@@ -191,6 +192,7 @@ export interface VokiaPermission {
   approvedBefore: number
   suggestAlways: boolean
   rootCommand?: string | null
+  channelId?: number
 }
 
 export interface VokiaPermissionClosed {
@@ -256,6 +258,7 @@ export interface VokiaDecision {
   options: string[]
   projectId: number | null
   itemId: string | null
+  channelId?: number
 }
 
 export interface UsageWindow {

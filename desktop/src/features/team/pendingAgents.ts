@@ -1,6 +1,6 @@
 import { i18n } from '../../i18n'
 import type { Channel } from '../channels/channelsApi'
-import { GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
+import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import { STATE_LABELS } from './agentStateStyle'
 import type { Agent, AgentState } from './events'
 import type { AgentProfile } from './teamApi'
@@ -26,6 +26,7 @@ export interface PendingScreenContext {
     participants: readonly Agent[]
   }
   agentItems?: Readonly<Record<Agent, string | undefined>>
+  agentChannels?: Readonly<Record<Agent, number | undefined>>
   triagingIds?: ReadonlySet<string>
 }
 
@@ -33,6 +34,14 @@ const PENDING_STATE_ORDER: readonly PendingState[] = ['thinking', 'sending']
 
 export function isPendingState(state: AgentState): state is PendingState {
   return state === 'thinking' || state === 'sending'
+}
+
+// Pedido feito num canal só aparece nele; sem canal de origem (ou fora de canal) aparece em qualquer tela.
+export function isOriginInScreen(channelId: number | undefined, screen: ConversationScreen): boolean {
+  if (screen.kind !== 'channel' || channelId === undefined) {
+    return true
+  }
+  return channelId === (screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel)
 }
 
 export function selectPendingAgents(
@@ -55,6 +64,10 @@ export function isAgentInScreen(
     case 'copy':
       return screen.copyId === agentId
     case 'channel': {
+      const origin = context.agentChannels?.[agentId]
+      if (origin !== undefined) {
+        return origin === (screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel)
+      }
       if (screen.channel === GENERAL_CHANNEL_NAME) {
         return true
       }

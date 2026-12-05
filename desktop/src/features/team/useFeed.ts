@@ -39,6 +39,7 @@ export const useFeed = defineStore('feed', () => {
   const statesByKey = ref<Record<string, AgentState>>({})
   const stateSinceByKey = ref<Record<string, number>>({})
   const stateItemByKey = ref<Record<string, string | undefined>>({})
+  const stateChannelByKey = ref<Record<string, number | undefined>>({})
   const globalStates = ref<Record<Agent, AgentState>>({})
   const globalStateSince = ref<Partial<Record<Agent, number>>>({})
   const globalStateItem = ref<Record<Agent, string | undefined>>({})
@@ -80,6 +81,9 @@ export const useFeed = defineStore('feed', () => {
   )
   const stateItem = computed<Record<Agent, string | undefined>>(() =>
     mapForSelectedProject(stateItemByKey.value, globalStateItem.value),
+  )
+  const stateChannel = computed<Record<Agent, number | undefined>>(() =>
+    mapForSelectedProject(stateChannelByKey.value, {}),
   )
 
   function stateOf(agent: Agent): AgentState {
@@ -375,7 +379,7 @@ export const useFeed = defineStore('feed', () => {
     }
   }
 
-  function recordState({ agent, state, itemId, projectId }: VokiaAgentState): void {
+  function recordState({ agent, state, itemId, channelId, projectId }: VokiaAgentState): void {
     if (projectId === null) {
       if ((globalStates.value[agent] ?? 'idle') !== state || globalStateItem.value[agent] !== itemId) {
         globalStateSince.value[agent] = Date.now()
@@ -393,6 +397,11 @@ export const useFeed = defineStore('feed', () => {
       stateSinceByKey.value[key] = Date.now()
     }
     statesByKey.value[key] = state
+    if (state === 'idle' || channelId === undefined) {
+      delete stateChannelByKey.value[key]
+    } else {
+      stateChannelByKey.value[key] = channelId
+    }
     if (state === 'idle' || itemId === undefined) {
       delete stateItemByKey.value[key]
     } else {
@@ -501,6 +510,7 @@ export const useFeed = defineStore('feed', () => {
     states,
     stateSince,
     stateItem,
+    stateChannel,
     stateOf,
     itemOf,
     activeAgentsForItems,

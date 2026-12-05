@@ -39,7 +39,7 @@ pub(crate) use adapters::{cli_has_tools, test_persistent_provider};
 pub(crate) use archive::remove_archive;
 pub(crate) use emit::{
     emit, emit_artifacts_changed, emit_backlog_changed, emit_feed_note, emit_message,
-    reconcile_waiting, record_agent_state, MessageScope,
+    reconcile_waiting, record_agent_state, agent_channel, MessageScope,
 };
 pub(crate) use prompts::variables_listing;
 pub(crate) use turns::with_cache;

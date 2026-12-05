@@ -83,7 +83,9 @@ export function screenDestination(
     const to = channelRecipient(channel, rosterOrder)
     return to === null ? { to: null, channelId: null } : { to, channelId: channel.id }
   }
-  return { to: mention ?? screenAgent(page, screen), channelId: null }
+  const to = mention ?? screenAgent(page, screen)
+  // Sem agente na tela (ActionBar fora de Conversas, tela Todos): o Ember atende em #geral e delega ao destino certo.
+  return to === null ? { to: DEFAULT_RECIPIENT, channelId: GENERAL_CHANNEL_ID } : { to, channelId: null }
 }
 
 export function screenPlaceholder(

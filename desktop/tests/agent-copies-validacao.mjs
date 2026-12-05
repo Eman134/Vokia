@@ -81,6 +81,11 @@ test('screenRecipient direciona mensagens e placeholder para copyId', () => {
     channelId: null,
   })
 
+  assert.deepEqual(screenDestination('backlog', COPY_SCREEN, [], ['ember', 'vexa'], null), {
+    to: 'ember',
+    channelId: 0,
+  })
+
   const nameOf = (id) => (id === 'vexa' ? 'Vexa' : id)
   assert.equal(screenPlaceholder('conversas', COPY_SCREEN, nameOf), 'Mensagem para Vexa 2')
 })

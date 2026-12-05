@@ -186,6 +186,8 @@ pub struct FlowQueue {
     pub active_delegations: HashMap<(i64, Agent, Option<String>), ActiveDelegation>,
     // Último estado emitido por (projeto, agente), para reconciliar agentes presos em Waiting.
     pub agent_states: HashMap<(i64, Agent), AgentState>,
+    // Canal do turno em andamento de cada agente: estado, decisões e permissões saem nele, não só na tela do agente.
+    pub agent_channels: HashMap<(i64, Agent), i64>,
     // Agentes em turn.requesters aguardando resposta em um run_turns ativo, indexados pela chave do fluxo.
     pub turn_waiters: HashMap<SessionKey, Vec<Agent>>,
 }
