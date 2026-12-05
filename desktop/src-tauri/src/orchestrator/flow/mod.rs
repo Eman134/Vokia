@@ -164,9 +164,8 @@ pub(super) async fn handle_request_from(
         return Err(FlowError::DatabaseUnavailable(problem.reason));
     }
     let cli = state
-        .cli
-        .as_ref()
-        .map_err(|problem| FlowError::CliUnavailable(problem.reason.clone()))?;
+        .cli()
+        .map_err(|problem| FlowError::CliUnavailable(problem.reason))?;
     let team = app
         .state::<AgentRegistry>()
         .team()
@@ -259,7 +258,7 @@ pub(super) async fn handle_request_from(
         return Ok(RequestOutcome::Started);
     }
     let item_id = context.item_id.clone();
-    let result = run_flow(app, state, cli, key.clone(), request, context, &team).await;
+    let result = run_flow(app, state, &cli, key.clone(), request, context, &team).await;
     if result.is_err() {
         abandon_flow(app, state, &key, item_id.as_deref());
     }
@@ -597,10 +596,10 @@ fn spawn_flow(app: &AppHandle, key: SessionKey, request: String, context: Reques
         let project_id = key.project_id;
         let state = app.state::<AppState>();
         let item_id = context.item_id.clone();
-        let cli = match state.cli.as_ref() {
-            Ok(cli) => cli.clone(),
+        let cli = match state.cli() {
+            Ok(cli) => cli,
             Err(problem) => {
-                let _ = stop_with_error(&app, project_id, problem.reason.clone());
+                let _ = stop_with_error(&app, project_id, problem.reason);
                 abandon_flow(&app, &state, &key, item_id.as_deref());
                 return;
             }
@@ -2218,10 +2217,10 @@ pub(crate) async fn restore_flow_queue(app: AppHandle) {
             let state = app.state::<AppState>();
             let project_id = key.project_id;
             let item_id = head_context.item_id.clone();
-            let cli = match state.cli.as_ref() {
-                Ok(cli) => cli.clone(),
+            let cli = match state.cli() {
+                Ok(cli) => cli,
                 Err(problem) => {
-                    let _ = stop_with_error(&app, project_id, problem.reason.clone());
+                    let _ = stop_with_error(&app, project_id, problem.reason);
                     abandon_flow(&app, &state, &key, item_id.as_deref());
                     return;
                 }

@@ -542,5 +542,6 @@ export type VokiaEvent =
 
 export interface CliProblem {
   reason: string
+  details: string | null
   fixCommand: string
 }

@@ -1583,6 +1583,17 @@
     }
   },
   "providers": {
+    "problem": {
+      "missingTitle": "{provider} not found",
+      "missingText": "Some agents use {provider}, but its CLI was not found. Install it with the command below, then check again.",
+      "signedOutTitle": "{provider} not logged in",
+      "signedOutText": "The {provider} CLI is installed but not logged in. Run the command below in a terminal, then check again.",
+      "recheck": "Check again",
+      "rechecking": "Checking…",
+      "stillBroken": "Still not ready. Check the commands above.",
+      "details": "View details",
+      "dismiss": "Dismiss"
+    },
     "selectPrompt": "Select provider, model, and effort",
     "activeProvider": "Active provider: {label}",
     "effortLabel": "Effort: {label}",

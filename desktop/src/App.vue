@@ -7,6 +7,8 @@ import { useNavigation } from './shell/useNavigation'
 import { useRail } from './shell/useRail'
 import { PAGE_VIEWS } from './shell/pages'
 import ActionBar from './features/team/ActionBar.vue'
+import ProviderProblemsCard from './features/providers/ProviderProblemsCard.vue'
+import { useProviderProblems } from './features/providers/useProviderProblems'
 import NewRequestDialog from './features/backlog/NewRequestDialog.vue'
 import TaskItemModal from './features/backlog/TaskItemModal.vue'
 import PlanDialog from './features/backlog/PlanDialog.vue'
@@ -30,6 +32,7 @@ import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 
 const connection = useConnection()
+const providerProblems = useProviderProblems()
 const navigation = useNavigation()
 const rail = useRail()
 const backlog = useBacklog()
@@ -58,6 +61,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(connection.start)
+onMounted(providerProblems.refresh)
 onMounted(updater.check)
 onMounted(usage.start)
 onMounted(limitNotices.start)
@@ -98,6 +102,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   <PlanDialog />
   <ProviderSetupDialog />
   <GlobalSearchDialog />
+  <ProviderProblemsCard />
   <UpdatePrompt />
   <CelebrationOverlay />
   <GuidedTourOverlay />

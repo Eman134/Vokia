@@ -1583,6 +1583,17 @@
     }
   },
   "providers": {
+    "problem": {
+      "missingTitle": "{provider} não encontrado",
+      "missingText": "Há agentes que usam {provider}, mas a CLI não foi encontrada. Instale com o comando abaixo e verifique de novo.",
+      "signedOutTitle": "{provider} não logado",
+      "signedOutText": "A CLI do {provider} está instalada, mas sem login. Rode o comando abaixo em um terminal e verifique de novo.",
+      "recheck": "Verificar de novo",
+      "rechecking": "Verificando…",
+      "stillBroken": "Ainda não está pronto. Confira os comandos acima.",
+      "details": "Ver detalhes",
+      "dismiss": "Dispensar"
+    },
     "selectPrompt": "Selecionar provedor, modelo e esforço",
     "activeProvider": "Provedor ativo: {label}",
     "effortLabel": "Esforço: {label}",

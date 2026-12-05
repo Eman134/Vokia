@@ -13,6 +13,7 @@ import {
 export type { OverrideReason, TemporaryOverride, UnlistenFn }
 
 const CLI_PROBLEM_COMMAND = 'cli_problem'
+const RECHECK_CLI_COMMAND = 'recheck_cli'
 const SEND_REQUEST_COMMAND = 'send_request'
 const ANSWER_PERMISSION_COMMAND = 'answer_permission'
 const ANSWER_DECISION_COMMAND = 'answer_decision'
@@ -178,6 +179,10 @@ export interface AgentDraft {
 
 export function fetchCliProblem(): Promise<CliProblem | null> {
   return invoke<CliProblem | null>(CLI_PROBLEM_COMMAND)
+}
+
+export function recheckCli(): Promise<CliProblem | null> {
+  return invoke<CliProblem | null>(RECHECK_CLI_COMMAND)
 }
 
 export type RequestOutcome = 'started' | 'finished' | 'failed' | 'queued' | 'paused' | 'steered'

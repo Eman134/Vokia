@@ -129,7 +129,15 @@ pub struct AskBtwResponse {
 }
 
 pub(crate) fn cli_problem_exec(app: &AppHandle) -> Option<CliProblem> {
-    app.state::<AppState>().cli.as_ref().err().cloned()
+    app.state::<AppState>().cli().err()
+}
+
+pub(crate) async fn recheck_cli_exec(app: &AppHandle) -> Option<CliProblem> {
+    let state = app.state::<AppState>();
+    let located = claude::locate().await;
+    let problem = located.as_ref().err().cloned();
+    state.set_cli(located);
+    problem
 }
 
 pub(crate) async fn check_connection_exec() -> bool {
@@ -358,6 +366,11 @@ pub fn cli_problem(app: AppHandle) -> Option<CliProblem> {
 }
 
 #[tauri::command]
+pub async fn recheck_cli(app: AppHandle) -> Option<CliProblem> {
+    recheck_cli_exec(&app).await
+}
+
+#[tauri::command]
 pub async fn check_connection() -> bool {
     check_connection_exec().await
 }
@@ -544,10 +557,7 @@ pub(crate) async fn ask_btw_exec(
         .cloned()
         .ok_or_else(|| "Nenhum agente configurado para responder.".to_string())?;
     let state = app.state::<AppState>();
-    let default_cli = state
-        .cli
-        .as_deref()
-        .map_err(|problem| problem.reason.clone())?;
+    let default_cli = state.cli().map_err(|problem| problem.reason)?;
 
     let context_block = if let Some(pid) = args.project_id {
         if let Some(db) = app.state::<DbState>().db() {
@@ -595,7 +605,7 @@ pub(crate) async fn ask_btw_exec(
     let reply = orchestrator::fallback::ask_with_fallback(
         app,
         &state,
-        default_cli,
+        &default_cli,
         &profile.id,
         &profile,
         &prompt,

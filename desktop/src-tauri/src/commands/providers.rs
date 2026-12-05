@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
@@ -926,9 +926,9 @@ pub(crate) async fn auto_configure_provider_exec(
         .profile(&Agent::ember())
         .or_else(|| team.profiles().first())
         .ok_or_else(|| "Nenhum agente configurado para auto-configuração.".to_string())?;
-    let default_cli = state.cli.as_deref().unwrap_or_else(|_| Path::new("claude"));
+    let default_cli = state.cli().unwrap_or_else(|_| PathBuf::from("claude"));
 
-    let reply = ask_with_fallback(app, &state, default_cli, &profile.id, profile, &prompt, "")
+    let reply = ask_with_fallback(app, &state, &default_cli, &profile.id, profile, &prompt, "")
         .await
         .map_err(|error| format!("Falha ao consultar agente para auto-configuração: {error}"))?;
 

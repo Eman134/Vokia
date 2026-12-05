@@ -18,7 +18,7 @@ use crate::task::{Cache, TaskRecord};
 use crate::usage::UsageEngine;
 
 pub struct AppState {
-    pub cli: Result<PathBuf, CliProblem>,
+    cli: Mutex<Result<PathBuf, CliProblem>>,
     pub cache: Mutex<HashMap<i64, Cache>>,
     pub flow: Mutex<FlowQueue>,
     pub sessions: SessionPool,
@@ -38,7 +38,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(cli: Result<PathBuf, CliProblem>) -> Self {
         Self {
-            cli,
+            cli: Mutex::new(cli),
             cache: Mutex::new(HashMap::new()),
             flow: Mutex::new(FlowQueue::default()),
             sessions: SessionPool::default(),
@@ -54,6 +54,14 @@ impl AppState {
             continuations: ContinuationRegistry::default(),
             memory_review_active: AtomicBool::new(false),
         }
+    }
+
+    pub fn cli(&self) -> Result<PathBuf, CliProblem> {
+        self.cli.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub fn set_cli(&self, cli: Result<PathBuf, CliProblem>) {
+        *self.cli.lock().unwrap_or_else(|e| e.into_inner()) = cli;
     }
 }
 

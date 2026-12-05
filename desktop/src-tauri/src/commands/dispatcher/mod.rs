@@ -73,6 +73,7 @@ use schemas::*;
 
 const COMMANDS: &[CommandMeta] = &[
     exposed("team", "cli_problem", "Problema detectado ao localizar a CLI do Claude, se houver.", "Para diagnosticar por que nenhum agente consegue rodar: devolve o problema ao localizar a CLI do Claude, ou nada se estiver tudo certo.", empty_object_schema),
+    exposed("team", "recheck_cli", "Localiza de novo a CLI padrão (Claude) sem reiniciar o app e devolve o problema, ou nada se estiver tudo certo. Para o estado de todos os provedores use check_provider_status.", "Depois de instalar ou logar a CLI padrão: reexecuta a localização e devolve { reason, details, fixCommand }, ou nada se a CLI está pronta.", empty_object_schema),
     exposed("team", "send_request", "Envia um pedido de texto a um agente de um projeto. Parâmetros: projectId, to, text; opcionais: itemId, channelId, attachments, steer (boolean para corrigir um turno ativo sem esperar o término).", "Para enviar um pedido a um agente em nome do usuário. Exige o projeto e o agente destino; use depois de conferir o projeto com list_projects.", empty_object_schema),
     exposed("team", "answer_permission", "Responde a um pedido de permissão pendente. Parâmetros: id, allow, always, root (opcional; com always grava a regra do comando raiz \"<raiz> *\" e vale para qualquer argumento), reason (opcional, só na negação).", "Para aprovar ou negar um pedido de permissão pendente de uma ferramenta; precisa do id do pedido.", empty_object_schema),
     exposed("team", "answer_decision", "Responde a uma decisão pendente do fluxo.", "Para responder uma decisão pendente pedida ao usuário; precisa do id da decisão e do texto da resposta.", empty_object_schema),
@@ -341,6 +342,7 @@ async fn run(
 ) -> Result<Value, String> {
     match name {
         "cli_problem" => json_ok(team::cli_problem_exec(app)),
+        "recheck_cli" => json_ok(team::recheck_cli_exec(app).await),
         "send_request" => json_result(team::send_request_exec(app, parse_args(arguments)?).await),
         "answer_permission" => {
             json_result(team::answer_permission_exec(app, parse_args(arguments)?))

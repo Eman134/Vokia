@@ -13,6 +13,8 @@ const LOGIN_COMMAND: &str = "claude auth login";
 #[serde(rename_all = "camelCase")]
 pub struct CliProblem {
     pub reason: String,
+    // Saída técnica da verificação (erro do PATH, texto que não era JSON); a interface a mostra recolhida.
+    pub details: Option<String>,
     pub fix_command: String,
 }
 
@@ -24,7 +26,8 @@ struct AuthStatus {
 
 pub async fn locate() -> Result<PathBuf, CliProblem> {
     let cli = which::which(CLI_NAME).map_err(|error| CliProblem {
-        reason: format!("A CLI claude não foi encontrada no PATH ({error})."),
+        reason: "A CLI claude não foi encontrada no PATH.".to_string(),
+        details: Some(error.to_string()),
         fix_command: INSTALL_COMMAND.to_string(),
     })?;
     ensure_logged_in(&cli).await?;
@@ -36,22 +39,14 @@ async fn ensure_logged_in(cli: &Path) -> Result<(), CliProblem> {
         .args(["auth", "status", "--json"])
         .output()
         .await
-        .map_err(|error| {
-            login_problem(format!(
-                "Não foi possível executar claude auth status: {error}."
-            ))
-        })?;
+        .map_err(|error| login_problem(Some(error.to_string())))?;
     // Deslogada, a CLI sai com código 1 e ainda imprime o JSON com loggedIn=false.
-    let status: AuthStatus = serde_json::from_slice(&output.stdout).map_err(|error| {
-        login_problem(format!(
-            "Resposta inválida de claude auth status ({error}): {}",
-            cli_message(&output)
-        ))
-    })?;
+    let status: AuthStatus = serde_json::from_slice(&output.stdout)
+        .map_err(|_| login_problem(Some(cli_message(&output)).filter(|message| !message.is_empty())))?;
     if status.logged_in {
         Ok(())
     } else {
-        Err(login_problem("A CLI claude não está logada.".to_string()))
+        Err(login_problem(None))
     }
 }
 
@@ -64,9 +59,10 @@ pub(crate) fn cli_message(output: &Output) -> String {
     }
 }
 
-fn login_problem(reason: String) -> CliProblem {
+fn login_problem(details: Option<String>) -> CliProblem {
     CliProblem {
-        reason,
+        reason: "A CLI claude não está logada.".to_string(),
+        details,
         fix_command: LOGIN_COMMAND.to_string(),
     }
 }

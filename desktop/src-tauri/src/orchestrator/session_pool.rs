@@ -225,7 +225,7 @@ impl SessionPool {
 
     pub(super) async fn preload_project(&self, app: &AppHandle, project_id: i64) {
         let state = app.state::<AppState>();
-        let Ok(cli) = state.cli.as_ref() else {
+        let Ok(cli) = state.cli() else {
             return;
         };
         let Ok(project_dir) = project_dir(app, project_id) else {
@@ -320,7 +320,7 @@ impl SessionPool {
                         &paused,
                         if agent == Agent::ember() { &ember_context } else { &context },
                         &candidate,
-                        cli,
+                        &cli,
                     ) {
                         Ok((live, resume, place, provider_key)) => {
                             guard.adopt_preload(live, resume, place, provider_key);
@@ -337,7 +337,7 @@ impl SessionPool {
                 | ProviderProtocol::AntigravityStream
                 | ProviderProtocol::OpenCodeJson
                 | ProviderProtocol::GenericCli => {
-                    if let Err(err) = resolve_program_for(&agent, &candidate.command, cli) {
+                    if let Err(err) = resolve_program_for(&agent, &candidate.command, &cli) {
                         eprintln!("CLI indisponível na pré-carga de {agent}: {err}");
                     }
                 }

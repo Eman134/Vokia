@@ -16,6 +16,7 @@ pub(crate) fn run() {
         .invoke_handler(tauri::generate_handler![
             // team
             commands::team::cli_problem,
+            commands::team::recheck_cli,
             commands::team::send_request,
             commands::team::answer_permission,
             commands::team::answer_decision,
