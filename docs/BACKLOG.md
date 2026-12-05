@@ -71,11 +71,7 @@ Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produt
 
 | ID | Nome | O que faz | Documento |
 | --- | --- | --- | --- |
-| 109 | Modo econômico em níveis | Deixa o usuário trocar custo por velocidade em três níveis, por projeto e pela barra. | [109](backlog/109.md) |
-| 110 | Roteamento de modelo e esforço por tarefa | Escolhe modelo e esforço de cada etapa pelo tipo e tamanho da tarefa, mandando pesquisas e tarefas simples para modelos grátis ou baratos. | [110](backlog/110.md) |
-| 111 | Auto compact | Compacta a sessão do agente antes de a CLI fazer sozinha, preservando o que importa para o card. | [111](backlog/111.md) |
 | 112 | Benchmark de orquestração | Mede custo, tempo e acerto da orquestração para decidir modelo e esforço do orquestrador e o que deve virar código. | [112](backlog/112.md) |
-| 113 | Comunicação entre agentes por eventos | Acorda o líder só quando há fato novo (resultado, decisão, falha), em vez de manter a espera ativa, para não gastar tokens nem cota com espera. | [113](backlog/113.md) |
 
 ### Etapa 2 · Orquestrador
 

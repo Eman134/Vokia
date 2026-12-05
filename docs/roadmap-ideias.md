@@ -58,11 +58,7 @@ Conferir no código antes de abrir requisito (podem já estar resolvidos): texto
 
 | ID | Item |
 |---|---|
-| [109](backlog/109.md) | Modo econômico em níveis |
-| [110](backlog/110.md) | Roteamento de modelo e esforço por tarefa |
-| [111](backlog/111.md) | Auto compact |
 | [112](backlog/112.md) | Benchmark de orquestração |
-| [113](backlog/113.md) | Comunicação entre agentes por eventos |
 
 ### Etapa 2 · Orquestrador
 

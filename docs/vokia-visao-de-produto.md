@@ -252,6 +252,13 @@ O app é **todo local**: roda, guarda dados e executa os agentes só na máquina
 - **Configurações › Atualizações:** versão instalada e "Verificar agora".
 - **Modo desenvolvimento:** `git pull`, `npm install` e `npm run tauri:dev` dentro de `desktop/`.
 
+
+### 6.14 Custo e contexto
+
+- **Modo econômico:** dois níveis, Normal e Econômico, valem para o app inteiro e ficam ao lado do modo de execução na barra e em Configurações. O Econômico limita o modelo e o esforço por papel (liderança no máximo intermediário, implementação e revisão no básico), reduz o paralelismo pela metade, espaça os turnos e encurta o contexto de memória. Quando um provedor passa de 75% do limite, o app abre uma decisão no chat (ativar agora, ativação automática ou ignorar por agora); a ativação automática volta ao Normal quando o limite renova.
+- **Roteamento por tarefa:** cada etapa de um card é classificada (pesquisa, simples, padrão, complexa) por esforço e arquivos tocados, e a tabela em Configurações define modelo e esforço de cada classe. Cada duas devoluções do card sobem um nível, e um histórico ruim da classe também. A escolha manual do usuário na etapa vence a tabela e o teto do econômico; modelos grátis do provedor entram primeiro em pesquisa e etapas simples.
+- **Auto compact:** a sessão do agente recomeça com um pacote de passagem quando a última chamada passa da porcentagem configurada da janela de contexto (50 a 90%, padrão 70%, ou desligado); provedores sem janela conhecida usam a contagem de mensagens. Saída longa de terminal em bloco de código é resumida (início, linhas de erro e fim) ao passar entre agentes. No grafo de contexto da mensagem, da task e geral, só os nós longe do foco são agrupados em nós de grupo acima de 24 nós; nada é apagado e a interface mostra tudo de volta. A compactação é determinística, sem chamada a modelo.
+- **Delegação:** o líder não consome turnos enquanto espera; a junção dos ramos acorda o líder por evento, inclusive quando uma delegação desiste.
 ---
 
 ## 7. Navegação
@@ -494,9 +501,10 @@ Visão que continua valendo, com o requisito em `docs/backlog/` quando existe:
 | Acesso remoto e celular | [051](backlog/051.md) |
 | Card com conteúdo por coluna, visão em lista, painel lateral, atalhos do quadro | [057](backlog/057.md), [059](backlog/059.md), [061](backlog/061.md), [074](backlog/074.md) |
 | Compactação de contexto em camadas e projeção purificada | Parcial ([102](backlog/102.md), [103](backlog/103.md)) |
+| Benchmark de orquestração | [112](backlog/112.md) (adiado) |
 | Replay de feature entregue | Sem requisito |
 | Whiteboard, Mermaid, PlantUML e Casos de uso como artefatos | Sem requisito |
-| Skills reais, modo econômico, modo da barra, canal beta | Sem requisito |
+| Skills reais, modo da barra, canal beta | Sem requisito |
 | Trilho com a escolha recolhido/expandido salva por pessoa | Pendência [PEN-057](pendencias/PEN-057.md) |
 | macOS e Linux | Sem requisito |
 
