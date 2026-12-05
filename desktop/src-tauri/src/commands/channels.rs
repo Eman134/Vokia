@@ -219,24 +219,30 @@ pub(crate) fn post_agent_message(
         .to_string());
     }
     let name = plain_name(channel);
-    let state = app.state::<DbState>();
-    let db = state.require().map_err(|_| post_failed())?;
-    let channels = db.list_channels(project_id).map_err(|_| post_failed())?;
-    let found = channels
-        .into_iter()
-        .find(|candidate| candidate.name == name)
-        .ok_or_else(|| match locale {
-            Locale::PtBr => format!("O canal #{name} não existe neste projeto."),
-            Locale::EnUs => format!("Channel #{name} does not exist in this project."),
-        })?;
-    if !found.members.iter().any(|member| member == agent.as_str()) {
-        return Err(tr(
-            locale,
-            "Você não é membro deste canal.",
-            "You are not a member of this channel.",
-        )
-        .to_string());
-    }
+    // O #geral não é uma linha de `list_channels`: é o feed padrão (sem channel_id) e aberto a todos os agentes.
+    let channel_id = if name == GENERAL_CHANNEL {
+        None
+    } else {
+        let state = app.state::<DbState>();
+        let db = state.require().map_err(|_| post_failed())?;
+        let channels = db.list_channels(project_id).map_err(|_| post_failed())?;
+        let found = channels
+            .into_iter()
+            .find(|candidate| candidate.name == name)
+            .ok_or_else(|| match locale {
+                Locale::PtBr => format!("O canal #{name} não existe neste projeto."),
+                Locale::EnUs => format!("Channel #{name} does not exist in this project."),
+            })?;
+        if !found.members.iter().any(|member| member == agent.as_str()) {
+            return Err(tr(
+                locale,
+                "Você não é membro deste canal.",
+                "You are not a member of this channel.",
+            )
+            .to_string());
+        }
+        Some(found.id)
+    };
     emit_message(
         app,
         project_id,
@@ -244,7 +250,7 @@ pub(crate) fn post_agent_message(
         Speaker::User,
         text,
         MessageScope {
-            channel_id: Some(found.id),
+            channel_id,
             item_id: None,
         },
         None,

@@ -368,8 +368,11 @@ fn spawn_os_open(path: &std::path::Path, reveal: bool) -> Result<(), String> {
             c.arg(format!("/select,{}", path.display()));
             c
         } else {
+            use std::os::windows::process::CommandExt;
             let mut c = std::process::Command::new("cmd");
-            c.args(["/C", "start", ""]).arg(path);
+            c.args(["/C", "start", ""])
+                .arg(path)
+                .creation_flags(crate::silent_process::CREATE_NO_WINDOW);
             c
         };
         cmd.spawn().map_err(|error| error.to_string())?;

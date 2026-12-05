@@ -132,6 +132,7 @@ Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produt
 | 142 | Discord Rich Presence | Mostra no Discord o que o Vokia está fazendo. | [142](backlog/142.md) |
 | 143 | Ditado por voz e melhorar prompt | Permite falar o pedido e melhorar o texto antes de enviar. | [143](backlog/143.md) |
 | 144 | Navegador do agente | Mostra ao vivo o navegador que o agente usa e permite assumir. | [144](backlog/144.md) |
+| 145 | Controle de tela para agentes | Permite que o agente veja e opere a janela do Vokia para reproduzir bugs de interface. | [145](backlog/145.md) |
 
 ## Pendências
 
