@@ -26,6 +26,7 @@ use super::continuation::{
     load_continuation_config, ContinuationDecision, ContinuationGuard, ContinuationTrigger,
     PlanContinuation, TurnEndInput, TurnFailureKind,
 };
+use super::economy::{LayerRole, ModelPolicy};
 use super::emit::{
     emit, emit_backlog_changed, emit_feed_note, emit_message, emit_state, now_millis,
     reconcile_waiting, MessageScope,
@@ -690,7 +691,7 @@ pub(super) async fn run_turns(
         // Cada delegação em paralelo vai para a instância do helper (ou espera no teto); a delegação em série segue o caminho normal.
         if !parallel_checked.is_empty() {
             let snapshot = exchange.orchestration;
-            let max_parallel = snapshot.map_or(1, |snapshot| snapshot.settings.max_parallel);
+            let max_parallel = super::economy::max_parallel_of(exchange.state, snapshot);
             for branch in &parallel_checked {
                 count_passage(&mut counters.task, &turn.speaker, &branch.to, &branch.passage);
             }
@@ -1504,7 +1505,7 @@ fn dispatch_async_branch(
     let max_instances = snapshot
         .and_then(|snapshot| placement_of(snapshot, helper))
         .map_or(1, |placement| placement.max_instances);
-    let max_parallel = snapshot.map_or(1, |snapshot| snapshot.settings.max_parallel);
+    let max_parallel = super::economy::max_parallel_of(exchange.state, snapshot);
     let mut context = RequestContext::new(
         exchange.run_id,
         item_id.map(str::to_string),
@@ -1981,7 +1982,7 @@ fn speaker_usage_limit_paused(
     let providers = exchange.app.state::<crate::providers::ProviderRegistry>();
     let global_active = super::fallback::load_global_active_llm(exchange.app);
     let global_fallback = super::fallback::load_global_fallback(exchange.app);
-    let candidates = super::fallback::resolve_candidates(
+    let candidates = super::fallback::resolve_candidates_with(
         speaker,
         profile,
         &providers,
@@ -1989,6 +1990,10 @@ fn speaker_usage_limit_paused(
         global_active.as_ref(),
         &global_fallback,
         Some(exchange.project.level),
+        &ModelPolicy {
+            role: LayerRole::of(exchange.orchestration, speaker),
+            route: None,
+        },
     );
     if let Some(first) = candidates.first() {
         return exchange.state.usage.is_provider_paused_by_limit(

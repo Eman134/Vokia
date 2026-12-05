@@ -1,5 +1,7 @@
 import type { OrchTaskStage } from '../orchestration/orchestrationTypes'
 import type { ExecutionMode } from '../permissions/executionModes'
+import type { RouteReason, StepClass } from '../routing/routingApi'
+import type { ModelTier } from './teamApi'
 
 export const VOKIA_EVENT = 'vokia://event'
 
@@ -205,6 +207,25 @@ export interface VokiaPermissionByRule {
   projectId: number | null
   /** Presente quando a aprovação veio do modo de execução do projeto, e não de uma regra salva. */
   mode?: AutoApprovalMode
+}
+
+export interface VokiaStepRouted {
+  type: 'step-routed'
+  projectId: number
+  agent: string
+  itemId: string | null
+  class: StepClass
+  tier: ModelTier | null
+  model: string
+  effort: string | null
+  reasons: RouteReason[]
+  userChosen: boolean
+}
+
+export interface VokiaEconomyLevelChanged {
+  type: 'economy-level-changed'
+  level: 'normal' | 'economic'
+  auto: boolean
 }
 
 export interface VokiaExecutionModeChanged {
@@ -517,6 +538,8 @@ export type VokiaEvent =
   | VokiaPermission
   | VokiaPermissionClosed
   | VokiaPermissionByRule
+  | VokiaStepRouted
+  | VokiaEconomyLevelChanged
   | VokiaExecutionModeChanged
   | VokiaDecision
   | VokiaPlanUsage

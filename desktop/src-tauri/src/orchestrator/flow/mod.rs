@@ -36,6 +36,7 @@ use super::emit::{
     reconcile_waiting, report_limits, MessageScope,
 };
 use super::error::{FlowError, RequestOutcome};
+use super::economy;
 use super::firecrawl_consent;
 use super::project_context::{
     load_project, project_context, project_context_without_tree, project_dir, project_dir_of, project_id_from_choice,
@@ -287,6 +288,11 @@ pub async fn answer_decision(
         let result = answer_validation(app, state, &decision, answer).await;
         reconcile_waiting(app, state, decision.project_id);
         return result;
+    }
+    if economy::is_economy_decision(&decision.request) {
+        economy::apply_answer(app, answer)?;
+        reconcile_waiting(app, state, decision.project_id);
+        return Ok(());
     }
     if decision.kind == DecisionKind::Consentimento {
         firecrawl_consent::apply_answer(app, answer)?;
@@ -1546,7 +1552,7 @@ async fn answer_once(
             }
         }
     }
-    let max_parallel = snapshot.map_or(1, |snapshot| snapshot.settings.max_parallel);
+    let max_parallel = economy::max_parallel_of(exchange.state, snapshot);
     for (helper, request) in delegations {
         let name = team.name_of(&helper).to_string();
         if limited {
@@ -1709,9 +1715,7 @@ fn drain_waiting(app: &AppHandle, state: &AppState, project_id: i64) {
             return;
         }
     };
-    let max_parallel = snapshot
-        .as_ref()
-        .map_or(1, |snapshot| snapshot.settings.max_parallel);
+    let max_parallel = economy::max_parallel_of(state, snapshot.as_ref());
     let queued = state
         .flow
         .lock()

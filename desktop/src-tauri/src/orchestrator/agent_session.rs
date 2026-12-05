@@ -29,9 +29,10 @@ use super::adapters::ProviderAdapter;
 use super::console::ConsoleSink;
 use super::emit::{emit, emit_state, report_limits};
 use super::error::FlowError;
+use super::economy::{LayerRole, ModelPolicy};
 use super::fallback::{
     emit_overrides_changed, handle_provider_auth_or_billing, load_global_active_llm,
-    load_global_fallback, mark_cooldown, now_millis_u64, resolve_candidates, resolve_program_for,
+    load_global_fallback, mark_cooldown, now_millis_u64, resolve_candidates, resolve_candidates_with, resolve_program_for,
     schedule_limit_return, LlmTarget, OverrideReason, ResolvedCandidate, TemporaryOverride,
     DEFAULT_COOLDOWN_SECS,
 };
@@ -66,8 +67,16 @@ pub(super) async fn ask_step(
     prompts: &StepPrompts,
 ) -> Result<StepReply, FlowError> {
     let Exchange {
-        app, key, item_id, ..
+        app,
+        key,
+        item_id,
+        state,
+        ..
     } = exchange;
+    let pause = state.economy.pace_wait(agent);
+    if !pause.is_zero() {
+        tokio::time::sleep(pause).await;
+    }
     emit_state(app, key.project_id, agent.clone(), AgentState::Thinking, *item_id)?;
     let console = ConsoleSink::new(
         app,
@@ -85,6 +94,7 @@ pub(super) async fn ask_step(
         }
     }
     console.finished(&result);
+    state.economy.mark_turn_end(agent);
     result
 }
 
@@ -110,7 +120,16 @@ async fn run_step(
     let providers = app.state::<crate::providers::ProviderRegistry>();
     let global_active = load_global_active_llm(app);
     let global_fallback = load_global_fallback(app);
-    let candidates = resolve_candidates(
+    let route = super::routing::route_step(
+        app,
+        state,
+        *orchestration,
+        key.project_id,
+        exchange.item_id,
+        exchange.request,
+        agent,
+    );
+    let candidates = resolve_candidates_with(
         agent,
         profile,
         &providers,
@@ -118,7 +137,27 @@ async fn run_step(
         global_active.as_ref(),
         &global_fallback,
         Some(project.level),
+        &ModelPolicy {
+            role: LayerRole::of(*orchestration, agent),
+            route: route.clone(),
+        },
     );
+    if let (Some(route), Some(first)) = (&route, candidates.first()) {
+        emit(
+            app,
+            VokiaEvent::StepRouted {
+                project_id: key.project_id,
+                agent: agent.clone(),
+                item_id: exchange.item_id.map(str::to_string),
+                class: route.class,
+                tier: route.tier,
+                model: first.model.clone(),
+                effort: route.effort.clone(),
+                reasons: route.reasons.clone(),
+                user_chosen: route.user_chosen,
+            },
+        )?;
+    }
     if candidates.is_empty() {
         return Err(FlowError::CliUnavailable(format!(
             "Nenhum provedor disponível para {agent}."
@@ -137,11 +176,6 @@ async fn run_step(
     let mut fallback_expires_at: Option<u64> = None;
     let mut original_limited: Option<(String, String, Option<ModelTier>, u64)> = None;
     let mut failed_from: Option<(String, String)> = None;
-    let has_active_override = state
-        .temporary_overrides
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .contains_key(agent);
     for (idx, candidate) in candidates.iter().enumerate() {
         console.reset_acted();
         let adapter = ProviderAdapter::from_cli(&candidate.cli, &providers)?;
@@ -462,7 +496,7 @@ async fn run_step(
                     .unwrap_or_default();
                 let mut normalized_usage = reply.usage.unwrap_or_default();
                 normalized_usage.provider = Some(candidate.cli.clone());
-                if fallback_reason.is_some() || idx > 0 || has_active_override {
+                if fallback_reason.is_some() || idx > 0 {
                     normalized_usage.is_fallback = Some(true);
                 }
                 if normalized_usage
@@ -773,7 +807,7 @@ fn build_handoff_prompts(
                 project_id,
                 exchange.item_id,
                 Some(agent.as_str()),
-                2200,
+                exchange.state.economy.level().memory_context_chars(),
             )
         })
         .unwrap_or_default();

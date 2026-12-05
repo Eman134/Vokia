@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
+import { useEconomy } from './useEconomy'
 import { useUsage } from './useUsage'
 import UserAvatar from '../profile/UserAvatar.vue'
 import { useUserProfile } from '../profile/useUserProfile'
@@ -30,7 +32,12 @@ const USER_AVATAR_SIZE = 28
 
 const store = useUsage()
 const profile = useUserProfile()
+const { t } = useI18n()
 const { providerList, mostCritical, visible, alert, ariaLabel, openable, now } = storeToRefs(store)
+const economy = useEconomy()
+const ringLabel = computed(() =>
+  economy.economic ? `${ariaLabel.value} · ${t('economy.badgeTitle')}` : ariaLabel.value,
+)
 const open = ref(false)
 const panelId = useId()
 const rootRef = ref<HTMLElement | null>(null)
@@ -89,8 +96,8 @@ function emphasisClass(providerId: string, percent: number, usingCredits: boolea
       ]"
       :style="{ height: `${RING_BOX}px` }"
       :disabled="!openable"
-      :aria-label="ariaLabel"
-      :title="ariaLabel"
+      :aria-label="ringLabel"
+      :title="ringLabel"
       :aria-expanded="open"
       :aria-controls="open ? panelId : undefined"
       @click="toggle"

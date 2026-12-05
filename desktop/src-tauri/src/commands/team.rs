@@ -638,7 +638,7 @@ pub async fn ask_btw(
     .await
 }
 
-fn ensure_agent_exists(registry: &AgentRegistry, agent: &Agent) -> Result<(), String> {
+pub(crate) fn ensure_agent_exists(registry: &AgentRegistry, agent: &Agent) -> Result<(), String> {
     let team = registry.team().map_err(|error| error.to_string())?;
     if team.profile(agent).is_none() {
         return Err(AgentError::UnknownAgent(agent.to_string()).to_string());

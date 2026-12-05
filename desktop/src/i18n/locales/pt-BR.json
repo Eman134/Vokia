@@ -306,11 +306,15 @@
         "pauseAtQuota": "Pausar o time quando a cota passar de",
         "pauseAtQuotaHint": "retoma sozinho quando a janela renova",
         "warnAt": "Avisar quando passar de",
-        "economyMode": "Modo econômico perto do limite",
-        "economyModeHint": "liderança passa para Sonnet e o grafo corta o contexto",
         "fullReport": "Relatório completo",
         "fullReportHint": "gasto por agente, projeto e camada",
-        "openStats": "Abrir Estatísticas"
+        "openStats": "Abrir Estatísticas",
+        "economyLevel": "Modo econômico",
+        "economyLevelHint": "vale para o app inteiro: modelos mais leves, menos raciocínio e metade do paralelismo",
+        "economyAuto": "Ligar sozinho perto do limite",
+        "economyAutoHint": "ao passar do aviso de cota: perguntar, ligar automático ou nunca; volta a Normal quando renova",
+        "routing": "Modelo por tipo de etapa",
+        "routingHint": "pesquisa e etapas simples usam o modelo leve (ou um grátis do provedor); etapas grandes e devolvidas sobem de nível"
       },
       "updates": {
         "description": "a Vokia se atualiza pelo GitHub Releases",
@@ -371,6 +375,13 @@
       "loadError": "Não foi possível ler o estado do Firecrawl: {error}",
       "keylessMayFail": "A Firecrawl pode recusar o acesso sem chave em algumas redes; se os agentes receberem \"Anonymous keyless access is unavailable\", salve uma chave de API abaixo.",
       "nativeReader": "Leitura local sempre ativa: scrape e parse rodam no Vokia, para todos os agentes."
+    },
+    "economyLevelLabel": "Nível do modo econômico",
+    "economyAutoLabel": "Ativação automática do modo econômico",
+    "economyAuto": {
+      "ask": "Perguntar",
+      "on": "Automático",
+      "off": "Desligado"
     }
   },
   "team": {
@@ -2694,8 +2705,8 @@
     },
     "notice": {
       "source": "uso do plano",
-      "warn75Text": "Claude em {percent}% da janela de 5 h. {renews}. Passar a liderança para Sonnet até renovar?",
-      "economyMode": "Modo econômico",
+      "warn75Text": "Claude em {percent}% da janela de 5 h. {renews}. Ativar o modo econômico até renovar?",
+      "economyMode": "Ativar modo econômico",
       "notNow": "Agora não",
       "pause90Title": "Time pausado pelo limite",
       "pause90Text": "O Claude chegou a {percent}% da janela de 5 h. O time volta sozinho quando a janela renovar ({renews}).",
@@ -3668,5 +3679,66 @@
       "compare": "Comparar",
       "compareSummary": "{count} de {limit} escolhidos · tamanhos {sizes} em fundo claro e escuro, estados e variações"
     }
+  },
+  "economy": {
+    "level": {
+      "normal": {
+        "label": "Normal",
+        "description": "Modelos e esforço conforme configurado em cada agente."
+      },
+      "economic": {
+        "label": "Econômico",
+        "description": "Modelos mais leves, menos raciocínio, metade dos agentes em paralelo, pausa curta entre turnos e contexto menor."
+      }
+    },
+    "selectorLabel": "Consumo de cota: {label}",
+    "listLabel": "Nível de consumo",
+    "badge": "Econômico",
+    "badgeTitle": "Modo econômico ligado: poupa cota dos planos",
+    "readError": "Não foi possível ler o modo econômico: {error}",
+    "saveError": "Não foi possível salvar o modo econômico: {error}",
+    "enabledConfirm": "Modo econômico ligado",
+    "noticeOk": "Entendi",
+    "autoOnNoticeTitle": "Modo econômico ligado",
+    "autoOnNoticeText": "A cota passou do limite de aviso, então os agentes agora usam modelos mais leves e menos paralelismo. Volta ao normal quando a cota renovar.",
+    "autoOffNoticeTitle": "Modo econômico desligado",
+    "autoOffNoticeText": "A cota renovou e o consumo voltou ao nível Normal."
+  },
+  "routing": {
+    "heading": "Modelo por agente nesta etapa",
+    "chooseLabel": "Nível de modelo de {agent} nesta etapa",
+    "saveError": "Não foi possível salvar o roteamento: {error}",
+    "readError": "Não foi possível ler o roteamento: {error}",
+    "class": {
+      "research": "Pesquisa",
+      "simple": "Simples",
+      "standard": "Padrão",
+      "complex": "Complexa"
+    },
+    "tier": {
+      "auto": "Automático",
+      "keep": "Manter o do agente",
+      "basic": "Básico",
+      "intermediate": "Intermediário",
+      "advanced": "Avançado"
+    },
+    "effort": {
+      "keep": "Manter o do agente",
+      "low": "Esforço baixo",
+      "medium": "Esforço médio",
+      "high": "Esforço alto"
+    },
+    "reason": {
+      "research": "pesquisa não precisa do modelo mais forte",
+      "small-change": "mudança pequena (esforço baixo, poucos arquivos)",
+      "regular": "etapa comum: segue o modelo do agente",
+      "large": "etapa grande (esforço alto ou muitos arquivos)",
+      "returned-twice": "devolvida em revisão: subiu de nível",
+      "low-first-approval": "este nível costuma ser devolvido: subiu de nível",
+      "user-choice": "escolhido por você"
+    },
+    "enabledLabel": "Escolher o modelo de cada etapa pela classe dela",
+    "tierLabel": "Nível de modelo da classe {class}",
+    "effortLabel": "Esforço de raciocínio da classe {class}"
   }
 }

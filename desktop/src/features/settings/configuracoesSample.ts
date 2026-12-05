@@ -12,6 +12,9 @@ type SettingsControl =
   | { kind: 'execution-mode' }
   | { kind: 'auto-pause-on-limit' }
   | { kind: 'usage-pause-threshold' }
+  | { kind: 'economy-level' }
+  | { kind: 'economy-auto' }
+  | { kind: 'routing-table' }
   | { kind: 'continuation-enabled' }
   | { kind: 'continuation-max-count' }
   | { kind: 'learning-mode' }
@@ -865,12 +868,32 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
       {
         kind: 'row',
         get label() {
-          return t('settings.sections.usageLimits.economyMode')
+          return t('settings.sections.usageLimits.economyLevel')
         },
         get hint() {
-          return t('settings.sections.usageLimits.economyModeHint')
+          return t('settings.sections.usageLimits.economyLevelHint')
         },
-        control: { kind: 'switch', on: true },
+        control: { kind: 'economy-level' },
+      },
+      {
+        kind: 'row',
+        get label() {
+          return t('settings.sections.usageLimits.economyAuto')
+        },
+        get hint() {
+          return t('settings.sections.usageLimits.economyAutoHint')
+        },
+        control: { kind: 'economy-auto' },
+      },
+      {
+        kind: 'row',
+        get label() {
+          return t('settings.sections.usageLimits.routing')
+        },
+        get hint() {
+          return t('settings.sections.usageLimits.routingHint')
+        },
+        control: { kind: 'routing-table' },
       },
       {
         kind: 'row',

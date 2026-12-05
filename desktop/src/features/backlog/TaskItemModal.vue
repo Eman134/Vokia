@@ -52,6 +52,7 @@ import {
 } from './backlogTypes'
 import AcceptanceCriteria from './AcceptanceCriteria.vue'
 import LinkedTo from './LinkedTo.vue'
+import StepRoutes from '../routing/StepRoutes.vue'
 import PlanBreakdown from './PlanBreakdown.vue'
 import { firstPendingStepId } from './breakdownAccordion'
 import PlanPanel from './PlanPanel.vue'
@@ -935,6 +936,8 @@ watch(
                 </UiButton>
               </div>
             </section>
+
+            <StepRoutes v-if="projects.selected" :project-id="projects.selected.id" :item-id="item.id" />
 
             <section v-if="item.activity?.length">
               <h3 class="mb-1 text-label font-semibold text-ink">{{ t('backlog.modal.activityHeading') }}</h3>

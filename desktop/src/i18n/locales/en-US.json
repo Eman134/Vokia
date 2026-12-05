@@ -306,11 +306,15 @@
         "pauseAtQuota": "Pause team when quota exceeds",
         "pauseAtQuotaHint": "resumes automatically when the window resets",
         "warnAt": "Warn when exceeding",
-        "economyMode": "Economy mode near limit",
-        "economyModeHint": "leadership switches to Sonnet and the graph trims context",
         "fullReport": "Full report",
         "fullReportHint": "spend by agent, project, and layer",
-        "openStats": "Open Statistics"
+        "openStats": "Open Statistics",
+        "economyLevel": "Economy mode",
+        "economyLevelHint": "applies to the whole app: lighter models, less reasoning and half the parallelism",
+        "economyAuto": "Turn on by itself near the limit",
+        "economyAutoHint": "when quota passes the warning: ask, turn on automatically or never; goes back to Normal when it renews",
+        "routing": "Model per step type",
+        "routingHint": "research and simple steps use the light model (or a free one from the provider); large and returned steps move up a level"
       },
       "updates": {
         "description": "Vokia updates via GitHub Releases",
@@ -371,6 +375,13 @@
       "loadError": "Could not read Firecrawl status: {error}",
       "keylessMayFail": "Firecrawl may refuse keyless access on some networks; if agents get \"Anonymous keyless access is unavailable\", save an API key below.",
       "nativeReader": "Local reading always on: scrape and parse run inside Vokia, for every agent."
+    },
+    "economyLevelLabel": "Economy mode level",
+    "economyAutoLabel": "Automatic economy mode activation",
+    "economyAuto": {
+      "ask": "Ask",
+      "on": "Automatic",
+      "off": "Off"
     }
   },
   "team": {
@@ -2694,8 +2705,8 @@
     },
     "notice": {
       "source": "plan usage",
-      "warn75Text": "Claude at {percent}% of the 5h window. {renews}. Switch leadership to Sonnet until renewal?",
-      "economyMode": "Economy mode",
+      "warn75Text": "Claude at {percent}% of the 5 h window. {renews}. Turn on economy mode until it renews?",
+      "economyMode": "Turn on economy mode",
       "notNow": "Not now",
       "pause90Title": "Team paused by limit",
       "pause90Text": "Claude reached {percent}% of the 5h window. The team will resume automatically when the window renews ({renews}).",
@@ -3668,5 +3679,66 @@
       "compare": "Compare",
       "compareSummary": "{count} of {limit} selected · sizes {sizes} on light and dark backgrounds, states, and variations"
     }
+  },
+  "economy": {
+    "level": {
+      "normal": {
+        "label": "Normal",
+        "description": "Models and effort as configured on each agent."
+      },
+      "economic": {
+        "label": "Economy",
+        "description": "Lighter models, less reasoning, half the parallel agents, a short pause between turns and a smaller context."
+      }
+    },
+    "selectorLabel": "Quota usage: {label}",
+    "listLabel": "Usage level",
+    "badge": "Economy",
+    "badgeTitle": "Economy mode is on: it saves plan quota",
+    "readError": "Could not read economy mode: {error}",
+    "saveError": "Could not save economy mode: {error}",
+    "enabledConfirm": "Economy mode on",
+    "noticeOk": "Got it",
+    "autoOnNoticeTitle": "Economy mode on",
+    "autoOnNoticeText": "Quota went past the warning limit, so agents now use lighter models and less parallelism. It goes back to normal when the quota renews.",
+    "autoOffNoticeTitle": "Economy mode off",
+    "autoOffNoticeText": "The quota renewed and usage is back to the Normal level."
+  },
+  "routing": {
+    "heading": "Model per agent on this step",
+    "chooseLabel": "Model level for {agent} on this step",
+    "saveError": "Could not save routing: {error}",
+    "readError": "Could not read routing: {error}",
+    "class": {
+      "research": "Research",
+      "simple": "Simple",
+      "standard": "Standard",
+      "complex": "Complex"
+    },
+    "tier": {
+      "auto": "Automatic",
+      "keep": "Keep the agent's",
+      "basic": "Basic",
+      "intermediate": "Intermediate",
+      "advanced": "Advanced"
+    },
+    "effort": {
+      "keep": "Keep the agent's",
+      "low": "Low effort",
+      "medium": "Medium effort",
+      "high": "High effort"
+    },
+    "reason": {
+      "research": "research does not need the strongest model",
+      "small-change": "small change (low effort, few files)",
+      "regular": "regular step: follows the agent's model",
+      "large": "large step (high effort or many files)",
+      "returned-twice": "returned in review: moved up a level",
+      "low-first-approval": "this level is often returned: moved up a level",
+      "user-choice": "chosen by you"
+    },
+    "enabledLabel": "Pick each step's model by its class",
+    "tierLabel": "Model level for the {class} class",
+    "effortLabel": "Reasoning effort for the {class} class"
   }
 }

@@ -247,6 +247,25 @@ pub enum VokiaEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mode: Option<ExecutionMode>,
     },
+    // Modelo e motivo escolhidos para a etapa de um card: a interface mostra e deixa o usuário trocar o nível.
+    #[serde(rename_all = "camelCase")]
+    StepRouted {
+        project_id: i64,
+        agent: Agent,
+        item_id: Option<String>,
+        class: crate::orchestrator::routing::StepClass,
+        tier: Option<crate::providers::ModelTier>,
+        model: String,
+        effort: Option<String>,
+        reasons: Vec<crate::orchestrator::routing::RouteReason>,
+        user_chosen: bool,
+    },
+    // Nível do modo econômico mudou (do app inteiro); `auto` indica que o app ligou ou desligou sozinho.
+    #[serde(rename_all = "camelCase")]
+    EconomyLevelChanged {
+        level: crate::orchestrator::economy::EconomyLevel,
+        auto: bool,
+    },
     // Modo de execução do projeto mudou: a interface atualiza a Actionbar e o aviso ao vivo.
     #[serde(rename_all = "camelCase")]
     ExecutionModeChanged {

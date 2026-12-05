@@ -1,6 +1,7 @@
 import { t } from '../../i18n'
 import type { BalloonItem } from '../balloon/balloonTypes'
 import type { MascotLook } from '../brand/mascotArt'
+import { useEconomy } from './useEconomy'
 import { PAUSE_THRESHOLD, WARN_THRESHOLD, renewsLabel } from './usagePlans'
 
 export type LimitLevel = 'none' | 'warn75' | 'pause90'
@@ -46,7 +47,15 @@ export function buildLimitBalloon(kind: LimitNoticeKind, context: LimitContext):
       }),
       mascot,
       actions: [
-        { id: 'economy', label: t('usage.notice.economyMode'), disabled: true },
+        {
+          id: 'economy',
+          label: t('usage.notice.economyMode'),
+          primary: true,
+          run: async () => {
+            await useEconomy().setLevel('economic')
+            return t('economy.enabledConfirm')
+          },
+        },
         { id: 'later', label: t('usage.notice.notNow') },
       ],
     }

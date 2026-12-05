@@ -158,6 +158,15 @@ impl Default for OrchestrationSettings {
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct RoutingOutcome {
+    pub class: String,
+    pub tier: String,
+    pub cards: i64,
+    pub returned: i64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Layer {
     pub id: String,
     pub name: String,
@@ -1621,6 +1630,33 @@ impl Db {
             params![project_id, item_id, edge_id],
             |row| row.get(0),
         )?)
+    }
+
+    // Devoluções do card desde que ele entrou em In progress pela última vez: o histórico que sobe o modelo da etapa.
+    pub fn count_item_returns(&self, project_id: i64, item_id: &str, action: &str) -> Result<i64, DbError> {
+        let conn = self.conn()?;
+        Ok(conn.query_row(
+            "SELECT COUNT(*) FROM orch_handoffs              WHERE project_id = ?1 AND item_id = ?2 AND action = ?3                AND created_at >= COALESCE((SELECT cycle_started_at FROM backlog_items                                            WHERE project_id = ?1 AND id = ?2), 0)",
+            params![project_id, item_id, action],
+            |row| row.get(0),
+        )?)
+    }
+
+    // Por (classe, nível) de roteamento: quantos cards passaram por ele e quantos tiveram devolução depois.
+    pub fn routing_outcomes(&self, action: &str) -> Result<Vec<RoutingOutcome>, DbError> {
+        let conn = self.conn()?;
+        let mut statement = conn.prepare(
+            "SELECT json_extract(e.payload_json, '$.class'), json_extract(e.payload_json, '$.tier'),                     COUNT(DISTINCT e.item_id),                     COUNT(DISTINCT CASE WHEN EXISTS (                         SELECT 1 FROM orch_handoffs h                         WHERE h.project_id = e.project_id AND h.item_id = e.item_id                           AND h.action = ?1 AND h.created_at >= e.created_at)                         THEN e.item_id END)              FROM orchestration_events e              WHERE e.event_type = 'step_routed' AND e.item_id IS NOT NULL              GROUP BY 1, 2",
+        )?;
+        let rows = statement.query_map(params![action], |row| {
+            Ok(RoutingOutcome {
+                class: row.get(0)?,
+                tier: row.get(1)?,
+                cards: row.get(2)?,
+                returned: row.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
     }
 
     pub fn list_movements(&self, project_id: i64, limit: i64) -> Result<Vec<Handoff>, DbError> {

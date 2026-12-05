@@ -14,6 +14,8 @@ import { useConsole } from '../console/useConsole'
 import { MOMENT_DEFINITIONS, useMoments } from '../balloon/useMoments'
 import { useGuidedTour } from '../onboarding/useGuidedTour'
 import { useUpdater } from '../updater/useUpdater'
+import { ECONOMY_AUTO_MODES, ECONOMY_LEVELS, useEconomy } from '../usage/useEconomy'
+import RoutingTableEditor from '../routing/RoutingTableEditor.vue'
 import { useUsage } from '../usage/useUsage'
 import { primaryWindowsOf, providerDisplayName, renewsLabel } from '../usage/usagePlans'
 import { useNavigation } from '../../shell/useNavigation'
@@ -86,6 +88,13 @@ const notificationsEnabled = ref(true)
 const notificationsError = ref<string | null>(null)
 const PAUSE_THRESHOLD_CHOICES = ['85', '90', '95', 'off'] as const
 type PauseThresholdChoice = (typeof PAUSE_THRESHOLD_CHOICES)[number]
+const economy = useEconomy()
+const ECONOMY_LEVEL_OPTIONS = computed(() =>
+  ECONOMY_LEVELS.map((value) => ({ label: t(`economy.level.${value}.label`), value })),
+)
+const ECONOMY_AUTO_OPTIONS = computed(() =>
+  ECONOMY_AUTO_MODES.map((value) => ({ label: t(`settings.economyAuto.${value}`), value })),
+)
 const PAUSE_THRESHOLD_OPTIONS = computed((): readonly { label: string; value: PauseThresholdChoice }[] => [
   { label: '85%', value: '85' },
   { label: '90%', value: '90' },
@@ -352,6 +361,9 @@ onMounted(() => {
   if (props.item.kind === 'row' && props.item.control.kind === 'usage-pause-threshold') {
     void loadUsagePauseThreshold()
   }
+  if (props.item.kind === 'row' && (props.item.control.kind === 'economy-level' || props.item.control.kind === 'economy-auto')) {
+    void economy.load()
+  }
   if (props.item.kind === 'row' && props.item.control.kind === 'continuation-enabled') {
     void loadContinuationEnabled()
   }
@@ -536,6 +548,26 @@ function toOptions(labels: readonly string[]) {
           @update:model-value="chooseUsagePauseThreshold"
         />
         <p v-if="usagePauseThresholdError" role="alert" :class="ERROR_CLASSES">{{ usagePauseThresholdError }}</p>
+      </div>
+      <div v-else-if="item.control.kind === 'economy-level'" :class="STACK_CLASSES">
+        <UiSegmented
+          :options="ECONOMY_LEVEL_OPTIONS"
+          :model-value="economy.level"
+          :label="t('settings.economyLevelLabel')"
+          data-testid="economy-level-segmented"
+          @update:model-value="economy.setLevel"
+        />
+        <p v-if="economy.error" role="alert" :class="ERROR_CLASSES">{{ economy.error }}</p>
+      </div>
+      <RoutingTableEditor v-else-if="item.control.kind === 'routing-table'" />
+      <div v-else-if="item.control.kind === 'economy-auto'" :class="STACK_CLASSES">
+        <UiSegmented
+          :options="ECONOMY_AUTO_OPTIONS"
+          :model-value="economy.auto"
+          :label="t('settings.economyAutoLabel')"
+          data-testid="economy-auto-segmented"
+          @update:model-value="economy.setAuto"
+        />
       </div>
       <div v-else-if="item.control.kind === 'continuation-enabled'" :class="STACK_CLASSES">
         <UiSwitch

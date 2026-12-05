@@ -15,6 +15,7 @@ use crate::session_key::SessionKey;
 use crate::state::{AppState, Batch, RequestContext};
 use crate::task::Variable;
 
+use super::super::economy;
 use super::super::emit::{emit, emit_feed_note, emit_message, emit_state, now_millis, reconcile_waiting, MessageScope};
 use super::super::error::FlowError;
 use super::super::turns::open_decision;
@@ -201,9 +202,7 @@ fn join_batch(app: &AppHandle, state: &AppState, batch: Batch) -> Result<(), Flo
             .as_ref()
             .and_then(|snapshot| placement_of(snapshot, &target))
             .map_or(1, |placement| placement.max_instances);
-        let max_parallel = snapshot
-            .as_ref()
-            .map_or(1, |snapshot| snapshot.settings.max_parallel);
+        let max_parallel = economy::max_parallel_of(state, snapshot.as_ref());
         let context = RequestContext::new(None, batch.item_id.clone(), batch.channel_id);
         count_branch(state, batch.project_id, batch.item_id.as_deref())?;
         dispatch_request(

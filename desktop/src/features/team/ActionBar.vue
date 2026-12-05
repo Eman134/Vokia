@@ -24,6 +24,7 @@ import ComposerField from './bar/ComposerField.vue'
 import type { FieldSelection } from './bar/composerFocus'
 import PromptEditorModal from './bar/PromptEditorModal.vue'
 import { usePromptDecision } from './usePromptDecision'
+import EconomyModeSelector from './bar/EconomyModeSelector.vue'
 import ExecutionModeSelector from './bar/ExecutionModeSelector.vue'
 import DecisionsButton from './bar/DecisionsButton.vue'
 import MemorySuggestionsButton from './bar/MemorySuggestionsButton.vue'
@@ -302,6 +303,7 @@ function onPointerLeave(): void {
               :decision-suggestion="decisionResult?.suggestions[0] ?? null"
             />
             <ExecutionModeSelector v-model:open="modeOpen" />
+            <EconomyModeSelector />
             <PausedAgents />
             <UsageLimitNotice />
             <div
@@ -352,6 +354,7 @@ function onPointerLeave(): void {
         <FlowSteps v-if="flow.active" />
         <div class="flex shrink-0 items-center gap-0.5 empty:hidden">
           <ExecutionModeSelector v-if="canAsk && expanded && !flow.active && !inlinePermission" v-model:open="modeOpen" />
+          <EconomyModeSelector v-if="canAsk && expanded && !flow.active && !inlinePermission" />
         </div>
         <div
           v-if="requests.pendingQuote && expanded"

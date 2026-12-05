@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import type { ProviderPlanUsage, ProviderUsageWindow } from '../team/events'
+import { useEconomy } from './useEconomy'
 import { useUsage } from './useUsage'
 import {
   TONE_TEXT,
@@ -42,6 +43,7 @@ function hasWindows(provider: ProviderPlanUsage): boolean {
 
 const navigation = useNavigation()
 const store = useUsage()
+const economy = useEconomy()
 const { providerList, latestUpdatedAtMs, now, openable, startupError, refreshing } = storeToRefs(store)
 
 function openAnalytics(): void {
@@ -90,6 +92,12 @@ function isAbovePace(window: ProviderUsageWindow): boolean {
   >
     <div class="flex items-center gap-2">
       <b class="text-control">{{ PANEL_TITLE }}</b>
+      <span
+        v-if="economy.economic"
+        class="rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny font-semibold text-accent"
+        :title="t('economy.badgeTitle')"
+        data-testid="usage-economy-badge"
+      >{{ t('economy.badge') }}</span>
       <span v-if="latestUpdatedAtMs !== null" class="text-meta text-muted">{{
         updatedLabel(latestUpdatedAtMs, now)
       }}</span>

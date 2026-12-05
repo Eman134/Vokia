@@ -52,6 +52,11 @@ pub(crate) fn run() {
             commands::projects::delete_permission_rule,
             commands::execution_mode::set_execution_mode,
             commands::execution_mode::get_execution_mode,
+            commands::economy::get_economy_level,
+            commands::economy::set_economy_level,
+            commands::routing::get_routing_table,
+            commands::routing::set_routing_table,
+            commands::routing::set_step_model,
             // channels
             commands::channels::list_channels,
             commands::channels::create_channel,

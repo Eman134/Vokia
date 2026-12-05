@@ -10,9 +10,9 @@ use crate::state::AppState;
 use crate::projects::ProjectError;
 
 use super::{
-    agents, artifacts, attachments, backlog, channels, command_search, execution_mode, firecrawl,
+    agents, artifacts, attachments, backlog, channels, command_search, economy, execution_mode, firecrawl,
     history,
-    learning, orchestration, projects, providers, roles, search, settings, sprints, team,
+    learning, orchestration, projects, providers, roles, routing, search, settings, sprints, team,
     turn_plan, usage, usage_analytics, web_search,
 };
 
@@ -96,6 +96,11 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("projects", "select_project", "Seleciona o projeto ativo.", "Para trocar o projeto ativo do usuário; use só quando o usuário pedir.", empty_object_schema),
     ui_only("projects", "pick_folder", "Abre o seletor de pasta do sistema."),
     ui_only("permissions", "set_execution_mode", "Define o modo de execução de um projeto: manual, planejamento, auto ou bypass (só a interface)."),
+    exposed("usage", "get_economy_level", "Devolve o modo econômico do app inteiro: { level: \"normal\"|\"economic\", auto: \"ask\"|\"on\"|\"off\", engagedByAuto }. Sem parâmetros.", "Para saber se o app está poupando cota (modelos mais leves, menos esforço, metade do paralelismo e contexto menor) e se isso foi ligado automaticamente.", empty_object_schema),
+    exposed("usage", "set_economy_level", "Define o modo econômico do app inteiro. Parâmetro: level (\"normal\" ou \"economic\"). Devolve o mesmo que get_economy_level. A escolha manual não volta sozinha a Normal quando a cota renova.", "Para poupar cota quando o limite de um provedor está perto, ou para voltar ao desempenho normal.", schema_set_economy_level),
+    exposed("usage", "get_routing_table", "Devolve a tabela de roteamento de modelo por classe de etapa: { enabled, research, simple, standard, complex }, cada classe com { tier: \"basic\"|\"intermediate\"|\"advanced\"|null, effort: string|null }. Sem parâmetros.", "Para ver que nível de modelo e esforço cada tipo de etapa recebe (pesquisa e etapa simples usam o modelo leve; etapa grande usa o avançado).", empty_object_schema),
+    exposed("usage", "set_routing_table", "Substitui a tabela de roteamento de modelo por classe de etapa. Parâmetro: table (mesmo formato de get_routing_table; tier null mantém o modelo configurado no agente). Devolve a tabela salva.", "Para ajustar quanto cada tipo de etapa gasta de cota, ou desligar o roteamento com enabled=false.", schema_set_routing_table),
+    exposed("usage", "set_step_model", "Troca o nível de modelo de um agente num card até voltar ao automático. Parâmetros: projectId, itemId, agent, tier (\"basic\"|\"intermediate\"|\"advanced\"; omitido ou null volta ao roteamento automático).", "Para forçar um modelo mais forte ou mais barato numa etapa específica, sem mexer na configuração do agente.", schema_set_step_model),
     exposed("permissions", "get_execution_mode", "Devolve o modo de execução de um projeto: manual, planejamento, auto ou bypass. Parâmetro: projectId.", "Para saber como o projeto trata os pedidos de permissão dos agentes (perguntando, só lendo, aprovando o seguro ou aprovando tudo).", schema_project_id),
     exposed("projects", "inspect_folder", "Inspeciona uma pasta local para criar um projeto.", "Para ver o que há numa pasta local antes de criar um projeto a partir dela.", empty_object_schema),
     exposed("projects", "inspect_github_repo", "Inspeciona um repositório do GitHub para criar um projeto.", "Para validar um repositório do GitHub antes de criar um projeto a partir dele.", empty_object_schema),
@@ -417,6 +422,15 @@ async fn run(
         "load_history" => json_result(projects::load_history_exec(app, parse_args(arguments)?)),
         "set_permission_level" => {
             json_result(projects::set_permission_level_exec(app, parse_args(arguments)?).await)
+        }
+        "get_routing_table" => json_result(routing::get_routing_table_exec(app)),
+        "set_routing_table" => {
+            json_result(routing::set_routing_table_exec(app, parse_args(arguments)?))
+        }
+        "set_step_model" => json_result(routing::set_step_model_exec(app, parse_args(arguments)?)),
+        "get_economy_level" => json_result(economy::get_economy_level_exec(app)),
+        "set_economy_level" => {
+            json_result(economy::set_economy_level_exec(app, parse_args(arguments)?))
         }
         "get_execution_mode" => {
             json_result(execution_mode::get_execution_mode_exec(app, parse_args(arguments)?))

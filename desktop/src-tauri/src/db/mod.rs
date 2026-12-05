@@ -49,7 +49,7 @@ pub use connection::{Db, DbState};
 pub use error::{DbError, DbProblem};
 pub use orchestration::{
     FlowEdge, FlowEdgeDraft, FlowGateway, FlowProblem,
-    Handoff, HandoffDraft, Layer, LayerDraft, OrchestrationSeed, OrchestrationSettings,
+    Handoff, HandoffDraft, Layer, LayerDraft, OrchestrationSeed, RoutingOutcome, OrchestrationSettings,
     OrchestrationSnapshot, Placement, PlacementDraft, Team, TeamDraft,
     TaskStage, TeamFlowDraft,
 };
@@ -68,7 +68,9 @@ pub use settings::{
     parse_usage_pause_threshold, GRANT_SESSION, LEARNING_MODE_ASK, LEARNING_MODE_AUTO,
     LEARNING_MODE_OFF, SETTING_ACTIVE_LLM, SETTING_AUTO_TRIAGE, SETTING_CONTINUATION_ENABLED,
     SETTING_CONTINUATION_MAX_COUNT, SETTING_FIRECRAWL, SETTING_LLM_FALLBACK, SETTING_PERMISSION_GRANT,
-    SETTING_USAGE_PAUSE_THRESHOLD, SETTING_WEB_SEARCH,
+    SETTING_USAGE_PAUSE_THRESHOLD, SETTING_WEB_SEARCH, ECONOMY_AUTO_OFF, ECONOMY_AUTO_ON,
+    ECONOMY_LEVEL_ECONOMIC, ECONOMY_LEVEL_NORMAL, SETTING_ECONOMY_AUTO,
+    SETTING_ECONOMY_ENGAGED_BY_AUTO, SETTING_ECONOMY_LEVEL, SETTING_ROUTING_TABLE,
 };
 pub use usage_analytics::{
     NewUsageRecord, UsageAnalyticsQuery, UsageAnalyticsResponse,

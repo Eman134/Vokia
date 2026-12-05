@@ -18,6 +18,8 @@ use crate::state::AppState;
 
 use super::adapters::ProviderAdapter;
 use super::console::ConsoleSink;
+use super::economy::{constrain, ModelChoice, ModelPolicy};
+use super::routing::StepRoute;
 use super::emit::emit;
 use super::error::FlowError;
 
@@ -183,6 +185,29 @@ pub fn resolve_candidates(
     global_fallback: &[LlmTarget],
     permission_level: Option<PermissionLevel>,
 ) -> Vec<ResolvedCandidate> {
+    resolve_candidates_with(
+        agent,
+        profile,
+        providers,
+        state,
+        global_active,
+        global_fallback,
+        permission_level,
+        &ModelPolicy::default(),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn resolve_candidates_with(
+    agent: &Agent,
+    profile: &AgentProfile,
+    providers: &ProviderRegistry,
+    state: &AppState,
+    global_active: Option<&LlmTarget>,
+    global_fallback: &[LlmTarget],
+    permission_level: Option<PermissionLevel>,
+    policy: &ModelPolicy,
+) -> Vec<ResolvedCandidate> {
     let now_ms = now_millis_u64();
     let released = state.usage.release_expired_limits(now_ms);
     let active_override = {
@@ -272,6 +297,18 @@ pub fn resolve_candidates(
     let mut seen: HashSet<(String, String)> = HashSet::new();
     let mut result = Vec::new();
 
+    let level = state.economy.level();
+    if policy.route.as_ref().is_some_and(StepRoute::prefers_free_model) {
+        let free_targets: Vec<_> = raw_targets
+            .iter()
+            .filter_map(|(cli, _, _, effort, _)| {
+                let provider = providers.get(cli).ok().filter(|provider| provider.enabled)?;
+                let model = provider.free_models.first()?.clone();
+                Some((cli.clone(), None, model, effort.clone(), None))
+            })
+            .collect();
+        raw_targets.splice(0..0, free_targets);
+    }
     for (cli, tier, model_raw, reasoning_effort, custom_cmd) in raw_targets {
         let Ok(provider) = providers.get(&cli) else {
             continue;
@@ -285,6 +322,30 @@ pub fn resolve_candidates(
         if requires_sandbox && !provider.supports_sandbox {
             continue;
         }
+        let chosen = ModelChoice {
+            tier,
+            model: model_raw,
+            effort: reasoning_effort,
+        };
+        let is_free_pick = provider.free_models.contains(&chosen.model);
+        let ModelChoice {
+            tier,
+            model: model_raw,
+            effort: reasoning_effort,
+        } = if is_free_pick {
+            chosen
+        } else {
+            let routed = match &policy.route {
+                Some(route) => route.apply(chosen),
+                None => chosen,
+            };
+            let user_chosen = policy.route.as_ref().is_some_and(|route| route.user_chosen);
+            if user_chosen {
+                routed
+            } else {
+                constrain(level, policy.role, routed)
+            }
+        };
         let base_model = resolve_model_for_provider(&provider, tier, &model_raw);
         let model = provider.resolve_model_with_effort(&base_model, reasoning_effort.as_deref());
         if !seen.insert((cli.clone(), model.clone())) {

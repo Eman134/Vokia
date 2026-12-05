@@ -23,6 +23,29 @@ pub(super) fn schema_agent() -> Value {
     obj_schema(json!({ "agent": { "type": "string" } }), &["agent"])
 }
 
+pub(super) fn schema_set_routing_table() -> Value {
+    obj_schema(json!({ "table": { "type": "object" } }), &["table"])
+}
+
+pub(super) fn schema_set_step_model() -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "agent": { "type": "string" },
+            "tier": { "type": ["string", "null"], "enum": ["basic", "intermediate", "advanced", null] },
+        }),
+        &["projectId", "itemId", "agent"],
+    )
+}
+
+pub(super) fn schema_set_economy_level() -> Value {
+    obj_schema(
+        json!({ "level": { "type": "string", "enum": ["normal", "economic"] } }),
+        &["level"],
+    )
+}
+
 pub(super) fn schema_project_id() -> Value {
     obj_schema(
         json!({ "projectId": { "type": "integer" } }),

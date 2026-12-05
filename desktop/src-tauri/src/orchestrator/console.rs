@@ -175,6 +175,15 @@ impl<'a> ConsoleSink<'a> {
                 }
             }
         }
+        if let Some(state) = self.app.try_state::<AppState>() {
+            super::economy::on_provider_usage(
+                self.app,
+                &state,
+                &usage,
+                &self.key.agent,
+                self.key.project_id,
+            );
+        }
         let _ = emit(self.app, VokiaEvent::ProviderUsageUpdated { usage });
     }
 

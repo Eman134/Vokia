@@ -23,6 +23,17 @@ pub const SETTING_CONTINUATION_MAX_COUNT: &str = "continuationMaxCount";
 pub const SETTING_LEARNING_MODE: &str = "learning_mode";
 pub const SETTING_LEARNING_TURN_CADENCE: &str = "learning_turn_cadence";
 pub const SETTING_NOTIFICATIONS_ENABLED: &str = "notifications_enabled";
+pub const SETTING_ROUTING_TABLE: &str = "routing_table";
+pub const SETTING_ECONOMY_LEVEL: &str = "economy_level";
+pub const SETTING_ECONOMY_AUTO: &str = "economy_auto";
+pub const SETTING_ECONOMY_ENGAGED_BY_AUTO: &str = "economy_engaged_by_auto";
+pub const ECONOMY_LEVEL_NORMAL: &str = "normal";
+pub const ECONOMY_LEVEL_ECONOMIC: &str = "economic";
+pub const ECONOMY_AUTO_ASK: &str = "ask";
+pub const ECONOMY_AUTO_ON: &str = "on";
+pub const ECONOMY_AUTO_OFF: &str = "off";
+const ECONOMY_LEVEL_VALUES: &[&str] = &[ECONOMY_LEVEL_NORMAL, ECONOMY_LEVEL_ECONOMIC];
+const ECONOMY_AUTO_VALUES: &[&str] = &[ECONOMY_AUTO_ASK, ECONOMY_AUTO_ON, ECONOMY_AUTO_OFF];
 pub const SETTING_MOMENTS_CONFIG: &str = "moments_config";
 pub const SETTING_GUIDED_TOUR_STATE: &str = "guided_tour_state";
 pub const LEARNING_MODE_ASK: &str = "ask";
@@ -104,6 +115,10 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
         SettingRule::OneOf(LEARNING_CADENCE_VALUES),
     ),
     (SETTING_NOTIFICATIONS_ENABLED, SettingRule::OneOf(BOOL_VALUES)),
+    (SETTING_ROUTING_TABLE, SettingRule::Json),
+    (SETTING_ECONOMY_LEVEL, SettingRule::OneOf(ECONOMY_LEVEL_VALUES)),
+    (SETTING_ECONOMY_AUTO, SettingRule::OneOf(ECONOMY_AUTO_VALUES)),
+    (SETTING_ECONOMY_ENGAGED_BY_AUTO, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_MOMENTS_CONFIG, SettingRule::Json),
     (SETTING_GUIDED_TOUR_STATE, SettingRule::Json),
 ];
@@ -118,6 +133,9 @@ const SETTING_DEFAULTS: &[(&str, &str)] = &[
     (SETTING_LEARNING_MODE, LEARNING_MODE_ASK),
     (SETTING_LEARNING_TURN_CADENCE, "20"),
     (SETTING_NOTIFICATIONS_ENABLED, "true"),
+    (SETTING_ECONOMY_LEVEL, ECONOMY_LEVEL_NORMAL),
+    (SETTING_ECONOMY_AUTO, ECONOMY_AUTO_ASK),
+    (SETTING_ECONOMY_ENGAGED_BY_AUTO, "false"),
 ];
 
 impl Db {

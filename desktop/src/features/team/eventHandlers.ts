@@ -3,6 +3,7 @@ import { registerArtifactEvents } from '../artifacts/useArtifacts'
 import { registerBacklogEvents } from '../backlog/useBacklog'
 import { registerConsoleEvents } from '../console/useConsole'
 import { registerDecisionEvents } from '../decisions/useDecisions'
+import { registerStepRouteEvents } from '../routing/useStepRoutes'
 import { registerExecutionModeEvents } from '../permissions/useExecutionMode'
 import { registerLearningSuggestionEvents } from '../memory/useLearningSuggestions'
 import { registerOrchestrationEvents } from '../orchestration/useOrchestration'
@@ -10,6 +11,7 @@ import { registerAgentControlEvents } from '../panel/useAgentControl'
 import { registerActiveLlmEvents } from '../providers/useActiveLlm'
 import { registerProviderEvents } from '../providers/useProviders'
 import { registerTemporaryOverrideEvents } from '../providers/useTemporaryOverrides'
+import { registerEconomyEvents } from '../usage/useEconomy'
 import { registerUsageEvents } from '../usage/useUsage'
 import { registerUsageLimitEvents } from '../usage/useUsageLimit'
 import { registerRosterEvents } from './useRoster'
@@ -24,11 +26,13 @@ export function registerEventHandlers(): void {
   registerBacklogEvents()
   registerConsoleEvents()
   registerDecisionEvents()
+  registerEconomyEvents()
   registerExecutionModeEvents()
   registerLearningSuggestionEvents()
   registerOrchestrationEvents()
   registerProviderEvents()
   registerRosterEvents()
+  registerStepRouteEvents()
   registerTemporaryOverrideEvents()
   registerTurnPlanEvents()
   registerUsageEvents()
