@@ -405,7 +405,7 @@ pub(crate) fn available_leader(
     team: &Team,
     paused: &[Agent],
 ) -> Option<Agent> {
-    let usable = |agent: &Agent| *agent != Agent::ember() && !paused.contains(agent);
+    let usable = |agent: &Agent| !agent.is_outside_map() && !paused.contains(agent);
     let start_destination = snapshot
         .edges
         .iter()

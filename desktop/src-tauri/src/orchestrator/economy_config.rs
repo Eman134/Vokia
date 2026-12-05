@@ -4,7 +4,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::agents::{replica_of, Agent};
-use crate::providers::ModelTier;
+use crate::providers::{effort_rank, ModelTier};
 
 use super::economy::ModelChoice;
 
@@ -13,7 +13,6 @@ const MIN_MEMORY_CONTEXT_CHARS: usize = 400;
 const WORKTREE_PARALLEL_ONLY: &str = "paralelo";
 const WORKTREE_NEVER: &str = "nunca";
 const WORKTREE_OVERRIDES: [&str; 2] = [WORKTREE_PARALLEL_ONLY, WORKTREE_NEVER];
-const EFFORTS_ASCENDING: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
 fn tier_rank(tier: ModelTier) -> u8 {
     match tier {
@@ -25,10 +24,6 @@ fn tier_rank(tier: ModelTier) -> u8 {
 
 pub fn is_effort(effort: &str) -> bool {
     effort_rank(effort).is_some()
-}
-
-fn effort_rank(effort: &str) -> Option<usize> {
-    EFFORTS_ASCENDING.iter().position(|known| *known == effort)
 }
 
 // Exceção por agente: isento ignora o modo; sem isenção, os tetos do agente trocam os globais (vazio = sem teto naquele eixo).

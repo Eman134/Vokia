@@ -204,16 +204,17 @@ pub(super) fn schema_set_temporary_override() -> Value {
     )
 }
 
-pub(super) fn schema_update_ember_llm() -> Value {
+pub(super) fn schema_update_builtin_llm() -> Value {
     obj_schema(
         json!({
+            "agent": { "type": "string", "description": "Agente embutido: ember ou advisor" },
             "cli": { "type": "string" },
             "modelTier": { "type": "string" },
             "model": { "type": "string" },
             "reasoningEffort": { "type": "string", "description": "Esforço de raciocínio (low, medium, high, max)" },
             "fallback": { "type": "array" },
         }),
-        &[],
+        &["agent"],
     )
 }
 

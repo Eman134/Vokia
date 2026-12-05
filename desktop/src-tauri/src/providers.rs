@@ -233,7 +233,8 @@ pub struct ProviderAuthDiagnosticRules {
     pub forbidden_403_hint: Option<String>,
 }
 
-pub const CANONICAL_EFFORT_LEVELS: [&str; 4] = ["low", "medium", "high", "max"];
+// Escala própria do Vokia, igual para todos os provedores; cada provedor declara quais níveis aceita e o resto cai no mais próximo.
+pub const EFFORT_LADDER: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 const EFFORT_MAX_CHARS: usize = 32;
 
 pub fn normalize_reasoning_effort(raw: Option<&str>) -> Option<String> {
@@ -242,9 +243,26 @@ pub fn normalize_reasoning_effort(raw: Option<&str>) -> Option<String> {
         return None;
     }
     match trimmed.as_str() {
-        "xhigh" | "maximum" => Some("max".to_string()),
+        "maximum" => Some("max".to_string()),
         _ => Some(trimmed),
     }
+}
+
+pub fn effort_rank(effort: &str) -> Option<usize> {
+    EFFORT_LADDER.iter().position(|known| *known == effort)
+}
+
+// Nível pedido que o provedor não aceita vira o aceito mais próximo da escala (empate vai para o menor: custo e segurança).
+pub fn nearest_supported_effort(requested: &str, supported: &[String]) -> Option<String> {
+    if supported.iter().any(|level| level == requested) {
+        return Some(requested.to_string());
+    }
+    let wanted = effort_rank(requested)?;
+    supported
+        .iter()
+        .filter_map(|level| effort_rank(level).map(|rank| (rank, level)))
+        .min_by_key(|(rank, _)| (rank.abs_diff(wanted), *rank))
+        .map(|(_, level)| level.clone())
 }
 
 pub fn validate_reasoning_effort(raw: Option<&str>) -> Result<Option<String>, String> {
@@ -283,7 +301,7 @@ impl ReasoningEffortSpec {
             let normalized = normalize_reasoning_effort(Some(suffix));
             if let Some(level) = normalized {
                 let known = self.levels.iter().any(|l| l == &level)
-                    || CANONICAL_EFFORT_LEVELS.contains(&level.as_str())
+                    || effort_rank(&level).is_some()
                     || self.value_map.values().any(|v| v.eq_ignore_ascii_case(suffix));
                 if known && !base.is_empty() {
                     return (base, Some(level));
@@ -422,9 +440,14 @@ impl ProviderConfig {
         }
         let (base, existing) = spec.strip_suffix(model);
         let supported = self.supported_efforts_for_model(model);
-        if !supported.is_empty() && !supported.iter().any(|lvl| lvl == &normalized) {
-            return model.to_string();
-        }
+        let normalized = if supported.is_empty() {
+            normalized
+        } else {
+            match nearest_supported_effort(&normalized, &supported) {
+                Some(level) => level,
+                None => return model.to_string(),
+            }
+        };
         if supported.is_empty() && existing.is_none() && !spec.apply_to_all_models {
             return model.to_string();
         }
@@ -444,9 +467,14 @@ impl ProviderConfig {
             return Vec::new();
         };
         let supported = self.supported_efforts_for_model(model);
-        if !supported.is_empty() && !supported.iter().any(|lvl| lvl == &normalized) {
-            return Vec::new();
-        }
+        let normalized = if supported.is_empty() {
+            normalized
+        } else {
+            match nearest_supported_effort(&normalized, &supported) {
+                Some(level) => level,
+                None => return Vec::new(),
+            }
+        };
         if supported.is_empty() && !spec.apply_to_all_models {
             return Vec::new();
         }
@@ -1490,4 +1518,37 @@ fn extract_model_ids(items: &[serde_json::Value]) -> Vec<String> {
         }
     }
     models
+}
+
+#[cfg(test)]
+mod effort_ladder_tests {
+    use super::*;
+
+    fn levels(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| value.to_string()).collect()
+    }
+
+    #[test]
+    fn supported_level_is_kept() {
+        assert_eq!(nearest_supported_effort("high", &levels(&["low", "high"])).as_deref(), Some("high"));
+    }
+
+    #[test]
+    fn unsupported_level_falls_to_nearest_and_ties_go_lower() {
+        let provider = levels(&["low", "medium", "high"]);
+        assert_eq!(nearest_supported_effort("max", &provider).as_deref(), Some("high"));
+        assert_eq!(nearest_supported_effort("xhigh", &provider).as_deref(), Some("high"));
+        let sparse = levels(&["low", "high"]);
+        assert_eq!(nearest_supported_effort("medium", &sparse).as_deref(), Some("low"));
+    }
+
+    #[test]
+    fn xhigh_is_not_collapsed_into_max() {
+        assert_eq!(normalize_reasoning_effort(Some("xhigh")).as_deref(), Some("xhigh"));
+    }
+
+    #[test]
+    fn unknown_level_is_dropped_instead_of_guessed() {
+        assert_eq!(nearest_supported_effort("turbo", &levels(&["low", "high"])), None);
+    }
 }

@@ -136,7 +136,7 @@ pub(crate) fn run() {
             crate::decision::calibrate_decision_from_graph,
             crate::decision::route_message_decision,
             crate::decision::record_routing_decision,
-            commands::agents::update_ember_llm,
+            commands::agents::update_builtin_llm,
             // roles
             commands::roles::role_list,
             commands::roles::role_create,

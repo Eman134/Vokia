@@ -38,9 +38,9 @@ const FLOW_GRID_MAX_X: f64 = FLOW_CANVAS_SIZE - 32.0 - 84.0;
 
 pub(crate) const DEFAULT_LEADER_AGENT: &str = "axiom";
 
-// Ember orquestra o programa inteiro: não conduz time nem ocupa posição de camada.
+// Ember e Advisor ficam fora do mapa: não conduzem time nem ocupam posição de camada.
 fn is_orchestrator(agent_id: &str) -> bool {
-    agent_id == Agent::ember().as_str()
+    Agent::from_stored(agent_id).is_some_and(|agent| agent.is_outside_map())
 }
 const DEFAULT_ENFORCEMENT: &str = "off";
 const DEFAULT_STEP_MODE: &str = "lotes";

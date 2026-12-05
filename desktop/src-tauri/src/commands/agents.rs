@@ -58,7 +58,8 @@ pub(crate) struct ClearTemporaryOverrideArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct UpdateEmberLlmArgs {
+pub(crate) struct UpdateBuiltinLlmArgs {
+    pub agent: Agent,
     pub cli: Option<String>,
     pub model_tier: Option<ModelTier>,
     pub model: Option<String>,
@@ -285,13 +286,14 @@ pub(crate) async fn clear_all_temporary_overrides_exec(app: &AppHandle) -> Resul
     Ok(())
 }
 
-pub(crate) async fn update_ember_llm_exec(
+pub(crate) async fn update_builtin_llm_exec(
     app: &AppHandle,
-    args: UpdateEmberLlmArgs,
+    args: UpdateBuiltinLlmArgs,
 ) -> Result<AgentProfile, String> {
     let profile = app
         .state::<AgentRegistry>()
-        .update_ember_llm(
+        .update_builtin_llm(
+            &args.agent,
             args.cli,
             args.model_tier,
             args.model,
@@ -302,7 +304,7 @@ pub(crate) async fn update_ember_llm_exec(
         .map_err(|error| error.to_string())?;
     app.state::<AppState>()
         .sessions
-        .retire_agent(&Agent::ember())
+        .retire_agent(&args.agent)
         .await;
     Ok(profile)
 }
@@ -383,17 +385,19 @@ pub async fn clear_all_temporary_overrides(app: AppHandle) -> Result<(), String>
 }
 
 #[tauri::command]
-pub async fn update_ember_llm(
+pub async fn update_builtin_llm(
     app: AppHandle,
+    agent: Agent,
     cli: Option<String>,
     model_tier: Option<ModelTier>,
     model: Option<String>,
     reasoning_effort: Option<String>,
     fallback: Option<Vec<LlmTarget>>,
 ) -> Result<AgentProfile, String> {
-    update_ember_llm_exec(
+    update_builtin_llm_exec(
         &app,
-        UpdateEmberLlmArgs {
+        UpdateBuiltinLlmArgs {
+            agent,
             cli,
             model_tier,
             model,

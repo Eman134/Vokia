@@ -266,7 +266,7 @@ async function setAgentTier(agent: AgentProfile, tier: ModelTier): Promise<void>
   failure.value = null
   try {
     if (agent.builtin) {
-      await roster.updateEmber({
+      await roster.updateBuiltin(agent.id, {
         cli: agent.cli,
         modelTier: tier,
         model: null,
@@ -304,7 +304,7 @@ async function handleModelSelect(payload: ModelSelectionPayload): Promise<void> 
   failure.value = null
   try {
     if (agent.builtin) {
-      await roster.updateEmber({
+      await roster.updateBuiltin(agent.id, {
         cli: payload.cli,
         modelTier: null,
         model: payload.model,

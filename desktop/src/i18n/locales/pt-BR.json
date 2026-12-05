@@ -1642,7 +1642,8 @@
       "low": "Baixo",
       "medium": "Médio",
       "high": "Alto",
-      "max": "Máximo"
+      "max": "Máximo",
+      "xhigh": "Muito alto"
     },
     "status": {
       "checking": "Verificando",
@@ -3635,7 +3636,8 @@
       "rosa": "Rosa",
       "roxo": "Roxo",
       "verdeAgua": "Verde-água",
-      "onix": "Ônix"
+      "onix": "Ônix",
+      "verde": "Verde"
     },
     "shapes": {
       "gota": "Gota",
@@ -3646,7 +3648,8 @@
       "gotaChama": "Gota em chama",
       "gotaCristal": "Gota cristal",
       "gotaEscudo": "Gota escudo",
-      "gotaEstrela": "Gota estrela"
+      "gotaEstrela": "Gota estrela",
+      "gotaOculos": "Gota com óculos"
     },
     "recursos": {
       "agente": "Agentes",

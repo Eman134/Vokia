@@ -540,7 +540,7 @@ pub(crate) fn list_agent_activity_exec(app: &AppHandle) -> Result<Vec<AgentActiv
         .collect();
     let mut groups: BTreeMap<String, Vec<AgentRun>> = BTreeMap::new();
     for instance in instances {
-        if instance.agent == Agent::ember() {
+        if instance.agent.is_outside_map() {
             continue;
         }
         let (base, copy_number) = replica_of(instance.agent.as_str())

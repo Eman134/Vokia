@@ -295,8 +295,8 @@ async function commitEditSave(applyToAgents: boolean): Promise<void> {
         if (agent.cli !== draft.id && !agent.followDefaultLlm) continue
         const nextModel = draft.tiers[tier]?.trim()
         if (!nextModel) continue
-        if (agent.id === 'ember') {
-          await roster.updateEmber({ cli: draft.id, modelTier: tier, model: nextModel })
+        if (agent.builtin) {
+          await roster.updateBuiltin(agent.id, { cli: draft.id, modelTier: tier, model: nextModel })
         } else {
           await roster.update(agent.id, {
             name: agent.name,

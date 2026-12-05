@@ -32,7 +32,7 @@ const LIST_TEMPORARY_OVERRIDES_COMMAND = 'list_temporary_overrides'
 const SET_TEMPORARY_OVERRIDE_COMMAND = 'set_temporary_override'
 const CLEAR_TEMPORARY_OVERRIDE_COMMAND = 'clear_temporary_override'
 const CLEAR_ALL_TEMPORARY_OVERRIDES_COMMAND = 'clear_all_temporary_overrides'
-const UPDATE_EMBER_LLM_COMMAND = 'update_ember_llm'
+const UPDATE_BUILTIN_LLM_COMMAND = 'update_builtin_llm'
 const LIST_INTERRUPTED_RUNS_COMMAND = 'list_interrupted_runs'
 const RESUME_INTERRUPTED_RUN_COMMAND = 'resume_interrupted_run'
 const DISCARD_INTERRUPTED_RUN_COMMAND = 'discard_interrupted_run'
@@ -74,7 +74,7 @@ export interface InterruptedRun {
 
 export type ModelTier = 'basic' | 'intermediate' | 'advanced'
 export type ToolTransport = 'none' | 'mcp-native' | 'vokia-cli'
-export type ReasoningEffort = 'low' | 'medium' | 'high' | 'max'
+export type ReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 export type EffortMode = 'none' | 'flag' | 'model-suffix'
 export type ModelGroupingMode = 'flat' | 'by-prefix-free-first'
 
@@ -355,14 +355,15 @@ export function clearAllTemporaryOverrides(): Promise<void> {
   return invoke<void>(CLEAR_ALL_TEMPORARY_OVERRIDES_COMMAND)
 }
 
-export function updateEmberLlm(params: {
+export function updateBuiltinLlm(agent: Agent, params: {
   cli?: string | null
   modelTier?: ModelTier | null
   model?: string | null
   reasoningEffort?: ReasoningEffort | null
   fallback?: LlmTarget[] | null
 }): Promise<AgentProfile> {
-  return invoke<AgentProfile>(UPDATE_EMBER_LLM_COMMAND, {
+  return invoke<AgentProfile>(UPDATE_BUILTIN_LLM_COMMAND, {
+    agent,
     cli: params.cli ?? null,
     modelTier: params.modelTier ?? null,
     model: params.model ?? null,

@@ -310,7 +310,7 @@ fn registro_recusa_nome_com_espaco_ou_hifen_que_colidiria_com_id_de_replica() {
         let error = registry.create(&draft(name), &providers).unwrap_err();
         assert!(matches!(error, AgentError::InvalidName), "{name}");
     }
-    assert_eq!(registry.team().unwrap().ids().count(), 6);
+    assert_eq!(registry.team().unwrap().ids().count(), 7);
 }
 
 #[test]
@@ -375,7 +375,7 @@ fn migracao_de_agents_json_antigo_sem_axiom_e_vexa_insere_ambos_sem_builtin_e_na
     // 2º carregamento: não deve duplicar axiom nem vexa
     let registry2 = AgentRegistry::load(&dir.0);
     let team2 = registry2.team().expect("time no segundo carregamento");
-    assert_eq!(team2.profiles().len(), 4); // 1 builtin (ember) + 3 persistidos (kairo, axiom, vexa)
+    assert_eq!(team2.profiles().len(), 5); // 2 builtins (ember, advisor) + 3 persistidos (kairo, axiom, vexa)
     assert_eq!(
         team2.profiles().iter().filter(|p| p.id == Agent::axiom()).count(),
         1
@@ -809,7 +809,7 @@ fn read_or_seed_com_roster_migrated_true_nao_reinjeta_axiom_nem_vexa_apos_remoca
     );
     assert!(team.profile(&Agent::from_stored("kairo").unwrap()).is_some());
     assert!(team.profile(&Agent::ember()).is_some());
-    assert_eq!(team.profiles().len(), 2); // 1 builtin (ember) + 1 persistido (kairo)
+    assert_eq!(team.profiles().len(), 3); // 2 builtins (ember, advisor) + 1 persistido (kairo)
 
     // 2. Arquivo legado sem rosterMigrated (ou rosterMigrated: false): DEVE migrar e injetar Axiom e Vexa
     let dir_legacy = TempDir::new();

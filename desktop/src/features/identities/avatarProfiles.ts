@@ -11,6 +11,7 @@ export type AvatarShapeId =
   | 'gota-cristal'
   | 'gota-escudo'
   | 'gota-estrela'
+  | 'gota-oculos'
 
 export const BASE_AVATAR_EXPRESSIONS = ['feliz', 'curioso', 'focado', 'sonolento'] as const
 export type BaseAvatarExpression = (typeof BASE_AVATAR_EXPRESSIONS)[number]
@@ -62,6 +63,7 @@ export const AVATAR_COLORS: AvatarColor[] = [
   { id: 'vermelho', get label() { return t('identities.colors.vermelho') }, base: '#e0524a', shade: '#b0332c', paleta: 'quente' },
   { id: 'rosa', get label() { return t('identities.colors.rosa') }, base: '#e0609a', shade: '#b83d74', paleta: 'quente' },
   { id: 'roxo', get label() { return t('identities.colors.roxo') }, base: '#8b6cf0', shade: '#6345cc', paleta: 'fria' },
+  { id: 'verde', get label() { return t('identities.colors.verde') }, base: '#43b05c', shade: '#2b8a41', paleta: 'fria' },
   { id: 'verde-agua', get label() { return t('identities.colors.verdeAgua') }, base: '#2bb3a8', shade: '#1a857c', paleta: 'fria' },
   { id: 'onix', get label() { return t('identities.colors.onix') }, base: '#2b2f4a', shade: '#1a1d33', paleta: 'neutra' },
 ]
@@ -192,6 +194,18 @@ export const AVATAR_SHAPES: AvatarShape[] = [
     faces: shiftedFaces(5),
   },
   {
+    id: 'gota-oculos',
+    get label() { return t('identities.shapes.gotaOculos') },
+    body: (color) =>
+      dropParts({
+        shadow: `<ellipse cx="32" cy="58" rx="14" ry="2.5" fill="#1c1c21" opacity=".12"></ellipse>`,
+        body: `<path d="M32 5 C 26 16, 12 28, 12 39 a20 19 0 0 0 40 0 C 52 28, 38 16, 32 5 Z" fill="${color.base}"></path><path d="M32 5 C 38 16, 52 28, 52 39 a20 19 0 0 1 -20 19 C 44 52, 47 40, 32 5 Z" fill="${color.shade}" opacity=".45"></path>`,
+        shine: `<ellipse cx="22" cy="28" rx="3" ry="4.4" fill="#fff" opacity=".55" transform="rotate(25 22 28)"></ellipse>`,
+        extra: `<circle cx="25" cy="40" r="6.6" fill="#fff" fill-opacity=".18" stroke="#1c1c21" stroke-width="1.7"></circle><circle cx="39" cy="40" r="6.6" fill="#fff" fill-opacity=".18" stroke="#1c1c21" stroke-width="1.7"></circle><path d="M31.6 40 H32.4" stroke="#1c1c21" stroke-width="1.7" stroke-linecap="round"></path><path d="M18.4 39.4 L13.5 37.6M45.6 39.4 L50.5 37.6" stroke="#1c1c21" stroke-width="1.5" stroke-linecap="round"></path>`,
+      }),
+    faces: STANDARD_FACES,
+  },
+  {
     id: 'gota-cristal',
     get label() { return t('identities.shapes.gotaCristal') },
     body: (color) =>
@@ -252,6 +266,7 @@ export const AVATAR_PROFILES: AvatarProfile[] = [
   { id: 'capsula-rosa', nome: 'Cápsula rosa', forma: 'gota-alongada', cor: 'rosa', expressao: 'feliz' },
   { id: 'escudo-onix', nome: 'Escudo ônix', forma: 'gota-escudo', cor: 'onix', expressao: 'focado' },
   { id: 'estrela-ouro', nome: 'Estrela ouro', forma: 'gota-estrela', cor: 'amarelo', expressao: 'feliz' },
+  { id: 'advisor', nome: 'Advisor', forma: 'gota-oculos', cor: 'verde', expressao: 'atento' },
 ]
 
 const warnedIds = new Set<string>()

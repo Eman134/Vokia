@@ -19,7 +19,7 @@ const REVIEW_MAX_INSTANCES: i64 = 2;
 pub(crate) fn build(team: &Team) -> OrchestrationSeed {
     let placements = team
         .ids()
-        .filter(|agent| *agent != &Agent::ember())
+        .filter(|agent| !agent.is_outside_map())
         .map(|agent| {
             let layer = layer_of(agent);
             PlacementDraft {

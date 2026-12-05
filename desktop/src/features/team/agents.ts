@@ -20,9 +20,9 @@ export function findNamedAgent(text: string): Agent | null {
   return found?.agent ?? null
 }
 
-// O orquestrador não ocupa time nem camada: fica fora de qualquer lista de posicionamento ou de líder.
+// Os embutidos (orquestrador e Advisor) não ocupam time nem camada: ficam fora de qualquer lista de posicionamento ou de líder.
 export function placeableAgents(agents: readonly AgentProfile[]): AgentProfile[] {
-  return agents.filter((agent) => agent.id !== DEFAULT_RECIPIENT)
+  return agents.filter((agent) => !agent.builtin)
 }
 
 export function selectActiveAgents(agents: readonly AgentProfile[], states: Record<Agent, AgentState>): AgentProfile[] {

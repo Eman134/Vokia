@@ -33,6 +33,7 @@ const VALID_NOTIFICATION_MODES: [&str; 3] = ["default", "needs_me", "mute"];
 const VALID_BACKUP_MODES: [&str; 3] = ["ask", "auto", "global"];
 const CLAUDE_CLI: &str = "claude";
 const EMBER: &str = "ember";
+const ADVISOR: &str = "advisor";
 const AXIOM: &str = "axiom";
 const VEXA: &str = "vexa";
 
@@ -91,6 +92,15 @@ impl Agent {
 
     pub fn ember() -> Agent {
         Agent(EMBER.to_string())
+    }
+
+    // Ember orquestra e o Advisor consulta: nenhum dos dois ocupa posição, lidera time nem recebe cards.
+    pub fn is_outside_map(&self) -> bool {
+        self.0 == EMBER || self.0 == ADVISOR
+    }
+
+    pub fn advisor() -> Agent {
+        Agent(ADVISOR.to_string())
     }
 
     pub fn axiom() -> Agent {
@@ -200,7 +210,7 @@ pub fn should_notify_agent(profile: Option<&AgentProfile>, kind: NotificationKin
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct EmberOverride {
+pub struct BuiltinOverride {
     #[serde(default)]
     pub cli: Option<String>,
     #[serde(default)]
@@ -344,10 +354,27 @@ impl Display for AgentError {
     }
 }
 
+const DEFAULT_ADVISOR_INSTRUCTIONS: &str = "Você é o Advisor: um revisor barato e objetivo. Quando consultado, leia o contexto recebido e responda curto, com o veredito (seguir, ajustar ou escalar), no máximo poucos passos e, se a etapa precisar de um modelo mais forte, o nível (basic, intermediate ou advanced) e o esforço (low, medium, high, xhigh ou max) recomendados. Não edite arquivos nem execute comandos; seu parecer é uma recomendação que o agente pondera.";
+
+fn default_instructions(id: &Agent) -> &'static str {
+    if *id == Agent::ember() {
+        DEFAULT_EMBER_INSTRUCTIONS
+    } else if *id == Agent::advisor() {
+        DEFAULT_ADVISOR_INSTRUCTIONS
+    } else {
+        ""
+    }
+}
+
+// Orquestrador precisa delegar por ferramentas; o Advisor só responde texto.
+fn requires_tools(id: &Agent) -> bool {
+    *id == Agent::ember()
+}
+
 const DEFAULT_EMBER_INSTRUCTIONS: &str = "Você é o orquestrador geral. Apenas delegue tarefas entre os outros agentes do time e não execute nada diretamente (não edite arquivos, não rode comandos nem faça implementações por conta própria). Ao delegar para o líder do time, preserve integralmente o escopo do pedido na mensagem da delegação (por exemplo, se o usuário pediu ação de vários ou de todos os agentes, instrua explicitamente o líder a delegar em paralelo para eles e retornar o resultado consolidado).";
 
 fn builtin(id: Agent, name: &str, role: &str, avatar: &str) -> AgentProfile {
-    let is_ember = id == Agent::ember();
+    let extra_instructions = default_instructions(&id).to_string();
     AgentProfile {
         id,
         name: name.to_string(),
@@ -361,11 +388,7 @@ fn builtin(id: Agent, name: &str, role: &str, avatar: &str) -> AgentProfile {
         fallback: Vec::new(),
         command: CLAUDE_CLI.to_string(),
         builtin: true,
-        extra_instructions: if is_ember {
-            DEFAULT_EMBER_INSTRUCTIONS.to_string()
-        } else {
-            String::new()
-        },
+        extra_instructions,
         title: None,
         description: None,
         chat_color: None,
@@ -376,7 +399,12 @@ fn builtin(id: Agent, name: &str, role: &str, avatar: &str) -> AgentProfile {
 }
 
 fn builtins() -> Vec<AgentProfile> {
-    vec![builtin(Agent::ember(), "Ember", "Orquestrador geral", "ember")]
+    let advisor = AgentProfile {
+        model_tier: Some(ModelTier::Basic),
+        follow_default_llm: false,
+        ..builtin(Agent::advisor(), "Advisor", "Revisor e consultor", ADVISOR)
+    };
+    vec![builtin(Agent::ember(), "Ember", "Orquestrador geral", "ember"), advisor]
 }
 
 fn initial_agents() -> Vec<AgentProfile> {
@@ -689,22 +717,22 @@ fn validate_enum_opt(
     Ok(Some(trimmed.to_string()))
 }
 
-fn team_of(stored: &[AgentProfile], ember_override: Option<&EmberOverride>) -> Vec<AgentProfile> {
+type BuiltinOverrides = BTreeMap<String, BuiltinOverride>;
+
+fn team_of(stored: &[AgentProfile], overrides: &BuiltinOverrides) -> Vec<AgentProfile> {
     builtins()
         .into_iter()
         .map(|mut profile| {
-            if profile.id == Agent::ember() {
-                if let Some(override_cfg) = ember_override {
-                    if let Some(cli) = &override_cfg.cli {
-                        profile.cli = cli.clone();
-                    }
-                    if let Some(model) = &override_cfg.model {
-                        profile.model = model.clone();
-                    }
-                    profile.model_tier = override_cfg.model_tier;
-                    profile.reasoning_effort = override_cfg.reasoning_effort.clone();
-                    profile.fallback = override_cfg.fallback.clone();
+            if let Some(override_cfg) = overrides.get(profile.id.as_str()) {
+                if let Some(cli) = &override_cfg.cli {
+                    profile.cli = cli.clone();
                 }
+                if let Some(model) = &override_cfg.model {
+                    profile.model = model.clone();
+                }
+                profile.model_tier = override_cfg.model_tier;
+                profile.reasoning_effort = override_cfg.reasoning_effort.clone();
+                profile.fallback = override_cfg.fallback.clone();
             }
             profile
         })
@@ -717,13 +745,7 @@ fn with_instructions(profile: AgentProfile, instructions: &BTreeMap<String, Stri
         .get(profile.id.as_str())
         .filter(|text| !text.trim().is_empty())
         .cloned()
-        .unwrap_or_else(|| {
-            if profile.id == Agent::ember() {
-                DEFAULT_EMBER_INSTRUCTIONS.to_string()
-            } else {
-                String::new()
-            }
-        });
+        .unwrap_or_else(|| default_instructions(&profile.id).to_string());
     AgentProfile {
         extra_instructions,
         ..profile
@@ -795,8 +817,11 @@ struct AgentsFile {
     instructions: BTreeMap<String, String>,
     #[serde(default)]
     roster_migrated: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    ember_override: Option<EmberOverride>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    builtin_overrides: BuiltinOverrides,
+    // Formato antigo, só do Ember: lido na carga e regravado em `builtin_overrides`.
+    #[serde(default, skip_serializing)]
+    ember_override: Option<BuiltinOverride>,
     #[serde(default, skip_serializing_if = "is_zero")]
     next_id: u64,
 }
@@ -810,7 +835,7 @@ fn is_zero(value: &u64) -> bool {
 struct Stored {
     agents: Vec<AgentProfile>,
     instructions: BTreeMap<String, String>,
-    ember_override: Option<EmberOverride>,
+    builtin_overrides: BuiltinOverrides,
     next_id: u64,
 }
 
@@ -832,7 +857,7 @@ impl AgentRegistry {
     pub fn team(&self) -> Result<Team, AgentError> {
         match &*self.lock() {
             Ok(stored) => Ok(Team(
-                team_of(&stored.agents, stored.ember_override.as_ref())
+                team_of(&stored.agents, &stored.builtin_overrides)
                     .into_iter()
                     .map(|profile| with_instructions(profile, &stored.instructions))
                     .collect(),
@@ -862,7 +887,7 @@ impl AgentRegistry {
             .map_err(|_| AgentError::UnknownCli(draft.cli.clone()))?;
         let mut state = self.lock();
         let stored = stored_mut(&mut state)?;
-        let team = team_of(&stored.agents, stored.ember_override.as_ref());
+        let team = team_of(&stored.agents, &stored.builtin_overrides);
         let (id, next_id) = allocate_agent_id(&team, stored.next_id);
         let profile = validate(draft, &team, &id, Some(&provider))?;
         let mut next = stored.agents.clone();
@@ -871,7 +896,7 @@ impl AgentRegistry {
             &self.file,
             &next,
             &stored.instructions,
-            stored.ember_override.as_ref(),
+            &stored.builtin_overrides,
             next_id,
         )
         .map_err(AgentError::SaveFailed)?;
@@ -901,7 +926,7 @@ impl AgentRegistry {
             .ok_or_else(|| AgentError::UnknownAgent(id.to_string()))?;
         let profile = validate(
             draft,
-            &team_of(&stored.agents, stored.ember_override.as_ref()),
+            &team_of(&stored.agents, &stored.builtin_overrides),
             id,
             Some(&provider),
         )?;
@@ -911,7 +936,7 @@ impl AgentRegistry {
             &self.file,
             &next,
             &stored.instructions,
-            stored.ember_override.as_ref(),
+            &stored.builtin_overrides,
             stored.next_id,
         )
         .map_err(AgentError::SaveFailed)?;
@@ -919,8 +944,9 @@ impl AgentRegistry {
         Ok(with_instructions(profile, &stored.instructions))
     }
 
-    pub fn update_ember_llm(
+    pub fn update_builtin_llm(
         &self,
+        id: &Agent,
         cli: Option<String>,
         model_tier: Option<ModelTier>,
         model: Option<String>,
@@ -928,6 +954,11 @@ impl AgentRegistry {
         fallback: Vec<LlmTarget>,
         providers: &ProviderRegistry,
     ) -> Result<AgentProfile, AgentError> {
+        let builtin_name = builtins()
+            .into_iter()
+            .find(|profile| &profile.id == id)
+            .map(|profile| profile.name)
+            .ok_or_else(|| AgentError::UnknownAgent(id.to_string()))?;
         let cli_id = match cli.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             Some(id) => id.to_string(),
             None => providers
@@ -939,11 +970,10 @@ impl AgentRegistry {
         let provider = providers
             .get(&cli_id)
             .map_err(|_| AgentError::UnknownCli(cli_id.clone()))?;
-        if !provider.has_tools() {
-            return Err(AgentError::SaveFailed(
-                "O agente Ember exige um provedor com suporte a ferramentas (MCP ou Vokia CLI)."
-                    .to_string(),
-            ));
+        if requires_tools(id) && !provider.has_tools() {
+            return Err(AgentError::SaveFailed(format!(
+                "O agente {builtin_name} exige um provedor com suporte a ferramentas (MCP ou Vokia CLI)."
+            )));
         }
         let normalized_effort = validate_reasoning_effort(reasoning_effort.as_deref())
             .map_err(AgentError::InvalidReasoningEffort)?;
@@ -956,7 +986,7 @@ impl AgentRegistry {
         if !(1..=MODEL_MAX_CHARS).contains(&model_chars) || resolved_model.contains(['\n', '\r']) {
             return Err(AgentError::InvalidModel(resolved_model));
         }
-        let override_cfg = EmberOverride {
+        let override_cfg = BuiltinOverride {
             cli: Some(cli_id),
             model: Some(resolved_model),
             model_tier,
@@ -965,20 +995,22 @@ impl AgentRegistry {
         };
         let mut state = self.lock();
         let stored = stored_mut(&mut state)?;
+        let mut overrides = stored.builtin_overrides.clone();
+        overrides.insert(id.to_string(), override_cfg);
         write_file(
             &self.file,
             &stored.agents,
             &stored.instructions,
-            Some(&override_cfg),
+            &overrides,
             stored.next_id,
         )
         .map_err(AgentError::SaveFailed)?;
-        stored.ember_override = Some(override_cfg);
-        let ember = team_of(&stored.agents, stored.ember_override.as_ref())
+        stored.builtin_overrides = overrides;
+        let builtin = team_of(&stored.agents, &stored.builtin_overrides)
             .into_iter()
-            .find(|profile| profile.id == Agent::ember())
-            .ok_or_else(|| AgentError::UnknownAgent(EMBER.to_string()))?;
-        Ok(with_instructions(ember, &stored.instructions))
+            .find(|profile| &profile.id == id)
+            .ok_or_else(|| AgentError::UnknownAgent(id.to_string()))?;
+        Ok(with_instructions(builtin, &stored.instructions))
     }
 
     // Só tira o registro: posições e cards são tratados antes, na mesma operação do banco.
@@ -1001,7 +1033,7 @@ impl AgentRegistry {
             &self.file,
             &agents,
             &instructions,
-            stored.ember_override.as_ref(),
+            &stored.builtin_overrides,
             stored.next_id,
         )
         .map_err(AgentError::SaveFailed)?;
@@ -1018,7 +1050,7 @@ impl AgentRegistry {
         }
         let mut state = self.lock();
         let stored = stored_mut(&mut state)?;
-        let profile = team_of(&stored.agents, stored.ember_override.as_ref())
+        let profile = team_of(&stored.agents, &stored.builtin_overrides)
             .into_iter()
             .find(|profile| &profile.id == id)
             .ok_or_else(|| AgentError::UnknownAgent(id.to_string()))?;
@@ -1032,7 +1064,7 @@ impl AgentRegistry {
             &self.file,
             &stored.agents,
             &instructions,
-            stored.ember_override.as_ref(),
+            &stored.builtin_overrides,
             stored.next_id,
         )
         .map_err(AgentError::SaveFailed)?;
@@ -1066,17 +1098,21 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
         let seeds = initial_agents();
         let instructions = BTreeMap::new();
         fs::create_dir_all(dir).map_err(|error| load_failed(file, error))?;
-        write_file(file, &seeds, &instructions, None, 1).map_err(|detail| load_failed(file, detail))?;
+        write_file(file, &seeds, &instructions, &BuiltinOverrides::new(), 1).map_err(|detail| load_failed(file, detail))?;
         return Ok(Stored {
             agents: seeds,
             instructions,
-            ember_override: None,
+            builtin_overrides: BuiltinOverrides::new(),
             next_id: 1,
         });
     }
     let text = fs::read_to_string(file).map_err(|error| load_failed(file, error))?;
     let parsed: AgentsFile =
         serde_json::from_str(&text).map_err(|error| load_failed(file, error))?;
+    let mut overrides = parsed.builtin_overrides.clone();
+    if let Some(legacy) = parsed.ember_override.clone() {
+        overrides.entry(EMBER.to_string()).or_insert(legacy);
+    }
     if parsed.version != FILE_VERSION {
         return Err(load_failed(
             file,
@@ -1112,7 +1148,7 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
             notification_mode: profile.notification_mode.clone(),
             backup_mode: profile.backup_mode.clone(),
         };
-        let team = team_of(&loaded, parsed.ember_override.as_ref());
+        let team = team_of(&loaded, &overrides);
         // Avatar repetido já gravado não derruba o carregamento: o segundo recebe o próximo livre.
         if team.iter().any(|other| other.avatar == draft.avatar) {
             let free = free_avatar(&team).ok_or_else(|| {
@@ -1143,7 +1179,7 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
             if loaded.iter().any(|profile| profile.id == id) {
                 continue;
             }
-            let team = team_of(&loaded, parsed.ember_override.as_ref());
+            let team = team_of(&loaded, &overrides);
             let avatar = if team.iter().any(|other| other.avatar == default_avatar) {
                 match free_avatar(&team) {
                     Some(free) => free.to_string(),
@@ -1185,7 +1221,7 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
             file,
             &loaded,
             &parsed.instructions,
-            parsed.ember_override.as_ref(),
+            &overrides,
             next_id,
         )
         .map_err(|detail| load_failed(file, detail))?;
@@ -1193,13 +1229,13 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
     Ok(Stored {
         agents: loaded,
         instructions: parsed.instructions,
-        ember_override: parsed.ember_override,
+        builtin_overrides: overrides,
         next_id,
     })
 }
 
 // Catálogo de avatares do app: espelha os ids de identities/avatarProfiles.ts.
-const AVATAR_IDS: [&str; 13] = [
+const AVATAR_IDS: [&str; 14] = [
     "lume",
     "ambar",
     "vesper",
@@ -1213,6 +1249,7 @@ const AVATAR_IDS: [&str; 13] = [
     "onix-negro",
     "selene-ouro",
     "ember",
+    "advisor",
 ];
 
 fn free_avatar(team: &[AgentProfile]) -> Option<&'static str> {
@@ -1248,7 +1285,7 @@ fn write_file(
     file: &Path,
     agents: &[AgentProfile],
     instructions: &BTreeMap<String, String>,
-    ember_override: Option<&EmberOverride>,
+    overrides: &BuiltinOverrides,
     next_id: u64,
 ) -> Result<(), String> {
     let text = serde_json::to_string_pretty(&AgentsFile {
@@ -1256,7 +1293,8 @@ fn write_file(
         agents: agents.to_vec(),
         instructions: instructions.clone(),
         roster_migrated: true,
-        ember_override: ember_override.cloned(),
+        builtin_overrides: overrides.clone(),
+        ember_override: None,
         next_id,
     })
     .map_err(|error| error.to_string())?;

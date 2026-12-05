@@ -40,6 +40,7 @@ export const REASONING_EFFORT_OPTIONS: readonly EffortOption[] = [
   { value: 'low', get label() { return t('providers.effort.low') } },
   { value: 'medium', get label() { return t('providers.effort.medium') } },
   { value: 'high', get label() { return t('providers.effort.high') } },
+  { value: 'xhigh', get label() { return t('providers.effort.xhigh') } },
   { value: 'max', get label() { return t('providers.effort.max') } },
 ]
 
@@ -47,6 +48,7 @@ export const EFFORT_LABELS: Record<ReasoningEffort, string> = {
   get low() { return t('providers.effort.low') },
   get medium() { return t('providers.effort.medium') },
   get high() { return t('providers.effort.high') },
+  get xhigh() { return t('providers.effort.xhigh') },
   get max() { return t('providers.effort.max') },
 }
 
@@ -155,10 +157,10 @@ export interface CatalogModelSection {
 export function normalizeReasoningEffort(raw?: string | null): ReasoningEffort | null {
   if (!raw) return null
   const lower = raw.trim().toLowerCase()
-  if (lower === 'low' || lower === 'medium' || lower === 'high' || lower === 'max') {
+  if (lower === 'low' || lower === 'medium' || lower === 'high' || lower === 'xhigh' || lower === 'max') {
     return lower
   }
-  if (lower === 'xhigh' || lower === 'maximum') {
+  if (lower === 'maximum') {
     return 'max'
   }
   return null

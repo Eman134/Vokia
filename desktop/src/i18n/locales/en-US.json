@@ -1642,7 +1642,8 @@
       "low": "Low",
       "medium": "Medium",
       "high": "High",
-      "max": "Maximum"
+      "max": "Maximum",
+      "xhigh": "Extra high"
     },
     "status": {
       "checking": "Checking",
@@ -3635,7 +3636,8 @@
       "rosa": "Pink",
       "roxo": "Purple",
       "verdeAgua": "Teal",
-      "onix": "Onyx"
+      "onix": "Onyx",
+      "verde": "Green"
     },
     "shapes": {
       "gota": "Drop",
@@ -3646,7 +3648,8 @@
       "gotaChama": "Flame drop",
       "gotaCristal": "Crystal drop",
       "gotaEscudo": "Shield drop",
-      "gotaEstrela": "Star drop"
+      "gotaEstrela": "Star drop",
+      "gotaOculos": "Drop with glasses"
     },
     "recursos": {
       "agente": "Agents",

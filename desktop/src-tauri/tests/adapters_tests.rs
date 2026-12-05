@@ -1074,7 +1074,7 @@ fn llm3_delete_provider_claude_recusado() {
 
 
 // ==========================================
-// 8. LLM-4: resolve_candidates prioridades, filtros Ember MCP, sandbox Liberado, CooldownTracker, expiração, update_ember_llm
+// 8. LLM-4: resolve_candidates prioridades, filtros Ember MCP, sandbox Liberado, CooldownTracker, expiração, update_builtin_llm
 // ==========================================
 
 #[test]
@@ -1475,7 +1475,7 @@ fn llm4_expiracao_automatica_vs_clear_temporary_override() {
 }
 
 #[test]
-fn llm4_update_ember_llm_aceita_mcp_e_recusa_sem_mcp() {
+fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
     let dir = std::env::temp_dir().join(format!(
         "vokia-llm4-ember-test-{}-{}",
         std::process::id(),
@@ -1488,7 +1488,8 @@ fn llm4_update_ember_llm_aceita_mcp_e_recusa_sem_mcp() {
 
     // 1. Provedor com MCP (claude): aceito com sucesso
     let updated = agents
-        .update_ember_llm(
+        .update_builtin_llm(
+            &crate::agents::Agent::ember(),
             Some("claude".to_string()),
             None,
             Some("opus".to_string()),
@@ -1496,7 +1497,7 @@ fn llm4_update_ember_llm_aceita_mcp_e_recusa_sem_mcp() {
             vec![],
             &providers,
         )
-        .expect("update_ember_llm com Claude deve ter sucesso");
+        .expect("update_builtin_llm com Claude deve ter sucesso");
     assert_eq!(updated.model, "opus");
     assert_eq!(updated.reasoning_effort.as_deref(), Some("high"));
 
@@ -1540,7 +1541,8 @@ fn llm4_update_ember_llm_aceita_mcp_e_recusa_sem_mcp() {
     };
     providers.save_provider(no_tools).expect("salvar provedor sem tools");
     let err = agents
-        .update_ember_llm(
+        .update_builtin_llm(
+            &crate::agents::Agent::ember(),
             Some("sem-tools".to_string()),
             None,
             Some("base".to_string()),
@@ -1548,7 +1550,7 @@ fn llm4_update_ember_llm_aceita_mcp_e_recusa_sem_mcp() {
             vec![],
             &providers,
         )
-        .expect_err("update_ember_llm com ToolTransport::None deve falhar");
+        .expect_err("update_builtin_llm com ToolTransport::None deve falhar");
 
     match err {
         crate::agents::AgentError::SaveFailed(msg) => {
@@ -1581,7 +1583,9 @@ fn req085_declarative_effort_mapping_and_suffix_resolution_across_providers() {
         claude.resolve_effort_args("opus", Some("high")),
         vec!["--effort", "high"]
     );
-    assert!(claude.resolve_effort_args("haiku", Some("max")).is_empty());
+    // Nível fora do que o modelo aceita cai no mais próximo da escala do Vokia, em vez de sumir.
+    assert_eq!(claude.resolve_effort_args("haiku", Some("max")), vec!["--effort", "high"]);
+    assert!(claude.resolve_effort_args("haiku", Some("turbo")).is_empty());
 
     // 2. Flag mode com value_map (Codex): max -> xhigh sem hardcoding no adapter
     let codex = providers.get("codex").unwrap();

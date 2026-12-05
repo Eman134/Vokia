@@ -197,7 +197,7 @@ const modelOptions = computed(() => {
 
 const canSave = computed(() => {
   if (submitting.value) return false
-  if (isBuiltin.value) {
+  if (props.agent?.builtin) {
     return effectiveModel.value !== ''
   }
   if (name.value.trim() === '' || role.value === '') return false
@@ -298,8 +298,8 @@ async function submit(): Promise<void> {
     let profile: AgentProfile
     const effectiveEffort =
       supportedEffortsForCurrentModel.value.length > 0 ? reasoningEffort.value : null
-    if (isBuiltin.value) {
-      profile = await roster.updateEmber({
+    if (props.agent?.builtin) {
+      profile = await roster.updateBuiltin(props.agent.id, {
         cli: cli.value,
         modelTier: modelMode.value === 'tier' ? modelTier.value : null,
         model: effectiveModel.value,
