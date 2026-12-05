@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
 import type { Agent, ConsoleEntry, VokiaConsoleLine } from '../team/events'
 import { projectAgentKey } from '../team/projectAgentKey'
@@ -75,3 +76,7 @@ export const useConsole = defineStore('console', () => {
     forgetAll,
   }
 })
+
+export function registerConsoleEvents(): void {
+  onEvent('console-line', (event) => useConsole().apply(event))
+}

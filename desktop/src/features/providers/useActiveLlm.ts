@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import {
   ACTIVE_LLM_SETTING_KEY,
   LLM_FALLBACK_SETTING_KEY,
@@ -175,3 +176,7 @@ export const useActiveLlm = defineStore('activeLlm', () => {
     clearAllOverrides,
   }
 })
+
+export function registerActiveLlmEvents(): void {
+  onEvent('temporary-overrides-changed', (event) => useActiveLlm().syncOverrides(event.overrides))
+}

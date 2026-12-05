@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from './eventRegistry'
 import { useProjects } from '../projects/useProjects'
 import { useTemporaryOverrides } from '../providers/useTemporaryOverrides'
 import { replicaOf } from './agentCopies'
@@ -121,3 +122,7 @@ export const useRoster = defineStore('roster', () => {
     avatarOf,
   }
 })
+
+export function registerRosterEvents(): void {
+  onEvent('agent-named', (event) => useRoster().nameInstance(event.agent, event.name, event.projectId))
+}

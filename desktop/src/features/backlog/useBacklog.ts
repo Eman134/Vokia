@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import { useProjects } from '../projects/useProjects'
 import { useFeed } from '../team/useFeed'
 import { useMoments } from '../balloon/useMoments'
@@ -562,3 +563,7 @@ export const useBacklog = defineStore('backlog', () => {
     setItemEffort,
   }
 })
+
+export function registerBacklogEvents(): void {
+  onEvent('backlog-changed', (event) => void useBacklog().reloadAfterAgentChange(event.projectId))
+}

@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import type { Agent, TemporaryOverride } from '../team/events'
 import {
   clearAllTemporaryOverrides,
@@ -54,3 +55,7 @@ export const useTemporaryOverrides = defineStore('temporary-overrides', () => {
     restoreAll,
   }
 })
+
+export function registerTemporaryOverrideEvents(): void {
+  onEvent('temporary-overrides-changed', (event) => useTemporaryOverrides().apply(event.overrides))
+}

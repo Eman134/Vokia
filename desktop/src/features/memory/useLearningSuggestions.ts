@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { t } from '../../i18n'
 import { VOKIA_EVENT, type VokiaEvent } from '../team/events'
@@ -198,3 +199,8 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
     bindEvents,
   }
 })
+
+export function registerLearningSuggestionEvents(): void {
+  // Quem trata é bindEvents, só enquanto a página de memória está aberta; registrado para não virar aviso de evento sem handler.
+  onEvent('learning-suggestions-changed', () => {})
+}

@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
 import type { VokiaExecutionModeChanged } from '../team/events'
 import { fetchExecutionMode, saveExecutionMode } from './executionModeApi'
@@ -59,3 +60,7 @@ export const useExecutionMode = defineStore('execution-mode', () => {
 
   return { modeByProject, warningAcknowledged, error, modeOf, load, set, acknowledgeWarning, apply }
 })
+
+export function registerExecutionModeEvents(): void {
+  onEvent('execution-mode-changed', (event) => useExecutionMode().apply(event))
+}

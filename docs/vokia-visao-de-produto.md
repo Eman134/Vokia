@@ -107,6 +107,7 @@ Workspace
 - **Tauri 2** (Rust no backend, comandos e eventos), **Vue 3** com `<script setup>`, TypeScript estrito, Vite, Pinia e **Tailwind 4**.
 - `src-tauri/src/main.rs` só declara módulos; o builder fica em `app/mod.rs` e o setup em `app/bootstrap.rs`.
 - Frontend organizado por domínio em `desktop/src/features/*` (agents, artifacts, backlog, team, orchestration, memory, usage, providers…), com componentes base em `desktop/src/ui/` e tokens em `src/styles/tokens.css`.
+- **Eventos do backend no front:** um único listener chama `dispatchVokiaEvent` (`features/team/eventRegistry.ts`) e cada store registra os tipos que trata com `onEvent(type, handler)` em um `registerXEvents()`, ligado em `features/team/eventHandlers.ts`. Tipo sem handler vira aviso no console de desenvolvimento; um store novo se registra sem alterar `useFeed.ts`.
 - **i18n completo** (pt-BR e en-US, com paridade de chaves) no frontend e nas mensagens do backend. O idioma se escolhe em Configurações.
 
 ### 6.2 Provedores e execução dos agentes

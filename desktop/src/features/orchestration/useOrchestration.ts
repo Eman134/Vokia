@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import { useFeed } from '../team/useFeed'
 import type { Agent, VokiaBatchProgress } from '../team/events'
 import { syncFlowDrafts } from './flowSync'
@@ -116,3 +117,9 @@ export const useOrchestration = defineStore('orchestration', () => {
     deleteTeam,
   }
 })
+
+export function registerOrchestrationEvents(): void {
+  onEvent('orchestration-changed', () => void useOrchestration().reload())
+  onEvent('batch-progress', (event) => useOrchestration().applyBatchProgress(event))
+  onEvent('task-stage', (event) => useOrchestration().applyTaskStage(event.stage))
+}

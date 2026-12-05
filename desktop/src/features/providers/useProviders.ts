@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import { useRoster } from '../team/useRoster'
 import {
   autoConfigureProvider,
@@ -265,3 +266,8 @@ export const useProviders = defineStore('providers', () => {
     deleteEnv,
   }
 })
+
+export function registerProviderEvents(): void {
+  onEvent('provider-disabled', () => void useProviders().load())
+  onEvent('providers-changed', () => void useProviders().load())
+}

@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
 import type { BalloonItem } from '../balloon/balloonTypes'
 import { useBalloons } from '../balloon/useBalloons'
@@ -272,3 +273,14 @@ export const useUsageLimit = defineStore('usageLimit', () => {
     resume,
   }
 })
+
+export function registerUsageLimitEvents(): void {
+  onEvent('usage-limit', (event) => useUsageLimit().apply(event))
+  onEvent('model-unavailable', (event) => useUsageLimit().suggestModelUnavailable(event))
+  onEvent('provider-disabled', (event) => useUsageLimit().notifyProviderDisabled(event))
+  onEvent('message', (event) => {
+    if (event.isError && event.from !== 'user' && event.text === 'Limite esgotado') {
+      useUsageLimit().suggestFromLimitMessage(event.from)
+    }
+  })
+}

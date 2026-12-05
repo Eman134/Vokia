@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import type { Agent } from '../team/events'
 import { useFeed } from '../team/useFeed'
 import { fetchAgentActivity, type AgentActivity, type AgentRun } from './agentActivity'
@@ -26,3 +27,7 @@ export const useAgentActivity = defineStore('agentActivity', () => {
 
   return { load, runsOf }
 })
+
+export function registerAgentActivityEvents(): void {
+  onEvent('backlog-changed', () => void useAgentActivity().load())
+}

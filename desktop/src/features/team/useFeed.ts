@@ -1,13 +1,12 @@
-import { useExecutionMode } from '../permissions/useExecutionMode'
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { t } from '../../i18n'
+import { onEvent } from './eventRegistry'
 import {
   type Agent,
   type AgentState,
   type TurnActivity,
   type VokiaAgentState,
-  type VokiaEvent,
   type VokiaGoalState,
   type VokiaPermission,
   type VokiaRequestSettled,
@@ -20,24 +19,16 @@ import { buildTimeline, screenEntries, type ConversationScreen, type FeedEntry, 
 import { useChannels } from '../channels/useChannels'
 import { GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import { answerPermission, type AgentProfile } from './teamApi'
-import { useDecisions } from '../decisions/useDecisions'
 import { useAgentControl } from '../panel/useAgentControl'
 import { clearConversation, fetchDbProblem, loadHistory, type ClearConversationScope } from '../projects/projectsApi'
 import { useProjects } from '../projects/useProjects'
-import { useProviders } from '../providers/useProviders'
 import { pauseNotice } from '../panel/nowCopy'
 import { useRoster } from './useRoster'
 import { projectAgentKey } from './projectAgentKey'
 import { goalNotice } from './goalCopy'
 import { useConsole } from '../console/useConsole'
 import { useBacklog } from '../backlog/useBacklog'
-import { useArtifacts } from '../artifacts/useArtifacts'
 import { useRequests } from './useRequests'
-import { useOrchestration } from '../orchestration/useOrchestration'
-import { useAgentActivity } from '../teammap/useAgentActivity'
-import { useUsageLimit } from '../usage/useUsageLimit'
-import { useTemporaryOverrides } from '../providers/useTemporaryOverrides'
-import { useActiveLlm } from '../providers/useActiveLlm'
 import { useTurnPlans } from './useTurnPlans'
 
 const GENERAL_SCREEN: ConversationScreen = { kind: 'channel', channel: GENERAL_CHANNEL_NAME }
@@ -285,148 +276,76 @@ export const useFeed = defineStore('feed', () => {
     return projectId === null || projectId === undefined || projectId === (projects.selected?.id ?? null)
   }
 
-  function apply(event: VokiaEvent): void {
-    switch (event.type) {
-      case 'message':
-        if (isSelectedProject(event.projectId)) {
-          feed.value.push(event)
-        }
-        if (event.isError && event.from !== 'user' && event.text === 'Limite esgotado') {
-          useUsageLimit().suggestFromLimitMessage(event.from)
-        }
-        break
-      case 'error':
+  const unregisterEvents = [
+    onEvent('message', (event) => {
+      if (isSelectedProject(event.projectId)) {
         feed.value.push(event)
-        break
-      case 'agent-activity': {
-        const key = projectAgentKey(event.projectId, event.agent)
-        liveActivity.value[key] = event.activity
-        if (event.itemId !== undefined) {
-          liveActivityItem.value[key] = event.itemId
-        } else {
-          delete liveActivityItem.value[key]
-        }
-        break
       }
-      case 'turn-plan-updated':
-        useTurnPlans().apply(event)
-        break
-      case 'turn-continuation':
-        if (event.projectId === projects.selected?.id) {
-          feed.value.push(event)
-        }
-        break
-      case 'agent-state':
-        recordState(event)
-        recordActivity(event)
-        break
-      case 'agent-children': {
-        const resolvedProjectId = event.projectId ?? lastProject.value[event.agent] ?? null
-        if (resolvedProjectId !== null) {
-          const key = projectAgentKey(resolvedProjectId, event.agent)
-          if (event.children.length > 0) {
-            liveChildren.value[key] = event.children
-          } else {
-            delete liveChildren.value[key]
-          }
-        }
-        break
+    }),
+    onEvent('error', (event) => feed.value.push(event)),
+    onEvent('agent-activity', (event) => {
+      const key = projectAgentKey(event.projectId, event.agent)
+      liveActivity.value[key] = event.activity
+      if (event.itemId !== undefined) {
+        liveActivityItem.value[key] = event.itemId
+      } else {
+        delete liveActivityItem.value[key]
       }
-      case 'permission':
-        permissions.value.push(event)
-        break
-      case 'permission-closed': {
-        const closed = permissions.value.find((permission) => permission.id === event.id)
-        if (closed && isSelectedProject(event.projectId)) {
-          feed.value.push({
-            type: 'permission-result',
-            agent: closed.agent,
-            detail: closed.detail,
-            outcome: event.outcome,
-            time: Date.now(),
-          })
-        }
-        permissions.value = permissions.value.filter((permission) => permission.id !== event.id)
-        break
+    }),
+    onEvent('turn-continuation', (event) => {
+      if (event.projectId === projects.selected?.id) {
+        feed.value.push(event)
       }
-      case 'permission-by-rule':
-        if (isSelectedProject(event.projectId)) {
-          feed.value.push({
-            type: 'permission-result',
-            agent: event.agent,
-            detail: event.detail,
-            outcome: event.mode ?? 'project-rule',
-            time: Date.now(),
-          })
-        }
-        break
-      case 'execution-mode-changed':
-        useExecutionMode().apply(event)
-        break
-      case 'decision':
-        useDecisions().apply(event)
-        break
-      case 'request-settled':
-        requestSettledHandler?.(event)
-        break
-      case 'console-line':
-        useConsole().apply(event)
-        break
-      case 'goal-state':
-        showGoalState(event)
-        break
-      case 'task-result':
-        showTaskResult(event)
-        break
-      case 'backlog-changed':
-        void useBacklog().reloadAfterAgentChange(event.projectId)
-        void useAgentActivity().load()
-        break
-      case 'artifacts-changed':
-        void useArtifacts().reloadIfCurrent(event.projectId)
-        break
-      case 'agent-named':
-        roster.nameInstance(event.agent, event.name, event.projectId)
-        break
-      case 'orchestration-changed':
-        void useOrchestration().reload()
-        break
-      case 'batch-progress':
-        useOrchestration().applyBatchProgress(event)
-        break
-      case 'task-stage':
-        useOrchestration().applyTaskStage(event.stage)
-        break
-      case 'plan-usage':
-      case 'provider-usage-updated':
-        break
-      case 'usage-limit':
-        useUsageLimit().apply(event)
-        break
-      case 'usage-limit-failed':
-        if (event.projectId === projects.selected?.id) {
-          feed.value.push({ ...event, time: Date.now() })
-        }
-        break
-      case 'agent-pauses-changed':
-        control.applyPauses(event.pauses)
-        break
-      case 'model-unavailable':
-        useUsageLimit().suggestModelUnavailable(event)
-        break
-      case 'provider-disabled':
-        useUsageLimit().notifyProviderDisabled(event)
-        void useProviders().load()
-        break
-      case 'providers-changed':
-        void useProviders().load()
-        break
-      case 'temporary-overrides-changed':
-        useTemporaryOverrides().apply(event.overrides)
-        useActiveLlm().syncOverrides(event.overrides)
-        break
-    }
-  }
+    }),
+    onEvent('agent-state', (event) => {
+      recordState(event)
+      recordActivity(event)
+    }),
+    onEvent('agent-children', (event) => {
+      const resolvedProjectId = event.projectId ?? lastProject.value[event.agent] ?? null
+      if (resolvedProjectId === null) return
+      const key = projectAgentKey(resolvedProjectId, event.agent)
+      if (event.children.length > 0) {
+        liveChildren.value[key] = event.children
+      } else {
+        delete liveChildren.value[key]
+      }
+    }),
+    onEvent('permission', (event) => permissions.value.push(event)),
+    onEvent('permission-closed', (event) => {
+      const closed = permissions.value.find((permission) => permission.id === event.id)
+      if (closed && isSelectedProject(event.projectId)) {
+        feed.value.push({
+          type: 'permission-result',
+          agent: closed.agent,
+          detail: closed.detail,
+          outcome: event.outcome,
+          time: Date.now(),
+        })
+      }
+      permissions.value = permissions.value.filter((permission) => permission.id !== event.id)
+    }),
+    onEvent('permission-by-rule', (event) => {
+      if (isSelectedProject(event.projectId)) {
+        feed.value.push({
+          type: 'permission-result',
+          agent: event.agent,
+          detail: event.detail,
+          outcome: event.mode ?? 'project-rule',
+          time: Date.now(),
+        })
+      }
+    }),
+    onEvent('request-settled', (event) => requestSettledHandler?.(event)),
+    onEvent('goal-state', showGoalState),
+    onEvent('task-result', showTaskResult),
+    onEvent('usage-limit-failed', (event) => {
+      if (event.projectId === projects.selected?.id) {
+        feed.value.push({ ...event, time: Date.now() })
+      }
+    }),
+  ]
+  onScopeDispose(() => unregisterEvents.forEach((unregister) => unregister()))
 
   function showTaskResult(event: VokiaTaskResult): void {
     if (event.projectId === projects.selected?.id) {
@@ -594,7 +513,6 @@ export const useFeed = defineStore('feed', () => {
     lastProject,
     pausesLoaded,
     projectsOf,
-    apply,
     restoreHistory,
     restorePauses,
     clearFeed,

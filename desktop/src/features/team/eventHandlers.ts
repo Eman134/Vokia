@@ -1,0 +1,36 @@
+import { registerAgentActivityEvents } from '../teammap/useAgentActivity'
+import { registerArtifactEvents } from '../artifacts/useArtifacts'
+import { registerBacklogEvents } from '../backlog/useBacklog'
+import { registerConsoleEvents } from '../console/useConsole'
+import { registerDecisionEvents } from '../decisions/useDecisions'
+import { registerExecutionModeEvents } from '../permissions/useExecutionMode'
+import { registerLearningSuggestionEvents } from '../memory/useLearningSuggestions'
+import { registerOrchestrationEvents } from '../orchestration/useOrchestration'
+import { registerAgentControlEvents } from '../panel/useAgentControl'
+import { registerActiveLlmEvents } from '../providers/useActiveLlm'
+import { registerProviderEvents } from '../providers/useProviders'
+import { registerTemporaryOverrideEvents } from '../providers/useTemporaryOverrides'
+import { registerUsageEvents } from '../usage/useUsage'
+import { registerUsageLimitEvents } from '../usage/useUsageLimit'
+import { registerRosterEvents } from './useRoster'
+import { registerTurnPlanEvents } from './useTurnPlans'
+
+// Um store novo que trate eventos do backend exporta o seu registrar e entra aqui; useFeed.ts não muda.
+export function registerEventHandlers(): void {
+  registerAgentActivityEvents()
+  registerAgentControlEvents()
+  registerActiveLlmEvents()
+  registerArtifactEvents()
+  registerBacklogEvents()
+  registerConsoleEvents()
+  registerDecisionEvents()
+  registerExecutionModeEvents()
+  registerLearningSuggestionEvents()
+  registerOrchestrationEvents()
+  registerProviderEvents()
+  registerRosterEvents()
+  registerTemporaryOverrideEvents()
+  registerTurnPlanEvents()
+  registerUsageEvents()
+  registerUsageLimitEvents()
+}

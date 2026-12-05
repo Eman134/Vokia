@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
 import { useProviders } from '../providers/useProviders'
 import { useActiveLlm } from '../providers/useActiveLlm'
@@ -323,3 +324,9 @@ export const useUsage = defineStore('usage', () => {
     stop,
   }
 })
+
+export function registerUsageEvents(): void {
+  // O uso chega pelo listener próprio de usageApi; registrados só para não virarem aviso de evento sem handler.
+  onEvent('plan-usage', () => {})
+  onEvent('provider-usage-updated', () => {})
+}

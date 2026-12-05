@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import { useProjects } from '../projects/useProjects'
 import {
   createArtifact,
@@ -263,3 +264,7 @@ export const useArtifacts = defineStore('artifacts', () => {
     clearFeedback,
   }
 })
+
+export function registerArtifactEvents(): void {
+  onEvent('artifacts-changed', (event) => void useArtifacts().reloadIfCurrent(event.projectId))
+}

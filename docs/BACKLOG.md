@@ -65,9 +65,7 @@ Itens da investigação em [roadmap-ideias.md](roadmap-ideias.md), com as decis�
 
 ### Etapa 0 · Correções
 
-| ID | Nome | O que faz | Documento |
-| --- | --- | --- | --- |
-| 108 | Despacho de eventos do front por registro | Tira o `switch` central de `useFeed.apply` e faz cada store registrar os tipos de evento que trata (inversão de dependência). | [108](backlog/108.md) |
+Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produto.md`).
 
 ### Etapa 1 · Custo e eficiência
 

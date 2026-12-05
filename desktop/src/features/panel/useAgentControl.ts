@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import { useProjects } from '../projects/useProjects'
 import type { Agent } from '../team/events'
 import { projectAgentKey } from '../team/projectAgentKey'
@@ -55,3 +56,7 @@ export const useAgentControl = defineStore('agentControl', () => {
     load,
   }
 })
+
+export function registerAgentControlEvents(): void {
+  onEvent('agent-pauses-changed', (event) => useAgentControl().applyPauses(event.pauses))
+}

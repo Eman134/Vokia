@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from './eventRegistry'
 import type { Agent, TurnPlan, VokiaMessage, VokiaTurnPlanUpdated } from './events'
 import { projectAgentKey } from './projectAgentKey'
 import { useProjects } from '../projects/useProjects'
@@ -151,3 +152,7 @@ export const useTurnPlans = defineStore('turn-plans', () => {
     isMessagePlanReplaced,
   }
 })
+
+export function registerTurnPlanEvents(): void {
+  onEvent('turn-plan-updated', (event) => useTurnPlans().apply(event))
+}

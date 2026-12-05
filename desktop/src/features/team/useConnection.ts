@@ -8,6 +8,8 @@ import {
   type UnlistenFn,
 } from './teamApi'
 import { useDecisions } from '../decisions/useDecisions'
+import { dispatchVokiaEvent } from './eventRegistry'
+import { registerEventHandlers } from './eventHandlers'
 import { fetchDbProblem, type DbProblem } from '../projects/projectsApi'
 import { useFeed } from './useFeed'
 import { useRoster } from './useRoster'
@@ -77,7 +79,8 @@ export const useConnection = defineStore('connection', () => {
     try {
       await loadRoster()
       await feed.restoreHistory()
-      unlisten = await listenTeamEvents(feed.apply)
+      registerEventHandlers()
+      unlisten = await listenTeamEvents(dispatchVokiaEvent)
       stopListeningConnection = listenConnectionChanges(
         () => void refreshConnection(),
         () => {

@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
 import { useBalloons } from '../balloon/useBalloons'
 import { useProjects } from '../projects/useProjects'
@@ -188,3 +189,7 @@ export const useDecisions = defineStore('decisions', () => {
 
   return { pending, resolved, answerLog, answerLogTotal, cards, pendingCount, open, apply, answer, dismiss, undo, answerPermission, setOpen, toggle, stop }
 })
+
+export function registerDecisionEvents(): void {
+  onEvent('decision', (event) => useDecisions().apply(event))
+}
