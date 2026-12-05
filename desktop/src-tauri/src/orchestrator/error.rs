@@ -127,6 +127,14 @@ impl fmt::Display for FlowError {
 }
 
 impl FlowError {
+    // O que a tela mostra: resumo na primeira linha e a saída técnica da CLI depois, para ficar recolhida.
+    pub fn user_message(&self) -> String {
+        match self {
+            FlowError::Claude(error) => error.user_message(),
+            other => other.to_string(),
+        }
+    }
+
     pub fn usage_limit(&self) -> Option<UsageLimit> {
         match self {
             FlowError::Claude(error) => error.usage_limit(),

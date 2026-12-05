@@ -18,6 +18,8 @@ export interface BalloonItem {
   origin?: string
   title: string
   text?: string
+  // Saída técnica (stack trace, JSON da CLI): fica recolhida atrás de "Ver detalhe técnico".
+  details?: string
   mascot?: MascotLook
   // Quantas notificações de conversa este balão agrupa; ausente = 1.
   count?: number

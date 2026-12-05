@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { agentName, DEFAULT_RECIPIENT } from './agents'
+import { errorSummary } from './errorSummary'
 import { isBetweenAgents, type FeedEntry } from './timeline'
 import { useRoster } from './useRoster'
 import { useTemporaryOverrides } from '../providers/useTemporaryOverrides'
@@ -109,6 +110,7 @@ const messagePlanStatus = computed(() => {
 })
 
 const userContent = computed(() => extractAttachments(props.entry.type === 'message' ? props.entry.text : ''))
+const errorText = computed(() => errorSummary(props.entry.type === 'message' ? props.entry.text : ''))
 const agentUsage = computed(() =>
   props.entry.type === 'message' && props.entry.from !== 'user' ? props.entry.usage : undefined,
 )
@@ -635,14 +637,20 @@ const graphModalMeta = computed(() => {
       />
       <div
         v-if="entry.from !== 'user' && (entry.isError || entry.text === 'Limite esgotado')"
-        class="flex items-center gap-2 text-danger"
+        class="flex flex-col gap-1"
         data-testid="agent-error-message"
       >
-        <UiIcon class="shrink-0" :path="ERROR_ICON_PATH" :size="ICON_SIZE" />
-        <span class="relative wrap-break-word">
-          {{ entry.text }}
-          <UiHandLine variant="scribble" :class="ERROR_SCRIBBLE_CLASSES" />
-        </span>
+        <div class="flex items-center gap-2 text-danger">
+          <UiIcon class="shrink-0" :path="ERROR_ICON_PATH" :size="ICON_SIZE" />
+          <span class="relative wrap-break-word">
+            {{ errorText.title }}
+            <UiHandLine variant="scribble" :class="ERROR_SCRIBBLE_CLASSES" />
+          </span>
+        </div>
+        <details v-if="errorText.detail !== ''" class="text-tiny text-muted" data-testid="agent-error-details">
+          <summary class="cursor-pointer select-none hover:text-ink">{{ t('team.message.viewTechnicalDetail') }}</summary>
+          <p class="mt-1 max-h-48 overflow-auto whitespace-pre-wrap wrap-break-word font-mono opacity-85">{{ errorText.detail }}</p>
+        </details>
       </div>
       <ul v-else-if="protocolRow" class="flex min-w-0 flex-row items-center gap-1.5 text-caption text-muted">
         <ActivityRow :row="protocolRow" class="min-w-0" />

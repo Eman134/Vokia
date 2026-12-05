@@ -3,6 +3,11 @@ use std::time::Duration;
 
 use super::stream::UsageLimit;
 
+const LIMIT_SUMMARY: &str = "Limite esgotado";
+// Saída técnica maior que isso (stack trace, JSON de stream) não ajuda quem lê; o final costuma trazer a causa.
+const DETAILS_MAX_CHARS: usize = 4000;
+const DETAILS_TRUNCATED_MARK: char = '…';
+
 #[derive(Debug)]
 pub enum ClaudeError {
     Spawn(std::io::Error),
@@ -45,7 +50,11 @@ impl ClaudeError {
     pub fn is_session_loss(&self) -> bool {
         match self {
             ClaudeError::ForCli { inner, .. } => inner.is_session_loss(),
-            ClaudeError::SessionClosed(_) | ClaudeError::Timeout(_) => true,
+            ClaudeError::Timeout(_) => true,
+            // Limite e login não se resolvem reabrindo a sessão: seguem para o fluxo próprio.
+            ClaudeError::SessionClosed(reason) => {
+                !is_limit_message(reason) && classify_auth_or_billing_message(reason).is_none()
+            }
             _ => false,
         }
     }
@@ -62,9 +71,9 @@ impl ClaudeError {
         match self {
             ClaudeError::ForCli { inner, .. } => inner.is_limit(),
             ClaudeError::UsageLimit(_) | ClaudeError::LimitExhausted => true,
-            ClaudeError::Reported(message) | ClaudeError::Exit { message, .. } => {
-                is_limit_message(message)
-            }
+            ClaudeError::Reported(message)
+            | ClaudeError::Exit { message, .. }
+            | ClaudeError::SessionClosed(message) => is_limit_message(message),
             _ => false,
         }
     }
@@ -85,7 +94,9 @@ impl ClaudeError {
             ClaudeError::ProviderAuthOrBilling { provider, reason } => {
                 Some((Some(provider.as_str()), reason.clone()))
             }
-            ClaudeError::Reported(message) | ClaudeError::Exit { message, .. } => {
+            ClaudeError::Reported(message)
+            | ClaudeError::Exit { message, .. }
+            | ClaudeError::SessionClosed(message) => {
                 classify_auth_or_billing_message(message).map(|reason| (None, reason))
             }
             _ => None,
@@ -170,6 +181,29 @@ fn is_limit_message(text: &str) -> bool {
 }
 
 impl ClaudeError {
+    // Texto para o usuário: o resumo na primeira linha e, quando a CLI deixou saída técnica, ela vem depois,
+    // para a tela mostrar recolhida. O `Display` continua sendo o texto completo, usado em logs e no registro.
+    pub fn user_message(&self) -> String {
+        self.user_message_for("claude")
+    }
+
+    fn user_message_for(&self, cli: &str) -> String {
+        match self {
+            ClaudeError::ForCli { cli, inner } => inner.user_message_for(cli),
+            _ if self.is_limit() => LIMIT_SUMMARY.to_string(),
+            ClaudeError::SessionClosed(reason) => {
+                with_details(format!("A sessão da CLI {cli} foi encerrada."), reason)
+            }
+            ClaudeError::Exit { code: Some(code), message } => {
+                with_details(format!("A CLI {cli} saiu com código {code}."), message)
+            }
+            ClaudeError::Exit { code: None, message } => {
+                with_details(format!("A CLI {cli} foi interrompida."), message)
+            }
+            other => Described(other, cli).to_string(),
+        }
+    }
+
     fn fmt_with_cli(&self, cli: &str, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ClaudeError::ForCli { cli, inner } => inner.fmt_with_cli(cli, f),
@@ -212,7 +246,7 @@ impl ClaudeError {
                 write!(f, "A CLI {cli} devolveu um erro: {message}")
             }
             ClaudeError::UsageLimit(_) | ClaudeError::LimitExhausted => {
-                f.write_str("Limite esgotado")
+                f.write_str(LIMIT_SUMMARY)
             }
             ClaudeError::ModelUnavailable {
                 provider,
@@ -232,8 +266,33 @@ impl ClaudeError {
     }
 }
 
+struct Described<'a>(&'a ClaudeError, &'a str);
+
+impl fmt::Display for Described<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt_with_cli(self.1, f)
+    }
+}
+
+fn with_details(summary: String, raw: &str) -> String {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return summary;
+    }
+    let total = raw.chars().count();
+    if total <= DETAILS_MAX_CHARS {
+        return format!("{summary}\n{raw}");
+    }
+    let tail: String = raw.chars().skip(total - (DETAILS_MAX_CHARS - 1)).collect();
+    format!("{summary}\n{DETAILS_TRUNCATED_MARK}{tail}")
+}
+
 impl fmt::Display for ClaudeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.fmt_with_cli("claude", f)
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/claude_error_tests.rs"]
+mod tests;

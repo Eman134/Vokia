@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useBalloons } from './useBalloons'
 import UiButton from '../../ui/UiButton.vue'
 import { INK_FOCUS_CLASSES, STICKY_INK_VARS } from '../../ui/handDrawn'
 import VokiaMascot from '../brand/VokiaMascot.vue'
 
 const store = useBalloons()
+const { t } = useI18n()
 
 const DISMISS_ALL_LABEL = 'Fechar todos'
 // Centralizado sobre a barra; a largura cabe na tela com 16 px de margem de cada lado.
@@ -73,6 +75,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           </div>
         </div>
         <p v-if="item.text" class="text-caption text-muted">{{ item.text }}</p>
+        <details v-if="item.details" class="mt-1 text-tiny text-muted" data-testid="balloon-details">
+          <summary class="cursor-pointer select-none hover:text-ink">{{ t('team.message.viewTechnicalDetail') }}</summary>
+          <p class="mt-1 max-h-40 overflow-auto whitespace-pre-wrap wrap-break-word font-mono">{{ item.details }}</p>
+        </details>
         <p v-if="store.confirmations[item.id] !== undefined" class="mt-2 text-label font-semibold text-ok">
           {{ store.confirmations[item.id] }}
         </p>

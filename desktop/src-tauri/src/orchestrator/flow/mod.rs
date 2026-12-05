@@ -1132,7 +1132,7 @@ async fn run_flow(
         let stopped = match &exchange {
             Ok(TaskOutcome::Finished) => None,
             Ok(_) => Some("a troca terminou sem concluir".to_string()),
-            Err(error) => Some(error.to_string()),
+            Err(error) => Some(error.user_message().lines().next().unwrap_or_default().to_string()),
         };
         let auto_pause = auto_pause_on_limit(app);
         let (this, limit, paused_mid_flow) = match exchange {
@@ -1438,7 +1438,7 @@ async fn answer_once(
                     project_id,
                     Speaker::from(agent.clone()),
                     exchange.scope(),
-                    &error.to_string(),
+                    &error.user_message(),
                 );
             }
             return Err(error);
@@ -1869,7 +1869,7 @@ async fn exchange_turns(
                         channel_id: channel.as_ref().map(|found| found.id),
                         item_id,
                     },
-                    &error.to_string(),
+                    &error.user_message(),
                 );
             }
             return Err(error);
@@ -2124,7 +2124,7 @@ pub fn report_failure(
     project_id: i64,
     error: &FlowError,
 ) -> Result<(), FlowError> {
-    stop_with_error(app, project_id, error.to_string())
+    stop_with_error(app, project_id, error.user_message())
 }
 
 pub(super) fn stop_with_error(

@@ -346,7 +346,7 @@ pub(super) async fn run_turns(
                         project_id,
                         Speaker::from(turn.speaker.clone()),
                         exchange.scope(),
-                        &error.to_string(),
+                        &error.user_message(),
                     );
                 }
                 return Err(error);

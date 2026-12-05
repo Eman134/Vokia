@@ -49,7 +49,7 @@ function buildErrorBalloon(index: number, message: string, fix: BalloonAction | 
     kind: 'error',
     source: 'conversa',
     title,
-    text: detail === '' ? undefined : detail,
+    details: detail === '' ? undefined : detail,
     actions: fix ? [fix, dismiss] : [dismiss],
   }
 }
