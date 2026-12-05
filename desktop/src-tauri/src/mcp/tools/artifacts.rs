@@ -32,8 +32,10 @@ pub(super) fn save_item_plan(app: &AppHandle, binding: &Binding, args: SavePlanA
     {
         let state = app.state::<DbState>();
         let db = state.require().map_err(|error| refusal_or_system(&error))?;
-        if let Err(error) = db.save_item_plan(binding.project_id, &args.item_id, &args.plan) {
-            return Err(refusal_or_system(&error));
+        match db.save_item_plan(binding.project_id, &args.item_id, &args.plan) {
+            Ok(true) => crate::orchestrator::advisor::on_plan_approved(app, binding.project_id, &args.item_id),
+            Ok(false) => {}
+            Err(error) => return Err(refusal_or_system(&error)),
         }
         crate::commands::learning::prepopulate_card_graph_from_plan(
             db,

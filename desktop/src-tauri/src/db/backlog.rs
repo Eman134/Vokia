@@ -1098,6 +1098,19 @@ impl Db {
         Ok(plan.state == LINKED_PLAN && previous.as_deref() != Some(LINKED_PLAN))
     }
 
+    pub fn plan_proposal_text(&self, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {
+        let conn = self.conn()?;
+        ensure_project(&conn, project_id)?;
+        let proposal: Option<Option<String>> = conn
+            .query_row(
+                "SELECT text FROM item_plans WHERE project_id = ?1 AND item_id = ?2",
+                params![project_id, item_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(proposal.flatten().filter(|text| !is_blank(text)))
+    }
+
     // Dependências entre as etapas, lidas do plano gravado: número da etapa e números que ela espera.
     pub fn plan_dependencies(&self, project_id: i64, item_id: &str) -> Result<Vec<(u32, Vec<u32>)>, DbError> {
         let conn = self.conn()?;

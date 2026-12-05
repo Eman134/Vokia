@@ -413,8 +413,12 @@ pub(crate) fn save_item_plan_exec(app: &AppHandle, args: SaveItemPlanArgs) -> Re
     {
         let state = app.state::<DbState>();
         let db = state.require().map_err(|error| error.to_string())?;
-        db.save_item_plan(args.project_id, &args.item_id, &args.plan)
+        let approved = db
+            .save_item_plan(args.project_id, &args.item_id, &args.plan)
             .map_err(|error| error.to_string())?;
+        if approved {
+            orchestrator::advisor::on_plan_approved(app, args.project_id, &args.item_id);
+        }
     }
     notify_backlog_changed(app, args.project_id);
     Ok(())

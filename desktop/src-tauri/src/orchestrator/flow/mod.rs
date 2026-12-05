@@ -36,7 +36,7 @@ use super::emit::{
     reconcile_waiting, report_limits, MessageScope,
 };
 use super::error::{FlowError, RequestOutcome};
-use super::economy;
+use super::{advisor, economy};
 use super::firecrawl_consent;
 use super::project_context::{
     load_project, project_context, project_context_without_tree, project_dir, project_dir_of, project_id_from_choice,
@@ -288,6 +288,11 @@ pub async fn answer_decision(
         let result = answer_validation(app, state, &decision, answer).await;
         reconcile_waiting(app, state, decision.project_id);
         return result;
+    }
+    if advisor::is_advisor_decision(&decision.request) {
+        advisor::apply_answer(app, decision.project_id, &decision.request, answer)?;
+        reconcile_waiting(app, state, decision.project_id);
+        return Ok(());
     }
     if economy::is_economy_decision(&decision.request) {
         economy::apply_answer(app, answer)?;
