@@ -1,4 +1,5 @@
 import { t } from '../../i18n'
+import { useNavigation } from '../../shell/useNavigation'
 import type { BalloonItem } from '../balloon/balloonTypes'
 import type { MascotLook } from '../brand/mascotArt'
 import { useEconomy } from './useEconomy'
@@ -73,7 +74,14 @@ export function buildLimitBalloon(kind: LimitNoticeKind, context: LimitContext):
       }),
       mascot,
       actions: [
-        { id: 'codex', label: t('usage.notice.continueWithCodex'), disabled: true },
+        {
+          id: 'fallback',
+          label: t('usage.notice.configureFallback'),
+          primary: true,
+          run: () => {
+            useNavigation().openSettingsSection(t('settings.sectionNames.fallback'))
+          },
+        },
         { id: 'wait', label: t('usage.notice.wait') },
       ],
     }

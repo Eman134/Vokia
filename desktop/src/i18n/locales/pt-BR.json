@@ -2723,7 +2723,7 @@
       "notNow": "Agora não",
       "pause90Title": "Time pausado pelo limite",
       "pause90Text": "O Claude chegou a {percent}% da janela de 5 h. O time volta sozinho quando a janela renovar ({renews}).",
-      "continueWithCodex": "Continuar com o Codex",
+      "configureFallback": "Configurar fallback",
       "wait": "Esperar",
       "renewedTitle": "Janela renovada, o time voltou",
       "renewedText": "Claude em {fiveHour}% de 5 h e {sevenDay}% da semana."

@@ -1,6 +1,7 @@
 import { ref, watch, type WatchStopHandle } from 'vue'
 import { defineStore } from 'pinia'
 import { useBalloons } from '../balloon/useBalloons'
+import { useActiveLlm } from '../providers/useActiveLlm'
 import { useUsage } from './useUsage'
 import {
   LIMIT_LEVELS,
@@ -15,7 +16,9 @@ export const useLimitNotices = defineStore('limitNotices', () => {
   const usage = useUsage()
   const balloons = useBalloons()
   const lastLevel = ref<LimitLevel>('none')
+  const activeLlm = useActiveLlm()
   let warnBalloonId: string | null = null
+  let pauseNoticeShown = false
   let stopWatch: WatchStopHandle | null = null
 
   function rankOf(level: LimitLevel): number {
@@ -34,7 +37,14 @@ export const useLimitNotices = defineStore('limitNotices', () => {
     }
   }
 
-  function onFiveHourChange(percent: number | null): void {
+  async function hasFallbackChain(): Promise<boolean> {
+    if (!activeLlm.loaded) {
+      await activeLlm.load()
+    }
+    return activeLlm.fallback.enabled && activeLlm.fallback.chain.length > 0
+  }
+
+  async function onFiveHourChange(percent: number | null): Promise<void> {
     const claude = usage.claude
     if (claude === null) {
       return
@@ -49,10 +59,20 @@ export const useLimitNotices = defineStore('limitNotices', () => {
       nowMs: usage.now,
     }
     if (previous === 'pause90' && next !== 'pause90') {
-      show('renewed', context)
+      if (pauseNoticeShown) {
+        pauseNoticeShown = false
+        show('renewed', context)
+      }
       return
     }
     if (rankOf(next) > rankOf(previous) && next !== 'none') {
+      if (next === 'pause90') {
+        // Com fallback configurado o time continua sozinho, então não há pausa a avisar.
+        if (await hasFallbackChain()) {
+          return
+        }
+        pauseNoticeShown = true
+      }
       show(next, context)
     }
   }

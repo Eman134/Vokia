@@ -2723,7 +2723,7 @@
       "notNow": "Not now",
       "pause90Title": "Team paused by limit",
       "pause90Text": "Claude reached {percent}% of the 5h window. The team will resume automatically when the window renews ({renews}).",
-      "continueWithCodex": "Continue with Codex",
+      "configureFallback": "Set up fallback",
       "wait": "Wait",
       "renewedTitle": "Window renewed, team is back",
       "renewedText": "Claude at {fiveHour}% of 5h and {sevenDay}% of weekly."
