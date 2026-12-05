@@ -21,6 +21,7 @@ import { useErrorNotices } from '../balloon/useErrorNotices'
 import PanelShell from '../panel/PanelShell.vue'
 import { BAR_COLLAPSE_TOTAL_MS, BAR_FADE_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
 import ComposerField from './bar/ComposerField.vue'
+import type { FieldSelection } from './bar/composerFocus'
 import PromptEditorModal from './bar/PromptEditorModal.vue'
 import { usePromptDecision } from './usePromptDecision'
 import ExecutionModeSelector from './bar/ExecutionModeSelector.vue'
@@ -69,6 +70,7 @@ const memoryOpen = ref(false)
 const menuOpen = ref(false)
 const modeOpen = ref(false)
 const agentPickerOpen = ref(false)
+const fieldHandoff = ref<FieldSelection | null>(null)
 const promptModalOpen = ref(false)
 const { railPage } = usePageActions((size) => emit('compose', size))
 
@@ -276,6 +278,7 @@ function onPointerLeave(): void {
           v-model:confirmed="confirmed"
           v-model:delivery-mode="deliveryMode"
           v-model:agent-picker-open="agentPickerOpen"
+          v-model:handoff="fieldHandoff"
           :can-ask="canAsk"
           :interacting="interacting"
           :inline-permission="inlinePermission"
@@ -370,6 +373,7 @@ function onPointerLeave(): void {
           v-model:confirmed="confirmed"
           v-model:delivery-mode="deliveryMode"
           v-model:agent-picker-open="agentPickerOpen"
+          v-model:handoff="fieldHandoff"
           :can-ask="canAsk"
           :interacting="interacting"
           :inline-permission="inlinePermission"

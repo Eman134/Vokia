@@ -52,7 +52,6 @@ A ordem segue dependência e risco: primeiro o que corrige o que existe, depois 
 
 | ID | Item |
 |---|---|
-| [106](backlog/106.md) | Foco do composer ao trocar de modo |
 | [108](backlog/108.md) | Despacho de eventos do front por registro (inversão de dependência) |
 
 Conferir no código antes de abrir requisito (podem já estar resolvidos): texto "workspace" no trilho e alinhamento dos ícones recolhido/expandido; título "Etapas" sem etapas; selo "temporário" só na mensagem em que o fallback ocorreu, salvo no banco; estado do agente sem alternar durante uma tarefa; mensagens alinhadas em telas estreitas; texto quebrado da barra ("2 em paralelo · … ☰ · entra na fila dele").

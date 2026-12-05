@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useConnection } from '../useConnection'
 import { useFeed } from '../useFeed'
 import { useFlow } from '../useFlow'
 import { useRequests } from '../useRequests'
 import { agentName } from '../agents'
+import { captureSelection, restoreSelection, type FieldSelection } from './composerFocus'
 import { useRoster } from '../useRoster'
 import { useTeamStatus } from '../useTeamStatus'
 import { placeholderFor, queueSuffix } from '../composerPlaceholder'
@@ -84,6 +85,8 @@ const draft = defineModel<string>('draft', { required: true })
 const confirmed = defineModel<Set<Agent>>('confirmed', { required: true })
 const deliveryMode = defineModel<'auto' | 'now' | 'queue'>('deliveryMode', { default: 'auto' })
 const agentPickerOpen = defineModel<boolean>('agentPickerOpen', { default: false })
+// Passagem de foco entre o input da barra e o textarea do modo super estendido, que são instâncias diferentes deste componente.
+const handoff = defineModel<FieldSelection | null>('handoff', { default: null })
 const selectedMentionRecipient = computed<Agent | null>(() => mentionSpans(draft.value, confirmed.value)[0]?.agent ?? null)
 const queuedCounts = computed<Record<string, number>>(() => {
   const counts: Record<string, number> = {}
@@ -319,6 +322,17 @@ function autoResizeTextarea(): void {
 
 watch([draft, () => props.ultraExpanded], () => {
   void nextTick(autoResizeTextarea)
+})
+
+onBeforeUnmount(() => {
+  if (inputRef.value !== null && isFocused()) handoff.value = captureSelection(inputRef.value)
+})
+
+onMounted(() => {
+  if (handoff.value === null || inputRef.value === null) return
+  restoreSelection(inputRef.value, handoff.value)
+  handoff.value = null
+  syncCaret()
 })
 
 function onTextareaKeydown(event: KeyboardEvent): void {

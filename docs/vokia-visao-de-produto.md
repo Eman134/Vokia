@@ -275,7 +275,8 @@ Fixa no centro inferior de **todas as telas**, inclusive no onboarding e no novo
   - `@` menciona um agente (filtra sem acento e sem caixa; digitar o nome sem `@` também mostra o retrato);
   - `#` cita um card (`#task`);
   - `/` abre comandos: `/triar`, `/iniciar`, `/pausar`, `/lembrar`, `/btw` e envio forçado;
-  - imagens coladas entram na posição do cursor, com miniatura e remoção; rascunhos ficam salvos por conversa.
+  - imagens coladas entram na posição do cursor, com miniatura e remoção; rascunhos ficam salvos por conversa;
+  - a partir de 90 caracteres ou de uma quebra de linha o campo vira um textarea (modo super estendido) e volta ao input ao apagar; o foco, o cursor e a seleção passam de um para o outro, sem clicar de novo.
 - **/btw:** uma pergunta rápida a um agente sem interromper o trabalho, numa janela flutuante.
 - **Fluxos em etapas:** no onboarding e no novo projeto, a barra troca as ações por chips numerados com a etapa atual.
 - **Ações da página** com atalho Alt+n, também acessíveis pela busca global.
