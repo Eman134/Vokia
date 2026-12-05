@@ -481,7 +481,7 @@ async fn start_relay_server(
         }
     }
 
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    crate::tls::install_crypto_provider();
     let state = Arc::new(RelayState {
         port,
         token,

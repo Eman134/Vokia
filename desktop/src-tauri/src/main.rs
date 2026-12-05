@@ -26,6 +26,7 @@ mod shell;
 mod silent_process;
 mod state;
 mod task;
+mod tls;
 mod usage;
 
 fn main() {

@@ -5,7 +5,7 @@ pub mod opencode;
 
 use std::fmt::{self, Display};
 use std::path::PathBuf;
-use std::sync::{Arc, Once};
+use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::DateTime;
@@ -251,10 +251,7 @@ pub(crate) fn resolve_endpoint_url(
 }
 
 pub(crate) fn build_http_client(timeout: Duration) -> Result<reqwest::Client, UsageReadError> {
-    static RUSTLS_INIT: Once = Once::new();
-    RUSTLS_INIT.call_once(|| {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-    });
+    crate::tls::install_crypto_provider();
     reqwest::Client::builder()
         .timeout(timeout)
         .connect_timeout(timeout.min(Duration::from_secs(5)))
