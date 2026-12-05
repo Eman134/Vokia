@@ -65,7 +65,6 @@ Conferir no código antes de abrir requisito (podem já estar resolvidos): texto
 | ID | Item |
 |---|---|
 | [114](backlog/114.md) | Meta-pedidos sobre o próprio Vokia |
-| [115](backlog/115.md) | Advisor |
 | [116](backlog/116.md) | Agentes observadores |
 | [117](backlog/117.md) | Seta de retorno com limite de voltas |
 | [118](backlog/118.md) | Personalidade por tags e instruções em camadas |
