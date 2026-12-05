@@ -1,3 +1,4 @@
+mod external;
 mod protocol;
 mod registry;
 mod server;
@@ -12,6 +13,7 @@ use std::path::Path;
 
 use tauri::AppHandle;
 
+pub use external::{ExternalMcpServer, McpToolClient};
 pub use registry::{random_hex, Binding, RandomnessUnavailable};
 #[cfg(test)]
 pub use registry::Token;

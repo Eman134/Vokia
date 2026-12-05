@@ -1,18 +1,17 @@
 use std::collections::{BTreeMap, HashSet};
-use std::process::Stdio;
 use std::sync::atomic::AtomicU32;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::time::timeout;
 
 use crate::agents::Agent;
 use crate::claude::{self, Access, Reply};
 use crate::commands::providers::{evaluate_provider_status, ProviderConnectionStatus};
 use crate::db::{Db, DbState, SETTING_WEB_SEARCH};
+use crate::mcp::{ExternalMcpServer, McpToolClient, StdioMcpServerConfig};
 use crate::permissions::{PermissionBroker, PermissionGate, PermissionLevel};
 use crate::providers::{ProviderConfig, ProviderProtocol, ProviderRegistry};
 use crate::state::AppState;
@@ -29,6 +28,7 @@ pub const MAX_WEB_SEARCH_SUMMARY_CHARS: usize = 2_400;
 pub const MAX_WEB_SEARCH_SOURCES: usize = 8;
 const AUX_SEARCH_TIMEOUT_SECS: u64 = 45;
 const MCP_CONNECTOR_TIMEOUT_SECS: u64 = 30;
+const DEFAULT_SEARCH_TOOL: &str = "web_search";
 
 pub const NO_SEARCH_BACKEND_ERROR: &str =
     "Nenhum provedor de pesquisa configurado em Configurações › Pesquisa";
@@ -81,6 +81,24 @@ pub struct McpSearchConnectorConfig {
 }
 
 impl McpSearchConnectorConfig {
+    fn server(&self) -> ExternalMcpServer {
+        let name = self.server_name.trim().to_string();
+        match self.url.as_deref().map(str::trim).filter(|url| !url.is_empty()) {
+            Some(url) => ExternalMcpServer::Http {
+                name,
+                url: url.to_string(),
+                bearer_token: None,
+            },
+            None => ExternalMcpServer::Stdio(StdioMcpServerConfig {
+                name,
+                command: self.command.trim().to_string(),
+                args: self.args.clone(),
+                env: self.env.clone(),
+                cwd: None,
+            }),
+        }
+    }
+
     pub fn is_configured(&self) -> bool {
         !self.command.trim().is_empty()
             || self
@@ -408,16 +426,12 @@ async fn run_mcp_connector_search(
         format!("mcp:{}", connector.server_name.trim())
     };
 
-    let raw_text = if let Some(url) = connector
-        .url
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        call_http_mcp_search(url, connector.tool_name.as_deref(), query).await?
-    } else {
-        call_stdio_mcp_search(connector, query).await?
-    };
+    let raw_text = timeout(
+        Duration::from_secs(MCP_CONNECTOR_TIMEOUT_SECS),
+        call_connector(connector, query),
+    )
+    .await
+    .map_err(|_| "Tempo limite excedido ao consultar conector MCP de busca.".to_string())??;
 
     if contains_captcha_marker(&raw_text) {
         return Err(CAPTCHA_BLOCKED_ERROR.to_string());
@@ -426,238 +440,41 @@ async fn run_mcp_connector_search(
     Ok(parse_search_response(query, &raw_text, &backend, step_label))
 }
 
-async fn call_http_mcp_search(
-    url: &str,
+async fn call_connector(connector: &McpSearchConnectorConfig, query: &str) -> Result<String, String> {
+    let mut client = McpToolClient::connect(&connector.server()).await?;
+    let result = call_search_tool(&mut client, connector.tool_name.as_deref(), query).await;
+    client.close().await;
+    result
+}
+
+async fn call_search_tool(
+    client: &mut McpToolClient,
     tool_name: Option<&str>,
     query: &str,
 ) -> Result<String, String> {
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(MCP_CONNECTOR_TIMEOUT_SECS))
-        .build()
-        .map_err(|err| format!("Falha ao inicializar cliente HTTP MCP: {err}"))?;
-
-    let target_tool = tool_name
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or("web_search");
-
-    let payload = json!({
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {
-            "name": target_tool,
-            "arguments": { "query": query }
+    let tool = match tool_name.map(str::trim).filter(|name| !name.is_empty()) {
+        Some(name) => name.to_string(),
+        None => {
+            let names = client.list_tool_names().await?;
+            pick_search_tool_name(&names)
+                .unwrap_or(DEFAULT_SEARCH_TOOL)
+                .to_string()
         }
-    });
-
-    let response = client
-        .post(url)
-        .json(&payload)
-        .send()
-        .await
-        .map_err(|err| format!("Falha ao consultar conector MCP HTTP: {err}"))?;
-
-    if !response.status().is_success() {
-        return Err(format!(
-            "Conector MCP HTTP retornou status {}.",
-            response.status()
-        ));
-    }
-
-    let body: Value = response
-        .json()
-        .await
-        .map_err(|err| format!("Resposta inválida do conector MCP HTTP: {err}"))?;
-    extract_mcp_text_from_rpc(&body)
-}
-
-async fn call_stdio_mcp_search(
-    connector: &McpSearchConnectorConfig,
-    query: &str,
-) -> Result<String, String> {
-    let mut cmd = crate::silent_process::configure_tokio_command(std::path::Path::new(
-        connector.command.trim(),
-    ));
-    cmd.args(&connector.args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    for (k, v) in &connector.env {
-        if !k.trim().is_empty() && !v.trim().is_empty() {
-            cmd.env(k, v);
-        }
-    }
-
-    let mut child = cmd
-        .spawn()
-        .map_err(|err| format!("Falha ao iniciar servidor MCP de busca: {err}"))?;
-    let mut stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| "Stdin indisponível no servidor MCP.".to_string())?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| "Stdout indisponível no servidor MCP.".to_string())?;
-    let mut lines = BufReader::new(stdout).lines();
-
-    let run = async {
-        send_rpc_line(
-            &mut stdin,
-            &json!({
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "initialize",
-                "params": {
-                    "protocolVersion": "2024-11-05",
-                    "capabilities": {},
-                    "clientInfo": { "name": "vokia", "version": env!("CARGO_PKG_VERSION") }
-                }
-            }),
-        )
-        .await?;
-        let _ = read_rpc_response(&mut lines, 1).await?;
-
-        send_rpc_line(
-            &mut stdin,
-            &json!({
-                "jsonrpc": "2.0",
-                "method": "notifications/initialized"
-            }),
-        )
-        .await?;
-
-        let tool_name = match connector
-            .tool_name
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
-            Some(name) => name.to_string(),
-            None => {
-                send_rpc_line(
-                    &mut stdin,
-                    &json!({
-                        "jsonrpc": "2.0",
-                        "id": 2,
-                        "method": "tools/list",
-                        "params": {}
-                    }),
-                )
-                .await?;
-                let list_resp = read_rpc_response(&mut lines, 2).await?;
-                pick_search_tool_name(&list_resp).unwrap_or_else(|| "web_search".to_string())
-            }
-        };
-
-        send_rpc_line(
-            &mut stdin,
-            &json!({
-                "jsonrpc": "2.0",
-                "id": 3,
-                "method": "tools/call",
-                "params": {
-                    "name": tool_name,
-                    "arguments": { "query": query }
-                }
-            }),
-        )
-        .await?;
-        let call_resp = read_rpc_response(&mut lines, 3).await?;
-        extract_mcp_text_from_rpc(&call_resp)
     };
-
-    let result = timeout(Duration::from_secs(MCP_CONNECTOR_TIMEOUT_SECS), run).await;
-    let _ = child.kill().await;
-    match result {
-        Ok(inner) => inner,
-        Err(_) => Err("Tempo limite excedido ao consultar conector MCP de busca.".to_string()),
-    }
+    client.call_tool(&tool, json!({ "query": query })).await
 }
 
-async fn send_rpc_line(stdin: &mut tokio::process::ChildStdin, value: &Value) -> Result<(), String> {
-    let line = format!("{value}\n");
-    stdin
-        .write_all(line.as_bytes())
-        .await
-        .map_err(|err| format!("Falha ao enviar JSON-RPC ao MCP: {err}"))?;
-    stdin
-        .flush()
-        .await
-        .map_err(|err| format!("Falha ao enviar JSON-RPC ao MCP: {err}"))
-}
-
-async fn read_rpc_response(
-    lines: &mut tokio::io::Lines<BufReader<tokio::process::ChildStdout>>,
-    expected_id: u64,
-) -> Result<Value, String> {
-    while let Some(line) = lines
-        .next_line()
-        .await
-        .map_err(|err| format!("Falha ao ler resposta do MCP: {err}"))?
-    {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let Ok(value) = serde_json::from_str::<Value>(trimmed) else {
-            continue;
-        };
-        if value.get("id").and_then(Value::as_u64) == Some(expected_id) {
-            return Ok(value);
-        }
-    }
-    Err("Servidor MCP encerrou sem responder.".to_string())
-}
-
-fn pick_search_tool_name(list_resp: &Value) -> Option<String> {
-    let tools = list_resp
-        .pointer("/result/tools")
-        .and_then(Value::as_array)?;
+fn pick_search_tool_name(names: &[String]) -> Option<&str> {
     let preferred = ["search", "web", "query", "docs", "brave", "exa", "tavily"];
-    for needle in preferred {
-        if let Some(name) = tools.iter().find_map(|tool| {
-            let name = tool.get("name").and_then(Value::as_str)?;
-            name.to_ascii_lowercase().contains(needle).then(|| name.to_string())
-        }) {
-            return Some(name);
-        }
-    }
-    tools
-        .first()
-        .and_then(|tool| tool.get("name"))
-        .and_then(Value::as_str)
-        .map(ToString::to_string)
-}
-
-fn extract_mcp_text_from_rpc(resp: &Value) -> Result<String, String> {
-    if let Some(err) = resp.get("error") {
-        let msg = err
-            .get("message")
-            .and_then(Value::as_str)
-            .unwrap_or("Erro no servidor MCP de busca.");
-        return Err(msg.to_string());
-    }
-    let result = resp.get("result").unwrap_or(resp);
-    if result
-        .get("isError")
-        .and_then(Value::as_bool)
-        .unwrap_or(false)
-    {
-        let msg = extract_content_text(result).unwrap_or_else(|| "Erro no conector MCP.".to_string());
-        return Err(msg);
-    }
-    Ok(extract_content_text(result).unwrap_or_else(|| result.to_string()))
-}
-
-fn extract_content_text(value: &Value) -> Option<String> {
-    let items = value.get("content").and_then(Value::as_array)?;
-    let texts: Vec<&str> = items
+    preferred
         .iter()
-        .filter_map(|item| item.get("text").and_then(Value::as_str))
-        .collect();
-    (!texts.is_empty()).then(|| texts.join("\n"))
+        .find_map(|needle| {
+            names
+                .iter()
+                .find(|name| name.to_ascii_lowercase().contains(needle))
+        })
+        .or_else(|| names.first())
+        .map(String::as_str)
 }
 
 pub fn contains_captcha_marker(text: &str) -> bool {
@@ -787,7 +604,7 @@ fn extract_urls_from_text(text: &str) -> Vec<WebSearchSource> {
     sources
 }
 
-fn truncate_chars(input: &str, max_chars: usize) -> String {
+pub(crate) fn truncate_chars(input: &str, max_chars: usize) -> String {
     if input.chars().count() <= max_chars {
         return input.to_string();
     }
