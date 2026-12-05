@@ -38,6 +38,12 @@ pub struct ModelTiers {
 }
 
 impl ModelTiers {
+    pub fn tier_of(&self, model: &str) -> Option<ModelTier> {
+        [ModelTier::Basic, ModelTier::Intermediate, ModelTier::Advanced]
+            .into_iter()
+            .find(|tier| self.get(*tier) == model.trim())
+    }
+
     pub fn get(&self, tier: ModelTier) -> &str {
         match tier {
             ModelTier::Basic => &self.basic,

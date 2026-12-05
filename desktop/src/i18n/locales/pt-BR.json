@@ -316,7 +316,9 @@
         "routing": "Modelo por tipo de etapa",
         "routingHint": "pesquisa e etapas simples usam o modelo leve (ou um grátis do provedor); etapas grandes e devolvidas sobem de nível",
         "autoCompact": "Compactar contexto automaticamente",
-        "autoCompactHint": "ao passar dessa parte da janela de contexto, a sessão do agente recomeça com um pacote de passagem (plano, etapa atual, decisões, arquivos e mensagens recentes)"
+        "autoCompactHint": "ao passar dessa parte da janela de contexto, a sessão do agente recomeça com um pacote de passagem (plano, etapa atual, decisões, arquivos e mensagens recentes)",
+        "economyConfig": "Ajustes do modo econômico",
+        "economyConfigHint": "o que o modo Econômico limita, sobre o time e o mapa que você montou; só vale enquanto ele estiver ligado"
       },
       "updates": {
         "description": "a Vokia se atualiza pelo GitHub Releases",
@@ -3699,7 +3701,7 @@
       },
       "economic": {
         "label": "Econômico",
-        "description": "Modelos mais leves, menos raciocínio, metade dos agentes em paralelo, pausa curta entre turnos e contexto menor."
+        "description": "Aplica os tetos que você definir em Configurações: modelo, raciocínio, paralelismo, instâncias, worktree, pausa entre turnos e contexto."
       }
     },
     "selectorLabel": "Consumo de cota: {label}",
@@ -3713,7 +3715,37 @@
     "autoOnNoticeTitle": "Modo econômico ligado",
     "autoOnNoticeText": "A cota passou do limite de aviso, então os agentes agora usam modelos mais leves e menos paralelismo. Volta ao normal quando a cota renovar.",
     "autoOffNoticeTitle": "Modo econômico desligado",
-    "autoOffNoticeText": "A cota renovou e o consumo voltou ao nível Normal."
+    "autoOffNoticeText": "A cota renovou e o consumo voltou ao nível Normal.",
+    "config": {
+      "noCap": "Sem teto",
+      "followGlobal": "Seguir o teto geral",
+      "exempt": "Isento do modo econômico",
+      "tierCap": "Nível máximo do modelo",
+      "effortCap": "Esforço máximo",
+      "effort": {
+        "low": "Baixo",
+        "medium": "Médio",
+        "high": "Alto",
+        "xhigh": "Muito alto",
+        "max": "Máximo"
+      },
+      "maxParallel": "Ramos em paralelo (máx.)",
+      "maxInstances": "Instâncias por agente (máx.)",
+      "unlimited": "Do mapa",
+      "turnGap": "Pausa entre turnos",
+      "seconds": "segundos",
+      "memoryChars": "Contexto de memória",
+      "worktree": {
+        "label": "Worktree no modo econômico",
+        "inherit": "Seguir a política do mapa",
+        "paralelo": "Só quando há trabalho em paralelo",
+        "nunca": "Nunca: trabalhar na pasta do projeto"
+      },
+      "agentsHeading": "Exceções por agente (o que já é mais barato que o teto continua como está)",
+      "agentLabel": "Modo econômico para {agent}",
+      "readError": "Não foi possível ler a configuração do modo econômico: {error}",
+      "saveError": "Não foi possível salvar a configuração do modo econômico: {error}"
+    }
   },
   "routing": {
     "heading": "Modelo por agente nesta etapa",

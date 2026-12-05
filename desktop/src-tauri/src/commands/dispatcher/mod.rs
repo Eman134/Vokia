@@ -96,7 +96,9 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("projects", "select_project", "Seleciona o projeto ativo.", "Para trocar o projeto ativo do usuário; use só quando o usuário pedir.", empty_object_schema),
     ui_only("projects", "pick_folder", "Abre o seletor de pasta do sistema."),
     ui_only("permissions", "set_execution_mode", "Define o modo de execução de um projeto: manual, planejamento, auto ou bypass (só a interface)."),
-    exposed("usage", "get_economy_level", "Devolve o modo econômico do app inteiro: { level: \"normal\"|\"economic\", auto: \"ask\"|\"on\"|\"off\", engagedByAuto }. Sem parâmetros.", "Para saber se o app está poupando cota (modelos mais leves, menos esforço, metade do paralelismo e contexto menor) e se isso foi ligado automaticamente.", empty_object_schema),
+    exposed("usage", "get_economy_level", "Devolve o modo econômico do app inteiro: { level: \"normal\"|\"economic\", auto: \"ask\"|\"on\"|\"off\", engagedByAuto }. Sem parâmetros.", "Para saber se o app está poupando cota (tetos de modelo e esforço, paralelismo, instâncias, worktree e contexto, configuráveis em get_economy_config) e se isso foi ligado automaticamente.", empty_object_schema),
+    exposed("usage", "get_economy_config", "Devolve o que o modo Econômico muda: { tierCap, effortCap, agents: { <agentId>: { exempt, tierCap, effortCap } }, maxParallel, maxInstances, turnGapSecs, memoryContextChars, worktreePolicy }. Sem parâmetros.", "Para ver os tetos do modo Econômico antes de alterá-los.", empty_object_schema),
+    exposed("usage", "set_economy_config", "Grava a configuração do modo Econômico. Parâmetro: config (o objeto completo de get_economy_config). tierCap: basic|intermediate|advanced ou null; effortCap: low|medium|high|xhigh|max ou null; agents: exceções por agente (exempt ignora o modo); maxParallel e maxInstances: inteiros >= 1 ou null; turnGapSecs: segundos entre turnos; memoryContextChars: 400 a 2200; worktreePolicy: \"paralelo\", \"nunca\" ou null (mantém a política do mapa). Vale só enquanto o nível for Econômico.", "Para ajustar quanto o modo Econômico poupa, em cima do time e do mapa que a pessoa montou.", schema_set_economy_config),
     exposed("usage", "set_economy_level", "Define o modo econômico do app inteiro. Parâmetro: level (\"normal\" ou \"economic\"). Devolve o mesmo que get_economy_level. A escolha manual não volta sozinha a Normal quando a cota renova.", "Para poupar cota quando o limite de um provedor está perto, ou para voltar ao desempenho normal.", schema_set_economy_level),
     exposed("usage", "get_routing_table", "Devolve a tabela de roteamento de modelo por classe de etapa: { enabled, research, simple, standard, complex }, cada classe com { tier: \"basic\"|\"intermediate\"|\"advanced\"|null, effort: string|null }. Sem parâmetros.", "Para ver que nível de modelo e esforço cada tipo de etapa recebe (pesquisa e etapa simples usam o modelo leve; etapa grande usa o avançado).", empty_object_schema),
     exposed("usage", "set_routing_table", "Substitui a tabela de roteamento de modelo por classe de etapa. Parâmetro: table (mesmo formato de get_routing_table; tier null mantém o modelo configurado no agente). Devolve a tabela salva.", "Para ajustar quanto cada tipo de etapa gasta de cota, ou desligar o roteamento com enabled=false.", schema_set_routing_table),
@@ -428,6 +430,10 @@ async fn run(
             json_result(routing::set_routing_table_exec(app, parse_args(arguments)?))
         }
         "set_step_model" => json_result(routing::set_step_model_exec(app, parse_args(arguments)?)),
+        "get_economy_config" => json_result(Ok::<_, String>(economy::get_economy_config_exec(app))),
+        "set_economy_config" => {
+            json_result(economy::set_economy_config_exec(app, parse_args(arguments)?))
+        }
         "get_economy_level" => json_result(economy::get_economy_level_exec(app)),
         "set_economy_level" => {
             json_result(economy::set_economy_level_exec(app, parse_args(arguments)?))

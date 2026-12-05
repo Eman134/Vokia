@@ -54,6 +54,8 @@ pub(crate) fn run() {
             commands::execution_mode::get_execution_mode,
             commands::economy::get_economy_level,
             commands::economy::set_economy_level,
+            commands::economy::get_economy_config,
+            commands::economy::set_economy_config,
             commands::routing::get_routing_table,
             commands::routing::set_routing_table,
             commands::routing::set_step_model,

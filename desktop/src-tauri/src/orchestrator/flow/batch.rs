@@ -201,7 +201,7 @@ fn join_batch(app: &AppHandle, state: &AppState, batch: Batch) -> Result<(), Flo
         let max_instances = snapshot
             .as_ref()
             .and_then(|snapshot| placement_of(snapshot, &target))
-            .map_or(1, |placement| placement.max_instances);
+            .map_or(1, |placement| state.economy.max_instances_of(placement.max_instances));
         let max_parallel = economy::max_parallel_of(state, snapshot.as_ref());
         let context = RequestContext::new(None, batch.item_id.clone(), batch.channel_id);
         count_branch(state, batch.project_id, batch.item_id.as_deref())?;

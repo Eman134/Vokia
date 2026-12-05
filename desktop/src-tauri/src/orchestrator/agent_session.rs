@@ -30,7 +30,7 @@ use super::adapters::ProviderAdapter;
 use super::console::ConsoleSink;
 use super::emit::{emit, emit_state, report_limits};
 use super::error::FlowError;
-use super::economy::{LayerRole, ModelPolicy};
+use super::economy::ModelPolicy;
 use super::fallback::{
     emit_overrides_changed, handle_provider_auth_or_billing, load_global_active_llm,
     load_global_fallback, mark_cooldown, now_millis_u64, resolve_candidates, resolve_candidates_with, resolve_program_for,
@@ -139,7 +139,7 @@ async fn run_step(
         &global_fallback,
         Some(project.level),
         &ModelPolicy {
-            role: LayerRole::of(*orchestration, agent),
+            agent: Some(agent.clone()),
             route: route.clone(),
         },
     );
@@ -827,7 +827,7 @@ fn build_handoff_prompts(
                 project_id,
                 exchange.item_id,
                 Some(agent.as_str()),
-                exchange.state.economy.level().memory_context_chars(),
+                exchange.state.economy.memory_context_chars(),
             )
         })
         .unwrap_or_default();

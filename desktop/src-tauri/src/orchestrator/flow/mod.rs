@@ -101,7 +101,7 @@ fn pick_team_instance(
     let max_instances = load_orchestration(app)
         .ok()
         .flatten()
-        .and_then(|snapshot| placement_of(&snapshot, recipient).map(|p| p.max_instances))
+        .and_then(|snapshot| placement_of(&snapshot, recipient).map(|p| state.economy.max_instances_of(p.max_instances)))
         .unwrap_or(1);
     if max_instances <= 1 {
         return recipient.clone();
@@ -437,6 +437,13 @@ struct WorktreeWait {
     max: i64,
 }
 
+// O modo Econômico pode trocar a política de worktree do mapa enquanto estiver ativo.
+fn policy_of(app: &AppHandle, snapshot: &OrchestrationSnapshot) -> String {
+    app.state::<AppState>()
+        .economy
+        .worktree_policy(&snapshot.settings.worktree_policy)
+}
+
 fn worktree_wait(
     app: &AppHandle,
     project_id: i64,
@@ -448,7 +455,7 @@ fn worktree_wait(
     let Some(snapshot) = load_orchestration(app)? else {
         return Ok(None);
     };
-    if !should_use(&snapshot.settings.worktree_policy, &snapshot, Some(item_id)) {
+    if !should_use(&policy_of(app, &snapshot), &snapshot, Some(item_id)) {
         return Ok(None);
     }
     let project = load_project(app, project_id)?;
@@ -1279,7 +1286,7 @@ async fn working_dir(
     let (Some(snapshot), Some(item)) = (snapshot, item_id) else {
         return Ok(project_dir.to_path_buf());
     };
-    if !should_use(&snapshot.settings.worktree_policy, snapshot, Some(item)) {
+    if !should_use(&policy_of(app, snapshot), snapshot, Some(item)) {
         return Ok(project_dir.to_path_buf());
     }
     if !worktree::can_branch(project_dir).await {
@@ -1631,7 +1638,7 @@ async fn answer_once(
             )?;
             let max_instances = snapshot
                 .and_then(|snapshot| placement_of(snapshot, &target))
-                .map_or(1, |placement| placement.max_instances);
+                .map_or(1, |placement| exchange.state.economy.max_instances_of(placement.max_instances));
             let mut context = RequestContext::new(
                 exchange.run_id,
                 exchange.item_id.map(str::to_string),
@@ -1739,7 +1746,7 @@ fn drain_waiting(app: &AppHandle, state: &AppState, project_id: i64) {
         let max_instances = snapshot
             .as_ref()
             .and_then(|snapshot| placement_of(snapshot, &waiting.base))
-            .map_or(1, |placement| placement.max_instances);
+            .map_or(1, |placement| state.economy.max_instances_of(placement.max_instances));
         let item_id = waiting.context.item_id.clone();
         let batch_id = waiting.context.batch;
         if let Err(error) = start_dispatch(

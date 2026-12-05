@@ -26,7 +26,7 @@ use super::continuation::{
     load_continuation_config, ContinuationDecision, ContinuationGuard, ContinuationTrigger,
     PlanContinuation, TurnEndInput, TurnFailureKind,
 };
-use super::economy::{LayerRole, ModelPolicy};
+use super::economy::ModelPolicy;
 use super::emit::{
     emit, emit_backlog_changed, emit_feed_note, emit_message, emit_state, now_millis,
     reconcile_waiting, MessageScope,
@@ -739,7 +739,7 @@ pub(super) async fn run_turns(
                     )?;
                     let max_instances = snapshot
                         .and_then(|snapshot| placement_of(snapshot, &helper))
-                        .map_or(1, |placement| placement.max_instances);
+                        .map_or(1, |placement| exchange.state.economy.max_instances_of(placement.max_instances));
                     let mut context = RequestContext::new(
                         exchange.run_id,
                         branch_item.map(str::to_string),
@@ -1505,7 +1505,7 @@ fn dispatch_async_branch(
     let snapshot = exchange.orchestration;
     let max_instances = snapshot
         .and_then(|snapshot| placement_of(snapshot, helper))
-        .map_or(1, |placement| placement.max_instances);
+        .map_or(1, |placement| exchange.state.economy.max_instances_of(placement.max_instances));
     let max_parallel = super::economy::max_parallel_of(exchange.state, snapshot);
     let mut context = RequestContext::new(
         exchange.run_id,
@@ -1992,7 +1992,7 @@ fn speaker_usage_limit_paused(
         &global_fallback,
         Some(exchange.project.level),
         &ModelPolicy {
-            role: LayerRole::of(exchange.orchestration, speaker),
+            agent: Some(speaker.clone()),
             route: None,
         },
     );

@@ -9,7 +9,7 @@ use crate::agents::Agent;
 use crate::db::{
     DbState, ECONOMY_AUTO_OFF, ECONOMY_AUTO_ON, ECONOMY_LEVEL_ECONOMIC, ECONOMY_LEVEL_NORMAL,
     OrchestrationSnapshot, SETTING_ECONOMY_AUTO, SETTING_ECONOMY_ENGAGED_BY_AUTO,
-    SETTING_ECONOMY_LEVEL,
+    SETTING_ECONOMY_CONFIG, SETTING_ECONOMY_LEVEL,
 };
 use crate::events::{DecisionKind, VokiaEvent};
 use crate::i18n::{locale_from_app, tr, Locale};
@@ -19,14 +19,13 @@ use crate::providers::ModelTier;
 use crate::state::AppState;
 use crate::usage::{ProviderPlanUsage, DEFAULT_WARN_THRESHOLD};
 
+use super::economy_config::{EconomyConfig, NORMAL_MEMORY_CONTEXT_CHARS};
 use super::emit::emit;
 use super::error::FlowError;
 use super::routing::StepRoute;
 use super::turns::open_decision;
 
 pub(crate) const ECONOMY_DECISION_REQUEST: &str = "economy-auto-activation";
-const LAYER_KIND_PLANNING: &str = "planejar";
-const LAYER_KIND_REVIEW: &str = "revisar";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -51,43 +50,6 @@ impl EconomyLevel {
             EconomyLevel::Normal
         }
     }
-
-    fn params(self) -> &'static LevelParams {
-        match self {
-            EconomyLevel::Normal => &NORMAL_PARAMS,
-            EconomyLevel::Economic => &ECONOMIC_PARAMS,
-        }
-    }
-
-    pub fn memory_context_chars(self) -> usize {
-        self.params().memory_context_chars
-    }
-
-    pub fn min_turn_gap(self) -> Duration {
-        self.params().min_turn_gap
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum LayerRole {
-    Leadership,
-    #[default]
-    Implementation,
-    Review,
-}
-
-impl LayerRole {
-    fn from_layer_kind(kind: &str) -> Self {
-        match kind {
-            LAYER_KIND_PLANNING => LayerRole::Leadership,
-            LAYER_KIND_REVIEW => LayerRole::Review,
-            _ => LayerRole::Implementation,
-        }
-    }
-
-    pub fn of(snapshot: Option<&OrchestrationSnapshot>, agent: &Agent) -> Self {
-        layer_kind(snapshot, agent).map_or_else(LayerRole::default, Self::from_layer_kind)
-    }
 }
 
 pub(crate) fn layer_kind<'a>(
@@ -103,80 +65,10 @@ pub(crate) fn layer_kind<'a>(
         .map(|layer| layer.kind.as_str())
 }
 
-struct RoleParams {
-    cap: Option<ModelTier>,
-    effort: Option<&'static str>,
-}
-
-// Tabela única do que cada nível muda; `None`/1/0 deixa o comportamento como está.
-struct LevelParams {
-    leadership: RoleParams,
-    implementation: RoleParams,
-    review: RoleParams,
-    parallel_divisor: i64,
-    min_turn_gap: Duration,
-    memory_context_chars: usize,
-}
-
-const NORMAL_PARAMS: LevelParams = LevelParams {
-    leadership: RoleParams { cap: None, effort: None },
-    implementation: RoleParams { cap: None, effort: None },
-    review: RoleParams { cap: None, effort: None },
-    parallel_divisor: 1,
-    min_turn_gap: Duration::ZERO,
-    memory_context_chars: 2200,
-};
-
-const ECONOMIC_PARAMS: LevelParams = LevelParams {
-    leadership: RoleParams { cap: Some(ModelTier::Intermediate), effort: Some("medium") },
-    implementation: RoleParams { cap: Some(ModelTier::Basic), effort: Some("low") },
-    review: RoleParams { cap: Some(ModelTier::Basic), effort: Some("low") },
-    parallel_divisor: 2,
-    min_turn_gap: Duration::from_secs(2),
-    memory_context_chars: 1200,
-};
-
-impl LevelParams {
-    fn role(&self, role: LayerRole) -> &RoleParams {
-        match role {
-            LayerRole::Leadership => &self.leadership,
-            LayerRole::Implementation => &self.implementation,
-            LayerRole::Review => &self.review,
-        }
-    }
-}
-
-fn tier_rank(tier: ModelTier) -> u8 {
-    match tier {
-        ModelTier::Basic => 0,
-        ModelTier::Intermediate => 1,
-        ModelTier::Advanced => 2,
-    }
-}
-
 pub(crate) struct ModelChoice {
     pub tier: Option<ModelTier>,
     pub model: String,
     pub effort: Option<String>,
-}
-
-// Teto de nível por camada: o modelo explícito do agente cede ao nível do provedor, e um nível já mais barato fica.
-pub(crate) fn constrain(level: EconomyLevel, role: LayerRole, choice: ModelChoice) -> ModelChoice {
-    let params = level.params().role(role);
-    let Some(cap) = params.cap else {
-        return choice;
-    };
-    let keeps_tier = choice.model.trim().is_empty()
-        && choice.tier.is_some_and(|tier| tier_rank(tier) <= tier_rank(cap));
-    ModelChoice {
-        tier: if keeps_tier { choice.tier } else { Some(cap) },
-        model: if keeps_tier { choice.model } else { String::new() },
-        effort: params.effort.map(str::to_string).or(choice.effort),
-    }
-}
-
-fn effective_max_parallel(level: EconomyLevel, max_parallel: i64) -> i64 {
-    (max_parallel / level.params().parallel_divisor).max(1)
 }
 
 // Único leitor do teto de ramos paralelos: o modo econômico reduz o valor do mapa sem editá-lo.
@@ -185,19 +77,20 @@ pub(crate) fn max_parallel_of(
     snapshot: Option<&OrchestrationSnapshot>,
 ) -> i64 {
     snapshot.map_or(1, |snapshot| {
-        effective_max_parallel(state.economy.level(), snapshot.settings.max_parallel)
+        state.economy.max_parallel_of(snapshot.settings.max_parallel)
     })
 }
 
 #[derive(Default)]
 pub(crate) struct ModelPolicy {
-    pub role: LayerRole,
+    pub agent: Option<Agent>,
     pub route: Option<StepRoute>,
 }
 
 #[derive(Default)]
 struct Runtime {
     level: EconomyLevel,
+    config: EconomyConfig,
     engaged_by_auto: bool,
     asked_windows: HashSet<String>,
     last_turn_end: HashMap<String, Instant>,
@@ -219,6 +112,52 @@ impl EconomyState {
 
     pub fn engaged_by_auto(&self) -> bool {
         self.runtime().engaged_by_auto
+    }
+
+    pub fn config(&self) -> EconomyConfig {
+        self.runtime().config.clone()
+    }
+
+    pub fn set_config(&self, config: EconomyConfig) {
+        self.runtime().config = config;
+    }
+
+    // Só o nível Econômico aplica a configuração; em Normal nada muda.
+    fn with_active<T>(&self, normal: T, economic: impl FnOnce(&EconomyConfig) -> T) -> T {
+        let runtime = self.runtime();
+        match runtime.level {
+            EconomyLevel::Normal => normal,
+            EconomyLevel::Economic => economic(&runtime.config),
+        }
+    }
+
+    pub fn constrain(&self, agent: Option<&Agent>, explicit_tier: Option<ModelTier>, choice: ModelChoice) -> ModelChoice {
+        let Some(agent) = agent else {
+            return choice;
+        };
+        let level = self.runtime().level;
+        match level {
+            EconomyLevel::Normal => choice,
+            EconomyLevel::Economic => self.runtime().config.constrain(agent, explicit_tier, choice),
+        }
+    }
+
+    pub fn max_parallel_of(&self, configured: i64) -> i64 {
+        self.with_active(configured, |config| config.max_parallel_of(configured))
+    }
+
+    pub fn max_instances_of(&self, configured: i64) -> i64 {
+        self.with_active(configured, |config| config.max_instances_of(configured))
+    }
+
+    pub fn memory_context_chars(&self) -> usize {
+        self.with_active(NORMAL_MEMORY_CONTEXT_CHARS, |config| config.memory_context_chars)
+    }
+
+    pub fn worktree_policy(&self, configured: &str) -> String {
+        self.with_active(configured.to_string(), |config| {
+            config.worktree_policy.clone().unwrap_or_else(|| configured.to_string())
+        })
     }
 
     pub fn restore(&self, level: EconomyLevel, engaged_by_auto: bool) {
@@ -249,7 +188,10 @@ impl EconomyState {
     // Quanto falta para o agente poder abrir o próximo turno; o chamador dorme fora de qualquer trava.
     pub fn pace_wait(&self, agent: &Agent) -> Duration {
         let runtime = self.runtime();
-        let gap = runtime.level.min_turn_gap();
+        let gap = match runtime.level {
+            EconomyLevel::Normal => Duration::ZERO,
+            EconomyLevel::Economic => runtime.config.turn_gap(),
+        };
         runtime
             .last_turn_end
             .get(agent.as_str())
@@ -283,6 +225,27 @@ pub(crate) fn load_state(app: &AppHandle) {
         .get(SETTING_ECONOMY_ENGAGED_BY_AUTO)
         .is_some_and(|value| value == "true");
     state.economy.restore(level, engaged);
+    state.economy.set_config(config_from(&settings));
+}
+
+fn config_from(settings: &HashMap<String, String>) -> EconomyConfig {
+    settings
+        .get(SETTING_ECONOMY_CONFIG)
+        .and_then(|raw| serde_json::from_str::<EconomyConfig>(raw).ok())
+        .filter(|config| config.validate().is_ok())
+        .unwrap_or_default()
+}
+
+pub(crate) fn save_config(app: &AppHandle, config: EconomyConfig) -> Result<EconomyConfig, String> {
+    config.validate()?;
+    let raw = serde_json::to_string(&config).map_err(|error| error.to_string())?;
+    let db = app.state::<DbState>();
+    db.require()
+        .map_err(|error| error.to_string())?
+        .save_setting(SETTING_ECONOMY_CONFIG, &raw)
+        .map_err(|error| error.to_string())?;
+    app.state::<AppState>().economy.set_config(config.clone());
+    Ok(config)
 }
 
 pub(crate) fn status(app: &AppHandle) -> Result<EconomyStatus, String> {
@@ -449,8 +412,8 @@ fn ask_activation(
             .to_string(),
             detail: tr(
                 locale,
-                "A cota de um provedor passou do limite de aviso. No modo Econômico os agentes usam modelos mais leves, menos raciocínio, metade do paralelismo e contexto menor. Ele vale para o app inteiro e volta a Normal quando a cota renova. Você também pode mudar isso em Configurações › Uso e limites.",
-                "A provider quota went past the warning limit. In Economy mode agents use lighter models, less reasoning, half the parallelism and a smaller context. It applies to the whole app and goes back to Normal when the quota renews. You can also change this in Settings › Usage and limits.",
+                "A cota de um provedor passou do limite de aviso. No modo Econômico os agentes passam a respeitar os tetos que você definir (modelo, raciocínio, paralelismo, instâncias, worktree e contexto). Ele vale para o app inteiro e volta a Normal quando a cota renova. Você também pode mudar isso em Configurações › Uso e limites.",
+                "A provider quota went past the warning limit. In Economy mode agents follow the limits you set (model, reasoning, parallelism, instances, worktree and context). It applies to the whole app and goes back to Normal when the quota renews. You can also change this in Settings › Usage and limits.",
             )
             .to_string(),
             options: answer_options(locale),

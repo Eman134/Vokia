@@ -46,6 +46,10 @@ pub(super) fn schema_set_economy_level() -> Value {
     )
 }
 
+pub(super) fn schema_set_economy_config() -> Value {
+    obj_schema(json!({ "config": { "type": "object" } }), &["config"])
+}
+
 pub(super) fn schema_project_id() -> Value {
     obj_schema(
         json!({ "projectId": { "type": "integer" } }),

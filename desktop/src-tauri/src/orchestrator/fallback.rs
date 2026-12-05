@@ -18,7 +18,7 @@ use crate::state::AppState;
 
 use super::adapters::ProviderAdapter;
 use super::console::ConsoleSink;
-use super::economy::{constrain, ModelChoice, ModelPolicy};
+use super::economy::{ModelChoice, ModelPolicy};
 use super::routing::StepRoute;
 use super::emit::emit;
 use super::error::FlowError;
@@ -297,7 +297,6 @@ pub fn resolve_candidates_with(
     let mut seen: HashSet<(String, String)> = HashSet::new();
     let mut result = Vec::new();
 
-    let level = state.economy.level();
     if policy.route.as_ref().is_some_and(StepRoute::prefers_free_model) {
         let free_targets: Vec<_> = raw_targets
             .iter()
@@ -343,7 +342,8 @@ pub fn resolve_candidates_with(
             if user_chosen {
                 routed
             } else {
-                constrain(level, policy.role, routed)
+                let explicit_tier = provider.tiers.tier_of(&routed.model);
+                state.economy.constrain(policy.agent.as_ref(), explicit_tier, routed)
             }
         };
         let base_model = resolve_model_for_provider(&provider, tier, &model_raw);

@@ -316,7 +316,9 @@
         "routing": "Model per step type",
         "routingHint": "research and simple steps use the light model (or a free one from the provider); large and returned steps move up a level",
         "autoCompact": "Compact context automatically",
-        "autoCompactHint": "past this share of the context window the agent's session restarts with a handoff packet (plan, current step, decisions, files and recent messages)"
+        "autoCompactHint": "past this share of the context window the agent's session restarts with a handoff packet (plan, current step, decisions, files and recent messages)",
+        "economyConfig": "Economy mode settings",
+        "economyConfigHint": "what Economy mode limits, on top of the team and map you built; applies only while it is on"
       },
       "updates": {
         "description": "Vokia updates via GitHub Releases",
@@ -3699,7 +3701,7 @@
       },
       "economic": {
         "label": "Economy",
-        "description": "Lighter models, less reasoning, half the parallel agents, a short pause between turns and a smaller context."
+        "description": "Applies the limits you set in Settings: model, reasoning, parallelism, instances, worktree, pause between turns and context."
       }
     },
     "selectorLabel": "Quota usage: {label}",
@@ -3713,7 +3715,37 @@
     "autoOnNoticeTitle": "Economy mode on",
     "autoOnNoticeText": "Quota went past the warning limit, so agents now use lighter models and less parallelism. It goes back to normal when the quota renews.",
     "autoOffNoticeTitle": "Economy mode off",
-    "autoOffNoticeText": "The quota renewed and usage is back to the Normal level."
+    "autoOffNoticeText": "The quota renewed and usage is back to the Normal level.",
+    "config": {
+      "noCap": "No cap",
+      "followGlobal": "Follow the general cap",
+      "exempt": "Exempt from economy mode",
+      "tierCap": "Highest model tier",
+      "effortCap": "Highest effort",
+      "effort": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "xhigh": "Extra high",
+        "max": "Max"
+      },
+      "maxParallel": "Parallel branches (max)",
+      "maxInstances": "Instances per agent (max)",
+      "unlimited": "From the map",
+      "turnGap": "Pause between turns",
+      "seconds": "seconds",
+      "memoryChars": "Memory context",
+      "worktree": {
+        "label": "Worktree in economy mode",
+        "inherit": "Follow the map policy",
+        "paralelo": "Only when work runs in parallel",
+        "nunca": "Never: work in the project folder"
+      },
+      "agentsHeading": "Per-agent exceptions (anything already cheaper than the cap stays as it is)",
+      "agentLabel": "Economy mode for {agent}",
+      "readError": "Could not read the economy mode settings: {error}",
+      "saveError": "Could not save the economy mode settings: {error}"
+    }
   },
   "routing": {
     "heading": "Model per agent on this step",

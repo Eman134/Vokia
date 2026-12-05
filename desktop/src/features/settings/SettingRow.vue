@@ -16,6 +16,7 @@ import { useGuidedTour } from '../onboarding/useGuidedTour'
 import { useUpdater } from '../updater/useUpdater'
 import { ECONOMY_AUTO_MODES, ECONOMY_LEVELS, useEconomy } from '../usage/useEconomy'
 import RoutingTableEditor from '../routing/RoutingTableEditor.vue'
+import EconomyConfigEditor from '../usage/EconomyConfigEditor.vue'
 import { useUsage } from '../usage/useUsage'
 import { primaryWindowsOf, providerDisplayName, renewsLabel } from '../usage/usagePlans'
 import { useNavigation } from '../../shell/useNavigation'
@@ -595,6 +596,7 @@ function toOptions(labels: readonly string[]) {
         <p v-if="economy.error" role="alert" :class="ERROR_CLASSES">{{ economy.error }}</p>
       </div>
       <RoutingTableEditor v-else-if="item.control.kind === 'routing-table'" />
+      <EconomyConfigEditor v-else-if="item.control.kind === 'economy-config'" />
       <div v-else-if="item.control.kind === 'auto-compact-percent'" :class="STACK_CLASSES">
         <UiSegmented
           :options="AUTO_COMPACT_OPTIONS"

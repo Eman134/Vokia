@@ -7,6 +7,7 @@ mod archive;
 mod console;
 pub(crate) mod continuation;
 pub(crate) mod economy;
+pub(crate) mod economy_config;
 mod emit;
 mod error;
 pub(crate) mod fallback;
