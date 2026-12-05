@@ -180,13 +180,21 @@ pub fn build_app(data_dir: &std::path::Path) -> tauri::App {
     use tauri::Manager;
     let mut context = tauri::generate_context!();
     context.config_mut().app.windows.clear();
+    // Decisões abertas pelo app passam pelo plugin de notificação; sem ele, `state()` entra em pânico.
     let app = tauri::Builder::default()
         .any_thread()
+        .plugin(tauri_plugin_notification::init())
         .build(context)
         .expect("o app de teste deveria abrir");
     let agents = crate::agents::AgentRegistry::load(data_dir);
     app.manage(crate::roles::RoleRegistry::load(data_dir, &agents));
-    app.manage(crate::db::DbState::open(data_dir));
+    let db = crate::db::DbState::open(data_dir);
+    // Sem isto a suíte dispararia toasts reais no desktop de quem roda os testes.
+    if let Some(open) = db.db() {
+        open.save_setting("notifications_enabled", "false")
+            .expect("o banco de teste deveria aceitar a configuração");
+    }
+    app.manage(db);
     app.manage(crate::providers::ProviderRegistry::load(data_dir));
     app.manage(agents);
     app.manage(crate::state::AppState::new(Ok(std::path::PathBuf::from("claude"))));

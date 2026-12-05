@@ -9,6 +9,7 @@ pub(crate) mod continuation;
 mod emit;
 mod error;
 pub(crate) mod fallback;
+pub(crate) mod firecrawl_consent;
 mod flow;
 mod goal;
 mod loop_guard;

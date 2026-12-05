@@ -36,6 +36,7 @@ use super::emit::{
     reconcile_waiting, report_limits, MessageScope,
 };
 use super::error::{FlowError, RequestOutcome};
+use super::firecrawl_consent;
 use super::project_context::{
     load_project, project_context, project_context_without_tree, project_dir, project_dir_of, project_id_from_choice,
     scan_structure,
@@ -286,6 +287,9 @@ pub async fn answer_decision(
         reconcile_waiting(app, state, decision.project_id);
         return result;
     }
+    if decision.kind == DecisionKind::Consentimento {
+        firecrawl_consent::apply_answer(app, answer)?;
+    }
     let text = format!(
         "Decisão \"{}\" (sobre o pedido: {}): {answer}",
         decision.title, decision.request
@@ -347,8 +351,9 @@ fn chosen_project(
     decision: &PendingDecision,
     answer: &str,
 ) -> Result<Option<i64>, FlowError> {
-    let asks_project =
-        decision.agent == Agent::ember() && decision.options.iter().any(|option| option == answer);
+    let asks_project = decision.agent == Agent::ember()
+        && decision.kind != DecisionKind::Consentimento
+        && decision.options.iter().any(|option| option == answer);
     if !asks_project {
         return Ok(None);
     }

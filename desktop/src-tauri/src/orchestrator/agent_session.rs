@@ -14,8 +14,8 @@ use crate::db::{
 };
 use crate::events::{AgentState, Speaker, VokiaEvent};
 use crate::mcp::{
-    Binding, ExchangeOutcome, ExchangeSlot, McpServer, McpSession, McpState, ToolScope,
-    CONFIG_DIR,
+    Binding, ExchangeOutcome, ExchangeSlot, ExternalMcpServer, McpServer, McpSession, McpState,
+    ToolScope, CONFIG_DIR,
 };
 use crate::orchestration::instances::display_name;
 use crate::orchestration::snapshot::{agent_prompt, leader_of};
@@ -37,7 +37,9 @@ use super::fallback::{
 };
 use super::flow::profile_of;
 use super::project_context::project_choices;
-use super::prompts::{maestro_role, role_with_options, StepPrompts, ToolPromptMode};
+use super::prompts::{
+    firecrawl_prompt_hint, maestro_role, role_with_options, StepPrompts, ToolPromptMode,
+};
 use crate::roles::RoleRegistry;
 use super::session_policy::{
     call_mode, CallMode, SESSION_CLOSE_TIMEOUT_SECS, SESSION_IDLE_LIMIT_SECS,
@@ -187,6 +189,10 @@ async fn run_step(
                 .as_deref(),
             candidate.provider.has_native_web_search,
             web_search_configured,
+        );
+        let base = format!(
+            "{base}{}",
+            firecrawl_prompt_hint(tool_mode, crate::firecrawl::is_offered(app, key.project_id))
         );
         let role = if agent == &Agent::ember() {
             let paused = paused_agents(app, key.project_id)?;
@@ -1522,6 +1528,7 @@ struct McpLaunch {
     agent: Agent,
     agent_name: String,
     scope: ToolScope,
+    external: Vec<ExternalMcpServer>,
 }
 
 impl McpLaunch {
@@ -1545,6 +1552,9 @@ impl McpLaunch {
             agent: agent.clone(),
             agent_name: agent_name.to_string(),
             scope,
+            external: crate::firecrawl::session_server(app, project_id)
+                .into_iter()
+                .collect(),
         }))
     }
 
@@ -1556,9 +1566,14 @@ impl McpLaunch {
             slot: ExchangeSlot::default(),
             scope: self.scope,
         };
-        self.server
+        let mut session = self
+            .server
             .open_session(&self.dir, binding)
-            .map_err(|error| ClaudeError::Mcp(error.to_string()))
+            .map_err(|error| ClaudeError::Mcp(error.to_string()))?;
+        session
+            .attach_external(self.external.clone())
+            .map_err(|error| ClaudeError::Mcp(error.to_string()))?;
+        Ok(session)
     }
 
     fn open_headless(&self) -> Result<McpSession, ClaudeError> {
@@ -1569,9 +1584,14 @@ impl McpLaunch {
             slot: ExchangeSlot::default(),
             scope: self.scope,
         };
-        self.server
+        let mut session = self
+            .server
             .open_headless(binding)
-            .map_err(|error| ClaudeError::Mcp(error.to_string()))
+            .map_err(|error| ClaudeError::Mcp(error.to_string()))?;
+        session
+            .attach_external(self.external.clone())
+            .map_err(|error| ClaudeError::Mcp(error.to_string()))?;
+        Ok(session)
     }
 }
 

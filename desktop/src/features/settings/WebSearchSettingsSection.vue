@@ -112,7 +112,7 @@ function applyPreset(presetId: string): void {
   serverName.value = preset.serverName
   command.value = preset.command
   argsText.value = preset.args.join(' ')
-  url.value = ''
+  url.value = preset.url ?? ''
   toolName.value = preset.toolName
   envKey.value = preset.envHint ?? ''
 }

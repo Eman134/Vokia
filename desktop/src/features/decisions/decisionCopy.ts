@@ -42,6 +42,7 @@ export const KIND_LABELS: Record<CardKind, string> = {
   get pergunta() { return t('decisions.kind.pergunta') },
   get revisao() { return t('decisions.kind.revisao') },
   get validacao() { return t('decisions.kind.validacao') },
+  get consentimento() { return t('decisions.kind.consentimento') },
   get permissao() { return t('decisions.kind.permissao') },
 }
 
@@ -85,6 +86,27 @@ const ALWAYS_ACTION: CardAction = {
   message: (_agent, subject) => t('decisions.alwaysMessage', { subject }),
 }
 
+// Espelham CONSENT_ALLOW/CONSENT_DENY de src-tauri/src/orchestrator/firecrawl_consent.rs: o backend compara o texto exato.
+export const CONSENT_ALLOW_ANSWER = 'Ativar Firecrawl'
+export const CONSENT_DENY_ANSWER = 'Não ativar'
+
+const CONSENT_ACTIONS: readonly CardAction[] = [
+  {
+    id: 'consent-allow',
+    get label() { return t('decisions.consentAllow') },
+    variant: 'approve',
+    answer: CONSENT_ALLOW_ANSWER,
+    message: (agent) => t('decisions.consentAllowedMessage', { agent }),
+  },
+  {
+    id: 'consent-deny',
+    get label() { return t('decisions.consentDeny') },
+    variant: 'danger',
+    answer: CONSENT_DENY_ANSWER,
+    message: (agent) => t('decisions.consentDeniedMessage', { agent }),
+  },
+]
+
 const PERMISSION_ACTIONS: readonly CardAction[] = [
   { ...APPROVE_ACTION, answer: PERMISSION_ALLOW },
   { ...DENY_ACTION, answer: PERMISSION_DENY },
@@ -97,6 +119,8 @@ export function actionsFor(kind: CardKind, _agent: string): CardAction[] {
       return [APPROVE_ACTION, DENY_ACTION, ALWAYS_ACTION]
     case 'permissao':
       return [...PERMISSION_ACTIONS]
+    case 'consentimento':
+      return [...CONSENT_ACTIONS]
     case 'revisao':
     case 'validacao':
       return []

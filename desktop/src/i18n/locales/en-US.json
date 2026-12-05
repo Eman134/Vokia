@@ -341,7 +341,36 @@
     },
     "checking": "Checking…",
     "primaryProviderTitle": "Primary provider",
-    "primaryProviderDesc": "Sets the default provider and the 3 tier models shared by your agents."
+    "primaryProviderDesc": "Sets the default provider and the 3 tier models shared by your agents.",
+    "firecrawl": {
+      "title": "Firecrawl",
+      "description": "Page reading and site crawling for agents (Claude, Codex, ACP providers and, through vokia-cli, OpenCode and generic CLIs).",
+      "switchAria": "Enable Firecrawl for agents",
+      "consent": {
+        "pending": "Not decided yet: Vokia asks when an agent tries to use it.",
+        "granted": "Enabled for every agent.",
+        "declined": "Declined: agents do not use Firecrawl."
+      },
+      "backendLabel": "Backend: {backend}",
+      "backend": {
+        "api_key": "Firecrawl cloud with your API key",
+        "local": "Firecrawl Local (localhost:3002)",
+        "keyless": "Firecrawl cloud without a key (free plan; scrape, search and parse only)"
+      },
+      "cloudNotice": "URLs and searches requested by agents are sent to Firecrawl servers.",
+      "localDetected": "Firecrawl Local detected: everything runs on your machine.",
+      "localHint": "To run everything locally, install it with {install} and keep {serve} running.",
+      "localNeedsNode": "Firecrawl Local needs Node.js (npx) to be given to agents; until then, the cloud is used.",
+      "apiKeyLabel": "API key (optional)",
+      "apiKeySaved": "Key saved; type another one to replace it",
+      "apiKeyHint": "With a key, the cloud unlocks map, crawl and the other tools; it takes priority over Firecrawl Local.",
+      "saveKey": "Save key",
+      "removeKey": "Remove key",
+      "savedFeedback": "Firecrawl updated. It applies to the agents' next sessions.",
+      "saveError": "Could not save Firecrawl: {error}",
+      "loadError": "Could not read Firecrawl status: {error}",
+      "keylessMayFail": "Firecrawl may refuse keyless access on some networks; if agents get \"Anonymous keyless access is unavailable\", save an API key below."
+    }
   },
   "team": {
     "pageTitle": "Conversations",
@@ -1894,7 +1923,8 @@
       "pergunta": "Question",
       "revisao": "Review",
       "validacao": "Validation",
-      "permissao": "Permission"
+      "permissao": "Permission",
+      "consentimento": "Consent"
     },
     "validationReturn": "Return",
     "validationReturnPrefix": "Return: ",
@@ -1917,7 +1947,11 @@
     "dismiss": "Dismiss",
     "view": "View",
     "pendingTitle": "Pending decision",
-    "dismissedDefault": "Decision dismissed"
+    "dismissedDefault": "Decision dismissed",
+    "consentAllow": "Enable Firecrawl",
+    "consentDeny": "Don't enable",
+    "consentAllowedMessage": "Firecrawl enabled · {agent} can use it",
+    "consentDeniedMessage": "Firecrawl declined · {agent} continues without it"
   },
   "runItem": {
     "descriptionHeading": "Description",

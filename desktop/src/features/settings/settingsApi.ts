@@ -47,6 +47,7 @@ export interface McpSearchPreset {
   serverName: string
   command: string
   args: string[]
+  url?: string
   toolName: string
   envHint?: string
 }
@@ -79,6 +80,15 @@ export const MCP_SEARCH_PRESETS: readonly McpSearchPreset[] = [
     args: ['-y', 'exa-mcp-server'],
     toolName: 'web_search_exa',
     envHint: 'EXA_API_KEY',
+  },
+  {
+    id: 'firecrawl',
+    label: 'Firecrawl',
+    serverName: 'firecrawl',
+    command: '',
+    args: [],
+    url: 'https://mcp.firecrawl.dev/v2/mcp',
+    toolName: 'firecrawl_search',
   },
   {
     id: 'tavily',

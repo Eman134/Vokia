@@ -213,7 +213,7 @@ export interface VokiaExecutionModeChanged {
   mode: ExecutionMode
 }
 
-export type DecisionKind = 'aprovacao' | 'escolha' | 'pergunta' | 'revisao' | 'validacao'
+export type DecisionKind = 'aprovacao' | 'escolha' | 'pergunta' | 'revisao' | 'validacao' | 'consentimento'
 
 export interface VokiaDecision {
   type: 'decision'

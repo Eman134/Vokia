@@ -17,7 +17,7 @@ use crate::claude::{
     ConsoleKind, ConsoleLine, PermissionRequest, PermissionVerdict, Reply, ToolActivity,
     ToolCategory, ToolStatus, TurnActivity, TurnUsage,
 };
-use crate::mcp::McpSession;
+use crate::mcp::{ExternalMcpServer, McpSession};
 use crate::orchestrator::session_pool::NO_PID;
 use crate::orchestrator::step_labels::label_for_codex_item;
 use crate::orchestrator::turn_plan::{plan_from_codex_notification, TurnPlan};
@@ -1078,6 +1078,20 @@ fn build_thread_common_params(params: &ThreadParams<'_>) -> serde_json::Map<Stri
             "mcp_servers.vokia.http_headers".to_string(),
             json!({ "Authorization": format!("Bearer {}", session.token()) }),
         );
+        for server in session.external_servers() {
+            config_obj.extend(super::codex::external_server_config(server));
+            if let ExternalMcpServer::Http {
+                name,
+                bearer_token: Some(token),
+                ..
+            } = server
+            {
+                config_obj.insert(
+                    format!("mcp_servers.{name}.http_headers"),
+                    json!({ "Authorization": format!("Bearer {token}") }),
+                );
+            }
+        }
     }
     if !config_obj.is_empty() {
         map.insert("config".to_string(), Json::Object(config_obj));

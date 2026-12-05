@@ -189,6 +189,8 @@ pub(crate) fn run() {
             commands::history::history_read,
             commands::history::list_turn_work_steps,
             commands::web_search::web_search,
+            commands::firecrawl::get_firecrawl_status,
+            commands::firecrawl::save_firecrawl_settings,
             // learning
             commands::learning::run_memory_review,
             commands::learning::list_learning_suggestions,

@@ -11,7 +11,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use serde_json::json;
+use serde_json::{json, Value};
 use tauri::AppHandle;
 use tokio::net::TcpListener;
 
@@ -19,7 +19,7 @@ use super::protocol::{handle, Reply};
 use super::registry::{random_hex, Binding, RandomnessUnavailable, Sessions, Token, ToolRegistry};
 use super::slot::ExchangeSlot;
 use super::tools::{self, ToolScope};
-use super::{McpError, SERVER_NAME};
+use super::{ExternalMcpServer, McpError, SERVER_NAME};
 
 const MCP_PATH: &str = "/mcp";
 const TOOL_NAMESPACE: &str = "mcp";
@@ -62,6 +62,7 @@ pub struct McpSession {
     url: String,
     config: Option<McpConfigFile>,
     slot: ExchangeSlot,
+    external: Vec<ExternalMcpServer>,
 }
 
 impl McpSession {
@@ -79,6 +80,27 @@ impl McpSession {
 
     pub fn slot(&self) -> &ExchangeSlot {
         &self.slot
+    }
+
+    pub fn external_servers(&self) -> &[ExternalMcpServer] {
+        &self.external
+    }
+
+    // Servidores de terceiros entram no mesmo arquivo da CLI e têm todas as ferramentas liberadas.
+    pub fn attach_external(&mut self, servers: Vec<ExternalMcpServer>) -> Result<(), McpError> {
+        if servers.is_empty() {
+            return Ok(());
+        }
+        if let Some(config) = &mut self.config {
+            config.allowed_tools.extend(
+                servers
+                    .iter()
+                    .map(|server| format!("{TOOL_NAMESPACE}__{}", server.name())),
+            );
+        }
+        self.external = servers;
+        let url = self.url.clone();
+        self.write_config(&url)
     }
 }
 
@@ -169,6 +191,7 @@ impl McpServer {
             config: Some(config),
             token,
             slot,
+            external: Vec::new(),
         };
         session.write_config(&url)?;
         Ok(session)
@@ -187,6 +210,7 @@ impl McpServer {
             url: self.url(),
             config: None,
             slot,
+            external: Vec::new(),
         })
     }
 }
@@ -196,19 +220,43 @@ impl McpSession {
         let Some(config_file) = &self.config else {
             return Ok(());
         };
-        let config = json!({
-            "mcpServers": {
-                SERVER_NAME: {
-                    "type": "http",
-                    "url": url,
-                    "headers": { "Authorization": format!("{BEARER_PREFIX}{}", self.token.as_str()) },
-                }
-            }
-        });
+        let mut servers = serde_json::Map::new();
+        servers.insert(
+            SERVER_NAME.to_string(),
+            json!({
+                "type": "http",
+                "url": url,
+                "headers": { "Authorization": format!("{BEARER_PREFIX}{}", self.token.as_str()) },
+            }),
+        );
+        for server in &self.external {
+            servers.insert(server.name().to_string(), claude_server_entry(server));
+        }
+        let config = json!({ "mcpServers": servers });
         if let Some(dir) = config_file.path.parent() {
             fs::create_dir_all(dir).map_err(McpError::ConfigFile)?;
         }
         fs::write(&config_file.path, config.to_string()).map_err(McpError::ConfigFile)
+    }
+}
+
+fn claude_server_entry(server: &ExternalMcpServer) -> Value {
+    match server {
+        ExternalMcpServer::Http {
+            url, bearer_token, ..
+        } => {
+            let mut entry = json!({ "type": "http", "url": url });
+            if let Some(token) = bearer_token {
+                entry["headers"] = json!({ "Authorization": format!("{BEARER_PREFIX}{token}") });
+            }
+            entry
+        }
+        ExternalMcpServer::Stdio(config) => json!({
+            "type": "stdio",
+            "command": config.command,
+            "args": config.args,
+            "env": config.env,
+        }),
     }
 }
 

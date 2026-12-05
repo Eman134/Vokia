@@ -10,6 +10,7 @@ mod console_log;
 mod db;
 mod decision;
 mod events;
+mod firecrawl;
 mod i18n;
 mod mcp;
 mod orchestration;

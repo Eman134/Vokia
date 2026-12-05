@@ -77,6 +77,8 @@ pub enum DecisionKind {
     Revisao,
     // Só o app abre (validação final do card): fora de ALL, para o agente não poder pedi-la.
     Validacao,
+    // Só o app abre (consentimento para serviço externo): fora de ALL pelo mesmo motivo.
+    Consentimento,
 }
 
 impl DecisionKind {
@@ -94,6 +96,7 @@ impl DecisionKind {
             DecisionKind::Pergunta => "pergunta",
             DecisionKind::Revisao => "revisao",
             DecisionKind::Validacao => "validacao",
+            DecisionKind::Consentimento => "consentimento",
         }
     }
 

@@ -12,7 +12,8 @@ use crate::claude::{
     PermissionVerdict, Reply, ToolActivity, ToolCategory, ToolStatus, TurnActivity, TurnUsage,
 };
 use crate::mcp::{
-    McpRelayManager, McpSession, RelaySessionGuard, StdioMcpServerConfig, VokiaMcpBridge,
+    ExternalMcpServer, McpRelayManager, McpSession, RelaySessionGuard, StdioMcpServerConfig,
+    VokiaMcpBridge,
 };
 use crate::orchestrator::adapters::ConsoleSink;
 use crate::orchestrator::step_labels::label_for_tool;
@@ -37,6 +38,7 @@ pub struct AcpSessionHandle {
     pub session_id: String,
     pub cwd: PathBuf,
     pub relay_guard: Option<RelaySessionGuard>,
+    pub external_servers: Vec<ExternalMcpServer>,
     pub unread_steers: Vec<String>,
     pub unsent_background_turns: Vec<String>,
     pub wakes_after_prompt_ends: bool,
@@ -72,7 +74,7 @@ pub async fn open_acp_session(
     access: Access<'_>,
     provider: Option<&ProviderConfig>,
     mcp_session: Option<&McpSession>,
-    stdio_servers: Vec<StdioMcpServerConfig>,
+    mut stdio_servers: Vec<StdioMcpServerConfig>,
     relay_manager: &Arc<McpRelayManager>,
     persisted_session_id: Option<&str>,
     pid_sink: Option<&AtomicU32>,
@@ -85,6 +87,13 @@ pub async fn open_acp_session(
         url: s.url().to_string(),
         token: s.token().to_string(),
     });
+    let external_servers = mcp_session
+        .map(|s| s.external_servers().to_vec())
+        .unwrap_or_default();
+    stdio_servers.extend(external_servers.iter().filter_map(|server| match server {
+        ExternalMcpServer::Stdio(config) => Some(config.clone()),
+        ExternalMcpServer::Http { .. } => None,
+    }));
 
     let relay_guard = if vokia_bridge.is_some() || !stdio_servers.is_empty() {
         Some(
@@ -140,7 +149,7 @@ pub async fn open_acp_session(
         .map_err(ClaudeError::from)?;
 
     // 2. Open or resume session
-    let mcp_servers = build_acp_mcp_servers(relay_endpoint.as_ref());
+    let mcp_servers = build_acp_mcp_servers(relay_endpoint.as_ref(), &external_servers);
     let (session_id, recovery_handoff) = open_or_resume_session(
         &transport,
         flavor.as_ref(),
@@ -166,6 +175,7 @@ pub async fn open_acp_session(
         session_id,
         cwd,
         relay_guard,
+        external_servers,
         unread_steers: Vec::new(),
         unsent_background_turns: Vec::new(),
         wakes_after_prompt_ends: false,
@@ -351,7 +361,8 @@ pub async fn run_acp_prompt(
                     .relay_guard
                     .as_ref()
                     .map(RelaySessionGuard::endpoint);
-                let mcp_servers = build_acp_mcp_servers(relay_endpoint.as_ref());
+                let mcp_servers =
+                    build_acp_mcp_servers(relay_endpoint.as_ref(), &handle.external_servers);
                 let cwd_str = handle.cwd.to_string_lossy().to_string();
                 let new_sid =
                     create_new_session(&handle.transport, &cwd_str, &mcp_servers).await?;

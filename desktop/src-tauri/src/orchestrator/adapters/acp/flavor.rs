@@ -7,7 +7,7 @@ use serde_json::{json, Value as Json};
 use tokio::process::Command;
 
 use crate::claude::{base_command, Access, ClaudeError};
-use crate::mcp::RelayEndpoint;
+use crate::mcp::{ExternalMcpServer, RelayEndpoint};
 use crate::providers::ProviderConfig;
 
 pub const OPENCODE_DISABLED_TOOLS: [&str; 3] = [
@@ -389,23 +389,42 @@ pub fn is_opencode_free_model_id(id: &str) -> bool {
         || lower.contains("grok-code")
 }
 
-pub fn build_acp_mcp_servers(relay: Option<&RelayEndpoint>) -> Vec<Json> {
-    let Some(endpoint) = relay else {
-        return Vec::new();
-    };
+// Servidores stdio de terceiros chegam pelo relay; os HTTP vão direto, com a própria credencial.
+pub fn build_acp_mcp_servers(
+    relay: Option<&RelayEndpoint>,
+    external: &[ExternalMcpServer],
+) -> Vec<Json> {
     let mut servers = Vec::new();
-    let ordered: BTreeMap<&String, &String> = endpoint.server_urls.iter().collect();
-    for (name, url) in ordered {
-        servers.push(json!({
-            "name": name,
-            "type": "http",
-            "url": url,
-            "headers": [
-                { "name": "Authorization", "value": format!("Bearer {}", endpoint.token) }
-            ]
-        }));
+    if let Some(endpoint) = relay {
+        let ordered: BTreeMap<&String, &String> = endpoint.server_urls.iter().collect();
+        for (name, url) in ordered {
+            servers.push(acp_http_server(name, url, Some(&endpoint.token)));
+        }
+    }
+    for server in external {
+        if let ExternalMcpServer::Http {
+            name,
+            url,
+            bearer_token,
+        } = server
+        {
+            servers.push(acp_http_server(name, url, bearer_token.as_deref()));
+        }
     }
     servers
+}
+
+fn acp_http_server(name: &str, url: &str, bearer_token: Option<&str>) -> Json {
+    let headers: Vec<Json> = bearer_token
+        .map(|token| json!({ "name": "Authorization", "value": format!("Bearer {token}") }))
+        .into_iter()
+        .collect();
+    json!({
+        "name": name,
+        "type": "http",
+        "url": url,
+        "headers": headers,
+    })
 }
 
 #[cfg(test)]

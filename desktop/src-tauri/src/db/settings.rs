@@ -15,6 +15,7 @@ pub const SETTING_AUTO_TRIAGE: &str = "auto_triage";
 pub const SETTING_ACTIVE_LLM: &str = "active_llm";
 pub const SETTING_LLM_FALLBACK: &str = "llm_fallback";
 pub const SETTING_WEB_SEARCH: &str = "web_search";
+pub const SETTING_FIRECRAWL: &str = "firecrawl";
 pub const SETTING_AUTO_PAUSE_ON_LIMIT: &str = "auto_pause_on_limit";
 pub const SETTING_USAGE_PAUSE_THRESHOLD: &str = "usage_pause_threshold";
 pub const SETTING_CONTINUATION_ENABLED: &str = "continuationEnabled";
@@ -77,6 +78,7 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     (SETTING_ACTIVE_LLM, SettingRule::Json),
     (SETTING_LLM_FALLBACK, SettingRule::Json),
     (SETTING_WEB_SEARCH, SettingRule::Json),
+    (SETTING_FIRECRAWL, SettingRule::Json),
     (SETTING_AUTO_PAUSE_ON_LIMIT, SettingRule::OneOf(BOOL_VALUES)),
     (
         SETTING_USAGE_PAUSE_THRESHOLD,

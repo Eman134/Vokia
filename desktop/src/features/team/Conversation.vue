@@ -22,6 +22,8 @@ import MessageEntry from './MessageEntry.vue'
 import TaskProgressTimeline from './TaskProgressTimeline.vue'
 import AutoPermissionGroup from './AutoPermissionGroup.vue'
 import PermissionRow from './PermissionRow.vue'
+import DecisionCard from '../decisions/DecisionCard.vue'
+import { useDecisions } from '../decisions/useDecisions'
 import AgentPortrait from './AgentPortrait.vue'
 import { PORTRAIT_SIZES } from './portraitArt'
 import { useRoster } from './useRoster'
@@ -76,6 +78,9 @@ function triageRole(count: number): string {
 }
 
 const feed = useFeed()
+const decisions = useDecisions()
+// Consentimento para serviço externo também aparece no fio da conversa, onde o agente pediu.
+const consentCards = computed(() => decisions.cards.filter((card) => card.kind === 'consentimento'))
 const logs = useLogs()
 const navigation = useNavigation()
 
@@ -629,6 +634,7 @@ watch(
         <li v-if="feed.permissions[0]" :key="feed.permissions[0].id">
           <PermissionRow :permission="feed.permissions[0]" :pending-count="feed.permissions.length" />
         </li>
+        <DecisionCard v-for="card in consentCards" :key="card.key" :card="card" />
       </ol>
       <div
         role="status"

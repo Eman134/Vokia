@@ -89,6 +89,10 @@ mod backlog_tests;
 mod decision_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_firecrawl_tests.rs"]
+mod firecrawl_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_proposal_tests.rs"]
 mod proposal_tests;
 

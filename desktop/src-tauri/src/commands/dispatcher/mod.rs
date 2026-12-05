@@ -1,13 +1,17 @@
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
+use crate::db::SETTING_FIRECRAWL;
 use crate::events::Agent;
+use crate::orchestrator::firecrawl_consent;
+use crate::state::AppState;
 use crate::projects::ProjectError;
 
 use super::{
-    agents, artifacts, attachments, backlog, channels, command_search, execution_mode, history,
+    agents, artifacts, attachments, backlog, channels, command_search, execution_mode, firecrawl,
+    history,
     learning, orchestration, projects, providers, roles, search, settings, sprints, team,
     turn_plan, usage, usage_analytics, web_search,
 };
@@ -28,6 +32,8 @@ pub struct CommandMeta {
 }
 
 const UI_ONLY_ERROR: &str = "Comando exclusivo da interface gráfica (não disponível via MCP/CLI).";
+const CONSENT_USER_ONLY_ERROR: &str =
+    "Só o usuário concede ou revoga consentimento para serviços externos; aguarde a resposta dele.";
 pub(crate) const APP_PREFIX: &str = "app:";
 
 const fn exposed(
@@ -216,6 +222,9 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("search", "history_read", "Lê mensagens recentes, uma mensagem específica por messageId ou página anterior a um cursor/beforeMessageId dentro do projeto atual. Parâmetros: projectId, messageId, beforeMessageId/cursor, limit (padrão 10, máx 20), offset, agent, channelId, cardId/itemId, includeWorkSteps, workStepsOffset. Respeita teto de 16.000 chars serializados e devolve nextOffset, nextCursor e nextWorkStepsOffset.", "Para ler na íntegra uma mensagem antiga encontrada por history_search, paginar turnos anteriores ou inspecionar blocos [work steps] sob demanda.", schema_history_read),
     exposed("search", "list_turn_work_steps", "Lista blocos [work steps] recentes de um projeto (filtráveis por agent e cardId/itemId) com paginação por limit (padrão 10, máx 50) e offset. Devolve workSteps, hasMore e nextOffset.", "Para consultar de forma leve as etapas compactas executadas por um agente ou card sem carregar mensagens.", schema_list_turn_work_steps),
     exposed("search", "web_search", "Pesquisa na web via provedor auxiliar com busca nativa ou conector MCP configurado em Configurações › Pesquisa. Parâmetros: query (obrigatório), projectId (opcional). Devolve summary conciso, lista de sources com URLs verificáveis, backend utilizado e stepLabel.", "Para provedores sem busca web nativa (ex.: OpenCode ou CLI customizada) pesquisarem documentação e referências atualizadas na web.", schema_web_search),
+    exposed("search", "firecrawl", "Lê a web com o Firecrawl (scrape de página em Markdown, busca, mapa de URLs e crawl de site). Parâmetros: tool (firecrawl_scrape {url, formats}, firecrawl_search {query, limit}, firecrawl_map {url}, firecrawl_crawl {url, limit}, firecrawl_check_crawl_status {id}; map e crawl exigem Firecrawl Local ou chave de API), arguments (objeto da ferramenta), projectId (opcional). Devolve backend (api_key|local|keyless), tool, text e truncated. No primeiro uso abre uma decisão de consentimento para o usuário e falha até ele responder.", "Para extrair o conteúdo de páginas ou rastrear sites quando a busca nativa não basta; recusado em projetos Somente leitura.", schema_firecrawl),
+    exposed("search", "get_firecrawl_status", "Devolve o estado do Firecrawl: consent (pending|granted|declined), backend (api_key|local|keyless), hasApiKey, localAvailable (Firecrawl Local em localhost:3002) e npxAvailable.", "Para saber se o Firecrawl está ativado e qual backend será usado antes de chamar firecrawl.", empty_object_schema),
+    ui_only("search", "save_firecrawl_settings", "Grava o consentimento e a chave de API do Firecrawl (só o usuário, pela interface)."),
     exposed("learning", "run_memory_review", "Dispara revisão assíncrona de memórias e sugestão de skills para um projeto usando ModelTier::Basic, respeitando limites de uso (75%) e modo configurado. Parâmetros: projectId, agent (opcional), cardId (opcional), trigger (opcional).", "Para revisar aprendizados duráveis e sugerir memórias ou SKILL.md após entrega de card ou sob demanda.", schema_run_memory_review),
     exposed("learning", "list_learning_suggestions", "Lista sugestões de memória e SKILL.md geradas pela revisão assíncrona. Parâmetros opcionais: projectId, status (pending|applied|dismissed).", "Para consultar sugestões pendentes ou histórico de aprendizados.", schema_list_learning_suggestions),
     exposed("learning", "apply_learning_suggestion", "Aplica uma sugestão pendente de memória (sem sobrescrever memórias manuais/fixadas) ou grava/atualiza SKILL.md válido em .vokia/skills/<slug>/SKILL.md ou global. Parâmetros: id, scope (opcional: project|global).", "Para aprovar e aplicar uma sugestão de memória ou skill.", schema_apply_learning_suggestion),
@@ -294,6 +303,14 @@ pub async fn dispatch_for_project(
     Some(run(app, caller, bound_project_id, canonical, arguments).await)
 }
 
+// Agentes chegam aqui com `caller`; consentimento dado por eles anularia a escolha do usuário.
+fn refuse_agent_consent(caller: Option<&Agent>, touches_consent: bool) -> Result<(), String> {
+    if caller.is_some() && touches_consent {
+        return Err(CONSENT_USER_ONLY_ERROR.to_string());
+    }
+    Ok(())
+}
+
 fn parse_args<T: DeserializeOwned>(arguments: Value) -> Result<T, String> {
     let normalized = if arguments.is_null() {
         json!({})
@@ -329,7 +346,13 @@ async fn run(
             json_result(team::answer_permission_exec(app, parse_args(arguments)?))
         }
         "answer_decision" => {
-            json_result(team::answer_decision_exec(app, parse_args(arguments)?).await)
+            let args: team::AnswerDecisionArgs = parse_args(arguments)?;
+            refuse_agent_consent(
+                caller,
+                firecrawl_consent::is_consent_decision(&app.state::<AppState>(), args.id)
+                    .map_err(|error| error.to_string())?,
+            )?;
+            json_result(team::answer_decision_exec(app, args).await)
         }
         "dismiss_decision" => {
             json_result(team::dismiss_decision_exec(app, parse_args(arguments)?))
@@ -637,7 +660,11 @@ async fn run(
             json_result(settings::erase_all_data_exec(app, args.confirm).await)
         }
         "get_settings" => json_result(settings::get_settings_exec(app)),
-        "set_setting" => json_result(settings::set_setting_exec(app, parse_args(arguments)?).await),
+        "set_setting" => {
+            let args: settings::SetSettingArgs = parse_args(arguments)?;
+            refuse_agent_consent(caller, args.key == SETTING_FIRECRAWL)?;
+            json_result(settings::set_setting_exec(app, args).await)
+        }
         "get_usage_analytics" => json_result(usage_analytics::get_usage_analytics_exec(
             app,
             parse_args(arguments)?,
@@ -672,6 +699,10 @@ async fn run(
         "web_search" => json_result(
             web_search::web_search_exec(app, bound_project_id, parse_args(arguments)?).await,
         ),
+        "firecrawl" => json_result(
+            firecrawl::firecrawl_exec(app, caller, bound_project_id, parse_args(arguments)?).await,
+        ),
+        "get_firecrawl_status" => json_result(firecrawl::get_firecrawl_status_exec(app)),
 
         "run_memory_review" => {
             json_result(learning::run_memory_review_exec(app, parse_args(arguments)?).await)

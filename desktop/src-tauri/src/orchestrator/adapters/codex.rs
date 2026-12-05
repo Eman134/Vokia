@@ -1,14 +1,14 @@
 use std::path::Path;
 use std::sync::atomic::AtomicU32;
 
-use serde_json::Value as Json;
+use serde_json::{json, Value as Json};
 use tokio::process::Command;
 
 use crate::claude::{
     base_command_for_provider, classify_provider_error, Access, ClaudeError, Reply, ToolActivity, ToolCategory,
     ToolStatus, TurnActivity, TurnUsage,
 };
-use crate::mcp::McpSession;
+use crate::mcp::{ExternalMcpServer, McpSession};
 use crate::permissions::PermissionLevel;
 use crate::providers::ProviderConfig;
 
@@ -52,9 +52,63 @@ pub(crate) fn build_command(
             "-c",
             &format!("mcp_servers.vokia.bearer_token_env_var=\"{MCP_TOKEN_ENV}\""),
         ]);
+        for server in session.external_servers() {
+            add_external_server(&mut command, server);
+        }
     }
     command.arg("-");
     command
+}
+
+// A chave de API vai por variável de ambiente para não aparecer na linha de comando do processo.
+fn add_external_server(command: &mut Command, server: &ExternalMcpServer) {
+    for (key, value) in external_server_config(server) {
+        command.args(["-c", &format!("{key}={}", toml_inline(&value))]);
+    }
+    if let ExternalMcpServer::Http {
+        name,
+        bearer_token: Some(token),
+        ..
+    } = server
+    {
+        let env = format!("VOKIA_MCP_{}_TOKEN", name.to_ascii_uppercase().replace('-', "_"));
+        command.env(&env, token);
+        command.args([
+            "-c",
+            &format!("mcp_servers.{name}.bearer_token_env_var=\"{env}\""),
+        ]);
+    }
+}
+
+// Chaves `mcp_servers.<nome>.*` sem credencial: cada transporte do Codex entrega a chave do seu jeito.
+pub(super) fn external_server_config(server: &ExternalMcpServer) -> Vec<(String, Json)> {
+    let prefix = format!("mcp_servers.{}", server.name());
+    match server {
+        ExternalMcpServer::Http { url, .. } => vec![(format!("{prefix}.url"), json!(url))],
+        ExternalMcpServer::Stdio(config) => vec![
+            (format!("{prefix}.command"), json!(config.command)),
+            (format!("{prefix}.args"), json!(config.args)),
+            (format!("{prefix}.env"), json!(config.env)),
+        ],
+    }
+}
+
+// `-c` do Codex lê TOML; string e array JSON já são TOML válido, objeto vira tabela inline.
+fn toml_inline(value: &Json) -> String {
+    match value {
+        Json::Object(map) => {
+            let pairs: Vec<String> = map
+                .iter()
+                .map(|(key, value)| format!("{}={}", Json::String(key.clone()), toml_inline(value)))
+                .collect();
+            format!("{{{}}}", pairs.join(","))
+        }
+        Json::Array(items) => {
+            let items: Vec<String> = items.iter().map(toml_inline).collect();
+            format!("[{}]", items.join(","))
+        }
+        other => other.to_string(),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

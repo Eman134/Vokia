@@ -5,6 +5,7 @@ pub(crate) mod backlog;
 pub(crate) mod channels;
 pub(crate) mod command_search;
 pub(crate) mod execution_mode;
+pub(crate) mod firecrawl;
 pub(crate) mod history;
 pub(crate) mod learning;
 pub(crate) mod orchestration;

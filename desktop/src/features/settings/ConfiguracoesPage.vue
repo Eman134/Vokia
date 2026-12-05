@@ -20,6 +20,7 @@ import { useProviders } from '../providers/useProviders'
 import SettingRow from './SettingRow.vue'
 import SettingsSection from './SettingsSection.vue'
 import WebSearchSettingsSection from './WebSearchSettingsSection.vue'
+import FirecrawlSettingsSection from './FirecrawlSettingsSection.vue'
 import { APP_LANGUAGE_SETTING_KEY, fetchSettings, saveSetting } from './settingsApi'
 import { applyAppLanguage, LANGUAGE_OPTIONS, normalizeAppLanguage, type AppLanguage } from '../../i18n'
 import {
@@ -235,7 +236,10 @@ async function save(): Promise<void> {
 
         <FallbackSettingsPanel v-if="activeSection === FALLBACK_SECTION_TITLE" />
 
-        <WebSearchSettingsSection v-if="activeSection === SEARCH_SECTION_TITLE" />
+        <div v-if="activeSection === SEARCH_SECTION_TITLE" class="flex flex-col gap-4">
+          <WebSearchSettingsSection />
+          <FirecrawlSettingsSection />
+        </div>
 
         <template v-for="section in SETTINGS_SECTIONS" :key="section.title">
           <SettingsSection

@@ -341,7 +341,36 @@
     },
     "checking": "Verificando…",
     "primaryProviderTitle": "Provedor principal",
-    "primaryProviderDesc": "Define o provedor padrão e os modelos dos 3 níveis usados pelos agentes."
+    "primaryProviderDesc": "Define o provedor padrão e os modelos dos 3 níveis usados pelos agentes.",
+    "firecrawl": {
+      "title": "Firecrawl",
+      "description": "Leitura de páginas e rastreamento de sites para os agentes (Claude, Codex, provedores ACP e, via vokia-cli, OpenCode e CLIs genéricas).",
+      "switchAria": "Ativar o Firecrawl para os agentes",
+      "consent": {
+        "pending": "Ainda não decidido: o Vokia pergunta quando um agente tentar usar.",
+        "granted": "Ativado para todos os agentes.",
+        "declined": "Recusado: os agentes não usam o Firecrawl."
+      },
+      "backendLabel": "Backend: {backend}",
+      "backend": {
+        "api_key": "nuvem da Firecrawl com sua chave de API",
+        "local": "Firecrawl Local (localhost:3002)",
+        "keyless": "nuvem da Firecrawl sem chave (plano gratuito; só scrape, search e parse)"
+      },
+      "cloudNotice": "URLs e buscas pedidas pelos agentes vão para os servidores da Firecrawl.",
+      "localDetected": "Firecrawl Local detectado: tudo roda na sua máquina.",
+      "localHint": "Para rodar tudo localmente, instale com {install} e deixe {serve} rodando.",
+      "localNeedsNode": "O Firecrawl Local precisa do Node.js (npx) para ser entregue aos agentes; enquanto isso, usa a nuvem.",
+      "apiKeyLabel": "Chave de API (opcional)",
+      "apiKeySaved": "Chave gravada; digite outra para trocar",
+      "apiKeyHint": "Com chave, a nuvem libera map, crawl e as demais ferramentas; tem prioridade sobre o Firecrawl Local.",
+      "saveKey": "Salvar chave",
+      "removeKey": "Remover chave",
+      "savedFeedback": "Firecrawl atualizado. Vale para as próximas sessões dos agentes.",
+      "saveError": "Não foi possível salvar o Firecrawl: {error}",
+      "loadError": "Não foi possível ler o estado do Firecrawl: {error}",
+      "keylessMayFail": "A Firecrawl pode recusar o acesso sem chave em algumas redes; se os agentes receberem \"Anonymous keyless access is unavailable\", salve uma chave de API abaixo."
+    }
   },
   "team": {
     "pageTitle": "Conversas",
@@ -1894,7 +1923,8 @@
       "pergunta": "Pergunta",
       "revisao": "Revisão",
       "validacao": "Validação",
-      "permissao": "Permissão"
+      "permissao": "Permissão",
+      "consentimento": "Consentimento"
     },
     "validationReturn": "Devolver",
     "validationReturnPrefix": "Devolver: ",
@@ -1917,7 +1947,11 @@
     "dismiss": "Ignorar",
     "view": "Visualizar",
     "pendingTitle": "Decisão pendente",
-    "dismissedDefault": "Decisão ignorada"
+    "dismissedDefault": "Decisão ignorada",
+    "consentAllow": "Ativar Firecrawl",
+    "consentDeny": "Não ativar",
+    "consentAllowedMessage": "Firecrawl ativado · {agent} pode usar",
+    "consentDeniedMessage": "Firecrawl recusado · {agent} segue sem ele"
   },
   "runItem": {
     "descriptionHeading": "Descrição",

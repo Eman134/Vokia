@@ -49,6 +49,7 @@ const LIST_MOVEMENTS: &str = "list_movements";
 const POST_CHANNEL_MESSAGE: &str = "post_channel_message";
 const MEMORY_GRAPH_QUERY: &str = "memory_graph_query";
 const MEMORY_GRAPH_SAVE: &str = "memory_graph_save";
+const FIRECRAWL: &str = "firecrawl";
 const APP_COMMANDS_LIST: &str = "app_commands_list";
 pub(super) const APP_COMMAND_CALL: &str = "app_command_call";
 const COMMAND_DOMAINS: [&str; 12] = [
@@ -180,12 +181,13 @@ impl ToolScope {
     }
 }
 
-// Teto explícito do payload JSON de `tools/list` (baseline atual: ~10.5 KB Coordinator / ~8.5 KB Worker).
+// Teto explícito do payload JSON de `tools/list` (baseline atual: ~12.7 KB Coordinator / ~10.6 KB Worker,
+// já com a tool `firecrawl`, que precisa estar à vista para o agente disparar o consentimento).
 // Impede inflação acidental de tokens fixos pagos a cada turno; novos comandos devem entrar em `commands/dispatcher.rs`.
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 12_500;
+pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 12_750;
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 10_500;
+pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 10_650;
 
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn definitions_for_scope(scope: ToolScope) -> Vec<Value> {
@@ -488,6 +490,13 @@ pub fn definitions() -> Vec<Value> {
                 "card_id": { "type": "string" },
             }),
             &["fact"],
+        ),
+        // Sem execução em `call`: o protocolo repassa ao dispatcher, que pede o consentimento.
+        tool(
+            FIRECRAWL,
+            "Lê a web: tool firecrawl_scrape {url} ou firecrawl_search {query}; o 1º uso pede consentimento.",
+            json!({ "tool": { "type": "string" }, "arguments": { "type": "object" } }),
+            &["tool"],
         ),
         tool(
             APP_COMMANDS_LIST,
