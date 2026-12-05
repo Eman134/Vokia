@@ -35,11 +35,11 @@ pub(crate) fn request_consent(
         &format!("usar o Firecrawl ({tool})"),
         SlotDecision {
             kind: DecisionKind::Consentimento,
-            title: tr(locale, "Ativar o Firecrawl?", "Enable Firecrawl?").to_string(),
+            title: tr(locale, "Usar a nuvem da Firecrawl?", "Use the Firecrawl cloud?").to_string(),
             detail: tr(
                 locale,
-                "O agente quer usar o Firecrawl para ler páginas da web e converter documentos do projeto (PDF, Office). URLs, buscas e arquivos enviados podem ir para a nuvem da Firecrawl (plano gratuito sem cadastro se não houver chave); só scrape, map e crawl ficam na máquina com o Firecrawl Local. Ativado, o Firecrawl passa a ser entregue a todos os agentes; mude em Configurações › Pesquisa.",
-                "The agent wants to use Firecrawl to read web pages and convert project documents (PDF, Office). URLs, searches and uploaded files may go to the Firecrawl cloud (free keyless plan when there is no key); only scrape, map and crawl stay on the machine with Firecrawl Local. Once enabled, Firecrawl is given to every agent; change it in Settings › Search.",
+                "O agente precisa da nuvem da Firecrawl: para buscar na web, rastrear sites ou ler o que o Vokia não lê sozinho (página que exige JavaScript, site que bloqueia robôs, PDF escaneado). Buscas, URLs e esses arquivos vão para os servidores da Firecrawl (plano gratuito sem cadastro se não houver chave). Páginas e documentos comuns continuam sendo lidos no próprio Vokia. Ativada, a Firecrawl passa a ser entregue a todos os agentes; mude em Configurações › Pesquisa.",
+                "The agent needs the Firecrawl cloud: to search the web, crawl sites or read what Vokia cannot read on its own (pages that need JavaScript, sites that block bots, scanned PDFs). Searches, URLs and those files go to Firecrawl servers (free keyless plan when there is no key). Regular pages and documents are still read inside Vokia. Once enabled, Firecrawl is given to every agent; change it in Settings › Search.",
             )
             .to_string(),
             options: vec![CONSENT_ALLOW.to_string(), CONSENT_DENY.to_string()],

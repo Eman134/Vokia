@@ -344,12 +344,12 @@
     "primaryProviderDesc": "Sets the default provider and the 3 tier models shared by your agents.",
     "firecrawl": {
       "title": "Firecrawl",
-      "description": "Page reading, site crawling and project document conversion (PDF, Word, Excel, PowerPoint) for agents (Claude, Codex, ACP providers and, through vokia-cli, OpenCode and generic CLIs).",
-      "switchAria": "Enable Firecrawl for agents",
+      "description": "Pages and documents (PDF, Word, Excel, PowerPoint, ODT, RTF, EPUB, CSV) are read inside Vokia, without sending anything to Firecrawl. The Firecrawl cloud is optional: web search, site crawling and what local reading cannot reach (pages that need JavaScript, sites that block bots, scanned PDFs).",
+      "switchAria": "Allow agents to use the Firecrawl cloud",
       "consent": {
-        "pending": "Not decided yet: Vokia asks when an agent tries to use it.",
-        "granted": "Enabled for every agent.",
-        "declined": "Declined: agents do not use Firecrawl."
+        "pending": "Cloud not decided yet: Vokia asks when an agent needs it.",
+        "granted": "Cloud enabled for every agent.",
+        "declined": "Cloud declined: agents use local reading only."
       },
       "backendLabel": "Backend: {backend}",
       "backend": {
@@ -357,9 +357,9 @@
         "local": "Firecrawl Local (localhost:3002)",
         "keyless": "Firecrawl cloud without a key (free plan; scrape, search and parse only)"
       },
-      "cloudNotice": "URLs, searches and project files that agents ask to read are sent to Firecrawl servers.",
-      "localDetected": "Firecrawl Local detected: scrape, map and crawl run on your machine; search and parse still go through the Firecrawl cloud.",
-      "localHint": "To run everything locally, install it with {install} and keep {serve} running.",
+      "cloudNotice": "With the cloud enabled, searches, URLs and files that local reading cannot read are sent to Firecrawl servers.",
+      "localDetected": "Firecrawl Local detected: map and crawl run on your machine; search still goes through the Firecrawl cloud.",
+      "localHint": "For map and crawl without the cloud, install it with {install} and keep {serve} running.",
       "localNeedsNode": "Firecrawl Local needs Node.js (npx) to be given to agents; until then, the cloud is used.",
       "apiKeyLabel": "API key (optional)",
       "apiKeySaved": "Key saved; type another one to replace it",
@@ -369,7 +369,8 @@
       "savedFeedback": "Firecrawl updated. It applies to the agents' next sessions.",
       "saveError": "Could not save Firecrawl: {error}",
       "loadError": "Could not read Firecrawl status: {error}",
-      "keylessMayFail": "Firecrawl may refuse keyless access on some networks; if agents get \"Anonymous keyless access is unavailable\", save an API key below."
+      "keylessMayFail": "Firecrawl may refuse keyless access on some networks; if agents get \"Anonymous keyless access is unavailable\", save an API key below.",
+      "nativeReader": "Local reading always on: scrape and parse run inside Vokia, for every agent."
     }
   },
   "team": {

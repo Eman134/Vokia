@@ -1,82 +1,15 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use reqwest::multipart::{Form, Part};
 use serde_json::{json, Map, Value};
 
-use crate::i18n::{tr, Locale};
-
 pub const PARSE_TOOL: &str = "firecrawl_parse";
+pub const SCRAPE_TOOL: &str = "firecrawl_scrape";
 const PARSE_ENDPOINT: &str = "/v2/parse";
 const FILE_PATH_ARG: &str = "filePath";
 const FORMATS_OPTION: &str = "formats";
 const DEFAULT_FORMAT: &str = "markdown";
 const JSON_MIME: &str = "application/json";
-// Teto documentado do /v2/parse por requisição.
-const MAX_FILE_BYTES: u64 = 50 * 1024 * 1024;
-const SUPPORTED_EXTENSIONS: [&str; 20] = [
-    "html", "htm", "xhtml", "pdf", "docx", "doc", "docm", "odt", "ods", "odp", "rtf", "xlsx",
-    "xls", "xlsm", "xlsb", "pptx", "ppt", "pptm", "epub", "csv",
-];
-
-// Arquivo só sai da máquina se estiver numa pasta do projeto; impede o agente de mandar ~/.ssh à nuvem.
-pub fn resolve_project_file(
-    raw: &str,
-    project_dir: &Path,
-    allowed_roots: &[PathBuf],
-    locale: Locale,
-) -> Result<PathBuf, String> {
-    let requested = Path::new(raw.trim());
-    let joined = if requested.is_absolute() {
-        requested.to_path_buf()
-    } else {
-        project_dir.join(requested)
-    };
-    let file = joined.canonicalize().map_err(|error| {
-        format!(
-            "{} {}: {error}",
-            tr(locale, "Arquivo não encontrado", "File not found"),
-            joined.display()
-        )
-    })?;
-    let inside_project = allowed_roots
-        .iter()
-        .filter_map(|root| root.canonicalize().ok())
-        .any(|root| file.starts_with(root));
-    if !inside_project {
-        return Err(tr(
-            locale,
-            "Só arquivos da pasta do projeto, dos anexos ou dos worktrees dele podem ser enviados ao Firecrawl.",
-            "Only files in the project folder, its attachments or its worktrees can be sent to Firecrawl.",
-        )
-        .to_string());
-    }
-    let extension = file
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .map(str::to_ascii_lowercase)
-        .unwrap_or_default();
-    if !SUPPORTED_EXTENSIONS.contains(&extension.as_str()) {
-        return Err(format!(
-            "{} {}",
-            tr(
-                locale,
-                "Formato não suportado pelo Firecrawl parse. Use:",
-                "Format not supported by Firecrawl parse. Use:"
-            ),
-            SUPPORTED_EXTENSIONS.join(", ")
-        ));
-    }
-    let size = file.metadata().map_err(|error| error.to_string())?.len();
-    if size > MAX_FILE_BYTES {
-        return Err(tr(
-            locale,
-            "O arquivo passa de 50 MB, o limite do Firecrawl parse.",
-            "The file exceeds 50 MB, the Firecrawl parse limit.",
-        )
-        .to_string());
-    }
-    Ok(file)
-}
 
 pub fn file_path_argument(arguments: &Value) -> Option<&str> {
     arguments

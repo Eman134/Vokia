@@ -344,12 +344,12 @@
     "primaryProviderDesc": "Define o provedor padrão e os modelos dos 3 níveis usados pelos agentes.",
     "firecrawl": {
       "title": "Firecrawl",
-      "description": "Leitura de páginas, rastreamento de sites e conversão de documentos do projeto (PDF, Word, Excel, PowerPoint) para os agentes (Claude, Codex, provedores ACP e, via vokia-cli, OpenCode e CLIs genéricas).",
-      "switchAria": "Ativar o Firecrawl para os agentes",
+      "description": "Páginas e documentos (PDF, Word, Excel, PowerPoint, ODT, RTF, EPUB, CSV) são lidos no próprio Vokia, sem enviar nada à Firecrawl. A nuvem da Firecrawl é opcional: busca na web, rastreamento de sites e o que a leitura local não alcança (páginas que exigem JavaScript, sites que bloqueiam robôs, PDFs escaneados).",
+      "switchAria": "Permitir que os agentes usem a nuvem da Firecrawl",
       "consent": {
-        "pending": "Ainda não decidido: o Vokia pergunta quando um agente tentar usar.",
-        "granted": "Ativado para todos os agentes.",
-        "declined": "Recusado: os agentes não usam o Firecrawl."
+        "pending": "Nuvem ainda não decidida: o Vokia pergunta quando um agente precisar dela.",
+        "granted": "Nuvem ativada para todos os agentes.",
+        "declined": "Nuvem recusada: os agentes usam só a leitura local."
       },
       "backendLabel": "Backend: {backend}",
       "backend": {
@@ -357,9 +357,9 @@
         "local": "Firecrawl Local (localhost:3002)",
         "keyless": "nuvem da Firecrawl sem chave (plano gratuito; só scrape, search e parse)"
       },
-      "cloudNotice": "URLs, buscas e arquivos do projeto que os agentes pedirem para ler vão para os servidores da Firecrawl.",
-      "localDetected": "Firecrawl Local detectado: scrape, map e crawl rodam na sua máquina; search e parse ainda passam pela nuvem da Firecrawl.",
-      "localHint": "Para rodar tudo localmente, instale com {install} e deixe {serve} rodando.",
+      "cloudNotice": "Com a nuvem ativada, buscas, URLs e arquivos que a leitura local não consegue ler vão para os servidores da Firecrawl.",
+      "localDetected": "Firecrawl Local detectado: map e crawl rodam na sua máquina; search continua na nuvem da Firecrawl.",
+      "localHint": "Para map e crawl sem a nuvem, instale com {install} e deixe {serve} rodando.",
       "localNeedsNode": "O Firecrawl Local precisa do Node.js (npx) para ser entregue aos agentes; enquanto isso, usa a nuvem.",
       "apiKeyLabel": "Chave de API (opcional)",
       "apiKeySaved": "Chave gravada; digite outra para trocar",
@@ -369,7 +369,8 @@
       "savedFeedback": "Firecrawl atualizado. Vale para as próximas sessões dos agentes.",
       "saveError": "Não foi possível salvar o Firecrawl: {error}",
       "loadError": "Não foi possível ler o estado do Firecrawl: {error}",
-      "keylessMayFail": "A Firecrawl pode recusar o acesso sem chave em algumas redes; se os agentes receberem \"Anonymous keyless access is unavailable\", salve uma chave de API abaixo."
+      "keylessMayFail": "A Firecrawl pode recusar o acesso sem chave em algumas redes; se os agentes receberem \"Anonymous keyless access is unavailable\", salve uma chave de API abaixo.",
+      "nativeReader": "Leitura local sempre ativa: scrape e parse rodam no Vokia, para todos os agentes."
     }
   },
   "team": {

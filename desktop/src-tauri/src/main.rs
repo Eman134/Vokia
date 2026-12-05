@@ -21,6 +21,7 @@ mod projects;
 mod provider_auth;
 mod provider_env;
 mod providers;
+mod reader;
 mod roles;
 mod session_key;
 mod shell;

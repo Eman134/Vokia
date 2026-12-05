@@ -13,7 +13,7 @@ use crate::silent_process::resolve_direct_executable;
 
 mod parse;
 
-pub use parse::{file_path_argument, parse_file, resolve_project_file, PARSE_TOOL};
+pub use parse::{file_path_argument, parse_file, PARSE_TOOL, SCRAPE_TOOL};
 
 pub const SERVER_NAME: &str = "firecrawl";
 // Sem chave o endpoint hospedado expõe só scrape, search e parse, com cota mensal gratuita.
@@ -131,15 +131,6 @@ pub fn session_server(app: &AppHandle, project_id: i64) -> Option<ExternalMcpSer
         return None;
     }
     Some(resolve(&settings).1)
-}
-
-// O agente só fica sabendo do Firecrawl enquanto o usuário não o recusou.
-pub fn is_offered(app: &AppHandle, project_id: i64) -> bool {
-    let state = app.state::<DbState>();
-    state.db().is_some_and(|db| {
-        load_settings(db).consent != FirecrawlConsent::Declined
-            && !is_network_restricted(db, project_id)
-    })
 }
 
 fn pick_backend(

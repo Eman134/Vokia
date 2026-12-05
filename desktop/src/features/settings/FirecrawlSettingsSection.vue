@@ -86,6 +86,7 @@ function removeKey(): void {
     </div>
 
     <div v-if="status" :class="STATUS_ROW_CLASSES" data-testid="firecrawl-status">
+      <p class="text-small text-ok">{{ t('settings.firecrawl.nativeReader') }}</p>
       <p class="text-small text-ink">{{ consentLabel }}</p>
       <p class="text-small text-muted">{{ t('settings.firecrawl.backendLabel', { backend: backendLabel }) }}</p>
       <p v-if="sendsToCloud" class="text-small text-warn-text">{{ t('settings.firecrawl.cloudNotice') }}</p>

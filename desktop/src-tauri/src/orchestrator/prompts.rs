@@ -63,7 +63,7 @@ const DELEGATION_TOOL_RULE_VOKIA_CLI: &str = "<delegation>`vokia-cli delegate --
 const STAGE_REPORT_RULE: &str = "On stage completion, mark the criterion via artifact_set_criterion (artifact_id, criterion_id, done true) and update set_variable.";
 const STAGE_REPORT_RULE_VOKIA_CLI: &str = "On stage completion, run `vokia-cli set-criterion --artifact-id <id> --criterion-id <c> --done true` and `vokia-cli set-variable`.";
 const WEB_SEARCH_HINT_MCP: &str = " Para pesquisar na web, chame `web_search` (query).";
-const FIRECRAWL_HINT_VOKIA_CLI: &str = " Para extrair páginas ou rastrear sites, execute `vokia-cli cmd firecrawl --json '{\"tool\":\"firecrawl_scrape\",\"arguments\":{\"url\":\"...\"}}'` (ou firecrawl_search com {\"query\":\"...\"}, ou firecrawl_parse com {\"filePath\":\"...\"} para PDF/Office do projeto); no primeiro uso o usuário precisa consentir.";
+const FIRECRAWL_HINT_VOKIA_CLI: &str = " Para ler uma página em Markdown, execute `vokia-cli cmd firecrawl --json '{\"tool\":\"firecrawl_scrape\",\"arguments\":{\"url\":\"...\"}}'`; para PDF/Word/Excel/PowerPoint do projeto, firecrawl_parse com {\"filePath\":\"...\"}. Os dois rodam no Vokia; firecrawl_search, map e crawl usam a nuvem da Firecrawl e pedem consentimento ao usuário.";
 const WEB_SEARCH_HINT_VOKIA_CLI: &str = " Para pesquisar na web, execute `vokia-cli cmd web_search --json '{\"query\":\"...\"}'`.";
 const INSTRUCTION_FILES_RULE: &str = "O CLAUDE.md/AGENTS.md da raiz no contexto já vale; não o releia. Ao editar subpasta, leia o dela até a raiz (mais próximo vence). Em conflito, responda BLOQUEADO.";
 pub(super) const REJECTION_PREFIX: &str = "Sua resposta anterior foi rejeitada: ";
@@ -441,9 +441,9 @@ pub(super) fn web_search_prompt_hint(
 }
 
 // No MCP a ferramenta `firecrawl` já se descreve em tools/list; só a CLI precisa do lembrete.
-pub(super) fn firecrawl_prompt_hint(tool_mode: ToolPromptMode, offered: bool) -> &'static str {
+pub(super) fn firecrawl_prompt_hint(tool_mode: ToolPromptMode) -> &'static str {
     match tool_mode {
-        ToolPromptMode::VokiaCli if offered => FIRECRAWL_HINT_VOKIA_CLI,
+        ToolPromptMode::VokiaCli => FIRECRAWL_HINT_VOKIA_CLI,
         _ => "",
     }
 }

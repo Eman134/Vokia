@@ -190,10 +190,7 @@ async fn run_step(
             candidate.provider.has_native_web_search,
             web_search_configured,
         );
-        let base = format!(
-            "{base}{}",
-            firecrawl_prompt_hint(tool_mode, crate::firecrawl::is_offered(app, key.project_id))
-        );
+        let base = format!("{base}{}", firecrawl_prompt_hint(tool_mode));
         let role = if agent == &Agent::ember() {
             let paused = paused_agents(app, key.project_id)?;
             maestro_role(

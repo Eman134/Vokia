@@ -494,7 +494,7 @@ pub fn definitions() -> Vec<Value> {
         // Sem execução em `call`: o protocolo repassa ao dispatcher, que pede o consentimento.
         tool(
             FIRECRAWL,
-            "Firecrawl: firecrawl_scrape {url}, firecrawl_search {query}, firecrawl_parse {filePath} (PDF/Office). 1º uso pede consentimento.",
+            "Lê no Vokia: firecrawl_scrape {url}, firecrawl_parse {filePath} (PDF/Office). firecrawl_search {query} usa a nuvem e pede consentimento.",
             json!({ "tool": { "type": "string" }, "arguments": { "type": "object" } }),
             &["tool"],
         ),

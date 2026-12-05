@@ -31,10 +31,15 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
 rusqlite = { version = "0.41", features = ["bundled"] }
-reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "rustls-no-provider"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "gzip", "brotli", "deflate", "rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 axum = "0.8.9"
 getrandom = "0.4"
+anydoc = "0.2.5"
+htmd = "0.7"
+dom_smoothie = "0.20"
+url = "2"
+encoding_rs = "0.8"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
@@ -50,3 +55,6 @@ windows-sys = { version = "0.61", features = [
 [profile.release]
 debug = 0
 strip = "symbols"
+
+[dev-dependencies]
+zip = { version = "9", default-features = false, features = ["deflate"] }
