@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
+use crate::agents::AgentRegistry;
 use crate::db::{DbState, OrchestrationSnapshot};
 use crate::events::VokiaEvent;
 use crate::orchestration::stages::{self, StallAction};
@@ -15,7 +16,7 @@ use super::super::emit::{emit, emit_artifacts_changed, emit_backlog_changed};
 use super::super::error::FlowError;
 use super::super::memory_review;
 use super::super::project_context::load_project;
-use super::batch::base_agent;
+use super::batch::{base_agent, finish_item};
 use super::{drain_waiting, handle_request, load_orchestration};
 
 pub(crate) fn spawn_delegation_watchdog(app: AppHandle) {
@@ -372,6 +373,9 @@ pub(super) fn sweep_silent_delegations(app: &AppHandle) {
         );
         if let Some(item) = &delegation.item_id {
             record_on_card(app, delegation.project_id, item, &message);
+        }
+        if let (Some(batch), Ok(team)) = (delegation.batch, app.state::<AgentRegistry>().team()) {
+            finish_item(app, &state, &team, Some(batch), &delegation.to_agent, message.clone());
         }
         let _ = emit(app, VokiaEvent::Error { message });
     }

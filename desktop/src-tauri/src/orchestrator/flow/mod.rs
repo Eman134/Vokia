@@ -593,6 +593,7 @@ fn new_delegation(project_id: i64, to_agent: &Agent, context: &RequestContext) -
         ),
         activated: false,
         retries: 0,
+        batch: context.batch,
     }
 }
 

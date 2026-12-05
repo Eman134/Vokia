@@ -164,6 +164,7 @@ pub struct ActiveDelegation {
     pub ping_interval: Duration,
     pub activated: bool,
     pub retries: u32,
+    pub batch: Option<u64>,
 }
 
 // Uma chave presente é um fluxo em andamento; os pedidos que chegam nesse meio-tempo esperam aqui.
