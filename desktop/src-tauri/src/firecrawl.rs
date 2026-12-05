@@ -11,9 +11,14 @@ use crate::mcp::{ExternalMcpServer, StdioMcpServerConfig};
 use crate::permissions::PermissionLevel;
 use crate::silent_process::resolve_direct_executable;
 
+mod parse;
+
+pub use parse::{file_path_argument, parse_file, resolve_project_file, PARSE_TOOL};
+
 pub const SERVER_NAME: &str = "firecrawl";
 // Sem chave o endpoint hospedado expõe só scrape, search e parse, com cota mensal gratuita.
 const HOSTED_URL: &str = "https://mcp.firecrawl.dev/v2/mcp";
+const CLOUD_API_URL: &str = "https://api.firecrawl.dev";
 const LOCAL_PORT: u16 = 3002;
 const LOCAL_PROBE_TIMEOUT: Duration = Duration::from_millis(250);
 const NPX: &str = "npx";
@@ -39,7 +44,7 @@ pub struct FirecrawlSettings {
 }
 
 impl FirecrawlSettings {
-    fn api_key(&self) -> Option<&str> {
+    pub fn api_key(&self) -> Option<&str> {
         self.api_key
             .as_deref()
             .map(str::trim)
@@ -103,6 +108,14 @@ pub fn resolve(settings: &FirecrawlSettings) -> (FirecrawlBackend, ExternalMcpSe
     (backend, server)
 }
 
+// Base da API REST: o Firecrawl Local responde no mesmo formato da nuvem.
+pub fn api_base(backend: FirecrawlBackend) -> String {
+    match backend {
+        FirecrawlBackend::Local => local_api_url(),
+        FirecrawlBackend::ApiKey | FirecrawlBackend::Keyless => CLOUD_API_URL.to_string(),
+    }
+}
+
 // Projeto em "Somente leitura" não sai para a rede, igual à pesquisa web.
 pub fn is_network_restricted(db: &Db, project_id: i64) -> bool {
     db.project(project_id)
@@ -148,6 +161,10 @@ fn local_instance_running() -> bool {
     TcpStream::connect_timeout(&address, LOCAL_PROBE_TIMEOUT).is_ok()
 }
 
+fn local_api_url() -> String {
+    format!("http://{}:{LOCAL_PORT}", Ipv4Addr::LOCALHOST)
+}
+
 fn hosted(bearer_token: Option<String>) -> ExternalMcpServer {
     ExternalMcpServer::Http {
         name: SERVER_NAME.to_string(),
@@ -168,10 +185,7 @@ fn local() -> ExternalMcpServer {
         name: SERVER_NAME.to_string(),
         command: npx.program.to_string_lossy().into_owned(),
         args,
-        env: BTreeMap::from([(
-            API_URL_ENV.to_string(),
-            format!("http://{}:{LOCAL_PORT}", Ipv4Addr::LOCALHOST),
-        )]),
+        env: BTreeMap::from([(API_URL_ENV.to_string(), local_api_url())]),
         cwd: None,
     })
 }

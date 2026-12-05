@@ -220,3 +220,99 @@ fn firecrawl_live_session_raspa_pagina_real_depois_do_consentimento() {
         assert!(outcome.text.contains(expected_backend), "{}", outcome.text);
     }
 }
+
+struct ProjectFolder {
+    id: i64,
+    dir: std::path::PathBuf,
+}
+
+impl Drop for ProjectFolder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+// Projeto apontando para uma pasta real, com o Firecrawl já consentido pelo usuário.
+fn granted_project_with_folder(world: &World, tag: &str) -> ProjectFolder {
+    let dir = std::env::temp_dir().join(format!("vokia-firecrawl-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let id = world
+        .db()
+        .insert_project(&crate::db::NewProject {
+            name: tag,
+            symbol: "folder",
+            description: "",
+            path: &dir.to_string_lossy(),
+            origin_kind: "folder",
+            origin_repo: None,
+        })
+        .unwrap()
+        .id;
+    firecrawl::save_settings(
+        world.db(),
+        &firecrawl::FirecrawlSettings {
+            consent: FirecrawlConsent::Granted,
+            api_key: std::env::var("FIRECRAWL_API_KEY").ok(),
+        },
+    )
+    .unwrap();
+    ProjectFolder { id, dir }
+}
+
+fn parse_args(file_path: &str) -> Value {
+    json!({ "tool": "firecrawl_parse", "arguments": { "filePath": file_path } })
+}
+
+#[test]
+fn parse_recusa_arquivo_fora_do_projeto_antes_de_enviar_qualquer_coisa() {
+    let world = world();
+    let project = granted_project_with_folder(&world, "parse-fora");
+    let axiom = world.agent("axiom", "Axiom", project.id);
+    let outside_dir = std::env::temp_dir().join(format!("vokia-firecrawl-segredo-{}", std::process::id()));
+    std::fs::create_dir_all(&outside_dir).unwrap();
+    let secret = outside_dir.join("segredo.csv");
+    std::fs::write(&secret, "chave,valor\n").unwrap();
+    let traversal = format!("../{}/segredo.csv", outside_dir.file_name().unwrap().to_string_lossy());
+
+    let absolute = world.call(&axiom, "firecrawl", parse_args(&secret.to_string_lossy()));
+    let relative = world.call(&axiom, "firecrawl", parse_args(&traversal));
+
+    for outcome in [&absolute, &relative] {
+        assert!(outcome.is_error, "arquivo fora do projeto não pode sair: {}", outcome.text);
+        assert!(outcome.text.contains("pasta do projeto"), "{}", outcome.text);
+    }
+    let _ = std::fs::remove_dir_all(outside_dir);
+}
+
+#[test]
+fn parse_recusa_formato_nao_suportado_e_arquivo_inexistente() {
+    let world = world();
+    let project = granted_project_with_folder(&world, "parse-formato");
+    let axiom = world.agent("axiom", "Axiom", project.id);
+    std::fs::write(project.dir.join("script.sh"), "echo oi\n").unwrap();
+
+    let unsupported = world.call(&axiom, "firecrawl", parse_args("script.sh"));
+    let missing = world.call(&axiom, "firecrawl", parse_args("nao-existe.pdf"));
+
+    assert!(unsupported.is_error);
+    assert!(unsupported.text.contains("Formato não suportado"), "{}", unsupported.text);
+    assert!(missing.is_error);
+    assert!(missing.text.contains("Arquivo não encontrado"), "{}", missing.text);
+}
+
+// Rede real: `cargo test firecrawl_live_session`. Sem FIRECRAWL_API_KEY a Firecrawl pode recusar por IP.
+#[test]
+fn firecrawl_live_session_converte_arquivo_do_projeto_em_markdown() {
+    let world = world();
+    let project = granted_project_with_folder(&world, "parse-live");
+    let axiom = world.agent("axiom", "Axiom", project.id);
+    std::fs::write(project.dir.join("precos.csv"), "produto,preco\nCafe Vokia,12\n").unwrap();
+
+    let parsed = world.call(&axiom, "firecrawl", parse_args("precos.csv"));
+    let from_cli = cli_call(&world, &axiom, "firecrawl", parse_args("precos.csv"));
+
+    for outcome in [&parsed, &from_cli] {
+        assert!(!outcome.is_error, "{}", outcome.text);
+        assert!(outcome.text.contains("Cafe Vokia"), "{}", outcome.text);
+    }
+}

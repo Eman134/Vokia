@@ -181,13 +181,13 @@ impl ToolScope {
     }
 }
 
-// Teto explícito do payload JSON de `tools/list` (baseline atual: ~12.7 KB Coordinator / ~10.6 KB Worker,
+// Teto explícito do payload JSON de `tools/list` (baseline atual: ~12.8 KB Coordinator / ~10.7 KB Worker,
 // já com a tool `firecrawl`, que precisa estar à vista para o agente disparar o consentimento).
 // Impede inflação acidental de tokens fixos pagos a cada turno; novos comandos devem entrar em `commands/dispatcher.rs`.
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 12_750;
+pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 12_780;
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 10_650;
+pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 10_670;
 
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn definitions_for_scope(scope: ToolScope) -> Vec<Value> {
@@ -494,7 +494,7 @@ pub fn definitions() -> Vec<Value> {
         // Sem execução em `call`: o protocolo repassa ao dispatcher, que pede o consentimento.
         tool(
             FIRECRAWL,
-            "Lê a web: tool firecrawl_scrape {url} ou firecrawl_search {query}; o 1º uso pede consentimento.",
+            "Firecrawl: firecrawl_scrape {url}, firecrawl_search {query}, firecrawl_parse {filePath} (PDF/Office). 1º uso pede consentimento.",
             json!({ "tool": { "type": "string" }, "arguments": { "type": "object" } }),
             &["tool"],
         ),

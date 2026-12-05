@@ -391,8 +391,8 @@ pub(super) fn schema_web_search() -> Value {
 pub(super) fn schema_firecrawl() -> Value {
     obj_schema(
         json!({
-            "tool": { "type": "string", "description": "Ferramenta do Firecrawl: firecrawl_scrape, firecrawl_search, firecrawl_map, firecrawl_crawl, firecrawl_check_crawl_status" },
-            "arguments": { "type": "object", "description": "Argumentos da ferramenta, ex.: {\"url\":\"https://...\",\"formats\":[\"markdown\"]} ou {\"query\":\"...\",\"limit\":5}" },
+            "tool": { "type": "string", "description": "Ferramenta do Firecrawl: firecrawl_scrape, firecrawl_search, firecrawl_map, firecrawl_crawl, firecrawl_check_crawl_status, firecrawl_parse" },
+            "arguments": { "type": "object", "description": "Argumentos da ferramenta, ex.: {\"url\":\"https://...\",\"formats\":[\"markdown\"]} ou {\"query\":\"...\",\"limit\":5} ou {\"filePath\":\"docs/relatorio.pdf\"}" },
             "projectId": { "type": "integer", "description": "ID do projeto (opcional; no MCP usa o projeto vinculado)" },
         }),
         &["tool"],

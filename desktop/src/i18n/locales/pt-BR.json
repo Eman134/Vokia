@@ -344,7 +344,7 @@
     "primaryProviderDesc": "Define o provedor padrão e os modelos dos 3 níveis usados pelos agentes.",
     "firecrawl": {
       "title": "Firecrawl",
-      "description": "Leitura de páginas e rastreamento de sites para os agentes (Claude, Codex, provedores ACP e, via vokia-cli, OpenCode e CLIs genéricas).",
+      "description": "Leitura de páginas, rastreamento de sites e conversão de documentos do projeto (PDF, Word, Excel, PowerPoint) para os agentes (Claude, Codex, provedores ACP e, via vokia-cli, OpenCode e CLIs genéricas).",
       "switchAria": "Ativar o Firecrawl para os agentes",
       "consent": {
         "pending": "Ainda não decidido: o Vokia pergunta quando um agente tentar usar.",
@@ -357,8 +357,8 @@
         "local": "Firecrawl Local (localhost:3002)",
         "keyless": "nuvem da Firecrawl sem chave (plano gratuito; só scrape, search e parse)"
       },
-      "cloudNotice": "URLs e buscas pedidas pelos agentes vão para os servidores da Firecrawl.",
-      "localDetected": "Firecrawl Local detectado: tudo roda na sua máquina.",
+      "cloudNotice": "URLs, buscas e arquivos do projeto que os agentes pedirem para ler vão para os servidores da Firecrawl.",
+      "localDetected": "Firecrawl Local detectado: scrape, map e crawl rodam na sua máquina; search e parse ainda passam pela nuvem da Firecrawl.",
       "localHint": "Para rodar tudo localmente, instale com {install} e deixe {serve} rodando.",
       "localNeedsNode": "O Firecrawl Local precisa do Node.js (npx) para ser entregue aos agentes; enquanto isso, usa a nuvem.",
       "apiKeyLabel": "Chave de API (opcional)",

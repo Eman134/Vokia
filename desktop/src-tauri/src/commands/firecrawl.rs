@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -8,7 +9,9 @@ use tokio::time::timeout;
 use crate::db::DbState;
 use crate::events::Agent;
 use crate::firecrawl::{self, FirecrawlBackend, FirecrawlConsent, FirecrawlStatus};
-use crate::i18n::{locale_from_app, tr};
+use crate::attachments;
+use crate::i18n::{locale_from_app, tr, Locale};
+use crate::projects::worktree;
 use crate::mcp::{ExternalMcpServer, McpToolClient};
 use crate::orchestrator::firecrawl_consent::request_consent;
 use crate::orchestrator::web_search::{truncate_chars, RESTRICTED_NETWORK_ERROR};
@@ -97,7 +100,24 @@ pub(crate) async fn firecrawl_exec(
     }
     let (backend, server) = firecrawl::resolve(&settings);
     let arguments = args.arguments.unwrap_or_else(|| json!({}));
-    let raw = timeout(CALL_TIMEOUT, call_tool(&server, &tool, arguments))
+    let call = async {
+        // Com `filePath` o Vokia envia o arquivo direto ao /v2/parse: o fluxo hospedado em duas fases
+        // exigiria que o agente fizesse o upload por conta própria.
+        match firecrawl::file_path_argument(&arguments).filter(|_| tool == firecrawl::PARSE_TOOL) {
+            Some(raw_path) => {
+                let file = project_file(app, project_id, raw_path, locale)?;
+                firecrawl::parse_file(
+                    &firecrawl::api_base(backend),
+                    settings.api_key(),
+                    &file,
+                    &arguments,
+                )
+                .await
+            }
+            None => call_tool(&server, &tool, arguments.clone()).await,
+        }
+    };
+    let raw = timeout(CALL_TIMEOUT, call)
         .await
         .map_err(|_| {
             tr(locale, "Tempo limite excedido ao chamar o Firecrawl.", "Firecrawl call timed out.")
@@ -132,6 +152,29 @@ pub(crate) fn save_firecrawl_settings_exec(
     }
     firecrawl::save_settings(db, &settings).map_err(|error| error.to_string())?;
     Ok(firecrawl::status(&settings))
+}
+
+fn project_file(
+    app: &AppHandle,
+    project_id: Option<i64>,
+    raw_path: &str,
+    locale: Locale,
+) -> Result<PathBuf, String> {
+    let project_id = project_id.ok_or_else(|| {
+        tr(locale, "Informe o projeto em `projectId` para ler arquivos.", "Provide `projectId` to read files.")
+            .to_string()
+    })?;
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    let project_dir = PathBuf::from(db.project(project_id).map_err(|error| error.to_string())?.path);
+    let data_dir = app.path().app_data_dir().map_err(|error| error.to_string())?;
+    let attachments = attachments::project_dir(&data_dir, project_id).map_err(|error| error.to_string())?;
+    let roots = [
+        project_dir.clone(),
+        attachments,
+        worktree::project_worktrees_dir(&data_dir, project_id),
+    ];
+    firecrawl::resolve_project_file(raw_path, &project_dir, &roots, locale)
 }
 
 async fn call_tool(server: &ExternalMcpServer, tool: &str, arguments: Value) -> Result<String, String> {

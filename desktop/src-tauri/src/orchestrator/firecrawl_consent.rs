@@ -38,8 +38,8 @@ pub(crate) fn request_consent(
             title: tr(locale, "Ativar o Firecrawl?", "Enable Firecrawl?").to_string(),
             detail: tr(
                 locale,
-                "O agente quer ler páginas da web com o Firecrawl. Sem chave de API e sem o Firecrawl Local rodando, as URLs e buscas vão para a nuvem da Firecrawl (plano gratuito sem cadastro). Ativado, o Firecrawl passa a ser entregue a todos os agentes; mude em Configurações › Pesquisa.",
-                "The agent wants to read web pages with Firecrawl. Without an API key or a running Firecrawl Local, URLs and searches go to the Firecrawl cloud (free keyless plan). Once enabled, Firecrawl is given to every agent; change it in Settings › Search.",
+                "O agente quer usar o Firecrawl para ler páginas da web e converter documentos do projeto (PDF, Office). URLs, buscas e arquivos enviados podem ir para a nuvem da Firecrawl (plano gratuito sem cadastro se não houver chave); só scrape, map e crawl ficam na máquina com o Firecrawl Local. Ativado, o Firecrawl passa a ser entregue a todos os agentes; mude em Configurações › Pesquisa.",
+                "The agent wants to use Firecrawl to read web pages and convert project documents (PDF, Office). URLs, searches and uploaded files may go to the Firecrawl cloud (free keyless plan when there is no key); only scrape, map and crawl stay on the machine with Firecrawl Local. Once enabled, Firecrawl is given to every agent; change it in Settings › Search.",
             )
             .to_string(),
             options: vec![CONSENT_ALLOW.to_string(), CONSENT_DENY.to_string()],
