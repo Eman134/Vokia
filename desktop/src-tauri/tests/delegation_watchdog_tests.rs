@@ -62,6 +62,7 @@ fn delegation(project_id: i64, agent: &Agent, age: Duration) -> ActiveDelegation
         ping_interval: PING,
         activated: false,
         retries: 0,
+        batch: None,
     }
 }
 
