@@ -36,6 +36,28 @@ Most AI coding tools give you a single chat window. Vokia gives you an **orchest
 
 ---
 
+## Anatomy of a Vokia agent
+
+![Anatomy of a Vokia agent: at the center, a request flowing from you to Ember, then to teams, the board and task threads, with what wakes it, how it thinks and what it knows on one side, and what it may do, what it uses and what it hands back on the other](docs/assets/vokia-anatomy.svg)
+
+<details>
+<summary>Text version</summary>
+
+At the center is **how work flows**: your request goes to **Ember**, the only built-in agent, a general orchestrator that routes it to a team leader or agent and never does the work itself. **Teams** group your own agents by layer (leadership, implementation, review…), each with a leader. The leader triages and plans the request into cards on the project **board** (Triage, Backlog, In progress, In review, Done), and each active card opens a **task thread**, where the participating agents (and parallel instances such as `backend-2`) work on the card's own branch; child cards run as subthreads.
+
+| Part | What it covers |
+| --- | --- |
+| **01 · Trigger** — what wakes it | A request in the action bar, an `@mention` or a direct chat · **Ember** routing it to the right leader · a card in triage or a stage freed by its dependencies · a teammate's `delegate` call · the watchdog resuming stalled stages |
+| **02 · Model** — how it thinks | **Claude Code**, **Codex** (persistent app-server), **OpenCode** and **Gemini / Antigravity** (ACP) on your own subscription · Basic / Intermediate / Advanced tier and reasoning effort · fallback to the next provider on limits, with a 32 KB handoff |
+| **03 · Context** — what it knows | Identity and instructions layered by team · the card's plan, stages and acceptance criteria · the bi-temporal memory graph · team, layers and flow · root `CLAUDE.md` / `AGENTS.md` and past threads |
+| **04 · Guardrails** — what it may do | Planning / Manual / Auto / Bypass execution modes · risky commands wait for your decision · its own worktree, branch `vokia/<id>` and port · coordination tools for leaders only · quotas (warn at 75%, pause at 90%) |
+| **05 · Tools** — what it uses | Its own CLI inside the worktree · the Vokia MCP tools · ~150 app commands on demand through `vokia-cli` · native or unified web search · channels and card threads |
+| **06 · Delivery** — what it hands back | `submit_for_review`, approved or returned · commits on its own branch · artifacts linked to the card · durable memory and skill suggestions · tokens, cost and time per stage |
+
+</details>
+
+---
+
 ## Features
 
 <table>

@@ -1,0 +1,266 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1416" viewBox="0 0 1800 1416" font-family="Geist, Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+<defs>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#d9d1bf"/></pattern>
+<marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#23324d"/></marker>
+<linearGradient id="vg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a3c"/><stop offset="1" stop-color="#e0524a"/></linearGradient>
+<linearGradient id="fg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f08a3c"/><stop offset="1" stop-color="#f6b24a"/></linearGradient>
+</defs>
+<rect width="1800" height="1416" fill="#fbf8f1"/>
+<rect width="1800" height="1416" fill="url(#dots)"/>
+<text x="900" y="92" text-anchor="middle" font-size="50" fill="#23324d" font-weight="600" letter-spacing="-0.5">Anatomy of a Vokia agent</text>
+<path d="M540 338 C 580 338, 550 325, 586 325" fill="none" stroke="#23324d" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#arr)"/>
+<rect x="44" y="155" width="500" height="376" rx="16" fill="#ebe3d2"/>
+<rect x="40" y="150" width="500" height="376" rx="16" fill="#fffdf8" stroke="#23324d" stroke-width="1.6"/>
+<rect x="60" y="168" width="40" height="40" rx="11" fill="#e8772e"/>
+<g transform="translate(68 176) scale(1)"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="114" y="184" font-size="12" letter-spacing="2.4" fill="#e8772e" font-family="'Geist Mono', Consolas, monospace" font-weight="700">01 · TRIGGER</text>
+<text x="114" y="206" font-size="21" fill="#23324d" font-weight="600">What wakes it</text>
+<line x1="60" y1="224" x2="520" y2="224" stroke="#e4dccb" stroke-width="1.2"/>
+<circle cx="78" cy="254" r="16" fill="#e8772e" fill-opacity="0.13"/>
+<g transform="translate(68 244) scale(0.8333333333333334)"><path d="M4 5h16v11H9l-5 4z M8 9h8 M8 12h5" fill="none" stroke="#e8772e" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="252" font-size="15.5" font-weight="600" fill="#23324d">Request</text>
+<text x="106" y="271" font-size="13.5" fill="#6a6558">Action bar, @mention or a direct chat.</text>
+<circle cx="78" cy="309" r="16" fill="#e8772e" fill-opacity="0.13"/>
+<g transform="translate(68 299) scale(0.8333333333333334)"><path d="M4 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M16 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M16 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 7v4a4 4 0 0 0 4 4h6 M8 5h8" fill="none" stroke="#e8772e" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="307" font-size="15.5" font-weight="600" fill="#23324d">Ember routing</text>
+<text x="106" y="326" font-size="13.5" fill="#6a6558">The built-in orchestrator picks the leader.</text>
+<circle cx="78" cy="364" r="16" fill="#e8772e" fill-opacity="0.13"/>
+<g transform="translate(68 354) scale(0.8333333333333334)"><path d="M4 4h16v16H4z M8 9h8 M8 13h5" fill="none" stroke="#e8772e" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="362" font-size="15.5" font-weight="600" fill="#23324d">Card stage</text>
+<text x="106" y="381" font-size="13.5" fill="#6a6558">Triage, or a stage freed by its dependencies.</text>
+<circle cx="78" cy="419" r="16" fill="#e8772e" fill-opacity="0.13"/>
+<g transform="translate(68 409) scale(0.8333333333333334)"><path d="M4 12h13 M12 6l6 6-6 6" fill="none" stroke="#e8772e" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="417" font-size="15.5" font-weight="600" fill="#23324d">Delegation</text>
+<text x="106" y="436" font-size="13.5" fill="#6a6558">A teammate calls delegate over MCP.</text>
+<circle cx="78" cy="474" r="16" fill="#e8772e" fill-opacity="0.13"/>
+<g transform="translate(68 464) scale(0.8333333333333334)"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 7v5l3 2" fill="none" stroke="#e8772e" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="472" font-size="15.5" font-weight="600" fill="#23324d">Watchdog</text>
+<text x="106" y="491" font-size="13.5" fill="#6a6558">Stalled stages and unfinished turns resume.</text>
+<path d="M540 738 C 580 738, 550 560, 586 560" fill="none" stroke="#23324d" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#arr)"/>
+<rect x="44" y="555" width="500" height="376" rx="16" fill="#ebe3d2"/>
+<rect x="40" y="550" width="500" height="376" rx="16" fill="#fffdf8" stroke="#23324d" stroke-width="1.6"/>
+<rect x="60" y="568" width="40" height="40" rx="11" fill="#7462e6"/>
+<g transform="translate(68 576) scale(1)"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="114" y="584" font-size="12" letter-spacing="2.4" fill="#7462e6" font-family="'Geist Mono', Consolas, monospace" font-weight="700">02 · MODEL</text>
+<text x="114" y="606" font-size="21" fill="#23324d" font-weight="600">How it thinks</text>
+<line x1="60" y1="624" x2="520" y2="624" stroke="#e4dccb" stroke-width="1.2"/>
+<circle cx="78" cy="654" r="16" fill="#7462e6" fill-opacity="0.13"/>
+<g transform="translate(68 644) scale(0.8333333333333334)"><path d="M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4" fill="none" stroke="#7462e6" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="652" font-size="15.5" font-weight="600" fill="#23324d">Claude Code</text>
+<text x="106" y="671" font-size="13.5" fill="#6a6558">Anthropic models, on your subscription.</text>
+<circle cx="78" cy="709" r="16" fill="#7462e6" fill-opacity="0.13"/>
+<g transform="translate(68 699) scale(0.8333333333333334)"><path d="M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4" fill="none" stroke="#7462e6" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="707" font-size="15.5" font-weight="600" fill="#23324d">Codex</text>
+<text x="106" y="726" font-size="13.5" fill="#6a6558">OpenAI models, persistent app-server.</text>
+<circle cx="78" cy="764" r="16" fill="#7462e6" fill-opacity="0.13"/>
+<g transform="translate(68 754) scale(0.8333333333333334)"><path d="M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4" fill="none" stroke="#7462e6" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="762" font-size="15.5" font-weight="600" fill="#23324d">OpenCode · Gemini</text>
+<text x="106" y="781" font-size="13.5" fill="#6a6558">Over ACP, with a local MCP relay.</text>
+<circle cx="78" cy="819" r="16" fill="#7462e6" fill-opacity="0.13"/>
+<g transform="translate(68 809) scale(0.8333333333333334)"><path d="M12 3l9 5-9 5-9-5z M3 13l9 5 9-5" fill="none" stroke="#7462e6" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="817" font-size="15.5" font-weight="600" fill="#23324d">Tier &amp; effort</text>
+<text x="106" y="836" font-size="13.5" fill="#6a6558">Basic, Intermediate or Advanced, plus effort.</text>
+<circle cx="78" cy="874" r="16" fill="#7462e6" fill-opacity="0.13"/>
+<g transform="translate(68 864) scale(0.8333333333333334)"><path d="M4 7h4l8 10h4 M4 17h4l2-2.5 M14 9.5L16 7h4 M18 5l2 2-2 2 M18 15l2 2-2 2" fill="none" stroke="#7462e6" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="872" font-size="15.5" font-weight="600" fill="#23324d">Fallback</text>
+<text x="106" y="891" font-size="13.5" fill="#6a6558">Next provider on limits, with a 32 KB handoff.</text>
+<path d="M540 1138 C 580 1138, 550 1030, 586 1030" fill="none" stroke="#23324d" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#arr)"/>
+<rect x="44" y="955" width="500" height="376" rx="16" fill="#ebe3d2"/>
+<rect x="40" y="950" width="500" height="376" rx="16" fill="#fffdf8" stroke="#23324d" stroke-width="1.6"/>
+<rect x="60" y="968" width="40" height="40" rx="11" fill="#2f74d8"/>
+<g transform="translate(68 976) scale(1)"><path d="M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2z M5 20V5 M9 7h6 M9 11h4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="114" y="984" font-size="12" letter-spacing="2.4" fill="#2f74d8" font-family="'Geist Mono', Consolas, monospace" font-weight="700">03 · CONTEXT</text>
+<text x="114" y="1006" font-size="21" fill="#23324d" font-weight="600">What it knows</text>
+<line x1="60" y1="1024" x2="520" y2="1024" stroke="#e4dccb" stroke-width="1.2"/>
+<circle cx="78" cy="1054" r="16" fill="#2f74d8" fill-opacity="0.13"/>
+<g transform="translate(68 1044) scale(0.8333333333333334)"><path d="M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M4 21a8 8 0 0 1 16 0" fill="none" stroke="#2f74d8" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="1052" font-size="15.5" font-weight="600" fill="#23324d">Identity</text>
+<text x="106" y="1071" font-size="13.5" fill="#6a6558">Role and instructions layered by team.</text>
+<circle cx="78" cy="1109" r="16" fill="#2f74d8" fill-opacity="0.13"/>
+<g transform="translate(68 1099) scale(0.8333333333333334)"><path d="M10 6h10 M10 12h10 M10 18h10 M4 6l1.5 1.5L8 5 M4 12l1.5 1.5L8 11 M4 18l1.5 1.5L8 17" fill="none" stroke="#2f74d8" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="1107" font-size="15.5" font-weight="600" fill="#23324d">Plan &amp; criteria</text>
+<text x="106" y="1126" font-size="13.5" fill="#6a6558">The card, its stages and acceptance checks.</text>
+<circle cx="78" cy="1164" r="16" fill="#2f74d8" fill-opacity="0.13"/>
+<g transform="translate(68 1154) scale(0.8333333333333334)"><path d="M3.8 6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0 M15.8 8a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0 M7.8 18a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0 M8 6.4l7.8 1.2 M6.8 8l2.5 7.9 M11.6 16.4l5-6.6" fill="none" stroke="#2f74d8" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="1162" font-size="15.5" font-weight="600" fill="#23324d">Memory graph</text>
+<text x="106" y="1181" font-size="13.5" fill="#6a6558">Bi-temporal facts and file maps.</text>
+<circle cx="78" cy="1219" r="16" fill="#2f74d8" fill-opacity="0.13"/>
+<g transform="translate(68 1209) scale(0.8333333333333334)"><path d="M5.8 8a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0 M3 20a6 6 0 0 1 12 0 M14.4 9a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0 M15.5 14.2A5 5 0 0 1 21 19" fill="none" stroke="#2f74d8" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="1217" font-size="15.5" font-weight="600" fill="#23324d">Team &amp; flow</text>
+<text x="106" y="1236" font-size="13.5" fill="#6a6558">Layers, leader and where the arrows go.</text>
+<circle cx="78" cy="1274" r="16" fill="#2f74d8" fill-opacity="0.13"/>
+<g transform="translate(68 1264) scale(0.8333333333333334)"><path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5" fill="none" stroke="#2f74d8" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="106" y="1272" font-size="15.5" font-weight="600" fill="#23324d">Rules &amp; history</text>
+<text x="106" y="1291" font-size="13.5" fill="#6a6558">CLAUDE.md, AGENTS.md and past threads.</text>
+<path d="M1210 325 C 1250 325, 1220 338, 1256 338" fill="none" stroke="#23324d" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#arr)"/>
+<rect x="1264" y="155" width="500" height="376" rx="16" fill="#ebe3d2"/>
+<rect x="1260" y="150" width="500" height="376" rx="16" fill="#fffdf8" stroke="#23324d" stroke-width="1.6"/>
+<rect x="1280" y="168" width="40" height="40" rx="11" fill="#3f4a5c"/>
+<g transform="translate(1288 176) scale(1)"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1334" y="184" font-size="12" letter-spacing="2.4" fill="#3f4a5c" font-family="'Geist Mono', Consolas, monospace" font-weight="700">04 · GUARDRAILS</text>
+<text x="1334" y="206" font-size="21" fill="#23324d" font-weight="600">What it may do</text>
+<line x1="1280" y1="224" x2="1740" y2="224" stroke="#e4dccb" stroke-width="1.2"/>
+<circle cx="1298" cy="254" r="16" fill="#3f4a5c" fill-opacity="0.13"/>
+<g transform="translate(1288 244) scale(0.8333333333333334)"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4" fill="none" stroke="#3f4a5c" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="252" font-size="15.5" font-weight="600" fill="#23324d">Execution mode</text>
+<text x="1326" y="271" font-size="13.5" fill="#6a6558">Planning, Manual, Auto or Bypass.</text>
+<circle cx="1298" cy="309" r="16" fill="#3f4a5c" fill-opacity="0.13"/>
+<g transform="translate(1288 299) scale(0.8333333333333334)"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M8 12l3 3 5-6" fill="none" stroke="#3f4a5c" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="307" font-size="15.5" font-weight="600" fill="#23324d">Approvals</text>
+<text x="1326" y="326" font-size="13.5" fill="#6a6558">Risky commands wait for your decision.</text>
+<circle cx="1298" cy="364" r="16" fill="#3f4a5c" fill-opacity="0.13"/>
+<g transform="translate(1288 354) scale(0.8333333333333334)"><path d="M4 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M16 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 7v10 M18 9a6 6 0 0 1-6 6H8" fill="none" stroke="#3f4a5c" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="362" font-size="15.5" font-weight="600" fill="#23324d">Own worktree</text>
+<text x="1326" y="381" font-size="13.5" fill="#6a6558">Branch vokia/&lt;id&gt; and a port per card.</text>
+<circle cx="1298" cy="419" r="16" fill="#3f4a5c" fill-opacity="0.13"/>
+<g transform="translate(1288 409) scale(0.8333333333333334)"><path d="M6 11h12v10H6z M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#3f4a5c" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="417" font-size="15.5" font-weight="600" fill="#23324d">Tool scopes</text>
+<text x="1326" y="436" font-size="13.5" fill="#6a6558">Coordination tools for leaders only.</text>
+<circle cx="1298" cy="474" r="16" fill="#3f4a5c" fill-opacity="0.13"/>
+<g transform="translate(1288 464) scale(0.8333333333333334)"><path d="M4 17a8 8 0 0 1 16 0 M12 17l4-5" fill="none" stroke="#3f4a5c" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="472" font-size="15.5" font-weight="600" fill="#23324d">Quotas</text>
+<text x="1326" y="491" font-size="13.5" fill="#6a6558">Warn at 75%, pause at 90% of the window.</text>
+<path d="M1210 560 C 1250 560, 1220 738, 1256 738" fill="none" stroke="#23324d" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#arr)"/>
+<rect x="1264" y="555" width="500" height="376" rx="16" fill="#ebe3d2"/>
+<rect x="1260" y="550" width="500" height="376" rx="16" fill="#fffdf8" stroke="#23324d" stroke-width="1.6"/>
+<rect x="1280" y="568" width="40" height="40" rx="11" fill="#139c8f"/>
+<g transform="translate(1288 576) scale(1)"><path d="M15 5a4 4 0 0 0-5 5L4 16l4 4 6-6a4 4 0 0 0 5-5l-3 3-3-1-1-3z" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1334" y="584" font-size="12" letter-spacing="2.4" fill="#139c8f" font-family="'Geist Mono', Consolas, monospace" font-weight="700">05 · TOOLS</text>
+<text x="1334" y="606" font-size="21" fill="#23324d" font-weight="600">What it uses</text>
+<line x1="1280" y1="624" x2="1740" y2="624" stroke="#e4dccb" stroke-width="1.2"/>
+<circle cx="1298" cy="654" r="16" fill="#139c8f" fill-opacity="0.13"/>
+<g transform="translate(1288 644) scale(0.8333333333333334)"><path d="M3 5h18v14H3z M7 10l3 2-3 2 M12 15h5" fill="none" stroke="#139c8f" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="652" font-size="15.5" font-weight="600" fill="#23324d">Its own CLI</text>
+<text x="1326" y="671" font-size="13.5" fill="#6a6558">Terminal and edits inside the worktree.</text>
+<circle cx="1298" cy="709" r="16" fill="#139c8f" fill-opacity="0.13"/>
+<g transform="translate(1288 699) scale(0.8333333333333334)"><path d="M9 3v5 M15 3v5 M6 8h12v3a6 6 0 0 1-12 0z M12 17v4" fill="none" stroke="#139c8f" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="707" font-size="15.5" font-weight="600" fill="#23324d">Vokia MCP</text>
+<text x="1326" y="726" font-size="13.5" fill="#6a6558">Cards, plans, decisions and delegation.</text>
+<circle cx="1298" cy="764" r="16" fill="#139c8f" fill-opacity="0.13"/>
+<g transform="translate(1288 754) scale(0.8333333333333334)"><path d="M5 17l5-5-5-5 M12 19h8" fill="none" stroke="#139c8f" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="762" font-size="15.5" font-weight="600" fill="#23324d">vokia-cli</text>
+<text x="1326" y="781" font-size="13.5" fill="#6a6558">~150 app commands found on demand.</text>
+<circle cx="1298" cy="819" r="16" fill="#139c8f" fill-opacity="0.13"/>
+<g transform="translate(1288 809) scale(0.8333333333333334)"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M3 12h18 M12 3c3.5 3.5 3.5 14.5 0 18 M12 3c-3.5 3.5-3.5 14.5 0 18" fill="none" stroke="#139c8f" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="817" font-size="15.5" font-weight="600" fill="#23324d">Web</text>
+<text x="1326" y="836" font-size="13.5" fill="#6a6558">Native search or the unified web_search.</text>
+<circle cx="1298" cy="874" r="16" fill="#139c8f" fill-opacity="0.13"/>
+<g transform="translate(1288 864) scale(0.8333333333333334)"><path d="M10 3L8 21 M16 3l-2 18 M4 9h16 M4 15h16" fill="none" stroke="#139c8f" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="872" font-size="15.5" font-weight="600" fill="#23324d">Channels</text>
+<text x="1326" y="891" font-size="13.5" fill="#6a6558">#geral, #triagem and card threads.</text>
+<path d="M1210 1030 C 1250 1030, 1220 1138, 1256 1138" fill="none" stroke="#23324d" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#arr)"/>
+<rect x="1264" y="955" width="500" height="376" rx="16" fill="#ebe3d2"/>
+<rect x="1260" y="950" width="500" height="376" rx="16" fill="#fffdf8" stroke="#23324d" stroke-width="1.6"/>
+<rect x="1280" y="968" width="40" height="40" rx="11" fill="#3b9a4b"/>
+<g transform="translate(1288 976) scale(1)"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1334" y="984" font-size="12" letter-spacing="2.4" fill="#3b9a4b" font-family="'Geist Mono', Consolas, monospace" font-weight="700">06 · DELIVERY</text>
+<text x="1334" y="1006" font-size="21" fill="#23324d" font-weight="600">What it hands back</text>
+<line x1="1280" y1="1024" x2="1740" y2="1024" stroke="#e4dccb" stroke-width="1.2"/>
+<circle cx="1298" cy="1054" r="16" fill="#3b9a4b" fill-opacity="0.13"/>
+<g transform="translate(1288 1044) scale(0.8333333333333334)"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" fill="none" stroke="#3b9a4b" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="1052" font-size="15.5" font-weight="600" fill="#23324d">Review</text>
+<text x="1326" y="1071" font-size="13.5" fill="#6a6558">submit_for_review: approve or return.</text>
+<circle cx="1298" cy="1109" r="16" fill="#3b9a4b" fill-opacity="0.13"/>
+<g transform="translate(1288 1099) scale(0.8333333333333334)"><path d="M12 3v8 M8 7h8 M8 17h8 M5 21h14" fill="none" stroke="#3b9a4b" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="1107" font-size="15.5" font-weight="600" fill="#23324d">Branch &amp; diff</text>
+<text x="1326" y="1126" font-size="13.5" fill="#6a6558">Commits on its own branch.</text>
+<circle cx="1298" cy="1164" r="16" fill="#3b9a4b" fill-opacity="0.13"/>
+<g transform="translate(1288 1154) scale(0.8333333333333334)"><path d="M6 3h9l4 4v14H6z M14 3v5h5" fill="none" stroke="#3b9a4b" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="1162" font-size="15.5" font-weight="600" fill="#23324d">Artifacts</text>
+<text x="1326" y="1181" font-size="13.5" fill="#6a6558">Plans, specs and decisions, linked.</text>
+<circle cx="1298" cy="1219" r="16" fill="#3b9a4b" fill-opacity="0.13"/>
+<g transform="translate(1288 1209) scale(0.8333333333333334)"><path d="M6 3h12v18l-6-4-6 4z" fill="none" stroke="#3b9a4b" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="1217" font-size="15.5" font-weight="600" fill="#23324d">Memory</text>
+<text x="1326" y="1236" font-size="13.5" fill="#6a6558">Durable facts and skill suggestions.</text>
+<circle cx="1298" cy="1274" r="16" fill="#3b9a4b" fill-opacity="0.13"/>
+<g transform="translate(1288 1264) scale(0.8333333333333334)"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z M4 7v5c0 1.7 3.6 3 8 3s8-1.3 8-3V7 M4 12v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5" fill="none" stroke="#3b9a4b" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1326" y="1272" font-size="15.5" font-weight="600" fill="#23324d">Usage</text>
+<text x="1326" y="1291" font-size="13.5" fill="#6a6558">Tokens, cost and time per stage.</text>
+<rect x="595" y="156" width="620" height="1176" rx="28" fill="#ebe3d2"/>
+<rect x="590" y="150" width="620" height="1176" rx="28" fill="#fffdf8" stroke="#23324d" stroke-width="2.2"/>
+<text x="900" y="188" text-anchor="middle" font-size="11.5" letter-spacing="2.2" fill="#1d5fd6" font-family="'Geist Mono', Consolas, monospace">HOW WORK FLOWS</text>
+<rect x="830" y="208" width="140" height="40" rx="20" fill="#23324d"/>
+<g transform="translate(856 218) scale(0.8333333333333334)"><path d="M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M4 21a8 8 0 0 1 16 0" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="908" y="234" text-anchor="middle" font-size="16" font-weight="600" fill="#fff">You</text>
+<path d="M900 248 V278" stroke="#23324d" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="630" y="282" width="540" height="96" rx="18" fill="#fdeee0" stroke="#f08a3c" stroke-width="2"/>
+<g transform="translate(648 298) scale(1)">
+<path d="M6 16 H20 L32 44 L44 16 H58 L38 60 H26 Z" fill="url(#vg)"/>
+<path d="M32 40 C 24 34, 23 25, 28 18 C 31 14, 31 9, 29 3 C 38 7, 43 15, 41 24 C 40 29, 37 33, 32 40 Z" fill="url(#fg)"/>
+<path d="M32 34 C 29 31, 28 27, 30 23 C 31 21, 32 19, 32 16 C 35 19, 36 23, 35 27 C 34 30, 33 32, 32 34 Z" fill="#ffe08a"/>
+</g>
+<text x="728" y="320" font-size="22" font-weight="700" fill="#23324d">Ember</text>
+<rect x="808" y="303" width="76" height="22" rx="11" fill="#f08a3c"/>
+<text x="846" y="318.5" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff" font-family="'Geist Mono', Consolas, monospace">BUILT-IN</text>
+<text x="728" y="344" font-size="14" fill="#6a6558">General orchestrator: routes every request to a team</text>
+<text x="728" y="362" font-size="14" fill="#6a6558">leader or agent, and never does the work itself.</text>
+<path d="M860 378 C 860 407, 760 407, 760 436" fill="none" stroke="#23324d" stroke-width="2" marker-end="url(#arr)"/><path d="M940 378 C 940 407, 1040 407, 1040 436" fill="none" stroke="#23324d" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="630" y="440" width="260" height="232" rx="16" fill="#f7f3ea" stroke="#cfc5b0" stroke-width="1.5"/>
+<g transform="translate(646 456) scale(0.8333333333333334)"><path d="M5.8 8a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0 M3 20a6 6 0 0 1 12 0 M14.4 9a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0 M15.5 14.2A5 5 0 0 1 21 19" fill="none" stroke="#23324d" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="674" y="472" font-size="16.5" font-weight="700" fill="#23324d">Product team</text>
+<text x="648" y="500" text-anchor="start" font-size="11.5" letter-spacing="2.2" fill="#8a8473" font-family="'Geist Mono', Consolas, monospace">LEADERSHIP</text><rect x="646" y="510" width="111.95" height="26" rx="13" fill="#f4efe3" stroke="#e1d8c4"/><circle cx="659" cy="523" r="10" fill="#7462e6"/><text x="659" y="526.8" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">T</text><text x="675" y="527.5" font-size="13" font-weight="600" fill="#23324d">Tech Lead ★</text>
+<text x="648" y="558" text-anchor="start" font-size="11.5" letter-spacing="2.2" fill="#8a8473" font-family="'Geist Mono', Consolas, monospace">IMPLEMENTATION</text><rect x="646" y="568" width="92.6" height="26" rx="13" fill="#f4efe3" stroke="#e1d8c4"/><circle cx="659" cy="581" r="10" fill="#2f74d8"/><text x="659" y="584.8" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">F</text><text x="675" y="585.5" font-size="13" font-weight="600" fill="#23324d">Frontend</text><rect x="746.6" y="568" width="86.15" height="26" rx="13" fill="#f4efe3" stroke="#e1d8c4"/><circle cx="759.6" cy="581" r="10" fill="#139c8f"/><text x="759.6" y="584.8" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">B</text><text x="775.6" y="585.5" font-size="13" font-weight="600" fill="#23324d">Backend</text>
+<text x="648" y="616" text-anchor="start" font-size="11.5" letter-spacing="2.2" fill="#8a8473" font-family="'Geist Mono', Consolas, monospace">REVIEW</text><rect x="646" y="626" width="53.9" height="26" rx="13" fill="#f4efe3" stroke="#e1d8c4"/><circle cx="659" cy="639" r="10" fill="#3b9a4b"/><text x="659" y="642.8" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">Q</text><text x="675" y="643.5" font-size="13" font-weight="600" fill="#23324d">QA</text>
+<rect x="910" y="440" width="260" height="232" rx="16" fill="#f7f3ea" stroke="#cfc5b0" stroke-width="1.5"/>
+<g transform="translate(926 456) scale(0.8333333333333334)"><path d="M5.8 8a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0 M3 20a6 6 0 0 1 12 0 M14.4 9a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0 M15.5 14.2A5 5 0 0 1 21 19" fill="none" stroke="#23324d" stroke-width="2.28" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="954" y="472" font-size="16.5" font-weight="700" fill="#23324d">Research team</text>
+<text x="928" y="500" text-anchor="start" font-size="11.5" letter-spacing="2.2" fill="#8a8473" font-family="'Geist Mono', Consolas, monospace">LEADERSHIP</text><rect x="926" y="510" width="137.75" height="26" rx="13" fill="#f4efe3" stroke="#e1d8c4"/><circle cx="939" cy="523" r="10" fill="#e8772e"/><text x="939" y="526.8" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">R</text><text x="955" y="527.5" font-size="13" font-weight="600" fill="#23324d">Research Lead ★</text>
+<text x="928" y="558" text-anchor="start" font-size="11.5" letter-spacing="2.2" fill="#8a8473" font-family="'Geist Mono', Consolas, monospace">RESEARCH</text><rect x="926" y="568" width="105.5" height="26" rx="13" fill="#f4efe3" stroke="#e1d8c4"/><circle cx="939" cy="581" r="10" fill="#c2558a"/><text x="939" y="584.8" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">R</text><text x="955" y="585.5" font-size="13" font-weight="600" fill="#23324d">Researcher</text>
+<text x="928" y="616" text-anchor="start" font-size="11.5" letter-spacing="2.2" fill="#8a8473" font-family="'Geist Mono', Consolas, monospace">REVIEW</text><rect x="926" y="626" width="92.6" height="26" rx="13" fill="#f4efe3" stroke="#e1d8c4"/><circle cx="939" cy="639" r="10" fill="#8a6d3b"/><text x="939" y="642.8" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">R</text><text x="955" y="643.5" font-size="13" font-weight="600" fill="#23324d">Reviewer</text>
+<text x="900" y="694" text-anchor="middle" font-size="13" fill="#6a6558">★ team leader · every agent besides Ember is yours to configure</text>
+<text x="900" y="718" text-anchor="middle" font-size="13" fill="#6a6558">the leader triages and plans the request into cards</text>
+<path d="M900 726 V746" stroke="#23324d" stroke-width="2" marker-end="url(#arr)"/><text x="630" y="754" text-anchor="start" font-size="11.5" letter-spacing="2.2" fill="#1d5fd6" font-family="'Geist Mono', Consolas, monospace">BOARD</text><rect x="630" y="762" width="540" height="104" rx="14" fill="#fff" stroke="#23324d" stroke-width="1.5"/>
+<rect x="642" y="772" width="100" height="84" rx="9" fill="#f7f3ea"/>
+<circle cx="653" cy="786" r="3.5" fill="#8a8473"/>
+<text x="661" y="790" font-size="11" font-weight="600" fill="#23324d">Triage</text>
+<text x="734" y="790" text-anchor="end" font-size="10.5" fill="#8a8473" font-family="'Geist Mono', Consolas, monospace">1</text>
+<rect x="647" y="798" width="90" height="24" rx="6" fill="#fff" stroke="#e1d8c4" stroke-width="1"/>
+<text x="653" y="814" font-size="10.5" fill="#23324d"><tspan fill="#1d5fd6" font-weight="700" font-family="'Geist Mono', Consolas, monospace">#T15</tspan> Login</text>
+<rect x="746" y="772" width="100" height="84" rx="9" fill="#f7f3ea"/>
+<circle cx="757" cy="786" r="3.5" fill="#8a8473"/>
+<text x="765" y="790" font-size="11" font-weight="600" fill="#23324d">Backlog</text>
+<text x="838" y="790" text-anchor="end" font-size="10.5" fill="#8a8473" font-family="'Geist Mono', Consolas, monospace">2</text>
+<rect x="751" y="798" width="90" height="24" rx="6" fill="#fff" stroke="#e1d8c4" stroke-width="1"/>
+<text x="757" y="814" font-size="10.5" fill="#23324d"><tspan fill="#1d5fd6" font-weight="700" font-family="'Geist Mono', Consolas, monospace">#T16</tspan> Theme</text>
+<rect x="751" y="828" width="90" height="24" rx="6" fill="#fff" stroke="#e1d8c4" stroke-width="1"/>
+<text x="757" y="844" font-size="10.5" fill="#23324d"><tspan fill="#1d5fd6" font-weight="700" font-family="'Geist Mono', Consolas, monospace">#T17</tspan> Export</text>
+<rect x="850" y="772" width="100" height="84" rx="9" fill="#f7f3ea"/>
+<circle cx="861" cy="786" r="3.5" fill="#e8772e"/>
+<text x="869" y="790" font-size="11" font-weight="600" fill="#23324d">In progress</text>
+<text x="942" y="790" text-anchor="end" font-size="10.5" fill="#8a8473" font-family="'Geist Mono', Consolas, monospace">2</text>
+<rect x="855" y="798" width="90" height="24" rx="6" fill="#fff" stroke="#e8772e" stroke-width="1.6"/>
+<text x="861" y="814" font-size="10.5" fill="#23324d"><tspan fill="#1d5fd6" font-weight="700" font-family="'Geist Mono', Consolas, monospace">#T12</tspan> Checkout</text>
+<rect x="855" y="828" width="90" height="24" rx="6" fill="#fff" stroke="#e8772e" stroke-width="1.6"/>
+<text x="861" y="844" font-size="10.5" fill="#23324d"><tspan fill="#1d5fd6" font-weight="700" font-family="'Geist Mono', Consolas, monospace">#T14</tspan> Research</text>
+<rect x="954" y="772" width="100" height="84" rx="9" fill="#f7f3ea"/>
+<circle cx="965" cy="786" r="3.5" fill="#2f74d8"/>
+<text x="973" y="790" font-size="11" font-weight="600" fill="#23324d">In review</text>
+<text x="1046" y="790" text-anchor="end" font-size="10.5" fill="#8a8473" font-family="'Geist Mono', Consolas, monospace">1</text>
+<rect x="959" y="798" width="90" height="24" rx="6" fill="#fff" stroke="#2f74d8" stroke-width="1.6"/>
+<text x="965" y="814" font-size="10.5" fill="#23324d"><tspan fill="#1d5fd6" font-weight="700" font-family="'Geist Mono', Consolas, monospace">#T13</tspan> Webhook</text>
+<rect x="1058" y="772" width="100" height="84" rx="9" fill="#f7f3ea"/>
+<circle cx="1069" cy="786" r="3.5" fill="#3b9a4b"/>
+<text x="1077" y="790" font-size="11" font-weight="600" fill="#23324d">Done</text>
+<text x="1150" y="790" text-anchor="end" font-size="10.5" fill="#8a8473" font-family="'Geist Mono', Consolas, monospace">2</text>
+<rect x="1063" y="798" width="90" height="24" rx="6" fill="#fff" stroke="#e1d8c4" stroke-width="1"/>
+<text x="1069" y="814" font-size="10.5" fill="#a39d8c"><tspan fill="#a39d8c" font-weight="700" font-family="'Geist Mono', Consolas, monospace">#T09</tspan> Onboard</text>
+<rect x="1063" y="828" width="90" height="24" rx="6" fill="#fff" stroke="#e1d8c4" stroke-width="1"/>
+<text x="1069" y="844" font-size="10.5" fill="#a39d8c"><tspan fill="#a39d8c" font-weight="700" font-family="'Geist Mono', Consolas, monospace">#T10</tspan> Settings</text>
+<text x="900" y="890" text-anchor="middle" font-size="13" fill="#6a6558">each active card opens a thread on its own branch</text>
+<path d="M900 898 V918" stroke="#23324d" stroke-width="2" marker-end="url(#arr)"/><text x="630" y="932" text-anchor="start" font-size="11.5" letter-spacing="2.2" fill="#1d5fd6" font-family="'Geist Mono', Consolas, monospace">TASK THREADS</text><rect x="630" y="940" width="540" height="190" rx="16" fill="#fff" stroke="#23324d" stroke-width="1.5"/>
+<text x="648" y="970" font-size="16" font-weight="700" fill="#23324d"><tspan fill="#1d5fd6" font-family="'Geist Mono', Consolas, monospace">#T12</tspan>  Pix checkout</text>
+<rect x="1050.6" y="953" width="103.4" height="24" rx="12" fill="#e8772e" fill-opacity="0.14"/><text x="1102.3" y="969.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#e8772e">In progress</text>
+<g transform="translate(648 984) scale(0.6666666666666666)"><path d="M4 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M16 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 7v10 M18 9a6 6 0 0 1-6 6H8" fill="none" stroke="#6a6558" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="670" y="997" font-size="13" fill="#6a6558">vokia/T12  ·  owner Tech Lead</text>
+<rect x="648" y="1010" width="99.05000000000001" height="26" rx="13" fill="#f4efe3" stroke="#e1d8c4"/><circle cx="661" cy="1023" r="10" fill="#7462e6"/><text x="661" y="1026.8" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">T</text><text x="677" y="1027.5" font-size="13" font-weight="600" fill="#23324d">Tech Lead</text><rect x="755.05" y="1010" width="92.6" height="26" rx="13" fill="#f4efe3" stroke="#e1d8c4"/><circle cx="768.05" cy="1023" r="10" fill="#2f74d8"/><text x="768.05" y="1026.8" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">F</text><text x="784.05" y="1027.5" font-size="13" font-weight="600" fill="#23324d">Frontend</text><rect x="855.65" y="1010" width="170" height="26" rx="13" fill="#f4efe3" stroke="#e1d8c4"/><circle cx="868.65" cy="1023" r="10" fill="#139c8f"/><text x="868.65" y="1026.8" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">B</text><text x="884.65" y="1027.5" font-size="13" font-weight="600" fill="#23324d">backend-2 · instance</text><text x="652" y="1058" font-size="13" font-weight="700" fill="#3b9a4b">✓</text><text x="672" y="1058" font-size="13.5" fill="#23324d">Plan approved · 3 stages</text><text x="652" y="1080" font-size="13" font-weight="700" fill="#e8772e">▶</text><text x="672" y="1080" font-size="13.5" fill="#23324d">Implement · Frontend and backend-2 in parallel</text><text x="652" y="1102" font-size="13" font-weight="700" fill="#a39d8c">○</text><text x="672" y="1102" font-size="13.5" fill="#23324d">Review · QA, then back to you</text>
+<path d="M660 1122 V1156 H680" fill="none" stroke="#cfc5b0" stroke-width="2"/>
+<rect x="684" y="1138" width="486" height="38" rx="12" fill="#f7f3ea" stroke="#cfc5b0"/>
+<text x="700" y="1162" font-size="14" fill="#23324d"><tspan fill="#1d5fd6" font-family="'Geist Mono', Consolas, monospace">#T13</tspan>  PSP webhook  ·  subthread  ·  Backend</text>
+<rect x="1069.4" y="1145" width="88.60000000000001" height="24" rx="12" fill="#2f74d8" fill-opacity="0.14"/><text x="1113.7" y="1161.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#2f74d8">In review</text>
+<rect x="630" y="1192" width="540" height="104" rx="16" fill="#fff" stroke="#23324d" stroke-width="1.5"/>
+<text x="648" y="1222" font-size="16" font-weight="700" fill="#23324d"><tspan fill="#1d5fd6" font-family="'Geist Mono', Consolas, monospace">#T14</tspan>  Market research</text>
+<rect x="1050.6" y="1205" width="103.4" height="24" rx="12" fill="#e8772e" fill-opacity="0.14"/><text x="1102.3" y="1221.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#e8772e">In progress</text>
+<g transform="translate(648 1236) scale(0.6666666666666666)"><path d="M4 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M16 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 7v10 M18 9a6 6 0 0 1-6 6H8" fill="none" stroke="#6a6558" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="670" y="1249" font-size="13" fill="#6a6558">vokia/T14  ·  owner Research Lead</text>
+<rect x="648" y="1262" width="124.85000000000001" height="26" rx="13" fill="#f4efe3" stroke="#e1d8c4"/><circle cx="661" cy="1275" r="10" fill="#e8772e"/><text x="661" y="1278.8" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">R</text><text x="677" y="1279.5" font-size="13" font-weight="600" fill="#23324d">Research Lead</text><rect x="780.85" y="1262" width="105.5" height="26" rx="13" fill="#f4efe3" stroke="#e1d8c4"/><circle cx="793.85" cy="1275" r="10" fill="#c2558a"/><text x="793.85" y="1278.8" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">R</text><text x="809.85" y="1279.5" font-size="13" font-weight="600" fill="#23324d">Researcher</text>
+</svg>
