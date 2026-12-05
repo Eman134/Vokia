@@ -201,7 +201,7 @@ O núcleo fica em `orchestrator/` (turnos, sessões, fluxo, continuação) e `or
 - **Ritmo:** prevê quando a janela acaba no ritmo atual.
 - **Limiares:** aviso em **75%** e pausa em **90%** (ajustáveis). A **pausa automática** é opcional e vem desligada; ligada, pausa os agentes de verdade e retoma quando a janela renova (com 30 s de folga; sem horário de renovação, rechecagem a cada 15 min).
 - **Failover:** ao bater no limite, a cadeia de fallback assume e devolve ao provedor principal quando ele volta.
-- **Erros das CLIs:** valem para qualquer provedor (Claude, Codex, OpenCode, Antigravity). A conversa e o balão mostram só um resumo curto na primeira linha ("A sessão da CLI <provedor> foi encerrada.", "Limite esgotado"); stack trace e JSON ficam recolhidos em "Ver detalhe técnico". Limite informado só no texto de saída abre o fluxo de limite, e texto de login inválido desativa o provedor, sem despejar a saída bruta.
+- **Erros das CLIs:** valem para qualquer provedor (Claude, Codex, OpenCode, Antigravity). A conversa e o balão mostram só um resumo curto na primeira linha ("A sessão da CLI <provedor> foi encerrada.", "Limite esgotado"); stack trace e JSON ficam recolhidos em "Ver detalhe técnico". Limite informado só no texto de saída abre o fluxo de limite e, quando o texto traz "resets 3pm" ou "resets Dec 9 at 2pm", o aviso mostra quando o limite volta (só hora: janela de 5 h; com data: semanal; lido no fuso local), e texto de login inválido desativa o provedor, sem despejar a saída bruta.
 
 ### 6.9 Vokia Decision
 

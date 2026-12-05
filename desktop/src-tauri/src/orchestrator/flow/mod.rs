@@ -1155,7 +1155,7 @@ async fn run_flow(
                             project_id: key.project_id,
                             window: limit_info.map(|l| l.window),
                             resets_at: limit_info.map(|l| l.resets_at).filter(|&r| r > 0),
-                            message: error.to_string(),
+                            message: error.user_message(),
                             channel_id,
                             item_id: item_id.clone(),
                         },

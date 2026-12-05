@@ -7,6 +7,7 @@ mod control;
 mod error;
 mod live_session;
 mod locate;
+mod reset_time;
 mod stream;
 
 pub use activity::{ToolActivity, ToolCategory, ToolDetail, ToolStatus, TurnActivity};

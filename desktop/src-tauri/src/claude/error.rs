@@ -1,6 +1,9 @@
 use std::fmt;
 use std::time::Duration;
 
+use chrono::Local;
+
+use super::reset_time::usage_limit_from_message;
 use super::stream::UsageLimit;
 
 const LIMIT_SUMMARY: &str = "Limite esgotado";
@@ -63,6 +66,11 @@ impl ClaudeError {
         match self {
             ClaudeError::ForCli { inner, .. } => inner.usage_limit(),
             ClaudeError::UsageLimit(limit) => Some(*limit),
+            ClaudeError::Reported(message)
+            | ClaudeError::Exit { message, .. }
+            | ClaudeError::SessionClosed(message) if is_limit_message(message) => {
+                usage_limit_from_message(message, Local::now())
+            }
             _ => None,
         }
     }
