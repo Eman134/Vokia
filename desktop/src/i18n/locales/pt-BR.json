@@ -3778,11 +3778,13 @@
       "large": "etapa grande (esforço alto ou muitos arquivos)",
       "returned-twice": "devolvida em revisão: subiu de nível",
       "low-first-approval": "este nível costuma ser devolvido: subiu de nível",
-      "user-choice": "escolhido por você"
+      "user-choice": "escolhido por você",
+      "advisor": "Escalado pelo Advisor"
     },
     "enabledLabel": "Escolher o modelo de cada etapa pela classe dela",
     "tierLabel": "Nível de modelo da classe {class}",
-    "effortLabel": "Esforço de raciocínio da classe {class}"
+    "effortLabel": "Esforço de raciocínio da classe {class}",
+    "effortChooseLabel": "Esforço de {agent} nesta etapa"
   },
   "contextCompaction": {
     "session": "Contexto de {agent} compactado: {before} → {after} tokens. A etapa continua numa sessão nova com o pacote de passagem."

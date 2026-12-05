@@ -5,7 +5,9 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
-use crate::db::{Db, DbState, OrchestrationSnapshot, RoutingOutcome, SETTING_ROUTING_TABLE};
+use crate::db::{
+    Db, DbState, OrchestrationSnapshot, RoutingOutcome, SETTING_ROUTING_TABLE, SETTING_STEP_OVERRIDES,
+};
 use crate::orchestration::snapshot::ACTION_RETURN;
 use crate::providers::ModelTier;
 use crate::state::AppState;
@@ -55,6 +57,7 @@ pub enum RouteReason {
     ReturnedTwice,
     LowFirstApproval,
     UserChoice,
+    Advisor,
 }
 
 // `tier` vazio deixa o modelo configurado no agente; é o padrão da classe "padrão", que não sabe nada de especial.
@@ -159,6 +162,27 @@ fn history_raises(outcomes: &[RoutingOutcome], class: StepClass, tier: Option<Mo
         })
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OverrideSource {
+    User,
+    Advisor,
+}
+
+// Nível e esforço fixados numa etapa. Do usuário (ou aceito por ele), passa pelo teto do Econômico; do Advisor em automático, não.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StepOverride {
+    pub tier: Option<ModelTier>,
+    pub effort: Option<String>,
+    pub source: OverrideSource,
+}
+
+impl StepOverride {
+    pub fn is_empty(&self) -> bool {
+        self.tier.is_none() && self.effort.is_none()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct StepRoute {
     pub class: StepClass,
@@ -193,17 +217,18 @@ pub fn decide(
     table: &RoutingTable,
     facts: &StepFacts,
     outcomes: &[RoutingOutcome],
-    user_choice: Option<ModelTier>,
+    step_override: Option<&StepOverride>,
 ) -> StepRoute {
     let (class, class_reason) = classify(facts);
     let rule = table.rule(class);
-    if let Some(chosen) = user_choice {
+    if let Some(chosen) = step_override.filter(|chosen| !chosen.is_empty()) {
+        let by_user = chosen.source == OverrideSource::User;
         return StepRoute {
             class,
-            tier: Some(chosen),
-            effort: rule.effort.clone(),
-            reasons: vec![RouteReason::UserChoice],
-            user_chosen: true,
+            tier: chosen.tier.or(rule.tier),
+            effort: chosen.effort.clone().or_else(|| rule.effort.clone()),
+            reasons: vec![if by_user { RouteReason::UserChoice } else { RouteReason::Advisor }],
+            user_chosen: by_user,
         };
     }
     let mut reasons = vec![class_reason];
@@ -233,7 +258,6 @@ type StepKey = (i64, String, String);
 
 #[derive(Default)]
 pub struct RoutingState {
-    user_choices: Mutex<HashMap<StepKey, ModelTier>>,
     last_routed: Mutex<HashMap<StepKey, (StepClass, Option<ModelTier>)>>,
 }
 
@@ -241,23 +265,42 @@ fn key_of(project_id: i64, item_id: &str, agent: &Agent) -> StepKey {
     (project_id, item_id.to_string(), agent.as_str().to_string())
 }
 
+fn override_key(project_id: i64, item_id: &str, agent: &Agent) -> String {
+    format!("{project_id}|{item_id}|{}", agent.as_str())
+}
+
+fn load_overrides(db: &Db) -> HashMap<String, StepOverride> {
+    db.load_settings()
+        .ok()
+        .and_then(|settings| settings.get(SETTING_STEP_OVERRIDES).cloned())
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+// Persistido: a escolha sobrevive a reinício e vale até a etapa voltar ao automático (override vazio).
+pub(crate) fn set_override(
+    db: &Db,
+    project_id: i64,
+    item_id: &str,
+    agent: &Agent,
+    step_override: Option<StepOverride>,
+) -> Result<(), String> {
+    let mut overrides = load_overrides(db);
+    let key = override_key(project_id, item_id, agent);
+    match step_override.filter(|chosen| !chosen.is_empty()) {
+        Some(chosen) => overrides.insert(key, chosen),
+        None => overrides.remove(&key),
+    };
+    let raw = serde_json::to_string(&overrides).map_err(|error| error.to_string())?;
+    db.save_setting(SETTING_STEP_OVERRIDES, &raw)
+        .map_err(|error| error.to_string())
+}
+
+fn override_of(db: &Db, project_id: i64, item_id: &str, agent: &Agent) -> Option<StepOverride> {
+    load_overrides(db).remove(&override_key(project_id, item_id, agent))
+}
+
 impl RoutingState {
-    pub fn set_user_choice(&self, project_id: i64, item_id: &str, agent: &Agent, tier: Option<ModelTier>) {
-        let mut choices = self.user_choices.lock().unwrap_or_else(PoisonError::into_inner);
-        match tier {
-            Some(tier) => choices.insert(key_of(project_id, item_id, agent), tier),
-            None => choices.remove(&key_of(project_id, item_id, agent)),
-        };
-    }
-
-    fn user_choice(&self, project_id: i64, item_id: &str, agent: &Agent) -> Option<ModelTier> {
-        self.user_choices
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&key_of(project_id, item_id, agent))
-            .copied()
-    }
-
     // Só uma troca de classe ou de nível vira evento gravado: a contagem por card não cresce a cada turno.
     fn changed(&self, key: StepKey, class: StepClass, tier: Option<ModelTier>) -> bool {
         self.last_routed
@@ -309,8 +352,8 @@ pub(crate) fn route_step(
     }
     let facts = facts_for(db, snapshot, project_id, item_id, request, agent)?;
     let outcomes = db.routing_outcomes(ACTION_RETURN).unwrap_or_default();
-    let user_choice = state.routing.user_choice(project_id, item_id, agent);
-    let route = decide(&table, &facts, &outcomes, user_choice);
+    let step_override = override_of(db, project_id, item_id, agent);
+    let route = decide(&table, &facts, &outcomes, step_override.as_ref());
     if state.routing.changed(key_of(project_id, item_id, agent), route.class, route.tier) {
         let payload = serde_json::json!({
             "class": route.class.as_str(),
@@ -328,4 +371,46 @@ pub(crate) fn route_step(
         );
     }
     Some(route)
+}
+
+#[cfg(test)]
+mod override_tests {
+    use super::*;
+
+    fn facts() -> StepFacts {
+        StepFacts { is_research: false, effort: Some(1), files: 0, returns: 0 }
+    }
+
+    fn chosen(tier: Option<ModelTier>, effort: Option<&str>, source: OverrideSource) -> StepOverride {
+        StepOverride { tier, effort: effort.map(str::to_string), source }
+    }
+
+    #[test]
+    fn user_override_sets_tier_and_effort_and_skips_the_economy_cap() {
+        let route = decide(&RoutingTable::default(), &facts(), &[], Some(&chosen(Some(ModelTier::Advanced), Some("max"), OverrideSource::User)));
+        assert_eq!((route.tier, route.effort.as_deref(), route.user_chosen), (Some(ModelTier::Advanced), Some("max"), true));
+        assert_eq!(route.reasons, vec![RouteReason::UserChoice]);
+    }
+
+    #[test]
+    fn advisor_override_is_not_user_chosen_so_the_cap_still_applies() {
+        let route = decide(&RoutingTable::default(), &facts(), &[], Some(&chosen(Some(ModelTier::Advanced), Some("high"), OverrideSource::Advisor)));
+        assert!(!route.user_chosen);
+        assert_eq!(route.reasons, vec![RouteReason::Advisor]);
+    }
+
+    #[test]
+    fn override_with_one_axis_keeps_the_class_rule_for_the_other() {
+        let only_effort = decide(&RoutingTable::default(), &facts(), &[], Some(&chosen(None, Some("high"), OverrideSource::User)));
+        assert_eq!((only_effort.tier, only_effort.effort.as_deref()), (Some(ModelTier::Basic), Some("high")));
+        let only_tier = decide(&RoutingTable::default(), &facts(), &[], Some(&chosen(Some(ModelTier::Intermediate), None, OverrideSource::User)));
+        assert_eq!((only_tier.tier, only_tier.effort.as_deref()), (Some(ModelTier::Intermediate), Some("low")));
+    }
+
+    #[test]
+    fn empty_override_falls_back_to_automatic_routing() {
+        let route = decide(&RoutingTable::default(), &facts(), &[], Some(&chosen(None, None, OverrideSource::User)));
+        assert!(!route.user_chosen);
+        assert_eq!(route.reasons, vec![RouteReason::SmallChange]);
+    }
 }

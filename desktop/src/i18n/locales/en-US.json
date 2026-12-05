@@ -3778,11 +3778,13 @@
       "large": "large step (high effort or many files)",
       "returned-twice": "returned in review: moved up a level",
       "low-first-approval": "this level is often returned: moved up a level",
-      "user-choice": "chosen by you"
+      "user-choice": "chosen by you",
+      "advisor": "Escalated by the Advisor"
     },
     "enabledLabel": "Pick each step's model by its class",
     "tierLabel": "Model level for the {class} class",
-    "effortLabel": "Reasoning effort for the {class} class"
+    "effortLabel": "Reasoning effort for the {class} class",
+    "effortChooseLabel": "{agent}'s reasoning effort in this step"
   },
   "contextCompaction": {
     "session": "{agent}'s context compacted: {before} → {after} tokens. The step continues in a new session with the handoff packet."

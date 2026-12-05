@@ -11,6 +11,7 @@ export type RouteReason =
   | 'returned-twice'
   | 'low-first-approval'
   | 'user-choice'
+  | 'advisor'
 
 export interface RouteRule {
   tier: ModelTier | null
@@ -33,6 +34,11 @@ export function saveRoutingTable(table: RoutingTable): Promise<RoutingTable> {
   return invoke<RoutingTable>('set_routing_table', { table })
 }
 
-export function saveStepModel(projectId: number, itemId: string, agent: string, tier: ModelTier | null): Promise<void> {
-  return invoke<void>('set_step_model', { projectId, itemId, agent, tier })
+export function saveStepModel(
+  projectId: number,
+  itemId: string,
+  agent: string,
+  choice: { tier: ModelTier | null; effort: string | null },
+): Promise<void> {
+  return invoke<void>('set_step_model', { projectId, itemId, agent, ...choice })
 }

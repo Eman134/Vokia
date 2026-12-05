@@ -34,6 +34,7 @@ pub(super) fn schema_set_step_model() -> Value {
             "itemId": { "type": "string" },
             "agent": { "type": "string" },
             "tier": { "type": ["string", "null"], "enum": ["basic", "intermediate", "advanced", null] },
+            "effort": { "type": ["string", "null"], "enum": ["low", "medium", "high", "xhigh", "max", null] },
         }),
         &["projectId", "itemId", "agent"],
     )

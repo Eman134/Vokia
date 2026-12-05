@@ -23,6 +23,10 @@ fn tier_rank(tier: ModelTier) -> u8 {
     }
 }
 
+pub fn is_effort(effort: &str) -> bool {
+    effort_rank(effort).is_some()
+}
+
 fn effort_rank(effort: &str) -> Option<usize> {
     EFFORTS_ASCENDING.iter().position(|known| *known == effort)
 }

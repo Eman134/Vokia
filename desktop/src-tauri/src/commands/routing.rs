@@ -3,9 +3,9 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
 use crate::db::{DbState, SETTING_ROUTING_TABLE};
-use crate::orchestrator::routing::RoutingTable;
+use crate::orchestrator::economy_config::is_effort;
+use crate::orchestrator::routing::{set_override, OverrideSource, RoutingTable, StepOverride};
 use crate::providers::ModelTier;
-use crate::state::AppState;
 
 use super::team::ensure_agent_exists;
 
@@ -21,8 +21,9 @@ pub(crate) struct SetStepModelArgs {
     pub project_id: i64,
     pub item_id: String,
     pub agent: Agent,
-    // Ausente devolve a etapa ao roteamento automático.
+    // Nível e esforço ausentes devolvem a etapa ao roteamento automático.
     pub tier: Option<ModelTier>,
+    pub effort: Option<String>,
 }
 
 pub(crate) fn get_routing_table_exec(app: &AppHandle) -> Result<RoutingTable, String> {
@@ -46,10 +47,17 @@ pub(crate) fn set_routing_table_exec(
 // Vale para o próximo turno do agente neste card, até o usuário devolver a etapa ao automático.
 pub(crate) fn set_step_model_exec(app: &AppHandle, args: SetStepModelArgs) -> Result<(), String> {
     ensure_agent_exists(&app.state::<crate::agents::AgentRegistry>(), &args.agent)?;
-    app.state::<AppState>()
-        .routing
-        .set_user_choice(args.project_id, &args.item_id, &args.agent, args.tier);
-    Ok(())
+    if args.effort.as_deref().is_some_and(|effort| !is_effort(effort)) {
+        return Err("Esforço inválido: use low, medium, high, xhigh ou max.".to_string());
+    }
+    let db = app.state::<DbState>();
+    let db = db.require().map_err(|error| error.to_string())?;
+    let chosen = StepOverride {
+        tier: args.tier,
+        effort: args.effort,
+        source: OverrideSource::User,
+    };
+    set_override(db, args.project_id, &args.item_id, &args.agent, Some(chosen))
 }
 
 #[tauri::command]
@@ -69,6 +77,7 @@ pub fn set_step_model(
     item_id: String,
     agent: Agent,
     tier: Option<ModelTier>,
+    effort: Option<String>,
 ) -> Result<(), String> {
     set_step_model_exec(
         &app,
@@ -77,6 +86,7 @@ pub fn set_step_model(
             item_id,
             agent,
             tier,
+            effort,
         },
     )
 }

@@ -4,12 +4,14 @@ import { useI18n } from 'vue-i18n'
 import UiSelect from '../../ui/UiSelect.vue'
 import type { ModelTier } from '../team/teamApi'
 import { useRoster } from '../team/useRoster'
+import type { VokiaStepRouted } from '../team/events'
 import { useStepRoutes } from './useStepRoutes'
 
 const props = defineProps<{ projectId: number; itemId: string }>()
 
 const AUTO_VALUE = 'auto'
 const TIER_VALUES: readonly ModelTier[] = ['basic', 'intermediate', 'advanced']
+const EFFORT_VALUES = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
 const { t } = useI18n()
 const store = useStepRoutes()
@@ -20,8 +22,17 @@ const tierOptions = computed(() => [
   ...TIER_VALUES.map((value) => ({ label: t(`routing.tier.${value}`), value })),
 ])
 
-function selectedOf(route: { userChosen: boolean; tier: ModelTier | null }): string {
-  return route.userChosen && route.tier !== null ? route.tier : AUTO_VALUE
+const effortOptions = computed(() => [
+  { label: t('routing.tier.auto'), value: AUTO_VALUE },
+  ...EFFORT_VALUES.map((value) => ({ label: t(`economy.config.effort.${value}`), value })),
+])
+
+function tierOf(route: VokiaStepRouted): string {
+  return store.isOverridden(route) && route.tier !== null ? route.tier : AUTO_VALUE
+}
+
+function effortOf(route: VokiaStepRouted): string {
+  return store.isOverridden(route) && route.effort !== null ? route.effort : AUTO_VALUE
 }
 
 function reasonsOf(reasons: readonly string[]): string {
@@ -46,10 +57,18 @@ function reasonsOf(reasons: readonly string[]): string {
         <UiSelect
           class="ml-auto w-44"
           :options="tierOptions"
-          :model-value="selectedOf(route)"
+          :model-value="tierOf(route)"
           :label="t('routing.chooseLabel', { agent: roster.nameOf(route.agent, projectId) })"
           :data-testid="`step-route-select-${route.agent}`"
-          @update:model-value="(value) => store.chooseTier(route, value === AUTO_VALUE ? null : (value as ModelTier))"
+          @update:model-value="(value) => store.choose(route, { tier: value === AUTO_VALUE ? null : (value as ModelTier) })"
+        />
+        <UiSelect
+          class="w-36"
+          :options="effortOptions"
+          :model-value="effortOf(route)"
+          :label="t('routing.effortChooseLabel', { agent: roster.nameOf(route.agent, projectId) })"
+          :data-testid="`step-route-effort-${route.agent}`"
+          @update:model-value="(value) => store.choose(route, { effort: value === AUTO_VALUE ? null : value })"
         />
       </li>
     </ul>
