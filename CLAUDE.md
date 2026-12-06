@@ -52,7 +52,7 @@ Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre co
 
 - **Sempre pergunte ao usuário antes de criar uma nova release**; nunca crie tag ou dispare release sem confirmação explícita.
 - Para gerar uma release:
-  1. Atualize a versão em `desktop/package.json`, `desktop/package-lock.json` e `desktop/src-tauri/Cargo.toml`, e sincronize `desktop/src-tauri/Cargo.lock` (`cargo check --manifest-path desktop/src-tauri/Cargo.toml`).
+  1. Atualize a versão em `desktop/package.json`, `desktop/package-lock.json` e `desktop/src-tauri/Cargo.toml`, e sincronize `desktop/src-tauri/Cargo.lock` (`cargo check --manifest-path desktop/src-tauri/Cargo.toml`). A versão exibida no programa vem de `desktop/package.json` (`tauri.conf.json` aponta para ele e o frontend lê via `getVersion()` em `features/updater/updaterApi.ts`); confira com `rg "<versão anterior>"` que nenhum outro lugar a repete fixa.
   2. Faça o commit das alterações e crie uma **tag anotada** (`git tag -a v<versão> -m "..."`) contendo as release notes na mensagem (o workflow `.github/workflows/release.yml` valida que a tag é anotada e igual à versão de `desktop/package.json`).
   3. Envie o commit e a tag (`git push origin main v<versão>`) e acompanhe o workflow (`gh run watch <run-id> --exit-status`).
   4. Como o workflow cria a release como rascunho (`releaseDraft: true`), publique e marque como `latest` ao final: `gh release edit v<versão> --draft=false --latest`.
