@@ -7,16 +7,24 @@ use tauri::{AppHandle, Manager};
 use crate::agents::Agent;
 use crate::agents::AgentRegistry;
 use crate::db::{DbState, OrchestrationSnapshot};
-use crate::events::VokiaEvent;
+use crate::events::{AgentState, VokiaEvent};
 use crate::orchestration::stages::{self, StallAction};
 use crate::projects::worktree;
-use crate::state::{ActiveDelegation, AppState, RequestContext, MAX_WATCHDOG_RETRIES, MIN_DELEGATION_PING_SECS};
+use crate::session_key::SessionKey;
+use crate::state::{
+    ActiveDelegation, AppState, FlowQueue, RequestContext, MAX_WATCHDOG_RETRIES,
+    MIN_DELEGATION_PING_SECS,
+};
 
 use super::super::emit::{emit, emit_artifacts_changed, emit_backlog_changed};
-use super::super::error::FlowError;
+use super::super::error::{FlowError, RequestOutcome};
 use super::super::memory_review;
 use super::super::project_context::load_project;
-use super::batch::{base_agent, finish_item};
+use super::batch::{
+    base_agent, close_branch, finish_item, flush_card_settlements_if_settled,
+    has_open_decision_for, mark_deferred_failed, resolve_card_leader,
+    wake_leader_for_interruption,
+};
 use super::{drain_waiting, handle_request, load_orchestration};
 
 pub(crate) fn spawn_delegation_watchdog(app: AppHandle) {
@@ -57,6 +65,9 @@ pub(super) fn sweep_stalled_stages(app: &AppHandle) {
             continue;
         }
         let item = stage.item_id.as_str();
+        if has_open_decision_for(&state, stage.project_id, &agent, Some(item)) {
+            continue;
+        }
         match stages::stall_action(stage.retries, MAX_STAGE_RESENDS) {
             StallAction::Resend => {
                 if db.bump_task_stage_retry(stage.project_id, item).is_err() {
@@ -73,9 +84,18 @@ pub(super) fn sweep_stalled_stages(app: &AppHandle) {
                 let leader = load_orchestration(app)
                     .ok()
                     .flatten()
-                    .and_then(|snapshot| stage_leader(&snapshot, &agent));
+                    .and_then(|snapshot| stage_leader(&snapshot, &agent))
+                    .or_else(|| {
+                        app.state::<AgentRegistry>()
+                            .team()
+                            .ok()
+                            .map(|team| resolve_card_leader(app, &team, stage.project_id, item, None))
+                    });
                 match leader {
-                    Some(leader) if leader != agent => {
+                    Some(leader)
+                        if leader != agent
+                            && !has_open_decision_for(&state, stage.project_id, &leader, Some(item)) =>
+                    {
                         let text = STALL_ESCALATE_TEXT
                             .replace("{item}", item)
                             .replace("{agent}", agent.as_str())
@@ -133,16 +153,31 @@ fn has_pending_delegation(state: &AppState, project_id: i64, item_id: &str) -> b
     let Ok(flow) = state.flow.lock() else {
         return true;
     };
-    let active = flow
-        .active_delegations
-        .keys()
-        .any(|(project, _, item)| *project == project_id && item.as_deref() == Some(item_id));
+    let active = flow.active_delegations.values().any(|delegation| {
+        delegation.project_id == project_id
+            && delegation.item_id.as_deref() == Some(item_id)
+            && (!delegation.activated || delegation_is_running(&flow, delegation))
+    });
     let waiting = flow.waiting.get(&project_id).is_some_and(|queue| {
         queue
             .iter()
             .any(|entry| entry.context.item_id.as_deref() == Some(item_id))
     });
     active || waiting
+}
+
+fn delegation_is_running(flow: &FlowQueue, delegation: &ActiveDelegation) -> bool {
+    let session_key = SessionKey {
+        project_id: delegation.project_id,
+        agent: delegation.to_agent.clone(),
+    };
+    let has_session =
+        flow.running.contains_key(&session_key) || flow.pending.contains_key(&session_key);
+    let agent_state = flow
+        .agent_states
+        .get(&(delegation.project_id, delegation.to_agent.clone()))
+        .copied();
+    has_session && agent_state != Some(AgentState::Idle)
 }
 
 // Pedido de retomada ao agente (ou ao líder): entra pelo mesmo caminho de um pedido novo, preso ao card.
@@ -330,18 +365,58 @@ pub(crate) fn publish_stage(app: &AppHandle, project_id: i64, item_id: &str) -> 
     emit_artifacts_changed(app, project_id)
 }
 
-// Delegação ativada já cumpriu o papel do registro e sai; a silenciosa recebe novas tentativas de drenar a fila
-// e, esgotadas, vira erro para o usuário.
+// Delegação ativada só sai quando o ramo já foi encerrado; enquanto aberto, segue monitorada para detectar
+// interrupções ou travamentos e reenviar ou escalar ao líder em tempo hábil.
 pub(super) fn sweep_silent_delegations(app: &AppHandle) {
     let state = app.state::<AppState>();
     let (retry_projects, gave_up) = {
         let Ok(mut flow) = state.flow.lock() else {
             return;
         };
-        flow.active_delegations.retain(|_, delegation| !delegation.activated);
+        let FlowQueue {
+            active_delegations,
+            open_branches,
+            batches,
+            running,
+            pending,
+            agent_states,
+            ..
+        } = &mut *flow;
+        let branch_is_open = |delegation: &ActiveDelegation| {
+            let session_key = SessionKey {
+                project_id: delegation.project_id,
+                agent: delegation.to_agent.clone(),
+            };
+            let has_open_branch = delegation.item_id.as_ref().is_some_and(|item| {
+                open_branches
+                    .get(&(delegation.project_id, item.clone()))
+                    .is_some_and(|count| *count > 0)
+            });
+            let has_open_batch = delegation
+                .batch
+                .is_some_and(|batch_id| batches.contains_key(&batch_id));
+            let has_session = running.contains_key(&session_key) || pending.contains_key(&session_key);
+            has_open_branch || has_open_batch || has_session
+        };
+        active_delegations.retain(|_, delegation| !delegation.activated || branch_is_open(delegation));
         let mut retry_projects = HashSet::new();
         let mut gave_up = Vec::new();
-        for (key, delegation) in flow.active_delegations.iter_mut() {
+        for (key, delegation) in active_delegations.iter_mut() {
+            if delegation.activated {
+                let session_key = SessionKey {
+                    project_id: delegation.project_id,
+                    agent: delegation.to_agent.clone(),
+                };
+                let has_session =
+                    running.contains_key(&session_key) || pending.contains_key(&session_key);
+                let agent_state = agent_states
+                    .get(&(delegation.project_id, delegation.to_agent.clone()))
+                    .copied();
+                if has_session && agent_state != Some(AgentState::Idle) {
+                    delegation.created_at = Instant::now();
+                    continue;
+                }
+            }
             if delegation.created_at.elapsed() < delegation.ping_interval {
                 continue;
             }
@@ -355,7 +430,7 @@ pub(super) fn sweep_silent_delegations(app: &AppHandle) {
         }
         let gave_up: Vec<ActiveDelegation> = gave_up
             .iter()
-            .filter_map(|key| flow.active_delegations.remove(key))
+            .filter_map(|key| active_delegations.remove(key))
             .collect();
         (retry_projects, gave_up)
     };
@@ -367,15 +442,64 @@ pub(super) fn sweep_silent_delegations(app: &AppHandle) {
             .item_id
             .as_ref()
             .map_or_else(String::new, |item| format!(" do card {item}"));
-        let message = format!(
-            "O agente {} não respondeu à delegação{target}.",
-            delegation.to_agent.as_str()
-        );
+        let message = if delegation.activated {
+            format!(
+                "O agente {} interrompeu a delegação{target} sem concluir.",
+                delegation.to_agent.as_str()
+            )
+        } else {
+            format!(
+                "O agente {} não respondeu à delegação{target}.",
+                delegation.to_agent.as_str()
+            )
+        };
         if let Some(item) = &delegation.item_id {
             record_on_card(app, delegation.project_id, item, &message);
         }
         if let (Some(batch), Ok(team)) = (delegation.batch, app.state::<AgentRegistry>().team()) {
-            finish_item(app, &state, &team, Some(batch), &delegation.to_agent, message.clone());
+            mark_deferred_failed(
+                &state,
+                delegation.project_id,
+                delegation.item_id.as_deref(),
+                Some(batch),
+            );
+            finish_item(
+                app,
+                &state,
+                &team,
+                Some(batch),
+                &delegation.to_agent,
+                message.clone(),
+                None,
+                None,
+            );
+            if let Some(item) = &delegation.item_id {
+                close_branch(&state, delegation.project_id, item, true);
+                flush_card_settlements_if_settled(
+                    app,
+                    &state,
+                    delegation.project_id,
+                    item,
+                    Some(RequestOutcome::Failed),
+                );
+            }
+        } else if let Some(item) = &delegation.item_id {
+            close_branch(&state, delegation.project_id, item, true);
+            flush_card_settlements_if_settled(
+                app,
+                &state,
+                delegation.project_id,
+                item,
+                Some(RequestOutcome::Failed),
+            );
+            wake_leader_for_interruption(
+                app,
+                &state,
+                delegation.project_id,
+                item,
+                &delegation.to_agent,
+                &message,
+            );
         }
         let _ = emit(app, VokiaEvent::Error { message });
     }

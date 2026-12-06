@@ -613,7 +613,7 @@ pub(super) async fn run_turns(
                 },
                 None,
                 None,
-                None,
+                usage.clone(),
             )?;
         }
         let mut confirmations = confirmations;
@@ -707,6 +707,8 @@ pub(super) async fn run_turns(
                     // Contagem do próprio líder enquanto despacha: uma troca que termina cedo não dispara a junção.
                     pending: 1,
                     results: Vec::new(),
+                    usages: Vec::new(),
+                    activities: Vec::new(),
                     dispatched: Vec::new(),
                     started: Vec::new(),
                     returned: Vec::new(),
@@ -1108,14 +1110,14 @@ pub(super) async fn run_turns(
                         .and_then(|intent| intent.item_id.as_deref())
                         .or(line_item);
                     let ping_seconds = intent.as_ref().and_then(|intent| intent.ping_seconds);
-                    let reply_to = orchestrator_hands_off.then(|| turn.speaker.clone());
                     dispatch_async_branch(
                         exchange,
                         target_item,
                         helper,
                         helper_request,
                         ping_seconds,
-                        reply_to,
+                        Some(turn.speaker.clone()),
+                        orchestrator_hands_off,
                     )?;
                     emit_state(app, project_id, turn.speaker.clone(), AgentState::Idle, *item_id)?;
                     return Ok(TaskOutcome::Finished);
@@ -1495,7 +1497,8 @@ pub(super) fn count_passage(
 }
 
 // Linha assíncrona: o pedido segue como ramo separado do mesmo card, e quem enviou termina o turno na entrega.
-// Com `reply_to`, o ramo é um fluxo completo do líder (cadeia com os ajudantes) que responde a esse agente.
+// Com `full_flow`, o ramo é um fluxo completo do líder (cadeia com os ajudantes); sem ele, retorna ao remetente ao encerrar.
+#[allow(clippy::too_many_arguments)]
 fn dispatch_async_branch(
     exchange: &Exchange<'_>,
     item_id: Option<&str>,
@@ -1503,6 +1506,7 @@ fn dispatch_async_branch(
     request: &str,
     ping_seconds: Option<u64>,
     reply_to: Option<Agent>,
+    full_flow: bool,
 ) -> Result<(), FlowError> {
     let snapshot = exchange.orchestration;
     let max_instances = snapshot
@@ -1515,13 +1519,13 @@ fn dispatch_async_branch(
         exchange.channel_id,
     );
     context.ping_seconds = ping_seconds;
+    context.reply_to = reply_to;
     count_branch(exchange.state, exchange.key.project_id, item_id)?;
-    let dispatch = if reply_to.is_some() {
+    let dispatch = if full_flow {
         dispatch_flow
     } else {
         dispatch_request
     };
-    context.reply_to = reply_to;
     dispatch(
         exchange.app,
         exchange.state,
@@ -1842,7 +1846,7 @@ fn say(
 }
 
 // Persiste métricas de uso desacopladas das mensagens; nunca grava texto de prompt nem resposta.
-fn record_turn_usage(
+pub(super) fn record_turn_usage(
     exchange: &Exchange<'_>,
     speaker: &Agent,
     usage: &mut TurnUsage,

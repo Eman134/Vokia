@@ -21,13 +21,17 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+export function batchKey(batch: Pick<VokiaBatchProgress, 'projectId' | 'leader' | 'itemId'>): string {
+  return `${batch.projectId}:${batch.leader}:${batch.itemId ?? ''}`
+}
+
 export const useOrchestration = defineStore('orchestration', () => {
   const snapshot = ref<OrchestrationSnapshot | null>(null)
-  // Placar de cada lote aberto, por projeto e líder; o evento done tira o lote da lista.
+  // Placar de cada lote aberto, por projeto, líder e card; o evento done tira o lote da lista.
   const batches = ref(new Map<string, VokiaBatchProgress>())
 
   function applyBatchProgress(event: VokiaBatchProgress): void {
-    const key = `${event.projectId}:${event.leader}`
+    const key = batchKey(event)
     const next = new Map(batches.value)
     if (event.done) {
       next.delete(key)

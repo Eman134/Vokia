@@ -32,6 +32,8 @@ import { useChannels } from '../channels/useChannels'
 import { useThreads } from './useThreads'
 import { GENERAL_CHANNEL_NAME, LOGS_CHANNEL_NAME, TRIAGE_CHANNEL_NAME } from '../channels/channelRouting'
 import { useBacklog } from '../backlog/useBacklog'
+import { COLUMN_LABEL, type BacklogColumn } from '../backlog/backlogTypes'
+import { useOrchestration } from '../orchestration/useOrchestration'
 import VokiaMascot from '../brand/VokiaMascot.vue'
 import { useProjects } from '../projects/useProjects'
 import { useGraphScan } from '../memory/useGraphScan'
@@ -105,6 +107,9 @@ function channelName(target: number | typeof GENERAL_CHANNEL_NAME): string | nul
 
 const threads = useThreads()
 const backlog = useBacklog()
+const projectsStore = useProjects()
+const orchestration = useOrchestration()
+const graphScan = useGraphScan()
 const activeThread = computed(() => (feed.screen.kind === 'thread' ? threads.find(feed.screen.itemId) : undefined))
 
 const activeAgentId = computed<Agent | null>(() => {
@@ -128,6 +133,74 @@ const activeSubthread = computed(() => {
   const current = feed.screen
   if (current.kind !== 'thread' || !current.subItemId) return undefined
   return activeThread.value?.subthreads.find((sub) => sub.itemId === current.subItemId)
+})
+const activeThreadTarget = computed(() => activeSubthread.value ?? activeThread.value)
+const activeThreadItemId = computed(() =>
+  feed.screen.kind === 'thread' ? (feed.screen.subItemId ?? feed.screen.itemId) : undefined,
+)
+const taskProgressPlan = computed<{ plan: TurnPlan; status: TurnPlanCardStatus } | null>(() => {
+  if (feed.screen.kind !== 'thread' || !activeThreadItemId.value) return null
+  const target = activeThreadTarget.value
+  const card = backlog.items.find((item) => item.id === activeThreadItemId.value)
+  const subs = target?.subthreads ?? []
+  const criteria = card?.criteria ?? []
+  const projectId = projectsStore.selected?.id ?? null
+  const taskStages = orchestration.snapshot?.taskStages ?? []
+  const isCardDone = card?.column === 'Done'
+  const steps: TurnPlanStep[] =
+    subs.length > 0
+      ? subs.map((sub, index) => {
+          const lotMatch = /\.(\d+)$/.exec(sub.itemId)
+          const lotNumber = lotMatch ? Number(lotMatch[1]) : index + 1
+          const criterionDone = criteria.some(
+            (c) => (c.id === `crit-${lotNumber}` || c.id === `c${lotNumber}`) && c.done,
+          )
+          const stageState =
+            projectId !== null
+              ? taskStages.find((stage) => stage.projectId === projectId && stage.itemId === sub.itemId)?.state
+              : undefined
+          const isCompleted =
+            isCardDone ||
+            sub.column === 'Done' ||
+            sub.column === 'In review' ||
+            stageState === 'concluida' ||
+            criterionDone
+          const isInProgress =
+            !isCompleted &&
+            (sub.status === 'working' ||
+              sub.column === 'In progress' ||
+              stageState === 'em_andamento' ||
+              stageState === 'aguardando')
+          return {
+            id: sub.itemId,
+            text: `${sub.publicId ?? sub.itemId} · ${sub.title}`,
+            status: isCompleted ? 'completed' : isInProgress ? 'in_progress' : 'pending',
+          }
+        })
+      : criteria.map((criterion) => ({
+          id: criterion.id,
+          text: criterion.text,
+          status: isCardDone || criterion.done ? 'completed' : 'pending',
+        }))
+  if (steps.length === 0) return null
+  const rawColumn = target?.column ?? card?.column
+  const allPending = steps.every((step) => step.status === 'pending')
+  if ((rawColumn === 'Backlog' || rawColumn === 'Ready') && allPending && target?.status !== 'working') {
+    return null
+  }
+  const allDone = steps.every((step) => step.status === 'completed')
+  const status: TurnPlanCardStatus = allDone ? 'completed' : 'active'
+  return { plan: { steps }, status }
+})
+const effectiveThreadColumn = computed<BacklogColumn | undefined>(() => {
+  if (feed.screen.kind !== 'thread') return undefined
+  const raw = activeThreadTarget.value?.column
+  if (!raw) return undefined
+  // Mantém cabeçalho coerente com o rodapé quando ainda existem etapas/critérios pendentes.
+  if (raw === 'In review' && taskProgressPlan.value !== null && taskProgressPlan.value.status !== 'completed') {
+    return 'In progress'
+  }
+  return raw
 })
 
 const screenLabel = computed(() => {
@@ -161,7 +234,7 @@ const screenRole = computed(() => {
     return roster.profileOf(feed.screen.baseAgent)?.role ?? ''
   }
   if (feed.screen.kind === 'thread') {
-    const col = activeSubthread.value?.column ?? activeThread.value?.column ?? ''
+    const col = effectiveThreadColumn.value ? COLUMN_LABEL[effectiveThreadColumn.value] : ''
     return feed.screen.agent ? `${col} · ${agentName(feed.screen.agent)}` : col
   }
   if (feed.screen.kind === 'triage') return triageRole(backlog.triagingIds.size)
@@ -169,8 +242,6 @@ const screenRole = computed(() => {
   return ''
 })
 
-const projectsStore = useProjects()
-const graphScan = useGraphScan()
 const scopedPendingAgents = computed<AgentProfile[]>(() => {
   if (feed.screen.kind === 'copy') {
     const { copyId, baseAgent } = feed.screen
@@ -202,41 +273,6 @@ const scopedPendingAgents = computed<AgentProfile[]>(() => {
 const pendingGroups = computed(() =>
   groupPendingAgentsByState(scopedPendingAgents.value, feed.states, feed.stateSince),
 )
-const activeThreadItemId = computed(() =>
-  feed.screen.kind === 'thread' ? (feed.screen.subItemId ?? feed.screen.itemId) : undefined,
-)
-const taskProgressPlan = computed<{ plan: TurnPlan; status: TurnPlanCardStatus } | null>(() => {
-  if (feed.screen.kind !== 'thread' || !activeThreadItemId.value) return null
-  const card = backlog.items.find((item) => item.id === activeThreadItemId.value)
-  const subs = activeThread.value?.subthreads ?? []
-  const criteria = card?.criteria ?? []
-  const steps: TurnPlanStep[] =
-    subs.length > 0
-      ? subs.map((sub, index) => {
-          const lotMatch = /\.(\d+)$/.exec(sub.itemId)
-          const lotNumber = lotMatch ? Number(lotMatch[1]) : index + 1
-          const criterionDone = criteria.some((c) => c.id === `crit-${lotNumber}` && c.done)
-          const isCompleted = sub.column === 'Done' || sub.column === 'In review' || criterionDone
-          return {
-            id: sub.itemId,
-            text: `${sub.publicId ?? sub.itemId} · ${sub.title}`,
-            status: isCompleted
-              ? 'completed'
-              : sub.status === 'working' || sub.column === 'In progress'
-                ? 'in_progress'
-                : 'pending',
-          }
-        })
-      : criteria.map((criterion) => ({
-          id: criterion.id,
-          text: criterion.text,
-          status: criterion.done ? 'completed' : 'pending',
-        }))
-  if (steps.length === 0) return null
-  const allDone = steps.every((step) => step.status === 'completed')
-  const status: TurnPlanCardStatus = allDone ? 'completed' : 'active'
-  return { plan: { steps }, status }
-})
 const scopedLiveRuns = computed(() =>
   pendingGroups.value
     .flatMap((group) => group.entries)

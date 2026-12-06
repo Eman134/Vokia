@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager};
 use crate::agents::replica_of;
 use crate::attachments;
 use crate::agents::{Agent, AgentError, AgentProfile, AgentRegistry, Team};
-use crate::claude::{LimitName, ProjectAccess, UsageLimit};
+use crate::claude::{LimitName, ProjectAccess, TurnActivity, TurnUsage, UsageLimit};
 use crate::db::{DbError, DbState, OrchestrationSnapshot};
 use crate::events::{AgentState, DecisionKind, Speaker, VokiaEvent};
 use crate::mcp::McpState;
@@ -20,8 +20,8 @@ use crate::projects::worktree;
 use crate::roles::RoleRegistry;
 use crate::session_key::SessionKey;
 use crate::state::{
-    ActiveDelegation, AppState, PendingDecision, QueuedJob, RequestContext, WaitingDelegation,
-    WaitingReason, DEFAULT_DELEGATION_PING_SECS, MAX_DELEGATION_PING_SECS,
+    ActiveDelegation, AppState, DeferredSettlement, PendingDecision, QueuedJob, RequestContext,
+    WaitingDelegation, WaitingReason, DEFAULT_DELEGATION_PING_SECS, MAX_DELEGATION_PING_SECS,
     MIN_DELEGATION_PING_SECS,
 };
 use crate::task::{
@@ -615,11 +615,13 @@ fn spawn_flow(app: &AppHandle, key: SessionKey, request: String, context: Reques
         let project_id = key.project_id;
         let state = app.state::<AppState>();
         let item_id = context.item_id.clone();
+        let batch_id = context.batch;
+        let run_id = context.run_id;
         let cli = match state.cli() {
             Ok(cli) => cli,
             Err(problem) => {
                 let _ = stop_with_error(&app, project_id, problem.reason);
-                abandon_flow(&app, &state, &key, item_id.as_deref());
+                abandon_pre_flow(&app, &state, &key, item_id.as_deref(), batch_id, run_id);
                 return;
             }
         };
@@ -627,7 +629,7 @@ fn spawn_flow(app: &AppHandle, key: SessionKey, request: String, context: Reques
             Ok(team) => team,
             Err(error) => {
                 let _ = report_failure(&app, project_id, &FlowError::Team(error));
-                abandon_flow(&app, &state, &key, item_id.as_deref());
+                abandon_pre_flow(&app, &state, &key, item_id.as_deref(), batch_id, run_id);
                 return;
             }
         };
@@ -638,10 +640,51 @@ fn spawn_flow(app: &AppHandle, key: SessionKey, request: String, context: Reques
     });
 }
 
+fn abandon_pre_flow(
+    app: &AppHandle,
+    state: &AppState,
+    key: &SessionKey,
+    item_id: Option<&str>,
+    batch_id: Option<u64>,
+    run_id: Option<u64>,
+) {
+    if let Some(id) = run_id {
+        let _ = settle_or_defer_runs(
+            app,
+            state,
+            key.project_id,
+            &key.agent,
+            item_id,
+            batch_id,
+            &[id],
+            RequestOutcome::Failed,
+        );
+    }
+    if let Some(batch) = batch_id {
+        mark_deferred_failed(state, key.project_id, item_id, Some(batch));
+        seal_batch(app, state, batch);
+    }
+    abandon_flow(app, state, key, item_id);
+}
+
 // O fluxo não chegou a rodar: solta a reserva da sessão e o ramo do card, para não prender open_branches nem pending.
 fn abandon_flow(app: &AppHandle, state: &AppState, key: &SessionKey, item_id: Option<&str>) {
+    let mut queued_settlements = Vec::new();
     if let Ok(mut flow) = state.flow.lock() {
-        flow.pending.remove(key);
+        if let Some(deque) = flow.pending.remove(key) {
+            for job in deque {
+                if let Some(run_id) = job.context.run_id {
+                    upsert_deferred(
+                        &mut queued_settlements,
+                        DeferredSettlement {
+                            run_id,
+                            project_id: key.project_id,
+                            outcome: RequestOutcome::Failed,
+                        },
+                    );
+                }
+            }
+        }
         flow.running.remove(key);
         flow.active_delegations
             .remove(&(key.project_id, key.agent.clone(), item_id.map(str::to_string)));
@@ -651,7 +694,22 @@ fn abandon_flow(app: &AppHandle, state: &AppState, key: &SessionKey, item_id: Op
     }
     if let Some(item) = item_id {
         close_branch(state, key.project_id, item, true);
+        flush_card_settlements_if_settled(
+            app,
+            state,
+            key.project_id,
+            item,
+            Some(RequestOutcome::Failed),
+        );
+    } else {
+        flush_orphaned_batch_settlements(
+            app,
+            state,
+            key.project_id,
+            Some(RequestOutcome::Failed),
+        );
     }
+    let _ = emit_settlements(app, queued_settlements);
     reconcile_waiting(app, state, key.project_id);
     drain_waiting(app, state, key.project_id);
 }
@@ -665,6 +723,7 @@ pub(crate) async fn stop_task_flow(
 ) -> Result<bool, FlowError> {
     let mut active_keys = Vec::new();
     let mut removed_db_ids = Vec::new();
+    let mut stopped_settlements = Vec::new();
     let mut had_pending = false;
 
     if let Ok(mut flow) = state.flow.lock() {
@@ -686,6 +745,16 @@ pub(crate) async fn stop_task_flow(
                     if let Some(id) = job.db_id {
                         removed_db_ids.push(id);
                     }
+                    if let Some(run_id) = job.context.run_id {
+                        upsert_deferred(
+                            &mut stopped_settlements,
+                            DeferredSettlement {
+                                run_id,
+                                project_id,
+                                outcome: RequestOutcome::Failed,
+                            },
+                        );
+                    }
                 }
                 !matches
             });
@@ -696,7 +765,22 @@ pub(crate) async fn stop_task_flow(
 
         if let Some(waiting) = flow.waiting.get_mut(&project_id) {
             let before = waiting.len();
-            waiting.retain(|entry| entry.context.item_id.as_deref() != Some(item_id));
+            waiting.retain(|entry| {
+                let matches = entry.context.item_id.as_deref() == Some(item_id);
+                if matches {
+                    if let Some(run_id) = entry.context.run_id {
+                        upsert_deferred(
+                            &mut stopped_settlements,
+                            DeferredSettlement {
+                                run_id,
+                                project_id,
+                                outcome: RequestOutcome::Failed,
+                            },
+                        );
+                    }
+                }
+                !matches
+            });
             if waiting.len() != before {
                 had_pending = true;
             }
@@ -709,11 +793,36 @@ pub(crate) async fn stop_task_flow(
             had_pending = true;
         }
 
+        let card_batches: Vec<u64> = flow
+            .batches
+            .iter()
+            .filter(|(_, b)| b.project_id == project_id && b.item_id.as_deref() == Some(item_id))
+            .map(|(id, _)| *id)
+            .collect();
+        for batch_id in card_batches {
+            flow.batches.remove(&batch_id);
+            had_pending = true;
+            if let Some(entries) = flow.deferred_batch_settlements.remove(&batch_id) {
+                for mut entry in entries {
+                    entry.outcome = worst_outcome(entry.outcome, RequestOutcome::Failed);
+                    upsert_deferred(&mut stopped_settlements, entry);
+                }
+            }
+        }
+
         let card_key = (project_id, item_id.to_string());
         flow.open_branches.remove(&card_key);
         flow.ended.remove(&card_key);
         flow.stopped.remove(&card_key);
+        if let Some(entries) = flow.deferred_card_settlements.remove(&card_key) {
+            for mut entry in entries {
+                entry.outcome = worst_outcome(entry.outcome, RequestOutcome::Failed);
+                upsert_deferred(&mut stopped_settlements, entry);
+            }
+        }
     }
+
+    let _ = emit_settlements(app, stopped_settlements);
 
     if let Some(db) = app.state::<DbState>().db() {
         for id in removed_db_ids {
@@ -1092,22 +1201,51 @@ async fn run_flow(
     let mut extra_run_ids: Vec<u64> = Vec::new();
     let mut extra_item_works: Vec<(Option<String>, String)> = Vec::new();
     loop {
-        start_item_work(app, key.project_id, item_id.as_deref(), &request)?;
-        for (extra_item, extra_req) in extra_item_works.drain(..) {
-            start_item_work(app, key.project_id, extra_item.as_deref(), &extra_req)?;
-        }
-        set_running_item(state, &key, item_id.as_deref())?;
-        register_main_branch(state, key.project_id, item_id.as_deref())?;
-        let journal_run = if parallel {
-            current_run.or(parallel_run)
-        } else {
-            current_run
+        let setup: Result<Option<i64>, FlowError> = (|| {
+            start_item_work(app, key.project_id, item_id.as_deref(), &request)?;
+            for (extra_item, extra_req) in extra_item_works.drain(..) {
+                start_item_work(app, key.project_id, extra_item.as_deref(), &extra_req)?;
+            }
+            set_running_item(state, &key, item_id.as_deref())?;
+            register_main_branch(state, key.project_id, item_id.as_deref())?;
+            let journal_run = if parallel {
+                current_run.or(parallel_run)
+            } else {
+                current_run
+            };
+            // A retomada continua no registro original: o started_at antigo mantém a janela do que já foi feito.
+            match resumed_run.take() {
+                Some(id) => Ok(Some(id)),
+                None => begin_run(app, &key, &request, item_id.as_deref(), journal_run),
+            }
+        })();
+        let journal = match setup {
+            Ok(journal) => journal,
+            Err(error) => {
+                let mut failed_runs = Vec::new();
+                if let Some(run_id) = current_run {
+                    failed_runs.push(run_id);
+                }
+                failed_runs.extend(extra_run_ids.drain(..));
+                let _ = settle_or_defer_runs(
+                    app,
+                    state,
+                    key.project_id,
+                    &key.agent,
+                    item_id.as_deref(),
+                    batch,
+                    &failed_runs,
+                    RequestOutcome::Failed,
+                );
+                if let Some(batch_id) = batch {
+                    mark_deferred_failed(state, key.project_id, item_id.as_deref(), Some(batch_id));
+                    seal_batch(app, state, batch_id);
+                }
+                return Err(error);
+            }
         };
-        // A retomada continua no registro original: o started_at antigo mantém a janela do que já foi feito.
-        let journal = match resumed_run.take() {
-            Some(id) => Some(id),
-            None => begin_run(app, &key, &request, item_id.as_deref(), journal_run)?,
-        };
+        let mut parallel_result: Option<String> = None;
+        let mut batch_finish: Option<(String, Option<TurnActivity>, Option<TurnUsage>)> = None;
         let exchange = if parallel {
             let item = run_parallel_item(
                 app,
@@ -1123,12 +1261,18 @@ async fn run_flow(
             )
             .await;
             match item {
-                Ok((outcome, text)) => {
-                    finish_item(app, state, team, batch, &key.agent, text);
+                Ok((outcome, reply)) => {
+                    if batch.is_some() {
+                        batch_finish = Some((reply.text, reply.activity, reply.usage));
+                    } else {
+                        parallel_result = Some(reply.text);
+                    }
                     Ok(outcome)
                 }
                 Err(error) => {
-                    finish_item(app, state, team, batch, &key.agent, error.to_string());
+                    if batch.is_some() {
+                        batch_finish = Some((error.to_string(), None, None));
+                    }
                     Err(error)
                 }
             }
@@ -1195,28 +1339,42 @@ async fn run_flow(
         } else {
             end_run(app, journal)?;
         }
+        let mut run_ids = Vec::new();
         if let Some(run_id) = current_run {
-            emit(
-                app,
-                VokiaEvent::RequestSettled {
-                    run_id,
-                    project_id: key.project_id,
-                    outcome: this,
-                },
-            )?;
+            run_ids.push(run_id);
         }
-        for run_id in extra_run_ids.drain(..) {
-            emit(
-                app,
-                VokiaEvent::RequestSettled {
-                    run_id,
-                    project_id: key.project_id,
-                    outcome: this,
-                },
-            )?;
+        run_ids.extend(extra_run_ids.drain(..));
+        settle_or_defer_runs(
+            app,
+            state,
+            key.project_id,
+            &key.agent,
+            item_id.as_deref(),
+            batch,
+            &run_ids,
+            this,
+        )?;
+        if let Some((text, activity, usage)) = batch_finish {
+            finish_item(app, state, team, batch, &key.agent, text, activity, usage);
         }
         first.get_or_insert(this);
-        release_branch(app, state, team, &key, item_id.as_deref(), stopped).await;
+        release_branch(
+            app,
+            state,
+            team,
+            &key,
+            BranchOutcome {
+                item_id: item_id.as_deref(),
+                channel_id,
+                stopped,
+                paused: paused_mid_flow || is_limit_pause,
+                parallel,
+                batch,
+                parallel_result,
+                reply_to: reply_to.as_ref(),
+            },
+        )
+        .await;
         let drained = drain_next_jobs_with_db(app.state::<DbState>().db(), state, key.clone())?;
         if drained.is_empty() {
             if !is_limit_pause {
@@ -1328,6 +1486,12 @@ fn attachments_dir(app: &AppHandle, project_id: i64) -> Result<PathBuf, FlowErro
     attachments::project_dir(&data_dir, project_id).map_err(FlowError::AttachmentsDir)
 }
 
+struct ParallelReply {
+    text: String,
+    activity: Option<TurnActivity>,
+    usage: Option<TurnUsage>,
+}
+
 // Delegação paralela: a instância responde ao pedido uma vez. Não interpreta nem abre tarefa do projeto, então a tarefa do líder fica intacta.
 #[allow(clippy::too_many_arguments)]
 async fn run_parallel_item(
@@ -1341,7 +1505,7 @@ async fn run_parallel_item(
     run_id: Option<u64>,
     batch: Option<u64>,
     team: &Team,
-) -> Result<(TaskOutcome, String), FlowError> {
+) -> Result<(TaskOutcome, ParallelReply), FlowError> {
     emit(
         app,
         VokiaEvent::AgentNamed {
@@ -1401,7 +1565,7 @@ async fn run_parallel_item(
     let mut sessions = ExchangeSessions::per_step(&state.sessions, key.project_id);
     let result = answer_once(&exchange, &mut sessions, batch).await;
     sessions.release().await;
-    result.map(|text| (TaskOutcome::Finished, text))
+    result.map(|reply| (TaskOutcome::Finished, reply))
 }
 
 // Resposta da réplica: as delegações dela entram no mesmo lote (a junção espera por elas); o texto vai para a junção.
@@ -1409,7 +1573,7 @@ async fn answer_once(
     exchange: &Exchange<'_>,
     sessions: &mut ExchangeSessions<'_>,
     batch: Option<u64>,
-) -> Result<String, FlowError> {
+) -> Result<ParallelReply, FlowError> {
     let agent = exchange.key.agent.clone();
     let project_id = exchange.key.project_id;
     let has_mcp_server = exchange.app.state::<McpState>().server().is_some();
@@ -1447,6 +1611,7 @@ async fn answer_once(
             card.as_deref(),
         ))
     })?;
+    let turn_started = Instant::now();
     let mut reply = match ask_step(exchange, sessions, &agent, &prompts).await {
         Ok(reply) => reply,
         Err(error) => {
@@ -1462,12 +1627,27 @@ async fn answer_once(
             return Err(error);
         }
     };
+    let turn_duration_ms = turn_started.elapsed().as_millis() as u64;
+    if let Some(ref mut turn_usage) = reply.usage {
+        turn_usage.duration_ms = Some(turn_duration_ms);
+        super::turns::record_turn_usage(exchange, &agent, turn_usage, turn_duration_ms);
+    }
     super::turns::record_turn_work_steps(
         exchange,
         &agent,
         reply.activity.as_ref(),
         reply.usage.as_ref().and_then(|u| u.provider.as_deref()),
     );
+    let batch_activity = if batch.is_some() {
+        reply.activity.clone()
+    } else {
+        None
+    };
+    let batch_usage = if batch.is_some() {
+        reply.usage.clone()
+    } else {
+        None
+    };
     let read = read_reply(
         with_tools,
         &TextContext {
@@ -1510,7 +1690,7 @@ async fn answer_once(
             exchange.scope(),
             None,
             Some(proposal),
-            reply.usage.take(),
+            reply.usage.clone(),
         )?;
         shown = String::new();
     }
@@ -1558,7 +1738,7 @@ async fn answer_once(
                     exchange.scope(),
                     None,
                     None,
-                    None,
+                    reply.usage.clone(),
                 )?;
             } else {
                 delegations.push((delegation.agent, delegation.request));
@@ -1566,6 +1746,7 @@ async fn answer_once(
         }
     }
     let max_parallel = economy::max_parallel_of(exchange.state, snapshot);
+    let mut dispatched_any = false;
     for (helper, request) in delegations {
         let name = team.name_of(&helper).to_string();
         if limited {
@@ -1661,6 +1842,7 @@ async fn answer_once(
                 max_instances,
                 max_parallel,
             )?;
+            dispatched_any = true;
             emit_message(
                 exchange.app,
                 project_id,
@@ -1701,7 +1883,12 @@ async fn answer_once(
             );
         }
         if let Some(item_id) = exchange.item_id {
-            let _ = mark_flow_end(exchange.state, project_id, item_id, &agent);
+            if !dispatched_any
+                && policy::reaches_flow_end(snapshot, &base)
+                && !validation::has_pending_card_work(exchange.app, project_id, item_id)
+            {
+                let _ = mark_flow_end(exchange.state, project_id, item_id, &agent);
+            }
         }
     }
     emit_state(
@@ -1711,7 +1898,11 @@ async fn answer_once(
         AgentState::Idle,
         exchange.item_id,
     )?;
-    Ok(text)
+    Ok(ParallelReply {
+        text,
+        activity: batch_activity,
+        usage: batch_usage,
+    })
 }
 
 pub(crate) fn drain_waiting_for_project(app: &AppHandle, state: &AppState, project_id: i64) {
@@ -1754,6 +1945,8 @@ fn drain_waiting(app: &AppHandle, state: &AppState, project_id: i64) {
             .map_or(1, |placement| state.economy.max_instances_of(placement.max_instances));
         let item_id = waiting.context.item_id.clone();
         let batch_id = waiting.context.batch;
+        let run_id = waiting.context.run_id;
+        let base_agent = waiting.base.clone();
         if let Err(error) = start_dispatch(
             app,
             state,
@@ -1766,11 +1959,33 @@ fn drain_waiting(app: &AppHandle, state: &AppState, project_id: i64) {
             false,
         ) {
             let _ = report_failure(app, project_id, &error);
+            if let Some(id) = run_id {
+                let _ = settle_or_defer_runs(
+                    app,
+                    state,
+                    project_id,
+                    &base_agent,
+                    item_id.as_deref(),
+                    batch_id,
+                    &[id],
+                    RequestOutcome::Failed,
+                );
+            }
+            mark_deferred_failed(state, project_id, item_id.as_deref(), batch_id);
             if let Some(item) = item_id.as_deref() {
                 close_branch(state, project_id, item, true);
             }
             if let Some(batch) = batch_id {
                 seal_batch(app, state, batch);
+            }
+            if let Some(item) = item_id.as_deref() {
+                flush_card_settlements_if_settled(
+                    app,
+                    state,
+                    project_id,
+                    item,
+                    Some(RequestOutcome::Failed),
+                );
             }
             return;
         }
@@ -2130,6 +2345,12 @@ pub(crate) fn forget_project(state: &AppState, project_id: i64) {
         .retain(|(pid, _), _| *pid != project_id);
     flow.turn_waiters
         .retain(|key, _| key.project_id != project_id);
+    flow.deferred_card_settlements
+        .retain(|(pid, _), _| *pid != project_id);
+    flow.deferred_batch_settlements.retain(|_, entries| {
+        entries.retain(|entry| entry.project_id != project_id);
+        !entries.is_empty()
+    });
     state.console.forget_project(project_id);
     state.turn_plans.forget_project(project_id);
     state.continuations.cancel_project(project_id);
@@ -2234,11 +2455,13 @@ pub(crate) async fn restore_flow_queue(app: AppHandle) {
             let state = app.state::<AppState>();
             let project_id = key.project_id;
             let item_id = head_context.item_id.clone();
+            let batch_id = head_context.batch;
+            let run_id = head_context.run_id;
             let cli = match state.cli() {
                 Ok(cli) => cli,
                 Err(problem) => {
                     let _ = stop_with_error(&app, project_id, problem.reason);
-                    abandon_flow(&app, &state, &key, item_id.as_deref());
+                    abandon_pre_flow(&app, &state, &key, item_id.as_deref(), batch_id, run_id);
                     return;
                 }
             };
@@ -2246,7 +2469,7 @@ pub(crate) async fn restore_flow_queue(app: AppHandle) {
                 Ok(team) => team,
                 Err(error) => {
                     let _ = report_failure(&app, project_id, &FlowError::Team(error));
-                    abandon_flow(&app, &state, &key, item_id.as_deref());
+                    abandon_pre_flow(&app, &state, &key, item_id.as_deref(), batch_id, run_id);
                     return;
                 }
             };

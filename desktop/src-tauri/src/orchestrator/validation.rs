@@ -1,7 +1,7 @@
 use tauri::{AppHandle, Manager};
 
 use crate::agents::{Agent, Team};
-use crate::db::{BacklogItem, DbError, DbState, HandoffDraft};
+use crate::db::{ArtifactCriterion, BacklogItem, DbError, DbState, HandoffDraft};
 use crate::events::{AgentState, DecisionKind, Speaker};
 use crate::mcp::SlotDecision;
 use crate::orchestration::snapshot::{leader_of, placement_of};
@@ -34,13 +34,31 @@ pub(crate) enum FinalCheck {
 // Validação automática: critérios todos marcados (ao menos um), subtarefas concluídas, sem decisão aberta no card
 // e execução terminada. Não roda comando de teste do projeto.
 pub(crate) fn evaluate(item: &BacklogItem, open_decision: bool, finished: bool) -> FinalCheck {
+    evaluate_with_plan(item, &[], open_decision, finished)
+}
+
+fn evaluate_with_plan(
+    item: &BacklogItem,
+    plan_criteria: &[ArtifactCriterion],
+    open_decision: bool,
+    finished: bool,
+) -> FinalCheck {
     let mut reasons = Vec::new();
-    let total = item.criteria.len();
-    if total == 0 {
-        reasons.push(NO_CRITERIA.to_string());
-    }
+    let mut total = item.criteria.len();
     for criterion in item.criteria.iter().filter(|criterion| !criterion.done) {
         reasons.push(format!("critério '{}' não marcado", criterion.text));
+    }
+    for criterion in plan_criteria {
+        if item.criteria.iter().any(|existing| existing.id == criterion.id) {
+            continue;
+        }
+        total += 1;
+        if !criterion.done {
+            reasons.push(format!("critério '{}' não marcado", criterion.text));
+        }
+    }
+    if total == 0 {
+        reasons.push(NO_CRITERIA.to_string());
     }
     if let Some(children) = &item.children {
         let open = children.total.saturating_sub(children.done);
@@ -61,8 +79,25 @@ pub(crate) fn evaluate(item: &BacklogItem, open_decision: bool, finished: bool) 
     }
 }
 
-// O último ramo do card chegou ao fim: o card vai para In review e a validação final do time do líder decide. Com um ramo
-// que parou por erro (`finished` falso) a validação não abre: o card fica onde está, com a nota na atividade.
+pub(super) fn has_pending_card_work(app: &AppHandle, project_id: i64, item_id: &str) -> bool {
+    let db_state = app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return false;
+    };
+    let Ok(item) = db.read_card(project_id, item_id) else {
+        return false;
+    };
+    let plan_criteria = db.plan_criteria(project_id, &item.id).unwrap_or_default();
+    let has_open_card_criteria = item.criteria.iter().any(|criterion| !criterion.done);
+    let has_open_plan_criteria = plan_criteria.iter().any(|criterion| !criterion.done);
+    let has_open_children = item
+        .children
+        .as_ref()
+        .is_some_and(|children| children.total > children.done);
+    has_open_card_criteria || has_open_plan_criteria || has_open_children
+}
+
+// O último ramo do card chegou ao fim: avalia critérios/etapas antes de mover para In review.
 pub(super) async fn on_flow_end(
     app: &AppHandle,
     state: &AppState,
@@ -81,7 +116,13 @@ pub(super) async fn on_flow_end(
         Err(DbError::BacklogItemNotFound(_)) => return Ok(()),
         Err(error) => return Err(error.into()),
     };
+    if item.column.as_deref() == Some("Done") {
+        return Ok(());
+    }
     if !finished {
+        if item.column.as_deref() == Some("In review") {
+            db.advance_card(project_id, item_id, "In progress")?;
+        }
         db.add_card_activity(
             project_id,
             item_id,
@@ -89,8 +130,6 @@ pub(super) async fn on_flow_end(
         )?;
         return emit_backlog_changed(app, project_id);
     }
-    db.advance_card(project_id, item_id, "In review")?;
-    emit_backlog_changed(app, project_id)?;
     let snapshot = load_orchestration(app)?;
     let leader = Agent::from_stored(&item.who)
         .filter(|agent| team.profile(agent).is_some())
@@ -105,11 +144,37 @@ pub(super) async fn on_flow_end(
             })
             .is_some_and(|orch_team| orch_team.final_validation == FINAL_VALIDATION_AUTOMATIC)
     });
-    if !automatic {
-        return Ok(());
-    }
     let open_decision = has_open_decision(state, project_id, item_id)?;
-    let mut check = evaluate(&item, open_decision, finished);
+    let plan_criteria = db.plan_criteria(project_id, &item.id).unwrap_or_default();
+    let mut check = if plan_criteria.is_empty() {
+        evaluate(&item, open_decision, finished)
+    } else {
+        evaluate_with_plan(&item, &plan_criteria, open_decision, finished)
+    };
+    let has_pending = matches!(&check, FinalCheck::Failed(reasons) if reasons != &[NO_CRITERIA]);
+    if has_pending {
+        if let FinalCheck::Failed(reasons) = check {
+            let motive = reasons.join("; ");
+            if !automatic {
+                if item.column.as_deref() != Some("In progress") {
+                    db.advance_card(project_id, item_id, "In progress")?;
+                }
+                db.add_card_activity(
+                    project_id,
+                    item_id,
+                    &format!("Validação final de {item_id} não aberta: {motive}."),
+                )?;
+                return emit_backlog_changed(app, project_id);
+            }
+            return handle_auto_validation_failure(
+                app, state, db, &leader, speaker, project_id, &item, &motive,
+            );
+        }
+    }
+    if !automatic {
+        db.advance_card(project_id, item_id, "In review")?;
+        return emit_backlog_changed(app, project_id);
+    }
     if matches!(check, FinalCheck::Passed { .. }) {
         if let Some(objection) = advisor::review_delivery(app, project_id, item_id).await {
             check = FinalCheck::Failed(vec![format!("revisão do Advisor: {objection}")]);
@@ -117,6 +182,7 @@ pub(super) async fn on_flow_end(
     }
     match check {
         FinalCheck::Passed { met, total } => {
+            db.advance_card(project_id, item_id, "In review")?;
             db.close_card(project_id, item_id, CLOSED_BY_AUTOMATIC)?;
             let text = format!("Concluí {item_id} automaticamente: critérios {met}/{total}.");
             db.add_card_activity(project_id, item_id, &text)?;
@@ -124,39 +190,57 @@ pub(super) async fn on_flow_end(
             emit_feed_note(app, project_id, Speaker::from(leader), &text, now_millis()?)?;
             emit_backlog_changed(app, project_id)
         }
-        FinalCheck::Failed(reasons) if reasons == [NO_CRITERIA] => open_manual_validation(
-            app,
-            state,
-            &leader,
-            project_id,
-            &item,
-            "Validação automática: sem critérios de aceite.",
-        ),
-        FinalCheck::Failed(reasons) => {
-            let motive = reasons.join("; ");
-            if item.auto_attempts + 1 >= AUTO_VALIDATION_MAX_ATTEMPTS {
-                let note = format!("Validação automática: {motive}.");
-                return open_manual_validation(app, state, &leader, project_id, &item, &note);
-            }
-            db.bump_auto_attempts(project_id, item_id)?;
-            db.add_card_activity(
-                project_id,
-                item_id,
-                &format!("Não concluí {item_id}: {motive}."),
-            )?;
-            db.advance_card(project_id, item_id, "In progress")?;
+        FinalCheck::Failed(reasons) if reasons == [NO_CRITERIA] => {
+            db.advance_card(project_id, item_id, "In review")?;
             emit_backlog_changed(app, project_id)?;
-            send_back(
+            open_manual_validation(
                 app,
-                db_state.db(),
+                state,
                 &leader,
-                speaker,
                 project_id,
                 &item,
-                &motive,
+                "Validação automática: sem critérios de aceite.",
+            )
+        }
+        FinalCheck::Failed(reasons) => {
+            let motive = reasons.join("; ");
+            handle_auto_validation_failure(
+                app, state, db, &leader, speaker, project_id, &item, &motive,
             )
         }
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn handle_auto_validation_failure(
+    app: &AppHandle,
+    state: &AppState,
+    db: &crate::db::Db,
+    leader: &Agent,
+    speaker: &Agent,
+    project_id: i64,
+    item: &BacklogItem,
+    motive: &str,
+) -> Result<(), FlowError> {
+    if item.auto_attempts + 1 >= AUTO_VALIDATION_MAX_ATTEMPTS {
+        if item.column.as_deref() != Some("In review") {
+            db.advance_card(project_id, &item.id, "In review")?;
+            emit_backlog_changed(app, project_id)?;
+        }
+        let note = format!("Validação automática: {motive}.");
+        return open_manual_validation(app, state, leader, project_id, item, &note);
+    }
+    db.bump_auto_attempts(project_id, &item.id)?;
+    db.add_card_activity(
+        project_id,
+        &item.id,
+        &format!("Não concluí {}: {motive}.", item.id),
+    )?;
+    if item.column.as_deref() != Some("In progress") {
+        db.advance_card(project_id, &item.id, "In progress")?;
+    }
+    emit_backlog_changed(app, project_id)?;
+    send_back(app, Some(db), leader, speaker, project_id, item, motive)
 }
 
 pub(crate) fn submit_card_for_review(

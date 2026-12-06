@@ -395,6 +395,8 @@ pub enum VokiaEvent {
     BatchProgress {
         project_id: i64,
         leader: Agent,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        item_id: Option<String>,
         returned: usize,
         total: usize,
         running: Vec<Agent>,

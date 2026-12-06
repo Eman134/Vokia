@@ -477,6 +477,8 @@ mod waiting_reconcile {
                     item_id: None,
                     pending: 1,
                     results: Vec::new(),
+                    usages: Vec::new(),
+                    activities: Vec::new(),
                     dispatched: Vec::new(),
                     started: Vec::new(),
                     returned: Vec::new(),
@@ -764,5 +766,988 @@ mod parallel_improvements {
         let g2 = tokio::time::timeout(Duration::from_millis(100), r2.lock_owned()).await;
         assert!(g2.is_ok(), "refinery_lock de projetos diferentes não deve bloquear");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+mod orchestration_continuity {
+    use std::collections::VecDeque;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
+
+    use serde_json::Value;
+    use tauri::{Listener, Manager};
+
+    use super::*;
+    use crate::agents::{replica_id, AgentRegistry, Team};
+    use crate::claude::{ToolActivity, ToolCategory, ToolStatus, TurnActivity, TurnUsage};
+    use crate::db::{ItemPlanInput, NewCard, NewProject};
+    use crate::events::{AgentState, DecisionKind, EVENT_NAME};
+    use crate::mcp::support::build_app;
+    use crate::orchestrator::turn_plan::{TurnPlan, TurnPlanStep, TurnPlanStepStatus};
+    use crate::orchestrator::validation;
+    use crate::state::{
+        ActiveDelegation, AppState, Batch, DeferredSettlement, PendingDecision, QueuedJob, RequestContext,
+        MAX_WATCHDOG_RETRIES,
+    };
+
+    static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
+
+    const PING: Duration = Duration::from_secs(20);
+    // Reserva também as réplicas do líder: o wake cai na fila dele e nunca abre a CLI real.
+    const LEADER_INSTANCES: u32 = 10;
+    // O wake roda em task assíncrona do Tauri; a ausência dele só é afirmada depois desta janela.
+    const WAKE_SETTLE: Duration = Duration::from_millis(400);
+    const WAKE_TIMEOUT: Duration = Duration::from_secs(5);
+    const TWO_STAGE_PLAN: &str = "Resumo\n#plano-pronto\n#lote 1|Base|Base pronta\n#lote 2|Tela|Tela pronta";
+
+    struct World {
+        app: tauri::App,
+        dir: std::path::PathBuf,
+        events: Arc<Mutex<Vec<Value>>>,
+    }
+
+    impl Drop for World {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    fn world() -> World {
+        let dir = std::env::temp_dir().join(format!(
+            "vokia-orchestration-continuity-{}-{}",
+            std::process::id(),
+            NEXT_DIR.fetch_add(1, Ordering::SeqCst)
+        ));
+        let app = build_app(&dir);
+        let events: Arc<Mutex<Vec<Value>>> = Arc::default();
+        let sink = events.clone();
+        app.handle().listen(EVENT_NAME, move |event| {
+            if let Ok(value) = serde_json::from_str::<Value>(event.payload()) {
+                sink.lock().unwrap().push(value);
+            }
+        });
+        World { app, dir, events }
+    }
+
+    impl World {
+        fn state(&self) -> tauri::State<'_, AppState> {
+            self.app.state::<AppState>()
+        }
+
+        fn team(&self) -> Team {
+            self.app.state::<AgentRegistry>().team().expect("time padrão")
+        }
+
+        fn db(&self) -> &crate::db::Db {
+            self.app.state::<DbState>().inner().db().expect("banco aberto")
+        }
+
+        fn project(&self) -> i64 {
+            self.db()
+                .insert_project(&NewProject {
+                    name: "continuidade",
+                    symbol: "folder",
+                    description: "",
+                    path: &self.dir.to_string_lossy(),
+                    origin_kind: "folder",
+                    origin_repo: None,
+                })
+                .expect("projeto")
+                .id
+        }
+
+        fn card(&self, project_id: i64, column: &str) -> String {
+            let id = self
+                .db()
+                .create_card(
+                    project_id,
+                    &NewCard {
+                        title: "Card em execução".to_string(),
+                        description: None,
+                        origin: "usuario".to_string(),
+                        links: Vec::new(),
+                    },
+                )
+                .expect("card")
+                .id;
+            self.db().advance_card(project_id, &id, column).expect("coluna inicial");
+            id
+        }
+
+        fn owned_by(&self, project_id: i64, item: &str, owner: &Agent) {
+            self.db()
+                .set_backlog_responsible(project_id, item, owner, &self.team(), None)
+                .expect("responsável do card");
+        }
+
+        fn save_plan(&self, project_id: i64, item: &str, plan: ItemPlanInput) {
+            self.db().save_item_plan(project_id, item, &plan).expect("plano gravado");
+        }
+
+        fn propose_plan(&self, project_id: i64, item: &str) {
+            self.save_plan(
+                project_id,
+                item,
+                ItemPlanInput {
+                    state: "proposto".to_string(),
+                    proposal: Some(TWO_STAGE_PLAN.to_string()),
+                    plan: None,
+                    agent: Some("axiom".to_string()),
+                    public_id: None,
+                },
+            );
+        }
+
+        fn check(&self, project_id: i64, item: &str, criterion: &str) {
+            self.db()
+                .set_artifact_criterion(project_id, &format!("plano-{item}"), criterion, true)
+                .expect("critério marcado");
+        }
+
+        fn column(&self, project_id: i64, item: &str) -> Option<String> {
+            self.db().read_card(project_id, item).expect("card").column
+        }
+
+        fn activities(&self, project_id: i64, item: &str) -> Vec<String> {
+            self.db()
+                .read_card(project_id, item)
+                .expect("card")
+                .activity
+                .into_iter()
+                .map(|entry| entry.text)
+                .collect()
+        }
+
+        fn events_of(&self, kind: &str) -> Vec<Value> {
+            self.events
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|event| event["type"] == kind)
+                .cloned()
+                .collect()
+        }
+
+        fn settled(&self) -> Vec<(u64, String)> {
+            let mut settled: Vec<(u64, String)> = self
+                .events_of("request-settled")
+                .iter()
+                .map(|event| {
+                    (
+                        event["runId"].as_u64().expect("runId"),
+                        event["outcome"].as_str().expect("outcome").to_string(),
+                    )
+                })
+                .collect();
+            settled.sort();
+            settled
+        }
+
+        fn errors(&self) -> Vec<String> {
+            self.events_of("error")
+                .iter()
+                .map(|event| event["message"].as_str().unwrap_or_default().to_string())
+                .collect()
+        }
+
+        fn open_branches(&self, project_id: i64, item: &str, count: u32) {
+            self.state()
+                .flow
+                .lock()
+                .unwrap()
+                .open_branches
+                .insert((project_id, item.to_string()), count);
+        }
+
+        fn branch_count(&self, project_id: i64, item: &str) -> Option<u32> {
+            self.state()
+                .flow
+                .lock()
+                .unwrap()
+                .open_branches
+                .get(&(project_id, item.to_string()))
+                .copied()
+        }
+
+        // Líder parado em Waiting com a sessão reservada: o wake entra na fila dele, observável e sem rodar a CLI.
+        fn hold_leader_waiting(&self, project_id: i64, leader: &Agent) {
+            let state = self.state();
+            let mut flow = state.flow.lock().unwrap();
+            for n in 1..=LEADER_INSTANCES {
+                let instance = if n == 1 { leader.clone() } else { replica_id(leader, n) };
+                flow.pending.insert(SessionKey { project_id, agent: instance.clone() }, VecDeque::new());
+                flow.agent_states.insert((project_id, instance), AgentState::Waiting);
+            }
+        }
+
+        fn mark_busy(&self, project_id: i64, agent: &Agent) {
+            self.state()
+                .flow
+                .lock()
+                .unwrap()
+                .agent_states
+                .insert((project_id, agent.clone()), AgentState::Thinking);
+        }
+
+        fn leader_queue(&self, project_id: i64, leader: &Agent) -> Vec<String> {
+            let state = self.state();
+            let flow = state.flow.lock().unwrap();
+            flow.pending
+                .iter()
+                .filter(|(key, _)| key.project_id == project_id && base_agent(&key.agent) == *leader)
+                .flat_map(|(_, queue)| queue.iter().map(|job| job.text.clone()))
+                .collect()
+        }
+
+        async fn wait_wake(&self, project_id: i64, leader: &Agent) -> Vec<String> {
+            let deadline = Instant::now() + WAKE_TIMEOUT;
+            loop {
+                let queued = self.leader_queue(project_id, leader);
+                if !queued.is_empty() || Instant::now() >= deadline {
+                    return queued;
+                }
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+        }
+
+        async fn queue_after_settle(&self, project_id: i64, leader: &Agent) -> Vec<String> {
+            tokio::time::sleep(WAKE_SETTLE).await;
+            self.leader_queue(project_id, leader)
+        }
+
+        fn register_delegation(&self, delegation: ActiveDelegation) {
+            let key = (delegation.project_id, delegation.to_agent.clone(), delegation.item_id.clone());
+            self.state().flow.lock().unwrap().active_delegations.insert(key, delegation);
+        }
+
+        fn delegation_of(&self, project_id: i64, agent: &Agent, item: &str) -> Option<(u32, Duration)> {
+            let state = self.state();
+            let flow = state.flow.lock().unwrap();
+            flow.active_delegations
+                .get(&(project_id, agent.clone(), Some(item.to_string())))
+                .map(|entry| (entry.retries, entry.created_at.elapsed()))
+        }
+
+        fn run_session(&self, project_id: i64, agent: &Agent, item: &str, agent_state: AgentState) {
+            let state = self.state();
+            let mut flow = state.flow.lock().unwrap();
+            let key = SessionKey { project_id, agent: agent.clone() };
+            flow.pending.insert(key.clone(), VecDeque::new());
+            flow.running.insert(key, item.to_string());
+            flow.agent_states.insert((project_id, agent.clone()), agent_state);
+        }
+
+        fn open_decision_for(&self, project_id: i64, agent: &Agent, item: Option<&str>) {
+            self.state().decisions.lock().unwrap().insert(
+                500,
+                PendingDecision {
+                    agent: agent.clone(),
+                    project_id,
+                    kind: DecisionKind::Pergunta,
+                    title: "Qual caminho?".to_string(),
+                    request: "pedido".to_string(),
+                    item_id: item.map(str::to_string),
+                    options: Vec::new(),
+                },
+            );
+        }
+
+        fn defer(&self, project_id: i64, agent: &Agent, item: Option<&str>, batch: Option<u64>, runs: &[u64], outcome: RequestOutcome) {
+            settle_or_defer_runs(self.app.handle(), &self.state(), project_id, agent, item, batch, runs, outcome)
+                .expect("settlement registrado");
+        }
+
+        fn flush_card(&self, project_id: i64, item: &str) {
+            flush_card_settlements_if_settled(self.app.handle(), &self.state(), project_id, item, None);
+        }
+    }
+
+    fn kairo() -> Agent {
+        Agent::from_stored("kairo").expect("kairo")
+    }
+
+    fn activated(project_id: i64, agent: &Agent, item: &str, age: Duration) -> ActiveDelegation {
+        ActiveDelegation {
+            project_id,
+            to_agent: agent.clone(),
+            item_id: Some(item.to_string()),
+            created_at: Instant::now().checked_sub(age).expect("relógio monotônico"),
+            ping_interval: PING,
+            activated: true,
+            retries: 0,
+            batch: None,
+        }
+    }
+
+    fn batch(project_id: i64, leader: &Agent, item: Option<&str>, pending: usize) -> Batch {
+        Batch {
+            project_id,
+            leader: leader.clone(),
+            objective: "Entregar os ramos".to_string(),
+            variables: Vec::new(),
+            channel_id: None,
+            item_id: item.map(str::to_string),
+            pending,
+            results: Vec::new(),
+            usages: Vec::new(),
+            activities: Vec::new(),
+            dispatched: Vec::new(),
+            started: Vec::new(),
+            returned: Vec::new(),
+            counters: Default::default(),
+        }
+    }
+
+    fn branch<'a>(item: &'a str, reply_to: Option<&'a Agent>) -> BranchOutcome<'a> {
+        BranchOutcome {
+            item_id: Some(item),
+            channel_id: None,
+            stopped: None,
+            paused: false,
+            parallel: true,
+            batch: None,
+            parallel_result: None,
+            reply_to,
+        }
+    }
+
+    fn tool(call_id: &str) -> ToolActivity {
+        ToolActivity {
+            call_id: call_id.to_string(),
+            name: "Read".to_string(),
+            category: ToolCategory::Read,
+            target: format!("src/{call_id}.rs"),
+            status: ToolStatus::Ok,
+            description: None,
+            added: None,
+            removed: None,
+            change: None,
+            duration_ms: None,
+            detail: None,
+            result: None,
+            exit_code: None,
+        }
+    }
+
+    fn step(id: &str) -> TurnPlanStep {
+        TurnPlanStep {
+            id: id.to_string(),
+            text: format!("etapa {id}"),
+            active_text: None,
+            status: TurnPlanStepStatus::Pending,
+        }
+    }
+
+    async fn end_flow(world: &World, project_id: i64, item: &str, finished: bool) {
+        validation::on_flow_end(
+            world.app.handle(),
+            &world.state(),
+            &world.team(),
+            project_id,
+            item,
+            &Agent::axiom(),
+            finished,
+        )
+        .await
+        .expect("fim do fluxo");
+    }
+
+    #[tokio::test]
+    async fn fim_do_fluxo_com_criterio_do_plano_pendente_nao_leva_o_card_para_in_review() {
+        for initial in ["In progress", "In review"] {
+            let world = world();
+            let project = world.project();
+            let item = world.card(project, initial);
+            world.propose_plan(project, &item);
+            world.check(project, &item, "c1");
+
+            end_flow(&world, project, &item, true).await;
+
+            assert_eq!(world.column(project, &item).as_deref(), Some("In progress"), "coluna inicial {initial}");
+            let last = world.activities(project, &item).pop().unwrap_or_default();
+            assert!(
+                last.starts_with(&format!("Validação final de {item} não aberta: critério '")) && last.ends_with("não marcado."),
+                "atividade: {last}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn fim_do_fluxo_com_todos_os_criterios_do_plano_marcados_vai_para_in_review() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        world.propose_plan(project, &item);
+        world.check(project, &item, "c1");
+        world.check(project, &item, "c2");
+
+        end_flow(&world, project, &item, true).await;
+
+        assert_eq!(world.column(project, &item).as_deref(), Some("In review"));
+    }
+
+    #[tokio::test]
+    async fn ramo_que_parou_devolve_card_de_in_review_para_in_progress() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In review");
+
+        end_flow(&world, project, &item, false).await;
+
+        assert_eq!(world.column(project, &item).as_deref(), Some("In progress"));
+        assert_eq!(
+            world.activities(project, &item).pop(),
+            Some(format!("Validação final de {item} não aberta: um ramo parou antes do fim."))
+        );
+    }
+
+    #[tokio::test]
+    async fn card_concluido_nao_sai_de_done_no_fim_do_fluxo() {
+        for finished in [true, false] {
+            let world = world();
+            let project = world.project();
+            let item = world.card(project, "In progress");
+            world.db().close_card(project, &item, "usuario").expect("card concluído");
+            let before = world.activities(project, &item);
+
+            end_flow(&world, project, &item, finished).await;
+
+            assert_eq!(world.column(project, &item).as_deref(), Some("Done"));
+            assert_eq!(world.activities(project, &item), before);
+        }
+    }
+
+    #[test]
+    fn trabalho_pendente_do_card_considera_criterios_do_plano_e_etapas_abertas() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let pending = || validation::has_pending_card_work(world.app.handle(), project, &item);
+        assert!(!pending(), "sem plano não há pendência");
+
+        world.propose_plan(project, &item);
+        assert!(pending());
+        world.check(project, &item, "c1");
+        assert!(pending());
+        world.check(project, &item, "c2");
+        assert!(!pending());
+
+        world.save_plan(
+            project,
+            &item,
+            serde_json::from_value(serde_json::json!({
+                "state": "vinculado",
+                "proposal": TWO_STAGE_PLAN,
+                "plan": { "id": item, "name": "Plano", "meta": "aceito" },
+                "agent": "axiom",
+            }))
+            .expect("plano vinculado"),
+        );
+        assert!(pending(), "etapas do plano ainda abertas contam como pendência");
+    }
+
+    #[tokio::test]
+    async fn ramo_paralelo_concluido_acorda_o_lider_com_o_resultado() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        let vexa = Agent::vexa();
+        world.open_branches(project, &item, 1);
+        world.hold_leader_waiting(project, &axiom);
+        let key = SessionKey { project_id: project, agent: vexa.clone() };
+        let mut outcome = branch(&item, Some(&axiom));
+        outcome.parallel_result = Some("Botão entregue".to_string());
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        let queued = world.wait_wake(project, &axiom).await;
+        let name = world.team().name_of(&vexa).to_string();
+        assert_eq!(queued.len(), 1, "um único wake: {queued:?}");
+        assert!(
+            queued[0].starts_with(&format!("A delegação para {name} no card {item} foi concluída:\n\nBotão entregue\n\n")),
+            "{}",
+            queued[0]
+        );
+        assert_eq!(world.branch_count(project, &item), None);
+    }
+
+    #[tokio::test]
+    async fn ramo_interrompido_acorda_o_lider_para_retomar_a_etapa() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        let vexa = Agent::vexa();
+        world.open_branches(project, &item, 2);
+        world.hold_leader_waiting(project, &axiom);
+        let key = SessionKey { project_id: project, agent: vexa.clone() };
+        let mut outcome = branch(&item, Some(&axiom));
+        outcome.stopped = Some("conexão caiu".to_string());
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        let name = world.team().name_of(&vexa).to_string();
+        assert_eq!(
+            world.wait_wake(project, &axiom).await,
+            [format!(
+                "A delegação para {name} no card {item} foi interrompida: conexão caiu. Avalie o estado atual, retome ou redelegue a etapa pendente."
+            )]
+        );
+        assert_eq!(world.branch_count(project, &item), Some(1));
+    }
+
+    #[tokio::test]
+    async fn ramo_pausado_por_limite_nao_acorda_o_lider() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        world.open_branches(project, &item, 2);
+        world.hold_leader_waiting(project, &axiom);
+        let key = SessionKey { project_id: project, agent: Agent::vexa() };
+        let mut outcome = branch(&item, Some(&axiom));
+        outcome.stopped = Some("limite de uso".to_string());
+        outcome.paused = true;
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        assert!(world.queue_after_settle(project, &axiom).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn decisao_aberta_do_lider_impede_wake_automatico() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        world.open_branches(project, &item, 1);
+        world.hold_leader_waiting(project, &axiom);
+        world.open_decision_for(project, &axiom, None);
+        let key = SessionKey { project_id: project, agent: Agent::vexa() };
+        let mut outcome = branch(&item, Some(&axiom));
+        outcome.parallel_result = Some("feito".to_string());
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        assert!(world.queue_after_settle(project, &axiom).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn lider_ocupado_nao_recebe_wake_duplicado() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        world.open_branches(project, &item, 1);
+        world.hold_leader_waiting(project, &axiom);
+        world.mark_busy(project, &axiom);
+        let key = SessionKey { project_id: project, agent: Agent::vexa() };
+        let mut outcome = branch(&item, Some(&axiom));
+        outcome.parallel_result = Some("feito".to_string());
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        assert!(world.queue_after_settle(project, &axiom).await.is_empty());
+    }
+
+    #[test]
+    fn delegacao_ativada_com_agente_trabalhando_segue_monitorada_sem_erro() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let vexa = Agent::vexa();
+        world.open_branches(project, &item, 1);
+        world.run_session(project, &vexa, &item, AgentState::Thinking);
+        world.register_delegation(activated(project, &vexa, &item, PING + Duration::from_secs(5)));
+
+        sweep_silent_delegations(world.app.handle());
+
+        let (retries, elapsed) = world.delegation_of(project, &vexa, &item).expect("segue monitorada");
+        assert_eq!(retries, 0);
+        assert!(elapsed < PING, "o relógio recomeça enquanto o agente trabalha");
+        assert!(world.errors().is_empty());
+    }
+
+    #[tokio::test]
+    async fn delegacao_ativada_interrompida_reenvia_e_depois_escala_ao_lider() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        let vexa = Agent::vexa();
+        world.owned_by(project, &item, &axiom);
+        world.open_branches(project, &item, 1);
+        world.hold_leader_waiting(project, &axiom);
+        world.defer(project, &axiom, Some(&item), None, &[71], RequestOutcome::Finished);
+        world.register_delegation(activated(project, &vexa, &item, PING + Duration::from_secs(1)));
+
+        sweep_silent_delegations(world.app.handle());
+
+        assert_eq!(world.delegation_of(project, &vexa, &item).map(|(retries, _)| retries), Some(1));
+        assert!(world.errors().is_empty());
+        assert!(world.settled().is_empty());
+
+        {
+            let state = world.state();
+            let mut flow = state.flow.lock().unwrap();
+            let entry = flow
+                .active_delegations
+                .get_mut(&(project, vexa.clone(), Some(item.clone())))
+                .expect("delegação ainda monitorada");
+            entry.retries = MAX_WATCHDOG_RETRIES;
+            entry.created_at = Instant::now().checked_sub(PING + Duration::from_secs(1)).unwrap();
+        }
+        sweep_silent_delegations(world.app.handle());
+
+        let message = format!("O agente {} interrompeu a delegação do card {item} sem concluir.", vexa.as_str());
+        assert!(world.delegation_of(project, &vexa, &item).is_none());
+        assert_eq!(world.errors(), [message.clone()]);
+        assert_eq!(world.branch_count(project, &item), None);
+        assert_eq!(world.settled(), [(71, "failed".to_string())]);
+        let queued = world.wait_wake(project, &axiom).await;
+        assert_eq!(queued.len(), 1, "{queued:?}");
+        assert!(queued[0].contains(&format!("no card {item} parou de responder: {message}")), "{}", queued[0]);
+    }
+
+    #[test]
+    fn delegacao_ativada_sem_ramo_nem_sessao_sai_sem_falso_positivo() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let vexa = Agent::vexa();
+        world.register_delegation(activated(project, &vexa, &item, PING + Duration::from_secs(1)));
+
+        sweep_silent_delegations(world.app.handle());
+
+        assert!(world.delegation_of(project, &vexa, &item).is_none());
+        assert!(world.errors().is_empty());
+    }
+
+    #[tokio::test]
+    async fn parar_a_task_encerra_delegacao_ativada_sem_alarme_do_watchdog() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let vexa = Agent::vexa();
+        world.open_branches(project, &item, 1);
+        world.register_delegation(activated(project, &vexa, &item, PING + Duration::from_secs(1)));
+
+        let stopped = stop_task_flow(world.app.handle(), &world.state(), project, &item).await.unwrap();
+        sweep_silent_delegations(world.app.handle());
+
+        assert!(stopped);
+        assert!(world.delegation_of(project, &vexa, &item).is_none());
+        assert_eq!(world.branch_count(project, &item), None);
+        assert!(world.errors().is_empty());
+    }
+
+    #[test]
+    fn etapa_com_delegacao_ativada_mas_agente_parado_nao_conta_como_andando() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        world.register_delegation(activated(project, &kairo(), &item, Duration::ZERO));
+
+        assert!(!stage_is_moving(&world.state(), project, &item, &Agent::vexa()));
+
+        world.run_session(project, &kairo(), "outro-card", AgentState::Thinking);
+        assert!(stage_is_moving(&world.state(), project, &item, &Agent::vexa()));
+    }
+
+    #[test]
+    fn request_settled_do_card_fica_adiado_ate_o_ultimo_ramo_fechar() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        world.open_branches(project, &item, 2);
+
+        world.defer(project, &Agent::axiom(), Some(&item), None, &[11], RequestOutcome::Finished);
+        assert!(world.settled().is_empty());
+
+        close_branch(&world.state(), project, &item, false);
+        world.flush_card(project, &item);
+        assert!(world.settled().is_empty(), "ainda resta um ramo aberto");
+
+        close_branch(&world.state(), project, &item, false);
+        world.flush_card(project, &item);
+        world.flush_card(project, &item);
+        assert_eq!(world.settled(), [(11, "finished".to_string())]);
+    }
+
+    #[test]
+    fn request_settled_sem_ramo_nem_lote_aberto_sai_na_hora() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+
+        world.defer(project, &Agent::axiom(), Some(&item), None, &[12, 13], RequestOutcome::Finished);
+        world.defer(project, &Agent::axiom(), None, None, &[14], RequestOutcome::Paused);
+
+        assert_eq!(
+            world.settled(),
+            [(12, "finished".to_string()), (13, "finished".to_string()), (14, "paused".to_string())]
+        );
+    }
+
+    #[test]
+    fn run_adiado_mais_de_uma_vez_sai_uma_vez_com_o_pior_desfecho() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        world.open_branches(project, &item, 1);
+
+        for outcome in [RequestOutcome::Finished, RequestOutcome::Paused, RequestOutcome::Finished] {
+            world.defer(project, &axiom, Some(&item), None, &[21], outcome);
+        }
+        world.defer(project, &axiom, Some(&item), None, &[22], RequestOutcome::Finished);
+        close_branch(&world.state(), project, &item, false);
+        world.flush_card(project, &item);
+
+        assert_eq!(world.settled(), [(21, "paused".to_string()), (22, "finished".to_string())]);
+    }
+
+    #[test]
+    fn falha_marcada_no_adiado_propaga_no_flush() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        world.open_branches(project, &item, 1);
+        world.defer(project, &Agent::axiom(), Some(&item), None, &[31], RequestOutcome::Finished);
+
+        mark_deferred_failed(&world.state(), project, Some(&item), None);
+        close_branch(&world.state(), project, &item, true);
+        world.flush_card(project, &item);
+
+        assert_eq!(world.settled(), [(31, "failed".to_string())]);
+    }
+
+    #[tokio::test]
+    async fn release_branch_do_ultimo_ramo_libera_o_settlement_adiado() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        world.hold_leader_waiting(project, &axiom);
+        world.open_branches(project, &item, 2);
+        world.defer(project, &axiom, Some(&item), None, &[41], RequestOutcome::Finished);
+        let key = SessionKey { project_id: project, agent: Agent::vexa() };
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, branch(&item, Some(&axiom))).await;
+        assert!(world.settled().is_empty(), "um ramo ainda aberto segura o settlement");
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, branch(&item, Some(&axiom))).await;
+        assert_eq!(world.settled(), [(41, "finished".to_string())]);
+    }
+
+    #[test]
+    fn abandonar_o_fluxo_libera_adiados_e_jobs_da_fila_como_falha() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let vexa = Agent::vexa();
+        world.open_branches(project, &item, 1);
+        world.defer(project, &vexa, Some(&item), None, &[51], RequestOutcome::Finished);
+        let key = SessionKey { project_id: project, agent: vexa.clone() };
+        world.state().flow.lock().unwrap().pending.insert(
+            key.clone(),
+            VecDeque::from([QueuedJob {
+                db_id: None,
+                text: "próximo".to_string(),
+                context: RequestContext::new(Some(52), Some(item.clone()), None),
+                queued_at: Instant::now(),
+            }]),
+        );
+
+        abandon_flow(world.app.handle(), &world.state(), &key, Some(&item));
+
+        assert_eq!(world.settled(), [(51, "failed".to_string()), (52, "failed".to_string())]);
+        assert_eq!(world.branch_count(project, &item), None);
+    }
+
+    #[tokio::test]
+    async fn parar_a_task_descarta_lotes_do_card_e_falha_os_adiados() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        world.open_branches(project, &item, 1);
+        let batch_id = open_batch(&world.state(), batch(project, &axiom, Some(&item), 2)).unwrap();
+        world.defer(project, &axiom, Some(&item), Some(batch_id), &[61], RequestOutcome::Finished);
+        world.state().flow.lock().unwrap().deferred_batch_settlements.insert(
+            batch_id,
+            vec![DeferredSettlement { run_id: 62, project_id: project, outcome: RequestOutcome::Finished }],
+        );
+
+        stop_task_flow(world.app.handle(), &world.state(), project, &item).await.unwrap();
+
+        assert!(!is_batch_open(&world.state(), batch_id));
+        assert_eq!(world.settled(), [(61, "failed".to_string()), (62, "failed".to_string())]);
+        let state = world.state();
+        let flow = state.flow.lock().unwrap();
+        assert!(flow.deferred_card_settlements.is_empty());
+        assert!(flow.deferred_batch_settlements.is_empty());
+    }
+
+    #[test]
+    fn lote_sem_card_segura_o_settlement_ate_a_juncao() {
+        let world = world();
+        let project = world.project();
+        let axiom = Agent::axiom();
+        world.hold_leader_waiting(project, &axiom);
+        let batch_id = open_batch(&world.state(), batch(project, &axiom, None, 1)).unwrap();
+
+        world.defer(project, &Agent::vexa(), None, Some(batch_id), &[81], RequestOutcome::Finished);
+        assert!(world.settled().is_empty());
+
+        seal_batch(world.app.handle(), &world.state(), batch_id);
+
+        assert_eq!(world.settled(), [(81, "finished".to_string())]);
+        let progress = world.events_of("batch-progress");
+        assert_eq!(progress.last().expect("placar final")["done"], true);
+        assert!(progress.iter().all(|event| event.get("itemId").is_none()));
+    }
+
+    #[test]
+    fn juncao_do_lote_do_card_agrega_uso_e_atividade_e_mantem_item_id_no_placar() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let team = world.team();
+        let axiom = Agent::axiom();
+        let vexa = Agent::vexa();
+        world.hold_leader_waiting(project, &axiom);
+        let mut open = batch(project, &axiom, Some(&item), 3);
+        open.dispatched = vec![vexa.clone(), kairo()];
+        open.started = vec![vexa.clone(), kairo()];
+        let batch_id = open_batch(&world.state(), open).unwrap();
+        world.defer(project, &axiom, Some(&item), Some(batch_id), &[91], RequestOutcome::Finished);
+
+        for (agent, text, thinking_ms, call_id, input, output) in
+            [(vexa.clone(), "tela pronta", 100, "a", 10, 4), (kairo(), "api pronta", 50, "b", 20, 6)]
+        {
+            finish_item(
+                world.app.handle(),
+                &world.state(),
+                &team,
+                Some(batch_id),
+                &agent,
+                text.to_string(),
+                Some(TurnActivity { thinking_ms: Some(thinking_ms), tools: vec![tool(call_id)], ..Default::default() }),
+                Some(TurnUsage { input_tokens: Some(input), output_tokens: Some(output), ..Default::default() }),
+            );
+        }
+        assert!(world.settled().is_empty(), "o despacho do líder ainda segura o lote");
+        seal_batch(world.app.handle(), &world.state(), batch_id);
+
+        let progress = world.events_of("batch-progress");
+        assert_eq!(progress.len(), 3);
+        assert!(progress.iter().all(|event| event["itemId"] == item.as_str()));
+        assert_eq!(progress[0]["returned"], 1);
+        assert_eq!(progress[2]["done"], true);
+        let join = world
+            .events_of("message")
+            .into_iter()
+            .find(|event| event["from"] == axiom.as_str() && event["itemId"] == item.as_str())
+            .expect("mensagem da junção");
+        assert_eq!(join["usage"]["inputTokens"], 30);
+        assert_eq!(join["usage"]["outputTokens"], 10);
+        assert_eq!(join["activity"]["thinkingMs"], 150);
+        let tools: Vec<&str> = join["activity"]["tools"]
+            .as_array()
+            .expect("ferramentas")
+            .iter()
+            .map(|tool| tool["callId"].as_str().unwrap())
+            .collect();
+        assert_eq!(tools, ["a", "b"]);
+        assert_eq!(world.settled(), [(91, "finished".to_string())]);
+    }
+
+    #[test]
+    fn soma_de_uso_do_lote_ignora_vazios_custo_invalido_e_marca_fallback() {
+        assert_eq!(merge_batch_usage(&[]), None);
+        assert_eq!(merge_batch_usage(&[TurnUsage::default(), TurnUsage::default()]), None);
+
+        let merged = merge_batch_usage(&[
+            TurnUsage {
+                provider: Some("  ".to_string()),
+                input_tokens: Some(10),
+                output_tokens: Some(5),
+                context_tokens: Some(100),
+                context_window: Some(200_000),
+                cost_usd: Some(0.5),
+                is_fallback: Some(false),
+                duration_ms: Some(1_000),
+                ..Default::default()
+            },
+            TurnUsage {
+                provider: Some("claude".to_string()),
+                model: Some("opus".to_string()),
+                input_tokens: Some(20),
+                output_tokens: Some(7),
+                cached_input_tokens: Some(3),
+                context_tokens: Some(150),
+                cost_usd: Some(f64::NAN),
+                is_fallback: Some(true),
+                duration_ms: Some(500),
+                ..Default::default()
+            },
+        ])
+        .expect("uso agregado");
+
+        assert_eq!(merged.provider.as_deref(), Some("claude"));
+        assert_eq!(merged.model.as_deref(), Some("opus"));
+        assert_eq!(merged.input_tokens, Some(30));
+        assert_eq!(merged.output_tokens, Some(12));
+        assert_eq!(merged.cached_input_tokens, Some(3));
+        assert_eq!(merged.cache_write_tokens, None);
+        assert_eq!(merged.context_tokens, Some(150));
+        assert_eq!(merged.context_window, Some(200_000));
+        assert_eq!(merged.cost_usd, Some(0.5));
+        assert_eq!(merged.is_fallback, Some(true));
+        assert_eq!(merged.duration_ms, Some(1_500));
+
+        let primary_only = merge_batch_usage(&[TurnUsage { is_fallback: Some(false), ..Default::default() }]);
+        assert_eq!(primary_only.and_then(|usage| usage.is_fallback), Some(false));
+    }
+
+    #[test]
+    fn atividade_do_lote_concatena_ferramentas_pensamento_e_planos() {
+        assert_eq!(merge_batch_activity(&[]), None);
+        assert_eq!(merge_batch_activity(&[TurnActivity::default()]), None);
+
+        let merged = merge_batch_activity(&[
+            TurnActivity {
+                thinking_ms: Some(100),
+                thinking_text: Some(" pensei A ".to_string()),
+                tools: vec![tool("a")],
+                current_step_label: Some("Lendo".to_string()),
+                plan: Some(TurnPlan { explanation: None, steps: vec![step("1")] }),
+            },
+            TurnActivity {
+                thinking_ms: Some(50),
+                thinking_text: Some("   ".to_string()),
+                tools: vec![tool("b")],
+                current_step_label: Some(" ".to_string()),
+                plan: Some(TurnPlan { explanation: Some("porque".to_string()), steps: vec![step("2")] }),
+            },
+            TurnActivity {
+                thinking_text: Some("pensei C".to_string()),
+                current_step_label: Some("Testando".to_string()),
+                ..Default::default()
+            },
+        ])
+        .expect("atividade agregada");
+
+        assert_eq!(merged.tools, [tool("a"), tool("b")]);
+        assert_eq!(merged.thinking_ms, Some(150));
+        assert_eq!(merged.thinking_text.as_deref(), Some("pensei A\n\npensei C"));
+        assert_eq!(merged.current_step_label.as_deref(), Some("Testando"));
+        assert_eq!(
+            merged.plan,
+            Some(TurnPlan { explanation: Some("porque".to_string()), steps: vec![step("1"), step("2")] })
+        );
     }
 }
