@@ -22,7 +22,8 @@ use crate::projects::worktree;
 use crate::roles::RoleRegistry;
 use crate::session_key::SessionKey;
 use crate::state::{
-    ActiveDelegation, AppState, DeferredSettlement, FlowQueue, PendingDecision, QueuedJob, RequestContext,
+    ActiveDelegation, AppState, DeferredSettlement, FlowQueue, PendingDecision, QueuedJob,
+    RequestContext,
     WaitingDelegation, WaitingReason, DEFAULT_DELEGATION_PING_SECS, MAX_DELEGATION_PING_SECS,
     MIN_DELEGATION_PING_SECS,
 };
@@ -1651,13 +1652,14 @@ async fn working_dir(
         &policy_of(app, snapshot),
         &resolved.context,
         Some(&resolved.target_item_id),
-    ) || !worktree::is_git_repo(project_dir).await
-    {
+    ) {
         return Ok(project_dir.to_path_buf());
     }
     if !worktree::can_branch(project_dir).await {
-        if let Ok(db) = app.state::<DbState>().require() {
-            let _ = db.add_card_activity(project_id, item, WORKTREE_WITHOUT_COMMITS);
+        if worktree::is_git_repo(project_dir).await {
+            if let Ok(db) = app.state::<DbState>().require() {
+                let _ = db.add_card_activity(project_id, item, WORKTREE_WITHOUT_COMMITS);
+            }
         }
         return Ok(project_dir.to_path_buf());
     }
