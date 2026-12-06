@@ -113,6 +113,7 @@ Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produt
 | 133 | Árvore do plano ao vivo e progresso no anel | Mostra a execução do plano como árvore, com cada agente e o que está fazendo. | [133](backlog/133.md) |
 | 134 | Fluxo animado | Anima o diagrama de orquestração em tempo real. | [134](backlog/134.md) |
 | 135 | Olhos e emoções por estado | Faz os retratos reagirem ao estado do agente. | [135](backlog/135.md) |
+| 146 | Acessórios no visual do agente | Deixa personalizar o retrato do agente com chapéu, óculos, fone e outros acessórios. | [146](backlog/146.md) |
 
 ### Etapa 6 · Skills e permissões
 

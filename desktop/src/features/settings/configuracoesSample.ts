@@ -14,9 +14,6 @@ type SettingsControl =
   | { kind: 'usage-pause-threshold' }
   | { kind: 'economy-level' }
   | { kind: 'economy-auto' }
-  | { kind: 'routing-table' }
-  | { kind: 'economy-config' }
-  | { kind: 'advisor-config' }
   | { kind: 'auto-compact-percent' }
   | { kind: 'continuation-enabled' }
   | { kind: 'continuation-max-count' }
@@ -34,6 +31,8 @@ type SettingsControl =
   | { kind: 'actions'; readonly actions: readonly SettingsAction[] }
   | { kind: 'erase-data' }
 
+export type SettingsPanelEditor = 'routing-table' | 'economy-config'
+
 interface SettingsMoment {
   label: string
   hint: string
@@ -43,6 +42,7 @@ interface SettingsMoment {
 export type SettingsItem =
   | { kind: 'group'; readonly label: string; readonly hint?: string }
   | { kind: 'row'; readonly label: string; readonly hint?: string; control: SettingsControl }
+  | { kind: 'panel'; readonly label: string; readonly hint?: string; editor: SettingsPanelEditor }
   | { kind: 'cli'; code: string; name: string; version: string; readonly status: string; detail: string; readonly action: string }
   | { kind: 'usage'; label: string; detail: string; percent: number }
   | { kind: 'live-usage' }
@@ -60,6 +60,7 @@ export const GENERAL_SECTION_TITLE = 'Geral'
 export const PROVIDERS_SECTION_TITLE = 'Provedores'
 export const SEARCH_SECTION_TITLE = 'Pesquisa'
 export const MCP_SECTION_TITLE = 'Conexões MCP'
+export const ADVISOR_SECTION_TITLE = 'Advisor'
 
 const SECTION_LABEL_KEYS: Record<string, string> = {
   [GENERAL_SECTION_TITLE]: 'settings.sectionNames.general',
@@ -69,6 +70,7 @@ const SECTION_LABEL_KEYS: Record<string, string> = {
   [PROVIDERS_SECTION_TITLE]: 'settings.sectionNames.providers',
   [SEARCH_SECTION_TITLE]: 'settings.sectionNames.search',
   [MCP_SECTION_TITLE]: 'settings.sectionNames.mcp',
+  [ADVISOR_SECTION_TITLE]: 'settings.sectionNames.advisor',
   'Execução': 'settings.sectionNames.execution',
   'Permissões': 'settings.sectionNames.permissions',
   'Memória e Skills': 'settings.sectionNames.memorySkills',
@@ -102,7 +104,7 @@ export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = [
     get label() {
       return t('settings.groups.flowSecurity')
     },
-    sections: ['Execução', 'Permissões', 'Memória e Skills', 'Uso e limites'],
+    sections: ['Execução', 'Permissões', ADVISOR_SECTION_TITLE, 'Memória e Skills', 'Uso e limites'],
   },
 ]
 
@@ -852,6 +854,12 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
     items: [
       { kind: 'live-usage' },
       {
+        kind: 'group',
+        get label() {
+          return t('settings.sections.usageLimits.groupLimits')
+        },
+      },
+      {
         kind: 'row',
         get label() {
           return t('settings.sections.usageLimits.pauseAtQuota')
@@ -860,13 +868,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
           return t('settings.sections.usageLimits.pauseAtQuotaHint')
         },
         control: { kind: 'usage-pause-threshold' },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.usageLimits.warnAt')
-        },
-        control: { kind: 'input', value: '75', unit: '%' },
       },
       {
         kind: 'row',
@@ -889,34 +890,30 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
         control: { kind: 'economy-auto' },
       },
       {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.usageLimits.routing')
-        },
-        get hint() {
-          return t('settings.sections.usageLimits.routingHint')
-        },
-        control: { kind: 'routing-table' },
-      },
-      {
-        kind: 'row',
+        kind: 'panel',
         get label() {
           return t('settings.sections.usageLimits.economyConfig')
         },
         get hint() {
           return t('settings.sections.usageLimits.economyConfigHint')
         },
-        control: { kind: 'economy-config' },
+        editor: 'economy-config',
       },
       {
-        kind: 'row',
+        kind: 'group',
         get label() {
-          return t('settings.sections.usageLimits.advisorConfig')
+          return t('settings.sections.usageLimits.groupModels')
+        },
+      },
+      {
+        kind: 'panel',
+        get label() {
+          return t('settings.sections.usageLimits.routing')
         },
         get hint() {
-          return t('settings.sections.usageLimits.advisorConfigHint')
+          return t('settings.sections.usageLimits.routingHint')
         },
-        control: { kind: 'advisor-config' },
+        editor: 'routing-table',
       },
       {
         kind: 'row',
@@ -989,6 +986,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
         },
       },
     ],
+  },
+  {
+    title: ADVISOR_SECTION_TITLE,
+    get description() {
+      return t('settings.sections.advisor.description')
+    },
+    items: [],
   },
   {
     title: SEARCH_SECTION_TITLE,

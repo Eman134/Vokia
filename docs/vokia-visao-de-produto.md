@@ -417,7 +417,8 @@ Sub-páginas com navegação à esquerda:
 | **Permissões** | Modo de execução do projeto e regras "sempre permitir" |
 | **Barra de ação e avisos** | Notificações nativas e momentos |
 | **Memória e skills** | Modo de aprendizado (perguntar/automático) e cadência da revisão |
-| **Uso e limites** | Uso ao vivo, pausa automática e limiar de pausa |
+| **Advisor** | Escopo (projeto ou app), modo, papéis revisados, níveis leve e de consulta, consultas por etapa |
+| **Uso e limites** | Uso ao vivo; limites e economia (pausa, modo econômico, ligar sozinho, personalizar com exceções por agente mostradas por retrato); modelos e contexto (modelo por tipo de etapa, compactação); editores grandes recolhidos em "Ajustar" |
 | **Atualizações** | Versão e "Verificar agora" |
 | **Pesquisa web** | Provedor auxiliar de busca para quem não tem busca nativa |
 | **Privacidade e dados** | Apagar dados do app |

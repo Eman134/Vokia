@@ -152,7 +152,8 @@
       "permissions": "Permissões",
       "memorySkills": "Memória e Skills",
       "usageLimits": "Uso e limites",
-      "mcp": "Conexões MCP"
+      "mcp": "Conexões MCP",
+      "advisor": "Advisor"
     },
     "sections": {
       "general": {
@@ -305,7 +306,6 @@
         "description": "o custo é dos seus planos; a Vokia mede e segura o time antes do limite",
         "pauseAtQuota": "Pausar o time quando a cota passar de",
         "pauseAtQuotaHint": "retoma sozinho quando a janela renova",
-        "warnAt": "Avisar quando passar de",
         "fullReport": "Relatório completo",
         "fullReportHint": "gasto por agente, projeto e camada",
         "openStats": "Abrir Estatísticas",
@@ -317,10 +317,10 @@
         "routingHint": "pesquisa e etapas simples usam o modelo leve (ou um grátis do provedor); etapas grandes e devolvidas sobem de nível",
         "autoCompact": "Compactar contexto automaticamente",
         "autoCompactHint": "ao passar dessa parte da janela de contexto, a sessão do agente recomeça com um pacote de passagem (plano, etapa atual, decisões, arquivos e mensagens recentes)",
-        "economyConfig": "Ajustes do modo econômico",
+        "economyConfig": "Personalizar o modo econômico",
         "economyConfigHint": "o que o modo Econômico limita, sobre o time e o mapa que você montou; só vale enquanto ele estiver ligado",
-        "advisorConfig": "Advisor",
-        "advisorConfigHint": "Agente barato que revisa entregas e sugere nível e esforço de modelo por etapa. Configure por projeto ou para o app inteiro."
+        "groupLimits": "Limites e economia",
+        "groupModels": "Modelos e contexto"
       },
       "updates": {
         "description": "a Vokia se atualiza pelo GitHub Releases",
@@ -350,6 +350,9 @@
       },
       "mcp": {
         "description": "Servidores MCP de terceiros que os agentes podem usar."
+      },
+      "advisor": {
+        "description": "Agente barato que revisa entregas e sugere nível e esforço de modelo por etapa. Configure por projeto ou para o app inteiro."
       }
     },
     "checking": "Verificando…",
@@ -390,7 +393,9 @@
       "on": "Automático",
       "off": "Desligado"
     },
-    "autoCompactLabel": "Porcentagem do contexto para compactar"
+    "autoCompactLabel": "Porcentagem do contexto para compactar",
+    "panelOpen": "Ajustar",
+    "panelClose": "Fechar"
   },
   "team": {
     "pageTitle": "Conversas",
@@ -3704,7 +3709,6 @@
     "autoOffNoticeText": "A cota renovou e o consumo voltou ao nível Normal.",
     "config": {
       "noCap": "Sem teto",
-      "followGlobal": "Seguir o teto geral",
       "exempt": "Isento do modo econômico",
       "tierCap": "Nível máximo do modelo",
       "effortCap": "Esforço máximo",
@@ -3727,10 +3731,14 @@
         "paralelo": "Só quando há trabalho em paralelo",
         "nunca": "Nunca: trabalhar na pasta do projeto"
       },
-      "agentsHeading": "Exceções por agente (o que já é mais barato que o teto continua como está)",
+      "agentsHeading": "Exceções por agente",
       "agentLabel": "Modo econômico para {agent}",
       "readError": "Não foi possível ler a configuração do modo econômico: {error}",
-      "saveError": "Não foi possível salvar a configuração do modo econômico: {error}"
+      "saveError": "Não foi possível salvar a configuração do modo econômico: {error}",
+      "noExceptions": "Nenhuma exceção: todos os agentes seguem os limites acima.",
+      "addException": "Adicionar exceção:",
+      "addExceptionFor": "Adicionar exceção para {agent}",
+      "removeException": "Remover exceção de {agent}"
     }
   },
   "routing": {

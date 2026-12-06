@@ -20,9 +20,11 @@ import SettingsSection from './SettingsSection.vue'
 import WebSearchSettingsSection from './WebSearchSettingsSection.vue'
 import FirecrawlSettingsSection from './FirecrawlSettingsSection.vue'
 import McpConnectionsSection from '../mcp/McpConnectionsSection.vue'
+import AdvisorConfigEditor from '../advisor/AdvisorConfigEditor.vue'
 import { APP_LANGUAGE_SETTING_KEY, fetchSettings, saveSetting } from './settingsApi'
 import { applyAppLanguage, LANGUAGE_OPTIONS, normalizeAppLanguage, type AppLanguage } from '../../i18n'
 import {
+  ADVISOR_SECTION_TITLE,
   GENERAL_SECTION_TITLE,
   MCP_SECTION_TITLE,
   PROVIDERS_SECTION_TITLE,
@@ -49,7 +51,7 @@ const ALL_NAV_SECTIONS = new Set<string>(SETTINGS_NAV_GROUPS.flatMap((group) => 
 const { t } = useI18n()
 const profile = useUserProfile()
 const draft = useProfileDraft()
-const CUSTOM_SECTIONS: readonly string[] = [SEARCH_SECTION_TITLE, PROVIDERS_SECTION_TITLE, MCP_SECTION_TITLE]
+const CUSTOM_SECTIONS: readonly string[] = [SEARCH_SECTION_TITLE, PROVIDERS_SECTION_TITLE, MCP_SECTION_TITLE, ADVISOR_SECTION_TITLE]
 const providersStore = useProviders()
 const navigation = useNavigation()
 const editing = ref(false)
@@ -212,6 +214,14 @@ async function save(): Promise<void> {
         </div>
 
         <McpConnectionsSection v-if="activeSection === MCP_SECTION_TITLE" />
+
+        <SettingsSection
+          v-if="activeSection === ADVISOR_SECTION_TITLE"
+          :title="settingsSectionLabel(ADVISOR_SECTION_TITLE)"
+          :description="t('settings.sections.advisor.description')"
+        >
+          <AdvisorConfigEditor />
+        </SettingsSection>
 
         <template v-for="section in SETTINGS_SECTIONS" :key="section.title">
           <SettingsSection

@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UiDeleteButton from '../../ui/UiDeleteButton.vue'
 import UiSelect from '../../ui/UiSelect.vue'
+import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import AgentPortrait from '../team/AgentPortrait.vue'
 import { useRoster } from '../team/useRoster'
 import type { ModelTier } from '../team/teamApi'
 import {
@@ -20,6 +23,8 @@ const EFFORT_VALUES = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 const WORKTREE_VALUES: readonly WorktreeOverride[] = ['paralelo', 'nunca']
 const MIN_MEMORY_CHARS = 400
 const MAX_MEMORY_CHARS = 2200
+const PORTRAIT_SIZE = 22
+const ADD_PORTRAIT_CLASSES = `cursor-pointer rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 ${INK_FOCUS_CLASSES}`
 const NUMBER_INPUT_CLASSES =
   'w-24 rounded-sm border border-line bg-surface px-2 py-1 text-small text-ink focus-visible:outline-2 focus-visible:outline-ink'
 
@@ -36,11 +41,10 @@ const effortOptions = computed(() => [
   { label: t('economy.config.noCap'), value: NO_CAP },
   ...EFFORT_VALUES.map((value) => ({ label: t(`economy.config.effort.${value}`), value })),
 ])
-const agentTierOptions = computed(() => [
-  { label: t('economy.config.followGlobal'), value: INHERIT },
-  { label: t('economy.config.exempt'), value: EXEMPT },
-  ...tierOptions.value,
-])
+const agentTierOptions = computed(() => [{ label: t('economy.config.exempt'), value: EXEMPT }, ...tierOptions.value])
+// Só quem foge da regra geral aparece com linha própria; o resto segue os tetos acima sem ocupar espaço.
+const exceptionAgents = computed(() => roster.agents.filter((agent) => config.value?.agents[agent.id]))
+const regularAgents = computed(() => roster.agents.filter((agent) => !config.value?.agents[agent.id]))
 const worktreeOptions = computed(() => [
   { label: t('economy.config.worktree.inherit'), value: INHERIT },
   ...WORKTREE_VALUES.map((value) => ({ label: t(`economy.config.worktree.${value}`), value })),
@@ -84,8 +88,7 @@ function readInteger(event: Event, min: number, max: number, fallback: number): 
 }
 
 function agentValue(rule: AgentEconomy | undefined): string {
-  if (!rule) return INHERIT
-  if (rule.exempt) return EXEMPT
+  if (!rule || rule.exempt) return EXEMPT
   return rule.tierCap ?? NO_CAP
 }
 
@@ -188,18 +191,40 @@ function setAgent(id: string, value: string): void {
         @update:model-value="(value) => patch({ worktreePolicy: value === INHERIT || !value ? null : (value as WorktreeOverride) })"
       />
     </div>
-    <div v-if="roster.agents.length > 0" class="flex flex-col gap-2" data-testid="economy-agent-rules">
+    <div v-if="roster.agents.length > 0" class="flex flex-col gap-2 border-t border-line pt-3" data-testid="economy-agent-rules">
       <span class="text-caption font-semibold text-ink">{{ t('economy.config.agentsHeading') }}</span>
-      <div v-for="agent in roster.agents" :key="agent.id" class="flex flex-wrap items-center gap-2">
-        <span class="w-44 truncate text-caption text-ink">{{ agent.name }}</span>
+      <div v-for="agent in exceptionAgents" :key="agent.id" class="flex flex-wrap items-center gap-2">
+        <AgentPortrait :who="agent.id" :size="PORTRAIT_SIZE" />
+        <span class="w-32 truncate text-caption text-ink">{{ agent.name }}</span>
         <UiSelect
           class="w-56"
           :options="agentTierOptions"
           :model-value="agentValue(config.agents[agent.id])"
           :label="t('economy.config.agentLabel', { agent: agent.name })"
           :data-testid="`economy-agent-${agent.id}`"
-          @update:model-value="(value) => setAgent(agent.id, value ?? INHERIT)"
+          @update:model-value="(value) => setAgent(agent.id, value ?? EXEMPT)"
         />
+        <UiDeleteButton
+          :label="t('economy.config.removeException', { agent: agent.name })"
+          :data-testid="`economy-agent-remove-${agent.id}`"
+          @press="setAgent(agent.id, INHERIT)"
+        />
+      </div>
+      <p v-if="exceptionAgents.length === 0" class="text-caption text-muted">{{ t('economy.config.noExceptions') }}</p>
+      <div v-if="regularAgents.length > 0" class="flex flex-wrap items-center gap-1.5">
+        <span class="text-caption text-muted">{{ t('economy.config.addException') }}</span>
+        <button
+          v-for="agent in regularAgents"
+          :key="agent.id"
+          type="button"
+          :class="ADD_PORTRAIT_CLASSES"
+          :title="agent.name"
+          :aria-label="t('economy.config.addExceptionFor', { agent: agent.name })"
+          :data-testid="`economy-agent-add-${agent.id}`"
+          @click="setAgent(agent.id, EXEMPT)"
+        >
+          <AgentPortrait :who="agent.id" :size="PORTRAIT_SIZE" />
+        </button>
       </div>
     </div>
     <p v-if="error" role="alert" class="text-caption text-danger">{{ error }}</p>

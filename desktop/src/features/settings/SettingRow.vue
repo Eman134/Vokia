@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ThemeSwitch from '../theme/ThemeSwitch.vue'
 import { useFeed } from '../team/useFeed'
@@ -16,7 +16,6 @@ import { useGuidedTour } from '../onboarding/useGuidedTour'
 import { useUpdater } from '../updater/useUpdater'
 import { ECONOMY_AUTO_MODES, ECONOMY_LEVELS, useEconomy } from '../usage/useEconomy'
 import RoutingTableEditor from '../routing/RoutingTableEditor.vue'
-import AdvisorConfigEditor from '../advisor/AdvisorConfigEditor.vue'
 import EconomyConfigEditor from '../usage/EconomyConfigEditor.vue'
 import { useUsage } from '../usage/useUsage'
 import { primaryWindowsOf, providerDisplayName, renewsLabel } from '../usage/usagePlans'
@@ -425,6 +424,10 @@ onMounted(() => {
 })
 
 const ROW_CLASSES = 'flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-line py-3'
+const PANEL_BODY_CLASSES = 'mb-3 rounded-md bg-surface-2/60 p-4'
+const PANEL_EDITORS = { 'routing-table': RoutingTableEditor, 'economy-config': EconomyConfigEditor }
+const panelOpen = ref(false)
+const panelBodyId = useId()
 const CONTROL_CLASSES = 'flex max-w-full flex-none flex-wrap items-center justify-end gap-2'
 const INPUT_CLASSES =
   'h-9 w-18 rounded-md border border-line bg-surface px-2.5 text-control text-ink disabled:opacity-40'
@@ -497,6 +500,27 @@ function toOptions(labels: readonly string[]) {
       </template>
     </template>
     <p v-else class="text-caption text-muted">{{ t('settings.noPlanUsage') }}</p>
+  </div>
+
+  <div v-else-if="item.kind === 'panel'" :data-testid="`settings-panel-${item.editor}`">
+    <div :class="ROW_CLASSES">
+      <div class="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
+        <span class="text-control">{{ item.label }}</span>
+        <span v-if="item.hint" class="text-small text-muted">{{ item.hint }}</span>
+      </div>
+      <UiButton
+        variant="quiet"
+        size="sm"
+        :aria-expanded="panelOpen"
+        :aria-controls="panelBodyId"
+        @press="panelOpen = !panelOpen"
+      >
+        {{ panelOpen ? t('settings.panelClose') : t('settings.panelOpen') }}
+      </UiButton>
+    </div>
+    <div v-if="panelOpen" :id="panelBodyId" :class="PANEL_BODY_CLASSES">
+      <component :is="PANEL_EDITORS[item.editor]" />
+    </div>
   </div>
 
   <div v-else-if="item.kind === 'moments'" :class="MOMENTS_CLASSES">
@@ -596,9 +620,6 @@ function toOptions(labels: readonly string[]) {
         />
         <p v-if="economy.error" role="alert" :class="ERROR_CLASSES">{{ economy.error }}</p>
       </div>
-      <RoutingTableEditor v-else-if="item.control.kind === 'routing-table'" />
-      <EconomyConfigEditor v-else-if="item.control.kind === 'economy-config'" />
-      <AdvisorConfigEditor v-else-if="item.control.kind === 'advisor-config'" />
       <div v-else-if="item.control.kind === 'auto-compact-percent'" :class="STACK_CLASSES">
         <UiSegmented
           :options="AUTO_COMPACT_OPTIONS"

@@ -152,7 +152,8 @@
       "permissions": "Permissions",
       "memorySkills": "Memory & Skills",
       "usageLimits": "Usage & limits",
-      "mcp": "MCP connections"
+      "mcp": "MCP connections",
+      "advisor": "Advisor"
     },
     "sections": {
       "general": {
@@ -305,7 +306,6 @@
         "description": "the cost belongs to your plans; Vokia tracks and pauses the team before the limit",
         "pauseAtQuota": "Pause team when quota exceeds",
         "pauseAtQuotaHint": "resumes automatically when the window resets",
-        "warnAt": "Warn when exceeding",
         "fullReport": "Full report",
         "fullReportHint": "spend by agent, project, and layer",
         "openStats": "Open Statistics",
@@ -317,10 +317,10 @@
         "routingHint": "research and simple steps use the light model (or a free one from the provider); large and returned steps move up a level",
         "autoCompact": "Compact context automatically",
         "autoCompactHint": "past this share of the context window the agent's session restarts with a handoff packet (plan, current step, decisions, files and recent messages)",
-        "economyConfig": "Economy mode settings",
+        "economyConfig": "Customize economy mode",
         "economyConfigHint": "what Economy mode limits, on top of the team and map you built; applies only while it is on",
-        "advisorConfig": "Advisor",
-        "advisorConfigHint": "A cheap agent that reviews deliveries and suggests the model tier and effort per step. Set it per project or for the whole app."
+        "groupLimits": "Limits and economy",
+        "groupModels": "Models and context"
       },
       "updates": {
         "description": "Vokia updates via GitHub Releases",
@@ -350,6 +350,9 @@
       },
       "mcp": {
         "description": "Third-party MCP servers that agents can use."
+      },
+      "advisor": {
+        "description": "A cheap agent that reviews deliveries and suggests the model tier and effort per step. Set it per project or for the whole app."
       }
     },
     "checking": "Checking…",
@@ -390,7 +393,9 @@
       "on": "Automatic",
       "off": "Off"
     },
-    "autoCompactLabel": "Context percentage to compact at"
+    "autoCompactLabel": "Context percentage to compact at",
+    "panelOpen": "Adjust",
+    "panelClose": "Close"
   },
   "team": {
     "pageTitle": "Conversations",
@@ -3704,7 +3709,6 @@
     "autoOffNoticeText": "The quota renewed and usage is back to the Normal level.",
     "config": {
       "noCap": "No cap",
-      "followGlobal": "Follow the general cap",
       "exempt": "Exempt from economy mode",
       "tierCap": "Highest model tier",
       "effortCap": "Highest effort",
@@ -3727,10 +3731,14 @@
         "paralelo": "Only when work runs in parallel",
         "nunca": "Never: work in the project folder"
       },
-      "agentsHeading": "Per-agent exceptions (anything already cheaper than the cap stays as it is)",
+      "agentsHeading": "Per-agent exceptions",
       "agentLabel": "Economy mode for {agent}",
       "readError": "Could not read the economy mode settings: {error}",
-      "saveError": "Could not save the economy mode settings: {error}"
+      "saveError": "Could not save the economy mode settings: {error}",
+      "noExceptions": "No exceptions: every agent follows the limits above.",
+      "addException": "Add exception:",
+      "addExceptionFor": "Add exception for {agent}",
+      "removeException": "Remove exception for {agent}"
     }
   },
   "routing": {
