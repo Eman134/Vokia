@@ -38,8 +38,23 @@ export const useUsageLimit = defineStore('usageLimit', () => {
     }
   }
 
-  function pickAlternativeProvider(currentCli: string, installed: readonly string[]): CliPreset | undefined {
+  function pickAlternativeProvider(
+    currentCli: string,
+    installed: readonly string[],
+    profileFallback: readonly { cli: string }[] = [],
+  ): CliPreset | undefined {
+    const activeLlm = useActiveLlm()
+    const profileChain = profileFallback
+      .map((item) => item.cli)
+      .filter((id) => id !== currentCli && installed.includes(id))
+    const globalChain = activeLlm.fallback.enabled
+      ? activeLlm.fallback.chain
+          .map((item) => item.cli)
+          .filter((id) => id !== currentCli && installed.includes(id))
+      : []
     const ordered = [
+      ...profileChain,
+      ...globalChain,
       ...MIGRATION_PRIORITY.filter((id) => id !== currentCli && installed.includes(id)),
       ...installed.filter((id) => id !== currentCli && !MIGRATION_PRIORITY.includes(id)),
     ]
@@ -77,7 +92,7 @@ export const useUsageLimit = defineStore('usageLimit', () => {
       return undefined
     }
     const installed = await availableProviders().catch(() => [] as string[])
-    return pickAlternativeProvider(profile.cli, installed)
+    return pickAlternativeProvider(profile.cli, installed, profile.fallback)
   }
 
   async function migrateAndContinue(
@@ -116,7 +131,7 @@ export const useUsageLimit = defineStore('usageLimit', () => {
       return
     }
     const installed = await availableProviders().catch(() => [] as string[])
-    const target = pickAlternativeProvider(profile.cli, installed)
+    const target = pickAlternativeProvider(profile.cli, installed, profile.fallback)
     if (target === undefined) {
       if (when !== null) {
         enqueueOrReplace({
