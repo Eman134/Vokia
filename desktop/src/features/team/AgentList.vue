@@ -46,6 +46,14 @@ const THREAD_CATEGORY_ICON: Record<ThreadCategoryKey, string> = {
   ready: 'M8 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z M6.2 8.2l1.3 1.3 2.5-2.7',
   done: 'M3.5 8.5l3 3 6-6.5',
 }
+const THREAD_CATEGORY_COLOR: Record<ThreadCategoryKey, string> = {
+  recent: 'text-feature-purple',
+  'needs-you': 'text-danger',
+  'in-progress': 'text-accent',
+  'in-review': 'text-warn',
+  ready: 'text-project-teal',
+  done: 'text-ok',
+}
 const GENERAL_ICON_PATH =
   'M2.3 4.2 Q7 2.8 11.4 4.1 Q12.3 7.2 11.2 9.8 Q7.8 10.6 5.2 10.2 L3.1 12.1 Q3.4 10.5 3.3 9.7 Q1.9 7.2 2.3 4.2 M12.2 6.5 Q14.1 7.2 13.9 9.7 Q13.8 11.5 12.6 12.1 L13.1 13.7 Q11.7 12.9 10.8 12.5 Q9.2 12.6 8.1 11.8'
 const TRIAGE_ICON_PATH =
@@ -395,7 +403,7 @@ function closeChannelDialog(): void {
             @click="toggleCategory(category.key, isCategoryOpen(category))"
           >
             <span aria-hidden="true">{{ isCategoryOpen(category) ? '▾' : '▸' }}</span>
-            <UiIcon :path="THREAD_CATEGORY_ICON[category.key]" :size="13" class="shrink-0" />
+            <UiIcon :path="THREAD_CATEGORY_ICON[category.key]" :size="13" :class="['shrink-0', THREAD_CATEGORY_COLOR[category.key]]" />
             <span>{{ category.label }} ({{ category.items.length }})</span>
           </button>
           <ul v-show="isCategoryOpen(category)" :id="`threads-${category.key}`" class="flex flex-col gap-0.5">
