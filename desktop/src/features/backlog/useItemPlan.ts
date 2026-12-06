@@ -306,17 +306,22 @@ export const useItemPlan = defineStore('itemPlan', () => {
 
   function accept(itemId: string): void {
     const item = backlog.items.find((current) => current.id === itemId)
-    if (!item || states.value[itemId]?.state !== 'proposto') return
+    const current = states.value[itemId]
+    const canAccept =
+      current?.state === 'proposto' ||
+      (current?.state === 'triagem' && Boolean(current.proposal?.trim()))
+    if (!item || !canAccept) return
     const plan: LinkedPlan = { id: itemId, name: item.title, meta: REVIEWED_PLAN_META }
-    plans.value = [...plans.value.filter((current) => current.id !== plan.id), plan]
+    plans.value = [...plans.value.filter((entry) => entry.id !== plan.id), plan]
     states.value[itemId] = {
       state: 'vinculado',
       plan,
-      proposal: states.value[itemId]?.proposal,
-      agent: states.value[itemId]?.agent,
+      proposal: current.proposal,
+      agent: current.agent,
     }
+    item.state = 'vinculado'
     persist(itemId)
-    backlog.addTags(itemId, parseProposal(states.value[itemId]?.proposal ?? '').tags)
+    backlog.addTags(itemId, parseProposal(current.proposal ?? '').tags)
     promoteToReady(itemId)
   }
 

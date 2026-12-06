@@ -6,12 +6,16 @@ import { useRequests, type RunResult } from '../team/useRequests'
 import { useDecisions } from '../decisions/useDecisions'
 import { useFeed } from '../team/useFeed'
 import { useProjects } from '../projects/useProjects'
-import type { BacklogItem } from './backlogTypes'
+import { isUnassigned, type BacklogItem } from './backlogTypes'
 import { stopTaskRun } from './backlogApi'
 import { i18n } from '../../i18n'
 import { useBacklog, type RunColumn } from './useBacklog'
 import { useItemPlan } from './useItemPlan'
 import { isRunnableColumn } from './runnableColumn'
+import { parseProposal } from './planProposal'
+import { isStageDone, stagesOf } from '../artifacts/planProgress'
+import type { OrchestrationSnapshot } from '../orchestration/orchestrationTypes'
+import { useOrchestration } from '../orchestration/useOrchestration'
 
 const RUN_TITLE_PREFIX = 'Execute o item'
 const SENT_PREFIX = 'Execução enviada para '
@@ -69,9 +73,40 @@ function runKey(projectId: number, itemId: string): string {
   return `${projectId}:${itemId}`
 }
 
-function outcomeOf(result: RunResult, agent: Agent): { column: RunColumn; note: string } {
+function teamLeaderOf(snapshot: OrchestrationSnapshot | null, agent: Agent | undefined): Agent | undefined {
+  if (!snapshot || !agent) return undefined
+  for (const placement of snapshot.placements) {
+    if (placement.agentId !== agent) continue
+    const leader = snapshot.teams.find((team) => team.id === placement.teamId)?.leaderAgent?.trim()
+    if (leader) return leader
+  }
+  return undefined
+}
+
+export function resolveExecutionAgent(
+  item: BacklogItem,
+  delegateTo: Agent | undefined,
+  snapshot: OrchestrationSnapshot | null,
+  planAgent?: Agent,
+): Agent {
+  if (delegateTo) return delegateTo
+  if (!isUnassigned(item)) {
+    return teamLeaderOf(snapshot, item.who) ?? item.who
+  }
+  const planTeamLeader = teamLeaderOf(snapshot, planAgent)
+  if (planTeamLeader) return planTeamLeader
+  const defaultLeader = snapshot?.settings.leaderAgent?.trim()
+  if (defaultLeader) return defaultLeader
+  if (planAgent) return planAgent
+  return DEFAULT_RECIPIENT
+}
+
+function outcomeOf(result: RunResult, agent: Agent, hasPendingWork = false): { column: RunColumn; note: string } {
   switch (result) {
     case 'finished':
+      if (hasPendingWork) {
+        return { column: 'In progress', note: tr('runItem.dispatchedNote', { agent: agentName(agent) }) }
+      }
       return { column: 'In review', note: tr('runItem.doneNote', { agent: agentName(agent) }) }
     case 'failed':
       return { column: 'Ready', note: tr('runItem.failedNote') }
@@ -92,6 +127,7 @@ export const useRunItem = defineStore('runItem', () => {
   const decisions = useDecisions()
   const feed = useFeed()
   const projects = useProjects()
+  const orchestration = useOrchestration()
 
   function findItem(itemId: string): BacklogItem | undefined {
     return backlog.items.find((current) => current.id === itemId)
@@ -127,6 +163,38 @@ export const useRunItem = defineStore('runItem', () => {
     return origin || (current.plan?.name ?? '')
   }
 
+  // Turno inicial do orquestrador/líder pode encerrar enquanto etapas do plano ou delegações continuam pendentes.
+  function hasPendingExecution(item: BacklogItem, executionAgent?: Agent): boolean {
+    if (item.criteria?.some((criterion) => !criterion.done)) return true
+    if (hasPendingDecision(item.id)) return true
+    const stages = stagesOf(backlog.items, item.id)
+    if (stages.some((stage) => !isStageDone(stage))) return true
+    if (item.children !== undefined && item.children.total > 0 && item.children.done < item.children.total) {
+      return true
+    }
+    if (stages.length === 0 && parseProposal(planTextOf(item.id)).lots.length > 0) return true
+    const trackedIds = new Set([item.id, ...stages.map((stage) => stage.id)])
+    if (feed.activeAgentsForItems(trackedIds).size > 0) return true
+    const projectId = backlog.loadedProjectId
+    if (projectId !== null) {
+      if (
+        orchestration.snapshot?.taskStages.some(
+          (stage) => stage.projectId === projectId && trackedIds.has(stage.itemId) && stage.state !== 'concluida',
+        )
+      ) {
+        return true
+      }
+      for (const batch of orchestration.batches.values()) {
+        if (batch.projectId !== projectId || batch.done) continue
+        const matchesBatch = batch.itemId
+          ? trackedIds.has(batch.itemId)
+          : executionAgent === undefined || batch.leader === executionAgent
+        if (matchesBatch) return true
+      }
+    }
+    return false
+  }
+
   function applySettlement(itemId: string, { result, agent }: Settlement): void {
     const item = findItem(itemId)
     if (item === undefined) return
@@ -134,7 +202,11 @@ export const useRunItem = defineStore('runItem', () => {
       backlog.addActivity(itemId, tr('runItem.movedNote', { label: tr(`runItem.result.${result}`) }))
       return
     }
-    const { column, note } = outcomeOf(result, agent)
+    const { column, note } = outcomeOf(result, agent, result === 'finished' && hasPendingExecution(item, agent))
+    if (column === item.column) {
+      backlog.addActivity(itemId, note)
+      return
+    }
     backlog.setRunColumn(itemId, column, note)
   }
 
@@ -194,10 +266,15 @@ export const useRunItem = defineStore('runItem', () => {
       feed.notify(tr('runItem.pendingDecision'))
       return
     }
-    if (itemPlan.stateFor(item) === 'proposto') {
+    const planState = itemPlan.stateFor(item)
+    const currentPlan = itemPlan.planOf(itemId)
+    if (planState === 'proposto' || (planState === 'triagem' && Boolean(currentPlan.proposal?.trim()))) {
       itemPlan.accept(itemId)
     }
-    const agent = delegateTo ?? itemPlan.planOf(itemId).agent ?? DEFAULT_RECIPIENT
+    if (itemPlan.stateFor(item) === 'vinculado' && item.state === 'triagem') {
+      item.state = 'vinculado'
+    }
+    const agent = resolveExecutionAgent(item, delegateTo, orchestration.snapshot, itemPlan.planOf(itemId).agent)
     running.value[runKey(projectId, itemId)] = true
     backlog.setRunColumn(itemId, 'In progress', tr('runItem.sentNote', { agent: agentName(agent) }))
     const accepted = await requests.send(buildRunPrompt(item, planTextOf(itemId)), agent, {

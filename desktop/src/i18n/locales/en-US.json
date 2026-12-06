@@ -1989,6 +1989,7 @@
     "sentNote": "Execution sent to {agent}.",
     "queuedSuffix": " is busy; the request is waiting in its queue.",
     "doneNote": "Execution completed by {agent}.",
+    "dispatchedNote": "Initial dispatch completed by {agent}; waiting for pending stages.",
     "notSentNote": "Execution was not sent.",
     "failedNote": "Execution failed; check the error in the bar.",
     "cancelledNote": "Execution cancelled in the queue.",

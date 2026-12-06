@@ -1989,6 +1989,7 @@
     "sentNote": "Execução enviada para {agent}.",
     "queuedSuffix": " está ocupado; o pedido espera na fila dele.",
     "doneNote": "Execução concluída por {agent}.",
+    "dispatchedNote": "Despacho inicial concluído por {agent}; aguardando etapas pendentes.",
     "notSentNote": "A execução não foi enviada.",
     "failedNote": "A execução falhou; veja o erro na barra.",
     "cancelledNote": "Execução cancelada na fila.",

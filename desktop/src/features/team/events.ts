@@ -441,6 +441,7 @@ export interface VokiaBatchProgress {
   type: 'batch-progress'
   projectId: number
   leader: Agent
+  itemId?: string
   returned: number
   total: number
   running: Agent[]

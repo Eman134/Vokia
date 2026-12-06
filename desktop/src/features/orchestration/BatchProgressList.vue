@@ -5,7 +5,7 @@ import { useProjects } from '../projects/useProjects'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import type { Agent, VokiaBatchProgress } from '../team/events'
 import { useRoster } from '../team/useRoster'
-import { useOrchestration } from './useOrchestration'
+import { batchKey, useOrchestration } from './useOrchestration'
 
 const { t } = useI18n()
 const orchestration = useOrchestration()
@@ -54,7 +54,7 @@ function isComplete(batch: VokiaBatchProgress): boolean {
   >
     <div
       v-for="batch in openBatches"
-      :key="`${batch.projectId}:${batch.leader}`"
+      :key="batchKey(batch)"
       class="flex flex-col gap-2"
     >
       <div class="flex items-center justify-between gap-2">
