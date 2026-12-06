@@ -1,14 +1,21 @@
+use std::collections::HashSet;
+
 use crate::db::OrchestrationSnapshot;
 
 const POLICY_ALWAYS: &str = "sempre";
 const POLICY_PARALLEL: &str = "paralelo";
-const IMPLEMENT_KIND: &str = "implementar";
-const PARALLEL_MIN_IMPLEMENTERS: i64 = 2;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct WorktreeContext {
+    pub(crate) has_existing_worktree: bool,
+    pub(crate) project_in_use: bool,
+    pub(crate) parallel_intent: bool,
+}
 
 // Pedido sem card (conversa) roda sempre na pasta do projeto; com card, a política decide.
 pub(crate) fn should_use(
     policy: &str,
-    snapshot: &OrchestrationSnapshot,
+    context: &WorktreeContext,
     item_id: Option<&str>,
 ) -> bool {
     if item_id.is_none() {
@@ -16,9 +23,28 @@ pub(crate) fn should_use(
     }
     match policy {
         POLICY_ALWAYS => true,
-        POLICY_PARALLEL => implementer_slots(snapshot) >= PARALLEL_MIN_IMPLEMENTERS,
+        POLICY_PARALLEL => {
+            context.has_existing_worktree || context.project_in_use || context.parallel_intent
+        }
         _ => false,
     }
+}
+
+// Detecta se um plano tem etapas concorrentes: duas ou mais com as mesmas dependências normalizadas.
+pub(crate) fn plan_has_parallel_stages(dependencies: &[(u32, Vec<u32>)]) -> bool {
+    if dependencies.len() <= 1 {
+        return false;
+    }
+    let mut seen = HashSet::with_capacity(dependencies.len());
+    for (_, deps) in dependencies {
+        let mut normalized = deps.clone();
+        normalized.sort_unstable();
+        normalized.dedup();
+        if !seen.insert(normalized) {
+            return true;
+        }
+    }
+    false
 }
 
 // Máximo de worktrees que o líder do time pode ter em uso (todos os projetos); None = sem limite próprio.
@@ -37,21 +63,6 @@ pub(crate) fn leader_limit(snapshot: &OrchestrationSnapshot, leader: &str) -> Op
     } else {
         None
     }
-}
-
-// Soma de max_instances das posições em camadas de implementação.
-fn implementer_slots(snapshot: &OrchestrationSnapshot) -> i64 {
-    snapshot
-        .placements
-        .iter()
-        .filter_map(|placement| {
-            let layer = snapshot
-                .layers
-                .iter()
-                .find(|layer| layer.id == placement.layer_id)?;
-            (layer.kind == IMPLEMENT_KIND).then_some(placement.max_instances)
-        })
-        .sum()
 }
 
 #[cfg(test)]
