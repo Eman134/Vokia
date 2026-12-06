@@ -5,13 +5,13 @@ use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use crate::claude::CliProblem;
+use crate::claude::{CliProblem, TurnActivity, TurnUsage};
 use crate::console_log::ConsoleLog;
 use crate::events::{Agent, AgentState};
 use crate::orchestrator::continuation::ContinuationRegistry;
 use crate::orchestrator::fallback::{CooldownTracker, TemporaryOverride};
 use crate::orchestrator::turn_plan::TurnPlanStore;
-use crate::orchestrator::SessionPool;
+use crate::orchestrator::{RequestOutcome, SessionPool};
 use crate::permissions::PermissionBroker;
 use crate::session_key::SessionKey;
 use crate::task::{Cache, TaskRecord};
@@ -167,6 +167,13 @@ pub struct ActiveDelegation {
     pub batch: Option<u64>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeferredSettlement {
+    pub run_id: u64,
+    pub project_id: i64,
+    pub outcome: RequestOutcome,
+}
+
 // Uma chave presente é um fluxo em andamento; os pedidos que chegam nesse meio-tempo esperam aqui.
 #[derive(Default)]
 pub struct FlowQueue {
@@ -182,6 +189,10 @@ pub struct FlowQueue {
     pub ended: HashMap<(i64, String), crate::events::Agent>,
     // Card com algum ramo que parou por erro: a validação final não abre enquanto o card não tiver todos os ramos concluídos.
     pub stopped: HashSet<(i64, String)>,
+    // RequestSettled adiados por card até fecharem todos os ramos e lotes abertos.
+    pub deferred_card_settlements: HashMap<(i64, String), Vec<DeferredSettlement>>,
+    // RequestSettled adiados por lote quando o fluxo não pertence a um card.
+    pub deferred_batch_settlements: HashMap<u64, Vec<DeferredSettlement>>,
     // Delegações despachadas por (projeto, agente destino, card); a nova entrada da mesma chave substitui a anterior.
     pub active_delegations: HashMap<(i64, Agent, Option<String>), ActiveDelegation>,
     // Último estado emitido por (projeto, agente), para reconciliar agentes presos em Waiting.
@@ -202,6 +213,8 @@ pub struct Batch {
     pub item_id: Option<String>,
     pub pending: usize,
     pub results: Vec<(String, String)>,
+    pub usages: Vec<TurnUsage>,
+    pub activities: Vec<TurnActivity>,
     // Agente base de cada delegação despachada (total do placar); instâncias que estão rodando e que já voltaram.
     pub dispatched: Vec<crate::events::Agent>,
     pub started: Vec<crate::events::Agent>,

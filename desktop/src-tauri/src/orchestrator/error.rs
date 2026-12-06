@@ -10,7 +10,7 @@ use crate::db::DbError;
 use crate::projects::worktree::WorktreeError;
 use crate::roles::RoleError;
 
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RequestOutcome {
     Started,
