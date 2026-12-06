@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiIcon from '../../ui/UiIcon.vue'
 import { KIND_LABELS as DECISION_KIND_LABELS } from '../decisions/decisionCopy'
 import { agentName } from './agents'
