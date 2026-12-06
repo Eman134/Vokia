@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
-import UiButton from '../../ui/UiButton.vue'
 import UiIcon from '../../ui/UiIcon.vue'
 import { KIND_LABELS as DECISION_KIND_LABELS } from '../decisions/decisionCopy'
 import { agentName } from './agents'
@@ -10,17 +8,13 @@ import MarkdownText from './MarkdownText.vue'
 import UsageLimitFailedNotice from './UsageLimitFailedNotice.vue'
 import { useLogs, type LogEntry, type LogKind } from './useLogs'
 
-type LogFilter = 'all' | 'unread' | LogKind
+export type LogFilter = 'all' | 'unread' | LogKind
+
+const props = defineProps<{
+  filter: LogFilter
+}>()
 
 const { t, locale } = useI18n()
-
-const FILTERS = computed((): ReadonlyArray<{ id: LogFilter; label: string }> => [
-  { id: 'all', label: t('team.logs.filterAll') },
-  { id: 'unread', label: t('team.logs.filterUnread') },
-  { id: 'error', label: t('team.logs.filterErrors') },
-  { id: 'decision', label: t('team.logs.filterDecisions') },
-  { id: 'popup', label: t('team.logs.filterPopups') },
-])
 
 const KIND_LABELS = computed((): Record<LogKind, string> => ({
   error: t('team.logs.kindError'),
@@ -38,12 +32,11 @@ const ERROR_ICON_PATH = 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z M8 5v3.5M8 10.8v.4'
 const CHECK_ICON_PATH = 'M3.5 8.5 6.5 11.5 12.5 4.5'
 
 const logs = useLogs()
-const filter = ref<LogFilter>('all')
 
 const filteredItems = computed<LogEntry[]>(() => {
-  if (filter.value === 'all') return logs.items
-  if (filter.value === 'unread') return logs.items.filter((item) => !logs.isRead(item.id))
-  return logs.items.filter((item) => item.kind === filter.value)
+  if (props.filter === 'all') return logs.items
+  if (props.filter === 'unread') return logs.items.filter((item) => !logs.isRead(item.id))
+  return logs.items.filter((item) => item.kind === props.filter)
 })
 
 function formatTime(ms: number): string {
@@ -53,37 +46,6 @@ function formatTime(ms: number): string {
 
 <template>
   <div v-if="logs.items.length > 0" class="flex w-full min-w-0 flex-col gap-3" data-testid="logs-panel">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-1" role="group" :aria-label="t('team.logs.filterAria')">
-        <button
-          v-for="option in FILTERS"
-          :key="option.id"
-          type="button"
-          class="cursor-pointer rounded-full border px-2.5 py-0.5 text-tiny font-medium transition-colors"
-          :class="[
-            INK_FOCUS_CLASSES,
-            filter === option.id
-              ? 'border-ink bg-ink text-bg'
-              : 'border-line bg-surface text-muted hover:text-ink',
-          ]"
-          :aria-pressed="filter === option.id"
-          :data-testid="`logs-filter-${option.id}`"
-          @click="filter = option.id"
-        >
-          {{ option.label }}
-        </button>
-      </div>
-      <UiButton
-        v-if="logs.unreadCount > 0"
-        variant="quiet"
-        size="sm"
-        data-testid="logs-mark-all-read"
-        @press="logs.markAllRead()"
-      >
-        {{ t('team.logs.markAllRead') }}
-      </UiButton>
-    </div>
-
     <p v-if="filteredItems.length === 0" class="py-4 text-center text-caption text-muted">
       {{ t('team.logs.emptyFilter') }}
     </p>
