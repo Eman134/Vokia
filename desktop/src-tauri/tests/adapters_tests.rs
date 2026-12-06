@@ -1497,6 +1497,44 @@ fn llm4_expiracao_automatica_vs_clear_temporary_override() {
 }
 
 #[test]
+fn agentes_embutidos_tem_titulo_e_descricao_e_seguem_o_principal_por_escolha() {
+    let dir = std::env::temp_dir().join(format!(
+        "vokia-builtin-follow-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let providers = crate::providers::ProviderRegistry::load(&dir);
+    let agents = crate::agents::AgentRegistry::load(&dir);
+
+    for id in [crate::agents::Agent::ember(), crate::agents::Agent::advisor()] {
+        let team = agents.team().unwrap();
+        let profile = team.profile(&id).unwrap();
+        assert!(profile.title.as_deref().is_some_and(|text| !text.is_empty()));
+        assert!(profile.description.as_deref().is_some_and(|text| !text.is_empty()));
+        assert!(profile.follow_default_llm);
+    }
+
+    let own = agents
+        .update_builtin_llm(
+            &crate::agents::Agent::ember(),
+            Some("claude".to_string()),
+            None,
+            Some("opus".to_string()),
+            None,
+            vec![],
+            Some(false),
+            &providers,
+        )
+        .unwrap();
+    assert!(!own.follow_default_llm);
+    assert!(own.title.is_some() && own.description.is_some());
+
+    let reloaded = crate::agents::AgentRegistry::load(&dir);
+    assert!(!reloaded.team().unwrap().profile(&crate::agents::Agent::ember()).unwrap().follow_default_llm);
+}
+
+#[test]
 fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
     let dir = std::env::temp_dir().join(format!(
         "vokia-llm4-ember-test-{}-{}",

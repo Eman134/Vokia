@@ -400,12 +400,24 @@ fn builtin(id: Agent, name: &str, role: &str, avatar: &str) -> AgentProfile {
     }
 }
 
+const EMBER_TITLE: &str = "Orquestrador do time";
+const EMBER_DESCRIPTION: &str = "Recebe o seu pedido, entende o que precisa ser feito e delega às pessoas certas do time, sem executar nada diretamente.";
+const ADVISOR_TITLE: &str = "Segunda opinião do time";
+const ADVISOR_DESCRIPTION: &str = "Agente leve que revisa planos e entregas, responde dúvidas dos outros agentes e sugere nível e esforço de modelo por etapa.";
+
 fn builtins() -> Vec<AgentProfile> {
+    let ember = AgentProfile {
+        title: Some(EMBER_TITLE.to_string()),
+        description: Some(EMBER_DESCRIPTION.to_string()),
+        ..builtin(Agent::ember(), "Ember", "Orquestrador geral", "ember")
+    };
     let advisor = AgentProfile {
         model_tier: Some(ModelTier::Basic),
+        title: Some(ADVISOR_TITLE.to_string()),
+        description: Some(ADVISOR_DESCRIPTION.to_string()),
         ..builtin(Agent::advisor(), "Advisor", "Revisor e consultor", ADVISOR)
     };
-    vec![builtin(Agent::ember(), "Ember", "Orquestrador geral", "ember"), advisor]
+    vec![ember, advisor]
 }
 
 fn initial_agents() -> Vec<AgentProfile> {

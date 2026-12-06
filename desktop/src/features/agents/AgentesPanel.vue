@@ -269,6 +269,31 @@ function scheduleIdentitySave(): void {
   }, 450)
 }
 
+async function setFollowPrimary(follow: boolean): Promise<void> {
+  const agent = selected.value
+  if (!agent) return
+  if (!agent.builtin) {
+    await patchSelected({ followDefaultLlm: follow })
+    return
+  }
+  saving.value = true
+  failure.value = null
+  try {
+    await roster.updateBuiltin(agent.id, {
+      cli: agent.cli,
+      modelTier: agent.modelTier ?? null,
+      model: agent.modelTier ? null : agent.model,
+      reasoningEffort: agent.reasoningEffort ?? null,
+      fallback: agent.fallback,
+      followDefaultLlm: follow,
+    })
+  } catch (error) {
+    failure.value = String(error)
+  } finally {
+    saving.value = false
+  }
+}
+
 async function setAgentTier(agent: AgentProfile, tier: ModelTier): Promise<void> {
   saving.value = true
   failure.value = null
@@ -523,9 +548,9 @@ async function removeSelected(): Promise<void> {
             <UiSwitch
               :label="t('agents.subpanel.followGlobalLlm')"
               :model-value="selected.followDefaultLlm"
-              :disabled="saving || selected.builtin"
+              :disabled="saving"
               data-testid="agent-follow-global"
-              @update:model-value="patchSelected({ followDefaultLlm: $event })"
+              @update:model-value="setFollowPrimary"
             />
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2">
