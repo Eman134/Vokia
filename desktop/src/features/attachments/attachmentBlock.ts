@@ -27,9 +27,19 @@ const ICON_TEXT = 'M6 4h12v16H6V4Zm3 5h6M9 13h6M9 17h4'
 const ICON_GENERIC = 'M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm7 0v5h5'
 
 // Caminho absoluto na pasta de anexos do Vokia: .../attachments/<project_id>/<hex_id>/<arquivo>
-const INLINE_ATTACHMENT_PATH_RE = /`?((?:[A-Za-z]:[\\/]|\/)[^\r\n`"'<>]*?[\\/]attachments[\\/]\d+[\\/][0-9a-fA-F]+[\\/][^\\/\s`"'<>]+)`?/g
+const INLINE_ATTACHMENT_PATH_RE = /`?((?:[A-Za-z]:[\\/]|\/)[^\r\n`"'<>]*?[\\/]attachments[\\/]\d+[\\/][0-9a-fA-F]+[\\/][^\\/\s`"'<>]+)`?/
+// Preserva links Markdown e URLs file:// intactos antes de capturar caminhos locais crus.
+const INLINE_SKIP_OR_ATTACHMENT_RE = new RegExp(
+  [
+    /!?\[[^\]]*\]\([^)\r\n]+\)/.source,
+    /file:\/\/[^\s`"'<>)]+/.source,
+    INLINE_ATTACHMENT_PATH_RE.source,
+  ].join('|'),
+  'g',
+)
 const CORRUPTED_DRIVE_FILE_RE = /\b[A-Za-z]:([^\s\\/:]+\.(?:png|jpe?g|gif|webp|svg|bmp|ico))\b/gi
 const TRAILING_PUNCTUATION_RE = /[.,;:)]+$/
+const INLINE_CODE_SPLIT_RE = /(`[^`]+`)/g
 
 export interface Attachment {
   name: string
@@ -83,20 +93,72 @@ function fileNameFromPath(filePath: string): string {
   return parts[parts.length - 1] || filePath
 }
 
+export function fileUrlToPath(url: string): string {
+  if (!/^file:\/\//i.test(url)) return url
+  let fullPath = url.slice('file://'.length)
+  if (fullPath.toLowerCase().startsWith('localhost/')) fullPath = fullPath.slice('localhost'.length)
+  if (/^\/[A-Za-z]:\//.test(fullPath)) fullPath = fullPath.slice(1)
+  return fullPath.replace(/%20/g, ' ')
+}
+
+export function normalizePathKey(filePath: string): string {
+  return filePath.replace(/\\/g, '/').toLowerCase()
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function stripAttachmentMarkers(text: string, attachments: readonly Attachment[]): string {
+  if (attachments.length === 0 || !text.includes('[')) return text
+  const names = [...new Set(attachments.map((item) => item.name).filter(Boolean))]
+  if (names.length === 0) return text
+
+  // Ignora [nome](...) e [nome][...] para não corromper links Markdown com mesmo texto do anexo.
+  const markerRe = new RegExp(`\\[(?:${names.map(escapeRegExp).join('|')})\\](?![(\\[])`, 'g')
+
+  return text
+    .split('\n')
+    .map((line) => {
+      if (!line.includes('[')) return line
+      const trimmedStart = line.trimStart()
+      const startedWithMarker = new RegExp(`^\\[(?:${names.map(escapeRegExp).join('|')})\\](?![(\\[])`).test(
+        trimmedStart,
+      )
+      let changed = false
+      const rebuilt = line
+        .split(INLINE_CODE_SPLIT_RE)
+        .map((segment, index) => {
+          if (index % 2 === 1) return segment
+          return segment.replace(markerRe, () => {
+            changed = true
+            return ''
+          })
+        })
+        .join('')
+      if (!changed) return line
+      const collapsed = rebuilt.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+$/, '')
+      return startedWithMarker ? collapsed.replace(/^[ \t]+/, '') : collapsed
+    })
+    .join('\n')
+}
+
 /** Extrai o bloco estruturado de anexos e também caminhos inline de anexos no texto, ocultando o caminho completo. */
 export function extractAttachments(text: string): AttachmentsSplit {
   const base = splitAttachments(text)
   const attachments = [...base.attachments]
-  const seen = new Set(attachments.map((item) => item.path))
+  const seen = new Set(attachments.map((item) => normalizePathKey(item.path)))
 
   const cleanedLines = base.text.split('\n').map((line) => {
     const replaced = line
-      .replace(INLINE_ATTACHMENT_PATH_RE, (fullMatch, rawPath: string) => {
+      .replace(INLINE_SKIP_OR_ATTACHMENT_RE, (fullMatch, rawPath?: string) => {
+        if (!rawPath) return fullMatch
         const cleanPath = rawPath.replace(TRAILING_PUNCTUATION_RE, '')
         const trailing = rawPath.slice(cleanPath.length)
         const name = fileNameFromPath(cleanPath)
-        if (!seen.has(cleanPath)) {
-          seen.add(cleanPath)
+        const pathKey = normalizePathKey(cleanPath)
+        if (!seen.has(pathKey)) {
+          seen.add(pathKey)
           attachments.push({
             name,
             label: isImageAttachmentPath(name) ? 'imagem' : 'arquivo',
@@ -111,7 +173,12 @@ export function extractAttachments(text: string): AttachmentsSplit {
     return replaced
   })
 
-  const cleanedText = cleanedLines
+  const withoutInline = cleanedLines
+    .filter((line, index, arr) => !(line === '' && arr[index - 1] === ''))
+    .join('\n')
+
+  const cleanedText = stripAttachmentMarkers(withoutInline, attachments)
+    .split('\n')
     .filter((line, index, arr) => !(line === '' && arr[index - 1] === ''))
     .join('\n')
     .trim()

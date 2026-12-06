@@ -1,11 +1,12 @@
-import { isImageAttachmentPath, type Attachment } from './attachmentBlock'
+import { fileUrlToPath, isImageAttachmentPath, normalizePathKey, type Attachment } from './attachmentBlock'
 
 const MAX_VISUAL_PREVIEWS = 6
 const MD_IMAGE_OR_LINK_RE = /!?\[[^\]]*\]\(([^)\s]+)\)/g
-const PATH_TOKEN_RE = /(?:file:\/\/\/|[A-Za-z]:[\\/]|\/|\b[\w.-]+[\\/])[^\s`"'<>()]+\.(?:png|jpe?g|webp|gif|svg)/gi
+const PATH_TOKEN_RE = /(?:file:\/\/(?:localhost\/|\/)?|[A-Za-z]:[\\/]|\/|\b[\w.-]+[\\/])[^\s`"'<>()]+\.(?:png|jpe?g|webp|gif|svg)/gi
 
 function normalizeFilePath(raw: string, projectPath?: string): string {
-  const cleaned = raw.trim().replace(/^file:\/\/\//i, '').replace(/^[`'"]+|[`'",;:.)]+$/g, '')
+  const withoutScheme = fileUrlToPath(raw.trim())
+  const cleaned = withoutScheme.replace(/^[`'"]+|[`'",;:.)]+$/g, '')
   if (!cleaned) return ''
   const isAbs = /^[A-Za-z]:[\\/]/.test(cleaned) || cleaned.startsWith('/')
   if (isAbs || !projectPath) return cleaned
@@ -27,14 +28,14 @@ export function extractAgentVisualPreviews(
   projectPath?: string,
   alreadyShown: readonly Attachment[] = [],
 ): Attachment[] {
-  const seen = new Set(alreadyShown.map((a) => a.path.toLowerCase()))
+  const seen = new Set(alreadyShown.map((a) => normalizePathKey(a.path)))
   const results: Attachment[] = []
 
   const pushCandidate = (raw: string): void => {
     if (results.length >= MAX_VISUAL_PREVIEWS) return
     const resolved = normalizeFilePath(raw, projectPath)
     if (!resolved || !isImageAttachmentPath(resolved)) return
-    const key = resolved.toLowerCase()
+    const key = normalizePathKey(resolved)
     if (seen.has(key)) return
     seen.add(key)
     results.push({
