@@ -43,7 +43,8 @@ import UiNotice from '../../ui/UiNotice.vue'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import { useFollowEnd } from '../../ui/useFollowEnd'
 import ConversationComposer from './ConversationComposer.vue'
-import LogsChannelPanel from './LogsChannelPanel.vue'
+import LogsChannelPanel, { type LogFilter } from './LogsChannelPanel.vue'
+import LogsFilterBar from './LogsFilterBar.vue'
 import TriageChannelPanel from './TriageChannelPanel.vue'
 import { useLogs } from './useLogs'
 import AgentThinking from '../console/AgentThinking.vue'
@@ -83,6 +84,7 @@ const decisions = useDecisions()
 // Consentimento para serviço externo também aparece no fio da conversa, onde o agente pediu.
 const consentCards = computed(() => decisions.cards.filter((card) => card.kind === 'consentimento'))
 const logs = useLogs()
+const logsFilter = ref<LogFilter>('all')
 const navigation = useNavigation()
 
 const roster = useRoster()
@@ -589,11 +591,15 @@ watch(
         </button>
       </div>
     </div>
+    <LogsFilterBar
+      v-if="!filaAberta && feed.screen.kind === 'logs' && logs.items.length > 0"
+      v-model="logsFilter"
+    />
     <section ref="scroller" :class="BODY_CLASSES" @scroll="onScroll">
     <template v-if="!filaAberta">
       <UiNotice v-if="clearFailure" class="mb-6" :text="clearFailure" @close="clearFailure = null" />
       <TriageChannelPanel v-if="feed.screen.kind === 'triage'" />
-      <LogsChannelPanel v-else-if="feed.screen.kind === 'logs'" />
+      <LogsChannelPanel v-else-if="feed.screen.kind === 'logs'" :filter="logsFilter" />
       <UiEmpty v-if="projectsStore.loaded && projectsStore.selected === null" class="m-auto" :title="t('team.noProjectTitle')" :text="t('team.noProjectText')">
         <template #mascot>
           <VokiaMascot look="tudo-em-dia" />
