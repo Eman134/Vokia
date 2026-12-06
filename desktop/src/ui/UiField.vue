@@ -5,6 +5,7 @@ const model = defineModel<string>({ required: true })
 defineProps<{
   label: string
   hint?: string
+  placeholder?: string
   error?: string
 }>()
 
@@ -22,6 +23,7 @@ const INPUT_ERROR_BORDER_CLASSES = 'border-danger'
     </span>
     <input
       v-model="model"
+      :placeholder="placeholder"
       :class="[INPUT_CLASSES, error ? INPUT_ERROR_BORDER_CLASSES : INPUT_BORDER_CLASSES]"
       :aria-invalid="Boolean(error)"
     />

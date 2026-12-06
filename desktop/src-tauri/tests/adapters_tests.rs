@@ -1251,6 +1251,28 @@ fn mdl1_modelo_especifico_em_active_llm_propaga_para_ember_e_lider_e_faz_fallbac
     assert_eq!(after_limit[0].model, "haiku");
     assert_eq!(after_limit[1].cli, "antigravity");
     assert_eq!(after_limit[1].model, "gemini-4-argon-medium");
+
+    // 3. Agente que segue o global com nível próprio usa o nível no provedor global, não o modelo fixo
+    // nem o modelo antigo do próprio perfil; sem comando próprio, usa o comando do provedor.
+    let tiered_profile = crate::agents::AgentProfile {
+        model_tier: Some(crate::providers::ModelTier::Advanced),
+        command: String::new(),
+        ..ember_profile.clone()
+    };
+    let fresh_state = crate::state::AppState::new(Ok(std::path::PathBuf::from("claude")));
+    let tiered = crate::orchestrator::fallback::resolve_candidates(
+        &ember,
+        &tiered_profile,
+        &providers,
+        &fresh_state,
+        Some(&global_active),
+        &global_fallback,
+        None,
+    );
+    let opencode = providers.get("opencode").unwrap();
+    assert_eq!(tiered[0].cli, "opencode");
+    assert_eq!(tiered[0].model, opencode.tiers.get(crate::providers::ModelTier::Advanced));
+    assert_eq!(tiered[0].command, opencode.default_command);
 }
 
 #[test]

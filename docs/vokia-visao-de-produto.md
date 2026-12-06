@@ -379,7 +379,7 @@ Quadro kanban do projeto, com as colunas **Backlog** (A fazer), **Ready** (Pront
 ### 8.8 Agentes e papéis
 
 - **Agentes:** criar pela interface, editar, duplicar como instância, excluir. Nomes únicos; `Ember` é reservado.
-- **Ficha do agente** em seções: **Identidade** (nome, retrato, papel), **Cérebro** (provedor, modelo, nível em um clique, esforço de raciocínio, desvio temporário), **Sabe** (skills, diretórios extras com `--add-dir`), **Faz** (ferramentas e permissões), **Regras** (instruções, com editor ampliado) e **Me notificar**. Exportar perfil.
+- **Ficha do agente** em seções: **Identidade** (nome, retrato, papel), **Cérebro** ("Seguir o provedor principal" no topo da ficha, ou provedor próprio; nível em um clique, que vale também sobre o principal; modelo, esforço de raciocínio, desvio temporário; comando de invocação opcional, vazio usa o do provedor), **Sabe** (skills, diretórios extras com `--add-dir`), **Faz** (ferramentas e permissões), **Regras** (instruções, com editor ampliado) e **Me notificar**. Exportar perfil.
 - **Retratos:** biblioteca de identidades em famílias (gotas, cristais, formas base…), com emoções e animações conforme o estado.
 - **Papéis:** lista responsiva, criar, editar e excluir (um papel em uso não pode ser apagado).
 - **AgentPicker:** seletor pesquisável com retrato, papel, provedor ativo e tamanho da fila, usado na barra, em Tasks, Estatísticas e Conversas.
@@ -412,7 +412,7 @@ Sub-páginas com navegação à esquerda:
 | Sub-página | Controles funcionais hoje |
 |---|---|
 | **Geral** | Tema (claro/escuro), idioma, perfil, "Rever o onboarding", atalhos |
-| **Agentes e conexões** | Provedores (cadastro, teste, login, variáveis), fallback automático e roteamento |
+| **Provedores** | Ordem dos provedores (o primeiro é o principal; os de baixo são o backup), tornar principal num clique sem escolher modelo, editar cada provedor, backup ligado/desligado com tempo de espera, desvios temporários, cadastro, teste, login e variáveis |
 | **Execução** | Continuação automática (ligar e máximo), modo de execução |
 | **Permissões** | Modo de execução do projeto e regras "sempre permitir" |
 | **Barra de ação e avisos** | Notificações nativas e momentos |

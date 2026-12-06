@@ -23,7 +23,6 @@ import {
   type ProviderRailItem,
   type ProviderRailStatus,
 } from './providerModelCatalog'
-import { useActiveLlm } from './useActiveLlm'
 import { useProviders } from './useProviders'
 
 export interface ModelSelectionPayload {
@@ -43,7 +42,6 @@ const props = withDefaults(
     selectedEffort?: ReasoningEffort | null
     allowedProviderIds?: readonly string[] | null
     showBackupShortcut?: boolean
-    showOverrides?: boolean
     midTurnHint?: boolean
     busy?: boolean
   }>(),
@@ -55,7 +53,6 @@ const props = withDefaults(
     selectedEffort: null,
     allowedProviderIds: null,
     showBackupShortcut: true,
-    showOverrides: false,
     midTurnHint: false,
     busy: false,
   },
@@ -107,7 +104,6 @@ const QUOTA_BAR_CLASSES: Record<'ink' | 'warn' | 'danger' | 'accent', string> = 
 const providersStore = useProviders()
 const roster = useRoster()
 const usageStore = useUsage()
-const activeLlm = useActiveLlm()
 
 const titleId = useId()
 const dialogRef = ref<HTMLElement>()
@@ -924,20 +920,6 @@ async function refreshAll(): Promise<void> {
           </div>
 
           <div class="flex items-center gap-3 text-small">
-            <div
-              v-if="showOverrides && activeLlm.overrides.length > 0"
-              class="flex items-center gap-2"
-            >
-              <span class="text-warn-text">{{ t('providers.picker.tempCount', { count: activeLlm.overrides.length }, activeLlm.overrides.length) }}</span>
-              <button
-                type="button"
-                class="cursor-pointer font-medium text-ink hover:underline"
-                @click="activeLlm.clearAllOverrides()"
-              >
-                {{ t('providers.restore') }}
-              </button>
-            </div>
-
             <button
               type="button"
               data-testid="model-selector-refresh"

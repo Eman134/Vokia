@@ -254,10 +254,15 @@ pub fn resolve_candidates_with(
 
     if profile.follow_default_llm {
         if let Some(global) = global_active {
+            // O nível escolhido no agente vale sobre o modelo fixo do provedor global.
+            let (tier, model) = match profile.model_tier {
+                Some(tier) => (Some(tier), String::new()),
+                None => (global.model_tier, global.model.clone().unwrap_or_default()),
+            };
             raw_targets.push((
                 global.cli.clone(),
-                global.model_tier,
-                global.model.clone().unwrap_or_default(),
+                tier,
+                model,
                 global.reasoning_effort.clone(),
                 None,
             ));
@@ -282,7 +287,7 @@ pub fn resolve_candidates_with(
         ));
     }
     let requested_tier = match global_active {
-        Some(global) if profile.follow_default_llm => global.model_tier,
+        Some(global) if profile.follow_default_llm => profile.model_tier.or(global.model_tier),
         _ => profile.model_tier,
     };
     for target in global_fallback {

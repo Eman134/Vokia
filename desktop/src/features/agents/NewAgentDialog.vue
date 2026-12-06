@@ -79,7 +79,7 @@ const reasoningEffort = ref<ReasoningEffort | null>(
 )
 const modelPickerOpen = ref(false)
 const fallbackSectionRef = ref<HTMLElement>()
-const command = ref(props.agent?.command ?? preset.value?.defaultCommand ?? '')
+const command = ref(props.agent?.command ?? '')
 const fallbackCli = ref(props.agent?.fallback[0]?.cli ?? '')
 const fallbackTier = ref<ModelTier>(props.agent?.fallback[0]?.modelTier ?? 'intermediate')
 const commandId = `${titleId}-command`
@@ -202,7 +202,7 @@ const canSave = computed(() => {
   }
   if (name.value.trim() === '' || role.value === '') return false
   if (followDefaultLlm.value) return true
-  return cli.value !== '' && effectiveModel.value !== '' && command.value.trim() !== ''
+  return cli.value !== '' && effectiveModel.value !== ''
 })
 
 let skipCliReset = false
@@ -215,7 +215,7 @@ watch(cli, () => {
     return
   }
   model.value = preset.value?.defaultModel ?? ''
-  command.value = preset.value?.defaultCommand ?? ''
+  command.value = ''
   reasoningEffort.value = null
 })
 
@@ -224,8 +224,7 @@ function handlePickerSelect(payload: ModelSelectionPayload): void {
   if (changedCli) {
     skipCliReset = true
     cli.value = payload.cli
-    const nextPreset = roster.presets.find((candidate) => candidate.id === payload.cli)
-    command.value = nextPreset?.defaultCommand ?? command.value
+    command.value = ''
   }
   modelMode.value = 'custom'
   model.value = payload.model
@@ -255,7 +254,7 @@ async function refreshModels(): Promise<void> {
 }
 
 function restoreDefaultCommand(): void {
-  command.value = preset.value?.defaultCommand ?? ''
+  command.value = ''
   failure.value = null
 }
 
@@ -505,7 +504,7 @@ onMounted(focusName)
             <button
               type="button"
               class="cursor-pointer text-caption text-muted hover:text-ink hover:underline disabled:cursor-not-allowed disabled:opacity-50"
-              :disabled="submitting || command === (preset?.defaultCommand ?? '')"
+              :disabled="submitting || command === ''"
               @click="restoreDefaultCommand()"
             >
               {{ RESTORE_DEFAULT_LABEL }}
@@ -514,6 +513,7 @@ onMounted(focusName)
           <input
             :id="commandId"
             v-model="command"
+            :placeholder="preset?.defaultCommand ?? ''"
             :disabled="submitting"
             :class="[
               `h-9 w-full min-w-0 rounded-md border bg-surface px-3 font-mono text-control text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`,
@@ -543,7 +543,6 @@ onMounted(focusName)
       :selected-effort="reasoningEffort"
       :allowed-provider-ids="allowedPickerProviderIds"
       :show-backup-shortcut="true"
-      :show-overrides="false"
       @close="modelPickerOpen = false"
       @select="handlePickerSelect"
       @open-backup="handlePickerOpenBackup()"

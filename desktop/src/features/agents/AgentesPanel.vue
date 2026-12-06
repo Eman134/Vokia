@@ -9,6 +9,7 @@ import UiField from '../../ui/UiField.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import { HAND_SELECTED_CLASSES, INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiSketchBox from '../../ui/UiSketchBox.vue'
+import UiSwitch from '../../ui/UiSwitch.vue'
 import { useArtifacts } from '../artifacts/useArtifacts'
 import { useLearningSuggestions } from '../memory/useLearningSuggestions'
 import { hashSeed } from '../orchestration/flowGraph'
@@ -19,20 +20,21 @@ import ProviderModelPickerModal, {
   type ModelSelectionPayload,
 } from '../providers/ProviderModelPickerModal.vue'
 import { EFFORT_LABELS, normalizeReasoningEffort } from '../providers/providerModelCatalog'
-import { useProviders } from '../providers/useProviders'
+import { useActiveLlm } from '../providers/useActiveLlm'
 import { useTemporaryOverrides } from '../providers/useTemporaryOverrides'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import type { AgentDraft, AgentProfile, ModelTier } from '../team/teamApi'
 import { normalizeName, useRoster } from '../team/useRoster'
+import { PROVIDERS_SECTION_TITLE } from '../settings/configuracoesSample'
 import { useUsageAnalytics } from '../usage/useUsageAnalytics'
 import AgentSettingsRow from './AgentSettingsRow.vue'
 import AgentSettingsSubpanel, { type AgentSubpanelId } from './AgentSettingsSubpanel.vue'
 import NewAgentDialog from './NewAgentDialog.vue'
 import TemporaryOverrideBadge from './TemporaryOverrideBadge.vue'
 import { findChatColor } from './agentChatColors'
+import { resolveAgentLlm } from './agentPicker'
 import {
   BUILTIN_TEXT,
-  CONFIGURE_LLMS_LABEL,
   DESCRIPTION_PLACEHOLDER,
   NEW_AGENT_LABEL,
   NO_AGENTS_TEXT,
@@ -74,7 +76,8 @@ const TIER_LABELS = computed<Record<ModelTier, string>>(() => ({
 }))
 
 const roster = useRoster()
-const providers = useProviders()
+const activeLlm = useActiveLlm()
+if (!activeLlm.loaded) void activeLlm.load()
 const overrides = useTemporaryOverrides()
 const navigation = useNavigation()
 const projects = useProjects()
@@ -134,18 +137,23 @@ watch(
   { immediate: true },
 )
 
+const providerLabelOf = (cli: string): string => roster.presets.find((p) => p.id === cli)?.label ?? cli
+const primaryProviderLabel = computed(() => providerLabelOf(activeLlm.active.cli) || '—')
+const backupLabels = computed(() =>
+  activeLlm.fallback.enabled ? activeLlm.fallback.chain.map((item) => providerLabelOf(item.cli)) : [],
+)
+
 const modelSummary = computed(() => {
   const agent = selected.value
   if (!agent) return ''
-  const preset = roster.presets.find((p) => p.id === agent.cli)
-  const providerLabel = preset?.label ?? agent.cli
+  const resolved = resolveAgentLlm(agent, { presets: roster.presets, activeLlm: activeLlm.active })
   const baseModel = agent.modelTier
-    ? `${TIER_LABELS.value[agent.modelTier]} (${agent.model})`
-    : agent.model
+    ? `${TIER_LABELS.value[agent.modelTier]} (${resolved.model})`
+    : resolved.model
   const effort = normalizeReasoningEffort(agent.reasoningEffort)
   const effortText = effort ? ` · ${EFFORT_LABELS[effort]}` : ''
   const prefix = agent.followDefaultLlm ? t('agents.panel.globalDefaultPrefix') : ''
-  return `${prefix}${providerLabel} · ${baseModel}${effortText}`
+  return `${prefix}${resolved.providerLabel} · ${baseModel}${effortText}`
 })
 
 const backupSummary = computed(() => {
@@ -272,14 +280,14 @@ async function setAgentTier(agent: AgentProfile, tier: ModelTier): Promise<void>
         model: null,
         reasoningEffort: agent.reasoningEffort ?? null,
         fallback: agent.fallback,
-        followDefaultLlm: true,
+        followDefaultLlm: agent.followDefaultLlm,
       })
     } else {
       await roster.update(
         agent.id,
         buildDraft(agent, {
+          model: '',
           modelTier: tier,
-          followDefaultLlm: true,
         }),
       )
     }
@@ -287,12 +295,6 @@ async function setAgentTier(agent: AgentProfile, tier: ModelTier): Promise<void>
     failure.value = String(error)
   } finally {
     saving.value = false
-  }
-}
-
-async function applyTierToAll(tier: ModelTier): Promise<void> {
-  for (const agent of roster.agents) {
-    await setAgentTier(agent, tier)
   }
 }
 
@@ -313,11 +315,8 @@ async function handleModelSelect(payload: ModelSelectionPayload): Promise<void> 
         followDefaultLlm: false,
       })
     } else {
-      const nextPreset = roster.presets.find((p) => p.id === payload.cli)
-      const nextCommand =
-        payload.cli !== agent.cli && nextPreset?.defaultCommand
-          ? nextPreset.defaultCommand
-          : agent.command
+      // Comando próprio vale só para a CLI em que foi escrito; ao trocar, volta ao padrão do provedor.
+      const nextCommand = payload.cli !== agent.cli ? '' : agent.command
       await roster.update(
         agent.id,
         buildDraft(agent, {
@@ -390,24 +389,19 @@ async function removeSelected(): Promise<void> {
       <div class="flex flex-wrap items-end gap-2">
         <UiField v-model="query" class="min-w-[200px] flex-1" :label="SEARCH_LABEL" />
         <div class="flex flex-wrap items-center gap-2">
-          <UiButton variant="quiet" size="lg" @press="providers.openSetup()">{{ CONFIGURE_LLMS_LABEL }}</UiButton>
           <UiCreateButton @press="dialog = {}">{{ NEW_AGENT_LABEL }}</UiCreateButton>
         </div>
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2">
-        <span class="text-tiny font-medium text-muted">{{ t('agents.panel.applyAllTier') }}</span>
-        <div class="flex flex-wrap items-center gap-1">
-          <UiButton
-            v-for="tier in TIER_KEYS"
-            :key="tier"
-            variant="quiet"
-            size="sm"
-            :disabled="saving"
-            @press="applyTierToAll(tier)"
-          >
-            {{ TIER_LABELS[tier] }}
-          </UiButton>
-        </div>
+      <div
+        class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-surface-2/60 px-3 py-2 text-caption text-muted"
+        data-testid="agents-primary-provider"
+      >
+        <span>{{ t('agents.panel.primaryProvider') }}</span>
+        <b class="font-semibold text-ink">{{ primaryProviderLabel }}</b>
+        <span v-if="backupLabels.length > 0">· {{ t('agents.panel.backupRoute', { route: backupLabels.join(' → ') }) }}</span>
+        <UiButton class="ml-auto" variant="quiet" size="sm" @press="navigation.openSettingsSection(PROVIDERS_SECTION_TITLE)">
+          {{ t('agents.panel.changeProviders') }}
+        </UiButton>
       </div>
       <p v-if="visible.length === 0" class="text-caption text-muted">{{ NO_AGENTS_TEXT }}</p>
       <div v-else class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3" data-testid="agents-mini-cards">
@@ -521,6 +515,19 @@ async function removeSelected(): Promise<void> {
 
         <!-- Configurações essenciais -->
         <section class="flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2/60 px-3 py-2">
+            <div class="min-w-0">
+              <p class="text-caption font-medium text-ink">{{ t('agents.subpanel.followGlobalLlm') }}</p>
+              <p class="text-tiny text-muted">{{ t('agents.subpanel.followGlobalLlmHint') }}</p>
+            </div>
+            <UiSwitch
+              :label="t('agents.subpanel.followGlobalLlm')"
+              :model-value="selected.followDefaultLlm"
+              :disabled="saving || selected.builtin"
+              data-testid="agent-follow-global"
+              @update:model-value="patchSelected({ followDefaultLlm: $event })"
+            />
+          </div>
           <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2">
             <span class="text-tiny font-medium text-muted">{{ t('agents.panel.quickTierLabel') }}</span>
             <div class="flex items-center gap-1">
@@ -531,7 +538,7 @@ async function removeSelected(): Promise<void> {
                 :disabled="saving"
                 :class="[
                   'cursor-pointer rounded-sm border px-2 py-0.5 text-tiny font-medium transition-colors',
-                  selected.modelTier === tier && selected.followDefaultLlm
+                  selected.modelTier === tier
                     ? 'border-accent bg-accent-soft text-accent'
                     : 'border-line bg-surface text-muted hover:bg-hover hover:text-ink',
                 ]"

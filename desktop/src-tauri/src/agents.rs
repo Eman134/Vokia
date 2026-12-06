@@ -388,7 +388,7 @@ fn builtin(id: Agent, name: &str, role: &str, avatar: &str) -> AgentProfile {
         reasoning_effort: None,
         follow_default_llm: true,
         fallback: Vec::new(),
-        command: CLAUDE_CLI.to_string(),
+        command: String::new(),
         builtin: true,
         extra_instructions,
         title: None,
@@ -422,7 +422,7 @@ fn initial_agents() -> Vec<AgentProfile> {
             reasoning_effort: None,
             follow_default_llm: true,
             fallback: Vec::new(),
-            command: CLAUDE_CLI.to_string(),
+            command: String::new(),
             builtin: false,
             extra_instructions: String::new(),
             title: None,
@@ -523,6 +523,17 @@ pub fn name_key(name: &str) -> String {
         .collect()
 }
 
+// Comando igual ao padrão do provedor não acrescenta nada: vazio faz o agente seguir o comando do provedor atual.
+fn own_command(cli: &str, provider: Option<&ProviderConfig>, raw: &str) -> String {
+    let trimmed = raw.trim();
+    let default = provider.map_or_else(|| default_command_for(cli), |item| item.default_command.clone());
+    if trimmed == default.trim() {
+        String::new()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 fn default_command_for(cli: &str) -> String {
     crate::providers::initial_presets()
         .into_iter()
@@ -533,7 +544,7 @@ fn default_command_for(cli: &str) -> String {
 fn validate_command(reserved: &[String], command: &str) -> Result<(), AgentError> {
     let trimmed = command.trim();
     if trimmed.is_empty() {
-        return Err(AgentError::InvalidCommand);
+        return Ok(());
     }
     let Some(parts) = shlex::split(trimmed) else {
         return Err(AgentError::InvalidCommand);
@@ -639,7 +650,7 @@ fn validate(
         reasoning_effort,
         follow_default_llm: draft.follow_default_llm,
         fallback: draft.fallback.clone(),
-        command: draft.command.trim().to_string(),
+        command: own_command(&draft.cli, provider, &draft.command),
         builtin: false,
         extra_instructions: String::new(),
         title,
@@ -1130,12 +1141,8 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
     for stored in parsed.agents {
         let profile = renamed_stored(stored.clone());
         rewrite |= profile.id != stored.id;
-        let command = if profile.command.trim().is_empty() {
-            rewrite = true;
-            default_command_for(&profile.cli)
-        } else {
-            profile.command.clone()
-        };
+        let command = own_command(&profile.cli, None, &profile.command);
+        rewrite |= command != profile.command;
         let mut draft = AgentDraft {
             name: profile.name.clone(),
             role: profile.role.clone(),
@@ -1205,7 +1212,7 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
                 reasoning_effort: None,
                 follow_default_llm: true,
                 fallback: Vec::new(),
-                command: CLAUDE_CLI.to_string(),
+                command: String::new(),
                 builtin: false,
                 extra_instructions: String::new(),
                 title: None,

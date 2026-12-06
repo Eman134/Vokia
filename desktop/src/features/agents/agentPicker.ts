@@ -195,7 +195,9 @@ export function resolveAgentLlm(
   } else if (agent.followDefaultLlm && activeLlm?.cli) {
     providerId = activeLlm.cli
     const preset = presets.find((entry) => entry.id === providerId)
+    // O nível do agente vale sobre o modelo fixo do provedor global, como no backend.
     model =
+      resolveModelFromTier(preset, agent.modelTier) ||
       activeLlm.model?.trim() ||
       resolveModelFromTier(preset, activeLlm.modelTier) ||
       preset?.defaultModel?.trim() ||

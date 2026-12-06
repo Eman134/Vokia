@@ -10,7 +10,6 @@ export {
 
 export const PAGE_TITLE = t('agents.pageTitle')
 export const PAGE_SUBTITLE = t('agents.pageSubtitle')
-export const CONFIGURE_LLMS_LABEL = t('agents.configureLlms')
 export const TAB_AGENTS = t('agents.tabAgents')
 export const TAB_ROLES = t('agents.tabRoles')
 export const SEARCH_LABEL = t('agents.searchLabel')
@@ -51,7 +50,6 @@ export const NOTIFICATION_NOTE = t('agents.notificationNote')
 export const AGENTS_COPY = {
   get pageTitle() { return t('agents.pageTitle') },
   get pageSubtitle() { return t('agents.pageSubtitle') },
-  get configureLlms() { return t('agents.configureLlms') },
   get tabAgents() { return t('agents.tabAgents') },
   get tabRoles() { return t('agents.tabRoles') },
   get searchLabel() { return t('agents.searchLabel') },

@@ -119,6 +119,16 @@ export const useActiveLlm = defineStore('activeLlm', () => {
     await saveSetting(LLM_FALLBACK_SETTING_KEY, JSON.stringify(fallback.value))
   }
 
+  // A fila é principal + backup: trocar o principal mantém o nível e solta o modelo fixo, e o novo principal sai do backup.
+  async function saveQueue(queue: readonly string[]): Promise<void> {
+    const [primary, ...backup] = queue
+    if (!primary) return
+    if (primary !== active.value.cli) {
+      await saveActive({ cli: primary, modelTier: active.value.modelTier ?? null, model: null, reasoningEffort: null })
+    }
+    await saveFallback({ ...fallback.value, chain: backup.map((cli) => ({ cli })) })
+  }
+
   async function loadOverrides(): Promise<void> {
     try {
       overrides.value = await invoke<TemporaryOverride[]>('list_temporary_overrides')
@@ -171,6 +181,7 @@ export const useActiveLlm = defineStore('activeLlm', () => {
     load,
     saveActive,
     saveFallback,
+    saveQueue,
     loadOverrides,
     syncOverrides,
     applyOverride,

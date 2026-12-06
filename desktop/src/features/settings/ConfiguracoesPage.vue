@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PAGE_LABELS } from '../../shell/railNav'
 import { useNavigation } from '../../shell/useNavigation'
@@ -12,10 +12,8 @@ import UserAvatar from '../profile/UserAvatar.vue'
 import UserProfileForm from '../profile/UserProfileForm.vue'
 import { useProfileDraft } from '../profile/useProfileDraft'
 import { useUserProfile } from '../profile/useUserProfile'
-import ActiveLlmSwitcher from '../providers/ActiveLlmSwitcher.vue'
-import FallbackSettingsPanel from '../providers/FallbackSettingsPanel.vue'
 import ProviderConnectionCard from '../providers/ProviderConnectionCard.vue'
-import { useActiveLlm } from '../providers/useActiveLlm'
+import ProviderQueuePanel from '../providers/ProviderQueuePanel.vue'
 import { useProviders } from '../providers/useProviders'
 import SettingRow from './SettingRow.vue'
 import SettingsSection from './SettingsSection.vue'
@@ -25,10 +23,9 @@ import McpConnectionsSection from '../mcp/McpConnectionsSection.vue'
 import { APP_LANGUAGE_SETTING_KEY, fetchSettings, saveSetting } from './settingsApi'
 import { applyAppLanguage, LANGUAGE_OPTIONS, normalizeAppLanguage, type AppLanguage } from '../../i18n'
 import {
-  AGENTS_SECTION_TITLE,
-  FALLBACK_SECTION_TITLE,
   GENERAL_SECTION_TITLE,
   MCP_SECTION_TITLE,
+  PROVIDERS_SECTION_TITLE,
   SEARCH_SECTION_TITLE,
   SETTINGS_NAV_GROUPS,
   SETTINGS_SECTIONS,
@@ -52,14 +49,9 @@ const ALL_NAV_SECTIONS = new Set<string>(SETTINGS_NAV_GROUPS.flatMap((group) => 
 const { t } = useI18n()
 const profile = useUserProfile()
 const draft = useProfileDraft()
-const CUSTOM_SECTIONS: readonly string[] = [SEARCH_SECTION_TITLE, AGENTS_SECTION_TITLE, MCP_SECTION_TITLE]
+const CUSTOM_SECTIONS: readonly string[] = [SEARCH_SECTION_TITLE, PROVIDERS_SECTION_TITLE, MCP_SECTION_TITLE]
 const providersStore = useProviders()
-const activeLlm = useActiveLlm()
 const navigation = useNavigation()
-const primaryProvider = computed(() => {
-  const id = activeLlm.active.cli || providersStore.providers.find((p) => p.installed)?.id || ''
-  return providersStore.providers.find((p) => p.id === id) ?? null
-})
 const editing = ref(false)
 
 const initialSection = navigation.takePendingSettingsSection()
@@ -172,74 +164,47 @@ async function save(): Promise<void> {
           </div>
         </section>
 
-        <section
-          v-if="activeSection === AGENTS_SECTION_TITLE"
-          data-testid="settings-providers-panel"
-          :aria-label="t('settings.connectedProvidersAria')"
-          class="flex flex-col gap-4 rounded-md border border-line bg-surface p-5"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface-2/60 p-3.5">
-            <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <h3 class="text-control font-semibold text-ink">{{ t('settings.primaryProviderTitle') }}</h3>
-                <span v-if="primaryProvider" class="rounded-full bg-accent-soft px-2 py-0.5 text-tiny font-semibold text-accent">
-                  {{ primaryProvider.label }}
-                </span>
+        <div v-if="activeSection === PROVIDERS_SECTION_TITLE" class="flex flex-col gap-4">
+          <ProviderQueuePanel />
+          <section
+            data-testid="settings-providers-panel"
+            :aria-label="t('settings.connectedProvidersAria')"
+            class="flex flex-col gap-4 rounded-md border border-line bg-surface p-5"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-control font-semibold text-ink">{{ t('settings.providersAndConnections') }}</h3>
+                <p class="text-caption text-muted">
+                  {{ t('settings.providersAndConnectionsDesc') }}
+                </p>
               </div>
-              <p class="mt-0.5 text-caption text-muted">{{ t('settings.primaryProviderDesc') }}</p>
-              <div v-if="primaryProvider" class="mt-2 flex flex-wrap gap-2 text-tiny">
-                <span class="rounded-sm border border-line bg-surface px-2 py-0.5 text-muted">
-                  <strong class="text-ink">{{ t('providers.tierBasic') }}:</strong>
-                  <span class="font-mono"> {{ primaryProvider.tiers.basic || primaryProvider.defaultModel || '—' }}</span>
-                </span>
-                <span class="rounded-sm border border-line bg-surface px-2 py-0.5 text-muted">
-                  <strong class="text-ink">{{ t('providers.tierIntermediate') }}:</strong>
-                  <span class="font-mono"> {{ primaryProvider.tiers.intermediate || primaryProvider.defaultModel || '—' }}</span>
-                </span>
-                <span class="rounded-sm border border-line bg-surface px-2 py-0.5 text-muted">
-                  <strong class="text-ink">{{ t('providers.tierAdvanced') }}:</strong>
-                  <span class="font-mono"> {{ primaryProvider.tiers.advanced || primaryProvider.defaultModel || '—' }}</span>
-                </span>
+              <div class="flex items-center gap-2">
+                <UiButton
+                  variant="quiet"
+                  size="sm"
+                  @press="providersStore.checkStatus()"
+                >
+                  {{ t('settings.checkAll') }}
+                </UiButton>
+                <UiButton
+                  variant="quiet"
+                  size="sm"
+                  @press="providersStore.openAddProvider()"
+                >
+                  {{ t('settings.addProvider') }}
+                </UiButton>
               </div>
             </div>
-            <ActiveLlmSwitcher />
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-control font-semibold text-ink">{{ t('settings.providersAndConnections') }}</h3>
-              <p class="text-caption text-muted">
-                {{ t('settings.providersAndConnectionsDesc') }}
-              </p>
+            <div class="flex flex-col gap-3">
+              <ProviderConnectionCard
+                v-for="provider in providersStore.providers"
+                :key="provider.id"
+                :provider="provider"
+                show-settings-controls
+              />
             </div>
-            <div class="flex items-center gap-2">
-              <UiButton
-                variant="quiet"
-                size="sm"
-                @press="providersStore.checkStatus()"
-              >
-                {{ t('settings.checkAll') }}
-              </UiButton>
-              <UiButton
-                variant="quiet"
-                size="sm"
-                @press="providersStore.openAddProvider()"
-              >
-                {{ t('settings.addProvider') }}
-              </UiButton>
-            </div>
-          </div>
-          <div class="flex flex-col gap-3">
-            <ProviderConnectionCard
-              v-for="provider in providersStore.providers"
-              :key="provider.id"
-              :provider="provider"
-              show-settings-controls
-            />
-          </div>
-        </section>
-
-        <FallbackSettingsPanel v-if="activeSection === FALLBACK_SECTION_TITLE" />
+          </section>
+        </div>
 
         <div v-if="activeSection === SEARCH_SECTION_TITLE" class="flex flex-col gap-4">
           <WebSearchSettingsSection />

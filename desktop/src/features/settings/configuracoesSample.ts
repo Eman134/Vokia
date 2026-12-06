@@ -57,8 +57,7 @@ interface SettingsSectionData {
 }
 
 export const GENERAL_SECTION_TITLE = 'Geral'
-export const AGENTS_SECTION_TITLE = 'Agentes e conexões'
-export const FALLBACK_SECTION_TITLE = 'Fallback e roteamento'
+export const PROVIDERS_SECTION_TITLE = 'Provedores'
 export const SEARCH_SECTION_TITLE = 'Pesquisa'
 export const MCP_SECTION_TITLE = 'Conexões MCP'
 
@@ -67,8 +66,7 @@ const SECTION_LABEL_KEYS: Record<string, string> = {
   'Barra de ação e avisos': 'settings.sectionNames.actionBar',
   'Atualizações': 'settings.sectionNames.updates',
   'Privacidade e dados': 'settings.sectionNames.privacy',
-  [AGENTS_SECTION_TITLE]: 'settings.sectionNames.agents',
-  [FALLBACK_SECTION_TITLE]: 'settings.sectionNames.fallback',
+  [PROVIDERS_SECTION_TITLE]: 'settings.sectionNames.providers',
   [SEARCH_SECTION_TITLE]: 'settings.sectionNames.search',
   [MCP_SECTION_TITLE]: 'settings.sectionNames.mcp',
   'Execução': 'settings.sectionNames.execution',
@@ -98,7 +96,7 @@ export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = [
     get label() {
       return t('settings.groups.aiProviders')
     },
-    sections: [AGENTS_SECTION_TITLE, FALLBACK_SECTION_TITLE, SEARCH_SECTION_TITLE, MCP_SECTION_TITLE],
+    sections: [PROVIDERS_SECTION_TITLE, SEARCH_SECTION_TITLE, MCP_SECTION_TITLE],
   },
   {
     get label() {
@@ -196,7 +194,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
     ],
   },
   {
-    title: AGENTS_SECTION_TITLE,
+    title: PROVIDERS_SECTION_TITLE,
     get description() {
       return t('settings.sections.agents.description')
     },

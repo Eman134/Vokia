@@ -516,7 +516,7 @@ fn remocao_de_vexa_sem_posicao_no_banco_tem_sucesso() {
 }
 
 #[test]
-fn migracao_de_agents_json_legado_sem_command_recebe_default_command_do_preset() {
+fn migracao_de_agents_json_legado_sem_command_segue_o_comando_do_provedor() {
     let dir = TempDir::new();
     let file = dir.0.join("agents.json");
     // agents.json legado sem campo "command"
@@ -541,13 +541,13 @@ fn migracao_de_agents_json_legado_sem_command_recebe_default_command_do_preset()
     let team = registry.team().expect("time legado com migração");
 
     let kairo = team.profile(&Agent::from_stored("kairo").unwrap()).unwrap();
-    assert_eq!(kairo.command, "claude");
+    assert_eq!(kairo.command, "");
 
     let axiom = team.profile(&Agent::axiom()).unwrap();
-    assert_eq!(axiom.command, "claude");
+    assert_eq!(axiom.command, "");
 
     let vexa = team.profile(&Agent::vexa()).unwrap();
-    assert_eq!(vexa.command, "claude");
+    assert_eq!(vexa.command, "");
 }
 
 #[test]
@@ -570,12 +570,10 @@ fn recusa_de_comando_invalido_vazio_espacos_aspas_abertas_e_flags_reservadas() {
         ..Default::default()
     };
 
-    // 1. Comando vazio e apenas espaços
-    let err_vazio = registry.create(&base_draft("claude", "haiku", ""), &providers).unwrap_err();
-    assert!(matches!(err_vazio, AgentError::InvalidCommand));
-
-    let err_espacos = registry.create(&base_draft("claude", "haiku", "   \t  "), &providers).unwrap_err();
-    assert!(matches!(err_espacos, AgentError::InvalidCommand));
+    // 1. Comando vazio ou só espaços segue o comando padrão do provedor
+    let sem_comando = registry.create(&base_draft("claude", "haiku", "   \t  "), &providers).unwrap();
+    assert_eq!(sem_comando.command, "");
+    registry.remove(&sem_comando.id).unwrap();
 
     // 2. Aspas sem fechamento (falha de shlex::split)
     let err_aspas = registry.create(&base_draft("claude", "haiku", "claude \"aspas sem fechar"), &providers).unwrap_err();
@@ -723,17 +721,17 @@ fn cadastrar_e_editar_comando_customizado_com_persistencia_e_restaurar_padrao() 
         .clone();
     assert_eq!(atlas_profile.command, "codex --custom-flag --another-opt");
 
-    // 3. Simular "Restaurar padrão" no NewAgentDialog: atualiza para o defaultCommand do preset ("codex")
+    // 3. Digitar o próprio comando padrão do provedor equivale a não ter comando: o agente segue o provedor
     let draft_restaurado = AgentDraft {
         command: "codex".to_string(),
         ..draft_atlas
     };
     let updated = registry_reloaded.update(&created.id, &draft_restaurado, &providers).expect("atualizar atlas");
-    assert_eq!(updated.command, "codex");
+    assert_eq!(updated.command, "");
 
     // Conferir disco
     let disk_text = fs::read_to_string(&file).unwrap();
-    assert!(disk_text.contains("\"command\": \"codex\""));
+    assert!(disk_text.contains("\"command\": \"\""));
 
     // 4. Axiom e Vexa editáveis com comando customizado
     let axiom_draft = AgentDraft {

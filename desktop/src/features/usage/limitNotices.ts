@@ -2,6 +2,7 @@ import { t } from '../../i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import type { BalloonItem } from '../balloon/balloonTypes'
 import type { MascotLook } from '../brand/mascotArt'
+import { PROVIDERS_SECTION_TITLE } from '../settings/configuracoesSample'
 import { useEconomy } from './useEconomy'
 import { PAUSE_THRESHOLD, WARN_THRESHOLD, renewsLabel } from './usagePlans'
 
@@ -79,7 +80,7 @@ export function buildLimitBalloon(kind: LimitNoticeKind, context: LimitContext):
           label: t('usage.notice.configureFallback'),
           primary: true,
           run: () => {
-            useNavigation().openSettingsSection(t('settings.sectionNames.fallback'))
+            useNavigation().openSettingsSection(PROVIDERS_SECTION_TITLE)
           },
         },
         { id: 'wait', label: t('usage.notice.wait') },

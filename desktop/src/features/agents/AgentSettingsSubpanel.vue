@@ -10,7 +10,6 @@ import UiField from '../../ui/UiField.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import UiSegmented from '../../ui/UiSegmented.vue'
 import UiSelect from '../../ui/UiSelect.vue'
-import UiSwitch from '../../ui/UiSwitch.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useArtifacts } from '../artifacts/useArtifacts'
 import AvatarPicker from '../identities/AvatarPicker.vue'
@@ -264,16 +263,14 @@ function moveBackupTarget(index: number, delta: -1 | 1): void {
 
 function saveCommand(): void {
   const trimmed = commandDraft.value.trim()
-  if (!trimmed || trimmed === props.agent.command) return
+  if (trimmed === props.agent.command) return
   emit('patch', { command: trimmed })
 }
 
 function restoreDefaultCommand(): void {
-  const def = currentPreset.value?.defaultCommand
-  if (!def) return
-  commandDraft.value = def
-  if (def !== props.agent.command) {
-    emit('patch', { command: def })
+  commandDraft.value = ''
+  if (props.agent.command !== '') {
+    emit('patch', { command: '' })
   }
 }
 
@@ -620,24 +617,11 @@ function downloadExportJson(): void {
 
     <!-- Avançado -->
     <div v-else-if="subpanel === 'advanced'" class="flex flex-col gap-4">
-      <div class="flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2 px-3.5 py-2.5">
-        <div class="min-w-0">
-          <p class="text-control font-medium text-ink">{{ t('agents.subpanel.followGlobalLlm') }}</p>
-          <p class="text-small text-muted">{{ t('agents.subpanel.followGlobalLlmHint') }}</p>
-        </div>
-        <UiSwitch
-          :label="t('agents.subpanel.followGlobalLlm')"
-          :model-value="agent.followDefaultLlm"
-          :disabled="saving || agent.builtin"
-          @update:model-value="emit('patch', { followDefaultLlm: $event })"
-        />
-      </div>
-
       <div class="flex flex-col gap-1.5">
         <div class="flex items-center justify-between gap-2">
           <span class="text-label font-medium text-muted">{{ COMMAND_LABEL }}</span>
           <button
-            v-if="!agent.builtin && currentPreset?.defaultCommand"
+            v-if="!agent.builtin && agent.command !== ''"
             type="button"
             class="cursor-pointer text-caption text-accent hover:underline"
             :class="INK_FOCUS_CLASSES"
@@ -651,13 +635,14 @@ function downloadExportJson(): void {
             v-model="commandDraft"
             class="min-w-0 flex-1"
             :label="COMMAND_LABEL"
+            :placeholder="currentPreset?.defaultCommand ?? ''"
             :disabled="agent.builtin || saving"
           />
           <UiButton
             v-if="!agent.builtin"
             variant="quiet"
             size="sm"
-            :disabled="saving || !commandDraft.trim() || commandDraft.trim() === agent.command"
+            :disabled="saving || commandDraft.trim() === agent.command"
             @press="saveCommand()"
           >
             {{ t('common.save') }}
