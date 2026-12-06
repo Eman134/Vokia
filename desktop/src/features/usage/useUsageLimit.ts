@@ -67,13 +67,16 @@ export const useUsageLimit = defineStore('usageLimit', () => {
     return undefined
   }
 
+  function resolveTargetModel(profile: AgentProfile, target: CliPreset): string {
+    return (profile.modelTier ? target.tiers[profile.modelTier] : '') || target.defaultModel
+  }
+
   async function migrateToProvider(
     profile: AgentProfile,
     target: CliPreset,
     resetsAt = 0,
   ): Promise<void> {
-    const resolvedModel =
-      (profile.modelTier ? target.tiers[profile.modelTier] : '') || target.defaultModel
+    const resolvedModel = resolveTargetModel(profile, target)
     const expiresInMs =
       resetsAt > 0 ? Math.max(60_000, resetsAt * MS_PER_SECOND - Date.now()) : null
     await useActiveLlm().applyOverride({
@@ -146,10 +149,20 @@ export const useUsageLimit = defineStore('usageLimit', () => {
       }
       return
     }
+    const model = resolveTargetModel(profile, target)
     const text =
       when !== null
-        ? t('usage.limit.migratePromptWithWhen', { when, agent: profile.name, provider: target.label })
-        : t('usage.limit.migratePrompt', { agent: profile.name, provider: target.label })
+        ? t('usage.limit.migratePromptWithWhen', {
+            when,
+            agent: profile.name,
+            provider: target.label,
+            model,
+          })
+        : t('usage.limit.migratePrompt', {
+            agent: profile.name,
+            provider: target.label,
+            model,
+          })
     enqueueOrReplace({
       id: balloonId,
       kind: 'limit',
