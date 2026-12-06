@@ -2,6 +2,7 @@
 // então o resultado é seguro para v-html: nada digitado pelo usuário vira tag ou atributo.
 
 import { t } from '../../i18n'
+import { fileUrlToPath } from '../attachments/attachmentBlock'
 import { findAgentMentions } from './agentMentions'
 import { parseProposal, PLAN_READY_MARKER } from '../backlog/planProposal'
 
@@ -208,10 +209,7 @@ function renderTableCell(
 }
 
 function renderFileLink(label: string, escapedUrl: string): string {
-  let fullPath = escapedUrl.slice('file://'.length)
-  if (fullPath.startsWith('localhost/')) fullPath = fullPath.slice('localhost'.length)
-  if (/^\/[A-Za-z]:\//.test(fullPath)) fullPath = fullPath.slice(1)
-  fullPath = fullPath.replace(/%20/g, ' ')
+  const fullPath = fileUrlToPath(escapedUrl)
 
   const hashIndex = fullPath.indexOf('#')
   const pathOnly = hashIndex >= 0 ? fullPath.slice(0, hashIndex) : fullPath
