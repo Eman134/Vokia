@@ -143,8 +143,10 @@ pub fn build_pty_command(resolved: &ResolvedPtyCommand, cwd: Option<&Path>) -> C
             cmd.cwd(dir);
         }
     }
+    cmd.env_remove("NO_COLOR");
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
+    cmd.env("CLICOLOR", "1");
     for (key, value) in &resolved.env {
         cmd.env(key, value);
     }
