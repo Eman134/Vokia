@@ -1,0 +1,127 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import UiIcon from '../../ui/UiIcon.vue'
+import UiNotice from '../../ui/UiNotice.vue'
+import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import PtyTerminalPane from './PtyTerminalPane.vue'
+import { usePtyTerminals } from './usePtyTerminals'
+
+const PLUS_ICON = 'M8 3v10M3 8h10'
+const DOCK_ICON = 'M2 2.5h12v11H2zM2 9h12'
+const MINIMIZE_ICON = 'M3.5 8h9'
+
+const { t } = useI18n()
+const pty = usePtyTerminals()
+
+const gridClasses = computed(() => {
+  if (pty.zoomedId !== null) {
+    return 'grid-cols-1 grid-rows-1'
+  }
+  const n = pty.sessions.length
+  if (pty.layoutMode === 'columns') {
+    if (n <= 1) return 'grid-cols-1 grid-rows-1'
+    if (n === 2) return 'grid-cols-2 grid-rows-1'
+    if (n === 3) return 'grid-cols-3 grid-rows-1'
+    return 'grid-cols-4 grid-rows-1'
+  }
+  if (n <= 1) return 'grid-cols-1 grid-rows-1'
+  if (n === 2) return 'grid-cols-2 grid-rows-1'
+  if (n === 3 || n === 4) return 'grid-cols-2 grid-rows-2'
+  return 'grid-cols-3 grid-rows-2'
+})
+
+function paneSpanClass(index: number): string | undefined {
+  if (pty.zoomedId !== null) return undefined
+  if (pty.layoutMode === 'auto' && pty.sessions.length === 3 && index === 2) {
+    return 'col-span-2'
+  }
+  return undefined
+}
+</script>
+
+<template>
+  <section
+    v-show="pty.workspaceOpen"
+    :aria-label="t('terminal.workspace.aria')"
+    class="fixed right-0 bottom-0 z-45 flex flex-col border-l border-line bg-paper"
+    :class="pty.dockMode ? 'top-[48%] border-t border-graphite-soft shadow-bar' : 'top-0'"
+    style="left: var(--rail-w, 88px)"
+    data-testid="real-terminal-workspace"
+  >
+    <header class="flex h-10 shrink-0 select-none items-center justify-between gap-3 border-b border-line bg-paper px-3.5">
+      <div class="flex items-center gap-2.5">
+        <span class="text-label font-semibold text-ink">{{ t('terminal.workspace.title') }}</span>
+        <span class="font-mono text-tiny text-faint">
+          {{ t('terminal.workspace.activeCount', { count: pty.activeCount }) }}
+        </span>
+        <button
+          type="button"
+          data-terminal-launcher
+          :class="`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm border border-ink bg-ink px-2.5 text-small font-medium text-bg transition-opacity hover:opacity-90 ${INK_FOCUS_CLASSES}`"
+          @click="pty.openPalette()"
+        >
+          <UiIcon :path="PLUS_ICON" :size="13" />
+          <span>{{ t('terminal.workspace.newTerminal') }}</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          :class="[
+            'h-7 cursor-pointer rounded-sm px-2.5 text-small font-medium transition-colors',
+            INK_FOCUS_CLASSES,
+            pty.layoutMode === 'auto' ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+          ]"
+          @click="pty.setLayoutMode('auto')"
+        >
+          {{ t('terminal.workspace.layoutAuto') }}
+        </button>
+        <button
+          type="button"
+          :class="[
+            'h-7 cursor-pointer rounded-sm px-2.5 text-small font-medium transition-colors',
+            INK_FOCUS_CLASSES,
+            pty.layoutMode === 'columns' ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+          ]"
+          @click="pty.setLayoutMode('columns')"
+        >
+          {{ t('terminal.workspace.layoutColumns') }}
+        </button>
+        <span class="mx-1 h-4 w-px bg-line" aria-hidden="true" />
+        <button
+          type="button"
+          :class="`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-2.5 text-small font-medium text-muted hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
+          @click="pty.toggleDock()"
+        >
+          <UiIcon :path="DOCK_ICON" :size="13" />
+          <span>{{ pty.dockMode ? t('terminal.workspace.fullScreen') : t('terminal.workspace.dock') }}</span>
+        </button>
+        <button
+          type="button"
+          :class="`grid size-7 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
+          :aria-label="t('terminal.workspace.minimize')"
+          :title="t('terminal.workspace.minimize')"
+          @click="pty.workspaceOpen = false"
+        >
+          <UiIcon :path="MINIMIZE_ICON" :size="14" />
+        </button>
+      </div>
+    </header>
+
+    <UiNotice v-if="pty.error" class="m-2.5" :text="pty.error" @close="pty.dismissError()" />
+
+    <div class="grid min-h-0 flex-1 gap-px bg-term-line" :class="gridClasses">
+      <PtyTerminalPane
+        v-for="(session, index) in pty.sessions"
+        v-show="pty.zoomedId === null || pty.zoomedId === session.id"
+        :key="session.id"
+        :session="session"
+        :focused="pty.focusedId === session.id"
+        :zoomed="pty.zoomedId === session.id"
+        :class="paneSpanClass(index)"
+      />
+    </div>
+  </section>
+</template>

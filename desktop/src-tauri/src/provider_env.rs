@@ -34,15 +34,17 @@ fn global_env_cache() -> &'static Mutex<BTreeMap<String, BTreeMap<String, String
     ACTIVE_PROVIDER_ENV_CACHE.get_or_init(|| Mutex::new(BTreeMap::new()))
 }
 
+pub fn global_provider_env_map(provider_id: &str) -> BTreeMap<String, String> {
+    let guard = global_env_cache()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    guard.get(provider_id).cloned().unwrap_or_default()
+}
+
 pub fn apply_global_provider_env(provider_id: &str, cmd: &mut tokio::process::Command) {
-    let env_map = {
-        let guard = global_env_cache()
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        guard.get(provider_id).cloned()
-    };
-    if let Some(map) = env_map {
-        apply_provider_env(cmd, &map);
+    let env_map = global_provider_env_map(provider_id);
+    if !env_map.is_empty() {
+        apply_provider_env(cmd, &env_map);
     }
 }
 

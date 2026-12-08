@@ -1,0 +1,192 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Terminal } from '@xterm/xterm'
+import { FitAddon } from '@xterm/addon-fit'
+import { WebLinksAddon } from '@xterm/addon-web-links'
+import '@xterm/xterm/css/xterm.css'
+import UiIcon from '../../ui/UiIcon.vue'
+import { decodeBase64Bytes, type PtySessionInfo } from './ptyApi'
+import { usePtyTerminals } from './usePtyTerminals'
+
+const ZOOM_ICON = 'M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9'
+const CLOSE_ICON = 'M4 4l8 8M12 4l-8 8'
+const RESIZE_DEBOUNCE_MS = 45
+
+const props = defineProps<{
+  session: PtySessionInfo
+  focused: boolean
+  zoomed: boolean
+}>()
+
+const { t } = useI18n()
+const pty = usePtyTerminals()
+const hostRef = ref<HTMLElement | null>(null)
+
+let term: Terminal | null = null
+let fitAddon: FitAddon | null = null
+let resizeObserver: ResizeObserver | null = null
+let stopSub: (() => void) | null = null
+let resizeTimer: ReturnType<typeof setTimeout> | undefined
+
+const shortDir = computed(() => {
+  const raw = props.session.cwd.trim()
+  if (!raw) return ''
+  const parts = raw.split(/[\\/]/).filter(Boolean)
+  return parts.length > 2 ? `~/${parts.slice(-2).join('/')}` : raw
+})
+
+function fitAndNotify(): void {
+  if (!term || !fitAddon || !hostRef.value) return
+  if (hostRef.value.clientWidth < 40 || hostRef.value.clientHeight < 40) return
+  try {
+    fitAddon.fit()
+    void pty.resize(props.session.id, term.cols, term.rows)
+  } catch {
+    // Container ainda pode estar fora do layout visível.
+  }
+}
+
+function scheduleFit(): void {
+  clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(fitAndNotify, RESIZE_DEBOUNCE_MS)
+}
+
+function focusTerminal(): void {
+  pty.focusPane(props.session.id)
+  term?.focus()
+}
+
+onMounted(() => {
+  const host = hostRef.value
+  if (!host) return
+
+  term = new Terminal({
+    fontFamily: "'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace",
+    fontSize: 12.5,
+    lineHeight: 1.4,
+    cursorBlink: true,
+    scrollback: 5000,
+    theme: {
+      background: '#18181b',
+      foreground: '#ececf0',
+      cursor: '#ececf0',
+      selectionBackground: 'rgba(157, 180, 240, 0.28)',
+      black: '#18181b',
+      brightBlack: '#52525b',
+      red: '#ff7f70',
+      brightRed: '#ff9b8f',
+      green: '#5fd08e',
+      brightGreen: '#82dfaa',
+      yellow: '#ffa257',
+      brightYellow: '#ffbc82',
+      blue: '#9db4f0',
+      brightBlue: '#b8c9f5',
+      magenta: '#c4a7f5',
+      brightMagenta: '#d8c2fa',
+      cyan: '#7dd3c8',
+      brightCyan: '#9fe2da',
+      white: '#d4d4dc',
+      brightWhite: '#ffffff',
+    },
+  })
+
+  fitAddon = new FitAddon()
+  term.loadAddon(fitAddon)
+  term.loadAddon(new WebLinksAddon())
+  term.open(host)
+
+  if (props.session.replayBase64) {
+    term.write(decodeBase64Bytes(props.session.replayBase64))
+  }
+
+  term.onData((data) => {
+    void pty.write(props.session.id, data)
+  })
+
+  stopSub = pty.subscribeOutput(props.session.id, (chunk) => {
+    term?.write(chunk)
+  })
+
+  resizeObserver = new ResizeObserver(scheduleFit)
+  resizeObserver.observe(host)
+
+  scheduleFit()
+  if (props.focused) {
+    term.focus()
+  }
+})
+
+watch(
+  () => [props.focused, props.zoomed, pty.workspaceOpen, pty.dockMode, pty.layoutMode, pty.totalCount],
+  () => {
+    if (pty.workspaceOpen) {
+      scheduleFit()
+      if (props.focused) term?.focus()
+    }
+  },
+)
+
+onUnmounted(() => {
+  clearTimeout(resizeTimer)
+  stopSub?.()
+  resizeObserver?.disconnect()
+  term?.dispose()
+  term = null
+  fitAddon = null
+})
+</script>
+
+<template>
+  <section
+    class="flex min-h-0 min-w-0 flex-col bg-term-bg text-term-ink"
+    :class="zoomed ? 'col-span-full row-span-full' : undefined"
+    data-testid="pty-terminal-pane"
+    @mousedown="focusTerminal"
+  >
+    <header
+      class="flex h-7.5 shrink-0 select-none items-center justify-between gap-2 border-b border-term-line bg-[#131316] px-2.5 font-mono text-tiny text-term-muted"
+      :class="focused ? 'shadow-[inset_0_2px_0_var(--color-ink-pen)]' : undefined"
+    >
+      <div class="flex min-w-0 items-center gap-2">
+        <span
+          class="size-1.5 shrink-0 rounded-full"
+          :class="session.alive ? 'bg-term-ok' : 'bg-term-muted/45'"
+          :title="session.alive ? t('terminal.pane.running') : t('terminal.pane.exited')"
+        />
+        <span class="truncate font-medium text-term-ink" :title="session.command">
+          {{ session.command }}
+        </span>
+        <span v-if="shortDir" class="truncate text-term-muted/70" :title="session.cwd">
+          {{ shortDir }}
+        </span>
+        <span v-if="!session.alive" class="shrink-0 text-term-warn">
+          {{ t('terminal.pane.exitCode', { code: session.exitCode ?? 0 }) }}
+        </span>
+      </div>
+
+      <div class="flex shrink-0 items-center gap-0.5">
+        <button
+          type="button"
+          class="grid size-5.5 cursor-pointer place-items-center rounded-sm text-term-muted transition-colors hover:bg-white/10 hover:text-term-ink"
+          :aria-label="zoomed ? t('terminal.pane.restore') : t('terminal.pane.maximize')"
+          :title="zoomed ? t('terminal.pane.restore') : t('terminal.pane.maximize')"
+          @click.stop="pty.toggleZoom(session.id)"
+        >
+          <UiIcon :path="ZOOM_ICON" :size="13" />
+        </button>
+        <button
+          type="button"
+          class="grid size-5.5 cursor-pointer place-items-center rounded-sm text-term-muted transition-colors hover:bg-white/10 hover:text-term-danger"
+          :aria-label="t('terminal.pane.close')"
+          :title="t('terminal.pane.close')"
+          @click.stop="pty.kill(session.id)"
+        >
+          <UiIcon :path="CLOSE_ICON" :size="13" />
+        </button>
+      </div>
+    </header>
+
+    <div ref="hostRef" class="min-h-0 flex-1 overflow-hidden p-1.5" />
+  </section>
+</template>

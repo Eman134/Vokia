@@ -15,6 +15,7 @@ pub(crate) mod learning;
 pub(crate) mod orchestration;
 pub(crate) mod projects;
 pub(crate) mod providers;
+pub(crate) mod pty;
 pub(crate) mod roles;
 pub(crate) mod routing;
 pub(crate) mod search;

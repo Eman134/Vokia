@@ -9,6 +9,7 @@ export type RailPage =
   | 'mapa'
   | 'backlog'
   | 'conversas'
+  | 'live-canvas'
   | 'canvas'
   | 'diff'
   | 'memoria'
@@ -43,6 +44,9 @@ export const PAGE_LABELS: Record<AppPage, string> = {
   },
   get conversas() {
     return i18n.global.t('nav.conversas')
+  },
+  get 'live-canvas'() {
+    return i18n.global.t('nav.liveCanvas')
   },
   get canvas() {
     return i18n.global.t('nav.canvas')
@@ -119,6 +123,13 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
       return PAGE_LABELS.conversas
     },
     path: 'M1.5 3h8.5v6H5l-3.5 2.5zM12 6h2.5v6.5L12 11H7.5V9',
+  },
+  {
+    page: 'live-canvas',
+    get label() {
+      return PAGE_LABELS['live-canvas']
+    },
+    path: 'M2 2.5h5v4H2zM9 2.5h5v4H9zM2 9.5h5v4H2zM9 9.5h5v4H9z',
   },
   {
     page: 'canvas',

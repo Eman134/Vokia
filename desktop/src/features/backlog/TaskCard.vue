@@ -3,9 +3,11 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiBadge from '../../ui/UiBadge.vue'
+import UiIcon from '../../ui/UiIcon.vue'
 import UiSketchBox from '../../ui/UiSketchBox.vue'
 import UiMarker from '../../ui/UiMarker.vue'
 import AgentPortrait from '../team/AgentPortrait.vue'
+import { useTerminalCanvas } from '../terminal-canvas/useTerminalCanvas'
 import { useRoster } from '../team/useRoster'
 import { formatItemUsage } from '../team/itemUsage'
 import { useItemUsage } from '../team/useItemUsage'
@@ -88,8 +90,10 @@ const ID_CLASSES = 'shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono tex
 const TAG_CLASSES = 'max-w-[110px] truncate rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny text-muted'
 const { t } = useI18n()
 const CHECK_PATH = 'M3.5 8.5 6.5 11.5 12.5 5'
+const LIVE_CANVAS_ICON = 'M2 2.5h5v4H2zM9 2.5h5v4H9zM2 9.5h5v4H2zM9 9.5h5v4H9z'
 
 const roster = useRoster()
+const terminalCanvas = useTerminalCanvas()
 const itemUsage = useItemUsage(() => props.item.id)
 const usageText = computed(() => formatItemUsage(itemUsage.value))
 const displayId = computed(() => props.item.publicId ?? props.item.id)
@@ -291,8 +295,19 @@ function onCardClick(event: MouseEvent): void {
       </div>
     </div>
 
-    <div v-if="!isCompact && action" class="mt-auto flex items-center gap-1.5 pt-0.5 lg:gap-2">
-      <BacklogPlanActions :action="action" class="hidden lg:flex" @action="emit('action', $event)" />
+    <div v-if="!isCompact && (action || !floating)" class="mt-auto flex items-center gap-1.5 pt-0.5 lg:gap-2">
+      <BacklogPlanActions v-if="action" :action="action" class="hidden lg:flex" @action="emit('action', $event)" />
+      <button
+        v-if="!floating"
+        type="button"
+        :class="`ml-auto inline-flex h-6.5 cursor-pointer items-center gap-1 rounded-sm border border-line bg-paper px-2 text-tiny font-medium text-muted transition-colors hover:border-ink-pen hover:bg-accent-soft hover:text-ink-pen ${INK_FOCUS_CLASSES}`"
+        :title="t('backlog.card.viewInCanvas')"
+        data-testid="card-view-in-canvas"
+        @click.stop="terminalCanvas.openTaskInCanvas(item.id)"
+      >
+        <UiIcon :path="LIVE_CANVAS_ICON" :size="12" />
+        <span>{{ t('backlog.card.viewInCanvas') }}</span>
+      </button>
     </div>
 
     <div v-if="progress" class="flex flex-col gap-1" data-testid="card-progress">

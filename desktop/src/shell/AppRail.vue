@@ -25,6 +25,7 @@ import { projectColorOf } from '../features/projects/projectColors'
 import type { Project } from '../features/projects/projectsApi'
 import { useProjects } from '../features/projects/useProjects'
 import { useGlobalSearch } from '../features/search/useGlobalSearch'
+import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
 import { useFeed } from '../features/team/useFeed'
 
 const NEW_PROJECT_PAGE: AppPage = 'novo-projeto'
@@ -50,6 +51,8 @@ const PIN_GLYPH_PATH = 'M5.5 2.5h5M6 2.5v4L4.5 9h7L10 6.5v-4M8 9v5'
 const SETTINGS_ICON =
   'M8 5.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 1 0 0-4.4z M8 3.2 L8.67 3.25 L9.6 1.6 L10.89 2.07 L10.54 3.93 L11.39 4.61 L11.83 5.11 L13.66 4.6 L14.24 5.85 L12.68 6.92 L12.8 8 L12.75 8.67 L14.4 9.6 L13.93 10.89 L12.07 10.54 L11.39 11.39 L10.89 11.83 L11.4 13.66 L10.15 14.24 L9.08 12.68 L8 12.8 L7.33 12.75 L6.4 14.4 L5.11 13.93 L5.46 12.07 L4.61 11.39 L4.17 10.89 L2.34 11.4 L1.76 10.15 L3.32 9.08 L3.2 8 L3.25 7.33 L1.6 6.4 L2.07 5.11 L3.93 5.46 L4.61 4.61 L5.11 4.17 L4.6 2.34 L5.85 1.76 L6.92 3.32 Z'
 const PANEL_ICON = 'M2 2.5h12v11H2zM6 2.5v11'
+const TERMINAL_ICON = 'M2.5 4.5L6 8l-3.5 3.5M7.5 11.5h6'
+const TERMINAL_SHORTCUT = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘`' : 'Ctrl+`'
 const PANEL_COLLAPSE_ARROW = 'M11 6L9 8l2 2'
 const PANEL_EXPAND_ARROW = 'M9 6l2 2-2 2'
 const LABEL = 'overflow-hidden text-ellipsis text-label'
@@ -70,6 +73,7 @@ const rail = useRail()
 const { expanded } = storeToRefs(rail)
 const projectsStore = useProjects()
 const globalSearch = useGlobalSearch()
+const ptyTerminals = usePtyTerminals()
 const feed = useFeed()
 const openProject = ref<string | null>(projectsStore.selected?.name ?? null)
 watch(
@@ -297,7 +301,39 @@ function toggleProject(project: Project) {
     </div>
     </div>
 
-    <div class="mt-auto flex shrink-0 flex-col items-start gap-1">
+    <div class="mt-auto flex shrink-0 flex-col items-start gap-1" :class="expanded && 'w-full'">
+      <button
+        type="button"
+        data-terminal-launcher
+        data-testid="rail-terminals-button"
+        :class="[
+          itemSize,
+          expanded && 'w-full',
+          ptyTerminals.workspaceOpen ? ITEM_ON : ITEM_OFF,
+        ]"
+        :aria-pressed="ptyTerminals.workspaceOpen"
+        :aria-label="`${t('nav.terminals')} (${TERMINAL_SHORTCUT})`"
+        :title="`${t('nav.terminals')} (${TERMINAL_SHORTCUT})`"
+        @click="ptyTerminals.toggleWorkspace()"
+      >
+        <span :class="ICON_BOX">
+          <UiIcon class="flex-none" :path="TERMINAL_ICON" :size="ICON_SIZE" />
+        </span>
+        <span v-if="expanded" :class="LABEL">{{ t('nav.terminals') }}</span>
+        <span
+          v-if="expanded && ptyTerminals.totalCount > 0"
+          class="ml-auto rounded-sm bg-mark-green px-1.5 py-0.5 font-mono text-tiny font-semibold text-mark-ink"
+        >
+          {{ ptyTerminals.totalCount }}
+        </span>
+        <kbd v-else-if="expanded" :class="SEARCH_KBD">{{ TERMINAL_SHORTCUT }}</kbd>
+        <span
+          v-if="!expanded && ptyTerminals.totalCount > 0"
+          class="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-mark-green px-1 font-mono text-[10px] font-semibold text-mark-ink"
+        >
+          {{ ptyTerminals.totalCount }}
+        </span>
+      </button>
       <button
         type="button"
         :class="[itemSize, isActive('config') ? ITEM_ON : ITEM_OFF]"

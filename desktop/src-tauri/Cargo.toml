@@ -40,6 +40,8 @@ htmd = "0.7"
 dom_smoothie = "0.20"
 url = "2"
 encoding_rs = "0.8"
+portable-pty = "0.9"
+base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [

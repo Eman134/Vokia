@@ -15,6 +15,9 @@ import PlanDialog from './features/backlog/PlanDialog.vue'
 import ProviderSetupDialog from './features/providers/ProviderSetupDialog.vue'
 import GlobalSearchDialog from './features/search/GlobalSearchDialog.vue'
 import { useGlobalSearch } from './features/search/useGlobalSearch'
+import RealTerminalWorkspace from './features/terminal/RealTerminalWorkspace.vue'
+import TerminalModelPalette from './features/terminal/TerminalModelPalette.vue'
+import { usePtyTerminals } from './features/terminal/usePtyTerminals'
 import { useBacklog } from './features/backlog/useBacklog'
 import UpdatePrompt from './features/updater/UpdatePrompt.vue'
 import { useUpdater } from './features/updater/useUpdater'
@@ -37,6 +40,7 @@ const navigation = useNavigation()
 const rail = useRail()
 const backlog = useBacklog()
 const globalSearch = useGlobalSearch()
+const ptyTerminals = usePtyTerminals()
 const updater = useUpdater()
 const usage = useUsage()
 const limitNotices = useLimitNotices()
@@ -52,12 +56,18 @@ const railWidth = computed(() => {
 
 function onGlobalKeydown(event: KeyboardEvent): void {
   if (event.altKey || !(event.ctrlKey || event.metaKey)) return
-  if (event.key.toLowerCase() !== 'k') return
   if (!connection.ready || connection.startupError || navigation.page === 'onboarding') {
     return
   }
-  event.preventDefault()
-  globalSearch.toggle()
+  if (event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    globalSearch.toggle()
+    return
+  }
+  if (event.key === '`') {
+    event.preventDefault()
+    ptyTerminals.toggleWorkspace()
+  }
 }
 
 onMounted(connection.start)
@@ -68,8 +78,10 @@ onMounted(limitNotices.start)
 onMounted(moments.start)
 onMounted(guidedTour.start)
 onMounted(interruptedRuns.start)
+onMounted(() => void ptyTerminals.start())
 onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
 onUnmounted(connection.stop)
+onUnmounted(ptyTerminals.stop)
 onUnmounted(usage.stop)
 onUnmounted(limitNotices.stop)
 onUnmounted(moments.stop)
@@ -102,6 +114,8 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   <PlanDialog />
   <ProviderSetupDialog />
   <GlobalSearchDialog />
+  <TerminalModelPalette />
+  <RealTerminalWorkspace />
   <ProviderProblemsCard />
   <UpdatePrompt />
   <CelebrationOverlay />
