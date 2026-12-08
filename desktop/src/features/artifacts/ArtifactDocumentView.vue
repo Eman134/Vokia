@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { convertFileSrc } from '@tauri-apps/api/core'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
@@ -13,6 +12,7 @@ import { useProjects } from '../projects/useProjects'
 import { agentName } from '../team/agents'
 import MarkdownText from '../team/MarkdownText.vue'
 import { openArtifactFile, revealArtifactFile, type ArtifactDocument } from './artifactApi'
+import { fileNameOf, fileUrlOf, mediaKindOf } from './preview/artifactMedia'
 import { WRAP_CLASSES } from './artifactCardClasses'
 import { useArtifacts } from './useArtifacts'
 
@@ -35,27 +35,9 @@ const projects = useProjects()
 const renderKey = ref(0)
 const fileActionError = ref<string | null>(null)
 
-const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'm4v', 'mkv', 'avi', 'ogv'])
-const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif'])
-const AUDIO_EXTS = new Set(['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac'])
-
-const fileExt = computed(() => {
-  const raw = props.document.filePath ?? ''
-  const dot = raw.lastIndexOf('.')
-  return dot >= 0 ? raw.slice(dot + 1).toLowerCase() : ''
-})
-const fileKind = computed<'video' | 'image' | 'audio' | 'other' | null>(() => {
-  if (!props.document.filePath) return null
-  if (VIDEO_EXTS.has(fileExt.value)) return 'video'
-  if (IMAGE_EXTS.has(fileExt.value)) return 'image'
-  if (AUDIO_EXTS.has(fileExt.value)) return 'audio'
-  return 'other'
-})
-const fileUrl = computed(() => (props.document.filePath ? convertFileSrc(props.document.filePath) : ''))
-const fileName = computed(() => {
-  const raw = props.document.filePath ?? ''
-  return raw.split(/[\\/]/).filter(Boolean).pop() ?? raw
-})
+const fileKind = computed(() => mediaKindOf(props.document.filePath))
+const fileUrl = computed(() => fileUrlOf(props.document.filePath))
+const fileName = computed(() => fileNameOf(props.document.filePath))
 
 async function openFile(): Promise<void> {
   const projectId = projects.selected?.id
@@ -142,6 +124,12 @@ async function remove(): Promise<void> {
       <video v-if="fileKind === 'video'" :src="fileUrl" controls preload="metadata" class="max-h-96 w-full rounded-sm bg-ink/5" />
       <img v-else-if="fileKind === 'image'" :src="fileUrl" :alt="document.title" class="max-h-96 max-w-full rounded-sm object-contain" />
       <audio v-else-if="fileKind === 'audio'" :src="fileUrl" controls class="w-full" />
+      <iframe
+        v-else-if="fileKind === 'pdf'"
+        :src="fileUrl"
+        :title="document.title"
+        class="h-[32rem] w-full rounded-sm border border-line bg-surface"
+      />
       <p v-else class="text-small text-muted">{{ t('artifacts.document.fileMissingPreview') }}</p>
     </section>
 
