@@ -1171,7 +1171,6 @@
       "queued": "In triage queue…",
       "generating": "Writing plan…",
       "criteriaCount": "{total} criterion · {done} done | {total} criteria · {done} done",
-      "effortTitle": "Effort Fib {level} · {label} ({human} human)",
       "sprintTitle": "Sprint: {name}",
       "selectAria": "Select {title}",
       "readError": "Error reading this item: {reason}",

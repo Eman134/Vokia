@@ -32,7 +32,6 @@ import {
 } from './backlogTypes'
 import { cardActionFor } from './cardAction'
 import { effectiveClosedAt, formatFullClosedAt, formatRelativeClosedAt } from './doneGrouping'
-import { effortMetaFor } from './effort'
 import BacklogPlanActions from './BacklogPlanActions.vue'
 import { extractAttachments } from '../attachments/attachmentBlock'
 
@@ -97,7 +96,6 @@ const terminalCanvas = useTerminalCanvas()
 const itemUsage = useItemUsage(() => props.item.id)
 const usageText = computed(() => formatItemUsage(itemUsage.value))
 const displayId = computed(() => props.item.publicId ?? props.item.id)
-const effortMeta = computed(() => effortMetaFor(props.item.effort))
 const visibleTags = computed(() => props.item.tags.slice(0, MAX_VISIBLE_TAGS))
 const extraTagsCount = computed(() => Math.max(0, props.item.tags.length - MAX_VISIBLE_TAGS))
 const descriptionContent = computed(() => extractAttachments(props.item.description ?? ''))
@@ -221,15 +219,6 @@ function onCardClick(event: MouseEvent): void {
       <span class="sr-only">{{ chip.label }}:</span>
       <span :class="ID_CLASSES" data-testid="card-id">{{ displayId }}</span>
       <UiMarker v-if="isFeature" tone="blue" class="text-tiny font-semibold">feature</UiMarker>
-      <span
-        v-if="!isCompact && effortMeta"
-        class="shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-tiny font-semibold"
-        :class="effortMeta.badgeClass"
-        :title="t('backlog.card.effortTitle', { level: effortMeta.level, label: effortMeta.label, human: effortMeta.humanLabel })"
-        data-testid="card-effort-badge"
-      >
-        Fib {{ effortMeta.level }}
-      </span>
       <span
         v-if="!isCompact && sprintName"
         class="max-w-[120px] truncate rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny text-muted"

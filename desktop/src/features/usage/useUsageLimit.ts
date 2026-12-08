@@ -9,15 +9,14 @@ import type {
   VokiaProviderDisabled,
   VokiaUsageLimit,
 } from '../team/events'
-import { availableProviders, resumeInterruptedRun, type AgentProfile, type CliPreset } from '../team/teamApi'
+import { availableProviders, resumeInterruptedRun, type AgentProfile } from '../team/teamApi'
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
 import { useActiveLlm } from '../providers/useActiveLlm'
 import { useProviders } from '../providers/useProviders'
+import { pickMigrationTarget, type MigrationTarget } from './migrationTarget'
 import { useUsage } from './useUsage'
 import { MS_PER_SECOND, resetCountdownLabel } from './usagePlans'
-
-const MIGRATION_PRIORITY = ['codex', 'antigravity', 'opencode', 'claude']
 
 export const useUsageLimit = defineStore('usageLimit', () => {
   const usage = useUsage()
@@ -38,69 +37,47 @@ export const useUsageLimit = defineStore('usageLimit', () => {
     }
   }
 
-  function pickAlternativeProvider(
-    currentCli: string,
-    installed: readonly string[],
-    profileFallback: readonly { cli: string }[] = [],
-  ): CliPreset | undefined {
+  async function migrationTargetFor(profile: AgentProfile): Promise<MigrationTarget | undefined> {
     const activeLlm = useActiveLlm()
-    const profileChain = profileFallback
-      .map((item) => item.cli)
-      .filter((id) => id !== currentCli && installed.includes(id))
-    const globalChain = activeLlm.fallback.enabled
-      ? activeLlm.fallback.chain
-          .map((item) => item.cli)
-          .filter((id) => id !== currentCli && installed.includes(id))
-      : []
-    const ordered = [
-      ...profileChain,
-      ...globalChain,
-      ...MIGRATION_PRIORITY.filter((id) => id !== currentCli && installed.includes(id)),
-      ...installed.filter((id) => id !== currentCli && !MIGRATION_PRIORITY.includes(id)),
-    ]
-    for (const id of ordered) {
-      const preset = roster.presets.find((item) => item.id === id)
-      if (preset !== undefined) {
-        return preset
-      }
-    }
-    return undefined
-  }
-
-  function resolveTargetModel(profile: AgentProfile, target: CliPreset): string {
-    return (profile.modelTier ? target.tiers[profile.modelTier] : '') || target.defaultModel
+    const installed = await availableProviders().catch(() => [] as string[])
+    return pickMigrationTarget({
+      currentCli: profile.cli,
+      installed,
+      presets: roster.presets,
+      profileFallback: profile.fallback,
+      globalChain: activeLlm.fallback.enabled ? activeLlm.fallback.chain : [],
+      agentTier: profile.modelTier ?? null,
+    })
   }
 
   async function migrateToProvider(
     profile: AgentProfile,
-    target: CliPreset,
+    target: MigrationTarget,
     resetsAt = 0,
   ): Promise<void> {
-    const resolvedModel = resolveTargetModel(profile, target)
     const expiresInMs =
       resetsAt > 0 ? Math.max(60_000, resetsAt * MS_PER_SECOND - Date.now()) : null
     await useActiveLlm().applyOverride({
       agent: profile.id,
-      cli: target.id,
-      modelTier: profile.modelTier ?? null,
-      model: resolvedModel,
+      cli: target.preset.id,
+      modelTier: target.modelTier,
+      model: target.model,
       reason: 'usage-limit',
       expiresInMs,
     })
   }
 
-  async function alternativeProviderFor(agent: string): Promise<CliPreset | undefined> {
+  async function alternativeProviderFor(agent: string): Promise<MigrationTarget | undefined> {
     const profile = roster.profileOf(agent)
     if (profile === undefined || profile.builtin) {
       return undefined
     }
-    const installed = await availableProviders().catch(() => [] as string[])
-    return pickAlternativeProvider(profile.cli, installed, profile.fallback)
+    return migrationTargetFor(profile)
   }
 
   async function migrateAndContinue(
     profile: AgentProfile,
-    target: CliPreset,
+    target: MigrationTarget,
     runId: number | null,
     resetsAt: number,
   ): Promise<string | void> {
@@ -109,7 +86,7 @@ export const useUsageLimit = defineStore('usageLimit', () => {
       if (runId !== null) {
         await resume(runId)
       }
-      return t('usage.limit.continuingWith', { label: target.label })
+      return t('usage.limit.continuingWith', { label: target.preset.label })
     } catch (error) {
       feed.feed.push({ type: 'error', message: String(error) })
     }
@@ -133,8 +110,7 @@ export const useUsageLimit = defineStore('usageLimit', () => {
       }
       return
     }
-    const installed = await availableProviders().catch(() => [] as string[])
-    const target = pickAlternativeProvider(profile.cli, installed, profile.fallback)
+    const target = await migrationTargetFor(profile)
     if (target === undefined) {
       if (when !== null) {
         enqueueOrReplace({
@@ -149,19 +125,18 @@ export const useUsageLimit = defineStore('usageLimit', () => {
       }
       return
     }
-    const model = resolveTargetModel(profile, target)
     const text =
       when !== null
         ? t('usage.limit.migratePromptWithWhen', {
             when,
             agent: profile.name,
-            provider: target.label,
-            model,
+            provider: target.preset.label,
+            model: target.model,
           })
         : t('usage.limit.migratePrompt', {
             agent: profile.name,
-            provider: target.label,
-            model,
+            provider: target.preset.label,
+            model: target.model,
           })
     enqueueOrReplace({
       id: balloonId,
@@ -173,7 +148,7 @@ export const useUsageLimit = defineStore('usageLimit', () => {
       actions: [
         {
           id: 'migrate',
-          label: t('usage.limit.continuingWith', { label: target.label }),
+          label: t('usage.limit.continuingWith', { label: target.preset.label }),
           primary: true,
           run: () => migrateAndContinue(profile, target, event.runId, event.resetsAt),
         },

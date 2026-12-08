@@ -8,7 +8,7 @@ import { resetCountdownLabel } from '../usage/usagePlans'
 import { useUsageLimit } from '../usage/useUsageLimit'
 import { agentName } from './agents'
 import type { FeedUsageLimitFailed, VokiaMessage } from './events'
-import type { CliPreset } from './teamApi'
+import type { MigrationTarget } from '../usage/migrationTarget'
 import { useFeed } from './useFeed'
 import { useRequests } from './useRequests'
 import { useRoster } from './useRoster'
@@ -24,7 +24,7 @@ const roster = useRoster()
 const usage = useUsage()
 const usageLimit = useUsageLimit()
 
-const alternativeTarget = ref<CliPreset | undefined>(undefined)
+const alternativeTarget = ref<MigrationTarget | undefined>(undefined)
 const busy = ref(false)
 const handled = ref(false)
 const actionError = ref<string | null>(null)
@@ -37,7 +37,7 @@ const resetHint = computed(() => {
 })
 
 const migrateLabel = computed(() =>
-  alternativeTarget.value ? t('team.usageLimit.continueWith', { label: alternativeTarget.value.label }) : '',
+  alternativeTarget.value ? t('team.usageLimit.continueWith', { label: alternativeTarget.value.preset.label }) : '',
 )
 
 onMounted(async () => {

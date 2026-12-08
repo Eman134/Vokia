@@ -1171,7 +1171,6 @@
       "queued": "Na fila de triagem…",
       "generating": "Escrevendo o plano…",
       "criteriaCount": "{total} critério · {done} feito | {total} critérios · {done} feitos",
-      "effortTitle": "Esforço Fib {level} · {label} ({human} humano)",
       "sprintTitle": "Sprint: {name}",
       "selectAria": "Selecionar {title}",
       "readError": "Erro ao ler este item: {reason}",
