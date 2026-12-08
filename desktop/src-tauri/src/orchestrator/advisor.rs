@@ -1,11 +1,12 @@
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
-use crate::db::{artifact_id, DbState};
+use crate::claude::TurnUsage;
+use crate::db::{artifact_id, DbState, NewUsageRecord};
 use crate::events::{DecisionKind, Speaker};
 use crate::i18n::{locale_from_app, tr, Locale};
 use crate::mcp::SlotDecision;
@@ -202,7 +203,7 @@ async fn advise_plan(app: &AppHandle, project_id: i64, item_id: &str) -> Result<
         return Ok(());
     }
     let prompt = plan_prompt(&card.title, card.description.as_deref().unwrap_or_default(), card.effort, &lots);
-    let reply = consult(app, settings.light_tier, &prompt).await?;
+    let reply = consult(app, project_id, Some(item_id), "triage", settings.light_tier, &prompt).await?;
     let valid: Vec<u32> = lots.iter().map(|lot| lot.n).collect();
     let advice = parse_advice(&reply, &valid).ok_or_else(|| "a resposta não veio no formato esperado".to_string())?;
     let picks = picks_for(&advice, &lots);
@@ -222,7 +223,14 @@ async fn advise_plan(app: &AppHandle, project_id: i64, item_id: &str) -> Result<
 }
 
 // Um turno do Advisor no nível pedido, pela mesma cadeia de fallback dos demais agentes.
-async fn consult(app: &AppHandle, tier: ModelTier, prompt: &str) -> Result<String, String> {
+async fn consult(
+    app: &AppHandle,
+    project_id: i64,
+    item_id: Option<&str>,
+    origin: &str,
+    tier: ModelTier,
+    prompt: &str,
+) -> Result<String, String> {
     let state = app.state::<AppState>();
     let team = app.state::<crate::agents::AgentRegistry>().team().map_err(|error| error.to_string())?;
     let mut profile = team
@@ -233,10 +241,55 @@ async fn consult(app: &AppHandle, tier: ModelTier, prompt: &str) -> Result<Strin
     let role = profile.extra_instructions.clone();
     let cli = state.cli().unwrap_or_else(|_| PathBuf::from("claude"));
     let advisor = Agent::advisor();
+    let started_at = Instant::now();
     let turn = ask_with_fallback(app, &state, &cli, &advisor, &profile, prompt, &role);
     match tokio::time::timeout(TURN_TIMEOUT, turn).await {
-        Ok(reply) => reply.map(|reply| reply.text).map_err(|error| error.to_string()),
+        Ok(Ok(reply)) => {
+            let duration_ms = started_at.elapsed().as_millis() as u64;
+            record_advisor_usage(app, project_id, item_id, origin, &profile, reply.usage.as_ref(), duration_ms);
+            Ok(reply.text)
+        }
+        Ok(Err(error)) => Err(error.to_string()),
         Err(_) => Err("o Advisor demorou demais para responder".to_string()),
+    }
+}
+
+fn record_advisor_usage(
+    app: &AppHandle,
+    project_id: i64,
+    item_id: Option<&str>,
+    origin: &str,
+    profile: &crate::agents::AgentProfile,
+    reply_usage: Option<&TurnUsage>,
+    duration_ms: u64,
+) {
+    let occurred_at = match now_millis() {
+        Ok(ms) => ms as i64,
+        Err(_) => return,
+    };
+    let fallback_usage;
+    let usage = match reply_usage {
+        Some(u) => u,
+        None => {
+            fallback_usage = TurnUsage {
+                provider: (!profile.cli.trim().is_empty()).then(|| profile.cli.clone()),
+                model: (!profile.model.trim().is_empty()).then(|| profile.model.clone()),
+                ..TurnUsage::default()
+            };
+            &fallback_usage
+        }
+    };
+    let record = NewUsageRecord::from_turn_usage(
+        occurred_at,
+        Some(project_id),
+        item_id.map(str::to_string),
+        Agent::advisor().as_str(),
+        origin,
+        usage,
+        duration_ms,
+    );
+    if let Some(db) = app.state::<DbState>().db() {
+        let _ = db.record_usage(&record);
     }
 }
 
@@ -308,7 +361,8 @@ pub(crate) async fn consult_for_agent(
         prompt.push_str(&format!("Foco da consulta: {question}\n"));
     }
     prompt.push_str(CONSULT_INSTRUCTIONS);
-    let reply = consult(app, settings.consult_tier, &prompt).await?;
+    let origin = if item_id.is_some() { "card" } else { "quick" };
+    let reply = consult(app, project_id, item_id, origin, settings.consult_tier, &prompt).await?;
     if let Some(item_id) = item_id {
         let db_state = app.state::<DbState>();
         if let Ok(db) = db_state.require() {
@@ -329,7 +383,7 @@ pub(crate) async fn review_delivery(app: &AppHandle, project_id: i64, item_id: &
         "{}\nRevise se a entrega cumpre os critérios e o plano. Responda só com `#veredito seguir|ajustar|escalar <motivo em uma frase>`; use seguir quando estiver pronto.",
         card_context(app, project_id, item_id).ok()?
     );
-    let outcome = consult(app, settings.consult_tier, &prompt).await;
+    let outcome = consult(app, project_id, Some(item_id), "review", settings.consult_tier, &prompt).await;
     let advice = match outcome.map(|text| parse_advice(&text, &[])) {
         Ok(Some(advice)) => advice,
         Ok(None) => return None,
@@ -361,7 +415,7 @@ pub(crate) fn qa_on_passage(app: &AppHandle, project_id: i64, item_id: &str, fro
         let prompt = format!(
             "{context}\nPassagem de {from} para {to}. Resuma em até 4 linhas o que foi feito e aponte o que {to} deve conferir antes de seguir. Sem marcadores."
         );
-        match consult(&app, settings.consult_tier, &prompt).await {
+        match consult(&app, project_id, Some(&item_id), "review", settings.consult_tier, &prompt).await {
             Ok(text) => note(&app, project_id, &format!("QA da passagem {from} → {to} em {item_id}: {}", text.trim())),
             Err(error) => note(&app, project_id, &format!("O Advisor não conseguiu fazer o QA de {item_id}: {error}")),
         }
@@ -381,7 +435,7 @@ pub(crate) fn reevaluate_after_return(app: &AppHandle, project_id: i64, item_id:
             "{context}\nO card voltou a {agent} pelo motivo: {motive}.\nDecida se {agent} precisa de mais modelo para refazer. Responda só com marcadores:\n\
              #veredito seguir|ajustar|escalar <resumo>\n#etapa 1|<nível ou ->|<esforço ou ->|<motivo curto>\n(nível: basic, intermediate ou advanced; esforço: low, medium, high, xhigh ou max; sem mudança, use seguir.)"
         );
-        let advice = match consult(&app, settings.consult_tier, &prompt).await {
+        let advice = match consult(&app, project_id, Some(&item_id), "review", settings.consult_tier, &prompt).await {
             Ok(text) => parse_advice(&text, &[1]),
             Err(error) => {
                 note(&app, project_id, &format!("O Advisor não conseguiu reavaliar {item_id}: {error}"));
