@@ -37,6 +37,7 @@ const LIST_INTERRUPTED_RUNS_COMMAND = 'list_interrupted_runs'
 const RESUME_INTERRUPTED_RUN_COMMAND = 'resume_interrupted_run'
 const DISCARD_INTERRUPTED_RUN_COMMAND = 'discard_interrupted_run'
 const LIST_QUEUED_REQUESTS_COMMAND = 'list_queued_requests'
+const REQUEST_TARGET_COMMAND = 'request_target'
 const ENQUEUE_QUEUED_REQUEST_COMMAND = 'enqueue_queued_request'
 const UPDATE_QUEUED_REQUEST_COMMAND = 'update_queued_request'
 const MOVE_QUEUED_REQUEST_COMMAND = 'move_queued_request'
@@ -210,6 +211,16 @@ export function sendRequest(
     steer,
     userAuthored,
   })
+}
+
+// Instância que atenderia o pedido agora; busy quer dizer que ele entraria na fila dela.
+export interface RequestTarget {
+  agent: Agent
+  busy: boolean
+}
+
+export function requestTarget(projectId: number, to: Agent, itemId?: string): Promise<RequestTarget> {
+  return invoke<RequestTarget>(REQUEST_TARGET_COMMAND, { args: { projectId, to, itemId } })
 }
 
 export function answerPermission(

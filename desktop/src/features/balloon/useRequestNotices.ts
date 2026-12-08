@@ -9,11 +9,15 @@ import { useBalloons } from './useBalloons'
 
 const SENT_MEMORY_LIMIT = 20
 
-interface SentInfo {
+interface SentNotice {
   id: number
   to: Agent
   ahead: number | null
   dispatched: boolean
+}
+
+// O backend pode ainda enfileirar um pedido já despachado; aí o balão é corrigido.
+interface SentInfo extends SentNotice {
   externalBusy: boolean
 }
 
@@ -62,9 +66,10 @@ export const useRequestNotices = defineStore('requestNotices', () => {
     if (oldest !== undefined) sent.delete(oldest)
   }
 
-  function announceSent(info: SentInfo): void {
+  function announceSent(notice: SentNotice): void {
     // Conversas mostra o feed de todos os agentes: o pedido já aparece ali, o balão seria redundante.
     if (navigation.page === 'conversas') return
+    const info: SentInfo = { ...notice, externalBusy: false }
     remember(info)
     balloons.enqueue(buildSentBalloon(info, sentText(info)))
   }

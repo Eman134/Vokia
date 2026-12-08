@@ -403,9 +403,6 @@
     "emptyScreenTitle": "Nenhuma mensagem com {label} ainda.",
     "noProjectTitle": "Nenhum projeto ainda.",
     "noProjectText": "Crie um projeto para começar a conversar com o time.",
-    "tabsAria": "Abas da conversa",
-    "tabConversation": "Conversa",
-    "tabQueue": "Fila",
     "triageNone": "Nenhum card em triagem",
     "triageCount": "{count} card em triagem | {count} cards em triagem",
     "clearConversation": "Limpar conversa",
@@ -470,8 +467,13 @@
       "channelsAndAgents": "Canais e agentes"
     },
     "queue": {
-      "teamTitle": "Fila do time",
-      "agentTitle": "Fila de {name}"
+      "pendingLabel": "Mensagens pendentes",
+      "pendingTag": "Pendente",
+      "to": "Para {name}",
+      "sendNow": "Enviar agora",
+      "sendNowHint": "Entrega já a {name}: corrige o turno em andamento ou entra como o próximo pedido",
+      "edit": "Editar",
+      "remove": "Remover"
     },
     "permissions": {
       "alwaysTitle": "Permitir sempre este comando neste projeto",

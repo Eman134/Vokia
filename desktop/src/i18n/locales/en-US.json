@@ -403,9 +403,6 @@
     "emptyScreenTitle": "No messages with {label} yet.",
     "noProjectTitle": "No project yet.",
     "noProjectText": "Create a project to start talking with the team.",
-    "tabsAria": "Conversation tabs",
-    "tabConversation": "Conversation",
-    "tabQueue": "Queue",
     "triageNone": "No cards in triage",
     "triageCount": "{count} card in triage | {count} cards in triage",
     "clearConversation": "Clear conversation",
@@ -470,8 +467,13 @@
       "channelsAndAgents": "Channels & agents"
     },
     "queue": {
-      "teamTitle": "Team queue",
-      "agentTitle": "{name}'s queue"
+      "pendingLabel": "Pending messages",
+      "pendingTag": "Pending",
+      "to": "To {name}",
+      "sendNow": "Send now",
+      "sendNowHint": "Deliver to {name} now: steers the running turn or goes in as the next request",
+      "edit": "Edit",
+      "remove": "Remove"
     },
     "permissions": {
       "alwaysTitle": "Always allow this command in this project",

@@ -2,13 +2,18 @@ import { computed } from 'vue'
 import { useFeed } from './useFeed'
 import { useRequests } from './useRequests'
 
-// Fila da conversa aberta: a do agente na tela dele, ou a do time nas demais telas.
+// Pendentes da conversa aberta: os do agente (ou da instância) na tela dele, os do card na thread, e os do projeto
+// nas demais telas.
 export function useQueueItems() {
   const feed = useFeed()
   const requests = useRequests()
   return computed(() => {
-    if (feed.screen.kind === 'agent') return requests.queuedFor(feed.screen.agent)
-    if (feed.screen.kind === 'copy') return requests.queuedFor(feed.screen.copyId)
-    return requests.queue
+    const screen = feed.screen
+    if (screen.kind === 'agent') return requests.queuedFor(screen.agent)
+    if (screen.kind === 'copy') {
+      return requests.projectQueue.filter((request) => request.to === screen.copyId || request.target === screen.copyId)
+    }
+    if (screen.kind === 'thread') return requests.projectQueue.filter((request) => request.itemId === screen.itemId)
+    return requests.projectQueue
   })
 }

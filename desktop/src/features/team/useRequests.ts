@@ -8,6 +8,7 @@ import {
   listQueuedRequests,
   moveQueuedRequest,
   removeQueuedRequest,
+  requestTarget,
   sendRequest,
   updateQueuedRequest,
   type RequestOutcome,
@@ -16,7 +17,6 @@ import { useAgentControl } from '../panel/useAgentControl'
 import { fetchDbProblem } from '../projects/projectsApi'
 import { useProjects } from '../projects/useProjects'
 import { useRoster } from './useRoster'
-import { projectAgentKey } from './projectAgentKey'
 import { askProjectNotice, noProjectNotice, resolveProject } from './projectResolution'
 import { useConnection } from './useConnection'
 import { useFeed } from './useFeed'
@@ -34,6 +34,8 @@ export interface QueuedRequest {
   attachments: string[]
   // Texto digitado pelo usuário: o backend o grava literal no card que o turno criar ou atualizar.
   userAuthored?: boolean
+  // Instância que vai atender (ex.: a réplica que já executa o card); some da tela quando o pedido sai da fila.
+  target?: Agent
   editing: boolean
   onQueued?: (id: number) => void
   onRejected?: () => void
@@ -41,6 +43,9 @@ export interface QueuedRequest {
 }
 
 export type QueueMove = 'up' | 'down'
+
+// Rede de segurança: o estado ocioso do agente pode chegar antes de o backend liberar a fila da instância.
+const BUSY_RECHECK_MS = 3000
 
 export interface QuotedMessage {
   author: string
@@ -62,6 +67,7 @@ export const useRequests = defineStore('requests', () => {
   const drainingLanes = new Set<string>()
   const inFlightByLane = new Map<string, QueuedRequest>()
   const laneKey = (projectId: number, to: Agent): string => `${projectId}:${to}`
+  const recheckTimers = new Map<string, ReturnType<typeof setTimeout>>()
   // Callbacks de pedidos com onSettled, por id, até o término (resposta do comando ou evento request-settled).
   const waiting = new Map<number, (result: RunResult) => void>()
 
@@ -154,6 +160,33 @@ export const useRequests = defineStore('requests', () => {
     return !request.editing && !control.isPaused(request.to, request.projectId)
   }
 
+  function scheduleRecheck(lane: string): void {
+    if (recheckTimers.has(lane)) return
+    recheckTimers.set(
+      lane,
+      setTimeout(() => {
+        recheckTimers.delete(lane)
+        void drainLane(lane)
+      }, BUSY_RECHECK_MS),
+    )
+  }
+
+  // Sem resposta do backend o pedido segue: o próprio send_request enfileira se a instância estiver ocupada.
+  async function targetIsBusy(request: QueuedRequest): Promise<boolean> {
+    try {
+      const target = await requestTarget(request.projectId, request.to, request.itemId)
+      request.target = target.agent
+      return target.busy
+    } catch (error) {
+      feed.feed.push({ type: 'error', message: String(error) })
+      return false
+    }
+  }
+
+  function laneHead(lane: string): QueuedRequest | undefined {
+    return queue.value.find((request) => laneKey(request.projectId, request.to) === lane && isDispatchable(request))
+  }
+
   async function drainLane(lane: string): Promise<void> {
     if (drainingLanes.has(lane) || !feed.pausesLoaded || !loaded.value) {
       return
@@ -161,14 +194,21 @@ export const useRequests = defineStore('requests', () => {
     drainingLanes.add(lane)
     try {
       for (;;) {
-        const index = queue.value.findIndex(
-          (request) => laneKey(request.projectId, request.to) === lane && isDispatchable(request),
-        )
-        const head = queue.value[index]
-        if (head === undefined) {
+        const candidate = laneHead(lane)
+        if (candidate === undefined) {
           break
         }
-        queue.value.splice(index, 1)
+        // Instância ocupada: o pedido fica visível como pendente, em vez de sumir na fila interna do backend.
+        if (await targetIsBusy(candidate)) {
+          scheduleRecheck(lane)
+          break
+        }
+        // A checagem é assíncrona: nesse meio-tempo o pedido pode ter sido editado, removido ou enviado agora.
+        const head = laneHead(lane)
+        if (head !== candidate) {
+          continue
+        }
+        queue.value.splice(queue.value.indexOf(head), 1)
         void removeQueuedRequest(head.id).catch((error) => {
           feed.feed.push({ type: 'error', message: t('team.requests.removeError', { error: String(error) }) })
         })
@@ -234,8 +274,9 @@ export const useRequests = defineStore('requests', () => {
   }
 
   watch(
-    [() => control.paused, () => feed.pausesLoaded, loaded],
+    [() => control.paused, () => feed.pausesLoaded, loaded, () => feed.activity],
     () => void drain(),
+    { deep: true },
   )
 
   function startEdit(id: number): boolean {
@@ -283,6 +324,21 @@ export const useRequests = defineStore('requests', () => {
         feed.feed.push({ type: 'error', message: t('team.requests.reorderError', { error: String(error) }) })
       })
     }
+    void drain()
+  }
+
+  // Fura a fila: corrige o turno ativo da instância quando o provedor aceita, senão entra como o próximo dela.
+  function sendNow(id: number): void {
+    const index = queue.value.findIndex((request) => request.id === id)
+    const request = queue.value[index]
+    if (request === undefined) {
+      return
+    }
+    queue.value.splice(index, 1)
+    void removeQueuedRequest(id).catch((error) => {
+      feed.feed.push({ type: 'error', message: t('team.requests.removeError', { error: String(error) }) })
+    })
+    void dispatch({ ...request, editing: false }, true)
     void drain()
   }
 
@@ -385,7 +441,6 @@ export const useRequests = defineStore('requests', () => {
         to: Agent
         ahead: number | null
         dispatched: boolean
-        externalBusy: boolean
       }) => void
     },
   ): Promise<boolean> {
@@ -432,7 +487,6 @@ export const useRequests = defineStore('requests', () => {
         to: recipient,
         ahead: 0,
         dispatched: true,
-        externalBusy: false,
       })
       void dispatch(directRequest, options?.force === 'now')
       return true
@@ -442,10 +496,10 @@ export const useRequests = defineStore('requests', () => {
     const waitingBefore = queue.value.filter(
       (request) => request.projectId === projectId && request.to === recipient && isDispatchable(request),
     ).length
-    const busyState = feed.activity[projectAgentKey(projectId, recipient)]
     const runningHere = inFlightByLane.has(laneKey(projectId, recipient))
-    const externalBusy = (busyState === 'sending' || busyState === 'thinking') && !runningHere
-    const ahead = paused ? null : (runningHere ? 1 : 0) + waitingBefore + (externalBusy ? 1 : 0)
+    const target = await requestTarget(projectId, recipient, itemId).catch(() => null)
+    const targetBusy = (target?.busy ?? false) && !runningHere
+    const ahead = paused ? null : (runningHere ? 1 : 0) + waitingBefore + (targetBusy ? 1 : 0)
     const record = await enqueueQueuedRequest({
       projectId,
       to: recipient,
@@ -465,6 +519,7 @@ export const useRequests = defineStore('requests', () => {
       itemId,
       attachments,
       userAuthored: options?.userAuthored,
+      target: target?.agent,
       editing: false,
       onQueued: options?.onQueued,
       onRejected: options?.onRejected,
@@ -475,8 +530,8 @@ export const useRequests = defineStore('requests', () => {
       id,
       to: recipient,
       ahead,
-      dispatched: !queue.value.some((request) => request.id === id),
-      externalBusy,
+      // A drenagem confere a instância de forma assíncrona: sem ninguém à frente, o pedido sai em seguida.
+      dispatched: ahead === 0,
     })
     return true
   }
@@ -502,6 +557,7 @@ export const useRequests = defineStore('requests', () => {
     saveEdit,
     cancelEdit,
     moveQueued,
+    sendNow,
     removeQueued,
     cancelForItem,
   }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { agentName } from './agents'
 import AgentPortrait from './AgentPortrait.vue'
 import { PORTRAIT_SIZES } from './portraitArt'
@@ -16,6 +17,7 @@ import UiButton from '../../ui/UiButton.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
+const { t } = useI18n()
 const requests = useRequests()
 
 function onKeydown(event: KeyboardEvent): void {
@@ -45,13 +47,21 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <ol :aria-label="QUEUE_POPOVER_TITLE" class="flex flex-col gap-1">
         <li v-for="(request, index) in requests.projectQueue" :key="request.id" class="rounded-md px-2 py-1.5">
           <span class="flex items-center gap-1.5 text-caption font-semibold text-ink">
-            <AgentPortrait :who="request.to" :size="PORTRAIT_SIZES.mention" />
-            {{ agentName(request.to) }}
+            <AgentPortrait :who="request.target ?? request.to" :size="PORTRAIT_SIZES.mention" />
+            {{ agentName(request.target ?? request.to) }}
           </span>
           <QueueItemEditor v-if="request.editing" :request="request" />
           <template v-else>
             <p class="wrap-break-word line-clamp-2 whitespace-pre-wrap text-label text-muted">{{ request.text }}</p>
             <div class="mt-1 flex flex-wrap gap-1">
+              <UiButton
+                variant="primary"
+                size="sm"
+                :title="t('team.queue.sendNowHint', { name: agentName(request.target ?? request.to) })"
+                @press="requests.sendNow(request.id)"
+              >
+                {{ t('team.queue.sendNow') }}
+              </UiButton>
               <UiButton
                 variant="quiet"
                 size="sm"

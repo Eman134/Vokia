@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { storeToRefs } from 'pinia'
 import { useNavigation, type PendingMessageTarget } from '../../shell/useNavigation'
 import type { Agent, TurnActivity, TurnPlan, TurnPlanStep } from './events'
 import { presenceOf } from './agentStateStyle'
 import type { TurnPlanCardStatus } from './useTurnPlans'
-import { useConversationTab } from './conversationTabs'
+import { useQueueItems } from './useQueueItems'
+import QueuedEntry from './QueuedEntry.vue'
 import { agentName } from './agents'
 import { ALL_SCREEN, ALL_SCREEN_LABEL, type FeedEntry } from './timeline'
 import { useFeed } from './useFeed'
@@ -38,8 +38,7 @@ import VokiaMascot from '../brand/VokiaMascot.vue'
 import { useProjects } from '../projects/useProjects'
 import { useGraphScan } from '../memory/useGraphScan'
 import UiButton from '../../ui/UiButton.vue'
-import UiHandLine from '../../ui/UiHandLine.vue'
-import { HAND_MARK_CLASSES, INK_FOCUS_CLASSES, handReveal } from '../../ui/handDrawn'
+import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
@@ -63,11 +62,6 @@ const PANEL_CLASSES =
 // Altura fixa: conversa de agente (retrato, nome e papel) e canal ocupam o mesmo cabeçalho.
 const HEADER_CLASSES = 'flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line px-3 md:h-14 md:gap-4 md:px-4.5'
 const BODY_CLASSES = `flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2.5 md:px-4 md:py-3 ${HIDDEN_SCROLLBAR_CLASSES}`
-const TABS_CLASSES = 'flex gap-5'
-const TAB_CLASSES = `group relative cursor-pointer whitespace-nowrap pb-1.5 text-label font-medium ${INK_FOCUS_CLASSES}`
-const TAB_ON = 'text-ink'
-const TAB_OFF = 'text-muted hover:text-ink'
-const TAB_MARK = `${HAND_MARK_CLASSES} -bottom-0.5 left-0 w-full`
 const CLEAR_BUTTON_CLASSES = `flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-ink ${INK_FOCUS_CLASSES}`
 const CLEAR_POPUP_CLASSES =
   'absolute right-0 top-full z-30 mt-1.5 flex w-64 flex-col gap-2.5 rounded-lg border border-line bg-surface p-3 shadow-paper'
@@ -93,10 +87,7 @@ const roster = useRoster()
 const channels = useChannels()
 const consoleStore = useConsole()
 const turnPlans = useTurnPlans()
-const props = defineProps<{ filaEmAba: boolean }>()
-const { tab: aba } = storeToRefs(useConversationTab())
-// Com a fila em aba (largura estreita), ela ocupa o corpo no lugar das mensagens.
-const filaAberta = computed(() => props.filaEmAba && aba.value === 'fila')
+const queueItems = useQueueItems()
 
 function channelName(target: number | typeof GENERAL_CHANNEL_NAME): string | null {
   if (target === GENERAL_CHANNEL_NAME) {
@@ -435,29 +426,6 @@ watch(
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-3">
-        <div role="tablist" :aria-label="t('team.tabsAria')" :class="TABS_CLASSES">
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="aba === 'conversa'"
-            :class="[TAB_CLASSES, aba === 'conversa' ? TAB_ON : TAB_OFF]"
-            @click="aba = 'conversa'"
-          >
-            {{ t('team.tabConversation') }}
-            <UiHandLine :class="[TAB_MARK, handReveal(aba === 'conversa')]" />
-          </button>
-          <button
-            v-if="filaEmAba"
-            type="button"
-            role="tab"
-            :aria-selected="aba === 'fila'"
-            :class="[TAB_CLASSES, aba === 'fila' ? TAB_ON : TAB_OFF]"
-            @click="aba = 'fila'"
-          >
-            {{ t('team.tabQueue') }}
-            <UiHandLine :class="[TAB_MARK, handReveal(aba === 'fila')]" />
-          </button>
-        </div>
         <div v-if="feed.timeline.length > 0" ref="clearWrap" class="relative flex items-center">
           <button
             type="button"
@@ -531,7 +499,7 @@ watch(
       </div>
     </div>
     <div
-      v-if="!filaAberta && activeAgentId && activeAgentChildren.length > 0 && activeAgentPresence"
+      v-if="activeAgentId && activeAgentChildren.length > 0 && activeAgentPresence"
       class="z-20 flex shrink-0 flex-col gap-1 border-b border-line bg-surface px-4 py-2"
       :aria-label="t('team.childrenTree.aria')"
       data-testid="agent-children-tree"
@@ -560,7 +528,7 @@ watch(
       </ul>
     </div>
     <div
-      v-if="!filaAberta && feed.screen.kind === 'thread' && activeThread && (activeThread.participants.length > 0 || activeThread.subthreads.length > 0)"
+      v-if="feed.screen.kind === 'thread' && activeThread && (activeThread.participants.length > 0 || activeThread.subthreads.length > 0)"
       class="z-20 flex shrink-0 flex-col gap-1.5 border-b border-line bg-surface px-4 py-2"
       :aria-label="t('team.threadPanelAria')"
       data-testid="thread-instances-bar"
@@ -628,11 +596,10 @@ watch(
       </div>
     </div>
     <LogsFilterBar
-      v-if="!filaAberta && feed.screen.kind === 'logs' && logs.items.length > 0"
+      v-if="feed.screen.kind === 'logs' && logs.items.length > 0"
       v-model="logsFilter"
     />
     <section ref="scroller" :class="BODY_CLASSES" @scroll="onScroll">
-    <template v-if="!filaAberta">
       <UiNotice v-if="clearFailure" class="mb-6" :text="clearFailure" @close="clearFailure = null" />
       <TriageChannelPanel v-if="feed.screen.kind === 'triage'" />
       <LogsChannelPanel v-else-if="feed.screen.kind === 'logs'" :filter="logsFilter" />
@@ -727,10 +694,17 @@ watch(
           </div>
         </div>
       </div>
-    </template>
-    <slot v-else name="fila" />
+      <ol
+        v-if="feed.screen.kind !== 'logs' && queueItems.length > 0"
+        :aria-label="t('team.queue.pendingLabel')"
+        class="mt-3 flex w-full min-w-0 flex-col gap-3"
+      >
+        <li v-for="request in queueItems" :key="request.id">
+          <QueuedEntry :request="request" />
+        </li>
+      </ol>
     </section>
-    <ConversationComposer v-if="!filaAberta && projectsStore.selected !== null">
+    <ConversationComposer v-if="projectsStore.selected !== null">
       <template #top>
         <TaskProgressTimeline
           v-if="taskProgressPlan"
