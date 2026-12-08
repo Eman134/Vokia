@@ -873,6 +873,38 @@ fn start_dispatch(
     Ok(())
 }
 
+// Aviso roda o agente e devolve a resposta a quem avisou. Vai sem card: o ramo de card exige abertura contada
+// pela cadeia do líder, e um aviso não deve encerrar nem validar o fluxo do card.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn dispatch_notice(
+    app: &AppHandle,
+    state: &AppState,
+    snapshot: Option<&OrchestrationSnapshot>,
+    project_id: i64,
+    from: &Agent,
+    to: &Agent,
+    request: &str,
+    run_id: Option<u64>,
+    channel_id: Option<i64>,
+) -> Result<(), FlowError> {
+    let max_instances = snapshot
+        .and_then(|snapshot| placement_of(snapshot, to))
+        .map_or(1, |placement| state.economy.max_instances_of(placement.max_instances));
+    let mut context = RequestContext::new(run_id, None, channel_id);
+    context.reply_to = Some(from.clone());
+    context.feedback = true;
+    dispatch_request(
+        app,
+        state,
+        project_id,
+        to,
+        request,
+        context,
+        max_instances,
+        economy::max_parallel_of(state, snapshot),
+    )
+}
+
 fn new_delegation(project_id: i64, to_agent: &Agent, context: &RequestContext) -> ActiveDelegation {
     ActiveDelegation {
         project_id,
@@ -1480,6 +1512,7 @@ async fn run_flow(
     let mut batch = context.batch;
     let mut resumed_run = context.resumed_run;
     let mut reply_to = context.reply_to;
+    let mut feedback = context.feedback;
     let mut user_authored = context.user_authored;
     let mut outcome: Result<(), FlowError> = Ok(());
     // Só o primeiro exchange é o pedido de quem chamou; os seguintes saem da fila interna.
@@ -1660,6 +1693,7 @@ async fn run_flow(
                 batch,
                 parallel_result,
                 reply_to: reply_to.as_ref(),
+                feedback,
             },
         )
         .await;
@@ -1682,6 +1716,7 @@ async fn run_flow(
         batch = job.context.batch;
         resumed_run = job.context.resumed_run;
         reply_to = job.context.reply_to;
+        feedback = job.context.feedback;
         user_authored = job.context.user_authored;
     }
 }
@@ -2073,12 +2108,23 @@ async fn answer_once(
                     exchange.app,
                     project_id,
                     Speaker::from(agent.clone()),
-                    Speaker::from(delegation.agent),
+                    Speaker::from(delegation.agent.clone()),
                     &delegation.request,
                     exchange.scope(),
                     None,
                     None,
                     reply.usage.clone(),
+                )?;
+                dispatch_notice(
+                    exchange.app,
+                    exchange.state,
+                    snapshot,
+                    project_id,
+                    &agent,
+                    &delegation.agent,
+                    &delegation.request,
+                    exchange.run_id,
+                    exchange.channel_id,
                 )?;
             } else {
                 delegations.push((delegation.agent, delegation.request));

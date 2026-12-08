@@ -107,12 +107,10 @@ const MAX_DELEGATIONS_PER_REPLY: usize = 5;
 const DELEGATION_REGISTERED: &str = "Delegação registrada.";
 const DELEGATION_CONTINUE: &str =
     "Pode registrar outra delegação; quando não houver mais pedidos, termine a resposta.";
-const DELEGATION_DUPLICATE: &str =
-    "Delegação repetida ignorada: esse agente já recebeu este tipo de pedido neste item nesta resposta.";
 const DELEGATION_LIMIT: &str = "Limite de delegações por resposta atingido.";
 const DELEGATION_GENERAL_KIND: &str = "geral";
 const DELEGATION_NO_ITEM: &str = "sem item";
-const DELEGATION_NOTICE_STATUS: &str = "aviso enviado";
+const DELEGATION_NOTICE_STATUS: &str = "aviso, com retorno a você";
 const DELEGATION_PENDING_STATUS: &str = "pendente";
 const DELEGATION_TO_SELF: &str = "Você não pode delegar a si mesmo.";
 
@@ -148,6 +146,7 @@ use coordination::{
 };
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 struct McpMemoryQueryArgs {
     query: String,
     #[serde(default)]
@@ -155,6 +154,7 @@ struct McpMemoryQueryArgs {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 struct McpMemorySaveArgs {
     fact: String,
     #[serde(default)]
@@ -362,7 +362,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             DELEGATE,
-            "Delega trabalho a outro agente (até 5 por resposta; notify true só avisa e exige só task). O app monta as seções a partir de what, why (objetivo do usuário), where (arquivos), when (depende de/depois), task (resultado, sem código), done (pronto quando), limits e returns (a quem devolver, o que atualizar). Não parafraseie o pedido do usuário: o card o traz literal.",
+            "Delega a outro agente (até 5 por resposta; notify true exige só task e devolve a resposta do agente a você). As seções vêm de what, why (objetivo do usuário), where (arquivos), when (depende de/depois), task (resultado, sem código), done (pronto quando), limits e returns (a quem devolver, o que atualizar). Não parafraseie o pedido do usuário: o card o traz literal.",
             json!({
                 "agent": { "type": "string" },
                 "what": { "type": "string" },
@@ -634,7 +634,7 @@ pub(super) fn parse<T: for<'de> Deserialize<'de>>(tool: &str, arguments: &Value)
         arguments.clone()
     };
     serde_json::from_value(arguments)
-        .map_err(|_| format!("Argumentos inválidos para {tool}: confira o schema da ferramenta."))
+        .map_err(|error| format!("Argumentos inválidos para {tool} ({error}): confira o schema da ferramenta."))
 }
 
 pub(super) fn refusal_or_system(error: &DbError) -> String {
@@ -649,3 +649,7 @@ pub(super) fn refusal_or_system(error: &DbError) -> String {
 pub(super) fn to_json(value: &impl serde::Serialize) -> ToolText {
     serde_json::to_string(value).map_err(|_| SYSTEM_FAILURE.to_string())
 }
+
+#[cfg(test)]
+#[path = "../../../tests/mcp_schema_tests.rs"]
+mod schema_tests;

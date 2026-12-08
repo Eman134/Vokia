@@ -804,10 +804,16 @@ impl Team {
     }
 
     pub fn named(&self, name: &str) -> Option<Agent> {
-        let key = name_key(name.trim());
+        let trimmed = name.trim();
+        let key = name_key(trimmed);
         self.0
             .iter()
             .find(|profile| name_key(&profile.name) == key)
+            .or_else(|| {
+                self.0
+                    .iter()
+                    .find(|profile| profile.id.as_str().eq_ignore_ascii_case(trimmed))
+            })
             .map(|profile| profile.id.clone())
     }
 

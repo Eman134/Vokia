@@ -21,6 +21,22 @@ Ao criar um comando em `desktop/src-tauri/src/commands/*.rs`:
 
 Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre como `exposed` só para "completar" a lista.
 
+## Contratos de comandos, schemas, MCP e CLI sempre em sincronia
+
+Ao adicionar, remover ou editar um comando, uma tool MCP ou um campo de argumento, atualize **todas** as superfícies na mesma mudança. Se você mexer perto de uma delas e achar alguma divergente, corrija também.
+
+- **Struct de argumentos x schema publicado**: o `json!` da tool em `src-tauri/src/mcp/tools/mod.rs` (propriedades e `required`) tem de casar com a struct `*Args` que o `parse` desserializa. Atenção ao `rename_all = "camelCase"` em structs reaproveitadas (`#[serde(flatten)]` de tipos `db::*`): se o schema MCP publica `snake_case`, adicione `alias`, porque o campo seria ignorado sem erro (foi o que aconteceu com `public_id` em `save_item_plan`).
+- **Descrições**: a descrição da tool, ou a de `COMMANDS` no dispatcher, cita os parâmetros e o retorno atuais. Parâmetro removido sai da descrição.
+- **CLI**: flags e ajuda de `vokia-cli` (`src-tauri/src/bin/vokia_cli.rs`) acompanham o contrato da tool/comando equivalente (ex.: `delegate`).
+- **Renomear ou remover campo**: sessões retomadas dos agentes ainda trazem chamadas antigas no histórico. Prefira `#[serde(alias = "<antigo>")]` para o nome antigo em vez de quebrar a chamada, mas sem contornar a validação do formato novo.
+- **Identificadores de agente**: ferramentas que recebem um agente resolvem por nome ou por id interno via `Team::named`. Não crie resolução paralela.
+- **Erros de argumento**: `parse` devolve o detalhe do serde (campo ausente, tipo errado) para o agente corrigir sozinho. Não troque por mensagem genérica.
+
+### Validação obrigatória
+
+- Toda mudança de contrato vem com teste E2E que chama a tool pelo servidor MCP real (`world.call(...)` em `src-tauri/tests/mcp_*_tests.rs`) com os argumentos exatamente como o schema publica, incluindo nomes legados aceitos por `alias`. Para comandos do dispatcher, faça o mesmo por `commands/call` e, quando houver, por `vokia-cli`.
+- Rode `cargo test --quiet -- --skip live_session` antes de concluir. Falha em teste de schema ou de `tools/list` é bloqueante.
+
 ## Arquitetura e responsabilidades
 
 - `src-tauri/src/main.rs`: ponto de entrada mínimo (hoje ~27 linhas, só declara módulos e chama `app::run()`). Não ponha comandos nem setup inline.

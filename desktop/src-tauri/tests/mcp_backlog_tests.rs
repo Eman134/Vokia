@@ -481,7 +481,7 @@ fn argumentos_fora_do_schema_voltam_como_is_error() {
     assert!(outcome.is_error);
     assert_eq!(
         outcome.text,
-        "Argumentos inválidos para create_card: confira o schema da ferramenta."
+        "Argumentos inválidos para create_card (missing field `title`): confira o schema da ferramenta."
     );
     assert!(world.cards(project).is_empty());
 }
@@ -836,9 +836,10 @@ fn artifact_set_criterion_de_outro_projeto_e_recusado_e_done_invalido_volta_como
     assert_eq!(foreign.text, format!("O artefato plano-{card} não existe neste projeto."));
     for outcome in [bad_done, missing_done] {
         assert!(outcome.is_error);
-        assert_eq!(
-            outcome.text,
-            "Argumentos inválidos para artifact_set_criterion: confira o schema da ferramenta."
+        assert!(
+            outcome.text.starts_with("Argumentos inválidos para artifact_set_criterion ("),
+            "{}",
+            outcome.text
         );
     }
     assert_eq!(criteria_of(&world, project_a)[0], ("c1".to_string(), false));
@@ -1100,4 +1101,22 @@ fn read_card_e_list_backlog_expoem_closed_at() {
         "list_backlog deve expor closedAt: {}",
         list_res.text
     );
+}
+
+#[test]
+fn save_item_plan_grava_o_public_id_enviado_em_snake_case() {
+    let world = world();
+    let project = world.project("a");
+    let axiom = world.agent("axiom", "Axiom", project);
+    let card = world.create(&axiom, "Filtro");
+
+    let outcome = world.call(
+        &axiom,
+        "save_item_plan",
+        json!({ "item_id": card, "state": "proposto", "proposal": PLAN_PROPOSAL, "public_id": "FIL01" }),
+    );
+
+    assert!(!outcome.is_error, "{}", outcome.text);
+    let saved = world.cards(project).into_iter().find(|item| item.id == card).expect("card");
+    assert_eq!(saved.public_id.as_deref(), Some("FIL01"));
 }

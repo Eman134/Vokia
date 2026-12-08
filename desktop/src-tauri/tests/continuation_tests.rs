@@ -377,6 +377,7 @@ fn finish_check_dispara_ate_3_vezes_sem_evidencia_e_conclui_com_evidencia() {
             detail: None,
             result: Some("ok".to_string()),
             exit_code: Some(0),
+            args: None,
         }],
     };
     assert!(has_verification_evidence(Some(&activity)));

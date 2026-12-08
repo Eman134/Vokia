@@ -1219,6 +1219,7 @@ mod orchestration_continuity {
             batch: None,
             parallel_result: None,
             reply_to,
+            feedback: false,
         }
     }
 
@@ -1237,6 +1238,7 @@ mod orchestration_continuity {
             detail: None,
             result: None,
             exit_code: None,
+            args: None,
         }
     }
 
@@ -1381,6 +1383,54 @@ mod orchestration_continuity {
             queued[0]
         );
         assert_eq!(world.branch_count(project, &item), None);
+    }
+
+    fn notice<'a>(reply_to: &'a Agent) -> BranchOutcome<'a> {
+        BranchOutcome {
+            item_id: None,
+            channel_id: None,
+            stopped: None,
+            paused: false,
+            parallel: true,
+            batch: None,
+            parallel_result: None,
+            reply_to: Some(reply_to),
+            feedback: true,
+        }
+    }
+
+    #[tokio::test]
+    async fn aviso_concluido_devolve_a_resposta_ao_ember_mesmo_ocupado() {
+        let world = world();
+        let project = world.project();
+        let ember = Agent::ember();
+        let vexa = Agent::vexa();
+        world.hold_leader_waiting(project, &ember);
+        let key = SessionKey { project_id: project, agent: vexa.clone() };
+        let mut outcome = notice(&ember);
+        outcome.parallel_result = Some("Oi!".to_string());
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        let name = world.team().name_of(&vexa).to_string();
+        assert_eq!(world.wait_wake(project, &ember).await, [format!("{name} respondeu ao seu aviso:\n\nOi!")]);
+    }
+
+    #[tokio::test]
+    async fn aviso_interrompido_avisa_quem_avisou() {
+        let world = world();
+        let project = world.project();
+        let axiom = Agent::axiom();
+        let vexa = Agent::vexa();
+        world.hold_leader_waiting(project, &axiom);
+        let key = SessionKey { project_id: project, agent: vexa.clone() };
+        let mut outcome = notice(&axiom);
+        outcome.stopped = Some("conexão caiu".to_string());
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        let name = world.team().name_of(&vexa).to_string();
+        assert_eq!(world.wait_wake(project, &axiom).await, [format!("O aviso para {name} foi interrompido: conexão caiu.")]);
     }
 
     #[tokio::test]

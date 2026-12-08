@@ -75,6 +75,7 @@ pub enum WorkStep {
     Tool {
         server: Option<String>,
         name: String,
+        args: Option<String>,
         status: String,
     },
     WebSearch {
@@ -140,10 +141,11 @@ impl WorkStepCollector {
         });
     }
 
-    pub fn record_tool(&mut self, server: Option<&str>, name: &str, status: &str) {
+    pub fn record_tool(&mut self, server: Option<&str>, name: &str, args: Option<&str>, status: &str) {
         self.record(WorkStep::Tool {
             server: server.map(str::to_string),
             name: name.to_string(),
+            args: args.map(str::to_string),
             status: status.to_string(),
         });
     }
@@ -211,7 +213,7 @@ impl WorkStepCollector {
                 ToolCategory::Mcp => {
                     flush_files(&mut collector, &mut pending_files);
                     let (server, name) = split_mcp_tool_name(&tool.name);
-                    collector.record_tool(server.as_deref(), &name, status);
+                    collector.record_tool(server.as_deref(), &name, tool.args.as_deref(), status);
                 }
                 ToolCategory::App => {
                     flush_files(&mut collector, &mut pending_files);
@@ -222,7 +224,7 @@ impl WorkStepCollector {
                         _ if !tool.target.trim().is_empty() => tool.target.as_str(),
                         _ => tool.name.as_str(),
                     };
-                    collector.record_tool(Some("vokia"), name, status);
+                    collector.record_tool(Some("vokia"), name, tool.args.as_deref(), status);
                 }
                 ToolCategory::Web => {
                     flush_files(&mut collector, &mut pending_files);
@@ -233,13 +235,13 @@ impl WorkStepCollector {
                             collector.record_web_search(query);
                         }
                     } else {
-                        collector.record_tool(Some("web"), &tool.name, status);
+                        collector.record_tool(Some("web"), &tool.name, None, status);
                     }
                 }
                 ToolCategory::Plan | ToolCategory::Agent | ToolCategory::Other => {
                     flush_files(&mut collector, &mut pending_files);
                     if !tool.name.trim().is_empty() {
-                        collector.record_tool(None, &tool.name, status);
+                        collector.record_tool(None, &tool.name, None, status);
                     }
                 }
                 ToolCategory::Read | ToolCategory::List | ToolCategory::Search => {
@@ -868,6 +870,7 @@ fn format_single_step(step: WorkStep) -> Option<String> {
         WorkStep::Tool {
             server,
             name,
+            args,
             status,
         } => {
             let clean_name = collapse_whitespace(&redact_work_step_text(&name));
@@ -888,7 +891,15 @@ fn format_single_step(step: WorkStep) -> Option<String> {
             } else {
                 clean_status.as_str()
             };
-            format!("tool {qualified} ({status_text})")
+            // ` :: ` é o separador que o front lê para mostrar o detalhe da ferramenta.
+            match args
+                .as_deref()
+                .map(|args| collapse_whitespace(&redact_work_step_text(args)))
+                .filter(|args| !args.is_empty())
+            {
+                Some(args) => format!("tool {qualified} :: {args} ({status_text})"),
+                None => format!("tool {qualified} ({status_text})"),
+            }
         }
         WorkStep::WebSearch { query } => {
             let clean = collapse_whitespace(&redact_work_step_text(&query));

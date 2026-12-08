@@ -15,7 +15,7 @@ use crate::agents::{is_agent_or_replica, Agent};
 use crate::claude::{
     base_command_for_provider, classify_provider_error, kill_process_tree, timeout_for, Access, ClaudeError,
     ConsoleKind, ConsoleLine, PermissionRequest, PermissionVerdict, Reply, ToolActivity,
-    ToolCategory, ToolStatus, TurnActivity, TurnUsage,
+    ToolCategory, ToolStatus, TurnActivity, TurnUsage, tool_args_summary,
 };
 use crate::mcp::{ExternalMcpServer, McpSession};
 use crate::orchestrator::session_pool::NO_PID;
@@ -1554,6 +1554,7 @@ impl CodexTurnCollector {
             detail: None,
             result: output,
             exit_code,
+            args: None,
         };
         self.upsert_tool(item_id, entry);
     }
@@ -1599,6 +1600,7 @@ impl CodexTurnCollector {
                         detail: None,
                         result: None,
                         exit_code: None,
+                        args: None,
                     },
                 );
             }
@@ -1625,6 +1627,7 @@ impl CodexTurnCollector {
                     detail: None,
                     result: None,
                     exit_code: None,
+                    args: None,
                 },
             );
         }
@@ -1673,6 +1676,7 @@ impl CodexTurnCollector {
                 detail: None,
                 result: None,
                 exit_code: None,
+                args: item.get("arguments").and_then(tool_args_summary),
             },
         );
     }
@@ -1704,6 +1708,7 @@ impl CodexTurnCollector {
                 detail: None,
                 result: None,
                 exit_code: None,
+                args: None,
             },
         );
     }

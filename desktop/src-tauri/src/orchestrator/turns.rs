@@ -32,7 +32,7 @@ use super::emit::{
 };
 use super::error::FlowError;
 use super::flow::{
-    announce_batch, count_branch, dispatch_flow, dispatch_request, emit_stage, is_batch_open, mark_flow_end,
+    announce_batch, count_branch, dispatch_flow, dispatch_notice, dispatch_request, emit_stage, is_batch_open, mark_flow_end,
     open_batch, seal_batch, set_stage_state, stop_with_error,
 };
 use super::plan_stages::advance_plan;
@@ -601,7 +601,7 @@ pub(super) async fn run_turns(
                 project_id,
                 transcript,
                 &turn.speaker,
-                Speaker::from(agent),
+                Speaker::from(agent.clone()),
                 &request,
                 team,
                 MessageScope {
@@ -611,6 +611,17 @@ pub(super) async fn run_turns(
                 None,
                 None,
                 usage.clone(),
+            )?;
+            dispatch_notice(
+                app,
+                state,
+                exchange.orchestration,
+                project_id,
+                &turn.speaker,
+                &agent,
+                &request,
+                exchange.run_id,
+                scope.channel_id,
             )?;
         }
         let mut confirmations = confirmations;

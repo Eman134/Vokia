@@ -949,6 +949,7 @@ fn append_default_vokia_tools(
 ) {
     let is_en = lang.to_ascii_lowercase().starts_with("en");
     const HUB_ID: &str = "keyword:vokia-tools";
+    const TOOL_NODE_PREFIX: &str = "vokia-tool:";
     if !nodes.iter().any(|n| n.id == HUB_ID) {
         nodes.push(ContextGraphNode {
             id: HUB_ID.to_string(),
@@ -972,73 +973,18 @@ fn append_default_vokia_tools(
         });
     }
 
-    const DEFAULT_TOOLS: &[(&str, &str, &str, &str, &str)] = &[
-        (
-            "vokia-tool:delegate",
-            "decision",
-            "delegate",
-            "Delegar tarefas a agentes do time (paralelo ilimitado no mesmo turno; notify=false para consolidar retorno)",
-            "Delegate tasks to team agents (unlimited parallel in the same turn; notify=false to consolidate replies)",
-        ),
-        (
-            "vokia-tool:backlog",
-            "memory",
-            "update_card & backlog",
-            "Classificar esforço Fibonacci (1..13), salvar plano (save_item_plan), marcar etapas e enviar para revisão (submit_for_review)",
-            "Classify Fibonacci effort (1..13), save plan (save_item_plan), mark stages, and submit for review (submit_for_review)",
-        ),
-        (
-            "vokia-tool:artifact",
-            "memory",
-            "artifact & create_artifact",
-            "Salvar arquivos gerados (PDF, MD, DOCX, imagem, vídeo, áudio) como artefato por padrão e enviar [Título](artifact:<id>) na conversa",
-            "Save generated files (PDF, MD, DOCX, image, video, audio) as artifacts by default and post [Title](artifact:<id>) in chat",
-        ),
-        (
-            "vokia-tool:memory",
-            "memory",
-            "memory_graph_query / save",
-            "Consultar o grafo de memória antes de buscas amplas e registrar fatos, decisões e convenções duráveis",
-            "Query the memory graph before broad searches and save durable facts, decisions, and conventions",
-        ),
-        (
-            "vokia-tool:decision",
-            "decision",
-            "request_decision",
-            "Solicitar decisões curtas e diretas do usuário com opções objetivas",
-            "Request short direct user decisions with clear options",
-        ),
-        (
-            "vokia-tool:orchestration",
-            "memory",
-            "get_orchestration & list_agents",
-            "Consultar mapa de times, fluxo, líderes, instâncias e elenco antes de delegar",
-            "Inspect team map, flow, leaders, instances, and roster before delegating",
-        ),
-        (
-            "vokia-tool:variables",
-            "memory",
-            "set_variable / get_variables",
-            "Compartilhar estado e resultados intermediários entre etapas e agentes",
-            "Share intermediate state and results across stages and agents",
-        ),
-        (
-            "vokia-tool:admin",
-            "memory",
-            "app_commands_list / call",
-            "Descobrir e executar comandos administrativos do Vokia (papéis, agentes, times, provedores, canais)",
-            "Discover and invoke Vokia admin commands (roles, agents, teams, providers, channels)",
-        ),
-    ];
-
-    for (id, kind, label, desc_pt, desc_en) in DEFAULT_TOOLS {
-        let instruction = if is_en { *desc_en } else { *desc_pt };
-        if !nodes.iter().any(|n| n.id == *id) {
+    // Catálogo real do MCP: cada ferramenta vira um nó com a descrição publicada, sem lista paralela para desatualizar.
+    for definition in crate::mcp::tools::definitions() {
+        let (Some(name), Some(description)) = (definition["name"].as_str(), definition["description"].as_str()) else {
+            continue;
+        };
+        let id = format!("{TOOL_NODE_PREFIX}{name}");
+        if !nodes.iter().any(|n| n.id == id) {
             nodes.push(ContextGraphNode {
-                id: (*id).to_string(),
-                kind: (*kind).to_string(),
-                label: (*label).to_string(),
-                subtitle: Some(instruction.to_string()),
+                id: id.clone(),
+                kind: "memory".to_string(),
+                label: name.to_string(),
+                subtitle: Some(description.to_string()),
                 path: None,
                 status: Some("default".to_string()),
                 artifact_kind: None,
@@ -1051,7 +997,7 @@ fn append_default_vokia_tools(
                 superseded: false,
             });
         }
-        push_edge_unique(edges, seen_edges, id, HUB_ID, "has_keyword", None);
+        push_edge_unique(edges, seen_edges, &id, HUB_ID, "has_keyword", None);
     }
 }
 
@@ -1944,7 +1890,10 @@ mod tests {
         let graph = build_context_graph(&db, project_id).expect("graph should build");
         assert_eq!(graph.project_id, project_id);
         assert!(graph.nodes.iter().all(|n| n.id == "keyword:vokia-tools" || n.id.starts_with("vokia-tool:")));
-        assert!(graph.nodes.iter().any(|n| n.id == "vokia-tool:delegate"));
+        for definition in crate::mcp::tools::definitions() {
+            let id = format!("vokia-tool:{}", definition["name"].as_str().expect("nome da ferramenta"));
+            assert!(graph.nodes.iter().any(|n| n.id == id), "{id} fora do grafo");
+        }
         assert!(!graph.edges.is_empty());
         assert!(graph.optimizations.is_empty());
     }

@@ -11,6 +11,7 @@ mod reset_time;
 mod stream;
 
 pub use activity::{ToolActivity, ToolCategory, ToolDetail, ToolStatus, TurnActivity};
+pub(crate) use activity::{tool_args_summary, unwrap_mcp_proxy};
 pub use ask::ask;
 #[cfg(test)]
 pub(crate) use command::agent_command;

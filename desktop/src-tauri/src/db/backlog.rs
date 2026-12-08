@@ -308,7 +308,7 @@ pub struct ItemPlanInput {
     pub proposal: Option<String>,
     pub plan: Option<LinkedPlan>,
     pub agent: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "public_id")]
     pub public_id: Option<String>,
 }
 

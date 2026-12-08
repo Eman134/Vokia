@@ -46,6 +46,14 @@ const NAME_MAX_CHARS: usize = 120;
 const DELEGATION_COMMAND: &str = "maestri ask";
 const RESULT_MAX_CHARS: usize = 2000;
 const COMMAND_RESULT_TAIL_CHARS: usize = 600;
+const ARG_VALUE_MAX_CHARS: usize = 60;
+const ARGS_MAX_CHARS: usize = 240;
+const ELLIPSIS: char = '…';
+// CLIs que chamam MCP por uma ferramenta genérica (o Antigravity usa call_mcp_tool) trazem servidor, ferramenta e argumentos na entrada.
+const MCP_PROXY_TOOLS: [&str; 1] = ["call_mcp_tool"];
+const MCP_PROXY_SERVER_FIELDS: [&str; 4] = ["ServerName", "server_name", "serverName", "server"];
+const MCP_PROXY_TOOL_FIELDS: [&str; 5] = ["ToolName", "tool_name", "toolName", "tool", "name"];
+const MCP_PROXY_ARGUMENT_FIELDS: [&str; 4] = ["Arguments", "arguments", "args", "input"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -132,6 +140,9 @@ pub struct ToolActivity {
     pub result: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_code: Option<i32>,
+    // Resumo compacto dos argumentos de uma ferramenta MCP (`agent=Axiom task=…`), para as etapas mostrarem o que foi chamado.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub args: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -309,6 +320,7 @@ impl ActivityParser {
             detail: entry_detail(name, input),
             result: None,
             exit_code: None,
+            args: name.starts_with(MCP_PREFIX).then(|| tool_args_summary(input)).flatten(),
         });
         true
     }
@@ -533,6 +545,67 @@ fn app_command<'a>(name: &str, input: &'a Value) -> Option<(String, &'a Value)> 
     let canonical = bare.strip_prefix(APP_PREFIX).unwrap_or(bare);
     (command_domain(canonical).is_some() && !is_tool(bare))
         .then(|| (canonical.to_string(), input))
+}
+
+// Desembrulha a chamada por proxy no nome `mcp__<servidor>__<ferramenta>` e nos argumentos reais.
+pub(crate) fn unwrap_mcp_proxy(name: &str, input: &Value) -> Option<(String, Value)> {
+    if !MCP_PROXY_TOOLS.iter().any(|proxy| name.eq_ignore_ascii_case(proxy)) {
+        return None;
+    }
+    let field = |fields: &[&str]| {
+        fields
+            .iter()
+            .find_map(|field| input[*field].as_str().map(str::trim).filter(|text| !text.is_empty()))
+    };
+    let server = field(&MCP_PROXY_SERVER_FIELDS)?;
+    let tool = field(&MCP_PROXY_TOOL_FIELDS)?;
+    let arguments = MCP_PROXY_ARGUMENT_FIELDS
+        .iter()
+        .map(|field| &input[*field])
+        .find(|value| !value.is_null())
+        .map(|value| match value {
+            Value::String(text) => serde_json::from_str(text).unwrap_or_else(|_| value.clone()),
+            other => other.clone(),
+        })
+        .unwrap_or(Value::Null);
+    Some((format!("{MCP_PREFIX}{server}__{tool}"), arguments))
+}
+
+// `chave=valor` por argumento, valores longos cortados: cabe numa linha de etapa sem despejar o payload.
+// Aceita objeto ou JSON em texto (Codex manda `arguments` serializado).
+pub(crate) fn tool_args_summary(input: &Value) -> Option<String> {
+    let parsed;
+    let input = match input {
+        Value::String(text) => {
+            parsed = serde_json::from_str::<Value>(text).ok()?;
+            &parsed
+        }
+        other => other,
+    };
+    let Value::Object(fields) = input else {
+        return None;
+    };
+    let pairs: Vec<String> = fields
+        .iter()
+        .filter(|(_, value)| !value.is_null())
+        .map(|(key, value)| {
+            let text = match value {
+                Value::String(text) => text.split_whitespace().collect::<Vec<_>>().join(" "),
+                other => other.to_string(),
+            };
+            format!("{key}={}", shortened(&text, ARG_VALUE_MAX_CHARS))
+        })
+        .collect();
+    (!pairs.is_empty()).then(|| shortened(&pairs.join(" "), ARGS_MAX_CHARS))
+}
+
+fn shortened(text: &str, max_chars: usize) -> String {
+    if text.chars().count() <= max_chars {
+        return text.to_string();
+    }
+    let mut cut: String = text.chars().take(max_chars.saturating_sub(1)).collect();
+    cut.push(ELLIPSIS);
+    cut
 }
 
 fn subject_of(arguments: &Value) -> Option<String> {

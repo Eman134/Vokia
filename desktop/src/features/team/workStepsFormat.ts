@@ -36,6 +36,7 @@ function tailText(raw: string, maxChars: number): string {
 }
 
 function toolDetailSummary(tool: ToolActivity): string {
+  if (tool.args) return collapseWhitespace(tool.args)
   const d = tool.detail
   if (d) {
     if (d.kind === 'command') return d.subject ?? d.command
@@ -253,20 +254,21 @@ const VOKIA_MCP_ICON_BY_FN: Readonly<Record<string, FormattedWorkStep['icon']>> 
 
 function formatMcpStep(rawName: string, extraDetail: string | undefined, failed: boolean): FormattedWorkStep {
   const { server, fn } = parseMcpToolName(rawName)
+  const detail = extraDetail ? `${fn} ${extraDetail}` : fn
   if (server === 'vokia' || (!server && Object.hasOwn(VOKIA_MCP_ICON_BY_FN, fn))) {
     const icon = VOKIA_MCP_ICON_BY_FN[fn]
     if (icon) {
       return {
         icon,
         summary: t(`activity.workSteps.mcp.${fn}.${failed ? 'failed' : 'ok'}`),
-        detail: extraDetail || fn,
+        detail,
         failed,
       }
     }
     return {
       icon: 'app',
       summary: t(failed ? 'activity.workSteps.vokiaToolFailed' : 'activity.workSteps.vokiaToolOk'),
-      detail: extraDetail || fn,
+      detail,
       failed,
     }
   }
@@ -274,14 +276,14 @@ function formatMcpStep(rawName: string, extraDetail: string | undefined, failed:
     return {
       icon: 'provider',
       summary: t(failed ? 'activity.workSteps.mcpServerFailed' : 'activity.workSteps.mcpServerOk', { server }),
-      detail: extraDetail ? `${fn} · ${extraDetail}` : fn,
+      detail,
       failed,
     }
   }
   return {
     icon: 'provider',
     summary: t(failed ? 'activity.workSteps.toolFailed' : 'activity.workSteps.toolOk'),
-    detail: extraDetail ? `${fn} · ${extraDetail}` : fn,
+    detail,
     failed,
   }
 }

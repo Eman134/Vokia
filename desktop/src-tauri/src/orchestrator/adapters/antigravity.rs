@@ -5,8 +5,8 @@ use serde_json::Value as Json;
 use tokio::process::Command;
 
 use crate::claude::{
-    base_command_for_provider, classify_provider_error, Access, ClaudeError, Reply, ToolActivity,
-    ToolCategory, ToolStatus, TurnActivity, TurnUsage,
+    base_command_for_provider, classify_provider_error, tool_args_summary, unwrap_mcp_proxy, Access,
+    ClaudeError, Reply, ToolActivity, ToolCategory, ToolStatus, TurnActivity, TurnUsage,
 };
 use crate::mcp::McpSession;
 use crate::permissions::PermissionLevel;
@@ -359,6 +359,11 @@ fn upsert_antigravity_tool(
     status: ToolStatus,
     result: Option<String>,
 ) {
+    let proxied = unwrap_mcp_proxy(name, input);
+    let (name, input) = match &proxied {
+        Some((real_name, arguments)) => (real_name.as_str(), arguments),
+        None => (name, input),
+    };
     let lower = name.to_ascii_lowercase();
     let category = if lower.starts_with("mcp__vokia__") {
         ToolCategory::App
@@ -421,6 +426,9 @@ fn upsert_antigravity_tool(
         detail: None,
         result,
         exit_code: None,
+        args: matches!(category, ToolCategory::Mcp | ToolCategory::App)
+            .then(|| tool_args_summary(input))
+            .flatten(),
     });
 }
 

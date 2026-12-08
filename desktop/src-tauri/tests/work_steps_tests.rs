@@ -46,6 +46,7 @@ fn captura_compacta_turno_com_cargo_test_edicoes_e_mcp_sem_reasoning_cru() {
                 detail: None,
                 result: None,
                 exit_code: None,
+                args: None,
             },
             ToolActivity {
                 call_id: "t1".into(),
@@ -61,6 +62,7 @@ fn captura_compacta_turno_com_cargo_test_edicoes_e_mcp_sem_reasoning_cru() {
                 detail: None,
                 result: None,
                 exit_code: None,
+                args: None,
             },
             ToolActivity {
                 call_id: "t2".into(),
@@ -76,6 +78,7 @@ fn captura_compacta_turno_com_cargo_test_edicoes_e_mcp_sem_reasoning_cru() {
                 detail: None,
                 result: None,
                 exit_code: None,
+                args: None,
             },
             ToolActivity {
                 call_id: "t3".into(),
@@ -91,6 +94,7 @@ fn captura_compacta_turno_com_cargo_test_edicoes_e_mcp_sem_reasoning_cru() {
                 detail: None,
                 result: Some(giant_build_dump),
                 exit_code: Some(0),
+                args: None,
             },
             ToolActivity {
                 call_id: "t4".into(),
@@ -106,6 +110,7 @@ fn captura_compacta_turno_com_cargo_test_edicoes_e_mcp_sem_reasoning_cru() {
                 detail: None,
                 result: None,
                 exit_code: None,
+                args: None,
             },
             ToolActivity {
                 call_id: "t5".into(),
@@ -121,6 +126,7 @@ fn captura_compacta_turno_com_cargo_test_edicoes_e_mcp_sem_reasoning_cru() {
                 detail: None,
                 result: None,
                 exit_code: None,
+                args: None,
             },
             ToolActivity {
                 call_id: "t6".into(),
@@ -140,6 +146,7 @@ fn captura_compacta_turno_com_cargo_test_edicoes_e_mcp_sem_reasoning_cru() {
                 }),
                 result: None,
                 exit_code: None,
+                args: None,
             },
         ],
     };

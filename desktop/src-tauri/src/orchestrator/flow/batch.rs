@@ -554,6 +554,7 @@ pub(in crate::orchestrator) struct BranchOutcome<'a> {
     pub(in crate::orchestrator) batch: Option<u64>,
     pub(in crate::orchestrator) parallel_result: Option<String>,
     pub(in crate::orchestrator) reply_to: Option<&'a Agent>,
+    pub(in crate::orchestrator) feedback: bool,
 }
 
 // O ramo terminou (concluído ou não). Limpa a delegação ativa, fecha o ramo e acorda o líder quando necessário.
@@ -570,6 +571,10 @@ pub(in crate::orchestrator) async fn release_branch(
             key.agent.clone(),
             outcome.item_id.map(str::to_string),
         ));
+    }
+    if outcome.feedback {
+        deliver_notice_feedback(app, team, key, &outcome);
+        return;
     }
     let Some(item) = outcome.item_id else {
         if outcome.parallel && outcome.batch.is_none() {
@@ -873,20 +878,47 @@ fn wake_leader_if_needed(
     {
         return false;
     }
+    spawn_silent_request(app, project_id, leader, from_agent, item_id, channel_id, text);
+    true
+}
+
+// Pedido interno a um agente, sem gravar mensagem do usuário; agente ocupado recebe na fila.
+fn spawn_silent_request(
+    app: &AppHandle,
+    project_id: i64,
+    recipient: &Agent,
+    from_agent: &Agent,
+    item_id: Option<&str>,
+    channel_id: Option<i64>,
+    text: String,
+) {
     let app = app.clone();
-    let leader = leader.clone();
+    let recipient = recipient.clone();
     let from = Speaker::from(from_agent.clone());
     let item_id = item_id.map(str::to_string);
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
         let mut context = RequestContext::new(None, item_id, channel_id);
         context.silent = true;
-        if super::super::task_card::hold_if_paused(&app, project_id, from.clone(), leader.clone(), &text, &context) {
+        if super::super::task_card::hold_if_paused(&app, project_id, from.clone(), recipient.clone(), &text, &context) {
             return;
         }
-        let _ = handle_request_from(&app, &state, &text, from, leader, project_id, context).await;
+        let _ = handle_request_from(&app, &state, &text, from, recipient, project_id, context).await;
     });
-    true
+}
+
+// Ao contrário do wake do líder, o retorno do aviso não é descartado com quem avisou ocupado: entra na fila dele.
+fn deliver_notice_feedback(app: &AppHandle, team: &Team, key: &SessionKey, outcome: &BranchOutcome<'_>) {
+    let Some(requester) = outcome.reply_to else {
+        return;
+    };
+    let name = team.name_of(&base_agent(&key.agent)).to_string();
+    let text = match (outcome.stopped.as_deref(), outcome.parallel_result.as_deref()) {
+        (Some(reason), _) => format!("O aviso para {name} foi interrompido: {reason}."),
+        (None, Some(result)) => format!("{name} respondeu ao seu aviso:\n\n{result}"),
+        (None, None) => return,
+    };
+    spawn_silent_request(app, key.project_id, requester, &key.agent, None, outcome.channel_id, text);
 }
 
 // Fecha um ramo do card. Devolve None enquanto restam ramos abertos; no último, o agente que chegou ao fim (se algum

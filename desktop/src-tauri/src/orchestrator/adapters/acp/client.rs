@@ -10,6 +10,7 @@ use tokio::sync::Mutex as AsyncMutex;
 use crate::claude::{
     classify_provider_error, timeout_for, Access, ClaudeError, PermissionRequest,
     PermissionVerdict, Reply, ToolActivity, ToolCategory, ToolStatus, TurnActivity, TurnUsage,
+    tool_args_summary, unwrap_mcp_proxy,
 };
 use crate::mcp::{
     ExternalMcpServer, McpRelayManager, McpSession, RelaySessionGuard, StdioMcpServerConfig,
@@ -1136,8 +1137,17 @@ fn apply_tool_call_update(
         .as_ref()
         .or(raw_input_val)
         .unwrap_or(&Json::Null);
+    // O kind do proxy ("execute") diria comando; com o nome real, a categoria sai do prefixo mcp__.
+    let proxied = unwrap_mcp_proxy(name, raw_input);
+    let (name, raw_input, kind) = match &proxied {
+        Some((real_name, arguments)) => (real_name.as_str(), arguments, None),
+        None => (name, raw_input, update.get("kind").and_then(Json::as_str)),
+    };
     let status = parse_acp_tool_status(update.get("status").and_then(Json::as_str));
-    let category = infer_tool_category(update.get("kind").and_then(Json::as_str), name);
+    let category = infer_tool_category(kind, name);
+    let args = matches!(category, ToolCategory::Mcp | ToolCategory::App)
+        .then(|| tool_args_summary(raw_input))
+        .flatten();
     let location_path = update
         .pointer("/locations/0/path")
         .and_then(Json::as_str)
@@ -1154,6 +1164,9 @@ fn apply_tool_call_update(
             }
             if (existing.target == existing.name || existing.target == "tool") && target != name {
                 existing.target = target.clone();
+            }
+            if existing.args.is_none() {
+                existing.args = args.clone();
             }
             if let Some(out) = extract_tool_output(update) {
                 existing.result = Some(out);
@@ -1181,6 +1194,7 @@ fn apply_tool_call_update(
             detail: None,
             result: extract_tool_output(update),
             exit_code: None,
+            args: args.clone(),
         });
     }
 
@@ -1191,7 +1205,7 @@ fn apply_tool_call_update(
                 work_steps.record_command(&target, None, status_str, None);
             }
             _ => {
-                work_steps.record_tool(None, name, status_str);
+                work_steps.record_tool(None, name, args.as_deref(), status_str);
             }
         }
     }
@@ -1413,6 +1427,38 @@ mod tests {
         assert_eq!(activity.tools.len(), 1);
         assert_eq!(activity.tools[0].status, ToolStatus::Ok);
         assert_eq!(activity.tools[0].result.as_deref(), Some("ok"));
+    }
+
+    #[test]
+    fn agy_call_mcp_tool_vira_a_ferramenta_real_com_os_argumentos_nas_etapas() {
+        let mut activity = TurnActivity::default();
+        let mut tool_index = HashMap::new();
+        let mut work_steps = WorkStepCollector::new();
+
+        let call = json!({
+            "sessionUpdate": "tool_call",
+            "toolCallId": "call_mcp",
+            "name": "call_mcp_tool",
+            "args": {
+                "ServerName": "vokia",
+                "ToolName": "post_channel_message",
+                "Arguments": "{\"channel\":\"geral\",\"text\":\"Oi, pessoal\"}"
+            },
+            "status": "completed",
+            "kind": "execute",
+            "rawOutput": "Mensagem gravada no canal geral."
+        });
+        apply_tool_call_update(&call, &mut activity, &mut tool_index, &mut work_steps);
+
+        let tool = &activity.tools[0];
+        assert_eq!(tool.name, "mcp__vokia__post_channel_message");
+        assert_eq!(tool.category, ToolCategory::App);
+        assert_eq!(tool.args.as_deref(), Some("channel=geral text=Oi, pessoal"));
+        let block = work_steps.format().expect("etapas").block;
+        assert!(
+            block.contains("tool mcp__vokia__post_channel_message :: channel=geral text=Oi, pessoal (ok)"),
+            "{block}"
+        );
     }
 
     #[test]

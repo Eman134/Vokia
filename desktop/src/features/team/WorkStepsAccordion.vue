@@ -36,14 +36,14 @@ const props = defineProps<{
 }>()
 
 const TOGGLE_CLASSES = `flex w-fit cursor-pointer items-center gap-1.5 rounded-sm text-left text-caption text-muted transition-colors hover:text-ink ${INK_FOCUS_CLASSES}`
-const PANEL_CLASSES =
-  'mt-1 flex min-w-0 max-w-full flex-col gap-1.5 rounded-md border border-line bg-surface-2/60 px-2.5 py-2 text-meta text-ink'
+const STEP_LIST_CLASSES = 'min-h-0 flex-1 divide-y divide-line overflow-y-auto rounded-md border border-line'
 const BADGE_HANDOFF_CLASSES = 'rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny font-medium text-accent'
 const BADGE_OMITTED_CLASSES = 'rounded-sm bg-warn-soft px-1.5 py-0.5 text-tiny font-medium text-warn-text'
-const STEP_ITEM_CLASSES = 'flex min-w-0 items-center gap-1.5 text-meta leading-note text-ink'
+const STEP_ITEM_CLASSES = 'flex min-w-0 items-start gap-2.5 px-3 py-2'
+const STEP_ICON_BOX_CLASSES = 'mt-px grid size-5 shrink-0 place-items-center rounded-sm bg-surface-2'
 const MODAL_BACKDROP_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4'
 const MODAL_DIALOG_CLASSES =
-  'flex max-h-[80vh] w-full max-w-2xl flex-col gap-3 rounded-lg border border-line bg-surface p-5 shadow-paper outline-none'
+  'flex max-h-[80vh] w-full max-w-xl flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-paper outline-none'
 
 const { t } = useI18n()
 const open = ref(false)
@@ -246,7 +246,7 @@ onBeforeUnmount(() => {
         >
           <header class="flex items-center justify-between gap-3">
             <div class="flex min-w-0 items-center gap-2">
-              <h2 class="text-title font-semibold text-ink">{{ toggleLabel }}</h2>
+              <h2 class="text-lead text-ink">{{ toggleLabel }}</h2>
               <span v-if="isFallback && effectiveProvider" :class="BADGE_HANDOFF_CLASSES" data-testid="work-steps-handoff">
                 Handoff · {{ effectiveProvider }}
               </span>
@@ -260,41 +260,33 @@ onBeforeUnmount(() => {
               ×
             </button>
           </header>
-          <div :class="PANEL_CLASSES" class="mt-0 flex-1 overflow-y-auto">
-            <div v-if="omittedCount > 0 || (isFallback && effectiveProvider)" class="flex flex-wrap items-center gap-1.5">
-              <span v-if="omittedCount > 0" :class="BADGE_OMITTED_CLASSES" data-testid="work-steps-omitted">
-                {{ omittedLabel }}
-              </span>
-              <span v-if="isFallback && effectiveProvider" class="text-tiny text-muted">
-                {{ t('team.workSteps.provider', { provider: effectiveProvider }) }}
-              </span>
-            </div>
-            <UiSkeleton v-if="loading && activeSteps.length === 0" type="list-item" :count="3" />
-            <ul v-else class="flex min-w-0 flex-col gap-1">
-              <li
-                v-for="(step, idx) in formattedSteps"
-                :key="idx"
-                :class="[STEP_ITEM_CLASSES, step.failed && 'text-danger']"
-                data-testid="work-steps-item"
-              >
-                <svg
-                  class="size-3.5 shrink-0 fill-none stroke-current stroke-2"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
+          <div v-if="omittedCount > 0 || (isFallback && effectiveProvider)" class="flex flex-wrap items-center gap-1.5">
+            <span v-if="omittedCount > 0" :class="BADGE_OMITTED_CLASSES" data-testid="work-steps-omitted">
+              {{ omittedLabel }}
+            </span>
+            <span v-if="isFallback && effectiveProvider" class="text-tiny text-muted">
+              {{ t('team.workSteps.provider', { provider: effectiveProvider }) }}
+            </span>
+          </div>
+          <UiSkeleton v-if="loading && activeSteps.length === 0" type="list-item" :count="3" />
+          <ul v-else :class="STEP_LIST_CLASSES">
+            <li
+              v-for="(step, idx) in formattedSteps"
+              :key="idx"
+              :class="STEP_ITEM_CLASSES"
+              data-testid="work-steps-item"
+            >
+              <span :class="[STEP_ICON_BOX_CLASSES, step.failed ? 'text-danger' : 'text-muted']" aria-hidden="true">
+                <svg class="size-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
                   <path :d="STEP_ICON_PATHS[step.icon]" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
-                <span class="shrink-0 font-medium">{{ step.summary }}</span>
-                <span
-                  v-if="step.detail"
-                  class="min-w-0 truncate rounded-sm bg-surface px-1.5 py-0.5 font-mono text-tiny text-muted"
-                  :title="step.detail"
-                >
-                  {{ step.detail }}
-                </span>
-              </li>
-            </ul>
-          </div>
+              </span>
+              <div class="flex min-w-0 flex-col">
+                <span class="text-caption font-medium" :class="step.failed ? 'text-danger' : 'text-ink'">{{ step.summary }}</span>
+                <span v-if="step.detail" class="mt-0.5 break-all font-mono text-tiny text-muted">{{ step.detail }}</span>
+              </div>
+            </li>
+          </ul>
         </div>
       </div>
     </Teleport>

@@ -6,7 +6,7 @@ use tokio::process::Command;
 
 use crate::claude::{
     base_command_for_provider, classify_provider_error, Access, ClaudeError, Reply, ToolActivity, ToolCategory,
-    ToolStatus, TurnActivity, TurnUsage,
+    ToolStatus, TurnActivity, TurnUsage, tool_args_summary,
 };
 use crate::mcp::{ExternalMcpServer, McpSession};
 use crate::permissions::PermissionLevel;
@@ -371,6 +371,7 @@ fn collect_codex_tools(item: &Json, tools: &mut Vec<ToolActivity>) {
                 detail: None,
                 result: output,
                 exit_code,
+                args: None,
             });
         }
         "file_change" | "patch_apply" => {
@@ -410,6 +411,7 @@ fn collect_codex_tools(item: &Json, tools: &mut Vec<ToolActivity>) {
                         detail: None,
                         result: None,
                         exit_code: None,
+                        args: None,
                     });
                 }
             } else if let Some(path) = item
@@ -433,6 +435,7 @@ fn collect_codex_tools(item: &Json, tools: &mut Vec<ToolActivity>) {
                     detail: None,
                     result: None,
                     exit_code: None,
+                    args: None,
                 });
             }
         }
@@ -472,6 +475,7 @@ fn collect_codex_tools(item: &Json, tools: &mut Vec<ToolActivity>) {
                 detail: None,
                 result: None,
                 exit_code: None,
+                args: item.get("arguments").and_then(tool_args_summary),
             });
         }
         "web_search" => {
@@ -498,6 +502,7 @@ fn collect_codex_tools(item: &Json, tools: &mut Vec<ToolActivity>) {
                 detail: None,
                 result: None,
                 exit_code: None,
+                args: None,
             });
         }
         _ => {}

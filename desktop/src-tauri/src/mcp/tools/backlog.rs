@@ -22,17 +22,20 @@ const USER_REQUEST_HEADING: &str = "<pedido_do_usuario> (texto literal; vale mai
 const USER_REQUEST_END: &str = "</pedido_do_usuario>";
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct ListArgs {
     column: Option<String>,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct LabelArgs {
     item_id: String,
     label: String,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct ResponsibleArgs {
     item_id: String,
     agent: String,
@@ -41,16 +44,19 @@ pub(super) struct ResponsibleArgs {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct ItemArgs {
     item_id: String,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct ReadArgs {
     id: String,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct CreateArgs {
     title: String,
     description: Option<String>,
@@ -58,6 +64,7 @@ pub(super) struct CreateArgs {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct UpdateArgs {
     id: String,
     title: Option<String>,
@@ -68,6 +75,7 @@ pub(super) struct UpdateArgs {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct MoveArgs {
     id: String,
     column: String,
@@ -364,9 +372,9 @@ pub(super) fn ember_delegation_to_leader(
     }
     if !leaders.iter().any(|entry| entry.leader == *helper) {
         return Err(format!(
-            "{} não é líder de time. Delegue ao líder do time: {}.",
-            context.team.name_of(helper),
-            leaders_text(&leaders, &context.team)
+            "{name} não é líder de time. Delegue ao líder do time ({}) e peça na task que ele repasse o pedido a {name}.",
+            leaders_text(&leaders, &context.team),
+            name = context.team.name_of(helper),
         ));
     }
     let Some(item) = item_id else {
@@ -457,6 +465,7 @@ pub(super) fn update_card(app: &AppHandle, binding: &Binding, args: UpdateArgs) 
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 #[serde(deny_unknown_fields)]
 pub(super) struct SubmitForReviewArgs {
     item_id: Option<String>,

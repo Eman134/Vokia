@@ -16,6 +16,7 @@ use super::{
 use super::backlog::record_backlog_change;
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct SavePlanArgs {
     item_id: String,
     #[serde(flatten)]
@@ -23,6 +24,7 @@ pub(super) struct SavePlanArgs {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct CriterionArgs {
     artifact_id: String,
     criterion_id: String,
@@ -62,6 +64,7 @@ pub(super) fn set_artifact_criterion(app: &AppHandle, binding: &Binding, args: C
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct ArtifactArgs {
     op: String,
     id: Option<String>,

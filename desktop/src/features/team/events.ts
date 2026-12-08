@@ -59,6 +59,7 @@ export interface ToolActivity {
   durationMs?: number
   detail?: ToolDetail
   result?: string
+  args?: string
 }
 
 export type TurnPlanStepStatus = 'pending' | 'in_progress' | 'completed'

@@ -22,13 +22,14 @@ use super::super::slot::{Delegation, DelegationIntent, SlotDecision};
 use super::backlog::{ember_delegation_to_leader, ensure_title_length};
 use super::{
     refusal_or_system, to_json, ToolText, VARIABLES_FAILURE, DECISION_ALREADY_REGISTERED,
-    DECISION_REGISTERED, DELEGATION_CONTINUE, DELEGATION_DUPLICATE,
+    DECISION_REGISTERED, DELEGATION_CONTINUE,
     DELEGATION_GENERAL_KIND, DELEGATION_LIMIT, DELEGATION_NO_ITEM,
     DELEGATION_NOTICE_STATUS, DELEGATION_PENDING_STATUS, DELEGATION_REGISTERED, DELEGATION_TO_SELF, EMPTY_VALUE, INVALID_OP, MAX_DELEGATIONS_PER_REPLY, NON_INTEGER_VALUE, NO_VARIABLES_IN_EXCHANGE, OP_APPEND, OP_SET,
     PROPOSAL_ALREADY_REGISTERED, PROPOSAL_EMPTY_TITLE, PROPOSAL_REGISTERED,
     SYSTEM_FAILURE, UNSUPPORTED_VALUE,
 };
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct SetVariableArgs {
     name: String,
     op: String,
@@ -37,8 +38,11 @@ pub(super) struct SetVariableArgs {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct DelegateArgs {
     agent: String,
+    // Sessões anteriores à v0.28 ainda chamam com `request` no histórico; o brief continua validado.
+    #[serde(alias = "request")]
     task: String,
     what: Option<String>,
     why: Option<String>,
@@ -56,6 +60,7 @@ pub(super) struct DelegateArgs {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct DecisionArgs {
     kind: String,
     title: String,
@@ -64,17 +69,20 @@ pub(super) struct DecisionArgs {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct ProposalArgs {
     title: String,
     detail: Option<String>,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct CommandsListArgs {
     domain: Option<String>,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(super) struct PostChannelArgs {
     channel: String,
     text: String,
@@ -217,16 +225,15 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
         ping_seconds: args.ping_seconds,
         notify,
     };
-    match delegation_room(&binding.slot.lock().delegations, &helper, &intent)? {
-        Room::Repeated => return Ok(DELEGATION_DUPLICATE.to_string()),
-        Room::Open => {}
-    }
+    check_delegation_room(&binding.slot.lock().delegations, &helper, &intent)?;
     let snapshot = orchestration_snapshot(app)?;
     if !notify {
+        // O Ember fica fora do mapa: a regra dele é só a de delegar a líderes, não as setas entre camadas.
         if binding.agent == Agent::ember() {
             ember_delegation_to_leader(app, binding, &helper, intent.item_id.as_deref())?;
+        } else {
+            check_intent(snapshot.as_ref(), &team, &binding.agent, &helper, kind, event)?;
         }
-        check_intent(snapshot.as_ref(), &team, &binding.agent, &helper, kind, event)?;
     }
     // Aviso não é trabalho: vai como texto simples, sem as seções do pedido.
     let request = if notify {
@@ -235,45 +242,57 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
         let role = role_summary(app, &team, snapshot.as_ref(), &helper);
         brief.render(&role, intent.kind.as_deref(), intent.item_id.as_deref())
     };
-    let mut slot = binding.slot.lock();
-    slot.delegations.push(Delegation {
+    let delegation = Delegation {
         agent: helper,
         request,
         intent,
-    });
-    Ok(delegation_registered(&slot.delegations, &team))
+    };
+    let mut slot = binding.slot.lock();
+    // Reenviar ao mesmo agente, tipo e item costuma ser correção do pedido: vale o último.
+    let headline = match slot
+        .delegations
+        .iter()
+        .position(|registered| same_slot(registered, &delegation.agent, &delegation.intent))
+    {
+        Some(index) => {
+            let headline = format!(
+                "Delegação a {} atualizada: a anterior, do mesmo tipo e item nesta resposta, foi substituída.",
+                team.name_of(&delegation.agent)
+            );
+            slot.delegations[index] = delegation;
+            headline
+        }
+        None => {
+            slot.delegations.push(delegation);
+            DELEGATION_REGISTERED.to_string()
+        }
+    };
+    Ok(delegation_registered(&headline, &slot.delegations, &team))
 }
 
-enum Room {
-    Open,
-    Repeated,
+fn same_slot(registered: &Delegation, helper: &Agent, intent: &DelegationIntent) -> bool {
+    registered.agent == *helper
+        && registered.intent.item_id == intent.item_id
+        && registered.intent.kind == intent.kind
 }
 
-// Repetido não ocupa vaga; o teto é só de pedidos de trabalho, para um aviso não tomar a vaga de uma delegação.
-fn delegation_room(
+// Substituir não ocupa vaga nova; o teto é só de pedidos de trabalho, para um aviso não tomar a vaga de uma delegação.
+fn check_delegation_room(
     registered: &[Delegation],
     helper: &Agent,
     intent: &DelegationIntent,
-) -> Result<Room, String> {
-    let repeated = registered.iter().any(|delegation| {
-        delegation.agent == *helper
-            && delegation.intent.item_id == intent.item_id
-            && delegation.intent.kind == intent.kind
-    });
-    if repeated {
-        return Ok(Room::Repeated);
-    }
+) -> Result<(), String> {
     let work = registered
         .iter()
-        .filter(|delegation| !delegation.intent.notify)
+        .filter(|delegation| !delegation.intent.notify && !same_slot(delegation, helper, intent))
         .count();
     if !intent.notify && work >= MAX_DELEGATIONS_PER_REPLY {
         return Err(DELEGATION_LIMIT.to_string());
     }
-    Ok(Room::Open)
+    Ok(())
 }
 
-fn delegation_registered(delegations: &[Delegation], team: &Team) -> String {
+fn delegation_registered(headline: &str, delegations: &[Delegation], team: &Team) -> String {
     let lines: Vec<String> = delegations
         .iter()
         .map(|delegation| {
@@ -291,7 +310,7 @@ fn delegation_registered(delegations: &[Delegation], team: &Team) -> String {
         })
         .collect();
     format!(
-        "{DELEGATION_REGISTERED}
+        "{headline}
 Delegações nesta resposta:
 {}
 {DELEGATION_CONTINUE}",

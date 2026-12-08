@@ -11,7 +11,7 @@ const SAVE_ITEM_PLAN_DESCRIPTION: &str = "Grava o plano de um card do backlog. s
 const LIST_MOVEMENTS_DESCRIPTION: &str =
     "Lista as passagens de trabalho recentes entre agentes do projeto.";
 const SAVE_ITEM_PLAN_BAD_ARGUMENTS: &str =
-    "Argumentos inválidos para save_item_plan: confira o schema da ferramenta.";
+    "Argumentos inválidos para save_item_plan (missing field `item_id`): confira o schema da ferramenta.";
 
 fn description_of(tool: &str) -> String {
     definitions()

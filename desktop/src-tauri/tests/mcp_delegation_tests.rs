@@ -1,12 +1,12 @@
 use serde_json::json;
+use tauri::Manager;
 
 use super::backlog_tests::world;
 use super::*;
 use crate::agents::Agent;
 
 const REGISTERED: &str = "Delegação registrada.";
-const DUPLICATE: &str =
-    "Delegação repetida ignorada: esse agente já recebeu este tipo de pedido neste item nesta resposta.";
+const REPLACED: &str = "Delegação a Vexa atualizada: a anterior, do mesmo tipo e item nesta resposta, foi substituída.";
 const LIMIT: &str = "Limite de delegações por resposta atingido.";
 const EMPTY_TASK: &str = "Informe o campo task da delegação: o que entregar, descrito como resultado.";
 const TO_SELF: &str = "Você não pode delegar a si mesmo.";
@@ -146,7 +146,7 @@ fn pedido_vazio_ou_em_branco_e_recusado() {
 }
 
 #[test]
-fn delegacao_igual_na_mesma_resposta_e_ignorada_com_aviso_e_a_primeira_fica() {
+fn delegacao_igual_na_mesma_resposta_substitui_a_anterior() {
     let world = world();
     let project = world.project("a");
     let axiom = world.leader(project);
@@ -165,8 +165,8 @@ fn delegacao_igual_na_mesma_resposta_e_ignorada_com_aviso_e_a_primeira_fica() {
     let collected = axiom.slot.end();
 
     assert!(!second.is_error, "{}", second.text);
-    assert_eq!(second.text, DUPLICATE);
-    assert_eq!(requests(&collected), vec!["Primeiro"]);
+    assert!(second.text.starts_with(REPLACED), "{}", second.text);
+    assert_eq!(requests(&collected), vec!["Segundo"]);
 }
 
 #[test]
@@ -197,7 +197,7 @@ fn varias_delegacoes_na_mesma_resposta_ficam_registradas_com_contexto() {
 
     assert!(!last.is_error, "{}", last.text);
     assert!(
-        last.text.contains("Ember · geral · sem item · aviso enviado"),
+        last.text.contains("Ember · geral · sem item · aviso, com retorno a você"),
         "{}",
         last.text
     );
@@ -351,6 +351,28 @@ mod map_rules {
     }
 
     #[test]
+    fn ember_delegando_a_membro_e_orientado_a_pedir_o_repasse_ao_lider() {
+        let world = world();
+        let project = world.project("a");
+        enforced_map(&world, SEQUENTIAL);
+        let ember = world.agent("ember", "Ember", project);
+
+        ember.slot.begin(None, None, None);
+        let refused = world.call(&ember, "delegate", work("Vexa", "Dê um oi"));
+        let relayed = world.call(&ember, "delegate", work("Axiom", "Peça a Vexa que dê um oi"));
+        let collected = ember.slot.end();
+
+        assert!(refused.is_error);
+        assert_eq!(
+            refused.text,
+            "Vexa não é líder de time. Delegue ao líder do time (Time (líder Axiom)) e peça na task que ele repasse o pedido a Vexa."
+        );
+        assert!(!relayed.is_error, "{}", relayed.text);
+        assert_eq!(collected.delegations.len(), 1);
+        assert_eq!(collected.delegations[0].agent, agent("axiom"));
+    }
+
+    #[test]
     fn destino_sem_regra_a_partir_da_camada_e_recusado_e_nada_e_gravado() {
         let world = world();
         let project = world.project("a");
@@ -438,7 +460,7 @@ mod map_rules {
     }
 
     #[test]
-    fn segunda_delegacao_ao_mesmo_par_e_ignorada_e_a_primeira_fica() {
+    fn segunda_delegacao_ao_mesmo_par_substitui_a_primeira() {
         let world = world();
         let project = world.project("a");
         enforced_map(&world, SEQUENTIAL);
@@ -458,8 +480,8 @@ mod map_rules {
         let collected = axiom.slot.end();
 
         assert!(!second.is_error, "{}", second.text);
-        assert_eq!(second.text, DUPLICATE);
-        assert_eq!(requests(&collected), vec!["Um"]);
+        assert!(second.text.starts_with(REPLACED), "{}", second.text);
+        assert_eq!(requests(&collected), vec!["Dois"]);
     }
 
     #[test]
@@ -615,4 +637,57 @@ fn delegacao_de_trabalho_chega_no_brief_com_papel_e_campo_obrigatorio_faltando_e
     assert!(request.starts_with("<papel>Você é Vexa"), "{request}");
     assert!(request.contains(&format!("<tarefa tipo=\"implementar\" card=\"{card}\">")), "{request}");
     assert!(request.contains("<retorno>Devolva o resultado</retorno>"), "{request}");
+}
+
+#[test]
+fn delegate_aceita_o_id_interno_do_agente_alem_do_nome() {
+    let world = world();
+    let project = world.project("a");
+    let axiom = world.leader(project);
+    let providers = world.app.state::<crate::providers::ProviderRegistry>();
+    let lyra = world
+        .app
+        .state::<crate::agents::AgentRegistry>()
+        .create(
+            &crate::agents::AgentDraft {
+                name: "Lyra".to_string(),
+                role: "Dev".to_string(),
+                avatar: "onix".to_string(),
+                cli: "claude".to_string(),
+                model: "sonnet".to_string(),
+                command: "claude".to_string(),
+                ..Default::default()
+            },
+            &providers,
+        )
+        .expect("agente criado");
+    assert_ne!(lyra.id.as_str(), "lyra");
+
+    axiom.slot.begin(None, None, None);
+    let outcome = world.call(&axiom, "delegate", work(lyra.id.as_str(), "Revise a API"));
+    let collected = axiom.slot.end();
+
+    assert!(!outcome.is_error, "{}", outcome.text);
+    assert_eq!(collected.delegations.len(), 1);
+    assert_eq!(collected.delegations[0].agent, lyra.id);
+}
+
+#[test]
+fn delegate_com_request_do_schema_antigo_vira_task_e_mantem_o_brief_obrigatorio() {
+    let world = world();
+    let project = world.project("a");
+    let axiom = world.leader(project);
+
+    axiom.slot.begin(None, None, None);
+    let legacy_only = world.call(&axiom, "delegate", json!({ "agent": "Vexa", "request": "Revise o login" }));
+    let mut legacy_brief = work("Vexa", "ignorado");
+    legacy_brief.as_object_mut().unwrap().remove("task");
+    legacy_brief["request"] = json!("Revise o login");
+    let accepted = world.call(&axiom, "delegate", legacy_brief);
+    let collected = axiom.slot.end();
+
+    assert!(legacy_only.is_error);
+    assert!(!legacy_only.text.starts_with("Argumentos inválidos"), "{}", legacy_only.text);
+    assert!(!accepted.is_error, "{}", accepted.text);
+    assert_eq!(requests(&collected), vec!["Revise o login"]);
 }
