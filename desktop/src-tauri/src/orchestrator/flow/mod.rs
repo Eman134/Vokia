@@ -112,14 +112,16 @@ fn pick_team_instance(
     let Ok(flow) = state.flow.lock() else {
         return recipient.clone();
     };
-    instances::pick_with_affinity(
+    let key_of = |candidate: &Agent| SessionKey {
+        project_id,
+        agent: candidate.clone(),
+    };
+    instances::pick_for_item(
         recipient,
         max_instances,
+        |candidate| item_id.is_some_and(|item| flow.running.get(&key_of(candidate)).is_some_and(|running| running == item)),
         |candidate| {
-            let key = SessionKey {
-                project_id,
-                agent: candidate.clone(),
-            };
+            let key = key_of(candidate);
             flow.pending.contains_key(&key) || flow.running.contains_key(&key)
         },
         |candidate| {
@@ -132,6 +134,31 @@ fn pick_team_instance(
         },
     )
     .unwrap_or_else(|| recipient.clone())
+}
+
+fn request_instance(app: &AppHandle, state: &AppState, project_id: i64, recipient: &Agent, item_id: Option<&str>) -> Agent {
+    if *recipient == Agent::ember() {
+        pick_ember_instance(state, project_id)
+    } else {
+        pick_team_instance(app, state, project_id, recipient, item_id)
+    }
+}
+
+// Mesma escolha de instância que o pedido faria agora; ocupada quer dizer que ele entraria na fila dela.
+pub fn request_target(
+    app: &AppHandle,
+    state: &AppState,
+    project_id: i64,
+    recipient: &Agent,
+    item_id: Option<&str>,
+) -> Result<(Agent, bool), FlowError> {
+    let agent = request_instance(app, state, project_id, recipient, item_id);
+    let flow = state.flow.lock().map_err(|_| FlowError::QueuePoisoned)?;
+    let busy = flow.pending.contains_key(&SessionKey {
+        project_id,
+        agent: agent.clone(),
+    });
+    Ok((agent, busy))
 }
 
 pub async fn handle_request(
@@ -233,11 +260,7 @@ pub(super) async fn handle_request_from(
         }
     }
     let resolved_agent = if context.resumed_run.is_none() {
-        if recipient == Agent::ember() {
-            pick_ember_instance(state, project_id)
-        } else {
-            pick_team_instance(app, state, project_id, &recipient, context.item_id.as_deref())
-        }
+        request_instance(app, state, project_id, &recipient, context.item_id.as_deref())
     } else {
         recipient
     };

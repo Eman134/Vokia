@@ -68,3 +68,24 @@ fn replica_mostra_o_nome_do_perfil_base_seguido_do_numero() {
     assert_eq!(display_name(&team, &replica_id(&vexa, 3)), "Vexa 3");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn instancia_que_executa_o_card_recebe_a_mensagem_mesmo_ocupada() {
+    let base = vexa();
+    let owner = replica_id(&base, 2);
+    let busy = [base.clone(), owner.clone()];
+
+    let picked = pick_for_item(&base, 3, |agent| *agent == owner, busy_among(&busy), |_| false);
+
+    assert_eq!(picked, Some(owner));
+}
+
+#[test]
+fn sem_dono_do_card_vale_a_instancia_ociosa() {
+    let base = vexa();
+    let busy = [base.clone()];
+
+    let picked = pick_for_item(&base, 3, |_| false, busy_among(&busy), |_| false);
+
+    assert_eq!(picked, Some(replica_id(&base, 2)));
+}

@@ -84,6 +84,7 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("team", "discard_interrupted_run", "Descarta uma execução interrompida.", "Para abandonar uma execução interrompida que não deve mais continuar.", empty_object_schema),
     exposed("team", "set_agent_paused", "Pausa ou retoma um agente em um projeto.", "Para pausar ou retomar um agente em um projeto sem excluí-lo.", empty_object_schema),
     exposed("team", "stop_agent_turn", "Interrompe o turno em andamento de um agente sem pausá-lo.", "Para parar imediatamente o pensamento/execução atual de um agente (projectId, agent, itemId opcional).", schema_stop_agent_turn),
+    exposed("team", "request_target", "Diz qual instância do agente atenderia um pedido agora e se ela está ocupada. Parâmetros: projectId, to; opcional: itemId (o card fica com a instância que já o executa). Devolve { agent, busy }; busy true quer dizer que o pedido entraria na fila dessa instância.", "Para decidir entre enviar já, corrigir o turno ativo (send_request com steer) ou deixar o pedido pendente na fila.", empty_object_schema),
     exposed("team", "list_queued_requests", "Lista os pedidos persistidos na fila de entrada.", "Para consultar os pedidos aguardando envio na fila.", empty_object_schema),
     exposed("team", "enqueue_queued_request", "Adiciona um pedido na fila persistida. Parâmetros: projectId, to, text, channelId (opcional), itemId (opcional), attachments (opcional), userAuthored (opcional, true só para texto digitado pelo usuário).", "Para enfileirar um pedido persistido no banco.", empty_object_schema),
     exposed("team", "ask_btw", "Faz uma pergunta rápida (/btw) sem ferramentas, sem entrar na fila e sem interromper o turno ativo. Parâmetros: question, agent (opcional), projectId (opcional).", "Para responder dúvidas rápidas em paralelo durante uma tarefa.", schema_ask_btw),
@@ -388,6 +389,7 @@ async fn run(
         "set_agent_paused" => json_result(team::set_agent_paused_exec(app, parse_args(arguments)?)),
         "stop_agent_turn" => json_result(team::stop_agent_turn_exec(app, parse_args(arguments)?).await),
         "list_queued_requests" => json_result(team::list_queued_requests_exec(app)),
+        "request_target" => json_result(team::request_target_exec(app, parse_args(arguments)?)),
         "enqueue_queued_request" => json_result(team::enqueue_queued_request_exec(
             app,
             parse_args(arguments)?,

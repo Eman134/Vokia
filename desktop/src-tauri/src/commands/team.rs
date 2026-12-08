@@ -302,6 +302,30 @@ pub(crate) async fn stop_agent_turn_exec(
     .map_err(|error| error.to_string())
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestTargetArgs {
+    pub project_id: i64,
+    pub to: Agent,
+    #[serde(default)]
+    pub item_id: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestTarget {
+    pub agent: Agent,
+    pub busy: bool,
+}
+
+pub(crate) fn request_target_exec(app: &AppHandle, args: RequestTargetArgs) -> Result<RequestTarget, String> {
+    ensure_agent_exists(&app.state::<AgentRegistry>(), &args.to)?;
+    let state = app.state::<AppState>();
+    let (agent, busy) = orchestrator::request_target(app, &state, args.project_id, &args.to, args.item_id.as_deref())
+        .map_err(|error| error.to_string())?;
+    Ok(RequestTarget { agent, busy })
+}
+
 pub(crate) fn list_queued_requests_exec(app: &AppHandle) -> Result<Vec<QueuedRequestRecord>, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
@@ -501,6 +525,11 @@ pub async fn stop_agent_turn(
         },
     )
     .await
+}
+
+#[tauri::command]
+pub fn request_target(app: AppHandle, args: RequestTargetArgs) -> Result<RequestTarget, String> {
+    request_target_exec(&app, args)
 }
 
 #[tauri::command]

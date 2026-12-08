@@ -17,9 +17,11 @@ pub(crate) fn pick(
     max_instances: i64,
     busy: impl Fn(&Agent) -> bool,
 ) -> Option<Agent> {
-    std::iter::once(base.clone())
-        .chain((2..=max_instances).map(|n| replica_id(base, n as u32)))
-        .find(|agent| !busy(agent))
+    instances_of(base, max_instances).find(|agent| !busy(agent))
+}
+
+fn instances_of(base: &Agent, max_instances: i64) -> impl Iterator<Item = Agent> + '_ {
+    std::iter::once(base.clone()).chain((2..=max_instances).map(|n| replica_id(base, n as u32)))
 }
 
 // Reaproveita primeiro uma instância ociosa com afinidade (ex.: sessão/contexto prévio do mesmo card)
@@ -30,13 +32,23 @@ pub(crate) fn pick_with_affinity(
     busy: impl Fn(&Agent) -> bool,
     preferred: impl Fn(&Agent) -> bool,
 ) -> Option<Agent> {
-    let candidates = || {
-        std::iter::once(base.clone())
-            .chain((2..=max_instances).map(|n| replica_id(base, n as u32)))
-    };
-    candidates()
+    instances_of(base, max_instances)
         .find(|agent| !busy(agent) && preferred(agent))
-        .or_else(|| candidates().find(|agent| !busy(agent)))
+        .or_else(|| instances_of(base, max_instances).find(|agent| !busy(agent)))
+}
+
+// A instância que já executa o card fica com a mensagem dele, mesmo ocupada: o pedido entra na fila dela,
+// com a mesma sessão e worktree, em vez de abrir outra réplica sem o contexto do card.
+pub(crate) fn pick_for_item(
+    base: &Agent,
+    max_instances: i64,
+    owns_item: impl Fn(&Agent) -> bool,
+    busy: impl Fn(&Agent) -> bool,
+    preferred: impl Fn(&Agent) -> bool,
+) -> Option<Agent> {
+    instances_of(base, max_instances)
+        .find(|agent| owns_item(agent))
+        .or_else(|| pick_with_affinity(base, max_instances, busy, preferred))
 }
 
 #[cfg(test)]
