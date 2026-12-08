@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
+import packageJson from '../../../package.json'
 import ThemeSwitch from '../theme/ThemeSwitch.vue'
 import { useFeed } from '../team/useFeed'
 import { useTheme } from '../theme/useTheme'
@@ -552,7 +553,7 @@ function toOptions(labels: readonly string[]) {
       <ThemeSwitch v-if="item.control.kind === 'theme'" />
       <div v-else-if="item.control.kind === 'app-version'" :class="STACK_CLASSES">
         <div class="flex items-baseline gap-1.5">
-          <b class="text-control text-ink">{{ updater.currentVersion ?? '0.24.2' }}</b>
+          <b class="text-control text-ink">{{ updater.currentVersion ?? packageJson.version }}</b>
           <span class="text-small text-muted">
             {{ updater.checking ? t('settings.checking') : (updater.readyText ?? (updater.status === 'idle' ? t('settings.upToDate') : updater.status)) }}
           </span>
