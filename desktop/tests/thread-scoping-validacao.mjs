@@ -5,7 +5,8 @@ import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
 const { screenEntries } = jiti('../src/features/team/timeline.ts')
-const { buildRunPrompt, runTitleOf } = jiti('../src/features/backlog/useRunItem.ts')
+const { buildRunPrompt } = jiti('../src/features/backlog/useRunItem.ts')
+const { runTitleOf } = jiti('../src/features/backlog/runPrompt.ts')
 
 console.log('=== Iniciando Validação de Thread Scoping (item-16) ===\n')
 

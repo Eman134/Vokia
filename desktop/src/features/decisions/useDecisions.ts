@@ -6,6 +6,7 @@ import { useBalloons } from '../balloon/useBalloons'
 import { useProjects } from '../projects/useProjects'
 import type { Agent, VokiaDecision } from '../team/events'
 import { answerDecision, dismissDecision } from '../team/teamApi'
+import { listPendingDecisions } from '../team/taskCard/taskCardApi'
 import { useFeed } from '../team/useFeed'
 import { useLogs } from '../team/useLogs'
 import { UNDO_WINDOW_MS, type CardKind } from './decisionCopy'
@@ -101,6 +102,17 @@ export const useDecisions = defineStore('decisions', () => {
     }
   }
 
+  // Decisões gravadas antes de o app fechar voltam sem balão: o usuário já foi avisado quando foram pedidas.
+  async function restore(): Promise<void> {
+    try {
+      const stored = await listPendingDecisions()
+      const known = new Set(pending.value.map((decision) => decision.id))
+      pending.value = [...pending.value, ...stored.filter((decision) => !known.has(decision.id))].sort((a, b) => a.id - b.id)
+    } catch (error) {
+      feed.feed.push({ type: 'error', message: t('decisions.restoreError', { error: String(error) }) })
+    }
+  }
+
   function logAnswer(entry: AnswerLogEntry): void {
     answerLog.value = [...answerLog.value, entry].slice(-ANSWER_LOG_LIMIT)
     answerLogTotal.value += 1
@@ -187,7 +199,7 @@ export const useDecisions = defineStore('decisions', () => {
     awaiting.clear()
   }
 
-  return { pending, resolved, answerLog, answerLogTotal, cards, pendingCount, open, apply, answer, dismiss, undo, answerPermission, setOpen, toggle, stop }
+  return { pending, resolved, answerLog, answerLogTotal, cards, pendingCount, open, apply, restore, answer, dismiss, undo, answerPermission, setOpen, toggle, stop }
 })
 
 export function registerDecisionEvents(): void {

@@ -43,6 +43,7 @@ export const KIND_LABELS: Record<CardKind, string> = {
   get revisao() { return t('decisions.kind.revisao') },
   get validacao() { return t('decisions.kind.validacao') },
   get consentimento() { return t('decisions.kind.consentimento') },
+  get acao_manual() { return t('decisions.kind.acao_manual') },
   get permissao() { return t('decisions.kind.permissao') },
 }
 
@@ -60,6 +61,8 @@ export interface CardAction {
   readonly answer: string
   message: (agent: string, subject: string) => string
   disabled?: boolean
+  // Ação que exige motivo: a resposta vai como "<answer>: <motivo>".
+  motive?: boolean
 }
 
 const APPROVE_ACTION: CardAction = {
@@ -107,13 +110,62 @@ const CONSENT_ACTIONS: readonly CardAction[] = [
   },
 ]
 
+// Espelham CHECKPOINT_APPROVE/CHECKPOINT_ADJUST de src-tauri/src/orchestrator/checkpoint.rs: o backend compara o texto exato.
+export const CHECKPOINT_APPROVE_ANSWER = 'Aprovar'
+export const CHECKPOINT_ADJUST_ANSWER = 'Ajustar'
+// A resposta da ação manual volta como texto ao agente, que trabalha em português.
+const MANUAL_DONE_ANSWER = 'Feito'
+const MANUAL_BLOCKED_ANSWER = 'Não consigo'
+
+// Ponto de revisão de etapa: o backend abre a revisão com exatamente estas duas opções.
+export function isCheckpoint(kind: CardKind, options: readonly string[]): boolean {
+  return kind === 'revisao' && options.includes(CHECKPOINT_APPROVE_ANSWER) && options.includes(CHECKPOINT_ADJUST_ANSWER)
+}
+
+const CHECKPOINT_ACTIONS: readonly CardAction[] = [
+  {
+    id: 'checkpoint-approve',
+    get label() { return t('decisions.checkpointApprove') },
+    variant: 'approve',
+    answer: CHECKPOINT_APPROVE_ANSWER,
+    message: (agent, subject) => t('decisions.checkpointApprovedMessage', { agent, subject }),
+  },
+  {
+    id: 'checkpoint-adjust',
+    get label() { return t('decisions.checkpointAdjust') },
+    variant: 'quiet',
+    answer: CHECKPOINT_ADJUST_ANSWER,
+    message: (agent, subject) => t('decisions.checkpointAdjustMessage', { agent, subject }),
+    motive: true,
+  },
+]
+
+const MANUAL_ACTIONS: readonly CardAction[] = [
+  {
+    id: 'manual-done',
+    get label() { return t('decisions.manualDone') },
+    variant: 'approve',
+    answer: MANUAL_DONE_ANSWER,
+    message: (agent, subject) => t('decisions.manualDoneMessage', { agent, subject }),
+  },
+  {
+    id: 'manual-blocked',
+    get label() { return t('decisions.manualBlocked') },
+    variant: 'quiet',
+    answer: MANUAL_BLOCKED_ANSWER,
+    message: (agent, subject) => t('decisions.manualBlockedMessage', { agent, subject }),
+    motive: true,
+  },
+]
+
 const PERMISSION_ACTIONS: readonly CardAction[] = [
   { ...APPROVE_ACTION, answer: PERMISSION_ALLOW },
   { ...DENY_ACTION, answer: PERMISSION_DENY },
   { ...ALWAYS_ACTION, answer: PERMISSION_ALWAYS },
 ]
 
-export function actionsFor(kind: CardKind, _agent: string): CardAction[] {
+export function actionsFor(kind: CardKind, _agent: string, options: readonly string[] = []): CardAction[] {
+  if (isCheckpoint(kind, options)) return [...CHECKPOINT_ACTIONS]
   switch (kind) {
     case 'aprovacao':
       return [APPROVE_ACTION, DENY_ACTION, ALWAYS_ACTION]
@@ -121,6 +173,8 @@ export function actionsFor(kind: CardKind, _agent: string): CardAction[] {
       return [...PERMISSION_ACTIONS]
     case 'consentimento':
       return [...CONSENT_ACTIONS]
+    case 'acao_manual':
+      return [...MANUAL_ACTIONS]
     case 'revisao':
     case 'validacao':
       return []
@@ -138,6 +192,10 @@ export function optionMessage(kind: DecisionKind, agent: string, answer: string)
 
 export function acceptsTypedAnswer(kind: CardKind, _optionCount: number): boolean {
   return kind === 'escolha' || kind === 'pergunta'
+}
+
+export function motiveAnswer(action: CardAction, motive: string): string {
+  return `${action.answer}: ${motive.trim()}`
 }
 
 export function chosenAnswer(selected: string | null, typed: string): string {

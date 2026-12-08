@@ -16,8 +16,8 @@ import { parseProposal, planForExecution, userRequestParagraphs } from './planPr
 import { isStageDone, stagesOf } from '../artifacts/planProgress'
 import type { OrchestrationSnapshot } from '../orchestration/orchestrationTypes'
 import { useOrchestration } from '../orchestration/useOrchestration'
+import { RUN_TITLE_PREFIX } from './runPrompt'
 
-const RUN_TITLE_PREFIX = 'Execute o item'
 const SENT_PREFIX = 'Execução enviada para '
 const QUEUED_SUFFIX = ' está ocupado; o pedido espera na fila dele.'
 // Com o card nessas colunas há execução (ou resto dela): Rodar não envia outro pedido.
@@ -58,12 +58,6 @@ export function buildRunPrompt(item: BacklogItem, planText: string): string {
   if (planText) sections.push(`${tr('runItem.planHeading')}:\n${planForExecution(planText)}`)
   sections.push(tr('runItem.runClosing'))
   return sections.join('\n\n')
-}
-
-const RUN_HEADER = new RegExp(`^${RUN_TITLE_PREFIX} "(.*)"\\.$`)
-
-export function runTitleOf(text: string): string | undefined {
-  return RUN_HEADER.exec(text.split('\n', 1)[0] ?? '')?.[1]
 }
 
 // Só o app escreve estas notas ao rodar um card; o que o agente move com #card tem outra atividade por último.

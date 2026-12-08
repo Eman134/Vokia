@@ -414,7 +414,6 @@
     "threadPanelAria": "Painel da thread",
     "allParticipants": "Todos ({count})",
     "subthreads": "Subthreads:",
-    "taskProgressTitle": "Progresso da task",
     "composer": {
       "fallbackPlaceholder": "Mensagem para o time",
       "fieldLabel": "Mensagem rápida",
@@ -1954,7 +1953,8 @@
       "revisao": "Revisão",
       "validacao": "Validação",
       "permissao": "Permissão",
-      "consentimento": "Consentimento"
+      "consentimento": "Consentimento",
+      "acao_manual": "Ação manual"
     },
     "validationReturn": "Devolver",
     "validationReturnPrefix": "Devolver: ",
@@ -1981,7 +1981,18 @@
     "consentAllow": "Ativar Firecrawl",
     "consentDeny": "Não ativar",
     "consentAllowedMessage": "Firecrawl ativado · {agent} pode usar",
-    "consentDeniedMessage": "Firecrawl recusado · {agent} segue sem ele"
+    "consentDeniedMessage": "Firecrawl recusado · {agent} segue sem ele",
+    "checkpointApprove": "Aprovar e seguir",
+    "checkpointApprovedMessage": "Você aprovou a etapa de {agent}: {subject}",
+    "checkpointAdjust": "Pedir ajuste",
+    "checkpointAdjustMessage": "Você pediu ajuste a {agent}: {subject}",
+    "manualDone": "Feito",
+    "manualDoneMessage": "Você avisou {agent} que concluiu: {subject}",
+    "manualBlocked": "Não consigo",
+    "manualBlockedMessage": "Você avisou {agent} que não conseguiu: {subject}",
+    "motiveLabel": "{action}: conte o motivo",
+    "motiveSend": "Enviar",
+    "restoreError": "Não deu para recuperar as decisões pendentes: {error}"
   },
   "runItem": {
     "descriptionHeading": "Descrição",
@@ -3916,6 +3927,60 @@
       "testOk": "Conexão ok: {count} ferramentas em {ms} ms.",
       "testError": "Falha no teste: {error}",
       "saveError": "Não foi possível salvar: {error}"
+    }
+  },
+  "taskCard": {
+    "aria": "Execução da task {title}",
+    "loadError": "Não deu para carregar o andamento da task: {error}",
+    "actionError": "A ação na task falhou: {error}",
+    "phase": {
+      "fila": "Na fila",
+      "executando": "Executando",
+      "pausando": "Pausando",
+      "pausada": "Pausada",
+      "aguardando_voce": "Aguardando você",
+      "revisao": "Em revisão",
+      "concluida": "Concluída",
+      "parada": "Parada",
+      "falhou": "Falhou"
+    },
+    "agentState": {
+      "sending": "enviando",
+      "thinking": "trabalhando",
+      "waiting": "aguardando",
+      "idle": "livre"
+    },
+    "criteria": "{done}/{total} critérios",
+    "startedAt": "desde {time}",
+    "tookTime": "levou {hours}h{minutes}min",
+    "stageWaiting": "revisão",
+    "reviewGate": "Pausar para revisar ao concluir {title}",
+    "reviewGateOn": "com revisão",
+    "actionNeeded": "Ação necessária",
+    "pauseAfterStep": "Pausar após o passo atual",
+    "resume": "Retomar",
+    "stop": "Parar",
+    "pausingHint": "Pausa assim que o passo atual terminar.",
+    "deliverables": "Entregáveis ({count})",
+    "details": "Detalhes ({count})",
+    "needsYou": "precisa de você",
+    "artifact": {
+      "document": "Documento",
+      "kind": {
+        "video": "Vídeo",
+        "image": "Imagem",
+        "audio": "Áudio",
+        "pdf": "PDF",
+        "other": "Arquivo"
+      },
+      "openAria": "Abrir {title}",
+      "produced": "{agent} gerou {title}",
+      "zoom": "Alternar zoom",
+      "noPreview": "Sem pré-visualização para este arquivo. Abra no app padrão.",
+      "loading": "Carregando…",
+      "reveal": "Mostrar na pasta",
+      "openExternal": "Abrir no app padrão",
+      "viewInArtifacts": "Ver em Artefatos"
     }
   }
 }

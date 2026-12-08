@@ -2,9 +2,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation, type PendingMessageTarget } from '../../shell/useNavigation'
-import type { Agent, TurnActivity, TurnPlan, TurnPlanStep } from './events'
+import type { Agent, TurnActivity } from './events'
 import { presenceOf } from './agentStateStyle'
-import type { TurnPlanCardStatus } from './useTurnPlans'
 import { useQueueItems } from './useQueueItems'
 import QueuedEntry from './QueuedEntry.vue'
 import { agentName } from './agents'
@@ -20,7 +19,13 @@ import {
   type PendingAgentEntry,
 } from './pendingAgents'
 import MessageEntry from './MessageEntry.vue'
-import TaskProgressTimeline from './TaskProgressTimeline.vue'
+import TaskRunCard from './taskCard/TaskRunCard.vue'
+import TaskRunMini from './taskCard/TaskRunMini.vue'
+import { ENDED_PHASES, type LinkedArtifact } from './taskCard/taskCardApi'
+import { currentStage } from './taskCard/taskRunView'
+import { useTaskCards } from './taskCard/useTaskCards'
+import ArtifactLightbox from '../artifacts/preview/ArtifactLightbox.vue'
+import ArtifactMiniPreview from '../artifacts/preview/ArtifactMiniPreview.vue'
 import AutoPermissionGroup from './AutoPermissionGroup.vue'
 import PermissionRow from './PermissionRow.vue'
 import DecisionCard from '../decisions/DecisionCard.vue'
@@ -33,7 +38,6 @@ import { useThreads } from './useThreads'
 import { GENERAL_CHANNEL_NAME, LOGS_CHANNEL_NAME, TRIAGE_CHANNEL_NAME } from '../channels/channelRouting'
 import { useBacklog } from '../backlog/useBacklog'
 import { COLUMN_LABEL, type BacklogColumn } from '../backlog/backlogTypes'
-import { useOrchestration } from '../orchestration/useOrchestration'
 import VokiaMascot from '../brand/VokiaMascot.vue'
 import { useProjects } from '../projects/useProjects'
 import { useGraphScan } from '../memory/useGraphScan'
@@ -99,7 +103,7 @@ function channelName(target: number | typeof GENERAL_CHANNEL_NAME): string | nul
 const threads = useThreads()
 const backlog = useBacklog()
 const projectsStore = useProjects()
-const orchestration = useOrchestration()
+const taskCards = useTaskCards()
 const graphScan = useGraphScan()
 const activeThread = computed(() => (feed.screen.kind === 'thread' ? threads.find(feed.screen.itemId) : undefined))
 
@@ -129,66 +133,45 @@ const activeThreadTarget = computed(() => activeSubthread.value ?? activeThread.
 const activeThreadItemId = computed(() =>
   feed.screen.kind === 'thread' ? (feed.screen.subItemId ?? feed.screen.itemId) : undefined,
 )
-const taskProgressPlan = computed<{ plan: TurnPlan; status: TurnPlanCardStatus } | null>(() => {
-  if (feed.screen.kind !== 'thread' || !activeThreadItemId.value) return null
-  const target = activeThreadTarget.value
-  const card = backlog.items.find((item) => item.id === activeThreadItemId.value)
-  const subs = target?.subthreads ?? []
-  const criteria = card?.criteria ?? []
-  const projectId = projectsStore.selected?.id ?? null
-  const taskStages = orchestration.snapshot?.taskStages ?? []
-  const isCardDone = card?.column === 'Done'
-  const steps: TurnPlanStep[] =
-    subs.length > 0
-      ? subs.map((sub, index) => {
-          const lotMatch = /\.(\d+)$/.exec(sub.itemId)
-          const lotNumber = lotMatch ? Number(lotMatch[1]) : index + 1
-          const criterionDone = criteria.some(
-            (c) => (c.id === `crit-${lotNumber}` || c.id === `c${lotNumber}`) && c.done,
-          )
-          const stageState =
-            projectId !== null
-              ? taskStages.find((stage) => stage.projectId === projectId && stage.itemId === sub.itemId)?.state
-              : undefined
-          const isCompleted =
-            isCardDone ||
-            sub.column === 'Done' ||
-            sub.column === 'In review' ||
-            stageState === 'concluida' ||
-            criterionDone
-          const isInProgress =
-            !isCompleted &&
-            (sub.status === 'working' ||
-              sub.column === 'In progress' ||
-              stageState === 'em_andamento' ||
-              stageState === 'aguardando')
-          return {
-            id: sub.itemId,
-            text: `${sub.publicId ?? sub.itemId} · ${sub.title}`,
-            status: isCompleted ? 'completed' : isInProgress ? 'in_progress' : 'pending',
-          }
-        })
-      : criteria.map((criterion) => ({
-          id: criterion.id,
-          text: criterion.text,
-          status: isCardDone || criterion.done ? 'completed' : 'pending',
-        }))
-  if (steps.length === 0) return null
-  const rawColumn = target?.column ?? card?.column
-  const allPending = steps.every((step) => step.status === 'pending')
-  if ((rawColumn === 'Backlog' || rawColumn === 'Ready') && allPending && target?.status !== 'working') {
-    return null
-  }
-  const allDone = steps.every((step) => step.status === 'completed')
-  const status: TurnPlanCardStatus = allDone ? 'completed' : 'active'
-  return { plan: { steps }, status }
+const threadRootId = computed(() => (feed.screen.kind === 'thread' ? feed.screen.itemId : undefined))
+const threadRunCards = computed(() =>
+  threadRootId.value ? taskCards.cardsOf(projectsStore.selected?.id ?? null, threadRootId.value) : [],
+)
+const runCardById = computed(() => new Map(threadRunCards.value.map((card) => [card.execution.id, card])))
+const liveRunCard = computed(() => {
+  const latest = threadRunCards.value.at(-1)
+  return latest && !ENDED_PHASES.has(latest.phase) ? latest : undefined
 })
+const liveRunCardEl = ref<HTMLElement | null>(null)
+const lightboxArtifact = ref<LinkedArtifact | null>(null)
+// Decisões do card que não estão num card de execução vivo (conversa fora de execução) aparecem no fio.
+const threadDecisionCards = computed(() => {
+  const rootId = threadRootId.value
+  if (!rootId || liveRunCard.value) return []
+  return decisions.cards.filter(
+    (card) => card.kind !== 'consentimento' && card.itemId !== null && (card.itemId === rootId || card.itemId.startsWith(`plano-${rootId}.`)),
+  )
+})
+
+watch(
+  [threadRootId, () => projectsStore.selected?.id],
+  ([itemId, projectId]) => {
+    if (itemId && projectId !== undefined) void taskCards.load(projectId, itemId)
+  },
+  { immediate: true },
+)
+
+function bindRunCard(executionId: number, element: unknown): void {
+  if (executionId !== liveRunCard.value?.execution.id) return
+  liveRunCardEl.value = element instanceof HTMLElement ? element : null
+}
+
 const effectiveThreadColumn = computed<BacklogColumn | undefined>(() => {
   if (feed.screen.kind !== 'thread') return undefined
   const raw = activeThreadTarget.value?.column
   if (!raw) return undefined
-  // Mantém cabeçalho coerente com o rodapé quando ainda existem etapas/critérios pendentes.
-  if (raw === 'In review' && taskProgressPlan.value !== null && taskProgressPlan.value.status !== 'completed') {
+  // Mantém o cabeçalho coerente com o card vivo quando ainda há etapa pendente.
+  if (raw === 'In review' && liveRunCard.value && currentStage(liveRunCard.value)) {
     return 'In progress'
   }
   return raw
@@ -600,6 +583,7 @@ watch(
       v-model="logsFilter"
     />
     <section ref="scroller" :class="BODY_CLASSES" @scroll="onScroll">
+      <TaskRunMini v-if="liveRunCard" :card="liveRunCard" :target="liveRunCardEl" :root="scroller ?? null" />
       <UiNotice v-if="clearFailure" class="mb-6" :text="clearFailure" @close="clearFailure = null" />
       <TriageChannelPanel v-if="feed.screen.kind === 'triage'" />
       <LogsChannelPanel v-else-if="feed.screen.kind === 'logs'" :filter="logsFilter" />
@@ -623,8 +607,28 @@ watch(
         </template>
       </UiEmpty>
       <ol v-if="feed.screen.kind !== 'logs'" class="flex w-full min-w-0 flex-col gap-2">
-        <li v-for="item in feed.timeline" :key="item.start">
-          <div v-if="item.type === 'group'" class="flex flex-col gap-2">
+        <li v-for="item in feed.timeline" :key="item.key">
+          <template v-if="item.type === 'task-run'">
+            <div
+              v-if="runCardById.get(item.executionId) && projectsStore.selected"
+              :ref="(element) => bindRunCard(item.executionId, element)"
+              class="my-1 scroll-mt-12"
+            >
+              <TaskRunCard
+                :card="runCardById.get(item.executionId)!"
+                :project-id="projectsStore.selected.id"
+                :absorbed="feed.absorbedByExecution.get(item.executionId) ?? []"
+                @open-artifact="lightboxArtifact = $event"
+              />
+            </div>
+          </template>
+          <div v-else-if="item.type === 'artifact'" class="flex flex-col gap-1.5 py-1" data-testid="thread-artifact">
+            <p class="text-caption text-muted">
+              {{ t('taskCard.artifact.produced', { agent: item.artifact.author ? agentName(item.artifact.author) : t('artifacts.document.anonymousAuthor'), title: item.artifact.title }) }}
+            </p>
+            <ArtifactMiniPreview :artifact="item.artifact" @open="lightboxArtifact = $event" />
+          </div>
+          <div v-else-if="item.type === 'group'" class="flex flex-col gap-2">
             <div
               v-for="(message, index) in item.messages"
               :key="index"
@@ -647,6 +651,7 @@ watch(
           <PermissionRow :permission="screenPermissions[0]" :pending-count="screenPermissions.length" />
         </li>
         <DecisionCard v-for="card in consentCards" :key="card.key" :card="card" />
+        <DecisionCard v-for="card in threadDecisionCards" :key="card.key" :card="card" />
       </ol>
       <div
         role="status"
@@ -704,14 +709,7 @@ watch(
         </li>
       </ol>
     </section>
-    <ConversationComposer v-if="projectsStore.selected !== null">
-      <template #top>
-        <TaskProgressTimeline
-          v-if="taskProgressPlan"
-          :plan="taskProgressPlan.plan"
-          :status="taskProgressPlan.status"
-        />
-      </template>
-    </ConversationComposer>
+    <ConversationComposer v-if="projectsStore.selected !== null" />
+    <ArtifactLightbox :artifact="lightboxArtifact" @close="lightboxArtifact = null" />
   </section>
 </template>

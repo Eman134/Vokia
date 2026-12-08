@@ -414,7 +414,6 @@
     "threadPanelAria": "Thread panel",
     "allParticipants": "All ({count})",
     "subthreads": "Subthreads:",
-    "taskProgressTitle": "Task progress",
     "composer": {
       "fallbackPlaceholder": "Message the team",
       "fieldLabel": "Quick message",
@@ -1954,7 +1953,8 @@
       "revisao": "Review",
       "validacao": "Validation",
       "permissao": "Permission",
-      "consentimento": "Consent"
+      "consentimento": "Consent",
+      "acao_manual": "Manual action"
     },
     "validationReturn": "Return",
     "validationReturnPrefix": "Return: ",
@@ -1981,7 +1981,18 @@
     "consentAllow": "Enable Firecrawl",
     "consentDeny": "Don't enable",
     "consentAllowedMessage": "Firecrawl enabled · {agent} can use it",
-    "consentDeniedMessage": "Firecrawl declined · {agent} continues without it"
+    "consentDeniedMessage": "Firecrawl declined · {agent} continues without it",
+    "checkpointApprove": "Approve and continue",
+    "checkpointApprovedMessage": "You approved {agent}'s stage: {subject}",
+    "checkpointAdjust": "Ask for changes",
+    "checkpointAdjustMessage": "You asked {agent} for changes: {subject}",
+    "manualDone": "Done",
+    "manualDoneMessage": "You told {agent} you finished: {subject}",
+    "manualBlocked": "I can't",
+    "manualBlockedMessage": "You told {agent} you couldn't: {subject}",
+    "motiveLabel": "{action}: tell why",
+    "motiveSend": "Send",
+    "restoreError": "Couldn't restore pending decisions: {error}"
   },
   "runItem": {
     "descriptionHeading": "Description",
@@ -3916,6 +3927,60 @@
       "testOk": "Connection ok: {count} tools in {ms} ms.",
       "testError": "Test failed: {error}",
       "saveError": "Could not save: {error}"
+    }
+  },
+  "taskCard": {
+    "aria": "Run of task {title}",
+    "loadError": "Couldn't load task progress: {error}",
+    "actionError": "The task action failed: {error}",
+    "phase": {
+      "fila": "Queued",
+      "executando": "Running",
+      "pausando": "Pausing",
+      "pausada": "Paused",
+      "aguardando_voce": "Waiting on you",
+      "revisao": "In review",
+      "concluida": "Done",
+      "parada": "Stopped",
+      "falhou": "Failed"
+    },
+    "agentState": {
+      "sending": "sending",
+      "thinking": "working",
+      "waiting": "waiting",
+      "idle": "idle"
+    },
+    "criteria": "{done}/{total} criteria",
+    "startedAt": "since {time}",
+    "tookTime": "took {hours}h{minutes}m",
+    "stageWaiting": "review",
+    "reviewGate": "Pause for review when {title} finishes",
+    "reviewGateOn": "with review",
+    "actionNeeded": "Action needed",
+    "pauseAfterStep": "Pause after current step",
+    "resume": "Resume",
+    "stop": "Stop",
+    "pausingHint": "Pauses once the current step finishes.",
+    "deliverables": "Deliverables ({count})",
+    "details": "Details ({count})",
+    "needsYou": "needs you",
+    "artifact": {
+      "document": "Document",
+      "kind": {
+        "video": "Video",
+        "image": "Image",
+        "audio": "Audio",
+        "pdf": "PDF",
+        "other": "File"
+      },
+      "openAria": "Open {title}",
+      "produced": "{agent} produced {title}",
+      "zoom": "Toggle zoom",
+      "noPreview": "No preview for this file. Open it in the default app.",
+      "loading": "Loading…",
+      "reveal": "Show in folder",
+      "openExternal": "Open in default app",
+      "viewInArtifacts": "View in Artifacts"
     }
   }
 }

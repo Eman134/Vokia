@@ -15,6 +15,7 @@ import { registerEconomyEvents } from '../usage/useEconomy'
 import { registerUsageEvents } from '../usage/useUsage'
 import { registerUsageLimitEvents } from '../usage/useUsageLimit'
 import { registerRosterEvents } from './useRoster'
+import { registerTaskCardEvents } from './taskCard/useTaskCards'
 import { registerTurnPlanEvents } from './useTurnPlans'
 
 // Um store novo que trate eventos do backend exporta o seu registrar e entra aqui; useFeed.ts não muda.
@@ -33,6 +34,7 @@ export function registerEventHandlers(): void {
   registerProviderEvents()
   registerRosterEvents()
   registerStepRouteEvents()
+  registerTaskCardEvents()
   registerTemporaryOverrideEvents()
   registerTurnPlanEvents()
   registerUsageEvents()

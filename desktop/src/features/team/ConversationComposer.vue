@@ -309,7 +309,6 @@ async function useChip(id: string): Promise<void> {
 
 <template>
   <div :class="FOOTER_CLASSES" data-testid="conversation-composer">
-    <slot name="top" />
     <VokiaDecisionBadge :text="draft" />
     <div
       v-if="requests.pendingQuote"

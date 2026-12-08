@@ -9,6 +9,7 @@ import type { Agent } from './events'
 import { showsAsThread, threadStatus, type ThreadStatus } from './threadStatus'
 import { isBetweenAgents } from './timeline'
 import { useFeed } from './useFeed'
+import { useTaskCards } from './taskCard/useTaskCards'
 
 export interface TaskThread {
   itemId: string
@@ -31,6 +32,7 @@ export const useThreads = defineStore('threads', () => {
   const feed = useFeed()
 
   const decisions = useDecisions()
+  const taskCards = useTaskCards()
   const projects = useProjects()
 
   const threads = computed<TaskThread[]>(() => {
@@ -90,7 +92,9 @@ export const useThreads = defineStore('threads', () => {
       const status = threadStatus({
         column,
         isTriaging,
-        hasOpenQuestion: decisions.pending.some((decision) => decision.itemId === item.id && decision.projectId === projectId),
+        hasOpenQuestion:
+          decisions.pending.some((decision) => decision.itemId === item.id && decision.projectId === projectId) ||
+          taskCards.needsUser(projectId ?? null, item.id),
         hasPendingPermission: [...working].some((agent) => waitingOnYou.has(agent)),
         hasWorkingAgent: working.size > 0,
       })

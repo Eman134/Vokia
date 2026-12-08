@@ -11,6 +11,8 @@ import type {
 import type { Channel } from '../channels/channelsApi'
 import { channelOf, GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import { isAutomaticPermission } from './permissionSummary'
+import { runTitleOf } from '../backlog/runPrompt'
+import type { LinkedArtifact } from './taskCard/taskCardApi'
 
 export type FeedEntry =
   | VokiaMessage
@@ -22,9 +24,27 @@ export type FeedEntry =
   | VokiaTurnContinuation
 
 export type TimelineItem =
-  | { type: 'entry'; start: number; entry: FeedEntry }
-  | { type: 'group'; start: number; messages: VokiaMessage[] }
-  | { type: 'permissions'; start: number; agent: Agent; results: FeedPermissionResult[] }
+  | { type: 'entry'; key: string; entry: FeedEntry }
+  | { type: 'group'; key: string; messages: VokiaMessage[] }
+  | { type: 'permissions'; key: string; agent: Agent; results: FeedPermissionResult[] }
+  | { type: 'task-run'; key: string; executionId: number }
+  | { type: 'artifact'; key: string; artifact: LinkedArtifact }
+
+// Item que não vem do feed (card de execução, artefato gerado): entra na linha do tempo pela hora dele.
+export type TimelineExtra =
+  | { time: number; item: { type: 'task-run'; key: string; executionId: number } }
+  | { time: number; item: { type: 'artifact'; key: string; artifact: LinkedArtifact } }
+
+export interface ExecutionWindow {
+  id: number
+  startedAt: number
+  endedAt: number | null
+}
+
+// O pedido de execução sai logo depois de o card entrar em andamento, mas os relógios do app e do banco
+// podem divergir por alguns instantes; o término fecha o card antes do último cartão de resultado chegar.
+const EXECUTION_START_GRACE_MS = 5_000
+const EXECUTION_END_GRACE_MS = 5_000
 
 export function isBetweenAgents(message: VokiaMessage): boolean {
   return message.from !== 'user' && message.to !== 'user'
@@ -218,25 +238,98 @@ function entryInChannel(entry: FeedEntry, target: number | typeof GENERAL_CHANNE
   return target === GENERAL_CHANNEL_NAME ? channel === GENERAL_CHANNEL_ID : channel === target
 }
 
-export function buildTimeline(feed: readonly FeedEntry[], includeErrors = false): TimelineItem[] {
+function entryTime(entry: FeedEntry): number | undefined {
+  return entry.type === 'error' ? undefined : entry.time
+}
+
+function windowOf(time: number, windows: readonly ExecutionWindow[]): ExecutionWindow | undefined {
+  return windows.find(
+    (window) =>
+      time >= window.startedAt - EXECUTION_START_GRACE_MS &&
+      (window.endedAt === null || time <= window.endedAt + EXECUTION_END_GRACE_MS),
+  )
+}
+
+// O que é andamento da execução e não conversa com o usuário: o card mostra isso em Detalhes.
+function isExecutionNoise(entry: FeedEntry): boolean {
+  switch (entry.type) {
+    case 'message':
+      return isBetweenAgents(entry) || (entry.from === 'user' && runTitleOf(entry.text) !== undefined)
+    case 'task-result':
+    case 'turn-continuation':
+      return true
+    default:
+      return false
+  }
+}
+
+export interface ThreadPartition {
+  visible: FeedEntry[]
+  absorbed: Map<number, FeedEntry[]>
+}
+
+// Separa a thread de um card: o andamento de cada execução vai para o card dela; o resto fica na conversa.
+export function partitionThread(entries: readonly FeedEntry[], windows: readonly ExecutionWindow[]): ThreadPartition {
+  const visible: FeedEntry[] = []
+  const absorbed = new Map<number, FeedEntry[]>()
+  for (const entry of entries) {
+    const time = entryTime(entry)
+    const window = time === undefined || !isExecutionNoise(entry) ? undefined : windowOf(time, windows)
+    if (window === undefined) {
+      visible.push(entry)
+    } else {
+      absorbed.set(window.id, [...(absorbed.get(window.id) ?? []), entry])
+    }
+  }
+  return { visible, absorbed }
+}
+
+export function executionExtras(windows: readonly ExecutionWindow[], artifacts: readonly LinkedArtifact[]): TimelineExtra[] {
+  const runs: TimelineExtra[] = windows.map((window) => ({
+    time: window.startedAt - EXECUTION_START_GRACE_MS,
+    item: { type: 'task-run', key: `run-${window.id}`, executionId: window.id },
+  }))
+  const produced: TimelineExtra[] = artifacts.map((artifact) => ({
+    time: artifact.createdAt,
+    item: { type: 'artifact', key: `artifact-${artifact.id}`, artifact },
+  }))
+  return [...runs, ...produced].sort((a, b) => a.time - b.time)
+}
+
+export function buildTimeline(
+  feed: readonly FeedEntry[],
+  includeErrors = false,
+  extras: readonly TimelineExtra[] = [],
+): TimelineItem[] {
   const items: TimelineItem[] = []
+  let nextExtra = 0
+  const flushExtrasUntil = (time: number) => {
+    while (nextExtra < extras.length && extras[nextExtra]!.time <= time) {
+      items.push(extras[nextExtra]!.item)
+      nextExtra += 1
+    }
+  }
   feed.forEach((entry, index) => {
     // Erros vão para o canal #logs e popup da Actionbar, não para a conversa comum.
     if (entry.type === 'error' && !includeErrors) return
+    const time = entryTime(entry)
+    if (time !== undefined) flushExtrasUntil(time)
     const last = items.at(-1)
+    const key = `entry-${index}`
     if (entry.type === 'permission-result' && isAutomaticPermission(entry)) {
       if (last?.type === 'permissions' && last.agent === entry.agent) {
         last.results.push(entry)
       } else {
-        items.push({ type: 'permissions', start: index, agent: entry.agent, results: [entry] })
+        items.push({ type: 'permissions', key, agent: entry.agent, results: [entry] })
       }
     } else if (entry.type !== 'message' || !isBetweenAgents(entry)) {
-      items.push({ type: 'entry', start: index, entry })
+      items.push({ type: 'entry', key, entry })
     } else if (last?.type === 'group') {
       last.messages.push(entry)
     } else {
-      items.push({ type: 'group', start: index, messages: [entry] })
+      items.push({ type: 'group', key, messages: [entry] })
     }
   })
+  flushExtrasUntil(Number.POSITIVE_INFINITY)
   return items
 }

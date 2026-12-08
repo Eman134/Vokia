@@ -1,3 +1,4 @@
+import type { TaskCardSnapshot } from './taskCard/taskCardApi'
 import type { OrchTaskStage } from '../orchestration/orchestrationTypes'
 import type { ExecutionMode } from '../permissions/executionModes'
 import type { RouteReason, StepClass } from '../routing/routingApi'
@@ -246,7 +247,14 @@ export interface VokiaExecutionModeChanged {
   mode: ExecutionMode
 }
 
-export type DecisionKind = 'aprovacao' | 'escolha' | 'pergunta' | 'revisao' | 'validacao' | 'consentimento'
+export type DecisionKind =
+  | 'aprovacao'
+  | 'escolha'
+  | 'pergunta'
+  | 'revisao'
+  | 'validacao'
+  | 'consentimento'
+  | 'acao_manual'
 
 export interface VokiaDecision {
   type: 'decision'
@@ -450,6 +458,13 @@ export interface VokiaBatchProgress {
   done: boolean
 }
 
+export interface VokiaTaskCardUpdated {
+  type: 'task-card-updated'
+  projectId: number
+  itemId: string
+  card: TaskCardSnapshot
+}
+
 export interface VokiaTaskStage {
   type: 'task-stage'
   stage: OrchTaskStage
@@ -572,6 +587,7 @@ export type VokiaEvent =
   | VokiaAgentNamed
   | VokiaBatchProgress
   | VokiaTaskStage
+  | VokiaTaskCardUpdated
   | VokiaTemporaryOverridesChanged
   | VokiaModelUnavailable
   | VokiaProviderDisabled

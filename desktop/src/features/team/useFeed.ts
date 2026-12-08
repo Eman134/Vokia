@@ -15,7 +15,18 @@ import {
 import { agentName, selectActiveAgents } from './agents'
 import { replicaOf } from './agentCopies'
 import { isPendingState, selectPendingAgents } from './pendingAgents'
-import { buildTimeline, screenEntries, type ConversationScreen, type FeedEntry, type TimelineItem } from './timeline'
+import {
+  buildTimeline,
+  executionExtras,
+  partitionThread,
+  screenEntries,
+  type ConversationScreen,
+  type ExecutionWindow,
+  type FeedEntry,
+  type ThreadPartition,
+  type TimelineItem,
+} from './timeline'
+import { useTaskCards } from './taskCard/useTaskCards'
 import { useChannels } from '../channels/useChannels'
 import { GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import { answerPermission, type AgentProfile } from './teamApi'
@@ -181,18 +192,37 @@ export const useFeed = defineStore('feed', () => {
   const projectPermissions = computed(() =>
     permissions.value.filter((permission) => isSelectedProject(permission.projectId)),
   )
+  // Na thread de um card, cada execução vira um card vivo: o andamento dela sai da conversa e vai para o card.
+  // useTaskCards é lido aqui dentro, e não no setup, porque ele também depende deste store.
+  const threadCards = computed(() => {
+    const current = screen.value
+    return current.kind === 'thread' ? useTaskCards().cardsOf(projects.selected?.id ?? null, current.itemId) : []
+  })
+  const threadPartition = computed<ThreadPartition | null>(() => {
+    const current = screen.value
+    if (current.kind !== 'thread') return null
+    const threadAgents = activeAgentsForItems(new Set([current.subItemId ?? current.itemId]))
+    const windows: ExecutionWindow[] = threadCards.value.map((card) => card.execution)
+    return partitionThread(screenEntries(feed.value, current, channels.channels, threadAgents), windows)
+  })
   const timeline = computed<TimelineItem[]>(() => {
     const current = screen.value
     if (current.kind === 'triage') {
       const triagingIds = useBacklog().triagingIds
       return buildTimeline(screenEntries(feed.value, current, channels.channels, activeAgentsForItems(triagingIds), triagingIds))
     }
-    const threadAgents =
-      current.kind === 'thread'
-        ? activeAgentsForItems(new Set([current.subItemId ?? current.itemId]))
-        : undefined
-    return buildTimeline(screenEntries(feed.value, current, channels.channels, threadAgents), current.kind === 'logs')
+    const partition = threadPartition.value
+    if (partition !== null) {
+      const cards = threadCards.value
+      const extras = executionExtras(
+        cards.map((card) => card.execution),
+        cards.flatMap((card) => card.artifacts),
+      )
+      return buildTimeline(partition.visible, false, extras)
+    }
+    return buildTimeline(screenEntries(feed.value, current, channels.channels), current.kind === 'logs')
   })
+  const absorbedByExecution = computed(() => threadPartition.value?.absorbed ?? new Map<number, FeedEntry[]>())
 
   async function restoreHistory(): Promise<void> {
     try {
@@ -526,6 +556,7 @@ export const useFeed = defineStore('feed', () => {
     waitingFor,
     waitingLabel,
     timeline,
+    absorbedByExecution,
     screen,
     showScreen,
     permissions,

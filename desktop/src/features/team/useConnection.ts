@@ -81,6 +81,7 @@ export const useConnection = defineStore('connection', () => {
       await feed.restoreHistory()
       registerEventHandlers()
       unlisten = await listenTeamEvents(dispatchVokiaEvent)
+      await useDecisions().restore()
       stopListeningConnection = listenConnectionChanges(
         () => void refreshConnection(),
         () => {

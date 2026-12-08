@@ -7,7 +7,7 @@ export interface InlineDecision {
   options: string[]
 }
 
-const VALID_KINDS = new Set<DecisionKind>(['aprovacao', 'escolha', 'pergunta', 'revisao'])
+const VALID_KINDS = new Set<DecisionKind>(['aprovacao', 'escolha', 'pergunta', 'revisao', 'acao_manual'])
 const DECISION_LINE_RE = /^\s*(?:#decis[aã]o\s+)?(aprovacao|aprovação|escolha|pergunta|revisao|revisão)\|(.+)$/i
 
 function normalizeKind(raw: string): DecisionKind {

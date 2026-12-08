@@ -16,7 +16,9 @@ import {
   acceptsTypedAnswer,
   actionsFor,
   chosenAnswer as pickAnswer,
+  isCheckpoint,
   KIND_LABELS,
+  motiveAnswer,
   optionMessage,
   PERMISSION_ALWAYS,
   PERMISSION_DENY,
@@ -24,7 +26,7 @@ import {
 } from './decisionCopy'
 import { useDecisions, type PanelCard } from './useDecisions'
 
-const props = defineProps<{ card: PanelCard }>()
+const props = defineProps<{ card: PanelCard; compact?: boolean }>()
 
 const { t } = useI18n()
 const decisions = useDecisions()
@@ -32,9 +34,12 @@ const backlog = useBacklog()
 const navigation = useNavigation()
 const selected = ref<string | null>(null)
 const otherText = ref('')
+const motiveAction = ref<CardAction | null>(null)
+const motiveText = ref('')
 
 const name = computed(() => agentName(props.card.agent))
-const actions = computed(() => actionsFor(props.card.kind, name.value))
+const actions = computed(() => actionsFor(props.card.kind, name.value, props.card.options))
+const checkpoint = computed(() => isCheckpoint(props.card.kind, props.card.options))
 const isChoice = computed(() => acceptsTypedAnswer(props.card.kind, props.card.options.length))
 const subject = computed(() => (props.card.kind === 'permissao' ? props.card.detail : props.card.title))
 const chosenAnswer = computed(() => pickAnswer(selected.value, otherText.value))
@@ -66,6 +71,11 @@ function choose(option: string): void {
 }
 
 function run(action: CardAction): void {
+  if (action.motive) {
+    motiveAction.value = action
+    motiveText.value = ''
+    return
+  }
   const message = action.message(name.value, subject.value)
   if (props.card.permissionId !== null) {
     decisions.answerPermission(
@@ -77,6 +87,13 @@ function run(action: CardAction): void {
   } else if (props.card.decisionId !== null) {
     decisions.answer(props.card.decisionId, action.answer, message)
   }
+}
+
+function submitMotive(): void {
+  const action = motiveAction.value
+  if (action === null || motiveText.value.trim() === '' || props.card.decisionId === null) return
+  decisions.answer(props.card.decisionId, motiveAnswer(action, motiveText.value), action.message(name.value, subject.value))
+  motiveAction.value = null
 }
 
 function viewValidationCard(): void {
@@ -108,7 +125,8 @@ function dismissChoice(): void {
 
 <template>
   <li
-    class="min-w-0 rounded-md border border-line bg-surface px-3 py-2.5"
+    class="min-w-0 rounded-md border px-3 py-2.5"
+    :class="compact ? 'border-accent/40 bg-accent-soft/30' : 'border-line bg-surface'"
     :data-testid="`decision-card-${card.key}`"
     :data-kind="card.kind"
   >
@@ -133,9 +151,11 @@ function dismissChoice(): void {
         <span v-if="validationCriteria" class="ml-auto text-muted tabular-nums">{{ validationCriteria }}</span>
       </div>
       <p class="text-caption font-semibold text-ink">{{ validationTask?.title ?? card.title }}</p>
-      <p v-if="card.kind === 'revisao' && card.detail" class="text-meta leading-[1.35] text-ink">
-        {{ card.detail }}
-      </p>
+      <MarkdownText
+        v-if="card.kind === 'revisao' && card.detail"
+        :text="card.detail"
+        class="max-h-64 overflow-y-auto text-meta! leading-[1.35] text-ink"
+      />
       <p v-else-if="validationDescription" class="line-clamp-3 text-meta leading-[1.35] text-muted">
         {{ validationDescription }}
       </p>
@@ -162,9 +182,24 @@ function dismissChoice(): void {
         </UiButton>
       </div>
     </template>
+    <div v-else-if="motiveAction" class="mt-2 flex flex-col gap-2">
+      <UiField
+        v-model="motiveText"
+        :label="t('decisions.motiveLabel', { action: motiveAction.label })"
+        data-testid="decision-motive"
+        @keydown.enter.prevent="submitMotive"
+        @keydown.escape.prevent="motiveAction = null"
+      />
+      <div class="flex items-center justify-end gap-2">
+        <UiButton variant="quiet" size="sm" @press="motiveAction = null">{{ t('common.cancel') }}</UiButton>
+        <UiButton variant="primary" size="sm" :disabled="motiveText.trim() === ''" @press="submitMotive">
+          {{ t('decisions.motiveSend') }}
+        </UiButton>
+      </div>
+    </div>
     <div v-else class="mt-2 flex flex-wrap gap-2">
       <UiButton
-        v-if="isReviewCard"
+        v-if="isReviewCard && !checkpoint"
         variant="primary"
         size="sm"
         data-testid="validation-view-card"
