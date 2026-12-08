@@ -96,13 +96,15 @@ export function screenPlaceholder(
   rosterOrder: readonly Agent[] = [],
   threadTitle?: string,
   triageTarget?: TriageTarget | null,
+  threadAssignee: Agent | null = null,
 ): string | undefined {
   if (page !== CONVERSATIONS_PAGE) return undefined
   if (screen.kind === 'thread') {
-    if (screen.agent) {
+    const agent = screen.agent ?? threadAssignee
+    if (agent) {
       return threadTitle
-        ? t('team.screen.threadAgentTitle', { agent: nameOf(screen.agent), title: threadTitle })
-        : t('team.screen.threadAgent', { agent: nameOf(screen.agent) })
+        ? t('team.screen.threadAgentTitle', { agent: nameOf(agent), title: threadTitle })
+        : t('team.screen.threadAgent', { agent: nameOf(agent) })
     }
     return threadTitle ? t('team.screen.threadTitle', { title: threadTitle }) : t('team.screen.thread')
   }

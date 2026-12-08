@@ -11,7 +11,7 @@ const SLOT_OPEN = 'border-ink bg-surface-2'
 const CHEVRON_PATH = 'M3 5.5l3 3 3-3'
 // fixed escapa do overflow do diálogo (que não tem transform): o popover flutua por cima sem criar barra de rolagem.
 const POPOVER_CLASSES =
-  'fixed z-60 w-72 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-md border border-line bg-surface p-2 font-sans text-base font-normal leading-normal shadow-paper'
+  'fixed z-60 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-md border border-line bg-surface p-2 font-sans text-base font-normal leading-normal shadow-paper'
 const POPOVER_GAP = 6
 const VIEWPORT_MARGIN = 16
 
@@ -19,20 +19,23 @@ const open = ref(false)
 const wrap = ref<HTMLElement>()
 const trigger = ref<HTMLButtonElement>()
 const popover = ref<HTMLElement>()
-const position = ref({ top: 0, left: 0 })
+const position = ref({ top: 0, left: 0, maxHeight: 0 })
 const popoverId = useId()
 
-// Abre para baixo; sem espaço embaixo e com espaço em cima, abre para cima.
+// Abre para baixo; sem caber embaixo, abre no lado com mais espaço e rola dentro dele em vez de vazar da tela.
 function place(): void {
   if (!open.value || !trigger.value || !popover.value) return
   const slot = trigger.value.getBoundingClientRect()
-  const { width, height } = popover.value.getBoundingClientRect()
-  const below = slot.bottom + POPOVER_GAP
-  const above = slot.top - POPOVER_GAP - height
-  const fitsBelow = below + height <= window.innerHeight - VIEWPORT_MARGIN
-  const top = fitsBelow || above < VIEWPORT_MARGIN ? below : above
+  const { width } = popover.value.getBoundingClientRect()
+  const contentHeight = popover.value.scrollHeight
+  const spaceBelow = window.innerHeight - VIEWPORT_MARGIN - (slot.bottom + POPOVER_GAP)
+  const spaceAbove = slot.top - POPOVER_GAP - VIEWPORT_MARGIN
+  const opensBelow = contentHeight <= spaceBelow || spaceBelow >= spaceAbove
+  const maxHeight = Math.max(0, opensBelow ? spaceBelow : spaceAbove)
+  const height = Math.min(contentHeight, maxHeight)
+  const top = opensBelow ? slot.bottom + POPOVER_GAP : slot.top - POPOVER_GAP - height
   const left = Math.max(VIEWPORT_MARGIN, Math.min(slot.left, window.innerWidth - width - VIEWPORT_MARGIN))
-  position.value = { top: Math.max(VIEWPORT_MARGIN, top), left }
+  position.value = { top, left, maxHeight }
 }
 
 async function close(): Promise<void> {
@@ -101,7 +104,7 @@ onUnmounted(() => {
       role="dialog"
       :aria-label="label"
       :class="POPOVER_CLASSES"
-      :style="{ top: `${position.top}px`, left: `${position.left}px` }"
+      :style="{ top: `${position.top}px`, left: `${position.left}px`, maxHeight: `${position.maxHeight}px` }"
     >
       <slot :close="close" />
     </div>

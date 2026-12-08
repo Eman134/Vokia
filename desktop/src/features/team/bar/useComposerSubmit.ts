@@ -70,8 +70,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
         return
       }
       const mention = mentionSpans(draft.value, confirmed.value)[0]?.agent ?? null
-      const threads = useThreads()
-      const threadAssignee = feed.screen.kind === 'thread' ? (threads.find(feed.screen.itemId)?.assignee ?? null) : null
+      const threadAssignee = useThreads().screenAssignee
       const dest = screenDestination(
         navigation.page,
         feed.screen,
@@ -199,10 +198,9 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
       return
     }
     const mention = mentionSpans(draft.value, confirmed.value)[0]?.agent ?? null
-    const threads = useThreads()
     const backlog = useBacklog()
     const triage = useTriage()
-    const threadAssignee = feed.screen.kind === 'thread' ? (threads.find(feed.screen.itemId)?.assignee ?? null) : null
+    const threadAssignee = useThreads().screenAssignee
     const triageItem =
       feed.screen.kind === 'triage'
         ? (backlog.items.find((item) => item.id === triage.selectedTriageId && backlog.triagingIds.has(item.id)) ??

@@ -1,7 +1,9 @@
 import { computed } from 'vue'
 import { defineStore } from 'pinia'
 import { useBacklog } from '../backlog/useBacklog'
-import type { BacklogColumn } from '../backlog/backlogTypes'
+import { isUnassigned, type BacklogColumn } from '../backlog/backlogTypes'
+import { useItemPlan } from '../backlog/useItemPlan'
+import { resolveExecutionAgent } from '../backlog/useRunItem'
 import { useDecisions } from '../decisions/useDecisions'
 import { useProjects } from '../projects/useProjects'
 import { useOrchestration } from '../orchestration/useOrchestration'
@@ -34,6 +36,8 @@ export const useThreads = defineStore('threads', () => {
   const decisions = useDecisions()
   const taskCards = useTaskCards()
   const projects = useProjects()
+  const itemPlan = useItemPlan()
+  const orchestration = useOrchestration()
 
   const threads = computed<TaskThread[]>(() => {
     const byItem = new Map<string, { participants: Set<Agent>; lastActivity: number; messageCount: number; exchangeCount: number }>()
@@ -66,16 +70,7 @@ export const useThreads = defineStore('threads', () => {
     }
 
     const projectId = projects.selected?.id
-    const orchestration = useOrchestration()
     const snapshot = orchestration.snapshot
-    const rootLeader = (): Agent | null => {
-      if (snapshot) {
-        if (snapshot.settings.leaderAgent) return snapshot.settings.leaderAgent
-        const teamLeader = snapshot.teams.find((t) => t.leaderAgent)?.leaderAgent
-        if (teamLeader) return teamLeader
-      }
-      return null
-    }
     const waitingOnYou = new Set(
       feed.permissions
         .filter((permission) => permission.projectId === null || permission.projectId === projectId)
@@ -98,15 +93,15 @@ export const useThreads = defineStore('threads', () => {
         hasPendingPermission: [...working].some((agent) => waitingOnYou.has(agent)),
         hasWorkingAgent: working.size > 0,
       })
+      // Mesmo agente que recebe o card ao rodar: quem a thread mostra é quem responde a ela.
+      const leader = resolveExecutionAgent(item, undefined, snapshot, itemPlan.planOf(item.id).agent)
       nodeById.set(item.id, {
         itemId: item.id,
         publicId: item.publicId,
         title: item.title,
         column,
         parentId: item.parent,
-        assignee: item.parent
-          ? (participants.at(-1) ?? null)
-          : (rootLeader() ?? participants[0] ?? participants.at(-1) ?? null),
+        assignee: item.parent && isUnassigned(item) ? (participants.at(-1) ?? leader) : leader,
         participants,
         lastActivity: bucket?.lastActivity ?? 0,
         messageCount: bucket?.messageCount ?? 0,
@@ -169,5 +164,9 @@ export const useThreads = defineStore('threads', () => {
     return findInTree(threads.value, itemId)
   }
 
-  return { threads, find }
+  const screenAssignee = computed<Agent | null>(() =>
+    feed.screen.kind === 'thread' ? (find(feed.screen.itemId)?.assignee ?? null) : null,
+  )
+
+  return { threads, find, screenAssignee }
 })
