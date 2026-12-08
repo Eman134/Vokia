@@ -207,6 +207,10 @@ await test('Cenário 3 — vokia-cli real ponta a ponta contra McpServer HTTP lo
     resolve(__dirname, '../src-tauri/target/debug/vokia-cli'),
   ]
   const binPath = possiblePaths.find((p) => existsSync(p))
+  if (!binPath && process.env.VOKIA_REQUIRE_CLI !== '1') {
+    console.log('[PULADO] Cenário 3 — binário vokia-cli não compilado em target/debug/ (defina VOKIA_REQUIRE_CLI=1 para exigir)')
+    return
+  }
   assert.ok(binPath, `binário vokia-cli não encontrado em target/debug/. Caminhos checados: ${possiblePaths.join(', ')}`)
 
   const VALID_TOKEN = 'token-secreto-vokia-mcp-e2e-2026'
@@ -328,8 +332,16 @@ await test('Cenário 3 — vokia-cli real ponta a ponta contra McpServer HTTP lo
       'delegate',
       '--agent',
       'Vexa',
-      '--request',
+      '--task',
       'Valide o fluxo integrado',
+      '--what',
+      'Validar fluxo ponta a ponta via vokia-cli',
+      '--why',
+      'Garantir compatibilidade do transporte CLI',
+      '--done',
+      'Todos os cenários passando sem erro',
+      '--returns',
+      'Resumo da validação',
     ])
     assert.equal(delegateResult.code, 0, `delegate falhou: ${delegateResult.stderr}`)
     assert.ok(delegateResult.stdout.includes('delegate executada com sucesso'))
@@ -359,7 +371,11 @@ await test('Cenário 3 — vokia-cli real ponta a ponta contra McpServer HTTP lo
     const delegateCall = recordedCalls.find((c) => c.params?.name === 'delegate')
     assert.deepEqual(delegateCall.params.arguments, {
       agent: 'Vexa',
-      request: 'Valide o fluxo integrado',
+      task: 'Valide o fluxo integrado',
+      what: 'Validar fluxo ponta a ponta via vokia-cli',
+      why: 'Garantir compatibilidade do transporte CLI',
+      done: 'Todos os cenários passando sem erro',
+      returns: 'Resumo da validação',
     })
 
     const decisionCall = recordedCalls.find((c) => c.params?.name === 'request_decision')

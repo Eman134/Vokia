@@ -72,9 +72,19 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo check --bins
 
+      - name: Compilar vokia-cli para testes
+        working-directory: desktop/src-tauri
+        run: cargo build --bin vokia-cli
+
       - name: Testes Rust
         working-directory: desktop/src-tauri
         run: cargo test --quiet -- --skip live_session --skip spawns_real_pty_process_and_reads_output
+
+      - name: Teste E2E do vokia-cli
+        working-directory: desktop
+        env:
+          VOKIA_REQUIRE_CLI: '1'
+        run: node tests/mcp-vokia-cli-validacao.mjs
 
       # Ativar `-- -D warnings` após limpar os 49 warnings legados de clippy (Fase 5 / P2).
       - name: Clippy
