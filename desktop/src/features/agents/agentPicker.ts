@@ -1,6 +1,7 @@
 import type { Agent, AgentState, TemporaryOverride } from '../team/events'
 import type { AgentProfile, CliPreset, ModelTier } from '../team/teamApi'
 import type { ActiveLlmConfig } from '../providers/useActiveLlm'
+import { t } from '../../i18n'
 
 export const ALL_AGENTS_OPTION_ID = '__all_agents__'
 export const DEFAULT_ALL_AGENTS_LABEL = 'Todos os agentes'
@@ -65,28 +66,24 @@ const KNOWN_PROVIDER_LABELS: Readonly<Record<string, string>> = {
   gemini: 'Gemini',
 }
 
-const PRESENCE_META: Record<AgentPresenceKind, Omit<AgentPresenceMeta, 'shortLabel'>> = {
+const PRESENCE_META: Record<AgentPresenceKind, Omit<AgentPresenceMeta, 'label' | 'shortLabel'>> = {
   working: {
     kind: 'working',
-    label: 'Trabalhando',
     badgeClasses: 'bg-ok text-accent-ink border-surface',
     priority: 0,
   },
   waiting: {
     kind: 'waiting',
-    label: 'Aguardando',
     badgeClasses: 'bg-warn text-accent-ink border-surface',
     priority: 1,
   },
   idle: {
     kind: 'idle',
-    label: 'Livre',
     badgeClasses: 'bg-surface text-muted border-graphite',
     priority: 2,
   },
   paused: {
     kind: 'paused',
-    label: 'Pausado',
     badgeClasses: 'bg-surface-2 text-ink border-line',
     priority: 3,
   },
@@ -98,18 +95,18 @@ export function normalizeSearchText(text: string): string {
 
 export function presenceMetaOf(state: AgentState | undefined, paused: boolean): AgentPresenceMeta {
   if (paused) {
-    return { ...PRESENCE_META.paused, shortLabel: 'pausado' }
+    return { ...PRESENCE_META.paused, label: t('agents.picker.presence.paused'), shortLabel: t('agents.picker.presence.shortPaused') }
   }
   if (state === 'thinking') {
-    return { ...PRESENCE_META.working, shortLabel: 'trabalhando' }
+    return { ...PRESENCE_META.working, label: t('agents.picker.presence.working'), shortLabel: t('agents.picker.presence.shortWorking') }
   }
   if (state === 'sending') {
-    return { ...PRESENCE_META.working, shortLabel: 'enviando' }
+    return { ...PRESENCE_META.working, label: t('agents.picker.presence.working'), shortLabel: t('agents.picker.presence.shortSending') }
   }
   if (state === 'waiting') {
-    return { ...PRESENCE_META.waiting, shortLabel: 'aguardando' }
+    return { ...PRESENCE_META.waiting, label: t('agents.picker.presence.waiting'), shortLabel: t('agents.picker.presence.shortWaiting') }
   }
-  return { ...PRESENCE_META.idle, shortLabel: 'livre' }
+  return { ...PRESENCE_META.idle, label: t('agents.picker.presence.idle'), shortLabel: t('agents.picker.presence.shortIdle') }
 }
 
 function capitalize(word: string): string {
@@ -322,5 +319,5 @@ export function buildAgentPickerOptions(input: BuildAgentPickerOptionsInput): Ag
 }
 
 export function emptyAgentSearchMessage(query: string): string {
-  return `Nenhum agente encontrado para «${query.trim()}»`
+  return t('agents.picker.emptyForQuery', { query: query.trim() })
 }

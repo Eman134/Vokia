@@ -82,7 +82,7 @@ function onOverlayClick(event: MouseEvent): void {
             <h3 :id="titleId" :class="TITLE_CLASSES">{{ confirmLabel }}</h3>
             <p :class="MESSAGE_CLASSES">{{ message }}</p>
             <div :class="ACTIONS_CLASSES">
-              <UiButton ref="cancelButton" variant="quiet" size="lg" data-testid="confirm-cancel" @press="close">Cancelar</UiButton>
+              <UiButton ref="cancelButton" variant="quiet" size="lg" data-testid="confirm-cancel" @press="close">{{ $t('common.cancel') }}</UiButton>
               <UiButton variant="danger" size="lg" :disabled="busy" data-testid="confirm-accept" @press="accept">
                 {{ confirmLabel }}
               </UiButton>

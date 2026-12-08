@@ -398,7 +398,6 @@ async function removeEnvVar(key: string): Promise<void> {
     </p>
     <p v-if="logoutMessage" class="text-small text-ok">{{ logoutMessage }}</p>
 
-    <!-- Painel de conexão assistida declarativa -->
     <div
       v-if="connectExpanded"
       :data-testid="`connect-panel-${provider.id}`"
@@ -507,7 +506,6 @@ async function removeEnvVar(key: string): Promise<void> {
       <p v-if="loginError" class="text-small text-danger">{{ loginError }}</p>
     </div>
 
-    <!-- Controles avançados em Configurações -->
     <div v-if="showSettingsControls" class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
       <div class="flex items-center gap-2">
         <UiSwitch
@@ -554,7 +552,6 @@ async function removeEnvVar(key: string): Promise<void> {
       </div>
     </div>
 
-    <!-- Seção Ambiente (variáveis e gateways opcionais) -->
     <div
       v-if="showSettingsControls && envExpanded"
       :data-testid="`env-section-${provider.id}`"

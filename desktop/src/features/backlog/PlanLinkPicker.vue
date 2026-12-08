@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiProgress from '../../ui/UiProgress.vue'
 import { HAND_SELECTED_CLASSES, INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -8,14 +9,10 @@ import { parseProposal } from './planProposal'
 import { useBacklog } from './useBacklog'
 import { useItemPlan, type LinkedPlan } from './useItemPlan'
 
+const { t } = useI18n()
 const props = defineProps<{ itemId: string }>()
 const emit = defineEmits<{ request: [] }>()
 
-const SEARCH_LABEL = 'Buscar plano'
-const SEARCH_PLACEHOLDER = 'Buscar pelo nome do plano'
-const EMPTY_TEXT = 'Nenhum plano para vincular ainda.'
-const EMPTY_HINT = 'Planos aceitos em outros itens aparecem aqui.'
-const NO_MATCH_TEXT = 'Nenhum plano com esse nome.'
 const SEARCH_CLASSES = `w-full min-w-0 rounded-md border border-line bg-surface px-3 py-1.5 text-control text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
 const ROW_CLASSES = `flex w-full cursor-pointer flex-col gap-0.5 rounded-md border-[1.5px] border-transparent px-2.5 py-2 text-left hover:bg-surface-2 ${INK_FOCUS_CLASSES}`
 
@@ -42,7 +39,7 @@ const rows = computed(() =>
 const preview = computed(() => (chosen.value ? previewOf(chosen.value) : undefined))
 
 function stageLabel(total: number, done: number): string {
-  return `${total} ${total === 1 ? 'etapa' : 'etapas'}, ${done} ${done === 1 ? 'feita' : 'feitas'}`
+  return t('backlog.planLink.stageProgress', { total, done })
 }
 
 // A proposta aceita fica no item que originou o plano; é dela que sai o resumo do preview.
@@ -61,14 +58,14 @@ function link(): void {
 <template>
   <div class="flex flex-col gap-2">
     <div v-if="!itemPlan.plans.length" class="flex flex-col items-start gap-2 py-3">
-      <p class="font-hand text-annotation text-muted">{{ EMPTY_TEXT }}</p>
-      <p class="text-caption text-muted">{{ EMPTY_HINT }}</p>
-      <UiButton variant="primary" size="sm" @press="emit('request')">Pedir um plano</UiButton>
+      <p class="font-hand text-annotation text-muted">{{ t('backlog.planLink.emptyText') }}</p>
+      <p class="text-caption text-muted">{{ t('backlog.planLink.emptyHint') }}</p>
+      <UiButton variant="primary" size="sm" @press="emit('request')">{{ t('backlog.planLink.requestPlan') }}</UiButton>
     </div>
     <template v-else>
-      <label :for="searchId" class="sr-only">{{ SEARCH_LABEL }}</label>
-      <input :id="searchId" v-model="query" type="search" :placeholder="SEARCH_PLACEHOLDER" :class="SEARCH_CLASSES" />
-      <p v-if="!visible.length" class="text-caption text-muted">{{ NO_MATCH_TEXT }}</p>
+      <label :for="searchId" class="sr-only">{{ t('backlog.planLink.searchLabel') }}</label>
+      <input :id="searchId" v-model="query" type="search" :placeholder="t('backlog.planLink.searchPlaceholder')" :class="SEARCH_CLASSES" />
+      <p v-if="!visible.length" class="text-caption text-muted">{{ t('backlog.planLink.noMatchText') }}</p>
       <ul v-else class="flex flex-col gap-1" data-testid="plan-link-list">
         <li v-for="{ plan, progress, label } in rows" :key="plan.id">
           <button
@@ -90,7 +87,7 @@ function link(): void {
                 <li v-for="lot in preview.lots" :key="lot.n">{{ lot.title }}</li>
               </ol>
             </template>
-            <UiButton class="self-start" variant="primary" size="sm" @press="link">Vincular este plano</UiButton>
+            <UiButton class="self-start" variant="primary" size="sm" @press="link">{{ t('backlog.planLink.linkThisPlan') }}</UiButton>
           </div>
         </li>
       </ul>

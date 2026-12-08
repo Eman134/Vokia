@@ -20,7 +20,14 @@
     "off": "Desligado",
     "on": "Ligado",
     "yes": "Sim",
-    "no": "Não"
+    "no": "Não",
+    "undo": "Desfazer",
+    "open": "Abrir",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "done": "Concluir",
+    "send": "Enviar",
+    "noResultsFor": "Nenhum resultado para «{query}»"
   },
   "nav": {
     "projetos": "Projetos",
@@ -50,6 +57,7 @@
   },
   "settings": {
     "sectionsAria": "Seções",
+    "languageSaveError": "Não foi possível salvar o idioma: {error}",
     "providersCount": "Provedores ({installed}/{total})",
     "noProvidersLoaded": "Nenhum provedor carregado",
     "configureLlms": "Configurar LLMs",
@@ -476,7 +484,37 @@
       "sendNow": "Enviar agora",
       "sendNowHint": "Entrega já a {name}: corrige o turno em andamento ou entra como o próximo pedido",
       "edit": "Editar",
-      "remove": "Remover"
+      "remove": "Remover",
+      "buttonLabel": "Na fila, {count} pedido | Na fila, {count} pedidos",
+      "popoverTitle": "Pedidos na fila",
+      "keep": "Manter",
+      "save": "Salvar",
+      "up": "Subir",
+      "down": "Descer",
+      "upAria": "Subir pedido para {name}",
+      "downAria": "Descer pedido para {name}",
+      "editAria": "Editar pedido para {name}",
+      "removeAria": "Remover pedido para {name}",
+      "editorLabel": "Editar pedido na fila"
+    },
+    "btw": {
+      "thinking": "pensando em segundo plano…",
+      "closeAria": "Fechar janela /btw",
+      "closeTitle": "Fechar (Esc)"
+    },
+    "promptEditor": {
+      "dialogAria": "Editor de prompt",
+      "title": "Editar prompt",
+      "placeholder": "Escreva ou edite seu prompt...",
+      "charCount": "{count} caracteres · Ctrl+Enter para enviar"
+    },
+    "menus": {
+      "commandsAria": "Comandos",
+      "noCommands": "Nenhum comando",
+      "agentsAria": "Agentes",
+      "noAgents": "Nenhum agente",
+      "tasksAria": "Tasks",
+      "noTasks": "Nenhuma task encontrada"
     },
     "permissions": {
       "alwaysTitle": "Permitir sempre este comando neste projeto",
@@ -840,6 +878,27 @@
     }
   },
   "backlog": {
+    "doneRelative": {
+      "now": "agora",
+      "minutes": "há {count}min",
+      "hours": "há {count}h",
+      "yesterday": "ontem",
+      "days": "há {count}d"
+    },
+    "planAdjust": {
+      "label": "O que ajustar",
+      "submit": "Enviar ajuste"
+    },
+    "planLink": {
+      "searchLabel": "Buscar plano",
+      "searchPlaceholder": "Buscar pelo nome do plano",
+      "emptyText": "Nenhum plano para vincular ainda.",
+      "emptyHint": "Planos aceitos em outros itens aparecem aqui.",
+      "noMatchText": "Nenhum plano com esse nome.",
+      "requestPlan": "Pedir um plano",
+      "linkThisPlan": "Vincular este plano",
+      "stageProgress": "{total} etapa, {done} feita | {total} etapas, {done} feitas"
+    },
     "title": "Tasks",
     "sprintsButton": "Sprints",
     "sprintAll": "Sprint: todas",
@@ -1496,6 +1555,18 @@
       "defaultPlaceholder": "Selecionar agente",
       "searchPlaceholder": "Buscar por nome, papel ou provedor…",
       "searchLabel": "Buscar agente",
+      "emptyForQuery": "Nenhum agente encontrado para «{query}»",
+      "presence": {
+        "working": "Trabalhando",
+        "waiting": "Aguardando",
+        "idle": "Livre",
+        "paused": "Pausado",
+        "shortWorking": "trabalhando",
+        "shortSending": "enviando",
+        "shortWaiting": "aguardando",
+        "shortIdle": "livre",
+        "shortPaused": "pausado"
+      },
       "emptyText": "Nenhum agente disponível.",
       "showAllMembers": "Exibir todos os membros do time"
     },
@@ -2963,6 +3034,10 @@
     }
   },
   "onboarding": {
+    "foto": {
+      "title": "Escolha sua foto",
+      "text": "Escolha um avatar para continuar."
+    },
     "steps": {
       "start": "Começar",
       "continue": "Continuar",
@@ -3207,6 +3282,9 @@
     "applyAndContinue": "Aplicar e continuar"
   },
   "artifacts": {
+    "openArtifactAria": "Abrir artefato {title}",
+    "openRowAria": "Abrir {kind} {title}",
+    "checkedItems": "{done} de {total} itens marcados",
     "updatedNow": "atualizado agora",
     "updatedMinutes": "atualizado há {count} min",
     "updatedHours": "atualizado há {count} h",
@@ -3496,6 +3574,7 @@
     }
   },
   "channels": {
+    "noProject": "Nenhum projeto selecionado.",
     "editTitle": "Editar canal",
     "newTitle": "Novo canal",
     "editSubtitle": "Altere o nome ou quem participa deste canal.",
@@ -3515,6 +3594,8 @@
     "unreadMessages": "Mensagens não lidas"
   },
   "panel": {
+    "closeTitle": "Fechar (Esc)",
+    "noProjectPause": "Selecione um projeto para pausar ou retomar um agente.",
     "nowTab": "Acontecendo agora",
     "allTab": "Todos",
     "pause": "Pausar",
@@ -3545,6 +3626,7 @@
   },
   "balloon": {
     "dismiss": "Dispensar",
+    "dismissAll": "Fechar todos",
     "worktreeFix": {
       "sent": "Pedido de correção enviado",
       "prompt": "A criação do worktree falhou: {message}\n\nO app cria a branch `{prefix}{name}` e uma pasta de worktree com o nome `{name}`. Alguma das duas já existe.\n\nInvestigue com git (`git worktree list` e `git branch --list '{prefix}{name}'`) se é resto de uma execução anterior do mesmo item ou se pertence a outro item.\n\nEscolha a solução mais segura: reaproveitar o worktree existente, remover a branch e a pasta órfãs que não tenham commits nem alterações não commitadas, ou usar um nome com sufixo único. Nunca apague trabalho não commitado sem me perguntar.\n\nDepois resolva para que o item possa ser iniciado de novo e me diga o que fez."

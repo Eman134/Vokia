@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { COLUMN_LABEL, type BacklogItem } from '../backlog/backlogTypes'
+
+const { t } = useI18n()
 
 defineProps<{
   id: string
@@ -18,7 +21,7 @@ const emit = defineEmits<{
     class="absolute bottom-full z-30 mb-2 max-h-60 w-80 max-w-full overflow-y-auto rounded-md border border-line bg-surface p-1.5 shadow-paper"
     :style="{ left: `${left}px` }"
   >
-    <ul v-if="tasks.length > 0" :id="id" role="listbox" aria-label="Tasks" class="flex flex-col gap-px">
+    <ul v-if="tasks.length > 0" :id="id" role="listbox" :aria-label="t('team.menus.tasksAria')" class="flex flex-col gap-px">
       <li
         v-for="(task, index) in tasks"
         :id="`${id}-${task.id}`"
@@ -39,6 +42,6 @@ const emit = defineEmits<{
         </span>
       </li>
     </ul>
-    <p v-else class="px-2 py-1.5 text-caption text-muted">Nenhuma task encontrada</p>
+    <p v-else class="px-2 py-1.5 text-caption text-muted">{{ t('team.menus.noTasks') }}</p>
   </div>
 </template>

@@ -1,12 +1,11 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import { onEvent } from '../team/eventRegistry'
 import { useProjects } from '../projects/useProjects'
 import type { Agent } from '../team/events'
 import { projectAgentKey } from '../team/projectAgentKey'
 import { listAgentPauses, setAgentPaused, type AgentPause } from '../team/teamApi'
-
-const NO_PROJECT_MESSAGE = 'Selecione um projeto para pausar ou retomar um agente.'
 
 export const useAgentControl = defineStore('agentControl', () => {
   const projects = useProjects()
@@ -25,7 +24,7 @@ export const useAgentControl = defineStore('agentControl', () => {
   async function setPaused(agent: Agent, value: boolean): Promise<void> {
     const projectId = projects.selected?.id
     if (projectId === undefined) {
-      throw new Error(NO_PROJECT_MESSAGE)
+      throw new Error(t('panel.noProjectPause'))
     }
     await setAgentPaused(projectId, agent, value)
     const next = new Set(paused.value)

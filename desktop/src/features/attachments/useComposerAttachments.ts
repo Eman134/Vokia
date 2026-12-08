@@ -9,7 +9,7 @@ import {
   type Attachment,
 } from './attachmentsApi'
 import { useFeed } from '../team/useFeed'
-import { NO_PROJECT_NOTICE } from '../team/projectResolution'
+import { noProjectNotice } from '../team/projectResolution'
 import { useProjects } from '../projects/useProjects'
 
 export const ATTACHMENTS_PER_MESSAGE = 10
@@ -77,7 +77,7 @@ export function useComposerAttachments() {
   function targetProject(incoming: number): number | null {
     const selected = projects.selected
     if (selected === null) {
-      feed.notify(NO_PROJECT_NOTICE)
+      feed.notify(noProjectNotice())
       return null
     }
     if (projectId.value !== null && projectId.value !== selected.id) {

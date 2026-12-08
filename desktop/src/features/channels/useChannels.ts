@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import { createChannel, deleteChannel, listChannels, updateChannel, type Channel } from './channelsApi'
 import type { Agent } from '../team/events'
 import { useProjects } from '../projects/useProjects'
@@ -51,7 +52,7 @@ export const useChannels = defineStore('channels', () => {
   function requireProject(): number {
     const projectId = projects.selected?.id
     if (projectId === undefined) {
-      throw new Error('Nenhum projeto selecionado.')
+      throw new Error(t('channels.noProject'))
     }
     return projectId
   }

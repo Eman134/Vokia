@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AgentPortrait from '../AgentPortrait.vue'
 import MarkdownText from '../MarkdownText.vue'
 import { agentName } from '../agents'
 import { useBtw } from './useBtw'
 
+const { t } = useI18n()
 const btw = useBtw()
 const active = computed(() => btw.state.active)
 const copied = ref(false)
@@ -19,7 +21,6 @@ async function copyAnswer(): Promise<void> {
       copied.value = false
     }, 1500)
   } catch {
-    // ignore clipboard errors
   }
 }
 
@@ -50,7 +51,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         class="inline-flex items-center gap-1.5 text-tiny text-muted"
       >
         <span class="size-2 animate-pulse rounded-full bg-accent" aria-hidden="true" />
-        pensando em segundo plano…
+        {{ t('team.btw.thinking') }}
       </span>
       <div class="ml-auto flex items-center gap-1.5">
         <button
@@ -59,13 +60,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           class="cursor-pointer rounded-sm px-1.5 py-0.5 text-tiny text-muted hover:bg-hover hover:text-ink"
           @click="copyAnswer"
         >
-          {{ copied ? 'Copiado' : 'Copiar' }}
+          {{ copied ? t('common.copied') : t('common.copy') }}
         </button>
         <button
           type="button"
           class="inline-flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink"
-          aria-label="Fechar janela /btw"
-          title="Fechar (Esc)"
+          :aria-label="t('team.btw.closeAria')"
+          :title="t('team.btw.closeTitle')"
           @click="btw.dismiss()"
         >
           ×

@@ -605,7 +605,6 @@ function nodeColor(node: ContextGraphNode): string {
         @pointerup="endPan"
         @pointerleave="endPan"
       >
-        <!-- Top-left cluster filter pills -->
         <div class="absolute left-3 top-3 z-[1] flex flex-wrap items-center gap-1 rounded-md border border-line bg-surface/95 p-1 shadow-seg backdrop-blur-sm">
           <button
             type="button"
@@ -628,7 +627,6 @@ function nodeColor(node: ContextGraphNode): string {
           </button>
         </div>
 
-        <!-- Bottom-left zoom controls -->
         <div class="absolute bottom-3 left-3 z-[1] flex items-center gap-1 rounded-md border border-line bg-surface/95 p-1 text-tiny text-ink shadow-seg backdrop-blur-sm">
           <button type="button" class="cursor-pointer rounded-sm px-2 py-0.5 hover:bg-hover" :title="t('memory.graphPanel.zoomOut')" @click="adjustZoom(-0.15)">−</button>
           <span class="px-1 tabular-nums text-muted">{{ Math.round(zoom * 100) }}%</span>
@@ -636,7 +634,6 @@ function nodeColor(node: ContextGraphNode): string {
           <button type="button" class="cursor-pointer rounded-sm px-2 py-0.5 text-muted hover:bg-hover hover:text-ink" @click="resetView()">{{ t('memory.graphPanel.resetZoom') }}</button>
         </div>
 
-        <!-- Excalidraw Hand-Drawn SVG Constellation -->
         <svg
           ref="svgRef"
           viewBox="0 0 800 500"
@@ -687,7 +684,6 @@ function nodeColor(node: ContextGraphNode): string {
                   stroke-linejoin="round"
                 />
               </g>
-              <!-- Node label -->
               <text
                 :x="sim.x"
                 :y="sim.y + sim.radius + 17"
@@ -705,7 +701,6 @@ function nodeColor(node: ContextGraphNode): string {
         </svg>
       </div>
 
-      <!-- Collapsible Right Inspector Panel -->
       <aside
         v-if="selectedNode"
         class="flex w-full flex-col gap-3 border-t border-line bg-surface p-4 lg:w-80 lg:border-t-0 lg:border-l"

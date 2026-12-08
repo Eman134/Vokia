@@ -1,8 +1,10 @@
-export const QUEUE_BUTTON_LABEL = (count: number): string => `Na fila, ${count} ${count === 1 ? 'pedido' : 'pedidos'}`
-export const QUEUE_POPOVER_TITLE = 'Pedidos na fila'
-export const QUEUE_EDIT = 'Editar'
-export const QUEUE_KEEP = 'Manter'
-export const QUEUE_SAVE = 'Salvar'
-export const QUEUE_REMOVE = 'Remover'
-export const QUEUE_UP = 'Subir'
-export const QUEUE_DOWN = 'Descer'
+import { t } from '../../i18n'
+
+export const QUEUE_BUTTON_LABEL = (count: number): string => t('team.queue.buttonLabel', { count })
+export const QUEUE_POPOVER_TITLE = (): string => t('team.queue.popoverTitle')
+export const QUEUE_EDIT = (): string => t('team.queue.edit')
+export const QUEUE_KEEP = (): string => t('team.queue.keep')
+export const QUEUE_SAVE = (): string => t('team.queue.save')
+export const QUEUE_REMOVE = (): string => t('team.queue.remove')
+export const QUEUE_UP = (): string => t('team.queue.up')
+export const QUEUE_DOWN = (): string => t('team.queue.down')

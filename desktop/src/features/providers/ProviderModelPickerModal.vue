@@ -445,7 +445,6 @@ async function refreshAll(): Promise<void> {
         @keydown.esc.stop="closeModal()"
         @keydown.tab="trapFocus($event, dialogRef)"
       >
-        <!-- Cabeçalho -->
         <header class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div class="flex min-w-0 items-center gap-2.5">
             <h2 :id="titleId" class="truncate text-control font-bold text-ink">{{ resolvedTitle }}</h2>
@@ -465,9 +464,7 @@ async function refreshAll(): Promise<void> {
           </div>
         </header>
 
-        <!-- Corpo em duas colunas: trilho de provedores à esquerda, modelos à direita -->
         <div class="flex min-h-0 flex-1 overflow-hidden">
-          <!-- Coluna esquerda: Trilho de provedores -->
           <aside
             data-testid="provider-rail"
             role="tablist"
@@ -560,9 +557,7 @@ async function refreshAll(): Promise<void> {
             </button>
           </aside>
 
-          <!-- Coluna direita: Busca + Lista de modelos ou Estado acionável -->
           <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
-            <!-- Busca instantânea -->
             <div v-if="!showInlineActionableState" class="border-b border-line px-3.5 py-2.5">
               <div class="relative flex items-center">
                 <svg
@@ -666,7 +661,6 @@ async function refreshAll(): Promise<void> {
               </div>
             </div>
 
-            <!-- Lista de modelos agrupados e colapsados -->
             <template v-else>
               <div
                 v-if="showFreeUpgradeBanner && selectedRailItem"
@@ -758,7 +752,6 @@ async function refreshAll(): Promise<void> {
                         </span>
                       </div>
 
-                      <!-- Badge inline de cota / créditos -->
                       <div v-if="item.limitBadge" class="flex items-center gap-1.5">
                         <span
                           data-testid="model-limit-badge"
@@ -859,7 +852,6 @@ async function refreshAll(): Promise<void> {
           </div>
         </div>
 
-        <!-- Rodapé: Modelos de backup | Gerenciar modelos | Overrides | Atualizar -->
         <footer class="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-4 py-2.5">
           <div class="flex items-center gap-1.5">
             <button

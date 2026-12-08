@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiBadge from '../../ui/UiBadge.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { updatedAgo } from './artifactsCopy'
@@ -17,10 +18,11 @@ defineProps<{
 }>()
 
 defineEmits<{ open: [] }>()
+const { t, locale } = useI18n()
 </script>
 
 <template>
-  <button type="button" :class="ROW_CLASSES" :aria-label="`Abrir ${kindLabel.toLocaleLowerCase('pt-BR')} ${title}`" data-testid="artifact-row" @click="$emit('open')">
+  <button type="button" :class="ROW_CLASSES" :aria-label="t('artifacts.openRowAria', { kind: kindLabel.toLocaleLowerCase(locale), title })" data-testid="artifact-row" @click="$emit('open')">
     <span class="hidden text-caption text-muted sm:block">{{ kindLabel }}</span>
     <span class="min-w-0 truncate text-control text-ink" :title="title">
       {{ title }} <span class="font-mono text-caption text-faint">{{ id }}</span>

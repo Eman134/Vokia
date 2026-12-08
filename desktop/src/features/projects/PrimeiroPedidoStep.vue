@@ -93,7 +93,6 @@ const guideRows = computed(() => {
     <div class="flex flex-col gap-1.5" data-testid="wizard-getting-started-guide">
       <template v-for="(row, rowIdx) in guideRows" :key="rowIdx">
         <div class="grid grid-cols-1 items-stretch gap-1.5 sm:grid-cols-[1fr_auto_1fr] sm:gap-2">
-          <!-- Left card -->
           <div
             class="flex flex-col gap-2 rounded-lg border p-3.5 transition-colors"
             :class="
@@ -143,7 +142,6 @@ const guideRows = computed(() => {
             </p>
           </div>
 
-          <!-- Arrow between left and right card -->
           <div class="flex items-center justify-center text-graphite/65">
             <svg
               viewBox="0 0 28 20"
@@ -169,7 +167,6 @@ const guideRows = computed(() => {
             </svg>
           </div>
 
-          <!-- Right card -->
           <div
             class="flex flex-col gap-2 rounded-lg border border-line/80 bg-surface-2/45 p-3.5 transition-colors"
           >
@@ -200,7 +197,6 @@ const guideRows = computed(() => {
           </div>
         </div>
 
-        <!-- Arrow between rows (2 -> 3, 4 -> 5) -->
         <div v-if="rowIdx < guideRows.length - 1" class="flex justify-center text-graphite/65">
           <svg
             viewBox="0 0 60 28"

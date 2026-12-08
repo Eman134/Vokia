@@ -9,7 +9,6 @@ import VokiaMascot from '../brand/VokiaMascot.vue'
 const store = useBalloons()
 const { t } = useI18n()
 
-const DISMISS_ALL_LABEL = 'Fechar todos'
 // Centralizado sobre a barra; a largura cabe na tela com 16 px de margem de cada lado.
 const CONTAINER_CLASSES =
   'pointer-events-none absolute bottom-full left-1/2 mb-3 flex w-80 max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-stretch gap-2'
@@ -56,7 +55,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       :class="DISMISS_ALL_CLASSES"
       @click="store.dismissAll()"
     >
-      {{ DISMISS_ALL_LABEL }}
+      {{ t('balloon.dismissAll') }}
     </button>
     <div :class="STACK_PILED_CLASSES">
       <div

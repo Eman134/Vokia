@@ -282,7 +282,6 @@ async function copyExportJson(): Promise<void> {
       copiedExport.value = false
     }, 2000)
   } catch {
-    // clipboard unavailable
   }
 }
 
@@ -327,7 +326,6 @@ function downloadExportJson(): void {
         <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
           <UiNotice v-if="failure !== null" :text="failure" @close="emit('clearFailure')" />
 
-    <!-- Avatar -->
     <div v-if="subpanel === 'avatar'" class="flex flex-col gap-3">
       <p v-if="agent.builtin" class="text-caption text-muted">{{ BUILTIN_TEXT }}</p>
       <div v-else class="flex flex-col gap-2">
@@ -336,7 +334,6 @@ function downloadExportJson(): void {
       </div>
     </div>
 
-    <!-- Modelos de reserva -->
     <div v-else-if="subpanel === 'backup'" class="flex flex-col gap-4">
       <div class="flex flex-col gap-1.5">
         <span class="text-label font-medium text-muted">{{ t('agents.subpanel.failoverPolicy') }}</span>
@@ -414,7 +411,6 @@ function downloadExportJson(): void {
       </div>
     </div>
 
-    <!-- Cor do chat -->
     <div v-else-if="subpanel === 'chatColor'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
         {{ t('agents.subpanel.chatColorHint') }}
@@ -453,7 +449,6 @@ function downloadExportJson(): void {
       </div>
     </div>
 
-    <!-- Instruções -->
     <div v-else-if="subpanel === 'instructions'" class="flex flex-col gap-3">
       <div class="rounded-md border border-line bg-surface-2 px-3 py-2 text-caption text-muted">
         {{ t('agents.subpanel.currentRole') }} <strong class="font-semibold text-ink">{{ agent.role }}</strong>
@@ -461,7 +456,6 @@ function downloadExportJson(): void {
       <AgentInstructions :key="agent.id" :agent="agent" />
     </div>
 
-    <!-- Memórias -->
     <div v-else-if="subpanel === 'memories'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
         {{ t('agents.subpanel.memoriesSummary', { memories: learning.memories.length, pending: learning.pendingMemoryCount }) }}
@@ -483,7 +477,6 @@ function downloadExportJson(): void {
       </div>
     </div>
 
-    <!-- Habilidades -->
     <div v-else-if="subpanel === 'skills'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
         {{ t('agents.subpanel.skillsHint') }}
@@ -495,14 +488,12 @@ function downloadExportJson(): void {
       </div>
     </div>
 
-    <!-- Arquivos -->
     <div v-else-if="subpanel === 'files'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
         {{ t('agents.subpanel.filesHint') }}
       </p>
     </div>
 
-    <!-- Artefatos -->
     <div v-else-if="subpanel === 'artifacts'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
         {{ t('agents.subpanel.artifactsSummary', { count: artifacts.documents.length }) }}
@@ -524,7 +515,6 @@ function downloadExportJson(): void {
       </div>
     </div>
 
-    <!-- Rotinas -->
     <div v-else-if="subpanel === 'routines'" class="flex flex-col gap-3">
       <div class="rounded-md border border-line bg-surface-2 px-3.5 py-3 text-caption text-muted">
         <p class="font-medium text-ink">{{ t('agents.subpanel.routinesZero') }}</p>
@@ -534,7 +524,6 @@ function downloadExportJson(): void {
       </div>
     </div>
 
-    <!-- Apps / MCP -->
     <div v-else-if="subpanel === 'mcp'" class="flex flex-col gap-3">
       <div class="rounded-md border border-line bg-surface-2 px-3.5 py-3 text-caption">
         <p class="font-medium text-ink">{{ t('agents.subpanel.activeTransport', { transport: currentTransportLabel }) }}</p>
@@ -544,7 +533,6 @@ function downloadExportJson(): void {
       </div>
     </div>
 
-    <!-- Exportar / Compartilhar -->
     <div v-else-if="subpanel === 'export'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
         {{ t('agents.subpanel.exportHint') }}
@@ -560,7 +548,6 @@ function downloadExportJson(): void {
       </div>
     </div>
 
-    <!-- Permissões -->
     <div v-else-if="subpanel === 'permissions'" class="flex flex-col gap-3">
       <div class="rounded-md border border-line bg-surface-2 px-3.5 py-3 text-caption">
         <p class="font-medium text-ink">{{ t('agents.subpanel.projectMode', { mode: currentPermissionLabel }) }}</p>
@@ -575,7 +562,6 @@ function downloadExportJson(): void {
       </div>
     </div>
 
-    <!-- Pastas -->
     <div v-else-if="subpanel === 'folders'" class="flex flex-col gap-3">
       <p class="text-caption text-muted">
         {{ t('agents.subpanel.foldersHint', { flag: '--add-dir' }) }}
@@ -615,7 +601,6 @@ function downloadExportJson(): void {
       </div>
     </div>
 
-    <!-- Avançado -->
     <div v-else-if="subpanel === 'advanced'" class="flex flex-col gap-4">
       <div class="flex flex-col gap-1.5">
         <div class="flex items-center justify-between gap-2">
@@ -669,7 +654,6 @@ function downloadExportJson(): void {
       </div>
     </div>
 
-    <!-- Me notificar -->
     <div v-else-if="subpanel === 'notifications'" class="flex flex-col gap-3">
       <div class="flex flex-col gap-1.5">
         <button

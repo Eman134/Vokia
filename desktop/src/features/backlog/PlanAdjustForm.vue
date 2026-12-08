@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 
+const { t } = useI18n()
 const emit = defineEmits<{
   submit: [text: string]
 }>()
 
-const ADJUST_LABEL = 'O que ajustar'
 const INPUT_CLASSES =
   'w-full rounded-md border border-line bg-surface px-3 py-2 text-control text-ink placeholder:text-faint'
 
@@ -24,8 +25,8 @@ function send(): void {
   <div class="flex flex-col gap-1.5">
     <textarea
       v-model="text"
-      :aria-label="ADJUST_LABEL"
-      :placeholder="ADJUST_LABEL"
+      :aria-label="t('backlog.planAdjust.label')"
+      :placeholder="t('backlog.planAdjust.label')"
       rows="3"
       :class="INPUT_CLASSES"
     />
@@ -36,7 +37,7 @@ function send(): void {
       :disabled="text.trim() === ''"
       @press="send"
     >
-      Enviar ajuste
+      {{ t('backlog.planAdjust.submit') }}
     </UiButton>
   </div>
 </template>

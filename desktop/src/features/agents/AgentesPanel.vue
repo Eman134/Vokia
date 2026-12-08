@@ -464,7 +464,6 @@ async function removeSelected(): Promise<void> {
     </div>
 
     <aside v-if="selected" :class="FICHA_CLASSES">
-        <!-- Cabeçalho de Identidade compacto -->
         <div class="flex flex-col gap-2">
           <div class="flex items-center gap-3">
             <div class="relative shrink-0">
@@ -538,7 +537,6 @@ async function removeSelected(): Promise<void> {
 
         <UiNotice v-if="failure !== null" :text="failure" @close="failure = null" />
 
-        <!-- Configurações essenciais -->
         <section class="flex flex-col gap-2">
           <div class="flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2/60 px-3 py-2">
             <div class="min-w-0">
@@ -639,7 +637,6 @@ async function removeSelected(): Promise<void> {
                 <h2 class="text-control font-semibold text-ink">{{ t('agents.panel.advancedTitle', { name: selected.name }) }}</h2>
                 <UiCloseButton @press="showAdvanced = false" />
               </header>
-          <!-- Cérebro -->
           <section class="flex flex-col gap-1.5">
             <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_BRAIN }}</h3>
             <div :class="SECTION_CARD_CLASSES">
@@ -657,7 +654,6 @@ async function removeSelected(): Promise<void> {
             </div>
           </section>
 
-          <!-- Sabe -->
           <section class="flex flex-col gap-1.5">
             <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_KNOWS }}</h3>
             <div :class="SECTION_CARD_CLASSES">
@@ -679,7 +675,6 @@ async function removeSelected(): Promise<void> {
             </div>
           </section>
 
-          <!-- Faz -->
           <section class="flex flex-col gap-1.5">
             <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_DOES }}</h3>
             <div :class="SECTION_CARD_CLASSES">
@@ -701,7 +696,6 @@ async function removeSelected(): Promise<void> {
             </div>
           </section>
 
-          <!-- Regras & Notificações -->
           <section class="flex flex-col gap-1.5">
             <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_RULES }} & {{ SECTION_NOTIFY }}</h3>
             <div :class="SECTION_CARD_CLASSES">

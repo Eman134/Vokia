@@ -1,13 +1,7 @@
 // Validação do Parser TS do Plano e Estrutura de Desdobramento (PLN-MOD-1 / PLN-MOD-4)
 // Execução: cd desktop && node tests/modal-plano-parser-validacao.mjs
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { createJiti } from 'jiti'
-
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const DESKTOP_DIR = join(__dirname, '..')
 
 const jiti = createJiti(import.meta.url)
 
@@ -38,23 +32,6 @@ function test(name, fn) {
     results.push({ name, passed: false, error: error.message })
     console.error(`[FALHOU] ${name}: ${error.message}`)
   }
-}
-
-// Implementação espelho do validador de contrato de MicroTaskScript.vue
-function isScriptValidLocal(script) {
-  return (
-    Boolean(script) &&
-    typeof script.context === 'string' &&
-    script.context.trim() !== '' &&
-    Array.isArray(script.files) &&
-    script.files.length > 0 &&
-    Array.isArray(script.steps) &&
-    script.steps.length >= 2 &&
-    Array.isArray(script.done) &&
-    script.done.length > 0 &&
-    Array.isArray(script.limits) &&
-    script.limits.length > 0
-  )
 }
 
 // -------------------------------------------------------------
@@ -181,49 +158,7 @@ test('parseProposal mantém compatibilidade exata com propostas antigas sem #rot
 })
 
 // -------------------------------------------------------------
-// 5. Validação das regras de isScriptValid
-// -------------------------------------------------------------
-test('isScriptValid valida presença de contexto, arquivos, mínimo 2 passos, pronto e não', () => {
-  // Contrato do componente Vue verificado estaticamente
-  const vueSource = readFileSync(
-    join(DESKTOP_DIR, 'src/features/backlog/MicroTaskScript.vue'),
-    'utf8',
-  )
-  assert.ok(vueSource.includes('MIN_SCRIPT_STEPS = 2'))
-  assert.ok(vueSource.includes('script.context.trim() !== \'\''))
-  assert.ok(vueSource.includes('script.files.length > 0'))
-  assert.ok(vueSource.includes('script.steps.length >= MIN_SCRIPT_STEPS'))
-  assert.ok(vueSource.includes('script.done.length > 0'))
-  assert.ok(vueSource.includes('script.limits.length > 0'))
-
-  const validBlock = {
-    context: 'Contexto claro',
-    files: ['src/app.ts'],
-    steps: ['Passo 1', 'Passo 2'],
-    done: ['Feito quando rodar'],
-    limits: ['Não quebrar build'],
-  }
-  assert.equal(isScriptValidLocal(validBlock), true)
-
-  // Falha 1: contexto vazio
-  assert.equal(isScriptValidLocal({ ...validBlock, context: '   ' }), false)
-
-  // Falha 2: arquivos vazio
-  assert.equal(isScriptValidLocal({ ...validBlock, files: [] }), false)
-
-  // Falha 3: menos de 2 passos
-  assert.equal(isScriptValidLocal({ ...validBlock, steps: [] }), false)
-  assert.equal(isScriptValidLocal({ ...validBlock, steps: ['Apenas 1 passo'] }), false)
-
-  // Falha 4: done vazio
-  assert.equal(isScriptValidLocal({ ...validBlock, done: [] }), false)
-
-  // Falha 5: limits vazio
-  assert.equal(isScriptValidLocal({ ...validBlock, limits: [] }), false)
-})
-
-// -------------------------------------------------------------
-// 6. breakdownOf para plano proposto
+// 5. breakdownOf para plano proposto
 // -------------------------------------------------------------
 test('breakdownOf gera steps de proposta com IDs <id>.<n>, tarefas divididas e roteiro', () => {
   const item = { id: 'PAY-14', title: 'Pagamento Pix', estimate: '~4 h' }

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRequests, type QueuedRequest } from './useRequests'
-import { QUEUE_KEEP, QUEUE_SAVE } from './queueCopy'
 import UiButton from '../../ui/UiButton.vue'
 
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 const props = defineProps<{ request: QueuedRequest }>()
+const { t } = useI18n()
 
 const requests = useRequests()
 const text = ref(props.request.text)
@@ -39,13 +40,13 @@ function onKeydown(event: KeyboardEvent): void {
       ref="field"
       v-model="text"
       rows="2"
-      aria-label="Editar pedido na fila"
+      :aria-label="t('team.queue.editorLabel')"
       class="w-full resize-none rounded-md border border-line bg-surface-2 px-3 py-2 text-label text-ink outline-none" :class="INK_FOCUS_CLASSES"
       @keydown="onKeydown"
     />
     <div class="flex justify-end gap-1">
-      <UiButton variant="quiet" size="sm" @press="keep">{{ QUEUE_KEEP }}</UiButton>
-      <UiButton variant="primary" size="sm" :disabled="text.trim() === ''" @press="save">{{ QUEUE_SAVE }}</UiButton>
+      <UiButton variant="quiet" size="sm" @press="keep">{{ t('team.queue.keep') }}</UiButton>
+      <UiButton variant="primary" size="sm" :disabled="text.trim() === ''" @press="save">{{ t('team.queue.save') }}</UiButton>
     </div>
   </div>
 </template>

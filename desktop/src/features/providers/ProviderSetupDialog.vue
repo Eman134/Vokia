@@ -22,7 +22,7 @@ import type {
 import { SETUP_ADD_PROVIDER_TOKEN, useProviders } from './useProviders'
 import { useRoster } from '../team/useRoster'
 import type { ModelTier } from '../team/teamApi'
-
+
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 const { t } = useI18n()
 
@@ -630,7 +630,6 @@ async function saveAddWithoutTest(): Promise<void> {
       </ul>
     </section>
 
-    <!-- Modal dedicado: Editar provedor -->
     <div
       v-if="editingDraft"
       class="fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4"
@@ -709,7 +708,6 @@ async function saveAddWithoutTest(): Promise<void> {
       </section>
     </div>
 
-    <!-- Modal dedicado: Confirmar aplicação de nível aos agentes -->
     <div
       v-if="confirmApplyTiers && editingDraft"
       class="fixed inset-0 z-70 flex items-center justify-center bg-overlay p-4"
@@ -738,7 +736,6 @@ async function saveAddWithoutTest(): Promise<void> {
       </section>
     </div>
 
-    <!-- Modal dedicado: Confirmar remoção -->
     <div
       v-if="removingProvider"
       class="fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4"
@@ -769,7 +766,6 @@ async function saveAddWithoutTest(): Promise<void> {
       </section>
     </div>
 
-    <!-- Modal dedicado: Novo provedor / Auto-setup -->
     <div
       v-if="addOpen"
       class="fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4"

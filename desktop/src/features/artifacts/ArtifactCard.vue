@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiMarker from '../../ui/UiMarker.vue'
 import UiProgress from '../../ui/UiProgress.vue'
 import { tagLabel, tagMarkerTone } from '../backlog/tags'
@@ -14,10 +15,11 @@ defineProps<{
 }>()
 
 defineEmits<{ open: [] }>()
+const { t } = useI18n()
 </script>
 
 <template>
-  <button type="button" :class="CARD_CLASSES" :style="sheetTilt(summary.id)" :aria-label="`Abrir artefato ${summary.title}`" @click="$emit('open')">
+  <button type="button" :class="CARD_CLASSES" :style="sheetTilt(summary.id)" :aria-label="t('artifacts.openArtifactAria', { title: summary.title })" @click="$emit('open')">
     <span :class="['min-w-0 text-lead text-ink', WRAP_CLASSES]">{{ summary.title }}</span>
     <span v-if="summary.summary" :class="['text-small text-muted', SUMMARY_LINES_CLASSES, WRAP_CLASSES]">{{ plainSummary(summary.summary) }}</span>
     <span v-else-if="summary.filePath" class="truncate font-mono text-tiny text-muted" :title="summary.filePath">{{ summary.filePath.split(/[\\/]/).filter(Boolean).pop() }}</span>
@@ -27,7 +29,7 @@ defineEmits<{ open: [] }>()
     <span :class="CARD_FOOTER_CLASSES">
       <template v-if="progress && progress.total > 0">
         <span class="flex flex-wrap justify-between gap-x-3">
-          <span>{{ progress.done }} de {{ progress.total }} itens marcados</span>
+          <span>{{ t('artifacts.checkedItems', { done: progress.done, total: progress.total }) }}</span>
           <span>{{ progress.percent }}%</span>
         </span>
         <UiProgress :value="progress.percent" pencil />

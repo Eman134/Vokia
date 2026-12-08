@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from './handDrawn'
-const CLOSE_LABEL = 'Fechar'
+
+const { t } = useI18n()
 const CLASSES =
   `inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES} motion-reduce:transition-none`
 
@@ -8,7 +10,7 @@ const emit = defineEmits<{ press: [] }>()
 </script>
 
 <template>
-  <button type="button" :class="CLASSES" :aria-label="CLOSE_LABEL" :title="CLOSE_LABEL" @click="emit('press')">
+  <button type="button" :class="CLASSES" :aria-label="t('common.close')" :title="t('common.close')" @click="emit('press')">
     <svg
       width="16"
       height="16"

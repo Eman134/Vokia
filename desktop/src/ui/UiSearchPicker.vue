@@ -127,7 +127,7 @@ const activeOptionId = computed<string | undefined>(() => {
 const emptyMessage = computed(() => {
   const trimmed = query.value.trim()
   if (trimmed !== '') {
-    return props.emptyQueryText ? props.emptyQueryText(trimmed) : `Nenhum resultado para «${trimmed}»`
+    return props.emptyQueryText ? props.emptyQueryText(trimmed) : t('common.noResultsFor', { query: trimmed })
   }
   return resolvedEmptyText.value
 })

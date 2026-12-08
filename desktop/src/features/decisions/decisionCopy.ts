@@ -7,19 +7,10 @@ const t = (key: string, params?: Record<string, unknown>) =>
 export type CardKind = DecisionKind | 'permissao'
 
 export const UNDO_WINDOW_MS = 8000
-export const PANEL_TITLE = 'Decisões'
 
 export function panelTitleFor(count: number): string {
   return count === 1 ? t('decisions.panelTitleSingular') : t('decisions.panelTitle')
 }
-export const RESOLVED_TITLE = 'Resolvidas agora'
-export const UNDO_LABEL = 'Desfazer'
-export const EMPTY_TITLE = 'Nada esperando você'
-export const EMPTY_TEXT = 'Os agentes seguem sozinhos. Avisamos aqui quando alguém parar.'
-export const CHOOSE_HINT = 'escolha uma opção ou escreva a sua'
-export const CHOOSE_LABEL = 'Escolher'
-export const ANSWER_LABEL = 'Responder'
-export const OTHER_FIELD_LABEL = 'Ou escreva outra opção'
 
 export const DECISIONS_COPY = {
   get resolvedTitle() { return t('decisions.resolvedTitle') },
@@ -47,9 +38,6 @@ export const KIND_LABELS: Record<CardKind, string> = {
   get permissao() { return t('decisions.kind.permissao') },
 }
 
-export const VALIDATION_RETURN_LABEL = 'Devolver'
-export const VALIDATION_RETURN_PREFIX = 'Devolver: '
-export const RETURN_MOTIVE_PLACEHOLDER = 'Motivo da devolução'
 export const VALIDATION_RETURN_MESSAGE = (agent: string): string => t('decisions.returnedTo', { agent })
 
 export type ActionVariant = 'approve' | 'danger' | 'quiet'

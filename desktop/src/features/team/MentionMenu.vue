@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import AgentPortrait from './AgentPortrait.vue'
 import { PORTRAIT_SIZES } from './portraitArt'
 import type { AgentProfile } from './teamApi'
+
+const { t } = useI18n()
 
 defineProps<{
   id: string
@@ -20,7 +23,7 @@ const emit = defineEmits<{
     class="absolute bottom-full mb-2 w-65 rounded-md border border-line bg-surface p-1.5 shadow-paper"
     :style="{ left: `${left}px` }"
   >
-    <ul v-if="agents.length > 0" :id="id" role="listbox" aria-label="Agentes" class="flex flex-col gap-px">
+    <ul v-if="agents.length > 0" :id="id" role="listbox" :aria-label="t('team.menus.agentsAria')" class="flex flex-col gap-px">
       <li
         v-for="(agent, index) in agents"
         :id="`${id}-${agent.id}`"
@@ -41,6 +44,6 @@ const emit = defineEmits<{
         </span>
       </li>
     </ul>
-    <p v-else class="px-2 py-1.5 text-caption text-muted">Nenhum agente</p>
+    <p v-else class="px-2 py-1.5 text-caption text-muted">{{ t('team.menus.noAgents') }}</p>
   </div>
 </template>

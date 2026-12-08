@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import { effectiveLastActivityAt } from './backlogFilters'
 import type { BacklogItem } from './backlogTypes'
 import {
@@ -41,11 +42,11 @@ export function effectiveClosedAt(item: BacklogItem): number | null {
 export function formatRelativeClosedAt(ms: number | null, now: number = Date.now()): string {
   if (ms === null || !Number.isFinite(ms)) return ''
   const diff = Math.max(0, now - ms)
-  if (diff < MINUTE_MS) return 'agora'
-  if (diff < HOUR_MS) return `há ${Math.floor(diff / MINUTE_MS)}min`
-  if (diff < DAY_MS) return `há ${Math.floor(diff / HOUR_MS)}h`
-  if (diff < 2 * DAY_MS) return 'ontem'
-  if (diff < WEEK_DAYS * DAY_MS) return `há ${Math.floor(diff / DAY_MS)}d`
+  if (diff < MINUTE_MS) return t('backlog.doneRelative.now')
+  if (diff < HOUR_MS) return t('backlog.doneRelative.minutes', { count: Math.floor(diff / MINUTE_MS) })
+  if (diff < DAY_MS) return t('backlog.doneRelative.hours', { count: Math.floor(diff / HOUR_MS) })
+  if (diff < 2 * DAY_MS) return t('backlog.doneRelative.yesterday')
+  if (diff < WEEK_DAYS * DAY_MS) return t('backlog.doneRelative.days', { count: Math.floor(diff / DAY_MS) })
   const date = new Date(ms)
   const day = String(date.getDate()).padStart(2, '0')
   const month = String(date.getMonth() + 1).padStart(2, '0')

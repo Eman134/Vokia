@@ -5,13 +5,6 @@ import { agentName } from './agents'
 import AgentPortrait from './AgentPortrait.vue'
 import { PORTRAIT_SIZES } from './portraitArt'
 import { useRequests } from './useRequests'
-import {
-  QUEUE_DOWN,
-  QUEUE_EDIT,
-  QUEUE_POPOVER_TITLE,
-  QUEUE_REMOVE,
-  QUEUE_UP,
-} from './queueCopy'
 import QueueItemEditor from './QueueItemEditor.vue'
 import UiButton from '../../ui/UiButton.vue'
 
@@ -43,8 +36,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <div class="absolute bottom-full right-0 pb-2">
     <div class="w-80 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface p-1.5 shadow-paper">
-      <p class="px-2 py-1.5 text-caption text-muted">{{ QUEUE_POPOVER_TITLE }}</p>
-      <ol :aria-label="QUEUE_POPOVER_TITLE" class="flex flex-col gap-1">
+      <p class="px-2 py-1.5 text-caption text-muted">{{ t('team.queue.popoverTitle') }}</p>
+      <ol :aria-label="t('team.queue.popoverTitle')" class="flex flex-col gap-1">
         <li v-for="(request, index) in requests.projectQueue" :key="request.id" class="rounded-md px-2 py-1.5">
           <span class="flex items-center gap-1.5 text-caption font-semibold text-ink">
             <AgentPortrait :who="request.target ?? request.to" :size="PORTRAIT_SIZES.mention" />
@@ -66,35 +59,35 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 variant="quiet"
                 size="sm"
                 :disabled="index === 0"
-                :aria-label="`${QUEUE_UP} pedido para ${agentName(request.to)}`"
+                :aria-label="t('team.queue.upAria', { name: agentName(request.to) })"
                 @press="requests.moveQueued(request.id, 'up')"
               >
-                {{ QUEUE_UP }}
+                {{ t('team.queue.up') }}
               </UiButton>
               <UiButton
                 variant="quiet"
                 size="sm"
                 :disabled="index === requests.projectQueue.length - 1"
-                :aria-label="`${QUEUE_DOWN} pedido para ${agentName(request.to)}`"
+                :aria-label="t('team.queue.downAria', { name: agentName(request.to) })"
                 @press="requests.moveQueued(request.id, 'down')"
               >
-                {{ QUEUE_DOWN }}
+                {{ t('team.queue.down') }}
               </UiButton>
               <UiButton
                 variant="quiet"
                 size="sm"
-                :aria-label="`${QUEUE_EDIT} pedido para ${agentName(request.to)}`"
+                :aria-label="t('team.queue.editAria', { name: agentName(request.to) })"
                 @press="requests.startEdit(request.id)"
               >
-                {{ QUEUE_EDIT }}
+                {{ t('team.queue.edit') }}
               </UiButton>
               <UiButton
                 variant="quiet"
                 size="sm"
-                :aria-label="`${QUEUE_REMOVE} pedido para ${agentName(request.to)}`"
+                :aria-label="t('team.queue.removeAria', { name: agentName(request.to) })"
                 @press="requests.removeQueued(request.id)"
               >
-                {{ QUEUE_REMOVE }}
+                {{ t('team.queue.remove') }}
               </UiButton>
             </div>
           </template>

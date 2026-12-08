@@ -20,7 +20,14 @@
     "off": "Off",
     "on": "On",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "undo": "Undo",
+    "open": "Open",
+    "copy": "Copy",
+    "copied": "Copied",
+    "done": "Done",
+    "send": "Send",
+    "noResultsFor": "No results for «{query}»"
   },
   "nav": {
     "projetos": "Projects",
@@ -50,6 +57,7 @@
   },
   "settings": {
     "sectionsAria": "Sections",
+    "languageSaveError": "Could not save language: {error}",
     "providersCount": "Providers ({installed}/{total})",
     "noProvidersLoaded": "No providers loaded",
     "configureLlms": "Configure LLMs",
@@ -476,7 +484,37 @@
       "sendNow": "Send now",
       "sendNowHint": "Deliver to {name} now: steers the running turn or goes in as the next request",
       "edit": "Edit",
-      "remove": "Remove"
+      "remove": "Remove",
+      "buttonLabel": "Queued, {count} request | Queued, {count} requests",
+      "popoverTitle": "Queued requests",
+      "keep": "Keep",
+      "save": "Save",
+      "up": "Move up",
+      "down": "Move down",
+      "upAria": "Move up request for {name}",
+      "downAria": "Move down request for {name}",
+      "editAria": "Edit request for {name}",
+      "removeAria": "Remove request for {name}",
+      "editorLabel": "Edit queued request"
+    },
+    "btw": {
+      "thinking": "thinking in the background…",
+      "closeAria": "Close /btw window",
+      "closeTitle": "Close (Esc)"
+    },
+    "promptEditor": {
+      "dialogAria": "Prompt editor",
+      "title": "Edit prompt",
+      "placeholder": "Write or edit your prompt...",
+      "charCount": "{count} characters · Ctrl+Enter to send"
+    },
+    "menus": {
+      "commandsAria": "Commands",
+      "noCommands": "No commands",
+      "agentsAria": "Agents",
+      "noAgents": "No agents",
+      "tasksAria": "Tasks",
+      "noTasks": "No tasks found"
     },
     "permissions": {
       "alwaysTitle": "Always allow this command in this project",
@@ -840,6 +878,27 @@
     }
   },
   "backlog": {
+    "doneRelative": {
+      "now": "just now",
+      "minutes": "{count}m ago",
+      "hours": "{count}h ago",
+      "yesterday": "yesterday",
+      "days": "{count}d ago"
+    },
+    "planAdjust": {
+      "label": "What to adjust",
+      "submit": "Send adjustment"
+    },
+    "planLink": {
+      "searchLabel": "Search plan",
+      "searchPlaceholder": "Search by plan name",
+      "emptyText": "No plan to link yet.",
+      "emptyHint": "Plans accepted in other items appear here.",
+      "noMatchText": "No plan with that name.",
+      "requestPlan": "Request a plan",
+      "linkThisPlan": "Link this plan",
+      "stageProgress": "{total} stage, {done} done | {total} stages, {done} done"
+    },
     "title": "Tasks",
     "sprintsButton": "Sprints",
     "sprintAll": "Sprint: all",
@@ -1496,6 +1555,18 @@
       "defaultPlaceholder": "Select agent",
       "searchPlaceholder": "Search by name, role or provider…",
       "searchLabel": "Search agent",
+      "emptyForQuery": "No agent found for «{query}»",
+      "presence": {
+        "working": "Working",
+        "waiting": "Waiting",
+        "idle": "Idle",
+        "paused": "Paused",
+        "shortWorking": "working",
+        "shortSending": "sending",
+        "shortWaiting": "waiting",
+        "shortIdle": "idle",
+        "shortPaused": "paused"
+      },
       "emptyText": "No agents available.",
       "showAllMembers": "Show all team members"
     },
@@ -2963,6 +3034,10 @@
     }
   },
   "onboarding": {
+    "foto": {
+      "title": "Choose your photo",
+      "text": "Choose an avatar to continue."
+    },
     "steps": {
       "start": "Get started",
       "continue": "Continue",
@@ -3207,6 +3282,9 @@
     "applyAndContinue": "Apply and continue"
   },
   "artifacts": {
+    "openArtifactAria": "Open artifact {title}",
+    "openRowAria": "Open {kind} {title}",
+    "checkedItems": "{done} of {total} items checked",
     "updatedNow": "updated just now",
     "updatedMinutes": "updated {count}m ago",
     "updatedHours": "updated {count}h ago",
@@ -3496,6 +3574,7 @@
     }
   },
   "channels": {
+    "noProject": "No project selected.",
     "editTitle": "Edit channel",
     "newTitle": "New channel",
     "editSubtitle": "Change the name or who participates in this channel.",
@@ -3515,6 +3594,8 @@
     "unreadMessages": "Unread messages"
   },
   "panel": {
+    "closeTitle": "Close (Esc)",
+    "noProjectPause": "Select a project to pause or resume an agent.",
     "nowTab": "Happening now",
     "allTab": "All",
     "pause": "Pause",
@@ -3545,6 +3626,7 @@
   },
   "balloon": {
     "dismiss": "Dismiss",
+    "dismissAll": "Dismiss all",
     "worktreeFix": {
       "sent": "Fix request sent",
       "prompt": "Worktree creation failed: {message}\n\nThe app creates the branch `{prefix}{name}` and a worktree folder named `{name}`. One of them already exists.\n\nInvestigate with git (`git worktree list` and `git branch --list '{prefix}{name}'`) whether it is leftover from a previous run of the same item or belongs to another item.\n\nChoose the safest solution: reuse the existing worktree, remove orphan branch and folder that have no commits or uncommitted changes, or use a uniquely suffixed name. Never delete uncommitted work without asking me.\n\nThen resolve it so the item can be started again and tell me what you did."

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import NowPanel from './NowPanel.vue'
-import { NOW_TAB_LABEL } from './nowCopy'
 import { useFeed } from '../team/useFeed'
 import DecisionPanel from '../decisions/DecisionPanel.vue'
-import { PANEL_TITLE } from '../decisions/decisionCopy'
 import { useDecisions } from '../decisions/useDecisions'
 import { usePanelTab, type PanelTab } from './usePanelTab'
 
@@ -17,12 +16,13 @@ interface TabEntry {
 
 const TOGGLE_KEY_CODE = 'KeyJ'
 
+const { t } = useI18n()
 const decisions = useDecisions()
 const feed = useFeed()
 const panelTab = usePanelTab()
 const tabs = computed<TabEntry[]>(() => [
-  { id: 'decisoes', label: PANEL_TITLE, count: decisions.pendingCount },
-  { id: 'agora', label: NOW_TAB_LABEL, count: feed.activeAgents.length },
+  { id: 'decisoes', label: t('decisions.panelTitle'), count: decisions.pendingCount },
+  { id: 'agora', label: t('panel.nowTab'), count: feed.activeAgents.length },
 ])
 
 function onKeydown(event: KeyboardEvent): void {
@@ -41,7 +41,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <section
     v-if="decisions.open"
-    :aria-label="PANEL_TITLE"
+    :aria-label="t('decisions.panelTitle')"
     data-testid="decision-panel"
     class="pointer-events-auto absolute bottom-full mb-3 w-96 max-w-full rounded-md border border-line bg-surface p-3 shadow-paper"
   >
@@ -64,8 +64,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         type="button"
         class="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-ink"
         :class="INK_FOCUS_CLASSES"
-        aria-label="Fechar"
-        title="Fechar (Esc)"
+        :aria-label="t('common.close')"
+        :title="t('panel.closeTitle')"
         data-testid="decision-panel-close"
         @click="decisions.setOpen(false)"
       >
