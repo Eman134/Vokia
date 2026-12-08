@@ -1128,6 +1128,8 @@
       "removeTagAria": "Remover {tag}",
       "addTagChip": "+ etiqueta",
       "newTagLabel": "Nova etiqueta",
+      "userRequestHeading": "Pedido original",
+      "userRequestHint": "Texto exato das suas mensagens sobre este card. Os agentes o recebem sem alteração e não podem editá-lo.",
       "descriptionHeading": "Descrição",
       "reviewResultHeading": "Resultado da revisão",
       "activityHeading": "Atividade",

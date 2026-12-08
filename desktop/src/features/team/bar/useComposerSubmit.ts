@@ -293,6 +293,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
         itemId: itemId ?? undefined,
         attachments: batch.ids,
         attachmentsProjectId: batch.projectId,
+        userAuthored: true,
         force: forceMode,
         onEnqueued: requestNotices.announceSent,
         onQueued: requestNotices.markBackendQueued,

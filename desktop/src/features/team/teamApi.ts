@@ -54,6 +54,7 @@ export interface QueuedRequestRecord {
   itemId: string | null
   attachments: string[]
   position: number
+  userAuthored: boolean
 }
 
 export interface AgentPause {
@@ -196,6 +197,7 @@ export function sendRequest(
   channelId?: number,
   attachments?: string[],
   steer?: boolean,
+  userAuthored?: boolean,
 ): Promise<RequestOutcome> {
   return invoke<RequestOutcome>(SEND_REQUEST_COMMAND, {
     text,
@@ -206,6 +208,7 @@ export function sendRequest(
     channelId,
     attachments,
     steer,
+    userAuthored,
   })
 }
 
@@ -254,6 +257,7 @@ export function enqueueQueuedRequest(params: {
   channelId?: number
   itemId?: string
   attachments?: string[]
+  userAuthored?: boolean
 }): Promise<QueuedRequestRecord> {
   return invoke<QueuedRequestRecord>(ENQUEUE_QUEUED_REQUEST_COMMAND, params)
 }

@@ -38,6 +38,11 @@ const FULL_INSTRUCTION = 'Triagem completa: faça uma pesquisa completa e inclua
 const QUESTION_INSTRUCTION =
   'Naturalmente na triagem, sempre que precisar e houver dúvidas ou ambiguidades de acordo com o nível de detalhamento, abra uma decisão para o usuário (terminando a resposta com #decisao pergunta|<título>|<detalhe>|<opção1>;<opção2> ou via request_decision), a menos que seja solicitado explicitamente para não ter perguntas e seguir recomendações. Quando o usuário responder, continue a pesquisa.'
 const USER_NOTE_PREFIX = 'Instruções do usuário (têm prioridade sobre o resto):'
+const USER_REQUEST_OPEN =
+  '<pedido_do_usuario> (texto literal; vale mais que a descrição e o plano. Não renomeie nem substitua nomes, números ou textos dele)'
+const USER_REQUEST_CLOSE = '</pedido_do_usuario>'
+const PRESERVE_REQUEST_INSTRUCTION =
+  'Fidelidade ao pedido: a descrição do card pode ser melhorada, mas nunca remova nem troque fatos do pedido do usuário (nomes, personagens, números, textos, restrições). O artefato do plano carrega o pedido completo, e o ctx do #roteiro de cada etapa que depende dele repete os fatos de que ela precisa. Em conflito com o código ou com outra regra, abra uma decisão em vez de reinterpretar.'
 export const PLAN_PROTOCOL_HINT =
   'primeira linha #plano-pronto e depois, um marcador por linha: #estimativa ~<tempo>, uma linha #lote <n>|<título>|<meta>|<tarefa>; <tarefa> por lote (ao menos um), se quiser uma linha #roteiro <n>|quem:<agente>~modelo:<modelo>~ctx:<contexto>~arq:<arquivo>, <arquivo>~passo:<passo>~pronto:<critério>~nao:<limite>~apos:<n>, <n> por lote (passo, pronto e nao podem se repetir; apos: lista os lotes que terminam antes, sem apos: vale o lote anterior, apos:0 começa junto do lote 1 e lotes com o mesmo apos: rodam em paralelo), #risco <frase curta>, #etiquetas <etiqueta>, <etiqueta> (livres, em minúsculas) e, se quiser, um resumo.'
 const FINAL_INSTRUCTION =
@@ -185,16 +190,34 @@ function userNoteParagraphs(item: BacklogItem): string[] {
 }
 
 const DETAIL_LEVEL_INSTRUCTIONS: Record<PlanDetailLevel, string> = {
-  basico: 'Nível de detalhamento BÁSICO: no card deixe apenas o resumo curto; no artefato do plano descreva objetivamente cada etapa e o que o agente deve fazer.',
-  medio: 'Nível de detalhamento MÉDIO: no card deixe um resumo claro; no artefato do plano descreva bem cada etapa, arquivos/contexto principais e o que cada agente deve fazer.',
-  detalhado: 'Nível de detalhamento MUITO DETALHADO: no card deixe apenas o resumo; no artefato do plano descreva minuciosamente cada etapa, contexto, arquivos, passos exatos, critérios de pronto e limites do que cada agente deve fazer.',
+  basico: 'Nível de detalhamento BÁSICO: no artefato do plano descreva objetivamente cada etapa e o que o agente deve fazer.',
+  medio: 'Nível de detalhamento MÉDIO: no artefato do plano descreva bem cada etapa, arquivos/contexto principais e o que cada agente deve fazer.',
+  detalhado: 'Nível de detalhamento MUITO DETALHADO: no artefato do plano descreva minuciosamente cada etapa, contexto, arquivos, passos exatos, critérios de pronto e limites do que cada agente deve fazer.',
+}
+
+export function userRequestParagraphs(item: BacklogItem): string[] {
+  const request = item.userRequest?.trim()
+  return request ? [[USER_REQUEST_OPEN, request, USER_REQUEST_CLOSE].join(LINE_SEPARATOR)] : []
+}
+
+// Quem executa recebe só o protocolo: o resumo livre e as confirmações do app ficam para quem lê o card.
+export function planForExecution(planText: string): string {
+  const parsed = parseProposal(planText)
+  if (parsed.lots.length === 0) return planText
+  return serializeProposal({ ...parsed, summary: '' })
 }
 
 export function buildPlanPrompt(item: BacklogItem, depth: PlanDepth, detailLevel: PlanDetailLevel = 'medio'): string {
-  const parts = [`Triagem do item "${item.title}".`]
+  const parts = [`Triagem do item "${item.title}".`, ...userRequestParagraphs(item)]
   if (item.description) parts.push(`Descrição: ${item.description}`)
   if (item.criteria?.length) parts.push(`Critérios:\n${item.criteria.map((criterion) => `- ${criterion.text}`).join(LINE_SEPARATOR)}`)
-  parts.push(RESEARCH_INSTRUCTION, depth === 'rapido' ? QUICK_INSTRUCTION : FULL_INSTRUCTION, DETAIL_LEVEL_INSTRUCTIONS[detailLevel], QUESTION_INSTRUCTION)
+  parts.push(
+    RESEARCH_INSTRUCTION,
+    depth === 'rapido' ? QUICK_INSTRUCTION : FULL_INSTRUCTION,
+    DETAIL_LEVEL_INSTRUCTIONS[detailLevel],
+    PRESERVE_REQUEST_INSTRUCTION,
+    QUESTION_INSTRUCTION,
+  )
   parts.push(...userNoteParagraphs(item), FINAL_INSTRUCTION)
   return parts.join(PARAGRAPH_SEPARATOR)
 }

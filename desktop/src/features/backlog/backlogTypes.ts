@@ -138,6 +138,8 @@ export interface BacklogItem {
   description?: string
   plan?: string
   planNote?: string
+  // Mensagens literais do usuário sobre o card; só o backend escreve.
+  userRequest?: string
   children?: { total: number; done: number }
   who: 'voce' | string
   by: string

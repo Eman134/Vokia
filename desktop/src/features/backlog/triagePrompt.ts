@@ -2,7 +2,7 @@ import type { OrchestrationSnapshot, OrchLayer } from '../orchestration/orchestr
 import type { AgentProfile } from '../team/teamApi'
 import type { BacklogItem } from './backlogTypes'
 import type { Role } from '../agents/rolesApi'
-import { PLAN_PROTOCOL_HINT } from './planProposal'
+import { PLAN_PROTOCOL_HINT, userRequestParagraphs } from './planProposal'
 
 const NO_TEAM_LABEL = 'Sem time'
 const EMPTY_TEAM_TEXT = 'nenhum agente posicionado'
@@ -81,6 +81,7 @@ export function buildTriagePrompt(
   const description = item.description ? [item.description] : []
   return [
     `Triagem do item ${item.id}: ${item.title}`,
+    ...userRequestParagraphs(item),
     ...description,
     '',
     'O item está sem responsável. Decida quem executa:',

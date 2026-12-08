@@ -856,6 +856,12 @@ watch(
 
         <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] overflow-y-auto max-md:grid-cols-[minmax(0,1fr)]">
           <div class="flex min-w-0 flex-col gap-5 border-r border-line px-6 py-5 max-md:border-r-0">
+            <section v-if="item.userRequest" data-testid="modal-user-request">
+              <h3 class="mb-1 text-label font-semibold text-ink">{{ t('backlog.modal.userRequestHeading') }}</h3>
+              <p class="mb-1 text-label text-muted">{{ t('backlog.modal.userRequestHint') }}</p>
+              <MarkdownText :text="item.userRequest" />
+            </section>
+
             <section v-if="item.description">
               <h3 class="mb-1 text-label font-semibold text-ink">{{ t('backlog.modal.descriptionHeading') }}</h3>
               <MarkdownText v-if="descriptionContent.text" :text="descriptionContent.text" />

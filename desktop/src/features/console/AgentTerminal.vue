@@ -79,6 +79,7 @@ async function send(): Promise<void> {
   const pending = draft.value
   draft.value = ''
   const accepted = await requests.send(text, agent.value, {
+    userAuthored: true,
     onEnqueued: notices.announceSent,
     onQueued: notices.markBackendQueued,
   })

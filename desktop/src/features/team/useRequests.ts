@@ -32,6 +32,8 @@ export interface QueuedRequest {
   channelId?: number
   itemId?: string
   attachments: string[]
+  // Texto digitado pelo usuário: o backend o grava literal no card que o turno criar ou atualizar.
+  userAuthored?: boolean
   editing: boolean
   onQueued?: (id: number) => void
   onRejected?: () => void
@@ -126,6 +128,7 @@ export const useRequests = defineStore('requests', () => {
         request.channelId,
         request.attachments,
         steer,
+        request.userAuthored,
       )
       if (outcome === 'queued' || outcome === 'started') {
         if (outcome === 'queued' && (request.onSettled === undefined || waiting.has(request.id))) {
@@ -221,6 +224,7 @@ export const useRequests = defineStore('requests', () => {
         channelId: item.channelId ?? undefined,
         itemId: item.itemId ?? undefined,
         attachments: item.attachments,
+        userAuthored: item.userAuthored,
         editing: false,
       })
     }
@@ -371,6 +375,7 @@ export const useRequests = defineStore('requests', () => {
       itemId?: string
       attachments?: string[]
       attachmentsProjectId?: number | null
+      userAuthored?: boolean
       force?: 'now' | 'queue'
       onQueued?: (id: number) => void
       onRejected?: () => void
@@ -416,6 +421,7 @@ export const useRequests = defineStore('requests', () => {
         channelId,
         itemId,
         attachments,
+        userAuthored: options?.userAuthored,
         editing: false,
         onQueued: options?.onQueued,
         onRejected: options?.onRejected,
@@ -447,6 +453,7 @@ export const useRequests = defineStore('requests', () => {
       channelId,
       itemId,
       attachments,
+      userAuthored: options?.userAuthored,
     })
     const id = record.id
     queue.value.push({
@@ -457,6 +464,7 @@ export const useRequests = defineStore('requests', () => {
       channelId,
       itemId,
       attachments,
+      userAuthored: options?.userAuthored,
       editing: false,
       onQueued: options?.onQueued,
       onRejected: options?.onRejected,

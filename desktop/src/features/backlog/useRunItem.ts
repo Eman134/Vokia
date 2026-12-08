@@ -12,7 +12,7 @@ import { i18n } from '../../i18n'
 import { useBacklog, type RunColumn } from './useBacklog'
 import { useItemPlan } from './useItemPlan'
 import { isRunnableColumn } from './runnableColumn'
-import { parseProposal } from './planProposal'
+import { parseProposal, planForExecution, userRequestParagraphs } from './planProposal'
 import { isStageDone, stagesOf } from '../artifacts/planProgress'
 import type { OrchestrationSnapshot } from '../orchestration/orchestrationTypes'
 import { useOrchestration } from '../orchestration/useOrchestration'
@@ -38,7 +38,11 @@ interface AwayRun {
 }
 
 export function buildRunPrompt(item: BacklogItem, planText: string): string {
-  const sections = [`${RUN_TITLE_PREFIX} "${item.title}".`, tr('runItem.threadNote', { itemId: item.id })]
+  const sections = [
+    `${RUN_TITLE_PREFIX} "${item.title}".`,
+    tr('runItem.threadNote', { itemId: item.id }),
+    ...userRequestParagraphs(item),
+  ]
   if (item.description) sections.push(`${tr('runItem.descriptionHeading')}: ${item.description}`)
   const criteria = item.criteria ?? []
   if (criteria.length > 0) {
@@ -51,7 +55,7 @@ export function buildRunPrompt(item: BacklogItem, planText: string): string {
       sections.push(tr('runItem.resumeVerificationNote'))
     }
   }
-  if (planText) sections.push(`${tr('runItem.planHeading')}:\n${planText}`)
+  if (planText) sections.push(`${tr('runItem.planHeading')}:\n${planForExecution(planText)}`)
   sections.push(tr('runItem.runClosing'))
   return sections.join('\n\n')
 }

@@ -227,7 +227,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
       }
       if (initialPrompt !== '') {
         await navigation.enterProject(created)
-        await requests.send(initialPrompt, initialAgent, { projectId: created.id })
+        await requests.send(initialPrompt, initialAgent, { projectId: created.id, userAuthored: true })
       } else {
         await navigation.enterProject(created)
       }

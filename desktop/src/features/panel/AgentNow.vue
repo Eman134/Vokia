@@ -61,7 +61,7 @@ function openChat(): void {
 
 async function submit(): Promise<void> {
   const text = message.value.trim()
-  if (text !== '' && (await requests.send(text, props.agent))) {
+  if (text !== '' && (await requests.send(text, props.agent, { userAuthored: true }))) {
     message.value = ''
   }
 }
