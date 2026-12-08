@@ -1,26 +1,8 @@
 import assert from 'node:assert/strict'
-import { registerHooks } from 'node:module'
 import { describe, it } from 'node:test'
+import { createJiti } from 'jiti'
 
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier.endsWith('/i18n') || specifier === '../../i18n') {
-      return {
-        shortCircuit: true,
-        url: 'data:text/javascript,export const i18n = { global: { t: (k) => k } }',
-      }
-    }
-    if (specifier.startsWith('./') || specifier.startsWith('../')) {
-      try {
-        return nextResolve(specifier, context)
-      } catch {
-        return nextResolve(`${specifier}.ts`, context)
-      }
-    }
-    return nextResolve(specifier, context)
-  },
-})
-
+const jiti = createJiti(import.meta.url)
 const {
   DONE_RECENT_LIMIT,
   effectiveClosedAt,
@@ -28,7 +10,7 @@ const {
   groupDoneItems,
   readDoneCollapsed,
   writeDoneCollapsed,
-} = await import('../src/features/backlog/doneGrouping.ts')
+} = jiti('../src/features/backlog/doneGrouping.ts')
 
 function makeItem(id, overrides = {}) {
   return {

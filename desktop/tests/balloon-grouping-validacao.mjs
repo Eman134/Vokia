@@ -105,17 +105,17 @@ await test('dismissAll limpa todos os balões e timers', async (store) => {
   assert.equal(timers.length, 0)
 })
 
-await test('setPanelOpen limpa timers ao abrir e reinicia ao fechar', async (store) => {
+await test('setPanelOpen descarta popups temporários e preserva persistentes ao abrir', async (store) => {
   store.enqueue(request(1))
+  store.enqueue({ id: 'err:1', kind: 'error', title: 'Falha crítica' })
   await nextTick()
   store.setPanelOpen(true)
   assert.equal(timers.length, 0)
   await advance(REQUEST_TIMEOUT_MS * 2)
-  assert.equal(store.items.length, 1)
+  assert.deepEqual(store.items.map((item) => item.kind), ['error'])
 
   store.setPanelOpen(false)
-  await advance(REQUEST_TIMEOUT_MS)
-  assert.equal(store.items.length, 0)
+  assert.equal(store.items.length, 1)
 })
 
 await test('replace atualiza item na pilha mantendo posição', async (store) => {

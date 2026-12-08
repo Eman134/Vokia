@@ -62,7 +62,7 @@ test('activeThinkingMsForItem soma múltiplos agentes e réplicas em paralelo no
   assert.equal(formatItemUsage({ costUsd: 0, workMs: activeMs, turns: 0 }), '16s')
 })
 
-test('activeThinkingMsForItem isola por projectId e exclui estados sending, waiting e idle', () => {
+test('activeThinkingMsForItem isola por projectId, inclui sending e exclui waiting e idle', () => {
   const now = 50_000
   const activeMs = activeThinkingMsForItem({
     itemId: 'item-402',
@@ -79,7 +79,7 @@ test('activeThinkingMsForItem isola por projectId e exclui estados sending, wait
     lastProject: { axiom: 1, vexa: 2, kairo: 1, sentry: 1, ember: 1 },
     now,
   })
-  assert.equal(activeMs, 10_000)
+  assert.equal(activeMs, 50_000)
   assert.equal(
     activeThinkingMsForItem({
       itemId: 'item-402',

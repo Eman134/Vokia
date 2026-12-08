@@ -37,7 +37,7 @@ test('triagem fica fora das threads; Ready aparece e Done arquiva após o tempo'
   assert.equal(showsAsThread({ column: 'Ready', isTriaging: false, messageCount: 0 }, now), true)
 })
 
-test('categorias de threads: recentes primeiro, depois em andamento, sem triagem e concluídas por último', () => {
+test('categorias de threads: recentes primeiro, depois em andamento, prontas e concluídas por último', () => {
   const categories = categorizeThreads([
     { status: 'done', column: 'Done', lastActivity: 300 },
     { status: 'idle', column: 'Ready', lastActivity: 200 },
@@ -45,6 +45,6 @@ test('categorias de threads: recentes primeiro, depois em andamento, sem triagem
   ])
   assert.deepEqual(
     categories.map((c) => c.key),
-    ['recent', 'in-progress', 'done'],
+    ['recent', 'in-progress', 'ready', 'done'],
   )
 })

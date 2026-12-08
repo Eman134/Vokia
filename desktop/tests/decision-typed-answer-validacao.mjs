@@ -7,10 +7,10 @@ const jiti = createJiti(import.meta.url)
 const { acceptsTypedAnswer, chosenAnswer, optionMessage } = jiti('../src/features/decisions/decisionCopy.ts')
 
 const cases = [
-  ['escolha, pergunta e revisão com opções aceitam texto', () => {
+  ['escolha e pergunta aceitam texto; revisão com opções usa revisão no card', () => {
     assert.equal(acceptsTypedAnswer('escolha', 3), true)
     assert.equal(acceptsTypedAnswer('pergunta', 0), true)
-    assert.equal(acceptsTypedAnswer('revisao', 2), true)
+    assert.equal(acceptsTypedAnswer('revisao', 2), false)
   }],
   ['revisão sem opções, aprovação, validação e permissão ficam como estão', () => {
     for (const kind of ['aprovacao', 'validacao', 'permissao']) assert.equal(acceptsTypedAnswer(kind, 3), false)

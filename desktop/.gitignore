@@ -4,3 +4,12 @@ src-tauri/target
 src-tauri/gen/schemas
 *.key
 *.key.pub
+
+# Artefatos descartáveis de rodadas E2E
+e2e/evidencias-*/
+e2e/.dist-*/
+e2e/RESULTADO*.md
+e2e/*.log
+e2e/*.out
+e2e/**/*.exe
+e2e/**/*.pdb

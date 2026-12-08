@@ -15,7 +15,7 @@ test('falhas consecutivas idênticas viram uma linha com contagem', () => {
   const result = rows(tools)
   assert.equal(result.length, 1)
   assert.equal(result[0].count, 24)
-  assert.equal(result[0].verb, 'Tentou usar')
+  assert.equal(result[0].verb, 'Tentou definir responsável')
   assert.equal(result[0].id, tools[0].callId)
 })
 

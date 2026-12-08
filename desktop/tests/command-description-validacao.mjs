@@ -31,8 +31,11 @@ test('falha continua marcada', () => {
   assert.equal(row.verb, 'Roda os testes')
 })
 
-test('mesma frase com comandos diferentes não se funde', () => {
-  assert.equal(rows([bash('t1', 'ls a', 'Lista a pasta'), bash('t2', 'ls b', 'Lista a pasta')]).length, 2)
+test('mesma frase com comandos diferentes agrupa na mesma linha com lista expansível', () => {
+  const grouped = rows([bash('t1', 'ls a', 'Lista a pasta'), bash('t2', 'ls b', 'Lista a pasta')])
+  assert.equal(grouped.length, 1)
+  assert.equal(grouped[0].count, 2)
+  assert.deepEqual(grouped[0].items, ['ls a', 'ls b'])
   assert.equal(rows([bash('t1', 'ls a', 'Lista a pasta'), bash('t2', 'ls a', 'Lista a pasta')]).length, 1)
 })
 

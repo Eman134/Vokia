@@ -1,14 +1,17 @@
 // Validação E2E e integrada da Etapa MSG-4 (Modelo, tokens e custo nas mensagens)
 // Execução: cd desktop && node tests/message-usage-validacao.mjs
 import assert from 'node:assert/strict'
-import {
+import { createJiti } from 'jiti'
+
+const jiti = createJiti(import.meta.url)
+const {
   formatTokenCount,
   formatCostUsd,
   formatUsageModel,
   formatUsageTooltip,
   formatUsageDetails,
   tokenSplit,
-} from '../src/features/team/messageUsageFormat.ts'
+} = jiti('../src/features/team/messageUsageFormat.ts')
 
 console.log('=== Iniciando Validação E2E da Etapa MSG-4 (Metadados de Uso nas Mensagens) ===\n')
 
