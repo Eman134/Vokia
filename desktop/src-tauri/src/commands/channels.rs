@@ -2,7 +2,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
 use crate::agents::{Agent, AgentRegistry};
-use crate::db::{Channel, DbState};
+use crate::db::{Channel, DbState, GENERAL_CHANNEL_ID};
 use crate::events::Speaker;
 use crate::i18n::{locale_from_app, tr, Locale};
 use crate::orchestrator::{emit_message, MessageScope};
@@ -219,9 +219,9 @@ pub(crate) fn post_agent_message(
         .to_string());
     }
     let name = plain_name(channel);
-    // O #geral não é uma linha de `list_channels`: é o feed padrão (sem channel_id) e aberto a todos os agentes.
+    // O #geral não é uma linha de `list_channels`: é o canal 0, aberto a todos os agentes.
     let channel_id = if name == GENERAL_CHANNEL {
-        None
+        Some(GENERAL_CHANNEL_ID)
     } else {
         let state = app.state::<DbState>();
         let db = state.require().map_err(|_| post_failed())?;

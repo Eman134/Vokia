@@ -14,8 +14,10 @@ const CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS
 const DIMMED_OPACITY = 0.4
 const TRIGGER_CLASSES =
   'flex cursor-default items-center gap-1 rounded-md focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent'
+// `hidden` e não `invisible`: invisível ainda conta na altura rolável e deixava um vão abaixo da última mensagem.
+// Abre para cima porque, sem esse vão, o tooltip da última mensagem seria cortado pelo fim da conversa.
 const TOOLTIP_CLASSES =
-  'pointer-events-none invisible absolute right-0 top-full z-30 mt-1.5 flex w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-3 text-xs opacity-0 shadow-paper transition-opacity duration-150 group-hover/donut:visible group-hover/donut:opacity-100 group-focus-within/donut:visible group-focus-within/donut:opacity-100 motion-reduce:transition-none'
+  'pointer-events-none absolute right-0 bottom-full z-30 mb-1.5 hidden w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-3 text-xs shadow-paper transition-opacity duration-150 starting:opacity-0 group-hover/donut:flex group-focus-within/donut:flex motion-reduce:transition-none'
 
 const tooltipId = useId()
 const split = computed(() => tokenSplit(props.usage))

@@ -8,6 +8,8 @@ use super::connection::Db;
 use super::error::DbError;
 
 const HISTORY_LIMIT: i64 = 500;
+// O #geral é o canal 0; channel_id nulo é a conversa direta com um agente.
+pub const GENERAL_CHANNEL_ID: i64 = 0;
 
 // O cartão de conclusão vai na própria tabela de mensagens: a ordem por id e o clear_messages valem para ele também.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -71,8 +73,8 @@ impl Db {
             }
             "general" => {
                 tx.execute(
-                    "DELETE FROM messages WHERE project_id = ?1 AND channel_id = 0 AND item_id IS NULL",
-                    [project_id],
+                    "DELETE FROM messages WHERE project_id = ?1 AND channel_id = ?2 AND item_id IS NULL",
+                    params![project_id, GENERAL_CHANNEL_ID],
                 )?;
             }
             "channel" => {
@@ -267,10 +269,13 @@ impl Db {
                 let mut stmt = conn.prepare(
                     "SELECT id, from_agent, to_agent, text, created_at, channel_id, activity, request_proposal, usage, task_result, item_id \
                      FROM messages \
-                     WHERE project_id = ?1 AND channel_id IS NULL AND item_id IS NULL AND (?2 IS NULL OR id < ?2) \
-                     ORDER BY id DESC LIMIT ?3",
+                     WHERE project_id = ?1 AND channel_id = ?2 AND item_id IS NULL AND (?3 IS NULL OR id < ?3) \
+                     ORDER BY id DESC LIMIT ?4",
                 )?;
-                let iter = stmt.query_map(params![project_id, before_id, fetch_limit], map_message_row)?;
+                let iter = stmt.query_map(
+                    params![project_id, GENERAL_CHANNEL_ID, before_id, fetch_limit],
+                    map_message_row,
+                )?;
                 iter.collect::<rusqlite::Result<Vec<_>>>()?
             }
             HistoryScope::Channel(channel_id) => {

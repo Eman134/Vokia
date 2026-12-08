@@ -691,3 +691,32 @@ fn delegate_com_request_do_schema_antigo_vira_task_e_mantem_o_brief_obrigatorio(
     assert!(!accepted.is_error, "{}", accepted.text);
     assert_eq!(requests(&collected), vec!["Revise o login"]);
 }
+
+fn channels_of(world: &super::backlog_tests::World, project: i64, scope: crate::db::HistoryScope) -> Vec<(String, Option<i64>)> {
+    world
+        .db()
+        .load_history_page(project, &scope, None, 50)
+        .expect("histórico")
+        .events
+        .into_iter()
+        .filter_map(|entry| match entry.event {
+            crate::events::VokiaEvent::Message { text, channel_id, .. } => Some((text, channel_id)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn post_channel_message_no_geral_grava_no_canal_geral_e_nao_na_conversa_do_agente() {
+    let world = world();
+    let project = world.project("a");
+    let vexa = world.agent("vexa", "Vexa", project);
+
+    let posted = world.call(&vexa, "post_channel_message", json!({ "channel": "#geral", "text": "Oi!" }));
+    assert!(!posted.is_error, "{}", posted.text);
+
+    let general = channels_of(&world, project, crate::db::HistoryScope::General);
+    assert_eq!(general, vec![("Oi!".to_string(), Some(0))], "o #geral é o canal 0");
+    let direct = channels_of(&world, project, crate::db::HistoryScope::Agent("vexa".to_string()));
+    assert!(direct.is_empty(), "a mensagem não pode cair na conversa direta: {direct:?}");
+}

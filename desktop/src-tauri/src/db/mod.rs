@@ -37,7 +37,7 @@ pub use artifact_documents::{
     ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, ArtifactSummary, LinkedArtifact, NewArtifactDocument,
 };
 pub use artifact_kinds::{ArtifactKind, ARTIFACT_KINDS};
-pub use messages::{ClearConversationScope, HistoryPage, HistoryScope, StoredTaskResult};
+pub use messages::{ClearConversationScope, HistoryPage, HistoryScope, StoredTaskResult, GENERAL_CHANNEL_ID};
 pub use orch_events::OrchEventRecord;
 pub use permission_rules::{root_command, PermissionRule};
 pub use backlog::{

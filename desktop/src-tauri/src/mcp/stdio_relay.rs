@@ -60,8 +60,8 @@ pub struct RelayEndpoint {
 
 struct RelayState {
     port: u16,
-    token: Token,
-    vokia_bridge: StdMutex<Option<VokiaMcpBridge>>,
+    // Um token por sessão: agentes da mesma pasta dividem o relay, mas cada um chega ao Vokia com a própria identidade.
+    sessions: StdMutex<HashMap<String, Option<VokiaMcpBridge>>>,
     stdio_configs: StdMutex<HashMap<String, StdioMcpServerConfig>>,
     stdio_clients: AsyncMutex<HashMap<String, Arc<StdioMcpProcess>>>,
     http_client: reqwest::Client,
@@ -73,7 +73,7 @@ impl RelayState {
         format!("{}:{}", Ipv4Addr::LOCALHOST, self.port)
     }
 
-    fn authorize(&self, headers: &HeaderMap) -> Result<(), StatusCode> {
+    fn authorize(&self, headers: &HeaderMap) -> Result<Option<VokiaMcpBridge>, StatusCode> {
         let host_matches = headers
             .get(HOST)
             .and_then(|v| v.to_str().ok())
@@ -85,17 +85,34 @@ impl RelayState {
             .get(AUTHORIZATION)
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.strip_prefix(BEARER_PREFIX));
-        match presented {
-            Some(tok) if constant_time_eq(tok.as_bytes(), self.token.as_str().as_bytes()) => Ok(()),
-            _ => Err(StatusCode::UNAUTHORIZED),
+        let Some(presented) = presented else {
+            return Err(StatusCode::UNAUTHORIZED);
+        };
+        let sessions = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
+        sessions
+            .iter()
+            .find(|(token, _)| constant_time_eq(presented.as_bytes(), token.as_bytes()))
+            .map(|(_, bridge)| bridge.clone())
+            .ok_or(StatusCode::UNAUTHORIZED)
+    }
+
+    fn open_session(&self, bridge: Option<VokiaMcpBridge>) -> Result<Token, McpError> {
+        let token = Token::from_raw(random_hex(TOKEN_BYTES).map_err(McpError::Randomness)?);
+        let mut sessions = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
+        sessions.insert(token.as_str().to_string(), bridge);
+        Ok(token)
+    }
+
+    fn update_vokia_bridge(&self, token: &Token, bridge: Option<VokiaMcpBridge>) {
+        if let Some(next) = bridge {
+            let mut sessions = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
+            sessions.insert(token.as_str().to_string(), Some(next));
         }
     }
 
-    fn update_vokia_bridge(&self, bridge: Option<VokiaMcpBridge>) {
-        if let Some(next) = bridge {
-            let mut guard = self.vokia_bridge.lock().unwrap_or_else(PoisonError::into_inner);
-            *guard = Some(next);
-        }
+    fn close_session(&self, token: &Token) {
+        let mut sessions = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
+        sessions.remove(token.as_str());
     }
 
     fn merge_stdio_configs(&self, configs: Vec<StdioMcpServerConfig>) {
@@ -277,6 +294,7 @@ pub struct RelaySessionGuard {
     manager: Arc<McpRelayManager>,
     dir: PathBuf,
     state: Arc<RelayState>,
+    token: Token,
 }
 
 impl RelaySessionGuard {
@@ -286,11 +304,11 @@ impl RelaySessionGuard {
     }
 
     pub fn token(&self) -> &str {
-        self.state.token.as_str()
+        self.token.as_str()
     }
 
     pub fn update_vokia_bridge(&self, bridge: Option<VokiaMcpBridge>) {
-        self.state.update_vokia_bridge(bridge);
+        self.state.update_vokia_bridge(&self.token, bridge);
     }
 
     #[allow(dead_code)]
@@ -327,6 +345,7 @@ impl RelaySessionGuard {
 
 impl Drop for RelaySessionGuard {
     fn drop(&mut self) {
+        self.state.close_session(&self.token);
         self.manager.release_directory(&self.dir);
     }
 }
@@ -347,33 +366,38 @@ impl McpRelayManager {
             let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
             if let Some(entry) = entries.get_mut(&key) {
                 if !entry.state.closed.load(Ordering::SeqCst) {
+                    let token = entry.state.open_session(vokia_bridge)?;
                     entry.session_count += 1;
-                    entry.state.update_vokia_bridge(vokia_bridge);
                     entry.state.merge_stdio_configs(stdio_servers);
                     return Ok(RelaySessionGuard {
                         manager: Arc::clone(self),
                         dir: key,
                         state: Arc::clone(&entry.state),
+                        token,
                     });
                 }
             }
         }
 
-        let (state, shutdown_tx) = start_relay_server(vokia_bridge, stdio_servers).await?;
+        let (state, shutdown_tx) = start_relay_server(stdio_servers.clone()).await?;
         let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(existing) = entries.get_mut(&key) {
             if !existing.state.closed.load(Ordering::SeqCst) {
-                existing.session_count += 1;
                 let _ = shutdown_tx.send(());
+                let token = existing.state.open_session(vokia_bridge)?;
+                existing.session_count += 1;
+                existing.state.merge_stdio_configs(stdio_servers);
                 let state_clone = Arc::clone(&existing.state);
                 drop(entries);
                 return Ok(RelaySessionGuard {
                     manager: Arc::clone(self),
                     dir: key,
                     state: state_clone,
+                    token,
                 });
             }
         }
+        let token = state.open_session(vokia_bridge)?;
         entries.insert(
             key.clone(),
             RelayEntry {
@@ -386,6 +410,7 @@ impl McpRelayManager {
             manager: Arc::clone(self),
             dir: key,
             state,
+            token,
         })
     }
 
@@ -462,11 +487,8 @@ fn normalize_dir_key(dir: &Path) -> PathBuf {
 }
 
 async fn start_relay_server(
-    vokia_bridge: Option<VokiaMcpBridge>,
     stdio_servers: Vec<StdioMcpServerConfig>,
 ) -> Result<(Arc<RelayState>, oneshot::Sender<()>), McpError> {
-    let token_raw = random_hex(TOKEN_BYTES).map_err(McpError::Randomness)?;
-    let token = Token::from_raw(token_raw);
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
     let listener = tokio::time::timeout(BIND_TIMEOUT, TcpListener::bind(address))
         .await
@@ -484,8 +506,7 @@ async fn start_relay_server(
     crate::tls::install_crypto_provider();
     let state = Arc::new(RelayState {
         port,
-        token,
-        vokia_bridge: StdMutex::new(vokia_bridge),
+        sessions: StdMutex::new(HashMap::new()),
         stdio_configs: StdMutex::new(config_map),
         stdio_clients: AsyncMutex::new(HashMap::new()),
         http_client: reqwest::Client::builder()
@@ -543,18 +564,15 @@ async fn handle_post_mcp(
     headers: HeaderMap,
     body: Body,
 ) -> Response {
-    if let Err(status) = state.authorize(&headers) {
-        return status.into_response();
-    }
+    let bridge = match state.authorize(&headers) {
+        Ok(bridge) => bridge,
+        Err(status) => return status.into_response(),
+    };
     let Ok(bytes) = to_bytes(body, MAX_BODY_BYTES).await else {
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     };
 
     if server == SERVER_NAME {
-        let bridge = {
-            let guard = state.vokia_bridge.lock().unwrap_or_else(PoisonError::into_inner);
-            guard.clone()
-        };
         let Some(bridge) = bridge else {
             return StatusCode::NOT_FOUND.into_response();
         };

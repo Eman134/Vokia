@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use crate::agents::Agent;
 use crate::claude::{Access, ProjectAccess};
 use crate::mcp::{
-    Binding, ExchangeSlot, McpRelayManager, McpServer, StdioMcpServerConfig, ToolScope,
+    Binding, ExchangeSlot, McpRelayManager, McpServer, RelaySessionGuard, StdioMcpServerConfig, ToolScope,
     VokiaMcpBridge,
 };
 use crate::orchestrator::adapters::acp::flavor::{
@@ -90,7 +90,7 @@ rl.on('line', (line) => {
 
         assert_eq!(manager.session_count_for(&dir), 2);
         assert_eq!(guard1.port(), guard2.port());
-        assert_eq!(guard1.token(), guard2.token());
+        assert_ne!(guard1.token(), guard2.token(), "cada sessão tem o próprio token no relay");
 
         let client = reqwest::Client::new();
         // Sem token -> 401
@@ -152,6 +152,62 @@ rl.on('line', (line) => {
             .await;
         assert!(after_close.is_err(), "relay deveria estar encerrado após fechar última sessão");
 
+        let _ = std::fs::remove_dir_all(&dir);
+    });
+}
+
+#[test]
+fn relay_da_mesma_pasta_encaminha_cada_sessao_com_o_token_do_proprio_agente() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    tauri::async_runtime::block_on(async {
+        let dir = temp_test_dir("relay-identidade");
+        // Upstream que devolve o Authorization recebido: mostra com que identidade o relay chegou ao Vokia.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let upstream = format!("http://{}/mcp", listener.local_addr().expect("addr"));
+        let echo = axum::Router::new().route(
+            "/mcp",
+            axum::routing::post(|headers: axum::http::HeaderMap| async move {
+                let auth = headers.get("authorization").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+                axum::Json(json!({ "jsonrpc": "2.0", "id": 1, "result": { "auth": auth } }))
+            }),
+        );
+        tokio::spawn(async move { axum::serve(listener, echo).await.expect("serve") });
+        let bridge = |token: &str| VokiaMcpBridge { url: upstream.clone(), token: token.to_string() };
+
+        let manager = McpRelayManager::new();
+        let lead = manager.acquire_for_directory(&dir, Some(bridge("token-axiom")), Vec::new()).await.expect("lead");
+        let worker = manager.acquire_for_directory(&dir, Some(bridge("token-kairo")), Vec::new()).await.expect("worker");
+        assert_eq!(lead.port(), worker.port(), "a pasta continua com um relay só");
+        assert_ne!(lead.token(), worker.token());
+
+        let client = reqwest::Client::new();
+        let call = |url: String, token: String| {
+            let request = client
+                .post(url)
+                .header("Authorization", format!("Bearer {token}"))
+                .json(&json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}));
+            async move { request.send().await.expect("pedido ao relay") }
+        };
+        let identity = |guard: &RelaySessionGuard| {
+            let pending = call(guard.vokia_url(), guard.token().to_string());
+            async move {
+                let body: Value = pending.await.json().await.expect("json");
+                body["result"]["auth"].as_str().unwrap_or_default().to_string()
+            }
+        };
+        assert_eq!(identity(&lead).await, "Bearer token-axiom");
+        assert_eq!(identity(&worker).await, "Bearer token-kairo");
+
+        worker.update_vokia_bridge(Some(bridge("token-kairo-2")));
+        assert_eq!(identity(&worker).await, "Bearer token-kairo-2");
+        assert_eq!(identity(&lead).await, "Bearer token-axiom", "renovar uma sessão não troca a outra");
+
+        let (worker_url, worker_token) = (worker.vokia_url(), worker.token().to_string());
+        drop(worker);
+        assert_eq!(call(worker_url, worker_token).await.status(), reqwest::StatusCode::UNAUTHORIZED);
+        assert_eq!(identity(&lead).await, "Bearer token-axiom");
+
+        drop(lead);
         let _ = std::fs::remove_dir_all(&dir);
     });
 }
