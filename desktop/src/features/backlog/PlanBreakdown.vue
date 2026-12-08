@@ -1,7 +1,24 @@
+<script lang="ts">
+import type { ScriptBlock } from './backlogTypes'
+
+export interface BreakdownStepPatch {
+  stepId: string
+  n: number
+  title: string
+  who?: string
+  goal: string
+  tasks: string[]
+  script?: ScriptBlock
+}
+</script>
+
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiBadge from '../../ui/UiBadge.vue'
+import UiButton from '../../ui/UiButton.vue'
+import UiIcon from '../../ui/UiIcon.vue'
+import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import MarkdownText from '../team/MarkdownText.vue'
 import { useRoster } from '../team/useRoster'
@@ -10,16 +27,34 @@ import { showsStepStatus, toggleStep } from './breakdownAccordion'
 import { FLOW_STATE_LABEL, MICRO_STATUS_BADGE } from './backlogLabels'
 import { MICRO_EXPLANATION, MICRO_SUMMARY } from './backlogTypes'
 import MicroTaskScript, { isScriptValid } from './MicroTaskScript.vue'
-import type { PlanBreakdown } from './planBreakdown'
+import type { BreakdownStep, PlanBreakdown } from './planBreakdown'
+
+interface StepEditDraft {
+  title: string
+  who: string
+  goal: string
+  tasks: string
+  scriptOpen: boolean
+  hasScript: boolean
+  context: string
+  files: string
+  steps: string
+  done: string
+  limits: string
+}
 
 const props = defineProps<{
   breakdown: PlanBreakdown
   leader: string
   stageUsage?: Readonly<Record<string, ItemUsage>>
+  editable?: boolean
+  savingStepId?: string | null
+  editError?: string | null
 }>()
 
 const emit = defineEmits<{
   'open-stage': [stageId: string]
+  'save-step': [patch: BreakdownStepPatch]
 }>()
 
 const { t } = useI18n()
@@ -27,17 +62,142 @@ const expanded = defineModel<Set<string>>('expanded', { required: true })
 const listRoot = ref<HTMLElement>()
 const roster = useRoster()
 
+const editingStepId = ref<string | null>(null)
+const draft = ref<StepEditDraft | null>(null)
+const localError = ref<string | null>(null)
+const titleInputRef = ref<HTMLInputElement | HTMLInputElement[] | null>(null)
+
 const MICRO_PORTRAIT_SIZE = 20
+const LIST_SEPARATOR = ','
+const LIST_JOINER = ', '
+const LINE_SEPARATOR = '\n'
+const EDIT_ICON_PATH = 'M11.5 2.5a1.4 1.4 0 0 1 2 2L5.5 12.5l-3 .75.75-3z'
 const HEADER_TITLE_CLASSES = 'text-label font-semibold text-muted'
-const ROW_CARD_CLASSES = 'flex flex-col gap-2 rounded-md border border-line p-3'
+const ROW_CARD_CLASSES = 'group flex flex-col gap-2 rounded-md border border-line p-3'
 const ROW_BUTTON_CLASSES =
   'flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-2 text-left text-control text-ink hover:opacity-80 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent'
 const BADGES_WRAP_CLASSES = 'ml-auto flex flex-wrap items-center gap-2 max-md:w-full max-md:pl-5'
+const EDIT_BUTTON_CLASSES = `inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-2 py-0.5 text-tiny font-medium text-muted opacity-0 transition-opacity hover:border-ink/40 hover:bg-hover hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 max-md:opacity-100 ${INK_FOCUS_CLASSES}`
 const FALLBACK_PANEL_CLASSES = 'flex flex-col gap-2 rounded-md bg-surface-2 p-3 text-caption'
+const FIELD_LABEL_CLASSES = 'text-tiny font-medium text-muted'
+const INPUT_CLASSES = `h-8 w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
+const TEXTAREA_CLASSES = `w-full min-w-0 rounded-md border border-line bg-surface px-2.5 py-1.5 text-caption text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
 
 const doneCount = computed(() => props.breakdown.steps.filter((step) => step.status === 'concluído' || step.status === 'em revisão').length)
 const hasAnyValidScript = computed(() =>
   props.breakdown.steps.some((step) => step.script !== undefined && isScriptValid(step.script)),
+)
+
+function canEditStep(step: BreakdownStep): boolean {
+  return props.editable === true && step.status !== 'em andamento'
+}
+
+function linesOf(text: string): string[] {
+  return text
+    .split(LINE_SEPARATOR)
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+}
+
+function listOf(text: string): string[] {
+  return text
+    .split(LIST_SEPARATOR)
+    .map((value) => value.trim())
+    .filter((value) => value !== '')
+}
+
+function whoOptions(currentWho: string): { value: string; label: string }[] {
+  const options = [
+    { value: '', label: t('backlog.plan.breakdown.editWhoNone') },
+    ...roster.agents.map((agent) => ({ value: agent.id, label: agent.name })),
+  ]
+  const trimmed = currentWho.trim()
+  return trimmed === '' || options.some((option) => option.value === trimmed)
+    ? options
+    : [...options, { value: trimmed, label: trimmed }]
+}
+
+async function startEdit(step: BreakdownStep): Promise<void> {
+  if (!canEditStep(step)) return
+  localError.value = null
+  editingStepId.value = step.id
+  draft.value = {
+    title: step.title,
+    who: step.who ?? '',
+    goal: step.goal,
+    tasks: step.tasks.join(LINE_SEPARATOR),
+    scriptOpen: false,
+    hasScript: step.script !== undefined,
+    context: step.script?.context ?? '',
+    files: step.script?.files.join(LIST_JOINER) ?? '',
+    steps: step.script?.steps.join(LINE_SEPARATOR) ?? '',
+    done: step.script?.done.join(LINE_SEPARATOR) ?? '',
+    limits: step.script?.limits.join(LINE_SEPARATOR) ?? '',
+  }
+  await nextTick()
+  const el = Array.isArray(titleInputRef.value) ? titleInputRef.value[0] : titleInputRef.value
+  el?.focus()
+}
+
+function cancelEdit(): void {
+  if (props.savingStepId) return
+  editingStepId.value = null
+  draft.value = null
+  localError.value = null
+}
+
+function submitEdit(step: BreakdownStep): void {
+  if (!draft.value || props.savingStepId) return
+  const title = draft.value.title.trim()
+  if (title === '') {
+    localError.value = t('backlog.plan.breakdown.editTitleRequired')
+    return
+  }
+  localError.value = null
+  const who = draft.value.who.trim() || undefined
+  const block: ScriptBlock = {
+    context: draft.value.context.trim(),
+    files: listOf(draft.value.files),
+    steps: linesOf(draft.value.steps),
+    done: linesOf(draft.value.done),
+    limits: linesOf(draft.value.limits),
+  }
+  const hasScriptContent =
+    draft.value.hasScript ||
+    block.context !== '' ||
+    [block.files, block.steps, block.done, block.limits].some((list) => list.length > 0)
+
+  emit('save-step', {
+    stepId: step.id,
+    n: step.n,
+    title,
+    ...(who ? { who } : {}),
+    goal: draft.value.goal.trim(),
+    tasks: linesOf(draft.value.tasks),
+    ...(hasScriptContent ? { script: block } : {}),
+  })
+}
+
+watch(
+  () => props.savingStepId,
+  (current, previous) => {
+    if (previous && !current && !props.editError && editingStepId.value === previous) {
+      editingStepId.value = null
+      draft.value = null
+      localError.value = null
+    }
+  },
+)
+
+watch(
+  () => props.editable,
+  (isEditable) => {
+    if (!isEditable) {
+      editingStepId.value = null
+      draft.value = null
+      localError.value = null
+    }
+  },
 )
 
 function panelId(stepId: string): string {
@@ -117,9 +277,131 @@ function onRowKeydown(event: KeyboardEvent): void {
             />
           </span>
         </button>
+
+        <button
+          v-if="canEditStep(step) && editingStepId !== step.id"
+          type="button"
+          :class="EDIT_BUTTON_CLASSES"
+          :aria-label="t('backlog.plan.breakdown.editStep', { title: step.title })"
+          :title="t('backlog.plan.breakdown.editStep', { title: step.title })"
+          :data-testid="`breakdown-edit-${step.id}`"
+          @click.stop="startEdit(step)"
+        >
+          <UiIcon :path="EDIT_ICON_PATH" :size="12" />
+          <span>{{ t('backlog.plan.breakdown.editLabel') }}</span>
+        </button>
       </div>
 
-      <div v-show="expanded.has(step.id)" :id="panelId(step.id)">
+      <form
+        v-if="editingStepId === step.id && draft"
+        class="flex flex-col gap-2.5 border-t border-line/70 pt-2.5"
+        :data-testid="`breakdown-edit-form-${step.id}`"
+        @submit.prevent="submitEdit(step)"
+        @keydown.esc.stop="cancelEdit"
+      >
+        <div class="grid gap-2 sm:grid-cols-[1fr_11rem]">
+          <label class="flex flex-col gap-1">
+            <span :class="FIELD_LABEL_CLASSES">{{ t('backlog.plan.breakdown.editTitleLabel') }}</span>
+            <input
+              ref="titleInputRef"
+              v-model="draft.title"
+              type="text"
+              :class="INPUT_CLASSES"
+              data-testid="breakdown-edit-title"
+            />
+          </label>
+          <label class="flex flex-col gap-1">
+            <span :class="FIELD_LABEL_CLASSES">{{ t('backlog.plan.breakdown.editWhoLabel') }}</span>
+            <select
+              v-model="draft.who"
+              :class="`${INPUT_CLASSES} cursor-pointer`"
+              data-testid="breakdown-edit-who"
+            >
+              <option v-for="opt in whoOptions(draft.who)" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </label>
+        </div>
+
+        <label class="flex flex-col gap-1">
+          <span :class="FIELD_LABEL_CLASSES">{{ t('backlog.plan.breakdown.editGoalLabel') }}</span>
+          <input
+            v-model="draft.goal"
+            type="text"
+            :class="INPUT_CLASSES"
+            data-testid="breakdown-edit-goal"
+          />
+        </label>
+
+        <label class="flex flex-col gap-1">
+          <span :class="FIELD_LABEL_CLASSES">{{ t('backlog.plan.breakdown.editTasksLabel') }}</span>
+          <textarea
+            v-model="draft.tasks"
+            rows="3"
+            :class="TEXTAREA_CLASSES"
+            data-testid="breakdown-edit-tasks"
+          />
+        </label>
+
+        <div v-if="draft.hasScript" class="flex flex-col gap-2">
+          <button
+            type="button"
+            class="self-start cursor-pointer text-tiny font-medium text-muted hover:text-ink"
+            @click="draft.scriptOpen = !draft.scriptOpen"
+          >
+            {{ draft.scriptOpen ? '▾' : '▸' }} {{ t('backlog.plan.breakdown.editScriptToggle') }}
+          </button>
+          <div v-if="draft.scriptOpen" class="flex flex-col gap-2 rounded-md bg-surface-2 p-2.5">
+            <label class="flex flex-col gap-1">
+              <span :class="FIELD_LABEL_CLASSES">{{ t('backlog.plan.breakdown.editContextLabel') }}</span>
+              <textarea v-model="draft.context" rows="2" :class="TEXTAREA_CLASSES" />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span :class="FIELD_LABEL_CLASSES">{{ t('backlog.plan.breakdown.editFilesLabel') }}</span>
+              <input v-model="draft.files" type="text" :class="INPUT_CLASSES" />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span :class="FIELD_LABEL_CLASSES">{{ t('backlog.plan.breakdown.editStepsLabel') }}</span>
+              <textarea v-model="draft.steps" rows="2" :class="TEXTAREA_CLASSES" />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span :class="FIELD_LABEL_CLASSES">{{ t('backlog.plan.breakdown.editDoneLabel') }}</span>
+              <textarea v-model="draft.done" rows="2" :class="TEXTAREA_CLASSES" />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span :class="FIELD_LABEL_CLASSES">{{ t('backlog.plan.breakdown.editLimitsLabel') }}</span>
+              <textarea v-model="draft.limits" rows="2" :class="TEXTAREA_CLASSES" />
+            </label>
+          </div>
+        </div>
+
+        <p v-if="localError || editError" role="alert" class="text-caption font-medium text-danger">
+          {{ localError || editError }}
+        </p>
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <UiButton
+            variant="quiet"
+            size="sm"
+            :disabled="savingStepId === step.id"
+            @press="cancelEdit"
+          >
+            {{ t('common.cancel') }}
+          </UiButton>
+          <UiButton
+            variant="primary"
+            size="sm"
+            :disabled="savingStepId === step.id"
+            data-testid="breakdown-edit-save"
+            @press="submitEdit(step)"
+          >
+            {{ t('backlog.plan.breakdown.editSave') }}
+          </UiButton>
+        </div>
+      </form>
+
+      <div v-show="editingStepId !== step.id && expanded.has(step.id)" :id="panelId(step.id)">
         <MicroTaskScript
           v-if="step.script && isScriptValid(step.script)"
           :script="step.script"

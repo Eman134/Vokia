@@ -3,8 +3,10 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
+import UiIcon from '../../ui/UiIcon.vue'
 import UiMarker from '../../ui/UiMarker.vue'
 import UiSegmented from '../../ui/UiSegmented.vue'
+import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import MarkdownText from '../team/MarkdownText.vue'
 import type { Agent } from '../team/events'
@@ -45,6 +47,10 @@ const { t } = useI18n()
 const SIMPLIFIED_FRAME = 'rounded-md border border-line p-3'
 const TRIAGE_ACTION = { label: 'Triar', id: 'triar' } as const
 const SLOT_PORTRAIT_SIZE = 20
+const ADJUST_BUTTON_BASE_CLASSES = `inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md border px-3.5 text-control font-medium transition-colors ${INK_FOCUS_CLASSES}`
+const ADJUST_BUTTON_IDLE_CLASSES = 'border-line bg-surface text-ink hover:border-ink/40 hover:bg-hover'
+const ADJUST_BUTTON_ACTIVE_CLASSES = 'border-ink-pen bg-accent-soft text-ink-pen'
+const ADJUST_ICON_PATH = 'M2.5 4.5h11M2.5 8h11M2.5 11.5h11M5.5 3v3M10.5 6.5v3M7 10v3'
 
 const lotsLabel = (count: number, estimate: string): string => {
   const base = t('backlog.plan.panel.proposedLots', { count }, count)
@@ -212,7 +218,15 @@ function onCardAction(action: TaskCardAction): void {
       <div class="flex flex-wrap gap-2">
         <UiButton variant="approve" size="lg" @press="itemPlan.accept(item.id)">{{ t('backlog.plan.panel.approvePlan') }}</UiButton>
         <UiButton variant="primary" size="lg" @press="acceptAndRun(item.id)">{{ t('backlog.plan.panel.approveAndRun') }}</UiButton>
-        <UiButton variant="quiet" size="lg" :aria-expanded="adjusting" @press="adjusting = !adjusting">{{ t('backlog.plan.panel.adjust') }}</UiButton>
+        <button
+          type="button"
+          :class="[ADJUST_BUTTON_BASE_CLASSES, adjusting ? ADJUST_BUTTON_ACTIVE_CLASSES : ADJUST_BUTTON_IDLE_CLASSES]"
+          :aria-expanded="adjusting"
+          @click="adjusting = !adjusting"
+        >
+          <UiIcon :path="ADJUST_ICON_PATH" :size="14" />
+          <span>{{ t('backlog.plan.panel.adjust') }}</span>
+        </button>
         <UiConfirm
           :label="t('backlog.plan.panel.discard')"
           :message="t('backlog.plan.panel.discardMessage')"

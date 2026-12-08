@@ -1066,7 +1066,22 @@
       "breakdown": {
         "title": "Desdobramento",
         "tasksHeading": "Tarefas",
-        "doneHeading": "Pronto quando"
+        "doneHeading": "Pronto quando",
+        "editStep": "Editar micro-tarefa {title}",
+        "editLabel": "Editar",
+        "editTitleLabel": "Título",
+        "editWhoLabel": "Responsável",
+        "editWhoNone": "Sem responsável",
+        "editGoalLabel": "Meta",
+        "editTasksLabel": "Tarefas (uma por linha)",
+        "editScriptToggle": "Editar roteiro da etapa",
+        "editContextLabel": "Contexto",
+        "editFilesLabel": "Arquivos (separados por vírgula)",
+        "editStepsLabel": "Passos (um por linha)",
+        "editDoneLabel": "Pronto quando (um por linha)",
+        "editLimitsLabel": "Não fazer (um por linha)",
+        "editSave": "Salvar alteração",
+        "editTitleRequired": "O título da micro-tarefa é obrigatório."
       },
       "depth": {
         "label": "Profundidade do plano",
@@ -1116,6 +1131,7 @@
         "approvePlan": "Aprovar plano",
         "approveAndRun": "Aprovar e implementar",
         "adjust": "Ajustar",
+        "viewFullPlan": "Ver plano completo",
         "discard": "Descartar",
         "unlink": "Desvincular"
       }

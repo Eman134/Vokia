@@ -53,7 +53,8 @@ import {
 import AcceptanceCriteria from './AcceptanceCriteria.vue'
 import LinkedTo from './LinkedTo.vue'
 import StepRoutes from '../routing/StepRoutes.vue'
-import PlanBreakdown from './PlanBreakdown.vue'
+import PlanBreakdown, { type BreakdownStepPatch } from './PlanBreakdown.vue'
+import { joinTasks, parseProposal, serializeProposal, type ProposalLot } from './planProposal'
 import { firstPendingStepId } from './breakdownAccordion'
 import PlanPanel from './PlanPanel.vue'
 import PlanSummaryCard from './PlanSummaryCard.vue'
@@ -141,6 +142,8 @@ const stopping = ref(false)
 const addingTag = ref(false)
 const newTag = ref('')
 const expandedMicro = ref(new Set<string>())
+const savingMicroStepId = ref<string | null>(null)
+const microEditError = ref<string | null>(null)
 const parentStack = ref<string[]>([])
 const answerDrafts = ref<Record<string, string>>({})
 let previousFocus: HTMLElement | null = null
@@ -242,6 +245,62 @@ const breakdown = computed(() =>
     : undefined,
 )
 const planState = computed(() => (item.value ? itemPlan.stateFor(item.value) : 'vazio'))
+const hasOwnProposal = computed(() =>
+  item.value !== null && Boolean(itemPlan.planOf(item.value.id).proposal?.trim()),
+)
+const canEditMicrotasks = computed(() =>
+  hasOwnProposal.value &&
+  !isActiveRun.value &&
+  !isPlanBusy.value &&
+  column.value !== DONE_COLUMN_NAME &&
+  (planState.value === 'proposto' || planState.value === 'vinculado'),
+)
+
+async function saveMicrotaskStep(patch: BreakdownStepPatch): Promise<void> {
+  const current = item.value
+  const rawProposal = current ? itemPlan.planOf(current.id).proposal : undefined
+  if (!current || !rawProposal || savingMicroStepId.value) return
+
+  savingMicroStepId.value = patch.stepId
+  microEditError.value = null
+  try {
+    const parsed = parseProposal(rawProposal)
+    const targetIndex = parsed.lots.findIndex((lot) => lot.n === patch.n)
+    if (targetIndex === -1) return
+    const existing = parsed.lots[targetIndex]!
+    const hasScriptBlock =
+      patch.script !== undefined &&
+      (patch.script.context !== '' ||
+        patch.script.files.length > 0 ||
+        patch.script.steps.length > 0 ||
+        patch.script.done.length > 0 ||
+        patch.script.limits.length > 0)
+    const nextScript =
+      patch.who || hasScriptBlock
+        ? {
+            ...(existing.script ?? { block: { context: '', files: [], steps: [], done: [], limits: [] } }),
+            ...(patch.who ? { who: patch.who } : {}),
+            ...(patch.script ? { block: patch.script } : {}),
+          }
+        : undefined
+    if (nextScript && !patch.who) delete nextScript.who
+    const nextLot: ProposalLot = {
+      ...existing,
+      title: patch.title,
+      meta: patch.goal,
+      tasks: joinTasks(patch.tasks),
+      ...(nextScript ? { script: nextScript } : {}),
+    }
+    const updatedLots = parsed.lots.map((lot, idx) => (idx === targetIndex ? nextLot : lot))
+    const serialized = serializeProposal({ ...parsed, lots: updatedLots })
+    const fresh = await itemPlan.edit(current.id, serialized, planArtifact.value?.updatedAt)
+    planArtifact.value = fresh
+  } catch (error) {
+    microEditError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    savingMicroStepId.value = null
+  }
+}
 const planArtifact = ref<PlanArtifactDetail | null>(null)
 let planArtifactSeq = 0
 
@@ -417,9 +476,11 @@ async function stopActiveWork(): Promise<void> {
 }
 
 function openPlanArtifact(): void {
-  const id = item.value?.id
+  const current = item.value
+  if (!current) return
+  const targetId = itemPlan.planOf(current.id).plan?.id ?? current.id
   closeModal()
-  if (id) navigation.openPlanArtifact(id)
+  navigation.openPlanArtifact(targetId)
 }
 
 function openStage(stageId: string): void {
@@ -906,7 +967,11 @@ watch(
               :breakdown="breakdown"
               :leader="leaderName"
               :stage-usage="usageBreakdown.byStage"
+              :editable="canEditMicrotasks"
+              :saving-step-id="savingMicroStepId"
+              :edit-error="microEditError"
               @open-stage="openStage"
+              @save-step="saveMicrotaskStep"
             />
 
             <AcceptanceCriteria
@@ -1048,6 +1113,7 @@ watch(
               :item="item"
               :state="planState"
               :breakdown="breakdown"
+              @open-plan="openPlanArtifact()"
             />
             <section v-else class="flex flex-col gap-1">
               <h3 class="text-label font-semibold text-ink">{{ t('backlog.modal.planHeading') }}</h3>
@@ -1058,7 +1124,7 @@ watch(
 
             <LinkedTo
               :item-id="item.id"
-              :has-plan="planState === 'vinculado'"
+              :has-plan="planState === 'proposto' || planState === 'vinculado'"
               :links="item.links"
               @open-plan="openPlanArtifact()"
               @open-link="openPlanArtifact()"

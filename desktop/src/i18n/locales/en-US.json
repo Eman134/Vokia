@@ -1066,7 +1066,22 @@
       "breakdown": {
         "title": "Breakdown",
         "tasksHeading": "Tasks",
-        "doneHeading": "Done when"
+        "doneHeading": "Done when",
+        "editStep": "Edit micro-task {title}",
+        "editLabel": "Edit",
+        "editTitleLabel": "Title",
+        "editWhoLabel": "Owner",
+        "editWhoNone": "Unassigned",
+        "editGoalLabel": "Goal",
+        "editTasksLabel": "Tasks (one per line)",
+        "editScriptToggle": "Edit stage script",
+        "editContextLabel": "Context",
+        "editFilesLabel": "Files (comma-separated)",
+        "editStepsLabel": "Steps (one per line)",
+        "editDoneLabel": "Done when (one per line)",
+        "editLimitsLabel": "Limits (one per line)",
+        "editSave": "Save change",
+        "editTitleRequired": "The micro-task title is required."
       },
       "depth": {
         "label": "Plan depth",
@@ -1116,6 +1131,7 @@
         "approvePlan": "Approve plan",
         "approveAndRun": "Approve and implement",
         "adjust": "Adjust",
+        "viewFullPlan": "View full plan",
         "discard": "Discard",
         "unlink": "Unlink"
       }
