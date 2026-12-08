@@ -191,6 +191,7 @@ fn create_request_from_proposal_impl(
         name: team.name_of(&args.agent).to_string(),
         id: args.agent,
         current_card: None,
+        user_request: None,
     };
     let db = state.require().map_err(|error| error.to_string())?;
     let operation = CardOperation::Create {

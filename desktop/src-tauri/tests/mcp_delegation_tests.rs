@@ -30,7 +30,7 @@ fn delegate_registra_agente_e_pedido_no_slot_sem_bloquear() {
     let project = world.project("a");
     let axiom = world.leader(project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     let outcome = world.call(
         &axiom,
         "delegate",
@@ -51,7 +51,7 @@ fn delegar_a_si_mesmo_e_recusado_e_nada_e_gravado() {
     let project = world.project("a");
     let axiom = world.leader(project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     let outcome = world.call(
         &axiom,
         "delegate",
@@ -69,7 +69,7 @@ fn agente_inexistente_e_recusado_e_a_frase_lista_os_colegas_sem_o_proprio_agente
     let project = world.project("a");
     let axiom = world.leader(project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     let outcome = world.call(
         &axiom,
         "delegate",
@@ -99,7 +99,7 @@ fn pedido_vazio_ou_em_branco_e_recusado() {
     let project = world.project("a");
     let axiom = world.leader(project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     for request in ["", "   "] {
         let outcome = world.call(
             &axiom,
@@ -119,7 +119,7 @@ fn delegacao_igual_na_mesma_resposta_e_ignorada_com_aviso_e_a_primeira_fica() {
     let project = world.project("a");
     let axiom = world.leader(project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     world.call(
         &axiom,
         "delegate",
@@ -145,7 +145,7 @@ fn varias_delegacoes_na_mesma_resposta_ficam_registradas_com_contexto() {
     let first_card = world.create(&axiom, "Lote 1");
     let second_card = world.create(&axiom, "Lote 2");
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     world.call(
         &axiom,
         "delegate",
@@ -196,7 +196,7 @@ fn aviso_nao_ocupa_vaga_e_o_teto_recusa_a_delegacao_alem_de_cinco() {
         .map(|n| world.create(&axiom, &format!("Card {n}")))
         .collect();
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     world.call(
         &axiom,
         "delegate",
@@ -325,7 +325,7 @@ mod map_rules {
         enforced_map(&world, SEQUENTIAL);
         let axiom = world.leader(project);
 
-        axiom.slot.begin(None, None);
+        axiom.slot.begin(None, None, None);
         let outcome = world.call(
             &axiom,
             "delegate",
@@ -348,7 +348,7 @@ mod map_rules {
         enforced_map(&world, SEQUENTIAL);
         let axiom = world.leader(project);
 
-        axiom.slot.begin(None, None);
+        axiom.slot.begin(None, None, None);
         let outcome = world.call(
             &axiom,
             "delegate",
@@ -368,7 +368,7 @@ mod map_rules {
         enforced_map(&world, SEQUENTIAL);
         let axiom = world.leader(project);
 
-        axiom.slot.begin(None, None);
+        axiom.slot.begin(None, None, None);
         let outcome = world.call(
             &axiom,
             "delegate",
@@ -389,7 +389,7 @@ mod map_rules {
         enforced_map(&world, SEQUENTIAL);
         let axiom = world.leader(project);
 
-        axiom.slot.begin(None, None);
+        axiom.slot.begin(None, None, None);
         let outcome = world.call(
             &axiom,
             "delegate",
@@ -412,7 +412,7 @@ mod map_rules {
         enforced_map(&world, SEQUENTIAL);
         let axiom = world.leader(project);
 
-        axiom.slot.begin(None, None);
+        axiom.slot.begin(None, None, None);
         world.call(
             &axiom,
             "delegate",
@@ -443,14 +443,14 @@ mod map_rules {
         let own = world.create(&world.leader(mine), "Card meu");
         let axiom = world.leader(mine);
 
-        axiom.slot.begin(None, None);
+        axiom.slot.begin(None, None, None);
         let refused = world.call(
             &axiom,
             "delegate",
             json!({ "agent": "Vexa", "request": "Faça", "item_id": foreign }),
         );
         let after_refusal = axiom.slot.end();
-        axiom.slot.begin(None, None);
+        axiom.slot.begin(None, None, None);
         let accepted = world.call(
             &axiom,
             "delegate",
@@ -505,7 +505,7 @@ fn delegate_com_item_id_recusa_agente_sem_suporte_a_mcp_conforme_d2() {
             .expect("update vexa");
 
         // 1. Com item_id (delegação de card) -> MCP-1: provedores com MCP nativo ou Vokia CLI aceitam delegação de card
-        axiom.slot.begin(None, None);
+        axiom.slot.begin(None, None, None);
         let outcome_card = world.call(
             &axiom,
             "delegate",
@@ -517,7 +517,7 @@ fn delegate_com_item_id_recusa_agente_sem_suporte_a_mcp_conforme_d2() {
         assert_eq!(requests(&after), vec!["Faça o card"]);
 
         // 2. Sem item_id (conversa pura de texto) -> DEVE ACEITAR
-        axiom.slot.begin(None, None);
+        axiom.slot.begin(None, None, None);
         let outcome_text = world.call(
             &axiom,
             "delegate",
@@ -536,10 +536,10 @@ fn delegate_leva_ping_seconds_ao_slot_e_o_schema_publica_os_limites() {
     let project = world.project("a");
     let axiom = world.leader(project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     let outcome = world.call(&axiom, "delegate", json!({ "agent": "vexa", "request": "Revise", "ping_seconds": 45 }));
     let with_ping = axiom.slot.end();
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     world.call(&axiom, "delegate", json!({ "agent": "vexa", "request": "Revise" }));
     let without_ping = axiom.slot.end();
 

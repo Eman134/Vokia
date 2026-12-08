@@ -117,3 +117,7 @@ mod update_card_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_orchestration_tests.rs"]
 mod orchestration_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_user_request_tests.rs"]
+mod user_request_tests;

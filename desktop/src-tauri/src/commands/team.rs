@@ -32,6 +32,8 @@ pub(crate) struct SendRequestArgs {
     pub attachments: Option<Vec<String>>,
     #[serde(default)]
     pub steer: bool,
+    #[serde(default)]
+    pub user_authored: bool,
 }
 
 #[derive(Deserialize)]
@@ -89,6 +91,8 @@ pub(crate) struct EnqueueQueuedRequestArgs {
     pub channel_id: Option<i64>,
     pub item_id: Option<String>,
     pub attachments: Option<Vec<String>>,
+    #[serde(default)]
+    pub user_authored: bool,
 }
 
 #[derive(Deserialize)]
@@ -170,6 +174,7 @@ pub(crate) async fn send_request_exec(
     let mut context = RequestContext::new(args.run_id, args.item_id, args.channel_id);
     context.attachments = attachment_ids;
     context.steer = args.steer;
+    context.user_authored = args.user_authored;
     match orchestrator::handle_request(app, &state, &text, args.to, args.project_id, context).await
     {
         Ok(outcome) => Ok(outcome),
@@ -326,6 +331,7 @@ pub(crate) fn enqueue_queued_request_exec(
         args.channel_id,
         args.item_id.as_deref(),
         &attachments,
+        args.user_authored,
     )
     .map_err(|error| error.to_string())
 }
@@ -392,6 +398,7 @@ pub async fn send_request(
     channel_id: Option<i64>,
     attachments: Option<Vec<String>>,
     steer: Option<bool>,
+    user_authored: Option<bool>,
 ) -> Result<RequestOutcome, String> {
     send_request_exec(
         &app,
@@ -404,6 +411,7 @@ pub async fn send_request(
             channel_id,
             attachments,
             steer: steer.unwrap_or(false),
+            user_authored: user_authored.unwrap_or(false),
         },
     )
     .await
@@ -509,6 +517,7 @@ pub fn enqueue_queued_request(
     channel_id: Option<i64>,
     item_id: Option<String>,
     attachments: Option<Vec<String>>,
+    user_authored: Option<bool>,
 ) -> Result<QueuedRequestRecord, String> {
     enqueue_queued_request_exec(
         &app,
@@ -519,6 +528,7 @@ pub fn enqueue_queued_request(
             channel_id,
             item_id,
             attachments,
+            user_authored: user_authored.unwrap_or(false),
         },
     )
 }

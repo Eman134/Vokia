@@ -58,6 +58,8 @@ const KIND_LABELS: &[(&str, &str)] = &[
 ];
 
 pub(super) struct Exchange<'a> {
+    // Só quando o pedido foi digitado pelo usuário; prompts do app e delegações não contam.
+    pub(super) user_request: Option<&'a str>,
     pub(super) app: &'a AppHandle,
     pub(super) state: &'a AppState,
     pub(super) cli: &'a Path,
@@ -416,6 +418,7 @@ pub(super) async fn run_turns(
         } = read_reply(
             with_tools,
             &TextContext {
+                user_request: exchange.user_request,
                 app,
                 state,
                 project_id,

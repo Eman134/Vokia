@@ -158,7 +158,7 @@ fn card_de_outro_agente_e_recusado_e_o_card_da_troca_atual_e_aceito() {
     world.call(&vexa, "create_card", json!({ "title": "Do Vexa" }));
 
     let refused = update(&world, &axiom, json!({ "id": "T1", "title": "Roubado" }));
-    axiom.slot.begin(Some("T1"), None);
+    axiom.slot.begin(Some("T1"), None, None);
     let accepted = update(
         &world,
         &axiom,
@@ -269,7 +269,7 @@ fn confirmacao_vai_ao_slot_e_o_evento_sai_so_quando_algo_mudou() {
             .push(serde_json::from_str(event.payload()).unwrap());
     });
     world.call(&axiom, "create_card", json!({ "title": "Um" }));
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
 
     let changed = update(&world, &axiom, json!({ "id": "T1", "title": "Dois" }));
     let same = update(&world, &axiom, json!({ "id": "T1", "title": "Dois" }));

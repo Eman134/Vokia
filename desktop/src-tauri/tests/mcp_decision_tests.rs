@@ -20,7 +20,7 @@ fn request_decision_nao_bloqueia_e_grava_a_decisao_no_slot() {
     let project = world.project("a");
     let axiom = world.agent("axiom", "Axiom", project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     let outcome = world.call(
         &axiom,
         "request_decision",
@@ -47,7 +47,7 @@ fn segunda_decisao_na_mesma_resposta_e_erro_e_a_primeira_fica() {
     let project = world.project("a");
     let axiom = world.agent("axiom", "Axiom", project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     world.call(
         &axiom,
         "request_decision",
@@ -74,7 +74,7 @@ fn escolha_sem_opcoes_ou_so_com_opcoes_em_branco_e_recusada_e_nada_e_gravado() {
     let project = world.project("a");
     let axiom = world.agent("axiom", "Axiom", project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     for options in [json!([]), json!(["  ", ""])] {
         let outcome = world.call(
             &axiom,
@@ -100,7 +100,7 @@ fn tipo_invalido_e_titulo_vazio_sao_recusados() {
     let project = world.project("a");
     let axiom = world.agent("axiom", "Axiom", project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     let kind = world.call(
         &axiom,
         "request_decision",
@@ -130,13 +130,13 @@ fn decisao_de_uma_troca_nao_vaza_para_a_proxima_nem_para_outro_agente() {
     let axiom = world.agent("axiom", "Axiom", project);
     let vexa = world.agent("vexa", "Vexa", project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     world.call(
         &axiom,
         "request_decision",
         decision("pergunta", "Da Axiom", json!([])),
     );
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
 
     assert!(vexa.slot.end().decision.is_none());
     assert!(axiom.slot.end().decision.is_none());

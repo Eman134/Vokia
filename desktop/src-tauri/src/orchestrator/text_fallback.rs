@@ -25,6 +25,7 @@ pub(super) struct TextContext<'a> {
     pub(super) speaker: &'a Agent,
     pub(super) item_id: Option<&'a str>,
     pub(super) team: &'a Team,
+    pub(super) user_request: Option<&'a str>,
 }
 
 // O que os marcadores de texto da resposta fizeram; vazio quando a sessão tem ferramentas.
@@ -92,6 +93,7 @@ pub(super) fn read_reply(
         context.speaker,
         context.item_id,
         context.team,
+        context.user_request,
         cards,
         &mut rejected,
     )?;
@@ -135,6 +137,7 @@ fn apply_cards(
     speaker: &Agent,
     item_id: Option<&str>,
     team: &Team,
+    user_request: Option<&str>,
     cards: Vec<Result<CardOperation, String>>,
     rejected: &mut Vec<String>,
 ) -> Result<AppliedCards, FlowError> {
@@ -162,6 +165,7 @@ fn apply_cards(
         id: speaker.clone(),
         name: team.name_of(speaker).to_string(),
         current_card: item_id.map(str::to_string),
+        user_request: user_request.map(str::to_string),
     };
     match db.apply_card_operations(project_id, &actor, &operations) {
         Ok(results) => {

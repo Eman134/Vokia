@@ -32,7 +32,7 @@ fn propose_request_grava_a_proposta_no_slot_sem_criar_card() {
     let project = world.project("a");
     let axiom = world.leader(project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     let outcome = world.call(
         &axiom,
         "propose_request",
@@ -52,7 +52,7 @@ fn detail_e_opcional() {
     let project = world.project("a");
     let axiom = world.leader(project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     let outcome = world.call(&axiom, "propose_request", json!({ "title": "Sem detalhe" }));
 
     assert!(!outcome.is_error, "{}", outcome.text);
@@ -65,7 +65,7 @@ fn segunda_chamada_na_mesma_resposta_e_erro_e_a_primeira_fica() {
     let project = world.project("a");
     let axiom = world.leader(project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     world.call(&axiom, "propose_request", proposal("Primeira", json!("")));
     let second = world.call(&axiom, "propose_request", proposal("Segunda", json!("")));
     let slot = axiom.slot.end();
@@ -82,7 +82,7 @@ fn titulo_vazio_ou_acima_de_200_e_recusado_e_nada_e_gravado() {
     let axiom = world.leader(project);
     let too_long = "x".repeat(MAX_TITLE + 1);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     let empty = world.call(&axiom, "propose_request", proposal("   ", json!("")));
     let long = world.call(&axiom, "propose_request", proposal(&too_long, json!("")));
     let missing = world.call(&axiom, "propose_request", json!({ "detail": "só detalhe" }));
@@ -101,7 +101,7 @@ fn titulo_com_exatamente_200_e_aceito() {
     let project = world.project("a");
     let axiom = world.leader(project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     let outcome = world.call(
         &axiom,
         "propose_request",
@@ -118,9 +118,9 @@ fn proposta_de_uma_troca_nao_vaza_para_a_proxima_nem_para_outro_agente() {
     let axiom = world.leader(project);
     let vexa = world.agent("vexa", "Vexa", project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     world.call(&axiom, "propose_request", proposal("Da Axiom", json!("")));
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
 
     assert!(vexa.slot.end().proposal.is_none());
     assert!(axiom.slot.end().proposal.is_none());

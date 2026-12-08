@@ -256,6 +256,7 @@ async fn run_step(
             resume_session: None,
             item_id: exchange.item_id.map(str::to_string),
             channel_id: exchange.channel_id,
+            user_request: exchange.user_request.map(str::to_string),
             mcp,
             has_variables: !exchange.definition.variables.is_empty(),
             collected: StdMutex::default(),
@@ -1527,6 +1528,7 @@ pub(super) struct AgentCall {
     pub(super) resume_session: Option<String>,
     item_id: Option<String>,
     channel_id: Option<i64>,
+    user_request: Option<String>,
     mcp: Option<McpLaunch>,
     has_variables: bool,
     collected: StdMutex<ExchangeOutcome>,
@@ -1549,6 +1551,7 @@ impl AgentCall {
             resume_session: None,
             item_id: None,
             channel_id: None,
+            user_request: None,
             mcp: None,
             has_variables: false,
             collected: StdMutex::default(),
@@ -1575,7 +1578,7 @@ impl AgentCall {
 
     pub(super) fn begin_mcp_slot(&self, session: &McpSession) {
         let slot = session.slot();
-        slot.begin(self.item_id.as_deref(), self.channel_id);
+        slot.begin(self.item_id.as_deref(), self.channel_id, self.user_request.as_deref());
         if self.has_variables {
             slot.enable_variables();
         }
@@ -1682,7 +1685,7 @@ pub(super) async fn send_in_slot(
 ) -> Result<Reply, ClaudeError> {
     let slot = live.exchange_slot().cloned();
     if let Some(slot) = &slot {
-        slot.begin(call.item_id.as_deref(), call.channel_id);
+        slot.begin(call.item_id.as_deref(), call.channel_id, call.user_request.as_deref());
         if call.has_variables {
             slot.enable_variables();
         }

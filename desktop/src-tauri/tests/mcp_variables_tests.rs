@@ -9,7 +9,7 @@ const NO_VARIABLES: &str =
 const EMPTY_LISTING: &str = "- nenhuma";
 
 fn open_exchange(who: &Caller) {
-    who.slot.begin(None, None);
+    who.slot.begin(None, None, None);
     who.slot.enable_variables();
 }
 
@@ -31,7 +31,7 @@ fn sem_variaveis_na_troca_set_variable_explica_e_nada_e_gravado() {
     let project = world.project("a");
     let axiom = world.agent("axiom", "Axiom", project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     let outcome = set(&world, &axiom, "contagem", json!(1));
 
     assert!(outcome.is_error);

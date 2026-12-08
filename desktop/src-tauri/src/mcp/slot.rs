@@ -91,6 +91,7 @@ pub struct Delegation {
 pub struct SlotState {
     pub item_id: Option<String>,
     pub channel_id: Option<i64>,
+    pub user_request: Option<String>,
     pub variables_enabled: bool,
     pub confirmations: Vec<String>,
     pub changed: bool,
@@ -128,10 +129,11 @@ impl ExchangeOutcome {
 pub struct ExchangeSlot(Arc<Mutex<SlotState>>);
 
 impl ExchangeSlot {
-    pub fn begin(&self, item_id: Option<&str>, channel_id: Option<i64>) {
+    pub fn begin(&self, item_id: Option<&str>, channel_id: Option<i64>, user_request: Option<&str>) {
         *self.lock() = SlotState {
             item_id: item_id.map(str::to_string),
             channel_id,
+            user_request: user_request.map(str::to_string),
             ..SlotState::default()
         };
     }

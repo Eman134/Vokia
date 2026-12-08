@@ -103,6 +103,9 @@ pub struct RequestContext {
     // Disparo interno silencioso (ex.: watchdog de etapa parada): não grava mensagem no chat como se fosse do usuário.
     #[serde(default)]
     pub silent: bool,
+    // Texto digitado pelo usuário (não um prompt de protocolo do app): vira o pedido literal do card.
+    #[serde(default)]
+    pub user_authored: bool,
 }
 
 impl RequestContext {
@@ -122,6 +125,7 @@ impl RequestContext {
             reply_to: None,
             steer: false,
             silent: false,
+            user_authored: false,
         }
     }
 }

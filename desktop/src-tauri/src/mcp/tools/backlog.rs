@@ -18,6 +18,9 @@ use super::{
     MAX_TITLE_CHARS, NO_DESCRIPTION, RECENT_ACTIVITY_COUNT,
     SYSTEM_FAILURE, TITLE_TOO_LONG, UPDATE_WITHOUT_FIELDS,
 };
+const USER_REQUEST_HEADING: &str = "<pedido_do_usuario> (texto literal; vale mais que a descrição e o plano. Não renomeie nem substitua nomes, números ou textos dele)";
+const USER_REQUEST_END: &str = "</pedido_do_usuario>";
+
 #[derive(Deserialize)]
 pub(super) struct ListArgs {
     column: Option<String>,
@@ -138,6 +141,9 @@ pub(crate) fn card_text(db: &Db, project_id: i64, id: &str) -> ToolText {
     if let Some(closed_at) = card.closed_at {
         lines.push(format_closed_at(closed_at));
     }
+    if let Some(request) = user_request_of(db, project_id, &card) {
+        lines.push(format!("{USER_REQUEST_HEADING}\n{request}\n{USER_REQUEST_END}"));
+    }
     lines.push(format!(
         "Descrição: {}",
         card.description.as_deref().unwrap_or(NO_DESCRIPTION)
@@ -149,6 +155,18 @@ pub(crate) fn card_text(db: &Db, project_id: i64, id: &str) -> ToolText {
             .map(|activity| format!("- {} {}", activity.at, activity.text)),
     );
     Ok(lines.join("\n"))
+}
+
+// Etapa de plano não recebe mensagem do usuário: herda o pedido do card pai, que é o que ela entrega.
+fn user_request_of(db: &Db, project_id: i64, card: &BacklogItem) -> Option<String> {
+    if let Some(request) = card.user_request.as_deref().filter(|text| !text.trim().is_empty()) {
+        return Some(request.to_string());
+    }
+    let parent = card.parent.as_deref()?;
+    db.read_card(project_id, parent)
+        .ok()?
+        .user_request
+        .filter(|text| !text.trim().is_empty())
 }
 
 fn format_closed_at(ms: i64) -> String {
@@ -482,10 +500,15 @@ pub(super) fn move_card(app: &AppHandle, binding: &Binding, args: MoveArgs) -> T
 }
 
 fn apply(app: &AppHandle, binding: &Binding, operation: CardOperation) -> ToolText {
+    let (current_card, user_request) = {
+        let slot = binding.slot.lock();
+        (slot.item_id.clone(), slot.user_request.clone())
+    };
     let actor = AgentActor {
         id: binding.agent.clone(),
         name: binding.agent_name.clone(),
-        current_card: binding.slot.lock().item_id.clone(),
+        current_card,
+        user_request,
     };
     let is_update = matches!(operation, CardOperation::Update { .. });
     let state = app.state::<DbState>();

@@ -1204,6 +1204,8 @@ fn combine_queued_jobs(
     );
     let mut primary = jobs.remove(0);
     primary.text = combined_text;
+    // O texto junto traz o cabeçalho do app e pedidos de vários cards: não serve como pedido literal de um card.
+    primary.context.user_authored = false;
     (primary, extra_run_ids, extra_item_works)
 }
 
@@ -1371,6 +1373,7 @@ async fn run_flow(
     let mut batch = context.batch;
     let mut resumed_run = context.resumed_run;
     let mut reply_to = context.reply_to;
+    let mut user_authored = context.user_authored;
     let mut outcome: Result<(), FlowError> = Ok(());
     // Só o primeiro exchange é o pedido de quem chamou; os seguintes saem da fila interna.
     let mut first: Option<RequestOutcome> = None;
@@ -1465,6 +1468,7 @@ async fn run_flow(
                 team,
                 current_run,
                 reply_to.as_ref(),
+                user_authored,
             )
             .await
         };
@@ -1571,6 +1575,7 @@ async fn run_flow(
         batch = job.context.batch;
         resumed_run = job.context.resumed_run;
         reply_to = job.context.reply_to;
+        user_authored = job.context.user_authored;
     }
 }
 
@@ -1587,6 +1592,7 @@ async fn run_exchange(
     team: &Team,
     run_id: Option<u64>,
     reply_to: Option<&Agent>,
+    user_authored: bool,
 ) -> Result<TaskOutcome, FlowError> {
     // Lock por instância + card: réplicas, agentes ou cards distintos rodam em paralelo no mesmo projeto.
     let thread_key = format!(
@@ -1609,6 +1615,7 @@ async fn run_exchange(
         team,
         run_id,
         reply_to,
+        user_authored,
     )
     .await;
     sessions.release().await;
@@ -1777,6 +1784,7 @@ async fn run_parallel_item(
         },
         project_context: &context,
         request,
+        user_request: None,
         item_id,
         channel_id,
         key: key.clone(),
@@ -1881,6 +1889,7 @@ async fn answer_once(
             speaker: &agent,
             item_id: exchange.item_id,
             team: exchange.team,
+            user_request: exchange.user_request,
         },
         &reply.text,
     )?;
@@ -2284,9 +2293,11 @@ async fn exchange_turns(
     team: &Team,
     run_id: Option<u64>,
     reply_to: Option<&Agent>,
+    user_authored: bool,
 ) -> Result<TaskOutcome, FlowError> {
     emit_state(app, key.project_id, key.agent.clone(), AgentState::Sending, item_id)?;
     let channel = find_channel(app, key.project_id, channel_id, team);
+    let raw_request = request;
     let request = with_channel_note(request, channel.as_ref());
     let request = request.as_str();
     let project = load_project(app, key.project_id)?;
@@ -2370,6 +2381,7 @@ async fn exchange_turns(
         project: access,
         project_context: &context,
         request,
+        user_request: user_authored.then_some(raw_request),
         item_id,
         channel_id: channel.as_ref().map(|found| found.id),
         key: key.clone(),

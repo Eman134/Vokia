@@ -369,7 +369,7 @@ fn o_card_do_pedido_atual_no_slot_pode_ser_movido_mesmo_com_outro_dono() {
     let vexa = world.agent("vexa", "Vexa", project);
     let foreign = world.create(&vexa, "Do Vexa");
 
-    axiom.slot.begin(Some(&foreign), None);
+    axiom.slot.begin(Some(&foreign), None, None);
     let outcome = world.call(
         &axiom,
         "move_card",
@@ -642,7 +642,7 @@ fn confirmacao_da_troca_sai_no_end_e_o_slot_fica_vazio_depois_do_envio() {
     let project = world.project("a");
     let axiom = world.agent("axiom", "Axiom", project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     world.call(&axiom, "create_card", json!({ "title": "Um" }));
     let collected = axiom.slot.end().confirmations;
     let again = axiom.slot.end().confirmations;
@@ -659,10 +659,10 @@ fn confirmacao_nao_coletada_de_uma_troca_nao_vaza_para_a_proxima() {
     let project = world.project("a");
     let axiom = world.agent("axiom", "Axiom", project);
 
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     world.call(&axiom, "create_card", json!({ "title": "Um" }));
     // A troca caiu antes do end(): a seguinte começa do zero.
-    axiom.slot.begin(None, None);
+    axiom.slot.begin(None, None, None);
     let collected = axiom.slot.end().confirmations;
 
     assert!(collected.is_empty(), "{collected:?}");
@@ -677,7 +677,7 @@ fn card_do_pedido_so_vale_dentro_da_troca_e_deixa_de_valer_depois_do_end() {
     let vexa = world.agent("vexa", "Vexa", project);
     let foreign = world.create(&vexa, "Do Vexa");
 
-    axiom.slot.begin(Some(&foreign), None);
+    axiom.slot.begin(Some(&foreign), None, None);
     axiom.slot.end();
     let outcome = world.call(
         &axiom,

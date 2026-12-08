@@ -1888,6 +1888,7 @@ mod tests {
             description: None,
             plan: None,
             plan_note: None,
+            user_request: None,
             children: None,
             who: who.to_string(),
             by: "voce".to_string(),

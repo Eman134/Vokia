@@ -18,6 +18,7 @@ pub struct QueuedRequestRecord {
     pub item_id: Option<String>,
     pub attachments: Vec<String>,
     pub position: i64,
+    pub user_authored: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -52,6 +53,7 @@ fn queued_request_from_row(row: &Row<'_>) -> rusqlite::Result<QueuedRequestRecor
         item_id: row.get(5)?,
         attachments,
         position: row.get(7)?,
+        user_authored: row.get(8)?,
     })
 }
 
@@ -72,7 +74,7 @@ impl Db {
     pub fn list_queued_requests(&self) -> Result<Vec<QueuedRequestRecord>, DbError> {
         let conn = self.conn()?;
         let mut statement = conn.prepare(
-            "SELECT id, project_id, to_agent, text, channel_id, item_id, attachments, position
+            "SELECT id, project_id, to_agent, text, channel_id, item_id, attachments, position, user_authored
              FROM queued_requests
              ORDER BY position ASC, id ASC",
         )?;
@@ -88,6 +90,7 @@ impl Db {
         channel_id: Option<i64>,
         item_id: Option<&str>,
         attachments: &[String],
+        user_authored: bool,
     ) -> Result<QueuedRequestRecord, DbError> {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
@@ -98,8 +101,8 @@ impl Db {
         )?;
         let attachments_json = serde_json::to_string(attachments).unwrap_or_else(|_| "[]".into());
         tx.execute(
-            "INSERT INTO queued_requests (project_id, to_agent, text, channel_id, item_id, attachments, position)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT INTO queued_requests (project_id, to_agent, text, channel_id, item_id, attachments, position, user_authored)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 project_id,
                 to.as_str(),
@@ -107,7 +110,8 @@ impl Db {
                 channel_id,
                 item_id,
                 attachments_json,
-                position
+                position,
+                user_authored
             ],
         )?;
         let id = tx.last_insert_rowid();
@@ -121,6 +125,7 @@ impl Db {
             item_id: item_id.map(str::to_string),
             attachments: attachments.to_vec(),
             position,
+            user_authored,
         })
     }
 
@@ -265,6 +270,7 @@ mod tests {
                 Some(2),
                 Some("010"),
                 &["att-1".into()],
+                true,
             )
             .unwrap();
         let second = db
@@ -275,6 +281,7 @@ mod tests {
                 None,
                 None,
                 &[],
+                false,
             )
             .unwrap();
 

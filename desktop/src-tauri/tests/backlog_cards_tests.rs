@@ -51,6 +51,7 @@ fn actor(id: &str, name: &str, current_card: Option<&str>) -> AgentActor {
         id: agent(id),
         name: name.to_string(),
         current_card: current_card.map(str::to_string),
+        user_request: None,
     }
 }
 

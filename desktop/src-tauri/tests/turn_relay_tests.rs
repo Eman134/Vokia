@@ -172,6 +172,7 @@ fn cls1_settlement_ended_persiste_task_result_somente_para_demanda_ou_conversa_p
             },
             project_context: "",
             request: "Oi",
+            user_request: None,
             item_id: None,
             channel_id: None,
             key: SessionKey { project_id, agent: origin.clone() },

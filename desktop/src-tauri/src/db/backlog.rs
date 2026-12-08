@@ -66,11 +66,13 @@ const CONVERSATION_CREATED_TEXT: &str = "Pedido criado a partir de uma mensagem 
 const ACTIVITY_TIME_FORMAT: &str = "%d/%m/%Y, %H:%M:%S";
 const PLAN_CARD_CREATED_TEXT: &str = "Etapa criada pelo plano aceito do item";
 const PLAN_IMPORTED_TEXT: &str = "Plano importado";
+const USER_REQUEST_SEPARATOR: &str = "\n\n---\n";
+const USER_REQUEST_EDIT_LABEL: &str = "o pedido do usuário";
 
 const ITEM_COLUMNS: &str = "id, public_id, title, \"type\", state, stage, triage_step, parent, feature, \
     description, plan, who, \"by\", is_new, \"column\", priority, estimate, effort, tags, tasks, criteria, \
     questions, links, activity, children_total, children_done, origin, branch, worktree_path, \
-    closed_by, closed_at, auto_attempts, plan_note, sprint_id, cycle_started_at";
+    closed_by, closed_at, auto_attempts, plan_note, sprint_id, cycle_started_at, user_request";
 
 const UPSERT_ITEM_SQL: &str = "INSERT INTO backlog_items (project_id, id, public_id, title, \"type\", state, \
     stage, triage_step, parent, feature, description, plan, who, \"by\", is_new, \"column\", \
@@ -103,8 +105,8 @@ const UPSERT_ITEM_SQL: &str = "INSERT INTO backlog_items (project_id, id, public
     END";
 
 const INSERT_CARD_SQL: &str = "INSERT INTO backlog_items (project_id, id, title, \"type\", state, \
-    is_new, \"column\", who, \"by\", description, origin, activity, links, position) \
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)";
+    is_new, \"column\", who, \"by\", description, origin, activity, links, position, user_request) \
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)";
 
 const INSERT_PLAN_CARD_SQL: &str = "INSERT INTO backlog_items (project_id, id, title, \"type\", state, \
     parent, is_new, \"column\", who, \"by\", description, origin, activity, position) \
@@ -233,6 +235,10 @@ pub struct BacklogItem {
     // Instrução do usuário para quem planeja: entra no prompt do pedido e dos ajustes do plano.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan_note: Option<String>,
+    // Texto literal das mensagens do usuário sobre o card. Só cresce por append_user_request; nem o upsert do
+    // quadro nem update_card o alteram, para nenhum agente resumir o pedido no caminho.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_request: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub children: Option<Children>,
     pub who: String,
@@ -339,6 +345,8 @@ pub struct AgentActor {
     pub id: Agent,
     pub name: String,
     pub current_card: Option<String>,
+    // Mensagem digitada pelo usuário que originou o turno; None em prompts de protocolo e delegações.
+    pub user_request: Option<String>,
 }
 
 // Líder que assume o card criado pelo orquestrador; o autor continua sendo quem criou.
@@ -1559,6 +1567,16 @@ fn normalized_title(raw: &str) -> Result<String, DbError> {
     Ok(title.to_string())
 }
 
+// A mesma mensagem pode chegar em várias chamadas do turno (ou na retomada dele): só entra uma vez.
+fn appended_user_request(current: Option<&str>, incoming: Option<&str>) -> Option<String> {
+    let incoming = normalized_description(incoming)?;
+    match current.map(str::trim).filter(|text| !text.is_empty()) {
+        None => Some(incoming),
+        Some(current) if current.contains(incoming.as_str()) => None,
+        Some(current) => Some(format!("{current}{USER_REQUEST_SEPARATOR}{incoming}")),
+    }
+}
+
 fn normalized_description(description: Option<&str>) -> Option<String> {
     description
         .map(str::trim)
@@ -1675,6 +1693,7 @@ fn fresh_card(id: &str, draft: CardDraft<'_>) -> BacklogItem {
         description: draft.description,
         plan: None,
         plan_note: None,
+        user_request: None,
         children: None,
         who: draft.owner.to_string(),
         by: draft.owner.to_string(),
@@ -1724,6 +1743,7 @@ fn insert_card(
             to_json(&item.id, "activity", &item.activity)?,
             to_json(&item.id, "links", &item.links)?,
             position,
+            item.user_request,
         ],
     )?;
     Ok(())
@@ -2243,6 +2263,7 @@ fn create_agent_card(
     };
     let mut item = fresh_card(&id, draft);
     item.state = TRIAGE_CARD_STATE.to_string();
+    item.user_request = normalized_description(actor.user_request.as_deref());
     insert_card(conn, project_id, &item, position)?;
     Ok(CardResult {
         id,
@@ -2377,13 +2398,15 @@ fn update_agent_card(
     let title_changes = new_title.as_ref().is_some_and(|new| *new != card.title);
     let description_changes =
         new_description.is_some() && new_description.as_deref() != card.description.as_deref();
+    let new_request = appended_user_request(card.user_request.as_deref(), actor.user_request.as_deref());
+    let request_changes = new_request.is_some();
     if title_changes {
         let new = new_title.as_deref().unwrap_or_default();
         if title_key(new) != title_key(&card.title) {
             ensure_title_free(conn, project_id, new)?;
         }
     }
-    if !title_changes && !description_changes {
+    if !title_changes && !description_changes && !request_changes {
         return Ok(CardResult {
             id: card.id,
             title: card.title,
@@ -2400,17 +2423,23 @@ fn update_agent_card(
         card.description = new_description;
         edited.push("a descrição");
     }
+    if let Some(request) = new_request {
+        card.user_request = Some(request);
+        edited.push(USER_REQUEST_EDIT_LABEL);
+    }
     let text = format!("{} editou {}.", actor.name, edited.join(" e "));
     card.activity
         .push(activity_entry(&card.id, card.activity.len() + 1, text));
     conn.execute(
-        "UPDATE backlog_items SET title = ?3, description = ?4, activity = ?5 WHERE project_id = ?1 AND id = ?2",
+        "UPDATE backlog_items SET title = ?3, description = ?4, activity = ?5, user_request = ?6 \
+         WHERE project_id = ?1 AND id = ?2",
         params![
             project_id,
             card.id,
             card.title,
             card.description,
             to_json(&card.id, "activity", &card.activity)?,
+            card.user_request,
         ],
     )?;
     Ok(CardResult {
@@ -2614,6 +2643,7 @@ fn broken_item_from_row(row: &Row<'_>, error: DbError) -> rusqlite::Result<Backl
         description: None,
         plan: None,
         plan_note: row.get("plan_note")?,
+        user_request: row.get("user_request").ok().flatten(),
         children: None,
         who: row.get("who")?,
         by: row.get("by")?,
@@ -2670,6 +2700,7 @@ fn item_from_row(row: &Row<'_>) -> Result<BacklogItem, DbError> {
         description: row.get("description")?,
         plan: row.get("plan")?,
         plan_note: row.get("plan_note")?,
+        user_request: row.get("user_request")?,
         children,
         who: row.get("who")?,
         by: row.get("by")?,

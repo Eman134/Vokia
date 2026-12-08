@@ -71,6 +71,7 @@ impl World {
             speaker: &speaker,
             item_id: None,
             team: &team,
+            user_request: None,
         };
         read_reply(with_tools, &context, reply).expect("a leitura da resposta não deveria falhar")
     }
