@@ -86,6 +86,7 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     if let Some(db) = app.state::<DbState>().db() {
         let _ = attachments::purge_unsent(db, &data_dir);
         let _ = attachments::compact_old_attachments(db, &data_dir, 7);
+        register_asset_protocol_scopes(app.handle(), db, &data_dir);
     }
     mcp::clear_stale_configs(&data_dir);
     app.manage(mcp::McpState::start(app.handle().clone()));
@@ -95,4 +96,32 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     crate::orchestrator::spawn_idle_reaper(app.handle().clone());
     crate::orchestrator::spawn_dead_worktree_sweeper(app.handle().clone());
     shell::setup_tray(app)
+}
+
+fn register_asset_protocol_scopes(
+    app: &tauri::AppHandle,
+    db: &crate::db::Db,
+    data_dir: &std::path::Path,
+) {
+    let scope = app.asset_protocol_scope();
+    let _ = scope.allow_directory(data_dir.join("attachments"), true);
+    let Ok(projects) = db.list_projects() else {
+        return;
+    };
+    for project in projects {
+        let project_path = project.path.trim();
+        if !project_path.is_empty() {
+            let _ = scope.allow_directory(project_path, true);
+        }
+        if let Ok(artifacts) = db.list_artifact_summaries(project.id) {
+            for artifact in artifacts {
+                if let Some(file_path) = artifact.file_path {
+                    let path = std::path::PathBuf::from(file_path.trim());
+                    if path.is_absolute() {
+                        let _ = scope.allow_file(&path);
+                    }
+                }
+            }
+        }
+    }
 }

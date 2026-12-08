@@ -3,23 +3,35 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
-use crate::db::{SETTING_FIRECRAWL, SETTING_MCP_CONNECTIONS};
 use crate::events::Agent;
-use crate::orchestrator::firecrawl_consent;
-use crate::state::AppState;
+use crate::orchestrator::command_consent;
 use crate::projects::ProjectError;
+use crate::state::AppState;
 
 use super::{
     advisor, agents, artifacts, attachments, backlog, channels, command_search, economy, execution_mode, firecrawl,
     history,
-    learning, mcp_connections, orchestration, projects, providers, roles, routing, search, settings, sprints, task_card, team,
+    learning, mcp_connections, orchestration, projects, providers, pty, roles, routing, search, settings, sprints,
+    task_card, team,
     turn_plan, usage, usage_analytics, web_search,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Exposure {
-    AppAndCli,
+pub enum CommandPolicy {
+    Read,
+    ProjectWrite,
+    ConfirmByUser,
+    UserOnly,
     UiOnly,
+}
+
+impl CommandPolicy {
+    pub const fn is_agent_callable(self) -> bool {
+        matches!(
+            self,
+            CommandPolicy::Read | CommandPolicy::ProjectWrite | CommandPolicy::ConfirmByUser
+        )
+    }
 }
 
 pub struct CommandMeta {
@@ -27,13 +39,13 @@ pub struct CommandMeta {
     pub name: &'static str,
     pub description: &'static str,
     pub when_to_use: &'static str,
-    pub exposure: Exposure,
+    pub policy: CommandPolicy,
     pub schema: fn() -> Value,
 }
 
 const UI_ONLY_ERROR: &str = "Comando exclusivo da interface gráfica (não disponível via MCP/CLI).";
-const CONSENT_USER_ONLY_ERROR: &str =
-    "Só o usuário concede ou revoga consentimento para serviços externos; aguarde a resposta dele.";
+const USER_ONLY_ERROR: &str =
+    "Comando restrito ao usuário (não disponível para agentes via MCP/CLI); peça ao usuário pela interface.";
 pub(crate) const APP_PREFIX: &str = "app:";
 
 const fn exposed(
@@ -48,7 +60,41 @@ const fn exposed(
         name,
         description,
         when_to_use,
-        exposure: Exposure::AppAndCli,
+        policy: default_policy_for(name),
+        schema,
+    }
+}
+
+const fn user_only(
+    domain: &'static str,
+    name: &'static str,
+    description: &'static str,
+    when_to_use: &'static str,
+    schema: fn() -> Value,
+) -> CommandMeta {
+    CommandMeta {
+        domain,
+        name,
+        description,
+        when_to_use,
+        policy: CommandPolicy::UserOnly,
+        schema,
+    }
+}
+
+const fn confirm_by_user(
+    domain: &'static str,
+    name: &'static str,
+    description: &'static str,
+    when_to_use: &'static str,
+    schema: fn() -> Value,
+) -> CommandMeta {
+    CommandMeta {
+        domain,
+        name,
+        description,
+        when_to_use,
+        policy: CommandPolicy::ConfirmByUser,
         schema,
     }
 }
@@ -63,9 +109,179 @@ const fn ui_only(
         name,
         description,
         when_to_use: "",
-        exposure: Exposure::UiOnly,
+        policy: CommandPolicy::UiOnly,
         schema: empty_object_schema,
     }
+}
+
+const fn str_eq(a: &str, b: &str) -> bool {
+    let a = a.as_bytes();
+    let b = b.as_bytes();
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+const fn default_policy_for(name: &str) -> CommandPolicy {
+    const READ_COMMANDS: &[&str] = &[
+        "cli_problem",
+        "list_agent_pauses",
+        "list_interrupted_runs",
+        "request_target",
+        "list_queued_requests",
+        "ask_btw",
+        "check_connection",
+        "agent_console",
+        "list_projects",
+        "get_economy_level",
+        "get_economy_config",
+        "get_advisor_config",
+        "list_mcp_catalog",
+        "list_mcp_connections",
+        "ask_advisor",
+        "get_routing_table",
+        "get_execution_mode",
+        "inspect_folder",
+        "inspect_github_repo",
+        "load_history",
+        "load_history_page",
+        "list_permission_rules",
+        "list_channels",
+        "list_backlog",
+        "list_git_refs",
+        "list_archived_backlog_items",
+        "list_sprints",
+        "list_artifact_kinds",
+        "list_artifacts",
+        "get_artifact",
+        "read_attachment_preview",
+        "list_agents",
+        "available_providers",
+        "list_temporary_overrides",
+        "role_list",
+        "get_orchestration",
+        "list_agent_activity",
+        "queue_metrics",
+        "list_agent_copies",
+        "get_turn_plan",
+        "list_providers",
+        "check_provider_status",
+        "get_active_llm",
+        "discover_provider_models",
+        "build_setup_prompt",
+        "get_provider_login_state",
+        "list_provider_env",
+        "db_problem",
+        "get_settings",
+        "get_plan_usage",
+        "refresh_plan_usage",
+        "get_usage_analytics",
+        "global_search",
+        "command_search",
+        "history_search",
+        "history_read",
+        "list_turn_work_steps",
+        "web_search",
+        "firecrawl",
+        "get_firecrawl_status",
+        "list_learning_suggestions",
+        "list_project_memories",
+        "get_context_graph",
+        "memory_graph_query",
+    ];
+    let mut i = 0;
+    while i < READ_COMMANDS.len() {
+        if str_eq(name, READ_COMMANDS[i]) {
+            return CommandPolicy::Read;
+        }
+        i += 1;
+    }
+    CommandPolicy::ProjectWrite
+}
+
+fn is_project_scoped(name: &str) -> bool {
+    matches!(
+        name,
+        "send_request"
+            | "set_agent_paused"
+            | "stop_agent_turn"
+            | "request_target"
+            | "enqueue_queued_request"
+            | "ask_btw"
+            | "agent_console"
+            | "clear_conversation"
+            | "load_history"
+            | "load_history_page"
+            | "list_permission_rules"
+            | "get_execution_mode"
+            | "set_step_model"
+            | "list_channels"
+            | "create_channel"
+            | "update_channel"
+            | "delete_channel"
+            | "list_backlog"
+            | "save_backlog_item"
+            | "create_backlog_item"
+            | "create_request_from_proposal"
+            | "move_backlog_item"
+            | "reorder_backlog_column"
+            | "set_item_priority"
+            | "set_item_effort"
+            | "return_task"
+            | "stop_task_run"
+            | "save_item_plan"
+            | "add_backlog_label"
+            | "remove_backlog_label"
+            | "link_git_ref"
+            | "unlink_git_ref"
+            | "list_git_refs"
+            | "set_backlog_responsible"
+            | "archive_backlog_item"
+            | "restore_backlog_item"
+            | "list_archived_backlog_items"
+            | "delete_backlog_item"
+            | "list_sprints"
+            | "create_sprint"
+            | "update_sprint"
+            | "close_sprint"
+            | "delete_sprint"
+            | "set_item_sprint"
+            | "list_artifacts"
+            | "get_artifact"
+            | "create_artifact"
+            | "update_artifact"
+            | "delete_artifact"
+            | "set_artifact_check"
+            | "set_artifact_criterion"
+            | "update_item_plan"
+            | "import_plan"
+            | "save_attachment_files"
+            | "discard_attachment"
+            | "list_agent_copies"
+            | "get_turn_plan"
+            | "get_usage_analytics"
+            | "global_search"
+            | "history_search"
+            | "history_read"
+            | "list_turn_work_steps"
+            | "web_search"
+            | "firecrawl"
+            | "run_memory_review"
+            | "list_learning_suggestions"
+            | "list_project_memories"
+            | "save_project_memory"
+            | "get_context_graph"
+            | "memory_graph_query"
+            | "memory_graph_save"
+    )
 }
 
 mod schemas;
@@ -75,9 +291,9 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("team", "cli_problem", "Problema detectado ao localizar a CLI do Claude, se houver.", "Para diagnosticar por que nenhum agente consegue rodar: devolve o problema ao localizar a CLI do Claude, ou nada se estiver tudo certo.", empty_object_schema),
     exposed("team", "recheck_cli", "Localiza de novo a CLI padrão (Claude) sem reiniciar o app e devolve o problema, ou nada se estiver tudo certo. Para o estado de todos os provedores use check_provider_status.", "Depois de instalar ou logar a CLI padrão: reexecuta a localização e devolve { reason, details, fixCommand }, ou nada se a CLI está pronta.", empty_object_schema),
     exposed("team", "send_request", "Envia um pedido de texto a um agente de um projeto. Parâmetros: projectId, to, text; opcionais: itemId, channelId, attachments, steer (boolean para corrigir um turno ativo sem esperar o término), userAuthored (boolean; true só para texto digitado pelo usuário, que vira o pedido literal do card criado ou atualizado no turno).", "Para enviar um pedido a um agente em nome do usuário. Exige o projeto e o agente destino; use depois de conferir o projeto com list_projects.", empty_object_schema),
-    exposed("team", "answer_permission", "Responde a um pedido de permissão pendente. Parâmetros: id, allow, always, root (opcional; com always grava a regra do comando raiz \"<raiz> *\" e vale para qualquer argumento), reason (opcional, só na negação).", "Para aprovar ou negar um pedido de permissão pendente de uma ferramenta; precisa do id do pedido.", empty_object_schema),
-    exposed("team", "answer_decision", "Responde a uma decisão pendente do fluxo.", "Para responder uma decisão pendente pedida ao usuário; precisa do id da decisão e do texto da resposta.", empty_object_schema),
-    exposed("team", "dismiss_decision", "Ignora/descarta uma decisão pendente do fluxo sem enviar resposta ao agente.", "Para descartar uma decisão pendente que não precisa de resposta (id).", schema_dismiss_decision),
+    user_only("team", "answer_permission", "Responde a um pedido de permissão pendente. Parâmetros: id, allow, always, root (opcional; com always grava a regra do comando raiz \"<raiz> *\" e vale para qualquer argumento), reason (opcional, só na negação).", "Para aprovar ou negar um pedido de permissão pendente de uma ferramenta; precisa do id do pedido.", empty_object_schema),
+    user_only("team", "answer_decision", "Responde a uma decisão pendente do fluxo.", "Para responder uma decisão pendente pedida ao usuário; precisa do id da decisão e do texto da resposta.", empty_object_schema),
+    user_only("team", "dismiss_decision", "Ignora/descarta uma decisão pendente do fluxo sem enviar resposta ao agente.", "Para descartar uma decisão pendente que não precisa de resposta (id).", schema_dismiss_decision),
     exposed("team", "list_agent_pauses", "Lista os agentes pausados por projeto.", "Para saber quais agentes estão pausados em cada projeto antes de delegar trabalho.", empty_object_schema),
     exposed("team", "list_interrupted_runs", "Lista as execuções interrompidas.", "Para ver execuções interrompidas que ainda podem ser retomadas ou descartadas.", empty_object_schema),
     exposed("team", "resume_interrupted_run", "Retoma uma execução interrompida de onde parou, sem reenviar o pedido: entrega ao agente original (ou ao Ember, se já houve delegações) o estado parcial com delegações, mensagens e ferramentas já registradas. Parâmetro: id (de list_interrupted_runs). Devolve o RequestOutcome.", "Para continuar uma execução interrompida; liste antes com list_interrupted_runs e use o id dela.", empty_object_schema),
@@ -94,7 +310,7 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("team", "check_connection", "Verifica se o provedor padrão está acessível.", "Para verificar se o provedor padrão responde antes de culpar o agente por uma falha.", empty_object_schema),
     exposed("team", "agent_console", "Devolve o console recente de um agente em um projeto.", "Para inspecionar as últimas linhas do console de um agente em um projeto ao investigar um erro.", empty_object_schema),
     exposed("projects", "list_projects", "Lista os projetos.", "Para descobrir os projetos e seus ids; use antes de qualquer comando que peça projectId.", empty_object_schema),
-    exposed("projects", "select_project", "Seleciona o projeto ativo.", "Para trocar o projeto ativo do usuário; use só quando o usuário pedir.", empty_object_schema),
+    user_only("projects", "select_project", "Seleciona o projeto ativo.", "Para trocar o projeto ativo do usuário; use só quando o usuário pedir.", empty_object_schema),
     ui_only("projects", "pick_folder", "Abre o seletor de pasta do sistema."),
     ui_only("permissions", "set_execution_mode", "Define o modo de execução de um projeto: manual, planejamento, auto ou bypass (só a interface)."),
     exposed("usage", "get_economy_level", "Devolve o modo econômico do app inteiro: { level: \"normal\"|\"economic\", auto: \"ask\"|\"on\"|\"off\", engagedByAuto }. Sem parâmetros.", "Para saber se o app está poupando cota (tetos de modelo e esforço, paralelismo, instâncias, worktree e contexto, configuráveis em get_economy_config) e se isso foi ligado automaticamente.", empty_object_schema),
@@ -117,19 +333,20 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("permissions", "get_execution_mode", "Devolve o modo de execução de um projeto: manual, planejamento, auto ou bypass. Parâmetro: projectId.", "Para saber como o projeto trata os pedidos de permissão dos agentes (perguntando, só lendo, aprovando o seguro ou aprovando tudo).", schema_project_id),
     exposed("projects", "inspect_folder", "Inspeciona uma pasta local para criar um projeto.", "Para ver o que há numa pasta local antes de criar um projeto a partir dela.", empty_object_schema),
     exposed("projects", "inspect_github_repo", "Inspeciona um repositório do GitHub para criar um projeto.", "Para validar um repositório do GitHub antes de criar um projeto a partir dele.", empty_object_schema),
-    exposed("projects", "create_project", "Cria um projeto.", "Para criar um projeto novo, depois de inspecionar a pasta ou o repositório.", empty_object_schema),
-    exposed("projects", "update_project", "Edita um projeto.", "Para alterar dados de um projeto existente (nome, cor, ícone etc.); precisa do id.", empty_object_schema),
-    exposed("projects", "delete_project", "Exclui um projeto.", "Para excluir um projeto e seus dados; ação destrutiva, confirme com o usuário antes.", empty_object_schema),
-    exposed("projects", "pin_project", "Fixa ou desafixa um projeto.", "Para fixar um projeto como padrão do orquestrador ou desafixar.", empty_object_schema),
-    exposed("projects", "clear_conversation", "Apaga a conversa de um projeto.", "Para apagar a conversa de um projeto; ação destrutiva, confirme com o usuário antes.", empty_object_schema),
+    user_only("projects", "create_project", "Cria um projeto.", "Para criar um projeto novo, depois de inspecionar a pasta ou o repositório.", empty_object_schema),
+    user_only("projects", "update_project", "Edita um projeto.", "Para alterar dados de um projeto existente (nome, cor, ícone etc.); precisa do id.", empty_object_schema),
+    user_only("projects", "delete_project", "Exclui um projeto.", "Para excluir um projeto e seus dados; ação destrutiva, confirme com o usuário antes.", empty_object_schema),
+    user_only("projects", "pin_project", "Fixa ou desafixa um projeto.", "Para fixar um projeto como padrão do orquestrador ou desafixar.", empty_object_schema),
+    confirm_by_user("projects", "clear_conversation", "Apaga a conversa de um projeto.", "Para apagar a conversa de um projeto; ação destrutiva, exige confirmação do usuário.", empty_object_schema),
     exposed("projects", "load_history", "Carrega o histórico de eventos de um projeto (mensagens incluem channelId e itemId quando vinculados).", "Para ler o histórico de eventos de um projeto ao reconstruir o contexto.", empty_object_schema),
-    exposed("projects", "set_permission_level", "Define o nível de permissão de um projeto.", "Para mudar o nível de permissão dos agentes em um projeto; recusa se houver fluxo em andamento.", empty_object_schema),
+    exposed("projects", "load_history_page", "Carrega uma página do histórico de um projeto filtrada por escopo (all|general|channel|thread|agent) com cursor beforeId e limit.", "Para paginar mensagens antigas de um canal, thread ou DM sem perder mensagens além do limite global.", empty_object_schema),
+    user_only("projects", "set_permission_level", "Define o nível de permissão de um projeto.", "Para mudar o nível de permissão dos agentes em um projeto; recusa se houver fluxo em andamento.", empty_object_schema),
     exposed("projects", "list_permission_rules", "Lista as regras de permissão de um projeto.", "Para ver as regras de permissão já gravadas em um projeto.", empty_object_schema),
-    exposed("projects", "delete_permission_rule", "Remove uma regra de permissão de um projeto.", "Para remover uma regra de permissão gravada; precisa da ferramenta e do comando exatos.", empty_object_schema),
+    user_only("projects", "delete_permission_rule", "Remove uma regra de permissão de um projeto.", "Para remover uma regra de permissão gravada; precisa da ferramenta e do comando exatos.", empty_object_schema),
     exposed("channels", "list_channels", "Lista os canais de um projeto.", "Para ver os canais de um projeto e seus membros.", schema_project_id),
     exposed("channels", "create_channel", "Cria um canal em um projeto.", "Para criar um canal com pelo menos 2 agentes; o nome usa 2 a 32 letras minúsculas, números ou hífen.", schema_create_channel),
     exposed("channels", "update_channel", "Edita o nome e os agentes de um canal.", "Para renomear um canal ou mudar seus membros; precisa do projectId e do id do canal.", schema_update_channel),
-    exposed("channels", "delete_channel", "Exclui um canal de um projeto.", "Para excluir um canal de um projeto; ação destrutiva.", schema_delete_channel),
+    confirm_by_user("channels", "delete_channel", "Exclui um canal de um projeto.", "Para excluir um canal de um projeto; ação destrutiva, exige confirmação do usuário.", schema_delete_channel),
     exposed("backlog", "list_backlog", "Lista o backlog de um projeto.", "Para ver todos os cards de um projeto com as colunas; use projectId de list_projects.", empty_object_schema),
     exposed("backlog", "save_backlog_item", "Grava um item do backlog.", "Para gravar um card completo já existente; prefira create_backlog_item para criar.", empty_object_schema),
     exposed("backlog", "create_backlog_item", "Cria um card no backlog.", "Para criar um card no backlog de um projeto com título e descrição.", empty_object_schema),
@@ -157,19 +374,19 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("backlog", "archive_backlog_item", "Arquiva um item do backlog.", "Para arquivar um card que saiu de uso sem apagá-lo.", empty_object_schema),
     exposed("backlog", "restore_backlog_item", "Restaura um item arquivado do backlog.", "Para trazer de volta um card arquivado.", empty_object_schema),
     exposed("backlog", "list_archived_backlog_items", "Lista os itens arquivados de um projeto.", "Para consultar os cards arquivados de um projeto; parâmetro projectId.", schema_project_id),
-    exposed("backlog", "delete_backlog_item", "Exclui um item do backlog.", "Para excluir um card definitivamente; ação destrutiva.", empty_object_schema),
+    confirm_by_user("backlog", "delete_backlog_item", "Exclui um item do backlog.", "Para excluir um card definitivamente; ação destrutiva, exige confirmação do usuário.", empty_object_schema),
     exposed("backlog", "list_sprints", "Lista as sprints/milestones de um projeto com totalItems e doneItems.", "Para consultar as sprints planejadas, ativa e encerradas de um projeto; parâmetro projectId.", schema_project_id),
     exposed("backlog", "create_sprint", "Cria uma sprint/milestone no projeto. Parâmetros: projectId, name (1..120), goal (opcional), startsAt/endsAt (epoch ms opcionais), status (planejada|ativa|encerrada, padrão planejada).", "Para criar uma sprint ou milestone no projeto; apenas uma sprint pode ficar ativa por projeto.", schema_create_sprint),
     exposed("backlog", "update_sprint", "Atualiza uma sprint/milestone existente. Parâmetros: projectId, id, e campos opcionais name, goal, startsAt, endsAt, status.", "Para renomear, ajustar período/objetivo ou ativar uma sprint.", schema_update_sprint),
     exposed("backlog", "close_sprint", "Encerra uma sprint/milestone e opcionalmente migra cards pendentes. Parâmetros: projectId, id, movePendingToSprintId (opcional).", "Para encerrar uma sprint; se movePendingToSprintId for informado, move os cards top-level não concluídos e não arquivados para outra sprint não encerrada.", schema_close_sprint),
-    exposed("backlog", "delete_sprint", "Exclui uma sprint/milestone e desvincula seus cards. Parâmetros: projectId, id.", "Para excluir uma sprint do projeto limpando sprintId dos cards vinculados.", schema_delete_sprint),
+    confirm_by_user("backlog", "delete_sprint", "Exclui uma sprint/milestone e desvincula seus cards. Parâmetros: projectId, id.", "Para excluir uma sprint do projeto limpando sprintId dos cards vinculados; exige confirmação do usuário.", schema_delete_sprint),
     exposed("backlog", "set_item_sprint", "Vincula ou desvincula um card do backlog a uma sprint. Parâmetros: projectId, itemId, sprintId (vazio ou null desvincula).", "Para associar um card a uma sprint planejada/ativa ou removê-lo da sprint.", schema_set_item_sprint),
     exposed("artifacts", "list_artifact_kinds", "Lista os tipos de artefato livre com rótulo, descrição e template Markdown.", "Para descobrir os tipos válidos e o template de cada um antes de criar um artefato.", empty_object_schema),
     exposed("artifacts", "list_artifacts", "Lista os artefatos de um projeto (planos, documentos e arquivos). Parâmetro: projectId. Devolve id, kind, title, summary, filePath, tags, author, itemId e updatedAt.", "Para ver tudo o que existe de artefato num projeto, sem o corpo; leia um deles com get_artifact.", schema_project_id),
     exposed("artifacts", "get_artifact", "Lê um artefato por id. Parâmetros: projectId, id. Devolve o plano com critérios (id plano-*) ou o documento/arquivo com filePath e corpo em Markdown.", "Para ler o conteúdo completo de um artefato antes de editá-lo ou de usá-lo como contexto.", schema_artifact_ref),
     exposed("artifacts", "create_artifact", "Cria um artefato livre. kind: documento|especificacao|checklist|arquitetura|decisao|arquivo; body em Markdown; filePath para referenciar qualquer arquivo local (obrigatório em kind='arquivo'). Devolve o artefato com id <kind>-<n>.", "Para registrar uma especificação, decisão, checklist, arquitetura, documento ou arquivo gerado (vídeo, imagem, áudio, PDF, etc.) como artefato do projeto.", schema_artifact_create),
     exposed("artifacts", "update_artifact", "Edita título, resumo, corpo, filePath ou tags de um artefato livre. Parâmetros: projectId, id e ao menos um campo; expectedUpdatedAt recusa a gravação se outro alterou antes. Planos (plano-*) são só leitura.", "Para corrigir ou completar um artefato existente; leia antes com get_artifact e envie expectedUpdatedAt para não sobrescrever uma edição alheia.", schema_artifact_update),
-    exposed("artifacts", "delete_artifact", "Exclui um artefato livre ou um plano. Parâmetros: projectId, id. Plano (plano-*) é excluído com cascade: apaga também as etapas (cards plano-*.n) e os vínculos do card com o plano.", "Para remover um artefato ou plano que não serve mais; ação destrutiva e irreversível, confirme com o usuário.", schema_artifact_ref),
+    confirm_by_user("artifacts", "delete_artifact", "Exclui um artefato livre ou um plano. Parâmetros: projectId, id. Plano (plano-*) é excluído com cascade: apaga também as etapas (cards plano-*.n) e os vínculos do card com o plano.", "Para remover um artefato ou plano que não serve mais; ação destrutiva e irreversível, exige confirmação do usuário.", schema_artifact_ref),
     exposed("artifacts", "set_artifact_check", "Marca ou desmarca um item de checklist do corpo de um artefato. Parâmetros: projectId, id, index (0 é o primeiro \"- [ ]\" fora de blocos de código), done. Devolve o artefato.", "Para acompanhar a entrega de um checklist item a item sem reescrever o corpo inteiro.", schema_artifact_check),
     exposed("artifacts", "set_artifact_criterion", "Marca ou desmarca um critério de aceite de um plano. Parâmetros: projectId, artifactId, criterionId, done.", "Para marcar um critério de aceite de um plano (artefato plano-*) como cumprido ou pendente.", schema_set_artifact_criterion),
     exposed("artifacts", "update_item_plan", "Reescreve o texto de um plano proposto ou aceito (protocolo #plano-pronto, #lote, #roteiro...). Parâmetros: projectId, itemId, proposal e expectedUpdatedAt opcional. Mantém os critérios já marcados e, no plano aceito, atualiza, cria ou arquiva as etapas. Devolve o plano.", "Para corrigir um plano sem refazê-lo: leia antes com get_artifact (id plano-<card>), envie o texto completo e o updatedAt lido em expectedUpdatedAt. Recusa remover etapa já iniciada.", schema_update_item_plan),
@@ -186,25 +403,25 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("attachments", "read_attachment_preview", "Lê uma imagem da pasta de anexos do Vokia e devolve como data URL (base64). Parâmetro: path.", "Para carregar a miniatura de uma imagem anexada validando que o caminho pertence à pasta de anexos.", schema_read_attachment_preview),
     exposed("agents", "list_agents", "Lista o elenco de agentes.", "Para ver o elenco completo de agentes com papel, título, descrição, provedor, modelo, cor do chat, pastas extras e modo de notificação.", empty_object_schema),
     exposed("agents", "available_providers", "Lista os provedores instalados na máquina.", "Para saber quais provedores têm a CLI instalada na máquina antes de configurar um agente.", empty_object_schema),
-    exposed("agents", "create_agent", "Cria um agente.", "Para criar um agente novo (draft aceita cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); o papel precisa existir (veja role_list) e o provedor, estar configurado.", schema_draft),
-    exposed("agents", "update_agent", "Edita um agente.", "Para alterar nome, papel, provedor, modelo, esforço de raciocínio (reasoningEffort), title, description, chatColor, extraDirs, notificationMode ou backupMode de um agente existente.", schema_id_draft),
-    exposed("agents", "delete_agent", "Exclui um agente.", "Para excluir um agente; os cards dele passam ao Ember. Confirme com o usuário.", schema_id),
-    exposed("agents", "set_agent_instructions", "Define as instruções de um agente.", "Para trocar as instruções extras de um agente; a sessão dele é reiniciada.", schema_set_agent_instructions),
+    user_only("agents", "create_agent", "Cria um agente.", "Para criar um agente novo (draft aceita cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); o papel precisa existir (veja role_list) e o provedor, estar configurado.", schema_draft),
+    user_only("agents", "update_agent", "Edita um agente.", "Para alterar nome, papel, provedor, modelo, esforço de raciocínio (reasoningEffort), title, description, chatColor, extraDirs, notificationMode ou backupMode de um agente existente.", schema_id_draft),
+    user_only("agents", "delete_agent", "Exclui um agente.", "Para excluir um agente; os cards dele passam ao Ember. Confirme com o usuário.", schema_id),
+    user_only("agents", "set_agent_instructions", "Define as instruções de um agente.", "Para trocar as instruções extras de um agente; a sessão dele é reiniciada.", schema_set_agent_instructions),
     exposed("agents", "list_temporary_overrides", "Lista as trocas temporárias de LLM.", "Para ver as trocas temporárias de LLM em vigor.", empty_object_schema),
     exposed("agents", "set_temporary_override", "Aplica uma troca temporária de LLM a um agente.", "Para forçar um agente a usar outro provedor ou modelo por um tempo, por exemplo ao bater limite de uso.", schema_set_temporary_override),
     exposed("agents", "clear_temporary_override", "Remove a troca temporária de LLM de um agente.", "Para devolver um agente ao provedor e modelo originais.", schema_agent),
     exposed("agents", "clear_all_temporary_overrides", "Remove todas as trocas temporárias de LLM.", "Para desfazer todas as trocas temporárias de LLM de uma vez.", empty_object_schema),
-    exposed("agents", "update_builtin_llm", "Atualiza o LLM de um agente embutido. Parâmetros: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true segue o provedor principal).", "Para mudar o LLM do Ember ou do Advisor e a lista de fallback; o Ember exige provedor com ferramentas.", schema_update_builtin_llm),
+    user_only("agents", "update_builtin_llm", "Atualiza o LLM de um agente embutido. Parâmetros: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true segue o provedor principal).", "Para mudar o LLM do Ember ou do Advisor e a lista de fallback; o Ember exige provedor com ferramentas.", schema_update_builtin_llm),
     exposed("roles", "role_list", "Lista os papéis.", "Para ver os papéis disponíveis antes de criar ou editar um agente.", empty_object_schema),
     exposed("roles", "role_create", "Cria um papel.", "Para criar um papel novo com nome, descrição e instruções.", schema_role_create),
     exposed("roles", "role_update", "Edita um papel.", "Para editar um papel existente; precisa do id.", schema_id_edit),
-    exposed("roles", "role_delete", "Exclui um papel.", "Para excluir um papel; recusado se algum agente ainda o usa.", schema_id),
+    user_only("roles", "role_delete", "Exclui um papel.", "Para excluir um papel; recusado se algum agente ainda o usa.", schema_id),
     exposed("orchestration", "get_orchestration", "Devolve a orquestração (camadas, times e posições).", "Para ler camadas, times, líderes e posições da orquestração antes de alterá-la.", empty_object_schema),
     exposed("orchestration", "save_layer", "Grava uma camada da orquestração.", "Para criar ou editar uma camada da orquestração.", schema_draft),
-    exposed("orchestration", "delete_layer", "Exclui uma camada da orquestração.", "Para excluir uma camada da orquestração.", schema_id),
+    user_only("orchestration", "delete_layer", "Exclui uma camada da orquestração.", "Para excluir uma camada da orquestração.", schema_id),
     exposed("orchestration", "reorder_layers", "Reordena as camadas da orquestração.", "Para mudar a ordem das camadas; passe todos os ids na nova ordem.", schema_reorder_layers),
     exposed("orchestration", "save_team", "Grava um time da orquestração.", "Para criar ou editar um time, com líder opcional que precisa estar no elenco.", schema_save_team),
-    exposed("orchestration", "delete_team", "Exclui um time da orquestração.", "Para excluir um time; os cards dos agentes dele passam ao Ember.", schema_id),
+    user_only("orchestration", "delete_team", "Exclui um time da orquestração.", "Para excluir um time; os cards dos agentes dele passam ao Ember.", schema_id),
     exposed("orchestration", "place_agent", "Posiciona um agente na orquestração.", "Para posicionar um agente em uma camada ou time da orquestração.", schema_draft),
     exposed("orchestration", "unplace_agent", "Remove a posição de um agente na orquestração.", "Para tirar um agente da orquestração sem excluí-lo.", schema_unplace_agent),
     exposed("orchestration", "save_team_flow", "Grava o fluxo de um time.", "Para gravar de uma vez a estrutura do fluxo de um time (agentes, gateways e ligações); fluxo inválido volta com a lista de problemas.", schema_save_team_flow),
@@ -218,27 +435,27 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("providers", "list_providers", "Lista os provedores configurados.", "Para ver os provedores configurados, capacidades de esforço, instalação e estado de conexão de cada um.", empty_object_schema),
     exposed("providers", "check_provider_status", "Verifica instalação e autenticação de provedores.", "Para consultar o estado de conexão (connected, signed-out, missing, error) de todos os provedores ou de um id específico.", schema_optional_id),
     exposed("providers", "get_active_llm", "Lê o LLM ativo global.", "Para consultar o provedor, modelo, tier e reasoningEffort ativos globalmente.", empty_object_schema),
-    exposed("providers", "set_active_llm", "Define o LLM ativo global.", "Para alterar provedor (cli), modelo, modelTier e reasoningEffort ativos globalmente.", schema_set_active_llm),
-    exposed("providers", "set_provider_enabled", "Ativa ou desativa um provedor.", "Para habilitar ou desabilitar um provedor sem removê-lo do catálogo.", schema_set_provider_enabled),
-    exposed("providers", "save_provider", "Grava a configuração de um provedor.", "Para criar ou atualizar a configuração de um provedor; o id usa letras, números, hífen ou sublinhado.", schema_save_provider),
-    exposed("providers", "delete_provider", "Remove um provedor.", "Para remover um provedor; recusado quando estiver em uso por agentes.", schema_id),
+    user_only("providers", "set_active_llm", "Define o LLM ativo global.", "Para alterar provedor (cli), modelo, modelTier e reasoningEffort ativos globalmente.", schema_set_active_llm),
+    user_only("providers", "set_provider_enabled", "Ativa ou desativa um provedor.", "Para habilitar ou desabilitar um provedor sem removê-lo do catálogo.", schema_set_provider_enabled),
+    user_only("providers", "save_provider", "Grava a configuração de um provedor.", "Para criar ou atualizar a configuração de um provedor; o id usa letras, números, hífen ou sublinhado.", schema_save_provider),
+    user_only("providers", "delete_provider", "Remove um provedor.", "Para remover um provedor; recusado quando estiver em uso por agentes.", schema_id),
     exposed("providers", "discover_provider_models", "Descobre os modelos disponíveis de um provedor.", "Para descobrir os modelos de um provedor antes de escolher um modelo para um agente.", schema_id),
-    exposed("providers", "inspect_cli", "Inspeciona uma CLI e devolve seu texto de ajuda.", "Para ler o --help de uma CLI nova antes de configurá-la como provedor.", schema_inspect_cli),
+    user_only("providers", "inspect_cli", "Inspeciona uma CLI e devolve seu texto de ajuda.", "Para ler o --help de uma CLI nova antes de configurá-la como provedor.", schema_inspect_cli),
     exposed("providers", "build_setup_prompt", "Monta o prompt para configurar uma CLI como provedor.", "Para montar o prompt que pede a um agente o JSON de configuração de uma CLI.", empty_object_schema),
-    exposed("providers", "test_provider_config", "Testa a configuração de um provedor.", "Para testar uma configuração de provedor com uma chamada real antes de salvá-la.", schema_test_provider_config),
-    exposed("providers", "auto_configure_provider", "Configura um provedor automaticamente com um agente.", "Para gerar a configuração de um provedor automaticamente a partir da ajuda da CLI.", empty_object_schema),
-    exposed("providers", "start_provider_login", "Inicia o fluxo de autenticação nativo de um provedor (browser, device-code, paste-code, api-key, free-no-login). Parâmetros: id, flowId (opcional), apiKey (opcional).", "Para iniciar login assistido ou salvar chave API de um provedor.", empty_object_schema),
+    user_only("providers", "test_provider_config", "Testa a configuração de um provedor.", "Para testar uma configuração de provedor com uma chamada real antes de salvá-la.", schema_test_provider_config),
+    user_only("providers", "auto_configure_provider", "Configura um provedor automaticamente com um agente.", "Para gerar a configuração de um provedor automaticamente a partir da ajuda da CLI.", empty_object_schema),
+    user_only("providers", "start_provider_login", "Inicia o fluxo de autenticação nativo de um provedor (browser, device-code, paste-code, api-key, free-no-login). Parâmetros: id, flowId (opcional), apiKey (opcional).", "Para iniciar login assistido ou salvar chave API de um provedor.", empty_object_schema),
     exposed("providers", "get_provider_login_state", "Consulta o estado atual do fluxo de login assistido de um provedor (fase, URL, código curto). Parâmetro: id.", "Para acompanhar o progresso de login em navegador ou device-code.", schema_id),
-    exposed("providers", "submit_provider_login_code", "Envia o código de autenticação via stdin ao processo de login do provedor sem registrar em logs. Parâmetros: id, code.", "Para concluir fluxo paste-code.", empty_object_schema),
-    exposed("providers", "cancel_provider_login", "Cancela um login em andamento e encerra o processo auxiliar da CLI. Parâmetro: id.", "Para interromper autenticação em progresso.", schema_id),
-    exposed("providers", "logout_provider", "Desconecta um provedor executando o comando oficial de logout e limpando chaves salvas. Parâmetro: id.", "Para encerrar a sessão de um provedor.", schema_id),
+    user_only("providers", "submit_provider_login_code", "Envia o código de autenticação via stdin ao processo de login do provedor sem registrar em logs. Parâmetros: id, code.", "Para concluir fluxo paste-code.", empty_object_schema),
+    user_only("providers", "cancel_provider_login", "Cancela um login em andamento e encerra o processo auxiliar da CLI. Parâmetro: id.", "Para interromper autenticação em progresso.", schema_id),
+    user_only("providers", "logout_provider", "Desconecta um provedor executando o comando oficial de logout e limpando chaves salvas. Parâmetro: id.", "Para encerrar a sessão de um provedor.", schema_id),
     exposed("providers", "list_provider_env", "Lista variáveis de ambiente configuradas de um provedor sem expor valores sensíveis (retorna stored: true). Parâmetro: id.", "Para inspecionar variáveis e gateways configurados de um provedor.", schema_id),
-    exposed("providers", "set_provider_env", "Configura variável de ambiente ou gateway opcional de um provedor (bloqueia nomes reservados e protege sensíveis no cofre do SO). Parâmetros: id, key, value, sensitive.", "Para configurar BASE_URL, gateway ou chave opcional de um provedor.", empty_object_schema),
-    exposed("providers", "delete_provider_env", "Remove uma variável de ambiente configurada de um provedor. Parâmetros: id, key.", "Para remover variável de ambiente ou gateway de um provedor.", empty_object_schema),
+    user_only("providers", "set_provider_env", "Configura variável de ambiente ou gateway opcional de um provedor (bloqueia nomes reservados e protege sensíveis no cofre do SO). Parâmetros: id, key, value, sensitive.", "Para configurar BASE_URL, gateway ou chave opcional de um provedor.", empty_object_schema),
+    user_only("providers", "delete_provider_env", "Remove uma variável de ambiente configurada de um provedor. Parâmetros: id, key.", "Para remover variável de ambiente ou gateway de um provedor.", empty_object_schema),
     exposed("settings", "db_problem", "Problema detectado ao abrir o banco, se houver.", "Para diagnosticar falha ao abrir o banco: devolve o problema, ou nada se estiver tudo certo.", empty_object_schema),
-    exposed("settings", "erase_all_data", "Apaga todos os dados; exige { \"confirm\": true }.", "Para apagar todos os dados do Vokia; ação irreversível que só roda com confirm true, e só depois de o usuário pedir.", schema_erase_all_data),
+    user_only("settings", "erase_all_data", "Apaga todos os dados; exige { \"confirm\": true }.", "Para apagar todos os dados do Vokia; ação irreversível que só roda com confirm true, e só depois de o usuário pedir.", schema_erase_all_data),
     exposed("settings", "get_settings", "Devolve as configurações gravadas (inclui continuationEnabled e continuationMaxCount).", "Para ler as configurações gravadas antes de alterar alguma (incluindo continuação automática de turnos).", empty_object_schema),
-    exposed("settings", "set_setting", "Grava uma configuração por chave e valor. Chaves suportadas incluem active_llm, auto_pause_on_limit, permission_grant, continuationEnabled (\"true\"|\"false\", padrão \"true\") e continuationMaxCount (inteiro 0..50, padrão \"5\").", "Para gravar uma configuração por chave e valor; aceita continuationEnabled e continuationMaxCount para o motor de continuação automática.", schema_set_setting),
+    user_only("settings", "set_setting", "Grava uma configuração por chave e valor. Chaves suportadas incluem active_llm, auto_pause_on_limit, permission_grant, continuationEnabled (\"true\"|\"false\", padrão \"true\") e continuationMaxCount (inteiro 0..50, padrão \"5\").", "Para gravar uma configuração por chave e valor; aceita continuationEnabled e continuationMaxCount para o motor de continuação automática.", schema_set_setting),
     exposed("usage", "get_plan_usage", "Devolve o snapshot unificado de cotas de uso por provedor (janelas 5h, diária, semanal, mensal, grupos de modelos, limites ativos e retornos pendentes). Parâmetro opcional: providerId.", "Para consultar a cota atual de uso dos planos conectados, limites ativos por modelo e quando cada janela renova.", schema_plan_usage),
     exposed("usage", "refresh_plan_usage", "Atualiza e devolve as cotas de uso por provedor respeitando o UsageReadGate (single-flight, cache de 4 min e backoff exponencial em erro). Parâmetro opcional: providerId.", "Para atualizar a leitura de cotas dos provedores sob demanda sem exceder limites de requisição.", schema_plan_usage),
     exposed("analytics", "get_usage_analytics", "Consulta estatísticas desacopladas de uso de tokens, custo USD equivalente à API e tempo por período. Parâmetros opcionais: days (1..367; ex.: 7, 14, 30, 90), from/to (YYYY-MM-DD ou RFC3339, teto 367 dias), timezone (IANA ex.: America/Sao_Paulo ou ±HH:MM), projectId, agentId, providerId. Devolve totais, série diária por (dia, provedor), breakdown por provedor, agente e modelo, e estimativa de economia com cache/tiers leves.", "Para consultar histórico de consumo de tokens, custo equivalente à API e uso por provedor, agente, modelo ou período.", schema_get_usage_analytics),
@@ -260,6 +477,11 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("learning", "get_context_graph", "Monta o grafo de contexto do projeto com arquivos ativos/recentes, cards em andamento/revisão, artefatos vinculados, riscos de conflito e otimizações sugeridas. Parâmetro: projectId.", "Para visualizar o grafo de contexto e detectar conflitos ou otimizações de fluxo.", schema_project_id),
     exposed("learning", "memory_graph_query", "Consulta o grafo de memória e mapa de arquivos do projeto (busca memórias, cards, arquivos e conexões 1-hop). Parâmetros: projectId, query, limit (opcional).", "Para consultar visão macro, decisões e quais arquivos tocar antes de implementar.", empty_object_schema),
     exposed("learning", "memory_graph_save", "Salva um fato macro, decisão ou mapa de arquivos na memória conectada ao grafo. Parâmetros: projectId, fact, category (macro|mapa-arquivos|decisao), files (opcional), cardId (opcional).", "Para registrar aprendizados macro e conexões entre arquivos e cards.", empty_object_schema),
+    user_only("pty", "pty_spawn", "Abre um subprocesso real de terminal (PTY) invocando a CLI interativa de um provedor/modelo ou shell do sistema. Parâmetros: providerId (ex.: claude|codex|opencode|antigravity|shell), model (opcional), effort (opcional), cwd (opcional), cols (opcional), rows (opcional), title (opcional). Devolve PtySessionInfo.", "Para abrir uma sessão real interativa de terminal para um modelo ou shell.", empty_object_schema),
+    user_only("pty", "pty_list", "Lista os terminais reais (PTY) ativos ou encerrados. Parâmetro opcional: includeReplay (boolean).", "Para consultar sessões de terminal abertas no workspace split.", empty_object_schema),
+    user_only("pty", "pty_write", "Envia texto ou teclas para um terminal real (PTY) ativo. Parâmetros: id, data.", "Para escrever entrada interativa em um terminal PTY aberto.", empty_object_schema),
+    user_only("pty", "pty_resize", "Redimensiona um terminal real (PTY) ativo. Parâmetros: id, cols, rows.", "Para ajustar colunas e linhas de um terminal PTY.", empty_object_schema),
+    user_only("pty", "pty_kill", "Encerra um terminal real (PTY) e finaliza o processo filho. Parâmetro: id.", "Para fechar e encerrar um terminal PTY aberto.", empty_object_schema),
 ];
 
 #[derive(Deserialize, Default)]
@@ -288,7 +510,7 @@ pub fn command_domain(name: &str) -> Option<&'static str> {
 pub fn list_commands_filtered(domain: Option<&str>) -> Vec<Value> {
     COMMANDS
         .iter()
-        .filter(|command| command.exposure == Exposure::AppAndCli)
+        .filter(|command| command.policy.is_agent_callable())
         .filter(|command| domain.is_none_or(|domain| command.domain == domain))
         .map(|command| {
             json!({
@@ -319,20 +541,89 @@ pub async fn dispatch_for_project(
     caller: Option<&Agent>,
     bound_project_id: Option<i64>,
     name: &str,
-    arguments: Value,
+    mut arguments: Value,
 ) -> Option<Result<Value, String>> {
     let canonical = name.strip_prefix(APP_PREFIX).unwrap_or(name);
     let command = COMMANDS.iter().find(|command| command.name == canonical)?;
-    if command.exposure == Exposure::UiOnly {
+    if command.policy == CommandPolicy::UiOnly {
         return Some(Err(UI_ONLY_ERROR.to_string()));
+    }
+    if caller.is_some() && command.policy == CommandPolicy::UserOnly {
+        return Some(Err(USER_ONLY_ERROR.to_string()));
+    }
+    if let Err(error) = enforce_project_binding(command, bound_project_id, &mut arguments) {
+        return Some(Err(error));
+    }
+    if let Some(agent) = caller {
+        if command.policy == CommandPolicy::ConfirmByUser {
+            let project_id = bound_project_id
+                .or_else(|| arguments.get("projectId").and_then(Value::as_i64))
+                .unwrap_or(0);
+            let outcome = command_consent::request_confirmation(
+                app,
+                &app.state::<AppState>(),
+                agent,
+                project_id,
+                canonical,
+                arguments,
+            )
+            .map(|decision_id| {
+                json!({
+                    "status": "awaiting_user_confirmation",
+                    "decisionId": decision_id,
+                    "command": canonical,
+                    "message": "Ação destrutiva aguardando confirmação do usuário no cartão de decisão.",
+                })
+            })
+            .map_err(|error| error.to_string());
+            return Some(outcome);
+        }
     }
     Some(run(app, caller, bound_project_id, canonical, arguments).await)
 }
 
-// Agentes chegam aqui com `caller`; consentimento dado por eles anularia a escolha do usuário.
-fn refuse_agent_consent(caller: Option<&Agent>, touches_consent: bool) -> Result<(), String> {
-    if caller.is_some() && touches_consent {
-        return Err(CONSENT_USER_ONLY_ERROR.to_string());
+pub(crate) async fn run_approved(
+    app: &AppHandle,
+    project_id: i64,
+    name: &str,
+    arguments: Value,
+) -> Result<Value, String> {
+    run(app, None, Some(project_id), name, arguments).await
+}
+
+fn enforce_project_binding(
+    command: &CommandMeta,
+    bound_project_id: Option<i64>,
+    arguments: &mut Value,
+) -> Result<(), String> {
+    let Some(bound) = bound_project_id else {
+        return Ok(());
+    };
+    if arguments.is_null() {
+        *arguments = json!({});
+    }
+    let Some(obj) = arguments.as_object_mut() else {
+        return Ok(());
+    };
+    if let Some(pid) = obj.get("projectId").and_then(Value::as_i64) {
+        if pid != bound {
+            return Err(format!(
+                "Acesso negado: o comando '{}' só pode operar no projeto vinculado ({bound}), não em {pid}.",
+                command.name
+            ));
+        }
+    } else if is_project_scoped(command.name) {
+        obj.insert("projectId".into(), json!(bound));
+    }
+    if command.domain == "projects" {
+        if let Some(pid) = obj.get("id").and_then(Value::as_i64) {
+            if pid != bound {
+                return Err(format!(
+                    "Acesso negado: o comando '{}' só pode operar no projeto vinculado ({bound}), não em {pid}.",
+                    command.name
+                ));
+            }
+        }
     }
     Ok(())
 }
@@ -374,11 +665,6 @@ async fn run(
         }
         "answer_decision" => {
             let args: team::AnswerDecisionArgs = parse_args(arguments)?;
-            refuse_agent_consent(
-                caller,
-                firecrawl_consent::is_consent_decision(&app.state::<AppState>(), args.id)
-                    .map_err(|error| error.to_string())?,
-            )?;
             json_result(team::answer_decision_exec(app, args).await)
         }
         "dismiss_decision" => {
@@ -441,6 +727,10 @@ async fn run(
             json_result(projects::clear_conversation_exec(app, parse_args(arguments)?).await)
         }
         "load_history" => json_result(projects::load_history_exec(app, parse_args(arguments)?)),
+        "load_history_page" => json_result(projects::load_history_page_exec(
+            app,
+            parse_args(arguments)?,
+        )),
         "set_permission_level" => {
             json_result(projects::set_permission_level_exec(app, parse_args(arguments)?).await)
         }
@@ -723,10 +1013,6 @@ async fn run(
         "get_settings" => json_result(settings::get_settings_exec(app)),
         "set_setting" => {
             let args: settings::SetSettingArgs = parse_args(arguments)?;
-            refuse_agent_consent(
-                caller,
-                args.key == SETTING_FIRECRAWL || args.key == SETTING_MCP_CONNECTIONS,
-            )?;
             json_result(settings::set_setting_exec(app, args).await)
         }
         "get_usage_analytics" => json_result(usage_analytics::get_usage_analytics_exec(
@@ -760,6 +1046,11 @@ async fn run(
             bound_project_id,
             parse_args(arguments)?,
         )),
+        "pty_spawn" => json_result(pty::pty_spawn_exec(app, parse_args(arguments)?)),
+        "pty_list" => json_ok(pty::pty_list_exec(app, parse_args(arguments)?)),
+        "pty_write" => json_result(pty::pty_write_exec(app, parse_args(arguments)?)),
+        "pty_resize" => json_result(pty::pty_resize_exec(app, parse_args(arguments)?)),
+        "pty_kill" => json_result(pty::pty_kill_exec(app, parse_args(arguments)?)),
         "web_search" => json_result(
             web_search::web_search_exec(app, bound_project_id, parse_args(arguments)?).await,
         ),
@@ -811,3 +1102,7 @@ async fn run(
 #[cfg(test)]
 #[path = "../../../tests/agent_settings_tests.rs"]
 mod agent_settings_tests;
+
+#[cfg(test)]
+#[path = "../../../tests/dispatcher_security_tests.rs"]
+mod dispatcher_security_tests;

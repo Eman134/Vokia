@@ -40,6 +40,7 @@ use super::emit::{
 };
 use super::error::{FlowError, RequestOutcome};
 use super::{advisor, checkpoint, decision_store, economy, task_card};
+use super::command_consent;
 use super::firecrawl_consent;
 use super::project_context::{
     load_project, project_context, project_context_without_tree, project_dir, project_dir_of, project_id_from_choice,
@@ -341,6 +342,11 @@ pub async fn answer_decision(
         reconcile_waiting(app, state, decision.project_id);
         return Ok(());
     }
+    if command_consent::is_pending(state, id)? {
+        command_consent::apply_answer(app, state, id, answer).await?;
+        reconcile_waiting(app, state, decision.project_id);
+        return Ok(());
+    }
     if decision.kind == DecisionKind::Consentimento {
         firecrawl_consent::apply_answer(app, answer)?;
     }
@@ -375,6 +381,7 @@ pub fn dismiss_decision(app: &AppHandle, state: &AppState, id: u64) -> Result<()
             .map_err(|_| FlowError::DecisionsPoisoned)?;
         decisions.remove(&id).ok_or(FlowError::UnknownDecision)?
     };
+    command_consent::discard(state, id);
     decision_store::resolve(app, id, None)?;
     if let Some(item_id) = decision.item_id.as_deref() {
         task_card::schedule_publish(app, decision.project_id, item_id);

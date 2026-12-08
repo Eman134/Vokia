@@ -215,7 +215,7 @@ impl Db {
         &self,
         query: &GlobalSearchQuery,
     ) -> Result<GlobalSearchResponse, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let kinds = resolve_kinds(query.kinds.as_deref());
         let limit = resolve_limit(query.limit);
         let offset = query.offset;

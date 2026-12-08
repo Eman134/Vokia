@@ -4,6 +4,7 @@ import type { VokiaMessage } from '../team/events'
 const DB_PROBLEM_COMMAND = 'db_problem'
 const LIST_PROJECTS_COMMAND = 'list_projects'
 const LOAD_HISTORY_COMMAND = 'load_history'
+const LOAD_HISTORY_PAGE_COMMAND = 'load_history_page'
 const SELECT_PROJECT_COMMAND = 'select_project'
 const PICK_FOLDER_COMMAND = 'pick_folder'
 const INSPECT_FOLDER_COMMAND = 'inspect_folder'
@@ -53,8 +54,40 @@ export function listProjects(): Promise<Project[]> {
   return invoke<Project[]>(LIST_PROJECTS_COMMAND)
 }
 
+export type HistoryScopeKind = 'all' | 'general' | 'channel' | 'thread' | 'agent'
+
+export interface LoadHistoryPageOptions {
+  scopeKind?: HistoryScopeKind
+  channelId?: number
+  itemId?: string
+  agent?: string
+  beforeId?: number | null
+  limit?: number
+}
+
+export interface HistoryPageResponse {
+  events: (VokiaMessage & { id: number })[]
+  hasMore: boolean
+  nextBeforeId: number | null
+}
+
 export function loadHistory(projectId: number): Promise<VokiaMessage[]> {
   return invoke<VokiaMessage[]>(LOAD_HISTORY_COMMAND, { projectId })
+}
+
+export function loadHistoryPage(
+  projectId: number,
+  options: LoadHistoryPageOptions = {},
+): Promise<HistoryPageResponse> {
+  return invoke<HistoryPageResponse>(LOAD_HISTORY_PAGE_COMMAND, {
+    projectId,
+    scopeKind: options.scopeKind,
+    channelId: options.channelId,
+    itemId: options.itemId,
+    agent: options.agent,
+    beforeId: options.beforeId ?? null,
+    limit: options.limit,
+  })
 }
 
 export type ProjectErrorCode =

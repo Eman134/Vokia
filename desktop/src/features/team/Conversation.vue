@@ -272,6 +272,17 @@ const pendingLabel = computed(() => formatPendingStatusLabel(pendingGroups.value
 const screenPermissions = computed(() => feed.permissions.filter((permission) => isOriginInScreen(permission.channelId, feed.screen)))
 const scroller = ref<HTMLElement | null>(null)
 const { onScroll, followEnd } = useFollowEnd(scroller)
+const LOAD_OLDER_BUTTON_CLASSES = `cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 ${INK_FOCUS_CLASSES}`
+
+async function handleLoadOlder(): Promise<void> {
+  const el = scroller.value
+  const prevHeight = el?.scrollHeight ?? 0
+  await feed.loadOlderHistory()
+  await nextTick()
+  if (el) {
+    el.scrollTop += el.scrollHeight - prevHeight
+  }
+}
 const clearFailure = ref<string | null>(null)
 const confirmingClear = ref(false)
 const clearWrap = ref<HTMLElement | null>(null)
@@ -606,6 +617,16 @@ watch(
           <VokiaMascot look="tudo-em-dia" />
         </template>
       </UiEmpty>
+      <div v-if="feed.currentHistoryHasMore && feed.screen.kind !== 'logs'" class="mb-2 flex justify-center">
+        <button
+          type="button"
+          :disabled="feed.currentHistoryLoading"
+          :class="LOAD_OLDER_BUTTON_CLASSES"
+          @click="handleLoadOlder"
+        >
+          {{ feed.currentHistoryLoading ? t('team.loadingOlderMessages') : t('team.loadOlderMessages') }}
+        </button>
+      </div>
       <ol v-if="feed.screen.kind !== 'logs'" class="flex w-full min-w-0 flex-col gap-2">
         <li v-for="item in feed.timeline" :key="item.key">
           <template v-if="item.type === 'task-run'">

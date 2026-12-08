@@ -1325,6 +1325,19 @@ pub(super) fn open_decision(
     request: &str,
     decision: SlotDecision,
 ) -> Result<(), FlowError> {
+    open_decision_returning_id(app, state, agent, project_id, item_id, request, decision)
+        .map(|_| ())
+}
+
+pub(super) fn open_decision_returning_id(
+    app: &AppHandle,
+    state: &AppState,
+    agent: &Agent,
+    project_id: i64,
+    item_id: Option<&str>,
+    request: &str,
+    decision: SlotDecision,
+) -> Result<u64, FlowError> {
     let channel_id = super::emit::agent_channel(app, project_id, agent);
     let pending = PendingDecision {
         agent: agent.clone(),
@@ -1351,7 +1364,7 @@ pub(super) fn open_decision(
     if let Some(item_id) = item_id {
         super::task_card::schedule_publish(app, project_id, item_id);
     }
-    Ok(())
+    Ok(id)
 }
 
 fn raise_decision(

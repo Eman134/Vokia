@@ -669,15 +669,19 @@ fn settings_persiste_e_valida_continuation_enabled_e_max_count_e_expoe_no_dispat
             Err(DbError::InvalidSetting(_, _))
         ));
 
-        // Dispatcher expõe get_settings / set_setting documentando as chaves.
+        // Dispatcher expõe get_settings documentando as chaves e bloqueia set_setting para agentes (UserOnly).
         let cmds = dispatcher::list_commands_filtered(Some("settings"));
-        let set_cmd = cmds
+        let get_cmd = cmds
             .iter()
-            .find(|c| c["name"] == "set_setting")
-            .expect("set_setting exposto");
-        let desc = set_cmd["description"].as_str().unwrap_or("");
+            .find(|c| c["name"] == "get_settings")
+            .expect("get_settings exposto");
+        let desc = get_cmd["description"].as_str().unwrap_or("");
         assert!(desc.contains("continuationEnabled"));
         assert!(desc.contains("continuationMaxCount"));
+        assert!(
+            !cmds.iter().any(|c| c["name"] == "set_setting"),
+            "set_setting deve ser UserOnly e não aparecer no catálogo de agentes"
+        );
 
         // Serialização do evento discreto de continuação.
         let evt = VokiaEvent::TurnContinuation {

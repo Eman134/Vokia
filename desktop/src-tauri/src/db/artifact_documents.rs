@@ -268,7 +268,7 @@ impl Db {
     }
 
     pub fn list_artifact_summaries(&self, project_id: i64) -> Result<Vec<ArtifactSummary>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         let mut statement = conn.prepare(&format!(
             "SELECT id, '{KIND_PLAN}' AS kind, title, summary, NULL AS file_path, tags, author, item_id, updated_at \
@@ -332,7 +332,7 @@ impl Db {
     }
 
     pub fn get_artifact(&self, project_id: i64, id: &str) -> Result<ArtifactDetail, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         let detail = if id.starts_with(ARTIFACT_ID_PREFIX) {
             read_plan_artifact(&conn, project_id, id)?.map(ArtifactDetail::Plan)

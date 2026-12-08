@@ -135,7 +135,10 @@ fn banco_sem_a_coluna_ganha_plan_note_ao_reabrir_e_mantem_os_itens() {
         (project_id, card(&db, project_id).id)
     };
     dir.raw()
-        .execute_batch("ALTER TABLE backlog_items DROP COLUMN plan_note")
+        .execute_batch(
+            "ALTER TABLE backlog_items DROP COLUMN plan_note;
+             DELETE FROM schema_version WHERE version >= 20;",
+        )
         .unwrap();
 
     let db = dir.open();

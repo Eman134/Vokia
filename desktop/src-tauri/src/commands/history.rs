@@ -153,7 +153,7 @@ pub(crate) fn history_read_exec(
 }
 
 #[tauri::command]
-pub fn history_search(
+pub async fn history_search(
     app: AppHandle,
     project_id: i64,
     query: String,
@@ -162,23 +162,27 @@ pub fn history_search(
     card_id: Option<String>,
     limit: Option<usize>,
 ) -> Result<HistorySearchResponse, String> {
-    history_search_exec(
-        &app,
-        None,
-        HistorySearchArgs {
-            project_id: Some(project_id),
-            query,
-            agent,
-            channel_id,
-            card_id,
-            limit,
-        },
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        history_search_exec(
+            &app,
+            None,
+            HistorySearchArgs {
+                project_id: Some(project_id),
+                query,
+                agent,
+                channel_id,
+                card_id,
+                limit,
+            },
+        )
+    })
+    .await
+    .map_err(|error| format!("Falha interna na busca de histórico: {error}"))?
 }
 
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub fn history_read(
+pub async fn history_read(
     app: AppHandle,
     project_id: i64,
     message_id: Option<i64>,
@@ -192,23 +196,27 @@ pub fn history_read(
     include_work_steps: Option<bool>,
     work_steps_offset: Option<usize>,
 ) -> Result<HistoryReadResponse, String> {
-    history_read_exec(
-        &app,
-        None,
-        HistoryReadArgs {
-            project_id: Some(project_id),
-            message_id,
-            before_message_id,
-            cursor,
-            limit,
-            offset,
-            agent,
-            channel_id,
-            card_id,
-            include_work_steps: include_work_steps.unwrap_or(false),
-            work_steps_offset,
-        },
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        history_read_exec(
+            &app,
+            None,
+            HistoryReadArgs {
+                project_id: Some(project_id),
+                message_id,
+                before_message_id,
+                cursor,
+                limit,
+                offset,
+                agent,
+                channel_id,
+                card_id,
+                include_work_steps: include_work_steps.unwrap_or(false),
+                work_steps_offset,
+            },
+        )
+    })
+    .await
+    .map_err(|error| format!("Falha interna ao ler histórico: {error}"))?
 }
 
 pub(crate) fn list_turn_work_steps_exec(
@@ -244,7 +252,7 @@ pub(crate) fn list_turn_work_steps_exec(
 }
 
 #[tauri::command]
-pub fn list_turn_work_steps(
+pub async fn list_turn_work_steps(
     app: AppHandle,
     project_id: i64,
     agent: Option<String>,
@@ -252,15 +260,19 @@ pub fn list_turn_work_steps(
     limit: Option<usize>,
     offset: Option<usize>,
 ) -> Result<ListTurnWorkStepsResponse, String> {
-    list_turn_work_steps_exec(
-        &app,
-        None,
-        ListTurnWorkStepsArgs {
-            project_id: Some(project_id),
-            agent,
-            card_id,
-            limit,
-            offset,
-        },
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        list_turn_work_steps_exec(
+            &app,
+            None,
+            ListTurnWorkStepsArgs {
+                project_id: Some(project_id),
+                agent,
+                card_id,
+                limit,
+                offset,
+            },
+        )
+    })
+    .await
+    .map_err(|error| format!("Falha interna ao listar work steps: {error}"))?
 }

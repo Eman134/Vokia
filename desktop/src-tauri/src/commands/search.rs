@@ -240,7 +240,7 @@ pub(crate) fn global_search_exec(
 }
 
 #[tauri::command]
-pub fn global_search(
+pub async fn global_search(
     app: AppHandle,
     query: String,
     project_id: Option<i64>,
@@ -249,15 +249,19 @@ pub fn global_search(
     cursor: Option<String>,
     offset: Option<usize>,
 ) -> Result<GlobalSearchResponse, String> {
-    global_search_exec(
-        &app,
-        GlobalSearchArgs {
-            query,
-            project_id,
-            kinds,
-            limit,
-            cursor,
-            offset,
-        },
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        global_search_exec(
+            &app,
+            GlobalSearchArgs {
+                query,
+                project_id,
+                kinds,
+                limit,
+                cursor,
+                offset,
+            },
+        )
+    })
+    .await
+    .map_err(|error| format!("Falha interna na busca global: {error}"))?
 }

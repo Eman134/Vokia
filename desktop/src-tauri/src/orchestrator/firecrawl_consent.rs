@@ -47,6 +47,7 @@ pub(crate) fn request_consent(
     )
 }
 
+#[allow(dead_code)]
 pub fn is_consent_decision(state: &AppState, id: u64) -> Result<bool, FlowError> {
     let decisions = state
         .decisions

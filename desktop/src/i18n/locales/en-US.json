@@ -30,6 +30,7 @@
     "mapa": "Orchestration flow",
     "backlog": "Tasks",
     "conversas": "Conversations",
+    "liveCanvas": "Live canvas",
     "canvas": "Artifacts",
     "diff": "Diff & review",
     "memoria": "Memory & graph",
@@ -44,7 +45,8 @@
     "unpinProject": "Unpin {name}",
     "collapseMenu": "Collapse menu",
     "expandMenu": "Expand menu",
-    "collapse": "Collapse"
+    "collapse": "Collapse",
+    "terminals": "Terminals"
   },
   "settings": {
     "sectionsAria": "Sections",
@@ -400,6 +402,8 @@
   "team": {
     "pageTitle": "Conversations",
     "emptyFeedTitle": "No messages yet.",
+    "loadOlderMessages": "Load older messages",
+    "loadingOlderMessages": "Loading older messages...",
     "emptyScreenTitle": "No messages with {label} yet.",
     "noProjectTitle": "No project yet.",
     "noProjectText": "Create a project to start talking with the team.",
@@ -1088,7 +1092,8 @@
       "effortTitle": "Effort Fib {level} · {label} ({human} human)",
       "sprintTitle": "Sprint: {name}",
       "selectAria": "Select {title}",
-      "readError": "Error reading this item: {reason}"
+      "readError": "Error reading this item: {reason}",
+      "viewInCanvas": "View in canvas"
     },
     "modal": {
       "triagePlanText": "Plan leaves triage",
@@ -1362,7 +1367,7 @@
       "permissionFull": "Allowed",
       "permissionEdit": "Edit only",
       "permissionRead": "Read only",
-      "permissionFullHint": "Reads, edits, and runs safe-listed commands.",
+      "permissionFullHint": "Reads, edits, and runs read-only git commands and project build/test scripts (npm, cargo).",
       "permissionEditHint": "Reads and edits files, without running commands.",
       "permissionReadHint": "Only reads files in the folder.",
       "deleteMessage": "Removes the project, conversations, backlog, and plans from the app. The folder on disk is not deleted.",
@@ -3981,6 +3986,73 @@
       "reveal": "Show in folder",
       "openExternal": "Open in default app",
       "viewInArtifacts": "View in Artifacts"
+    }
+  },
+  "terminal": {
+    "palette": {
+      "aria": "Launch real terminal",
+      "searchPlaceholder": "Choose a model or shell…",
+      "empty": "No model or shell found.",
+      "shellGroup": "Shell",
+      "systemShell": "System shell",
+      "systemShellCmd": "pwsh / shell",
+      "defaultDir": "Default directory",
+      "footerHint": "Enter opens · Esc closes"
+    },
+    "workspace": {
+      "aria": "Real terminals workspace",
+      "title": "Terminals",
+      "activeCount": "{count} active",
+      "newTerminal": "New",
+      "layoutAuto": "Auto-split",
+      "layoutColumns": "Columns",
+      "dock": "Dock",
+      "fullScreen": "Full screen",
+      "minimize": "Minimize keeping processes alive"
+    },
+    "pane": {
+      "running": "Running",
+      "exited": "Exited",
+      "exitCode": "exited ({code})",
+      "maximize": "Maximize pane",
+      "restore": "Restore split",
+      "close": "Close terminal"
+    }
+  },
+  "liveCanvas": {
+    "title": "Live canvas",
+    "subtitle": "{total} task on canvas · click Expand to open terminals | {total} tasks on canvas · click Expand to open terminals",
+    "subtitleExpanded": "{total} tasks on canvas · {expanded} expanded",
+    "toolbarAria": "Canvas controls",
+    "toolbar": {
+      "connections": "Connections",
+      "collapseAll": "Collapse all",
+      "organize": "Organize"
+    },
+    "emptyTitle": "No tasks in this project",
+    "emptyText": "Create a task in Backlog to follow agents on the Live canvas.",
+    "badge": {
+      "needsYou": "needs you",
+      "working": "working",
+      "done": "done",
+      "idle": "idle"
+    },
+    "taskCard": {
+      "openDetail": "Open task details",
+      "stepsCount": "{done}/{total} steps",
+      "agentsCount": "{count} agent | {count} agents",
+      "expand": "Expand",
+      "collapse": "Collapse"
+    },
+    "terminal": {
+      "awaitingPermission": "Awaiting approval",
+      "allow": "Allow",
+      "deny": "Deny"
+    },
+    "zoom": {
+      "in": "Zoom in",
+      "out": "Zoom out",
+      "fit": "Fit view"
     }
   }
 }

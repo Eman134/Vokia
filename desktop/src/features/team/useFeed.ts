@@ -31,7 +31,14 @@ import { useChannels } from '../channels/useChannels'
 import { GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import { answerPermission, type AgentProfile } from './teamApi'
 import { useAgentControl } from '../panel/useAgentControl'
-import { clearConversation, fetchDbProblem, loadHistory, type ClearConversationScope } from '../projects/projectsApi'
+import {
+  clearConversation,
+  fetchDbProblem,
+  loadHistory,
+  loadHistoryPage,
+  type ClearConversationScope,
+  type LoadHistoryPageOptions,
+} from '../projects/projectsApi'
 import { useProjects } from '../projects/useProjects'
 import { pauseNotice } from '../panel/nowCopy'
 import { useRoster } from './useRoster'
@@ -234,10 +241,12 @@ export const useFeed = defineStore('feed', () => {
       await projects.load()
       await restorePauses()
       const selectedId = projects.selected?.id
+      historyPages.value = {}
       if (selectedId !== undefined) {
         const history = await loadHistory(selectedId)
         if (projects.selected?.id === selectedId) {
           feed.value = history
+          void ensureScreenHistoryLoaded(screen.value)
         }
       } else {
         feed.value = []
@@ -273,6 +282,7 @@ export const useFeed = defineStore('feed', () => {
       scope = { kind: 'triage', itemIds: [...triagingIds] }
     }
     await clearConversation(project.id, scope)
+    historyPages.value = {}
     if (scope.kind === 'all') {
       feed.value = []
       useConsole().forgetProject(project.id)
@@ -519,14 +529,176 @@ export const useFeed = defineStore('feed', () => {
     feed.value.push({ type: 'notice', text, time: Date.now() })
   }
 
+  interface HistoryPageState {
+    nextBeforeId: number | null
+    hasMore: boolean
+    loading: boolean
+    loaded: boolean
+  }
+
+  const HISTORY_PAGE_SIZE = 80
+  const historyPages = ref<Record<string, HistoryPageState>>({})
+
+  function historyScopeFor(
+    target: ConversationScreen,
+  ): ({ key: string } & LoadHistoryPageOptions) | null {
+    if (target.kind === 'all') {
+      return { key: 'all', scopeKind: 'all' }
+    }
+    if (target.kind === 'channel') {
+      if (target.channel === GENERAL_CHANNEL_NAME) {
+        return { key: 'general', scopeKind: 'general' }
+      }
+      return { key: `channel:${target.channel}`, scopeKind: 'channel', channelId: target.channel }
+    }
+    if (target.kind === 'thread') {
+      const id = target.subItemId ?? target.itemId
+      return { key: `thread:${id}`, scopeKind: 'thread', itemId: id }
+    }
+    if (target.kind === 'agent') {
+      return { key: `agent:${target.agent}`, scopeKind: 'agent', agent: target.agent }
+    }
+    if (target.kind === 'copy') {
+      return { key: `agent:${target.copyId}`, scopeKind: 'agent', agent: target.copyId }
+    }
+    return null
+  }
+
+  function entryDedupKey(entry: FeedEntry): string {
+    if (entry.type === 'message' && typeof entry.id === 'number') {
+      return `id:${entry.id}`
+    }
+    if (entry.type === 'message') {
+      return `msg:${entry.time}:${entry.from}:${entry.to}:${entry.itemId ?? ''}:${entry.channelId ?? ''}:${entry.text.slice(0, 64)}`
+    }
+    if (entry.type === 'task-result') {
+      return `tr:${entry.time}:${entry.itemId ?? ''}:${entry.objective}`
+    }
+    return `other:${entry.type}:${'time' in entry ? entry.time : 0}`
+  }
+
+  function mergeHistoryEntries(incoming: FeedEntry[]): void {
+    if (incoming.length === 0) return
+    const existingKeys = new Set<string>()
+    const existingFallbackKeys = new Set<string>()
+    for (const entry of feed.value) {
+      existingKeys.add(entryDedupKey(entry))
+      if (entry.type === 'message') {
+        existingFallbackKeys.add(
+          `msg:${entry.time}:${entry.from}:${entry.to}:${entry.itemId ?? ''}:${entry.channelId ?? ''}:${entry.text.slice(0, 64)}`,
+        )
+      }
+    }
+    const added: FeedEntry[] = []
+    for (const entry of incoming) {
+      const key = entryDedupKey(entry)
+      const fallbackKey =
+        entry.type === 'message'
+          ? `msg:${entry.time}:${entry.from}:${entry.to}:${entry.itemId ?? ''}:${entry.channelId ?? ''}:${entry.text.slice(0, 64)}`
+          : key
+      if (existingKeys.has(key) || existingFallbackKeys.has(fallbackKey)) continue
+      existingKeys.add(key)
+      existingFallbackKeys.add(fallbackKey)
+      added.push(entry)
+    }
+    if (added.length === 0) return
+    const merged = [...added, ...feed.value]
+    merged.sort((a, b) => {
+      const timeA = 'time' in a ? a.time : 0
+      const timeB = 'time' in b ? b.time : 0
+      if (timeA !== timeB) return timeA - timeB
+      const idA = a.type === 'message' && typeof a.id === 'number' ? a.id : Number.MAX_SAFE_INTEGER
+      const idB = b.type === 'message' && typeof b.id === 'number' ? b.id : Number.MAX_SAFE_INTEGER
+      return idA - idB
+    })
+    feed.value = merged
+  }
+
+  async function fetchHistoryPageFor(
+    target: ConversationScreen,
+    beforeId: number | null,
+  ): Promise<void> {
+    const projectId = projects.selected?.id
+    const scope = historyScopeFor(target)
+    if (projectId === undefined || scope === null) return
+    const current = historyPages.value[scope.key]
+    if (current?.loading) return
+    historyPages.value = {
+      ...historyPages.value,
+      [scope.key]: {
+        nextBeforeId: current?.nextBeforeId ?? null,
+        hasMore: current?.hasMore ?? false,
+        loading: true,
+        loaded: current?.loaded ?? false,
+      },
+    }
+    try {
+      const page = await loadHistoryPage(projectId, {
+        scopeKind: scope.scopeKind,
+        channelId: scope.channelId,
+        itemId: scope.itemId,
+        agent: scope.agent,
+        beforeId,
+        limit: HISTORY_PAGE_SIZE,
+      })
+      if (projects.selected?.id !== projectId) return
+      mergeHistoryEntries(page.events as FeedEntry[])
+      historyPages.value = {
+        ...historyPages.value,
+        [scope.key]: {
+          nextBeforeId: page.nextBeforeId,
+          hasMore: page.hasMore,
+          loading: false,
+          loaded: true,
+        },
+      }
+    } catch {
+      if (projects.selected?.id !== projectId) return
+      historyPages.value = {
+        ...historyPages.value,
+        [scope.key]: {
+          nextBeforeId: current?.nextBeforeId ?? null,
+          hasMore: current?.hasMore ?? false,
+          loading: false,
+          loaded: current?.loaded ?? false,
+        },
+      }
+    }
+  }
+
+  async function ensureScreenHistoryLoaded(target: ConversationScreen): Promise<void> {
+    const scope = historyScopeFor(target)
+    if (scope === null) return
+    const state = historyPages.value[scope.key]
+    if (state?.loaded || state?.loading) return
+    await fetchHistoryPageFor(target, null)
+  }
+
+  async function loadOlderHistory(): Promise<void> {
+    const scope = historyScopeFor(screen.value)
+    if (scope === null) return
+    const state = historyPages.value[scope.key]
+    if (!state || !state.hasMore || state.loading || state.nextBeforeId === null) return
+    await fetchHistoryPageFor(screen.value, state.nextBeforeId)
+  }
+
+  const currentHistoryState = computed(() => {
+    const scope = historyScopeFor(screen.value)
+    return scope ? historyPages.value[scope.key] ?? null : null
+  })
+  const currentHistoryHasMore = computed(() => currentHistoryState.value?.hasMore ?? false)
+  const currentHistoryLoading = computed(() => currentHistoryState.value?.loading ?? false)
+
   function showScreen(next: ConversationScreen): void {
     screen.value = next
+    void ensureScreenHistoryLoaded(next)
   }
 
   // Trocar de projeto troca a conversa inteira: o feed em memória é do projeto anterior até recarregar do banco.
   watch(
     () => projects.selected?.id,
     (projectId, previous) => {
+      historyPages.value = {}
       showScreen(GENERAL_SCREEN)
       if (previous !== undefined) {
         feed.value = []
@@ -567,6 +739,9 @@ export const useFeed = defineStore('feed', () => {
     projectsOf,
     restoreHistory,
     restorePauses,
+    loadOlderHistory,
+    currentHistoryHasMore,
+    currentHistoryLoading,
     clearFeed,
     togglePause,
     decidePermission,

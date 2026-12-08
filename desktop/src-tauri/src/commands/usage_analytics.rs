@@ -49,7 +49,7 @@ pub(crate) fn get_usage_analytics_exec(
 
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub fn get_usage_analytics(
+pub async fn get_usage_analytics(
     app: AppHandle,
     days: Option<u32>,
     from: Option<String>,
@@ -59,16 +59,20 @@ pub fn get_usage_analytics(
     agent_id: Option<String>,
     provider_id: Option<String>,
 ) -> Result<UsageAnalyticsResponse, String> {
-    get_usage_analytics_exec(
-        &app,
-        GetUsageAnalyticsArgs {
-            days,
-            from,
-            to,
-            timezone,
-            project_id,
-            agent_id,
-            provider_id,
-        },
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        get_usage_analytics_exec(
+            &app,
+            GetUsageAnalyticsArgs {
+                days,
+                from,
+                to,
+                timezone,
+                project_id,
+                agent_id,
+                provider_id,
+            },
+        )
+    })
+    .await
+    .map_err(|error| format!("Falha interna ao consultar uso: {error}"))?
 }

@@ -327,6 +327,7 @@ pub async fn pick_artifact_file(app: AppHandle) -> Result<Option<String>, String
         return Ok(None);
     };
     let path = chosen.into_path().map_err(|error| error.to_string())?;
+    let _ = app.asset_protocol_scope().allow_file(&path);
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
@@ -429,13 +430,25 @@ pub fn list_artifact_kinds() -> &'static [ArtifactKind] {
 }
 
 #[tauri::command]
-pub fn list_artifacts(app: AppHandle, project_id: i64) -> Result<Vec<ArtifactSummary>, String> {
-    list_artifacts_exec(&app, ListArtifactsArgs { project_id })
+pub async fn list_artifacts(app: AppHandle, project_id: i64) -> Result<Vec<ArtifactSummary>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        list_artifacts_exec(&app, ListArtifactsArgs { project_id })
+    })
+    .await
+    .map_err(|error| format!("Falha interna ao listar artefatos: {error}"))?
 }
 
 #[tauri::command]
-pub fn get_artifact(app: AppHandle, project_id: i64, id: String) -> Result<ArtifactDetail, String> {
-    get_artifact_exec(&app, ArtifactRefArgs { project_id, id })
+pub async fn get_artifact(
+    app: AppHandle,
+    project_id: i64,
+    id: String,
+) -> Result<ArtifactDetail, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        get_artifact_exec(&app, ArtifactRefArgs { project_id, id })
+    })
+    .await
+    .map_err(|error| format!("Falha interna ao ler artefato: {error}"))?
 }
 
 #[tauri::command]

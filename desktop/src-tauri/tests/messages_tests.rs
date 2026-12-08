@@ -378,8 +378,13 @@ fn banco_sem_a_coluna_item_id_migra_e_mantem_as_mensagens() {
         project_id
     };
     let raw = rusqlite::Connection::open(dir.0.join("vokia.db")).unwrap();
-    raw.execute_batch("DROP INDEX IF EXISTS messages_by_item; ALTER TABLE messages DROP COLUMN item_id")
-        .unwrap();
+    raw.execute_batch(
+        "DROP INDEX IF EXISTS messages_by_item;
+         DROP INDEX IF EXISTS messages_by_project_item;
+         ALTER TABLE messages DROP COLUMN item_id;
+         DELETE FROM schema_version WHERE version >= 20;",
+    )
+    .unwrap();
     drop(raw);
 
     let db = dir.open();

@@ -5,6 +5,7 @@ mod adapters;
 mod agent_session;
 mod archive;
 mod checkpoint;
+pub(crate) mod command_consent;
 mod console;
 pub(crate) mod continuation;
 pub(crate) mod advisor;

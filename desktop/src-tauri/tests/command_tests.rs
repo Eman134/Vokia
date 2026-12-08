@@ -539,3 +539,40 @@ fn spawn_silent_executa_no_windows_e_captura_stdout_stderr_e_status() {
         assert!(String::from_utf8_lossy(&err).contains("linha_err"));
     });
 }
+
+#[test]
+fn liberado_allowlist_exclui_leitores_de_caminho_arbitrario() {
+    let cmd = agent_command(
+        Path::new("claude"),
+        &[],
+        &[],
+        "dev",
+        "prompt",
+        Access::Project(ProjectAccess {
+            dir: Path::new("."),
+            attachments: Path::new("."),
+            extra_dirs: &[],
+            level: PermissionLevel::Liberado,
+            builtin_tools: true,
+        }),
+        None,
+    );
+    let args: Vec<String> = cmd
+        .as_std()
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let allowed_idx = args
+        .iter()
+        .position(|a| a == "--allowedTools")
+        .expect("--allowedTools presente");
+    let allowed = &args[allowed_idx + 1];
+    for forbidden in ["Bash(cat *)", "Bash(head *)", "Bash(tail *)", "Bash(ls *)"] {
+        assert!(
+            !allowed.contains(forbidden),
+            "{forbidden} não deve estar na allowlist automática do nível Liberado"
+        );
+    }
+    assert!(allowed.contains("Bash(ls)"));
+    assert!(allowed.contains("Bash(git status)"));
+}

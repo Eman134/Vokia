@@ -455,6 +455,8 @@ fn migracao_converte_plano_e_micro_tarefas_sem_criar_etapas_e_nao_repete_ao_reab
         ],
     )
     .unwrap();
+    raw.execute("DELETE FROM schema_version WHERE version >= 20", [])
+        .unwrap();
     drop(raw);
 
     let db = dir.open();

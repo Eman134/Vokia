@@ -2,7 +2,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
 use super::attachments;
-use crate::db::{DbError, DbState, PermissionRule, Project};
+use crate::db::{DbError, DbState, HistoryPage, HistoryScope, PermissionRule, Project};
 use crate::events::VokiaEvent;
 use crate::orchestrator;
 use crate::permissions::PermissionLevel;
@@ -125,7 +125,12 @@ pub(crate) async fn create_project_exec(
 ) -> Result<Project, ProjectError> {
     let state = app.state::<DbState>();
     let db = state.require()?;
-    projects::create_project(db, args.input).await
+    let project = projects::create_project(db, args.input).await?;
+    let trimmed = project.path.trim();
+    if !trimmed.is_empty() {
+        let _ = app.asset_protocol_scope().allow_directory(trimmed, true);
+    }
+    Ok(project)
 }
 
 pub(crate) fn update_project_exec(
@@ -360,7 +365,91 @@ pub fn delete_permission_rule(
     )
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LoadHistoryPageArgs {
+    pub project_id: i64,
+    #[serde(default)]
+    pub scope_kind: Option<String>,
+    #[serde(default)]
+    pub channel_id: Option<i64>,
+    #[serde(default)]
+    pub item_id: Option<String>,
+    #[serde(default)]
+    pub agent: Option<String>,
+    #[serde(default)]
+    pub before_id: Option<i64>,
+    #[serde(default)]
+    pub limit: Option<usize>,
+}
+
+pub(crate) fn load_history_page_exec(
+    app: &AppHandle,
+    args: LoadHistoryPageArgs,
+) -> Result<HistoryPage, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    let scope = match args.scope_kind.as_deref() {
+        Some("general") => HistoryScope::General,
+        Some("channel") => {
+            let cid = args
+                .channel_id
+                .ok_or_else(|| "channelId obrigatório para scopeKind 'channel'.".to_string())?;
+            HistoryScope::Channel(cid)
+        }
+        Some("thread") => {
+            let item = args
+                .item_id
+                .filter(|s| !s.trim().is_empty())
+                .ok_or_else(|| "itemId obrigatório para scopeKind 'thread'.".to_string())?;
+            HistoryScope::Thread(item)
+        }
+        Some("agent") => {
+            let agent = args
+                .agent
+                .filter(|s| !s.trim().is_empty())
+                .ok_or_else(|| "agent obrigatório para scopeKind 'agent'.".to_string())?;
+            HistoryScope::Agent(agent)
+        }
+        _ => HistoryScope::All,
+    };
+    db.load_history_page(args.project_id, &scope, args.before_id, args.limit.unwrap_or(80))
+        .map_err(|error| error.to_string())
+}
+
 #[tauri::command]
-pub fn load_history(app: AppHandle, project_id: i64) -> Result<Vec<VokiaEvent>, String> {
-    load_history_exec(&app, ProjectIdArgs { project_id })
+pub async fn load_history(app: AppHandle, project_id: i64) -> Result<Vec<VokiaEvent>, String> {
+    tauri::async_runtime::spawn_blocking(move || load_history_exec(&app, ProjectIdArgs { project_id }))
+        .await
+        .map_err(|error| format!("Falha interna ao carregar histórico: {error}"))?
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn load_history_page(
+    app: AppHandle,
+    project_id: i64,
+    scope_kind: Option<String>,
+    channel_id: Option<i64>,
+    item_id: Option<String>,
+    agent: Option<String>,
+    before_id: Option<i64>,
+    limit: Option<usize>,
+) -> Result<HistoryPage, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        load_history_page_exec(
+            &app,
+            LoadHistoryPageArgs {
+                project_id,
+                scope_kind,
+                channel_id,
+                item_id,
+                agent,
+                before_id,
+                limit,
+            },
+        )
+    })
+    .await
+    .map_err(|error| format!("Falha interna ao paginar histórico: {error}"))?
 }

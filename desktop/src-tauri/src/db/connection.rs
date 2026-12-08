@@ -1,16 +1,19 @@
 use std::fs;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 
 use super::error::{classify, DbError, DbProblem};
-use super::migrations::migrate;
+use super::migrations::{migrate, recover_interrupted_runs};
 
 pub const DB_FILE: &str = "vokia.db";
+const BUSY_TIMEOUT: Duration = Duration::from_millis(5000);
 
 pub struct Db {
-    conn: Mutex<Connection>,
+    writer: Mutex<Connection>,
+    reader: Mutex<Connection>,
 }
 
 impl Db {
@@ -25,16 +28,47 @@ impl Db {
         {
             return Err(DbError::ReadOnly(path));
         }
+        conn.busy_timeout(BUSY_TIMEOUT)
+            .map_err(|error| classify(&path, error))?;
+        let _: String = conn
+            .query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0))
+            .map_err(|error| classify(&path, error))?;
+        conn.pragma_update(None, "synchronous", "NORMAL")
+            .map_err(|error| classify(&path, error))?;
+        conn.pragma_update(None, "temp_store", "MEMORY")
+            .map_err(|error| classify(&path, error))?;
         conn.pragma_update(None, "foreign_keys", true)
             .map_err(|error| classify(&path, error))?;
         migrate(&mut conn).map_err(|error| classify(&path, error))?;
+        recover_interrupted_runs(&conn).map_err(|error| classify(&path, error))?;
+
+        let reader = Connection::open_with_flags(
+            &path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+        .map_err(|error| classify(&path, error))?;
+        reader
+            .busy_timeout(BUSY_TIMEOUT)
+            .map_err(|error| classify(&path, error))?;
+        reader
+            .pragma_update(None, "temp_store", "MEMORY")
+            .map_err(|error| classify(&path, error))?;
+        reader
+            .pragma_update(None, "query_only", true)
+            .map_err(|error| classify(&path, error))?;
+
         Ok(Db {
-            conn: Mutex::new(conn),
+            writer: Mutex::new(conn),
+            reader: Mutex::new(reader),
         })
     }
 
     pub(crate) fn conn(&self) -> Result<MutexGuard<'_, Connection>, DbError> {
-        self.conn.lock().map_err(|_| DbError::Poisoned)
+        self.writer.lock().map_err(|_| DbError::Poisoned)
+    }
+
+    pub(crate) fn read_conn(&self) -> Result<MutexGuard<'_, Connection>, DbError> {
+        self.reader.lock().map_err(|_| DbError::Poisoned)
     }
 }
 
@@ -61,3 +95,7 @@ impl DbState {
             .map_err(|problem| DbError::Unavailable(problem.reason.clone()))
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/db_reliability_tests.rs"]
+mod reliability_tests;

@@ -48,6 +48,7 @@ pub(crate) fn run() {
             commands::projects::pin_project,
             commands::projects::clear_conversation,
             commands::projects::load_history,
+            commands::projects::load_history_page,
             commands::projects::set_permission_level,
             commands::projects::list_permission_rules,
             commands::projects::delete_permission_rule,
@@ -227,7 +228,13 @@ pub(crate) fn run() {
             commands::learning::get_context_graph,
             commands::learning::memory_graph_query,
             commands::learning::memory_graph_save,
-            commands::learning::scan_project_graph
+            commands::learning::scan_project_graph,
+            // pty
+            commands::pty::pty_spawn,
+            commands::pty::pty_list,
+            commands::pty::pty_write,
+            commands::pty::pty_resize,
+            commands::pty::pty_kill
         ])
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -243,7 +250,9 @@ pub(crate) fn run() {
         .expect("falha ao iniciar o app Vokia")
         .run(|app, event| {
             if matches!(event, RunEvent::Exit) {
-                app.state::<AppState>().sessions.close_all();
+                let state = app.state::<AppState>();
+                state.sessions.close_all();
+                state.pty.kill_all();
             }
         });
 }

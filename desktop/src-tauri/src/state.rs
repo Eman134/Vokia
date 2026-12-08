@@ -13,6 +13,7 @@ use crate::orchestrator::fallback::{CooldownTracker, TemporaryOverride};
 use crate::orchestrator::turn_plan::TurnPlanStore;
 use crate::orchestrator::{RequestOutcome, SessionPool};
 use crate::permissions::PermissionBroker;
+use crate::pty::PtyManager;
 use crate::session_key::SessionKey;
 use crate::task::{Cache, TaskRecord};
 use crate::usage::UsageEngine;
@@ -25,6 +26,7 @@ pub struct AppState {
     pub archive: Mutex<Vec<TaskRecord>>,
     pub permissions: PermissionBroker,
     pub decisions: Mutex<HashMap<u64, PendingDecision>>,
+    pub pending_command_confirmations: Mutex<HashMap<u64, PendingCommandConfirmation>>,
     pub console: ConsoleLog,
     pub cooldowns: Mutex<CooldownTracker>,
     pub temporary_overrides: Mutex<HashMap<Agent, TemporaryOverride>>,
@@ -35,6 +37,7 @@ pub struct AppState {
     pub continuations: ContinuationRegistry,
     pub memory_review_active: AtomicBool,
     pub task_cards: crate::orchestrator::task_card::TaskCardQueue,
+    pub pty: PtyManager,
 }
 
 impl AppState {
@@ -47,6 +50,7 @@ impl AppState {
             archive: Mutex::new(Vec::new()),
             permissions: PermissionBroker::default(),
             decisions: Mutex::new(HashMap::new()),
+            pending_command_confirmations: Mutex::new(HashMap::new()),
             console: ConsoleLog::default(),
             cooldowns: Mutex::new(CooldownTracker::default()),
             temporary_overrides: Mutex::new(HashMap::new()),
@@ -57,6 +61,7 @@ impl AppState {
             continuations: ContinuationRegistry::default(),
             task_cards: Default::default(),
             memory_review_active: AtomicBool::new(false),
+            pty: PtyManager::default(),
         }
     }
 
@@ -80,6 +85,12 @@ pub struct PendingDecision {
     // Opções da decisão: quando o Ember pergunta o projeto, a escolha troca o projeto do pedido.
     pub options: Vec<String>,
     pub channel_id: Option<i64>,
+}
+
+pub struct PendingCommandConfirmation {
+    pub command: String,
+    pub arguments: serde_json::Value,
+    pub project_id: i64,
 }
 
 impl PendingDecision {

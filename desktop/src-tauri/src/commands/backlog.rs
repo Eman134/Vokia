@@ -449,8 +449,10 @@ pub(crate) async fn stop_task_run_exec(
 }
 
 #[tauri::command]
-pub fn list_backlog(app: AppHandle, project_id: i64) -> Result<BacklogSnapshot, String> {
-    list_backlog_exec(&app, ProjectIdArgs { project_id })
+pub async fn list_backlog(app: AppHandle, project_id: i64) -> Result<BacklogSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || list_backlog_exec(&app, ProjectIdArgs { project_id }))
+        .await
+        .map_err(|error| format!("Falha interna ao listar backlog: {error}"))?
 }
 
 #[tauri::command]

@@ -417,7 +417,7 @@ struct PlanCard<'a> {
 
 impl Db {
     pub fn list_backlog(&self, project_id: i64) -> Result<BacklogSnapshot, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         let items = read_items(&conn, project_id)?;
         let plans = read_plans(&conn, project_id)?;

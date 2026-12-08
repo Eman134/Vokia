@@ -30,6 +30,7 @@
     "mapa": "Fluxo de orquestração",
     "backlog": "Tasks",
     "conversas": "Conversas",
+    "liveCanvas": "Canvas ao vivo",
     "canvas": "Artefatos",
     "diff": "Diff e revisão",
     "memoria": "Memória e grafo",
@@ -44,7 +45,8 @@
     "unpinProject": "Desafixar {name}",
     "collapseMenu": "Recolher menu",
     "expandMenu": "Expandir menu",
-    "collapse": "Recolher"
+    "collapse": "Recolher",
+    "terminals": "Terminais"
   },
   "settings": {
     "sectionsAria": "Seções",
@@ -400,6 +402,8 @@
   "team": {
     "pageTitle": "Conversas",
     "emptyFeedTitle": "Nenhuma mensagem ainda.",
+    "loadOlderMessages": "Carregar mensagens anteriores",
+    "loadingOlderMessages": "Carregando anteriores...",
     "emptyScreenTitle": "Nenhuma mensagem com {label} ainda.",
     "noProjectTitle": "Nenhum projeto ainda.",
     "noProjectText": "Crie um projeto para começar a conversar com o time.",
@@ -1088,7 +1092,8 @@
       "effortTitle": "Esforço Fib {level} · {label} ({human} humano)",
       "sprintTitle": "Sprint: {name}",
       "selectAria": "Selecionar {title}",
-      "readError": "Erro ao ler este item: {reason}"
+      "readError": "Erro ao ler este item: {reason}",
+      "viewInCanvas": "Ver no canvas"
     },
     "modal": {
       "triagePlanText": "Plano sai da triagem",
@@ -1362,7 +1367,7 @@
       "permissionFull": "Liberado",
       "permissionEdit": "Edição",
       "permissionRead": "Leitura",
-      "permissionFullHint": "Lê, edita e roda os comandos da lista segura.",
+      "permissionFullHint": "Lê, edita e roda comandos de leitura do git e scripts de build/teste do projeto (npm, cargo).",
       "permissionEditHint": "Lê e edita arquivos, sem rodar comandos.",
       "permissionReadHint": "Só lê os arquivos da pasta.",
       "deleteMessage": "Remove o projeto, conversas, backlog e planos do app. A pasta no disco não é apagada.",
@@ -3981,6 +3986,73 @@
       "reveal": "Mostrar na pasta",
       "openExternal": "Abrir no app padrão",
       "viewInArtifacts": "Ver em Artefatos"
+    }
+  },
+  "terminal": {
+    "palette": {
+      "aria": "Invocar terminal real",
+      "searchPlaceholder": "Escolher modelo ou shell…",
+      "empty": "Nenhum modelo ou shell encontrado.",
+      "shellGroup": "Shell",
+      "systemShell": "Shell do sistema",
+      "systemShellCmd": "pwsh / shell",
+      "defaultDir": "Diretório padrão",
+      "footerHint": "Enter abre · Esc fecha"
+    },
+    "workspace": {
+      "aria": "Workspace de terminais reais",
+      "title": "Terminais",
+      "activeCount": "{count} ativos",
+      "newTerminal": "Novo",
+      "layoutAuto": "Auto-split",
+      "layoutColumns": "Colunas",
+      "dock": "Dock",
+      "fullScreen": "Tela cheia",
+      "minimize": "Minimizar mantendo processos vivos"
+    },
+    "pane": {
+      "running": "Em execução",
+      "exited": "Encerrado",
+      "exitCode": "saiu ({code})",
+      "maximize": "Maximizar painel",
+      "restore": "Restaurar divisão",
+      "close": "Encerrar terminal"
+    }
+  },
+  "liveCanvas": {
+    "title": "Canvas ao vivo",
+    "subtitle": "{total} task no canvas · clique em Expandir para abrir os terminais | {total} tasks no canvas · clique em Expandir para abrir os terminais",
+    "subtitleExpanded": "{total} tasks no canvas · {expanded} expandida(s)",
+    "toolbarAria": "Controles do canvas",
+    "toolbar": {
+      "connections": "Conexões",
+      "collapseAll": "Recolher todas",
+      "organize": "Organizar"
+    },
+    "emptyTitle": "Nenhuma task neste projeto",
+    "emptyText": "Crie uma task no Backlog para acompanhar os agentes no Canvas ao vivo.",
+    "badge": {
+      "needsYou": "precisa de você",
+      "working": "trabalhando",
+      "done": "concluída",
+      "idle": "livre"
+    },
+    "taskCard": {
+      "openDetail": "Abrir detalhes da task",
+      "stepsCount": "{done}/{total} etapas",
+      "agentsCount": "{count} agente | {count} agentes",
+      "expand": "Expandir",
+      "collapse": "Recolher"
+    },
+    "terminal": {
+      "awaitingPermission": "Aguardando aprovação",
+      "allow": "Permitir",
+      "deny": "Negar"
+    },
+    "zoom": {
+      "in": "Aumentar zoom",
+      "out": "Diminuir zoom",
+      "fit": "Enquadrar"
     }
   }
 }

@@ -3,7 +3,7 @@ use std::cmp::Ordering;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
-use super::dispatcher::{catalog, CommandMeta, Exposure};
+use super::dispatcher::{catalog, CommandMeta};
 
 pub const COMMAND_SEARCH_DEFAULT_LIMIT: usize = 5;
 pub const COMMAND_SEARCH_MAX_LIMIT: usize = 10;
@@ -383,7 +383,7 @@ pub fn search_commands(commands: &[CommandMeta], args: &CommandSearchArgs) -> Co
 
     let mut scored: Vec<ScoredCommand> = Vec::new();
     for (index, command) in commands.iter().enumerate() {
-        if command.exposure != Exposure::AppAndCli {
+        if !command.policy.is_agent_callable() {
             continue;
         }
         if let Some(domain) = domain_filter {

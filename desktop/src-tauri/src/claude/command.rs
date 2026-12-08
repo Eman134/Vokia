@@ -31,12 +31,10 @@ const NO_SETTING_SOURCES: &str = "";
 // Ferramentas de arquivo com padrão de caminho ficam na pasta do projeto (cwd); a regra sem padrão libera qualquer caminho, inclusive Glob e Grep.
 const FILE_TOOLS: [&str; 4] = ["Edit(./**)", "Write(./**)", "Glob(./**)", "Grep(./**)"];
 // Regra por prefixo não enxerga opções que gravam (`git diff --output`, `git branch novo`): esses comandos entram só na forma exata.
-const BASH_ALLOWLIST: [&str; 26] = [
+// Comandos de leitura irrestrita de caminho (`cat *`, `head *`, `tail *`, `ls *`) ficam fora: a ferramenta Read/Glob/Grep já cobre o projeto.
+// Scripts de build/test (`npm`, `cargo`) executam código do próprio repositório; isso é explicitado na UI do nível Liberado.
+const BASH_ALLOWLIST: [&str; 22] = [
     "Bash(ls)",
-    "Bash(ls *)",
-    "Bash(cat *)",
-    "Bash(head *)",
-    "Bash(tail *)",
     "Bash(pwd)",
     "Bash(git status)",
     "Bash(git status *)",

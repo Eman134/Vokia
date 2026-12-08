@@ -165,7 +165,8 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
              DROP TABLE IF EXISTS search_cards_fts;
              DROP TABLE IF EXISTS search_messages_fts;
              DROP TABLE IF EXISTS search_plans_fts;
-             DROP TABLE IF EXISTS search_artifacts_fts;",
+             DROP TABLE IF EXISTS search_artifacts_fts;
+             DELETE FROM schema_version WHERE version >= 20;",
         )
         .expect("limpar fts");
     }

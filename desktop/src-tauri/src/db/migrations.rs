@@ -75,7 +75,6 @@ const RUNS_SCHEMA: &str = "
         ended_at INTEGER
     );
     CREATE INDEX IF NOT EXISTS orch_runs_by_project ON orch_runs(project_id, state);
-    UPDATE orch_runs SET state = 'interrompido' WHERE state = 'em_andamento';
 ";
 
 // schema.sql só roda em banco novo: estas tabelas entram a cada abertura, sem tocar nas existentes.
@@ -1232,9 +1231,26 @@ fn backfill_done_closed_at(tx: &Transaction) -> rusqlite::Result<()> {
     Ok(())
 }
 
+// Recovery de startup: execuções que estavam em andamento quando o app fechou passam a 'interrompido'.
+// Roda a cada abertura do banco, independente de `schema_version`.
+pub(super) fn recover_interrupted_runs(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE orch_runs SET state = 'interrompido' WHERE state = 'em_andamento'",
+        [],
+    )?;
+    Ok(())
+}
+
+type MigrationFn = fn(&Transaction) -> rusqlite::Result<()>;
+
+const MIGRATIONS: &[(i64, MigrationFn)] = &[
+    (20, migrate_v20_consolidate_post_baseline),
+    (21, migrate_v21_message_pagination_indexes),
+];
+
 pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     conn.execute_batch("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)")?;
-    let current: i64 = conn.query_row(
+    let mut current: i64 = conn.query_row(
         "SELECT COALESCE(MAX(version), 0) FROM schema_version",
         [],
         |row| row.get(0),
@@ -1247,12 +1263,25 @@ pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
             [BASELINE_VERSION],
         )?;
         tx.commit()?;
+        current = BASELINE_VERSION;
     } else if current < BASELINE_VERSION {
         return Err(rusqlite::Error::InvalidParameterName(format!(
             "banco na versão {current}; a versão mínima suportada é {BASELINE_VERSION}"
         )));
     }
-    let tx = conn.transaction()?;
+    for &(version, step) in MIGRATIONS {
+        if current < version {
+            let tx = conn.transaction()?;
+            step(&tx)?;
+            tx.execute("INSERT INTO schema_version(version) VALUES (?1)", [version])?;
+            tx.commit()?;
+            current = version;
+        }
+    }
+    Ok(())
+}
+
+fn migrate_v20_consolidate_post_baseline(tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute_batch(RUNS_SCHEMA)?;
     tx.execute_batch(PERMISSION_SCHEMA)?;
     tx.execute_batch(ARTIFACTS_SCHEMA)?;
@@ -1265,52 +1294,60 @@ pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     tx.execute_batch(SPRINTS_SCHEMA)?;
     tx.execute_batch(TASK_EXECUTIONS_SCHEMA)?;
     tx.execute_batch(DECISIONS_SCHEMA)?;
-    ensure_column(&tx, "backlog_items", "review_gate", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_column(&tx, "backlog_items", "sprint_id", "TEXT")?;
+    ensure_column(tx, "backlog_items", "review_gate", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(tx, "backlog_items", "sprint_id", "TEXT")?;
     tx.execute_batch(
         "CREATE INDEX IF NOT EXISTS backlog_items_by_sprint ON backlog_items(project_id, sprint_id)",
     )?;
-    ensure_column(&tx, "project_memories", "valid_from", "INTEGER")?;
-    ensure_column(&tx, "project_memories", "valid_until", "INTEGER")?;
-    ensure_column(&tx, "project_memories", "superseded_by", "TEXT")?;
-    ensure_column(&tx, "project_memories", "wing", "TEXT")?;
-    ensure_column(&tx, "project_memories", "room", "TEXT")?;
-    ensure_column(&tx, "memory_edges", "valid_until", "INTEGER")?;
-    ensure_column(&tx, "backlog_items", "archived_at", "TEXT")?;
-    ensure_column(&tx, "orch_handoffs", "event", "TEXT")?;
-    ensure_column(&tx, "backlog_items", "branch", "TEXT")?;
-    ensure_column(&tx, "backlog_items", "worktree_path", "TEXT")?;
-    ensure_column(&tx, "backlog_items", "plan_note", "TEXT")?;
-    ensure_column(&tx, "backlog_items", "public_id", "TEXT")?;
-    ensure_column(&tx, "backlog_items", "effort", "INTEGER")?;
-    ensure_column(&tx, "backlog_items", "user_request", "TEXT")?;
-    ensure_column(&tx, "queued_requests", "user_authored", "INTEGER NOT NULL DEFAULT 0")?;
-    let had_message_item_id: i64 = tx.query_row(HAS_COLUMN, ["messages", "item_id"], |row| row.get(0))?;
-    ensure_column(&tx, "messages", "item_id", "TEXT")?;
+    ensure_column(tx, "project_memories", "valid_from", "INTEGER")?;
+    ensure_column(tx, "project_memories", "valid_until", "INTEGER")?;
+    ensure_column(tx, "project_memories", "superseded_by", "TEXT")?;
+    ensure_column(tx, "project_memories", "wing", "TEXT")?;
+    ensure_column(tx, "project_memories", "room", "TEXT")?;
+    ensure_column(tx, "memory_edges", "valid_until", "INTEGER")?;
+    ensure_column(tx, "backlog_items", "archived_at", "TEXT")?;
+    ensure_column(tx, "orch_handoffs", "event", "TEXT")?;
+    ensure_column(tx, "backlog_items", "branch", "TEXT")?;
+    ensure_column(tx, "backlog_items", "worktree_path", "TEXT")?;
+    ensure_column(tx, "backlog_items", "plan_note", "TEXT")?;
+    ensure_column(tx, "backlog_items", "public_id", "TEXT")?;
+    ensure_column(tx, "backlog_items", "effort", "INTEGER")?;
+    ensure_column(tx, "backlog_items", "user_request", "TEXT")?;
+    ensure_column(tx, "queued_requests", "user_authored", "INTEGER NOT NULL DEFAULT 0")?;
+    let had_message_item_id: i64 =
+        tx.query_row(HAS_COLUMN, ["messages", "item_id"], |row| row.get(0))?;
+    ensure_column(tx, "messages", "item_id", "TEXT")?;
     tx.execute_batch("CREATE INDEX IF NOT EXISTS messages_by_item ON messages(project_id, item_id)")?;
     if had_message_item_id == 0 {
-        backfill_agent_message_channels(&tx)?;
+        backfill_agent_message_channels(tx)?;
     }
-    ensure_column(&tx, "projects", "setup_command", "TEXT")?;
-    ensure_column(&tx, "projects", "teardown_command", "TEXT")?;
-    ensure_column(&tx, "orch_teams", "leader_agent", "TEXT")?;
-    ensure_column(&tx, "messages", "usage", "TEXT")?;
-    ensure_column(&tx, "messages", "task_result", "TEXT")?;
-    ensure_column(&tx, "permission_rules", "last_used_at", "INTEGER")?;
-    ensure_column(&tx, "backlog_items", "closed_at", "INTEGER")?;
-    make_orchestration_global(&tx)?;
-    migrate_flow(&tx)?;
-    backfill_done_closed_at(&tx)?;
+    ensure_column(tx, "projects", "setup_command", "TEXT")?;
+    ensure_column(tx, "projects", "teardown_command", "TEXT")?;
+    ensure_column(tx, "orch_teams", "leader_agent", "TEXT")?;
+    ensure_column(tx, "messages", "usage", "TEXT")?;
+    ensure_column(tx, "messages", "task_result", "TEXT")?;
+    ensure_column(tx, "permission_rules", "last_used_at", "INTEGER")?;
+    ensure_column(tx, "backlog_items", "closed_at", "INTEGER")?;
+    make_orchestration_global(tx)?;
+    migrate_flow(tx)?;
+    backfill_done_closed_at(tx)?;
     tx.execute_batch("DROP TABLE IF EXISTS orch_rules")?;
     tx.execute_batch(&legacy_agent_sql())?;
-    migrate_plan_artifacts(&tx)?;
-    migrate_micro_tasks(&tx)?;
-    migrate_artifact_documents(&tx)?;
-    ensure_column(&tx, "artifact_documents", "item_id", "TEXT")?;
-    ensure_column(&tx, "artifact_documents", "execution_id", "INTEGER")?;
+    migrate_plan_artifacts(tx)?;
+    migrate_micro_tasks(tx)?;
+    migrate_artifact_documents(tx)?;
+    ensure_column(tx, "artifact_documents", "item_id", "TEXT")?;
+    ensure_column(tx, "artifact_documents", "execution_id", "INTEGER")?;
     tx.execute_batch(
         "CREATE INDEX IF NOT EXISTS artifact_documents_by_item ON artifact_documents(project_id, item_id)",
     )?;
-    migrate_search_fts(&tx)?;
-    tx.commit()
+    migrate_search_fts(tx)?;
+    Ok(())
+}
+
+fn migrate_v21_message_pagination_indexes(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE INDEX IF NOT EXISTS messages_by_project_channel ON messages (project_id, channel_id, id);
+         CREATE INDEX IF NOT EXISTS messages_by_project_item ON messages (project_id, item_id, id);",
+    )
 }

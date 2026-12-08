@@ -24,7 +24,7 @@
       "csp": "default-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob: asset: https://asset.localhost http://asset.localhost; media-src 'self' data: blob: asset: https://asset.localhost http://asset.localhost; frame-src 'self' asset: https://asset.localhost http://asset.localhost",
       "assetProtocol": {
         "enable": true,
-        "scope": ["**"]
+        "scope": ["$APPDATA/attachments/**"]
       }
     }
   },

@@ -114,6 +114,7 @@ export interface TurnUsage {
 }
 
 export interface VokiaMessage {
+  id?: number
   type: 'message'
   from: Speaker
   to: Speaker

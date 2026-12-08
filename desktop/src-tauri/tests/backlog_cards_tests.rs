@@ -953,6 +953,9 @@ fn migracao_faz_backfill_de_closed_at_para_cards_no_done() {
         let conn = rusqlite::Connection::open(dir.0.join("vokia.db")).unwrap();
         conn.execute("UPDATE backlog_items SET closed_at = NULL WHERE id = ?1", [&created.id])
             .unwrap();
+        // Simula banco ainda na baseline v19 antes da migração v20 de backfill.
+        conn.execute("DELETE FROM schema_version WHERE version >= 20", [])
+            .unwrap();
     }
 
     let db = dir.open();

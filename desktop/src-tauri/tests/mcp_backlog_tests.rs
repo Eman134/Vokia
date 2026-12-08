@@ -858,16 +858,13 @@ fn app_commands_list_com_dominio_roles_retorna_apenas_os_quatro_comandos_com_sch
 
     assert!(!outcome.is_error, "{}", outcome.text);
     let list: Vec<Value> = serde_json::from_str(&outcome.text).expect("JSON array");
-    assert_eq!(list.len(), 4);
+    assert_eq!(list.len(), 3);
 
     let names: Vec<&str> = list
         .iter()
         .map(|cmd| cmd["name"].as_str().expect("name"))
         .collect();
-    assert_eq!(
-        names,
-        ["role_list", "role_create", "role_update", "role_delete"]
-    );
+    assert_eq!(names, ["role_list", "role_create", "role_update"]);
 
     for cmd in &list {
         assert_eq!(cmd["domain"], "roles");
@@ -951,7 +948,7 @@ fn meta_tools_e_commands_list_e_commands_call_sem_regressao_nas_tools_existentes
     });
     let reply_list = run(send(world.port, &Request::post(world.port, &axiom.token, body_list)));
     let commands = reply_list.json()["result"]["commands"].as_array().cloned().expect("commands");
-    assert_eq!(commands.len(), 4);
+    assert_eq!(commands.len(), 3);
 
     // 3. commands/call direto continua funcionando
     let body_call = json!({
@@ -994,7 +991,7 @@ fn app_commands_list_e_commands_list_retornam_when_to_use_e_schema_com_filtro_do
         assert!(cmd["inputSchema"].is_object(), "schema ausente no comando {}", cmd["name"]);
     }
 
-    // 2. app_commands_list com filtro domain: roles devolve apenas os 4 comandos de roles
+    // 2. app_commands_list com filtro domain: roles devolve apenas os 3 comandos expostos a agentes (role_delete é UserOnly)
     let outcome_roles = world.call(
         &axiom,
         "app_commands_list",
@@ -1003,7 +1000,7 @@ fn app_commands_list_e_commands_list_retornam_when_to_use_e_schema_com_filtro_do
     assert!(!outcome_roles.is_error);
     let json_roles: Value = serde_json::from_str(&outcome_roles.text).expect("json app_commands_list roles");
     let roles_cmds = json_roles.as_array().expect("array roles");
-    assert_eq!(roles_cmds.len(), 4);
+    assert_eq!(roles_cmds.len(), 3);
     for cmd in roles_cmds {
         assert_eq!(cmd["domain"], "roles");
         let when = cmd["when_to_use"].as_str().unwrap_or_default();
