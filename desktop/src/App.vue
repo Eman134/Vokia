@@ -2,10 +2,12 @@
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useConnection } from './features/team/useConnection'
 import AppRail from './shell/AppRail.vue'
-import { PAGE_LABELS, RAIL_COLLAPSED_WIDTH, RAIL_EXPANDED_WIDTH } from './shell/railNav'
+import ProjectContextBar from './shell/ProjectContextBar.vue'
+import { isProjectPage, PAGE_LABELS, RAIL_COLLAPSED_WIDTH, RAIL_EXPANDED_WIDTH } from './shell/railNav'
 import { useNavigation } from './shell/useNavigation'
 import { useRail } from './shell/useRail'
 import { PAGE_VIEWS } from './shell/pages'
+import { useProjects } from './features/projects/useProjects'
 import ActionBar from './features/team/ActionBar.vue'
 import ProviderProblemsCard from './features/providers/ProviderProblemsCard.vue'
 import { useProviderProblems } from './features/providers/useProviderProblems'
@@ -37,6 +39,7 @@ const { t } = useI18n()
 const connection = useConnection()
 const providerProblems = useProviderProblems()
 const navigation = useNavigation()
+const projects = useProjects()
 const rail = useRail()
 const backlog = useBacklog()
 const globalSearch = useGlobalSearch()
@@ -49,6 +52,7 @@ const guidedTour = useGuidedTour()
 const interruptedRuns = useInterruptedRuns()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
 const showRail = computed(() => navigation.page !== 'onboarding')
+const showProjectContext = computed(() => isProjectPage(navigation.page) && projects.selected !== null)
 const railWidth = computed(() => {
   if (!showRail.value) return 0
   return rail.expanded ? RAIL_EXPANDED_WIDTH : RAIL_COLLAPSED_WIDTH
@@ -97,15 +101,20 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   </main>
   <div v-else-if="connection.ready" class="flex h-screen bg-bg text-ink" :style="{ '--rail-w': `${railWidth}px` }">
     <AppRail v-if="showRail" />
-    <template v-if="pageViews">
-      <component :is="view" v-for="(view, index) in pageViews" :key="index" />
-    </template>
-    <UiEmpty
-      v-else
-      class="flex-1 justify-center"
-      :title="PAGE_LABELS[navigation.page]"
-      :text="t('app.unbuiltPage')"
-    />
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+      <ProjectContextBar v-if="showProjectContext" />
+      <div class="flex min-h-0 min-w-0 flex-1">
+        <template v-if="pageViews">
+          <component :is="view" v-for="(view, index) in pageViews" :key="index" />
+        </template>
+        <UiEmpty
+          v-else
+          class="flex-1 justify-center"
+          :title="PAGE_LABELS[navigation.page]"
+          :text="t('app.unbuiltPage')"
+        />
+      </div>
+    </div>
     <ActionBar @compose="backlog.startRequest()" />
   </div>
   <SplashScreen v-else />

@@ -1,6 +1,7 @@
 {
   "app": {
-    "unbuiltPage": "This page does not have a screen in the app yet."
+    "unbuiltPage": "This page does not have a screen in the app yet.",
+    "projectContextAria": "Active project: {project} — {page}"
   },
   "common": {
     "edit": "Edit",
@@ -411,6 +412,7 @@
     "pageTitle": "Conversations",
     "emptyFeedTitle": "No messages yet.",
     "loadOlderMessages": "Load older messages",
+    "jumpToLatest": "Jump to latest",
     "loadingOlderMessages": "Loading older messages...",
     "emptyScreenTitle": "No messages with {label} yet.",
     "noProjectTitle": "No project yet.",
@@ -4133,8 +4135,15 @@
       "collapseAll": "Collapse all",
       "organize": "Organize"
     },
-    "emptyTitle": "No tasks in this project",
-    "emptyText": "Create a task in Backlog to follow agents on the Live canvas.",
+    "emptyTitle": "No active tasks in this project",
+    "emptyText": "Move a task to Ready, In progress, or In review to follow it on the Live canvas.",
+    "search": {
+      "placeholder": "Search task by title, ID, or agent...",
+      "aria": "Search task on live canvas",
+      "clear": "Clear search",
+      "emptyTitle": "No tasks found",
+      "emptyText": "No active tasks match «{query}»."
+    },
     "badge": {
       "needsYou": "needs you",
       "working": "working",
@@ -4143,6 +4152,7 @@
     },
     "taskCard": {
       "openDetail": "Open task details",
+      "openTask": "Open",
       "stepsCount": "{done}/{total} steps",
       "agentsCount": "{count} agent | {count} agents",
       "expand": "Expand",

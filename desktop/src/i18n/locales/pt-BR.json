@@ -1,6 +1,7 @@
 {
   "app": {
-    "unbuiltPage": "Página ainda sem tela no app."
+    "unbuiltPage": "Página ainda sem tela no app.",
+    "projectContextAria": "Projeto ativo: {project} — {page}"
   },
   "common": {
     "edit": "Editar",
@@ -411,6 +412,7 @@
     "pageTitle": "Conversas",
     "emptyFeedTitle": "Nenhuma mensagem ainda.",
     "loadOlderMessages": "Carregar mensagens anteriores",
+    "jumpToLatest": "Ir para mais recentes",
     "loadingOlderMessages": "Carregando anteriores...",
     "emptyScreenTitle": "Nenhuma mensagem com {label} ainda.",
     "noProjectTitle": "Nenhum projeto ainda.",
@@ -4133,8 +4135,15 @@
       "collapseAll": "Recolher todas",
       "organize": "Organizar"
     },
-    "emptyTitle": "Nenhuma task neste projeto",
-    "emptyText": "Crie uma task no Backlog para acompanhar os agentes no Canvas ao vivo.",
+    "emptyTitle": "Nenhuma task ativa neste projeto",
+    "emptyText": "Mova uma task para Pronta, Em andamento ou Em revisão para acompanhá-la no Canvas ao vivo.",
+    "search": {
+      "placeholder": "Buscar task por título, ID ou agente...",
+      "aria": "Buscar task no canvas ao vivo",
+      "clear": "Limpar busca",
+      "emptyTitle": "Nenhuma task encontrada",
+      "emptyText": "Nenhuma task ativa corresponde a «{query}»."
+    },
     "badge": {
       "needsYou": "precisa de você",
       "working": "trabalhando",
@@ -4143,6 +4152,7 @@
     },
     "taskCard": {
       "openDetail": "Abrir detalhes da task",
+      "openTask": "Abrir",
       "stepsCount": "{done}/{total} etapas",
       "agentsCount": "{count} agente | {count} agentes",
       "expand": "Expandir",

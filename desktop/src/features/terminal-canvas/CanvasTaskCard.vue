@@ -19,6 +19,7 @@ export interface CanvasTaskAgent {
 
 const CHEVRON_DOWN = 'M4.5 6L8 9.5 11.5 6'
 const CHEVRON_UP = 'M4.5 10L8 6.5 11.5 10'
+const OPEN_TASK_ICON = 'M6.5 3.5H3.5v9h9v-3M9 3.5h3.5V7M7.5 8.5l5-5'
 
 const props = defineProps<{
   item: BacklogItem
@@ -103,12 +104,18 @@ const progressText = computed(() => {
       <UiBadge :status="badgeStatus" :label="badgeLabel" />
     </header>
 
-    <h2
-      class="line-clamp-2 text-body leading-snug font-semibold text-ink"
-      :title="item.title"
+    <button
+      type="button"
+      class="cursor-pointer text-left"
+      :title="t('liveCanvas.taskCard.openDetail')"
+      @click.stop="emit('openDetail')"
     >
-      {{ item.title }}
-    </h2>
+      <h2
+        class="line-clamp-2 text-body leading-snug font-semibold text-ink hover:underline"
+      >
+        {{ item.title }}
+      </h2>
+    </button>
 
     <ul v-if="criteria.length > 0" class="m-0 flex list-none flex-col gap-1.5 p-0 text-small text-muted">
       <li
@@ -145,26 +152,38 @@ const progressText = computed(() => {
     </div>
 
     <footer class="flex items-center justify-between gap-2 pt-0.5">
-      <span class="font-mono text-tiny text-muted">
+      <span class="min-w-0 truncate font-mono text-tiny text-muted">
         {{ progressText }} · {{ t('liveCanvas.taskCard.agentsCount', { count: agents.length }, agents.length) }}
       </span>
-      <button
-        type="button"
-        :disabled="agents.length === 0"
-        :aria-expanded="expanded"
-        :class="[
-          'inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-sm border px-2.5 text-small font-medium transition-transform disabled:cursor-not-allowed disabled:opacity-45',
-          INK_FOCUS_CLASSES,
-          expanded
-            ? 'border-line bg-surface-2 text-ink hover:border-graphite'
-            : 'border-ink bg-ink text-bg shadow-paper active:translate-x-px active:translate-y-px active:shadow-none',
-        ]"
-        data-testid="canvas-task-toggle"
-        @click.stop="emit('toggleExpand')"
-      >
-        <span>{{ expanded ? t('liveCanvas.taskCard.collapse') : t('liveCanvas.taskCard.expand') }}</span>
-        <UiIcon :path="expanded ? CHEVRON_UP : CHEVRON_DOWN" :size="14" />
-      </button>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          :class="`inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-2 text-small font-medium text-ink transition-colors hover:border-graphite hover:bg-hover ${INK_FOCUS_CLASSES}`"
+          :title="t('liveCanvas.taskCard.openDetail')"
+          data-testid="canvas-task-open"
+          @click.stop="emit('openDetail')"
+        >
+          <UiIcon :path="OPEN_TASK_ICON" :size="13" />
+          <span>{{ t('liveCanvas.taskCard.openTask') }}</span>
+        </button>
+        <button
+          type="button"
+          :disabled="agents.length === 0"
+          :aria-expanded="expanded"
+          :class="[
+            'inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-sm border px-2.5 text-small font-medium transition-transform disabled:cursor-not-allowed disabled:opacity-45',
+            INK_FOCUS_CLASSES,
+            expanded
+              ? 'border-line bg-surface-2 text-ink hover:border-graphite'
+              : 'border-ink bg-ink text-bg shadow-paper active:translate-x-px active:translate-y-px active:shadow-none',
+          ]"
+          data-testid="canvas-task-toggle"
+          @click.stop="emit('toggleExpand')"
+        >
+          <span>{{ expanded ? t('liveCanvas.taskCard.collapse') : t('liveCanvas.taskCard.expand') }}</span>
+          <UiIcon :path="expanded ? CHEVRON_UP : CHEVRON_DOWN" :size="14" />
+        </button>
+      </div>
     </footer>
   </article>
 </template>

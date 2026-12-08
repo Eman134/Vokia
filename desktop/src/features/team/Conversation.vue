@@ -41,6 +41,7 @@ import VokiaMascot from '../brand/VokiaMascot.vue'
 import { useProjects } from '../projects/useProjects'
 import { useGraphScan } from '../memory/useGraphScan'
 import UiButton from '../../ui/UiButton.vue'
+import UiIcon from '../../ui/UiIcon.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiNotice from '../../ui/UiNotice.vue'
@@ -255,7 +256,9 @@ const hasVisibleElements = computed(
 const pendingLabel = computed(() => formatPendingStatusLabel(pendingGroups.value))
 const screenPermissions = computed(() => feed.permissions.filter((permission) => isOriginInScreen(permission.channelId, feed.screen)))
 const scroller = ref<HTMLElement | null>(null)
-const { onScroll, followEnd } = useFollowEnd(scroller)
+const { followingEnd, onScroll, followEnd, jumpToEnd } = useFollowEnd(scroller)
+const JUMP_TO_END_ICON = 'M8 3.5v9M4 8.5L8 12.5 12 8.5'
+const JUMP_TO_END_BUTTON_CLASSES = `absolute bottom-4 right-5 z-20 inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-ink shadow-paper transition-colors hover:border-graphite hover:bg-surface-2 ${INK_FOCUS_CLASSES}`
 const LOAD_OLDER_BUTTON_CLASSES = `cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 ${INK_FOCUS_CLASSES}`
 
 async function handleLoadOlder(): Promise<void> {
@@ -548,7 +551,8 @@ watch(
       v-if="feed.screen.kind === 'logs' && logs.items.length > 0"
       v-model="logsFilter"
     />
-    <section ref="scroller" :class="BODY_CLASSES" @scroll="onScroll">
+    <div class="relative flex min-h-0 flex-1 flex-col">
+      <section ref="scroller" :class="BODY_CLASSES" @scroll="onScroll">
       <TaskRunMini v-if="liveRunCard" :card="liveRunCard" :target="liveRunCardEl" :root="scroller ?? null" />
       <UiNotice v-if="clearFailure" class="mb-6" :text="clearFailure" @close="clearFailure = null" />
       <TriageChannelPanel v-if="feed.screen.kind === 'triage'" />
@@ -684,7 +688,19 @@ watch(
           <QueuedEntry :request="request" />
         </li>
       </ol>
-    </section>
+      </section>
+      <button
+        v-if="!followingEnd && hasVisibleElements"
+        type="button"
+        :class="JUMP_TO_END_BUTTON_CLASSES"
+        :aria-label="t('team.jumpToLatest')"
+        :title="t('team.jumpToLatest')"
+        data-testid="jump-to-latest"
+        @click="jumpToEnd()"
+      >
+        <UiIcon :path="JUMP_TO_END_ICON" :size="16" />
+      </button>
+    </div>
     <BackgroundMonitor
       v-if="projectsStore.selected !== null"
       :agents="scopedAgentIds"

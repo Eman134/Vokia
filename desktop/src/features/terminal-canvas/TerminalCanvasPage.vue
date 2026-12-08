@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { DOT_GRID_CLASSES } from '../../ui/dotGrid'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
+import UiIcon from '../../ui/UiIcon.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useRoles } from '../agents/useRoles'
 import { isUnassigned, type BacklogItem } from '../backlog/backlogTypes'
@@ -14,13 +15,23 @@ import type { Agent } from '../team/events'
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
 import CanvasTaskCard, { type CanvasTaskAgent } from './CanvasTaskCard.vue'
+import {
+  DEFAULT_TASK_H,
+  DEFAULT_TASK_W,
+  findNonCollidingPosition,
+  isCanvasVisibleTask,
+  matchesCanvasSearch,
+  resolveTaskPositions,
+  resolveTerminalRects,
+  type CanvasRect,
+} from './canvasLayout'
 import SimulatedTerminalCard from './SimulatedTerminalCard.vue'
 import { useTerminalCanvas } from './useTerminalCanvas'
 
-const DEFAULT_TASK_W = 344
-const DEFAULT_TASK_H = 260
-const DEFAULT_TERM_W = 416
-const DEFAULT_TERM_H = 306
+const SEARCH_ICON = 'M7 2.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9zM10.5 10.5L14 14'
+const CLEAR_ICON = 'M4.5 4.5l7 7M11.5 4.5l-7 7'
+const MIN_CANVAS_W = 3400
+const MIN_CANVAS_H = 2400
 const MIN_SCALE = 0.45
 const MAX_SCALE = 1.4
 const OVERVIEW_THRESHOLD = 0.65
@@ -43,6 +54,7 @@ const feed = useFeed()
 const canvas = useTerminalCanvas()
 
 const viewportRef = ref<HTMLElement | null>(null)
+const searchQuery = ref('')
 const camX = ref(24)
 const camY = ref(16)
 const camScale = ref(0.92)
@@ -52,8 +64,8 @@ let panStart: { x: number; y: number; cx: number; cy: number } | null = null
 
 const isOverview = computed(() => camScale.value < OVERVIEW_THRESHOLD)
 
-const topLevelTasks = computed<BacklogItem[]>(() =>
-  backlog.items.filter((item) => !item.parent),
+const activeCanvasTasks = computed<BacklogItem[]>(() =>
+  backlog.items.filter(isCanvasVisibleTask),
 )
 
 const roleNameMap = computed(() => {
@@ -116,59 +128,88 @@ function agentsForTask(item: BacklogItem): CanvasTaskAgent[] {
   })
 }
 
-const taskEntries = computed(() =>
-  topLevelTasks.value.map((item, index) => {
-    const agents = agentsForTask(item)
-    const hasPermission = agents.some((a) => a.status === 'waiting')
-    const saved = canvas.taskPositions[item.id]
-    const position = saved ?? {
-      x: 52 + (index % 3) * 400,
-      y: 120 + Math.floor(index / 3) * 340,
-    }
-    return {
-      item,
-      agents,
-      hasPermission,
-      expanded: canvas.isExpanded(item.id),
-      position,
-    }
-  }),
-)
+const taskEntries = computed(() => {
+  const candidates = activeCanvasTasks.value
+    .map((item) => {
+      const agents = agentsForTask(item)
+      return {
+        item,
+        agents,
+        hasPermission: agents.some((a) => a.status === 'waiting'),
+        expanded: canvas.isExpanded(item.id),
+      }
+    })
+    .filter((entry) =>
+      matchesCanvasSearch(
+        entry.item,
+        entry.agents.map((a) => a.name),
+        searchQuery.value,
+      ),
+    )
+
+  const positions = resolveTaskPositions(
+    candidates.map((entry) => entry.item.id),
+    canvas.taskPositions,
+  )
+
+  return candidates.map((entry) => ({
+    ...entry,
+    position: positions[entry.item.id],
+  }))
+})
 
 const expandedTerminals = computed(() => {
-  const list: {
+  const taskPositions: Record<string, { x: number; y: number }> = {}
+  const placements: {
     key: string
     taskId: string
     taskDisplayId: string
     taskPos: { x: number; y: number }
     agent: CanvasTaskAgent
-    rect: { x: number; y: number; w: number; h: number }
+    agentIndex: number
+    agentCount: number
   }[] = []
 
   for (const entry of taskEntries.value) {
+    taskPositions[entry.item.id] = entry.position
     if (!entry.expanded) continue
     entry.agents.forEach((agent, agentIndex) => {
-      const key = `${entry.item.id}:${agent.id}`
-      const saved = canvas.terminalRects[key]
-      const colOffset = (agentIndex % 2) * (DEFAULT_TERM_W + 24)
-      const rowOffset = Math.floor(agentIndex / 2) * (DEFAULT_TERM_H + 24)
-      const rect = {
-        x: saved?.x ?? Math.max(24, entry.position.x + colOffset - (entry.agents.length > 1 ? 32 : 0)),
-        y: saved?.y ?? entry.position.y + DEFAULT_TASK_H + 72 + rowOffset,
-        w: saved?.w ?? DEFAULT_TERM_W,
-        h: saved?.h ?? DEFAULT_TERM_H,
-      }
-      list.push({
-        key,
+      placements.push({
+        key: `${entry.item.id}:${agent.id}`,
         taskId: entry.item.id,
         taskDisplayId: entry.item.publicId ?? entry.item.id,
         taskPos: entry.position,
         agent,
-        rect,
+        agentIndex,
+        agentCount: entry.agents.length,
       })
     })
   }
-  return list
+
+  const resolvedRects = resolveTerminalRects(taskPositions, placements, canvas.terminalRects)
+
+  return placements.map((item) => ({
+    key: item.key,
+    taskId: item.taskId,
+    taskDisplayId: item.taskDisplayId,
+    taskPos: item.taskPos,
+    agent: item.agent,
+    rect: resolvedRects[item.key],
+  }))
+})
+
+const canvasSize = computed(() => {
+  let maxX = MIN_CANVAS_W
+  let maxY = MIN_CANVAS_H
+  for (const entry of taskEntries.value) {
+    maxX = Math.max(maxX, entry.position.x + DEFAULT_TASK_W + 600)
+    maxY = Math.max(maxY, entry.position.y + DEFAULT_TASK_H + 600)
+  }
+  for (const term of expandedTerminals.value) {
+    maxX = Math.max(maxX, term.rect.x + term.rect.w + 600)
+    maxY = Math.max(maxY, term.rect.y + term.rect.h + 600)
+  }
+  return { w: maxX, h: maxY }
 })
 
 const edges = computed<CanvasEdge[]>(() => {
@@ -202,7 +243,18 @@ function centerOnTask(taskId: string): void {
   const entry = taskEntries.value.find((e) => e.item.id === taskId)
   if (!entry) return
   camX.value = Math.round(80 - entry.position.x * camScale.value)
-  camY.value = Math.round(90 - entry.position.y * camScale.value)
+  camY.value = Math.round(110 - entry.position.y * camScale.value)
+}
+
+function focusFirstSearchMatch(): void {
+  const first = taskEntries.value[0]
+  if (first) {
+    centerOnTask(first.item.id)
+  }
+}
+
+function clearSearch(): void {
+  searchQuery.value = ''
 }
 
 function fitCamera(): void {
@@ -241,19 +293,45 @@ function onViewportWheel(event: WheelEvent): void {
   adjustZoom(event.deltaY < 0 ? 0.08 : -0.08)
 }
 
+function occupiedRectsExcept(excludeTaskId?: string, excludeTermKey?: string): CanvasRect[] {
+  const occupied: CanvasRect[] = []
+  for (const entry of taskEntries.value) {
+    if (entry.item.id === excludeTaskId) continue
+    occupied.push({
+      x: entry.position.x,
+      y: entry.position.y,
+      w: DEFAULT_TASK_W,
+      h: DEFAULT_TASK_H,
+    })
+  }
+  for (const term of expandedTerminals.value) {
+    if (term.key === excludeTermKey) continue
+    occupied.push(term.rect)
+  }
+  return occupied
+}
+
 function startTaskDrag(taskId: string, startPos: { x: number; y: number }, event: PointerEvent): void {
   if ((event.target as HTMLElement | null)?.closest('button')) return
   const originX = event.clientX
   const originY = event.clientY
+  let lastPos = startPos
 
   function onMove(moveEv: PointerEvent): void {
     const nextX = Math.round(startPos.x + (moveEv.clientX - originX) / camScale.value)
     const nextY = Math.round(startPos.y + (moveEv.clientY - originY) / camScale.value)
-    canvas.setTaskPosition(taskId, { x: nextX, y: nextY })
+    lastPos = { x: nextX, y: nextY }
+    canvas.setTaskPosition(taskId, lastPos)
   }
   function onUp(): void {
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
+    const safePos = findNonCollidingPosition(
+      lastPos,
+      { w: DEFAULT_TASK_W, h: DEFAULT_TASK_H },
+      occupiedRectsExcept(taskId),
+    )
+    canvas.setTaskPosition(taskId, safePos)
   }
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
@@ -267,17 +345,25 @@ function startTerminalDrag(
   if ((event.target as HTMLElement | null)?.closest('button')) return
   const originX = event.clientX
   const originY = event.clientY
+  let lastRect = startRect
 
   function onMove(moveEv: PointerEvent): void {
-    canvas.setTerminalRect(key, {
+    lastRect = {
       ...startRect,
       x: Math.round(startRect.x + (moveEv.clientX - originX) / camScale.value),
       y: Math.round(startRect.y + (moveEv.clientY - originY) / camScale.value),
-    })
+    }
+    canvas.setTerminalRect(key, lastRect)
   }
   function onUp(): void {
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
+    const safePos = findNonCollidingPosition(
+      { x: lastRect.x, y: lastRect.y },
+      { w: lastRect.w, h: lastRect.h },
+      occupiedRectsExcept(undefined, key),
+    )
+    canvas.setTerminalRect(key, { ...lastRect, x: safePos.x, y: safePos.y })
   }
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
@@ -365,34 +451,61 @@ onUnmounted(() => {
       data-canvas-chrome
       role="toolbar"
       :aria-label="t('liveCanvas.toolbarAria')"
-      class="absolute top-5.5 right-6 z-15 flex items-center gap-1 rounded-md border border-line bg-surface p-1 shadow-paper"
+      class="absolute top-5.5 right-6 z-15 flex flex-wrap items-center justify-end gap-2"
     >
-      <button
-        type="button"
-        :class="[
-          'h-7 cursor-pointer rounded-sm px-2.5 text-small font-medium transition-colors',
-          INK_FOCUS_CLASSES,
-          canvas.showConnections ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
-        ]"
-        @click="canvas.toggleConnections()"
+      <label
+        class="flex h-9 w-72 items-center gap-2 rounded-md border border-line bg-surface px-2.5 shadow-paper focus-within:border-ink-pen"
       >
-        {{ t('liveCanvas.toolbar.connections') }}
-      </button>
-      <span class="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
-      <button
-        type="button"
-        :class="`h-7 cursor-pointer rounded-sm px-2.5 text-small font-medium text-muted hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
-        @click="canvas.collapseAll()"
-      >
-        {{ t('liveCanvas.toolbar.collapseAll') }}
-      </button>
-      <button
-        type="button"
-        :class="`h-7 cursor-pointer rounded-sm px-2.5 text-small font-medium text-muted hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
-        @click="canvas.resetLayout(); fitCamera()"
-      >
-        {{ t('liveCanvas.toolbar.organize') }}
-      </button>
+        <UiIcon :path="SEARCH_ICON" :size="14" class="shrink-0 text-muted" />
+        <input
+          v-model="searchQuery"
+          type="search"
+          data-testid="live-canvas-search"
+          class="min-w-0 flex-1 bg-transparent text-small text-ink placeholder:text-faint focus:outline-none"
+          :placeholder="t('liveCanvas.search.placeholder')"
+          :aria-label="t('liveCanvas.search.aria')"
+          @keydown.enter.prevent="focusFirstSearchMatch"
+          @keydown.escape.stop="clearSearch"
+        />
+        <button
+          v-if="searchQuery.trim().length > 0"
+          type="button"
+          class="grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"
+          :aria-label="t('liveCanvas.search.clear')"
+          @click="clearSearch"
+        >
+          <UiIcon :path="CLEAR_ICON" :size="12" />
+        </button>
+      </label>
+
+      <div class="flex items-center gap-1 rounded-md border border-line bg-surface p-1 shadow-paper">
+        <button
+          type="button"
+          :class="[
+            'h-7 cursor-pointer rounded-sm px-2.5 text-small font-medium transition-colors',
+            INK_FOCUS_CLASSES,
+            canvas.showConnections ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+          ]"
+          @click="canvas.toggleConnections()"
+        >
+          {{ t('liveCanvas.toolbar.connections') }}
+        </button>
+        <span class="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
+        <button
+          type="button"
+          :class="`h-7 cursor-pointer rounded-sm px-2.5 text-small font-medium text-muted hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
+          @click="canvas.collapseAll()"
+        >
+          {{ t('liveCanvas.toolbar.collapseAll') }}
+        </button>
+        <button
+          type="button"
+          :class="`h-7 cursor-pointer rounded-sm px-2.5 text-small font-medium text-muted hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
+          @click="canvas.resetLayout(); fitCamera()"
+        >
+          {{ t('liveCanvas.toolbar.organize') }}
+        </button>
+      </div>
     </div>
 
     <div
@@ -400,15 +513,19 @@ onUnmounted(() => {
       class="flex h-full items-center justify-center p-8"
     >
       <UiEmpty
-        :title="t('liveCanvas.emptyTitle')"
-        :text="t('liveCanvas.emptyText')"
+        :title="searchQuery.trim() ? t('liveCanvas.search.emptyTitle') : t('liveCanvas.emptyTitle')"
+        :text="searchQuery.trim() ? t('liveCanvas.search.emptyText', { query: searchQuery.trim() }) : t('liveCanvas.emptyText')"
       />
     </div>
 
     <div
       v-else
-      class="absolute top-0 left-0 h-[2400px] w-[3400px] origin-top-left"
-      :style="{ transform: `translate(${camX}px, ${camY}px) scale(${camScale})` }"
+      class="absolute top-0 left-0 origin-top-left"
+      :style="{
+        width: `${canvasSize.w}px`,
+        height: `${canvasSize.h}px`,
+        transform: `translate(${camX}px, ${camY}px) scale(${camScale})`,
+      }"
     >
       <svg class="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
         <path
