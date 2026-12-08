@@ -20,7 +20,9 @@ import {
 } from '../composerMentions'
 import { findAgentMentions } from '../agentMentions'
 import { useBacklog } from '../../backlog/useBacklog'
+import { useThreads } from '../useThreads'
 import AgentPortrait from '../AgentPortrait.vue'
+import ExpandEditorButton from './ExpandEditorButton.vue'
 import { flowPlaceholder } from '../flowSteps'
 import { screenDestination, screenPlaceholder } from '../screenRecipient'
 import { useChannels } from '../../channels/useChannels'
@@ -76,6 +78,7 @@ const feed = useFeed()
 const requests = useRequests()
 const roster = useRoster()
 const backlog = useBacklog()
+const threads = useThreads()
 const channelsStore = useChannels()
 const rosterOrder = computed(() => roster.agents.map((profile) => profile.id))
 const statusStore = useTeamStatus()
@@ -159,7 +162,16 @@ const placeholder = computed(() =>
         projectsStore.selected?.name ?? '',
         statusStore.status,
         statusStore.placeholder,
-        screenPlaceholder(props.railPage, feed.screen, agentName, channelsStore.channels, rosterOrder.value),
+        screenPlaceholder(
+          props.railPage,
+          feed.screen,
+          agentName,
+          channelsStore.channels,
+          rosterOrder.value,
+          undefined,
+          null,
+          threads.screenAssignee,
+        ),
       ),
 )
 const { previews: attachmentPreviews, expanded: expandedAttachment } = useAttachmentPreviews(
@@ -186,8 +198,14 @@ function removeInlineAttachment(id: string, name: string): void {
 const spans = computed(() => mentionSpans(draft.value, confirmed.value))
 const recipient = computed<Agent | null>(
   () =>
-    screenDestination(props.railPage, feed.screen, channelsStore.channels, rosterOrder.value, spans.value[0]?.agent ?? null)
-      .to,
+    screenDestination(
+      props.railPage,
+      feed.screen,
+      channelsStore.channels,
+      rosterOrder.value,
+      spans.value[0]?.agent ?? null,
+      threads.screenAssignee,
+    ).to,
 )
 const segments = computed(() => mentionSegments(draft.value, spans.value))
 // Só o destaque visual: o destino do pedido continua vindo das menções confirmadas (spans).
@@ -506,19 +524,7 @@ defineExpose({ isFocused, selectRecipient })
         @paste="onPaste"
       />
     </div>
-    <button
-      v-if="ultraExpanded"
-      type="button"
-      class="ml-auto inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink"
-      :title="t('team.composer.openExpandedEditor')"
-      :aria-label="t('team.composer.openExpandedEditor')"
-      data-testid="composer-expand-modal"
-      @click="emit('open-modal')"
-    >
-      <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M15 3h6v6 M9 21H3v-6 M21 3l-7 7 M3 21l7-7" />
-      </svg>
-    </button>
+    <ExpandEditorButton v-if="ultraExpanded" data-testid="composer-expand-modal" @press="emit('open-modal')" />
     <button
       v-if="showDeliveryToggle"
       type="button"

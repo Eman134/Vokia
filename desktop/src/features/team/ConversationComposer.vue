@@ -28,6 +28,9 @@ import { agentName } from './agents'
 import { findAgentMentions } from './agentMentions'
 import { useComposerMenus } from './bar/useComposerMenus'
 import { useComposerSubmit } from './bar/useComposerSubmit'
+import ExpandEditorButton from './bar/ExpandEditorButton.vue'
+import PromptEditorModal from './bar/PromptEditorModal.vue'
+import { wantsExpandedComposer } from './bar/expandedDraft'
 import {
   composerHighlightSegments,
   findAttachmentMentions,
@@ -46,9 +49,16 @@ import { useRoster } from './useRoster'
 
 const FOOTER_CLASSES = 'flex shrink-0 flex-col gap-1.5 border-t border-line bg-paper px-4 py-2.5'
 // Mesma pílula da ActionBar: o clipe e o @ moram dentro dela, à esquerda, e o campo não tem borda própria.
-const PILL_CLASSES = 'flex min-h-8.5 min-w-0 flex-1 items-center rounded-full bg-surface-2 pl-1.5 focus-within:outline-2 focus-within:outline-solid focus-within:outline-ink'
-const FIELD_TEXT_CLASSES = 'py-1.5 pl-2 pr-3.5 font-sans text-label leading-5 [overflow-wrap:anywhere]'
-const FIELD_CLASSES = `relative block field-sizing-content max-h-28 min-h-8 w-full min-w-0 resize-none border-0 bg-transparent ${FIELD_TEXT_CLASSES} text-transparent caret-ink outline-none placeholder:text-muted selection:bg-accent/25 selection:text-transparent`
+// Raio fixo em vez de rounded-full: com o campo crescendo em linhas, o raio "full" acompanharia a altura e cortaria o texto nos cantos.
+const PILL_BASE_CLASSES = 'flex min-h-8.5 min-w-0 flex-1 bg-surface-2 focus-within:outline-2 focus-within:outline-solid focus-within:outline-ink'
+const PILL_CLASSES = `${PILL_BASE_CLASSES} items-center rounded-[17px] pl-1.5`
+const PILL_EXPANDED_CLASSES = `${PILL_BASE_CLASSES} flex-wrap items-center gap-y-1 rounded-[20px] px-1.5 py-1.5`
+const FIELD_WRAP_CLASSES = 'relative min-w-0 flex-1 overflow-hidden'
+const FIELD_WRAP_EXPANDED_CLASSES = 'relative order-first min-w-0 basis-full overflow-hidden'
+const FIELD_TEXT_CLASSES = 'py-1.5 pl-2 pr-3.5 font-sans text-label leading-5 [overflow-wrap:break-word]'
+const FIELD_BASE_CLASSES = `relative block field-sizing-content min-h-8 w-full min-w-0 resize-none border-0 bg-transparent ${FIELD_TEXT_CLASSES} text-transparent caret-ink outline-none placeholder:text-muted selection:bg-accent/25 selection:text-transparent`
+const FIELD_CLASSES = `${FIELD_BASE_CLASSES} max-h-28`
+const FIELD_EXPANDED_CLASSES = `${FIELD_BASE_CLASSES} max-h-44`
 const AT_ICON_SIZE = 12
 const ICON_SIZE_CLASSES = 'size-4 shrink-0'
 const ATTACH_CLASSES = 'size-6.5 shrink-0 px-0! text-muted hover:text-ink'
@@ -72,6 +82,8 @@ const { draft, confirmed, submit, attachments } = useComposerSubmit('conversatio
 const field = ref<HTMLTextAreaElement>()
 const caret = ref(0)
 const agentPickerOpen = ref(false)
+const promptModalOpen = ref(false)
+const expanded = computed(() => wantsExpandedComposer(draft.value))
 const locked = computed(() => connection.checking)
 
 const {
@@ -256,6 +268,7 @@ const placeholder = computed(
       rosterOrder.value,
       activeThread.value?.title,
       triageTarget.value,
+      threads.screenAssignee,
     ) ?? t('team.composer.fallbackPlaceholder'),
 )
 const hasContent = computed(() => draft.value.trim() !== '' || attachments.attachments.value.length > 0)
@@ -299,6 +312,16 @@ async function onPaste(event: ClipboardEvent): Promise<void> {
   const next = insertAttachmentMarkers(draft.value, start, end, saved)
   draft.value = next.text
   await placeCaret(next.caret)
+}
+
+function closePromptModal(): void {
+  promptModalOpen.value = false
+  void placeCaret(draft.value.length)
+}
+
+function submitFromModal(): void {
+  promptModalOpen.value = false
+  void submit()
 }
 
 async function useChip(id: string): Promise<void> {
@@ -397,7 +420,7 @@ async function useChip(id: string): Promise<void> {
           </button>
         </li>
       </ul>
-      <div :class="PILL_CLASSES">
+      <div :class="expanded ? PILL_EXPANDED_CLASSES : PILL_CLASSES">
         <UiButton
           variant="quiet"
           size="sm"
@@ -451,7 +474,7 @@ async function useChip(id: string): Promise<void> {
           class="max-w-[45%]"
           @remove="attachments.remove($event)"
         />
-        <div class="relative min-w-0 flex-1 overflow-hidden rounded-r-full">
+        <div :class="expanded ? FIELD_WRAP_EXPANDED_CLASSES : FIELD_WRAP_CLASSES">
           <div
             aria-hidden="true"
             :class="`pointer-events-none absolute inset-0 z-10 whitespace-pre-wrap ${FIELD_TEXT_CLASSES}`"
@@ -499,7 +522,7 @@ async function useChip(id: string): Promise<void> {
             :aria-activedescendant="activeOptionId"
             :aria-label="t('team.composer.fieldLabel')"
             :placeholder="placeholder"
-            :class="FIELD_CLASSES"
+            :class="expanded ? FIELD_EXPANDED_CLASSES : FIELD_CLASSES"
             data-testid="conversation-composer-field"
             @keydown="onFieldKeydown"
             @keydown.backspace="onBackspace"
@@ -512,6 +535,7 @@ async function useChip(id: string): Promise<void> {
             @paste="onPaste"
           />
         </div>
+        <ExpandEditorButton v-if="expanded" data-testid="conversation-composer-expand" @press="promptModalOpen = true" />
       </div>
       <UiButton variant="primary" size="lg" :class="SEND_CLASSES" :aria-label="t('team.composer.sendLabel')" :title="t('team.composer.sendLabel')" :disabled="!canSend" @press="submit">
         <svg viewBox="0 0 20 20" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -520,6 +544,12 @@ async function useChip(id: string): Promise<void> {
         </svg>
       </UiButton>
     </div>
+    <PromptEditorModal
+      v-model:draft="draft"
+      :open="promptModalOpen"
+      @close="closePromptModal"
+      @submit="submitFromModal"
+    />
     <UiImageViewer
       :src="expandedAttachment ? (attachmentPreviews[expandedAttachment.path] ?? null) : null"
       :alt="expandedAttachment?.name ?? ''"

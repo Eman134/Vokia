@@ -2,8 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation, type PendingMessageTarget } from '../../shell/useNavigation'
-import type { Agent, TurnActivity } from './events'
-import { presenceOf } from './agentStateStyle'
+import type { TurnActivity } from './events'
 import { useQueueItems } from './useQueueItems'
 import QueuedEntry from './QueuedEntry.vue'
 import { agentName } from './agents'
@@ -47,6 +46,7 @@ import UiEmpty from '../../ui/UiEmpty.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import { useFollowEnd } from '../../ui/useFollowEnd'
+import BackgroundMonitor from './BackgroundMonitor.vue'
 import ConversationComposer from './ConversationComposer.vue'
 import LogsChannelPanel, { type LogFilter } from './LogsChannelPanel.vue'
 import LogsFilterBar from './LogsFilterBar.vue'
@@ -107,23 +107,6 @@ const taskCards = useTaskCards()
 const graphScan = useGraphScan()
 const activeThread = computed(() => (feed.screen.kind === 'thread' ? threads.find(feed.screen.itemId) : undefined))
 
-const activeAgentId = computed<Agent | null>(() => {
-  if (feed.screen.kind === 'agent') return feed.screen.agent
-  if (feed.screen.kind === 'copy') return feed.screen.copyId
-  return null
-})
-
-import { buildAgentChildrenTree, type ChildTreeRow } from './agentChildrenTree'
-
-const activeAgentChildren = computed<ChildTreeRow[]>(() => {
-  const agentId = activeAgentId.value
-  if (!agentId) return []
-  return buildAgentChildrenTree(feed.childrenOf(agentId))
-})
-
-const activeAgentPresence = computed(() =>
-  activeAgentId.value ? presenceOf(feed.stateOf(activeAgentId.value), false) : null,
-)
 const activeSubthread = computed(() => {
   const current = feed.screen
   if (current.kind !== 'thread' || !current.subItemId) return undefined
@@ -244,6 +227,7 @@ const scopedPendingAgents = computed<AgentProfile[]>(() => {
     triagingIds: backlog.triagingIds,
   })
 })
+const scopedAgentIds = computed(() => scopedPendingAgents.value.map((agent) => agent.id))
 const pendingGroups = computed(() =>
   groupPendingAgentsByState(scopedPendingAgents.value, feed.states, feed.stateSince),
 )
@@ -493,35 +477,6 @@ watch(
       </div>
     </div>
     <div
-      v-if="activeAgentId && activeAgentChildren.length > 0 && activeAgentPresence"
-      class="z-20 flex shrink-0 flex-col gap-1 border-b border-line bg-surface px-4 py-2"
-      :aria-label="t('team.childrenTree.aria')"
-      data-testid="agent-children-tree"
-    >
-      <div class="flex items-center gap-2 text-tiny font-medium text-ink">
-        <span class="size-2 shrink-0 rounded-full" :class="activeAgentPresence.dot" aria-hidden="true" />
-        <span>{{ screenLabel }}</span>
-        <span class="text-muted">· {{ activeAgentPresence.label }}</span>
-        <span class="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-muted">
-          {{ t('team.childrenTree.backgroundCount', { count: activeAgentChildren.length }) }}
-        </span>
-      </div>
-      <ul class="flex flex-col gap-0.5 pl-1">
-        <li
-          v-for="row in activeAgentChildren"
-          :key="row.node.id"
-          class="flex items-center gap-1.5 text-tiny tabular-nums"
-          :style="{ paddingLeft: `${row.depth * 14}px` }"
-        >
-          <span class="select-none font-mono text-muted">{{ row.isLast ? '└─' : '├─' }}</span>
-          <span class="size-1.5 shrink-0 rounded-full" :class="row.presence.dot" aria-hidden="true" />
-          <span class="truncate font-medium text-ink">{{ row.node.label }}</span>
-          <span v-if="row.node.pid" class="font-mono text-muted">#{{ row.node.pid }}</span>
-          <span class="text-muted">· {{ row.presence.label }}</span>
-        </li>
-      </ul>
-    </div>
-    <div
       v-if="feed.screen.kind === 'thread' && activeThread && (activeThread.participants.length > 0 || activeThread.subthreads.length > 0)"
       class="z-20 flex shrink-0 flex-col gap-1.5 border-b border-line bg-surface px-4 py-2"
       :aria-label="t('team.threadPanelAria')"
@@ -730,6 +685,11 @@ watch(
         </li>
       </ol>
     </section>
+    <BackgroundMonitor
+      v-if="projectsStore.selected !== null"
+      :agents="scopedAgentIds"
+      :item-id="activeThreadItemId"
+    />
     <ConversationComposer v-if="projectsStore.selected !== null" />
     <ArtifactLightbox :artifact="lightboxArtifact" @close="lightboxArtifact = null" />
   </section>

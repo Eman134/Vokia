@@ -23,6 +23,7 @@ import { BAR_COLLAPSE_TOTAL_MS, BAR_FADE_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, 
 import ComposerField from './bar/ComposerField.vue'
 import type { FieldSelection } from './bar/composerFocus'
 import PromptEditorModal from './bar/PromptEditorModal.vue'
+import { wantsExpandedComposer } from './bar/expandedDraft'
 import { usePromptDecision } from './usePromptDecision'
 import EconomyModeSelector from './bar/EconomyModeSelector.vue'
 import ExecutionModeSelector from './bar/ExecutionModeSelector.vue'
@@ -42,7 +43,6 @@ const COLLAPSE_MS = BAR_COLLAPSE_TOTAL_MS
 const HOVER_LINGER_MS = 1400
 const EXPANDED_WIDTH_CLASS = 'w-full max-w-full'
 const ULTRA_EXPANDED_WIDTH_CLASS = 'w-full max-w-3xl'
-const ULTRA_EXPANDED_CHARS = 90
 // Em janelas estreitas os controles ao redor do campo tomam a largura toda; menos espaço entre eles devolve o mínimo ao campo.
 const NARROW_GAP_CLASS = 'max-sm:gap-1.5'
 // Abaixo de sm a coluna do trilho deixaria a pílula estreita demais para os controles: ela passa a ocupar a janela com 16 px de margem.
@@ -97,7 +97,7 @@ const inlinePermission = computed(() =>
 )
 const pillExpanded = computed(() => interacting.value || inlinePermission.value)
 const expanded = computed(() => flow.active || pillExpanded.value)
-const ultraExpanded = computed(() => !promptModalOpen.value && canAsk.value && expanded.value && !inlinePermission.value && !flow.active && (draft.value.length >= ULTRA_EXPANDED_CHARS || draft.value.includes('\n')))
+const ultraExpanded = computed(() => !promptModalOpen.value && canAsk.value && expanded.value && !inlinePermission.value && !flow.active && wantsExpandedComposer(draft.value))
 const canAsk = computed(() => flow.flow !== 'onboarding')
 const statusStore = useTeamStatus()
 const requests = useRequests()
