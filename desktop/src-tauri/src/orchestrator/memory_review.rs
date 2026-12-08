@@ -484,9 +484,12 @@ pub fn build_review_prompt(
     format!(
         "Você é o revisor assíncrono de aprendizado do Vokia. Analise o contexto abaixo e retorne APENAS JSON estrito (sem texto fora do JSON).\n\
          Regras:\n\
-         1. \"memories\": lista de operações {{\"op\":\"add\"|\"update\"|\"forget\", \"id\":\"opcional para update/forget\", \"fact\":\"texto curto e durável\", \"rationale\":\"motivo\"}}. NUNCA proponha update ou forget para memórias marcadas como (manual/pinned).\n\
+         1. \"memories\": lista com NO MÁXIMO 3 operações {{\"op\":\"add\"|\"update\"|\"forget\", \"id\":\"opcional para update/forget\", \"fact\":\"texto curto e durável\", \"rationale\":\"motivo\"}}. \
+            Proponha APENAS o que for REALMENTE relevante e durável para futuras tarefas (decisões arquiteturais, convenções estáveis do projeto, regras de domínio ou armadilhas recorrentes). \
+            NUNCA proponha erros pontuais, travas temporárias de ambiente/worktree, fatos óbvios ou qualquer fato que já esteja coberto pelas memórias existentes. \
+            NUNCA proponha update ou forget para memórias marcadas como (manual/pinned), e só proponha forget quando uma memória estiver claramente contradita pelo código atual.\n\
          2. \"skill\": null OU no máximo 1 objeto {{\"op\":\"create\"|\"update\", \"slug\":\"kebab-case\", \"title\":\"nome\", \"description\":\"descrição\", \"content\":\"conteúdo completo de SKILL.md com frontmatter YAML (name, description)\", \"rationale\":\"motivo\"}} APENAS quando houver sinal técnico claro (correção recorrente de procedimento, armadilha não óbvia que funcionou, ou skill local incorreta). Nunca crie skill para erros pontuais de ambiente.\n\
-         3. Se não houver aprendizado durável, retorne {{\"memories\":[],\"skill\":null}}.\n\n\
+         3. Na dúvida ou se não houver aprendizado novo e relevante, retorne {{\"memories\":[],\"skill\":null}}.\n\n\
          Contexto: {context_meta}\n\n\
          === Memórias existentes (<= 12.000 chars) ===\n{mem_section}\n\n\
          === Skills locais ===\n{skills_section}\n\n\
@@ -663,6 +666,92 @@ pub fn skill_file_path(
     Ok(root.join(slug).join(SKILL_FILE_NAME))
 }
 
+const MAX_MEMORY_OPS_PER_REVIEW: usize = 3;
+const GRAPH_PRECHECK_LIMIT: usize = 8;
+
+fn memory_significant_tokens(text: &str) -> HashSet<String> {
+    const STOP_WORDS: &[&str] = &[
+        "para", "como", "com", "sem", "que", "uma", "umas", "uns", "dos", "das", "nos", "nas",
+        "pelo", "pela", "este", "esta", "isso", "quando", "onde", "sobre", "entre", "mais",
+        "deve", "usar", "from", "with", "that", "this", "when", "into", "only", "must", "should",
+    ];
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
+        .filter(|tok| tok.chars().count() >= 4 && !STOP_WORDS.contains(tok))
+        .map(str::to_string)
+        .collect()
+}
+
+fn is_semantically_duplicate_fact(candidate: &str, existing: &str) -> bool {
+    let a = candidate.trim().to_lowercase();
+    let b = existing.trim().to_lowercase();
+    if a.is_empty() || b.is_empty() {
+        return false;
+    }
+    if a == b || a.contains(&b) || b.contains(&a) {
+        return true;
+    }
+    let ta = memory_significant_tokens(&a);
+    let tb = memory_significant_tokens(&b);
+    let denom = ta.len().min(tb.len());
+    if denom < 3 {
+        return false;
+    }
+    let shared = ta.intersection(&tb).count();
+    (shared as f64) / (denom as f64) >= 0.60
+}
+
+fn brief_graph_query_for_fact(fact: &str) -> String {
+    let mut tokens: Vec<String> = memory_significant_tokens(fact).into_iter().collect();
+    tokens.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
+    tokens.truncate(5);
+    tokens.join(" ")
+}
+
+/// Executa uma breve pesquisa no grafo de memória (`query_memory_graph`) antes de propor um fato
+/// para evitar sugerir memórias que já existem no projeto.
+fn fact_exists_in_memory_graph(
+    db: &Db,
+    project_id: i64,
+    fact_text: &str,
+    existing_memories: &[ProjectMemory],
+) -> bool {
+    let query = brief_graph_query_for_fact(fact_text);
+    if !query.is_empty() {
+        if let Ok(result) =
+            crate::commands::learning::query_memory_graph(db, project_id, &query, GRAPH_PRECHECK_LIMIT)
+        {
+            if result
+                .memories
+                .iter()
+                .any(|m| is_semantically_duplicate_fact(fact_text, &m.fact))
+            {
+                return true;
+            }
+        }
+    }
+    existing_memories
+        .iter()
+        .any(|m| is_semantically_duplicate_fact(fact_text, &m.fact))
+}
+
+fn is_relevant_memory_fact(fact_text: &str) -> bool {
+    let trimmed = fact_text.trim();
+    if trimmed.chars().count() < 12 || trimmed.split_whitespace().count() < 2 {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    const NOISE_PATTERNS: &[&str] = &[
+        "não respondeu em",
+        "timed out",
+        "stack trace",
+        "permission denied",
+        "mklink",
+        "worktree bloquead",
+    ];
+    !NOISE_PATTERNS.iter().any(|p| lower.contains(p))
+}
+
 /// Persists parsed review output according to `mode` (`ask` or `auto`), strictly protecting
 /// any memory created or pinned manually by the user (`manual` / `pinned`).
 #[allow(clippy::too_many_arguments)]
@@ -686,12 +775,24 @@ pub fn persist_review_output(
     let existing_memories = db
         .list_project_memories(project_id)
         .map_err(|e| e.to_string())?;
+    let pending_suggestions = db
+        .list_learning_suggestions(Some(project_id), Some(SuggestionStatus::Pending))
+        .unwrap_or_default();
     let is_auto = mode == LEARNING_MODE_AUTO;
 
     let mut created_suggestions = 0usize;
     let mut auto_applied = 0usize;
+    let mut accepted_memory_ops = 0usize;
+    let mut accepted_facts: Vec<String> = Vec::new();
+    let mut seen_targets: HashSet<String> = pending_suggestions
+        .iter()
+        .filter_map(|s| s.target_memory_id.clone())
+        .collect();
 
     for mem_op in &output.memories {
+        if accepted_memory_ops >= MAX_MEMORY_OPS_PER_REVIEW {
+            break;
+        }
         let op_lower = mem_op.op.trim().to_ascii_lowercase();
         let target_id = mem_op.id.as_deref().map(str::trim).filter(|s| !s.is_empty());
 
@@ -700,6 +801,9 @@ pub fn persist_review_output(
             let Some(tid) = target_id else {
                 continue;
             };
+            if seen_targets.contains(tid) {
+                continue;
+            }
             if existing_memories
                 .iter()
                 .find(|m| m.id == tid)
@@ -730,14 +834,27 @@ pub fn persist_review_output(
         if fact_text.is_empty() || fact_text.chars().count() < 12 {
             continue;
         }
-        let lower_fact = fact_text.to_ascii_lowercase();
-        if operation == SuggestionOperation::Add
-            && (lower_fact.contains("não respondeu em")
-                || lower_fact.contains("timed out")
-                || lower_fact.contains("stack trace"))
-        {
-            continue;
+        if operation == SuggestionOperation::Add {
+            if !is_relevant_memory_fact(fact_text) {
+                continue;
+            }
+            if fact_exists_in_memory_graph(db, project_id, fact_text, &existing_memories)
+                || accepted_facts
+                    .iter()
+                    .any(|f| is_semantically_duplicate_fact(fact_text, f))
+                || pending_suggestions
+                    .iter()
+                    .filter(|s| s.kind == SuggestionKind::Memory && s.operation == SuggestionOperation::Add)
+                    .any(|s| is_semantically_duplicate_fact(fact_text, &s.content))
+            {
+                continue;
+            }
         }
+        if let Some(tid) = target_id {
+            seen_targets.insert(tid.to_string());
+        }
+        accepted_facts.push(fact_text.to_string());
+        accepted_memory_ops += 1;
 
         let title = match operation {
             SuggestionOperation::Add => "Nova memória sugerida",

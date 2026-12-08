@@ -521,3 +521,67 @@ fn orquestrador_rejeita_json_malformado_e_orquestra_cadencia_e_orcamento() {
     )
     .is_err());
 }
+
+
+#[test]
+fn graph_precheck_descarta_memoria_duplicada_ou_ruido() {
+    let dir = temp_dir("graph-precheck");
+    let (db, project_id, proj_dir) = setup_db_with_project(&dir);
+
+    db.insert_project_memory(&NewProjectMemory {
+        id: "mem-existing-1",
+        project_id,
+        fact: "Sempre executar cargo check --bins antes de abrir pull request no projeto Vokia",
+        source: "manual",
+        origin_type: MemoryOriginType::Manual,
+        pinned: false,
+        author: None,
+        now_ms: 1000,
+    })
+    .unwrap();
+
+    let output = ParsedReviewOutput {
+        memories: vec![
+            // Duplicada de memória já existente no grafo -> deve ser ignorada
+            ParsedMemoryOp {
+                op: "add".to_string(),
+                id: None,
+                fact: Some("Executar cargo check --bins antes de abrir pull request no Vokia".to_string()),
+                rationale: Some("duplicada".to_string()),
+            },
+            // Ruído de ambiente -> deve ser ignorada
+            ParsedMemoryOp {
+                op: "add".to_string(),
+                id: None,
+                fact: Some("Erro permission denied ao remover pasta temporária".to_string()),
+                rationale: Some("ruído".to_string()),
+            },
+            // Fato novo e relevante -> deve ser proposto
+            ParsedMemoryOp {
+                op: "add".to_string(),
+                id: None,
+                fact: Some("Todos os comandos Tauri expostos precisam constar em commands/dispatcher/mod.rs".to_string()),
+                rationale: Some("regra arquitetural".to_string()),
+            },
+        ],
+        skill: None,
+    };
+
+    let (created, _) = persist_review_output(
+        &db,
+        project_id,
+        Some(&proj_dir),
+        Some(&dir),
+        LEARNING_MODE_ASK,
+        &output,
+        None,
+        None,
+        None,
+        None,
+        2000,
+    )
+    .unwrap();
+    assert_eq!(created, 1, "apenas o fato novo e relevante deve gerar sugestão");
+
+    let _ = fs::remove_dir_all(&dir);
+}
