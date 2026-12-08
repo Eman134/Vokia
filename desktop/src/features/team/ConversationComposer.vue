@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiButton from '../../ui/UiButton.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useNavigation } from '../../shell/useNavigation'
@@ -56,7 +57,7 @@ const PILL_EXPANDED_CLASSES = `${PILL_BASE_CLASSES} flex-wrap items-center gap-y
 const FIELD_WRAP_CLASSES = 'relative min-w-0 flex-1 overflow-hidden'
 const FIELD_WRAP_EXPANDED_CLASSES = 'relative order-first min-w-0 basis-full overflow-hidden'
 const FIELD_TEXT_CLASSES = 'py-1.5 pl-2 pr-3.5 font-sans text-label leading-5 [overflow-wrap:break-word]'
-const FIELD_BASE_CLASSES = `relative block field-sizing-content min-h-8 w-full min-w-0 resize-none border-0 bg-transparent ${FIELD_TEXT_CLASSES} text-transparent caret-ink outline-none placeholder:text-muted selection:bg-accent/25 selection:text-transparent`
+const FIELD_BASE_CLASSES = `relative block field-sizing-content min-h-8 w-full min-w-0 resize-none border-0 bg-transparent ${FIELD_TEXT_CLASSES} ${HIDDEN_SCROLLBAR_CLASSES} text-transparent caret-ink outline-none placeholder:text-muted selection:bg-accent/25 selection:text-transparent`
 const FIELD_CLASSES = `${FIELD_BASE_CLASSES} max-h-28`
 const FIELD_EXPANDED_CLASSES = `${FIELD_BASE_CLASSES} max-h-44`
 const AT_ICON_SIZE = 12
@@ -80,6 +81,7 @@ const threads = useThreads()
 const navigation = useNavigation()
 const { draft, confirmed, submit, attachments } = useComposerSubmit('conversation')
 const field = ref<HTMLTextAreaElement>()
+const mirror = ref<HTMLElement>()
 const caret = ref(0)
 const agentPickerOpen = ref(false)
 const promptModalOpen = ref(false)
@@ -165,8 +167,14 @@ watch(draft, (text) => {
 
 function syncCaret(): void {
   caret.value = field.value?.selectionStart ?? draft.value.length
-  scrollTop.value = field.value?.scrollTop ?? 0
-  scrollLeft.value = field.value?.scrollLeft ?? 0
+  const nextTop = field.value?.scrollTop ?? 0
+  const nextLeft = field.value?.scrollLeft ?? 0
+  scrollTop.value = nextTop
+  scrollLeft.value = nextLeft
+  if (mirror.value) {
+    mirror.value.scrollTop = nextTop
+    mirror.value.scrollLeft = nextLeft
+  }
 }
 
 async function placeCaret(position: number): Promise<void> {
@@ -476,9 +484,9 @@ async function useChip(id: string): Promise<void> {
         />
         <div :class="expanded ? FIELD_WRAP_EXPANDED_CLASSES : FIELD_WRAP_CLASSES">
           <div
+            ref="mirror"
             aria-hidden="true"
-            :class="`pointer-events-none absolute inset-0 z-10 whitespace-pre-wrap ${FIELD_TEXT_CLASSES}`"
-            :style="{ transform: `translate(${-scrollLeft}px, ${-scrollTop}px)` }"
+            :class="`pointer-events-none absolute inset-0 z-10 overflow-hidden whitespace-pre-wrap ${FIELD_TEXT_CLASSES}`"
           >
             <template v-for="(segment, index) in highlightSegments" :key="index">
               <span v-if="segment.kind === 'text'" class="text-ink">{{ segment.text }}</span>
@@ -494,21 +502,14 @@ async function useChip(id: string): Promise<void> {
                 @expand="expandInlineAttachment"
                 @remove="removeInlineAttachment"
               />
-              <span v-else :data-mention="segment.agent" class="relative text-accent">
-                <template v-if="segment.text.startsWith(MENTION_TRIGGER)">
-                  <span class="absolute top-1/2 left-0 -translate-y-1/2"
-                    ><AgentPortrait :who="segment.agent" :size="AT_ICON_SIZE"
-                  /></span>
-                  <span class="text-transparent">{{ MENTION_TRIGGER }}</span
-                  >{{ segment.text.slice(MENTION_TRIGGER.length) }}
-                </template>
-                <template v-else>
-                  <span class="pointer-events-none absolute -top-1.5 -left-1.5"
-                    ><AgentPortrait :who="segment.agent" :size="10"
-                  /></span>
-                  {{ segment.text }}
-                </template>
-              </span>
+              <span v-else :data-mention="segment.agent" class="relative text-accent"
+                ><template v-if="segment.text.startsWith(MENTION_TRIGGER)"
+                  ><span class="absolute top-1/2 left-0 -translate-y-1/2"
+                    ><AgentPortrait :who="segment.agent" :size="AT_ICON_SIZE" /></span
+                  ><span class="text-transparent">{{ MENTION_TRIGGER }}</span
+                  >{{ segment.text.slice(MENTION_TRIGGER.length) }}</template
+                ><template v-else>{{ segment.text }}</template></span
+              >
             </template>
           </div>
           <textarea

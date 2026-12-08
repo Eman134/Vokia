@@ -3,7 +3,6 @@ import { onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../../shell/useNavigation'
 import { useLearningSuggestions } from '../../memory/useLearningSuggestions'
-import UiBadge from '../../../ui/UiBadge.vue'
 import UiButton from '../../../ui/UiButton.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -36,14 +35,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <Teleport to="body">
-    <div class="fixed bottom-18 right-6 z-50">
-      <div
-        class="w-88 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface p-2 shadow-paper"
-        role="dialog"
-        :aria-label="t('team.memorySuggestions.title')"
-        data-testid="memory-suggestions-popover"
-      >
+  <div class="absolute bottom-full left-0 z-50 pb-2">
+    <div
+      class="w-88 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface p-2 shadow-paper"
+      role="dialog"
+      :aria-label="t('team.memorySuggestions.title')"
+      data-testid="memory-suggestions-popover"
+    >
       <div class="flex items-center justify-between px-1.5 pb-1.5">
         <p class="text-caption font-semibold text-ink">
           {{ t('team.memorySuggestions.heading', { count: learning.pendingCount }) }}
@@ -60,10 +58,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           class="rounded-md border border-line bg-surface-2 px-2.5 py-2"
         >
           <div class="flex items-center gap-1.5">
-            <UiBadge
-              :status="item.kind === 'skill' ? 'lote' : 'backlog'"
-              :label="item.kind === 'skill' ? t('team.memorySuggestions.kindSkill') : t('team.memorySuggestions.kindMemory')"
-            />
+            <span class="shrink-0 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium text-muted">
+              {{ item.kind === 'skill' ? t('team.memorySuggestions.kindSkill') : t('team.memorySuggestions.kindMemory') }}
+            </span>
             <span class="min-w-0 flex-1 truncate text-caption font-semibold text-ink">
               {{ item.title }}
             </span>
@@ -94,7 +91,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           </div>
         </li>
       </ul>
-      </div>
     </div>
-  </Teleport>
+  </div>
 </template>

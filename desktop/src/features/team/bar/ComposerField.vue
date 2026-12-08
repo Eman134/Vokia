@@ -481,21 +481,14 @@ defineExpose({ isFocused, selectRecipient })
             @expand="expandInlineAttachment"
             @remove="removeInlineAttachment"
           />
-          <span v-else :data-mention="segment.agent" class="relative text-accent">
-            <template v-if="segment.text.startsWith(MENTION_TRIGGER)">
-              <span class="absolute top-1/2 left-0 -translate-y-1/2"
-                ><AgentPortrait :who="segment.agent" :size="AT_ICON_SIZE"
-              /></span>
-              <span class="text-transparent">{{ MENTION_TRIGGER }}</span
-              >{{ segment.text.slice(MENTION_TRIGGER.length) }}
-            </template>
-            <template v-else>
-              <span class="pointer-events-none absolute -top-1.5 -left-1.5"
-                ><AgentPortrait :who="segment.agent" :size="10"
-              /></span>
-              {{ segment.text }}
-            </template>
-          </span>
+          <span v-else :data-mention="segment.agent" class="relative text-accent"
+            ><template v-if="segment.text.startsWith(MENTION_TRIGGER)"
+              ><span class="absolute top-1/2 left-0 -translate-y-1/2"
+                ><AgentPortrait :who="segment.agent" :size="AT_ICON_SIZE" /></span
+              ><span class="text-transparent">{{ MENTION_TRIGGER }}</span
+              >{{ segment.text.slice(MENTION_TRIGGER.length) }}</template
+            ><template v-else>{{ segment.text }}</template></span
+          >
         </template>
         <span v-if="queueHint" class="text-muted">{{ queueHint }}</span>
         <span ref="measureRef" class="invisible absolute whitespace-pre">{{
