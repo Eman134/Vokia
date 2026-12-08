@@ -42,6 +42,7 @@ use super::loop_guard::{
     idle_limit_message, pass_limit_message, rejection_message, LoopGuard, PassCounter,
     LOOP_MESSAGE, LOOP_REPEAT_LIMIT, PASS_REPEAT_LIMIT, REJECTION_LIMIT, SEM_AVANCO_LIMIT,
 };
+use super::delegation_brief::{role_summary, BriefFields};
 use super::prompts::{StepPrompts, ToolPromptMode, ALTERNATE_INSTRUCTION, REJECTION_PREFIX};
 use super::session_pool::ExchangeSessions;
 use super::text_fallback::{read_reply, TextContext, TextReply};
@@ -49,23 +50,16 @@ use super::text_fallback::{read_reply, TextContext, TextReply};
 pub(super) const NO_CONVERSATION: usize = 0;
 pub(super) const USER_LABEL: &str = "Usuário";
 const MOVEMENT_ERROR_PREFIX: &str = "Não foi possível registrar o movimento: ";
-const KIND_LABELS: &[(&str, &str)] = &[
-    ("planejar", "Pedido de plano"),
-    ("implementar", "Pedido de implementação"),
-    ("testar", "Pedido de testes"),
-    ("revisar", "Pedido de revisão"),
-    ("pesquisar", "Pedido de pesquisa"),
-];
 
 pub(super) struct Exchange<'a> {
-    // Só quando o pedido foi digitado pelo usuário; prompts do app e delegações não contam.
-    pub(super) user_request: Option<&'a str>,
     pub(super) app: &'a AppHandle,
     pub(super) state: &'a AppState,
     pub(super) cli: &'a Path,
     pub(super) project: ProjectAccess<'a>,
     pub(super) project_context: &'a str,
     pub(super) request: &'a str,
+    // Só quando o pedido foi digitado pelo usuário; prompts do app e delegações não contam.
+    pub(super) user_request: Option<&'a str>,
     pub(super) item_id: Option<&'a str>,
     pub(super) channel_id: Option<i64>,
     pub(super) key: SessionKey,
@@ -418,13 +412,13 @@ pub(super) async fn run_turns(
         } = read_reply(
             with_tools,
             &TextContext {
-                user_request: exchange.user_request,
                 app,
                 state,
                 project_id,
                 speaker: &turn.speaker,
                 item_id: *item_id,
                 team,
+                user_request: exchange.user_request,
             },
             &reply,
         )?;
@@ -452,6 +446,7 @@ pub(super) async fn run_turns(
                 usage,
             );
         }
+        let text_delegation = text_delegation.map(|delegation| briefed_text_delegation(exchange, delegation));
         let (notices, work): (Vec<Delegation>, Vec<Delegation>) =
             resolve_delegations(registered_delegations, text_delegation, definition.alternate)
                 .into_iter()
@@ -1468,20 +1463,11 @@ fn escalate_limit(
     )
 }
 
-// Falha de gravação vira aviso no feed e a troca segue (mesmo padrão de SessionStore::write).
-// O texto entregue ao destinatário leva o tipo do pedido e o item, quando a ferramenta os informou.
-fn labeled_request(request: &str, intent: &DelegationIntent) -> String {
-    let label = intent
-        .kind
-        .as_deref()
-        .and_then(|kind| KIND_LABELS.iter().find(|(name, _)| *name == kind))
-        .map(|(_, label)| *label);
-    let request = crate::task::summarize_terminal_output(request);
-    match (label, intent.item_id.as_deref()) {
-        (None, _) => request,
-        (Some(label), Some(item)) => format!("{label} de {item}: {request}"),
-        (Some(label), None) => format!("{label}: {request}"),
-    }
+// A linha `@Nome: pedido` é texto livre: vira a <tarefa>, com papel, instruções e retorno iguais aos da ferramenta.
+pub(super) fn briefed_text_delegation(exchange: &Exchange<'_>, (agent, request): (Agent, String)) -> (Agent, String) {
+    let role = role_summary(exchange.app, exchange.team, exchange.orchestration, &agent);
+    let request = BriefFields::from_task(&request).render(&role, None, exchange.item_id);
+    (agent, request)
 }
 
 // Conta a passagem e, quando ela devolve trabalho, o retorno; a contagem vale para o limite de turnos e de passagens.
@@ -1789,12 +1775,6 @@ fn resolve_delegations(
             .collect();
     }
     registered
-        .into_iter()
-        .map(|delegation| Delegation {
-            request: labeled_request(&delegation.request, &delegation.intent),
-            ..delegation
-        })
-        .collect()
 }
 
 // Saída de um turno que vai a um agente; `intent` guarda o item, o evento e o ping pedidos para ela.

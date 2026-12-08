@@ -12,10 +12,10 @@ use crate::orchestration::snapshot::ACTION_RETURN;
 use crate::providers::ModelTier;
 use crate::state::AppState;
 
+use super::delegation_brief::is_brief_of_kind;
 use super::economy::{layer_kind, ModelChoice};
 
 const LAYER_KIND_RESEARCH: &str = "pesquisar";
-const RESEARCH_REQUEST_PREFIX: &str = "Pedido de pesquisa";
 const SIMPLE_MAX_EFFORT: i64 = 2;
 const SIMPLE_MAX_FILES: usize = 1;
 const COMPLEX_MIN_EFFORT: i64 = 8;
@@ -354,7 +354,7 @@ fn facts_for(
     files.dedup();
     Some(StepFacts {
         is_research: layer_kind(snapshot, agent) == Some(LAYER_KIND_RESEARCH)
-            || request.starts_with(RESEARCH_REQUEST_PREFIX),
+            || is_brief_of_kind(request, LAYER_KIND_RESEARCH),
         effort: card.effort,
         files: files.len(),
         returns: db.count_item_returns(project_id, item_id, ACTION_RETURN).unwrap_or(0),

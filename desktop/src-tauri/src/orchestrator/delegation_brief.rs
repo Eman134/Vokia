@@ -1,0 +1,200 @@
+use tauri::{AppHandle, Manager};
+
+use crate::agents::{Agent, Team};
+use crate::db::OrchestrationSnapshot;
+use crate::orchestration::snapshot::placement_of;
+use crate::roles::RoleRegistry;
+
+const WHAT_MAX_CHARS: usize = 200;
+const WHY_MAX_CHARS: usize = 400;
+const WHERE_MAX_CHARS: usize = 400;
+const WHEN_MAX_CHARS: usize = 300;
+pub(crate) const TASK_MAX_CHARS: usize = 1200;
+const DONE_MAX_CHARS: usize = 400;
+const LIMITS_MAX_CHARS: usize = 400;
+const RETURNS_MAX_CHARS: usize = 300;
+const ROLE_MAX_CHARS: usize = 300;
+const ELLIPSIS: char = '…';
+
+const INSTRUCTIONS: &str = "Siga o <pedido_do_usuario> do card ao pé da letra: nomes, números e textos não mudam. Não invente o que falta; pare e reporte a lacuna exata. Faça só a <tarefa>.";
+const LIMITS_LABEL: &str = "Limites:";
+const WHAT_LABEL: &str = "O quê:";
+const WHY_LABEL: &str = "Por quê:";
+const WHERE_LABEL: &str = "Onde:";
+const WHEN_LABEL: &str = "Quando:";
+const DONE_LABEL: &str = "Pronto quando:";
+// A linha `@Nome: pedido` do modo texto não diz o retorno: o resultado volta a quem delegou.
+const DEFAULT_RETURNS: &str = "Responda a quem delegou com o resultado e o que ficou pendente.";
+
+// Campos que o agente que delega preenche; o app monta as seções, então o formato não depende do modelo.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct BriefFields {
+    pub(crate) what: Option<String>,
+    pub(crate) why: Option<String>,
+    pub(crate) where_: Option<String>,
+    pub(crate) when: Option<String>,
+    pub(crate) task: String,
+    pub(crate) done: Option<String>,
+    pub(crate) limits: Option<String>,
+    pub(crate) returns: Option<String>,
+}
+
+// Aviso (notify) só exige a tarefa; pedido de trabalho exige também os campos `required`.
+struct Rule {
+    name: &'static str,
+    max: usize,
+    required: bool,
+    purpose: &'static str,
+}
+
+const TASK_RULE: Rule = Rule { name: "task", max: TASK_MAX_CHARS, required: true, purpose: "o que entregar, descrito como resultado" };
+const WHAT_RULE: Rule = Rule { name: "what", max: WHAT_MAX_CHARS, required: true, purpose: "uma frase com o que fazer" };
+const WHY_RULE: Rule = Rule { name: "why", max: WHY_MAX_CHARS, required: true, purpose: "o objetivo do usuário que a tarefa atende" };
+const WHERE_RULE: Rule = Rule { name: "where", max: WHERE_MAX_CHARS, required: false, purpose: "arquivos e pastas" };
+const WHEN_RULE: Rule = Rule { name: "when", max: WHEN_MAX_CHARS, required: false, purpose: "do que depende e o que vem depois" };
+const DONE_RULE: Rule = Rule { name: "done", max: DONE_MAX_CHARS, required: true, purpose: "como saber que terminou" };
+const LIMITS_RULE: Rule = Rule { name: "limits", max: LIMITS_MAX_CHARS, required: false, purpose: "o que não fazer" };
+const RETURNS_RULE: Rule = Rule { name: "returns", max: RETURNS_MAX_CHARS, required: true, purpose: "a quem devolver e o que atualizar ou delegar ao terminar" };
+
+impl BriefFields {
+    // Texto livre (linha `@Nome:` ou aviso) vira só a tarefa.
+    pub(crate) fn from_task(task: &str) -> Self {
+        Self {
+            task: task.trim().to_string(),
+            ..Self::default()
+        }
+    }
+
+    // Campo longo é recusado, não cortado: o corte silencioso perderia justamente o detalhe que o executor precisa.
+    pub(crate) fn validate(&self, notify: bool) -> Result<(), String> {
+        check(&TASK_RULE, Some(&self.task))?;
+        if notify {
+            return Ok(());
+        }
+        check(&WHAT_RULE, self.what.as_deref())?;
+        check(&WHY_RULE, self.why.as_deref())?;
+        check(&WHERE_RULE, self.where_.as_deref())?;
+        check(&WHEN_RULE, self.when.as_deref())?;
+        check(&DONE_RULE, self.done.as_deref())?;
+        check(&LIMITS_RULE, self.limits.as_deref())?;
+        check(&RETURNS_RULE, self.returns.as_deref())
+    }
+
+    pub(crate) fn render(&self, role: &str, kind: Option<&str>, item_id: Option<&str>) -> String {
+        let mut sections = vec![format!("<papel>{role}</papel>")];
+        let instructions = match filled(self.limits.as_deref()) {
+            Some(limits) => format!("{INSTRUCTIONS} {LIMITS_LABEL} {limits}"),
+            None => INSTRUCTIONS.to_string(),
+        };
+        sections.push(format!("<instrucoes>{instructions}</instrucoes>"));
+        let four_w: Vec<String> = [
+            (WHAT_LABEL, self.what.as_deref()),
+            (WHY_LABEL, self.why.as_deref()),
+            (WHERE_LABEL, self.where_.as_deref()),
+            (WHEN_LABEL, self.when.as_deref()),
+        ]
+        .into_iter()
+        .filter_map(|(label, value)| filled(value).map(|value| format!("{label} {value}")))
+        .collect();
+        if !four_w.is_empty() {
+            sections.push(format!("<4w>\n{}\n</4w>", four_w.join("\n")));
+        }
+        let mut task = self.task.trim().to_string();
+        if let Some(done) = filled(self.done.as_deref()) {
+            task.push_str(&format!("\n{DONE_LABEL} {done}"));
+        }
+        sections.push(format!("<tarefa{}>\n{task}\n</tarefa>", task_attributes(kind, item_id)));
+        let returns = filled(self.returns.as_deref()).unwrap_or(DEFAULT_RETURNS);
+        sections.push(format!("<retorno>{returns}</retorno>"));
+        sections.join("\n")
+    }
+}
+
+fn check(rule: &Rule, value: Option<&str>) -> Result<(), String> {
+    let Some(value) = filled(value) else {
+        if rule.required {
+            return Err(format!(
+                "Informe o campo {} da delegação: {}.",
+                rule.name, rule.purpose
+            ));
+        }
+        return Ok(());
+    };
+    let length = value.chars().count();
+    if length > rule.max {
+        return Err(format!(
+            "O campo {} passa de {} caracteres ({length}). Encurte: descreva o resultado esperado, sem colar código, diffs nem números de linha.",
+            rule.name, rule.max
+        ));
+    }
+    Ok(())
+}
+
+fn filled(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|value| !value.is_empty())
+}
+
+pub(crate) fn is_brief_of_kind(request: &str, kind: &str) -> bool {
+    request.contains(&format!("<tarefa{}", task_attributes(Some(kind), None)))
+}
+
+fn task_attributes(kind: Option<&str>, item_id: Option<&str>) -> String {
+    let mut attributes = String::new();
+    if let Some(kind) = filled(kind) {
+        attributes.push_str(&format!(" tipo=\"{kind}\""));
+    }
+    if let Some(item_id) = filled(item_id) {
+        attributes.push_str(&format!(" card=\"{item_id}\""));
+    }
+    attributes
+}
+
+// Quem recebe já tem o papel completo no prompt de sistema; aqui vai só o lembrete curto de quem ele é no time.
+pub(crate) fn role_summary(
+    app: &AppHandle,
+    team: &Team,
+    snapshot: Option<&OrchestrationSnapshot>,
+    agent: &Agent,
+) -> String {
+    let name = team.name_of(agent);
+    let Some(profile) = team.profile(agent) else {
+        return format!("Você é {name}.");
+    };
+    let layer = snapshot.and_then(|snapshot| {
+        let placement = placement_of(snapshot, agent)?;
+        snapshot
+            .layers
+            .iter()
+            .find(|layer| layer.id == placement.layer_id)
+            .map(|layer| layer.name.clone())
+    });
+    // O resumo é só lembrete: papel ilegível no registro não impede a delegação, que segue sem a descrição.
+    let description = app
+        .state::<RoleRegistry>()
+        .find(&profile.role)
+        .ok()
+        .flatten()
+        .map(|role| role.description.trim().to_string())
+        .filter(|description| !description.is_empty());
+    let mut summary = format!("Você é {name}, {}", profile.role);
+    if let Some(layer) = layer {
+        summary.push_str(&format!(" (camada {layer})"));
+    }
+    if let Some(description) = description {
+        summary.push_str(&format!(": {description}"));
+    }
+    truncated(&summary, ROLE_MAX_CHARS)
+}
+
+fn truncated(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_string();
+    }
+    let mut cut: String = text.chars().take(max.saturating_sub(1)).collect();
+    cut.push(ELLIPSIS);
+    cut
+}
+
+#[cfg(test)]
+#[path = "../../tests/delegation_brief_tests.rs"]
+mod tests;

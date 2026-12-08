@@ -7,6 +7,7 @@ use crate::db::{
     REQUEST_KIND_VALUES, WHEN_EVENT_VALUES,
 };
 use crate::events::DecisionKind;
+use crate::orchestrator::delegation_brief::TASK_MAX_CHARS;
 use crate::state::{MAX_DELEGATION_PING_SECS, MIN_DELEGATION_PING_SECS};
 
 use super::registry::Binding;
@@ -113,7 +114,6 @@ const DELEGATION_GENERAL_KIND: &str = "geral";
 const DELEGATION_NO_ITEM: &str = "sem item";
 const DELEGATION_NOTICE_STATUS: &str = "aviso enviado";
 const DELEGATION_PENDING_STATUS: &str = "pendente";
-const DELEGATION_EMPTY_REQUEST: &str = "O pedido da delegação não pode ser vazio.";
 const DELEGATION_TO_SELF: &str = "Você não pode delegar a si mesmo.";
 
 const DECISION_REGISTERED: &str = "Decisão registrada. Termine a resposta agora.";
@@ -179,13 +179,14 @@ impl ToolScope {
     }
 }
 
-// Teto explícito do payload JSON de `tools/list` (baseline atual: ~12.8 KB Coordinator / ~10.7 KB Worker,
-// já com a tool `firecrawl`, que precisa estar à vista para o agente disparar o consentimento).
+// Teto explícito do payload JSON de `tools/list` (baseline atual: ~13.1 KB Coordinator / ~11.0 KB Worker,
+// já com a tool `firecrawl`, que precisa estar à vista para o agente disparar o consentimento, e com os campos
+// estruturados do `delegate`, que substituíram o texto livre que os líderes parafraseavam).
 // Impede inflação acidental de tokens fixos pagos a cada turno; novos comandos devem entrar em `commands/dispatcher.rs`.
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 12_780;
+pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 13_110;
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 10_670;
+pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 11_000;
 
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn definitions_for_scope(scope: ToolScope) -> Vec<Value> {
@@ -361,17 +362,24 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             DELEGATE,
-            "Delega um pedido a outro agente do time sem esperar a resposta. Pode chamar de novo para outros pedidos da mesma resposta (até 5); com notify true só avisa o agente, sem dar trabalho. Quando não houver mais pedidos, termine a resposta.",
+            "Delega trabalho a outro agente (até 5 por resposta; notify true só avisa e exige só task). O app monta as seções a partir de what, why (objetivo do usuário), where (arquivos), when (depende de/depois), task (resultado, sem código), done (pronto quando), limits e returns (a quem devolver, o que atualizar). Não parafraseie o pedido do usuário: o card o traz literal.",
             json!({
                 "agent": { "type": "string" },
-                "request": { "type": "string" },
+                "what": { "type": "string" },
+                "why": { "type": "string" },
+                "where": { "type": "string" },
+                "when": { "type": "string" },
+                "task": { "type": "string", "maxLength": TASK_MAX_CHARS },
+                "done": { "type": "string" },
+                "limits": { "type": "string" },
+                "returns": { "type": "string" },
                 "kind": { "type": "string", "enum": REQUEST_KIND_VALUES },
                 "event": { "type": "string", "enum": WHEN_EVENT_VALUES },
                 "item_id": { "type": "string" },
                 "ping_seconds": { "type": "integer", "minimum": MIN_DELEGATION_PING_SECS, "maximum": MAX_DELEGATION_PING_SECS },
                 "notify": { "type": "boolean" },
             }),
-            &["agent", "request"],
+            &["agent", "task"],
         ),
         tool(
             GET_VARIABLES,

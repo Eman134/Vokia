@@ -8,6 +8,7 @@ mod console;
 pub(crate) mod continuation;
 pub(crate) mod advisor;
 pub(crate) mod advisor_config;
+pub(crate) mod delegation_brief;
 pub(crate) mod economy;
 pub(crate) mod economy_config;
 mod emit;

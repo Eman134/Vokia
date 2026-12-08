@@ -12,6 +12,7 @@ use crate::db::{
 };
 use crate::events::RequestProposal;
 use crate::orchestration::policy::check_intent;
+use crate::orchestrator::delegation_brief::{role_summary, BriefFields};
 use crate::orchestrator::{variables_listing, with_cache};
 use crate::state::AppState;
 use crate::task::{Change, VarValue};
@@ -22,7 +23,7 @@ use super::backlog::{ember_delegation_to_leader, ensure_title_length};
 use super::{
     refusal_or_system, to_json, ToolText, VARIABLES_FAILURE, DECISION_ALREADY_REGISTERED,
     DECISION_REGISTERED, DELEGATION_CONTINUE, DELEGATION_DUPLICATE,
-    DELEGATION_EMPTY_REQUEST, DELEGATION_GENERAL_KIND, DELEGATION_LIMIT, DELEGATION_NO_ITEM,
+    DELEGATION_GENERAL_KIND, DELEGATION_LIMIT, DELEGATION_NO_ITEM,
     DELEGATION_NOTICE_STATUS, DELEGATION_PENDING_STATUS, DELEGATION_REGISTERED, DELEGATION_TO_SELF, EMPTY_VALUE, INVALID_OP, MAX_DELEGATIONS_PER_REPLY, NON_INTEGER_VALUE, NO_VARIABLES_IN_EXCHANGE, OP_APPEND, OP_SET,
     PROPOSAL_ALREADY_REGISTERED, PROPOSAL_EMPTY_TITLE, PROPOSAL_REGISTERED,
     SYSTEM_FAILURE, UNSUPPORTED_VALUE,
@@ -38,7 +39,15 @@ pub(super) struct SetVariableArgs {
 #[derive(Deserialize)]
 pub(super) struct DelegateArgs {
     agent: String,
-    request: String,
+    task: String,
+    what: Option<String>,
+    why: Option<String>,
+    #[serde(rename = "where")]
+    where_: Option<String>,
+    when: Option<String>,
+    done: Option<String>,
+    limits: Option<String>,
+    returns: Option<String>,
     kind: Option<String>,
     event: Option<String>,
     item_id: Option<String>,
@@ -147,10 +156,18 @@ fn item_text(value: &Value) -> Result<String, String> {
 }
 
 pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -> ToolText {
-    let request = args.request.trim();
-    if request.is_empty() {
-        return Err(DELEGATION_EMPTY_REQUEST.to_string());
-    }
+    let notify = args.notify.unwrap_or(false);
+    let brief = BriefFields {
+        what: args.what,
+        why: args.why,
+        where_: args.where_,
+        when: args.when,
+        task: args.task.trim().to_string(),
+        done: args.done,
+        limits: args.limits,
+        returns: args.returns,
+    };
+    brief.validate(notify)?;
     let team = app
         .state::<AgentRegistry>()
         .team()
@@ -173,7 +190,6 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
     }
     let kind = optional_choice(args.kind.as_deref(), REQUEST_KIND_VALUES, KIND_INVALID)?;
     let event = optional_choice(args.event.as_deref(), WHEN_EVENT_VALUES, EVENT_INVALID)?;
-    let notify = args.notify.unwrap_or(false);
     let item_id = args
         .item_id
         .as_deref()
@@ -205,17 +221,24 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
         Room::Repeated => return Ok(DELEGATION_DUPLICATE.to_string()),
         Room::Open => {}
     }
+    let snapshot = orchestration_snapshot(app)?;
     if !notify {
         if binding.agent == Agent::ember() {
             ember_delegation_to_leader(app, binding, &helper, intent.item_id.as_deref())?;
         }
-        let snapshot = orchestration_snapshot(app)?;
         check_intent(snapshot.as_ref(), &team, &binding.agent, &helper, kind, event)?;
     }
+    // Aviso não é trabalho: vai como texto simples, sem as seções do pedido.
+    let request = if notify {
+        brief.task
+    } else {
+        let role = role_summary(app, &team, snapshot.as_ref(), &helper);
+        brief.render(&role, intent.kind.as_deref(), intent.item_id.as_deref())
+    };
     let mut slot = binding.slot.lock();
     slot.delegations.push(Delegation {
         agent: helper,
-        request: request.to_string(),
+        request,
         intent,
     });
     Ok(delegation_registered(&slot.delegations, &team))

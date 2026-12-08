@@ -11,7 +11,7 @@ static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 const TOOLS_RULE_TEXT: &str =
     "Use Vokia tools to read/update backlog, request user decisions, and manage task variables; NEVER invent IDs or paste full plans into request_decision.";
-const DELEGATE_TOOL_TEXT: &str = "delegate (agent, request";
+const DELEGATE_TOOL_TEXT: &str = "delegate (agent, what, why, task, done, returns";
 const OLD_MARKERS: [&str; 6] = ["#card", "#decisao", "@<Nome>", "$nome", "@time", "+= item"];
 
 fn with_team(check: impl FnOnce(&Team)) {

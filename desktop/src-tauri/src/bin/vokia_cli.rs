@@ -796,13 +796,34 @@ fn parse_request_decision(rest: &[String]) -> Result<Action, String> {
     })
 }
 
+// Flag da CLI e campo do brief na ferramenta delegate; a validação dos obrigatórios fica no app.
+const DELEGATE_BRIEF_FLAGS: [(&str, &str); 7] = [
+    ("--what", "what"),
+    ("--why", "why"),
+    ("--where", "where"),
+    ("--when", "when"),
+    ("--done", "done"),
+    ("--limits", "limits"),
+    ("--returns", "returns"),
+];
+
 fn parse_delegate(rest: &[String]) -> Result<Action, String> {
-    let flags = parse_flags(rest, &["--agent", "--request", "--kind", "--event", "--item-id", "--ping-seconds"])?;
+    let mut allowed = vec!["--agent", "--task", "--kind", "--event", "--item-id", "--ping-seconds", "--notify"];
+    allowed.extend(DELEGATE_BRIEF_FLAGS.iter().map(|(flag, _)| *flag));
+    let flags = parse_flags(rest, &allowed)?;
     let agent = require_one(&flags, "--agent")?;
-    let request = require_one(&flags, "--request")?;
+    let task = require_one(&flags, "--task")?;
     let mut map = Map::new();
     map.insert("agent".to_string(), json!(agent));
-    map.insert("request".to_string(), json!(request));
+    map.insert("task".to_string(), json!(task));
+    for (flag, field) in DELEGATE_BRIEF_FLAGS {
+        if let Some(value) = get_one(&flags, flag) {
+            map.insert(field.to_string(), json!(value));
+        }
+    }
+    if get_one(&flags, "--notify").is_some_and(|value| value == "true") {
+        map.insert("notify".to_string(), json!(true));
+    }
     if let Some(k) = get_one(&flags, "--kind") {
         map.insert("kind".to_string(), json!(k));
     }
@@ -1106,7 +1127,7 @@ Uso:
   vokia-cli delete-card --item-id <id>
   vokia-cli request-decision --kind <k> --title <t> [--detail <d>] [--option <o>]...
   vokia-cli propose-request --title <t> [--detail <d>]
-  vokia-cli delegate --agent <a> --request <r> [--kind <k>] [--event <e>] [--item-id <id>] [--ping-seconds <s>]
+  vokia-cli delegate --agent <a> --task <t> --what <o quê> --why <por quê> --done <pronto quando> --returns <retorno> [--where <onde>] [--when <quando>] [--limits <limites>] [--kind <k>] [--event <e>] [--item-id <id>] [--ping-seconds <s>] [--notify true]
   vokia-cli get-variables
   vokia-cli set-variable --name <n> --op <set|append> --value <v> [--int] [--share]
   vokia-cli get-orchestration

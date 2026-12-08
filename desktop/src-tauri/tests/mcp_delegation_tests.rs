@@ -8,7 +8,7 @@ const REGISTERED: &str = "Delegação registrada.";
 const DUPLICATE: &str =
     "Delegação repetida ignorada: esse agente já recebeu este tipo de pedido neste item nesta resposta.";
 const LIMIT: &str = "Limite de delegações por resposta atingido.";
-const EMPTY_REQUEST: &str = "O pedido da delegação não pode ser vazio.";
+const EMPTY_TASK: &str = "Informe o campo task da delegação: o que entregar, descrito como resultado.";
 const TO_SELF: &str = "Você não pode delegar a si mesmo.";
 const MAX_PER_REPLY: usize = 5;
 
@@ -16,11 +16,43 @@ fn agent(id: &str) -> Agent {
     Agent::from_stored(id).expect("agente")
 }
 
+// Pedido de trabalho com os campos obrigatórios do brief; os testes variam só o destino e a tarefa.
+fn work(agent: &str, task: &str) -> serde_json::Value {
+    json!({
+        "agent": agent,
+        "what": "Fazer a tarefa",
+        "why": "O usuário pediu",
+        "task": task,
+        "done": "Entregue",
+        "returns": "Devolva o resultado"
+    })
+}
+
+fn with(mut arguments: serde_json::Value, extra: serde_json::Value) -> serde_json::Value {
+    for (key, value) in extra.as_object().expect("objeto") {
+        arguments[key] = value.clone();
+    }
+    arguments
+}
+
+// Aviso vai como texto simples; trabalho vai no brief, cuja <tarefa> é a primeira linha depois da tag.
+// A tag abre linha própria: as instruções também citam <tarefa>, no meio do texto.
+const TASK_TAG: &str = "\n<tarefa";
+
+fn task_of(request: &str) -> &str {
+    let Some(start) = request.find(TASK_TAG) else {
+        return request;
+    };
+    let body = &request[start..];
+    let body = &body[body.find(">\n").expect("tag da tarefa") + 2..];
+    body.lines().next().unwrap_or_default()
+}
+
 fn requests(collected: &ExchangeOutcome) -> Vec<&str> {
     collected
         .delegations
         .iter()
-        .map(|delegation| delegation.request.as_str())
+        .map(|delegation| task_of(&delegation.request))
         .collect()
 }
 
@@ -34,7 +66,7 @@ fn delegate_registra_agente_e_pedido_no_slot_sem_bloquear() {
     let outcome = world.call(
         &axiom,
         "delegate",
-        json!({ "agent": " vexa ", "request": " Revise o login " }),
+        work(" vexa ", " Revise o login "),
     );
     let collected = axiom.slot.end();
 
@@ -42,7 +74,7 @@ fn delegate_registra_agente_e_pedido_no_slot_sem_bloquear() {
     assert!(outcome.text.starts_with(REGISTERED), "{}", outcome.text);
     assert_eq!(collected.delegations.len(), 1);
     assert_eq!(collected.delegations[0].agent, agent("vexa"));
-    assert_eq!(collected.delegations[0].request, "Revise o login");
+    assert_eq!(task_of(&collected.delegations[0].request), "Revise o login");
 }
 
 #[test]
@@ -55,7 +87,7 @@ fn delegar_a_si_mesmo_e_recusado_e_nada_e_gravado() {
     let outcome = world.call(
         &axiom,
         "delegate",
-        json!({ "agent": world.leader_name(), "request": "Faça isso" }),
+        work(&world.leader_name(), "Faça isso"),
     );
 
     assert!(outcome.is_error);
@@ -73,7 +105,7 @@ fn agente_inexistente_e_recusado_e_a_frase_lista_os_colegas_sem_o_proprio_agente
     let outcome = world.call(
         &axiom,
         "delegate",
-        json!({ "agent": "Fantasma", "request": "Faça isso" }),
+        work("Fantasma", "Faça isso"),
     );
 
     assert!(outcome.is_error);
@@ -104,10 +136,10 @@ fn pedido_vazio_ou_em_branco_e_recusado() {
         let outcome = world.call(
             &axiom,
             "delegate",
-            json!({ "agent": "Vexa", "request": request }),
+            work("Vexa", request),
         );
         assert!(outcome.is_error);
-        assert_eq!(outcome.text, EMPTY_REQUEST);
+        assert_eq!(outcome.text, EMPTY_TASK);
     }
 
     assert!(axiom.slot.end().delegations.is_empty());
@@ -123,12 +155,12 @@ fn delegacao_igual_na_mesma_resposta_e_ignorada_com_aviso_e_a_primeira_fica() {
     world.call(
         &axiom,
         "delegate",
-        json!({ "agent": "Vexa", "request": "Primeiro" }),
+        work("Vexa", "Primeiro"),
     );
     let second = world.call(
         &axiom,
         "delegate",
-        json!({ "agent": "Vexa", "request": "Segundo" }),
+        work("Vexa", "Segundo"),
     );
     let collected = axiom.slot.end();
 
@@ -149,17 +181,17 @@ fn varias_delegacoes_na_mesma_resposta_ficam_registradas_com_contexto() {
     world.call(
         &axiom,
         "delegate",
-        json!({ "agent": "Ember", "request": "Começamos o item", "notify": true }),
+        json!({ "agent": "Ember", "task": "Começamos o item", "notify": true }),
     );
     world.call(
         &axiom,
         "delegate",
-        json!({ "agent": "Vexa", "request": "Lote 1", "item_id": first_card }),
+        with(work("Vexa", "Lote 1"), json!({ "item_id": first_card })),
     );
     let last = world.call(
         &axiom,
         "delegate",
-        json!({ "agent": "Vexa", "request": "Lote 2", "item_id": second_card }),
+        with(work("Vexa", "Lote 2"), json!({ "item_id": second_card })),
     );
     let collected = axiom.slot.end();
 
@@ -200,20 +232,20 @@ fn aviso_nao_ocupa_vaga_e_o_teto_recusa_a_delegacao_alem_de_cinco() {
     world.call(
         &axiom,
         "delegate",
-        json!({ "agent": "Ember", "request": "Aviso", "notify": true }),
+        json!({ "agent": "Ember", "task": "Aviso", "notify": true }),
     );
     for card in &cards[..MAX_PER_REPLY] {
         let outcome = world.call(
             &axiom,
             "delegate",
-            json!({ "agent": "Vexa", "request": "Faça", "item_id": card }),
+            with(work("Vexa", "Faça"), json!({ "item_id": card })),
         );
         assert!(!outcome.is_error, "{}", outcome.text);
     }
     let refused = world.call(
         &axiom,
         "delegate",
-        json!({ "agent": "Vexa", "request": "Faça", "item_id": cards[MAX_PER_REPLY] }),
+        with(work("Vexa", "Faça"), json!({ "item_id": cards[MAX_PER_REPLY] })),
     );
     let collected = axiom.slot.end();
 
@@ -329,7 +361,7 @@ mod map_rules {
         let outcome = world.call(
             &axiom,
             "delegate",
-            json!({ "agent": "Sentry", "request": "Revise" }),
+            work("Sentry", "Revise"),
         );
         let collected = axiom.slot.end();
 
@@ -352,7 +384,7 @@ mod map_rules {
         let outcome = world.call(
             &axiom,
             "delegate",
-            json!({ "agent": "Vexa", "request": "Corrija", "event": "testes_falharam" }),
+            with(work("Vexa", "Corrija"), json!({ "event": "testes_falharam" })),
         );
         let collected = axiom.slot.end();
 
@@ -372,14 +404,14 @@ mod map_rules {
         let outcome = world.call(
             &axiom,
             "delegate",
-            json!({ "agent": "Vexa", "request": "Implemente", "event": "plano_aprovado" }),
+            with(work("Vexa", "Implemente"), json!({ "event": "plano_aprovado" })),
         );
         let collected = axiom.slot.end();
 
         assert!(!outcome.is_error, "{}", outcome.text);
         assert_eq!(collected.delegations.len(), 1);
         assert_eq!(collected.delegations[0].agent, agent("vexa"));
-        assert_eq!(collected.delegations[0].request, "Implemente");
+        assert_eq!(task_of(&collected.delegations[0].request), "Implemente");
     }
 
     #[test]
@@ -393,7 +425,7 @@ mod map_rules {
         let outcome = world.call(
             &axiom,
             "delegate",
-            json!({ "agent": "Vexa", "request": "Teste", "kind": "testar" }),
+            with(work("Vexa", "Teste"), json!({ "kind": "testar" })),
         );
         let collected = axiom.slot.end();
 
@@ -416,12 +448,12 @@ mod map_rules {
         world.call(
             &axiom,
             "delegate",
-            json!({ "agent": "Vexa", "request": "Um" }),
+            work("Vexa", "Um"),
         );
         let second = world.call(
             &axiom,
             "delegate",
-            json!({ "agent": "Vexa", "request": "Dois" }),
+            work("Vexa", "Dois"),
         );
         let collected = axiom.slot.end();
 
@@ -447,14 +479,14 @@ mod map_rules {
         let refused = world.call(
             &axiom,
             "delegate",
-            json!({ "agent": "Vexa", "request": "Faça", "item_id": foreign }),
+            with(work("Vexa", "Faça"), json!({ "item_id": foreign })),
         );
         let after_refusal = axiom.slot.end();
         axiom.slot.begin(None, None, None);
         let accepted = world.call(
             &axiom,
             "delegate",
-            json!({ "agent": "Vexa", "request": "Faça", "item_id": own }),
+            with(work("Vexa", "Faça"), json!({ "item_id": own })),
         );
         let collected = axiom.slot.end();
 
@@ -509,7 +541,7 @@ fn delegate_com_item_id_recusa_agente_sem_suporte_a_mcp_conforme_d2() {
         let outcome_card = world.call(
             &axiom,
             "delegate",
-            json!({ "agent": "Vexa", "request": "Faça o card", "item_id": card }),
+            with(work("Vexa", "Faça o card"), json!({ "item_id": card })),
         );
         let after = axiom.slot.end();
         assert!(!outcome_card.is_error, "deveria aceitar delegação de card para {cli}: {}", outcome_card.text);
@@ -521,7 +553,7 @@ fn delegate_com_item_id_recusa_agente_sem_suporte_a_mcp_conforme_d2() {
         let outcome_text = world.call(
             &axiom,
             "delegate",
-            json!({ "agent": "Vexa", "request": "Responda em texto" }),
+            work("Vexa", "Responda em texto"),
         );
         let after_text = axiom.slot.end();
         assert!(!outcome_text.is_error, "deveria aceitar texto para {cli}: {}", outcome_text.text);
@@ -537,10 +569,10 @@ fn delegate_leva_ping_seconds_ao_slot_e_o_schema_publica_os_limites() {
     let axiom = world.leader(project);
 
     axiom.slot.begin(None, None, None);
-    let outcome = world.call(&axiom, "delegate", json!({ "agent": "vexa", "request": "Revise", "ping_seconds": 45 }));
+    let outcome = world.call(&axiom, "delegate", with(work("vexa", "Revise"), json!({ "ping_seconds": 45 })));
     let with_ping = axiom.slot.end();
     axiom.slot.begin(None, None, None);
-    world.call(&axiom, "delegate", json!({ "agent": "vexa", "request": "Revise" }));
+    world.call(&axiom, "delegate", work("vexa", "Revise"));
     let without_ping = axiom.slot.end();
 
     assert!(!outcome.is_error, "{}", outcome.text);
@@ -553,4 +585,34 @@ fn delegate_leva_ping_seconds_ao_slot_e_o_schema_publica_os_limites() {
     assert_eq!(ping["minimum"], 5);
     assert_eq!(ping["maximum"], 300);
     assert_eq!(delegate["inputSchema"]["properties"]["notify"]["type"], "boolean");
+}
+
+#[test]
+fn delegacao_de_trabalho_chega_no_brief_com_papel_e_campo_obrigatorio_faltando_e_recusado() {
+    let world = world();
+    let project = world.project("a");
+    let axiom = world.leader(project);
+    let card = world.create(&axiom, "Login");
+
+    axiom.slot.begin(None, None, None);
+    let accepted = world.call(
+        &axiom,
+        "delegate",
+        with(work("Vexa", "Ajuste o login"), json!({ "item_id": card, "kind": "implementar" })),
+    );
+    let missing_returns = world.call(
+        &axiom,
+        "delegate",
+        json!({ "agent": "Sentry", "what": "Revisar", "why": "Pedido", "task": "Revise", "done": "Ok" }),
+    );
+    let collected = axiom.slot.end();
+
+    assert!(!accepted.is_error, "{}", accepted.text);
+    assert!(missing_returns.is_error);
+    assert!(missing_returns.text.starts_with("Informe o campo returns "), "{}", missing_returns.text);
+    assert_eq!(collected.delegations.len(), 1);
+    let request = &collected.delegations[0].request;
+    assert!(request.starts_with("<papel>Você é Vexa"), "{request}");
+    assert!(request.contains(&format!("<tarefa tipo=\"implementar\" card=\"{card}\">")), "{request}");
+    assert!(request.contains("<retorno>Devolva o resultado</retorno>"), "{request}");
 }

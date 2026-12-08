@@ -33,6 +33,9 @@ const SCRIPT_KEY = {
 
 const RESEARCH_INSTRUCTION =
   'Pesquise o código relevante da pasta do projeto com as ferramentas de leitura, entenda o que deve ser feito e decomponha em lotes pequenos e verificáveis.'
+// Vem no pedido, não no prompt de sistema: quem tria pode ser um executor, que não carrega as regras de coordenação.
+const TRIAGE_TOOLS_INSTRUCTION =
+  'Antes de planejar, chame get_orchestration para ver camadas, arestas e quem faz cada etapa. Classifique o esforço do card na escala Fibonacci (1, 2, 3, 5, 8 ou 13) com update_card e grave o plano com save_item_plan.'
 const QUICK_INSTRUCTION = 'Triagem básica: delegue apenas ao agente Líder (sem incluir todo o time) e mantenha um plano enxuto.'
 const FULL_INSTRUCTION = 'Triagem completa: faça uma pesquisa completa e inclua todo o time necessário nas etapas.'
 const QUESTION_INSTRUCTION =
@@ -213,6 +216,7 @@ export function buildPlanPrompt(item: BacklogItem, depth: PlanDepth, detailLevel
   if (item.criteria?.length) parts.push(`Critérios:\n${item.criteria.map((criterion) => `- ${criterion.text}`).join(LINE_SEPARATOR)}`)
   parts.push(
     RESEARCH_INSTRUCTION,
+    TRIAGE_TOOLS_INSTRUCTION,
     depth === 'rapido' ? QUICK_INSTRUCTION : FULL_INSTRUCTION,
     DETAIL_LEVEL_INSTRUCTIONS[detailLevel],
     PRESERVE_REQUEST_INSTRUCTION,

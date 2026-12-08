@@ -313,6 +313,12 @@ fn worker_nao_ve_orientacao_de_ferramentas_que_nao_recebe() {
         assert!(!worker.contains("app_command_call"), "{worker}");
         assert!(worker.contains("delegate"));
         assert!(worker.contains(TOOLS_RULE));
+        assert!(!worker.contains(COORDINATION_RULE), "{worker}");
+        assert!(!worker.contains(crate::plan_proposal::PLAN_PROTOCOL_HINT), "{worker}");
+        assert!(!worker.contains("Fibonacci"), "{worker}");
+        let worker_cli = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::VokiaCli, ToolScope::Worker, None);
+        assert!(!worker_cli.contains(COORDINATION_RULE_VOKIA_CLI), "{worker_cli}");
+        assert!(!worker_cli.contains("--request"), "{worker_cli}");
 
         let coordinator = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::Mcp, ToolScope::Coordinator, None);
         assert!(coordinator.contains(ADMIN_TOOLS_RULE));

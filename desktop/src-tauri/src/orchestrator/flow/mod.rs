@@ -54,7 +54,7 @@ use super::runs::{
 use super::session_pool::ExchangeSessions;
 use super::text_fallback::{read_reply, TextContext};
 use super::turns::{
-    count_passage, edge_passages, first_speaker, open_decision, record_passage, run_turns,
+    briefed_text_delegation, count_passage, edge_passages, first_speaker, open_decision, record_passage, run_turns,
     with_cache, Exchange, USER_LABEL,
 };
 use super::validation::{self, VALIDATION_RETURN};
@@ -1958,7 +1958,7 @@ async fn answer_once(
     }
     let mut delegations: Vec<(Agent, String)> = Vec::new();
     if reply.outcome.delegations.is_empty() {
-        delegations.extend(read.delegation);
+        delegations.extend(read.delegation.map(|delegation| briefed_text_delegation(exchange, delegation)));
     } else {
         for delegation in reply.outcome.delegations {
             if delegation.intent.notify {
