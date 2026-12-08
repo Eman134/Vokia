@@ -1,4 +1,4 @@
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::claude::{TurnActivity, TurnUsage};
@@ -213,6 +213,20 @@ impl Db {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    // Última fala de agente na thread: é o entregável que o usuário revisa no ponto de revisão da etapa.
+    pub fn last_agent_reply(&self, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {
+        let conn = self.conn()?;
+        Ok(conn
+            .query_row(
+                "SELECT text FROM messages \
+                 WHERE project_id = ?1 AND item_id = ?2 AND from_agent <> ?3 AND trim(text) <> '' \
+                 ORDER BY id DESC LIMIT 1",
+                params![project_id, item_id, Speaker::User.as_str()],
+                |row| row.get(0),
+            )
+            .optional()?)
     }
 
     pub fn load_history(&self, project_id: i64) -> Result<Vec<VokiaEvent>, DbError> {

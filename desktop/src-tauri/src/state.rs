@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -25,7 +25,6 @@ pub struct AppState {
     pub archive: Mutex<Vec<TaskRecord>>,
     pub permissions: PermissionBroker,
     pub decisions: Mutex<HashMap<u64, PendingDecision>>,
-    pub next_decision_id: AtomicU64,
     pub console: ConsoleLog,
     pub cooldowns: Mutex<CooldownTracker>,
     pub temporary_overrides: Mutex<HashMap<Agent, TemporaryOverride>>,
@@ -35,6 +34,7 @@ pub struct AppState {
     pub turn_plans: TurnPlanStore,
     pub continuations: ContinuationRegistry,
     pub memory_review_active: AtomicBool,
+    pub task_cards: crate::orchestrator::task_card::TaskCardQueue,
 }
 
 impl AppState {
@@ -47,7 +47,6 @@ impl AppState {
             archive: Mutex::new(Vec::new()),
             permissions: PermissionBroker::default(),
             decisions: Mutex::new(HashMap::new()),
-            next_decision_id: AtomicU64::new(0),
             console: ConsoleLog::default(),
             cooldowns: Mutex::new(CooldownTracker::default()),
             temporary_overrides: Mutex::new(HashMap::new()),
@@ -56,6 +55,7 @@ impl AppState {
             routing: Default::default(),
             turn_plans: TurnPlanStore::default(),
             continuations: ContinuationRegistry::default(),
+            task_cards: Default::default(),
             memory_review_active: AtomicBool::new(false),
         }
     }
@@ -74,10 +74,28 @@ pub struct PendingDecision {
     pub project_id: i64,
     pub kind: crate::events::DecisionKind,
     pub title: String,
+    pub detail: String,
     pub request: String,
     pub item_id: Option<String>,
     // Opções da decisão: quando o Ember pergunta o projeto, a escolha troca o projeto do pedido.
     pub options: Vec<String>,
+    pub channel_id: Option<i64>,
+}
+
+impl PendingDecision {
+    pub fn event(&self, id: u64) -> crate::events::VokiaEvent {
+        crate::events::VokiaEvent::Decision {
+            id,
+            agent: self.agent.clone(),
+            kind: self.kind,
+            title: self.title.clone(),
+            detail: self.detail.clone(),
+            options: self.options.clone(),
+            project_id: Some(self.project_id),
+            item_id: self.item_id.clone(),
+            channel_id: self.channel_id,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -141,6 +159,7 @@ pub struct QueuedJob {
 #[serde(rename_all = "snake_case")]
 pub enum WaitingReason {
     Paused,
+    TaskPaused,
     WorktreeLimit,
     MaxParallel,
 }

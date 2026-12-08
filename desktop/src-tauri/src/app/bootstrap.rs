@@ -79,6 +79,7 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
                 state.usage.set_pause_threshold(threshold);
             }
             crate::orchestrator::economy::load_state(app.handle());
+            crate::orchestrator::decision_store::restore(app.handle()).map_err(|error| error.to_string())?;
         }
     }
     // Um anexo nunca enviado é sobra de rascunho; falha na limpeza não pode impedir o app de abrir.

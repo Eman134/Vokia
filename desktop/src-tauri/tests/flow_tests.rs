@@ -496,6 +496,8 @@ mod waiting_reconcile {
                 request: "r".to_string(),
                 item_id: None,
                 options: Vec::new(),
+                detail: String::new(),
+                channel_id: None,
             },
         );
 
@@ -584,6 +586,8 @@ mod waiting_reconcile {
                 request: "Card teste".to_string(),
                 item_id: Some(created.id),
                 options: vec!["Concluir".to_string(), "Devolver".to_string()],
+                detail: String::new(),
+                channel_id: None,
             },
         );
         emit_state(world.app.handle(), project.id, axiom, AgentState::Waiting, None).unwrap();
@@ -1153,6 +1157,8 @@ mod orchestration_continuity {
                     request: "pedido".to_string(),
                     item_id: item.map(str::to_string),
                     options: Vec::new(),
+                    detail: String::new(),
+                    channel_id: None,
                 },
             );
         }

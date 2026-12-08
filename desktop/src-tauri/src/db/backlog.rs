@@ -72,7 +72,7 @@ const USER_REQUEST_EDIT_LABEL: &str = "o pedido do usuário";
 const ITEM_COLUMNS: &str = "id, public_id, title, \"type\", state, stage, triage_step, parent, feature, \
     description, plan, who, \"by\", is_new, \"column\", priority, estimate, effort, tags, tasks, criteria, \
     questions, links, activity, children_total, children_done, origin, branch, worktree_path, \
-    closed_by, closed_at, auto_attempts, plan_note, sprint_id, cycle_started_at, user_request";
+    closed_by, closed_at, auto_attempts, plan_note, sprint_id, cycle_started_at, user_request, review_gate";
 
 const UPSERT_ITEM_SQL: &str = "INSERT INTO backlog_items (project_id, id, public_id, title, \"type\", state, \
     stage, triage_step, parent, feature, description, plan, who, \"by\", is_new, \"column\", \
@@ -280,6 +280,9 @@ pub struct BacklogItem {
     pub last_activity_at: Option<i64>,
     #[serde(default)]
     pub interaction_count: u32,
+    // Etapa de plano marcada para revisão: ao concluir, o plano espera o usuário aprovar antes de seguir.
+    #[serde(default)]
+    pub review_gate: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<ItemError>,
 }
@@ -739,6 +742,24 @@ impl Db {
         refresh_parent_of(&tx, project_id, id)?;
         tx.commit()?;
         Ok(())
+    }
+
+    pub fn set_review_gate(&self, project_id: i64, stage_id: &str, enabled: bool) -> Result<BacklogItem, DbError> {
+        let conn = self.conn()?;
+        ensure_project(&conn, project_id)?;
+        let stage = find_card(&conn, project_id, stage_id)?;
+        let is_stage = stage
+            .parent
+            .as_deref()
+            .is_some_and(|parent| plan_stage_number(parent, stage_id).is_some());
+        if !is_stage {
+            return Err(DbError::NotPlanStage(stage_id.to_string()));
+        }
+        conn.execute(
+            "UPDATE backlog_items SET review_gate = ?3 WHERE project_id = ?1 AND id = ?2",
+            params![project_id, stage_id, enabled],
+        )?;
+        Ok(BacklogItem { review_gate: enabled, ..stage })
     }
 
     pub fn bump_auto_attempts(&self, project_id: i64, id: &str) -> Result<i64, DbError> {
@@ -1717,6 +1738,7 @@ fn fresh_card(id: &str, draft: CardDraft<'_>) -> BacklogItem {
         sprint_id: None,
         last_activity_at: None,
         interaction_count: 0,
+        review_gate: false,
     }
 }
 
@@ -2600,7 +2622,7 @@ fn enrich_item_metrics(
     .max();
 }
 
-pub(super) fn parse_activity_timestamp_ms(raw: &str) -> Option<i64> {
+pub(crate) fn parse_activity_timestamp_ms(raw: &str) -> Option<i64> {
     let naive = NaiveDateTime::parse_from_str(raw.trim(), ACTIVITY_TIME_FORMAT).ok()?;
     naive
         .and_local_timezone(Local)
@@ -2656,6 +2678,7 @@ fn broken_item_from_row(row: &Row<'_>, error: DbError) -> rusqlite::Result<Backl
         sprint_id: row.get("sprint_id").ok().flatten(),
         last_activity_at: row.get("cycle_started_at").ok().flatten(),
         interaction_count: 0,
+        review_gate: row.get("review_gate").ok().unwrap_or(false),
         is_new: None,
         column: BOARD_COLUMNS.contains(&column.as_str()).then_some(column),
         priority: None,
@@ -2723,6 +2746,7 @@ fn item_from_row(row: &Row<'_>) -> Result<BacklogItem, DbError> {
         sprint_id: row.get("sprint_id")?,
         last_activity_at: row.get("cycle_started_at")?,
         interaction_count: 0,
+        review_gate: row.get("review_gate")?,
         error: None,
         id,
     };

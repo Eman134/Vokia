@@ -20,6 +20,7 @@ pub(crate) mod routing;
 pub(crate) mod search;
 pub(crate) mod settings;
 pub(crate) mod sprints;
+pub(crate) mod task_card;
 pub(crate) mod team;
 pub(crate) mod turn_plan;
 pub(crate) mod usage;

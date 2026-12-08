@@ -881,6 +881,9 @@ fn wake_leader_if_needed(
         let state = app.state::<AppState>();
         let mut context = RequestContext::new(None, item_id, channel_id);
         context.silent = true;
+        if super::super::task_card::hold_if_paused(&app, project_id, from.clone(), leader.clone(), &text, &context) {
+            return;
+        }
         let _ = handle_request_from(&app, &state, &text, from, leader, project_id, context).await;
     });
     true

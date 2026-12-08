@@ -6,11 +6,9 @@ use crate::mcp::SlotDecision;
 use crate::orchestration::policy;
 use crate::task::{TaskDefinition, TaskKind, Variable};
 
-use super::super::validation::VALIDATION_RETURN;
-
-pub(super) fn returns_without_motive(answer: &str) -> bool {
+pub(super) fn answers_without_motive(answer: &str, prefix: &str) -> bool {
     answer
-        .strip_prefix(VALIDATION_RETURN)
+        .strip_prefix(prefix)
         .is_some_and(|rest| rest.trim_start_matches(':').trim().is_empty())
 }
 
@@ -45,13 +43,23 @@ pub(super) fn parallel_definition(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::super::validation::VALIDATION_RETURN;
 
     #[test]
     fn devolucao_sem_motivo_exige_texto_nao_vazio() {
-        assert!(returns_without_motive(VALIDATION_RETURN));
-        assert!(returns_without_motive(&format!("{VALIDATION_RETURN}:   ")));
-        assert!(!returns_without_motive(&format!("{VALIDATION_RETURN}: faltou teste")));
-        assert!(!returns_without_motive("Concluir"));
+        assert!(answers_without_motive(VALIDATION_RETURN, VALIDATION_RETURN));
+        assert!(answers_without_motive(&format!("{VALIDATION_RETURN}:   "), VALIDATION_RETURN));
+        assert!(!answers_without_motive(&format!("{VALIDATION_RETURN}: faltou teste"), VALIDATION_RETURN));
+        assert!(!answers_without_motive("Concluir", VALIDATION_RETURN));
+    }
+
+    #[test]
+    fn ajuste_de_etapa_sem_motivo_e_recusado_e_aprovar_segue() {
+        use super::super::super::checkpoint::{CHECKPOINT_ADJUST, CHECKPOINT_APPROVE};
+        assert!(answers_without_motive(CHECKPOINT_ADJUST, CHECKPOINT_ADJUST));
+        assert!(answers_without_motive(&format!("{CHECKPOINT_ADJUST}: "), CHECKPOINT_ADJUST));
+        assert!(!answers_without_motive(&format!("{CHECKPOINT_ADJUST}: cenas mais curtas"), CHECKPOINT_ADJUST));
+        assert!(!answers_without_motive(CHECKPOINT_APPROVE, CHECKPOINT_ADJUST));
     }
 
     #[test]

@@ -1,5 +1,4 @@
 use std::path::Path;
-use std::sync::atomic::Ordering;
 
 use tauri::{AppHandle, Manager};
 
@@ -1316,7 +1315,7 @@ fn conclude(
 }
 
 // Quem decide fica Waiting até a resposta virar um novo pedido; quem delegou a ele volta a Idle.
-// Guarda a decisão pendente e avisa a tela; a resposta do usuário volta pelo pedido salvo aqui.
+// Grava a decisão (sobrevive ao fechamento do app), guarda em memória e avisa a tela; a resposta volta pelo pedido salvo aqui.
 pub(super) fn open_decision(
     app: &AppHandle,
     state: &AppState,
@@ -1326,47 +1325,32 @@ pub(super) fn open_decision(
     request: &str,
     decision: SlotDecision,
 ) -> Result<(), FlowError> {
-    let id = state.next_decision_id.fetch_add(1, Ordering::Relaxed);
     let channel_id = super::emit::agent_channel(app, project_id, agent);
+    let pending = PendingDecision {
+        agent: agent.clone(),
+        project_id,
+        kind: decision.kind,
+        title: decision.title,
+        detail: decision.detail,
+        request: request.to_string(),
+        item_id: item_id.map(str::to_string),
+        options: decision.options,
+        channel_id,
+    };
+    let id = super::decision_store::persist(app, &pending)?;
+    let event = pending.event(id);
+    let notice_agent = pending.agent.clone();
+    let notice_title = pending.title.clone();
     state
         .decisions
         .lock()
         .map_err(|_| FlowError::DecisionsPoisoned)?
-        .insert(
-            id,
-            PendingDecision {
-                agent: agent.clone(),
-                project_id,
-                kind: decision.kind,
-                title: decision.title.clone(),
-                request: request.to_string(),
-                item_id: item_id.map(str::to_string),
-                options: decision.options.clone(),
-            },
-        );
-    let decision_id = id.clone();
-    let decision_agent = agent.clone();
-    let decision_title = decision.title.clone();
-    emit(
-        app,
-        VokiaEvent::Decision {
-            id,
-            agent: agent.clone(),
-            kind: decision.kind,
-            title: decision.title,
-            detail: decision.detail,
-            options: decision.options,
-            project_id: Some(project_id),
-            item_id: item_id.map(str::to_string),
-            channel_id,
-        },
-    )?;
-    crate::shell::notify_decision(
-        app,
-        &decision_id.to_string(),
-        decision_agent.as_str(),
-        &decision_title,
-    );
+        .insert(id, pending);
+    emit(app, event)?;
+    crate::shell::notify_decision(app, &id.to_string(), notice_agent.as_str(), &notice_title);
+    if let Some(item_id) = item_id {
+        super::task_card::schedule_publish(app, project_id, item_id);
+    }
     Ok(())
 }
 

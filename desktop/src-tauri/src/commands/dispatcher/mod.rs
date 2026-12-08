@@ -12,7 +12,7 @@ use crate::projects::ProjectError;
 use super::{
     advisor, agents, artifacts, attachments, backlog, channels, command_search, economy, execution_mode, firecrawl,
     history,
-    learning, mcp_connections, orchestration, projects, providers, roles, routing, search, settings, sprints, team,
+    learning, mcp_connections, orchestration, projects, providers, roles, routing, search, settings, sprints, task_card, team,
     turn_plan, usage, usage_analytics, web_search,
 };
 
@@ -138,6 +138,13 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("backlog", "reorder_backlog_column", "Reordena os cards de uma coluna do backlog.", "Para definir a ordem dos cards dentro de uma coluna (projectId, column, itemIds).", empty_object_schema),
     exposed("backlog", "set_item_priority", "Define ou limpa a prioridade de um item do backlog.", "Para definir a prioridade de um card (projectId, itemId, priority: Baixa|Média|Alta|Urgente ou vazio para limpar).", empty_object_schema),
     exposed("backlog", "set_item_effort", "Define ou limpa o esforço Fibonacci de um item do backlog.", "Para definir o esforço de um card (projectId, itemId, effort: 1|2|3|5|8|13 ou null para limpar).", empty_object_schema),
+    exposed("tasks", "get_task_card", "Devolve o card vivo de uma execução de card: { execution { id, startedAt, endedAt, outcome, pauseRequested, error }, phase (fila|executando|pausando|pausada|aguardando_voce|revisao|concluida|parada|falhou), title, column, criteriaDone, criteriaTotal, stages [{ id, title, who, column, state, reviewGate }], active [{ agent, itemId, state }], decisions (pedidas ao usuário na execução, com resolvedAt/answer), artifacts, milestones [{ itemId, text, at }] } ou null se o card nunca executou. Parâmetros: projectId, itemId (card ou etapa; a etapa resolve para o card pai), executionId (opcional; padrão: a mais recente).", "Para acompanhar em que pé está a execução de um card, o que espera o usuário e o que já foi entregue.", schema_task_card),
+    exposed("tasks", "list_task_cards", "Lista os cards vivos de todas as execuções de um card, da mais antiga à mais recente (mesmo formato de get_task_card). Parâmetros: projectId, itemId.", "Para ver o histórico de execuções de um card.", schema_task_run),
+    exposed("tasks", "pause_task_run", "Pede pausa na execução em andamento de um card: o turno atual termina, e a próxima etapa, delegação ou junção fica segurada até resume_task_run. Parâmetros: projectId, itemId. Devolve a execução. Falha se o card não está em andamento.", "Para segurar a execução de um card depois do passo atual, sem perder o progresso.", schema_task_run),
+    exposed("tasks", "resume_task_run", "Retoma a execução pausada de um card, reenviando o que ficou segurado. Parâmetros: projectId, itemId. Devolve a execução.", "Para continuar um card pausado com pause_task_run.", schema_task_run),
+    exposed("tasks", "set_stage_review_gate", "Liga ou desliga o ponto de revisão de uma etapa de plano (id plano-<card>.<n>): ao concluir, a etapa espera o usuário aprovar (\"Aprovar\") ou pedir ajuste (\"Ajustar: <motivo>\") via answer_decision antes de liberar as próximas. Parâmetros: projectId, stageId, enabled. Devolve o card da etapa.", "Para o usuário revisar um entregável intermediário (roteiro, layout) antes de o plano seguir.", schema_stage_review_gate),
+    exposed("tasks", "list_pending_decisions", "Lista as decisões pendentes pedidas ao usuário (sobrevivem ao reinício do app): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId }]. Parâmetro opcional: projectId. Responda com answer_decision.", "Para saber o que está esperando o usuário antes de responder com answer_decision.", schema_optional_project_id),
+    exposed("tasks", "list_item_artifacts", "Lista os artefatos gerados durante as execuções de um card: [{ id, kind, title, summary, filePath, author, itemId, executionId, createdAt, updatedAt }]. Parâmetros: projectId, itemId, executionId (opcional).", "Para ver o que um card já entregou (documentos, vídeos, PDFs).", schema_task_card),
     exposed("backlog", "return_task", "Devolve uma task concluída ao líder com um motivo.", "Para devolver ao líder uma task concluída com um motivo obrigatório; o card volta a In progress.", empty_object_schema),
     exposed("backlog", "stop_task_run", "Interrompe a execução, fila ou delegação ativa de um card.", "Para parar imediatamente uma task em andamento (projectId, itemId) e devolvê-la para Ready.", empty_object_schema),
     exposed("backlog", "save_item_plan", "Grava o plano de um item do backlog (proposal no protocolo #plano-pronto com #lote, que é o formato recomendado; qualquer texto é aceito).", "Para gravar o plano de execução de um card.", schema_save_item_plan),
@@ -504,6 +511,17 @@ async fn run(
             parse_args(arguments)?,
         )),
         "return_task" => json_result(backlog::return_task_exec(app, parse_args(arguments)?).await),
+        "get_task_card" => json_result(task_card::get_task_card_exec(app, parse_args(arguments)?)),
+        "list_task_cards" => json_result(task_card::list_task_cards_exec(app, parse_args(arguments)?)),
+        "pause_task_run" => json_result(task_card::pause_task_run_exec(app, parse_args(arguments)?)),
+        "resume_task_run" => json_result(task_card::resume_task_run_exec(app, parse_args(arguments)?)),
+        "set_stage_review_gate" => {
+            json_result(task_card::set_stage_review_gate_exec(app, parse_args(arguments)?))
+        }
+        "list_pending_decisions" => {
+            json_result(task_card::list_pending_decisions_exec(app, parse_args(arguments)?))
+        }
+        "list_item_artifacts" => json_result(task_card::list_item_artifacts_exec(app, parse_args(arguments)?)),
         "stop_task_run" => {
             json_result(backlog::stop_task_run_exec(app, parse_args(arguments)?).await)
         }

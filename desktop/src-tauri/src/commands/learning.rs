@@ -1930,6 +1930,7 @@ mod tests {
             sprint_id: None,
             last_activity_at: None,
             interaction_count: 0,
+            review_gate: false,
             error: None,
         }
     }

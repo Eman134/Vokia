@@ -39,7 +39,7 @@ use super::emit::{
     reconcile_waiting, report_limits, MessageScope,
 };
 use super::error::{FlowError, RequestOutcome};
-use super::{advisor, economy};
+use super::{advisor, checkpoint, decision_store, economy, task_card};
 use super::firecrawl_consent;
 use super::project_context::{
     load_project, project_context, project_context_without_tree, project_dir, project_dir_of, project_id_from_choice,
@@ -64,7 +64,7 @@ mod rules;
 mod watchdog;
 
 pub(in crate::orchestrator) use batch::*;
-use rules::{limit_decision, parallel_definition, returns_without_motive};
+use rules::{answers_without_motive, limit_decision, parallel_definition};
 pub(crate) use watchdog::{emit_stage, publish_stage, schedule_done_cleanup, set_stage_state, spawn_dead_worktree_sweeper, spawn_delegation_watchdog};
 pub(in crate::orchestrator) use watchdog::spawn_stage_request;
 #[cfg(test)]
@@ -305,11 +305,27 @@ pub async fn answer_decision(
             .map_err(|_| FlowError::DecisionsPoisoned)?;
         // Devolver sem motivo é recusado com a decisão ainda aberta: só some depois de aceita.
         let pending = decisions.get(&id).ok_or(FlowError::UnknownDecision)?;
-        if pending.kind == DecisionKind::Validacao && returns_without_motive(answer) {
+        let motive_prefix = if pending.kind == DecisionKind::Validacao {
+            Some(VALIDATION_RETURN)
+        } else if checkpoint::is_checkpoint(&pending.request) {
+            Some(checkpoint::CHECKPOINT_ADJUST)
+        } else {
+            None
+        };
+        if motive_prefix.is_some_and(|prefix| answers_without_motive(answer, prefix)) {
             return Err(DbError::ReturnMotiveRequired.into());
         }
         decisions.remove(&id).ok_or(FlowError::UnknownDecision)?
     };
+    decision_store::resolve(app, id, Some(answer))?;
+    if let Some(item_id) = decision.item_id.as_deref() {
+        task_card::schedule_publish(app, decision.project_id, item_id);
+    }
+    if checkpoint::is_checkpoint(&decision.request) {
+        let result = checkpoint::apply_answer(app, &decision, answer);
+        reconcile_waiting(app, state, decision.project_id);
+        return result;
+    }
     if decision.kind == DecisionKind::Validacao {
         let result = answer_validation(app, state, &decision, answer).await;
         reconcile_waiting(app, state, decision.project_id);
@@ -359,6 +375,10 @@ pub fn dismiss_decision(app: &AppHandle, state: &AppState, id: u64) -> Result<()
             .map_err(|_| FlowError::DecisionsPoisoned)?;
         decisions.remove(&id).ok_or(FlowError::UnknownDecision)?
     };
+    decision_store::resolve(app, id, None)?;
+    if let Some(item_id) = decision.item_id.as_deref() {
+        task_card::schedule_publish(app, decision.project_id, item_id);
+    }
     reconcile_waiting(app, state, decision.project_id);
     Ok(())
 }
@@ -709,7 +729,15 @@ fn start_dispatch(
         project_id,
         agent: agent.clone(),
     };
-    if is_agent_paused(app, project_id, base) {
+    let paused_reason = if is_agent_paused(app, project_id, base) {
+        Some(WaitingReason::Paused)
+    } else if task_card::is_item_paused(app, project_id, parallel.item_id.as_deref()) {
+        Some(WaitingReason::TaskPaused)
+    } else {
+        None
+    };
+    if let Some(reason) = paused_reason {
+        let item_id = parallel.item_id.clone();
         let mut flow = state.flow.lock().map_err(|_| FlowError::QueuePoisoned)?;
         flow.waiting
             .entry(project_id)
@@ -718,9 +746,13 @@ fn start_dispatch(
                 base: base.clone(),
                 text: request.to_string(),
                 context: parallel,
-                reason: WaitingReason::Paused,
+                reason,
                 queued_at: Instant::now(),
             });
+        drop(flow);
+        if let Some(item_id) = item_id.as_deref() {
+            task_card::schedule_publish(app, project_id, item_id);
+        }
         return Ok(());
     }
     if let Some(wait) = worktree_wait(app, state, project_id, &parallel)? {
@@ -1038,6 +1070,8 @@ pub(crate) async fn stop_task_flow(
     if let Ok(mut decisions) = state.decisions.lock() {
         decisions.retain(|_, d| !(d.project_id == project_id && d.item_id.as_deref() == Some(item_id)));
     }
+    let _ = decision_store::dismiss_item(app, project_id, item_id);
+    task_card::forget_paused(state, project_id, item_id);
 
     if let Some(db) = app.state::<DbState>().db() {
         if let Ok(card) = db.read_card(project_id, item_id) {
@@ -2189,7 +2223,9 @@ fn drain_waiting(app: &AppHandle, state: &AppState, project_id: i64) {
         let Some(waiting) = take_waiting(state, project_id) else {
             return;
         };
-        if is_agent_paused(app, project_id, &waiting.base) {
+        if is_agent_paused(app, project_id, &waiting.base)
+            || task_card::is_item_paused(app, project_id, waiting.context.item_id.as_deref())
+        {
             if let Ok(mut flow) = state.flow.lock() {
                 flow.waiting.entry(project_id).or_default().push_back(waiting);
             }

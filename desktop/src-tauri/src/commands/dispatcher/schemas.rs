@@ -690,3 +690,39 @@ pub(super) fn schema_dismiss_decision() -> Value {
     )
 }
 
+
+pub(super) fn schema_task_card() -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "executionId": { "type": "integer" },
+        }),
+        &["projectId", "itemId"],
+    )
+}
+
+pub(super) fn schema_task_run() -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+        }),
+        &["projectId", "itemId"],
+    )
+}
+
+pub(super) fn schema_stage_review_gate() -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "stageId": { "type": "string" },
+            "enabled": { "type": "boolean" },
+        }),
+        &["projectId", "stageId", "enabled"],
+    )
+}
+
+pub(super) fn schema_optional_project_id() -> Value {
+    obj_schema(json!({ "projectId": { "type": "integer" } }), &[])
+}

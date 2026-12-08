@@ -150,6 +150,42 @@ const ARTIFACT_DOCUMENTS_SCHEMA: &str = "
     );
 ";
 
+// Uma execução por ciclo do card em andamento; a coluna do card abre e fecha (ver sync_task_executions).
+const TASK_EXECUTIONS_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS task_executions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        item_id TEXT NOT NULL,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER,
+        outcome TEXT CHECK (outcome IS NULL OR outcome IN ('concluida','parada','falhou')),
+        pause_requested INTEGER NOT NULL DEFAULT 0,
+        error TEXT
+    );
+    CREATE INDEX IF NOT EXISTS task_executions_by_item ON task_executions(project_id, item_id, id);
+";
+
+// Decisões pedidas ao usuário sobrevivem ao fechamento do app: as abertas voltam à memória ao iniciar.
+const DECISIONS_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS decisions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        item_id TEXT,
+        agent TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        title TEXT NOT NULL,
+        detail TEXT NOT NULL DEFAULT '',
+        options TEXT NOT NULL DEFAULT '[]',
+        request TEXT NOT NULL,
+        channel_id INTEGER,
+        created_at INTEGER NOT NULL,
+        resolved_at INTEGER,
+        answer TEXT
+    );
+    CREATE INDEX IF NOT EXISTS decisions_open ON decisions(resolved_at);
+    CREATE INDEX IF NOT EXISTS decisions_by_item ON decisions(project_id, item_id);
+";
+
 const SPRINTS_SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS sprints (
         project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -1227,6 +1263,9 @@ pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     tx.execute_batch(TURN_WORK_STEPS_SCHEMA)?;
     tx.execute_batch(LEARNING_SCHEMA)?;
     tx.execute_batch(SPRINTS_SCHEMA)?;
+    tx.execute_batch(TASK_EXECUTIONS_SCHEMA)?;
+    tx.execute_batch(DECISIONS_SCHEMA)?;
+    ensure_column(&tx, "backlog_items", "review_gate", "INTEGER NOT NULL DEFAULT 0")?;
     ensure_column(&tx, "backlog_items", "sprint_id", "TEXT")?;
     tx.execute_batch(
         "CREATE INDEX IF NOT EXISTS backlog_items_by_sprint ON backlog_items(project_id, sprint_id)",
@@ -1267,6 +1306,11 @@ pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     migrate_plan_artifacts(&tx)?;
     migrate_micro_tasks(&tx)?;
     migrate_artifact_documents(&tx)?;
+    ensure_column(&tx, "artifact_documents", "item_id", "TEXT")?;
+    ensure_column(&tx, "artifact_documents", "execution_id", "INTEGER")?;
+    tx.execute_batch(
+        "CREATE INDEX IF NOT EXISTS artifact_documents_by_item ON artifact_documents(project_id, item_id)",
+    )?;
     migrate_search_fts(&tx)?;
     tx.commit()
 }

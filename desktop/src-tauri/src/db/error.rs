@@ -116,6 +116,9 @@ pub enum DbError {
     InvalidSprintPeriod,
     ActiveSprintExists(String),
     SprintClosed(String),
+    TaskExecutionNotFound(String),
+    NotPlanStage(String),
+    DecisionData(String),
 }
 
 impl DbError {
@@ -173,6 +176,8 @@ impl DbError {
                 | DbError::InvalidSprintPeriod
                 | DbError::ActiveSprintExists(_)
                 | DbError::SprintClosed(_)
+                | DbError::TaskExecutionNotFound(_)
+                | DbError::NotPlanStage(_)
         )
     }
 }
@@ -451,6 +456,15 @@ impl fmt::Display for DbError {
             DbError::PlanFileNotText => write!(f, "O arquivo não é um texto UTF-8 legível."),
             DbError::InvalidUsageQuery(reason) => f.write_str(reason),
             DbError::CrossProjectAccess(reason) => f.write_str(reason),
+            DbError::TaskExecutionNotFound(id) => {
+                write!(f, "O card {id} não tem execução em andamento.")
+            }
+            DbError::NotPlanStage(id) => {
+                write!(f, "{id} não é uma etapa de plano; só etapas aceitam ponto de revisão.")
+            }
+            DbError::DecisionData(reason) => {
+                write!(f, "Não foi possível gravar as opções da decisão: {reason}")
+            }
             DbError::MessageNotFound(id) => {
                 write!(f, "A mensagem {id} não existe neste projeto.")
             }

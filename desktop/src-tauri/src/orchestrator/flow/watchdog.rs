@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager};
 use crate::agents::Agent;
 use crate::agents::AgentRegistry;
 use crate::db::{DbState, OrchestrationSnapshot};
-use crate::events::{AgentState, VokiaEvent};
+use crate::events::{AgentState, Speaker, VokiaEvent};
 use crate::orchestration::stages::{self, StallAction};
 use crate::projects::worktree;
 use crate::session_key::SessionKey;
@@ -204,6 +204,9 @@ fn spawn_stage_request_inner(
         let state = app.state::<AppState>();
         let mut context = RequestContext::new(None, Some(item_id), None);
         context.silent = silent;
+        if super::super::task_card::hold_if_paused(&app, project_id, Speaker::User, recipient.clone(), &text, &context) {
+            return;
+        }
         let _ = handle_request(&app, &state, &text, recipient, project_id, context).await;
     });
 }

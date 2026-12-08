@@ -58,6 +58,25 @@ pub struct ArtifactSummary {
     pub updated_at: i64,
 }
 
+// Artefato produzido durante a execução de um card: aparece na conversa e na galeria do card.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkedArtifact {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub summary: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    pub item_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub execution_id: Option<i64>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(untagged)]
 pub enum ArtifactDetail {
@@ -255,13 +274,61 @@ impl Db {
             "SELECT id, '{KIND_PLAN}' AS kind, title, summary, NULL AS file_path, tags, author, item_id, updated_at \
              FROM artifacts WHERE project_id = ?1 \
              UNION ALL \
-             SELECT id, kind, title, summary, file_path, tags, author, NULL, updated_at \
+             SELECT id, kind, title, summary, file_path, tags, author, item_id, updated_at \
              FROM artifact_documents WHERE project_id = ?1 \
              ORDER BY updated_at DESC"
         ))?;
         let rows = statement.query_map([project_id], |row| Ok(summary_from_row(row)))?;
         rows.map(|row| -> Result<ArtifactSummary, DbError> { row? })
             .collect()
+    }
+
+    // Só o primeiro vínculo vale: atualizar o artefato em outra execução não o tira de onde nasceu.
+    pub fn link_artifact_document(
+        &self,
+        project_id: i64,
+        id: &str,
+        item_id: &str,
+        execution_id: Option<i64>,
+    ) -> Result<bool, DbError> {
+        let conn = self.conn()?;
+        let changed = conn.execute(
+            "UPDATE artifact_documents SET item_id = ?3, execution_id = ?4 \
+             WHERE project_id = ?1 AND id = ?2 AND item_id IS NULL",
+            params![project_id, id, item_id, execution_id],
+        )?;
+        Ok(changed > 0)
+    }
+
+    pub fn item_artifacts(
+        &self,
+        project_id: i64,
+        item_id: &str,
+        execution_id: Option<i64>,
+    ) -> Result<Vec<LinkedArtifact>, DbError> {
+        let conn = self.conn()?;
+        ensure_project(&conn, project_id)?;
+        let mut statement = conn.prepare(
+            "SELECT id, kind, title, summary, file_path, author, item_id, execution_id, created_at, updated_at \
+             FROM artifact_documents \
+             WHERE project_id = ?1 AND item_id = ?2 AND (?3 IS NULL OR execution_id = ?3) \
+             ORDER BY created_at, id",
+        )?;
+        let rows = statement.query_map(params![project_id, item_id, execution_id], |row| {
+            Ok(LinkedArtifact {
+                id: row.get(0)?,
+                kind: row.get(1)?,
+                title: row.get(2)?,
+                summary: row.get(3)?,
+                file_path: row.get(4)?,
+                author: row.get(5)?,
+                item_id: row.get(6)?,
+                execution_id: row.get(7)?,
+                created_at: row.get(8)?,
+                updated_at: row.get(9)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
     pub fn get_artifact(&self, project_id: i64, id: &str) -> Result<ArtifactDetail, DbError> {

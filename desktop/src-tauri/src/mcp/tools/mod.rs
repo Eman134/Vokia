@@ -342,7 +342,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             REQUEST_DECISION,
-            "Pede uma decisão ao usuário com pergunta direta e curta (title). Use detail apenas para contexto breve, NUNCA cole planos completos ou listas de passos em request_decision (para planos use save_item_plan). Depois de chamar, termine a resposta.",
+            "Pede uma decisão ao usuário com pergunta direta e curta (title). Use detail apenas para contexto breve, NUNCA cole planos completos ou listas de passos aqui (para planos use save_item_plan). Depois de chamar, termine a resposta.",
             json!({
                 "kind": { "type": "string", "enum": decision_kinds },
                 "title": { "type": "string" },

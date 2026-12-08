@@ -85,14 +85,28 @@ pub enum DecisionKind {
     Validacao,
     // Só o app abre (consentimento para serviço externo): fora de ALL pelo mesmo motivo.
     Consentimento,
+    // O usuário precisa fazer algo fora do app (login, enviar arquivo) e avisar quando terminou.
+    #[serde(rename = "acao_manual")]
+    AcaoManual,
 }
 
 impl DecisionKind {
-    pub const ALL: [DecisionKind; 4] = [
+    pub const ALL: [DecisionKind; 5] = [
         DecisionKind::Aprovacao,
         DecisionKind::Escolha,
         DecisionKind::Pergunta,
         DecisionKind::Revisao,
+        DecisionKind::AcaoManual,
+    ];
+
+    const STORED: [DecisionKind; 7] = [
+        DecisionKind::Aprovacao,
+        DecisionKind::Escolha,
+        DecisionKind::Pergunta,
+        DecisionKind::Revisao,
+        DecisionKind::AcaoManual,
+        DecisionKind::Validacao,
+        DecisionKind::Consentimento,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -103,6 +117,7 @@ impl DecisionKind {
             DecisionKind::Revisao => "revisao",
             DecisionKind::Validacao => "validacao",
             DecisionKind::Consentimento => "consentimento",
+            DecisionKind::AcaoManual => "acao_manual",
         }
     }
 
@@ -110,6 +125,11 @@ impl DecisionKind {
         DecisionKind::ALL
             .into_iter()
             .find(|kind| kind.as_str().eq_ignore_ascii_case(value))
+    }
+
+    // Decisão gravada pode ser de qualquer tipo, inclusive os que só o app abre.
+    pub fn from_stored(value: &str) -> Option<DecisionKind> {
+        DecisionKind::STORED.into_iter().find(|kind| kind.as_str() == value)
     }
 }
 
@@ -191,6 +211,13 @@ pub enum VokiaEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         item_id: Option<String>,
         children: Vec<AgentChildNode>,
+    },
+    // Card vivo da execução: substitui o anterior da mesma execução na thread.
+    #[serde(rename_all = "camelCase")]
+    TaskCardUpdated {
+        project_id: i64,
+        item_id: String,
+        card: Box<crate::orchestrator::task_card::TaskCardSnapshot>,
     },
     // Etapa atual de uma task com card: sai a cada movimento, julgamento do líder, conclusão e reenvio ou escalada.
     TaskStage {

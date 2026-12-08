@@ -102,6 +102,25 @@ fn resolve_artifact_file_path(
     Some(trimmed)
 }
 
+// Artefato criado ou alterado durante a execução de um card entra na conversa e na galeria daquele card.
+fn link_to_running_card(app: &AppHandle, db: &Db, binding: &Binding, artifact_id: &str) {
+    let project_id = binding.project_id;
+    let Some(item_id) = crate::orchestrator::task_card::running_root_item(app, project_id, &binding.agent) else {
+        return;
+    };
+    let execution_id = db
+        .current_execution(project_id, &item_id)
+        .ok()
+        .flatten()
+        .map(|execution| execution.id);
+    if db
+        .link_artifact_document(project_id, artifact_id, &item_id, execution_id)
+        .unwrap_or(false)
+    {
+        crate::orchestrator::task_card::schedule_publish(app, project_id, &item_id);
+    }
+}
+
 pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -> ToolText {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| refusal_or_system(&error))?;
@@ -135,6 +154,7 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
                     },
                 )
                 .map_err(|error| refusal_or_system(&error))?;
+            link_to_running_card(app, db, binding, &document.id);
             notify_artifacts_changed(app, project_id);
             to_json(&document)
         }
@@ -154,6 +174,7 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
                     },
                 )
                 .map_err(|error| refusal_or_system(&error))?;
+            link_to_running_card(app, db, binding, &document.id);
             notify_artifacts_changed(app, project_id);
             to_json(&document)
         }

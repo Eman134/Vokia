@@ -3,13 +3,14 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
-use crate::db::{is_stage_finished, is_unstarted, DbState, OrchestrationSnapshot, Placement, Team as OrchTeam, FLOW_START, START_EDGE_EVENT};
+use crate::db::{is_stage_finished, is_unstarted, BacklogItem, DbState, OrchestrationSnapshot, Placement, Team as OrchTeam, FLOW_START, START_EDGE_EVENT};
 use crate::orchestration::snapshot::placement_of;
 use crate::db::plan_stage_number;
-use crate::orchestration::stages::TASK_DONE_EVENT;
+use crate::orchestration::stages::{STAGE_DONE, TASK_DONE_EVENT};
 
 use super::error::FlowError;
-use super::flow::{load_orchestration, publish_stage, spawn_stage_request};
+use super::checkpoint;
+use super::flow::{load_orchestration, publish_stage, set_stage_state, spawn_stage_request};
 
 const ITEM_PLACEHOLDER: &str = "{item}";
 const STAGE_PLACEHOLDER: &str = "{stage}";
@@ -40,10 +41,26 @@ pub(crate) fn start_approved_plan(app: &AppHandle, project_id: i64, item_id: &st
 
 // Etapa concluída: libera todas as etapas ainda não iniciadas cujas dependências já terminaram, cada uma pela aresta
 // `tarefa_concluida` de quem concluiu. Quando não sobra etapa, o card pai acompanha pela transição no banco.
+// Etapa com ponto de revisão espera o usuário: as próximas só saem depois da aprovação (continue_after_review).
 pub(crate) fn advance_plan(app: &AppHandle, project_id: i64, stage_id: &str) -> Result<(), FlowError> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(FlowError::Orchestration)?;
     let stage = db.read_card(project_id, stage_id).map_err(FlowError::Orchestration)?;
+    if stage.review_gate && stage.parent.is_some() {
+        return checkpoint::open(app, project_id, &stage);
+    }
+    release_after(app, project_id, &stage)
+}
+
+pub(crate) fn continue_after_review(app: &AppHandle, project_id: i64, stage_id: &str) -> Result<(), FlowError> {
+    set_stage_state(app, project_id, stage_id, STAGE_DONE)?;
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(FlowError::Orchestration)?;
+    let stage = db.read_card(project_id, stage_id).map_err(FlowError::Orchestration)?;
+    release_after(app, project_id, &stage)
+}
+
+fn release_after(app: &AppHandle, project_id: i64, stage: &BacklogItem) -> Result<(), FlowError> {
     let Some(parent) = stage.parent.as_deref() else {
         return Ok(());
     };

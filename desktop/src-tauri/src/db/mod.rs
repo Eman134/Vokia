@@ -8,6 +8,7 @@ mod attachments;
 mod backlog;
 mod channels;
 mod connection;
+mod decisions;
 mod error;
 pub mod history;
 pub mod learning;
@@ -21,6 +22,7 @@ mod runs;
 pub mod search;
 mod settings;
 mod sprints;
+mod task_executions;
 pub mod usage_analytics;
 pub mod usage_pricing;
 mod work_steps;
@@ -29,9 +31,9 @@ pub use agent_sessions::AgentPause;
 pub use approvals::ApprovalHistory;
 pub use artifacts::{Artifact, ArtifactCriterion};
 pub(crate) use artifacts::artifact_id;
-pub(crate) use backlog::plan_stage_number;
+pub(crate) use backlog::{parse_activity_timestamp_ms, plan_stage_number};
 pub use artifact_documents::{
-    ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, ArtifactSummary, NewArtifactDocument,
+    ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, ArtifactSummary, LinkedArtifact, NewArtifactDocument,
 };
 pub use artifact_kinds::{ArtifactKind, ARTIFACT_KINDS};
 pub use messages::{ClearConversationScope, StoredTaskResult};
@@ -42,6 +44,8 @@ pub use backlog::{
     BOARD_COLUMNS,
 };
 pub use sprints::{NewSprint, Sprint, SprintPatch};
+pub use decisions::{NewDecision, StoredDecision};
+pub use task_executions::{TaskExecution, OUTCOME_DONE, OUTCOME_FAILED};
 #[cfg(test)]
 pub use backlog::{MicroTask, ScriptBlock};
 pub use channels::Channel;

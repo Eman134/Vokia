@@ -166,6 +166,11 @@ pub(crate) fn emit_error_message(
     let MessageScope { channel_id, item_id } = scope;
     let time = now_millis()?;
     if let Some(db) = app.state::<DbState>().db() {
+        if let Some(item_id) = item_id {
+            let root = super::task_card::execution_root(db, project_id, item_id);
+            db.mark_execution_error(project_id, &root, text)?;
+            super::task_card::schedule_publish(app, project_id, &root);
+        }
         db.insert_message(
             project_id,
             from.clone(),
@@ -201,6 +206,7 @@ pub(crate) fn emit_error_message(
 // Um card pode ter saído de In progress: as delegações que esperavam worktree livre tentam de novo.
 pub(crate) fn emit_backlog_changed(app: &AppHandle, project_id: i64) -> Result<(), FlowError> {
     emit(app, VokiaEvent::BacklogChanged { project_id })?;
+    super::task_card::on_backlog_changed(app, project_id);
     if let Some(state) = app.try_state::<AppState>() {
         drain_all_waiting(app, &state);
     }
@@ -299,6 +305,9 @@ pub(super) fn emit_state(
     record_agent_state(app, project_id, &agent, state);
     if matches!(state, AgentState::Sending | AgentState::Thinking) {
         mark_delegations_activated(app, project_id, &agent)?;
+    }
+    if let Some(item_id) = item_id {
+        super::task_card::schedule_publish(app, project_id, item_id);
     }
     emit(
         app,
