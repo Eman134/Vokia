@@ -380,6 +380,41 @@ fn resolve_codex_program(configured: Option<&str>) -> Option<(PathBuf, Vec<Strin
     Some((path, rest.to_vec()))
 }
 
+/// Tenta reutilizar o `codex app-server` compartilhado quando ativo; caso contrário faz fallback
+/// para `read_codex_usage` com subprocesso curto.
+pub async fn read_shared_codex_usage(
+    handle: &tauri::AppHandle,
+) -> Result<Option<ProviderPlanUsage>, UsageReadError> {
+    use tauri::Manager;
+
+    let now_ms = crate::usage::now_millis();
+    let provider_cfg = handle
+        .try_state::<crate::providers::ProviderRegistry>()
+        .and_then(|registry| registry.get("codex").ok());
+
+    if let (Some(cfg), Some(app_state)) = (
+        provider_cfg.as_ref(),
+        handle.try_state::<crate::state::AppState>(),
+    ) {
+        if let Some((program, args)) = resolve_codex_program(Some(&cfg.default_command)) {
+            if let Ok(Some(usage)) = app_state
+                .sessions
+                .adapters()
+                .read_rate_limits(cfg.protocol, &program, &args, now_ms)
+                .await
+            {
+                return Ok(Some(usage));
+            }
+        }
+    }
+
+    let config = CodexReaderConfig {
+        command: provider_cfg.map(|p| p.default_command),
+        ..CodexReaderConfig::default()
+    };
+    read_codex_usage(&config, now_ms).await
+}
+
 /// Queries Codex quota via a short-lived `codex app-server` subprocess (10 s timeout).
 /// Returns `Ok(None)` cleanly if the CLI is not installed or the account is not logged in.
 pub async fn read_codex_usage(

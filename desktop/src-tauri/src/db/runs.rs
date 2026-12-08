@@ -81,6 +81,15 @@ fn run_from_row(row: &Row<'_>) -> rusqlite::Result<InterruptedRun> {
 }
 
 impl Db {
+    pub fn mark_running_interrupted(&self, ended_at: i64) -> Result<usize, DbError> {
+        let conn = self.conn()?;
+        let updated = conn.execute(
+            "UPDATE orch_runs SET state = ?1, ended_at = ?2 WHERE state = ?3",
+            params![STATE_INTERRUPTED, ended_at, STATE_RUNNING],
+        )?;
+        Ok(updated)
+    }
+
     pub fn start_run(
         &self,
         project_id: i64,

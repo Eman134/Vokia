@@ -642,6 +642,11 @@
       "aria": "Running processes and subagents tree",
       "backgroundCount": "{count} in background"
     },
+    "backgroundMonitor": {
+      "aria": "Background monitor",
+      "show": "Show what runs in the background",
+      "hide": "Hide what runs in the background"
+    },
     "flow": {
       "steps": {
         "onboarding": [
@@ -1090,6 +1095,8 @@
         "discardConfirm": "Discard proposal",
         "pendingQuestion": "There is a question waiting for you in the Decisions panel.",
         "unreviewedHint": "Plan not yet reviewed; it only moves to {ready} after review.",
+        "castLabel": "Who plans",
+        "recommended": "recommended",
         "agentSlotLabel": "Choose planner",
         "depthSlotLabel": "Choose depth",
         "checkingReason": "Checking connection with agents.",

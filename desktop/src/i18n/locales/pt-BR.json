@@ -642,6 +642,11 @@
       "aria": "Árvore de processos e subagentes em execução",
       "backgroundCount": "{count} em segundo plano"
     },
+    "backgroundMonitor": {
+      "aria": "Monitor de segundo plano",
+      "show": "Mostrar o que roda em segundo plano",
+      "hide": "Ocultar o que roda em segundo plano"
+    },
     "flow": {
       "steps": {
         "onboarding": [
@@ -1090,6 +1095,8 @@
         "discardConfirm": "Descartar proposta",
         "pendingQuestion": "Há uma pergunta esperando você no painel de Decisões.",
         "unreviewedHint": "Plano ainda não revisado; ele só vai para {ready} depois da revisão.",
+        "castLabel": "Quem planeja",
+        "recommended": "recomendado",
         "agentSlotLabel": "Escolher quem planeja",
         "depthSlotLabel": "Escolher a profundidade",
         "checkingReason": "Verificando a conexão com os agentes.",

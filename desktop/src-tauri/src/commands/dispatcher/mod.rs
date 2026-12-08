@@ -9,11 +9,10 @@ use crate::projects::ProjectError;
 use crate::state::AppState;
 
 use super::{
-    advisor, agents, artifacts, attachments, backlog, channels, command_search, economy, execution_mode, firecrawl,
-    history,
-    learning, mcp_connections, orchestration, projects, providers, pty, roles, routing, search, settings, sprints,
-    task_card, team,
-    turn_plan, usage, usage_analytics, web_search,
+    advisor, agents, artifacts, attachments, backlog, channels, command_search, delivery, economy,
+    execution_mode, firecrawl, history, learning, mcp_connections, orchestration, projects,
+    providers, pty, roles, routing, search, settings, sprints, task_card, team, turn_plan, usage,
+    usage_analytics, web_search,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -171,6 +170,8 @@ const fn default_policy_for(name: &str) -> CommandPolicy {
         "list_agent_activity",
         "queue_metrics",
         "list_agent_copies",
+        "list_orch_events",
+        "list_turn_checkpoints",
         "get_turn_plan",
         "list_providers",
         "check_provider_status",
@@ -266,6 +267,10 @@ fn is_project_scoped(name: &str) -> bool {
             | "save_attachment_files"
             | "discard_attachment"
             | "list_agent_copies"
+            | "list_orch_events"
+            | "list_turn_checkpoints"
+            | "create_turn_checkpoint"
+            | "restore_turn_checkpoint"
             | "get_turn_plan"
             | "get_usage_analytics"
             | "global_search"
@@ -431,6 +436,10 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("orchestration", "list_agent_activity", "Lista as execuções em andamento por agente.", "Para ver o que cada agente está executando agora em todos os projetos.", empty_object_schema),
     exposed("orchestration", "queue_metrics", "Devolve métricas em tempo real de instâncias ativas, filas por agente e delegações aguardando vaga/worktree/pausa.", "Para diagnosticar gargalos, tempos de espera (waitMs) e filas da orquestração.", empty_object_schema),
     exposed("orchestration", "list_agent_copies", "Lista as réplicas de agentes em execução em um projeto.", "Para ver as réplicas de agentes em execução em um projeto e os cards delas.", schema_project_id),
+    exposed("orchestration", "list_orch_events", "Lista os eventos append-only da orquestração de um projeto (filtráveis por itemId, beforeId e limit).", "Para auditar transições de fluxo, decisões e encerramentos registrados no banco.", schema_project_id),
+    exposed("orchestration", "list_turn_checkpoints", "Lista os checkpoints Git ocultos (refs/vokia/<card>/<turno>) gravados no repositório do projeto.", "Para inspecionar pontos de restauração gravados antes de turnos dos agentes.", schema_project_id),
+    exposed("orchestration", "create_turn_checkpoint", "Grava um checkpoint Git oculto (refs/vokia/<card>/<turno>) com o estado atual do working tree sem alterar HEAD.", "Para criar um ponto de restauração antes de mudanças arriscadas em um card.", empty_object_schema),
+    confirm_by_user("orchestration", "restore_turn_checkpoint", "Restaura o working tree do projeto para um checkpoint refs/vokia/... (salva backup antes); exige confirmação do usuário.", "Para desfazer mudanças de um turno voltando ao checkpoint salvo.", empty_object_schema),
     exposed("orchestration", "get_turn_plan", "Devolve o plano vivo de etapas do turno atual (ou mais recente) de um agente. Parâmetros: agent (obrigatório), projectId (opcional), cardId (opcional).", "Para consultar o checklist de etapas em execução de um agente ou o último plano registrado para um card.", schema_get_turn_plan),
     exposed("providers", "list_providers", "Lista os provedores configurados.", "Para ver os provedores configurados, capacidades de esforço, instalação e estado de conexão de cada um.", empty_object_schema),
     exposed("providers", "check_provider_status", "Verifica instalação e autenticação de provedores.", "Para consultar o estado de conexão (connected, signed-out, missing, error) de todos os provedores ou de um id específico.", schema_optional_id),
@@ -949,6 +958,22 @@ async fn run(
         "list_agent_activity" => json_result(orchestration::list_agent_activity_exec(app)),
         "queue_metrics" => json_result(orchestration::queue_metrics_exec(app)),
         "list_agent_copies" => json_result(orchestration::list_agent_copies_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "list_orch_events" => json_result(delivery::list_orch_events_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "list_turn_checkpoints" => json_result(delivery::list_turn_checkpoints_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "create_turn_checkpoint" => json_result(delivery::create_turn_checkpoint_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "restore_turn_checkpoint" => json_result(delivery::restore_turn_checkpoint_exec(
             app,
             parse_args(arguments)?,
         )),

@@ -1246,6 +1246,7 @@ type MigrationFn = fn(&Transaction) -> rusqlite::Result<()>;
 const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (20, migrate_v20_consolidate_post_baseline),
     (21, migrate_v21_message_pagination_indexes),
+    (22, migrate_v22_orch_events),
 ];
 
 pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
@@ -1349,5 +1350,21 @@ fn migrate_v21_message_pagination_indexes(tx: &Transaction) -> rusqlite::Result<
     tx.execute_batch(
         "CREATE INDEX IF NOT EXISTS messages_by_project_channel ON messages (project_id, channel_id, id);
          CREATE INDEX IF NOT EXISTS messages_by_project_item ON messages (project_id, item_id, id);",
+    )
+}
+
+fn migrate_v22_orch_events(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS orch_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            item_id TEXT,
+            agent TEXT,
+            kind TEXT NOT NULL,
+            payload TEXT NOT NULL DEFAULT '{}',
+            created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS orch_events_by_project ON orch_events (project_id, id DESC);
+        CREATE INDEX IF NOT EXISTS orch_events_by_item ON orch_events (project_id, item_id, id DESC);",
     )
 }

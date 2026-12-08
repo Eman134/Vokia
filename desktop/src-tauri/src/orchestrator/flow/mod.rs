@@ -344,9 +344,25 @@ pub async fn answer_decision(
     }
     if command_consent::is_pending(state, id)? {
         command_consent::apply_answer(app, state, id, answer).await?;
+        record_orch_event(
+            app,
+            decision.project_id,
+            decision.item_id.as_deref(),
+            Some(decision.agent.as_str()),
+            "decision_answered",
+            serde_json::json!({ "decisionId": id, "kind": "command_confirmation", "answer": answer }),
+        );
         reconcile_waiting(app, state, decision.project_id);
         return Ok(());
     }
+    record_orch_event(
+        app,
+        decision.project_id,
+        decision.item_id.as_deref(),
+        Some(decision.agent.as_str()),
+        "decision_answered",
+        serde_json::json!({ "decisionId": id, "title": decision.title, "answer": answer }),
+    );
     if decision.kind == DecisionKind::Consentimento {
         firecrawl_consent::apply_answer(app, answer)?;
     }
@@ -383,11 +399,38 @@ pub fn dismiss_decision(app: &AppHandle, state: &AppState, id: u64) -> Result<()
     };
     command_consent::discard(state, id);
     decision_store::resolve(app, id, None)?;
+    record_orch_event(
+        app,
+        decision.project_id,
+        decision.item_id.as_deref(),
+        Some(decision.agent.as_str()),
+        "decision_dismissed",
+        serde_json::json!({ "decisionId": id, "title": decision.title }),
+    );
     if let Some(item_id) = decision.item_id.as_deref() {
         task_card::schedule_publish(app, decision.project_id, item_id);
     }
     reconcile_waiting(app, state, decision.project_id);
     Ok(())
+}
+
+fn record_orch_event(
+    app: &AppHandle,
+    project_id: i64,
+    item_id: Option<&str>,
+    agent: Option<&str>,
+    kind: &str,
+    payload: serde_json::Value,
+) {
+    if let Some(db_state) = app.try_state::<DbState>() {
+        if let Some(db) = db_state.db() {
+            let now_ms = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0);
+            let _ = db.append_orch_event(project_id, item_id, agent, kind, &payload, now_ms);
+        }
+    }
 }
 
 // Validação final: "Concluir" fecha o card sem falar com agente; "Devolver: <motivo>" volta a task ao líder.

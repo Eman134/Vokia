@@ -5,7 +5,6 @@ import { PAGE_LABELS, type AppPage, type RailPage } from '../../shell/railNav'
 import { useNavigation } from '../../shell/useNavigation'
 import { useRail } from '../../shell/useRail'
 import { useBacklog } from '../backlog/useBacklog'
-import { MEMORY_FACTS } from '../memory/memoriaSample'
 import { useProjects } from '../projects/useProjects'
 import { useProviders } from '../providers/useProviders'
 import { SETTINGS_SECTIONS } from '../settings/configuracoesSample'
@@ -423,22 +422,6 @@ export const useGlobalSearch = defineStore('global-search', () => {
       }))
   }
 
-  function localMemories(): PaletteItem[] {
-    if (!hasQuery.value && effectiveChip.value !== 'memories') return []
-    const tokens = effectiveTokens.value
-    return MEMORY_FACTS.filter((fact) =>
-      matchesTokens(`${fact.text} ${fact.author} ${fact.usage}`, tokens),
-    ).map((fact, idx) => ({
-      key: `memory-local:${idx}`,
-      group: 'memories',
-      badge: fact.suggested ? t('search.badges.suggestion') : t('search.badges.memory'),
-      title: fact.text,
-      subtitle: `${fact.author} · ${fact.usage}`,
-      snippet: highlightMatch(fact.text, tokens),
-      target: { kind: 'memory', text: fact.text },
-    }))
-  }
-
   function mapBackendHit(hit: SearchHit): PaletteItem | null {
     switch (hit.kind) {
       case 'projects': {
@@ -656,8 +639,7 @@ export const useGlobalSearch = defineStore('global-search', () => {
 
     if (chip === 'all' || chip === 'memories') {
       const backend = byKind.get('memories')
-      const backendItems = (backend?.hits ?? []).map(mapBackendHit).filter((item): item is PaletteItem => item !== null)
-      const items = mergeUnique(backendItems, localMemories())
+      const items = (backend?.hits ?? []).map(mapBackendHit).filter((item): item is PaletteItem => item !== null)
       if (items.length > 0) {
         out.push({
           id: 'memories',

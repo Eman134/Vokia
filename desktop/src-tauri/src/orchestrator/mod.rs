@@ -19,6 +19,7 @@ mod error;
 pub(crate) mod fallback;
 pub(crate) mod firecrawl_consent;
 mod flow;
+pub(crate) mod git_checkpoint;
 mod goal;
 mod loop_guard;
 mod markers;
@@ -32,6 +33,7 @@ mod runs;
 pub(crate) mod task_card;
 mod session_policy;
 mod session_pool;
+mod shutdown;
 pub(crate) mod step_labels;
 mod text_fallback;
 pub(crate) mod turn_plan;
@@ -51,6 +53,7 @@ pub(crate) use turns::with_cache;
 pub use emit::now_millis;
 pub use error::{FlowError, RequestOutcome};
 pub use flow::{answer_decision, dismiss_decision, handle_request, report_failure, request_target};
+pub use shutdown::graceful_shutdown;
 pub(crate) use flow::{schedule_done_cleanup, spawn_dead_worktree_sweeper, spawn_delegation_watchdog};
 pub(crate) use memory_review::{
     capture_review_snapshot, schedule_memory_review, spawn_memory_review_idle_watcher,

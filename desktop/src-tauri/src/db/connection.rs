@@ -70,6 +70,12 @@ impl Db {
     pub(crate) fn read_conn(&self) -> Result<MutexGuard<'_, Connection>, DbError> {
         self.reader.lock().map_err(|_| DbError::Poisoned)
     }
+
+    pub(crate) fn checkpoint_wal(&self) {
+        if let Ok(conn) = self.writer.lock() {
+            let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        }
+    }
 }
 
 pub struct DbState(Result<Db, DbProblem>);

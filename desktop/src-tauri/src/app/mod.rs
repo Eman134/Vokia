@@ -176,6 +176,10 @@ pub(crate) fn run() {
             commands::orchestration::list_agent_activity,
             commands::orchestration::queue_metrics,
             commands::orchestration::list_agent_copies,
+            commands::delivery::list_orch_events,
+            commands::delivery::list_turn_checkpoints,
+            commands::delivery::create_turn_checkpoint,
+            commands::delivery::restore_turn_checkpoint,
             commands::turn_plan::get_turn_plan,
             // providers
             commands::providers::list_providers,
@@ -251,8 +255,7 @@ pub(crate) fn run() {
         .run(|app, event| {
             if matches!(event, RunEvent::Exit) {
                 let state = app.state::<AppState>();
-                state.sessions.close_all();
-                state.pty.kill_all();
+                let _ = orchestrator::graceful_shutdown(app, &state);
             }
         });
 }

@@ -72,20 +72,34 @@ watch(
 )
 
 const appLanguage = ref<AppLanguage>('auto')
+const languageError = ref<string | null>(null)
 
 onMounted(async () => {
-  await providersStore.load().catch(() => {})
-  const all = await fetchSettings().catch(() => ({} as Record<string, string>))
+  await providersStore.load().catch((error) => {
+    console.warn('[settings] falha ao carregar provedores:', error)
+  })
+  const all = await fetchSettings().catch((error) => {
+    console.warn('[settings] falha ao carregar configurações:', error)
+    return {} as Record<string, string>
+  })
   const saved = normalizeAppLanguage(all[APP_LANGUAGE_SETTING_KEY])
   appLanguage.value = saved
   applyAppLanguage(saved)
 })
 
 async function onLanguageChange(event: Event): Promise<void> {
+  const previous = appLanguage.value
   const next = (event.target as HTMLSelectElement).value as AppLanguage
+  languageError.value = null
   appLanguage.value = next
   applyAppLanguage(next)
-  await saveSetting(APP_LANGUAGE_SETTING_KEY, next).catch(() => {})
+  try {
+    await saveSetting(APP_LANGUAGE_SETTING_KEY, next)
+  } catch (error) {
+    appLanguage.value = previous
+    applyAppLanguage(previous)
+    languageError.value = t('settings.languageSaveError', { error: String(error) })
+  }
 }
 
 function edit(): void {
@@ -164,6 +178,9 @@ async function save(): Promise<void> {
               </option>
             </select>
           </div>
+          <p v-if="languageError" role="alert" class="mt-2 text-caption text-danger">
+            {{ languageError }}
+          </p>
         </section>
 
         <div v-if="activeSection === PROVIDERS_SECTION_TITLE" class="flex flex-col gap-4">

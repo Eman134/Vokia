@@ -201,7 +201,12 @@ fn command_reply(outcome: Result<Value, String>) -> Value {
             json!({ "content": [{ "type": "text", "text": text }], "isError": false })
         }
         Err(message) => {
-            json!({ "content": [{ "type": "text", "text": message }], "isError": true })
+            let err = crate::commands::error::CommandError::classify_message(message);
+            json!({
+                "content": [{ "type": "text", "text": err.message }],
+                "structuredError": { "code": err.code, "message": err.message },
+                "isError": true
+            })
         }
     }
 }

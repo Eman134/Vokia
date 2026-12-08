@@ -14,6 +14,7 @@ pub mod history;
 pub mod learning;
 mod messages;
 mod migrations;
+mod orch_events;
 mod orchestration;
 mod permission_rules;
 mod projects;
@@ -37,6 +38,7 @@ pub use artifact_documents::{
 };
 pub use artifact_kinds::{ArtifactKind, ARTIFACT_KINDS};
 pub use messages::{ClearConversationScope, HistoryPage, HistoryScope, StoredTaskResult};
+pub use orch_events::OrchEventRecord;
 pub use permission_rules::{root_command, PermissionRule};
 pub use backlog::{
     board_column, is_stage_finished, is_unstarted, AgentActor, BacklogItem, BacklogSnapshot, CardOperation, CardOutcome, CardResponsible,

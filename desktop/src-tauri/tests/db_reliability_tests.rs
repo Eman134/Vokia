@@ -67,7 +67,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
             .unwrap()
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 21);
+        assert_eq!(version, 22);
 
         let project = db
             .insert_project(&NewProject {
@@ -160,4 +160,60 @@ fn load_history_page_paginates_thread_even_after_hundreds_of_other_messages() {
     assert!(!page2.has_more);
     assert!(page2.next_before_id.is_none());
     assert!(page2.events.last().unwrap().id < page1.events.first().unwrap().id);
+}
+
+#[test]
+fn orch_events_append_and_query_and_shutdown_marks_runs_interrupted() {
+    let dir = temp_dir("orch-events");
+    let db = Db::open(&dir).expect("abrir banco");
+    let project = db
+        .insert_project(&NewProject {
+            name: "EvtProj",
+            symbol: "E",
+            description: "",
+            path: "/tmp/evt",
+            origin_kind: ORIGIN_FOLDER,
+            origin_repo: None,
+        })
+        .unwrap();
+
+    let id1 = db
+        .append_orch_event(
+            project.id,
+            Some("item-41"),
+            Some("axiom"),
+            "decision_answered",
+            &serde_json::json!({ "answer": "Aprovar" }),
+            1000,
+        )
+        .unwrap();
+    let id2 = db
+        .append_orch_event(
+            project.id,
+            Some("item-41"),
+            Some("axiom"),
+            "checkpoint_created",
+            &serde_json::json!({ "turn": 1 }),
+            2000,
+        )
+        .unwrap();
+    assert!(id2 > id1);
+
+    let events = db
+        .list_orch_events(project.id, Some("item-41"), None, 10)
+        .unwrap();
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0].kind, "checkpoint_created");
+    assert_eq!(events[1].kind, "decision_answered");
+
+    db.conn()
+        .unwrap()
+        .execute(
+            "INSERT INTO orch_runs(project_id, agent, request, state, started_at) VALUES (?1, 'axiom', 'run ativa', 'em_andamento', 100)",
+            [project.id],
+        )
+        .unwrap();
+    let marked = db.mark_running_interrupted(5000).unwrap();
+    assert_eq!(marked, 1);
+    db.checkpoint_wal();
 }
