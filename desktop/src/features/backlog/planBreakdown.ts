@@ -66,7 +66,7 @@ function statusFromColumn(column: BacklogColumn | undefined): BreakdownStatus {
   return (column && COLUMN_STATUS[column]) || DEFAULT_STATUS
 }
 
-function flowDetails(stageId: string | undefined, column: BreakdownStatus, flow?: StageFlow): Pick<BreakdownStep, 'status' | 'layer' | 'edge' | 'flowState'> {
+export function flowDetails(stageId: string | undefined, column: BreakdownStatus, flow?: StageFlow): Pick<BreakdownStep, 'status' | 'layer' | 'edge' | 'flowState'> {
   const state = stageId === undefined ? undefined : flow?.stages.find((candidate) => candidate.itemId === stageId)
   if (state === undefined) return { status: column }
   const layer = state.layerId === null ? undefined : flow?.layerName(state.layerId)

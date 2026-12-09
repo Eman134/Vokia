@@ -12,6 +12,12 @@ const LOT_FIELD_SEPARATOR: char = '|';
 const SCRIPT_FIELD_SEPARATOR: char = '~';
 const SCRIPT_WHO_FIELD: &str = "quem:";
 const SCRIPT_AFTER_FIELD: &str = "apos:";
+const SCRIPT_CONTEXT_FIELD: &str = "ctx:";
+const SCRIPT_FILES_FIELD: &str = "arq:";
+const SCRIPT_STEP_FIELD: &str = "passo:";
+const SCRIPT_DONE_FIELD: &str = "pronto:";
+const SCRIPT_LIMIT_FIELD: &str = "nao:";
+const FILE_SEPARATOR: char = ',';
 const DEPENDENCY_SEPARATOR: char = ',';
 const NO_DEPENDENCY: u32 = 0;
 const TASK_SEPARATOR: char = ';';
@@ -40,6 +46,17 @@ pub struct PlanLot {
     pub who: Option<String>,
     // Lotes que precisam concluir antes deste; None é o lote anterior, Some(vazio) começa junto do primeiro.
     pub after: Option<Vec<u32>>,
+    pub script: LotScript,
+}
+
+// O que o #roteiro diz a quem executa a etapa: por quê (ctx), onde (arq), passos, pronto quando e limites.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LotScript {
+    pub context: String,
+    pub files: Vec<String>,
+    pub steps: Vec<String>,
+    pub done: Vec<String>,
+    pub limits: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -112,6 +129,7 @@ pub fn parse_proposal(text: &str) -> PlanDraft {
         if let Some(lot) = draft.lots.iter_mut().find(|lot| lot.n == parsed.n) {
             lot.who = parsed.who;
             lot.after = parsed.after;
+            lot.script = parsed.script;
         }
     }
     draft.summary = summary.join(LINE_SEPARATOR).trim().to_string();
@@ -122,23 +140,37 @@ struct ParsedScript {
     n: u32,
     who: Option<String>,
     after: Option<Vec<u32>>,
+    script: LotScript,
 }
 
 // `#roteiro <n>|quem:<agente>~...`: o número liga o roteiro ao lote; os demais campos seguem o front.
 fn parse_script(rest: &str) -> Option<ParsedScript> {
     let (number, fields) = rest.trim().split_once(LOT_FIELD_SEPARATOR)?;
     let n = number.trim().parse::<u32>().ok()?;
-    let field_value = |prefix: &str| {
+    // passo, pronto e nao podem se repetir; os demais valem pela primeira ocorrência.
+    let values = |prefix: &str| -> Vec<String> {
         fields
             .split(SCRIPT_FIELD_SEPARATOR)
             .map(str::trim)
-            .find_map(|field| field.strip_prefix(prefix))
+            .filter_map(|field| field.strip_prefix(prefix))
             .map(str::trim)
             .filter(|value| !value.is_empty())
+            .map(str::to_string)
+            .collect()
     };
-    let who = field_value(SCRIPT_WHO_FIELD).map(str::to_string);
-    let after = field_value(SCRIPT_AFTER_FIELD).map(parse_dependencies);
-    Some(ParsedScript { n, who, after })
+    let field_value = |prefix: &str| values(prefix).into_iter().next();
+    let who = field_value(SCRIPT_WHO_FIELD);
+    let after = field_value(SCRIPT_AFTER_FIELD).map(|value| parse_dependencies(&value));
+    let script = LotScript {
+        context: field_value(SCRIPT_CONTEXT_FIELD).unwrap_or_default(),
+        files: field_value(SCRIPT_FILES_FIELD)
+            .map(|value| split_trimmed(&value, FILE_SEPARATOR))
+            .unwrap_or_default(),
+        steps: values(SCRIPT_STEP_FIELD),
+        done: values(SCRIPT_DONE_FIELD),
+        limits: values(SCRIPT_LIMIT_FIELD),
+    };
+    Some(ParsedScript { n, who, after, script })
 }
 
 // `apos:0` zera a lista: o lote começa junto do primeiro.
@@ -164,8 +196,7 @@ fn parse_lot(rest: &str, n: u32) -> Option<PlanLot> {
         title: title.to_string(),
         meta: fields.get(1).copied().unwrap_or_default().to_string(),
         tasks: split_trimmed(fields.get(2).copied().unwrap_or_default(), TASK_SEPARATOR),
-        who: None,
-        after: None,
+        ..PlanLot::default()
     })
 }
 

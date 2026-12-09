@@ -9,14 +9,14 @@ import UiNotice from '../../ui/UiNotice.vue'
 import UiProgress from '../../ui/UiProgress.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import type { BacklogItem, BacklogState } from '../backlog/backlogTypes'
-import PlanBreakdown from '../backlog/PlanBreakdown.vue'
-import { breakdownOf, type StageFlow } from '../backlog/planBreakdown'
+import type { StageFlow } from '../backlog/planBreakdown'
 import type { ParsedProposal } from '../backlog/planProposal'
+import { tagLabel } from '../backlog/tags'
 import { useBacklog } from '../backlog/useBacklog'
 import { useItemPlan } from '../backlog/useItemPlan'
 import { useOrchestration } from '../orchestration/useOrchestration'
 import { useProjects } from '../projects/useProjects'
-import { agentName, DEFAULT_RECIPIENT } from '../team/agents'
+import MarkdownText from '../team/MarkdownText.vue'
 import {
   fetchPlanArtifact,
   planArtifactId,
@@ -25,18 +25,22 @@ import {
   type ArtifactCriterion,
   type PlanArtifactDetail,
 } from './artifactApi'
-import PlanEditorDialog from './PlanEditorDialog.vue'
+import { MD_HEADING_MARK_CLASSES, MD_SECTION_CLASSES } from './planClasses'
+import { planStages } from './planDocument'
+import PlanDocumentEditor from './PlanDocumentEditor.vue'
 import { planFileName, planToMarkdown } from './planMarkdown'
-import PlanStageRow from './PlanStageRow.vue'
 import { planChip, planProgress } from './planProgress'
-import { useOpenCard } from './useOpenCard'
+import PlanStageBlock from './PlanStageBlock.vue'
 import { useArtifacts } from './useArtifacts'
+import { useOpenCard } from './useOpenCard'
 
-const WRAP_CLASSES = 'wrap-break-word'
-const SECTION_CLASSES = 'flex min-w-0 flex-col gap-3'
-const SECTION_TITLE_CLASSES = 'text-small font-semibold text-muted'
-const SUBSECTION_TITLE_CLASSES = 'text-caption font-semibold text-muted'
 const GENERATING_STATE: BacklogState = 'gerando'
+const TITLE_MARK = '#'
+const SECTION_MARK = '##'
+const TAG_MARK = '#'
+const META_JOINER = ' · '
+const DOCUMENT_CLASSES = 'mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-8'
+const SECTION_HEADING_CLASSES = 'text-control font-semibold text-ink'
 
 const props = defineProps<{
   item: BacklogItem
@@ -51,17 +55,22 @@ const backlog = useBacklog()
 const artifactsStore = useArtifacts()
 const itemPlan = useItemPlan()
 const projects = useProjects()
-const leaderName = computed(() => agentName(DEFAULT_RECIPIENT))
+const orchestration = useOrchestration()
+const openCard = useOpenCard()
 
 const artifact = ref<PlanArtifactDetail | null>(null)
 const loadError = ref<string | null>(null)
 const notice = ref<string | null>(null)
 const downloading = ref(false)
-const editing = ref(false)
+// undefined: lendo; número: editando com o foco nessa etapa; null: editando a partir do resumo.
+const editingFrom = ref<number | null | undefined>(undefined)
 let loadSeq = 0
 
+const editing = computed(() => editingFrom.value !== undefined)
+const canEdit = computed(() => artifact.value !== null && props.state !== GENERATING_STATE)
 const progress = computed(() => planProgress(props.stages))
-const orchestration = useOrchestration()
+const chip = computed(() => planChip(props.state, props.item.column))
+const loading = computed(() => artifact.value === null && loadError.value === null && props.state !== GENERATING_STATE)
 const stageFlow = computed<StageFlow>(() => ({
   stages: (orchestration.snapshot?.taskStages ?? []).filter((stage) => stage.projectId === projects.selected?.id),
   layerName: (layerId) => orchestration.snapshot?.layers.find((layer) => layer.id === layerId)?.name,
@@ -70,9 +79,16 @@ const stageFlow = computed<StageFlow>(() => ({
     return edge === undefined ? undefined : `${edge.fromNode} → ${edge.toNode}`
   },
 }))
-const breakdown = computed(() => breakdownOf(props.item, props.proposal, props.stages, stageFlow.value))
-const expandedSteps = ref(new Set<string>(breakdown.value.steps[0] ? [breakdown.value.steps[0].id] : []))
-const loading = computed(() => artifact.value === null && loadError.value === null && props.state !== GENERATING_STATE)
+const stageViews = computed(() => planStages(props.item, props.proposal, props.stages, stageFlow.value))
+const estimate = computed(() => props.proposal.estimate || props.item.estimate || '')
+const metaLine = computed(() =>
+  [
+    estimate.value && t('artifacts.plan.estimate', { estimate: estimate.value }),
+    progress.value && t('artifacts.plan.stagesDone', { done: progress.value.done, total: progress.value.total }),
+  ]
+    .filter(Boolean)
+    .join(META_JOINER),
+)
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -135,9 +151,6 @@ async function download(): Promise<void> {
   }
 }
 
-const openCard = useOpenCard()
-const chip = computed(() => planChip(props.state, props.item.column))
-
 async function remove(): Promise<void> {
   const projectId = projects.selected?.id
   if (projectId === undefined) return
@@ -151,45 +164,28 @@ async function remove(): Promise<void> {
 
 function saved(fresh: PlanArtifactDetail): void {
   artifact.value = fresh
-  editing.value = false
+  editingFrom.value = undefined
 }
 </script>
 
 <template>
-  <article class="flex min-w-0 flex-col gap-6" :aria-label="t('artifacts.plan.detailAria', { title: item.title })">
-    <header class="flex min-w-0 flex-col gap-2">
-      <p class="text-caption text-muted">{{ t('artifacts.plan.breadcrumb') }} · <span class="font-mono">{{ item.id }}</span></p>
-      <div class="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-2.5">
-        <h3 :class="['min-w-0 flex-1 text-lead text-ink', WRAP_CLASSES]">{{ item.title }}</h3>
-        <div class="flex flex-wrap items-center gap-2">
-          <UiBadge :status="chip.status" :label="chip.label" />
+  <article :class="DOCUMENT_CLASSES" :aria-label="t('artifacts.plan.detailAria', { title: item.title })">
+    <header class="flex min-w-0 flex-col gap-3">
+      <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
+        <span>{{ t('artifacts.plan.breadcrumb') }}</span>
+        <span class="font-mono text-faint">{{ item.id }}</span>
+        <UiBadge :status="chip.status" :label="chip.label" />
+        <span class="ml-auto flex flex-wrap items-center gap-1">
           <UiButton variant="quiet" size="sm" data-testid="plan-open-card" @press="openCard(item.id)">{{ t('artifacts.plan.openCard') }}</UiButton>
           <UiButton
             variant="quiet"
             size="sm"
-            class="gap-1.5"
             data-testid="plan-download"
             :aria-label="t('artifacts.plan.downloadAria')"
             :disabled="!artifact || downloading"
             @press="download"
-          >
-            <svg
-              class="size-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 15V3" />
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <path d="m7 10 5 5 5-5" />
-            </svg>
-            <span>{{ t('artifacts.plan.download') }}</span>
-          </UiButton>
-          <UiButton variant="quiet" size="sm" data-testid="plan-edit" :disabled="!artifact" @press="editing = true">
+          >{{ t('artifacts.plan.download') }}</UiButton>
+          <UiButton variant="quiet" size="sm" data-testid="plan-edit" :disabled="!canEdit || editing" @press="editingFrom = null">
             {{ t('artifacts.plan.edit') }}
           </UiButton>
           <UiConfirm
@@ -199,16 +195,16 @@ function saved(fresh: PlanArtifactDetail): void {
             :busy="artifactsStore.saving"
             @confirm="remove"
           />
-        </div>
+        </span>
       </div>
-      <p v-if="proposal.estimate" class="text-small text-muted">{{ t('artifacts.plan.estimate', { estimate: proposal.estimate }) }}</p>
-      <p v-if="proposal.summary" :class="['whitespace-pre-wrap text-body text-ink', WRAP_CLASSES]">{{ proposal.summary }}</p>
-      <div v-if="progress" class="flex flex-col gap-1.5">
-        <div class="flex flex-wrap justify-between gap-x-3 text-meta text-muted">
-          <span>{{ t('artifacts.plan.stagesDone', { done: progress.done, total: progress.total }) }}</span>
-          <span>{{ progress.percent }}%</span>
-        </div>
-        <UiProgress :value="progress.percent" pencil />
+      <h3 class="min-w-0 text-lead text-ink wrap-break-word">
+        <span aria-hidden="true" :class="MD_HEADING_MARK_CLASSES">{{ TITLE_MARK }}</span>{{ item.title }}
+      </h3>
+      <div v-if="metaLine" class="flex min-w-0 flex-col gap-1.5">
+        <p class="text-meta text-muted" data-testid="plan-meta">
+          {{ metaLine }}<template v-if="progress">{{ META_JOINER }}{{ progress.percent }}%</template>
+        </p>
+        <UiProgress v-if="progress" :value="progress.percent" pencil />
       </div>
     </header>
 
@@ -219,55 +215,59 @@ function saved(fresh: PlanArtifactDetail): void {
     </div>
     <UiSkeleton v-else-if="loading" type="heading, paragraph, card" />
 
-    <section :aria-label="t('artifacts.plan.stagesTitle')" :class="SECTION_CLASSES">
-      <h4 :class="SECTION_TITLE_CLASSES">{{ t('artifacts.plan.stagesTitle') }}</h4>
-      <div v-if="stages.length" class="flex flex-col gap-3">
-        <PlanStageRow v-for="stage in stages" :key="stage.id" :stage="stage" :parent-title="item.title" />
-      </div>
-      <PlanBreakdown
-        v-else-if="breakdown.steps.length"
-        v-model:expanded="expandedSteps"
-        :breakdown="breakdown"
-        :leader="leaderName"
-      />
-    </section>
-
-    <section
-      v-if="artifact?.criteria.length || item.criteria?.length"
-      :aria-label="t('artifacts.plan.criteriaTitle')"
-      :class="SECTION_CLASSES"
-    >
-      <h4 :class="SECTION_TITLE_CLASSES">{{ t('artifacts.plan.criteriaTitle') }}</h4>
-      <ul v-if="artifact?.criteria.length" class="flex flex-col gap-2" data-testid="plan-criteria">
-        <li v-for="criterion in artifact.criteria" :key="criterion.id">
-          <UiCheckbox :checked="criterion.done" @change="toggleCriterion(criterion)">{{ criterion.text }}</UiCheckbox>
-        </li>
-      </ul>
-
-      <div v-if="item.criteria?.length" class="flex flex-col gap-2">
-        <h5 :class="SUBSECTION_TITLE_CLASSES">{{ t('artifacts.plan.cardCriteriaTitle') }}</h5>
-        <ul class="flex flex-col gap-2">
-          <li v-for="criterion in item.criteria" :key="criterion.id">
-            <UiCheckbox :checked="criterion.done" @change="backlog.toggleCriterion(item.id, criterion.id)">
-              {{ criterion.text }}
-            </UiCheckbox>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <section v-if="proposal.risk" :aria-label="t('artifacts.plan.risksTitle')" :class="SECTION_CLASSES">
-      <h4 :class="SECTION_TITLE_CLASSES">{{ t('artifacts.plan.risksTitle') }}</h4>
-      <p :class="['text-small text-ink', WRAP_CLASSES]">{{ proposal.risk }}</p>
-    </section>
-
-    <PlanEditorDialog
+    <PlanDocumentEditor
       v-if="editing && artifact"
       :item="item"
       :artifact="artifact"
       :stages="stages"
-      @close="editing = false"
+      :focus-index="editingFrom ?? undefined"
+      @close="editingFrom = undefined"
       @saved="saved"
     />
+
+    <template v-else>
+      <MarkdownText v-if="proposal.summary" :text="proposal.summary" data-testid="plan-summary" />
+
+      <section v-if="stageViews.length" :aria-label="t('artifacts.plan.stagesTitle')" :class="MD_SECTION_CLASSES">
+        <h4 :class="SECTION_HEADING_CLASSES"><span aria-hidden="true" :class="MD_HEADING_MARK_CLASSES">{{ SECTION_MARK }}</span>{{ t('artifacts.plan.stagesTitle') }}</h4>
+        <PlanStageBlock
+          v-for="(stage, index) in stageViews"
+          :key="stage.key"
+          :stage="stage"
+          :editable="canEdit && stage.fromPlan"
+          @edit="editingFrom = index"
+        />
+      </section>
+
+      <section
+        v-if="artifact?.criteria.length || item.criteria?.length"
+        :aria-label="t('artifacts.plan.criteriaTitle')"
+        :class="MD_SECTION_CLASSES"
+      >
+        <h4 :class="SECTION_HEADING_CLASSES"><span aria-hidden="true" :class="MD_HEADING_MARK_CLASSES">{{ SECTION_MARK }}</span>{{ t('artifacts.plan.criteriaTitle') }}</h4>
+        <ul v-if="artifact?.criteria.length" class="flex flex-col gap-2" data-testid="plan-criteria">
+          <li v-for="criterion in artifact.criteria" :key="criterion.id">
+            <UiCheckbox :checked="criterion.done" @change="toggleCriterion(criterion)">{{ criterion.text }}</UiCheckbox>
+          </li>
+        </ul>
+        <template v-if="item.criteria?.length">
+          <p class="text-small font-semibold text-muted">{{ t('artifacts.plan.cardCriteriaTitle') }}</p>
+          <ul class="flex flex-col gap-2" data-testid="plan-card-criteria">
+            <li v-for="criterion in item.criteria" :key="criterion.id">
+              <UiCheckbox :checked="criterion.done" @change="backlog.toggleCriterion(item.id, criterion.id)">{{ criterion.text }}</UiCheckbox>
+            </li>
+          </ul>
+        </template>
+      </section>
+
+      <section v-if="proposal.risk" :aria-label="t('artifacts.plan.risksTitle')" :class="MD_SECTION_CLASSES">
+        <h4 :class="SECTION_HEADING_CLASSES"><span aria-hidden="true" :class="MD_HEADING_MARK_CLASSES">{{ SECTION_MARK }}</span>{{ t('artifacts.plan.risksTitle') }}</h4>
+        <p class="text-small text-ink wrap-break-word">{{ proposal.risk }}</p>
+      </section>
+
+      <p v-if="proposal.tags.length" class="flex min-w-0 flex-wrap gap-x-3 gap-y-1 font-mono text-meta text-muted" data-testid="plan-tags">
+        <span v-for="tag in proposal.tags" :key="tag"><span aria-hidden="true" class="text-faint">{{ TAG_MARK }}</span>{{ tagLabel(tag) }}</span>
+      </p>
+    </template>
   </article>
 </template>

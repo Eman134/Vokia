@@ -2,6 +2,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::{Agent, Team};
 use crate::db::OrchestrationSnapshot;
+use crate::plan_proposal::PlanLot;
 use crate::orchestration::snapshot::placement_of;
 use crate::roles::RoleRegistry;
 
@@ -23,6 +24,11 @@ const WHY_LABEL: &str = "Por quê:";
 const WHERE_LABEL: &str = "Onde:";
 const WHEN_LABEL: &str = "Quando:";
 const DONE_LABEL: &str = "Pronto quando:";
+const STEPS_LABEL: &str = "Passos:";
+const WHEN_START: &str = "no início";
+const WHEN_PREVIOUS: &str = "depois da etapa anterior";
+const ITEM_JOINER: &str = "; ";
+const NUMBER_JOINER: &str = ", ";
 // A linha `@Nome: pedido` do modo texto não diz o retorno: o resultado volta a quem delegou.
 const DEFAULT_RETURNS: &str = "Responda a quem delegou com o resultado e o que ficou pendente.";
 
@@ -134,6 +140,52 @@ impl BriefFields {
         let returns = filled(self.returns.as_deref()).unwrap_or(DEFAULT_RETURNS);
         sections.push(format!("<retorno>{returns}</retorno>"));
         sections.join("\n")
+    }
+}
+
+// Etapa liberada pelo fluxo do plano: quem executa lê no card o mesmo 4W e tarefa que a página do plano mostra e edita.
+pub(crate) fn stage_brief(lot: &PlanLot) -> String {
+    let script = &lot.script;
+    let files = script.files.join(NUMBER_JOINER);
+    let when = stage_when(lot);
+    let four_w: Vec<String> = [
+        (WHAT_LABEL, lot.meta.as_str()),
+        (WHY_LABEL, script.context.as_str()),
+        (WHERE_LABEL, files.as_str()),
+        (WHEN_LABEL, when.as_str()),
+    ]
+    .into_iter()
+    .filter_map(|(label, value)| filled(Some(value)).map(|value| format!("{label} {value}")))
+    .collect();
+    let mut task: Vec<String> = lot.tasks.iter().map(|task| format!("- {task}")).collect();
+    if !script.steps.is_empty() {
+        task.push(STEPS_LABEL.to_string());
+        task.extend(script.steps.iter().enumerate().map(|(index, step)| format!("{}. {step}", index + 1)));
+    }
+    if !script.done.is_empty() {
+        task.push(format!("{DONE_LABEL} {}", script.done.join(ITEM_JOINER)));
+    }
+    if !script.limits.is_empty() {
+        task.push(format!("{LIMITS_LABEL} {}", script.limits.join(ITEM_JOINER)));
+    }
+    let mut sections = vec![format!("<4w>\n{}\n</4w>", four_w.join("\n"))];
+    if !task.is_empty() {
+        sections.push(format!("<tarefa>\n{}\n</tarefa>", task.join("\n")));
+    }
+    sections.join("\n")
+}
+
+// Sem `apos:` a etapa espera a anterior; `apos:0` (lista vazia) começa junto da primeira.
+fn stage_when(lot: &PlanLot) -> String {
+    match lot.after.as_deref() {
+        _ if lot.n == 1 => WHEN_START.to_string(),
+        Some([]) => WHEN_START.to_string(),
+        None => WHEN_PREVIOUS.to_string(),
+        Some([single]) => format!("depois da etapa {single}"),
+        Some(stages) => {
+            let numbers: Vec<String> = stages.iter().map(u32::to_string).collect();
+            format!("depois das etapas {}", numbers.join(NUMBER_JOINER))
+        }
     }
 }
 

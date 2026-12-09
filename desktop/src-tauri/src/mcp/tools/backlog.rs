@@ -8,6 +8,7 @@ use crate::db::{
     CardOperation, CardOutcome, CardResponsible, Db, DbError, DbState, OrchestrationSnapshot,
 };
 use crate::orchestration::snapshot::{find_team, team_leader, team_leaders, TeamLeader};
+use crate::orchestrator::delegation_brief::stage_brief;
 use crate::orchestrator::{emit_artifacts_changed, emit_backlog_changed};
 
 use super::super::registry::Binding;
@@ -20,6 +21,7 @@ use super::{
 };
 const USER_REQUEST_HEADING: &str = "<pedido_do_usuario> (texto literal; vale mais que a descrição e o plano. Não renomeie nem substitua nomes, números ou textos dele)";
 const USER_REQUEST_END: &str = "</pedido_do_usuario>";
+const STAGE_BRIEF_HEADING: &str = "Delegação desta etapa:";
 
 #[derive(Deserialize)]
 #[cfg_attr(test, derive(Debug))]
@@ -200,6 +202,12 @@ fn progress_lines(db: &Db, project_id: i64, card: &BacklogItem) -> Result<Vec<St
                 "Critério desta etapa: {} c{number}",
                 artifact_id(parent)
             ));
+            if let Some(lot) = db
+                .plan_stage_lot(project_id, parent, card)
+                .map_err(|error| refusal_or_system(&error))?
+            {
+                lines.push(format!("{STAGE_BRIEF_HEADING}\n{}", stage_brief(&lot)));
+            }
         }
     }
     let Some(children) = &card.children else {

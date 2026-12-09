@@ -1167,6 +1167,24 @@ impl Db {
         Ok(plan.map(|plan| parse_proposal(&plan.detail).dependencies()).unwrap_or_default())
     }
 
+    // Lote do plano gravado que a etapa executa: mesmo título primeiro, número do card depois, como assign_child_ids.
+    pub fn plan_stage_lot(&self, project_id: i64, item_id: &str, stage: &BacklogItem) -> Result<Option<PlanLot>, DbError> {
+        let conn = self.conn()?;
+        ensure_project(&conn, project_id)?;
+        let Some(plan) = read_plan_artifact(&conn, project_id, &artifact_id(item_id))? else {
+            return Ok(None);
+        };
+        let lots = parse_proposal(&plan.detail).lots;
+        let by_title = lots
+            .iter()
+            .position(|lot| lot.title.trim().eq_ignore_ascii_case(stage.title.trim()));
+        let by_number = || {
+            let number = plan_stage_number(item_id, &stage.id)?;
+            lots.iter().position(|lot| lot.n == number)
+        };
+        Ok(by_title.or_else(by_number).and_then(|index| lots.into_iter().nth(index)))
+    }
+
     // Etapas (#lote) do plano do card, na ordem do plano; etapas arquivadas ficam de fora.
     pub fn plan_stages(&self, project_id: i64, item_id: &str) -> Result<Vec<BacklogItem>, DbError> {
         let conn = self.conn()?;

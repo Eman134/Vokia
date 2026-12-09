@@ -1,10 +1,9 @@
 import { t } from '../../i18n'
 import { STATE_CHIP } from '../backlog/backlogLabels'
-import type { BacklogItem, BacklogState, ScriptBlock } from '../backlog/backlogTypes'
-import { breakdownOf, type BreakdownStep } from '../backlog/planBreakdown'
+import type { BacklogItem, BacklogState } from '../backlog/backlogTypes'
 import type { ParsedProposal } from '../backlog/planProposal'
 import type { ArtifactCriterion } from './artifactApi'
-import { matchStages, stageChip } from './planProgress'
+import { planStages, type PlanStageView } from './planDocument'
 
 export const PLAN_BLOCK_LANGUAGE = 'vokia-plano'
 const FENCE_CHAR = '`'
@@ -23,6 +22,7 @@ const EDGE_DASHES = /^-+|-+$/g
 const WINDOWS_INVALID_CHARS = /[<>:"/\\|?*\u0000-\u001f]/g
 const LINE_SEPARATOR = '\n'
 const LIST_JOINER = ', '
+const LABEL_JOINER = ' · '
 
 export interface PlanMarkdownInput {
   item: BacklogItem
@@ -37,25 +37,34 @@ function bullets(values: readonly string[], indent = ''): string[] {
   return values.map((value) => `${indent}- ${value}`)
 }
 
-function scriptLines(script: ScriptBlock): string[] {
-  const lines = ['', `#### ${t('artifacts.planMarkdown.scriptHeading')}`]
-  if (script.context) lines.push(`- ${t('artifacts.planMarkdown.context')}: ${script.context}`)
-  if (script.files.length) lines.push(`- ${t('artifacts.planMarkdown.files')}: ${script.files.join(LIST_JOINER)}`)
-  if (script.steps.length) lines.push(`- ${t('artifacts.planMarkdown.steps')}:`, ...script.steps.map((step, index) => `  ${index + 1}. ${step}`))
-  if (script.done.length) lines.push(`- ${t('artifacts.planMarkdown.doneWhen')}:`, ...bullets(script.done, '  '))
-  if (script.limits.length) lines.push(`- ${t('artifacts.planMarkdown.limits')}:`, ...bullets(script.limits, '  '))
-  return lines
+function field(label: string, value: string): string[] {
+  return value ? [`- ${label}: ${value}`] : []
 }
 
-function stepLines(step: BreakdownStep, stage: BacklogItem | undefined): string[] {
-  const lines = ['', `### ${step.n}. ${step.title}`, '']
-  const who = step.who ?? stage?.who.trim()
-  if (who) lines.push(`- ${t('artifacts.planMarkdown.who')}: ${who}`)
-  lines.push(`- ${t('artifacts.planMarkdown.status')}: ${stage ? stageChip(stage).label : t('artifacts.planMarkdown.proposedStatus')}`)
-  if (step.goal) lines.push(`- ${t('artifacts.planMarkdown.goal')}: ${step.goal}`)
-  if (step.tasks.length) lines.push(`- ${t('artifacts.planMarkdown.tasks')}:`, ...bullets(step.tasks, '  '))
-  if (step.script) lines.push(...scriptLines(step.script))
-  return lines
+function listField(label: string, values: readonly string[], numbered = false): string[] {
+  if (values.length === 0) return []
+  const items = numbered ? values.map((value, index) => `  ${index + 1}. ${value}`) : bullets(values, '  ')
+  return [`- ${label}:`, ...items]
+}
+
+// Mesma ordem e rótulos da página do plano e do brief de delegação: quem, 4W, tarefa, pronto quando, limites.
+function stageLines(stage: PlanStageView): string[] {
+  const who = [stage.who, stage.model].filter(Boolean).join(LABEL_JOINER)
+  return [
+    '',
+    `### ${stage.n}. ${stage.title}`,
+    '',
+    ...field(t('artifacts.planStage.who'), who),
+    `- ${t('artifacts.planMarkdown.status')}: ${stage.status.label}`,
+    ...field(t('artifacts.planStage.what'), stage.what),
+    ...field(t('artifacts.planStage.why'), stage.why),
+    ...field(t('artifacts.planStage.where'), stage.where.join(LIST_JOINER)),
+    ...field(t('artifacts.planStage.when'), stage.when),
+    ...listField(t('artifacts.planStage.task'), stage.tasks),
+    ...listField(t('artifacts.planStage.steps'), stage.steps, true),
+    ...listField(t('artifacts.planStage.done'), stage.done),
+    ...listField(t('artifacts.planStage.limits'), stage.limits),
+  ]
 }
 
 // A cerca precisa ser mais longa que qualquer sequência de crases do conteúdo, senão o bloco fecha no meio.
@@ -65,17 +74,16 @@ function fenceFor(content: string): string {
 }
 
 export function planToMarkdown({ item, proposal, rawText, stages, criteria, state }: PlanMarkdownInput): string {
-  // Sem cards no breakdownOf: ele casa etapa e card só pela posição; o casamento certo vem de matchStages.
-  const breakdown = breakdownOf(item, proposal, [])
-  const cards = matchStages(item.id, stages, proposal.lots.map((lot) => lot.title))
+  const estimate = proposal.estimate || item.estimate
   const header = [`${t('artifacts.planMarkdown.card')}: ${item.id}`, `${t('artifacts.planMarkdown.state')}: ${STATE_CHIP[state]}`]
-  if (breakdown.estimate) header.push(`${t('artifacts.planMarkdown.estimate')}: ${breakdown.estimate}`)
+  if (estimate) header.push(`${t('artifacts.planMarkdown.estimate')}: ${estimate}`)
 
-  const lines = [`# ${item.title}`, '', header.join(' · ')]
+  const lines = [`# ${item.title}`, '', header.join(LABEL_JOINER)]
   if (proposal.summary) lines.push('', proposal.summary)
-  if (breakdown.steps.length) {
+  const stageViews = planStages(item, proposal, stages)
+  if (stageViews.length) {
     lines.push('', `## ${t('artifacts.planMarkdown.stagesHeading')}`)
-    breakdown.steps.forEach((step, index) => lines.push(...stepLines(step, cards[index])))
+    stageViews.forEach((stage) => lines.push(...stageLines(stage)))
   }
   if (criteria.length) {
     lines.push('', `## ${t('artifacts.planMarkdown.criteriaHeading')}`, '', ...criteria.map((criterion) => `- [${criterion.done ? 'x' : ' '}] ${criterion.text}`))

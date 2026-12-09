@@ -121,3 +121,7 @@ mod orchestration_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_user_request_tests.rs"]
 mod user_request_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_stage_brief_tests.rs"]
+mod stage_brief_tests;

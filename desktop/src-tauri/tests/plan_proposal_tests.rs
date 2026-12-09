@@ -20,6 +20,7 @@ fn proposta_completa_vira_resumo_estimativa_lotes_riscos_e_etiquetas() {
                 tasks: vec!["Criar tabela".to_string(), "Criar API".to_string()],
                 who: None,
                 after: None,
+                ..PlanLot::default()
             },
             PlanLot {
                 n: 2,
@@ -28,6 +29,7 @@ fn proposta_completa_vira_resumo_estimativa_lotes_riscos_e_etiquetas() {
                 tasks: Vec::new(),
                 who: None,
                 after: None,
+                ..PlanLot::default()
             },
         ]
     );

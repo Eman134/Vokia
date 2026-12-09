@@ -1,7 +1,9 @@
 // E2E visual da VIS-1 (planos como artefatos). Uso (via frontend-planos-artefatos-rodar.sh): node e2e/frontend-planos-artefatos.cdp.mjs
 // App Tauri real, banco isolado. O plano é criado pelos comandos reais (create_backlog_item, save_backlog_item, save_item_plan).
 // Formas de falha cobertas: Planos ainda no trilho, sub-página ausente, estado vazio com texto antigo ou fora do centro,
-// plano sem cabeçalho/etapas/pai/critério marcável, card do backlog sem resumo, texto de exemplo e rolagem horizontal.
+// plano sem cabeçalho/etapas/critério marcável, etapa sem quem/4W/tarefa (mais pobre que o card do backlog), editar o
+// Por quê de uma etapa sem chegar ao plano gravado ou perdendo modelo/apos, card do backlog sem resumo, texto de exemplo
+// e rolagem horizontal.
 import { selectBaseProject } from './cdp-comum.mjs'
 import { createVisualRun } from './frontend-visual-comum.mjs'
 import { STORE } from './store-acessor.mjs'
@@ -27,12 +29,16 @@ const PARENT_TITLE = 'Importar planilha de clientes'
 const CHILD_TITLES = ['Ler o arquivo', 'Validar as colunas']
 const CHILDREN_DONE = 1
 const PROGRESS_PERCENT = 50
+const STAGE_WHY = 'O cliente precisa enviar o relatório por e-mail'
+const EDITED_WHY = 'O financeiro arquiva o relatório mensal em PDF'
 const PROPOSAL = [
   '#plano-pronto',
   SUMMARY,
   '#estimativa ~4h',
-  '#lote 1|Gerar o PDF|~2h|Criar o gerador; Ligar ao botão',
-  '#lote 2|Testar a exportação|~2h|Cobrir tabelas; Cobrir imagens',
+  '#lote 1|Gerar o PDF|Gerador de PDF pronto|Criar o gerador; Ligar ao botão',
+  `#roteiro 1|quem:vexa~modelo:claude-sonnet~apos:0~ctx:${STAGE_WHY}~arq:src/pdf.ts, src/Report.vue~passo:Montar o layout~passo:Ligar ao botão~pronto:PDF abre sem erro~nao:Não mudar o relatório em tela`,
+  '#lote 2|Testar a exportação|Exportação coberta por testes|Cobrir tabelas; Cobrir imagens',
+  '#roteiro 2|quem:sentry~apos:1',
   '#risco Tabelas largas podem quebrar a página',
   '#etiquetas relatório, pdf',
 ].join('\n')
@@ -118,22 +124,32 @@ const listCount = await evaluate(ARTIFACT_COUNT)
 await clickElement(OPEN_PLAN(ITEM_TITLE))
 await sleep(SETTLE_MS)
 const ARTICLE = `document.querySelector('article[aria-label="Plano de ${ITEM_TITLE}"]')`
-const artifact = await evaluate(`(() => {
+const STAGES = `[...${ARTICLE}.querySelectorAll('[data-testid=plan-stage]')]`
+const readArtifact = () => evaluate(`(() => {
   const a = ${ARTICLE}
   if (!a) return null
   return {
     title: a.querySelector('h3')?.textContent.trim(),
     text: a.innerText.replace(/\\s+/g, ' '),
-    stages: [...a.querySelectorAll('section[aria-label=Etapas] > ol > li')].map((li) => li.innerText.replace(/\\s+/g, ' ')),
-    criteria: a.querySelectorAll('input[type=checkbox]').length,
+    stages: ${STAGES}.map((stage) => ({
+      text: stage.innerText.replace(/\\s+/g, ' '),
+      who: stage.querySelector('[data-testid=plan-stage-who]')?.textContent.trim(),
+      brief: stage.querySelector('[data-testid=plan-stage-brief]')?.innerText.replace(/\\s+/g, ' '),
+    })),
+    criteria: a.querySelectorAll('[data-testid=plan-criteria] input[type=checkbox]').length,
     count: ${JSON.stringify(listCount)},
   }
 })()`)
+const artifact = await readArtifact()
 info('artefato de plano', artifact)
-check('(d) artefato de plano com cabeçalho (título do item) e resumo', artifact !== null && artifact.title === ITEM_TITLE && artifact.text.includes(SUMMARY), artifact)
-check('(d) etapas como sub-artefatos, cada uma mostra o pai', artifact !== null && artifact.stages.length === 2 && artifact.stages.every((stage) => stage.includes(`↳ ${ITEM_TITLE}`)) && artifact.stages[0].includes('Gerar o PDF') && artifact.stages[1].includes('Testar a exportação'), artifact?.stages)
+check('(d) artefato de plano com cabeçalho (título do item) e resumo', artifact !== null && artifact.title.endsWith(ITEM_TITLE) && artifact.text.includes(SUMMARY), artifact)
+check('(d) etapas na ordem do plano', artifact !== null && artifact.stages.length === 2 && artifact.stages[0].text.includes('Gerar o PDF') && artifact.stages[1].text.includes('Testar a exportação'), artifact?.stages)
+const first = artifact?.stages[0]
+check('(d) etapa mostra quem assume e o 4W que vai na delegação', first !== undefined && /vexa/i.test(first.who ?? '') && first.brief.includes('O quê Gerador de PDF pronto') && first.brief.includes(`Por quê ${STAGE_WHY}`) && first.brief.includes('Onde src/pdf.ts src/Report.vue') && first.brief.includes('Quando no início'), first)
+check('(d) etapa mostra a tarefa, os passos, o pronto quando e os limites', first !== undefined && ['Tarefa', 'Criar o gerador', 'Passos', 'Montar o layout', 'Pronto quando', 'PDF abre sem erro', 'Limites', 'Não mudar o relatório em tela'].every((part) => first.text.includes(part)), first?.text)
+check('(d) etapa sem roteiro de ctx marca o Por quê como pendente e diz quando começa', artifact?.stages[1]?.brief.includes('Por quê a definir') && artifact?.stages[1]?.brief.includes('Quando depois da etapa 1'), artifact?.stages[1])
 check('(d) contador mostra "2 artefatos"', artifact?.count === '2 artefatos', artifact?.count)
-const checkbox = (index) => `document.querySelectorAll('article[aria-label="Plano de ${ITEM_TITLE}"] input[type=checkbox]')[${index}]`
+const checkbox = (index) => `document.querySelectorAll('article[aria-label="Plano de ${ITEM_TITLE}"] [data-testid=plan-criteria] input[type=checkbox]')[${index}]`
 const initial = await evaluate(`${checkbox(0)}.checked`)
 await clickElement(checkbox(0))
 await sleep(200)
@@ -141,7 +157,34 @@ const marked = await evaluate(`${checkbox(0)}.checked`)
 await clickElement(checkbox(0))
 await sleep(200)
 const unmarked = await evaluate(`${checkbox(0)}.checked`)
-check('(d) 2 critérios marcáveis (marca e desmarca com clique real)', artifact?.criteria === 2 && initial === false && marked === true && unmarked === false, { criteria: artifact?.criteria, initial, marked, unmarked })
+check('(d) critérios do plano marcáveis (marca e desmarca com clique real)', artifact?.criteria === 2 && initial === false && marked === true && unmarked === false, { criteria: artifact?.criteria, initial, marked, unmarked })
+await screenshot('d-artefato-plano-leitura-1280')
+
+// (h) editar o Por quê da etapa 1 pela página: edição inline, sem modal, e o plano gravado mantém modelo e apos.
+// O cartão de onboarding fica sobre a barra de salvar no canto direito: pular antes de clicar de verdade.
+const SKIP_ONBOARDING = `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Pular onboarding')`
+if (await evaluate(`Boolean(${SKIP_ONBOARDING})`)) {
+  await clickElement(SKIP_ONBOARDING)
+  await sleep(300)
+}
+await clickElement(`${STAGES}[0].querySelector('[data-testid=plan-stage-edit]')`)
+await sleep(300)
+const editor = await evaluate(`(() => {
+  const form = document.querySelector('[data-testid=plan-editor]')
+  return { open: Boolean(form), modal: Boolean(document.querySelector('[role=dialog][aria-modal=true]')), focused: document.activeElement?.dataset.testid, firstTitle: form?.querySelector('[data-testid=plan-editor-stage-title]')?.value }
+})()`)
+check('(h) editar etapa abre a edição no próprio documento, com o foco no título da etapa', editor.open && !editor.modal && editor.focused === 'plan-editor-stage-title' && editor.firstTitle === 'Gerar o PDF', editor)
+const WHY_FIELD = `document.querySelectorAll('[data-testid=plan-editor] [data-testid=plan-editor-why]')[0]`
+await evaluate(`(() => { const el = ${WHY_FIELD}; el.focus(); el.select(); })()`)
+await cdp.send('Input.insertText', { text: EDITED_WHY })
+await sleep(200)
+await screenshot('h-artefato-plano-edicao-1280')
+await clickElement(`document.querySelector('[data-testid=plan-editor-save]')`)
+await sleep(SETTLE_MS * 2)
+const afterEdit = await readArtifact()
+const saved = await ok('get_artifact', { projectId: project.id, id: `plano-${created.id}` })
+check('(h) depois de salvar o documento volta à leitura com o Por quê novo', (await evaluate(`!document.querySelector('[data-testid=plan-editor]')`)) && afterEdit?.stages[0]?.brief.includes(`Por quê ${EDITED_WHY}`), afterEdit?.stages[0])
+check('(h) plano gravado tem o Por quê novo e mantém modelo, apos e os passos', saved.detail.includes(`ctx:${EDITED_WHY}`) && !saved.detail.includes(STAGE_WHY) && saved.detail.includes('modelo:claude-sonnet') && saved.detail.includes('apos:0') && saved.detail.includes('passo:Montar o layout~passo:Ligar ao botão'), saved.detail)
 await clickElement(buttonByLabel('Voltar'))
 await sleep(SETTLE_MS)
 await clickElement(OPEN_PLAN(PARENT_TITLE))
@@ -150,13 +193,13 @@ const progress = await evaluate(`(() => {
   const a = document.querySelector('article[aria-label="Plano de ${PARENT_TITLE}"]')
   if (!a) return null
   const bar = a.querySelector('[role=progressbar]')
-  const stages = [...a.querySelectorAll('section[aria-label=Etapas] > div > article')].map((li) => ({ text: li.innerText.replace(/\\s+/g, ' '), progressbar: Boolean(li.querySelector('[role=progressbar]')) }))
+  const stages = [...a.querySelectorAll('[data-testid=plan-stage]')].map((stage) => stage.innerText.replace(/\\s+/g, ' '))
   return { text: a.innerText.replace(/\\s+/g, ' '), bar: bar ? { now: bar.getAttribute('aria-valuenow'), style: bar.getAttribute('style') } : null, stages }
 })()`)
 check('(d) progresso total: "1 de 2 etapas feitas" e 50%', progress !== null && progress.text.includes(`${CHILDREN_DONE} de ${CHILD_TITLES.length} etapas feitas`) && progress.text.includes(`${PROGRESS_PERCENT}%`), progress?.text)
 check('(d) barra de progresso total em 50%', progress?.bar !== null && String(progress?.bar?.now ?? progress?.bar?.style).includes(String(PROGRESS_PERCENT)), progress?.bar)
-check('(d) progresso por etapa: cada etapa mostra o seu andamento (feito/pendente) e a barra só aparece nas etapas que têm filhos', progress !== null && progress.stages.length === 2 && progress.stages.every((stage) => /feito|pendente/.test(stage.text) && stage.progressbar === /critérios dos filhos/.test(stage.text)), progress?.stages)
-await screenshot('d-artefato-plano-1280')
+check('(d) cards filhos fora do protocolo também aparecem como etapas, com o seu andamento', progress !== null && CHILD_TITLES.every((title) => progress.stages.some((stage) => stage.includes(title))) && progress.stages.some((stage) => stage.includes('Ler o arquivo') && /concluído/i.test(stage)) && progress.stages.some((stage) => stage.includes('Validar as colunas') && /pendente/i.test(stage)) && !progress.stages.some((stage) => /\bvoce\b/.test(stage)), progress?.stages)
+await screenshot('d-artefato-plano-filhos-1280')
 const planOverflow = await run.horizontalOverflow()
 check('(g) 1280 px sem rolagem horizontal (Artefatos com plano)', !run.hasHorizontalScroll(planOverflow), planOverflow)
 check('(f) sem texto de exemplo (Artefatos com plano)', !SAMPLE_TEXT.test(await pageText()))
