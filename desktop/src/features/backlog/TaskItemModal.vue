@@ -83,15 +83,17 @@ import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 
 type PendingConfirm = 'archive' | 'delete' | 'discard-plan' | null
 
-const OVERLAY_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center bg-paper/70 p-4'
+const OVERLAY_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4'
 const FRAME_CLASSES = 'w-215 max-w-full rounded-md border border-line bg-surface shadow-paper'
 // O backdrop tem p-4 (2rem no total): o diálogo rola por dentro em vez de passar da janela.
 const DIALOG_CLASSES = 'flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden'
 const OTHER_INPUT_CLASSES = 'h-9 w-full rounded-md border border-line bg-surface px-3 text-control text-ink placeholder:text-faint'
 const HEADER_PILL_CLASSES = `inline-flex cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-2 py-0.5 text-tiny font-medium text-muted hover:text-ink ${INK_FOCUS_CLASSES}`
 const POPOVER_CLASSES = 'absolute z-30 mt-1.5 rounded-md border border-line bg-surface p-1 shadow-paper'
-const MENU_ITEM_CLASSES = `flex w-full cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-caption text-ink hover:bg-hover disabled:cursor-not-allowed disabled:opacity-45 ${INK_FOCUS_CLASSES}`
-const CONFIRM_OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-paper/70 p-4'
+const MENU_ITEM_BASE = `flex w-full cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-caption transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
+const MENU_ITEM_CLASSES = `${MENU_ITEM_BASE} text-ink hover:bg-hover`
+const MENU_ITEM_DANGER_CLASSES = `${MENU_ITEM_BASE} text-danger hover:bg-danger/10`
+const CONFIRM_OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4'
 const CONFIRM_FRAME_CLASSES = 'relative w-100 max-w-full rounded-md border border-line bg-surface p-5 shadow-paper'
 const { t, locale } = useI18n()
 
@@ -847,16 +849,26 @@ watch(
                     </button>
                     <div class="my-1 border-t border-line" />
                     <button type="button" role="menuitem" :class="MENU_ITEM_CLASSES" @click="openConfirm('archive')">
-                      {{ t('backlog.modal.archiveLabel') }}
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-muted" aria-hidden="true">
+                        <rect x="1.8" y="2.5" width="12.4" height="3.2" rx="0.8" />
+                        <path d="M3 5.7v7.1c0 .5.4.9.9.9h8.2c.5 0 .9-.4.9-.9V5.7" />
+                        <path d="M6.3 8.8h3.4" />
+                      </svg>
+                      <span>{{ t('backlog.modal.archiveLabel') }}</span>
                     </button>
                     <button
                       type="button"
                       role="menuitem"
-                      class="text-danger"
-                      :class="MENU_ITEM_CLASSES"
+                      :class="MENU_ITEM_DANGER_CLASSES"
                       @click="openConfirm('delete')"
                     >
-                      {{ t('backlog.modal.deleteLabel') }}
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+                        <path d="M2.5 4.2h11" />
+                        <path d="M5.8 4.2V2.9c0-.4.3-.7.7-.7h3c.4 0 .7.3.7.7v1.3" />
+                        <path d="M4.2 4.2l.6 8.8c0 .5.4.8.9.8h4.6c.5 0 .9-.3.9-.8l.6-8.8" />
+                        <path d="M6.7 7v4.2M9.3 7v4.2" />
+                      </svg>
+                      <span>{{ t('backlog.modal.deleteLabel') }}</span>
                     </button>
                   </div>
                 </div>
@@ -1138,11 +1150,11 @@ watch(
               {{ t('backlog.modal.openThread') }}
             </UiButton>
             <span v-if="isActiveRun" class="inline-flex items-center gap-1.5 text-caption text-ink">
-              <span class="size-2 animate-pulse rounded-full bg-accent" aria-hidden="true" />
+              <span class="size-2 motion-safe:animate-pulse rounded-full bg-accent" aria-hidden="true" />
               {{ t('backlog.modal.runningStatus') }}
             </span>
             <span v-else-if="isPlanBusy" class="inline-flex items-center gap-1.5 text-caption text-ink">
-              <span class="size-2 animate-pulse rounded-full bg-accent" aria-hidden="true" />
+              <span class="size-2 motion-safe:animate-pulse rounded-full bg-accent" aria-hidden="true" />
               {{ planState === 'triagem' ? t('backlog.modal.triageStatus') : t('backlog.modal.writingPlanStatus') }}
             </span>
             <span v-else-if="column === 'In review'" class="inline-flex items-center gap-1.5 text-caption text-muted">
@@ -1318,8 +1330,8 @@ watch(
             @keydown.esc.stop="closeConfirm()"
             @keydown.tab="trapFocus($event, confirmDialog)"
           >
-            <h3 :id="confirmTitleId" class="text-control font-bold text-ink">{{ confirmMeta.title }}</h3>
-            <p class="text-caption text-muted">{{ confirmMeta.message }}</p>
+            <h3 :id="confirmTitleId" class="text-balance text-control font-bold text-ink">{{ confirmMeta.title }}</h3>
+            <p class="text-pretty text-caption text-muted">{{ confirmMeta.message }}</p>
             <div class="flex justify-end gap-2">
               <UiButton ref="confirmCancelBtn" variant="quiet" size="lg" @press="closeConfirm()">
                 {{ t('common.cancel') }}

@@ -605,7 +605,7 @@ function nodeColor(node: ContextGraphNode): string {
         @pointerup="endPan"
         @pointerleave="endPan"
       >
-        <div class="absolute left-3 top-3 z-[1] flex flex-wrap items-center gap-1 rounded-md border border-line bg-surface/95 p-1 shadow-seg backdrop-blur-sm">
+        <div class="absolute left-3 top-3 z-[1] flex flex-wrap items-center gap-1 rounded-md border border-line bg-surface p-1 shadow-paper">
           <button
             type="button"
             class="cursor-pointer rounded-sm px-2 py-0.5 text-tiny font-medium transition-colors"
@@ -627,7 +627,7 @@ function nodeColor(node: ContextGraphNode): string {
           </button>
         </div>
 
-        <div class="absolute bottom-3 left-3 z-[1] flex items-center gap-1 rounded-md border border-line bg-surface/95 p-1 text-tiny text-ink shadow-seg backdrop-blur-sm">
+        <div class="absolute bottom-3 left-3 z-[1] flex items-center gap-1 rounded-md border border-line bg-surface p-1 text-tiny text-ink shadow-paper">
           <button type="button" class="cursor-pointer rounded-sm px-2 py-0.5 hover:bg-hover" :title="t('memory.graphPanel.zoomOut')" @click="adjustZoom(-0.15)">−</button>
           <span class="px-1 tabular-nums text-muted">{{ Math.round(zoom * 100) }}%</span>
           <button type="button" class="cursor-pointer rounded-sm px-2 py-0.5 hover:bg-hover" :title="t('memory.graphPanel.zoomIn')" @click="adjustZoom(0.15)">+</button>

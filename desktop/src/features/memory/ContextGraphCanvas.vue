@@ -375,7 +375,7 @@ function edgeOpacity(edge: ContextGraphEdge): number {
     @pointerup="endPan"
     @pointerleave="endPan"
   >
-    <div class="absolute bottom-3 left-3 z-[1] flex items-center gap-1 rounded-md border border-line bg-surface/95 p-1 text-tiny text-ink shadow-seg backdrop-blur-sm">
+    <div class="absolute bottom-3 left-3 z-[1] flex items-center gap-1 rounded-md border border-line bg-surface p-1 text-tiny text-ink shadow-paper">
       <button type="button" class="cursor-pointer rounded-sm px-2 py-0.5 hover:bg-hover" title="Diminuir zoom" @click="adjustZoom(-0.15)">−</button>
       <span class="px-1 tabular-nums text-muted">{{ Math.round(zoom * 100) }}%</span>
       <button type="button" class="cursor-pointer rounded-sm px-2 py-0.5 hover:bg-hover" title="Aumentar zoom" @click="adjustZoom(0.15)">+</button>

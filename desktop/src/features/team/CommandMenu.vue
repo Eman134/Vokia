@@ -18,7 +18,7 @@ const emit = defineEmits<{
 
 <template>
   <div
-    class="absolute bottom-full mb-2 w-75 rounded-xl border border-line bg-surface p-1.25 shadow-paper"
+    class="absolute bottom-full mb-2 w-75 rounded-md border border-line bg-surface p-1.25 shadow-paper"
     :style="{ left: `${left}px` }"
   >
     <ul v-if="commands.length > 0" :id="id" role="listbox" :aria-label="t('team.menus.commandsAria')" class="flex flex-col gap-px">
@@ -29,7 +29,7 @@ const emit = defineEmits<{
         role="option"
         :aria-selected="index === activeIndex"
         :aria-disabled="!command.enabled"
-        class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5"
+        class="flex cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5"
         :class="[index === activeIndex ? 'bg-accent-soft' : undefined, command.enabled ? undefined : 'opacity-40']"
         @mousedown.prevent
         @click="emit('choose', command)"

@@ -21,7 +21,7 @@ const emit = defineEmits<{
     <!-- Mantém exatamente a largura do marcador `[nome]` no espelho para não desalinhar o cursor. -->
     <span class="invisible select-none">{{ markerText }}</span>
     <span
-      class="pointer-events-auto absolute inset-y-0.5 inset-x-0 z-10 inline-flex items-center gap-1 rounded-full bg-surface px-1.5 text-caption text-ink shadow-xs"
+      class="pointer-events-auto absolute inset-y-0.5 inset-x-0 z-10 inline-flex items-center gap-1 rounded-full bg-surface px-1.5 text-caption text-ink shadow-seg"
     >
       <button
         v-if="previewSrc"
@@ -33,7 +33,7 @@ const emit = defineEmits<{
         @mousedown.prevent
         @click.stop="emit('expand', attachmentId)"
       >
-        <img :src="previewSrc" :alt="name" class="size-3.5 shrink-0 rounded-xs object-cover" />
+        <img :src="previewSrc" :alt="name" class="size-3.5 shrink-0 rounded-sm object-cover" />
         <span class="min-w-0 truncate">{{ name }}</span>
       </button>
       <span v-else class="flex min-w-0 flex-1 items-center gap-1" :title="name">

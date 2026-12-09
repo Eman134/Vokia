@@ -32,7 +32,7 @@ const KIND_OPTIONS = GATEWAY_KIND_VALUES.map((value) => ({
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-paper">
+  <section class="flex min-w-0 flex-col gap-4 rounded-md border border-line bg-surface p-5 shadow-paper">
     <header class="flex items-center justify-between gap-3 border-b border-line/60 pb-3">
       <h3 class="truncate text-control font-bold text-ink">
         {{ kind === 'paralelo' ? VIEW_COPY.gatewayParallel : VIEW_COPY.gatewayExclusive }}
@@ -69,7 +69,7 @@ const KIND_OPTIONS = GATEWAY_KIND_VALUES.map((value) => ({
       <div
         v-for="exit in exits"
         :key="exit.key"
-        class="flex flex-col gap-2.5 rounded-lg border border-line/80 bg-paper/40 p-3"
+        class="flex flex-col gap-2.5 rounded-md border border-line/80 bg-paper/40 p-3"
       >
         <span class="truncate text-control font-semibold text-ink">{{ exit.label }}</span>
         <div class="flex items-center justify-between gap-2">

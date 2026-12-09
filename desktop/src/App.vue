@@ -95,11 +95,11 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
 <template>
   <main
     v-if="connection.startupError"
-    class="flex h-screen items-center justify-center bg-bg p-8 text-center text-body text-danger"
+    class="flex h-dvh items-center justify-center bg-bg p-8 text-center text-body text-danger"
   >
     {{ connection.startupError }}
   </main>
-  <div v-else-if="connection.ready" class="flex h-screen bg-bg text-ink" :style="{ '--rail-w': `${railWidth}px` }">
+  <div v-else-if="connection.ready" class="flex h-dvh bg-bg text-ink" :style="{ '--rail-w': `${railWidth}px` }">
     <AppRail v-if="showRail" />
     <div
       class="flex min-h-0 min-w-0 flex-1 flex-col"

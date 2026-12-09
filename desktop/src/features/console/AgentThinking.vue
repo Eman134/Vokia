@@ -114,9 +114,9 @@ const label = computed(() => {
   <div class="group flex min-w-0 max-w-xl flex-col gap-1">
     <span class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-caption text-muted">
       <span class="font-semibold text-ink" :title="agent.name">{{ agent.name }}</span>
-      <span v-if="agent.title || agent.role" class="text-xs text-muted">{{ agent.title || agent.role }}</span>
-      <time v-if="since !== undefined" class="text-xs text-muted">{{ TIME_FORMAT.format(since) }}</time>
-      <span v-if="agent.model" class="text-xs text-muted">· {{ agent.model }}</span>
+      <span v-if="agent.title || agent.role" class="text-small text-muted">{{ agent.title || agent.role }}</span>
+      <time v-if="since !== undefined" class="text-small tabular-nums text-muted">{{ TIME_FORMAT.format(since) }}</time>
+      <span v-if="agent.model" class="text-small text-muted">· {{ agent.model }}</span>
       <button
         type="button"
         class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium text-danger opacity-0 transition-opacity duration-150 hover:bg-danger-soft focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40 motion-reduce:transition-none"

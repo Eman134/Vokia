@@ -41,9 +41,9 @@ const BADGE_HANDOFF_CLASSES = 'rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny
 const BADGE_OMITTED_CLASSES = 'rounded-sm bg-warn-soft px-1.5 py-0.5 text-tiny font-medium text-warn-text'
 const STEP_ITEM_CLASSES = 'flex min-w-0 items-start gap-2.5 px-3 py-2'
 const STEP_ICON_BOX_CLASSES = 'mt-px grid size-5 shrink-0 place-items-center rounded-sm bg-surface-2'
-const MODAL_BACKDROP_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4'
+const MODAL_BACKDROP_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4'
 const MODAL_DIALOG_CLASSES =
-  'flex max-h-[80vh] w-full max-w-xl flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-paper outline-none'
+  'flex max-h-[80vh] w-full max-w-xl flex-col gap-3 rounded-md border border-line bg-surface p-4 shadow-paper outline-none'
 
 const { t } = useI18n()
 const open = ref(false)

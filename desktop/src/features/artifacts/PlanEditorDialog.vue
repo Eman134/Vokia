@@ -22,7 +22,7 @@ import { isStageStarted, matchStages } from './planProgress'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 
-const OVERLAY_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center bg-paper/70 p-4'
+const OVERLAY_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4'
 const FRAME_CLASSES = 'relative border border-line w-200 max-w-full rounded-md bg-surface shadow-paper'
 // O backdrop tem p-4 (2rem no total): o diálogo rola por dentro em vez de passar da janela.
 const DIALOG_CLASSES = 'flex max-h-[calc(100dvh-2rem)] flex-col gap-3 overflow-y-auto p-5'

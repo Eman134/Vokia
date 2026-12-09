@@ -18,7 +18,7 @@ const SKIP_CLASSES = `cursor-pointer rounded-sm px-1 text-caption text-muted und
     v-if="tour.currentStep"
     aria-live="polite"
     data-testid="guided-tour-card"
-    class="fixed bottom-20 right-6 z-40 flex w-88 max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-paper"
+    class="fixed bottom-20 right-6 z-40 flex w-88 max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-md border border-line bg-surface p-4 shadow-paper"
   >
     <header class="flex items-start gap-3">
       <VokiaMascot look="animado" :size="28" animated />

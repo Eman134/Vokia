@@ -36,7 +36,7 @@ const { previews, expanded } = useAttachmentPreviews(() => props.attachments)
         <img
           :src="previews[attachment.path]"
           :alt="attachment.name"
-          class="size-4 shrink-0 rounded-xs object-cover"
+          class="size-4 shrink-0 rounded-sm object-cover"
         />
         <span class="max-w-28 truncate">{{ attachment.name }}</span>
       </button>

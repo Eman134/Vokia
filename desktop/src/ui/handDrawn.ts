@@ -7,6 +7,13 @@ export const HAND_SELECTED_CLASSES = `${HAND_OUTLINE_CLASSES} bg-surface-2`
 export const HAND_MARK_CLASSES = 'pointer-events-none absolute h-1.5 text-ink'
 export const INK_FOCUS_CLASSES =
   'focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink'
+// Botões de ícone e de barra seguem a mesma gramática tátil de papel (borda leve no hover, afundamento de 1px no clique).
+export const ICON_BUTTON_CLASSES =
+  `inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent text-muted transition-[color,background-color,border-color,transform] duration-150 ease-out enabled:hover:border-line enabled:hover:bg-surface-2/80 enabled:hover:text-ink enabled:active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
+export const ICON_BUTTON_DANGER_CLASSES =
+  `inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent text-muted transition-[color,background-color,border-color,transform] duration-150 ease-out enabled:hover:border-danger/35 enabled:hover:bg-danger/10 enabled:hover:text-danger enabled:active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
+export const TOOLBAR_BUTTON_CLASSES =
+  `inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-caption font-medium text-ink shadow-seg transition-[color,background-color,border-color,transform,box-shadow] duration-150 ease-out enabled:hover:border-ink/40 enabled:hover:bg-surface-2/60 enabled:active:translate-y-px enabled:active:shadow-none disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
 // Post-it: o amarelo é pastel nos dois temas, então tinta e muted são refeitos com mark-ink para valer também nos botões internos.
 // bg e surface viram o próprio amarelo: o mascote pinta olhos e boca com `surface` sobre um corpo `ink`, que sem isso ficariam escuros sobre escuro.
 export const STICKY_INK_VARS =

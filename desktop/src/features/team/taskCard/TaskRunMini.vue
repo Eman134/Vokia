@@ -12,7 +12,7 @@ const props = defineProps<{
 const { t } = useI18n()
 
 const BAR_CLASSES =
-  'absolute inset-x-3 top-2 flex min-w-0 cursor-pointer items-center gap-2 rounded-md border border-line bg-surface/95 px-3 py-1.5 text-left text-caption shadow-paper backdrop-blur hover:border-ink-pen focus-visible:outline-2 focus-visible:outline-ink-pen'
+  'absolute inset-x-3 top-2 flex min-w-0 cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-left text-caption shadow-paper transition-colors duration-150 hover:border-ink-pen focus-visible:outline-2 focus-visible:outline-ink-pen motion-reduce:transition-none'
 
 const offscreen = ref(false)
 let observer: IntersectionObserver | null = null

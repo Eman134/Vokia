@@ -21,7 +21,7 @@ const rows = computed(() => buildAgentChildrenTree(feed.childrenOf(props.agentId
     data-testid="message-subprocess-tree"
   >
     <div class="flex items-center gap-1.5 text-tiny font-medium text-muted">
-      <span class="size-1.5 shrink-0 animate-pulse rounded-full bg-ok" aria-hidden="true" />
+      <span class="size-1.5 shrink-0 motion-safe:animate-pulse rounded-full bg-ok" aria-hidden="true" />
       <span class="rounded-sm bg-surface px-1.5 py-0.5 font-mono text-ink">
         {{ t('team.childrenTree.backgroundCount', { count: rows.length }) }}
       </span>

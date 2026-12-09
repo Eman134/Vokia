@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiButton from '../../ui/UiButton.vue'
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import { listArchivedBacklogItems, restoreBacklogItem } from './backlogApi'
@@ -106,7 +108,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
       @mousedown.self="emit('close')"
     >
       <div
@@ -115,24 +117,22 @@ onBeforeUnmount(() => {
         aria-modal="true"
         :aria-label="t('backlog.archived.title')"
         tabindex="-1"
-        class="flex max-h-[80vh] w-full max-w-2xl flex-col gap-3 rounded-lg border border-line bg-surface p-5 shadow-paper outline-none"
+        class="flex max-h-[80vh] w-full max-w-2xl flex-col gap-3 rounded-md border border-line bg-surface p-5 shadow-paper outline-none"
         data-testid="archived-items-modal"
       >
         <header class="flex items-center justify-between gap-3">
           <div class="flex min-w-0 items-center gap-2">
-            <h2 class="text-title font-semibold text-ink">{{ t('backlog.archived.title') }}</h2>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-muted" aria-hidden="true">
+              <rect x="1.8" y="2.5" width="12.4" height="3.2" rx="0.8" />
+              <path d="M3 5.7v7.1c0 .5.4.9.9.9h8.2c.5 0 .9-.4.9-.9V5.7" />
+              <path d="M6.3 8.8h3.4" />
+            </svg>
+            <h2 class="text-balance text-card-title font-semibold text-ink">{{ t('backlog.archived.title') }}</h2>
             <span class="rounded-full bg-surface-2 px-2 py-0.5 text-caption text-muted tabular-nums">
               {{ items.length }}
             </span>
           </div>
-          <button
-            type="button"
-            class="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink"
-            :aria-label="t('common.close')"
-            @click="emit('close')"
-          >
-            ×
-          </button>
+          <UiCloseButton @press="emit('close')" />
         </header>
 
         <input
@@ -140,7 +140,7 @@ onBeforeUnmount(() => {
           type="search"
           :placeholder="t('backlog.archived.searchPlaceholder')"
           :aria-label="t('backlog.archived.searchPlaceholder')"
-          class="h-8 w-full rounded-md border border-line bg-paper px-3 text-caption text-ink outline-none placeholder:text-muted focus:border-ink"
+          :class="`h-8 w-full rounded-md border border-line bg-paper px-3 text-caption text-ink placeholder:text-muted ${INK_FOCUS_CLASSES}`"
           data-testid="archived-search"
         />
 

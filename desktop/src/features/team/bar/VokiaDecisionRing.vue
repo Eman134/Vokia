@@ -32,7 +32,7 @@ const activeStrokeClass = computed(() => (props.score > 0 ? 'stroke-ok' : 'strok
 <template>
   <svg
     class="size-full shrink-0"
-    :class="{ 'animate-pulse': thinking }"
+    :class="{ 'motion-safe:animate-pulse': thinking }"
     :viewBox="`0 0 ${RING_BOX} ${RING_BOX}`"
     fill="none"
     :stroke-width="RING_STROKE"
@@ -52,7 +52,7 @@ const activeStrokeClass = computed(() => (props.score > 0 ? 'stroke-ok' : 'strok
         :key="index"
         :d="RING_PATH"
         :class="activeStrokeClass"
-        class="transition-colors duration-200"
+        class="transition-colors duration-150 ease-out motion-reduce:transition-none"
         :pathLength="PATH_LENGTH"
         stroke-linecap="round"
         :stroke-dasharray="SEGMENT_SINGLE_DASH"

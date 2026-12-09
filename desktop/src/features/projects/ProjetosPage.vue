@@ -199,12 +199,12 @@ onMounted(async () => {
     <Teleport to="body">
       <div
         v-if="confirmScanProject"
-        class="fixed inset-0 z-60 flex items-center justify-center bg-paper/75 p-4 backdrop-blur-[1px]"
+        class="fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4"
         data-testid="project-scan-confirm"
         @mousedown.self="confirmScanProject = null"
         @keydown.esc.window="confirmScanProject = null"
       >
-        <div role="dialog" aria-modal="true" class="flex w-full max-w-md flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-paper">
+        <div role="dialog" aria-modal="true" class="flex w-full max-w-md flex-col gap-4 rounded-md border border-line bg-surface p-5 shadow-paper">
           <div class="flex items-start justify-between gap-2">
             <h2 class="text-control font-bold text-ink">{{ t('projects.scanConfirmTitle') }}</h2>
             <UiCloseButton @press="confirmScanProject = null" />

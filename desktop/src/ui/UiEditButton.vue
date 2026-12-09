@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { INK_FOCUS_CLASSES } from './handDrawn'
+import { ICON_BUTTON_CLASSES } from './handDrawn'
 
 const { t } = useI18n()
 
@@ -26,12 +26,12 @@ const emit = defineEmits<{ press: [] }>()
     :disabled="disabled"
     :aria-label="resolvedLabel"
     :title="resolvedLabel"
-    :class="`inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 ${INK_FOCUS_CLASSES} motion-reduce:transition-none`"
+    :class="ICON_BUTTON_CLASSES"
     @click="emit('press')"
   >
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9.8 3.2 12.8 6.2 5.4 13.6 2.4 13.6 2.4 10.6Z" />
+      <path d="M8.5 4.5 11.5 7.5" />
     </svg>
   </button>
 </template>

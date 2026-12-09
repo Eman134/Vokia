@@ -78,7 +78,7 @@ const NEXT_TURN_HINT = computed(() => t('providers.picker.nextTurnHint'))
 
 const STATUS_DOT_CLASSES: Record<ProviderRailStatus, string> = {
   connected: 'bg-ok',
-  checking: 'bg-accent animate-pulse',
+  checking: 'bg-accent motion-safe:animate-pulse',
   'signed-out': 'bg-warn',
   missing: 'bg-faint',
   'limit-reached': 'bg-danger',
@@ -546,7 +546,7 @@ async function refreshAll(): Promise<void> {
                 </div>
                 <div class="h-1 w-full overflow-hidden rounded-full bg-surface-2">
                   <div
-                    class="h-full rounded-full transition-all"
+                    class="h-full rounded-full transition-[width] duration-150 ease-out motion-reduce:transition-none"
                     :class="QUOTA_BAR_CLASSES[rail.quota.tone]"
                     :style="{
                       width: `${rail.quota.usingCredits ? 100 : rail.quota.remainingPercent}%`,

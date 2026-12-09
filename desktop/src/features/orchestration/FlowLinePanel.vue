@@ -31,7 +31,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-paper">
+  <section class="flex min-w-0 flex-col gap-4 rounded-md border border-line bg-surface p-5 shadow-paper">
     <header class="flex items-center justify-between gap-3 border-b border-line/60 pb-3">
       <div class="min-w-0">
         <h3 class="truncate text-control font-bold text-ink">{{ title }}</h3>
@@ -60,7 +60,7 @@ const emit = defineEmits<{
       v-for="line in lines"
       :key="line.key"
       class="flex min-w-0 flex-col gap-3"
-      :class="lines.length > 1 ? 'rounded-lg border border-line/80 bg-paper/40 p-3.5' : ''"
+      :class="lines.length > 1 ? 'rounded-md border border-line/80 bg-paper/40 p-3.5' : ''"
     >
       <div v-if="lines.length > 1" class="flex items-center justify-between gap-2">
         <span class="truncate text-control font-semibold text-ink">{{ line.label }}</span>

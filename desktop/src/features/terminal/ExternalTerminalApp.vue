@@ -34,7 +34,7 @@ watch(session, (current, previous) => {
 </script>
 
 <template>
-  <main class="flex h-screen flex-col bg-term-bg">
+  <main class="flex h-dvh flex-col bg-term-bg">
     <UiNotice v-if="pty.error" class="m-2.5" :text="pty.error" @close="pty.dismissError()" />
     <PtyTerminalPane v-if="session" class="flex-1" :session="session" focused :zoomed="false" external />
     <UiEmpty

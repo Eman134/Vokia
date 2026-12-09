@@ -14,13 +14,13 @@ const emit = defineEmits<{ confirm: [] }>()
 
 const ROOT_CLASSES = 'flex min-w-0 flex-wrap items-center gap-2'
 // Acima dos modais das telas (z-50): a confirmação pode abrir de dentro de um deles.
-const OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-paper/70 p-4'
+const OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4'
 // Mesma estrutura dos demais diálogos (ModalPanel, remoção de fallback): moldura de papel, título em negrito, texto de apoio e ações à direita.
 const FRAME_CLASSES = 'relative border border-line w-100 max-w-full rounded-md bg-surface shadow-paper'
 // O backdrop tem p-4 (2rem no total): o diálogo rola por dentro em vez de passar da janela.
 const DIALOG_CLASSES = 'flex max-h-[calc(100dvh-2rem)] flex-col gap-4 overflow-y-auto p-5'
-const TITLE_CLASSES = 'text-control font-bold text-ink'
-const MESSAGE_CLASSES = 'text-caption text-muted'
+const TITLE_CLASSES = 'text-balance text-control font-bold text-ink'
+const MESSAGE_CLASSES = 'text-pretty text-caption text-muted'
 const ACTIONS_CLASSES = 'flex justify-end gap-2'
 
 const asking = ref(false)

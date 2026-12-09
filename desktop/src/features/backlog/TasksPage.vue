@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { TOOLBAR_BUTTON_CLASSES } from '../../ui/handDrawn'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
@@ -687,20 +688,30 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
           <button
             type="button"
             :disabled="!projectsStore.selected"
-            class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-caption font-medium text-ink hover:bg-hover disabled:cursor-not-allowed disabled:opacity-45"
+            :class="TOOLBAR_BUTTON_CLASSES"
             data-testid="open-archived-items"
             @click="archivedModalOpen = true"
           >
-            {{ t('backlog.page.archivedButton') }}
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-muted" aria-hidden="true">
+              <rect x="1.8" y="2.5" width="12.4" height="3.2" rx="0.8" />
+              <path d="M3 5.7v7.1c0 .5.4.9.9.9h8.2c.5 0 .9-.4.9-.9V5.7" />
+              <path d="M6.3 8.8h3.4" />
+            </svg>
+            <span>{{ t('backlog.page.archivedButton') }}</span>
           </button>
           <button
             type="button"
             :disabled="!projectsStore.selected"
-            class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-caption font-medium text-ink hover:bg-hover disabled:cursor-not-allowed disabled:opacity-45"
+            :class="TOOLBAR_BUTTON_CLASSES"
             data-testid="open-sprint-manager"
             @click="sprintManagerOpen = true"
           >
-            {{ SPRINTS_BUTTON_LABEL }}
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-muted" aria-hidden="true">
+              <path d="M2.5 5.2 8 2.4l5.5 2.8L8 8Z" />
+              <path d="M2.5 8.2 8 11l5.5-2.8" />
+              <path d="M2.5 11.2 8 14l5.5-2.8" />
+            </svg>
+            <span>{{ SPRINTS_BUTTON_LABEL }}</span>
           </button>
           <UiCreateButton :disabled="!projectsStore.selected" @press="backlog.startRequest()">
             {{ NEW_REQUEST_LABEL }}
@@ -721,7 +732,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
       <div class="relative lg:hidden">
         <button
           type="button"
-          class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-caption text-ink hover:bg-hover"
+          :class="TOOLBAR_BUTTON_CLASSES"
           :aria-label="t('backlog.page.filters')"
           :aria-expanded="filtersOpen"
           data-testid="backlog-filters-toggle"
@@ -828,7 +839,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
       <span v-if="summarySprint.goal" class="hidden truncate text-muted sm:inline">{{ summarySprint.goal }}</span>
       <div class="ml-auto flex items-center gap-2">
         <div class="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
-          <div class="h-full rounded-full bg-ok transition-all" :style="{ width: `${summarySprintPercent}%` }" />
+          <div class="h-full rounded-full bg-ok transition-[width] duration-150 ease-out motion-reduce:transition-none" :style="{ width: `${summarySprintPercent}%` }" />
         </div>
         <span class="text-tiny text-muted tabular-nums">
           {{ summarySprint.doneItems }}/{{ summarySprint.totalItems }} ({{ summarySprintPercent }}%)

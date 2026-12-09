@@ -83,13 +83,13 @@ onUnmounted(() => {
   <Teleport to="body">
     <div
       v-if="modalOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
       role="dialog"
       aria-modal="true"
       :aria-label="t('projects.permissionRules.modalAria')"
       @click.self="modalOpen = false"
     >
-      <section class="flex max-h-[70vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-lg">
+      <section class="flex max-h-[70vh] w-full max-w-lg flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
         <header class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div class="min-w-0">
             <h2 class="text-label font-semibold text-ink">{{ t('projects.permissionRules.label') }}</h2>

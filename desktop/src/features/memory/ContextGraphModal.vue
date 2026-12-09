@@ -144,12 +144,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
       role="dialog"
       aria-modal="true"
       @click.self="emit('close')"
     >
-      <section class="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-lg">
+      <section class="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
         <header class="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
           <div class="min-w-0">
             <h2 class="truncate text-section text-ink">{{ title }}</h2>

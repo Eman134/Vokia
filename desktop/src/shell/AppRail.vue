@@ -329,7 +329,7 @@ function toggleProject(project: Project) {
         <kbd v-else-if="expanded" :class="SEARCH_KBD">{{ TERMINAL_SHORTCUT }}</kbd>
         <span
           v-if="!expanded && ptyTerminals.totalCount > 0"
-          class="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-mark-green px-1 font-mono text-[10px] font-semibold text-mark-ink"
+          class="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-mark-green px-1 font-mono text-tiny font-semibold tabular-nums text-mark-ink"
         >
           {{ ptyTerminals.totalCount }}
         </span>

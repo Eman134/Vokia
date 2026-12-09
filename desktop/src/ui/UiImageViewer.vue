@@ -10,7 +10,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 
 // Mesma camada do UiConfirm: o viewer pode abrir de dentro dos modais das telas (z-50).
-const OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-paper/70 p-4'
+const OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4'
 const FRAME_CLASSES = 'relative max-h-full max-w-full rounded-md border border-line bg-surface p-2 shadow-paper'
 // O backdrop tem p-4 e a moldura p-2 (3rem no total): a imagem nunca passa da janela.
 const IMAGE_CLASSES = 'block max-h-[calc(100dvh-3rem)] max-w-[calc(100dvw-3rem)] rounded-sm object-contain'

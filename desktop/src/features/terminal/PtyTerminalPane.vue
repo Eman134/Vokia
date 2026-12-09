@@ -13,7 +13,7 @@ const ZOOM_ICON = 'M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9'
 const CLOSE_ICON = 'M4 4l8 8M12 4l-8 8'
 const EXTERNAL_ICON = 'M9 2.5h4.5V7M13.5 2.5L7.5 8.5M12 9.5v4H2.5V4h4'
 const HEADER_BUTTON_CLASSES =
-  'grid size-5.5 cursor-pointer place-items-center rounded-sm text-term-muted transition-colors hover:bg-white/10'
+  'grid size-5.5 cursor-pointer place-items-center rounded-sm text-term-muted transition-colors duration-150 hover:bg-term-ink/10 motion-reduce:transition-none'
 const RESIZE_DEBOUNCE_MS = 45
 
 const props = defineProps<{
