@@ -239,6 +239,17 @@ pub struct FlowQueue {
     pub agent_channels: HashMap<(i64, Agent), i64>,
     // Agentes em turn.requesters aguardando resposta em um run_turns ativo, indexados pela chave do fluxo.
     pub turn_waiters: HashMap<SessionKey, Vec<Agent>>,
+    // Wakeups do líder adiados enquanto ele ainda estava executando outro turno.
+    pub deferred_wakes: HashMap<(i64, Agent), DeferredWake>,
+}
+
+#[derive(Clone)]
+pub struct DeferredWake {
+    pub leader: Agent,
+    pub from_agent: Agent,
+    pub item_id: Option<String>,
+    pub channel_id: Option<i64>,
+    pub text: String,
 }
 
 // Um lote: as trocas paralelas de um turno do líder. A junção sai quando a última volta.

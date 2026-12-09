@@ -1910,4 +1910,93 @@ mod orchestration_continuity {
             Some(TurnPlan { explanation: Some("porque".to_string()), steps: vec![step("1"), step("2")] })
         );
     }
+
+    #[tokio::test]
+    async fn wake_adiado_enquanto_lider_esta_ocupado_dispara_no_flush_deferred_wake() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        world.open_branches(project, &item, 1);
+        world.hold_leader_waiting(project, &axiom);
+        world.mark_busy(project, &axiom);
+        let key = SessionKey { project_id: project, agent: Agent::vexa() };
+        let mut outcome = branch(&item, Some(&axiom));
+        outcome.parallel_result = Some("lote 1 concluido".to_string());
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        assert!(world.queue_after_settle(project, &axiom).await.is_empty());
+        assert!(
+            world
+                .state()
+                .flow
+                .lock()
+                .unwrap()
+                .deferred_wakes
+                .contains_key(&(project, axiom.clone())),
+            "wake deveria ficar registrado em deferred_wakes"
+        );
+
+        batch::flush_deferred_wake(world.app.handle(), &world.state(), project, &axiom);
+
+        let queued = world.wait_wake(project, &axiom).await;
+        assert_eq!(queued.len(), 1, "{queued:?}");
+        assert!(queued[0].contains("lote 1 concluido"), "{}", queued[0]);
+        assert!(
+            !world
+                .state()
+                .flow
+                .lock()
+                .unwrap()
+                .deferred_wakes
+                .contains_key(&(project, axiom)),
+            "deferred_wakes deve ser limpo após flush"
+        );
+    }
+
+    #[tokio::test]
+    async fn join_batch_com_human_gate_fim_e_etapas_pendentes_acorda_lider_sem_abrir_decisao() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        world.owned_by(project, &item, &axiom);
+        world.save_plan(
+            project,
+            &item,
+            serde_json::from_value(serde_json::json!({
+                "state": "vinculado",
+                "proposal": TWO_STAGE_PLAN,
+                "plan": { "id": item, "name": "Plano", "meta": "~10min" },
+                "agent": "axiom"
+            }))
+            .expect("ItemPlanInput"),
+        );
+        let mut orch = world.db().orchestration().expect("orquestracao");
+        orch.settings.human_gate = "fim".to_string();
+        world.db().save_settings(&orch.settings).expect("settings");
+        world.hold_leader_waiting(project, &axiom);
+        world.open_branches(project, &item, 1);
+
+        let batch_id = open_batch(&world.state(), batch(project, &axiom, Some(&item), 1)).unwrap();
+        batch::finish_item(
+            world.app.handle(),
+            &world.state(),
+            &world.team(),
+            Some(batch_id),
+            &Agent::vexa(),
+            "ramo concluido".to_string(),
+            None,
+            None,
+        );
+
+        let queued = world.wait_wake(project, &axiom).await;
+        assert_eq!(queued.len(), 1, "{queued:?}");
+        assert!(queued[0].contains("Consolide os resultados"), "{}", queued[0]);
+        assert!(
+            world.state().decisions.lock().unwrap().is_empty(),
+            "não deve abrir decisão de fim enquanto houver etapas pendentes"
+        );
+    }
 }

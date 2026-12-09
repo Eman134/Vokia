@@ -1701,6 +1701,7 @@ async fn run_flow(
         if drained.is_empty() {
             if !is_limit_pause {
                 reconcile_waiting(app, state, key.project_id);
+                batch::flush_deferred_wake(app, state, key.project_id, &key.agent);
             }
             drain_waiting(app, state, key.project_id);
             return outcome.map(|()| first.unwrap_or(RequestOutcome::Failed));

@@ -4,7 +4,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::{replica_of, Agent, AgentRegistry, Team};
 use crate::claude::{TurnActivity, TurnUsage};
-use crate::db::{DbState, FlowEdge, OrchestrationSnapshot, FLOW_END, GATEWAY_PARALLEL, LINK_FLOW};
+use crate::db::{is_stage_finished, DbState, FlowEdge, OrchestrationSnapshot, FLOW_END, GATEWAY_PARALLEL, LINK_FLOW};
 use crate::events::{AgentState, DecisionKind, Speaker, VokiaEvent};
 use crate::mcp::SlotDecision;
 use crate::orchestration::instances;
@@ -12,18 +12,25 @@ use crate::orchestration::policy::{
     HUMAN_GATE_END, HUMAN_GATE_NEVER, REVIEW_BATCH_TITLE, REVIEW_TASK_TITLE,
 };
 use crate::orchestration::snapshot::{flow_target, leader_of, node_id, placement_of};
+use crate::orchestration::stages::STAGE_DONE;
 use crate::orchestrator::turn_plan::TurnPlan;
 use crate::session_key::SessionKey;
-use crate::state::{AppState, Batch, DeferredSettlement, FlowQueue, RequestContext};
+use crate::state::{AppState, Batch, DeferredSettlement, DeferredWake, FlowQueue, RequestContext};
 use crate::task::Variable;
 
 use super::super::economy;
-use super::super::emit::{emit, emit_feed_note, emit_message, emit_state, now_millis, reconcile_waiting, MessageScope};
+use super::super::emit::{
+    emit, emit_artifacts_changed, emit_backlog_changed, emit_feed_note, emit_message, emit_state,
+    now_millis, reconcile_waiting, MessageScope,
+};
 use super::super::error::{FlowError, RequestOutcome};
 use super::super::runs::is_agent_paused;
 use super::super::turns::open_decision;
 use super::super::validation;
-use super::{dispatch_request, handle_request_from, load_orchestration, report_failure, HUMAN_GATE_LOTE};
+use super::{
+    dispatch_request, handle_request_from, load_orchestration, report_failure, set_stage_state,
+    HUMAN_GATE_LOTE,
+};
 
 // Abre o lote de um turno do líder; o id devolvido vai nas trocas paralelas.
 pub(in crate::orchestrator) fn open_batch(state: &AppState, batch: Batch) -> Result<u64, FlowError> {
@@ -397,7 +404,11 @@ fn join_batch(
     let gate = snapshot.as_ref().map_or(HUMAN_GATE_LOTE, |snapshot| {
         snapshot.settings.human_gate.as_str()
     });
-    if gate == HUMAN_GATE_NEVER {
+    let pending_stages = batch
+        .item_id
+        .as_deref()
+        .is_some_and(|item| has_pending_plan_stages(app, batch.project_id, item));
+    if gate == HUMAN_GATE_NEVER || (gate == HUMAN_GATE_END && pending_stages) {
         let wake_text = match batch.item_id.as_deref() {
             Some(item) => format!(
                 "Os ramos delegados do card {item} retornaram:\n\n{text}\n\nConsolide os resultados, atualize critérios/etapas concluídos e prossiga com as próximas etapas."
@@ -623,6 +634,9 @@ pub(in crate::orchestrator) async fn release_branch(
     let leader = resolve_card_leader(app, team, key.project_id, item, outcome.reply_to);
     let base = base_agent(&key.agent);
     let agent_name = team.name_of(&base);
+    if !failed && !outcome.paused {
+        sync_completed_branch_stage(app, key.project_id, item, &base, &leader, outcome.parallel);
+    }
     if let Some(reason) = outcome.stopped.as_deref() {
         let text = format!("Ramo {agent_name} de {item} parou: {reason}.");
         if let Ok(time) = now_millis() {
@@ -650,6 +664,13 @@ pub(in crate::orchestrator) async fn release_branch(
                     reason,
                 );
             }
+        } else if finished
+            && outcome.batch.is_none()
+            && !outcome.paused
+            && base_agent(&leader) != base
+            && card_still_in_progress_with_pending_stages(app, key.project_id, item)
+        {
+            wake_for_branch_completion(app, state, key, &leader, agent_name, item, &outcome);
         }
         flush_card_settlements_if_settled(app, state, key.project_id, item, None);
         return;
@@ -678,30 +699,122 @@ pub(in crate::orchestrator) async fn release_branch(
         }
         return;
     }
-    if outcome.parallel && branch_closed.is_some() && base_agent(&leader) != base_agent(&key.agent) {
-        let body = outcome
-            .parallel_result
-            .as_deref()
-            .map(str::trim)
-            .filter(|text| !text.is_empty())
-            .unwrap_or("Execução concluída sem texto adicional.");
-        let wake_text = format!(
-            "A delegação para {agent_name} no card {item} foi concluída:\n\n{body}\n\nConsolide o resultado, atualize critérios/etapas concluídos e prossiga com as próximas etapas."
-        );
-        wake_leader_if_needed(
-            app,
-            state,
-            key.project_id,
-            &leader,
-            &key.agent,
-            Some(item),
-            outcome.channel_id,
-            wake_text,
-            false,
-        );
+    if branch_closed.is_some()
+        && base_agent(&leader) != base
+        && (outcome.parallel || has_pending_plan_stages(app, key.project_id, item))
+    {
+        wake_for_branch_completion(app, state, key, &leader, agent_name, item, &outcome);
     }
     if branch_closed.is_some() {
         flush_card_settlements_if_settled(app, state, key.project_id, item, None);
+    }
+}
+
+fn wake_for_branch_completion(
+    app: &AppHandle,
+    state: &AppState,
+    key: &SessionKey,
+    leader: &Agent,
+    agent_name: &str,
+    item: &str,
+    outcome: &BranchOutcome<'_>,
+) {
+    let body = outcome
+        .parallel_result
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .unwrap_or("Execução concluída sem texto adicional.");
+    let wake_text = format!(
+        "A delegação para {agent_name} no card {item} foi concluída:\n\n{body}\n\nConsolide o resultado, atualize critérios/etapas concluídos e prossiga com as próximas etapas."
+    );
+    wake_leader_if_needed(
+        app,
+        state,
+        key.project_id,
+        leader,
+        &key.agent,
+        Some(item),
+        outcome.channel_id,
+        wake_text,
+        false,
+    );
+}
+
+fn has_pending_plan_stages(app: &AppHandle, project_id: i64, item_id: &str) -> bool {
+    let db_state = app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return false;
+    };
+    db.plan_stages(project_id, item_id)
+        .map(|stages| {
+            stages
+                .iter()
+                .any(|stage| !stage.column.as_deref().is_some_and(is_stage_finished))
+        })
+        .unwrap_or(false)
+}
+
+fn card_still_in_progress_with_pending_stages(app: &AppHandle, project_id: i64, item_id: &str) -> bool {
+    let db_state = app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return false;
+    };
+    let in_progress = db
+        .read_card(project_id, item_id)
+        .is_ok_and(|card| card.column.as_deref() == Some("In progress"));
+    in_progress && has_pending_plan_stages(app, project_id, item_id)
+}
+
+fn sync_completed_branch_stage(
+    app: &AppHandle,
+    project_id: i64,
+    item_id: &str,
+    agent_base: &Agent,
+    leader: &Agent,
+    parallel: bool,
+) {
+    if item_id.starts_with("plano-") && item_id.contains('.') {
+        let _ = set_stage_state(app, project_id, item_id, STAGE_DONE);
+        let _ = emit_artifacts_changed(app, project_id);
+        return;
+    }
+    if !parallel || *agent_base == base_agent(leader) {
+        return;
+    }
+    let db_state = app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return;
+    };
+    let Ok(stages) = db.plan_stages(project_id, item_id) else {
+        return;
+    };
+    let pending_for_agent: Vec<_> = stages
+        .iter()
+        .filter(|stage| {
+            stage.who == agent_base.as_str()
+                && !stage.column.as_deref().is_some_and(is_stage_finished)
+        })
+        .collect();
+    let target = if pending_for_agent.len() == 1 {
+        pending_for_agent.first().copied()
+    } else {
+        let in_progress: Vec<_> = pending_for_agent
+            .iter()
+            .copied()
+            .filter(|stage| stage.column.as_deref() == Some("In progress"))
+            .collect();
+        if in_progress.len() == 1 {
+            in_progress.first().copied()
+        } else {
+            None
+        }
+    };
+    if let Some(stage) = target {
+        if db.set_task_stage_state(project_id, &stage.id, STAGE_DONE).is_ok() {
+            let _ = emit_backlog_changed(app, project_id);
+            let _ = emit_artifacts_changed(app, project_id);
+        }
     }
 }
 
@@ -853,13 +966,39 @@ fn wake_leader_if_needed(
     text: String,
     allow_current_turn: bool,
 ) -> bool {
+    if !can_wake_leader(app, state, project_id, leader, item_id) {
+        return false;
+    }
+    if leader_is_busy_or_queued(state, project_id, leader, allow_current_turn) {
+        if let Ok(mut flow) = state.flow.lock() {
+            flow.deferred_wakes.insert(
+                (project_id, base_agent(leader)),
+                DeferredWake {
+                    leader: leader.clone(),
+                    from_agent: from_agent.clone(),
+                    item_id: item_id.map(str::to_string),
+                    channel_id,
+                    text,
+                },
+            );
+        }
+        return false;
+    }
+    spawn_silent_request(app, project_id, leader, from_agent, item_id, channel_id, text);
+    true
+}
+
+fn can_wake_leader(
+    app: &AppHandle,
+    state: &AppState,
+    project_id: i64,
+    leader: &Agent,
+    item_id: Option<&str>,
+) -> bool {
     if is_agent_paused(app, project_id, leader) {
         return false;
     }
     if has_open_decision_for(state, project_id, leader, item_id) {
-        return false;
-    }
-    if leader_is_busy_or_queued(state, project_id, leader, allow_current_turn) {
         return false;
     }
     let db_state = app.state::<DbState>();
@@ -878,8 +1017,36 @@ fn wake_leader_if_needed(
     {
         return false;
     }
-    spawn_silent_request(app, project_id, leader, from_agent, item_id, channel_id, text);
     true
+}
+
+pub(in crate::orchestrator) fn flush_deferred_wake(
+    app: &AppHandle,
+    state: &AppState,
+    project_id: i64,
+    agent: &Agent,
+) {
+    let wake = {
+        let Ok(mut flow) = state.flow.lock() else {
+            return;
+        };
+        flow.deferred_wakes.remove(&(project_id, base_agent(agent)))
+    };
+    let Some(wake) = wake else {
+        return;
+    };
+    if !can_wake_leader(app, state, project_id, &wake.leader, wake.item_id.as_deref()) {
+        return;
+    }
+    spawn_silent_request(
+        app,
+        project_id,
+        &wake.leader,
+        &wake.from_agent,
+        wake.item_id.as_deref(),
+        wake.channel_id,
+        wake.text,
+    );
 }
 
 // Pedido interno a um agente, sem gravar mensagem do usuário; agente ocupado recebe na fila.
