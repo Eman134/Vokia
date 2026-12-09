@@ -97,3 +97,32 @@ fn resumo_do_papel_longo_e_cortado_com_reticencias() {
     assert_eq!(cut.chars().count(), ROLE_MAX_CHARS);
     assert!(cut.ends_with(ELLIPSIS));
 }
+
+#[test]
+fn varios_campos_obrigatorios_ausentes_sao_listados_na_mesma_mensagem() {
+    let brief = BriefFields {
+        what: None,
+        why: Some(" ".to_string()),
+        done: None,
+        returns: None,
+        ..full()
+    };
+
+    let error = brief.validate(false).expect_err("campos ausentes");
+
+    assert!(error.starts_with("Informe o campo what da delegação:"), "{error}");
+    assert!(
+        error.contains("Campos obrigatórios também ausentes: why, done, returns."),
+        "{error}"
+    );
+}
+
+#[test]
+fn notify_true_aceita_apenas_task_enquanto_notify_false_exige_brief_completo() {
+    let minimal = BriefFields::from_task("Aviso rápido");
+
+    assert!(minimal.validate(true).is_ok());
+    let error = minimal.validate(false).expect_err("sem notify exige brief");
+    assert!(error.contains("what"), "{error}");
+    assert!(error.contains("why, done, returns"), "{error}");
+}

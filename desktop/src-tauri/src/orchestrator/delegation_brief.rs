@@ -5,14 +5,14 @@ use crate::db::OrchestrationSnapshot;
 use crate::orchestration::snapshot::placement_of;
 use crate::roles::RoleRegistry;
 
-const WHAT_MAX_CHARS: usize = 200;
-const WHY_MAX_CHARS: usize = 400;
-const WHERE_MAX_CHARS: usize = 400;
-const WHEN_MAX_CHARS: usize = 300;
+pub(crate) const WHAT_MAX_CHARS: usize = 200;
+pub(crate) const WHY_MAX_CHARS: usize = 400;
+pub(crate) const WHERE_MAX_CHARS: usize = 400;
+pub(crate) const WHEN_MAX_CHARS: usize = 300;
 pub(crate) const TASK_MAX_CHARS: usize = 1200;
-const DONE_MAX_CHARS: usize = 400;
-const LIMITS_MAX_CHARS: usize = 400;
-const RETURNS_MAX_CHARS: usize = 300;
+pub(crate) const DONE_MAX_CHARS: usize = 400;
+pub(crate) const LIMITS_MAX_CHARS: usize = 400;
+pub(crate) const RETURNS_MAX_CHARS: usize = 300;
 const ROLE_MAX_CHARS: usize = 300;
 const ELLIPSIS: char = '…';
 
@@ -71,13 +71,40 @@ impl BriefFields {
         if notify {
             return Ok(());
         }
-        check(&WHAT_RULE, self.what.as_deref())?;
-        check(&WHY_RULE, self.why.as_deref())?;
-        check(&WHERE_RULE, self.where_.as_deref())?;
-        check(&WHEN_RULE, self.when.as_deref())?;
-        check(&DONE_RULE, self.done.as_deref())?;
-        check(&LIMITS_RULE, self.limits.as_deref())?;
-        check(&RETURNS_RULE, self.returns.as_deref())
+        let rules = [
+            (&WHAT_RULE, self.what.as_deref()),
+            (&WHY_RULE, self.why.as_deref()),
+            (&WHERE_RULE, self.where_.as_deref()),
+            (&WHEN_RULE, self.when.as_deref()),
+            (&DONE_RULE, self.done.as_deref()),
+            (&LIMITS_RULE, self.limits.as_deref()),
+            (&RETURNS_RULE, self.returns.as_deref()),
+        ];
+        let mut missing: Vec<&Rule> = Vec::new();
+        for (rule, value) in rules {
+            if let Err(err) = check(rule, value) {
+                if filled(value).is_none() && rule.required {
+                    missing.push(rule);
+                } else {
+                    return Err(err);
+                }
+            }
+        }
+        if let Some((first, rest)) = missing.split_first() {
+            let mut message = format!(
+                "Informe o campo {} da delegação: {}.",
+                first.name, first.purpose
+            );
+            if !rest.is_empty() {
+                let others: Vec<&str> = rest.iter().map(|rule| rule.name).collect();
+                message.push_str(&format!(
+                    " Campos obrigatórios também ausentes: {}.",
+                    others.join(", ")
+                ));
+            }
+            return Err(message);
+        }
+        Ok(())
     }
 
     pub(crate) fn render(&self, role: &str, kind: Option<&str>, item_id: Option<&str>) -> String {

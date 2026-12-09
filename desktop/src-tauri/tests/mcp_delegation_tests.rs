@@ -720,3 +720,63 @@ fn post_channel_message_no_geral_grava_no_canal_geral_e_nao_na_conversa_do_agent
     let direct = channels_of(&world, project, crate::db::HistoryScope::Agent("vexa".to_string()));
     assert!(direct.is_empty(), "a mensagem não pode cair na conversa direta: {direct:?}");
 }
+
+#[test]
+fn delegate_com_tipo_invalido_ou_nao_objeto_detalha_o_campo_e_o_tipo_esperado() {
+    let world = world();
+    let project = world.project("a");
+    let axiom = world.leader(project);
+
+    axiom.slot.begin(None, None, None);
+    let wrong_type = world.call(
+        &axiom,
+        "delegate",
+        with(work("Vexa", "Revise o login"), json!({ "ping_seconds": "30" })),
+    );
+    let non_object = world.call(&axiom, "delegate", json!(["invalido"]));
+    assert!(axiom.slot.end().delegations.is_empty());
+
+    assert!(wrong_type.is_error);
+    assert!(
+        wrong_type.text.contains("campo `ping_seconds` recebeu string, esperado integer"),
+        "{}",
+        wrong_type.text
+    );
+    assert!(non_object.is_error);
+    assert!(
+        non_object.text.contains("esperado objeto JSON (obrigatórios: agent, task)"),
+        "{}",
+        non_object.text
+    );
+}
+
+#[test]
+fn delegate_com_notify_true_exige_so_agent_e_task_enquanto_sem_notify_lista_campos_ausentes() {
+    let world = world();
+    let project = world.project("a");
+    let axiom = world.leader(project);
+
+    axiom.slot.begin(None, None, None);
+    let without_notify = world.call(
+        &axiom,
+        "delegate",
+        json!({ "agent": "Vexa", "task": "Verifique o card" }),
+    );
+    let with_notify = world.call(
+        &axiom,
+        "delegate",
+        json!({ "agent": "Vexa", "task": "Verifique o card", "notify": true }),
+    );
+    let collected = axiom.slot.end();
+
+    assert!(without_notify.is_error);
+    assert!(
+        without_notify.text.contains("Informe o campo what da delegação:")
+            && without_notify.text.contains("Campos obrigatórios também ausentes: why, done, returns."),
+        "{}",
+        without_notify.text
+    );
+    assert!(!with_notify.is_error, "{}", with_notify.text);
+    assert_eq!(collected.delegations.len(), 1);
+    assert!(collected.delegations[0].intent.notify);
+}

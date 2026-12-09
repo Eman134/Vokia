@@ -7,7 +7,10 @@ use crate::db::{
     REQUEST_KIND_VALUES, WHEN_EVENT_VALUES,
 };
 use crate::events::DecisionKind;
-use crate::orchestrator::delegation_brief::TASK_MAX_CHARS;
+use crate::orchestrator::delegation_brief::{
+    DONE_MAX_CHARS, LIMITS_MAX_CHARS, RETURNS_MAX_CHARS, TASK_MAX_CHARS, WHAT_MAX_CHARS,
+    WHEN_MAX_CHARS, WHERE_MAX_CHARS, WHY_MAX_CHARS,
+};
 use crate::state::{MAX_DELEGATION_PING_SECS, MIN_DELEGATION_PING_SECS};
 
 use super::registry::Binding;
@@ -362,17 +365,17 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             DELEGATE,
-            "Delega a outro agente (até 5 por resposta; notify true exige só task e devolve a resposta do agente a você). As seções vêm de what, why (objetivo do usuário), where (arquivos), when (depende de/depois), task (resultado, sem código), done (pronto quando), limits e returns (a quem devolver, o que atualizar). Não parafraseie o pedido do usuário: o card o traz literal.",
+            "Delega a outro agente (até 5 por resposta; sem notify:true, informe agent, task, what, why, done e returns; com notify:true, informe só agent e task). Não parafraseie o pedido do usuário: o card o traz literal.",
             json!({
                 "agent": { "type": "string" },
-                "what": { "type": "string" },
-                "why": { "type": "string" },
-                "where": { "type": "string" },
-                "when": { "type": "string" },
+                "what": { "type": "string", "maxLength": WHAT_MAX_CHARS },
+                "why": { "type": "string", "maxLength": WHY_MAX_CHARS },
+                "where": { "type": "string", "maxLength": WHERE_MAX_CHARS },
+                "when": { "type": "string", "maxLength": WHEN_MAX_CHARS },
                 "task": { "type": "string", "maxLength": TASK_MAX_CHARS },
-                "done": { "type": "string" },
-                "limits": { "type": "string" },
-                "returns": { "type": "string" },
+                "done": { "type": "string", "maxLength": DONE_MAX_CHARS },
+                "limits": { "type": "string", "maxLength": LIMITS_MAX_CHARS },
+                "returns": { "type": "string", "maxLength": RETURNS_MAX_CHARS },
                 "kind": { "type": "string", "enum": REQUEST_KIND_VALUES },
                 "event": { "type": "string", "enum": WHEN_EVENT_VALUES },
                 "item_id": { "type": "string" },
@@ -628,13 +631,110 @@ fn result(text: &str, is_error: bool) -> Value {
 
 // Campos desconhecidos (inclusive project_id e agent) são ignorados: o projeto e o agente vêm só do Binding.
 pub(super) fn parse<T: for<'de> Deserialize<'de>>(tool: &str, arguments: &Value) -> Result<T, String> {
-    let arguments = if arguments.is_null() {
+    let normalized = if arguments.is_null() {
         json!({})
     } else {
         arguments.clone()
     };
-    serde_json::from_value(arguments)
-        .map_err(|error| format!("Argumentos inválidos para {tool} ({error}): confira o schema da ferramenta."))
+    serde_json::from_value(normalized.clone()).map_err(|error| {
+        let error_text = error.to_string();
+        if let Some(hint) = describe_parse_issue(tool, &normalized, &error_text) {
+            format!("Argumentos inválidos para {tool} ({error_text}; {hint}): confira o schema da ferramenta.")
+        } else {
+            format!("Argumentos inválidos para {tool} ({error_text}): confira o schema da ferramenta.")
+        }
+    })
+}
+
+fn describe_parse_issue(tool: &str, arguments: &Value, error_text: &str) -> Option<String> {
+    if error_text.starts_with("missing field `") {
+        return None;
+    }
+    let schema = definitions()
+        .into_iter()
+        .find(|def| def["name"].as_str() == Some(tool))?;
+    let properties = schema["inputSchema"]["properties"].as_object()?;
+    let Some(obj) = arguments.as_object() else {
+        let required: Vec<&str> = schema["inputSchema"]["required"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        return Some(format!(
+            "esperado objeto JSON (obrigatórios: {})",
+            if required.is_empty() { "nenhum".to_string() } else { required.join(", ") }
+        ));
+    };
+    let mut issues = Vec::new();
+    for (key, value) in obj {
+        let Some(prop) = properties.get(key) else {
+            continue;
+        };
+        if !matches_schema_type(value, &prop["type"]) {
+            issues.push(format!(
+                "campo `{key}` recebeu {}, esperado {}",
+                value_kind(value),
+                schema_type_label(&prop["type"])
+            ));
+        }
+    }
+    if issues.is_empty() {
+        None
+    } else {
+        Some(issues.join("; "))
+    }
+}
+
+fn value_kind(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "null",
+        Value::Bool(_) => "boolean",
+        Value::Number(n) if n.is_i64() || n.is_u64() => "integer",
+        Value::Number(_) => "number",
+        Value::String(_) => "string",
+        Value::Array(_) => "array",
+        Value::Object(_) => "object",
+    }
+}
+
+fn schema_type_label(schema_type: &Value) -> String {
+    match schema_type {
+        Value::String(s) => s.clone(),
+        Value::Array(list) => list
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(" | "),
+        _ => "valor válido".to_string(),
+    }
+}
+
+fn matches_schema_type(value: &Value, schema_type: &Value) -> bool {
+    if value.is_null() {
+        return true;
+    }
+    match schema_type {
+        Value::String(expected) => matches_single_type(value, expected),
+        Value::Array(list) => list
+            .iter()
+            .filter_map(Value::as_str)
+            .any(|expected| matches_single_type(value, expected)),
+        _ => true,
+    }
+}
+
+fn matches_single_type(value: &Value, expected: &str) -> bool {
+    match expected {
+        "string" => value.is_string(),
+        "integer" => value.as_i64().is_some() || value.as_u64().is_some(),
+        "number" => value.is_number(),
+        "boolean" => value.is_boolean(),
+        "array" => value.is_array(),
+        "object" => value.is_object(),
+        "null" => value.is_null(),
+        _ => true,
+    }
 }
 
 pub(super) fn refusal_or_system(error: &DbError) -> String {
