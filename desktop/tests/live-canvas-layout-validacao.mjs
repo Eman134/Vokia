@@ -2,8 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   COLLISION_GAP,
+  computeFitCamera,
   DEFAULT_TASK_H,
   DEFAULT_TASK_W,
+  DEFAULT_TERM_H,
+  DEFAULT_TERM_W,
   isCanvasVisibleTask,
   matchesCanvasSearch,
   rectsOverlap,
@@ -91,4 +94,40 @@ test('resolveTerminalRects abre terminais sem colidir com tasks nem com outros t
       )
     }
   }
+})
+
+test('resolveTerminalRects atualiza tamanho padrão legado quando não houve redimensionamento manual', () => {
+  const taskPositions = resolveTaskPositions(['t1'], {})
+  const resolved = resolveTerminalRects(
+    taskPositions,
+    [{ key: 't1:a1', taskPos: taskPositions.t1, agentIndex: 0, agentCount: 1 }],
+    {
+      't1:a1': { x: 100, y: 600, w: 416, h: 306 },
+    },
+  )
+  assert.equal(resolved['t1:a1'].w, DEFAULT_TERM_W)
+  assert.equal(resolved['t1:a1'].h, DEFAULT_TERM_H)
+
+  const custom = resolveTerminalRects(
+    taskPositions,
+    [{ key: 't1:a1', taskPos: taskPositions.t1, agentIndex: 0, agentCount: 1 }],
+    {
+      't1:a1': { x: 100, y: 600, w: 416, h: 306, customSize: true },
+    },
+  )
+  assert.equal(custom['t1:a1'].w, 416)
+  assert.equal(custom['t1:a1'].h, 306)
+})
+
+test('computeFitCamera calcula enquadramento respeitando limites de escala', () => {
+  const cam = computeFitCamera(
+    [
+      { x: 64, y: 136, w: DEFAULT_TASK_W, h: DEFAULT_TASK_H },
+      { x: 64, y: 520, w: DEFAULT_TERM_W, h: DEFAULT_TERM_H },
+    ],
+    { viewportW: 1600, viewportH: 960, minScale: 0.4, maxAutoScale: 1.15 },
+  )
+  assert.ok(cam.scale >= 0.4 && cam.scale <= 1.15)
+  assert.equal(Number.isFinite(cam.x), true)
+  assert.equal(Number.isFinite(cam.y), true)
 })

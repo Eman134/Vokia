@@ -4177,7 +4177,13 @@
     "terminal": {
       "awaitingPermission": "Awaiting approval",
       "allow": "Allow",
-      "deny": "Deny"
+      "deny": "Deny",
+      "you": "You",
+      "agent": "Agent",
+      "error": "Error",
+      "fromSender": "From {name}",
+      "toRecipient": "to {name}",
+      "send": "Send"
     },
     "zoom": {
       "in": "Zoom in",

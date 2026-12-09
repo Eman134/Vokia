@@ -57,6 +57,7 @@
 
   /* Terminal do console: escuro nos dois temas, com os valores do tema escuro acima. */
   --color-term-bg: #1a1a1e;
+  --color-term-surface: #131316;
   --color-term-line: #2f2f36;
   --color-term-ink: #ececf0;
   --color-term-muted: #a1a1ac;
@@ -64,6 +65,8 @@
   --color-term-warn: #ffa257;
   --color-term-danger: #ff7f70;
   --color-term-accent: #a8a5ff;
+  --color-term-user: #7aa2f7;
+  --color-term-agent: #7dd3c8;
 
   /* Sombras derivam das cores de tinta e véu para não repetir os valores. */
   --shadow-seg: 0 1px 2px rgb(0 0 0 / 8%);

@@ -16,11 +16,14 @@ import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
 import CanvasTaskCard, { type CanvasTaskAgent } from './CanvasTaskCard.vue'
 import {
+  computeFitCamera,
   DEFAULT_TASK_H,
   DEFAULT_TASK_W,
   findNonCollidingPosition,
   isCanvasVisibleTask,
   matchesCanvasSearch,
+  MIN_TERM_H,
+  MIN_TERM_W,
   resolveTaskPositions,
   resolveTerminalRects,
   type CanvasRect,
@@ -30,11 +33,15 @@ import { useTerminalCanvas } from './useTerminalCanvas'
 
 const SEARCH_ICON = 'M7 2.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9zM10.5 10.5L14 14'
 const CLEAR_ICON = 'M4.5 4.5l7 7M11.5 4.5l-7 7'
-const MIN_CANVAS_W = 3400
-const MIN_CANVAS_H = 2400
-const MIN_SCALE = 0.45
-const MAX_SCALE = 1.4
-const OVERVIEW_THRESHOLD = 0.65
+const MIN_CANVAS_W = 3600
+const MIN_CANVAS_H = 2600
+const DEFAULT_SCALE = 1
+const MIN_SCALE = 0.4
+const MAX_SCALE = 1.8
+const MAX_AUTO_FIT_SCALE = 1.15
+const OVERVIEW_THRESHOLD = 0.56
+const DRAG_THRESHOLD_PX = 3
+const SELECTABLE_TARGET_SELECTOR = 'input, textarea, select, [data-terminal-selectable]'
 
 interface CanvasEdge {
   key: string
@@ -57,12 +64,30 @@ const viewportRef = ref<HTMLElement | null>(null)
 const searchQuery = ref('')
 const camX = ref(24)
 const camY = ref(16)
-const camScale = ref(0.92)
+const camScale = ref(DEFAULT_SCALE)
 const panning = ref(false)
+const activeDrag = ref<'task' | 'terminal' | 'resize' | null>(null)
 
-let panStart: { x: number; y: number; cx: number; cy: number } | null = null
+const isInteracting = computed(() => panning.value || activeDrag.value !== null)
+
+let panStart: { x: number; y: number; cx: number; cy: number; pointerId: number } | null = null
+let cancelActiveDrag: (() => void) | null = null
 
 const isOverview = computed(() => camScale.value < OVERVIEW_THRESHOLD)
+
+function clearBrowserSelection(): void {
+  window.getSelection()?.removeAllRanges()
+}
+
+function isSelectableTarget(target: EventTarget | null): boolean {
+  const el =
+    target instanceof Element
+      ? target
+      : target instanceof Node
+        ? target.parentElement
+        : null
+  return Boolean(el?.closest(SELECTABLE_TARGET_SELECTOR))
+}
 
 const activeCanvasTasks = computed<BacklogItem[]>(() =>
   backlog.items.filter(isCanvasVisibleTask),
@@ -202,12 +227,12 @@ const canvasSize = computed(() => {
   let maxX = MIN_CANVAS_W
   let maxY = MIN_CANVAS_H
   for (const entry of taskEntries.value) {
-    maxX = Math.max(maxX, entry.position.x + DEFAULT_TASK_W + 600)
-    maxY = Math.max(maxY, entry.position.y + DEFAULT_TASK_H + 600)
+    maxX = Math.max(maxX, entry.position.x + DEFAULT_TASK_W + 700)
+    maxY = Math.max(maxY, entry.position.y + DEFAULT_TASK_H + 700)
   }
   for (const term of expandedTerminals.value) {
-    maxX = Math.max(maxX, term.rect.x + term.rect.w + 600)
-    maxY = Math.max(maxY, term.rect.y + term.rect.h + 600)
+    maxX = Math.max(maxX, term.rect.x + term.rect.w + 700)
+    maxY = Math.max(maxY, term.rect.y + term.rect.h + 700)
   }
   return { w: maxX, h: maxY }
 })
@@ -242,6 +267,14 @@ const subtitleText = computed(() => {
 function centerOnTask(taskId: string): void {
   const entry = taskEntries.value.find((e) => e.item.id === taskId)
   if (!entry) return
+  const viewport = viewportRef.value
+  if (viewport && viewport.clientWidth > 0) {
+    camX.value = Math.round(
+      viewport.clientWidth / 2 - (entry.position.x + DEFAULT_TASK_W / 2) * camScale.value,
+    )
+    camY.value = Math.round(112 - entry.position.y * camScale.value)
+    return
+  }
   camX.value = Math.round(80 - entry.position.x * camScale.value)
   camY.value = Math.round(110 - entry.position.y * camScale.value)
 }
@@ -258,21 +291,98 @@ function clearSearch(): void {
 }
 
 function fitCamera(): void {
-  camX.value = 24
-  camY.value = 16
-  camScale.value = 0.92
+  const viewport = viewportRef.value
+  const rects: CanvasRect[] = [
+    ...taskEntries.value.map((entry) => ({
+      x: entry.position.x,
+      y: entry.position.y,
+      w: DEFAULT_TASK_W,
+      h: DEFAULT_TASK_H,
+    })),
+    ...expandedTerminals.value.map((term) => term.rect),
+  ]
+  if (!viewport || rects.length === 0) {
+    camX.value = 24
+    camY.value = 16
+    camScale.value = DEFAULT_SCALE
+    return
+  }
+  const fitted = computeFitCamera(rects, {
+    viewportW: viewport.clientWidth,
+    viewportH: viewport.clientHeight,
+    minScale: MIN_SCALE,
+    maxAutoScale: MAX_AUTO_FIT_SCALE,
+  })
+  camX.value = fitted.x
+  camY.value = fitted.y
+  camScale.value = fitted.scale
+}
+
+function zoomAt(delta: number, anchorClientX?: number, anchorClientY?: number): void {
+  const clamped = Math.min(MAX_SCALE, Math.max(MIN_SCALE, +(camScale.value + delta).toFixed(2)))
+  const viewport = viewportRef.value
+  if (!viewport || clamped === camScale.value) {
+    camScale.value = clamped
+    return
+  }
+  const rect = viewport.getBoundingClientRect()
+  const px = anchorClientX !== undefined ? anchorClientX - rect.left : rect.width / 2
+  const py = anchorClientY !== undefined ? anchorClientY - rect.top : rect.height / 2
+  const worldX = (px - camX.value) / camScale.value
+  const worldY = (py - camY.value) / camScale.value
+  camScale.value = clamped
+  camX.value = Math.round(px - worldX * clamped)
+  camY.value = Math.round(py - worldY * clamped)
 }
 
 function adjustZoom(delta: number): void {
-  camScale.value = Math.min(MAX_SCALE, Math.max(MIN_SCALE, +(camScale.value + delta).toFixed(2)))
+  zoomAt(delta)
+}
+
+function onViewportMouseDown(event: MouseEvent): void {
+  if (event.button !== 0 && event.button !== 1) return
+  if (isSelectableTarget(event.target)) return
+  if (
+    document.activeElement instanceof HTMLElement &&
+    document.activeElement.matches('input, textarea, select') &&
+    !(event.target as HTMLElement | null)?.closest('button')
+  ) {
+    document.activeElement.blur()
+  }
+  event.preventDefault()
+}
+
+function onViewportSelectStart(event: Event): void {
+  if (isInteracting.value || !isSelectableTarget(event.target)) {
+    event.preventDefault()
+  }
 }
 
 function onViewportPointerDown(event: PointerEvent): void {
+  if (event.button !== 0 && event.button !== 1) return
   const target = event.target as HTMLElement | null
-  if (target?.closest('[data-canvas-task-id], [data-canvas-terminal-key], [data-canvas-chrome]')) return
+  if (
+    event.button === 0 &&
+    target?.closest('[data-canvas-task-id], [data-canvas-terminal-key], [data-canvas-chrome]')
+  ) {
+    return
+  }
+  if (event.button === 1 && target?.closest('input, textarea, select, button')) return
+  event.preventDefault()
+  clearBrowserSelection()
   panning.value = true
-  panStart = { x: event.clientX, y: event.clientY, cx: camX.value, cy: camY.value }
-  viewportRef.value?.setPointerCapture(event.pointerId)
+  panStart = {
+    x: event.clientX,
+    y: event.clientY,
+    cx: camX.value,
+    cy: camY.value,
+    pointerId: event.pointerId,
+  }
+  try {
+    viewportRef.value?.setPointerCapture(event.pointerId)
+  } catch {
+    // Alguns ambientes sintéticos não suportam pointer capture.
+  }
 }
 
 function onViewportPointerMove(event: PointerEvent): void {
@@ -282,6 +392,15 @@ function onViewportPointerMove(event: PointerEvent): void {
 }
 
 function onViewportPointerUp(): void {
+  if (panStart !== null) {
+    try {
+      if (viewportRef.value?.hasPointerCapture(panStart.pointerId)) {
+        viewportRef.value.releasePointerCapture(panStart.pointerId)
+      }
+    } catch {
+      // Ignora se a captura já foi liberada pelo navegador.
+    }
+  }
   panning.value = false
   panStart = null
 }
@@ -290,7 +409,7 @@ function onViewportWheel(event: WheelEvent): void {
   const target = event.target as HTMLElement | null
   if (target?.closest('.overflow-y-auto') && !event.ctrlKey) return
   event.preventDefault()
-  adjustZoom(event.deltaY < 0 ? 0.08 : -0.08)
+  zoomAt(event.deltaY < 0 ? 0.08 : -0.08, event.clientX, event.clientY)
 }
 
 function occupiedRectsExcept(excludeTaskId?: string, excludeTermKey?: string): CanvasRect[] {
@@ -311,30 +430,78 @@ function occupiedRectsExcept(excludeTaskId?: string, excludeTermKey?: string): C
   return occupied
 }
 
+function beginWindowDrag(
+  kind: 'task' | 'terminal' | 'resize',
+  event: PointerEvent,
+  handlers: {
+    onMove: (moveEv: PointerEvent) => void
+    onEnd: (moved: boolean) => void
+  },
+): void {
+  if (event.button !== 0) return
+  event.preventDefault()
+  clearBrowserSelection()
+  cancelActiveDrag?.()
+
+  const originX = event.clientX
+  const originY = event.clientY
+  let moved = false
+  activeDrag.value = kind
+
+  function cleanup(): void {
+    window.removeEventListener('pointermove', handleMove)
+    window.removeEventListener('pointerup', handleUp)
+    window.removeEventListener('pointercancel', handleUp)
+    window.removeEventListener('blur', handleUp)
+    if (cancelActiveDrag === cleanup) {
+      cancelActiveDrag = null
+    }
+    activeDrag.value = null
+  }
+
+  function handleMove(moveEv: PointerEvent): void {
+    if (!moved && Math.hypot(moveEv.clientX - originX, moveEv.clientY - originY) < DRAG_THRESHOLD_PX) {
+      return
+    }
+    moved = true
+    handlers.onMove(moveEv)
+  }
+
+  function handleUp(): void {
+    cleanup()
+    handlers.onEnd(moved)
+  }
+
+  cancelActiveDrag = cleanup
+  window.addEventListener('pointermove', handleMove)
+  window.addEventListener('pointerup', handleUp)
+  window.addEventListener('pointercancel', handleUp)
+  window.addEventListener('blur', handleUp)
+}
+
 function startTaskDrag(taskId: string, startPos: { x: number; y: number }, event: PointerEvent): void {
-  if ((event.target as HTMLElement | null)?.closest('button')) return
+  if ((event.target as HTMLElement | null)?.closest('button, a, input, textarea, select')) return
   const originX = event.clientX
   const originY = event.clientY
   let lastPos = startPos
 
-  function onMove(moveEv: PointerEvent): void {
-    const nextX = Math.round(startPos.x + (moveEv.clientX - originX) / camScale.value)
-    const nextY = Math.round(startPos.y + (moveEv.clientY - originY) / camScale.value)
-    lastPos = { x: nextX, y: nextY }
-    canvas.setTaskPosition(taskId, lastPos)
-  }
-  function onUp(): void {
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
-    const safePos = findNonCollidingPosition(
-      lastPos,
-      { w: DEFAULT_TASK_W, h: DEFAULT_TASK_H },
-      occupiedRectsExcept(taskId),
-    )
-    canvas.setTaskPosition(taskId, safePos)
-  }
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
+  beginWindowDrag('task', event, {
+    onMove(moveEv) {
+      const nextX = Math.round(startPos.x + (moveEv.clientX - originX) / camScale.value)
+      const nextY = Math.round(startPos.y + (moveEv.clientY - originY) / camScale.value)
+      lastPos = { x: nextX, y: nextY }
+      canvas.setTaskPosition(taskId, lastPos)
+    },
+    onEnd(moved) {
+      if (!moved) return
+      const safePos = findNonCollidingPosition(
+        lastPos,
+        { w: DEFAULT_TASK_W, h: DEFAULT_TASK_H },
+        occupiedRectsExcept(taskId),
+      )
+      canvas.setTaskPosition(taskId, safePos)
+    },
+  })
 }
 
 function startTerminalDrag(
@@ -342,31 +509,32 @@ function startTerminalDrag(
   startRect: { x: number; y: number; w: number; h: number },
   event: PointerEvent,
 ): void {
-  if ((event.target as HTMLElement | null)?.closest('button')) return
+  if ((event.target as HTMLElement | null)?.closest('button, a, input, textarea, select')) return
   const originX = event.clientX
   const originY = event.clientY
-  let lastRect = startRect
+  const savedCustomSize = canvas.terminalRects[key]?.customSize
+  let lastRect = { ...startRect, customSize: savedCustomSize }
 
-  function onMove(moveEv: PointerEvent): void {
-    lastRect = {
-      ...startRect,
-      x: Math.round(startRect.x + (moveEv.clientX - originX) / camScale.value),
-      y: Math.round(startRect.y + (moveEv.clientY - originY) / camScale.value),
-    }
-    canvas.setTerminalRect(key, lastRect)
-  }
-  function onUp(): void {
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
-    const safePos = findNonCollidingPosition(
-      { x: lastRect.x, y: lastRect.y },
-      { w: lastRect.w, h: lastRect.h },
-      occupiedRectsExcept(undefined, key),
-    )
-    canvas.setTerminalRect(key, { ...lastRect, x: safePos.x, y: safePos.y })
-  }
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
+  beginWindowDrag('terminal', event, {
+    onMove(moveEv) {
+      lastRect = {
+        ...startRect,
+        customSize: savedCustomSize,
+        x: Math.round(startRect.x + (moveEv.clientX - originX) / camScale.value),
+        y: Math.round(startRect.y + (moveEv.clientY - originY) / camScale.value),
+      }
+      canvas.setTerminalRect(key, lastRect)
+    },
+    onEnd(moved) {
+      if (!moved) return
+      const safePos = findNonCollidingPosition(
+        { x: lastRect.x, y: lastRect.y },
+        { w: lastRect.w, h: lastRect.h },
+        occupiedRectsExcept(undefined, key),
+      )
+      canvas.setTerminalRect(key, { ...lastRect, x: safePos.x, y: safePos.y })
+    },
+  })
 }
 
 function startTerminalResize(
@@ -377,19 +545,17 @@ function startTerminalResize(
   const originX = event.clientX
   const originY = event.clientY
 
-  function onMove(moveEv: PointerEvent): void {
-    canvas.setTerminalRect(key, {
-      ...startRect,
-      w: Math.max(320, Math.round(startRect.w + (moveEv.clientX - originX) / camScale.value)),
-      h: Math.max(220, Math.round(startRect.h + (moveEv.clientY - originY) / camScale.value)),
-    })
-  }
-  function onUp(): void {
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
-  }
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
+  beginWindowDrag('resize', event, {
+    onMove(moveEv) {
+      canvas.setTerminalRect(key, {
+        ...startRect,
+        customSize: true,
+        w: Math.max(MIN_TERM_W, Math.round(startRect.w + (moveEv.clientX - originX) / camScale.value)),
+        h: Math.max(MIN_TERM_H, Math.round(startRect.h + (moveEv.clientY - originY) / camScale.value)),
+      })
+    },
+    onEnd() {},
+  })
 }
 
 watch(
@@ -420,19 +586,27 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  panStart = null
+  onViewportPointerUp()
+  cancelActiveDrag?.()
 })
 </script>
 
 <template>
   <main
     ref="viewportRef"
-    class="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-paper"
-    :class="panning ? 'cursor-grabbing' : 'cursor-grab'"
+    class="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-paper select-none"
+    :class="[
+      panning ? 'cursor-grabbing' : 'cursor-grab',
+      isInteracting ? 'canvas-interacting' : '',
+    ]"
     data-testid="live-canvas-page"
+    @mousedown="onViewportMouseDown"
+    @selectstart="onViewportSelectStart"
     @pointerdown="onViewportPointerDown"
     @pointermove="onViewportPointerMove"
     @pointerup="onViewportPointerUp"
+    @pointercancel="onViewportPointerUp"
+    @lostpointercapture="onViewportPointerUp"
     @wheel="onViewportWheel"
   >
     <div :class="DOT_GRID_CLASSES" aria-hidden="true" />
@@ -451,7 +625,7 @@ onUnmounted(() => {
       data-canvas-chrome
       role="toolbar"
       :aria-label="t('liveCanvas.toolbarAria')"
-      class="absolute top-5.5 right-6 z-15 flex flex-wrap items-center justify-end gap-2"
+      class="absolute top-5.5 right-6 z-15 flex flex-wrap items-center justify-end gap-2 select-none"
     >
       <label
         class="flex h-9 w-72 items-center gap-2 rounded-md border border-line bg-surface px-2.5 shadow-paper focus-within:border-ink-pen"
@@ -461,7 +635,7 @@ onUnmounted(() => {
           v-model="searchQuery"
           type="search"
           data-testid="live-canvas-search"
-          class="min-w-0 flex-1 bg-transparent text-small text-ink placeholder:text-faint focus:outline-none"
+          class="min-w-0 flex-1 select-text bg-transparent text-small text-ink placeholder:text-faint focus:outline-none"
           :placeholder="t('liveCanvas.search.placeholder')"
           :aria-label="t('liveCanvas.search.aria')"
           @keydown.enter.prevent="focusFirstSearchMatch"
@@ -510,7 +684,7 @@ onUnmounted(() => {
 
     <div
       v-if="taskEntries.length === 0"
-      class="flex h-full items-center justify-center p-8"
+      class="flex h-full select-none items-center justify-center p-8"
     >
       <UiEmpty
         :title="searchQuery.trim() ? t('liveCanvas.search.emptyTitle') : t('liveCanvas.emptyTitle')"
@@ -527,23 +701,23 @@ onUnmounted(() => {
         transform: `translate(${camX}px, ${camY}px) scale(${camScale})`,
       }"
     >
-      <svg class="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
+      <svg class="pointer-events-none absolute inset-0 size-full overflow-visible select-none" aria-hidden="true">
         <path
           v-for="edge in edges"
           :key="edge.key"
           :d="edge.path"
           fill="none"
           :stroke="edge.live ? 'var(--color-ink-pen)' : 'var(--color-graphite)'"
-          :stroke-width="edge.live ? 1.6 : 1.4"
-          stroke-dasharray="4 4"
-          :opacity="edge.live ? 0.9 : 0.7"
+          :stroke-width="edge.live ? 2 : 1.6"
+          stroke-dasharray="5 5"
+          :opacity="edge.live ? 0.92 : 0.72"
         />
       </svg>
 
       <span
         v-for="edge in edges"
         :key="`note-${edge.key}`"
-        class="pointer-events-none absolute z-4 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-paper/90 px-1 font-hand text-annotation whitespace-nowrap text-muted"
+        class="pointer-events-none absolute z-4 -translate-x-1/2 -translate-y-1/2 select-none rounded-sm border border-line/70 bg-paper/95 px-2 py-0.5 font-hand text-annotation whitespace-nowrap text-muted shadow-seg"
         :style="{ left: `${edge.noteX}px`, top: `${edge.noteY}px` }"
       >
         {{ edge.note }}
@@ -573,6 +747,7 @@ onUnmounted(() => {
         :model-label="term.agent.modelLabel"
         :rect="term.rect"
         :overview="isOverview"
+        :interacting="isInteracting"
         @drag-start="startTerminalDrag(term.key, term.rect, $event)"
         @resize-start="startTerminalResize(term.key, term.rect, $event)"
       />
@@ -580,7 +755,7 @@ onUnmounted(() => {
 
     <div
       data-canvas-chrome
-      class="absolute bottom-5 left-5.5 z-15 flex items-center gap-0.5 rounded-sm border border-line bg-surface p-0.5 shadow-paper"
+      class="absolute bottom-5 left-5.5 z-15 flex select-none items-center gap-0.5 rounded-sm border border-line bg-surface p-0.5 shadow-paper"
     >
       <button
         type="button"
@@ -611,3 +786,11 @@ onUnmounted(() => {
     </div>
   </main>
 </template>
+
+<style scoped>
+.canvas-interacting,
+.canvas-interacting * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+</style>

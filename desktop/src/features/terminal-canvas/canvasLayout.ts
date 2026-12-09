@@ -1,16 +1,21 @@
 import type { BacklogColumn, BacklogItem } from '../backlog/backlogTypes'
 
-export const DEFAULT_TASK_W = 344
-export const DEFAULT_TASK_H = 310
-export const DEFAULT_TERM_W = 416
-export const DEFAULT_TERM_H = 306
-export const TASK_GAP_X = 124
-export const TASK_GAP_Y = 122
-export const COLLISION_GAP = 32
+export const DEFAULT_TASK_W = 410
+export const DEFAULT_TASK_H = 340
+export const DEFAULT_TERM_W = 520
+export const DEFAULT_TERM_H = 400
+export const MIN_TERM_W = 380
+export const MIN_TERM_H = 260
+export const TASK_GAP_X = 220
+export const TASK_GAP_Y = 150
+export const COLLISION_GAP = 36
 export const CANVAS_ORIGIN_X = 64
 export const CANVAS_ORIGIN_Y = 136
 export const MIN_CANVAS_X = 24
 export const MIN_CANVAS_Y = 112
+
+const LEGACY_DEFAULT_TERM_W = 416
+const LEGACY_DEFAULT_TERM_H = 306
 
 export const CANVAS_VISIBLE_COLUMNS: ReadonlySet<BacklogColumn> = new Set<BacklogColumn>([
   'Ready',
@@ -164,6 +169,20 @@ export interface SavedTerminalRect {
   y: number
   w?: number
   h?: number
+  customSize?: boolean
+}
+
+function resolvedTerminalSize(saved?: SavedTerminalRect): { w: number; h: number } {
+  if (!saved) return { w: DEFAULT_TERM_W, h: DEFAULT_TERM_H }
+  const isLegacyUntouched =
+    saved.customSize !== true && saved.w === LEGACY_DEFAULT_TERM_W && saved.h === LEGACY_DEFAULT_TERM_H
+  if (isLegacyUntouched) {
+    return { w: DEFAULT_TERM_W, h: DEFAULT_TERM_H }
+  }
+  return {
+    w: saved.w ?? DEFAULT_TERM_W,
+    h: saved.h ?? DEFAULT_TERM_H,
+  }
 }
 
 export function resolveTerminalRects(
@@ -182,14 +201,13 @@ export function resolveTerminalRects(
 
   for (const term of terminals) {
     const saved = savedRects[term.key]
-    const w = saved?.w ?? DEFAULT_TERM_W
-    const h = saved?.h ?? DEFAULT_TERM_H
+    const { w, h } = resolvedTerminalSize(saved)
     const colOffset = (term.agentIndex % 2) * (w + COLLISION_GAP)
     const rowOffset = Math.floor(term.agentIndex / 2) * (h + COLLISION_GAP)
     const desired: CanvasPoint = saved
       ? { x: saved.x, y: saved.y }
       : {
-          x: Math.max(MIN_CANVAS_X, term.taskPos.x + colOffset - (term.agentCount > 1 ? 32 : 0)),
+          x: Math.max(MIN_CANVAS_X, term.taskPos.x + colOffset - (term.agentCount > 1 ? 36 : 0)),
           y: term.taskPos.y + DEFAULT_TASK_H + COLLISION_GAP + 24 + rowOffset,
         }
 
@@ -200,4 +218,58 @@ export function resolveTerminalRects(
   }
 
   return resolved
+}
+
+export interface FitCameraOptions {
+  viewportW: number
+  viewportH: number
+  minScale: number
+  maxAutoScale: number
+  padLeft?: number
+  padRight?: number
+  padTop?: number
+  padBottom?: number
+}
+
+export function computeFitCamera(
+  rects: readonly CanvasRect[],
+  options: FitCameraOptions,
+): { x: number; y: number; scale: number } {
+  const {
+    viewportW,
+    viewportH,
+    minScale,
+    maxAutoScale,
+    padLeft = 48,
+    padRight = 48,
+    padTop = 104,
+    padBottom = 76,
+  } = options
+
+  if (rects.length === 0 || viewportW <= 0 || viewportH <= 0) {
+    return { x: 24, y: 16, scale: 1 }
+  }
+
+  let minX = Number.POSITIVE_INFINITY
+  let minY = Number.POSITIVE_INFINITY
+  let maxX = Number.NEGATIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
+
+  for (const rect of rects) {
+    minX = Math.min(minX, rect.x)
+    minY = Math.min(minY, rect.y)
+    maxX = Math.max(maxX, rect.x + rect.w)
+    maxY = Math.max(maxY, rect.y + rect.h)
+  }
+
+  const contentW = Math.max(1, maxX - minX)
+  const contentH = Math.max(1, maxY - minY)
+  const availW = Math.max(120, viewportW - padLeft - padRight)
+  const availH = Math.max(120, viewportH - padTop - padBottom)
+  const rawScale = Math.min(availW / contentW, availH / contentH)
+  const scale = Math.min(maxAutoScale, Math.max(minScale, +rawScale.toFixed(2)))
+
+  const x = Math.round(padLeft + (availW - contentW * scale) / 2 - minX * scale)
+  const y = Math.round(padTop + (availH - contentH * scale) / 2 - minY * scale)
+  return { x, y, scale }
 }

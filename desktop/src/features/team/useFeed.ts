@@ -666,6 +666,10 @@ export const useFeed = defineStore('feed', () => {
     }
   }
 
+  async function ensureThreadHistory(itemId: string): Promise<void> {
+    await ensureScreenHistoryLoaded({ kind: 'thread', itemId })
+  }
+
   async function ensureScreenHistoryLoaded(target: ConversationScreen): Promise<void> {
     const scope = historyScopeFor(target)
     if (scope === null) return
@@ -739,6 +743,7 @@ export const useFeed = defineStore('feed', () => {
     projectsOf,
     restoreHistory,
     restorePauses,
+    ensureThreadHistory,
     loadOlderHistory,
     currentHistoryHasMore,
     currentHistoryLoading,

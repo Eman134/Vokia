@@ -10,6 +10,7 @@ export interface CanvasPoint {
 export interface TerminalRect extends CanvasPoint {
   w?: number
   h?: number
+  customSize?: boolean
 }
 
 const STORAGE_PREFIX = 'vokia.liveCanvas.v1:'

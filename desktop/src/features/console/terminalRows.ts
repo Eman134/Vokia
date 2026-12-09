@@ -6,6 +6,7 @@ export type NoteTone = 'ok' | 'danger' | 'warn'
 export interface TerminalPrompt {
   time: number
   text: string
+  fromAgent?: string
 }
 
 export interface ResultLine {
@@ -14,12 +15,12 @@ export interface ResultLine {
 }
 
 export type TerminalRow =
-  | { type: 'prompt'; key: string; text: string }
-  | { type: 'tool'; key: string; name: string; argument: string }
-  | { type: 'agent'; key: string; text: string }
-  | { type: 'result'; key: string; lines: ResultLine[]; failed: boolean }
-  | { type: 'diff'; key: string; lines: string[] }
-  | { type: 'note'; key: string; text: string; tone: NoteTone }
+  | { type: 'prompt'; key: string; text: string; time?: number; fromAgent?: string }
+  | { type: 'tool'; key: string; name: string; argument: string; time?: number }
+  | { type: 'agent'; key: string; text: string; time?: number }
+  | { type: 'result'; key: string; lines: ResultLine[]; failed: boolean; time?: number }
+  | { type: 'diff'; key: string; lines: string[]; time?: number }
+  | { type: 'note'; key: string; text: string; tone: NoteTone; time?: number }
 
 const WRITE_TOOLS = ['Write', 'Edit']
 const WRITE_TOOL = 'Write'
@@ -45,8 +46,8 @@ function resultLines(text: string, mode: 'diff' | 'plain'): ResultLine[] {
   return text.split('\n').map((line) => ({ text: line, tone: mode === 'diff' ? diffTone(line) : 'plain' }))
 }
 
-function summary(key: string, text: string): TerminalRow {
-  return { type: 'result', key, lines: [{ text, tone: 'plain' }], failed: false }
+function summary(key: string, text: string, time?: number): TerminalRow {
+  return { type: 'result', key, lines: [{ text, tone: 'plain' }], failed: false, time }
 }
 
 // O buffer não guarda o old_string do Edit: só as linhas adicionadas são conhecidas.
@@ -65,7 +66,13 @@ export function buildRows(entries: readonly ConsoleEntry[], prompts: readonly Te
   function flushPrompts(until: number): void {
     while (pending.length > 0 && pending[0].time <= until) {
       const prompt = pending.shift() as TerminalPrompt
-      rows.push({ type: 'prompt', key: `p${prompt.time}-${rows.length}`, text: prompt.text })
+      rows.push({
+        type: 'prompt',
+        key: `p${prompt.time}-${rows.length}`,
+        text: prompt.text,
+        time: prompt.time,
+        fromAgent: prompt.fromAgent,
+      })
     }
   }
 
@@ -76,35 +83,41 @@ export function buildRows(entries: readonly ConsoleEntry[], prompts: readonly Te
       case 'start':
         break
       case 'text':
-        rows.push({ type: 'agent', key, text: entry.text })
+        rows.push({ type: 'agent', key, text: entry.text, time: entry.time })
         break
       case 'tool': {
         const [name, ...rest] = entry.text.split(' ')
         lastTool = name
         lastArgument = rest.join(' ')
         bodyPending = WRITE_TOOLS.includes(name)
-        rows.push({ type: 'tool', key, name, argument: lastArgument })
+        rows.push({ type: 'tool', key, name, argument: lastArgument, time: entry.time })
         break
       }
       case 'output': {
         if (bodyPending) {
           bodyPending = false
           const added = entry.text.split('\n')
-          rows.push(summary(`${key}-summary`, writeSummary(lastTool, lastArgument, added.length)))
-          rows.push({ type: 'diff', key, lines: added.map((line) => `${ADDED_PREFIX} ${line}`) })
+          rows.push(summary(`${key}-summary`, writeSummary(lastTool, lastArgument, added.length), entry.time))
+          rows.push({ type: 'diff', key, lines: added.map((line) => `${ADDED_PREFIX} ${line}`), time: entry.time })
         } else if (lastTool === READ_TOOL) {
-          rows.push(summary(key, `Read ${entry.text.split('\n').length} lines`))
+          rows.push(summary(key, `Read ${entry.text.split('\n').length} lines`, entry.time))
         } else {
           const mode = lastTool === DIFF_TOOL ? 'diff' : 'plain'
-          rows.push({ type: 'result', key, lines: resultLines(entry.text, mode), failed: false })
+          rows.push({ type: 'result', key, lines: resultLines(entry.text, mode), failed: false, time: entry.time })
         }
         break
       }
       case 'error':
-        rows.push({ type: 'result', key, lines: resultLines(entry.text, 'plain'), failed: true })
+        rows.push({ type: 'result', key, lines: resultLines(entry.text, 'plain'), failed: true, time: entry.time })
         break
       default:
-        rows.push({ type: 'note', key, text: `${NOTE_TEXT[entry.kind].mark} ${entry.text}`, tone: NOTE_TEXT[entry.kind].tone })
+        rows.push({
+          type: 'note',
+          key,
+          text: `${NOTE_TEXT[entry.kind].mark} ${entry.text}`,
+          tone: NOTE_TEXT[entry.kind].tone,
+          time: entry.time,
+        })
     }
   }
   flushPrompts(Number.POSITIVE_INFINITY)
