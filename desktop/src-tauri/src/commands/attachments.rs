@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -98,16 +99,15 @@ pub async fn save_attachment_bytes(
     request: Request<'_>,
 ) -> Result<Attachment, String> {
     let locale = locale_from_app(&app);
-    let InvokeBody::Raw(bytes) = request.body() else {
-        return Err(tr(locale, "corpo binário esperado", "binary body expected").to_string());
-    };
+    let bytes = body_bytes(request.body())
+        .ok_or_else(|| tr(locale, "corpo binário esperado", "binary body expected").to_string())?;
     let project_id = header(&request, PROJECT_HEADER, locale)?
         .parse::<i64>()
         .map_err(|_| header_error(PROJECT_HEADER, locale))?;
     let name = percent_decode(header(&request, NAME_HEADER, locale)?)
         .ok_or_else(|| header_error(NAME_HEADER, locale))?;
     let db = state.require().map_err(|error| error.to_string())?;
-    attachments::save_bytes(db, &data_dir(&app)?, project_id, &name, bytes)
+    attachments::save_bytes(db, &data_dir(&app)?, project_id, &name, &bytes)
         .map_err(|error| error.localized(locale))
 }
 
@@ -152,6 +152,16 @@ fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
 fn discard_all(db: &Db, data_dir: &Path, project_id: i64, saved: &[Attachment]) {
     for attachment in saved {
         let _ = attachments::discard(db, data_dir, project_id, &attachment.id);
+    }
+}
+
+// Quando o fetch ao protocolo `ipc` falha, o Tauri cai para postMessage e serializa o ArrayBuffer como array JSON de bytes.
+fn body_bytes(body: &InvokeBody) -> Option<Cow<'_, [u8]>> {
+    match body {
+        InvokeBody::Raw(bytes) => Some(Cow::Borrowed(bytes)),
+        InvokeBody::Json(value) => serde_json::from_value::<Vec<u8>>(value.clone())
+            .ok()
+            .map(Cow::Owned),
     }
 }
 
