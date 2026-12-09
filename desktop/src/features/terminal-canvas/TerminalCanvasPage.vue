@@ -684,7 +684,7 @@ onUnmounted(() => {
 
     <div
       v-if="taskEntries.length === 0"
-      class="flex h-full select-none items-center justify-center p-8"
+      class="relative z-1 flex h-full select-none items-center justify-center p-8"
     >
       <UiEmpty
         :title="searchQuery.trim() ? t('liveCanvas.search.emptyTitle') : t('liveCanvas.emptyTitle')"

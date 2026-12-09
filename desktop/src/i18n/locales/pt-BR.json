@@ -38,7 +38,7 @@
     "mapa": "Fluxo de orquestração",
     "backlog": "Tasks",
     "conversas": "Conversas",
-    "liveCanvas": "Canvas ao vivo",
+    "liveCanvas": "Canvas",
     "canvas": "Artefatos",
     "diff": "Diff e revisão",
     "memoria": "Memória e grafo",
@@ -1508,6 +1508,7 @@
       "newButton": "Nova seção",
       "placeholder": "Nome da seção (ex.: Engenharia, Revisão...)",
       "createAction": "Criar",
+      "defaultName": "Time padrão",
       "uncategorized": "Sem seção",
       "emptyDropHint": "Arraste um agente para cá ou escolha na ficha.",
       "fieldLabel": "Seção",
@@ -1979,6 +1980,9 @@
       "agentsLabel": "Agentes:",
       "connectionsCount": "Conexões ({count})",
       "isolatedNode": "Nó isolado — sem arestas registradas ainda.",
+      "staleEvidenceTitle": "A evidência deste fato mudou desde o registro; confirme no código antes de confiar.",
+      "evidenceChanged": "alterado",
+      "evidenceMissing": "ausente",
       "optimizationsTitle": "Otimizações sugeridas",
       "noOptimizations": "Nenhuma otimização pendente para o estado atual do grafo.",
       "hideOpt": "Ocultar",
@@ -4165,7 +4169,7 @@
     }
   },
   "liveCanvas": {
-    "title": "Canvas ao vivo",
+    "title": "Canvas",
     "subtitle": "{total} task no canvas · clique em Expandir para abrir os terminais | {total} tasks no canvas · clique em Expandir para abrir os terminais",
     "subtitleExpanded": "{total} tasks no canvas · {expanded} expandida(s)",
     "toolbarAria": "Controles do canvas",
@@ -4175,10 +4179,10 @@
       "organize": "Organizar"
     },
     "emptyTitle": "Nenhuma task ativa neste projeto",
-    "emptyText": "Mova uma task para Pronta, Em andamento ou Em revisão para acompanhá-la no Canvas ao vivo.",
+    "emptyText": "Mova uma task para Pronta, Em andamento ou Em revisão para acompanhá-la no Canvas.",
     "search": {
       "placeholder": "Buscar task por título, ID ou agente...",
-      "aria": "Buscar task no canvas ao vivo",
+      "aria": "Buscar task no Canvas",
       "clear": "Limpar busca",
       "emptyTitle": "Nenhuma task encontrada",
       "emptyText": "Nenhuma task ativa corresponde a «{query}»."

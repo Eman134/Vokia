@@ -38,7 +38,7 @@
     "mapa": "Orchestration flow",
     "backlog": "Tasks",
     "conversas": "Conversations",
-    "liveCanvas": "Live canvas",
+    "liveCanvas": "Canvas",
     "canvas": "Artifacts",
     "diff": "Diff & review",
     "memoria": "Memory & graph",
@@ -1508,6 +1508,7 @@
       "newButton": "New section",
       "placeholder": "Section name (e.g., Engineering, Review...)",
       "createAction": "Create",
+      "defaultName": "Default team",
       "uncategorized": "Uncategorized",
       "emptyDropHint": "Drag an agent here or choose from the panel.",
       "fieldLabel": "Section",
@@ -1979,6 +1980,9 @@
       "agentsLabel": "Agents:",
       "connectionsCount": "Connections ({count})",
       "isolatedNode": "Isolated node — no edges recorded yet.",
+      "staleEvidenceTitle": "This fact's evidence changed since it was recorded; verify in the code before relying on it.",
+      "evidenceChanged": "changed",
+      "evidenceMissing": "missing",
       "optimizationsTitle": "Suggested optimizations",
       "noOptimizations": "No pending optimizations for the current graph state.",
       "hideOpt": "Hide",
@@ -4165,7 +4169,7 @@
     }
   },
   "liveCanvas": {
-    "title": "Live canvas",
+    "title": "Canvas",
     "subtitle": "{total} task on canvas · click Expand to open terminals | {total} tasks on canvas · click Expand to open terminals",
     "subtitleExpanded": "{total} tasks on canvas · {expanded} expanded",
     "toolbarAria": "Canvas controls",
@@ -4175,10 +4179,10 @@
       "organize": "Organize"
     },
     "emptyTitle": "No active tasks in this project",
-    "emptyText": "Move a task to Ready, In progress, or In review to follow it on the Live canvas.",
+    "emptyText": "Move a task to Ready, In progress, or In review to follow it on the Canvas.",
     "search": {
       "placeholder": "Search task by title, ID, or agent...",
-      "aria": "Search task on live canvas",
+      "aria": "Search task on Canvas",
       "clear": "Clear search",
       "emptyTitle": "No tasks found",
       "emptyText": "No active tasks match «{query}»."
