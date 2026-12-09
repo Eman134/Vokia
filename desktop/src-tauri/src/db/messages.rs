@@ -342,6 +342,79 @@ impl Db {
             next_before_id,
         })
     }
+
+    pub fn load_thread_summaries(&self, project_id: i64) -> Result<Vec<ThreadSummary>, DbError> {
+        let conn = self.read_conn()?;
+        let mut summary_stmt = conn.prepare(
+            "SELECT item_id, \
+                    MAX(created_at) AS last_activity, \
+                    COUNT(*) AS message_count, \
+                    SUM(CASE WHEN task_result IS NULL AND from_agent <> ?2 AND to_agent <> ?2 THEN 1 ELSE 0 END) AS exchange_count \
+             FROM messages \
+             WHERE project_id = ?1 AND item_id IS NOT NULL AND item_id <> '' \
+             GROUP BY item_id \
+             ORDER BY last_activity DESC",
+        )?;
+        let mut summaries: Vec<ThreadSummary> = summary_stmt
+            .query_map(params![project_id, Speaker::User.as_str()], |row| {
+                Ok(ThreadSummary {
+                    item_id: row.get(0)?,
+                    last_activity: row.get::<_, i64>(1)?.max(0) as u64,
+                    message_count: row.get::<_, i64>(2)?.max(0) as usize,
+                    exchange_count: row.get::<_, i64>(3)?.max(0) as usize,
+                    participants: Vec::new(),
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+
+        if summaries.is_empty() {
+            return Ok(summaries);
+        }
+
+        let mut participants_by_item: std::collections::HashMap<String, Vec<String>> =
+            std::collections::HashMap::with_capacity(summaries.len());
+        let mut part_stmt = conn.prepare(
+            "SELECT DISTINCT item_id, from_agent, to_agent \
+             FROM messages \
+             WHERE project_id = ?1 AND item_id IS NOT NULL AND item_id <> ''",
+        )?;
+        let part_rows = part_stmt.query_map([project_id], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })?;
+        let user = Speaker::User.as_str();
+        for row in part_rows {
+            let (item_id, from_agent, to_agent) = row?;
+            let list = participants_by_item.entry(item_id).or_default();
+            if from_agent != user && !from_agent.is_empty() && !list.contains(&from_agent) {
+                list.push(from_agent);
+            }
+            if to_agent != user && !to_agent.is_empty() && !list.contains(&to_agent) {
+                list.push(to_agent);
+            }
+        }
+
+        for summary in &mut summaries {
+            if let Some(participants) = participants_by_item.remove(&summary.item_id) {
+                summary.participants = participants;
+            }
+        }
+
+        Ok(summaries)
+    }
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ThreadSummary {
+    pub item_id: String,
+    pub last_activity: u64,
+    pub message_count: usize,
+    pub exchange_count: usize,
+    pub participants: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

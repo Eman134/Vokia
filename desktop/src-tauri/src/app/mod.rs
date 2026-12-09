@@ -49,6 +49,7 @@ pub(crate) fn run() {
             commands::projects::clear_conversation,
             commands::projects::load_history,
             commands::projects::load_history_page,
+            commands::projects::load_thread_summaries,
             commands::projects::set_permission_level,
             commands::projects::list_permission_rules,
             commands::projects::delete_permission_rule,

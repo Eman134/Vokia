@@ -152,6 +152,7 @@ const fn default_policy_for(name: &str) -> CommandPolicy {
         "inspect_github_repo",
         "load_history",
         "load_history_page",
+        "load_thread_summaries",
         "list_permission_rules",
         "list_channels",
         "list_backlog",
@@ -221,6 +222,7 @@ fn is_project_scoped(name: &str) -> bool {
             | "clear_conversation"
             | "load_history"
             | "load_history_page"
+            | "load_thread_summaries"
             | "list_permission_rules"
             | "get_execution_mode"
             | "set_step_model"
@@ -345,6 +347,7 @@ const COMMANDS: &[CommandMeta] = &[
     confirm_by_user("projects", "clear_conversation", "Apaga a conversa de um projeto.", "Para apagar a conversa de um projeto; ação destrutiva, exige confirmação do usuário.", empty_object_schema),
     exposed("projects", "load_history", "Carrega o histórico de eventos de um projeto (mensagens incluem channelId e itemId quando vinculados).", "Para ler o histórico de eventos de um projeto ao reconstruir o contexto.", empty_object_schema),
     exposed("projects", "load_history_page", "Carrega uma página do histórico de um projeto filtrada por escopo (all|general|channel|thread|agent) com cursor beforeId e limit.", "Para paginar mensagens antigas de um canal, thread ou DM sem perder mensagens além do limite global.", empty_object_schema),
+    exposed("projects", "load_thread_summaries", "Devolve o resumo de atividade das threads de um projeto (itemId, lastActivity, messageCount, exchangeCount, participants). Parâmetro: projectId.", "Para listar e ordenar threads recentes sem carregar o texto completo do histórico.", schema_project_id),
     user_only("projects", "set_permission_level", "Define o nível de permissão de um projeto.", "Para mudar o nível de permissão dos agentes em um projeto; recusa se houver fluxo em andamento.", empty_object_schema),
     exposed("projects", "list_permission_rules", "Lista as regras de permissão de um projeto.", "Para ver as regras de permissão já gravadas em um projeto.", empty_object_schema),
     user_only("projects", "delete_permission_rule", "Remove uma regra de permissão de um projeto.", "Para remover uma regra de permissão gravada; precisa da ferramenta e do comando exatos.", empty_object_schema),
@@ -742,6 +745,10 @@ async fn run(
         }
         "load_history" => json_result(projects::load_history_exec(app, parse_args(arguments)?)),
         "load_history_page" => json_result(projects::load_history_page_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "load_thread_summaries" => json_result(projects::load_thread_summaries_exec(
             app,
             parse_args(arguments)?,
         )),

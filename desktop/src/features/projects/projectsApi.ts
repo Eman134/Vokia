@@ -5,6 +5,7 @@ const DB_PROBLEM_COMMAND = 'db_problem'
 const LIST_PROJECTS_COMMAND = 'list_projects'
 const LOAD_HISTORY_COMMAND = 'load_history'
 const LOAD_HISTORY_PAGE_COMMAND = 'load_history_page'
+const LOAD_THREAD_SUMMARIES_COMMAND = 'load_thread_summaries'
 const SELECT_PROJECT_COMMAND = 'select_project'
 const PICK_FOLDER_COMMAND = 'pick_folder'
 const INSPECT_FOLDER_COMMAND = 'inspect_folder'
@@ -71,8 +72,20 @@ export interface HistoryPageResponse {
   nextBeforeId: number | null
 }
 
+export interface ThreadSummary {
+  itemId: string
+  lastActivity: number
+  messageCount: number
+  exchangeCount: number
+  participants: string[]
+}
+
 export function loadHistory(projectId: number): Promise<VokiaMessage[]> {
   return invoke<VokiaMessage[]>(LOAD_HISTORY_COMMAND, { projectId })
+}
+
+export function loadThreadSummaries(projectId: number): Promise<ThreadSummary[]> {
+  return invoke<ThreadSummary[]>(LOAD_THREAD_SUMMARIES_COMMAND, { projectId })
 }
 
 export function loadHistoryPage(

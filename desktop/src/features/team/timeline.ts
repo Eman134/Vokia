@@ -296,12 +296,46 @@ export function executionExtras(windows: readonly ExecutionWindow[], artifacts: 
   return [...runs, ...produced].sort((a, b) => a.time - b.time)
 }
 
+function stableEntryKey(entry: FeedEntry, occurrence: Map<string, number>): string {
+  let base: string
+  switch (entry.type) {
+    case 'message':
+      base =
+        typeof entry.id === 'number'
+          ? `msg-id-${entry.id}`
+          : `msg-${entry.time}-${entry.from}-${entry.to}`
+      break
+    case 'task-result':
+      base = `tr-${entry.time}-${entry.itemId ?? ''}`
+      break
+    case 'permission-result':
+      base = `perm-${entry.time}-${entry.agent}`
+      break
+    case 'turn-continuation':
+      base = `cont-${entry.time}-${entry.agent}`
+      break
+    case 'usage-limit-failed':
+      base = `limit-${entry.time}-${entry.agent}`
+      break
+    case 'notice':
+      base = `notice-${entry.time}`
+      break
+    case 'error':
+      base = `error-${entry.message.slice(0, 48)}`
+      break
+  }
+  const count = (occurrence.get(base) ?? 0) + 1
+  occurrence.set(base, count)
+  return count === 1 ? base : `${base}#${count}`
+}
+
 export function buildTimeline(
   feed: readonly FeedEntry[],
   includeErrors = false,
   extras: readonly TimelineExtra[] = [],
 ): TimelineItem[] {
   const items: TimelineItem[] = []
+  const occurrence = new Map<string, number>()
   let nextExtra = 0
   const flushExtrasUntil = (time: number) => {
     while (nextExtra < extras.length && extras[nextExtra]!.time <= time) {
@@ -309,25 +343,24 @@ export function buildTimeline(
       nextExtra += 1
     }
   }
-  feed.forEach((entry, index) => {
+  feed.forEach((entry) => {
     // Erros vão para o canal #logs e popup da Actionbar, não para a conversa comum.
     if (entry.type === 'error' && !includeErrors) return
     const time = entryTime(entry)
     if (time !== undefined) flushExtrasUntil(time)
     const last = items.at(-1)
-    const key = `entry-${index}`
     if (entry.type === 'permission-result' && isAutomaticPermission(entry)) {
       if (last?.type === 'permissions' && last.agent === entry.agent) {
         last.results.push(entry)
       } else {
-        items.push({ type: 'permissions', key, agent: entry.agent, results: [entry] })
+        items.push({ type: 'permissions', key: stableEntryKey(entry, occurrence), agent: entry.agent, results: [entry] })
       }
     } else if (entry.type !== 'message' || !isBetweenAgents(entry)) {
-      items.push({ type: 'entry', key, entry })
+      items.push({ type: 'entry', key: stableEntryKey(entry, occurrence), entry })
     } else if (last?.type === 'group') {
       last.messages.push(entry)
     } else {
-      items.push({ type: 'group', key, messages: [entry] })
+      items.push({ type: 'group', key: stableEntryKey(entry, occurrence), messages: [entry] })
     }
   })
   flushExtrasUntil(Number.POSITIVE_INFINITY)

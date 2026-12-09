@@ -4,13 +4,11 @@ import { useNavigation } from '../../shell/useNavigation'
 import { openArtifactFile } from '../artifacts/artifactApi'
 import { useArtifacts } from '../artifacts/useArtifacts'
 import { useProjects } from '../projects/useProjects'
-import { agentIconSvg } from './agentArt'
-import { renderMarkdown, type MentionAgent, type MentionArtifact, type MentionTask } from './markdown'
+import { renderMarkdown } from './markdown'
+import { useMarkdownMentions } from './useMarkdownMentions'
 import { useRequests } from './useRequests'
-import { useRoster } from './useRoster'
 import { useBacklog } from '../backlog/useBacklog'
 
-const MENTION_ICON_SIZE = 14
 const MENTION_SELECTOR = '[data-mention]'
 const TASK_MENTION_SELECTOR = '[data-task-mention]'
 const ARTIFACT_MENTION_SELECTOR = '[data-artifact-id]'
@@ -22,7 +20,7 @@ const emit = defineEmits<{ toggle: [index: number, done: boolean] }>()
 const navigation = useNavigation()
 const projects = useProjects()
 const artifacts = useArtifacts()
-const roster = useRoster()
+const mentions = useMarkdownMentions()
 const requests = useRequests()
 const backlog = useBacklog()
 
@@ -72,24 +70,12 @@ function toggleTask(event: Event): void {
   if (Number.isInteger(index)) emit('toggle', index, input.checked)
 }
 
-const agents = computed<MentionAgent[]>(() =>
-  roster.agents.map((agent) => ({ id: agent.id, name: agent.name, icon: agentIconSvg(agent.id, MENTION_ICON_SIZE) })),
-)
-
-const taskMentions = computed<MentionTask[]>(() =>
-  backlog.items.map((item) => ({ id: item.id, publicId: item.publicId, title: item.title })),
-)
-
-const artifactMentions = computed<MentionArtifact[]>(() =>
-  artifacts.documents.map((doc) => ({ id: doc.id, title: doc.title, kind: doc.kind })),
-)
-
 // renderMarkdown escapa todo o texto antes de montar o HTML, então v-html recebe só marcação nossa.
 const html = computed(() =>
-  renderMarkdown(props.text, agents.value, {
+  renderMarkdown(props.text, mentions.agents, {
     taskList: props.tasks,
-    taskMentions: taskMentions.value,
-    artifactMentions: artifactMentions.value,
+    taskMentions: mentions.taskMentions,
+    artifactMentions: mentions.artifactMentions,
   }),
 )
 </script>

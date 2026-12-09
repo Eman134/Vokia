@@ -6,7 +6,8 @@ import type { TurnActivity } from './events'
 import { useQueueItems } from './useQueueItems'
 import QueuedEntry from './QueuedEntry.vue'
 import { agentName } from './agents'
-import { ALL_SCREEN, ALL_SCREEN_LABEL, type FeedEntry } from './timeline'
+import { ALL_SCREEN, ALL_SCREEN_LABEL, type FeedEntry, type TimelineItem } from './timeline'
+import { useVirtualTimeline } from './useVirtualTimeline'
 import { useFeed } from './useFeed'
 import type { AgentProfile } from './teamApi'
 import {
@@ -258,19 +259,39 @@ const hasVisibleElements = computed(
 const pendingLabel = computed(() => formatPendingStatusLabel(pendingGroups.value))
 const screenPermissions = computed(() => feed.permissions.filter((permission) => isOriginInScreen(permission.channelId, feed.screen)))
 const scroller = ref<HTMLElement | null>(null)
-const { followingEnd, onScroll, followEnd, jumpToEnd } = useFollowEnd(scroller)
+const timelineList = ref<HTMLElement | null>(null)
+const { followingEnd, onScroll: onFollowScroll, followEnd, jumpToEnd } = useFollowEnd(scroller)
 const JUMP_TO_END_ICON = 'M8 3.5v9M4 8.5L8 12.5 12 8.5'
 const JUMP_TO_END_BUTTON_CLASSES = `absolute bottom-4 right-5 z-20 inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-ink shadow-paper transition-colors hover:border-graphite hover:bg-surface-2 ${INK_FOCUS_CLASSES}`
 const LOAD_OLDER_BUTTON_CLASSES = `cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-small font-medium text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
 
+function maybeAutoLoadOlder(): void {
+  if (followingEnd.value || feed.screen.kind === 'logs') return
+  if (!feed.currentHistoryHasMore || feed.currentHistoryLoading) return
+  void handleLoadOlder()
+}
+
+const timelineItems = computed(() => feed.timeline)
+const virtualTimeline = useVirtualTimeline(timelineItems, scroller, timelineList, followingEnd, {
+  onNearTop: maybeAutoLoadOlder,
+})
+
+function handleScroll(): void {
+  onFollowScroll()
+  virtualTimeline.onScroll()
+}
+
 async function handleLoadOlder(): Promise<void> {
+  if (feed.currentHistoryLoading || !feed.currentHistoryHasMore) return
   const el = scroller.value
   const prevHeight = el?.scrollHeight ?? 0
+  const wasFollowingEnd = followingEnd.value
   await feed.loadOlderHistory()
   await nextTick()
-  if (el) {
+  if (el && !wasFollowingEnd) {
     el.scrollTop += el.scrollHeight - prevHeight
   }
+  virtualTimeline.syncScrollPosition()
 }
 const clearFailure = ref<string | null>(null)
 const confirmingClear = ref(false)
@@ -283,30 +304,41 @@ function messageKeyOf(entry: FeedEntry): string | undefined {
   return `${entry.time}:${entry.from}`
 }
 
+function timelineItemContainsKey(item: TimelineItem, key: string): boolean {
+  if (item.type === 'entry') return messageKeyOf(item.entry) === key
+  if (item.type === 'group') return item.messages.some((message) => messageKeyOf(message) === key)
+  return false
+}
+
 function focusMessageTarget(target: PendingMessageTarget): boolean {
   const key = `${target.time}:${target.from}`
-  const exists = feed.feed.some((entry) => entry.type === 'message' && messageKeyOf(entry) === key)
-  if (!exists) return false
-
   if (target.itemId) {
-    feed.showScreen({ kind: 'thread', itemId: target.itemId })
+    if (feed.screen.kind !== 'thread' || feed.screen.itemId !== target.itemId) {
+      feed.showScreen({ kind: 'thread', itemId: target.itemId })
+    }
   } else if (target.channelId != null) {
-    feed.showScreen({ kind: 'channel', channel: target.channelId })
-  } else {
+    if (feed.screen.kind !== 'channel' || feed.screen.channel !== target.channelId) {
+      feed.showScreen({ kind: 'channel', channel: target.channelId })
+    }
+  } else if (feed.screen.kind !== 'channel' || feed.screen.channel !== GENERAL_CHANNEL_NAME) {
     feed.showScreen({ kind: 'channel', channel: GENERAL_CHANNEL_NAME })
   }
 
-  void nextTick(() => {
-    let element = scroller.value?.querySelector<HTMLElement>(`[data-message-key="${CSS.escape(key)}"]`)
-    if (!element) {
+  const exists = feed.feed.some((entry) => entry.type === 'message' && messageKeyOf(entry) === key)
+  if (!exists) return false
+
+  void nextTick(async () => {
+    let idx = feed.timeline.findIndex((item) => timelineItemContainsKey(item, key))
+    if (idx === -1) {
       feed.showScreen(ALL_SCREEN)
-      void nextTick(() => {
-        const fallbackEl = scroller.value?.querySelector<HTMLElement>(`[data-message-key="${CSS.escape(key)}"]`)
-        fallbackEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      })
-    } else {
-      element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      await nextTick()
+      idx = feed.timeline.findIndex((item) => timelineItemContainsKey(item, key))
     }
+    if (idx !== -1) {
+      await virtualTimeline.scrollToIndex(idx, 'center')
+    }
+    const element = scroller.value?.querySelector<HTMLElement>(`[data-message-key="${CSS.escape(key)}"]`)
+    element?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   })
 
   highlightedMessageKey.value = key
@@ -388,6 +420,8 @@ watch(
   () => feed.screen,
   () => {
     confirmingClear.value = false
+    followingEnd.value = true
+    void followEnd()
   },
 )
 </script>
@@ -554,7 +588,7 @@ watch(
       v-model="logsFilter"
     />
     <div class="relative flex min-h-0 flex-1 flex-col">
-      <section ref="scroller" :class="BODY_CLASSES" @scroll="onScroll">
+      <section ref="scroller" :class="BODY_CLASSES" @scroll="handleScroll">
       <TaskRunMini v-if="liveRunCard" :card="liveRunCard" :target="liveRunCardEl" :root="scroller ?? null" />
       <UiNotice v-if="clearFailure" class="mb-6" :text="clearFailure" @close="clearFailure = null" />
       <TriageChannelPanel v-if="feed.screen.kind === 'triage'" />
@@ -588,8 +622,20 @@ watch(
           {{ feed.currentHistoryLoading ? t('team.loadingOlderMessages') : t('team.loadOlderMessages') }}
         </button>
       </div>
-      <ol v-if="feed.screen.kind !== 'logs'" class="flex w-full min-w-0 flex-col gap-2">
-        <li v-for="item in feed.timeline" :key="item.key">
+      <ol
+        v-if="feed.screen.kind !== 'logs'"
+        ref="timelineList"
+        class="flex w-full min-w-0 flex-col gap-2"
+        :style="{
+          paddingTop: `${virtualTimeline.virtualWindow.value.paddingTop}px`,
+          paddingBottom: `${virtualTimeline.virtualWindow.value.paddingBottom}px`,
+        }"
+      >
+        <li
+          v-for="item in virtualTimeline.visibleItems.value"
+          :key="item.key"
+          :ref="(element) => virtualTimeline.observeItem(item.key, element)"
+        >
           <template v-if="item.type === 'task-run'">
             <div
               v-if="runCardById.get(item.executionId) && projectsStore.selected"
@@ -629,12 +675,15 @@ watch(
             <MessageEntry :entry="item.entry" />
           </div>
         </li>
-        <li v-if="screenPermissions[0]" :key="screenPermissions[0].id">
-          <PermissionRow :permission="screenPermissions[0]" :pending-count="screenPermissions.length" />
-        </li>
+      </ol>
+      <div
+        v-if="feed.screen.kind !== 'logs' && (screenPermissions[0] || consentCards.length > 0 || threadDecisionCards.length > 0)"
+        class="mt-2 flex w-full min-w-0 flex-col gap-2"
+      >
+        <PermissionRow v-if="screenPermissions[0]" :key="screenPermissions[0].id" :permission="screenPermissions[0]" :pending-count="screenPermissions.length" />
         <DecisionCard v-for="card in consentCards" :key="card.key" :card="card" />
         <DecisionCard v-for="card in threadDecisionCards" :key="card.key" :card="card" />
-      </ol>
+      </div>
       <div
         role="status"
         :aria-label="pendingLabel"

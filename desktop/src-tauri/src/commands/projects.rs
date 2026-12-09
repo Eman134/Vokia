@@ -2,7 +2,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
 use super::attachments;
-use crate::db::{DbError, DbState, HistoryPage, HistoryScope, PermissionRule, Project};
+use crate::db::{DbError, DbState, HistoryPage, HistoryScope, PermissionRule, Project, ThreadSummary};
 use crate::events::VokiaEvent;
 use crate::orchestrator;
 use crate::permissions::PermissionLevel;
@@ -422,6 +422,28 @@ pub async fn load_history(app: AppHandle, project_id: i64) -> Result<Vec<VokiaEv
     tauri::async_runtime::spawn_blocking(move || load_history_exec(&app, ProjectIdArgs { project_id }))
         .await
         .map_err(|error| format!("Falha interna ao carregar histórico: {error}"))?
+}
+
+pub(crate) fn load_thread_summaries_exec(
+    app: &AppHandle,
+    args: ProjectIdArgs,
+) -> Result<Vec<ThreadSummary>, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    db.load_thread_summaries(args.project_id)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn load_thread_summaries(
+    app: AppHandle,
+    project_id: i64,
+) -> Result<Vec<ThreadSummary>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        load_thread_summaries_exec(&app, ProjectIdArgs { project_id })
+    })
+    .await
+    .map_err(|error| format!("Falha interna ao resumir threads: {error}"))?
 }
 
 #[allow(clippy::too_many_arguments)]

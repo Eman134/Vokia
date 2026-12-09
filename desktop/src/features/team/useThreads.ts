@@ -50,18 +50,31 @@ export const useThreads = defineStore('threads', () => {
       return bucket
     }
 
+    for (const summary of feed.threadSummaries) {
+      const bucket = ensureBucket(summary.itemId)
+      if (summary.lastActivity > bucket.lastActivity) bucket.lastActivity = summary.lastActivity
+      if (summary.messageCount > bucket.messageCount) bucket.messageCount = summary.messageCount
+      if (summary.exchangeCount > bucket.exchangeCount) bucket.exchangeCount = summary.exchangeCount
+      for (const participant of summary.participants) bucket.participants.add(participant)
+    }
+
+    const liveCounts = new Map<string, { messageCount: number; exchangeCount: number }>()
     for (const entry of feed.feed) {
       if ((entry.type !== 'message' && entry.type !== 'task-result') || !entry.itemId) continue
       const bucket = ensureBucket(entry.itemId)
-      bucket.messageCount += 1
+      const live = liveCounts.get(entry.itemId) ?? { messageCount: 0, exchangeCount: 0 }
+      live.messageCount += 1
       if (entry.time > bucket.lastActivity) bucket.lastActivity = entry.time
       if (entry.type === 'message') {
-        if (isBetweenAgents(entry)) bucket.exchangeCount += 1
+        if (isBetweenAgents(entry)) live.exchangeCount += 1
         if (entry.from !== 'user') bucket.participants.add(entry.from)
         if (entry.to !== 'user') bucket.participants.add(entry.to)
       } else {
         for (const agent of entry.agents) bucket.participants.add(agent)
       }
+      liveCounts.set(entry.itemId, live)
+      if (live.messageCount > bucket.messageCount) bucket.messageCount = live.messageCount
+      if (live.exchangeCount > bucket.exchangeCount) bucket.exchangeCount = live.exchangeCount
     }
 
     for (const [agent, itemId] of Object.entries(feed.stateItem)) {

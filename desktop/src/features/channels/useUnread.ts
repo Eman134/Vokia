@@ -4,12 +4,12 @@ import { useBacklog } from '../backlog/useBacklog'
 import { useDecisions } from '../decisions/useDecisions'
 import { useProjects } from '../projects/useProjects'
 import { CONVERSATIONS_PAGE } from '../team/screenRecipient'
-import { screenEntries, type ConversationScreen } from '../team/timeline'
+import type { ConversationScreen } from '../team/timeline'
 import { useFeed } from '../team/useFeed'
 import { useThreads } from '../team/useThreads'
 import { useNavigation } from '../../shell/useNavigation'
-import { GENERAL_CHANNEL_NAME } from './channelRouting'
-import { latestIncomingTime, pendingDecisionKeys, unreadKeyOf, type UnreadKey, type UnreadState } from './unread'
+import { channelOf, GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME, TRIAGE_CHANNEL_NAME } from './channelRouting'
+import { pendingDecisionKeys, threadUnreadKey, unreadKeyOf, type UnreadKey, type UnreadState } from './unread'
 import { useChannels } from './useChannels'
 
 const STORAGE_KEY_PREFIX = 'vokia.unread.'
@@ -77,19 +77,30 @@ export const useUnread = defineStore('unread', () => {
     projectId.value === null ? undefined : records.value[projectId.value],
   )
 
-  const screens = computed<ConversationScreen[]>(() => [
-    { kind: 'channel', channel: GENERAL_CHANNEL_NAME },
-    ...channels.channels.map((channel): ConversationScreen => ({ kind: 'channel', channel: channel.id })),
-    { kind: 'triage' },
-    ...threads.threads.map((thread): ConversationScreen => ({ kind: 'thread', itemId: thread.itemId })),
-  ])
-
   const latestByKey = computed<Map<UnreadKey, number>>(() => {
     const latest = new Map<UnreadKey, number>()
-    for (const screen of screens.value) {
-      const key = unreadKeyOf(screen)
-      const time = latestIncomingTime(screenEntries(feed.feed, screen, channels.channels, undefined, backlog.triagingIds))
-      if (key !== null && time !== null) latest.set(key, time)
+    const recordLatest = (key: UnreadKey, time: number) => {
+      const prev = latest.get(key)
+      if (prev === undefined || time > prev) latest.set(key, time)
+    }
+    const channelList = channels.channels
+    const triagingIds = backlog.triagingIds
+    for (const entry of feed.feed) {
+      const incoming = (entry.type === 'message' && entry.from !== 'user') || entry.type === 'task-result'
+      if (!incoming) continue
+      if (entry.itemId != null) {
+        recordLatest(threadUnreadKey(entry.itemId), entry.time)
+        if (triagingIds.has(entry.itemId)) {
+          recordLatest(TRIAGE_CHANNEL_NAME, entry.time)
+        }
+        continue
+      }
+      const channel = entry.type === 'message' ? channelOf(entry, channelList) : (entry.channelId ?? null)
+      if (channel === GENERAL_CHANNEL_ID) {
+        recordLatest(GENERAL_CHANNEL_NAME, entry.time)
+      } else if (channel !== null) {
+        recordLatest(String(channel), entry.time)
+      }
     }
     return latest
   })

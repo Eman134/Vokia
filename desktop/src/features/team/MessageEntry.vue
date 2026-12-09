@@ -1,3 +1,16 @@
+<script lang="ts">
+const TIME_FORMAT_CACHE = new Map<string, Intl.DateTimeFormat>()
+
+function timeFormatterFor(locale: string): Intl.DateTimeFormat {
+  let formatter = TIME_FORMAT_CACHE.get(locale)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' })
+    TIME_FORMAT_CACHE.set(locale, formatter)
+  }
+  return formatter
+}
+</script>
+
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -196,7 +209,7 @@ const META_AVATAR_SIZE = PORTRAIT_SIZES.stack
 const USAGE_REVEAL_CLASSES =
   'flex items-center gap-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none'
 
-const timeFormat = computed(() => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }))
+const timeFormat = computed(() => timeFormatterFor(locale.value))
 const ERROR_ICON_PATH = 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z M8 5v3.5M8 10.8v.4'
 const ICON_SIZE = 16
 const EXCHANGE_ARROW_WIDTH = 40
@@ -264,26 +277,33 @@ function measureExchangeOverflow(): void {
 }
 
 let exchangeResizeObserver: ResizeObserver | null = null
-onMounted(() => {
-  void nextTick(measureExchangeOverflow)
-  if (typeof ResizeObserver !== 'undefined') {
+function attachExchangeObserver(el: HTMLElement): void {
+  if (typeof ResizeObserver === 'undefined') return
+  if (!exchangeResizeObserver) {
     exchangeResizeObserver = new ResizeObserver(measureExchangeOverflow)
-    if (exchangeBodyRef.value) exchangeResizeObserver.observe(exchangeBodyRef.value)
+  }
+  exchangeResizeObserver.observe(el)
+}
+onMounted(() => {
+  if (exchangeBodyRef.value) {
+    void nextTick(measureExchangeOverflow)
+    attachExchangeObserver(exchangeBodyRef.value)
   }
 })
 onUnmounted(() => {
   exchangeResizeObserver?.disconnect()
+  exchangeResizeObserver = null
 })
 watch(
-  () => (props.entry.type === 'message' ? props.entry.text : ''),
-  () => {
-    void nextTick(measureExchangeOverflow)
+  () => (props.entry.type === 'message' && isBetweenAgents(props.entry) ? props.entry.text : ''),
+  (text) => {
+    if (text) void nextTick(measureExchangeOverflow)
   },
 )
 watch(exchangeBodyRef, (el, prev) => {
   if (prev) exchangeResizeObserver?.unobserve(prev)
   if (el) {
-    exchangeResizeObserver?.observe(el)
+    attachExchangeObserver(el)
     void nextTick(measureExchangeOverflow)
   }
 })

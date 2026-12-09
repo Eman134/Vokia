@@ -34,10 +34,11 @@ import { useAgentControl } from '../panel/useAgentControl'
 import {
   clearConversation,
   fetchDbProblem,
-  loadHistory,
   loadHistoryPage,
+  loadThreadSummaries,
   type ClearConversationScope,
   type LoadHistoryPageOptions,
+  type ThreadSummary,
 } from '../projects/projectsApi'
 import { useProjects } from '../projects/useProjects'
 import { pauseNotice } from '../panel/nowCopy'
@@ -53,6 +54,7 @@ const GENERAL_SCREEN: ConversationScreen = { kind: 'channel', channel: GENERAL_C
 
 export const useFeed = defineStore('feed', () => {
   const feed = ref<FeedEntry[]>([])
+  const threadSummaries = ref<ThreadSummary[]>([])
   const roster = useRoster()
   const statesByKey = ref<Record<string, AgentState>>({})
   const stateSinceByKey = ref<Record<string, number>>({})
@@ -242,14 +244,16 @@ export const useFeed = defineStore('feed', () => {
       await restorePauses()
       const selectedId = projects.selected?.id
       historyPages.value = {}
+      threadSummaries.value = []
+      feed.value = []
       if (selectedId !== undefined) {
-        const history = await loadHistory(selectedId)
+        const [summaries] = await Promise.all([
+          loadThreadSummaries(selectedId).catch(() => [] as ThreadSummary[]),
+          ensureScreenHistoryLoaded(screen.value),
+        ])
         if (projects.selected?.id === selectedId) {
-          feed.value = history
-          void ensureScreenHistoryLoaded(screen.value)
+          threadSummaries.value = summaries
         }
-      } else {
-        feed.value = []
       }
     } catch (error) {
       feed.value.push({
@@ -285,9 +289,16 @@ export const useFeed = defineStore('feed', () => {
     historyPages.value = {}
     if (scope.kind === 'all') {
       feed.value = []
+      threadSummaries.value = []
       useConsole().forgetProject(project.id)
       useTurnPlans().forgetProject(project.id)
       return
+    }
+    if (scope.kind === 'thread' && scope.itemId) {
+      threadSummaries.value = threadSummaries.value.filter((summary) => summary.itemId !== scope.itemId)
+    } else if (scope.kind === 'triage' && scope.itemIds && scope.itemIds.length > 0) {
+      const cleared = new Set(scope.itemIds)
+      threadSummaries.value = threadSummaries.value.filter((summary) => !cleared.has(summary.itemId))
     }
     const threadAgents =
       current.kind === 'thread'
@@ -536,7 +547,8 @@ export const useFeed = defineStore('feed', () => {
     loaded: boolean
   }
 
-  const HISTORY_PAGE_SIZE = 80
+  const INITIAL_HISTORY_PAGE_SIZE = 30
+  const OLDER_HISTORY_PAGE_SIZE = 40
   const historyPages = ref<Record<string, HistoryPageState>>({})
 
   function historyScopeFor(
@@ -639,7 +651,7 @@ export const useFeed = defineStore('feed', () => {
         itemId: scope.itemId,
         agent: scope.agent,
         beforeId,
-        limit: HISTORY_PAGE_SIZE,
+        limit: beforeId === null ? INITIAL_HISTORY_PAGE_SIZE : OLDER_HISTORY_PAGE_SIZE,
       })
       if (projects.selected?.id !== projectId) return
       mergeHistoryEntries(page.events as FeedEntry[])
@@ -671,6 +683,11 @@ export const useFeed = defineStore('feed', () => {
   }
 
   async function ensureScreenHistoryLoaded(target: ConversationScreen): Promise<void> {
+    if (target.kind === 'triage') {
+      const triagingIds = [...useBacklog().triagingIds]
+      await Promise.all(triagingIds.map((itemId) => ensureScreenHistoryLoaded({ kind: 'thread', itemId })))
+      return
+    }
     const scope = historyScopeFor(target)
     if (scope === null) return
     const state = historyPages.value[scope.key]
@@ -703,16 +720,20 @@ export const useFeed = defineStore('feed', () => {
     () => projects.selected?.id,
     (projectId, previous) => {
       historyPages.value = {}
-      showScreen(GENERAL_SCREEN)
+      threadSummaries.value = []
       if (previous !== undefined) {
+        screen.value = GENERAL_SCREEN
         feed.value = []
         if (projectId !== undefined) void restoreHistory()
+      } else {
+        showScreen(GENERAL_SCREEN)
       }
     },
   )
 
   return {
     feed,
+    threadSummaries,
     states,
     stateSince,
     stateItem,

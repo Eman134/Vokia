@@ -430,3 +430,41 @@ fn mensagem_de_instancia_excluida_carrega_com_id_bruto_e_marca_foreign_instance(
     assert_eq!(json["foreignInstance"], serde_json::json!(true));
     assert!(serde_json::to_value(&history[1]).unwrap().get("foreignInstance").is_none());
 }
+
+#[test]
+fn load_thread_summaries_agrupa_atividade_e_participantes_sem_mensagens_de_canal() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let project_id = project(&db, "thread-summaries");
+
+    // Mensagem fora de thread (#geral / DM) não entra nos resumos.
+    db.insert_message(project_id, Speaker::User, agent("ember"), "oi geral", 500, Some(0), None, None, None, None)
+        .unwrap();
+
+    // Thread antiga com 1 mensagem usuário -> agente e 1 troca agente -> agente.
+    db.insert_message(project_id, Speaker::User, agent("ember"), "pedido", 100, None, Some("card-a"), None, None, None)
+        .unwrap();
+    db.insert_message(project_id, agent("ember"), agent("vexa"), "delega", 200, None, Some("card-a"), None, None, None)
+        .unwrap();
+
+    // Thread mais recente com 1 mensagem.
+    db.insert_message(project_id, Speaker::User, agent("axiom"), "recente", 350, None, Some("card-b"), None, None, None)
+        .unwrap();
+
+    let summaries = db.load_thread_summaries(project_id).unwrap();
+    assert_eq!(summaries.len(), 2);
+
+    assert_eq!(summaries[0].item_id, "card-b");
+    assert_eq!(summaries[0].last_activity, 350);
+    assert_eq!(summaries[0].message_count, 1);
+    assert_eq!(summaries[0].exchange_count, 0);
+    assert_eq!(summaries[0].participants, vec!["axiom".to_string()]);
+
+    assert_eq!(summaries[1].item_id, "card-a");
+    assert_eq!(summaries[1].last_activity, 200);
+    assert_eq!(summaries[1].message_count, 2);
+    assert_eq!(summaries[1].exchange_count, 1);
+    assert!(summaries[1].participants.contains(&"ember".to_string()));
+    assert!(summaries[1].participants.contains(&"vexa".to_string()));
+    assert!(!summaries[1].participants.contains(&"user".to_string()));
+}
