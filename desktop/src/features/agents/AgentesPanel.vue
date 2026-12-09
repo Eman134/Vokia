@@ -7,6 +7,7 @@ import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiField from '../../ui/UiField.vue'
 import UiNotice from '../../ui/UiNotice.vue'
+import UiSelect from '../../ui/UiSelect.vue'
 import { HAND_SELECTED_CLASSES, INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiSketchBox from '../../ui/UiSketchBox.vue'
 import UiSwitch from '../../ui/UiSwitch.vue'
@@ -33,6 +34,8 @@ import NewAgentDialog from './NewAgentDialog.vue'
 import TemporaryOverrideBadge from './TemporaryOverrideBadge.vue'
 import { findChatColor } from './agentChatColors'
 import { resolveAgentLlm } from './agentPicker'
+import { groupAgentsBySection, SECTION_NAME_MAX_CHARS } from './agentSections'
+import { useAgentSections } from './useAgentSections'
 import {
   BUILTIN_TEXT,
   DESCRIPTION_PLACEHOLDER,
@@ -63,6 +66,11 @@ const ROW_ACTIVE_CLASSES = HAND_SELECTED_CLASSES
 const ROW_INACTIVE_CLASSES = 'border-transparent hover:bg-surface-2'
 const NAME_CLASSES = 'truncate text-control font-semibold text-ink'
 const FRAME_CLASSES = 'shrink-0 p-0.5'
+const SECTION_HEADER_BUTTON_CLASSES = `inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-1 py-0.5 text-small font-semibold uppercase tracking-wider text-muted transition-colors hover:text-ink ${INK_FOCUS_CLASSES}`
+const SECTION_ACTION_BUTTON_CLASSES = `grid size-6 cursor-pointer place-items-center rounded-sm text-tiny text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 ${INK_FOCUS_CLASSES}`
+const SECTION_DROP_ACTIVE_CLASSES = 'rounded-md bg-accent-soft/20 ring-1 ring-accent'
+const AGENT_DRAG_MIME = 'application/x-vokia-agent-id'
+const UNASSIGNED_SECTION_VALUE = ''
 const PORTRAIT_SIZE = 28
 const FICHA_PORTRAIT_SIZE = 44
 
@@ -85,9 +93,18 @@ const learning = useLearningSuggestions()
 const artifacts = useArtifacts()
 const executionMode = useExecutionMode()
 const usageAnalytics = useUsageAnalytics()
+const agentSections = useAgentSections()
 
 const query = ref('')
 const selectedId = ref<string | null>(null)
+const creatingSection = ref(false)
+const newSectionName = ref('')
+const newSectionInput = ref<HTMLInputElement | null>(null)
+const newSectionButtonWrap = ref<HTMLElement | null>(null)
+const editingSectionId = ref<string | null>(null)
+const editingSectionName = ref('')
+const draggingAgentId = ref<string | null>(null)
+const dragOverSectionKey = ref<string | null>(null)
 const dialog = ref<{ agent?: AgentProfile } | null>(null)
 const modelPickerOpen = ref(false)
 const activeSubpanel = ref<AgentSubpanelId | null>(null)
@@ -113,6 +130,112 @@ const visible = computed(() => {
       normalizeName(agent.title ?? '').includes(key),
   )
 })
+
+const groupedSections = computed(() =>
+  groupAgentsBySection(visible.value, agentSections.state, {
+    searching: query.value.trim() !== '',
+  }),
+)
+
+const sectionSelectOptions = computed(() => [
+  { label: t('agents.sections.uncategorized'), value: UNASSIGNED_SECTION_VALUE },
+  ...agentSections.sections.map((section) => ({ label: section.name, value: section.id })),
+])
+
+const selectedAgentSection = computed<string>({
+  get: () => (selected.value ? (agentSections.sectionOf(selected.value.id) ?? UNASSIGNED_SECTION_VALUE) : UNASSIGNED_SECTION_VALUE),
+  set: (value: string) => {
+    if (!selected.value) return
+    agentSections.assignAgent(selected.value.id, value === UNASSIGNED_SECTION_VALUE ? null : value)
+  },
+})
+
+function openCreateSection(): void {
+  creatingSection.value = true
+  newSectionName.value = ''
+  void nextTick(() => newSectionInput.value?.focus())
+}
+
+function cancelCreateSection(): void {
+  creatingSection.value = false
+  newSectionName.value = ''
+  void nextTick(() => newSectionButtonWrap.value?.querySelector('button')?.focus())
+}
+
+function submitCreateSection(): void {
+  const created = agentSections.createSection(newSectionName.value)
+  if (!created) return
+  creatingSection.value = false
+  newSectionName.value = ''
+}
+
+function focusRenameInput(element: unknown): void {
+  if (element instanceof HTMLInputElement) {
+    element.focus()
+    element.select()
+  }
+}
+
+function startRenameSection(id: string, currentName: string): void {
+  editingSectionId.value = id
+  editingSectionName.value = currentName
+}
+
+function commitRenameSection(id: string): void {
+  if (editingSectionId.value !== id) return
+  agentSections.renameSection(id, editingSectionName.value)
+  editingSectionId.value = null
+  editingSectionName.value = ''
+}
+
+function cancelRenameSection(): void {
+  editingSectionId.value = null
+  editingSectionName.value = ''
+}
+
+function sectionDropKey(id: string | null): string {
+  return id ?? '__uncategorized__'
+}
+
+function onAgentDragStart(agentId: string, event: DragEvent): void {
+  draggingAgentId.value = agentId
+  event.dataTransfer?.setData(AGENT_DRAG_MIME, agentId)
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+  }
+}
+
+function onAgentDragEnd(): void {
+  draggingAgentId.value = null
+  dragOverSectionKey.value = null
+}
+
+function onSectionDragOver(sectionId: string | null, event: DragEvent): void {
+  if (!draggingAgentId.value && !event.dataTransfer?.types.includes(AGENT_DRAG_MIME)) return
+  event.preventDefault()
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = 'move'
+  }
+  dragOverSectionKey.value = sectionDropKey(sectionId)
+}
+
+function onSectionDragLeave(sectionId: string | null, event: DragEvent): void {
+  const currentTarget = event.currentTarget as HTMLElement | null
+  const related = event.relatedTarget as Node | null
+  if (currentTarget && related && currentTarget.contains(related)) return
+  if (dragOverSectionKey.value === sectionDropKey(sectionId)) {
+    dragOverSectionKey.value = null
+  }
+}
+
+function onSectionDrop(sectionId: string | null, event: DragEvent): void {
+  event.preventDefault()
+  const agentId = draggingAgentId.value ?? event.dataTransfer?.getData(AGENT_DRAG_MIME) ?? ''
+  dragOverSectionKey.value = null
+  draggingAgentId.value = null
+  if (!agentId) return
+  agentSections.assignAgent(agentId, sectionId)
+}
 
 const selected = computed(
   () => roster.agents.find((agent) => agent.id === selectedId.value) ?? roster.agents[0] ?? null,
@@ -414,9 +537,37 @@ async function removeSelected(): Promise<void> {
       <div class="flex flex-wrap items-end gap-2">
         <UiField v-model="query" class="min-w-[200px] flex-1" :label="SEARCH_LABEL" />
         <div class="flex flex-wrap items-center gap-2">
+          <span ref="newSectionButtonWrap">
+            <UiButton variant="quiet" size="sm" data-testid="new-agent-section-btn" @press="openCreateSection">
+              + {{ t('agents.sections.newButton') }}
+            </UiButton>
+          </span>
           <UiCreateButton @press="dialog = {}">{{ NEW_AGENT_LABEL }}</UiCreateButton>
         </div>
       </div>
+      <form
+        v-if="creatingSection"
+        class="flex items-center gap-2 rounded-md border border-line bg-surface-2/60 p-2"
+        data-testid="new-agent-section-form"
+        @submit.prevent="submitCreateSection"
+      >
+        <input
+          ref="newSectionInput"
+          v-model="newSectionName"
+          type="text"
+          :maxlength="SECTION_NAME_MAX_CHARS"
+          :placeholder="t('agents.sections.placeholder')"
+          :aria-label="t('agents.sections.newButton')"
+          :class="IDENTITY_INPUT_CLASSES"
+          @keydown.esc.prevent="cancelCreateSection"
+        />
+        <UiButton variant="primary" size="sm" :disabled="!newSectionName.trim()" @press="submitCreateSection">
+          {{ t('agents.sections.createAction') }}
+        </UiButton>
+        <UiButton variant="quiet" size="sm" @press="cancelCreateSection">
+          {{ t('common.cancel') }}
+        </UiButton>
+      </form>
       <div
         class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-surface-2/60 px-3 py-2 text-caption text-muted"
         data-testid="agents-primary-provider"
@@ -428,7 +579,146 @@ async function removeSelected(): Promise<void> {
           {{ t('agents.panel.changeProviders') }}
         </UiButton>
       </div>
-      <p v-if="visible.length === 0" class="text-caption text-muted">{{ NO_AGENTS_TEXT }}</p>
+      <p v-if="visible.length === 0 && !agentSections.hasSections" class="text-caption text-muted">{{ NO_AGENTS_TEXT }}</p>
+      <div
+        v-else-if="agentSections.hasSections"
+        class="flex flex-col gap-3.5"
+        data-testid="agents-sectioned-list"
+      >
+        <p v-if="groupedSections.length === 0" class="text-caption text-muted">{{ NO_AGENTS_TEXT }}</p>
+        <section
+          v-for="(group, groupIndex) in groupedSections"
+          :key="sectionDropKey(group.id)"
+          class="flex flex-col gap-2 p-1 transition-colors"
+          :class="dragOverSectionKey === sectionDropKey(group.id) ? SECTION_DROP_ACTIVE_CLASSES : undefined"
+          :data-testid="group.id ? `agent-section-${group.id}` : 'agent-section-uncategorized'"
+          @dragover="onSectionDragOver(group.id, $event)"
+          @dragleave="onSectionDragLeave(group.id, $event)"
+          @drop="onSectionDrop(group.id, $event)"
+        >
+          <header class="group/sec flex items-center gap-2">
+            <template v-if="group.id !== null && editingSectionId === group.id">
+              <input
+                :ref="focusRenameInput"
+                v-model="editingSectionName"
+                type="text"
+                :maxlength="SECTION_NAME_MAX_CHARS"
+                :aria-label="t('agents.sections.rename')"
+                class="h-7 w-52 max-w-full rounded-sm border border-line bg-surface px-2 text-caption font-medium text-ink"
+                :class="INK_FOCUS_CLASSES"
+                @keydown.enter.prevent="commitRenameSection(group.id)"
+                @keydown.esc.prevent="cancelRenameSection()"
+                @blur="commitRenameSection(group.id)"
+              />
+            </template>
+            <button
+              v-else
+              type="button"
+              :class="SECTION_HEADER_BUTTON_CLASSES"
+              :aria-expanded="!group.collapsed"
+              :title="group.collapsed ? t('agents.sections.expand') : t('agents.sections.collapse')"
+              @click="agentSections.toggleCollapsed(group.id)"
+            >
+              <span class="text-tiny leading-none" aria-hidden="true">{{ group.collapsed ? '▸' : '▾' }}</span>
+              <span>{{ group.name ?? t('agents.sections.uncategorized') }}</span>
+              <span class="text-tiny font-normal text-faint">{{ group.agents.length }}</span>
+            </button>
+            <span class="h-px flex-1 bg-line/70" aria-hidden="true" />
+            <div
+              v-if="group.id !== null && editingSectionId !== group.id"
+              class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/sec:opacity-100 focus-within:opacity-100"
+            >
+              <button
+                v-if="agentSections.sections.length > 1"
+                type="button"
+                :class="SECTION_ACTION_BUTTON_CLASSES"
+                :disabled="groupIndex === 0"
+                :title="t('agents.sections.moveUp')"
+                :aria-label="t('agents.sections.moveUp')"
+                @click="agentSections.moveSection(group.id, -1)"
+              >
+                ↑
+              </button>
+              <button
+                v-if="agentSections.sections.length > 1"
+                type="button"
+                :class="SECTION_ACTION_BUTTON_CLASSES"
+                :disabled="groupIndex >= agentSections.sections.length - 1"
+                :title="t('agents.sections.moveDown')"
+                :aria-label="t('agents.sections.moveDown')"
+                @click="agentSections.moveSection(group.id, 1)"
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                :class="SECTION_ACTION_BUTTON_CLASSES"
+                :title="t('agents.sections.rename')"
+                :aria-label="t('agents.sections.rename')"
+                @click="startRenameSection(group.id, group.name ?? '')"
+              >
+                &#9998;
+              </button>
+              <button
+                type="button"
+                :class="SECTION_ACTION_BUTTON_CLASSES"
+                :title="t('agents.sections.delete')"
+                :aria-label="t('agents.sections.delete')"
+                @click="agentSections.deleteSection(group.id)"
+              >
+                &times;
+              </button>
+            </div>
+          </header>
+          <template v-if="!group.collapsed">
+            <div
+              v-if="group.agents.length > 0"
+              class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3"
+              data-testid="agents-mini-cards"
+            >
+              <button
+                v-for="agent in group.agents"
+                :key="agent.id"
+                type="button"
+                draggable="true"
+                :class="[ROW_BASE_CLASSES, selected?.id === agent.id ? ROW_ACTIVE_CLASSES : ROW_INACTIVE_CLASSES]"
+                :aria-pressed="selected?.id === agent.id"
+                @click="selectedId = agent.id"
+                @dragstart="onAgentDragStart(agent.id, $event)"
+                @dragend="onAgentDragEnd"
+              >
+                <UiSketchBox :class="FRAME_CLASSES" :seed="hashSeed(agent.id)">
+                  <AgentPortrait :who="agent.id" :size="PORTRAIT_SIZE" />
+                </UiSketchBox>
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="flex items-center gap-1">
+                    <b :class="NAME_CLASSES">{{ agent.name }}</b>
+                    <span
+                      v-if="findChatColor(agent.chatColor)"
+                      class="size-2 shrink-0 rounded-full border border-project-line"
+                      :class="findChatColor(agent.chatColor)?.swatchClass"
+                      aria-hidden="true"
+                    />
+                    <TemporaryOverrideBadge
+                      v-if="overrides.byAgent(agent.id)"
+                      :override="overrides.byAgent(agent.id)!"
+                      :restoring="Boolean(overrides.restoring[agent.id])"
+                      @restore="overrides.restore(agent.id)"
+                    />
+                  </span>
+                  <span class="truncate text-small text-muted">{{ agent.title || agent.role }}</span>
+                </span>
+              </button>
+            </div>
+            <p
+              v-else
+              class="rounded-md border border-dashed border-line px-3 py-2.5 text-caption text-faint"
+            >
+              {{ t('agents.sections.emptyDropHint') }}
+            </p>
+          </template>
+        </section>
+      </div>
       <div v-else class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3" data-testid="agents-mini-cards">
         <button
           v-for="agent in visible"
@@ -533,6 +823,15 @@ async function removeSelected(): Promise<void> {
               @input="scheduleIdentitySave()"
             />
           </label>
+          <div v-if="agentSections.hasSections" class="flex flex-col gap-0.5">
+            <span class="text-small font-medium text-muted">{{ t('agents.sections.fieldLabel') }}</span>
+            <UiSelect
+              v-model="selectedAgentSection"
+              :options="sectionSelectOptions"
+              :label="t('agents.sections.fieldLabel')"
+              data-testid="agent-section-select"
+            />
+          </div>
         </div>
 
         <UiNotice v-if="failure !== null" :text="failure" @close="failure = null" />
