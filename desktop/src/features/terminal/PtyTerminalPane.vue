@@ -56,6 +56,10 @@ function scheduleFit(): void {
   resizeTimer = setTimeout(fitAndNotify, RESIZE_DEBOUNCE_MS)
 }
 
+function isPasteShortcut(event: KeyboardEvent): boolean {
+  return event.type === 'keydown' && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'v'
+}
+
 function focusTerminal(): void {
   pty.focusPane(props.session.id)
   term?.focus()
@@ -103,6 +107,12 @@ onMounted(() => {
   if (props.session.replayBase64) {
     term.write(decodeBase64Bytes(props.session.replayBase64))
   }
+
+  // CLIs como o Claude Code resumem a tarefa atual no título do terminal (OSC 0/2).
+  term.onTitleChange((title) => pty.setLiveTitle(props.session.id, title))
+
+  // Sem isso o xterm envia ^V ao processo e o evento nativo de colar nunca chega ao textarea dele.
+  term.attachCustomKeyEventHandler((event) => !isPasteShortcut(event))
 
   term.onData((data) => {
     void pty.write(props.session.id, data)
@@ -159,7 +169,7 @@ onUnmounted(() => {
           :title="session.alive ? t('terminal.pane.running') : t('terminal.pane.exited')"
         />
         <span class="truncate font-medium text-term-ink" :title="session.command">
-          {{ session.command }}
+          {{ pty.displayTitle(session) }}
         </span>
         <span v-if="shortDir" class="truncate text-term-muted/70" :title="session.cwd">
           {{ shortDir }}

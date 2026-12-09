@@ -31,6 +31,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   const layoutMode = ref<TerminalSplitMode>('auto')
   const zoomedId = ref<string | null>(null)
   const detachedIds = ref<string[]>([])
+  const liveTitles = ref<Record<string, string>>({})
   const focusedId = ref<string | null>(null)
   const paletteOpen = ref(false)
   const spawning = ref(false)
@@ -161,6 +162,8 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     sessions.value = sessions.value.filter((s) => s.id !== id)
     pendingChunks.delete(id)
     outputListeners.delete(id)
+    const { [id]: _removed, ...remainingTitles } = liveTitles.value
+    liveTitles.value = remainingTitles
     if (zoomedId.value === id) zoomedId.value = null
     if (focusedId.value === id) {
       focusedId.value = sessions.value[sessions.value.length - 1]?.id ?? null
@@ -186,6 +189,14 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     paletteOpen.value = false
   }
 
+  function displayTitle(session: PtySessionInfo): string {
+    return liveTitles.value[session.id] || session.title
+  }
+
+  function setLiveTitle(id: string, title: string): void {
+    liveTitles.value = { ...liveTitles.value, [id]: title.trim() }
+  }
+
   function isDetached(id: string): boolean {
     return detachedIds.value.includes(id)
   }
@@ -207,7 +218,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     if (focusedId.value === session.id) {
       focusedId.value = attachedSessions.value[attachedSessions.value.length - 1]?.id ?? null
     }
-    openTerminalWindow(session.id, session.command, {
+    openTerminalWindow(session.id, displayTitle(session), {
       onClosed: () => void reattach(session.id),
       onError: (message) => {
         forgetDetached(session.id)
@@ -251,6 +262,8 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     zoomedId,
     focusedId,
     attachedSessions,
+    displayTitle,
+    setLiveTitle,
     paletteOpen,
     spawning,
     error,

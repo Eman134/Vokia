@@ -20,6 +20,13 @@ onMounted(async () => {
 })
 onUnmounted(pty.stop)
 
+watch(
+  () => (session.value ? pty.displayTitle(session.value) : null),
+  (title) => {
+    if (title) void getCurrentWindow().setTitle(title)
+  },
+)
+
 // Encerrar o terminal por esta janela remove a sessão; a janela não tem mais o que mostrar.
 watch(session, (current, previous) => {
   if (previous && !current) void getCurrentWindow().close()
