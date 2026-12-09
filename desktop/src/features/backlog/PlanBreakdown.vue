@@ -27,7 +27,7 @@ import { showsStepStatus, toggleStep } from './breakdownAccordion'
 import { FLOW_STATE_LABEL, MICRO_STATUS_BADGE } from './backlogLabels'
 import { MICRO_EXPLANATION, MICRO_SUMMARY } from './backlogTypes'
 import MicroTaskScript, { isScriptValid } from './MicroTaskScript.vue'
-import type { BreakdownStep, PlanBreakdown } from './planBreakdown'
+import { finishedSteps, type BreakdownStep, type PlanBreakdown } from './planBreakdown'
 
 interface StepEditDraft {
   title: string
@@ -83,7 +83,7 @@ const FIELD_LABEL_CLASSES = 'text-tiny font-medium text-muted'
 const INPUT_CLASSES = `h-8 w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
 const TEXTAREA_CLASSES = `w-full min-w-0 rounded-md border border-line bg-surface px-2.5 py-1.5 text-caption text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
 
-const doneCount = computed(() => props.breakdown.steps.filter((step) => step.status === 'concluído' || step.status === 'em revisão').length)
+const doneCount = computed(() => finishedSteps(props.breakdown))
 const hasAnyValidScript = computed(() =>
   props.breakdown.steps.some((step) => step.script !== undefined && isScriptValid(step.script)),
 )

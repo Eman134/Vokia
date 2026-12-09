@@ -297,12 +297,18 @@ pub(crate) fn build_task_card(
     let cards: Vec<&BacklogItem> = std::iter::once(&card).chain(stage_cards.iter()).collect();
     let milestones = milestones_of(&cards, &execution);
     let artifacts = db.item_artifacts(project_id, &card.id, Some(execution.id))?;
+    // Card com plano costuma não ter critérios próprios: os do plano (um por etapa) contam no lugar.
+    let criteria: Vec<bool> = if card.criteria.is_empty() {
+        db.plan_criteria(project_id, &card.id)?.iter().map(|criterion| criterion.done).collect()
+    } else {
+        card.criteria.iter().map(|criterion| criterion.done).collect()
+    };
     Ok(TaskCardSnapshot {
         phase,
         title: card.title.clone(),
         column: card.column.clone(),
-        criteria_done: card.criteria.iter().filter(|criterion| criterion.done).count(),
-        criteria_total: card.criteria.len(),
+        criteria_done: criteria.iter().filter(|done| **done).count(),
+        criteria_total: criteria.len(),
         stages,
         active: live.active,
         decisions,

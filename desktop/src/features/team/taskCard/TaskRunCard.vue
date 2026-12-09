@@ -13,7 +13,7 @@ import MessageEntry from '../MessageEntry.vue'
 import { PORTRAIT_SIZES } from '../portraitArt'
 import type { FeedEntry } from '../timeline'
 import { ENDED_PHASES, type LinkedArtifact, type TaskCardSnapshot } from './taskCardApi'
-import { durationParts, PHASE_DOT, PHASE_TONE, stageProgress, type StageProgress } from './taskRunView'
+import { durationParts, isStageFinished, PHASE_DOT, PHASE_TONE, stageProgress, type StageProgress } from './taskRunView'
 import { useTaskCards } from './useTaskCards'
 
 const props = defineProps<{
@@ -32,6 +32,7 @@ const detailsOpen = ref(false)
 const SECTION_LABEL_CLASSES = 'text-tiny font-semibold uppercase tracking-wide text-muted'
 const STAGE_DOT_CLASSES: Record<StageProgress, string> = {
   done: 'border-ok bg-ok',
+  review: 'border-ok bg-ok-soft',
   running: 'border-accent bg-surface ring-2 ring-accent/30',
   waiting: 'border-warn bg-warn-soft',
   pending: 'border-line bg-surface',
@@ -106,7 +107,7 @@ function togglePause(): void {
         <span class="size-3 shrink-0 rounded-full border-2" :class="STAGE_DOT_CLASSES[stageProgress(stage)]" aria-hidden="true" />
         <span
           class="min-w-0 flex-1 truncate text-caption"
-          :class="stageProgress(stage) === 'done' ? 'text-muted line-through' : 'text-ink'"
+          :class="isStageFinished(stage) ? 'text-muted line-through' : 'text-ink'"
         >
           {{ stage.title }}
         </span>
@@ -117,8 +118,15 @@ function togglePause(): void {
         >
           {{ t('taskCard.stageWaiting') }}
         </span>
+        <span
+          v-else-if="stageProgress(stage) === 'review'"
+          class="shrink-0 rounded-sm bg-ok-soft px-1.5 text-tiny font-semibold text-ok"
+          data-testid="task-run-stage-review"
+        >
+          {{ t('backlog.columns.inReview') }}
+        </span>
         <UiSwitch
-          v-if="live && stageProgress(stage) !== 'done'"
+          v-if="live && !isStageFinished(stage)"
           :model-value="stage.reviewGate"
           :label="t('taskCard.reviewGate', { title: stage.title })"
           :disabled="busy"

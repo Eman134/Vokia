@@ -428,6 +428,7 @@
     "threadPanelAria": "Painel da thread",
     "allParticipants": "Todos ({count})",
     "subthreads": "Subthreads:",
+    "taskProgressTitle": "Progresso da task",
     "composer": {
       "fallbackPlaceholder": "Mensagem para o time",
       "fieldLabel": "Mensagem rápida",

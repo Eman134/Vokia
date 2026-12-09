@@ -115,6 +115,10 @@ mod variables_tests;
 mod update_card_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_stage_parity_tests.rs"]
+mod stage_parity_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_orchestration_tests.rs"]
 mod orchestration_tests;
 

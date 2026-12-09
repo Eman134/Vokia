@@ -8,8 +8,9 @@ use crate::db::{
     CardOperation, CardOutcome, CardResponsible, Db, DbError, DbState, OrchestrationSnapshot,
 };
 use crate::orchestration::snapshot::{find_team, team_leader, team_leaders, TeamLeader};
+use crate::orchestration::stages::STAGE_DONE;
 use crate::orchestrator::delegation_brief::stage_brief;
-use crate::orchestrator::{emit_artifacts_changed, emit_backlog_changed};
+use crate::orchestrator::{emit_backlog_changed, publish_plan_stage_change};
 
 use super::super::registry::Binding;
 use super::coordination::orchestration_snapshot;
@@ -446,7 +447,7 @@ pub(super) fn update_card(app: &AppHandle, binding: &Binding, args: UpdateArgs) 
         .filter_map(|stage_id| normalize_stage_id(&args.id, stage_id))
         .collect();
     for stage_id in &completed_stages {
-        db.set_task_stage_state(binding.project_id, stage_id, "concluida")
+        db.set_task_stage_state(binding.project_id, stage_id, STAGE_DONE)
             .map_err(|error| refusal_or_system(&error))?;
     }
     if !completed_stages.is_empty() {
@@ -459,7 +460,9 @@ pub(super) fn update_card(app: &AppHandle, binding: &Binding, args: UpdateArgs) 
                 completed_stages.join(", ")
             )],
         );
-        let _ = emit_artifacts_changed(app, binding.project_id);
+        for stage_id in &completed_stages {
+            let _ = publish_plan_stage_change(app, binding.project_id, stage_id);
+        }
     }
 
     let orch = db.orchestration().map_err(|e| e.to_string())?;

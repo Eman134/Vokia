@@ -1,11 +1,13 @@
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::Serialize;
 
+use crate::orchestration::stages::{STAGE_DONE, STAGE_RUNNING};
 use crate::plan_proposal::PlanDraft;
 
-use super::backlog::ensure_project;
+use super::backlog::{ensure_project, plan_stage_of};
 use super::connection::Db;
 use super::error::DbError;
+use super::orchestration::transition_stage;
 
 pub(super) const ARTIFACT_ID_PREFIX: &str = "plano-";
 const CRITERION_ID_PREFIX: &str = "c";
@@ -61,13 +63,14 @@ impl Db {
         read_plan_artifacts(&conn, project_id, None)
     }
 
+    // Critério de lote marca a etapa do plano; devolve o id dela para quem avisa a tela.
     pub fn set_artifact_criterion(
         &self,
         project_id: i64,
         artifact_id: &str,
         criterion_id: &str,
         done: bool,
-    ) -> Result<(), DbError> {
+    ) -> Result<Option<String>, DbError> {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
         ensure_project(&tx, project_id)?;
@@ -91,31 +94,12 @@ impl Db {
              WHERE project_id = ?1 AND id = ?2",
             params![project_id, artifact_id],
         )?;
-        if let (Some(item_id), Some(lot_str)) = (
-            artifact_id.strip_prefix("plano-"),
-            criterion_id.strip_prefix(CRITERION_ID_PREFIX),
-        ) {
-            if let Ok(lot_number) = lot_str.parse::<u32>() {
-                let stage_id = format!("plano-{item_id}.{lot_number}");
-                let target_col = if done { "In review" } else { "In progress" };
-                tx.execute(
-                    "UPDATE backlog_items SET \"column\" = ?3 \
-                     WHERE project_id = ?1 AND id = ?2 AND \"column\" != 'Done'",
-                    params![project_id, stage_id, target_col],
-                )?;
-                let stage_state = if done { "concluida" } else { "em_andamento" };
-                tx.execute(
-                    "UPDATE orch_task_stages SET state = ?3, \
-                     updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) \
-                     WHERE project_id = ?1 AND item_id = ?2",
-                    params![project_id, stage_id, stage_state],
-                )?;
-                super::backlog::refresh_children(&tx, project_id, item_id)?;
-                super::backlog::sync_parent_column(&tx, project_id, item_id)?;
-            }
+        let stage = plan_stage_of_criterion(&tx, project_id, artifact_id, criterion_id)?;
+        if let Some(stage_id) = &stage {
+            transition_stage(&tx, project_id, stage_id, if done { STAGE_DONE } else { STAGE_RUNNING })?;
         }
         tx.commit()?;
-        Ok(())
+        Ok(stage)
     }
 }
 
@@ -145,6 +129,22 @@ pub(super) fn read_plan_artifact(
     id: &str,
 ) -> Result<Option<Artifact>, DbError> {
     Ok(read_plan_artifacts(conn, project_id, Some(id))?.into_iter().next())
+}
+
+fn plan_stage_of_criterion(
+    conn: &Connection,
+    project_id: i64,
+    artifact_id: &str,
+    criterion_id: &str,
+) -> Result<Option<String>, DbError> {
+    let Some(lot) = criterion_id
+        .strip_prefix(CRITERION_ID_PREFIX)
+        .and_then(|lot| lot.parse::<u32>().ok())
+    else {
+        return Ok(None);
+    };
+    let stage_id = format!("{artifact_id}.{lot}");
+    Ok(plan_stage_of(conn, project_id, &stage_id)?.map(|_| stage_id))
 }
 
 pub(crate) fn artifact_id(item_id: &str) -> String {

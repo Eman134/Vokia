@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::agents::Agent;
 use crate::orchestration::flow_validation::validate_flow;
-use crate::orchestration::stages::STAGE_RUNNING;
+use crate::orchestration::stages::{STAGE_DONE, STAGE_RUNNING};
 
 use super::agent_removal::{hand_over_cards, FeedNote};
 use super::backlog::sync_plan_stage;
@@ -1518,14 +1518,7 @@ impl Db {
         check_one_of("state", state, STAGE_STATE_VALUES)?;
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
-        tx.execute(
-            &format!(
-                "UPDATE orch_task_stages SET state = ?3, updated_at = {NOW_MS_SQL} \
-                 WHERE project_id = ?1 AND item_id = ?2"
-            ),
-            params![project_id, item_id, state],
-        )?;
-        sync_plan_stage(&tx, project_id, item_id, state)?;
+        transition_stage(&tx, project_id, item_id, state)?;
         tx.commit()?;
         Ok(())
     }
@@ -1674,6 +1667,44 @@ impl Db {
         let rows = statement.query_map(params![project_id, limit], handoff_from_row)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
+}
+
+// Mesma transição de set_task_stage_state, para quem já está dentro de uma transação.
+pub(super) fn transition_stage(conn: &Connection, project_id: i64, item_id: &str, state: &str) -> Result<(), DbError> {
+    write_stage_state(conn, project_id, item_id, state)?;
+    sync_plan_stage(conn, project_id, item_id, state)
+}
+
+pub(super) fn write_stage_state(conn: &Connection, project_id: i64, item_id: &str, state: &str) -> rusqlite::Result<()> {
+    conn.execute(
+        &format!(
+            "UPDATE orch_task_stages SET state = ?3, updated_at = {NOW_MS_SQL} \
+             WHERE project_id = ?1 AND item_id = ?2"
+        ),
+        params![project_id, item_id, state],
+    )?;
+    Ok(())
+}
+
+// Só a etapa concluída volta a andar: aguardando e escalada continuam esperando quem as resolve.
+pub(super) fn reopen_finished_stage(conn: &Connection, project_id: i64, item_id: &str) -> rusqlite::Result<()> {
+    conn.execute(
+        &format!(
+            "UPDATE orch_task_stages SET state = ?3, updated_at = {NOW_MS_SQL} \
+             WHERE project_id = ?1 AND item_id = ?2 AND state = ?4"
+        ),
+        params![project_id, item_id, STAGE_RUNNING, STAGE_DONE],
+    )?;
+    Ok(())
+}
+
+// Etapa devolvida a Backlog ou Ready não começou: a linha da task sai junto com camada e tentativas.
+pub(super) fn forget_stage(conn: &Connection, project_id: i64, item_id: &str) -> rusqlite::Result<()> {
+    conn.execute(
+        "DELETE FROM orch_task_stages WHERE project_id = ?1 AND item_id = ?2",
+        params![project_id, item_id],
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]

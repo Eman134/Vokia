@@ -60,6 +60,7 @@ import PlanPanel from './PlanPanel.vue'
 import PlanSummaryCard from './PlanSummaryCard.vue'
 import { stagesOf } from '../artifacts/planProgress'
 import { breakdownOf } from './planBreakdown'
+import { useStageFlow } from './useStageFlow'
 import { useBacklog } from './useBacklog'
 import { useItemQuestions } from './useItemQuestions'
 import { useItemPlan } from './useItemPlan'
@@ -99,6 +100,7 @@ const backlog = useBacklog()
 const itemQuestions = useItemQuestions()
 const itemPlan = useItemPlan()
 const runItem = useRunItem()
+const stageFlow = useStageFlow()
 const triage = useTriage()
 const roster = useRoster()
 const navigation = useNavigation()
@@ -237,11 +239,11 @@ const suggestedTags = computed(() =>
     (tag) => !item.value?.tags.includes(tag),
   ),
 )
-const itemStages = computed(() => (item.value ? stagesOf(backlog.items, `plano-${item.value.id}`) : []))
+const itemStages = computed(() => (item.value ? stagesOf(backlog.items, item.value.id) : []))
 const proposal = computed(() => (item.value ? itemPlan.proposalFor(item.value) : undefined))
 const breakdown = computed(() =>
   item.value
-    ? breakdownOf(item.value, proposal.value, itemStages.value)
+    ? breakdownOf(item.value, proposal.value, itemStages.value, stageFlow.value)
     : undefined,
 )
 const planState = computed(() => (item.value ? itemPlan.stateFor(item.value) : 'vazio'))

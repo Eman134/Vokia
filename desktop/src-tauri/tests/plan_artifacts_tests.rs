@@ -213,6 +213,10 @@ fn triar_aceitar_concluir_etapas_e_reabrir_o_banco_mantem_filhos_e_progresso() {
 
     db.move_backlog_item(project_id, &format!("{plan_id}.2"), "Done").unwrap();
     assert_eq!(progress(&db, project_id, &item_id), Some((2, 2)));
+    assert_eq!(
+        criteria(&db, project_id),
+        [("c1".to_string(), true), ("c2".to_string(), true)]
+    );
     db.close_card(project_id, &format!("{plan_id}.1.1"), "automatico").unwrap();
     assert_eq!(progress(&db, project_id, &format!("{plan_id}.1")), Some((2, 1)));
     assert_eq!(progress(&db, project_id, &item_id), Some((2, 2)));
@@ -225,7 +229,7 @@ fn triar_aceitar_concluir_etapas_e_reabrir_o_banco_mantem_filhos_e_progresso() {
     assert_eq!(plan_card_ids(&reopened, project_id, &item_id).len(), 4);
     assert_eq!(
         criteria(&reopened, project_id),
-        [("c1".to_string(), true), ("c2".to_string(), false)]
+        [("c1".to_string(), true), ("c2".to_string(), true)]
     );
 
     reopened.archive_backlog_item(project_id, &format!("{plan_id}.2")).unwrap();

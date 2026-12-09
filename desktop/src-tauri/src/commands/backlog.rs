@@ -218,12 +218,16 @@ pub(crate) fn move_backlog_item_exec(
 ) -> Result<(), String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    db.move_backlog_item(args.project_id, &args.id, &args.column)
+    let stage = db
+        .move_backlog_item(args.project_id, &args.id, &args.column)
         .map_err(|error| error.to_string())?;
     if args.column.eq_ignore_ascii_case("done") {
         orchestrator::schedule_done_cleanup(app, args.project_id, &args.id);
     }
     notify_backlog_changed(app, args.project_id);
+    if let Some(stage_id) = stage {
+        let _ = orchestrator::publish_plan_stage_change(app, args.project_id, &stage_id);
+    }
     Ok(())
 }
 

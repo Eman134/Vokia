@@ -55,11 +55,16 @@ pub(super) fn save_item_plan(app: &AppHandle, binding: &Binding, args: SavePlanA
 pub(super) fn set_artifact_criterion(app: &AppHandle, binding: &Binding, args: CriterionArgs) -> ToolText {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| refusal_or_system(&error))?;
-    db.set_artifact_criterion(binding.project_id, &args.artifact_id, &args.criterion_id, args.done)
+    let stage = db
+        .set_artifact_criterion(binding.project_id, &args.artifact_id, &args.criterion_id, args.done)
         .map_err(|error| refusal_or_system(&error))?;
     let mark = if args.done { CRITERION_DONE } else { CRITERION_UNDONE };
     let message = format!("Critério {} do plano {} {mark}.", args.criterion_id, args.artifact_id);
     record_backlog_change(app, binding, vec![message.clone()]);
+    if let Some(stage_id) = stage {
+        // O banco já gravou: falha ao avisar a tela não vira erro para o agente.
+        let _ = crate::orchestrator::publish_plan_stage_change(app, binding.project_id, &stage_id);
+    }
     Ok(message)
 }
 

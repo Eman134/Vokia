@@ -368,6 +368,21 @@ pub(crate) fn publish_stage(app: &AppHandle, project_id: i64, item_id: &str) -> 
     emit_artifacts_changed(app, project_id)
 }
 
+// Etapa mudada pelo quadro ou pelo critério: o quadro já foi avisado por quem gravou. Sem a linha da task
+// (etapa devolvida ao Backlog), não há etapa a enviar e a tela recarrega o fluxo inteiro.
+pub(crate) fn publish_plan_stage_change(app: &AppHandle, project_id: i64, stage_id: &str) -> Result<(), FlowError> {
+    let db_state = app.state::<DbState>();
+    let stage = match db_state.db() {
+        Some(db) => db.task_stage(project_id, stage_id)?,
+        None => None,
+    };
+    match stage {
+        Some(stage) => emit(app, VokiaEvent::TaskStage { stage })?,
+        None => emit(app, VokiaEvent::OrchestrationChanged)?,
+    }
+    emit_artifacts_changed(app, project_id)
+}
+
 // Delegação ativada só sai quando o ramo já foi encerrado; enquanto aberto, segue monitorada para detectar
 // interrupções ou travamentos e reenviar ou escalar ao líder em tempo hábil.
 pub(super) fn sweep_silent_delegations(app: &AppHandle) {

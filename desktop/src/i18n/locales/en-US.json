@@ -428,6 +428,7 @@
     "threadPanelAria": "Thread panel",
     "allParticipants": "All ({count})",
     "subthreads": "Subthreads:",
+    "taskProgressTitle": "Task progress",
     "composer": {
       "fallbackPlaceholder": "Message the team",
       "fieldLabel": "Quick message",

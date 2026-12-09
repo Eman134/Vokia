@@ -66,7 +66,7 @@ mod watchdog;
 
 pub(in crate::orchestrator) use batch::*;
 use rules::{answers_without_motive, limit_decision, parallel_definition};
-pub(crate) use watchdog::{emit_stage, publish_stage, schedule_done_cleanup, set_stage_state, spawn_dead_worktree_sweeper, spawn_delegation_watchdog};
+pub(crate) use watchdog::{emit_stage, publish_plan_stage_change, publish_stage, schedule_done_cleanup, set_stage_state, spawn_dead_worktree_sweeper, spawn_delegation_watchdog};
 pub(in crate::orchestrator) use watchdog::spawn_stage_request;
 #[cfg(test)]
 use watchdog::{stage_is_moving, sweep_silent_delegations};

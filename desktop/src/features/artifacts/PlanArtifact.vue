@@ -9,12 +9,11 @@ import UiNotice from '../../ui/UiNotice.vue'
 import UiProgress from '../../ui/UiProgress.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import type { BacklogItem, BacklogState } from '../backlog/backlogTypes'
-import type { StageFlow } from '../backlog/planBreakdown'
 import type { ParsedProposal } from '../backlog/planProposal'
 import { tagLabel } from '../backlog/tags'
 import { useBacklog } from '../backlog/useBacklog'
 import { useItemPlan } from '../backlog/useItemPlan'
-import { useOrchestration } from '../orchestration/useOrchestration'
+import { useStageFlow } from '../backlog/useStageFlow'
 import { useProjects } from '../projects/useProjects'
 import MarkdownText from '../team/MarkdownText.vue'
 import {
@@ -55,7 +54,6 @@ const backlog = useBacklog()
 const artifactsStore = useArtifacts()
 const itemPlan = useItemPlan()
 const projects = useProjects()
-const orchestration = useOrchestration()
 const openCard = useOpenCard()
 
 const artifact = ref<PlanArtifactDetail | null>(null)
@@ -71,14 +69,7 @@ const canEdit = computed(() => artifact.value !== null && props.state !== GENERA
 const progress = computed(() => planProgress(props.stages))
 const chip = computed(() => planChip(props.state, props.item.column))
 const loading = computed(() => artifact.value === null && loadError.value === null && props.state !== GENERATING_STATE)
-const stageFlow = computed<StageFlow>(() => ({
-  stages: (orchestration.snapshot?.taskStages ?? []).filter((stage) => stage.projectId === projects.selected?.id),
-  layerName: (layerId) => orchestration.snapshot?.layers.find((layer) => layer.id === layerId)?.name,
-  edgeLabel: (edgeId) => {
-    const edge = orchestration.snapshot?.edges.find((candidate) => candidate.id === edgeId)
-    return edge === undefined ? undefined : `${edge.fromNode} → ${edge.toNode}`
-  },
-}))
+const stageFlow = useStageFlow()
 const stageViews = computed(() => planStages(props.item, props.proposal, props.stages, stageFlow.value))
 const estimate = computed(() => props.proposal.estimate || props.item.estimate || '')
 const metaLine = computed(() =>
