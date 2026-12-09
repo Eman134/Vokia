@@ -16,12 +16,17 @@ import {
 
 export type TerminalSplitMode = 'auto' | 'columns'
 
+const DOCK_DEFAULT_FRACTION = 0.52
+const DOCK_MIN_FRACTION = 0.2
+const DOCK_MAX_FRACTION = 0.85
+
 type OutputListener = (chunk: Uint8Array) => void
 
 export const usePtyTerminals = defineStore('ptyTerminals', () => {
   const sessions = ref<PtySessionInfo[]>([])
   const workspaceOpen = ref(false)
   const dockMode = ref(false)
+  const dockFraction = ref(DOCK_DEFAULT_FRACTION)
   const layoutMode = ref<TerminalSplitMode>('auto')
   const zoomedId = ref<string | null>(null)
   const focusedId = ref<string | null>(null)
@@ -37,6 +42,8 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
 
   const activeCount = computed(() => sessions.value.filter((s) => s.alive).length)
   const totalCount = computed(() => sessions.value.length)
+  const docked = computed(() => workspaceOpen.value && dockMode.value)
+  const dockHeight = computed(() => `${(dockFraction.value * 100).toFixed(2)}vh`)
 
   async function start(): Promise<void> {
     if (started) return
@@ -184,6 +191,10 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     dockMode.value = !dockMode.value
   }
 
+  function setDockFraction(next: number): void {
+    dockFraction.value = Math.min(DOCK_MAX_FRACTION, Math.max(DOCK_MIN_FRACTION, next))
+  }
+
   function setLayoutMode(next: TerminalSplitMode): void {
     layoutMode.value = next
   }
@@ -200,6 +211,9 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     sessions,
     workspaceOpen,
     dockMode,
+    dockFraction,
+    docked,
+    dockHeight,
     layoutMode,
     zoomedId,
     focusedId,
@@ -221,6 +235,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     closePalette,
     toggleZoom,
     toggleDock,
+    setDockFraction,
     setLayoutMode,
     focusPane,
     dismissError,

@@ -4114,7 +4114,8 @@
       "layoutColumns": "Columns",
       "dock": "Dock",
       "fullScreen": "Full screen",
-      "minimize": "Minimize keeping processes alive"
+      "minimize": "Minimize keeping processes alive",
+      "resizeDock": "Resize terminal dock"
     },
     "pane": {
       "running": "Running",

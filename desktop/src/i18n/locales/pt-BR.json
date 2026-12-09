@@ -4114,7 +4114,8 @@
       "layoutColumns": "Colunas",
       "dock": "Dock",
       "fullScreen": "Tela cheia",
-      "minimize": "Minimizar mantendo processos vivos"
+      "minimize": "Minimizar mantendo processos vivos",
+      "resizeDock": "Redimensionar dock de terminais"
     },
     "pane": {
       "running": "Em execução",

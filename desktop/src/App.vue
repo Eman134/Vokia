@@ -101,7 +101,10 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   </main>
   <div v-else-if="connection.ready" class="flex h-screen bg-bg text-ink" :style="{ '--rail-w': `${railWidth}px` }">
     <AppRail v-if="showRail" />
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div
+      class="flex min-h-0 min-w-0 flex-1 flex-col"
+      :style="ptyTerminals.docked ? { paddingBottom: ptyTerminals.dockHeight } : undefined"
+    >
       <ProjectContextBar v-if="showProjectContext" />
       <div class="flex min-h-0 min-w-0 flex-1">
         <template v-if="pageViews">

@@ -10,9 +10,33 @@ import { usePtyTerminals } from './usePtyTerminals'
 const PLUS_ICON = 'M8 3v10M3 8h10'
 const DOCK_ICON = 'M2 2.5h12v11H2zM2 9h12'
 const MINIMIZE_ICON = 'M3.5 8h9'
+const DOCK_KEYBOARD_STEP = 0.05
 
 const { t } = useI18n()
 const pty = usePtyTerminals()
+
+function onResizePointerDown(event: PointerEvent): void {
+  const handle = event.currentTarget as HTMLElement
+  handle.setPointerCapture(event.pointerId)
+  const onMove = (move: PointerEvent) => {
+    pty.setDockFraction((window.innerHeight - move.clientY) / window.innerHeight)
+  }
+  const onEnd = () => {
+    handle.removeEventListener('pointermove', onMove)
+    handle.removeEventListener('pointerup', onEnd)
+    handle.removeEventListener('pointercancel', onEnd)
+  }
+  handle.addEventListener('pointermove', onMove)
+  handle.addEventListener('pointerup', onEnd)
+  handle.addEventListener('pointercancel', onEnd)
+}
+
+function onResizeKeydown(event: KeyboardEvent): void {
+  if (event.key === 'ArrowUp') pty.setDockFraction(pty.dockFraction + DOCK_KEYBOARD_STEP)
+  else if (event.key === 'ArrowDown') pty.setDockFraction(pty.dockFraction - DOCK_KEYBOARD_STEP)
+  else return
+  event.preventDefault()
+}
 
 const gridClasses = computed(() => {
   if (pty.zoomedId !== null) {
@@ -45,10 +69,23 @@ function paneSpanClass(index: number): string | undefined {
     v-show="pty.workspaceOpen"
     :aria-label="t('terminal.workspace.aria')"
     class="fixed right-0 bottom-0 z-45 flex flex-col border-l border-line bg-paper"
-    :class="pty.dockMode ? 'top-[48%] border-t border-graphite-soft shadow-bar' : 'top-0'"
-    style="left: var(--rail-w, 88px)"
+    :class="pty.dockMode ? 'border-t border-graphite-soft shadow-bar' : 'top-0'"
+    :style="{ left: 'var(--rail-w, 88px)', height: pty.dockMode ? pty.dockHeight : undefined }"
     data-testid="real-terminal-workspace"
   >
+    <div
+      v-if="pty.dockMode"
+      role="separator"
+      tabindex="0"
+      aria-orientation="horizontal"
+      :aria-label="t('terminal.workspace.resizeDock')"
+      :aria-valuenow="Math.round(pty.dockFraction * 100)"
+      :title="t('terminal.workspace.resizeDock')"
+      :class="`absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize touch-none hover:bg-line focus-visible:bg-line ${INK_FOCUS_CLASSES}`"
+      data-testid="terminal-dock-resize"
+      @pointerdown.prevent="onResizePointerDown"
+      @keydown="onResizeKeydown"
+    />
     <header class="flex h-10 shrink-0 select-none items-center justify-between gap-3 border-b border-line bg-paper px-3.5">
       <div class="flex items-center gap-2.5">
         <span class="text-label font-semibold text-ink">{{ t('terminal.workspace.title') }}</span>
