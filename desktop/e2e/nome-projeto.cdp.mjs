@@ -31,7 +31,7 @@ const PRODUCT_NAME = 'Vokia'
 const REPO_ROOT = join(import.meta.dirname, '..', '..')
 const UNKNOWN_PROJECT_ID = 9999
 const GONE_PROJECT_NAME = 'Pasta apagada'
-const INTERPRETER_PREFIX = 'Você extrai a definição de uma tarefa'
+const INTERPRETER_PREFIX = 'You extract a task definition'
 const STORE_JS = STORE('team')
 const PROJECTS_STORE_JS = `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('projects')`
 const DECISIONS_STORE_JS = `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('decisions')`
@@ -203,7 +203,7 @@ const RUN = {
       resetFake({ script: DELEGATION_SCRIPT })
       const delegated = await submit('@ember peça um resumo ao vexa', (snap, before) => messagesOf(snap.feed.slice(before)).length >= 3)
       const delegatedCalls = agentCalls()
-      const speakers = delegatedCalls.map((entry) => /^Você é (\w+),/.exec(entry.role)?.[1])
+      const speakers = delegatedCalls.map((entry) => /^You are (\w+),/.exec(entry.role)?.[1])
       check('F7 delegação: Ember e depois Vexa foram chamados', speakers.includes('Ember') && speakers.includes('Vexa'), speakers)
       delegatedCalls.forEach((entry, index) => checkRole(entry, `F7 delegação chamada ${index + 1}`, base))
       check('F7 delegação: sem erro no feed', errorsOf(delegated).length === 0, errorsOf(delegated))

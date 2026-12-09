@@ -10,9 +10,9 @@ use crate::task::TaskKind;
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 const TOOLS_RULE_TEXT: &str =
-    "Use Vokia tools to read/update backlog, request user decisions, and manage task variables; NEVER invent IDs or paste full plans into request_decision.";
+    "Use Vokia tools to read and update the backlog, request user decisions and manage task variables; NEVER invent IDs or paste full plans into request_decision.";
 const DELEGATE_TOOL_TEXT: &str = "delegate (agent, what, why, task, done, returns";
-const OLD_MARKERS: [&str; 6] = ["#card", "#decisao", "@<Nome>", "$nome", "@time", "+= item"];
+const OLD_MARKERS: [&str; 6] = ["#card", "#decisao", "@<Name>", "$name", "@time", "+= item"];
 
 fn with_team(check: impl FnOnce(&Team)) {
     let dir: PathBuf = std::env::temp_dir().join(format!(
@@ -102,7 +102,7 @@ fn papel_ensina_a_sintaxe_de_texto_so_sem_mcp() {
         for marker in OLD_MARKERS {
             assert!(!with.contains(marker), "com MCP {marker}: {with}");
         }
-        for marker in ["#card", "#decisao", "@<Nome>"] {
+        for marker in ["#card", "#decisao", "@<Name>"] {
             assert!(without.contains(marker), "sem MCP {marker}: {without}");
         }
     });
@@ -129,8 +129,8 @@ fn prompt_do_passo_ensina_as_ferramentas_com_mcp_e_a_sintaxe_de_texto_sem_mcp() 
         assert!(prompt.contains(DELEGATE_TOOL_TEXT), "{prompt}");
     }
     assert!(!with.follow_up.contains(DELEGATE_TOOL_TEXT), "follow_up não repete as regras: {}", with.follow_up);
-    assert_eq!(with.follow_up, "objetivo: teste
-instrucao: Faça", "follow_up traz só o pedido");
+    assert_eq!(with.follow_up, "goal: teste
+instruction: Faça", "follow_up traz só o pedido");
     for prompt in [&without.opening, &without.follow_up, &without.minimal] {
         assert!(!prompt.contains("set_variable"), "{prompt}");
         assert!(!prompt.contains("`$nome = valor`"), "sem variáveis, prompt textual compacto: {prompt}");

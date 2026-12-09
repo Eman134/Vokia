@@ -33,7 +33,7 @@ const FLOW_ROW_REVIEWER_Y = 320
 const LIMIT_TITLE = 'Limite do mapa atingido'
 const BATCH_REVIEW_TITLE = 'Revisão do lote'
 const TASK_REVIEW_TITLE = 'Revisão da tarefa'
-const REJECTION_MARK = 'Sua resposta anterior foi rejeitada: '
+const REJECTION_MARK = 'Your previous reply was rejected: '
 
 const kit = createKit({
   identifier: IDENTIFIER,
@@ -152,7 +152,7 @@ const RUN = {
     // 2) delegação entre camadas permitidas, com a passagem registrada
     await ok('save_orchestration_settings', { projectId, settings: settings() })
     const allowed = await runScenario(projectId, [`Passo a ${NAME.impl}.\n@${NAME.impl}: implemente o endpoint`, 'Endpoint pronto.'], `${NAME.leader}, peça a ${NAME.impl} o endpoint`, 2)
-    check('2: delegação Liderança → Implementação é entregue (2ª chamada do CLI é o agente da camada)', allowed.reached && allowed.calls[1]?.role.startsWith(`Você é ${NAME.impl},`) && allowed.calls[1].message.includes('implemente o endpoint'), allowed.calls.map((call) => call.role.slice(0, 20)))
+    check('2: delegação Liderança → Implementação é entregue (2ª chamada do CLI é o agente da camada)', allowed.reached && allowed.calls[1]?.role.startsWith(`You are ${NAME.impl},`) && allowed.calls[1].message.includes('implemente o endpoint'), allowed.calls.map((call) => call.role.slice(0, 20)))
     const first = allowed.moves[0]
     check('2: orch_handoffs registra líder→implementador com camadas, ação e tipo da regra', allowed.moves.length === 1 && first.fromAgent === LEADER && first.toAgent === IMPLEMENTER && first.fromLayer === 'lideranca' && first.toLayer === 'implementacao' && first.action === 'delegar' && first.kind === 'implementar' && first.returnCount === 0, allowed.moves)
     check('2: sem recusa no caminho feliz (nenhuma mensagem do CLI traz a rejeição)', allowed.calls.every((call) => !call.message.includes(REJECTION_MARK)), allowed.calls.length)
@@ -161,7 +161,7 @@ const RUN = {
     const refused = await runScenario(projectId, [`@${NAME.rev}: revise já`, `Entendido, não delego a ${NAME.rev}.`], `${NAME.leader}, peça a ${NAME.rev} a revisão`, 2)
     const retry = refused.calls[1]?.message ?? ''
     check('3: sem seta Liderança → Revisão, o líder recebe a rejeição com a camada e os destinos permitidos', refused.reached && retry.includes(REJECTION_MARK) && retry.includes(`não é um destino permitido para ${NAME.leader}`) && retry.includes('Destinos permitidos:') && retry.includes(NAME.impl), retry.slice(0, 300))
-    check('3: o agente da camada Revisão nunca é chamado e nenhuma passagem é registrada', refused.calls.every((call) => !call.role.startsWith(`Você é ${NAME.rev},`)) && refused.moves.length === 0, { roles: refused.calls.map((call) => call.role.slice(0, 16)), moves: refused.moves })
+    check('3: o agente da camada Revisão nunca é chamado e nenhuma passagem é registrada', refused.calls.every((call) => !call.role.startsWith(`You are ${NAME.rev},`)) && refused.moves.length === 0, { roles: refused.calls.map((call) => call.role.slice(0, 16)), moves: refused.moves })
 
     // 4) devolução até o limite (1): a segunda devolução sobe decisão em vez de virar loop
     const chain = [`@${NAME.impl}: implemente o endpoint`, `@${NAME.rev}: revise o endpoint`, `@${NAME.impl}: corrija o nome da rota`, `@${NAME.rev}: revise a correção`, `@${NAME.impl}: corrija o retorno`]
@@ -188,7 +188,7 @@ const RUN = {
     // 6) enforcement off: entrega o que hoje seria recusado, sem rejeição, e só registra a passagem
     await ok('save_orchestration_settings', { projectId, settings: settings({ enforcement: 'off' }) })
     const open = await runScenario(projectId, [`@${NAME.rev}: revise já`, 'Revisado.'], `${NAME.leader}, peça a ${NAME.rev} a revisão`, 2)
-    check('6: com enforcement off, a delegação sem seta Liderança → Revisão chega ao agente da camada Revisão e nenhuma rejeição aparece', open.reached && open.calls[1]?.role.startsWith(`Você é ${NAME.rev},`) && open.calls.every((call) => !call.message.includes(REJECTION_MARK)), open.calls.map((call) => call.role.slice(0, 16)))
+    check('6: com enforcement off, a delegação sem seta Liderança → Revisão chega ao agente da camada Revisão e nenhuma rejeição aparece', open.reached && open.calls[1]?.role.startsWith(`You are ${NAME.rev},`) && open.calls.every((call) => !call.message.includes(REJECTION_MARK)), open.calls.map((call) => call.role.slice(0, 16)))
     const loose = open.moves[0]
     check('6: a passagem líder→revisor é registrada com as camadas reais, ação padrão delegar e contagem 0', open.moves.length === 1 && loose.fromAgent === LEADER && loose.toAgent === REVIEWER && loose.fromLayer === 'lideranca' && loose.toLayer === 'revisao' && loose.action === 'delegar' && loose.returnCount === 0, open.moves)
     check('6: enforcement off não sobe decisão de limite nem de revisão', open.decisions.length === 0, open.decisions)

@@ -22,7 +22,7 @@ const FAKE_DIR = process.env.FAKE_CLAUDE_DIR
 const LOG_FILE = join(FAKE_DIR ?? '', 'fake-log.jsonl')
 const CONFIG_FILE = join(FAKE_DIR ?? '', 'fake-config.json')
 const REPO_DIR = join(tmpdir(), 'vokia-e2e-worktree-item', 'repo')
-const INTERPRETER_PREFIX = 'Você extrai a definição de uma tarefa'
+const INTERPRETER_PREFIX = 'You extract a task definition'
 const STEP_TIMEOUT_MS = 60000
 const PROJECT_NAME = 'Projeto worktree por item'
 const PROJECT_SYMBOL = 'folder'
@@ -50,7 +50,7 @@ const { evaluate, invoke, waitForAppMount } = cdp
 const norm = (path) => path.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase()
 const jsonLines = (path) => (existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [])
 const agentCalls = () => jsonLines(LOG_FILE).filter((entry) => entry.pid !== undefined && !entry.role.startsWith(INTERPRETER_PREFIX))
-const callsOf = (agentName, text) => agentCalls().filter((entry) => entry.role.startsWith(`Você é ${agentName},`) && entry.message.includes(text))
+const callsOf = (agentName, text) => agentCalls().filter((entry) => entry.role.startsWith(`You are ${agentName},`) && entry.message.includes(text))
 
 function git(cwd, ...args) {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8' })

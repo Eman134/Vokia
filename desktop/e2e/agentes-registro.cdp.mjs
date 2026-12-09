@@ -35,7 +35,7 @@ const kit = createKit({
 const cdp = createCdp({ port: process.env.PERSIST_CDP_PORT, appUrlPrefix: process.env.PERSIST_APP_URL })
 const { evaluate, invoke } = cdp
 const fake = fakeCli(FAKE_DIR ?? '')
-const INTERPRETER_PREFIX = 'Você extrai a definição de uma tarefa'
+const INTERPRETER_PREFIX = 'You extract a task definition'
 
 function verify(name, passed, observed) {
   const text = JSON.stringify(observed)
@@ -112,9 +112,9 @@ async function semente() {
   await waitUntilTrue(() => fake.agentCalls().length >= 1, 'chamada ao agente Kairo', 40000)
   const call = fake.agentCalls()[0]
   const interpreter = interpreterCalls()[0]
-  verify('crit 5: send_request a "kairo" responde (sem erro) e o prompt do agente traz o papel "Backend Developer"', sent.err === undefined && call.role.startsWith('Você é Kairo, Backend Developer.') && call.role.includes(ROSTER_5), { sent, role: call.role.slice(0, 200) })
+  verify('crit 5: send_request a "kairo" responde (sem erro) e o prompt do agente traz o papel "Backend Developer"', sent.err === undefined && call.role.startsWith('You are Kairo, Backend Developer.') && call.role.includes(ROSTER_5), { sent, role: call.role.slice(0, 200) })
   verify('crit 5: o argv do CLI falso leva --model haiku', hasModel(call, 'haiku'), call.argv)
-  verify('crit 5: o interpretador recebe o elenco de 5 e "Destinatário: Kairo."', interpreter !== undefined && interpreter.message.includes(`${ROSTER_5} Destinatário: Kairo.`), interpreter?.message.slice(0, 220))
+  verify('crit 5: o interpretador recebe o elenco de 5 e "Recipient: Kairo."', interpreter !== undefined && interpreter.message.includes(`${ROSTER_5} Recipient: Kairo.`), interpreter?.message.slice(0, 220))
   const callsBefore = fullLog().length
   const ghost = await request('oi', 'zzz', project.id)
   await sleep(1200)
@@ -183,7 +183,7 @@ async function semente() {
   await request('oi Léo', 'leo', project.id)
   await waitUntilTrue(() => fake.agentCalls().length >= 1, 'chamada ao agente criado', 40000)
   const leoCall = fake.agentCalls()[0]
-  verify('crit 5: o agente criado (Léo, modelo alterado para opus) responde com o papel do registro e --model opus', leoCall.role.startsWith('Você é LEO, Designer sênior.') && hasModel(leoCall, 'opus'), { role: leoCall.role.slice(0, 80), argv: leoCall.argv })
+  verify('crit 5: o agente criado (Léo, modelo alterado para opus) responde com o papel do registro e --model opus', leoCall.role.startsWith('You are LEO, Designer sênior.') && hasModel(leoCall, 'opus'), { role: leoCall.role.slice(0, 80), argv: leoCall.argv })
 
   // pausa
   const pauseBad = await invoke('set_agent_paused', { projectId: project.id, agent: 'zzz', paused: true })
@@ -197,25 +197,25 @@ async function semente() {
   const delegated = await request('Ember, peça à Kairo o endpoint', 'ember', project.id)
   await waitUntilTrue(() => fake.agentCalls().length >= 2, 'delegação chega à Kairo', 60000)
   const delegatedCalls = fake.agentCalls()
-  verify('forma de falha: delegação da Ember a "@Kairo:" é entregue à Kairo (2ª chamada com papel "Backend Developer")', delegated.err === undefined && delegatedCalls[0].role.startsWith('Você é Ember, Tech lead.') && delegatedCalls[1].role.startsWith('Você é Kairo, Backend Developer.'), delegatedCalls.map((c) => c.role.slice(0, 40)))
+  verify('forma de falha: delegação da Ember a "@Kairo:" é entregue à Kairo (2ª chamada com papel "Backend Developer")', delegated.err === undefined && delegatedCalls[0].role.startsWith('You are Ember, Tech lead.') && delegatedCalls[1].role.startsWith('You are Kairo, Backend Developer.'), delegatedCalls.map((c) => c.role.slice(0, 40)))
   await waitUntilTrue(async () => (await evaluate(`Object.values(${STORE('team')}.states).every((s) => s === 'idle')`)) === true, 'time ocioso', 60000).catch(() => {})
   await waitUntilTrue(async () => (await evaluate(`Object.values(${STORE('team')}.states).every((s) => s === 'idle')`)) === true, 'time ocioso antes do Sentry', 60000).catch(() => {})
   fake.reset({ script: ['Vou pedir ao Sentry.\n@Sentry: revise o endpoint', 'Revisado, sem ressalvas.', 'Obrigada, Sentry.'] })
   await request('Ember, peça ao Sentry a revisão do endpoint', 'ember', project.id)
   await waitUntilTrue(() => fake.agentCalls().length >= 2, 'delegação chega ao Sentry', 60000)
   const sentryCalls = fake.agentCalls()
-  verify('forma de falha: delegação da Ember a "@Sentry:" (nome com acento) é entregue ao Sentry, com o papel "QA Engineer" vindo do registro e o pedido "revise o endpoint"', sentryCalls[0].role.startsWith('Você é Ember, Tech lead.') && sentryCalls[1].role.startsWith('Você é Sentry, QA Engineer.') && sentryCalls[1].message.includes('revise o endpoint') && hasModel(sentryCalls[1], 'haiku'), sentryCalls.map((c) => c.role.slice(0, 34)))
+  verify('forma de falha: delegação da Ember a "@Sentry:" (nome com acento) é entregue ao Sentry, com o papel "QA Engineer" vindo do registro e o pedido "revise o endpoint"', sentryCalls[0].role.startsWith('You are Ember, Tech lead.') && sentryCalls[1].role.startsWith('You are Sentry, QA Engineer.') && sentryCalls[1].message.includes('revise o endpoint') && hasModel(sentryCalls[1], 'haiku'), sentryCalls.map((c) => c.role.slice(0, 34)))
   await waitUntilTrue(async () => (await evaluate(`Object.values(${STORE('team')}.states).every((s) => s === 'idle')`)) === true, 'time ocioso depois do Sentry', 60000).catch(() => {})
   fake.reset({})
   await request('Oracle, o que você pesquisa?', 'oracle', project.id)
   await waitUntilTrue(() => fake.agentCalls().length >= 1, 'chamada ao Oracle', 40000)
-  verify('crit 5: o papel do Oracle ("Researcher") e o elenco de 6 vêm do registro no prompt do agente', fake.agentCalls()[0].role.startsWith('Você é Oracle, Researcher.') && fake.agentCalls()[0].role.includes('Kairo (Backend Developer), Sentry (QA Engineer), Oracle (Researcher)'), fake.agentCalls()[0].role.slice(0, 160))
+  verify('crit 5: o papel do Oracle ("Researcher") e o elenco de 6 vêm do registro no prompt do agente', fake.agentCalls()[0].role.startsWith('You are Oracle, Researcher.') && fake.agentCalls()[0].role.includes('Kairo (Backend Developer), Sentry (QA Engineer), Oracle (Researcher)'), fake.agentCalls()[0].role.slice(0, 160))
   await waitUntilTrue(async () => (await evaluate(`Object.values(${STORE('team')}.states).every((s) => s === 'idle')`)) === true, 'time ocioso depois do Oracle', 60000).catch(() => {})
   fake.reset({ script: ['Vou pedir ao Zé.\n@Zé: faça a tela', 'Sem Zé, eu mesma respondo.'] })
   await request('Ember, peça ao Zé a tela', 'ember', project.id)
   await sleep(6000)
   const zeCalls = fake.agentCalls()
-  verify('forma de falha: delegação a "@Zé:" (fora do registro) é ignorada — nenhuma chamada a agente desconhecido', zeCalls.length >= 1 && zeCalls.every((c) => c.role.startsWith('Você é Ember,')), zeCalls.map((c) => c.role.slice(0, 30)))
+  verify('forma de falha: delegação a "@Zé:" (fora do registro) é ignorada — nenhuma chamada a agente desconhecido', zeCalls.length >= 1 && zeCalls.every((c) => c.role.startsWith('You are Ember,')), zeCalls.map((c) => c.role.slice(0, 30)))
 
   // crit 4 (limite de 12): chega a 12 agentes e o 13º é recusado
   let count = (await invoke('list_agents')).ok.agents.length
@@ -296,12 +296,12 @@ async function migracao2() {
   await waitUntilTrue(() => fake.agentCalls().length >= 1, 'chamada à Ember depois da migração', 40000)
   const call = fake.agentCalls()[0]
   verify('migração: o pedido seguinte à Ember tenta RETOMAR a sessão salva (o CLI falso recebe --resume com o id antigo; como ela não existe no CLI falso, ele a rejeita e o app abre uma nova)', resumeTried(OLD_SESSION), sessionEvents().filter((event) => event.resume).map((event) => `${event.ev}:${event.resume}`))
-  verify('migração: papel e nome como antes para a Ember ("Você é Ember, Tech lead.")', call.role.startsWith('Você é Ember, Tech lead.'), call.role.slice(0, 60))
+  verify('migração: papel e nome como antes para a Ember ("You are Ember, Tech lead.")', call.role.startsWith('You are Ember, Tech lead.'), call.role.slice(0, 60))
   fake.reset({})
   await request('oi Vexa', 'vexa', project.id)
   await waitUntilTrue(() => fake.agentCalls().length >= 1, 'chamada ao Vexa', 40000)
   const vexa = fake.agentCalls()[0]
-  verify('migração: o Vexa também tenta retomar a sessão salva e tem o papel "Frontend Developer"', resumeTried(`${OLD_SESSION}-vexa`) && vexa.role.startsWith('Você é Vexa, Frontend Developer.'), { tried: resumeTried(`${OLD_SESSION}-vexa`), role: vexa.role.slice(0, 40) })
+  verify('migração: o Vexa também tenta retomar a sessão salva e tem o papel "Frontend Developer"', resumeTried(`${OLD_SESSION}-vexa`) && vexa.role.startsWith('You are Vexa, Frontend Developer.'), { tried: resumeTried(`${OLD_SESSION}-vexa`), role: vexa.role.slice(0, 40) })
 }
 
 // ------------------------------------------------------------------ fases

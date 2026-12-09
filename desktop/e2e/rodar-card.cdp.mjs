@@ -25,7 +25,7 @@ const PROJECT_SYMBOL = 'folder'
 const FIXTURE_FILE = join(OUT_DIR, 'fixture.json')
 const PENDING_FILE = join(OUT_DIR, 'pastas-pendentes.txt')
 const NL = String.fromCharCode(10)
-const INTERPRETER_PREFIX = 'Você extrai a definição de uma tarefa'
+const INTERPRETER_PREFIX = 'You extract a task definition'
 const RUN_LABEL = 'Iniciar'
 const SENT_NOTE = (agent) => `Execução enviada para ${agent}.`
 const DONE_NOTE = (agent) => `Execução concluída por ${agent}.`
@@ -61,7 +61,7 @@ function readLog() {
   return readFileSync(LOG_FILE, 'utf8').split(NL).filter(Boolean).map((line) => JSON.parse(line))
 }
 const agentCalls = () => readLog().filter((entry) => !entry.role.startsWith(INTERPRETER_PREFIX))
-const callsOf = (agent) => agentCalls().filter((entry) => entry.role.startsWith(`Você é ${agent},`))
+const callsOf = (agent) => agentCalls().filter((entry) => entry.role.startsWith(`You are ${agent},`))
 
 function resetFake(config) {
   mkdirSync(FAKE_DIR, { recursive: true })

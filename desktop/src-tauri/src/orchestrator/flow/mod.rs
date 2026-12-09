@@ -46,7 +46,7 @@ use super::project_context::{
     load_project, project_context, project_context_without_tree, project_dir, project_dir_of, project_id_from_choice,
     scan_structure,
 };
-use super::prompts::NO_NAMES;
+use super::prompts::{CHANNEL_NOTE_PREFIX, NO_NAMES};
 use super::prompts::{channel_note, interpreter_role, StepPrompts};
 use super::runs::{
     auto_pause_on_limit, begin_run, end_run, interrupt_paused_run, is_agent_paused, pause_run,
@@ -2575,7 +2575,7 @@ fn find_channel(
     if wanted == 0 {
         return Some(FoundChannel {
             id: 0,
-            note: "Mensagem enviada no canal #geral.".to_string(),
+            note: format!("{CHANNEL_NOTE_PREFIX}geral."),
         });
     }
     let channels = app
@@ -2644,7 +2644,7 @@ async fn interpret_task(
         variable_names.join(", ")
     };
     let message = format!(
-        "{} Destinatário: {}. Variáveis existentes: {names}. Pedido: {request}",
+        "{} Recipient: {}. Existing variables: {names}. Request: {request}",
         team.roster_line(),
         team.name_of(&origin)
     );

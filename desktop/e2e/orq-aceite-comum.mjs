@@ -7,7 +7,7 @@ import { waitUntil } from './cdp-comum.mjs'
 import { STORE } from './store-acessor.mjs'
 
 export const STEP_TIMEOUT_MS = 60000
-const INTERPRETER_PREFIX = 'Você extrai a definição de uma tarefa'
+const INTERPRETER_PREFIX = 'You extract a task definition'
 const PROJECT_SYMBOL = 'folder'
 const LEADER_LAYER = 'lideranca'
 const IMPLEMENT_LAYER = 'implementacao'

@@ -63,15 +63,15 @@ const KEY_MAP = {
 }
 
 // Oráculo tirado da nota da Etapa 6R-3 (itens 3, 4 e 5): textos literais, sem importar nada do app.
-const INTERPRETER_PREFIX = 'Você extrai a definição de uma tarefa'
+const INTERPRETER_PREFIX = 'You extract a task definition'
 // Etapa 50A: o elenco vem do registro (2 embutidos + 3 sementes); papéis com a capitalização do registro.
 const ROSTER = 'Time desta sessão: Ember (Tech lead), Vexa (Frontend Developer), Kairo (Backend Developer), Sentry (QA Engineer) e Oracle (Researcher).'
 const DELEGATION_RULE =
   'Delegue só quando o pedido exigir algo que você não sabe fazer ou quando o usuário pediu outro agente pelo nome; nesse caso termine a resposta com uma linha exatamente assim: @<Nome>: <pedido>. Nunca delegue para confirmar o que você já respondeu, nem uma resposta que você já deu, e nunca escreva uma delegação vazia como "@<Nome>: nenhum pedido adicional". Quando a tarefa estiver concluída, responda sem essa linha.'
 const PROMPT_RULES =
   'Para registrar progresso, escreva uma linha `$nome = valor` por variável alterada. Use `@time` ao criar uma variável que o outro agente deve ler e `$nome += item` para listas. Execute a instrução agora: não se apresente nem comente o processo.'
-const ALTERNATE_INSTRUCTION = 'É a sua vez. Atualize as variáveis conforme o objetivo.'
-const REJECTION_PREFIX = 'Sua resposta anterior foi rejeitada: '
+const ALTERNATE_INSTRUCTION = 'Your turn. Update the variables toward the goal.'
+const REJECTION_PREFIX = 'Your previous reply was rejected: '
 const STALL_MESSAGE = 'A tarefa parou: o estado não avançou em 3 turnos seguidos.'
 const PASS_STALL_PREFIX = 'A tarefa parou: '
 const PASS_STALL_VEXA_EMBER = 'A tarefa parou: Vexa repassou para Ember 3 vezes sem o estado avançar. Repasses desde o último avanço: Vexa → Ember 3, Ember → Vexa 2.'
@@ -83,7 +83,7 @@ const NAME = { vexa: 'Vexa', ember: 'Ember', kairo: 'Kairo', sentry: 'Sentry', o
 const TITLE = { Vexa: 'Frontend Developer', Ember: 'Tech lead', Kairo: 'Backend Developer', Sentry: 'QA Engineer', Oracle: 'Researcher' }
 const other = (agent) => (agent === 'vexa' ? 'ember' : 'vexa')
 const otherName = (name) => (name === 'Vexa' ? 'Ember' : 'Vexa')
-const roleOf = (name) => `Você é ${name}, ${TITLE[name]}. ${ROSTER} Responda o pedido diretamente, em português, em no máximo 3 frases, salvo quando a instrução pedir só um valor. ${DELEGATION_RULE} ${DECISION_RULE} ${PROJECT_RULE}${PROJECT_CONTEXT}`
+const roleOf = (name) => `You are ${name}, ${TITLE[name]}. ${ROSTER} Responda o pedido diretamente, em português, em no máximo 3 frases, salvo quando a instrução pedir só um valor. ${DELEGATION_RULE} ${DECISION_RULE} ${PROJECT_RULE}${PROJECT_CONTEXT}`
 const DECISION_RULE =
   'Quando precisar de uma decisão do usuário que não seja executar um comando (aprovar algo, escolher entre opções, responder uma pergunta ou revisar um lote), termine a resposta com uma linha exatamente assim: #decisao <tipo>|<título>|<detalhe>|<opção1>;<opção2>. O tipo é aprovacao, escolha, pergunta ou revisao; detalhe e opções podem ficar vazios. Não escreva nada depois dessa linha. Comandos o app já pergunta sozinho.'
 const PROJECT_RULE = 'Você trabalha na pasta do projeto: use as ferramentas só dentro dela e nunca fora.'
@@ -329,7 +329,7 @@ function resetFake(config = {}) {
 const isInterpreter = (entry) => entry.role.startsWith(INTERPRETER_PREFIX)
 const agentCalls = (log) => log.filter((entry) => !isInterpreter(entry) && !entry.role.startsWith(VERIFIER_PREFIX))
 const interpreterCalls = (log) => log.filter(isInterpreter)
-const speakerOf = (entry) => /^Você é (Ember|Vexa),/.exec(entry.role)[1]
+const speakerOf = (entry) => /^You are (Ember|Vexa),/.exec(entry.role)[1]
 
 function variableLine({ name, type, scope = 'compartilhada', readOnly = false, value }) {
   return `- ${name} (${type}, ${scope}${readOnly ? ', somente leitura' : ''}) = ${value}`
@@ -449,7 +449,7 @@ function checkInterpreterMessage(tag, log, destinatario, request) {
   const first = interpreterCalls(log)[0]
   check(
     `${tag} interpretador recebe o time (uma vez, sem prefixo "Time:"), Destinatário, Variáveis existentes e Pedido`,
-    first !== undefined && first.message.startsWith(`${ROSTER} Destinatário: ${destinatario}. Variáveis existentes: `) &&
+    first !== undefined && first.message.startsWith(`${ROSTER} Recipient: ${destinatario}. Existing variables: `) &&
       first.message.endsWith(`. Pedido: ${request}`) &&
       !first.message.includes('Time: ') &&
       first.message.split(ROSTER).length === 2,
@@ -709,7 +709,7 @@ async function estagnacao() {
   return { feed: [...feed, ...next.feed] }
 }
 
-const VERIFIER_PREFIX = 'Você verifica se um objetivo foi atingido'
+const VERIFIER_PREFIX = 'You check whether a goal was met'
 const GOAL_CHECK_LIMIT = 4
 const CHECK_LIMIT_REASON = 'limite de verificações atingido'
 const isVerifier = (entry) => entry.role.startsWith(VERIFIER_PREFIX)

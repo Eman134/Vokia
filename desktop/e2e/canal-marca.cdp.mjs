@@ -13,8 +13,8 @@ const FAKE_DIR = join(OUT_DIR, 'fake')
 const FAKE_CONFIG = join(FAKE_DIR, 'fake-config.json')
 const FAKE_LOG = join(FAKE_DIR, 'fake-log.jsonl')
 const PROJECT_SYMBOL = 'folder'
-const CHANNEL_NOTE_PREFIX = 'Mensagem enviada no canal #'
-const FRONT_NOTE = `${CHANNEL_NOTE_PREFIX}front (membros: Vexa, Kairo).`
+const CHANNEL_NOTE_PREFIX = 'Message sent in channel #'
+const FRONT_NOTE = `${CHANNEL_NOTE_PREFIX}front (members: Vexa, Kairo).`
 const IDLE_WAIT_MS = 2500
 const DELAY_MS = 2500
 const DELEGATION_SCRIPT = ['Vou pedir ao Vexa.\n@Vexa: Resuma o trabalho em uma frase.', 'Feito: tudo pronto.', 'Vexa terminou: tudo pronto.']
@@ -72,7 +72,7 @@ const RUN = {
     check('1: pedido com canal válido termina sem falha', sent !== 'Failed', sent)
     check('1: mensagem do usuário e resposta do Vexa voltam do histórico com o channelId do canal', reloaded.length === 2 && reloaded.every((entry) => channelOf(entry) === front), reloaded)
     const noted = agentCalls().filter((call) => call.message.includes(FRONT_NOTE))
-    check('1: o agente recebe a nota "Mensagem enviada no canal #front (membros: Vexa, Kairo)." uma única vez', noted.length === 1 && noted[0].message.split(FRONT_NOTE).length === 2, agentCalls().map((call) => call.message))
+    check('1: o agente recebe a nota "Message sent in channel #front (members: Vexa, Kairo)." uma única vez', noted.length === 1 && noted[0].message.split(FRONT_NOTE).length === 2, agentCalls().map((call) => call.message))
     check('1: a nota não entra no texto gravado da mensagem do usuário', reloaded[0].text === 'bom dia', reloaded[0].text)
 
     // (2) delegação: só o que envolve o usuário leva a marca

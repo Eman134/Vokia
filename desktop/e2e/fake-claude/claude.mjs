@@ -9,23 +9,23 @@ const FAKE_DIR = process.env.FAKE_CLAUDE_DIR
 const REAL_CLI = process.env.FAKE_CLAUDE_REAL
 const LOG_PATH = join(FAKE_DIR, 'fake-log.jsonl')
 const CONFIG_PATH = join(FAKE_DIR, 'fake-config.json')
-const INTERPRETER_PREFIX = 'Você extrai a definição de uma tarefa'
-const VERIFIER_PREFIX = 'Você verifica se um objetivo foi atingido'
+const INTERPRETER_PREFIX = 'You extract a task definition'
+const VERIFIER_PREFIX = 'You check whether a goal was met'
 const DEFAULT_VERDICT = 'ATINGIDO\nMotivo: critério cumprido'
-const AGENT_ROLE_RE = /^(?:<role>)?Você é ([\p{L}\d]+),/u
-const DESTINATARIO_RE = /Destinatário: ([^\s.]+)\./u
-const PEDIDO_MARK = 'Pedido: '
+const AGENT_ROLE_RE = /^(?:<role>)?You are ([\p{L}\d]+),/u
+const DESTINATARIO_RE = /Recipient: ([^\s.]+)\./u
+const PEDIDO_MARK = 'Request: '
 const COUNT_REQUEST_RE = /\bcont\w*\b.*\baté (\d+)/i
 const ANIMAL_REQUEST_RE = /animal/i
 const SUM_REQUEST_RE = /\d\s*\+\s*\d/
-const COUNT_VAR_RE = /^- contagem \(número, [^)]*\) = (-?\d+)$/m
-const COUNT_OBJECTIVE_RE = /^Objetivo: contar/
-const ANIMALS_OBJECTIVE_RE = /^Objetivo: alternar animais/
+const COUNT_VAR_RE = /^- contagem \(número, [^)]*\): (-?\d+)$/m
+const COUNT_OBJECTIVE_RE = /^goal: contar/
+const ANIMALS_OBJECTIVE_RE = /^goal: alternar animais/
 const ANIMALS_VAR_RE = /^- animais \(lista, /m
-const CONVERSATION_SECTION_RE = /^Conversa recente:\n((?:- .*(?:\n|$))+)/m
+const CONVERSATION_SECTION_RE = /^conversation:\n((?:- .*(?:\n|$))+)/m
 const CONVERSATION_ENTRY_PREFIX = '- '
 const CONVERSATION_SEPARATOR = ', '
-const REQUEST_RE = /^Instrução: Pedido do usuário: (.*)$/m
+const REQUEST_RE = /^(?:instruction|request): Pedido do usuário: (.*)$/m
 const OTHER = { Ember: 'Vexa', Vexa: 'Ember' }
 const DEFAULT_ANIMALS = { Vexa: ['gato', 'cão', 'leão', 'urso', 'lobo'], Ember: ['pato', 'vaca', 'cobra', 'tigre', 'rato'] }
 
@@ -40,9 +40,9 @@ const ENV_SEEN = {
 const SESSIONS_DIR = join(FAKE_DIR ?? '', 'sessoes')
 const SESSIONS_LOG_PATH = join(FAKE_DIR ?? '', 'fake-sessions.jsonl')
 const RESUME_FAILURES_PATH = join(FAKE_DIR ?? '', 'resume-failures.count')
-const INSTRUCTION_RE = /^Instrução: (.*)$/m
+const INSTRUCTION_RE = /^(?:instruction|request): (.*)$/m
 const USER_REQUEST_PREFIX = 'Pedido do usuário: '
-const REQUEST_LINE_RE = /^(?:objetivo|[Ii]nstru(?:ç|c)(?:ã|a)o|[Pp]edido): (.*)$/gm
+const REQUEST_LINE_RE = /^(?:goal|instruction|request): (.*)$/gm
 const REMEMBER_RE = /^lembre: (.+)$/
 const RECALL_RE = /^o que eu disse\?/
 const RUN_RE = /^rode (.+)$/
@@ -51,7 +51,7 @@ const DELAY_RE = /^demore (\d+)s ?(.*)$/
 const WORK_RE = /^trabalhe (\d+)s$/
 const RESPOND_RE = /^responda (.+)$/s
 const LITERAL_NEWLINE = '\\n'
-const REJECTION_MARK = 'Sua resposta anterior foi rejeitada: '
+const REJECTION_MARK = 'Your previous reply was rejected: '
 const LAST_RESPONSE_PATH = join(FAKE_DIR ?? '', 'ultima-resposta.txt')
 // "ferramenta <nome> <json>" chama o servidor MCP real do app com o token do --mcp-config (M13); "ferramenta@tokenerrado" manda um token inválido.
 const TOOL_RE = /^ferramenta(@tokenerrado)? (\w+) (.+)$/s
@@ -190,12 +190,12 @@ function countReply(name, message, role, config, log) {
 
 function animalReply(name, config, log) {
   const sequence = (config.animals ?? DEFAULT_ANIMALS)[name]
-  const turn = log.filter((entry) => entry.role.startsWith(`Você é ${name},`) && ANIMALS_VAR_RE.test(entry.message)).length
+  const turn = log.filter((entry) => entry.role.startsWith(`You are ${name},`) && ANIMALS_VAR_RE.test(entry.message)).length
   return `$animais += ${sequence[Math.min(turn, sequence.length - 1)]}`
 }
 
 function freeReply(message) {
-  // Turno delegado traz só "Instrução: <texto>", sem o "Pedido do usuário".
+  // Turno delegado traz só "instruction: <texto>", sem o "Pedido do usuário".
   const request = REQUEST_RE.exec(message)?.[1] ?? INSTRUCTION_RE.exec(message)?.[1] ?? ''
   const conversation = (CONVERSATION_SECTION_RE.exec(message)?.[1] ?? '')
     .split('\n')
@@ -309,7 +309,7 @@ function replyFor(message) {
   const config = readConfig()
   const log = readLog()
   // Falha injetada num pedido de agente (não no interpretador): a CLI sai com erro, como uma falha real.
-  // A mensagem do 1º turno da sessão traz "Pedido: <texto>" numa linha só; os passos seguintes, "Instrução: <texto>" (step_prompt, orchestrator.rs).
+  // A mensagem do 1º turno da sessão traz "request: <texto>" numa linha só; os passos seguintes, "instruction: <texto>" (step_prompt, prompts.rs).
   if (config.fail && !role.startsWith(INTERPRETER_PREFIX) && requestLines(message).includes(config.fail.match)) {
     process.stderr.write(`${config.fail.text}
 `)

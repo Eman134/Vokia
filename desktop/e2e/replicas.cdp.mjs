@@ -76,7 +76,7 @@ async function run() {
   await waitUntil(async () => ((await evaluate(`Object.values(${STORE('team')}.states).every((state) => state === '${IDLE_STATE}')`)) ? true : null), STEP_TIMEOUT_MS)
   await sleep(SETTLE_MS)
 
-  const calls = apoio.agentCalls().filter((call) => call.role.startsWith(`Você é ${baseName},`) && call.message.includes(WORK_REQUEST))
+  const calls = apoio.agentCalls().filter((call) => call.role.startsWith(`You are ${baseName},`) && call.message.includes(WORK_REQUEST))
   const pids = [...new Set(calls.map((call) => call.pid))]
   check('duas sessões distintas (dois processos) atenderam as duas delegações', pids.length === 2, calls.map((call) => [call.pid, call.session_id]))
   const [first, second] = pids.map((pid) => calls.find((call) => call.pid === pid))

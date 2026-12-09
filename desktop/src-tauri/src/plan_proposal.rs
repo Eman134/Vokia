@@ -34,7 +34,7 @@ pub(crate) fn contains_plan_lot(text: &str) -> bool {
 }
 
 // Front e backend leem a mesma regra: etapas pelo papel de cada agente do time, `apos:` marca paralelo ou sequência.
-pub const PLAN_PROTOCOL_HINT: &str = "Formato do proposal: primeira linha #plano-pronto, depois um marcador por linha: #estimativa ~<tempo>, #lote <n>|<título>|<meta>|<tarefa>; <tarefa> (ao menos um), opcional #roteiro <n>|quem:<agente>~modelo:<modelo>~ctx:<contexto>~arq:<arquivo>~passo:<passo>~pronto:<critério>~nao:<limite>~apos:<n>, <n>, #risco <frase>, #etiquetas <e1>, <e2> e resumo livre. Com time selecionado: monte os lotes pelo papel e pelas instruções de cada agente, com #roteiro quem: só de agentes do time. apos: lista os lotes que precisam terminar antes (sem apos: vale o lote anterior; apos:0 começa junto do lote 1), então lotes com o mesmo apos: rodam em paralelo.";
+pub const PLAN_PROTOCOL_HINT: &str = "Proposal format: first line #plano-pronto, then one marker per line: #estimativa ~<time>; #lote <n>|<title>|<goal>|<task>; <task> (at least one); optional #roteiro <n>|quem:<agent>~modelo:<model>~ctx:<context>~arq:<file>~passo:<step>~pronto:<criterion>~nao:<limit>~apos:<n>, <n>; #risco <sentence>; #etiquetas <t1>, <t2>; plus a free-text summary. With a team selected, build lots from each agent's role and instructions, and #roteiro quem: only names team agents. apos: lists the lots that must finish first (no apos: means the previous lot; apos:0 starts with lot 1); lots with the same apos: run in parallel.";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlanLot {

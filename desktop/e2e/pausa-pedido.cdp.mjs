@@ -7,7 +7,7 @@ import { createCdp, selectBaseProject, sleep, waitUntil } from './cdp-comum.mjs'
 import { STORE } from './store-acessor.mjs'
 
 const PAUSED_AGENT = 'vexa'
-const PAUSED_ROLE = 'Você é Vexa'
+const PAUSED_ROLE = 'You are Vexa'
 const REQUEST_TEXT = 'pausa-e2e: pedido para o Vexa pausado'
 const QUIET_MS = 4000
 const DRAIN_TIMEOUT_MS = 60000

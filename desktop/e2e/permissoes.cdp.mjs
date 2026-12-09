@@ -28,7 +28,7 @@ const REAL_REQUEST_TIMEOUT_MS = 900000
 const PROMPT_WAIT_MS = 60000
 const BUSY_DELAY_S = 8
 const PROJECT_SYMBOL = 'folder'
-const INTERPRETER_PREFIX = 'Você extrai a definição de uma tarefa'
+const INTERPRETER_PREFIX = 'You extract a task definition'
 // A migração do nível é a 10ª e última de MIGRATIONS em db.rs (a nota cita 13ª; o código tem 10 itens).
 const SCHEMA_VERSION_WITH_LEVEL = 10
 const LATEST_SCHEMA_VERSION = 11
@@ -301,7 +301,7 @@ const RUN = {
       resetFake({})
       await ask(project.id, 'ember', 'peça ao Vexa: resuma o trabalho')
       const calls = agentCalls()
-      const roles = new Set(calls.map((entry) => /^Você é (\w+),/.exec(entry.role)?.[1]))
+      const roles = new Set(calls.map((entry) => /^You are (\w+),/.exec(entry.role)?.[1]))
       check('delegação: Ember e Vexa foram chamados', roles.has('Ember') && roles.has('Vexa'), [...roles])
       check('delegação: todos os agentes usam o nível leitura', calls.length >= 2 && calls.every((entry) => optionValue(entry.argv, '--tools') === EXPECTED.leitura.tools && optionValue(entry.argv, '--allowedTools') === EXPECTED.leitura.allowed), calls.map((entry) => entry.argv.slice(-6)))
 

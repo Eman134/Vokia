@@ -39,7 +39,7 @@ const BUTTON = (text) => `[...${PANEL}.querySelectorAll('button')].find((b) => b
 const panelText = () => evaluate(`${PANEL}?.innerText.replace(/\\s+/g, ' ').trim() ?? null`)
 const planOf = (id) => json(`window.__bk.plan.planOf(${JSON.stringify(id)})`)
 const feedLength = () => evaluate('window.__bk.team.feed.length')
-const INTERPRETER_PREFIX = 'Você extrai a definição de uma tarefa'
+const INTERPRETER_PREFIX = 'You extract a task definition'
 const fakeCalls = () =>
   readFileSync(join(FAKE_DIR, 'fake-log.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((call) => !call.role.startsWith(INTERPRETER_PREFIX))
 
@@ -116,7 +116,7 @@ async function pedirPlanoReal() {
   check('as etapas não têm percentual (sem progresso real inventado)', !/\d+\s*%/.test(text), text)
   await waitUntil(`window.__bk.plan.planOf('P-A').state === 'proposto'`, 'proposta')
   const calls = fakeCalls()
-  check('C4 o pedido real chegou ao CLI da Ember com o prompt do plano (profundidade completa)', calls.length === 1 && calls[0].role.includes('Você é Ember') && ['Triagem do item "Plano A"', 'Faça uma pesquisa completa', '#plano-pronto'].every((part) => calls[0].message.includes(part)), calls.map((call) => call.message.slice(-160)))
+  check('C4 o pedido real chegou ao CLI da Ember com o prompt do plano (profundidade completa)', calls.length === 1 && calls[0].role.includes('You are Ember') && ['Triagem do item "Plano A"', 'Faça uma pesquisa completa', '#plano-pronto'].every((part) => calls[0].message.includes(part)), calls.map((call) => call.message.slice(-160)))
   const feed = await json('window.__bk.team.feed.slice(' + before + ').filter((e) => e.type === "message").map((e) => ({ from: e.from, to: e.to, text: e.text }))')
   check('o feed real ganhou o pedido do usuário e a resposta da Ember', feed.length >= 2 && feed.at(-1).from === 'ember' && feed.at(-1).to === 'user' && feed.at(-1).text === PROPOSAL, feed)
   const plan = await planOf('P-A')
@@ -149,7 +149,7 @@ async function vexaRapido() {
   await clickElement(BUTTON('Pedir plano à Vexa'))
   await waitUntil(`window.__bk.plan.planOf('P-B').state === 'proposto'`, 'proposta do Vexa')
   const calls = fakeCalls()
-  check('pedido ao Vexa e profundidade rápida: prompt de pesquisa rápida ("Seja rápido: um lote") enviado ao Vexa', calls.length === 1 && calls[0].role.includes('Você é Vexa') && ['Triagem do item "Plano B"', 'Seja rápido: um lote', '#plano-pronto'].every((part) => calls[0].message.includes(part)), calls.map((call) => call.message.slice(-120)))
+  check('pedido ao Vexa e profundidade rápida: prompt de pesquisa rápida ("Seja rápido: um lote") enviado ao Vexa', calls.length === 1 && calls[0].role.includes('You are Vexa') && ['Triagem do item "Plano B"', 'Seja rápido: um lote', '#plano-pronto'].every((part) => calls[0].message.includes(part)), calls.map((call) => call.message.slice(-120)))
   const plan = await planOf('P-B')
   check('a proposta é do Vexa e o painel diz "Proposta de Vexa"', plan.agent === 'vexa' && plan.proposal === 'Resposta do Vexa em um lote.' && (await panelText()).includes('Proposta de Vexa'), plan)
   await waitUntil(`window.__bk.team.thinkingAgent === undefined`, 'fim do fluxo do Vexa')

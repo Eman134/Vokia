@@ -24,14 +24,14 @@ fn with_test_context(check: impl FnOnce(&Team, &AgentProfile)) {
 fn regra_de_administracao_contem_orientacao_mcp_para_app_commands() {
     assert!(ADMIN_TOOLS_RULE.contains("app_commands_list"));
     assert!(ADMIN_TOOLS_RULE.contains("app_command_call"));
-    assert!(ADMIN_TOOLS_RULE.contains("opcionalmente filtrando domain"));
+    assert!(ADMIN_TOOLS_RULE.contains("optionally filtered by domain"));
     assert!(!TOOLS_RULE.contains("app_command"));
 }
 
 #[test]
 fn tools_rule_vokia_cli_contem_orientacao_cli_para_commands() {
     assert!(TOOLS_RULE_VOKIA_CLI.contains("vokia-cli commands [--domain <dom>]"));
-    assert!(TOOLS_RULE_VOKIA_CLI.contains("vokia-cli cmd <comando> --json <obj>"));
+    assert!(TOOLS_RULE_VOKIA_CLI.contains("vokia-cli cmd <command> --json <obj>"));
 }
 
 #[test]
@@ -71,7 +71,7 @@ fn maestro_role_inclui_orientacoes_conforme_tool_mode() {
         );
         assert!(prompt_cli.contains(MAESTRO_APP_COMMANDS_VOKIA_CLI));
         assert!(prompt_cli.contains("vokia-cli commands [--domain <dom>]"));
-        assert!(prompt_cli.contains("vokia-cli cmd <comando> --json <obj>"));
+        assert!(prompt_cli.contains("vokia-cli cmd <command> --json <obj>"));
         assert!(!prompt_cli.contains(MAESTRO_APP_COMMANDS_MCP));
 
         // Modo None
@@ -107,7 +107,7 @@ fn tok3_catalogo_cli_e_step_prompt_sem_variaveis_ficam_compactos() {
             ToolPromptMode::Mcp,
             false,
         );
-        assert!(!mcp.contains("Comandos disponíveis:"));
+        assert!(!mcp.contains("Available commands:"));
         assert!(!mcp.contains("dummy_tool"));
         assert!(mcp.contains("app_commands_list"));
 
@@ -121,7 +121,7 @@ fn tok3_catalogo_cli_e_step_prompt_sem_variaveis_ficam_compactos() {
             ToolPromptMode::VokiaCli,
             false,
         );
-        assert!(cli.contains("Comandos disponíveis:"));
+        assert!(cli.contains("Available commands:"));
         assert!(cli.contains("list_backlog"));
         assert!(cli.contains("vokia-cli tools"));
         assert!(cli.chars().count() < 2000);
@@ -141,9 +141,9 @@ fn tok3_catalogo_cli_e_step_prompt_sem_variaveis_ficam_compactos() {
         stop: None,
     };
     let prompt = StepPrompts::build(&cache, &plain, &agent, "Oi", ToolPromptMode::VokiaCli, None);
-    assert!(!prompt.opening.contains("variaveis:"));
+    assert!(!prompt.opening.contains("variables:"));
     assert!(!prompt.opening.contains("set_variable"));
-    assert!(prompt.opening.contains("pedido: Oi"));
+    assert!(prompt.opening.contains("request: Oi"));
     assert_eq!(prompt.opening.matches("Oi").count(), 1);
 
     let with_vars = crate::task::TaskDefinition {
@@ -169,10 +169,10 @@ fn tok3_catalogo_cli_e_step_prompt_sem_variaveis_ficam_compactos() {
         ToolPromptMode::Mcp,
         None,
     );
-    assert!(prompt_with_vars.opening.contains("variaveis:"));
+    assert!(prompt_with_vars.opening.contains("variables:"));
     assert!(prompt_with_vars.opening.contains("set_variable"));
-    assert!(prompt_with_vars.opening.contains("objetivo: Contar até 10"));
-    assert!(prompt_with_vars.opening.contains("instrucao: Comece a contagem"));
+    assert!(prompt_with_vars.opening.contains("goal: Contar até 10"));
+    assert!(prompt_with_vars.opening.contains("instruction: Comece a contagem"));
 
     let delegated = StepPrompts::build(
         &cache,
@@ -182,8 +182,8 @@ fn tok3_catalogo_cli_e_step_prompt_sem_variaveis_ficam_compactos() {
         ToolPromptMode::None,
         None,
     );
-    assert!(delegated.opening.contains("objetivo: Oi"));
-    assert!(delegated.opening.contains("instrucao: Axiom pediu: explique o projeto"));
+    assert!(delegated.opening.contains("goal: Oi"));
+    assert!(delegated.opening.contains("instruction: Axiom pediu: explique o projeto"));
 }
 
 #[test]
@@ -191,8 +191,8 @@ fn variavel_compacta_usa_escopo_curto_flag_ro_e_dois_pontos() {
     let team = |rule| {
         crate::task::Variable::system("limite".to_string(), crate::task::VarValue::Number(20), rule)
     };
-    assert_eq!(describe_variable(&team(crate::task::Rule::ReadOnly)), "- limite (número, comp, ro): 20");
-    assert_eq!(describe_variable(&team(crate::task::Rule::Free)), "- limite (número, comp): 20");
+    assert_eq!(describe_variable(&team(crate::task::Rule::ReadOnly)), "- limite (número, shared, ro): 20");
+    assert_eq!(describe_variable(&team(crate::task::Rule::Free)), "- limite (número, shared): 20");
 
     let mut private = crate::task::Variable::system(
         "rascunho".to_string(),
@@ -223,10 +223,10 @@ fn step_prompt_com_variaveis_nao_usa_rotulos_antigos_e_traz_objetivo_uma_vez() {
         stop: None,
     };
     let opening = StepPrompts::build(&cache, &definition, &agent, "Comece", ToolPromptMode::None, None).opening;
-    for legacy in ["Objetivo:", "Variáveis visíveis:", "Instrução:", "Pedido:", "somente leitura"] {
+    for legacy in ["Objetivo:", "Variáveis visíveis:", "Instrução:", "Pedido:", "somente leitura", "objetivo:", "instrucao:", "variaveis:"] {
         assert!(!opening.contains(legacy), "{legacy} não deveria aparecer: {opening}");
     }
-    assert_eq!(opening.matches("objetivo: Contar").count(), 1);
+    assert_eq!(opening.matches("goal: Contar").count(), 1);
 }
 
 #[test]
@@ -282,14 +282,14 @@ fn maestro_e_role_orientam_triagem_com_decisao_e_plano_antes_da_implementacao() 
             false,
         );
         assert!(maestro_manual.contains("create_card"));
-        assert!(maestro_manual.contains("sem delegar a triagem automaticamente ao líder"));
+        assert!(maestro_manual.contains("without auto-delegating triage to the leader"));
         assert!(maestro_manual.contains(MAESTRO_INSTRUCTIONS_MANUAL_TRIAGE));
 
         assert!(MAESTRO_TEAM_RULE_AUTO_TRIAGE.contains("triagem"));
         assert!(MAESTRO_TEAM_RULE_AUTO_TRIAGE.contains("request_decision"));
         assert!(MAESTRO_TEAM_RULE_AUTO_TRIAGE.contains("save_item_plan"));
-        assert!(MAESTRO_TEAM_RULE_MANUAL_TRIAGE.contains("sem delegar a triagem automaticamente"));
-        assert!(MAESTRO_TEAM_RULE_MANUAL_TRIAGE.contains("a menos que o usuário peça explicitamente para triar"));
+        assert!(MAESTRO_TEAM_RULE_MANUAL_TRIAGE.contains("without auto-delegating triage"));
+        assert!(MAESTRO_TEAM_RULE_MANUAL_TRIAGE.contains("unless the user explicitly asks for triage"));
 
         let role_mcp = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::Mcp, ToolScope::Coordinator, None);
         assert!(role_mcp.contains("triagem"));
@@ -365,7 +365,7 @@ fn prompt_da_gitta_traz_o_papel_registrado_entre_identidade_e_camada() {
     for mode in [ToolPromptMode::Mcp, ToolPromptMode::VokiaCli, ToolPromptMode::None] {
         let prompt = role(&gitta, Some(&registered), "Roster.", Some(&layer), "Contexto.", mode, ToolScope::Coordinator, None);
         let positions: Vec<usize> = [
-            "Você é Gitta, Git & GitHub Specialist.",
+            "You are Gitta, Git & GitHub Specialist.",
             "Condição de fim",
             "Fim de task",
             "Regra da camada.",
@@ -494,12 +494,12 @@ fn prompts_diferenciam_citacao_de_nome_e_delegacao_explicita_ou_arroba() {
             let prompt = role(profile, None, "Roster.", None, "Contexto.", mode, ToolScope::Coordinator, None);
             assert!(prompt.contains("@"), "{prompt}");
             assert!(
-                prompt.contains("citar o nome") || prompt.contains("mentioning the name"),
+                prompt.contains("mentioning the name"),
                 "{prompt}"
             );
         }
         let interp = interpreter_role(team, None, None);
         assert!(interp.contains("@"), "{interp}");
-        assert!(interp.contains("citar o nome"), "{interp}");
+        assert!(interp.contains("mentioning an agent's name"), "{interp}");
     });
 }

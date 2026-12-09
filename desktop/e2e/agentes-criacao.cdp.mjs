@@ -260,9 +260,9 @@ async function criar() {
   await composer.clear()
   fake.reset({})
   const sent = await composer.sendText('@Bia desenhe a tela')
-  const call = fake.agentCalls().find((entry) => entry.role.startsWith('Você é Bia'))
+  const call = fake.agentCalls().find((entry) => entry.role.startsWith('You are Bia'))
   verify('crit 3: o pedido chega à Bia (to=bia) e ela responde', sent.request?.to === 'bia' && sent.arrows.includes('bia>user'), { request: sent.request, arrows: sent.arrows })
-  verify('crit 3: o CLI falso recebe "Você é Bia, Designer." com --model sonnet no argv', call !== undefined && call.role.startsWith('Você é Bia, Designer.') && hasModel(call, 'sonnet'), call?.argv)
+  verify('crit 3: o CLI falso recebe "You are Bia, Designer." com --model sonnet no argv', call !== undefined && call.role.startsWith('You are Bia, Designer.') && hasModel(call, 'sonnet'), call?.argv)
   fake.reset({})
   await composer.resetFeed()
   await evaluate(`${STORE('team')}.send('peça ao bia: diga oi', 'ember')`)
@@ -289,7 +289,7 @@ async function reinicio() {
   await sleep(SETTLE_MS)
   fake.reset({})
   const sent = await composer.sendText('@Bia retome')
-  const call = fake.agentCalls().find((entry) => entry.role.startsWith('Você é Bia'))
+  const call = fake.agentCalls().find((entry) => entry.role.startsWith('You are Bia'))
   verify('crit 5: depois do reinício o pedido à Bia ainda usa --model sonnet', sent.request?.to === 'bia' && call !== undefined && hasModel(call, 'sonnet'), call?.argv)
 }
 

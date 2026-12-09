@@ -23,7 +23,7 @@ const STATE_FILE = join(OUT_DIR, 'estado-fases.json')
 const LOG_FILE = join(FAKE_DIR ?? '', 'fake-log.jsonl')
 const SESSIONS_LOG_FILE = join(FAKE_DIR ?? '', 'fake-sessions.jsonl')
 const CONFIG_FILE = join(FAKE_DIR ?? '', 'fake-config.json')
-const INTERPRETER_PREFIX = 'Você extrai a definição de uma tarefa'
+const INTERPRETER_PREFIX = 'You extract a task definition'
 const REAL_CLI = Boolean(process.env.FAKE_CLAUDE_REAL)
 const STEP_TIMEOUT_MS = REAL_CLI ? 600000 : 60000
 const DEAD_TIMEOUT_MS = 20000
@@ -192,7 +192,7 @@ async function phaseSessoes() {
   check('F-a1 controle: antes de qualquer mensagem não há linha em agent_sessions', sessionRows().length === 0, sessionRows())
   const first = await ask(A, 'vexa', 'lembre: banana')
   const rowAd = rowOf(A, 'Vexa')
-  const sessionAd = agentCalls().find((entry) => entry.role.startsWith('Você é Vexa'))?.session_id
+  const sessionAd = agentCalls().find((entry) => entry.role.startsWith('You are Vexa'))?.session_id
   check('F-a1 a 1ª mensagem grava a linha (A,Vexa) com o session_id do LOG', rowAd !== undefined && rowAd.session_id === sessionAd && sessionAd?.startsWith('fake-'), { rowAd, sessionAd, reply: first.reply })
   const spawnsAd = spawns().filter((entry) => entry.session_id === sessionAd)
   check('F-a1 LOG mostra 1 spawn sem --resume para a sessão', spawnsAd.length === 1 && spawnsAd[0].resume === null, spawnsAd)
@@ -218,11 +218,11 @@ async function phaseSessoes() {
   const aFile = join(folders.A, 'a.txt')
   check('F-c2/F-k1 a.txt existe na pasta de A com o conteúdo pedido', existsSync(aFile) && readFileSync(aFile, 'utf8') === 'oi')
   check('F-c2 controle: a.txt não existe na pasta de B', !existsSync(join(folders.B, 'a.txt')))
-  const vexa = agentCalls().filter((entry) => entry.role.startsWith('Você é Vexa'))
+  const vexa = agentCalls().filter((entry) => entry.role.startsWith('You are Vexa'))
   check('F-c2 cada processo roda no cwd do seu projeto (LOG.cwd)', vexa.every((entry) => norm(entry.cwd) === norm(entry.session_id === sessionAd ? folders.A : folders.B)), vexa.map((entry) => [entry.session_id, entry.cwd]))
 
   const delegation = await ask(A, 'ember', 'peça ao Vexa: o que eu disse?')
-  const delegationCalls = agentCalls().filter((entry) => entry.message.includes('o que eu disse?') && entry.role.startsWith('Você é Vexa') && entry.session_id === sessionAd)
+  const delegationCalls = agentCalls().filter((entry) => entry.message.includes('o que eu disse?') && entry.role.startsWith('You are Vexa') && entry.session_id === sessionAd)
   check('F-d1 o pedido delegado chega à sessão (A,Vexa), no cwd de A', delegationCalls.length >= 2 && norm(delegationCalls.at(-1).cwd) === norm(folders.A), delegationCalls.map((entry) => entry.session_id))
   const emberCalls = callsOf(rowOf(A, 'Ember').session_id)
   const afterVexa = emberCalls.find((entry) => entry.message.includes('Vexa respondeu: Você disse: banana, manga'))

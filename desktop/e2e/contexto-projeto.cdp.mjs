@@ -38,7 +38,7 @@ const DESCRIPTION_LIMIT = 500
 const TREE_MAX_ENTRIES = 150
 const MANY_FILES = 300
 const EXCLUDED_DIRS = ['.git', 'node_modules', 'target', 'dist', 'build', '.maestri', '.vokia', '.venv', '__pycache__', '.next']
-const INTERPRETER_PREFIX = 'Você extrai a definição de uma tarefa'
+const INTERPRETER_PREFIX = 'You extract a task definition'
 const IDENTITY_PREFIX = 'Projeto em contexto: "'
 const DESCRIPTION_PREFIX = 'Descrição do projeto: '
 const REPO_PREFIX = 'Repositório do projeto no GitHub: '
@@ -357,7 +357,7 @@ const RUN = {
       await selectProject(live.id)
       resetFake({ script: DELEGATION_SCRIPT })
       const delegated = await submit('@ember peça um resumo ao vexa', (snap, before) => messagesOf(snap.feed.slice(before)).length >= 3)
-      const speakers = agentCalls().map((entry) => /^Você é (\w+),/.exec(entry.role)?.[1])
+      const speakers = agentCalls().map((entry) => /^You are (\w+),/.exec(entry.role)?.[1])
       check('F10 delegação: Ember e Vexa foram chamados e a tarefa terminou sem erro', speakers.includes('Ember') && speakers.includes('Vexa') && errorsOf(delegated).length === 0, { speakers, errors: errorsOf(delegated) })
       agentCalls().forEach((entry, index) => {
         const context = parseContext(entry.role)

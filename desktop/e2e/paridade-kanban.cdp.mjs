@@ -2780,7 +2780,7 @@ async function pb9() {
   await waitUntilTrue(async () => (await itemColumn('IN1')) === 'In progress', 'Iniciar do card move para In progress', 20000)
   await waitUntilTrue(() => runCalls().length >= 1, 'chamada ao CLI do Iniciar do card', 60000)
   let call = runCalls()[0]
-  verify('crit 5: "Iniciar" no CARD roda com o agente do plano (Ember) e o pedido é "Execute o item …"', call.role.startsWith('Você é Ember') && call.message.includes('Execute o item "Título IN1"'), { role: call.role.slice(0, 30), msg: call.message.slice(-120) })
+  verify('crit 5: "Iniciar" no CARD roda com o agente do plano (Ember) e o pedido é "Execute o item …"', call.role.startsWith('You are Ember') && call.message.includes('Execute o item "Título IN1"'), { role: call.role.slice(0, 30), msg: call.message.slice(-120) })
   await waitUntilTrue(async () => (await itemColumn('IN1')) === 'In review', 'IN1 termina em In review', 90000)
   verify('crit 5: ao terminar o item vai a In review (54)', (await itemColumn('IN1')) === 'In review', await itemColumn('IN1'))
   await waitIdle('Iniciar do card termina', 90000)
@@ -2792,7 +2792,7 @@ async function pb9() {
   await clickElement(`document.querySelector('[data-testid="run-item"]')`)
   await waitUntilTrue(() => runCalls().length >= 1, 'chamada do Iniciar do modal', 60000)
   call = runCalls()[0]
-  verify('crit 5: "Iniciar" no MODAL roda com o agente do plano (Ember)', call.role.startsWith('Você é Ember') && call.message.includes('Execute o item "Título IN2"'), { role: call.role.slice(0, 30) })
+  verify('crit 5: "Iniciar" no MODAL roda com o agente do plano (Ember)', call.role.startsWith('You are Ember') && call.message.includes('Execute o item "Título IN2"'), { role: call.role.slice(0, 30) })
   await closeModal()
   await waitIdle('Iniciar do modal termina', 90000)
 
@@ -2801,7 +2801,7 @@ async function pb9() {
   await clickElement(`[...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent.trim() === 'Vexa')`)
   await waitUntilTrue(() => runCalls().length >= 1, 'chamada do Delegar a Vexa', 60000)
   call = runCalls()[0]
-  verify('crit 5: "Delegar a Vexa" roda o item com o Vexa (papel "Frontend Developer"), não com o agente do plano', call.role.startsWith('Você é Vexa') && call.message.includes('Execute o item "Título DG1"'), { role: call.role.slice(0, 30) })
+  verify('crit 5: "Delegar a Vexa" roda o item com o Vexa (papel "Frontend Developer"), não com o agente do plano', call.role.startsWith('You are Vexa') && call.message.includes('Execute o item "Título DG1"'), { role: call.role.slice(0, 30) })
   await closeModal()
   await waitIdle('Delegar a Vexa termina', 90000)
 
@@ -2827,7 +2827,7 @@ async function pb9() {
   await evaluate(`${STORE('agentControl')}.resume('vexa')`)
   await waitUntilTrue(() => runCalls().length >= 1, 'pedido delegado roda ao retomar', 60000)
   await waitUntilTrue(async () => (await itemColumn('DG3')) === 'In review', 'DG3 termina', 90000)
-  verify('crit 5: ao retomar o Vexa o pedido roda com o Vexa e o item termina em In review', runCalls()[0].role.startsWith('Você é Vexa') && (await itemColumn('DG3')) === 'In review', { role: runCalls()[0].role.slice(0, 20) })
+  verify('crit 5: ao retomar o Vexa o pedido roda com o Vexa e o item termina em In review', runCalls()[0].role.startsWith('You are Vexa') && (await itemColumn('DG3')) === 'In review', { role: runCalls()[0].role.slice(0, 20) })
   await waitIdle('pausado termina', 90000)
 
   // delegar com o Vexa ocupado (fila da 54)
@@ -2839,7 +2839,7 @@ async function pb9() {
   await waitUntilTrue(async () => (await itemColumn('DG4')) === 'In progress', 'DG4 em In progress', 20000)
   await closeModal()
   await waitUntilTrue(async () => (await itemColumn('DG4')) === 'In review', 'DG4 termina depois da fila do Vexa', 120000)
-  verify('crit 5: delegar com o Vexa ocupado → o item espera na fila dele, roda depois e termina em In review (a 54 não regrediu)', runCalls().some((c) => c.role.startsWith('Você é Vexa')) && (await itemColumn('DG4')) === 'In review', { calls: runCalls().length, column: await itemColumn('DG4') })
+  verify('crit 5: delegar com o Vexa ocupado → o item espera na fila dele, roda depois e termina em In review (a 54 não regrediu)', runCalls().some((c) => c.role.startsWith('You are Vexa')) && (await itemColumn('DG4')) === 'In review', { calls: runCalls().length, column: await itemColumn('DG4') })
   await waitIdle('ocupado termina', 120000)
 
   // crit 6: falha devolve a Ready

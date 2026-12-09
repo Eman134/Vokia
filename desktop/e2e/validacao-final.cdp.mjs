@@ -199,7 +199,7 @@ const RUN = {
       fake.reset({ script: [LEADER_FIXED] })
       const returned = await invoke('answer_decision', { id: decision.id, answer: `${RETURN}: ${RETURN_MOTIVE}` })
       const calls = fake.agentCalls()
-      check('2: Devolver com motivo é aceito e o líder recebe a devolução com o card e o motivo', returned.err === undefined && calls.length >= 1 && calls[0].role.startsWith('Você é ') && calls[0].message.includes(`Devolvi ${card.id}`) && calls[0].message.includes(RETURN_MOTIVE), { returned, calls: calls.map((call) => call.message.slice(0, 200)) })
+      check('2: Devolver com motivo é aceito e o líder recebe a devolução com o card e o motivo', returned.err === undefined && calls.length >= 1 && calls[0].role.startsWith('You are ') && calls[0].message.includes(`Devolvi ${card.id}`) && calls[0].message.includes(RETURN_MOTIVE), { returned, calls: calls.map((call) => call.message.slice(0, 200)) })
       const again = await invoke('answer_decision', { id: decision.id, answer: CONCLUDE })
       check('2: a decisão devolvida some (responder de novo diz que ela não existe mais)', again.err === DECISION_GONE, again)
       const reopened = await waitDecision(card.id)
@@ -240,7 +240,7 @@ const RUN = {
       const opened = await watchValidation(card.id)
       const calls = fake.agentCalls()
       const reviewing = await cardOf(projectId, card.id)
-      const both = calls.filter((call) => call.role.startsWith(`Você é ${nameOf(branchA)},`) || call.role.startsWith(`Você é ${nameOf(branchB)},`)).length
+      const both = calls.filter((call) => call.role.startsWith(`You are ${nameOf(branchA)},`) || call.role.startsWith(`You are ${nameOf(branchB)},`)).length
       check('4: gateway paralelo com junção até o fim: a "Validação final" abre uma única vez e só quando os dois ramos chegaram (líder + 2 ramos = 3 chamadas concluídas), com o card em In review', sent.err === undefined && both === 2 && calls.length === 3 && opened.decision?.title === VALIDATION_TITLE && opened.callsAtOpen === 3 && (await decisionsOf(card.id)).length === 1 && reviewing?.column === IN_REVIEW, { sent, callsAtOpen: opened.callsAtOpen, roles: calls.map((call) => call.role.slice(0, 30)), decisions: await decisionsOf(card.id), column: reviewing?.column, activity: reviewing?.activity?.map((entry) => entry.text), feed: await feedTail() })
       if (opened.decision) await invoke('answer_decision', { id: opened.decision.id, answer: CONCLUDE })
     })
@@ -251,12 +251,12 @@ const RUN = {
       const branchResult = 'Entendido, sigo sem delegar.'
       fake.reset({ script: [`Vou dividir.\n@${nameOf(branchA)}: faça a parte A`, `@${nameOf(destination)}: revise já`, branchResult, branchResult, branchResult, 'Revisado na junção.'], delayMs: BRANCH_DELAY_MS })
       await invoke('send_request', { text: `Execute ${card.title}`, to: leader, projectId, runId: null, itemId: card.id })
-      const asked = (name) => fake.agentCalls().filter((call) => call.role.startsWith(`Você é ${name},`))
+      const asked = (name) => fake.agentCalls().filter((call) => call.role.startsWith(`You are ${name},`))
       await waitUntil(() => (asked(nameOf(destination)).length >= 1 ? true : null), TURN_TIMEOUT_MS)
       await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
       const calls = fake.agentCalls()
       const toDestination = asked(nameOf(destination))
-      check('5: paralelo em que um ramo delega ao destino da junção: o destino recebe o trabalho uma única vez, na junção (com o resultado dos ramos, depois de todos eles)', toDestination.length === 1 && toDestination[0].message.includes(JOIN_RESULT_PREFIX) && toDestination[0].message.includes(`${nameOf(branchA)}:`) && toDestination[0].message.includes(`${nameOf(branchB)}:`) && calls.at(-1)?.role.startsWith(`Você é ${nameOf(destination)},`) === true, { toDestination: toDestination.map((call) => call.message.slice(0, 260)), roles: calls.map((call) => call.role.slice(0, 30)) })
+      check('5: paralelo em que um ramo delega ao destino da junção: o destino recebe o trabalho uma única vez, na junção (com o resultado dos ramos, depois de todos eles)', toDestination.length === 1 && toDestination[0].message.includes(JOIN_RESULT_PREFIX) && toDestination[0].message.includes(`${nameOf(branchA)}:`) && toDestination[0].message.includes(`${nameOf(branchB)}:`) && calls.at(-1)?.role.startsWith(`You are ${nameOf(destination)},`) === true, { toDestination: toDestination.map((call) => call.message.slice(0, 260)), roles: calls.map((call) => call.role.slice(0, 30)) })
     })
   },
 }

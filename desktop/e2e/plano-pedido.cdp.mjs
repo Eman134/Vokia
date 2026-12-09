@@ -45,7 +45,7 @@ const BUTTON = (root, text) => `[...(${root}?.querySelectorAll('button') ?? [])]
 const dialogTitle = () => textOf(`${DIALOG}?.querySelector('header b')`)
 const AGENT_OPTION = (id) => `window.__pp.host.querySelector('[role="radio"][data-agent="${id}"]')`
 const planOf = (id) => json(`window.__pp.plan.planOf(${JSON.stringify(id)})`)
-const INTERPRETER_PREFIX = 'Você extrai a definição de uma tarefa'
+const INTERPRETER_PREFIX = 'You extract a task definition'
 const fakeCalls = () =>
   readFileSync(join(FAKE_DIR, 'fake-log.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((call) => !call.role.startsWith(INTERPRETER_PREFIX))
 
@@ -231,7 +231,7 @@ async function pedirComNota() {
   })
   const calls = fakeCalls()
   const message = calls[0]?.message ?? ''
-  check('o pedido real foi para a Vexa, com profundidade rápida e a nota como instrução do usuário', calls.length === 1 && calls[0].role.includes('Você é Vexa') && message.includes('Seja rápido') && message.includes(`${NOTE_PREFIX}\n${NOTE}`), message.slice(-500))
+  check('o pedido real foi para a Vexa, com profundidade rápida e a nota como instrução do usuário', calls.length === 1 && calls[0].role.includes('You are Vexa') && message.includes('Seja rápido') && message.includes(`${NOTE_PREFIX}\n${NOTE}`), message.slice(-500))
   check('a instrução final segue como último parágrafo do prompt', message.split('\n\n').at(-1).startsWith('Quando terminar'), message.slice(-200))
   await waitUntil(`window.__pp.backlog.items.find((current) => current.id === 'PP-A')?.planNote !== undefined`, 'nota na store')
   await sleep(SETTLE_MS)

@@ -43,7 +43,7 @@ const ALLOWED_TOOLS = [
   'Bash(cargo test *)', 'Bash(cargo build *)', 'Bash(cargo check *)', 'Bash(cargo fmt --check)', 'Bash(cargo clippy *)',
 ].join(',')
 const PROJECT_RULE = 'Você trabalha na pasta do projeto: use as ferramentas só dentro dela e nunca fora.'
-const INTERPRETER_PREFIX = 'Você extrai a definição de uma tarefa'
+const INTERPRETER_PREFIX = 'You extract a task definition'
 const STORE_JS = STORE('team')
 const PROJECTS_STORE_JS = `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('projects')`
 const INPUT_SELECTOR = 'form input[role="combobox"]'

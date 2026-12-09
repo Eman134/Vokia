@@ -67,7 +67,7 @@ fn nota_do_canal_entra_uma_vez_no_fim_do_pedido() {
 
     let request = with_channel_note("faça isso", Some(&found));
 
-    assert!(request.starts_with("faça isso\nMensagem enviada no canal #front (membros: Vexa, Kairo)."));
+    assert!(request.starts_with("faça isso\nMessage sent in channel #front (members: Vexa, Kairo)."));
     assert!(request.contains("#convidar-canal"));
 }
 
