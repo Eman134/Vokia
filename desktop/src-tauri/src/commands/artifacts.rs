@@ -8,7 +8,7 @@ use crate::db::{
     Artifact, ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, ArtifactKind, ArtifactSummary,
     BacklogItem, DbError, DbState, NewArtifactDocument, ARTIFACT_KINDS,
 };
-use crate::orchestrator::emit_artifacts_changed;
+use crate::orchestrator::{emit_artifacts_changed, publish_plan_stage_change};
 
 use super::backlog::notify_backlog_changed;
 
@@ -224,14 +224,18 @@ pub(crate) fn set_artifact_criterion_exec(
 ) -> Result<(), String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    db.set_artifact_criterion(
-        args.project_id,
-        &args.artifact_id,
-        &args.criterion_id,
-        args.done,
-    )
-    .map_err(|error| error.to_string())?;
+    let stage = db
+        .set_artifact_criterion(
+            args.project_id,
+            &args.artifact_id,
+            &args.criterion_id,
+            args.done,
+        )
+        .map_err(|error| error.to_string())?;
     notify_backlog_changed(app, args.project_id);
+    if let Some(stage_id) = stage {
+        let _ = publish_plan_stage_change(app, args.project_id, &stage_id);
+    }
     Ok(())
 }
 
