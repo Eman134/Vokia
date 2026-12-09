@@ -318,3 +318,117 @@ fn update_card_aparece_em_tools_list_com_titulo_limitado_e_so_id_obrigatorio() {
         .tool_names(crate::mcp::ToolScope::Coordinator)
         .contains(&"mcp__vokia__update_card".to_string()));
 }
+
+#[test]
+fn update_card_com_completed_stage_ids_normaliza_sincroniza_criterios_e_devolve_next_stage() {
+    let world = world();
+    let project = world.project("a");
+    let axiom = world.agent("axiom", "Axiom", project);
+    let events: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let sink = events.clone();
+    world.app.handle().listen(EVENT_NAME, move |event| {
+        sink.lock()
+            .unwrap()
+            .push(serde_json::from_str(event.payload()).unwrap());
+    });
+
+    world.call(&axiom, "create_card", json!({ "title": "Fluxo" }));
+    let plan = world.call(
+        &axiom,
+        "save_item_plan",
+        json!({
+            "item_id": "T1",
+            "state": "vinculado",
+            "proposal": "Resumo\n#lote 1|Backend|Base pronta|Criar tabela\n#lote 2|Revisao|QA ok|Validar fluxo\n#lote 3|Entrega|PR aberto|Finalizar",
+            "plan": { "id": "T1", "name": "Plano", "meta": "~20min" },
+            "agent": "axiom"
+        }),
+    );
+    assert!(!plan.is_error, "{}", plan.text);
+
+    let step1 = update(
+        &world,
+        &axiom,
+        json!({ "id": "T1", "completed_stage_ids": ["T1.1"] }),
+    );
+    assert!(!step1.is_error, "{}", step1.text);
+    let body1: Value = serde_json::from_str(&step1.text).expect("json step1");
+    assert_eq!(body1["itemId"], json!("T1"));
+    assert_eq!(body1["completedStages"], json!(["plano-T1.1"]));
+    assert_eq!(body1["nextStage"]["stageId"], json!("plano-T1.2"));
+
+    let step2 = update(
+        &world,
+        &axiom,
+        json!({ "id": "T1", "completed_stage_ids": ["plano-T1.2", "c3"] }),
+    );
+    assert!(!step2.is_error, "{}", step2.text);
+    let body2: Value = serde_json::from_str(&step2.text).expect("json step2");
+    assert_eq!(body2["completedStages"], json!(["plano-T1.2", "plano-T1.3"]));
+    assert_eq!(body2["nextStage"], Value::Null);
+
+    let stage_columns: Vec<(String, Option<String>)> = world
+        .cards(project)
+        .into_iter()
+        .filter(|card| card.id.starts_with("plano-T1."))
+        .map(|card| (card.id, card.column))
+        .collect();
+    for stage in ["plano-T1.1", "plano-T1.2", "plano-T1.3"] {
+        assert!(
+            stage_columns.iter().any(|(id, col)| {
+                id == stage && col.as_deref().is_some_and(crate::db::is_stage_finished)
+            }),
+            "etapa {stage} deveria estar finalizada (In review/Done): {stage_columns:?}"
+        );
+    }
+
+    let criteria: Vec<(String, bool)> = world
+        .db()
+        .list_artifacts(project)
+        .unwrap()
+        .into_iter()
+        .flat_map(|artifact| artifact.criteria)
+        .map(|criterion| (criterion.id, criterion.done))
+        .collect();
+    for cid in ["c1", "c2", "c3"] {
+        assert!(
+            criteria.iter().any(|(id, done)| id == cid && *done),
+            "critério {cid} deveria estar marcado: {criteria:?}"
+        );
+    }
+
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let seen = events.lock().unwrap().clone();
+    assert!(seen.iter().any(|e| e["type"] == json!("backlog-changed")), "{seen:?}");
+    assert!(seen.iter().any(|e| e["type"] == json!("artifacts-changed")), "{seen:?}");
+}
+
+#[test]
+fn update_card_com_completed_stage_ids_ignora_vazios_e_mantem_next_stage_pendente() {
+    let world = world();
+    let project = world.project("a");
+    let axiom = world.agent("axiom", "Axiom", project);
+    world.call(&axiom, "create_card", json!({ "title": "Fluxo" }));
+    world.call(
+        &axiom,
+        "save_item_plan",
+        json!({
+            "item_id": "T1",
+            "state": "vinculado",
+            "proposal": "Resumo\n#lote 1|Backend|Base pronta|Criar tabela",
+            "plan": { "id": "T1", "name": "Plano", "meta": "~10min" },
+            "agent": "axiom"
+        }),
+    );
+
+    let outcome = update(
+        &world,
+        &axiom,
+        json!({ "id": "T1", "completed_stage_ids": ["", "   "] }),
+    );
+
+    assert!(!outcome.is_error, "{}", outcome.text);
+    let body: Value = serde_json::from_str(&outcome.text).expect("json");
+    assert_eq!(body["completedStages"], json!([]));
+    assert_eq!(body["nextStage"]["stageId"], json!("plano-T1.1"));
+}

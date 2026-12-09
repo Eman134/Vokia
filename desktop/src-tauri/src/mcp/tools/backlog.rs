@@ -4,11 +4,11 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::{Agent, AgentRegistry, Team};
 use crate::db::{
-    artifact_id, board_column, plan_stage_number, AgentActor, BacklogItem, CardOperation, CardOutcome,
-    CardResponsible, Db, DbError, DbState, OrchestrationSnapshot,
+    artifact_id, board_column, is_stage_finished, plan_stage_number, AgentActor, BacklogItem,
+    CardOperation, CardOutcome, CardResponsible, Db, DbError, DbState, OrchestrationSnapshot,
 };
 use crate::orchestration::snapshot::{find_team, team_leader, team_leaders, TeamLeader};
-use crate::orchestrator::emit_backlog_changed;
+use crate::orchestrator::{emit_artifacts_changed, emit_backlog_changed};
 
 use super::super::registry::Binding;
 use super::coordination::orchestration_snapshot;
@@ -432,36 +432,89 @@ pub(super) fn update_card(app: &AppHandle, binding: &Binding, args: UpdateArgs) 
 
     let state = app.state::<crate::db::DbState>();
     let db = state.require().map_err(|e| e.to_string())?;
-    for stage_id in &args.completed_stage_ids {
-        let trimmed = stage_id.trim();
-        if !trimmed.is_empty() {
-            let _ = db.set_task_stage_state(binding.project_id, trimmed, "concluida");
-        }
+    let completed_stages: Vec<String> = args
+        .completed_stage_ids
+        .iter()
+        .filter_map(|stage_id| normalize_stage_id(&args.id, stage_id))
+        .collect();
+    for stage_id in &completed_stages {
+        db.set_task_stage_state(binding.project_id, stage_id, "concluida")
+            .map_err(|error| refusal_or_system(&error))?;
+    }
+    if !completed_stages.is_empty() {
+        record_backlog_change(
+            app,
+            binding,
+            vec![format!(
+                "Etapas concluídas em {}: {}.",
+                args.id,
+                completed_stages.join(", ")
+            )],
+        );
+        let _ = emit_artifacts_changed(app, binding.project_id);
     }
 
     let orch = db.orchestration().map_err(|e| e.to_string())?;
-    let next_stage = orch
-        .task_stages
-        .iter()
-        .find(|s| {
-            s.project_id == binding.project_id
-                && s.item_id.starts_with(&format!("{}.", args.id))
-                && s.state != "concluida"
-        })
-        .map(|s| {
-            json!({
-                "stageId": s.item_id,
-                "agent": s.agent,
-                "layerId": s.layer_id,
-                "state": s.state,
+    let plan_stages = db.plan_stages(binding.project_id, &args.id).unwrap_or_default();
+    let next_stage = if !plan_stages.is_empty() {
+        plan_stages
+            .iter()
+            .find(|stage| !stage.column.as_deref().is_some_and(is_stage_finished))
+            .map(|stage| {
+                let orch_stage = orch
+                    .task_stages
+                    .iter()
+                    .find(|s| s.project_id == binding.project_id && s.item_id == stage.id);
+                json!({
+                    "stageId": stage.id,
+                    "agent": orch_stage.map_or(stage.who.as_str(), |s| s.agent.as_str()),
+                    "layerId": orch_stage.and_then(|s| s.layer_id.as_deref()),
+                    "state": orch_stage.map_or("pendente", |s| s.state.as_str()),
+                })
             })
-        });
+    } else {
+        let plan_prefix = format!("{}.", artifact_id(&args.id));
+        let raw_prefix = format!("{}.", args.id);
+        orch.task_stages
+            .iter()
+            .find(|s| {
+                s.project_id == binding.project_id
+                    && (s.item_id.starts_with(&plan_prefix) || s.item_id.starts_with(&raw_prefix))
+                    && s.state != "concluida"
+            })
+            .map(|s| {
+                json!({
+                    "stageId": s.item_id,
+                    "agent": s.agent,
+                    "layerId": s.layer_id,
+                    "state": s.state,
+                })
+            })
+    };
 
     to_json(&json!({
         "itemId": args.id,
-        "completedStages": args.completed_stage_ids,
+        "completedStages": completed_stages,
         "nextStage": next_stage,
     }))
+}
+
+fn normalize_stage_id(item_id: &str, raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.starts_with("plano-") {
+        return Some(trimmed.to_string());
+    }
+    if trimmed.starts_with(&format!("{item_id}.")) {
+        return Some(format!("plano-{trimmed}"));
+    }
+    let lot_str = trimmed.strip_prefix('c').unwrap_or(trimmed);
+    if let Ok(number) = lot_str.parse::<u32>() {
+        return Some(format!("{}.{number}", artifact_id(item_id)));
+    }
+    Some(trimmed.to_string())
 }
 
 #[derive(Deserialize)]
