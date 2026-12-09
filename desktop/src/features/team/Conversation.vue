@@ -20,6 +20,7 @@ import {
 import MessageEntry from './MessageEntry.vue'
 import TaskRunCard from './taskCard/TaskRunCard.vue'
 import TaskRunMini from './taskCard/TaskRunMini.vue'
+import TaskProgressTimeline from './TaskProgressTimeline.vue'
 import { ENDED_PHASES, type LinkedArtifact } from './taskCard/taskCardApi'
 import { currentStage } from './taskCard/taskRunView'
 import { useTaskCards } from './taskCard/useTaskCards'
@@ -122,8 +123,9 @@ const threadRunCards = computed(() =>
   threadRootId.value ? taskCards.cardsOf(projectsStore.selected?.id ?? null, threadRootId.value) : [],
 )
 const runCardById = computed(() => new Map(threadRunCards.value.map((card) => [card.execution.id, card])))
+const latestRunCard = computed(() => threadRunCards.value.at(-1))
 const liveRunCard = computed(() => {
-  const latest = threadRunCards.value.at(-1)
+  const latest = latestRunCard.value
   return latest && !ENDED_PHASES.has(latest.phase) ? latest : undefined
 })
 const liveRunCardEl = ref<HTMLElement | null>(null)
@@ -706,7 +708,11 @@ watch(
       :agents="scopedAgentIds"
       :item-id="activeThreadItemId"
     />
-    <ConversationComposer v-if="projectsStore.selected !== null" />
+    <ConversationComposer v-if="projectsStore.selected !== null">
+      <template #top>
+        <TaskProgressTimeline v-if="latestRunCard" :card="latestRunCard" />
+      </template>
+    </ConversationComposer>
     <ArtifactLightbox :artifact="lightboxArtifact" @close="lightboxArtifact = null" />
   </section>
 </template>

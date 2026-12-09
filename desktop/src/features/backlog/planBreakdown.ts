@@ -21,7 +21,8 @@ export interface BreakdownStep {
   flowState?: TaskStageState
 }
 
-// Camada e nome de cada etapa vêm do fluxo do time; o estado da etapa pesa mais que a coluna do card.
+// Camada e nome de cada etapa vêm do fluxo do time; o estado da etapa pesa mais que a coluna do card,
+// exceto quando a coluna já diz que a etapa terminou (In review ou Done), como no artefato e no card vivo.
 export interface StageFlow {
   stages: readonly OrchTaskStage[]
   layerName: (layerId: string) => string | undefined
@@ -61,6 +62,7 @@ const COLUMN_STATUS: Partial<Record<BacklogColumn, BreakdownStatus>> = {
   Done: 'concluído',
 }
 const DEFAULT_STATUS: BreakdownStatus = 'pronto'
+const FINISHED_STATUSES: readonly BreakdownStatus[] = ['em revisão', 'concluído']
 
 function statusFromColumn(column: BacklogColumn | undefined): BreakdownStatus {
   return (column && COLUMN_STATUS[column]) || DEFAULT_STATUS
@@ -68,7 +70,7 @@ function statusFromColumn(column: BacklogColumn | undefined): BreakdownStatus {
 
 function flowDetails(stageId: string | undefined, column: BreakdownStatus, flow?: StageFlow): Pick<BreakdownStep, 'status' | 'layer' | 'edge' | 'flowState'> {
   const state = stageId === undefined ? undefined : flow?.stages.find((candidate) => candidate.itemId === stageId)
-  if (state === undefined) return { status: column }
+  if (state === undefined || FINISHED_STATUSES.includes(column)) return { status: column }
   const layer = state.layerId === null ? undefined : flow?.layerName(state.layerId)
   const edge = state.edgeId === null ? undefined : flow?.edgeLabel(state.edgeId)
   return {
@@ -94,6 +96,10 @@ function directStageNumber(stageId: string, itemId: string): number | undefined 
   return Number(suffix)
 }
 
+export function finishedSteps(breakdown: PlanBreakdown): number {
+  return breakdown.steps.filter((step) => FINISHED_STATUSES.includes(step.status)).length
+}
+
 export function planSummaryLabel(count: number, estimate?: string): string {
   const base = i18n.global.t('backlog.plan.summaryCount', { count }, count)
   const trimmedEstimate = estimate?.trim()
@@ -117,10 +123,6 @@ export function breakdownOf(
 
     const who = (stage?.who?.trim() || lot.script?.who?.trim()) || undefined
     const details = flowDetails(stage?.id, stage ? statusFromColumn(stage.column) : 'proposta', flow)
-    const criterionDone = item.criteria?.some((c) => c.id === `crit-${lot.n}` && c.done) ?? false
-    if (criterionDone && details.status !== 'em andamento') {
-      details.status = 'concluído'
-    }
 
     steps.push({
       id: `${item.id}.${lot.n}`,

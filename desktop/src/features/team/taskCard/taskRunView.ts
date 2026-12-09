@@ -1,25 +1,32 @@
 import type { TaskCardSnapshot, TaskCardStage, TaskPhase } from './taskCardApi'
 
-export type StageProgress = 'done' | 'running' | 'waiting' | 'pending'
+export type StageProgress = 'done' | 'review' | 'running' | 'waiting' | 'pending'
 
 // Espelham STAGE_* de src-tauri/src/orchestration/stages.rs.
 const STAGE_RUNNING = 'em_andamento'
 const STAGE_WAITING = 'aguardando'
 const STAGE_DONE = 'concluida'
+const FINISHED_PROGRESS: ReadonlySet<StageProgress> = new Set(['done', 'review'])
 
+// Mesma regra do artefato (isStageDone) e do backend (is_stage_finished): etapa em revisão já terminou o trabalho.
 export function stageProgress(stage: TaskCardStage): StageProgress {
-  if (stage.column === 'Done' || stage.state === STAGE_DONE) return 'done'
+  if (stage.column === 'Done') return 'done'
+  if (stage.column === 'In review' || stage.state === STAGE_DONE) return 'review'
   if (stage.state === STAGE_WAITING) return 'waiting'
-  if (stage.state === STAGE_RUNNING || stage.column === 'In progress' || stage.column === 'In review') return 'running'
+  if (stage.state === STAGE_RUNNING || stage.column === 'In progress') return 'running'
   return 'pending'
 }
 
+export function isStageFinished(stage: TaskCardStage): boolean {
+  return FINISHED_PROGRESS.has(stageProgress(stage))
+}
+
 export function currentStage(card: TaskCardSnapshot): TaskCardStage | undefined {
-  return card.stages.find((stage) => stageProgress(stage) !== 'done')
+  return card.stages.find((stage) => !isStageFinished(stage))
 }
 
 export function doneStages(card: TaskCardSnapshot): number {
-  return card.stages.filter((stage) => stageProgress(stage) === 'done').length
+  return card.stages.filter(isStageFinished).length
 }
 
 export const PHASE_TONE: Record<TaskPhase, string> = {
