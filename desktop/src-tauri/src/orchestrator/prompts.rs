@@ -253,12 +253,14 @@ impl StepPrompts {
         tool_mode: ToolPromptMode,
         card: Option<&str>,
     ) -> Self {
-        let prompt = |conversation_items, with_request| {
+        let follow_up_instruction =
+            super::delegation_brief::strip_resume_redundant_sections(instruction);
+        let prompt = |conversation_items, with_request, step_instruction| {
             step_prompt(
                 cache,
                 definition,
                 agent,
-                instruction,
+                step_instruction,
                 conversation_items,
                 with_request,
                 tool_mode,
@@ -266,9 +268,9 @@ impl StepPrompts {
             )
         };
         Self {
-            opening: prompt(CONVERSATION_ITEMS, true),
-            follow_up: prompt(NO_CONVERSATION, false),
-            minimal: prompt(RECOVERY_CONVERSATION_ITEMS, true),
+            opening: prompt(CONVERSATION_ITEMS, true, instruction),
+            follow_up: prompt(NO_CONVERSATION, false, &follow_up_instruction),
+            minimal: prompt(RECOVERY_CONVERSATION_ITEMS, true, instruction),
         }
     }
 }

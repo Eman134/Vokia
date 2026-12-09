@@ -22,6 +22,14 @@ pub(crate) fn build_command(
     build_command_with_resume(program, user_args, role, model, access, message, None)
 }
 
+fn build_stdin_content(role: &str, message: &str, resume_session: Option<&str>) -> String {
+    if resume_session.is_some_and(|id| !id.trim().is_empty()) || role.trim().is_empty() {
+        message.to_string()
+    } else {
+        format!("{role}\n\n{message}")
+    }
+}
+
 pub(crate) fn build_command_with_resume(
     program: &Path,
     user_args: &[String],
@@ -71,7 +79,7 @@ pub(super) async fn run_turn(
     if let Some((session, cli_path)) = vokia_cli {
         super::inject_vokia_cli_env(&mut command, session, cli_path);
     }
-    let prompt = format!("{role}\n\n{message}");
+    let prompt = build_stdin_content(role, message, resume_session);
     let mut activity = TurnActivity::default();
     let mut plan_state = crate::orchestrator::turn_plan::ClaudePlanState::default();
     let mut last_at = std::time::Instant::now();
@@ -338,4 +346,18 @@ pub(crate) fn parse_json_output_with_provider(
         usage,
         session_id: found_session_id,
     })
+}
+
+#[cfg(test)]
+mod resume_prompt_tests {
+    use super::build_stdin_content;
+
+    #[test]
+    fn opencode_resume_omits_role_and_fresh_includes_role() {
+        let fresh = build_stdin_content("Você é dev.", "Nova tarefa", None);
+        assert_eq!(fresh, "Você é dev.\n\nNova tarefa");
+
+        let resumed = build_stdin_content("Você é dev.", "Nova tarefa", Some("ses_123"));
+        assert_eq!(resumed, "Nova tarefa");
+    }
 }

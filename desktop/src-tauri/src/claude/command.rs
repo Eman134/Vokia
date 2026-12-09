@@ -299,7 +299,9 @@ pub(crate) fn agent_command(
             }
         }
     }
-    command.args(["--append-system-prompt", role]);
+    if !role.trim().is_empty() {
+        command.args(["--append-system-prompt", role]);
+    }
     command
 }
 

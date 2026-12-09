@@ -50,11 +50,13 @@ impl LiveSession {
         resume: Option<&str>,
         mcp: Option<McpSession>,
     ) -> Result<Self, ClaudeError> {
+        let resume_id = resume.map(str::trim).filter(|s| !s.is_empty());
+        let role_for_cli = if resume_id.is_some() { "" } else { role };
         let mut command = agent_command(
             program,
             user_args,
             &["-p", "--input-format", "stream-json"],
-            role,
+            role_for_cli,
             model,
             access,
             mcp.as_ref().and_then(McpSession::config),
@@ -65,7 +67,7 @@ impl LiveSession {
             "--permission-prompt-tool",
             PERMISSION_PROMPT_TOOL,
         ]);
-        if let Some(session_id) = resume {
+        if let Some(session_id) = resume_id {
             command.args(["--resume", session_id]);
         }
         command

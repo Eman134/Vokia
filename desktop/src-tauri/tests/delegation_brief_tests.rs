@@ -126,3 +126,31 @@ fn notify_true_aceita_apenas_task_enquanto_notify_false_exige_brief_completo() {
     assert!(error.contains("what"), "{error}");
     assert!(error.contains("why, done, returns"), "{error}");
 }
+
+#[test]
+fn strip_resume_remove_papel_e_instrucoes_fixas_mantendo_4w_tarefa_limites_e_retorno() {
+    let rendered = full().render(ROLE, Some("implementar"), Some("T3"));
+    let resumed = strip_resume_redundant_sections(&rendered);
+
+    assert!(!resumed.contains("<papel>"), "{resumed}");
+    assert!(!resumed.contains(ROLE), "{resumed}");
+    assert!(!resumed.contains("<instrucoes>"), "{resumed}");
+    assert!(!resumed.contains(INSTRUCTIONS), "{resumed}");
+    assert!(resumed.contains("<limites>Não tocar em código</limites>"), "{resumed}");
+    assert!(resumed.contains("<4w>"), "{resumed}");
+    assert!(resumed.contains("O quê: Escrever o roteiro do T3"), "{resumed}");
+    assert!(resumed.contains("<tarefa tipo=\"implementar\" card=\"T3\">"), "{resumed}");
+    assert!(resumed.contains("Pronto quando: Cenas somam no máximo 60s"), "{resumed}");
+    assert!(resumed.contains("<retorno>"), "{resumed}");
+
+    let without_limits = BriefFields { limits: None, ..full() }.render(ROLE, None, None);
+    let resumed_no_limits = strip_resume_redundant_sections(&without_limits);
+    assert!(!resumed_no_limits.contains("<papel>"), "{resumed_no_limits}");
+    assert!(!resumed_no_limits.contains("<instrucoes>"), "{resumed_no_limits}");
+    assert!(!resumed_no_limits.contains("<limites>"), "{resumed_no_limits}");
+    assert!(resumed_no_limits.contains("<4w>"), "{resumed_no_limits}");
+    assert!(resumed_no_limits.contains("<tarefa>"), "{resumed_no_limits}");
+    assert!(resumed_no_limits.contains("<retorno>"), "{resumed_no_limits}");
+
+    assert_eq!(strip_resume_redundant_sections("Apenas texto simples"), "Apenas texto simples");
+}

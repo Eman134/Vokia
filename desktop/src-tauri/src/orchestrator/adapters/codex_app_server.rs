@@ -1105,6 +1105,8 @@ pub fn build_thread_start_params(params: &ThreadParams<'_>) -> Json {
 
 pub fn build_thread_resume_params(thread_id: &str, params: &ThreadParams<'_>) -> Json {
     let mut map = build_thread_common_params(params);
+    // Ao retomar uma thread existente, o servidor já possui `developerInstructions` do `thread/start`.
+    map.remove("developerInstructions");
     map.insert("threadId".to_string(), json!(thread_id));
     Json::Object(map)
 }

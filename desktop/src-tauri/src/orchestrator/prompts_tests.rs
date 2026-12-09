@@ -503,3 +503,64 @@ fn prompts_diferenciam_citacao_de_nome_e_delegacao_explicita_ou_arroba() {
         assert!(interp.contains("mentioning an agent's name"), "{interp}");
     });
 }
+
+#[test]
+fn follow_up_no_resume_omite_papel_instrucoes_card_e_conversa_mantendo_4w_e_tarefa() {
+    let agent = Agent::ember();
+    let mut cache = crate::task::Cache::default();
+    let _ = cache.start_task(
+        crate::task::ActiveTask {
+            objetivo: "Implementar fluxo".to_string(),
+            participants: vec![agent.clone()],
+            long_request: None,
+            outcome: None,
+        },
+        Vec::new(),
+    );
+    cache.push_conversation(vec!["Usuário: Mensagem anterior da conversa".to_string()]);
+    let definition = crate::task::TaskDefinition {
+        kind: crate::task::TaskKind::Demanda,
+        nova_tarefa: true,
+        objetivo: "Implementar fluxo".to_string(),
+        criterion: String::new(),
+        verify: false,
+        participants: vec![agent.clone()],
+        alternate: false,
+        variables: Vec::new(),
+        stop: None,
+    };
+    let brief = crate::orchestrator::delegation_brief::BriefFields {
+        what: Some("Criar endpoint de login".to_string()),
+        why: Some("Permitir autenticação".to_string()),
+        where_: Some("src/auth.rs".to_string()),
+        when: Some("Agora".to_string()),
+        task: "Implementar POST /login".to_string(),
+        done: Some("Testes passando".to_string()),
+        limits: Some("Não alterar schema".to_string()),
+        returns: Some("Devolva ao líder".to_string()),
+    }
+    .render("Você é Kairo, Dev", Some("implementar"), Some("T9"));
+
+    let prompts = StepPrompts::build(
+        &cache,
+        &definition,
+        &agent,
+        &brief,
+        ToolPromptMode::Mcp,
+        Some("Card T9: Login"),
+    );
+
+    assert!(prompts.opening.contains("<papel>Você é Kairo, Dev</papel>"), "{}", prompts.opening);
+    assert!(prompts.opening.contains("card:\nCard T9: Login"), "{}", prompts.opening);
+    assert!(prompts.opening.contains("conversation:"), "{}", prompts.opening);
+
+    assert!(!prompts.follow_up.contains("<papel>"), "{}", prompts.follow_up);
+    assert!(!prompts.follow_up.contains("<instrucoes>"), "{}", prompts.follow_up);
+    assert!(!prompts.follow_up.contains("card:"), "{}", prompts.follow_up);
+    assert!(!prompts.follow_up.contains("conversation:"), "{}", prompts.follow_up);
+    assert!(!prompts.follow_up.contains("Mensagem anterior"), "{}", prompts.follow_up);
+    assert!(prompts.follow_up.contains("<limites>Não alterar schema</limites>"), "{}", prompts.follow_up);
+    assert!(prompts.follow_up.contains("<4w>"), "{}", prompts.follow_up);
+    assert!(prompts.follow_up.contains("O quê: Criar endpoint de login"), "{}", prompts.follow_up);
+    assert!(prompts.follow_up.contains("<tarefa tipo=\"implementar\" card=\"T9\">"), "{}", prompts.follow_up);
+    assert!(prompts.follow_up.contains("<retorno>Devolva ao líder</retorno>"), "{}", prompts.follow_up);

@@ -188,7 +188,7 @@ impl AcpRuntimePool {
             }
         };
 
-        let mut is_new_or_rotated = false;
+        let mut needs_opening_context = false;
         let mut recovery_handoff: Option<String> = None;
 
         let shared_handle = if let Some(handle_arc) = existing {
@@ -210,7 +210,7 @@ impl AcpRuntimePool {
                 }
             }
             if needs_reopen {
-                let (new_handle, handoff) = open_acp_session(
+                let (new_handle, resumed, handoff) = open_acp_session(
                     program,
                     user_args,
                     model,
@@ -223,14 +223,14 @@ impl AcpRuntimePool {
                     Some(pid_sink),
                 )
                 .await?;
-                is_new_or_rotated = true;
+                needs_opening_context = !resumed;
                 recovery_handoff = handoff;
                 let mut h = handle_arc.lock().await;
                 *h = new_handle;
             }
             handle_arc
         } else {
-            let (new_handle, handoff) = open_acp_session(
+            let (new_handle, resumed, handoff) = open_acp_session(
                 program,
                 user_args,
                 model,
@@ -243,7 +243,7 @@ impl AcpRuntimePool {
                 Some(pid_sink),
             )
             .await?;
-            is_new_or_rotated = true;
+            needs_opening_context = !resumed;
             recovery_handoff = handoff;
             let cwd = new_handle.cwd.clone();
             let handle_arc = Arc::new(AsyncMutex::new(new_handle));
@@ -265,7 +265,7 @@ impl AcpRuntimePool {
             handle_arc
         };
 
-        let base_prompt = if is_new_or_rotated {
+        let base_prompt = if needs_opening_context {
             if role.trim().is_empty() {
                 opening_prompt.to_string()
             } else {
@@ -326,7 +326,7 @@ impl AcpRuntimePool {
         pid_sink: &AtomicU32,
         console: Option<&ConsoleSink<'_>>,
     ) -> Result<Reply, ClaudeError> {
-        let (mut handle, handoff) = open_acp_session(
+        let (mut handle, _, handoff) = open_acp_session(
             program,
             user_args,
             model,

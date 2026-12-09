@@ -576,3 +576,22 @@ fn liberado_allowlist_exclui_leitores_de_caminho_arbitrario() {
     assert!(allowed.contains("Bash(ls)"));
     assert!(allowed.contains("Bash(git status)"));
 }
+
+#[test]
+fn agent_command_omite_append_system_prompt_quando_papel_vazio() {
+    let cmd = agent_command(
+        Path::new("claude"),
+        &[],
+        &["-p", "--input-format", "stream-json"],
+        "",
+        "sonnet",
+        Access::TextOnly,
+        None,
+    );
+    let args: Vec<String> = cmd
+        .as_std()
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    assert!(!args.iter().any(|a| a == APPEND_FLAG), "{args:?}");
+}

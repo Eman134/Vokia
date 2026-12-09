@@ -79,7 +79,7 @@ pub async fn open_acp_session(
     relay_manager: &Arc<McpRelayManager>,
     persisted_session_id: Option<&str>,
     pid_sink: Option<&AtomicU32>,
-) -> Result<(AcpSessionHandle, Option<String>), ClaudeError> {
+) -> Result<(AcpSessionHandle, bool, Option<String>), ClaudeError> {
     let flavor = resolve_flavor(provider, program);
     let cwd = resolve_cwd(access);
     let temp_dir = std::env::temp_dir().join("vokia-acp");
@@ -151,7 +151,7 @@ pub async fn open_acp_session(
 
     // 2. Open or resume session
     let mcp_servers = build_acp_mcp_servers(relay_endpoint.as_ref(), &external_servers);
-    let (session_id, recovery_handoff) = open_or_resume_session(
+    let (session_id, resumed, recovery_handoff) = open_or_resume_session(
         &transport,
         flavor.as_ref(),
         &cwd,
@@ -185,7 +185,7 @@ pub async fn open_acp_session(
         last_work_steps: Vec::new(),
     };
 
-    Ok((handle, recovery_handoff))
+    Ok((handle, resumed, recovery_handoff))
 }
 
 fn drain_incoming(transport: &AcpTransport) {
@@ -202,7 +202,7 @@ async fn open_or_resume_session(
     provider: Option<&ProviderConfig>,
     model: &str,
     work_steps_blocks: &[String],
-) -> Result<(String, Option<String>), ClaudeError> {
+) -> Result<(String, bool, Option<String>), ClaudeError> {
     let cwd_str = cwd.to_string_lossy().to_string();
 
     if let Some(existing_id) = persisted_session_id.map(str::trim).filter(|s| !s.is_empty()) {
@@ -218,7 +218,7 @@ async fn open_or_resume_session(
             Ok(res) => {
                 drain_incoming(transport);
                 let sid = extract_session_id(&res).unwrap_or_else(|| existing_id.to_string());
-                return Ok((sid, None));
+                return Ok((sid, true, None));
             }
             Err(TransportError::Rpc(rpc)) if rpc.code == -32601 => {
                 // `session/load` não suportado: tenta `session/resume`
@@ -229,7 +229,7 @@ async fn open_or_resume_session(
                     Ok(res) => {
                         drain_incoming(transport);
                         let sid = extract_session_id(&res).unwrap_or_else(|| existing_id.to_string());
-                        return Ok((sid, None));
+                        return Ok((sid, true, None));
                     }
                     Err(TransportError::Rpc(resume_rpc))
                         if flavor.is_lost_session_error(resume_rpc.code, &resume_rpc.message) =>
@@ -241,11 +241,11 @@ async fn open_or_resume_session(
                             existing_id,
                             work_steps_blocks,
                         );
-                        return Ok((new_sid, Some(handoff)));
+                        return Ok((new_sid, false, Some(handoff)));
                     }
                     Err(_) => {
                         let new_sid = create_new_session(transport, &cwd_str, mcp_servers).await?;
-                        return Ok((new_sid, None));
+                        return Ok((new_sid, false, None));
                     }
                 }
             }
@@ -255,14 +255,14 @@ async fn open_or_resume_session(
                 let new_sid = create_new_session(transport, &cwd_str, mcp_servers).await?;
                 let handoff =
                     build_recovery_handoff(provider, model, existing_id, work_steps_blocks);
-                return Ok((new_sid, Some(handoff)));
+                return Ok((new_sid, false, Some(handoff)));
             }
             Err(err) => return Err(ClaudeError::from(err)),
         }
     }
 
     let new_sid = create_new_session(transport, &cwd_str, mcp_servers).await?;
-    Ok((new_sid, None))
+    Ok((new_sid, false, None))
 }
 
 async fn create_new_session(
@@ -978,7 +978,7 @@ pub async fn discover_acp_models(
     provider: Option<&ProviderConfig>,
     relay_manager: &Arc<McpRelayManager>,
 ) -> Result<Vec<String>, ClaudeError> {
-    let (handle, _) = open_acp_session(
+    let (handle, _, _) = open_acp_session(
         program,
         user_args,
         "",
@@ -1051,7 +1051,7 @@ pub async fn test_acp_connection(
     relay_manager: &Arc<McpRelayManager>,
 ) -> Result<String, ClaudeError> {
     let fut = async {
-        let (mut handle, _) = open_acp_session(
+        let (mut handle, _, _) = open_acp_session(
             program,
             user_args,
             model,

@@ -217,6 +217,66 @@ pub(crate) fn is_brief_of_kind(request: &str, kind: &str) -> bool {
     request.contains(&format!("<tarefa{}", task_attributes(Some(kind), None)))
 }
 
+// Ao retomar uma sessão já ativa, o agente já conhece seu papel e as instruções fixas do brief.
+// Remove `<papel>` e a parte fixa de `<instrucoes>`, mantendo limites da tarefa, `<4w>`, `<tarefa>` e `<retorno>`.
+pub(crate) fn strip_resume_redundant_sections(text: &str) -> String {
+    if !text.contains("<papel>") && !text.contains("<instrucoes>") {
+        return text.to_string();
+    }
+    let mut out = strip_tag_block(text, "<papel>", "</papel>");
+    if let Some((start, end, inner)) = find_tag_block(&out, "<instrucoes>", "</instrucoes>") {
+        let trimmed = inner.trim();
+        let replacement = if let Some(rest) = trimmed.strip_prefix(INSTRUCTIONS) {
+            let rest = rest.trim();
+            if let Some(limits) = rest.strip_prefix(LIMITS_LABEL) {
+                let limits = limits.trim();
+                if limits.is_empty() {
+                    String::new()
+                } else {
+                    format!("<limites>{limits}</limites>")
+                }
+            } else if rest.is_empty() {
+                String::new()
+            } else {
+                format!("<instrucoes>{rest}</instrucoes>")
+            }
+        } else {
+            out[start..end].to_string()
+        };
+        let mut rebuilt = String::with_capacity(out.len());
+        rebuilt.push_str(&out[..start]);
+        if !replacement.is_empty() {
+            rebuilt.push_str(&replacement);
+            rebuilt.push_str(&out[end..]);
+        } else {
+            let after = out[end..].strip_prefix('\n').unwrap_or(&out[end..]);
+            rebuilt.push_str(after);
+        }
+        out = rebuilt;
+    }
+    out.trim().to_string()
+}
+
+fn find_tag_block<'a>(text: &'a str, open: &str, close: &str) -> Option<(usize, usize, &'a str)> {
+    let start = text.find(open)?;
+    let inner_start = start + open.len();
+    let rel_end = text[inner_start..].find(close)?;
+    let inner_end = inner_start + rel_end;
+    let end = inner_end + close.len();
+    Some((start, end, &text[inner_start..inner_end]))
+}
+
+fn strip_tag_block(text: &str, open: &str, close: &str) -> String {
+    let Some((start, end, _)) = find_tag_block(text, open, close) else {
+        return text.to_string();
+    };
+    let after = text[end..].strip_prefix('\n').unwrap_or(&text[end..]);
+    let mut out = String::with_capacity(text.len());
+    out.push_str(&text[..start]);
+    out.push_str(after);
+    out
+}
+
 fn task_attributes(kind: Option<&str>, item_id: Option<&str>) -> String {
     let mut attributes = String::new();
     if let Some(kind) = filled(kind) {

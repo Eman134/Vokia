@@ -185,9 +185,12 @@ pub fn resolve_provider_command_with_driver(
         }
     }
 
-    // Contexto inicial fica fora do display_command para não poluir o cabeçalho do painel.
-    if let Some(context) = initial_context.map(str::trim).filter(|c| !c.is_empty()) {
-        driver.append_initial_context(&mut args, context);
+    // Contexto inicial fica fora do display_command para não poluir o cabeçalho do painel;
+    // ao retomar sessão existente, o contexto inicial já foi enviado na abertura.
+    if !resumed {
+        if let Some(context) = initial_context.map(str::trim).filter(|c| !c.is_empty()) {
+            driver.append_initial_context(&mut args, context);
+        }
     }
 
     let env = provider_env::global_provider_env_map(&provider.id);
@@ -484,5 +487,21 @@ mod tests {
             vec!["--model", "gemini-2.5-pro", "--resume", sid]
         );
         assert!(g_res.resumed);
+    }
+
+    #[test]
+    fn resume_skips_initial_context_injection() {
+        let registry = ProviderRegistry::seeded();
+        let claude = registry.get("claude").unwrap();
+        let sid = "11111111-2222-3333-4444-555555555555";
+        let resolved = resolve_provider_command_with_mode(
+            &claude,
+            Some("opus"),
+            None,
+            Some("Projetos: Vokia (#1): C:/Vokia"),
+            PtySessionMode::Resume { session_id: sid },
+        );
+        assert!(resolved.resumed);
+        assert_eq!(resolved.args, vec!["--model", "opus", "--resume", sid]);
     }
 }

@@ -1373,3 +1373,26 @@ fn adapter_runtime_pool_delega_steer_interrupt_e_responde_requisicao_de_aprovaca
         assert_eq!(pool.thread_snapshot(&idle_key).unwrap().pending_approvals, 0);
     });
 }
+
+#[test]
+fn thread_resume_params_omitem_developer_instructions_enquanto_thread_start_inclui() {
+    let params = ThreadParams {
+        model: "gpt-5.3-codex",
+        role: "Você é Kairo, Dev. Contexto do projeto.",
+        access: Access::TextOnly,
+        provider: None,
+        mcp: None,
+    };
+    let start = build_thread_start_params(&params);
+    assert_eq!(
+        start.get("developerInstructions").and_then(Json::as_str),
+        Some(params.role)
+    );
+
+    let resume = build_thread_resume_params("thr_123", &params);
+    assert_eq!(resume.get("threadId").and_then(Json::as_str), Some("thr_123"));
+    assert!(
+        resume.get("developerInstructions").is_none(),
+        "thread/resume não deve reenviar developerInstructions: {resume}"
+    );
+}

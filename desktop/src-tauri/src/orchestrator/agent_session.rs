@@ -1221,12 +1221,15 @@ impl AgentSession {
         call: &AgentCall,
         attempt: Attempt,
         prompts: &StepPrompts,
-        first: bool,
+        _first: bool,
         console: &ConsoleSink<'_>,
     ) -> Result<Reply, ClaudeError> {
+        let is_fresh_preload = attempt == Attempt::Reuse
+            && self.is_unused_preload()
+            && self.session_id.is_none();
         let message = match attempt {
             Attempt::Open => &prompts.opening,
-            Attempt::Reuse | Attempt::Resume if first => &prompts.opening,
+            Attempt::Reuse if is_fresh_preload => &prompts.opening,
             Attempt::Reuse | Attempt::Resume => &prompts.follow_up,
             Attempt::Minimal => &prompts.minimal,
         };
