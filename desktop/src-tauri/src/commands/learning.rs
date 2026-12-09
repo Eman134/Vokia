@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -13,6 +14,10 @@ use crate::db::{
 use crate::plan_proposal::{contains_plan_lot, contains_plan_ready};
 use crate::events::VokiaEvent;
 use super::graph_compact::{compact_graph, matching_node_ids, GraphCompaction};
+use super::memory_evidence::{
+    memory_evidence_reports, record_memory_evidence, EvidenceStatus, MemoryEvidenceReport,
+};
+use crate::i18n::{self, Locale};
 use crate::orchestrator::memory_review::{
     apply_learning_suggestion_on_db, dismiss_learning_suggestion_on_db,
     run_memory_review_for_project, ReviewOutcome, ReviewTrigger,
@@ -67,6 +72,78 @@ pub struct GetContextGraphArgs {
     pub compact: bool,
 }
 
+const REL_TOUCHES_FILE: &str = "touches_file";
+const REL_ABOUT_CARD: &str = "about_card";
+const REL_HAS_KEYWORD: &str = "has_keyword";
+const REL_TASK_PATH: &str = "task_path";
+const REL_CONFLICT_RISK: &str = "conflict_risk";
+const REL_ARTIFACT_LINK: &str = "artifact_link";
+const REL_SUPERSEDED_BY: &str = "superseded_by";
+const REL_DEPENDS_ON: &str = "depends_on";
+const REL_PART_OF: &str = "part_of";
+const REL_CONTRADICTS: &str = "contradicts";
+const REL_DECIDED_FOR: &str = "decided_for";
+
+// Confiança à moda de claims: inferido por heurística < afirmado pelo agente < fato fixado (macro/arquitetura).
+const CONFIDENCE_INFERRED: f64 = 0.5;
+const CONFIDENCE_ASSERTED: f64 = 0.7;
+const CONFIDENCE_PINNED: f64 = 0.85;
+
+const NODE_PREFIXES: [&str; 4] = ["memory:", "file:", "card:", "keyword:"];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MemoryRelationKind {
+    DependsOn,
+    PartOf,
+    Contradicts,
+    DecidedFor,
+}
+
+impl MemoryRelationKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::DependsOn => REL_DEPENDS_ON,
+            Self::PartOf => REL_PART_OF,
+            Self::Contradicts => REL_CONTRADICTS,
+            Self::DecidedFor => REL_DECIDED_FOR,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct MemoryRelationInput {
+    pub to: String,
+    pub predicate: MemoryRelationKind,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum QueryIntent {
+    #[default]
+    General,
+    Why,
+    Dependencies,
+    Change,
+}
+
+impl QueryIntent {
+    fn admits(self, relation: &str) -> bool {
+        match self {
+            Self::General => true,
+            Self::Why => matches!(
+                relation,
+                REL_DECIDED_FOR | REL_CONTRADICTS | REL_SUPERSEDED_BY | REL_ABOUT_CARD
+            ),
+            Self::Dependencies => matches!(relation, REL_DEPENDS_ON | REL_PART_OF),
+            Self::Change => matches!(
+                relation,
+                REL_TOUCHES_FILE | REL_TASK_PATH | REL_CONFLICT_RISK | REL_ARTIFACT_LINK | REL_DEPENDS_ON
+            ),
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MemoryGraphQueryArgs {
@@ -77,6 +154,8 @@ pub struct MemoryGraphQueryArgs {
     pub limit: Option<usize>,
     #[serde(default)]
     pub compact: bool,
+    #[serde(default)]
+    pub intent: QueryIntent,
 }
 
 #[derive(Deserialize)]
@@ -100,6 +179,8 @@ pub struct MemoryGraphSaveArgs {
     pub supersede_id: Option<String>,
     #[serde(default)]
     pub keywords: Vec<String>,
+    #[serde(default)]
+    pub relations: Vec<MemoryRelationInput>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -113,6 +194,7 @@ pub struct MemoryGraphQueryResult {
     pub edges: Vec<ContextGraphEdge>,
     pub optimizations: Vec<ContextGraphOptimization>,
     pub compaction: GraphCompaction,
+    pub evidence: Vec<MemoryEvidenceReport>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,12 +259,22 @@ pub struct ContextGraph {
     pub optimizations: Vec<ContextGraphOptimization>,
     #[serde(default)]
     pub compaction: GraphCompaction,
+    #[serde(default)]
+    pub evidence: Vec<MemoryEvidenceReport>,
 }
 
 fn now_millis_i64() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as i64)
+}
+
+static MEMORY_ID_SEQ: AtomicU32 = AtomicU32::new(0);
+
+// O sufixo sequencial evita colisão de chave quando dois fatos são salvos no mesmo milissegundo.
+fn next_memory_id(prefix: &str, now_ms: i64) -> String {
+    let seq = MEMORY_ID_SEQ.fetch_add(1, Ordering::Relaxed);
+    format!("{prefix}-{now_ms}-{seq}")
 }
 
 pub(crate) fn emit_learning_changed(app: &AppHandle, project_id: i64) {
@@ -322,7 +414,7 @@ pub(crate) fn save_project_memory_exec(
     let db_state = app.state::<DbState>();
     let db = db_state.require().map_err(|e| e.to_string())?;
     let now_ms = now_millis_i64();
-    let id = format!("mem-manual-{now_ms}");
+    let id = next_memory_id("mem-manual", now_ms);
     let source = args.source.as_deref().unwrap_or("comando /lembrar");
     db.insert_project_memory(&NewProjectMemory {
         id: &id,
@@ -391,7 +483,7 @@ struct FileTouch {
     recency_rank: usize,
 }
 
-fn normalize_graph_path(raw: &str) -> Option<String> {
+pub(crate) fn normalize_graph_path(raw: &str) -> Option<String> {
     let normalized = raw.trim().replace('\\', "/");
     let trimmed = normalized.trim_start_matches("./").trim();
     if trimmed.is_empty() {
@@ -548,6 +640,17 @@ fn push_edge_unique(
 
 /// Monta o grafo de contexto do projeto a partir de cards ativos, passos recentes e artefatos.
 pub(crate) fn build_context_graph(db: &Db, project_id: i64) -> Result<ContextGraph, String> {
+    build_context_graph_with_focus(db, project_id, &[])
+}
+
+const MAX_RECENT_MEMORY_NODES: usize = 24;
+
+// `focus` entra além das memórias recentes: sem isso um fato antigo e relevante nunca vira nó consultável.
+fn build_context_graph_with_focus(
+    db: &Db,
+    project_id: i64,
+    focus: &[ProjectMemory],
+) -> Result<ContextGraph, String> {
     let backlog = db.list_backlog(project_id).map_err(|e| e.to_string())?;
     let (work_steps, _) = db
         .list_history_work_steps(project_id, None, None, MAX_WORK_STEPS_SCAN, 0)
@@ -636,9 +739,9 @@ pub(crate) fn build_context_graph(db: &Db, project_id: i64) -> Result<ContextGra
             if active_card_ids.contains(cid.as_str()) {
                 let card_node_id = format!("card:{cid}");
                 let edge_kind = if conflict_risk {
-                    "conflict_risk"
+                    REL_CONFLICT_RISK
                 } else {
-                    "task_path"
+                    REL_TASK_PATH
                 };
                 push_edge_unique(
                     &mut edges,
@@ -687,7 +790,7 @@ pub(crate) fn build_context_graph(db: &Db, project_id: i64) -> Result<ContextGra
                     &mut seen_edges,
                     &art_node_id,
                     &format!("card:{item_id}"),
-                    "artifact_link",
+                    REL_ARTIFACT_LINK,
                     None,
                 );
             }
@@ -700,7 +803,7 @@ pub(crate) fn build_context_graph(db: &Db, project_id: i64) -> Result<ContextGra
                         &mut seen_edges,
                         &art_node_id,
                         &file_node_id,
-                        "artifact_link",
+                        REL_ARTIFACT_LINK,
                         None,
                     );
                 }
@@ -717,7 +820,7 @@ pub(crate) fn build_context_graph(db: &Db, project_id: i64) -> Result<ContextGra
                     &mut seen_edges,
                     &art_node_id,
                     &file_node_id,
-                    "artifact_link",
+                    REL_ARTIFACT_LINK,
                     None,
                 );
             }
@@ -802,43 +905,21 @@ pub(crate) fn build_context_graph(db: &Db, project_id: i64) -> Result<ContextGra
     }
 
     let memories = db.list_project_memories(project_id).unwrap_or_default();
-    let active_memories: Vec<&ProjectMemory> =
-        memories.iter().filter(|m| m.is_active()).take(24).collect();
+    let mut active_memories: Vec<&ProjectMemory> = memories
+        .iter()
+        .filter(|m| m.is_active())
+        .take(MAX_RECENT_MEMORY_NODES)
+        .collect();
+    for mem in focus {
+        if !active_memories.iter().any(|m| m.id == mem.id) {
+            active_memories.push(mem);
+        }
+    }
     let mut keyword_freq: HashMap<String, Vec<String>> = HashMap::new();
     for mem in &active_memories {
-        let mem_node_id = format!("memory:{}", mem.id);
-        let is_decision = matches!(
-            mem.source.to_ascii_lowercase().as_str(),
-            "decisao" | "decisão" | "arquitetura"
-        );
-        let kind = if is_decision { "decision" } else { "memory" };
-        let label: String = if mem.fact.chars().count() > 54 {
-            let clipped: String = mem.fact.chars().take(53).collect();
-            format!("{clipped}…")
-        } else {
-            mem.fact.clone()
-        };
-        let wing_room = match (mem.wing.as_deref(), mem.room.as_deref()) {
-            (Some(w), Some(r)) => format!("{w} · {r}"),
-            (Some(w), None) => w.to_string(),
-            _ => mem.source.clone(),
-        };
-        nodes.push(ContextGraphNode {
-            id: mem_node_id.clone(),
-            kind: kind.to_string(),
-            label,
-            subtitle: Some(format!("{wing_room} — {}", mem.fact)),
-            path: None,
-            status: Some(mem.source.clone()),
-            artifact_kind: None,
-            card_id: None,
-            agents: mem.author.clone().into_iter().collect(),
-            card_ids: Vec::new(),
-            conflict_risk: false,
-            wing: mem.wing.clone(),
-            room: mem.room.clone(),
-            superseded: !mem.is_active(),
-        });
+        let node = memory_graph_node(mem);
+        let mem_node_id = node.id.clone();
+        nodes.push(node);
         for kw in extract_domain_keywords(&mem.fact, 4) {
             keyword_freq.entry(kw).or_default().push(mem_node_id.clone());
         }
@@ -883,7 +964,7 @@ pub(crate) fn build_context_graph(db: &Db, project_id: i64) -> Result<ContextGra
                 &mut seen_edges,
                 &src,
                 &kw_node_id,
-                "has_keyword",
+                REL_HAS_KEYWORD,
                 None,
             );
         }
@@ -891,7 +972,27 @@ pub(crate) fn build_context_graph(db: &Db, project_id: i64) -> Result<ContextGra
 
     if let Ok(mem_edges) = db.list_memory_edges(project_id) {
         let mut existing_node_ids: HashSet<String> = nodes.iter().map(|n| n.id.clone()).collect();
+        let active_by_node: HashMap<String, &ProjectMemory> = memories
+            .iter()
+            .filter(|m| m.is_active())
+            .map(|m| (format!("memory:{}", m.id), m))
+            .collect();
         for edge in mem_edges {
+            // Arquivos e memórias ligados a um nó já presente entram também, para a relação afirmada não sumir do grafo.
+            for (endpoint, other) in [(&edge.target_node, &edge.source_node), (&edge.source_node, &edge.target_node)] {
+                if existing_node_ids.contains(endpoint) || !existing_node_ids.contains(other) {
+                    continue;
+                }
+                let node = if let Some(path) = endpoint.strip_prefix("file:") {
+                    Some(bare_file_node(path))
+                } else {
+                    active_by_node.get(endpoint).map(|mem| memory_graph_node(mem))
+                };
+                if let Some(node) = node {
+                    existing_node_ids.insert(node.id.clone());
+                    nodes.push(node);
+                }
+            }
             if edge.target_node.starts_with("keyword:") && !existing_node_ids.contains(&edge.target_node) {
                 let kw = edge.target_node.trim_start_matches("keyword:").to_string();
                 existing_node_ids.insert(edge.target_node.clone());
@@ -934,13 +1035,76 @@ pub(crate) fn build_context_graph(db: &Db, project_id: i64) -> Result<ContextGra
         .unwrap_or_else(|| "pt-BR".to_string());
     append_default_vokia_tools(&mut nodes, &mut edges, &mut seen_edges, &lang);
 
+    let memory_ids: HashSet<&str> = nodes
+        .iter()
+        .filter_map(|n| n.id.strip_prefix("memory:"))
+        .collect();
+    let evidence = memory_evidence_reports(db, project_id, &memory_ids);
+
     Ok(ContextGraph {
         project_id,
         nodes,
         edges,
         optimizations,
         compaction: GraphCompaction::default(),
+        evidence,
     })
+}
+
+const MEMORY_LABEL_MAX_CHARS: usize = 54;
+
+fn memory_graph_node(mem: &ProjectMemory) -> ContextGraphNode {
+    let is_decision = matches!(
+        mem.source.to_ascii_lowercase().as_str(),
+        "decisao" | "decisão" | "arquitetura"
+    );
+    let kind = if is_decision { "decision" } else { "memory" };
+    let label: String = if mem.fact.chars().count() > MEMORY_LABEL_MAX_CHARS {
+        let clipped: String = mem.fact.chars().take(MEMORY_LABEL_MAX_CHARS - 1).collect();
+        format!("{clipped}…")
+    } else {
+        mem.fact.clone()
+    };
+    let wing_room = match (mem.wing.as_deref(), mem.room.as_deref()) {
+        (Some(w), Some(r)) => format!("{w} · {r}"),
+        (Some(w), None) => w.to_string(),
+        _ => mem.source.clone(),
+    };
+    ContextGraphNode {
+        id: format!("memory:{}", mem.id),
+        kind: kind.to_string(),
+        label,
+        subtitle: Some(format!("{wing_room} — {}", mem.fact)),
+        path: None,
+        status: Some(mem.source.clone()),
+        artifact_kind: None,
+        card_id: None,
+        agents: mem.author.clone().into_iter().collect(),
+        card_ids: Vec::new(),
+        conflict_risk: false,
+        wing: mem.wing.clone(),
+        room: mem.room.clone(),
+        superseded: !mem.is_active(),
+    }
+}
+
+fn bare_file_node(path: &str) -> ContextGraphNode {
+    ContextGraphNode {
+        id: format!("file:{path}"),
+        kind: "file".to_string(),
+        label: file_display_label(path),
+        subtitle: Some(path.to_string()),
+        path: Some(path.to_string()),
+        status: None,
+        artifact_kind: None,
+        card_id: None,
+        agents: Vec::new(),
+        card_ids: Vec::new(),
+        conflict_risk: false,
+        wing: None,
+        room: None,
+        superseded: false,
+    }
 }
 
 fn append_default_vokia_tools(
@@ -976,7 +1140,7 @@ fn append_default_vokia_tools(
     }
 
     // Catálogo real do MCP: cada ferramenta vira um nó com a descrição publicada, sem lista paralela para desatualizar.
-    for definition in crate::mcp::tools::definitions() {
+    for definition in crate::mcp::tools::definitions(crate::i18n::resolve_locale(Some(lang))) {
         let (Some(name), Some(description)) = (definition["name"].as_str(), definition["description"].as_str()) else {
             continue;
         };
@@ -999,7 +1163,7 @@ fn append_default_vokia_tools(
                 superseded: false,
             });
         }
-        push_edge_unique(edges, seen_edges, &id, HUB_ID, "has_keyword", None);
+        push_edge_unique(edges, seen_edges, &id, HUB_ID, REL_HAS_KEYWORD, None);
     }
 }
 
@@ -1088,43 +1252,136 @@ fn extract_domain_keywords(text: &str, max: usize) -> Vec<String> {
     out
 }
 
+const MAX_COMPACT_DECISIONS: usize = 6;
+const MAX_COMPACT_KEYWORDS: usize = 10;
+const MAX_COMPACT_MEMORIES: usize = 5;
+const MAX_COMPACT_FILES: usize = 8;
+const MAX_QUERY_LIMIT: usize = 50;
+const DEFAULT_QUERY_LIMIT: usize = 12;
+// O segundo salto só segue arestas afirmadas ou reforçadas e nunca atravessa palavra-chave, senão um hub puxa meio grafo.
+const HOP2_MIN_STRENGTH: f64 = CONFIDENCE_ASSERTED;
+const MAX_HOP2_NODES: usize = 16;
+
+pub(crate) fn stale_evidence_note(locale: Locale, memory_id: &str, evidence: &[MemoryEvidenceReport]) -> Option<String> {
+    let items: Vec<String> = evidence
+        .iter()
+        .filter(|report| report.memory_id == memory_id && report.is_stale())
+        .map(|report| {
+            let status_key = match report.status {
+                EvidenceStatus::Missing => "memoryGraph.evidence.missing",
+                _ => "memoryGraph.evidence.changed",
+            };
+            format!("{}: {}", report.path, i18n::text(locale, status_key))
+        })
+        .collect();
+    (!items.is_empty()).then(|| items.join(", "))
+}
+
 fn summarize_query_subgraph(
+    locale: Locale,
     memories: &[ProjectMemory],
     nodes: &[ContextGraphNode],
+    evidence: &[MemoryEvidenceReport],
 ) -> (Vec<String>, Vec<String>, String) {
     let decisions: Vec<String> = nodes
         .iter()
         .filter(|n| n.kind == "decision")
         .map(|n| n.subtitle.clone().unwrap_or_else(|| n.label.clone()))
-        .take(6)
+        .take(MAX_COMPACT_DECISIONS)
         .collect();
     let keywords: Vec<String> = nodes
         .iter()
         .filter(|n| n.kind == "keyword")
         .map(|n| n.label.clone())
-        .take(10)
+        .take(MAX_COMPACT_KEYWORDS)
         .collect();
+    let section = |key: &str, items: String| i18n::format(locale, key, &[("items", &items)]);
     let mut parts = Vec::new();
     if !decisions.is_empty() {
-        parts.push(format!("[decisões] {}", decisions.join(" | ")));
+        parts.push(section("memoryGraph.compact.decisions", decisions.join(" | ")));
     }
     if !keywords.is_empty() {
-        parts.push(format!("[palavras-chave] {}", keywords.join(", ")));
+        parts.push(section("memoryGraph.compact.keywords", keywords.join(", ")));
     }
     if !memories.is_empty() {
-        let mems: Vec<String> = memories.iter().take(5).map(|m| m.fact.clone()).collect();
-        parts.push(format!("[memórias] {}", mems.join(" | ")));
+        let mems: Vec<String> = memories
+            .iter()
+            .take(MAX_COMPACT_MEMORIES)
+            .map(|m| match stale_evidence_note(locale, &m.id, evidence) {
+                Some(items) => format!(
+                    "{} ({})",
+                    m.fact,
+                    i18n::format(locale, "memoryGraph.compact.staleEvidence", &[("items", &items)])
+                ),
+                None => m.fact.clone(),
+            })
+            .collect();
+        parts.push(section("memoryGraph.compact.memories", mems.join(" | ")));
     }
     let files: Vec<&str> = nodes
         .iter()
         .filter(|n| n.kind == "file")
         .map(|n| n.path.as_deref().unwrap_or(n.label.as_str()))
-        .take(8)
+        .take(MAX_COMPACT_FILES)
         .collect();
     if !files.is_empty() {
-        parts.push(format!("[arquivos] {}", files.join(", ")));
+        parts.push(section("memoryGraph.compact.files", files.join(", ")));
     }
     (decisions, keywords, parts.join("\n"))
+}
+
+type EdgeKey = (String, String, String);
+
+fn stored_edge_strengths(db: &Db, project_id: i64) -> HashMap<EdgeKey, f64> {
+    db.list_memory_edges(project_id)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|edge| {
+            let strength = edge.strength();
+            ((edge.source_node, edge.target_node, edge.relation), strength)
+        })
+        .collect()
+}
+
+fn subgraph_node_ids(
+    edges: &[ContextGraphEdge],
+    seeds: &HashSet<String>,
+    intent: QueryIntent,
+    strengths: &HashMap<EdgeKey, f64>,
+) -> HashSet<String> {
+    let admitted: Vec<(&ContextGraphEdge, f64)> = edges
+        .iter()
+        .filter(|edge| intent.admits(&edge.kind))
+        .map(|edge| {
+            let key = (edge.source.clone(), edge.target.clone(), edge.kind.clone());
+            (edge, strengths.get(&key).copied().unwrap_or(CONFIDENCE_INFERRED))
+        })
+        .collect();
+    let mut hop1 = seeds.clone();
+    for (edge, _) in &admitted {
+        if seeds.contains(&edge.source) {
+            hop1.insert(edge.target.clone());
+        }
+        if seeds.contains(&edge.target) {
+            hop1.insert(edge.source.clone());
+        }
+    }
+    let mut hop2: HashMap<String, f64> = HashMap::new();
+    for (edge, strength) in &admitted {
+        if *strength < HOP2_MIN_STRENGTH {
+            continue;
+        }
+        for (from, to) in [(&edge.source, &edge.target), (&edge.target, &edge.source)] {
+            if hop1.contains(from) && !seeds.contains(from) && !from.starts_with("keyword:") && !hop1.contains(to) {
+                let best = hop2.entry(to.clone()).or_insert(0.0);
+                *best = best.max(*strength);
+            }
+        }
+    }
+    let mut ranked_hop2: Vec<(String, f64)> = hop2.into_iter().collect();
+    ranked_hop2.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    hop1.extend(ranked_hop2.into_iter().take(MAX_HOP2_NODES).map(|(id, _)| id));
+    hop1
 }
 
 pub(crate) fn query_memory_graph(
@@ -1132,15 +1389,20 @@ pub(crate) fn query_memory_graph(
     project_id: i64,
     query: &str,
     limit: usize,
+    intent: QueryIntent,
 ) -> Result<MemoryGraphQueryResult, String> {
-    let cap = limit.clamp(1, 50);
+    let locale = i18n::locale_from_db(db);
+    let cap = limit.clamp(1, MAX_QUERY_LIMIT);
     let memories = db
         .search_project_memories(project_id, query, cap)
         .map_err(|e| e.to_string())?;
-    let graph = build_context_graph(db, project_id)?;
+    let memory_ids: HashSet<&str> = memories.iter().map(|m| m.id.as_str()).collect();
+    let evidence = memory_evidence_reports(db, project_id, &memory_ids);
+    let graph = build_context_graph_with_focus(db, project_id, &memories)?;
     let needle = query.trim().to_lowercase();
     if needle.is_empty() {
-        let (decisions, keywords, compact_context) = summarize_query_subgraph(&memories, &graph.nodes);
+        let (decisions, keywords, compact_context) =
+            summarize_query_subgraph(locale, &memories, &graph.nodes, &evidence);
         return Ok(MemoryGraphQueryResult {
             memories,
             decisions,
@@ -1150,38 +1412,25 @@ pub(crate) fn query_memory_graph(
             edges: graph.edges,
             optimizations: graph.optimizations,
             compaction: GraphCompaction::default(),
+            evidence,
         });
     }
-    let matched_ids = matching_node_ids(&graph.nodes, &needle);
-    let mut hop1 = matched_ids.clone();
-    for edge in &graph.edges {
-        if matched_ids.contains(&edge.source) {
-            hop1.insert(edge.target.clone());
-        }
-        if matched_ids.contains(&edge.target) {
-            hop1.insert(edge.source.clone());
-        }
-    }
-    let mut neighbor_ids = hop1.clone();
-    for edge in &graph.edges {
-        if hop1.contains(&edge.source) {
-            neighbor_ids.insert(edge.target.clone());
-        }
-        if hop1.contains(&edge.target) {
-            neighbor_ids.insert(edge.source.clone());
-        }
-    }
+    let mut seeds = matching_node_ids(&graph.nodes, &needle);
+    seeds.extend(memories.iter().map(|m| format!("memory:{}", m.id)));
+    let strengths = stored_edge_strengths(db, project_id);
+    let included = subgraph_node_ids(&graph.edges, &seeds, intent, &strengths);
     let nodes: Vec<ContextGraphNode> = graph
         .nodes
         .into_iter()
-        .filter(|n| neighbor_ids.contains(&n.id))
+        .filter(|n| included.contains(&n.id))
         .collect();
     let edges = graph
         .edges
         .into_iter()
-        .filter(|e| neighbor_ids.contains(&e.source) && neighbor_ids.contains(&e.target))
+        .filter(|e| intent.admits(&e.kind) && included.contains(&e.source) && included.contains(&e.target))
         .collect();
-    let (decisions, keywords, compact_context) = summarize_query_subgraph(&memories, &nodes);
+    let (decisions, keywords, compact_context) =
+        summarize_query_subgraph(locale, &memories, &nodes, &evidence);
     Ok(MemoryGraphQueryResult {
         memories,
         decisions,
@@ -1191,6 +1440,7 @@ pub(crate) fn query_memory_graph(
         edges,
         optimizations: graph.optimizations,
         compaction: GraphCompaction::default(),
+        evidence,
     })
 }
 
@@ -1234,57 +1484,85 @@ fn token_jaccard_similarity(a: &str, b: &str) -> f32 {
     inter / union
 }
 
+const MIN_KEYWORD_CHARS: usize = 3;
+const MAX_AUTO_KEYWORDS: usize = 4;
+const MAX_MEMORY_KEYWORDS: usize = 6;
+
+fn asserted_confidence(pinned: bool) -> f64 {
+    if pinned {
+        CONFIDENCE_PINNED
+    } else {
+        CONFIDENCE_ASSERTED
+    }
+}
+
 fn link_memory_graph_edges(
     db: &Db,
-    project_id: i64,
+    args: &MemoryGraphSaveArgs,
     memory_id: &str,
     fact: &str,
-    keywords: &[String],
-    files: &[String],
-    card_id: Option<&str>,
+    pinned: bool,
     now_ms: i64,
-) {
+) -> Result<(), String> {
     let mem_node = format!("memory:{memory_id}");
-    for file in files {
-        let trimmed = file.trim();
-        if !trimmed.is_empty() {
-            let _ = db.upsert_memory_edge(
-                project_id,
-                &mem_node,
-                &format!("file:{trimmed}"),
-                "touches_file",
-                now_ms,
-            );
-        }
+    let asserted = asserted_confidence(pinned);
+    let link = |target: String, relation: &str, confidence: f64| {
+        db.upsert_memory_edge(args.project_id, &mem_node, &target, relation, confidence, now_ms)
+            .map_err(|e| e.to_string())
+    };
+    for path in args.files.iter().filter_map(|raw| normalize_graph_path(raw)) {
+        link(format!("file:{path}"), REL_TOUCHES_FILE, asserted)?;
     }
-    if let Some(cid) = card_id.map(str::trim).filter(|s| !s.is_empty()) {
-        let _ = db.upsert_memory_edge(
-            project_id,
-            &mem_node,
-            &format!("card:{cid}"),
-            "about_card",
-            now_ms,
-        );
+    if let Some(cid) = args.card_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        link(format!("card:{cid}"), REL_ABOUT_CARD, asserted)?;
     }
-    let mut kw_set: Vec<String> = keywords
+    for relation in &args.relations {
+        link(relation.to.trim().to_string(), relation.predicate.as_str(), asserted)?;
+    }
+    let mut keywords: Vec<(String, f64)> = Vec::new();
+    for kw in args
+        .keywords
         .iter()
         .map(|k| k.trim().to_lowercase())
-        .filter(|k| k.chars().count() >= 3)
-        .collect();
-    for auto_kw in extract_domain_keywords(fact, 4) {
-        if !kw_set.contains(&auto_kw) {
-            kw_set.push(auto_kw);
+        .filter(|k| k.chars().count() >= MIN_KEYWORD_CHARS)
+    {
+        if !keywords.iter().any(|(existing, _)| *existing == kw) {
+            keywords.push((kw, asserted));
         }
     }
-    for kw in kw_set.into_iter().take(6) {
-        let _ = db.upsert_memory_edge(
-            project_id,
-            &mem_node,
-            &format!("keyword:{kw}"),
-            "has_keyword",
-            now_ms,
-        );
+    for kw in extract_domain_keywords(fact, MAX_AUTO_KEYWORDS) {
+        if !keywords.iter().any(|(existing, _)| *existing == kw) {
+            keywords.push((kw, CONFIDENCE_INFERRED));
+        }
     }
+    for (kw, confidence) in keywords.into_iter().take(MAX_MEMORY_KEYWORDS) {
+        link(format!("keyword:{kw}"), REL_HAS_KEYWORD, confidence)?;
+    }
+    Ok(())
+}
+
+// Valida antes de gravar: uma relação inválida não pode deixar o fato salvo pela metade.
+fn validate_memory_relations(db: &Db, args: &MemoryGraphSaveArgs, locale: Locale) -> Result<(), String> {
+    for relation in &args.relations {
+        let to = relation.to.trim();
+        let Some(prefix) = NODE_PREFIXES.iter().find(|prefix| to.starts_with(*prefix)) else {
+            return Err(i18n::format(locale, "memoryGraph.relationTargetInvalid", &[("to", to)]));
+        };
+        let rest = &to[prefix.len()..];
+        if rest.trim().is_empty() {
+            return Err(i18n::format(locale, "memoryGraph.relationTargetInvalid", &[("to", to)]));
+        }
+        if *prefix == "memory:" {
+            let active = db
+                .get_project_memory(args.project_id, rest)
+                .map_err(|e| e.to_string())?
+                .is_some_and(|m| m.is_active());
+            if !active {
+                return Err(i18n::format(locale, "memoryGraph.relationMemoryUnknown", &[("id", rest)]));
+            }
+        }
+    }
+    Ok(())
 }
 
 const MEMORY_NODE_MAX_CHARS: usize = 320;
@@ -1384,6 +1662,7 @@ pub(crate) fn save_memory_graph_fact(
                 .to_string(),
         );
     }
+    validate_memory_relations(db, &args, i18n::locale_from_db(db))?;
     // Fail-closed: quando o projeto existe no disco e `files` foram informados, valida os caminhos.
     if !args.files.is_empty() {
         if let Ok(project) = db.project(args.project_id) {
@@ -1416,16 +1695,8 @@ pub(crate) fn save_memory_graph_fact(
             .find(|m| token_jaccard_similarity(&m.fact, fact) >= 0.80)
         {
             let _ = db.touch_project_memory(args.project_id, &dup.id, now_ms);
-            link_memory_graph_edges(
-                db,
-                args.project_id,
-                &dup.id,
-                fact,
-                &args.keywords,
-                &args.files,
-                args.card_id.as_deref(),
-                now_ms,
-            );
+            link_memory_graph_edges(db, &args, &dup.id, fact, dup.pinned, now_ms)?;
+            record_memory_evidence(db, args.project_id, &dup.id, &args.files, now_ms)?;
             let _ = db.record_orchestration_event(
                 args.project_id,
                 "memory_reinforced",
@@ -1450,7 +1721,7 @@ fn insert_memory_graph_fact(
     fact: &str,
     now_ms: i64,
 ) -> Result<ProjectMemory, String> {
-    let id = format!("mem-{}", now_ms);
+    let id = next_memory_id("mem", now_ms);
     let source = args
         .category
         .as_deref()
@@ -1458,13 +1729,14 @@ fn insert_memory_graph_fact(
         .filter(|s| !s.is_empty())
         .unwrap_or("macro")
         .to_string();
+    let pinned = source == "macro" || source == "arquitetura";
     db.insert_project_memory(&NewProjectMemory {
         id: &id,
         project_id: args.project_id,
         fact,
         source: &source,
         origin_type: MemoryOriginType::Auto,
-        pinned: source == "macro" || source == "arquitetura",
+        pinned,
         author: args.author.as_deref(),
         now_ms,
     })
@@ -1480,16 +1752,8 @@ fn insert_memory_graph_fact(
     if let Some(old_id) = args.supersede_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         let _ = db.supersede_project_memory(args.project_id, old_id, &id, now_ms);
     }
-    link_memory_graph_edges(
-        db,
-        args.project_id,
-        &id,
-        fact,
-        &args.keywords,
-        &args.files,
-        args.card_id.as_deref(),
-        now_ms,
-    );
+    link_memory_graph_edges(db, args, &id, fact, pinned, now_ms)?;
+    record_memory_evidence(db, args.project_id, &id, &args.files, now_ms)?;
     let _ = db.record_orchestration_event(
         args.project_id,
         "memory_saved",
@@ -1528,7 +1792,8 @@ pub(crate) fn prepopulate_triage_graph_from_work_steps(
                             project_id,
                             &card_node,
                             &format!("file:{path}"),
-                            "task_path",
+                            REL_TASK_PATH,
+                            CONFIDENCE_INFERRED,
                             now_ms,
                         );
                     }
@@ -1544,7 +1809,8 @@ pub(crate) fn prepopulate_triage_graph_from_work_steps(
                     project_id,
                     &card_node,
                     &format!("keyword:{kw}"),
-                    "has_keyword",
+                    REL_HAS_KEYWORD,
+                    CONFIDENCE_INFERRED,
                     now_ms,
                 );
             }
@@ -1611,6 +1877,7 @@ pub(crate) fn prepopulate_card_graph_from_plan(
         room: Some("triagem".to_string()),
         supersede_id: previous.map(|m| m.id),
         keywords: extract_domain_keywords(&title, 5),
+        relations: Vec::new(),
     };
     let _ = insert_memory_graph_fact(db, &args, &fact, now_millis_i64());
 }
@@ -1793,7 +2060,13 @@ pub(crate) fn memory_graph_query_exec(
 ) -> Result<MemoryGraphQueryResult, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|e| e.to_string())?;
-    let result = query_memory_graph(db, args.project_id, &args.query, args.limit.unwrap_or(12))?;
+    let result = query_memory_graph(
+        db,
+        args.project_id,
+        &args.query,
+        args.limit.unwrap_or(DEFAULT_QUERY_LIMIT),
+        args.intent,
+    )?;
     if !args.compact {
         return Ok(result);
     }
@@ -1971,7 +2244,7 @@ mod tests {
         let graph = build_context_graph(&db, project_id).expect("graph should build");
         assert_eq!(graph.project_id, project_id);
         assert!(graph.nodes.iter().all(|n| n.id == "keyword:vokia-tools" || n.id.starts_with("vokia-tool:")));
-        for definition in crate::mcp::tools::definitions() {
+        for definition in crate::mcp::tools::definitions(crate::i18n::Locale::PtBr) {
             let id = format!("vokia-tool:{}", definition["name"].as_str().expect("nome da ferramenta"));
             assert!(graph.nodes.iter().any(|n| n.id == id), "{id} fora do grafo");
         }
@@ -2039,7 +2312,7 @@ mod tests {
         assert!(graph
             .edges
             .iter()
-            .any(|e| e.kind == "conflict_risk" && e.target == pix_node.id));
+            .any(|e| e.kind == REL_CONFLICT_RISK && e.target == pix_node.id));
         assert!(graph
             .optimizations
             .iter()
@@ -2089,8 +2362,8 @@ mod tests {
         assert!(graph.nodes.iter().any(|n| n.kind == "card" && n.label == "WEB-21"));
         assert!(!graph.nodes.iter().any(|n| n.kind == "card" && n.label == "WEB-10"));
         assert!(graph.nodes.iter().any(|n| n.kind == "artifact" && n.label == "Spec CheckoutPix.tsx"));
-        assert!(graph.edges.iter().any(|e| e.kind == "task_path"));
-        assert!(graph.edges.iter().any(|e| e.kind == "artifact_link"));
+        assert!(graph.edges.iter().any(|e| e.kind == REL_TASK_PATH));
+        assert!(graph.edges.iter().any(|e| e.kind == REL_ARTIFACT_LINK));
         assert!(graph.optimizations.iter().any(|o| o.kind == "context"));
         assert!(graph.optimizations.iter().any(|o| o.kind == "artifact"));
     }
@@ -2130,6 +2403,7 @@ mod tests {
                 room: None,
                 supersede_id: None,
                 keywords: vec!["autenticacao".to_string(), "refresh".to_string()],
+                relations: Vec::new(),
             },
         )
         .expect("memory_graph_save should succeed");
@@ -2142,7 +2416,7 @@ mod tests {
         db.save_backlog_item(project_id, &card).unwrap();
 
         // 4. Outro agente consulta o grafo via palavra-chave (2-hop)
-        let query_res = query_memory_graph(&db, project_id, "autenticacao", 10)
+        let query_res = query_memory_graph(&db, project_id, "autenticacao", 10, QueryIntent::General)
             .expect("memory_graph_query should succeed");
         assert!(query_res.nodes.iter().any(|n| n.kind == "decision"));
         assert!(query_res.nodes.iter().any(|n| n.kind == "keyword" && n.label == "autenticacao"));

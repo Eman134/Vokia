@@ -1,8 +1,11 @@
+use std::collections::HashMap;
+
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use super::connection::Db;
 use super::error::DbError;
+use super::search::{fts_prefix_terms, MS_PER_DAY, RECENCY_HALF_LIFE_DAYS};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -267,7 +270,28 @@ pub struct MemoryEdge {
     pub target_node: String,
     pub relation: String,
     pub weight: i64,
+    pub confidence: f64,
 }
+
+impl MemoryEdge {
+    pub fn strength(&self) -> f64 {
+        self.weight as f64 * self.confidence
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MemoryEvidence {
+    pub memory_id: String,
+    pub path: String,
+    pub content_hash: String,
+}
+
+const MEMORY_EDGES_LIMIT: i64 = 200;
+const MEMORY_FTS_MIN_TERM_CHARS: usize = 3;
+// Cada termo casado vale mais que fixar + recência juntos: relevância textual decide, o resto desempata.
+const RANK_TERM_MATCH: f64 = 2.0;
+const RANK_PINNED_BONUS: f64 = 1.0;
+const RANK_EDGE_FACTOR: f64 = 0.5;
 
 impl Db {
     pub fn upsert_memory_edge(
@@ -276,14 +300,16 @@ impl Db {
         source_node: &str,
         target_node: &str,
         relation: &str,
+        confidence: f64,
         now_ms: i64,
     ) -> Result<(), DbError> {
         let conn = self.conn()?;
         conn.execute(
-            "INSERT INTO memory_edges (project_id, source_node, target_node, relation, weight, created_at) \
-             VALUES (?1, ?2, ?3, ?4, 1, ?5) \
-             ON CONFLICT(project_id, source_node, target_node, relation) DO UPDATE SET weight = weight + 1",
-            params![project_id, source_node, target_node, relation, now_ms],
+            "INSERT INTO memory_edges (project_id, source_node, target_node, relation, weight, confidence, created_at) \
+             VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6) \
+             ON CONFLICT(project_id, source_node, target_node, relation) DO UPDATE SET \
+                weight = weight + 1, confidence = MAX(confidence, excluded.confidence)",
+            params![project_id, source_node, target_node, relation, confidence, now_ms],
         )?;
         Ok(())
     }
@@ -291,24 +317,102 @@ impl Db {
     pub fn list_memory_edges(&self, project_id: i64) -> Result<Vec<MemoryEdge>, DbError> {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
-            "SELECT source_node, target_node, relation, weight \
+            "SELECT source_node, target_node, relation, weight, confidence \
              FROM memory_edges \
              WHERE project_id = ?1 AND valid_until IS NULL \
-             ORDER BY weight DESC, id DESC LIMIT 200",
+             ORDER BY weight * confidence DESC, id DESC LIMIT ?2",
         )?;
-        let rows = stmt.query_map([project_id], |row| {
+        let rows = stmt.query_map(params![project_id, MEMORY_EDGES_LIMIT], |row| {
             Ok(MemoryEdge {
                 source_node: row.get(0)?,
                 target_node: row.get(1)?,
                 relation: row.get(2)?,
                 weight: row.get(3)?,
+                confidence: row.get(4)?,
             })
         })?;
         rows.collect::<rusqlite::Result<Vec<_>>>()
             .map_err(DbError::from)
     }
 
+    fn memory_edge_strengths(&self, project_id: i64) -> Result<HashMap<String, f64>, DbError> {
+        let conn = self.conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT source_node, SUM(weight * confidence) FROM memory_edges \
+             WHERE project_id = ?1 AND valid_until IS NULL AND source_node LIKE 'memory:%' \
+             GROUP BY source_node",
+        )?;
+        let rows = stmt.query_map([project_id], |row| {
+            let node: String = row.get(0)?;
+            Ok((node.trim_start_matches("memory:").to_string(), row.get::<_, f64>(1)?))
+        })?;
+        rows.collect::<rusqlite::Result<HashMap<_, _>>>()
+            .map_err(DbError::from)
+    }
+
     pub fn search_project_memories(
+        &self,
+        project_id: i64,
+        query: &str,
+        limit: usize,
+    ) -> Result<Vec<ProjectMemory>, DbError> {
+        let terms = fts_prefix_terms(query, MEMORY_FTS_MIN_TERM_CHARS);
+        if terms.is_empty() {
+            return self.search_project_memories_by_substring(project_id, query, limit);
+        }
+        let ranked = self.rank_project_memories_fts(project_id, &terms)?;
+        if ranked.is_empty() {
+            return self.search_project_memories_by_substring(project_id, query, limit);
+        }
+        let strengths = self.memory_edge_strengths(project_id)?;
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        let mut scored: Vec<(f64, ProjectMemory)> = ranked
+            .into_iter()
+            .map(|(relevance, mem)| {
+                let age_days = ((now_ms - mem.updated_at).max(0) as f64) / MS_PER_DAY;
+                let recency = 1.0 / (1.0 + age_days / RECENCY_HALF_LIFE_DAYS);
+                let pinned = if mem.pinned { RANK_PINNED_BONUS } else { 0.0 };
+                let edges = strengths.get(&mem.id).copied().unwrap_or(0.0);
+                (relevance + pinned + recency + RANK_EDGE_FACTOR * edges.ln_1p(), mem)
+            })
+            .collect();
+        scored.sort_by(|a, b| b.0.total_cmp(&a.0));
+        Ok(scored.into_iter().take(limit).map(|(_, m)| m).collect())
+    }
+
+    // Uma consulta por termo: em projetos com poucas memórias o idf do bm25 tende a zero, então quantos termos
+    // casam (via tokenizer do FTS, que ignora acentos) é o que separa relevância de ruído.
+    fn rank_project_memories_fts(
+        &self,
+        project_id: i64,
+        terms: &[String],
+    ) -> Result<Vec<(f64, ProjectMemory)>, DbError> {
+        let conn = self.conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT m.id, m.project_id, m.fact, m.source, m.origin_type, m.pinned, m.author, \
+                    m.valid_from, m.valid_until, m.superseded_by, m.wing, m.room, m.created_at, m.updated_at, \
+                    -bm25(search_memories_fts, 8.0, 3.0) \
+             FROM search_memories_fts f \
+             JOIN project_memories m ON m.rowid = f.rowid \
+             WHERE search_memories_fts MATCH ?1 AND m.project_id = ?2 \
+               AND m.valid_until IS NULL AND m.superseded_by IS NULL",
+        )?;
+        let mut by_id: HashMap<String, (f64, ProjectMemory)> = HashMap::new();
+        for term in terms {
+            let rows = stmt.query_map(params![term, project_id], |row| {
+                Ok((row.get::<_, f64>(14)?, decode_memory_row(row)?))
+            })?;
+            for row in rows {
+                let (bm25, mem) = row?;
+                let entry = by_id.entry(mem.id.clone()).or_insert((0.0, mem));
+                entry.0 += RANK_TERM_MATCH + bm25;
+            }
+        }
+        Ok(by_id.into_values().collect())
+    }
+
+    // FTS não cobre o que não é token do fato (autor, ala, sala) nem consultas só de termos curtos.
+    fn search_project_memories_by_substring(
         &self,
         project_id: i64,
         query: &str,
@@ -346,6 +450,49 @@ impl Db {
             .collect();
         scored.sort_by(|a, b| b.0.cmp(&a.0));
         Ok(scored.into_iter().take(limit).map(|(_, m)| m).collect())
+    }
+
+    pub fn record_memory_evidence(
+        &self,
+        project_id: i64,
+        evidence: &MemoryEvidence,
+        now_ms: i64,
+    ) -> Result<(), DbError> {
+        let conn = self.conn()?;
+        conn.execute(
+            "INSERT INTO memory_evidence (project_id, memory_id, path, content_hash, recorded_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5) \
+             ON CONFLICT(project_id, memory_id, path) DO UPDATE SET \
+                content_hash = excluded.content_hash, recorded_at = excluded.recorded_at",
+            params![project_id, evidence.memory_id, evidence.path, evidence.content_hash, now_ms],
+        )?;
+        Ok(())
+    }
+
+    pub fn list_memory_evidence(&self, project_id: i64) -> Result<Vec<MemoryEvidence>, DbError> {
+        let conn = self.conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT memory_id, path, content_hash FROM memory_evidence \
+             WHERE project_id = ?1 ORDER BY memory_id, path",
+        )?;
+        let rows = stmt.query_map([project_id], |row| {
+            Ok(MemoryEvidence {
+                memory_id: row.get(0)?,
+                path: row.get(1)?,
+                content_hash: row.get(2)?,
+            })
+        })?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(DbError::from)
+    }
+
+    fn delete_memory_evidence(&self, project_id: i64, memory_id: &str) -> Result<(), DbError> {
+        let conn = self.conn()?;
+        conn.execute(
+            "DELETE FROM memory_evidence WHERE project_id = ?1 AND memory_id = ?2",
+            params![project_id, memory_id],
+        )?;
+        Ok(())
     }
 
     pub fn list_project_memories(&self, project_id: i64) -> Result<Vec<ProjectMemory>, DbError> {
@@ -525,6 +672,10 @@ impl Db {
              WHERE project_id = ?1 AND id = ?2 AND pinned = 0 AND origin_type NOT IN ('manual','pinned')",
             params![project_id, memory_id],
         )?;
+        drop(conn);
+        if deleted > 0 {
+            self.delete_memory_evidence(project_id, memory_id)?;
+        }
         Ok(deleted > 0)
     }
 
@@ -538,6 +689,10 @@ impl Db {
             "DELETE FROM project_memories WHERE project_id = ?1 AND id = ?2",
             params![project_id, memory_id],
         )?;
+        drop(conn);
+        if deleted > 0 {
+            self.delete_memory_evidence(project_id, memory_id)?;
+        }
         Ok(deleted > 0)
     }
 
@@ -751,6 +906,34 @@ impl Db {
              ) ORDER BY id ASC",
         )?;
         let rows = stmt.query_map(params![project_id, after_id, limit as i64], |row| {
+            Ok(ReviewMessageEntry {
+                id: row.get(0)?,
+                from_agent: row.get(1)?,
+                to_agent: row.get(2)?,
+                text: row.get(3)?,
+                item_id: row.get(4)?,
+            })
+        })?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(DbError::from)
+    }
+
+    pub fn list_item_messages(
+        &self,
+        project_id: i64,
+        item_id: &str,
+        limit: usize,
+    ) -> Result<Vec<ReviewMessageEntry>, DbError> {
+        let conn = self.conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT id, from_agent, to_agent, text, item_id FROM ( \
+                 SELECT id, from_agent, to_agent, text, item_id \
+                 FROM messages \
+                 WHERE project_id = ?1 AND item_id = ?2 AND trim(text) <> '' \
+                 ORDER BY id DESC LIMIT ?3 \
+             ) ORDER BY id ASC",
+        )?;
+        let rows = stmt.query_map(params![project_id, item_id, limit as i64], |row| {
             Ok(ReviewMessageEntry {
                 id: row.get(0)?,
                 from_agent: row.get(1)?,

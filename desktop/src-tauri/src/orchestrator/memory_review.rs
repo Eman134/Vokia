@@ -9,7 +9,8 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::{write_atomic, Agent};
 use crate::claude::{Access, Reply};
-use crate::commands::learning::copied_source_refusal;
+use crate::commands::learning::{copied_source_refusal, stale_evidence_note};
+use crate::commands::memory_evidence::memory_evidence_reports;
 use crate::db::{
     Db, DbState, LearningSuggestion, MemoryOriginType, NewLearningSuggestion, NewProjectMemory,
     ProjectMemory, ReviewMessageEntry, SkillScope, SuggestionKind, SuggestionOperation,
@@ -710,8 +711,27 @@ fn brief_graph_query_for_fact(fact: &str) -> String {
     tokens.join(" ")
 }
 
-/// Executa uma breve pesquisa no grafo de memória (`query_memory_graph`) antes de propor um fato
-/// para evitar sugerir memórias que já existem no projeto.
+// Fato cujo arquivo de evidência mudou ou sumiu é o principal candidato a update/forget: vai para o topo, marcado.
+fn stale_evidence_first(db: &Db, project_id: i64, memories: Vec<ProjectMemory>) -> Vec<ProjectMemory> {
+    let reports = {
+        let ids: HashSet<&str> = memories.iter().filter(|m| m.is_active()).map(|m| m.id.as_str()).collect();
+        memory_evidence_reports(db, project_id, &ids)
+    };
+    let locale = crate::i18n::locale_from_db(db);
+    let (mut stale, fresh): (Vec<ProjectMemory>, Vec<ProjectMemory>) = memories
+        .into_iter()
+        .map(|mut mem| {
+            if let Some(items) = stale_evidence_note(locale, &mem.id, &reports) {
+                let tag = crate::i18n::format(locale, "memoryGraph.reviewStaleTag", &[("items", &items)]);
+                mem.fact = format!("{tag} {}", mem.fact);
+            }
+            mem
+        })
+        .partition(|mem| reports.iter().any(|r| r.memory_id == mem.id && r.is_stale()));
+    stale.extend(fresh);
+    stale
+}
+
 fn fact_exists_in_memory_graph(
     db: &Db,
     project_id: i64,
@@ -720,11 +740,8 @@ fn fact_exists_in_memory_graph(
 ) -> bool {
     let query = brief_graph_query_for_fact(fact_text);
     if !query.is_empty() {
-        if let Ok(result) =
-            crate::commands::learning::query_memory_graph(db, project_id, &query, GRAPH_PRECHECK_LIMIT)
-        {
-            if result
-                .memories
+        if let Ok(found) = db.search_project_memories(project_id, &query, GRAPH_PRECHECK_LIMIT) {
+            if found
                 .iter()
                 .any(|m| is_semantically_duplicate_fact(fact_text, &m.fact))
             {
@@ -1324,7 +1341,7 @@ pub async fn run_memory_review_for_project(
         .ok()
         .map(|p| PathBuf::from(p.path));
     let app_data_dir = app.path().app_data_dir().ok();
-    let memories = db.list_project_memories(project_id).unwrap_or_default();
+    let memories = stale_evidence_first(db, project_id, db.list_project_memories(project_id).unwrap_or_default());
     let local_skills = list_local_skills(project_path.as_deref(), app_data_dir.as_deref());
     let prompt = build_review_prompt(
         &memories,

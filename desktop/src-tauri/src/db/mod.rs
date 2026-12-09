@@ -72,7 +72,8 @@ pub use pty_workspace::{
 pub use queued_requests::{PersistedFlowJob, QueuedRequestRecord};
 pub use runs::{InterruptedRun, RunHandoff, RunMessage, RunProgress};
 pub use learning::{
-    LearningSuggestion, MemoryOriginType, NewLearningSuggestion, NewProjectMemory, ProjectMemory,
+    LearningSuggestion, MemoryEvidence, MemoryOriginType, NewLearningSuggestion,
+    NewProjectMemory, ProjectMemory,
     ReviewMessageEntry, SkillScope, SuggestionKind, SuggestionOperation, SuggestionStatus,
 };
 pub use settings::{

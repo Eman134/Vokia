@@ -326,6 +326,15 @@ const LEARNING_SCHEMA: &str = "
     CREATE INDEX IF NOT EXISTS memory_edges_by_project
         ON memory_edges(project_id, source_node);
 
+    CREATE TABLE IF NOT EXISTS memory_evidence (
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        memory_id TEXT NOT NULL,
+        path TEXT NOT NULL,
+        content_hash TEXT NOT NULL,
+        recorded_at INTEGER NOT NULL,
+        PRIMARY KEY (project_id, memory_id, path)
+    );
+
     CREATE TABLE IF NOT EXISTS orchestration_events (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -1308,6 +1317,7 @@ fn migrate_v20_consolidate_post_baseline(tx: &Transaction) -> rusqlite::Result<(
     ensure_column(tx, "project_memories", "wing", "TEXT")?;
     ensure_column(tx, "project_memories", "room", "TEXT")?;
     ensure_column(tx, "memory_edges", "valid_until", "INTEGER")?;
+    ensure_column(tx, "memory_edges", "confidence", "REAL NOT NULL DEFAULT 0.5")?;
     ensure_column(tx, "backlog_items", "archived_at", "TEXT")?;
     ensure_column(tx, "orch_handoffs", "event", "TEXT")?;
     ensure_column(tx, "backlog_items", "branch", "TEXT")?;

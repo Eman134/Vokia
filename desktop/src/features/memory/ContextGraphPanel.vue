@@ -17,6 +17,7 @@ import {
 } from '../../ui/sketch/sketchPath'
 import {
   getContextGraph,
+  staleEvidenceByNode,
   type ContextGraph,
   type ContextGraphEdge,
   type ContextGraphNode,
@@ -42,6 +43,7 @@ interface PositionedEdge {
 
 import GraphClusterMembers from './GraphClusterMembers.vue'
 import GraphCompactionBar from './GraphCompactionBar.vue'
+import MemoryEvidenceNotice from './MemoryEvidenceNotice.vue'
 
 const { t } = useI18n()
 
@@ -76,6 +78,8 @@ const projects = useProjects()
 const learning = useLearningSuggestions()
 
 const graph = ref<ContextGraph | null>(null)
+const staleEvidence = computed(() => staleEvidenceByNode(graph.value?.evidence))
+const STALE_DASH = '4 3'
 const loading = ref(false)
 const error = ref<string | null>(null)
 const selectedNodeId = ref<string | null>(null)
@@ -538,7 +542,13 @@ function edgeStroke(kind: ContextGraphEdge['kind']): string {
   if (kind === 'touches_file' || kind === 'about_card') return 'var(--color-ok)'
   if (kind === 'has_keyword') return 'var(--color-accent)'
   if (kind === 'superseded_by') return 'var(--color-muted)'
+  if (kind === 'contradicts') return 'var(--color-danger)'
   return 'var(--color-graphite)'
+}
+
+function nodeStroke(id: string): string {
+  if (selectedNodeId.value === id || hoveredNodeId.value === id) return 'var(--color-accent)'
+  return staleEvidence.value.has(id) ? 'var(--color-warn)' : 'var(--color-ink)'
 }
 
 function edgeOpacity(edge: ContextGraphEdge): number {
@@ -678,7 +688,8 @@ function nodeColor(node: ContextGraphNode): string {
                 <path
                   :d="nodeSketchPath(sim)"
                   fill="none"
-                  :stroke="selectedNodeId === sim.node.id || hoveredNodeId === sim.node.id ? 'var(--color-accent)' : 'var(--color-ink)'"
+                  :stroke="nodeStroke(sim.node.id)"
+                  :stroke-dasharray="staleEvidence.has(sim.node.id) ? STALE_DASH : undefined"
                   :stroke-width="selectedNodeId === sim.node.id ? 2.1 : 1.45"
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -728,6 +739,7 @@ function nodeColor(node: ContextGraphNode): string {
 
         <h3 class="wrap-break-word text-label font-semibold text-ink">{{ selectedNode.label }}</h3>
         <GraphClusterMembers :compaction="graph?.compaction" :node-id="selectedNode.id" />
+        <MemoryEvidenceNotice :stale="staleEvidence" :node-id="selectedNode.id" />
         <MarkdownText
           v-if="selectedNode.subtitle || selectedNode.path"
           :text="(selectedNode.subtitle ?? selectedNode.path)!"

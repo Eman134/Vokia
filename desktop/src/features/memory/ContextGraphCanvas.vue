@@ -33,7 +33,10 @@ const props = defineProps<{
   nodes: readonly ContextGraphNode[]
   edges: readonly ContextGraphEdge[]
   selectedNodeId: string | null
+  staleNodeIds?: ReadonlySet<string>
 }>()
+
+const STALE_DASH = '4 3'
 
 const emit = defineEmits<{
   'update:selectedNodeId': [id: string | null]
@@ -354,7 +357,13 @@ function edgeStroke(kind: ContextGraphEdge['kind']): string {
   if (kind === 'conflict_risk') return 'var(--color-warn)'
   if (kind === 'touches_file' || kind === 'about_card' || kind === 'artifact_link') return 'var(--color-ok)'
   if (kind === 'has_keyword') return 'var(--color-accent)'
+  if (kind === 'contradicts') return 'var(--color-danger)'
   return 'var(--color-graphite)'
+}
+
+function nodeStroke(id: string): string {
+  if (props.selectedNodeId === id || hoveredNodeId.value === id) return 'var(--color-accent)'
+  return props.staleNodeIds?.has(id) ? 'var(--color-warn)' : 'var(--color-ink)'
 }
 
 function edgeOpacity(edge: ContextGraphEdge): number {
@@ -418,7 +427,8 @@ function edgeOpacity(edge: ContextGraphEdge): number {
             <path
               :d="nodeSketchPath(sim)"
               fill="none"
-              :stroke="selectedNodeId === sim.node.id || hoveredNodeId === sim.node.id ? 'var(--color-accent)' : 'var(--color-ink)'"
+              :stroke="nodeStroke(sim.node.id)"
+              :stroke-dasharray="staleNodeIds?.has(sim.node.id) ? STALE_DASH : undefined"
               :stroke-width="selectedNodeId === sim.node.id ? 2.1 : 1.45"
               stroke-linecap="round"
               stroke-linejoin="round"

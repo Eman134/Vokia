@@ -8,15 +8,18 @@ import UiSkeleton from '../../ui/UiSkeleton.vue'
 import ContextGraphCanvas from './ContextGraphCanvas.vue'
 import GraphClusterMembers from './GraphClusterMembers.vue'
 import GraphCompactionBar from './GraphCompactionBar.vue'
+import MemoryEvidenceNotice from './MemoryEvidenceNotice.vue'
 import { useLearningSuggestions } from './useLearningSuggestions'
 import {
   getContextGraph,
   memoryGraphQuery,
   memoryGraphSave,
+  staleEvidenceByNode,
   type ContextGraphEdge,
   type ContextGraphNode,
   type ContextGraphOptimization,
   type GraphCompaction,
+  type MemoryEvidenceReport,
   type ProjectMemory,
 } from './learningApi'
 
@@ -45,6 +48,9 @@ const edges = ref<ContextGraphEdge[]>([])
 const memories = ref<ProjectMemory[]>([])
 const optimizations = ref<ContextGraphOptimization[]>([])
 const compaction = ref<GraphCompaction | undefined>(undefined)
+const evidence = ref<MemoryEvidenceReport[]>([])
+const staleEvidence = computed(() => staleEvidenceByNode(evidence.value))
+const staleNodeIds = computed(() => new Set(staleEvidence.value.keys()))
 const showAll = ref(false)
 const selectedNodeId = ref<string | null>(null)
 
@@ -74,11 +80,13 @@ async function load(): Promise<void> {
       edges.value = full.edges
       optimizations.value = full.optimizations
       compaction.value = full.compaction
+      evidence.value = full.evidence ?? []
     } else {
       nodes.value = res.nodes
       edges.value = res.edges
       optimizations.value = res.optimizations
       compaction.value = res.compaction
+      evidence.value = res.evidence
     }
     memories.value = res.memories
   } catch (err) {
@@ -175,10 +183,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
               v-model:selected-node-id="selectedNodeId"
               :nodes="nodes"
               :edges="edges"
+              :stale-node-ids="staleNodeIds"
             />
             <div v-if="selectedNode" class="flex items-start gap-2.5 border-t border-line bg-surface px-3.5 py-2.5 text-small text-ink">
               <span class="mt-0.5 shrink-0 rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny font-semibold text-accent">{{ selectedNode.kind }}</span>
               <GraphClusterMembers :compaction="compaction" :node-id="selectedNode.id" />
+              <MemoryEvidenceNotice :stale="staleEvidence" :node-id="selectedNode.id" />
               <MarkdownText
                 :text="selectedNode.subtitle ?? selectedNode.path ?? selectedNode.label"
                 tasks

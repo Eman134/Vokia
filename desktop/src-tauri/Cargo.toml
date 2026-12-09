@@ -42,6 +42,7 @@ url = "2"
 encoding_rs = "0.8"
 portable-pty = "0.9"
 base64 = "0.22"
+sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [

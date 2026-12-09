@@ -14,8 +14,8 @@ const SNIPPET_TOKENS: i64 = 18;
 const SNIPPET_START: &str = "<mark>";
 const SNIPPET_END: &str = "</mark>";
 const SNIPPET_ELLIPSIS: &str = "…";
-const MS_PER_DAY: f64 = 86_400_000.0;
-const RECENCY_HALF_LIFE_DAYS: f64 = 30.0;
+pub(crate) const MS_PER_DAY: f64 = 86_400_000.0;
+pub(crate) const RECENCY_HALF_LIFE_DAYS: f64 = 30.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -100,32 +100,39 @@ pub struct GlobalSearchResponse {
 /// Sanitiza texto livre do usuário para uma consulta FTS5 segura com busca por prefixo.
 /// Evita erros de sintaxe em operadores (`AND`, `OR`, `NOT`, `NEAR`), aspas, hífen, `+`, `*`, `:`, etc.
 pub fn build_fts_query(raw: &str) -> Option<String> {
-    let mut terms = Vec::new();
+    let terms = fts_prefix_terms(raw, 1);
+    (!terms.is_empty()).then(|| terms.join(" "))
+}
+
+/// Termos já escapados como frase com prefixo (`"termo"*`), cada um utilizável sozinho em `MATCH`.
+pub(crate) fn fts_prefix_terms(raw: &str, min_term_chars: usize) -> Vec<String> {
+    let mut terms: Vec<String> = Vec::new();
     let mut current = String::new();
+    let push_term = |term: String, terms: &mut Vec<String>| {
+        if term.chars().count() >= min_term_chars {
+            terms.push(term);
+        }
+    };
     for ch in raw.chars() {
         if ch.is_alphanumeric() {
             current.push(ch);
         } else if !current.is_empty() {
-            terms.push(std::mem::take(&mut current));
+            push_term(std::mem::take(&mut current), &mut terms);
             if terms.len() >= MAX_QUERY_TOKENS {
                 break;
             }
         }
     }
     if !current.is_empty() && terms.len() < MAX_QUERY_TOKENS {
-        terms.push(current);
+        push_term(current, &mut terms);
     }
-    if terms.is_empty() {
-        return None;
-    }
-    let formatted: Vec<String> = terms
+    terms
         .into_iter()
         .map(|term| {
             let escaped = term.replace('"', "\"\"");
             format!("\"{escaped}\"*")
         })
-        .collect();
-    Some(formatted.join(" "))
+        .collect()
 }
 
 pub fn resolve_kinds(kinds: Option<&[SearchKind]>) -> Vec<SearchKind> {

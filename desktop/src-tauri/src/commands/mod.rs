@@ -14,6 +14,7 @@ pub(crate) mod mcp_connections;
 pub(crate) mod graph_compact;
 pub(crate) mod history;
 pub(crate) mod learning;
+pub(crate) mod memory_evidence;
 pub(crate) mod orchestration;
 pub(crate) mod projects;
 pub(crate) mod providers;

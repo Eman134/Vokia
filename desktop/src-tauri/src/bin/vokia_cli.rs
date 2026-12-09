@@ -507,6 +507,18 @@ where
                 arguments: json!({ "channel": channel, "text": text }),
             })
         }
+        "report-problem" => {
+            let flags = parse_flags(rest, &["--problem", "--item-id"])?;
+            let problem = require_one(&flags, "--problem")?;
+            let mut arguments = json!({ "problem": problem });
+            if let Some(item_id) = get_one(&flags, "--item-id") {
+                arguments["item_id"] = json!(item_id);
+            }
+            Ok(Action::CallTool {
+                name: "report_problem".to_string(),
+                arguments,
+            })
+        }
         other => Err(format!(
             "subcomando desconhecido: '{other}'. Use --help para ver os comandos."
         )),
@@ -552,10 +564,13 @@ fn parse_submit_for_review(rest: &[String]) -> Result<Action, String> {
 }
 
 fn parse_memory_graph_query(rest: &[String]) -> Result<Action, String> {
-    let flags = parse_flags(rest, &["--query", "--limit"])?;
+    let flags = parse_flags(rest, &["--query", "--limit", "--intent"])?;
     let query = require_one(&flags, "--query")?;
     let mut args = serde_json::Map::new();
     args.insert("query".into(), Value::String(query));
+    if let Some(intent) = flag_value(&flags, "--intent") {
+        args.insert("intent".into(), Value::String(intent));
+    }
     if let Some(limit_raw) = flag_value(&flags, "--limit") {
         let limit = limit_raw
             .trim()
@@ -572,7 +587,7 @@ fn parse_memory_graph_query(rest: &[String]) -> Result<Action, String> {
 fn parse_memory_graph_save(rest: &[String]) -> Result<Action, String> {
     let flags = parse_flags(
         rest,
-        &["--fact", "--category", "--card-id", "--file", "--keyword"],
+        &["--fact", "--category", "--card-id", "--file", "--keyword", "--relation"],
     )?;
     let fact = require_one(&flags, "--fact")?;
     let mut args = serde_json::Map::new();
@@ -599,10 +614,28 @@ fn parse_memory_graph_save(rest: &[String]) -> Result<Action, String> {
     if !keywords.is_empty() {
         args.insert("keywords".into(), Value::Array(keywords));
     }
+    let relations = flags
+        .iter()
+        .filter(|(k, _)| k == "--relation")
+        .map(|(_, v)| parse_relation_flag(v))
+        .collect::<Result<Vec<Value>, String>>()?;
+    if !relations.is_empty() {
+        args.insert("relations".into(), Value::Array(relations));
+    }
     Ok(Action::CallTool {
         name: "memory_graph_save".to_string(),
         arguments: Value::Object(args),
     })
+}
+
+// `predicado=destino`: o destino carrega `:` (memory:<id>, file:<p>), então o separador precisa ser outro.
+fn parse_relation_flag(raw: &str) -> Result<Value, String> {
+    match raw.split_once('=') {
+        Some((predicate, to)) if !predicate.trim().is_empty() && !to.trim().is_empty() => {
+            Ok(serde_json::json!({ "predicate": predicate.trim(), "to": to.trim() }))
+        }
+        _ => Err("--relation precisa ser <predicado>=<destino> (ex.: depends_on=memory:mem-1)".to_string()),
+    }
 }
 
 fn item_label_cmd(tool: &str, rest: &[String]) -> Result<Action, String> {
@@ -1135,10 +1168,12 @@ Uso:
   vokia-cli save-item-plan --item-id <id> (--json <json> | --stdin)
   vokia-cli set-criterion --artifact-id <a> --criterion-id <c> --done <true|false>
   vokia-cli submit-for-review [--item-id <id>] [--note <n>]
-  vokia-cli memory-graph-query --query <q> [--limit <n>]
+  vokia-cli memory-graph-query --query <q> [--limit <n>] [--intent <general|why|dependencies|change>]
   vokia-cli memory-graph-save --fact <f> [--category <c>] [--card-id <id>] [--file <p>]... [--keyword <k>]...
+                              [--relation <depends_on|part_of|contradicts|decided_for>=<memory:id|file:p|card:id|keyword:k>]...
   vokia-cli list-movements
   vokia-cli post-channel-message --channel <c> --text <t>
+  vokia-cli report-problem --problem <p> [--item-id <id>]
   vokia-cli artifact --op <list|read|create|update|check> [--id <id>] [--kind <k>] [--title <t>]
                      [--summary <s>] [--tags <a,b>] [--index <n>] [--done <true|false>]
                      [--expected-updated-at <ms>] [--body <md> | --stdin | --json <json_obj>]

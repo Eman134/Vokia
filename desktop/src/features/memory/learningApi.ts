@@ -62,6 +62,10 @@ export type ContextGraphEdgeKind =
   | 'about_card'
   | 'superseded_by'
   | 'has_keyword'
+  | 'depends_on'
+  | 'part_of'
+  | 'contradicts'
+  | 'decided_for'
 export type ContextGraphOptimizationKind = 'conflict' | 'context' | 'artifact' | 'order'
 
 export interface ContextGraphNode {
@@ -110,12 +114,33 @@ export interface GraphCompaction {
   afterNodes: number
 }
 
+export type EvidenceStatus = 'current' | 'changed' | 'missing'
+
+export interface MemoryEvidenceReport {
+  memoryId: string
+  path: string
+  status: EvidenceStatus
+}
+
 export interface ContextGraph {
   projectId: number
   nodes: ContextGraphNode[]
   edges: ContextGraphEdge[]
   optimizations: ContextGraphOptimization[]
   compaction?: GraphCompaction
+  evidence?: MemoryEvidenceReport[]
+}
+
+export function staleEvidenceByNode(
+  reports: readonly MemoryEvidenceReport[] | undefined,
+): Map<string, MemoryEvidenceReport[]> {
+  const byNode = new Map<string, MemoryEvidenceReport[]>()
+  for (const report of reports ?? []) {
+    if (report.status === 'current') continue
+    const nodeId = `memory:${report.memoryId}`
+    byNode.set(nodeId, [...(byNode.get(nodeId) ?? []), report])
+  }
+  return byNode
 }
 
 export function listLearningSuggestions(
@@ -175,6 +200,7 @@ export interface MemoryGraphQueryResult {
   edges: ContextGraphEdge[]
   optimizations: ContextGraphOptimization[]
   compaction?: GraphCompaction
+  evidence: MemoryEvidenceReport[]
 }
 
 export function getContextGraph(projectId: number, compact = false): Promise<ContextGraph> {

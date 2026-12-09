@@ -485,3 +485,86 @@ fn submit_for_review_e_memory_graph_subcomandos_mapeiam_para_tools_mcp() {
         }
     );
 }
+
+#[test]
+fn memory_graph_intent_e_relation_mapeiam_para_o_contrato_da_tool() {
+    let query = parse_args(
+        &s(&["memory-graph-query", "--query", "sync", "--intent", "dependencies"]),
+        || Ok(String::new()),
+    )
+    .unwrap();
+    assert_eq!(
+        query,
+        Action::CallTool {
+            name: "memory_graph_query".to_string(),
+            arguments: json!({ "query": "sync", "intent": "dependencies" }),
+        }
+    );
+
+    let save = parse_args(
+        &s(&[
+            "memory-graph-save",
+            "--fact",
+            "Editor reaplica operações pendentes",
+            "--relation",
+            "depends_on=memory:mem-1-0",
+            "--relation",
+            "part_of=file:src/sync.rs",
+        ]),
+        || Ok(String::new()),
+    )
+    .unwrap();
+    assert_eq!(
+        save,
+        Action::CallTool {
+            name: "memory_graph_save".to_string(),
+            arguments: json!({
+                "fact": "Editor reaplica operações pendentes",
+                "relations": [
+                    { "predicate": "depends_on", "to": "memory:mem-1-0" },
+                    { "predicate": "part_of", "to": "file:src/sync.rs" },
+                ],
+            }),
+        }
+    );
+
+    for invalid in ["depends_on", "=memory:mem-1", "depends_on="] {
+        let error = parse_args(
+            &s(&["memory-graph-save", "--fact", "Fato durável qualquer", "--relation", invalid]),
+            || Ok(String::new()),
+        )
+        .unwrap_err();
+        assert!(error.contains("<predicado>=<destino>"), "{invalid:?}: {error}");
+    }
+}
+
+#[test]
+fn report_problem_mapeia_para_a_tool_mcp_e_exige_problem() {
+    let with_card = parse_args(
+        &s(&["report-problem", "--problem", "Credencial expirada", "--item-id", "T3"]),
+        || Ok(String::new()),
+    )
+    .unwrap();
+    assert_eq!(
+        with_card,
+        Action::CallTool {
+            name: "report_problem".to_string(),
+            arguments: json!({ "problem": "Credencial expirada", "item_id": "T3" }),
+        }
+    );
+
+    let without_card = parse_args(&s(&["report-problem", "--problem", "Arquivo ausente"]), || {
+        Ok(String::new())
+    })
+    .unwrap();
+    assert_eq!(
+        without_card,
+        Action::CallTool {
+            name: "report_problem".to_string(),
+            arguments: json!({ "problem": "Arquivo ausente" }),
+        }
+    );
+
+    let missing = parse_args(&s(&["report-problem"]), || Ok(String::new()));
+    assert_eq!(missing, Err("flag obrigatória ausente: --problem".to_string()));
+}

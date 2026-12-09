@@ -233,7 +233,7 @@ fn comando_base_e_de_agente_definem_no_proxy_para_o_loopback() {
     assert_eq!(no_proxy(&agent).as_deref(), Some("127.0.0.1,localhost"));
 }
 
-const VOKIA_TOOLS: [&str; 29] = [
+const VOKIA_TOOLS: [&str; 30] = [
     "mcp__vokia__list_backlog",
     "mcp__vokia__read_card",
     "mcp__vokia__create_card",
@@ -260,6 +260,7 @@ const VOKIA_TOOLS: [&str; 29] = [
     "mcp__vokia__post_channel_message",
     "mcp__vokia__memory_graph_query",
     "mcp__vokia__memory_graph_save",
+    "mcp__vokia__report_problem",
     "mcp__vokia__firecrawl",
     "mcp__vokia__app_commands_list",
     "mcp__vokia__app_command_call",

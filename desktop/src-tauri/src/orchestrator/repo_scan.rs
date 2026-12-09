@@ -303,6 +303,7 @@ pub(crate) async fn scan_project_graph_for_project(
                 room: entry.room,
                 supersede_id: None,
                 keywords: entry.keywords,
+                relations: Vec::new(),
             };
             if save_memory_graph_fact(db, args).is_ok() {
                 created_memories += 1;
