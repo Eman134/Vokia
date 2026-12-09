@@ -29,10 +29,15 @@ Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre co
 - `src-tauri/src/mcp/`: mantenha `tools/list` enxuto. Os agentes da orquestração pagam esses tokens a cada sessão. Funcionalidade que não precise estar sempre à vista entra por `commands/list` e `commands/call`, não como tool nova. O payload tem teto em bytes (`TOOLS_LIST_COORDINATOR_MAX_BYTES`/`TOOLS_LIST_WORKER_MAX_BYTES` em `mcp/tools/mod.rs`), guardado por `tools_list_permanece_enxuto_dentro_do_orcamento_em_bytes_e_alerta_em_inflacao`: descrições de tool (sobretudo `delegate`) ficam curtas e campos de texto livre do `delegate` mantêm `maxLength`.
 - `src-tauri/src/bin/vokia_cli.rs` (`vokia-cli`): CLI oficial para automação, testes e agentes locais.
 
+## Internacionalização (i18n)
+
+- **Sempre use i18n para todos os textos no idioma configurado pelo usuário (`pt-BR` e `en-US`) — nunca deixe strings hardcoded em um único idioma**, seja na interface ou no backend: inclui textos de UI, mensagens de erro/status, decisões/consentimentos, **prompts** do sistema e orquestração (`src-tauri/src/orchestrator/prompts.rs`), descrições/parâmetros/respostas de comandos e tools MCP (`src-tauri/src/commands/dispatcher/mod.rs`, `src-tauri/src/mcp/tools/`) e saídas de `vokia-cli`.
+- **Frontend (`src/`)**: use `useI18n()` / `i18n.global.t()` com chaves em `src/i18n/locales/pt-BR.json` e `en-US.json`.
+- **Backend (`src-tauri/`)**: use `crate::i18n` (`locale_from_app` / `locale_from_db` com `i18n::text`, `i18n::format` e `i18n::command_field`) e armazene os textos localizados em arquivos externos por idioma em `src-tauri/locales/pt-BR.json` e `src-tauri/locales/en-US.json` — não deixe textos localizados hardcoded no código Rust. Em `mcp/tools/`, respeite o teto em bytes de `tools/list` emitindo apenas o idioma ativo; ao localizar erros do dispatcher, mantenha `CommandError::classify_message` (`src-tauri/src/commands/error.rs`) compatível com ambos os idiomas.
+
 ## Frontend (Vue 3 + Vite + Tailwind v4)
 
 - Use os tokens de `src/styles/tokens.css` (`text-ink`, `text-muted`, `bg-surface`, `border-line`, `accent`, `ok`...). Eles usam `light-dark()` e já servem os temas claro e escuro. Não escreva cores fixas.
-- **Sempre use i18n (`useI18n()` / `i18n.global.t()`) com chaves em `src/i18n/locales/pt-BR.json` e `en-US.json` para todos os textos exibidos ao usuário; nunca deixe strings de interface ou mensagens hardcoded.**
 - Botão habilitado: `cursor-pointer`. Desabilitado: `disabled:cursor-not-allowed`.
 - Modal e popover: `Escape` fecha, clique fora fecha e o foco é tratado (`focus-within`, devolver o foco a quem abriu). Referências: o popup de limpar conversa em `features/team/Conversation.vue` e o diálogo de canal em `AgentList.vue`.
 - Constantes nomeadas para classes repetidas e textos, como nos componentes existentes.
