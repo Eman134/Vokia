@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
 import { useConnection } from './features/team/useConnection'
 import AppRail from './shell/AppRail.vue'
 import ProjectContextBar from './shell/ProjectContextBar.vue'
@@ -67,6 +67,8 @@ const railWidth = computed(() => {
   if (!showRail.value) return 0
   return rail.expanded ? RAIL_EXPANDED_WIDTH : RAIL_COLLAPSED_WIDTH
 })
+// Publicada na raiz: o workspace de terminais e a paleta renderizam fora do container do shell.
+watchEffect(() => document.documentElement.style.setProperty('--rail-w', `${railWidth.value}px`))
 
 function onGlobalKeydown(event: KeyboardEvent): void {
   if (event.altKey || !(event.ctrlKey || event.metaKey)) return
@@ -109,7 +111,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   >
     {{ connection.startupError }}
   </main>
-  <div v-else-if="connection.ready" class="flex h-dvh bg-bg text-ink" :style="{ '--rail-w': `${railWidth}px` }">
+  <div v-else-if="connection.ready" class="flex h-dvh bg-bg text-ink">
     <AppRail v-if="showRail" />
     <div
       class="flex min-h-0 min-w-0 flex-1 flex-col"
