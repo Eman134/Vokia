@@ -185,7 +185,7 @@ impl ToolScope {
 // Teto explícito do payload JSON de `tools/list` (baseline atual: ~13.1 KB Coordinator / ~11.0 KB Worker,
 // já com a tool `firecrawl`, que precisa estar à vista para o agente disparar o consentimento, e com os campos
 // estruturados do `delegate`, que substituíram o texto livre que os líderes parafraseavam).
-// Impede inflação acidental de tokens fixos pagos a cada turno; novos comandos devem entrar em `commands/dispatcher.rs`.
+// Impede inflação acidental de tokens fixos pagos a cada turno; novos comandos devem entrar em `commands/dispatcher/mod.rs`.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 13_110;
 #[cfg_attr(not(test), allow(dead_code))]
@@ -223,7 +223,7 @@ pub(crate) fn check_tools_list_budget(
         Err(format!(
             "Orçamento de contexto de tools/list ({scope_label}) excedido: {bytes} bytes > teto de {max_bytes} bytes. \
              Evite adicionar texto excessivo ou novas ferramentas diretas em tools/list (aumenta tokens fixos por sessão); \
-             exponha comandos sob demanda em commands/dispatcher.rs."
+             exponha comandos sob demanda em commands/dispatcher/mod.rs."
         ))
     } else {
         Ok(bytes)
