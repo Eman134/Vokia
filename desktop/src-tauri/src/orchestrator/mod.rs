@@ -26,7 +26,7 @@ mod markers;
 pub mod memory_review;
 pub mod repo_scan;
 mod plan_stages;
-mod project_context;
+pub(crate) mod project_context;
 mod prompts;
 pub(crate) mod routing;
 mod runs;

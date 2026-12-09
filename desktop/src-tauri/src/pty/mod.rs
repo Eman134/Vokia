@@ -1,4 +1,5 @@
 pub mod command_builder;
+pub mod initial_context;
 pub mod manager;
 
 pub use manager::{PtyManager, PtySessionInfo, PtySpawnRequest};

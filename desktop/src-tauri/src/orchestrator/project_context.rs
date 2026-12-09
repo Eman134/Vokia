@@ -81,7 +81,7 @@ pub(super) struct ProjectChoices {
 const PROJECT_LABEL_ID_PREFIX: &str = " (#";
 const PROJECT_LABEL_ID_SUFFIX: &str = ")";
 
-pub(super) fn project_label(name: &str, id: i64) -> String {
+pub(crate) fn project_label(name: &str, id: i64) -> String {
     format!("{name}{PROJECT_LABEL_ID_PREFIX}{id}{PROJECT_LABEL_ID_SUFFIX}")
 }
 

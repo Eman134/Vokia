@@ -123,6 +123,7 @@ impl PtyManager {
         app: &AppHandle,
         providers: &ProviderRegistry,
         req: PtySpawnRequest,
+        initial_context: Option<&str>,
     ) -> Result<PtySessionInfo, String> {
         let provider_id = req.provider_id.trim().to_string();
         if provider_id.is_empty() {
@@ -135,7 +136,12 @@ impl PtyManager {
             let config = providers
                 .get(&provider_id)
                 .map_err(|e| format!("Provedor inválido ({provider_id}): {e}"))?;
-            resolve_provider_command(&config, req.model.as_deref(), req.effort.as_deref())
+            resolve_provider_command(
+                &config,
+                req.model.as_deref(),
+                req.effort.as_deref(),
+                initial_context,
+            )
         };
 
         let cols = req.cols.unwrap_or(DEFAULT_COLS).clamp(20, 400);

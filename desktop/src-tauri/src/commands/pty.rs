@@ -1,7 +1,9 @@
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
+use super::projects::list_projects_exec;
 use crate::providers::ProviderRegistry;
+use crate::pty::initial_context::projects_context;
 use crate::pty::{PtySessionInfo, PtySpawnRequest};
 use crate::state::AppState;
 
@@ -36,7 +38,10 @@ pub struct PtyKillArgs {
 pub fn pty_spawn_exec(app: &AppHandle, args: PtySpawnRequest) -> Result<PtySessionInfo, String> {
     let state = app.state::<AppState>();
     let providers = app.state::<ProviderRegistry>();
-    state.pty.spawn(app, &providers, args)
+    let projects = list_projects_exec(app)
+        .map_err(|error| format!("Falha ao listar projetos para o contexto do terminal: {error}"))?;
+    let context = projects_context(&projects);
+    state.pty.spawn(app, &providers, args, context.as_deref())
 }
 
 pub fn pty_list_exec(app: &AppHandle, args: PtyListArgs) -> Vec<PtySessionInfo> {

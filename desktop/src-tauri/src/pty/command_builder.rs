@@ -7,6 +7,7 @@ use crate::provider_env;
 use crate::providers::{ProviderConfig, ProviderProtocol};
 
 pub const SHELL_PROVIDER_ID: &str = "shell";
+const CLAUDE_APPEND_SYSTEM_PROMPT_FLAG: &str = "--append-system-prompt";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResolvedPtyCommand {
@@ -56,6 +57,7 @@ pub fn resolve_provider_command(
     provider: &ProviderConfig,
     model: Option<&str>,
     effort: Option<&str>,
+    initial_context: Option<&str>,
 ) -> ResolvedPtyCommand {
     let raw_cmd = provider.default_command.trim();
     let tokens = shlex::split(raw_cmd).unwrap_or_else(|| vec![raw_cmd.to_string()]);
@@ -119,6 +121,14 @@ pub fn resolve_provider_command(
     } else {
         format!("{program} {}", args.join(" "))
     };
+
+    // Só o Claude aceita contexto extra no modo interativo; fica fora do display para não poluir o cabeçalho.
+    if let Some(context) = initial_context.map(str::trim).filter(|c| !c.is_empty()) {
+        if provider.protocol == ProviderProtocol::ClaudeLive {
+            args.push(CLAUDE_APPEND_SYSTEM_PROMPT_FLAG.to_string());
+            args.push(context.to_string());
+        }
+    }
 
     let env = provider_env::global_provider_env_map(&provider.id);
 
@@ -231,17 +241,46 @@ mod tests {
     fn builds_claude_interactive_command() {
         let registry = ProviderRegistry::seeded();
         let claude = registry.get("claude").unwrap();
-        let resolved = resolve_provider_command(&claude, Some("sonnet"), Some("high"));
+        let resolved = resolve_provider_command(&claude, Some("sonnet"), Some("high"), None);
         assert_eq!(resolved.program, "claude");
         assert_eq!(resolved.args, vec!["--model", "sonnet", "--effort", "high"]);
         assert_eq!(resolved.display_command, "claude --model sonnet --effort high");
     }
 
     #[test]
+    fn appends_initial_context_to_claude_without_showing_it() {
+        let registry = ProviderRegistry::seeded();
+        let claude = registry.get("claude").unwrap();
+        let resolved =
+            resolve_provider_command(&claude, Some("opus"), None, Some("Projetos: Vokia (#1): C:/Vokia"));
+        assert_eq!(
+            resolved.args,
+            vec!["--model", "opus", "--append-system-prompt", "Projetos: Vokia (#1): C:/Vokia"]
+        );
+        assert_eq!(resolved.display_command, "claude --model opus");
+    }
+
+    #[test]
+    fn ignores_blank_initial_context() {
+        let registry = ProviderRegistry::seeded();
+        let claude = registry.get("claude").unwrap();
+        let resolved = resolve_provider_command(&claude, Some("opus"), None, Some("  "));
+        assert_eq!(resolved.args, vec!["--model", "opus"]);
+    }
+
+    #[test]
+    fn skips_initial_context_for_providers_without_interactive_flag() {
+        let registry = ProviderRegistry::seeded();
+        let codex = registry.get("codex").unwrap();
+        let resolved = resolve_provider_command(&codex, Some("gpt-6-luna"), None, Some("Projetos"));
+        assert_eq!(resolved.args, vec!["-m", "gpt-6-luna"]);
+    }
+
+    #[test]
     fn builds_codex_interactive_command() {
         let registry = ProviderRegistry::seeded();
         let codex = registry.get("codex").unwrap();
-        let resolved = resolve_provider_command(&codex, Some("gpt-6-luna"), None);
+        let resolved = resolve_provider_command(&codex, Some("gpt-6-luna"), None, None);
         assert_eq!(resolved.program, "codex");
         assert_eq!(resolved.args, vec!["-m", "gpt-6-luna"]);
     }
@@ -250,7 +289,7 @@ mod tests {
     fn builds_antigravity_interactive_command() {
         let registry = ProviderRegistry::seeded();
         let agy = registry.get("antigravity").unwrap();
-        let resolved = resolve_provider_command(&agy, Some("gemini-4-neon-medium"), None);
+        let resolved = resolve_provider_command(&agy, Some("gemini-4-neon-medium"), None, None);
         assert_eq!(resolved.program, "agy");
         assert_eq!(resolved.args, vec!["--model", "gemini-4-neon-medium"]);
     }
