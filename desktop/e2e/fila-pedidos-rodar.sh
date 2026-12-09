@@ -5,13 +5,17 @@
 set -u
 cd "$(dirname "$0")/.." || exit 9
 ROOT="$PWD"
+. "$ROOT/e2e/limpeza-comum.sh"
+IDENTIFIER=com.vokia.desktop.e2e-fila
+e2e_isolar "$IDENTIFIER"
 OUT="$ROOT/e2e/evidencias-fila-pedidos"
 LOG="$OUT/rodar.log"
-TAURI_CONFIG='{"identifier":"com.vokia.desktop.e2e-fila","build":{"beforeDevCommand":"npx vite --port 1461 --strictPort","devUrl":"http://localhost:1461"}}'
+TAURI_CONFIG='{"identifier":"'"$IDENTIFIER"'","build":{"beforeDevCommand":"npx vite --port 1461 --strictPort","devUrl":"http://localhost:1461"}}'
 mkdir -p "$OUT/runs"
 rm -f "$OUT"/runs/*.json
 : > "$LOG"
 
+trap e2e_limpar EXIT
 (cd e2e/fake-claude && rustc -O claude-shim.rs -o claude.exe) >> "$LOG" 2>&1 || { echo "BUILD_SHIM_FALHOU" >> "$LOG"; exit 1; }
 export PATH="$ROOT/e2e/fake-claude:$PATH"
 export FAKE_CLAUDE_DIR="$OUT/fake"

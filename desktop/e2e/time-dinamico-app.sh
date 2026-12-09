@@ -7,6 +7,8 @@ ROOT="$PWD"
 OUT="$ROOT/e2e/evidencias-50b"
 PIDFILE="$OUT/app.pid"
 IDENTIFIER=com.vokia.desktop.e2e50b
+. "$ROOT/e2e/limpeza-comum.sh"
+e2e_isolar "$IDENTIFIER"
 mkdir -p "$OUT"
 case "${1:?uso: start|stop}" in
   start)
@@ -25,5 +27,8 @@ case "${1:?uso: start|stop}" in
     done
     echo CDP_TIMEOUT; exit 1 ;;
   stop)
-    taskkill //PID "$(cat /proc/$(cat "$PIDFILE")/winpid)" //T //F ;;
+    taskkill //PID "$(cat /proc/$(cat "$PIDFILE")/winpid)" //T //F
+    # O binário do app segue travado por instantes depois do taskkill; o cargo clean falharia nele.
+    sleep 2
+    e2e_limpar ;;
 esac

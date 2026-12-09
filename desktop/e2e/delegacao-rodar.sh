@@ -7,9 +7,12 @@ set -u
 MODE="${1:?uso: delegacao-rodar.sh fake|real}"
 cd "$(dirname "$0")/.." || exit 9
 ROOT="$PWD"
+. "$ROOT/e2e/limpeza-comum.sh"
+IDENTIFIER=com.vokia.desktop.e2e6r3
+e2e_isolar "$IDENTIFIER"
 OUT="$ROOT/e2e/evidencias-cache-6r3"
 LOG="$OUT/rodar-$MODE.log"
-TAURI_CONFIG='{"identifier":"com.vokia.desktop.e2e6r3","build":{"beforeDevCommand":"npx vite --port 1421 --strictPort","devUrl":"http://localhost:1421"}}'
+TAURI_CONFIG='{"identifier":"'"$IDENTIFIER"'","build":{"beforeDevCommand":"npx vite --port 1421 --strictPort","devUrl":"http://localhost:1421"}}'
 REAL_CLI="${FAKE_CLAUDE_REAL_PATH:-C:/Users/Kayke/.local/bin/claude.exe}"
 mkdir -p "$OUT"
 : > "$LOG"
@@ -23,6 +26,7 @@ for port in 1421 9223; do
   fi
 done
 
+trap e2e_limpar EXIT
 (cd e2e/fake-claude && rustc -O claude-shim.rs -o claude.exe) >> "$LOG" 2>&1 || { echo "BUILD_SHIM_FALHOU" >> "$LOG"; exit 1; }
 export PATH="$ROOT/e2e/fake-claude:$PATH"
 export FAKE_CLAUDE_DIR="$OUT/fake"

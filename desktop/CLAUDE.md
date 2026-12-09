@@ -42,6 +42,7 @@ Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre co
 
 - Rust: `cd desktop/src-tauri && cargo check --bins` e `cargo test --quiet -- --skip live_session`.
 - Frontend: `cd desktop && npm run typecheck`.
+- E2E de app (`desktop/e2e/*-rodar.sh`): todo driver que sobe o app inclui `e2e/limpeza-comum.sh`, chama `e2e_isolar "$IDENTIFIER"` antes do build e registra `e2e_limpar` no `trap EXIT` depois da checagem de portas. Ao terminar ficam só as evidências (`evidencias-*`): o alvo isolado do cargo sai por `cargo clean`, e saem também os shims compilados e os dados do identificador `com.vokia.desktop.e2e*` em `%APPDATA%`/`%LOCALAPPDATA%`. Nunca rode `cargo clean` no `src-tauri/target` compartilhado. Use `E2E_KEEP_ARTIFACTS=1` só para inspecionar dados ou reaproveitar o build.
 
 ## Git
 

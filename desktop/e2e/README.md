@@ -21,6 +21,10 @@ node e2e/run.mjs --group fluxo
 node e2e/run.mjs --group visual
 ```
 
+## Limpeza ao final
+
+Os drivers que sobem o app (`fases-rodar.sh`, `frontend-visual-rodar-comum.sh` e os `*-rodar.sh` avulsos) incluem `limpeza-comum.sh`. O build vai para `%LOCALAPPDATA%\Temp\vokia-e2e-target\<identificador>` e, na saída, `e2e_limpar` executa `cargo clean` nesse alvo e apaga os shims compilados e os dados do identificador de teste em `%APPDATA%` e `%LOCALAPPDATA%`. Ficam só as evidências. Para manter tudo (inspecionar dados ou reaproveitar o build), rode com `E2E_KEEP_ARTIFACTS=1`.
+
 ## Compilando os shims (quando necessário)
 
 Os executáveis de `fake-claude/` e `fake-gh/` não são versionados. Para recompilá-los no Windows:

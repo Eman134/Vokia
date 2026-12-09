@@ -9,6 +9,8 @@
 set -u
 cd "$(dirname "$0")/.." || exit 9
 ROOT="$PWD"
+. "$ROOT/e2e/limpeza-comum.sh"
+e2e_isolar "$IDENTIFIER"
 OUT="$ROOT/e2e/evidencias-$E2E_NAME"
 LOG="$OUT/rodar.log"
 TAURI_CONFIG="{\"identifier\":\"$IDENTIFIER\",\"build\":{\"beforeDevCommand\":\"npx vite --port $VITE_PORT --strictPort\",\"devUrl\":\"http://localhost:$VITE_PORT\"}}"
@@ -47,7 +49,7 @@ export PERSIST_CDP_PORT="$CDP_PORT" PERSIST_APP_URL="http://localhost:$VITE_PORT
 export PERSIST_DATA_DIR="${APPDATA}/${IDENTIFIER}"
 
 restore_acl() { node e2e/$E2E_SCRIPT restore x >> "$LOG" 2>&1; }
-trap restore_acl EXIT
+trap 'restore_acl; e2e_limpar' EXIT
 
 start_app() {
   local app_path="$PATH"

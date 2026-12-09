@@ -2,7 +2,6 @@
 # Driver dos E2E visuais por CDP. Não é chamado direto: veja frontend-planos-artefatos-rodar.sh e fluxo-orquestracao-visual-rodar.sh.
 # Variáveis exigidas: E2E_NAME, E2E_SCRIPT, IDENTIFIER, VITE_PORT, CDP_PORT.
 # Sobe o app Tauri real com identificador isolado (outro app_data_dir e outro mutex), roda o roteiro e encerra só a árvore que subiu.
-# O build usa outro diretório de alvo do cargo: um vokia.exe de dev já aberto trava o binário do alvo padrão.
 set -u
 cd "$(dirname "$0")/.." || exit 9
 ROOT="$PWD"
@@ -19,7 +18,8 @@ for port in "$VITE_PORT" "$CDP_PORT"; do
   fi
 done
 
-export CARGO_TARGET_DIR="${E2E_CARGO_TARGET_DIR:-$LOCALAPPDATA/Temp/vokia-e2e-frontend-target}"
+. "$ROOT/e2e/limpeza-comum.sh"
+e2e_isolar "$IDENTIFIER"
 export CDP_PORT APP_URL="http://localhost:$VITE_PORT" OUT_DIR="$OUT"
 DATA_DIR="${APPDATA}/${IDENTIFIER}"
 case "$DATA_DIR" in *"$IDENTIFIER") rm -rf "$DATA_DIR" ;; *) echo "IDENTIFICADOR_INVALIDO" | tee -a "$LOG"; exit 9 ;; esac
@@ -30,7 +30,7 @@ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=$CDP_PORT" \
 APP_PID=$!
 
 stop_app() { taskkill //PID "$(cat /proc/$APP_PID/winpid)" //T //F >> "$LOG" 2>&1; }
-trap stop_app EXIT
+trap 'stop_app; e2e_limpar' EXIT
 
 APP_UP=0
 for _ in $(seq 1 400); do
