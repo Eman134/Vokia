@@ -53,6 +53,12 @@ fn user_only_commands_are_hidden_and_blocked_for_agents() {
         "answer_decision",
         "dismiss_decision",
         "pty_spawn",
+        "pty_list",
+        "pty_load_workspace",
+        "pty_restore_workspace",
+        "pty_resume",
+        "pty_save_workspace_state",
+        "pty_set_session_title",
         "pty_write",
     ] {
         assert!(

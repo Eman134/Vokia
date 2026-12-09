@@ -4126,13 +4126,16 @@
       "dock": "Dock",
       "fullScreen": "Tela cheia",
       "minimize": "Minimizar mantendo processos vivos",
-      "resizeDock": "Redimensionar dock de terminais"
+      "resizeDock": "Redimensionar dock de terminais",
+      "restoring": "Retomando sessões do workspace…"
     },
     "pane": {
       "openExternal": "Abrir em janela externa",
       "running": "Em execução",
       "exited": "Encerrado",
       "exitCode": "saiu ({code})",
+      "resume": "Retomar sessão (--resume)",
+      "restart": "Reiniciar terminal",
       "maximize": "Maximizar painel",
       "restore": "Restaurar divisão",
       "close": "Encerrar terminal"

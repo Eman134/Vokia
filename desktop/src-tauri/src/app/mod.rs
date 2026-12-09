@@ -236,6 +236,11 @@ pub(crate) fn run() {
             // pty
             commands::pty::pty_spawn,
             commands::pty::pty_list,
+            commands::pty::pty_load_workspace,
+            commands::pty::pty_restore_workspace,
+            commands::pty::pty_resume,
+            commands::pty::pty_save_workspace_state,
+            commands::pty::pty_set_session_title,
             commands::pty::pty_write,
             commands::pty::pty_resize,
             commands::pty::pty_kill

@@ -1247,6 +1247,7 @@ const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (20, migrate_v20_consolidate_post_baseline),
     (21, migrate_v21_message_pagination_indexes),
     (22, migrate_v22_orch_events),
+    (23, migrate_v23_pty_workspace),
 ];
 
 pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
@@ -1366,5 +1367,36 @@ fn migrate_v22_orch_events(tx: &Transaction) -> rusqlite::Result<()> {
         );
         CREATE INDEX IF NOT EXISTS orch_events_by_project ON orch_events (project_id, id DESC);
         CREATE INDEX IF NOT EXISTS orch_events_by_item ON orch_events (project_id, item_id, id DESC);",
+    )
+}
+
+fn migrate_v23_pty_workspace(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS pty_workspace_sessions (
+            id TEXT PRIMARY KEY,
+            position INTEGER NOT NULL,
+            provider_id TEXT NOT NULL,
+            model TEXT NOT NULL DEFAULT '',
+            effort TEXT,
+            cwd TEXT NOT NULL DEFAULT '',
+            title TEXT NOT NULL DEFAULT '',
+            live_title TEXT,
+            cli_session_id TEXT,
+            cols INTEGER NOT NULL DEFAULT 120,
+            rows INTEGER NOT NULL DEFAULT 32,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS pty_workspace_sessions_order
+            ON pty_workspace_sessions (position, created_at);
+        CREATE TABLE IF NOT EXISTS pty_workspace_state (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            workspace_open INTEGER NOT NULL DEFAULT 0 CHECK (workspace_open IN (0,1)),
+            dock_mode INTEGER NOT NULL DEFAULT 0 CHECK (dock_mode IN (0,1)),
+            dock_fraction REAL NOT NULL DEFAULT 0.52,
+            layout_mode TEXT NOT NULL DEFAULT 'auto' CHECK (layout_mode IN ('auto','columns')),
+            focused_id TEXT,
+            zoomed_id TEXT
+        );",
     )
 }

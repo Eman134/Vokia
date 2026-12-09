@@ -50,6 +50,7 @@ pub(crate) async fn erase_all_data_exec(app: &AppHandle, confirm: bool) -> Resul
     for project in &existing {
         stop_project_work(&app_state, project.id).await;
     }
+    app_state.pty.kill_all();
     db.erase_all().map_err(|error| error.to_string())?;
     for project in &existing {
         orchestrator::forget_project(&app_state, project.id);

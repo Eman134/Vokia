@@ -12,6 +12,7 @@ import { usePtyTerminals } from './usePtyTerminals'
 const ZOOM_ICON = 'M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9'
 const CLOSE_ICON = 'M4 4l8 8M12 4l-8 8'
 const EXTERNAL_ICON = 'M9 2.5h4.5V7M13.5 2.5L7.5 8.5M12 9.5v4H2.5V4h4'
+const RESUME_ICON = 'M3.5 8a4.5 4.5 0 1 1 1.3 3.2M3.5 4.5V8H7'
 const HEADER_BUTTON_CLASSES =
   'grid size-5.5 cursor-pointer place-items-center rounded-sm text-term-muted transition-colors duration-150 hover:bg-term-ink/10 motion-reduce:transition-none'
 const RESIZE_DEBOUNCE_MS = 45
@@ -132,9 +133,17 @@ onMounted(() => {
 })
 
 watch(
-  () => [props.focused, props.zoomed, pty.workspaceOpen, pty.dockMode, pty.layoutMode, pty.totalCount],
+  () => [
+    props.focused,
+    props.zoomed,
+    props.session.alive,
+    pty.workspaceOpen,
+    pty.dockMode,
+    pty.layoutMode,
+    pty.totalCount,
+  ],
   () => {
-    if (pty.workspaceOpen) {
+    if (pty.workspaceOpen || props.external) {
       scheduleFit()
       if (props.focused) term?.focus()
     }
@@ -180,6 +189,17 @@ onUnmounted(() => {
       </div>
 
       <div class="flex shrink-0 items-center gap-0.5">
+        <button
+          v-if="!session.alive"
+          type="button"
+          data-testid="pty-pane-resume"
+          :class="`${HEADER_BUTTON_CLASSES} hover:text-term-ok`"
+          :aria-label="session.resumable ? t('terminal.pane.resume') : t('terminal.pane.restart')"
+          :title="session.resumable ? t('terminal.pane.resume') : t('terminal.pane.restart')"
+          @click.stop="pty.resumeSession(session.id)"
+        >
+          <UiIcon :path="RESUME_ICON" :size="13" />
+        </button>
         <template v-if="!external">
           <button
             type="button"

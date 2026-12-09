@@ -34,6 +34,7 @@ pub fn graceful_shutdown(app: &AppHandle, state: &AppState) -> ShutdownReport {
     let interrupted_runs = app
         .try_state::<DbState>()
         .and_then(|db_state| db_state.db().map(|db| {
+            state.pty.refresh_and_persist_all(app, db);
             let count = db.mark_running_interrupted(now_ms).unwrap_or(0);
             db.checkpoint_wal();
             count

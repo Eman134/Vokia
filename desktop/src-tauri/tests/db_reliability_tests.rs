@@ -67,7 +67,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
             .unwrap()
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 22);
+        assert_eq!(version, 23);
 
         let project = db
             .insert_project(&NewProject {
@@ -216,4 +216,88 @@ fn orch_events_append_and_query_and_shutdown_marks_runs_interrupted() {
     let marked = db.mark_running_interrupted(5000).unwrap();
     assert_eq!(marked, 1);
     db.checkpoint_wal();
+}
+
+#[test]
+fn pty_workspace_persists_sessions_state_and_erases_cleanly() {
+    use crate::db::{PersistedPtySession, PersistedPtyWorkspaceState, LAYOUT_COLUMNS};
+
+    let dir = temp_dir("pty-db");
+    {
+        let db = Db::open(&dir).expect("abrir banco");
+        db.save_pty_workspace_state(&PersistedPtyWorkspaceState {
+            workspace_open: true,
+            dock_mode: true,
+            dock_fraction: 0.72,
+            layout_mode: LAYOUT_COLUMNS.to_string(),
+            focused_id: Some("pty-b".to_string()),
+            zoomed_id: Some("pty-a".to_string()),
+        })
+        .unwrap();
+
+        db.upsert_pty_session(&PersistedPtySession {
+            id: "pty-a".to_string(),
+            position: 0,
+            provider_id: "claude".to_string(),
+            model: "opus".to_string(),
+            effort: Some("high".to_string()),
+            cwd: "C:/Vokia".to_string(),
+            title: "claude --model opus".to_string(),
+            live_title: None,
+            cli_session_id: Some("11111111-1111-4111-8111-111111111111".to_string()),
+            cols: 120,
+            rows: 32,
+            created_at: 100,
+            updated_at: 100,
+        })
+        .unwrap();
+
+        db.upsert_pty_session(&PersistedPtySession {
+            id: "pty-b".to_string(),
+            position: 1,
+            provider_id: "codex".to_string(),
+            model: "gpt-6-luna".to_string(),
+            effort: None,
+            cwd: "C:/Vokia".to_string(),
+            title: "codex -m gpt-6-luna".to_string(),
+            live_title: Some("Refatoração".to_string()),
+            cli_session_id: None,
+            cols: 100,
+            rows: 30,
+            created_at: 200,
+            updated_at: 200,
+        })
+        .unwrap();
+
+        db.update_pty_cli_session_id("pty-b", Some("01a25bc0-12cf-70c1-9c83-7695bec7c01d"), 250)
+            .unwrap();
+        db.update_pty_live_title("pty-a", Some("Resumo Claude"), 260)
+            .unwrap();
+    }
+
+    let db2 = Db::open(&dir).expect("reabrir banco");
+    let loaded = db2.load_pty_workspace().unwrap();
+    assert_eq!(loaded.sessions.len(), 2);
+    assert_eq!(loaded.sessions[0].id, "pty-a");
+    assert_eq!(loaded.sessions[0].live_title.as_deref(), Some("Resumo Claude"));
+    assert_eq!(loaded.sessions[1].id, "pty-b");
+    assert_eq!(
+        loaded.sessions[1].cli_session_id.as_deref(),
+        Some("01a25bc0-12cf-70c1-9c83-7695bec7c01d")
+    );
+    assert!(loaded.state.workspace_open);
+    assert!(loaded.state.dock_mode);
+    assert_eq!(loaded.state.focused_id.as_deref(), Some("pty-b"));
+    assert_eq!(loaded.state.zoomed_id.as_deref(), Some("pty-a"));
+
+    db2.delete_pty_session("pty-a").unwrap();
+    let after_del = db2.load_pty_workspace().unwrap();
+    assert_eq!(after_del.sessions.len(), 1);
+    assert_eq!(after_del.state.zoomed_id, None);
+    assert_eq!(after_del.state.focused_id.as_deref(), Some("pty-b"));
+
+    db2.erase_all().unwrap();
+    let after_erase = db2.load_pty_workspace().unwrap();
+    assert!(after_erase.sessions.is_empty());
+    assert!(!after_erase.state.workspace_open);
 }

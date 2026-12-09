@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useConnection } from './features/team/useConnection'
 import AppRail from './shell/AppRail.vue'
 import ProjectContextBar from './shell/ProjectContextBar.vue'
@@ -52,6 +52,16 @@ const guidedTour = useGuidedTour()
 const interruptedRuns = useInterruptedRuns()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
 const showRail = computed(() => navigation.page !== 'onboarding')
+const workspaceReady = computed(
+  () => connection.ready && !connection.startupError && navigation.page !== 'onboarding',
+)
+watch(
+  workspaceReady,
+  (ready) => {
+    void ptyTerminals.setAppReady(ready)
+  },
+  { immediate: true },
+)
 const showProjectContext = computed(() => isProjectPage(navigation.page) && projects.selected !== null)
 const railWidth = computed(() => {
   if (!showRail.value) return 0

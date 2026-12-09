@@ -227,7 +227,10 @@ impl Db {
     pub fn erase_all(&self) -> Result<(), DbError> {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
-        for table in PROJECT_CHILD_TABLES.iter().chain(&["projects", "settings"]) {
+        for table in PROJECT_CHILD_TABLES
+            .iter()
+            .chain(&["projects", "settings", "pty_workspace_sessions", "pty_workspace_state"])
+        {
             tx.execute(&format!("DELETE FROM {table}"), [])?;
         }
         tx.commit()?;

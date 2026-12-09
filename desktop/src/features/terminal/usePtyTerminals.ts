@@ -5,13 +5,20 @@ import {
   decodeBase64Bytes,
   listenPtyExit,
   listenPtyOutput,
+  listenPtySessionUpdated,
   ptyKill,
-  ptyList,
+  ptyLoadWorkspace,
   ptyResize,
+  ptyRestoreWorkspace,
+  ptyResume,
+  ptySaveWorkspaceState,
+  ptySetSessionTitle,
   ptySpawn,
   ptyWrite,
   type PtySessionInfo,
   type PtySpawnRequest,
+  type PtyWorkspaceStateUpdate,
+  type SavedPtySession,
 } from './ptyApi'
 import { openTerminalWindow } from './terminalWindow'
 
@@ -20,11 +27,13 @@ export type TerminalSplitMode = 'auto' | 'columns'
 const DOCK_DEFAULT_FRACTION = 0.52
 const DOCK_MIN_FRACTION = 0.2
 const DOCK_MAX_FRACTION = 0.85
+const STATE_SAVE_DEBOUNCE_MS = 200
 
 type OutputListener = (chunk: Uint8Array) => void
 
 export const usePtyTerminals = defineStore('ptyTerminals', () => {
   const sessions = ref<PtySessionInfo[]>([])
+  const pendingSessions = ref<SavedPtySession[]>([])
   const workspaceOpen = ref(false)
   const dockMode = ref(false)
   const dockFraction = ref(DOCK_DEFAULT_FRACTION)
@@ -35,19 +44,55 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   const focusedId = ref<string | null>(null)
   const paletteOpen = ref(false)
   const spawning = ref(false)
+  const restoring = ref(false)
   const error = ref<string | null>(null)
 
   const outputListeners = new Map<string, Set<OutputListener>>()
   const pendingChunks = new Map<string, Uint8Array[]>()
   let stopOutput: UnlistenFn | null = null
   let stopExit: UnlistenFn | null = null
+  let stopSessionUpdated: UnlistenFn | null = null
   let started = false
+  let hydrated = false
+  let appReady = false
+  let desiredOpenOnReady = false
+  let restorePromise: Promise<void> | null = null
+  let dockFractionTimer: ReturnType<typeof setTimeout> | undefined
 
   const activeCount = computed(() => sessions.value.filter((s) => s.alive).length)
-  const totalCount = computed(() => sessions.value.length)
+  const totalCount = computed(() => sessions.value.length + pendingSessions.value.length)
   const attachedSessions = computed(() => sessions.value.filter((s) => !detachedIds.value.includes(s.id)))
   const docked = computed(() => workspaceOpen.value && dockMode.value)
   const dockHeight = computed(() => `${(dockFraction.value * 100).toFixed(2)}vh`)
+
+  function persistState(patch: PtyWorkspaceStateUpdate): void {
+    if (!hydrated) return
+    void ptySaveWorkspaceState(patch).catch(() => {
+      // Falha pontual de gravação não interrompe o uso local.
+    })
+  }
+
+  function mergeLiveTitles(items: readonly { id: string; liveTitle?: string }[]): void {
+    const next = { ...liveTitles.value }
+    let changed = false
+    for (const item of items) {
+      const clean = item.liveTitle?.trim()
+      if (clean && next[item.id] !== clean) {
+        next[item.id] = clean
+        changed = true
+      }
+    }
+    if (changed) {
+      liveTitles.value = next
+    }
+  }
+
+  async function maybeAutoOpenWorkspace(): Promise<void> {
+    if (!appReady || !hydrated || !desiredOpenOnReady) return
+    desiredOpenOnReady = false
+    if (totalCount.value === 0) return
+    await openWorkspace()
+  }
 
   async function start(): Promise<void> {
     if (started) return
@@ -73,27 +118,115 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
         target.exitCode = event.exitCode
       }
     })
+    stopSessionUpdated = await listenPtySessionUpdated((updated) => {
+      const idx = sessions.value.findIndex((s) => s.id === updated.id)
+      if (idx >= 0) {
+        const next = [...sessions.value]
+        next[idx] = updated
+        sessions.value = next
+      } else {
+        sessions.value = [...sessions.value, updated]
+      }
+      mergeLiveTitles([updated])
+    })
     await syncFromBackend()
+    await maybeAutoOpenWorkspace()
   }
 
   function stop(): void {
+    clearTimeout(dockFractionTimer)
     stopOutput?.()
     stopExit?.()
+    stopSessionUpdated?.()
     stopOutput = null
     stopExit = null
+    stopSessionUpdated = null
     started = false
+    hydrated = false
+    appReady = false
+  }
+
+  async function setAppReady(ready: boolean): Promise<void> {
+    appReady = ready
+    if (ready) {
+      await maybeAutoOpenWorkspace()
+    }
   }
 
   async function syncFromBackend(): Promise<void> {
     try {
-      const list = await ptyList(true)
-      sessions.value = list
-      if (list.length > 0 && !focusedId.value) {
-        focusedId.value = list[list.length - 1].id
+      const snapshot = await ptyLoadWorkspace(true)
+      sessions.value = snapshot.sessions
+      pendingSessions.value = snapshot.pendingSessions
+      mergeLiveTitles(snapshot.sessions)
+      mergeLiveTitles(snapshot.pendingSessions)
+
+      dockMode.value = snapshot.state.dockMode
+      dockFraction.value = Math.min(
+        DOCK_MAX_FRACTION,
+        Math.max(DOCK_MIN_FRACTION, snapshot.state.dockFraction || DOCK_DEFAULT_FRACTION),
+      )
+      layoutMode.value = snapshot.state.layoutMode === 'columns' ? 'columns' : 'auto'
+
+      const allIds = new Set([
+        ...snapshot.sessions.map((s) => s.id),
+        ...snapshot.pendingSessions.map((s) => s.id),
+      ])
+      if (snapshot.state.focusedId && allIds.has(snapshot.state.focusedId)) {
+        focusedId.value = snapshot.state.focusedId
+      } else if (snapshot.sessions.length > 0 && !focusedId.value) {
+        focusedId.value = snapshot.sessions[snapshot.sessions.length - 1].id
+      } else if (snapshot.pendingSessions.length > 0 && !focusedId.value) {
+        focusedId.value = snapshot.pendingSessions[snapshot.pendingSessions.length - 1].id
       }
+      zoomedId.value =
+        snapshot.state.zoomedId && allIds.has(snapshot.state.zoomedId)
+          ? snapshot.state.zoomedId
+          : null
+
+      desiredOpenOnReady = snapshot.state.workspaceOpen
+      hydrated = true
     } catch {
       // Backend ainda pode estar inicializando.
     }
+  }
+
+  async function restorePendingSessions(): Promise<void> {
+    if (pendingSessions.value.length === 0) return
+    if (restorePromise) return restorePromise
+
+    restoring.value = true
+    error.value = null
+    restorePromise = (async () => {
+      try {
+        const result = await ptyRestoreWorkspace()
+        sessions.value = result.sessions
+        pendingSessions.value = []
+        mergeLiveTitles(result.sessions)
+
+        const validIds = new Set(result.sessions.map((s) => s.id))
+        if (!focusedId.value || !validIds.has(focusedId.value)) {
+          focusedId.value = result.sessions[result.sessions.length - 1]?.id ?? null
+        }
+        if (zoomedId.value && !validIds.has(zoomedId.value)) {
+          zoomedId.value = null
+        }
+        if (result.errors.length > 0) {
+          error.value = result.errors.join(' · ')
+        }
+        if (result.sessions.length === 0) {
+          workspaceOpen.value = false
+          persistState({ workspaceOpen: false })
+        }
+      } catch (cause) {
+        error.value = cause instanceof Error ? cause.message : String(cause)
+      } finally {
+        restoring.value = false
+        restorePromise = null
+      }
+    })()
+
+    return restorePromise
   }
 
   function subscribeOutput(id: string, listener: OutputListener): () => void {
@@ -118,6 +251,9 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   }
 
   async function spawn(request: PtySpawnRequest): Promise<PtySessionInfo | null> {
+    if (pendingSessions.value.length > 0) {
+      await restorePendingSessions()
+    }
     spawning.value = true
     error.value = null
     try {
@@ -127,12 +263,35 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
       zoomedId.value = null
       workspaceOpen.value = true
       paletteOpen.value = false
+      persistState({ workspaceOpen: true, focusedId: info.id, zoomedId: null })
       return info
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : String(cause)
       return null
     } finally {
       spawning.value = false
+    }
+  }
+
+  async function resumeSession(id: string): Promise<PtySessionInfo | null> {
+    error.value = null
+    try {
+      const updated = await ptyResume(id)
+      const idx = sessions.value.findIndex((s) => s.id === id)
+      if (idx >= 0) {
+        const next = [...sessions.value]
+        next[idx] = updated
+        sessions.value = next
+      } else {
+        sessions.value = [...sessions.value, updated]
+      }
+      pendingSessions.value = pendingSessions.value.filter((s) => s.id !== id)
+      focusedId.value = updated.id
+      persistState({ focusedId: updated.id })
+      return updated
+    } catch (cause) {
+      error.value = cause instanceof Error ? cause.message : String(cause)
+      return null
     }
   }
 
@@ -160,25 +319,52 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
       // Se já foi removido no backend, apenas remove localmente.
     }
     sessions.value = sessions.value.filter((s) => s.id !== id)
+    pendingSessions.value = pendingSessions.value.filter((s) => s.id !== id)
     pendingChunks.delete(id)
     outputListeners.delete(id)
     const { [id]: _removed, ...remainingTitles } = liveTitles.value
     liveTitles.value = remainingTitles
     if (zoomedId.value === id) zoomedId.value = null
     if (focusedId.value === id) {
-      focusedId.value = sessions.value[sessions.value.length - 1]?.id ?? null
+      focusedId.value =
+        sessions.value[sessions.value.length - 1]?.id ??
+        pendingSessions.value[pendingSessions.value.length - 1]?.id ??
+        null
     }
-    if (sessions.value.length === 0) {
+    if (totalCount.value === 0) {
       workspaceOpen.value = false
+    }
+    persistState({
+      workspaceOpen: workspaceOpen.value,
+      focusedId: focusedId.value,
+      zoomedId: zoomedId.value,
+    })
+  }
+
+  async function openWorkspace(): Promise<void> {
+    workspaceOpen.value = true
+    paletteOpen.value = false
+    persistState({ workspaceOpen: true })
+    if (pendingSessions.value.length > 0) {
+      await restorePendingSessions()
     }
   }
 
+  function closeWorkspace(): void {
+    workspaceOpen.value = false
+    persistState({ workspaceOpen: false })
+  }
+
   function toggleWorkspace(): void {
-    if (sessions.value.length === 0) {
+    if (totalCount.value === 0) {
       paletteOpen.value = !paletteOpen.value
       return
     }
-    workspaceOpen.value = !workspaceOpen.value
+    if (workspaceOpen.value) {
+      closeWorkspace()
+    } else {
+      void openWorkspace()
+    }
   }
 
   function openPalette(): void {
@@ -190,11 +376,16 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   }
 
   function displayTitle(session: PtySessionInfo): string {
-    return liveTitles.value[session.id] || session.title
+    return liveTitles.value[session.id] || session.liveTitle || session.title
   }
 
   function setLiveTitle(id: string, title: string): void {
-    liveTitles.value = { ...liveTitles.value, [id]: title.trim() }
+    const clean = title.trim()
+    if (liveTitles.value[id] === clean) return
+    liveTitles.value = { ...liveTitles.value, [id]: clean }
+    void ptySetSessionTitle(id, clean).catch(() => {
+      // Falha silenciosa se a sessão já foi encerrada.
+    })
   }
 
   function isDetached(id: string): boolean {
@@ -208,7 +399,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   async function reattach(id: string): Promise<void> {
     forgetDetached(id)
     await syncFromBackend()
-    if (sessions.value.length === 0) workspaceOpen.value = false
+    if (totalCount.value === 0) workspaceOpen.value = false
   }
 
   function detach(session: PtySessionInfo): void {
@@ -229,22 +420,31 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
 
   function toggleZoom(id: string): void {
     zoomedId.value = zoomedId.value === id ? null : id
+    persistState({ zoomedId: zoomedId.value })
   }
 
   function toggleDock(): void {
     dockMode.value = !dockMode.value
+    persistState({ dockMode: dockMode.value })
   }
 
   function setDockFraction(next: number): void {
     dockFraction.value = Math.min(DOCK_MAX_FRACTION, Math.max(DOCK_MIN_FRACTION, next))
+    clearTimeout(dockFractionTimer)
+    dockFractionTimer = setTimeout(() => {
+      persistState({ dockFraction: dockFraction.value })
+    }, STATE_SAVE_DEBOUNCE_MS)
   }
 
   function setLayoutMode(next: TerminalSplitMode): void {
     layoutMode.value = next
+    persistState({ layoutMode: next })
   }
 
   function focusPane(id: string): void {
+    if (focusedId.value === id) return
     focusedId.value = id
+    persistState({ focusedId: id })
   }
 
   function dismissError(): void {
@@ -253,6 +453,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
 
   return {
     sessions,
+    pendingSessions,
     workspaceOpen,
     dockMode,
     dockFraction,
@@ -266,17 +467,22 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     setLiveTitle,
     paletteOpen,
     spawning,
+    restoring,
     error,
     activeCount,
     totalCount,
     start,
     stop,
+    setAppReady,
     syncFromBackend,
     subscribeOutput,
     spawn,
+    resumeSession,
     write,
     resize,
     kill,
+    openWorkspace,
+    closeWorkspace,
     toggleWorkspace,
     openPalette,
     closePalette,

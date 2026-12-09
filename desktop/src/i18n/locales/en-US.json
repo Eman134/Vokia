@@ -4126,13 +4126,16 @@
       "dock": "Dock",
       "fullScreen": "Full screen",
       "minimize": "Minimize keeping processes alive",
-      "resizeDock": "Resize terminal dock"
+      "resizeDock": "Resize terminal dock",
+      "restoring": "Resuming workspace sessions…"
     },
     "pane": {
       "openExternal": "Open in external window",
       "running": "Running",
       "exited": "Exited",
       "exitCode": "exited ({code})",
+      "resume": "Resume session (--resume)",
+      "restart": "Restart terminal",
       "maximize": "Maximize pane",
       "restore": "Restore split",
       "close": "Close terminal"

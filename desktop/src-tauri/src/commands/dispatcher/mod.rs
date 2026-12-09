@@ -488,9 +488,14 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("learning", "memory_graph_save", "Salva um fato macro, decisão ou mapa de arquivos na memória conectada ao grafo. Parâmetros: projectId, fact, category (macro|mapa-arquivos|decisao), files (opcional), cardId (opcional). Recusa fato que copia plano (#plano-pronto/#lote) ou corpo de artefato: cite o id (plano-<card> ou do artefato) e o título. Devolve a memória salva.", "Para registrar aprendizados macro e conexões entre arquivos e cards.", empty_object_schema),
     user_only("pty", "pty_spawn", "Abre um subprocesso real de terminal (PTY) invocando a CLI interativa de um provedor/modelo ou shell do sistema. Parâmetros: providerId (ex.: claude|codex|opencode|antigravity|shell), model (opcional), effort (opcional), cwd (opcional), cols (opcional), rows (opcional), title (opcional). Devolve PtySessionInfo.", "Para abrir uma sessão real interativa de terminal para um modelo ou shell.", empty_object_schema),
     user_only("pty", "pty_list", "Lista os terminais reais (PTY) ativos ou encerrados. Parâmetro opcional: includeReplay (boolean).", "Para consultar sessões de terminal abertas no workspace split.", empty_object_schema),
+    user_only("pty", "pty_load_workspace", "Carrega o estado persistido do workspace de terminais (sessões ativas e pendentes de restauração). Parâmetro opcional: includeReplay (boolean).", "Para restaurar o estado do workspace de terminais ao iniciar.", empty_object_schema),
+    user_only("pty", "pty_restore_workspace", "Reabre e retoma (--resume quando houver sessão salva) os terminais persistidos no workspace que ainda não estão em execução.", "Para retomar sessões anteriores ao reabrir o workspace de terminais.", empty_object_schema),
+    user_only("pty", "pty_resume", "Retoma um terminal encerrado no mesmo painel usando --resume quando houver sessão salva. Parâmetro: id.", "Para retomar uma sessão encerrada dentro do painel.", empty_object_schema),
+    user_only("pty", "pty_save_workspace_state", "Persiste o estado visual do workspace de terminais (workspaceOpen, dockMode, dockFraction, layoutMode, focusedId, zoomedId).", "Para lembrar o layout e estado de abertura do workspace de terminais.", empty_object_schema),
+    user_only("pty", "pty_set_session_title", "Atualiza e persiste o título dinâmico (OSC) de um terminal do workspace. Parâmetros: id, title.", "Para preservar o título resumido pela CLI entre reinícios.", empty_object_schema),
     user_only("pty", "pty_write", "Envia texto ou teclas para um terminal real (PTY) ativo. Parâmetros: id, data.", "Para escrever entrada interativa em um terminal PTY aberto.", empty_object_schema),
     user_only("pty", "pty_resize", "Redimensiona um terminal real (PTY) ativo. Parâmetros: id, cols, rows.", "Para ajustar colunas e linhas de um terminal PTY.", empty_object_schema),
-    user_only("pty", "pty_kill", "Encerra um terminal real (PTY) e finaliza o processo filho. Parâmetro: id.", "Para fechar e encerrar um terminal PTY aberto.", empty_object_schema),
+    user_only("pty", "pty_kill", "Encerra um terminal real (PTY), finaliza o processo filho e remove o painel salvo. Parâmetro: id.", "Para fechar e encerrar um terminal PTY aberto.", empty_object_schema),
 ];
 
 #[derive(Deserialize, Default)]
@@ -1073,6 +1078,15 @@ async fn run(
         )),
         "pty_spawn" => json_result(pty::pty_spawn_exec(app, parse_args(arguments)?)),
         "pty_list" => json_ok(pty::pty_list_exec(app, parse_args(arguments)?)),
+        "pty_load_workspace" => json_ok(pty::pty_load_workspace_exec(app, parse_args(arguments)?)),
+        "pty_restore_workspace" => json_result(pty::pty_restore_workspace_exec(app)),
+        "pty_resume" => json_result(pty::pty_resume_exec(app, parse_args(arguments)?)),
+        "pty_save_workspace_state" => {
+            json_result(pty::pty_save_workspace_state_exec(app, parse_args(arguments)?))
+        }
+        "pty_set_session_title" => {
+            json_result(pty::pty_set_session_title_exec(app, parse_args(arguments)?))
+        }
         "pty_write" => json_result(pty::pty_write_exec(app, parse_args(arguments)?)),
         "pty_resize" => json_result(pty::pty_resize_exec(app, parse_args(arguments)?)),
         "pty_kill" => json_result(pty::pty_kill_exec(app, parse_args(arguments)?)),

@@ -141,7 +141,7 @@ function paneSpanClass(sessionId: string): string | undefined {
           :class="`grid size-7 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
           :aria-label="t('terminal.workspace.minimize')"
           :title="t('terminal.workspace.minimize')"
-          @click="pty.workspaceOpen = false"
+          @click="pty.closeWorkspace()"
         >
           <UiIcon :path="MINIMIZE_ICON" :size="14" />
         </button>
@@ -150,7 +150,14 @@ function paneSpanClass(sessionId: string): string | undefined {
 
     <UiNotice v-if="pty.error" class="m-2.5" :text="pty.error" @close="pty.dismissError()" />
 
-    <div class="grid min-h-0 flex-1 gap-px bg-term-line" :class="gridClasses">
+    <div
+      v-if="pty.restoring && pty.attachedSessions.length === 0"
+      class="flex min-h-0 flex-1 items-center justify-center bg-term-bg font-mono text-small text-term-muted"
+      data-testid="terminal-workspace-restoring"
+    >
+      {{ t('terminal.workspace.restoring') }}
+    </div>
+    <div v-else class="grid min-h-0 flex-1 gap-px bg-term-line" :class="gridClasses">
       <PtyTerminalPane
         v-for="session in pty.sessions"
         v-show="!pty.isDetached(session.id) && (pty.zoomedId === null || pty.zoomedId === session.id)"

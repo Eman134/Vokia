@@ -1,3 +1,10 @@
+pub mod antigravity;
+pub mod claude;
+pub mod codex;
+pub mod gemini_cli;
+pub mod generic;
+pub mod opencode;
+
 use std::collections::BTreeMap;
 use std::fmt::{self, Display};
 use std::fs;
@@ -7,6 +14,33 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde::{Deserialize, Serialize};
 
 use crate::agents::{write_atomic, CliPreset};
+use crate::pty::session_resume::{resolve_driver, PtySessionDriver};
+
+const REGISTERED_PTY_DRIVERS: [&dyn PtySessionDriver; 5] = [
+    &claude::CLAUDE_PTY_DRIVER,
+    &codex::CODEX_PTY_DRIVER,
+    &opencode::OPENCODE_PTY_DRIVER,
+    &antigravity::ANTIGRAVITY_PTY_DRIVER,
+    &gemini_cli::GEMINI_CLI_PTY_DRIVER,
+];
+
+pub fn pty_drivers() -> &'static [&'static dyn PtySessionDriver] {
+    &REGISTERED_PTY_DRIVERS
+}
+
+pub fn generic_pty_driver() -> &'static dyn PtySessionDriver {
+    &generic::GENERIC_PTY_DRIVER
+}
+
+pub fn pty_driver_for(provider: &ProviderConfig, program: &str) -> &'static dyn PtySessionDriver {
+    resolve_driver(
+        pty_drivers(),
+        generic_pty_driver(),
+        &provider.id,
+        provider.protocol,
+        program,
+    )
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -1500,7 +1534,7 @@ pub fn parse_json_models(json_text: &str, json_path: Option<&str>) -> Result<Vec
 }
 
 #[cfg(test)]
-#[path = "../tests/provider_connection_tests.rs"]
+#[path = "../../tests/provider_connection_tests.rs"]
 mod provider_connection_tests;
 
 fn extract_model_ids(items: &[serde_json::Value]) -> Vec<String> {
@@ -1521,5 +1555,5 @@ fn extract_model_ids(items: &[serde_json::Value]) -> Vec<String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/providers_effort_ladder_tests.rs"]
+#[path = "../../tests/providers_effort_ladder_tests.rs"]
 mod effort_ladder_tests;
