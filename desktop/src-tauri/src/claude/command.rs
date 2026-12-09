@@ -30,51 +30,21 @@ const TOOL_SEARCH_OFF: &str = "false";
 const NO_SETTING_SOURCES: &str = "";
 // Ferramentas de arquivo com padrão de caminho ficam na pasta do projeto (cwd); a regra sem padrão libera qualquer caminho, inclusive Glob e Grep.
 const FILE_TOOLS: [&str; 4] = ["Edit(./**)", "Write(./**)", "Glob(./**)", "Grep(./**)"];
-// Regra por prefixo não enxerga opções que gravam (`git diff --output`, `git branch novo`): esses comandos entram só na forma exata.
-// Comandos de leitura irrestrita de caminho (`cat *`, `head *`, `tail *`, `ls *`) ficam fora: a ferramenta Read/Glob/Grep já cobre o projeto.
-// Scripts de build/test (`npm`, `cargo`) executam código do próprio repositório; isso é explicitado na UI do nível Liberado.
-const BASH_ALLOWLIST: [&str; 22] = [
-    "Bash(ls)",
-    "Bash(pwd)",
-    "Bash(git status)",
-    "Bash(git status *)",
-    "Bash(git log)",
-    "Bash(git log --oneline)",
-    "Bash(git diff)",
-    "Bash(git diff --stat)",
-    "Bash(git show)",
-    "Bash(git branch)",
-    "Bash(git branch --list)",
-    "Bash(git rev-parse *)",
-    "Bash(npm test *)",
-    "Bash(npm run test *)",
-    "Bash(npm run build *)",
-    "Bash(npm run typecheck *)",
-    "Bash(npm run lint *)",
-    "Bash(cargo test *)",
-    "Bash(cargo build *)",
-    "Bash(cargo check *)",
-    "Bash(cargo fmt --check)",
-    "Bash(cargo clippy *)",
-];
 const EDIT_TOOLS: &str = "Read,Edit,Write,Glob,Grep";
 const READ_TOOLS: &str = "Read,Glob,Grep";
 const READ_ALLOWED: [&str; 2] = ["Glob(./**)", "Grep(./**)"];
-// Sem `--tools` o Bash continua disponível e só cai em pergunta; no nível de edição ele precisa sair do conjunto.
 struct LevelFlags {
-    tools: Option<&'static str>,
+    tools: &'static str,
     allowed: &'static [&'static [&'static str]],
 }
-const LIBERADO_FLAGS: LevelFlags = LevelFlags {
-    tools: None,
-    allowed: &[&FILE_TOOLS, &BASH_ALLOWLIST],
-};
-const EDICAO_FLAGS: LevelFlags = LevelFlags {
-    tools: Some(EDIT_TOOLS),
+// Nenhum nível recebe o Bash nativo: no Liberado o shell é a tool `shell` do Vokia, que aplica a allowlist e o
+// PermissionGate sem esperar o EOF de pipe herdado por processo em segundo plano.
+const EDIT_FLAGS: LevelFlags = LevelFlags {
+    tools: EDIT_TOOLS,
     allowed: &[&FILE_TOOLS],
 };
-const LEITURA_FLAGS: LevelFlags = LevelFlags {
-    tools: Some(READ_TOOLS),
+const READ_FLAGS: LevelFlags = LevelFlags {
+    tools: READ_TOOLS,
     allowed: &[&READ_ALLOWED],
 };
 
@@ -283,11 +253,9 @@ pub(crate) fn agent_command(
             let tools = if project.builtin_tools {
                 flags_for(project.level).tools
             } else {
-                Some(NO_BUILTIN_TOOLS)
+                NO_BUILTIN_TOOLS
             };
-            if let Some(tools) = tools {
-                command.args(["--tools", tools]);
-            }
+            command.args(["--tools", tools]);
             command
                 .args(["--allowedTools", &allowed_with_mcp(project.level, mcp)])
                 .args(["--max-turns", PROJECT_MAX_TURNS]);
@@ -307,9 +275,8 @@ pub(crate) fn agent_command(
 
 fn flags_for(level: PermissionLevel) -> &'static LevelFlags {
     match level {
-        PermissionLevel::Liberado => &LIBERADO_FLAGS,
-        PermissionLevel::Edicao => &EDICAO_FLAGS,
-        PermissionLevel::Leitura => &LEITURA_FLAGS,
+        PermissionLevel::Liberado | PermissionLevel::Edicao => &EDIT_FLAGS,
+        PermissionLevel::Leitura => &READ_FLAGS,
     }
 }
 

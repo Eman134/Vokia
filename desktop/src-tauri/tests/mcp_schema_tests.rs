@@ -9,6 +9,7 @@ use super::backlog::{
 use super::coordination::{
     CommandsListArgs, DecisionArgs, DelegateArgs, PostChannelArgs, ProposalArgs, SetVariableArgs,
 };
+use super::shell::ShellArgs;
 use super::*;
 
 type Decode = fn(&Value) -> Result<String, String>;
@@ -44,6 +45,7 @@ fn decoder_of(tool: &str) -> Option<Decode> {
         MEMORY_GRAPH_QUERY => decode::<McpMemoryQueryArgs>,
         MEMORY_GRAPH_SAVE => decode::<McpMemorySaveArgs>,
         APP_COMMANDS_LIST => decode::<CommandsListArgs>,
+        SHELL => decode::<ShellArgs>,
         _ => return None,
     })
 }

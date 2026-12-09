@@ -26,6 +26,7 @@ mod reader;
 mod roles;
 mod session_key;
 mod shell;
+mod shell_runner;
 mod silent_process;
 mod state;
 mod task;

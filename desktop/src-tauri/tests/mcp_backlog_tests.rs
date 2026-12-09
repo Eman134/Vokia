@@ -119,6 +119,7 @@ impl World {
                 agent_name: name.to_string(),
                 slot: slot.clone(),
                 scope,
+                shell: None,
             })
             .expect("token");
         Caller {
@@ -552,7 +553,7 @@ fn tools_list_traz_as_ferramentas_e_move_card_nao_oferece_ready() {
         .collect();
     assert_eq!(columns, ["Backlog", "In progress", "In review"]);
     assert_eq!(
-        world.server.tool_names(ToolScope::Coordinator),
+        world.server.tool_names(ToolScope::Coordinator, false),
         [
             "mcp__vokia__list_backlog",
             "mcp__vokia__read_card",
@@ -935,7 +936,7 @@ fn meta_tools_e_commands_list_e_commands_call_sem_regressao_nas_tools_existentes
     let axiom = world.agent("axiom", "Axiom", project);
 
     // 1. McpServer::tool_names() inclui mcp__vokia__app_commands_list e mcp__vokia__app_command_call
-    let tool_names = world.server.tool_names(ToolScope::Coordinator);
+    let tool_names = world.server.tool_names(ToolScope::Coordinator, false);
     assert!(tool_names.iter().any(|name| name == "mcp__vokia__app_commands_list"));
     assert!(tool_names.iter().any(|name| name == "mcp__vokia__app_command_call"));
     assert_eq!(tool_names.len(), 29);

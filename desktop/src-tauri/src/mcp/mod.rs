@@ -16,7 +16,7 @@ use std::path::Path;
 use tauri::AppHandle;
 
 pub use external::{ExternalMcpServer, McpToolClient};
-pub use registry::{random_hex, Binding, RandomnessUnavailable};
+pub use registry::{random_hex, Binding, RandomnessUnavailable, ShellAccess};
 #[cfg(test)]
 pub use registry::Token;
 pub use server::{McpConfigFile, McpServer, McpSession};
@@ -129,3 +129,7 @@ mod user_request_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_stage_brief_tests.rs"]
 mod stage_brief_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_shell_tests.rs"]
+mod shell_tests;

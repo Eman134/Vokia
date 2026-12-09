@@ -315,7 +315,7 @@ fn update_card_aparece_em_tools_list_com_titulo_limitado_e_so_id_obrigatorio() {
     );
     assert!(world
         .server
-        .tool_names(crate::mcp::ToolScope::Coordinator)
+        .tool_names(crate::mcp::ToolScope::Coordinator, false)
         .contains(&"mcp__vokia__update_card".to_string()));
 }
 

@@ -49,7 +49,10 @@ pub async fn handle(
         "initialize" => success(id, initialize_result(request.params.as_ref())),
         "notifications/initialized" => Reply::NoContent,
         "ping" => success(id, json!({})),
-        "tools/list" => success(id, json!({ "tools": tools.definitions_for(binding.scope) })),
+        "tools/list" => success(
+            id,
+            json!({ "tools": tools.definitions_for(binding.scope, binding.shell.is_some()) }),
+        ),
         "tools/call" => call_tool(id, request.params.as_ref(), binding, app).await,
         "commands/list" => {
             let domain = request
@@ -107,6 +110,9 @@ async fn call_tool(
     };
     if name == tools::APP_COMMAND_CALL {
         return call_meta_app_command(id, arguments, binding, app).await;
+    }
+    if name == tools::SHELL {
+        return success(id, tools::shell::call(app, binding, arguments).await);
     }
     if let Some(result) = tools::call(app, binding, name, arguments) {
         return success(id, result);

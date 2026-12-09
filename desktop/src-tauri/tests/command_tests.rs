@@ -80,6 +80,7 @@ fn mcp_fixture_for(folder: &str, scope: crate::mcp::ToolScope) -> McpFixture {
                     agent_name: "Axiom".to_string(),
                     slot: crate::mcp::ExchangeSlot::default(),
                     scope,
+                    shell: None,
                 },
             )
             .expect("sessão MCP")
@@ -541,40 +542,14 @@ fn spawn_silent_executa_no_windows_e_captura_stdout_stderr_e_status() {
 }
 
 #[test]
-fn liberado_allowlist_exclui_leitores_de_caminho_arbitrario() {
-    let cmd = agent_command(
-        Path::new("claude"),
-        &[],
-        &[],
-        "dev",
-        "prompt",
-        Access::Project(ProjectAccess {
-            dir: Path::new("."),
-            attachments: Path::new("."),
-            extra_dirs: &[],
-            level: PermissionLevel::Liberado,
-            builtin_tools: true,
-        }),
-        None,
-    );
-    let args: Vec<String> = cmd
-        .as_std()
-        .get_args()
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect();
-    let allowed_idx = args
-        .iter()
-        .position(|a| a == "--allowedTools")
-        .expect("--allowedTools presente");
-    let allowed = &args[allowed_idx + 1];
-    for forbidden in ["Bash(cat *)", "Bash(head *)", "Bash(tail *)", "Bash(ls *)"] {
-        assert!(
-            !allowed.contains(forbidden),
-            "{forbidden} não deve estar na allowlist automática do nível Liberado"
-        );
+fn nenhum_nivel_recebe_o_bash_nativo_da_cli() {
+    for level in LEVELS {
+        let args = args_of(Access::Project(project_access(level)), None);
+        let tools = &args[position(&args, "--tools") + 1];
+        let allowed = &args[position(&args, ALLOWED_FLAG) + 1];
+        assert!(!tools.split(',').any(|tool| tool == "Bash"), "{level:?}: {tools}");
+        assert!(!allowed.contains("Bash("), "{level:?}: {allowed}");
     }
-    assert!(allowed.contains("Bash(ls)"));
-    assert!(allowed.contains("Bash(git status)"));
 }
 
 #[test]

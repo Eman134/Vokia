@@ -164,6 +164,7 @@ pub fn binding(agent: &str, name: &str) -> Binding {
         agent_name: name.to_string(),
         slot: ExchangeSlot::default(),
         scope: crate::mcp::ToolScope::Coordinator,
+        shell: None,
     }
 }
 

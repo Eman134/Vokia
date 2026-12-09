@@ -1,13 +1,14 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use serde_json::Value;
 
 use crate::events::Agent;
 
 use super::slot::ExchangeSlot;
-use super::tools::ToolScope;
+use super::tools::{self, ToolScope};
 
 const TOKEN_BYTES: usize = 32;
 
@@ -31,6 +32,15 @@ pub struct Binding {
     pub agent_name: String,
     pub slot: ExchangeSlot,
     pub scope: ToolScope,
+    // Só no nível Liberado: sem isto a tool `shell` não aparece nem executa.
+    pub shell: Option<ShellAccess>,
+}
+
+#[derive(Clone, Debug)]
+pub struct ShellAccess {
+    pub dir: PathBuf,
+    pub grant_per_session: bool,
+    pub granted: Arc<Mutex<HashSet<String>>>,
 }
 
 #[derive(Debug)]
@@ -105,19 +115,19 @@ impl ToolRegistry {
         let _ = self.definitions.set(definitions);
     }
 
-    pub fn definitions_for(&self, scope: ToolScope) -> Vec<Value> {
+    pub fn definitions_for(&self, scope: ToolScope, shell: bool) -> Vec<Value> {
         self.definitions()
             .iter()
-            .filter(|definition| scope.allows(name_of(definition)))
+            .filter(|definition| tools::visible(name_of(definition), scope, shell))
             .cloned()
             .collect()
     }
 
-    pub fn names(&self, scope: ToolScope) -> impl Iterator<Item = &str> {
+    pub fn names(&self, scope: ToolScope, shell: bool) -> impl Iterator<Item = &str> {
         self.definitions()
             .iter()
             .map(name_of)
-            .filter(move |name| scope.allows(name))
+            .filter(move |name| tools::visible(name, scope, shell))
     }
 }
 

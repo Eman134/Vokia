@@ -54,6 +54,7 @@ const POST_CHANNEL_MESSAGE: &str = "post_channel_message";
 const MEMORY_GRAPH_QUERY: &str = "memory_graph_query";
 const MEMORY_GRAPH_SAVE: &str = "memory_graph_save";
 const FIRECRAWL: &str = "firecrawl";
+pub(super) const SHELL: &str = "shell";
 const APP_COMMANDS_LIST: &str = "app_commands_list";
 pub(super) const APP_COMMAND_CALL: &str = "app_command_call";
 const COMMAND_DOMAINS: [&str; 12] = [
@@ -135,6 +136,7 @@ pub(super) type ToolText = Result<String, String>;
 mod artifacts;
 mod backlog;
 mod coordination;
+pub(super) mod shell;
 
 pub(crate) use backlog::card_text;
 use artifacts::{artifact, save_item_plan, set_artifact_criterion};
@@ -182,14 +184,19 @@ impl ToolScope {
     }
 }
 
+pub(crate) fn visible(name: &str, scope: ToolScope, shell: bool) -> bool {
+    scope.allows(name) && (shell || name != SHELL)
+}
+
 // Teto explícito do payload JSON de `tools/list` (baseline atual: ~13.1 KB Coordinator / ~11.0 KB Worker,
 // já com a tool `firecrawl`, que precisa estar à vista para o agente disparar o consentimento, e com os campos
 // estruturados do `delegate`, que substituíram o texto livre que os líderes parafraseavam).
 // Impede inflação acidental de tokens fixos pagos a cada turno; novos comandos devem entrar em `commands/dispatcher/mod.rs`.
+// +360 B para a tool `shell` (só listada no Liberado), que tira da sessão do Claude a definição bem maior do Bash nativo.
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 13_110;
+pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 13_470;
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 11_000;
+pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 11_360;
 
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn definitions_for_scope(scope: ToolScope) -> Vec<Value> {
@@ -508,6 +515,16 @@ pub fn definitions() -> Vec<Value> {
             "Lê no Vokia: firecrawl_scrape {url}, firecrawl_parse {filePath} (PDF/Office). firecrawl_search {query} usa a nuvem e pede consentimento.",
             json!({ "tool": { "type": "string" }, "arguments": { "type": "object" } }),
             &["tool"],
+        ),
+        // Sem execução em `call`: é assíncrona e o protocolo a chama direto, com a pasta e as autorizações do Binding.
+        tool(
+            SHELL,
+            "Roda comandos bash na pasta do projeto, em paralelo. Fora da allowlist pede autorização. Devolve exit, stdout e stderr.",
+            json!({
+                "commands": { "type": "array", "items": { "type": "string" }, "maxItems": shell::MAX_COMMANDS },
+                "timeoutMs": { "type": "integer" },
+            }),
+            &["commands"],
         ),
         tool(
             APP_COMMANDS_LIST,

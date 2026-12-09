@@ -15,7 +15,7 @@ use crate::db::{
 };
 use crate::events::{AgentState, CompactionScope, Speaker, VokiaEvent};
 use crate::mcp::{
-    Binding, ExchangeOutcome, ExchangeSlot, ExternalMcpServer, McpServer, McpSession, McpState,
+    Binding, ShellAccess, ExchangeOutcome, ExchangeSlot, ExternalMcpServer, McpServer, McpSession, McpState,
     ToolScope, CONFIG_DIR,
 };
 use crate::orchestration::instances::display_name;
@@ -191,6 +191,7 @@ async fn run_step(
                 agent,
                 &crate::orchestration::instances::display_name(team, agent),
                 scope,
+                shell_dir(project.level, project.dir),
             )?
         } else {
             None
@@ -1449,7 +1450,14 @@ pub(super) fn open_preloaded_session(
 ) -> Result<PreloadedSession, FlowError> {
     let scope = tool_scope(orchestration, agent);
     let mcp = if candidate.provider.has_tools() {
-        McpLaunch::new(app, project_id, agent, &display_name(team, agent), scope)?
+        McpLaunch::new(
+            app,
+            project_id,
+            agent,
+            &display_name(team, agent),
+            scope,
+            shell_dir(permission_level, project_dir),
+        )?
     } else {
         None
     };
@@ -1603,7 +1611,18 @@ struct McpLaunch {
     agent: Agent,
     agent_name: String,
     scope: ToolScope,
+    shell: Option<ShellLaunch>,
     external: Vec<ExternalMcpServer>,
+}
+
+struct ShellLaunch {
+    dir: PathBuf,
+    grant_per_session: bool,
+}
+
+// A tool `shell` substitui o Bash nativo, que só o nível Liberado tinha.
+fn shell_dir(level: PermissionLevel, dir: &Path) -> Option<&Path> {
+    (level == PermissionLevel::Liberado).then_some(dir)
 }
 
 impl McpLaunch {
@@ -1614,12 +1633,20 @@ impl McpLaunch {
         agent: &Agent,
         agent_name: &str,
         scope: ToolScope,
+        shell_dir: Option<&Path>,
     ) -> Result<Option<McpLaunch>, FlowError> {
         let state = app.state::<McpState>();
         let Some(server) = state.server() else {
             return Ok(None);
         };
         let data_dir = app.path().app_data_dir().map_err(FlowError::ArchivePath)?;
+        let shell = match shell_dir {
+            Some(dir) => Some(ShellLaunch {
+                dir: dir.to_path_buf(),
+                grant_per_session: grants_per_session(app)?,
+            }),
+            None => None,
+        };
         Ok(Some(McpLaunch {
             server: server.clone(),
             dir: data_dir.join(CONFIG_DIR),
@@ -1627,11 +1654,21 @@ impl McpLaunch {
             agent: agent.clone(),
             agent_name: agent_name.to_string(),
             scope,
+            shell,
             external: crate::firecrawl::session_server(app, project_id)
                 .into_iter()
                 .chain(crate::mcp::connections::session_servers(app, project_id))
                 .collect(),
         }))
+    }
+
+    // Cada sessão da CLI começa sem autorizações de shell guardadas, como o Bash nativo.
+    fn shell_access(&self) -> Option<ShellAccess> {
+        self.shell.as_ref().map(|shell| ShellAccess {
+            dir: shell.dir.clone(),
+            grant_per_session: shell.grant_per_session,
+            granted: Arc::default(),
+        })
     }
 
     fn open(&self) -> Result<McpSession, ClaudeError> {
@@ -1641,6 +1678,7 @@ impl McpLaunch {
             agent_name: self.agent_name.clone(),
             slot: ExchangeSlot::default(),
             scope: self.scope,
+            shell: self.shell_access(),
         };
         let mut session = self
             .server
@@ -1659,6 +1697,7 @@ impl McpLaunch {
             agent_name: self.agent_name.clone(),
             slot: ExchangeSlot::default(),
             scope: self.scope,
+            shell: self.shell_access(),
         };
         let mut session = self
             .server

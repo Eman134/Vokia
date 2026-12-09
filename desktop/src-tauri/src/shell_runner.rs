@@ -1,0 +1,197 @@
+use std::fs::File;
+use std::io::{self, Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::process::{ExitStatus, Stdio};
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
+
+use tokio::process::Command;
+use tokio::time::timeout;
+
+use crate::claude::{base_command, kill_process_tree};
+use crate::mcp::random_hex;
+use crate::permissions::shell_policy::needs_shell;
+
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
+pub const MAX_TIMEOUT: Duration = Duration::from_secs(600);
+pub const OUTPUT_HEAD_BYTES: u64 = 12 * 1024;
+pub const OUTPUT_TAIL_BYTES: u64 = 4 * 1024;
+const CAPTURE_DIR: &str = "vokia-shell";
+const CAPTURE_NAME_BYTES: usize = 8;
+const PROMPT_ENV: [(&str, &str); 2] = [("GIT_TERMINAL_PROMPT", "0"), ("GH_PROMPT_DISABLED", "1")];
+#[cfg(windows)]
+const GIT_BASH_ENV: &str = "CLAUDE_CODE_GIT_BASH_PATH";
+#[cfg(windows)]
+const GIT_BASH_RELATIVE: &str = "bin/bash.exe";
+#[cfg(windows)]
+const GIT_INSTALL_DEPTH: usize = 3;
+#[cfg(not(windows))]
+const POSIX_SHELL: &str = "sh";
+const SHELL_COMMAND_FLAG: &str = "-c";
+
+#[derive(Debug)]
+pub enum Ending {
+    Exited(ExitStatus),
+    TimedOut,
+}
+
+#[derive(Debug)]
+pub struct Captured {
+    pub text: String,
+    pub omitted_bytes: u64,
+}
+
+#[derive(Debug)]
+pub struct CommandOutcome {
+    pub ending: Ending,
+    pub stdout: Captured,
+    pub stderr: Captured,
+    pub elapsed: Duration,
+}
+
+#[derive(Debug)]
+pub enum RunError {
+    Capture(io::Error),
+    Spawn(io::Error),
+    Wait(io::Error),
+    ShellMissing,
+}
+
+// A saída vai para arquivo, não para pipe: o fim do comando é a saída do processo, e um filho em segundo plano
+// que herdou o descritor não segura a resposta até morrer (o que acontece quando se espera o EOF do pipe).
+pub async fn run(dir: &Path, command: &str, limit: Duration) -> Result<CommandOutcome, RunError> {
+    let started = Instant::now();
+    let capture = Capture::create().map_err(RunError::Capture)?;
+    let mut child = match direct_argv(command) {
+        Some(argv) => match spawn(direct_command(&argv), dir, &capture) {
+            Err(RunError::Spawn(error)) if error.kind() == io::ErrorKind::NotFound => {
+                spawn(shell_command(command)?, dir, &capture)?
+            }
+            other => other?,
+        },
+        None => spawn(shell_command(command)?, dir, &capture)?,
+    };
+    let ending = match timeout(limit, child.wait()).await {
+        Ok(status) => Ending::Exited(status.map_err(RunError::Wait)?),
+        Err(_) => {
+            if let Some(pid) = child.id() {
+                kill_process_tree(pid);
+            }
+            let _ = child.wait().await;
+            Ending::TimedOut
+        }
+    };
+    Ok(CommandOutcome {
+        ending,
+        stdout: read_capped(&capture.stdout).map_err(RunError::Capture)?,
+        stderr: read_capped(&capture.stderr).map_err(RunError::Capture)?,
+        elapsed: started.elapsed(),
+    })
+}
+
+fn direct_argv(command: &str) -> Option<Vec<String>> {
+    if needs_shell(command) {
+        return None;
+    }
+    shlex::split(command).filter(|argv| !argv.is_empty())
+}
+
+fn direct_command(argv: &[String]) -> Command {
+    let mut command = base_command(Path::new(&argv[0]));
+    command.args(&argv[1..]);
+    command
+}
+
+fn shell_command(script: &str) -> Result<Command, RunError> {
+    let mut command = base_command(shell_program().ok_or(RunError::ShellMissing)?);
+    command.args([SHELL_COMMAND_FLAG, script]);
+    Ok(command)
+}
+
+fn spawn(mut command: Command, dir: &Path, capture: &Capture) -> Result<tokio::process::Child, RunError> {
+    let stdout = File::options().write(true).open(&capture.stdout).map_err(RunError::Capture)?;
+    let stderr = File::options().write(true).open(&capture.stderr).map_err(RunError::Capture)?;
+    command
+        .current_dir(dir)
+        .envs(PROMPT_ENV)
+        .stdout(Stdio::from(stdout))
+        .stderr(Stdio::from(stderr))
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(RunError::Spawn)
+}
+
+#[cfg(windows)]
+pub(crate) fn shell_program() -> Option<&'static Path> {
+    static GIT_BASH: OnceLock<Option<PathBuf>> = OnceLock::new();
+    GIT_BASH.get_or_init(find_git_bash).as_deref()
+}
+
+#[cfg(not(windows))]
+pub(crate) fn shell_program() -> Option<&'static Path> {
+    static SHELL: OnceLock<Option<PathBuf>> = OnceLock::new();
+    SHELL.get_or_init(|| Some(PathBuf::from(POSIX_SHELL))).as_deref()
+}
+
+// `which bash` no Windows pode achar o `System32\bash.exe` do WSL, que roda em outro sistema de arquivos.
+#[cfg(windows)]
+fn find_git_bash() -> Option<PathBuf> {
+    if let Some(configured) = std::env::var_os(GIT_BASH_ENV).map(PathBuf::from) {
+        if configured.is_file() {
+            return Some(configured);
+        }
+    }
+    let git = which::which("git").ok()?;
+    git.ancestors()
+        .skip(1)
+        .take(GIT_INSTALL_DEPTH)
+        .map(|install| install.join(GIT_BASH_RELATIVE))
+        .find(|bash| bash.is_file())
+}
+
+fn read_capped(path: &Path) -> io::Result<Captured> {
+    let mut file = File::open(path)?;
+    let size = file.metadata()?.len();
+    if size <= OUTPUT_HEAD_BYTES + OUTPUT_TAIL_BYTES {
+        let mut bytes = Vec::with_capacity(size as usize);
+        file.read_to_end(&mut bytes)?;
+        return Ok(Captured { text: String::from_utf8_lossy(&bytes).into_owned(), omitted_bytes: 0 });
+    }
+    let mut head = vec![0; OUTPUT_HEAD_BYTES as usize];
+    file.read_exact(&mut head)?;
+    file.seek(SeekFrom::Start(size - OUTPUT_TAIL_BYTES))?;
+    let mut tail = Vec::with_capacity(OUTPUT_TAIL_BYTES as usize);
+    file.read_to_end(&mut tail)?;
+    Ok(Captured {
+        text: format!("{}\n…\n{}", String::from_utf8_lossy(&head), String::from_utf8_lossy(&tail)),
+        omitted_bytes: size - OUTPUT_HEAD_BYTES - OUTPUT_TAIL_BYTES,
+    })
+}
+
+struct Capture {
+    stdout: PathBuf,
+    stderr: PathBuf,
+}
+
+impl Capture {
+    fn create() -> io::Result<Self> {
+        let dir = std::env::temp_dir().join(CAPTURE_DIR);
+        std::fs::create_dir_all(&dir)?;
+        let name = random_hex(CAPTURE_NAME_BYTES).map_err(|error| io::Error::other(error.to_string()))?;
+        let capture = Self {
+            stdout: dir.join(format!("{name}.out")),
+            stderr: dir.join(format!("{name}.err")),
+        };
+        File::create(&capture.stdout)?;
+        File::create(&capture.stderr)?;
+        Ok(capture)
+    }
+}
+
+// O std abre arquivos com FILE_SHARE_DELETE: apagar funciona mesmo com um filho em segundo plano ainda escrevendo.
+impl Drop for Capture {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.stdout);
+        let _ = std::fs::remove_file(&self.stderr);
+    }
+}

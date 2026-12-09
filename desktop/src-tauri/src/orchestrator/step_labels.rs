@@ -350,13 +350,20 @@ fn label_for_tool_with_home(name: &str, input: &Value, home: Option<&str>) -> Op
         }
         "bash" | "shell" | "run_command" | "exec" | "execute" | "terminal" | "command"
         | "powershell" | "pwsh" | "cmd" => {
+            // A tool `shell` do Vokia recebe um lote: o rótulo segue o primeiro comando e conta os demais.
+            let batch = input.get("commands").and_then(Value::as_array);
             let cmd = first_str(&[
                 input.get("command"),
                 input.get("CommandLine"),
                 input.get("cmd"),
                 input.get("script"),
+                batch.and_then(|commands| commands.first()),
             ])?;
-            label_for_action_with_home(StepAction::Command { command: cmd }, home)
+            let label = label_for_action_with_home(StepAction::Command { command: cmd }, home)?;
+            match batch.map(Vec::len).filter(|count| *count > 1) {
+                Some(count) => Some(format!("{label} (+{})", count - 1)),
+                None => Some(label),
+            }
         }
         "memory_graph_query" => {
             let query = first_str(&[input.get("query"), input.get("q")]);
@@ -1631,6 +1638,17 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn tool_shell_do_vokia_rotula_o_primeiro_comando_e_conta_o_resto_do_lote() {
+        let batch = json!({ "commands": ["git status --short", "cargo test --quiet", "rg foo src"] });
+        assert_eq!(
+            label_for_tool("mcp__vokia__shell", &batch).as_deref(),
+            Some("Verificando git (+2)")
+        );
+        let single = json!({ "commands": ["git status"] });
+        assert_eq!(label_for_tool("mcp__vokia__shell", &single).as_deref(), Some("Verificando git"));
+    }
 
     #[test]
     fn bash_wrapper_com_cd_e_rg_vira_buscando_texto_nos_arquivos() {

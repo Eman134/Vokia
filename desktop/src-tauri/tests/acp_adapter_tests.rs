@@ -47,6 +47,7 @@ fn relay_http_loopback_autentica_ponte_vokia_e_encerra_ao_fechar_ultima_sessao()
             agent_name: "Dev".to_string(),
             slot: ExchangeSlot::default(),
             scope: ToolScope::Coordinator,
+            shell: None,
         };
         let vokia_session = vokia_server.open_headless(binding).expect("open_headless");
 

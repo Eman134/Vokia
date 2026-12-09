@@ -700,6 +700,7 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
                 agent_name: "Axiom".to_string(),
                 slot: ExchangeSlot::default(),
                 scope: ToolScope::Coordinator,
+                shell: None,
             })
             .expect("register token");
 

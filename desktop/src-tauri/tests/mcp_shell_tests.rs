@@ -1,0 +1,328 @@
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use serde_json::{json, Value};
+use tauri::Manager;
+
+use super::backlog_tests::{world, Caller, World};
+use super::support::{rpc, run, send, Request};
+use super::*;
+use crate::agents::Agent;
+use crate::permissions::ExecutionMode;
+use crate::state::AppState;
+
+static NEXT_REPO: AtomicU32 = AtomicU32::new(0);
+const SHELL: &str = "shell";
+const AGENT: &str = "vexa";
+const PENDING_POLL: Duration = Duration::from_millis(20);
+const PENDING_WAIT: Duration = Duration::from_secs(10);
+
+struct Repo(PathBuf);
+
+impl Drop for Repo {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn repo() -> Repo {
+    let dir = std::env::temp_dir().join(format!(
+        "vokia-mcp-shell-{}-{}",
+        std::process::id(),
+        NEXT_REPO.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::create_dir_all(&dir).expect("pasta do repositório");
+    git(&dir, &["init", "--quiet"]);
+    git(&dir, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "--quiet", "-m", "inicio"]);
+    Repo(dir)
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let status = std::process::Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .status()
+        .expect("git instalado");
+    assert!(status.success(), "git {args:?}");
+}
+
+fn shell_agent(world: &World, project_id: i64, dir: &Path) -> Caller {
+    let slot = ExchangeSlot::default();
+    let token = world
+        .server
+        .register(Binding {
+            project_id,
+            agent: Agent::from_stored(AGENT).expect("agente"),
+            agent_name: "Dev".to_string(),
+            slot: slot.clone(),
+            scope: ToolScope::Worker,
+            shell: Some(ShellAccess {
+                dir: dir.to_path_buf(),
+                grant_per_session: false,
+                granted: Arc::default(),
+            }),
+        })
+        .expect("token");
+    Caller { token, slot, project_id }
+}
+
+fn bypass(world: &World, project_id: i64) {
+    world
+        .app
+        .state::<AppState>()
+        .permissions
+        .set_mode(world.app.handle(), project_id, ExecutionMode::Bypass)
+        .expect("modo bypass");
+}
+
+fn listed_tools(world: &World, who: &Caller) -> Vec<String> {
+    let reply = run(send(world.port, &Request::post(world.port, &who.token, rpc(1, "tools/list"))));
+    reply.json()["result"]["tools"]
+        .as_array()
+        .expect("tools")
+        .iter()
+        .filter_map(|tool| tool["name"].as_str().map(str::to_string))
+        .collect()
+}
+
+#[test]
+fn comando_da_allowlist_roda_na_pasta_do_agente_sem_pedir_autorizacao() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("shell-allow");
+    let dev = shell_agent(&world, project, &repo.0);
+
+    let outcome = world.call(&dev, SHELL, json!({ "commands": ["git status --short", "git rev-parse --is-inside-work-tree"] }));
+
+    assert!(!outcome.is_error, "{}", outcome.text);
+    assert!(outcome.text.contains("$ git status --short\n[exit 0"), "{}", outcome.text);
+    assert!(outcome.text.contains("true"), "{}", outcome.text);
+}
+
+#[test]
+fn pipe_passa_pelo_bash_e_devolve_a_saida_do_encadeamento() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("shell-pipe");
+    let dev = shell_agent(&world, project, &repo.0);
+    bypass(&world, project);
+
+    let outcome = world.call(&dev, SHELL, json!({ "commands": ["git log --oneline | wc -l"] }));
+
+    assert!(!outcome.is_error, "{}", outcome.text);
+    assert!(outcome.text.lines().any(|line| line.trim() == "1"), "{}", outcome.text);
+}
+
+#[test]
+fn processo_em_segundo_plano_nao_segura_a_resposta() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("shell-orfao");
+    let dev = shell_agent(&world, project, &repo.0);
+    bypass(&world, project);
+
+    let started = Instant::now();
+    let outcome = world.call(&dev, SHELL, json!({ "commands": ["sleep 20 & echo pronto"] }));
+
+    assert!(started.elapsed() < Duration::from_secs(5), "levou {:?}", started.elapsed());
+    assert!(!outcome.is_error, "{}", outcome.text);
+    assert!(outcome.text.contains("pronto"), "{}", outcome.text);
+}
+
+#[test]
+fn tempo_esgotado_encerra_o_processo_e_marca_erro() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("shell-timeout");
+    let dev = shell_agent(&world, project, &repo.0);
+    bypass(&world, project);
+
+    let started = Instant::now();
+    let outcome = world.call(&dev, SHELL, json!({ "commands": ["sleep 30"], "timeoutMs": 500 }));
+
+    assert!(started.elapsed() < Duration::from_secs(10), "levou {:?}", started.elapsed());
+    assert!(outcome.is_error);
+    assert!(outcome.text.contains("tempo esgotado"), "{}", outcome.text);
+}
+
+#[test]
+fn saida_grande_e_cortada_no_meio_mantendo_inicio_e_fim() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("shell-cap");
+    let dev = shell_agent(&world, project, &repo.0);
+    bypass(&world, project);
+
+    let outcome = world.call(&dev, SHELL, json!({ "commands": ["seq 1 50000"] }));
+
+    assert!(!outcome.is_error, "{}", outcome.text);
+    assert!(outcome.text.contains("\n1\n2\n"), "início perdido");
+    assert!(outcome.text.contains("50000"), "fim perdido");
+    assert!(outcome.text.contains("saída cortada no meio"), "{}", &outcome.text[..200]);
+    assert!(outcome.text.len() < 20 * 1024, "{} bytes", outcome.text.len());
+}
+
+#[test]
+fn lote_roda_em_paralelo_e_responde_na_ordem_enviada() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("shell-lote");
+    let dev = shell_agent(&world, project, &repo.0);
+    bypass(&world, project);
+
+    let started = Instant::now();
+    let outcome = world.call(
+        &dev,
+        SHELL,
+        json!({ "commands": ["sleep 1 && echo primeiro", "sleep 1 && echo segundo", "sleep 1 && echo terceiro"] }),
+    );
+
+    assert!(started.elapsed() < Duration::from_millis(2500), "levou {:?}", started.elapsed());
+    assert!(!outcome.is_error, "{}", outcome.text);
+    let first = outcome.text.find("primeiro").expect("primeiro");
+    let second = outcome.text.find("segundo").expect("segundo");
+    let third = outcome.text.find("terceiro").expect("terceiro");
+    assert!(first < second && second < third, "{}", outcome.text);
+}
+
+#[test]
+fn sem_nivel_liberado_a_tool_some_da_lista_e_recusa_a_chamada() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("shell-edicao");
+    let editor = world.agent_with_scope(AGENT, "Dev", project, ToolScope::Worker);
+    let liberado = shell_agent(&world, project, &repo.0);
+
+    assert!(!listed_tools(&world, &editor).contains(&SHELL.to_string()));
+    assert!(listed_tools(&world, &liberado).contains(&SHELL.to_string()));
+    let outcome = world.call(&editor, SHELL, json!({ "commands": ["git status"] }));
+    assert!(outcome.is_error);
+    assert!(outcome.text.contains("Liberado"), "{}", outcome.text);
+}
+
+#[test]
+fn comando_fora_da_allowlist_espera_o_usuario_e_negado_nao_derruba_o_lote() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("shell-manual");
+    let dev = shell_agent(&world, project, &repo.0);
+    let handle = world.app.handle().clone();
+    let agent = Agent::from_stored(AGENT).expect("agente");
+    let denier = std::thread::spawn(move || {
+        let broker = &handle.state::<AppState>().permissions;
+        let deadline = Instant::now() + PENDING_WAIT;
+        while !broker.has_pending(project, &agent) {
+            assert!(Instant::now() < deadline, "o pedido de permissão não chegou ao broker");
+            std::thread::sleep(PENDING_POLL);
+        }
+        broker.deny_project(project);
+    });
+
+    let outcome = world.call(&dev, SHELL, json!({ "commands": ["git status --short", "echo fora-da-allowlist"] }));
+    denier.join().expect("thread que nega");
+
+    assert!(outcome.is_error);
+    assert!(outcome.text.contains("$ git status --short\n[exit 0"), "{}", outcome.text);
+    assert!(outcome.text.contains("$ echo fora-da-allowlist\n[negado pelo usuário]"), "{}", outcome.text);
+    assert!(!outcome.text.contains("\nfora-da-allowlist"), "{}", outcome.text);
+}
+
+#[test]
+fn argumentos_fora_do_contrato_voltam_com_o_detalhe_para_o_agente() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("shell-args");
+    let dev = shell_agent(&world, project, &repo.0);
+
+    let missing = world.call(&dev, SHELL, json!({}));
+    assert!(missing.is_error);
+    assert!(missing.text.contains("commands"), "{}", missing.text);
+
+    let empty = world.call(&dev, SHELL, json!({ "commands": [] }));
+    assert!(empty.is_error);
+
+    let too_many: Vec<Value> = (0..17).map(|_| json!("git status")).collect();
+    let crowded = world.call(&dev, SHELL, json!({ "commands": too_many }));
+    assert!(crowded.is_error);
+}
+
+// Mesma carga do comparativo com o fastsh: `cargo test -- --ignored --nocapture shell_tests::comparativo`.
+const BENCH_WORKLOAD: [&str; 12] = [
+    "git status --short",
+    "git log --oneline -5",
+    "pwd",
+    "ls desktop/src-tauri/src",
+    "rg -c _exec desktop/src-tauri/src/commands",
+    "rg -l McpSession desktop/src-tauri/src",
+    "rg -n ALLOWLIST desktop/src-tauri/src",
+    "fd -e rs . desktop/src-tauri/src | wc -l",
+    "wc -l desktop/src-tauri/src/claude/command.rs",
+    "head -40 desktop/src-tauri/src/mcp/server.rs",
+    "grep -c exposed desktop/src-tauri/src/commands/dispatcher/mod.rs",
+    "rg -c useI18n desktop/src --glob *.vue",
+];
+const BENCH_ROUNDS: usize = 5;
+
+fn median(mut samples: Vec<Duration>) -> Duration {
+    samples.sort();
+    samples[samples.len() / 2]
+}
+
+#[test]
+#[ignore = "benchmark: roda sob demanda"]
+fn comparativo_de_tempo_com_um_bash_por_comando() {
+    let world = world();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().expect("raiz do repo");
+    let project = world.project("shell-bench");
+    let dev = shell_agent(&world, project, &root);
+    bypass(&world, project);
+    let bash = crate::shell_runner::shell_program().expect("Git Bash");
+
+    let spawn_each = median(
+        (0..BENCH_ROUNDS)
+            .map(|_| {
+                let started = Instant::now();
+                for command in BENCH_WORKLOAD {
+                    std::process::Command::new(bash)
+                        .args(["-c", command])
+                        .current_dir(&root)
+                        .output()
+                        .expect("bash");
+                }
+                started.elapsed()
+            })
+            .collect(),
+    );
+    let sequential = median(
+        (0..BENCH_ROUNDS)
+            .map(|_| {
+                let started = Instant::now();
+                for command in BENCH_WORKLOAD {
+                    let outcome = world.call(&dev, SHELL, json!({ "commands": [command] }));
+                    assert!(!outcome.text.contains("[negado"), "{}", outcome.text);
+                }
+                started.elapsed()
+            })
+            .collect(),
+    );
+    let batch = median(
+        (0..BENCH_ROUNDS)
+            .map(|_| {
+                let started = Instant::now();
+                world.call(&dev, SHELL, json!({ "commands": BENCH_WORKLOAD }));
+                started.elapsed()
+            })
+            .collect(),
+    );
+    let orphan_started = Instant::now();
+    world.call(&dev, SHELL, json!({ "commands": ["sleep 20 & echo pronto"] }));
+    let orphan = orphan_started.elapsed();
+
+    println!("Carga: {} comandos, mediana de {BENCH_ROUNDS} rodadas", BENCH_WORKLOAD.len());
+    println!("Git Bash, 1 processo por comando: {spawn_each:?}");
+    println!("tool shell, 1 chamada por comando: {sequential:?}");
+    println!("tool shell, 1 lote com os 12:     {batch:?}");
+    println!("pipe órfão (sleep 20 & echo):     {orphan:?}");
+}
