@@ -87,7 +87,7 @@ function elapsedOf(callId: string): string {
       :title="open ? t('team.backgroundMonitor.hide') : t('team.backgroundMonitor.show')"
       @click="open = !open"
     >
-      <span class="size-1.5 shrink-0 animate-pulse rounded-full bg-ok" aria-hidden="true" />
+      <span class="size-1.5 shrink-0 motion-safe:animate-pulse rounded-full bg-ok" aria-hidden="true" />
       <span class="shrink-0 font-medium">{{ t('team.childrenTree.backgroundCount', { count }) }}</span>
       <span class="flex shrink-0 -space-x-1" aria-hidden="true">
         <AgentPortrait v-for="agent in headerAgents" :key="agent" :who="agent" :size="PORTRAIT_SIZE" />

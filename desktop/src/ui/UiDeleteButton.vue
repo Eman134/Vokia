@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { INK_FOCUS_CLASSES } from './handDrawn'
+import { ICON_BUTTON_DANGER_CLASSES } from './handDrawn'
 import UiButton from './UiButton.vue'
 import UiCloseButton from './UiCloseButton.vue'
 
@@ -50,28 +50,31 @@ function confirm(): void {
     :disabled="disabled"
     :aria-label="resolvedLabel"
     :title="resolvedLabel"
-    :class="`inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-danger disabled:cursor-not-allowed disabled:opacity-40 ${INK_FOCUS_CLASSES} motion-reduce:transition-none`"
+    :class="ICON_BUTTON_DANGER_CLASSES"
     v-bind="$attrs"
     @click="onClick"
   >
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2.5 4.2h11" />
+      <path d="M5.8 4.2V2.9c0-.4.3-.7.7-.7h3c.4 0 .7.3.7.7v1.3" />
+      <path d="M4.2 4.2l.6 8.8c0 .5.4.8.9.8h4.6c.5 0 .9-.3.9-.8l.6-8.8" />
+      <path d="M6.7 7v4.2M9.3 7v4.2" />
     </svg>
   </button>
 
   <Teleport to="body">
     <div
       v-if="confirming"
-      class="fixed inset-0 z-60 flex items-center justify-center bg-paper/75 p-4 backdrop-blur-[1px]"
+      class="fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4"
       @mousedown.self="confirming = false"
       @keydown.esc.window="confirming = false"
     >
-      <div role="dialog" aria-modal="true" class="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-paper">
+      <div role="dialog" aria-modal="true" class="flex w-full max-w-sm flex-col gap-4 rounded-md border border-line bg-surface p-5 shadow-paper">
         <div class="flex items-start justify-between gap-2">
-          <h3 class="text-control font-bold text-ink">{{ confirmTitle ?? resolvedLabel }}</h3>
+          <h3 class="text-balance text-control font-bold text-ink">{{ confirmTitle ?? resolvedLabel }}</h3>
           <UiCloseButton @press="confirming = false" />
         </div>
-        <p class="text-caption text-muted">{{ confirmMessage }}</p>
+        <p class="text-pretty text-caption text-muted">{{ confirmMessage }}</p>
         <div class="flex justify-end gap-2">
           <UiButton variant="quiet" size="sm" @press="confirming = false">{{ t('common.cancel') }}</UiButton>
           <UiButton variant="danger" size="sm" @press="confirm">{{ resolvedConfirmLabel }}</UiButton>

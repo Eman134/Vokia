@@ -29,7 +29,7 @@ const ringTitle = computed(() => {
 <template>
   <div
     v-if="thinking || result"
-    class="flex items-center gap-2 px-1 text-xs text-muted transition-opacity"
+    class="flex items-center gap-2 px-1 text-tiny text-muted transition-opacity duration-150 ease-out motion-reduce:transition-none"
   >
     <span
       class="relative inline-flex size-7.5 shrink-0 items-center justify-center"
@@ -40,22 +40,22 @@ const ringTitle = computed(() => {
     </span>
     <div
       v-if="thinking"
-      class="rounded-full bg-surface-2 px-2.5 py-0.5 text-[11px] text-muted"
+      class="rounded-sm border border-line bg-surface px-2 py-0.5 text-tiny text-muted shadow-seg"
     >
       {{ t('team.decisionBadge.thinking') }}
     </div>
     <div
       v-else-if="result"
-      class="flex min-w-0 items-center gap-2 rounded-full bg-surface-2 px-2.5 py-0.5 text-[11px]"
+      class="flex min-w-0 items-center gap-2 rounded-sm border border-line bg-surface px-2 py-0.5 text-tiny shadow-seg"
     >
       <span
-        class="font-medium"
+        class="font-semibold tabular-nums"
         :class="
           result.score >= 3
-            ? 'text-emerald-600 dark:text-emerald-400'
+            ? 'text-ok'
             : result.score === 2
-              ? 'text-amber-600 dark:text-amber-400'
-              : 'text-rose-600 dark:text-rose-400'
+              ? 'text-warn-text'
+              : 'text-danger'
         "
       >
         {{ result.score }}/{{ result.maxScore }}
@@ -63,7 +63,7 @@ const ringTitle = computed(() => {
       <span v-if="result.suggestions.length > 0" class="truncate text-muted">
         {{ result.suggestions[0] }}
       </span>
-      <span v-else class="text-emerald-600/80 dark:text-emerald-400/80">
+      <span v-else class="text-ok">
         {{ t('team.decisionBadge.clearPrompt') }}
       </span>
     </div>

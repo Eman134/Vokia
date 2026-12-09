@@ -1,5 +1,5 @@
 <script lang="ts">
-export const PAGE_TITLE_CLASSES = 'text-page text-ink'
+export const PAGE_TITLE_CLASSES = 'text-balance text-page text-ink'
 </script>
 
 <script setup lang="ts">
@@ -12,7 +12,7 @@ defineProps<{
 
 const HEADER_CLASSES = 'flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2'
 const TITLE_CLASSES = PAGE_TITLE_CLASSES
-const SUBTITLE_CLASSES = 'mt-1 max-w-[64ch] text-body text-muted'
+const SUBTITLE_CLASSES = 'mt-1 max-w-[64ch] text-pretty text-body text-muted'
 const ACTIONS_CLASSES = 'ml-auto flex flex-wrap items-center gap-2'
 </script>
 

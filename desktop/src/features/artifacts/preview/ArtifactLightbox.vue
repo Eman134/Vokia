@@ -18,7 +18,7 @@ const projects = useProjects()
 const navigation = useNavigation()
 
 // Mesma camada do UiImageViewer: o lightbox pode abrir de dentro de modais (z-50).
-const OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-paper/70 p-4'
+const OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4'
 const FRAME_CLASSES =
   'relative flex max-h-full w-[min(64rem,100%)] flex-col gap-3 rounded-md border border-line bg-surface p-4 shadow-paper'
 const STAGE_CLASSES = 'min-h-0 flex-1 overflow-auto rounded-sm bg-surface-2'

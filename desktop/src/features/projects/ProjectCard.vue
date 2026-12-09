@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { ICON_BUTTON_CLASSES } from '../../ui/handDrawn'
 import UiBadge from '../../ui/UiBadge.vue'
 import UiButton from '../../ui/UiButton.vue'
 import ProjectIcon from './ProjectIcon.vue'
@@ -25,7 +26,7 @@ const originLabel = computed(() =>
 <template>
   <article
     :class="[
-      'relative flex min-w-0 flex-col gap-3.5 overflow-hidden rounded-lg border bg-surface p-5 pl-6.5 shadow-paper transition-all hover:border-ink/25',
+      'relative flex min-w-0 flex-col gap-3.5 overflow-hidden rounded-md border bg-surface p-5 pl-6.5 shadow-paper transition-[border-color,transform] duration-150 ease-out hover:border-ink/25 motion-reduce:transition-none',
       project.selected ? 'border-ink/30 ring-1 ring-ink/15' : 'border-line',
     ]"
     data-testid="project-card"
@@ -53,8 +54,7 @@ const originLabel = computed(() =>
       <div class="flex shrink-0 items-center gap-1">
         <button
           type="button"
-          class="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-          :class="project.pinned ? 'text-accent' : ''"
+          :class="[ICON_BUTTON_CLASSES, 'size-7!', project.pinned ? 'text-accent' : '']"
           :title="project.pinned ? t('projects.unpin') : t('projects.pin')"
           :aria-label="project.pinned ? t('projects.unpin') : t('projects.pin')"
           :disabled="!project.pinned && project.path.trim() === ''"
@@ -68,7 +68,7 @@ const originLabel = computed(() =>
         </button>
         <button
           type="button"
-          class="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink"
+          :class="[ICON_BUTTON_CLASSES, 'size-7!']"
           :title="PROJECTS_COPY.edit"
           :aria-label="PROJECTS_COPY.edit"
           data-testid="project-card-edit"
@@ -85,7 +85,7 @@ const originLabel = computed(() =>
       <UiBadge status="backlog" :label="originLabel" />
     </div>
 
-    <p v-if="project.description" class="line-clamp-2 text-caption leading-relaxed text-muted">
+    <p v-if="project.description" class="line-clamp-2 text-pretty text-caption leading-relaxed text-muted">
       {{ project.description }}
     </p>
 
@@ -115,7 +115,7 @@ const originLabel = computed(() =>
           @press="emit('scan')"
         >
           <svg
-            :class="['size-3.5 shrink-0', scanning && 'animate-spin']"
+            :class="['size-3.5 shrink-0', scanning && 'motion-safe:animate-spin']"
             viewBox="0 0 16 16"
             fill="none"
             stroke="currentColor"

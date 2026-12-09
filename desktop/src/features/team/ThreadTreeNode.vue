@@ -87,7 +87,7 @@ const isThreadActive = computed(
         <span class="min-w-0 flex-1 truncate">{{ thread.title }}</span>
         <span
           v-if="thread.subthreads.length > 0"
-          class="shrink-0 rounded-sm bg-surface-2 px-1 text-[10px] font-medium text-muted tabular-nums"
+          class="shrink-0 rounded-sm bg-surface-2 px-1 text-tiny font-medium text-muted tabular-nums"
           :title="t('team.threads.subthreadCount', { count: thread.subthreads.length })"
         >
           {{ thread.subthreads.length }}

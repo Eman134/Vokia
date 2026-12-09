@@ -716,7 +716,7 @@ async function saveAddWithoutTest(): Promise<void> {
       <section
         role="dialog"
         aria-modal="true"
-        class="flex w-full max-w-md flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-paper"
+        class="flex w-full max-w-md flex-col gap-4 rounded-md border border-line bg-surface p-5 shadow-paper"
       >
         <div class="flex items-start justify-between gap-2">
           <h3 class="text-control font-bold text-ink">{{ t('providers.setup.applyTiersTitle') }}</h3>

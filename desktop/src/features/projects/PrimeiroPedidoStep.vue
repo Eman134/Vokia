@@ -94,7 +94,7 @@ const guideRows = computed(() => {
       <template v-for="(row, rowIdx) in guideRows" :key="rowIdx">
         <div class="grid grid-cols-1 items-stretch gap-1.5 sm:grid-cols-[1fr_auto_1fr] sm:gap-2">
           <div
-            class="flex flex-col gap-2 rounded-lg border p-3.5 transition-colors"
+            class="flex flex-col gap-2 rounded-md border p-3.5 transition-colors duration-150 motion-reduce:transition-none"
             :class="
               row[0].current
                 ? 'border-accent/25 bg-accent-soft/15'
@@ -168,7 +168,7 @@ const guideRows = computed(() => {
           </div>
 
           <div
-            class="flex flex-col gap-2 rounded-lg border border-line/80 bg-surface-2/45 p-3.5 transition-colors"
+            class="flex flex-col gap-2 rounded-md border border-line/80 bg-surface-2/45 p-3.5 transition-colors duration-150 motion-reduce:transition-none"
           >
             <div class="flex min-w-0 items-center gap-2">
               <span

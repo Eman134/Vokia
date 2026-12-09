@@ -17,7 +17,7 @@ const TRIGGER_CLASSES =
 // `hidden` e não `invisible`: invisível ainda conta na altura rolável e deixava um vão abaixo da última mensagem.
 // Abre para cima porque, sem esse vão, o tooltip da última mensagem seria cortado pelo fim da conversa.
 const TOOLTIP_CLASSES =
-  'pointer-events-none absolute right-0 bottom-full z-30 mb-1.5 hidden w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-3 text-xs shadow-paper transition-opacity duration-150 starting:opacity-0 group-hover/donut:flex group-focus-within/donut:flex motion-reduce:transition-none'
+  'pointer-events-none absolute right-0 bottom-full z-30 mb-1.5 hidden w-56 flex-col gap-1 rounded-md border border-line bg-surface p-3 text-small shadow-paper transition-opacity duration-150 starting:opacity-0 group-hover/donut:flex group-focus-within/donut:flex motion-reduce:transition-none'
 
 const tooltipId = useId()
 const split = computed(() => tokenSplit(props.usage))
@@ -57,7 +57,7 @@ const arcs = computed(() => {
           :opacity="arc.dimmed ? DIMMED_OPACITY : 1"
         />
       </svg>
-      <span class="tabular-nums text-xs text-muted">{{ split.label }}</span>
+      <span class="tabular-nums text-small text-muted">{{ split.label }}</span>
     </span>
     <span :id="tooltipId" role="tooltip" :class="TOOLTIP_CLASSES">
       <span v-for="detail in details" :key="detail.label" class="flex items-baseline justify-between gap-3">

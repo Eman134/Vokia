@@ -70,7 +70,7 @@ const HEADER_CLASSES = 'flex h-12 shrink-0 items-center justify-between gap-3 bo
 const BODY_CLASSES = `flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2.5 md:px-4 md:py-3 ${HIDDEN_SCROLLBAR_CLASSES}`
 const CLEAR_BUTTON_CLASSES = `flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-ink ${INK_FOCUS_CLASSES}`
 const CLEAR_POPUP_CLASSES =
-  'absolute right-0 top-full z-30 mt-1.5 flex w-64 flex-col gap-2.5 rounded-lg border border-line bg-surface p-3 shadow-paper'
+  'absolute right-0 top-full z-30 mt-1.5 flex w-64 flex-col gap-2.5 rounded-md border border-line bg-surface p-3 shadow-paper'
 const HIGHLIGHT_MESSAGE_CLASSES = 'rounded-md bg-accent-soft/70 ring-1 ring-accent transition-colors'
 const HIGHLIGHT_DURATION_MS = 2200
 
@@ -261,7 +261,7 @@ const scroller = ref<HTMLElement | null>(null)
 const { followingEnd, onScroll, followEnd, jumpToEnd } = useFollowEnd(scroller)
 const JUMP_TO_END_ICON = 'M8 3.5v9M4 8.5L8 12.5 12 8.5'
 const JUMP_TO_END_BUTTON_CLASSES = `absolute bottom-4 right-5 z-20 inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-ink shadow-paper transition-colors hover:border-graphite hover:bg-surface-2 ${INK_FOCUS_CLASSES}`
-const LOAD_OLDER_BUTTON_CLASSES = `cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 ${INK_FOCUS_CLASSES}`
+const LOAD_OLDER_BUTTON_CLASSES = `cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-small font-medium text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
 
 async function handleLoadOlder(): Promise<void> {
   const el = scroller.value
@@ -444,7 +444,7 @@ watch(
           >
             <div class="flex flex-col gap-0.5">
               <p class="text-caption font-semibold text-ink">{{ t('team.clearConversationTitle') }}</p>
-              <p class="text-xs text-muted">{{ t('team.clearConversationMessage') }}</p>
+              <p class="text-small text-muted">{{ t('team.clearConversationMessage') }}</p>
             </div>
             <div class="flex items-center justify-end gap-2">
               <UiButton variant="quiet" size="sm" data-testid="confirm-cancel" @press="confirmingClear = false">
@@ -464,7 +464,7 @@ watch(
       role="status"
       data-testid="graph-scan-banner"
     >
-      <span class="size-2 shrink-0 animate-pulse rounded-full bg-accent" aria-hidden="true" />
+      <span class="size-2 shrink-0 motion-safe:animate-pulse rounded-full bg-accent" aria-hidden="true" />
       <span class="min-w-0 flex-1 truncate">
         {{ t('team.graphScan.scanningPrefix') }}<strong>{{ graphScan.scanningProjectName }}</strong>{{ t('team.graphScan.scanningSuffix') }}
       </span>
@@ -512,7 +512,7 @@ watch(
           <span>{{ agentName(participant) }}</span>
           <span
             v-if="feed.stateOf(participant) === 'thinking' || feed.stateOf(participant) === 'sending'"
-            class="size-1.5 rounded-full bg-ok animate-pulse"
+            class="size-1.5 rounded-full bg-ok motion-safe:animate-pulse"
             aria-hidden="true"
           />
         </button>

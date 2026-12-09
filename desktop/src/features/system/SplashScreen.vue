@@ -9,7 +9,7 @@ const LOGO_SIZE = 64
 </script>
 
 <template>
-  <main class="flex h-screen flex-col items-center justify-center gap-4 bg-bg p-8 text-center text-ink">
+  <main class="flex h-dvh flex-col items-center justify-center gap-4 bg-bg p-8 text-center text-ink">
     <VokiaLogo variant="contorno" :size="LOGO_SIZE" class="splash-draw text-ink" />
     <span class="text-lead">Vokia</span>
     <p class="text-body text-muted">{{ SPLASH_TEXT }}</p>

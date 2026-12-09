@@ -9,7 +9,7 @@ const { t } = useI18n()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ accept: [] }>()
 
-const OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-paper/70 p-4'
+const OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4'
 const FRAME_CLASSES = 'relative border border-line w-100 max-w-full rounded-md bg-surface shadow-paper'
 const DIALOG_CLASSES = 'flex max-h-[calc(100dvh-2rem)] flex-col gap-4 overflow-y-auto p-5'
 

@@ -367,7 +367,7 @@ const graphModalMeta = computed(() => {
         <span v-if="entry.to !== DEFAULT_RECIPIENT" class="text-small text-muted">
           → {{ speakerName(entry.to) }}
         </span>
-        <time class="text-xs text-muted">{{ timeFormat.format(entry.time) }}</time>
+        <time class="text-small tabular-nums text-muted">{{ timeFormat.format(entry.time) }}</time>
       </div>
       <ul v-if="runCard" class="flex min-w-0 max-w-full flex-col gap-1 text-caption text-muted" data-testid="task-started">
         <ActivityRow :row="runCard" />
@@ -441,14 +441,14 @@ const graphModalMeta = computed(() => {
           <AgentPortrait :who="entry.to" :size="META_AVATAR_SIZE" />
           {{ speakerName(entry.to) }}
         </span>
-        <time class="text-xs text-muted">{{ timeFormat.format(entry.time) }}</time>
-        <span v-if="usageModel" data-testid="message-usage" class="text-xs text-muted">· {{ usageModel }}</span>
+        <time class="text-small tabular-nums text-muted">{{ timeFormat.format(entry.time) }}</time>
+        <span v-if="usageModel" data-testid="message-usage" class="text-small text-muted">· {{ usageModel }}</span>
         <span
           v-if="usageCost || usageSplit"
           data-testid="message-usage-detail"
           :class="USAGE_REVEAL_CLASSES"
         >
-          <span v-if="usageCost" class="tabular-nums text-xs text-muted">· {{ usageCost }}</span>
+          <span v-if="usageCost" class="tabular-nums text-small text-muted">· {{ usageCost }}</span>
           <TokenUsageChart :usage="entry.usage" />
         </span>
         <button
@@ -535,14 +535,14 @@ const graphModalMeta = computed(() => {
           :restoring="Boolean(overrides.restoring[entry.from])"
           @restore="overrides.restore(entry.from)"
         />
-        <time class="text-xs text-muted">{{ timeFormat.format(entry.time) }}</time>
-        <span v-if="usageModel" data-testid="message-usage" class="text-xs text-muted">· {{ usageModel }}</span>
+        <time class="text-small tabular-nums text-muted">{{ timeFormat.format(entry.time) }}</time>
+        <span v-if="usageModel" data-testid="message-usage" class="text-small text-muted">· {{ usageModel }}</span>
         <span
           v-if="usageCost || usageSplit"
           data-testid="message-usage-detail"
           :class="USAGE_REVEAL_CLASSES"
         >
-          <span v-if="usageCost" class="tabular-nums text-xs text-muted">· {{ usageCost }}</span>
+          <span v-if="usageCost" class="tabular-nums text-small text-muted">· {{ usageCost }}</span>
           <TokenUsageChart :usage="entry.usage" />
         </span>
       </div>
@@ -585,14 +585,14 @@ const graphModalMeta = computed(() => {
           :restoring="Boolean(overrides.restoring[entry.from])"
           @restore="overrides.restore(entry.from)"
         />
-        <time class="text-xs text-muted">{{ timeFormat.format(entry.time) }}</time>
-        <span v-if="usageModel" data-testid="message-usage" class="text-xs text-muted">· {{ usageModel }}</span>
+        <time class="text-small tabular-nums text-muted">{{ timeFormat.format(entry.time) }}</time>
+        <span v-if="usageModel" data-testid="message-usage" class="text-small text-muted">· {{ usageModel }}</span>
         <span
           v-if="usageCost || usageSplit"
           data-testid="message-usage-detail"
           :class="USAGE_REVEAL_CLASSES"
         >
-          <span v-if="usageCost" class="tabular-nums text-xs text-muted">· {{ usageCost }}</span>
+          <span v-if="usageCost" class="tabular-nums text-small text-muted">· {{ usageCost }}</span>
           <TokenUsageChart :usage="entry.usage" />
         </span>
         <button
@@ -726,7 +726,7 @@ const graphModalMeta = computed(() => {
   </div>
   <div
     v-else-if="entry.type === 'error' && isInvalidModelError(entry.message)"
-    class="flex flex-col gap-2.5 rounded-lg border border-warn/40 bg-surface p-3.5 text-caption text-ink shadow-paper"
+    class="flex flex-col gap-2.5 rounded-md border border-warn/40 bg-surface p-3.5 text-caption text-ink shadow-paper"
     data-testid="invalid-model-decision"
   >
     <div class="flex flex-wrap items-center gap-2">
@@ -751,14 +751,14 @@ const graphModalMeta = computed(() => {
     <div class="flex flex-wrap gap-2">
       <button
         type="button"
-        class="cursor-pointer rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-bg hover:opacity-90"
+        class="cursor-pointer rounded-md bg-ink px-3 py-1.5 text-small font-medium text-bg shadow-paper transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:translate-x-px active:translate-y-px active:shadow-none motion-reduce:transition-none"
         @click="invalidModelModalOpen = true"
       >
         {{ $t('invalidModel.fixAndOpenAgent', 'Corrigir para próximo modelo válido') }}
       </button>
       <button
         type="button"
-        class="cursor-pointer rounded-md border border-line bg-paper px-3 py-1.5 text-xs text-ink hover:bg-surface-2"
+        class="cursor-pointer rounded-md border border-line bg-paper px-3 py-1.5 text-small text-ink transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none"
         @click="navigation.goTo('agentes')"
       >
         {{ $t('invalidModel.openAgentPage', 'Abrir página do agente') }}

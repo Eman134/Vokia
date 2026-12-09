@@ -17,8 +17,8 @@ export const STATE_LABELS: Record<AgentState, string> = {
 }
 
 const DOT_CLASSES: Record<AgentState, string> = {
-  sending: 'animate-pulse bg-muted',
-  thinking: 'animate-pulse bg-ok',
+  sending: 'motion-safe:animate-pulse bg-muted',
+  thinking: 'motion-safe:animate-pulse bg-ok',
   waiting: 'bg-warn',
   idle: 'bg-faint',
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import AgentPortrait from '../AgentPortrait.vue'
 import MarkdownText from '../MarkdownText.vue'
 import { agentName } from '../agents'
@@ -38,7 +39,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   <aside
     v-if="active"
     data-testid="btw-window"
-    class="pointer-events-auto absolute bottom-full left-1/2 mb-3 w-[min(540px,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-line bg-surface p-3.5 shadow-paper"
+    class="pointer-events-auto absolute bottom-full left-1/2 mb-3 w-[min(540px,calc(100vw-2rem))] -translate-x-1/2 rounded-md border border-line bg-surface p-3.5 shadow-paper"
     role="status"
     aria-live="polite"
   >
@@ -50,21 +51,21 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         v-if="active.status === 'thinking'"
         class="inline-flex items-center gap-1.5 text-tiny text-muted"
       >
-        <span class="size-2 animate-pulse rounded-full bg-accent" aria-hidden="true" />
+        <span class="size-2 motion-safe:animate-pulse rounded-full bg-accent" aria-hidden="true" />
         {{ t('team.btw.thinking') }}
       </span>
       <div class="ml-auto flex items-center gap-1.5">
         <button
           v-if="active.status === 'done' && active.answer"
           type="button"
-          class="cursor-pointer rounded-sm px-1.5 py-0.5 text-tiny text-muted hover:bg-hover hover:text-ink"
+          :class="`cursor-pointer rounded-sm px-1.5 py-0.5 text-tiny text-muted transition-colors duration-150 hover:bg-hover hover:text-ink motion-reduce:transition-none ${INK_FOCUS_CLASSES}`"
           @click="copyAnswer"
         >
           {{ copied ? t('common.copied') : t('common.copy') }}
         </button>
         <button
           type="button"
-          class="inline-flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink"
+          :class="`inline-flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors duration-150 hover:bg-hover hover:text-ink motion-reduce:transition-none ${INK_FOCUS_CLASSES}`"
           :aria-label="t('team.btw.closeAria')"
           :title="t('team.btw.closeTitle')"
           @click="btw.dismiss()"

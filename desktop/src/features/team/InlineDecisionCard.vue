@@ -92,7 +92,7 @@ async function requestMoreDetail(): Promise<void> {
 
 <template>
   <div
-    class="mt-1.5 flex w-full max-w-xl flex-col gap-2.5 rounded-xl border border-line bg-surface-2/80 p-3.5"
+    class="mt-1.5 flex w-full max-w-xl flex-col gap-2.5 rounded-md border border-line bg-surface p-3.5 shadow-paper"
     data-testid="inline-decision-card"
   >
     <header class="flex items-start justify-between gap-2">
@@ -126,7 +126,7 @@ async function requestMoreDetail(): Promise<void> {
 
     <div
       v-if="answeredWith !== null"
-      class="flex items-center gap-2 rounded-lg bg-ok-soft px-3 py-1.5 text-caption font-medium text-ok"
+      class="flex items-center gap-2 rounded-sm bg-ok-soft px-3 py-1.5 text-caption font-medium text-ok"
       data-testid="inline-decision-answered"
     >
       <span aria-hidden="true">✓</span>
@@ -139,7 +139,7 @@ async function requestMoreDetail(): Promise<void> {
           v-for="option in displayOptions"
           :key="option"
           type="button"
-          class="cursor-pointer rounded-lg border border-line bg-surface px-3 py-1.5 text-caption font-medium text-ink transition-colors hover:border-ink hover:bg-hover disabled:opacity-50"
+          class="cursor-pointer rounded-sm border border-line bg-paper px-3 py-1.5 text-caption font-medium text-ink transition-[border-color,background-color] duration-150 ease-out hover:border-ink hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
           :class="INK_FOCUS_CLASSES"
           :disabled="sending"
           @click="submitAnswer(option)"
@@ -158,7 +158,7 @@ async function requestMoreDetail(): Promise<void> {
           type="text"
           :placeholder="t('team.inlineDecision.otherPlaceholder')"
           :disabled="sending"
-          class="h-8 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-muted focus:ring-2 focus:ring-accent focus:outline-none disabled:opacity-50"
+          :class="`h-8 min-w-0 flex-1 rounded-sm border border-line bg-paper px-2.5 text-caption text-ink placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-50 ${INK_FOCUS_CLASSES}`"
           data-testid="inline-decision-other-input"
         />
         <UiButton

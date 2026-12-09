@@ -49,7 +49,7 @@ function isComplete(batch: VokiaBatchProgress): boolean {
   <section
     v-if="openBatches.length > 0"
     :aria-label="t('orchestration.batch.ariaLabel')"
-    class="flex flex-col gap-2.5 rounded-xl border border-line bg-surface p-3"
+    class="flex flex-col gap-2.5 rounded-md border border-line bg-surface p-3 shadow-paper"
     data-testid="batch-progress-list"
   >
     <div
@@ -70,7 +70,7 @@ function isComplete(batch: VokiaBatchProgress): boolean {
         <li
           v-for="row in stepRows(batch)"
           :key="row.agent"
-          class="flex items-center justify-between gap-2 rounded-lg bg-surface-2/70 px-2.5 py-1.5 text-caption"
+          class="flex items-center justify-between gap-2 rounded-sm bg-surface-2/70 px-2.5 py-1.5 text-caption"
         >
           <span class="flex min-w-0 items-center gap-2">
             <AgentPortrait :who="row.agent" :size="18" />
@@ -84,7 +84,7 @@ function isComplete(batch: VokiaBatchProgress): boolean {
           </span>
           <span
             v-else-if="row.status === 'running'"
-            class="shrink-0 animate-pulse text-tiny font-semibold text-accent"
+            class="shrink-0 motion-safe:animate-pulse text-tiny font-semibold text-accent"
           >
             ● {{ t('orchestration.batch.running') }}
           </span>

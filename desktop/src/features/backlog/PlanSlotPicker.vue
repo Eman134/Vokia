@@ -11,7 +11,7 @@ const SLOT_OPEN = 'border-ink bg-surface-2'
 const CHEVRON_PATH = 'M3 5.5l3 3 3-3'
 // fixed escapa do overflow do diálogo (que não tem transform): o popover flutua por cima sem criar barra de rolagem.
 const POPOVER_CLASSES =
-  'fixed z-60 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-md border border-line bg-surface p-2 font-sans text-base font-normal leading-normal shadow-paper'
+  'fixed z-60 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-md border border-line bg-surface p-2 font-sans text-body font-normal leading-normal shadow-paper'
 const POPOVER_GAP = 6
 const VIEWPORT_MARGIN = 16
 

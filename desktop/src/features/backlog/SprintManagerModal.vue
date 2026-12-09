@@ -19,7 +19,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const OVERLAY_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center bg-paper/70 p-4'
+const OVERLAY_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4'
 const FRAME_CLASSES = 'flex max-h-[calc(100dvh-2rem)] w-160 max-w-full flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper'
 const INPUT_CLASSES = `h-9 w-full rounded-md border border-line bg-surface px-3 text-control text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
 const TEXTAREA_CLASSES = `w-full resize-none rounded-md border border-line bg-surface px-3 py-2 text-control text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
@@ -363,7 +363,7 @@ onBeforeUnmount(restoreFocus)
               <div class="flex items-center gap-3">
                 <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
                   <div
-                    class="h-full rounded-full bg-ok transition-all"
+                    class="h-full rounded-full bg-ok transition-[width] duration-150 ease-out motion-reduce:transition-none"
                     :style="{ width: `${progressPercent(sprint)}%` }"
                   />
                 </div>

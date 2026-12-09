@@ -622,7 +622,7 @@ async function removeSelected(): Promise<void> {
         <Teleport to="body">
           <div
             v-if="showAdvanced"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
             data-testid="agent-advanced-modal"
             @mousedown.self="showAdvanced = false"
             @keydown.esc.window="showAdvanced = false"
@@ -631,7 +631,7 @@ async function removeSelected(): Promise<void> {
               role="dialog"
               aria-modal="true"
               :aria-label="t('agents.panel.advancedModalAria', { name: selected.name })"
-              class="flex max-h-[85vh] w-[92vw] max-w-lg flex-col gap-4 overflow-y-auto rounded-[20px] border border-line bg-surface p-5 shadow-paper"
+              class="flex max-h-[85vh] w-[92vw] max-w-lg flex-col gap-4 overflow-y-auto rounded-md border border-line bg-surface p-5 shadow-paper"
             >
               <header class="flex items-center justify-between gap-2">
                 <h2 class="text-control font-semibold text-ink">{{ t('agents.panel.advancedTitle', { name: selected.name }) }}</h2>

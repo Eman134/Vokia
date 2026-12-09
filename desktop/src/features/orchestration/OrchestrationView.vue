@@ -702,7 +702,7 @@ onUnmounted(() => {
 
     <div
       v-if="nodeActionMenu"
-      class="fixed z-40 rounded-md border border-line bg-surface p-1 shadow-md"
+      class="fixed z-40 rounded-md border border-line bg-surface p-1 shadow-paper"
       :style="floatingMenuStyle(nodeActionMenu)"
       @pointerdown.stop
     >
@@ -715,7 +715,7 @@ onUnmounted(() => {
       v-if="groupSelection.length >= 2 && alignMenuPoint"
       role="group"
       :aria-label="VIEW_COPY.organize"
-      class="fixed z-40 flex items-center gap-1 rounded-md border border-line bg-surface p-1 shadow-md"
+      class="fixed z-40 flex items-center gap-1 rounded-md border border-line bg-surface p-1 shadow-paper"
       :style="floatingMenuStyle(alignMenuPoint, 184)"
       @pointerdown.stop
     >

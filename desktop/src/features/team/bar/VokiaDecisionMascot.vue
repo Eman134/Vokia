@@ -29,9 +29,9 @@ const bodyOpacity = computed(() => (stage.value === 0 ? 0.78 : 1))
     viewBox="0 0 64 64"
     fill="none"
     aria-hidden="true"
-    class="transition-transform duration-200"
+    class="transition-transform duration-150 ease-out motion-reduce:transition-none"
     :class="{
-      'animate-pulse': thinking,
+      'motion-safe:animate-pulse': thinking,
       'scale-105': stage >= 4 && !thinking,
     }"
   >

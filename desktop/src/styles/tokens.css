@@ -171,3 +171,12 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --animate-dot-1: none;
+    --animate-dot-2: none;
+    --animate-dot-3: none;
+    --animate-permission-sway: none;
+  }
+}

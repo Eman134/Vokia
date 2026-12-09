@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { invoke } from '@tauri-apps/api/core'
 import { useNavigation } from '../../shell/useNavigation'
+import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import { listProviders, type ProviderWithStatus } from '../providers/providersApi'
 import { useRoster } from '../team/useRoster'
@@ -128,17 +130,19 @@ async function applyModel(): Promise<void> {
 <template>
   <div
     v-if="open"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
     role="dialog"
     aria-modal="true"
+    @mousedown.self="emit('close')"
+    @keydown.esc.window="emit('close')"
   >
-    <div class="w-full max-w-md rounded-lg border border-line bg-paper p-5 shadow-xl">
+    <div class="w-full max-w-md rounded-md border border-line bg-surface p-5 shadow-paper">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <h3 class="text-base font-semibold text-ink">
+          <h3 class="text-balance text-lead font-semibold text-ink">
             {{ t('invalidModel.modalTitle') }}
           </h3>
-          <p class="mt-1 text-xs text-muted">
+          <p class="mt-1 text-pretty text-caption text-muted">
             {{ t('invalidModel.modalDesc') }}
           </p>
         </div>
@@ -147,10 +151,10 @@ async function applyModel(): Promise<void> {
 
       <div class="mt-4 flex flex-col gap-3">
         <label class="flex flex-col gap-1">
-          <span class="text-xs font-medium text-muted">{{ t('invalidModel.targetAgent') }}</span>
+          <span class="text-caption font-medium text-muted">{{ t('invalidModel.targetAgent') }}</span>
           <select
             v-model="targetAgent"
-            class="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink outline-none"
+            :class="`w-full rounded-md border border-line bg-paper px-3 py-2 text-control text-ink ${INK_FOCUS_CLASSES}`"
           >
             <option v-for="agent in roster.agents" :key="agent.id" :value="agent.id">
               {{ agent.name }} ({{ agent.id }})
@@ -159,12 +163,12 @@ async function applyModel(): Promise<void> {
         </label>
 
         <label class="flex flex-col gap-1">
-          <span class="text-xs font-medium text-muted">
+          <span class="text-caption font-medium text-muted">
             {{ t('invalidModel.modelLabel') }} {{ loadingModels ? `(${t('invalidModel.loadingProviders')})` : '' }}
           </span>
           <select
             v-model="selectedModel"
-            class="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink outline-none"
+            :class="`w-full rounded-md border border-line bg-paper px-3 py-2 text-control text-ink ${INK_FOCUS_CLASSES}`"
           >
             <option value="" disabled>
               {{ t('invalidModel.selectPlaceholder') }}
@@ -176,24 +180,20 @@ async function applyModel(): Promise<void> {
         </label>
       </div>
 
-      <p v-if="saveError" class="mt-2 text-xs text-danger">{{ saveError }}</p>
+      <p v-if="saveError" class="mt-2 text-caption text-danger">{{ saveError }}</p>
 
       <div class="mt-5 flex justify-end gap-2">
-        <button
-          type="button"
-          class="cursor-pointer rounded-md border border-line px-3 py-1.5 text-xs text-ink hover:bg-surface-2"
-          @click="emit('close')"
-        >
+        <UiButton variant="quiet" size="sm" @press="emit('close')">
           {{ t('common.cancel') }}
-        </button>
-        <button
-          type="button"
+        </UiButton>
+        <UiButton
+          variant="primary"
+          size="sm"
           :disabled="!selectedModel || saving"
-          class="cursor-pointer rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
-          @click="applyModel"
+          @press="applyModel"
         >
           {{ saving ? '...' : t('invalidModel.applyAndContinue') }}
-        </button>
+        </UiButton>
       </div>
     </div>
   </div>

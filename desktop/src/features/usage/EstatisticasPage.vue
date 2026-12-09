@@ -1048,7 +1048,7 @@ onMounted(async () => {
               :key="providerId"
               class="inline-flex items-center gap-1.5"
             >
-              <span class="size-2.5 rounded-xs" :class="providerBarClass(providerId, index)" aria-hidden="true" />
+              <span class="size-2.5 rounded-sm" :class="providerBarClass(providerId, index)" aria-hidden="true" />
               <span class="text-ink">{{ providerLabel(providerId) }}</span>
             </span>
           </div>
@@ -1071,7 +1071,7 @@ onMounted(async () => {
                   <div
                     v-for="segment in day.segments"
                     :key="segment.providerId"
-                    class="w-full transition-all"
+                    class="w-full transition-[height] duration-150 ease-out motion-reduce:transition-none"
                     :class="segment.colorClass"
                     :style="{ height: `${segment.heightPercent}%` }"
                   />
@@ -1094,7 +1094,7 @@ onMounted(async () => {
                 class="flex items-center justify-between gap-3 text-meta"
               >
                 <span class="inline-flex items-center gap-1.5">
-                  <span class="size-2 rounded-xs" :class="segment.colorClass" aria-hidden="true" />
+                  <span class="size-2 rounded-sm" :class="segment.colorClass" aria-hidden="true" />
                   <span>{{ segment.label }}</span>
                 </span>
                 <span class="font-mono text-ink">{{ segment.formattedValue }}</span>
@@ -1122,7 +1122,7 @@ onMounted(async () => {
                   :stroke-width="hoveredPieAgent === slice.agentId ? 32 : 26"
                   :stroke-dasharray="slice.dashArray"
                   :stroke-dashoffset="slice.dashOffset"
-                  class="cursor-pointer transition-all duration-150"
+                  class="cursor-pointer transition-[stroke-width,opacity] duration-150 ease-out motion-reduce:transition-none"
                   :opacity="hoveredPieAgent && hoveredPieAgent !== slice.agentId ? 0.45 : 1"
                   @mouseenter="onPieSliceMove(slice, $event)"
                   @mousemove="onPieSliceMove(slice, $event)"
@@ -1272,7 +1272,7 @@ onMounted(async () => {
                   fill="var(--color-accent)"
                   stroke="var(--color-surface)"
                   stroke-width="1.5"
-                  class="pointer-events-none transition-all duration-100"
+                  class="pointer-events-none transition-[r] duration-100 ease-out motion-reduce:transition-none"
                 />
                 <circle
                   :cx="pt.x"
@@ -1336,11 +1336,11 @@ onMounted(async () => {
                 <span>{{ t('usage.analytics.effortDistHint') }}</span>
                 <div v-if="taskChartMetric === 'human_vs_ai'" class="flex items-center gap-3">
                   <span class="inline-flex items-center gap-1">
-                    <span class="size-2.5 rounded-xs bg-muted/45" aria-hidden="true" />
+                    <span class="size-2.5 rounded-sm bg-muted/45" aria-hidden="true" />
                     <span class="text-ink">{{ t('usage.analytics.humanEst') }}</span>
                   </span>
                   <span class="inline-flex items-center gap-1">
-                    <span class="size-2.5 rounded-xs bg-ok" aria-hidden="true" />
+                    <span class="size-2.5 rounded-sm bg-ok" aria-hidden="true" />
                     <span class="text-ink">{{ t('usage.analytics.aiReal') }}</span>
                   </span>
                 </div>
@@ -1378,17 +1378,17 @@ onMounted(async () => {
                   class="flex h-28 w-full max-w-16 items-end justify-center gap-1 rounded-t-sm bg-surface-2 px-1"
                 >
                   <div
-                    class="w-1/2 rounded-t-sm bg-muted/45 transition-all duration-150"
+                    class="w-1/2 rounded-t-sm bg-muted/45 transition-[height] duration-150 ease-out motion-reduce:transition-none"
                     :style="{ height: `${bucket.humanHeightPercent}%` }"
                   />
                   <div
-                    class="w-1/2 rounded-t-sm bg-ok transition-all duration-150"
+                    class="w-1/2 rounded-t-sm bg-ok transition-[height] duration-150 ease-out motion-reduce:transition-none"
                     :style="{ height: `${bucket.aiHeightPercent}%` }"
                   />
                 </div>
                 <div v-else class="flex h-28 w-full max-w-14 items-end overflow-hidden rounded-t-sm bg-surface-2">
                   <div
-                    class="w-full rounded-t-sm transition-all duration-150"
+                    class="w-full rounded-t-sm transition-[height] duration-150 ease-out motion-reduce:transition-none"
                     :class="bucket.meta.barClass"
                     :style="{ height: `${bucket.heightPercent}%` }"
                   />
@@ -1409,11 +1409,11 @@ onMounted(async () => {
               </span>
               <div v-if="taskChartMetric === 'human_vs_ai'" class="flex items-center gap-3">
                 <span class="inline-flex items-center gap-1">
-                  <span class="size-2.5 rounded-xs bg-muted/45" aria-hidden="true" />
+                  <span class="size-2.5 rounded-sm bg-muted/45" aria-hidden="true" />
                   <span class="text-ink">{{ t('usage.analytics.humanEst') }}</span>
                 </span>
                 <span class="inline-flex items-center gap-1">
-                  <span class="size-2.5 rounded-xs bg-ok" aria-hidden="true" />
+                  <span class="size-2.5 rounded-sm bg-ok" aria-hidden="true" />
                   <span class="text-ink">{{ t('usage.analytics.aiReal') }}</span>
                 </span>
               </div>
@@ -1438,22 +1438,22 @@ onMounted(async () => {
                   <span class="truncate font-medium text-ink">{{ item.title }}</span>
                 </div>
                 <div v-if="taskChartMetric === 'human_vs_ai'" class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <div class="h-2 w-full overflow-hidden rounded-xs bg-surface-2">
+                  <div class="h-2 w-full overflow-hidden rounded-sm bg-surface-2">
                     <div
-                      class="h-full rounded-xs bg-muted/45 transition-all duration-150"
+                      class="h-full rounded-sm bg-muted/45 transition-[width] duration-150 ease-out motion-reduce:transition-none"
                       :style="{ width: `${item.humanWidthPercent}%` }"
                     />
                   </div>
-                  <div class="h-2 w-full overflow-hidden rounded-xs bg-surface-2">
+                  <div class="h-2 w-full overflow-hidden rounded-sm bg-surface-2">
                     <div
-                      class="h-full rounded-xs bg-ok transition-all duration-150"
+                      class="h-full rounded-sm bg-ok transition-[width] duration-150 ease-out motion-reduce:transition-none"
                       :style="{ width: `${item.aiWidthPercent}%` }"
                     />
                   </div>
                 </div>
                 <div v-else class="h-3.5 min-w-0 flex-1 overflow-hidden rounded-sm bg-surface-2">
                   <div
-                    class="h-full rounded-sm transition-all duration-150"
+                    class="h-full rounded-sm transition-[width] duration-150 ease-out motion-reduce:transition-none"
                     :class="item.effort.barClass"
                     :style="{ width: `${item.widthPercent}%` }"
                   />
