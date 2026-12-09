@@ -1923,6 +1923,7 @@ mod tests {
             priority: None,
             estimate: None,
             effort: None,
+            execution_style: None,
             questions: Vec::new(),
             micro: if files.is_empty() {
                 Vec::new()

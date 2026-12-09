@@ -44,6 +44,8 @@ pub(super) struct ResponsibleArgs {
     agent: String,
     #[serde(default)]
     public_id: Option<String>,
+    #[serde(default, alias = "executionStyle")]
+    execution_style: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -73,6 +75,8 @@ pub(super) struct UpdateArgs {
     title: Option<String>,
     description: Option<String>,
     effort: Option<i64>,
+    #[serde(default, alias = "executionStyle")]
+    execution_style: Option<String>,
     #[serde(default)]
     completed_stage_ids: Vec<String>,
 }
@@ -149,6 +153,14 @@ pub(crate) fn card_text(db: &Db, project_id: i64, id: &str) -> ToolText {
         format!("Dono: {}", card.who),
         format!("Origem: {}", card.origin),
     ];
+    if let Some(style) = card.execution_style.as_deref() {
+        let label = match style {
+            "solo" => "Ponta a ponta (agente solo; demais agentes apenas como observadores/revisores)",
+            "team" => "Time (orquestrado em etapas)",
+            other => other,
+        };
+        lines.push(format!("Modo de execução: {label}"));
+    }
     if let Some(closed_at) = card.closed_at {
         lines.push(format_closed_at(closed_at));
     }
@@ -403,7 +415,8 @@ pub(super) fn update_card(app: &AppHandle, binding: &Binding, args: UpdateArgs) 
         .is_some_and(|description| !description.trim().is_empty());
     let has_stages = !args.completed_stage_ids.is_empty();
     let has_effort = args.effort.is_some();
-    if args.title.is_none() && !has_description && !has_stages && !has_effort {
+    let has_execution_style = args.execution_style.is_some();
+    if args.title.is_none() && !has_description && !has_stages && !has_effort && !has_execution_style {
         return Err(UPDATE_WITHOUT_FIELDS.to_string());
     }
     if let Some(title) = &args.title {
@@ -429,6 +442,18 @@ pub(super) fn update_card(app: &AppHandle, binding: &Binding, args: UpdateArgs) 
         db.set_item_effort(binding.project_id, &args.id, Some(effort))
             .map_err(|error| refusal_or_system(&error))?;
         let msg = format!("Esforço do card {} definido como Fib {}.", args.id, effort);
+        record_backlog_change(app, binding, vec![msg.clone()]);
+        if card_reply.is_none() && !has_stages && !has_execution_style {
+            return Ok(msg);
+        }
+    }
+
+    if let Some(ref style) = args.execution_style {
+        let state = app.state::<crate::db::DbState>();
+        let db = state.require().map_err(|e| e.to_string())?;
+        db.set_item_execution_style(binding.project_id, &args.id, Some(style.as_str()))
+            .map_err(|error| refusal_or_system(&error))?;
+        let msg = format!("Modo de execução do card {} definido como {}.", args.id, style);
         record_backlog_change(app, binding, vec![msg.clone()]);
         if card_reply.is_none() && !has_stages {
             return Ok(msg);
@@ -659,6 +684,9 @@ pub(super) fn set_backlog_responsible(app: &AppHandle, binding: &Binding, args: 
         db.set_backlog_responsible(binding.project_id, &args.item_id, &agent, &team, Some(&binding.agent))?;
         if let Some(ref code) = args.public_id {
             db.set_backlog_public_id(binding.project_id, &args.item_id, code)?;
+        }
+        if let Some(ref style) = args.execution_style {
+            db.set_item_execution_style(binding.project_id, &args.item_id, Some(style.as_str()))?;
         }
         Ok(format!("Responsável do card {} definido: {}.", args.item_id, team.name_of(&agent)))
     })

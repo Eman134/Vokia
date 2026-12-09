@@ -44,10 +44,10 @@ import {
   OTHER_PLACEHOLDER,
   PLAN_HINT,
   QUESTIONS_TITLE,
-  READY_COLUMN,
   type BacklogColumn,
   type BacklogItem,
   type BacklogTag,
+  type TaskExecutionStyle,
   type TriageQuestion,
 } from './backlogTypes'
 import AcceptanceCriteria from './AcceptanceCriteria.vue'
@@ -377,9 +377,34 @@ function onAssignOwner(agentId: Agent | null): void {
   backlog.assignOwner(item.value.id, agentId)
 }
 
+type ExecutionStyleChoice = 'auto' | TaskExecutionStyle
+
+const executionStyleOptions = computed<readonly { value: ExecutionStyleChoice; label: string }[]>(() => [
+  { value: 'auto', label: t('backlog.modal.executionStyleAuto') },
+  { value: 'team', label: t('backlog.modal.executionStyleTeam') },
+  { value: 'solo', label: t('backlog.modal.executionStyleSolo') },
+])
+
+const currentExecutionStyleChoice = computed<ExecutionStyleChoice>(() => item.value?.executionStyle ?? 'auto')
+
+const executionStyleHint = computed(() => {
+  if (currentExecutionStyleChoice.value === 'solo') return t('backlog.modal.executionStyleHintSolo')
+  if (currentExecutionStyleChoice.value === 'team') return t('backlog.modal.executionStyleHintTeam')
+  return t('backlog.modal.executionStyleHintAuto')
+})
+
+function onExecutionStyleChange(choice: ExecutionStyleChoice): void {
+  if (!item.value || isActiveRun.value) return
+  void backlog.setItemExecutionStyle(item.value.id, choice === 'auto' ? null : choice)
+}
+
 function onDelegateTo(agentId: Agent | null): void {
   if (!item.value || !agentId) return
-  void runItem.run(item.value.id, agentId)
+  const style: TaskExecutionStyle = item.value.executionStyle === 'team' ? 'team' : 'solo'
+  if (style === 'solo' && item.value.executionStyle !== 'solo') {
+    void backlog.setItemExecutionStyle(item.value.id, 'solo')
+  }
+  void runItem.run(item.value.id, agentId, { executionStyle: style })
 }
 
 function onSprintChange(event: Event): void {
@@ -1055,6 +1080,34 @@ watch(
                     @select="onAssignOwner"
                   />
                 </dd>
+                <dt class="text-muted">{{ t('backlog.modal.executionStyleLabel') }}</dt>
+                <dd class="flex min-w-0 flex-col gap-1">
+                  <div
+                    class="inline-flex w-full rounded-sm border border-line bg-surface p-0.5"
+                    role="group"
+                    :aria-label="t('backlog.modal.executionStyleLabel')"
+                    data-testid="task-execution-style"
+                  >
+                    <button
+                      v-for="opt in executionStyleOptions"
+                      :key="opt.value"
+                      type="button"
+                      :disabled="isActiveRun"
+                      :aria-pressed="currentExecutionStyleChoice === opt.value"
+                      :data-testid="`task-execution-style-${opt.value}`"
+                      class="flex-1 cursor-pointer rounded-xs px-1.5 py-0.5 text-center text-tiny font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                      :class="
+                        currentExecutionStyleChoice === opt.value
+                          ? 'bg-ink text-bg'
+                          : 'text-muted hover:bg-hover hover:text-ink'
+                      "
+                      @click="onExecutionStyleChange(opt.value)"
+                    >
+                      {{ opt.label }}
+                    </button>
+                  </div>
+                  <p class="text-tiny leading-snug text-muted">{{ executionStyleHint }}</p>
+                </dd>
                 <dt class="text-muted">{{ t('backlog.modal.sprintLabel') }}</dt>
                 <dd class="min-w-0">
                   <select
@@ -1280,7 +1333,7 @@ watch(
                 {{ t('backlog.modal.discardProposal') }}
               </UiButton>
               <AgentPicker
-                v-if="planState === 'vinculado' && column === READY_COLUMN && delegateTargets.length > 0"
+                v-if="runItem.canRun(item.id) && delegateTargets.length > 0"
                 :agents="delegateTargets"
                 :counts="openTasksCountByAgent"
                 :count-label="openTasksLabel"

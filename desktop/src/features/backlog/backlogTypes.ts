@@ -11,6 +11,8 @@ export type TaskCardAction = 'triar' | 'revisar' | 'vincular' | 'iniciar'
 
 export type BacklogOrigin = 'usuario' | 'conversa' | 'agente'
 
+export type TaskExecutionStyle = 'team' | 'solo'
+
 export type BacklogColumn = 'Backlog' | 'Ready' | 'In progress' | 'In review' | 'Done'
 
 export type SprintStatus = 'planejada' | 'ativa' | 'encerrada'
@@ -154,6 +156,7 @@ export interface BacklogItem {
   priority?: string
   estimate?: string
   effort?: number | null
+  executionStyle?: TaskExecutionStyle | null
   sprintId?: string | null
   lastActivityAt?: number | null
   closedAt?: number | null

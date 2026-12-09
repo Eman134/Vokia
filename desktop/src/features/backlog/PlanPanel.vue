@@ -14,7 +14,7 @@ import { useRoster } from '../team/useRoster'
 import { DEFAULT_RECIPIENT } from '../team/agents'
 import { useConnection } from '../team/useConnection'
 import { useDecisions } from '../decisions/useDecisions'
-import { COLUMN_LABEL, DEFAULT_COLUMN, UNLINKABLE_COLUMNS, type TaskCardAction, type BacklogItem } from './backlogTypes'
+import { COLUMN_LABEL, DEFAULT_COLUMN, UNLINKABLE_COLUMNS, type TaskCardAction, type BacklogItem, type TaskExecutionStyle } from './backlogTypes'
 import BacklogPlanActions from './BacklogPlanActions.vue'
 import { useBacklog } from './useBacklog'
 import { useRunItem } from './useRunItem'
@@ -72,6 +72,18 @@ const decisions = useDecisions()
 const agent = ref<Agent>(DEFAULT_RECIPIENT)
 const depth = ref<PlanDepth>(DEFAULT_DEPTH)
 const detailLevel = ref<PlanDetailLevel>(DEFAULT_DETAIL_LEVEL)
+type ExecutionStyleChoice = 'auto' | TaskExecutionStyle
+const executionStyle = ref<ExecutionStyleChoice>(props.item.executionStyle ?? 'auto')
+const EXECUTION_STYLE_OPTIONS = computed<readonly { label: string; value: ExecutionStyleChoice }[]>(() => [
+  { label: t('backlog.modal.executionStyleAuto'), value: 'auto' },
+  { label: t('backlog.modal.executionStyleTeam'), value: 'team' },
+  { label: t('backlog.modal.executionStyleSolo'), value: 'solo' },
+])
+const executionStyleHint = computed(() => {
+  if (executionStyle.value === 'solo') return t('backlog.modal.executionStyleHintSolo')
+  if (executionStyle.value === 'team') return t('backlog.modal.executionStyleHintTeam')
+  return t('backlog.modal.executionStyleHintAuto')
+})
 const DETAIL_LEVEL_OPTIONS = computed<readonly { label: string; value: PlanDetailLevel }[]>(() => [
   { label: DETAIL_LEVEL_LABELS.basico, value: 'basico' },
   { label: DETAIL_LEVEL_LABELS.medio, value: 'medio' },
@@ -91,7 +103,8 @@ const pendingQuestion = computed(() => itemPlan.hasPendingQuestion(props.item.id
 
 function requestPlan(): void {
   if (requestBlocked.value) return
-  void itemPlan.request(props.item.id, agent.value, depth.value, note.value, detailLevel.value)
+  const chosenStyle: TaskExecutionStyle | null = executionStyle.value === 'auto' ? null : executionStyle.value
+  void itemPlan.request(props.item.id, agent.value, depth.value, note.value, detailLevel.value, chosenStyle)
 }
 
 
@@ -149,6 +162,18 @@ function onCardAction(action: TaskCardAction): void {
             :label="t('backlog.plan.panel.detailLevelAria')"
             wrap
           />
+        </div>
+        <div class="flex flex-col gap-1" data-testid="plan-execution-style">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-caption font-medium text-muted">{{ t('backlog.plan.panel.executionStyleHeading') }}</span>
+            <UiSegmented
+              v-model="executionStyle"
+              :options="EXECUTION_STYLE_OPTIONS"
+              :label="t('backlog.plan.panel.executionStyleAria')"
+              wrap
+            />
+          </div>
+          <p class="text-tiny text-muted">{{ executionStyleHint }}</p>
         </div>
         <PlanNoteField v-model="note" :agent-name="chosenAgentName" @submit="requestPlan" />
         <UiButton class="self-start" variant="primary" size="lg" :disabled="requestBlocked" @press="requestPlan">

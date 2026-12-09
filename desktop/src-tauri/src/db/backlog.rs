@@ -27,6 +27,27 @@ const IN_REVIEW_COLUMN: &str = "In review";
 pub const BOARD_COLUMNS: &[&str] = &["Backlog", "Ready", IN_PROGRESS_COLUMN, "In review", "Done"];
 const MOVABLE_COLUMNS: &[&str] = BOARD_COLUMNS;
 pub const BACKLOG_PRIORITIES: &[&str] = &["Baixa", "Média", "Alta", "Urgente"];
+pub const EXECUTION_STYLES: &[&str] = &["team", "solo"];
+
+fn normalize_execution_style(
+    item_id: &str,
+    raw: Option<&str>,
+) -> Result<Option<String>, DbError> {
+    let Some(trimmed) = raw.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    let lower = trimmed.to_ascii_lowercase();
+    if EXECUTION_STYLES.contains(&lower.as_str()) {
+        Ok(Some(lower))
+    } else {
+        Err(DbError::BacklogItemData {
+            item_id: item_id.to_string(),
+            reason: format!(
+                "Modo de execução inválido ({trimmed}). Use 'team' ou 'solo'."
+            ),
+        })
+    }
+}
 const ITEM_TYPES: &[&str] = &["task", "feature"];
 const ITEM_STATES: &[&str] = &["vazio", "triagem", "gerando", "proposto", "vinculado"];
 const MICRO_TASK_STATUSES: &[&str] = &["proposta", "ready", "em andamento", "em revisão", "feito"];
@@ -72,15 +93,16 @@ const USER_REQUEST_EDIT_LABEL: &str = "o pedido do usuário";
 const ITEM_COLUMNS: &str = "id, public_id, title, \"type\", state, stage, triage_step, parent, feature, \
     description, plan, who, \"by\", is_new, \"column\", priority, estimate, effort, tags, tasks, criteria, \
     questions, links, activity, children_total, children_done, origin, branch, worktree_path, \
-    closed_by, closed_at, auto_attempts, plan_note, sprint_id, cycle_started_at, user_request, review_gate";
+    closed_by, closed_at, auto_attempts, plan_note, sprint_id, cycle_started_at, user_request, review_gate, execution_style";
 
 const UPSERT_ITEM_SQL: &str = "INSERT INTO backlog_items (project_id, id, public_id, title, \"type\", state, \
     stage, triage_step, parent, feature, description, plan, who, \"by\", is_new, \"column\", \
     priority, estimate, effort, tags, tasks, criteria, questions, links, activity, children_total, \
-    children_done, origin, plan_note, sprint_id, closed_at, position) \
+    children_done, origin, plan_note, sprint_id, closed_at, execution_style, position) \
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, \
     ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, \
     CASE WHEN ?16 = 'Done' THEN COALESCE(?31, CAST(unixepoch('subsec') * 1000 AS INTEGER)) ELSE NULL END, \
+    ?32, \
     (SELECT COALESCE(MAX(position), 0) + 1 FROM backlog_items WHERE project_id = ?1)) \
     ON CONFLICT(project_id, id) DO UPDATE SET \
     public_id = COALESCE(excluded.public_id, backlog_items.public_id), \
@@ -95,6 +117,7 @@ const UPSERT_ITEM_SQL: &str = "INSERT INTO backlog_items (project_id, id, public
     children_total = excluded.children_total, children_done = excluded.children_done, \
     plan_note = excluded.plan_note, \
     sprint_id = COALESCE(excluded.sprint_id, backlog_items.sprint_id), \
+    execution_style = COALESCE(excluded.execution_style, backlog_items.execution_style), \
     closed_at = CASE \
         WHEN excluded.\"column\" = 'Done' THEN \
             CASE \
@@ -283,6 +306,9 @@ pub struct BacklogItem {
     // Etapa de plano marcada para revisão: ao concluir, o plano espera o usuário aprovar antes de seguir.
     #[serde(default)]
     pub review_gate: bool,
+    // Modo de execução da task: "team" (orquestrado em time), "solo" (ponta a ponta por um agente; outros só observam/revisam) ou None (automático).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution_style: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<ItemError>,
 }
@@ -588,6 +614,41 @@ impl Db {
             return Err(DbError::BacklogItemNotFound(item_id.to_string()));
         }
         Ok(())
+    }
+
+    pub fn set_item_execution_style(
+        &self,
+        project_id: i64,
+        item_id: &str,
+        execution_style: Option<&str>,
+    ) -> Result<(), DbError> {
+        let normalized = normalize_execution_style(item_id, execution_style)?;
+        let conn = self.conn()?;
+        ensure_project(&conn, project_id)?;
+        let changed = conn.execute(
+            "UPDATE backlog_items SET execution_style = ?3 WHERE project_id = ?1 AND id = ?2",
+            params![project_id, item_id, normalized],
+        )?;
+        if changed == 0 {
+            return Err(DbError::BacklogItemNotFound(item_id.to_string()));
+        }
+        Ok(())
+    }
+
+    pub fn execution_style_of(
+        &self,
+        project_id: i64,
+        item_id: &str,
+    ) -> Result<Option<String>, DbError> {
+        let conn = self.read_conn()?;
+        let raw: Option<Option<String>> = conn
+            .query_row(
+                "SELECT execution_style FROM backlog_items WHERE project_id = ?1 AND id = ?2",
+                params![project_id, item_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(raw.flatten())
     }
 
     pub fn set_item_worktree(
@@ -1759,6 +1820,7 @@ fn fresh_card(id: &str, draft: CardDraft<'_>) -> BacklogItem {
         last_activity_at: None,
         interaction_count: 0,
         review_gate: false,
+        execution_style: None,
     }
 }
 
@@ -2581,6 +2643,7 @@ fn upsert_item(conn: &Connection, project_id: i64, item: &BacklogItem) -> Result
                 .map(str::trim)
                 .filter(|value| !value.is_empty()),
             item.closed_at,
+            normalize_execution_style(&item.id, item.execution_style.as_deref())?,
         ],
     )?;
     Ok(())
@@ -2730,6 +2793,7 @@ fn broken_item_from_row(row: &Row<'_>, error: DbError) -> rusqlite::Result<Backl
         last_activity_at: row.get("cycle_started_at").ok().flatten(),
         interaction_count: 0,
         review_gate: row.get("review_gate").ok().unwrap_or(false),
+        execution_style: row.get("execution_style").ok().flatten(),
         is_new: None,
         column: BOARD_COLUMNS.contains(&column.as_str()).then_some(column),
         priority: None,
@@ -2798,6 +2862,7 @@ fn item_from_row(row: &Row<'_>) -> Result<BacklogItem, DbError> {
         last_activity_at: row.get("cycle_started_at")?,
         interaction_count: 0,
         review_gate: row.get("review_gate")?,
+        execution_style: row.get("execution_style").ok().flatten(),
         error: None,
         id,
     };

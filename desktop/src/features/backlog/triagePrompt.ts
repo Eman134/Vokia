@@ -79,6 +79,12 @@ export function buildTriagePrompt(
   const roleSection = roleLines(agents, roles)
   const rolesBlock = roleSection.length ? ['', ROLES_HEADING, ...roleSection] : []
   const description = item.description ? [item.description] : []
+  const executionStyleLine =
+    item.executionStyle === 'solo'
+      ? '- Modo de execução definido pelo usuário: PONTA A PONTA (solo). Defina o responsável via backlog_set_responsible (execution_style: "solo") para executar tudo de ponta a ponta; os demais agentes participam apenas como observadores/revisores.'
+      : item.executionStyle === 'team'
+        ? '- Modo de execução definido pelo usuário: TIME. Distribua as etapas entre os agentes do time.'
+        : '- Se houver dúvida se esta task deve ser executada com o time ou de ponta a ponta por um único agente (com os demais apenas como observadores/revisores), abra request_decision (kind: "escolha", options: ["Seguir com o time", "Executar de ponta a ponta (outros só observam/revisam)"]) e registre execution_style ("team"|"solo") via backlog_set_responsible ou update_card.'
   return [
     `Triagem do item ${item.id}: ${item.title}`,
     ...userRequestParagraphs(item),
@@ -87,6 +93,7 @@ export function buildTriagePrompt(
     'O item está sem responsável. Decida quem executa:',
     `- Para atribuir direto, chame a ferramenta backlog_set_responsible com item_id "${item.id}" e agent com o id entre parênteses abaixo.`,
     '- Para delegar, use o fluxo de delegação do time. Você só delega: quem grava o responsável é a ferramenta.',
+    executionStyleLine,
     '- Ao gravar plano via save_item_plan, use ' + PLAN_PROTOCOL_HINT,
     '- Não abra request_decision por padrão para cada lote ou etapa; só abra decisão quando houver ambiguidade real de produto/requisito que não possa ser resolvida pelo código ou plano (nunca cole o plano completo em request_decision; planos vão apenas em save_item_plan).',
     '- Na triagem, defina também um public_id bem curto para o card (ex: FIL01 para filtros, ANIM01 para animações, máx. 8 caracteres) ao chamar save_item_plan ou backlog_set_responsible.',

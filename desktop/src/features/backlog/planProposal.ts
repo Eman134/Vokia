@@ -1,4 +1,4 @@
-import type { BacklogItem, ScriptBlock } from './backlogTypes'
+import type { BacklogItem, ScriptBlock, TaskExecutionStyle } from './backlogTypes'
 import type { PlanDepth, PlanDetailLevel } from './useItemPlan'
 
 export const PLAN_READY_MARKER = '#plano-pronto'
@@ -210,7 +210,20 @@ export function planForExecution(planText: string): string {
   return serializeProposal({ ...parsed, summary: '' })
 }
 
-export function buildPlanPrompt(item: BacklogItem, depth: PlanDepth, detailLevel: PlanDetailLevel = 'medio'): string {
+const EXECUTION_STYLE_INSTRUCTIONS: Record<TaskExecutionStyle, string> = {
+  team: 'Modo de execução escolhido: Time. Distribua as etapas entre os agentes do time conforme suas especialidades e fluxo de camadas.',
+  solo: 'Modo de execução escolhido: Ponta a ponta (agente solo). Estruture o plano para um único agente responsável executar a implementação de ponta a ponta sem delegar etapas de implementação; outros agentes podem participar apenas pontualmente como observadores/revisores (parecer e revisão, sem editar código).',
+}
+const EXECUTION_STYLE_AUTO_INSTRUCTION =
+  'Modo de execução não fixado: se houver dúvida se esta task deve ser executada pelo time ou de ponta a ponta por um único agente (com os demais apenas como observadores/revisores), abra uma decisão via request_decision (kind: "escolha", options: ["Seguir com o time", "Executar de ponta a ponta (outros só observam/revisam)"]) e registre a escolha no card via update_card (execution_style: "team" ou "solo").'
+
+export function buildPlanPrompt(
+  item: BacklogItem,
+  depth: PlanDepth,
+  detailLevel: PlanDetailLevel = 'medio',
+  executionStyle?: TaskExecutionStyle | null,
+): string {
+  const effectiveStyle = executionStyle !== undefined ? executionStyle : (item.executionStyle ?? null)
   const parts = [`Triagem do item "${item.title}".`, ...userRequestParagraphs(item)]
   if (item.description) parts.push(`Descrição: ${item.description}`)
   if (item.criteria?.length) parts.push(`Critérios:\n${item.criteria.map((criterion) => `- ${criterion.text}`).join(LINE_SEPARATOR)}`)
@@ -218,6 +231,7 @@ export function buildPlanPrompt(item: BacklogItem, depth: PlanDepth, detailLevel
     RESEARCH_INSTRUCTION,
     TRIAGE_TOOLS_INSTRUCTION,
     depth === 'rapido' ? QUICK_INSTRUCTION : FULL_INSTRUCTION,
+    effectiveStyle ? EXECUTION_STYLE_INSTRUCTIONS[effectiveStyle] : EXECUTION_STYLE_AUTO_INSTRUCTION,
     DETAIL_LEVEL_INSTRUCTIONS[detailLevel],
     PRESERVE_REQUEST_INSTRUCTION,
     QUESTION_INSTRUCTION,

@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { Agent, RequestProposal } from '../team/events'
-import type { BacklogColumn, BacklogItem, NewRequestDraft, Sprint, SprintDraft, SprintPatch } from './backlogTypes'
+import type { BacklogColumn, BacklogItem, NewRequestDraft, Sprint, SprintDraft, SprintPatch, TaskExecutionStyle } from './backlogTypes'
 import type { LinkedPlan } from './useItemPlan'
 
 const LIST_BACKLOG_COMMAND = 'list_backlog'
@@ -23,6 +23,7 @@ const CLOSE_SPRINT_COMMAND = 'close_sprint'
 const DELETE_SPRINT_COMMAND = 'delete_sprint'
 const SET_ITEM_SPRINT_COMMAND = 'set_item_sprint'
 const SET_ITEM_EFFORT_COMMAND = 'set_item_effort'
+const SET_ITEM_EXECUTION_STYLE_COMMAND = 'set_item_execution_style'
 
 export const EMPTY_PLAN_STATE = 'vazio'
 
@@ -157,4 +158,12 @@ export function setItemSprint(projectId: number, itemId: string, sprintId: strin
 
 export function setItemEffort(projectId: number, itemId: string, effort: number | null): Promise<void> {
   return invoke<void>(SET_ITEM_EFFORT_COMMAND, { projectId, itemId, effort })
+}
+
+export function setItemExecutionStyle(
+  projectId: number,
+  itemId: string,
+  executionStyle: TaskExecutionStyle | null,
+): Promise<void> {
+  return invoke<void>(SET_ITEM_EXECUTION_STYLE_COMMAND, { projectId, itemId, executionStyle })
 }

@@ -74,6 +74,14 @@ pub(crate) struct SetItemEffortArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub(crate) struct SetItemExecutionStyleArgs {
+    pub project_id: i64,
+    pub item_id: String,
+    pub execution_style: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct BacklogLabelArgs {
     pub project_id: i64,
     pub item_id: String,
@@ -263,6 +271,22 @@ pub(crate) fn set_item_effort_exec(
     let db = state.require().map_err(|error| error.to_string())?;
     db.set_item_effort(args.project_id, &args.item_id, args.effort)
         .map_err(|error| error.to_string())?;
+    notify_backlog_changed(app, args.project_id);
+    Ok(())
+}
+
+pub(crate) fn set_item_execution_style_exec(
+    app: &AppHandle,
+    args: SetItemExecutionStyleArgs,
+) -> Result<(), String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    db.set_item_execution_style(
+        args.project_id,
+        &args.item_id,
+        args.execution_style.as_deref(),
+    )
+    .map_err(|error| error.to_string())?;
     notify_backlog_changed(app, args.project_id);
     Ok(())
 }
@@ -564,6 +588,23 @@ pub fn set_item_effort(
             project_id,
             item_id,
             effort,
+        },
+    )
+}
+
+#[tauri::command]
+pub fn set_item_execution_style(
+    app: AppHandle,
+    project_id: i64,
+    item_id: String,
+    execution_style: Option<String>,
+) -> Result<(), String> {
+    set_item_execution_style_exec(
+        &app,
+        SetItemExecutionStyleArgs {
+            project_id,
+            item_id,
+            execution_style,
         },
     )
 }

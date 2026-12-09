@@ -1248,6 +1248,7 @@ const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (21, migrate_v21_message_pagination_indexes),
     (22, migrate_v22_orch_events),
     (23, migrate_v23_pty_workspace),
+    (24, migrate_v24_backlog_execution_style),
 ];
 
 pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
@@ -1399,4 +1400,8 @@ fn migrate_v23_pty_workspace(tx: &Transaction) -> rusqlite::Result<()> {
             zoomed_id TEXT
         );",
     )
+}
+
+fn migrate_v24_backlog_execution_style(tx: &Transaction) -> rusqlite::Result<()> {
+    ensure_column(tx, "backlog_items", "execution_style", "TEXT")
 }

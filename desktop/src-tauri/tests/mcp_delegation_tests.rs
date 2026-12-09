@@ -780,3 +780,95 @@ fn delegate_com_notify_true_exige_so_agent_e_task_enquanto_sem_notify_lista_camp
     assert_eq!(collected.delegations.len(), 1);
     assert!(collected.delegations[0].intent.notify);
 }
+
+#[test]
+fn card_solo_recusa_delegacao_de_implementacao_e_marca_revisao_como_observador() {
+    let world = world();
+    let project = world.project("solo-mode");
+    let axiom = world.leader(project);
+    let _vexa = world.agent("vexa", "Vexa", project);
+
+    let created = world.call(
+        &axiom,
+        "create_card",
+        json!({ "title": "Ajuste ponta a ponta", "description": "Fazer tudo direto." }),
+    );
+    assert!(!created.is_error, "{}", created.text);
+    let card_id = world.cards(project)[0].id.clone();
+
+    let updated = world.call(
+        &axiom,
+        "update_card",
+        json!({ "id": card_id, "execution_style": "solo" }),
+    );
+    assert!(!updated.is_error, "{}", updated.text);
+
+    let card_info = world.call(&axiom, "read_card", json!({ "id": card_id }));
+    assert!(!card_info.is_error, "{}", card_info.text);
+    assert!(
+        card_info.text.contains("Modo de execução: Ponta a ponta"),
+        "read_card deve expor o modo solo: {}",
+        card_info.text
+    );
+
+    axiom.slot.begin(None, None, Some(&card_id));
+    let blocked_impl = world.call(
+        &axiom,
+        "delegate",
+        with(
+            work("Vexa", "Implemente a tela"),
+            json!({ "kind": "implementar", "item_id": card_id }),
+        ),
+    );
+    assert!(blocked_impl.is_error, "implementar deve ser recusado em card solo");
+    assert!(
+        blocked_impl.text.contains("ponta a ponta"),
+        "{}",
+        blocked_impl.text
+    );
+
+    let observer_review = world.call(
+        &axiom,
+        "delegate",
+        with(
+            work("Vexa", "Dê uma opinião rápida sobre a abordagem"),
+            json!({ "kind": "revisar", "item_id": card_id }),
+        ),
+    );
+    let collected = axiom.slot.end();
+    assert!(!observer_review.is_error, "{}", observer_review.text);
+    assert_eq!(collected.delegations.len(), 1);
+    assert!(
+        collected.delegations[0]
+            .request
+            .contains("[Modo observador/revisor — card em execução ponta a ponta]"),
+        "consulta de revisão deve carregar o banner de observador: {}",
+        collected.delegations[0].request
+    );
+}
+
+#[test]
+fn backlog_set_responsible_aceita_execution_style_e_alias_camel_case() {
+    let world = world();
+    let project = world.project("solo-responsible");
+    let axiom = world.leader(project);
+    let _vexa = world.agent("vexa", "Vexa", project);
+
+    let created = world.call(
+        &axiom,
+        "create_card",
+        json!({ "title": "Tarefa solo via responsavel" }),
+    );
+    assert!(!created.is_error, "{}", created.text);
+    let card_id = world.cards(project)[0].id.clone();
+
+    let assigned = world.call(
+        &axiom,
+        "backlog_set_responsible",
+        json!({ "item_id": card_id, "agent": "vexa", "executionStyle": "solo" }),
+    );
+    assert!(!assigned.is_error, "{}", assigned.text);
+    let item = world.cards(project).into_iter().find(|i| i.id == card_id).unwrap();
+    assert_eq!(item.who, "vexa");
+    assert_eq!(item.execution_style.as_deref(), Some("solo"));
+}

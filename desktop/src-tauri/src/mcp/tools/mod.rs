@@ -278,12 +278,13 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             UPDATE_CARD,
-            "Edita título/descrição/esforço Fibonacci de um card, marca etapas concluídas (completed_stage_ids) e retorna a próxima etapa pendente e o agente responsável.",
+            "Edita título/descrição/esforço/modo de execução de um card, marca etapas concluídas (completed_stage_ids) e retorna a próxima etapa pendente.",
             json!({
                 "id": { "type": "string" },
                 "title": { "type": "string", "maxLength": MAX_TITLE_CHARS },
                 "description": { "type": "string" },
-                "effort": { "type": "integer", "enum": [1, 2, 3, 5, 8, 13], "description": "Esforço estimado em escala Fibonacci (1=trivial, 2=baixo, 3=médio, 5=alto, 8=muito alto, 13=épico)." },
+                "effort": { "type": "integer", "enum": [1, 2, 3, 5, 8, 13], "description": "Esforço Fibonacci (1, 2, 3, 5, 8 ou 13)." },
+                "execution_style": { "type": "string", "enum": ["team", "solo"] },
                 "completed_stage_ids": { "type": "array", "items": { "type": "string" } },
             }),
             &["id"],
@@ -308,11 +309,12 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             BACKLOG_SET_RESPONSIBLE,
-            "Define ou troca o agente responsável por um card do backlog; trocar um responsável já definido cabe ao Ember ou ao responsável atual, e indicar o próprio responsável não faz nada. Opcionalmente defina public_id (código curto do card, ex: FIL01, ANIM01).",
+            "Define ou troca o agente responsável por um card do backlog (opcionalmente public_id curto e execution_style team|solo).",
             json!({
                 "item_id": { "type": "string" },
                 "agent": { "type": "string" },
-                "public_id": { "type": "string", "description": "Identificador público curto do card (ex: FIL01, ANIM01, máx. 8-12 caracteres)." },
+                "public_id": { "type": "string", "description": "Código curto do card (ex: FIL01, ANIM01)." },
+                "execution_style": { "type": "string", "enum": ["team", "solo"] },
             }),
             &["item_id", "agent"],
         ),
@@ -616,7 +618,7 @@ pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -
                 to_json(&res)
             })
         }
-        APP_COMMANDS_LIST => parse(name, arguments).and_then(app_commands_list),
+        APP_COMMANDS_LIST => parse(name, arguments).and_then(|args| app_commands_list(app, args)),
         _ => return None,
     };
     Some(match outcome {

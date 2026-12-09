@@ -6,7 +6,7 @@ import { useRequests, type RunResult } from '../team/useRequests'
 import { useDecisions } from '../decisions/useDecisions'
 import { useFeed } from '../team/useFeed'
 import { useProjects } from '../projects/useProjects'
-import { isUnassigned, type BacklogItem } from './backlogTypes'
+import { isUnassigned, type BacklogItem, type TaskExecutionStyle } from './backlogTypes'
 import { stopTaskRun } from './backlogApi'
 import { i18n } from '../../i18n'
 import { useBacklog, type RunColumn } from './useBacklog'
@@ -37,13 +37,38 @@ interface AwayRun {
   settlement: Settlement
 }
 
-export function buildRunPrompt(item: BacklogItem, planText: string): string {
+export interface BuildRunPromptOptions {
+  executionStyle?: TaskExecutionStyle | null
+  agentIsLeader?: boolean
+  executorName?: string
+}
+
+const SOLO_RUN_INSTRUCTION =
+  'Modo de execução: Ponta a ponta (agente solo). Você é o único responsável por implementar, testar e concluir esta task de ponta a ponta — NÃO delegue etapas de implementação para outros agentes. Se quiser uma segunda opinião, discussão rápida ou revisão pontual de colegas, consulte-os explicitamente como observadores/revisores (via delegate com kind="revisar" ou kind="pesquisar", pedindo apenas parecer objetivo sem editar arquivos).'
+const TEAM_RUN_INSTRUCTION =
+  'Modo de execução: Time. Orquestre e delegue as etapas aos agentes do time conforme o plano e o mapa de orquestração.'
+const LEADER_DECISION_INSTRUCTION =
+  'Modo de execução ainda não definido pelo usuário. Como você é líder de um time, se houver dúvida entre orquestrar com o time ou executar de ponta a ponta sozinho (com os demais agentes atuando apenas como observadores/revisores para opiniões e revisão), abra uma decisão via request_decision (kind: "escolha", title: "Como deseja executar esta task?", options: ["Seguir com o time", "Executar de ponta a ponta (outros só observam/revisam)"]) antes de iniciar. Ao receber a resposta, registre a escolha no card via update_card (execution_style: "team" ou "solo") e siga no modo escolhido.'
+
+export function buildRunPrompt(
+  item: BacklogItem,
+  planText: string,
+  options: BuildRunPromptOptions = {},
+): string {
   const sections = [
     `${RUN_TITLE_PREFIX} "${item.title}".`,
     tr('runItem.threadNote', { itemId: item.id }),
     ...userRequestParagraphs(item),
   ]
   if (item.description) sections.push(`${tr('runItem.descriptionHeading')}: ${item.description}`)
+  const effectiveStyle = options.executionStyle !== undefined ? options.executionStyle : (item.executionStyle ?? null)
+  if (effectiveStyle === 'solo') {
+    sections.push(SOLO_RUN_INSTRUCTION)
+  } else if (effectiveStyle === 'team') {
+    sections.push(TEAM_RUN_INSTRUCTION)
+  } else if (options.agentIsLeader) {
+    sections.push(LEADER_DECISION_INSTRUCTION)
+  }
   const criteria = item.criteria ?? []
   if (criteria.length > 0) {
     const hasCompleted = criteria.some((criterion) => criterion.done)
@@ -81,14 +106,31 @@ function teamLeaderOf(snapshot: OrchestrationSnapshot | null, agent: Agent | und
   return undefined
 }
 
+export function isTeamLeader(snapshot: OrchestrationSnapshot | null, agent: Agent | undefined): boolean {
+  if (!snapshot || !agent) return false
+  const leadsTeamWithPeers = snapshot.teams.some(
+    (team) =>
+      team.leaderAgent === agent &&
+      snapshot.placements.some((placement) => placement.teamId === team.id && placement.agentId !== agent),
+  )
+  if (leadsTeamWithPeers) return true
+  return (
+    snapshot.settings.leaderAgent?.trim() === agent &&
+    snapshot.placements.some((placement) => placement.agentId !== agent)
+  )
+}
+
 export function resolveExecutionAgent(
   item: BacklogItem,
   delegateTo: Agent | undefined,
   snapshot: OrchestrationSnapshot | null,
   planAgent?: Agent,
+  executionStyleOverride?: TaskExecutionStyle | null,
 ): Agent {
   if (delegateTo) return delegateTo
+  const style = executionStyleOverride !== undefined ? executionStyleOverride : (item.executionStyle ?? null)
   if (!isUnassigned(item)) {
+    if (style === 'solo') return item.who
     return teamLeaderOf(snapshot, item.who) ?? item.who
   }
   const planTeamLeader = teamLeaderOf(snapshot, planAgent)
@@ -255,7 +297,7 @@ export const useRunItem = defineStore('runItem', () => {
   async function run(
     itemId: string,
     delegateTo?: Agent,
-    options?: { ignorePendingDecision?: boolean },
+    options?: { ignorePendingDecision?: boolean; executionStyle?: TaskExecutionStyle | null },
   ): Promise<void> {
     const item = findItem(itemId)
     const projectId = backlog.loadedProjectId
@@ -272,15 +314,32 @@ export const useRunItem = defineStore('runItem', () => {
     if (itemPlan.stateFor(item) === 'vinculado' && item.state === 'triagem') {
       item.state = 'vinculado'
     }
-    const agent = resolveExecutionAgent(item, delegateTo, orchestration.snapshot, itemPlan.planOf(itemId).agent)
+    const effectiveStyle =
+      options?.executionStyle !== undefined ? options.executionStyle : (item.executionStyle ?? null)
+    const agent = resolveExecutionAgent(
+      item,
+      delegateTo,
+      orchestration.snapshot,
+      itemPlan.planOf(itemId).agent,
+      effectiveStyle,
+    )
+    const agentIsLeader = isTeamLeader(orchestration.snapshot, agent)
     running.value[runKey(projectId, itemId)] = true
     backlog.setRunColumn(itemId, 'In progress', tr('runItem.sentNote', { agent: agentName(agent) }))
-    const accepted = await requests.send(buildRunPrompt(item, planTextOf(itemId)), agent, {
-      projectId,
-      itemId,
-      onQueued: () => noteQueued(projectId, itemId, agent),
-      onSettled: (result) => settle(projectId, itemId, { result, agent }),
-    })
+    const accepted = await requests.send(
+      buildRunPrompt(item, planTextOf(itemId), {
+        executionStyle: effectiveStyle,
+        agentIsLeader,
+        executorName: agentName(agent),
+      }),
+      agent,
+      {
+        projectId,
+        itemId,
+        onQueued: () => noteQueued(projectId, itemId, agent),
+        onSettled: (result) => settle(projectId, itemId, { result, agent }),
+      },
+    )
     if (!accepted) {
       delete running.value[runKey(projectId, itemId)]
       if (isLoaded(projectId)) backlog.setRunColumn(itemId, 'Ready', tr('runItem.notSentNote'))

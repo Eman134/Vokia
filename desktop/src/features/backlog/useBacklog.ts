@@ -20,6 +20,7 @@ import {
   saveItemPlan,
   setItemSprint as setItemSprintApi,
   setItemEffort as setItemEffortApi,
+  setItemExecutionStyle as setItemExecutionStyleApi,
   updateSprint as updateSprintApi,
   type ItemPlanEntry,
   type ItemPlanInput,
@@ -35,6 +36,7 @@ import {
   type Sprint,
   type SprintDraft,
   type SprintPatch,
+  type TaskExecutionStyle,
   type TriageQuestion,
 } from './backlogTypes'
 import { normalizeTag } from './tags'
@@ -501,6 +503,24 @@ export const useBacklog = defineStore('backlog', () => {
     }
   }
 
+  async function setItemExecutionStyle(itemId: string, executionStyle: TaskExecutionStyle | null): Promise<boolean> {
+    const projectId = loadedProjectId.value
+    const item = editable(itemId)
+    if (projectId === null || !item) return false
+    const previous = item.executionStyle ?? null
+    if (previous === executionStyle) return true
+    item.executionStyle = executionStyle
+    try {
+      await setItemExecutionStyleApi(projectId, itemId, executionStyle)
+      await reloadAfterAgentChange(projectId)
+      return true
+    } catch (error) {
+      item.executionStyle = previous
+      reportError(error)
+      return false
+    }
+  }
+
   // Carrega no próprio store: a linha "Iniciou tarefa" do chat precisa dos títulos sem abrir a página Backlog.
   watch(
     () => projects.selected?.id,
@@ -561,6 +581,7 @@ export const useBacklog = defineStore('backlog', () => {
     deleteSprint,
     setItemSprint,
     setItemEffort,
+    setItemExecutionStyle,
   }
 })
 

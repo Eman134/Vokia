@@ -18,6 +18,7 @@ import {
   type TaskCardAction,
   type BacklogItem,
   type BacklogState,
+  type TaskExecutionStyle,
 } from './backlogTypes'
 import { useBacklog } from './useBacklog'
 import { useTriage } from './useTriage'
@@ -223,12 +224,22 @@ export const useItemPlan = defineStore('itemPlan', () => {
     return accepted
   }
 
-  async function request(itemId: string, agent: Agent, depth: PlanDepth, note = '', detailLevel: PlanDetailLevel = DEFAULT_DETAIL_LEVEL): Promise<void> {
+  async function request(
+    itemId: string,
+    agent: Agent,
+    depth: PlanDepth,
+    note = '',
+    detailLevel: PlanDetailLevel = DEFAULT_DETAIL_LEVEL,
+    executionStyle?: TaskExecutionStyle | null,
+  ): Promise<void> {
     const item = backlog.items.find((current) => current.id === itemId)
     if (!item) return
     backlog.setPlanNote(itemId, note)
+    if (executionStyle !== undefined && executionStyle !== (item.executionStyle ?? null)) {
+      await backlog.setItemExecutionStyle(itemId, executionStyle)
+    }
     void triage.requestTriage(item)
-    if (await dispatch(item, agent, buildPlanPrompt(item, depth, detailLevel))) {
+    if (await dispatch(item, agent, buildPlanPrompt(item, depth, detailLevel, executionStyle))) {
       balloons.alert(PLAN_STARTED_TITLE, t('backlog.plan.startedBody', { agent: agentName(agent), title: item.title }))
     }
   }

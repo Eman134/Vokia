@@ -4,7 +4,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::{Agent, AgentRegistry, Team};
 use crate::commands::channels::post_agent_message;
-use crate::commands::dispatcher::list_commands_filtered;
+use crate::commands::dispatcher::list_commands_for_locale;
 use crate::commands::orchestration::{read_movements, read_orchestration};
 use crate::db::{
     DbState, OrchestrationSnapshot,
@@ -218,6 +218,14 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
         }
     }
     check_item(app, binding.project_id, item_id.as_deref())?;
+    let solo_mode = is_solo_card(app, binding.project_id, item_id.as_deref());
+    let is_observer_consult = matches!(kind, Some("revisar") | Some("pesquisar"));
+    if solo_mode && !notify && binding.agent != Agent::ember() && !is_observer_consult {
+        return Err(
+            "Este card está em modo 'ponta a ponta' (solo): execute a implementação diretamente sem delegar etapas de execução. Se quiser opinião ou revisão pontual de outro agente, consulte-o como observador/revisor usando kind=\"revisar\" ou kind=\"pesquisar\"."
+                .to_string(),
+        );
+    }
     let intent = DelegationIntent {
         kind: kind.map(str::to_string),
         event: event.map(str::to_string),
@@ -230,8 +238,10 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
     if !notify {
         // O Ember fica fora do mapa: a regra dele é só a de delegar a líderes, não as setas entre camadas.
         if binding.agent == Agent::ember() {
-            ember_delegation_to_leader(app, binding, &helper, intent.item_id.as_deref())?;
-        } else {
+            if !solo_mode {
+                ember_delegation_to_leader(app, binding, &helper, intent.item_id.as_deref())?;
+            }
+        } else if !(solo_mode && is_observer_consult) {
             check_intent(snapshot.as_ref(), &team, &binding.agent, &helper, kind, event)?;
         }
     }
@@ -240,7 +250,12 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
         brief.task
     } else {
         let role = role_summary(app, &team, snapshot.as_ref(), &helper);
-        brief.render(&role, intent.kind.as_deref(), intent.item_id.as_deref())
+        let rendered = brief.render(&role, intent.kind.as_deref(), intent.item_id.as_deref());
+        if solo_mode && is_observer_consult && binding.agent != Agent::ember() {
+            format!("{SOLO_OBSERVER_BANNER}\n\n{rendered}")
+        } else {
+            rendered
+        }
     };
     let delegation = Delegation {
         agent: helper,
@@ -268,6 +283,27 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
         }
     };
     Ok(delegation_registered(&headline, &slot.delegations, &team))
+}
+
+const SOLO_OBSERVER_BANNER: &str = "\
+[Modo observador/revisor — card em execução ponta a ponta]\n\
+Você está participando apenas como observador e revisor para este card.\n\
+NÃO edite arquivos, NÃO altere código e NÃO delegue etapas para outros agentes.\n\
+Responda de forma concisa apenas com sua opinião, parecer técnico, riscos ou sugestões de melhoria para o responsável.";
+
+fn is_solo_card(app: &AppHandle, project_id: i64, item_id: Option<&str>) -> bool {
+    let Some(id) = item_id else {
+        return false;
+    };
+    let state = app.state::<DbState>();
+    let Ok(db) = state.require() else {
+        return false;
+    };
+    db.execution_style_of(project_id, id)
+        .ok()
+        .flatten()
+        .as_deref()
+        == Some("solo")
 }
 
 fn same_slot(registered: &Delegation, helper: &Agent, intent: &DelegationIntent) -> bool {
@@ -424,8 +460,11 @@ pub(super) fn list_movements(app: &AppHandle, binding: &Binding) -> ToolText {
     to_json(&movements)
 }
 
-pub(super) fn app_commands_list(args: CommandsListArgs) -> ToolText {
-    to_json(&list_commands_filtered(args.domain.as_deref()))
+pub(super) fn app_commands_list(app: &AppHandle, args: CommandsListArgs) -> ToolText {
+    to_json(&list_commands_for_locale(
+        args.domain.as_deref(),
+        crate::i18n::locale_from_app(app),
+    ))
 }
 
 pub(super) fn post_channel_message(app: &AppHandle, binding: &Binding, args: PostChannelArgs) -> ToolText {
