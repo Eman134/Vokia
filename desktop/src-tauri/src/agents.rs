@@ -160,6 +160,10 @@ pub struct AgentProfile {
     pub backup_mode: Option<String>,
 }
 
+fn default_follow_default_llm() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentDraft {
@@ -172,7 +176,7 @@ pub struct AgentDraft {
     pub model_tier: Option<ModelTier>,
     #[serde(default)]
     pub reasoning_effort: Option<String>,
-    #[serde(default)]
+    #[serde(default = "default_follow_default_llm")]
     pub follow_default_llm: bool,
     #[serde(default)]
     pub fallback: Vec<LlmTarget>,
