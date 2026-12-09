@@ -11,12 +11,16 @@ import { usePtyTerminals } from './usePtyTerminals'
 
 const ZOOM_ICON = 'M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9'
 const CLOSE_ICON = 'M4 4l8 8M12 4l-8 8'
+const EXTERNAL_ICON = 'M9 2.5h4.5V7M13.5 2.5L7.5 8.5M12 9.5v4H2.5V4h4'
+const HEADER_BUTTON_CLASSES =
+  'grid size-5.5 cursor-pointer place-items-center rounded-sm text-term-muted transition-colors hover:bg-white/10'
 const RESIZE_DEBOUNCE_MS = 45
 
 const props = defineProps<{
   session: PtySessionInfo
   focused: boolean
   zoomed: boolean
+  external?: boolean
 }>()
 
 const { t } = useI18n()
@@ -166,18 +170,29 @@ onUnmounted(() => {
       </div>
 
       <div class="flex shrink-0 items-center gap-0.5">
+        <template v-if="!external">
+          <button
+            type="button"
+            :class="`${HEADER_BUTTON_CLASSES} hover:text-term-ink`"
+            :aria-label="t('terminal.pane.openExternal')"
+            :title="t('terminal.pane.openExternal')"
+            @click.stop="pty.detach(session)"
+          >
+            <UiIcon :path="EXTERNAL_ICON" :size="13" />
+          </button>
+          <button
+            type="button"
+            :class="`${HEADER_BUTTON_CLASSES} hover:text-term-ink`"
+            :aria-label="zoomed ? t('terminal.pane.restore') : t('terminal.pane.maximize')"
+            :title="zoomed ? t('terminal.pane.restore') : t('terminal.pane.maximize')"
+            @click.stop="pty.toggleZoom(session.id)"
+          >
+            <UiIcon :path="ZOOM_ICON" :size="13" />
+          </button>
+        </template>
         <button
           type="button"
-          class="grid size-5.5 cursor-pointer place-items-center rounded-sm text-term-muted transition-colors hover:bg-white/10 hover:text-term-ink"
-          :aria-label="zoomed ? t('terminal.pane.restore') : t('terminal.pane.maximize')"
-          :title="zoomed ? t('terminal.pane.restore') : t('terminal.pane.maximize')"
-          @click.stop="pty.toggleZoom(session.id)"
-        >
-          <UiIcon :path="ZOOM_ICON" :size="13" />
-        </button>
-        <button
-          type="button"
-          class="grid size-5.5 cursor-pointer place-items-center rounded-sm text-term-muted transition-colors hover:bg-white/10 hover:text-term-danger"
+          :class="`${HEADER_BUTTON_CLASSES} hover:text-term-danger`"
           :aria-label="t('terminal.pane.close')"
           :title="t('terminal.pane.close')"
           @click.stop="pty.kill(session.id)"

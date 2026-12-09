@@ -42,7 +42,7 @@ const gridClasses = computed(() => {
   if (pty.zoomedId !== null) {
     return 'grid-cols-1 grid-rows-1'
   }
-  const n = pty.sessions.length
+  const n = pty.attachedSessions.length
   if (pty.layoutMode === 'columns') {
     if (n <= 1) return 'grid-cols-1 grid-rows-1'
     if (n === 2) return 'grid-cols-2 grid-rows-1'
@@ -55,9 +55,10 @@ const gridClasses = computed(() => {
   return 'grid-cols-3 grid-rows-2'
 })
 
-function paneSpanClass(index: number): string | undefined {
+function paneSpanClass(sessionId: string): string | undefined {
   if (pty.zoomedId !== null) return undefined
-  if (pty.layoutMode === 'auto' && pty.sessions.length === 3 && index === 2) {
+  const index = pty.attachedSessions.findIndex((session) => session.id === sessionId)
+  if (pty.layoutMode === 'auto' && pty.attachedSessions.length === 3 && index === 2) {
     return 'col-span-2'
   }
   return undefined
@@ -151,13 +152,13 @@ function paneSpanClass(index: number): string | undefined {
 
     <div class="grid min-h-0 flex-1 gap-px bg-term-line" :class="gridClasses">
       <PtyTerminalPane
-        v-for="(session, index) in pty.sessions"
-        v-show="pty.zoomedId === null || pty.zoomedId === session.id"
+        v-for="session in pty.sessions"
+        v-show="!pty.isDetached(session.id) && (pty.zoomedId === null || pty.zoomedId === session.id)"
         :key="session.id"
         :session="session"
         :focused="pty.focusedId === session.id"
         :zoomed="pty.zoomedId === session.id"
-        :class="paneSpanClass(index)"
+        :class="paneSpanClass(session.id)"
       />
     </div>
   </section>

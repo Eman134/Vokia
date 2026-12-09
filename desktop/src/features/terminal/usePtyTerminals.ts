@@ -13,6 +13,7 @@ import {
   type PtySessionInfo,
   type PtySpawnRequest,
 } from './ptyApi'
+import { openTerminalWindow } from './terminalWindow'
 
 export type TerminalSplitMode = 'auto' | 'columns'
 
@@ -29,6 +30,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   const dockFraction = ref(DOCK_DEFAULT_FRACTION)
   const layoutMode = ref<TerminalSplitMode>('auto')
   const zoomedId = ref<string | null>(null)
+  const detachedIds = ref<string[]>([])
   const focusedId = ref<string | null>(null)
   const paletteOpen = ref(false)
   const spawning = ref(false)
@@ -42,6 +44,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
 
   const activeCount = computed(() => sessions.value.filter((s) => s.alive).length)
   const totalCount = computed(() => sessions.value.length)
+  const attachedSessions = computed(() => sessions.value.filter((s) => !detachedIds.value.includes(s.id)))
   const docked = computed(() => workspaceOpen.value && dockMode.value)
   const dockHeight = computed(() => `${(dockFraction.value * 100).toFixed(2)}vh`)
 
@@ -183,6 +186,36 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     paletteOpen.value = false
   }
 
+  function isDetached(id: string): boolean {
+    return detachedIds.value.includes(id)
+  }
+
+  function forgetDetached(id: string): void {
+    detachedIds.value = detachedIds.value.filter((detached) => detached !== id)
+  }
+
+  async function reattach(id: string): Promise<void> {
+    forgetDetached(id)
+    await syncFromBackend()
+    if (sessions.value.length === 0) workspaceOpen.value = false
+  }
+
+  function detach(session: PtySessionInfo): void {
+    if (isDetached(session.id)) return
+    detachedIds.value = [...detachedIds.value, session.id]
+    if (zoomedId.value === session.id) zoomedId.value = null
+    if (focusedId.value === session.id) {
+      focusedId.value = attachedSessions.value[attachedSessions.value.length - 1]?.id ?? null
+    }
+    openTerminalWindow(session.id, session.command, {
+      onClosed: () => void reattach(session.id),
+      onError: (message) => {
+        forgetDetached(session.id)
+        error.value = message
+      },
+    })
+  }
+
   function toggleZoom(id: string): void {
     zoomedId.value = zoomedId.value === id ? null : id
   }
@@ -217,6 +250,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     layoutMode,
     zoomedId,
     focusedId,
+    attachedSessions,
     paletteOpen,
     spawning,
     error,
@@ -234,6 +268,8 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     openPalette,
     closePalette,
     toggleZoom,
+    isDetached,
+    detach,
     toggleDock,
     setDockFraction,
     setLayoutMode,

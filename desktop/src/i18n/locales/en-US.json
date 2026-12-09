@@ -4095,6 +4095,10 @@
     }
   },
   "terminal": {
+    "external": {
+      "notFoundTitle": "Terminal not found",
+      "notFoundText": "This terminal was closed or no longer exists."
+    },
     "palette": {
       "aria": "Launch real terminal",
       "searchPlaceholder": "Choose a model or shell…",
@@ -4118,6 +4122,7 @@
       "resizeDock": "Resize terminal dock"
     },
     "pane": {
+      "openExternal": "Open in external window",
       "running": "Running",
       "exited": "Exited",
       "exitCode": "exited ({code})",

@@ -1,6 +1,8 @@
-import { createApp } from 'vue'
+import { createApp, h } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
+import ExternalTerminalApp from './features/terminal/ExternalTerminalApp.vue'
+import { externalTerminalId } from './features/terminal/terminalWindow'
 import { i18n, loadAppLanguage } from './i18n'
 import { useTheme } from './features/theme/useTheme'
 import { useAvatarProfiles } from './features/identities/useAvatarProfiles'
@@ -13,7 +15,9 @@ async function bootstrap(): Promise<void> {
   await useTheme(pinia).load()
   await useAvatarProfiles(pinia).load()
   await useUserProfile(pinia).load()
-  createApp(App).use(pinia).use(i18n).mount('#app')
+  const terminalId = externalTerminalId()
+  const root = terminalId ? { render: () => h(ExternalTerminalApp, { sessionId: terminalId }) } : App
+  createApp(root).use(pinia).use(i18n).mount('#app')
 }
 
 void bootstrap()
