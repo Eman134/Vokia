@@ -8,6 +8,7 @@ export interface AgentSectionsState {
   sections: AgentSection[]
   assignments: Record<string, string>
   uncategorizedCollapsed?: boolean
+  defaultSeeded?: boolean
 }
 
 export interface GroupedAgentSection<T> {
@@ -19,12 +20,14 @@ export interface GroupedAgentSection<T> {
 
 export const AGENT_SECTIONS_STORAGE_KEY = 'vokia.agents.sections.v1'
 export const SECTION_NAME_MAX_CHARS = 40
+export const DEFAULT_SECTION_ID = 'time-padrao'
 
 export function emptySectionsState(): AgentSectionsState {
   return {
     sections: [],
     assignments: {},
     uncategorizedCollapsed: false,
+    defaultSeeded: false,
   }
 }
 
@@ -80,6 +83,7 @@ export function sanitizeSectionsState(raw: unknown): AgentSectionsState {
     sections,
     assignments,
     uncategorizedCollapsed: Boolean(record.uncategorizedCollapsed),
+    defaultSeeded: Boolean(record.defaultSeeded),
   }
 }
 
@@ -113,7 +117,7 @@ function defaultStorage(): Storage | null {
 export function groupAgentsBySection<T extends { id: string }>(
   agents: readonly T[],
   state: AgentSectionsState,
-  options: { searching?: boolean } = {},
+  options: { searching?: boolean; keepEmptyUncategorized?: boolean } = {},
 ): GroupedAgentSection<T>[] {
   if (state.sections.length === 0) return []
 
@@ -146,7 +150,7 @@ export function groupAgentsBySection<T extends { id: string }>(
     })
   }
 
-  if (uncategorized.length > 0) {
+  if (uncategorized.length > 0 || (options.keepEmptyUncategorized && !searching)) {
     groups.push({
       id: null,
       name: null,

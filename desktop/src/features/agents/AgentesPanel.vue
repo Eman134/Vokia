@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import UiButton from '../../ui/UiButton.vue'
@@ -34,7 +34,7 @@ import NewAgentDialog from './NewAgentDialog.vue'
 import TemporaryOverrideBadge from './TemporaryOverrideBadge.vue'
 import { findChatColor } from './agentChatColors'
 import { resolveAgentLlm } from './agentPicker'
-import { groupAgentsBySection, SECTION_NAME_MAX_CHARS } from './agentSections'
+import { DEFAULT_SECTION_ID, groupAgentsBySection, SECTION_NAME_MAX_CHARS } from './agentSections'
 import { useAgentSections } from './useAgentSections'
 import {
   BUILTIN_TEXT,
@@ -69,7 +69,12 @@ const FRAME_CLASSES = 'shrink-0 p-0.5'
 const SECTION_HEADER_BUTTON_CLASSES = `inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-1 py-0.5 text-small font-semibold uppercase tracking-wider text-muted transition-colors hover:text-ink ${INK_FOCUS_CLASSES}`
 const SECTION_ACTION_BUTTON_CLASSES = `grid size-6 cursor-pointer place-items-center rounded-sm text-tiny text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 ${INK_FOCUS_CLASSES}`
 const SECTION_DROP_ACTIVE_CLASSES = 'rounded-md bg-accent-soft/20 ring-1 ring-accent'
-const AGENT_DRAG_MIME = 'application/x-vokia-agent-id'
+const UNCATEGORIZED_DROP_KEY = '__uncategorized__'
+const SECTION_DROP_SELECTOR = '[data-section-key]'
+const DRAG_START_DISTANCE_PX = 6
+const DRAG_GHOST_CLASSES = 'pointer-events-none fixed z-50 rotate-1 bg-surface opacity-90 shadow-lg'
+const DROP_PREVIEW_CLASSES = 'pointer-events-none flex min-w-0 items-center gap-2.5 rounded-md border-[1.5px] border-dashed border-accent bg-accent-soft/20 px-2.5 py-2 opacity-70'
+const DRAGGED_ORIGIN_CLASSES = 'opacity-40'
 const UNASSIGNED_SECTION_VALUE = ''
 const PORTRAIT_SIZE = 28
 const FICHA_PORTRAIT_SIZE = 44
@@ -104,6 +109,9 @@ const newSectionButtonWrap = ref<HTMLElement | null>(null)
 const editingSectionId = ref<string | null>(null)
 const editingSectionName = ref('')
 const draggingAgentId = ref<string | null>(null)
+const dragGhost = ref<{ x: number; y: number; width: number; height: number }>({ x: 0, y: 0, width: 0, height: 0 })
+let pendingDrag: { agentId: string; x: number; y: number; offsetX: number; offsetY: number; width: number; height: number } | null = null
+let suppressNextClick = false
 const dragOverSectionKey = ref<string | null>(null)
 const dialog = ref<{ agent?: AgentProfile } | null>(null)
 const modelPickerOpen = ref(false)
@@ -131,9 +139,18 @@ const visible = computed(() => {
   )
 })
 
+const draggingAgent = computed(() => roster.agents.find((agent) => agent.id === draggingAgentId.value) ?? null)
+
+function showDropPreview(group: { id: string | null; agents: readonly { id: string }[] }): boolean {
+  const dragged = draggingAgent.value
+  if (!dragged || dragOverSectionKey.value !== sectionDropKey(group.id)) return false
+  return !group.agents.some((agent) => agent.id === dragged.id)
+}
+
 const groupedSections = computed(() =>
   groupAgentsBySection(visible.value, agentSections.state, {
     searching: query.value.trim() !== '',
+    keepEmptyUncategorized: draggingAgentId.value !== null,
   }),
 )
 
@@ -194,51 +211,91 @@ function cancelRenameSection(): void {
 }
 
 function sectionDropKey(id: string | null): string {
-  return id ?? '__uncategorized__'
+  return id ?? UNCATEGORIZED_DROP_KEY
 }
 
-function onAgentDragStart(agentId: string, event: DragEvent): void {
-  draggingAgentId.value = agentId
-  event.dataTransfer?.setData(AGENT_DRAG_MIME, agentId)
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move'
-  }
+// Não usa DnD HTML5: com dragDropEnabled ativo no Tauri/Windows o webview o intercepta (necessário para soltar arquivos no composer).
+function sectionKeyAt(x: number, y: number): string | null {
+  const target = document.elementFromPoint(x, y)
+  return target?.closest<HTMLElement>(SECTION_DROP_SELECTOR)?.dataset.sectionKey ?? null
 }
 
-function onAgentDragEnd(): void {
+function stopTrackingDrag(): void {
+  window.removeEventListener('pointermove', onDragPointerMove)
+  window.removeEventListener('pointerup', onDragPointerUp)
+  window.removeEventListener('pointercancel', onDragPointerCancel)
+  pendingDrag = null
   draggingAgentId.value = null
   dragOverSectionKey.value = null
 }
 
-function onSectionDragOver(sectionId: string | null, event: DragEvent): void {
-  if (!draggingAgentId.value && !event.dataTransfer?.types.includes(AGENT_DRAG_MIME)) return
-  event.preventDefault()
-  if (event.dataTransfer) {
-    event.dataTransfer.dropEffect = 'move'
+function onAgentPointerDown(agentId: string, event: PointerEvent): void {
+  if (event.button !== 0) return
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  pendingDrag = {
+    agentId,
+    x: event.clientX,
+    y: event.clientY,
+    offsetX: event.clientX - rect.left,
+    offsetY: event.clientY - rect.top,
+    width: rect.width,
+    height: rect.height,
   }
-  dragOverSectionKey.value = sectionDropKey(sectionId)
+  window.addEventListener('pointermove', onDragPointerMove)
+  window.addEventListener('pointerup', onDragPointerUp)
+  window.addEventListener('pointercancel', onDragPointerCancel)
 }
 
-function onSectionDragLeave(sectionId: string | null, event: DragEvent): void {
-  const currentTarget = event.currentTarget as HTMLElement | null
-  const related = event.relatedTarget as Node | null
-  if (currentTarget && related && currentTarget.contains(related)) return
-  if (dragOverSectionKey.value === sectionDropKey(sectionId)) {
-    dragOverSectionKey.value = null
+function onDragPointerMove(event: PointerEvent): void {
+  if (!pendingDrag) return
+  if (draggingAgentId.value === null) {
+    const distance = Math.hypot(event.clientX - pendingDrag.x, event.clientY - pendingDrag.y)
+    if (distance < DRAG_START_DISTANCE_PX) return
+    draggingAgentId.value = pendingDrag.agentId
   }
+  dragGhost.value = {
+    x: event.clientX - pendingDrag.offsetX,
+    y: event.clientY - pendingDrag.offsetY,
+    width: pendingDrag.width,
+    height: pendingDrag.height,
+  }
+  dragOverSectionKey.value = sectionKeyAt(event.clientX, event.clientY)
 }
 
-function onSectionDrop(sectionId: string | null, event: DragEvent): void {
-  event.preventDefault()
-  const agentId = draggingAgentId.value ?? event.dataTransfer?.getData(AGENT_DRAG_MIME) ?? ''
-  dragOverSectionKey.value = null
-  draggingAgentId.value = null
-  if (!agentId) return
-  agentSections.assignAgent(agentId, sectionId)
+function onDragPointerUp(event: PointerEvent): void {
+  const agentId = draggingAgentId.value
+  if (agentId !== null) {
+    suppressNextClick = true
+    setTimeout(() => { suppressNextClick = false }, 0)
+    const key = sectionKeyAt(event.clientX, event.clientY)
+    if (key !== null) agentSections.assignAgent(agentId, key === UNCATEGORIZED_DROP_KEY ? null : key)
+  }
+  stopTrackingDrag()
 }
+
+function onDragPointerCancel(): void {
+  stopTrackingDrag()
+}
+
+function onAgentClick(agentId: string): void {
+  if (suppressNextClick) return
+  selectedId.value = agentId
+}
+
+onBeforeUnmount(stopTrackingDrag)
 
 const selected = computed(
   () => roster.agents.find((agent) => agent.id === selectedId.value) ?? roster.agents[0] ?? null,
+)
+
+watch(
+  () => roster.agents,
+  (agents) => {
+    if (agents.length === 0) return
+    const builtinIds = agents.filter((agent) => agent.builtin).map((agent) => agent.id)
+    agentSections.seedDefaultSection(t('agents.sections.defaultName'), builtinIds)
+  },
+  { immediate: true },
 )
 
 watch(
@@ -511,6 +568,7 @@ function openAgentMemories(): void {
 }
 
 function onSaved(profile: AgentProfile): void {
+  if (!dialog.value?.agent) agentSections.assignAgent(profile.id, DEFAULT_SECTION_ID)
   selectedId.value = profile.id
 }
 
@@ -592,9 +650,7 @@ async function removeSelected(): Promise<void> {
           class="flex flex-col gap-2 p-1 transition-colors"
           :class="dragOverSectionKey === sectionDropKey(group.id) ? SECTION_DROP_ACTIVE_CLASSES : undefined"
           :data-testid="group.id ? `agent-section-${group.id}` : 'agent-section-uncategorized'"
-          @dragover="onSectionDragOver(group.id, $event)"
-          @dragleave="onSectionDragLeave(group.id, $event)"
-          @drop="onSectionDrop(group.id, $event)"
+          :data-section-key="sectionDropKey(group.id)"
         >
           <header class="group/sec flex items-center gap-2">
             <template v-if="group.id !== null && editingSectionId === group.id">
@@ -672,7 +728,7 @@ async function removeSelected(): Promise<void> {
           </header>
           <template v-if="!group.collapsed">
             <div
-              v-if="group.agents.length > 0"
+              v-if="group.agents.length > 0 || showDropPreview(group)"
               class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3"
               data-testid="agents-mini-cards"
             >
@@ -680,12 +736,10 @@ async function removeSelected(): Promise<void> {
                 v-for="agent in group.agents"
                 :key="agent.id"
                 type="button"
-                draggable="true"
-                :class="[ROW_BASE_CLASSES, selected?.id === agent.id ? ROW_ACTIVE_CLASSES : ROW_INACTIVE_CLASSES]"
+                :class="[ROW_BASE_CLASSES, draggingAgentId !== null ? 'select-none' : undefined, draggingAgentId === agent.id ? DRAGGED_ORIGIN_CLASSES : undefined, selected?.id === agent.id ? ROW_ACTIVE_CLASSES : ROW_INACTIVE_CLASSES]"
                 :aria-pressed="selected?.id === agent.id"
-                @click="selectedId = agent.id"
-                @dragstart="onAgentDragStart(agent.id, $event)"
-                @dragend="onAgentDragEnd"
+                @click="onAgentClick(agent.id)"
+                @pointerdown="onAgentPointerDown(agent.id, $event)"
               >
                 <UiSketchBox :class="FRAME_CLASSES" :seed="hashSeed(agent.id)">
                   <AgentPortrait :who="agent.id" :size="PORTRAIT_SIZE" />
@@ -709,6 +763,15 @@ async function removeSelected(): Promise<void> {
                   <span class="truncate text-small text-muted">{{ agent.title || agent.role }}</span>
                 </span>
               </button>
+              <div v-if="showDropPreview(group) && draggingAgent" :class="DROP_PREVIEW_CLASSES" data-testid="agent-drop-preview">
+                <UiSketchBox :class="FRAME_CLASSES" :seed="hashSeed(draggingAgent.id)">
+                  <AgentPortrait :who="draggingAgent.id" :size="PORTRAIT_SIZE" />
+                </UiSketchBox>
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <b :class="NAME_CLASSES">{{ draggingAgent.name }}</b>
+                  <span class="truncate text-small text-muted">{{ draggingAgent.title || draggingAgent.role }}</span>
+                </span>
+              </div>
             </div>
             <p
               v-else
@@ -917,7 +980,6 @@ async function removeSelected(): Promise<void> {
           <span>{{ t('agents.panel.advancedLabel') }}</span>
           <span aria-hidden="true">›</span>
         </button>
-
         <Teleport to="body">
           <div
             v-if="showAdvanced"
@@ -1061,5 +1123,21 @@ async function removeSelected(): Promise<void> {
       @saved="onSaved"
       @close="dialog = null"
     />
+  <Teleport to="body">
+    <div
+      v-if="draggingAgent"
+      :class="[ROW_BASE_CLASSES, DRAG_GHOST_CLASSES]"
+      :style="{ left: `${dragGhost.x}px`, top: `${dragGhost.y}px`, width: `${dragGhost.width}px`, height: `${dragGhost.height}px` }"
+      aria-hidden="true"
+    >
+      <UiSketchBox :class="FRAME_CLASSES" :seed="hashSeed(draggingAgent.id)">
+        <AgentPortrait :who="draggingAgent.id" :size="PORTRAIT_SIZE" />
+      </UiSketchBox>
+      <span class="flex min-w-0 flex-1 flex-col">
+        <b :class="NAME_CLASSES">{{ draggingAgent.name }}</b>
+        <span class="truncate text-small text-muted">{{ draggingAgent.title || draggingAgent.role }}</span>
+      </span>
+    </div>
+  </Teleport>
   </div>
 </template>

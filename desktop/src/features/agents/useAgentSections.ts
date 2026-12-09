@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import {
+  DEFAULT_SECTION_ID,
   makeSectionId,
   normalizeSectionName,
   readStoredSections,
@@ -102,6 +103,22 @@ export const useAgentSections = defineStore('agentSections', () => {
     commit({ ...state.value, assignments: nextAssignments })
   }
 
+  function seedDefaultSection(name: string, agentIds: readonly string[]): void {
+    if (state.value.defaultSeeded) return
+    const fresh = state.value.sections.length === 0 && Object.keys(state.value.assignments).length === 0
+    if (fresh && agentIds.length === 0) return
+    if (!fresh) {
+      commit({ ...state.value, defaultSeeded: true })
+      return
+    }
+    commit({
+      ...state.value,
+      sections: [{ id: DEFAULT_SECTION_ID, name: normalizeSectionName(name), collapsed: false }],
+      assignments: Object.fromEntries(agentIds.map((id) => [id, DEFAULT_SECTION_ID])),
+      defaultSeeded: true,
+    })
+  }
+
   function sectionOf(agentId: string): string | null {
     return state.value.assignments[agentId] ?? null
   }
@@ -117,6 +134,7 @@ export const useAgentSections = defineStore('agentSections', () => {
     moveSection,
     toggleCollapsed,
     assignAgent,
+    seedDefaultSection,
     sectionOf,
   }
 })
