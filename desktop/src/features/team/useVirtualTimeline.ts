@@ -38,6 +38,9 @@ export function useVirtualTimeline<T extends { key: string }>(
   const listOffsetTop = ref(0)
 
   let pendingMeasureBump = false
+  let pendingCompensationDelta = 0
+  let pendingCompensationFlush = false
+  let unmounted = false
   let rafId: number | null = null
   let itemObserver: ResizeObserver | null = null
   let scrollerObserver: ResizeObserver | null = null
@@ -64,16 +67,17 @@ export function useVirtualTimeline<T extends { key: string }>(
   })
 
   function scheduleMeasureBump(): void {
-    if (pendingMeasureBump) return
+    if (pendingMeasureBump || unmounted) return
     pendingMeasureBump = true
     const flush = () => {
       pendingMeasureBump = false
       rafId = null
+      if (unmounted) return
       measureVersion.value += 1
       if (followingEnd.value && scroller.value) {
         void nextTick(() => {
           const el = scroller.value
-          if (followingEnd.value && el) {
+          if (!unmounted && followingEnd.value && el) {
             el.scrollTop = el.scrollHeight
             scrollTop.value = el.scrollTop
           }
@@ -85,6 +89,33 @@ export function useVirtualTimeline<T extends { key: string }>(
     } else {
       flush()
     }
+  }
+
+  function applyScrollCompensation(delta: number): void {
+    const el = scroller.value
+    if (delta === 0 || !el || followingEnd.value) return
+    el.scrollTop += delta
+    scrollTop.value = el.scrollTop
+  }
+
+  // Agrupa a compensação de vários itens montados no mesmo patch para não invalidar virtualWindow no meio do render.
+  function scheduleScrollCompensation(delta: number): void {
+    if (delta === 0 || unmounted) return
+    pendingCompensationDelta += delta
+    if (pendingCompensationFlush) return
+    pendingCompensationFlush = true
+    queueMicrotask(() => {
+      pendingCompensationFlush = false
+      const total = pendingCompensationDelta
+      pendingCompensationDelta = 0
+      if (!unmounted) {
+        applyScrollCompensation(total)
+      }
+    })
+  }
+
+  function measureElementHeight(element: Element): number {
+    return element.getBoundingClientRect().height
   }
 
   function updateMetrics(): void {
@@ -142,14 +173,11 @@ export function useVirtualTimeline<T extends { key: string }>(
       keyToElement.set(key, element)
       elementToKey.set(element, key)
       itemObserver?.observe(element)
-      const measured = element.getBoundingClientRect().height
+      const measured = measureElementHeight(element)
       if (measured > 0 && Math.abs((heights.get(key) ?? -1) - measured) > HEIGHT_CHANGE_EPSILON_PX) {
         const el = scroller.value
         const delta = recordHeight(key, measured, el?.scrollTop ?? scrollTop.value)
-        if (delta !== 0 && el) {
-          el.scrollTop += delta
-          scrollTop.value = el.scrollTop
-        }
+        scheduleScrollCompensation(delta)
         trimCacheIfNeeded()
         scheduleMeasureBump()
       }
@@ -189,7 +217,8 @@ export function useVirtualTimeline<T extends { key: string }>(
         for (const entry of entries) {
           const key = elementToKey.get(entry.target)
           if (!key) continue
-          const boxHeight = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height
+          const measured = measureElementHeight(entry.target)
+          const boxHeight = measured > 0 ? measured : (entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height)
           if (boxHeight <= 0) continue
           const prevHeight = heights.get(key)
           if (prevHeight !== undefined && Math.abs(prevHeight - boxHeight) <= HEIGHT_CHANGE_EPSILON_PX) {
@@ -198,10 +227,7 @@ export function useVirtualTimeline<T extends { key: string }>(
           changed = true
           aboveViewportDelta += recordHeight(key, boxHeight, currentScrollTop)
         }
-        if (aboveViewportDelta !== 0 && scroller.value) {
-          scroller.value.scrollTop += aboveViewportDelta
-          scrollTop.value = scroller.value.scrollTop
-        }
+        applyScrollCompensation(aboveViewportDelta)
         if (changed) {
           trimCacheIfNeeded()
           scheduleMeasureBump()
@@ -229,6 +255,8 @@ export function useVirtualTimeline<T extends { key: string }>(
   })
 
   onUnmounted(() => {
+    unmounted = true
+    pendingCompensationDelta = 0
     if (rafId !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(rafId)
       rafId = null

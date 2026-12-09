@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { computed, effectScope, ref } from 'vue'
 import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
 const { computeVirtualWindow } = jiti('../src/features/team/virtualTimeline.ts')
+const { useVirtualTimeline } = jiti('../src/features/team/useVirtualTimeline.ts')
 const { buildTimeline } = jiti('../src/features/team/timeline.ts')
 
 test('computeVirtualWindow retorna janela vazia quando não há itens', () => {
@@ -76,4 +78,51 @@ test('buildTimeline desambigua chaves de mensagens sem id com mesmo timestamp e 
   ]
   const keys = buildTimeline(entries).map((item) => item.key)
   assert.equal(new Set(keys).size, 2)
+})
+
+test('useVirtualTimeline agrupa compensação de scroll dos itens montados no mesmo patch', async () => {
+  class FakeElement {
+    constructor(height) {
+      this._height = height
+    }
+    getBoundingClientRect() {
+      return { height: this._height }
+    }
+  }
+  const prevHtmlElement = globalThis.HTMLElement
+  globalThis.HTMLElement = FakeElement
+  try {
+    const items = computed(() => Array.from({ length: 40 }, (_, i) => ({ key: `msg-${i}` })))
+    const scroller = ref({ scrollTop: 1500, clientHeight: 600, scrollHeight: 4000 })
+    const listEl = ref({ offsetTop: 0 })
+    const followingEnd = ref(false)
+
+    const scope = effectScope()
+    let api
+    scope.run(() => {
+      api = useVirtualTimeline(items, scroller, listEl, followingEnd, {
+        estimatedHeight: 88,
+        gap: 8,
+        overscanPx: 600,
+      })
+    })
+    api.syncScrollPosition()
+    const winBefore = api.virtualWindow.value
+    const idxA = winBefore.startIndex
+    const idxB = winBefore.startIndex + 1
+
+    // Dois itens acima do viewport medem 188px (delta +100px cada) no mesmo patch.
+    api.observeItem(`msg-${idxA}`, new FakeElement(188))
+    api.observeItem(`msg-${idxB}`, new FakeElement(188))
+
+    // Durante o patch, scrollTop ainda não oscilou nem mudou no meio da iteração.
+    assert.equal(scroller.value.scrollTop, 1500)
+
+    // Após o microtask pós-patch, a compensação total (+200px) é aplicada de uma vez.
+    await new Promise((resolve) => queueMicrotask(resolve))
+    assert.equal(scroller.value.scrollTop, 1700)
+    scope.stop()
+  } finally {
+    globalThis.HTMLElement = prevHtmlElement
+  }
 })
