@@ -1,35 +1,35 @@
 use crate::agents::{join_items, Agent, AgentProfile, Team};
 use crate::db::OrchestrationSnapshot;
+use crate::i18n::{format, Locale, TextKey};
 use crate::task::{
     Cache, Rule, Scope, TaskDefinition, Variable, CONVERSATION_ITEMS, CONVERSATION_VAR,
     RECOVERY_CONVERSATION_ITEMS,
 };
 
+use super::project_context::{project_rule, ProjectChoices};
+use super::turns::NO_CONVERSATION;
+use crate::mcp::{ToolScope, MAX_DELEGATIONS_PER_REPLY};
 use crate::orchestration::snapshot::{leader_of, team_outlines, LayerContext, TeamOutline};
-use crate::mcp::ToolScope;
-use crate::plan_proposal::PLAN_PROTOCOL_HINT;
+use crate::plan_proposal::plan_protocol_hint;
 use crate::roles::Role;
 use serde_json::Value;
 
-const MAESTRO_INSTRUCTIONS_AUTO_TRIAGE: &str = "<role>Vokia Orchestrator. Route every request to the right team leader or agent; NEVER do technical work yourself.</role>\n<workflow>New cards start in triagem. Delegate triage to the leader: get_orchestration (all agents, layers and flow edges), memory_graph_query, inspect the code, memory_graph_save, request_decision only for real ambiguity, then save_item_plan with stages for ALL configured agents before implementation. For independent fronts, create cards and delegate in parallel. Stop after delegating.</workflow>";
-const MAESTRO_INSTRUCTIONS_MANUAL_TRIAGE: &str = "<role>Vokia Orchestrator. Route every request to the right leader or agent; NEVER do technical work yourself.</role>\n<workflow>New cards start in triagem: create them with create_card without auto-delegating triage to the leader. Only when explicitly asked, delegate triage to the leader (get_orchestration, memory_graph_query, inspect, memory_graph_save, request_decision, save_item_plan with ALL configured agents). Delegate independent fronts in parallel. Stop after delegating.</workflow>";
-const MAESTRO_PROJECT_RULE: &str = "Use the conversation's project or the pinned one; if unsure, call request_decision (kind escolha, title in the user's language, options = exact project names below). Delegate anything for another task, agent or project.";
-const MAESTRO_PINNED_LABEL: &str = "Pinned project:";
-const MAESTRO_PROJECTS_LABEL: &str = "Available projects:";
-const MAESTRO_COMMANDS_LABEL: &str = "Available commands:";
-const MAESTRO_APP_COMMANDS_MCP: &str = " You administer Vokia: to manage roles, agents, orchestration, providers, channels, projects or settings, find commands with app_commands_list (optional domain; each includes when_to_use and its schema) and run them with app_command_call (name, arguments).";
-const MAESTRO_APP_COMMANDS_VOKIA_CLI: &str = " Administer Vokia with `vokia-cli` in the terminal: list commands with `vokia-cli commands [--domain <dom>]` (includes when_to_use) and run them with `vokia-cli cmd <command> --json <obj>`.";
-const NO_PROJECT_TEXT: &str = "none";
-const CRITERIA_LABEL: &str = "To complete your stage:";
-const MAESTRO_TEAMS_LABEL: &str = "Vokia teams:";
-const MAESTRO_TEAM_RULE_AUTO_TRIAGE: &str = "Pick a team, create the card (starts in triagem) and delegate to its available leader to run get_orchestration, check all agents and flow edges, call request_decision if needed, and save_item_plan before implementation. If unsure between teams, call request_decision (kind escolha, title in the user's language, options = team names).";
-const MAESTRO_TEAM_RULE_MANUAL_TRIAGE: &str = "Pick a team and create the card (starts in triagem) without auto-delegating triage, unless the user explicitly asks for triage (then delegate to the leader: get_orchestration, check all agents and flow edges, request_decision if needed, save_item_plan). If unsure between teams, call request_decision.";
-const NO_AVAILABLE_LEADER: &str = "no available leader";
-const NO_TEAM_MEMBERS: &str = "no agents assigned";
-const GROUNDING_RULE: &str = "<grounding>NEVER invent file paths, symbol names, IDs, or command/test output you did not observe. When blocked, don't guess: state the exact gap and stop. Reply in the user's language (or Vokia's configured language), in at most 3 sentences unless asked otherwise.</grounding>";
-
-use super::project_context::{ProjectChoices, PROJECT_RULE};
-use super::turns::NO_CONVERSATION;
+const MAESTRO_INSTRUCTIONS_AUTO_TRIAGE: TextKey = TextKey("prompts.maestroInstructionsAutoTriage");
+const MAESTRO_INSTRUCTIONS_MANUAL_TRIAGE: TextKey = TextKey("prompts.maestroInstructionsManualTriage");
+const MAESTRO_PROJECT_RULE: TextKey = TextKey("prompts.maestroProjectRule");
+const MAESTRO_PINNED_LABEL: TextKey = TextKey("prompts.maestroPinnedLabel");
+const MAESTRO_PROJECTS_LABEL: TextKey = TextKey("prompts.maestroProjectsLabel");
+const MAESTRO_COMMANDS_LABEL: TextKey = TextKey("prompts.maestroCommandsLabel");
+const MAESTRO_APP_COMMANDS_MCP: TextKey = TextKey("prompts.maestroAppCommandsMcp");
+const MAESTRO_APP_COMMANDS_VOKIA_CLI: TextKey = TextKey("prompts.maestroAppCommandsVokiaCli");
+const NO_PROJECT_TEXT: TextKey = TextKey("prompts.noProjectText");
+const CRITERIA_LABEL: TextKey = TextKey("prompts.criteriaLabel");
+const MAESTRO_TEAMS_LABEL: TextKey = TextKey("prompts.maestroTeamsLabel");
+const MAESTRO_TEAM_RULE_AUTO_TRIAGE: TextKey = TextKey("prompts.maestroTeamRuleAutoTriage");
+const MAESTRO_TEAM_RULE_MANUAL_TRIAGE: TextKey = TextKey("prompts.maestroTeamRuleManualTriage");
+const NO_AVAILABLE_LEADER: TextKey = TextKey("prompts.noAvailableLeader");
+const NO_TEAM_MEMBERS: TextKey = TextKey("prompts.noTeamMembers");
+const GROUNDING_RULE: TextKey = TextKey("prompts.groundingRule");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ToolPromptMode {
@@ -38,68 +38,104 @@ pub(super) enum ToolPromptMode {
     VokiaCli,
 }
 
-const PROMPT_RULES: &str = "Record progress with one line `$name = value` per changed variable, or `$name += item` for lists. Task variables are shared: every agent can read and change them. Run the instruction now, without introducing yourself or narrating the process.";
-const DELEGATION_RULE: &str = "Delegate only when the request needs something you can't do, when the user @mentions another agent, or when they explicitly ask to delegate to them (mentioning the name is not delegating). Then end your reply with exactly this line: @<Name>: <request>. Never delegate to confirm or repeat an answer you already gave, and never write an empty delegation such as \"@<Name>: no further request\". When the task is done, reply without that line.";
-const CARD_RULE: &str = "To record or move backlog work, write one line per operation: #card criar <title>|<description> or #card mover <id>|<column>. Columns are Backlog, In progress and In review; never use Ready or Done, since the user or the final validation closes the task. Move only your own cards or the current request's card. Don't duplicate an existing card or mix #card lines with #decisao. The app confirms each operation in the conversation.";
-const DECISION_RULE: &str = "When you need a user decision other than running a command (approve, choose between options, answer a question or review a batch), end your reply with exactly this line: #decisao <type>|<title>|<detail>|<option1>;<option2>. Type is aprovacao, escolha, pergunta, revisao or acao_manual (the user must act outside the app, e.g. log in or send a file); detail and options may be empty; write them in the user's language. Write nothing after that line. The app already asks about commands itself.";
-const PROMPT_RULES_TOOLS: &str = "Act directly without preambles; run independent tool calls in parallel. Track progress with set_variable (name, op, value; op append for lists; share false for a private draft) and read it with get_variables. Call delegate (agent, what, why, task, done, returns) to hand off.";
-const PROMPT_RULES_NO_VARS: &str = "Act directly without preambles; run independent tool calls in parallel. NEVER retry a tool call that failed for the same reason: report the blocker.";
-const PROMPT_RULES_NO_VARS_MCP: &str = "Act directly without preambles; run independent tool calls in parallel. Call delegate (agent, what, why, task, done, returns) only when another team agent is needed.";
-const PROMPT_RULES_NO_VARS_VOKIA_CLI: &str = "Act directly without preambles. To delegate to another team agent, run `vokia-cli delegate --agent <name> --what <what> --why <why> --task <task> --done <done when> --returns <returns>`.";
-const MAESTRO_VOKIA_CLI_COMMANDS: &str = "- list_backlog / read_card / create_card / move_card / update_card: read and manage backlog cards (to move to any column: `vokia-cli cmd move_backlog_item --json '{\"projectId\":<id>,\"id\":\"<card>\",\"column\":\"<Backlog|Ready|In progress|In review|Done>\"}'`)
-- save_item_plan / artifact_set_criterion: save the plan (short title, short public ID and LLM time estimate, e.g. '~15min') and check off a card's criteria
-- submit_for_review: send a finished, validated card to In review and open the final validation
-- delegate: delegate to a team leader (--agent --what --why --task --done --returns [--item-id])
-- request_decision / propose_request: ask the user for a short, direct decision or propose a card (never paste plans into request_decision)
-- memory_graph_query / memory_graph_save: read and save project patterns and useful Vokia commands in the graph to avoid repeated searches
-- get_orchestration / list_agents: read the team map and roster (run `vokia-cli tools` only for details you don't know)";
-const TOOLS_RULE: &str =
-    "Use Vokia tools to read and update the backlog, request user decisions and manage task variables; NEVER invent IDs or paste full plans into request_decision. By default, ANY generated file (PDF, MD, DOCX, CSV, HTML, image, video, audio, etc.) MUST be saved as a project artifact via `artifact` (`op: \"create\"`, `kind: \"arquivo\"`, `title`, `file_path`, or `kind: \"documento\"` for Markdown), unless the user specified a target folder. When finishing, ALWAYS include the clickable artifact link `[Title](artifact:<id>)` in the final message.";
-const ADMIN_TOOLS_RULE: &str = "Always prefer the direct MCP tool when one exists (e.g. list_backlog, read_card, create_card, update_card, move_card, delegate, artifact, save_item_plan, artifact_set_criterion, submit_for_review); use app_commands_list (optionally filtered by domain) and app_command_call only as a last resort for admin commands without a direct tool (roles, agents, orchestration, providers, channels or settings). Answer only the current request; don't repeat or re-summarize actions from earlier turns.";
-const DELEGATION_TOOL_RULE: &str = "<delegation>Call delegate (agent, what, why, task, done, returns; optional where, when, limits; unlimited parallel in the same turn — queued automatically; keep notify false by default so delegated agents return their results for consolidation, use notify true only for fire-and-forget notices) ONLY when lacking capability, @mentioned, or explicitly requested (mentioning the name is not delegating). When a request involves multiple independent agents, dispatch all delegate calls in parallel in the same turn. NEVER delegate to re-confirm an answer. NEVER paraphrase the user's request: the card already carries it literally. Describe the expected result, not code or line numbers. Use memory_graph_query before broad searches and memory_graph_save for durable facts (cite plans/artifacts by id, never copy them). Stop once done or delegated.</delegation>";
-const COORDINATION_RULE: &str = "<coordination>In triagem: follow the triage request (get_orchestration, Fibonacci effort via update_card, plan via save_item_plan); call request_decision only for real product/requirement ambiguity, never per batch/stage. When a stage finishes or reports a blocker (e.g., pending branch/worktree integration), ALWAYS read the plan/card and get_orchestration to check the next stage and who owns it (you or another agent) and delegate/act directly instead of asking the user. Mark completed stages with update_card to check nextStage before delegating or calling submit_for_review.</coordination>";
-const PROMPT_RULES_VOKIA_CLI: &str = "Act directly. Variables: `vokia-cli set-variable --name <n> --op <set|append> --value <v>` (`--int`, `--share`) and `get-variables`.";
-const TOOLS_RULE_VOKIA_CLI: &str = "Prefer dedicated `vokia-cli` subcommands (`list-backlog`, `read-card`, `create-card`, `update-card`, `move-card`, `delegate`, `artifact`, `save-item-plan`, `set-criterion`, `submit-for-review`, `memory-graph-query`, `memory-graph-save`); use `vokia-cli commands [--domain <dom>]` and `vokia-cli cmd <command> --json <obj>` only as a last resort for admin commands without a subcommand. Answer only the current request; don't repeat earlier turns. By default, ANY generated file (PDF, MD, DOCX, CSV, HTML, image, video, audio, etc.) MUST be saved as a project artifact via `vokia-cli cmd create_artifact --json '{\"projectId\":<id>,\"kind\":\"arquivo\",\"title\":\"...\",\"filePath\":\"...\"}'` (or `\"kind\":\"documento\"` for Markdown), unless the user specified a target folder. When finishing, ALWAYS include `[Title](artifact:<id>)` in the final message. NEVER invent IDs.";
-const DELEGATION_TOOL_RULE_VOKIA_CLI: &str = "<delegation>`vokia-cli delegate --agent <a> --what <what> --why <why> --task <task> --done <done when> --returns <returns>` (optional `--where`, `--when`, `--limits`, `--item-id <id>`; unlimited parallel calls in the same turn, queued automatically; keep return enabled by default so results come back for consolidation) ONLY when lacking capability, @mentioned, or explicitly requested (mentioning the name is not delegating). NEVER paraphrase the user's request: the card already carries it literally. Describe the expected result, not code or line numbers. Stop.</delegation>";
-const COORDINATION_RULE_VOKIA_CLI: &str = "<coordination>In triagem: follow the triage request (`get_orchestration`, Fibonacci effort via `update_card`, plan via `save_item_plan`); run `vokia-cli request-decision` only for real product/requirement ambiguity, never per batch/stage. When a stage finishes or reports a blocker (e.g., pending branch/worktree integration), ALWAYS read the plan/card and `get_orchestration` to check the next stage and who owns it and delegate/act directly instead of asking the user. Stage done: `update_card`; all done: `vokia-cli cmd submit_for_review --json '{\"itemId\":\"<id>\"}'`.</coordination>";
-const STAGE_REPORT_RULE: &str = "On stage completion, mark the criterion via artifact_set_criterion (artifact_id, criterion_id, done true) and update set_variable.";
-const STAGE_REPORT_RULE_VOKIA_CLI: &str = "On stage completion, run `vokia-cli set-criterion --artifact-id <id> --criterion-id <c> --done true` and `vokia-cli set-variable`.";
-const WEB_SEARCH_HINT_MCP: &str = " To search the web, call `web_search` (query).";
-const FIRECRAWL_HINT_VOKIA_CLI: &str = " To read a page as Markdown, run `vokia-cli cmd firecrawl --json '{\"tool\":\"firecrawl_scrape\",\"arguments\":{\"url\":\"...\"}}'`; for project PDF/Word/Excel/PowerPoint files, use firecrawl_parse with {\"filePath\":\"...\"}. Both run inside Vokia; firecrawl_search, map and crawl use the Firecrawl cloud and require user consent.";
-const WEB_SEARCH_HINT_VOKIA_CLI: &str = " To search the web, run `vokia-cli cmd web_search --json '{\"query\":\"...\"}'`.";
-const INSTRUCTION_FILES_RULE: &str = "The root CLAUDE.md/AGENTS.md in context already applies; don't reread it. When editing a subfolder, read its instruction files up to the root (closest wins). On conflict, reply BLOCKED.";
-pub(super) const REJECTION_PREFIX: &str = "Your previous reply was rejected: ";
-pub(super) const ALTERNATE_INSTRUCTION: &str = "Your turn. Update the variables toward the goal.";
-pub(super) const NO_NAMES: &str = "none";
-pub(super) const CHANNEL_NOTE_PREFIX: &str = "Message sent in channel #";
+const PROMPT_RULES: TextKey = TextKey("prompts.promptRules");
+const DELEGATION_RULE: TextKey = TextKey("prompts.delegationRule");
+const CARD_RULE: TextKey = TextKey("prompts.cardRule");
+const DECISION_RULE: TextKey = TextKey("prompts.decisionRule");
+const PROMPT_RULES_TOOLS: TextKey = TextKey("prompts.promptRulesTools");
+const PROMPT_RULES_NO_VARS: TextKey = TextKey("prompts.promptRulesNoVars");
+const PROMPT_RULES_NO_VARS_MCP: TextKey = TextKey("prompts.promptRulesNoVarsMcp");
+const PROMPT_RULES_NO_VARS_VOKIA_CLI: TextKey = TextKey("prompts.promptRulesNoVarsVokiaCli");
+const MAESTRO_VOKIA_CLI_COMMANDS: TextKey = TextKey("prompts.maestroVokiaCliCommands");
+const TOOLS_RULE: TextKey = TextKey("prompts.toolsRule");
+const ADMIN_TOOLS_RULE: TextKey = TextKey("prompts.adminToolsRule");
+const DELEGATION_TOOL_RULE: &str = "prompts.delegationToolRule";
+const COORDINATION_RULE: TextKey = TextKey("prompts.coordinationRule");
+const PROMPT_RULES_VOKIA_CLI: TextKey = TextKey("prompts.promptRulesVokiaCli");
+const TOOLS_RULE_VOKIA_CLI: TextKey = TextKey("prompts.toolsRuleVokiaCli");
+const DELEGATION_TOOL_RULE_VOKIA_CLI: &str = "prompts.delegationToolRuleVokiaCli";
+const COORDINATION_RULE_VOKIA_CLI: TextKey = TextKey("prompts.coordinationRuleVokiaCli");
+const STAGE_REPORT_RULE: TextKey = TextKey("prompts.stageReportRule");
+const STAGE_REPORT_RULE_VOKIA_CLI: TextKey = TextKey("prompts.stageReportRuleVokiaCli");
+const WEB_SEARCH_HINT_MCP: TextKey = TextKey("prompts.webSearchHintMcp");
+const FIRECRAWL_HINT_VOKIA_CLI: TextKey = TextKey("prompts.firecrawlHintVokiaCli");
+const SHELL_TOOL_HINT_MCP: TextKey = TextKey("prompts.shellToolHintMcp");
+const WEB_SEARCH_HINT_VOKIA_CLI: TextKey = TextKey("prompts.webSearchHintVokiaCli");
+const INSTRUCTION_FILES_RULE: TextKey = TextKey("prompts.instructionFilesRule");
+const REJECTION_PREFIX: TextKey = TextKey("prompts.rejectionPrefix");
+const REJECTION_ATTEMPTS_LEFT: &str = "prompts.rejectionAttemptsLeft";
+const GOAL_CONTINUATION: &str = "prompts.goalContinuation";
+const GOAL_NEXT_STEP: &str = "prompts.goalNextStep";
+const ALTERNATE_INSTRUCTION: TextKey = TextKey("prompts.alternateInstruction");
+const NO_NAMES: TextKey = TextKey("prompts.noNames");
+const CHANNEL_NOTE_PREFIX: TextKey = TextKey("prompts.channelNotePrefix");
 const NO_VARIABLES: &str = "- none";
-const GLOBAL_INSTRUCTIONS_LABEL: &str = "User global instructions";
-const ROLE_INSTRUCTIONS_LABEL: &str = "Role instructions";
-const ROLE_SOURCE_RULE: &str = "Follow only this prompt's instructions (don't look for roles in the repo or invent paths). If a rule is missing, say so and check role_list.";
-const LAYER_INSTRUCTIONS_LABEL: &str = "Layer instructions";
-const AGENT_INSTRUCTIONS_LABEL: &str = "Agent instructions";
-const EXTRA_INSTRUCTIONS_LABEL: &str = "Extra instructions";
-const INTERPRETER_INTRO: &str = "You extract a task definition; you don't converse. <leader> is Vokia's top orchestrator: requests reach them and they route each one to the right team. Reply with a JSON object only, no text outside it, with the fields: nova_tarefa (true if the request starts a different subject from the previous one, false if it continues it); objetivo (short sentence); participantes (only who must act: by default the leader, <leader>";
-const INTERPRETER_FIELDS: &str = r#", or the agent @mentioned or explicitly told to act (mentioning an agent's name doesn't make it a participant); include both only when the request tells both to act); alternar (true only if the request explicitly asks them to take turns, e.g. alternately or one at a time; otherwise false); variaveis (list of {"nome", "tipo": "numero" | "texto" | "lista", "valor", "regra": "livre" | "mais_um" | "so_leitura"}; use variables when the task has state to track, with or without turns; [] otherwise); parada ({"variavel", "alcanca": a numeric variable name, an integer, or "existe" to stop once the variable has content}, or null); criterio (short sentence on what the conversation shows once the goal is met; if the request says "done when…", use that condition); verificar (true only for a verifiable multi-step goal such as "do X until Y"; otherwise false). Write objetivo, criterio and variable names in the user's language."#;
-const EXAMPLES_LABEL: &str = "Examples:";
-const TEAMS_LABEL: &str = "Project teams:";
-const UNASSIGNED_LABEL: &str = "No team:";
-const ROSTER_LABEL: &str = "Roster:";
-const NO_LEADER: &str = "none";
-const NO_MEMBERS: &str = "none";
+const GLOBAL_INSTRUCTIONS_LABEL: TextKey = TextKey("prompts.globalInstructionsLabel");
+const ROLE_INSTRUCTIONS_LABEL: TextKey = TextKey("prompts.roleInstructionsLabel");
+const ROLE_SOURCE_RULE: TextKey = TextKey("prompts.roleSourceRule");
+const LAYER_INSTRUCTIONS_LABEL: TextKey = TextKey("prompts.layerInstructionsLabel");
+const AGENT_INSTRUCTIONS_LABEL: TextKey = TextKey("prompts.agentInstructionsLabel");
+const EXTRA_INSTRUCTIONS_LABEL: TextKey = TextKey("prompts.extraInstructionsLabel");
+const INTERPRETER_INTRO: TextKey = TextKey("prompts.interpreterIntro");
+const INTERPRETER_FIELDS: TextKey = TextKey("prompts.interpreterFields");
+const EXAMPLES_LABEL: TextKey = TextKey("prompts.examplesLabel");
+const TEAMS_LABEL: TextKey = TextKey("prompts.teamsLabel");
+const UNASSIGNED_LABEL: TextKey = TextKey("prompts.unassignedLabel");
+const ROSTER_LABEL: TextKey = TextKey("prompts.rosterLabel");
+const NO_LEADER: TextKey = TextKey("prompts.noLeader");
+const NO_MEMBERS: TextKey = TextKey("prompts.noMembers");
 const LEADER_TOKEN: &str = "<leader>";
 const OTHER_TOKEN: &str = "<other>";
-const EXAMPLE_ALTERNATE_COUNT: &str = r#""contem até 20 alternadamente" → {"nova_tarefa":true,"objetivo":"contar até 20 alternadamente","participantes":["<leader>","<other>"],"alternar":true,"variaveis":[{"nome":"contagem","tipo":"numero","valor":0,"regra":"mais_um"},{"nome":"limite","tipo":"numero","valor":20,"regra":"so_leitura"}],"parada":{"variavel":"contagem","alcanca":"limite"}}"#;
-const EXAMPLE_ALTERNATE_ANIMAL: &str = r#""fale um animal alternadamente, você e o <other>" → {"nova_tarefa":true,"objetivo":"alternar animais","participantes":["<other>","<leader>"],"alternar":true,"variaveis":[{"nome":"animais","tipo":"lista","valor":[],"regra":"livre"}],"parada":null}"#;
-const EXAMPLE_SINGLE: &str = r#""quanto é 1+1?" → {"nova_tarefa":true,"objetivo":"responder 1+1","participantes":["<leader>"],"alternar":false,"variaveis":[],"parada":null}"#;
-const EXAMPLE_TARGET_COUNT: &str = r#""conte até 20" sent to <other>, no turn-taking asked → {"nova_tarefa":true,"objetivo":"contar até 20","participantes":["<other>"],"alternar":false,"variaveis":[],"parada":null}"#;
-const EXAMPLE_TARGET_REPORT: &str = r#""monte o relatório e me avise quando ele existir" sent to <other> → {"nova_tarefa":true,"objetivo":"montar o relatório","participantes":["<other>"],"alternar":false,"variaveis":[{"nome":"relatorio","tipo":"texto","valor":"","regra":"livre"}],"parada":{"variavel":"relatorio","alcanca":"existe"},"criterio":"o relatório aparece na conversa","verificar":true}"#;
+const EXAMPLE_ALTERNATE_COUNT: TextKey = TextKey("prompts.exampleAlternateCount");
+const EXAMPLE_ALTERNATE_ANIMAL: TextKey = TextKey("prompts.exampleAlternateAnimal");
+const EXAMPLE_SINGLE: TextKey = TextKey("prompts.exampleSingle");
+const EXAMPLE_TARGET_COUNT: TextKey = TextKey("prompts.exampleTargetCount");
+const EXAMPLE_TARGET_REPORT: TextKey = TextKey("prompts.exampleTargetReport");
+const GOAL_VERIFIER_ROLE_TEXT: TextKey = TextKey("prompts.goalVerifierRole");
+
+pub(super) fn rejection_prefix(locale: Locale) -> &'static str {
+    REJECTION_PREFIX.get(locale)
+}
+
+pub(super) fn rejection_attempts_left(left: u32, locale: Locale) -> String {
+    format(locale, REJECTION_ATTEMPTS_LEFT, &[("left", &left.to_string())])
+}
+
+pub(super) fn goal_continuation(reason: &str, next: &str, left: u32, locale: Locale) -> String {
+    let next_step = if next.is_empty() {
+        String::new()
+    } else {
+        format(locale, GOAL_NEXT_STEP, &[("next", next)])
+    };
+    format(
+        locale,
+        GOAL_CONTINUATION,
+        &[("reason", reason), ("next", &next_step), ("left", &left.to_string())],
+    )
+}
+
+pub(super) fn alternate_instruction(locale: Locale) -> &'static str {
+    ALTERNATE_INSTRUCTION.get(locale)
+}
+
+pub(super) fn no_names(locale: Locale) -> &'static str {
+    NO_NAMES.get(locale)
+}
+
+pub(super) fn general_channel_note(locale: Locale) -> String {
+    format!("{}geral.", CHANNEL_NOTE_PREFIX.get(locale))
+}
+
+pub(super) fn goal_verifier_role(locale: Locale) -> &'static str {
+    GOAL_VERIFIER_ROLE_TEXT.get(locale)
+}
 
 // Exemplos com dois agentes reais (líder e o primeiro outro do elenco); sem outro agente, a alternância não aparece.
 pub(super) fn interpreter_role(
     team: &Team,
     orchestration: Option<&OrchestrationSnapshot>,
     registered_role: Option<&Role>,
+    locale: Locale,
 ) -> String {
     let leader = leader_of(orchestration);
     let leader_name = team.name_of(&leader);
@@ -107,9 +143,16 @@ pub(super) fn interpreter_role(
     let other_name = other.map_or(leader_name, |profile| profile.name.as_str());
     let mut examples = Vec::new();
     if other.is_some() {
-        examples.extend([EXAMPLE_ALTERNATE_COUNT, EXAMPLE_ALTERNATE_ANIMAL]);
+        examples.extend([
+            EXAMPLE_ALTERNATE_COUNT.get(locale),
+            EXAMPLE_ALTERNATE_ANIMAL.get(locale),
+        ]);
     }
-    examples.extend([EXAMPLE_SINGLE, EXAMPLE_TARGET_COUNT, EXAMPLE_TARGET_REPORT]);
+    examples.extend([
+        EXAMPLE_SINGLE.get(locale),
+        EXAMPLE_TARGET_COUNT.get(locale),
+        EXAMPLE_TARGET_REPORT.get(locale),
+    ]);
     let examples: Vec<String> = examples
         .into_iter()
         .map(|example| {
@@ -118,44 +161,55 @@ pub(super) fn interpreter_role(
                 .replace(OTHER_TOKEN, other_name)
         })
         .collect();
-    let intro = INTERPRETER_INTRO.replace(LEADER_TOKEN, leader_name);
-    let role_section = role_instructions(registered_role);
+    let intro = INTERPRETER_INTRO.get(locale).replace(LEADER_TOKEN, leader_name);
+    let role_section = role_instructions(registered_role, locale);
     format!(
-        "{}{} {} {} {}. {role_section}{ROLE_SOURCE_RULE}",
+        "{}{} {} {} {}. {role_section}{}",
         intro,
-        INTERPRETER_FIELDS,
-        team_map_text(team, orchestration),
-        EXAMPLES_LABEL,
-        examples.join(". ")
+        INTERPRETER_FIELDS.get(locale),
+        team_map_text(team, orchestration, locale),
+        EXAMPLES_LABEL.get(locale),
+        examples.join(". "),
+        ROLE_SOURCE_RULE.get(locale),
     )
 }
 
 // Sem times cadastrados, o interpretador vê só o elenco (o líder já está na introdução).
-fn team_map_text(team: &Team, orchestration: Option<&OrchestrationSnapshot>) -> String {
+fn team_map_text(
+    team: &Team,
+    orchestration: Option<&OrchestrationSnapshot>,
+    locale: Locale,
+) -> String {
     let Some(snapshot) = orchestration else {
-        return roster_text(team);
+        return roster_text(team, locale);
     };
     let outlines = team_outlines(snapshot, team, &[]);
     if outlines.teams.is_empty() {
-        return roster_text(team);
+        return roster_text(team, locale);
     }
-    let teams: Vec<String> = outlines.teams.iter().map(team_text).collect();
-    let mut text = format!("{TEAMS_LABEL} {}.", teams.join("; "));
+    let teams: Vec<String> = outlines
+        .teams
+        .iter()
+        .map(|item| team_text(item, locale))
+        .collect();
+    let mut text = format!("{} {}.", TEAMS_LABEL.get(locale), teams.join("; "));
     if !outlines.unassigned.is_empty() {
         text.push_str(&format!(
-            " {UNASSIGNED_LABEL} {}.",
+            " {} {}.",
+            UNASSIGNED_LABEL.get(locale),
             join_items(&outlines.unassigned)
         ));
     }
     text
 }
 
-fn team_text(team: &TeamOutline) -> String {
-    let leader = team.leader.as_deref().unwrap_or(NO_LEADER);
+fn team_text(team: &TeamOutline, locale: Locale) -> String {
+    let leader = team.leader.as_deref().unwrap_or(NO_LEADER.get(locale));
     if let Some(instructions) = &team.instructions {
-        return format!(
-            "{} (leader: {leader}; instructions: {instructions})",
-            team.name
+        return format(
+            locale,
+            "prompts.teamWithInstructions",
+            &[("name", &team.name), ("leader", leader), ("instructions", instructions)],
         );
     }
     let members: Vec<String> = team
@@ -164,11 +218,15 @@ fn team_text(team: &TeamOutline) -> String {
         .map(|member| format!("{} ({})", member.name, member.layer))
         .collect();
     let members = if members.is_empty() {
-        NO_MEMBERS.to_string()
+        NO_MEMBERS.get(locale).to_string()
     } else {
         join_items(&members)
     };
-    format!("{} (leader: {leader}; agents: {members})", team.name)
+    format(
+        locale,
+        "prompts.teamWithMembers",
+        &[("name", &team.name), ("leader", leader), ("members", &members)],
+    )
 }
 
 // Sem times cadastrados a seção não existe e o Ember segue só com a regra de projeto.
@@ -177,66 +235,85 @@ fn maestro_teams_text(
     team: &Team,
     paused: &[Agent],
     auto_triage: bool,
+    locale: Locale,
 ) -> Option<String> {
     let outlines = team_outlines(orchestration?, team, paused);
     if outlines.teams.is_empty() {
         return None;
     }
-    let lines: Vec<String> = outlines.teams.iter().map(maestro_team_line).collect();
+    let lines: Vec<String> = outlines
+        .teams
+        .iter()
+        .map(|item| maestro_team_line(item, locale))
+        .collect();
     let team_rule = if auto_triage {
-        MAESTRO_TEAM_RULE_AUTO_TRIAGE
+        MAESTRO_TEAM_RULE_AUTO_TRIAGE.get(locale)
     } else {
-        MAESTRO_TEAM_RULE_MANUAL_TRIAGE
+        MAESTRO_TEAM_RULE_MANUAL_TRIAGE.get(locale)
     };
     Some(format!(
-        "{MAESTRO_TEAMS_LABEL}
-{}
-{team_rule}",
-        lines.join(
-            "
-"
-        )
+        "{}\n{}\n{team_rule}",
+        MAESTRO_TEAMS_LABEL.get(locale),
+        lines.join("\n")
     ))
 }
 
-fn maestro_team_line(team: &TeamOutline) -> String {
-    let leader = team.leader.as_deref().unwrap_or(NO_AVAILABLE_LEADER);
+fn maestro_team_line(team: &TeamOutline, locale: Locale) -> String {
+    let leader = team
+        .leader
+        .as_deref()
+        .unwrap_or(NO_AVAILABLE_LEADER.get(locale));
     let description = match &team.instructions {
-        Some(instructions) => format!("Instructions: {instructions}"),
+        Some(instructions) => format(
+            locale,
+            "prompts.maestroTeamInstructions",
+            &[("instructions", instructions)],
+        ),
         None => {
             let members: Vec<String> = team
                 .members
                 .iter()
                 .map(|member| {
-                    format!(
-                        "{} ({}; layer {}, {})",
-                        member.name, member.role, member.layer, member.layer_kind
+                    format(
+                        locale,
+                        "prompts.maestroTeamMemberItem",
+                        &[
+                            ("name", &member.name),
+                            ("role", &member.role),
+                            ("layer", &member.layer.to_string()),
+                            ("layerKind", &member.layer_kind.to_string()),
+                        ],
                     )
                 })
                 .collect();
             let members = if members.is_empty() {
-                NO_TEAM_MEMBERS.to_string()
+                NO_TEAM_MEMBERS.get(locale).to_string()
             } else {
                 join_items(&members)
             };
-            format!("Members: {members}")
+            format(locale, "prompts.maestroTeamMembers", &[("members", &members)])
         }
     };
-    format!(
-        "- {} ({}) | leader: {leader} | {description}",
-        team.id, team.name
+    format(
+        locale,
+        "prompts.maestroTeamLine",
+        &[
+            ("id", &team.id.to_string()),
+            ("name", &team.name),
+            ("leader", leader),
+            ("description", &description),
+        ],
     )
 }
 
-fn roster_text(team: &Team) -> String {
+fn roster_text(team: &Team, locale: Locale) -> String {
     let items: Vec<String> = team
         .profiles()
         .iter()
         .map(|profile| format!("{} ({})", profile.name, profile.role))
         .collect();
-    format!("{ROSTER_LABEL} {}.", join_items(&items))
+    format!("{} {}.", ROSTER_LABEL.get(locale), join_items(&items))
 }
-pub(super) const GOAL_VERIFIER_ROLE: &str = "You check whether a goal was met. You don't converse or execute anything: judge only from the conversation and the criterion in the message. Reply exactly in this format: line 1, only ATINGIDO, INCOMPLETO or SEM_AVANCO; line 2, Motivo: <up to 200 characters>; only when line 1 is INCOMPLETO, line 3, Proximo: <short instruction, up to 200 characters>. ATINGIDO only when the criterion is observably met in the conversation. INCOMPLETO when something is missing and the task can continue. SEM_AVANCO when the conversation repeats itself without progress. Write Motivo and Proximo in the user's language.";
 
 pub(super) struct StepPrompts {
     pub(super) opening: String,
@@ -252,6 +329,7 @@ impl StepPrompts {
         instruction: &str,
         tool_mode: ToolPromptMode,
         card: Option<&str>,
+        locale: Locale,
     ) -> Self {
         let follow_up_instruction =
             super::delegation_brief::strip_resume_redundant_sections(instruction);
@@ -265,6 +343,7 @@ impl StepPrompts {
                 with_request,
                 tool_mode,
                 card,
+                locale,
             )
         };
         Self {
@@ -285,6 +364,7 @@ fn step_prompt(
     with_request: bool,
     tool_mode: ToolPromptMode,
     card: Option<&str>,
+    locale: Locale,
 ) -> String {
     let has_variables = !definition.variables.is_empty()
         || cache
@@ -321,16 +401,15 @@ fn step_prompt(
     let label = if plain_request { "request" } else { "instruction" };
     sections.push(format!("{label}: {instruction}"));
     if !with_request {
-        return sections.join("
-");
+        return sections.join("\n");
     }
     let rules = match (has_variables, tool_mode) {
-        (true, ToolPromptMode::Mcp) => PROMPT_RULES_TOOLS,
-        (true, ToolPromptMode::VokiaCli) => PROMPT_RULES_VOKIA_CLI,
-        (true, ToolPromptMode::None) => PROMPT_RULES,
-        (false, ToolPromptMode::Mcp) => PROMPT_RULES_NO_VARS_MCP,
-        (false, ToolPromptMode::VokiaCli) => PROMPT_RULES_NO_VARS_VOKIA_CLI,
-        (false, ToolPromptMode::None) => PROMPT_RULES_NO_VARS,
+        (true, ToolPromptMode::Mcp) => PROMPT_RULES_TOOLS.get(locale),
+        (true, ToolPromptMode::VokiaCli) => PROMPT_RULES_VOKIA_CLI.get(locale),
+        (true, ToolPromptMode::None) => PROMPT_RULES.get(locale),
+        (false, ToolPromptMode::Mcp) => PROMPT_RULES_NO_VARS_MCP.get(locale),
+        (false, ToolPromptMode::VokiaCli) => PROMPT_RULES_NO_VARS_VOKIA_CLI.get(locale),
+        (false, ToolPromptMode::None) => PROMPT_RULES_NO_VARS.get(locale),
     };
     sections.push(rules.to_string());
     sections.join("\n")
@@ -373,6 +452,7 @@ fn scope_label(scope: Scope) -> &'static str {
 }
 
 // Ember orquestra o programa: as instruções fixas vêm sempre, e os comandos vêm do registro real de ferramentas.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn maestro_role(
     base: &str,
     tools: &[Value],
@@ -382,34 +462,46 @@ pub(super) fn maestro_role(
     paused: &[Agent],
     tool_mode: ToolPromptMode,
     auto_triage: bool,
+    locale: Locale,
 ) -> String {
-    let pinned = choices.pinned.as_deref().unwrap_or(NO_PROJECT_TEXT);
+    let no_project = NO_PROJECT_TEXT.get(locale);
+    let pinned = choices.pinned.as_deref().unwrap_or(no_project);
     let labels = if choices.labels.is_empty() {
-        NO_PROJECT_TEXT.to_string()
+        no_project.to_string()
     } else {
         join_items(&choices.labels)
     };
-    let projects = format!("{MAESTRO_PINNED_LABEL} {pinned}. {MAESTRO_PROJECTS_LABEL} {labels}.");
-    let teams = maestro_teams_text(orchestration, team, paused, auto_triage)
+    let projects = format!(
+        "{} {pinned}. {} {labels}.",
+        MAESTRO_PINNED_LABEL.get(locale),
+        MAESTRO_PROJECTS_LABEL.get(locale)
+    );
+    let teams = maestro_teams_text(orchestration, team, paused, auto_triage, locale)
         .map(|text| format!(" {text}"))
         .unwrap_or_default();
     let cli_hint = match tool_mode {
-        ToolPromptMode::Mcp => MAESTRO_APP_COMMANDS_MCP,
-        ToolPromptMode::VokiaCli => MAESTRO_APP_COMMANDS_VOKIA_CLI,
+        ToolPromptMode::Mcp => MAESTRO_APP_COMMANDS_MCP.get(locale),
+        ToolPromptMode::VokiaCli => MAESTRO_APP_COMMANDS_VOKIA_CLI.get(locale),
         ToolPromptMode::None => "",
     };
     let instructions = if auto_triage {
-        MAESTRO_INSTRUCTIONS_AUTO_TRIAGE
+        MAESTRO_INSTRUCTIONS_AUTO_TRIAGE.get(locale)
     } else {
-        MAESTRO_INSTRUCTIONS_MANUAL_TRIAGE
+        MAESTRO_INSTRUCTIONS_MANUAL_TRIAGE.get(locale)
     };
-    let head =
-        format!("{base} {instructions} {MAESTRO_PROJECT_RULE} {projects}{teams}{cli_hint}");
+    let head = format!(
+        "{base} {instructions} {} {projects}{teams}{cli_hint}",
+        MAESTRO_PROJECT_RULE.get(locale)
+    );
     // O servidor MCP já entrega o schema das ferramentas; no CLI vai só o catálogo compacto das essenciais.
     match tool_mode {
         ToolPromptMode::Mcp => return head,
         ToolPromptMode::VokiaCli => {
-            return format!("{head} {MAESTRO_COMMANDS_LABEL}\n{MAESTRO_VOKIA_CLI_COMMANDS}");
+            return format!(
+                "{head} {}\n{}",
+                MAESTRO_COMMANDS_LABEL.get(locale),
+                MAESTRO_VOKIA_CLI_COMMANDS.get(locale)
+            );
         }
         ToolPromptMode::None => {}
     }
@@ -417,7 +509,11 @@ pub(super) fn maestro_role(
     if commands.is_empty() {
         return head;
     }
-    format!("{head} {MAESTRO_COMMANDS_LABEL}\n{}", commands.join("\n"))
+    format!(
+        "{head} {}\n{}",
+        MAESTRO_COMMANDS_LABEL.get(locale),
+        commands.join("\n")
+    )
 }
 
 fn command_line(tool: &Value) -> Option<String> {
@@ -432,22 +528,31 @@ pub(super) fn web_search_prompt_hint(
     tool_mode: ToolPromptMode,
     has_native_web_search: bool,
     web_search_configured: bool,
+    locale: Locale,
 ) -> &'static str {
     if has_native_web_search || !web_search_configured {
         return "";
     }
     match tool_mode {
-        ToolPromptMode::Mcp => WEB_SEARCH_HINT_MCP,
-        ToolPromptMode::VokiaCli => WEB_SEARCH_HINT_VOKIA_CLI,
+        ToolPromptMode::Mcp => WEB_SEARCH_HINT_MCP.get(locale),
+        ToolPromptMode::VokiaCli => WEB_SEARCH_HINT_VOKIA_CLI.get(locale),
         ToolPromptMode::None => "",
     }
 }
 
 // No MCP a ferramenta `firecrawl` já se descreve em tools/list; só a CLI precisa do lembrete.
-pub(super) fn firecrawl_prompt_hint(tool_mode: ToolPromptMode) -> &'static str {
+pub(super) fn firecrawl_prompt_hint(tool_mode: ToolPromptMode, locale: Locale) -> &'static str {
     match tool_mode {
-        ToolPromptMode::VokiaCli => FIRECRAWL_HINT_VOKIA_CLI,
+        ToolPromptMode::VokiaCli => FIRECRAWL_HINT_VOKIA_CLI.get(locale),
         _ => "",
+    }
+}
+
+pub(super) fn shell_prompt_hint(tool_mode: ToolPromptMode, shell: bool, locale: Locale) -> &'static str {
+    if tool_mode == ToolPromptMode::Mcp && shell {
+        SHELL_TOOL_HINT_MCP.get(locale)
+    } else {
+        ""
     }
 }
 
@@ -463,6 +568,7 @@ pub(super) fn role_with_options(
     global_instructions: Option<&str>,
     has_native_web_search: bool,
     web_search_configured: bool,
+    locale: Locale,
 ) -> String {
     let base = role(
         profile,
@@ -473,8 +579,14 @@ pub(super) fn role_with_options(
         tool_mode,
         scope,
         global_instructions,
+        locale,
     );
-    let hint = web_search_prompt_hint(tool_mode, has_native_web_search, web_search_configured);
+    let hint = web_search_prompt_hint(
+        tool_mode,
+        has_native_web_search,
+        web_search_configured,
+        locale,
+    );
     if hint.is_empty() {
         base
     } else {
@@ -482,6 +594,7 @@ pub(super) fn role_with_options(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn role(
     profile: &AgentProfile,
     registered_role: Option<&Role>,
@@ -491,46 +604,85 @@ pub(super) fn role(
     tool_mode: ToolPromptMode,
     scope: ToolScope,
     global_instructions: Option<&str>,
+    locale: Locale,
 ) -> String {
+    let plan_hint = plan_protocol_hint(locale);
+    let role_source = ROLE_SOURCE_RULE.get(locale);
+    let delegation_rule = |key| {
+        format(
+            locale,
+            key,
+            &[("max", &MAX_DELEGATIONS_PER_REPLY.to_string())],
+        )
+    };
     // Sem o servidor MCP/Vokia CLI a sessão volta a ensinar os marcadores de texto.
     let tools_rules = match tool_mode {
         // Quem executa uma etapa não monta plano nem coordena: essas regras só pesam no prompt de quem distribui trabalho.
         ToolPromptMode::Mcp => match scope {
             ToolScope::Coordinator => format!(
-                "{DELEGATION_TOOL_RULE} {COORDINATION_RULE} {STAGE_REPORT_RULE} {PLAN_PROTOCOL_HINT} {TOOLS_RULE} {ADMIN_TOOLS_RULE} {ROLE_SOURCE_RULE}"
+                "{} {} {} {plan_hint} {} {} {role_source}",
+                delegation_rule(DELEGATION_TOOL_RULE),
+                COORDINATION_RULE.get(locale),
+                STAGE_REPORT_RULE.get(locale),
+                TOOLS_RULE.get(locale),
+                ADMIN_TOOLS_RULE.get(locale),
             ),
-            ToolScope::Worker => format!("{DELEGATION_TOOL_RULE} {STAGE_REPORT_RULE} {TOOLS_RULE} {ROLE_SOURCE_RULE}"),
+            ToolScope::Worker => format!(
+                "{} {} {} {role_source}",
+                delegation_rule(DELEGATION_TOOL_RULE),
+                STAGE_REPORT_RULE.get(locale),
+                TOOLS_RULE.get(locale),
+            ),
         },
         ToolPromptMode::VokiaCli => match scope {
             ToolScope::Coordinator => format!(
-                "{DELEGATION_TOOL_RULE_VOKIA_CLI} {COORDINATION_RULE_VOKIA_CLI} {STAGE_REPORT_RULE_VOKIA_CLI} {PLAN_PROTOCOL_HINT} {TOOLS_RULE_VOKIA_CLI} {ROLE_SOURCE_RULE}"
+                "{} {} {} {plan_hint} {} {role_source}",
+                delegation_rule(DELEGATION_TOOL_RULE_VOKIA_CLI),
+                COORDINATION_RULE_VOKIA_CLI.get(locale),
+                STAGE_REPORT_RULE_VOKIA_CLI.get(locale),
+                TOOLS_RULE_VOKIA_CLI.get(locale),
             ),
             ToolScope::Worker => format!(
-                "{DELEGATION_TOOL_RULE_VOKIA_CLI} {STAGE_REPORT_RULE_VOKIA_CLI} {TOOLS_RULE_VOKIA_CLI} {ROLE_SOURCE_RULE}"
+                "{} {} {} {role_source}",
+                delegation_rule(DELEGATION_TOOL_RULE_VOKIA_CLI),
+                STAGE_REPORT_RULE_VOKIA_CLI.get(locale),
+                TOOLS_RULE_VOKIA_CLI.get(locale),
             ),
         },
-        ToolPromptMode::None => format!("{DELEGATION_RULE} {DECISION_RULE} {CARD_RULE} {ROLE_SOURCE_RULE}"),
+        ToolPromptMode::None => format!(
+            "{} {} {} {role_source}",
+            DELEGATION_RULE.get(locale),
+            DECISION_RULE.get(locale),
+            CARD_RULE.get(locale),
+        ),
     };
-    let global_section = global_instructions_section(global_instructions);
-    let role_section = role_instructions(registered_role);
-    let layer_sections = layer_sections(layer);
-    let extra = extra_instructions(profile);
+    let global_section = global_instructions_section(global_instructions, locale);
+    let role_section = role_instructions(registered_role, locale);
+    let layer_sections = layer_sections(layer, locale);
+    let extra = extra_instructions(profile, locale);
+    let identity = format(
+        locale,
+        "prompts.roleIdentity",
+        &[("name", &profile.name), ("role", &profile.role)],
+    );
     format!(
-        "<role>You are {}, {}.</role>\n{GROUNDING_RULE}\n{global_section}{role_section}{roster} {tools_rules} {layer_sections}{extra}{PROJECT_RULE} {INSTRUCTION_FILES_RULE} {project_context}",
-        profile.name, profile.role
+        "{identity}\n{}\n{global_section}{role_section}{roster} {tools_rules} {layer_sections}{extra}{} {} {project_context}",
+        GROUNDING_RULE.get(locale),
+        project_rule(locale),
+        INSTRUCTION_FILES_RULE.get(locale),
     )
 }
 
 // Sem arquivo global (ou vazio), o prompt sai igual ao de antes.
-fn global_instructions_section(text: Option<&str>) -> String {
+fn global_instructions_section(text: Option<&str>, locale: Locale) -> String {
     match text.map(str::trim).filter(|text| !text.is_empty()) {
-        Some(text) => format!("{GLOBAL_INSTRUCTIONS_LABEL}: {text} "),
+        Some(text) => format!("{}: {text} ", GLOBAL_INSTRUCTIONS_LABEL.get(locale)),
         None => String::new(),
     }
 }
 
 // Papel sem descrição nem instruções não gera seção.
-fn role_instructions(role: Option<&Role>) -> String {
+fn role_instructions(role: Option<&Role>, locale: Locale) -> String {
     let Some(role) = role else {
         return String::new();
     };
@@ -541,40 +693,53 @@ fn role_instructions(role: Option<&Role>) -> String {
     if texts.is_empty() {
         return String::new();
     }
-    format!("{ROLE_INSTRUCTIONS_LABEL} {}: {} ", role.name, texts.join(" "))
+    format!(
+        "{} {}: {} ",
+        ROLE_INSTRUCTIONS_LABEL.get(locale),
+        role.name,
+        texts.join(" ")
+    )
 }
 
 // Sem instruções extras, o prompt sai igual ao de antes.
-fn extra_instructions(profile: &AgentProfile) -> String {
+fn extra_instructions(profile: &AgentProfile, locale: Locale) -> String {
     if profile.extra_instructions.is_empty() {
         return String::new();
     }
     format!(
-        " {EXTRA_INSTRUCTIONS_LABEL}: {}",
+        " {}: {}",
+        EXTRA_INSTRUCTIONS_LABEL.get(locale),
         profile.extra_instructions
     )
 }
 
 // Cada seção só existe com texto; sem nenhuma, o resultado é vazio e o prompt segue igual ao de antes.
-fn layer_sections(layer: Option<&LayerContext>) -> String {
+fn layer_sections(layer: Option<&LayerContext>, locale: Locale) -> String {
     let Some(layer) = layer else {
         return String::new();
     };
     let mut sections = Vec::new();
     if !layer.layer_instructions.is_empty() {
         sections.push(format!(
-            "{LAYER_INSTRUCTIONS_LABEL} {}: {}",
-            layer.layer_name, layer.layer_instructions
+            "{} {}: {}",
+            LAYER_INSTRUCTIONS_LABEL.get(locale),
+            layer.layer_name,
+            layer.layer_instructions
         ));
     }
     if !layer.agent_instructions.is_empty() {
         sections.push(format!(
-            "{AGENT_INSTRUCTIONS_LABEL}: {}",
+            "{}: {}",
+            AGENT_INSTRUCTIONS_LABEL.get(locale),
             layer.agent_instructions
         ));
     }
     if !layer.agent_criteria.is_empty() {
-        sections.push(format!("{CRITERIA_LABEL} {}", layer.agent_criteria));
+        sections.push(format!(
+            "{} {}",
+            CRITERIA_LABEL.get(locale),
+            layer.agent_criteria
+        ));
     }
     if let Some(rules) = &layer.map_rules {
         sections.push(rules.clone());
@@ -585,15 +750,32 @@ fn layer_sections(layer: Option<&LayerContext>) -> String {
         .collect()
 }
 
-pub(super) fn channel_note(name: &str, member_names: &[String], outside_agents: &[String]) -> String {
+pub(super) fn channel_note(
+    name: &str,
+    member_names: &[String],
+    outside_agents: &[String],
+    locale: Locale,
+) -> String {
+    let members = member_names.join(", ");
+    let prefix = CHANNEL_NOTE_PREFIX.get(locale);
     let outside = if outside_agents.is_empty() {
         String::new()
     } else {
-        format!(" Outside the channel: {}.", outside_agents.join(", "))
+        format(
+            locale,
+            "prompts.channelNoteOutside",
+            &[("outside", &outside_agents.join(", "))],
+        )
     };
-    format!(
-        "{CHANNEL_NOTE_PREFIX}{name} (members: {}).{outside} Shared Discord-style channel: join the discussion within your scope; if the topic is entirely outside your context, briefly say it doesn't apply; to bring in an agent from outside the channel, include `#convidar-canal <id>` in your reply.",
-        member_names.join(", ")
+    format(
+        locale,
+        "prompts.channelNote",
+        &[
+            ("prefix", prefix),
+            ("name", name),
+            ("members", &members),
+            ("outside", &outside),
+        ],
     )
 }
 

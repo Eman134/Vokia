@@ -140,13 +140,13 @@ impl McpServer {
     // As ferramentas precisam do app (banco e eventos); sem isto o servidor responde com a lista vazia.
     pub fn attach(&self, app: AppHandle) {
         if self.shared.app.set(app).is_ok() {
-            self.shared.tools.install(tools::definitions());
+            self.shared.tools.install(tools::definitions);
         }
     }
 
     #[cfg(test)]
     pub fn install_test_tools(&self) {
-        self.shared.tools.install(tools::definitions());
+        self.shared.tools.install(tools::definitions);
     }
 
     #[cfg_attr(not(test), allow(dead_code))] // usado só nos testes

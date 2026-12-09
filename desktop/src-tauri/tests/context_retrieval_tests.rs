@@ -6,9 +6,10 @@ use serde_json::{json, Value};
 use tauri::Manager;
 
 use crate::commands::command_search::{
-    command_search_exec, CommandSearchArgs, COMMAND_SEARCH_DEFAULT_LIMIT,
+    command_search_for_locale, CommandSearchArgs, COMMAND_SEARCH_DEFAULT_LIMIT,
     COMMAND_SEARCH_MAX_LIMIT, COMMAND_SEARCH_MAX_STRONG_INLINE,
 };
+use crate::i18n::Locale;
 use crate::commands::dispatcher::{command_domain, dispatch, dispatch_for_project, list_commands};
 use crate::db::history::{
     HistoryReadQuery, HistorySearchQuery, CONTEXT_RESET_MARKER, HISTORY_READ_DEFAULT_LIMIT,
@@ -111,10 +112,13 @@ fn command_search_retorna_create_artifact_com_schema_inline_e_respeita_limites()
     assert!(catalog_names.contains(&"history_search".to_string()));
     assert!(catalog_names.contains(&"history_read".to_string()));
 
-    let res = command_search_exec(CommandSearchArgs {
-        query: Some("create artifact".to_string()),
-        ..Default::default()
-    })
+    let res = command_search_for_locale(
+        CommandSearchArgs {
+            query: Some("create artifact".to_string()),
+            ..Default::default()
+        },
+        Locale::PtBr,
+    )
     .expect("command_search ok");
 
     assert_eq!(res.results.len(), COMMAND_SEARCH_DEFAULT_LIMIT);
@@ -153,17 +157,20 @@ fn command_search_retorna_create_artifact_com_schema_inline_e_respeita_limites()
     }
 
     // `queries` (array) aceita múltiplas variações, deduplica e limita até 3 fortes inline + máximo 10 resultados.
-    let multi = command_search_exec(CommandSearchArgs {
-        queries: Some(vec![
-            "list_projects".to_string(),
-            "list_channels".to_string(),
-            "list_agents".to_string(),
-            "list_providers".to_string(),
-            "artifact".to_string(),
-        ]),
-        limit: Some(50),
-        ..Default::default()
-    })
+    let multi = command_search_for_locale(
+        CommandSearchArgs {
+            queries: Some(vec![
+                "list_projects".to_string(),
+                "list_channels".to_string(),
+                "list_agents".to_string(),
+                "list_providers".to_string(),
+                "artifact".to_string(),
+            ]),
+            limit: Some(50),
+            ..Default::default()
+        },
+        Locale::PtBr,
+    )
     .expect("multi query ok");
     assert_eq!(multi.results.len(), COMMAND_SEARCH_MAX_LIMIT);
     let inlined_count = multi
@@ -177,22 +184,51 @@ fn command_search_retorna_create_artifact_com_schema_inline_e_respeita_limites()
     );
 
     // Ordenação: nome exato -> todas as palavras -> parcial -> ordem estável do catálogo.
-    let reversed = command_search_exec(CommandSearchArgs {
-        query: Some("artifact create".to_string()),
-        ..Default::default()
-    })
+    let reversed = command_search_for_locale(
+        CommandSearchArgs {
+            query: Some("artifact create".to_string()),
+            ..Default::default()
+        },
+        Locale::PtBr,
+    )
     .expect("reversed query ok");
     assert_eq!(reversed.results[0].name, "create_artifact");
     assert_eq!(reversed.results[0].match_kind, "all_words");
     assert!(reversed.results[0].strong);
 
     // Comandos UiOnly nunca entram na busca.
-    let ui_only = command_search_exec(CommandSearchArgs {
-        query: Some("pick_folder".to_string()),
-        ..Default::default()
-    })
+    let ui_only = command_search_for_locale(
+        CommandSearchArgs {
+            query: Some("pick_folder".to_string()),
+            ..Default::default()
+        },
+        Locale::PtBr,
+    )
     .expect("ui_only query ok");
     assert!(ui_only.results.iter().all(|hit| hit.name != "pick_folder"));
+
+    // Busca bilíngue: termo em português acha o comando e devolve textos em en-US quando configurado.
+    let en_hit = command_search_for_locale(
+        CommandSearchArgs {
+            query: Some("cria artefato".to_string()),
+            ..Default::default()
+        },
+        Locale::EnUs,
+    )
+    .expect("bilingual query ok");
+    assert_eq!(en_hit.results[0].name, "create_artifact");
+    assert!(en_hit.results[0].description.contains("Creates a free-form artifact."));
+
+    let pt_hit = command_search_for_locale(
+        CommandSearchArgs {
+            query: Some("create artifact".to_string()),
+            ..Default::default()
+        },
+        Locale::PtBr,
+    )
+    .expect("pt query ok");
+    assert_eq!(pt_hit.results[0].name, "create_artifact");
+    assert!(pt_hit.results[0].description.contains("Cria um artefato livre."));
 }
 
 // Critério 2: history_search recupera termo discutido 30 turnos atrás, aplica limites 400 / 8.000 chars,
@@ -763,32 +799,36 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
 // Critério 5: teste de orçamento em bytes de tools/list para impedir inflação silenciosa de contexto.
 #[test]
 fn tools_list_permanece_enxuto_dentro_do_orcamento_em_bytes_e_alerta_em_inflacao() {
-    let coordinator_defs = definitions_for_scope(ToolScope::Coordinator);
-    let worker_defs = definitions_for_scope(ToolScope::Worker);
+    let mut coordinator_defs = Vec::new();
+    for locale in [Locale::PtBr, Locale::EnUs] {
+        let coordinator = definitions_for_scope(ToolScope::Coordinator, locale);
+        let worker = definitions_for_scope(ToolScope::Worker, locale);
 
-    // Novos comandos sob demanda NÃO entram em tools/list: ficam apenas em COMMANDS (commands/call).
-    for deferred in ["command_search", "history_search", "history_read"] {
-        assert!(
-            coordinator_defs
-                .iter()
-                .all(|def| def["name"].as_str() != Some(deferred)),
-            "{deferred} não deve inflar tools/list"
-        );
+        // Novos comandos sob demanda NÃO entram em tools/list: ficam apenas em COMMANDS (commands/call).
+        for deferred in ["command_search", "history_search", "history_read"] {
+            assert!(
+                coordinator
+                    .iter()
+                    .all(|def| def["name"].as_str() != Some(deferred)),
+                "{deferred} não deve inflar tools/list"
+            );
+        }
+
+        let coordinator_bytes = check_tools_list_budget(
+            "Coordinator",
+            &coordinator,
+            TOOLS_LIST_COORDINATOR_MAX_BYTES,
+        )
+        .unwrap_or_else(|error| panic!("{locale:?}: {error}"));
+        let worker_bytes = check_tools_list_budget("Worker", &worker, TOOLS_LIST_WORKER_MAX_BYTES)
+            .unwrap_or_else(|error| panic!("{locale:?}: {error}"));
+
+        assert!(worker_bytes > 0);
+        assert!(worker_bytes < coordinator_bytes);
+        if locale == Locale::PtBr {
+            coordinator_defs = coordinator;
+        }
     }
-
-    let coordinator_bytes = check_tools_list_budget(
-        "Coordinator",
-        &coordinator_defs,
-        TOOLS_LIST_COORDINATOR_MAX_BYTES,
-    )
-    .expect("tools/list de Coordinator deveria estar dentro do teto de bytes");
-    let worker_bytes =
-        check_tools_list_budget("Worker", &worker_defs, TOOLS_LIST_WORKER_MAX_BYTES)
-            .expect("tools/list de Worker deveria estar dentro do teto de bytes");
-
-    assert!(coordinator_bytes > 0);
-    assert!(worker_bytes > 0);
-    assert!(worker_bytes < coordinator_bytes);
 
     // Simula adição de texto excessivo em uma ferramenta de tools/list: o guardião deve falhar alertando.
     let mut inflated = coordinator_defs.clone();

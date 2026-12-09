@@ -7,10 +7,12 @@ use crate::db::{
     REQUEST_KIND_VALUES, WHEN_EVENT_VALUES,
 };
 use crate::events::DecisionKind;
+use crate::i18n::{format, text, Locale, TextKey};
 use crate::orchestrator::delegation_brief::{
     DONE_MAX_CHARS, LIMITS_MAX_CHARS, RETURNS_MAX_CHARS, TASK_MAX_CHARS, WHAT_MAX_CHARS,
     WHEN_MAX_CHARS, WHERE_MAX_CHARS, WHY_MAX_CHARS,
 };
+use crate::plan_proposal::plan_protocol_hint;
 use crate::state::{MAX_DELEGATION_PING_SECS, MIN_DELEGATION_PING_SECS};
 
 use super::registry::Binding;
@@ -53,6 +55,7 @@ const LIST_MOVEMENTS: &str = "list_movements";
 const POST_CHANNEL_MESSAGE: &str = "post_channel_message";
 const MEMORY_GRAPH_QUERY: &str = "memory_graph_query";
 const MEMORY_GRAPH_SAVE: &str = "memory_graph_save";
+const REPORT_PROBLEM: &str = "report_problem";
 const FIRECRAWL: &str = "firecrawl";
 pub(super) const SHELL: &str = "shell";
 const APP_COMMANDS_LIST: &str = "app_commands_list";
@@ -87,6 +90,8 @@ const OP_SET: &str = "set";
 const OP_APPEND: &str = "append";
 
 const MAX_TITLE_CHARS: usize = 200;
+const PROBLEM_MAX_CHARS: usize = 600;
+const TOOL_TEXT_PREFIX: &str = "mcpTools";
 const LIST_LIMIT: usize = 50;
 const RECENT_ACTIVITY_COUNT: usize = 5;
 const DEFAULT_COLUMN: &str = "Backlog";
@@ -107,16 +112,23 @@ const EMPTY_VALUE: &str = "O valor não pode ser vazio.";
 const NON_INTEGER_VALUE: &str = "O valor numérico precisa ser um inteiro.";
 const UNSUPPORTED_VALUE: &str = "O valor precisa ser um texto ou um número inteiro.";
 
-const MAX_DELEGATIONS_PER_REPLY: usize = 5;
-const DELEGATION_REGISTERED: &str = "Delegação registrada.";
-const DELEGATION_CONTINUE: &str =
-    "Pode registrar outra delegação; quando não houver mais pedidos, termine a resposta.";
-const DELEGATION_LIMIT: &str = "Limite de delegações por resposta atingido.";
-const DELEGATION_GENERAL_KIND: &str = "geral";
-const DELEGATION_NO_ITEM: &str = "sem item";
-const DELEGATION_NOTICE_STATUS: &str = "aviso, com retorno a você";
-const DELEGATION_PENDING_STATUS: &str = "pendente";
+pub(crate) const MAX_DELEGATIONS_PER_REPLY: usize = 5;
+const DELEGATION_REGISTERED: TextKey = TextKey("mcpResults.delegationRegistered");
+const DELEGATION_REPLACED: &str = "mcpResults.delegationReplaced";
+const DELEGATIONS_HEADER: &str = "mcpResults.delegationsHeader";
+const DELEGATION_CONTINUE: TextKey = TextKey("mcpResults.delegationContinue");
+const DELEGATION_LIMIT: &str = "mcpResults.delegationLimit";
+const DELEGATION_GENERAL_KIND: TextKey = TextKey("mcpResults.delegationGeneralKind");
+const DELEGATION_NO_ITEM: TextKey = TextKey("mcpResults.delegationNoItem");
+const DELEGATION_NOTICE_STATUS: TextKey = TextKey("mcpResults.delegationNoticeStatus");
+const DELEGATION_PENDING_STATUS: TextKey = TextKey("mcpResults.delegationPendingStatus");
 const DELEGATION_TO_SELF: &str = "Você não pode delegar a si mesmo.";
+
+const PROBLEM_EVENT: &str = "harness_problem";
+const PROBLEM_RECORDED: TextKey = TextKey("mcpResults.problemRecorded");
+const PROBLEM_EMPTY: TextKey = TextKey("mcpResults.problemEmpty");
+const PROBLEM_NOTICE: &str = "mcpResults.problemNotice";
+const PROBLEM_ACTIVITY: &str = "mcpResults.problemActivity";
 
 const DECISION_REGISTERED: &str = "Decisão registrada. Termine a resposta agora.";
 const DECISION_ALREADY_REGISTERED: &str =
@@ -147,7 +159,7 @@ use backlog::{
 };
 use coordination::{
     app_commands_list, delegate, get_orchestration, get_variables, list_agents, list_movements,
-    post_channel_message, propose_request, request_decision, set_variable,
+    post_channel_message, propose_request, report_problem, request_decision, set_variable,
 };
 
 #[derive(Deserialize)]
@@ -156,6 +168,8 @@ struct McpMemoryQueryArgs {
     query: String,
     #[serde(default)]
     limit: Option<usize>,
+    #[serde(default)]
+    intent: crate::commands::learning::QueryIntent,
 }
 
 #[derive(Deserialize)]
@@ -170,6 +184,8 @@ struct McpMemorySaveArgs {
     card_id: Option<String>,
     #[serde(default)]
     keywords: Vec<String>,
+    #[serde(default)]
+    relations: Vec<crate::commands::learning::MemoryRelationInput>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,14 +209,16 @@ pub(crate) fn visible(name: &str, scope: ToolScope, shell: bool) -> bool {
 // estruturados do `delegate`, que substituíram o texto livre que os líderes parafraseavam).
 // Impede inflação acidental de tokens fixos pagos a cada turno; novos comandos devem entrar em `commands/dispatcher/mod.rs`.
 // +360 B para a tool `shell` (só listada no Liberado), que tira da sessão do Claude a definição bem maior do Bash nativo.
+// +460 B para `report_problem`, à vista de todo escopo porque agentes sem supervisão precisam relatar falhas do ambiente.
+// O teto vale para o idioma mais longo (pt-BR: ~13.8 KB Coordinator / ~11.7 KB Worker).
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 13_470;
+pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 13_800;
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 11_360;
+pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 11_700;
 
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn definitions_for_scope(scope: ToolScope) -> Vec<Value> {
-    definitions()
+pub(crate) fn definitions_for_scope(scope: ToolScope, locale: Locale) -> Vec<Value> {
+    definitions(locale)
         .into_iter()
         .filter(|definition| {
             let name = definition
@@ -237,13 +255,14 @@ pub(crate) fn check_tools_list_budget(
     }
 }
 
+// Nomes e schemas não dependem do idioma; só as descrições mudam.
 pub(crate) fn is_tool(name: &str) -> bool {
-    definitions()
+    definitions(Locale::default())
         .iter()
         .any(|definition| definition["name"].as_str() == Some(name))
 }
 
-pub fn definitions() -> Vec<Value> {
+pub fn definitions(locale: Locale) -> Vec<Value> {
     let movable: Vec<&str> = BOARD_COLUMNS
         .iter()
         .copied()
@@ -253,30 +272,30 @@ pub fn definitions() -> Vec<Value> {
     let artifact_kinds: Vec<&str> = ARTIFACT_KINDS.iter().map(|kind| kind.kind).collect();
     vec![
         tool(
+            locale,
             LIST_BACKLOG,
-            "Lista os cards do backlog do projeto (até 50, os mais recentes).",
             json!({ "column": { "type": "string", "enum": BOARD_COLUMNS } }),
             &[],
         ),
         tool(
+            locale,
             READ_CARD,
-            "Lê um card do backlog: coluna, dono, origem, descrição e atividades recentes.",
             json!({ "id": { "type": "string" } }),
             &["id"],
         ),
         tool(
+            locale,
             CREATE_CARD,
-            "Cria um card no backlog já em triagem (leia o código, pergunte via request_decision se faltar definição e grave o plano via save_item_plan antes de delegar a implementação); o título não pode repetir o de outro card.",
             json!({
                 "title": { "type": "string", "maxLength": MAX_TITLE_CHARS },
                 "description": { "type": "string" },
-                "team": { "type": "string", "description": "Id ou nome do time responsável; só o Ember usa, e o líder disponível do time passa a ser o responsável do card." },
+                "team": { "type": "string", "description": param(locale, CREATE_CARD, "team") },
             }),
             &["title"],
         ),
         tool(
+            locale,
             MOVE_CARD,
-            "Move um card seu, ou o da conversa atual, para outra coluna.",
             json!({
                 "id": { "type": "string" },
                 "column": { "type": "string", "enum": movable },
@@ -284,21 +303,21 @@ pub fn definitions() -> Vec<Value> {
             &["id", "column"],
         ),
         tool(
+            locale,
             UPDATE_CARD,
-            "Edita título/descrição/esforço/modo de execução de um card, marca etapas concluídas (completed_stage_ids) e retorna a próxima etapa pendente.",
             json!({
                 "id": { "type": "string" },
                 "title": { "type": "string", "maxLength": MAX_TITLE_CHARS },
                 "description": { "type": "string" },
-                "effort": { "type": "integer", "enum": [1, 2, 3, 5, 8, 13], "description": "Esforço Fibonacci (1, 2, 3, 5, 8 ou 13)." },
+                "effort": { "type": "integer", "enum": [1, 2, 3, 5, 8, 13], "description": param(locale, UPDATE_CARD, "effort") },
                 "execution_style": { "type": "string", "enum": ["team", "solo"] },
                 "completed_stage_ids": { "type": "array", "items": { "type": "string" } },
             }),
             &["id"],
         ),
         tool(
+            locale,
             BACKLOG_ADD_LABEL,
-            "Adiciona uma etiqueta a um card do backlog; a etiqueta não pode repetir uma que o card já tem, sem diferença de maiúsculas.",
             json!({
                 "item_id": { "type": "string" },
                 "label": { "type": "string", "maxLength": BACKLOG_LABEL_MAX_CHARS },
@@ -306,8 +325,8 @@ pub fn definitions() -> Vec<Value> {
             &["item_id", "label"],
         ),
         tool(
+            locale,
             BACKLOG_REMOVE_LABEL,
-            "Remove uma etiqueta de um card do backlog.",
             json!({
                 "item_id": { "type": "string" },
                 "label": { "type": "string" },
@@ -315,46 +334,46 @@ pub fn definitions() -> Vec<Value> {
             &["item_id", "label"],
         ),
         tool(
+            locale,
             BACKLOG_SET_RESPONSIBLE,
-            "Define ou troca o agente responsável por um card do backlog (opcionalmente public_id curto e execution_style team|solo).",
             json!({
                 "item_id": { "type": "string" },
                 "agent": { "type": "string" },
-                "public_id": { "type": "string", "description": "Código curto do card (ex: FIL01, ANIM01)." },
+                "public_id": { "type": "string", "description": param(locale, BACKLOG_SET_RESPONSIBLE, "public_id") },
                 "execution_style": { "type": "string", "enum": ["team", "solo"] },
             }),
             &["item_id", "agent"],
         ),
         tool(
+            locale,
             SUBMIT_FOR_REVIEW,
-            "Envia o card para In review e abre o popup de validação final para o usuário concluir ou devolver a task. Chame somente quando toda a implementação e validação estiverem concluídas.",
             json!({
-                "item_id": { "type": "string", "description": "ID do card (opcional dentro de um turno de card)." },
-                "note": { "type": "string", "description": "Resumo curto do que foi entregue/validado." },
+                "item_id": { "type": "string", "description": param(locale, SUBMIT_FOR_REVIEW, "item_id") },
+                "note": { "type": "string", "description": param(locale, SUBMIT_FOR_REVIEW, "note") },
             }),
             &[],
         ),
         tool(
+            locale,
             BACKLOG_ARCHIVE_ITEM,
-            "Arquiva um card do backlog: ele sai do quadro e das listagens, mas pode ser restaurado.",
             json!({ "item_id": { "type": "string" } }),
             &["item_id"],
         ),
         tool(
+            locale,
             BACKLOG_RESTORE_ITEM,
-            "Restaura um card arquivado do backlog.",
             json!({ "item_id": { "type": "string" } }),
             &["item_id"],
         ),
         tool(
+            locale,
             BACKLOG_DELETE_ITEM,
-            "Remove um card do backlog de vez. Não remove card em andamento nem card com plano.",
             json!({ "item_id": { "type": "string" } }),
             &["item_id"],
         ),
         tool(
+            locale,
             REQUEST_DECISION,
-            "Pede uma decisão ao usuário com pergunta direta e curta (title). Use detail apenas para contexto breve, NUNCA cole planos completos ou listas de passos aqui (para planos use save_item_plan). Depois de chamar, termine a resposta.",
             json!({
                 "kind": { "type": "string", "enum": decision_kinds },
                 "title": { "type": "string" },
@@ -364,8 +383,8 @@ pub fn definitions() -> Vec<Value> {
             &["kind", "title"],
         ),
         tool(
+            locale,
             PROPOSE_REQUEST,
-            "Indica que esta resposta merece virar um pedido no backlog; o usuário decide com um botão. Não espera resposta: continue e escreva o texto normalmente.",
             json!({
                 "title": { "type": "string", "maxLength": MAX_TITLE_CHARS },
                 "detail": { "type": "string" },
@@ -373,8 +392,8 @@ pub fn definitions() -> Vec<Value> {
             &["title"],
         ),
         tool(
+            locale,
             DELEGATE,
-            "Delega a outro agente (até 5 por resposta; sem notify:true, informe agent, task, what, why, done e returns; com notify:true, informe só agent e task). Não parafraseie o pedido do usuário: o card o traz literal.",
             json!({
                 "agent": { "type": "string" },
                 "what": { "type": "string", "maxLength": WHAT_MAX_CHARS },
@@ -394,14 +413,14 @@ pub fn definitions() -> Vec<Value> {
             &["agent", "task"],
         ),
         tool(
+            locale,
             GET_VARIABLES,
-            "Lista as variáveis da tarefa que você pode ver, com tipo, escopo e valor.",
             json!({}),
             &[],
         ),
         tool(
+            locale,
             SET_VARIABLE,
-            "Grava uma variável da tarefa. Variáveis da tarefa são compartilhadas por padrão: todos os agentes leem e alteram. Use share false só para rascunho pessoal, visível apenas a você; share só vale ao criar a variável. op set troca o valor; op append acrescenta um item a uma lista.",
             json!({
                 "name": { "type": "string" },
                 "op": { "type": "string", "enum": [OP_SET, OP_APPEND] },
@@ -411,28 +430,25 @@ pub fn definitions() -> Vec<Value> {
             &["name", "op", "value"],
         ),
         tool(
+            locale,
             GET_ORCHESTRATION,
-            "Lê os times, as camadas e as regras de passagem do Vokia, com a posição de cada agente.",
             json!({}),
             &[],
         ),
         tool(
+            locale,
             LIST_AGENTS,
-            "Lista os agentes do elenco, com nome, papel e instruções.",
             json!({}),
             &[],
         ),
         tool(
+            locale,
             SAVE_ITEM_PLAN,
-            &format!(
-                "Grava o plano de um card do backlog. state vazio limpa o plano; proposto exige proposal; vinculado exige plan com id (ID público curto), name (título bem resumido) e meta (estimativa para execução por LLM em minutos, ex: '~5min', '~15min'). Defina public_id bem curto (ex: FIL01, ANIM01) na triagem. {}",
-                crate::plan_proposal::PLAN_PROTOCOL_HINT
-            ),
             json!({
                 "item_id": { "type": "string" },
                 "state": { "type": "string" },
-                "public_id": { "type": "string", "description": "Identificador público curto do card (ex: FIL01, ANIM01)." },
-                "proposal": { "type": "string", "description": "Texto do plano no formato #plano-pronto." },
+                "public_id": { "type": "string", "description": param(locale, SAVE_ITEM_PLAN, "public_id") },
+                "proposal": { "type": "string", "description": param(locale, SAVE_ITEM_PLAN, "proposal") },
                 "plan": {
                     "type": "object",
                     "properties": {
@@ -446,8 +462,8 @@ pub fn definitions() -> Vec<Value> {
             &["item_id", "state"],
         ),
         tool(
+            locale,
             ARTIFACT_SET_CRITERION,
-            "Marca ou desmarca um critério do plano de um card. artifact_id é plano-<id do card>; criterion_id é c<n>, onde n é o número da etapa do plano.",
             json!({
                 "artifact_id": { "type": "string" },
                 "criterion_id": { "type": "string" },
@@ -456,8 +472,8 @@ pub fn definitions() -> Vec<Value> {
             &["artifact_id", "criterion_id", "done"],
         ),
         tool(
+            locale,
             ARTIFACT,
-            "Gerencia artefatos do projeto (documentos, especificações, checklists, decisões, arquiteturas e arquivos locais como vídeo, imagem, áudio ou PDF). Opções de op: list, read, create, update, check.",
             json!({
                 "op": { "type": "string", "enum": ARTIFACT_OPS },
                 "id": { "type": "string" },
@@ -474,14 +490,14 @@ pub fn definitions() -> Vec<Value> {
             &["op"],
         ),
         tool(
+            locale,
             LIST_MOVEMENTS,
-            "Lista as passagens de trabalho recentes entre agentes do projeto.",
             json!({}),
             &[],
         ),
         tool(
+            locale,
             POST_CHANNEL_MESSAGE,
-            "Escreve uma mensagem num canal do projeto do qual você é membro.",
             json!({
                 "channel": { "type": "string" },
                 "text": { "type": "string" },
@@ -489,37 +505,57 @@ pub fn definitions() -> Vec<Value> {
             &["channel", "text"],
         ),
         tool(
+            locale,
             MEMORY_GRAPH_QUERY,
-            "Consulta o grafo de memória do projeto (decisões, palavras-chave, memórias, arquivos e cards conectados em 2-hop). Use ANTES de editar ou planejar passando palavras-chave ou o ID da task (ex: 'item-123') para obter contexto enxuto e relevante.",
             json!({
-                "query": { "type": "string", "description": "Palavras-chave, ID da task (ex: item-123), arquivo ou conceito para buscar no grafo." },
+                "query": { "type": "string" },
                 "limit": { "type": "integer" },
+                "intent": { "type": "string", "enum": ["why", "dependencies", "change"] },
             }),
             &["query"],
         ),
         tool(
+            locale,
             MEMORY_GRAPH_SAVE,
-            "Salva decisão arquitetural, visão macro ou mapa de arquivos no grafo (palavras-chave, arquivos, task). Plano/artefato: só id e título, sem copiar o conteúdo.",
             json!({
                 "fact": { "type": "string" },
-                "category": { "type": "string", "description": "decisao | macro | mapa-arquivos | padrao" },
-                "keywords": { "type": "array", "items": { "type": "string" }, "description": "Palavras-chave de domínio para conectar no grafo." },
+                "category": { "type": "string", "description": param(locale, MEMORY_GRAPH_SAVE, "category") },
+                "keywords": { "type": "array", "items": { "type": "string" }, "description": param(locale, MEMORY_GRAPH_SAVE, "keywords") },
                 "files": { "type": "array", "items": { "type": "string" } },
                 "card_id": { "type": "string" },
+                "relations": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "to": { "type": "string" },
+                            "predicate": { "type": "string", "enum": ["depends_on", "part_of", "contradicts", "decided_for"] },
+                        },
+                    },
+                },
             }),
             &["fact"],
         ),
+        tool(
+            locale,
+            REPORT_PROBLEM,
+            json!({
+                "problem": { "type": "string", "maxLength": PROBLEM_MAX_CHARS },
+                "item_id": { "type": "string" },
+            }),
+            &["problem"],
+        ),
         // Sem execução em `call`: o protocolo repassa ao dispatcher, que pede o consentimento.
         tool(
+            locale,
             FIRECRAWL,
-            "Lê no Vokia: firecrawl_scrape {url}, firecrawl_parse {filePath} (PDF/Office). firecrawl_search {query} usa a nuvem e pede consentimento.",
             json!({ "tool": { "type": "string" }, "arguments": { "type": "object" } }),
             &["tool"],
         ),
         // Sem execução em `call`: é assíncrona e o protocolo a chama direto, com a pasta e as autorizações do Binding.
         tool(
+            locale,
             SHELL,
-            "Roda comandos bash na pasta do projeto, em paralelo. Fora da allowlist pede autorização. Devolve exit, stdout e stderr.",
             json!({
                 "commands": { "type": "array", "items": { "type": "string" }, "maxItems": shell::MAX_COMMANDS },
                 "timeoutMs": { "type": "integer" },
@@ -527,14 +563,14 @@ pub fn definitions() -> Vec<Value> {
             &["commands"],
         ),
         tool(
+            locale,
             APP_COMMANDS_LIST,
-            "Lista os comandos administrativos do Vokia (papéis, agentes, orquestração, provedores, canais, projetos, configurações) com o schema de cada um.",
             json!({ "domain": { "type": "string", "enum": COMMAND_DOMAINS } }),
             &[],
         ),
         tool(
+            locale,
             APP_COMMAND_CALL,
-            "Executa um comando administrativo do Vokia pelo nome, com os argumentos do schema listado por app_commands_list.",
             json!({
                 "name": { "type": "string" },
                 "arguments": { "type": "object" },
@@ -544,6 +580,10 @@ pub fn definitions() -> Vec<Value> {
     ]
 }
 
+fn param(locale: Locale, tool: &str, field: &str) -> &'static str {
+    text(locale, &format!("{TOOL_TEXT_PREFIX}.{tool}.params.{field}"))
+}
+
 pub(super) fn decision_kind_names() -> Vec<&'static str> {
     DecisionKind::ALL
         .into_iter()
@@ -551,7 +591,16 @@ pub(super) fn decision_kind_names() -> Vec<&'static str> {
         .collect()
 }
 
-fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> Value {
+fn tool(locale: Locale, name: &str, properties: Value, required: &[&str]) -> Value {
+    let max_delegations = MAX_DELEGATIONS_PER_REPLY.to_string();
+    let description = format(
+        locale,
+        &format!("{TOOL_TEXT_PREFIX}.{name}.description"),
+        &[
+            ("max", &max_delegations),
+            ("planHint", plan_protocol_hint(locale)),
+        ],
+    );
     json!({
         "name": name,
         "description": description,
@@ -601,6 +650,7 @@ pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -
         POST_CHANNEL_MESSAGE => {
             parse(name, arguments).and_then(|args| post_channel_message(app, binding, args))
         }
+        REPORT_PROBLEM => parse(name, arguments).and_then(|args| report_problem(app, binding, args)),
         MEMORY_GRAPH_QUERY => {
             parse(name, arguments).and_then(|args: McpMemoryQueryArgs| {
                 let res = crate::commands::learning::memory_graph_query_exec(
@@ -610,6 +660,7 @@ pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -
                         query: args.query,
                         limit: args.limit,
                         compact: false,
+                        intent: args.intent,
                     },
                 )?;
                 to_json(&serde_json::json!({ "compactContext": res.compact_context }))
@@ -630,6 +681,7 @@ pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -
                         room: None,
                         supersede_id: None,
                         keywords: args.keywords,
+                        relations: args.relations,
                     },
                 )?;
                 to_json(&res)
@@ -669,7 +721,7 @@ fn describe_parse_issue(tool: &str, arguments: &Value, error_text: &str) -> Opti
     if error_text.starts_with("missing field `") {
         return None;
     }
-    let schema = definitions()
+    let schema = definitions(Locale::default())
         .into_iter()
         .find(|def| def["name"].as_str() == Some(tool))?;
     let properties = schema["inputSchema"]["properties"].as_object()?;

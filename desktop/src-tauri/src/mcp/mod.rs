@@ -24,6 +24,7 @@ pub use stdio_relay::{
     McpRelayManager, RelayEndpoint, RelaySessionGuard, StdioMcpServerConfig, VokiaMcpBridge,
 };
 pub use tools::ToolScope;
+pub(crate) use tools::MAX_DELEGATIONS_PER_REPLY;
 pub use slot::{Delegation, DelegationIntent, ExchangeOutcome, ExchangeSlot, SlotDecision};
 
 pub const SERVER_NAME: &str = "vokia";
@@ -131,5 +132,17 @@ mod user_request_tests;
 mod stage_brief_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_memory_graph_tests.rs"]
+mod memory_graph_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_shell_tests.rs"]
 mod shell_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_problem_report_tests.rs"]
+mod problem_report_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_btw_tests.rs"]
+mod btw_tests;

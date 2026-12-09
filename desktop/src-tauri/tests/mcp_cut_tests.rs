@@ -5,12 +5,13 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use super::super::prompts::role;
 use super::*;
 use crate::agents::{Agent, AgentRegistry};
+use crate::i18n::Locale;
 use crate::task::TaskKind;
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 const TOOLS_RULE_TEXT: &str =
-    "Use Vokia tools to read and update the backlog, request user decisions and manage task variables; NEVER invent IDs or paste full plans into request_decision.";
+    "Use Vokia tools to read and update the backlog, request user decisions and manage task variables.";
 const DELEGATE_TOOL_TEXT: &str = "delegate (agent, what, why, task, done, returns";
 const OLD_MARKERS: [&str; 6] = ["#card", "#decisao", "@<Name>", "$name", "@time", "+= item"];
 
@@ -79,8 +80,8 @@ fn regra_de_ferramentas_so_entra_no_papel_quando_ha_mcp() {
         let (axiom, _) = axiom_and_vexa();
         let profile = team.profile(&axiom).expect("perfil");
 
-        let with = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::Mcp, crate::mcp::ToolScope::Coordinator, None);
-        let without = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::None, crate::mcp::ToolScope::Coordinator, None);
+        let with = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::Mcp, crate::mcp::ToolScope::Coordinator, None, Locale::EnUs);
+        let without = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::None, crate::mcp::ToolScope::Coordinator, None, Locale::EnUs);
 
         assert!(with.contains(TOOLS_RULE_TEXT), "{with}");
         assert!(with.contains(DELEGATE_TOOL_TEXT), "{with}");
@@ -96,8 +97,8 @@ fn papel_ensina_a_sintaxe_de_texto_so_sem_mcp() {
         let (axiom, _) = axiom_and_vexa();
         let profile = team.profile(&axiom).expect("perfil");
 
-        let with = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::Mcp, crate::mcp::ToolScope::Coordinator, None);
-        let without = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::None, crate::mcp::ToolScope::Coordinator, None);
+        let with = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::Mcp, crate::mcp::ToolScope::Coordinator, None, Locale::EnUs);
+        let without = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::None, crate::mcp::ToolScope::Coordinator, None, Locale::EnUs);
 
         for marker in OLD_MARKERS {
             assert!(!with.contains(marker), "com MCP {marker}: {with}");
@@ -114,8 +115,8 @@ fn prompt_do_passo_ensina_as_ferramentas_com_mcp_e_a_sintaxe_de_texto_sem_mcp() 
     let definition = empty_definition(axiom.clone());
     let cache = Cache::default();
 
-    let with = StepPrompts::build(&cache, &definition, &axiom, "Faça", crate::orchestrator::prompts::ToolPromptMode::Mcp, None);
-    let without = StepPrompts::build(&cache, &definition, &axiom, "Faça", crate::orchestrator::prompts::ToolPromptMode::None, None);
+    let with = StepPrompts::build(&cache, &definition, &axiom, "Faça", crate::orchestrator::prompts::ToolPromptMode::Mcp, None, Locale::EnUs);
+    let without = StepPrompts::build(&cache, &definition, &axiom, "Faça", crate::orchestrator::prompts::ToolPromptMode::None, None, Locale::EnUs);
 
     for prompt in [&with.opening, &with.follow_up, &with.minimal] {
         assert!(!prompt.contains("set_variable"), "sem variáveis, prompt MCP compacto: {prompt}");
@@ -142,10 +143,10 @@ instruction: Faça", "follow_up traz só o pedido");
 fn next_turn_passa_a_vez_ao_agente_delegado_e_empilha_quem_pediu() {
     let (axiom, vexa) = axiom_and_vexa();
     let definition = empty_definition(axiom.clone());
-    let turn = Turn::first(&definition, &axiom, "Faça");
+    let turn = Turn::first(&definition, &axiom, "Faça", Locale::PtBr);
     let delegation = (vexa.clone(), "Revise".to_string());
 
-    let next = next_turn(&definition, &turn, "feed", Some(&delegation))
+    let next = next_turn(&definition, &turn, "feed", Some(&delegation), Locale::PtBr)
         .expect("deveria haver próximo turno");
 
     assert_eq!(next.speaker, vexa);
@@ -158,10 +159,12 @@ fn mencao_do_usuario_na_barra_chega_intacta_ao_primeiro_turno() {
     let (axiom, _) = axiom_and_vexa();
     let definition = empty_definition(axiom.clone());
 
-    let turn = Turn::first(&definition, &axiom, "@Vexa revise o login");
+    let turn = Turn::first(&definition, &axiom, "@Vexa revise o login", Locale::PtBr);
 
     assert_eq!(turn.base, "Pedido do usuário: @Vexa revise o login");
     assert_eq!(turn.received, "@Vexa revise o login");
+    let turn_en = Turn::first(&definition, &axiom, "@Vexa fix login", Locale::EnUs);
+    assert_eq!(turn_en.base, "User request: @Vexa fix login");
 }
 
 fn registered(agent: Agent, request: &str) -> Delegation {
@@ -207,12 +210,12 @@ fn se_ferramenta_e_texto_divergem_a_ferramenta_vale_e_o_texto_sozinho_tambem_del
 fn resposta_de_quem_foi_chamado_sem_delegacao_nao_gera_turno_de_volta() {
     let (axiom, vexa) = axiom_and_vexa();
     let definition = empty_definition(axiom.clone());
-    let first = Turn::first(&definition, &axiom, "Faça");
+    let first = Turn::first(&definition, &axiom, "Faça", Locale::PtBr);
     let delegation = (vexa.clone(), "Revise".to_string());
-    let helper_turn = next_turn(&definition, &first, "feed", Some(&delegation))
+    let helper_turn = next_turn(&definition, &first, "feed", Some(&delegation), Locale::PtBr)
         .expect("deveria haver turno do colega");
 
-    let back = next_turn(&definition, &helper_turn, "Entendi", None);
+    let back = next_turn(&definition, &helper_turn, "Entendi", None, Locale::PtBr);
 
     assert!(back.is_none());
 }

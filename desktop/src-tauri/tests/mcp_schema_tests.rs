@@ -7,7 +7,8 @@ use super::backlog::{
     SubmitForReviewArgs, UpdateArgs,
 };
 use super::coordination::{
-    CommandsListArgs, DecisionArgs, DelegateArgs, PostChannelArgs, ProposalArgs, SetVariableArgs,
+    CommandsListArgs, DecisionArgs, DelegateArgs, PostChannelArgs, ProposalArgs, ReportProblemArgs,
+    SetVariableArgs,
 };
 use super::shell::ShellArgs;
 use super::*;
@@ -42,6 +43,7 @@ fn decoder_of(tool: &str) -> Option<Decode> {
         ARTIFACT_SET_CRITERION => decode::<CriterionArgs>,
         ARTIFACT => decode::<ArtifactArgs>,
         POST_CHANNEL_MESSAGE => decode::<PostChannelArgs>,
+        REPORT_PROBLEM => decode::<ReportProblemArgs>,
         MEMORY_GRAPH_QUERY => decode::<McpMemoryQueryArgs>,
         MEMORY_GRAPH_SAVE => decode::<McpMemorySaveArgs>,
         APP_COMMANDS_LIST => decode::<CommandsListArgs>,
@@ -88,7 +90,7 @@ fn without(arguments: &Map<String, Value>, field: &str) -> Value {
 #[test]
 fn todo_campo_do_schema_publicado_e_consumido_pela_struct_da_tool() {
     let mut problems = Vec::new();
-    for definition in definitions() {
+    for definition in definitions(crate::i18n::Locale::PtBr) {
         let tool = definition["name"].as_str().expect("nome").to_string();
         let properties = definition["inputSchema"]["properties"].as_object().expect("properties");
         if properties.is_empty() || FORWARDED_TOOLS.contains(&tool.as_str()) {

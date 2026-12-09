@@ -42,7 +42,9 @@ use super::loop_guard::{
     LOOP_MESSAGE, LOOP_REPEAT_LIMIT, PASS_REPEAT_LIMIT, REJECTION_LIMIT, SEM_AVANCO_LIMIT,
 };
 use super::delegation_brief::{role_summary, BriefFields};
-use super::prompts::{StepPrompts, ToolPromptMode, ALTERNATE_INSTRUCTION, REJECTION_PREFIX};
+use super::prompts::{
+    alternate_instruction, rejection_attempts_left, rejection_prefix, StepPrompts, ToolPromptMode,
+};
 use super::session_pool::ExchangeSessions;
 use super::text_fallback::{read_reply, TextContext, TextReply};
 
@@ -196,7 +198,8 @@ pub(super) async fn run_turns(
     let scope = exchange.scope();
     let project_id = key.project_id;
     let origin = key.agent.clone();
-    let mut turn = Turn::first(definition, &origin, request);
+    let locale = crate::i18n::locale_from_app(app);
+    let mut turn = Turn::first(definition, &origin, request, locale);
     let mut counters = Counters::default();
     counters.kind = definition.kind;
     counters.acted.push(origin.clone());
@@ -256,9 +259,10 @@ pub(super) async fn run_turns(
                 cache,
                 definition,
                 &turn.speaker,
-                &turn.instruction(),
+                &turn.instruction(locale),
                 tool_mode,
                 card.as_deref(),
+                locale,
             ))
         })?;
         let turn_started = std::time::Instant::now();
@@ -555,7 +559,7 @@ pub(super) async fn run_turns(
                 &confirmations,
             );
             if let Some(shown) = shown {
-                let to = next_turn(definition, &turn, &visible, None)
+                let to = next_turn(definition, &turn, &visible, None, locale)
                     .map_or(Speaker::User, |next| Speaker::from(next.speaker));
                 emit_message(
                     app,
@@ -585,7 +589,11 @@ pub(super) async fn run_turns(
                 }
             }
             sessions.review(&turn.speaker, rejections, 0).await;
-            turn.rejection = Some(rejected.join("; "));
+            turn.rejection = Some(format!(
+                "{}; {}",
+                rejected.join("; "),
+                rejection_attempts_left(REJECTION_LIMIT - rejections, locale)
+            ));
             continue;
         }
         rejections = 0;
@@ -835,6 +843,7 @@ pub(super) async fn run_turns(
             &turn,
             feed.as_deref().unwrap_or_default(),
             delegation.as_ref(),
+            locale,
         );
         let to = final_recipient(definition, &turn, next.as_ref(), exchange.reply_to);
         if let Some(text) = &feed {
@@ -1684,19 +1693,20 @@ impl Turn {
         }
     }
 
-    fn first(definition: &TaskDefinition, origin: &Agent, request: &str) -> Self {
+    fn first(
+        definition: &TaskDefinition,
+        origin: &Agent,
+        request: &str,
+        locale: crate::i18n::Locale,
+    ) -> Self {
         let speaker = first_speaker(definition, origin);
-        Self::new(
-            speaker,
-            &format!("Pedido do usuário: {request}"),
-            request,
-            Vec::new(),
-        )
+        let base = crate::i18n::format(locale, "prompts.userRequest", &[("request", request)]);
+        Self::new(speaker, &base, request, Vec::new())
     }
 
-    fn instruction(&self) -> String {
+    fn instruction(&self, locale: crate::i18n::Locale) -> String {
         match &self.rejection {
-            Some(motive) => format!("{REJECTION_PREFIX}{motive}. {}", self.base),
+            Some(motive) => format!("{}{motive}. {}", rejection_prefix(locale), self.base),
             None => self.base.clone(),
         }
     }
@@ -1708,11 +1718,17 @@ fn next_turn(
     turn: &Turn,
     feed: &str,
     delegation: Option<&(Agent, String)>,
+    locale: crate::i18n::Locale,
 ) -> Option<Turn> {
     let speaker = turn.speaker.clone();
     if definition.alternate {
         let agent = next_participant(&definition.participants, &speaker);
-        return Some(Turn::new(agent, ALTERNATE_INSTRUCTION, feed, Vec::new()));
+        return Some(Turn::new(
+            agent,
+            alternate_instruction(locale),
+            feed,
+            Vec::new(),
+        ));
     }
     let (helper, request) = delegation?;
     let mut requesters = turn.requesters.clone();

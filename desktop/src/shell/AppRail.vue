@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import {
   PAGE_LABELS,
   PROJECT_LIST_PAGE,
-  PROJECT_TOOLS,
+  VISIBLE_PROJECT_TOOLS,
   RAIL_COLLAPSED_WIDTH,
   RAIL_EXPANDED_WIDTH,
   WORKSPACE_ITEMS,
@@ -263,7 +263,7 @@ function toggleProject(project: Project) {
           <div class="flex min-h-0 flex-col gap-0.5 overflow-hidden">
             <UiHandLine class="mx-1.5 my-0.75 h-1.5 text-line" />
             <button
-              v-for="item in PROJECT_TOOLS"
+              v-for="item in VISIBLE_PROJECT_TOOLS"
               :key="item.page"
               type="button"
               :class="[itemSize, isActiveSubpage(project.name, item.page) ? ITEM_ON : ITEM_OFF]"

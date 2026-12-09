@@ -62,13 +62,27 @@ fn pedido_sem_canal_chega_ao_agente_identico_byte_a_byte() {
 fn nota_do_canal_entra_uma_vez_no_fim_do_pedido() {
     let found = FoundChannel {
         id: 1,
-        note: channel_note("front", &["Vexa".to_string(), "Kairo".to_string()], &[]),
+        note: channel_note(
+            "front",
+            &["Vexa".to_string(), "Kairo".to_string()],
+            &[],
+            crate::i18n::Locale::EnUs,
+        ),
     };
 
     let request = with_channel_note("faça isso", Some(&found));
 
     assert!(request.starts_with("faça isso\nMessage sent in channel #front (members: Vexa, Kairo)."));
     assert!(request.contains("#convidar-canal"));
+
+    let note_pt = channel_note(
+        "front",
+        &["Vexa".to_string(), "Kairo".to_string()],
+        &[],
+        crate::i18n::Locale::PtBr,
+    );
+    assert!(note_pt.starts_with("Mensagem enviada no canal #front (membros: Vexa, Kairo)."));
+    assert!(note_pt.contains("#convidar-canal"));
 }
 
 mod dispatch {

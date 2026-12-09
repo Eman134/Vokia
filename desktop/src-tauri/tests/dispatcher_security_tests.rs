@@ -5,10 +5,14 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use serde_json::json;
 use tauri::Manager;
 
-use super::{dispatch_for_project, list_commands_filtered};
+use super::{catalog, dispatch_for_project, list_commands_filtered, list_commands_for_locale, CommandPolicy};
+use crate::commands::error::CommandError;
 use crate::db::{Db, DbState, NewProject, ORIGIN_FOLDER};
 use crate::events::Agent;
+use crate::i18n::Locale;
 use crate::mcp::support::build_app;
+
+const APP_LANGUAGE_SETTING: &str = "app_language";
 use crate::orchestrator::command_consent::{COMMAND_CONFIRM_ALLOW, COMMAND_CONFIRM_DENY};
 use crate::state::AppState;
 
@@ -219,4 +223,127 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
         !snap_after_allow.items.iter().any(|item| item.id == item_id),
         "aprovação do usuário deve executar a exclusão do card"
     );
+}
+
+#[test]
+fn dispatcher_catalog_and_errors_respect_app_language() {
+    for cmd in catalog() {
+        for locale in [Locale::PtBr, Locale::EnUs] {
+            assert!(
+                !cmd.description(locale).trim().is_empty(),
+                "missing description for {} in {:?}",
+                cmd.name,
+                locale
+            );
+            if cmd.policy != CommandPolicy::UiOnly {
+                assert!(
+                    !cmd.when_to_use(locale).trim().is_empty(),
+                    "missing when_to_use for {} in {:?}",
+                    cmd.name,
+                    locale
+                );
+            }
+        }
+    }
+
+    let pt_cmds = list_commands_for_locale(Some("artifacts"), Locale::PtBr);
+    let en_cmds = list_commands_for_locale(Some("artifacts"), Locale::EnUs);
+    let pt_create = pt_cmds.iter().find(|c| c["name"] == "create_artifact").unwrap();
+    let en_create = en_cmds.iter().find(|c| c["name"] == "create_artifact").unwrap();
+    assert!(pt_create["description"].as_str().unwrap().contains("Cria um artefato livre."));
+    assert!(en_create["description"].as_str().unwrap().contains("Creates a free-form artifact."));
+    assert!(pt_create["inputSchema"]["properties"]["body"]["description"]
+        .as_str()
+        .unwrap()
+        .contains("template do tipo"));
+    assert!(en_create["inputSchema"]["properties"]["body"]["description"]
+        .as_str()
+        .unwrap()
+        .contains("uses the kind template"));
+
+    let dir = temp_dir("dispatcher-i18n");
+    let app = build_app(&dir);
+    let handle = app.handle();
+    let db_state = handle.state::<DbState>();
+    let db = db_state.require().unwrap();
+    let p1 = create_project(db, "Alpha", "/tmp/alpha");
+    let p2 = create_project(db, "Beta", "/tmp/beta");
+    let agent = Agent::axiom();
+
+    db.save_setting(APP_LANGUAGE_SETTING, "en-US").unwrap();
+
+    let ui_err = tauri::async_runtime::block_on(dispatch_for_project(
+        handle,
+        Some(&agent),
+        Some(p1),
+        "pick_folder",
+        json!({}),
+    ))
+    .unwrap()
+    .unwrap_err();
+    assert!(ui_err.contains("UI-only command"), "{ui_err}");
+    assert_eq!(CommandError::classify_message(ui_err).code, "UI_ONLY");
+
+    let user_err = tauri::async_runtime::block_on(dispatch_for_project(
+        handle,
+        Some(&agent),
+        Some(p1),
+        "delete_project",
+        json!({ "id": p1 }),
+    ))
+    .unwrap()
+    .unwrap_err();
+    assert!(user_err.contains("User-only command"), "{user_err}");
+    assert_eq!(CommandError::classify_message(user_err).code, "USER_ONLY");
+
+    let cross_err = tauri::async_runtime::block_on(dispatch_for_project(
+        handle,
+        Some(&agent),
+        Some(p1),
+        "list_backlog",
+        json!({ "projectId": p2 }),
+    ))
+    .unwrap()
+    .unwrap_err();
+    assert!(cross_err.contains("Access denied"), "{cross_err}");
+    assert_eq!(CommandError::classify_message(cross_err).code, "FORBIDDEN_PROJECT");
+
+    let parse_err = tauri::async_runtime::block_on(dispatch_for_project(
+        handle,
+        None,
+        Some(p1),
+        "create_sprint",
+        json!({ "projectId": p1 }),
+    ))
+    .unwrap()
+    .unwrap_err();
+    assert!(parse_err.starts_with("Invalid arguments:"), "{parse_err}");
+    assert_eq!(CommandError::classify_message(parse_err).code, "INVALID_ARGS");
+
+    let confirm_en = tauri::async_runtime::block_on(dispatch_for_project(
+        handle,
+        Some(&agent),
+        Some(p1),
+        "delete_backlog_item",
+        json!({ "projectId": p1, "itemId": "missing" }),
+    ))
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        confirm_en["message"],
+        "Destructive action awaiting user confirmation on the decision card."
+    );
+
+    db.save_setting(APP_LANGUAGE_SETTING, "pt-BR").unwrap();
+    let ui_pt = tauri::async_runtime::block_on(dispatch_for_project(
+        handle,
+        Some(&agent),
+        Some(p1),
+        "pick_folder",
+        json!({}),
+    ))
+    .unwrap()
+    .unwrap_err();
+    assert!(ui_pt.contains("Comando exclusivo da interface gráfica"), "{ui_pt}");
+    assert_eq!(CommandError::classify_message(ui_pt).code, "UI_ONLY");
 }

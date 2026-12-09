@@ -7,7 +7,7 @@ use crate::agents::Agent;
 
 const REGISTERED: &str = "Delegação registrada.";
 const REPLACED: &str = "Delegação a Vexa atualizada: a anterior, do mesmo tipo e item nesta resposta, foi substituída.";
-const LIMIT: &str = "Limite de delegações por resposta atingido.";
+const LIMIT: &str = "Limite de 5 delegações com retorno por resposta atingido; avisos com notify true ainda cabem.";
 const EMPTY_TASK: &str = "Informe o campo task da delegação: o que entregar, descrito como resultado.";
 const TO_SELF: &str = "Você não pode delegar a si mesmo.";
 const MAX_PER_REPLY: usize = 5;
@@ -234,13 +234,15 @@ fn aviso_nao_ocupa_vaga_e_o_teto_recusa_a_delegacao_alem_de_cinco() {
         "delegate",
         json!({ "agent": "Ember", "task": "Aviso", "notify": true }),
     );
-    for card in &cards[..MAX_PER_REPLY] {
+    for (index, card) in cards[..MAX_PER_REPLY].iter().enumerate() {
         let outcome = world.call(
             &axiom,
             "delegate",
             with(work("Vexa", "Faça"), json!({ "item_id": card })),
         );
         assert!(!outcome.is_error, "{}", outcome.text);
+        let header = format!("Delegações nesta resposta ({} de {MAX_PER_REPLY} com retorno):", index + 1);
+        assert!(outcome.text.contains(&header), "{}", outcome.text);
     }
     let refused = world.call(
         &axiom,
@@ -252,6 +254,64 @@ fn aviso_nao_ocupa_vaga_e_o_teto_recusa_a_delegacao_alem_de_cinco() {
     assert!(refused.is_error);
     assert_eq!(refused.text, LIMIT);
     assert_eq!(collected.delegations.len(), 1 + MAX_PER_REPLY);
+}
+
+#[test]
+fn em_ingles_o_retorno_mostra_o_contador_e_o_teto_explica_o_limite() {
+    let world = world();
+    world
+        .db()
+        .save_setting("app_language", "en-US")
+        .expect("idioma do teste");
+    let project = world.project("a");
+    let axiom = world.leader(project);
+    let cards: Vec<String> = (1..=MAX_PER_REPLY + 1)
+        .map(|n| world.create(&axiom, &format!("Card {n}")))
+        .collect();
+
+    axiom.slot.begin(None, None, None);
+    let notice = world.call(
+        &axiom,
+        "delegate",
+        json!({ "agent": "Ember", "task": "Heads-up", "notify": true }),
+    );
+    let mut last = None;
+    for card in &cards[..MAX_PER_REPLY] {
+        last = Some(world.call(
+            &axiom,
+            "delegate",
+            with(work("Vexa", "Do it"), json!({ "item_id": card })),
+        ));
+    }
+    let refused = world.call(
+        &axiom,
+        "delegate",
+        with(work("Vexa", "Do it"), json!({ "item_id": cards[MAX_PER_REPLY] })),
+    );
+    axiom.slot.end();
+
+    assert!(notice.text.starts_with("Delegation registered."), "{}", notice.text);
+    assert!(
+        notice.text.contains("Delegations in this reply (0 of 5 with a return):"),
+        "{}",
+        notice.text
+    );
+    assert!(
+        notice.text.contains("Ember · general · no item · notice, answer comes back to you"),
+        "{}",
+        notice.text
+    );
+    let last = last.expect("delegações");
+    assert!(
+        last.text.contains("Delegations in this reply (5 of 5 with a return):"),
+        "{}",
+        last.text
+    );
+    assert!(refused.is_error);
+    assert_eq!(
+        refused.text,
+        "Limit of 5 delegations with a return per reply reached; notices with notify true still fit."
+    );
 }
 
 #[test]
@@ -601,7 +661,7 @@ fn delegate_leva_ping_seconds_ao_slot_e_o_schema_publica_os_limites() {
     assert_eq!(with_ping.delegations[0].intent.ping_seconds, Some(45));
     assert_eq!(without_ping.delegations[0].intent.ping_seconds, None);
 
-    let definitions = crate::mcp::tools::definitions();
+    let definitions = crate::mcp::tools::definitions(crate::i18n::Locale::PtBr);
     let delegate = definitions.iter().find(|tool| tool["name"] == "delegate").expect("tool delegate");
     let ping = &delegate["inputSchema"]["properties"]["ping_seconds"];
     assert_eq!(ping["minimum"], 5);

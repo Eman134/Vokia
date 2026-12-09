@@ -9,7 +9,7 @@ import { useBtw } from './useBtw'
 
 const { t } = useI18n()
 const btw = useBtw()
-const active = computed(() => btw.state.active)
+const active = computed(() => btw.session())
 const copied = ref(false)
 
 async function copyAnswer(): Promise<void> {
@@ -83,7 +83,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       v-if="active.status === 'done'"
       class="mt-2 max-h-64 overflow-y-auto border-t border-line pt-2 text-small text-ink"
     >
-      <MarkdownText :text="active.answer || 'Sem resposta.'" />
+      <MarkdownText :text="active.answer || t('team.btw.noAnswer')" />
     </div>
     <p v-else-if="active.status === 'error'" class="mt-2 border-t border-line pt-2 text-caption text-danger">
       {{ active.error }}

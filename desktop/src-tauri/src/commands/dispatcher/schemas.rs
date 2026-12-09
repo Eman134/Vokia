@@ -1,9 +1,10 @@
 use serde_json::{json, Value};
 
 use crate::db::ARTIFACT_KINDS;
-use crate::plan_proposal::PLAN_PROTOCOL_HINT;
+use crate::i18n::{text, Locale};
+use crate::plan_proposal::plan_protocol_hint;
 
-pub(super) fn empty_object_schema() -> Value {
+pub(super) fn empty_object_schema(_locale: Locale) -> Value {
     json!({ "type": "object" })
 }
 
@@ -11,19 +12,19 @@ pub(super) fn obj_schema(properties: Value, required: &[&str]) -> Value {
     json!({ "type": "object", "properties": properties, "required": required })
 }
 
-pub(super) fn schema_id() -> Value {
+pub(super) fn schema_id(_locale: Locale) -> Value {
     obj_schema(json!({ "id": { "type": "string" } }), &["id"])
 }
 
-pub(super) fn schema_draft() -> Value {
+pub(super) fn schema_draft(_locale: Locale) -> Value {
     obj_schema(json!({ "draft": { "type": "object" } }), &["draft"])
 }
 
-pub(super) fn schema_agent() -> Value {
+pub(super) fn schema_agent(_locale: Locale) -> Value {
     obj_schema(json!({ "agent": { "type": "string" } }), &["agent"])
 }
 
-pub(super) fn schema_set_advisor_config() -> Value {
+pub(super) fn schema_set_advisor_config(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -33,7 +34,7 @@ pub(super) fn schema_set_advisor_config() -> Value {
     )
 }
 
-pub(super) fn schema_ask_advisor() -> Value {
+pub(super) fn schema_ask_advisor(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -44,11 +45,11 @@ pub(super) fn schema_ask_advisor() -> Value {
     )
 }
 
-pub(super) fn schema_set_routing_table() -> Value {
+pub(super) fn schema_set_routing_table(_locale: Locale) -> Value {
     obj_schema(json!({ "table": { "type": "object" } }), &["table"])
 }
 
-pub(super) fn schema_set_step_model() -> Value {
+pub(super) fn schema_set_step_model(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -61,25 +62,25 @@ pub(super) fn schema_set_step_model() -> Value {
     )
 }
 
-pub(super) fn schema_set_economy_level() -> Value {
+pub(super) fn schema_set_economy_level(_locale: Locale) -> Value {
     obj_schema(
         json!({ "level": { "type": "string", "enum": ["normal", "economic"] } }),
         &["level"],
     )
 }
 
-pub(super) fn schema_set_economy_config() -> Value {
+pub(super) fn schema_set_economy_config(_locale: Locale) -> Value {
     obj_schema(json!({ "config": { "type": "object" } }), &["config"])
 }
 
-pub(super) fn schema_project_id() -> Value {
+pub(super) fn schema_project_id(_locale: Locale) -> Value {
     obj_schema(
         json!({ "projectId": { "type": "integer" } }),
         &["projectId"],
     )
 }
 
-pub(super) fn schema_create_sprint() -> Value {
+pub(super) fn schema_create_sprint(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -93,7 +94,7 @@ pub(super) fn schema_create_sprint() -> Value {
     )
 }
 
-pub(super) fn schema_update_sprint() -> Value {
+pub(super) fn schema_update_sprint(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -108,7 +109,7 @@ pub(super) fn schema_update_sprint() -> Value {
     )
 }
 
-pub(super) fn schema_close_sprint() -> Value {
+pub(super) fn schema_close_sprint(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -119,7 +120,7 @@ pub(super) fn schema_close_sprint() -> Value {
     )
 }
 
-pub(super) fn schema_delete_sprint() -> Value {
+pub(super) fn schema_delete_sprint(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -129,7 +130,7 @@ pub(super) fn schema_delete_sprint() -> Value {
     )
 }
 
-pub(super) fn schema_set_item_sprint() -> Value {
+pub(super) fn schema_set_item_sprint(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -140,7 +141,7 @@ pub(super) fn schema_set_item_sprint() -> Value {
     )
 }
 
-pub(super) fn schema_link_git_ref() -> Value {
+pub(super) fn schema_link_git_ref(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -154,7 +155,7 @@ pub(super) fn schema_link_git_ref() -> Value {
     )
 }
 
-pub(super) fn schema_unlink_git_ref() -> Value {
+pub(super) fn schema_unlink_git_ref(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -165,7 +166,7 @@ pub(super) fn schema_unlink_git_ref() -> Value {
     )
 }
 
-pub(super) fn schema_list_git_refs() -> Value {
+pub(super) fn schema_list_git_refs(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -175,49 +176,52 @@ pub(super) fn schema_list_git_refs() -> Value {
     )
 }
 
-pub(super) fn schema_read_attachment_preview() -> Value {
+pub(super) fn schema_read_attachment_preview(_locale: Locale) -> Value {
     obj_schema(json!({ "path": { "type": "string" } }), &["path"])
 }
 
-pub(super) fn schema_role_create() -> Value {
+pub(super) fn schema_role_create(locale: Locale) -> Value {
     obj_schema(
         json!({ "draft": {
             "type": "object",
-            "description": "Objeto RoleDraft (name, description, instructions)",
+            "description": text(locale, "dispatcher.schemas.roleCreateDraft"),
         } }),
         &["draft"],
     )
 }
 
-pub(super) fn schema_id_edit() -> Value {
+pub(super) fn schema_id_edit(_locale: Locale) -> Value {
     obj_schema(
         json!({ "id": { "type": "string" }, "edit": { "type": "object" } }),
         &["id", "edit"],
     )
 }
 
-pub(super) fn schema_id_draft() -> Value {
+pub(super) fn schema_id_draft(_locale: Locale) -> Value {
     obj_schema(
         json!({ "id": { "type": "string" }, "draft": { "type": "object" } }),
         &["id", "draft"],
     )
 }
 
-pub(super) fn schema_set_agent_instructions() -> Value {
+pub(super) fn schema_set_agent_instructions(_locale: Locale) -> Value {
     obj_schema(
         json!({ "id": { "type": "string" }, "text": { "type": "string" } }),
         &["id", "text"],
     )
 }
 
-pub(super) fn schema_set_temporary_override() -> Value {
+pub(super) fn schema_set_temporary_override(locale: Locale) -> Value {
     obj_schema(
         json!({
             "agent": { "type": "string" },
             "cli": { "type": "string" },
             "modelTier": { "type": "string" },
             "model": { "type": "string" },
-            "reasoningEffort": { "type": "string", "description": "Esforço de raciocínio (low, medium, high, max)" },
+            "reasoningEffort": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.reasoningEffort"),
+            },
             "reason": { "type": "string" },
             "expiresInMs": { "type": "integer" },
         }),
@@ -225,107 +229,134 @@ pub(super) fn schema_set_temporary_override() -> Value {
     )
 }
 
-pub(super) fn schema_update_builtin_llm() -> Value {
+pub(super) fn schema_update_builtin_llm(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "agent": { "type": "string", "description": "Agente embutido: ember ou advisor" },
+            "agent": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.builtinAgent"),
+            },
             "cli": { "type": "string" },
             "modelTier": { "type": "string" },
             "model": { "type": "string" },
-            "reasoningEffort": { "type": "string", "description": "Esforço de raciocínio (low, medium, high, max)" },
+            "reasoningEffort": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.reasoningEffort"),
+            },
             "fallback": { "type": "array" },
-            "followDefaultLlm": { "type": "boolean", "description": "true segue o provedor principal; false usa o provedor e o modelo escolhidos" },
+            "followDefaultLlm": {
+                "type": "boolean",
+                "description": text(locale, "dispatcher.schemas.followDefaultLlm"),
+            },
         }),
         &["agent"],
     )
 }
 
-pub(super) fn schema_optional_id() -> Value {
+pub(super) fn schema_optional_id(_locale: Locale) -> Value {
     obj_schema(json!({ "id": { "type": "string" } }), &[])
 }
 
-pub(super) fn schema_set_active_llm() -> Value {
+pub(super) fn schema_set_active_llm(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "cli": { "type": "string", "description": "ID do provedor registrado" },
-            "modelTier": { "type": "string", "description": "basic | intermediate | advanced (opcional)" },
-            "model": { "type": "string", "description": "ID explícito do modelo (opcional)" },
-            "reasoningEffort": { "type": "string", "description": "Esforço de raciocínio (low, medium, high, max)" },
+            "cli": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.providerIdRequired"),
+            },
+            "modelTier": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.modelTierOptional"),
+            },
+            "model": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.modelIdOptional"),
+            },
+            "reasoningEffort": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.reasoningEffort"),
+            },
         }),
         &["cli"],
     )
 }
 
-pub(super) fn schema_set_provider_enabled() -> Value {
+pub(super) fn schema_set_provider_enabled(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "id": { "type": "string", "description": "ID do provedor" },
-            "enabled": { "type": "boolean", "description": "Define se o provedor está ativo para uso pelos agentes" },
-            "reason": { "type": "string", "description": "Motivo opcional quando desativado" },
+            "id": { "type": "string", "description": text(locale, "dispatcher.schemas.providerId") },
+            "enabled": {
+                "type": "boolean",
+                "description": text(locale, "dispatcher.schemas.providerEnabled"),
+            },
+            "reason": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.providerDisabledReason"),
+            },
         }),
         &["id", "enabled"],
     )
 }
 
-pub(super) fn schema_reorder_layers() -> Value {
+pub(super) fn schema_reorder_layers(_locale: Locale) -> Value {
     obj_schema(
         json!({ "ids": { "type": "array", "items": { "type": "string" } } }),
         &["ids"],
     )
 }
 
-pub(super) fn schema_save_team() -> Value {
+pub(super) fn schema_save_team(_locale: Locale) -> Value {
     obj_schema(
         json!({ "draft": { "type": "object" }, "leaderAgent": { "type": "string" } }),
         &["draft"],
     )
 }
 
-pub(super) fn schema_unplace_agent() -> Value {
+pub(super) fn schema_unplace_agent(_locale: Locale) -> Value {
     obj_schema(json!({ "agentId": { "type": "string" } }), &["agentId"])
 }
 
-pub(super) fn schema_save_team_flow() -> Value {
+pub(super) fn schema_save_team_flow(_locale: Locale) -> Value {
     obj_schema(
         json!({ "teamId": { "type": "string" }, "draft": { "type": "object" } }),
         &["teamId", "draft"],
     )
 }
 
-pub(super) fn schema_set_final_validation() -> Value {
+pub(super) fn schema_set_final_validation(_locale: Locale) -> Value {
     obj_schema(
         json!({ "teamId": { "type": "string" }, "mode": { "type": "string" } }),
         &["teamId", "mode"],
     )
 }
 
-pub(super) fn schema_set_judge_full_flow() -> Value {
+pub(super) fn schema_set_judge_full_flow(_locale: Locale) -> Value {
     obj_schema(
         json!({ "teamId": { "type": "string" }, "enabled": { "type": "boolean" } }),
         &["teamId", "enabled"],
     )
 }
 
-pub(super) fn schema_save_orchestration_settings() -> Value {
+pub(super) fn schema_save_orchestration_settings(_locale: Locale) -> Value {
     obj_schema(json!({ "settings": { "type": "object" } }), &["settings"])
 }
 
-pub(super) fn schema_save_provider() -> Value {
+pub(super) fn schema_save_provider(_locale: Locale) -> Value {
     obj_schema(json!({ "config": { "type": "object" } }), &["config"])
 }
 
-pub(super) fn schema_inspect_cli() -> Value {
+pub(super) fn schema_inspect_cli(_locale: Locale) -> Value {
     obj_schema(json!({ "command": { "type": "string" } }), &["command"])
 }
 
-pub(super) fn schema_test_provider_config() -> Value {
+pub(super) fn schema_test_provider_config(_locale: Locale) -> Value {
     obj_schema(
         json!({ "config": { "type": "object" }, "model": { "type": "string" } }),
         &["config"],
     )
 }
 
-pub(super) fn schema_create_channel() -> Value {
+pub(super) fn schema_create_channel(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -336,7 +367,7 @@ pub(super) fn schema_create_channel() -> Value {
     )
 }
 
-pub(super) fn schema_update_channel() -> Value {
+pub(super) fn schema_update_channel(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -348,21 +379,21 @@ pub(super) fn schema_update_channel() -> Value {
     )
 }
 
-pub(super) fn schema_delete_channel() -> Value {
+pub(super) fn schema_delete_channel(_locale: Locale) -> Value {
     obj_schema(
         json!({ "projectId": { "type": "integer" }, "id": { "type": "integer" } }),
         &["projectId", "id"],
     )
 }
 
-pub(super) fn schema_set_setting() -> Value {
+pub(super) fn schema_set_setting(_locale: Locale) -> Value {
     obj_schema(
         json!({ "key": { "type": "string" }, "value": { "type": "string" } }),
         &["key", "value"],
     )
 }
 
-pub(super) fn schema_artifact_ref() -> Value {
+pub(super) fn schema_artifact_ref(_locale: Locale) -> Value {
     obj_schema(
         json!({ "projectId": { "type": "integer" }, "id": { "type": "string" } }),
         &["projectId", "id"],
@@ -373,15 +404,21 @@ pub(super) fn artifact_kind_names() -> Vec<&'static str> {
     ARTIFACT_KINDS.iter().map(|kind| kind.kind).collect()
 }
 
-pub(super) fn schema_artifact_create() -> Value {
+pub(super) fn schema_artifact_create(locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
             "kind": { "type": "string", "enum": artifact_kind_names() },
             "title": { "type": "string" },
             "summary": { "type": "string" },
-            "body": { "type": "string", "description": "Markdown; sem body usa o template do tipo" },
-            "filePath": { "type": "string", "description": "Caminho do arquivo local (absoluto ou relativo à pasta do projeto); obrigatório quando kind='arquivo'" },
+            "body": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.artifactBody"),
+            },
+            "filePath": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.artifactFilePath"),
+            },
             "tags": { "type": "array", "items": { "type": "string" } },
             "author": { "type": "string" },
         }),
@@ -389,7 +426,7 @@ pub(super) fn schema_artifact_create() -> Value {
     )
 }
 
-pub(super) fn schema_artifact_update() -> Value {
+pub(super) fn schema_artifact_update(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -405,7 +442,7 @@ pub(super) fn schema_artifact_update() -> Value {
     )
 }
 
-pub(super) fn schema_artifact_check() -> Value {
+pub(super) fn schema_artifact_check(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -417,7 +454,7 @@ pub(super) fn schema_artifact_check() -> Value {
     )
 }
 
-pub(super) fn schema_set_artifact_criterion() -> Value {
+pub(super) fn schema_set_artifact_criterion(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -429,28 +466,43 @@ pub(super) fn schema_set_artifact_criterion() -> Value {
     )
 }
 
-pub(super) fn schema_web_search() -> Value {
+pub(super) fn schema_web_search(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "query": { "type": "string", "description": "Termo ou pergunta de pesquisa na web" },
-            "projectId": { "type": "integer", "description": "ID do projeto (opcional; no MCP usa o projeto vinculado)" },
+            "query": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.webSearchQuery"),
+            },
+            "projectId": {
+                "type": "integer",
+                "description": text(locale, "dispatcher.schemas.optionalBoundProjectId"),
+            },
         }),
         &["query"],
     )
 }
 
-pub(super) fn schema_firecrawl() -> Value {
+pub(super) fn schema_firecrawl(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "tool": { "type": "string", "description": "Ferramenta do Firecrawl: firecrawl_scrape, firecrawl_search, firecrawl_map, firecrawl_crawl, firecrawl_check_crawl_status, firecrawl_parse" },
-            "arguments": { "type": "object", "description": "Argumentos da ferramenta, ex.: {\"url\":\"https://...\",\"formats\":[\"markdown\"]} ou {\"query\":\"...\",\"limit\":5} ou {\"filePath\":\"docs/relatorio.pdf\"}" },
-            "projectId": { "type": "integer", "description": "ID do projeto (opcional; no MCP usa o projeto vinculado)" },
+            "tool": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.firecrawlTool"),
+            },
+            "arguments": {
+                "type": "object",
+                "description": text(locale, "dispatcher.schemas.firecrawlArguments"),
+            },
+            "projectId": {
+                "type": "integer",
+                "description": text(locale, "dispatcher.schemas.optionalBoundProjectId"),
+            },
         }),
         &["tool"],
     )
 }
 
-pub(super) fn schema_save_item_plan() -> Value {
+pub(super) fn schema_save_item_plan(locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -458,9 +510,15 @@ pub(super) fn schema_save_item_plan() -> Value {
             "plan": {
                 "type": "object",
                 "properties": {
-                    "state": { "type": "string", "description": "vazio | proposto | vinculado" },
-                    "publicId": { "type": "string", "description": "Identificador público curto do card (ex: FIL01, ANIM01)" },
-                    "proposal": { "type": "string", "description": PLAN_PROTOCOL_HINT },
+                    "state": {
+                        "type": "string",
+                        "description": text(locale, "dispatcher.schemas.planState"),
+                    },
+                    "publicId": {
+                        "type": "string",
+                        "description": text(locale, "dispatcher.schemas.planPublicId"),
+                    },
+                    "proposal": { "type": "string", "description": plan_protocol_hint(locale) },
                     "plan": {
                         "type": "object",
                         "properties": {
@@ -478,220 +536,361 @@ pub(super) fn schema_save_item_plan() -> Value {
     )
 }
 
-pub(super) fn schema_update_item_plan() -> Value {
+pub(super) fn schema_update_item_plan(locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
             "itemId": { "type": "string" },
-            "proposal": { "type": "string", "description": "Texto completo do plano no protocolo #plano-pronto" },
+            "proposal": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.updatePlanProposal"),
+            },
             "expectedUpdatedAt": { "type": "integer" },
         }),
         &["projectId", "itemId", "proposal"],
     )
 }
 
-pub(super) fn schema_import_plan() -> Value {
+pub(super) fn schema_import_plan(locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
             "title": { "type": "string" },
-            "proposal": { "type": "string", "description": "Plano; o protocolo com #lote é o formato recomendado (gera etapas e fica melhor apresentado), mas qualquer texto é aceito" },
+            "proposal": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.importPlanProposal"),
+            },
             "author": { "type": "string" },
         }),
         &["projectId", "title", "proposal"],
     )
 }
 
-pub(super) fn schema_erase_all_data() -> Value {
+pub(super) fn schema_erase_all_data(_locale: Locale) -> Value {
     obj_schema(json!({ "confirm": { "type": "boolean" } }), &["confirm"])
 }
 
-pub(super) fn schema_ask_btw() -> Value {
+pub(super) fn schema_ask_btw(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "projectId": { "type": "integer", "description": "Id opcional do projeto" },
-            "agent": { "type": "string", "description": "Id opcional do agente alvo" },
-            "question": { "type": "string", "description": "Pergunta rápida paralela (/btw)" },
+            "projectId": { "type": "integer", "description": text(locale, "dispatcher.schemas.optionalProjectId") },
+            "agent": { "type": "string", "description": text(locale, "dispatcher.schemas.optionalTargetAgentId") },
+            "itemId": { "type": "string", "description": text(locale, "dispatcher.schemas.optionalCardId") },
+            "question": { "type": "string", "description": text(locale, "dispatcher.schemas.btwQuestion") },
         }),
         &["question"],
     )
 }
 
-pub(super) fn schema_plan_usage() -> Value {
+pub(super) fn schema_plan_usage(locale: Locale) -> Value {
     obj_schema(
         json!({
             "providerId": {
                 "type": "string",
-                "description": "Id opcional do provedor (ex.: claude, codex, opencode, gemini) para filtrar o snapshot."
+                "description": text(locale, "dispatcher.schemas.planUsageProviderId"),
             }
         }),
         &[],
     )
 }
 
-pub(super) fn schema_get_turn_plan() -> Value {
+pub(super) fn schema_get_turn_plan(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "agent": { "type": "string", "description": "Id do agente (ex.: hefesto, ember)" },
-            "projectId": { "type": "integer", "description": "Id opcional do projeto; se omitido usa o projeto ativo ou o último plano registrado do agente" },
-            "cardId": { "type": "string", "description": "Id opcional do card do backlog" },
+            "agent": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.turnPlanAgent"),
+            },
+            "projectId": {
+                "type": "integer",
+                "description": text(locale, "dispatcher.schemas.turnPlanProjectId"),
+            },
+            "cardId": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.optionalCardId"),
+            },
         }),
         &["agent"],
     )
 }
 
-pub(super) fn schema_get_usage_analytics() -> Value {
+pub(super) fn schema_get_usage_analytics(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "days": { "type": "integer", "minimum": 1, "maximum": 367, "description": "Janela em dias (ex.: 7, 14, 30, 90; máximo 367)" },
-            "from": { "type": "string", "description": "Data inicial YYYY-MM-DD ou RFC3339 (máximo 367 dias até to)" },
-            "to": { "type": "string", "description": "Data final YYYY-MM-DD ou RFC3339" },
-            "timezone": { "type": "string", "description": "Fuso IANA (ex.: America/Sao_Paulo), UTC ou deslocamento (±HH:MM)" },
-            "projectId": { "type": "integer", "description": "Filtrar por projeto" },
-            "agentId": { "type": "string", "description": "Filtrar por agente" },
-            "providerId": { "type": "string", "description": "Filtrar por provedor" },
+            "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 367,
+                "description": text(locale, "dispatcher.schemas.analyticsDays"),
+            },
+            "from": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.analyticsFrom"),
+            },
+            "to": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.analyticsTo"),
+            },
+            "timezone": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.analyticsTimezone"),
+            },
+            "projectId": { "type": "integer", "description": text(locale, "dispatcher.schemas.filterByProject") },
+            "agentId": { "type": "string", "description": text(locale, "dispatcher.schemas.filterByAgent") },
+            "providerId": { "type": "string", "description": text(locale, "dispatcher.schemas.filterByProvider") },
         }),
         &[],
     )
 }
 
-pub(super) fn schema_global_search() -> Value {
+pub(super) fn schema_global_search(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "query": { "type": "string", "description": "Termo ou frase para busca full-text (FTS5)" },
-            "projectId": { "type": "integer", "description": "Filtrar resultados para um projeto específico" },
+            "query": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.globalSearchQuery"),
+            },
+            "projectId": {
+                "type": "integer",
+                "description": text(locale, "dispatcher.schemas.globalSearchProjectId"),
+            },
             "kinds": {
                 "type": "array",
                 "items": {
                     "type": "string",
                     "enum": ["projects", "agents", "cards", "plans", "artifacts", "memories", "messages"]
                 },
-                "description": "Tipos de entidade a incluir na busca"
+                "description": text(locale, "dispatcher.schemas.globalSearchKinds"),
             },
-            "limit": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Limite de resultados por grupo (padrão 20)" },
-            "cursor": { "type": "string", "description": "Cursor de paginação devolvido em nextCursor" },
-            "offset": { "type": "integer", "minimum": 0, "description": "Deslocamento opcional quando cursor não é informado" },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": text(locale, "dispatcher.schemas.globalSearchLimit"),
+            },
+            "cursor": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.paginationCursor"),
+            },
+            "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "description": text(locale, "dispatcher.schemas.optionalOffset"),
+            },
         }),
         &["query"],
     )
 }
 
-pub(super) fn schema_command_search() -> Value {
+pub(super) fn schema_command_search(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "query": { "type": "string", "description": "Consulta por nome ou palavras-chave do comando (ex.: \"create artifact\")" },
+            "query": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.commandSearchQuery"),
+            },
             "queries": {
                 "type": "array",
                 "items": { "type": "string" },
-                "description": "Lista opcional de consultas alternativas executadas em uma única chamada"
+                "description": text(locale, "dispatcher.schemas.commandSearchQueries"),
             },
-            "domain": { "type": "string", "description": "Filtro opcional por domínio do catálogo" },
-            "limit": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Quantidade de resultados (padrão 5, máximo 10)" },
+            "domain": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.commandSearchDomain"),
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10,
+                "description": text(locale, "dispatcher.schemas.commandSearchLimit"),
+            },
         }),
         &[],
     )
 }
 
-pub(super) fn schema_history_search() -> Value {
+pub(super) fn schema_history_search(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "projectId": { "type": "integer", "description": "Id do projeto (obrigatório fora de sessão MCP; no MCP usa o projeto vinculado e recusa outro)" },
-            "query": { "type": "string", "description": "Termo ou frase para buscar no histórico local da conversa" },
-            "agent": { "type": "string", "description": "Filtro opcional por agente remetente ou destinatário" },
-            "channelId": { "type": "integer", "description": "Filtro opcional por canal do projeto" },
-            "cardId": { "type": "string", "description": "Filtro opcional por card do backlog (também aceita itemId)" },
-            "limit": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Limite de resultados (padrão 5, máximo 10)" },
+            "projectId": {
+                "type": "integer",
+                "description": text(locale, "dispatcher.schemas.mcpProjectId"),
+            },
+            "query": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.historySearchQuery"),
+            },
+            "agent": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.historySearchAgent"),
+            },
+            "channelId": {
+                "type": "integer",
+                "description": text(locale, "dispatcher.schemas.optionalChannelId"),
+            },
+            "cardId": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.optionalCardIdFilter"),
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10,
+                "description": text(locale, "dispatcher.schemas.historySearchLimit"),
+            },
         }),
         &["query"],
     )
 }
 
-pub(super) fn schema_history_read() -> Value {
+pub(super) fn schema_history_read(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "projectId": { "type": "integer", "description": "Id do projeto (obrigatório fora de sessão MCP; no MCP usa o projeto vinculado e recusa outro)" },
-            "messageId": { "type": "integer", "description": "Id específico da mensagem a ler (suporta offset/nextOffset para textos longos)" },
-            "beforeMessageId": { "type": "integer", "description": "Lê página anterior a este messageId" },
-            "cursor": { "type": "string", "description": "Cursor devolvido em nextCursor (equivalente a beforeMessageId)" },
-            "limit": { "type": "integer", "minimum": 1, "maximum": 20, "description": "Quantidade de mensagens por página (padrão 10, máximo 20)" },
-            "offset": { "type": "integer", "minimum": 0, "description": "Deslocamento em caracteres para continuar uma mensagem longa" },
-            "agent": { "type": "string", "description": "Filtro opcional por agente e chave de [work steps]" },
-            "channelId": { "type": "integer", "description": "Filtro opcional por canal do projeto" },
-            "cardId": { "type": "string", "description": "Filtro opcional por card do backlog (também aceita itemId)" },
-            "includeWorkSteps": { "type": "boolean", "description": "Quando true, anexa blocos [work steps] registrados no banco" },
-            "workStepsOffset": { "type": "integer", "minimum": 0, "description": "Offset de paginação de [work steps] devolvido em nextWorkStepsOffset" },
+            "projectId": {
+                "type": "integer",
+                "description": text(locale, "dispatcher.schemas.mcpProjectId"),
+            },
+            "messageId": {
+                "type": "integer",
+                "description": text(locale, "dispatcher.schemas.historyReadMessageId"),
+            },
+            "beforeMessageId": {
+                "type": "integer",
+                "description": text(locale, "dispatcher.schemas.historyReadBeforeMessageId"),
+            },
+            "cursor": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.historyReadCursor"),
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20,
+                "description": text(locale, "dispatcher.schemas.historyReadLimit"),
+            },
+            "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "description": text(locale, "dispatcher.schemas.historyReadOffset"),
+            },
+            "agent": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.historyReadAgent"),
+            },
+            "channelId": {
+                "type": "integer",
+                "description": text(locale, "dispatcher.schemas.optionalChannelId"),
+            },
+            "cardId": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.optionalCardIdFilter"),
+            },
+            "includeWorkSteps": {
+                "type": "boolean",
+                "description": text(locale, "dispatcher.schemas.historyReadIncludeWorkSteps"),
+            },
+            "workStepsOffset": {
+                "type": "integer",
+                "minimum": 0,
+                "description": text(locale, "dispatcher.schemas.historyReadWorkStepsOffset"),
+            },
         }),
         &[],
     )
 }
 
-pub(super) fn schema_list_turn_work_steps() -> Value {
+pub(super) fn schema_list_turn_work_steps(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "projectId": { "type": "integer", "description": "Id do projeto (obrigatório fora de sessão MCP; no MCP usa o projeto vinculado e recusa outro)" },
-            "agent": { "type": "string", "description": "Filtro opcional por agente" },
-            "cardId": { "type": "string", "description": "Filtro opcional por card do backlog (também aceita itemId)" },
-            "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Quantidade máxima de blocos por página (padrão 10, máximo 50)" },
-            "offset": { "type": "integer", "minimum": 0, "description": "Offset de paginação devolvido em nextOffset" },
+            "projectId": {
+                "type": "integer",
+                "description": text(locale, "dispatcher.schemas.mcpProjectId"),
+            },
+            "agent": { "type": "string", "description": text(locale, "dispatcher.schemas.optionalAgentFilter") },
+            "cardId": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.optionalCardIdFilter"),
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "description": text(locale, "dispatcher.schemas.workStepsLimit"),
+            },
+            "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "description": text(locale, "dispatcher.schemas.paginationOffset"),
+            },
         }),
         &[],
     )
 }
 
-pub(super) fn schema_run_memory_review() -> Value {
+pub(super) fn schema_run_memory_review(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "projectId": { "type": "integer", "description": "Id do projeto" },
-            "agent": { "type": "string", "description": "Agente opcional associado à revisão" },
-            "cardId": { "type": "string", "description": "Card opcional associado à revisão" },
-            "trigger": { "type": "string", "description": "Gatilho opcional (manual, card-done, turn-cadence, idle, clear-conversation)" },
+            "projectId": { "type": "integer", "description": text(locale, "dispatcher.schemas.projectId") },
+            "agent": { "type": "string", "description": text(locale, "dispatcher.schemas.memoryReviewAgent") },
+            "cardId": { "type": "string", "description": text(locale, "dispatcher.schemas.memoryReviewCardId") },
+            "trigger": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.memoryReviewTrigger"),
+            },
         }),
         &["projectId"],
     )
 }
 
-pub(super) fn schema_list_learning_suggestions() -> Value {
+pub(super) fn schema_list_learning_suggestions(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "projectId": { "type": "integer", "description": "Filtro opcional por projeto" },
-            "status": { "type": "string", "enum": ["pending", "applied", "dismissed"], "description": "Filtro opcional por estado" },
+            "projectId": { "type": "integer", "description": text(locale, "dispatcher.schemas.optionalProjectFilter") },
+            "status": {
+                "type": "string",
+                "enum": ["pending", "applied", "dismissed"],
+                "description": text(locale, "dispatcher.schemas.optionalStatusFilter"),
+            },
         }),
         &[],
     )
 }
 
-pub(super) fn schema_apply_learning_suggestion() -> Value {
+pub(super) fn schema_apply_learning_suggestion(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "id": { "type": "string", "description": "Id da sugestão de aprendizado" },
-            "scope": { "type": "string", "enum": ["project", "global"], "description": "Escopo opcional para gravação de SKILL.md (project ou global)" },
+            "id": { "type": "string", "description": text(locale, "dispatcher.schemas.learningSuggestionId") },
+            "scope": {
+                "type": "string",
+                "enum": ["project", "global"],
+                "description": text(locale, "dispatcher.schemas.learningSuggestionScope"),
+            },
         }),
         &["id"],
     )
 }
 
-pub(super) fn schema_stop_agent_turn() -> Value {
+pub(super) fn schema_stop_agent_turn(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "projectId": { "type": "integer", "description": "Id do projeto" },
-            "agent": { "type": "string", "description": "Id do agente com turno em andamento" },
-            "itemId": { "type": "string", "description": "Id opcional do card associado ao turno" },
+            "projectId": { "type": "integer", "description": text(locale, "dispatcher.schemas.projectId") },
+            "agent": { "type": "string", "description": text(locale, "dispatcher.schemas.activeTurnAgentId") },
+            "itemId": { "type": "string", "description": text(locale, "dispatcher.schemas.optionalTurnCardId") },
         }),
         &["projectId", "agent"],
     )
 }
 
-pub(super) fn schema_dismiss_decision() -> Value {
+pub(super) fn schema_dismiss_decision(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "id": { "type": "integer", "description": "Id da decisão pendente a ignorar/descartar" },
+            "id": { "type": "integer", "description": text(locale, "dispatcher.schemas.dismissDecisionId") },
         }),
         &["id"],
     )
 }
 
-
-pub(super) fn schema_task_card() -> Value {
+pub(super) fn schema_task_card(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -702,7 +901,7 @@ pub(super) fn schema_task_card() -> Value {
     )
 }
 
-pub(super) fn schema_task_run() -> Value {
+pub(super) fn schema_task_run(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -712,7 +911,7 @@ pub(super) fn schema_task_run() -> Value {
     )
 }
 
-pub(super) fn schema_stage_review_gate() -> Value {
+pub(super) fn schema_stage_review_gate(_locale: Locale) -> Value {
     obj_schema(
         json!({
             "projectId": { "type": "integer" },
@@ -723,6 +922,6 @@ pub(super) fn schema_stage_review_gate() -> Value {
     )
 }
 
-pub(super) fn schema_optional_project_id() -> Value {
+pub(super) fn schema_optional_project_id(_locale: Locale) -> Value {
     obj_schema(json!({ "projectId": { "type": "integer" } }), &[])
 }

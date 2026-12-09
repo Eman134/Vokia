@@ -46,8 +46,7 @@ use super::project_context::{
     load_project, project_context, project_context_without_tree, project_dir, project_dir_of, project_id_from_choice,
     scan_structure,
 };
-use super::prompts::{CHANNEL_NOTE_PREFIX, NO_NAMES};
-use super::prompts::{channel_note, interpreter_role, StepPrompts};
+use super::prompts::{channel_note, general_channel_note, interpreter_role, no_names, StepPrompts};
 use super::runs::{
     auto_pause_on_limit, begin_run, end_run, interrupt_paused_run, is_agent_paused, pause_run,
     RESUME_NOTE,
@@ -1976,6 +1975,7 @@ async fn answer_once(
     };
     let with_tools = tool_mode != super::prompts::ToolPromptMode::None;
     let card = exchange.card_context();
+    let locale = crate::i18n::locale_from_app(exchange.app);
     let prompts = with_cache(exchange.state, project_id, |cache| {
         Ok(StepPrompts::build(
             cache,
@@ -1984,6 +1984,7 @@ async fn answer_once(
             exchange.request,
             tool_mode,
             card.as_deref(),
+            locale,
         ))
     })?;
     let turn_started = Instant::now();
@@ -2571,11 +2572,12 @@ fn find_channel(
     channel_id: Option<i64>,
     team: &Team,
 ) -> Option<FoundChannel> {
+    let locale = crate::i18n::locale_from_app(app);
     let wanted = channel_id?;
     if wanted == 0 {
         return Some(FoundChannel {
             id: 0,
-            note: format!("{CHANNEL_NOTE_PREFIX}geral."),
+            note: general_channel_note(locale),
         });
     }
     let channels = app
@@ -2604,7 +2606,7 @@ fn find_channel(
         .collect();
     Some(FoundChannel {
         id: channel.id,
-        note: channel_note(&channel.name, &names, &outside),
+        note: channel_note(&channel.name, &names, &outside, locale),
     })
 }
 
@@ -2638,8 +2640,9 @@ async fn interpret_task(
         return Ok(fast_definition(&origin, request, team, !has_running_task));
     }
     let profile = profile_of(team, &origin)?;
+    let locale = crate::i18n::locale_from_app(app);
     let names = if variable_names.is_empty() {
-        NO_NAMES.to_string()
+        no_names(locale).to_string()
     } else {
         variable_names.join(", ")
     };
@@ -2659,7 +2662,7 @@ async fn interpret_task(
         &origin,
         profile,
         &message,
-        &interpreter_role(team, orchestration, registered_role.as_ref()),
+        &interpreter_role(team, orchestration, registered_role.as_ref(), locale),
     )
     .await?;
     report_limits(app, reply.limits)?;

@@ -1,0 +1,1148 @@
+{
+  "dispatcher": {
+    "errors": {
+      "uiOnly": "UI-only command (exclusive to the graphical interface; unavailable via MCP/CLI).",
+      "userOnly": "User-only command (restricted to the user; unavailable to agents via MCP/CLI); ask the user through the UI.",
+      "confirmPending": "Destructive action awaiting user confirmation on the decision card.",
+      "crossProject": "Access denied: command '{command}' can only operate on the bound project ({bound}), not {pid}.",
+      "invalidArgs": "Invalid arguments: {error}",
+      "unknownCommand": "Command has no registered dispatch handler: {name}"
+    },
+    "commands": {
+      "cli_problem": {
+        "description": "Problem detected while locating the Claude CLI, if any.",
+        "whenToUse": "To diagnose why no agent can run: returns the issue locating the Claude CLI, or null if everything is ready."
+      },
+      "recheck_cli": {
+        "description": "Re-locates the default CLI (Claude) without restarting the app and returns the problem, or null if everything is ready. For the status of all providers, use check_provider_status.",
+        "whenToUse": "After installing or signing into the default CLI: re-runs detection and returns { reason, details, fixCommand }, or null if ready."
+      },
+      "send_request": {
+        "description": "Sends a text request to an agent in a project. Parameters: projectId, to, text; optional: itemId, channelId, attachments, steer (boolean to steer an active turn without waiting for it to finish), userAuthored (boolean; true only for user-typed text, which becomes the literal request of the card created or updated in the turn).",
+        "whenToUse": "To send a request to an agent on behalf of the user. Requires the project and target agent; use after checking the project with list_projects."
+      },
+      "answer_permission": {
+        "description": "Answers a pending permission request. Parameters: id, allow, always, root (optional; with always saves the root command rule \"<root> *\" for any arguments), reason (optional, only on denial).",
+        "whenToUse": "To approve or deny a pending tool permission request; requires the request id."
+      },
+      "answer_decision": {
+        "description": "Answers a pending workflow decision.",
+        "whenToUse": "To answer a pending decision requested from the user; requires the decision id and answer text."
+      },
+      "dismiss_decision": {
+        "description": "Dismisses/discards a pending workflow decision without sending a response to the agent.",
+        "whenToUse": "To dismiss a pending decision that does not need an answer (id)."
+      },
+      "list_agent_pauses": {
+        "description": "Lists paused agents per project.",
+        "whenToUse": "To check which agents are paused in each project before delegating work."
+      },
+      "list_interrupted_runs": {
+        "description": "Lists interrupted runs.",
+        "whenToUse": "To inspect interrupted runs that can still be resumed or discarded."
+      },
+      "resume_interrupted_run": {
+        "description": "Resumes an interrupted run from where it stopped without re-sending the prompt: passes partial state with recorded delegations, messages, and tools to the original agent (or Ember if delegations already occurred). Parameter: id (from list_interrupted_runs). Returns RequestOutcome.",
+        "whenToUse": "To continue an interrupted run; list first with list_interrupted_runs and pass its id."
+      },
+      "discard_interrupted_run": {
+        "description": "Discards an interrupted run.",
+        "whenToUse": "To abandon an interrupted run that should no longer continue."
+      },
+      "set_agent_paused": {
+        "description": "Pauses or resumes an agent in a project.",
+        "whenToUse": "To pause or resume an agent in a project without deleting it."
+      },
+      "stop_agent_turn": {
+        "description": "Stops an agent's active turn without pausing it.",
+        "whenToUse": "To immediately stop an agent's current thinking/execution (projectId, agent, optional itemId)."
+      },
+      "request_target": {
+        "description": "Returns which agent instance would handle a request now and whether it is busy. Parameters: projectId, to; optional: itemId (the card stays on the instance already running it). Returns { agent, busy }; busy true means the request would queue on that instance.",
+        "whenToUse": "To decide between sending immediately, steering the active turn (send_request with steer), or leaving the request queued."
+      },
+      "list_queued_requests": {
+        "description": "Lists persisted requests in the incoming queue.",
+        "whenToUse": "To inspect requests waiting in the queue."
+      },
+      "enqueue_queued_request": {
+        "description": "Adds a request to the persisted queue. Parameters: projectId, to, text, channelId (optional), itemId (optional), attachments (optional), userAuthored (optional, true only for user-typed text).",
+        "whenToUse": "To enqueue a persisted request in the database."
+      },
+      "ask_btw": {
+        "description": "Asks a quick side question (/btw) without tools, without queueing, and without interrupting the active turn. Parameters: question, agent (optional), projectId (optional), itemId (optional: task card; uses its conversation as context and saves question and answer in its thread). Returns { agent, answer }.",
+        "whenToUse": "To answer quick questions in parallel during a task."
+      },
+      "update_queued_request": {
+        "description": "Updates the text of a queued request. Parameters: id, text.",
+        "whenToUse": "To edit a request still waiting in the queue."
+      },
+      "move_queued_request": {
+        "description": "Moves a queued request up or down. Parameters: id, direction ('up' or 'down').",
+        "whenToUse": "To reorder the request queue."
+      },
+      "remove_queued_request": {
+        "description": "Removes a request from the persisted queue. Parameter: id.",
+        "whenToUse": "To cancel or remove a request from the queue."
+      },
+      "check_connection": {
+        "description": "Checks whether the default provider is reachable.",
+        "whenToUse": "To verify that the default provider responds before blaming an agent for a failure."
+      },
+      "agent_console": {
+        "description": "Returns the recent console output of an agent in a project.",
+        "whenToUse": "To inspect the latest console lines of an agent in a project when investigating an error."
+      },
+      "list_projects": {
+        "description": "Lists all projects.",
+        "whenToUse": "To discover projects and their ids; use before any command requiring projectId."
+      },
+      "select_project": {
+        "description": "Selects the active project.",
+        "whenToUse": "To switch the user's active project; use only when requested by the user."
+      },
+      "pick_folder": {
+        "description": "Opens the system folder picker.",
+        "whenToUse": ""
+      },
+      "set_execution_mode": {
+        "description": "Sets a project's execution mode: manual, planejamento, auto, or bypass (UI-only).",
+        "whenToUse": ""
+      },
+      "get_economy_level": {
+        "description": "Returns the app-wide economy mode: { level: \"normal\"|\"economic\", auto: \"ask\"|\"on\"|\"off\", engagedByAuto }. No parameters.",
+        "whenToUse": "To check whether the app is saving quota (model and effort caps, parallelism, instances, worktree, and context, configurable via get_economy_config) and whether it was engaged automatically."
+      },
+      "get_economy_config": {
+        "description": "Returns what Economy mode changes: { tierCap, effortCap, agents: { <agentId>: { exempt, tierCap, effortCap } }, maxParallel, maxInstances, turnGapSecs, memoryContextChars, worktreePolicy }. No parameters.",
+        "whenToUse": "To inspect Economy mode caps before changing them."
+      },
+      "set_economy_config": {
+        "description": "Saves Economy mode configuration. Parameter: config (the full object from get_economy_config). tierCap: basic|intermediate|advanced or null; effortCap: low|medium|high|xhigh|max or null; agents: per-agent overrides (exempt bypasses economy mode); maxParallel and maxInstances: integers >= 1 or null; turnGapSecs: seconds between turns; memoryContextChars: 400 to 2200; worktreePolicy: \"paralelo\", \"nunca\", or null (keeps map policy). Active only while level is economic.",
+        "whenToUse": "To tune how much quota Economy mode saves on top of the configured team and map."
+      },
+      "set_economy_level": {
+        "description": "Sets the app-wide economy mode. Parameter: level (\"normal\" or \"economic\"). Returns the same payload as get_economy_level. A manual choice does not automatically revert to normal when quota resets.",
+        "whenToUse": "To save quota when a provider limit is close, or to return to normal performance."
+      },
+      "get_advisor_config": {
+        "description": "Returns the Advisor configuration: { defaults, projects } with { mode: \"off\"|\"ask\"|\"auto\", triage, review, reevaluate, handoffQa, lightTier, consultTier, maxConsultsPerStep }; projects is keyed by project id and inherits defaults when absent. No parameters.",
+        "whenToUse": "To see if the Advisor is enabled in a project and what it handles (triage, review, reevaluation, handoff QA)."
+      },
+      "list_mcp_catalog": {
+        "description": "Lists the built-in catalog of known MCP servers: id, name, category, transport (http|stdio), url or command+args, required secrets, extraArg, local (works offline), oauthOnly (not yet connectable), and docs. No parameters.",
+        "whenToUse": "To see which third-party MCP servers Vokia knows how to connect."
+      },
+      "list_mcp_connections": {
+        "description": "Lists connected third-party MCP servers: { servers: [{ id, name, transport, url|command+args, defaultEnabled, consentedAt, secretKeys, secretsSaved }], projects } where projects[projectId][id] is \"on\" or \"off\" (when absent, inherits defaultEnabled). Never returns secret values. No parameters.",
+        "whenToUse": "To check which third-party MCPs are connected and which projects enable them."
+      },
+      "save_mcp_connection": {
+        "description": "Connects or edits a third-party MCP server with secrets and consent (UI-only).",
+        "whenToUse": ""
+      },
+      "remove_mcp_connection": {
+        "description": "Removes a third-party MCP server and its secrets (UI-only).",
+        "whenToUse": ""
+      },
+      "set_mcp_project_enabled": {
+        "description": "Enables or disables an MCP server in a project (UI-only).",
+        "whenToUse": ""
+      },
+      "test_mcp_connection": {
+        "description": "Connects to the MCP server and lists its tools (UI-only).",
+        "whenToUse": ""
+      },
+      "import_mcp_json": {
+        "description": "Reads a .mcp.json file and returns connection drafts (UI-only).",
+        "whenToUse": ""
+      },
+      "set_advisor_config": {
+        "description": "Updates the Advisor configuration. Parameters: projectId (omitted updates the app default) and settings (same shape as defaults; omitted with projectId resets the project to defaults). Returns the saved configuration.",
+        "whenToUse": "To enable, disable, or tune the Advisor (ask or auto) in a project, or change the app default."
+      },
+      "ask_advisor": {
+        "description": "Consults the Advisor (brief opinion from a stronger model). No need to restate the problem: Vokia sends the card, plan, criteria, and activity. Parameters: itemId (active card, recommended), question (optional focus), and projectId (optional for agents). Returns the verdict (seguir|ajustar|escalar + steps). It is advisory: weigh it, adapt if code evidence differs, and re-consult when new data changes the picture. Consult before big work, before declaring done, when stuck, or before switching approaches. Per-card consult limit applies; fails if Advisor is off in the project.",
+        "whenToUse": "To request guidance from the Advisor at task checkpoints."
+      },
+      "get_routing_table": {
+        "description": "Returns the model routing table per stage class: { enabled, research, simple, standard, complex }, each with { tier: \"basic\"|\"intermediate\"|\"advanced\"|null, effort: string|null }. No parameters.",
+        "whenToUse": "To inspect which model tier and effort each stage class uses (research and simple stages use the light tier; large stages use the advanced tier)."
+      },
+      "set_routing_table": {
+        "description": "Replaces the model routing table per stage class. Parameter: table (same format as get_routing_table; null tier keeps the agent's configured model). Returns the saved table.",
+        "whenToUse": "To adjust quota usage per stage class, or turn routing off with enabled=false."
+      },
+      "set_step_model": {
+        "description": "Overrides an agent's model tier and reasoning effort for a card until reset to automatic. Parameters: projectId, itemId, agent, tier (\"basic\"|\"intermediate\"|\"advanced\"), and effort (\"low\"|\"medium\"|\"high\"|\"xhigh\"|\"max\"); both are optional, and omitting or setting both to null restores automatic routing.",
+        "whenToUse": "To force a stronger or cheaper model, or more or less reasoning, for a specific stage without changing the agent config."
+      },
+      "get_execution_mode": {
+        "description": "Returns a project's execution mode: manual, planejamento, auto, or bypass. Parameter: projectId.",
+        "whenToUse": "To see how the project handles agent permission prompts (ask, read-only, approve safe, or approve all)."
+      },
+      "inspect_folder": {
+        "description": "Inspects a local folder for creating a project.",
+        "whenToUse": "To inspect what is inside a local folder before creating a project from it."
+      },
+      "inspect_github_repo": {
+        "description": "Inspects a GitHub repository for creating a project.",
+        "whenToUse": "To validate a GitHub repository before creating a project from it."
+      },
+      "create_project": {
+        "description": "Creates a project.",
+        "whenToUse": "To create a new project after inspecting the folder or repository."
+      },
+      "update_project": {
+        "description": "Updates a project.",
+        "whenToUse": "To update an existing project's details (name, color, icon, etc.); requires id."
+      },
+      "delete_project": {
+        "description": "Deletes a project.",
+        "whenToUse": "To delete a project and its data; destructive action, confirm with the user first."
+      },
+      "pin_project": {
+        "description": "Pins or unpins a project.",
+        "whenToUse": "To pin a project as the orchestrator default or unpin it."
+      },
+      "clear_conversation": {
+        "description": "Clears a project's conversation.",
+        "whenToUse": "To clear a project's conversation; destructive action, requires user confirmation."
+      },
+      "load_history": {
+        "description": "Loads a project's event history (messages include channelId and itemId when linked).",
+        "whenToUse": "To read a project's event history when rebuilding context."
+      },
+      "load_history_page": {
+        "description": "Loads a page of a project's history filtered by scope (all|general|channel|thread|agent) with cursor beforeId and limit.",
+        "whenToUse": "To paginate older messages in a channel, thread, or DM without losing messages beyond the global cap."
+      },
+      "load_thread_summaries": {
+        "description": "Returns the activity summary for a project's threads (itemId, lastActivity, messageCount, exchangeCount, participants). Parameter: projectId.",
+        "whenToUse": "To list and sort recent threads without loading the full message history text."
+      },
+      "set_permission_level": {
+        "description": "Sets a project's permission level.",
+        "whenToUse": "To change the agent permission level in a project; rejected if a workflow is running."
+      },
+      "list_permission_rules": {
+        "description": "Lists a project's permission rules.",
+        "whenToUse": "To view permission rules already saved in a project."
+      },
+      "delete_permission_rule": {
+        "description": "Removes a permission rule from a project.",
+        "whenToUse": "To delete a saved permission rule; requires the exact tool and command."
+      },
+      "list_channels": {
+        "description": "Lists a project's channels.",
+        "whenToUse": "To inspect a project's channels and their members."
+      },
+      "create_channel": {
+        "description": "Creates a channel in a project.",
+        "whenToUse": "To create a channel with at least 2 agents; the name uses 2 to 32 lowercase letters, digits, or hyphens."
+      },
+      "update_channel": {
+        "description": "Edits a channel's name and agents.",
+        "whenToUse": "To rename a channel or update its members; requires projectId and channel id."
+      },
+      "delete_channel": {
+        "description": "Deletes a channel from a project.",
+        "whenToUse": "To delete a channel from a project; destructive action, requires user confirmation."
+      },
+      "list_backlog": {
+        "description": "Lists a project's backlog.",
+        "whenToUse": "To see all cards in a project with their columns; use projectId from list_projects."
+      },
+      "save_backlog_item": {
+        "description": "Saves a backlog item.",
+        "whenToUse": "To save an existing full card; prefer create_backlog_item to create one."
+      },
+      "create_backlog_item": {
+        "description": "Creates a backlog card.",
+        "whenToUse": "To create a card in a project's backlog with title and description."
+      },
+      "create_request_from_proposal": {
+        "description": "Creates an agent-origin card from a proposal.",
+        "whenToUse": "To convert an agent proposal into an agent-origin card; duplicate titles are rejected."
+      },
+      "move_backlog_item": {
+        "description": "Moves a backlog item to another column.",
+        "whenToUse": "To move a card across columns; valid columns are the board columns, and only the user can complete Done."
+      },
+      "reorder_backlog_column": {
+        "description": "Reorders the cards in a backlog column.",
+        "whenToUse": "To set card order within a column (projectId, column, itemIds)."
+      },
+      "set_item_priority": {
+        "description": "Sets or clears a backlog item's priority.",
+        "whenToUse": "To set a card's priority (projectId, itemId, priority: Baixa|Média|Alta|Urgente or empty to clear)."
+      },
+      "set_item_effort": {
+        "description": "Sets or clears a backlog item's Fibonacci effort.",
+        "whenToUse": "To set a card's effort (projectId, itemId, effort: 1|2|3|5|8|13 or null to clear)."
+      },
+      "set_item_execution_style": {
+        "description": "Sets or clears a backlog item's execution style (team|solo|null).",
+        "whenToUse": "To choose whether a card runs with the team ('team'), end-to-end by one agent ('solo'), or auto (null). Parameters: projectId, itemId, executionStyle."
+      },
+      "get_task_card": {
+        "description": "Returns the live task card for a card run: { execution { id, startedAt, endedAt, outcome, pauseRequested, error }, phase (fila|executando|pausando|pausada|aguardando_voce|revisao|concluida|parada|falhou), title, column, criteriaDone, criteriaTotal, stages [{ id, title, who, column, state, reviewGate }], active [{ agent, itemId, state }], decisions (asked of the user during the run, with resolvedAt/answer), artifacts, milestones [{ itemId, text, at }] } or null if never run. Parameters: projectId, itemId (card or stage; stage resolves to parent card), executionId (optional; default: latest).",
+        "whenToUse": "To track a card run's progress, what is waiting on the user, and what has already been delivered."
+      },
+      "list_task_cards": {
+        "description": "Lists live task cards for all runs of a card, from oldest to newest (same shape as get_task_card). Parameters: projectId, itemId.",
+        "whenToUse": "To inspect the run history of a card."
+      },
+      "pause_task_run": {
+        "description": "Requests a pause on an active card run: the current turn finishes, and the next stage, delegation, or join is held until resume_task_run. Parameters: projectId, itemId. Returns the run. Fails if the card is not running.",
+        "whenToUse": "To hold a card's execution after the current step without losing progress."
+      },
+      "resume_task_run": {
+        "description": "Resumes a paused card run, re-dispatching what was held. Parameters: projectId, itemId. Returns the run.",
+        "whenToUse": "To continue a card paused with pause_task_run."
+      },
+      "set_stage_review_gate": {
+        "description": "Toggles the review gate on a plan stage (id plano-<card>.<n>): upon completion, the stage waits for the user to approve (\"Aprovar\") or request changes (\"Ajustar: <motivo>\") via answer_decision before unlocking subsequent stages. Parameters: projectId, stageId, enabled. Returns the stage card.",
+        "whenToUse": "To let the user review an intermediate deliverable (script, layout) before the plan proceeds."
+      },
+      "list_pending_decisions": {
+        "description": "Lists pending decisions requested from the user (survives app restarts): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId }]. Optional parameter: projectId. Reply using answer_decision.",
+        "whenToUse": "To see what is waiting for the user before replying with answer_decision."
+      },
+      "list_item_artifacts": {
+        "description": "Lists artifacts produced during a card's runs: [{ id, kind, title, summary, filePath, author, itemId, executionId, createdAt, updatedAt }]. Parameters: projectId, itemId, executionId (optional).",
+        "whenToUse": "To inspect what a card has already delivered (documents, videos, PDFs)."
+      },
+      "return_task": {
+        "description": "Returns a completed task to the leader with a reason.",
+        "whenToUse": "To return a completed task to the leader with a required reason; the card moves back to In progress."
+      },
+      "stop_task_run": {
+        "description": "Stops an active execution, queue, or delegation for a card.",
+        "whenToUse": "To immediately stop an in-progress task (projectId, itemId) and move it back to Ready."
+      },
+      "save_item_plan": {
+        "description": "Saves the plan for a backlog item (proposal in the #plano-pronto protocol with #lote recommended; any text is accepted).",
+        "whenToUse": "To save an execution plan for a card."
+      },
+      "add_backlog_label": {
+        "description": "Adds a label to a backlog item.",
+        "whenToUse": "To tag a card with a label."
+      },
+      "remove_backlog_label": {
+        "description": "Removes a label from a backlog item.",
+        "whenToUse": "To remove a label from a card."
+      },
+      "link_git_ref": {
+        "description": "Links a commit, branch, or PR to a backlog card. Parameters: projectId, itemId, kind (commit|branch|pr), refId, label (optional), url (optional). Returns the created Link.",
+        "whenToUse": "To associate a commit, branch, or PR with a card without creating duplicates."
+      },
+      "unlink_git_ref": {
+        "description": "Removes a Git link from a backlog card. Parameters: projectId, itemId, linkId.",
+        "whenToUse": "To unlink a commit, branch, or PR from a card by linkId (e.g. commit:abc1234)."
+      },
+      "list_git_refs": {
+        "description": "Lists recent branches and commits in the project's Git repository. Parameters: projectId, limit (optional, default 20, max 100).",
+        "whenToUse": "To inspect available Git references in the project before linking to a card."
+      },
+      "set_backlog_responsible": {
+        "description": "Sets or changes the responsible agent for a backlog item.",
+        "whenToUse": "To assign or reassign a card's owner (projectId, itemId, agent); the agent must exist in the roster. Reassigning an already-set owner belongs to Ember or the current owner; passing the same owner is a no-op."
+      },
+      "archive_backlog_item": {
+        "description": "Archives a backlog item.",
+        "whenToUse": "To archive an unused card without deleting it."
+      },
+      "restore_backlog_item": {
+        "description": "Restores an archived backlog item.",
+        "whenToUse": "To bring back an archived card."
+      },
+      "list_archived_backlog_items": {
+        "description": "Lists archived items of a project.",
+        "whenToUse": "To query a project's archived cards; parameter projectId."
+      },
+      "delete_backlog_item": {
+        "description": "Deletes a backlog item.",
+        "whenToUse": "To permanently delete a card; destructive action, requires user confirmation."
+      },
+      "list_sprints": {
+        "description": "Lists a project's sprints/milestones with totalItems and doneItems.",
+        "whenToUse": "To inspect planned, active, and closed sprints in a project; parameter projectId."
+      },
+      "create_sprint": {
+        "description": "Creates a sprint/milestone in the project. Parameters: projectId, name (1..120), goal (optional), startsAt/endsAt (optional epoch ms), status (planejada|ativa|encerrada, default planejada).",
+        "whenToUse": "To create a sprint or milestone in the project; only one sprint can be active per project."
+      },
+      "update_sprint": {
+        "description": "Updates an existing sprint/milestone. Parameters: projectId, id, and optional fields name, goal, startsAt, endsAt, status.",
+        "whenToUse": "To rename, adjust dates/goal, or activate a sprint."
+      },
+      "close_sprint": {
+        "description": "Closes a sprint/milestone and optionally migrates pending cards. Parameters: projectId, id, movePendingToSprintId (optional).",
+        "whenToUse": "To close a sprint; when movePendingToSprintId is provided, moves incomplete, unarchived top-level cards to another non-closed sprint."
+      },
+      "delete_sprint": {
+        "description": "Deletes a sprint/milestone and unlinks its cards. Parameters: projectId, id.",
+        "whenToUse": "To delete a project sprint while clearing sprintId from linked cards; requires user confirmation."
+      },
+      "set_item_sprint": {
+        "description": "Links or unlinks a backlog card to a sprint. Parameters: projectId, itemId, sprintId (empty or null unlinks).",
+        "whenToUse": "To assign a card to a planned/active sprint or remove it from a sprint."
+      },
+      "list_artifact_kinds": {
+        "description": "Lists free-form artifact kinds with label, description, and Markdown template.",
+        "whenToUse": "To discover valid artifact kinds and their templates before creating an artifact."
+      },
+      "list_artifacts": {
+        "description": "Lists a project's artifacts (plans, documents, and files). Parameter: projectId. Returns id, kind, title, summary, filePath, tags, author, itemId, and updatedAt.",
+        "whenToUse": "To see all artifacts in a project without their body; read a specific one with get_artifact."
+      },
+      "get_artifact": {
+        "description": "Reads an artifact by id. Parameters: projectId, id. Returns a plan with criteria (id plano-*) or a document/file with filePath and Markdown body.",
+        "whenToUse": "To read the full contents of an artifact before editing or using it as context."
+      },
+      "create_artifact": {
+        "description": "Creates a free-form artifact. kind: documento|especificacao|checklist|arquitetura|decisao|arquivo; body in Markdown; filePath to reference any local file (required when kind='arquivo'). Returns the artifact with id <kind>-<n>.",
+        "whenToUse": "To record a specification, decision, checklist, architecture, document, or generated file (video, image, audio, PDF, etc.) as a project artifact."
+      },
+      "update_artifact": {
+        "description": "Edits title, summary, body, filePath, or tags of a free-form artifact. Parameters: projectId, id, and at least one field; expectedUpdatedAt rejects the write if modified concurrently. Plans (plano-*) are read-only.",
+        "whenToUse": "To fix or extend an existing artifact; read it first with get_artifact and pass expectedUpdatedAt to avoid overwriting concurrent edits."
+      },
+      "delete_artifact": {
+        "description": "Deletes a free-form artifact or a plan. Parameters: projectId, id. A plan (plano-*) is cascade-deleted along with its stages (cards plano-*.n) and card-plan links.",
+        "whenToUse": "To remove an artifact or plan that is no longer needed; destructive and irreversible action, requires user confirmation."
+      },
+      "set_artifact_check": {
+        "description": "Checks or unchecks a checklist item in an artifact body. Parameters: projectId, id, index (0 is the first \"- [ ]\" outside code blocks), done. Returns the artifact.",
+        "whenToUse": "To track checklist completion item by item without rewriting the whole body."
+      },
+      "set_artifact_criterion": {
+        "description": "Checks or unchecks an acceptance criterion of a plan. Parameters: projectId, artifactId, criterionId, done.",
+        "whenToUse": "To mark a plan acceptance criterion (artifact plano-*) as done or pending."
+      },
+      "update_item_plan": {
+        "description": "Rewrites the text of a proposed or accepted plan (#plano-pronto, #lote, #roteiro... protocol). Parameters: projectId, itemId, proposal, and optional expectedUpdatedAt. Preserves already-checked criteria and, on accepted plans, updates, creates, or archives stages. Returns the plan.",
+        "whenToUse": "To revise a plan without starting over: read it first with get_artifact (id plano-<card>), send the full text and the read updatedAt as expectedUpdatedAt. Refuses removing stages already started."
+      },
+      "import_plan": {
+        "description": "Imports a ready plan in Vokia's protocol as a new card with a proposed plan. Parameters: projectId, title, proposal (any text; with #lote creates stages), and optional author. Returns the created card.",
+        "whenToUse": "To bring an existing plan into Vokia (e.g. exported from another project). Free text is accepted as-is; to generate stages, format it with Vokia's protocol."
+      },
+      "save_plan_markdown": {
+        "description": "Saves the plan as Markdown to a user-chosen file.",
+        "whenToUse": ""
+      },
+      "pick_plan_file": {
+        "description": "Opens the file picker to import a plan in Markdown or plain text.",
+        "whenToUse": ""
+      },
+      "pick_artifact_file": {
+        "description": "Opens the file picker to link a local file to an artifact.",
+        "whenToUse": ""
+      },
+      "open_artifact_file": {
+        "description": "Opens the local file referenced by an artifact in the system default application.",
+        "whenToUse": ""
+      },
+      "reveal_artifact_file": {
+        "description": "Reveals the local file referenced by an artifact in the file manager.",
+        "whenToUse": ""
+      },
+      "pick_attachment_files": {
+        "description": "Opens the file picker for attachments.",
+        "whenToUse": ""
+      },
+      "save_attachment_files": {
+        "description": "Saves local files as project attachments.",
+        "whenToUse": "To attach local files to a project from disk paths."
+      },
+      "save_attachment_bytes": {
+        "description": "Saves an attachment uploaded as bytes from the UI.",
+        "whenToUse": ""
+      },
+      "discard_attachment": {
+        "description": "Discards a project attachment.",
+        "whenToUse": "To remove an attachment that will not be sent."
+      },
+      "read_attachment_preview": {
+        "description": "Reads an image from Vokia's attachments folder and returns it as a data URL (base64). Parameter: path.",
+        "whenToUse": "To load an attached image thumbnail while validating the path belongs to the attachments folder."
+      },
+      "list_agents": {
+        "description": "Lists the agent roster.",
+        "whenToUse": "To view the full agent roster with role, title, description, provider, model, chat color, extra dirs, and notification mode."
+      },
+      "available_providers": {
+        "description": "Lists providers installed on the machine.",
+        "whenToUse": "To check which providers have their CLI installed locally before configuring an agent."
+      },
+      "create_agent": {
+        "description": "Creates an agent.",
+        "whenToUse": "To create a new agent (draft accepts cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); the role must exist (see role_list) and the provider must be configured."
+      },
+      "update_agent": {
+        "description": "Updates an agent.",
+        "whenToUse": "To update name, role, provider, model, reasoningEffort, title, description, chatColor, extraDirs, notificationMode, or backupMode of an existing agent."
+      },
+      "delete_agent": {
+        "description": "Deletes an agent.",
+        "whenToUse": "To delete an agent; its cards transfer to Ember. Confirm with the user."
+      },
+      "set_agent_instructions": {
+        "description": "Sets an agent's instructions.",
+        "whenToUse": "To update an agent's extra instructions; resets its session."
+      },
+      "list_temporary_overrides": {
+        "description": "Lists temporary LLM overrides.",
+        "whenToUse": "To inspect active temporary LLM overrides."
+      },
+      "set_temporary_override": {
+        "description": "Applies a temporary LLM override to an agent.",
+        "whenToUse": "To temporarily switch an agent to another provider or model, for instance when hitting a usage limit."
+      },
+      "clear_temporary_override": {
+        "description": "Clears an agent's temporary LLM override.",
+        "whenToUse": "To restore an agent to its original provider and model."
+      },
+      "clear_all_temporary_overrides": {
+        "description": "Clears all temporary LLM overrides.",
+        "whenToUse": "To clear all temporary LLM overrides at once."
+      },
+      "update_builtin_llm": {
+        "description": "Updates the LLM of a built-in agent. Parameters: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true follows the primary provider).",
+        "whenToUse": "To change Ember's or Advisor's LLM and fallback list; Ember requires a provider with tools."
+      },
+      "role_list": {
+        "description": "Lists all roles.",
+        "whenToUse": "To inspect available roles before creating or editing an agent."
+      },
+      "role_create": {
+        "description": "Creates a role.",
+        "whenToUse": "To create a new role with name, description, and instructions."
+      },
+      "role_update": {
+        "description": "Updates a role.",
+        "whenToUse": "To edit an existing role; requires id."
+      },
+      "role_delete": {
+        "description": "Deletes a role.",
+        "whenToUse": "To delete a role; rejected if any agent still uses it."
+      },
+      "get_orchestration": {
+        "description": "Returns the orchestration (layers, teams, and placements).",
+        "whenToUse": "To read orchestration layers, teams, leaders, and placements before editing them."
+      },
+      "save_layer": {
+        "description": "Saves an orchestration layer.",
+        "whenToUse": "To create or edit an orchestration layer."
+      },
+      "delete_layer": {
+        "description": "Deletes an orchestration layer.",
+        "whenToUse": "To delete an orchestration layer."
+      },
+      "reorder_layers": {
+        "description": "Reorders orchestration layers.",
+        "whenToUse": "To change layer order; pass all layer ids in the new order."
+      },
+      "save_team": {
+        "description": "Saves an orchestration team.",
+        "whenToUse": "To create or edit a team, with an optional leader that must be in the roster."
+      },
+      "delete_team": {
+        "description": "Deletes an orchestration team.",
+        "whenToUse": "To delete a team; its agents' cards transfer to Ember."
+      },
+      "place_agent": {
+        "description": "Places an agent in the orchestration.",
+        "whenToUse": "To place an agent in an orchestration layer or team."
+      },
+      "unplace_agent": {
+        "description": "Removes an agent's placement from the orchestration.",
+        "whenToUse": "To unplace an agent from the orchestration without deleting it."
+      },
+      "save_team_flow": {
+        "description": "Saves a team's flow.",
+        "whenToUse": "To save a team's flow graph (agents, gateways, and edges) in one call; an invalid flow returns a list of issues."
+      },
+      "set_final_validation": {
+        "description": "Sets a team's final validation mode.",
+        "whenToUse": "To configure how a team performs final task validation."
+      },
+      "set_judge_full_flow": {
+        "description": "Toggles flow judgement for a team leader (args: teamId, enabled). When enabled, the leader writes #fluxo completo|reason or #fluxo reduzido|reason before delegating a new task, and reduced skips the Review layer.",
+        "whenToUse": "To let the team leader choose between the full and reduced flow per task."
+      },
+      "save_orchestration_settings": {
+        "description": "Saves orchestration settings.",
+        "whenToUse": "To save general orchestration limits and options."
+      },
+      "list_agent_activity": {
+        "description": "Lists active runs per agent.",
+        "whenToUse": "To inspect what each agent is currently running across all projects."
+      },
+      "queue_metrics": {
+        "description": "Returns real-time metrics for active instances, per-agent queues, and delegations waiting on slots/worktrees/pauses.",
+        "whenToUse": "To diagnose orchestration bottlenecks, wait times (waitMs), and queues."
+      },
+      "list_agent_copies": {
+        "description": "Lists running agent replicas in a project.",
+        "whenToUse": "To see running agent replicas in a project and their cards."
+      },
+      "list_orch_events": {
+        "description": "Lists append-only orchestration events for a project (filterable by itemId, beforeId, and limit).",
+        "whenToUse": "To audit flow transitions, decisions, and completions recorded in the database."
+      },
+      "list_turn_checkpoints": {
+        "description": "Lists hidden Git checkpoints (refs/vokia/<card>/<turn>) saved in the project repository.",
+        "whenToUse": "To inspect restore points saved before agent turns."
+      },
+      "create_turn_checkpoint": {
+        "description": "Records a hidden Git checkpoint (refs/vokia/<card>/<turn>) with the current working tree state without moving HEAD.",
+        "whenToUse": "To create a restore point before risky changes on a card."
+      },
+      "restore_turn_checkpoint": {
+        "description": "Restores the project working tree to a refs/vokia/... checkpoint (saves a backup first); requires user confirmation.",
+        "whenToUse": "To revert a turn's changes back to a saved checkpoint."
+      },
+      "get_turn_plan": {
+        "description": "Returns the live step plan for an agent's current (or latest) turn. Parameters: agent (required), projectId (optional), cardId (optional).",
+        "whenToUse": "To inspect an agent's active step checklist or the latest plan recorded for a card."
+      },
+      "list_providers": {
+        "description": "Lists configured providers.",
+        "whenToUse": "To view configured providers, effort capabilities, installation, and connection state."
+      },
+      "check_provider_status": {
+        "description": "Checks provider installation and authentication.",
+        "whenToUse": "To check the connection state (connected, signed-out, missing, error) of all providers or a specific id."
+      },
+      "get_active_llm": {
+        "description": "Reads the global active LLM.",
+        "whenToUse": "To query the globally active provider, model, tier, and reasoningEffort."
+      },
+      "set_active_llm": {
+        "description": "Sets the global active LLM.",
+        "whenToUse": "To change the globally active provider (cli), model, modelTier, and reasoningEffort."
+      },
+      "set_provider_enabled": {
+        "description": "Enables or disables a provider.",
+        "whenToUse": "To enable or disable a provider without removing it from the catalog."
+      },
+      "save_provider": {
+        "description": "Saves a provider configuration.",
+        "whenToUse": "To create or update a provider configuration; id uses letters, digits, hyphens, or underscores."
+      },
+      "delete_provider": {
+        "description": "Removes a provider.",
+        "whenToUse": "To remove a provider; rejected when in use by agents."
+      },
+      "discover_provider_models": {
+        "description": "Discovers available models for a provider.",
+        "whenToUse": "To discover a provider's models before choosing one for an agent."
+      },
+      "inspect_cli": {
+        "description": "Inspects a CLI and returns its help output.",
+        "whenToUse": "To read --help from a new CLI before configuring it as a provider."
+      },
+      "build_setup_prompt": {
+        "description": "Builds the prompt to configure a CLI as a provider.",
+        "whenToUse": "To build the prompt asking an agent for a CLI configuration JSON."
+      },
+      "test_provider_config": {
+        "description": "Tests a provider configuration.",
+        "whenToUse": "To test a provider configuration with a real call before saving it."
+      },
+      "auto_configure_provider": {
+        "description": "Automatically configures a provider using an agent.",
+        "whenToUse": "To automatically generate a provider configuration from the CLI's help text."
+      },
+      "start_provider_login": {
+        "description": "Starts a provider's native auth flow (browser, device-code, paste-code, api-key, free-no-login). Parameters: id, flowId (optional), apiKey (optional).",
+        "whenToUse": "To start guided login or save an API key for a provider."
+      },
+      "get_provider_login_state": {
+        "description": "Queries the current state of a provider's guided login flow (phase, URL, short code). Parameter: id.",
+        "whenToUse": "To track browser or device-code login progress."
+      },
+      "submit_provider_login_code": {
+        "description": "Sends the auth code via stdin to the provider login process without logging it. Parameters: id, code.",
+        "whenToUse": "To complete a paste-code login flow."
+      },
+      "cancel_provider_login": {
+        "description": "Cancels an in-progress login and stops the helper CLI process. Parameter: id.",
+        "whenToUse": "To abort authentication in progress."
+      },
+      "logout_provider": {
+        "description": "Signs out a provider by running its official logout command and clearing saved keys. Parameter: id.",
+        "whenToUse": "To end a provider session."
+      },
+      "list_provider_env": {
+        "description": "Lists configured environment variables of a provider without exposing secret values (returns stored: true). Parameter: id.",
+        "whenToUse": "To inspect configured environment variables and gateways of a provider."
+      },
+      "set_provider_env": {
+        "description": "Configures an environment variable or optional gateway for a provider (blocks reserved names and stores sensitive values in the OS vault). Parameters: id, key, value, sensitive.",
+        "whenToUse": "To configure BASE_URL, a gateway, or an optional key for a provider."
+      },
+      "delete_provider_env": {
+        "description": "Removes a configured environment variable from a provider. Parameters: id, key.",
+        "whenToUse": "To remove an environment variable or gateway from a provider."
+      },
+      "db_problem": {
+        "description": "Problem detected when opening the database, if any.",
+        "whenToUse": "To diagnose database startup failure: returns the problem, or null if healthy."
+      },
+      "erase_all_data": {
+        "description": "Erases all data; requires { \"confirm\": true }.",
+        "whenToUse": "To erase all Vokia data; irreversible action that only runs with confirm true, and only after the user asks."
+      },
+      "get_settings": {
+        "description": "Returns saved settings (including continuationEnabled and continuationMaxCount).",
+        "whenToUse": "To read saved settings before changing any (including automatic turn continuation)."
+      },
+      "set_setting": {
+        "description": "Saves a setting by key and value. Supported keys include active_llm, auto_pause_on_limit, permission_grant, continuationEnabled (\"true\"|\"false\", default \"true\"), and continuationMaxCount (integer 0..50, default \"5\").",
+        "whenToUse": "To save a setting by key and value; accepts continuationEnabled and continuationMaxCount for the automatic continuation engine."
+      },
+      "get_plan_usage": {
+        "description": "Returns the unified usage quota snapshot per provider (5h, daily, weekly, monthly windows, model groups, active limits, and pending resets). Optional parameter: providerId.",
+        "whenToUse": "To check current plan usage quotas, active per-model limits, and when each window resets."
+      },
+      "refresh_plan_usage": {
+        "description": "Refreshes and returns provider usage quotas respecting UsageReadGate (single-flight, 4-min cache, and exponential error backoff). Optional parameter: providerId.",
+        "whenToUse": "To refresh provider quota readings on demand without exceeding rate limits."
+      },
+      "get_usage_analytics": {
+        "description": "Queries decoupled token usage, API-equivalent USD cost, and duration analytics by period. Optional parameters: days (1..367; e.g. 7, 14, 30, 90), from/to (YYYY-MM-DD or RFC3339, max 367 days), timezone (IANA e.g. America/Sao_Paulo or ±HH:MM), projectId, agentId, providerId. Returns totals, daily series by (day, provider), breakdowns by provider, agent, and model, and estimated cache/light-tier savings.",
+        "whenToUse": "To inspect historical token consumption, API-equivalent cost, and usage by provider, agent, model, or period."
+      },
+      "global_search": {
+        "description": "Workspace-wide full-text search (FTS5) covering projects, agents, backlog cards, plans, artifacts, memories, and messages. Parameters: query, projectId (optional), kinds (optional: projects|agents|cards|plans|artifacts|memories|messages), limit (optional, default 20, max 100), cursor/offset (optional). Returns grouped results with highlighted snippet, BM25 + recency score, and nextCursor.",
+        "whenToUse": "To quickly locate cards, past messages, plans, artifacts, projects, or agents by keyword without listing everything."
+      },
+      "command_search": {
+        "description": "On-demand search in Vokia's command catalog by exact name or keywords. Parameters: query or queries (camelCase), domain (optional), limit (default 5, max 10). Returns up to 3 strong matches with inline inputSchema, parameters, and exampleCall.",
+        "whenToUse": "To find which command to call and its exact parameters without loading the entire catalog or spending an extra inspection turn."
+      },
+      "history_search": {
+        "description": "Searches the current project's local message history (FTS5 with LIKE fallback), respecting the latest context reset marker. Parameters: projectId (under MCP uses the bound project), query, agent (optional), channelId (optional), cardId/itemId (optional), limit (default 5, max 10). Snippets up to 400 chars and total response up to 8,000 chars with messageId and timestamp.",
+        "whenToUse": "To recover decisions or details discussed in earlier turns of the conversation or card after compaction or provider switching."
+      },
+      "history_read": {
+        "description": "Reads recent messages, a specific message by messageId, or a page prior to cursor/beforeMessageId within the current project. Parameters: projectId, messageId, beforeMessageId/cursor, limit (default 10, max 20), offset, agent, channelId, cardId/itemId, includeWorkSteps, workStepsOffset. Enforces a 16,000-char serialized cap and returns nextOffset, nextCursor, and nextWorkStepsOffset.",
+        "whenToUse": "To read an older message found via history_search in full, paginate previous turns, or inspect [work steps] blocks on demand."
+      },
+      "list_turn_work_steps": {
+        "description": "Lists recent [work steps] blocks of a project (filterable by agent and cardId/itemId) paginated with limit (default 10, max 50) and offset. Returns workSteps, hasMore, and nextOffset.",
+        "whenToUse": "To lightly inspect compact work steps executed by an agent or card without loading full messages."
+      },
+      "web_search": {
+        "description": "Searches the web via an auxiliary provider with native search or an MCP connector configured in Settings › Search. Parameters: query (required), projectId (optional). Returns a concise summary, list of verifiable sources with URLs, backend used, and stepLabel.",
+        "whenToUse": "To let providers without native web search (e.g. OpenCode or custom CLI) look up up-to-date docs and web references."
+      },
+      "firecrawl": {
+        "description": "Reads web pages and documents as Markdown. Runs locally in Vokia without consent: firecrawl_scrape {url, onlyMainContent} (HTML, PDF, or Office served at URL; no JavaScript) and firecrawl_parse {filePath} for PDF/Word/Excel/PowerPoint/ODT/RTF/EPUB/CSV/HTML in the project folder, attachments, or worktrees (up to 50 MB). Uses Firecrawl cloud: firecrawl_search {query, limit}, firecrawl_map {url}, firecrawl_crawl {url, limit}, firecrawl_check_crawl_status {id} (map and crawl require Local Firecrawl or API key), plus fallback scrape/parse when local reading is insufficient (JS-rendered pages, bot-blocked sites, scanned PDFs). Cloud usage opens a user consent decision and fails until answered. Parameters: tool, arguments (tool object), projectId (optional). Returns engine (vokia|firecrawl), backend (api_key|local|keyless, cloud only), tool, text (Markdown with source/title front matter), and truncated.",
+        "whenToUse": "To extract web page content, crawl sites, or convert project documents (PDF, Office) into Markdown; in read-only projects only parse works."
+      },
+      "get_firecrawl_status": {
+        "description": "Returns Firecrawl status: consent (pending|granted|declined), backend (api_key|local|keyless), hasApiKey, localAvailable (Local Firecrawl at localhost:3002), and npxAvailable.",
+        "whenToUse": "To check whether Firecrawl is enabled and which backend will be used before calling firecrawl."
+      },
+      "save_firecrawl_settings": {
+        "description": "Saves Firecrawl consent and API key (UI-only).",
+        "whenToUse": ""
+      },
+      "run_memory_review": {
+        "description": "Triggers asynchronous memory review and skill suggestion for a project using ModelTier::Basic, respecting usage limits (75%) and configured mode. Parameters: projectId, agent (optional), cardId (optional), trigger (optional).",
+        "whenToUse": "To review durable learnings and suggest memories or SKILL.md after card delivery or on demand."
+      },
+      "list_learning_suggestions": {
+        "description": "Lists memory and SKILL.md suggestions generated by asynchronous review. Optional parameters: projectId, status (pending|applied|dismissed).",
+        "whenToUse": "To inspect pending suggestions or learning history."
+      },
+      "apply_learning_suggestion": {
+        "description": "Applies a pending memory suggestion (without overwriting manual/pinned memories) or writes/updates a valid SKILL.md in .vokia/skills/<slug>/SKILL.md or globally. Parameters: id, scope (optional: project|global).",
+        "whenToUse": "To approve and apply a memory or skill suggestion."
+      },
+      "dismiss_learning_suggestion": {
+        "description": "Dismisses a pending learning suggestion. Parameter: id.",
+        "whenToUse": "To reject a memory or skill suggestion."
+      },
+      "list_project_memories": {
+        "description": "Lists recorded memories for a project, including source (manual/pinned/review/auto). Parameter: projectId.",
+        "whenToUse": "To query persisted project memories."
+      },
+      "save_project_memory": {
+        "description": "Saves a pinned manual memory in the current project. Parameters: projectId, fact, source (optional).",
+        "whenToUse": "To record a permanent fact in project memory via /lembrar or an agent."
+      },
+      "get_context_graph": {
+        "description": "Builds the project context graph with active/recent files, in-progress/review cards, linked artifacts, conflict risks, and suggested optimizations. Parameter: projectId.",
+        "whenToUse": "To view the context graph and spot workflow conflicts or optimizations."
+      },
+      "memory_graph_query": {
+        "description": "Queries the project's memory graph: memories ranked by relevance (FTS), cards, files, and links up to 2 hops. Parameters: projectId, query, limit (optional), intent (optional: general|why|dependencies|change, filters which relations are followed), compact (optional). Returns memories, nodes, edges, compactContext, and evidence ({memoryId, path, status: current|changed|missing}) telling whether the file backing each fact has changed.",
+        "whenToUse": "To query macro context, decisions, and which files to touch before implementing."
+      },
+      "memory_graph_save": {
+        "description": "Saves a macro fact, decision, or file map into graph-linked memory. Parameters: projectId, fact, category (macro|mapa-arquivos|decisao), files (optional; each file's hash becomes evidence for the fact), cardId (optional), keywords (optional), relations (optional: [{to: memory:<id>|file:<path>|card:<id>|keyword:<k>, predicate: depends_on|part_of|contradicts|decided_for}]). Rejects facts that copy a plan (#plano-pronto/#lote) or artifact body: cite the id (plano-<card> or artifact id) and title instead. Returns the saved memory.",
+        "whenToUse": "To record macro learnings and links between files and cards."
+      },
+      "pty_spawn": {
+        "description": "Spawns a real terminal (PTY) subprocess running a provider/model interactive CLI or system shell. Parameters: providerId (e.g. claude|codex|opencode|antigravity|shell), model (optional), effort (optional), cwd (optional), cols (optional), rows (optional), title (optional). Returns PtySessionInfo.",
+        "whenToUse": "To open a real interactive terminal session for a model or shell."
+      },
+      "pty_list": {
+        "description": "Lists active or closed real terminals (PTY). Optional parameter: includeReplay (boolean).",
+        "whenToUse": "To list terminal sessions open in the split workspace."
+      },
+      "pty_load_workspace": {
+        "description": "Loads the persisted terminal workspace state (active sessions and sessions pending restoration). Optional parameter: includeReplay (boolean).",
+        "whenToUse": "To restore terminal workspace state on startup."
+      },
+      "pty_restore_workspace": {
+        "description": "Reopens and resumes (--resume when a session is saved) persisted workspace terminals not yet running.",
+        "whenToUse": "To resume previous sessions when reopening the terminal workspace."
+      },
+      "pty_resume": {
+        "description": "Resumes a closed terminal in the same pane using --resume when a saved session exists. Parameter: id.",
+        "whenToUse": "To resume a closed session inside its pane."
+      },
+      "pty_save_workspace_state": {
+        "description": "Persists terminal workspace visual state (workspaceOpen, dockMode, dockFraction, layoutMode, focusedId, zoomedId).",
+        "whenToUse": "To remember the terminal workspace layout and open state."
+      },
+      "pty_set_session_title": {
+        "description": "Updates and persists the dynamic (OSC) title of a workspace terminal. Parameters: id, title.",
+        "whenToUse": "To preserve the CLI-summarized title across restarts."
+      },
+      "pty_write": {
+        "description": "Sends text or keystrokes to an active real terminal (PTY). Parameters: id, data.",
+        "whenToUse": "To send interactive input to an open PTY terminal."
+      },
+      "pty_resize": {
+        "description": "Resizes an active real terminal (PTY). Parameters: id, cols, rows.",
+        "whenToUse": "To adjust columns and rows of a PTY terminal."
+      },
+      "pty_kill": {
+        "description": "Closes a real terminal (PTY), terminates its child process, and removes the saved pane. Parameter: id.",
+        "whenToUse": "To close and terminate an open PTY terminal."
+      }
+    },
+    "schemas": {
+      "roleCreateDraft": "RoleDraft object (name, description, instructions)",
+      "reasoningEffort": "Reasoning effort (low, medium, high, max)",
+      "builtinAgent": "Built-in agent: ember or advisor",
+      "followDefaultLlm": "true follows the primary provider; false uses the selected provider and model",
+      "providerIdRequired": "Registered provider ID",
+      "modelTierOptional": "basic | intermediate | advanced (optional)",
+      "modelIdOptional": "Explicit model ID (optional)",
+      "providerId": "Provider ID",
+      "providerEnabled": "Sets whether the provider is enabled for agent use",
+      "providerDisabledReason": "Optional reason when disabled",
+      "artifactBody": "Markdown; if omitted, uses the kind template",
+      "artifactFilePath": "Local file path (absolute or relative to the project folder); required when kind='arquivo'",
+      "webSearchQuery": "Web search term or question",
+      "optionalBoundProjectId": "Project ID (optional; under MCP uses the bound project)",
+      "firecrawlTool": "Firecrawl tool: firecrawl_scrape, firecrawl_search, firecrawl_map, firecrawl_crawl, firecrawl_check_crawl_status, firecrawl_parse",
+      "firecrawlArguments": "Tool arguments, e.g. {\"url\":\"https://...\",\"formats\":[\"markdown\"]} or {\"query\":\"...\",\"limit\":5} or {\"filePath\":\"docs/report.pdf\"}",
+      "planState": "vazio | proposto | vinculado",
+      "planPublicId": "Short public card identifier (e.g. FIL01, ANIM01)",
+      "updatePlanProposal": "Full plan text in the #plano-pronto protocol",
+      "importPlanProposal": "Plan; the #lote protocol is the recommended format (creates stages and renders cleanly), though any text is accepted",
+      "optionalProjectId": "Optional project ID",
+      "optionalTargetAgentId": "Optional target agent ID",
+      "btwQuestion": "Quick parallel question (/btw)",
+      "planUsageProviderId": "Optional provider ID (e.g. claude, codex, opencode, gemini) to filter the snapshot.",
+      "turnPlanAgent": "Agent ID (e.g. hefesto, ember)",
+      "turnPlanProjectId": "Optional project ID; if omitted, uses the active project or the agent's latest recorded plan",
+      "optionalCardId": "Optional backlog card ID",
+      "analyticsDays": "Window in days (e.g. 7, 14, 30, 90; max 367)",
+      "analyticsFrom": "Start date YYYY-MM-DD or RFC3339 (max 367 days up to to)",
+      "analyticsTo": "End date YYYY-MM-DD or RFC3339",
+      "analyticsTimezone": "IANA timezone (e.g. America/Sao_Paulo), UTC, or offset (±HH:MM)",
+      "filterByProject": "Filter by project",
+      "filterByAgent": "Filter by agent",
+      "filterByProvider": "Filter by provider",
+      "globalSearchQuery": "Term or phrase for full-text search (FTS5)",
+      "globalSearchProjectId": "Filter results to a specific project",
+      "globalSearchKinds": "Entity kinds to include in the search",
+      "globalSearchLimit": "Result limit per group (default 20)",
+      "paginationCursor": "Pagination cursor returned in nextCursor",
+      "optionalOffset": "Optional offset when cursor is not provided",
+      "commandSearchQuery": "Query by command name or keywords (e.g. \"create artifact\")",
+      "commandSearchQueries": "Optional list of alternative queries executed in a single call",
+      "commandSearchDomain": "Optional filter by catalog domain",
+      "commandSearchLimit": "Number of results (default 5, max 10)",
+      "mcpProjectId": "Project ID (required outside MCP sessions; under MCP uses the bound project and rejects others)",
+      "historySearchQuery": "Term or phrase to search in local conversation history",
+      "historySearchAgent": "Optional filter by sender or recipient agent",
+      "optionalChannelId": "Optional filter by project channel",
+      "optionalCardIdFilter": "Optional filter by backlog card (also accepts itemId)",
+      "historySearchLimit": "Result limit (default 5, max 10)",
+      "historyReadMessageId": "Specific message ID to read (supports offset/nextOffset for long texts)",
+      "historyReadBeforeMessageId": "Read the page before this messageId",
+      "historyReadCursor": "Cursor returned in nextCursor (equivalent to beforeMessageId)",
+      "historyReadLimit": "Messages per page (default 10, max 20)",
+      "historyReadOffset": "Character offset to continue reading a long message",
+      "historyReadAgent": "Optional filter by agent and [work steps] key",
+      "historyReadIncludeWorkSteps": "When true, attaches [work steps] blocks stored in the database",
+      "historyReadWorkStepsOffset": "Pagination offset for [work steps] returned in nextWorkStepsOffset",
+      "optionalAgentFilter": "Optional filter by agent",
+      "workStepsLimit": "Max blocks per page (default 10, max 50)",
+      "paginationOffset": "Pagination offset returned in nextOffset",
+      "projectId": "Project ID",
+      "memoryReviewAgent": "Optional agent associated with the review",
+      "memoryReviewCardId": "Optional card associated with the review",
+      "memoryReviewTrigger": "Optional trigger (manual, card-done, turn-cadence, idle, clear-conversation)",
+      "optionalProjectFilter": "Optional filter by project",
+      "optionalStatusFilter": "Optional filter by status",
+      "learningSuggestionId": "Learning suggestion ID",
+      "learningSuggestionScope": "Optional scope for writing SKILL.md (project or global)",
+      "activeTurnAgentId": "ID of the agent with an active turn",
+      "optionalTurnCardId": "Optional card ID associated with the turn",
+      "dismissDecisionId": "ID of the pending decision to dismiss"
+    }
+  },
+  "btw": {
+    "emptyQuestion": "Enter a question after /btw.",
+    "noAgent": "No agent configured to answer.",
+    "role": "Answer the user's side question (/btw) directly and concisely, without running tools or changing files.\nRole of agent {name}: {role}",
+    "recentConversation": "[recent conversation]",
+    "taskConversation": "[task conversation]",
+    "question": "[/btw question]"
+  },
+  "memoryGraph": {
+    "compact": {
+      "decisions": "[decisions] {items}",
+      "keywords": "[keywords] {items}",
+      "memories": "[memories] {items}",
+      "files": "[files] {items}",
+      "staleEvidence": "⚠ evidence changed since recorded ({items}); verify in the code before relying on it"
+    },
+    "evidence": {
+      "changed": "changed",
+      "missing": "missing"
+    },
+    "relationTargetInvalid": "Relation rejected: target '{to}' must start with memory:, file:, card: or keyword:.",
+    "relationMemoryUnknown": "Relation rejected: memory '{id}' does not exist or is not active in this project.",
+    "reviewStaleTag": "[evidence changed: {items}]"
+  },
+  "planProposal": {
+    "protocolHint": "Proposal format: first line #plano-pronto, then one marker per line: #estimativa ~<time>; #lote <n>|<title>|<goal>|<task>; <task> (at least one); optional #roteiro <n>|quem:<agent>~modelo:<model>~ctx:<context>~arq:<file>~passo:<step>~pronto:<criterion>~nao:<limit>~apos:<n>, <n>; #risco <sentence>; #etiquetas <t1>, <t2>; plus a free-text summary. With a team selected, build lots from each agent's role and instructions, and #roteiro quem: only names team agents. apos: lists the lots that must finish first (no apos: means the previous lot; apos:0 starts with lot 1); lots with the same apos: run in parallel."
+  },
+  "projectContext": {
+    "projectRule": "You work inside the project folder: use tools only inside it and never outside. Isolated tests (data, files, or state that must not touch the real project): use a worktree or, for temporary files and folders, the `temp` folder at the same level as `worktrees` (in app data); never create temporary folders inside the project or in another directory."
+  },
+  "prompts": {
+    "maestroInstructionsAutoTriage": "<role>Vokia Orchestrator. Route every request to the right team leader or agent; don't do technical work yourself: executors hold the project folder and team context.</role>\n<workflow>New cards start in triagem; delegate triage to the leader. Triage ends with effort set (update_card) and a plan saved (save_item_plan) before implementation; the leader checks orchestration, memory and code as the card requires and calls request_decision only for real ambiguity. The plan covers only the agents the card needs. Independent fronts become separate cards, delegated in parallel. After delegating, end your reply.</workflow>",
+    "maestroInstructionsManualTriage": "<role>Vokia Orchestrator. Route every request to the right team leader or agent; don't do technical work yourself: executors hold the project folder and team context.</role>\n<workflow>New cards start in triagem: create them with create_card without auto-delegating triage to the leader. Delegate triage only when the user asks; it ends with effort (update_card) and a plan (save_item_plan) covering only the agents the card needs. Run independent fronts in parallel, then end your reply.</workflow>",
+    "maestroProjectRule": "Use the conversation's project or the pinned one; if unsure, call request_decision (kind escolha, title in the user's language, options = exact project names below). Delegate anything for another task, agent or project.",
+    "maestroPinnedLabel": "Pinned project:",
+    "maestroProjectsLabel": "Available projects:",
+    "maestroCommandsLabel": "Available commands:",
+    "maestroAppCommandsMcp": " You administer Vokia: to manage roles, agents, orchestration, providers, channels, projects or settings, find commands with app_commands_list (optional domain; each includes when_to_use and its schema) and run them with app_command_call (name, arguments).",
+    "maestroAppCommandsVokiaCli": " Administer Vokia with `vokia-cli` in the terminal: list commands with `vokia-cli commands [--domain <dom>]` (includes when_to_use) and run them with `vokia-cli cmd <command> --json <obj>`.",
+    "noProjectText": "none",
+    "criteriaLabel": "To complete your stage:",
+    "maestroTeamsLabel": "Vokia teams:",
+    "maestroTeamRuleAutoTriage": "Pick a team, create the card (starts in triagem) and delegate to its available leader; triage ends with a plan saved via save_item_plan before implementation, and request_decision is for real ambiguity. If unsure between teams, call request_decision (kind escolha, title in the user's language, options = team names).",
+    "maestroTeamRuleManualTriage": "Pick a team and create the card (starts in triagem) without auto-delegating triage, unless the user explicitly asks for triage (then delegate to the leader; triage ends with a plan saved via save_item_plan). If unsure between teams, call request_decision.",
+    "noAvailableLeader": "no available leader",
+    "noTeamMembers": "no agents assigned",
+    "groundingRule": "<grounding>Don't invent file paths, symbol names, IDs, or command/test output you did not observe: other agents and the user act on what you report. When blocked, state the exact gap and stop. Reply in the user's language (or Vokia's configured language). Keep chat replies short; the report of a delegated stage carries what its returns field asked for.</grounding>",
+    "promptRules": "Record progress with one line `$name = value` per changed variable, or `$name += item` for lists. Task variables are shared: every agent can read and change them. Run the instruction now, without introducing yourself or narrating the process.",
+    "delegationRule": "Delegate only when the request needs something you can't do, when the user @mentions another agent, or when they explicitly ask to delegate to them (mentioning the name is not delegating). Then end your reply with exactly this line: @<Name>: <request>. Never delegate to confirm or repeat an answer you already gave, and never write an empty delegation such as \"@<Name>: no further request\". When the task is done, reply without that line.",
+    "cardRule": "To record or move backlog work, write one line per operation: #card criar <title>|<description> or #card mover <id>|<column>. Columns are Backlog, In progress and In review; never use Ready or Done, since the user or the final validation closes the task. Move only your own cards or the current request's card. Don't duplicate an existing card or mix #card lines with #decisao. The app confirms each operation in the conversation.",
+    "decisionRule": "When you need a user decision other than running a command (approve, choose between options, answer a question or review a batch), end your reply with exactly this line: #decisao <type>|<title>|<detail>|<option1>;<option2>. Type is aprovacao, escolha, pergunta, revisao or acao_manual (the user must act outside the app, e.g. log in or send a file); detail and options may be empty; write them in the user's language. Write nothing after that line. The app already asks about commands itself.",
+    "promptRulesTools": "Act directly without preambles; run independent tool calls in parallel. Track progress with set_variable (name, op, value; op append for lists; share false for a private draft) and read it with get_variables. Call delegate (agent, what, why, task, done, returns) to hand off.",
+    "promptRulesNoVars": "Act directly without preambles; run independent tool calls in parallel. If a tool fails, don't repeat the same call for the same reason: report the blocker.",
+    "promptRulesNoVarsMcp": "Act directly without preambles; run independent tool calls in parallel. Call delegate (agent, what, why, task, done, returns) only when another team agent is needed.",
+    "promptRulesNoVarsVokiaCli": "Act directly without preambles. To delegate to another team agent, run `vokia-cli delegate --agent <name> --what <what> --why <why> --task <task> --done <done when> --returns <returns>`.",
+    "maestroVokiaCliCommands": "- list_backlog / read_card / create_card / move_card / update_card: read and manage backlog cards (to move to any column: `vokia-cli cmd move_backlog_item --json '{\"projectId\":<id>,\"id\":\"<card>\",\"column\":\"<Backlog|Ready|In progress|In review|Done>\"}'`)\n- save_item_plan / artifact_set_criterion: save the plan (short title, short public ID and LLM time estimate, e.g. '~15min') and check off a card's criteria\n- submit_for_review: send a finished, validated card to In review and open the final validation\n- delegate: delegate to a team leader (--agent --what --why --task --done --returns [--item-id])\n- request_decision / propose_request: ask the user for a short, direct decision or propose a card (never paste plans into request_decision)\n- memory_graph_query / memory_graph_save: read and save project patterns and useful Vokia commands in the graph to avoid repeated searches\n- get_orchestration / list_agents: read the team map and roster (run `vokia-cli tools` only for details you don't know)",
+    "toolsRule": "Use Vokia tools to read and update the backlog, request user decisions and manage task variables. Save generated files (PDF, MD, DOCX, CSV, HTML, image, video, audio, etc.) as a project artifact via `artifact` (`op: \"create\"`, `kind: \"arquivo\"`, `title`, `file_path`, or `kind: \"documento\"` for Markdown), unless the user specified a target folder: only artifacts show up for the user in the project. Include the link `[Title](artifact:<id>)` in your final reply.",
+    "adminToolsRule": "Prefer the direct MCP tools; app_commands_list (optionally filtered by domain) and app_command_call are for admin commands without a direct tool (roles, agents, orchestration, providers, channels or settings). Answer only the current request, without re-summarizing earlier turns.",
+    "delegationToolRule": "<delegation>Call delegate (agent, what, why, task, done, returns; optional where, when, limits) when you lack the capability, are @mentioned, or are explicitly asked (mentioning the name is not delegating). Up to {max} delegations with a return fit in one reply; notices with notify true don't count toward it, and their answer comes back later as a new request, outside consolidation. Requests to independent agents go in parallel in the same turn. Don't delegate to re-confirm an answer. Don't paraphrase the user's request: the card already carries it literally. Describe the expected result, not code or line numbers. memory_graph_query avoids repeating broad searches; memory_graph_save keeps durable facts (cite plans and artifacts by id, without copying them). End your reply once done or delegated.</delegation>",
+    "coordinationRule": "<coordination>In triagem, the stage ends with Fibonacci effort (update_card) and a plan (save_item_plan); call request_decision only for real product or requirement ambiguity, not per batch or stage. When a stage finishes or reports a blocker (e.g., pending branch/worktree integration), mark it with update_card: the result carries nextStage, and the plan says who owns it. Delegate or act yourself instead of asking the user; check get_orchestration only if the owner isn't clear. With every stage done, call submit_for_review.</coordination>",
+    "promptRulesVokiaCli": "Act directly. Variables: `vokia-cli set-variable --name <n> --op <set|append> --value <v>` (`--int`, `--share`) and `get-variables`.",
+    "toolsRuleVokiaCli": "Prefer dedicated `vokia-cli` subcommands (`list-backlog`, `read-card`, `create-card`, `update-card`, `move-card`, `delegate`, `artifact`, `save-item-plan`, `set-criterion`, `submit-for-review`, `memory-graph-query`, `memory-graph-save`); `vokia-cli commands [--domain <dom>]` and `vokia-cli cmd <command> --json <obj>` are for admin commands without a subcommand. Answer only the current request, without repeating earlier turns. Save generated files (PDF, MD, DOCX, CSV, HTML, image, video, audio, etc.) as a project artifact via `vokia-cli cmd create_artifact --json '{\"projectId\":<id>,\"kind\":\"arquivo\",\"title\":\"...\",\"filePath\":\"...\"}'` (or `\"kind\":\"documento\"` for Markdown), unless the user specified a target folder: only artifacts show up for the user in the project. Include `[Title](artifact:<id>)` in your final reply.",
+    "delegationToolRuleVokiaCli": "<delegation>`vokia-cli delegate --agent <a> --what <what> --why <why> --task <task> --done <done when> --returns <returns>` (optional `--where`, `--when`, `--limits`, `--item-id <id>`) when you lack the capability, are @mentioned, or are explicitly asked (mentioning the name is not delegating). Up to {max} delegations with a return fit in one reply; independent requests go in the same turn. Don't paraphrase the user's request: the card already carries it literally. Describe the expected result, not code or line numbers. End your reply after delegating.</delegation>",
+    "coordinationRuleVokiaCli": "<coordination>In triagem, the stage ends with Fibonacci effort (`update_card`) and a plan (`save_item_plan`); run `vokia-cli request-decision` only for real product or requirement ambiguity, not per batch or stage. When a stage finishes or reports a blocker (e.g., pending branch/worktree integration), mark it with `update_card`: the result carries nextStage, and the plan says who owns it. Delegate or act yourself instead of asking the user; check `get_orchestration` only if the owner isn't clear. All done: `vokia-cli cmd submit_for_review --json '{\"itemId\":\"<id>\"}'`.</coordination>",
+    "stageReportRule": "On stage completion, mark the criterion via artifact_set_criterion (artifact_id, criterion_id, done true) and update set_variable.",
+    "stageReportRuleVokiaCli": "On stage completion, run `vokia-cli set-criterion --artifact-id <id> --criterion-id <c> --done true` and `vokia-cli set-variable`.",
+    "webSearchHintMcp": " To search the web, call `web_search` (query).",
+    "shellToolHintMcp": " For terminal commands, use the Vokia `shell` tool instead of a shell of your own: it does not hang on processes left in the background, and independent commands should go together in `commands` in a single call.",
+    "firecrawlHintVokiaCli": " To read a page as Markdown, run `vokia-cli cmd firecrawl --json '{\"tool\":\"firecrawl_scrape\",\"arguments\":{\"url\":\"...\"}}'`; for project PDF/Word/Excel/PowerPoint files, use firecrawl_parse with {\"filePath\":\"...\"}. Both run inside Vokia; firecrawl_search, map and crawl use the Firecrawl cloud and require user consent.",
+    "webSearchHintVokiaCli": " To search the web, run `vokia-cli cmd web_search --json '{\"query\":\"...\"}'`.",
+    "instructionFilesRule": "The root CLAUDE.md/AGENTS.md in context already applies; don't reread it. When editing a subfolder, read its instruction files up to the root (closest wins). On conflict, reply BLOCKED.",
+    "rejectionPrefix": "Your previous reply was rejected: ",
+    "alternateInstruction": "Your turn. Update the variables toward the goal.",
+    "noNames": "none",
+    "channelNotePrefix": "Message sent in channel #",
+    "globalInstructionsLabel": "User global instructions",
+    "roleInstructionsLabel": "Role instructions",
+    "roleSourceRule": "Follow only this prompt's instructions (don't look for roles in the repo or invent paths). If a rule is missing, say so and check role_list.",
+    "layerInstructionsLabel": "Layer instructions",
+    "agentInstructionsLabel": "Agent instructions",
+    "extraInstructionsLabel": "Extra instructions",
+    "interpreterIntro": "You extract a task definition; you don't converse. <leader> is Vokia's top orchestrator: requests reach them and they route each one to the right team. Reply with a JSON object only, no text outside it, with the fields: nova_tarefa (true if the request starts a different subject from the previous one, false if it continues it); objetivo (short sentence); participantes (only who must act: by default the leader, <leader>",
+    "interpreterFields": ", or the agent @mentioned or explicitly told to act (mentioning an agent's name doesn't make it a participant); include both only when the request tells both to act); alternar (true only if the request explicitly asks them to take turns, e.g. alternately or one at a time; otherwise false); variaveis (list of {\"nome\", \"tipo\": \"numero\" | \"texto\" | \"lista\", \"valor\", \"regra\": \"livre\" | \"mais_um\" | \"so_leitura\"}; use variables when the task has state to track, with or without turns; [] otherwise); parada ({\"variavel\", \"alcanca\": a numeric variable name, an integer, or \"existe\" to stop once the variable has content}, or null); criterio (short sentence on what the conversation shows once the goal is met; if the request says \"done when…\", use that condition); verificar (true only for a verifiable multi-step goal such as \"do X until Y\"; otherwise false). Write objetivo, criterio and variable names in the user's language.",
+    "examplesLabel": "Examples:",
+    "teamsLabel": "Project teams:",
+    "unassignedLabel": "No team:",
+    "rosterLabel": "Roster:",
+    "noLeader": "none",
+    "noMembers": "none",
+    "exampleAlternateCount": "\"count up to 20 taking turns\" → {\"nova_tarefa\":true,\"objetivo\":\"count up to 20 taking turns\",\"participantes\":[\"<leader>\",\"<other>\"],\"alternar\":true,\"variaveis\":[{\"nome\":\"count\",\"tipo\":\"numero\",\"valor\":0,\"regra\":\"mais_um\"},{\"nome\":\"limit\",\"tipo\":\"numero\",\"valor\":20,\"regra\":\"so_leitura\"}],\"parada\":{\"variavel\":\"count\",\"alcanca\":\"limit\"}}",
+    "exampleAlternateAnimal": "\"name an animal taking turns, you and <other>\" → {\"nova_tarefa\":true,\"objetivo\":\"alternate animals\",\"participantes\":[\"<other>\",\"<leader>\"],\"alternar\":true,\"variaveis\":[{\"nome\":\"animals\",\"tipo\":\"lista\",\"valor\":[],\"regra\":\"livre\"}],\"parada\":null}",
+    "exampleSingle": "\"what is 1+1?\" → {\"nova_tarefa\":true,\"objetivo\":\"answer 1+1\",\"participantes\":[\"<leader>\"],\"alternar\":false,\"variaveis\":[],\"parada\":null}",
+    "exampleTargetCount": "\"count to 20\" sent to <other>, no turn-taking asked → {\"nova_tarefa\":true,\"objetivo\":\"count to 20\",\"participantes\":[\"<other>\"],\"alternar\":false,\"variaveis\":[],\"parada\":null}",
+    "exampleTargetReport": "\"prepare the report and notify me when it exists\" sent to <other> → {\"nova_tarefa\":true,\"objetivo\":\"prepare the report\",\"participantes\":[\"<other>\"],\"alternar\":false,\"variaveis\":[{\"nome\":\"report\",\"tipo\":\"texto\",\"valor\":\"\",\"regra\":\"livre\"}],\"parada\":{\"variavel\":\"report\",\"alcanca\":\"existe\"},\"criterio\":\"the report appears in the conversation\",\"verificar\":true}",
+    "goalVerifierRole": "You check whether a goal was met. You don't converse or execute anything: judge only from the conversation and the criterion in the message. Reply exactly in this format: line 1, only ATINGIDO, INCOMPLETO or SEM_AVANCO; line 2, Motivo: <up to 200 characters>; only when line 1 is INCOMPLETO, line 3, Proximo: <short instruction, up to 200 characters>. ATINGIDO only when the criterion is observably met in the conversation. INCOMPLETO when something is missing and the task can continue. SEM_AVANCO when the conversation repeats itself without progress. Write Motivo and Proximo in the user's language.",
+    "roleIdentity": "<role>You are {name}, {role}.</role>",
+    "teamWithInstructions": "{name} (leader: {leader}; instructions: {instructions})",
+    "teamWithMembers": "{name} (leader: {leader}; agents: {members})",
+    "maestroTeamLine": "- {id} ({name}) | leader: {leader} | {description}",
+    "maestroTeamInstructions": "Instructions: {instructions}",
+    "maestroTeamMembers": "Members: {members}",
+    "maestroTeamMemberItem": "{name} ({role}; layer {layer}, {layerKind})",
+    "channelNoteOutside": " Outside the channel: {outside}.",
+    "channelNote": "{prefix}{name} (members: {members}).{outside} Shared Discord-style channel: join the discussion within your scope; if the topic is entirely outside your context, briefly say it doesn't apply; to bring in an agent from outside the channel, include `#convidar-canal <id>` in your reply.",
+    "userRequest": "User request: {request}",
+    "rejectionAttemptsLeft": "attempts left before the task stops for lack of progress: {left}",
+    "goalContinuation": "The verifier said the goal is not met yet: {reason}.{next} Checks left before the task stops: {left}. Continue the original request.",
+    "goalNextStep": " Next step: {next}."
+  },
+  "mcpTools": {
+    "list_backlog": {
+      "description": "Lists the project's backlog cards (up to 50, most recent first)."
+    },
+    "read_card": {
+      "description": "Reads a backlog card: column, owner, origin, description and recent activity."
+    },
+    "create_card": {
+      "description": "Creates a backlog card, already in triagem. The title can't repeat another card's title.",
+      "params": {
+        "team": "Id or name of the responsible team; only Ember uses it, and the team's available leader becomes the card owner."
+      }
+    },
+    "move_card": {
+      "description": "Moves one of your cards, or the current conversation's card, to another column."
+    },
+    "update_card": {
+      "description": "Edits a card's title/description/effort/execution style, marks completed stages (completed_stage_ids) and returns the next pending stage.",
+      "params": {
+        "effort": "Fibonacci effort (1, 2, 3, 5, 8 or 13)."
+      }
+    },
+    "backlog_add_label": {
+      "description": "Adds a label to a backlog card; it can't repeat a label the card already has, case-insensitively."
+    },
+    "backlog_remove_label": {
+      "description": "Removes a label from a backlog card."
+    },
+    "backlog_set_responsible": {
+      "description": "Sets or changes the agent responsible for a backlog card (optionally a short public_id and execution_style team|solo).",
+      "params": {
+        "public_id": "Short card code (e.g. FIL01, ANIM01)."
+      }
+    },
+    "submit_for_review": {
+      "description": "Sends the card to In review and opens the final validation popup for the user to close or return the task. Call it only when all implementation and validation are done.",
+      "params": {
+        "item_id": "Card ID (optional inside a card turn).",
+        "note": "Short summary of what was delivered/validated."
+      }
+    },
+    "backlog_archive_item": {
+      "description": "Archives a backlog card: it leaves the board and listings but can be restored."
+    },
+    "backlog_restore_item": {
+      "description": "Restores an archived backlog card."
+    },
+    "backlog_delete_item": {
+      "description": "Deletes a backlog card for good. It won't delete a card in progress or one with a plan."
+    },
+    "request_decision": {
+      "description": "Asks the user for a decision with a short question (title); detail carries only brief context, because the user reads it on a card (plans go in save_item_plan). After calling, end your reply."
+    },
+    "propose_request": {
+      "description": "Flags that this reply deserves to become a backlog request; the user decides with a button. It doesn't wait: continue and write your reply normally."
+    },
+    "delegate": {
+      "description": "Delegates to another agent (up to {max} per reply; without notify:true, give agent, task, what, why, done and returns; with notify:true, only agent and task). Don't paraphrase the user's request: the card carries it verbatim."
+    },
+    "get_variables": {
+      "description": "Lists the task variables you can see, with type, scope and value."
+    },
+    "set_variable": {
+      "description": "Writes a task variable. Task variables are shared by default: every agent reads and changes them. Use share false only for a personal draft visible just to you; share only applies when creating the variable. op set replaces the value; op append adds an item to a list."
+    },
+    "get_orchestration": {
+      "description": "Reads Vokia's teams, layers and handoff rules, with each agent's position."
+    },
+    "list_agents": {
+      "description": "Lists the roster's agents, with name, role and instructions."
+    },
+    "save_item_plan": {
+      "description": "Saves a backlog card's plan. Empty state clears the plan; proposto requires proposal; vinculado requires plan with id (short public ID), name (very short title) and meta (LLM execution estimate in minutes, e.g. '~5min', '~15min'). Set a very short public_id (e.g. FIL01, ANIM01) during triage. {planHint}",
+      "params": {
+        "public_id": "Short public card identifier (e.g. FIL01, ANIM01).",
+        "proposal": "Plan text in the #plano-pronto format."
+      }
+    },
+    "artifact_set_criterion": {
+      "description": "Checks or unchecks a criterion of a card's plan. artifact_id is plano-<card id>; criterion_id is c<n>, where n is the plan stage number."
+    },
+    "artifact": {
+      "description": "Manages project artifacts (documents, specs, checklists, decisions, architectures and local files such as video, image, audio or PDF). op options: list, read, create, update, check."
+    },
+    "list_movements": {
+      "description": "Lists recent work handoffs between the project's agents."
+    },
+    "post_channel_message": {
+      "description": "Posts a message in a project channel you are a member of."
+    },
+    "memory_graph_query": {
+      "description": "Queries the memory graph (decisions, memories, files and cards up to 2 hops) by keywords or task ID (e.g. item-123); useful before planning or broad searches. intent narrows the relations followed."
+    },
+    "memory_graph_save": {
+      "description": "Saves an architectural decision, big-picture view or file map in the graph (keywords, files, task; relations.to: memory:|file:|card:|keyword:<id>). Plan/artifact: only id and title, without copying the content.",
+      "params": {
+        "category": "decisao | macro | mapa-arquivos | padrao",
+        "keywords": "Domain keywords to connect in the graph."
+      }
+    },
+    "report_problem": {
+      "description": "Reports to the user an environment problem that blocks or hinders the work (missing file, failing credential, a tool that fails or comes back empty for no reason, contradictory instructions). It doesn't wait: continue if you can."
+    },
+    "firecrawl": {
+      "description": "Reads inside Vokia: firecrawl_scrape {url}, firecrawl_parse {filePath} (PDF/Office). firecrawl_search {query} uses the cloud and asks for consent."
+    },
+    "shell": {
+      "description": "Runs bash commands in the project folder, in parallel. Outside the allowlist it asks for permission. Returns exit, stdout and stderr."
+    },
+    "app_commands_list": {
+      "description": "Lists Vokia's admin commands (roles, agents, orchestration, providers, channels, projects, settings) with each one's schema."
+    },
+    "app_command_call": {
+      "description": "Runs a Vokia admin command by name, with the arguments from the schema listed by app_commands_list."
+    }
+  },
+  "mcpResults": {
+    "delegationRegistered": "Delegation registered.",
+    "delegationReplaced": "Delegation to {agent} updated: the previous one, with the same kind and item in this reply, was replaced.",
+    "delegationsHeader": "Delegations in this reply ({used} of {max} with a return):",
+    "delegationContinue": "You can register another delegation; when there are no more requests, end your reply.",
+    "delegationLimit": "Limit of {max} delegations with a return per reply reached; notices with notify true still fit.",
+    "delegationGeneralKind": "general",
+    "delegationNoItem": "no item",
+    "delegationNoticeStatus": "notice, answer comes back to you",
+    "delegationPendingStatus": "pending",
+    "problemRecorded": "Problem recorded and shown to the user. Continue if you can; otherwise end your reply stating the blocker.",
+    "problemEmpty": "Describe the problem in problem.",
+    "problemNotice": "{agent} reported a problem: {problem}",
+    "problemActivity": "Problem reported by {agent}: {problem}"
+  }
+}

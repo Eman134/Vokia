@@ -10,50 +10,54 @@ export interface BtwSession {
   error?: string
 }
 
-const state = reactive<{ active: BtwSession | null; nextId: number }>({
-  active: null,
+export const GLOBAL_BTW_SCOPE = 'global'
+const DEFAULT_AGENT = 'ember'
+
+const state = reactive<{ sessions: Record<string, BtwSession>; nextId: number }>({
+  sessions: {},
   nextId: 1,
 })
 
+export interface BtwAsk {
+  projectId: number | null
+  agent: string | null
+  question: string
+  itemId?: string | null
+}
+
 export function useBtw() {
-  async function ask(args: { projectId: number | null; agent: string | null; question: string }): Promise<void> {
+  async function ask(args: BtwAsk): Promise<void> {
+    const scope = args.itemId ?? GLOBAL_BTW_SCOPE
     const id = state.nextId++
-    const targetAgent = args.agent ?? 'ember'
-    state.active = {
-      id,
-      agent: targetAgent,
-      question: args.question,
-      status: 'thinking',
-    }
+    const targetAgent = args.agent ?? DEFAULT_AGENT
+    const base = { id, question: args.question }
+    state.sessions[scope] = { ...base, agent: targetAgent, status: 'thinking' }
     try {
       const res = await askBtw(args)
-      if (state.active?.id !== id) return
-      state.active = {
-        id,
-        agent: res.agent,
-        question: args.question,
-        status: 'done',
-        answer: res.answer,
-      }
+      if (state.sessions[scope]?.id !== id) return
+      state.sessions[scope] = { ...base, agent: res.agent, status: 'done', answer: res.answer }
     } catch (err) {
-      if (state.active?.id !== id) return
-      state.active = {
-        id,
+      if (state.sessions[scope]?.id !== id) return
+      state.sessions[scope] = {
+        ...base,
         agent: targetAgent,
-        question: args.question,
         status: 'error',
         error: err instanceof Error ? err.message : String(err),
       }
     }
   }
 
-  function dismiss(): void {
-    state.active = null
+  function session(scope: string = GLOBAL_BTW_SCOPE): BtwSession | null {
+    return state.sessions[scope] ?? null
+  }
+
+  function dismiss(scope: string = GLOBAL_BTW_SCOPE): void {
+    delete state.sessions[scope]
   }
 
   return {
-    state,
     ask,
+    session,
     dismiss,
   }
 }

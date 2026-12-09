@@ -22,16 +22,23 @@ fn with_test_context(check: impl FnOnce(&Team, &AgentProfile)) {
 
 #[test]
 fn regra_de_administracao_contem_orientacao_mcp_para_app_commands() {
-    assert!(ADMIN_TOOLS_RULE.contains("app_commands_list"));
-    assert!(ADMIN_TOOLS_RULE.contains("app_command_call"));
-    assert!(ADMIN_TOOLS_RULE.contains("optionally filtered by domain"));
-    assert!(!TOOLS_RULE.contains("app_command"));
+    for locale in [Locale::PtBr, Locale::EnUs] {
+        let admin = ADMIN_TOOLS_RULE.get(locale);
+        assert!(admin.contains("app_commands_list"));
+        assert!(admin.contains("app_command_call"));
+        assert!(!TOOLS_RULE.get(locale).contains("app_command"));
+    }
+    assert!(ADMIN_TOOLS_RULE.get(Locale::EnUs).contains("optionally filtered by domain"));
+    assert!(ADMIN_TOOLS_RULE.get(Locale::PtBr).contains("opcionalmente filtrado por domain"));
 }
 
 #[test]
 fn tools_rule_vokia_cli_contem_orientacao_cli_para_commands() {
-    assert!(TOOLS_RULE_VOKIA_CLI.contains("vokia-cli commands [--domain <dom>]"));
-    assert!(TOOLS_RULE_VOKIA_CLI.contains("vokia-cli cmd <command> --json <obj>"));
+    for locale in [Locale::PtBr, Locale::EnUs] {
+        let rule = TOOLS_RULE_VOKIA_CLI.get(locale);
+        assert!(rule.contains("vokia-cli commands [--domain <dom>]"));
+        assert!(rule.contains("vokia-cli cmd <command> --json <obj>"));
+    }
 }
 
 #[test]
@@ -47,46 +54,49 @@ fn maestro_role_inclui_orientacoes_conforme_tool_mode() {
             "Base Ember.",
             &[],
             &choices,
-                        None,
+            None,
             team,
             &[],
             ToolPromptMode::Mcp,
             false,
+            Locale::EnUs,
         );
-        assert!(prompt_mcp.contains(MAESTRO_APP_COMMANDS_MCP));
+        assert!(prompt_mcp.contains(MAESTRO_APP_COMMANDS_MCP.get(Locale::EnUs)));
         assert!(prompt_mcp.contains("app_commands_list"));
         assert!(prompt_mcp.contains("app_command_call"));
-        assert!(!prompt_mcp.contains(MAESTRO_APP_COMMANDS_VOKIA_CLI));
+        assert!(!prompt_mcp.contains(MAESTRO_APP_COMMANDS_VOKIA_CLI.get(Locale::EnUs)));
 
         // Modo VokiaCli
         let prompt_cli = maestro_role(
             "Base Ember.",
             &[],
             &choices,
-                        None,
+            None,
             team,
             &[],
             ToolPromptMode::VokiaCli,
             false,
+            Locale::EnUs,
         );
-        assert!(prompt_cli.contains(MAESTRO_APP_COMMANDS_VOKIA_CLI));
+        assert!(prompt_cli.contains(MAESTRO_APP_COMMANDS_VOKIA_CLI.get(Locale::EnUs)));
         assert!(prompt_cli.contains("vokia-cli commands [--domain <dom>]"));
         assert!(prompt_cli.contains("vokia-cli cmd <command> --json <obj>"));
-        assert!(!prompt_cli.contains(MAESTRO_APP_COMMANDS_MCP));
+        assert!(!prompt_cli.contains(MAESTRO_APP_COMMANDS_MCP.get(Locale::EnUs)));
 
         // Modo None
         let prompt_none = maestro_role(
             "Base Ember.",
             &[],
             &choices,
-                        None,
+            None,
             team,
             &[],
             ToolPromptMode::None,
             false,
+            Locale::EnUs,
         );
-        assert!(!prompt_none.contains(MAESTRO_APP_COMMANDS_MCP));
-        assert!(!prompt_none.contains(MAESTRO_APP_COMMANDS_VOKIA_CLI));
+        assert!(!prompt_none.contains(MAESTRO_APP_COMMANDS_MCP.get(Locale::EnUs)));
+        assert!(!prompt_none.contains(MAESTRO_APP_COMMANDS_VOKIA_CLI.get(Locale::EnUs)));
     });
 }
 
@@ -101,11 +111,12 @@ fn tok3_catalogo_cli_e_step_prompt_sem_variaveis_ficam_compactos() {
             "Base Ember.",
             &[serde_json::json!({"name": "dummy_tool", "description": "desc"})],
             &choices,
-                        None,
+            None,
             team,
             &[],
             ToolPromptMode::Mcp,
             false,
+            Locale::EnUs,
         );
         assert!(!mcp.contains("Available commands:"));
         assert!(!mcp.contains("dummy_tool"));
@@ -115,11 +126,12 @@ fn tok3_catalogo_cli_e_step_prompt_sem_variaveis_ficam_compactos() {
             "Base Ember.",
             &[],
             &choices,
-                        None,
+            None,
             team,
             &[],
             ToolPromptMode::VokiaCli,
             false,
+            Locale::EnUs,
         );
         assert!(cli.contains("Available commands:"));
         assert!(cli.contains("list_backlog"));
@@ -140,7 +152,15 @@ fn tok3_catalogo_cli_e_step_prompt_sem_variaveis_ficam_compactos() {
         variables: Vec::new(),
         stop: None,
     };
-    let prompt = StepPrompts::build(&cache, &plain, &agent, "Oi", ToolPromptMode::VokiaCli, None);
+    let prompt = StepPrompts::build(
+        &cache,
+        &plain,
+        &agent,
+        "Oi",
+        ToolPromptMode::VokiaCli,
+        None,
+        Locale::EnUs,
+    );
     assert!(!prompt.opening.contains("variables:"));
     assert!(!prompt.opening.contains("set_variable"));
     assert!(prompt.opening.contains("request: Oi"));
@@ -168,6 +188,7 @@ fn tok3_catalogo_cli_e_step_prompt_sem_variaveis_ficam_compactos() {
         "Comece a contagem",
         ToolPromptMode::Mcp,
         None,
+        Locale::EnUs,
     );
     assert!(prompt_with_vars.opening.contains("variables:"));
     assert!(prompt_with_vars.opening.contains("set_variable"));
@@ -181,6 +202,7 @@ fn tok3_catalogo_cli_e_step_prompt_sem_variaveis_ficam_compactos() {
         "Axiom pediu: explique o projeto",
         ToolPromptMode::None,
         None,
+        Locale::EnUs,
     );
     assert!(delegated.opening.contains("goal: Oi"));
     assert!(delegated.opening.contains("instruction: Axiom pediu: explique o projeto"));
@@ -222,7 +244,16 @@ fn step_prompt_com_variaveis_nao_usa_rotulos_antigos_e_traz_objetivo_uma_vez() {
         )],
         stop: None,
     };
-    let opening = StepPrompts::build(&cache, &definition, &agent, "Comece", ToolPromptMode::None, None).opening;
+    let opening = StepPrompts::build(
+        &cache,
+        &definition,
+        &agent,
+        "Comece",
+        ToolPromptMode::None,
+        None,
+        Locale::PtBr,
+    )
+    .opening;
     for legacy in ["Objetivo:", "Variáveis visíveis:", "Instrução:", "Pedido:", "somente leitura", "objetivo:", "instrucao:", "variaveis:"] {
         assert!(!opening.contains(legacy), "{legacy} não deveria aparecer: {opening}");
     }
@@ -233,17 +264,17 @@ fn step_prompt_com_variaveis_nao_usa_rotulos_antigos_e_traz_objetivo_uma_vez() {
 fn role_prompt_inclui_regras_de_ferramenta_conforme_tool_mode() {
     with_test_context(|_, profile| {
         // Modo MCP
-        let role_mcp = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::Mcp, ToolScope::Coordinator, None);
+        let role_mcp = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::Mcp, ToolScope::Coordinator, None, Locale::EnUs);
         assert!(role_mcp.contains("app_commands_list"));
         assert!(role_mcp.contains("app_command_call"));
 
         // Modo VokiaCli
-        let role_cli = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::VokiaCli, ToolScope::Coordinator, None);
+        let role_cli = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::VokiaCli, ToolScope::Coordinator, None, Locale::EnUs);
         assert!(role_cli.contains("vokia-cli commands"));
         assert!(role_cli.contains("vokia-cli cmd"));
 
         // Modo None
-        let role_none = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::None, ToolScope::Coordinator, None);
+        let role_none = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::None, ToolScope::Coordinator, None, Locale::EnUs);
         assert!(!role_none.contains("app_commands_list"));
         assert!(!role_none.contains("vokia-cli commands"));
     });
@@ -260,68 +291,70 @@ fn maestro_e_role_orientam_triagem_com_decisao_e_plano_antes_da_implementacao() 
             "Base Ember.",
             &[],
             &choices,
-                        None,
+            None,
             team,
             &[],
             ToolPromptMode::Mcp,
             true,
+            Locale::EnUs,
         );
         assert!(maestro_auto.contains("triagem"));
         assert!(maestro_auto.contains("request_decision"));
         assert!(maestro_auto.contains("save_item_plan"));
-        assert!(maestro_auto.contains(MAESTRO_INSTRUCTIONS_AUTO_TRIAGE));
+        assert!(maestro_auto.contains(MAESTRO_INSTRUCTIONS_AUTO_TRIAGE.get(Locale::EnUs)));
 
         let maestro_manual = maestro_role(
             "Base Ember.",
             &[],
             &choices,
-                        None,
+            None,
             team,
             &[],
             ToolPromptMode::Mcp,
             false,
+            Locale::EnUs,
         );
         assert!(maestro_manual.contains("create_card"));
         assert!(maestro_manual.contains("without auto-delegating triage to the leader"));
-        assert!(maestro_manual.contains(MAESTRO_INSTRUCTIONS_MANUAL_TRIAGE));
+        assert!(maestro_manual.contains(MAESTRO_INSTRUCTIONS_MANUAL_TRIAGE.get(Locale::EnUs)));
 
-        assert!(MAESTRO_TEAM_RULE_AUTO_TRIAGE.contains("triagem"));
-        assert!(MAESTRO_TEAM_RULE_AUTO_TRIAGE.contains("request_decision"));
-        assert!(MAESTRO_TEAM_RULE_AUTO_TRIAGE.contains("save_item_plan"));
-        assert!(MAESTRO_TEAM_RULE_MANUAL_TRIAGE.contains("without auto-delegating triage"));
-        assert!(MAESTRO_TEAM_RULE_MANUAL_TRIAGE.contains("unless the user explicitly asks for triage"));
+        assert!(MAESTRO_TEAM_RULE_AUTO_TRIAGE.get(Locale::EnUs).contains("triagem"));
+        assert!(MAESTRO_TEAM_RULE_AUTO_TRIAGE.get(Locale::EnUs).contains("request_decision"));
+        assert!(MAESTRO_TEAM_RULE_AUTO_TRIAGE.get(Locale::EnUs).contains("save_item_plan"));
+        assert!(MAESTRO_TEAM_RULE_MANUAL_TRIAGE.get(Locale::EnUs).contains("without auto-delegating triage"));
+        assert!(MAESTRO_TEAM_RULE_MANUAL_TRIAGE.get(Locale::EnUs).contains("unless the user explicitly asks for triage"));
 
-        let role_mcp = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::Mcp, ToolScope::Coordinator, None);
+        let role_mcp = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::Mcp, ToolScope::Coordinator, None, Locale::EnUs);
         assert!(role_mcp.contains("triagem"));
         assert!(role_mcp.contains("request_decision"));
         assert!(role_mcp.contains("save_item_plan"));
-        assert!(role_mcp.contains(crate::plan_proposal::PLAN_PROTOCOL_HINT));
+        assert!(role_mcp.contains(plan_protocol_hint(Locale::EnUs)));
 
-        let role_cli = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::VokiaCli, ToolScope::Coordinator, None);
+        let role_cli = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::VokiaCli, ToolScope::Coordinator, None, Locale::EnUs);
         assert!(role_cli.contains("triagem"));
         assert!(role_cli.contains("request-decision"));
         assert!(role_cli.contains("save_item_plan"));
-        assert!(role_cli.contains(crate::plan_proposal::PLAN_PROTOCOL_HINT));
+        assert!(role_cli.contains(plan_protocol_hint(Locale::EnUs)));
     });
 }
 
 #[test]
 fn worker_nao_ve_orientacao_de_ferramentas_que_nao_recebe() {
     with_test_context(|_, profile| {
-        let worker = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::Mcp, ToolScope::Worker, None);
+        let worker = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::Mcp, ToolScope::Worker, None, Locale::EnUs);
         assert!(!worker.contains("app_commands_list"), "{worker}");
         assert!(!worker.contains("app_command_call"), "{worker}");
         assert!(worker.contains("delegate"));
-        assert!(worker.contains(TOOLS_RULE));
-        assert!(!worker.contains(COORDINATION_RULE), "{worker}");
-        assert!(!worker.contains(crate::plan_proposal::PLAN_PROTOCOL_HINT), "{worker}");
+        assert!(worker.contains(TOOLS_RULE.get(Locale::EnUs)));
+        assert!(!worker.contains(COORDINATION_RULE.get(Locale::EnUs)), "{worker}");
+        assert!(!worker.contains(plan_protocol_hint(Locale::EnUs)), "{worker}");
         assert!(!worker.contains("Fibonacci"), "{worker}");
-        let worker_cli = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::VokiaCli, ToolScope::Worker, None);
-        assert!(!worker_cli.contains(COORDINATION_RULE_VOKIA_CLI), "{worker_cli}");
+        let worker_cli = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::VokiaCli, ToolScope::Worker, None, Locale::EnUs);
+        assert!(!worker_cli.contains(COORDINATION_RULE_VOKIA_CLI.get(Locale::EnUs)), "{worker_cli}");
         assert!(!worker_cli.contains("--request"), "{worker_cli}");
 
-        let coordinator = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::Mcp, ToolScope::Coordinator, None);
-        assert!(coordinator.contains(ADMIN_TOOLS_RULE));
+        let coordinator = role(profile, None, "Roster.", None, "Contexto.", ToolPromptMode::Mcp, ToolScope::Coordinator, None, Locale::EnUs);
+        assert!(coordinator.contains(ADMIN_TOOLS_RULE.get(Locale::EnUs)));
     });
 }
 
@@ -363,7 +396,7 @@ fn prompt_da_gitta_traz_o_papel_registrado_entre_identidade_e_camada() {
     let registered = roles.find(&gitta.role).expect("leitura").expect("papel registrado");
 
     for mode in [ToolPromptMode::Mcp, ToolPromptMode::VokiaCli, ToolPromptMode::None] {
-        let prompt = role(&gitta, Some(&registered), "Roster.", Some(&layer), "Contexto.", mode, ToolScope::Coordinator, None);
+        let prompt = role(&gitta, Some(&registered), "Roster.", Some(&layer), "Contexto.", mode, ToolScope::Coordinator, None, Locale::EnUs);
         let positions: Vec<usize> = [
             "You are Gitta, Git & GitHub Specialist.",
             "Condição de fim",
@@ -393,11 +426,11 @@ fn role_with(description: &str, instructions: &str) -> crate::roles::Role {
 fn papel_sem_texto_ou_ausente_nao_muda_o_prompt() {
     with_test_context(|_, profile| {
         for mode in [ToolPromptMode::Mcp, ToolPromptMode::VokiaCli, ToolPromptMode::None] {
-            let baseline = role(profile, None, "Roster.", None, "Contexto.", mode, ToolScope::Coordinator, None);
+            let baseline = role(profile, None, "Roster.", None, "Contexto.", mode, ToolScope::Coordinator, None, Locale::EnUs);
             let empty = role_with("  ", "\n");
-            let with_empty = role(profile, Some(&empty), "Roster.", None, "Contexto.", mode, ToolScope::Coordinator, None);
+            let with_empty = role(profile, Some(&empty), "Roster.", None, "Contexto.", mode, ToolScope::Coordinator, None, Locale::EnUs);
             assert_eq!(baseline, with_empty);
-            assert!(!baseline.contains(ROLE_INSTRUCTIONS_LABEL));
+            assert!(!baseline.contains(ROLE_INSTRUCTIONS_LABEL.get(Locale::EnUs)));
         }
     });
 }
@@ -419,12 +452,12 @@ fn card_da_troca_vai_na_abertura_e_na_recuperacao_mas_nao_no_seguimento() {
     };
     let card = "Card VOK-1: Login\nCritério desta etapa: plano-VOK-1 c2";
 
-    let with_card = StepPrompts::build(&cache, &definition, &agent, "Siga", ToolPromptMode::Mcp, Some(card));
+    let with_card = StepPrompts::build(&cache, &definition, &agent, "Siga", ToolPromptMode::Mcp, Some(card), Locale::EnUs);
     assert!(with_card.opening.contains(card), "{}", with_card.opening);
     assert!(with_card.minimal.contains(card), "{}", with_card.minimal);
     assert!(!with_card.follow_up.contains(card), "{}", with_card.follow_up);
 
-    let without = StepPrompts::build(&cache, &definition, &agent, "Siga", ToolPromptMode::Mcp, None);
+    let without = StepPrompts::build(&cache, &definition, &agent, "Siga", ToolPromptMode::Mcp, None, Locale::EnUs);
     assert!(!without.opening.contains("card:"));
 }
 
@@ -432,8 +465,8 @@ fn card_da_troca_vai_na_abertura_e_na_recuperacao_mas_nao_no_seguimento() {
 fn regra_de_fonte_do_papel_vale_nos_tres_modos_de_ferramenta() {
     with_test_context(|_, profile| {
         for mode in [ToolPromptMode::Mcp, ToolPromptMode::VokiaCli, ToolPromptMode::None] {
-            let prompt = role(profile, None, "Roster.", None, "Contexto.", mode, ToolScope::Coordinator, None);
-            assert!(prompt.contains(ROLE_SOURCE_RULE), "{prompt}");
+            let prompt = role(profile, None, "Roster.", None, "Contexto.", mode, ToolScope::Coordinator, None, Locale::EnUs);
+            assert!(prompt.contains(ROLE_SOURCE_RULE.get(Locale::EnUs)), "{prompt}");
             assert!(prompt.contains("role_list"));
         }
     });
@@ -445,7 +478,7 @@ fn instrucao_longa_do_papel_entra_inteira_no_prompt() {
         let long = format!("{}FIM-DA-INSTRUCAO", "regra ".repeat(700));
         assert!(long.len() > 4000);
         let registered = role_with("Descrição.", &long);
-        let prompt = role(profile, Some(&registered), "Roster.", None, "Contexto.", ToolPromptMode::Mcp, ToolScope::Coordinator, None);
+        let prompt = role(profile, Some(&registered), "Roster.", None, "Contexto.", ToolPromptMode::Mcp, ToolScope::Coordinator, None, Locale::EnUs);
         assert!(prompt.contains(&long));
     });
 }
@@ -454,9 +487,9 @@ fn instrucao_longa_do_papel_entra_inteira_no_prompt() {
 fn interpretador_recebe_secao_do_papel_e_a_regra_de_fonte() {
     with_test_context(|team, _| {
         let registered = role_with("Descrição do papel.", "Instrução do papel.");
-        let prompt = interpreter_role(team, None, Some(&registered));
-        assert!(prompt.contains(&format!("{ROLE_INSTRUCTIONS_LABEL} Papel de teste: Descrição do papel. Instrução do papel.")), "{prompt}");
-        assert!(prompt.ends_with(ROLE_SOURCE_RULE), "{prompt}");
+        let prompt = interpreter_role(team, None, Some(&registered), Locale::EnUs);
+        assert!(prompt.contains(&format!("{} Papel de teste: Descrição do papel. Instrução do papel.", ROLE_INSTRUCTIONS_LABEL.get(Locale::EnUs))), "{prompt}");
+        assert!(prompt.ends_with(ROLE_SOURCE_RULE.get(Locale::EnUs)), "{prompt}");
     });
 }
 
@@ -465,9 +498,9 @@ fn interpretador_sem_papel_ou_com_papel_vazio_so_recebe_a_regra() {
     with_test_context(|team, _| {
         let empty = role_with(" ", "\n");
         for registered in [None, Some(&empty)] {
-            let prompt = interpreter_role(team, None, registered);
-            assert!(!prompt.contains(ROLE_INSTRUCTIONS_LABEL), "{prompt}");
-            assert!(prompt.ends_with(ROLE_SOURCE_RULE), "{prompt}");
+            let prompt = interpreter_role(team, None, registered, Locale::EnUs);
+            assert!(!prompt.contains(ROLE_INSTRUCTIONS_LABEL.get(Locale::EnUs)), "{prompt}");
+            assert!(prompt.ends_with(ROLE_SOURCE_RULE.get(Locale::EnUs)), "{prompt}");
         }
     });
 }
@@ -478,11 +511,11 @@ fn maestro_recebe_a_secao_do_papel_uma_unica_vez_via_base() {
         let registered = role_with("Descrição do papel.", "Instrução única do papel.");
         let choices = ProjectChoices { pinned: None, labels: vec![] };
         for mode in [ToolPromptMode::Mcp, ToolPromptMode::VokiaCli, ToolPromptMode::None] {
-            let base = role(profile, Some(&registered), "Roster.", None, "Contexto.", mode, ToolScope::Coordinator, None);
-            let prompt = maestro_role(&base, &[], &choices, None, team, &[], mode, false);
+            let base = role(profile, Some(&registered), "Roster.", None, "Contexto.", mode, ToolScope::Coordinator, None, Locale::EnUs);
+            let prompt = maestro_role(&base, &[], &choices, None, team, &[], mode, false, Locale::EnUs);
             assert_eq!(prompt.matches("Instrução única do papel.").count(), 1, "{prompt}");
-            assert_eq!(prompt.matches(ROLE_INSTRUCTIONS_LABEL).count(), 1, "{prompt}");
-            assert!(prompt.contains(ROLE_SOURCE_RULE), "{prompt}");
+            assert_eq!(prompt.matches(ROLE_INSTRUCTIONS_LABEL.get(Locale::EnUs)).count(), 1, "{prompt}");
+            assert!(prompt.contains(ROLE_SOURCE_RULE.get(Locale::EnUs)), "{prompt}");
         }
     });
 }
@@ -491,16 +524,78 @@ fn maestro_recebe_a_secao_do_papel_uma_unica_vez_via_base() {
 fn prompts_diferenciam_citacao_de_nome_e_delegacao_explicita_ou_arroba() {
     with_test_context(|team, profile| {
         for mode in [ToolPromptMode::Mcp, ToolPromptMode::VokiaCli, ToolPromptMode::None] {
-            let prompt = role(profile, None, "Roster.", None, "Contexto.", mode, ToolScope::Coordinator, None);
+            let prompt = role(profile, None, "Roster.", None, "Contexto.", mode, ToolScope::Coordinator, None, Locale::EnUs);
             assert!(prompt.contains("@"), "{prompt}");
             assert!(
                 prompt.contains("mentioning the name"),
                 "{prompt}"
             );
         }
-        let interp = interpreter_role(team, None, None);
+        let interp = interpreter_role(team, None, None, Locale::EnUs);
         assert!(interp.contains("@"), "{interp}");
         assert!(interp.contains("mentioning an agent's name"), "{interp}");
+    });
+}
+
+#[test]
+fn prompts_seguem_idioma_configurado_em_pt_br_e_en_us() {
+    with_test_context(|team, profile| {
+        let choices = ProjectChoices {
+            pinned: Some("projeto-a".to_string()),
+            labels: vec!["projeto-a".to_string()],
+        };
+        let role_pt = role(
+            profile,
+            None,
+            "Elenco.",
+            None,
+            "Contexto.",
+            ToolPromptMode::Mcp,
+            ToolScope::Coordinator,
+            None,
+            Locale::PtBr,
+        );
+        let role_en = role(
+            profile,
+            None,
+            "Roster.",
+            None,
+            "Context.",
+            ToolPromptMode::Mcp,
+            ToolScope::Coordinator,
+            None,
+            Locale::EnUs,
+        );
+        assert!(role_pt.contains(&format!("<role>Você é {}, {}.</role>", profile.name, profile.role)));
+        assert!(role_pt.contains("Você trabalha na pasta do projeto"));
+        assert!(role_pt.contains("Formato da proposta: primeira linha #plano-pronto"));
+        assert!(role_en.contains(&format!("<role>You are {}, {}.</role>", profile.name, profile.role)));
+        assert!(role_en.contains("You work inside the project folder"));
+        assert!(role_en.contains("Proposal format: first line #plano-pronto"));
+
+        let maestro_pt = maestro_role(&role_pt, &[], &choices, None, team, &[], ToolPromptMode::Mcp, true, Locale::PtBr);
+        let maestro_en = maestro_role(&role_en, &[], &choices, None, team, &[], ToolPromptMode::Mcp, true, Locale::EnUs);
+        assert!(maestro_pt.contains("Projeto fixado: projeto-a."));
+        assert!(maestro_en.contains("Pinned project: projeto-a."));
+
+        let interp_pt = interpreter_role(team, None, None, Locale::PtBr);
+        let interp_en = interpreter_role(team, None, None, Locale::EnUs);
+        assert!(interp_pt.contains("Você extrai uma definição de tarefa"));
+        assert!(interp_pt.contains("Exemplos:"));
+        assert!(interp_en.contains("You extract a task definition"));
+        assert!(interp_en.contains("Examples:"));
+
+        assert!(goal_verifier_role(Locale::PtBr).contains("Você verifica se um objetivo foi atingido"));
+        assert!(goal_verifier_role(Locale::PtBr).contains("ATINGIDO"));
+        assert!(goal_verifier_role(Locale::EnUs).contains("You check whether a goal was met"));
+        assert!(goal_verifier_role(Locale::EnUs).contains("ATINGIDO"));
+
+        let note_pt = channel_note("front", &["Vexa".to_string()], &[], Locale::PtBr);
+        let note_en = channel_note("front", &["Vexa".to_string()], &[], Locale::EnUs);
+        assert!(note_pt.contains("Mensagem enviada no canal #front (membros: Vexa)."));
+        assert!(note_en.contains("Message sent in channel #front (members: Vexa)."));
+        assert_eq!(general_channel_note(Locale::PtBr), "Mensagem enviada no canal #geral.");
+        assert_eq!(general_channel_note(Locale::EnUs), "Message sent in channel #geral.");
     });
 }
 
@@ -548,6 +643,7 @@ fn follow_up_no_resume_omite_papel_instrucoes_card_e_conversa_mantendo_4w_e_tare
         &brief,
         ToolPromptMode::Mcp,
         Some("Card T9: Login"),
+        Locale::EnUs,
     );
 
     assert!(prompts.opening.contains("<papel>Você é Kairo, Dev</papel>"), "{}", prompts.opening);
@@ -564,3 +660,44 @@ fn follow_up_no_resume_omite_papel_instrucoes_card_e_conversa_mantendo_4w_e_tare
     assert!(prompts.follow_up.contains("O quê: Criar endpoint de login"), "{}", prompts.follow_up);
     assert!(prompts.follow_up.contains("<tarefa tipo=\"implementar\" card=\"T9\">"), "{}", prompts.follow_up);
     assert!(prompts.follow_up.contains("<retorno>Devolva ao líder</retorno>"), "{}", prompts.follow_up);
+}
+
+#[test]
+fn regra_de_delegacao_publica_o_mesmo_teto_que_a_tool_aplica() {
+    with_test_context(|_, profile| {
+        for (mode, scope) in [
+            (ToolPromptMode::Mcp, ToolScope::Coordinator),
+            (ToolPromptMode::Mcp, ToolScope::Worker),
+            (ToolPromptMode::VokiaCli, ToolScope::Coordinator),
+        ] {
+            let en = role(profile, None, "Roster.", None, "Contexto.", mode, scope, None, Locale::EnUs);
+            let pt = role(profile, None, "Roster.", None, "Contexto.", mode, scope, None, Locale::PtBr);
+            let max = MAX_DELEGATIONS_PER_REPLY;
+            assert!(en.contains(&format!("Up to {max} delegations with a return fit in one reply")), "{en}");
+            assert!(pt.contains(&format!("Cabem até {max} delegações com retorno por resposta")), "{pt}");
+            assert!(!en.contains("unlimited"), "{en}");
+            assert!(!pt.contains("ilimitad"), "{pt}");
+            assert!(!en.contains("{max}") && !pt.contains("{max}"));
+        }
+    });
+}
+
+#[test]
+fn continuacao_do_objetivo_e_recusa_dizem_quantas_tentativas_restam() {
+    assert_eq!(
+        goal_continuation("falta o teste", "rode cargo test", 2, Locale::PtBr),
+        "O verificador disse que o objetivo ainda não foi atingido: falta o teste. Próximo passo: rode cargo test. Verificações restantes antes de a tarefa parar: 2. Continue o pedido original."
+    );
+    assert_eq!(
+        goal_continuation("missing test", "", 1, Locale::EnUs),
+        "The verifier said the goal is not met yet: missing test. Checks left before the task stops: 1. Continue the original request."
+    );
+    assert_eq!(
+        rejection_attempts_left(2, Locale::PtBr),
+        "tentativas restantes antes de a tarefa parar sem avanço: 2"
+    );
+    assert_eq!(
+        rejection_attempts_left(1, Locale::EnUs),
+        "attempts left before the task stops for lack of progress: 1"
+    );
+}

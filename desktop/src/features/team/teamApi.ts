@@ -293,11 +293,13 @@ export interface AskBtwResponse {
 export function askBtw(params: {
   projectId?: number | null
   agent?: Agent | null
+  itemId?: string | null
   question: string
 }): Promise<AskBtwResponse> {
   return invoke<AskBtwResponse>(ASK_BTW_COMMAND, {
     projectId: params.projectId ?? null,
     agent: params.agent ?? null,
+    itemId: params.itemId ?? null,
     question: params.question,
   })
 }

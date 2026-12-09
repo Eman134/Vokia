@@ -536,12 +536,13 @@ fn tools_list_traz_as_ferramentas_e_move_card_nao_oferece_ready() {
             "post_channel_message",
             "memory_graph_query",
             "memory_graph_save",
+            "report_problem",
             "firecrawl",
             "app_commands_list",
             "app_command_call"
         ]
     );
-    assert_eq!(names.len(), 29);
+    assert_eq!(names.len(), 30);
     assert!(tools
         .iter()
         .all(|tool| tool["inputSchema"]["additionalProperties"] == json!(false)));
@@ -581,6 +582,7 @@ fn tools_list_traz_as_ferramentas_e_move_card_nao_oferece_ready() {
             "mcp__vokia__post_channel_message",
             "mcp__vokia__memory_graph_query",
             "mcp__vokia__memory_graph_save",
+            "mcp__vokia__report_problem",
             "mcp__vokia__firecrawl",
             "mcp__vokia__app_commands_list",
             "mcp__vokia__app_command_call"
@@ -939,7 +941,7 @@ fn meta_tools_e_commands_list_e_commands_call_sem_regressao_nas_tools_existentes
     let tool_names = world.server.tool_names(ToolScope::Coordinator, false);
     assert!(tool_names.iter().any(|name| name == "mcp__vokia__app_commands_list"));
     assert!(tool_names.iter().any(|name| name == "mcp__vokia__app_command_call"));
-    assert_eq!(tool_names.len(), 29);
+    assert_eq!(tool_names.len(), 30);
 
     // 2. commands/list aceita filtro por domínio
     let body_list = json!({
@@ -1064,8 +1066,8 @@ fn worker_lista_so_as_ferramentas_de_trabalho_e_coordenador_lista_todas() {
     for work in ["read_card", "delegate", "set_variable", "artifact_set_criterion", "request_decision", "save_item_plan"] {
         assert!(worker.iter().any(|name| name == work), "worker perdeu {work}");
     }
-    assert_eq!(worker.len(), 21);
-    assert_eq!(coordinator.len(), 29);
+    assert_eq!(worker.len(), 22);
+    assert_eq!(coordinator.len(), 30);
 }
 
 #[test]

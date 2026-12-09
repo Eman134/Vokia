@@ -40,7 +40,7 @@ use super::fallback::{
 use super::flow::profile_of;
 use super::project_context::project_choices;
 use super::prompts::{
-    firecrawl_prompt_hint, maestro_role, role_with_options, StepPrompts, ToolPromptMode,
+    firecrawl_prompt_hint, maestro_role, role_with_options, shell_prompt_hint, StepPrompts, ToolPromptMode,
 };
 use crate::roles::RoleRegistry;
 use super::session_policy::{
@@ -212,6 +212,7 @@ async fn run_step(
             .state::<RoleRegistry>()
             .find(&profile.role)
             .map_err(FlowError::Roles)?;
+        let locale = crate::i18n::locale_from_app(app);
         let web_search_configured = super::web_search::is_web_search_configured_for_app(app);
         let base = role_with_options(
             profile,
@@ -225,8 +226,13 @@ async fn run_step(
                 .as_deref(),
             candidate.provider.has_native_web_search,
             web_search_configured,
+            locale,
         );
-        let base = format!("{base}{}", firecrawl_prompt_hint(tool_mode));
+        let base = format!(
+            "{base}{}{}",
+            firecrawl_prompt_hint(tool_mode, locale),
+            shell_prompt_hint(tool_mode, offers_shell(mcp.as_ref()), locale),
+        );
         let role = if agent == &Agent::ember() {
             let paused = paused_agents(app, key.project_id)?;
             maestro_role(
@@ -238,6 +244,7 @@ async fn run_step(
                 &paused,
                 tool_mode,
                 auto_triage_enabled(app)?,
+                locale,
             )
         } else {
             base
@@ -1471,6 +1478,7 @@ pub(super) fn open_preloaded_session(
         .state::<RoleRegistry>()
         .find(&profile.role)
         .map_err(FlowError::Roles)?;
+    let locale = crate::i18n::locale_from_app(app);
     let web_search_configured = super::web_search::is_web_search_configured_for_app(app);
     let base = role_with_options(
         profile,
@@ -1484,7 +1492,9 @@ pub(super) fn open_preloaded_session(
             .as_deref(),
         candidate.provider.has_native_web_search,
         web_search_configured,
+        locale,
     );
+    let base = format!("{base}{}", shell_prompt_hint(tool_mode, offers_shell(mcp.as_ref()), locale));
     let role_text = if agent == &Agent::ember() {
         maestro_role(
             &base,
@@ -1495,6 +1505,7 @@ pub(super) fn open_preloaded_session(
             paused,
             tool_mode,
             auto_triage_enabled(app)?,
+            locale,
         )
     } else {
         base
@@ -1618,6 +1629,10 @@ struct McpLaunch {
 struct ShellLaunch {
     dir: PathBuf,
     grant_per_session: bool,
+}
+
+fn offers_shell(mcp: Option<&McpLaunch>) -> bool {
+    mcp.is_some_and(|launch| launch.shell.is_some())
 }
 
 // A tool `shell` substitui o Bash nativo, que só o nível Liberado tinha.

@@ -6,7 +6,7 @@ use crate::task::{truncate, TaskDefinition};
 use super::emit::{emit, report_limits};
 use super::error::FlowError;
 use super::loop_guard::PassCounter;
-use super::prompts::{variables_listing, GOAL_VERIFIER_ROLE};
+use super::prompts::{goal_continuation, goal_verifier_role, variables_listing};
 use super::turns::{with_cache, Exchange};
 
 const GOAL_CHECK_LIMIT: u32 = 4;
@@ -156,7 +156,12 @@ pub(super) async fn settle(
             )?;
             goal.reset_idle();
             Settlement::Continue {
-                instruction: continuation_instruction(&reason, &next),
+                instruction: goal_continuation(
+                    &reason,
+                    &next,
+                    GOAL_CHECK_LIMIT.saturating_sub(checks),
+                    crate::i18n::locale_from_app(app),
+                ),
             }
         }
         (
@@ -241,6 +246,7 @@ async fn check_goal(
         advanced,
         &passes.history(team),
     );
+    let locale = crate::i18n::locale_from_app(app);
     let profile = super::flow::profile_of(team, &key.agent)?;
     let reply = match super::fallback::ask_with_fallback(
         app,
@@ -249,7 +255,7 @@ async fn check_goal(
         &key.agent,
         profile,
         &message,
-        GOAL_VERIFIER_ROLE,
+        goal_verifier_role(locale),
     )
     .await
     {
@@ -347,17 +353,6 @@ fn field(lines: &[&str], prefix: &str) -> String {
         .map_or_else(String::new, |value| {
             truncate(value.trim(), GOAL_REASON_MAX_CHARS)
         })
-}
-
-fn continuation_instruction(reason: &str, next: &str) -> String {
-    let next_step = if next.is_empty() {
-        String::new()
-    } else {
-        format!(" Próximo passo: {next}.")
-    };
-    format!(
-        "O verificador disse que o objetivo ainda não foi atingido: {reason}.{next_step} Continue o pedido original."
-    )
 }
 
 fn sem_avanco_message(objective: &str, reason: &str, checks: u32, history: &str) -> String {

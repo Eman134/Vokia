@@ -68,7 +68,8 @@ const PANEL_CLASSES =
   'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-paper min-h-[20rem] md:min-h-0 lg:flex-[1_1_420px]'
 // Altura fixa: conversa de agente (retrato, nome e papel) e canal ocupam o mesmo cabeçalho.
 const HEADER_CLASSES = 'flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line px-3 md:h-14 md:gap-4 md:px-4.5'
-const BODY_CLASSES = `flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2.5 md:px-4 md:py-3 ${HIDDEN_SCROLLBAR_CLASSES}`
+// overflow-anchor desligado: useVirtualTimeline já compensa o scroll e o ancoramento do navegador duplicaria o ajuste.
+const BODY_CLASSES = `[overflow-anchor:none] flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2.5 md:px-4 md:py-3 ${HIDDEN_SCROLLBAR_CLASSES}`
 const CLEAR_BUTTON_CLASSES = `flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-ink ${INK_FOCUS_CLASSES}`
 const CLEAR_POPUP_CLASSES =
   'absolute right-0 top-full z-30 mt-1.5 flex w-64 flex-col gap-2.5 rounded-md border border-line bg-surface p-3 shadow-paper'

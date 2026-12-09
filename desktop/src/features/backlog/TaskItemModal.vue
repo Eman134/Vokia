@@ -24,7 +24,7 @@ import { returnTask } from './backlogApi'
 import { FIBONACCI_EFFORT_META } from './effort'
 import { useFeed } from '../team/useFeed'
 import { useDecisions } from '../decisions/useDecisions'
-import { useBtw } from '../team/bar/useBtw'
+import TaskBtwDialog from './TaskBtwDialog.vue'
 import { useProjects } from '../projects/useProjects'
 import { fetchPlanArtifact, setArtifactCriterion, type PlanArtifactDetail } from '../artifacts/artifactApi'
 import ContextGraphModal from '../memory/ContextGraphModal.vue'
@@ -107,23 +107,12 @@ const triage = useTriage()
 const roster = useRoster()
 const navigation = useNavigation()
 const feed = useFeed()
-const btw = useBtw()
 const btwOpen = ref(false)
-const btwDraft = ref('')
+const btwAgent = computed(() => (item.value && !isUnassigned(item.value) ? item.value.who : DEFAULT_RECIPIENT))
 
-function sendCardBtw(): void {
-  const current = item.value
-  const text = btwDraft.value.trim()
-  if (!current || text === '') return
-  const targetAgent = isUnassigned(current) ? 'ember' : current.who
-  const code = current.publicId ?? current.id
-  btwDraft.value = ''
+function openBtwThread(): void {
   btwOpen.value = false
-  void btw.ask({
-    projectId: projects.selected?.id ?? null,
-    agent: targetAgent,
-    question: t('backlog.modal.btwQuestion', { code, title: current.title, text }),
-  })
+  openThread()
 }
 const leaderName = computed(() => agentName(DEFAULT_RECIPIENT))
 const reopening = ref(false)
@@ -803,7 +792,7 @@ watch(
                   :class="HEADER_PILL_CLASSES"
                   :title="t('backlog.modal.btwTitle')"
                   data-testid="task-quick-btw"
-                  @click="btwOpen = !btwOpen"
+                  @click="btwOpen = true"
                 >
                   <svg viewBox="0 0 16 16" class="size-3 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z" />
@@ -904,23 +893,6 @@ watch(
               </div>
             </div>
             <h2 :id="titleId" class="wrap-break-word text-section text-ink">{{ item.title }}</h2>
-            <form
-              v-if="btwOpen"
-              class="mt-2 flex items-center gap-2 rounded-md border border-line bg-surface-2 p-2"
-              data-testid="task-quick-btw-form"
-              @submit.prevent="sendCardBtw"
-            >
-              <input
-                v-model="btwDraft"
-                type="text"
-                class="min-w-0 flex-1 rounded-sm border border-line bg-surface px-2.5 py-1 text-caption text-ink outline-none focus:border-ink"
-                :placeholder="t('backlog.modal.btwPlaceholder', { code: item.publicId ?? item.id, agent: isUnassigned(item) ? 'Ember' : agentName(item.who) })"
-                autofocus
-              />
-              <UiButton type="submit" variant="primary" size="sm" :disabled="btwDraft.trim() === ''">
-                {{ t('backlog.modal.send') }}
-              </UiButton>
-            </form>
           </header>
 
           <section class="flex flex-wrap items-center gap-1.5" :aria-label="t('backlog.modal.tagsAria')">
@@ -1364,6 +1336,16 @@ watch(
         </footer>
       </section>
     </div>
+
+    <TaskBtwDialog
+      v-if="btwOpen"
+      :item-id="item.id"
+      :code="item.publicId ?? item.id"
+      :title="item.title"
+      :agent="btwAgent"
+      @close="btwOpen = false"
+      @open-thread="openBtwThread"
+    />
 
     <Teleport to="body">
       <div

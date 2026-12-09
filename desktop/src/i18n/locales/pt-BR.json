@@ -503,7 +503,8 @@
     "btw": {
       "thinking": "pensando em segundo plano…",
       "closeAria": "Fechar janela /btw",
-      "closeTitle": "Fechar (Esc)"
+      "closeTitle": "Fechar (Esc)",
+      "noAnswer": "Sem resposta."
     },
     "promptEditor": {
       "dialogAria": "Editor de prompt",
@@ -1206,6 +1207,10 @@
       "statusChangeTitle": "Alterar status do card",
       "statusCurrent": "Atual",
       "btwTitle": "Perguntar ou comentar com o agente do card (/btw)",
+      "btwDialogTitle": "Pergunta a {agent} sobre {code}",
+      "btwEmpty": "Pergunte ou comente sobre este card. A resposta aparece aqui e fica registrada na conversa da task.",
+      "btwRetry": "Tentar de novo",
+      "btwOpenThread": "Ver na conversa da task",
       "btwButton": "Perguntar",
       "graphTitle": "Abrir grafo e contexto da task",
       "graphButton": "Grafo",

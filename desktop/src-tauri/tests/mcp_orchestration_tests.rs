@@ -14,7 +14,7 @@ const SAVE_ITEM_PLAN_BAD_ARGUMENTS: &str =
     "Argumentos inválidos para save_item_plan (missing field `item_id`): confira o schema da ferramenta.";
 
 fn description_of(tool: &str) -> String {
-    definitions()
+    definitions(crate::i18n::Locale::PtBr)
         .iter()
         .find(|definition| definition["name"] == tool)
         .unwrap_or_else(|| panic!("a ferramenta {tool} deveria estar na lista"))["description"]
@@ -32,7 +32,7 @@ fn as_quatro_ferramentas_de_orquestracao_tem_descricao_em_portugues() {
     assert_eq!(description_of("get_orchestration"), GET_ORCHESTRATION_DESCRIPTION);
     assert_eq!(description_of("list_agents"), LIST_AGENTS_DESCRIPTION);
     assert!(description_of("save_item_plan").starts_with(SAVE_ITEM_PLAN_DESCRIPTION));
-    assert!(description_of("save_item_plan").contains(crate::plan_proposal::PLAN_PROTOCOL_HINT));
+    assert!(description_of("save_item_plan").contains(crate::plan_proposal::plan_protocol_hint(crate::i18n::Locale::PtBr)));
     assert_eq!(description_of("list_movements"), LIST_MOVEMENTS_DESCRIPTION);
 }
 

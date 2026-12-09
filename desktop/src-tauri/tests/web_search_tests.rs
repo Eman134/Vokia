@@ -3,6 +3,7 @@ use serde_json::json;
 use crate::agents::{Agent, AgentProfile};
 use crate::commands::providers::ProviderConnectionStatus;
 use crate::db::{Db, SETTING_WEB_SEARCH};
+use crate::i18n::Locale;
 use crate::mcp::{tools, ToolScope};
 use crate::orchestrator::prompts::{role_with_options, web_search_prompt_hint, ToolPromptMode};
 use crate::orchestrator::step_labels::{label_for_action, label_for_tool, StepAction};
@@ -54,7 +55,7 @@ fn criterion_1_native_providers_default_true_and_no_extra_tokens_in_prompt_or_to
 
     // tools/list não deve incluir web_search (economia de prompt cache)
     for scope in [ToolScope::Coordinator, ToolScope::Worker] {
-        let defs = tools::definitions_for_scope(scope);
+        let defs = tools::definitions_for_scope(scope, crate::i18n::Locale::PtBr);
         assert!(
             !defs.iter().any(|d| d["name"].as_str() == Some("web_search")),
             "web_search não deve entrar no tools/list padrão"
@@ -79,6 +80,7 @@ fn criterion_1_native_providers_default_true_and_no_extra_tokens_in_prompt_or_to
             None,
             true,
             true,
+            Locale::EnUs,
         );
         let without_backend = role_with_options(
             &profile,
@@ -91,6 +93,7 @@ fn criterion_1_native_providers_default_true_and_no_extra_tokens_in_prompt_or_to
             None,
             true,
             false,
+            Locale::EnUs,
         );
         assert_eq!(with_native, without_backend);
         assert!(!with_native.contains("web_search"));
@@ -109,10 +112,11 @@ fn criterion_1_native_providers_default_true_and_no_extra_tokens_in_prompt_or_to
         None,
         false,
         true,
+        Locale::EnUs,
     );
     assert!(opencode_prompt.contains("vokia-cli cmd web_search"));
     assert_eq!(
-        web_search_prompt_hint(ToolPromptMode::VokiaCli, true, true),
+        web_search_prompt_hint(ToolPromptMode::VokiaCli, true, true, Locale::EnUs),
         ""
     );
 }

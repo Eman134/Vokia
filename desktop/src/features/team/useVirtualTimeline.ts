@@ -45,6 +45,7 @@ export function useVirtualTimeline<T extends { key: string }>(
   const keyToElement = new Map<string, Element>()
 
   const keys = computed(() => items.value.map((item) => item.key))
+  const indexByKey = computed(() => new Map(keys.value.map((key, index) => [key, index])))
 
   const virtualWindow = computed<VirtualWindow>(() => {
     void measureVersion.value
@@ -109,6 +110,17 @@ export function useVirtualTimeline<T extends { key: string }>(
     }
   }
 
+  // Item acima do viewport que muda de altura empurra o conteúdo visível; devolve o quanto compensar no scroll.
+  function recordHeight(key: string, height: number, scrollTopNow: number): number {
+    const previous = heights.get(key)
+    heights.set(key, height)
+    if (followingEnd.value) return 0
+    const index = indexByKey.value.get(key)
+    if (index === undefined) return 0
+    const itemTop = listOffsetTop.value + (virtualWindow.value.offsets[index] ?? 0)
+    return itemTop < scrollTopNow ? height - (previous ?? estimatedHeight) : 0
+  }
+
   function trimCacheIfNeeded(): void {
     if (heights.size <= MAX_CACHED_HEIGHTS) return
     const excess = heights.size - Math.floor(MAX_CACHED_HEIGHTS * 0.75)
@@ -132,7 +144,12 @@ export function useVirtualTimeline<T extends { key: string }>(
       itemObserver?.observe(element)
       const measured = element.getBoundingClientRect().height
       if (measured > 0 && Math.abs((heights.get(key) ?? -1) - measured) > HEIGHT_CHANGE_EPSILON_PX) {
-        heights.set(key, measured)
+        const el = scroller.value
+        const delta = recordHeight(key, measured, el?.scrollTop ?? scrollTop.value)
+        if (delta !== 0 && el) {
+          el.scrollTop += delta
+          scrollTop.value = el.scrollTop
+        }
         trimCacheIfNeeded()
         scheduleMeasureBump()
       }
@@ -168,12 +185,6 @@ export function useVirtualTimeline<T extends { key: string }>(
       itemObserver = new ResizeObserver((entries) => {
         let changed = false
         let aboveViewportDelta = 0
-        const currentOffsets = virtualWindow.value.offsets
-        const currentKeys = keys.value
-        const keyIndex = new Map<string, number>()
-        for (let i = virtualWindow.value.startIndex; i < virtualWindow.value.endIndex; i += 1) {
-          keyIndex.set(currentKeys[i]!, i)
-        }
         const currentScrollTop = scroller.value?.scrollTop ?? scrollTop.value
         for (const entry of entries) {
           const key = elementToKey.get(entry.target)
@@ -184,17 +195,10 @@ export function useVirtualTimeline<T extends { key: string }>(
           if (prevHeight !== undefined && Math.abs(prevHeight - boxHeight) <= HEIGHT_CHANGE_EPSILON_PX) {
             continue
           }
-          const oldEstimate = prevHeight ?? estimatedHeight
-          heights.set(key, boxHeight)
           changed = true
-          if (!followingEnd.value) {
-            const idx = keyIndex.get(key)
-            if (idx !== undefined && listOffsetTop.value + (currentOffsets[idx] ?? 0) < currentScrollTop) {
-              aboveViewportDelta += boxHeight - oldEstimate
-            }
-          }
+          aboveViewportDelta += recordHeight(key, boxHeight, currentScrollTop)
         }
-        if (aboveViewportDelta !== 0 && scroller.value && !followingEnd.value) {
+        if (aboveViewportDelta !== 0 && scroller.value) {
           scroller.value.scrollTop += aboveViewportDelta
           scrollTop.value = scroller.value.scrollTop
         }

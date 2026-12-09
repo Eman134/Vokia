@@ -9,6 +9,7 @@ use crate::events::Agent;
 
 use super::slot::ExchangeSlot;
 use super::tools::{self, ToolScope};
+use crate::i18n::Locale;
 
 const TOKEN_BYTES: usize = 32;
 
@@ -102,21 +103,32 @@ pub(crate) fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
 
 #[derive(Default)]
 pub struct ToolRegistry {
-    definitions: OnceLock<Vec<Value>>,
+    definitions: OnceLock<LocalizedDefinitions>,
+}
+
+struct LocalizedDefinitions {
+    pt_br: Vec<Value>,
+    en_us: Vec<Value>,
 }
 
 impl ToolRegistry {
-    pub fn definitions(&self) -> &[Value] {
-        self.definitions.get().map_or(&[], Vec::as_slice)
+    pub fn definitions(&self, locale: Locale) -> &[Value] {
+        self.definitions.get().map_or(&[], |definitions| match locale {
+            Locale::PtBr => &definitions.pt_br,
+            Locale::EnUs => &definitions.en_us,
+        })
     }
 
-    // Só a primeira instalação vale: as ferramentas não mudam com o servidor no ar.
-    pub fn install(&self, definitions: Vec<Value>) {
-        let _ = self.definitions.set(definitions);
+    // Só a primeira instalação vale: as ferramentas não mudam com o servidor no ar, só o idioma das descrições.
+    pub fn install(&self, build: fn(Locale) -> Vec<Value>) {
+        let _ = self.definitions.set(LocalizedDefinitions {
+            pt_br: build(Locale::PtBr),
+            en_us: build(Locale::EnUs),
+        });
     }
 
-    pub fn definitions_for(&self, scope: ToolScope, shell: bool) -> Vec<Value> {
-        self.definitions()
+    pub fn definitions_for(&self, scope: ToolScope, shell: bool, locale: Locale) -> Vec<Value> {
+        self.definitions(locale)
             .iter()
             .filter(|definition| tools::visible(name_of(definition), scope, shell))
             .cloned()
@@ -124,7 +136,7 @@ impl ToolRegistry {
     }
 
     pub fn names(&self, scope: ToolScope, shell: bool) -> impl Iterator<Item = &str> {
-        self.definitions()
+        self.definitions(Locale::default())
             .iter()
             .map(name_of)
             .filter(move |name| tools::visible(name, scope, shell))

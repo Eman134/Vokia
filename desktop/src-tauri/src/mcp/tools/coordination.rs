@@ -10,7 +10,8 @@ use crate::db::{
     DbState, OrchestrationSnapshot,
     REQUEST_KIND_VALUES, WHEN_EVENT_VALUES,
 };
-use crate::events::RequestProposal;
+use crate::events::{RequestProposal, VokiaEvent};
+use crate::i18n::{format, locale_from_app, Locale};
 use crate::orchestration::policy::check_intent;
 use crate::orchestrator::delegation_brief::{role_summary, BriefFields};
 use crate::orchestrator::{variables_listing, with_cache};
@@ -22,9 +23,11 @@ use super::super::slot::{Delegation, DelegationIntent, SlotDecision};
 use super::backlog::{ember_delegation_to_leader, ensure_title_length};
 use super::{
     refusal_or_system, to_json, ToolText, VARIABLES_FAILURE, DECISION_ALREADY_REGISTERED,
-    DECISION_REGISTERED, DELEGATION_CONTINUE,
+    DECISION_REGISTERED, DELEGATIONS_HEADER, DELEGATION_CONTINUE,
     DELEGATION_GENERAL_KIND, DELEGATION_LIMIT, DELEGATION_NO_ITEM,
-    DELEGATION_NOTICE_STATUS, DELEGATION_PENDING_STATUS, DELEGATION_REGISTERED, DELEGATION_TO_SELF, EMPTY_VALUE, INVALID_OP, MAX_DELEGATIONS_PER_REPLY, NON_INTEGER_VALUE, NO_VARIABLES_IN_EXCHANGE, OP_APPEND, OP_SET,
+    DELEGATION_NOTICE_STATUS, DELEGATION_PENDING_STATUS, DELEGATION_REGISTERED, DELEGATION_REPLACED,
+    DELEGATION_TO_SELF, EMPTY_VALUE, INVALID_OP, MAX_DELEGATIONS_PER_REPLY, NON_INTEGER_VALUE, NO_VARIABLES_IN_EXCHANGE, OP_APPEND, OP_SET,
+    PROBLEM_ACTIVITY, PROBLEM_EMPTY, PROBLEM_EVENT, PROBLEM_NOTICE, PROBLEM_RECORDED,
     PROPOSAL_ALREADY_REGISTERED, PROPOSAL_EMPTY_TITLE, PROPOSAL_REGISTERED,
     SYSTEM_FAILURE, UNSUPPORTED_VALUE,
 };
@@ -79,6 +82,13 @@ pub(super) struct ProposalArgs {
 #[cfg_attr(test, derive(Debug))]
 pub(super) struct CommandsListArgs {
     domain: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[cfg_attr(test, derive(Debug))]
+pub(super) struct ReportProblemArgs {
+    problem: String,
+    item_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -233,7 +243,8 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
         ping_seconds: args.ping_seconds,
         notify,
     };
-    check_delegation_room(&binding.slot.lock().delegations, &helper, &intent)?;
+    let locale = locale_from_app(app);
+    check_delegation_room(&binding.slot.lock().delegations, &helper, &intent, locale)?;
     let snapshot = orchestration_snapshot(app)?;
     if !notify {
         // O Ember fica fora do mapa: a regra dele é só a de delegar a líderes, não as setas entre camadas.
@@ -270,19 +281,20 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
         .position(|registered| same_slot(registered, &delegation.agent, &delegation.intent))
     {
         Some(index) => {
-            let headline = format!(
-                "Delegação a {} atualizada: a anterior, do mesmo tipo e item nesta resposta, foi substituída.",
-                team.name_of(&delegation.agent)
+            let headline = format(
+                locale,
+                DELEGATION_REPLACED,
+                &[("agent", team.name_of(&delegation.agent))],
             );
             slot.delegations[index] = delegation;
             headline
         }
         None => {
             slot.delegations.push(delegation);
-            DELEGATION_REGISTERED.to_string()
+            DELEGATION_REGISTERED.get(locale).to_string()
         }
     };
-    Ok(delegation_registered(&headline, &slot.delegations, &team))
+    Ok(delegation_registered(&headline, &slot.delegations, &team, locale))
 }
 
 const SOLO_OBSERVER_BANNER: &str = "\
@@ -317,18 +329,28 @@ fn check_delegation_room(
     registered: &[Delegation],
     helper: &Agent,
     intent: &DelegationIntent,
+    locale: Locale,
 ) -> Result<(), String> {
     let work = registered
         .iter()
         .filter(|delegation| !delegation.intent.notify && !same_slot(delegation, helper, intent))
         .count();
     if !intent.notify && work >= MAX_DELEGATIONS_PER_REPLY {
-        return Err(DELEGATION_LIMIT.to_string());
+        return Err(format(
+            locale,
+            DELEGATION_LIMIT,
+            &[("max", &MAX_DELEGATIONS_PER_REPLY.to_string())],
+        ));
     }
     Ok(())
 }
 
-fn delegation_registered(headline: &str, delegations: &[Delegation], team: &Team) -> String {
+fn delegation_registered(
+    headline: &str,
+    delegations: &[Delegation],
+    team: &Team,
+    locale: Locale,
+) -> String {
     let lines: Vec<String> = delegations
         .iter()
         .map(|delegation| {
@@ -338,20 +360,38 @@ fn delegation_registered(headline: &str, delegations: &[Delegation], team: &Team
                 DELEGATION_PENDING_STATUS
             };
             format!(
-                "- {} · {} · {} · {status}",
+                "- {} · {} · {} · {}",
                 team.name_of(&delegation.agent),
-                delegation.intent.kind.as_deref().unwrap_or(DELEGATION_GENERAL_KIND),
-                delegation.intent.item_id.as_deref().unwrap_or(DELEGATION_NO_ITEM),
+                delegation
+                    .intent
+                    .kind
+                    .as_deref()
+                    .unwrap_or(DELEGATION_GENERAL_KIND.get(locale)),
+                delegation
+                    .intent
+                    .item_id
+                    .as_deref()
+                    .unwrap_or(DELEGATION_NO_ITEM.get(locale)),
+                status.get(locale),
             )
         })
         .collect();
+    let used = delegations
+        .iter()
+        .filter(|delegation| !delegation.intent.notify)
+        .count();
+    let header = format(
+        locale,
+        DELEGATIONS_HEADER,
+        &[
+            ("used", &used.to_string()),
+            ("max", &MAX_DELEGATIONS_PER_REPLY.to_string()),
+        ],
+    );
     format!(
-        "{headline}
-Delegações nesta resposta:
-{}
-{DELEGATION_CONTINUE}",
-        lines.join("
-")
+        "{headline}\n{header}\n{}\n{}",
+        lines.join("\n"),
+        DELEGATION_CONTINUE.get(locale)
     )
 }
 
@@ -465,6 +505,52 @@ pub(super) fn app_commands_list(app: &AppHandle, args: CommandsListArgs) -> Tool
         args.domain.as_deref(),
         crate::i18n::locale_from_app(app),
     ))
+}
+
+// Fica no histórico do projeto e no card para que falhas do ambiente apareçam fora da conversa do agente.
+pub(super) fn report_problem(app: &AppHandle, binding: &Binding, args: ReportProblemArgs) -> ToolText {
+    let locale = locale_from_app(app);
+    let problem = args.problem.trim();
+    if problem.is_empty() {
+        return Err(PROBLEM_EMPTY.get(locale).to_string());
+    }
+    let item_id = args
+        .item_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|item| !item.is_empty())
+        .map(str::to_string)
+        .or_else(|| binding.slot.lock().item_id.clone());
+    check_item(app, binding.project_id, item_id.as_deref())?;
+    let team = app
+        .state::<AgentRegistry>()
+        .team()
+        .map_err(|_| SYSTEM_FAILURE.to_string())?;
+    let agent = team.name_of(&binding.agent);
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| refusal_or_system(&error))?;
+    let payload = serde_json::json!({ "problem": problem }).to_string();
+    let now_ms = crate::orchestrator::now_millis().map_err(|_| SYSTEM_FAILURE.to_string())?;
+    db.record_orchestration_event(
+        binding.project_id,
+        PROBLEM_EVENT,
+        Some(binding.agent.as_str()),
+        item_id.as_deref(),
+        &payload,
+        now_ms as i64,
+    )
+    .map_err(|error| refusal_or_system(&error))?;
+    if let Some(item) = item_id.as_deref() {
+        let activity = format(locale, PROBLEM_ACTIVITY, &[("agent", agent), ("problem", problem)]);
+        db.add_card_activity(binding.project_id, item, &activity)
+            .map_err(|error| refusal_or_system(&error))?;
+        crate::orchestrator::emit_backlog_changed(app, binding.project_id)
+            .map_err(|_| SYSTEM_FAILURE.to_string())?;
+    }
+    let message = format(locale, PROBLEM_NOTICE, &[("agent", agent), ("problem", problem)]);
+    crate::orchestrator::emit(app, VokiaEvent::Error { message })
+        .map_err(|_| SYSTEM_FAILURE.to_string())?;
+    Ok(PROBLEM_RECORDED.get(locale).to_string())
 }
 
 pub(super) fn post_channel_message(app: &AppHandle, binding: &Binding, args: PostChannelArgs) -> ToolText {

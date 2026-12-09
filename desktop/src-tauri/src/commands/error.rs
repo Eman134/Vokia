@@ -7,6 +7,64 @@ pub struct CommandError {
     pub message: String,
 }
 
+const ERROR_PATTERNS: &[(&str, &[&str])] = &[
+    (
+        "UI_ONLY",
+        &[
+            "exclusivo da interface gráfica",
+            "exclusive to the graphical interface",
+            "ui-only",
+        ],
+    ),
+    (
+        "USER_ONLY",
+        &[
+            "restrito ao usuário",
+            "só o usuário",
+            "restricted to the user",
+            "user-only",
+        ],
+    ),
+    (
+        "FORBIDDEN_PROJECT",
+        &[
+            "acesso negado",
+            "projeto vinculado",
+            "access denied",
+            "bound project",
+        ],
+    ),
+    (
+        "INVALID_ARGS",
+        &[
+            "argumentos inválidos",
+            "obrigatório",
+            "obrigatória",
+            "invalid arguments",
+            "is required",
+            "confirmation required",
+        ],
+    ),
+    (
+        "NOT_FOUND",
+        &[
+            "não encontrad",
+            "não existe",
+            "not found",
+            "does not exist",
+        ],
+    ),
+    (
+        "BUSY",
+        &[
+            "ocupad",
+            "em andamento",
+            "busy",
+            "in progress",
+        ],
+    ),
+];
+
 impl CommandError {
     #[allow(dead_code)]
     pub fn new(code: &'static str, message: impl Into<String>) -> Self {
@@ -19,21 +77,11 @@ impl CommandError {
     pub fn classify_message(message: impl Into<String>) -> Self {
         let message = message.into();
         let lower = message.to_lowercase();
-        let code = if lower.contains("exclusivo da interface gráfica") {
-            "UI_ONLY"
-        } else if lower.contains("restrito ao usuário") || lower.contains("só o usuário") {
-            "USER_ONLY"
-        } else if lower.contains("acesso negado") || lower.contains("projeto vinculado") {
-            "FORBIDDEN_PROJECT"
-        } else if lower.contains("argumentos inválidos") || lower.contains("obrigatório") {
-            "INVALID_ARGS"
-        } else if lower.contains("não encontrad") || lower.contains("não existe") {
-            "NOT_FOUND"
-        } else if lower.contains("ocupad") || lower.contains("em andamento") {
-            "BUSY"
-        } else {
-            "COMMAND_ERROR"
-        };
+        let code = ERROR_PATTERNS
+            .iter()
+            .find(|(_, patterns)| patterns.iter().any(|pattern| lower.contains(pattern)))
+            .map(|(code, _)| *code)
+            .unwrap_or("COMMAND_ERROR");
         Self { code, message }
     }
 }
@@ -49,7 +97,15 @@ mod tests {
             "UI_ONLY"
         );
         assert_eq!(
+            CommandError::classify_message("UI-only command (exclusive to the graphical interface; unavailable via MCP/CLI).").code,
+            "UI_ONLY"
+        );
+        assert_eq!(
             CommandError::classify_message("Comando restrito ao usuário").code,
+            "USER_ONLY"
+        );
+        assert_eq!(
+            CommandError::classify_message("User-only command (restricted to the user; unavailable to agents via MCP/CLI); ask the user through the UI.").code,
             "USER_ONLY"
         );
         assert_eq!(
@@ -57,11 +113,35 @@ mod tests {
             "FORBIDDEN_PROJECT"
         );
         assert_eq!(
+            CommandError::classify_message("Access denied: command 'list_backlog' can only operate on the bound project (1), not 2.").code,
+            "FORBIDDEN_PROJECT"
+        );
+        assert_eq!(
             CommandError::classify_message("Argumentos inválidos: missing field").code,
             "INVALID_ARGS"
         );
         assert_eq!(
+            CommandError::classify_message("Invalid arguments: missing field").code,
+            "INVALID_ARGS"
+        );
+        assert_eq!(
+            CommandError::classify_message("Confirmation required: provide { \"confirm\": true }.").code,
+            "INVALID_ARGS"
+        );
+        assert_eq!(
+            CommandError::classify_message("Channel #ops does not exist in this project.").code,
+            "NOT_FOUND"
+        );
+        assert_eq!(
+            CommandError::classify_message("A request is in progress; please wait for it to finish.").code,
+            "BUSY"
+        );
+        assert_eq!(
             CommandError::classify_message("Erro inesperado de disco").code,
+            "COMMAND_ERROR"
+        );
+        assert_eq!(
+            CommandError::classify_message("Unexpected disk failure").code,
             "COMMAND_ERROR"
         );
     }

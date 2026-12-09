@@ -503,7 +503,8 @@
     "btw": {
       "thinking": "thinking in the background…",
       "closeAria": "Close /btw window",
-      "closeTitle": "Close (Esc)"
+      "closeTitle": "Close (Esc)",
+      "noAnswer": "No answer."
     },
     "promptEditor": {
       "dialogAria": "Prompt editor",
@@ -1206,6 +1207,10 @@
       "statusChangeTitle": "Change card status",
       "statusCurrent": "Current",
       "btwTitle": "Ask or comment with the card's agent (/btw)",
+      "btwDialogTitle": "Question to {agent} about {code}",
+      "btwEmpty": "Ask or comment about this card. The answer shows here and is saved in the task conversation.",
+      "btwRetry": "Try again",
+      "btwOpenThread": "View in task conversation",
       "btwButton": "Ask",
       "graphTitle": "Open task graph and context",
       "graphButton": "Graph",

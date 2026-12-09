@@ -2,6 +2,9 @@ use std::cmp::Ordering;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
+use tauri::AppHandle;
+
+use crate::i18n::{command_field, locale_from_app, Locale};
 
 use super::dispatcher::{catalog, CommandMeta};
 
@@ -11,6 +14,9 @@ pub const COMMAND_SEARCH_MAX_STRONG_INLINE: usize = 3;
 
 // Verbos genéricos ignorados ao avaliar se a consulta cobre todas as palavras significativas do nome do comando.
 const GENERIC_VERBS: &[&str] = &["get", "list", "set", "read", "load", "show", "fetch", "find"];
+// Flexão curta (criar/cria, listar/lista): um termo prefixa o outro e sobram poucas letras.
+const INFLECTION_MIN_CHARS: usize = 4;
+const INFLECTION_MAX_EXTRA_CHARS: usize = 2;
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -94,6 +100,7 @@ struct ScoredCommand {
     tier: MatchTier,
     strong: bool,
     matched_name_tokens: usize,
+    matched_description_tokens: usize,
     matched_total_tokens: usize,
 }
 
@@ -104,6 +111,8 @@ impl ScoredCommand {
             .cmp(&other.tier.rank())
             .then_with(|| other.strong.cmp(&self.strong))
             .then_with(|| other.matched_name_tokens.cmp(&self.matched_name_tokens))
+            // A descrição diz o que o comando faz; whenToUse costuma citar ações vizinhas ("antes de criar um artefato").
+            .then_with(|| other.matched_description_tokens.cmp(&self.matched_description_tokens))
             .then_with(|| other.matched_total_tokens.cmp(&self.matched_total_tokens))
             .then_with(|| self.catalog_index.cmp(&other.catalog_index))
     }
@@ -160,7 +169,13 @@ fn token_partial_match(query_tok: &str, target_tok: &str) -> bool {
     if query_tok.len() >= 3 && target_tok.contains(query_tok) {
         return true;
     }
-    false
+    is_inflection(query_tok, target_tok) || is_inflection(target_tok, query_tok)
+}
+
+fn is_inflection(longer: &str, stem: &str) -> bool {
+    stem.len() >= INFLECTION_MIN_CHARS
+        && longer.starts_with(stem)
+        && longer.len() - stem.len() <= INFLECTION_MAX_EXTRA_CHARS
 }
 
 fn canonical_command_query(raw: &str) -> String {
@@ -184,8 +199,14 @@ fn score_against_query(
 
     let name_tokens = tokenize(command.name);
     let domain_tokens = tokenize(command.domain);
-    let desc_tokens = tokenize(command.description);
-    let when_tokens = tokenize(command.when_to_use);
+    let desc_tokens: Vec<String> = tokenize(command_field(Locale::PtBr, command.name, "description"))
+        .into_iter()
+        .chain(tokenize(command_field(Locale::EnUs, command.name, "description")))
+        .collect();
+    let when_tokens: Vec<String> = tokenize(command_field(Locale::PtBr, command.name, "whenToUse"))
+        .into_iter()
+        .chain(tokenize(command_field(Locale::EnUs, command.name, "whenToUse")))
+        .collect();
 
     let canonical = canonical_command_query(raw_query);
     let is_exact = canonical == command.name || q_tokens == name_tokens;
@@ -208,6 +229,11 @@ fn score_against_query(
     let matched_name_tokens = q_tokens
         .iter()
         .filter(|qt| name_tokens.iter().any(|nt| token_partial_match(qt, nt)))
+        .count();
+
+    let matched_description_tokens = q_tokens
+        .iter()
+        .filter(|qt| desc_tokens.iter().any(|dt| token_partial_match(qt, dt)))
         .count();
 
     let matched_total_tokens = q_tokens
@@ -239,6 +265,7 @@ fn score_against_query(
         tier,
         strong,
         matched_name_tokens,
+        matched_description_tokens,
         matched_total_tokens,
     })
 }
@@ -361,7 +388,11 @@ fn build_example_call(command_name: &str, schema: &Value) -> Value {
     })
 }
 
-pub fn search_commands(commands: &[CommandMeta], args: &CommandSearchArgs) -> CommandSearchResponse {
+pub fn search_commands(
+    commands: &[CommandMeta],
+    args: &CommandSearchArgs,
+    locale: Locale,
+) -> CommandSearchResponse {
     let queries = collect_queries(args);
     let limit = args
         .limit
@@ -410,7 +441,7 @@ pub fn search_commands(commands: &[CommandMeta], args: &CommandSearchArgs) -> Co
         let include_inline = entry.strong && strong_inlined < COMMAND_SEARCH_MAX_STRONG_INLINE;
         let (input_schema, parameters, example_call) = if include_inline {
             strong_inlined += 1;
-            let schema = (command.schema)();
+            let schema = (command.schema)(locale);
             let params = extract_param_specs(&schema);
             let example = build_example_call(command.name, &schema);
             (Some(schema), Some(params), Some(example))
@@ -421,8 +452,8 @@ pub fn search_commands(commands: &[CommandMeta], args: &CommandSearchArgs) -> Co
         results.push(CommandSearchHit {
             name: command.name.to_string(),
             domain: command.domain.to_string(),
-            description: command.description.to_string(),
-            when_to_use: command.when_to_use.to_string(),
+            description: command.description(locale).to_string(),
+            when_to_use: command.when_to_use(locale).to_string(),
             match_kind: entry.tier.as_str(),
             strong: entry.strong,
             input_schema,
@@ -438,23 +469,37 @@ pub fn search_commands(commands: &[CommandMeta], args: &CommandSearchArgs) -> Co
     }
 }
 
-pub(crate) fn command_search_exec(args: CommandSearchArgs) -> Result<CommandSearchResponse, String> {
-    Ok(search_commands(catalog(), &args))
+pub(crate) fn command_search_for_locale(
+    args: CommandSearchArgs,
+    locale: Locale,
+) -> Result<CommandSearchResponse, String> {
+    Ok(search_commands(catalog(), &args, locale))
+}
+
+pub(crate) fn command_search_exec(
+    app: &AppHandle,
+    args: CommandSearchArgs,
+) -> Result<CommandSearchResponse, String> {
+    command_search_for_locale(args, locale_from_app(app))
 }
 
 #[tauri::command]
 pub fn command_search(
+    app: AppHandle,
     query: Option<String>,
     queries: Option<Vec<String>>,
     domain: Option<String>,
     limit: Option<usize>,
 ) -> Result<CommandSearchResponse, String> {
-    command_search_exec(CommandSearchArgs {
-        query,
-        queries,
-        domain,
-        limit,
-    })
+    command_search_exec(
+        &app,
+        CommandSearchArgs {
+            query,
+            queries,
+            domain,
+            limit,
+        },
+    )
 }
 
 #[cfg(test)]

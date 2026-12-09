@@ -49,10 +49,13 @@ pub async fn handle(
         "initialize" => success(id, initialize_result(request.params.as_ref())),
         "notifications/initialized" => Reply::NoContent,
         "ping" => success(id, json!({})),
-        "tools/list" => success(
-            id,
-            json!({ "tools": tools.definitions_for(binding.scope, binding.shell.is_some()) }),
-        ),
+        "tools/list" => {
+            let locale = app.map(crate::i18n::locale_from_app).unwrap_or_default();
+            success(
+                id,
+                json!({ "tools": tools.definitions_for(binding.scope, binding.shell.is_some(), locale) }),
+            )
+        }
         "tools/call" => call_tool(id, request.params.as_ref(), binding, app).await,
         "commands/list" => {
             let domain = request
@@ -60,9 +63,10 @@ pub async fn handle(
                 .as_ref()
                 .and_then(|params| params.get("domain"))
                 .and_then(Value::as_str);
+            let locale = app.map(crate::i18n::locale_from_app).unwrap_or_default();
             success(
                 id,
-                json!({ "commands": dispatcher::list_commands_filtered(domain) }),
+                json!({ "commands": dispatcher::list_commands_for_locale(domain, locale) }),
             )
         }
         "commands/call" => call_app_command(id, request.params.as_ref(), binding, app).await,
