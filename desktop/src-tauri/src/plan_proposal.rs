@@ -18,6 +18,15 @@ const TASK_SEPARATOR: char = ';';
 const TAG_SEPARATOR: char = ',';
 const LINE_SEPARATOR: &str = "\n";
 
+// Só lote concreto (`#lote 1|...`) conta: quem descreve o protocolo escreve `#lote <n>|` e não copia plano.
+pub(crate) fn contains_plan_lot(text: &str) -> bool {
+    text.match_indices(LOT_MARKER).any(|(start, _)| {
+        let rest = text[start + LOT_MARKER.len()..].trim_start();
+        let digits = rest.chars().take_while(char::is_ascii_digit).count();
+        digits > 0 && rest[digits..].trim_start().starts_with(LOT_FIELD_SEPARATOR)
+    })
+}
+
 // Front e backend leem a mesma regra: etapas pelo papel de cada agente do time, `apos:` marca paralelo ou sequência.
 pub const PLAN_PROTOCOL_HINT: &str = "Formato do proposal: primeira linha #plano-pronto, depois um marcador por linha: #estimativa ~<tempo>, #lote <n>|<título>|<meta>|<tarefa>; <tarefa> (ao menos um), opcional #roteiro <n>|quem:<agente>~modelo:<modelo>~ctx:<contexto>~arq:<arquivo>~passo:<passo>~pronto:<critério>~nao:<limite>~apos:<n>, <n>, #risco <frase>, #etiquetas <e1>, <e2> e resumo livre. Com time selecionado: monte os lotes pelo papel e pelas instruções de cada agente, com #roteiro quem: só de agentes do time. apos: lista os lotes que precisam terminar antes (sem apos: vale o lote anterior; apos:0 começa junto do lote 1), então lotes com o mesmo apos: rodam em paralelo.";
 

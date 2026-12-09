@@ -1120,3 +1120,116 @@ fn save_item_plan_grava_o_public_id_enviado_em_snake_case() {
     let saved = world.cards(project).into_iter().find(|item| item.id == card).expect("card");
     assert_eq!(saved.public_id.as_deref(), Some("FIL01"));
 }
+
+const PLAN_COPY_FACT: &str = "Triagem do login: #plano-pronto\n#estimativa ~1h\n#lote 1|Base|Base pronta|Criar tabela";
+
+fn memory_facts(world: &World, project: i64) -> Vec<String> {
+    world
+        .db()
+        .list_project_memories(project)
+        .unwrap()
+        .into_iter()
+        .map(|memory| memory.fact)
+        .collect()
+}
+
+#[test]
+fn save_item_plan_pelo_mcp_grava_na_memoria_so_a_referencia_ao_plano() {
+    let world = world();
+    let project = world.project("a");
+    let axiom = world.agent("axiom", "Axiom", project);
+    let card = world.create(&axiom, "Login com refresh token");
+
+    let outcome = world.call(
+        &axiom,
+        "save_item_plan",
+        json!({ "item_id": card, "state": "proposto", "proposal": PLAN_PROPOSAL }),
+    );
+
+    assert!(!outcome.is_error, "{}", outcome.text);
+    let facts = memory_facts(&world, project);
+    assert_eq!(facts.len(), 1, "{facts:?}");
+    let fact = &facts[0];
+    assert!(fact.contains(&format!("plano-{card}")), "{fact}");
+    assert!(fact.contains("get_artifact"), "{fact}");
+    assert!(fact.contains("Login com refresh token"), "{fact}");
+    assert!(!fact.contains("#lote") && !fact.contains("Criar tabela"), "{fact}");
+}
+
+#[test]
+fn memory_graph_save_pelo_mcp_recusa_copia_de_plano_e_orienta_a_referencia() {
+    let world = world();
+    let project = world.project("a");
+    let axiom = world.agent("axiom", "Axiom", project);
+    let card = world.create(&axiom, "Login");
+
+    let outcome = world.call(
+        &axiom,
+        "memory_graph_save",
+        json!({ "fact": PLAN_COPY_FACT, "category": "decisao", "card_id": card }),
+    );
+
+    assert!(outcome.is_error, "{}", outcome.text);
+    assert!(outcome.text.contains(&format!("plano-{card}")), "{}", outcome.text);
+    assert!(outcome.text.contains("get_artifact"), "{}", outcome.text);
+    assert!(memory_facts(&world, project).is_empty());
+}
+
+#[test]
+fn memory_graph_save_pelo_mcp_recusa_copia_de_artefato_e_aceita_a_referencia() {
+    let world = world();
+    let project = world.project("a");
+    let axiom = world.agent("axiom", "Axiom", project);
+    let body = "O checkout parcela em até doze vezes sem juros quando o total passa de cem reais, e a parcela mínima é de vinte reais para cartões de crédito nacionais.";
+    let document = world
+        .db()
+        .create_artifact_document(
+            project,
+            crate::db::NewArtifactDocument {
+                kind: "especificacao".to_string(),
+                title: "Spec de parcelamento".to_string(),
+                summary: Some("Regras de parcelas".to_string()),
+                body: Some(format!("# Parcelas\n\n{body}\n")),
+                file_path: None,
+                tags: Vec::new(),
+                author: Some("axiom".to_string()),
+            },
+        )
+        .unwrap();
+
+    let copy = world.call(
+        &axiom,
+        "memory_graph_save",
+        json!({ "fact": format!("Regra de parcelas: {body}"), "category": "decisao" }),
+    );
+
+    assert!(copy.is_error, "{}", copy.text);
+    assert!(copy.text.contains(&document.id), "{}", copy.text);
+    assert!(memory_facts(&world, project).is_empty());
+
+    let reference = format!(
+        "Regras de parcelamento do checkout ficam no artefato {} (Spec de parcelamento); leia o original com get_artifact.",
+        document.id
+    );
+    let saved = world.call(
+        &axiom,
+        "memory_graph_save",
+        json!({ "fact": reference, "category": "decisao" }),
+    );
+
+    assert!(!saved.is_error, "{}", saved.text);
+    assert_eq!(memory_facts(&world, project), [reference]);
+}
+
+#[test]
+fn memory_graph_save_pelo_mcp_aceita_convencao_que_cita_o_protocolo_de_plano() {
+    let world = world();
+    let project = world.project("a");
+    let axiom = world.agent("axiom", "Axiom", project);
+    let fact = "Planos seguem o protocolo #plano-pronto com uma linha #lote <n>|<título>|<meta>|<tarefas> por etapa.";
+
+    let outcome = world.call(&axiom, "memory_graph_save", json!({ "fact": fact, "category": "padrao" }));
+
+    assert!(!outcome.is_error, "{}", outcome.text);
+    assert_eq!(memory_facts(&world, project), [fact]);
+}

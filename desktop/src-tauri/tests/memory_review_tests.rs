@@ -585,3 +585,87 @@ fn graph_precheck_descarta_memoria_duplicada_ou_ruido() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn revisao_descarta_copia_de_plano_e_orienta_referencia_no_prompt() {
+    let dir = temp_dir("plan-copy");
+    let (db, project_id, proj_dir) = setup_db_with_project(&dir);
+
+    let prompt = build_review_prompt(&[], &[], &[], &[], Some("T9"), Some("axiom"));
+    assert!(prompt.contains("get_artifact"), "{prompt}");
+
+    let output = ParsedReviewOutput {
+        memories: vec![
+            ParsedMemoryOp {
+                op: "add".to_string(),
+                id: None,
+                fact: Some("Triagem T9: #plano-pronto #estimativa ~45min #lote 1|Módulo de spawn silencioso|Sem janela de console|Criar módulo".to_string()),
+                rationale: Some("plano aprovado".to_string()),
+            },
+            ParsedMemoryOp {
+                op: "add".to_string(),
+                id: None,
+                fact: Some("Spawn de processos no Windows passa pelo módulo silencioso; detalhes no plano plano-T9 (leia com get_artifact).".to_string()),
+                rationale: Some("referência".to_string()),
+            },
+        ],
+        skill: None,
+    };
+
+    let (created, _) = persist_review_output(
+        &db,
+        project_id,
+        Some(&proj_dir),
+        Some(&dir),
+        LEARNING_MODE_ASK,
+        &output,
+        Some("axiom"),
+        Some("T9"),
+        None,
+        None,
+        2000,
+    )
+    .unwrap();
+
+    assert_eq!(created, 1, "só a referência ao plano deve virar sugestão");
+    let pending = db
+        .list_learning_suggestions(Some(project_id), Some(SuggestionStatus::Pending))
+        .unwrap();
+    assert!(pending.iter().all(|s| !s.content.contains("#lote")));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn aplicar_sugestao_antiga_que_copia_plano_e_recusado() {
+    let dir = temp_dir("apply-plan-copy");
+    let (db, project_id, proj_dir) = setup_db_with_project(&dir);
+    db.insert_learning_suggestion(&crate::db::NewLearningSuggestion {
+        id: "lsug-plan-copy",
+        project_id,
+        kind: SuggestionKind::Memory,
+        operation: crate::db::SuggestionOperation::Add,
+        status: SuggestionStatus::Pending,
+        target_memory_id: None,
+        skill_slug: None,
+        skill_scope: SkillScope::Project,
+        title: "Nova memória sugerida",
+        content: "Triagem item-71: #plano-pronto\n#estimativa ~45min\n#lote 1|Módulo|Meta|Criar módulo",
+        previous_content: None,
+        rationale: "",
+        source_agent: Some("axiom"),
+        source_card_id: Some("item-71"),
+        provider_id: None,
+        model: None,
+        now_ms: 1000,
+    })
+    .unwrap();
+
+    let error = apply_learning_suggestion_on_db(&db, "lsug-plan-copy", None, Some(&proj_dir), Some(&dir), 2000)
+        .expect_err("cópia de plano não pode virar memória");
+
+    assert!(error.contains("plano-item-71"), "{error}");
+    assert!(db.list_project_memories(project_id).unwrap().is_empty());
+
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -490,7 +490,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             MEMORY_GRAPH_SAVE,
-            "Salva uma decisão arquitetural, visão macro ou mapa de arquivos conectado ao grafo por palavras-chave, arquivos e task.",
+            "Salva decisão arquitetural, visão macro ou mapa de arquivos no grafo (palavras-chave, arquivos, task). Plano/artefato: só id e título, sem copiar o conteúdo.",
             json!({
                 "fact": { "type": "string" },
                 "category": { "type": "string", "description": "decisao | macro | mapa-arquivos | padrao" },

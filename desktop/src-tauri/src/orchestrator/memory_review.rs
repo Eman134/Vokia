@@ -9,6 +9,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::{write_atomic, Agent};
 use crate::claude::{Access, Reply};
+use crate::commands::learning::copied_source_refusal;
 use crate::db::{
     Db, DbState, LearningSuggestion, MemoryOriginType, NewLearningSuggestion, NewProjectMemory,
     ProjectMemory, ReviewMessageEntry, SkillScope, SuggestionKind, SuggestionOperation,
@@ -487,7 +488,8 @@ pub fn build_review_prompt(
          1. \"memories\": lista com NO MÁXIMO 3 operações {{\"op\":\"add\"|\"update\"|\"forget\", \"id\":\"opcional para update/forget\", \"fact\":\"texto curto e durável\", \"rationale\":\"motivo\"}}. \
             Proponha APENAS o que for REALMENTE relevante e durável para futuras tarefas (decisões arquiteturais, convenções estáveis do projeto, regras de domínio ou armadilhas recorrentes). \
             NUNCA proponha erros pontuais, travas temporárias de ambiente/worktree, fatos óbvios ou qualquer fato que já esteja coberto pelas memórias existentes. \
-            NUNCA proponha update ou forget para memórias marcadas como (manual/pinned), e só proponha forget quando uma memória estiver claramente contradita pelo código atual.\n\
+            NUNCA proponha update ou forget para memórias marcadas como (manual/pinned), e só proponha forget quando uma memória estiver claramente contradita pelo código atual. \
+            Sobre planos ou artefatos, o fato só referencia o original (id plano-<card> ou id do artefato, com o título) e orienta a lê-lo com get_artifact(id=...); NUNCA copie o conteúdo (#plano-pronto, #lote, etapas, corpo do artefato).\n\
          2. \"skill\": null OU no máximo 1 objeto {{\"op\":\"create\"|\"update\", \"slug\":\"kebab-case\", \"title\":\"nome\", \"description\":\"descrição\", \"content\":\"conteúdo completo de SKILL.md com frontmatter YAML (name, description)\", \"rationale\":\"motivo\"}} APENAS quando houver sinal técnico claro (correção recorrente de procedimento, armadilha não óbvia que funcionou, ou skill local incorreta). Nunca crie skill para erros pontuais de ambiente.\n\
          3. Na dúvida ou se não houver aprendizado novo e relevante, retorne {{\"memories\":[],\"skill\":null}}.\n\n\
          Contexto: {context_meta}\n\n\
@@ -834,6 +836,11 @@ pub fn persist_review_output(
         if fact_text.is_empty() || fact_text.chars().count() < 12 {
             continue;
         }
+        if operation != SuggestionOperation::Forget
+            && copied_source_refusal(db, project_id, fact_text, source_card_id).is_some()
+        {
+            continue;
+        }
         if operation == SuggestionOperation::Add {
             if !is_relevant_memory_fact(fact_text) {
                 continue;
@@ -1054,6 +1061,18 @@ pub fn apply_learning_suggestion_on_db(
         ));
     }
 
+    if suggestion.kind == SuggestionKind::Memory
+        && matches!(suggestion.operation, SuggestionOperation::Add | SuggestionOperation::Update)
+    {
+        if let Some(refusal) = copied_source_refusal(
+            db,
+            suggestion.project_id,
+            &suggestion.content,
+            suggestion.source_card_id.as_deref(),
+        ) {
+            return Err(refusal);
+        }
+    }
     match suggestion.kind {
         SuggestionKind::Memory => match suggestion.operation {
             SuggestionOperation::Add | SuggestionOperation::Create => {

@@ -6,9 +6,11 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::db::{
-    ArtifactSummary, BacklogItem, Db, DbState, LearningSuggestion, MemoryOriginType,
-    NewProjectMemory, ProjectMemory, SkillScope, SuggestionStatus, TurnWorkStepsRecord,
+    artifact_id, ArtifactDetail, ArtifactDocument, ArtifactSummary, BacklogItem, Db, DbState,
+    LearningSuggestion, MemoryOriginType, NewProjectMemory, ProjectMemory, SkillScope,
+    SuggestionStatus, TurnWorkStepsRecord, KIND_PLAN,
 };
+use crate::plan_proposal::{contains_plan_lot, contains_plan_ready};
 use crate::events::VokiaEvent;
 use super::graph_compact::{compact_graph, matching_node_ids, GraphCompaction};
 use crate::orchestrator::memory_review::{
@@ -1299,6 +1301,71 @@ fn compact_node_fact(raw: &str) -> String {
     format!("{clipped}…")
 }
 
+const COPIED_EXCERPT_CHARS: usize = 80;
+const COPIED_EXCERPT_STEP: usize = 20;
+const PLAN_REFERENCE_TITLE_MAX_CHARS: usize = 120;
+const UNKNOWN_CARD_PLACEHOLDER: &str = "<card>";
+
+fn read_original_hint(artifact: &str) -> String {
+    format!("get_artifact(id=\"{artifact}\")")
+}
+
+// Plano e artefato têm fonte própria: a memória guarda só o ponteiro, senão a cópia envelhece e gasta contexto.
+pub(crate) fn copied_source_refusal(
+    db: &Db,
+    project_id: i64,
+    fact: &str,
+    card_id: Option<&str>,
+) -> Option<String> {
+    if contains_plan_ready(fact) || contains_plan_lot(fact) {
+        let plan = artifact_id(
+            card_id
+                .map(str::trim)
+                .filter(|id| !id.is_empty())
+                .unwrap_or(UNKNOWN_CARD_PLACEHOLDER),
+        );
+        return Some(format!(
+            "Memória rejeitada: o fato copia o conteúdo de um plano. Salve só a referência ({plan}, com o título) e uma frase curta orientando a ler o original com {}.",
+            read_original_hint(&plan)
+        ));
+    }
+    let document = copied_document(db, project_id, fact)?;
+    Some(format!(
+        "Memória rejeitada: o fato copia o conteúdo do artefato {} (\"{}\"). Salve só a referência (id e título) e uma frase curta orientando a ler o original com {}.",
+        document.id,
+        document.title,
+        read_original_hint(&document.id)
+    ))
+}
+
+fn normalized_for_copy(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
+// Janelas sobrepostas: qualquer trecho copiado com mais de COPIED_EXCERPT_CHARS + STEP chars contém uma delas inteira.
+fn copied_document(db: &Db, project_id: i64, fact: &str) -> Option<ArtifactDocument> {
+    let chars: Vec<char> = normalized_for_copy(fact).chars().collect();
+    if chars.len() < COPIED_EXCERPT_CHARS {
+        return None;
+    }
+    let excerpts: Vec<String> = (0..=chars.len() - COPIED_EXCERPT_CHARS)
+        .step_by(COPIED_EXCERPT_STEP)
+        .map(|start| chars[start..start + COPIED_EXCERPT_CHARS].iter().collect())
+        .collect();
+    db.list_artifact_summaries(project_id)
+        .ok()?
+        .into_iter()
+        .filter(|summary| summary.kind != KIND_PLAN)
+        .filter_map(|summary| match db.get_artifact(project_id, &summary.id).ok()? {
+            ArtifactDetail::Document(document) => Some(document),
+            ArtifactDetail::Plan(_) => None,
+        })
+        .find(|document| {
+            let body = normalized_for_copy(&document.body);
+            excerpts.iter().any(|excerpt| body.contains(excerpt.as_str()))
+        })
+}
+
 pub(crate) fn save_memory_graph_fact(
     db: &Db,
     args: MemoryGraphSaveArgs,
@@ -1307,6 +1374,9 @@ pub(crate) fn save_memory_graph_fact(
     let fact = compacted_fact.as_str();
     if fact.is_empty() {
         return Err("O fato da memória não pode ser vazio.".to_string());
+    }
+    if let Some(refusal) = copied_source_refusal(db, args.project_id, &args.fact, args.card_id.as_deref()) {
+        return Err(refusal);
     }
     if is_noise_memory_fact(fact) {
         return Err(
@@ -1371,6 +1441,15 @@ pub(crate) fn save_memory_graph_fact(
         }
     }
 
+    insert_memory_graph_fact(db, &args, fact, now_ms)
+}
+
+fn insert_memory_graph_fact(
+    db: &Db,
+    args: &MemoryGraphSaveArgs,
+    fact: &str,
+    now_ms: i64,
+) -> Result<ProjectMemory, String> {
     let id = format!("mem-{}", now_ms);
     let source = args
         .category
@@ -1500,13 +1579,9 @@ pub(crate) fn prepopulate_card_graph_from_plan(
             }
         }
     }
-    let summary_part = plan
-        .proposal
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .or_else(|| plan.plan.as_ref().map(|p| p.name.as_str()))
-        .unwrap_or(&card.title);
+    let plan_id = artifact_id(card_id);
+    let hint = read_original_hint(&plan_id);
+    let title: String = card.title.trim().chars().take(PLAN_REFERENCE_TITLE_MAX_CHARS).collect();
     let prio_tag = card
         .priority
         .as_deref()
@@ -1514,25 +1589,30 @@ pub(crate) fn prepopulate_card_graph_from_plan(
         .filter(|s| !s.is_empty())
         .map(|p| format!(" (prioridade: {p})"))
         .unwrap_or_default();
-    let fact = format!("Triagem {card_id}{prio_tag}: {summary_part}");
-    if fact.chars().count() >= 12 {
-        let keywords = extract_domain_keywords(&format!("{} {}", card.title, summary_part), 5);
-        let _ = save_memory_graph_fact(
-            db,
-            MemoryGraphSaveArgs {
-                project_id,
-                fact,
-                category: Some(if is_high_prio { "decisao" } else { "triagem" }.to_string()),
-                files,
-                card_id: Some(card_id.to_string()),
-                author: Some(plan.agent.clone().unwrap_or_else(|| agent.to_string())),
-                wing: Some("orquestracao".to_string()),
-                room: Some("triagem".to_string()),
-                supersede_id: None,
-                keywords,
-            },
-        );
+    let fact = format!("Triagem {card_id}{prio_tag}: plano de \"{title}\" em {plan_id}; leia o original com {hint}.");
+    // A referência é única por card: replanejar substitui a anterior, sem passar pela deduplicação por
+    // similaridade, que fundiria referências de cards com títulos curtos parecidos.
+    let previous = db
+        .list_project_memories(project_id)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|m| m.is_active() && m.fact.contains(&hint));
+    if previous.as_ref().is_some_and(|m| m.fact == fact) {
+        return;
     }
+    let args = MemoryGraphSaveArgs {
+        project_id,
+        fact: fact.clone(),
+        category: Some(if is_high_prio { "decisao" } else { "triagem" }.to_string()),
+        files,
+        card_id: Some(card_id.to_string()),
+        author: Some(plan.agent.clone().unwrap_or_else(|| agent.to_string())),
+        wing: Some("orquestracao".to_string()),
+        room: Some("triagem".to_string()),
+        supersede_id: previous.map(|m| m.id),
+        keywords: extract_domain_keywords(&title, 5),
+    };
+    let _ = insert_memory_graph_fact(db, &args, &fact, now_millis_i64());
 }
 
 const ESSENTIAL_PRIORITY: u8 = 0;

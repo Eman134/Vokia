@@ -36,7 +36,7 @@ pub(crate) use backlog::{parse_activity_timestamp_ms, plan_stage_number};
 pub use artifact_documents::{
     ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, ArtifactSummary, LinkedArtifact, NewArtifactDocument,
 };
-pub use artifact_kinds::{ArtifactKind, ARTIFACT_KINDS};
+pub use artifact_kinds::{ArtifactKind, ARTIFACT_KINDS, KIND_PLAN};
 pub use messages::{ClearConversationScope, HistoryPage, HistoryScope, StoredTaskResult, GENERAL_CHANNEL_ID};
 pub use orch_events::OrchEventRecord;
 pub use permission_rules::{root_command, PermissionRule};
