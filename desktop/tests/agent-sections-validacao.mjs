@@ -43,6 +43,7 @@ test('sanitizeSectionsState descarta seções inválidas e atribuições órfãs
     sections: [{ id: 'eng', name: 'Engenharia', collapsed: true }],
     assignments: { ember: 'eng' },
     uncategorizedCollapsed: true,
+    defaultSeeded: false,
   })
 })
 
@@ -56,6 +57,7 @@ test('readStoredSections e writeStoredSections persistem e recuperam com seguran
     sections: [{ id: 'ops', name: 'Operações', collapsed: false }],
     assignments: { ember: 'ops' },
     uncategorizedCollapsed: false,
+    defaultSeeded: false,
   }
   writeStoredSections(state, storage)
   assert.ok(map.has(AGENT_SECTIONS_STORAGE_KEY))
@@ -67,6 +69,7 @@ test('readStoredSections e writeStoredSections persistem e recuperam com seguran
     sections: [],
     assignments: {},
     uncategorizedCollapsed: false,
+    defaultSeeded: false,
   })
 })
 
