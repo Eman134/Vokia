@@ -5,6 +5,7 @@ import UiIcon from '../../ui/UiIcon.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useProjects } from '../projects/useProjects'
 import { useProviders } from '../providers/useProviders'
+import { computePalettePositionStyle } from './palettePosition'
 import { usePtyTerminals } from './usePtyTerminals'
 
 interface LaunchOption {
@@ -28,6 +29,16 @@ const query = ref('')
 const selectedIndex = ref(0)
 const inputRef = ref<HTMLInputElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
+const viewport = ref({
+  width: typeof window !== 'undefined' ? window.innerWidth : 1280,
+  height: typeof window !== 'undefined' ? window.innerHeight : 720,
+})
+
+const panelStyle = computed(() => computePalettePositionStyle(pty.paletteAnchor, viewport.value))
+
+function updateViewport(): void {
+  viewport.value = { width: window.innerWidth, height: window.innerHeight }
+}
 
 const allOptions = computed<LaunchOption[]>(() => {
   const list: LaunchOption[] = []
@@ -135,6 +146,7 @@ watch(
   () => pty.paletteOpen,
   (open) => {
     if (!open) return
+    updateViewport()
     query.value = ''
     selectedIndex.value = 0
     if (providersStore.providers.length === 0) {
@@ -150,8 +162,14 @@ watch(filteredOptions, (next) => {
   }
 })
 
-onMounted(() => document.addEventListener('pointerdown', onOutsidePointerDown))
-onUnmounted(() => document.removeEventListener('pointerdown', onOutsidePointerDown))
+onMounted(() => {
+  document.addEventListener('pointerdown', onOutsidePointerDown)
+  window.addEventListener('resize', updateViewport)
+})
+onUnmounted(() => {
+  document.removeEventListener('pointerdown', onOutsidePointerDown)
+  window.removeEventListener('resize', updateViewport)
+})
 </script>
 
 <template>
@@ -160,11 +178,11 @@ onUnmounted(() => document.removeEventListener('pointerdown', onOutsidePointerDo
     ref="panelRef"
     role="dialog"
     :aria-label="t('terminal.palette.aria')"
-    class="fixed bottom-20 z-60 flex w-84 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-bar"
-    style="left: calc(var(--rail-w, 88px) + 12px)"
+    class="fixed z-60 flex w-max min-w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-bar"
+    :style="panelStyle"
     data-testid="terminal-model-palette"
   >
-    <div class="flex items-center gap-2 border-b border-line px-3 py-2.5 text-muted">
+    <div class="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2.5 text-muted">
       <UiIcon :path="SEARCH_ICON" :size="14" class="flex-none" />
       <input
         ref="inputRef"
@@ -177,7 +195,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', onOutsidePointerDo
       />
     </div>
 
-    <div class="flex max-h-64 flex-col gap-0.5 overflow-y-auto p-1.5">
+    <div class="flex min-h-0 max-h-64 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5">
       <p v-if="filteredOptions.length === 0" class="px-2 py-4 text-center text-small text-muted">
         {{ t('terminal.palette.empty') }}
       </p>
@@ -191,22 +209,22 @@ onUnmounted(() => document.removeEventListener('pointerdown', onOutsidePointerDo
           type="button"
           :disabled="pty.spawning"
           :class="[
-            'flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-label transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+            'flex w-full cursor-pointer flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 rounded-sm px-2 py-1.5 text-left text-label transition-colors disabled:cursor-not-allowed disabled:opacity-50',
             INK_FOCUS_CLASSES,
             flatIndex === selectedIndex ? 'bg-surface-2 text-ink' : 'text-ink hover:bg-surface-2',
           ]"
           @mouseenter="selectedIndex = flatIndex"
           @click="launch(option)"
         >
-          <span class="truncate font-medium">{{ option.label }}</span>
-          <span class="max-w-40 shrink-0 truncate font-mono text-tiny text-faint">
+          <span class="min-w-0 max-w-full font-medium break-words">{{ option.label }}</span>
+          <span class="min-w-0 max-w-full truncate font-mono text-tiny text-faint">
             {{ option.commandPreview }}
           </span>
         </button>
       </template>
     </div>
 
-    <div class="flex items-center justify-between gap-2 border-t border-line bg-surface-2 px-3 py-1.5 font-mono text-tiny text-faint">
+    <div class="flex shrink-0 items-center justify-between gap-2 border-t border-line bg-surface-2 px-3 py-1.5 font-mono text-tiny text-faint">
       <span class="truncate" :title="currentCwd">{{ shortCwd }}</span>
       <span class="shrink-0">{{ t('terminal.palette.footerHint') }}</span>
     </div>

@@ -415,7 +415,7 @@ function downloadExportJson(): void {
       <p class="text-caption text-muted">
         {{ t('agents.subpanel.chatColorHint') }}
       </p>
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <button
           type="button"
           class="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-left text-caption"

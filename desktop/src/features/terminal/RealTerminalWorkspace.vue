@@ -45,21 +45,21 @@ const gridClasses = computed(() => {
   const n = pty.attachedSessions.length
   if (pty.layoutMode === 'columns') {
     if (n <= 1) return 'grid-cols-1 grid-rows-1'
-    if (n === 2) return 'grid-cols-2 grid-rows-1'
-    if (n === 3) return 'grid-cols-3 grid-rows-1'
-    return 'grid-cols-4 grid-rows-1'
+    if (n === 2) return 'grid-cols-1 grid-rows-2 sm:grid-cols-2 sm:grid-rows-1'
+    if (n === 3) return 'grid-cols-1 grid-rows-3 sm:grid-cols-3 sm:grid-rows-1'
+    return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 lg:grid-rows-1'
   }
   if (n <= 1) return 'grid-cols-1 grid-rows-1'
-  if (n === 2) return 'grid-cols-2 grid-rows-1'
-  if (n === 3 || n === 4) return 'grid-cols-2 grid-rows-2'
-  return 'grid-cols-3 grid-rows-2'
+  if (n === 2) return 'grid-cols-1 grid-rows-2 sm:grid-cols-2 sm:grid-rows-1'
+  if (n === 3 || n === 4) return 'grid-cols-1 sm:grid-cols-2 sm:grid-rows-2'
+  return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 lg:grid-rows-2'
 })
 
 function paneSpanClass(sessionId: string): string | undefined {
   if (pty.zoomedId !== null) return undefined
   const index = pty.attachedSessions.findIndex((session) => session.id === sessionId)
   if (pty.layoutMode === 'auto' && pty.attachedSessions.length === 3 && index === 2) {
-    return 'col-span-2'
+    return 'sm:col-span-2'
   }
   return undefined
 }
@@ -87,8 +87,8 @@ function paneSpanClass(sessionId: string): string | undefined {
       @pointerdown.prevent="onResizePointerDown"
       @keydown="onResizeKeydown"
     />
-    <header class="flex h-10 shrink-0 select-none items-center justify-between gap-3 border-b border-line bg-paper px-3.5">
-      <div class="flex items-center gap-2.5">
+    <header class="flex min-h-10 shrink-0 select-none flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line bg-paper px-3.5 py-1.5">
+      <div class="flex min-w-0 flex-wrap items-center gap-2.5">
         <span class="text-label font-semibold text-ink">{{ t('terminal.workspace.title') }}</span>
         <span class="font-mono text-tiny text-faint">
           {{ t('terminal.workspace.activeCount', { count: pty.activeCount }) }}
@@ -97,14 +97,14 @@ function paneSpanClass(sessionId: string): string | undefined {
           type="button"
           data-terminal-launcher
           :class="`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm border border-ink bg-ink px-2.5 text-small font-medium text-bg transition-opacity hover:opacity-90 ${INK_FOCUS_CLASSES}`"
-          @click="pty.openPalette()"
+          @click="pty.openPalette($event.currentTarget as HTMLElement)"
         >
           <UiIcon :path="PLUS_ICON" :size="13" />
           <span>{{ t('terminal.workspace.newTerminal') }}</span>
         </button>
       </div>
 
-      <div class="flex items-center gap-1">
+      <div class="flex flex-wrap items-center gap-1">
         <button
           type="button"
           :class="[

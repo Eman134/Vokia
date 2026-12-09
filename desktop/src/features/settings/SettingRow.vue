@@ -432,9 +432,9 @@ const panelBodyId = useId()
 const CONTROL_CLASSES = 'flex max-w-full flex-none flex-wrap items-center justify-end gap-2'
 const INPUT_CLASSES =
   'h-9 w-18 rounded-md border border-line bg-surface px-2.5 text-control text-ink disabled:opacity-40'
-const CLI_ROW_CLASSES = 'grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3.5 border-t border-line py-3'
+const CLI_ROW_CLASSES = 'grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3.5 border-t border-line py-3 sm:grid-cols-[40px_minmax(0,1fr)_auto]'
 const CLI_CODE_CLASSES = 'grid size-10 place-items-center rounded-md bg-surface-2 font-mono text-label font-medium'
-const MOMENTS_CLASSES = 'grid grid-cols-3 gap-2 border-t border-line py-3'
+const MOMENTS_CLASSES = 'grid grid-cols-1 gap-2 border-t border-line py-3 sm:grid-cols-3'
 const MOMENT_CLASSES = 'flex items-center gap-2.5 rounded-md border px-3 py-2.5'
 const MOMENT_ON_CLASSES = HAND_SELECTED_CLASSES
 const MOMENT_OFF_CLASSES = 'border-line bg-surface'
@@ -465,7 +465,7 @@ function toOptions(labels: readonly string[]) {
         <span class="text-control font-semibold">{{ item.name }}</span>
         <span class="text-caption text-muted">{{ item.version }}</span>
       </span>
-      <span class="flex items-center gap-1.5 text-caption text-ink">
+      <span class="flex flex-wrap items-center gap-1.5 text-caption text-ink">
         <span class="size-1.75 rounded-full bg-ok" aria-hidden="true" />
         {{ item.status }}
         <span class="text-muted">{{ item.detail }}</span>

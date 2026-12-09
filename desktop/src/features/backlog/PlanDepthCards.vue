@@ -49,7 +49,7 @@ function move(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div ref="list" role="radiogroup" :aria-label="$t('backlog.plan.depth.label')" class="grid grid-cols-2 gap-2" @keydown="move">
+  <div ref="list" role="radiogroup" :aria-label="$t('backlog.plan.depth.label')" class="grid grid-cols-1 gap-2 sm:grid-cols-2" @keydown="move">
     <button
       v-for="option in DEPTH_OPTIONS"
       :key="option.id"

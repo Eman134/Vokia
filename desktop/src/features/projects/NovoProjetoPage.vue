@@ -18,8 +18,8 @@ import { useNovoProjeto, type WizardStep } from './useNovoProjeto'
 const PREVIEW_PORTRAIT_SIZE = 28
 const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto ${PAGE_INSET_CLASSES}`
 const COLUMNS_CLASSES = 'flex flex-wrap items-start gap-5.5'
-const FORM_CLASSES = 'flex min-w-0 basis-[560px] flex-1 flex-col gap-5.5 rounded-md bg-surface p-7'
-const PREVIEW_CLASSES = 'flex min-w-0 basis-[360px] flex-col gap-4 rounded-md border border-line p-6'
+const FORM_CLASSES = 'flex min-w-0 basis-[560px] flex-1 flex-col gap-5.5 rounded-md bg-surface p-5 sm:p-7'
+const PREVIEW_CLASSES = 'flex w-full min-w-0 flex-col gap-4 rounded-md border border-line p-5 sm:p-6 lg:w-[360px] lg:flex-none'
 const HEADING_CLASSES = 'text-label font-medium text-muted'
 
 const { t } = useI18n()

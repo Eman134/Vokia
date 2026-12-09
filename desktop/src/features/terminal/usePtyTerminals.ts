@@ -21,6 +21,7 @@ import {
   type SavedPtySession,
 } from './ptyApi'
 import { openTerminalWindow } from './terminalWindow'
+import type { PaletteAnchorRect } from './palettePosition'
 
 export type TerminalSplitMode = 'auto' | 'columns'
 
@@ -43,6 +44,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   const liveTitles = ref<Record<string, string>>({})
   const focusedId = ref<string | null>(null)
   const paletteOpen = ref(false)
+  const paletteAnchor = ref<PaletteAnchorRect | null>(null)
   const spawning = ref(false)
   const restoring = ref(false)
   const error = ref<string | null>(null)
@@ -357,6 +359,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
 
   function toggleWorkspace(): void {
     if (totalCount.value === 0) {
+      paletteAnchor.value = null
       paletteOpen.value = !paletteOpen.value
       return
     }
@@ -367,12 +370,23 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     }
   }
 
-  function openPalette(): void {
+  function toAnchorRect(anchor?: HTMLElement | PaletteAnchorRect | null): PaletteAnchorRect | null {
+    if (!anchor) return null
+    if (typeof (anchor as HTMLElement).getBoundingClientRect === 'function') {
+      const rect = (anchor as HTMLElement).getBoundingClientRect()
+      return { top: rect.top, left: rect.left, bottom: rect.bottom, right: rect.right }
+    }
+    return anchor as PaletteAnchorRect
+  }
+
+  function openPalette(anchor?: HTMLElement | PaletteAnchorRect | null): void {
+    paletteAnchor.value = toAnchorRect(anchor)
     paletteOpen.value = true
   }
 
   function closePalette(): void {
     paletteOpen.value = false
+    paletteAnchor.value = null
   }
 
   function displayTitle(session: PtySessionInfo): string {
@@ -466,6 +480,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     displayTitle,
     setLiveTitle,
     paletteOpen,
+    paletteAnchor,
     spawning,
     restoring,
     error,

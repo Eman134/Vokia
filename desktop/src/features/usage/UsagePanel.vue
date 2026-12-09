@@ -88,9 +88,9 @@ function isAbovePace(window: ProviderUsageWindow): boolean {
     :id="panelId"
     role="dialog"
     :aria-label="PANEL_TITLE"
-    class="absolute bottom-0 z-40 flex max-h-[75vh] w-84 flex-col gap-3 overflow-y-auto rounded-md border border-line bg-surface p-3.5 text-left text-ink shadow-paper"
+    class="absolute bottom-0 z-40 flex max-h-[75vh] w-84 max-w-[calc(100vw-var(--rail-w,88px)-1.5rem)] flex-col gap-3 overflow-y-auto rounded-md border border-line bg-surface p-3.5 text-left text-ink shadow-paper"
   >
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <b class="text-control">{{ PANEL_TITLE }}</b>
       <span
         v-if="economy.economic"
