@@ -126,10 +126,14 @@ function navigateTo(page: AppPage): void {
 function toggleFilesPanel(): void {
   if (!shellLayout.showFilesEdgeTab) {
     shellLayout.set('showFilesEdgeTab', true)
-    if (!workspaceTree.visible) workspaceTree.toggleOpen()
+    workspaceTree.setPinned(true)
     return
   }
-  workspaceTree.toggleOpen()
+  if (workspaceTree.visible) {
+    workspaceTree.toggleOpen()
+    return
+  }
+  workspaceTree.setPinned(true)
 }
 
 function onDocumentPointerDown(event: PointerEvent): void {
