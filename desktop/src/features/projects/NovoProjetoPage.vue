@@ -12,6 +12,7 @@ import PrimeiroPedidoStep from './PrimeiroPedidoStep.vue'
 import ProjetoOrigemStep from './ProjetoOrigemStep.vue'
 import TimeStep from './TimeStep.vue'
 import ProjectIcon from './ProjectIcon.vue'
+import { resolveProjectColor } from './projectColors'
 import { getCreatesItems, getStepTitles } from './projetosCopy'
 import { useNovoProjeto, type WizardStep } from './useNovoProjeto'
 
@@ -43,6 +44,10 @@ const stepTitles = computed(() => getStepTitles())
 const createsItems = computed(() => getCreatesItems())
 const index = computed(() => wizard.step - 1)
 const previewName = computed(() => wizard.name || t('projects.steps.newProject'))
+const previewColor = computed(() => resolveProjectColor(wizard.color))
+const previewIconStyle = computed(() => ({
+  backgroundColor: `color-mix(in srgb, var(--color-project-${previewColor.value}) 16%, transparent)`,
+}))
 const previewPath = computed(() =>
   wizard.originKind === 'folder'
     ? wizard.path || t('projects.wizard.folderNotChosen')
@@ -82,8 +87,8 @@ const permissionLabel = computed(() => {
         <template v-if="wizard.step === 1">
           <h2 :class="HEADING_CLASSES">{{ t('projects.wizard.previewHeading') }}</h2>
           <div class="flex items-center gap-3">
-            <span class="grid size-10 place-items-center rounded-md bg-accent-soft text-accent">
-              <ProjectIcon :icon="wizard.symbol" class="size-5" data-testid="preview-icon" />
+            <span class="grid size-10 place-items-center rounded-md" :style="previewIconStyle" data-testid="preview-icon-badge">
+              <ProjectIcon :icon="wizard.symbol" :color="previewColor" class="size-5" data-testid="preview-icon" />
             </span>
             <div class="min-w-0">
               <b class="block truncate text-ink">{{ previewName }}</b>
