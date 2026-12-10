@@ -51,6 +51,31 @@
     "collapseEditor": "Recolher para lista de arquivos",
     "restoreEditor": "Reabrir editor",
     "closeTab": "Fechar aba",
+    "tabMenu": {
+      "close": "Fechar",
+      "closeOthers": "Fechar outros",
+      "closeRight": "Fechar à direita",
+      "closeLeft": "Fechar à esquerda",
+      "closeSaved": "Fechar salvos",
+      "closeAll": "Fechar tudo",
+      "pin": "Fixar aba",
+      "unpin": "Desafixar aba",
+      "copyPath": "Copiar caminho",
+      "copyRelativePath": "Copiar caminho relativo",
+      "reveal": "Revelar na pasta"
+    },
+    "treeMenu": {
+      "open": "Abrir",
+      "openFull": "Abrir em tela cheia",
+      "openExternal": "Abrir no sistema",
+      "expand": "Expandir pasta",
+      "collapse": "Recolher pasta",
+      "refreshDir": "Atualizar pasta"
+    },
+    "selection": {
+      "sendToWork": "Enviar trecho para o Work",
+      "createCard": "Criar card deste trecho"
+    },
     "fileModal": {
       "previewTab": "Prévia",
       "viewTab": "Arquivo",
@@ -529,6 +554,10 @@
       "fieldLabel": "Mensagem rápida",
       "sendLabel": "Enviar",
       "attachLabel": "Anexar arquivo",
+      "dropToAttach": "Solte aqui para anexar",
+      "dropHint": "Arraste até aqui para anexar",
+      "fileMentionEmpty": "Nenhum arquivo encontrado na árvore.",
+      "fileMentionTitle": "Arquivos do projeto",
       "commandsLabel": "Comandos",
       "recipientChange": "Destinatário: {name} (trocar agente)",
       "recipientChoose": "Escolher agente destinatário",
@@ -1034,6 +1063,8 @@
     "sprintNone": "Sem sprint",
     "newRequest": "Novo pedido",
     "newRequestDialogTitle": "Novo pedido",
+    "dropFileToCreate": "Solte um arquivo para criar card",
+    "dragCardToAgentHint": "Solte em um agente para iniciar:",
     "newRequestFlowHint": "Card = tarefa no Kanban · Thread = conversa onde os agentes executam esse card.",
     "openThreadAfterCreate": "Abrir thread deste card após criar",
     "newRequestTitleLabel": "Título",

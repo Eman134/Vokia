@@ -51,6 +51,31 @@
     "collapseEditor": "Collapse to files panel",
     "restoreEditor": "Reopen editor",
     "closeTab": "Close tab",
+    "tabMenu": {
+      "close": "Close",
+      "closeOthers": "Close others",
+      "closeRight": "Close to the right",
+      "closeLeft": "Close to the left",
+      "closeSaved": "Close saved",
+      "closeAll": "Close all",
+      "pin": "Pin tab",
+      "unpin": "Unpin tab",
+      "copyPath": "Copy path",
+      "copyRelativePath": "Copy relative path",
+      "reveal": "Reveal in folder"
+    },
+    "treeMenu": {
+      "open": "Open",
+      "openFull": "Open in full editor",
+      "openExternal": "Open in system app",
+      "expand": "Expand folder",
+      "collapse": "Collapse folder",
+      "refreshDir": "Refresh folder"
+    },
+    "selection": {
+      "sendToWork": "Send snippet to Work",
+      "createCard": "Create card from snippet"
+    },
     "fileModal": {
       "previewTab": "Preview",
       "viewTab": "File",
@@ -529,6 +554,10 @@
       "fieldLabel": "Quick message",
       "sendLabel": "Send",
       "attachLabel": "Attach file",
+      "dropToAttach": "Drop here to attach",
+      "dropHint": "Drag here to attach",
+      "fileMentionEmpty": "No files found in workspace tree.",
+      "fileMentionTitle": "Project files",
       "commandsLabel": "Commands",
       "recipientChange": "Recipient: {name} (switch agent)",
       "recipientChoose": "Choose recipient agent",
@@ -1034,6 +1063,8 @@
     "sprintNone": "No sprint",
     "newRequest": "New request",
     "newRequestDialogTitle": "New request",
+    "dropFileToCreate": "Drop a file to create card",
+    "dragCardToAgentHint": "Drop on an agent to run:",
     "newRequestFlowHint": "Card = task on Kanban · Thread = chat where agents execute that card.",
     "openThreadAfterCreate": "Open this card's thread after creating",
     "newRequestTitleLabel": "Title",
