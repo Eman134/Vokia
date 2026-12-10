@@ -5,12 +5,16 @@ const model = defineModel<string>({ required: true })
 defineProps<{
   label: string
   hint?: string
+  description?: string
   placeholder?: string
   error?: string
+  mono?: boolean
 }>()
 
 const INPUT_CLASSES =
-  `h-9 w-full min-w-0 rounded-md border bg-surface px-3 text-control text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
+  `h-9 w-full min-w-0 rounded-md border bg-surface px-3 text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
+const INPUT_TEXT_CLASSES = 'text-control'
+const INPUT_MONO_CLASSES = 'font-mono text-meta'
 const INPUT_BORDER_CLASSES = 'border-line'
 const INPUT_ERROR_BORDER_CLASSES = 'border-danger'
 </script>
@@ -24,9 +28,15 @@ const INPUT_ERROR_BORDER_CLASSES = 'border-danger'
     <input
       v-model="model"
       :placeholder="placeholder"
-      :class="[INPUT_CLASSES, error ? INPUT_ERROR_BORDER_CLASSES : INPUT_BORDER_CLASSES]"
+      :spellcheck="mono ? false : undefined"
+      :class="[
+        INPUT_CLASSES,
+        mono ? INPUT_MONO_CLASSES : INPUT_TEXT_CLASSES,
+        error ? INPUT_ERROR_BORDER_CLASSES : INPUT_BORDER_CLASSES,
+      ]"
       :aria-invalid="Boolean(error)"
     />
     <span v-if="error" role="alert" class="text-small text-danger">{{ error }}</span>
+    <span v-else-if="description" class="text-pretty text-meta text-muted">{{ description }}</span>
   </label>
 </template>

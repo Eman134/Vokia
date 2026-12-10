@@ -310,6 +310,12 @@ const RUN = {
       await evaluate(`${STORE('navigation')}.goTo('projetos')`)
       await openEditForm('Projeto 53')
       check('UI: o seletor abre no nível salvo (leitura)', await segmentPressed('Leitura'), await segmentStates())
+      for (const [tab, marker] of EDIT_TAB_MARKERS) {
+        await clickElement(`document.querySelector('[data-testid="edit-tab-${tab}"]')`)
+        await sleep(SETTLE_MS)
+        check(`UI: a aba ${tab} mostra só o próprio conteúdo`, await evaluate(`Boolean(document.querySelector('[data-testid="${marker}"]')) && document.querySelectorAll('[role="tabpanel"]').length === 1`))
+        await captureEditForm(`edicao-projeto-${tab}`)
+      }
       await clickSegment('Edição')
       await clickElement(`document.querySelector('[data-testid="edit-save"]')`)
       await sleep(SETTLE_MS * 3)
@@ -517,10 +523,25 @@ async function waitForAppMountSafe() {
 }
 
 // ---------- apoio de UI e de permissão ----------
-const segmentButton = (label) => `[...document.querySelectorAll('[data-testid="edit-permission"] button')].find((button) => button.textContent.trim() === ${JSON.stringify(label)})`
-const segmentStates = () => evaluate(`[...document.querySelectorAll('[data-testid="edit-permission"] button')].map((button) => [button.textContent.trim(), button.getAttribute('aria-pressed')])`)
-const segmentPressed = async (label) => (await evaluate(`${segmentButton(label)}?.getAttribute('aria-pressed')`)) === 'true'
+const LEVEL_OPTIONS = `[...document.querySelectorAll('[data-testid="edit-permission"] [role="radio"]')]`
+const levelLabelOf = (option) => `${option}.querySelector('[data-level-label]')?.textContent.trim()`
+const segmentButton = (label) => `${LEVEL_OPTIONS}.find((option) => ${levelLabelOf('option')} === ${JSON.stringify(label)})`
+const segmentStates = () => evaluate(`${LEVEL_OPTIONS}.map((option) => [${levelLabelOf('option')}, option.getAttribute('aria-checked')])`)
+const segmentPressed = async (label) => (await evaluate(`${segmentButton(label)}?.getAttribute('aria-checked')`)) === 'true'
 const clickSegment = (label) => clickElement(segmentButton(label))
+const EDIT_TAB_MARKERS = [
+  ['general', 'edit-name'],
+  ['appearance', 'field-symbol'],
+  ['automation', 'edit-setup-command'],
+  ['permissions', 'edit-permission'],
+]
+
+async function captureEditForm(name) {
+  const bounds = await evaluate(`(() => { const r = document.querySelector('[data-testid="project-edit-form"]').getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height } })()`)
+  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { ...bounds, scale: 1 } })
+  mkdirSync(OUT_DIR, { recursive: true })
+  writeFileSync(join(OUT_DIR, `${name}.png`), Buffer.from(data, 'base64'))
+}
 
 async function openEditForm(projectName) {
   const deadline = Date.now() + REQUEST_TIMEOUT_MS
@@ -530,6 +551,12 @@ async function openEditForm(projectName) {
     await sleep(POLL_MS)
   }
   await clickElement(edit)
+  const permissionsTab = `document.querySelector('[data-testid="edit-tab-permissions"]')`
+  while (!(await evaluate(`Boolean(${permissionsTab})`))) {
+    if (Date.now() > deadline) throw new Error('formulário de edição não abriu')
+    await sleep(POLL_MS)
+  }
+  await clickElement(permissionsTab)
   while (!(await evaluate(`Boolean(document.querySelector('[data-testid="edit-permission"]'))`))) {
     if (Date.now() > deadline) throw new Error('formulário de edição não abriu')
     await sleep(POLL_MS)
