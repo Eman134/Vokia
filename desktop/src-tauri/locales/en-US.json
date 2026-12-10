@@ -262,8 +262,8 @@
         "whenToUse": "To save an existing full card; prefer create_backlog_item to create one."
       },
       "create_backlog_item": {
-        "description": "Creates a backlog card.",
-        "whenToUse": "To create a card in a project's backlog with title and description."
+        "description": "Creates a backlog card. Parameters: projectId, request {title, description?, origin: usuario|conversa, links?: [{id, label, kind?, url?}]}, optional workspace {mode: auto|worktree|local, baseRef?, branch?, useExistingBranch?, pullRequest?, copyFrom?: {itemId?, includeChanges?}}. With mode=worktree the worktree and branch are created right away (baseRef: branch, remote branch, tag or commit; pullRequest: GitHub PR number; copyFrom without itemId copies from the main checkout, with itemId from that card's worktree; includeChanges carries uncommitted changes). Files listed in .worktreeinclude are copied. Returns the created card; if the workspace fails, no card is created.",
+        "whenToUse": "To create a backlog card, optionally with its own worktree and branch, from a branch, a PR or another worktree."
       },
       "create_request_from_proposal": {
         "description": "Creates an agent-origin card from a proposal.",
@@ -338,8 +338,8 @@
         "whenToUse": "To remove a label from a card."
       },
       "link_git_ref": {
-        "description": "Links a commit, branch, or PR to a backlog card. Parameters: projectId, itemId, kind (commit|branch|pr), refId, label (optional), url (optional). Returns the created Link.",
-        "whenToUse": "To associate a commit, branch, or PR with a card without creating duplicates."
+        "description": "Links a commit, branch, PR or issue to a backlog card. Parameters: projectId, itemId, kind (commit|branch|pr|issue), refId, label (optional), url (optional). Returns the created Link.",
+        "whenToUse": "To associate a commit, branch, PR or issue with a card without duplicate links."
       },
       "unlink_git_ref": {
         "description": "Removes a Git link from a backlog card. Parameters: projectId, itemId, linkId.",
@@ -852,6 +852,22 @@
       "pty_kill": {
         "description": "Closes a real terminal (PTY), terminates its child process, and removes the saved pane. Parameter: id.",
         "whenToUse": "To close and terminate an open PTY terminal."
+      },
+      "card_workspace_options": {
+        "description": "Workspace options for creating a card in the project. Parameters: projectId. Returns isGitRepo, canBranch, currentBranch, githubRepo, ghInstalled, branches [{name, remote, current}], worktrees [{path, branch, head, isMain, dirty, itemId}] and worktreeInclude (paths copied from .worktreeinclude).",
+        "whenToUse": "Before creating a card with a worktree, to pick the base branch or the worktree to copy from."
+      },
+      "list_github_items": {
+        "description": "Lists open issues or PRs of the project's GitHub repository via gh. Parameters: projectId, kind (issue|pr), search (optional, GitHub search syntax), limit (optional, default 30, max 100). Returns [{kind, number, title, url, state, labels, author, headBranch, isDraft, suggestedBranch}].",
+        "whenToUse": "To find the issue or PR that will become a card."
+      },
+      "fetch_github_item": {
+        "description": "Reads a GitHub issue or PR via gh. Parameters: projectId, reference (number, #number or issue/PR link). Returns {kind, number, title, body, url, state, labels, author, headBranch, isDraft, suggestedBranch}.",
+        "whenToUse": "To bring an issue's or PR's title, description and suggested branch into a new card."
+      },
+      "set_item_workspace_mode": {
+        "description": "Sets where the card runs. Parameters: projectId, itemId, mode (auto follows the map's worktree policy; worktree always uses a worktree; local always uses the project folder).",
+        "whenToUse": "To pin whether a card runs in its own worktree or in the project folder."
       }
     },
     "schemas": {
@@ -1168,5 +1184,27 @@
     "problemEmpty": "Describe the problem in problem.",
     "problemNotice": "{agent} reported a problem: {problem}",
     "problemActivity": "Problem reported by {agent}: {problem}"
+  },
+  "cardWorkspace": {
+    "errors": {
+      "invalidBranch": "\"{branch}\" is not a valid git branch name.",
+      "branchExists": "Branch {branch} already exists; pick another name or use the existing branch.",
+      "branchNotFound": "Branch {branch} does not exist in the project or on the remote.",
+      "refNotFound": "Reference {ref} does not exist in the repository.",
+      "copyFailed": "Could not copy into the worktree: {detail}",
+      "ghNotInstalled": "GitHub CLI (gh) is not installed or not in PATH.",
+      "ghNotAuthenticated": "GitHub CLI is not authenticated. Run gh auth login.",
+      "invalidReference": "\"{reference}\" is not a GitHub issue or PR: use the number or the link.",
+      "itemNotFound": "Issue or PR {reference} not found in the repository.",
+      "ghFailed": "gh failed: {detail}",
+      "notGitRepo": "The project is not a git repository with commits; a worktree cannot be created.",
+      "optionsNeedWorktreeMode": "Base, branch, PR and copy only apply with mode=worktree.",
+      "existingBranchNeedsName": "Set branch to the name of the existing branch.",
+      "existingBranchExclusive": "Using an existing branch cannot be combined with a PR or a worktree copy.",
+      "sourceWithoutWorktree": "Card {item} has no worktree to copy from."
+    },
+    "activity": {
+      "worktreeCreated": "Worktree created on branch {branch} at {path}."
+    }
   }
 }

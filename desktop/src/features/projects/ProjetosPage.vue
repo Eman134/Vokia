@@ -25,8 +25,8 @@ import {
 } from './projectsApi'
 import { useProjects } from './useProjects'
 
-const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto ${PAGE_INSET_CLASSES}`
-const GRID_CLASSES = 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'
+const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col gap-3.5 overflow-y-auto ${PAGE_INSET_CLASSES}`
+const GRID_CLASSES = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3.5'
 const EMPTY_PROJECT_ARROW = sketchCurvedArrow(
   { x: 10, y: 80 },
   { x: 96, y: 74 },
@@ -144,17 +144,17 @@ onMounted(async () => {
 <template>
   <section :class="PAGE_CLASSES">
     <div class="flex flex-wrap items-center justify-between gap-2.5">
-      <div v-if="projectsStore.projects.length > 0" class="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-        <div class="relative min-w-48 flex-1 max-w-md">
+      <div v-if="projectsStore.projects.length > 0" class="flex min-w-[11rem] flex-1 flex-wrap items-center gap-2">
+        <div class="relative min-w-0 flex-1 max-w-md">
           <input
             v-model="query"
             type="search"
             :placeholder="t('projects.searchPlaceholder')"
             :aria-label="t('projects.searchAria')"
-            class="h-8 w-full rounded-md border border-line bg-surface px-3 text-caption text-ink placeholder:text-faint focus:border-ink/40 focus:outline-none"
+            class="h-8 w-full min-w-0 rounded-md border border-line bg-surface px-3 text-caption text-ink placeholder:text-faint focus:border-ink/40 focus:outline-none"
           />
         </div>
-        <span class="text-caption text-muted">
+        <span class="shrink-0 text-caption text-muted">
           {{ t('projects.projectCount', { count: filteredProjects.length }, filteredProjects.length) }}
         </span>
       </div>

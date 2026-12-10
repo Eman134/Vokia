@@ -146,7 +146,7 @@ pub(super) fn schema_link_git_ref(_locale: Locale) -> Value {
         json!({
             "projectId": { "type": "integer" },
             "itemId": { "type": "string" },
-            "kind": { "type": "string", "enum": ["commit", "branch", "pr"] },
+            "kind": { "type": "string", "enum": ["commit", "branch", "pr", "issue"] },
             "refId": { "type": "string" },
             "label": { "type": "string" },
             "url": { "type": "string" },
@@ -163,6 +163,75 @@ pub(super) fn schema_unlink_git_ref(_locale: Locale) -> Value {
             "linkId": { "type": "string" },
         }),
         &["projectId", "itemId", "linkId"],
+    )
+}
+
+pub(super) fn schema_create_backlog_item(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "request": {
+                "type": "object",
+                "properties": {
+                    "title": { "type": "string" },
+                    "description": { "type": "string" },
+                    "origin": { "type": "string", "enum": ["usuario", "conversa"] },
+                    "links": { "type": "array", "items": { "type": "object" } },
+                },
+                "required": ["title", "origin"],
+            },
+            "workspace": {
+                "type": "object",
+                "properties": {
+                    "mode": { "type": "string", "enum": ["auto", "worktree", "local"] },
+                    "baseRef": { "type": "string" },
+                    "branch": { "type": "string" },
+                    "useExistingBranch": { "type": "boolean" },
+                    "pullRequest": { "type": "integer" },
+                    "copyFrom": {
+                        "type": "object",
+                        "properties": {
+                            "itemId": { "type": "string" },
+                            "includeChanges": { "type": "boolean" },
+                        },
+                    },
+                },
+            },
+        }),
+        &["projectId", "request"],
+    )
+}
+
+pub(super) fn schema_list_github_items(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "kind": { "type": "string", "enum": ["issue", "pr"] },
+            "search": { "type": "string" },
+            "limit": { "type": "integer" },
+        }),
+        &["projectId", "kind"],
+    )
+}
+
+pub(super) fn schema_fetch_github_item(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "reference": { "type": "string" },
+        }),
+        &["projectId", "reference"],
+    )
+}
+
+pub(super) fn schema_set_item_workspace_mode(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "mode": { "type": "string", "enum": ["auto", "worktree", "local"] },
+        }),
+        &["projectId", "itemId", "mode"],
     )
 }
 

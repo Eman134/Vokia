@@ -2197,6 +2197,7 @@ mod tests {
             estimate: None,
             effort: None,
             execution_style: None,
+            workspace_mode: None,
             questions: Vec::new(),
             micro: if files.is_empty() {
                 Vec::new()

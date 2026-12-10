@@ -46,6 +46,12 @@ pub struct GitRefs {
     pub commits: Vec<GitCommitRef>,
 }
 
+impl FolderInfo {
+    pub fn github_repo(&self) -> Option<&str> {
+        self.github_repo.as_deref()
+    }
+}
+
 pub fn pick_folder(app: &AppHandle) -> Option<String> {
     app.dialog()
         .file()

@@ -86,25 +86,108 @@ const showEditorPane = computed(
 )
 const isEditorFull = computed(() => showEditorPane.value && workspaceTree.editorLayout === 'full')
 
+const AUTO_FULL_LEFT_MIN_PX = 240
+const AUTO_FULL_EDITOR_PCT = 78
+const UNEXPAND_DRAG_MIN_PX = 80
+
+const isResizingEditor = ref(false)
+const editorResizePreview = ref<{ mode: 'expand' } | { mode: 'collapse'; rightPx: number } | null>(null)
+
 function startEditorSplitResize(event: PointerEvent): void {
+  if (event.button !== 0) return
   const container = editorAreaRef.value
-  if (!container || workspaceTree.editorLayout !== 'split') return
+  const handle = event.currentTarget as HTMLElement | null
+  const layout = workspaceTree.editorLayout
+  if (!container || !handle || (layout !== 'split' && layout !== 'full')) return
   event.preventDefault()
+
   const rect = container.getBoundingClientRect()
   if (rect.width <= 0) return
 
+  handle.setPointerCapture(event.pointerId)
+  isResizingEditor.value = true
+  editorResizePreview.value = null
+
+  const startX = event.clientX
+  const initialPct = workspaceTree.editorWidthPct
+  let lastX = startX
+  let finished = false
+
+  function cleanup(): void {
+    handle?.removeEventListener('pointermove', onMove)
+    handle?.removeEventListener('pointerup', onUp)
+    handle?.removeEventListener('pointercancel', onCancel)
+    window.removeEventListener('blur', onCancel)
+    if (handle?.hasPointerCapture(event.pointerId)) {
+      try {
+        handle.releasePointerCapture(event.pointerId)
+      } catch {
+        // Ignora se já foi liberado.
+      }
+    }
+    isResizingEditor.value = false
+    editorResizePreview.value = null
+  }
+
+  function finish(applyThreshold: boolean): void {
+    if (finished) return
+    finished = true
+    cleanup()
+    if (!applyThreshold) return
+
+    const remainingPx = Math.max(0, lastX - rect.left)
+    const pct = ((rect.right - lastX) / rect.width) * 100
+    if (layout === 'split') {
+      if (remainingPx < AUTO_FULL_LEFT_MIN_PX || pct >= AUTO_FULL_EDITOR_PCT) {
+        workspaceTree.setEditorWidthPct(initialPct)
+        workspaceTree.setEditorLayout('full')
+      }
+    } else if (layout === 'full') {
+      if (lastX - startX >= UNEXPAND_DRAG_MIN_PX && remainingPx >= UNEXPAND_DRAG_MIN_PX) {
+        workspaceTree.setEditorLayout('split')
+        workspaceTree.setEditorWidthPct(pct)
+      }
+    }
+  }
+
   function onMove(moveEvent: PointerEvent): void {
-    const pct = ((rect.right - moveEvent.clientX) / rect.width) * 100
-    workspaceTree.setEditorWidthPct(pct)
+    if ((moveEvent.buttons & 1) === 0) {
+      finish(true)
+      return
+    }
+    lastX = moveEvent.clientX
+    const remainingPx = Math.max(0, lastX - rect.left)
+    const pct = ((rect.right - lastX) / rect.width) * 100
+
+    if (layout === 'split') {
+      workspaceTree.setEditorWidthPct(pct)
+      if (remainingPx < AUTO_FULL_LEFT_MIN_PX || pct >= AUTO_FULL_EDITOR_PCT) {
+        editorResizePreview.value = { mode: 'expand' }
+      } else {
+        editorResizePreview.value = null
+      }
+    } else if (layout === 'full') {
+      if (lastX - startX >= UNEXPAND_DRAG_MIN_PX && remainingPx >= UNEXPAND_DRAG_MIN_PX) {
+        const rightPx = Math.max(120, rect.right - lastX)
+        editorResizePreview.value = { mode: 'collapse', rightPx }
+      } else {
+        editorResizePreview.value = null
+      }
+    }
   }
 
   function onUp(): void {
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
+    finish(true)
   }
 
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
+  function onCancel(): void {
+    finish(false)
+  }
+
+  handle.addEventListener('pointermove', onMove)
+  handle.addEventListener('pointerup', onUp)
+  handle.addEventListener('pointercancel', onCancel)
+  window.addEventListener('blur', onCancel)
 }
 
 function onGlobalKeydown(event: KeyboardEvent): void {
@@ -157,7 +240,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
     >
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <AppTopBar v-if="showTopBar" />
-        <div ref="editorAreaRef" class="flex min-h-0 min-w-0 flex-1">
+        <div ref="editorAreaRef" class="relative flex min-h-0 min-w-0 flex-1">
           <div v-show="!isEditorFull" class="flex min-h-0 min-w-0 flex-1">
             <template v-if="pageViews">
               <component :is="view" v-for="(view, index) in pageViews" :key="index" />
@@ -171,13 +254,15 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
           </div>
           <template v-if="showEditorPane">
             <div
-              v-if="workspaceTree.editorLayout === 'split'"
-              class="w-1 shrink-0 cursor-col-resize bg-line/60 transition-colors hover:bg-accent"
+              v-if="workspaceTree.editorLayout === 'split' || workspaceTree.editorLayout === 'full'"
+              class="z-10 w-1.5 shrink-0 cursor-col-resize touch-none bg-line/60 transition-colors hover:bg-accent"
+              :class="isResizingEditor ? 'bg-accent' : ''"
               aria-hidden="true"
               @pointerdown="startEditorSplitResize"
             />
             <div
               class="flex min-h-0 min-w-0 flex-col"
+              :class="isResizingEditor ? 'pointer-events-none select-none' : ''"
               :style="
                 workspaceTree.editorLayout === 'split'
                   ? { width: `${workspaceTree.editorWidthPct}%` }
@@ -187,6 +272,17 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
               <WorkspaceEditorPane />
             </div>
           </template>
+          <div
+            v-if="editorResizePreview?.mode === 'expand'"
+            class="pointer-events-none absolute inset-0 z-30 border-2 border-dashed border-accent/70 bg-accent/15 transition-opacity"
+            aria-hidden="true"
+          />
+          <div
+            v-else-if="editorResizePreview?.mode === 'collapse'"
+            class="pointer-events-none absolute inset-y-0 right-0 z-30 border-l-2 border-dashed border-accent/70 bg-accent/15 transition-opacity"
+            :style="{ width: `${editorResizePreview.rightPx}px` }"
+            aria-hidden="true"
+          />
         </div>
       </div>
       <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && workspaceTree.pinned" />

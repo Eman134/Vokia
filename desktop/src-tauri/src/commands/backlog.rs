@@ -9,6 +9,8 @@ use crate::db::{
 use crate::i18n::{locale_from_app, tr};
 use crate::orchestrator::{self, emit_backlog_changed};
 use crate::projects::{self, GitRefs};
+
+use super::card_workspace::{self, CardWorkspaceInput};
 use crate::state::AppState;
 
 #[derive(Deserialize)]
@@ -29,6 +31,7 @@ pub(crate) struct SaveBacklogItemArgs {
 pub(crate) struct CreateBacklogItemArgs {
     pub project_id: i64,
     pub request: NewCard,
+    pub workspace: Option<CardWorkspaceInput>,
 }
 
 #[derive(Deserialize)]
@@ -165,13 +168,33 @@ pub(crate) fn save_backlog_item_exec(
         .map_err(|error| error.to_string())
 }
 
-pub(crate) fn create_backlog_item_exec(
+pub(crate) async fn create_backlog_item_exec(
     app: &AppHandle,
     args: CreateBacklogItemArgs,
 ) -> Result<BacklogItem, String> {
+    if let Some(workspace) = &args.workspace {
+        card_workspace::validate(workspace, locale_from_app(app))?;
+    }
+    let created = {
+        let state = app.state::<DbState>();
+        let db = state.require().map_err(|error| error.to_string())?;
+        db.create_card(args.project_id, &args.request)
+            .map_err(|error| error.to_string())?
+    };
+    let Some(workspace) = args.workspace else {
+        return Ok(created);
+    };
+    let applied = card_workspace::apply(app, args.project_id, &created.id, workspace).await;
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    db.create_card(args.project_id, &args.request)
+    // Card sem o ambiente pedido enganaria quem o rodar depois: some junto com o erro.
+    if let Err(error) = applied {
+        if let Err(cleanup) = db.delete_backlog_item(args.project_id, &created.id) {
+            eprintln!("Não foi possível remover o card {} após falha no ambiente: {cleanup}", created.id);
+        }
+        return Err(error);
+    }
+    db.read_card(args.project_id, &created.id)
         .map_err(|error| error.to_string())
 }
 
@@ -489,18 +512,21 @@ pub fn save_backlog_item(app: AppHandle, project_id: i64, item: BacklogItem) -> 
 }
 
 #[tauri::command]
-pub fn create_backlog_item(
+pub async fn create_backlog_item(
     app: AppHandle,
     project_id: i64,
     request: NewCard,
+    workspace: Option<CardWorkspaceInput>,
 ) -> Result<BacklogItem, String> {
     create_backlog_item_exec(
         &app,
         CreateBacklogItemArgs {
             project_id,
             request,
+            workspace,
         },
     )
+    .await
 }
 
 #[tauri::command]

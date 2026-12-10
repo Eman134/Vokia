@@ -1,6 +1,7 @@
 mod error;
 mod folder;
 mod github;
+pub(crate) mod github_items;
 mod manage;
 mod process;
 mod tree;
