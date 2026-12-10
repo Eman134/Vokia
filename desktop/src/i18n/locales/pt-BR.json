@@ -9,6 +9,37 @@
       "closeAll": "Fechar tudo"
     }
   },
+  "workspaceTree": {
+    "toggleLabel": "Arquivos do projeto",
+    "title": "Arquivos",
+    "worktreeBadge": "Worktree",
+    "projectBadge": "Projeto",
+    "switchToProject": "Ver pasta do projeto",
+    "switchToWorktree": "Ver worktree da thread",
+    "pin": "Fixar na direita",
+    "unpin": "Desafixar painel",
+    "onlyChanged": "Só alterados",
+    "showHidden": "Mostrar pastas ocultas",
+    "refresh": "Atualizar",
+    "filterPlaceholder": "Filtrar arquivos...",
+    "emptyDir": "Pasta vazia",
+    "emptyChanged": "Nenhuma alteração pendente",
+    "fileModal": {
+      "viewTab": "Arquivo",
+      "diffTab": "Diff",
+      "edit": "Editar",
+      "editing": "Editando",
+      "cancelEdit": "Descartar",
+      "save": "Salvar",
+      "saving": "Salvando...",
+      "saved": "Salvo",
+      "copyPath": "Copiar caminho",
+      "copied": "Copiado",
+      "binaryNotice": "Arquivo binário — visualização e edição não suportadas.",
+      "tooLargeNotice": "Arquivo muito grande para abrir no editor ({size}).",
+      "noDiff": "Sem alterações em relação ao último commit."
+    }
+  },
   "common": {
     "edit": "Editar",
     "cancel": "Cancelar",
@@ -524,6 +555,13 @@
       "noCommands": "Nenhum comando",
       "agentsAria": "Agentes",
       "noAgents": "Nenhum agente",
+      "mentionsAria": "Menções",
+      "noMentions": "Nenhuma menção encontrada",
+      "sectionAgents": "Agentes",
+      "sectionArtifacts": "Artefatos",
+      "sectionArtifactGroups": "Grupos de artefatos",
+      "sectionTasks": "Tasks",
+      "sectionFiles": "Arquivos do projeto",
       "tasksAria": "Tasks",
       "noTasks": "Nenhuma task encontrada"
     },
@@ -3440,6 +3478,16 @@
       "cardCriteriaTitle": "Critérios do card",
       "risksTitle": "Riscos"
     },
+    "groups": {
+      "label": "Grupos:",
+      "all": "Todos",
+      "ungrouped": "Sem grupo",
+      "none": "Sem grupo",
+      "new": "+ Novo grupo",
+      "namePlaceholder": "Nome do grupo",
+      "rename": "Renomear",
+      "delete": "Excluir grupo"
+    },
     "editor": {
       "write": "Escrever",
       "preview": "Pré-visualizar",
@@ -3454,6 +3502,7 @@
       "filePathPlaceholder": "Caminho absoluto ou relativo à pasta do projeto (ex.: output/video.mp4)",
       "filePickLabel": "Escolher arquivo…",
       "tagsLabel": "Etiquetas",
+      "groupLabel": "Grupo",
       "tagsPlaceholder": "separe com vírgula (opcional)",
       "bodyLabel": "Corpo",
       "bodyModeLabel": "Modo do corpo",

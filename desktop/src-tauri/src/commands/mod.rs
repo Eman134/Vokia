@@ -31,4 +31,5 @@ pub(crate) mod usage;
 pub(crate) mod usage_analytics;
 pub(crate) mod web_search;
 pub(crate) mod window;
+pub(crate) mod workspace_tree;
 pub(crate) mod dispatcher;

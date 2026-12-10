@@ -13,7 +13,7 @@ use super::{
     advisor, agents, artifacts, attachments, backlog, channels, command_search, delivery, economy,
     execution_mode, firecrawl, history, learning, mcp_connections, orchestration, projects,
     providers, pty, roles, routing, search, settings, sprints, task_card, team, turn_plan, usage,
-    usage_analytics, web_search,
+    usage_analytics, web_search, workspace_tree,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,6 +124,7 @@ const fn default_policy_for(name: &str) -> CommandPolicy {
         "check_connection",
         "agent_console",
         "list_projects",
+        "list_project_files",
         "get_economy_level",
         "get_economy_config",
         "get_advisor_config",
@@ -146,6 +147,7 @@ const fn default_policy_for(name: &str) -> CommandPolicy {
         "list_artifact_kinds",
         "list_artifacts",
         "get_artifact",
+        "list_artifact_groups",
         "read_attachment_preview",
         "list_agents",
         "available_providers",
@@ -197,6 +199,10 @@ fn is_project_scoped(name: &str) -> bool {
     matches!(
         name,
         "send_request"
+            | "list_workspace_dir"
+            | "workspace_git_status"
+            | "read_workspace_file"
+            | "write_workspace_file"
             | "set_agent_paused"
             | "stop_agent_turn"
             | "request_target"
@@ -249,6 +255,12 @@ fn is_project_scoped(name: &str) -> bool {
             | "delete_artifact"
             | "set_artifact_check"
             | "set_artifact_criterion"
+            | "list_artifact_groups"
+            | "create_artifact_group"
+            | "update_artifact_group"
+            | "delete_artifact_group"
+            | "assign_artifacts_group"
+            | "list_project_files"
             | "update_item_plan"
             | "import_plan"
             | "save_attachment_files"
@@ -302,6 +314,7 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("team", "check_connection", empty_object_schema),
     exposed("team", "agent_console", empty_object_schema),
     exposed("projects", "list_projects", empty_object_schema),
+    exposed("projects", "list_project_files", schema_list_project_files),
     user_only("projects", "select_project", empty_object_schema),
     ui_only("projects", "pick_folder"),
     ui_only("permissions", "set_execution_mode"),
@@ -383,6 +396,11 @@ const COMMANDS: &[CommandMeta] = &[
     confirm_by_user("artifacts", "delete_artifact", schema_artifact_ref),
     exposed("artifacts", "set_artifact_check", schema_artifact_check),
     exposed("artifacts", "set_artifact_criterion", schema_set_artifact_criterion),
+    exposed("artifacts", "list_artifact_groups", schema_project_id),
+    exposed("artifacts", "create_artifact_group", schema_artifact_group_create),
+    exposed("artifacts", "update_artifact_group", schema_artifact_group_update),
+    confirm_by_user("artifacts", "delete_artifact_group", schema_artifact_ref),
+    exposed("artifacts", "assign_artifacts_group", schema_assign_artifacts_group),
     exposed("artifacts", "update_item_plan", schema_update_item_plan),
     exposed("artifacts", "import_plan", schema_import_plan),
     ui_only("artifacts", "save_plan_markdown"),
@@ -456,6 +474,10 @@ const COMMANDS: &[CommandMeta] = &[
     user_only("settings", "set_setting", schema_set_setting),
     ui_only("window", "hide_main_window"),
     ui_only("window", "quit_app"),
+    exposed("workspace", "list_workspace_dir", empty_object_schema),
+    exposed("workspace", "workspace_git_status", empty_object_schema),
+    exposed("workspace", "read_workspace_file", empty_object_schema),
+    exposed("workspace", "write_workspace_file", empty_object_schema),
     exposed("usage", "get_plan_usage", schema_plan_usage),
     exposed("usage", "refresh_plan_usage", schema_plan_usage),
     exposed("analytics", "get_usage_analytics", schema_get_usage_analytics),
@@ -763,6 +785,9 @@ async fn run_inner(
         "agent_console" => json_ok(team::agent_console_exec(app, parse_args(arguments)?)),
 
         "list_projects" => json_result(projects::list_projects_exec(app)),
+        "list_project_files" => {
+            json_result(projects::list_project_files_exec(app, parse_args(arguments)?))
+        }
         "select_project" => json_result(projects::select_project_exec(app, parse_args(arguments)?)),
         "inspect_folder" => {
             json_project_result(projects::inspect_folder_exec(parse_args(arguments)?).await)
@@ -942,6 +967,21 @@ async fn run_inner(
         "set_artifact_criterion" => {
             json_result(artifacts::set_artifact_criterion_exec(app, parse_args(arguments)?))
         }
+        "list_artifact_groups" => {
+            json_result(artifacts::list_artifact_groups_exec(app, parse_args(arguments)?))
+        }
+        "create_artifact_group" => {
+            json_result(artifacts::create_artifact_group_exec(app, parse_args(arguments)?))
+        }
+        "update_artifact_group" => {
+            json_result(artifacts::update_artifact_group_exec(app, parse_args(arguments)?))
+        }
+        "delete_artifact_group" => {
+            json_result(artifacts::delete_artifact_group_exec(app, parse_args(arguments)?))
+        }
+        "assign_artifacts_group" => {
+            json_result(artifacts::assign_artifacts_group_exec(app, parse_args(arguments)?))
+        }
 
         "save_attachment_files" => {
             json_result(attachments::save_attachment_files_exec(app, parse_args(arguments)?).await)
@@ -1094,6 +1134,18 @@ async fn run_inner(
             json_result(settings::erase_all_data_exec(app, args.confirm).await)
         }
         "get_settings" => json_result(settings::get_settings_exec(app)),
+        "list_workspace_dir" => {
+            json_result(workspace_tree::list_workspace_dir_exec(app, parse_args(arguments)?))
+        }
+        "workspace_git_status" => json_result(
+            workspace_tree::workspace_git_status_exec(app, parse_args(arguments)?).await,
+        ),
+        "read_workspace_file" => json_result(
+            workspace_tree::read_workspace_file_exec(app, parse_args(arguments)?).await,
+        ),
+        "write_workspace_file" => {
+            json_result(workspace_tree::write_workspace_file_exec(app, parse_args(arguments)?))
+        }
         "set_setting" => {
             let args: settings::SetSettingArgs = parse_args(arguments)?;
             json_result(settings::set_setting_exec(app, args).await)

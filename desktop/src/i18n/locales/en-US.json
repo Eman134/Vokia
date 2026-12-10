@@ -9,6 +9,37 @@
       "closeAll": "Close everything"
     }
   },
+  "workspaceTree": {
+    "toggleLabel": "Project files",
+    "title": "Files",
+    "worktreeBadge": "Worktree",
+    "projectBadge": "Project",
+    "switchToProject": "View project folder",
+    "switchToWorktree": "View thread worktree",
+    "pin": "Pin to right",
+    "unpin": "Unpin panel",
+    "onlyChanged": "Changed only",
+    "showHidden": "Show hidden folders",
+    "refresh": "Refresh",
+    "filterPlaceholder": "Filter files...",
+    "emptyDir": "Empty folder",
+    "emptyChanged": "No pending changes",
+    "fileModal": {
+      "viewTab": "File",
+      "diffTab": "Diff",
+      "edit": "Edit",
+      "editing": "Editing",
+      "cancelEdit": "Discard",
+      "save": "Save",
+      "saving": "Saving...",
+      "saved": "Saved",
+      "copyPath": "Copy path",
+      "copied": "Copied",
+      "binaryNotice": "Binary file — preview and editing are not supported.",
+      "tooLargeNotice": "File is too large to open in the editor ({size}).",
+      "noDiff": "No changes compared to the last commit."
+    }
+  },
   "common": {
     "edit": "Edit",
     "cancel": "Cancel",
@@ -524,6 +555,13 @@
       "noCommands": "No commands",
       "agentsAria": "Agents",
       "noAgents": "No agents",
+      "mentionsAria": "Mentions",
+      "noMentions": "No mentions found",
+      "sectionAgents": "Agents",
+      "sectionArtifacts": "Artifacts",
+      "sectionArtifactGroups": "Artifact groups",
+      "sectionTasks": "Tasks",
+      "sectionFiles": "Project files",
       "tasksAria": "Tasks",
       "noTasks": "No tasks found"
     },
@@ -3440,6 +3478,16 @@
       "cardCriteriaTitle": "Card criteria",
       "risksTitle": "Risks"
     },
+    "groups": {
+      "label": "Groups:",
+      "all": "All",
+      "ungrouped": "Ungrouped",
+      "none": "No group",
+      "new": "+ New group",
+      "namePlaceholder": "Group name",
+      "rename": "Rename",
+      "delete": "Delete group"
+    },
     "editor": {
       "write": "Write",
       "preview": "Preview",
@@ -3454,6 +3502,7 @@
       "filePathPlaceholder": "Absolute or project-relative path (e.g., output/video.mp4)",
       "filePickLabel": "Choose file…",
       "tagsLabel": "Tags",
+      "groupLabel": "Group",
       "tagsPlaceholder": "comma-separated (optional)",
       "bodyLabel": "Body",
       "bodyModeLabel": "Body mode",

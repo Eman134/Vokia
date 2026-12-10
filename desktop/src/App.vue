@@ -32,6 +32,10 @@ import { useGuidedTour } from './features/onboarding/useGuidedTour'
 import { useInterruptedRuns } from './features/panel/useInterruptedRuns'
 import SplashScreen from './features/system/SplashScreen.vue'
 import CloseConfirmDialog from './shell/CloseConfirmDialog.vue'
+import WorkspaceFileModal from './features/workspaceTree/WorkspaceFileModal.vue'
+import WorkspaceTreeEdgeTab from './features/workspaceTree/WorkspaceTreeEdgeTab.vue'
+import WorkspaceTreePanel from './features/workspaceTree/WorkspaceTreePanel.vue'
+import { useWorkspaceTree } from './features/workspaceTree/useWorkspaceTree'
 import UiEmpty from './ui/UiEmpty.vue'
 import { useI18n } from 'vue-i18n'
 
@@ -51,6 +55,7 @@ const limitNotices = useLimitNotices()
 const moments = useMoments()
 const guidedTour = useGuidedTour()
 const interruptedRuns = useInterruptedRuns()
+const workspaceTree = useWorkspaceTree()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
 const showRail = computed(() => navigation.page !== 'onboarding')
 const workspaceReady = computed(
@@ -115,22 +120,27 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   <div v-else-if="connection.ready" class="flex h-dvh bg-bg text-ink">
     <AppRail v-if="showRail" />
     <div
-      class="flex min-h-0 min-w-0 flex-1 flex-col"
+      class="flex min-h-0 min-w-0 flex-1"
       :style="ptyTerminals.docked ? { paddingBottom: ptyTerminals.dockHeight } : undefined"
     >
-      <ProjectContextBar v-if="showProjectContext" />
-      <div class="flex min-h-0 min-w-0 flex-1">
-        <template v-if="pageViews">
-          <component :is="view" v-for="(view, index) in pageViews" :key="index" />
-        </template>
-        <UiEmpty
-          v-else
-          class="flex-1 justify-center"
-          :title="PAGE_LABELS[navigation.page]"
-          :text="t('app.unbuiltPage')"
-        />
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+        <ProjectContextBar v-if="showProjectContext" />
+        <div class="flex min-h-0 min-w-0 flex-1">
+          <template v-if="pageViews">
+            <component :is="view" v-for="(view, index) in pageViews" :key="index" />
+          </template>
+          <UiEmpty
+            v-else
+            class="flex-1 justify-center"
+            :title="PAGE_LABELS[navigation.page]"
+            :text="t('app.unbuiltPage')"
+          />
+        </div>
       </div>
+      <WorkspaceTreePanel v-if="workspaceTree.pinned" />
     </div>
+    <WorkspaceTreePanel v-if="!workspaceTree.pinned" />
+    <WorkspaceTreeEdgeTab />
     <ActionBar @compose="backlog.startRequest()" />
   </div>
   <SplashScreen v-else />
@@ -145,5 +155,6 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   <UpdatePrompt />
   <CelebrationOverlay />
   <GuidedTourOverlay />
+  <WorkspaceFileModal />
   <CloseConfirmDialog />
 </template>

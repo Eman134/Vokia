@@ -73,6 +73,10 @@ pub(crate) fn handle_main_window_event(window: &Window, event: &WindowEvent) {
         }
         WindowEvent::Focused(true) => {
             clear_window_flash(window);
+            let _ = window.emit(
+                crate::commands::workspace_tree::WORKSPACE_TREE_CHANGED_EVENT,
+                (),
+            );
         }
         _ => {}
     }

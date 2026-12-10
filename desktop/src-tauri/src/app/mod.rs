@@ -38,6 +38,7 @@ pub(crate) fn run() {
             commands::team::agent_console,
             // projects
             commands::projects::list_projects,
+            commands::projects::list_project_files,
             commands::projects::select_project,
             commands::projects::pick_folder,
             commands::projects::inspect_folder,
@@ -129,6 +130,11 @@ pub(crate) fn run() {
             commands::artifacts::open_artifact_file,
             commands::artifacts::reveal_artifact_file,
             commands::artifacts::set_artifact_criterion,
+            commands::artifacts::list_artifact_groups,
+            commands::artifacts::create_artifact_group,
+            commands::artifacts::update_artifact_group,
+            commands::artifacts::delete_artifact_group,
+            commands::artifacts::assign_artifacts_group,
             // attachments
             commands::attachments::pick_attachment_files,
             commands::attachments::save_attachment_files,
@@ -248,7 +254,12 @@ pub(crate) fn run() {
             commands::pty::pty_kill,
             // window
             commands::window::hide_main_window,
-            commands::window::quit_app
+            commands::window::quit_app,
+            // workspace_tree
+            commands::workspace_tree::list_workspace_dir,
+            commands::workspace_tree::workspace_git_status,
+            commands::workspace_tree::read_workspace_file,
+            commands::workspace_tree::write_workspace_file
         ])
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
