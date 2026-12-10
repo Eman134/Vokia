@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
 const STORAGE_KEY = 'vokia.shellLayout.v1'
@@ -94,6 +94,19 @@ export const useShellLayout = defineStore('shellLayout', () => {
     persist()
   }
 
+  const isFocusMode = computed(
+    () => !showRail.value && !showPageTitle.value && !showConversationSidebar.value && !showActionBar.value,
+  )
+
+  function toggleFocusMode(): void {
+    const next = !isFocusMode.value
+    showRail.value = !next
+    showPageTitle.value = !next
+    showConversationSidebar.value = !next
+    showActionBar.value = !next
+    persist()
+  }
+
   function reset(): void {
     showRail.value = DEFAULTS.showRail
     showBreadcrumb.value = DEFAULTS.showBreadcrumb
@@ -111,8 +124,10 @@ export const useShellLayout = defineStore('shellLayout', () => {
     showConversationSidebar,
     showFilesEdgeTab,
     showActionBar,
+    isFocusMode,
     toggle,
     set,
+    toggleFocusMode,
     reset,
   }
 })

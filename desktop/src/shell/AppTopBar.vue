@@ -6,12 +6,20 @@ import { projectColorOf } from '../features/projects/projectColors'
 import { useProjects } from '../features/projects/useProjects'
 import { GENERAL_CHANNEL_NAME } from '../features/channels/channelRouting'
 import { useChannels } from '../features/channels/useChannels'
+import { useLearningSuggestions } from '../features/memory/useLearningSuggestions'
 import { useFeed } from '../features/team/useFeed'
 import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
 import { useWorkspaceTree } from '../features/workspaceTree/useWorkspaceTree'
 import { INK_FOCUS_CLASSES } from '../ui/handDrawn'
 import UiIcon from '../ui/UiIcon.vue'
-import { isProjectPage, PAGE_LABELS, PROJECT_LIST_PAGE, VISIBLE_PROJECT_TOOLS, WORKSPACE_ITEMS, type AppPage } from './railNav'
+import {
+  isProjectPage,
+  PAGE_LABELS,
+  PROJECT_LIST_PAGE,
+  VISIBLE_PROJECT_TOOLS,
+  VISIBLE_WORKSPACE_ITEMS,
+  type AppPage,
+} from './railNav'
 import { useNavigation } from './useNavigation'
 import { useShellLayout, type ShellLayoutState } from './useShellLayout'
 
@@ -26,6 +34,8 @@ const DOCK_ICON = 'M2 2.5h12v11H2zM2 9h12'
 const MINIMIZE_ICON = 'M3.5 8h9'
 const TERMINAL_ICON = 'M2.5 4.5L6 8l-3.5 3.5M7.5 11.5h6'
 const CHECK_ICON = 'M3.5 8.5 6.5 11.5 12.5 5'
+const MEMORY_ICON =
+  'M8 2a3 3 0 0 0-3 3v.5A2.5 2.5 0 0 0 3 8a2.5 2.5 0 0 0 1.5 2.3V11a3 3 0 0 0 3.5 2.95V2zm0 0a3 3 0 0 1 3 3v.5A2.5 2.5 0 0 1 13 8a2.5 2.5 0 0 1-1.5 2.3V11a3 3 0 0 1-3.5 2.95V2z'
 
 type OpenMenu = 'project' | 'page' | 'settings' | null
 
@@ -37,6 +47,7 @@ const ptyTerminals = usePtyTerminals()
 const workspaceTree = useWorkspaceTree()
 const channels = useChannels()
 const feed = useFeed()
+const learningStore = useLearningSuggestions()
 
 const openMenu = ref<OpenMenu>(null)
 const barRef = ref<HTMLElement | null>(null)
@@ -53,7 +64,10 @@ const pageLabel = computed(() =>
   terminalsTabActive.value ? t('nav.terminals') : (PAGE_LABELS[navigation.page] ?? ''),
 )
 const siblingPages = computed(() =>
-  isProjectPage(navigation.page) ? VISIBLE_PROJECT_TOOLS : WORKSPACE_ITEMS,
+  isProjectPage(navigation.page) ? VISIBLE_PROJECT_TOOLS : VISIBLE_WORKSPACE_ITEMS,
+)
+const isWorkModePage = computed(
+  () => !terminalsTabActive.value && (navigation.page === 'conversas' || navigation.page === 'live-canvas'),
 )
 
 const conversationSubLabel = computed(() => {
@@ -225,6 +239,26 @@ onUnmounted(() => {
               <button
                 type="button"
                 role="menuitem"
+                data-testid="topbar-project-memory"
+                :class="[
+                  'flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
+                  navigation.page === 'memoria' ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+                  INK_FOCUS_CLASSES,
+                ]"
+                @click="navigateTo('memoria')"
+              >
+                <UiIcon :path="MEMORY_ICON" :size="13" class="shrink-0" />
+                <span class="min-w-0 flex-1 truncate">{{ t('app.topBar.memoryAndGraph') }}</span>
+                <span
+                  v-if="learningStore.pendingCount > 0"
+                  class="rounded-full bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent"
+                >
+                  {{ learningStore.pendingCount }}
+                </span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
                 :class="`flex w-full cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left text-tiny font-medium text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
                 @click="navigateTo(PROJECT_LIST_PAGE)"
               >
@@ -311,6 +345,38 @@ onUnmounted(() => {
     </div>
 
     <div class="flex shrink-0 items-center gap-1">
+      <div
+        v-if="isWorkModePage"
+        role="group"
+        :aria-label="t('app.topBar.switchPage')"
+        data-testid="topbar-work-mode-switch"
+        class="mr-1 inline-flex h-7 items-center rounded-sm border border-line bg-surface p-0.5"
+      >
+        <button
+          type="button"
+          :aria-pressed="navigation.page === 'conversas'"
+          :class="[
+            'cursor-pointer rounded-xs px-2 py-0.5 text-tiny font-medium transition-colors',
+            INK_FOCUS_CLASSES,
+            navigation.page === 'conversas' ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:text-ink',
+          ]"
+          @click="navigateTo('conversas')"
+        >
+          {{ t('app.topBar.feedMode') }}
+        </button>
+        <button
+          type="button"
+          :aria-pressed="navigation.page === 'live-canvas'"
+          :class="[
+            'cursor-pointer rounded-xs px-2 py-0.5 text-tiny font-medium transition-colors',
+            INK_FOCUS_CLASSES,
+            navigation.page === 'live-canvas' ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:text-ink',
+          ]"
+          @click="navigateTo('live-canvas')"
+        >
+          {{ t('app.topBar.canvasMode') }}
+        </button>
+      </div>
       <template v-if="terminalsTabActive">
         <button
           type="button"
@@ -415,6 +481,18 @@ onUnmounted(() => {
           <p class="px-1.5 pb-1 text-tiny font-semibold uppercase tracking-wide text-faint">
             {{ t('app.topBar.viewSettingsTitle') }}
           </p>
+          <label
+            class="mb-1 flex cursor-pointer items-center justify-between gap-2 rounded-sm border border-line bg-surface-2/60 px-1.5 py-1.5 text-small font-medium text-ink hover:bg-hover"
+          >
+            <span>{{ t('app.topBar.focusMode') }}</span>
+            <input
+              type="checkbox"
+              data-testid="topbar-focus-mode-toggle"
+              class="size-3.5 cursor-pointer accent-accent"
+              :checked="shellLayout.isFocusMode"
+              @change="shellLayout.toggleFocusMode()"
+            />
+          </label>
           <label
             v-for="item in viewToggleItems"
             :key="item.key"

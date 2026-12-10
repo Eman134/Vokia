@@ -8,7 +8,7 @@ import {
   VISIBLE_PROJECT_TOOLS,
   RAIL_COLLAPSED_WIDTH,
   RAIL_EXPANDED_WIDTH,
-  WORKSPACE_ITEMS,
+  VISIBLE_WORKSPACE_ITEMS,
   isProjectPage,
   type AppPage,
 } from './railNav'
@@ -86,6 +86,22 @@ const itemSize = computed(() => [ITEM, expanded.value && ITEM_EXPANDED_PAD])
 const togglePath = computed(() => `${PANEL_ICON} ${expanded.value ? PANEL_COLLAPSE_ARROW : PANEL_EXPAND_ARROW}`)
 const toggleLabel = computed(() => (expanded.value ? t('nav.collapseMenu') : t('nav.expandMenu')))
 const hasSingleProject = computed(() => projectsStore.projects.length === 1)
+const MAX_RAIL_PROJECTS = 3
+const visibleRailProjects = computed(() => {
+  const all = projectsStore.projects
+  if (all.length <= MAX_RAIL_PROJECTS) return all
+  const selectedId = projectsStore.selected?.id ?? null
+  const prioritized = [...all].sort((a, b) => {
+    if (a.id === selectedId) return -1
+    if (b.id === selectedId) return 1
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
+    return 0
+  })
+  return prioritized.slice(0, MAX_RAIL_PROJECTS)
+})
+const hiddenRailProjectsCount = computed(() =>
+  Math.max(0, projectsStore.projects.length - visibleRailProjects.value.length),
+)
 const pinBusyId = ref<number | null>(null)
 
 function canPinProject(project: Project): boolean {
@@ -194,7 +210,7 @@ function toggleProject(project: Project) {
 
     <nav :aria-label="t('nav.workspace')" :class="[GROUP, 'shrink-0', expanded && 'w-full']">
       <button
-        v-for="item in WORKSPACE_ITEMS"
+        v-for="item in VISIBLE_WORKSPACE_ITEMS"
         :key="item.page"
         type="button"
         :class="[itemSize, isActive(item.page) ? ITEM_ON : ITEM_OFF]"
@@ -217,7 +233,7 @@ function toggleProject(project: Project) {
       :aria-label="t('nav.projects')"
       :class="[GROUP, 'shrink-0', expanded && 'w-full']"
     >
-      <template v-for="(project, index) in projectsStore.projects" :key="project.id">
+      <template v-for="(project, index) in visibleRailProjects" :key="project.id">
         <div v-if="index > 0" :class="SECTION_DIVIDER" aria-hidden="true" />
         <div
           class="flex flex-col rounded-md transition-colors"
@@ -285,6 +301,15 @@ function toggleProject(project: Project) {
         </div>
         </div>
       </template>
+      <button
+        v-if="expanded && hiddenRailProjectsCount > 0"
+        type="button"
+        data-testid="rail-more-projects"
+        :class="[itemSize, ITEM_OFF, 'w-full pl-9.5 text-tiny font-medium']"
+        @click="navigation.goTo(PROJECT_LIST_PAGE)"
+      >
+        <span :class="LABEL">{{ t('app.topBar.moreProjects', { count: hiddenRailProjectsCount }) }}</span>
+      </button>
     </nav>
     <div v-else class="min-h-0 flex-1">
       <nav v-if="projectsStore.loaded" :aria-label="t('nav.projects')" :class="[GROUP, 'shrink-0', expanded && 'w-full']">

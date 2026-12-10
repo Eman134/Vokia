@@ -96,6 +96,7 @@ export const WORKSPACE_ITEMS: readonly RailItem[] = [
   },
   {
     page: 'estatisticas',
+    hidden: true,
     get label() {
       return PAGE_LABELS.estatisticas
     },
@@ -103,12 +104,15 @@ export const WORKSPACE_ITEMS: readonly RailItem[] = [
   },
   {
     page: 'mapa',
+    hidden: true,
     get label() {
       return PAGE_LABELS.mapa
     },
     path: PROJECT_ICONS.diagram.path,
   },
 ]
+
+export const VISIBLE_WORKSPACE_ITEMS: readonly RailItem[] = WORKSPACE_ITEMS.filter((item) => !item.hidden)
 
 export const PROJECT_TOOLS: readonly RailItem[] = [
   {
@@ -127,6 +131,7 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
   },
   {
     page: 'live-canvas',
+    hidden: true,
     get label() {
       return PAGE_LABELS['live-canvas']
     },
@@ -149,6 +154,7 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
   },
   {
     page: 'memoria',
+    hidden: true,
     get label() {
       return PAGE_LABELS.memoria
     },
