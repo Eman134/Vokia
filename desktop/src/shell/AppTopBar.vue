@@ -248,26 +248,6 @@ onUnmounted(() => {
               <button
                 type="button"
                 role="menuitem"
-                data-testid="topbar-project-memory"
-                :class="[
-                  'flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
-                  navigation.page === 'memoria' ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink',
-                  INK_FOCUS_CLASSES,
-                ]"
-                @click="navigateTo('memoria')"
-              >
-                <UiIcon :path="MEMORY_ICON" :size="13" class="shrink-0" />
-                <span class="min-w-0 flex-1 truncate">{{ t('app.topBar.memoryAndGraph') }}</span>
-                <span
-                  v-if="learningStore.pendingCount > 0"
-                  class="rounded-full bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent"
-                >
-                  {{ learningStore.pendingCount }}
-                </span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
                 :class="`flex w-full cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left text-tiny font-medium text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
                 @click="navigateTo(PROJECT_LIST_PAGE)"
               >
@@ -438,6 +418,29 @@ onUnmounted(() => {
         </button>
         <span class="mx-1 h-4 w-px bg-line" aria-hidden="true" />
       </template>
+
+      <button
+        v-if="activeProject"
+        type="button"
+        data-testid="topbar-project-memory"
+        :aria-label="t('app.topBar.memoryAndGraph')"
+        :title="t('app.topBar.memoryAndGraph')"
+        :aria-pressed="navigation.page === 'memoria'"
+        :class="[
+          'relative inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-tiny font-medium transition-colors',
+          navigation.page === 'memoria' ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+          INK_FOCUS_CLASSES,
+        ]"
+        @click="navigateTo(navigation.page === 'memoria' ? navigation.rememberedPage(activeProject.id) : 'memoria')"
+      >
+        <UiIcon :path="MEMORY_ICON" :size="14" />
+        <span
+          v-if="learningStore.pendingCount > 0"
+          class="inline-flex min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 font-mono text-[10px] font-semibold text-accent"
+        >
+          {{ learningStore.pendingCount }}
+        </span>
+      </button>
 
       <button
         v-if="workspaceTree.available"
