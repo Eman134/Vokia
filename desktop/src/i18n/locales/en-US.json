@@ -4275,7 +4275,13 @@
       "error": "Error",
       "fromSender": "From {name}",
       "toRecipient": "to {name}",
-      "send": "Send"
+      "send": "Send",
+      "queue": "Queue",
+      "sendNow": "Send now",
+      "stop": "Stop",
+      "stopping": "Stopping...",
+      "stalled": "Stalled? · {time}",
+      "stalledTitle": "No progress for {time} on the same command: {command}"
     },
     "zoom": {
       "in": "Zoom in",

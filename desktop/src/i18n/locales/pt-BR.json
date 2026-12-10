@@ -4275,7 +4275,13 @@
       "error": "Erro",
       "fromSender": "De {name}",
       "toRecipient": "para {name}",
-      "send": "Enviar"
+      "send": "Enviar",
+      "queue": "Na fila",
+      "sendNow": "Enviar agora",
+      "stop": "Parar",
+      "stopping": "Parando...",
+      "stalled": "Travado? · {time}",
+      "stalledTitle": "Sem progresso há {time} no mesmo comando: {command}"
     },
     "zoom": {
       "in": "Aumentar zoom",

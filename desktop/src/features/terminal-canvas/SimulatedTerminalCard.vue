@@ -6,7 +6,8 @@ import { useFollowEnd } from '../../ui/useFollowEnd'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import { STATE_LABELS } from '../team/agentStateStyle'
 import type { Agent, VokiaMessage } from '../team/events'
-import { answerPermission } from '../team/teamApi'
+import { answerPermission, stopAgentTurn } from '../team/teamApi'
+import { detectStalledCommand, formatStalledDuration } from '../team/stalledTask'
 import { useFeed } from '../team/useFeed'
 import { useRequests } from '../team/useRequests'
 import { useRoster } from '../team/useRoster'
@@ -82,6 +83,7 @@ const notices = useRequestNotices()
 const draft = ref('')
 const now = ref(Date.now())
 const busyPermission = ref(false)
+const stoppingAgent = ref(false)
 const scroller = ref<HTMLElement | null>(null)
 const { onScroll, followEnd, jumpToEnd } = useFollowEnd(scroller)
 let clock: ReturnType<typeof setInterval> | undefined
@@ -118,15 +120,35 @@ const working = computed(() => feed.activeAgents.some((profile) => profile.id ==
 const activeTaskWorking = computed(
   () => working.value && (feed.itemOf(props.agent) === undefined || feed.itemOf(props.agent) === props.taskId),
 )
+const activeActivity = computed(() => feed.liveActivityOf(props.agent, props.taskId))
+const stalledInfo = computed(() =>
+  detectStalledCommand({
+    working: activeTaskWorking.value,
+    entries: entries.value,
+    activity: activeActivity.value,
+    now: now.value,
+  }),
+)
+const stalledLabel = computed(() =>
+  stalledInfo.value ? t('liveCanvas.terminal.stalled', { time: formatStalledDuration(stalledInfo.value.elapsedMs) }) : null,
+)
+const stalledTooltip = computed(() =>
+  stalledInfo.value
+    ? t('liveCanvas.terminal.stalledTitle', {
+        time: formatStalledDuration(stalledInfo.value.elapsedMs),
+        command: stalledInfo.value.commandLabel,
+      })
+    : undefined,
+)
 
 const statusDotClass = computed(() => {
-  if (pendingPermission.value) return 'bg-warn'
+  if (pendingPermission.value || stalledInfo.value) return 'bg-warn'
   if (activeTaskWorking.value) return 'bg-ok animate-pulse motion-reduce:animate-none'
   return 'bg-graphite-soft'
 })
 
 const cardBorderClass = computed(() => {
-  if (pendingPermission.value) return 'border-warn'
+  if (pendingPermission.value || stalledInfo.value) return 'border-warn'
   if (activeTaskWorking.value) return 'border-ok/65'
   return 'border-line'
 })
@@ -191,7 +213,18 @@ async function respondPermission(allow: boolean): Promise<void> {
   }
 }
 
-async function send(): Promise<void> {
+async function stopAgent(): Promise<void> {
+  const projectId = projects.selected?.id
+  if (projectId === undefined || stoppingAgent.value) return
+  stoppingAgent.value = true
+  try {
+    await stopAgentTurn(projectId, props.agent, props.taskId)
+  } finally {
+    stoppingAgent.value = false
+  }
+}
+
+async function send(mode: 'queue' | 'now' = 'queue'): Promise<void> {
   const text = draft.value.trim()
   if (!text) return
   const pending = draft.value
@@ -199,6 +232,7 @@ async function send(): Promise<void> {
   const accepted = await requests.send(text, props.agent, {
     itemId: props.taskId,
     userAuthored: true,
+    force: mode === 'now' ? 'now' : undefined,
     onEnqueued: notices.announceSent,
     onQueued: notices.markBackendQueued,
   })
@@ -258,6 +292,25 @@ onUnmounted(() => clearInterval(clock))
         </span>
       </div>
       <UiBadge v-if="pendingPermission" status="precisa de você" :label="t('liveCanvas.badge.needsYou')" />
+      <span
+        v-if="stalledLabel"
+        :title="stalledTooltip"
+        data-testid="canvas-terminal-stalled"
+        class="shrink-0 rounded-sm border border-warn/40 bg-warn/15 px-1.5 py-0.5 font-mono text-tiny font-semibold text-warn"
+      >
+        {{ stalledLabel }}
+      </span>
+      <button
+        v-if="activeTaskWorking"
+        type="button"
+        :disabled="stoppingAgent"
+        data-testid="canvas-terminal-stop"
+        class="shrink-0 cursor-pointer rounded-sm border border-danger/40 bg-danger/10 px-2 py-1 font-mono text-tiny font-semibold text-danger transition-colors hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-60"
+        @pointerdown.stop
+        @click.stop="stopAgent"
+      >
+        {{ stoppingAgent ? t('liveCanvas.terminal.stopping') : t('liveCanvas.terminal.stop') }}
+      </button>
       <span
         v-else-if="activeTaskWorking"
         class="shrink-0 rounded-sm bg-ok-soft px-2 py-0.5 text-small font-medium text-ok"
@@ -495,8 +548,8 @@ onUnmounted(() => clearInterval(clock))
       </div>
 
       <form
-        class="flex h-10.5 shrink-0 items-center gap-2 border-t border-term-line bg-term-surface px-3.5"
-        @submit.prevent="send"
+        class="flex h-10.5 shrink-0 items-center gap-1.5 border-t border-term-line bg-term-surface px-3.5"
+        @submit.prevent="send('queue')"
       >
         <span class="select-none font-mono text-body font-bold text-term-user" aria-hidden="true">{{ PROMPT_MARK }}</span>
         <input
@@ -506,13 +559,24 @@ onUnmounted(() => clearInterval(clock))
           :aria-label="t('console.talkToPlaceholder', { name: agentName })"
           :placeholder="t('console.talkToPlaceholder', { name: agentName })"
         />
-        <button
-          v-if="draft.trim().length > 0"
-          type="submit"
-          class="shrink-0 cursor-pointer rounded-sm bg-term-user/22 px-2 py-1 font-mono text-tiny font-semibold text-term-user transition-colors hover:bg-term-user/35"
-        >
-          {{ t('liveCanvas.terminal.send') }}
-        </button>
+        <template v-if="draft.trim().length > 0">
+          <button
+            v-if="working"
+            type="button"
+            data-testid="canvas-terminal-send-now"
+            class="shrink-0 cursor-pointer rounded-sm border border-term-warn/45 bg-term-warn/15 px-2 py-1 font-mono text-tiny font-semibold text-term-warn transition-colors hover:bg-term-warn/25"
+            @click="send('now')"
+          >
+            {{ t('liveCanvas.terminal.sendNow') }}
+          </button>
+          <button
+            type="submit"
+            data-testid="canvas-terminal-send"
+            class="shrink-0 cursor-pointer rounded-sm bg-term-user/22 px-2 py-1 font-mono text-tiny font-semibold text-term-user transition-colors hover:bg-term-user/35"
+          >
+            {{ working ? t('liveCanvas.terminal.queue') : t('liveCanvas.terminal.send') }}
+          </button>
+        </template>
       </form>
     </template>
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { AgentProfile } from '../team/teamApi'
 import type { AgentState, ToolActivity, TurnActivity } from '../team/events'
 import { activityRows, formatClock, summarizeThinking, type ActivityRowModel, type AgentNameOf, type CardTitleOf, type CriterionTextOf } from '../team/activitySummary'
@@ -14,6 +15,7 @@ import UiHandLine from '../../ui/UiHandLine.vue'
 import UiIcon from '../../ui/UiIcon.vue'
 import { useProjects } from '../projects/useProjects'
 import { stopAgentTurn } from '../team/teamApi'
+import { detectStalledCommand, formatStalledDuration } from '../team/stalledTask'
 import { useFeed } from '../team/useFeed'
 import { liveTimeline } from './liveTimeline'
 import { useConsole } from './useConsole'
@@ -29,6 +31,7 @@ const TIME_FORMAT = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: 
 const DOT_CLASSES = 'size-2 fill-current motion-reduce:animate-none'
 const DOT_ANIMATIONS = ['animate-dot-1', 'animate-dot-2', 'animate-dot-3']
 
+const { t } = useI18n()
 const consoleStore = useConsole()
 const backlog = useBacklog()
 const roster = useRoster()
@@ -88,6 +91,25 @@ const thinkingPreview = computed(() =>
 )
 const stepLabel = computed(() =>
   props.state === 'thinking' ? props.activity?.currentStepLabel?.trim() || undefined : undefined,
+)
+const stalledInfo = computed(() =>
+  detectStalledCommand({
+    working: props.state === 'thinking' || props.state === 'sending',
+    entries: consoleStore.entriesOf(props.agent.id),
+    activity: props.activity,
+    now: now.value,
+  }),
+)
+const stalledLabel = computed(() =>
+  stalledInfo.value ? t('liveCanvas.terminal.stalled', { time: formatStalledDuration(stalledInfo.value.elapsedMs) }) : null,
+)
+const stalledTooltip = computed(() =>
+  stalledInfo.value
+    ? t('liveCanvas.terminal.stalledTitle', {
+        time: formatStalledDuration(stalledInfo.value.elapsedMs),
+        command: stalledInfo.value.commandLabel,
+      })
+    : undefined,
 )
 const activePlan = computed(() => {
   if (props.state !== 'thinking') return undefined
@@ -153,9 +175,17 @@ const label = computed(() => {
       {{ thinkingPreview }}
     </p>
     <AgentSubprocessTreeCard v-if="state === 'thinking'" :agent-id="agent.id" />
-    <span class="flex min-w-0 items-center gap-2 text-caption text-muted">
+    <span class="flex min-w-0 flex-wrap items-center gap-2 text-caption text-muted">
       <span class="min-w-0 truncate" :title="`${agent.name} · ${label}`" data-testid="agent-thinking-label">
         {{ label }}
+      </span>
+      <span
+        v-if="stalledLabel"
+        :title="stalledTooltip"
+        data-testid="agent-thinking-stalled"
+        class="shrink-0 rounded-sm border border-warn/40 bg-warn/15 px-1.5 py-0.5 font-mono text-tiny font-semibold text-warn"
+      >
+        {{ stalledLabel }}
       </span>
       <span class="flex shrink-0 items-center gap-1" aria-hidden="true">
         <UiHandLine v-for="animation in DOT_ANIMATIONS" :key="animation" variant="circle" :class="[DOT_CLASSES, animation]" />
