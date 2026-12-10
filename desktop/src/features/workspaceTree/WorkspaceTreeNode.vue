@@ -54,7 +54,7 @@ function onClick(): void {
     void tree.toggleDir(props.entry.relativePath)
     return
   }
-  void tree.openFile(props.entry.relativePath)
+  void tree.openFromTree(props.entry.relativePath)
 }
 
 function onPointerDown(event: PointerEvent): void {

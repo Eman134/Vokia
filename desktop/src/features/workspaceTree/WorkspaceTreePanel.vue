@@ -94,10 +94,10 @@ async function runTreeMenuAction(action: string): Promise<void> {
   if (!current) return
   switch (action) {
     case 'open':
-      await tree.openFile(current.path)
+      await tree.openFromTree(current.path)
       break
     case 'openFull':
-      await tree.openFile(current.path)
+      await tree.openFromTree(current.path)
       tree.setEditorLayout('full')
       break
     case 'openExternal':
@@ -310,7 +310,7 @@ onUnmounted(() => {
             type="button"
             class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
             :title="path"
-            @click="tree.consumeSuppressedClick() || tree.selectOpenFile(path)"
+            @click="tree.consumeSuppressedClick() || tree.openFromTree(path)"
             @pointerdown="onFilePointerDown($event, path)"
           >
             <UiIcon
@@ -368,7 +368,7 @@ onUnmounted(() => {
           ]"
           :title="entry.path"
           :data-testid="`tree-changed-${entry.path}`"
-          @click="tree.consumeSuppressedClick() || tree.openFile(entry.path)"
+          @click="tree.consumeSuppressedClick() || tree.openFromTree(entry.path)"
           @pointerdown="onFilePointerDown($event, entry.path)"
           @contextmenu.prevent="openTreeMenu($event, { path: entry.path, isDir: false })"
         >

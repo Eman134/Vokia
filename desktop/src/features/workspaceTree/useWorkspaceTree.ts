@@ -289,6 +289,12 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     await reloadActiveFile(false)
   }
 
+  // Solto, o painel flutua por cima do editor que acabou de abrir: escolher arquivo nele o fixa ao lado.
+  async function openFromTree(relativePath: string): Promise<void> {
+    if (!pinned.value) setPinned(true)
+    await selectOpenFile(relativePath)
+  }
+
   async function closeOpenFile(relativePath: string): Promise<void> {
     const idx = openFiles.value.indexOf(relativePath)
     if (idx === -1) return
@@ -714,6 +720,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     refreshAll,
     openFile,
     selectOpenFile,
+    openFromTree,
     closeOpenFile,
     togglePinTab,
     reorderOpenFiles,
