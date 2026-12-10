@@ -9,7 +9,9 @@ import { useBacklog } from '../backlog/useBacklog'
 import { useItemPlan } from '../backlog/useItemPlan'
 import { useRunItem } from '../backlog/useRunItem'
 import { useTriage } from '../backlog/useTriage'
+import { sortTriageItems } from '../backlog/triageOrder'
 import { agentName } from './agents'
+import { useFeed } from './useFeed'
 import MarkdownText from './MarkdownText.vue'
 
 const { t } = useI18n()
@@ -17,6 +19,7 @@ const backlog = useBacklog()
 const itemPlan = useItemPlan()
 const runItem = useRunItem()
 const triage = useTriage()
+const feed = useFeed()
 
 function approveAndRun(itemId: string): void {
   itemPlan.accept(itemId)
@@ -26,20 +29,13 @@ function approveAndRun(itemId: string): void {
 const adjustingId = ref<string | null>(null)
 const adjustDrafts = ref<Record<string, string>>({})
 
-// Planos pendentes de aprovação ('proposto') ficam embaixo com maior prioridade visual.
-const triageItems = computed<BacklogItem[]>(() => {
-  const items = backlog.items.filter((item) => backlog.triagingIds.has(item.id))
-  const pendingApproval: BacklogItem[] = []
-  const others: BacklogItem[] = []
-  for (const item of items) {
-    if (stateOf(item) === 'proposto') {
-      pendingApproval.push(item)
-    } else {
-      others.push(item)
-    }
-  }
-  return [...others, ...pendingApproval]
-})
+// Triagem mais recente fica embaixo, seguindo a ordem cronológica da conversa.
+const triageItems = computed<BacklogItem[]>(() =>
+  sortTriageItems(
+    backlog.items.filter((item) => backlog.triagingIds.has(item.id)),
+    feed.feed,
+  ),
+)
 
 function formatPlanSummary(raw: string): string {
   return raw
@@ -58,7 +54,7 @@ function stateOf(item: BacklogItem) {
 }
 
 function isSelected(item: BacklogItem): boolean {
-  const current = triage.selectedTriageId ?? triageItems.value[0]?.id ?? null
+  const current = triage.selectedTriageId ?? triageItems.value.at(-1)?.id ?? null
   return current === item.id
 }
 

@@ -3,6 +3,8 @@ import { defineStore } from 'pinia'
 import type { Project } from '../features/projects/projectsApi'
 import { useProjects } from '../features/projects/useProjects'
 import { useUserProfile } from '../features/profile/useUserProfile'
+import { useTriage } from '../features/backlog/useTriage'
+import { useFeed } from '../features/team/useFeed'
 import { DEFAULT_PAGE, PROJECT_LIST_PAGE, isProjectPage, type AppPage } from './railNav'
 
 export interface PendingMessageTarget {
@@ -19,6 +21,7 @@ export const useNavigation = defineStore('navigation', () => {
   const page = ref<AppPage>(profile.pendingStep === null ? DEFAULT_PAGE : 'onboarding')
   const pendingArtifactPlanId = ref<string | null>(null)
   const pendingArtifactDocumentId = ref<string | null>(null)
+  const pendingArtifactGroupId = ref<string | null>(null)
   const pendingSettingsSection = ref<string | null>(null)
   const pendingCardId = ref<string | null>(null)
   const pendingMessageTarget = ref<PendingMessageTarget | null>(null)
@@ -73,6 +76,17 @@ export const useNavigation = defineStore('navigation', () => {
     return id
   }
 
+  function openArtifactGroup(groupId: string): void {
+    pendingArtifactGroupId.value = groupId
+    goTo('canvas')
+  }
+
+  function takePendingArtifactGroupId(): string | null {
+    const id = pendingArtifactGroupId.value
+    pendingArtifactGroupId.value = null
+    return id
+  }
+
   function openSettingsSection(sectionTitle: string): void {
     pendingSettingsSection.value = sectionTitle
     goTo('config')
@@ -106,10 +120,17 @@ export const useNavigation = defineStore('navigation', () => {
     return target
   }
 
+  function openTriage(itemId?: string): void {
+    if (itemId !== undefined) useTriage().selectedTriageId = itemId
+    useFeed().showScreen({ kind: 'triage' })
+    goTo('conversas')
+  }
+
   return {
     page,
     pendingArtifactPlanId,
     pendingArtifactDocumentId,
+    pendingArtifactGroupId,
     pendingSettingsSection,
     pendingCardId,
     pendingMessageTarget,
@@ -118,12 +139,15 @@ export const useNavigation = defineStore('navigation', () => {
     takePendingPlanId,
     openArtifactDocument,
     takePendingArtifactDocumentId,
+    openArtifactGroup,
+    takePendingArtifactGroupId,
     openSettingsSection,
     takePendingSettingsSection,
     openCard,
     takePendingCardId,
     openMessage,
     takePendingMessageTarget,
+    openTriage,
     rememberedPage,
     enterProject,
   }

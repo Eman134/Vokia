@@ -79,6 +79,21 @@ export function categorizeThreads<
   return categories.filter((category) => category.items.length > 0)
 }
 
+export function isScreenThreadDone(
+  screen: { kind: string; itemId?: string | null; subItemId?: string | null },
+  findThread: (id: string) => { status: ThreadStatus } | undefined,
+  findItemColumn: (id: string) => BacklogColumn | undefined,
+): boolean {
+  if (screen.kind !== 'thread' || !screen.itemId) return false
+  if (findThread(screen.itemId)?.status === 'done' || findItemColumn(screen.itemId) === DONE_COLUMN) {
+    return true
+  }
+  if (screen.subItemId) {
+    return findThread(screen.subItemId)?.status === 'done' || findItemColumn(screen.subItemId) === DONE_COLUMN
+  }
+  return false
+}
+
 // Triagem fica no canal #triagem (Backlog); cards em Ready/In progress/In review aparecem em Threads e Done fica visível até arquivar.
 export function showsAsThread(
   item: {

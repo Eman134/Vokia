@@ -24,6 +24,7 @@ import { useRequestNotices } from '../../balloon/useRequestNotices'
 import { useNavigation } from '../../../shell/useNavigation'
 import { useBacklog } from '../../backlog/useBacklog'
 import { useThreads } from '../useThreads'
+import { isScreenThreadDone } from '../threadStatus'
 import { screenDestination } from '../screenRecipient'
 import { useFeed } from '../useFeed'
 import { useRoster } from '../useRoster'
@@ -58,7 +59,16 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     set: (value: Set<Agent>) => draftsStore.setConfirmed(draftKey.value, value),
   })
 
+  const isThreadDone = computed(() =>
+    isScreenThreadDone(
+      feed.screen,
+      (id) => useThreads().find(id),
+      (id) => useBacklog().items.find((item) => item.id === id)?.column,
+    ),
+  )
+
   async function submit(): Promise<void> {
+    if (isThreadDone.value) return
     const text = draft.value.trim()
     if ((text === '' && composerAttachments.attachments.value.length === 0) || connection.checking || composerAttachments.saving.value) {
       return
@@ -130,6 +140,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
         }
         await useTriage().requestTriage(item)
         feed.notify(t('team.composer.triageStarted', { id: item.id, title: item.title }))
+        navigation.openTriage(item.id)
       } else {
         const runItem = useRunItem()
         if (!runItem.canRun(item.id)) {
@@ -302,5 +313,5 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     }
   }
 
-  return { draft, confirmed, deliveryMode, attachments: composerAttachments, submit }
+  return { draft, confirmed, deliveryMode, attachments: composerAttachments, isThreadDone, submit }
 }

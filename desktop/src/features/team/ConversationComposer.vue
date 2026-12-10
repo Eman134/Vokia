@@ -22,6 +22,7 @@ import TaskMentionMenu from './TaskMentionMenu.vue'
 import VokiaDecisionBadge from './VokiaDecisionBadge.vue'
 import { useBacklog } from '../backlog/useBacklog'
 import { useTriage } from '../backlog/useTriage'
+import { sortTriageItems } from '../backlog/triageOrder'
 import { useRunItem } from '../backlog/useRunItem'
 import { isUnassigned } from '../backlog/backlogTypes'
 import { useChannels } from '../channels/useChannels'
@@ -79,14 +80,14 @@ const triage = useTriage()
 const channels = useChannels()
 const threads = useThreads()
 const navigation = useNavigation()
-const { draft, confirmed, submit, attachments } = useComposerSubmit('conversation')
+const { draft, confirmed, submit, attachments, isThreadDone } = useComposerSubmit('conversation')
 const field = ref<HTMLTextAreaElement>()
 const mirror = ref<HTMLElement>()
 const caret = ref(0)
 const agentPickerOpen = ref(false)
 const promptModalOpen = ref(false)
 const expanded = computed(() => wantsExpandedComposer(draft.value))
-const locked = computed(() => connection.checking)
+const locked = computed(() => connection.checking || isThreadDone.value)
 
 const {
   menuKind,
@@ -209,12 +210,17 @@ function onPickRecipient(agentId: Agent | null): void {
   void nextTick(() => selectRecipient(agentId))
 }
 
-const triageItems = computed(() => backlog.items.filter((item) => backlog.triagingIds.has(item.id)))
+const triageItems = computed(() =>
+  sortTriageItems(
+    backlog.items.filter((item) => backlog.triagingIds.has(item.id)),
+    feed.feed,
+  ),
+)
 const selectedTriageItem = computed(() => {
   if (feed.screen.kind !== 'triage') return null
   return (
     triageItems.value.find((item) => item.id === triage.selectedTriageId) ??
-    triageItems.value[0] ??
+    triageItems.value.at(-1) ??
     null
   )
 })
@@ -253,6 +259,7 @@ async function selectTaskForCommand(itemId: string): Promise<void> {
     if (isUnassigned(item)) {
       await useTriage().requestTriage(item)
       feed.notify(t('team.composer.triageStarted', { id: item.id, title: item.title }))
+      navigation.openTriage(item.id)
       return
     }
   } else if (cmd === 'iniciar') {
@@ -266,21 +273,22 @@ async function selectTaskForCommand(itemId: string): Promise<void> {
   backlog.open(itemId)
 }
 
-const placeholder = computed(
-  () =>
-    screenPlaceholder(
-      navigation.page,
-      feed.screen,
-      agentName,
-      channels.channels,
-      rosterOrder.value,
-      activeThread.value?.title,
-      triageTarget.value,
-      threads.screenAssignee,
-    ) ?? t('team.composer.fallbackPlaceholder'),
+const placeholder = computed(() =>
+  isThreadDone.value
+    ? t('team.composer.threadCompletedPlaceholder')
+    : screenPlaceholder(
+        navigation.page,
+        feed.screen,
+        agentName,
+        channels.channels,
+        rosterOrder.value,
+        activeThread.value?.title,
+        triageTarget.value,
+        threads.screenAssignee,
+      ) ?? t('team.composer.fallbackPlaceholder'),
 )
 const hasContent = computed(() => draft.value.trim() !== '' || attachments.attachments.value.length > 0)
-const canSend = computed(() => hasContent.value && !connection.checking && !attachments.saving.value)
+const canSend = computed(() => hasContent.value && !connection.checking && !attachments.saving.value && !isThreadDone.value)
 
 function onFieldKeydown(event: KeyboardEvent): void {
   if (menuOpen.value && !taskCommandMatch.value) {
@@ -310,6 +318,7 @@ function onBackspace(event: KeyboardEvent): void {
 
 // Só intercepta quando há arquivo (ex.: print); colar texto segue o caminho padrão do campo.
 async function onPaste(event: ClipboardEvent): Promise<void> {
+  if (isThreadDone.value) return
   const files = Array.from(event.clipboardData?.files ?? [])
   if (files.length === 0) return
   event.preventDefault()
@@ -358,7 +367,7 @@ async function useChip(id: string): Promise<void> {
         ×
       </button>
     </div>
-    <div role="group" :aria-label="t('team.composer.commandsLabel')" class="flex flex-wrap items-center gap-1.5">
+    <div v-if="!isThreadDone" role="group" :aria-label="t('team.composer.commandsLabel')" class="flex flex-wrap items-center gap-1.5">
       <button
         v-for="command in chips"
         :key="command.id"
@@ -436,7 +445,7 @@ async function useChip(id: string): Promise<void> {
           :class="ATTACH_CLASSES"
           :aria-label="t('team.composer.attachLabel')"
           :title="t('team.composer.attachLabel')"
-          :disabled="attachments.saving.value"
+          :disabled="attachments.saving.value || isThreadDone"
           data-testid="conversation-composer-attach"
           @press="attachments.pickFiles()"
         >
@@ -524,7 +533,8 @@ async function useChip(id: string): Promise<void> {
             :aria-activedescendant="activeOptionId"
             :aria-label="t('team.composer.fieldLabel')"
             :placeholder="placeholder"
-            :class="expanded ? FIELD_EXPANDED_CLASSES : FIELD_CLASSES"
+            :disabled="isThreadDone"
+            :class="[expanded ? FIELD_EXPANDED_CLASSES : FIELD_CLASSES, 'disabled:cursor-not-allowed disabled:opacity-60']"
             data-testid="conversation-composer-field"
             @keydown="onFieldKeydown"
             @keydown.backspace="onBackspace"

@@ -391,6 +391,10 @@ function onCardAction(itemId: string, action: TaskCardAction): void {
     void runItem.run(itemId)
     return
   }
+  if (action === 'revisar') {
+    backlog.open(itemId)
+    return
+  }
   itemPlan.openDialog(itemId, PLAN_TAB_BY_ACTION[action])
 }
 
@@ -458,6 +462,7 @@ function onBatchTriage(): void {
   if (orderedSelected.length === 0) return
   triage.enqueueBatch(orderedSelected)
   clearSelection()
+  navigation.openTriage(orderedSelected[orderedSelected.length - 1])
 }
 
 watch(backlogCardIds, (ids) => {

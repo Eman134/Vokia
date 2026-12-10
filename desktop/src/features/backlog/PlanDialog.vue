@@ -11,8 +11,8 @@ import PlanPanel from './PlanPanel.vue'
 import { useBacklog } from './useBacklog'
 import { useItemPlan } from './useItemPlan'
 
-// Sem plano ou com a proposta esperando o usuário, o selo só repetiria o que o conteúdo do modal já mostra.
-const HIDDEN_BADGE_STATES: readonly BacklogState[] = ['vazio', 'proposto']
+// Sem plano, o selo só repetiria o que o conteúdo do modal já mostra.
+const HIDDEN_BADGE_STATES: readonly BacklogState[] = ['vazio']
 
 const backlog = useBacklog()
 const itemPlan = useItemPlan()

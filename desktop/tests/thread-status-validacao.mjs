@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
-const { threadStatus, splitThreads, showsAsThread, categorizeThreads, DONE_THREAD_RETENTION_MS } = jiti('../src/features/team/threadStatus.ts')
+const { threadStatus, splitThreads, showsAsThread, categorizeThreads, isScreenThreadDone, DONE_THREAD_RETENTION_MS } = jiti('../src/features/team/threadStatus.ts')
 
 const base = { column: 'In progress', isTriaging: false, hasOpenQuestion: false, hasPendingPermission: false, hasWorkingAgent: false }
 
@@ -47,4 +47,27 @@ test('categorias de threads: recentes primeiro, depois em andamento, prontas e c
     categories.map((c) => c.key),
     ['recent', 'in-progress', 'ready', 'done'],
   )
+})
+
+test('isScreenThreadDone bloqueia envio apenas quando thread ou subthread está concluída', () => {
+  const threads = {
+    '1': { status: 'done' },
+    '2': { status: 'idle' },
+    '2a': { status: 'done' },
+  }
+  const cols = {
+    '1': 'Done',
+    '2': 'In progress',
+    '2a': 'Done',
+    '3': 'Done',
+  }
+  const findThread = (id) => threads[id]
+  const findCol = (id) => cols[id]
+
+  assert.equal(isScreenThreadDone({ kind: 'general' }, findThread, findCol), false)
+  assert.equal(isScreenThreadDone({ kind: 'triage' }, findThread, findCol), false)
+  assert.equal(isScreenThreadDone({ kind: 'thread', itemId: '2' }, findThread, findCol), false)
+  assert.equal(isScreenThreadDone({ kind: 'thread', itemId: '1' }, findThread, findCol), true)
+  assert.equal(isScreenThreadDone({ kind: 'thread', itemId: '2', subItemId: '2a' }, findThread, findCol), true)
+  assert.equal(isScreenThreadDone({ kind: 'thread', itemId: '3' }, findThread, findCol), true)
 })

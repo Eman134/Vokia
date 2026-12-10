@@ -37,9 +37,8 @@ export type PlanDepth = 'rapido' | 'completo'
 export type PlanDetailLevel = 'basico' | 'medio' | 'detalhado'
 
 export const DEFAULT_PLAN_TAB: PlanTab = 'pedir'
-export const PLAN_TAB_BY_ACTION: Record<Exclude<TaskCardAction, 'iniciar'>, PlanTab> = {
+export const PLAN_TAB_BY_ACTION: Record<Exclude<TaskCardAction, 'iniciar' | 'revisar'>, PlanTab> = {
   triar: 'pedir',
-  revisar: 'pedir',
   vincular: 'vincular',
 }
 export const DEFAULT_DEPTH: PlanDepth = 'completo'
@@ -231,17 +230,19 @@ export const useItemPlan = defineStore('itemPlan', () => {
     note = '',
     detailLevel: PlanDetailLevel = DEFAULT_DETAIL_LEVEL,
     executionStyle?: TaskExecutionStyle | null,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const item = backlog.items.find((current) => current.id === itemId)
-    if (!item) return
+    if (!item) return false
     backlog.setPlanNote(itemId, note)
     if (executionStyle !== undefined && executionStyle !== (item.executionStyle ?? null)) {
       await backlog.setItemExecutionStyle(itemId, executionStyle)
     }
     void triage.requestTriage(item)
-    if (await dispatch(item, agent, buildPlanPrompt(item, depth, detailLevel, executionStyle))) {
+    const accepted = await dispatch(item, agent, buildPlanPrompt(item, depth, detailLevel, executionStyle))
+    if (accepted) {
       balloons.alert(PLAN_STARTED_TITLE, t('backlog.plan.startedBody', { agent: agentName(agent), title: item.title }))
     }
+    return accepted
   }
 
   async function requestAndWait(

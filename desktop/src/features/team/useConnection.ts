@@ -11,6 +11,7 @@ import { useDecisions } from '../decisions/useDecisions'
 import { dispatchVokiaEvent } from './eventRegistry'
 import { registerEventHandlers } from './eventHandlers'
 import { fetchDbProblem, type DbProblem } from '../projects/projectsApi'
+import { createOfflineGraceController } from './offlineGrace'
 import { useFeed } from './useFeed'
 import { useRoster } from './useRoster'
 
@@ -28,6 +29,16 @@ export const useConnection = defineStore('connection', () => {
   let stopListeningConnection: (() => void) | null = null
   let pollTimer: ReturnType<typeof setInterval> | null = null
   let pendingCheck: Promise<boolean> | null = null
+  const grace = createOfflineGraceController({
+    checkReachable: async () => {
+      const signalsAtStart = offlineSignals
+      const reachable = await checkConnection()
+      return reachable && signalsAtStart === offlineSignals
+    },
+    onOnlineChange: (nextOnline) => {
+      online.value = nextOnline
+    },
+  })
 
   function refreshConnection(): Promise<boolean> {
     if (pendingCheck === null) {
@@ -35,7 +46,11 @@ export const useConnection = defineStore('connection', () => {
       pendingCheck = checkConnection()
         .then((reachable) => {
           const stillOnline = reachable && offlineSignalsAtStart === offlineSignals
-          online.value = stillOnline
+          if (stillOnline) {
+            grace.markOnline()
+          } else {
+            grace.markPotentiallyOffline()
+          }
           return stillOnline
         })
         .finally(() => {
@@ -86,7 +101,7 @@ export const useConnection = defineStore('connection', () => {
         () => void refreshConnection(),
         () => {
           offlineSignals += 1
-          online.value = false
+          grace.markPotentiallyOffline()
         },
       )
       void refreshConnection()
@@ -107,6 +122,7 @@ export const useConnection = defineStore('connection', () => {
       clearInterval(pollTimer)
       pollTimer = null
     }
+    grace.dispose()
   }
 
   return {
