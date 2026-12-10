@@ -4,10 +4,14 @@ import { useI18n } from 'vue-i18n'
 import ProjectIcon from '../features/projects/ProjectIcon.vue'
 import { projectColorOf } from '../features/projects/projectColors'
 import { useProjects } from '../features/projects/useProjects'
-import { GENERAL_CHANNEL_NAME } from '../features/channels/channelRouting'
+import { GENERAL_CHANNEL_NAME, LOGS_CHANNEL_NAME } from '../features/channels/channelRouting'
 import { useChannels } from '../features/channels/useChannels'
 import { useLearningSuggestions } from '../features/memory/useLearningSuggestions'
+import { splitThreads } from '../features/team/threadStatus'
+import type { ConversationScreen } from '../features/team/timeline'
 import { useFeed } from '../features/team/useFeed'
+import { useRoster } from '../features/team/useRoster'
+import { useThreads } from '../features/team/useThreads'
 import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
 import { useWorkspaceTree } from '../features/workspaceTree/useWorkspaceTree'
 import { INK_FOCUS_CLASSES } from '../ui/handDrawn'
@@ -37,7 +41,7 @@ const CHECK_ICON = 'M3.5 8.5 6.5 11.5 12.5 5'
 const MEMORY_ICON =
   'M7.9 2.3 C5.8 2.2 4.7 3.4 4.8 5 C3.5 5.4 2.8 6.5 2.9 7.9 C2.9 9.1 3.6 10 4.6 10.4 C4.6 12.2 5.9 13.6 7.9 13.7 C9.9 13.6 11.2 12.2 11.2 10.4 C12.2 10 12.9 9.1 12.9 7.9 C13 6.5 12.3 5.4 11 5 C11.1 3.4 10 2.2 7.9 2.3 M7.9 2.5 V13.5 M5.2 7.5 Q6.5 7.2 7.8 7.6 M8.1 9.5 Q9.5 9.2 10.8 9.6'
 
-type OpenMenu = 'project' | 'page' | 'settings' | null
+type OpenMenu = 'project' | 'page' | 'conversation' | 'settings' | null
 
 const { t } = useI18n()
 const projects = useProjects()
@@ -47,12 +51,15 @@ const ptyTerminals = usePtyTerminals()
 const workspaceTree = useWorkspaceTree()
 const channels = useChannels()
 const feed = useFeed()
+const threads = useThreads()
+const roster = useRoster()
 const learningStore = useLearningSuggestions()
 
 const openMenu = ref<OpenMenu>(null)
 const barRef = ref<HTMLElement | null>(null)
 const projectTriggerRef = ref<HTMLElement | null>(null)
 const pageTriggerRef = ref<HTMLElement | null>(null)
+const conversationTriggerRef = ref<HTMLElement | null>(null)
 const settingsTriggerRef = ref<HTMLElement | null>(null)
 
 const terminalsTabActive = computed(() => ptyTerminals.workspaceOpen && !ptyTerminals.docked)
@@ -70,6 +77,22 @@ const isWorkModePage = computed(
   () => !terminalsTabActive.value && (navigation.page === 'conversas' || navigation.page === 'live-canvas'),
 )
 
+function shortThreadId(thread: { itemId: string; publicId?: string }): string | null {
+  const raw = (thread.publicId ?? thread.itemId).trim()
+  return raw.length > 0 && raw.length <= 12 ? raw : null
+}
+
+function formatThreadLabel(thread: { itemId: string; publicId?: string; title: string }): string {
+  const id = shortThreadId(thread)
+  return id ? `${id} · ${thread.title}` : thread.title
+}
+
+const orderedThreads = computed(() => {
+  const { active, done } = splitThreads(threads.threads)
+  const byRecent = (a: { lastActivity: number }, b: { lastActivity: number }) => b.lastActivity - a.lastActivity
+  return [...active.sort(byRecent), ...done.sort(byRecent)]
+})
+
 const conversationSubLabel = computed(() => {
   if (terminalsTabActive.value || navigation.page !== 'conversas') return null
   const screen = feed.screen
@@ -79,10 +102,17 @@ const conversationSubLabel = computed(() => {
     return found ? `#${found.name}` : null
   }
   if (screen.kind === 'triage') return t('nav.backlog')
-  if (screen.kind === 'logs') return 'logs'
+  if (screen.kind === 'logs') return LOGS_CHANNEL_NAME
   if (screen.kind === 'agent') return `@${screen.agent}`
   if (screen.kind === 'copy') return `@${screen.baseAgent}`
-  if (screen.kind === 'thread') return screen.subItemId ?? screen.itemId
+  if (screen.kind === 'thread') {
+    const thread = threads.find(screen.itemId)
+    if (screen.subItemId) {
+      const sub = thread?.subthreads.find((s) => s.itemId === screen.subItemId)
+      return sub ? formatThreadLabel(sub) : screen.subItemId
+    }
+    return thread ? formatThreadLabel(thread) : screen.itemId
+  }
   return null
 })
 
@@ -105,7 +135,13 @@ function closeMenus(restoreFocus = false): void {
   if (!restoreFocus) return
   if (prev === 'project') projectTriggerRef.value?.focus()
   else if (prev === 'page') pageTriggerRef.value?.focus()
+  else if (prev === 'conversation') conversationTriggerRef.value?.focus()
   else if (prev === 'settings') settingsTriggerRef.value?.focus()
+}
+
+function selectConversation(screen: ConversationScreen): void {
+  closeMenus()
+  feed.showScreen(screen)
 }
 
 async function selectProject(projectId: number): Promise<void> {
@@ -323,9 +359,174 @@ onUnmounted(() => {
 
         <template v-if="conversationSubLabel">
           <span class="text-graphite-soft max-sm:hidden" aria-hidden="true">›</span>
-          <span class="max-w-[160px] truncate px-1 text-tiny font-medium text-muted max-sm:hidden">
-            {{ conversationSubLabel }}
-          </span>
+          <div class="relative min-w-0 max-sm:hidden">
+            <button
+              ref="conversationTriggerRef"
+              type="button"
+              data-testid="breadcrumb-conversation-trigger"
+              :aria-expanded="openMenu === 'conversation'"
+              :aria-label="t('app.topBar.switchConversation')"
+              :title="conversationSubLabel"
+              :class="[
+                'group inline-flex max-w-[200px] cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-tiny font-medium transition-colors hover:bg-hover hover:text-ink',
+                openMenu === 'conversation' ? 'bg-surface-2 text-ink' : 'text-muted',
+                INK_FOCUS_CLASSES,
+              ]"
+              @click="toggleMenu('conversation')"
+            >
+              <span class="truncate">{{ conversationSubLabel }}</span>
+              <UiIcon
+                :path="CHEVRON_DOWN"
+                :size="11"
+                class="shrink-0 text-faint opacity-50 transition-opacity group-hover:opacity-100"
+              />
+            </button>
+
+            <div
+              v-if="openMenu === 'conversation'"
+              role="menu"
+              data-testid="breadcrumb-conversation-menu"
+              class="absolute left-0 top-full z-50 mt-1.5 flex max-h-80 w-64 flex-col gap-0.5 overflow-y-auto rounded-md border border-line bg-surface p-1.5 shadow-paper"
+            >
+              <p class="px-2 pt-0.5 pb-1 text-tiny font-semibold uppercase tracking-wide text-faint">
+                {{ t('team.sidebar.channels') }}
+              </p>
+              <button
+                type="button"
+                role="menuitem"
+                :class="[
+                  'flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
+                  feed.screen.kind === 'channel' && feed.screen.channel === GENERAL_CHANNEL_NAME
+                    ? 'bg-surface-2 font-semibold text-ink'
+                    : 'text-muted hover:bg-hover hover:text-ink',
+                  INK_FOCUS_CLASSES,
+                ]"
+                @click="selectConversation({ kind: 'channel', channel: GENERAL_CHANNEL_NAME })"
+              >
+                <span class="min-w-0 flex-1 truncate">#{{ GENERAL_CHANNEL_NAME }}</span>
+                <UiIcon
+                  v-if="feed.screen.kind === 'channel' && feed.screen.channel === GENERAL_CHANNEL_NAME"
+                  :path="CHECK_ICON"
+                  :size="12"
+                  class="shrink-0 text-accent"
+                />
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                :class="[
+                  'flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
+                  feed.screen.kind === 'triage' ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+                  INK_FOCUS_CLASSES,
+                ]"
+                @click="selectConversation({ kind: 'triage' })"
+              >
+                <span class="min-w-0 flex-1 truncate">{{ t('nav.backlog') }}</span>
+                <UiIcon v-if="feed.screen.kind === 'triage'" :path="CHECK_ICON" :size="12" class="shrink-0 text-accent" />
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                :class="[
+                  'flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
+                  feed.screen.kind === 'logs' ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+                  INK_FOCUS_CLASSES,
+                ]"
+                @click="selectConversation({ kind: 'logs' })"
+              >
+                <span class="min-w-0 flex-1 truncate">{{ LOGS_CHANNEL_NAME }}</span>
+                <UiIcon v-if="feed.screen.kind === 'logs'" :path="CHECK_ICON" :size="12" class="shrink-0 text-accent" />
+              </button>
+              <button
+                v-for="channel in channels.channels"
+                :key="channel.id"
+                type="button"
+                role="menuitem"
+                :class="[
+                  'flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
+                  feed.screen.kind === 'channel' && feed.screen.channel === channel.id
+                    ? 'bg-surface-2 font-semibold text-ink'
+                    : 'text-muted hover:bg-hover hover:text-ink',
+                  INK_FOCUS_CLASSES,
+                ]"
+                @click="selectConversation({ kind: 'channel', channel: channel.id })"
+              >
+                <span class="min-w-0 flex-1 truncate">#{{ channel.name }}</span>
+                <UiIcon
+                  v-if="feed.screen.kind === 'channel' && feed.screen.channel === channel.id"
+                  :path="CHECK_ICON"
+                  :size="12"
+                  class="shrink-0 text-accent"
+                />
+              </button>
+
+              <template v-if="orderedThreads.length > 0">
+                <div class="my-1 h-px shrink-0 bg-line" aria-hidden="true" />
+                <p class="px-2 pt-0.5 pb-1 text-tiny font-semibold uppercase tracking-wide text-faint">
+                  {{ t('team.sidebar.threads') }}
+                </p>
+                <button
+                  v-for="thread in orderedThreads"
+                  :key="thread.itemId"
+                  type="button"
+                  role="menuitem"
+                  :class="[
+                    'flex w-full cursor-pointer items-center gap-1.5 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
+                    feed.screen.kind === 'thread' && feed.screen.itemId === thread.itemId
+                      ? 'bg-surface-2 font-semibold text-ink'
+                      : thread.status === 'done'
+                        ? 'text-faint hover:bg-hover hover:text-ink'
+                        : 'text-muted hover:bg-hover hover:text-ink',
+                    INK_FOCUS_CLASSES,
+                  ]"
+                  @click="selectConversation({ kind: 'thread', itemId: thread.itemId })"
+                >
+                  <span
+                    v-if="shortThreadId(thread)"
+                    class="shrink-0 font-mono text-tiny font-semibold text-faint"
+                  >
+                    {{ shortThreadId(thread) }}
+                  </span>
+                  <span class="min-w-0 flex-1 truncate">{{ thread.title }}</span>
+                  <UiIcon
+                    v-if="feed.screen.kind === 'thread' && feed.screen.itemId === thread.itemId"
+                    :path="CHECK_ICON"
+                    :size="12"
+                    class="shrink-0 text-accent"
+                  />
+                </button>
+              </template>
+
+              <template v-if="roster.agents.length > 0">
+                <div class="my-1 h-px shrink-0 bg-line" aria-hidden="true" />
+                <p class="px-2 pt-0.5 pb-1 text-tiny font-semibold uppercase tracking-wide text-faint">
+                  {{ t('team.sidebar.agents') }}
+                </p>
+                <button
+                  v-for="agent in roster.agents"
+                  :key="agent.id"
+                  type="button"
+                  role="menuitem"
+                  :class="[
+                    'flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
+                    feed.screen.kind === 'agent' && feed.screen.agent === agent.id
+                      ? 'bg-surface-2 font-semibold text-ink'
+                      : 'text-muted hover:bg-hover hover:text-ink',
+                    INK_FOCUS_CLASSES,
+                  ]"
+                  @click="selectConversation({ kind: 'agent', agent: agent.id })"
+                >
+                  <span class="min-w-0 flex-1 truncate">@{{ agent.id }}</span>
+                  <UiIcon
+                    v-if="feed.screen.kind === 'agent' && feed.screen.agent === agent.id"
+                    :path="CHECK_ICON"
+                    :size="12"
+                    class="shrink-0 text-accent"
+                  />
+                </button>
+              </template>
+            </div>
+          </div>
         </template>
       </nav>
 
