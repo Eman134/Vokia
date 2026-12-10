@@ -15,7 +15,6 @@ use crate::i18n::{locale_from_app, tr};
 use crate::projects::worktree;
 
 pub(crate) const WORKSPACE_TREE_CHANGED_EVENT: &str = "workspace:tree-changed";
-const WORKSPACE_TREE_CHANGED_EVENT_ALIAS: () = ();
 const MAX_EDITABLE_FILE_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_COMPACTED_PREVIEW_BYTES: usize = 512 * 1024;
 const MAX_DIFF_LINES: usize = 2000;
