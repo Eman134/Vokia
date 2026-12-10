@@ -12,7 +12,10 @@ import UiSegmented from '../../ui/UiSegmented.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import { useNavigation } from '../../shell/useNavigation'
 import { useProjects } from '../projects/useProjects'
+import AgentPortrait from '../team/AgentPortrait.vue'
 import { useRoster } from '../team/useRoster'
+import { fileBasename } from '../workspaceTree/filePresentation'
+import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
 import { effectivePlanState } from './cardAction'
 import TaskCard from './TaskCard.vue'
 import BatchTriageBar from './BatchTriageBar.vue'
@@ -80,24 +83,24 @@ import { useTriage } from './useTriage'
 
 // Do md para cima a página não rola: cada coluna rola sozinha, e o cabeçalho e o "Novo pedido" ficam à vista.
 // A folga da barra de ação sai da página e vai para o fim de cada coluna.
-const PAGE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 md:gap-3 overflow-y-auto md:overflow-hidden ${PAGE_INSET_CLASSES} md:pb-0`
+const PAGE_CLASSES = `@container flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto @[40rem]:gap-3 @[40rem]:overflow-hidden ${PAGE_INSET_CLASSES} @[40rem]:pb-0`
 const FILTER_ROW_CLASSES = 'flex flex-wrap items-center justify-between gap-2'
 const SEARCH_INPUT_CLASSES =
-  'h-8 w-full min-w-[130px] flex-1 rounded-md border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-muted focus:border-ink focus:outline-none sm:min-w-[180px] sm:max-w-xs'
+  'h-8 w-full min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-muted focus:border-ink focus:outline-none sm:max-w-xs'
 const FILTER_SELECT_CLASSES =
   'h-8 cursor-pointer rounded-md border border-line bg-surface px-2 text-caption text-ink focus:border-ink focus:outline-none'
-const COLUMN_HEADER_CLASSES = 'sticky top-0 z-10 flex items-center justify-between gap-1 bg-bg pb-1'
-const COLUMN_TITLE_CLASSES = 'relative flex min-w-0 w-fit items-baseline gap-1.5 whitespace-nowrap pb-1 text-[clamp(0.8125rem,1.05vw,1.0625rem)] font-semibold text-ink'
-const COLUMN_COUNT_CLASSES = 'text-tiny lg:text-caption text-muted'
+const COLUMN_HEADER_CLASSES = 'sticky top-0 z-10 flex min-w-0 items-center justify-between gap-1 bg-bg pb-1'
+const COLUMN_TITLE_CLASSES = 'relative flex min-w-0 max-w-full items-baseline gap-1.5 pb-1 text-[clamp(0.8125rem,1.05vw,1.0625rem)] font-semibold text-ink'
+const COLUMN_COUNT_CLASSES = 'shrink-0 text-tiny @[56rem]:text-caption text-muted'
 const COLUMN_UNDERLINE_CLASSES = 'pointer-events-none absolute inset-x-0 bottom-0 h-1.5'
 const EMPTY_COLUMN_CLASSES = 'font-hand text-annotation text-faint'
-const GRID_SCROLL_CLASSES = 'min-w-0 md:min-h-0 md:flex-1 md:overflow-x-auto lg:overflow-x-visible'
-const GRID_BASE_CLASSES = 'grid min-w-0 grid-cols-1 items-start gap-2.5 lg:gap-3 md:h-full md:items-stretch'
-const GRID_EXPANDED_CLASSES = `${GRID_BASE_CLASSES} md:grid-cols-[repeat(5,minmax(10.5rem,1fr))] lg:grid-cols-5`
+const GRID_SCROLL_CLASSES = 'min-w-0 @[40rem]:min-h-0 @[40rem]:flex-1 @[40rem]:overflow-x-auto @[64rem]:overflow-x-visible'
+const GRID_BASE_CLASSES = 'grid min-w-0 grid-cols-1 items-start gap-2.5 @[64rem]:gap-3 @[40rem]:h-full @[40rem]:items-stretch'
+const GRID_EXPANDED_CLASSES = `${GRID_BASE_CLASSES} @[40rem]:grid-cols-[repeat(5,minmax(12.5rem,1fr))] @[64rem]:grid-cols-5`
 const GRID_COLLAPSED_CLASSES =
-  `${GRID_BASE_CLASSES} md:grid-cols-[repeat(4,minmax(10.5rem,1fr))_2.75rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem]`
+  `${GRID_BASE_CLASSES} @[40rem]:grid-cols-[repeat(4,minmax(12.5rem,1fr))_2.75rem] @[64rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem]`
 const DONE_COLUMN: BacklogColumn = 'Done'
-const COLUMN_CLASSES = 'relative flex min-w-0 flex-col gap-1.5 lg:gap-2.5 md:min-h-0 md:overflow-y-auto md:pb-bar-clearance md:px-1'
+const COLUMN_CLASSES = 'relative flex min-w-0 flex-col gap-1.5 @[64rem]:gap-2.5 @[40rem]:min-h-0 @[40rem]:overflow-y-auto @[40rem]:pb-bar-clearance @[40rem]:px-1'
 const BOARD_AREA_CLASSES = 'relative flex min-h-0 flex-1 flex-col'
 const EMPTY_BOARD_CLASSES = 'pointer-events-none absolute inset-0 flex items-center justify-center px-4 pb-14'
 
@@ -117,6 +120,40 @@ const triage = useTriage()
 const navigation = useNavigation()
 const projectsStore = useProjects()
 const roster = useRoster()
+const workspaceTree = useWorkspaceTree()
+const dropAgentId = ref<string | null>(null)
+const boardFileDragOver = ref(false)
+
+function onBoardFileDragOver(event: DragEvent): void {
+  if (!event.dataTransfer?.types.includes('application/x-vokia-file')) return
+  event.dataTransfer.dropEffect = 'copy'
+  boardFileDragOver.value = true
+}
+
+function onBoardFileDragLeave(event: DragEvent): void {
+  const current = event.currentTarget as HTMLElement | null
+  const related = event.relatedTarget as Node | null
+  if (current && related && current.contains(related)) return
+  boardFileDragOver.value = false
+}
+
+function onBoardFileDrop(event: DragEvent): void {
+  boardFileDragOver.value = false
+  workspaceTree.setDraggingFile(null)
+  const raw = event.dataTransfer?.getData('application/x-vokia-file')
+  if (!raw) return
+  try {
+    const parsed = JSON.parse(raw) as { relativePath?: string }
+    const rel = parsed.relativePath
+    if (!rel) return
+    backlog.startRequest({
+      title: fileBasename(rel),
+      description: `Arquivo relacionado: \`${rel}\``,
+    })
+  } catch {
+    // Ignora payload inválido.
+  }
+}
 const feed = useFeed()
 const projectName = computed(() => projectsStore.selected?.name ?? '')
 
@@ -597,13 +634,20 @@ function onWindowPointerUp(): void {
   const item = draggingItem.value
   const targetColumn = dragOverColumn.value
   const targetIndex = dragOverIndex.value
+  const targetAgent = dropAgentId.value
+  dropAgentId.value = null
   clearDragState()
   if (suppressNextClick) {
     requestAnimationFrame(() => {
       suppressNextClick = false
     })
   }
-  if (!item || !targetColumn) return
+  if (!item) return
+  if (targetAgent) {
+    void runItem.run(item.id, targetAgent)
+    return
+  }
+  if (!targetColumn) return
   void applyDrop(item, targetColumn, targetIndex)
 }
 
@@ -782,7 +826,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
             <path d="M3 5.7v7.1c0 .5.4.9.9.9h8.2c.5 0 .9-.4.9-.9V5.7" />
             <path d="M6.3 8.8h3.4" />
           </svg>
-          <span class="max-md:hidden">{{ t('backlog.page.archivedButton') }}</span>
+          <span class="@max-[34rem]:hidden">{{ t('backlog.page.archivedButton') }}</span>
         </button>
         <button
           type="button"
@@ -798,7 +842,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
             <path d="M2.5 8.2 8 11l5.5-2.8" />
             <path d="M2.5 11.2 8 14l5.5-2.8" />
           </svg>
-          <span class="max-md:hidden">{{ SPRINTS_BUTTON_LABEL }}</span>
+          <span class="@max-[34rem]:hidden">{{ SPRINTS_BUTTON_LABEL }}</span>
         </button>
         <UiCreateButton :disabled="!projectsStore.selected" @press="backlog.startRequest()">
           {{ NEW_REQUEST_LABEL }}
@@ -824,7 +868,50 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
     </div>
 
     <UiNotice v-if="backlog.loadError && !dismissedError" :text="LOAD_ERROR_PREFIX + backlog.loadError" @close="dismissedError = true" />
-    <div :class="BOARD_AREA_CLASSES">
+    <div
+      v-if="draggingId !== null && roster.agents.length > 0"
+      data-testid="tasks-agent-drop-bar"
+      class="flex flex-wrap items-center gap-1.5 rounded-md border border-dashed border-ink-pen/60 bg-accent-soft/20 px-3 py-1.5"
+    >
+      <span class="mr-1 text-tiny font-medium text-ink">{{ t('backlog.dragCardToAgentHint') }}</span>
+      <div
+        v-for="agent in roster.agents"
+        :key="agent.id"
+        :data-testid="`tasks-drop-agent-${agent.id}`"
+        :class="[
+          'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-tiny font-medium transition-colors',
+          dropAgentId === agent.id
+            ? 'border-ink-pen bg-accent-soft text-ink-pen ring-1 ring-ink-pen'
+            : 'border-line bg-surface text-ink',
+        ]"
+        @pointerenter="dropAgentId = agent.id"
+        @pointerleave="dropAgentId === agent.id && (dropAgentId = null)"
+      >
+        <AgentPortrait :who="agent.id" :size="16" class="shrink-0" />
+        <span>{{ agent.name }}</span>
+      </div>
+    </div>
+    <div
+      v-if="workspaceTree.draggingFilePath !== null || boardFileDragOver"
+      data-testid="tasks-file-drop-banner"
+      :class="[
+        'rounded-md border border-dashed px-3 py-1.5 text-center text-tiny font-medium transition-colors',
+        boardFileDragOver
+          ? 'border-ink-pen bg-accent-soft/35 text-ink-pen'
+          : 'border-accent/50 bg-accent-soft/15 text-muted',
+      ]"
+    >
+      {{ t('backlog.dropFileToCreate') }}
+      <span v-if="workspaceTree.draggingFilePath" class="ml-1 font-mono font-semibold text-ink">
+        ({{ fileBasename(workspaceTree.draggingFilePath) }})
+      </span>
+    </div>
+    <div
+      :class="BOARD_AREA_CLASSES"
+      @dragover.prevent="onBoardFileDragOver"
+      @dragleave="onBoardFileDragLeave"
+      @drop.prevent="onBoardFileDrop"
+    >
       <div :class="GRID_SCROLL_CLASSES">
         <div
           :key="projectsStore.selected?.id"
@@ -841,18 +928,18 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
               :data-drop-column="column.name"
               data-testid="done-collapsed-strip"
               :class="[
-                'relative flex min-w-0 rounded-md border border-line/60 bg-surface/60 transition-colors md:min-h-0 md:pb-bar-clearance',
+                'relative flex min-w-0 rounded-md border border-line/60 bg-surface/60 transition-colors @[40rem]:min-h-0 @[40rem]:pb-bar-clearance',
                 dragOverColumn === column.name && (columnDropAllowed(column.name) ? 'bg-accent-soft/25 ring-2 ring-accent/40' : 'opacity-65'),
               ]"
             >
               <UiHandDivider
                 v-if="colIndex > 0"
                 :seed="colIndex * 11 + 3"
-                class="absolute inset-y-2 -left-2 hidden h-[calc(100%-1rem)] text-graphite-soft/75 md:block"
+                class="absolute inset-y-2 -left-2 hidden h-[calc(100%-1rem)] text-graphite-soft/75 @[40rem]:block"
               />
               <button
                 type="button"
-                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-muted transition-colors hover:bg-hover hover:text-ink md:flex-col md:justify-start md:gap-3 md:px-1 md:py-2.5"
+                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-muted transition-colors hover:bg-hover hover:text-ink @[40rem]:flex-col @[40rem]:justify-start @[40rem]:gap-3 @[40rem]:px-1 @[40rem]:py-2.5"
                 :aria-label="`${DONE_EXPAND_LABEL} ${COLUMN_LABEL[column.name]}`"
                 :title="`${DONE_EXPAND_LABEL} ${COLUMN_LABEL[column.name]}`"
                 @click="toggleDoneCollapsed"
@@ -860,7 +947,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
                 <svg viewBox="0 0 16 16" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M10 3.5 5.5 8 10 12.5" />
                 </svg>
-                <span class="font-semibold text-small text-ink md:[writing-mode:vertical-rl] md:rotate-180">
+                <span class="font-semibold text-small text-ink @[40rem]:[writing-mode:vertical-rl] @[40rem]:rotate-180">
                   {{ COLUMN_LABEL[column.name] }}
                 </span>
                 <span :class="COLUMN_COUNT_CLASSES">{{ column.cards.length }}</span>
@@ -881,11 +968,11 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
               <UiHandDivider
                 v-if="colIndex > 0"
                 :seed="colIndex * 11 + 3"
-                class="absolute inset-y-2 -left-2 hidden h-[calc(100%-1rem)] text-graphite-soft/75 md:block"
+                class="absolute inset-y-2 -left-2 hidden h-[calc(100%-1rem)] text-graphite-soft/75 @[40rem]:block"
               />
               <div :class="COLUMN_HEADER_CLASSES">
                 <div :class="COLUMN_TITLE_CLASSES">
-                  <b>{{ COLUMN_LABEL[column.name] }}</b>
+                  <b class="truncate">{{ COLUMN_LABEL[column.name] }}</b>
                   <span :class="COLUMN_COUNT_CLASSES">{{ column.cards.length }}</span>
                   <UiHandLine :class="COLUMN_UNDERLINE_CLASSES" :style="{ color: colorVar(column.colorToken) }" />
                 </div>
