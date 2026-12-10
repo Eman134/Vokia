@@ -868,6 +868,34 @@
       "set_item_workspace_mode": {
         "description": "Sets where the card runs. Parameters: projectId, itemId, mode (auto follows the map's worktree policy; worktree always uses a worktree; local always uses the project folder).",
         "whenToUse": "To pin whether a card runs in its own worktree or in the project folder."
+      },
+      "hide_main_window": {
+        "description": "Hides the app's main window (it stays in the tray)."
+      },
+      "quit_app": {
+        "description": "Quits the app."
+      },
+      "list_workspace_dir": {
+        "description": "Lists a folder of the project or of one of its worktrees. Parameters: projectId, rootPath (optional; project folder or a project worktree), relativePath (optional, defaults to the root), showHidden (optional). Returns [{name, relativePath, isDir}].",
+        "whenToUse": "To browse the files of the project or of a worktree."
+      },
+      "workspace_git_status": {
+        "description": "Git status of the project folder or of one of its worktrees. Parameters: projectId, rootPath (optional). Returns {isGitRepo, branch, entries [{path, status}]}.",
+        "whenToUse": "To see the current branch and changed files before reading or editing."
+      },
+      "read_workspace_file": {
+        "description": "Reads a file of the project or of one of its worktrees. Parameters: projectId, rootPath (optional), relativePath. Returns content, preview, flags (binary, large, compacted), git status and diff lines.",
+        "whenToUse": "To read a project file along with its diff against git."
+      },
+      "write_workspace_file": {
+        "description": "Writes a text file of the project or of one of its worktrees. Parameters: projectId, rootPath (optional), relativePath, content.",
+        "whenToUse": "To save an edit to a project file."
+      },
+      "open_workspace_file": {
+        "description": "Opens a project file in the system's default program."
+      },
+      "reveal_workspace_file": {
+        "description": "Shows a project file in the system file manager."
       }
     },
     "schemas": {
