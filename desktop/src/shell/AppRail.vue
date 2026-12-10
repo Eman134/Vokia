@@ -104,7 +104,10 @@ async function togglePinProject(project: Project): Promise<void> {
   }
 }
 
+const terminalsTabActive = computed(() => ptyTerminals.workspaceOpen && !ptyTerminals.docked)
+
 function isActive(page: AppPage) {
+  if (terminalsTabActive.value) return false
   return page === railPage.value
 }
 
@@ -311,6 +314,7 @@ function toggleProject(project: Project) {
           expanded && 'w-full',
           ptyTerminals.workspaceOpen ? ITEM_ON : ITEM_OFF,
         ]"
+        :aria-current="terminalsTabActive ? 'page' : undefined"
         :aria-pressed="ptyTerminals.workspaceOpen"
         :aria-label="`${t('nav.terminals')} (${TERMINAL_SHORTCUT})`"
         :title="`${t('nav.terminals')} (${TERMINAL_SHORTCUT})`"
@@ -333,6 +337,7 @@ function toggleProject(project: Project) {
         >
           {{ ptyTerminals.totalCount }}
         </span>
+        <UiHandLine :class="[ACTIVE_MARK, handReveal(terminalsTabActive)]" />
       </button>
       <button
         type="button"

@@ -2,12 +2,12 @@
 import { computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
 import { useConnection } from './features/team/useConnection'
 import AppRail from './shell/AppRail.vue'
-import ProjectContextBar from './shell/ProjectContextBar.vue'
-import { isProjectPage, PAGE_LABELS, RAIL_COLLAPSED_WIDTH, RAIL_EXPANDED_WIDTH } from './shell/railNav'
+import AppTopBar from './shell/AppTopBar.vue'
+import { PAGE_LABELS, RAIL_COLLAPSED_WIDTH, RAIL_EXPANDED_WIDTH } from './shell/railNav'
 import { useNavigation } from './shell/useNavigation'
+import { useShellLayout } from './shell/useShellLayout'
 import { useRail } from './shell/useRail'
 import { PAGE_VIEWS } from './shell/pages'
-import { useProjects } from './features/projects/useProjects'
 import ActionBar from './features/team/ActionBar.vue'
 import ProviderProblemsCard from './features/providers/ProviderProblemsCard.vue'
 import { useProviderProblems } from './features/providers/useProviderProblems'
@@ -44,7 +44,7 @@ const { t } = useI18n()
 const connection = useConnection()
 const providerProblems = useProviderProblems()
 const navigation = useNavigation()
-const projects = useProjects()
+const shellLayout = useShellLayout()
 const rail = useRail()
 const backlog = useBacklog()
 const globalSearch = useGlobalSearch()
@@ -57,7 +57,8 @@ const guidedTour = useGuidedTour()
 const interruptedRuns = useInterruptedRuns()
 const workspaceTree = useWorkspaceTree()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
-const showRail = computed(() => navigation.page !== 'onboarding')
+const showTopBar = computed(() => navigation.page !== 'onboarding')
+const showRail = computed(() => navigation.page !== 'onboarding' && shellLayout.showRail)
 const workspaceReady = computed(
   () => connection.ready && !connection.startupError && navigation.page !== 'onboarding',
 )
@@ -68,7 +69,6 @@ watch(
   },
   { immediate: true },
 )
-const showProjectContext = computed(() => isProjectPage(navigation.page) && projects.selected !== null)
 const railWidth = computed(() => {
   if (!showRail.value) return 0
   return rail.expanded ? RAIL_EXPANDED_WIDTH : RAIL_COLLAPSED_WIDTH
@@ -124,7 +124,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
       :style="ptyTerminals.docked ? { paddingBottom: ptyTerminals.dockHeight } : undefined"
     >
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-        <ProjectContextBar v-if="showProjectContext" />
+        <AppTopBar v-if="showTopBar" />
         <div class="flex min-h-0 min-w-0 flex-1">
           <template v-if="pageViews">
             <component :is="view" v-for="(view, index) in pageViews" :key="index" />
@@ -140,8 +140,8 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
       <WorkspaceTreePanel v-if="workspaceTree.pinned" />
     </div>
     <WorkspaceTreePanel v-if="!workspaceTree.pinned" />
-    <WorkspaceTreeEdgeTab />
-    <ActionBar @compose="backlog.startRequest()" />
+    <WorkspaceTreeEdgeTab v-if="shellLayout.showFilesEdgeTab" />
+    <ActionBar v-if="shellLayout.showActionBar" @compose="backlog.startRequest()" />
   </div>
   <SplashScreen v-else />
   <NewRequestDialog />

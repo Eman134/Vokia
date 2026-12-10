@@ -15,6 +15,7 @@ import ProjectCard from './ProjectCard.vue'
 import ProjectEditForm from './ProjectEditForm.vue'
 import ContextGraphModal from '../memory/ContextGraphModal.vue'
 import { useGraphScan } from '../memory/useGraphScan'
+import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
 import { DEFAULT_JITTER, sketchCurvedArrow } from '../../ui/sketch/sketchPath'
 import { PROJECTS_COPY } from './projetosCopy'
 import {
@@ -42,6 +43,7 @@ const projectsStore = useProjects()
 const feed = useFeed()
 const consoleStore = useConsole()
 const graphScan = useGraphScan()
+const workspaceTree = useWorkspaceTree()
 
 const failure = ref<string | null>(null)
 const query = ref('')
@@ -122,6 +124,15 @@ async function confirmAndStartScan() {
   await graphScan.startScan(project)
 }
 
+async function openProjectFiles(project: Project): Promise<void> {
+  if (projectsStore.selected?.id !== project.id) {
+    await projectsStore.select(project.id)
+  }
+  if (!workspaceTree.visible) {
+    workspaceTree.toggleOpen()
+  }
+}
+
 onMounted(async () => {
   try {
     await projectsStore.load()
@@ -193,6 +204,7 @@ onMounted(async () => {
         @pin="togglePin(project)"
         @graph="graphProjectId = project.id"
         @scan="requestScan(project)"
+        @files="openProjectFiles(project)"
       />
     </div>
 

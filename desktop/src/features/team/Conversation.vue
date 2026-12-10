@@ -31,6 +31,8 @@ import AutoPermissionGroup from './AutoPermissionGroup.vue'
 import PermissionRow from './PermissionRow.vue'
 import DecisionCard from '../decisions/DecisionCard.vue'
 import { useDecisions } from '../decisions/useDecisions'
+import MemorySuggestionCard from './MemorySuggestionCard.vue'
+import { useLearningSuggestions } from '../memory/useLearningSuggestions'
 import AgentPortrait from './AgentPortrait.vue'
 import { PORTRAIT_SIZES } from './portraitArt'
 import { useRoster } from './useRoster'
@@ -66,9 +68,9 @@ const STATUS_DOT_CLASSES = 'absolute -right-0.5 -bottom-0.5 size-2 rounded-full 
 const PANEL_CLASSES =
   'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-paper min-h-[20rem] md:min-h-0 lg:flex-[1_1_420px]'
 // Altura fixa: conversa de agente (retrato, nome e papel) e canal ocupam o mesmo cabeçalho.
-const HEADER_CLASSES = 'flex h-11 shrink-0 items-center justify-between gap-3 border-b border-line px-3 md:h-12 md:gap-4 md:px-4.5'
+const HEADER_CLASSES = 'flex h-9.5 shrink-0 items-center justify-between gap-2.5 border-b border-line px-2.5 md:h-10.5 md:gap-3.5 md:px-3.5'
 // overflow-anchor desligado: useVirtualTimeline já compensa o scroll e o ancoramento do navegador duplicaria o ajuste.
-const BODY_CLASSES = `[overflow-anchor:none] flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2.5 md:px-4 md:py-3 ${HIDDEN_SCROLLBAR_CLASSES}`
+const BODY_CLASSES = `[overflow-anchor:none] flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-1.5 sm:px-3 md:px-4 md:py-2 ${HIDDEN_SCROLLBAR_CLASSES}`
 const CLEAR_BUTTON_CLASSES = `flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-ink ${INK_FOCUS_CLASSES}`
 const CLEAR_POPUP_CLASSES =
   'absolute right-0 top-full z-30 mt-1.5 flex w-64 flex-col gap-2.5 rounded-md border border-line bg-surface p-3 shadow-paper'
@@ -84,6 +86,7 @@ function triageRole(count: number): string {
 
 const feed = useFeed()
 const decisions = useDecisions()
+const learningSuggestions = useLearningSuggestions()
 // Consentimento para serviço externo também aparece no fio da conversa, onde o agente pediu.
 const consentCards = computed(() => decisions.cards.filter((card) => card.kind === 'consentimento'))
 const logs = useLogs()
@@ -148,6 +151,24 @@ const threadDecisionCards = computed(() => {
   return decisions.cards.filter(
     (card) => card.kind !== 'consentimento' && card.itemId !== null && (card.itemId === rootId || card.itemId.startsWith(`plano-${rootId}.`)),
   )
+})
+const visibleMemorySuggestions = computed(() => {
+  if (feed.screen.kind === 'logs' || projectsStore.selected === null) return []
+  const screen = feed.screen
+  return learningSuggestions.pendingSuggestions.filter((item) => {
+    if (learningSuggestions.snoozedIds.has(item.id)) return false
+    if (screen.kind === 'agent') {
+      return !item.sourceAgent || item.sourceAgent === screen.agent
+    }
+    if (screen.kind === 'copy') {
+      return !item.sourceAgent || item.sourceAgent === screen.baseAgent
+    }
+    if (screen.kind === 'thread') {
+      const targetId = screen.subItemId ?? screen.itemId
+      return !item.sourceCardId || item.sourceCardId === targetId
+    }
+    return true
+  })
 })
 
 watch(
@@ -665,7 +686,7 @@ watch(
       <ol
         v-if="feed.screen.kind !== 'logs'"
         ref="timelineList"
-        class="flex w-full min-w-0 flex-col gap-2"
+        class="flex w-full min-w-0 flex-col gap-1.5"
         :style="{
           paddingTop: `${virtualTimeline.virtualWindow.value.paddingTop}px`,
           paddingBottom: `${virtualTimeline.virtualWindow.value.paddingBottom}px`,
@@ -717,12 +738,17 @@ watch(
         </li>
       </ol>
       <div
-        v-if="feed.screen.kind !== 'logs' && (screenPermissions[0] || consentCards.length > 0 || threadDecisionCards.length > 0)"
+        v-if="feed.screen.kind !== 'logs' && (screenPermissions[0] || consentCards.length > 0 || threadDecisionCards.length > 0 || visibleMemorySuggestions.length > 0)"
         class="mt-2 flex w-full min-w-0 flex-col gap-2"
       >
         <PermissionRow v-if="screenPermissions[0]" :key="screenPermissions[0].id" :permission="screenPermissions[0]" :pending-count="screenPermissions.length" />
         <DecisionCard v-for="card in consentCards" :key="card.key" :card="card" />
         <DecisionCard v-for="card in threadDecisionCards" :key="card.key" :card="card" />
+        <MemorySuggestionCard
+          v-for="suggestion in visibleMemorySuggestions"
+          :key="suggestion.id"
+          :suggestion="suggestion"
+        />
       </div>
       <div
         role="status"

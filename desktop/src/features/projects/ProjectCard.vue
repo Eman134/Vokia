@@ -10,7 +10,7 @@ import { PROJECTS_COPY } from './projetosCopy'
 import type { Project } from './projectsApi'
 
 const props = defineProps<{ project: Project; scanning?: boolean }>()
-const emit = defineEmits<{ open: []; edit: []; pin: []; graph: []; scan: [] }>()
+const emit = defineEmits<{ open: []; edit: []; pin: []; graph: []; scan: []; files: [] }>()
 
 const { t } = useI18n()
 
@@ -52,6 +52,19 @@ const originLabel = computed(() =>
       </div>
 
       <div class="flex shrink-0 items-center gap-1">
+        <button
+          v-if="project.path.trim() !== ''"
+          type="button"
+          :class="[ICON_BUTTON_CLASSES, 'size-7!']"
+          :title="t('workspaceTree.toggleLabel')"
+          :aria-label="t('workspaceTree.toggleLabel')"
+          data-testid="project-card-files"
+          @click="emit('files')"
+        >
+          <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.3 1.5h4.7A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z" />
+          </svg>
+        </button>
         <button
           type="button"
           :class="[ICON_BUTTON_CLASSES, 'size-7!', project.pinned ? 'text-accent' : '']"

@@ -2,6 +2,22 @@
   "app": {
     "unbuiltPage": "Página ainda sem tela no app.",
     "projectContextAria": "Projeto ativo: {project} — {page}",
+    "topBar": {
+      "aria": "Barra superior de navegação",
+      "showRail": "Mostrar barra lateral",
+      "switchProject": "Trocar projeto",
+      "switchPage": "Trocar página",
+      "allProjects": "Todos os projetos",
+      "viewSettings": "Configurar partes visíveis",
+      "viewSettingsTitle": "Visualização da tela",
+      "toggleRail": "Barra lateral",
+      "toggleBreadcrumb": "Breadcrumb de navegação",
+      "togglePageTitle": "Título da página",
+      "toggleConversationSidebar": "Lista de canais e agentes",
+      "toggleFilesEdgeTab": "Aba lateral de arquivos",
+      "toggleActionBar": "Barra inferior de status",
+      "resetDefaults": "Restaurar padrão"
+    },
     "closeDialog": {
       "title": "Fechar o Vokia?",
       "message": "Escolha se deseja minimizar o aplicativo para a bandeja do sistema ou fechar tudo de vez.",
@@ -659,7 +675,12 @@
       "kindSkill": "Skill",
       "kindMemory": "Memória",
       "apply": "Aplicar",
-      "dismiss": "Descartar"
+      "accept": "Aceitar",
+      "dismiss": "Descartar",
+      "ignoreForNow": "Ignorar por agora",
+      "suggestedMemory": "sugeriu uma memória",
+      "suggestedSkill": "sugeriu uma skill",
+      "systemAgent": "Vokia"
     },
     "statusRing": {
       "flowStep": "Etapa {step} de {total} · {name}",

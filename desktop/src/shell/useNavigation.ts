@@ -5,6 +5,7 @@ import { useProjects } from '../features/projects/useProjects'
 import { useUserProfile } from '../features/profile/useUserProfile'
 import { useTriage } from '../features/backlog/useTriage'
 import { useFeed } from '../features/team/useFeed'
+import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
 import { DEFAULT_PAGE, PROJECT_LIST_PAGE, isProjectPage, type AppPage } from './railNav'
 
 export interface PendingMessageTarget {
@@ -40,6 +41,10 @@ export const useNavigation = defineStore('navigation', () => {
   }
 
   function goTo(target: AppPage): void {
+    const pty = usePtyTerminals()
+    if (pty.workspaceOpen && !pty.docked) {
+      pty.closeWorkspace()
+    }
     const selected = projects.selected
     if (selected && isProjectPage(target)) {
       lastPageByProject.set(selected.id, target)

@@ -61,8 +61,8 @@ const TRIAGE_ICON_PATH =
 const LOGS_ICON_PATH =
   'M2.6 3.3 Q8 2.7 13.4 3.4 Q13.9 8 13.3 12.7 Q8 13.3 2.7 12.6 Q2.1 8 2.6 3.3 M4.6 6.1 Q5.7 7 6.5 7.4 Q5.5 8.1 4.5 8.9 M7.6 8.9 Q9.4 8.7 11.2 9 M4.7 10.8 Q7.6 10.5 10.6 10.9'
 const PANEL_BASE_CLASSES =
-  'relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden p-1.5 max-md:max-h-[45vh] md:max-w-[calc(100%-17.5rem)] md:py-2 md:pl-1.5 md:pr-3'
-const PANEL_DEFAULT_WIDTH_CLASSES = 'md:w-56 lg:w-64 xl:w-72'
+  'relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden p-1 max-md:max-h-[42vh] md:max-w-[calc(100%-16rem)] md:py-1.5 md:pl-1 md:pr-2'
+const PANEL_DEFAULT_WIDTH_CLASSES = 'md:w-48 lg:w-56 xl:w-64'
 const PANEL_CUSTOM_WIDTH_CLASSES = 'md:w-[var(--sidebar-width)]'
 const QUEUE_BADGE_CLASSES =
   'absolute right-1.5 top-1 grid min-w-4 place-items-center rounded-full bg-accent-soft px-1 text-tiny font-semibold text-accent'
