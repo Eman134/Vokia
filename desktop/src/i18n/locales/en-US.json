@@ -16,6 +16,11 @@
       "toggleConversationSidebar": "Channels & agents sidebar",
       "toggleFilesEdgeTab": "Floating files tab",
       "toggleActionBar": "Bottom status bar",
+      "focusMode": "Focus mode",
+      "feedMode": "Feed",
+      "canvasMode": "Canvas",
+      "memoryAndGraph": "Memory & graph",
+      "moreProjects": "All projects (+{count})",
       "resetDefaults": "Reset defaults"
     },
     "closeDialog": {
@@ -3064,6 +3069,8 @@
       "effortDefinedTitle": "Set on card / triage",
       "noTasksInPeriod": "No tasks linked to turns in this period.",
       "byAgentTitle": "Consumption by agent",
+      "showDetails": "Show breakdown by agent, model & day",
+      "hideDetails": "Hide breakdown",
       "byModelTitle": "Consumption by model",
       "dailyTableTitle": "Daily table",
       "dailyTableMeta": "Exact numeric values · {badge}",

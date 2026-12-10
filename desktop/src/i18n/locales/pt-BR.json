@@ -16,6 +16,11 @@
       "toggleConversationSidebar": "Lista de canais e agentes",
       "toggleFilesEdgeTab": "Aba lateral de arquivos",
       "toggleActionBar": "Barra inferior de status",
+      "focusMode": "Modo foco",
+      "feedMode": "Feed",
+      "canvasMode": "Canvas",
+      "memoryAndGraph": "Memória e grafo",
+      "moreProjects": "Ver todos (+{count})",
       "resetDefaults": "Restaurar padrão"
     },
     "closeDialog": {
@@ -3064,6 +3069,8 @@
       "effortDefinedTitle": "Definido no card / triagem",
       "noTasksInPeriod": "Nenhuma task vinculada aos turnos deste período.",
       "byAgentTitle": "Consumo por agente",
+      "showDetails": "Ver detalhamento por agente, modelo e dia",
+      "hideDetails": "Ocultar detalhamento",
       "byModelTitle": "Consumo por modelo",
       "dailyTableTitle": "Tabela diária",
       "dailyTableMeta": "Valores numéricos exatos · {badge}",
