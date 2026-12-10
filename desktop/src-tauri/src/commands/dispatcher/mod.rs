@@ -397,15 +397,15 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("attachments", "read_attachment_preview", schema_read_attachment_preview),
     exposed("agents", "list_agents", empty_object_schema),
     exposed("agents", "available_providers", empty_object_schema),
-    user_only("agents", "create_agent", schema_draft),
-    user_only("agents", "update_agent", schema_id_draft),
-    user_only("agents", "delete_agent", schema_id),
-    user_only("agents", "set_agent_instructions", schema_set_agent_instructions),
+    confirm_by_user("agents", "create_agent", schema_draft),
+    confirm_by_user("agents", "update_agent", schema_id_draft),
+    confirm_by_user("agents", "delete_agent", schema_id),
+    confirm_by_user("agents", "set_agent_instructions", schema_set_agent_instructions),
     exposed("agents", "list_temporary_overrides", empty_object_schema),
     exposed("agents", "set_temporary_override", schema_set_temporary_override),
     exposed("agents", "clear_temporary_override", schema_agent),
     exposed("agents", "clear_all_temporary_overrides", empty_object_schema),
-    user_only("agents", "update_builtin_llm", schema_update_builtin_llm),
+    confirm_by_user("agents", "update_builtin_llm", schema_update_builtin_llm),
     exposed("roles", "role_list", empty_object_schema),
     exposed("roles", "role_create", schema_role_create),
     exposed("roles", "role_update", schema_id_edit),
@@ -590,24 +590,28 @@ pub async fn dispatch_for_project(
             let project_id = bound_project_id
                 .or_else(|| arguments.get("projectId").and_then(Value::as_i64))
                 .unwrap_or(0);
-            let outcome = command_consent::request_confirmation(
-                app,
-                &app.state::<AppState>(),
-                agent,
-                project_id,
-                canonical,
-                arguments,
-            )
-            .map(|decision_id| {
-                json!({
-                    "status": "awaiting_user_confirmation",
-                    "decisionId": decision_id,
-                    "command": canonical,
-                    "message": text(locale, "dispatcher.errors.confirmPending"),
+            let is_bypass = app.state::<AppState>().permissions.mode(project_id)
+                == crate::permissions::ExecutionMode::Bypass;
+            if !is_bypass {
+                let outcome = command_consent::request_confirmation(
+                    app,
+                    &app.state::<AppState>(),
+                    agent,
+                    project_id,
+                    canonical,
+                    arguments,
+                )
+                .map(|decision_id| {
+                    json!({
+                        "status": "awaiting_user_confirmation",
+                        "decisionId": decision_id,
+                        "command": canonical,
+                        "message": text(locale, "dispatcher.errors.confirmPending"),
+                    })
                 })
-            })
-            .map_err(|error| error.to_string());
-            return Some(outcome);
+                .map_err(|error| error.to_string());
+                return Some(outcome);
+            }
         }
     }
     Some(run(app, caller, bound_project_id, canonical, arguments).await)

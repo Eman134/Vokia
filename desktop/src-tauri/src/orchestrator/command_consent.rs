@@ -115,7 +115,7 @@ pub(crate) async fn apply_answer(
 }
 
 fn target_summary(arguments: &Value) -> Option<String> {
-    for key in ["itemId", "id", "channelId", "scope"] {
+    for key in ["itemId", "id", "agent", "channelId", "scope"] {
         if let Some(value) = arguments.get(key) {
             if let Some(text) = value.as_str() {
                 if !text.trim().is_empty() {
@@ -125,6 +125,15 @@ fn target_summary(arguments: &Value) -> Option<String> {
                 return Some(num.to_string());
             }
         }
+    }
+    if let Some(name) = arguments
+        .get("draft")
+        .and_then(|draft| draft.get("name"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+    {
+        return Some(name.to_string());
     }
     None
 }
@@ -190,6 +199,61 @@ fn confirmation_copy(
                     locale,
                     "Um agente pediu para apagar o histórico de conversa do projeto. Essa ação é irreversível.",
                     "An agent requested to clear the project's conversation history. This action cannot be undone.",
+                )
+            ),
+        ),
+        "create_agent" => (
+            tr(locale, "Criar novo agente?", "Create new agent?").to_string(),
+            format!(
+                "{}{target_suffix}",
+                tr(
+                    locale,
+                    "Um agente pediu para criar um novo agente no elenco.",
+                    "An agent requested to create a new agent in the roster.",
+                )
+            ),
+        ),
+        "update_agent" => (
+            tr(locale, "Editar agente?", "Update agent?").to_string(),
+            format!(
+                "{}{target_suffix}",
+                tr(
+                    locale,
+                    "Um agente pediu para alterar a configuração de um agente do elenco.",
+                    "An agent requested to update a roster agent's configuration.",
+                )
+            ),
+        ),
+        "delete_agent" => (
+            tr(locale, "Excluir agente?", "Delete agent?").to_string(),
+            format!(
+                "{}{target_suffix}",
+                tr(
+                    locale,
+                    "Um agente pediu para excluir este agente do elenco. Os cards dele passam ao Ember.",
+                    "An agent requested to delete this agent from the roster. Their cards will move to Ember.",
+                )
+            ),
+        ),
+        "set_agent_instructions" => (
+            tr(locale, "Alterar instruções do agente?", "Update agent instructions?").to_string(),
+            format!(
+                "{}{target_suffix}",
+                tr(
+                    locale,
+                    "Um agente pediu para alterar as instruções extras deste agente (a sessão dele será reiniciada).",
+                    "An agent requested to change this agent's extra instructions (their session will restart).",
+                )
+            ),
+        ),
+        "update_builtin_llm" => (
+            tr(locale, "Alterar LLM de agente embutido?", "Update built-in agent LLM?").to_string(),
+            format!(
+                "{}{target_suffix}",
+                tr(
+                    locale,
+                    "Um agente pediu para alterar o provedor ou modelo de um agente embutido.",
+                    "An agent requested to change a built-in agent's provider or model.",
                 )
             ),
         ),

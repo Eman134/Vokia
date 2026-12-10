@@ -347,3 +347,74 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
     assert!(ui_pt.contains("Comando exclusivo da interface gráfica"), "{ui_pt}");
     assert_eq!(CommandError::classify_message(ui_pt).code, "UI_ONLY");
 }
+
+#[test]
+fn agent_roster_commands_require_confirmation_unless_bypass_mode() {
+    let list = list_commands_filtered(Some("agents"));
+    for cmd_name in [
+        "create_agent",
+        "update_agent",
+        "delete_agent",
+        "set_agent_instructions",
+        "update_builtin_llm",
+    ] {
+        assert!(
+            list.iter().any(|c| c["name"] == cmd_name),
+            "{cmd_name} deve estar exposto no catálogo de agentes"
+        );
+        let meta = catalog()
+            .iter()
+            .find(|c| c.name == cmd_name)
+            .expect("comando registrado");
+        assert_eq!(meta.policy, CommandPolicy::ConfirmByUser);
+    }
+
+    let dir = temp_dir("agent-bypass");
+    let app = build_app(&dir);
+    let handle = app.handle();
+    let db_state = handle.state::<DbState>();
+    let db = db_state.require().unwrap();
+    let project_id = create_project(db, "Delta", "/tmp/delta");
+    let created = tauri::async_runtime::block_on(dispatch_for_project(
+        handle,
+        None,
+        Some(project_id),
+        "create_backlog_item",
+        json!({
+            "projectId": project_id,
+            "request": {
+                "title": "Card bypass",
+                "description": "Teste de bypass",
+                "origin": "usuario"
+            }
+        }),
+    ))
+    .unwrap()
+    .unwrap();
+    let item_id = created["id"].as_str().unwrap().to_string();
+    let agent = Agent::axiom();
+
+    // Em modo Bypass, ConfirmByUser executa diretamente sem abrir decisão
+    handle
+        .state::<AppState>()
+        .permissions
+        .set_mode(handle, project_id, crate::permissions::ExecutionMode::Bypass)
+        .unwrap();
+
+    let result = tauri::async_runtime::block_on(dispatch_for_project(
+        handle,
+        Some(&agent),
+        Some(project_id),
+        "delete_backlog_item",
+        json!({ "projectId": project_id, "itemId": item_id }),
+    ))
+    .unwrap()
+    .unwrap();
+    assert_ne!(result["status"], "awaiting_user_confirmation");
+
+    let snap = db.list_backlog(project_id).unwrap();
+    assert!(
+        !snap.items.iter().any(|item| item.id == item_id),
+        "em modo Bypass o comando ConfirmByUser deve executar imediatamente"
+    );
+}
