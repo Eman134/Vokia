@@ -467,6 +467,7 @@
     "clearError": "Não foi possível limpar a conversa: {error}",
     "logsSubtitle": "Erros, decisões e avisos do sistema",
     "threadPanelAria": "Painel da thread",
+    "toggleThreadFilters": "Mostrar ou ocultar participantes e subthreads",
     "allParticipants": "Todos ({count})",
     "subthreads": "Subthreads:",
     "taskProgressTitle": "Progresso da task",

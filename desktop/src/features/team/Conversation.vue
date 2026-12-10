@@ -66,7 +66,7 @@ const STATUS_DOT_CLASSES = 'absolute -right-0.5 -bottom-0.5 size-2 rounded-full 
 const PANEL_CLASSES =
   'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-paper min-h-[20rem] md:min-h-0 lg:flex-[1_1_420px]'
 // Altura fixa: conversa de agente (retrato, nome e papel) e canal ocupam o mesmo cabeçalho.
-const HEADER_CLASSES = 'flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line px-3 md:h-14 md:gap-4 md:px-4.5'
+const HEADER_CLASSES = 'flex h-11 shrink-0 items-center justify-between gap-3 border-b border-line px-3 md:h-12 md:gap-4 md:px-4.5'
 // overflow-anchor desligado: useVirtualTimeline já compensa o scroll e o ancoramento do navegador duplicaria o ajuste.
 const BODY_CLASSES = `[overflow-anchor:none] flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2.5 md:px-4 md:py-3 ${HIDDEN_SCROLLBAR_CLASSES}`
 const CLEAR_BUTTON_CLASSES = `flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-ink ${INK_FOCUS_CLASSES}`
@@ -118,6 +118,16 @@ const activeSubthread = computed(() => {
 const activeThreadTarget = computed(() => activeSubthread.value ?? activeThread.value)
 const activeThreadItemId = computed(() =>
   feed.screen.kind === 'thread' ? (feed.screen.subItemId ?? feed.screen.itemId) : undefined,
+)
+const threadFiltersExpanded = ref(false)
+const hasThreadFilters = computed(
+  () =>
+    feed.screen.kind === 'thread' &&
+    Boolean(activeThread.value) &&
+    ((activeThread.value?.participants.length ?? 0) > 0 || (activeThread.value?.subthreads.length ?? 0) > 0),
+)
+const hasActiveThreadFilter = computed(
+  () => feed.screen.kind === 'thread' && (feed.screen.agent !== undefined || feed.screen.subItemId !== undefined),
 )
 const threadRootId = computed(() => (feed.screen.kind === 'thread' ? feed.screen.itemId : undefined))
 const threadRunCards = computed(() =>
@@ -442,6 +452,37 @@ watch(
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-3">
+        <button
+          v-if="hasThreadFilters"
+          type="button"
+          :class="[CLEAR_BUTTON_CLASSES, 'relative', threadFiltersExpanded ? 'bg-surface-2 text-ink' : '']"
+          :title="t('team.toggleThreadFilters')"
+          :aria-label="t('team.toggleThreadFilters')"
+          :aria-expanded="threadFiltersExpanded"
+          data-testid="thread-filters-toggle"
+          @click="threadFiltersExpanded = !threadFiltersExpanded"
+        >
+          <svg
+            class="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span
+            v-if="hasActiveThreadFilter"
+            class="absolute right-1 top-1 size-1.5 rounded-full bg-accent"
+            aria-hidden="true"
+          />
+        </button>
         <div v-if="feed.timeline.length > 0" ref="clearWrap" class="relative flex items-center">
           <button
             type="button"
@@ -515,7 +556,7 @@ watch(
       </div>
     </div>
     <div
-      v-if="feed.screen.kind === 'thread' && activeThread && (activeThread.participants.length > 0 || activeThread.subthreads.length > 0)"
+      v-if="feed.screen.kind === 'thread' && hasThreadFilters && threadFiltersExpanded && activeThread"
       class="z-20 flex shrink-0 flex-col gap-1.5 border-b border-line bg-surface px-4 py-2"
       :aria-label="t('team.threadPanelAria')"
       data-testid="thread-instances-bar"

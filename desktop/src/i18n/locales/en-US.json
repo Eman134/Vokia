@@ -467,6 +467,7 @@
     "clearError": "Could not clear conversation: {error}",
     "logsSubtitle": "System errors, decisions, and notices",
     "threadPanelAria": "Thread panel",
+    "toggleThreadFilters": "Show or hide participants and subthreads",
     "allParticipants": "All ({count})",
     "subthreads": "Subthreads:",
     "taskProgressTitle": "Task progress",
