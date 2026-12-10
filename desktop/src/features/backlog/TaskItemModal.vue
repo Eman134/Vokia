@@ -21,6 +21,7 @@ import {
   STATE_BADGE,
 } from './backlogLabels'
 import { returnTask } from './backlogApi'
+import { effectivePlanState } from './cardAction'
 import { FIBONACCI_EFFORT_META } from './effort'
 import { useFeed } from '../team/useFeed'
 import { useDecisions } from '../decisions/useDecisions'
@@ -237,7 +238,9 @@ const breakdown = computed(() =>
     ? breakdownOf(item.value, proposal.value, itemStages.value, stageFlow.value)
     : undefined,
 )
-const planState = computed(() => (item.value ? itemPlan.stateFor(item.value) : 'vazio'))
+const planState = computed(() =>
+  item.value ? effectivePlanState(itemPlan.stateFor(item.value), item.value) : 'vazio',
+)
 const hasOwnProposal = computed(() =>
   item.value !== null && Boolean(itemPlan.planOf(item.value.id).proposal?.trim()),
 )

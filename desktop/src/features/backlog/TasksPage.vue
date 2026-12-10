@@ -13,6 +13,7 @@ import UiSkeleton from '../../ui/UiSkeleton.vue'
 import { useNavigation } from '../../shell/useNavigation'
 import { useProjects } from '../projects/useProjects'
 import { useRoster } from '../team/useRoster'
+import { effectivePlanState } from './cardAction'
 import TaskCard from './TaskCard.vue'
 import BatchTriageBar from './BatchTriageBar.vue'
 import SprintManagerModal from './SprintManagerModal.vue'
@@ -432,7 +433,7 @@ const batchBarRef = ref<InstanceType<typeof BatchTriageBar> | null>(null)
 const selection = ref(createEmptySelection())
 
 function canSelectForTriage(item: BacklogItem): boolean {
-  return !NON_TRIAGEABLE_STATES.includes(itemPlan.stateFor(item)) && !triage.isQueued(item.id)
+  return !NON_TRIAGEABLE_STATES.includes(effectivePlanState(itemPlan.stateFor(item), item)) && !triage.isQueued(item.id)
 }
 
 const backlogCardIds = computed(
@@ -649,7 +650,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
     return
   }
 
-  const state = itemPlan.stateFor(item)
+  const state = effectivePlanState(itemPlan.stateFor(item), item)
   if (state === 'triagem' || state === 'gerando') {
     itemPlan.cancel(item.id)
   }
@@ -997,7 +998,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
                       :key="item.id"
                       :item="item"
                       :column="column.name"
-                      :state="itemPlan.stateFor(item)"
+                      :state="effectivePlanState(itemPlan.stateFor(item), item)"
                       :plan-line="itemPlan.lineFor(item)"
                       :proposal="itemPlan.proposalFor(item)"
                       :sprint-name="backlog.sprintById(item.sprintId)?.name"
@@ -1050,7 +1051,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
                   <TaskCard
                     :item="item"
                     :column="column.name"
-                    :state="itemPlan.stateFor(item)"
+                    :state="effectivePlanState(itemPlan.stateFor(item), item)"
                     :plan-line="itemPlan.lineFor(item)"
                     :proposal="itemPlan.proposalFor(item)"
                     :sprint-name="backlog.sprintById(item.sprintId)?.name"
@@ -1107,7 +1108,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
         <TaskCard
           :item="draggingItem"
           :column="columnOf(draggingItem)"
-          :state="itemPlan.stateFor(draggingItem)"
+          :state="effectivePlanState(itemPlan.stateFor(draggingItem), draggingItem)"
           :plan-line="itemPlan.lineFor(draggingItem)"
           :proposal="itemPlan.proposalFor(draggingItem)"
           :sprint-name="backlog.sprintById(draggingItem.sprintId)?.name"

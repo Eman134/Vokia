@@ -4,8 +4,12 @@ import { DEFAULT_COLUMN, READY_COLUMN, type BacklogColumn, type BacklogItem, typ
 export type CardAction = { label: ActionLabel; id: TaskCardAction }
 
 // Card de agente nasce em `triagem` sem triagem rodando (triageStep vazio): precisa oferecer Triar e Vincular como o `vazio`.
-function effectiveState(state: BacklogState, item: Pick<BacklogItem, 'triageStep'>): BacklogState {
+export function effectivePlanState(state: BacklogState, item: Pick<BacklogItem, 'triageStep'>): BacklogState {
   return state === 'triagem' && item.triageStep === undefined ? 'vazio' : state
+}
+
+function effectiveState(state: BacklogState, item: Pick<BacklogItem, 'triageStep'>): BacklogState {
+  return effectivePlanState(state, item)
 }
 
 export function cardActionFor(

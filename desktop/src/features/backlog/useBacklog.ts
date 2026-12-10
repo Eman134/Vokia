@@ -76,7 +76,6 @@ export const useBacklog = defineStore('backlog', () => {
             (item) =>
               (item.column ?? DEFAULT_COLUMN) === DEFAULT_COLUMN &&
               (item.triageStep !== undefined ||
-                item.state === 'triagem' ||
                 item.state === 'gerando' ||
                 item.state === 'proposto'),
           )
