@@ -5,7 +5,7 @@ import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiIcon from '../../ui/UiIcon.vue'
-import { attachFileDragPreview, fileIconSpec, splitFileName } from './filePresentation'
+import { fileBasename, fileIconSpec, splitFileName } from './filePresentation'
 import { useWorkspaceTree } from './useWorkspaceTree'
 import WorkspaceTreeNode from './WorkspaceTreeNode.vue'
 import type { WorkspaceGitFileStatus } from './workspaceTreeApi'
@@ -62,13 +62,8 @@ function startResize(event: PointerEvent): void {
   window.addEventListener('pointerup', onUp)
 }
 
-function onFileDragStart(event: DragEvent, relativePath: string): void {
-  tree.setDraggingFile(relativePath)
-  attachFileDragPreview(event, relativePath, tree.absolutePathOf(relativePath))
-}
-
-function onFileDragEnd(): void {
-  tree.setDraggingFile(null)
+function onFilePointerDown(event: PointerEvent, relativePath: string): void {
+  tree.startFileDrag(relativePath, event)
 }
 
 function openTreeMenu(event: MouseEvent, target: { path: string; isDir: boolean }): void {
@@ -313,12 +308,10 @@ onUnmounted(() => {
         >
           <button
             type="button"
-            draggable="true"
             class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
             :title="path"
-            @click="tree.selectOpenFile(path)"
-            @dragstart="onFileDragStart($event, path)"
-            @dragend="onFileDragEnd"
+            @click="tree.consumeSuppressedClick() || tree.selectOpenFile(path)"
+            @pointerdown="onFilePointerDown($event, path)"
           >
             <UiIcon
               :path="fileIconSpec(path).path"
@@ -375,10 +368,8 @@ onUnmounted(() => {
           ]"
           :title="entry.path"
           :data-testid="`tree-changed-${entry.path}`"
-          draggable="true"
-          @click="tree.openFile(entry.path)"
-          @dragstart="onFileDragStart($event, entry.path)"
-          @dragend="onFileDragEnd"
+          @click="tree.consumeSuppressedClick() || tree.openFile(entry.path)"
+          @pointerdown="onFilePointerDown($event, entry.path)"
           @contextmenu.prevent="openTreeMenu($event, { path: entry.path, isDir: false })"
         >
           <span class="flex min-w-0 flex-1 items-center gap-1.5" :class="STATUS_BADGE[entry.status].className">
@@ -506,6 +497,32 @@ onUnmounted(() => {
             {{ t('workspaceTree.tabMenu.close') }}
           </button>
         </template>
+      </div>
+    </Teleport>
+
+    <Teleport to="body">
+      <div
+        v-if="tree.draggingFilePath && tree.dragPointer"
+        data-testid="file-drag-ghost"
+        class="pointer-events-none fixed z-[9999] inline-flex max-w-[240px] items-center gap-1.5 rounded-md border bg-surface px-2.5 py-1.5 font-mono text-tiny font-semibold text-ink shadow-paper"
+        :class="tree.dragOverComposer ? 'border-ink-pen ring-2 ring-ink-pen/25' : 'border-line'"
+        :style="{
+          left: `${tree.dragPointer.x + 14}px`,
+          top: `${tree.dragPointer.y + 14}px`,
+        }"
+      >
+        <UiIcon
+          :path="fileIconSpec(tree.draggingFilePath).path"
+          :size="14"
+          :class="['shrink-0', fileIconSpec(tree.draggingFilePath).colorClass]"
+        />
+        <span class="truncate">{{ fileBasename(tree.draggingFilePath) }}</span>
+        <span
+          v-if="tree.dragOverComposer"
+          class="shrink-0 rounded-xs bg-accent-soft px-1 text-[10px] font-bold text-ink-pen"
+        >
+          +
+        </span>
       </div>
     </Teleport>
   </aside>

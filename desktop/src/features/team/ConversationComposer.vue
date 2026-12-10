@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiButton from '../../ui/UiButton.vue'
@@ -86,7 +86,20 @@ const navigation = useNavigation()
 const { draft, confirmed, submit, attachments, isThreadDone } = useComposerSubmit('conversation')
 const workspaceTree = useWorkspaceTree()
 const dragOverFile = ref(false)
+const isDragOver = computed(() => !isThreadDone.value && (dragOverFile.value || workspaceTree.dragOverComposer))
 const showDropTarget = computed(() => !isThreadDone.value && (dragOverFile.value || workspaceTree.draggingFilePath !== null))
+
+let unregisterDropHandler: (() => void) | null = null
+onMounted(() => {
+  unregisterDropHandler = workspaceTree.registerComposerDropHandler(async (absolutePath) => {
+    if (isThreadDone.value) return
+    await attachments.addPaths([absolutePath])
+  })
+})
+onUnmounted(() => {
+  unregisterDropHandler?.()
+  unregisterDropHandler = null
+})
 const draggingLabel = computed(() =>
   workspaceTree.draggingFilePath ? fileBasename(workspaceTree.draggingFilePath) : null,
 )
@@ -570,10 +583,11 @@ async function useChip(id: string): Promise<void> {
         </li>
       </ul>
       <div
+        data-composer-drop-zone
         :class="[
           'relative transition-all',
           expanded ? PILL_EXPANDED_CLASSES : PILL_CLASSES,
-          dragOverFile
+          isDragOver
             ? 'border-dashed border-ink-pen bg-accent-soft/35 ring-2 ring-ink-pen/30'
             : showDropTarget
               ? 'border-dashed border-accent/60 bg-accent-soft/15'
@@ -594,7 +608,7 @@ async function useChip(id: string): Promise<void> {
             :size="13"
             :class="['shrink-0', draggingIcon.colorClass]"
           />
-          <span>{{ dragOverFile ? t('team.composer.dropToAttach') : t('team.composer.dropHint') }}</span>
+          <span>{{ isDragOver ? t('team.composer.dropToAttach') : t('team.composer.dropHint') }}</span>
           <span v-if="draggingLabel" class="max-w-[200px] truncate font-mono font-semibold text-ink-pen">
             {{ draggingLabel }}
           </span>

@@ -27,6 +27,8 @@ const MIN_EDITOR_WIDTH_PCT = 30
 const MAX_EDITOR_WIDTH_PCT = 78
 const POLL_INTERVAL_MS = 3000
 const REFRESH_DEBOUNCE_MS = 350
+const DRAG_START_DISTANCE_PX = 6
+const COMPOSER_DROP_ZONE_SELECTOR = '[data-composer-drop-zone]'
 
 export type WorkspaceEditorLayout = 'hidden' | 'split' | 'full' | 'collapsed'
 
@@ -82,6 +84,8 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
 
   const activeFilePath = ref<string | null>(null)
   const draggingFilePath = ref<string | null>(null)
+  const dragPointer = ref<{ x: number; y: number } | null>(null)
+  const dragOverComposer = ref(false)
   const openFiles = ref<string[]>([])
   const pinnedFiles = ref<Set<string>>(new Set())
   const editorLayout = ref<WorkspaceEditorLayout>('hidden')
@@ -333,6 +337,86 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     draggingFilePath.value = relativePath
   }
 
+  let composerDropHandler: ((absolutePath: string) => void | Promise<void>) | null = null
+  let suppressedClick = false
+  let stopActiveDrag: (() => void) | null = null
+
+  function registerComposerDropHandler(handler: (absolutePath: string) => void | Promise<void>): () => void {
+    composerDropHandler = handler
+    return () => {
+      if (composerDropHandler === handler) composerDropHandler = null
+    }
+  }
+
+  function consumeSuppressedClick(): boolean {
+    if (!suppressedClick) return false
+    suppressedClick = false
+    return true
+  }
+
+  function startFileDrag(relativePath: string, event: PointerEvent): void {
+    if (event.button !== 0) return
+    stopActiveDrag?.()
+    const startX = event.clientX
+    const startY = event.clientY
+    let active = false
+    let prevCursor = ''
+
+    const isOverComposer = (x: number, y: number): boolean =>
+      Boolean(document.elementFromPoint(x, y)?.closest(COMPOSER_DROP_ZONE_SELECTOR))
+
+    const cleanup = (): void => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      if (active) {
+        document.body.style.cursor = prevCursor
+        document.body.classList.remove('select-none')
+      }
+      draggingFilePath.value = null
+      dragPointer.value = null
+      dragOverComposer.value = false
+      stopActiveDrag = null
+    }
+
+    const onMove = (moveEvent: PointerEvent): void => {
+      if (!active) {
+        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < DRAG_START_DISTANCE_PX) return
+        active = true
+        prevCursor = document.body.style.cursor
+        document.body.style.cursor = 'grabbing'
+        document.body.classList.add('select-none')
+        draggingFilePath.value = relativePath
+      }
+      dragPointer.value = { x: moveEvent.clientX, y: moveEvent.clientY }
+      dragOverComposer.value = isOverComposer(moveEvent.clientX, moveEvent.clientY)
+    }
+
+    const onUp = (upEvent: PointerEvent): void => {
+      const wasActive = active
+      const droppedOnComposer = wasActive && isOverComposer(upEvent.clientX, upEvent.clientY)
+      cleanup()
+      if (wasActive) {
+        suppressedClick = true
+        requestAnimationFrame(() => {
+          suppressedClick = false
+        })
+      }
+      if (droppedOnComposer && composerDropHandler) {
+        void composerDropHandler(absolutePathOf(relativePath))
+      }
+    }
+
+    const onCancel = (): void => {
+      cleanup()
+    }
+
+    stopActiveDrag = cleanup
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+  }
+
   function setFileDirty(relativePath: string, dirty: boolean): void {
     const has = dirtyFiles.value.has(relativePath)
     if (has === dirty) return
@@ -572,6 +656,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   void startListeners()
 
   onScopeDispose(() => {
+    stopActiveDrag?.()
     if (refreshTimer !== null) clearTimeout(refreshTimer)
     if (pollTimer !== null) clearInterval(pollTimer)
     unlistenTree?.()
@@ -604,7 +689,12 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     changedCount,
     activeFilePath,
     draggingFilePath,
+    dragPointer,
+    dragOverComposer,
     setDraggingFile,
+    startFileDrag,
+    consumeSuppressedClick,
+    registerComposerDropHandler,
     openFiles,
     pinnedFiles,
     editorLayout,
