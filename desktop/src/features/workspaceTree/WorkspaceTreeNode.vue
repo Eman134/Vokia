@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import UiIcon from '../../ui/UiIcon.vue'
-import { fileIconSpec, splitFileName } from './filePresentation'
+import { attachFileDragPreview, fileIconSpec, splitFileName } from './filePresentation'
 import { useWorkspaceTree } from './useWorkspaceTree'
 import type { WorkspaceDirEntry, WorkspaceGitFileStatus } from './workspaceTreeApi'
 
@@ -12,6 +12,9 @@ const props = defineProps<{
 }>()
 
 const tree = useWorkspaceTree()
+const openTreeContextMenu = inject<
+  ((event: MouseEvent, target: { path: string; isDir: boolean }) => void) | undefined
+>('openTreeContextMenu', undefined)
 
 const STATUS_BADGE: Record<WorkspaceGitFileStatus, { letter: string; className: string }> = {
   modified: { letter: 'M', className: 'text-warn' },
@@ -52,6 +55,16 @@ function onClick(): void {
   }
   void tree.openFile(props.entry.relativePath)
 }
+
+function onDragStart(event: DragEvent): void {
+  if (props.entry.isDir) return
+  tree.setDraggingFile(props.entry.relativePath)
+  attachFileDragPreview(event, props.entry.relativePath, tree.absolutePathOf(props.entry.relativePath))
+}
+
+function onDragEnd(): void {
+  tree.setDraggingFile(null)
+}
 </script>
 
 <template>
@@ -62,7 +75,11 @@ function onClick(): void {
       :style="{ paddingLeft: `${depth * 12 + 8}px` }"
       :title="entry.relativePath"
       :data-testid="`tree-node-${entry.relativePath}`"
+      :draggable="!entry.isDir"
       @click="onClick"
+      @dragstart="onDragStart"
+      @dragend="onDragEnd"
+      @contextmenu.prevent="openTreeContextMenu?.($event, { path: entry.relativePath, isDir: entry.isDir })"
     >
       <span class="inline-flex size-3.5 shrink-0 items-center justify-center text-muted">
         <svg

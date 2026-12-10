@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { fileExtOf, fileUrlOf, mediaKindOf } from '../artifacts/preview/artifactMedia'
 import MarkdownText from '../team/MarkdownText.vue'
@@ -8,8 +8,13 @@ import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiButton from '../../ui/UiButton.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiIcon from '../../ui/UiIcon.vue'
+import { useNavigation } from '../../shell/useNavigation'
+import { useBacklog } from '../backlog/useBacklog'
+import { useProjects } from '../projects/useProjects'
+import { useFeed } from '../team/useFeed'
+import { composerDraftKey, useConversationDrafts } from '../team/useConversationDrafts'
 import { highlightCodeLine, isCodeFileExtension } from './codeHighlight'
-import { fileIconSpec, splitFileName } from './filePresentation'
+import { attachFileDragPreview, fileIconSpec, splitFileName } from './filePresentation'
 import { useWorkspaceTree } from './useWorkspaceTree'
 import type { WorkspaceGitFileStatus } from './workspaceTreeApi'
 
@@ -27,6 +32,7 @@ const CLOSE_ICON = 'M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5'
 const EDIT_ICON = 'M11.2 2.6 13.4 4.8 5.6 12.6 3 13.2 3.6 10.6Z'
 const DISCARD_ICON = 'M4 6.5h6.2a3.2 3.2 0 1 1 0 6.4H7M6.4 4.1 4 6.5l2.4 2.4'
 const SAVE_ICON = 'M3 2.5h8.2l2.3 2.3v8.7H3zM5.2 2.5v3.3h4.8V2.5M5.2 13.5V9.2h5.6v4.3'
+const PIN_ICON = 'M5.5 2.5h5M6 2.5v4L4.5 9h7L10 6.5v-4M8 9v4.5'
 
 const STATUS_BADGE: Record<WorkspaceGitFileStatus, { letter: string; className: string }> = {
   modified: { letter: 'M', className: 'text-warn' },
@@ -46,6 +52,11 @@ const STATUS_COLORS: Record<WorkspaceGitFileStatus, string> = {
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
+const navigation = useNavigation()
+const backlog = useBacklog()
+const projects = useProjects()
+const feed = useFeed()
+const draftsStore = useConversationDrafts()
 
 const editorRef = ref<HTMLTextAreaElement>()
 const editorHighlightRef = ref<HTMLElement>()
@@ -57,6 +68,12 @@ const copied = ref(false)
 const savedNotice = ref(false)
 const zoomed = ref(false)
 const actionError = ref<string | null>(null)
+const tabMenu = ref<{ path: string; x: number; y: number } | null>(null)
+const tabMenuRef = ref<HTMLElement>()
+const draggingTabPath = ref<string | null>(null)
+const dragOverTabPath = ref<string | null>(null)
+const codeBodyRef = ref<HTMLElement>()
+const codeSelection = ref<{ text: string; x: number; y: number } | null>(null)
 let copyTimer: ReturnType<typeof setTimeout> | null = null
 let savedTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -117,6 +134,7 @@ watch(
     editing.value = false
     zoomed.value = false
     actionError.value = null
+    codeSelection.value = null
     tab.value = defaultTabForOpen()
   },
 )
@@ -213,6 +231,186 @@ function onKeydown(event: KeyboardEvent): void {
   }
 }
 
+const tabMenuIndex = computed(() =>
+  tabMenu.value ? tree.openFiles.indexOf(tabMenu.value.path) : -1,
+)
+const tabMenuIsPinned = computed(() =>
+  tabMenu.value ? tree.pinnedFiles.has(tabMenu.value.path) : false,
+)
+
+function openTabMenu(event: MouseEvent, path: string): void {
+  const menuW = 220
+  const menuH = 340
+  const x = Math.max(8, Math.min(event.clientX, window.innerWidth - menuW))
+  const y = Math.max(8, Math.min(event.clientY, window.innerHeight - menuH))
+  tabMenu.value = { path, x, y }
+}
+
+function closeTabMenu(): void {
+  tabMenu.value = null
+}
+
+async function copyText(value: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(value)
+  } catch {
+    actionError.value = t('workspaceTree.fileModal.copyFailed')
+  }
+}
+
+async function runTabMenuAction(action: string): Promise<void> {
+  const target = tabMenu.value?.path
+  closeTabMenu()
+  if (!target) return
+  switch (action) {
+    case 'close':
+      await tree.closeOpenFile(target)
+      break
+    case 'closeOthers':
+      await tree.closeOtherFiles(target)
+      break
+    case 'closeRight':
+      await tree.closeFilesToRight(target)
+      break
+    case 'closeLeft':
+      await tree.closeFilesToLeft(target)
+      break
+    case 'closeSaved':
+      await tree.closeSavedFiles()
+      break
+    case 'closeAll':
+      await tree.closeAllFiles()
+      break
+    case 'pin':
+      tree.togglePinTab(target)
+      break
+    case 'copyPath':
+      await copyText(tree.absolutePathOf(target))
+      break
+    case 'copyRelative':
+      await copyText(target)
+      break
+    case 'reveal':
+      await runExternalAction(() => tree.revealPath(target))
+      break
+  }
+}
+
+function onTabDragStart(event: DragEvent, path: string): void {
+  draggingTabPath.value = path
+  tree.setDraggingFile(path)
+  attachFileDragPreview(event, path, tree.absolutePathOf(path))
+}
+
+function onTabDragOver(event: DragEvent, targetPath: string): void {
+  if (!draggingTabPath.value || draggingTabPath.value === targetPath) return
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  dragOverTabPath.value = targetPath
+}
+
+function onTabDrop(targetPath: string): void {
+  const from = draggingTabPath.value
+  dragOverTabPath.value = null
+  if (from && from !== targetPath) {
+    tree.reorderOpenFiles(from, targetPath)
+  }
+}
+
+function onTabDragEnd(): void {
+  draggingTabPath.value = null
+  dragOverTabPath.value = null
+  tree.setDraggingFile(null)
+}
+
+function captureCodeSelection(): void {
+  if (tab.value !== 'file') {
+    codeSelection.value = null
+    return
+  }
+  const el = editorRef.value
+  if (editing.value && el) {
+    const start = el.selectionStart ?? 0
+    const end = el.selectionEnd ?? 0
+    const selected = el.value.slice(start, end).trim()
+    if (!selected) {
+      codeSelection.value = null
+      return
+    }
+    const rect = el.getBoundingClientRect()
+    codeSelection.value = {
+      text: selected,
+      x: Math.min(rect.left + 24, window.innerWidth - 260),
+      y: Math.max(48, rect.top + 12),
+    }
+    return
+  }
+  const sel = window.getSelection()
+  const selected = sel?.toString().trim() ?? ''
+  if (!selected || !sel || sel.rangeCount === 0 || !codeBodyRef.value?.contains(sel.anchorNode)) {
+    codeSelection.value = null
+    return
+  }
+  const rect = sel.getRangeAt(0).getBoundingClientRect()
+  codeSelection.value = {
+    text: selected,
+    x: Math.max(12, Math.min(rect.left, window.innerWidth - 260)),
+    y: Math.max(48, rect.top - 42),
+  }
+}
+
+function formatSnippetBlock(path: string, snippet: string): string {
+  const lang = ext.value || ''
+  return `Arquivo \`${path}\`:\n\`\`\`${lang}\n${snippet}\n\`\`\``
+}
+
+function sendSnippetToWork(): void {
+  const path = tree.activeFilePath
+  const snippet = codeSelection.value?.text
+  codeSelection.value = null
+  if (!path || !snippet) return
+  const key = composerDraftKey('conversation', projects.selected?.id, feed.screen)
+  const existing = draftsStore.getText(key).trim()
+  const block = formatSnippetBlock(path, snippet)
+  draftsStore.setText(key, existing ? `${existing}\n\n${block}\n` : `${block}\n`)
+  if (tree.editorLayout === 'full') tree.setEditorLayout('split')
+  navigation.goTo('conversas')
+}
+
+function createCardFromSnippet(): void {
+  const path = tree.activeFilePath
+  const snippet = codeSelection.value?.text
+  codeSelection.value = null
+  if (!path || !snippet) return
+  backlog.startRequest({
+    title: splitFileName(path).stem ? `Ajuste em ${splitFileName(path).stem}${splitFileName(path).ext}` : path,
+    description: formatSnippetBlock(path, snippet),
+  })
+}
+
+function onGlobalPointerDown(event: PointerEvent): void {
+  if (!tabMenu.value) return
+  const node = event.target as Node | null
+  if (node && tabMenuRef.value?.contains(node)) return
+  closeTabMenu()
+}
+
+function onGlobalKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && tabMenu.value) {
+    event.stopPropagation()
+    closeTabMenu()
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onGlobalPointerDown)
+  document.addEventListener('keydown', onGlobalKeydown)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('pointerdown', onGlobalPointerDown)
+  document.removeEventListener('keydown', onGlobalKeydown)
+})
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
@@ -250,12 +448,21 @@ function diffPrefix(kind: string): string {
         <div
           v-for="path in tree.openFiles"
           :key="path"
+          draggable="true"
           :class="[
             'group relative flex h-8 max-w-[200px] shrink-0 items-center gap-1.5 rounded-t-sm px-2.5 text-caption transition-colors',
             path === tree.activeFilePath
               ? 'bg-surface font-medium text-ink'
               : 'text-muted hover:bg-hover hover:text-ink',
+            dragOverTabPath === path ? 'ring-1 ring-accent bg-accent-soft/40' : '',
           ]"
+          @dragstart="onTabDragStart($event, path)"
+          @dragover.prevent="onTabDragOver($event, path)"
+          @dragleave="dragOverTabPath === path && (dragOverTabPath = null)"
+          @drop.prevent="onTabDrop(path)"
+          @dragend="onTabDragEnd"
+          @contextmenu.prevent="openTabMenu($event, path)"
+          @auxclick.middle.prevent="tree.closeOpenFile(path)"
         >
           <button
             type="button"
@@ -274,6 +481,12 @@ function diffPrefix(kind: string): string {
               <span class="min-w-0 truncate">{{ splitFileName(path).stem }}</span>
               <span v-if="splitFileName(path).ext" class="shrink-0">{{ splitFileName(path).ext }}</span>
             </span>
+            <UiIcon
+              v-if="tree.pinnedFiles.has(path)"
+              :path="PIN_ICON"
+              :size="11"
+              class="shrink-0 text-accent"
+            />
             <span
               v-if="tree.gitStatusByPath.get(path)"
               class="shrink-0 font-mono text-[10px] font-bold"
@@ -311,31 +524,13 @@ function diffPrefix(kind: string): string {
       <div class="flex shrink-0 items-center gap-0.5 pl-1">
         <button
           type="button"
-          data-testid="editor-layout-split"
-          :title="t('workspaceTree.splitLayout')"
-          :aria-pressed="tree.editorLayout === 'split'"
-          :class="[
-            'grid size-7 cursor-pointer place-items-center rounded-sm transition-colors',
-            INK_FOCUS_CLASSES,
-            tree.editorLayout === 'split' ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
-          ]"
-          @click="tree.setEditorLayout('split')"
+          :data-testid="tree.editorLayout === 'full' ? 'editor-layout-split' : 'editor-layout-full'"
+          :title="tree.editorLayout === 'full' ? t('workspaceTree.splitLayout') : t('workspaceTree.fullLayout')"
+          :aria-label="tree.editorLayout === 'full' ? t('workspaceTree.splitLayout') : t('workspaceTree.fullLayout')"
+          :class="`grid size-7 cursor-pointer place-items-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
+          @click="tree.setEditorLayout(tree.editorLayout === 'full' ? 'split' : 'full')"
         >
-          <UiIcon :path="SPLIT_ICON" :size="13" />
-        </button>
-        <button
-          type="button"
-          data-testid="editor-layout-full"
-          :title="t('workspaceTree.fullLayout')"
-          :aria-pressed="tree.editorLayout === 'full'"
-          :class="[
-            'grid size-7 cursor-pointer place-items-center rounded-sm transition-colors',
-            INK_FOCUS_CLASSES,
-            tree.editorLayout === 'full' ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
-          ]"
-          @click="tree.setEditorLayout('full')"
-        >
-          <UiIcon :path="FULL_ICON" :size="13" />
+          <UiIcon :path="tree.editorLayout === 'full' ? SPLIT_ICON : FULL_ICON" :size="13" />
         </button>
         <button
           type="button"
@@ -456,7 +651,12 @@ function diffPrefix(kind: string): string {
     </header>
 
     <!-- Corpo -->
-    <div class="min-h-0 flex-1 overflow-hidden bg-paper">
+    <div
+      ref="codeBodyRef"
+      class="min-h-0 flex-1 overflow-hidden bg-paper"
+      @mouseup="captureCodeSelection"
+      @keyup="captureCodeSelection"
+    >
       <div v-if="tree.fileLoading" class="flex h-full items-center justify-center text-caption text-muted">
         {{ t('common.loading') }}
       </div>
@@ -664,5 +864,128 @@ function diffPrefix(kind: string): string {
         </UiButton>
       </div>
     </footer>
+
+    <Teleport to="body">
+      <div
+        v-if="tabMenu"
+        ref="tabMenuRef"
+        role="menu"
+        data-testid="editor-tab-context-menu"
+        :style="{ left: `${tabMenu.x}px`, top: `${tabMenu.y}px` }"
+        class="fixed z-60 flex w-52 flex-col gap-0.5 rounded-md border border-line bg-surface p-1.5 text-small shadow-paper"
+      >
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+          @click="runTabMenuAction('close')"
+        >
+          {{ t('workspaceTree.tabMenu.close') }}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          :disabled="tree.openFiles.length <= 1"
+          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40"
+          @click="runTabMenuAction('closeOthers')"
+        >
+          {{ t('workspaceTree.tabMenu.closeOthers') }}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          :disabled="tabMenuIndex === -1 || tabMenuIndex >= tree.openFiles.length - 1"
+          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40"
+          @click="runTabMenuAction('closeRight')"
+        >
+          {{ t('workspaceTree.tabMenu.closeRight') }}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          :disabled="tabMenuIndex <= 0"
+          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40"
+          @click="runTabMenuAction('closeLeft')"
+        >
+          {{ t('workspaceTree.tabMenu.closeLeft') }}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+          @click="runTabMenuAction('closeSaved')"
+        >
+          {{ t('workspaceTree.tabMenu.closeSaved') }}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+          @click="runTabMenuAction('closeAll')"
+        >
+          {{ t('workspaceTree.tabMenu.closeAll') }}
+        </button>
+        <div class="my-1 h-px bg-line" aria-hidden="true" />
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+          @click="runTabMenuAction('pin')"
+        >
+          {{ tabMenuIsPinned ? t('workspaceTree.tabMenu.unpin') : t('workspaceTree.tabMenu.pin') }}
+        </button>
+        <div class="my-1 h-px bg-line" aria-hidden="true" />
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+          @click="runTabMenuAction('copyPath')"
+        >
+          {{ t('workspaceTree.tabMenu.copyPath') }}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+          @click="runTabMenuAction('copyRelative')"
+        >
+          {{ t('workspaceTree.tabMenu.copyRelativePath') }}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+          @click="runTabMenuAction('reveal')"
+        >
+          {{ t('workspaceTree.tabMenu.reveal') }}
+        </button>
+      </div>
+    </Teleport>
+
+    <Teleport to="body">
+      <div
+        v-if="codeSelection"
+        data-testid="editor-selection-popover"
+        :style="{ left: `${codeSelection.x}px`, top: `${codeSelection.y}px` }"
+        class="fixed z-60 flex items-center gap-1 rounded-md border border-line bg-surface p-1 text-tiny shadow-paper"
+        @mousedown.prevent
+      >
+        <button
+          type="button"
+          class="cursor-pointer rounded-sm px-2 py-1 font-medium text-ink transition-colors hover:bg-hover"
+          @click="sendSnippetToWork"
+        >
+          {{ t('workspaceTree.selection.sendToWork') }}
+        </button>
+        <span class="h-3.5 w-px bg-line" aria-hidden="true" />
+        <button
+          type="button"
+          class="cursor-pointer rounded-sm px-2 py-1 font-medium text-accent transition-colors hover:bg-hover"
+          @click="createCardFromSnippet"
+        >
+          {{ t('workspaceTree.selection.createCard') }}
+        </button>
+      </div>
+    </Teleport>
   </section>
 </template>

@@ -83,3 +83,68 @@ export function fileIconSpec(pathOrName: string): FileIconSpec {
   }
   return { path: ICON_DEFAULT, colorClass: 'text-muted' }
 }
+
+export function attachFileDragPreview(
+  event: DragEvent,
+  relativePath: string,
+  absolutePath: string,
+): void {
+  if (!event.dataTransfer) return
+  event.dataTransfer.effectAllowed = 'copy'
+  event.dataTransfer.setData(
+    'application/x-vokia-file',
+    JSON.stringify({ relativePath, absolutePath }),
+  )
+  event.dataTransfer.setData('text/plain', relativePath)
+
+  const parts = splitFileName(relativePath)
+  const spec = fileIconSpec(relativePath)
+  const ghost = document.createElement('div')
+  ghost.style.position = 'fixed'
+  ghost.style.top = '-9999px'
+  ghost.style.left = '-9999px'
+  ghost.style.zIndex = '9999'
+  ghost.style.display = 'inline-flex'
+  ghost.style.alignItems = 'center'
+  ghost.style.gap = '6px'
+  ghost.style.maxWidth = '240px'
+  ghost.style.padding = '6px 10px'
+  ghost.style.borderRadius = '8px'
+  ghost.style.border = '1px solid var(--color-ink-pen, #2f4f9e)'
+  ghost.style.background = 'var(--color-surface, #fffdf9)'
+  ghost.style.color = 'var(--color-ink, #1c1c21)'
+  ghost.style.boxShadow = '0 6px 18px rgba(0,0,0,0.16)'
+  ghost.style.fontFamily = 'var(--font-mono, monospace)'
+  ghost.style.fontSize = '12px'
+  ghost.style.fontWeight = '600'
+  ghost.style.pointerEvents = 'none'
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', '0 0 16 16')
+  svg.setAttribute('width', '14')
+  svg.setAttribute('height', '14')
+  svg.setAttribute('fill', 'none')
+  svg.setAttribute('stroke', 'currentColor')
+  svg.setAttribute('stroke-width', '1.5')
+  svg.setAttribute('stroke-linecap', 'round')
+  svg.setAttribute('stroke-linejoin', 'round')
+  svg.style.flexShrink = '0'
+  svg.className.baseVal = spec.colorClass
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  p.setAttribute('d', spec.path)
+  svg.appendChild(p)
+
+  const label = document.createElement('span')
+  label.style.overflow = 'hidden'
+  label.style.textOverflow = 'ellipsis'
+  label.style.whiteSpace = 'nowrap'
+  label.textContent = `${parts.stem}${parts.ext}`
+
+  ghost.appendChild(svg)
+  ghost.appendChild(label)
+  document.body.appendChild(ghost)
+  event.dataTransfer.setDragImage(ghost, 14, 16)
+  requestAnimationFrame(() => {
+    ghost.remove()
+  })
+}

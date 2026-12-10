@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, provide, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiIcon from '../../ui/UiIcon.vue'
-import { fileIconSpec, splitFileName } from './filePresentation'
+import { attachFileDragPreview, fileIconSpec, splitFileName } from './filePresentation'
 import { useWorkspaceTree } from './useWorkspaceTree'
 import WorkspaceTreeNode from './WorkspaceTreeNode.vue'
 import type { WorkspaceGitFileStatus } from './workspaceTreeApi'
@@ -13,6 +13,8 @@ import type { WorkspaceGitFileStatus } from './workspaceTreeApi'
 const { t } = useI18n()
 const tree = useWorkspaceTree()
 const panelRef = ref<HTMLElement>()
+const treeMenu = ref<{ path: string; isDir: boolean; x: number; y: number } | null>(null)
+const treeMenuRef = ref<HTMLElement>()
 
 const STATUS_BADGE: Record<WorkspaceGitFileStatus, { letter: string; className: string }> = {
   modified: { letter: 'M', className: 'text-warn' },
@@ -60,9 +62,82 @@ function startResize(event: PointerEvent): void {
   window.addEventListener('pointerup', onUp)
 }
 
+function onFileDragStart(event: DragEvent, relativePath: string): void {
+  tree.setDraggingFile(relativePath)
+  attachFileDragPreview(event, relativePath, tree.absolutePathOf(relativePath))
+}
+
+function onFileDragEnd(): void {
+  tree.setDraggingFile(null)
+}
+
+function openTreeMenu(event: MouseEvent, target: { path: string; isDir: boolean }): void {
+  const menuW = 220
+  const menuH = 300
+  const x = Math.max(8, Math.min(event.clientX, window.innerWidth - menuW))
+  const y = Math.max(8, Math.min(event.clientY, window.innerHeight - menuH))
+  treeMenu.value = { path: target.path, isDir: target.isDir, x, y }
+}
+
+provide('openTreeContextMenu', openTreeMenu)
+
+function closeTreeMenu(): void {
+  treeMenu.value = null
+}
+
+async function copyTreeText(value: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(value)
+  } catch {
+    // Ignora falha de clipboard.
+  }
+}
+
+async function runTreeMenuAction(action: string): Promise<void> {
+  const current = treeMenu.value
+  closeTreeMenu()
+  if (!current) return
+  switch (action) {
+    case 'open':
+      await tree.openFile(current.path)
+      break
+    case 'openFull':
+      await tree.openFile(current.path)
+      tree.setEditorLayout('full')
+      break
+    case 'openExternal':
+      await tree.openExternalPath(current.path)
+      break
+    case 'reveal':
+      await tree.revealPath(current.path)
+      break
+    case 'copyPath':
+      await copyTreeText(tree.absolutePathOf(current.path))
+      break
+    case 'copyRelative':
+      await copyTreeText(current.path)
+      break
+    case 'toggleDir':
+      await tree.toggleDir(current.path)
+      break
+    case 'refreshDir':
+      await tree.loadDir(current.path)
+      break
+    case 'pinTab':
+      tree.togglePinTab(current.path)
+      break
+    case 'closeTab':
+      await tree.closeOpenFile(current.path)
+      break
+  }
+}
+
 function onDocumentPointerDown(event: PointerEvent): void {
-  if (!tree.visible || tree.pinned || tree.activeFilePath !== null) return
   const target = event.target as Node | null
+  if (treeMenu.value && (!target || !treeMenuRef.value?.contains(target))) {
+    closeTreeMenu()
+  }
+  if (!tree.visible || tree.pinned || tree.activeFilePath !== null) return
   if (!target) return
   if (panelRef.value?.contains(target)) return
   tree.closePopup()
@@ -70,6 +145,11 @@ function onDocumentPointerDown(event: PointerEvent): void {
 
 function onDocumentKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape') return
+  if (treeMenu.value) {
+    event.stopPropagation()
+    closeTreeMenu()
+    return
+  }
   if (!tree.visible || tree.pinned || tree.activeFilePath !== null) return
   tree.closePopup()
 }
@@ -229,12 +309,16 @@ onUnmounted(() => {
               ? 'bg-accent-soft font-medium text-ink'
               : 'text-muted hover:bg-hover hover:text-ink'
           "
+          @contextmenu.prevent="openTreeMenu($event, { path, isDir: false })"
         >
           <button
             type="button"
+            draggable="true"
             class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
             :title="path"
             @click="tree.selectOpenFile(path)"
+            @dragstart="onFileDragStart($event, path)"
+            @dragend="onFileDragEnd"
           >
             <UiIcon
               :path="fileIconSpec(path).path"
@@ -291,7 +375,11 @@ onUnmounted(() => {
           ]"
           :title="entry.path"
           :data-testid="`tree-changed-${entry.path}`"
+          draggable="true"
           @click="tree.openFile(entry.path)"
+          @dragstart="onFileDragStart($event, entry.path)"
+          @dragend="onFileDragEnd"
+          @contextmenu.prevent="openTreeMenu($event, { path: entry.path, isDir: false })"
         >
           <span class="flex min-w-0 flex-1 items-center gap-1.5" :class="STATUS_BADGE[entry.status].className">
             <UiIcon :path="fileIconSpec(entry.path).path" :size="13" :class="['shrink-0', fileIconSpec(entry.path).colorClass]" />
@@ -320,5 +408,105 @@ onUnmounted(() => {
         />
       </template>
     </div>
+
+    <Teleport to="body">
+      <div
+        v-if="treeMenu"
+        ref="treeMenuRef"
+        role="menu"
+        data-testid="workspace-tree-context-menu"
+        :style="{ left: `${treeMenu.x}px`, top: `${treeMenu.y}px` }"
+        class="fixed z-60 flex w-52 flex-col gap-0.5 rounded-md border border-line bg-surface p-1.5 text-small shadow-paper"
+      >
+        <template v-if="!treeMenu.isDir">
+          <button
+            type="button"
+            role="menuitem"
+            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+            @click="runTreeMenuAction('open')"
+          >
+            {{ t('workspaceTree.treeMenu.open') }}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+            @click="runTreeMenuAction('openFull')"
+          >
+            {{ t('workspaceTree.treeMenu.openFull') }}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+            @click="runTreeMenuAction('openExternal')"
+          >
+            {{ t('workspaceTree.treeMenu.openExternal') }}
+          </button>
+        </template>
+        <template v-else>
+          <button
+            type="button"
+            role="menuitem"
+            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+            @click="runTreeMenuAction('toggleDir')"
+          >
+            {{ tree.expandedDirs.has(treeMenu.path) ? t('workspaceTree.treeMenu.collapse') : t('workspaceTree.treeMenu.expand') }}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+            @click="runTreeMenuAction('refreshDir')"
+          >
+            {{ t('workspaceTree.treeMenu.refreshDir') }}
+          </button>
+        </template>
+        <div class="my-1 h-px bg-line" aria-hidden="true" />
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+          @click="runTreeMenuAction('copyPath')"
+        >
+          {{ t('workspaceTree.tabMenu.copyPath') }}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+          @click="runTreeMenuAction('copyRelative')"
+        >
+          {{ t('workspaceTree.tabMenu.copyRelativePath') }}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+          @click="runTreeMenuAction('reveal')"
+        >
+          {{ t('workspaceTree.tabMenu.reveal') }}
+        </button>
+        <template v-if="!treeMenu.isDir && tree.openFiles.includes(treeMenu.path)">
+          <div class="my-1 h-px bg-line" aria-hidden="true" />
+          <button
+            type="button"
+            role="menuitem"
+            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+            @click="runTreeMenuAction('pinTab')"
+          >
+            {{ tree.pinnedFiles.has(treeMenu.path) ? t('workspaceTree.tabMenu.unpin') : t('workspaceTree.tabMenu.pin') }}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
+            @click="runTreeMenuAction('closeTab')"
+          >
+            {{ t('workspaceTree.tabMenu.close') }}
+          </button>
+        </template>
+      </div>
+    </Teleport>
   </aside>
 </template>

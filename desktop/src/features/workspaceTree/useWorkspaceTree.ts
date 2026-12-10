@@ -81,7 +81,9 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   const gitEntries = ref<{ path: string; status: WorkspaceGitFileStatus }[]>([])
 
   const activeFilePath = ref<string | null>(null)
+  const draggingFilePath = ref<string | null>(null)
   const openFiles = ref<string[]>([])
+  const pinnedFiles = ref<Set<string>>(new Set())
   const editorLayout = ref<WorkspaceEditorLayout>('hidden')
   const editorWidthPct = ref(readStoredEditorWidthPct())
   const dirtyFiles = ref<Set<string>>(new Set())
@@ -327,6 +329,10 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     }
   }
 
+  function setDraggingFile(relativePath: string | null): void {
+    draggingFilePath.value = relativePath
+  }
+
   function setFileDirty(relativePath: string, dirty: boolean): void {
     const has = dirtyFiles.value.has(relativePath)
     if (has === dirty) return
@@ -334,6 +340,118 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     if (dirty) next.add(relativePath)
     else next.delete(relativePath)
     dirtyFiles.value = next
+  }
+
+  function orderOpenFilesWithPins(list: string[], pins: Set<string>): string[] {
+    return [...list].sort((a, b) => {
+      const pa = pins.has(a) ? 0 : 1
+      const pb = pins.has(b) ? 0 : 1
+      return pa - pb
+    })
+  }
+
+  function togglePinTab(relativePath: string): void {
+    if (!openFiles.value.includes(relativePath)) return
+    const nextPins = new Set(pinnedFiles.value)
+    if (nextPins.has(relativePath)) nextPins.delete(relativePath)
+    else nextPins.add(relativePath)
+    pinnedFiles.value = nextPins
+    openFiles.value = orderOpenFilesWithPins(openFiles.value, nextPins)
+  }
+
+  function reorderOpenFiles(fromPath: string, toPath: string): void {
+    if (fromPath === toPath) return
+    const list = [...openFiles.value]
+    const fromIdx = list.indexOf(fromPath)
+    const toIdx = list.indexOf(toPath)
+    if (fromIdx === -1 || toIdx === -1) return
+    const [moved] = list.splice(fromIdx, 1)
+    if (!moved) return
+    list.splice(toIdx, 0, moved)
+    openFiles.value = orderOpenFilesWithPins(list, pinnedFiles.value)
+  }
+
+  async function applyClosedFiles(nextList: string[]): Promise<void> {
+    const kept = new Set(nextList)
+    const nextDirty = new Set([...dirtyFiles.value].filter((p) => kept.has(p)))
+    const nextPins = new Set([...pinnedFiles.value].filter((p) => kept.has(p)))
+    openFiles.value = nextList
+    dirtyFiles.value = nextDirty
+    pinnedFiles.value = nextPins
+    if (nextList.length === 0) {
+      activeFilePath.value = null
+      fileData.value = null
+      fileError.value = null
+      editorLayout.value = 'hidden'
+      return
+    }
+    if (!activeFilePath.value || !kept.has(activeFilePath.value)) {
+      activeFilePath.value = nextList[0] ?? null
+      if (activeFilePath.value) await reloadActiveFile(false)
+    }
+  }
+
+  async function closeOtherFiles(keepPath: string): Promise<void> {
+    const nextList = openFiles.value.filter(
+      (p) => p === keepPath || pinnedFiles.value.has(p),
+    )
+    await applyClosedFiles(nextList)
+  }
+
+  async function closeFilesToRight(targetPath: string): Promise<void> {
+    const idx = openFiles.value.indexOf(targetPath)
+    if (idx === -1) return
+    const nextList = openFiles.value.filter(
+      (p, i) => i <= idx || pinnedFiles.value.has(p),
+    )
+    await applyClosedFiles(nextList)
+  }
+
+  async function closeFilesToLeft(targetPath: string): Promise<void> {
+    const idx = openFiles.value.indexOf(targetPath)
+    if (idx === -1) return
+    const nextList = openFiles.value.filter(
+      (p, i) => i >= idx || pinnedFiles.value.has(p),
+    )
+    await applyClosedFiles(nextList)
+  }
+
+  async function closeSavedFiles(): Promise<void> {
+    const nextList = openFiles.value.filter(
+      (p) => dirtyFiles.value.has(p) || pinnedFiles.value.has(p),
+    )
+    await applyClosedFiles(nextList)
+  }
+
+  async function closeAllFiles(): Promise<void> {
+    const hasUnpinned = openFiles.value.some((p) => !pinnedFiles.value.has(p))
+    const nextList = hasUnpinned
+      ? openFiles.value.filter((p) => pinnedFiles.value.has(p))
+      : []
+    await applyClosedFiles(nextList)
+  }
+
+  function absolutePathOf(relativePath: string): string {
+    const root = activeRoot.value
+    if (!root) return relativePath
+    const sep = root.includes('\\') ? '\\' : '/'
+    const cleanRoot = root.replace(/[\\/]+$/, '')
+    const cleanRel = relativePath.replace(/^[\\/]+/, '').replace(/\//g, sep)
+    return `${cleanRoot}${sep}${cleanRel}`
+  }
+
+  async function revealPath(relativePath: string): Promise<void> {
+    const id = projectId.value
+    const root = activeRoot.value
+    if (id === null || !root || !relativePath) return
+    await revealWorkspaceFile({ projectId: id, rootPath: root, relativePath })
+  }
+
+  async function openExternalPath(relativePath: string): Promise<void> {
+    const id = projectId.value
+    const root = activeRoot.value
+    if (id === null || !root || !relativePath) return
+    await openWorkspaceFileExternal({ projectId: id, rootPath: root, relativePath })
   }
 
   async function reloadActiveFile(silent: boolean): Promise<void> {
@@ -386,6 +504,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   function closeFile(): void {
     activeFilePath.value = null
     openFiles.value = []
+    pinnedFiles.value = new Set()
     dirtyFiles.value = new Set()
     editorLayout.value = 'hidden'
     fileData.value = null
@@ -484,7 +603,10 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     changedFolders,
     changedCount,
     activeFilePath,
+    draggingFilePath,
+    setDraggingFile,
     openFiles,
+    pinnedFiles,
     editorLayout,
     editorWidthPct,
     dirtyFiles,
@@ -503,6 +625,16 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     openFile,
     selectOpenFile,
     closeOpenFile,
+    togglePinTab,
+    reorderOpenFiles,
+    closeOtherFiles,
+    closeFilesToRight,
+    closeFilesToLeft,
+    closeSavedFiles,
+    closeAllFiles,
+    absolutePathOf,
+    revealPath,
+    openExternalPath,
     setEditorLayout,
     setEditorWidthPct,
     setFileDirty,
