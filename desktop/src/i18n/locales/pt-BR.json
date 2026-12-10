@@ -478,6 +478,12 @@
   },
   "team": {
     "pageTitle": "Conversas",
+    "conversationBar": {
+      "general": "#geral",
+      "triage": "Triagem",
+      "toggleSidebar": "Canais e agentes",
+      "newRequest": "Novo pedido"
+    },
     "emptyFeedTitle": "Nenhuma mensagem ainda.",
     "emptyFeedHint": "Comece com uma sugestão abaixo ou peça algo para o time:",
     "flowGuide": {

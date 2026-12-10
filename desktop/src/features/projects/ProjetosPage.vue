@@ -7,7 +7,6 @@ import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
-import UiPageHeader from '../../ui/UiPageHeader.vue'
 import { useNavigation } from '../../shell/useNavigation'
 import { useFeed } from '../team/useFeed'
 import { useConsole } from '../console/useConsole'
@@ -144,48 +143,42 @@ onMounted(async () => {
 
 <template>
   <section :class="PAGE_CLASSES">
-    <UiPageHeader :title="PROJECTS_COPY.title">
-      <template #actions>
-        <div class="relative inline-flex">
-          <UiChip kind="add" data-testid="new-project" :label="`+ ${PROJECTS_COPY.newProject}`" @press="navigation.goTo('novo-projeto')" />
-          <svg
-            v-if="projectsStore.loaded && projectsStore.projects.length === 0"
-            viewBox="0 0 140 90"
-            width="140"
-            height="90"
-            fill="none"
-            stroke="currentColor"
-            aria-hidden="true"
-            data-testid="empty-new-project-arrow"
-            class="empty-arrow-draw pointer-events-none absolute top-full right-6 mt-1.5 select-none text-graphite"
-          >
-            <path
-              :d="EMPTY_PROJECT_ARROW"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <div v-if="projectsStore.projects.length > 0" class="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+        <div class="relative min-w-48 flex-1 max-w-md">
+          <input
+            v-model="query"
+            type="search"
+            :placeholder="t('projects.searchPlaceholder')"
+            :aria-label="t('projects.searchAria')"
+            class="h-8 w-full rounded-md border border-line bg-surface px-3 text-caption text-ink placeholder:text-faint focus:border-ink/40 focus:outline-none"
+          />
         </div>
-      </template>
-    </UiPageHeader>
-
-    <div
-      v-if="projectsStore.projects.length > 0"
-      class="flex flex-wrap items-center justify-between gap-3"
-    >
-      <div class="relative min-w-56 flex-1 max-w-md">
-        <input
-          v-model="query"
-          type="search"
-          :placeholder="t('projects.searchPlaceholder')"
-          :aria-label="t('projects.searchAria')"
-          class="w-full rounded-md border border-line bg-surface px-3 py-1.5 text-caption text-ink placeholder:text-faint focus:border-ink/40 focus:outline-none"
-        />
+        <span class="text-caption text-muted">
+          {{ t('projects.projectCount', { count: filteredProjects.length }, filteredProjects.length) }}
+        </span>
       </div>
-      <span class="text-caption text-muted">
-        {{ t('projects.projectCount', { count: filteredProjects.length }, filteredProjects.length) }}
-      </span>
+      <div class="relative ml-auto inline-flex shrink-0">
+        <UiChip kind="add" data-testid="new-project" :label="`+ ${PROJECTS_COPY.newProject}`" @press="navigation.goTo('novo-projeto')" />
+        <svg
+          v-if="projectsStore.loaded && projectsStore.projects.length === 0"
+          viewBox="0 0 140 90"
+          width="140"
+          height="90"
+          fill="none"
+          stroke="currentColor"
+          aria-hidden="true"
+          data-testid="empty-new-project-arrow"
+          class="empty-arrow-draw pointer-events-none absolute top-full right-6 mt-1.5 select-none text-graphite"
+        >
+          <path
+            :d="EMPTY_PROJECT_ARROW"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </div>
     </div>
 
     <UiNotice v-if="failure" :text="failure" @close="failure = null" />

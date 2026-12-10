@@ -12,6 +12,8 @@ import { useDecisions } from '../decisions/useDecisions'
 import { useAgentControl } from '../panel/useAgentControl'
 import { useUsageLimit } from '../usage/useUsageLimit'
 import { useAppPreferences } from '../settings/useAppPreferences'
+import { useThreads } from './useThreads'
+import { GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import PermissionInline from './PermissionInline.vue'
 import PausedAgents from './PausedAgents.vue'
 import UsageLimitNotice from './UsageLimitNotice.vue'
@@ -48,6 +50,7 @@ const ULTRA_EXPANDED_WIDTH_CLASS = 'w-full max-w-3xl'
 const NARROW_GAP_CLASS = 'max-sm:gap-1.5'
 // Abaixo de sm a coluna do trilho deixaria a pílula estreita demais para os controles: ela passa a ocupar a janela com 16 px de margem.
 const NARROW_WRAP_CLASS = 'max-sm:left-4 max-sm:right-4'
+const CONVERSATION_EXPANDED_WIDTH_CLASS = 'w-fit max-w-[calc(100vw-2rem)]'
 const CONTENT_WIDTH_CLASS = 'w-fit max-w-full'
 
 const emit = defineEmits<{
@@ -98,6 +101,13 @@ const inlinePermission = computed(() =>
 )
 const pillExpanded = computed(() => interacting.value || inlinePermission.value)
 const prefs = useAppPreferences()
+const threadsStore = useThreads()
+const quickThreads = computed(() => {
+  const priority = (status: string) => (status === 'needs-you' ? 0 : status === 'working' ? 1 : 2)
+  return [...threadsStore.threads]
+    .sort((a, b) => priority(a.status) - priority(b.status) || b.lastActivity - a.lastActivity)
+    .slice(0, 3)
+})
 const expanded = computed(() => prefs.actionBarMode === 'always-open' || flow.active || pillExpanded.value)
 const isConversationPage = computed(() => railPage.value === 'conversas')
 const canAsk = computed(() => flow.flow !== 'onboarding')
@@ -142,6 +152,9 @@ const layoutKey = computed(() =>
 const pillWidthClass = computed(() => {
   if (ultraExpanded.value) {
     return ULTRA_EXPANDED_WIDTH_CLASS
+  }
+  if (isConversationPage.value && expanded.value && !flow.active) {
+    return CONVERSATION_EXPANDED_WIDTH_CLASS
   }
   if (canAsk.value && !isConversationPage.value && pillExpanded.value) {
     return EXPANDED_WIDTH_CLASS
@@ -402,6 +415,79 @@ function onPointerLeave(): void {
           @menu-open="menuOpen = $event"
           @submit="submit"
         />
+        <div
+          v-else-if="expanded && !flow.active && !inlinePermission"
+          class="flex min-w-0 items-center gap-1"
+          data-testid="action-bar-conversation-tools"
+        >
+          <span class="mx-0.5 h-4 w-px shrink-0 bg-line" aria-hidden="true" />
+          <button
+            type="button"
+            class="h-7 shrink-0 cursor-pointer rounded-full px-2.5 text-tiny font-medium transition-colors"
+            :class="
+              feed.screen.kind === 'channel' && feed.screen.channel === GENERAL_CHANNEL_NAME
+                ? 'bg-surface-2 text-ink shadow-seg'
+                : 'text-muted hover:bg-hover hover:text-ink'
+            "
+            :title="t('team.conversationBar.general')"
+            @click="feed.showScreen({ kind: 'channel', channel: GENERAL_CHANNEL_NAME })"
+          >
+            {{ t('team.conversationBar.general') }}
+          </button>
+          <button
+            type="button"
+            class="h-7 shrink-0 cursor-pointer rounded-full px-2.5 text-tiny font-medium transition-colors"
+            :class="
+              feed.screen.kind === 'triage'
+                ? 'bg-surface-2 text-ink shadow-seg'
+                : 'text-muted hover:bg-hover hover:text-ink'
+            "
+            :title="t('team.conversationBar.triage')"
+            @click="feed.showScreen({ kind: 'triage' })"
+          >
+            {{ t('team.conversationBar.triage') }}
+          </button>
+          <template v-if="quickThreads.length > 0">
+            <span class="mx-0.5 h-4 w-px shrink-0 bg-line max-md:hidden" aria-hidden="true" />
+            <button
+              v-for="thread in quickThreads"
+              :key="thread.itemId"
+              type="button"
+              class="hidden h-7 max-w-36 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-tiny font-medium transition-colors md:inline-flex"
+              :class="
+                feed.screen.kind === 'thread' && feed.screen.itemId === thread.itemId
+                  ? 'border-ink/25 bg-surface-2 text-ink shadow-seg'
+                  : 'border-line/70 bg-surface/70 text-muted hover:bg-hover hover:text-ink'
+              "
+              :title="thread.title"
+              @click="feed.showScreen({ kind: 'thread', itemId: thread.itemId })"
+            >
+              <span
+                class="size-1.5 shrink-0 rounded-full"
+                :class="
+                  thread.status === 'working'
+                    ? 'bg-accent motion-safe:animate-pulse'
+                    : thread.status === 'needs-you'
+                      ? 'bg-danger'
+                      : thread.status === 'idle'
+                        ? 'bg-warn'
+                        : 'bg-ok'
+                "
+                aria-hidden="true"
+              />
+              <span class="truncate">{{ thread.title }}</span>
+            </button>
+          </template>
+          <span class="mx-0.5 h-4 w-px shrink-0 bg-line" aria-hidden="true" />
+          <button
+            type="button"
+            class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-ink bg-ink px-2.5 text-tiny font-medium text-bg transition-opacity hover:opacity-90"
+            :title="t('team.conversationBar.newRequest')"
+            @click="emit('compose', 'feature')"
+          >
+            <span>+ {{ t('team.conversationBar.newRequest') }}</span>
+          </button>
+        </div>
         <MemorySuggestionsButton v-model:open="memoryOpen" />
         <DecisionsButton :expanded="expanded" />
         <QueueButton v-model:open="queueOpen" />

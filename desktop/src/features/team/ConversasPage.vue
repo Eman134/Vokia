@@ -11,7 +11,7 @@ const PANELS_CLASSES = `flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto ${HID
 const shellLayout = useShellLayout()
 const pageClasses = computed(() => [
   BASE_PAGE_CLASSES,
-  shellLayout.showActionBar ? 'pb-12 md:pb-14' : 'pb-2',
+  shellLayout.showActionBar ? 'pb-18 md:pb-20' : 'pb-2',
 ])
 </script>
 

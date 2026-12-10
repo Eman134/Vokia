@@ -478,6 +478,12 @@
   },
   "team": {
     "pageTitle": "Conversations",
+    "conversationBar": {
+      "general": "#general",
+      "triage": "Triage",
+      "toggleSidebar": "Channels & agents",
+      "newRequest": "New request"
+    },
     "emptyFeedTitle": "No messages yet.",
     "emptyFeedHint": "Start with a suggestion below or ask the team:",
     "flowGuide": {
