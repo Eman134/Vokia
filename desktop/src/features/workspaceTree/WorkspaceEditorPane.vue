@@ -8,6 +8,8 @@ import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiButton from '../../ui/UiButton.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiIcon from '../../ui/UiIcon.vue'
+import { highlightCodeLine, isCodeFileExtension } from './codeHighlight'
+import { fileIconSpec, splitFileName } from './filePresentation'
 import { useWorkspaceTree } from './useWorkspaceTree'
 import type { WorkspaceGitFileStatus } from './workspaceTreeApi'
 
@@ -22,6 +24,9 @@ const SPLIT_ICON = 'M2 2.5h12v11H2zM8 2.5v11'
 const FULL_ICON = 'M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3'
 const COLLAPSE_ICON = 'M3.5 8h9M9 4.5 12.5 8 9 11.5'
 const CLOSE_ICON = 'M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5'
+const EDIT_ICON = 'M11.2 2.6 13.4 4.8 5.6 12.6 3 13.2 3.6 10.6Z'
+const DISCARD_ICON = 'M4 6.5h6.2a3.2 3.2 0 1 1 0 6.4H7M6.4 4.1 4 6.5l2.4 2.4'
+const SAVE_ICON = 'M3 2.5h8.2l2.3 2.3v8.7H3zM5.2 2.5v3.3h4.8V2.5M5.2 13.5V9.2h5.6v4.3'
 
 const STATUS_BADGE: Record<WorkspaceGitFileStatus, { letter: string; className: string }> = {
   modified: { letter: 'M', className: 'text-warn' },
@@ -43,6 +48,8 @@ const { t } = useI18n()
 const tree = useWorkspaceTree()
 
 const editorRef = ref<HTMLTextAreaElement>()
+const editorHighlightRef = ref<HTMLElement>()
+const editorGutterRef = ref<HTMLElement>()
 const tab = ref<EditorTabMode>('file')
 const editing = ref(false)
 const draft = ref('')
@@ -83,6 +90,8 @@ const hasTextView = computed(
 const mediaUrl = computed(() => fileUrlOf(tree.fileData?.absolutePath))
 
 const fileLines = computed(() => (tree.fileData?.content ?? '').split('\n'))
+const draftLines = computed(() => draft.value.split('\n'))
+const isCode = computed(() => isCodeFileExtension(ext.value))
 const hasUnsavedChanges = computed(
   () => editing.value && draft.value !== (tree.fileData?.content ?? ''),
 )
@@ -95,11 +104,6 @@ const canEdit = computed(
 )
 const hasDiff = computed(() => (tree.fileData?.diffLines.length ?? 0) > 0)
 const renderedTextSource = computed(() => (editing.value ? draft.value : (tree.fileData?.content ?? '')))
-
-function fileBasename(relativePath: string): string {
-  const idx = relativePath.lastIndexOf('/')
-  return idx === -1 ? relativePath : relativePath.slice(idx + 1)
-}
 
 function defaultTabForOpen(): EditorTabMode {
   if (tree.onlyChanged) return 'diff'
@@ -190,6 +194,18 @@ async function runExternalAction(action: () => Promise<void>): Promise<void> {
   }
 }
 
+function syncEditorScroll(): void {
+  const el = editorRef.value
+  if (!el) return
+  if (editorHighlightRef.value) {
+    editorHighlightRef.value.scrollTop = el.scrollTop
+    editorHighlightRef.value.scrollLeft = el.scrollLeft
+  }
+  if (editorGutterRef.value) {
+    editorGutterRef.value.scrollTop = el.scrollTop
+  }
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && editing.value) {
     event.preventDefault()
@@ -249,7 +265,15 @@ function diffPrefix(kind: string): string {
             :class="`flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left ${INK_FOCUS_CLASSES}`"
             @click="tree.selectOpenFile(path)"
           >
-            <span class="truncate font-mono text-[12px]">{{ fileBasename(path) }}</span>
+            <UiIcon
+              :path="fileIconSpec(path).path"
+              :size="13"
+              :class="['shrink-0', fileIconSpec(path).colorClass]"
+            />
+            <span class="flex min-w-0 flex-1 items-baseline font-mono text-[12px]">
+              <span class="min-w-0 truncate">{{ splitFileName(path).stem }}</span>
+              <span v-if="splitFileName(path).ext" class="shrink-0">{{ splitFileName(path).ext }}</span>
+            </span>
             <span
               v-if="tree.gitStatusByPath.get(path)"
               class="shrink-0 font-mono text-[10px] font-bold"
@@ -257,20 +281,28 @@ function diffPrefix(kind: string): string {
             >
               {{ STATUS_BADGE[tree.gitStatusByPath.get(path)!].letter }}
             </span>
-            <span
-              v-if="tree.dirtyFiles.has(path)"
-              class="size-1.5 shrink-0 rounded-full bg-accent"
-              aria-hidden="true"
-            />
           </button>
           <button
             type="button"
             :aria-label="t('workspaceTree.closeTab')"
             :title="t('workspaceTree.closeTab')"
-            :class="`grid size-4 shrink-0 cursor-pointer place-items-center rounded-xs text-faint opacity-60 transition-opacity hover:bg-hover hover:text-ink group-hover:opacity-100 ${INK_FOCUS_CLASSES}`"
+            :class="`relative grid size-4.5 shrink-0 cursor-pointer place-items-center rounded-xs text-faint transition-opacity hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
             @click.stop="tree.closeOpenFile(path)"
           >
-            <UiIcon :path="CLOSE_ICON" :size="10" />
+            <span
+              v-if="tree.dirtyFiles.has(path)"
+              class="size-2 rounded-full bg-white ring-1 ring-ink/35 transition-opacity group-hover:opacity-0"
+              aria-hidden="true"
+            />
+            <UiIcon
+              :path="CLOSE_ICON"
+              :size="10"
+              :class="
+                tree.dirtyFiles.has(path)
+                  ? 'absolute opacity-0 transition-opacity group-hover:opacity-100'
+                  : 'opacity-60 transition-opacity group-hover:opacity-100'
+              "
+            />
           </button>
           <UiHandLine :class="[HAND_MARK_CLASSES, 'bottom-0 left-1.5 w-[calc(100%-0.75rem)] text-ink-pen!', handReveal(path === tree.activeFilePath)]" />
         </div>
@@ -379,34 +411,41 @@ function diffPrefix(kind: string): string {
         </div>
 
         <template v-if="canEdit && tab === 'file'">
-          <UiButton
+          <button
             v-if="!editing"
-            variant="quiet"
-            size="sm"
+            type="button"
             data-testid="file-modal-edit"
-            @press="startEdit"
+            :title="t('workspaceTree.fileModal.edit')"
+            :aria-label="t('workspaceTree.fileModal.edit')"
+            :class="`grid size-7 cursor-pointer place-items-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
+            @click="startEdit"
           >
-            {{ t('workspaceTree.fileModal.edit') }}
-          </UiButton>
+            <UiIcon :path="EDIT_ICON" :size="13" />
+          </button>
           <template v-else>
-            <UiButton
-              variant="quiet"
-              size="sm"
+            <button
+              type="button"
               :disabled="tree.fileSaving"
               data-testid="file-modal-cancel-edit"
-              @press="cancelEdit"
+              :title="t('workspaceTree.fileModal.cancelEdit')"
+              :aria-label="t('workspaceTree.fileModal.cancelEdit')"
+              :class="`grid size-7 cursor-pointer place-items-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 ${INK_FOCUS_CLASSES}`"
+              @click="cancelEdit"
             >
-              {{ t('workspaceTree.fileModal.cancelEdit') }}
-            </UiButton>
-            <UiButton
-              variant="primary"
-              size="sm"
-              :disabled="tree.fileSaving || !hasUnsavedChanges"
+              <UiIcon :path="DISCARD_ICON" :size="14" />
+            </button>
+            <button
+              v-if="hasUnsavedChanges || tree.fileSaving"
+              type="button"
+              :disabled="tree.fileSaving"
               data-testid="file-modal-save"
-              @press="save"
+              :title="t('workspaceTree.fileModal.save')"
+              :aria-label="t('workspaceTree.fileModal.save')"
+              :class="`grid size-7 cursor-pointer place-items-center rounded-sm bg-accent-soft text-accent transition-colors hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-50 ${INK_FOCUS_CLASSES}`"
+              @click="save"
             >
-              {{ tree.fileSaving ? t('workspaceTree.fileModal.saving') : t('workspaceTree.fileModal.save') }}
-            </UiButton>
+              <UiIcon :path="SAVE_ICON" :size="14" />
+            </button>
           </template>
         </template>
 
@@ -509,14 +548,38 @@ function diffPrefix(kind: string): string {
           <div v-else-if="tree.fileData.tooLarge && !tree.fileData.compacted" class="flex h-full items-center justify-center p-6 text-caption text-muted">
             {{ t('workspaceTree.fileModal.tooLargeNotice', { size: formatBytes(tree.fileData.sizeBytes) }) }}
           </div>
-          <textarea
+          <div
             v-else-if="editing"
-            ref="editorRef"
-            v-model="draft"
-            spellcheck="false"
-            data-testid="file-modal-editor"
-            class="h-full w-full resize-none border-0 bg-paper p-4 font-mono text-small leading-relaxed text-ink focus:outline-none"
-          />
+            class="flex h-full min-h-0 overflow-hidden bg-paper font-mono text-small leading-relaxed"
+          >
+            <div
+              ref="editorGutterRef"
+              aria-hidden="true"
+              :class="`w-12 shrink-0 overflow-hidden border-r border-line/60 bg-surface/40 py-3 pr-3 text-right text-muted/60 select-none ${HIDDEN_SCROLLBAR_CLASSES}`"
+            >
+              <div v-for="n in draftLines.length" :key="n">{{ n }}</div>
+            </div>
+            <div class="relative min-w-0 flex-1 overflow-hidden">
+              <pre
+                v-if="isCode"
+                ref="editorHighlightRef"
+                aria-hidden="true"
+                :class="`pointer-events-none absolute inset-0 m-0 overflow-hidden p-3 font-mono text-small leading-relaxed whitespace-pre ${HIDDEN_SCROLLBAR_CLASSES}`"
+              ><template v-for="(line, li) in draftLines" :key="li"><span v-for="(tok, ti) in highlightCodeLine(line, ext)" :key="ti" :class="tok.className">{{ tok.text }}</span>{{ '\n' }}</template></pre>
+              <textarea
+                ref="editorRef"
+                v-model="draft"
+                spellcheck="false"
+                wrap="off"
+                data-testid="file-modal-editor"
+                :class="[
+                  'relative z-10 h-full w-full resize-none border-0 bg-transparent p-3 font-mono text-small leading-relaxed focus:outline-none',
+                  isCode ? 'text-transparent caret-ink selection:bg-accent/25' : 'text-ink',
+                ]"
+                @scroll="syncEditorScroll"
+              />
+            </div>
+          </div>
           <div
             v-else
             :class="`h-full overflow-auto py-3 font-mono text-small leading-relaxed ${HIDDEN_SCROLLBAR_CLASSES}`"
@@ -531,10 +594,15 @@ function diffPrefix(kind: string): string {
             <div
               v-for="(line, index) in fileLines"
               :key="index"
-              class="flex min-w-max px-3 hover:bg-hover/60"
+              class="flex min-w-max hover:bg-hover/60"
             >
-              <span class="w-12 shrink-0 pr-4 text-right text-muted/60 select-none">{{ index + 1 }}</span>
-              <span class="whitespace-pre text-ink">{{ line }}</span>
+              <span class="w-12 shrink-0 border-r border-line/50 bg-surface/35 pr-3 text-right text-muted/60 select-none">{{ index + 1 }}</span>
+              <span class="pl-3 whitespace-pre">
+                <template v-if="isCode">
+                  <span v-for="(tok, ti) in highlightCodeLine(line, ext)" :key="ti" :class="tok.className">{{ tok.text }}</span>
+                </template>
+                <span v-else class="text-ink">{{ line }}</span>
+              </span>
             </div>
           </div>
         </template>

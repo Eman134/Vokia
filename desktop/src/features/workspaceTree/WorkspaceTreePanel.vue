@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
+import UiIcon from '../../ui/UiIcon.vue'
+import { fileIconSpec, splitFileName } from './filePresentation'
 import { useWorkspaceTree } from './useWorkspaceTree'
 import WorkspaceTreeNode from './WorkspaceTreeNode.vue'
 import type { WorkspaceGitFileStatus } from './workspaceTreeApi'
@@ -37,11 +39,6 @@ const filteredGitEntries = computed(() => {
   if (!query) return tree.gitEntries
   return tree.gitEntries.filter((entry) => entry.path.toLowerCase().includes(query))
 })
-
-function openBasename(path: string): string {
-  const idx = path.lastIndexOf('/')
-  return idx === -1 ? path : path.slice(idx + 1)
-}
 
 function startResize(event: PointerEvent): void {
   if (!tree.pinned) return
@@ -239,7 +236,15 @@ onUnmounted(() => {
             :title="path"
             @click="tree.selectOpenFile(path)"
           >
-            <span class="truncate font-mono text-[11px]">{{ openBasename(path) }}</span>
+            <UiIcon
+              :path="fileIconSpec(path).path"
+              :size="13"
+              :class="['shrink-0', fileIconSpec(path).colorClass]"
+            />
+            <span class="flex min-w-0 flex-1 items-baseline font-mono text-[11px]">
+              <span class="min-w-0 truncate">{{ splitFileName(path).stem }}</span>
+              <span v-if="splitFileName(path).ext" class="shrink-0">{{ splitFileName(path).ext }}</span>
+            </span>
             <span
               v-if="tree.gitStatusByPath.get(path)"
               class="shrink-0 font-mono text-[10px] font-bold"
@@ -288,8 +293,12 @@ onUnmounted(() => {
           :data-testid="`tree-changed-${entry.path}`"
           @click="tree.openFile(entry.path)"
         >
-          <span class="min-w-0 flex-1 truncate" :class="STATUS_BADGE[entry.status].className">
-            {{ entry.path }}
+          <span class="flex min-w-0 flex-1 items-center gap-1.5" :class="STATUS_BADGE[entry.status].className">
+            <UiIcon :path="fileIconSpec(entry.path).path" :size="13" :class="['shrink-0', fileIconSpec(entry.path).colorClass]" />
+            <span class="flex min-w-0 flex-1 items-baseline">
+              <span class="min-w-0 truncate">{{ entry.path.slice(0, entry.path.length - splitFileName(entry.path).ext.length) }}</span>
+              <span v-if="splitFileName(entry.path).ext" class="shrink-0">{{ splitFileName(entry.path).ext }}</span>
+            </span>
           </span>
           <span class="shrink-0 font-mono text-tiny font-semibold" :class="STATUS_BADGE[entry.status].className">
             {{ STATUS_BADGE[entry.status].letter }}
