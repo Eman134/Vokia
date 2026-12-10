@@ -29,6 +29,7 @@ import { SAME_FOLDER_TEXT, worktreeFolder, type AgentCopy } from './agentCopies'
 import { useAgentCopies } from './useAgentCopies'
 import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, useSidebarResize } from './useSidebarResize'
 import { useProjects } from '../projects/useProjects'
+import { useBacklog } from '../backlog/useBacklog'
 import UiChip from '../../ui/UiChip.vue'
 import UiHandDivider from '../../ui/UiHandDivider.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
@@ -91,6 +92,7 @@ const control = useAgentControl()
 const channels = useChannels()
 const agentCopies = useAgentCopies()
 const projects = useProjects()
+const backlog = useBacklog()
 const creating = ref(false)
 const editing = ref<Channel | null>(null)
 // Abaixo de md a lista vira faixa no topo, recolhida até o usuário abri-la.
@@ -390,9 +392,24 @@ function closeChannelDialog(): void {
           <ChannelMenu :name="channel.name" @edit="openChannelDialog(channel)" @remove="removeChannel(channel)" />
         </li>
       </ul>
+      <div class="mt-2 flex flex-col gap-1">
+        <h2 class="text-small font-semibold text-muted">{{ t('team.sidebar.threads') }}</h2>
+        <button
+          type="button"
+          data-testid="sidebar-new-card-thread"
+          :title="t('team.sidebar.newCardThreadHint')"
+          :class="[
+            'group flex w-full cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-line px-2.5 py-1.5 text-left text-small font-medium text-muted transition-colors hover:border-ink hover:bg-hover hover:text-ink',
+            INK_FOCUS_CLASSES,
+          ]"
+          @click="backlog.startRequest()"
+        >
+          <UiIcon path="M8 3v10M3 8h10" :size="13" class="shrink-0 text-faint group-hover:text-ink" />
+          <span class="truncate">{{ t('team.sidebar.newCardThread') }}</span>
+        </button>
+      </div>
       <template v-if="threadCategories.length > 0">
-        <h2 class="mb-1 mt-0.5 text-small font-semibold text-muted">{{ t('team.sidebar.threads') }}</h2>
-        <div v-for="category in threadCategories" :key="category.key" class="mb-1.5">
+        <div v-for="category in threadCategories" :key="category.key" class="mt-1.5 mb-1.5">
           <button
             type="button"
             class="mb-0.5 flex w-fit cursor-pointer items-center gap-1 text-small font-semibold text-muted hover:text-ink"

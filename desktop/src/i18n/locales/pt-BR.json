@@ -473,6 +473,17 @@
   "team": {
     "pageTitle": "Conversas",
     "emptyFeedTitle": "Nenhuma mensagem ainda.",
+    "emptyFeedHint": "Comece com uma sugestão abaixo ou peça algo para o time:",
+    "emptySuggestions": {
+      "createCardTitle": "Criar card de tarefa",
+      "createCardPrompt": "Crie um card para implementar ",
+      "createAgentTitle": "Criar novo agente",
+      "createAgentPrompt": "Quero criar um agente especialista em ",
+      "createTeamTitle": "Montar um time",
+      "createTeamPrompt": "Monte um time de agentes para ",
+      "analyzeProjectTitle": "Analisar o projeto",
+      "analyzeProjectPrompt": "Analise a estrutura atual deste projeto e sugira próximos passos."
+    },
     "loadOlderMessages": "Carregar mensagens anteriores",
     "jumpToLatest": "Ir para mais recentes",
     "loadingOlderMessages": "Carregando anteriores...",
@@ -527,6 +538,8 @@
       "mention": "Mencionar",
       "openConversationWith": "Abrir conversa de {name}",
       "threads": "Threads",
+      "newCardThread": "Novo card / thread",
+      "newCardThreadHint": "Cria um card no backlog e abre a thread dele",
       "copies": "Cópias",
       "copyCount": "{count} cópia | {count} cópias",
       "copiesOf": "Cópias de {name}",

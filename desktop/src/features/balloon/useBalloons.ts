@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { t } from '../../i18n'
+import { useAppPreferences } from '../settings/useAppPreferences'
 import { useLogs } from '../team/useLogs'
 import {
   ALERT_TIMEOUT_MS,
@@ -78,7 +79,8 @@ export const useBalloons = defineStore('balloons', () => {
     if (panelOpen.value || hoveredIds.has(item.id) || confirmations.value[item.id] !== undefined) {
       return
     }
-    const timeoutMs = KIND_TIMEOUT_MS[item.kind]
+    const timeoutMs =
+      item.kind === 'moment' ? useAppPreferences().balloonDurationSec * 1000 : KIND_TIMEOUT_MS[item.kind]
     if (timeoutMs === undefined) {
       return
     }

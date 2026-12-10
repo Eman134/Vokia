@@ -2,6 +2,9 @@
 import { computed, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import packageJson from '../../../package.json'
+import { applyAppLanguage, LANGUAGE_OPTIONS, normalizeAppLanguage, type AppLanguage } from '../../i18n'
+import { useGraphScan } from '../memory/useGraphScan'
+import { useAppPreferences, type ActionBarMode } from './useAppPreferences'
 import ThemeSwitch from '../theme/ThemeSwitch.vue'
 import { useFeed } from '../team/useFeed'
 import { useTheme } from '../theme/useTheme'
@@ -30,6 +33,7 @@ import UiSwitch from '../../ui/UiSwitch.vue'
 import { HAND_SELECTED_CLASSES, INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import type { SettingsActionId, SettingsItem } from './configuracoesSample'
 import {
+  APP_LANGUAGE_SETTING_KEY,
   AUTO_PAUSE_ON_LIMIT_SETTING_KEY,
   CONTINUATION_ENABLED_SETTING_KEY,
   CONTINUATION_MAX_COUNT_SETTING_KEY,
@@ -59,6 +63,8 @@ const navigation = useNavigation()
 const updater = useUpdater()
 const usage = useUsage()
 const moments = useMoments()
+const prefs = useAppPreferences()
+const graphScan = useGraphScan()
 const ONBOARDING_PAGE = 'onboarding'
 const ACTION_HANDLERS: Record<SettingsActionId, () => void> = {
   'rever-onboarding': () => {
@@ -67,6 +73,11 @@ const ACTION_HANDLERS: Record<SettingsActionId, () => void> = {
   },
   'abrir-estatisticas': () => navigation.goTo('estatisticas'),
   'verificar-atualizacoes': () => void updater.check(),
+  'reindexar-grafo': () => {
+    if (projects.selected) {
+      void graphScan.startScan(projects.selected)
+    }
+  },
 }
 
 // Espelha PERMISSION_GRANT_VALUES de src-tauri/src/db.rs.
@@ -87,6 +98,43 @@ const grant = ref<GrantChoice>(DEFAULT_GRANT)
 const grantError = ref<string | null>(null)
 const autoPauseOnLimit = ref(false)
 const autoPauseError = ref<string | null>(null)
+const appLanguage = ref<AppLanguage>('auto')
+const appLanguageError = ref<string | null>(null)
+const LANGUAGE_SELECT_OPTIONS = computed(() =>
+  LANGUAGE_OPTIONS.map((opt) => ({
+    value: opt.value,
+    label: opt.labelKey ? t(opt.labelKey) : opt.label,
+  })),
+)
+const BAR_MODE_OPTIONS = computed((): readonly { label: string; value: ActionBarMode }[] => [
+  { label: t('settings.sections.actionBar.barModeAuto'), value: 'auto' },
+  { label: t('settings.sections.actionBar.barModeAlwaysOpen'), value: 'always-open' },
+])
+
+async function loadAppLanguageSetting(): Promise<void> {
+  try {
+    const all = await fetchSettings()
+    appLanguage.value = normalizeAppLanguage(all[APP_LANGUAGE_SETTING_KEY])
+  } catch {
+    // Mantém padrão.
+  }
+}
+
+async function chooseAppLanguage(next: string | undefined): Promise<void> {
+  const normalized = normalizeAppLanguage(next)
+  const prev = appLanguage.value
+  appLanguage.value = normalized
+  applyAppLanguage(normalized)
+  appLanguageError.value = null
+  try {
+    await saveSetting(APP_LANGUAGE_SETTING_KEY, normalized)
+  } catch (cause) {
+    appLanguage.value = prev
+    applyAppLanguage(prev)
+    appLanguageError.value = cause instanceof Error ? cause.message : String(cause)
+  }
+}
+
 const notificationsEnabled = ref(true)
 const notificationsError = ref<string | null>(null)
 const PAUSE_THRESHOLD_CHOICES = ['85', '90', '95', 'off'] as const
@@ -413,6 +461,19 @@ onMounted(() => {
   if (props.item.kind === 'row' && props.item.control.kind === 'learning-turn-cadence') {
     void loadLearningCadence()
   }
+  if (props.item.kind === 'row' && props.item.control.kind === 'app-language') {
+    void loadAppLanguageSetting()
+  }
+  if (
+    props.item.kind === 'row' &&
+    (props.item.control.kind === 'actionbar-mode' ||
+      props.item.control.kind === 'actionbar-show-flame' ||
+      props.item.control.kind === 'actionbar-show-steps' ||
+      props.item.control.kind === 'balloon-duration') &&
+    !prefs.loaded
+  ) {
+    void prefs.load()
+  }
   if (props.item.kind === 'row' && props.item.control.kind === 'notifications-enabled') {
     void loadNotificationsEnabled()
   }
@@ -559,6 +620,46 @@ function toOptions(labels: readonly string[]) {
           </span>
         </div>
         <p v-if="updater.checkError" role="alert" :class="ERROR_CLASSES">{{ updater.checkError }}</p>
+      </div>
+      <div v-else-if="item.control.kind === 'app-language'" :class="STACK_CLASSES">
+        <UiSelect
+          :options="LANGUAGE_SELECT_OPTIONS"
+          :model-value="appLanguage"
+          :label="item.label"
+          @update:model-value="chooseAppLanguage"
+        />
+        <p v-if="appLanguageError" role="alert" :class="ERROR_CLASSES">{{ appLanguageError }}</p>
+      </div>
+      <UiSegmented
+        v-else-if="item.control.kind === 'actionbar-mode'"
+        :options="BAR_MODE_OPTIONS"
+        :model-value="prefs.actionBarMode"
+        :label="item.label"
+        @update:model-value="void prefs.setActionBarMode($event as ActionBarMode)"
+      />
+      <UiSwitch
+        v-else-if="item.control.kind === 'actionbar-show-flame'"
+        :model-value="prefs.actionBarShowFlame"
+        :label="item.label"
+        @update:model-value="void prefs.setActionBarShowFlame($event)"
+      />
+      <UiSwitch
+        v-else-if="item.control.kind === 'actionbar-show-steps'"
+        :model-value="prefs.actionBarShowSteps"
+        :label="item.label"
+        @update:model-value="void prefs.setActionBarShowSteps($event)"
+      />
+      <div v-else-if="item.control.kind === 'balloon-duration'" class="flex items-center gap-2">
+        <input
+          type="number"
+          min="3"
+          max="60"
+          :value="prefs.balloonDurationSec"
+          :aria-label="item.label"
+          :class="INPUT_CLASSES"
+          @change="void prefs.setBalloonDurationSec(Number(($event.target as HTMLInputElement).value))"
+        />
+        <span class="text-caption text-muted">s</span>
       </div>
       <div v-else-if="item.control.kind === 'notifications-enabled'" :class="STACK_CLASSES">
         <UiSwitch
@@ -733,7 +834,7 @@ function toOptions(labels: readonly string[]) {
             :key="action.label"
             :variant="action.variant"
             size="sm"
-            :disabled="!action.id || (action.id === 'verificar-atualizacoes' && updater.checking)"
+            :disabled="!action.id || (action.id === 'verificar-atualizacoes' && updater.checking) || (action.id === 'reindexar-grafo' && (!projects.selected || graphScan.scanningProjectId !== null))"
             @press="action.id && ACTION_HANDLERS[action.id]()"
           >
             {{ action.id === 'verificar-atualizacoes' && updater.checking ? t('settings.checking') : action.label }}

@@ -473,6 +473,17 @@
   "team": {
     "pageTitle": "Conversations",
     "emptyFeedTitle": "No messages yet.",
+    "emptyFeedHint": "Start with a suggestion below or ask the team:",
+    "emptySuggestions": {
+      "createCardTitle": "Create task card",
+      "createCardPrompt": "Create a card to implement ",
+      "createAgentTitle": "Create new agent",
+      "createAgentPrompt": "I want to create a specialist agent for ",
+      "createTeamTitle": "Assemble a team",
+      "createTeamPrompt": "Set up a team of agents for ",
+      "analyzeProjectTitle": "Analyze project",
+      "analyzeProjectPrompt": "Analyze the current project structure and suggest next steps."
+    },
     "loadOlderMessages": "Load older messages",
     "jumpToLatest": "Jump to latest",
     "loadingOlderMessages": "Loading older messages...",
@@ -527,6 +538,8 @@
       "mention": "Mention",
       "openConversationWith": "Open conversation with {name}",
       "threads": "Threads",
+      "newCardThread": "New card / thread",
+      "newCardThreadHint": "Creates a backlog card and opens its thread",
       "copies": "Copies",
       "copyCount": "{count} copy | {count} copies",
       "copiesOf": "Copies of {name}",

@@ -11,6 +11,7 @@ import { useRequests } from './useRequests'
 import { useDecisions } from '../decisions/useDecisions'
 import { useAgentControl } from '../panel/useAgentControl'
 import { useUsageLimit } from '../usage/useUsageLimit'
+import { useAppPreferences } from '../settings/useAppPreferences'
 import PermissionInline from './PermissionInline.vue'
 import PausedAgents from './PausedAgents.vue'
 import UsageLimitNotice from './UsageLimitNotice.vue'
@@ -96,7 +97,8 @@ const inlinePermission = computed(() =>
   }),
 )
 const pillExpanded = computed(() => interacting.value || inlinePermission.value)
-const expanded = computed(() => flow.active || pillExpanded.value)
+const prefs = useAppPreferences()
+const expanded = computed(() => prefs.actionBarMode === 'always-open' || flow.active || pillExpanded.value)
 const ultraExpanded = computed(() => !promptModalOpen.value && canAsk.value && expanded.value && !inlinePermission.value && !flow.active && wantsExpandedComposer(draft.value))
 const canAsk = computed(() => flow.flow !== 'onboarding')
 const statusStore = useTeamStatus()
@@ -294,6 +296,7 @@ function onPointerLeave(): void {
         <div class="flex items-center justify-between gap-2 px-0.5">
           <div class="flex min-w-0 items-center gap-2">
             <StatusRing
+              v-if="prefs.actionBarShowFlame"
               :expanded="expanded"
               :collapsing="collapsing"
               :can-ask="canAsk"
@@ -340,6 +343,7 @@ function onPointerLeave(): void {
       </template>
       <template v-else>
         <StatusRing
+          v-if="prefs.actionBarShowFlame"
           :expanded="expanded"
           :collapsing="collapsing"
           :can-ask="canAsk"
@@ -351,7 +355,7 @@ function onPointerLeave(): void {
         <PermissionInline v-if="inlinePermission" />
         <PausedAgents />
         <UsageLimitNotice />
-        <FlowSteps v-if="flow.active" />
+        <FlowSteps v-if="flow.active && prefs.actionBarShowSteps" />
         <div class="flex shrink-0 items-center gap-0.5 empty:hidden">
           <ExecutionModeSelector v-if="canAsk && expanded && !flow.active && !inlinePermission" v-model:open="modeOpen" />
           <EconomyModeSelector v-if="canAsk && expanded && !flow.active && !inlinePermission" />

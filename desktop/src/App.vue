@@ -6,6 +6,7 @@ import AppTopBar from './shell/AppTopBar.vue'
 import { PAGE_LABELS, RAIL_COLLAPSED_WIDTH, RAIL_EXPANDED_WIDTH } from './shell/railNav'
 import { useNavigation } from './shell/useNavigation'
 import { useShellLayout } from './shell/useShellLayout'
+import { useAppPreferences } from './features/settings/useAppPreferences'
 import { useRail } from './shell/useRail'
 import { PAGE_VIEWS } from './shell/pages'
 import ActionBar from './features/team/ActionBar.vue'
@@ -45,6 +46,7 @@ const connection = useConnection()
 const providerProblems = useProviderProblems()
 const navigation = useNavigation()
 const shellLayout = useShellLayout()
+const appPreferences = useAppPreferences()
 const rail = useRail()
 const backlog = useBacklog()
 const globalSearch = useGlobalSearch()
@@ -93,6 +95,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(connection.start)
+onMounted(() => void appPreferences.load())
 onMounted(providerProblems.refresh)
 onMounted(updater.check)
 onMounted(usage.start)

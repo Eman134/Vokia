@@ -38,6 +38,7 @@ import { PORTRAIT_SIZES } from './portraitArt'
 import { useRoster } from './useRoster'
 import { useChannels } from '../channels/useChannels'
 import { useThreads } from './useThreads'
+import { composerDraftKey, useConversationDrafts } from './useConversationDrafts'
 import { GENERAL_CHANNEL_NAME, LOGS_CHANNEL_NAME, TRIAGE_CHANNEL_NAME } from '../channels/channelRouting'
 import { useBacklog } from '../backlog/useBacklog'
 import { COLUMN_LABEL, type BacklogColumn } from '../backlog/backlogTypes'
@@ -107,7 +108,47 @@ function channelName(target: number | typeof GENERAL_CHANNEL_NAME): string | nul
 }
 
 const threads = useThreads()
+const draftsStore = useConversationDrafts()
 const backlog = useBacklog()
+
+const emptySuggestions = computed(() => [
+  {
+    id: 'create-card',
+    title: t('team.emptySuggestions.createCardTitle'),
+    prompt: t('team.emptySuggestions.createCardPrompt'),
+    icon: 'M3 4h10M3 8h7M3 12h5M12 10v4M10 12h4',
+  },
+  {
+    id: 'create-agent',
+    title: t('team.emptySuggestions.createAgentTitle'),
+    prompt: t('team.emptySuggestions.createAgentPrompt'),
+    icon: 'M8 7.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM3 14c0-2.5 2.2-4 5-4s5 1.5 5 4',
+  },
+  {
+    id: 'create-team',
+    title: t('team.emptySuggestions.createTeamTitle'),
+    prompt: t('team.emptySuggestions.createTeamPrompt'),
+    icon: 'M5.5 7a2 2 0 100-4 2 2 0 000 4zM10.5 7a2 2 0 100-4 2 2 0 000 4zM2 13.5c0-2 1.5-3.2 3.5-3.2s3.5 1.2 3.5 3.2M9.5 10.5c1.7.3 3 1.4 3 3',
+  },
+  {
+    id: 'analyze-project',
+    title: t('team.emptySuggestions.analyzeProjectTitle'),
+    prompt: t('team.emptySuggestions.analyzeProjectPrompt'),
+    icon: 'M7 12a5 5 0 100-10 5 5 0 000 10zM10.8 10.8L14 14',
+  },
+])
+
+function applyEmptySuggestion(prompt: string): void {
+  const key = composerDraftKey('conversation', projectsStore.selected?.id, feed.screen)
+  draftsStore.setText(key, prompt)
+  void nextTick(() => {
+    const input = document.querySelector<HTMLTextAreaElement>('textarea')
+    if (input) {
+      input.focus()
+      input.setSelectionRange(prompt.length, prompt.length)
+    }
+  })
+}
 const projectsStore = useProjects()
 const taskCards = useTaskCards()
 const graphScan = useGraphScan()
@@ -659,9 +700,37 @@ watch(
           <VokiaMascot look="tudo-em-dia" />
         </template>
       </UiEmpty>
-      <UiEmpty v-else-if="!hasVisibleElements && feed.feed.length === 0" class="m-auto" :title="t('team.emptyFeedTitle')">
+      <UiEmpty
+        v-else-if="!hasVisibleElements && feed.feed.length === 0"
+        class="m-auto"
+        :title="t('team.emptyFeedTitle')"
+        :text="t('team.emptyFeedHint')"
+      >
         <template #mascot>
           <VokiaMascot look="tudo-em-dia" />
+        </template>
+        <template #action>
+          <div
+            data-testid="empty-feed-suggestions"
+            class="mt-3 grid w-full max-w-[540px] grid-cols-1 gap-2 sm:grid-cols-2"
+          >
+            <button
+              v-for="item in emptySuggestions"
+              :key="item.id"
+              type="button"
+              :data-testid="`empty-suggestion-${item.id}`"
+              class="group flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover focus-visible:outline-2 focus-visible:outline-ink"
+              @click="applyEmptySuggestion(item.prompt)"
+            >
+              <span class="flex items-center gap-1.5 text-small font-semibold text-ink">
+                <UiIcon :path="item.icon" :size="14" class="shrink-0 text-muted group-hover:text-ink" />
+                <span>{{ item.title }}</span>
+              </span>
+              <span class="line-clamp-2 text-tiny text-muted">
+                “{{ item.prompt.trim() }}…”
+              </span>
+            </button>
+          </div>
         </template>
       </UiEmpty>
       <UiEmpty
