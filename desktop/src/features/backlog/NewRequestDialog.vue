@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useNavigation } from '../../shell/useNavigation'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import { useProjects } from '../projects/useProjects'
@@ -18,8 +20,11 @@ const LABEL_CLASSES = 'text-label font-medium text-muted'
 const CONTROL_CLASSES =
   `w-full min-w-0 rounded-md border border-line bg-surface px-3 text-control text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
 
+const { t } = useI18n()
+const navigation = useNavigation()
 const backlog = useBacklog()
 const projects = useProjects()
+const openThreadAfter = ref(false)
 const titleId = useId()
 const fieldTitleId = useId()
 const descriptionId = useId()
@@ -37,6 +42,7 @@ watch(isOpen, async (open) => {
     return
   }
   previousFocus ??= document.activeElement instanceof HTMLElement ? document.activeElement : null
+  openThreadAfter.value = navigation.page === 'conversas'
   await nextTick()
   dialog.value?.querySelector<HTMLElement>(TITLE_FIELD_SELECTOR)?.focus()
 })
@@ -46,8 +52,13 @@ watch(
   () => backlog.discardRequest(),
 )
 
-function submit(): void {
-  if (canSubmit.value) void backlog.submitRequest()
+async function submit(): Promise<void> {
+  if (!canSubmit.value) return
+  const shouldOpenThread = openThreadAfter.value
+  const created = await backlog.submitRequest({ openThread: shouldOpenThread })
+  if (created && shouldOpenThread) {
+    navigation.goTo('conversas')
+  }
 }
 </script>
 
@@ -67,6 +78,9 @@ function submit(): void {
       @keydown.tab="trapFocus($event, dialog)"
     >
       <b :id="titleId" class="text-control text-ink">{{ TASKS_COPY.newRequestDialogTitle }}</b>
+      <p class="rounded-sm border border-line bg-surface-2/60 px-2.5 py-1.5 text-tiny text-muted">
+        {{ t('backlog.newRequestFlowHint') }}
+      </p>
       <label class="flex flex-col gap-1.5" :for="fieldTitleId">
         <span :class="LABEL_CLASSES">{{ TASKS_COPY.newRequestTitleLabel }}</span>
         <input
@@ -89,6 +103,15 @@ function submit(): void {
           class="py-2"
           :class="CONTROL_CLASSES"
         />
+      </label>
+      <label class="flex cursor-pointer items-center gap-2 text-small text-ink">
+        <input
+          v-model="openThreadAfter"
+          type="checkbox"
+          data-testid="new-request-open-thread"
+          class="size-3.5 cursor-pointer accent-accent"
+        />
+        <span>{{ t('backlog.openThreadAfterCreate') }}</span>
       </label>
       <div class="flex justify-end gap-2">
         <UiButton

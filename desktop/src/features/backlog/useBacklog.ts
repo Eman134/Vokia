@@ -134,7 +134,7 @@ export const useBacklog = defineStore('backlog', () => {
     if (!creating.value) discardRequest()
   }
 
-  async function submitRequest(): Promise<boolean> {
+  async function submitRequest(options?: { openThread?: boolean }): Promise<boolean> {
     const draft = requestDraft.value
     const projectId = projects.selected?.id
     const title = draft?.title.trim()
@@ -149,6 +149,9 @@ export const useBacklog = defineStore('backlog', () => {
       })
       if (requestDraft.value === draft) discardRequest()
       if (loadedProjectId.value === projectId) items.value = [...items.value, created]
+      if (options?.openThread) {
+        feed.showScreen({ kind: 'thread', itemId: created.id })
+      }
       return true
     } catch (error) {
       reportError(error)

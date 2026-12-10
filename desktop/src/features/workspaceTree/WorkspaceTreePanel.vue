@@ -38,6 +38,11 @@ const filteredGitEntries = computed(() => {
   return tree.gitEntries.filter((entry) => entry.path.toLowerCase().includes(query))
 })
 
+function openBasename(path: string): string {
+  const idx = path.lastIndexOf('/')
+  return idx === -1 ? path : path.slice(idx + 1)
+}
+
 function startResize(event: PointerEvent): void {
   if (!tree.pinned) return
   event.preventDefault()
@@ -196,6 +201,71 @@ onUnmounted(() => {
         data-testid="workspace-tree-filter"
         class="h-7 w-full rounded-sm border border-line bg-paper px-2 text-caption text-ink placeholder:text-muted focus:border-accent focus:outline-none"
       />
+    </div>
+
+    <div
+      v-if="tree.openFiles.length > 0"
+      data-testid="workspace-open-editors"
+      class="shrink-0 border-b border-line bg-paper/60 px-2 py-1.5"
+    >
+      <div class="mb-1 flex items-center justify-between gap-1 px-1">
+        <span class="text-[11px] font-semibold uppercase tracking-wide text-muted">
+          {{ t('workspaceTree.openEditors') }} ({{ tree.openFiles.length }})
+        </span>
+        <button
+          v-if="tree.editorLayout === 'collapsed'"
+          type="button"
+          data-testid="workspace-restore-editor"
+          class="cursor-pointer rounded-xs px-1.5 py-0.5 text-tiny font-medium text-accent hover:bg-hover"
+          @click="tree.setEditorLayout('split')"
+        >
+          {{ t('workspaceTree.restoreEditor') }}
+        </button>
+      </div>
+      <ul class="flex max-h-32 flex-col gap-0.5 overflow-y-auto">
+        <li
+          v-for="path in tree.openFiles"
+          :key="path"
+          class="group flex items-center justify-between gap-1 rounded-sm px-1.5 py-1 text-caption transition-colors"
+          :class="
+            path === tree.activeFilePath && tree.editorLayout !== 'collapsed'
+              ? 'bg-accent-soft font-medium text-ink'
+              : 'text-muted hover:bg-hover hover:text-ink'
+          "
+        >
+          <button
+            type="button"
+            class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
+            :title="path"
+            @click="tree.selectOpenFile(path)"
+          >
+            <span class="truncate font-mono text-[11px]">{{ openBasename(path) }}</span>
+            <span
+              v-if="tree.gitStatusByPath.get(path)"
+              class="shrink-0 font-mono text-[10px] font-bold"
+              :class="STATUS_BADGE[tree.gitStatusByPath.get(path)!].className"
+            >
+              {{ STATUS_BADGE[tree.gitStatusByPath.get(path)!].letter }}
+            </span>
+            <span
+              v-if="tree.dirtyFiles.has(path)"
+              class="size-1.5 shrink-0 rounded-full bg-accent"
+              aria-hidden="true"
+            />
+          </button>
+          <button
+            type="button"
+            class="grid size-4 shrink-0 cursor-pointer place-items-center rounded-xs text-faint opacity-0 transition-opacity hover:bg-hover hover:text-ink group-hover:opacity-100"
+            :aria-label="t('workspaceTree.closeTab')"
+            :title="t('workspaceTree.closeTab')"
+            @click.stop="tree.closeOpenFile(path)"
+          >
+            <svg viewBox="0 0 16 16" class="size-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M4 4l8 8M12 4l-8 8" />
+            </svg>
+          </button>
+        </li>
+      </ul>
     </div>
 
     <div :class="`min-h-0 flex-1 overflow-y-auto py-1.5 ${HIDDEN_SCROLLBAR_CLASSES}`">

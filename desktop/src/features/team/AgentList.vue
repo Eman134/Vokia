@@ -394,6 +394,9 @@ function closeChannelDialog(): void {
       </ul>
       <div class="mt-2 flex flex-col gap-1">
         <h2 class="text-small font-semibold text-muted">{{ t('team.sidebar.threads') }}</h2>
+        <p v-if="threadCategories.length === 0" class="text-tiny text-faint">
+          {{ t('team.sidebar.threadsEmptyHint') }}
+        </p>
         <button
           type="button"
           data-testid="sidebar-new-card-thread"

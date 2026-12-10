@@ -123,6 +123,15 @@ function navigateTo(page: AppPage): void {
   navigation.goTo(page)
 }
 
+function toggleFilesPanel(): void {
+  if (!shellLayout.showFilesEdgeTab) {
+    shellLayout.set('showFilesEdgeTab', true)
+    if (!workspaceTree.visible) workspaceTree.toggleOpen()
+    return
+  }
+  workspaceTree.toggleOpen()
+}
+
 function onDocumentPointerDown(event: PointerEvent): void {
   if (openMenu.value === null) return
   const target = event.target as Node | null
@@ -436,13 +445,13 @@ onUnmounted(() => {
         data-testid="topbar-files-button"
         :aria-label="t('workspaceTree.toggleLabel')"
         :title="t('workspaceTree.toggleLabel')"
-        :aria-pressed="workspaceTree.visible"
+        :aria-pressed="shellLayout.showFilesEdgeTab && workspaceTree.visible"
         :class="[
           'relative inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-tiny font-medium transition-colors',
-          workspaceTree.visible ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+          shellLayout.showFilesEdgeTab && workspaceTree.visible ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
           INK_FOCUS_CLASSES,
         ]"
-        @click="workspaceTree.toggleOpen()"
+        @click="toggleFilesPanel()"
       >
         <UiIcon :path="FILES_ICON" :size="14" />
         <span

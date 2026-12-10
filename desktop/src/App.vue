@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { useConnection } from './features/team/useConnection'
 import AppRail from './shell/AppRail.vue'
 import AppTopBar from './shell/AppTopBar.vue'
@@ -33,7 +33,7 @@ import { useGuidedTour } from './features/onboarding/useGuidedTour'
 import { useInterruptedRuns } from './features/panel/useInterruptedRuns'
 import SplashScreen from './features/system/SplashScreen.vue'
 import CloseConfirmDialog from './shell/CloseConfirmDialog.vue'
-import WorkspaceFileModal from './features/workspaceTree/WorkspaceFileModal.vue'
+import WorkspaceEditorPane from './features/workspaceTree/WorkspaceEditorPane.vue'
 import WorkspaceTreeEdgeTab from './features/workspaceTree/WorkspaceTreeEdgeTab.vue'
 import WorkspaceTreePanel from './features/workspaceTree/WorkspaceTreePanel.vue'
 import { useWorkspaceTree } from './features/workspaceTree/useWorkspaceTree'
@@ -77,6 +77,35 @@ const railWidth = computed(() => {
 })
 // Publicada na raiz: o workspace de terminais e a paleta renderizam fora do container do shell.
 watchEffect(() => document.documentElement.style.setProperty('--rail-w', `${railWidth.value}px`))
+
+const editorAreaRef = ref<HTMLElement | null>(null)
+const showEditorPane = computed(
+  () =>
+    workspaceTree.openFiles.length > 0 &&
+    (workspaceTree.editorLayout === 'split' || workspaceTree.editorLayout === 'full'),
+)
+const isEditorFull = computed(() => showEditorPane.value && workspaceTree.editorLayout === 'full')
+
+function startEditorSplitResize(event: PointerEvent): void {
+  const container = editorAreaRef.value
+  if (!container || workspaceTree.editorLayout !== 'split') return
+  event.preventDefault()
+  const rect = container.getBoundingClientRect()
+  if (rect.width <= 0) return
+
+  function onMove(moveEvent: PointerEvent): void {
+    const pct = ((rect.right - moveEvent.clientX) / rect.width) * 100
+    workspaceTree.setEditorWidthPct(pct)
+  }
+
+  function onUp(): void {
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+  }
+
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+}
 
 function onGlobalKeydown(event: KeyboardEvent): void {
   if (event.altKey || !(event.ctrlKey || event.metaKey)) return
@@ -128,21 +157,41 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
     >
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <AppTopBar v-if="showTopBar" />
-        <div class="flex min-h-0 min-w-0 flex-1">
-          <template v-if="pageViews">
-            <component :is="view" v-for="(view, index) in pageViews" :key="index" />
+        <div ref="editorAreaRef" class="flex min-h-0 min-w-0 flex-1">
+          <div v-show="!isEditorFull" class="flex min-h-0 min-w-0 flex-1">
+            <template v-if="pageViews">
+              <component :is="view" v-for="(view, index) in pageViews" :key="index" />
+            </template>
+            <UiEmpty
+              v-else
+              class="flex-1 justify-center"
+              :title="PAGE_LABELS[navigation.page]"
+              :text="t('app.unbuiltPage')"
+            />
+          </div>
+          <template v-if="showEditorPane">
+            <div
+              v-if="workspaceTree.editorLayout === 'split'"
+              class="w-1 shrink-0 cursor-col-resize bg-line/60 transition-colors hover:bg-accent"
+              aria-hidden="true"
+              @pointerdown="startEditorSplitResize"
+            />
+            <div
+              class="flex min-h-0 min-w-0 flex-col"
+              :style="
+                workspaceTree.editorLayout === 'split'
+                  ? { width: `${workspaceTree.editorWidthPct}%` }
+                  : { flex: '1 1 0%' }
+              "
+            >
+              <WorkspaceEditorPane />
+            </div>
           </template>
-          <UiEmpty
-            v-else
-            class="flex-1 justify-center"
-            :title="PAGE_LABELS[navigation.page]"
-            :text="t('app.unbuiltPage')"
-          />
         </div>
       </div>
-      <WorkspaceTreePanel v-if="workspaceTree.pinned" />
+      <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && workspaceTree.pinned" />
     </div>
-    <WorkspaceTreePanel v-if="!workspaceTree.pinned" />
+    <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && !workspaceTree.pinned" />
     <WorkspaceTreeEdgeTab v-if="shellLayout.showFilesEdgeTab" />
     <ActionBar v-if="shellLayout.showActionBar" @compose="backlog.startRequest()" />
   </div>
@@ -158,6 +207,5 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   <UpdatePrompt />
   <CelebrationOverlay />
   <GuidedTourOverlay />
-  <WorkspaceFileModal />
   <CloseConfirmDialog />
 </template>

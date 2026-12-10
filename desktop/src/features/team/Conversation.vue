@@ -711,8 +711,27 @@ watch(
         </template>
         <template #action>
           <div
+            data-testid="empty-feed-flow-guide"
+            class="mt-2 flex w-full max-w-[540px] flex-wrap items-center justify-center gap-2 rounded-md border border-line bg-surface/60 px-3 py-2 text-tiny"
+          >
+            <div class="flex items-center gap-1.5">
+              <span class="font-semibold text-ink">{{ t('team.flowGuide.cardStep') }}</span>
+              <span class="text-muted">{{ t('team.flowGuide.cardDesc') }}</span>
+            </div>
+            <span class="text-faint" aria-hidden="true">→</span>
+            <div class="flex items-center gap-1.5">
+              <span class="font-semibold text-ink">{{ t('team.flowGuide.threadStep') }}</span>
+              <span class="text-muted">{{ t('team.flowGuide.threadDesc') }}</span>
+            </div>
+            <span class="text-faint" aria-hidden="true">→</span>
+            <div class="flex items-center gap-1.5">
+              <span class="font-semibold text-ink">{{ t('team.flowGuide.artifactStep') }}</span>
+              <span class="text-muted">{{ t('team.flowGuide.artifactDesc') }}</span>
+            </div>
+          </div>
+          <div
             data-testid="empty-feed-suggestions"
-            class="mt-3 grid w-full max-w-[540px] grid-cols-1 gap-2 sm:grid-cols-2"
+            class="mt-2 grid w-full max-w-[540px] grid-cols-1 gap-2 sm:grid-cols-2"
           >
             <button
               v-for="item in emptySuggestions"

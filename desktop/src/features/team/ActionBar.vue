@@ -99,8 +99,18 @@ const inlinePermission = computed(() =>
 const pillExpanded = computed(() => interacting.value || inlinePermission.value)
 const prefs = useAppPreferences()
 const expanded = computed(() => prefs.actionBarMode === 'always-open' || flow.active || pillExpanded.value)
-const ultraExpanded = computed(() => !promptModalOpen.value && canAsk.value && expanded.value && !inlinePermission.value && !flow.active && wantsExpandedComposer(draft.value))
+const isConversationPage = computed(() => railPage.value === 'conversas')
 const canAsk = computed(() => flow.flow !== 'onboarding')
+const ultraExpanded = computed(
+  () =>
+    !isConversationPage.value &&
+    !promptModalOpen.value &&
+    canAsk.value &&
+    expanded.value &&
+    !inlinePermission.value &&
+    !flow.active &&
+    wantsExpandedComposer(draft.value),
+)
 const statusStore = useTeamStatus()
 const requests = useRequests()
 const decisions = useDecisions()
@@ -133,7 +143,7 @@ const pillWidthClass = computed(() => {
   if (ultraExpanded.value) {
     return ULTRA_EXPANDED_WIDTH_CLASS
   }
-  if (canAsk.value && pillExpanded.value) {
+  if (canAsk.value && !isConversationPage.value && pillExpanded.value) {
     return EXPANDED_WIDTH_CLASS
   }
   return flow.active ? CONTENT_WIDTH_CLASS : COMPACT_WIDTH_CLASS
@@ -277,6 +287,7 @@ function onPointerLeave(): void {
       />
       <template v-if="ultraExpanded">
         <ComposerField
+          v-if="!isConversationPage"
           v-model:draft="draft"
           v-model:confirmed="confirmed"
           v-model:delivery-mode="deliveryMode"
@@ -376,6 +387,7 @@ function onPointerLeave(): void {
           </button>
         </div>
         <ComposerField
+          v-if="!isConversationPage"
           v-model:draft="draft"
           v-model:confirmed="confirmed"
           v-model:delivery-mode="deliveryMode"

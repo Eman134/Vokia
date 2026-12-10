@@ -18,11 +18,27 @@ import {
 
 const PINNED_KEY = 'vokia.workspaceTree.pinned'
 const WIDTH_KEY = 'vokia.workspaceTree.width'
+const EDITOR_WIDTH_KEY = 'vokia.workspaceTree.editorWidthPct'
 const DEFAULT_WIDTH = 276
 const MIN_WIDTH = 220
 const MAX_WIDTH = 480
+const DEFAULT_EDITOR_WIDTH_PCT = 52
+const MIN_EDITOR_WIDTH_PCT = 30
+const MAX_EDITOR_WIDTH_PCT = 78
 const POLL_INTERVAL_MS = 3000
 const REFRESH_DEBOUNCE_MS = 350
+
+export type WorkspaceEditorLayout = 'hidden' | 'split' | 'full' | 'collapsed'
+
+function readStoredEditorWidthPct(): number {
+  try {
+    const raw = Number(localStorage.getItem(EDITOR_WIDTH_KEY))
+    if (Number.isFinite(raw) && raw >= MIN_EDITOR_WIDTH_PCT && raw <= MAX_EDITOR_WIDTH_PCT) return raw
+  } catch {
+    // Sem acesso ao localStorage.
+  }
+  return DEFAULT_EDITOR_WIDTH_PCT
+}
 
 function readStoredPinned(): boolean {
   try {
@@ -65,6 +81,10 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   const gitEntries = ref<{ path: string; status: WorkspaceGitFileStatus }[]>([])
 
   const activeFilePath = ref<string | null>(null)
+  const openFiles = ref<string[]>([])
+  const editorLayout = ref<WorkspaceEditorLayout>('hidden')
+  const editorWidthPct = ref(readStoredEditorWidthPct())
+  const dirtyFiles = ref<Set<string>>(new Set())
   const fileData = ref<WorkspaceFileContent | null>(null)
   const fileLoading = ref(false)
   const fileSaving = ref(false)
@@ -241,8 +261,79 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   }
 
   async function openFile(relativePath: string): Promise<void> {
+    if (!openFiles.value.includes(relativePath)) {
+      openFiles.value = [...openFiles.value, relativePath]
+    }
     activeFilePath.value = relativePath
+    if (editorLayout.value === 'hidden' || editorLayout.value === 'collapsed') {
+      editorLayout.value = 'split'
+    }
     await reloadActiveFile(false)
+  }
+
+  async function selectOpenFile(relativePath: string): Promise<void> {
+    if (!openFiles.value.includes(relativePath)) {
+      await openFile(relativePath)
+      return
+    }
+    activeFilePath.value = relativePath
+    if (editorLayout.value === 'hidden' || editorLayout.value === 'collapsed') {
+      editorLayout.value = 'split'
+    }
+    await reloadActiveFile(false)
+  }
+
+  async function closeOpenFile(relativePath: string): Promise<void> {
+    const idx = openFiles.value.indexOf(relativePath)
+    if (idx === -1) return
+    const nextList = openFiles.value.filter((path) => path !== relativePath)
+    openFiles.value = nextList
+    if (dirtyFiles.value.has(relativePath)) {
+      const nextDirty = new Set(dirtyFiles.value)
+      nextDirty.delete(relativePath)
+      dirtyFiles.value = nextDirty
+    }
+    if (activeFilePath.value === relativePath) {
+      const fallback = nextList[idx] ?? nextList[idx - 1] ?? null
+      activeFilePath.value = fallback
+      if (fallback) {
+        await reloadActiveFile(false)
+      } else {
+        fileData.value = null
+        fileError.value = null
+        editorLayout.value = 'hidden'
+      }
+    }
+  }
+
+  function setEditorLayout(next: WorkspaceEditorLayout): void {
+    if (next === 'split' || next === 'full') {
+      if (openFiles.value.length === 0) return
+      if (!activeFilePath.value) {
+        activeFilePath.value = openFiles.value[0] ?? null
+        if (activeFilePath.value) void reloadActiveFile(false)
+      }
+    }
+    editorLayout.value = next
+  }
+
+  function setEditorWidthPct(next: number): void {
+    const clamped = Math.max(MIN_EDITOR_WIDTH_PCT, Math.min(MAX_EDITOR_WIDTH_PCT, Math.round(next * 10) / 10))
+    editorWidthPct.value = clamped
+    try {
+      localStorage.setItem(EDITOR_WIDTH_KEY, String(clamped))
+    } catch {
+      // Ignora erro de armazenamento.
+    }
+  }
+
+  function setFileDirty(relativePath: string, dirty: boolean): void {
+    const has = dirtyFiles.value.has(relativePath)
+    if (has === dirty) return
+    const next = new Set(dirtyFiles.value)
+    if (dirty) next.add(relativePath)
+    else next.delete(relativePath)
+    dirtyFiles.value = next
   }
 
   async function reloadActiveFile(silent: boolean): Promise<void> {
@@ -294,6 +385,9 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
 
   function closeFile(): void {
     activeFilePath.value = null
+    openFiles.value = []
+    dirtyFiles.value = new Set()
+    editorLayout.value = 'hidden'
     fileData.value = null
     fileError.value = null
   }
@@ -390,6 +484,10 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     changedFolders,
     changedCount,
     activeFilePath,
+    openFiles,
+    editorLayout,
+    editorWidthPct,
+    dirtyFiles,
     fileData,
     fileLoading,
     fileSaving,
@@ -403,6 +501,11 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     toggleDir,
     refreshAll,
     openFile,
+    selectOpenFile,
+    closeOpenFile,
+    setEditorLayout,
+    setEditorWidthPct,
+    setFileDirty,
     saveActiveFile,
     closeFile,
     openExternalActiveFile,
