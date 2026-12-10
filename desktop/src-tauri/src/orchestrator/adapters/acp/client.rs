@@ -26,6 +26,7 @@ use crate::providers::ProviderConfig;
 use super::flavor::{
     build_acp_mcp_servers, resolve_flavor, AcpFlavor, AcpSteeringMode, DiscoveredModel,
 };
+use super::terminal::{wait_for_terminal_exit, AcpTerminalManager, TerminalOutputUpdate};
 use super::transport::{AcpRpcError, AcpTransport, IncomingRpc, TransportError};
 
 pub const ACP_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -141,7 +142,7 @@ pub async fn open_acp_session(
                 "readTextFile": false,
                 "writeTextFile": false
             },
-            "terminal": false
+            "terminal": true
         }
     });
     transport
@@ -537,6 +538,11 @@ async fn execute_single_prompt(
     let mut last_at = Instant::now();
     let prompt_started = Instant::now();
     let mut usage: Option<TurnUsage> = None;
+    let (term_tx, mut term_rx) = tokio::sync::mpsc::unbounded_channel::<TerminalOutputUpdate>();
+    let (wait_done_tx, mut wait_done_rx) =
+        tokio::sync::mpsc::unbounded_channel::<(Json, Json)>();
+    let mut terminals = AcpTerminalManager::new(handle.cwd.clone(), term_tx);
+    let mut tool_terminal_map: HashMap<String, String> = HashMap::new();
     let mut last_children: Vec<crate::events::AgentChildNode> = Vec::new();
     let mut children_tick_count: u64 = 0;
     let mut children_interval = tokio::time::interval(CHILDREN_POLL_INTERVAL);
@@ -586,6 +592,9 @@ async fn execute_single_prompt(
                     access,
                     gate,
                     console,
+                    &mut terminals,
+                    &wait_done_tx,
+                    &mut tool_terminal_map,
                     &mut text_buf,
                     &mut activity,
                     &mut tool_index,
@@ -593,6 +602,19 @@ async fn execute_single_prompt(
                     &mut last_at,
                     &mut usage,
                 ).await;
+            }
+            Some(upd) = term_rx.recv() => {
+                idle_deadline.as_mut().reset(tokio::time::Instant::now() + limit);
+                apply_terminal_output_update(
+                    upd,
+                    &tool_terminal_map,
+                    &mut activity,
+                    &mut tool_index,
+                    console,
+                );
+            }
+            Some((id, res)) = wait_done_rx.recv() => {
+                let _ = transport.respond(id, res).await;
             }
         }
     };
@@ -611,6 +633,9 @@ async fn execute_single_prompt(
             access,
             gate,
             console,
+            &mut terminals,
+            &wait_done_tx,
+            &mut tool_terminal_map,
             &mut text_buf,
             &mut activity,
             &mut tool_index,
@@ -729,6 +754,9 @@ async fn handle_incoming_rpc(
     access: Access<'_>,
     gate: Option<&PermissionGate<'_>>,
     console: Option<&ConsoleSink<'_>>,
+    terminals: &mut AcpTerminalManager,
+    wait_done_tx: &tokio::sync::mpsc::UnboundedSender<(Json, Json)>,
+    tool_terminal_map: &mut HashMap<String, String>,
     text_buf: &mut String,
     activity: &mut TurnActivity,
     tool_index: &mut HashMap<String, usize>,
@@ -794,6 +822,7 @@ async fn handle_incoming_rpc(
                     }
                 }
                 "tool_call" | "tool_call_update" => {
+                    record_terminal_link(update, tool_terminal_map);
                     apply_tool_call_update(update, activity, tool_index, work_steps);
                     if let Some(c) = console {
                         c.live_activity(activity.clone());
@@ -807,16 +836,61 @@ async fn handle_incoming_rpc(
                 _ => {}
             }
         }
-        IncomingRpc::Request { id, method, params } => {
-            if method == "session/request_permission" {
+        IncomingRpc::Request { id, method, params } => match method.as_str() {
+            "session/request_permission" => {
                 let outcome = handle_permission_request(&params, access, gate).await;
                 let _ = transport.respond(id, outcome).await;
-            } else {
+            }
+            "terminal/create" => match terminals.create(&params) {
+                Ok(res) => {
+                    let _ = transport.respond(id, res).await;
+                }
+                Err((code, msg)) => {
+                    let _ = transport.respond_error(id, code, &msg).await;
+                }
+            },
+            "terminal/output" => match terminals.output(&params) {
+                Ok(res) => {
+                    let _ = transport.respond(id, res).await;
+                }
+                Err((code, msg)) => {
+                    let _ = transport.respond_error(id, code, &msg).await;
+                }
+            },
+            "terminal/wait_for_exit" => match terminals.wait_target(&params) {
+                Ok((buf, notify)) => {
+                    let tx = wait_done_tx.clone();
+                    tokio::spawn(async move {
+                        let res = wait_for_terminal_exit(buf, notify).await;
+                        let _ = tx.send((id, res));
+                    });
+                }
+                Err((code, msg)) => {
+                    let _ = transport.respond_error(id, code, &msg).await;
+                }
+            },
+            "terminal/kill" => match terminals.kill(&params) {
+                Ok(res) => {
+                    let _ = transport.respond(id, res).await;
+                }
+                Err((code, msg)) => {
+                    let _ = transport.respond_error(id, code, &msg).await;
+                }
+            },
+            "terminal/release" => match terminals.release(&params) {
+                Ok(res) => {
+                    let _ = transport.respond(id, res).await;
+                }
+                Err((code, msg)) => {
+                    let _ = transport.respond_error(id, code, &msg).await;
+                }
+            },
+            _ => {
                 let _ = transport
                     .respond_error(id, -32601, &format!("método não suportado: {method}"))
                     .await;
             }
-        }
+        },
     }
 }
 
@@ -1107,6 +1181,93 @@ fn extract_content_text(update: &Json) -> Option<String> {
     None
 }
 
+fn record_terminal_link(update: &Json, tool_terminal_map: &mut HashMap<String, String>) {
+    let Some(call_id) = update
+        .get("toolCallId")
+        .or_else(|| update.get("id"))
+        .and_then(Json::as_str)
+    else {
+        return;
+    };
+    if let Some(items) = update.get("content").and_then(Json::as_array) {
+        for item in items {
+            if item.get("type").and_then(Json::as_str) == Some("terminal") {
+                if let Some(term_id) = item.get("terminalId").and_then(Json::as_str) {
+                    tool_terminal_map.insert(term_id.to_string(), call_id.to_string());
+                }
+            }
+        }
+    }
+}
+
+fn apply_terminal_output_update(
+    upd: TerminalOutputUpdate,
+    tool_terminal_map: &HashMap<String, String>,
+    activity: &mut TurnActivity,
+    tool_index: &mut HashMap<String, usize>,
+    console: Option<&ConsoleSink<'_>>,
+) {
+    let target_idx = tool_terminal_map
+        .get(&upd.terminal_id)
+        .and_then(|call_id| tool_index.get(call_id).copied())
+        .or_else(|| {
+            activity.tools.iter().rposition(|t| {
+                t.category == ToolCategory::Command && t.status == ToolStatus::Running
+            })
+        });
+
+    if let Some(idx) = target_idx {
+        if let Some(tool) = activity.tools.get_mut(idx) {
+            if !upd.tail_output.is_empty() {
+                tool.result = Some(upd.tail_output);
+            }
+            if let Some(code) = upd.exit_code {
+                tool.exit_code = Some(code);
+            }
+        }
+    } else if !upd.tail_output.is_empty() {
+        let idx = activity.tools.len();
+        tool_index.insert(upd.terminal_id.clone(), idx);
+        activity.tools.push(ToolActivity {
+            call_id: upd.terminal_id,
+            name: "Bash".to_string(),
+            category: ToolCategory::Command,
+            target: upd.command_label,
+            status: if upd.exit_code.is_some() {
+                if upd.exit_code == Some(0) {
+                    ToolStatus::Ok
+                } else {
+                    ToolStatus::Failed
+                }
+            } else {
+                ToolStatus::Running
+            },
+            description: None,
+            added: None,
+            removed: None,
+            change: None,
+            duration_ms: None,
+            detail: None,
+            result: Some(upd.tail_output),
+            exit_code: upd.exit_code,
+            args: None,
+        });
+    }
+
+    if let Some(c) = console {
+        c.live_activity(activity.clone());
+    }
+}
+
+fn tail_chars_str(text: &str, max_chars: usize) -> String {
+    let total = text.chars().count();
+    if total <= max_chars {
+        return text.to_string();
+    }
+    let skip = total - max_chars;
+    text.chars().skip(skip).collect()
+}
+
 fn apply_tool_call_update(
     update: &Json,
     activity: &mut TurnActivity,
@@ -1169,7 +1330,21 @@ fn apply_tool_call_update(
                 existing.args = args.clone();
             }
             if let Some(out) = extract_tool_output(update) {
-                existing.result = Some(out);
+                let is_raw = update.get("rawOutput").is_some() || update.get("output").is_some();
+                if !is_raw && status == ToolStatus::Running {
+                    if let Some(prev) = existing.result.as_deref() {
+                        if !out.starts_with(prev) {
+                            let combined = format!("{prev}\n{out}");
+                            existing.result = Some(tail_chars_str(&combined, 2000));
+                        } else {
+                            existing.result = Some(tail_chars_str(&out, 2000));
+                        }
+                    } else {
+                        existing.result = Some(tail_chars_str(&out, 2000));
+                    }
+                } else {
+                    existing.result = Some(out);
+                }
             }
         }
     } else {

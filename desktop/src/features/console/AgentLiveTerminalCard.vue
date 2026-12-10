@@ -1,0 +1,127 @@
+<script setup lang="ts">
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import type { ToolActivity } from '../team/events'
+
+const props = defineProps<{ tools: readonly ToolActivity[] }>()
+
+const COPY_FEEDBACK_MS = 1600
+const ACTION_BUTTON_CLASSES =
+  'shrink-0 cursor-pointer rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-40'
+
+const { t } = useI18n()
+const expanded = ref(false)
+const copied = ref(false)
+const outputEl = ref<HTMLElement | null>(null)
+const stickToBottom = ref(true)
+let copyTimer: number | undefined
+
+const activeCommand = computed<ToolActivity | undefined>(() => {
+  const commands = props.tools.filter((tool) => tool.category === 'command')
+  if (commands.length === 0) return undefined
+  for (let i = commands.length - 1; i >= 0; i -= 1) {
+    if (commands[i]?.status === 'running') return commands[i]
+  }
+  for (let i = commands.length - 1; i >= 0; i -= 1) {
+    if (commands[i]?.result && commands[i]!.result!.trim() !== '') return commands[i]
+  }
+  return undefined
+})
+
+const commandLabel = computed(() => activeCommand.value?.target?.trim() || activeCommand.value?.name || '')
+const outputText = computed(() => activeCommand.value?.result?.trimEnd() ?? '')
+const isRunning = computed(() => activeCommand.value?.status === 'running')
+const isFailed = computed(() => activeCommand.value?.status === 'failed')
+const exitCode = computed(() => activeCommand.value?.exitCode)
+
+function onScroll(): void {
+  const el = outputEl.value
+  if (!el) return
+  const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+  stickToBottom.value = distanceFromBottom <= 16
+}
+
+async function copyOutput(): Promise<void> {
+  if (!outputText.value) return
+  try {
+    await navigator.clipboard.writeText(outputText.value)
+    copied.value = true
+    window.clearTimeout(copyTimer)
+    copyTimer = window.setTimeout(() => {
+      copied.value = false
+    }, COPY_FEEDBACK_MS)
+  } catch {
+    copied.value = false
+  }
+}
+
+watch(
+  outputText,
+  async () => {
+    if (!stickToBottom.value) return
+    await nextTick()
+    if (outputEl.value) {
+      outputEl.value.scrollTop = outputEl.value.scrollHeight
+    }
+  },
+  { flush: 'post' },
+)
+
+onUnmounted(() => window.clearTimeout(copyTimer))
+</script>
+
+<template>
+  <div
+    v-if="activeCommand"
+    class="mt-0.5 flex min-w-0 flex-col gap-1.5 rounded-md border border-line bg-surface-2/60 px-2.5 py-2"
+    role="region"
+    :aria-label="t('team.liveTerminal.aria')"
+    data-testid="message-live-terminal"
+  >
+    <div class="flex min-w-0 items-center gap-1.5 text-tiny">
+      <span
+        class="size-1.5 shrink-0 rounded-full"
+        :class="isRunning ? 'motion-safe:animate-pulse bg-ok' : isFailed ? 'bg-danger' : 'bg-muted'"
+        aria-hidden="true"
+      />
+      <span class="shrink-0 select-none font-mono text-muted" aria-hidden="true">$</span>
+      <span class="min-w-0 flex-1 truncate font-mono font-medium text-ink" :title="commandLabel">
+        {{ commandLabel }}
+      </span>
+      <span
+        v-if="!isRunning && exitCode !== undefined"
+        class="shrink-0 rounded-sm bg-surface px-1.5 py-0.5 font-mono text-tiny"
+        :class="exitCode === 0 ? 'text-muted' : 'text-danger'"
+      >
+        {{ t('team.liveTerminal.exitCode', { code: exitCode }) }}
+      </span>
+      <button
+        type="button"
+        :class="ACTION_BUTTON_CLASSES"
+        :disabled="!outputText"
+        @click.stop="void copyOutput()"
+      >
+        {{ copied ? t('team.liveTerminal.copied') : t('team.liveTerminal.copy') }}
+      </button>
+      <button
+        v-if="outputText"
+        type="button"
+        :class="ACTION_BUTTON_CLASSES"
+        @click.stop="expanded = !expanded"
+      >
+        {{ expanded ? t('team.liveTerminal.collapse') : t('team.liveTerminal.expand') }}
+      </button>
+    </div>
+    <pre
+      v-if="outputText"
+      ref="outputEl"
+      class="min-w-0 overflow-y-auto rounded-sm bg-surface/70 px-2 py-1.5 font-mono text-tiny leading-relaxed whitespace-pre-wrap break-words text-ink"
+      :class="expanded ? 'max-h-80' : 'max-h-40'"
+      data-testid="message-live-terminal-output"
+      @scroll="onScroll"
+    >{{ outputText }}</pre>
+    <p v-else class="font-mono text-tiny italic text-muted">
+      {{ t('team.liveTerminal.waiting') }}
+    </p>
+  </div>
+</template>

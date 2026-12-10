@@ -10,7 +10,9 @@ const props = defineProps<{ agentId: Agent }>()
 const { t } = useI18n()
 const feed = useFeed()
 
-const rows = computed(() => buildAgentChildrenTree(feed.childrenOf(props.agentId)))
+const rows = computed(() =>
+  buildAgentChildrenTree(feed.childrenOf(props.agentId).filter((node) => node.kind === 'session')),
+)
 </script>
 
 <template>
@@ -23,7 +25,7 @@ const rows = computed(() => buildAgentChildrenTree(feed.childrenOf(props.agentId
     <div class="flex items-center gap-1.5 text-tiny font-medium text-muted">
       <span class="size-1.5 shrink-0 motion-safe:animate-pulse rounded-full bg-ok" aria-hidden="true" />
       <span class="rounded-sm bg-surface px-1.5 py-0.5 font-mono text-ink">
-        {{ t('team.childrenTree.backgroundCount', { count: rows.length }) }}
+        {{ t('team.childrenTree.subagentsCount', rows.length) }}
       </span>
     </div>
     <ul class="flex max-h-36 flex-col gap-0.5 overflow-y-auto pl-0.5">

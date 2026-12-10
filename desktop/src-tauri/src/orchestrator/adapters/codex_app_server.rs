@@ -39,7 +39,8 @@ const FEATURE_TOOL_SUGGEST: &str = "features.tool_suggest";
 const FEATURE_RECOMMENDED_PLUGINS: &str = "features.recommended_plugins";
 const MCP_TOKEN_ENV: &str = "VOKIA_MCP_TOKEN";
 const STDERR_TAIL_LINES: usize = 16;
-const COMMAND_OUTPUT_TAIL_CHARS: usize = 600;
+const COMMAND_OUTPUT_TAIL_CHARS: usize = 2000;
+const COMMAND_OUTPUT_EMIT_INTERVAL: Duration = Duration::from_millis(250);
 #[cfg(not(windows))]
 const UNIX_SIGTERM_GRACE_MS: u64 = 500;
 
@@ -1206,6 +1207,7 @@ pub struct CodexTurnCollector {
     completed_items: HashMap<String, bool>,
     tool_indices: HashMap<String, usize>,
     command_outputs: HashMap<String, String>,
+    last_output_emit_at: Option<Instant>,
     open_background_commands: HashMap<String, bool>,
     previous_checkpoint: CumulativeTokenCheckpoint,
     latest_checkpoint: CumulativeTokenCheckpoint,
@@ -1233,6 +1235,7 @@ impl CodexTurnCollector {
             completed_items: HashMap::new(),
             tool_indices: HashMap::new(),
             command_outputs: HashMap::new(),
+            last_output_emit_at: None,
             open_background_commands: HashMap::new(),
             previous_checkpoint,
             latest_checkpoint: previous_checkpoint,
@@ -1328,6 +1331,21 @@ impl CodexTurnCollector {
                     entry.push_str(delta);
                     if entry.chars().count() > COMMAND_OUTPUT_TAIL_CHARS * 4 {
                         *entry = tail_chars(entry, COMMAND_OUTPUT_TAIL_CHARS * 2);
+                    }
+                    let tail = tail_chars(entry.trim(), COMMAND_OUTPUT_TAIL_CHARS);
+                    if !tail.is_empty() {
+                        if let Some(&idx) = self.tool_indices.get(item_id) {
+                            if let Some(tool) = self.activity.tools.get_mut(idx) {
+                                tool.result = Some(tail);
+                            }
+                        }
+                        let should_emit = self
+                            .last_output_emit_at
+                            .is_none_or(|t| t.elapsed() >= COMMAND_OUTPUT_EMIT_INTERVAL);
+                        if should_emit {
+                            self.last_output_emit_at = Some(Instant::now());
+                            (callbacks.on_activity)(self.activity.clone());
+                        }
                     }
                 }
             }

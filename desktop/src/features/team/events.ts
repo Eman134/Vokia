@@ -59,6 +59,7 @@ export interface ToolActivity {
   durationMs?: number
   detail?: ToolDetail
   result?: string
+  exitCode?: number
   args?: string
 }
 

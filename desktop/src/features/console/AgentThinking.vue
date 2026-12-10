@@ -5,6 +5,7 @@ import type { AgentProfile } from '../team/teamApi'
 import type { AgentState, ToolActivity, TurnActivity } from '../team/events'
 import { activityRows, formatClock, summarizeThinking, type ActivityRowModel, type AgentNameOf, type CardTitleOf, type CriterionTextOf } from '../team/activitySummary'
 import CompactToolRows from '../team/CompactToolRows.vue'
+import AgentLiveTerminalCard from './AgentLiveTerminalCard.vue'
 import AgentSubprocessTreeCard from '../team/AgentSubprocessTreeCard.vue'
 import MarkdownText from '../team/MarkdownText.vue'
 import TurnPlanCard from '../team/TurnPlanCard.vue'
@@ -174,6 +175,7 @@ const label = computed(() => {
     <p v-if="thinkingPreview" class="line-clamp-2 min-w-0 text-caption italic text-muted/85">
       {{ thinkingPreview }}
     </p>
+    <AgentLiveTerminalCard v-if="state === 'thinking'" :tools="activity?.tools ?? []" />
     <AgentSubprocessTreeCard v-if="state === 'thinking'" :agent-id="agent.id" />
     <span class="flex min-w-0 flex-wrap items-center gap-2 text-caption text-muted">
       <span class="min-w-0 truncate" :title="`${agent.name} · ${label}`" data-testid="agent-thinking-label">

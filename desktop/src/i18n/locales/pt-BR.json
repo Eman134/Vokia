@@ -694,7 +694,17 @@
     },
     "childrenTree": {
       "aria": "Árvore de processos e subagentes em execução",
-      "backgroundCount": "{count} em segundo plano"
+      "backgroundCount": "{count} em segundo plano",
+      "subagentsCount": "{count} subagente | {count} subagentes"
+    },
+    "liveTerminal": {
+      "aria": "Saída do terminal ao vivo",
+      "waiting": "Aguardando saída do terminal…",
+      "expand": "Expandir",
+      "collapse": "Recolher",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "exitCode": "saída {code}"
     },
     "backgroundMonitor": {
       "aria": "Monitor de segundo plano",

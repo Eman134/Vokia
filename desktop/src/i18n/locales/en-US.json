@@ -694,7 +694,17 @@
     },
     "childrenTree": {
       "aria": "Running processes and subagents tree",
-      "backgroundCount": "{count} in background"
+      "backgroundCount": "{count} in background",
+      "subagentsCount": "{count} subagent | {count} subagents"
+    },
+    "liveTerminal": {
+      "aria": "Live terminal output",
+      "waiting": "Waiting for terminal output…",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "copy": "Copy",
+      "copied": "Copied",
+      "exitCode": "exit {code}"
     },
     "backgroundMonitor": {
       "aria": "Background monitor",

@@ -1,5 +1,6 @@
 pub mod client;
 pub mod flavor;
+pub mod terminal;
 pub mod transport;
 
 use std::collections::HashMap;
