@@ -1,9 +1,13 @@
 use std::collections::HashMap;
 use std::fs;
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
+use anydoc::Format;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
+
+use super::artifacts::spawn_os_open;
 
 use crate::claude::base_command;
 use crate::db::DbState;
@@ -11,7 +15,14 @@ use crate::i18n::{locale_from_app, tr};
 use crate::projects::worktree;
 
 pub(crate) const WORKSPACE_TREE_CHANGED_EVENT: &str = "workspace:tree-changed";
+const WORKSPACE_TREE_CHANGED_EVENT_ALIAS: () = ();
 const MAX_EDITABLE_FILE_BYTES: u64 = 2 * 1024 * 1024;
+const MAX_COMPACTED_PREVIEW_BYTES: usize = 512 * 1024;
+const MAX_DIFF_LINES: usize = 2000;
+const MAX_PREVIEW_DOC_BYTES: u64 = 25 * 1024 * 1024;
+const DOCUMENT_PREVIEW_EXTS: [&str; 13] = [
+    "ppt", "pptx", "pps", "ppsx", "odp", "doc", "docx", "xls", "xlsx", "xlsb", "ods", "odt", "rtf",
+];
 const EXCLUDED_DIRS: [&str; 10] = [
     ".git",
     "node_modules",
@@ -100,9 +111,12 @@ pub(crate) struct WorkspaceDiffLine {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkspaceFileContent {
     pub relative_path: String,
+    pub absolute_path: String,
     pub content: String,
+    pub preview_markdown: Option<String>,
     pub is_binary: bool,
     pub too_large: bool,
+    pub compacted: bool,
     pub size_bytes: u64,
     pub git_status: Option<String>,
     pub diff_lines: Vec<WorkspaceDiffLine>,
@@ -315,18 +329,79 @@ pub(crate) async fn read_workspace_file_exec(
     let target = resolve_relative_path(&root, Some(&args.relative_path))?;
     let canonical_target = ensure_inside_root(&root, &target)?;
     let relative_path = normalize_relative(&root, &canonical_target)?;
+    let absolute_path = clean_display_path(&canonical_target);
+    let _ = app.asset_protocol_scope().allow_file(&canonical_target);
 
     let metadata = fs::metadata(&canonical_target).map_err(|error| error.to_string())?;
     let size_bytes = metadata.len();
-    if size_bytes > MAX_EDITABLE_FILE_BYTES {
+    let ext = canonical_target
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(|value| value.to_lowercase())
+        .unwrap_or_default();
+
+    if DOCUMENT_PREVIEW_EXTS.contains(&ext.as_str()) {
+        let raw_markdown = if size_bytes <= MAX_PREVIEW_DOC_BYTES {
+            extract_document_markdown(&canonical_target).await
+        } else {
+            None
+        };
+        let (preview_markdown, compacted) = match raw_markdown {
+            Some(text) => {
+                let (trimmed, was_compacted) = compact_text(text, MAX_COMPACTED_PREVIEW_BYTES);
+                (Some(trimmed), was_compacted)
+            }
+            None => (None, false),
+        };
+        let too_large = size_bytes > MAX_PREVIEW_DOC_BYTES && preview_markdown.is_none();
+        let (git_status, diff_lines) = read_file_diff(&root, &relative_path, "").await;
         return Ok(WorkspaceFileContent {
             relative_path,
+            absolute_path,
             content: String::new(),
+            preview_markdown,
+            is_binary: true,
+            too_large,
+            compacted,
+            size_bytes,
+            git_status,
+            diff_lines,
+        });
+    }
+
+    if size_bytes > MAX_EDITABLE_FILE_BYTES {
+        let sample = read_prefix_bytes(&canonical_target, MAX_COMPACTED_PREVIEW_BYTES)?;
+        if sample.contains(&0) {
+            return Ok(WorkspaceFileContent {
+                relative_path,
+                absolute_path,
+                content: String::new(),
+                preview_markdown: None,
+                is_binary: true,
+                too_large: false,
+                compacted: false,
+                size_bytes,
+                git_status: None,
+                diff_lines: Vec::new(),
+            });
+        }
+        let (content, _) = compact_text(
+            String::from_utf8_lossy(&sample).into_owned(),
+            MAX_COMPACTED_PREVIEW_BYTES,
+        );
+        let (git_status, mut diff_lines) = read_file_diff(&root, &relative_path, "").await;
+        diff_lines.truncate(MAX_DIFF_LINES);
+        return Ok(WorkspaceFileContent {
+            relative_path,
+            absolute_path,
+            content,
+            preview_markdown: None,
             is_binary: false,
             too_large: true,
+            compacted: true,
             size_bytes,
-            git_status: None,
-            diff_lines: Vec::new(),
+            git_status,
+            diff_lines,
         });
     }
 
@@ -334,9 +409,12 @@ pub(crate) async fn read_workspace_file_exec(
     if bytes.contains(&0) {
         return Ok(WorkspaceFileContent {
             relative_path,
+            absolute_path,
             content: String::new(),
+            preview_markdown: None,
             is_binary: true,
             too_large: false,
+            compacted: false,
             size_bytes,
             git_status: None,
             diff_lines: Vec::new(),
@@ -344,13 +422,17 @@ pub(crate) async fn read_workspace_file_exec(
     }
 
     let content = String::from_utf8_lossy(&bytes).into_owned();
-    let (git_status, diff_lines) = read_file_diff(&root, &relative_path, &content).await;
+    let (git_status, mut diff_lines) = read_file_diff(&root, &relative_path, &content).await;
+    diff_lines.truncate(MAX_DIFF_LINES);
 
     Ok(WorkspaceFileContent {
         relative_path,
+        absolute_path,
         content,
+        preview_markdown: None,
         is_binary: false,
         too_large: false,
+        compacted: false,
         size_bytes,
         git_status,
         diff_lines,
@@ -528,6 +610,68 @@ fn parse_hunk_header(header: &str) -> Option<(u32, u32)> {
     Some((old_start, new_start))
 }
 
+pub(crate) fn open_workspace_file_exec(
+    app: &AppHandle,
+    args: ReadWorkspaceFileArgs,
+) -> Result<(), String> {
+    let root = resolve_authorized_root(app, args.project_id, args.root_path.as_deref())?;
+    let target = resolve_relative_path(&root, Some(&args.relative_path))?;
+    let canonical_target = ensure_inside_root(&root, &target)?;
+    spawn_os_open(&canonical_target, false)
+}
+
+pub(crate) fn reveal_workspace_file_exec(
+    app: &AppHandle,
+    args: ReadWorkspaceFileArgs,
+) -> Result<(), String> {
+    let root = resolve_authorized_root(app, args.project_id, args.root_path.as_deref())?;
+    let target = resolve_relative_path(&root, Some(&args.relative_path))?;
+    let canonical_target = ensure_inside_root(&root, &target)?;
+    spawn_os_open(&canonical_target, true)
+}
+
+fn clean_display_path(path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    raw.strip_prefix(r"\\?\").unwrap_or(&raw).to_string()
+}
+
+fn read_prefix_bytes(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
+    let file = fs::File::open(path).map_err(|error| error.to_string())?;
+    let mut buf = Vec::with_capacity(limit.min(64 * 1024));
+    file.take(limit as u64)
+        .read_to_end(&mut buf)
+        .map_err(|error| error.to_string())?;
+    Ok(buf)
+}
+
+fn compact_text(text: String, max_bytes: usize) -> (String, bool) {
+    if text.len() <= max_bytes {
+        return (text, false);
+    }
+    let mut end = max_bytes;
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    if let Some(newline) = text[..end].rfind('\n') {
+        if newline > 0 {
+            end = newline;
+        }
+    }
+    (text[..end].to_string(), true)
+}
+
+async fn extract_document_markdown(path: &Path) -> Option<String> {
+    let path = path.to_path_buf();
+    tokio::task::spawn_blocking(move || {
+        let bytes = fs::read(&path).ok()?;
+        let format = Format::from_bytes(&bytes).or_else(|| Format::from_path(&path))?;
+        anydoc::to_markdown_bytes(&bytes, format).ok()
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 #[tauri::command]
 pub fn list_workspace_dir(
     app: AppHandle,
@@ -558,6 +702,22 @@ pub fn write_workspace_file(
     args: WriteWorkspaceFileArgs,
 ) -> Result<(), String> {
     write_workspace_file_exec(&app, args)
+}
+
+#[tauri::command]
+pub fn open_workspace_file(
+    app: AppHandle,
+    args: ReadWorkspaceFileArgs,
+) -> Result<(), String> {
+    open_workspace_file_exec(&app, args)
+}
+
+#[tauri::command]
+pub fn reveal_workspace_file(
+    app: AppHandle,
+    args: ReadWorkspaceFileArgs,
+) -> Result<(), String> {
+    reveal_workspace_file_exec(&app, args)
 }
 
 #[cfg(test)]

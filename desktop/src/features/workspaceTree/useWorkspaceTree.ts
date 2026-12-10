@@ -7,7 +7,9 @@ import { useFeed } from '../team/useFeed'
 import {
   fetchWorkspaceGitStatus,
   listWorkspaceDir,
+  openWorkspaceFileExternal,
   readWorkspaceFile,
+  revealWorkspaceFile,
   writeWorkspaceFile,
   type WorkspaceDirEntry,
   type WorkspaceFileContent,
@@ -296,6 +298,22 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     fileError.value = null
   }
 
+  async function openExternalActiveFile(): Promise<void> {
+    const id = projectId.value
+    const root = activeRoot.value
+    const rel = activeFilePath.value
+    if (id === null || !root || !rel) return
+    await openWorkspaceFileExternal({ projectId: id, rootPath: root, relativePath: rel })
+  }
+
+  async function revealActiveFile(): Promise<void> {
+    const id = projectId.value
+    const root = activeRoot.value
+    const rel = activeFilePath.value
+    if (id === null || !root || !rel) return
+    await revealWorkspaceFile({ projectId: id, rootPath: root, relativePath: rel })
+  }
+
   watch(activeRoot, () => {
     childrenByDir.value = {}
     expandedDirs.value = new Set()
@@ -387,5 +405,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     openFile,
     saveActiveFile,
     closeFile,
+    openExternalActiveFile,
+    revealActiveFile,
   }
 })

@@ -25,6 +25,7 @@
     "emptyDir": "Pasta vazia",
     "emptyChanged": "Nenhuma alteração pendente",
     "fileModal": {
+      "previewTab": "Prévia",
       "viewTab": "Arquivo",
       "diffTab": "Diff",
       "edit": "Editar",
@@ -35,8 +36,11 @@
       "saved": "Salvo",
       "copyPath": "Copiar caminho",
       "copied": "Copiado",
-      "binaryNotice": "Arquivo binário — visualização e edição não suportadas.",
+      "reveal": "Mostrar na pasta",
+      "openExternal": "Abrir no sistema",
+      "binaryNotice": "Arquivo binário — visualização direta não suportada.",
       "tooLargeNotice": "Arquivo muito grande para abrir no editor ({size}).",
+      "compactedNotice": "Arquivo grande ({size}): exibindo prévia compactada em modo somente leitura.",
       "noDiff": "Sem alterações em relação ao último commit."
     }
   },

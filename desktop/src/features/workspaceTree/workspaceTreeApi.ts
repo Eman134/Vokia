@@ -28,9 +28,12 @@ export interface WorkspaceDiffLine {
 
 export interface WorkspaceFileContent {
   relativePath: string
+  absolutePath: string
   content: string
+  previewMarkdown: string | null
   isBinary: boolean
   tooLarge: boolean
+  compacted: boolean
   sizeBytes: number
   gitStatus: WorkspaceGitFileStatus | null
   diffLines: WorkspaceDiffLine[]
@@ -67,4 +70,20 @@ export function writeWorkspaceFile(args: {
   content: string
 }): Promise<void> {
   return invoke<void>('write_workspace_file', { args })
+}
+
+export function openWorkspaceFileExternal(args: {
+  projectId: number
+  rootPath?: string | null
+  relativePath: string
+}): Promise<void> {
+  return invoke<void>('open_workspace_file', { args })
+}
+
+export function revealWorkspaceFile(args: {
+  projectId: number
+  rootPath?: string | null
+  relativePath: string
+}): Promise<void> {
+  return invoke<void>('reveal_workspace_file', { args })
 }

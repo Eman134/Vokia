@@ -478,6 +478,8 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("workspace", "workspace_git_status", empty_object_schema),
     exposed("workspace", "read_workspace_file", empty_object_schema),
     exposed("workspace", "write_workspace_file", empty_object_schema),
+    ui_only("workspace", "open_workspace_file"),
+    ui_only("workspace", "reveal_workspace_file"),
     exposed("usage", "get_plan_usage", schema_plan_usage),
     exposed("usage", "refresh_plan_usage", schema_plan_usage),
     exposed("analytics", "get_usage_analytics", schema_get_usage_analytics),

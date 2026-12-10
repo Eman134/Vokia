@@ -259,7 +259,9 @@ pub(crate) fn run() {
             commands::workspace_tree::list_workspace_dir,
             commands::workspace_tree::workspace_git_status,
             commands::workspace_tree::read_workspace_file,
-            commands::workspace_tree::write_workspace_file
+            commands::workspace_tree::write_workspace_file,
+            commands::workspace_tree::open_workspace_file,
+            commands::workspace_tree::reveal_workspace_file
         ])
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())

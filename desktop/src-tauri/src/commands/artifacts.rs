@@ -366,7 +366,7 @@ fn artifact_file_path(app: &AppHandle, args: ArtifactRefArgs) -> Result<std::pat
     Ok(resolved)
 }
 
-fn spawn_os_open(path: &std::path::Path, reveal: bool) -> Result<(), String> {
+pub(crate) fn spawn_os_open(path: &std::path::Path, reveal: bool) -> Result<(), String> {
     #[cfg(windows)]
     {
         let mut cmd = if reveal {

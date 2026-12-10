@@ -49,7 +49,6 @@ import UiEmpty from '../../ui/UiEmpty.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import { useFollowEnd } from '../../ui/useFollowEnd'
-import BackgroundMonitor from './BackgroundMonitor.vue'
 import ConversationComposer from './ConversationComposer.vue'
 import LogsChannelPanel, { type LogFilter } from './LogsChannelPanel.vue'
 import LogsFilterBar from './LogsFilterBar.vue'
@@ -232,7 +231,6 @@ const scopedPendingAgents = computed<AgentProfile[]>(() => {
     triagingIds: backlog.triagingIds,
   })
 })
-const scopedAgentIds = computed(() => scopedPendingAgents.value.map((agent) => agent.id))
 const pendingGroups = computed(() =>
   groupPendingAgentsByState(scopedPendingAgents.value, feed.states, feed.stateSince),
 )
@@ -753,11 +751,6 @@ watch(
         <UiIcon :path="JUMP_TO_END_ICON" :size="16" />
       </button>
     </div>
-    <BackgroundMonitor
-      v-if="projectsStore.selected !== null"
-      :agents="scopedAgentIds"
-      :item-id="activeThreadItemId"
-    />
     <ConversationComposer v-if="projectsStore.selected !== null">
       <template #top>
         <TaskProgressTimeline v-if="latestRunCard" :card="latestRunCard" />

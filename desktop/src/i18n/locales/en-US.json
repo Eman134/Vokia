@@ -25,6 +25,7 @@
     "emptyDir": "Empty folder",
     "emptyChanged": "No pending changes",
     "fileModal": {
+      "previewTab": "Preview",
       "viewTab": "File",
       "diffTab": "Diff",
       "edit": "Edit",
@@ -35,8 +36,11 @@
       "saved": "Saved",
       "copyPath": "Copy path",
       "copied": "Copied",
-      "binaryNotice": "Binary file — preview and editing are not supported.",
+      "reveal": "Show in folder",
+      "openExternal": "Open externally",
+      "binaryNotice": "Binary file — direct preview is not supported.",
       "tooLargeNotice": "File is too large to open in the editor ({size}).",
+      "compactedNotice": "Large file ({size}): showing a compacted read-only preview.",
       "noDiff": "No changes compared to the last commit."
     }
   },
