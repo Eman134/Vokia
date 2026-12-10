@@ -48,6 +48,10 @@ const LINK_PREFIX_KIND: readonly [string, () => string][] = [
   ['adr-', () => 'ADR'],
   ['doc-', () => 'doc'],
   ['spec-', () => 'spec'],
+  ['issue:', () => 'issue'],
+  ['pr:', () => 'PR'],
+  ['branch:', () => 'branch'],
+  ['commit:', () => 'commit'],
 ]
 
 export function linkKind(id: string): string {

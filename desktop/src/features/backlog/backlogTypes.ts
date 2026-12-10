@@ -13,6 +13,9 @@ export type BacklogOrigin = 'usuario' | 'conversa' | 'agente'
 
 export type TaskExecutionStyle = 'team' | 'solo'
 
+// Onde o card roda; 'auto' segue a política de worktree do mapa e não é gravado no card.
+export type WorkspaceMode = 'auto' | 'worktree' | 'local'
+
 export type BacklogColumn = 'Backlog' | 'Ready' | 'In progress' | 'In review' | 'Done'
 
 export type SprintStatus = 'planejada' | 'ativa' | 'encerrada'
@@ -74,9 +77,13 @@ export interface BacklogActivity {
   at: string
 }
 
+export type BacklogLinkKind = 'commit' | 'branch' | 'pr' | 'issue'
+
 export interface BacklogLink {
   id: string
   label: string
+  kind?: BacklogLinkKind
+  url?: string
 }
 
 // Rótulo na tela; o valor interno (API, MCP, vokia-cli) continua o de BacklogColumn.
@@ -157,6 +164,7 @@ export interface BacklogItem {
   estimate?: string
   effort?: number | null
   executionStyle?: TaskExecutionStyle | null
+  workspaceMode?: Exclude<WorkspaceMode, 'auto'> | null
   sprintId?: string | null
   lastActivityAt?: number | null
   closedAt?: number | null

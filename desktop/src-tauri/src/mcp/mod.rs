@@ -92,6 +92,10 @@ mod backlog_tests;
 mod advisor_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_card_workspace_tests.rs"]
+mod card_workspace_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_decision_tests.rs"]
 mod decision_tests;
 

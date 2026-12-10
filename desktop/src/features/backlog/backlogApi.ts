@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import type { Agent, RequestProposal } from '../team/events'
 import type { BacklogColumn, BacklogItem, NewRequestDraft, Sprint, SprintDraft, SprintPatch, TaskExecutionStyle } from './backlogTypes'
 import type { LinkedPlan } from './useItemPlan'
+import type { CardWorkspaceInput } from './cardWorkspaceApi'
 
 const LIST_BACKLOG_COMMAND = 'list_backlog'
 const SAVE_BACKLOG_ITEM_COMMAND = 'save_backlog_item'
@@ -66,8 +67,12 @@ export interface NewBacklogRequest {
   links: NewRequestDraft['links']
 }
 
-export function createBacklogItem(projectId: number, request: NewBacklogRequest): Promise<BacklogItem> {
-  return invoke<BacklogItem>(CREATE_BACKLOG_ITEM_COMMAND, { projectId, request })
+export function createBacklogItem(
+  projectId: number,
+  request: NewBacklogRequest,
+  workspace?: CardWorkspaceInput,
+): Promise<BacklogItem> {
+  return invoke<BacklogItem>(CREATE_BACKLOG_ITEM_COMMAND, { projectId, request, workspace: workspace ?? null })
 }
 
 export async function createRequestFromProposal(

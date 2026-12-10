@@ -176,11 +176,15 @@ pub fn run<T>(scenario: impl std::future::Future<Output = T>) -> T {
     tauri::async_runtime::block_on(scenario)
 }
 
+pub const TEST_APP_IDENTIFIER: &str = "com.vokia.desktop.cargo-test";
+
 // App Tauri real (runtime Wry, sem janelas) só para o servidor MCP ter AppHandle, banco e eventos.
 pub fn build_app(data_dir: &std::path::Path) -> tauri::App {
     use tauri::Manager;
     let mut context = tauri::generate_context!();
     context.config_mut().app.windows.clear();
+    // app_data_dir() derivado do identificador: sem isto, worktrees de teste cairiam nos dados reais do app.
+    context.config_mut().identifier = TEST_APP_IDENTIFIER.to_string();
     // Decisões abertas pelo app passam pelo plugin de notificação; sem ele, `state()` entra em pânico.
     let app = tauri::Builder::default()
         .any_thread()

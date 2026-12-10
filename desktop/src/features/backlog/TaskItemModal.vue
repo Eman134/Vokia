@@ -49,6 +49,7 @@ import {
   type BacklogItem,
   type BacklogTag,
   type TaskExecutionStyle,
+  type WorkspaceMode,
   type TriageQuestion,
 } from './backlogTypes'
 import AcceptanceCriteria from './AcceptanceCriteria.vue'
@@ -388,6 +389,25 @@ const executionStyleHint = computed(() => {
 function onExecutionStyleChange(choice: ExecutionStyleChoice): void {
   if (!item.value || isActiveRun.value) return
   void backlog.setItemExecutionStyle(item.value.id, choice === 'auto' ? null : choice)
+}
+
+const TOGGLE_GROUP_CLASSES = 'inline-flex w-full rounded-sm border border-line bg-surface p-0.5'
+const TOGGLE_OPTION_CLASSES =
+  'flex-1 cursor-pointer rounded-xs px-1.5 py-0.5 text-center text-tiny font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+const TOGGLE_ACTIVE_CLASSES = 'bg-ink text-bg'
+const TOGGLE_IDLE_CLASSES = 'text-muted hover:bg-hover hover:text-ink'
+
+const workspaceModeOptions = computed<readonly { value: WorkspaceMode; label: string }[]>(() => [
+  { value: 'auto', label: t('backlog.workspace.modeAuto') },
+  { value: 'worktree', label: t('backlog.workspace.modeWorktree') },
+  { value: 'local', label: t('backlog.workspace.modeLocal') },
+])
+
+const currentWorkspaceMode = computed<WorkspaceMode>(() => item.value?.workspaceMode ?? 'auto')
+
+function onWorkspaceModeChange(mode: WorkspaceMode): void {
+  if (!item.value || isActiveRun.value) return
+  void backlog.setItemWorkspaceMode(item.value.id, mode)
 }
 
 function onDelegateTo(agentId: Agent | null): void {
@@ -1058,7 +1078,7 @@ watch(
                 <dt class="text-muted">{{ t('backlog.modal.executionStyleLabel') }}</dt>
                 <dd class="flex min-w-0 flex-col gap-1">
                   <div
-                    class="inline-flex w-full rounded-sm border border-line bg-surface p-0.5"
+                    :class="TOGGLE_GROUP_CLASSES"
                     role="group"
                     :aria-label="t('backlog.modal.executionStyleLabel')"
                     data-testid="task-execution-style"
@@ -1070,18 +1090,43 @@ watch(
                       :disabled="isActiveRun"
                       :aria-pressed="currentExecutionStyleChoice === opt.value"
                       :data-testid="`task-execution-style-${opt.value}`"
-                      class="flex-1 cursor-pointer rounded-xs px-1.5 py-0.5 text-center text-tiny font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                      :class="
-                        currentExecutionStyleChoice === opt.value
-                          ? 'bg-ink text-bg'
-                          : 'text-muted hover:bg-hover hover:text-ink'
-                      "
+                      :class="[TOGGLE_OPTION_CLASSES, currentExecutionStyleChoice === opt.value ? TOGGLE_ACTIVE_CLASSES : TOGGLE_IDLE_CLASSES]"
                       @click="onExecutionStyleChange(opt.value)"
                     >
                       {{ opt.label }}
                     </button>
                   </div>
                   <p class="text-tiny leading-snug text-muted">{{ executionStyleHint }}</p>
+                </dd>
+                <dt class="text-muted">{{ t('backlog.modal.workspaceLabel') }}</dt>
+                <dd class="flex min-w-0 flex-col gap-1">
+                  <div
+                    :class="TOGGLE_GROUP_CLASSES"
+                    role="group"
+                    :aria-label="t('backlog.modal.workspaceLabel')"
+                    data-testid="task-workspace-mode"
+                  >
+                    <button
+                      v-for="opt in workspaceModeOptions"
+                      :key="opt.value"
+                      type="button"
+                      :disabled="isActiveRun"
+                      :aria-pressed="currentWorkspaceMode === opt.value"
+                      :data-testid="`task-workspace-mode-${opt.value}`"
+                      :class="[TOGGLE_OPTION_CLASSES, currentWorkspaceMode === opt.value ? TOGGLE_ACTIVE_CLASSES : TOGGLE_IDLE_CLASSES]"
+                      @click="onWorkspaceModeChange(opt.value)"
+                    >
+                      {{ opt.label }}
+                    </button>
+                  </div>
+                  <p
+                    v-if="item.branch"
+                    class="truncate font-mono text-tiny text-muted"
+                    :title="item.worktreePath ?? undefined"
+                    data-testid="task-workspace-branch"
+                  >
+                    {{ t('backlog.modal.workspaceBranch', { branch: item.branch }) }}
+                  </p>
                 </dd>
                 <dt class="text-muted">{{ t('backlog.modal.sprintLabel') }}</dt>
                 <dd class="min-w-0">
