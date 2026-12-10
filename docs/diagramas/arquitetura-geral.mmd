@@ -1,0 +1,30 @@
+flowchart TB
+    subgraph Frontend["Frontend (Vue 3 + TypeScript + Tailwind v4)"]
+        UI["Componentes & Telas (Tasks, Conversas, Mapa, Fluxos, Skills)"]
+        Pinia["Pinia Stores (useBacklog, useFeed, useConsole, useDecisions)"]
+        API["Serviços (*Api.ts)"]
+        UI --> Pinia --> API
+    end
+
+    IPC["Tauri 2 IPC (invoke + VokiaEvent stream)"]
+    API <--> IPC
+
+    subgraph Rust["Core Rust (desktop/src-tauri/src)"]
+        App["app/ & commands/dispatcher"]
+        Orch["orchestrator/ (agent_session, turns, continuation, flow)"]
+        Adapters["adapters/ (Claude, Codex app-server, ACP + terminal)"]
+        MCP["mcp/ (servidor local) + vokia-cli"]
+        Projects["projects/worktree.rs (Git worktrees + portas 4100-4999)"]
+        DB["db/ (SQLite local-first)"]
+
+        App --> Orch
+        App --> DB
+        App --> Projects
+        Orch --> Adapters
+        Orch --> DB
+        MCP --> App
+    end
+
+    IPC <--> App
+    Adapters -->|"stdio / JSON-RPC"| CLIs["CLIs locais (claude, codex, opencode, gemini)"]
+    CLIs -->|"MCP / vokia-cli"| MCP

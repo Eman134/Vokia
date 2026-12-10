@@ -1,0 +1,15 @@
+flowchart TB
+    Session["orchestrator/agent_session.rs"] --> LimitGate["usage/limit_gate.rs (Cotas & Fallback)"]
+    LimitGate -->|"Claude"| Claude["adapters/claude.rs (CLI stream-json)"]
+    LimitGate -->|"Codex"| Codex["adapters/codex_app_server.rs (JSON-RPC persistente)"]
+    LimitGate -->|"OpenCode / Gemini / Generic"| ACP["adapters/acp/client.rs (Protocolo ACP)"]
+
+    Codex -->|"item/commandExecution/outputDelta (250ms)"| ConsoleSink["ConsoleSink -> VokiaEvent"]
+    ACP -->|"tool_call_update + terminal/*"| TermMgr["acp/terminal.rs (stdout/stderr ao vivo)"]
+    TermMgr --> ConsoleSink
+    ACP -->|"session/list + OS snapshot"| Children["AgentChildren"]
+    Claude -->|"tool_result"| ConsoleSink
+
+    ConsoleSink -->|"AgentActivity"| LiveTerm["AgentLiveTerminalCard.vue"]
+    Children -->|"kind=session"| SubCard["AgentSubprocessTreeCard.vue"]
+    Children -->|"todos os nós"| Monitor["BackgroundMonitor.vue (rodapé)"]

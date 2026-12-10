@@ -1,0 +1,34 @@
+flowchart LR
+    subgraph Onda1["Onda 1 · Ciclo de Entrega & Qualidade"]
+        I037["037 Checkpoint por turno"] --> I038["038 Diff + Comentário"]
+        I147["147 Verification Gate"] --> I038
+        I038 --> I039["039 PR e CI"]
+        I039 --> I044["044 Estado Git no card"]
+        I149["149 Aceleração Worktree"]
+        I040["040 Notificações SO"]
+    end
+
+    subgraph Onda2["Onda 2 · Agilidade & Multi-Projeto"]
+        I148["148 Fast Path Ctrl+K"] --> I010["010 Triagem inteligente"]
+        I151["151 Inbox Cross-Project"]
+        I152["152 Orçamento & Handoff"]
+        I153["153 Edição TurnPlan"]
+    end
+
+    subgraph Onda3["Onda 3 · Robustez & Orquestração"]
+        I050["050 Decisão vs Efeito"] --> I041["041 Log de eventos"]
+        I117["117 Loops com limite"]
+        I102["102 Compactação camadas"]
+        I103["103 Projeções memória"]
+    end
+
+    subgraph Onda4["Onda 4 · Produto & Baixa Prioridade"]
+        I150["150 Preview Web + Dev Server"]
+        I046["046 Comparar agentes"]
+        I047["047 Automações"]
+        I048["048 GitHub/Linear Issues"]
+    end
+
+    Onda1 --> Onda2
+    Onda1 --> Onda3
+    Onda2 --> Onda4

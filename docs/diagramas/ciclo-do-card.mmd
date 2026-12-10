@@ -1,0 +1,18 @@
+flowchart LR
+    Req["Pedido na Barra / NewRequest"] --> Triage{"Triagem (010 / useTriage)"}
+    Triage -->|"Pequeno"| Single["Agente único / Fast Path (148)"]
+    Triage -->|"Feature"| Plan["Plano em etapas + critérios"]
+
+    Plan --> WT["Criar Worktree + Porta (worktree.rs)"]
+    Single --> WT
+
+    WT --> Turn["Turno do Agente (Codex / Claude / ACP)"]
+    Turn --> Live["Live UI: TurnPlanCard + AgentLiveTerminalCard"]
+    Live -->|"Decisão / Permissão"| Decision["Cartão de Decisão"]
+    Decision --> Turn
+
+    Turn -->|"submit_for_review"| Gate{"Verification Gate (147)"}
+    Gate -->|"Falhou (<= N tentativas)"| Turn
+    Gate -->|"Passou"| Review["Em Revisão (Diff 038 / PR 039)"]
+    Review -->|"Devolver"| Turn
+    Review -->|"Concluir"| Done["Done + Limpar Worktree"]

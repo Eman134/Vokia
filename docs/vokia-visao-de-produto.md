@@ -1,7 +1,7 @@
 # Vokia · Produto
 
 > O nome é **Vokia**, e a marca é uma **chama**. O projeto começou como **devflow** (e passou por flowcode); código, pastas e branches usam `vokia`.
-> Este documento descreve o produto **como ele está hoje** (versão **0.25.7**, 03/12/2026): o que cada parte faz, como funciona por dentro e as regras que ela segue. O que ainda é só visão fica na seção 13. Atualizado em 04/12/2026.
+> Este documento descreve o produto **como ele está hoje** (versão **0.29.2**, 10/12/2026): o que cada parte faz, como funciona por dentro e as regras que ela segue. O que ainda é evolução planejada fica em [roadmap.md](roadmap.md) e na seção 13. Atualizado em 10/12/2026.
 
 ---
 
@@ -507,8 +507,17 @@ Visão que continua valendo, com o requisito em `docs/backlog/` quando existe:
 | Replay de feature entregue | Sem requisito |
 | Whiteboard, Mermaid, PlantUML e Casos de uso como artefatos | Sem requisito |
 | Skills reais, modo da barra, canal beta | Sem requisito |
-| Trilho com a escolha recolhido/expandido salva por pessoa | Pendência [PEN-057](pendencias/PEN-057.md) |
+| Trilho com a escolha recolhido/expandido salva por pessoa | Concluído (`useRail.ts`) |
 | macOS e Linux | Sem requisito |
+
+## 13.1 Diagramas de arquitetura e fluxos
+
+- [Arquitetura geral (Vue → Tauri IPC → Rust)](diagramas/arquitetura-geral.mmd)
+- [Ciclo completo do card (do pedido ao merge)](diagramas/ciclo-do-card.mmd)
+- [Adaptadores e streaming dos provedores (Claude, Codex, ACP)](diagramas/adaptadores-provedores.mmd)
+- [Modelo de dados SQLite](diagramas/modelo-dados-sqlite.mmd)
+- [Barra de ação](diagramas/barra-de-acao.mmd)
+- [Mapa de evolução do Roadmap](diagramas/mapa-roadmap.mmd)
 
 ## 14. Riscos
 
@@ -538,3 +547,4 @@ Visão que continua valendo, com o requisito em `docs/backlog/` quando existe:
 | 0.23 | 01/12 | i18n pt-BR/en-US, esforço Fibonacci, emoções nos retratos |
 | 0.24 | 02/12 | Delegações paralelas sem teto, tour guiado, grafo interativo, festa ao concluir |
 | 0.25 | 02–03/12 | i18n completo, anexos inline, pedir alterações em revisão, arquivados, tempo e custo por etapa, escala automática de instâncias |
+| 0.26–0.29 | 04–10/12 | Explorer de arquivos e worktrees (`WorkspaceTreePanel`), plano vivo do turno (`TurnPlanCard`), encerramento seguro (`CloseConfirmDialog`), terminal ao vivo na mensagem (`AgentLiveTerminalCard`, Codex `outputDelta`, ACP `terminal/*`) |

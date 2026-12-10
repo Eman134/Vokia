@@ -36,6 +36,27 @@ Most AI coding tools give you a single chat window. Vokia gives you an **orchest
 
 ---
 
+## How Vokia compares
+
+Most tools in the AI coding orchestrator ecosystem specialize in a single slice — terminal multiplexing (`cmux`), parallel worktree tiles (`Conductor`, `Paradev`, `Orca`), a task board (`Vibe Kanban`), or a single-vendor CLI (`Claude Code Agent Teams`, `OpenCode`). **Vokia's structural advantage** is unifying the entire engineering loop in one local-first desktop workspace:
+
+| Capability | Vokia | Vibe Kanban | Conductor / Paradev / Orca | cmux / Claude Agent Teams | OpenCode / Zed |
+| --- | --- | --- | --- | --- | --- |
+| **Multi-provider CLIs (BYO)** | Claude, Codex, OpenCode, Gemini/ACP | Multi-CLI | Multi-CLI | CLI / Anthropic-centric | Model-agnostic harness / editor |
+| **Git worktree isolation** | Per card & stage + port pool (`4100–4999`) | Per card | Per session / workspace | Worktree or local session | Local workspace |
+| **Backlog, plans & acceptance criteria** | Built-in triage, breakdown & stage routing | Kanban cards | Prompt / workspace tiles | Terminal tasks | Editor / CLI loop |
+| **Visual team & flow orchestration** | `FlowDiagram` + roles, layers & replicas | — | — | Subagent spawning | — |
+| **Developer-in-the-loop controls** | Inline decision cards, live terminal, quotas | Log streaming | Diffs & tiles | Terminal multiplexing | Inline editor / CLI |
+| **Persistent project memory** | Bi-temporal SQLite memory graph + learnings | — | — | Session / repo files | Context pins |
+
+### Planned developer-control priorities
+
+- **Review & Git loop:** unified per-worktree diff viewer, inline diff comments routed back to the stage agent, and 1-click merge / PR creation.
+- **Deterministic quality gates:** automatic pre-review checks (`typecheck`, tests, lint) and turn-level Git checkpoints/rewind.
+- **Runtime & multi-project ergonomics:** embedded web preview per worktree port, cross-project attention inbox, dependency-cache syncing, and `Ctrl+K` fast-path runs.
+
+---
+
 ## Anatomy of a Vokia agent
 
 ![Anatomy of a Vokia agent: at the center, a request flowing from you to Ember, then to teams, the board and task threads, with what wakes it, how it thinks and what it knows on one side, and what it may do, what it uses and what it hands back on the other](docs/assets/vokia-anatomy.svg)

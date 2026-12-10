@@ -2,28 +2,26 @@
 
 Requisitos que **ainda não estão implementados** ou estão parciais. O backlog é temporário: quando um requisito fica pronto, o arquivo sai de `backlog/` e o comportamento passa a ser descrito em [vokia-visao-de-produto.md](vokia-visao-de-produto.md), que é a referência do produto.
 
-Revisado no código em 2026-12-04 (v0.25.7). Os requisitos concluídos até aqui (001 a 009, 011 a 017, 021 a 032, 035, 036, 040, 042, 045, 052 a 056, 058, 062 a 070, 072, 073, 075 a 101, 104, 105 e 115) foram removidos; o histórico deles está no git.
+Revisado no código em 2026-12-10 (v0.29.2). Os requisitos concluídos (001–009, 011–017, 021–032, 035, 036, 040, 042, 045, 052–056, 058, 062–070, 072, 073, 075–101, 104, 105, 115, 132, 133, 141) foram removidos; `019` e `020` foram movidos para plano futuro em [IDEIAS.md](IDEIAS.md).
 
 ## A · Barra de ação
 
 | ID | Nome | Situação | Documento |
 | --- | --- | --- | --- |
-| 010 | Triagem do pedido no balão | O Ember roteia e a triagem aparece no `#triagem`, mas sem o balão "parece pequeno / parece feature" com confirmação. | [010](backlog/010.md) |
+| 010 | Triagem inteligente (agente único × time/auto) | Roteia tarefas pequenas para um agente e exibe opções de time/auto em features quando há divergência ou modo auto. | [010](backlog/010.md) |
 
 ## B · Fora do app
 
 | ID | Nome | Situação | Documento |
 | --- | --- | --- | --- |
-| 018 | Barra fora do app: ícone na bandeja | A bandeja só tem "Abrir Vokia" e "Sair"; falta o painel com estado, decisões e limites. | [018](backlog/018.md) |
-| 019 | Barra fora do app: widget na barra de tarefas | Pendente. | [019](backlog/019.md) |
-| 020 | Barra fora do app: lateral da tela | Pendente. | [020](backlog/020.md) |
+| 018 | Barra fora do app: ícone na bandeja | A bandeja tem "Abrir Vokia" e "Sair"; falta o painel com estado, decisões e limites. *(Widgets `019` e `020` movidos para plano futuro.)* | [018](backlog/018.md) |
 
 ## C · Telas de sistema e conversa
 
 | ID | Nome | Situação | Documento |
 | --- | --- | --- | --- |
 | 033 | Telas de sistema: splash, atualização, vazio e CLI ausente | Splash e atualização prontos; faltam a tela de vazio sem features e a de CLI ausente. | [033](backlog/033.md) |
-| 034 | Menção @todos e reações nas mensagens | Pendente (`todos` é só um nome reservado). | [034](backlog/034.md) |
+| 034 | Menção @todos e reações nas mensagens *(baixa prioridade)* | Pendente (`todos` é só um nome reservado). | [034](backlog/034.md) |
 
 ## G · Entrega e orquestração
 
@@ -59,9 +57,9 @@ Revisado no código em 2026-12-04 (v0.25.7). Os requisitos concluídos até aqui
 | 102 | Compactação dinâmica em camadas e orçamento de tokens | Parcial: pacote de passagem de 32 KB, etapas compactas e `history_read`; faltam resumos em árvore, purga de saídas longas e métrica de economia. | [102](backlog/102.md) |
 | 103 | Projeções determinísticas e contratos fail-closed | Parcial: contrato fail-closed no `memory_graph_save` e log de eventos de memória; faltam a projeção purificada e o log de recusas. | [103](backlog/103.md) |
 
-## J · Ideias do NOTES (dez/2026)
+## J · Ideias e evolução
 
-Itens da investigação em [roadmap-ideias.md](roadmap-ideias.md), com as decisões tomadas e a ordem de execução por etapa.
+Ordem de execução consolidada em [roadmap.md](roadmap.md).
 
 ### Etapa 0 · Correções
 
@@ -104,16 +102,14 @@ Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produt
 | 129 | Worktree só quando preciso | Evita criar worktree quando não há concorrência no projeto. | [129](backlog/129.md) |
 | 130 | Projeto automático | Escolhe o projeto do pedido sem o usuário precisar trocar. | [130](backlog/130.md) |
 | 131 | Diagnóstico do projeto | Entende um projeto novo e propõe melhorias, bugs e pequenas features. | [131](backlog/131.md) |
-| 132 | Explorer de arquivos | Mostra a árvore de arquivos do projeto e dos worktrees. | [132](backlog/132.md) |
 
 ### Etapa 5 · Orquestração ao vivo
 
 | ID | Nome | O que faz | Documento |
 | --- | --- | --- | --- |
-| 133 | Árvore do plano ao vivo e progresso no anel | Mostra a execução do plano como árvore, com cada agente e o que está fazendo. | [133](backlog/133.md) |
-| 134 | Fluxo animado | Anima o diagrama de orquestração em tempo real. | [134](backlog/134.md) |
-| 135 | Olhos e emoções por estado | Faz os retratos reagirem ao estado do agente. | [135](backlog/135.md) |
-| 146 | Acessórios no visual do agente | Deixa personalizar o retrato do agente com chapéu, óculos, fone e outros acessórios. | [146](backlog/146.md) |
+| 134 | Fluxo animado *(baixa prioridade)* | Anima o diagrama de orquestração em tempo real. | [134](backlog/134.md) |
+| 135 | Olhos e emoções por estado *(baixa prioridade)* | Faz os retratos reagirem ao estado do agente. | [135](backlog/135.md) |
+| 146 | Acessórios no visual do agente *(baixa prioridade)* | Deixa personalizar o retrato do agente com chapéu, óculos, fone e outros acessórios. | [146](backlog/146.md) |
 
 ### Etapa 6 · Skills e permissões
 
@@ -124,16 +120,27 @@ Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produt
 | 138 | Regras globais dos provedores | Aproveita as regras que o usuário já mantém nas CLIs. | [138](backlog/138.md) |
 | 139 | Allowlist de comandos configurável | Tira a `BASH_ALLOWLIST` fixa do código. | [139](backlog/139.md) |
 | 140 | Modo computador | Permite que agentes trabalhem fora da pasta do projeto quando o usuário autoriza. | [140](backlog/140.md) |
-| 141 | Encerramento seguro | Fecha o app sem perder o trabalho dos agentes. | [141](backlog/141.md) |
 
 ### Etapa 7 · Integrações
 
 | ID | Nome | O que faz | Documento |
 | --- | --- | --- | --- |
-| 142 | Discord Rich Presence | Mostra no Discord o que o Vokia está fazendo. | [142](backlog/142.md) |
+| 142 | Discord Rich Presence *(baixa prioridade)* | Mostra no Discord o que o Vokia está fazendo. | [142](backlog/142.md) |
 | 143 | Ditado por voz e melhorar prompt | Permite falar o pedido e melhorar o texto antes de enviar. | [143](backlog/143.md) |
 | 144 | Navegador do agente | Mostra ao vivo o navegador que o agente usa e permite assumir. | [144](backlog/144.md) |
 | 145 | Controle de tela para agentes | Permite que o agente veja e opere a janela do Vokia para reproduzir bugs de interface. | [145](backlog/145.md) |
+
+### Etapa 8 · Controle de engenharia e entrega
+
+| ID | Nome | O que faz | Documento |
+| --- | --- | --- | --- |
+| 147 | Verification Gate determinístico pré-revisão | Roda `typecheck`, testes e lint na worktree antes de mover o card para Revisão, devolvendo falhas ao agente. | [147](backlog/147.md) |
+| 148 | Fast Path / Quick Run (`Ctrl+K`) | Dispara um agente em worktree isolada e descartável sem passar por triagem/breakdown formal. | [148](backlog/148.md) |
+| 149 | Aceleração de worktree (`.env` e caches) | Copia arquivos locais ignorados e compartilha caches de build/dependências entre worktrees. | [149](backlog/149.md) |
+| 150 | Preview web e console do dev server por worktree | Sobe dev server na porta da worktree (`4100–4999`) com logs separados e preview integrado no card. | [150](backlog/150.md) |
+| 151 | Inbox unificada cross-project | Centraliza decisões, revisões prontas e falhas de todos os projetos em uma fila única por prioridade. | [151](backlog/151.md) |
+| 152 | Orçamento e handoff de modelo por card | Mostra custo/tokens acumulados por card, aplica teto configurável e permite escalar modelo no meio do card. | [152](backlog/152.md) |
+| 153 | Edição interativa do plano vivo (`TurnPlan`) | Permite editar, reordenar ou remover passos pendentes do plano do agente em tempo real. | [153](backlog/153.md) |
 
 ## Pendências
 

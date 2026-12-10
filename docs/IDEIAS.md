@@ -4,6 +4,7 @@ Pesquisas de referência reunidas num só arquivo: cada parte é uma pesquisa in
 
 - [Parte 1 · OpenBot e orquestradores](#pesquisa--openbot-e-orquestradores-de-ia-para-desenvolvimento)
 - [Parte 2 · Tucano e Synara](#pesquisa--tucano-e-synara)
+- [Parte 3 · Orquestradores de Desenvolvimento (2026)](#pesquisa--orquestradores-de-desenvolvimento-2026)
 
 ---
 
@@ -11,7 +12,7 @@ Pesquisas de referência reunidas num só arquivo: cada parte é uma pesquisa in
 
 > **Data:** 2026-11-25  
 > **Objetivo:** Levantar como o **OpenBot** (`nightly-labs/openbot`) e os principais orquestradores de IA voltados a desenvolvimento implementam conexão com provedores (**Claude, Codex, OpenCode e Gemini**), seletores de provedor/agente, buscas e pesquisas, estatísticas de uso, janelas de horas/semanais e rastreamento de etapas — traduzindo tudo em recomendações técnicas concretas para evoluir o **Vokia**.  
-> **Relacionado:** [Visão de produto](vokia-visao-de-produto.md) · [Plano de melhorias](plano-de-melhorias.md) · [Plano UI/UX](plano-ui-ux.md)
+> **Relacionado:** [Visão de produto](vokia-visao-de-produto.md) · [Roadmap](roadmap.md)
 
 ---
 
@@ -306,7 +307,7 @@ O ecossistema de orquestração de agentes de código em 2025–2026 amadureceu 
 
 ##### 1. **T3 Code** (`pingdotgg/t3code`) — *Referência em arquitetura limpa e ciclo de edição*
 - **O que faz melhor que quase todos:** separa estritamente **decisão** de **efeito colateral** (*"Orchestration stays pure, UI stays dumb"*), grava todo estado da orquestração como **event log em SQLite**, oferece **checkpoint por turno com desfazer** (revertendo código + estado da conversa), diff em 4 escopos, vigilância automática de PR/CI (*Watch a pull request*), **Queues vs. Steers** e **handoff de contexto entre provedores** com teto de tokens.
-- **O que aproveitar no Vokia:** além do que já está no [plano-de-melhorias.md](plano-de-melhorias.md), o padrão de polling espaçado de cotas e leitura do banco `opencode.db` para uso do OpenCode Go.
+- **O que aproveitar no Vokia:** além do que já está no [roadmap.md](roadmap.md), o padrão de polling espaçado de cotas e leitura do banco `opencode.db` para uso do OpenCode Go.
 
 ##### 2. **Orca** (`stablyai/orca`) — *Referência em revisão de código e loop com CI*
 - **O que faz melhor:** fecha o ciclo *código → revisão → CI → merge* dentro do app: comentários na linha do diff viram pedidos diretos ao agente, falhas de CI/reviews no GitHub voltam automaticamente ao agente com limite de tentativas, permite **corrida paralela** (rodar a mesma task em dois agentes/modelos diferentes e escolher o melhor diff) e mantém **paridade total entre UI e CLI**.
@@ -509,7 +510,7 @@ Aqui está o maior ganho prático para **"não deixar a tarefa se perder"** no V
 
 #### 4.6 Priorização sugerida por ondas
 
-Alinhada ao [plano-de-melhorias.md](plano-de-melhorias.md) (complementando o ciclo de entrega com a camada multi-provedor, cotas e confiabilidade de etapas):
+Alinhada ao [roadmap.md](roadmap.md) (complementando o ciclo de entrega com a camada multi-provedor, cotas e confiabilidade de etapas):
 
 | Onda | Entregas (documentos no backlog) | Impacto direto |
 |---|---|---|
@@ -542,7 +543,7 @@ Alinhada ao [plano-de-melhorias.md](plano-de-melhorias.md) (complementando o cic
   - **Hermes Agent** (Nous Research) e **OpenClaw**: [`hermes-agent.org`](https://hermes-agent.org) / [`openclaw.ai`](https://openclaw.ai)
   - **Claude Code Agent Teams**, **Claude Squad**, **Crystal**, **Agent-Deck**, **Amux**, **CodexBar** e **OpenUsage**
 - **Código e documentação interna do Vokia analisados:**
-  - [`CLAUDE.md`](../CLAUDE.md), [`docs/vokia-visao-de-produto.md`](vokia-visao-de-produto.md), [`docs/plano-de-melhorias.md`](plano-de-melhorias.md)
+  - [`CLAUDE.md`](../CLAUDE.md), [`docs/vokia-visao-de-produto.md`](vokia-visao-de-produto.md), [`docs/roadmap.md`](roadmap.md)
   - `desktop/src-tauri/src/providers.rs`, `desktop/src-tauri/src/orchestrator/adapters/{mod,codex,opencode,antigravity}.rs`, `desktop/src-tauri/src/orchestrator/{plan_stages,fallback}.rs`, `desktop/src-tauri/src/claude/stream.rs`
   - `desktop/src/features/providers/ActiveLlmSwitcher.vue`, `desktop/src/features/usage/{usagePlans,useUsage,UsagePanel}.ts/.vue`
 
@@ -631,3 +632,48 @@ Roteamento pelo Ember, planos com etapas e dependências, worktree por card, han
 
 - Tucano: [README](https://github.com/eduwxyz/tucano), [CHANGELOG](https://github.com/eduwxyz/tucano/blob/main/CHANGELOG.md), [SECURITY](https://github.com/eduwxyz/tucano/blob/main/SECURITY.md), `src/core/` (`policy.ts`, `tuca-apply.ts`, `classifiers.ts`, `hook-checks.ts`, `delegations.ts`, `followups.ts`, `guide/*.md`).
 - Synara: [README](https://github.com/Emanuele-web04/synara), [AGENTS.md](https://github.com/Emanuele-web04/synara/blob/main/AGENTS.md), `docs/` (`external-mcp.md`, `hubs.md`, `core-concepts.md`, `claude-token-accounting.md`, `claude-cache-diagnostics.md`), `apps/server/src/` (`automation`, `checkpointing`, `githubInbox`, `providerUsage`, `pullRequestAutoFix`).
+
+---
+
+## Pesquisa · Orquestradores de Desenvolvimento (2026)
+
+> **Data:** 2026-12-10  
+> **Objetivo:** Comparar o Vokia com a geração atual (2025–2026) de orquestradores focados em desenvolvimento multi-projeto e multi-tarefa — **Conductor**, **Vibe Kanban**, **Paseo**, **Orca**, **T3 Code**, **Paradev (ex-Superset)**, **cmux**, **OpenCode**, **Zed** e **Claude Code Agent Teams** — identificando a vantagem estrutural do Vokia e o que falta para o desenvolvedor ter controle total, agilidade e melhor resultado.  
+> **Relacionado:** [BACKLOG.md](BACKLOG.md) › Etapa 8 · [Roadmap](roadmap.md)
+
+### 1. Vantagem estrutural do Vokia no mercado
+
+Enquanto cada concorrente foca em uma fatia do fluxo (multiplexação em terminal no `cmux`, tiles paralelos de worktree no `Conductor`/`Paradev`/`Orca`, quadro kanban simples no `Vibe Kanban`, harness agnóstico no `OpenCode` ou orquestração mono-fornecedor no `Claude Code Agent Teams`), o **Vokia unifica no mesmo workspace local-first**:
+1. **Gestão de engenharia completa:** triagem, breakdown em etapas, critérios de aceitação e roteamento automático.
+2. **Isolamento por worktree + pool de portas (`4100–4999`) + setup/teardown.**
+3. **Orquestração multi-provedor e visual:** `FlowDiagram` com times, camadas, réplicas e fallback automático entre Claude, Codex e ACP (OpenCode/Gemini).
+4. **Supervisão ao vivo e memória:** terminal ao vivo na mensagem, `BackgroundMonitor`, cartões de decisão inline e grafo de memória bi-temporal em SQLite.
+
+### 2. Matriz comparativa
+
+| Capacidade | Vokia | Vibe Kanban | Conductor / Paradev / Orca | cmux / Claude Agent Teams | OpenCode / Zed |
+|---|---|---|---|---|---|
+| **Multi-provedor BYO** | Claude, Codex, OpenCode, Gemini/ACP | Multi-CLI | Multi-CLI | CLI / foco Anthropic | Harness agnóstico / Editor |
+| **Isolamento em Git worktree** | Por card/etapa + pool de portas | Por card | Por sessão / workspace | Worktree ou sessão local | Workspace local |
+| **Backlog, planos e critérios** | Triagem, breakdown e estágios | Cards Kanban | Prompts / tiles | Tarefas de terminal | Loop de editor / CLI |
+| **Orquestração visual de time** | `FlowDiagram` + papéis e camadas | — | — | Subagentes | — |
+| **Controle humano no loop** | Decisões inline, terminal ao vivo, cotas | Stream de logs | Diffs e tiles | Multiplexação | Edição inline / CLI |
+| **Memória persistente de projeto** | Grafo bi-temporal SQLite + learnings | — | — | Arquivos de sessão/repo | Context pins |
+
+### 3. Lacunas e propostas mapeadas para o backlog
+
+| Proposta | Referência de mercado | Encaixe no Vokia / Backlog |
+|---|---|---|
+| **Diff unificado + comentário inline + Merge/PR em 1 clique** | Conductor, Paseo, Vibe Kanban, Paradev | Já mapeado em [038](backlog/038.md), [039](backlog/039.md) e [044](backlog/044.md) — prioridade máxima para fechar o ciclo sem sair do app. |
+| **Checkpoints e Rewind por turno** | T3 Code, Synara | Já mapeado em [037](backlog/037.md) — snapshot Git automático antes de cada turno para desfazer em 1 clique. |
+| **Verification Gate determinístico pré-revisão** | Fluxos CI-first / agentic loops | **[147](backlog/147.md)**: rodar `typecheck`, testes e lint na worktree antes de mover para Revisão, devolvendo falhas ao agente até N tentativas. |
+| **Fast Path / Quick Run (`Ctrl+K`)** | Conductor, cmux | **[148](backlog/148.md)**: disparo direto em worktree descartável sem triagem/breakdown, com opção de promover para card depois. |
+| **Aceleração de worktree (`.env` + cache de dependências)** | Paradev, Orca | **[149](backlog/149.md)**: copiar `.env*` e compartilhar `CARGO_TARGET_DIR` / `node_modules` entre worktrees. |
+| **Preview web integrado + console do dev server** | Paseo | **[150](backlog/150.md)**: aproveitar o pool de portas (`4100–4999`) de `worktree.rs` para subir dev server por worktree com logs separados e webview no card. |
+| **Inbox unificada cross-project** | Orca ("Needs you"), Synara | **[151](backlog/151.md)**: fila única para 3–4 projetos paralelos reunindo decisões, revisões prontas e falhas bloqueantes. |
+| **Orçamento e handoff de modelo por card** | OpenCode, multi-model routing | **[152](backlog/152.md)**: custo/tokens acumulados por card, teto com pausa e escalação manual de modelo preservando contexto. |
+| **Edição interativa do `TurnPlan` ao vivo** | T3 Code (Steers), developer-in-the-loop | **[153](backlog/153.md)**: editar, reordenar ou remover passos pendentes de `TurnPlanCard` com envio automático de steer. |
+
+### 4. Plano futuro anotado & Referências
+- **Widgets fora do app (barra de tarefas / lateral da tela — antigos `019` e `020`):** anotados como plano futuro, sem prioridade no roadmap atual (bandeja `018` + notificações `040` + Inbox `151` cobrem o uso principal).
+- **Fontes:** Conductor, Vibe Kanban, Paseo, Orca (`stablyai/orca`), T3 Code (`pingdotgg/t3code`), Paradev, cmux, OpenCode, Zed e Claude Code Agent Teams (levantamento 2025–2026).

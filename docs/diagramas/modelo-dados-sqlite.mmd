@@ -1,0 +1,16 @@
+erDiagram
+    PROJECTS ||--o{ BACKLOG_ITEMS : "contém"
+    PROJECTS ||--o{ CHANNELS : "possui"
+    PROJECTS ||--o{ PROJECT_MEMORIES : "armazena"
+    PROJECTS ||--o{ ORCH_TEAMS : "configura"
+
+    BACKLOG_ITEMS ||--o| ITEM_PLANS : "planeja"
+    BACKLOG_ITEMS ||--o{ ARTIFACT_CRITERIA : "valida"
+    BACKLOG_ITEMS ||--o{ USAGE_RECORDS : "consome"
+    ITEM_PLANS ||--o{ ORCH_TASK_STAGES : "divide em"
+
+    ORCH_TEAMS ||--o{ ORCH_LAYERS : "organiza"
+    ORCH_TEAMS ||--o{ ORCH_FLOW_EDGES : "conecta"
+
+    CHANNELS ||--o{ MESSAGES : "registra"
+    PROJECT_MEMORIES ||--o{ MEMORY_EDGES : "relaciona"
