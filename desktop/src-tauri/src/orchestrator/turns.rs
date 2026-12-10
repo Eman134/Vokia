@@ -1381,6 +1381,7 @@ pub(super) fn open_decision_returning_id(
         .insert(id, pending);
     emit(app, event)?;
     crate::shell::notify_decision(app, &id.to_string(), notice_agent.as_str(), &notice_title);
+    crate::shell::sync_user_attention(app, true);
     if let Some(item_id) = item_id {
         super::task_card::schedule_publish(app, project_id, item_id);
     }

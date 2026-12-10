@@ -454,6 +454,8 @@ const COMMANDS: &[CommandMeta] = &[
     user_only("settings", "erase_all_data", schema_erase_all_data),
     exposed("settings", "get_settings", empty_object_schema),
     user_only("settings", "set_setting", schema_set_setting),
+    ui_only("window", "hide_main_window"),
+    ui_only("window", "quit_app"),
     exposed("usage", "get_plan_usage", schema_plan_usage),
     exposed("usage", "refresh_plan_usage", schema_plan_usage),
     exposed("analytics", "get_usage_analytics", schema_get_usage_analytics),

@@ -318,6 +318,7 @@ pub async fn answer_decision(
         decisions.remove(&id).ok_or(FlowError::UnknownDecision)?
     };
     decision_store::resolve(app, id, Some(answer))?;
+    crate::shell::sync_user_attention(app, false);
     if let Some(item_id) = decision.item_id.as_deref() {
         task_card::schedule_publish(app, decision.project_id, item_id);
     }
@@ -398,6 +399,7 @@ pub fn dismiss_decision(app: &AppHandle, state: &AppState, id: u64) -> Result<()
     };
     command_consent::discard(state, id);
     decision_store::resolve(app, id, None)?;
+    crate::shell::sync_user_attention(app, false);
     record_orch_event(
         app,
         decision.project_id,
@@ -1152,6 +1154,7 @@ pub(crate) async fn stop_task_flow(
         decisions.retain(|_, d| !(d.project_id == project_id && d.item_id.as_deref() == Some(item_id)));
     }
     let _ = decision_store::dismiss_item(app, project_id, item_id);
+    crate::shell::sync_user_attention(app, false);
     task_card::forget_paused(state, project_id, item_id);
 
     if let Some(db) = app.state::<DbState>().db() {

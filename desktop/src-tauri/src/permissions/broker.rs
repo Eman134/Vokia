@@ -193,6 +193,7 @@ impl PermissionBroker {
             self.forget(&request.id);
             return (PermissionVerdict::Deny(None), false);
         }
+        crate::shell::sync_user_attention(app, true);
         emit_agent_state(app, &agent, AgentState::Waiting, project_id, item_id);
         let (outcome, answer) = match timeout(PERMISSION_WAIT_LIMIT, receiver).await {
             Ok(Ok(answer)) => (answer_outcome(&answer), Some(answer)),
@@ -200,6 +201,7 @@ impl PermissionBroker {
             Err(_) => (PermissionOutcome::Expired, None),
         };
         self.forget(&request.id);
+        crate::shell::sync_user_attention(app, false);
         if let Some(db) = db {
             record_answer(app, db, project_id, &request.tool, &target, root.as_deref(), answer.as_ref());
         }
@@ -258,6 +260,12 @@ impl PermissionBroker {
                 .values()
                 .any(|entry| entry.project_id == project_id && &entry.agent == agent)
         })
+    }
+
+    pub fn has_any_pending(&self) -> bool {
+        self.pending
+            .lock()
+            .is_ok_and(|pending| !pending.is_empty())
     }
 
     fn register(

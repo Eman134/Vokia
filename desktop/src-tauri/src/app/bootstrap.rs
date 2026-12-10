@@ -70,7 +70,9 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     crate::orchestrator::spawn_idle_reaper(app.handle().clone());
     crate::orchestrator::spawn_dead_worktree_sweeper(app.handle().clone());
     crate::pty::manager::spawn_session_tracker(app.handle().clone());
-    shell::setup_tray(app)
+    shell::setup_tray(app)?;
+    shell::sync_user_attention(app.handle(), false);
+    Ok(())
 }
 
 fn register_asset_protocol_scopes(

@@ -1,14 +1,30 @@
-use tauri::{AppHandle, Manager, Window, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, Window, WindowEvent};
 
-const MAIN_WINDOW_LABEL: &str = "main";
+use super::attention::{clear_window_flash, refresh_window_attention_visuals};
+
+pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
+pub(crate) const CLOSE_REQUESTED_EVENT: &str = "app:close-requested";
+const QUIT_EXIT_CODE: i32 = 0;
 
 pub(crate) fn show_main_window(app: &AppHandle) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
         window.show()?;
         window.unminimize()?;
         window.set_focus()?;
+        refresh_window_attention_visuals(app);
     }
     Ok(())
+}
+
+pub(crate) fn hide_main_window(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
+        window.hide()?;
+    }
+    Ok(())
+}
+
+pub(crate) fn quit_app(app: &AppHandle) {
+    app.exit(QUIT_EXIT_CODE);
 }
 
 pub(crate) fn handle_second_instance(app: &AppHandle, _args: Vec<String>, _cwd: String) {
@@ -44,12 +60,21 @@ extern "system" {
     fn GetCurrentThreadId() -> u32;
 }
 
-pub(crate) fn hide_main_window_on_close(window: &Window, event: &WindowEvent) {
-    if let WindowEvent::CloseRequested { api, .. } = event {
-        if window.label() == MAIN_WINDOW_LABEL {
+pub(crate) fn handle_main_window_event(window: &Window, event: &WindowEvent) {
+    if window.label() != MAIN_WINDOW_LABEL {
+        return;
+    }
+    match event {
+        WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
-            report_window_error(window.hide());
+            if window.emit(CLOSE_REQUESTED_EVENT, ()).is_err() {
+                report_window_error(window.hide());
+            }
         }
+        WindowEvent::Focused(true) => {
+            clear_window_flash(window);
+        }
+        _ => {}
     }
 }
 

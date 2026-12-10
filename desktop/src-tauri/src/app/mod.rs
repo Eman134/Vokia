@@ -245,7 +245,10 @@ pub(crate) fn run() {
             commands::pty::pty_set_session_title,
             commands::pty::pty_write,
             commands::pty::pty_resize,
-            commands::pty::pty_kill
+            commands::pty::pty_kill,
+            // window
+            commands::window::hide_main_window,
+            commands::window::quit_app
         ])
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -256,7 +259,7 @@ pub(crate) fn run() {
             orchestrator::spawn_memory_review_idle_watcher(app.handle().clone());
             Ok(())
         })
-        .on_window_event(shell::hide_main_window_on_close)
+        .on_window_event(shell::handle_main_window_event)
         .build(tauri::generate_context!())
         .expect("falha ao iniciar o app Vokia")
         .run(|app, event| {

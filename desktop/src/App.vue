@@ -31,6 +31,7 @@ import GuidedTourOverlay from './features/onboarding/GuidedTourOverlay.vue'
 import { useGuidedTour } from './features/onboarding/useGuidedTour'
 import { useInterruptedRuns } from './features/panel/useInterruptedRuns'
 import SplashScreen from './features/system/SplashScreen.vue'
+import CloseConfirmDialog from './shell/CloseConfirmDialog.vue'
 import UiEmpty from './ui/UiEmpty.vue'
 import { useI18n } from 'vue-i18n'
 
@@ -144,4 +145,5 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   <UpdatePrompt />
   <CelebrationOverlay />
   <GuidedTourOverlay />
+  <CloseConfirmDialog />
 </template>

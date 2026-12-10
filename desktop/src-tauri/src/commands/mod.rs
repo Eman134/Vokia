@@ -30,4 +30,5 @@ pub(crate) mod turn_plan;
 pub(crate) mod usage;
 pub(crate) mod usage_analytics;
 pub(crate) mod web_search;
+pub(crate) mod window;
 pub(crate) mod dispatcher;

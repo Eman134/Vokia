@@ -6,6 +6,7 @@ use tauri::{App, AppHandle};
 
 use super::window::{report_window_error, show_main_window};
 
+pub(crate) const MAIN_TRAY_ID: &str = "main-tray";
 const TRAY_OPEN_ID: &str = "open";
 const TRAY_QUIT_ID: &str = "quit";
 const TRAY_OPEN_LABEL: &str = "Abrir Vokia";
@@ -29,7 +30,7 @@ pub(crate) fn setup_tray(app: &App) -> Result<(), Box<dyn Error>> {
         .build(app)
         .map_err(tray_error)?;
     let menu = Menu::with_items(app, &[&open, &quit]).map_err(tray_error)?;
-    TrayIconBuilder::new()
+    TrayIconBuilder::with_id(MAIN_TRAY_ID)
         .icon(icon)
         .tooltip(TRAY_TOOLTIP)
         .menu(&menu)

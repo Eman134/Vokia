@@ -1,7 +1,13 @@
 {
   "app": {
     "unbuiltPage": "This page does not have a screen in the app yet.",
-    "projectContextAria": "Active project: {project} — {page}"
+    "projectContextAria": "Active project: {project} — {page}",
+    "closeDialog": {
+      "title": "Close Vokia?",
+      "message": "Choose whether to minimize the app to the system tray or close everything.",
+      "minimize": "Minimize",
+      "closeAll": "Close everything"
+    }
   },
   "common": {
     "edit": "Edit",
@@ -431,6 +437,7 @@
     "taskProgressTitle": "Task progress",
     "composer": {
       "fallbackPlaceholder": "Message the team",
+      "threadCompletedPlaceholder": "Thread completed. Reopen the card to send new messages.",
       "fieldLabel": "Quick message",
       "sendLabel": "Send",
       "attachLabel": "Attach file",
