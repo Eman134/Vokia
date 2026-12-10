@@ -2,6 +2,7 @@ mod agent_removal;
 mod agent_sessions;
 mod approvals;
 mod artifact_documents;
+mod artifact_groups;
 mod artifact_kinds;
 mod artifacts;
 mod attachments;
@@ -37,6 +38,7 @@ pub(crate) use backlog::{parse_activity_timestamp_ms, plan_stage_number};
 pub use artifact_documents::{
     ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, ArtifactSummary, LinkedArtifact, NewArtifactDocument,
 };
+pub use artifact_groups::{ArtifactGroup, ArtifactGroupPatch, NewArtifactGroup};
 pub use artifact_kinds::{ArtifactKind, ARTIFACT_KINDS, KIND_PLAN};
 pub use messages::{ClearConversationScope, HistoryPage, HistoryScope, StoredTaskResult, ThreadSummary, GENERAL_CHANNEL_ID};
 pub use orch_events::OrchEventRecord;

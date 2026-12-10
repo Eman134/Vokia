@@ -421,6 +421,7 @@ pub(super) fn schema_artifact_create(locale: Locale) -> Value {
             },
             "tags": { "type": "array", "items": { "type": "string" } },
             "author": { "type": "string" },
+            "groupId": { "type": "string" },
         }),
         &["projectId", "kind", "title"],
     )
@@ -437,8 +438,58 @@ pub(super) fn schema_artifact_update(_locale: Locale) -> Value {
             "body": { "type": "string" },
             "filePath": { "type": "string" },
             "tags": { "type": "array", "items": { "type": "string" } },
+            "groupId": { "type": "string" },
         }),
         &["projectId", "id"],
+    )
+}
+
+pub(super) fn schema_artifact_group_create(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "name": { "type": "string" },
+            "description": { "type": "string" },
+            "color": { "type": "string" },
+            "sortOrder": { "type": "integer" },
+        }),
+        &["projectId", "name"],
+    )
+}
+
+pub(super) fn schema_artifact_group_update(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "name": { "type": "string" },
+            "description": { "type": "string" },
+            "color": { "type": "string" },
+            "sortOrder": { "type": "integer" },
+        }),
+        &["projectId", "id"],
+    )
+}
+
+pub(super) fn schema_assign_artifacts_group(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "artifactIds": { "type": "array", "items": { "type": "string" } },
+            "groupId": { "type": "string" },
+        }),
+        &["projectId", "artifactIds"],
+    )
+}
+
+pub(super) fn schema_list_project_files(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "query": { "type": "string" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+        }),
+        &["projectId"],
     )
 }
 

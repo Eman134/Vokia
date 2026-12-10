@@ -12,6 +12,7 @@ import { useBacklog } from '../backlog/useBacklog'
 const MENTION_SELECTOR = '[data-mention]'
 const TASK_MENTION_SELECTOR = '[data-task-mention]'
 const ARTIFACT_MENTION_SELECTOR = '[data-artifact-id]'
+const ARTIFACT_GROUP_MENTION_SELECTOR = '[data-artifact-group-id]'
 const CHECK_INDEX_ATTRIBUTE = 'checkIndex'
 
 const props = defineProps<{ text: string; tasks?: boolean }>()
@@ -27,6 +28,10 @@ const backlog = useBacklog()
 const FILE_ARTIFACT_KINDS = new Set(['file', 'arquivo'])
 
 async function openArtifactTarget(artifactId: string): Promise<void> {
+  if (artifactId.startsWith('plano-')) {
+    navigation.openPlanArtifact(artifactId.slice('plano-'.length))
+    return
+  }
   const projectId = projects.selected?.id
   if (!projectId) return
   if (artifacts.loadedProjectId !== projectId) {
@@ -46,6 +51,12 @@ async function openArtifactTarget(artifactId: string): Promise<void> {
 
 function insertMention(event: MouseEvent): void {
   const target = event.target instanceof Element ? event.target : null
+  const groupElement = target?.closest<HTMLElement>(ARTIFACT_GROUP_MENTION_SELECTOR)
+  const groupId = groupElement?.dataset.artifactGroupId
+  if (groupId) {
+    navigation.openArtifactGroup(groupId)
+    return
+  }
   const artifactElement = target?.closest<HTMLElement>(ARTIFACT_MENTION_SELECTOR)
   const artifactId = artifactElement?.dataset.artifactId
   if (artifactId) {
@@ -76,6 +87,7 @@ const html = computed(() =>
     taskList: props.tasks,
     taskMentions: mentions.taskMentions,
     artifactMentions: mentions.artifactMentions,
+    artifactGroupMentions: mentions.artifactGroupMentions,
   }),
 )
 </script>

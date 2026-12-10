@@ -91,7 +91,7 @@ const locked = computed(() => connection.checking || isThreadDone.value)
 
 const {
   menuKind,
-  mentionMatches,
+  mentionItems,
   taskMatches,
   commandMatches,
   menuCount,
@@ -99,7 +99,7 @@ const {
   menuOpen,
   activeOptionId,
   listboxId,
-  chooseMentionAgent,
+  chooseMentionItem,
   chooseMentionTask,
   chooseCommand,
   insertAtCaret,
@@ -397,11 +397,11 @@ async function useChip(id: string): Promise<void> {
       <MentionMenu
         v-if="menuOpen && menuKind === 'mention'"
         :id="listboxId"
-        :agents="mentionMatches"
+        :items="mentionItems"
         :active-index="highlightedIndex"
         :left="0"
         class="bottom-full mb-1.5"
-        @choose="chooseMentionAgent"
+        @choose="chooseMentionItem"
       />
       <TaskMentionMenu
         v-else-if="menuOpen && menuKind === 'task'"

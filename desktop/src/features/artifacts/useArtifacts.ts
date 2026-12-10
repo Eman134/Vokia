@@ -3,19 +3,27 @@ import { defineStore } from 'pinia'
 import { onEvent } from '../team/eventRegistry'
 import { useProjects } from '../projects/useProjects'
 import {
+  assignArtifactsGroup,
   createArtifact,
+  createArtifactGroup,
   deleteArtifact,
+  deleteArtifactGroup,
   fetchArtifact,
+  fetchArtifactGroups,
   fetchArtifactKinds,
   fetchArtifacts,
   isArtifactConflict,
   PLAN_KIND,
   setArtifactCheck,
   updateArtifact,
+  updateArtifactGroup,
   type ArtifactDocument,
+  type ArtifactGroup,
+  type ArtifactGroupPatch,
   type ArtifactKindInfo,
   type ArtifactPatch,
   type ArtifactSummary,
+  type NewArtifactGroupInput,
   type NewArtifactInput,
 } from './artifactApi'
 import { checklistProgress, type ChecklistProgress } from './artifactChecks'
@@ -33,6 +41,7 @@ function messageOf(error: unknown): string {
 export const useArtifacts = defineStore('artifacts', () => {
   const kinds = ref<ArtifactKindInfo[]>([])
   const documents = ref<ArtifactSummary[]>([])
+  const groups = ref<ArtifactGroup[]>([])
   const planUpdatedAt = ref<Record<string, number>>({})
   const current = ref<ArtifactDocument | null>(null)
   const progress = ref<Record<string, CachedProgress>>({})
@@ -50,6 +59,7 @@ export const useArtifacts = defineStore('artifacts', () => {
   function clear(): void {
     loadSeq += 1
     documents.value = []
+    groups.value = []
     planUpdatedAt.value = {}
     current.value = null
     progress.value = {}
@@ -71,11 +81,14 @@ export const useArtifacts = defineStore('artifacts', () => {
   }
 
   // Os planos continuam vindo do backlog; aqui ficam os documentos livres e só a data de atualização de cada plano.
-  async function readList(projectId: number): Promise<{ documents: ArtifactSummary[]; plans: Record<string, number> }> {
-    const summaries = await fetchArtifacts(projectId)
+  async function readList(
+    projectId: number,
+  ): Promise<{ documents: ArtifactSummary[]; plans: Record<string, number>; groups: ArtifactGroup[] }> {
+    const [summaries, loadedGroups] = await Promise.all([fetchArtifacts(projectId), fetchArtifactGroups(projectId)])
     return {
       documents: summaries.filter((summary) => summary.kind !== PLAN_KIND),
       plans: Object.fromEntries(summaries.filter((summary) => summary.kind === PLAN_KIND).map((summary) => [summary.id, summary.updatedAt])),
+      groups: loadedGroups,
     }
   }
 
@@ -109,6 +122,7 @@ export const useArtifacts = defineStore('artifacts', () => {
       const list = await readList(projectId)
       if (seq !== loadSeq) return
       documents.value = list.documents
+      groups.value = list.groups
       planUpdatedAt.value = list.plans
       loadedProjectId.value = projectId
       await loadProgress(projectId, seq)
@@ -125,6 +139,7 @@ export const useArtifacts = defineStore('artifacts', () => {
     const list = await readList(projectId)
     if (generation !== loadSeq || order !== refreshSeq || loadedProjectId.value !== projectId) return
     documents.value = list.documents
+    groups.value = list.groups
     planUpdatedAt.value = list.plans
     await loadProgress(projectId, generation)
   }
@@ -228,6 +243,30 @@ export const useArtifacts = defineStore('artifacts', () => {
     if (document && current.value?.id === id) current.value = document
   }
 
+  async function createGroup(input: NewArtifactGroupInput): Promise<ArtifactGroup | null> {
+    return write((projectId) => createArtifactGroup(projectId, input))
+  }
+
+  async function updateGroup(id: string, patch: ArtifactGroupPatch): Promise<ArtifactGroup | null> {
+    return write((projectId) => updateArtifactGroup(projectId, id, patch))
+  }
+
+  async function deleteGroup(id: string): Promise<boolean> {
+    const removed = await write(async (projectId) => {
+      await deleteArtifactGroup(projectId, id)
+      return true
+    })
+    return removed === true
+  }
+
+  async function assignGroup(artifactIds: string[], groupId: string | null): Promise<boolean> {
+    const count = await write((projectId) => assignArtifactsGroup(projectId, artifactIds, groupId))
+    if (count !== null && current.value && artifactIds.includes(current.value.id)) {
+      current.value = { ...current.value, groupId: groupId ?? undefined }
+    }
+    return count !== null
+  }
+
   watch(
     () => projects.selected?.id,
     (projectId) => {
@@ -243,6 +282,7 @@ export const useArtifacts = defineStore('artifacts', () => {
   return {
     kinds,
     documents,
+    groups,
     planUpdatedAt,
     current,
     progress,
@@ -261,6 +301,10 @@ export const useArtifacts = defineStore('artifacts', () => {
     save,
     remove,
     toggleCheck,
+    createGroup,
+    updateGroup,
+    deleteGroup,
+    assignGroup,
     clearFeedback,
   }
 })

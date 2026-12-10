@@ -1,9 +1,13 @@
 import { computed, ref, useId, watch, type Ref } from 'vue'
+import { planArtifactId, type ArtifactGroup } from '../../artifacts/artifactApi'
+import { useArtifacts } from '../../artifacts/useArtifacts'
+import { useBacklog } from '../../backlog/useBacklog'
+import type { BacklogItem } from '../../backlog/backlogTypes'
+import { fetchProjectFiles, type ProjectFileEntry } from '../../projects/projectsApi'
+import { useProjects } from '../../projects/useProjects'
 import { normalizeName, useRoster } from '../useRoster'
 import type { AgentProfile } from '../teamApi'
 import type { Agent } from '../events'
-import { useBacklog } from '../../backlog/useBacklog'
-import type { BacklogItem } from '../../backlog/backlogTypes'
 import {
   findTaskTrigger,
   findTrigger,
@@ -16,6 +20,18 @@ import {
 import { COMMAND_TRIGGER, findCommandTrigger, SLASH_COMMANDS, type SlashCommand } from '../slashCommands'
 
 const MAX_TASK_MENTION_RESULTS = 8
+const MAX_GROUPED_AGENTS = 6
+const MAX_GROUPED_TASKS = 5
+const MAX_GROUPED_ARTIFACTS = 5
+const MAX_GROUPED_GROUPS = 4
+const MAX_GROUPED_FILES = 6
+
+export type MentionMenuItem =
+  | { kind: 'agent'; id: string; agent: AgentProfile }
+  | { kind: 'task'; id: string; task: BacklogItem }
+  | { kind: 'artifact'; id: string; artifact: { id: string; title: string; kind: string } }
+  | { kind: 'artifactGroup'; id: string; group: ArtifactGroup }
+  | { kind: 'file'; id: string; file: ProjectFileEntry }
 
 interface ComposerMenusInput {
   draft: Ref<string>
@@ -28,9 +44,13 @@ interface ComposerMenusInput {
 export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }: ComposerMenusInput) {
   const roster = useRoster()
   const backlog = useBacklog()
+  const artifacts = useArtifacts()
+  const projects = useProjects()
   const listboxId = useId()
   const menuDismissed = ref(false)
   const highlightedIndex = ref(0)
+  const projectFileMatches = ref<ProjectFileEntry[]>([])
+  let filesSeq = 0
 
   const mentionMatch = computed<TriggerMatch | null>(() => findTrigger(draft.value, caret.value, MENTION_TRIGGER))
   const taskMatch = computed<TriggerMatch | null>(() => findTaskTrigger(draft.value, caret.value))
@@ -48,15 +68,30 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
     const prefix = normalizeName(query)
     return roster.agents.filter((agent) => normalizeName(agent.name).startsWith(prefix))
   })
-  const taskMatches = computed<BacklogItem[]>(() => {
-    const match = taskMatch.value
-    if (match === null) {
-      return []
-    }
-    const query = match.query.trim().toLowerCase()
+
+  watch(
+    [mentionQuery, () => projects.selected?.id],
+    async ([query, projectId]) => {
+      const seq = (filesSeq += 1)
+      if (query === null || projectId === undefined) {
+        projectFileMatches.value = []
+        return
+      }
+      try {
+        const files = await fetchProjectFiles(projectId, query, MAX_GROUPED_FILES)
+        if (seq === filesSeq) projectFileMatches.value = files
+      } catch {
+        if (seq === filesSeq) projectFileMatches.value = []
+      }
+    },
+    { immediate: true },
+  )
+
+  function filterTasks(rawQuery: string, limit: number): BacklogItem[] {
+    const query = rawQuery.trim().toLowerCase()
     const items = backlog.items.filter((item) => !item.error)
     if (query === '') {
-      return items.slice(0, MAX_TASK_MENTION_RESULTS)
+      return items.slice(0, limit)
     }
     const scored = items
       .map((item) => {
@@ -71,7 +106,58 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
       })
       .filter((entry): entry is { item: BacklogItem; rank: number } => entry !== null)
     scored.sort((a, b) => a.rank - b.rank)
-    return scored.slice(0, MAX_TASK_MENTION_RESULTS).map((entry) => entry.item)
+    return scored.slice(0, limit).map((entry) => entry.item)
+  }
+
+  const taskMatches = computed<BacklogItem[]>(() => {
+    const match = taskMatch.value
+    if (match === null) {
+      return []
+    }
+    return filterTasks(match.query, MAX_TASK_MENTION_RESULTS)
+  })
+
+  const mentionItems = computed<MentionMenuItem[]>(() => {
+    const query = mentionQuery.value
+    if (query === null) {
+      return []
+    }
+    const q = query.trim().toLowerCase()
+    const items: MentionMenuItem[] = []
+
+    for (const agent of mentionMatches.value.slice(0, MAX_GROUPED_AGENTS)) {
+      items.push({ kind: 'agent', id: `agent-${agent.id}`, agent })
+    }
+
+    const artifactCandidates = [
+      ...artifacts.documents.map((doc) => ({ id: doc.id, title: doc.title, kind: doc.kind })),
+      ...backlog.items
+        .filter((item) => planArtifactId(item.id) in artifacts.planUpdatedAt)
+        .map((item) => ({ id: planArtifactId(item.id), title: item.title, kind: 'plano' })),
+    ]
+    const matchedArtifacts = artifactCandidates
+      .filter((art) => q === '' || art.title.toLowerCase().includes(q) || art.id.toLowerCase().includes(q))
+      .slice(0, MAX_GROUPED_ARTIFACTS)
+    for (const artifact of matchedArtifacts) {
+      items.push({ kind: 'artifact', id: `artifact-${artifact.id}`, artifact })
+    }
+
+    const matchedGroups = artifacts.groups
+      .filter((group) => q === '' || group.name.toLowerCase().includes(q) || group.id.toLowerCase().includes(q))
+      .slice(0, MAX_GROUPED_GROUPS)
+    for (const group of matchedGroups) {
+      items.push({ kind: 'artifactGroup', id: `group-${group.id}`, group })
+    }
+
+    for (const task of filterTasks(query, MAX_GROUPED_TASKS)) {
+      items.push({ kind: 'task', id: `task-${task.id}`, task })
+    }
+
+    for (const file of projectFileMatches.value.slice(0, MAX_GROUPED_FILES)) {
+      items.push({ kind: 'file', id: `file-${file.path}`, file })
+    }
+
+    return items
   })
   const commandMatches = computed<SlashCommand[]>(() => {
     const match = commandMatch.value
@@ -84,12 +170,12 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
   const menuCount = computed(() => {
     if (menuKind.value === 'command') return commandMatches.value.length
     if (menuKind.value === 'task') return taskMatches.value.length
-    return mentionMatches.value.length
+    return mentionItems.value.length
   })
-  const highlighted = computed<AgentProfile | SlashCommand | BacklogItem | undefined>(() => {
+  const highlighted = computed<MentionMenuItem | SlashCommand | BacklogItem | undefined>(() => {
     if (menuKind.value === 'command') return commandMatches.value.at(highlightedIndex.value)
     if (menuKind.value === 'task') return taskMatches.value.at(highlightedIndex.value)
-    return mentionMatches.value.at(highlightedIndex.value)
+    return mentionItems.value.at(highlightedIndex.value)
   })
   const menuOpen = computed(() => activeMatch.value !== null && !menuDismissed.value && !locked.value)
   const activeOptionId = computed(() =>
@@ -138,9 +224,34 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
     void placeCaret(next.caret)
   }
 
-  function chooseHighlighted(item: AgentProfile | SlashCommand | BacklogItem): void {
-    if ('role' in item) {
-      chooseMentionAgent(item)
+  function chooseMentionItem(item: MentionMenuItem): void {
+    const trigger = mentionMatch.value
+    if (trigger === null) {
+      return
+    }
+    if (item.kind === 'agent') {
+      applyMention(insertMention(draft.value, trigger, caret.value, item.agent.name), item.agent)
+      return
+    }
+    let token = ''
+    if (item.kind === 'task') {
+      token = `#${item.task.publicId ?? item.task.id} `
+    } else if (item.kind === 'artifact') {
+      token = `[${item.artifact.title}](artifact:${item.artifact.id}) `
+    } else if (item.kind === 'artifactGroup') {
+      token = `[${item.group.name}](artifact-group:${item.group.id}) `
+    } else {
+      token = `[${item.file.path}](file://${item.file.path}) `
+    }
+    const next = replaceTrigger(draft.value, trigger, caret.value, token)
+    draft.value = next.text
+    caret.value = next.caret
+    void placeCaret(next.caret)
+  }
+
+  function chooseHighlighted(item: MentionMenuItem | SlashCommand | BacklogItem): void {
+    if ('kind' in item) {
+      chooseMentionItem(item)
     } else if ('title' in item) {
       chooseMentionTask(item)
     } else {
@@ -208,6 +319,7 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
     menuKind,
     activeMatch,
     mentionMatches,
+    mentionItems,
     taskMatches,
     commandMatches,
     menuCount,
@@ -216,6 +328,7 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
     activeOptionId,
     listboxId,
     chooseMentionAgent,
+    chooseMentionItem,
     chooseMentionTask,
     chooseCommand,
     insertAtCaret,

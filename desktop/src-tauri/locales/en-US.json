@@ -97,6 +97,10 @@
         "description": "Lists all projects.",
         "whenToUse": "To discover projects and their ids; use before any command requiring projectId."
       },
+      "list_project_files": {
+        "description": "Lists files in a project's root directory. Parameters: projectId, query (optional), limit (optional). Returns path and name.",
+        "whenToUse": "To locate or mention project files."
+      },
       "select_project": {
         "description": "Selects the active project.",
         "whenToUse": "To switch the user's active project; use only when requested by the user."
@@ -420,6 +424,26 @@
       "set_artifact_criterion": {
         "description": "Checks or unchecks an acceptance criterion of a plan. Parameters: projectId, artifactId, criterionId, done.",
         "whenToUse": "To mark a plan acceptance criterion (artifact plano-*) as done or pending."
+      },
+      "list_artifact_groups": {
+        "description": "Lists artifact groups in a project. Parameter: projectId. Returns id, name, description, color, sortOrder, createdAt, and updatedAt.",
+        "whenToUse": "To see existing artifact groups before organizing or mentioning a group."
+      },
+      "create_artifact_group": {
+        "description": "Creates an artifact group in a project. Parameters: projectId, name; optional: description, color, sortOrder. Returns the created group.",
+        "whenToUse": "To create a folder or collection to group related artifacts."
+      },
+      "update_artifact_group": {
+        "description": "Updates an artifact group. Parameters: projectId, id; optional: name, description, color, sortOrder. Returns the updated group.",
+        "whenToUse": "To rename, reorder, or edit the description/color of an artifact group."
+      },
+      "delete_artifact_group": {
+        "description": "Deletes an artifact group (artifacts become ungrouped). Parameters: projectId, id.",
+        "whenToUse": "When an artifact group is no longer needed."
+      },
+      "assign_artifacts_group": {
+        "description": "Assigns or removes multiple artifacts from a group. Parameters: projectId, artifactIds, groupId (optional or empty to ungroup). Returns the updated count.",
+        "whenToUse": "To move one or more artifacts into a group or remove them from their group."
       },
       "update_item_plan": {
         "description": "Rewrites the text of a proposed or accepted plan (#plano-pronto, #lote, #roteiro... protocol). Parameters: projectId, itemId, proposal, and optional expectedUpdatedAt. Preserves already-checked criteria and, on accepted plans, updates, creates, or archives stages. Returns the plan.",

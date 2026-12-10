@@ -1196,6 +1196,7 @@ fn memory_graph_save_pelo_mcp_recusa_copia_de_artefato_e_aceita_a_referencia() {
                 file_path: None,
                 tags: Vec::new(),
                 author: Some("axiom".to_string()),
+                ..Default::default()
             },
         )
         .unwrap();

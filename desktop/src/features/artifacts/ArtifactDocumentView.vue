@@ -39,6 +39,11 @@ const fileKind = computed(() => mediaKindOf(props.document.filePath))
 const fileUrl = computed(() => fileUrlOf(props.document.filePath))
 const fileName = computed(() => fileNameOf(props.document.filePath))
 
+async function changeGroup(event: Event): Promise<void> {
+  const value = (event.target as HTMLSelectElement).value
+  await artifacts.assignGroup([props.document.id], value === '' ? null : value)
+}
+
 async function openFile(): Promise<void> {
   const projectId = projects.selected?.id
   if (!projectId) return
@@ -88,6 +93,20 @@ async function remove(): Promise<void> {
           <UiHandLine class="h-1.5 w-full max-w-40 text-graphite" />
         </div>
         <div class="flex shrink-0 flex-wrap items-center gap-2">
+          <select
+            v-if="artifacts.groups.length > 0"
+            :value="document.groupId ?? ''"
+            :disabled="artifacts.saving"
+            :aria-label="t('artifacts.editor.groupLabel')"
+            data-testid="artifact-document-group"
+            class="h-8 cursor-pointer rounded-md border border-line bg-surface px-2 text-small text-ink disabled:cursor-not-allowed"
+            @change="changeGroup"
+          >
+            <option value="">{{ t('artifacts.groups.none') }}</option>
+            <option v-for="group in artifacts.groups" :key="group.id" :value="group.id">
+              {{ group.name }}
+            </option>
+          </select>
           <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-edit" @press="emit('edit')">
             {{ t('common.edit') }}
           </UiButton>

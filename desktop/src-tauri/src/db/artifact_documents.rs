@@ -1,6 +1,7 @@
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
+use super::artifact_groups::normalize_group_ref;
 use super::artifact_kinds::{find_kind, KIND_PLAN};
 use super::artifacts::{json_list, json_text, read_plan_artifact, Artifact, ARTIFACT_ID_PREFIX};
 use super::backlog::ensure_project;
@@ -22,7 +23,7 @@ const CHECK_MARK_OFFSET: usize = 3;
 const NOW_MS: &str = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
 
 const DOCUMENT_COLUMNS: &str =
-    "id, kind, title, summary, body, file_path, tags, author, created_at, updated_at";
+    "id, kind, title, summary, body, file_path, tags, author, group_id, created_at, updated_at";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +38,8 @@ pub struct ArtifactDocument {
     pub tags: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group_id: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -55,6 +58,8 @@ pub struct ArtifactSummary {
     pub author: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group_id: Option<String>,
     pub updated_at: i64,
 }
 
@@ -99,6 +104,8 @@ pub struct NewArtifactDocument {
     pub tags: Vec<String>,
     #[serde(default)]
     pub author: Option<String>,
+    #[serde(default)]
+    pub group_id: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -114,6 +121,8 @@ pub struct ArtifactDocumentPatch {
     pub file_path: Option<String>,
     #[serde(default)]
     pub tags: Option<Vec<String>>,
+    #[serde(default)]
+    pub group_id: Option<String>,
     #[serde(default)]
     pub expected_updated_at: Option<i64>,
 }
@@ -138,6 +147,7 @@ impl Db {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
         ensure_project(&tx, project_id)?;
+        let group_id = normalize_group_ref(&tx, project_id, new.group_id.as_deref())?;
         let seq: i64 = tx.query_row(
             "SELECT COALESCE(MAX(seq), 0) + 1 FROM artifact_documents WHERE project_id = ?1 AND kind = ?2",
             params![project_id, kind.kind],
@@ -147,8 +157,8 @@ impl Db {
         tx.execute(
             &format!(
                 "INSERT INTO artifact_documents \
-                 (project_id, id, kind, seq, title, summary, body, file_path, tags, author, created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, {NOW_MS}, {NOW_MS})"
+                 (project_id, id, kind, seq, title, summary, body, file_path, tags, author, group_id, created_at, updated_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, {NOW_MS}, {NOW_MS})"
             ),
             params![
                 project_id,
@@ -161,6 +171,7 @@ impl Db {
                 file_path,
                 json_text(&new.tags)?,
                 new.author,
+                group_id,
             ],
         )?;
         let document = read_document(&tx, project_id, &id)?
@@ -181,6 +192,7 @@ impl Db {
             && patch.body.is_none()
             && patch.file_path.is_none()
             && patch.tags.is_none()
+            && patch.group_id.is_none()
         {
             return Err(DbError::EmptyArtifactPatch);
         }
@@ -209,14 +221,18 @@ impl Db {
             None => current.file_path,
         };
         let tags = patch.tags.unwrap_or(current.tags);
+        let group_id = match &patch.group_id {
+            Some(raw) => normalize_group_ref(&tx, project_id, Some(raw))?,
+            None => current.group_id,
+        };
         check_length("resumo", &summary, SUMMARY_MAX_CHARS)?;
         check_length("corpo", &body, BODY_MAX_CHARS)?;
         tx.execute(
             &format!(
-                "UPDATE artifact_documents SET title = ?3, summary = ?4, body = ?5, file_path = ?6, tags = ?7, \
+                "UPDATE artifact_documents SET title = ?3, summary = ?4, body = ?5, file_path = ?6, tags = ?7, group_id = ?8, \
                  updated_at = MAX({NOW_MS}, updated_at + 1) WHERE project_id = ?1 AND id = ?2"
             ),
-            params![project_id, id, title, summary, body, file_path, json_text(&tags)?],
+            params![project_id, id, title, summary, body, file_path, json_text(&tags)?, group_id],
         )?;
         let document = read_document(&tx, project_id, id)?
             .ok_or_else(|| DbError::ArtifactNotFound(id.to_string()))?;
@@ -271,10 +287,10 @@ impl Db {
         let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         let mut statement = conn.prepare(&format!(
-            "SELECT id, '{KIND_PLAN}' AS kind, title, summary, NULL AS file_path, tags, author, item_id, updated_at \
+            "SELECT id, '{KIND_PLAN}' AS kind, title, summary, NULL AS file_path, tags, author, item_id, NULL AS group_id, updated_at \
              FROM artifacts WHERE project_id = ?1 \
              UNION ALL \
-             SELECT id, kind, title, summary, file_path, tags, author, item_id, updated_at \
+             SELECT id, kind, title, summary, file_path, tags, author, item_id, group_id, updated_at \
              FROM artifact_documents WHERE project_id = ?1 \
              ORDER BY updated_at DESC"
         ))?;
@@ -398,6 +414,7 @@ fn document_from_row(row: &Row<'_>) -> Result<ArtifactDocument, DbError> {
         file_path: row.get("file_path")?,
         tags: json_list(row, "tags", &id)?,
         author: row.get("author")?,
+        group_id: row.get("group_id")?,
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
         id,
@@ -414,6 +431,7 @@ fn summary_from_row(row: &Row<'_>) -> Result<ArtifactSummary, DbError> {
         tags: json_list(row, "tags", &id)?,
         author: row.get("author")?,
         item_id: row.get("item_id")?,
+        group_id: row.get("group_id")?,
         updated_at: row.get("updated_at")?,
         id,
     })

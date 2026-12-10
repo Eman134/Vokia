@@ -1258,6 +1258,7 @@ const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (22, migrate_v22_orch_events),
     (23, migrate_v23_pty_workspace),
     (24, migrate_v24_backlog_execution_style),
+    (25, migrate_v25_artifact_groups),
 ];
 
 pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
@@ -1414,4 +1415,24 @@ fn migrate_v23_pty_workspace(tx: &Transaction) -> rusqlite::Result<()> {
 
 fn migrate_v24_backlog_execution_style(tx: &Transaction) -> rusqlite::Result<()> {
     ensure_column(tx, "backlog_items", "execution_style", "TEXT")
+}
+
+fn migrate_v25_artifact_groups(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS artifact_groups (
+            project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            id TEXT NOT NULL,
+            seq INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            color TEXT,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            PRIMARY KEY (project_id, id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_artifact_groups_project
+            ON artifact_groups(project_id, sort_order, updated_at DESC);",
+    )?;
+    ensure_column(tx, "artifact_documents", "group_id", "TEXT")
 }

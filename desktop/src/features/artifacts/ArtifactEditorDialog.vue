@@ -40,6 +40,7 @@ const titleId = useId()
 const titleFieldId = useId()
 const summaryFieldId = useId()
 const tagsFieldId = useId()
+const groupFieldId = useId()
 const filePathFieldId = useId()
 const bodyFieldId = useId()
 const dialog = ref<HTMLElement>()
@@ -66,6 +67,7 @@ const kind = ref<ArtifactKindId>(initialKind)
 const title = ref(props.document?.title ?? '')
 const summary = ref(props.document?.summary ?? '')
 const tagsText = ref(tagsToText(props.document?.tags ?? []))
+const groupId = ref(props.document?.groupId ?? '')
 const filePath = ref(props.document?.filePath ?? '')
 const body = ref(props.document?.body ?? templateOf(initialKind))
 const tab = ref<BodyTab>(WRITE_TAB)
@@ -75,7 +77,15 @@ const baseline = ref({ updatedAt: props.document?.updatedAt, snapshot: snapshotO
 let lastTemplate = props.document ? '' : templateOf(initialKind)
 
 function snapshotOf(): string {
-  return JSON.stringify([kind.value, title.value.trim(), summary.value, filePath.value.trim(), textToTags(tagsText.value), body.value])
+  return JSON.stringify([
+    kind.value,
+    title.value.trim(),
+    summary.value,
+    filePath.value.trim(),
+    textToTags(tagsText.value),
+    groupId.value,
+    body.value,
+  ])
 }
 
 const dirty = computed(() => snapshotOf() !== baseline.value.snapshot)
@@ -142,6 +152,7 @@ async function submit(): Promise<void> {
         body: body.value,
         ...(trimmedFilePath !== '' || props.document.filePath !== undefined ? { filePath: trimmedFilePath } : {}),
         tags,
+        ...(groupId.value !== (props.document.groupId ?? '') ? { groupId: groupId.value } : {}),
         expectedUpdatedAt: baseline.value.updatedAt,
       })
     : await artifacts.create({
@@ -151,6 +162,7 @@ async function submit(): Promise<void> {
         body: body.value,
         ...(trimmedFilePath !== '' ? { filePath: trimmedFilePath } : {}),
         tags,
+        ...(groupId.value !== '' ? { groupId: groupId.value } : {}),
       })
   if (saved) emit('saved', saved)
 }
@@ -162,6 +174,7 @@ async function reload(): Promise<void> {
   summary.value = fresh.summary
   filePath.value = fresh.filePath ?? ''
   tagsText.value = tagsToText(fresh.tags)
+  groupId.value = fresh.groupId ?? ''
   body.value = fresh.body
   baseline.value = { updatedAt: fresh.updatedAt, snapshot: snapshotOf() }
 }
@@ -229,6 +242,21 @@ async function reload(): Promise<void> {
           />
           <UiButton variant="quiet" size="sm" @press="pickFile">{{ t('artifacts.editor.filePickLabel') }}</UiButton>
         </div>
+      </label>
+
+      <label v-if="artifacts.groups.length > 0" class="flex flex-col gap-1.5" :for="groupFieldId">
+        <span :class="LABEL_CLASSES">{{ t('artifacts.editor.groupLabel') }}</span>
+        <select
+          :id="groupFieldId"
+          v-model="groupId"
+          data-testid="artifact-group"
+          :class="[CONTROL_CLASSES, 'h-9 cursor-pointer']"
+        >
+          <option value="">{{ t('artifacts.groups.none') }}</option>
+          <option v-for="group in artifacts.groups" :key="group.id" :value="group.id">
+            {{ group.name }}
+          </option>
+        </select>
       </label>
 
       <label class="flex flex-col gap-1.5" :for="tagsFieldId">

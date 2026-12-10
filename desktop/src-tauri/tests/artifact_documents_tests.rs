@@ -158,6 +158,7 @@ fn criacao_de_documentos_usa_template_e_sequencia_independente_por_projeto() {
                 file_path: None,
                 tags: vec!["release".to_string()],
                 author: Some("Tester".to_string()),
+                ..Default::default()
             },
         )
         .expect("criar doc1");
@@ -182,6 +183,7 @@ fn criacao_de_documentos_usa_template_e_sequencia_independente_por_projeto() {
                 file_path: None,
                 tags: vec![],
                 author: None,
+                ..Default::default()
             },
         )
         .expect("criar doc2");
@@ -201,6 +203,7 @@ fn criacao_de_documentos_usa_template_e_sequencia_independente_por_projeto() {
                 file_path: None,
                 tags: vec![],
                 author: None,
+                ..Default::default()
             },
         )
         .expect("criar doc_p2");
@@ -219,6 +222,7 @@ fn criacao_de_documentos_usa_template_e_sequencia_independente_por_projeto() {
                 file_path: None,
                 tags: vec![],
                 author: None,
+                ..Default::default()
             },
         )
         .expect("criar especificação");
@@ -244,6 +248,7 @@ fn tipo_invalido_e_recusado_pelo_catalogo_rust() {
                 file_path: None,
                 tags: vec![],
                 author: None,
+                ..Default::default()
             },
         )
         .unwrap_err();
@@ -272,6 +277,7 @@ fn titulo_vazio_ou_so_com_espacos_e_recusado() {
                 file_path: None,
                 tags: vec![],
                 author: None,
+                ..Default::default()
             },
         )
         .unwrap_err();
@@ -289,6 +295,7 @@ fn titulo_vazio_ou_so_com_espacos_e_recusado() {
                 file_path: None,
                 tags: vec![],
                 author: None,
+                ..Default::default()
             },
         )
         .unwrap_err();
@@ -306,6 +313,7 @@ fn titulo_vazio_ou_so_com_espacos_e_recusado() {
                 file_path: None,
                 tags: vec![],
                 author: None,
+                ..Default::default()
             },
         )
         .expect("criar doc");
@@ -340,6 +348,7 @@ fn patch_vazio_e_recusado_e_nao_altera_updated_at() {
                 file_path: None,
                 tags: vec![],
                 author: None,
+                ..Default::default()
             },
         )
         .expect("criar");
@@ -361,6 +370,7 @@ fn patch_vazio_e_recusado_e_nao_altera_updated_at() {
                 file_path: None,
                 tags: vec![],
                 author: None,
+                ..Default::default()
             },
         )
         .expect("criar doc");
@@ -424,6 +434,7 @@ fn concorrencia_otimista_recusa_update_com_expected_updated_at_desatualizado() {
                 file_path: None,
                 tags: vec![],
                 author: None,
+                ..Default::default()
             },
         )
         .expect("criar");
@@ -507,6 +518,7 @@ fn marcacao_de_checkboxes_ignora_blocos_de_codigo_markdown_e_respeita_indices() 
                 file_path: None,
                 tags: vec![],
                 author: None,
+                ..Default::default()
             },
         )
         .expect("criar");
@@ -551,6 +563,7 @@ fn cascade_ao_excluir_projeto_remove_documentos_associados() {
             file_path: None,
             tags: vec![],
             author: None,
+            ..Default::default()
         },
     )
     .expect("doc 1");
@@ -565,6 +578,7 @@ fn cascade_ao_excluir_projeto_remove_documentos_associados() {
             file_path: None,
             tags: vec![],
             author: None,
+            ..Default::default()
         },
     )
     .expect("doc 2");
@@ -611,6 +625,7 @@ fn get_artifact_unificado_devolve_plan_ou_document_com_fidelidade() {
                 file_path: None,
                 tags: vec!["arch".to_string()],
                 author: Some("Axiom".to_string()),
+                ..Default::default()
             },
         )
         .expect("criar doc");
@@ -714,6 +729,7 @@ fn artefato_de_arquivo_exige_file_path_e_persiste_referencia() {
             file_path: None,
             tags: vec![],
             author: Some("Marco".to_string()),
+            ..Default::default()
         },
     );
     assert!(matches!(missing, Err(DbError::MissingArtifactFilePath)));
@@ -729,6 +745,7 @@ fn artefato_de_arquivo_exige_file_path_e_persiste_referencia() {
                 file_path: Some("C:/videos/final.mp4".to_string()),
                 tags: vec!["video".to_string()],
                 author: Some("Marco".to_string()),
+                ..Default::default()
             },
         )
         .expect("criar artefato de arquivo");
@@ -738,4 +755,76 @@ fn artefato_de_arquivo_exige_file_path_e_persiste_referencia() {
     let summaries = db.list_artifact_summaries(p).expect("listar artefatos");
     assert_eq!(summaries.len(), 1);
     assert_eq!(summaries[0].file_path.as_deref(), Some("C:/videos/final.mp4"));
+}
+
+#[test]
+fn agrupa_artefatos_e_remove_grupo_sem_apagar_documentos() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let p = create_project(&db, "p_groups");
+
+    let group = db
+        .create_artifact_group(
+            p,
+            crate::db::NewArtifactGroup {
+                name: "Arquitetura".to_string(),
+                description: Some("Decisões e diagramas".to_string()),
+                ..Default::default()
+            },
+        )
+        .expect("criar grupo");
+    assert_eq!(group.id, "grupo-1");
+    assert_eq!(group.name, "Arquitetura");
+
+    let doc = db
+        .create_artifact_document(
+            p,
+            NewArtifactDocument {
+                kind: "documento".to_string(),
+                title: "Visão Geral".to_string(),
+                group_id: Some(group.id.clone()),
+                ..Default::default()
+            },
+        )
+        .expect("criar artefato no grupo");
+    assert_eq!(doc.group_id.as_deref(), Some("grupo-1"));
+
+    let doc2 = db
+        .create_artifact_document(
+            p,
+            NewArtifactDocument {
+                kind: "checklist".to_string(),
+                title: "Checklist".to_string(),
+                ..Default::default()
+            },
+        )
+        .expect("criar segundo artefato");
+    assert!(doc2.group_id.is_none());
+
+    let updated_count = db
+        .assign_artifacts_group(p, &[doc2.id.clone()], Some(&group.id))
+        .expect("atribuir grupo");
+    assert_eq!(updated_count, 1);
+
+    let groups = db.list_artifact_groups(p).expect("listar grupos");
+    assert_eq!(groups.len(), 1);
+
+    let renamed = db
+        .update_artifact_group(
+            p,
+            &group.id,
+            crate::db::ArtifactGroupPatch {
+                name: Some("Arquitetura v2".to_string()),
+                ..Default::default()
+            },
+        )
+        .expect("renomear grupo");
+    assert_eq!(renamed.name, "Arquitetura v2");
+
+    db.delete_artifact_group(p, &group.id).expect("excluir grupo");
+    assert!(db.list_artifact_groups(p).expect("listar grupos após exclusão").is_empty());
+
+    let summaries = db.list_artifact_summaries(p).expect("listar artefatos após exclusão do grupo");
+    assert_eq!(summaries.len(), 2);
+    assert!(summaries.iter().all(|s| s.group_id.is_none()));
 }

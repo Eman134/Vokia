@@ -32,9 +32,11 @@ const OL_ITEM = /^\s*\d+[.)]\s+(.*)$/
 const TASK_ITEM = /^\s*- \[( |x|X)\](.*)$/
 const TABLE_SEPARATOR_CELL = /^:?-{1,}:?$/
 const CODE_SPAN = /`([^`]+)`/g
-const LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+|file:\/\/[^\s)]+)\)/g
+const LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+|file:\/\/[^\s)]+|artifact-group:(?:\/\/)?[^\s)]+|artifact:(?:\/\/)?[^\s)]+)\)/g
 const FILE_ICON_SVG =
   '<svg viewBox="0 0 20 20" class="size-3.5 shrink-0 text-muted" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5h6.2l3.8 3.8v9.2a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z" /><path d="M11.5 3.5v3.8h4" /></svg>'
+const GROUP_ICON_SVG =
+  '<svg viewBox="0 0 20 20" class="size-3.5 shrink-0 text-muted" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3.4l1.6 1.5h6A1.5 1.5 0 0 1 17 8v6.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5Z" /></svg>'
 const BOLD = /\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__/g
 const STRIKE = /~~(?=\S)(.+?)(?<=\S)~~/g
 const ITALIC_STAR = /(^|[^*\w])\*(?=\S)([^*]+?)(?<=\S)\*(?!\*)/g
@@ -63,6 +65,11 @@ export interface MentionArtifact {
   kind: string
 }
 
+export interface MentionArtifactGroup {
+  id: string
+  name: string
+}
+
 function highlightMentions(html: string, agents: readonly MentionAgent[]): string {
   let out = ''
   let cursor = 0
@@ -89,10 +96,14 @@ function highlightTaskMentions(html: string, tasks: readonly MentionTask[]): str
   })
 }
 
-function renderArtifactLink(label: string, artifactId: string): string {
-  const safeId = escapeHtml(artifactId)
-  const safeLabel = label || safeId
-  return `<button type="button" data-artifact-id="${safeId}" class="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 align-baseline text-small font-medium text-accent hover:bg-hover hover:underline" title="${safeId}">${FILE_ICON_SVG}<span class="truncate">${safeLabel}</span></button>`
+function renderArtifactLink(escapedLabel: string, escapedArtifactId: string): string {
+  const label = escapedLabel || escapedArtifactId
+  return `<button type="button" data-artifact-id="${escapedArtifactId}" class="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 align-baseline text-small font-medium text-accent hover:bg-hover hover:underline" title="${escapedArtifactId}">${FILE_ICON_SVG}<span class="truncate">${label}</span></button>`
+}
+
+function renderArtifactGroupLink(escapedLabel: string, escapedGroupId: string): string {
+  const label = escapedLabel || escapedGroupId
+  return `<button type="button" data-artifact-group-id="${escapedGroupId}" class="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 align-baseline text-small font-medium text-accent hover:bg-hover hover:underline" title="${escapedGroupId}">${GROUP_ICON_SVG}<span class="truncate">${label}</span></button>`
 }
 
 function highlightArtifactMentions(html: string, artifacts: readonly MentionArtifact[]): string {
@@ -101,11 +112,25 @@ function highlightArtifactMentions(html: string, artifacts: readonly MentionArti
   for (const artifact of artifacts) {
     byId.set(artifact.id.toLowerCase(), artifact)
   }
-  return html.replace(/(^|[\s(])#?((?:documento|especificacao|checklist|arquitetura|decisao|arquivo|plano)-\d+)(?![\p{L}\p{N}_-])/giu, (full, prefix: string, rawId: string) => {
+  return html.replace(/(^|[\s(])(?:artifact:(?:\/\/)?|#)?([\p{L}\p{N}_-]+)(?![\p{L}\p{N}_-])/giu, (full, prefix: string, rawId: string) => {
     const artifact = byId.get(rawId.toLowerCase())
     if (!artifact) return full
     const label = `${escapeHtml(artifact.title)} (${escapeHtml(artifact.id)})`
-    return `${prefix}${renderArtifactLink(label, artifact.id)}`
+    return `${prefix}${renderArtifactLink(label, escapeHtml(artifact.id))}`
+  })
+}
+
+function highlightArtifactGroupMentions(html: string, groups: readonly MentionArtifactGroup[]): string {
+  if (groups.length === 0) return html
+  const byId = new Map<string, MentionArtifactGroup>()
+  for (const group of groups) {
+    byId.set(group.id.toLowerCase(), group)
+  }
+  return html.replace(/(^|[\s(])(?:artifact-group:(?:\/\/)?|#)?([\p{L}\p{N}_-]+)(?![\p{L}\p{N}_-])/giu, (full, prefix: string, rawId: string) => {
+    const group = byId.get(rawId.toLowerCase())
+    if (!group) return full
+    const label = `${escapeHtml(group.name)} (${escapeHtml(group.id)})`
+    return `${prefix}${renderArtifactGroupLink(label, escapeHtml(group.id))}`
   })
 }
 
@@ -113,6 +138,7 @@ export interface MarkdownOptions {
   taskList?: boolean
   taskMentions?: readonly MentionTask[]
   artifactMentions?: readonly MentionArtifact[]
+  artifactGroupMentions?: readonly MentionArtifactGroup[]
 }
 
 interface TaskCounter {
@@ -125,9 +151,10 @@ function taskListItem(
   mentions: readonly MentionAgent[],
   taskMentions: readonly MentionTask[],
   artifactMentions: readonly MentionArtifact[],
+  artifactGroupMentions: readonly MentionArtifactGroup[],
 ): string {
   const checked = match[1] === ' ' ? '' : ' checked'
-  return `<li class="list-none"><label class="inline-flex cursor-pointer items-start gap-2"><input type="checkbox" class="mt-1 cursor-pointer" data-check-index="${index}"${checked}><span>${formatInline(match[2].trim(), mentions, taskMentions, artifactMentions)}</span></label></li>`
+  return `<li class="list-none"><label class="inline-flex cursor-pointer items-start gap-2"><input type="checkbox" class="mt-1 cursor-pointer" data-check-index="${index}"${checked}><span>${formatInline(match[2].trim(), mentions, taskMentions, artifactMentions, artifactGroupMentions)}</span></label></li>`
 }
 
 function startsBlock(line: string, fences: FenceRules): boolean {
@@ -203,9 +230,10 @@ function renderTableCell(
   mentions: readonly MentionAgent[],
   taskMentions: readonly MentionTask[],
   artifactMentions: readonly MentionArtifact[],
+  artifactGroupMentions: readonly MentionArtifactGroup[],
 ): string {
   const attr = align ? ` style="text-align:${align}"` : ''
-  return `<${tag}${attr}>${formatInline(raw, mentions, taskMentions, artifactMentions)}</${tag}>`
+  return `<${tag}${attr}>${formatInline(raw, mentions, taskMentions, artifactMentions, artifactGroupMentions)}</${tag}>`
 }
 
 function renderFileLink(label: string, escapedUrl: string): string {
@@ -225,6 +253,7 @@ function formatInline(
   mentions: readonly MentionAgent[],
   taskMentions: readonly MentionTask[] = [],
   artifactMentions: readonly MentionArtifact[] = [],
+  artifactGroupMentions: readonly MentionArtifactGroup[] = [],
 ): string {
   // Trechos já prontos (código e links) ficam guardados e só voltam no fim,
   // para que negrito, itálico e menções não mexam dentro deles.
@@ -236,11 +265,13 @@ function formatInline(
   text = escapeHtml(text)
   text = text.replace(LINK, (_, label: string, url: string) =>
     hold(
-      url.startsWith('artifact:')
-        ? renderArtifactLink(label, url.replace(/^artifact:(?:\/\/)?/, ''))
-        : url.startsWith('file://')
-          ? renderFileLink(label, url)
-          : `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`,
+      url.startsWith('artifact-group:')
+        ? renderArtifactGroupLink(label, url.replace(/^artifact-group:(?:\/\/)?/, ''))
+        : url.startsWith('artifact:')
+          ? renderArtifactLink(label, url.replace(/^artifact:(?:\/\/)?/, ''))
+          : url.startsWith('file://')
+            ? renderFileLink(label, url)
+            : `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`,
     ),
   )
   text = text
@@ -251,6 +282,7 @@ function formatInline(
   text = highlightMentions(text, mentions)
   text = highlightTaskMentions(text, taskMentions)
   text = highlightArtifactMentions(text, artifactMentions)
+  text = highlightArtifactGroupMentions(text, artifactGroupMentions)
   return text.replace(PLACEHOLDER, (_, index: string) => stash[Number(index)])
 }
 
@@ -259,6 +291,7 @@ function renderBlocks(
   mentions: readonly MentionAgent[],
   taskMentions: readonly MentionTask[] = [],
   artifactMentions: readonly MentionArtifact[] = [],
+  artifactGroupMentions: readonly MentionArtifactGroup[] = [],
   tasks: TaskCounter | null = null,
 ): string {
   const html: string[] = []
@@ -290,7 +323,7 @@ function renderBlocks(
     const heading = HEADING.exec(line)
     if (heading) {
       const level = heading[1].length + 2
-      html.push(`<h${level}>${formatInline(heading[2], mentions, taskMentions, artifactMentions)}</h${level}>`)
+      html.push(`<h${level}>${formatInline(heading[2], mentions, taskMentions, artifactMentions, artifactGroupMentions)}</h${level}>`)
       i++
       continue
     }
@@ -307,7 +340,7 @@ function renderBlocks(
         quoted.push(QUOTE.exec(lines[i])![1])
         i++
       }
-      html.push(`<blockquote>${renderBlocks(quoted, mentions, taskMentions, artifactMentions)}</blockquote>`)
+      html.push(`<blockquote>${renderBlocks(quoted, mentions, taskMentions, artifactMentions, artifactGroupMentions)}</blockquote>`)
       continue
     }
 
@@ -319,8 +352,8 @@ function renderBlocks(
         const task = tasks !== null && listPattern === UL_ITEM ? TASK_ITEM.exec(lines[i]) : null
         items.push(
           task && tasks
-            ? taskListItem(task, tasks.next++, mentions, taskMentions, artifactMentions)
-            : `<li>${formatInline(listPattern.exec(lines[i])![1], mentions, taskMentions, artifactMentions)}</li>`,
+            ? taskListItem(task, tasks.next++, mentions, taskMentions, artifactMentions, artifactGroupMentions)
+            : `<li>${formatInline(listPattern.exec(lines[i])![1], mentions, taskMentions, artifactMentions, artifactGroupMentions)}</li>`,
         )
         i++
       }
@@ -332,14 +365,14 @@ function renderBlocks(
     if (table) {
       const { headers, alignments } = table
       const headerHtml = headers
-        .map((cell, col) => renderTableCell('th', cell, alignments[col], mentions, taskMentions, artifactMentions))
+        .map((cell, col) => renderTableCell('th', cell, alignments[col], mentions, taskMentions, artifactMentions, artifactGroupMentions))
         .join('')
       i += 2
       const bodyRows: string[] = []
       while (i < lines.length && lines[i].trim() !== '' && lines[i].includes('|') && !startsBlock(lines[i], fences)) {
         const cells = splitTableRow(lines[i])
         const rowHtml = headers
-          .map((_, col) => renderTableCell('td', cells[col] ?? '', alignments[col], mentions, taskMentions, artifactMentions))
+          .map((_, col) => renderTableCell('td', cells[col] ?? '', alignments[col], mentions, taskMentions, artifactMentions, artifactGroupMentions))
           .join('')
         bodyRows.push(`<tr>${rowHtml}</tr>`)
         i++
@@ -356,7 +389,7 @@ function renderBlocks(
       !startsBlock(lines[i], fences) &&
       !parseTableHeader(lines, i)
     ) {
-      paragraph.push(formatInline(lines[i], mentions, taskMentions, artifactMentions))
+      paragraph.push(formatInline(lines[i], mentions, taskMentions, artifactMentions, artifactGroupMentions))
       i++
     }
     html.push(`<p>${paragraph.join('<br>')}</p>`)
@@ -455,6 +488,7 @@ export function renderMarkdown(
     agents,
     options.taskMentions ?? [],
     options.artifactMentions ?? [],
+    options.artifactGroupMentions ?? [],
     tasks,
   )
 }

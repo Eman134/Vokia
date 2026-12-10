@@ -33,7 +33,7 @@ export interface AttachmentMentionSpan {
 }
 
 export function findTrigger(text: string, caret: number, trigger: string): TriggerMatch | null {
-  const match = new RegExp(`(?:^|\\s)${escapeRegExp(trigger)}(\\p{L}*)$`, 'u').exec(text.slice(0, caret))
+  const match = new RegExp(`(?:^|\\s)${escapeRegExp(trigger)}([\\p{L}\\p{N}_./-]*)$`, 'u').exec(text.slice(0, caret))
   if (match === null) {
     return null
   }

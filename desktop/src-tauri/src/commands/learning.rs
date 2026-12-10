@@ -2353,6 +2353,7 @@ mod tests {
                 file_path: None,
                 tags: vec!["checkout".to_string()],
                 author: Some("iara".to_string()),
+                ..Default::default()
             },
         )
         .unwrap();

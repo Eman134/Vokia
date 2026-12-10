@@ -79,6 +79,8 @@ pub(super) struct ArtifactArgs {
     body: Option<String>,
     file_path: Option<String>,
     tags: Option<Vec<String>>,
+    #[serde(alias = "groupId")]
+    group_id: Option<String>,
     index: Option<usize>,
     done: Option<bool>,
     expected_updated_at: Option<i64>,
@@ -159,6 +161,7 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
                         file_path,
                         tags: args.tags.unwrap_or_default(),
                         author: Some(binding.agent.as_str().to_string()),
+                        group_id: args.group_id,
                     },
                 )
                 .map_err(|error| refusal_or_system(&error))?;
@@ -178,6 +181,7 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
                         body: args.body,
                         file_path,
                         tags: args.tags,
+                        group_id: args.group_id,
                         expected_updated_at: args.expected_updated_at,
                     },
                 )

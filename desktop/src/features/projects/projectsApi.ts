@@ -219,3 +219,12 @@ export function listPermissionRules(projectId: number): Promise<PermissionRule[]
 export function deletePermissionRule(projectId: number, rule: PermissionRule): Promise<void> {
   return invoke<void>(DELETE_PERMISSION_RULE_COMMAND, { projectId, tool: rule.tool, command: rule.command })
 }
+
+export interface ProjectFileEntry {
+  path: string
+  name: string
+}
+
+export function fetchProjectFiles(projectId: number, query?: string, limit?: number): Promise<ProjectFileEntry[]> {
+  return invoke<ProjectFileEntry[]>('list_project_files', { projectId, query: query ?? null, limit: limit ?? null })
+}

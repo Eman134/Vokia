@@ -97,6 +97,10 @@
         "description": "Lista os projetos.",
         "whenToUse": "Para descobrir os projetos e seus ids; use antes de qualquer comando que peça projectId."
       },
+      "list_project_files": {
+        "description": "Lista arquivos do diretório raiz de um projeto. Parâmetros: projectId, query (opcional), limit (opcional). Devolve path e name.",
+        "whenToUse": "Para localizar ou mencionar arquivos do projeto."
+      },
       "select_project": {
         "description": "Seleciona o projeto ativo.",
         "whenToUse": "Para trocar o projeto ativo do usuário; use só quando o usuário pedir."
@@ -420,6 +424,26 @@
       "set_artifact_criterion": {
         "description": "Marca ou desmarca um critério de aceite de um plano. Parâmetros: projectId, artifactId, criterionId, done.",
         "whenToUse": "Para marcar um critério de aceite de um plano (artefato plano-*) como cumprido ou pendente."
+      },
+      "list_artifact_groups": {
+        "description": "Lista os grupos de artefatos de um projeto. Parâmetro: projectId. Devolve id, name, description, color, sortOrder, createdAt e updatedAt.",
+        "whenToUse": "Para ver os grupos de artefatos existentes antes de organizar ou mencionar um grupo."
+      },
+      "create_artifact_group": {
+        "description": "Cria um grupo de artefatos em um projeto. Parâmetros: projectId, name; opcionais: description, color, sortOrder. Devolve o grupo criado.",
+        "whenToUse": "Para criar uma pasta ou coleção para agrupar artefatos relacionados."
+      },
+      "update_artifact_group": {
+        "description": "Atualiza um grupo de artefatos. Parâmetros: projectId, id; opcionais: name, description, color, sortOrder. Devolve o grupo atualizado.",
+        "whenToUse": "Para renomear, reordenar ou editar a descrição/cor de um grupo de artefatos."
+      },
+      "delete_artifact_group": {
+        "description": "Remove um grupo de artefatos (os artefatos ficam sem grupo). Parâmetros: projectId, id.",
+        "whenToUse": "Quando um grupo de artefatos não for mais necessário."
+      },
+      "assign_artifacts_group": {
+        "description": "Atribui ou remove vários artefatos de um grupo. Parâmetros: projectId, artifactIds, groupId (opcional ou vazio para desagrupar). Devolve a quantidade atualizada.",
+        "whenToUse": "Para mover um ou mais artefatos para um grupo ou removê-los do grupo."
       },
       "update_item_plan": {
         "description": "Reescreve o texto de um plano proposto ou aceito (protocolo #plano-pronto, #lote, #roteiro...). Parâmetros: projectId, itemId, proposal e expectedUpdatedAt opcional. Mantém os critérios já marcados e, no plano aceito, atualiza, cria ou arquiva as etapas. Devolve o plano.",

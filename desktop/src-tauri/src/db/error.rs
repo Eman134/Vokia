@@ -93,6 +93,7 @@ pub enum DbError {
     OrchestratorNotLeader,
     RunNotInterrupted(i64),
     ArtifactNotFound(String),
+    ArtifactGroupNotFound(String),
     CriterionNotFound(String),
     UnknownArtifactKind(String),
     ArtifactReadOnly(String),
@@ -100,7 +101,9 @@ pub enum DbError {
     ArtifactCheckNotFound(usize),
     ArtifactFieldTooLong { field: &'static str, max: usize },
     EmptyArtifactTitle,
+    EmptyArtifactGroupName,
     EmptyArtifactPatch,
+    EmptyArtifactGroupPatch,
     MissingArtifactFilePath,
     PlanNotFound,
     PlanStageStarted(String),
@@ -156,6 +159,7 @@ impl DbError {
                 | DbError::InvalidPlanAgent(_)
                 | DbError::InvalidBacklogPlan(_)
                 | DbError::ArtifactNotFound(_)
+                | DbError::ArtifactGroupNotFound(_)
                 | DbError::CriterionNotFound(_)
                 | DbError::UnknownArtifactKind(_)
                 | DbError::ArtifactReadOnly(_)
@@ -163,8 +167,10 @@ impl DbError {
                 | DbError::ArtifactCheckNotFound(_)
                 | DbError::ArtifactFieldTooLong { .. }
                 | DbError::EmptyArtifactTitle
+                | DbError::EmptyArtifactGroupName
                 | DbError::MissingArtifactFilePath
                 | DbError::EmptyArtifactPatch
+                | DbError::EmptyArtifactGroupPatch
                 | DbError::PlanNotFound
                 | DbError::PlanStageStarted(_)
                 | DbError::PlanFileTooLarge { .. }
@@ -416,6 +422,9 @@ impl fmt::Display for DbError {
             DbError::ArtifactNotFound(id) => {
                 write!(f, "O artefato {id} não existe neste projeto.")
             }
+            DbError::ArtifactGroupNotFound(id) => {
+                write!(f, "O grupo de artefatos {id} não existe neste projeto.")
+            }
             DbError::CriterionNotFound(id) => {
                 write!(f, "O critério {id} não existe neste plano.")
             }
@@ -440,11 +449,15 @@ impl fmt::Display for DbError {
                 write!(f, "O campo {field} do artefato passa de {max} caracteres.")
             }
             DbError::EmptyArtifactTitle => write!(f, "O título do artefato não pode ficar vazio."),
+            DbError::EmptyArtifactGroupName => write!(f, "O nome do grupo de artefatos não pode ficar vazio."),
             DbError::MissingArtifactFilePath => {
                 write!(f, "Artefatos do tipo 'arquivo' exigem o caminho do arquivo local (filePath).")
             }
             DbError::EmptyArtifactPatch => {
                 write!(f, "Informe ao menos um campo para atualizar o artefato.")
+            }
+            DbError::EmptyArtifactGroupPatch => {
+                write!(f, "Informe ao menos um campo para atualizar o grupo de artefatos.")
             }
             DbError::PlanNotFound => write!(f, "Este item não tem um plano próprio para editar."),
             DbError::PlanStageStarted(id) => {

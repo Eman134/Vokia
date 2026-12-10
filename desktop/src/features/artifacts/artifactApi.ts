@@ -16,6 +16,11 @@ const PICK_PLAN_FILE_COMMAND = 'pick_plan_file'
 const PICK_ARTIFACT_FILE_COMMAND = 'pick_artifact_file'
 const OPEN_ARTIFACT_FILE_COMMAND = 'open_artifact_file'
 const REVEAL_ARTIFACT_FILE_COMMAND = 'reveal_artifact_file'
+const LIST_ARTIFACT_GROUPS_COMMAND = 'list_artifact_groups'
+const CREATE_ARTIFACT_GROUP_COMMAND = 'create_artifact_group'
+const UPDATE_ARTIFACT_GROUP_COMMAND = 'update_artifact_group'
+const DELETE_ARTIFACT_GROUP_COMMAND = 'delete_artifact_group'
+const ASSIGN_ARTIFACTS_GROUP_COMMAND = 'assign_artifacts_group'
 const PLAN_ARTIFACT_PREFIX = 'plano-'
 
 // O backend só devolve texto; o conflito de edição é reconhecido por este trecho da mensagem (DbError::ArtifactConflict).
@@ -43,6 +48,7 @@ export interface ArtifactSummary {
   tags: string[]
   author?: string
   itemId?: string
+  groupId?: string
   updatedAt: number
 }
 
@@ -55,8 +61,33 @@ export interface ArtifactDocument {
   filePath?: string
   tags: string[]
   author?: string
+  groupId?: string
   createdAt: number
   updatedAt: number
+}
+
+export interface ArtifactGroup {
+  id: string
+  name: string
+  description: string
+  color?: string
+  sortOrder: number
+  createdAt: number
+  updatedAt: number
+}
+
+export interface NewArtifactGroupInput {
+  name: string
+  description?: string
+  color?: string
+  sortOrder?: number
+}
+
+export interface ArtifactGroupPatch {
+  name?: string
+  description?: string
+  color?: string
+  sortOrder?: number
 }
 
 export interface ArtifactCriterion {
@@ -94,6 +125,7 @@ export interface NewArtifactInput {
   filePath?: string
   tags?: string[]
   author?: string
+  groupId?: string
 }
 
 export interface ArtifactPatch {
@@ -102,6 +134,7 @@ export interface ArtifactPatch {
   body?: string
   filePath?: string
   tags?: string[]
+  groupId?: string
   expectedUpdatedAt?: number
 }
 
@@ -149,6 +182,34 @@ export function setArtifactCriterion(
   done: boolean,
 ): Promise<void> {
   return invoke<void>(SET_ARTIFACT_CRITERION_COMMAND, { projectId, artifactId, criterionId, done })
+}
+
+export function fetchArtifactGroups(projectId: number): Promise<ArtifactGroup[]> {
+  return invoke<ArtifactGroup[]>(LIST_ARTIFACT_GROUPS_COMMAND, { projectId })
+}
+
+export function createArtifactGroup(projectId: number, group: NewArtifactGroupInput): Promise<ArtifactGroup> {
+  return invoke<ArtifactGroup>(CREATE_ARTIFACT_GROUP_COMMAND, { projectId, group })
+}
+
+export function updateArtifactGroup(
+  projectId: number,
+  id: string,
+  patch: ArtifactGroupPatch,
+): Promise<ArtifactGroup> {
+  return invoke<ArtifactGroup>(UPDATE_ARTIFACT_GROUP_COMMAND, { projectId, id, patch })
+}
+
+export function deleteArtifactGroup(projectId: number, id: string): Promise<void> {
+  return invoke<void>(DELETE_ARTIFACT_GROUP_COMMAND, { projectId, id })
+}
+
+export function assignArtifactsGroup(
+  projectId: number,
+  artifactIds: string[],
+  groupId: string | null,
+): Promise<number> {
+  return invoke<number>(ASSIGN_ARTIFACTS_GROUP_COMMAND, { projectId, artifactIds, groupId })
 }
 
 export function updateItemPlan(

@@ -447,6 +447,143 @@ pub async fn load_thread_summaries(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ListProjectFilesArgs {
+    pub project_id: i64,
+    pub query: Option<String>,
+    pub limit: Option<usize>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectFileEntry {
+    pub path: String,
+    pub name: String,
+}
+
+const SKIP_DIRS: &[&str] = &[
+    ".git",
+    "node_modules",
+    "target",
+    "dist",
+    "build",
+    ".next",
+    ".nuxt",
+    ".venv",
+    "__pycache__",
+    ".cache",
+    ".idea",
+    ".vscode",
+];
+const MAX_WALK_ENTRIES: usize = 5000;
+const DEFAULT_FILE_LIMIT: usize = 30;
+const MAX_FILE_LIMIT: usize = 200;
+
+pub(crate) fn list_project_files_exec(
+    app: &AppHandle,
+    args: ListProjectFilesArgs,
+) -> Result<Vec<ProjectFileEntry>, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    let project = db.project(args.project_id).map_err(|error| error.to_string())?;
+    let root = std::path::Path::new(project.path.trim());
+    if project.path.trim().is_empty() || !root.is_dir() {
+        return Ok(Vec::new());
+    }
+    let query = args
+        .query
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or("")
+        .to_lowercase();
+    let limit = args
+        .limit
+        .unwrap_or(DEFAULT_FILE_LIMIT)
+        .clamp(1, MAX_FILE_LIMIT);
+
+    let mut queue = std::collections::VecDeque::new();
+    queue.push_back(root.to_path_buf());
+    let mut visited = 0usize;
+    let mut scored: Vec<(u8, usize, ProjectFileEntry)> = Vec::new();
+
+    while let Some(dir) = queue.pop_front() {
+        if visited >= MAX_WALK_ENTRIES {
+            break;
+        }
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            visited += 1;
+            if visited >= MAX_WALK_ENTRIES {
+                break;
+            }
+            let file_name = entry.file_name();
+            let name_str = file_name.to_string_lossy();
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if ft.is_dir() {
+                if !SKIP_DIRS.contains(&name_str.as_ref()) {
+                    queue.push_back(entry.path());
+                }
+                continue;
+            }
+            if !ft.is_file() {
+                continue;
+            }
+            let entry_path = entry.path();
+            let Ok(rel) = entry_path.strip_prefix(root) else {
+                continue;
+            };
+            let rel_path = rel.to_string_lossy().replace('\\', "/");
+            let name = name_str.into_owned();
+            if query.is_empty() {
+                let depth = rel_path.matches('/').count();
+                scored.push((0, depth, ProjectFileEntry { path: rel_path, name }));
+                if scored.len() >= limit * 4 {
+                    break;
+                }
+            } else {
+                let name_lower = name.to_lowercase();
+                let path_lower = rel_path.to_lowercase();
+                let rank = if name_lower.starts_with(&query) {
+                    0
+                } else if name_lower.contains(&query) {
+                    1
+                } else if path_lower.contains(&query) {
+                    2
+                } else {
+                    continue;
+                };
+                let depth = rel_path.matches('/').count();
+                scored.push((rank, depth, ProjectFileEntry { path: rel_path, name }));
+            }
+        }
+    }
+
+    scored.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.path.cmp(&b.2.path)));
+    Ok(scored.into_iter().take(limit).map(|(_, _, entry)| entry).collect())
+}
+
+#[tauri::command]
+pub fn list_project_files(
+    app: AppHandle,
+    project_id: i64,
+    query: Option<String>,
+    limit: Option<usize>,
+) -> Result<Vec<ProjectFileEntry>, String> {
+    list_project_files_exec(
+        &app,
+        ListProjectFilesArgs {
+            project_id,
+            query,
+            limit,
+        },
+    )
+}
+
 #[tauri::command]
 pub async fn load_history_page(
     app: AppHandle,

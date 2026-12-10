@@ -136,6 +136,7 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
                 file_path: None,
                 tags: vec!["seguranca".to_string()],
                 author: Some("axiom".to_string()),
+                ..Default::default()
             },
         )
         .expect("artefato");

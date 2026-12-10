@@ -46,6 +46,8 @@ const CLOSED_GROUP = 'concluidos'
 const EMPTY_AREA_CLASSES = 'relative flex flex-1 items-center justify-center'
 const ALL_FILTER = 'todos'
 const PLANS_FILTER = 'planos'
+const ALL_GROUPS_FILTER = '__all__'
+const UNGROUPED_FILTER = '__ungrouped__'
 const PLAN_SOURCE = 'plano'
 const DOCUMENT_SOURCE = 'documento'
 const GENERATING_STATE = 'gerando'
@@ -81,6 +83,67 @@ function kindLabelOf(kind: string): string {
 }
 
 const filter = ref<string>(ALL_FILTER)
+const groupFilter = ref<string>(ALL_GROUPS_FILTER)
+const creatingGroup = ref(false)
+const newGroupName = ref('')
+const renamingGroupId = ref<string | null>(null)
+const renameGroupName = ref('')
+
+const ungroupedCount = computed(() => documents.value.filter((doc) => !doc.groupId).length)
+function groupDocumentCount(groupId: string): number {
+  return documents.value.filter((doc) => doc.groupId === groupId).length
+}
+const activeCustomGroup = computed(() =>
+  artifacts.groups.find((group) => group.id === groupFilter.value) ?? null,
+)
+
+async function submitCreateGroup(): Promise<void> {
+  const name = newGroupName.value.trim()
+  if (!name) return
+  const created = await artifacts.createGroup({ name })
+  if (created) {
+    newGroupName.value = ''
+    creatingGroup.value = false
+    groupFilter.value = created.id
+  }
+}
+
+function startRenameGroup(): void {
+  if (!activeCustomGroup.value) return
+  renamingGroupId.value = activeCustomGroup.value.id
+  renameGroupName.value = activeCustomGroup.value.name
+}
+
+async function submitRenameGroup(): Promise<void> {
+  const id = renamingGroupId.value
+  const name = renameGroupName.value.trim()
+  if (!id || !name) return
+  const updated = await artifacts.updateGroup(id, { name })
+  if (updated) {
+    renamingGroupId.value = null
+    renameGroupName.value = ''
+  }
+}
+
+async function removeActiveGroup(): Promise<void> {
+  const active = activeCustomGroup.value
+  if (!active) return
+  const ok = await artifacts.deleteGroup(active.id)
+  if (ok) groupFilter.value = ALL_GROUPS_FILTER
+}
+
+watch(
+  () => artifacts.groups,
+  (list) => {
+    if (
+      groupFilter.value !== ALL_GROUPS_FILTER &&
+      groupFilter.value !== UNGROUPED_FILTER &&
+      !list.some((group) => group.id === groupFilter.value)
+    ) {
+      groupFilter.value = ALL_GROUPS_FILTER
+    }
+  },
+)
 const filterOptions = computed<{ value: string; label: string }[]>(() => {
   const options = [
     { value: ALL_FILTER, label: `${t('artifacts.all')} ${total.value}` },
@@ -148,11 +211,17 @@ function inTab(entry: CatalogEntry): boolean {
   return entry.document?.kind === filter.value
 }
 
-const filtering = computed(() => view.value.query.trim() !== '' || view.value.state !== ALL_STATES)
+function inGroup(entry: CatalogEntry): boolean {
+  if (groupFilter.value === ALL_GROUPS_FILTER) return true
+  if (groupFilter.value === UNGROUPED_FILTER) return entry.document ? !entry.document.groupId : true
+  return entry.document?.groupId === groupFilter.value
+}
+
+const filtering = computed(() => view.value.query.trim() !== '' || view.value.state !== ALL_STATES || groupFilter.value !== ALL_GROUPS_FILTER)
 const groups = computed(() =>
   groupEntries(
     catalog.value.filter(
-      (entry) => inTab(entry) && matchesQuery(entry, view.value.query) && matchesState(entry, view.value.state),
+      (entry) => inTab(entry) && inGroup(entry) && matchesQuery(entry, view.value.query) && matchesState(entry, view.value.state),
     ),
   ),
 )
@@ -174,6 +243,7 @@ function groupOpen(id: string): boolean {
 function clearFilters(): void {
   view.value.query = ''
   view.value.state = ALL_STATES
+  groupFilter.value = ALL_GROUPS_FILTER
 }
 
 function kindOf(entry: CatalogEntry): string {
@@ -200,6 +270,8 @@ function openEntry(entry: CatalogEntry): void {
 
 const pendingPlanId = navigation.takePendingPlanId()
 const pendingDocId = navigation.takePendingArtifactDocumentId()
+const pendingGroupId = navigation.takePendingArtifactGroupId()
+if (pendingGroupId !== null) groupFilter.value = pendingGroupId
 const opened = ref<Opened | null>(
   pendingPlanId !== null
     ? { source: PLAN_SOURCE, id: pendingPlanId }
@@ -224,6 +296,17 @@ watch(
     if (nextId === null) return
     const id = navigation.takePendingArtifactDocumentId()
     if (id !== null) openDocument(id)
+  },
+)
+watch(
+  () => navigation.pendingArtifactGroupId,
+  (nextId) => {
+    if (nextId === null) return
+    const id = navigation.takePendingArtifactGroupId()
+    if (id !== null) {
+      back()
+      groupFilter.value = id
+    }
   },
 )
 watch(
@@ -358,6 +441,82 @@ function saved(document: ArtifactDocument): void {
           <UiSelect v-model="stateModel" :options="stateOptions" :label="t('artifacts.stateFilterLabel')" data-testid="artifacts-state" />
           <UiSegmented v-model="view.layout" :options="viewLayoutOptions" :label="t('artifacts.layoutLabel')" />
         </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2" data-testid="artifact-groups-bar">
+        <span class="text-caption font-medium text-muted">{{ t('artifacts.groups.label') }}</span>
+        <button
+          type="button"
+          class="cursor-pointer rounded-full border px-2.5 py-0.5 text-small transition-colors"
+          :class="groupFilter === ALL_GROUPS_FILTER ? 'border-accent bg-accent-soft text-accent font-medium' : 'border-line bg-surface text-muted hover:text-ink'"
+          @click="groupFilter = ALL_GROUPS_FILTER"
+        >
+          {{ t('artifacts.groups.all') }}
+        </button>
+        <button
+          v-for="group in artifacts.groups"
+          :key="group.id"
+          type="button"
+          class="cursor-pointer rounded-full border px-2.5 py-0.5 text-small transition-colors"
+          :class="groupFilter === group.id ? 'border-accent bg-accent-soft text-accent font-medium' : 'border-line bg-surface text-muted hover:text-ink'"
+          :title="group.description || group.id"
+          :data-testid="`artifact-group-chip-${group.id}`"
+          @click="groupFilter = group.id"
+        >
+          {{ group.name }}
+          <span class="ml-1 text-tiny opacity-75">{{ groupDocumentCount(group.id) }}</span>
+        </button>
+        <button
+          v-if="artifacts.groups.length > 0"
+          type="button"
+          class="cursor-pointer rounded-full border px-2.5 py-0.5 text-small transition-colors"
+          :class="groupFilter === UNGROUPED_FILTER ? 'border-accent bg-accent-soft text-accent font-medium' : 'border-line bg-surface text-muted hover:text-ink'"
+          @click="groupFilter = UNGROUPED_FILTER"
+        >
+          {{ t('artifacts.groups.ungrouped') }}
+          <span class="ml-1 text-tiny opacity-75">{{ ungroupedCount }}</span>
+        </button>
+
+        <template v-if="activeCustomGroup">
+          <form v-if="renamingGroupId === activeCustomGroup.id" class="flex items-center gap-1.5" @submit.prevent="submitRenameGroup">
+            <input
+              v-model="renameGroupName"
+              type="text"
+              class="h-7 w-40 rounded-md border border-line bg-surface px-2 text-small text-ink"
+              :placeholder="t('artifacts.groups.namePlaceholder')"
+              @keydown.esc.stop="renamingGroupId = null"
+            />
+            <UiButton variant="quiet" size="sm" type="submit" :disabled="!renameGroupName.trim() || artifacts.saving">{{ t('common.save') }}</UiButton>
+            <UiButton variant="quiet" size="sm" @press="renamingGroupId = null">{{ t('common.cancel') }}</UiButton>
+          </form>
+          <template v-else>
+            <UiButton variant="quiet" size="sm" @press="startRenameGroup">{{ t('artifacts.groups.rename') }}</UiButton>
+            <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" @press="removeActiveGroup">{{ t('artifacts.groups.delete') }}</UiButton>
+          </template>
+        </template>
+
+        <form v-if="creatingGroup" class="flex items-center gap-1.5" @submit.prevent="submitCreateGroup">
+          <input
+            v-model="newGroupName"
+            type="text"
+            class="h-7 w-44 rounded-md border border-line bg-surface px-2 text-small text-ink"
+            :placeholder="t('artifacts.groups.namePlaceholder')"
+            data-testid="artifact-group-new-input"
+            @keydown.esc.stop="creatingGroup = false; newGroupName = ''"
+          />
+          <UiButton variant="quiet" size="sm" type="submit" :disabled="!newGroupName.trim() || artifacts.saving">{{ t('common.create') }}</UiButton>
+          <UiButton variant="quiet" size="sm" @press="creatingGroup = false; newGroupName = ''">{{ t('common.cancel') }}</UiButton>
+        </form>
+        <UiButton
+          v-else
+          variant="quiet"
+          size="sm"
+          :disabled="!projectsStore.selected || artifacts.saving"
+          data-testid="artifact-group-new"
+          @press="creatingGroup = true"
+        >
+          {{ t('artifacts.groups.new') }}
+        </UiButton>
       </div>
 
       <div :class="AREA_CLASSES">

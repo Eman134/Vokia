@@ -139,7 +139,7 @@ const composerHidden = computed(() => !props.interacting || (props.inlinePermiss
 const {
   menuKind,
   activeMatch,
-  mentionMatches,
+  mentionItems,
   taskMatches,
   commandMatches,
   menuCount,
@@ -147,7 +147,7 @@ const {
   menuOpen,
   activeOptionId,
   listboxId,
-  chooseMentionAgent,
+  chooseMentionItem,
   chooseMentionTask,
   chooseCommand,
   insertAtCaret,
@@ -555,10 +555,10 @@ defineExpose({ isFocused, selectRecipient })
   <MentionMenu
     v-else-if="menuOpen"
     :id="listboxId"
-    :agents="mentionMatches"
+    :items="mentionItems"
     :active-index="highlightedIndex"
     :left="menuLeft"
-    @choose="chooseMentionAgent"
+    @choose="chooseMentionItem"
   />
   <UiImageViewer
     :src="expandedAttachment ? (attachmentPreviews[expandedAttachment.path] ?? null) : null"
