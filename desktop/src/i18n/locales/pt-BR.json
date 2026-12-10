@@ -1115,7 +1115,6 @@
     "newRequest": "Novo pedido",
     "newRequestDialogTitle": "Novo pedido",
     "dropFileToCreate": "Solte um arquivo para criar card",
-    "dragCardToAgentHint": "Solte em um agente para iniciar:",
     "newRequestFlowHint": "Card = tarefa no Kanban · Thread = conversa onde os agentes executam esse card.",
     "openThreadAfterCreate": "Abrir thread deste card após criar",
     "newRequestTitleLabel": "Título",

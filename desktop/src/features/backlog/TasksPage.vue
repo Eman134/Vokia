@@ -6,13 +6,14 @@ import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiHandDivider from '../../ui/UiHandDivider.vue'
+import UiIcon from '../../ui/UiIcon.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
 import UiSegmented from '../../ui/UiSegmented.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import { useNavigation } from '../../shell/useNavigation'
+import VokiaMascot from '../brand/VokiaMascot.vue'
 import { useProjects } from '../projects/useProjects'
-import AgentPortrait from '../team/AgentPortrait.vue'
 import { useRoster } from '../team/useRoster'
 import { fileBasename } from '../workspaceTree/filePresentation'
 import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
@@ -121,8 +122,42 @@ const navigation = useNavigation()
 const projectsStore = useProjects()
 const roster = useRoster()
 const workspaceTree = useWorkspaceTree()
-const dropAgentId = ref<string | null>(null)
 const boardFileDragOver = ref(false)
+
+const emptyBoardSuggestions = computed(() => [
+  {
+    id: 'feature',
+    icon: 'M2.5 3.5h11v9h-11z M5.5 7h5 M8 4.5v5',
+    title: t('backlog.emptySuggestions.featureTitle'),
+    summary: t('backlog.emptySuggestions.featureSummary'),
+    draftTitle: t('backlog.emptySuggestions.featureDraftTitle'),
+    draftDescription: t('backlog.emptySuggestions.featureDraftDesc'),
+  },
+  {
+    id: 'bug',
+    icon: 'M8 2.5v11 M4.5 5.5h7 M3.5 9h9 M5 4.2l1.5 1.3 M11 4.2l-1.5 1.3',
+    title: t('backlog.emptySuggestions.bugTitle'),
+    summary: t('backlog.emptySuggestions.bugSummary'),
+    draftTitle: t('backlog.emptySuggestions.bugDraftTitle'),
+    draftDescription: t('backlog.emptySuggestions.bugDraftDesc'),
+  },
+  {
+    id: 'refactor',
+    icon: 'M5.5 4.5 2.5 8l3 3.5 M10.5 4.5 13.5 8l-3 3.5 M8.8 3.5 7.2 12.5',
+    title: t('backlog.emptySuggestions.refactorTitle'),
+    summary: t('backlog.emptySuggestions.refactorSummary'),
+    draftTitle: t('backlog.emptySuggestions.refactorDraftTitle'),
+    draftDescription: t('backlog.emptySuggestions.refactorDraftDesc'),
+  },
+  {
+    id: 'analyze',
+    icon: 'M7 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10z M10.6 10.6 14 14',
+    title: t('backlog.emptySuggestions.analyzeTitle'),
+    summary: t('backlog.emptySuggestions.analyzeSummary'),
+    draftTitle: t('backlog.emptySuggestions.analyzeDraftTitle'),
+    draftDescription: t('backlog.emptySuggestions.analyzeDraftDesc'),
+  },
+])
 
 function onBoardFileDragOver(event: DragEvent): void {
   if (!event.dataTransfer?.types.includes('application/x-vokia-file')) return
@@ -634,8 +669,6 @@ function onWindowPointerUp(): void {
   const item = draggingItem.value
   const targetColumn = dragOverColumn.value
   const targetIndex = dragOverIndex.value
-  const targetAgent = dropAgentId.value
-  dropAgentId.value = null
   clearDragState()
   if (suppressNextClick) {
     requestAnimationFrame(() => {
@@ -643,10 +676,6 @@ function onWindowPointerUp(): void {
     })
   }
   if (!item) return
-  if (targetAgent) {
-    void runItem.run(item.id, targetAgent)
-    return
-  }
   if (!targetColumn) return
   void applyDrop(item, targetColumn, targetIndex)
 }
@@ -868,29 +897,6 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
     </div>
 
     <UiNotice v-if="backlog.loadError && !dismissedError" :text="LOAD_ERROR_PREFIX + backlog.loadError" @close="dismissedError = true" />
-    <div
-      v-if="draggingId !== null && roster.agents.length > 0"
-      data-testid="tasks-agent-drop-bar"
-      class="flex flex-wrap items-center gap-1.5 rounded-md border border-dashed border-ink-pen/60 bg-accent-soft/20 px-3 py-1.5"
-    >
-      <span class="mr-1 text-tiny font-medium text-ink">{{ t('backlog.dragCardToAgentHint') }}</span>
-      <div
-        v-for="agent in roster.agents"
-        :key="agent.id"
-        :data-testid="`tasks-drop-agent-${agent.id}`"
-        :class="[
-          'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-tiny font-medium transition-colors',
-          dropAgentId === agent.id
-            ? 'border-ink-pen bg-accent-soft text-ink-pen ring-1 ring-ink-pen'
-            : 'border-line bg-surface text-ink',
-        ]"
-        @pointerenter="dropAgentId = agent.id"
-        @pointerleave="dropAgentId === agent.id && (dropAgentId = null)"
-      >
-        <AgentPortrait :who="agent.id" :size="16" class="shrink-0" />
-        <span>{{ agent.name }}</span>
-      </div>
-    </div>
     <div
       v-if="workspaceTree.draggingFilePath !== null || boardFileDragOver"
       data-testid="tasks-file-drop-banner"
@@ -1150,7 +1156,57 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
         </div>
       </div>
       <div v-if="isEmptyBoard" :class="EMPTY_BOARD_CLASSES">
-        <UiEmpty :title="EMPTY_BOARD_TITLE" :text="EMPTY_BOARD_TEXT" />
+        <UiEmpty
+          class="pointer-events-auto max-h-full overflow-y-auto py-4"
+          :title="EMPTY_BOARD_TITLE"
+          :text="EMPTY_BOARD_TEXT"
+        >
+          <template #mascot>
+            <VokiaMascot look="tudo-em-dia" />
+          </template>
+          <template #action>
+            <div
+              data-testid="empty-board-flow-guide"
+              class="mt-2 flex w-full max-w-[560px] flex-wrap items-center justify-center gap-2 rounded-md border border-line bg-surface/60 px-3 py-2 text-tiny"
+            >
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-ink">{{ t('backlog.flowGuide.requestStep') }}</span>
+                <span class="text-muted">{{ t('backlog.flowGuide.requestDesc') }}</span>
+              </div>
+              <span class="text-faint" aria-hidden="true">→</span>
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-ink">{{ t('backlog.flowGuide.triageStep') }}</span>
+                <span class="text-muted">{{ t('backlog.flowGuide.triageDesc') }}</span>
+              </div>
+              <span class="text-faint" aria-hidden="true">→</span>
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-ink">{{ t('backlog.flowGuide.reviewStep') }}</span>
+                <span class="text-muted">{{ t('backlog.flowGuide.reviewDesc') }}</span>
+              </div>
+            </div>
+            <div
+              data-testid="empty-board-suggestions"
+              class="mt-2 grid w-full max-w-[560px] grid-cols-1 gap-2 sm:grid-cols-2"
+            >
+              <button
+                v-for="item in emptyBoardSuggestions"
+                :key="item.id"
+                type="button"
+                :data-testid="`empty-board-suggestion-${item.id}`"
+                class="group flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover focus-visible:outline-2 focus-visible:outline-ink"
+                @click="backlog.startRequest({ title: item.draftTitle, description: item.draftDescription })"
+              >
+                <span class="flex items-center gap-1.5 text-small font-semibold text-ink">
+                  <UiIcon :path="item.icon" :size="14" class="shrink-0 text-muted group-hover:text-ink" />
+                  <span>{{ item.title }}</span>
+                </span>
+                <span class="line-clamp-2 text-tiny text-muted">
+                  {{ item.summary }}
+                </span>
+              </button>
+            </div>
+          </template>
+        </UiEmpty>
       </div>
     </div>
     <BatchTriageBar
