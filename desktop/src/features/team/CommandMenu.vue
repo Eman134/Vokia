@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useMenuActiveScroll } from './bar/useMenuActiveScroll'
 import type { SlashCommand } from './slashCommands'
 
 const { t } = useI18n()
 
-defineProps<{
+const props = defineProps<{
   id: string
   commands: readonly SlashCommand[]
   activeIndex: number
@@ -14,11 +16,15 @@ defineProps<{
 const emit = defineEmits<{
   choose: [command: SlashCommand]
 }>()
+
+const containerRef = ref<HTMLElement | null>(null)
+useMenuActiveScroll(containerRef, () => props.activeIndex, () => props.commands.length)
 </script>
 
 <template>
   <div
-    class="absolute bottom-full mb-2 w-75 rounded-md border border-line bg-surface p-1.25 shadow-paper"
+    ref="containerRef"
+    class="absolute bottom-full mb-2 max-h-72 w-75 overflow-y-auto rounded-md border border-line bg-surface p-1.25 shadow-paper"
     :style="{ left: `${left}px` }"
   >
     <ul v-if="commands.length > 0" :id="id" role="listbox" :aria-label="t('team.menus.commandsAria')" class="flex flex-col gap-px">

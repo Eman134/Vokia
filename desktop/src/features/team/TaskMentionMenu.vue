@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { COLUMN_LABEL, type BacklogItem } from '../backlog/backlogTypes'
+import { useMenuActiveScroll } from './bar/useMenuActiveScroll'
 
 const { t } = useI18n()
 
-defineProps<{
+const props = defineProps<{
   id: string
   tasks: readonly BacklogItem[]
   activeIndex: number
@@ -14,10 +16,14 @@ defineProps<{
 const emit = defineEmits<{
   choose: [task: BacklogItem]
 }>()
+
+const containerRef = ref<HTMLElement | null>(null)
+useMenuActiveScroll(containerRef, () => props.activeIndex, () => props.tasks.length)
 </script>
 
 <template>
   <div
+    ref="containerRef"
     class="absolute bottom-full z-30 mb-2 max-h-60 w-80 max-w-full overflow-y-auto rounded-md border border-line bg-surface p-1.5 shadow-paper"
     :style="{ left: `${left}px` }"
   >
