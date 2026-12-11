@@ -93,3 +93,21 @@ fn plan_has_parallel_stages_identifica_etapas_sequenciais_e_paralelas() {
         (4, vec![2, 1, 1]),
     ]));
 }
+
+#[test]
+fn card_marcado_como_worktree_usa_worktree_mesmo_com_politica_nunca() {
+    let policy = policy_for_card(Some(WORKSPACE_WORKTREE), "nunca");
+    assert!(should_use(policy, &context(false, false, false), CARD));
+}
+
+#[test]
+fn card_marcado_como_local_roda_na_pasta_do_projeto_mesmo_com_politica_sempre() {
+    let policy = policy_for_card(Some(WORKSPACE_LOCAL), "sempre");
+    assert!(!should_use(policy, &context(true, true, true), CARD));
+}
+
+#[test]
+fn card_sem_escolha_segue_a_politica_do_mapa() {
+    assert_eq!(policy_for_card(None, "paralelo"), "paralelo");
+    assert_eq!(policy_for_card(Some("desconhecido"), "sempre"), "sempre");
+}

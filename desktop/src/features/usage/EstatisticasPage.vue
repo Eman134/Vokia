@@ -83,6 +83,8 @@ const PIE_COLORS = [
   '#84cc16',
 ] as const
 
+const showDetailedTables = ref(false)
+
 const PIE_RADIUS = 72
 const PIE_CIRCUMFERENCE = 2 * Math.PI * PIE_RADIUS
 
@@ -1570,7 +1572,14 @@ onMounted(async () => {
         <p v-else class="text-caption text-muted">{{ t('usage.analytics.noTasksInPeriod') }}</p>
       </section>
 
-      <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div class="flex items-center">
+        <UiButton variant="quiet" size="sm" @press="showDetailedTables = !showDetailedTables">
+          {{ showDetailedTables ? t('usage.analytics.hideDetails') : t('usage.analytics.showDetails') }}
+        </UiButton>
+      </div>
+
+      <template v-if="showDetailedTables">
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <section :class="SECTION_CARD_CLASSES">
           <h2 class="text-lead text-ink">{{ t('usage.analytics.byAgentTitle') }}</h2>
           <UiTable :columns="AGENT_COLUMNS" :rows="agentRows" :min-width="460">
@@ -1615,6 +1624,7 @@ onMounted(async () => {
           </template>
         </UiTable>
       </section>
+      </template>
     </template>
     </div>
   </section>

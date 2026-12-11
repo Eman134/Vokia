@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiButton from '../../ui/UiButton.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useNavigation } from '../../shell/useNavigation'
+import UiIcon from '../../ui/UiIcon.vue'
+import { fileBasename, fileIconSpec, splitFileName } from '../workspaceTree/filePresentation'
+import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
 import AgentPicker from '../agents/AgentPicker.vue'
 import AgentPortrait from './AgentPortrait.vue'
 import AttachmentChips from '../attachments/AttachmentChips.vue'
@@ -81,6 +84,120 @@ const channels = useChannels()
 const threads = useThreads()
 const navigation = useNavigation()
 const { draft, confirmed, submit, attachments, isThreadDone } = useComposerSubmit('conversation')
+const workspaceTree = useWorkspaceTree()
+const dragOverFile = ref(false)
+const isDragOver = computed(() => !isThreadDone.value && (dragOverFile.value || workspaceTree.dragOverComposer))
+const showDropTarget = computed(() => !isThreadDone.value && (dragOverFile.value || workspaceTree.draggingFilePath !== null))
+
+let unregisterDropHandler: (() => void) | null = null
+onMounted(() => {
+  unregisterDropHandler = workspaceTree.registerComposerDropHandler(async (absolutePath) => {
+    if (isThreadDone.value) return
+    await attachments.addPaths([absolutePath])
+  })
+})
+onUnmounted(() => {
+  unregisterDropHandler?.()
+  unregisterDropHandler = null
+})
+const draggingLabel = computed(() =>
+  workspaceTree.draggingFilePath ? fileBasename(workspaceTree.draggingFilePath) : null,
+)
+const draggingIcon = computed(() =>
+  workspaceTree.draggingFilePath ? fileIconSpec(workspaceTree.draggingFilePath) : null,
+)
+
+const fileTriggerMatch = computed<{ start: number; query: string } | null>(() => {
+  if (!workspaceTree.available || menuOpen.value) return null
+  const before = draft.value.slice(0, caret.value)
+  const match = /(?:^|\s)\.\/([^\s]*)$/.exec(before)
+  if (!match) return null
+  const query = match[1] ?? ''
+  return { start: match.index + match[0].length - query.length - 2, query }
+})
+
+const fileTriggerMatches = computed<string[]>(() => {
+  const trigger = fileTriggerMatch.value
+  if (!trigger) return []
+  if (Object.keys(workspaceTree.childrenByDir).length === 0) {
+    void workspaceTree.loadDir('')
+  }
+  const seen = new Set<string>()
+  const all: string[] = []
+  const push = (rel: string) => {
+    if (!rel || seen.has(rel)) return
+    seen.add(rel)
+    all.push(rel)
+  }
+  for (const p of workspaceTree.openFiles) push(p)
+  for (const g of workspaceTree.gitEntries) push(g.path)
+  for (const entries of Object.values(workspaceTree.childrenByDir)) {
+    for (const entry of entries) {
+      if (!entry.isDir) push(entry.relativePath)
+    }
+  }
+  const q = trigger.query.trim().toLowerCase()
+  const filtered = q ? all.filter((p) => p.toLowerCase().includes(q)) : all
+  return filtered.slice(0, 8)
+})
+
+function chooseFileMention(relativePath: string): void {
+  const trigger = fileTriggerMatch.value
+  if (!trigger) return
+  const before = draft.value.slice(0, trigger.start)
+  const after = draft.value.slice(caret.value)
+  const token = `\`${relativePath}\` `
+  draft.value = `${before}${token}${after}`
+  const nextCaret = before.length + token.length
+  caret.value = nextCaret
+  void nextTick(() => {
+    const el = field.value
+    if (el) {
+      el.focus()
+      el.setSelectionRange(nextCaret, nextCaret)
+    }
+  })
+}
+
+function isFileDrag(event: DragEvent): boolean {
+  const types = event.dataTransfer?.types
+  if (!types) return false
+  return types.includes('application/x-vokia-file') || types.includes('Files')
+}
+
+function onComposerDragOver(event: DragEvent): void {
+  if (!isFileDrag(event) || isThreadDone.value) return
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+  dragOverFile.value = true
+}
+
+function onComposerDragLeave(event: DragEvent): void {
+  const current = event.currentTarget as HTMLElement | null
+  const related = event.relatedTarget as Node | null
+  if (current && related && current.contains(related)) return
+  dragOverFile.value = false
+}
+
+async function onComposerDrop(event: DragEvent): Promise<void> {
+  dragOverFile.value = false
+  workspaceTree.setDraggingFile(null)
+  if (isThreadDone.value || !event.dataTransfer) return
+  const vokiaPayload = event.dataTransfer.getData('application/x-vokia-file')
+  if (vokiaPayload) {
+    try {
+      const parsed = JSON.parse(vokiaPayload) as { absolutePath?: string }
+      if (parsed.absolutePath) {
+        await attachments.addPaths([parsed.absolutePath])
+        return
+      }
+    } catch {
+      // Ignora payload malformado.
+    }
+  }
+  if (event.dataTransfer.files.length > 0) {
+    await attachments.addFiles([...event.dataTransfer.files])
+  }
+}
 const field = ref<HTMLTextAreaElement>()
 const mirror = ref<HTMLElement>()
 const caret = ref(0)
@@ -421,6 +538,33 @@ async function useChip(id: string): Promise<void> {
         class="bottom-full mb-1.5"
         @choose="chooseCommand"
       />
+      <div
+        v-else-if="fileTriggerMatch !== null"
+        role="listbox"
+        data-testid="composer-file-mention-menu"
+        class="absolute bottom-full left-0 z-40 mb-1.5 flex w-72 max-w-full flex-col gap-0.5 rounded-md border border-line bg-surface p-1.5 shadow-paper"
+      >
+        <p class="px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-faint">
+          {{ t('team.composer.fileMentionTitle') }}
+        </p>
+        <p v-if="fileTriggerMatches.length === 0" class="px-2 py-1.5 text-tiny text-muted">
+          {{ t('team.composer.fileMentionEmpty') }}
+        </p>
+        <button
+          v-for="path in fileTriggerMatches"
+          :key="path"
+          type="button"
+          role="option"
+          class="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-left text-small text-ink transition-colors hover:bg-hover"
+          @mousedown.prevent="chooseFileMention(path)"
+        >
+          <UiIcon :path="fileIconSpec(path).path" :size="13" :class="['shrink-0', fileIconSpec(path).colorClass]" />
+          <span class="flex min-w-0 flex-1 items-baseline font-mono text-[12px]">
+            <span class="min-w-0 truncate">{{ splitFileName(path).stem }}</span>
+            <span v-if="splitFileName(path).ext" class="shrink-0">{{ splitFileName(path).ext }}</span>
+          </span>
+        </button>
+      </div>
       <ul
         v-if="taskCommandMatch && taskCommandMatch.items.length > 0"
         role="listbox"
@@ -438,7 +582,37 @@ async function useChip(id: string): Promise<void> {
           </button>
         </li>
       </ul>
-      <div :class="expanded ? PILL_EXPANDED_CLASSES : PILL_CLASSES">
+      <div
+        data-composer-drop-zone
+        :class="[
+          'relative transition-all',
+          expanded ? PILL_EXPANDED_CLASSES : PILL_CLASSES,
+          isDragOver
+            ? 'border-dashed border-ink-pen bg-accent-soft/35 ring-2 ring-ink-pen/30'
+            : showDropTarget
+              ? 'border-dashed border-accent/60 bg-accent-soft/15'
+              : '',
+        ]"
+        @dragover.prevent="onComposerDragOver"
+        @dragleave="onComposerDragLeave"
+        @drop.prevent="onComposerDrop"
+      >
+        <div
+          v-if="showDropTarget"
+          data-testid="composer-drop-preview"
+          class="pointer-events-none absolute -top-9 left-3 z-20 inline-flex items-center gap-1.5 rounded-md border border-dashed border-ink-pen bg-surface px-2.5 py-1 text-tiny font-medium text-ink shadow-paper"
+        >
+          <UiIcon
+            v-if="draggingIcon"
+            :path="draggingIcon.path"
+            :size="13"
+            :class="['shrink-0', draggingIcon.colorClass]"
+          />
+          <span>{{ isDragOver ? t('team.composer.dropToAttach') : t('team.composer.dropHint') }}</span>
+          <span v-if="draggingLabel" class="max-w-[200px] truncate font-mono font-semibold text-ink-pen">
+            {{ draggingLabel }}
+          </span>
+        </div>
         <UiButton
           variant="quiet"
           size="sm"

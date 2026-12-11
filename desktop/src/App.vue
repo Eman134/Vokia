@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { useConnection } from './features/team/useConnection'
 import AppRail from './shell/AppRail.vue'
-import ProjectContextBar from './shell/ProjectContextBar.vue'
-import { isProjectPage, PAGE_LABELS, RAIL_COLLAPSED_WIDTH, RAIL_EXPANDED_WIDTH } from './shell/railNav'
+import AppTopBar from './shell/AppTopBar.vue'
+import { PAGE_LABELS, RAIL_COLLAPSED_WIDTH, RAIL_EXPANDED_WIDTH } from './shell/railNav'
 import { useNavigation } from './shell/useNavigation'
+import { useShellLayout } from './shell/useShellLayout'
+import { useAppPreferences } from './features/settings/useAppPreferences'
 import { useRail } from './shell/useRail'
 import { PAGE_VIEWS } from './shell/pages'
-import { useProjects } from './features/projects/useProjects'
 import ActionBar from './features/team/ActionBar.vue'
 import ProviderProblemsCard from './features/providers/ProviderProblemsCard.vue'
 import { useProviderProblems } from './features/providers/useProviderProblems'
@@ -32,7 +33,7 @@ import { useGuidedTour } from './features/onboarding/useGuidedTour'
 import { useInterruptedRuns } from './features/panel/useInterruptedRuns'
 import SplashScreen from './features/system/SplashScreen.vue'
 import CloseConfirmDialog from './shell/CloseConfirmDialog.vue'
-import WorkspaceFileModal from './features/workspaceTree/WorkspaceFileModal.vue'
+import WorkspaceEditorPane from './features/workspaceTree/WorkspaceEditorPane.vue'
 import WorkspaceTreeEdgeTab from './features/workspaceTree/WorkspaceTreeEdgeTab.vue'
 import WorkspaceTreePanel from './features/workspaceTree/WorkspaceTreePanel.vue'
 import { useWorkspaceTree } from './features/workspaceTree/useWorkspaceTree'
@@ -44,7 +45,8 @@ const { t } = useI18n()
 const connection = useConnection()
 const providerProblems = useProviderProblems()
 const navigation = useNavigation()
-const projects = useProjects()
+const shellLayout = useShellLayout()
+const appPreferences = useAppPreferences()
 const rail = useRail()
 const backlog = useBacklog()
 const globalSearch = useGlobalSearch()
@@ -57,7 +59,8 @@ const guidedTour = useGuidedTour()
 const interruptedRuns = useInterruptedRuns()
 const workspaceTree = useWorkspaceTree()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
-const showRail = computed(() => navigation.page !== 'onboarding')
+const showTopBar = computed(() => navigation.page !== 'onboarding')
+const showRail = computed(() => navigation.page !== 'onboarding' && shellLayout.showRail)
 const workspaceReady = computed(
   () => connection.ready && !connection.startupError && navigation.page !== 'onboarding',
 )
@@ -68,13 +71,124 @@ watch(
   },
   { immediate: true },
 )
-const showProjectContext = computed(() => isProjectPage(navigation.page) && projects.selected !== null)
 const railWidth = computed(() => {
   if (!showRail.value) return 0
   return rail.expanded ? RAIL_EXPANDED_WIDTH : RAIL_COLLAPSED_WIDTH
 })
 // Publicada na raiz: o workspace de terminais e a paleta renderizam fora do container do shell.
 watchEffect(() => document.documentElement.style.setProperty('--rail-w', `${railWidth.value}px`))
+
+const editorAreaRef = ref<HTMLElement | null>(null)
+const showEditorPane = computed(
+  () =>
+    workspaceTree.openFiles.length > 0 &&
+    (workspaceTree.editorLayout === 'split' || workspaceTree.editorLayout === 'full'),
+)
+const isEditorFull = computed(() => showEditorPane.value && workspaceTree.editorLayout === 'full')
+
+const AUTO_FULL_LEFT_MIN_PX = 240
+const AUTO_FULL_EDITOR_PCT = 78
+const UNEXPAND_DRAG_MIN_PX = 80
+
+const isResizingEditor = ref(false)
+const editorResizePreview = ref<{ mode: 'expand' } | { mode: 'collapse'; rightPx: number } | null>(null)
+
+function startEditorSplitResize(event: PointerEvent): void {
+  if (event.button !== 0) return
+  const container = editorAreaRef.value
+  const handle = event.currentTarget as HTMLElement | null
+  const layout = workspaceTree.editorLayout
+  if (!container || !handle || (layout !== 'split' && layout !== 'full')) return
+  event.preventDefault()
+
+  const rect = container.getBoundingClientRect()
+  if (rect.width <= 0) return
+
+  handle.setPointerCapture(event.pointerId)
+  isResizingEditor.value = true
+  editorResizePreview.value = null
+
+  const startX = event.clientX
+  const initialPct = workspaceTree.editorWidthPct
+  let lastX = startX
+  let finished = false
+
+  function cleanup(): void {
+    handle?.removeEventListener('pointermove', onMove)
+    handle?.removeEventListener('pointerup', onUp)
+    handle?.removeEventListener('pointercancel', onCancel)
+    window.removeEventListener('blur', onCancel)
+    if (handle?.hasPointerCapture(event.pointerId)) {
+      try {
+        handle.releasePointerCapture(event.pointerId)
+      } catch {
+        // Ignora se já foi liberado.
+      }
+    }
+    isResizingEditor.value = false
+    editorResizePreview.value = null
+  }
+
+  function finish(applyThreshold: boolean): void {
+    if (finished) return
+    finished = true
+    cleanup()
+    if (!applyThreshold) return
+
+    const remainingPx = Math.max(0, lastX - rect.left)
+    const pct = ((rect.right - lastX) / rect.width) * 100
+    if (layout === 'split') {
+      if (remainingPx < AUTO_FULL_LEFT_MIN_PX || pct >= AUTO_FULL_EDITOR_PCT) {
+        workspaceTree.setEditorWidthPct(initialPct)
+        workspaceTree.setEditorLayout('full')
+      }
+    } else if (layout === 'full') {
+      if (lastX - startX >= UNEXPAND_DRAG_MIN_PX && remainingPx >= UNEXPAND_DRAG_MIN_PX) {
+        workspaceTree.setEditorLayout('split')
+        workspaceTree.setEditorWidthPct(pct)
+      }
+    }
+  }
+
+  function onMove(moveEvent: PointerEvent): void {
+    if ((moveEvent.buttons & 1) === 0) {
+      finish(true)
+      return
+    }
+    lastX = moveEvent.clientX
+    const remainingPx = Math.max(0, lastX - rect.left)
+    const pct = ((rect.right - lastX) / rect.width) * 100
+
+    if (layout === 'split') {
+      workspaceTree.setEditorWidthPct(pct)
+      if (remainingPx < AUTO_FULL_LEFT_MIN_PX || pct >= AUTO_FULL_EDITOR_PCT) {
+        editorResizePreview.value = { mode: 'expand' }
+      } else {
+        editorResizePreview.value = null
+      }
+    } else if (layout === 'full') {
+      if (lastX - startX >= UNEXPAND_DRAG_MIN_PX && remainingPx >= UNEXPAND_DRAG_MIN_PX) {
+        const rightPx = Math.max(120, rect.right - lastX)
+        editorResizePreview.value = { mode: 'collapse', rightPx }
+      } else {
+        editorResizePreview.value = null
+      }
+    }
+  }
+
+  function onUp(): void {
+    finish(true)
+  }
+
+  function onCancel(): void {
+    finish(false)
+  }
+
+  handle.addEventListener('pointermove', onMove)
+  handle.addEventListener('pointerup', onUp)
+  handle.addEventListener('pointercancel', onCancel)
+  window.addEventListener('blur', onCancel)
+}
 
 function onGlobalKeydown(event: KeyboardEvent): void {
   if (event.altKey || !(event.ctrlKey || event.metaKey)) return
@@ -93,6 +207,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(connection.start)
+onMounted(() => void appPreferences.load())
 onMounted(providerProblems.refresh)
 onMounted(updater.check)
 onMounted(usage.start)
@@ -124,24 +239,57 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
       :style="ptyTerminals.docked ? { paddingBottom: ptyTerminals.dockHeight } : undefined"
     >
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-        <ProjectContextBar v-if="showProjectContext" />
-        <div class="flex min-h-0 min-w-0 flex-1">
-          <template v-if="pageViews">
-            <component :is="view" v-for="(view, index) in pageViews" :key="index" />
+        <AppTopBar v-if="showTopBar" />
+        <div ref="editorAreaRef" class="relative flex min-h-0 min-w-0 flex-1">
+          <div v-show="!isEditorFull" class="flex min-h-0 min-w-0 flex-1">
+            <template v-if="pageViews">
+              <component :is="view" v-for="(view, index) in pageViews" :key="index" />
+            </template>
+            <UiEmpty
+              v-else
+              class="flex-1 justify-center"
+              :title="PAGE_LABELS[navigation.page]"
+              :text="t('app.unbuiltPage')"
+            />
+          </div>
+          <template v-if="showEditorPane">
+            <div
+              v-if="workspaceTree.editorLayout === 'split' || workspaceTree.editorLayout === 'full'"
+              class="z-10 w-1.5 shrink-0 cursor-col-resize touch-none bg-line/60 transition-colors hover:bg-accent"
+              :class="isResizingEditor ? 'bg-accent' : ''"
+              aria-hidden="true"
+              @pointerdown="startEditorSplitResize"
+            />
+            <div
+              class="flex min-h-0 min-w-0 flex-col"
+              :class="isResizingEditor ? 'pointer-events-none select-none' : ''"
+              :style="
+                workspaceTree.editorLayout === 'split'
+                  ? { width: `${workspaceTree.editorWidthPct}%` }
+                  : { flex: '1 1 0%' }
+              "
+            >
+              <WorkspaceEditorPane />
+            </div>
           </template>
-          <UiEmpty
-            v-else
-            class="flex-1 justify-center"
-            :title="PAGE_LABELS[navigation.page]"
-            :text="t('app.unbuiltPage')"
+          <div
+            v-if="editorResizePreview?.mode === 'expand'"
+            class="pointer-events-none absolute inset-0 z-30 border-2 border-dashed border-accent/70 bg-accent/15 transition-opacity"
+            aria-hidden="true"
+          />
+          <div
+            v-else-if="editorResizePreview?.mode === 'collapse'"
+            class="pointer-events-none absolute inset-y-0 right-0 z-30 border-l-2 border-dashed border-accent/70 bg-accent/15 transition-opacity"
+            :style="{ width: `${editorResizePreview.rightPx}px` }"
+            aria-hidden="true"
           />
         </div>
       </div>
-      <WorkspaceTreePanel v-if="workspaceTree.pinned" />
+      <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && workspaceTree.pinned" />
     </div>
-    <WorkspaceTreePanel v-if="!workspaceTree.pinned" />
-    <WorkspaceTreeEdgeTab />
-    <ActionBar @compose="backlog.startRequest()" />
+    <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && !workspaceTree.pinned" />
+    <WorkspaceTreeEdgeTab v-if="shellLayout.showFilesEdgeTab" />
+    <ActionBar v-if="shellLayout.showActionBar" @compose="backlog.startRequest()" />
   </div>
   <SplashScreen v-else />
   <NewRequestDialog />
@@ -155,6 +303,5 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   <UpdatePrompt />
   <CelebrationOverlay />
   <GuidedTourOverlay />
-  <WorkspaceFileModal />
   <CloseConfirmDialog />
 </template>

@@ -73,7 +73,7 @@ export const DEFAULT_PAGE: AppPage = 'conversas'
 
 export const PROJECT_LIST_PAGE: AppPage = 'projetos'
 
-export const BACKLOG_ICON_PATH = 'M3 3h2M3 8h2M3 13h2M7.5 3h6M7.5 8h6M7.5 13h6'
+export const BACKLOG_ICON_PATH = 'M2.8 3.6 Q3.5 3.1 4.4 3.6 M2.7 8 Q3.5 7.5 4.4 8 M2.8 12.4 Q3.5 11.9 4.4 12.4 M6.8 3.5 Q10 3.1 13.4 3.6 M6.8 8 Q10.2 7.6 13.3 8.1 M6.8 12.4 Q9.8 12 13.2 12.4'
 
 export const RAIL_COLLAPSED_WIDTH = 88
 export const RAIL_EXPANDED_WIDTH = 232
@@ -85,17 +85,18 @@ export const WORKSPACE_ITEMS: readonly RailItem[] = [
     get label() {
       return PAGE_LABELS.projetos
     },
-    path: 'M2 2.5h5v5H2zM9 2.5h5v5H9zM2 9.5h5v4H2zM9 9.5h5v4H9z',
+    path: 'M2.3 2.7 Q4.6 2.2 6.8 2.8 Q7.1 4.9 6.7 6.9 Q4.5 7.3 2.4 6.8 Q2.1 4.8 2.3 2.7 M9.1 2.5 Q11.4 2.1 13.6 2.7 Q13.9 4.8 13.5 6.8 Q11.3 7.2 9.2 6.7 Q8.9 4.7 9.1 2.5 M2.4 9.5 Q4.7 9.1 6.8 9.6 Q7 11.6 6.6 13.4 Q4.5 13.8 2.5 13.3 Q2.1 11.4 2.4 9.5 M9.2 9.4 Q11.4 9 13.5 9.6 Q13.8 11.5 13.4 13.3 Q11.3 13.7 9.3 13.2 Q8.9 11.3 9.2 9.4',
   },
   {
     page: 'agentes',
     get label() {
       return PAGE_LABELS.agentes
     },
-    path: 'M6 7.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM1.5 14c0-2.6 2-4.2 4.5-4.2s4.5 1.6 4.5 4.2M11 3a2.2 2.2 0 010 4.3M12.3 9.9c1.4.5 2.2 1.9 2.2 4.1',
+    path: 'M6 7.4 C4.4 7.4 3.4 6.3 3.5 4.8 C3.6 3.3 4.6 2.3 6 2.3 C7.4 2.3 8.4 3.4 8.3 4.9 C8.2 6.4 7.3 7.4 6 7.4 M1.8 13.8 C1.9 11.1 3.7 9.7 6 9.8 C8.3 9.9 10 11.2 10.1 13.7 M10.9 3.1 C12.4 3.3 13.1 4.3 13 5.5 C12.9 6.6 12.1 7.2 11 7.3 M12.1 9.9 C13.5 10.5 14.3 11.8 14.3 13.7',
   },
   {
     page: 'estatisticas',
+    hidden: true,
     get label() {
       return PAGE_LABELS.estatisticas
     },
@@ -103,12 +104,15 @@ export const WORKSPACE_ITEMS: readonly RailItem[] = [
   },
   {
     page: 'mapa',
+    hidden: true,
     get label() {
       return PAGE_LABELS.mapa
     },
     path: PROJECT_ICONS.diagram.path,
   },
 ]
+
+export const VISIBLE_WORKSPACE_ITEMS: readonly RailItem[] = WORKSPACE_ITEMS.filter((item) => !item.hidden)
 
 export const PROJECT_TOOLS: readonly RailItem[] = [
   {
@@ -123,10 +127,11 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
     get label() {
       return PAGE_LABELS.conversas
     },
-    path: 'M1.5 3h8.5v6H5l-3.5 2.5zM12 6h2.5v6.5L12 11H7.5V9',
+    path: 'M2.3 3.9 Q8 2.9 13.6 3.8 Q14.1 8 13.5 12.1 Q8 13 2.4 12.1 Q1.9 8 2.3 3.9 M8.8 5.1 L6.4 8.1 L8.3 8.1 L7.2 10.9 L9.9 7.6 L8 7.6 Z',
   },
   {
     page: 'live-canvas',
+    hidden: true,
     get label() {
       return PAGE_LABELS['live-canvas']
     },
@@ -137,7 +142,7 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
     get label() {
       return PAGE_LABELS.canvas
     },
-    path: 'M2 2.5h5v4H2zM9.5 9.5a2.5 2.5 0 105 0 2.5 2.5 0 00-5 0zM2 13.5l3-4 3 4zM7 4.5h3.5v3',
+    path: 'M2.3 2.8 Q4.7 2.3 6.9 2.8 Q7.1 4.7 6.8 6.4 Q4.5 6.8 2.4 6.4 Q2.1 4.6 2.3 2.8 M11.8 7.3 C13.3 7.3 14.3 8.4 14.2 9.9 C14.1 11.4 13.1 12.4 11.7 12.4 C10.3 12.4 9.3 11.3 9.4 9.8 C9.5 8.3 10.5 7.3 11.8 7.3 M2.2 13.3 L5 9.2 L7.9 13.2 Q5 13.5 2.2 13.3 M7.2 4.4 Q9.4 4.2 10.6 4.5 Q10.8 5.9 10.5 7.2',
   },
   {
     page: 'diff',
@@ -149,10 +154,11 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
   },
   {
     page: 'memoria',
+    hidden: true,
     get label() {
       return PAGE_LABELS.memoria
     },
-    path: 'M8 2a3 3 0 0 0-3 3v.5A2.5 2.5 0 0 0 3 8a2.5 2.5 0 0 0 1.5 2.3V11a3 3 0 0 0 3.5 2.95V2zm0 0a3 3 0 0 1 3 3v.5A2.5 2.5 0 0 1 13 8a2.5 2.5 0 0 1-1.5 2.3V11a3 3 0 0 1-3.5 2.95V2z',
+    path: 'M7.9 2.3 C5.8 2.2 4.7 3.4 4.8 5 C3.5 5.4 2.8 6.5 2.9 7.9 C2.9 9.1 3.6 10 4.6 10.4 C4.6 12.2 5.9 13.6 7.9 13.7 C9.9 13.6 11.2 12.2 11.2 10.4 C12.2 10 12.9 9.1 12.9 7.9 C13 6.5 12.3 5.4 11 5 C11.1 3.4 10 2.2 7.9 2.3 M7.9 2.5 V13.5 M5.2 7.5 Q6.5 7.2 7.8 7.6 M8.1 9.5 Q9.5 9.2 10.8 9.6',
   },
 ]
 

@@ -15,8 +15,8 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
 
     assert_eq!(
         artifact_cmds.len(),
-        10,
-        "devem existir 10 comandos no domínio artifacts"
+        15,
+        "devem existir 15 comandos no domínio artifacts"
     );
     for expected in ["update_item_plan", "import_plan"] {
         assert!(

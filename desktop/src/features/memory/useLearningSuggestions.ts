@@ -26,6 +26,7 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
   const reviewing = ref(false)
   const error = ref<string | null>(null)
   const busyIds = ref<Set<string>>(new Set())
+  const snoozedIds = ref<Set<string>>(new Set())
   const activeProjectId = ref<number | undefined>(undefined)
   const agentFilter = ref<string | null>(null)
   const searchQuery = ref('')
@@ -33,6 +34,12 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
 
   function setAgentFilter(agentId: string | null): void {
     agentFilter.value = agentId
+  }
+
+  function snooze(id: string): void {
+    const next = new Set(snoozedIds.value)
+    next.add(id)
+    snoozedIds.value = next
   }
 
   function clearFilters(): void {
@@ -183,6 +190,8 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
     reviewing,
     error,
     busyIds,
+    snoozedIds,
+    snooze,
     agentFilter,
     searchQuery,
     setAgentFilter,

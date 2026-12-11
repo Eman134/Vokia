@@ -5,14 +5,18 @@ import { TOOLBAR_BUTTON_CLASSES } from '../../ui/handDrawn'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
+import UiHandDivider from '../../ui/UiHandDivider.vue'
+import UiIcon from '../../ui/UiIcon.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
-import UiPageHeader from '../../ui/UiPageHeader.vue'
 import UiSegmented from '../../ui/UiSegmented.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import { useNavigation } from '../../shell/useNavigation'
+import VokiaMascot from '../brand/VokiaMascot.vue'
 import { useProjects } from '../projects/useProjects'
 import { useRoster } from '../team/useRoster'
+import { fileBasename } from '../workspaceTree/filePresentation'
+import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
 import { effectivePlanState } from './cardAction'
 import TaskCard from './TaskCard.vue'
 import BatchTriageBar from './BatchTriageBar.vue'
@@ -41,7 +45,6 @@ import { colorVar } from './backlogLabels'
 import {
   ALL_FEATURES_LABEL,
   ALL_FEATURES_VALUE,
-  TASKS_TITLE,
   COLUMN_META,
   DONE_COLLAPSE_LABEL,
   DONE_EXPAND_LABEL,
@@ -81,26 +84,26 @@ import { useTriage } from './useTriage'
 
 // Do md para cima a página não rola: cada coluna rola sozinha, e o cabeçalho e o "Novo pedido" ficam à vista.
 // A folga da barra de ação sai da página e vai para o fim de cada coluna.
-const PAGE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto md:overflow-hidden ${PAGE_INSET_CLASSES} md:pb-0`
-const FILTER_ROW_CLASSES = 'flex flex-wrap items-center gap-2'
+const PAGE_CLASSES = `@container flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto @[40rem]:gap-3 @[40rem]:overflow-hidden ${PAGE_INSET_CLASSES} @[40rem]:pb-0`
+const FILTER_ROW_CLASSES = 'flex flex-wrap items-center justify-between gap-2'
 const SEARCH_INPUT_CLASSES =
-  'h-8 w-full min-w-[200px] flex-1 rounded-md border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-muted focus:border-ink focus:outline-none sm:max-w-xs'
+  'h-8 w-full min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-muted focus:border-ink focus:outline-none sm:max-w-xs'
 const FILTER_SELECT_CLASSES =
   'h-8 cursor-pointer rounded-md border border-line bg-surface px-2 text-caption text-ink focus:border-ink focus:outline-none'
-const COLUMN_HEADER_CLASSES = 'sticky top-0 z-10 flex items-center justify-between gap-1 bg-bg pb-1'
-const COLUMN_TITLE_CLASSES = 'relative flex min-w-0 w-fit items-baseline gap-1.5 whitespace-nowrap pb-1 text-small lg:text-card-title text-ink'
-const COLUMN_COUNT_CLASSES = 'text-tiny lg:text-caption text-muted'
+const COLUMN_HEADER_CLASSES = 'sticky top-0 z-10 flex min-w-0 items-center justify-between gap-1 bg-bg pb-1'
+const COLUMN_TITLE_CLASSES = 'relative flex min-w-0 max-w-full items-baseline gap-1.5 pb-1 text-[clamp(0.8125rem,1.05vw,1.0625rem)] font-semibold text-ink'
+const COLUMN_COUNT_CLASSES = 'shrink-0 text-tiny @[56rem]:text-caption text-muted'
 const COLUMN_UNDERLINE_CLASSES = 'pointer-events-none absolute inset-x-0 bottom-0 h-1.5'
 const EMPTY_COLUMN_CLASSES = 'font-hand text-annotation text-faint'
-const GRID_SCROLL_CLASSES = 'min-w-0 md:min-h-0 md:flex-1'
-const GRID_BASE_CLASSES = 'grid min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2.5 md:h-full md:items-stretch'
-const GRID_EXPANDED_CLASSES = `${GRID_BASE_CLASSES} md:grid-cols-5`
+const GRID_SCROLL_CLASSES = 'min-w-0 @[40rem]:min-h-0 @[40rem]:flex-1 @[40rem]:overflow-x-auto @[64rem]:overflow-x-visible'
+const GRID_BASE_CLASSES = 'grid min-w-0 grid-cols-1 items-start gap-2.5 @[64rem]:gap-3 @[40rem]:h-full @[40rem]:items-stretch'
+const GRID_EXPANDED_CLASSES = `${GRID_BASE_CLASSES} @[40rem]:grid-cols-[repeat(5,minmax(12.5rem,1fr))] @[64rem]:grid-cols-5`
 const GRID_COLLAPSED_CLASSES =
-  `${GRID_BASE_CLASSES} md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem]`
+  `${GRID_BASE_CLASSES} @[40rem]:grid-cols-[repeat(4,minmax(12.5rem,1fr))_2.75rem] @[64rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem]`
 const DONE_COLUMN: BacklogColumn = 'Done'
-const COLUMN_CLASSES = 'flex min-w-0 flex-col gap-1.5 lg:gap-2.5 md:min-h-0 md:overflow-y-auto md:pb-bar-clearance md:pr-0.5'
-const BOARD_AREA_CLASSES = 'flex min-h-0 flex-1 flex-col'
-const EMPTY_BOARD_CLASSES = 'flex flex-1 items-center justify-center'
+const COLUMN_CLASSES = 'relative flex min-w-0 flex-col gap-1.5 @[64rem]:gap-2.5 @[40rem]:min-h-0 @[40rem]:overflow-y-auto @[40rem]:pb-bar-clearance @[40rem]:px-1'
+const BOARD_AREA_CLASSES = 'relative flex min-h-0 flex-1 flex-col'
+const EMPTY_BOARD_CLASSES = 'pointer-events-none absolute inset-0 flex items-center justify-center px-4 pb-14'
 
 const STAGE_COLUMN: Record<KanbanStage, BacklogColumn> = {
   ready: 'Ready',
@@ -118,6 +121,74 @@ const triage = useTriage()
 const navigation = useNavigation()
 const projectsStore = useProjects()
 const roster = useRoster()
+const workspaceTree = useWorkspaceTree()
+const boardFileDragOver = ref(false)
+
+const emptyBoardSuggestions = computed(() => [
+  {
+    id: 'feature',
+    icon: 'M2.5 3.5h11v9h-11z M5.5 7h5 M8 4.5v5',
+    title: t('backlog.emptySuggestions.featureTitle'),
+    summary: t('backlog.emptySuggestions.featureSummary'),
+    draftTitle: t('backlog.emptySuggestions.featureDraftTitle'),
+    draftDescription: t('backlog.emptySuggestions.featureDraftDesc'),
+  },
+  {
+    id: 'bug',
+    icon: 'M8 2.5v11 M4.5 5.5h7 M3.5 9h9 M5 4.2l1.5 1.3 M11 4.2l-1.5 1.3',
+    title: t('backlog.emptySuggestions.bugTitle'),
+    summary: t('backlog.emptySuggestions.bugSummary'),
+    draftTitle: t('backlog.emptySuggestions.bugDraftTitle'),
+    draftDescription: t('backlog.emptySuggestions.bugDraftDesc'),
+  },
+  {
+    id: 'refactor',
+    icon: 'M5.5 4.5 2.5 8l3 3.5 M10.5 4.5 13.5 8l-3 3.5 M8.8 3.5 7.2 12.5',
+    title: t('backlog.emptySuggestions.refactorTitle'),
+    summary: t('backlog.emptySuggestions.refactorSummary'),
+    draftTitle: t('backlog.emptySuggestions.refactorDraftTitle'),
+    draftDescription: t('backlog.emptySuggestions.refactorDraftDesc'),
+  },
+  {
+    id: 'analyze',
+    icon: 'M7 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10z M10.6 10.6 14 14',
+    title: t('backlog.emptySuggestions.analyzeTitle'),
+    summary: t('backlog.emptySuggestions.analyzeSummary'),
+    draftTitle: t('backlog.emptySuggestions.analyzeDraftTitle'),
+    draftDescription: t('backlog.emptySuggestions.analyzeDraftDesc'),
+  },
+])
+
+function onBoardFileDragOver(event: DragEvent): void {
+  if (!event.dataTransfer?.types.includes('application/x-vokia-file')) return
+  event.dataTransfer.dropEffect = 'copy'
+  boardFileDragOver.value = true
+}
+
+function onBoardFileDragLeave(event: DragEvent): void {
+  const current = event.currentTarget as HTMLElement | null
+  const related = event.relatedTarget as Node | null
+  if (current && related && current.contains(related)) return
+  boardFileDragOver.value = false
+}
+
+function onBoardFileDrop(event: DragEvent): void {
+  boardFileDragOver.value = false
+  workspaceTree.setDraggingFile(null)
+  const raw = event.dataTransfer?.getData('application/x-vokia-file')
+  if (!raw) return
+  try {
+    const parsed = JSON.parse(raw) as { relativePath?: string }
+    const rel = parsed.relativePath
+    if (!rel) return
+    backlog.startRequest({
+      title: fileBasename(rel),
+      description: `Arquivo relacionado: \`${rel}\``,
+    })
+  } catch {
+    // Ignora payload inválido.
+  }
+}
 const feed = useFeed()
 const projectName = computed(() => projectsStore.selected?.name ?? '')
 
@@ -604,7 +675,8 @@ function onWindowPointerUp(): void {
       suppressNextClick = false
     })
   }
-  if (!item || !targetColumn) return
+  if (!item) return
+  if (!targetColumn) return
   void applyDrop(item, targetColumn, targetIndex)
 }
 
@@ -688,140 +760,73 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
 
 <template>
   <section :class="PAGE_CLASSES">
-    <UiPageHeader :title="TASKS_TITLE">
-      <template #actions>
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            :disabled="!projectsStore.selected"
-            :class="TOOLBAR_BUTTON_CLASSES"
-            data-testid="open-archived-items"
-            @click="archivedModalOpen = true"
-          >
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-muted" aria-hidden="true">
-              <rect x="1.8" y="2.5" width="12.4" height="3.2" rx="0.8" />
-              <path d="M3 5.7v7.1c0 .5.4.9.9.9h8.2c.5 0 .9-.4.9-.9V5.7" />
-              <path d="M6.3 8.8h3.4" />
-            </svg>
-            <span>{{ t('backlog.page.archivedButton') }}</span>
-          </button>
-          <button
-            type="button"
-            :disabled="!projectsStore.selected"
-            :class="TOOLBAR_BUTTON_CLASSES"
-            data-testid="open-sprint-manager"
-            @click="sprintManagerOpen = true"
-          >
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-muted" aria-hidden="true">
-              <path d="M2.5 5.2 8 2.4l5.5 2.8L8 8Z" />
-              <path d="M2.5 8.2 8 11l5.5-2.8" />
-              <path d="M2.5 11.2 8 14l5.5-2.8" />
-            </svg>
-            <span>{{ SPRINTS_BUTTON_LABEL }}</span>
-          </button>
-          <UiCreateButton :disabled="!projectsStore.selected" @press="backlog.startRequest()">
-            {{ NEW_REQUEST_LABEL }}
-          </UiCreateButton>
-        </div>
-      </template>
-    </UiPageHeader>
-
     <div :class="FILTER_ROW_CLASSES">
-      <input
-        v-model="searchQuery"
-        type="search"
-        :class="SEARCH_INPUT_CLASSES"
-        :placeholder="t('backlog.page.searchPlaceholder')"
-        :aria-label="t('backlog.page.searchAria')"
-        data-testid="backlog-search"
-      />
-      <div class="relative lg:hidden">
-        <button
-          type="button"
-          :class="TOOLBAR_BUTTON_CLASSES"
-          :aria-label="t('backlog.page.filters')"
-          :aria-expanded="filtersOpen"
-          data-testid="backlog-filters-toggle"
-          @click="filtersOpen = !filtersOpen"
-        >
-          <svg viewBox="0 0 16 16" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M2 3h12l-4.5 5.2v4l-3 1.3V8.2L2 3Z" />
-          </svg>
-          <span>{{ t('backlog.page.filters') }}</span>
-          <span v-if="activeFilterCount > 0" class="rounded-full bg-accent px-1.5 text-tiny font-semibold text-accent-ink">
-            {{ activeFilterCount }}
-          </span>
-        </button>
-        <div
-          v-if="filtersOpen"
-          class="absolute right-0 top-full z-30 mt-1.5 flex w-64 flex-col gap-2 rounded-md border border-line bg-surface p-3 shadow-paper"
-        >
-          <UiSegmented v-if="featureOptions.length > 1" v-model="featureFilter" :options="featureOptions" label="Feature" wrap />
-          <select v-model="ownerFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterOwnerAria')">
-            <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.ownerAll') }}</option>
-            <option :value="UNASSIGNED_FILTER_VALUE">{{ t('backlog.page.ownerUnassigned') }}</option>
-            <option v-for="owner in ownerOptions" :key="owner.value" :value="owner.value">{{ owner.label }}</option>
-          </select>
-          <select v-if="tagOptions.length > 0" v-model="tagFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterTagAria')">
-            <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.tagAll') }}</option>
-            <option v-for="tag in tagOptions" :key="tag" :value="tag">{{ tag }}</option>
-          </select>
-          <select v-model="typeFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterTypeAria')">
-            <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.typeAll') }}</option>
-            <option value="task">{{ t('backlog.page.typeTasks') }}</option>
-            <option value="feature">{{ t('backlog.page.typeFeatures') }}</option>
-          </select>
-          <select v-model="sprintFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterSprintAria')">
-            <option :value="SPRINT_ALL_FILTER">{{ SPRINT_ALL_LABEL }}</option>
-            <option :value="SPRINT_NONE_FILTER">{{ SPRINT_NONE_LABEL }}</option>
-            <option v-for="sprint in backlog.sprints" :key="sprint.id" :value="sprint.id">{{ sprint.name }}</option>
-          </select>
-          <select v-model="timeFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterTimeAria')">
-            <option v-for="opt in TIME_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-          </select>
-          <select v-model="interactionFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterInteractionsAria')">
-            <option v-for="opt in INTERACTION_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-          </select>
+      <div v-if="topLevelItems.length > 0" class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <input
+          v-model="searchQuery"
+          type="search"
+          :class="SEARCH_INPUT_CLASSES"
+          :placeholder="t('backlog.page.searchPlaceholder')"
+          :aria-label="t('backlog.page.searchAria')"
+          data-testid="backlog-search"
+        />
+        <div class="relative">
           <button
-            v-if="hasActiveFilters"
             type="button"
-            class="h-7 cursor-pointer rounded-md border border-line bg-surface-2 px-2 text-caption text-muted hover:text-ink"
-            @click="clearFilters(); filtersOpen = false"
+            :class="[TOOLBAR_BUTTON_CLASSES, activeFilterCount > 0 ? 'border-accent/50 bg-accent-soft/40 text-ink' : '']"
+            :aria-label="t('backlog.page.filters')"
+            :aria-expanded="filtersOpen"
+            data-testid="backlog-filters-toggle"
+            @click="filtersOpen = !filtersOpen"
           >
-            {{ t('backlog.page.clearFilters') }}
+            <svg viewBox="0 0 16 16" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 3h12l-4.5 5.2v4l-3 1.3V8.2L2 3Z" />
+            </svg>
+            <span>{{ t('backlog.page.filters') }}</span>
+            <span v-if="activeFilterCount > 0" class="rounded-full bg-accent px-1.5 text-tiny font-semibold text-accent-ink">
+              {{ activeFilterCount }}
+            </span>
           </button>
+          <div
+            v-if="filtersOpen"
+            class="absolute left-0 top-full z-30 mt-1.5 flex w-68 flex-col gap-2 rounded-md border border-line bg-surface p-3 shadow-paper"
+          >
+            <UiSegmented v-if="featureOptions.length > 1" v-model="featureFilter" :options="featureOptions" label="Feature" wrap />
+            <select v-model="ownerFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterOwnerAria')" data-testid="filter-owner">
+              <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.ownerAll') }}</option>
+              <option :value="UNASSIGNED_FILTER_VALUE">{{ t('backlog.page.ownerUnassigned') }}</option>
+              <option v-for="owner in ownerOptions" :key="owner.value" :value="owner.value">{{ owner.label }}</option>
+            </select>
+            <select v-if="tagOptions.length > 0" v-model="tagFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterTagAria')" data-testid="filter-tag">
+              <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.tagAll') }}</option>
+              <option v-for="tag in tagOptions" :key="tag" :value="tag">{{ tag }}</option>
+            </select>
+            <select v-model="typeFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterTypeAria')" data-testid="filter-type">
+              <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.typeAll') }}</option>
+              <option value="task">{{ t('backlog.page.typeTasks') }}</option>
+              <option value="feature">{{ t('backlog.page.typeFeatures') }}</option>
+            </select>
+            <select v-model="sprintFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterSprintAria')" data-testid="filter-sprint">
+              <option :value="SPRINT_ALL_FILTER">{{ SPRINT_ALL_LABEL }}</option>
+              <option :value="SPRINT_NONE_FILTER">{{ SPRINT_NONE_LABEL }}</option>
+              <option v-for="sprint in backlog.sprints" :key="sprint.id" :value="sprint.id">{{ sprint.name }}</option>
+            </select>
+            <select v-model="timeFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterTimeAria')" data-testid="filter-time">
+              <option v-for="opt in TIME_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+            </select>
+            <select v-model="interactionFilter" :class="[FILTER_SELECT_CLASSES, 'w-full']" :aria-label="t('backlog.page.filterInteractionsAria')" data-testid="filter-interactions">
+              <option v-for="opt in INTERACTION_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+            </select>
+            <button
+              v-if="hasActiveFilters"
+              type="button"
+              class="h-7 cursor-pointer rounded-md border border-line bg-surface-2 px-2 text-caption text-muted hover:text-ink"
+              @click="clearFilters(); filtersOpen = false"
+            >
+              {{ t('backlog.page.clearFilters') }}
+            </button>
+          </div>
         </div>
-      </div>
-
-      <div class="hidden lg:flex lg:flex-wrap lg:items-center lg:gap-2">
-        <UiSegmented v-if="featureOptions.length > 1" v-model="featureFilter" :options="featureOptions" label="Feature" />
-        <select v-model="ownerFilter" :class="FILTER_SELECT_CLASSES" :aria-label="t('backlog.page.filterOwnerAria')" data-testid="filter-owner">
-          <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.ownerAll') }}</option>
-          <option :value="UNASSIGNED_FILTER_VALUE">{{ t('backlog.page.ownerUnassigned') }}</option>
-          <option v-for="owner in ownerOptions" :key="owner.value" :value="owner.value">
-            {{ owner.label }}
-          </option>
-        </select>
-        <select v-if="tagOptions.length > 0" v-model="tagFilter" :class="FILTER_SELECT_CLASSES" :aria-label="t('backlog.page.filterTagAria')" data-testid="filter-tag">
-          <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.tagAll') }}</option>
-          <option v-for="tag in tagOptions" :key="tag" :value="tag">{{ tag }}</option>
-        </select>
-        <select v-model="typeFilter" :class="FILTER_SELECT_CLASSES" :aria-label="t('backlog.page.filterTypeAria')" data-testid="filter-type">
-          <option :value="ALL_FILTER_VALUE">{{ t('backlog.page.typeAll') }}</option>
-          <option value="task">{{ t('backlog.page.typeTasks') }}</option>
-          <option value="feature">{{ t('backlog.page.typeFeatures') }}</option>
-        </select>
-        <select v-model="sprintFilter" :class="FILTER_SELECT_CLASSES" :aria-label="t('backlog.page.filterSprintAria')" data-testid="filter-sprint">
-          <option :value="SPRINT_ALL_FILTER">{{ SPRINT_ALL_LABEL }}</option>
-          <option :value="SPRINT_NONE_FILTER">{{ SPRINT_NONE_LABEL }}</option>
-          <option v-for="sprint in backlog.sprints" :key="sprint.id" :value="sprint.id">{{ sprint.name }}</option>
-        </select>
-        <select v-model="timeFilter" :class="FILTER_SELECT_CLASSES" :aria-label="t('backlog.page.filterTimeAria')" data-testid="filter-time">
-          <option v-for="opt in TIME_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-        </select>
-        <select v-model="interactionFilter" :class="FILTER_SELECT_CLASSES" :aria-label="t('backlog.page.filterInteractionsAria')" data-testid="filter-interactions">
-          <option v-for="opt in INTERACTION_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-        </select>
         <button
           v-if="hasActiveFilters"
           type="button"
@@ -830,10 +835,48 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
         >
           {{ t('backlog.page.clear') }}
         </button>
+        <span v-if="topLevelItems.length > 0" class="text-tiny text-muted tabular-nums">
+          {{ t('backlog.page.countOf', { visible: visibleItems.length, total: topLevelItems.length }) }}
+        </span>
       </div>
-      <span v-if="topLevelItems.length > 0" class="ml-auto text-tiny text-muted tabular-nums">
-        {{ t('backlog.page.countOf', { visible: visibleItems.length, total: topLevelItems.length }) }}
-      </span>
+
+      <div class="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          :disabled="!projectsStore.selected"
+          :class="TOOLBAR_BUTTON_CLASSES"
+          :title="t('backlog.page.archivedButton')"
+          :aria-label="t('backlog.page.archivedButton')"
+          data-testid="open-archived-items"
+          @click="archivedModalOpen = true"
+        >
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-muted" aria-hidden="true">
+            <rect x="1.8" y="2.5" width="12.4" height="3.2" rx="0.8" />
+            <path d="M3 5.7v7.1c0 .5.4.9.9.9h8.2c.5 0 .9-.4.9-.9V5.7" />
+            <path d="M6.3 8.8h3.4" />
+          </svg>
+          <span class="@max-[34rem]:hidden">{{ t('backlog.page.archivedButton') }}</span>
+        </button>
+        <button
+          type="button"
+          :disabled="!projectsStore.selected"
+          :class="TOOLBAR_BUTTON_CLASSES"
+          :title="SPRINTS_BUTTON_LABEL"
+          :aria-label="SPRINTS_BUTTON_LABEL"
+          data-testid="open-sprint-manager"
+          @click="sprintManagerOpen = true"
+        >
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-muted" aria-hidden="true">
+            <path d="M2.5 5.2 8 2.4l5.5 2.8L8 8Z" />
+            <path d="M2.5 8.2 8 11l5.5-2.8" />
+            <path d="M2.5 11.2 8 14l5.5-2.8" />
+          </svg>
+          <span class="@max-[34rem]:hidden">{{ SPRINTS_BUTTON_LABEL }}</span>
+        </button>
+        <UiCreateButton :disabled="!projectsStore.selected" @press="backlog.startRequest()">
+          {{ NEW_REQUEST_LABEL }}
+        </UiCreateButton>
+      </div>
     </div>
 
     <div
@@ -854,7 +897,27 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
     </div>
 
     <UiNotice v-if="backlog.loadError && !dismissedError" :text="LOAD_ERROR_PREFIX + backlog.loadError" @close="dismissedError = true" />
-    <div :class="BOARD_AREA_CLASSES">
+    <div
+      v-if="workspaceTree.draggingFilePath !== null || boardFileDragOver"
+      data-testid="tasks-file-drop-banner"
+      :class="[
+        'rounded-md border border-dashed px-3 py-1.5 text-center text-tiny font-medium transition-colors',
+        boardFileDragOver
+          ? 'border-ink-pen bg-accent-soft/35 text-ink-pen'
+          : 'border-accent/50 bg-accent-soft/15 text-muted',
+      ]"
+    >
+      {{ t('backlog.dropFileToCreate') }}
+      <span v-if="workspaceTree.draggingFilePath" class="ml-1 font-mono font-semibold text-ink">
+        ({{ fileBasename(workspaceTree.draggingFilePath) }})
+      </span>
+    </div>
+    <div
+      :class="BOARD_AREA_CLASSES"
+      @dragover.prevent="onBoardFileDragOver"
+      @dragleave="onBoardFileDragLeave"
+      @drop.prevent="onBoardFileDrop"
+    >
       <div :class="GRID_SCROLL_CLASSES">
         <div
           :key="projectsStore.selected?.id"
@@ -863,7 +926,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
           :aria-busy="backlog.loading"
           :class="[doneCollapsed ? GRID_COLLAPSED_CLASSES : GRID_EXPANDED_CLASSES, draggingId !== null && '[&_[data-card-id]]:pointer-events-none']"
         >
-          <template v-for="column in columns" :key="column.name">
+          <template v-for="(column, colIndex) in columns" :key="column.name">
             <section
               v-if="column.name === DONE_COLUMN && doneCollapsed"
               role="listitem"
@@ -871,13 +934,18 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
               :data-drop-column="column.name"
               data-testid="done-collapsed-strip"
               :class="[
-                'flex min-w-0 rounded-md border border-line/60 bg-surface/60 transition-colors md:min-h-0 md:pb-bar-clearance',
+                'relative flex min-w-0 rounded-md border border-line/60 bg-surface/60 transition-colors @[40rem]:min-h-0 @[40rem]:pb-bar-clearance',
                 dragOverColumn === column.name && (columnDropAllowed(column.name) ? 'bg-accent-soft/25 ring-2 ring-accent/40' : 'opacity-65'),
               ]"
             >
+              <UiHandDivider
+                v-if="colIndex > 0"
+                :seed="colIndex * 11 + 3"
+                class="absolute inset-y-2 -left-2 hidden h-[calc(100%-1rem)] text-graphite-soft/75 @[40rem]:block"
+              />
               <button
                 type="button"
-                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-muted transition-colors hover:bg-hover hover:text-ink md:flex-col md:justify-start md:gap-3 md:px-1 md:py-2.5"
+                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-muted transition-colors hover:bg-hover hover:text-ink @[40rem]:flex-col @[40rem]:justify-start @[40rem]:gap-3 @[40rem]:px-1 @[40rem]:py-2.5"
                 :aria-label="`${DONE_EXPAND_LABEL} ${COLUMN_LABEL[column.name]}`"
                 :title="`${DONE_EXPAND_LABEL} ${COLUMN_LABEL[column.name]}`"
                 @click="toggleDoneCollapsed"
@@ -885,7 +953,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
                 <svg viewBox="0 0 16 16" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M10 3.5 5.5 8 10 12.5" />
                 </svg>
-                <span class="font-semibold text-small text-ink md:[writing-mode:vertical-rl] md:rotate-180">
+                <span class="font-semibold text-small text-ink @[40rem]:[writing-mode:vertical-rl] @[40rem]:rotate-180">
                   {{ COLUMN_LABEL[column.name] }}
                 </span>
                 <span :class="COLUMN_COUNT_CLASSES">{{ column.cards.length }}</span>
@@ -903,9 +971,14 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
                 dragOverColumn === column.name && (columnDropAllowed(column.name) ? 'bg-accent-soft/25 ring-2 ring-accent/40' : 'opacity-65'),
               ]"
             >
+              <UiHandDivider
+                v-if="colIndex > 0"
+                :seed="colIndex * 11 + 3"
+                class="absolute inset-y-2 -left-2 hidden h-[calc(100%-1rem)] text-graphite-soft/75 @[40rem]:block"
+              />
               <div :class="COLUMN_HEADER_CLASSES">
                 <div :class="COLUMN_TITLE_CLASSES">
-                  <b>{{ COLUMN_LABEL[column.name] }}</b>
+                  <b class="truncate">{{ COLUMN_LABEL[column.name] }}</b>
                   <span :class="COLUMN_COUNT_CLASSES">{{ column.cards.length }}</span>
                   <UiHandLine :class="COLUMN_UNDERLINE_CLASSES" :style="{ color: colorVar(column.colorToken) }" />
                 </div>
@@ -1083,7 +1156,57 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
         </div>
       </div>
       <div v-if="isEmptyBoard" :class="EMPTY_BOARD_CLASSES">
-        <UiEmpty :title="EMPTY_BOARD_TITLE" :text="EMPTY_BOARD_TEXT" />
+        <UiEmpty
+          class="pointer-events-auto max-h-full overflow-y-auto py-4"
+          :title="EMPTY_BOARD_TITLE"
+          :text="EMPTY_BOARD_TEXT"
+        >
+          <template #mascot>
+            <VokiaMascot look="tudo-em-dia" />
+          </template>
+          <template #action>
+            <div
+              data-testid="empty-board-flow-guide"
+              class="mt-2 flex w-full max-w-[560px] flex-wrap items-center justify-center gap-2 rounded-md border border-line bg-surface/60 px-3 py-2 text-tiny"
+            >
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-ink">{{ t('backlog.flowGuide.requestStep') }}</span>
+                <span class="text-muted">{{ t('backlog.flowGuide.requestDesc') }}</span>
+              </div>
+              <span class="text-faint" aria-hidden="true">→</span>
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-ink">{{ t('backlog.flowGuide.triageStep') }}</span>
+                <span class="text-muted">{{ t('backlog.flowGuide.triageDesc') }}</span>
+              </div>
+              <span class="text-faint" aria-hidden="true">→</span>
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-ink">{{ t('backlog.flowGuide.reviewStep') }}</span>
+                <span class="text-muted">{{ t('backlog.flowGuide.reviewDesc') }}</span>
+              </div>
+            </div>
+            <div
+              data-testid="empty-board-suggestions"
+              class="mt-2 grid w-full max-w-[560px] grid-cols-1 gap-2 sm:grid-cols-2"
+            >
+              <button
+                v-for="item in emptyBoardSuggestions"
+                :key="item.id"
+                type="button"
+                :data-testid="`empty-board-suggestion-${item.id}`"
+                class="group flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover focus-visible:outline-2 focus-visible:outline-ink"
+                @click="backlog.startRequest({ title: item.draftTitle, description: item.draftDescription })"
+              >
+                <span class="flex items-center gap-1.5 text-small font-semibold text-ink">
+                  <UiIcon :path="item.icon" :size="14" class="shrink-0 text-muted group-hover:text-ink" />
+                  <span>{{ item.title }}</span>
+                </span>
+                <span class="line-clamp-2 text-tiny text-muted">
+                  {{ item.summary }}
+                </span>
+              </button>
+            </div>
+          </template>
+        </UiEmpty>
       </div>
     </div>
     <BatchTriageBar

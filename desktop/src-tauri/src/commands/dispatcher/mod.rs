@@ -10,7 +10,7 @@ use crate::projects::ProjectError;
 use crate::state::AppState;
 
 use super::{
-    advisor, agents, artifacts, attachments, backlog, channels, command_search, delivery, economy,
+    advisor, agents, artifacts, attachments, backlog, card_workspace, channels, command_search, delivery, economy,
     execution_mode, firecrawl, history, learning, mcp_connections, orchestration, projects,
     providers, pty, roles, routing, search, settings, sprints, task_card, team, turn_plan, usage,
     usage_analytics, web_search, workspace_tree,
@@ -142,6 +142,9 @@ const fn default_policy_for(name: &str) -> CommandPolicy {
         "list_channels",
         "list_backlog",
         "list_git_refs",
+        "card_workspace_options",
+        "list_github_items",
+        "fetch_github_item",
         "list_archived_backlog_items",
         "list_sprints",
         "list_artifact_kinds",
@@ -237,6 +240,10 @@ fn is_project_scoped(name: &str) -> bool {
             | "link_git_ref"
             | "unlink_git_ref"
             | "list_git_refs"
+            | "card_workspace_options"
+            | "list_github_items"
+            | "fetch_github_item"
+            | "set_item_workspace_mode"
             | "set_backlog_responsible"
             | "archive_backlog_item"
             | "restore_backlog_item"
@@ -355,7 +362,7 @@ const COMMANDS: &[CommandMeta] = &[
     confirm_by_user("channels", "delete_channel", schema_delete_channel),
     exposed("backlog", "list_backlog", empty_object_schema),
     exposed("backlog", "save_backlog_item", empty_object_schema),
-    exposed("backlog", "create_backlog_item", empty_object_schema),
+    exposed("backlog", "create_backlog_item", schema_create_backlog_item),
     exposed("backlog", "create_request_from_proposal", empty_object_schema),
     exposed("backlog", "move_backlog_item", empty_object_schema),
     exposed("backlog", "reorder_backlog_column", empty_object_schema),
@@ -377,6 +384,10 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("backlog", "link_git_ref", schema_link_git_ref),
     exposed("backlog", "unlink_git_ref", schema_unlink_git_ref),
     exposed("backlog", "list_git_refs", schema_list_git_refs),
+    exposed("backlog", "card_workspace_options", schema_project_id),
+    exposed("backlog", "list_github_items", schema_list_github_items),
+    exposed("backlog", "fetch_github_item", schema_fetch_github_item),
+    exposed("backlog", "set_item_workspace_mode", schema_set_item_workspace_mode),
     exposed("backlog", "set_backlog_responsible", empty_object_schema),
     exposed("backlog", "archive_backlog_item", empty_object_schema),
     exposed("backlog", "restore_backlog_item", empty_object_schema),
@@ -867,10 +878,9 @@ async fn run_inner(
         "save_backlog_item" => {
             json_result(backlog::save_backlog_item_exec(app, parse_args(arguments)?))
         }
-        "create_backlog_item" => json_result(backlog::create_backlog_item_exec(
-            app,
-            parse_args(arguments)?,
-        )),
+        "create_backlog_item" => json_result(
+            backlog::create_backlog_item_exec(app, parse_args(arguments)?).await,
+        ),
         "create_request_from_proposal" => json_result(backlog::create_request_from_proposal_exec(
             app,
             parse_args(arguments)?,
@@ -922,6 +932,19 @@ async fn run_inner(
         "list_git_refs" => {
             json_result(backlog::list_git_refs_exec(app, parse_args(arguments)?).await)
         }
+        "card_workspace_options" => json_result(
+            card_workspace::card_workspace_options_exec(app, parse_args(arguments)?).await,
+        ),
+        "list_github_items" => json_result(
+            card_workspace::list_github_items_exec(app, parse_args(arguments)?).await,
+        ),
+        "fetch_github_item" => json_result(
+            card_workspace::fetch_github_item_exec(app, parse_args(arguments)?).await,
+        ),
+        "set_item_workspace_mode" => json_result(card_workspace::set_item_workspace_mode_exec(
+            app,
+            parse_args(arguments)?,
+        )),
         "set_backlog_responsible" => json_result(backlog::set_backlog_responsible_exec(
             app,
             parse_args(arguments)?,

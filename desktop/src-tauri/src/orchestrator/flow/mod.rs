@@ -16,7 +16,7 @@ use crate::orchestration::counters::TaskCounters;
 use crate::orchestration::instances;
 use crate::orchestration::policy::{self, placed_participants, Passage, Verdict};
 use crate::orchestration::worktree_policy::{
-    leader_limit, plan_has_parallel_stages, should_use, WorktreeContext,
+    leader_limit, plan_has_parallel_stages, policy_for_card, should_use, WorktreeContext,
 };
 use crate::projects::worktree;
 use crate::roles::RoleRegistry;
@@ -535,6 +535,8 @@ pub(super) fn dispatch_flow(
 struct ResolvedWorktree {
     target_item_id: String,
     target_card: Option<BacklogItem>,
+    // Etapa sem escolha própria herda a do card raiz.
+    workspace_mode: Option<String>,
     context: WorktreeContext,
 }
 
@@ -634,6 +636,7 @@ fn resolve_worktree_context(
         return Ok(ResolvedWorktree {
             target_item_id: item_id.to_string(),
             target_card: None,
+            workspace_mode: None,
             context: WorktreeContext {
                 has_existing_worktree: worktree::worktree_path_for(worktrees_root, item_id)
                     .is_dir(),
@@ -676,9 +679,14 @@ fn resolve_worktree_context(
     let project_in_use = project_has_other_active_root(db, flow, project_id, &root.id)?;
     let parallel_intent =
         is_parallel || batch_parallel || open_branches_parallel || plan_parallel;
+    let workspace_mode = target_card
+        .workspace_mode
+        .clone()
+        .or_else(|| root.workspace_mode.clone());
     Ok(ResolvedWorktree {
         target_item_id,
         target_card: Some(target_card),
+        workspace_mode,
         context: WorktreeContext {
             has_existing_worktree,
             project_in_use,
@@ -736,8 +744,9 @@ fn worktree_wait(
     let Some(target_card) = resolved.target_card else {
         return Ok(None);
     };
+    let policy = policy_of(app, &snapshot);
     if !should_use(
-        &policy_of(app, &snapshot),
+        policy_for_card(resolved.workspace_mode.as_deref(), &policy),
         &resolved.context,
         Some(&resolved.target_item_id),
     ) {
@@ -1914,8 +1923,9 @@ async fn working_dir(
             batch_id,
         )?
     };
+    let policy = policy_of(app, snapshot);
     if !should_use(
-        &policy_of(app, snapshot),
+        policy_for_card(resolved.workspace_mode.as_deref(), &policy),
         &resolved.context,
         Some(&resolved.target_item_id),
     ) {

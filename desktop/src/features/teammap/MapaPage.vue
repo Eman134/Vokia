@@ -13,7 +13,10 @@ import { VIEW_COPY } from '../orchestration/orchestrationLabels'
 import { peekFlowDraft } from '../orchestration/useFlowDraft'
 import { useOrchestration } from '../orchestration/useOrchestration'
 
+const props = defineProps<{ embedded?: boolean }>()
+
 const PAGE_BASE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-5 ${PAGE_INSET_CLASSES}`
+const EMBEDDED_BASE_CLASSES = 'flex min-h-0 min-w-0 flex-1 flex-col gap-5'
 
 const orchestration = useOrchestration()
 const selectedTeamId = ref<string | null>(null)
@@ -44,8 +47,8 @@ function discardAndLeave(): void {
 </script>
 
 <template>
-  <section :class="[PAGE_BASE_CLASSES, selectedTeam ? 'overflow-hidden' : 'overflow-y-auto']">
-    <UiPageHeader :title="selectedTeam ? VIEW_COPY.flowTitle : VIEW_COPY.teamsTitle" class="shrink-0" />
+  <section :class="[props.embedded ? EMBEDDED_BASE_CLASSES : PAGE_BASE_CLASSES, selectedTeam ? 'overflow-hidden' : 'overflow-y-auto']">
+    <UiPageHeader v-if="!props.embedded" :title="selectedTeam ? VIEW_COPY.flowTitle : VIEW_COPY.teamsTitle" class="shrink-0" />
     <UiEmpty v-if="orchestration.snapshot === null" :title="VIEW_COPY.loadingTeams" />
     <template v-else-if="selectedTeam">
       <div class="flex min-w-0 shrink-0 items-center gap-3">

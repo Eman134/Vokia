@@ -2,12 +2,17 @@ import { i18n } from '../../i18n'
 
 const t = (key: string) => i18n.global.t(key)
 
-export type SettingsActionId = 'rever-onboarding' | 'abrir-estatisticas' | 'verificar-atualizacoes'
+export type SettingsActionId = 'rever-onboarding' | 'abrir-estatisticas' | 'verificar-atualizacoes' | 'reindexar-grafo'
 
 type SettingsAction = { readonly label: string; variant: 'quiet' | 'danger'; id?: SettingsActionId }
 
 type SettingsControl =
   | { kind: 'theme' }
+  | { kind: 'app-language' }
+  | { kind: 'actionbar-mode' }
+  | { kind: 'actionbar-show-flame' }
+  | { kind: 'actionbar-show-steps' }
+  | { kind: 'balloon-duration' }
   | { kind: 'permission-grant' }
   | { kind: 'execution-mode' }
   | { kind: 'auto-pause-on-limit' }
@@ -127,35 +132,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
         get label() {
           return t('settings.sections.general.language')
         },
-        control: { kind: 'select', options: ['Português (Brasil)', 'English (US)'] },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.general.density')
-        },
-        get hint() {
-          return t('settings.sections.general.densityHint')
-        },
-        control: {
-          kind: 'segmented',
-          get options() {
-            return [t('settings.sections.general.densityComfortable'), t('settings.sections.general.densityCompact')]
-          },
-          get selected() {
-            return t('settings.sections.general.densityComfortable')
-          },
-        },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.general.autostart')
-        },
-        get hint() {
-          return t('settings.sections.general.autostartHint')
-        },
-        control: { kind: 'switch', on: false },
+        control: { kind: 'app-language' },
       },
       {
         kind: 'row',
@@ -329,42 +306,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
       {
         kind: 'row',
         get label() {
-          return t('settings.sections.execution.concurrentAgents')
-        },
-        get hint() {
-          return t('settings.sections.execution.concurrentAgentsHint')
-        },
-        control: { kind: 'input', value: '4' },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.execution.returnsBeforeAsking')
-        },
-        get hint() {
-          return t('settings.sections.execution.returnsBeforeAskingHint')
-        },
-        control: {
-          kind: 'input',
-          value: '2',
-          get unit() {
-            return t('settings.sections.execution.timesUnit')
-          },
-        },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.execution.maxTaskTime')
-        },
-        get hint() {
-          return t('settings.sections.execution.maxTaskTimeHint')
-        },
-        control: { kind: 'input', value: '30', unit: 'min' },
-      },
-      {
-        kind: 'row',
-        get label() {
           return t('settings.sections.execution.autoPauseOnLimit')
         },
         get hint() {
@@ -395,65 +336,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
       {
         kind: 'group',
         get label() {
-          return t('settings.sections.execution.needsMyOkGroup')
-        },
-        get hint() {
-          return t('settings.sections.execution.needsMyOkHint')
-        },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.execution.requestClassification')
-        },
-        get hint() {
-          return t('settings.sections.execution.requestClassificationHint')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.execution.featureProposal')
-        },
-        get hint() {
-          return t('settings.sections.execution.featureProposalHint')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.execution.eachBatch')
-        },
-        get hint() {
-          return t('settings.sections.execution.eachBatchHint')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.execution.mergePush')
-        },
-        get hint() {
-          return t('settings.sections.execution.mergePushHint')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.execution.requireTests')
-        },
-        get hint() {
-          return t('settings.sections.execution.requireTestsHint')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'group',
-        get label() {
           return t('settings.sections.execution.worktreesGroup')
         },
       },
@@ -477,16 +359,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
         },
         control: { kind: 'code', values: ['vokia/'] },
       },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.execution.deleteCompletedWorktrees')
-        },
-        get hint() {
-          return t('settings.sections.execution.deleteCompletedWorktreesHint')
-        },
-        control: { kind: 'switch', on: true },
-      },
     ],
   },
   {
@@ -495,53 +367,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
       return t('settings.sections.permissions.description')
     },
     items: [
-      {
-        kind: 'group',
-        get label() {
-          return t('settings.sections.permissions.askBeforeGroup')
-        },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.permissions.installDeps')
-        },
-        get hint() {
-          return t('settings.sections.permissions.installDepsHint')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.permissions.gitPushPr')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.permissions.internetAccess')
-        },
-        get hint() {
-          return t('settings.sections.permissions.internetAccessHint')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.permissions.outsideWorktree')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.permissions.deleteFiles')
-        },
-        control: { kind: 'switch', on: true },
-      },
       {
         kind: 'group',
         get label() {
@@ -575,20 +400,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
         control: { kind: 'permission-grant' },
       },
       {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.permissions.alwaysAllowed')
-        },
-        control: { kind: 'code', values: ['npm test', 'pnpm lint', 'git status'], tone: 'ok' },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.permissions.alwaysBlocked')
-        },
-        control: { kind: 'code', values: ['rm -rf /', 'git push --force'], tone: 'danger' },
-      },
-      {
         kind: 'note',
         get text() {
           return t('settings.sections.permissions.note')
@@ -620,42 +431,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
         get hint() {
           return t('settings.sections.actionBar.barModeHint')
         },
-        control: {
-          kind: 'segmented',
-          get options() {
-            return [
-              t('settings.sections.actionBar.barModeAuto'),
-              t('settings.sections.actionBar.barModeCompact'),
-              t('settings.sections.actionBar.barModeAlwaysOpen'),
-            ]
-          },
-          get selected() {
-            return t('settings.sections.actionBar.barModeAuto')
-          },
-        },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.actionBar.outsideApp')
-        },
-        get hint() {
-          return t('settings.sections.actionBar.outsideAppHint')
-        },
-        control: {
-          kind: 'segmented',
-          get options() {
-            return [
-              t('settings.sections.actionBar.outsideOff'),
-              t('settings.sections.actionBar.outsideTray'),
-              t('settings.sections.actionBar.outsideTaskbar'),
-              t('settings.sections.actionBar.outsideSide'),
-            ]
-          },
-          get selected() {
-            return t('settings.sections.actionBar.outsideTray')
-          },
-        },
+        control: { kind: 'actionbar-mode' },
       },
       {
         kind: 'row',
@@ -665,7 +441,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
         get hint() {
           return t('settings.sections.actionBar.showFlameHint')
         },
-        control: { kind: 'switch', on: true },
+        control: { kind: 'actionbar-show-flame' },
       },
       {
         kind: 'row',
@@ -675,7 +451,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
         get hint() {
           return t('settings.sections.actionBar.showStepFlowsHint')
         },
-        control: { kind: 'switch', on: true },
+        control: { kind: 'actionbar-show-steps' },
       },
       {
         kind: 'group',
@@ -695,49 +471,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
         get hint() {
           return t('settings.sections.actionBar.balloonDurationHint')
         },
-        control: { kind: 'input', value: '8', unit: 's' },
-      },
-      {
-        kind: 'group',
-        get label() {
-          return t('settings.sections.actionBar.systemNotificationsGroup')
-        },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.actionBar.errorOrTestFail')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.actionBar.batchOrFeatureDone')
-        },
-        control: { kind: 'switch', on: false },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.actionBar.dnd')
-        },
-        get hint() {
-          return t('settings.sections.actionBar.dndHint')
-        },
-        control: {
-          kind: 'segmented',
-          get options() {
-            return [
-              t('settings.sections.actionBar.dndOff'),
-              t('settings.sections.actionBar.dndNight'),
-              t('settings.sections.actionBar.dndFocus'),
-            ]
-          },
-          get selected() {
-            return t('settings.sections.actionBar.dndNight')
-          },
-        },
+        control: { kind: 'balloon-duration' },
       },
     ],
   },
@@ -770,53 +504,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
       {
         kind: 'row',
         get label() {
-          return t('settings.sections.memorySkills.confirmFact')
-        },
-        get hint() {
-          return t('settings.sections.memorySkills.confirmFactHint')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.memorySkills.extractFromArtifacts')
-        },
-        get hint() {
-          return t('settings.sections.memorySkills.extractFromArtifactsHint')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.memorySkills.learnPreferences')
-        },
-        get hint() {
-          return t('settings.sections.memorySkills.learnPreferencesHint')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.memorySkills.updateGraphCommit')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.memorySkills.warnOutdatedArtifact')
-        },
-        get hint() {
-          return t('settings.sections.memorySkills.warnOutdatedArtifactHint')
-        },
-        control: { kind: 'switch', on: true },
-      },
-      {
-        kind: 'row',
-        get label() {
           return t('settings.sections.memorySkills.storageLocation')
         },
         get hint() {
@@ -840,6 +527,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
                 return t('settings.sections.memorySkills.reindexNow')
               },
               variant: 'quiet',
+              id: 'reindexar-grafo',
             },
           ],
         },
@@ -1017,58 +705,12 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
       {
         kind: 'row',
         get label() {
-          return t('settings.sections.privacy.telemetry')
-        },
-        get hint() {
-          return t('settings.sections.privacy.telemetryHint')
-        },
-        control: { kind: 'switch', on: false },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.privacy.errorReports')
-        },
-        get hint() {
-          return t('settings.sections.privacy.errorReportsHint')
-        },
-        control: { kind: 'switch', on: false },
-      },
-      {
-        kind: 'row',
-        get label() {
           return t('settings.sections.privacy.appData')
         },
         get hint() {
           return t('settings.sections.privacy.appDataHint')
         },
         control: { kind: 'code', values: ['~/.vokia'] },
-      },
-      {
-        kind: 'row',
-        get label() {
-          return t('settings.sections.privacy.configBackup')
-        },
-        get hint() {
-          return t('settings.sections.privacy.configBackupHint')
-        },
-        control: {
-          kind: 'actions',
-          actions: [
-            {
-              get label() {
-                return t('settings.sections.privacy.export')
-              },
-              variant: 'quiet',
-            },
-            {
-              get label() {
-                return t('settings.sections.privacy.import')
-              },
-              variant: 'quiet',
-            },
-          ],
-        },
       },
       {
         kind: 'row',

@@ -67,6 +67,7 @@ Ao adicionar, remover ou editar um comando, uma tool MCP ou um campo de argument
 
 ## Git
 
+- **Branch de desenvolvimento**: trabalhe sempre na branch `develop` (nunca faça commits diretos na `main`). Para levar mudanças para a `main`, abra um **Pull Request (PR)** de `develop` para `main`.
 - Conventional commits objetivos: `<tipo>(<escopo>): <assunto>` (até 50 caracteres, imperativo).
 - Sem trailers como `Co-Authored-By`.
 - Commits atômicos; não misture mudanças não relacionadas.

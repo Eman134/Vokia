@@ -26,6 +26,7 @@ import {
   type ItemPlanInput,
 } from './backlogApi'
 import { NEW_REQUEST_NO_PROJECT_NOTICE } from './tasksPageCopy'
+import { setItemWorkspaceMode as setItemWorkspaceModeApi, type CardWorkspaceInput } from './cardWorkspaceApi'
 import {
   DEFAULT_COLUMN,
   MOVABLE_COLUMNS,
@@ -37,6 +38,7 @@ import {
   type SprintDraft,
   type SprintPatch,
   type TaskExecutionStyle,
+  type WorkspaceMode,
   type TriageQuestion,
 } from './backlogTypes'
 import { normalizeTag } from './tags'
@@ -134,7 +136,7 @@ export const useBacklog = defineStore('backlog', () => {
     if (!creating.value) discardRequest()
   }
 
-  async function submitRequest(): Promise<boolean> {
+  async function submitRequest(options?: { openThread?: boolean; workspace?: CardWorkspaceInput }): Promise<boolean> {
     const draft = requestDraft.value
     const projectId = projects.selected?.id
     const title = draft?.title.trim()
@@ -146,9 +148,12 @@ export const useBacklog = defineStore('backlog', () => {
         description: draft.description.trim() || undefined,
         origin: draft.origin,
         links: draft.links,
-      })
+      }, options?.workspace)
       if (requestDraft.value === draft) discardRequest()
       if (loadedProjectId.value === projectId) items.value = [...items.value, created]
+      if (options?.openThread) {
+        feed.showScreen({ kind: 'thread', itemId: created.id })
+      }
       return true
     } catch (error) {
       reportError(error)
@@ -520,6 +525,24 @@ export const useBacklog = defineStore('backlog', () => {
     }
   }
 
+  async function setItemWorkspaceMode(itemId: string, mode: WorkspaceMode): Promise<boolean> {
+    const projectId = loadedProjectId.value
+    const item = editable(itemId)
+    if (projectId === null || !item) return false
+    const previous = item.workspaceMode ?? null
+    const next = mode === 'auto' ? null : mode
+    if (previous === next) return true
+    item.workspaceMode = next
+    try {
+      await setItemWorkspaceModeApi(projectId, itemId, mode)
+      return true
+    } catch (error) {
+      item.workspaceMode = previous
+      reportError(error)
+      return false
+    }
+  }
+
   // Carrega no próprio store: a linha "Iniciou tarefa" do chat precisa dos títulos sem abrir a página Backlog.
   watch(
     () => projects.selected?.id,
@@ -581,6 +604,7 @@ export const useBacklog = defineStore('backlog', () => {
     setItemSprint,
     setItemEffort,
     setItemExecutionStyle,
+    setItemWorkspaceMode,
   }
 })
 

@@ -70,7 +70,7 @@ function paneSpanClass(sessionId: string): string | undefined {
     v-show="pty.workspaceOpen"
     :aria-label="t('terminal.workspace.aria')"
     class="fixed right-0 bottom-0 z-45 flex flex-col border-l border-line bg-paper"
-    :class="pty.dockMode ? 'border-t border-graphite-soft shadow-bar' : 'top-0'"
+    :class="pty.dockMode ? 'border-t border-graphite-soft shadow-bar' : 'top-10'"
     :style="{ left: 'var(--rail-w, 88px)', height: pty.dockMode ? pty.dockHeight : undefined }"
     data-testid="real-terminal-workspace"
   >
@@ -87,7 +87,7 @@ function paneSpanClass(sessionId: string): string | undefined {
       @pointerdown.prevent="onResizePointerDown"
       @keydown="onResizeKeydown"
     />
-    <header class="flex min-h-10 shrink-0 select-none flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line bg-paper px-3.5 py-1.5">
+    <header v-if="pty.dockMode" class="flex min-h-10 shrink-0 select-none flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line bg-paper px-3.5 py-1.5">
       <div class="flex min-w-0 flex-wrap items-center gap-2.5">
         <span class="text-label font-semibold text-ink">{{ t('terminal.workspace.title') }}</span>
         <span class="font-mono text-tiny text-faint">

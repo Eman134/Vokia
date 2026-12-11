@@ -4,9 +4,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex as StdMutex, PoisonError};
 use std::time::Duration;
 
+use serde::Serialize;
 use tokio::sync::Mutex as AsyncMutex;
 
-use crate::i18n::Locale;
+use crate::i18n::{self, Locale};
 
 use super::process::{run, run_with_env, tail, RunError, GIT_MISSING_MESSAGE, GIT_PROGRAM};
 
@@ -18,11 +19,18 @@ static PORT_ALLOCATIONS: LazyLock<StdMutex<HashMap<PathBuf, u16>>> =
 
 const TEMP_DIR: &str = "temp";
 const WORKTREES_DIR: &str = "worktrees";
-const BRANCH_PREFIX: &str = "vokia/";
+pub(crate) const BRANCH_PREFIX: &str = "vokia/";
 const SETUP_TIMEOUT: Duration = Duration::from_secs(300);
 const MAX_PATH_CHARS: usize = 260;
 const WORKTREE_PORT_START: u16 = 4100;
 const WORKTREE_PORT_END: u16 = 4999;
+const FETCH_TIMEOUT: Duration = Duration::from_secs(120);
+const DEFAULT_REMOTE: &str = "origin";
+const REMOTES_REF_PREFIX: &str = "refs/remotes/";
+// Mesmo formato do Orca: um caminho literal ignorado pelo git por linha, copiado do checkout principal.
+pub(crate) const WORKTREE_INCLUDE_FILE: &str = ".worktreeinclude";
+const INCLUDE_PATTERN_CHARS: [char; 3] = ['*', '?', '['];
+static NEXT_PATCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 #[cfg(windows)]
 const SHELL: (&str, &str) = ("cmd", "/C");
@@ -40,6 +48,11 @@ pub enum WorktreeError {
     SetupFailed { path: PathBuf, output: String },
     SetupTimedOut(PathBuf),
     UncommittedChanges(PathBuf),
+    InvalidBranch(String),
+    BranchExists(String),
+    BranchNotFound(String),
+    RefNotFound(String),
+    CopyFailed(String),
 }
 
 impl WorktreeError {
@@ -94,7 +107,28 @@ impl WorktreeError {
                 "{} has uncommitted changes; the worktree was kept.",
                 path.display()
             ),
+            WorktreeError::InvalidBranch(_)
+            | WorktreeError::BranchExists(_)
+            | WorktreeError::BranchNotFound(_)
+            | WorktreeError::RefNotFound(_)
+            | WorktreeError::CopyFailed(_) => self.catalog_message(locale).unwrap_or_default(),
         }
+    }
+
+    fn catalog_message(&self, locale: Locale) -> Option<String> {
+        let (key, var, value) = match self {
+            WorktreeError::InvalidBranch(name) => ("invalidBranch", "branch", name),
+            WorktreeError::BranchExists(name) => ("branchExists", "branch", name),
+            WorktreeError::BranchNotFound(name) => ("branchNotFound", "branch", name),
+            WorktreeError::RefNotFound(name) => ("refNotFound", "ref", name),
+            WorktreeError::CopyFailed(detail) => ("copyFailed", "detail", detail),
+            _ => return None,
+        };
+        Some(i18n::format(
+            locale,
+            &format!("cardWorkspace.errors.{key}"),
+            &[(var, value.as_str())],
+        ))
     }
 }
 
@@ -132,6 +166,7 @@ impl fmt::Display for WorktreeError {
                 "{} tem alterações não commitadas; o worktree foi mantido.",
                 path.display()
             ),
+            other => f.write_str(&other.catalog_message(Locale::PtBr).unwrap_or_default()),
         }
     }
 }
@@ -342,52 +377,473 @@ pub(crate) fn worktree_path_for(worktrees_root: &Path, item_id: &str) -> PathBuf
     worktrees_root.join(safe_name(item_id))
 }
 
+// Onde o worktree nasce e com que branch. O padrão é o de sempre: branch vokia/<card> a partir da branch atual.
+#[derive(Default)]
+pub struct WorktreeRequest {
+    pub branch: Option<String>,
+    pub base_ref: Option<String>,
+    pub pull_request: Option<u64>,
+    pub existing_branch: bool,
+    pub copy_from: Option<CopySource>,
+}
+
+pub struct CopySource {
+    pub path: PathBuf,
+    pub include_changes: bool,
+}
+
 pub async fn create(
     project_dir: &Path,
     worktrees_root: &Path,
     item_id: &str,
     setup_command: Option<&str>,
 ) -> Result<Worktree, WorktreeError> {
+    create_with(
+        project_dir,
+        worktrees_root,
+        item_id,
+        &WorktreeRequest::default(),
+        setup_command,
+    )
+    .await
+}
+
+pub async fn create_with(
+    project_dir: &Path,
+    worktrees_root: &Path,
+    item_id: &str,
+    request: &WorktreeRequest,
+    setup_command: Option<&str>,
+) -> Result<Worktree, WorktreeError> {
     let git_path = find_git()?;
     let name = safe_name(item_id);
-    let branch = format!("{BRANCH_PREFIX}{name}");
     let path = worktrees_root.join(&name);
     if path.as_os_str().len() > MAX_PATH_CHARS {
         return Err(WorktreeError::PathTooLong(path.display().to_string()));
     }
-    if path.exists() || branch_exists(&git_path, project_dir, &branch).await? {
+    let custom_branch = request
+        .branch
+        .as_deref()
+        .map(str::trim)
+        .filter(|branch| !branch.is_empty());
+    if let Some(branch) = custom_branch {
+        validate_branch_name(&git_path, project_dir, branch).await?;
+    }
+    let default_branch = format!("{BRANCH_PREFIX}{name}");
+    if path.exists()
+        || (custom_branch.is_none() && branch_exists(&git_path, project_dir, &default_branch).await?)
+    {
         return Err(WorktreeError::NameConflict(name));
     }
-    let base = git(&git_path, project_dir, &["branch", "--show-current"]).await?;
+    let checkout = if request.existing_branch {
+        let branch = custom_branch.ok_or_else(|| WorktreeError::BranchNotFound(String::new()))?;
+        existing_checkout(&git_path, project_dir, branch).await?
+    } else {
+        let branch = custom_branch.map_or(default_branch, str::to_string);
+        if custom_branch.is_some() && branch_exists(&git_path, project_dir, &branch).await? {
+            return Err(WorktreeError::BranchExists(branch));
+        }
+        let start = resolve_start(&git_path, project_dir, request).await?;
+        Checkout {
+            branch,
+            created: true,
+            start: Some(start),
+        }
+    };
+    std::fs::create_dir_all(worktrees_root).map_err(|error| WorktreeError::Io(error.to_string()))?;
+    let path_arg = path.to_string_lossy().into_owned();
+    let mut args = vec!["worktree", "add"];
+    match (&checkout.start, checkout.created) {
+        (Some(start), true) => args.extend(["-b", &checkout.branch, &path_arg, start]),
+        (Some(remote), false) => args.extend(["--track", "-b", &checkout.branch, &path_arg, remote]),
+        (None, _) => args.extend([path_arg.as_str(), &checkout.branch]),
+    }
+    git(&git_path, project_dir, &args).await?;
+    // Branch criada pelo --track também é nossa: desfazer o worktree a apaga junto.
+    let owns_branch = checkout.created || checkout.start.is_some();
+    let envs = worktree_env(project_dir, &path, item_id);
+    // A pasta que fica depois de um preparo falho seria reaproveitada pelo ensure como se estivesse pronta.
+    if let Err(error) = prepare(&git_path, project_dir, &path, request, setup_command, &envs).await {
+        release_port(&path);
+        let mut rollback_steps: Vec<Vec<&str>> =
+            vec![vec!["worktree", "remove", "--force", &path_arg]];
+        if owns_branch {
+            rollback_steps.push(vec!["branch", "-D", &checkout.branch]);
+        }
+        for args in rollback_steps {
+            if let Err(rollback) = git(&git_path, project_dir, &args).await {
+                eprintln!("Não foi possível desfazer o worktree de {item_id} após o preparo falhar: {rollback}");
+            }
+        }
+        return Err(error);
+    }
+    Ok(Worktree {
+        branch: checkout.branch,
+        path,
+    })
+}
+
+// start None: a branch local já existe e só é checada. start Some sem created: branch remota rastreada.
+struct Checkout {
+    branch: String,
+    created: bool,
+    start: Option<String>,
+}
+
+async fn existing_checkout(
+    git_path: &Path,
+    project_dir: &Path,
+    branch: &str,
+) -> Result<Checkout, WorktreeError> {
+    if branch_exists(git_path, project_dir, branch).await? {
+        return Ok(Checkout {
+            branch: branch.to_string(),
+            created: false,
+            start: None,
+        });
+    }
+    refresh_remote_ref(git_path, project_dir, branch).await;
+    let remote_ref = format!("{REMOTES_REF_PREFIX}{branch}");
+    let tracked = run(
+        git_path,
+        &["rev-parse", "--verify", "--quiet", &remote_ref],
+        Some(project_dir),
+        None,
+    )
+    .await
+    .map_err(spawn_error)?;
+    let local = branch.split_once('/').map(|(_, local)| local);
+    match local {
+        Some(local) if tracked.status.success() && !local.is_empty() => {
+            if branch_exists(git_path, project_dir, local).await? {
+                return Err(WorktreeError::BranchExists(local.to_string()));
+            }
+            Ok(Checkout {
+                branch: local.to_string(),
+                created: false,
+                start: Some(branch.to_string()),
+            })
+        }
+        _ => Err(WorktreeError::BranchNotFound(branch.to_string())),
+    }
+}
+
+async fn validate_branch_name(
+    git_path: &Path,
+    project_dir: &Path,
+    branch: &str,
+) -> Result<(), WorktreeError> {
+    let output = run(
+        git_path,
+        &["check-ref-format", "--branch", branch],
+        Some(project_dir),
+        None,
+    )
+    .await
+    .map_err(spawn_error)?;
+    if output.status.success() && !branch.starts_with('-') {
+        Ok(())
+    } else {
+        Err(WorktreeError::InvalidBranch(branch.to_string()))
+    }
+}
+
+// Ordem de prioridade: PR, ref escolhida, HEAD da cópia de origem, branch atual do projeto.
+async fn resolve_start(
+    git_path: &Path,
+    project_dir: &Path,
+    request: &WorktreeRequest,
+) -> Result<String, WorktreeError> {
+    if let Some(number) = request.pull_request {
+        let refspec = format!("pull/{number}/head");
+        fetch(git_path, project_dir, &[DEFAULT_REMOTE, &refspec]).await?;
+        return git(git_path, project_dir, &["rev-parse", "FETCH_HEAD"]).await;
+    }
+    let base_ref = request
+        .base_ref
+        .as_deref()
+        .map(str::trim)
+        .filter(|base| !base.is_empty());
+    if let Some(base) = base_ref {
+        if base.starts_with('-') {
+            return Err(WorktreeError::RefNotFound(base.to_string()));
+        }
+        refresh_remote_ref(git_path, project_dir, base).await;
+        let commit = format!("{base}^{{commit}}");
+        let output = run(
+            git_path,
+            &["rev-parse", "--verify", "--quiet", &commit],
+            Some(project_dir),
+            None,
+        )
+        .await
+        .map_err(spawn_error)?;
+        if !output.status.success() {
+            return Err(WorktreeError::RefNotFound(base.to_string()));
+        }
+        return Ok(String::from_utf8_lossy(&output.stdout).trim().to_string());
+    }
+    if let Some(source) = &request.copy_from {
+        return git(git_path, &source.path, &["rev-parse", "HEAD"]).await;
+    }
+    let base = git(git_path, project_dir, &["branch", "--show-current"]).await?;
     if base.is_empty() {
         return Err(WorktreeError::NoBaseBranch);
     }
-    std::fs::create_dir_all(worktrees_root).map_err(|error| WorktreeError::Io(error.to_string()))?;
-    let path_arg = path.to_string_lossy();
-    git(
+    Ok(base)
+}
+
+async fn fetch(git_path: &Path, project_dir: &Path, args: &[&str]) -> Result<(), WorktreeError> {
+    let mut full = vec!["fetch", "--quiet"];
+    full.extend_from_slice(args);
+    let output = run(git_path, &full, Some(project_dir), Some(FETCH_TIMEOUT))
+        .await
+        .map_err(spawn_error)?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(WorktreeError::Git(tail(&output)))
+    }
+}
+
+// Ref remota (origin/x) é atualizada antes de virar base; sem rede, segue com a cópia local que já existe.
+async fn refresh_remote_ref(git_path: &Path, project_dir: &Path, reference: &str) {
+    let Ok(full) = git(
+        git_path,
+        project_dir,
+        &["rev-parse", "--symbolic-full-name", reference],
+    )
+    .await
+    else {
+        return;
+    };
+    let Some((remote, branch)) = full
+        .strip_prefix(REMOTES_REF_PREFIX)
+        .and_then(|rest| rest.split_once('/'))
+    else {
+        return;
+    };
+    if let Err(error) = fetch(git_path, project_dir, &[remote, branch]).await {
+        eprintln!("Não foi possível atualizar {reference}; usando a cópia local: {error}");
+    }
+}
+
+async fn prepare(
+    git_path: &Path,
+    project_dir: &Path,
+    path: &Path,
+    request: &WorktreeRequest,
+    setup_command: Option<&str>,
+    envs: &[(String, String)],
+) -> Result<(), WorktreeError> {
+    copy_included(project_dir, path)?;
+    if let Some(source) = request.copy_from.as_ref().filter(|source| source.include_changes) {
+        carry_changes(git_path, &source.path, path).await?;
+    }
+    if let Some(command) = setup_command.map(str::trim).filter(|text| !text.is_empty()) {
+        run_setup(path, command, envs).await?;
+    }
+    Ok(())
+}
+
+// Só caminhos literais e relativos ao repositório: glob, negação e saída da pasta ficam de fora.
+pub(crate) fn worktree_include_entries(project_dir: &Path) -> Vec<PathBuf> {
+    let Ok(raw) = std::fs::read_to_string(project_dir.join(WORKTREE_INCLUDE_FILE)) else {
+        return Vec::new();
+    };
+    raw.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with('!'))
+        .filter(|line| !line.contains(INCLUDE_PATTERN_CHARS))
+        .map(|line| PathBuf::from(line.trim_start_matches("./")))
+        .filter(|path| {
+            path.components()
+                .all(|component| matches!(component, std::path::Component::Normal(_)))
+        })
+        .collect()
+}
+
+fn copy_included(project_dir: &Path, worktree_path: &Path) -> Result<(), WorktreeError> {
+    for relative in worktree_include_entries(project_dir) {
+        let source = project_dir.join(&relative);
+        let target = worktree_path.join(&relative);
+        if !source.exists() || target.exists() {
+            continue;
+        }
+        copy_path(&source, &target).map_err(|error| {
+            WorktreeError::CopyFailed(format!("{}: {error}", relative.display()))
+        })?;
+    }
+    Ok(())
+}
+
+// Link simbólico dentro de pasta copiada é ignorado: evita laço e cópia de algo fora do projeto.
+fn copy_path(source: &Path, target: &Path) -> std::io::Result<()> {
+    if source.is_dir() {
+        std::fs::create_dir_all(target)?;
+        for entry in std::fs::read_dir(source)? {
+            let entry = entry?;
+            if entry.file_type()?.is_symlink() {
+                continue;
+            }
+            copy_path(&entry.path(), &target.join(entry.file_name()))?;
+        }
+        return Ok(());
+    }
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::copy(source, target).map(|_| ())
+}
+
+// Leva o que ainda não foi commitado na origem (staged, unstaged e arquivos novos) sem mexer na origem.
+async fn carry_changes(git_path: &Path, source: &Path, target: &Path) -> Result<(), WorktreeError> {
+    let diff = run(git_path, &["diff", "HEAD", "--binary"], Some(source), None)
+        .await
+        .map_err(spawn_error)?;
+    if !diff.status.success() {
+        return Err(WorktreeError::Git(tail(&diff)));
+    }
+    if !diff.stdout.is_empty() {
+        let patch = std::env::temp_dir().join(format!(
+            "vokia-carry-{}-{}.patch",
+            std::process::id(),
+            NEXT_PATCH.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
+        std::fs::write(&patch, &diff.stdout)
+            .map_err(|error| WorktreeError::CopyFailed(error.to_string()))?;
+        let patch_arg = patch.to_string_lossy().into_owned();
+        let applied = git(
+            git_path,
+            target,
+            &["apply", "--binary", "--whitespace=nowarn", &patch_arg],
+        )
+        .await;
+        let _ = std::fs::remove_file(&patch);
+        applied?;
+    }
+    let untracked = run(
+        git_path,
+        &["ls-files", "--others", "--exclude-standard", "-z"],
+        Some(source),
+        None,
+    )
+    .await
+    .map_err(spawn_error)?;
+    if !untracked.status.success() {
+        return Err(WorktreeError::Git(tail(&untracked)));
+    }
+    for raw in untracked.stdout.split(|byte| *byte == 0).filter(|raw| !raw.is_empty()) {
+        let relative = String::from_utf8_lossy(raw).into_owned();
+        copy_path(&source.join(&relative), &target.join(&relative))
+            .map_err(|error| WorktreeError::CopyFailed(format!("{relative}: {error}")))?;
+    }
+    Ok(())
+}
+
+pub(crate) async fn current_branch_of(worktree_path: &Path) -> Option<String> {
+    let git_path = find_git().ok()?;
+    git(&git_path, worktree_path, &["branch", "--show-current"])
+        .await
+        .ok()
+        .filter(|branch| !branch.is_empty())
+}
+
+const MAX_BRANCH_OPTIONS: usize = 200;
+const REMOTE_HEAD_SUFFIX: &str = "/HEAD";
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchOption {
+    pub name: String,
+    pub remote: bool,
+    pub current: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorktreeEntry {
+    pub path: String,
+    pub branch: Option<String>,
+    pub head: String,
+    pub is_main: bool,
+    pub dirty: bool,
+    pub item_id: Option<String>,
+}
+
+pub async fn list_branches(project_dir: &Path) -> Result<Vec<BranchOption>, WorktreeError> {
+    let git_path = find_git()?;
+    let raw = git(
         &git_path,
         project_dir,
-        &["worktree", "add", "-b", &branch, &path_arg, &base],
+        &[
+            "for-each-ref",
+            "--sort=-committerdate",
+            "--format=%(refname)\t%(refname:short)\t%(HEAD)",
+            "refs/heads",
+            "refs/remotes",
+        ],
     )
     .await?;
-    let envs = worktree_env(project_dir, &path, item_id);
-    if let Some(command) = setup_command.map(str::trim).filter(|text| !text.is_empty()) {
-        // A pasta que fica depois de um preparo falho seria reaproveitada pelo ensure como se estivesse pronta.
-        if let Err(error) = run_setup(&path, command, &envs).await {
-            release_port(&path);
-            let rollback_steps: [&[&str]; 2] = [
-                &["worktree", "remove", "--force", &path_arg],
-                &["branch", "-D", &branch],
-            ];
-            for args in rollback_steps {
-                if let Err(rollback) = git(&git_path, project_dir, args).await {
-                    eprintln!("Não foi possível desfazer o worktree de {item_id} após o preparo falhar: {rollback}");
-                }
+    Ok(raw
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.splitn(3, '\t');
+            let full = parts.next()?;
+            let name = parts.next()?.trim();
+            let head = parts.next().unwrap_or_default().trim();
+            let remote = full.starts_with(REMOTES_REF_PREFIX);
+            if name.is_empty() || (remote && full.ends_with(REMOTE_HEAD_SUFFIX)) {
+                return None;
             }
-            return Err(error);
+            Some(BranchOption {
+                name: name.to_string(),
+                remote,
+                current: head == "*",
+            })
+        })
+        .take(MAX_BRANCH_OPTIONS)
+        .collect())
+}
+
+// Lê `git worktree list --porcelain`: o primeiro bloco é o checkout principal; bare e prunable ficam de fora.
+pub async fn list_worktrees(project_dir: &Path) -> Result<Vec<WorktreeEntry>, WorktreeError> {
+    let git_path = find_git()?;
+    let raw = git(&git_path, project_dir, &["worktree", "list", "--porcelain"]).await?;
+    let mut entries = Vec::new();
+    for block in raw.split("\n\n") {
+        let mut path = None;
+        let mut head = String::new();
+        let mut branch = None;
+        let mut skip = false;
+        for line in block.lines() {
+            if let Some(value) = line.strip_prefix("worktree ") {
+                path = Some(value.to_string());
+            } else if let Some(value) = line.strip_prefix("HEAD ") {
+                head = value.to_string();
+            } else if let Some(value) = line.strip_prefix("branch ") {
+                branch = Some(value.strip_prefix("refs/heads/").unwrap_or(value).to_string());
+            } else if line == "bare" || line.starts_with("prunable") {
+                skip = true;
+            }
         }
+        let Some(path) = path.filter(|_| !skip) else {
+            continue;
+        };
+        let dirty = !git(&git_path, Path::new(&path), &["status", "--porcelain"])
+            .await
+            .unwrap_or_default()
+            .is_empty();
+        entries.push(WorktreeEntry {
+            is_main: entries.is_empty(),
+            path,
+            branch,
+            head,
+            dirty,
+            item_id: None,
+        });
     }
-    Ok(Worktree { branch, path })
+    Ok(entries)
 }
 
 fn item_lock(path: &Path) -> Arc<AsyncMutex<()>> {
@@ -407,10 +863,10 @@ pub async fn ensure(
     let lock = item_lock(&path);
     let _guard = lock.lock().await;
     if path.is_dir() {
-        return Ok(Worktree {
-            branch: format!("{BRANCH_PREFIX}{name}"),
-            path,
-        });
+        let branch = current_branch_of(&path)
+            .await
+            .unwrap_or_else(|| format!("{BRANCH_PREFIX}{name}"));
+        return Ok(Worktree { branch, path });
     }
     create(project_dir, worktrees_root, item_id, setup_command).await
 }
@@ -452,7 +908,8 @@ pub async fn remove(
         )
         .await?;
     }
-    if branch_exists(&git_path, project_dir, branch).await? {
+    // Branch que o usuário escolheu (de PR ou já existente) é dele: sai só o worktree.
+    if branch.starts_with(BRANCH_PREFIX) && branch_exists(&git_path, project_dir, branch).await? {
         git(&git_path, project_dir, &["branch", "-D", branch]).await?;
     }
     release_port(worktree_path);
@@ -490,7 +947,11 @@ pub async fn cleanup_done_with_teardown(
     }
     let name = safe_name(item_id);
     let path = worktrees_root.join(&name);
-    let branch = format!("{BRANCH_PREFIX}{name}");
+    let default_branch = format!("{BRANCH_PREFIX}{name}");
+    let branch = match current_branch_of(&path).await {
+        Some(branch) => branch,
+        None => default_branch,
+    };
     let git_path = find_git()?;
     if !path.exists() && !branch_exists(&git_path, project_dir, &branch).await? {
         return Ok((CleanupOutcome::Absent, None));

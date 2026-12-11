@@ -409,3 +409,294 @@ fn pasta_comum_sem_git_nao_e_repositorio_e_limpeza_nao_falha() {
         .expect("sweep_dead_worktrees em pasta comum não deve falhar");
     assert!(swept.is_empty());
 }
+
+fn create_request(
+    sandbox: &Sandbox,
+    item: &str,
+    request: &WorktreeRequest,
+) -> Result<Worktree, WorktreeError> {
+    tauri::async_runtime::block_on(create_with(
+        &sandbox.project,
+        &sandbox.worktrees,
+        item,
+        request,
+        None,
+    ))
+}
+
+fn head_of(dir: &Path, reference: &str) -> String {
+    git_in(dir, &["rev-parse", reference])
+}
+
+fn branch_with_commit(sandbox: &Sandbox, branch: &str, content: &str) -> String {
+    git_in(&sandbox.project, &["checkout", "-b", branch]);
+    fs::write(sandbox.project.join(SHARED_FILE), content).expect("conteúdo da branch");
+    git_in(&sandbox.project, &["add", "."]);
+    commit(&sandbox.project, branch);
+    let sha = head_of(&sandbox.project, "HEAD");
+    git_in(&sandbox.project, &["checkout", MAIN_BRANCH]);
+    sha
+}
+
+fn with_origin(sandbox: &Sandbox) -> PathBuf {
+    let origin = sandbox.root.join("origin.git");
+    git_in(&sandbox.root, &["init", "--bare", "-b", MAIN_BRANCH, "origin.git"]);
+    let origin_arg = origin.to_string_lossy().into_owned();
+    git_in(&sandbox.project, &["remote", "add", "origin", &origin_arg]);
+    git_in(&sandbox.project, &["push", "origin", MAIN_BRANCH]);
+    origin
+}
+
+#[test]
+fn base_escolhida_e_branch_propria_criam_o_worktree_naquele_commit() {
+    let sandbox = Sandbox::with_repo();
+    let base = branch_with_commit(&sandbox, "feat/base", "da base\n");
+    let request = WorktreeRequest {
+        branch: Some("feat/card".to_string()),
+        base_ref: Some("feat/base".to_string()),
+        ..WorktreeRequest::default()
+    };
+    let worktree = create_request(&sandbox, "card", &request).expect("worktree criado");
+    assert_eq!(worktree.branch, "feat/card");
+    assert_eq!(head_of(&worktree.path, "HEAD"), base);
+    assert_eq!(read(&sandbox.project.join(SHARED_FILE)), ORIGINAL);
+}
+
+#[test]
+fn base_inexistente_e_recusada_sem_criar_pasta_nem_branch() {
+    let sandbox = Sandbox::with_repo();
+    let request = WorktreeRequest {
+        base_ref: Some("nao-existe".to_string()),
+        ..WorktreeRequest::default()
+    };
+    let error = create_request(&sandbox, "card", &request).err().expect("deveria falhar");
+    assert!(matches!(error, WorktreeError::RefNotFound(ref name) if name == "nao-existe"), "{error:?}");
+    assert!(!sandbox.worktrees.join("card").exists());
+    assert_eq!(branches(&sandbox), vec![MAIN_BRANCH.to_string()]);
+}
+
+#[test]
+fn base_com_cara_de_opcao_do_git_e_recusada() {
+    let sandbox = Sandbox::with_repo();
+    let request = WorktreeRequest {
+        base_ref: Some("--orphan".to_string()),
+        ..WorktreeRequest::default()
+    };
+    let error = create_request(&sandbox, "card", &request).err().expect("deveria falhar");
+    assert!(matches!(error, WorktreeError::RefNotFound(_)), "{error:?}");
+}
+
+#[test]
+fn branch_propria_que_ja_existe_e_recusada_e_nada_e_criado() {
+    let sandbox = Sandbox::with_repo();
+    branch_with_commit(&sandbox, "feat/ocupada", "x\n");
+    let request = WorktreeRequest {
+        branch: Some("feat/ocupada".to_string()),
+        ..WorktreeRequest::default()
+    };
+    let error = create_request(&sandbox, "card", &request).err().expect("deveria falhar");
+    assert!(matches!(error, WorktreeError::BranchExists(ref name) if name == "feat/ocupada"), "{error:?}");
+    assert!(!sandbox.worktrees.join("card").exists());
+}
+
+#[test]
+fn nome_de_branch_invalido_no_git_e_recusado() {
+    let sandbox = Sandbox::with_repo();
+    for invalid in ["com espaço", "-opcao", "a..b", "fim.lock"] {
+        let request = WorktreeRequest {
+            branch: Some(invalid.to_string()),
+            ..WorktreeRequest::default()
+        };
+        let error = create_request(&sandbox, "card", &request).err().expect("deveria falhar");
+        assert!(matches!(error, WorktreeError::InvalidBranch(_)), "{invalid}: {error:?}");
+    }
+    assert!(!sandbox.worktrees.exists());
+}
+
+#[test]
+fn branch_existente_e_checada_no_worktree_e_a_limpeza_nao_a_apaga() {
+    let sandbox = Sandbox::with_repo();
+    let sha = branch_with_commit(&sandbox, "feat/existente", "existente\n");
+    git_in(&sandbox.project, &["merge", "--ff-only", "feat/existente"]);
+    let request = WorktreeRequest {
+        branch: Some("feat/existente".to_string()),
+        existing_branch: true,
+        ..WorktreeRequest::default()
+    };
+    let worktree = create_request(&sandbox, "card", &request).expect("worktree criado");
+    assert_eq!(worktree.branch, "feat/existente");
+    assert_eq!(head_of(&worktree.path, "HEAD"), sha);
+    assert_eq!(cleanup_done(&sandbox, "card").expect("limpeza"), CleanupOutcome::Removed);
+    assert!(!worktree.path.exists());
+    assert!(branches(&sandbox).contains(&"feat/existente".to_string()));
+}
+
+#[test]
+fn branch_existente_que_nao_existe_em_lugar_nenhum_e_recusada() {
+    let sandbox = Sandbox::with_repo();
+    let request = WorktreeRequest {
+        branch: Some("feat/fantasma".to_string()),
+        existing_branch: true,
+        ..WorktreeRequest::default()
+    };
+    let error = create_request(&sandbox, "card", &request).err().expect("deveria falhar");
+    assert!(matches!(error, WorktreeError::BranchNotFound(_)), "{error:?}");
+}
+
+#[test]
+fn branch_remota_existente_vira_branch_local_rastreando_o_remoto() {
+    let sandbox = Sandbox::with_repo();
+    with_origin(&sandbox);
+    let sha = branch_with_commit(&sandbox, "feat/remota", "remota\n");
+    git_in(&sandbox.project, &["push", "origin", "feat/remota"]);
+    git_in(&sandbox.project, &["branch", "-D", "feat/remota"]);
+    let request = WorktreeRequest {
+        branch: Some("origin/feat/remota".to_string()),
+        existing_branch: true,
+        ..WorktreeRequest::default()
+    };
+    let worktree = create_request(&sandbox, "card", &request).expect("worktree criado");
+    assert_eq!(worktree.branch, "feat/remota");
+    assert_eq!(head_of(&worktree.path, "HEAD"), sha);
+    assert_eq!(
+        git_in(&worktree.path, &["rev-parse", "--abbrev-ref", "@{upstream}"]),
+        "origin/feat/remota"
+    );
+}
+
+#[test]
+fn pull_request_e_buscado_do_remoto_e_vira_a_base_da_branch_do_card() {
+    let sandbox = Sandbox::with_repo();
+    with_origin(&sandbox);
+    let sha = branch_with_commit(&sandbox, "feat/pr", "do pr\n");
+    git_in(&sandbox.project, &["push", "origin", "feat/pr:refs/pull/7/head"]);
+    git_in(&sandbox.project, &["branch", "-D", "feat/pr"]);
+    let request = WorktreeRequest {
+        branch: Some("feat/pr".to_string()),
+        pull_request: Some(7),
+        ..WorktreeRequest::default()
+    };
+    let worktree = create_request(&sandbox, "card", &request).expect("worktree criado");
+    assert_eq!(worktree.branch, "feat/pr");
+    assert_eq!(head_of(&worktree.path, "HEAD"), sha);
+    assert_eq!(read(&worktree.path.join(SHARED_FILE)), "do pr\n");
+}
+
+#[test]
+fn copia_do_checkout_leva_alteracoes_nao_commitadas_e_arquivos_novos_sem_mexer_na_origem() {
+    let sandbox = Sandbox::with_repo();
+    fs::write(sandbox.project.join(SHARED_FILE), "editado\n").unwrap();
+    fs::create_dir_all(sandbox.project.join("novo")).unwrap();
+    fs::write(sandbox.project.join("novo/arquivo.txt"), "novo\n").unwrap();
+    fs::write(sandbox.project.join("staged.txt"), "staged\n").unwrap();
+    git_in(&sandbox.project, &["add", "staged.txt"]);
+    let request = WorktreeRequest {
+        copy_from: Some(CopySource {
+            path: sandbox.project.clone(),
+            include_changes: true,
+        }),
+        ..WorktreeRequest::default()
+    };
+    let worktree = create_request(&sandbox, "card", &request).expect("worktree criado");
+    assert_eq!(read(&worktree.path.join(SHARED_FILE)), "editado\n");
+    assert_eq!(read(&worktree.path.join("novo/arquivo.txt")), "novo\n");
+    assert_eq!(read(&worktree.path.join("staged.txt")), "staged\n");
+    assert_eq!(read(&sandbox.project.join(SHARED_FILE)), "editado\n");
+    assert!(git_in(&sandbox.project, &["status", "--porcelain"]).contains("staged.txt"));
+}
+
+#[test]
+fn copia_de_outro_worktree_parte_do_head_dele_e_sem_alteracoes_nao_leva_pendencias() {
+    let sandbox = Sandbox::with_repo();
+    let first = create_item(&sandbox, "primeiro").expect("primeiro worktree");
+    fs::write(first.path.join(SHARED_FILE), "commit do primeiro\n").unwrap();
+    git_in(&first.path, &["add", "."]);
+    commit(&first.path, "primeiro");
+    fs::write(first.path.join("pendente.txt"), "pendente\n").unwrap();
+    let request = WorktreeRequest {
+        copy_from: Some(CopySource {
+            path: first.path.clone(),
+            include_changes: false,
+        }),
+        ..WorktreeRequest::default()
+    };
+    let second = create_request(&sandbox, "segundo", &request).expect("segundo worktree");
+    assert_eq!(head_of(&second.path, "HEAD"), head_of(&first.path, "HEAD"));
+    assert!(!second.path.join("pendente.txt").exists());
+}
+
+#[test]
+fn alteracoes_que_nao_aplicam_na_base_escolhida_desfazem_o_worktree_e_a_branch() {
+    let sandbox = Sandbox::with_repo();
+    branch_with_commit(&sandbox, "feat/divergente", "outra coisa\n");
+    fs::write(sandbox.project.join(SHARED_FILE), "editado\n").unwrap();
+    let request = WorktreeRequest {
+        base_ref: Some("feat/divergente".to_string()),
+        copy_from: Some(CopySource {
+            path: sandbox.project.clone(),
+            include_changes: true,
+        }),
+        ..WorktreeRequest::default()
+    };
+    let error = create_request(&sandbox, "card", &request).err().expect("deveria falhar");
+    assert!(matches!(error, WorktreeError::Git(_)), "{error:?}");
+    assert!(!sandbox.worktrees.join("card").exists());
+    assert!(!branches(&sandbox).contains(&"vokia/card".to_string()));
+}
+
+#[test]
+fn worktreeinclude_copia_arquivos_ignorados_literais_e_ignora_glob_negacao_e_saida_da_pasta() {
+    let sandbox = Sandbox::with_repo();
+    fs::write(sandbox.project.join(".gitignore"), ".env\nconfig/\n").unwrap();
+    fs::write(
+        sandbox.project.join(WORKTREE_INCLUDE_FILE),
+        "# segredos\n.env\n./config\n*.log\n!.env\n../fora.txt\nnao-existe.txt\n",
+    )
+    .unwrap();
+    git_in(&sandbox.project, &["add", "."]);
+    commit(&sandbox.project, "include");
+    fs::write(sandbox.project.join(".env"), "SEGREDO=1\n").unwrap();
+    fs::create_dir_all(sandbox.project.join("config/sub")).unwrap();
+    fs::write(sandbox.project.join("config/sub/local.json"), "{}").unwrap();
+    fs::write(sandbox.project.join("debug.log"), "log").unwrap();
+    fs::write(sandbox.root.join("fora.txt"), "fora").unwrap();
+    let worktree = create_item(&sandbox, "card").expect("worktree criado");
+    assert_eq!(read(&worktree.path.join(".env")), "SEGREDO=1\n");
+    assert_eq!(read(&worktree.path.join("config/sub/local.json")), "{}");
+    assert!(!worktree.path.join("debug.log").exists());
+    assert!(!sandbox.worktrees.join("fora.txt").exists());
+    assert_eq!(
+        worktree_include_entries(&sandbox.project),
+        vec![PathBuf::from(".env"), PathBuf::from("config"), PathBuf::from("nao-existe.txt")]
+    );
+}
+
+#[test]
+fn ensure_devolve_a_branch_real_do_worktree_criado_com_nome_proprio() {
+    let sandbox = Sandbox::with_repo();
+    let request = WorktreeRequest {
+        branch: Some("feat/nome-proprio".to_string()),
+        ..WorktreeRequest::default()
+    };
+    create_request(&sandbox, "card", &request).expect("worktree criado");
+    let again = ensure_item(&sandbox, "card").expect("reaproveitado");
+    assert_eq!(again.branch, "feat/nome-proprio");
+}
+
+#[test]
+fn listagem_traz_branches_locais_e_remotas_e_os_worktrees_com_pendencia() {
+    let sandbox = Sandbox::with_repo();
+    with_origin(&sandbox);
+    git_in(&sandbox.project, &["fetch", "origin"]);
+    let worktree = create_item(&sandbox, "card").expect("worktree criado");
+    fs::write(worktree.path.join("pendente.txt"), "x").unwrap();
+    let branches = tauri::async_runtime::block_on(list_branches(&sandbox.project)).expect("branches");
+    assert!(branches.iter().any(|b| b.name == MAIN_BRANCH && b.current && !b.remote));
+    assert!(branches.iter().any(|b| b.name == "origin/main" && b.remote));
+    assert!(!branches.iter().any(|b| b.name.ends_with("HEAD")));
+    let worktrees = tauri::async_runtime::block_on(list_worktrees(&sandbox.project)).expect("worktrees");
+    assert_eq!(worktrees.len(), 2);
+    assert!(worktrees[0].is_main && !worktrees[0].dirty);
+    assert_eq!(worktrees[1].branch.as_deref(), Some("vokia/card"));
+    assert!(worktrees[1].dirty);
+}

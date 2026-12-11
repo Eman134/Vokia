@@ -82,7 +82,7 @@ const COMPACT_EXPAND_CLASSES =
 const SELECTED_CARD_CLASSES = 'border-accent bg-accent-soft'
 const DRAGGING_GHOST_CLASSES = 'opacity-35 border-dashed border-graphite bg-surface-2 pointer-events-none select-none'
 const FLOATING_CARD_CLASSES = 'rotate-3 scale-[1.02] shadow-paper ring-1 ring-ink/15 pointer-events-none select-none'
-const CHECKBOX_BASE_CLASSES = `size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors ${INK_FOCUS_CLASSES}`
+const CHECKBOX_BASE_CLASSES = `size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors ${INK_FOCUS_CLASSES}`
 const CHECKBOX_ON_CLASSES = 'inline-flex border-accent bg-accent text-accent-ink'
 const CHECKBOX_OFF_CLASSES = 'hidden border-line bg-surface text-transparent hover:border-ink group-hover:inline-flex group-focus-within:inline-flex'
 const ID_CLASSES = 'shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-tiny font-bold tracking-wide text-ink'
@@ -243,7 +243,7 @@ function onCardClick(event: MouseEvent): void {
             <path :d="CHECK_PATH" />
           </svg>
         </button>
-        <span class="shrink-0" :title="ownerName">
+        <span class="inline-flex shrink-0 items-center" :title="ownerName">
           <UserAvatar v-if="isUnassigned(item)" :size="COMPACT_AVATAR_SIZE" />
           <AgentPortrait v-else :who="item.who" :size="COMPACT_AVATAR_SIZE" />
         </span>

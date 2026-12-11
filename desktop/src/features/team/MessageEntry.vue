@@ -204,7 +204,7 @@ const agentVisualPreviews = computed(() =>
     : [],
 )
 
-const AVATAR_SIZE = PORTRAIT_SIZES.chat
+const AVATAR_SIZE = PORTRAIT_SIZES.stack
 const META_AVATAR_SIZE = PORTRAIT_SIZES.stack
 const USAGE_REVEAL_CLASSES =
   'flex items-center gap-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none'
@@ -226,10 +226,10 @@ const EXCHANGE_ARROW_PATH = sketchArrow(
   DEFAULT_JITTER,
 )
 const EXCHANGE_TEXT_CLASSES = 'max-w-full sm:max-w-xl text-left text-caption text-ink'
-const EXCHANGE_BUBBLE_CLASSES = 'w-fit max-w-full sm:max-w-xl rounded-md border border-line bg-surface-2/60 px-3 py-1.5 text-left text-caption text-ink'
+const EXCHANGE_BUBBLE_CLASSES = 'w-fit max-w-full sm:max-w-xl rounded-md border border-line bg-surface-2/60 px-2.5 py-1 text-left text-caption text-ink'
 // Caps line length on wide monitors now that the feed spans the whole panel.
 const USER_BUBBLE_MAX_WIDTH_CLASSES = 'max-w-[85%] md:max-w-xl lg:max-w-2xl'
-const USER_TEXT_CLASSES = `w-fit ${USER_BUBBLE_MAX_WIDTH_CLASSES} wrap-break-word px-3 py-1.5`
+const USER_TEXT_CLASSES = `w-fit ${USER_BUBBLE_MAX_WIDTH_CLASSES} wrap-break-word px-2.5 py-1 text-caption leading-snug`
 const ERROR_SCRIBBLE_CLASSES = 'pointer-events-none absolute inset-x-0 -bottom-1.5 h-2 w-full text-danger/70'
 const AUTHOR_CLASSES = 'text-control font-semibold text-ink'
 // Só os blocos de texto ficam na largura de leitura; código, diff e tabela usam a coluna inteira.
@@ -350,7 +350,7 @@ const graphModalMeta = computed(() => {
 </script>
 
 <template>
-  <div v-if="entry.type === 'message' && entry.from === 'user'" class="group flex min-w-0 flex-row-reverse items-start gap-2">
+  <div v-if="entry.type === 'message' && entry.from === 'user'" class="group flex min-w-0 flex-row-reverse items-start gap-1.5">
     <div class="mt-0.5 shrink-0">
       <UserAvatar :size="AVATAR_SIZE" :title="userProfile.displayName" />
     </div>
@@ -535,7 +535,7 @@ const graphModalMeta = computed(() => {
       </div>
     </div>
     <div v-if="hasExchangeDetails" class="flex w-full flex-col gap-1 text-left">
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         <span class="flex items-center gap-1.5 text-caption font-semibold text-ink">
           <AgentPortrait :who="entry.from" :size="META_AVATAR_SIZE" />
           {{ speakerName(entry.from) }}
@@ -580,12 +580,12 @@ const graphModalMeta = computed(() => {
       />
     </div>
   </div>
-  <div v-else-if="entry.type === 'message'" class="group flex min-w-0 items-start gap-2">
+  <div v-else-if="entry.type === 'message'" class="group flex min-w-0 items-start gap-1.5">
     <span class="mt-0.5 flex shrink-0" aria-hidden="true">
       <AgentPortrait :who="entry.from" :size="AVATAR_SIZE" />
     </span>
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         <span :class="AUTHOR_CLASSES">{{ speakerName(entry.from) }}</span>
         <span
           v-if="profile(entry.from)?.role"

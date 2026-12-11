@@ -129,6 +129,22 @@ impl World {
         }
     }
 
+    pub(super) fn command(&self, who: &Caller, name: &str, arguments: Value) -> Outcome {
+        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "commands/call", "params": { "name": name, "arguments": arguments } });
+        let reply = run(send(self.port, &Request::post(self.port, &who.token, body)));
+        let json = reply.json();
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        Outcome {
+            is_error: json["result"]["isError"]
+                .as_bool()
+                .unwrap_or_else(|| panic!("sem result.isError: {}", reply.body)),
+            text: json["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+        }
+    }
+
     pub(super) fn call(&self, who: &Caller, tool: &str, arguments: Value) -> Outcome {
         let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": tool, "arguments": arguments } });
         let reply = run(send(self.port, &Request::post(self.port, &who.token, body)));

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AgentPortrait from './AgentPortrait.vue'
 import { PORTRAIT_SIZES } from './portraitArt'
+import { useMenuActiveScroll } from './bar/useMenuActiveScroll'
 import type { MentionMenuItem } from './bar/useComposerMenus'
 
 const { t } = useI18n()
@@ -16,6 +18,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   choose: [item: MentionMenuItem]
 }>()
+
+const containerRef = ref<HTMLElement | null>(null)
+useMenuActiveScroll(containerRef, () => props.activeIndex, () => props.items.length)
 
 function sectionHeader(index: number): string | null {
   const item = props.items[index]
@@ -38,6 +43,7 @@ function sectionHeader(index: number): string | null {
 
 <template>
   <div
+    ref="containerRef"
     class="absolute bottom-full mb-2 max-h-72 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border border-line bg-surface p-1.5 shadow-paper"
     :style="{ left: `${left}px` }"
   >

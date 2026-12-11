@@ -262,8 +262,8 @@
         "whenToUse": "Para gravar um card completo já existente; prefira create_backlog_item para criar."
       },
       "create_backlog_item": {
-        "description": "Cria um card no backlog.",
-        "whenToUse": "Para criar um card no backlog de um projeto com título e descrição."
+        "description": "Cria um card no backlog. Parâmetros: projectId, request {title, description?, origin: usuario|conversa, links?: [{id, label, kind?, url?}]}, workspace opcional {mode: auto|worktree|local, baseRef?, branch?, useExistingBranch?, pullRequest?, copyFrom?: {itemId?, includeChanges?}}. Com mode=worktree o worktree e a branch já são criados (baseRef: branch, branch remota, tag ou commit; pullRequest: número do PR do GitHub; copyFrom sem itemId copia do checkout principal, com itemId do worktree daquele card; includeChanges leva as alterações não commitadas). Arquivos listados em .worktreeinclude são copiados. Devolve o card criado; se o ambiente falhar, o card não é criado.",
+        "whenToUse": "Para criar um card no backlog, opcionalmente já com worktree e branch próprios, a partir de uma branch, de um PR ou de outro worktree."
       },
       "create_request_from_proposal": {
         "description": "Cria um card de origem agente a partir de uma proposta.",
@@ -338,8 +338,8 @@
         "whenToUse": "Para tirar um rótulo de um card."
       },
       "link_git_ref": {
-        "description": "Vincula um commit, branch ou PR a um card do backlog. Parâmetros: projectId, itemId, kind (commit|branch|pr), refId, label (opcional), url (opcional). Devolve o Link criado.",
-        "whenToUse": "Para associar um commit, branch ou PR a um card sem duplicar vínculos."
+        "description": "Vincula um commit, branch, PR ou issue a um card do backlog. Parâmetros: projectId, itemId, kind (commit|branch|pr|issue), refId, label (opcional), url (opcional). Devolve o Link criado.",
+        "whenToUse": "Para associar um commit, branch, PR ou issue a um card sem duplicar vínculos."
       },
       "unlink_git_ref": {
         "description": "Remove um vínculo Git de um card do backlog. Parâmetros: projectId, itemId, linkId.",
@@ -852,6 +852,50 @@
       "pty_kill": {
         "description": "Encerra um terminal real (PTY), finaliza o processo filho e remove o painel salvo. Parâmetro: id.",
         "whenToUse": "Para fechar e encerrar um terminal PTY aberto."
+      },
+      "card_workspace_options": {
+        "description": "Opções de ambiente para criar um card no projeto. Parâmetros: projectId. Devolve isGitRepo, canBranch, currentBranch, githubRepo, ghInstalled, branches [{name, remote, current}], worktrees [{path, branch, head, isMain, dirty, itemId}] e worktreeInclude (caminhos copiados de .worktreeinclude).",
+        "whenToUse": "Antes de criar um card com worktree, para escolher a branch base ou o worktree de onde copiar."
+      },
+      "list_github_items": {
+        "description": "Lista issues ou PRs abertos do repositório GitHub do projeto via gh. Parâmetros: projectId, kind (issue|pr), search (opcional, sintaxe de busca do GitHub), limit (opcional, padrão 30, máx 100). Devolve [{kind, number, title, url, state, labels, author, headBranch, isDraft, suggestedBranch}].",
+        "whenToUse": "Para encontrar a issue ou o PR que vai virar card."
+      },
+      "fetch_github_item": {
+        "description": "Lê uma issue ou PR do GitHub via gh. Parâmetros: projectId, reference (número, #número ou link de issue/PR). Devolve {kind, number, title, body, url, state, labels, author, headBranch, isDraft, suggestedBranch}.",
+        "whenToUse": "Para trazer título, descrição e branch sugerida de uma issue ou PR ao criar um card."
+      },
+      "set_item_workspace_mode": {
+        "description": "Define onde o card roda. Parâmetros: projectId, itemId, mode (auto segue a política de worktree do mapa; worktree sempre usa worktree; local sempre usa a pasta do projeto).",
+        "whenToUse": "Para fixar se um card roda em worktree próprio ou na pasta do projeto."
+      },
+      "hide_main_window": {
+        "description": "Esconde a janela principal do app (continua na bandeja)."
+      },
+      "quit_app": {
+        "description": "Encerra o app."
+      },
+      "list_workspace_dir": {
+        "description": "Lista uma pasta do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional; pasta do projeto ou worktree do projeto), relativePath (opcional, padrão a raiz), showHidden (opcional). Devolve [{name, relativePath, isDir}].",
+        "whenToUse": "Para navegar pelos arquivos do projeto ou de um worktree."
+      },
+      "workspace_git_status": {
+        "description": "Status git da pasta do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional). Devolve {isGitRepo, branch, entries [{path, status}]}.",
+        "whenToUse": "Para ver a branch atual e os arquivos alterados antes de ler ou editar."
+      },
+      "read_workspace_file": {
+        "description": "Lê um arquivo do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional), relativePath. Devolve conteúdo, prévia, indicadores (binário, grande, compactado), status git e linhas de diff.",
+        "whenToUse": "Para ler um arquivo do projeto com seu diff em relação ao git."
+      },
+      "write_workspace_file": {
+        "description": "Grava um arquivo de texto do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional), relativePath, content.",
+        "whenToUse": "Para salvar uma edição em um arquivo do projeto."
+      },
+      "open_workspace_file": {
+        "description": "Abre um arquivo do projeto no programa padrão do sistema."
+      },
+      "reveal_workspace_file": {
+        "description": "Mostra um arquivo do projeto no gerenciador de arquivos do sistema."
       }
     },
     "schemas": {
@@ -1168,5 +1212,27 @@
     "problemEmpty": "Descreva o problema em problem.",
     "problemNotice": "{agent} relatou um problema: {problem}",
     "problemActivity": "Problema relatado por {agent}: {problem}"
+  },
+  "cardWorkspace": {
+    "errors": {
+      "invalidBranch": "O nome de branch \"{branch}\" não é válido no git.",
+      "branchExists": "A branch {branch} já existe; escolha outro nome ou use a branch existente.",
+      "branchNotFound": "A branch {branch} não existe no projeto nem no remoto.",
+      "refNotFound": "A referência {ref} não existe no repositório.",
+      "copyFailed": "Não foi possível copiar para o worktree: {detail}",
+      "ghNotInstalled": "O GitHub CLI (gh) não está instalado ou não está no PATH.",
+      "ghNotAuthenticated": "O GitHub CLI não está autenticado. Rode gh auth login.",
+      "invalidReference": "\"{reference}\" não é uma issue ou PR do GitHub: use o número ou o link.",
+      "itemNotFound": "Issue ou PR {reference} não encontrado no repositório.",
+      "ghFailed": "O gh falhou: {detail}",
+      "notGitRepo": "O projeto não é um repositório git com commits; não dá para criar worktree.",
+      "optionsNeedWorktreeMode": "Base, branch, PR e cópia só valem com mode=worktree.",
+      "existingBranchNeedsName": "Informe em branch o nome da branch existente.",
+      "existingBranchExclusive": "Usar branch existente não combina com PR nem com cópia de worktree.",
+      "sourceWithoutWorktree": "O card {item} não tem worktree para copiar."
+    },
+    "activity": {
+      "worktreeCreated": "Worktree criado na branch {branch} em {path}."
+    }
   }
 }

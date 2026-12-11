@@ -289,12 +289,15 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
         event.preventDefault()
         moveHighlight(-1)
         break
-      case 'Enter':
-      case 'Tab': {
-        const item = highlighted.value
-        if (item === undefined && event.key === 'Tab') {
+      case 'Tab':
+        if (menuCount.value === 0) {
           break
         }
+        event.preventDefault()
+        moveHighlight(event.shiftKey ? -1 : 1)
+        break
+      case 'Enter': {
+        const item = highlighted.value
         // Enter com a lista aberta nunca envia, mesmo sem resultado.
         event.preventDefault()
         if (item !== undefined) {

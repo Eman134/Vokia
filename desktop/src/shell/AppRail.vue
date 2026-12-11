@@ -8,7 +8,7 @@ import {
   VISIBLE_PROJECT_TOOLS,
   RAIL_COLLAPSED_WIDTH,
   RAIL_EXPANDED_WIDTH,
-  WORKSPACE_ITEMS,
+  VISIBLE_WORKSPACE_ITEMS,
   isProjectPage,
   type AppPage,
 } from './railNav'
@@ -43,15 +43,15 @@ const TOGGLE = 'cursor-pointer bg-transparent text-ink'
 const GROUP = 'flex flex-col gap-0.5'
 const SECTION_DIVIDER = 'my-0.5 h-px w-full shrink-0 bg-graphite-soft'
 const ICON_SIZE = 17
-const SEARCH_ICON = 'M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M10.8 10.8 14 14'
+const SEARCH_ICON = 'M6.8 11.9 C4.1 11.9 2.2 9.9 2.3 7.1 C2.4 4.3 4.3 2.4 7.1 2.4 C9.9 2.4 11.8 4.4 11.7 7.2 C11.6 9.9 9.7 11.9 6.8 11.9 M10.6 10.6 Q12.3 12.2 13.9 13.9'
 const SEARCH_SHORTCUT = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘K' : 'Ctrl+K'
 const SEARCH_KBD = 'ml-auto rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-tiny text-faint'
 const NEW_PROJECT_ICON = 'M8 3v10M3 8h10'
 const PIN_GLYPH_PATH = 'M5.5 2.5h5M6 2.5v4L4.5 9h7L10 6.5v-4M8 9v5'
 const SETTINGS_ICON =
-  'M8 5.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 1 0 0-4.4z M8 3.2 L8.67 3.25 L9.6 1.6 L10.89 2.07 L10.54 3.93 L11.39 4.61 L11.83 5.11 L13.66 4.6 L14.24 5.85 L12.68 6.92 L12.8 8 L12.75 8.67 L14.4 9.6 L13.93 10.89 L12.07 10.54 L11.39 11.39 L10.89 11.83 L11.4 13.66 L10.15 14.24 L9.08 12.68 L8 12.8 L7.33 12.75 L6.4 14.4 L5.11 13.93 L5.46 12.07 L4.61 11.39 L4.17 10.89 L2.34 11.4 L1.76 10.15 L3.32 9.08 L3.2 8 L3.25 7.33 L1.6 6.4 L2.07 5.11 L3.93 5.46 L4.61 4.61 L5.11 4.17 L4.6 2.34 L5.85 1.76 L6.92 3.32 Z'
-const PANEL_ICON = 'M2 2.5h12v11H2zM6 2.5v11'
-const TERMINAL_ICON = 'M2.5 4.5L6 8l-3.5 3.5M7.5 11.5h6'
+  'M6.52 3.43 L6.69 1.84 L9.31 1.84 L9.48 3.43 L11.21 4.43 L12.68 3.78 L13.99 6.05 L12.69 7 L12.69 9 L13.99 9.95 L12.68 12.22 L11.21 11.57 L9.48 12.57 L9.31 14.16 L6.69 14.16 L6.52 12.57 L4.79 11.57 L3.32 12.22 L2.01 9.95 L3.31 9 L3.31 7 L2.01 6.05 L3.32 3.78 L4.79 4.43 Z M10 8 a2 2 0 1 0 -4 0 a2 2 0 1 0 4 0'
+const PANEL_ICON = 'M2.2 2.7 Q8 2.2 13.8 2.7 Q14.1 8 13.7 13.3 Q8 13.7 2.3 13.2 Q1.9 8 2.2 2.7 M6 2.6 Q6.2 8 6 13.3'
+const TERMINAL_ICON = 'M2.3 3.4 Q8 2.8 13.6 3.5 Q14 8 13.5 12.5 Q8 13.1 2.5 12.4 Q2.1 8 2.3 3.4 M4.6 6.2 L7.1 8 L4.6 9.8 M8.4 10 Q9.9 9.8 11.4 10'
 const TERMINAL_SHORTCUT = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘`' : 'Ctrl+`'
 const PANEL_COLLAPSE_ARROW = 'M11 6L9 8l2 2'
 const PANEL_EXPAND_ARROW = 'M9 6l2 2-2 2'
@@ -86,6 +86,22 @@ const itemSize = computed(() => [ITEM, expanded.value && ITEM_EXPANDED_PAD])
 const togglePath = computed(() => `${PANEL_ICON} ${expanded.value ? PANEL_COLLAPSE_ARROW : PANEL_EXPAND_ARROW}`)
 const toggleLabel = computed(() => (expanded.value ? t('nav.collapseMenu') : t('nav.expandMenu')))
 const hasSingleProject = computed(() => projectsStore.projects.length === 1)
+const MAX_RAIL_PROJECTS = 3
+const visibleRailProjects = computed(() => {
+  const all = projectsStore.projects
+  if (all.length <= MAX_RAIL_PROJECTS) return all
+  const selectedId = projectsStore.selected?.id ?? null
+  const prioritized = [...all].sort((a, b) => {
+    if (a.id === selectedId) return -1
+    if (b.id === selectedId) return 1
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
+    return 0
+  })
+  return prioritized.slice(0, MAX_RAIL_PROJECTS)
+})
+const hiddenRailProjectsCount = computed(() =>
+  Math.max(0, projectsStore.projects.length - visibleRailProjects.value.length),
+)
 const pinBusyId = ref<number | null>(null)
 
 function canPinProject(project: Project): boolean {
@@ -104,7 +120,10 @@ async function togglePinProject(project: Project): Promise<void> {
   }
 }
 
+const terminalsTabActive = computed(() => ptyTerminals.workspaceOpen && !ptyTerminals.docked)
+
 function isActive(page: AppPage) {
+  if (terminalsTabActive.value) return false
   return page === railPage.value
 }
 
@@ -191,7 +210,7 @@ function toggleProject(project: Project) {
 
     <nav :aria-label="t('nav.workspace')" :class="[GROUP, 'shrink-0', expanded && 'w-full']">
       <button
-        v-for="item in WORKSPACE_ITEMS"
+        v-for="item in VISIBLE_WORKSPACE_ITEMS"
         :key="item.page"
         type="button"
         :class="[itemSize, isActive(item.page) ? ITEM_ON : ITEM_OFF]"
@@ -214,7 +233,7 @@ function toggleProject(project: Project) {
       :aria-label="t('nav.projects')"
       :class="[GROUP, 'shrink-0', expanded && 'w-full']"
     >
-      <template v-for="(project, index) in projectsStore.projects" :key="project.id">
+      <template v-for="(project, index) in visibleRailProjects" :key="project.id">
         <div v-if="index > 0" :class="SECTION_DIVIDER" aria-hidden="true" />
         <div
           class="flex flex-col rounded-md transition-colors"
@@ -282,6 +301,15 @@ function toggleProject(project: Project) {
         </div>
         </div>
       </template>
+      <button
+        v-if="expanded && hiddenRailProjectsCount > 0"
+        type="button"
+        data-testid="rail-more-projects"
+        :class="[itemSize, ITEM_OFF, 'w-full pl-9.5 text-tiny font-medium']"
+        @click="navigation.goTo(PROJECT_LIST_PAGE)"
+      >
+        <span :class="LABEL">{{ t('app.topBar.moreProjects', { count: hiddenRailProjectsCount }) }}</span>
+      </button>
     </nav>
     <div v-else class="min-h-0 flex-1">
       <nav v-if="projectsStore.loaded" :aria-label="t('nav.projects')" :class="[GROUP, 'shrink-0', expanded && 'w-full']">
@@ -311,6 +339,7 @@ function toggleProject(project: Project) {
           expanded && 'w-full',
           ptyTerminals.workspaceOpen ? ITEM_ON : ITEM_OFF,
         ]"
+        :aria-current="terminalsTabActive ? 'page' : undefined"
         :aria-pressed="ptyTerminals.workspaceOpen"
         :aria-label="`${t('nav.terminals')} (${TERMINAL_SHORTCUT})`"
         :title="`${t('nav.terminals')} (${TERMINAL_SHORTCUT})`"
@@ -333,6 +362,7 @@ function toggleProject(project: Project) {
         >
           {{ ptyTerminals.totalCount }}
         </span>
+        <UiHandLine :class="[ACTIVE_MARK, handReveal(terminalsTabActive)]" />
       </button>
       <button
         type="button"

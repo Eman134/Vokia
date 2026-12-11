@@ -49,6 +49,7 @@ import {
   type BacklogItem,
   type BacklogTag,
   type TaskExecutionStyle,
+  type WorkspaceMode,
   type TriageQuestion,
 } from './backlogTypes'
 import AcceptanceCriteria from './AcceptanceCriteria.vue'
@@ -388,6 +389,22 @@ const executionStyleHint = computed(() => {
 function onExecutionStyleChange(choice: ExecutionStyleChoice): void {
   if (!item.value || isActiveRun.value) return
   void backlog.setItemExecutionStyle(item.value.id, choice === 'auto' ? null : choice)
+}
+
+const SELECT_CLASSES =
+  'h-7 w-full cursor-pointer rounded-sm border border-line bg-surface px-2 text-caption text-ink focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:opacity-60'
+
+const workspaceModeOptions = computed<readonly { value: WorkspaceMode; label: string }[]>(() => [
+  { value: 'auto', label: t('backlog.workspace.modeAuto') },
+  { value: 'worktree', label: t('backlog.workspace.modeWorktree') },
+  { value: 'local', label: t('backlog.workspace.modeLocal') },
+])
+
+const currentWorkspaceMode = computed<WorkspaceMode>(() => item.value?.workspaceMode ?? 'auto')
+
+function onWorkspaceModeChange(mode: WorkspaceMode): void {
+  if (!item.value || isActiveRun.value) return
+  void backlog.setItemWorkspaceMode(item.value.id, mode)
 }
 
 function onDelegateTo(agentId: Agent | null): void {
@@ -1049,39 +1066,50 @@ watch(
                     busy-first
                     floating="fixed"
                     trigger-variant="compact"
-                    trigger-class="w-full"
+                    trigger-class="w-full rounded-sm! px-2! text-caption! font-normal! disabled:opacity-60!"
                     :label="t('backlog.modal.changeOwnerLabel')"
                     test-id="task-owner-picker"
                     @select="onAssignOwner"
                   />
                 </dd>
                 <dt class="text-muted">{{ t('backlog.modal.executionStyleLabel') }}</dt>
-                <dd class="flex min-w-0 flex-col gap-1">
-                  <div
-                    class="inline-flex w-full rounded-sm border border-line bg-surface p-0.5"
-                    role="group"
+                <dd class="min-w-0">
+                  <select
+                    :value="currentExecutionStyleChoice"
+                    :disabled="isActiveRun"
                     :aria-label="t('backlog.modal.executionStyleLabel')"
+                    :title="executionStyleHint"
                     data-testid="task-execution-style"
+                    :class="SELECT_CLASSES"
+                    @change="onExecutionStyleChange(($event.target as HTMLSelectElement).value as ExecutionStyleChoice)"
                   >
-                    <button
-                      v-for="opt in executionStyleOptions"
-                      :key="opt.value"
-                      type="button"
-                      :disabled="isActiveRun"
-                      :aria-pressed="currentExecutionStyleChoice === opt.value"
-                      :data-testid="`task-execution-style-${opt.value}`"
-                      class="flex-1 cursor-pointer rounded-xs px-1.5 py-0.5 text-center text-tiny font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                      :class="
-                        currentExecutionStyleChoice === opt.value
-                          ? 'bg-ink text-bg'
-                          : 'text-muted hover:bg-hover hover:text-ink'
-                      "
-                      @click="onExecutionStyleChange(opt.value)"
-                    >
+                    <option v-for="opt in executionStyleOptions" :key="opt.value" :value="opt.value">
                       {{ opt.label }}
-                    </button>
-                  </div>
-                  <p class="text-tiny leading-snug text-muted">{{ executionStyleHint }}</p>
+                    </option>
+                  </select>
+                </dd>
+                <dt class="text-muted">{{ t('backlog.modal.workspaceLabel') }}</dt>
+                <dd class="flex min-w-0 flex-col gap-1">
+                  <select
+                    :value="currentWorkspaceMode"
+                    :disabled="isActiveRun"
+                    :aria-label="t('backlog.modal.workspaceLabel')"
+                    data-testid="task-workspace-mode"
+                    :class="SELECT_CLASSES"
+                    @change="onWorkspaceModeChange(($event.target as HTMLSelectElement).value as WorkspaceMode)"
+                  >
+                    <option v-for="opt in workspaceModeOptions" :key="opt.value" :value="opt.value">
+                      {{ opt.label }}
+                    </option>
+                  </select>
+                  <p
+                    v-if="item.branch"
+                    class="truncate font-mono text-tiny text-muted"
+                    :title="item.worktreePath ?? undefined"
+                    data-testid="task-workspace-branch"
+                  >
+                    {{ t('backlog.modal.workspaceBranch', { branch: item.branch }) }}
+                  </p>
                 </dd>
                 <dt class="text-muted">{{ t('backlog.modal.sprintLabel') }}</dt>
                 <dd class="min-w-0">

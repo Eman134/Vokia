@@ -29,6 +29,7 @@ import { SAME_FOLDER_TEXT, worktreeFolder, type AgentCopy } from './agentCopies'
 import { useAgentCopies } from './useAgentCopies'
 import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, useSidebarResize } from './useSidebarResize'
 import { useProjects } from '../projects/useProjects'
+import { useBacklog } from '../backlog/useBacklog'
 import UiChip from '../../ui/UiChip.vue'
 import UiHandDivider from '../../ui/UiHandDivider.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
@@ -61,8 +62,8 @@ const TRIAGE_ICON_PATH =
 const LOGS_ICON_PATH =
   'M2.6 3.3 Q8 2.7 13.4 3.4 Q13.9 8 13.3 12.7 Q8 13.3 2.7 12.6 Q2.1 8 2.6 3.3 M4.6 6.1 Q5.7 7 6.5 7.4 Q5.5 8.1 4.5 8.9 M7.6 8.9 Q9.4 8.7 11.2 9 M4.7 10.8 Q7.6 10.5 10.6 10.9'
 const PANEL_BASE_CLASSES =
-  'relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden p-1.5 max-md:max-h-[45vh] md:max-w-[calc(100%-17.5rem)] md:py-2 md:pl-1.5 md:pr-3'
-const PANEL_DEFAULT_WIDTH_CLASSES = 'md:w-56 lg:w-64 xl:w-72'
+  'relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden p-1 max-md:max-h-[42vh] md:max-w-[calc(100%-16rem)] md:py-1.5 md:pl-1 md:pr-2'
+const PANEL_DEFAULT_WIDTH_CLASSES = 'md:w-48 lg:w-56 xl:w-64'
 const PANEL_CUSTOM_WIDTH_CLASSES = 'md:w-[var(--sidebar-width)]'
 const QUEUE_BADGE_CLASSES =
   'absolute right-1.5 top-1 grid min-w-4 place-items-center rounded-full bg-accent-soft px-1 text-tiny font-semibold text-accent'
@@ -91,6 +92,7 @@ const control = useAgentControl()
 const channels = useChannels()
 const agentCopies = useAgentCopies()
 const projects = useProjects()
+const backlog = useBacklog()
 const creating = ref(false)
 const editing = ref<Channel | null>(null)
 // Abaixo de md a lista vira faixa no topo, recolhida até o usuário abri-la.
@@ -390,9 +392,27 @@ function closeChannelDialog(): void {
           <ChannelMenu :name="channel.name" @edit="openChannelDialog(channel)" @remove="removeChannel(channel)" />
         </li>
       </ul>
+      <div class="mt-2 flex flex-col gap-1">
+        <h2 class="text-small font-semibold text-muted">{{ t('team.sidebar.threads') }}</h2>
+        <p v-if="threadCategories.length === 0" class="text-tiny text-faint">
+          {{ t('team.sidebar.threadsEmptyHint') }}
+        </p>
+        <button
+          type="button"
+          data-testid="sidebar-new-card-thread"
+          :title="t('team.sidebar.newCardThreadHint')"
+          :class="[
+            'group flex w-full cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-line px-2.5 py-1.5 text-left text-small font-medium text-muted transition-colors hover:border-ink hover:bg-hover hover:text-ink',
+            INK_FOCUS_CLASSES,
+          ]"
+          @click="backlog.startRequest()"
+        >
+          <UiIcon path="M8 3v10M3 8h10" :size="13" class="shrink-0 text-faint group-hover:text-ink" />
+          <span class="truncate">{{ t('team.sidebar.newCardThread') }}</span>
+        </button>
+      </div>
       <template v-if="threadCategories.length > 0">
-        <h2 class="mb-1 mt-0.5 text-small font-semibold text-muted">{{ t('team.sidebar.threads') }}</h2>
-        <div v-for="category in threadCategories" :key="category.key" class="mb-1.5">
+        <div v-for="category in threadCategories" :key="category.key" class="mt-1.5 mb-1.5">
           <button
             type="button"
             class="mb-0.5 flex w-fit cursor-pointer items-center gap-1 text-small font-semibold text-muted hover:text-ink"

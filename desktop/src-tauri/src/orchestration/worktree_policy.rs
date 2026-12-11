@@ -4,6 +4,9 @@ use crate::db::OrchestrationSnapshot;
 
 const POLICY_ALWAYS: &str = "sempre";
 const POLICY_PARALLEL: &str = "paralelo";
+const POLICY_NEVER: &str = "nunca";
+pub(crate) const WORKSPACE_WORKTREE: &str = "worktree";
+pub(crate) const WORKSPACE_LOCAL: &str = "local";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct WorktreeContext {
@@ -27,6 +30,15 @@ pub(crate) fn should_use(
             context.has_existing_worktree || context.project_in_use || context.parallel_intent
         }
         _ => false,
+    }
+}
+
+// A escolha feita no card (worktree ou pasta do projeto) vale mais que a política do mapa.
+pub(crate) fn policy_for_card<'a>(workspace_mode: Option<&str>, policy: &'a str) -> &'a str {
+    match workspace_mode {
+        Some(WORKSPACE_WORKTREE) => POLICY_ALWAYS,
+        Some(WORKSPACE_LOCAL) => POLICY_NEVER,
+        _ => policy,
     }
 }
 
