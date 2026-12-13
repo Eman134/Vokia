@@ -11,6 +11,7 @@ import { tagLabel, tagMarkerTone } from '../backlog/tags'
 import { useProjects } from '../projects/useProjects'
 import { agentName } from '../team/agents'
 import MarkdownText from '../team/MarkdownText.vue'
+import AudioTranscriptPanel from '../transcription/AudioTranscriptPanel.vue'
 import { openArtifactFile, revealArtifactFile, type ArtifactDocument } from './artifactApi'
 import { fileNameOf, fileUrlOf, mediaKindOf } from './preview/artifactMedia'
 import { WRAP_CLASSES } from './artifactCardClasses'
@@ -142,7 +143,10 @@ async function remove(): Promise<void> {
       </div>
       <video v-if="fileKind === 'video'" :src="fileUrl" controls preload="metadata" class="max-h-96 w-full rounded-sm bg-ink/5" />
       <img v-else-if="fileKind === 'image'" :src="fileUrl" :alt="document.title" class="max-h-96 max-w-full rounded-sm object-contain" />
-      <audio v-else-if="fileKind === 'audio'" :src="fileUrl" controls class="w-full" />
+      <div v-else-if="fileKind === 'audio'" class="flex flex-col gap-3">
+        <audio :src="fileUrl" controls class="w-full" />
+        <AudioTranscriptPanel :file-path="document.filePath" :media-url="fileUrl" />
+      </div>
       <iframe
         v-else-if="fileKind === 'pdf'"
         :src="fileUrl"

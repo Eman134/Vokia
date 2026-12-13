@@ -258,7 +258,8 @@
       "memorySkills": "Memory & Skills",
       "usageLimits": "Usage & limits",
       "mcp": "MCP connections",
-      "advisor": "Advisor"
+      "advisor": "Advisor",
+      "transcription": "Voice & transcription"
     },
     "sections": {
       "general": {
@@ -461,6 +462,31 @@
       }
     },
     "checking": "Checking…",
+    "transcription": {
+      "title": "Voice transcription (OpenAI Whisper)",
+      "description": "Free, 100% local transcription powered by open-source Whisper (whisper.cpp). No audio leaves your machine.",
+      "statusReady": "Ready",
+      "statusSetupNeeded": "Setup needed",
+      "languageLabel": "Dictation language",
+      "languageHint": "Auto-detect or pin a language for better accuracy and speed.",
+      "langAuto": "Auto-detect",
+      "langPt": "Portuguese",
+      "langEn": "English",
+      "langEs": "Spanish",
+      "livePreviewLabel": "Live word-by-word preview",
+      "livePreviewHint": "Stream and animate words in the composer as you speak.",
+      "modelsLabel": "Whisper models (GGML)",
+      "modelsHint": "Larger models are more accurate for technical terms, at higher memory cost.",
+      "downloaded": "Downloaded",
+      "download": "Download",
+      "downloading": "Downloading...",
+      "useModel": "Use this",
+      "delete": "Remove",
+      "testTitle": "Test microphone",
+      "testHint": "Record a short phrase to verify audio capture and live animation.",
+      "testButton": "Record test",
+      "testEmpty": "No speech detected."
+    },
     "firecrawl": {
       "title": "Firecrawl",
       "description": "Pages and documents (PDF, Word, Excel, PowerPoint, ODT, RTF, EPUB, CSV) are read inside Vokia, without sending anything to Firecrawl. The Firecrawl cloud is optional: web search, site crawling and what local reading cannot reach (pages that need JavaScript, sites that block bots, scanned PDFs).",
@@ -4481,6 +4507,37 @@
       "in": "Zoom in",
       "out": "Zoom out",
       "fit": "Fit view"
+    }
+  },
+  "transcription": {
+    "mic": {
+      "start": "Dictate with microphone (local Whisper)",
+      "stop": "Stop recording",
+      "transcribing": "Transcribing audio..."
+    },
+    "setup": {
+      "title": "Enable free transcription (Whisper)",
+      "description": "Download the local OpenAI Whisper engine (open-source, 100% offline and free) to dictate messages.",
+      "downloadBase": "Download Base (~142 MB)",
+      "downloading": "Downloading...",
+      "downloadingBinary": "Downloading whisper-cli engine...",
+      "downloadingModel": "Downloading Whisper model ({percent}%)...",
+      "openSettings": "Settings"
+    },
+    "errors": {
+      "permissionDenied": "Microphone permission denied. Allow microphone access in system settings.",
+      "noMicrophone": "No microphone found on this device.",
+      "captureFailed": "Could not start audio capture.",
+      "transcribeFailed": "Failed to transcribe audio."
+    },
+    "panel": {
+      "transcribeButton": "Transcribe with Whisper",
+      "copy": "Copy",
+      "copied": "Copied",
+      "emptyResult": "No speech detected in this audio."
+    },
+    "attachments": {
+      "transcribe": "Transcribe"
     }
   }
 }

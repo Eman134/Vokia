@@ -8,6 +8,7 @@ import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiButton from '../../ui/UiButton.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiIcon from '../../ui/UiIcon.vue'
+import AudioTranscriptPanel from '../transcription/AudioTranscriptPanel.vue'
 import { useNavigation } from '../../shell/useNavigation'
 import { useBacklog } from '../backlog/useBacklog'
 import { useProjects } from '../projects/useProjects'
@@ -695,10 +696,11 @@ function diffPrefix(kind: string): string {
 
           <div
             v-else-if="previewKind === 'audio'"
-            class="flex h-full items-center justify-center p-8"
+            class="flex h-full flex-col items-center justify-center gap-4 p-8"
             data-testid="file-modal-preview-audio"
           >
             <audio :src="mediaUrl" controls class="w-full max-w-xl" />
+            <AudioTranscriptPanel :file-path="tree.fileData?.absolutePath" :media-url="mediaUrl" />
           </div>
 
           <iframe

@@ -7,6 +7,7 @@ import MarkdownText from '../team/MarkdownText.vue'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
+import AudioTranscriptPanel from '../transcription/AudioTranscriptPanel.vue'
 import { useWorkspaceTree } from './useWorkspaceTree'
 import type { WorkspaceGitFileStatus } from './workspaceTreeApi'
 
@@ -377,10 +378,11 @@ function diffPrefix(kind: string): string {
 
               <div
                 v-else-if="previewKind === 'audio'"
-                class="flex h-full items-center justify-center p-8"
+                class="flex h-full flex-col items-center justify-center gap-4 p-8"
                 data-testid="file-modal-preview-audio"
               >
                 <audio :src="mediaUrl" controls class="w-full max-w-xl" />
+                <AudioTranscriptPanel :file-path="tree.fileData?.absolutePath" :media-url="mediaUrl" />
               </div>
 
               <iframe

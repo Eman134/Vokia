@@ -258,7 +258,8 @@
       "memorySkills": "Memória e Skills",
       "usageLimits": "Uso e limites",
       "mcp": "Conexões MCP",
-      "advisor": "Advisor"
+      "advisor": "Advisor",
+      "transcription": "Voz e transcrição"
     },
     "sections": {
       "general": {
@@ -461,6 +462,31 @@
       }
     },
     "checking": "Verificando…",
+    "transcription": {
+      "title": "Transcrição por voz (OpenAI Whisper)",
+      "description": "Transcrição gratuita e 100% local usando o modelo open-source Whisper (whisper.cpp). Nenhum áudio sai do seu computador.",
+      "statusReady": "Pronto",
+      "statusSetupNeeded": "Download necessário",
+      "languageLabel": "Idioma do ditado",
+      "languageHint": "Detectar automaticamente ou fixar o idioma melhora a precisão e velocidade.",
+      "langAuto": "Detectar automaticamente",
+      "langPt": "Português",
+      "langEn": "Inglês",
+      "langEs": "Espanhol",
+      "livePreviewLabel": "Prévia palavra por palavra ao vivo",
+      "livePreviewHint": "Exibe e anima as palavras no campo enquanto você fala.",
+      "modelsLabel": "Modelos Whisper (GGML)",
+      "modelsHint": "Modelos maiores são mais precisos em termos técnicos, porém usam mais memória.",
+      "downloaded": "Baixado",
+      "download": "Baixar",
+      "downloading": "Baixando...",
+      "useModel": "Usar este",
+      "delete": "Remover",
+      "testTitle": "Testar microfone",
+      "testHint": "Grave uma frase curta para testar a captura e a animação ao vivo.",
+      "testButton": "Gravar teste",
+      "testEmpty": "Nenhuma fala detectada."
+    },
     "firecrawl": {
       "title": "Firecrawl",
       "description": "Páginas e documentos (PDF, Word, Excel, PowerPoint, ODT, RTF, EPUB, CSV) são lidos no próprio Vokia, sem enviar nada à Firecrawl. A nuvem da Firecrawl é opcional: busca na web, rastreamento de sites e o que a leitura local não alcança (páginas que exigem JavaScript, sites que bloqueiam robôs, PDFs escaneados).",
@@ -4481,6 +4507,37 @@
       "in": "Aumentar zoom",
       "out": "Diminuir zoom",
       "fit": "Enquadrar"
+    }
+  },
+  "transcription": {
+    "mic": {
+      "start": "Ditar com microfone (Whisper local)",
+      "stop": "Parar gravação",
+      "transcribing": "Transcrevendo áudio..."
+    },
+    "setup": {
+      "title": "Ativar transcrição gratuita (Whisper)",
+      "description": "Baixe o motor local OpenAI Whisper (open-source, 100% offline e gratuito) para ditar mensagens.",
+      "downloadBase": "Baixar Base (~142 MB)",
+      "downloading": "Baixando...",
+      "downloadingBinary": "Baixando motor whisper-cli...",
+      "downloadingModel": "Baixando modelo Whisper ({percent}%)...",
+      "openSettings": "Configurações"
+    },
+    "errors": {
+      "permissionDenied": "Permissão de microfone negada. Libere o microfone nas configurações do sistema.",
+      "noMicrophone": "Nenhum microfone encontrado neste dispositivo.",
+      "captureFailed": "Não foi possível iniciar a captura de áudio.",
+      "transcribeFailed": "Falha ao transcrever o áudio."
+    },
+    "panel": {
+      "transcribeButton": "Transcrever com Whisper",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "emptyResult": "Nenhuma fala detectada neste áudio."
+    },
+    "attachments": {
+      "transcribe": "Transcrever"
     }
   }
 }

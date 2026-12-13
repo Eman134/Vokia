@@ -7,6 +7,7 @@ import { useNavigation } from '../../../shell/useNavigation'
 import { trapFocus } from '../../backlog/dialogFocus'
 import { useProjects } from '../../projects/useProjects'
 import MarkdownText from '../../team/MarkdownText.vue'
+import AudioTranscriptPanel from '../../transcription/AudioTranscriptPanel.vue'
 import type { LinkedArtifact } from '../../team/taskCard/taskCardApi'
 import { fetchArtifact, openArtifactFile, revealArtifactFile } from '../artifactApi'
 import { fileUrlOf, mediaKindOf } from './artifactMedia'
@@ -125,7 +126,10 @@ function viewInArtifacts(): void {
             <img :src="url" :alt="artifact.title" :class="zoomed ? 'block max-w-none' : MEDIA_CLASSES" />
           </button>
           <video v-else-if="kind === 'video'" :src="url" controls autoplay :class="MEDIA_CLASSES" />
-          <div v-else-if="kind === 'audio'" class="p-6"><audio :src="url" controls autoplay class="w-full" /></div>
+          <div v-else-if="kind === 'audio'" class="flex flex-col items-center gap-4 p-6">
+            <audio :src="url" controls autoplay class="w-full" />
+            <AudioTranscriptPanel :media-url="url" />
+          </div>
           <iframe v-else-if="kind === 'pdf'" :src="url" :title="artifact.title" class="h-[calc(100dvh-12rem)] w-full bg-surface" />
           <p v-else-if="kind === 'other'" class="p-6 text-caption text-muted">{{ t('taskCard.artifact.noPreview') }}</p>
           <MarkdownText v-else-if="body !== null" :text="body" class="p-4" />
