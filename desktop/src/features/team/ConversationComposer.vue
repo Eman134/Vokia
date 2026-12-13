@@ -51,6 +51,11 @@ import { useConnection } from './useConnection'
 import { useFeed } from './useFeed'
 import { useRequests } from './useRequests'
 import { useRoster } from './useRoster'
+import MicrophoneButton from '../transcription/MicrophoneButton.vue'
+import DictationWordStream from '../transcription/DictationWordStream.vue'
+import { getWhisperStatus, transcribeAudio } from '../transcription/transcriptionApi'
+import { insertDictationText, useVoiceRecorder } from '../transcription/useVoiceRecorder'
+import type { Attachment } from '../attachments/attachmentsApi'
 
 const FOOTER_CLASSES = 'flex shrink-0 flex-col gap-1.5 border-t border-line bg-paper px-4 py-2.5'
 // Mesma pílula da ActionBar: o clipe e o @ moram dentro dela, à esquerda, e o campo não tem borda própria.
@@ -84,6 +89,58 @@ const channels = useChannels()
 const threads = useThreads()
 const navigation = useNavigation()
 const { draft, confirmed, submit, attachments, isThreadDone } = useComposerSubmit('conversation')
+const voice = useVoiceRecorder()
+const transcribingAttachmentId = ref<string | null>(null)
+const needsSpaceBeforeLive = computed(() => draft.value.length > 0 && !/\s$/.test(draft.value))
+
+async function transcribeAttachedAudio(attachment: Attachment): Promise<void> {
+  if (transcribingAttachmentId.value) return
+  transcribingAttachmentId.value = attachment.id
+  try {
+    const status = await getWhisperStatus()
+    if (!status.ready) {
+      voice.needsSetup.value = true
+      return
+    }
+    const res = await transcribeAudio({ attachmentId: attachment.id })
+    if (!res.text.trim()) return
+    const { nextDraft, nextCaret } = insertDictationText(draft.value, caret.value, res.text)
+    draft.value = nextDraft
+    caret.value = nextCaret
+    void nextTick(() => {
+      const el = field.value
+      if (el) {
+        el.focus()
+        el.setSelectionRange(nextCaret, nextCaret)
+      }
+    })
+  } catch (err) {
+    voice.error.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    transcribingAttachmentId.value = null
+  }
+}
+
+async function toggleMicrophone(): Promise<void> {
+  if (voice.state.value === 'idle') {
+    await voice.start()
+    return
+  }
+  if (voice.state.value === 'recording') {
+    const spoken = await voice.stop()
+    if (!spoken) return
+    const { nextDraft, nextCaret } = insertDictationText(draft.value, caret.value, spoken)
+    draft.value = nextDraft
+    caret.value = nextCaret
+    void nextTick(() => {
+      const el = field.value
+      if (el) {
+        el.focus()
+        el.setSelectionRange(nextCaret, nextCaret)
+      }
+    })
+  }
+}
 const workspaceTree = useWorkspaceTree()
 const dragOverFile = ref(false)
 const isDragOver = computed(() => !isThreadDone.value && (dragOverFile.value || workspaceTree.dragOverComposer))
@@ -663,8 +720,10 @@ async function useChip(id: string): Promise<void> {
         <AttachmentChips
           :attachments="leadingAttachments"
           :saving="attachments.saving.value"
+          :transcribing-id="transcribingAttachmentId"
           class="max-w-[45%]"
           @remove="attachments.remove($event)"
+          @transcribe="void transcribeAttachedAudio($event)"
         />
         <div :class="expanded ? FIELD_WRAP_EXPANDED_CLASSES : FIELD_WRAP_CLASSES">
           <div
@@ -695,6 +754,10 @@ async function useChip(id: string): Promise<void> {
                 ><template v-else>{{ segment.text }}</template></span
               >
             </template>
+            <template v-if="voice.liveWords.value.length > 0">
+              <span v-if="needsSpaceBeforeLive">{{ ' ' }}</span>
+              <DictationWordStream :words="voice.liveWords.value" inline />
+            </template>
           </div>
           <textarea
             ref="field"
@@ -721,6 +784,17 @@ async function useChip(id: string): Promise<void> {
             @paste="onPaste"
           />
         </div>
+        <MicrophoneButton
+          :state="voice.state.value"
+          :elapsed-seconds="voice.elapsedSeconds.value"
+          :needs-setup="voice.needsSetup.value"
+          :error="voice.error.value"
+          :disabled="isThreadDone"
+          test-id="conversation-composer-mic"
+          @toggle="void toggleMicrophone()"
+          @setup-complete="void toggleMicrophone()"
+          @dismiss-setup="voice.needsSetup.value = false"
+        />
         <ExpandEditorButton v-if="expanded" data-testid="conversation-composer-expand" @press="promptModalOpen = true" />
       </div>
       <UiButton variant="primary" size="lg" :class="SEND_CLASSES" :aria-label="t('team.composer.sendLabel')" :title="t('team.composer.sendLabel')" :disabled="!canSend" @press="submit">
