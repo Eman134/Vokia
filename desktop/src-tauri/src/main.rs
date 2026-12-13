@@ -32,6 +32,7 @@ mod state;
 mod task;
 mod tls;
 mod usage;
+mod whisper;
 
 fn main() {
     app::run();

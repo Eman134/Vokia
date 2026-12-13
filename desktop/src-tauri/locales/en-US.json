@@ -777,6 +777,22 @@
         "description": "Saves Firecrawl consent and API key (UI-only).",
         "whenToUse": ""
       },
+      "whisper_status": {
+        "description": "Returns local OpenAI Whisper transcription status: whether whisper-cli binary is installed, downloaded models, active model, and configured language.",
+        "whenToUse": "To check whether local Whisper transcription is ready before transcribing audio."
+      },
+      "transcribe_audio": {
+        "description": "Transcribes audio (WAV, MP3, OGG, FLAC, AAC, M4A, or OPUS/WEBM) using the local OpenAI Whisper model (whisper.cpp). Parameters: audioBase64, filePath, or attachmentId (one required), model (optional), language (optional: auto, pt, en, es). Returns text, durationMs, model, and language.",
+        "whenToUse": "To transcribe voice recordings, attached audio (attachmentId), or workspace audio files locally at zero API cost."
+      },
+      "whisper_download": {
+        "description": "Downloads the whisper-cli binary and specified GGML model (tiny, base, small, medium, large-v3-turbo).",
+        "whenToUse": "Triggered by the user in the UI to install a local Whisper model."
+      },
+      "whisper_delete_model": {
+        "description": "Removes a downloaded Whisper GGML model from local disk.",
+        "whenToUse": "Triggered by the user in the UI to free disk space by removing a Whisper model."
+      },
       "run_memory_review": {
         "description": "Triggers asynchronous memory review and skill suggestion for a project using ModelTier::Basic, respecting usage limits (75%) and configured mode. Parameters: projectId, agent (optional), cardId (optional), trigger (optional).",
         "whenToUse": "To review durable learnings and suggest memories or SKILL.md after card delivery or on demand."

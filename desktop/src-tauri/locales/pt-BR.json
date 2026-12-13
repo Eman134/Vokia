@@ -777,6 +777,22 @@
         "description": "Grava o consentimento e a chave de API do Firecrawl (só o usuário, pela interface).",
         "whenToUse": ""
       },
+      "whisper_status": {
+        "description": "Devolve o estado da transcrição local OpenAI Whisper: se o binário whisper-cli está instalado, modelos baixados, modelo ativo e idioma configurado.",
+        "whenToUse": "Para verificar se a transcrição local com Whisper está pronta antes de transcrever um áudio."
+      },
+      "transcribe_audio": {
+        "description": "Transcreve áudio (WAV, MP3, OGG, FLAC, AAC, M4A ou OPUS/WEBM) usando o modelo local OpenAI Whisper (whisper.cpp). Parâmetros: audioBase64, filePath ou attachmentId (um dos três obrigatório), model (opcional), language (opcional: auto, pt, en, es). Devolve text, durationMs, model e language.",
+        "whenToUse": "Para transcrever gravações de voz, áudios anexados (attachmentId) ou arquivos de áudio no workspace localmente sem custo de API."
+      },
+      "whisper_download": {
+        "description": "Baixa o binário whisper-cli e o modelo GGML especificado (tiny, base, small, medium, large-v3-turbo).",
+        "whenToUse": "Acionado pelo usuário na interface para instalar um modelo local do Whisper."
+      },
+      "whisper_delete_model": {
+        "description": "Remove um modelo GGML do Whisper do disco local.",
+        "whenToUse": "Acionado pelo usuário na interface para liberar espaço removendo um modelo Whisper."
+      },
       "run_memory_review": {
         "description": "Dispara revisão assíncrona de memórias e sugestão de skills para um projeto usando ModelTier::Basic, respeitando limites de uso (75%) e modo configurado. Parâmetros: projectId, agent (opcional), cardId (opcional), trigger (opcional).",
         "whenToUse": "Para revisar aprendizados duráveis e sugerir memórias ou SKILL.md após entrega de card ou sob demanda."

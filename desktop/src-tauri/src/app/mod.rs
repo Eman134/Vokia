@@ -233,6 +233,11 @@ pub(crate) fn run() {
             commands::web_search::web_search,
             commands::firecrawl::get_firecrawl_status,
             commands::firecrawl::save_firecrawl_settings,
+            // transcription (whisper)
+            commands::transcription::whisper_status,
+            commands::transcription::whisper_download,
+            commands::transcription::whisper_delete_model,
+            commands::transcription::transcribe_audio,
             // learning
             commands::learning::run_memory_review,
             commands::learning::list_learning_suggestions,

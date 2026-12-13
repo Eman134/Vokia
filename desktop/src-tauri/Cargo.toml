@@ -43,6 +43,8 @@ encoding_rs = "0.8"
 portable-pty = "0.9"
 base64 = "0.22"
 sha2 = "0.10"
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "wav", "pcm", "ogg", "vorbis", "flac", "aac", "isomp4"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
@@ -60,4 +62,3 @@ debug = 0
 strip = "symbols"
 
 [dev-dependencies]
-zip = { version = "9", default-features = false, features = ["deflate"] }

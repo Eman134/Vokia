@@ -34,6 +34,25 @@ impl Db {
         Ok(())
     }
 
+    pub fn find_attachment_by_id(&self, id: &str) -> Result<Option<Attachment>, DbError> {
+        let conn = self.conn()?;
+        conn.query_row(
+            "SELECT id, name, kind, size, path FROM attachments WHERE id = ?1 LIMIT 1",
+            params![id],
+            |row| {
+                Ok(Attachment {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    kind: row.get(2)?,
+                    size: row.get::<_, i64>(3)? as u64,
+                    path: row.get(4)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(Into::into)
+    }
+
     // Devolve os anexos achados, na ordem dos ids; id desconhecido é simplesmente omitido.
     pub fn find_attachments(
         &self,

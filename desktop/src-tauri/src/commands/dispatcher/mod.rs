@@ -12,8 +12,8 @@ use crate::state::AppState;
 use super::{
     advisor, agents, artifacts, attachments, backlog, card_workspace, channels, command_search, delivery, economy,
     execution_mode, firecrawl, history, learning, mcp_connections, orchestration, projects,
-    providers, pty, roles, routing, search, settings, sprints, task_card, team, turn_plan, usage,
-    usage_analytics, web_search, workspace_tree,
+    providers, pty, roles, routing, search, settings, sprints, task_card, team, transcription,
+    turn_plan, usage, usage_analytics, web_search, workspace_tree,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -183,6 +183,8 @@ const fn default_policy_for(name: &str) -> CommandPolicy {
         "web_search",
         "firecrawl",
         "get_firecrawl_status",
+        "whisper_status",
+        "transcribe_audio",
         "list_learning_suggestions",
         "list_project_memories",
         "get_context_graph",
@@ -503,6 +505,10 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("search", "firecrawl", schema_firecrawl),
     exposed("search", "get_firecrawl_status", empty_object_schema),
     ui_only("search", "save_firecrawl_settings"),
+    exposed("transcription", "whisper_status", empty_object_schema),
+    exposed("transcription", "transcribe_audio", empty_object_schema),
+    user_only("transcription", "whisper_download", empty_object_schema),
+    user_only("transcription", "whisper_delete_model", empty_object_schema),
     exposed("learning", "run_memory_review", schema_run_memory_review),
     exposed("learning", "list_learning_suggestions", schema_list_learning_suggestions),
     exposed("learning", "apply_learning_suggestion", schema_apply_learning_suggestion),
@@ -1228,6 +1234,16 @@ async fn run_inner(
             firecrawl::firecrawl_exec(app, caller, bound_project_id, parse_args(arguments)?).await,
         ),
         "get_firecrawl_status" => json_result(firecrawl::get_firecrawl_status_exec(app)),
+        "whisper_status" => json_result(transcription::whisper_status_exec(app)),
+        "transcribe_audio" => {
+            json_result(transcription::transcribe_audio_exec(app, parse_args(arguments)?).await)
+        }
+        "whisper_download" => {
+            json_result(transcription::whisper_download_exec(app, parse_args(arguments)?).await)
+        }
+        "whisper_delete_model" => {
+            json_result(transcription::whisper_delete_model_exec(app, parse_args(arguments)?))
+        }
 
         "run_memory_review" => {
             json_result(learning::run_memory_review_exec(app, parse_args(arguments)?).await)
