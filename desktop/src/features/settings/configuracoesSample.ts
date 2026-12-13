@@ -25,6 +25,7 @@ type SettingsControl =
   | { kind: 'learning-mode' }
   | { kind: 'learning-turn-cadence' }
   | { kind: 'notifications-enabled' }
+  | { kind: 'update-check-interval' }
   | { kind: 'app-version' }
   | { kind: 'switch'; on: boolean }
   | { kind: 'segmented'; readonly options: readonly string[]; readonly selected: string }
@@ -653,6 +654,16 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
           return t('settings.sections.updates.installedVersionHint')
         },
         control: { kind: 'app-version' },
+      },
+      {
+        kind: 'row',
+        get label() {
+          return t('updater.toast.checkIntervalLabel')
+        },
+        get hint() {
+          return t('updater.toast.checkIntervalHint')
+        },
+        control: { kind: 'update-check-interval' },
       },
       {
         kind: 'row',

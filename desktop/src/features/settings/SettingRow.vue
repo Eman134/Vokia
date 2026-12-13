@@ -18,6 +18,7 @@ import { useConsole } from '../console/useConsole'
 import { MOMENT_DEFINITIONS, useMoments } from '../balloon/useMoments'
 import { useGuidedTour } from '../onboarding/useGuidedTour'
 import { useUpdater } from '../updater/useUpdater'
+import type { UpdateIntervalHours } from '../updater/updaterSchedule'
 import { ECONOMY_AUTO_MODES, ECONOMY_LEVELS, useEconomy } from '../usage/useEconomy'
 import RoutingTableEditor from '../routing/RoutingTableEditor.vue'
 import EconomyConfigEditor from '../usage/EconomyConfigEditor.vue'
@@ -72,7 +73,7 @@ const ACTION_HANDLERS: Record<SettingsActionId, () => void> = {
     navigation.goTo(ONBOARDING_PAGE)
   },
   'abrir-estatisticas': () => navigation.goTo('estatisticas'),
-  'verificar-atualizacoes': () => void updater.check(),
+  'verificar-atualizacoes': () => void updater.check({ silent: false, presentation: 'modal' }),
   'reindexar-grafo': () => {
     if (projects.selected) {
       void graphScan.startScan(projects.selected)
@@ -88,6 +89,13 @@ const DEFAULT_GRANT: GrantChoice = 'session'
 const GRANT_OPTIONS = computed(() => [
   { label: t('settings.grantSession'), value: 'session' as GrantChoice },
   { label: t('settings.grantOnce'), value: 'once' as GrantChoice },
+])
+const UPDATE_INTERVAL_OPTIONS = computed(() => [
+  { label: t('updater.toast.interval1h'), value: '1' },
+  { label: t('updater.toast.interval4h'), value: '4' },
+  { label: t('updater.toast.interval12h'), value: '12' },
+  { label: t('updater.toast.interval24h'), value: '24' },
+  { label: t('updater.toast.intervalOff'), value: '0' },
 ])
 const ERROR_CLASSES = 'text-small text-danger'
 const STACK_CLASSES = 'flex flex-col items-end gap-1'
@@ -636,6 +644,13 @@ function toOptions(labels: readonly string[]) {
         :model-value="prefs.actionBarMode"
         :label="item.label"
         @update:model-value="void prefs.setActionBarMode($event as ActionBarMode)"
+      />
+      <UiSelect
+        v-else-if="item.control.kind === 'update-check-interval'"
+        :options="UPDATE_INTERVAL_OPTIONS"
+        :model-value="String(updater.checkIntervalHours)"
+        :label="item.label"
+        @update:model-value="updater.setCheckIntervalHours(Number($event) as UpdateIntervalHours)"
       />
       <UiSwitch
         v-else-if="item.control.kind === 'actionbar-show-flame'"

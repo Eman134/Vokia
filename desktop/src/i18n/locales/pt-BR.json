@@ -3522,7 +3522,20 @@
     "checkError": "Não foi possível verificar atualizações: {error}",
     "installError": "Não foi possível atualizar: {error}",
     "restartError": "Não foi possível reiniciar: {error}",
-    "releaseError": "Não foi possível liberar a atualização: {error}"
+    "releaseError": "Não foi possível liberar a atualização: {error}",
+    "toast": {
+      "availableTitle": "Nova versão disponível · v{version}",
+      "readyTitle": "Atualização pronta · v{version}",
+      "currentHint": "Instalada: v{current}",
+      "dismiss": "Dismiss",
+      "checkIntervalLabel": "Verificação automática",
+      "checkIntervalHint": "Consulta silenciosamente o release mais recente sem custo de API.",
+      "interval1h": "A cada 1 hora",
+      "interval4h": "A cada 4 horas",
+      "interval12h": "A cada 12 horas",
+      "interval24h": "A cada 24 horas",
+      "intervalOff": "Desativada"
+    }
   },
   "ui": {
     "refresh": "Atualizar",

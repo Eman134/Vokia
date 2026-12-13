@@ -3522,7 +3522,20 @@
     "checkError": "Could not check for updates: {error}",
     "installError": "Could not update: {error}",
     "restartError": "Could not restart: {error}",
-    "releaseError": "Could not release update: {error}"
+    "releaseError": "Could not release update: {error}",
+    "toast": {
+      "availableTitle": "New version available · v{version}",
+      "readyTitle": "Update ready · v{version}",
+      "currentHint": "Installed: v{current}",
+      "dismiss": "Dismiss",
+      "checkIntervalLabel": "Automatic check",
+      "checkIntervalHint": "Silently checks the latest release manifest with zero API cost.",
+      "interval1h": "Every 1 hour",
+      "interval4h": "Every 4 hours",
+      "interval12h": "Every 12 hours",
+      "interval24h": "Every 24 hours",
+      "intervalOff": "Disabled"
+    }
   },
   "ui": {
     "refresh": "Refresh",
