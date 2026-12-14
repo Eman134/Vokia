@@ -26,7 +26,7 @@ import {
 import { useProjects } from './useProjects'
 
 const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col gap-3.5 overflow-y-auto ${PAGE_INSET_CLASSES}`
-const GRID_CLASSES = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3.5'
+const GRID_CLASSES = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-4'
 const EMPTY_PROJECT_ARROW = sketchCurvedArrow(
   { x: 10, y: 80 },
   { x: 96, y: 74 },

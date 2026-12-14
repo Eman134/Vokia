@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { MoreHorizontal, Pin } from 'lucide-vue-next'
 import { ICON_BUTTON_CLASSES } from '../../ui/handDrawn'
-import UiBadge from '../../ui/UiBadge.vue'
 import UiButton from '../../ui/UiButton.vue'
 import ProjectIcon from './ProjectIcon.vue'
 import { projectColorCss, projectColorOf } from './projectColors'
@@ -15,6 +15,9 @@ const emit = defineEmits<{ open: []; edit: []; pin: []; graph: []; scan: []; fil
 
 const { t } = useI18n()
 
+const menuOpen = ref(false)
+const menuRef = ref<HTMLElement | null>(null)
+
 const iconColor = computed(() => projectColorOf(props.project))
 const hasCustomImage = computed(() => isCustomProjectImage(props.project.symbol))
 const iconBadgeStyle = computed(() => ({
@@ -22,140 +25,192 @@ const iconBadgeStyle = computed(() => ({
     ? 'transparent'
     : `color-mix(in srgb, ${projectColorCss(iconColor.value)} 14%, transparent)`,
 }))
-const path = computed(() => props.project.path || PROJECTS_COPY.emptyPath)
-const originLabel = computed(() =>
-  props.project.originKind === 'github'
-    ? `${t('projects.githubOrigin')} · ${props.project.originRepo ?? ''}`
-    : t('projects.folderOrigin'),
-)
+
+const fullPath = computed(() => props.project.path || PROJECTS_COPY.emptyPath)
+
+const shortPath = computed(() => {
+  const raw = props.project.path.trim()
+  if (!raw) return PROJECTS_COPY.emptyPath
+  const parts = raw.split(/[\\/]/).filter(Boolean)
+  if (parts.length <= 2) return raw
+  return `…/${parts.slice(-2).join('/')}`
+})
+
+const subtitle = computed(() => {
+  if (props.project.originKind === 'github' && props.project.originRepo) {
+    return props.project.originRepo
+  }
+  return shortPath.value
+})
+
+const subtitleTitle = computed(() => {
+  if (props.project.originKind === 'github' && props.project.originRepo) {
+    return `${props.project.originRepo} · ${fullPath.value}`
+  }
+  return fullPath.value
+})
+
+function closeMenu() {
+  menuOpen.value = false
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && menuOpen.value) {
+    event.stopPropagation()
+    closeMenu()
+  }
+}
+
+function handleOutsideClick(event: MouseEvent) {
+  if (menuOpen.value && menuRef.value && !menuRef.value.contains(event.target as Node)) {
+    closeMenu()
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('mousedown', handleOutsideClick)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('mousedown', handleOutsideClick)
+})
+
+function runAction(action: () => void) {
+  closeMenu()
+  action()
+}
 </script>
 
 <template>
   <article
     :class="[
-      'relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-xl border bg-surface p-4 shadow-paper transition-[border-color,transform] duration-150 ease-out hover:border-ink/25 motion-reduce:transition-none',
-      project.selected ? 'border-ink/30 ring-1 ring-ink/15' : 'border-line',
+      'group relative flex min-w-0 cursor-pointer flex-col gap-3 rounded-xl border bg-surface p-4 shadow-paper transition-[border-color,box-shadow] duration-150 ease-out hover:border-ink/30 motion-reduce:transition-none',
+      project.selected ? 'border-accent/50 ring-1 ring-accent/20' : 'border-line',
     ]"
     data-testid="project-card"
+    @click="emit('open')"
   >
-    <header class="flex min-w-0 flex-wrap items-start justify-between gap-2">
-      <div class="flex min-w-[9rem] flex-1 items-center gap-2.5">
+    <header class="flex min-w-0 items-start justify-between gap-2.5">
+      <div class="flex min-w-0 flex-1 items-center gap-3">
         <span
-          class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-line/60"
+          class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full border border-line/60"
           :style="iconBadgeStyle"
         >
           <ProjectIcon
             :icon="project.symbol"
             :color="iconColor"
-            :class="hasCustomImage ? 'size-full' : 'size-4.5'"
+            :class="hasCustomImage ? 'size-full' : 'size-5'"
             data-testid="project-card-icon"
           />
         </span>
-        <div class="min-w-0">
-          <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-            <h2 class="truncate text-card-title font-bold text-ink">{{ project.name }}</h2>
-            <UiBadge v-if="project.selected" status="livre" label="Ativo" />
+
+        <div class="min-w-0 flex-1">
+          <div class="flex min-w-0 items-center gap-2">
+            <h2 class="truncate text-card-title font-semibold text-ink">{{ project.name }}</h2>
+            <span
+              v-if="project.selected"
+              class="inline-flex shrink-0 items-center gap-1 rounded-full bg-ok/15 px-2 py-0.5 text-tiny font-medium text-ok"
+            >
+              <span class="size-1.5 rounded-full bg-ok" aria-hidden="true" />
+              Ativo
+            </span>
           </div>
-          <p class="truncate font-mono text-meta text-muted" :title="path">{{ path }}</p>
+          <p class="truncate font-mono text-tiny text-muted" :title="subtitleTitle">
+            {{ subtitle }}
+          </p>
         </div>
       </div>
 
-      <div class="flex shrink-0 items-center gap-1">
-        <button
-          v-if="project.path.trim() !== ''"
-          type="button"
-          :class="[ICON_BUTTON_CLASSES, 'size-7!']"
-          :title="t('workspaceTree.toggleLabel')"
-          :aria-label="t('workspaceTree.toggleLabel')"
-          data-testid="project-card-files"
-          @click="emit('files')"
-        >
-          <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.3 1.5h4.7A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z" />
-          </svg>
-        </button>
+      <div class="flex shrink-0 items-center gap-1" @click.stop>
         <button
           type="button"
-          :class="[ICON_BUTTON_CLASSES, 'size-7!', project.pinned ? 'bg-accent-soft/60 text-accent!' : '']"
+          :class="[
+            ICON_BUTTON_CLASSES,
+            'size-7! transition-opacity',
+            project.pinned ? 'bg-accent-soft/60 text-accent! opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
+          ]"
           :title="project.pinned ? t('projects.unpin') : t('projects.pin')"
           :aria-label="project.pinned ? t('projects.unpin') : t('projects.pin')"
           :disabled="!project.pinned && project.path.trim() === ''"
           data-testid="project-card-pin"
           @click="emit('pin')"
         >
-          <svg class="size-3.5" viewBox="0 0 16 16" :fill="project.pinned ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9.8 2.2 13.8 6.2 11.4 7.3 9.7 10.6 5.4 6.3 8.7 4.6Z" />
-            <path d="M6.8 9.2 2.5 13.5" />
-          </svg>
+          <Pin class="size-3.5" :class="project.pinned && 'fill-current'" aria-hidden="true" />
         </button>
-        <button
-          type="button"
-          :class="[ICON_BUTTON_CLASSES, 'size-7!']"
-          :title="PROJECTS_COPY.edit"
-          :aria-label="PROJECTS_COPY.edit"
-          data-testid="project-card-edit"
-          @click="emit('edit')"
-        >
-          <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M11.5 2.5a1.5 1.5 0 0 1 2.1 2.1L5.4 12.8 2.5 13.5l.7-2.9Z" />
-          </svg>
-        </button>
+
+        <div ref="menuRef" class="relative">
+          <button
+            type="button"
+            :class="[ICON_BUTTON_CLASSES, 'size-7!']"
+            :title="PROJECTS_COPY.edit"
+            :aria-label="PROJECTS_COPY.edit"
+            :aria-expanded="menuOpen"
+            @click="menuOpen = !menuOpen"
+          >
+            <MoreHorizontal class="size-4" aria-hidden="true" />
+          </button>
+
+          <div
+            v-if="menuOpen"
+            role="menu"
+            class="absolute top-full right-0 z-30 mt-1 w-44 rounded-lg border border-line bg-surface p-1 shadow-xl"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-caption text-ink hover:bg-surface-2"
+              data-testid="project-card-edit"
+              @click="runAction(() => emit('edit'))"
+            >
+              {{ PROJECTS_COPY.edit }}
+            </button>
+            <button
+              v-if="project.path.trim() !== ''"
+              type="button"
+              role="menuitem"
+              class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-caption text-ink hover:bg-surface-2"
+              data-testid="project-card-files"
+              @click="runAction(() => emit('files'))"
+            >
+              {{ t('workspaceTree.toggleLabel') }}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-caption text-ink hover:bg-surface-2"
+              data-testid="project-card-graph"
+              @click="runAction(() => emit('graph'))"
+            >
+              {{ t('projects.graph') }}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              :disabled="scanning || project.path.trim() === ''"
+              class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-caption text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
+              data-testid="project-card-scan"
+              @click="runAction(() => emit('scan'))"
+            >
+              {{ scanning ? t('projects.scanningGraph') : t('projects.scanGraph') }}
+            </button>
+          </div>
+        </div>
       </div>
     </header>
-
-    <div class="flex min-w-0 flex-wrap items-center gap-2">
-      <UiBadge status="backlog" :label="originLabel" />
-    </div>
 
     <p v-if="project.description" class="line-clamp-2 text-pretty text-caption leading-relaxed text-muted">
       {{ project.description }}
     </p>
 
-    <footer class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-3">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <UiButton
-          variant="quiet"
-          size="sm"
-          class="gap-1.5"
-          data-testid="project-card-graph"
-          @press="emit('graph')"
-        >
-          <svg class="size-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="4" cy="4" r="2" />
-            <circle cx="12" cy="4.5" r="2" />
-            <circle cx="8" cy="12" r="2" />
-            <path d="M5.7 5.1L7 10.2M10.3 5.5L8.9 10.2M6 4.1l4 .3" />
-          </svg>
-          {{ t('projects.graph') }}
-        </UiButton>
-        <UiButton
-          variant="quiet"
-          size="sm"
-          class="gap-1.5"
-          data-testid="project-card-scan"
-          :disabled="scanning || project.path.trim() === ''"
-          @press="emit('scan')"
-        >
-          <svg
-            :class="['size-3.5 shrink-0', scanning && 'motion-safe:animate-spin']"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="8" cy="8" r="5.5" />
-            <path d="M8 8 11.5 5.5" />
-            <circle cx="8" cy="8" r="1.2" fill="currentColor" />
-          </svg>
-          {{ scanning ? t('projects.scanningGraph') : t('projects.scanGraph') }}
-        </UiButton>
-      </div>
-
-      <UiButton variant="primary" size="sm" data-testid="project-card-open" @press="emit('open')">
-        {{ PROJECTS_COPY.open }}
+    <footer class="mt-auto flex items-center justify-between gap-2 pt-1" @click.stop>
+      <span class="truncate text-tiny text-muted">
+        {{ project.originKind === 'github' ? t('projects.githubOrigin') : t('projects.folderOrigin') }}
+        <template v-if="scanning"> · {{ t('projects.scanningGraph') }}</template>
+      </span>
+      <UiButton variant="quiet" size="sm" data-testid="project-card-open" @press="emit('open')">
+        {{ PROJECTS_COPY.open }} →
       </UiButton>
     </footer>
   </article>
