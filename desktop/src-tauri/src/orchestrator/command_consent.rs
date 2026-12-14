@@ -2,7 +2,7 @@ use serde_json::Value;
 use tauri::AppHandle;
 
 use crate::events::{Agent, DecisionKind};
-use crate::i18n::{locale_from_app, tr};
+use crate::i18n::{format, locale_from_app, tr, Locale};
 use crate::mcp::SlotDecision;
 use crate::state::{AppState, PendingCommandConfirmation};
 
@@ -84,13 +84,24 @@ pub(crate) fn discard(state: &AppState, id: u64) {
     }
 }
 
+pub(crate) enum ConfirmationOutcome {
+    Executed(Value),
+    Failed(String),
+    Denied,
+}
+
+pub(crate) struct AnsweredConfirmation {
+    pub command: String,
+    pub outcome: ConfirmationOutcome,
+}
+
 // Fail-closed: qualquer resposta diferente de COMMAND_CONFIRM_ALLOW descarta sem executar.
 pub(crate) async fn apply_answer(
     app: &AppHandle,
     state: &AppState,
     id: u64,
     answer: &str,
-) -> Result<bool, FlowError> {
+) -> Result<Option<AnsweredConfirmation>, FlowError> {
     let entry = {
         let mut pending = state
             .pending_command_confirmations
@@ -99,19 +110,49 @@ pub(crate) async fn apply_answer(
         pending.remove(&id)
     };
     let Some(entry) = entry else {
-        return Ok(false);
+        return Ok(None);
     };
-    if answer.trim() == COMMAND_CONFIRM_ALLOW {
-        Box::pin(crate::commands::dispatcher::run_approved(
+    let outcome = if answer.trim() == COMMAND_CONFIRM_ALLOW {
+        match Box::pin(crate::commands::dispatcher::run_approved(
             app,
             entry.project_id,
             &entry.command,
             entry.arguments,
         ))
         .await
-        .map_err(FlowError::CommandConfirmation)?;
+        {
+            Ok(result) => ConfirmationOutcome::Executed(result),
+            Err(error) => ConfirmationOutcome::Failed(error),
+        }
+    } else {
+        ConfirmationOutcome::Denied
+    };
+    Ok(Some(AnsweredConfirmation {
+        command: entry.command,
+        outcome,
+    }))
+}
+
+// O agente recebeu só `awaiting_user_confirmation`: sem este aviso ele nunca sabe o desfecho e o turno morre ali.
+pub(crate) fn resume_text(locale: Locale, answered: &AnsweredConfirmation) -> String {
+    let command = answered.command.as_str();
+    match &answered.outcome {
+        ConfirmationOutcome::Executed(result) => format(
+            locale,
+            "dispatcher.confirmation.executed",
+            &[("command", command), ("result", &result.to_string())],
+        ),
+        ConfirmationOutcome::Failed(error) => format(
+            locale,
+            "dispatcher.confirmation.failed",
+            &[("command", command), ("error", error)],
+        ),
+        ConfirmationOutcome::Denied => format(
+            locale,
+            "dispatcher.confirmation.denied",
+            &[("command", command)],
+        ),
     }
-    Ok(true)
 }
 
 fn target_summary(arguments: &Value) -> Option<String> {

@@ -2,10 +2,15 @@
   "dispatcher": {
     "errors": {
       "uiOnly": "UI-only command (exclusive to the graphical interface; unavailable via MCP/CLI).",
-      "confirmPending": "Destructive action awaiting user confirmation on the decision card.",
+      "confirmPending": "Awaiting user confirmation on the decision card. Do not repeat the call: once the user answers, the result reaches you in a new message and you continue from there.",
       "crossProject": "Access denied: command '{command}' can only operate on the bound project ({bound}), not {pid}.",
       "invalidArgs": "Invalid arguments: {error}",
       "unknownCommand": "Command has no registered dispatch handler: {name}"
+    },
+    "confirmation": {
+      "executed": "The user confirmed the `{command}` command and it was executed. Result: {result}\nContinue the task from where you stopped, without calling this command again.",
+      "failed": "The user confirmed the `{command}` command, but it failed: {error}\nContinue the task taking this failure into account and explain to the user what happened.",
+      "denied": "The user declined the `{command}` command; it was not executed. Continue the task without this action or ask the user how they prefer to proceed."
     },
     "commands": {
       "cli_problem": {

@@ -128,6 +128,13 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
     let db_state = handle.state::<DbState>();
     let db = db_state.require().unwrap();
     let project_id = create_project(db, "Gamma", "/tmp/gamma");
+    // Responder retoma o agente; sem CLI a retomada falha antes de abrir qualquer processo.
+    // A continuação do agente é coberta em mcp_command_confirmation_tests, com CLI falsa.
+    handle.state::<AppState>().set_cli(Err(crate::claude::CliProblem {
+        reason: "sem CLI no teste".to_string(),
+        details: None,
+        fix_command: String::new(),
+    }));
     let created = tauri::async_runtime::block_on(dispatch_for_project(
         handle,
         None,
@@ -172,7 +179,7 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
         decision_id,
         COMMAND_CONFIRM_DENY,
     ))
-    .expect("responder recusa");
+    .expect_err("sem CLI a retomada do agente falha depois de aplicar a resposta");
     let snap_after_deny = db.list_backlog(project_id).unwrap();
     assert!(
         snap_after_deny.items.iter().any(|item| item.id == item_id),
@@ -196,7 +203,7 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
         decision_id_2,
         COMMAND_CONFIRM_ALLOW,
     ))
-    .expect("responder aprovação");
+    .expect_err("sem CLI a retomada do agente falha depois de aplicar a resposta");
     let snap_after_allow = db.list_backlog(project_id).unwrap();
     assert!(
         !snap_after_allow.items.iter().any(|item| item.id == item_id),
@@ -298,7 +305,7 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
     .unwrap();
     assert_eq!(
         confirm_en["message"],
-        "Destructive action awaiting user confirmation on the decision card."
+        "Awaiting user confirmation on the decision card. Do not repeat the call: once the user answers, the result reaches you in a new message and you continue from there."
     );
 
     db.save_setting(APP_LANGUAGE_SETTING, "pt-BR").unwrap();

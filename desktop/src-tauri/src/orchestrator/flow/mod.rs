@@ -10,6 +10,7 @@ use crate::attachments;
 use crate::agents::{Agent, AgentError, AgentProfile, AgentRegistry, Team};
 use crate::claude::{LimitName, ProjectAccess, TurnActivity, TurnUsage, UsageLimit};
 use crate::db::{BacklogItem, Db, DbError, DbState, OrchestrationSnapshot};
+use crate::i18n::locale_from_app;
 use crate::events::{AgentState, DecisionKind, Speaker, VokiaEvent};
 use crate::mcp::McpState;
 use crate::orchestration::counters::TaskCounters;
@@ -358,7 +359,7 @@ pub async fn answer_decision(
         return Ok(());
     }
     if command_consent::is_pending(state, id)? {
-        command_consent::apply_answer(app, state, id, answer).await?;
+        let answered = command_consent::apply_answer(app, state, id, answer).await?;
         record_orch_event(
             app,
             decision.project_id,
@@ -367,8 +368,13 @@ pub async fn answer_decision(
             "decision_answered",
             serde_json::json!({ "decisionId": id, "kind": "command_confirmation", "answer": answer }),
         );
-        reconcile_waiting(app, state, decision.project_id);
-        return Ok(());
+        return match answered {
+            Some(answered) => resume_after_confirmation(app, state, decision, &answered).await,
+            None => {
+                reconcile_waiting(app, state, decision.project_id);
+                Ok(())
+            }
+        };
     }
     record_orch_event(
         app,
@@ -400,6 +406,31 @@ pub async fn answer_decision(
     let result = handle_request(app, state, &text, decision.agent, project_id, context).await;
     if !matches!(result, Ok(RequestOutcome::Finished)) {
         reconcile_waiting(app, state, project_id);
+    }
+    result.map(|_| ())
+}
+
+// O comando pode ter apagado o próprio projeto (delete_project, erase_all_data): aí não há turno a retomar.
+async fn resume_after_confirmation(
+    app: &AppHandle,
+    state: &AppState,
+    decision: PendingDecision,
+    answered: &command_consent::AnsweredConfirmation,
+) -> Result<(), FlowError> {
+    let project_gone = matches!(
+        app.state::<DbState>().require()?.project(decision.project_id),
+        Err(DbError::ProjectNotFound(_))
+    );
+    if project_gone {
+        reconcile_waiting(app, state, decision.project_id);
+        return Ok(());
+    }
+    let text = command_consent::resume_text(locale_from_app(app), answered);
+    let mut context = RequestContext::new(None, decision.item_id, None);
+    context.silent = true;
+    let result = handle_request(app, state, &text, decision.agent, decision.project_id, context).await;
+    if !matches!(result, Ok(RequestOutcome::Finished)) {
+        reconcile_waiting(app, state, decision.project_id);
     }
     result.map(|_| ())
 }

@@ -2,10 +2,15 @@
   "dispatcher": {
     "errors": {
       "uiOnly": "Comando exclusivo da interface gráfica (não disponível via MCP/CLI).",
-      "confirmPending": "Ação destrutiva aguardando confirmação do usuário no cartão de decisão.",
+      "confirmPending": "Aguardando confirmação do usuário no cartão de decisão. Não repita a chamada: quando o usuário responder, o resultado chega a você numa nova mensagem e você continua a partir dali.",
       "crossProject": "Acesso negado: o comando '{command}' só pode operar no projeto vinculado ({bound}), não em {pid}.",
       "invalidArgs": "Argumentos inválidos: {error}",
       "unknownCommand": "Comando sem despacho registrado: {name}"
+    },
+    "confirmation": {
+      "executed": "O usuário confirmou o comando `{command}` e ele foi executado. Resultado: {result}\nContinue a tarefa de onde parou, sem chamar esse comando de novo.",
+      "failed": "O usuário confirmou o comando `{command}`, mas a execução falhou: {error}\nContinue a tarefa levando essa falha em conta e explique ao usuário o que aconteceu.",
+      "denied": "O usuário recusou o comando `{command}`; ele não foi executado. Continue a tarefa sem essa ação ou pergunte ao usuário como prefere seguir."
     },
     "commands": {
       "cli_problem": {
