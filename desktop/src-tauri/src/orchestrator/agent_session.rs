@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::{Duration, Instant};
 
@@ -109,7 +109,6 @@ async fn run_step(
     let Exchange {
         app,
         state,
-        cli,
         project,
         project_context,
         key,
@@ -160,9 +159,7 @@ async fn run_step(
         )?;
     }
     if candidates.is_empty() {
-        return Err(FlowError::CliUnavailable(format!(
-            "Nenhum provedor disponível para {agent}."
-        )));
+        return Err(crate::orchestrator::fallback::no_provider_error(app, team.name_of(agent)));
     }
     let grant_per_session = grants_per_session(app)?;
     let per_step = sessions.is_per_step();
@@ -173,6 +170,8 @@ async fn run_step(
             agent: agent.clone(),
         },
     };
+    let stop_epoch = state.sessions.stop_epoch(&store.key);
+    let stopped_by_user = || state.sessions.stop_epoch(&store.key) != stop_epoch;
     let mut fallback_reason: Option<OverrideReason> = None;
     let mut fallback_expires_at: Option<u64> = None;
     let mut original_limited: Option<(String, String, Option<ModelTier>, u64)> = None;
@@ -249,7 +248,7 @@ async fn run_step(
         } else {
             base
         };
-        let (program, mut user_args) = resolve_program_for(agent, &candidate.command, cli)?;
+        let (program, mut user_args) = resolve_program_for(agent, &candidate.command)?;
         user_args.extend(candidate.provider.resolve_effort_args(
             &candidate.model,
             candidate.reasoning_effort.as_deref(),
@@ -411,6 +410,7 @@ async fn run_step(
                     {
                         Err(error)
                             if call.resume_session.is_some()
+                                && !stopped_by_user()
                                 && !error.is_limit()
                                 && !error.is_model_unavailable() =>
                         {
@@ -540,6 +540,7 @@ async fn run_step(
                     usage: Some(normalized_usage),
                 });
             }
+            Err(_) if stopped_by_user() => return Err(interrupted_error(app)),
             Err(err) => {
                 if let Some((err_provider, reason)) = err.auth_or_billing() {
                     let target_provider = err_provider.unwrap_or(&candidate.cli).to_string();
@@ -618,9 +619,14 @@ async fn run_step(
             }
         }
     }
-    Err(FlowError::CliUnavailable(format!(
-        "Nenhum provedor disponível para {agent}."
-    )))
+    Err(crate::orchestrator::fallback::no_provider_error(app, team.name_of(agent)))
+}
+
+pub(super) fn interrupted_error(app: &AppHandle) -> FlowError {
+    FlowError::Interrupted(crate::i18n::text(
+        crate::i18n::locale_from_app(app),
+        "orchestrator.interruptedByUser",
+    ).to_string())
 }
 
 // Banco ausente vira lista vazia, como nas demais leituras do prompt; só as pausas do projeto da troca contam.
@@ -1089,6 +1095,7 @@ pub(super) struct AgentSession {
     pub(super) last_used: Option<Instant>,
     pub(super) granted: Arc<StdMutex<HashSet<String>>>,
     pub(super) pid: Arc<AtomicU32>,
+    pub(super) stops: Arc<AtomicU64>,
     pub(super) place: Option<Place>,
     pub(super) provider_key: Option<(String, String)>,
     pub(super) preloaded_at: Option<Instant>,
@@ -1130,6 +1137,7 @@ impl AgentSession {
     ) -> Result<Option<Reply>, FlowError> {
         let place = Place::of(project, call);
         let provider_key = (call.adapter.config().id.clone(), call.model.clone());
+        let stop_epoch = self.stops.load(Ordering::SeqCst);
         let mut next = self.first_attempt(store, &place, &provider_key).await?;
         while let Some(attempt) = next {
             let was_unused_preload = self.is_unused_preload();
@@ -1154,6 +1162,7 @@ impl AgentSession {
                 // Morte no meio da resposta de um processo já em uso: reenviar poderia repetir um comando; o erro vai ao feed.
                 Err(error)
                     if error.is_session_loss()
+                        && self.stops.load(Ordering::SeqCst) == stop_epoch
                         && (attempt != Attempt::Reuse || was_unused_preload) =>
                 {
                     if attempt == Attempt::Resume || was_unused_preload {
@@ -1453,7 +1462,6 @@ pub(super) fn open_preloaded_session(
     paused: &[Agent],
     project_context: &str,
     candidate: &ResolvedCandidate,
-    cli: &Path,
 ) -> Result<PreloadedSession, FlowError> {
     let scope = tool_scope(orchestration, agent);
     let mcp = if candidate.provider.has_tools() {
@@ -1510,7 +1518,7 @@ pub(super) fn open_preloaded_session(
     } else {
         base
     };
-    let (program, user_args) = resolve_program_for(agent, &candidate.command, cli)?;
+    let (program, user_args) = resolve_program_for(agent, &candidate.command)?;
     let store = SessionStore {
         app,
         key: SessionKey {

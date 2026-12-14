@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -239,10 +238,9 @@ async fn consult(
         .ok_or_else(|| "o agente Advisor não existe".to_string())?;
     profile.model_tier = Some(tier);
     let role = profile.extra_instructions.clone();
-    let cli = state.cli().unwrap_or_else(|_| PathBuf::from("claude"));
     let advisor = Agent::advisor();
     let started_at = Instant::now();
-    let turn = ask_with_fallback(app, &state, &cli, &advisor, &profile, prompt, &role);
+    let turn = ask_with_fallback(app, &state, &advisor, &profile, prompt, &role);
     match tokio::time::timeout(TURN_TIMEOUT, turn).await {
         Ok(Ok(reply)) => {
             let duration_ms = started_at.elapsed().as_millis() as u64;

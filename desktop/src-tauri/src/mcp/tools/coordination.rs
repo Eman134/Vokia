@@ -11,7 +11,7 @@ use crate::db::{
     REQUEST_KIND_VALUES, WHEN_EVENT_VALUES,
 };
 use crate::events::{RequestProposal, VokiaEvent};
-use crate::i18n::{format, locale_from_app, Locale};
+use crate::i18n::{format, locale_from_app, text, Locale};
 use crate::orchestration::policy::check_intent;
 use crate::orchestrator::delegation_brief::{role_summary, BriefFields};
 use crate::orchestrator::{variables_listing, with_cache};
@@ -25,7 +25,7 @@ use super::{
     refusal_or_system, to_json, ToolText, VARIABLES_FAILURE, DECISION_ALREADY_REGISTERED,
     DECISION_REGISTERED, DELEGATIONS_HEADER, DELEGATION_CONTINUE,
     DELEGATION_GENERAL_KIND, DELEGATION_LIMIT, DELEGATION_NO_ITEM,
-    DELEGATION_NOTICE_STATUS, DELEGATION_PENDING_STATUS, DELEGATION_REGISTERED, DELEGATION_REPLACED,
+    DELEGATION_NO_PROVIDER, DELEGATION_NO_TOOLS, DELEGATION_NOTICE_STATUS, DELEGATION_PENDING_STATUS, DELEGATION_REGISTERED, DELEGATION_REPLACED,
     DELEGATION_TO_SELF, EMPTY_VALUE, INVALID_OP, MAX_DELEGATIONS_PER_REPLY, NON_INTEGER_VALUE, NO_VARIABLES_IN_EXCHANGE, OP_APPEND, OP_SET,
     PROBLEM_ACTIVITY, PROBLEM_EMPTY, PROBLEM_EVENT, PROBLEM_NOTICE, PROBLEM_RECORDED,
     PROPOSAL_ALREADY_REGISTERED, PROPOSAL_EMPTY_TITLE, PROPOSAL_REGISTERED,
@@ -186,6 +186,7 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
         returns: args.returns,
     };
     brief.validate(notify)?;
+    let locale = locale_from_app(app);
     let team = app
         .state::<AgentRegistry>()
         .team()
@@ -198,16 +199,17 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
             .filter(|profile| profile.id != binding.agent)
             .map(|profile| profile.name.as_str())
             .collect();
-        return Err(format!(
-            "Não existe agente chamado {name}. Colegas: {}.",
-            colleagues.join(", ")
+        return Err(format(
+            locale,
+            DELEGATION_UNKNOWN_AGENT,
+            &[("name", name), ("colleagues", &colleagues.join(", "))],
         ));
     };
     if helper == binding.agent {
-        return Err(DELEGATION_TO_SELF.to_string());
+        return Err(text(locale, DELEGATION_TO_SELF).to_string());
     }
-    let kind = optional_choice(args.kind.as_deref(), REQUEST_KIND_VALUES, KIND_INVALID)?;
-    let event = optional_choice(args.event.as_deref(), WHEN_EVENT_VALUES, EVENT_INVALID)?;
+    let kind = optional_choice(args.kind.as_deref(), REQUEST_KIND_VALUES, KIND_INVALID, locale)?;
+    let event = optional_choice(args.event.as_deref(), WHEN_EVENT_VALUES, EVENT_INVALID, locale)?;
     let item_id = args
         .item_id
         .as_deref()
@@ -216,25 +218,28 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
         .map(str::to_string)
         .or_else(|| binding.slot.lock().item_id.clone());
     if item_id.is_some() && !notify {
-        let providers = app.state::<crate::providers::ProviderRegistry>();
-        let has_tools = team
-            .profile(&helper)
-            .is_some_and(|profile| crate::orchestrator::cli_has_tools(&profile.cli, &providers));
-        if !has_tools {
-            return Err(format!(
-                "{} usa uma CLI sem suporte a ferramentas (MCP ou Vokia CLI) e não pode receber delegação de card.",
-                team.name_of(&helper)
-            ));
+        // O provedor efetivo pode vir do LLM padrão escolhido pelo usuário, não só do perfil do agente.
+        let provider = crate::orchestrator::fallback::effective_provider_for(
+            app,
+            &app.state::<crate::state::AppState>(),
+            &team,
+            &helper,
+            None,
+        );
+        let missing = match provider {
+            None => Some(DELEGATION_NO_PROVIDER),
+            Some(provider) if !provider.has_tools() => Some(DELEGATION_NO_TOOLS),
+            Some(_) => None,
+        };
+        if let Some(key) = missing {
+            return Err(format(locale, key, &[("agent", team.name_of(&helper))]));
         }
     }
     check_item(app, binding.project_id, item_id.as_deref())?;
     let solo_mode = is_solo_card(app, binding.project_id, item_id.as_deref());
     let is_observer_consult = matches!(kind, Some("revisar") | Some("pesquisar"));
     if solo_mode && !notify && binding.agent != Agent::ember() && !is_observer_consult {
-        return Err(
-            "Este card está em modo 'ponta a ponta' (solo): execute a implementação diretamente sem delegar etapas de execução. Se quiser opinião ou revisão pontual de outro agente, consulte-o como observador/revisor usando kind=\"revisar\" ou kind=\"pesquisar\"."
-                .to_string(),
-        );
+        return Err(text(locale, DELEGATION_SOLO_CARD).to_string());
     }
     let intent = DelegationIntent {
         kind: kind.map(str::to_string),
@@ -243,7 +248,6 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
         ping_seconds: args.ping_seconds,
         notify,
     };
-    let locale = locale_from_app(app);
     check_delegation_room(&binding.slot.lock().delegations, &helper, &intent, locale)?;
     let snapshot = orchestration_snapshot(app)?;
     if !notify {
@@ -263,7 +267,7 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
         let role = role_summary(app, &team, snapshot.as_ref(), &helper);
         let rendered = brief.render(&role, intent.kind.as_deref(), intent.item_id.as_deref());
         if solo_mode && is_observer_consult && binding.agent != Agent::ember() {
-            format!("{SOLO_OBSERVER_BANNER}\n\n{rendered}")
+            format!("{}\n\n{rendered}", text(locale, SOLO_OBSERVER_BANNER))
         } else {
             rendered
         }
@@ -278,7 +282,7 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
     let headline = match slot
         .delegations
         .iter()
-        .position(|registered| same_slot(registered, &delegation.agent, &delegation.intent))
+        .position(|registered| registered.same_slot(&delegation.agent, &delegation.intent))
     {
         Some(index) => {
             let headline = format(
@@ -297,11 +301,7 @@ pub(super) fn delegate(app: &AppHandle, binding: &Binding, args: DelegateArgs) -
     Ok(delegation_registered(&headline, &slot.delegations, &team, locale))
 }
 
-const SOLO_OBSERVER_BANNER: &str = "\
-[Modo observador/revisor — card em execução ponta a ponta]\n\
-Você está participando apenas como observador e revisor para este card.\n\
-NÃO edite arquivos, NÃO altere código e NÃO delegue etapas para outros agentes.\n\
-Responda de forma concisa apenas com sua opinião, parecer técnico, riscos ou sugestões de melhoria para o responsável.";
+const SOLO_OBSERVER_BANNER: &str = "mcpResults.soloObserverBanner";
 
 fn is_solo_card(app: &AppHandle, project_id: i64, item_id: Option<&str>) -> bool {
     let Some(id) = item_id else {
@@ -318,11 +318,6 @@ fn is_solo_card(app: &AppHandle, project_id: i64, item_id: Option<&str>) -> bool
         == Some("solo")
 }
 
-fn same_slot(registered: &Delegation, helper: &Agent, intent: &DelegationIntent) -> bool {
-    registered.agent == *helper
-        && registered.intent.item_id == intent.item_id
-        && registered.intent.kind == intent.kind
-}
 
 // Substituir não ocupa vaga nova; o teto é só de pedidos de trabalho, para um aviso não tomar a vaga de uma delegação.
 fn check_delegation_room(
@@ -333,7 +328,7 @@ fn check_delegation_room(
 ) -> Result<(), String> {
     let work = registered
         .iter()
-        .filter(|delegation| !delegation.intent.notify && !same_slot(delegation, helper, intent))
+        .filter(|delegation| !delegation.intent.notify && !delegation.same_slot(helper, intent))
         .count();
     if !intent.notify && work >= MAX_DELEGATIONS_PER_REPLY {
         return Err(format(
@@ -395,13 +390,18 @@ fn delegation_registered(
     )
 }
 
-const KIND_INVALID: &str = "Tipo de pedido inválido.";
-const EVENT_INVALID: &str = "Evento inválido.";
+const KIND_INVALID: &str = "mcpResults.delegationKindInvalid";
+const EVENT_INVALID: &str = "mcpResults.delegationEventInvalid";
+const CHOICE_ALLOWED: &str = "mcpResults.choiceAllowed";
+const ITEM_NOT_IN_BACKLOG: &str = "mcpResults.itemNotInBacklog";
+const DELEGATION_UNKNOWN_AGENT: &str = "mcpResults.delegationUnknownAgent";
+const DELEGATION_SOLO_CARD: &str = "mcpResults.delegationSoloCard";
 
 fn optional_choice<'a>(
     value: Option<&'a str>,
     allowed: &[&str],
     invalid: &str,
+    locale: Locale,
 ) -> Result<Option<&'a str>, String> {
     let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
         return Ok(None);
@@ -409,7 +409,11 @@ fn optional_choice<'a>(
     if allowed.contains(&value) {
         Ok(Some(value))
     } else {
-        Err(format!("{invalid} Use um destes: {}.", allowed.join(", ")))
+        Err(format(
+            locale,
+            CHOICE_ALLOWED,
+            &[("invalid", text(locale, invalid)), ("allowed", &allowed.join(", "))],
+        ))
     }
 }
 
@@ -426,9 +430,7 @@ fn check_item(app: &AppHandle, project_id: i64, item: Option<&str>) -> Result<()
     if backlog.items.iter().any(|candidate| candidate.id == item) {
         Ok(())
     } else {
-        Err(format!(
-            "O item {item} não existe no backlog deste projeto."
-        ))
+        Err(format(locale_from_app(app), ITEM_NOT_IN_BACKLOG, &[("item", item)]))
     }
 }
 

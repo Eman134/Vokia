@@ -229,7 +229,6 @@ pub(crate) async fn scan_project_graph_for_project(
         .ok_or_else(|| "Nenhum agente configurado para varrer o repositório.".to_string())?;
 
     let state = app.state::<AppState>();
-    let default_cli = state.cli().map_err(|problem| problem.reason)?;
 
     let role = format!(
         "Você é {}, especialista em mapear repositórios em grafos de conhecimento (estilo MemPalace wings/rooms + ai-memory + Vesalius). \
@@ -256,7 +255,6 @@ pub(crate) async fn scan_project_graph_for_project(
     let reply = ask_project_readonly_with_fallback(
         app,
         &state,
-        &default_cli,
         &profile.id,
         &profile,
         project.id,

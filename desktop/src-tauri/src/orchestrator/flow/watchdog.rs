@@ -19,6 +19,9 @@ use crate::state::{
 use super::super::emit::{emit, emit_artifacts_changed, emit_backlog_changed};
 use super::super::error::{FlowError, RequestOutcome};
 use super::super::memory_review;
+use super::super::runs::is_agent_paused;
+use super::super::task_card;
+use crate::i18n::{format, locale_from_app};
 use super::super::project_context::load_project;
 use super::batch::{
     base_agent, close_branch, finish_item, flush_card_settlements_if_settled,
@@ -44,9 +47,10 @@ pub(crate) fn spawn_delegation_watchdog(app: AppHandle) {
 const STALL_AFTER_SECS: i64 = 180;
 const STALL_AFTER_MS: i64 = STALL_AFTER_SECS * 1000;
 const MAX_STAGE_RESENDS: i64 = MAX_WATCHDOG_RETRIES as i64;
-const STALL_RESEND_TEXT: &str = "A task {item} parou na sua etapa, sem movimento. Retome o trabalho desta etapa de onde ele parou.";
-const STALL_ESCALATE_TEXT: &str = "A task {item} está parada na etapa de {agent}, sem movimento depois de {retries} reenvios. Decida como seguir: retome com quem tem o contexto, reenvie ao nó certo ou conclua a task.";
-const STALL_NO_LEADER_TEXT: &str = "A task {item} parou na etapa de {agent} e não há líder para retomá-la.";
+const STALL_RESEND_TEXT: &str = "orchestrator.stall.resend";
+const STALL_ESCALATE_TEXT: &str = "orchestrator.stall.escalate";
+const STALL_NO_LEADER_TEXT: &str = "orchestrator.stall.noLeader";
+const COLUMN_IN_PROGRESS: &str = "In progress";
 
 pub(super) fn sweep_stalled_stages(app: &AppHandle) {
     let db_state = app.state::<DbState>();
@@ -57,6 +61,7 @@ pub(super) fn sweep_stalled_stages(app: &AppHandle) {
         return;
     };
     let state = app.state::<AppState>();
+    let locale = locale_from_app(app);
     for stage in stalled {
         let Some(agent) = Agent::from_stored(&stage.agent) else {
             continue;
@@ -68,12 +73,15 @@ pub(super) fn sweep_stalled_stages(app: &AppHandle) {
         if has_open_decision_for(&state, stage.project_id, &agent, Some(item)) {
             continue;
         }
+        if held_by_user(app, db, stage.project_id, &agent, item) {
+            continue;
+        }
         match stages::stall_action(stage.retries, MAX_STAGE_RESENDS) {
             StallAction::Resend => {
                 if db.bump_task_stage_retry(stage.project_id, item).is_err() {
                     continue;
                 }
-                let text = STALL_RESEND_TEXT.replace("{item}", item);
+                let text = format(locale, STALL_RESEND_TEXT, &[("item", item)]);
                 spawn_silent_stage_request(app, stage.project_id, item, agent, &text);
                 let _ = emit_stage(app, stage.project_id, item);
             }
@@ -96,16 +104,23 @@ pub(super) fn sweep_stalled_stages(app: &AppHandle) {
                         if leader != agent
                             && !has_open_decision_for(&state, stage.project_id, &leader, Some(item)) =>
                     {
-                        let text = STALL_ESCALATE_TEXT
-                            .replace("{item}", item)
-                            .replace("{agent}", agent.as_str())
-                            .replace("{retries}", &stage.retries.to_string());
+                        let text = format(
+                            locale,
+                            STALL_ESCALATE_TEXT,
+                            &[
+                                ("item", item),
+                                ("agent", agent.as_str()),
+                                ("retries", &stage.retries.to_string()),
+                            ],
+                        );
                         spawn_silent_stage_request(app, stage.project_id, item, leader, &text);
                     }
                     _ => {
-                        let message = STALL_NO_LEADER_TEXT
-                            .replace("{item}", item)
-                            .replace("{agent}", agent.as_str());
+                        let message = format(
+                            locale,
+                            STALL_NO_LEADER_TEXT,
+                            &[("item", item), ("agent", agent.as_str())],
+                        );
                         record_on_card(app, stage.project_id, item, &message);
                         let _ = emit(app, VokiaEvent::Error { message });
                     }
@@ -113,6 +128,16 @@ pub(super) fn sweep_stalled_stages(app: &AppHandle) {
             }
         }
     }
+}
+
+// Parada pedida pelo usuário (agente ou task pausada, card fora de execução) não é etapa travada: não gasta tentativa.
+pub(super) fn held_by_user(app: &AppHandle, db: &crate::db::Db, project_id: i64, agent: &Agent, item_id: &str) -> bool {
+    if is_agent_paused(app, project_id, agent) || task_card::is_item_paused(app, project_id, Some(item_id)) {
+        return true;
+    }
+    let root = task_card::execution_root(db, project_id, item_id);
+    !db.read_card(project_id, &root)
+        .is_ok_and(|card| card.column.as_deref() == Some(COLUMN_IN_PROGRESS))
 }
 
 // Líder do time em que o agente está posicionado.

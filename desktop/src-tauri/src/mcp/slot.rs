@@ -87,6 +87,13 @@ pub struct Delegation {
     pub intent: DelegationIntent,
 }
 
+impl Delegation {
+    // Mesmo agente, item e tipo: a nova delegação substitui esta em vez de ocupar outra vaga.
+    pub fn same_slot(&self, agent: &Agent, intent: &DelegationIntent) -> bool {
+        self.agent == *agent && self.intent.item_id == intent.item_id && self.intent.kind == intent.kind
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct SlotState {
     pub item_id: Option<String>,
@@ -117,8 +124,16 @@ impl ExchangeOutcome {
         self.confirmations.extend(other.confirmations);
         self.decision = other.decision.or(self.decision.take());
         self.proposal = other.proposal.or(self.proposal.take());
-        if !other.delegations.is_empty() {
-            self.delegations = other.delegations;
+        // A tentativa nova soma às anteriores; só a delegação do mesmo agente, item e tipo é substituída.
+        for delegation in other.delegations {
+            match self
+                .delegations
+                .iter()
+                .position(|known| known.same_slot(&delegation.agent, &delegation.intent))
+            {
+                Some(index) => self.delegations[index] = delegation,
+                None => self.delegations.push(delegation),
+            }
         }
         self.variables.absorb(other.variables);
     }

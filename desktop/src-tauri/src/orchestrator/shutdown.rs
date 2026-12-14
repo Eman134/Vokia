@@ -31,6 +31,9 @@ pub fn graceful_shutdown(app: &AppHandle, state: &AppState) -> ShutdownReport {
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0);
 
+    // Antes do checkpoint do WAL: o que esperava em memória entra no banco com o resto.
+    let _ = crate::orchestrator::save_pending(app, state);
+
     let interrupted_runs = app
         .try_state::<DbState>()
         .and_then(|db_state| db_state.db().map(|db| {

@@ -230,7 +230,6 @@ async fn check_goal(
     let Exchange {
         app,
         state,
-        cli,
         key,
         definition,
         team,
@@ -255,7 +254,6 @@ async fn check_goal(
         let reply = match super::fallback::ask_with_fallback(
             app,
             state,
-            cli,
             &key.agent,
             profile,
             &attempt_message,

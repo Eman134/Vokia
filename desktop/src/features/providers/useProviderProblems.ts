@@ -1,7 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { useRoster } from '../team/useRoster'
-import { recheckCli } from '../team/teamApi'
 import { useProviders } from './useProviders'
 import type { ProviderWithStatus } from './providersApi'
 
@@ -48,8 +47,6 @@ export const useProviderProblems = defineStore('providerProblems', () => {
   })
 
   async function refresh(): Promise<void> {
-    // A CLI padrão do app é localizada na partida; sem isto, instalar depois só valeria após reiniciar.
-    await recheckCli()
     await providers.load()
   }
 

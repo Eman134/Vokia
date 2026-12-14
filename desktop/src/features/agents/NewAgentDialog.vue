@@ -50,7 +50,6 @@ const dialog = ref<HTMLElement>()
 const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
 
 const usedAvatars = new Set(roster.agents.map((agent) => agent.avatar))
-const firstPreset = roster.presets[0]
 // O próprio agente em edição mantém o avatar dele; os demais aparecem como em uso.
 const avatarOwners = computed<Record<string, string>>(() =>
   Object.fromEntries(
@@ -67,13 +66,13 @@ const avatar = ref(
 )
 const isBuiltin = computed(() => props.agent?.builtin ?? false)
 const followDefaultLlm = ref(props.agent?.followDefaultLlm ?? true)
-const cli = ref(props.agent?.cli ?? firstPreset?.id ?? '')
+const cli = ref(props.agent?.cli ?? '')
 const preset = computed(() => roster.presets.find((candidate) => candidate.id === cli.value))
 const modelMode = ref<'tier' | 'custom'>(
   props.agent && props.agent.modelTier == null ? 'custom' : 'tier',
 )
 const modelTier = ref<ModelTier>(props.agent?.modelTier ?? 'intermediate')
-const model = ref(props.agent?.model ?? firstPreset?.defaultModel ?? '')
+const model = ref(props.agent?.model ?? '')
 const reasoningEffort = ref<ReasoningEffort | null>(
   normalizeReasoningEffort(props.agent?.reasoningEffort),
 )

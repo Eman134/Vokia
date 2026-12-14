@@ -13,6 +13,7 @@ const APP_LANGUAGE_VALUES: &[&str] = &["auto", "pt-BR", "en", "en-US", "es"];
 pub const SETTING_PERMISSION_GRANT: &str = "permission_grant";
 pub const SETTING_AUTO_TRIAGE: &str = "auto_triage";
 pub const SETTING_ACTIVE_LLM: &str = "active_llm";
+pub const SETTING_PENDING_ORCHESTRATION: &str = "pending_orchestration";
 pub const SETTING_LLM_FALLBACK: &str = "llm_fallback";
 pub const SETTING_WEB_SEARCH: &str = "web_search";
 pub const SETTING_FIRECRAWL: &str = "firecrawl";
@@ -98,6 +99,7 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     ),
     (SETTING_USER_AVATAR, SettingRule::Json),
     (SETTING_ACTIVE_LLM, SettingRule::Json),
+    (SETTING_PENDING_ORCHESTRATION, SettingRule::Json),
     (SETTING_LLM_FALLBACK, SettingRule::Json),
     (SETTING_WEB_SEARCH, SettingRule::Json),
     (SETTING_FIRECRAWL, SettingRule::Json),

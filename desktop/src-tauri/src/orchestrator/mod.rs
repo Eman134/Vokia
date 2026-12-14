@@ -42,7 +42,7 @@ pub(crate) mod validation;
 pub(crate) mod web_search;
 pub(crate) mod work_steps;
 
-pub(crate) use adapters::{cli_has_tools, test_persistent_provider};
+pub(crate) use adapters::test_persistent_provider;
 pub(crate) use archive::remove_archive;
 pub(crate) use emit::{
     emit, emit_artifacts_changed, emit_backlog_changed, emit_feed_note, emit_message,
@@ -64,7 +64,8 @@ pub(crate) use memory_review::{
 pub use runs::resume_run;
 pub(crate) use runs::emit_agent_pauses_changed;
 pub(crate) use flow::{
-    active_instances, all_active_instances, drain_waiting_for_project, forget_project, has_flow,
+    active_instances, all_active_instances, forget_project, has_flow, release_held, restore_pending,
+    save_pending,
     queue_metrics, restore_flow_queue, stop_agent_turn, stop_task_flow, QueueMetricsSnapshot,
 };
 pub(crate) use session_pool::{schedule_preload, spawn_idle_reaper, SessionPool};

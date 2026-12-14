@@ -1,13 +1,12 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use crate::claude::{CliProblem, TurnActivity, TurnUsage};
+use crate::claude::{TurnActivity, TurnUsage};
 use crate::console_log::ConsoleLog;
-use crate::events::{Agent, AgentState};
+use crate::events::{Agent, AgentState, Speaker};
 use crate::orchestrator::continuation::ContinuationRegistry;
 use crate::orchestrator::fallback::{CooldownTracker, TemporaryOverride};
 use crate::orchestrator::turn_plan::TurnPlanStore;
@@ -18,8 +17,8 @@ use crate::session_key::SessionKey;
 use crate::task::{Cache, TaskRecord};
 use crate::usage::UsageEngine;
 
+#[derive(Default)]
 pub struct AppState {
-    cli: Mutex<Result<PathBuf, CliProblem>>,
     pub cache: Mutex<HashMap<i64, Cache>>,
     pub flow: Mutex<FlowQueue>,
     pub sessions: SessionPool,
@@ -38,40 +37,6 @@ pub struct AppState {
     pub memory_review_active: AtomicBool,
     pub task_cards: crate::orchestrator::task_card::TaskCardQueue,
     pub pty: PtyManager,
-}
-
-impl AppState {
-    pub fn new(cli: Result<PathBuf, CliProblem>) -> Self {
-        Self {
-            cli: Mutex::new(cli),
-            cache: Mutex::new(HashMap::new()),
-            flow: Mutex::new(FlowQueue::default()),
-            sessions: SessionPool::default(),
-            archive: Mutex::new(Vec::new()),
-            permissions: PermissionBroker::default(),
-            decisions: Mutex::new(HashMap::new()),
-            pending_command_confirmations: Mutex::new(HashMap::new()),
-            console: ConsoleLog::default(),
-            cooldowns: Mutex::new(CooldownTracker::default()),
-            temporary_overrides: Mutex::new(HashMap::new()),
-            usage: UsageEngine::default(),
-            economy: Default::default(),
-            routing: Default::default(),
-            turn_plans: TurnPlanStore::default(),
-            continuations: ContinuationRegistry::default(),
-            task_cards: Default::default(),
-            memory_review_active: AtomicBool::new(false),
-            pty: PtyManager::default(),
-        }
-    }
-
-    pub fn cli(&self) -> Result<PathBuf, CliProblem> {
-        self.cli.lock().unwrap_or_else(|e| e.into_inner()).clone()
-    }
-
-    pub fn set_cli(&self, cli: Result<PathBuf, CliProblem>) {
-        *self.cli.lock().unwrap_or_else(|e| e.into_inner()) = cli;
-    }
 }
 
 pub struct PendingDecision {
@@ -170,7 +135,7 @@ pub struct QueuedJob {
     pub queued_at: Instant,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WaitingReason {
     Paused,
@@ -239,11 +204,48 @@ pub struct FlowQueue {
     pub agent_channels: HashMap<(i64, Agent), i64>,
     // Agentes em turn.requesters aguardando resposta em um run_turns ativo, indexados pela chave do fluxo.
     pub turn_waiters: HashMap<SessionKey, Vec<Agent>>,
-    // Wakeups do líder adiados enquanto ele ainda estava executando outro turno.
-    pub deferred_wakes: HashMap<(i64, Agent), DeferredWake>,
+    // Wakeups do líder adiados (ocupado, pausado ou com decisão aberta), em ordem de chegada: nenhum substitui outro.
+    pub deferred_wakes: HashMap<(i64, Agent), Vec<DeferredWake>>,
+    // Pedidos entre agentes segurados por agente pausado ou decisão aberta no card; voltam quando a trava sai.
+    pub held_requests: Vec<HeldRequest>,
 }
 
-#[derive(Clone)]
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HeldRequest {
+    pub project_id: i64,
+    pub from: Speaker,
+    pub recipient: Agent,
+    pub text: String,
+    pub context: RequestContext,
+}
+
+impl FlowQueue {
+    pub fn defer_wake(&mut self, project_id: i64, leader_base: Agent, wake: DeferredWake) {
+        self.deferred_wakes
+            .entry((project_id, leader_base))
+            .or_default()
+            .push(wake);
+    }
+
+    pub fn take_deferred_wakes(
+        &mut self,
+        matches: impl Fn(i64, &DeferredWake) -> bool,
+    ) -> Vec<DeferredWake> {
+        let mut taken = Vec::new();
+        self.deferred_wakes.retain(|(project_id, _), wakes| {
+            let (out, kept): (Vec<_>, Vec<_>) =
+                std::mem::take(wakes).into_iter().partition(|wake| matches(*project_id, wake));
+            taken.extend(out);
+            *wakes = kept;
+            !wakes.is_empty()
+        });
+        taken
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DeferredWake {
     pub leader: Agent,
     pub from_agent: Agent,

@@ -128,13 +128,8 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
     let db_state = handle.state::<DbState>();
     let db = db_state.require().unwrap();
     let project_id = create_project(db, "Gamma", "/tmp/gamma");
-    // Responder retoma o agente; sem CLI a retomada falha antes de abrir qualquer processo.
+    // Responder retoma o agente; sem provedor escolhido a retomada falha antes de abrir qualquer processo.
     // A continuação do agente é coberta em mcp_command_confirmation_tests, com CLI falsa.
-    handle.state::<AppState>().set_cli(Err(crate::claude::CliProblem {
-        reason: "sem CLI no teste".to_string(),
-        details: None,
-        fix_command: String::new(),
-    }));
     let created = tauri::async_runtime::block_on(dispatch_for_project(
         handle,
         None,

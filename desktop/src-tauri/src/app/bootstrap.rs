@@ -67,6 +67,8 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     tauri::async_runtime::spawn(crate::orchestrator::restore_flow_queue(
         app.handle().clone(),
     ));
+    // Depois do MCP e das decisões: os pedidos reapresentados podem abrir turnos. Falha aqui não impede a abertura.
+    let _ = crate::orchestrator::restore_pending(app.handle());
     crate::orchestrator::spawn_idle_reaper(app.handle().clone());
     crate::orchestrator::spawn_dead_worktree_sweeper(app.handle().clone());
     crate::pty::manager::spawn_session_tracker(app.handle().clone());

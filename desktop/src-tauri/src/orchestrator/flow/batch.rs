@@ -6,6 +6,7 @@ use crate::agents::{replica_of, Agent, AgentRegistry, Team};
 use crate::claude::{TurnActivity, TurnUsage};
 use crate::db::{is_stage_finished, DbState, FlowEdge, OrchestrationSnapshot, FLOW_END, GATEWAY_PARALLEL, LINK_FLOW};
 use crate::events::{AgentState, DecisionKind, Speaker, VokiaEvent};
+use crate::i18n::locale_from_app;
 use crate::mcp::SlotDecision;
 use crate::orchestration::instances;
 use crate::orchestration::policy::{
@@ -388,7 +389,7 @@ fn join_batch(
             state,
             batch.project_id,
             &target,
-            &format!("Resultados dos ramos:\n\n{text}"),
+            &crate::i18n::format(locale_from_app(app), "orchestrator.wake.branchResults", &[("results", &text)]),
             context,
             max_instances,
             max_parallel,
@@ -410,12 +411,8 @@ fn join_batch(
         .is_some_and(|item| has_pending_plan_stages(app, batch.project_id, item));
     if gate == HUMAN_GATE_NEVER || (gate == HUMAN_GATE_END && pending_stages) {
         let wake_text = match batch.item_id.as_deref() {
-            Some(item) => format!(
-                "Os ramos delegados do card {item} retornaram:\n\n{text}\n\nConsolide os resultados, atualize critérios/etapas concluídos e prossiga com as próximas etapas."
-            ),
-            None => format!(
-                "Os ramos delegados retornaram:\n\n{text}\n\nConsolide os resultados e dê sequência à tarefa."
-            ),
+            Some(item) => crate::i18n::format(locale_from_app(app), "orchestrator.wake.branchesReturnedCard", &[("item", item), ("results", &text)]),
+            None => crate::i18n::format(locale_from_app(app), "orchestrator.wake.branchesReturned", &[("results", &text)]),
         };
         let from_agent = batch.returned.last().unwrap_or(&batch.leader);
         wake_leader_if_needed(
@@ -452,7 +449,7 @@ fn join_batch(
         SlotDecision {
             kind: DecisionKind::Revisao,
             title: title.to_string(),
-            detail: format!("Resultados de {count} trocas em paralelo."),
+            detail: crate::i18n::format(locale_from_app(app), "orchestrator.wake.batchReviewDetail", &[("count", &count.to_string())]),
             options: Vec::new(),
         },
     )?;
@@ -566,6 +563,7 @@ pub(in crate::orchestrator) struct BranchOutcome<'a> {
     pub(in crate::orchestrator) parallel_result: Option<String>,
     pub(in crate::orchestrator) reply_to: Option<&'a Agent>,
     pub(in crate::orchestrator) feedback: bool,
+    pub(in crate::orchestrator) interrupted_by_user: bool,
 }
 
 // O ramo terminou (concluído ou não). Limpa a delegação ativa, fecha o ramo e acorda o líder quando necessário.
@@ -583,12 +581,16 @@ pub(in crate::orchestrator) async fn release_branch(
             outcome.item_id.map(str::to_string),
         ));
     }
+    // Quem parou foi o usuário: ninguém é acordado para retomar ou redelegar o que ele mandou parar.
+    let wakes = !outcome.interrupted_by_user;
     if outcome.feedback {
-        deliver_notice_feedback(app, team, key, &outcome);
+        if wakes {
+            deliver_notice_feedback(app, team, key, &outcome);
+        }
         return;
     }
     let Some(item) = outcome.item_id else {
-        if outcome.parallel && outcome.batch.is_none() {
+        if wakes && outcome.parallel && outcome.batch.is_none() {
             if let Some(requester) = outcome
                 .reply_to
                 .filter(|agent| **agent != Agent::ember() && base_agent(agent) != base_agent(&key.agent))
@@ -596,9 +598,7 @@ pub(in crate::orchestrator) async fn release_branch(
                 let base = base_agent(&key.agent);
                 let agent_name = team.name_of(&base);
                 if let Some(reason) = outcome.stopped.as_deref().filter(|_| !outcome.paused) {
-                    let wake_text = format!(
-                        "A delegação para {agent_name} foi interrompida: {reason}. Avalie o estado atual e dê sequência à tarefa."
-                    );
+                    let wake_text = crate::i18n::format(locale_from_app(app), "orchestrator.wake.delegationStopped", &[("agent", agent_name), ("reason", reason)]);
                     wake_leader_if_needed(
                         app,
                         state,
@@ -611,9 +611,7 @@ pub(in crate::orchestrator) async fn release_branch(
                         false,
                     );
                 } else if let Some(result) = outcome.parallel_result {
-                    let wake_text = format!(
-                        "A delegação para {agent_name} foi concluída:\n\n{result}\n\nConsolide o resultado e dê sequência à tarefa."
-                    );
+                    let wake_text = crate::i18n::format(locale_from_app(app), "orchestrator.wake.delegationDone", &[("agent", agent_name), ("result", &result)]);
                     wake_leader_if_needed(
                         app,
                         state,
@@ -638,7 +636,7 @@ pub(in crate::orchestrator) async fn release_branch(
         sync_completed_branch_stage(app, key.project_id, item, &base, &leader, outcome.parallel);
     }
     if let Some(reason) = outcome.stopped.as_deref() {
-        let text = format!("Ramo {agent_name} de {item} parou: {reason}.");
+        let text = crate::i18n::format(locale_from_app(app), "orchestrator.wake.branchStoppedNote", &[("agent", agent_name), ("item", item), ("reason", reason)]);
         if let Ok(time) = now_millis() {
             let _ = emit_feed_note(app, key.project_id, Speaker::from(leader.clone()), &text, time);
         }
@@ -651,7 +649,7 @@ pub(in crate::orchestrator) async fn release_branch(
         {
             let _ = report_failure(app, key.project_id, &error);
         }
-        if !finished && outcome.batch.is_none() && !outcome.paused {
+        if !finished && outcome.batch.is_none() && !outcome.paused && wakes {
             if let Some(reason) = outcome.stopped.as_deref() {
                 wake_for_branch_stop(
                     app,
@@ -682,7 +680,7 @@ pub(in crate::orchestrator) async fn release_branch(
         return;
     }
     if let Some(reason) = outcome.stopped.as_deref() {
-        if !outcome.paused {
+        if !outcome.paused && wakes {
             wake_for_branch_stop(
                 app,
                 state,
@@ -719,14 +717,17 @@ fn wake_for_branch_completion(
     item: &str,
     outcome: &BranchOutcome<'_>,
 ) {
+    let locale = locale_from_app(app);
     let body = outcome
         .parallel_result
         .as_deref()
         .map(str::trim)
         .filter(|text| !text.is_empty())
-        .unwrap_or("Execução concluída sem texto adicional.");
-    let wake_text = format!(
-        "A delegação para {agent_name} no card {item} foi concluída:\n\n{body}\n\nConsolide o resultado, atualize critérios/etapas concluídos e prossiga com as próximas etapas."
+        .unwrap_or_else(|| crate::i18n::text(locale, "orchestrator.wake.emptyResult"));
+    let wake_text = crate::i18n::format(
+        locale,
+        "orchestrator.wake.delegationDoneCard",
+        &[("agent", agent_name), ("item", item), ("result", body)],
     );
     wake_leader_if_needed(
         app,
@@ -832,9 +833,7 @@ fn wake_for_branch_stop(
     if base_agent(leader) == base_agent(&key.agent) {
         return;
     }
-    let wake_text = format!(
-        "A delegação para {agent_name} no card {item_id} foi interrompida: {reason}. Avalie o estado atual, retome ou redelegue a etapa pendente."
-    );
+    let wake_text = crate::i18n::format(locale_from_app(app), "orchestrator.wake.delegationStoppedCard", &[("agent", agent_name), ("item", item_id), ("reason", reason)]);
     wake_leader_if_needed(
         app,
         state,
@@ -865,9 +864,7 @@ pub(in crate::orchestrator) fn wake_leader_for_interruption(
     }
     let base = base_agent(from_agent);
     let agent_name = team.name_of(&base);
-    let wake_text = format!(
-        "A delegação para {agent_name} no card {item_id} parou de responder: {reason} Avalie o estado atual, retome ou redelegue a etapa pendente."
-    );
+    let wake_text = crate::i18n::format(locale_from_app(app), "orchestrator.wake.delegationSilentCard", &[("agent", agent_name), ("item", item_id), ("reason", reason)]);
     wake_leader_if_needed(
         app,
         state,
@@ -966,112 +963,139 @@ fn wake_leader_if_needed(
     text: String,
     allow_current_turn: bool,
 ) -> bool {
-    if !can_wake_leader(app, state, project_id, leader, item_id) {
-        return false;
-    }
-    if leader_is_busy_or_queued(state, project_id, leader, allow_current_turn) {
-        if let Ok(mut flow) = state.flow.lock() {
-            flow.deferred_wakes.insert(
-                (project_id, base_agent(leader)),
-                DeferredWake {
-                    leader: leader.clone(),
-                    from_agent: from_agent.clone(),
-                    item_id: item_id.map(str::to_string),
-                    channel_id,
-                    text,
-                },
-            );
+    let wake = DeferredWake {
+        leader: leader.clone(),
+        from_agent: from_agent.clone(),
+        item_id: item_id.map(str::to_string),
+        channel_id,
+        text,
+    };
+    match wake_gate(app, state, project_id, leader, item_id) {
+        WakeGate::Drop => false,
+        WakeGate::Wake if !leader_is_busy_or_queued(state, project_id, leader, allow_current_turn) => {
+            spawn_silent_requests(app, project_id, vec![wake]);
+            true
         }
-        return false;
+        WakeGate::Wake | WakeGate::Defer => {
+            if let Ok(mut flow) = state.flow.lock() {
+                flow.defer_wake(project_id, base_agent(leader), wake);
+            }
+            false
+        }
     }
-    spawn_silent_request(app, project_id, leader, from_agent, item_id, channel_id, text);
-    true
 }
 
-fn can_wake_leader(
+enum WakeGate {
+    Wake,
+    // Líder pausado ou com decisão aberta: o aviso espera, não some.
+    Defer,
+    // Card concluído ou apagado, ou projeto removido: não há mais a quem o aviso sirva.
+    Drop,
+}
+
+fn wake_gate(
     app: &AppHandle,
     state: &AppState,
     project_id: i64,
     leader: &Agent,
     item_id: Option<&str>,
-) -> bool {
-    if is_agent_paused(app, project_id, leader) {
-        return false;
-    }
-    if has_open_decision_for(state, project_id, leader, item_id) {
-        return false;
-    }
+) -> WakeGate {
     let db_state = app.state::<DbState>();
     let Some(db) = db_state.db() else {
-        return false;
+        return WakeGate::Drop;
     };
     if let Some(item) = item_id {
         match db.read_card(project_id, item) {
-            Ok(card) if card.column.as_deref() == Some("Done") => return false,
-            Err(_) => return false,
+            Ok(card) if card.column.as_deref() == Some("Done") => return WakeGate::Drop,
+            Err(_) => return WakeGate::Drop,
             Ok(_) => {}
         }
     } else if db
         .list_projects()
         .map_or(true, |projects| !projects.iter().any(|p| p.id == project_id))
     {
-        return false;
+        return WakeGate::Drop;
     }
-    true
+    if is_agent_paused(app, project_id, leader) || has_open_decision_for(state, project_id, leader, item_id) {
+        return WakeGate::Defer;
+    }
+    WakeGate::Wake
 }
 
+// Entrega os avisos adiados ao líder que ficou livre (turno acabou, despausou ou a decisão foi respondida).
 pub(in crate::orchestrator) fn flush_deferred_wake(
     app: &AppHandle,
     state: &AppState,
     project_id: i64,
     agent: &Agent,
 ) {
-    let wake = {
+    let leader_base = base_agent(agent);
+    let wakes = {
         let Ok(mut flow) = state.flow.lock() else {
             return;
         };
-        flow.deferred_wakes.remove(&(project_id, base_agent(agent)))
+        flow.deferred_wakes
+            .remove(&(project_id, leader_base.clone()))
+            .unwrap_or_default()
     };
-    let Some(wake) = wake else {
-        return;
-    };
-    if !can_wake_leader(app, state, project_id, &wake.leader, wake.item_id.as_deref()) {
+    let mut ready = Vec::new();
+    let mut still_waiting = Vec::new();
+    for wake in wakes {
+        match wake_gate(app, state, project_id, &wake.leader, wake.item_id.as_deref()) {
+            WakeGate::Wake => ready.push(wake),
+            WakeGate::Defer => still_waiting.push(wake),
+            WakeGate::Drop => {}
+        }
+    }
+    if !still_waiting.is_empty() {
+        if let Ok(mut flow) = state.flow.lock() {
+            for wake in still_waiting {
+                flow.defer_wake(project_id, leader_base.clone(), wake);
+            }
+        }
+    }
+    spawn_silent_requests(app, project_id, ready);
+}
+
+// Avisos do mesmo líder saem em ordem, numa só tarefa: o primeiro inicia o turno e os seguintes entram na fila.
+fn spawn_silent_requests(app: &AppHandle, project_id: i64, wakes: Vec<DeferredWake>) {
+    if wakes.is_empty() {
         return;
     }
-    spawn_silent_request(
-        app,
-        project_id,
-        &wake.leader,
-        &wake.from_agent,
-        wake.item_id.as_deref(),
-        wake.channel_id,
-        wake.text,
-    );
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        for wake in wakes {
+            deliver_silent_request(
+                &app,
+                project_id,
+                wake.leader,
+                Speaker::from(wake.from_agent),
+                wake.item_id,
+                wake.channel_id,
+                wake.text,
+            )
+            .await;
+        }
+    });
 }
 
 // Pedido interno a um agente, sem gravar mensagem do usuário; agente ocupado recebe na fila.
-fn spawn_silent_request(
+async fn deliver_silent_request(
     app: &AppHandle,
     project_id: i64,
-    recipient: &Agent,
-    from_agent: &Agent,
-    item_id: Option<&str>,
+    recipient: Agent,
+    from: Speaker,
+    item_id: Option<String>,
     channel_id: Option<i64>,
     text: String,
 ) {
-    let app = app.clone();
-    let recipient = recipient.clone();
-    let from = Speaker::from(from_agent.clone());
-    let item_id = item_id.map(str::to_string);
-    tauri::async_runtime::spawn(async move {
-        let state = app.state::<AppState>();
-        let mut context = RequestContext::new(None, item_id, channel_id);
-        context.silent = true;
-        if super::super::task_card::hold_if_paused(&app, project_id, from.clone(), recipient.clone(), &text, &context) {
-            return;
-        }
-        let _ = handle_request_from(&app, &state, &text, from, recipient, project_id, context).await;
-    });
+    let state = app.state::<AppState>();
+    let mut context = RequestContext::new(None, item_id, channel_id);
+    context.silent = true;
+    if super::super::task_card::hold_if_paused(app, project_id, from.clone(), recipient.clone(), &text, &context) {
+        return;
+    }
+    let _ = handle_request_from(app, &state, &text, from, recipient, project_id, context).await;
 }
 
 // Ao contrário do wake do líder, o retorno do aviso não é descartado com quem avisou ocupado: entra na fila dele.
@@ -1081,11 +1105,21 @@ fn deliver_notice_feedback(app: &AppHandle, team: &Team, key: &SessionKey, outco
     };
     let name = team.name_of(&base_agent(&key.agent)).to_string();
     let text = match (outcome.stopped.as_deref(), outcome.parallel_result.as_deref()) {
-        (Some(reason), _) => format!("O aviso para {name} foi interrompido: {reason}."),
-        (None, Some(result)) => format!("{name} respondeu ao seu aviso:\n\n{result}"),
+        (Some(reason), _) => crate::i18n::format(locale_from_app(app), "orchestrator.wake.noticeStopped", &[("agent", &name), ("reason", reason)]),
+        (None, Some(result)) => crate::i18n::format(locale_from_app(app), "orchestrator.wake.noticeAnswered", &[("agent", &name), ("result", result)]),
         (None, None) => return,
     };
-    spawn_silent_request(app, key.project_id, requester, &key.agent, None, outcome.channel_id, text);
+    spawn_silent_requests(
+        app,
+        key.project_id,
+        vec![DeferredWake {
+            leader: requester.clone(),
+            from_agent: key.agent.clone(),
+            item_id: None,
+            channel_id: outcome.channel_id,
+            text,
+        }],
+    );
 }
 
 // Fecha um ramo do card. Devolve None enquanto restam ramos abertos; no último, o agente que chegou ao fim (se algum

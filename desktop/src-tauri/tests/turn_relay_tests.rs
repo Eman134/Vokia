@@ -163,7 +163,6 @@ fn cls1_settlement_ended_persiste_task_result_somente_para_demanda_ou_conversa_p
         let exchange = Exchange {
             app: app.handle(),
             state: &state,
-            cli: Path::new("claude"),
             project: ProjectAccess {
                 dir: project_dir,
                 attachments,

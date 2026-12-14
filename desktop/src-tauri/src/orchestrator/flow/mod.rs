@@ -10,7 +10,7 @@ use crate::attachments;
 use crate::agents::{Agent, AgentError, AgentProfile, AgentRegistry, Team};
 use crate::claude::{LimitName, ProjectAccess, TurnActivity, TurnUsage, UsageLimit};
 use crate::db::{BacklogItem, Db, DbError, DbState, OrchestrationSnapshot};
-use crate::i18n::locale_from_app;
+use crate::i18n::{locale_from_app, Locale};
 use crate::events::{AgentState, DecisionKind, Speaker, VokiaEvent};
 use crate::mcp::McpState;
 use crate::orchestration::counters::TaskCounters;
@@ -23,7 +23,7 @@ use crate::projects::worktree;
 use crate::roles::RoleRegistry;
 use crate::session_key::SessionKey;
 use crate::state::{
-    ActiveDelegation, AppState, DeferredSettlement, FlowQueue, PendingDecision, QueuedJob,
+    ActiveDelegation, AppState, DeferredSettlement, FlowQueue, HeldRequest, PendingDecision, QueuedJob,
     RequestContext,
     WaitingDelegation, WaitingReason, DEFAULT_DELEGATION_PING_SECS, MAX_DELEGATION_PING_SECS,
     MIN_DELEGATION_PING_SECS,
@@ -61,6 +61,7 @@ use super::turns::{
 use super::validation::{self, VALIDATION_RETURN};
 
 mod batch;
+mod persist;
 mod rules;
 mod watchdog;
 
@@ -74,7 +75,15 @@ use crate::orchestration::snapshot::placement_of;
 use crate::task::Change;
 
 // Sem configuração de gate, a junção segue o padrão do projeto: revisão a cada lote.
+pub(crate) use persist::{restore_pending, save_pending};
+
 const HUMAN_GATE_LOTE: &str = "lote";
+const READY_COLUMN: &str = "Ready";
+// Cabeçalho do pedido "Executar" de um card, montado em src/features/backlog/runPrompt.ts (RUN_TITLE_PREFIX):
+// é ele que aprova o plano proposto e tira o card do Backlog. Mudar um lado exige mudar o outro.
+const RUN_ITEM_PREFIX: &str = "Execute o item ";
+const QUEUED_COMBINED_TEXT: &str = "orchestrator.queue.combined";
+const QUEUED_SECTION_HEADER: &str = "orchestrator.queue.section";
 const EMBER_MAX_INSTANCES: i64 = 3;
 const WORKTREE_WITHOUT_COMMITS: &str =
     "O repositório ainda não tem commits; o card roda na pasta do projeto, sem worktree.";
@@ -162,6 +171,73 @@ pub fn request_target(
     Ok((agent, busy))
 }
 
+fn hold_request(
+    state: &AppState,
+    project_id: i64,
+    from: Speaker,
+    recipient: Agent,
+    request: &str,
+    context: RequestContext,
+) -> Result<(), FlowError> {
+    let mut flow = state.flow.lock().map_err(|_| FlowError::QueuePoisoned)?;
+    flow.held_requests.push(HeldRequest {
+        project_id,
+        from,
+        recipient,
+        text: request.to_string(),
+        context,
+    });
+    Ok(())
+}
+
+// A trava saiu (despausa, decisão respondida ou dispensada): o que ficou segurado volta em ordem, e o que ainda
+// estiver travado é segurado de novo por handle_request_from.
+pub(crate) fn release_held(app: &AppHandle, state: &AppState, project_id: i64) {
+    let held: Vec<HeldRequest> = {
+        let Ok(mut flow) = state.flow.lock() else {
+            return;
+        };
+        let (held, kept) = std::mem::take(&mut flow.held_requests)
+            .into_iter()
+            .partition(|request| request.project_id == project_id);
+        flow.held_requests = kept;
+        held
+    };
+    if !held.is_empty() {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let state = app.state::<AppState>();
+            for request in held {
+                let _ = handle_request_from(
+                    &app,
+                    &state,
+                    &request.text,
+                    request.from,
+                    request.recipient,
+                    request.project_id,
+                    request.context,
+                )
+                .await;
+            }
+        });
+    }
+    let leaders: Vec<Agent> = state
+        .flow
+        .lock()
+        .map(|flow| {
+            flow.deferred_wakes
+                .keys()
+                .filter(|(pid, _)| *pid == project_id)
+                .map(|(_, agent)| agent.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    for leader in &leaders {
+        batch::flush_deferred_wake(app, state, project_id, leader);
+    }
+    drain_waiting(app, state, project_id);
+}
+
 pub async fn handle_request(
     app: &AppHandle,
     state: &AppState,
@@ -195,9 +271,6 @@ pub(super) async fn handle_request_from(
     if let Some(problem) = app.state::<DbState>().problem() {
         return Err(FlowError::DatabaseUnavailable(problem.reason));
     }
-    let cli = state
-        .cli()
-        .map_err(|problem| FlowError::CliUnavailable(problem.reason))?;
     let team = app
         .state::<AgentRegistry>()
         .team()
@@ -212,7 +285,8 @@ pub(super) async fn handle_request_from(
                     .any(|d| d.project_id == project_id && d.item_id.as_deref() == Some(item_id))
             });
             if blocked {
-                return Ok(RequestOutcome::Finished);
+                hold_request(state, project_id, from, recipient, request, context)?;
+                return Ok(RequestOutcome::Queued);
             }
         }
     }
@@ -276,6 +350,14 @@ pub(super) async fn handle_request_from(
         agent: resolved_agent,
     };
     if is_agent_paused(app, project_id, &key.agent) {
+        // O usuário vê o "pausado" e decide; o pedido de outro agente não pode sumir: espera a despausa.
+        if from != Speaker::User {
+            let mut held = context;
+            // A mensagem já foi para o feed; ao voltar ela não se repete.
+            held.silent = true;
+            hold_request(state, project_id, from, key.agent, request, held)?;
+            return Ok(RequestOutcome::Queued);
+        }
         return Ok(RequestOutcome::Paused);
     }
     if context.steer {
@@ -295,7 +377,6 @@ pub(super) async fn handle_request_from(
     let result = run_flow(
         app,
         state,
-        &cli,
         key.clone(),
         request_for_agent,
         context,
@@ -333,6 +414,19 @@ pub async fn answer_decision(
         }
         decisions.remove(&id).ok_or(FlowError::UnknownDecision)?
     };
+    let project_id = decision.project_id;
+    let result = apply_decision_answer(app, state, id, decision, answer).await;
+    release_held(app, state, project_id);
+    result
+}
+
+async fn apply_decision_answer(
+    app: &AppHandle,
+    state: &AppState,
+    id: u64,
+    decision: PendingDecision,
+    answer: &str,
+) -> Result<(), FlowError> {
     decision_store::resolve(app, id, Some(answer))?;
     crate::shell::sync_user_attention(app, false);
     if let Some(item_id) = decision.item_id.as_deref() {
@@ -458,6 +552,7 @@ pub fn dismiss_decision(app: &AppHandle, state: &AppState, id: u64) -> Result<()
         task_card::schedule_publish(app, decision.project_id, item_id);
     }
     reconcile_waiting(app, state, decision.project_id);
+    release_held(app, state, decision.project_id);
     Ok(())
 }
 
@@ -864,9 +959,10 @@ fn start_dispatch(
     if let Some(wait) = worktree_wait(app, state, project_id, &parallel)? {
         if announce {
             if let Some(leader) = Agent::from_stored(&wait.leader) {
-                let text = format!(
-                    "Aguardando worktree livre para {} (limite {}).",
-                    wait.item_id, wait.max
+                let text = crate::i18n::format(
+                    locale_from_app(app),
+                    "orchestrator.worktreeWait",
+                    &[("item", &wait.item_id), ("max", &wait.max.to_string())],
                 );
                 emit_feed_note(app, project_id, Speaker::from(leader), &text, now_millis()?)?;
             }
@@ -987,14 +1083,6 @@ fn spawn_flow(app: &AppHandle, key: SessionKey, request: String, context: Reques
         let item_id = context.item_id.clone();
         let batch_id = context.batch;
         let run_id = context.run_id;
-        let cli = match state.cli() {
-            Ok(cli) => cli,
-            Err(problem) => {
-                let _ = stop_with_error(&app, project_id, problem.reason);
-                abandon_pre_flow(&app, &state, &key, item_id.as_deref(), batch_id, run_id);
-                return;
-            }
-        };
         let team = match app.state::<AgentRegistry>().team() {
             Ok(team) => team,
             Err(error) => {
@@ -1003,7 +1091,7 @@ fn spawn_flow(app: &AppHandle, key: SessionKey, request: String, context: Reques
                 return;
             }
         };
-        if let Err(error) = run_flow(&app, &state, &cli, key.clone(), &request, context, &team).await {
+        if let Err(error) = run_flow(&app, &state, key.clone(), &request, context, &team).await {
             let _ = report_failure(&app, project_id, &error);
             abandon_flow(&app, &state, &key, item_id.as_deref());
         }
@@ -1180,6 +1268,12 @@ pub(crate) async fn stop_task_flow(
             }
         }
 
+        // O que esperava para acordar ou retomar o card parado não volta mais.
+        flow.take_deferred_wakes(|pid, wake| pid == project_id && wake.item_id.as_deref() == Some(item_id));
+        flow.held_requests.retain(|request| {
+            !(request.project_id == project_id && request.context.item_id.as_deref() == Some(item_id))
+        });
+
         let card_key = (project_id, item_id.to_string());
         flow.open_branches.remove(&card_key);
         flow.ended.remove(&card_key);
@@ -1210,13 +1304,19 @@ pub(crate) async fn stop_task_flow(
     }
     let _ = decision_store::dismiss_item(app, project_id, item_id);
     crate::shell::sync_user_attention(app, false);
-    task_card::forget_paused(state, project_id, item_id);
+    task_card::forget_paused(app, state, project_id, item_id);
 
     if let Some(db) = app.state::<DbState>().db() {
         if let Ok(card) = db.read_card(project_id, item_id) {
-            if card.column.as_deref() == Some("In progress") {
-                let _ = db.advance_card(project_id, item_id, "Ready");
-                let _ = db.add_card_activity(project_id, item_id, "Execução interrompida pelo usuário.");
+            // advance_card só leva para In progress/In review: a volta para Ready é o movimento do quadro.
+            if card.column.as_deref() == Some("In progress")
+                && db.move_backlog_item(project_id, item_id, READY_COLUMN).is_ok()
+            {
+                let _ = db.add_card_activity(
+                    project_id,
+                    item_id,
+                    crate::i18n::text(locale_from_app(app), "orchestrator.cardStoppedActivity"),
+                );
                 let _ = emit_backlog_changed(app, project_id);
             }
         }
@@ -1298,7 +1398,7 @@ async fn stop_single_agent_turn(
         app,
         project_id,
         Speaker::from(agent.clone()),
-        "Parado",
+        crate::i18n::text(locale_from_app(app), "orchestrator.stoppedNote"),
         now_millis()?,
         effective_channel,
         effective_item.as_deref(),
@@ -1453,13 +1553,10 @@ fn collect_and_clear_waiters(
             }
 
             let woken_waiters: Vec<(Agent, Option<String>)> = flow
-                .deferred_wakes
-                .iter()
-                .filter(|((pid, _), wake)| *pid == project_id && wake.from_agent == current)
-                .map(|((_, _), wake)| (wake.leader.clone(), wake.item_id.clone()))
+                .take_deferred_wakes(|pid, wake| pid == project_id && wake.from_agent == current)
+                .into_iter()
+                .map(|wake| (wake.leader, wake.item_id))
                 .collect();
-            flow.deferred_wakes
-                .retain(|(pid, _), wake| !(*pid == project_id && wake.from_agent == current));
             for (waiter, waiter_item) in woken_waiters {
                 if visited.insert(waiter.clone()) {
                     queue.push_back(waiter.clone());
@@ -1529,7 +1626,18 @@ fn start_or_enqueue(
 }
 
 fn is_batchable_job(job: &QueuedJob) -> bool {
-    job.context.batch.is_none() && !job.context.parallel && job.context.resumed_run.is_none()
+    job.context.batch.is_none()
+        && !job.context.parallel
+        && job.context.resumed_run.is_none()
+        && job.context.reply_to.is_none()
+        && !job.context.feedback
+}
+
+// Só pedidos do mesmo card e canal viram um turno: o contexto do primeiro (card, canal) vale para todos.
+fn joins_queued_job(first: &QueuedJob, next: &QueuedJob) -> bool {
+    is_batchable_job(next)
+        && next.context.item_id == first.context.item_id
+        && next.context.channel_id == first.context.channel_id
 }
 
 fn drain_next_jobs_with_db(
@@ -1544,7 +1652,7 @@ fn drain_next_jobs_with_db(
             let batchable = is_batchable_job(&first);
             out.push(first);
             if batchable {
-                while deque.front().is_some_and(is_batchable_job) {
+                while deque.front().is_some_and(|next| joins_queued_job(&out[0], next)) {
                     if let Some(next) = deque.pop_front() {
                         out.push(next);
                     }
@@ -1585,39 +1693,34 @@ fn drain_next_jobs_with_db(
     Ok(drained)
 }
 
-fn combine_queued_jobs(
-    mut jobs: Vec<QueuedJob>,
-) -> (QueuedJob, Vec<u64>, Vec<(Option<String>, String)>) {
+fn combine_queued_jobs(locale: Locale, mut jobs: Vec<QueuedJob>) -> (QueuedJob, Vec<u64>) {
     if jobs.len() <= 1 {
-        return (jobs.remove(0), Vec::new(), Vec::new());
+        return (jobs.remove(0), Vec::new());
     }
-    let total = jobs.len();
-    let mut sections = Vec::with_capacity(total);
-    let mut extra_run_ids = Vec::new();
-    let mut extra_item_works = Vec::new();
-    for (index, job) in jobs.iter().enumerate() {
-        let header = match job.context.item_id.as_deref() {
-            Some(id) => format!("### Pedido {} (card: {id})", index + 1),
-            None => format!("### Pedido {}", index + 1),
-        };
-        sections.push(format!("{header}\n{}", job.text.trim()));
-        if index > 0 {
-            if let Some(run_id) = job.context.run_id {
-                extra_run_ids.push(run_id);
-            }
-            extra_item_works.push((job.context.item_id.clone(), job.text.clone()));
-        }
-    }
-    let combined_text = format!(
-        "Você tem {total} pedidos acumulados na fila para executar em sequência neste turno. \
-         Realize todos eles na ordem abaixo, separando cada entrega claramente e sem precisar delegar de volta para continuar a fila:\n\n{}",
-        sections.join("\n\n---\n\n")
+    let total = jobs.len().to_string();
+    let sections: Vec<String> = jobs
+        .iter()
+        .enumerate()
+        .map(|(index, job)| {
+            let header = crate::i18n::format(
+                locale,
+                QUEUED_SECTION_HEADER,
+                &[("number", &(index + 1).to_string())],
+            );
+            format!("{header}\n{}", job.text.trim())
+        })
+        .collect();
+    let extra_run_ids = jobs.iter().skip(1).filter_map(|job| job.context.run_id).collect();
+    let combined_text = crate::i18n::format(
+        locale,
+        QUEUED_COMBINED_TEXT,
+        &[("total", &total), ("requests", &sections.join("\n\n---\n\n"))],
     );
     let mut primary = jobs.remove(0);
     primary.text = combined_text;
-    // O texto junto traz o cabeçalho do app e pedidos de vários cards: não serve como pedido literal de um card.
+    // O texto junto traz o cabeçalho do app e vários pedidos: não serve como pedido literal do card.
     primary.context.user_authored = false;
-    (primary, extra_run_ids, extra_item_works)
+    (primary, extra_run_ids)
 }
 
 #[cfg(test)]
@@ -1642,7 +1745,7 @@ fn start_item_work(
         source,
     })?;
     if let Ok(card) = db.read_card(project_id, item_id) {
-        let explicit_run = request.trim_start().starts_with("Execute o item ");
+        let explicit_run = request.trim_start().starts_with(RUN_ITEM_PREFIX);
         if card.state == "proposto" && explicit_run {
             let _ = db.approve_proposed_plan(project_id, item_id);
         } else {
@@ -1770,7 +1873,6 @@ pub(crate) fn queue_metrics(state: &AppState) -> Result<QueueMetricsSnapshot, Fl
 async fn run_flow(
     app: &AppHandle,
     state: &AppState,
-    cli: &Path,
     key: SessionKey,
     request: &str,
     context: RequestContext,
@@ -1791,13 +1893,9 @@ async fn run_flow(
     let mut first: Option<RequestOutcome> = None;
     let mut current_run: Option<u64> = context.run_id;
     let mut extra_run_ids: Vec<u64> = Vec::new();
-    let mut extra_item_works: Vec<(Option<String>, String)> = Vec::new();
     loop {
         let setup: Result<Option<i64>, FlowError> = (|| {
             start_item_work(app, key.project_id, item_id.as_deref(), &request)?;
-            for (extra_item, extra_req) in extra_item_works.drain(..) {
-                start_item_work(app, key.project_id, extra_item.as_deref(), &extra_req)?;
-            }
             set_running_item(state, &key, item_id.as_deref())?;
             register_main_branch(state, key.project_id, item_id.as_deref())?;
             let journal_run = if parallel {
@@ -1842,7 +1940,6 @@ async fn run_flow(
             let item = run_parallel_item(
                 app,
                 state,
-                cli,
                 key.clone(),
                 &request,
                 item_id.as_deref(),
@@ -1872,7 +1969,6 @@ async fn run_flow(
             run_exchange(
                 app,
                 state,
-                cli,
                 key.clone(),
                 &request,
                 item_id.as_deref(),
@@ -1884,6 +1980,7 @@ async fn run_flow(
             )
             .await
         };
+        let interrupted_by_user = matches!(&exchange, Err(error) if error.is_interrupted());
         let stopped = match &exchange {
             Ok(TaskOutcome::Finished) => None,
             Ok(_) => Some("a troca terminou sem concluir".to_string()),
@@ -1966,6 +2063,7 @@ async fn run_flow(
                 parallel_result,
                 reply_to: reply_to.as_ref(),
                 feedback,
+                interrupted_by_user,
             },
         )
         .await;
@@ -1978,11 +2076,10 @@ async fn run_flow(
             drain_waiting(app, state, key.project_id);
             return outcome.map(|()| first.unwrap_or(RequestOutcome::Failed));
         }
-        let (job, next_extra_runs, next_extra_items) = combine_queued_jobs(drained);
+        let (job, next_extra_runs) = combine_queued_jobs(locale_from_app(app), drained);
         request = job.text;
         current_run = job.context.run_id;
         extra_run_ids = next_extra_runs;
-        extra_item_works = next_extra_items;
         item_id = job.context.item_id;
         channel_id = job.context.channel_id;
         parallel = job.context.parallel;
@@ -1999,7 +2096,6 @@ async fn run_flow(
 async fn run_exchange(
     app: &AppHandle,
     state: &AppState,
-    cli: &Path,
     key: SessionKey,
     request: &str,
     item_id: Option<&str>,
@@ -2021,7 +2117,6 @@ async fn run_exchange(
     let result = exchange_turns(
         app,
         state,
-        cli,
         key,
         request,
         item_id,
@@ -2141,7 +2236,6 @@ struct ParallelReply {
 async fn run_parallel_item(
     app: &AppHandle,
     state: &AppState,
-    cli: &Path,
     key: SessionKey,
     request: &str,
     item_id: Option<&str>,
@@ -2191,7 +2285,6 @@ async fn run_parallel_item(
     let exchange = Exchange {
         app,
         state,
-        cli,
         project: ProjectAccess {
             dir: &working,
             attachments: &attachments_dir,
@@ -2716,7 +2809,6 @@ pub(super) fn load_orchestration(
 async fn exchange_turns(
     app: &AppHandle,
     state: &AppState,
-    cli: &Path,
     key: SessionKey,
     request: &str,
     item_id: Option<&str>,
@@ -2752,7 +2844,6 @@ async fn exchange_turns(
     let mut definition = match interpret_task(
         app,
         state,
-        cli,
         request,
         key.clone(),
         team,
@@ -2810,7 +2901,6 @@ async fn exchange_turns(
     let exchange = Exchange {
         app,
         state,
-        cli,
         project: access,
         project_context: &context,
         request,
@@ -2904,7 +2994,6 @@ fn with_channel_note(request: &str, channel: Option<&FoundChannel>) -> String {
 async fn interpret_task(
     app: &AppHandle,
     state: &AppState,
-    cli: &Path,
     request: &str,
     key: SessionKey,
     team: &Team,
@@ -2942,7 +3031,6 @@ async fn interpret_task(
     let reply = super::fallback::ask_with_fallback(
         app,
         state,
-        cli,
         &origin,
         profile,
         &message,
@@ -3033,6 +3121,12 @@ pub(crate) fn forget_project(state: &AppState, project_id: i64) {
         entries.retain(|entry| entry.project_id != project_id);
         !entries.is_empty()
     });
+    // Projeto removido: esperas, avisos adiados e pedidos segurados não têm mais destino.
+    flow.waiting.remove(&project_id);
+    flow.take_deferred_wakes(|pid, _| pid == project_id);
+    flow.held_requests.retain(|request| request.project_id != project_id);
+    drop(flow);
+    task_card::forget_project(state, project_id);
     state.console.forget_project(project_id);
     state.turn_plans.forget_project(project_id);
     state.continuations.cancel_project(project_id);
@@ -3043,6 +3137,10 @@ pub fn report_failure(
     project_id: i64,
     error: &FlowError,
 ) -> Result<(), FlowError> {
+    // Parada pedida pelo usuário não é falha: nada de alerta de erro.
+    if error.is_interrupted() {
+        return Ok(());
+    }
     stop_with_error(app, project_id, error.user_message())
 }
 
@@ -3139,14 +3237,6 @@ pub(crate) async fn restore_flow_queue(app: AppHandle) {
             let item_id = head_context.item_id.clone();
             let batch_id = head_context.batch;
             let run_id = head_context.run_id;
-            let cli = match state.cli() {
-                Ok(cli) => cli,
-                Err(problem) => {
-                    let _ = stop_with_error(&app, project_id, problem.reason);
-                    abandon_pre_flow(&app, &state, &key, item_id.as_deref(), batch_id, run_id);
-                    return;
-                }
-            };
             let team = match app.state::<AgentRegistry>().team() {
                 Ok(team) => team,
                 Err(error) => {
@@ -3156,7 +3246,7 @@ pub(crate) async fn restore_flow_queue(app: AppHandle) {
                 }
             };
             if let Err(error) =
-                run_flow(&app, &state, &cli, key.clone(), &head_text, head_context, &team).await
+                run_flow(&app, &state, key.clone(), &head_text, head_context, &team).await
             {
                 let _ = report_failure(&app, project_id, &error);
                 abandon_flow(&app, &state, &key, item_id.as_deref());
