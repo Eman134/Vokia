@@ -157,7 +157,7 @@ async function applyModel(): Promise<void> {
             :class="`w-full rounded-md border border-line bg-paper px-3 py-2 text-control text-ink ${INK_FOCUS_CLASSES}`"
           >
             <option v-for="agent in roster.agents" :key="agent.id" :value="agent.id">
-              {{ agent.name }} ({{ agent.id }})
+              {{ agent.name }}
             </option>
           </select>
         </label>

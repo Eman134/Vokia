@@ -493,7 +493,7 @@ const PROTOCOL_LINE_PATTERN = /^#(plano-pronto|estimativa|lote|roteiro|risco|eti
 const INLINE_PROTOCOL_MARKERS = /(^|\s)(#(?:plano-pronto|estimativa|lote|roteiro|risco|etiquetas)\b)/gi
 const SECTION_LABEL_PATTERN = /^(Descrição|Critérios|Plano|Objetivo|Perguntas em aberto|Decisão arquitetural):(?:\s*(.*))?$/gm
 
-function formatProtocolToMarkdown(raw: string): string {
+function formatProtocolToMarkdown(raw: string, agents: readonly MentionAgent[] = []): string {
   const expanded = raw.replace(INLINE_PROTOCOL_MARKERS, (_full, prefix: string, marker: string) =>
     prefix === '' ? marker : `\n${marker}`,
   )
@@ -522,7 +522,10 @@ function formatProtocolToMarkdown(raw: string): string {
     const s = lot.script
     if (s) {
       const metaLine: string[] = []
-      if (s.who) metaLine.push(`**${t('team.markdown.agent')}:** @${s.who}`)
+      if (s.who) {
+        const displayWho = agents.find((a) => a.id === s.who)?.name ?? s.who
+        metaLine.push(`**${t('team.markdown.agent')}:** @${displayWho}`)
+      }
       if (s.model) metaLine.push(`**${t('team.markdown.model')}:** ${s.model}`)
       if (s.after && s.after.length > 0) {
         metaLine.push(`**${t('team.markdown.after')}:** ${t('team.markdown.afterLot', { lots: s.after.join(', ') })}`)
@@ -551,14 +554,14 @@ function formatProtocolToMarkdown(raw: string): string {
   return parts.join('\n').trim() || raw
 }
 
-function normalizeRichText(source: string): string {
+function normalizeRichText(source: string, agents: readonly MentionAgent[] = []): string {
   const trimmed = source.trim()
   if (trimmed === '') return source
   if (
     PROTOCOL_LINE_PATTERN.test(trimmed) ||
     (trimmed.includes(PLAN_READY_MARKER) && (trimmed.includes('#lote ') || trimmed.includes('#roteiro ')))
   ) {
-    return formatProtocolToMarkdown(trimmed)
+    return formatProtocolToMarkdown(trimmed, agents)
   }
   return source.replace(SECTION_LABEL_PATTERN, (_, label: string, rest: string | undefined) =>
     rest && rest.trim() !== '' ? `\n**${label}:** ${rest.trim()}` : `\n**${label}:**\n`,
@@ -573,7 +576,7 @@ export function renderMarkdown(
 ): string {
   // Com taskList, "- [ ]" vira checkbox numerado (data-check-index); citações não entram na contagem.
   const tasks = options.taskList ? { next: 0 } : null
-  const normalized = normalizeRichText(source)
+  const normalized = normalizeRichText(source, agents)
   return renderBlocks(
     normalized.replace(/\r\n?/g, '\n').split('\n'),
     agents,

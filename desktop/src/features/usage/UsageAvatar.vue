@@ -9,11 +9,9 @@ import ProviderAvatar from './ProviderAvatar.vue'
 import UsagePanel from './UsagePanel.vue'
 import {
   TONE_TEXT,
-  clampPercent,
   isUsingCredits,
   mostRestrictiveWindow,
   providerDisplayName,
-  providerShortName,
   ringDash,
   toneOf,
   usageBgClass,
@@ -76,12 +74,6 @@ function closeAndRefocus(): void {
   triggerRef.value?.focus()
 }
 
-function emphasisClass(providerId: string, percent: number, usingCredits: boolean) {
-  const thresholds = store.thresholdsOf(providerId)
-  if (usingCredits) return ['font-semibold', TONE_TEXT.accent]
-  return percent >= thresholds.warn ? ['font-semibold', TONE_TEXT[toneOf(percent, thresholds)]] : ['text-muted']
-}
-
 function providerRingWindow(provider: ProviderPlanUsage): ProviderUsageWindow | null {
   const primaries = [provider.primary, provider.secondary, provider.tertiary].filter(
     (w): w is ProviderUsageWindow => Boolean(w),
@@ -97,10 +89,6 @@ function providerAlert(provider: ProviderPlanUsage): boolean {
   if (!worst) return false
   const thresholds = store.thresholdsOf(provider.providerId)
   return isUsingCredits(provider) || worst.percent >= thresholds.warn
-}
-
-function providerBars(provider: ProviderPlanUsage): ProviderUsageWindow[] {
-  return [provider.primary, provider.secondary].filter((w): w is ProviderUsageWindow => Boolean(w))
 }
 </script>
 
@@ -123,21 +111,25 @@ function providerBars(provider: ProviderPlanUsage): ProviderUsageWindow[] {
     >
       <div
         v-if="visible && providerList.length > 0"
-        class="flex w-full flex-col gap-1"
+        :class="
+          expanded
+            ? 'flex w-full items-center justify-between gap-1 rounded-md border border-line/70 bg-surface/70 px-1.5 py-1 transition-colors hover:bg-hover'
+            : 'flex w-full flex-col gap-1'
+        "
         data-testid="provider-avatars-stacked"
       >
         <div
           v-for="provider in providerList"
           :key="provider.providerId"
-          class="flex h-8 w-full items-center whitespace-nowrap"
-          :title="providerDisplayName(provider)"
+          :class="expanded ? 'relative grid size-7 flex-none place-items-center' : 'flex h-8 w-full items-center whitespace-nowrap'"
+          :title="`${providerDisplayName(provider)}${providerRingWindow(provider) ? ` · ${providerRingWindow(provider)!.percent}%` : ''}`"
         >
-          <span class="relative grid h-8 w-9.5 flex-none place-items-center">
+          <span :class="expanded ? 'relative grid size-7 place-items-center' : 'relative grid h-8 w-9.5 flex-none place-items-center'">
             <svg
               v-if="providerRingWindow(provider)"
               class="absolute"
-              :width="RING_BOX"
-              :height="RING_BOX"
+              :width="expanded ? 26 : RING_BOX"
+              :height="expanded ? 26 : RING_BOX"
               :viewBox="`0 0 ${RING_BOX} ${RING_BOX}`"
               aria-hidden="true"
             >
@@ -170,12 +162,12 @@ function providerBars(provider: ProviderPlanUsage): ProviderUsageWindow[] {
             <ProviderAvatar
               :provider-id="provider.providerId"
               :label="providerDisplayName(provider)"
-              :size="PROVIDER_AVATAR_SIZE"
+              :size="expanded ? 16 : PROVIDER_AVATAR_SIZE"
               class="relative"
             />
             <span
               v-if="providerAlert(provider)"
-              class="absolute top-0.5 right-1 size-2 rounded-full shadow-[0_0_0_1.5px_var(--color-surface)]"
+              class="absolute top-0 right-0 size-1.5 rounded-full shadow-[0_0_0_1.5px_var(--color-surface)]"
               :class="
                 usageBgClass(
                   providerRingWindow(provider)!.percent,
@@ -185,53 +177,14 @@ function providerBars(provider: ProviderPlanUsage): ProviderUsageWindow[] {
               "
             />
           </span>
-          <span
-            v-if="expanded"
-            class="flex min-w-0 flex-1 items-center gap-1.5 pr-1"
-          >
-            <span class="w-15 flex-none truncate text-caption font-medium text-ink">
-              {{ providerShortName(provider) }}
-            </span>
-            <span v-if="providerBars(provider).length > 0" class="flex min-w-6 flex-1 flex-col gap-1">
-              <span
-                v-for="bar in providerBars(provider)"
-                :key="bar.label"
-                class="flex items-center gap-1"
-                :title="`${bar.label}: ${bar.percent}%`"
-              >
-                <span class="h-1 min-w-5 flex-1 overflow-hidden rounded-full bg-line">
-                  <span
-                    class="block h-full rounded-full transition-[width] duration-150"
-                    :class="
-                      usageBgClass(
-                        bar.percent,
-                        store.thresholdsOf(provider.providerId),
-                        isUsingCredits(provider),
-                      )
-                    "
-                    :style="{ width: `${clampPercent(bar.percent)}%` }"
-                  />
-                </span>
-                <span
-                  class="w-7 flex-none text-right font-mono text-[10px] leading-none tabular-nums"
-                  :class="
-                    emphasisClass(
-                      provider.providerId,
-                      bar.percent,
-                      isUsingCredits(provider),
-                    )
-                  "
-                >
-                  {{ bar.percent }}%
-                </span>
-              </span>
-            </span>
-            <template v-else>
-              <span class="h-1 min-w-5 flex-1 overflow-hidden rounded-full bg-line" />
-              <span class="w-7 flex-none text-right font-mono text-[10px] leading-none text-faint">—</span>
-            </template>
-          </span>
         </div>
+        <span
+          v-if="expanded && mostCritical"
+          class="ml-auto pr-0.5 font-mono text-[10px] font-semibold tabular-nums"
+          :class="TONE_TEXT[toneOf(mostCritical.window.percent, mostCritical.thresholds)]"
+        >
+          {{ mostCritical.window.percent }}%
+        </span>
       </div>
       <div v-else class="flex h-9 w-full items-center">
         <span
