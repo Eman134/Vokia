@@ -194,7 +194,7 @@
         "whenToUse": "To validate a GitHub repository before creating a project from it."
       },
       "create_project": {
-        "description": "Creates a project.",
+        "description": "Creates a project. Pass { input: { name, symbol, description, color?, origin: { kind: \"folder\", path } } }.",
         "whenToUse": "To create a new project after inspecting the folder or repository."
       },
       "update_project": {

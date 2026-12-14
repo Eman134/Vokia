@@ -347,7 +347,7 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("permissions", "get_execution_mode", schema_project_id),
     exposed("projects", "inspect_folder", empty_object_schema),
     exposed("projects", "inspect_github_repo", empty_object_schema),
-    confirm_by_user("projects", "create_project", empty_object_schema),
+    confirm_by_user("projects", "create_project", schema_create_project),
     confirm_by_user("projects", "update_project", empty_object_schema),
     confirm_by_user("projects", "delete_project", empty_object_schema),
     confirm_by_user("projects", "pin_project", empty_object_schema),

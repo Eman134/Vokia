@@ -148,7 +148,12 @@ export const useDecisions = defineStore('decisions', () => {
     })
     logAnswer({ decisionId: id, text, kind: 'answered' })
     logs.recordDecisionAnswer(id, text)
-    awaiting.set(id, { decision, answer: text, timer: setTimeout(() => void send(id), UNDO_WINDOW_MS) })
+    if (decision.kind === 'consentimento') {
+      awaiting.set(id, { decision, answer: text, timer: setTimeout(() => {}, 0) })
+      void send(id)
+    } else {
+      awaiting.set(id, { decision, answer: text, timer: setTimeout(() => void send(id), UNDO_WINDOW_MS) })
+    }
   }
 
   function dismiss(id: number, message = t('decisions.dismissedDefault')): void {

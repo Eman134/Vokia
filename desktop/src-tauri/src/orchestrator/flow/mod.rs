@@ -515,9 +515,9 @@ async fn apply_decision_answer(
         "Decisão \"{}\" (sobre o pedido: {}): {answer}",
         decision.title, decision.request
     );
-    let (project_id, item_id) = match chosen_project(app, &decision, answer) {
-        Ok(Some(chosen)) if chosen != decision.project_id => (chosen, None),
-        Ok(_) => (decision.project_id, decision.item_id),
+    let (project_id, item_id, channel_id) = match chosen_project(app, &decision, answer) {
+        Ok(Some(chosen)) if chosen != decision.project_id => (chosen, None, None),
+        Ok(_) => (decision.project_id, decision.item_id, decision.channel_id),
         Err(error) => {
             reconcile_waiting(app, state, decision.project_id);
             return Err(error);
@@ -526,7 +526,7 @@ async fn apply_decision_answer(
     if project_id != decision.project_id {
         reconcile_waiting(app, state, decision.project_id);
     }
-    let context = RequestContext::new(None, item_id, None);
+    let context = RequestContext::new(None, item_id, channel_id);
     let result = handle_request(app, state, &text, decision.agent, project_id, context).await;
     if !matches!(result, Ok(RequestOutcome::Finished)) {
         reconcile_waiting(app, state, project_id);
