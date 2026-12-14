@@ -1714,7 +1714,20 @@
       "summaryPermission": "Permission",
       "summaryGraph": "Initial graph",
       "summaryGraphOn": "Scan automatically",
-      "summaryGraphOff": "Manual"
+      "summaryGraphOff": "Manual",
+      "verificationGateLabel": "Verification Gate · optional",
+      "verificationGatePlaceholder": "npm run typecheck",
+      "teamCompactHint": "{count} agents ready in this project"
+    },
+    "avatar": {
+      "triggerHint": "Change project icon, color, or image",
+      "popoverLabel": "Project appearance",
+      "colorsHeading": "Color",
+      "iconsHeading": "Icon",
+      "uploadImage": "Upload image…",
+      "removeImage": "Remove image",
+      "imageTooLarge": "Image is too large after resizing.",
+      "invalidImage": "Could not read the selected image."
     },
     "colors": {
       "rose": "Rose",
@@ -1724,7 +1737,15 @@
       "teal": "Teal",
       "blue": "Blue",
       "purple": "Purple",
-      "pink": "Magenta"
+      "pink": "Magenta",
+      "indigo": "Indigo",
+      "cyan": "Cyan",
+      "emerald": "Emerald",
+      "lime": "Lime",
+      "amber": "Amber",
+      "orange": "Orange",
+      "slate": "Slate",
+      "crimson": "Crimson"
     },
     "icons": {
       "folder": "Folder",
@@ -1750,7 +1771,23 @@
       "lock": "Lock",
       "bell": "Bell",
       "mountain": "Mountain",
-      "sun": "Sun"
+      "sun": "Sun",
+      "code": "Code",
+      "terminal": "Terminal",
+      "gitBranch": "Git branch",
+      "cpu": "CPU",
+      "database": "Database",
+      "globe": "Globe",
+      "rocket": "Rocket",
+      "layers": "Layers",
+      "shield": "Shield",
+      "package": "Package",
+      "bug": "Bug",
+      "wrench": "Wrench",
+      "sparkles": "Sparkles",
+      "compass": "Compass",
+      "key": "Key",
+      "box": "Box"
     },
     "edit": {
       "iconLabel": "Project icon",

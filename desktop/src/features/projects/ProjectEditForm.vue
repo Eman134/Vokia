@@ -8,9 +8,8 @@ import UiField from '../../ui/UiField.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import { HAND_MARK_CLASSES, HAND_SELECTED_CLASSES, INK_FOCUS_CLASSES, handReveal } from '../../ui/handDrawn'
 import { trapFocus } from '../backlog/dialogFocus'
-import ProjectColorPicker from './ProjectColorPicker.vue'
+import ProjectAvatarPicker from './ProjectAvatarPicker.vue'
 import ProjectIcon from './ProjectIcon.vue'
-import ProjectIconPicker from './ProjectIconPicker.vue'
 import ProjectPermissionRules from './ProjectPermissionRules.vue'
 import { projectColorOf, resolveProjectColor } from './projectColors'
 import { SETUP_COMMAND_MAX_CHARS, type PermissionLevel, type Project, type ProjectEdit } from './projectsApi'
@@ -232,8 +231,10 @@ onMounted(() => dialog.value?.querySelector<HTMLElement>(NAME_FIELD_SELECTOR)?.f
         </template>
 
         <template v-else-if="activeTab === 'appearance'">
-          <ProjectIconPicker v-model="symbol" />
-          <ProjectColorPicker v-model="color" />
+          <div class="flex items-center gap-3">
+            <ProjectAvatarPicker v-model:symbol="symbol" v-model:color="color" />
+            <p class="text-caption text-muted">{{ t('projects.avatar.triggerHint') }}</p>
+          </div>
         </template>
 
         <template v-else-if="activeTab === 'automation'">

@@ -9,7 +9,7 @@ use super::folder::inspect_folder;
 use super::github::{create_from_github, GithubOrigin};
 
 // Espelha as chaves de desktop/src/features/projects/projectIcons.ts.
-const PROJECT_ICONS: [&str; 24] = [
+const PROJECT_ICONS: [&str; 40] = [
     "folder",
     "circle",
     "target",
@@ -34,11 +34,29 @@ const PROJECT_ICONS: [&str; 24] = [
     "bell",
     "mountain",
     "sun",
+    "code",
+    "terminal",
+    "gitBranch",
+    "cpu",
+    "database",
+    "globe",
+    "rocket",
+    "layers",
+    "shield",
+    "package",
+    "bug",
+    "wrench",
+    "sparkles",
+    "compass",
+    "key",
+    "box",
 ];
 // Espelha as chaves de desktop/src/features/projects/projectColors.ts.
-const PROJECT_COLORS: [&str; 8] = [
+const PROJECT_COLORS: [&str; 16] = [
     "rose", "peach", "yellow", "green", "teal", "blue", "purple", "pink",
+    "indigo", "cyan", "emerald", "lime", "amber", "orange", "slate", "crimson",
 ];
+const CUSTOM_IMAGE_MAX_BYTES: usize = 350_000;
 const SETUP_COMMAND_MAX_CHARS: usize = 300;
 static CREATE_RUNNING: AtomicBool = AtomicBool::new(false);
 
@@ -107,8 +125,21 @@ impl Drop for CreateGuard {
     }
 }
 
+fn is_valid_custom_image(symbol: &str) -> bool {
+    if symbol.len() > CUSTOM_IMAGE_MAX_BYTES {
+        return false;
+    }
+    const PREFIXES: [&str; 4] = [
+        "data:image/png;base64,",
+        "data:image/jpeg;base64,",
+        "data:image/webp;base64,",
+        "data:image/gif;base64,",
+    ];
+    PREFIXES.iter().any(|prefix| symbol.starts_with(prefix))
+}
+
 fn ensure_known_icon(symbol: &str) -> Result<(), ProjectError> {
-    if PROJECT_ICONS.contains(&symbol) {
+    if PROJECT_ICONS.contains(&symbol) || is_valid_custom_image(symbol) {
         return Ok(());
     }
     Err(ProjectError::new(

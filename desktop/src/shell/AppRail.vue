@@ -57,7 +57,7 @@ const PANEL_COLLAPSE_ARROW = 'M11 6L9 8l2 2'
 const PANEL_EXPAND_ARROW = 'M9 6l2 2-2 2'
 const LABEL = 'overflow-hidden text-ellipsis text-label'
 // O nome do projeto saiu do cabeçalho das páginas e vive aqui, no estilo manuscrito.
-const PROJECT_LABEL = 'overflow-hidden text-ellipsis font-hand text-annotation'
+const PROJECT_LABEL = 'overflow-hidden text-ellipsis text-label font-medium'
 const RAIL_MOTION = 'duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]'
 const SUBLIST = `grid transition-[grid-template-rows,opacity] ${RAIL_MOTION}`
 const SUBLIST_OPEN = 'grid-rows-[1fr] opacity-100'

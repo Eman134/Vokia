@@ -1714,7 +1714,20 @@
       "summaryPermission": "Permissão",
       "summaryGraph": "Grafo inicial",
       "summaryGraphOn": "Mapear automaticamente",
-      "summaryGraphOff": "Manual"
+      "summaryGraphOff": "Manual",
+      "verificationGateLabel": "Verification Gate · opcional",
+      "verificationGatePlaceholder": "npm run typecheck",
+      "teamCompactHint": "{count} agentes prontos neste projeto"
+    },
+    "avatar": {
+      "triggerHint": "Alterar ícone, cor ou imagem do projeto",
+      "popoverLabel": "Aparência do projeto",
+      "colorsHeading": "Cor",
+      "iconsHeading": "Ícone",
+      "uploadImage": "Enviar imagem…",
+      "removeImage": "Remover imagem",
+      "imageTooLarge": "Imagem muito grande após redimensionar.",
+      "invalidImage": "Não foi possível ler a imagem selecionada."
     },
     "colors": {
       "rose": "Rosa",
@@ -1724,7 +1737,15 @@
       "teal": "Turquesa",
       "blue": "Azul",
       "purple": "Roxo",
-      "pink": "Magenta"
+      "pink": "Magenta",
+      "indigo": "Índigo",
+      "cyan": "Ciano",
+      "emerald": "Esmeralda",
+      "lime": "Lima",
+      "amber": "Âmbar",
+      "orange": "Laranja",
+      "slate": "Ardósia",
+      "crimson": "Carmesim"
     },
     "icons": {
       "folder": "Pasta",
@@ -1750,7 +1771,23 @@
       "lock": "Cadeado",
       "bell": "Sino",
       "mountain": "Montanha",
-      "sun": "Sol"
+      "sun": "Sol",
+      "code": "Código",
+      "terminal": "Terminal",
+      "gitBranch": "Branch Git",
+      "cpu": "CPU",
+      "database": "Banco de dados",
+      "globe": "Globo",
+      "rocket": "Foguete",
+      "layers": "Camadas",
+      "shield": "Escudo",
+      "package": "Pacote",
+      "bug": "Bug",
+      "wrench": "Ferramenta",
+      "sparkles": "Brilho",
+      "compass": "Bússola",
+      "key": "Chave",
+      "box": "Caixa"
     },
     "edit": {
       "iconLabel": "Ícone do projeto",

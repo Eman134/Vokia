@@ -10,6 +10,14 @@ export const PROJECT_COLORS = {
   blue: { get label() { return t('projects.colors.blue') } },
   purple: { get label() { return t('projects.colors.purple') } },
   pink: { get label() { return t('projects.colors.pink') } },
+  indigo: { get label() { return t('projects.colors.indigo') } },
+  cyan: { get label() { return t('projects.colors.cyan') } },
+  emerald: { get label() { return t('projects.colors.emerald') } },
+  lime: { get label() { return t('projects.colors.lime') } },
+  amber: { get label() { return t('projects.colors.amber') } },
+  orange: { get label() { return t('projects.colors.orange') } },
+  slate: { get label() { return t('projects.colors.slate') } },
+  crimson: { get label() { return t('projects.colors.crimson') } },
 } as const
 
 export type ProjectColorKey = keyof typeof PROJECT_COLORS
