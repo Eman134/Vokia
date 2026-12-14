@@ -213,7 +213,7 @@ async function toggleTestMic(): Promise<void> {
 
             <div class="flex items-center gap-2">
               <UiButton
-                v-if="!model.downloaded"
+                v-if="!model.downloaded || !status.binaryInstalled"
                 variant="quiet"
                 size="sm"
                 :disabled="downloadingModel !== null"

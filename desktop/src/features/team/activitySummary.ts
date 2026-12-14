@@ -662,13 +662,31 @@ export function continuationRow(entry: VokiaTurnContinuation, speakerName: strin
   }
 }
 
+function compactObjectiveLabel(raw: string): string {
+  const clean = raw
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('>'))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const firstClause = clean.split(/[.!?]/)[0]?.trim() || clean
+  const MAX_LEN = 64
+  if (firstClause.length <= MAX_LEN) return firstClause
+  const sliced = firstClause.slice(0, MAX_LEN)
+  const lastSpace = sliced.lastIndexOf(' ')
+  const cut = lastSpace > MAX_LEN / 2 ? sliced.slice(0, lastSpace) : sliced
+  return `${cut.trimEnd()}…`
+}
+
 // Resultado da tarefa em uma linha; o detalhe (turnos, agentes, hora) fica no tooltip do objetivo.
 export function taskResultRow(id: string, objective: string, concluded: boolean, detail: string): ActivityRowModel {
+  const label = compactObjectiveLabel(objective)
   return {
     id,
     icon: concluded ? 'check' : 'warning',
     verb: concluded ? t('activity.verbs.taskConcluded') : t('activity.verbs.taskInterrupted'),
-    chip: { label: objective, title: `${objective} — ${detail}`, icon: 'generic' },
+    chip: { label, title: `${label} — ${detail}`, icon: 'generic' },
     failed: !concluded,
   }
 }

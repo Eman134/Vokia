@@ -319,6 +319,7 @@ const LEARNING_SCHEMA: &str = "
         target_node TEXT NOT NULL,
         relation TEXT NOT NULL,
         weight INTEGER NOT NULL DEFAULT 1,
+        confidence REAL NOT NULL DEFAULT 0.5,
         valid_until INTEGER,
         created_at INTEGER NOT NULL,
         UNIQUE(project_id, source_node, target_node, relation)
@@ -1262,6 +1263,7 @@ const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (26, migrate_v26_backlog_workspace_mode),
     (27, migrate_v27_channel_instructions),
     (28, migrate_v28_channel_team_and_archive),
+    (29, migrate_v29_artifact_archived_at),
 ];
 
 pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
@@ -1436,6 +1438,12 @@ fn migrate_v28_channel_team_and_archive(tx: &Transaction) -> rusqlite::Result<()
             ON channels(project_id, team_id)
             WHERE team_id IS NOT NULL;",
     )
+}
+
+fn migrate_v29_artifact_archived_at(tx: &Transaction) -> rusqlite::Result<()> {
+    ensure_column(tx, "artifact_documents", "archived_at", "INTEGER")?;
+    ensure_column(tx, "artifacts", "archived_at", "INTEGER")?;
+    ensure_column(tx, "memory_edges", "confidence", "REAL NOT NULL DEFAULT 0.5")
 }
 
 fn migrate_v25_artifact_groups(tx: &Transaction) -> rusqlite::Result<()> {

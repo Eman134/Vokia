@@ -126,6 +126,7 @@ pub(crate) fn run() {
             commands::artifacts::create_artifact,
             commands::artifacts::update_artifact,
             commands::artifacts::delete_artifact,
+            commands::artifacts::archive_artifact,
             commands::artifacts::set_artifact_check,
             commands::artifacts::update_item_plan,
             commands::artifacts::import_plan,

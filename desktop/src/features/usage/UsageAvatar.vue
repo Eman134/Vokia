@@ -98,6 +98,10 @@ function providerAlert(provider: ProviderPlanUsage): boolean {
   const thresholds = store.thresholdsOf(provider.providerId)
   return isUsingCredits(provider) || worst.percent >= thresholds.warn
 }
+
+function providerBars(provider: ProviderPlanUsage): ProviderUsageWindow[] {
+  return [provider.primary, provider.secondary].filter((w): w is ProviderUsageWindow => Boolean(w))
+}
 </script>
 
 <template>
@@ -130,7 +134,7 @@ function providerAlert(provider: ProviderPlanUsage): boolean {
         >
           <span class="relative grid h-8 w-9.5 flex-none place-items-center">
             <svg
-              v-if="!expanded && providerRingWindow(provider)"
+              v-if="providerRingWindow(provider)"
               class="absolute"
               :width="RING_BOX"
               :height="RING_BOX"
@@ -170,7 +174,7 @@ function providerAlert(provider: ProviderPlanUsage): boolean {
               class="relative"
             />
             <span
-              v-if="!expanded && providerAlert(provider)"
+              v-if="providerAlert(provider)"
               class="absolute top-0.5 right-1 size-2 rounded-full shadow-[0_0_0_1.5px_var(--color-surface)]"
               :class="
                 usageBgClass(
@@ -188,34 +192,44 @@ function providerAlert(provider: ProviderPlanUsage): boolean {
             <span class="w-15 flex-none truncate text-caption font-medium text-ink">
               {{ providerShortName(provider) }}
             </span>
-            <span class="h-1.5 min-w-6 flex-1 overflow-hidden rounded-full bg-line">
+            <span v-if="providerBars(provider).length > 0" class="flex min-w-6 flex-1 flex-col gap-1">
               <span
-                v-if="providerRingWindow(provider)"
-                class="block h-full rounded-full transition-[width] duration-150"
-                :class="
-                  usageBgClass(
-                    providerRingWindow(provider)!.percent,
-                    store.thresholdsOf(provider.providerId),
-                    isUsingCredits(provider),
-                  )
-                "
-                :style="{ width: `${clampPercent(providerRingWindow(provider)!.percent)}%` }"
-              />
+                v-for="bar in providerBars(provider)"
+                :key="bar.label"
+                class="flex items-center gap-1"
+                :title="`${bar.label}: ${bar.percent}%`"
+              >
+                <span class="h-1 min-w-5 flex-1 overflow-hidden rounded-full bg-line">
+                  <span
+                    class="block h-full rounded-full transition-[width] duration-150"
+                    :class="
+                      usageBgClass(
+                        bar.percent,
+                        store.thresholdsOf(provider.providerId),
+                        isUsingCredits(provider),
+                      )
+                    "
+                    :style="{ width: `${clampPercent(bar.percent)}%` }"
+                  />
+                </span>
+                <span
+                  class="w-7 flex-none text-right font-mono text-[10px] leading-none tabular-nums"
+                  :class="
+                    emphasisClass(
+                      provider.providerId,
+                      bar.percent,
+                      isUsingCredits(provider),
+                    )
+                  "
+                >
+                  {{ bar.percent }}%
+                </span>
+              </span>
             </span>
-            <span
-              v-if="providerRingWindow(provider)"
-              class="w-7.5 flex-none text-right font-mono text-tiny tabular-nums"
-              :class="
-                emphasisClass(
-                  provider.providerId,
-                  providerRingWindow(provider)!.percent,
-                  isUsingCredits(provider),
-                )
-              "
-            >
-              {{ providerRingWindow(provider)!.percent }}%
-            </span>
-            <span v-else class="w-7.5 flex-none text-right font-mono text-tiny text-faint">—</span>
+            <template v-else>
+              <span class="h-1 min-w-5 flex-1 overflow-hidden rounded-full bg-line" />
+              <span class="w-7 flex-none text-right font-mono text-[10px] leading-none text-faint">—</span>
+            </template>
           </span>
         </div>
       </div>

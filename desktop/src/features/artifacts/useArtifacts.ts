@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { onEvent } from '../team/eventRegistry'
 import { useProjects } from '../projects/useProjects'
 import {
+  archiveArtifact,
   assignArtifactsGroup,
   createArtifact,
   createArtifactGroup,
@@ -43,6 +44,7 @@ export const useArtifacts = defineStore('artifacts', () => {
   const documents = ref<ArtifactSummary[]>([])
   const groups = ref<ArtifactGroup[]>([])
   const planUpdatedAt = ref<Record<string, number>>({})
+  const planArchivedAt = ref<Record<string, number | null>>({})
   const current = ref<ArtifactDocument | null>(null)
   const progress = ref<Record<string, CachedProgress>>({})
   const loadedProjectId = ref<number | null>(null)
@@ -61,6 +63,7 @@ export const useArtifacts = defineStore('artifacts', () => {
     documents.value = []
     groups.value = []
     planUpdatedAt.value = {}
+    planArchivedAt.value = {}
     current.value = null
     progress.value = {}
     loadedProjectId.value = null
@@ -83,11 +86,18 @@ export const useArtifacts = defineStore('artifacts', () => {
   // Os planos continuam vindo do backlog; aqui ficam os documentos livres e só a data de atualização de cada plano.
   async function readList(
     projectId: number,
-  ): Promise<{ documents: ArtifactSummary[]; plans: Record<string, number>; groups: ArtifactGroup[] }> {
+  ): Promise<{
+    documents: ArtifactSummary[]
+    plans: Record<string, number>
+    planArchived: Record<string, number | null>
+    groups: ArtifactGroup[]
+  }> {
     const [summaries, loadedGroups] = await Promise.all([fetchArtifacts(projectId), fetchArtifactGroups(projectId)])
+    const planSummaries = summaries.filter((summary) => summary.kind === PLAN_KIND)
     return {
       documents: summaries.filter((summary) => summary.kind !== PLAN_KIND),
-      plans: Object.fromEntries(summaries.filter((summary) => summary.kind === PLAN_KIND).map((summary) => [summary.id, summary.updatedAt])),
+      plans: Object.fromEntries(planSummaries.map((summary) => [summary.id, summary.updatedAt])),
+      planArchived: Object.fromEntries(planSummaries.map((summary) => [summary.id, summary.archivedAt ?? null])),
       groups: loadedGroups,
     }
   }
@@ -124,6 +134,7 @@ export const useArtifacts = defineStore('artifacts', () => {
       documents.value = list.documents
       groups.value = list.groups
       planUpdatedAt.value = list.plans
+      planArchivedAt.value = list.planArchived
       loadedProjectId.value = projectId
       await loadProgress(projectId, seq)
     } catch (cause) {
@@ -141,6 +152,7 @@ export const useArtifacts = defineStore('artifacts', () => {
     documents.value = list.documents
     groups.value = list.groups
     planUpdatedAt.value = list.plans
+    planArchivedAt.value = list.planArchived
     await loadProgress(projectId, generation)
   }
 
@@ -279,11 +291,30 @@ export const useArtifacts = defineStore('artifacts', () => {
     { immediate: true },
   )
 
+  async function setArchived(id: string, archived: boolean): Promise<boolean> {
+    const projectId = loadedProjectId.value
+    if (projectId === null) return false
+    saving.value = true
+    clearFeedback()
+    try {
+      await archiveArtifact(projectId, id, archived)
+      await refreshList(projectId)
+      await refreshCurrent(projectId)
+      return true
+    } catch (cause) {
+      fail(cause)
+      return false
+    } finally {
+      saving.value = false
+    }
+  }
+
   return {
     kinds,
     documents,
     groups,
     planUpdatedAt,
+    planArchivedAt,
     current,
     progress,
     loading,
@@ -300,6 +331,7 @@ export const useArtifacts = defineStore('artifacts', () => {
     create,
     save,
     remove,
+    setArchived,
     toggleCheck,
     createGroup,
     updateGroup,

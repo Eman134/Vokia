@@ -18,9 +18,10 @@ import { useBacklog } from '../backlog/useBacklog'
 import { parseProposal } from '../backlog/planProposal'
 import { useItemPlan } from '../backlog/useItemPlan'
 import { useProjects } from '../projects/useProjects'
-import { planArtifactId, type ArtifactDocument, type ArtifactSummary } from './artifactApi'
+import { fetchArtifact, planArtifactId, savePlanMarkdown, type ArtifactDocument, type ArtifactSummary } from './artifactApi'
 import { ALL_STATES, groupEntries, matchesQuery, matchesState, type BrowsableArtifact, type StateFilter } from './artifactBrowse'
 import ArtifactCard from './ArtifactCard.vue'
+import ArtifactContextMenu from './ArtifactContextMenu.vue'
 import ArtifactDocumentView from './ArtifactDocumentView.vue'
 import ArtifactEditorDialog from './ArtifactEditorDialog.vue'
 import ArtifactListRow from './ArtifactListRow.vue'
@@ -164,6 +165,7 @@ type PlanView = (typeof plans.value)[number]
 interface CatalogEntry extends BrowsableArtifact {
   plan?: PlanView
   document?: ArtifactSummary
+  archivedAt?: number | null
 }
 
 const view = ref<ArtifactsView>({ ...DEFAULT_VIEW })
@@ -193,6 +195,7 @@ const catalog = computed<CatalogEntry[]>(() => [
     state: plan.state,
     column: plan.item.column,
     updatedAt: artifacts.planUpdatedAt[planArtifactId(plan.item.id)],
+    archivedAt: artifacts.planArchivedAt[planArtifactId(plan.item.id)] ?? null,
     plan,
   })),
   ...documents.value.map((document) => ({
@@ -201,6 +204,7 @@ const catalog = computed<CatalogEntry[]>(() => [
     title: document.title,
     summary: document.summary,
     updatedAt: document.updatedAt,
+    archivedAt: document.archivedAt ?? null,
     document,
   })),
 ])
@@ -221,10 +225,18 @@ const filtering = computed(() => view.value.query.trim() !== '' || view.value.st
 const groups = computed(() =>
   groupEntries(
     catalog.value.filter(
-      (entry) => inTab(entry) && inGroup(entry) && matchesQuery(entry, view.value.query) && matchesState(entry, view.value.state),
+      (entry) =>
+        !entry.archivedAt && inTab(entry) && inGroup(entry) && matchesQuery(entry, view.value.query) && matchesState(entry, view.value.state),
     ),
   ),
 )
+const archivedEntries = computed(() =>
+  catalog.value.filter(
+    (entry) =>
+      Boolean(entry.archivedAt) && inTab(entry) && inGroup(entry) && matchesQuery(entry, view.value.query) && matchesState(entry, view.value.state),
+  ),
+)
+const showArchived = ref(false)
 const showGroupTitles = computed(() => groups.value.length > 1 || groups.value[0]?.id === CLOSED_GROUP)
 const stateOptions = computed(() => stateFilterOptions())
 const viewLayoutOptions = computed(() => layoutOptions())
@@ -351,11 +363,93 @@ watch(
 
 const editor = ref<{ document?: ArtifactDocument } | null>(null)
 const importing = ref(false)
+const contextMenu = ref<{ x: number; y: number; entry: CatalogEntry } | null>(null)
+const actionFeedback = ref<string | null>(null)
+
+function openContextMenu(event: MouseEvent, entry: CatalogEntry): void {
+  contextMenu.value = { x: event.clientX, y: event.clientY, entry }
+}
+
+function closeContextMenu(): void {
+  contextMenu.value = null
+}
+
+function contextOpen(): void {
+  const entry = contextMenu.value?.entry
+  closeContextMenu()
+  if (entry) openEntry(entry)
+}
+
+async function contextCopyMention(): Promise<void> {
+  const entry = contextMenu.value?.entry
+  closeContextMenu()
+  if (!entry) return
+  const artifactId = entry.plan ? planArtifactId(entry.id) : entry.id
+  const mention = `[${entry.title}](artifact:${artifactId})`
+  try {
+    await navigator.clipboard.writeText(mention)
+    actionFeedback.value = t('artifacts.contextMenu.mentionCopied')
+    setTimeout(() => {
+      if (actionFeedback.value === t('artifacts.contextMenu.mentionCopied')) actionFeedback.value = null
+    }, 2500)
+  } catch {
+    actionFeedback.value = t('artifacts.contextMenu.copyFailed')
+  }
+}
+
+async function contextEdit(): Promise<void> {
+  const entry = contextMenu.value?.entry
+  closeContextMenu()
+  if (!entry?.document || artifacts.loadedProjectId === null) return
+  try {
+    const doc = await fetchArtifact(artifacts.loadedProjectId, entry.document.id)
+    editor.value = { document: doc }
+  } catch {
+    // Error handled in store
+  }
+}
+
+async function contextExport(): Promise<void> {
+  const entry = contextMenu.value?.entry
+  closeContextMenu()
+  if (!entry) return
+  const safeName = (entry.title || entry.id).replace(/[\\/:*?"<>|]+/g, '-').trim() || 'artifact'
+  if (entry.plan) {
+    await savePlanMarkdown(`${safeName}.md`, entry.plan.item.plan ?? '')
+    return
+  }
+  if (entry.document && artifacts.loadedProjectId !== null) {
+    const doc = await fetchArtifact(artifacts.loadedProjectId, entry.document.id)
+    const header = `# ${doc.title}\n\n${doc.summary ? `> ${doc.summary}\n\n` : ''}`
+    await savePlanMarkdown(`${safeName}.md`, `${header}${doc.body}`)
+  }
+}
+
+async function contextArchive(): Promise<void> {
+  const entry = contextMenu.value?.entry
+  closeContextMenu()
+  if (!entry) return
+  const artifactId = entry.plan ? planArtifactId(entry.id) : entry.id
+  await artifacts.setArchived(artifactId, !entry.archivedAt)
+}
+
+async function contextDelete(): Promise<void> {
+  const entry = contextMenu.value?.entry
+  closeContextMenu()
+  if (!entry) return
+  const artifactId = entry.plan ? planArtifactId(entry.id) : entry.id
+  await artifacts.remove(artifactId)
+}
 
 function imported(itemId: string): void {
   importing.value = false
   artifacts.closeDocument()
   opened.value = { source: PLAN_SOURCE, id: itemId }
+}
+
+function importedDocument(documentId: string): void {
+  importing.value = false
+  openDocument(documentId)
 }
 
 function openCreate(): void {
@@ -519,9 +613,11 @@ function saved(document: ArtifactDocument): void {
         </UiButton>
       </div>
 
+      <UiNotice v-if="actionFeedback" :text="actionFeedback" @close="actionFeedback = null" />
+
       <div :class="AREA_CLASSES">
         <div aria-hidden="true" :class="DOT_GRID_CLASSES" />
-        <div v-if="groups.length" :class="GROUPS_CLASSES">
+        <div v-if="groups.length || archivedEntries.length" :class="GROUPS_CLASSES">
           <section v-for="group in groups" :key="group.id" class="flex flex-col gap-2" :aria-label="groupLabel(group.id)" :data-testid="`artifacts-group-${group.id}`">
             <button
               v-if="group.id === CLOSED_GROUP"
@@ -552,6 +648,7 @@ function saved(document: ArtifactDocument): void {
                   :progress="progressOf(entry)"
                   :updated-at="entry.updatedAt"
                   @open="openEntry(entry)"
+                  @contextmenu.prevent="openContextMenu($event, entry)"
                 />
               </div>
               <div v-else :class="GRID_CLASSES">
@@ -563,6 +660,7 @@ function saved(document: ArtifactDocument): void {
                     :state="entry.plan.state"
                     :stages="entry.plan.stages"
                     @open="openEntry(entry)"
+                    @contextmenu.prevent="openContextMenu($event, entry)"
                   />
                   <ArtifactCard
                     v-else-if="entry.document"
@@ -570,6 +668,57 @@ function saved(document: ArtifactDocument): void {
                     :kind-label="kindLabelOf(entry.document.kind)"
                     :progress="artifacts.progress[entry.document.id]"
                     @open="openEntry(entry)"
+                    @contextmenu.prevent="openContextMenu($event, entry)"
+                  />
+                </template>
+              </div>
+            </div>
+          </section>
+
+          <section v-if="archivedEntries.length" class="flex flex-col gap-2" data-testid="artifacts-group-archived">
+            <button
+              type="button"
+              :class="GROUP_TOGGLE_CLASSES"
+              :aria-expanded="showArchived"
+              @click="showArchived = !showArchived"
+            >
+              <span aria-hidden="true">{{ showArchived ? '▾' : '▸' }}</span>
+              {{ t('artifacts.archivedSection') }}
+              <span :class="GROUP_COUNT_CLASSES">{{ archivedEntries.length }}</span>
+            </button>
+            <div v-show="showArchived">
+              <div v-if="view.layout === 'lista'" :class="LIST_CLASSES">
+                <ArtifactListRow
+                  v-for="entry in archivedEntries"
+                  :key="entry.key"
+                  :id="entry.id"
+                  :title="entry.title"
+                  :kind-label="kindOf(entry)"
+                  :chip="chipOf(entry)"
+                  :progress="progressOf(entry)"
+                  :updated-at="entry.updatedAt"
+                  @open="openEntry(entry)"
+                  @contextmenu.prevent="openContextMenu($event, entry)"
+                />
+              </div>
+              <div v-else :class="GRID_CLASSES">
+                <template v-for="entry in archivedEntries" :key="entry.key">
+                  <PlanCard
+                    v-if="entry.plan"
+                    :item="entry.plan.item"
+                    :proposal="entry.plan.proposal"
+                    :state="entry.plan.state"
+                    :stages="entry.plan.stages"
+                    @open="openEntry(entry)"
+                    @contextmenu.prevent="openContextMenu($event, entry)"
+                  />
+                  <ArtifactCard
+                    v-else-if="entry.document"
+                    :summary="entry.document"
+                    :kind-label="kindLabelOf(entry.document.kind)"
+                    :progress="artifacts.progress[entry.document.id]"
+                    @open="openEntry(entry)"
+                    @contextmenu.prevent="openContextMenu($event, entry)"
                   />
                 </template>
               </div>
@@ -594,6 +743,20 @@ function saved(document: ArtifactDocument): void {
       @close="editor = null"
       @saved="saved"
     />
-    <PlanImportDialog v-if="importing" @close="importing = false" @done="imported" />
+    <PlanImportDialog v-if="importing" @close="importing = false" @done="imported" @done-document="importedDocument" />
+    <ArtifactContextMenu
+      v-if="contextMenu"
+      :x="contextMenu.x"
+      :y="contextMenu.y"
+      :can-edit="Boolean(contextMenu.entry.document)"
+      :archived="Boolean(contextMenu.entry.archivedAt)"
+      @close="closeContextMenu"
+      @open="contextOpen"
+      @copy-mention="contextCopyMention"
+      @edit="contextEdit"
+      @export="contextExport"
+      @archive="contextArchive"
+      @delete="contextDelete"
+    />
   </section>
 </template>

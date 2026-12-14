@@ -104,7 +104,7 @@ onUnmounted(() => window.clearTimeout(copyTimer))
         {{ copied ? t('team.liveTerminal.copied') : t('team.liveTerminal.copy') }}
       </button>
       <button
-        v-if="outputText"
+        v-if="outputText || isRunning"
         type="button"
         :class="ACTION_BUTTON_CLASSES"
         @click.stop="expanded = !expanded"
@@ -112,16 +112,17 @@ onUnmounted(() => window.clearTimeout(copyTimer))
         {{ expanded ? t('team.liveTerminal.collapse') : t('team.liveTerminal.expand') }}
       </button>
     </div>
-    <pre
-      v-if="outputText"
-      ref="outputEl"
-      class="min-w-0 overflow-y-auto rounded-sm bg-surface/70 px-2 py-1.5 font-mono text-tiny leading-relaxed whitespace-pre-wrap break-words text-ink"
-      :class="expanded ? 'max-h-80' : 'max-h-40'"
-      data-testid="message-live-terminal-output"
-      @scroll="onScroll"
-    >{{ outputText }}</pre>
-    <p v-else class="font-mono text-tiny italic text-muted">
-      {{ t('team.liveTerminal.waiting') }}
-    </p>
+    <template v-if="expanded">
+      <pre
+        v-if="outputText"
+        ref="outputEl"
+        class="max-h-80 min-w-0 overflow-y-auto rounded-sm bg-surface/70 px-2 py-1.5 font-mono text-tiny leading-relaxed whitespace-pre-wrap break-words text-ink"
+        data-testid="message-live-terminal-output"
+        @scroll="onScroll"
+      >{{ outputText }}</pre>
+      <p v-else class="font-mono text-tiny italic text-muted">
+        {{ t('team.liveTerminal.waiting') }}
+      </p>
+    </template>
   </div>
 </template>

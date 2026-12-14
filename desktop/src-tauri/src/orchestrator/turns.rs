@@ -1270,6 +1270,36 @@ async fn resolve(
     })
 }
 
+fn compact_task_objective(raw: &str) -> String {
+    let normalized = raw
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('>'))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let first_clause = normalized
+        .split(['.', '!', '?', '\n'])
+        .next()
+        .unwrap_or(&normalized)
+        .trim();
+    let source = if first_clause.is_empty() {
+        normalized.trim()
+    } else {
+        first_clause
+    };
+    const MAX_CHARS: usize = 64;
+    if source.chars().count() <= MAX_CHARS {
+        return source.to_string();
+    }
+    let mut clipped: String = source.chars().take(MAX_CHARS).collect();
+    if let Some(last_space) = clipped.rfind(' ') {
+        if last_space > MAX_CHARS / 2 {
+            clipped.truncate(last_space);
+        }
+    }
+    format!("{}…", clipped.trim_end())
+}
+
 // Cartão para o usuário: grava no histórico e avisa a tela. Os agentes são a origem, os participantes definidos e quem agiu.
 fn report_task_result(
     exchange: &Exchange<'_>,
@@ -1285,7 +1315,7 @@ fn report_task_result(
     }
     let time = now_millis()?;
     let result = StoredTaskResult {
-        objective: exchange.definition.objetivo.clone(),
+        objective: compact_task_objective(&exchange.definition.objetivo),
         concluded: outcome == TaskOutcome::Finished,
         turns: counters.task.turns(),
         agents,

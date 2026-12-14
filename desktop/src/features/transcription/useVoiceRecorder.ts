@@ -44,7 +44,8 @@ const STREAM_INTERVAL_MS = 1200
 const MIN_CHUNK_SAMPLES = TARGET_SAMPLE_RATE * 0.45 // 450 ms
 const MAX_WINDOW_SAMPLES = TARGET_SAMPLE_RATE * 8 // 8 s before committing
 const PAUSE_COMMIT_MS = 850
-const SPEECH_RMS_THRESHOLD = 0.012
+const SPEECH_RMS_THRESHOLD = 0.0025
+const MIN_FINAL_SAMPLES = Math.floor(TARGET_SAMPLE_RATE * 0.2)
 const SCRIPT_BUFFER_SIZE = 4096
 
 function mergeFloatChunks(chunks: Float32Array[]): Float32Array {
@@ -256,6 +257,9 @@ export function useVoiceRecorder() {
 
     try {
       audioCtx = new AudioContext()
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume()
+      }
       sourceNode = audioCtx.createMediaStreamSource(stream)
       processorNode = audioCtx.createScriptProcessor(SCRIPT_BUFFER_SIZE, 1, 1)
       const inputRate = audioCtx.sampleRate
@@ -300,9 +304,7 @@ export function useVoiceRecorder() {
     if (state.value !== 'recording') return ''
 
     const remainingSamples =
-      speechDetectedInWindow && pcmSampleCount >= MIN_CHUNK_SAMPLES
-        ? mergeFloatChunks(pcmChunks)
-        : null
+      pcmSampleCount >= MIN_FINAL_SAMPLES ? mergeFloatChunks(pcmChunks) : null
 
     teardownAudio()
     state.value = 'transcribing'

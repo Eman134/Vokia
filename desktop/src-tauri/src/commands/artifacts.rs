@@ -481,6 +481,21 @@ pub fn delete_artifact(app: AppHandle, project_id: i64, id: String) -> Result<()
 }
 
 #[tauri::command]
+pub fn archive_artifact(
+    app: AppHandle,
+    project_id: i64,
+    id: String,
+    archived: bool,
+) -> Result<(), String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    db.set_artifact_archived(project_id, &id, archived)
+        .map_err(|error| error.to_string())?;
+    let _ = emit_artifacts_changed(&app, project_id);
+    Ok(())
+}
+
+#[tauri::command]
 pub fn set_artifact_check(
     app: AppHandle,
     project_id: i64,
