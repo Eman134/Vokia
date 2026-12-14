@@ -2,7 +2,6 @@
   "dispatcher": {
     "errors": {
       "uiOnly": "UI-only command (exclusive to the graphical interface; unavailable via MCP/CLI).",
-      "userOnly": "User-only command (restricted to the user; unavailable to agents via MCP/CLI); ask the user through the UI.",
       "confirmPending": "Destructive action awaiting user confirmation on the decision card.",
       "crossProject": "Access denied: command '{command}' can only operate on the bound project ({bound}), not {pid}.",
       "invalidArgs": "Invalid arguments: {error}",

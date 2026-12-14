@@ -126,9 +126,10 @@ fn target_summary(arguments: &Value) -> Option<String> {
             }
         }
     }
-    if let Some(name) = arguments
-        .get("draft")
-        .and_then(|draft| draft.get("name"))
+    if let Some(name) = ["draft", "input"]
+        .iter()
+        .find_map(|key| arguments.get(*key))
+        .and_then(|named| named.get("name"))
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|name| !name.is_empty())
@@ -254,6 +255,17 @@ fn confirmation_copy(
                     locale,
                     "Um agente pediu para alterar o provedor ou modelo de um agente embutido.",
                     "An agent requested to change a built-in agent's provider or model.",
+                )
+            ),
+        ),
+        "create_project" => (
+            tr(locale, "Criar projeto?", "Create project?").to_string(),
+            format!(
+                "{}{target_suffix}",
+                tr(
+                    locale,
+                    "Um agente pediu para cadastrar um novo projeto no Vokia.",
+                    "An agent requested to register a new project in Vokia.",
                 )
             ),
         ),

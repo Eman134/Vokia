@@ -2,7 +2,6 @@
   "dispatcher": {
     "errors": {
       "uiOnly": "Comando exclusivo da interface gráfica (não disponível via MCP/CLI).",
-      "userOnly": "Comando restrito ao usuário (não disponível para agentes via MCP/CLI); peça ao usuário pela interface.",
       "confirmPending": "Ação destrutiva aguardando confirmação do usuário no cartão de decisão.",
       "crossProject": "Acesso negado: o comando '{command}' só pode operar no projeto vinculado ({bound}), não em {pid}.",
       "invalidArgs": "Argumentos inválidos: {error}",
