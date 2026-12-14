@@ -8,6 +8,7 @@ type SettingsAction = { readonly label: string; variant: 'quiet' | 'danger'; id?
 
 type SettingsControl =
   | { kind: 'theme' }
+  | { kind: 'rail-mode' }
   | { kind: 'app-language' }
   | { kind: 'actionbar-mode' }
   | { kind: 'actionbar-show-flame' }
@@ -130,6 +131,16 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
           return t('settings.sections.general.theme')
         },
         control: { kind: 'theme' },
+      },
+      {
+        kind: 'row',
+        get label() {
+          return t('settings.sections.general.railMode')
+        },
+        get hint() {
+          return t('settings.sections.general.railModeHint')
+        },
+        control: { kind: 'rail-mode' },
       },
       {
         kind: 'row',

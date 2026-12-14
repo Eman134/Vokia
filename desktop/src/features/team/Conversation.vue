@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { CheckCheck, Sparkles, X } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useNavigation, type PendingMessageTarget } from '../../shell/useNavigation'
 import type { TurnActivity } from './events'
@@ -330,6 +331,40 @@ const quietGroups = computed(() => {
     .map((group) => ({ ...group, entries: group.entries.filter((entry) => !liveIds.has(entry.agent.id)) }))
     .filter((group) => group.entries.length > 0)
 })
+
+const canSettleThread = computed(
+  () => feed.screen.kind === 'thread' && activeThread.value !== undefined && activeThread.value.column !== 'Done',
+)
+function settleActiveThread(): void {
+  if (!activeThread.value) return
+  backlog.moveTo(activeThread.value.itemId, 'Done')
+}
+
+const recapDismissedForId = ref<string | null>(null)
+const threadRecap = computed<{ from: string; text: string } | null>(() => {
+  if (feed.screen.kind !== 'thread' || !activeThread.value) return null
+  if (recapDismissedForId.value === activeThread.value.itemId) return null
+  if (feed.timeline.length < 4) return null
+  for (let i = feed.timeline.length - 1; i >= 0; i -= 1) {
+    const item = feed.timeline[i]
+    const msg =
+      item.type === 'entry' && item.entry.type === 'message'
+        ? item.entry
+        : item.type === 'group'
+          ? item.messages.at(-1)
+          : undefined
+    if (!msg || msg.from === 'user') continue
+    const clean = msg.text
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/[#>*_`]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (!clean) continue
+    const capped = clean.length > 160 ? `${clean.slice(0, 157)}...` : clean
+    return { from: agentName(msg.from), text: capped }
+  }
+  return null
+})
 const hasVisibleElements = computed(
   () =>
     feed.timeline.length > 0 ||
@@ -548,6 +583,17 @@ watch(
       </div>
       <div class="flex shrink-0 items-center gap-3">
         <button
+          v-if="canSettleThread"
+          type="button"
+          data-testid="thread-settle-button"
+          class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-2 text-tiny font-medium text-ink transition-colors hover:bg-hover"
+          :title="t('team.settleThreadHint')"
+          @click="settleActiveThread"
+        >
+          <UiIcon :icon="CheckCheck" :size="13" class="text-ok" />
+          <span>{{ t('team.settleThread') }}</span>
+        </button>
+        <button
           v-if="hasThreadFilters"
           type="button"
           :class="[CLEAR_BUTTON_CLASSES, 'relative', threadFiltersExpanded ? 'bg-surface-2 text-ink' : '']"
@@ -649,6 +695,23 @@ watch(
         <UiButton variant="quiet" size="sm" @press="navigation.goTo('memoria')">{{ t('team.graphScan.viewMemory') }}</UiButton>
         <UiButton variant="quiet" size="sm" @press="graphScan.clearFeedback()">{{ t('common.close') }}</UiButton>
       </div>
+    </div>
+    <div
+      v-if="threadRecap && activeThread"
+      class="z-20 flex shrink-0 items-center gap-2 border-b border-line bg-surface px-4 py-1.5 text-small"
+      data-testid="thread-auto-recap"
+    >
+      <UiIcon :icon="Sparkles" :size="13" class="shrink-0 text-accent" />
+      <span class="shrink-0 font-medium text-ink">{{ t('team.recapLabel') }} · {{ threadRecap.from }}:</span>
+      <span class="min-w-0 flex-1 truncate text-muted">{{ threadRecap.text }}</span>
+      <button
+        type="button"
+        class="grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm text-faint hover:bg-hover hover:text-ink"
+        :aria-label="t('common.close')"
+        @click="recapDismissedForId = activeThread.itemId"
+      >
+        <UiIcon :icon="X" :size="12" />
+      </button>
     </div>
     <div
       v-if="feed.screen.kind === 'thread' && hasThreadFilters && threadFiltersExpanded && activeThread"

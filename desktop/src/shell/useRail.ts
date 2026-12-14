@@ -3,9 +3,29 @@ import { defineStore } from 'pinia'
 
 // Abaixo de 640 px o trilho aberto deixaria menos de 160 px para a tela: nessa largura ele só existe recolhido.
 const NARROW_QUERY = '(max-width: 639.98px)'
+const STORAGE_KEY = 'vokia.railExpanded.v1'
+
+function loadInitialExpanded(): boolean {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    if (raw === 'false') return false
+    if (raw === 'true') return true
+  } catch {
+    // localStorage indisponível em ambientes restritos
+  }
+  return true
+}
+
+function saveExpanded(value: boolean): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, String(value))
+  } catch {
+    // ignora falha de persistência local
+  }
+}
 
 export const useRail = defineStore('rail', () => {
-  const requested = ref(false)
+  const requested = ref(loadInitialExpanded())
   const narrowMedia = window.matchMedia(NARROW_QUERY)
   const narrow = ref(narrowMedia.matches)
 
@@ -21,12 +41,18 @@ export const useRail = defineStore('rail', () => {
     get: () => requested.value && canExpand.value,
     set: (value: boolean) => {
       requested.value = value
+      saveExpanded(value)
     },
   })
 
-  function toggle(): void {
-    requested.value = !requested.value
+  function setExpanded(value: boolean): void {
+    requested.value = value
+    saveExpanded(value)
   }
 
-  return { expanded, canExpand, toggle }
+  function toggle(): void {
+    setExpanded(!requested.value)
+  }
+
+  return { expanded, requested, canExpand, setExpanded, toggle }
 })

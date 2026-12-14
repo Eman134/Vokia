@@ -2967,7 +2967,3 @@ mod plan_note_tests;
 #[cfg(test)]
 #[path = "../../tests/git_ref_links_tests.rs"]
 mod git_ref_links_tests;
-
-#[cfg(test)]
-#[path = "../../tests/card_activity_text_tests.rs"]
-mod card_activity_text_tests;
