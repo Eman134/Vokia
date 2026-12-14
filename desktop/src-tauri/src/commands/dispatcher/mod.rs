@@ -1337,3 +1337,7 @@ mod agent_settings_tests;
 #[cfg(test)]
 #[path = "../../../tests/dispatcher_security_tests.rs"]
 mod dispatcher_security_tests;
+
+#[cfg(test)]
+#[path = "../../../tests/dispatcher_schema_tests.rs"]
+mod dispatcher_schema_tests;
