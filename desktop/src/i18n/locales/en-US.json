@@ -1812,6 +1812,7 @@
       "triggerHint": "Change project icon, color, or image",
       "popoverLabel": "Project appearance",
       "colorsHeading": "Color",
+      "customColor": "Pick custom hex color",
       "iconsHeading": "Icon",
       "uploadImage": "Upload image…",
       "removeImage": "Remove image",

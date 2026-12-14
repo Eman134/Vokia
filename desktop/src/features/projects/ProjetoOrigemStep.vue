@@ -49,6 +49,24 @@ function errorFor(field: string): string | undefined {
 
 <template>
   <div class="flex flex-col gap-4">
+    <div class="flex items-end gap-2.5">
+      <ProjectAvatarPicker
+        :symbol="symbol"
+        :color="color"
+        @update:symbol="wizard.setSymbol"
+        @update:color="color = $event"
+      />
+      <UiField
+        :model-value="name"
+        class="min-w-0 flex-1"
+        :label="t('projects.edit.nameLabel')"
+        :placeholder="t('projects.steps.newProject')"
+        data-testid="field-name"
+        @update:model-value="wizard.setName"
+      />
+    </div>
+    <p v-if="errorFor('symbol')" role="alert" class="text-small text-danger">{{ errorFor('symbol') }}</p>
+
     <div role="group" :aria-label="t('projects.wizard.originAria')" :class="GROUP_CLASSES">
       <button
         v-for="option in originOptions"
@@ -95,24 +113,6 @@ function errorFor(field: string): string | undefined {
       </div>
       <UiField v-model="branch" :label="t('projects.wizard.branchOptionalLabel')" :error="errorFor('branch')" data-testid="field-branch" />
     </template>
-
-    <div class="flex items-end gap-2.5">
-      <ProjectAvatarPicker
-        :symbol="symbol"
-        :color="color"
-        @update:symbol="wizard.setSymbol"
-        @update:color="color = $event"
-      />
-      <UiField
-        :model-value="name"
-        class="min-w-0 flex-1"
-        :label="t('projects.edit.nameLabel')"
-        :placeholder="t('projects.steps.newProject')"
-        data-testid="field-name"
-        @update:model-value="wizard.setName"
-      />
-    </div>
-    <p v-if="errorFor('symbol')" role="alert" class="text-small text-danger">{{ errorFor('symbol') }}</p>
 
     <UiField v-model="description" :label="t('projects.wizard.descriptionOptionalLabel')" data-testid="field-description" />
 

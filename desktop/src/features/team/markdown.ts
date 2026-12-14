@@ -280,6 +280,8 @@ function formatInline(
     .replace(STRIKE, '<del>$1</del>')
     .replace(ITALIC_STAR, '$1<em>$2</em>')
     .replace(ITALIC_UNDER, '$1<em>$2</em>')
+    .replace(/\\([\\`*_{}[\]()#+\-.!|~])/g, '$1')
+    .replace(/\\(&amp;|&lt;|&gt;|&quot;|&#39;)/g, '$1')
   text = highlightMentions(text, mentions)
   text = highlightTaskMentions(text, taskMentions)
   text = highlightArtifactMentions(text, artifactMentions)
