@@ -536,12 +536,12 @@ async function refreshAll(): Promise<void> {
                   >
                     {{ rail.quota.limitedUntilLabel }}
                   </span>
-                  <span v-else class="text-muted">{{ t('providers.picker.remainingQuota') }}</span>
+                  <span v-else class="text-muted">{{ t('providers.picker.usedQuota') }}</span>
                   <span
                     v-if="!rail.quota.usingCredits"
                     class="shrink-0 font-mono tabular-nums text-muted"
                   >
-                    {{ rail.quota.remainingPercent }}%
+                    {{ rail.quota.usedPercent }}%
                   </span>
                 </div>
                 <div class="h-1 w-full overflow-hidden rounded-full bg-surface-2">
@@ -549,7 +549,7 @@ async function refreshAll(): Promise<void> {
                     class="h-full rounded-full transition-[width] duration-150 ease-out motion-reduce:transition-none"
                     :class="QUOTA_BAR_CLASSES[rail.quota.tone]"
                     :style="{
-                      width: `${rail.quota.usingCredits ? 100 : rail.quota.remainingPercent}%`,
+                      width: `${rail.quota.usingCredits ? 100 : rail.quota.usedPercent}%`,
                     }"
                   />
                 </div>

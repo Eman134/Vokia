@@ -222,6 +222,8 @@ pub fn parse_quota_summary_json(
     };
 
     let mut groups = Vec::new();
+    let mut gemini_five_hour: Option<UsageWindow> = None;
+    let mut gemini_weekly: Option<UsageWindow> = None;
     let mut worst_five_hour: Option<UsageWindow> = None;
     let mut worst_weekly: Option<UsageWindow> = None;
 
@@ -249,6 +251,9 @@ pub fn parse_quota_summary_json(
             .unwrap_or_else(|| slugify(&display_name));
 
         let models = extract_group_models(group);
+        let is_gemini_group = display_name.to_ascii_lowercase().contains("gemini")
+            || group_id.to_ascii_lowercase().contains("gemini")
+            || models.iter().any(|m| m.to_ascii_lowercase().contains("gemini"));
 
         let buckets: Vec<&Json> = group
             .get("buckets")
@@ -265,8 +270,14 @@ pub fn parse_quota_summary_json(
             };
             if window.duration_mins == FIVE_HOUR_MINS {
                 update_worst(&mut worst_five_hour, &window);
+                if is_gemini_group {
+                    update_worst(&mut gemini_five_hour, &window);
+                }
             } else if window.duration_mins == WEEKLY_MINS {
                 update_worst(&mut worst_weekly, &window);
+                if is_gemini_group {
+                    update_worst(&mut gemini_weekly, &window);
+                }
             }
 
             let suffix = if window.duration_mins == FIVE_HOUR_MINS {
@@ -303,8 +314,8 @@ pub fn parse_quota_summary_json(
     Ok(Some(ProviderPlanUsage {
         provider_id: "antigravity".to_string(),
         label: Some("Gemini".to_string()),
-        primary: worst_five_hour,
-        secondary: worst_weekly,
+        primary: gemini_five_hour.or(worst_five_hour),
+        secondary: gemini_weekly.or(worst_weekly),
         tertiary: None,
         groups,
         credits_available: None,
