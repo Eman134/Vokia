@@ -2120,8 +2120,16 @@
       "defaultWord": "Padrão",
       "quickTierLabel": "Nível do modelo",
       "primaryProvider": "Provedor principal:",
+      "primaryCompact": "Principal:",
       "backupRoute": "backup: {route}",
-      "changeProviders": "Alterar provedores"
+      "changeProviders": "Alterar provedores",
+      "filterAll": "Todos",
+      "filterCore": "Core",
+      "filterEng": "Engenharia",
+      "filterContent": "Conteúdo & Vídeo",
+      "filterCustom": "Personalizados",
+      "moreOptions": "Mais opções ({count})",
+      "customModelBadge": "Próprio"
     },
     "subpanel": {
       "titles": {

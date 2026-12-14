@@ -36,20 +36,6 @@ import { findChatColor } from './agentChatColors'
 import { resolveAgentLlm } from './agentPicker'
 import { DEFAULT_SECTION_ID, groupAgentsBySection, SECTION_NAME_MAX_CHARS } from './agentSections'
 import { useAgentSections } from './useAgentSections'
-import {
-  BUILTIN_TEXT,
-  DESCRIPTION_PLACEHOLDER,
-  NEW_AGENT_LABEL,
-  NO_AGENTS_TEXT,
-  NOTIFICATION_NOTE,
-  SEARCH_LABEL,
-  SECTION_BRAIN,
-  SECTION_DOES,
-  SECTION_KNOWS,
-  SECTION_NOTIFY,
-  SECTION_RULES,
-  TITLE_PLACEHOLDER,
-} from './agentesCopy'
 
 const COLUMNS_CLASSES =
   'grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)]'
@@ -121,15 +107,67 @@ const draftTitle = ref('')
 const draftDescription = ref('')
 let identityTimer: ReturnType<typeof setTimeout> | null = null
 
+type DomainFilter = 'all' | 'core' | 'eng' | 'content' | 'custom'
+const CORE_AGENT_IDS = new Set(['ember', 'advisor', 'axiom', 'triage'])
+const ENG_AGENT_IDS = new Set(['kairo', 'sentry', 'oracle', 'vexa', 'gitta', 'vigil'])
+const CONTENT_AGENT_IDS = new Set([
+  'marco', 'lira', 'kael', 'sonar', 'pauta', 'fato', 'frame', 'motion', 'ritmo', 'legenda', 'copy', 'qa', 'vertex',
+])
+
+function agentDomainOf(agent: AgentProfile): Exclude<DomainFilter, 'all'> {
+  if (!agent.builtin) return 'custom'
+  if (CORE_AGENT_IDS.has(agent.id)) return 'core'
+  if (ENG_AGENT_IDS.has(agent.id)) return 'eng'
+  if (CONTENT_AGENT_IDS.has(agent.id)) return 'content'
+  return 'core'
+}
+
+const domainFilter = ref<DomainFilter>('all')
+const showMoreDetails = ref(false)
+
+const domainCounts = computed(() => {
+  const counts: Record<DomainFilter, number> = {
+    all: roster.agents.length,
+    core: 0,
+    eng: 0,
+    content: 0,
+    custom: 0,
+  }
+  for (const agent of roster.agents) {
+    counts[agentDomainOf(agent)] += 1
+  }
+  return counts
+})
+
+const domainChips = computed(() =>
+  (
+    [
+      { id: 'all', label: t('agents.panel.filterAll') },
+      { id: 'core', label: t('agents.panel.filterCore') },
+      { id: 'eng', label: t('agents.panel.filterEng') },
+      { id: 'content', label: t('agents.panel.filterContent') },
+      { id: 'custom', label: t('agents.panel.filterCustom') },
+    ] as const
+  )
+    .map((chip) => ({ ...chip, count: domainCounts.value[chip.id] }))
+    .filter((chip) => chip.id === 'all' || chip.count > 0),
+)
+
+const moreOptionsCount = computed(() => (agentSections.hasSections ? 5 : 4))
+
 const visible = computed(() => {
   const key = normalizeName(query.value.trim())
-  return roster.agents.filter(
-    (agent) =>
+  return roster.agents.filter((agent) => {
+    if (domainFilter.value !== 'all' && agentDomainOf(agent) !== domainFilter.value) {
+      return false
+    }
+    return (
       key === '' ||
       normalizeName(agent.name).includes(key) ||
       normalizeName(agent.role).includes(key) ||
-      normalizeName(agent.title ?? '').includes(key),
-  )
+      normalizeName(agent.title ?? '').includes(key)
+    )
+  })
 })
 
 const draggingAgent = computed(() => roster.agents.find((agent) => agent.id === draggingAgentId.value) ?? null)
@@ -142,7 +180,7 @@ function showDropPreview(group: { id: string | null; agents: readonly { id: stri
 
 const groupedSections = computed(() =>
   groupAgentsBySection(visible.value, agentSections.state, {
-    searching: query.value.trim() !== '',
+    searching: query.value.trim() !== '' || domainFilter.value !== 'all',
     keepEmptyUncategorized: draggingAgentId.value !== null,
   }),
 )
@@ -297,6 +335,7 @@ watch(
     if (agent?.id !== prev?.id) {
       activeSubpanel.value = null
       showAdvanced.value = false
+      showMoreDetails.value = false
       failure.value = null
       if (identityTimer) {
         clearTimeout(identityTimer)
@@ -553,14 +592,14 @@ async function removeSelected(): Promise<void> {
   <div :class="COLUMNS_CLASSES">
     <div :class="LIST_CLASSES">
       <div class="flex flex-wrap items-end gap-2">
-        <UiField v-model="query" class="min-w-[200px] flex-1" :label="SEARCH_LABEL" />
+        <UiField v-model="query" class="min-w-[200px] flex-1" :label="t('agents.searchLabel')" />
         <div class="flex flex-wrap items-center gap-2">
           <span ref="newSectionButtonWrap">
             <UiButton variant="quiet" size="sm" data-testid="new-agent-section-btn" @press="openCreateSection">
               + {{ t('agents.sections.newButton') }}
             </UiButton>
           </span>
-          <UiCreateButton @press="dialog = {}">{{ NEW_AGENT_LABEL }}</UiCreateButton>
+          <UiCreateButton @press="dialog = {}">{{ t('agents.newAgent') }}</UiCreateButton>
         </div>
       </div>
       <form
@@ -586,24 +625,45 @@ async function removeSelected(): Promise<void> {
           {{ t('common.cancel') }}
         </UiButton>
       </form>
-      <div
-        class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-surface-2/60 px-3 py-2 text-caption text-muted"
-        data-testid="agents-primary-provider"
-      >
-        <span>{{ t('agents.panel.primaryProvider') }}</span>
-        <b class="font-semibold text-ink">{{ primaryProviderLabel }}</b>
-        <span v-if="backupLabels.length > 0">· {{ t('agents.panel.backupRoute', { route: backupLabels.join(' → ') }) }}</span>
-        <UiButton class="ml-auto" variant="quiet" size="sm" @press="navigation.openSettingsSection(PROVIDERS_SECTION_TITLE)">
-          {{ t('agents.panel.changeProviders') }}
-        </UiButton>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('agents.panel.filterAll')">
+          <button
+            v-for="chip in domainChips"
+            :key="chip.id"
+            type="button"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-tiny font-medium transition-colors"
+            :class="
+              domainFilter === chip.id
+                ? 'border-ink bg-ink text-paper'
+                : 'border-line bg-surface-2/60 text-muted hover:bg-surface-2 hover:text-ink'
+            "
+            :aria-pressed="domainFilter === chip.id"
+            :data-testid="`agents-domain-chip-${chip.id}`"
+            @click="domainFilter = chip.id"
+          >
+            <span>{{ chip.label }}</span>
+            <span class="opacity-70">{{ chip.count }}</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface-2/60 px-2.5 py-1 text-tiny text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+          :title="backupLabels.length > 0 ? t('agents.panel.backupRoute', { route: backupLabels.join(' → ') }) : undefined"
+          data-testid="agents-primary-provider"
+          @click="navigation.openSettingsSection(PROVIDERS_SECTION_TITLE)"
+        >
+          <span>{{ t('agents.panel.primaryCompact') }}</span>
+          <b class="font-semibold text-ink">{{ primaryProviderLabel }}</b>
+        </button>
       </div>
-      <p v-if="visible.length === 0 && !agentSections.hasSections" class="text-caption text-muted">{{ NO_AGENTS_TEXT }}</p>
+      <p v-if="visible.length === 0 && !agentSections.hasSections" class="text-caption text-muted">{{ t('agents.noAgents') }}</p>
       <div
         v-else-if="agentSections.hasSections"
         class="flex flex-col gap-3.5"
         data-testid="agents-sectioned-list"
       >
-        <p v-if="groupedSections.length === 0" class="text-caption text-muted">{{ NO_AGENTS_TEXT }}</p>
+        <p v-if="groupedSections.length === 0" class="text-caption text-muted">{{ t('agents.noAgents') }}</p>
         <section
           v-for="(group, groupIndex) in groupedSections"
           :key="sectionDropKey(group.id)"
@@ -689,7 +749,7 @@ async function removeSelected(): Promise<void> {
           <template v-if="!group.collapsed">
             <div
               v-if="group.agents.length > 0 || showDropPreview(group)"
-              class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3"
+              class="grid grid-cols-1 gap-2 sm:grid-cols-2"
               data-testid="agents-mini-cards"
             >
               <button
@@ -719,6 +779,12 @@ async function removeSelected(): Promise<void> {
                       :restoring="Boolean(overrides.restoring[agent.id])"
                       @restore="overrides.restore(agent.id)"
                     />
+                    <span
+                      v-if="!agent.followDefaultLlm"
+                      class="ml-auto shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted"
+                    >
+                      {{ t('agents.panel.customModelBadge') }}
+                    </span>
                   </span>
                   <span class="truncate text-small text-muted">{{ agent.title || agent.role }}</span>
                 </span>
@@ -742,7 +808,7 @@ async function removeSelected(): Promise<void> {
           </template>
         </section>
       </div>
-      <div v-else class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3" data-testid="agents-mini-cards">
+      <div v-else class="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid="agents-mini-cards">
         <button
           v-for="agent in visible"
           :key="agent.id"
@@ -769,6 +835,12 @@ async function removeSelected(): Promise<void> {
                 :restoring="Boolean(overrides.restoring[agent.id])"
                 @restore="overrides.restore(agent.id)"
               />
+              <span
+                v-if="!agent.followDefaultLlm"
+                class="ml-auto shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted"
+              >
+                {{ t('agents.panel.customModelBadge') }}
+              </span>
             </span>
             <span class="truncate text-small text-muted">{{ agent.title || agent.role }}</span>
           </span>
@@ -806,7 +878,7 @@ async function removeSelected(): Promise<void> {
                 />
                 <span v-if="identitySaved" class="text-tiny text-ok">{{ t('agents.panel.saved') }}</span>
               </div>
-              <p v-if="selected.builtin" class="text-small text-muted">{{ BUILTIN_TEXT }}</p>
+              <p v-if="selected.builtin" class="text-small text-muted">{{ t('agents.builtinText') }}</p>
             </div>
           </div>
 
@@ -827,7 +899,7 @@ async function removeSelected(): Promise<void> {
                 v-model="draftTitle"
                 type="text"
                 maxlength="80"
-                :placeholder="TITLE_PLACEHOLDER"
+                :placeholder="t('agents.titlePlaceholder')"
                 :class="IDENTITY_INPUT_CLASSES"
                 :disabled="selected.builtin"
                 @input="scheduleIdentitySave()"
@@ -840,21 +912,12 @@ async function removeSelected(): Promise<void> {
               v-model="draftDescription"
               type="text"
               maxlength="500"
-              :placeholder="DESCRIPTION_PLACEHOLDER"
+              :placeholder="t('agents.descriptionPlaceholder')"
               :class="IDENTITY_INPUT_CLASSES"
               :disabled="selected.builtin"
               @input="scheduleIdentitySave()"
             />
           </label>
-          <div v-if="agentSections.hasSections" class="flex flex-col gap-0.5">
-            <span class="text-small font-medium text-muted">{{ t('agents.sections.fieldLabel') }}</span>
-            <UiSelect
-              v-model="selectedAgentSection"
-              :options="sectionSelectOptions"
-              :label="t('agents.sections.fieldLabel')"
-              data-testid="agent-section-select"
-            />
-          </div>
         </div>
 
         <UiNotice v-if="failure !== null" :text="failure" @close="failure = null" />
@@ -881,31 +944,56 @@ async function removeSelected(): Promise<void> {
               @press="modelPickerOpen = true"
             />
             <AgentSettingsRow
-              :label="t('agents.panel.backupModelsLabel')"
-              :summary="backupSummary"
-              @press="openSubpanel('backup', $event)"
-            />
-            <AgentSettingsRow
               :label="t('agents.panel.instructionsLabel')"
               :summary="instructionsSummary"
               @press="openSubpanel('instructions', $event)"
             />
-            <AgentSettingsRow
-              :label="t('agents.panel.usageLabel')"
-              :summary="t('agents.panel.viewStats')"
-              @press="openUsageForAgent()"
-            />
-            <AgentSettingsRow
-              :label="t('agents.panel.permissionsLabel')"
-              :summary="permissionsSummary"
-              @press="openSubpanel('permissions', $event)"
-            />
-            <AgentSettingsRow
-              :label="t('agents.panel.skillsLabel')"
-              :summary="t('agents.panel.skillsSummary')"
-              @press="openSubpanel('skills', $event)"
-            />
           </div>
+
+          <button
+            type="button"
+            class="flex w-full cursor-pointer items-center justify-between rounded-md border border-line bg-surface px-3 py-2 text-caption font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+            :aria-expanded="showMoreDetails"
+            data-testid="agent-more-options-toggle"
+            @click="showMoreDetails = !showMoreDetails"
+          >
+            <span>{{ t('agents.panel.moreOptions', { count: moreOptionsCount }) }}</span>
+            <span aria-hidden="true">{{ showMoreDetails ? '▾' : '▸' }}</span>
+          </button>
+
+          <template v-if="showMoreDetails">
+            <div v-if="agentSections.hasSections" class="flex flex-col gap-0.5 rounded-md border border-line bg-surface px-3 py-2">
+              <span class="text-small font-medium text-muted">{{ t('agents.sections.fieldLabel') }}</span>
+              <UiSelect
+                v-model="selectedAgentSection"
+                :options="sectionSelectOptions"
+                :label="t('agents.sections.fieldLabel')"
+                data-testid="agent-section-select"
+              />
+            </div>
+            <div :class="SECTION_CARD_CLASSES">
+              <AgentSettingsRow
+                :label="t('agents.panel.backupModelsLabel')"
+                :summary="backupSummary"
+                @press="openSubpanel('backup', $event)"
+              />
+              <AgentSettingsRow
+                :label="t('agents.panel.usageLabel')"
+                :summary="t('agents.panel.viewStats')"
+                @press="openUsageForAgent()"
+              />
+              <AgentSettingsRow
+                :label="t('agents.panel.permissionsLabel')"
+                :summary="permissionsSummary"
+                @press="openSubpanel('permissions', $event)"
+              />
+              <AgentSettingsRow
+                :label="t('agents.panel.skillsLabel')"
+                :summary="t('agents.panel.skillsSummary')"
+                @press="openSubpanel('skills', $event)"
+              />
+            </div>
+          </template>
         </section>
 
         <button
@@ -939,7 +1027,7 @@ async function removeSelected(): Promise<void> {
                 <UiCloseButton @press="showAdvanced = false" />
               </header>
           <section class="flex flex-col gap-1.5">
-            <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_BRAIN }}</h3>
+            <h3 :class="SECTION_TITLE_CLASSES">{{ t('agents.sectionBrain') }}</h3>
             <div :class="SECTION_CARD_CLASSES">
               <AgentSettingsRow
                 :label="t('agents.panel.backupModelsLabel')"
@@ -956,7 +1044,7 @@ async function removeSelected(): Promise<void> {
           </section>
 
           <section class="flex flex-col gap-1.5">
-            <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_KNOWS }}</h3>
+            <h3 :class="SECTION_TITLE_CLASSES">{{ t('agents.sectionKnows') }}</h3>
             <div :class="SECTION_CARD_CLASSES">
               <AgentSettingsRow
                 :label="t('agents.panel.memoriesLabel')"
@@ -977,7 +1065,7 @@ async function removeSelected(): Promise<void> {
           </section>
 
           <section class="flex flex-col gap-1.5">
-            <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_DOES }}</h3>
+            <h3 :class="SECTION_TITLE_CLASSES">{{ t('agents.sectionDoes') }}</h3>
             <div :class="SECTION_CARD_CLASSES">
               <AgentSettingsRow
                 :label="t('agents.panel.routinesLabel')"
@@ -998,7 +1086,7 @@ async function removeSelected(): Promise<void> {
           </section>
 
           <section class="flex flex-col gap-1.5">
-            <h3 :class="SECTION_TITLE_CLASSES">{{ SECTION_RULES }} & {{ SECTION_NOTIFY }}</h3>
+            <h3 :class="SECTION_TITLE_CLASSES">{{ t('agents.sectionRules') }} & {{ t('agents.sectionNotify') }}</h3>
             <div :class="SECTION_CARD_CLASSES">
               <AgentSettingsRow
                 :label="t('agents.panel.foldersLabel')"
@@ -1016,7 +1104,7 @@ async function removeSelected(): Promise<void> {
                 @press="showAdvanced = false; openSubpanel('advanced', $event)"
               />
             </div>
-            <p class="px-1 text-small text-muted">{{ NOTIFICATION_NOTE }}</p>
+            <p class="px-1 text-small text-muted">{{ t('agents.notificationNote') }}</p>
           </section>
             </div>
           </div>

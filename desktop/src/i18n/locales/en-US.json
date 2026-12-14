@@ -2120,8 +2120,16 @@
       "defaultWord": "Default",
       "quickTierLabel": "Model tier",
       "primaryProvider": "Primary provider:",
+      "primaryCompact": "Primary:",
       "backupRoute": "backup: {route}",
-      "changeProviders": "Change providers"
+      "changeProviders": "Change providers",
+      "filterAll": "All",
+      "filterCore": "Core",
+      "filterEng": "Engineering",
+      "filterContent": "Content & Video",
+      "filterCustom": "Custom",
+      "moreOptions": "More options ({count})",
+      "customModelBadge": "Custom"
     },
     "subpanel": {
       "titles": {
