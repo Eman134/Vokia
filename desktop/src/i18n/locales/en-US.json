@@ -3679,6 +3679,18 @@
     "emptyTitle": "No artifacts",
     "nothingFound": "Nothing found",
     "clearFilters": "Clear filters",
+    "archivedSection": "Archived",
+    "contextMenu": {
+      "open": "Open",
+      "copyMention": "Copy mention",
+      "mentionCopied": "Mention copied to clipboard.",
+      "copyFailed": "Could not copy mention.",
+      "edit": "Edit",
+      "export": "Export",
+      "archive": "Archive",
+      "unarchive": "Unarchive",
+      "delete": "Delete"
+    },
     "planMarkdown": {
       "status": "Status",
       "proposedStatus": "proposal",

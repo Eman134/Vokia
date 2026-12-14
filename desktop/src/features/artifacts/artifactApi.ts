@@ -7,6 +7,7 @@ const GET_ARTIFACT_COMMAND = 'get_artifact'
 const CREATE_ARTIFACT_COMMAND = 'create_artifact'
 const UPDATE_ARTIFACT_COMMAND = 'update_artifact'
 const DELETE_ARTIFACT_COMMAND = 'delete_artifact'
+const ARCHIVE_ARTIFACT_COMMAND = 'archive_artifact'
 const SET_ARTIFACT_CHECK_COMMAND = 'set_artifact_check'
 const SET_ARTIFACT_CRITERION_COMMAND = 'set_artifact_criterion'
 const UPDATE_ITEM_PLAN_COMMAND = 'update_item_plan'
@@ -50,6 +51,7 @@ export interface ArtifactSummary {
   itemId?: string
   groupId?: string
   updatedAt: number
+  archivedAt?: number | null
 }
 
 export interface ArtifactDocument {
@@ -64,6 +66,7 @@ export interface ArtifactDocument {
   groupId?: string
   createdAt: number
   updatedAt: number
+  archivedAt?: number | null
 }
 
 export interface ArtifactGroup {
@@ -169,6 +172,10 @@ export function updateArtifact(projectId: number, id: string, patch: ArtifactPat
 
 export function deleteArtifact(projectId: number, id: string): Promise<void> {
   return invoke<void>(DELETE_ARTIFACT_COMMAND, { projectId, id })
+}
+
+export function archiveArtifact(projectId: number, id: string, archived: boolean): Promise<void> {
+  return invoke<void>(ARCHIVE_ARTIFACT_COMMAND, { projectId, id, archived })
 }
 
 export function setArtifactCheck(projectId: number, id: string, index: number, done: boolean): Promise<ArtifactDocument> {

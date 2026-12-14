@@ -23,7 +23,7 @@ const CHECK_MARK_OFFSET: usize = 3;
 const NOW_MS: &str = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
 
 const DOCUMENT_COLUMNS: &str =
-    "id, kind, title, summary, body, file_path, tags, author, group_id, created_at, updated_at";
+    "id, kind, title, summary, body, file_path, tags, author, group_id, archived_at, created_at, updated_at";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,6 +40,8 @@ pub struct ArtifactDocument {
     pub author: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<i64>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -60,6 +62,8 @@ pub struct ArtifactSummary {
     pub item_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<i64>,
     pub updated_at: i64,
 }
 
@@ -283,14 +287,46 @@ impl Db {
         Ok(document)
     }
 
+    pub fn set_artifact_archived(
+        &self,
+        project_id: i64,
+        id: &str,
+        archived: bool,
+    ) -> Result<(), DbError> {
+        let conn = self.conn()?;
+        ensure_project(&conn, project_id)?;
+        let archived_at = if archived {
+            let millis = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0);
+            Some(millis)
+        } else {
+            None
+        };
+        let table = if id.starts_with(ARTIFACT_ID_PREFIX) {
+            "artifacts"
+        } else {
+            "artifact_documents"
+        };
+        let updated = conn.execute(
+            &format!("UPDATE {table} SET archived_at = ?3 WHERE project_id = ?1 AND id = ?2"),
+            params![project_id, id, archived_at],
+        )?;
+        if updated == 0 {
+            return Err(DbError::ArtifactNotFound(id.to_string()));
+        }
+        Ok(())
+    }
+
     pub fn list_artifact_summaries(&self, project_id: i64) -> Result<Vec<ArtifactSummary>, DbError> {
         let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         let mut statement = conn.prepare(&format!(
-            "SELECT id, '{KIND_PLAN}' AS kind, title, summary, NULL AS file_path, tags, author, item_id, NULL AS group_id, updated_at \
+            "SELECT id, '{KIND_PLAN}' AS kind, title, summary, NULL AS file_path, tags, author, item_id, NULL AS group_id, archived_at, updated_at \
              FROM artifacts WHERE project_id = ?1 \
              UNION ALL \
-             SELECT id, kind, title, summary, file_path, tags, author, item_id, group_id, updated_at \
+             SELECT id, kind, title, summary, file_path, tags, author, item_id, group_id, archived_at, updated_at \
              FROM artifact_documents WHERE project_id = ?1 \
              ORDER BY updated_at DESC"
         ))?;
@@ -415,6 +451,7 @@ fn document_from_row(row: &Row<'_>) -> Result<ArtifactDocument, DbError> {
         tags: json_list(row, "tags", &id)?,
         author: row.get("author")?,
         group_id: row.get("group_id")?,
+        archived_at: row.get("archived_at").ok().flatten(),
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
         id,
@@ -432,6 +469,7 @@ fn summary_from_row(row: &Row<'_>) -> Result<ArtifactSummary, DbError> {
         author: row.get("author")?,
         item_id: row.get("item_id")?,
         group_id: row.get("group_id")?,
+        archived_at: row.get("archived_at").ok().flatten(),
         updated_at: row.get("updated_at")?,
         id,
     })
