@@ -98,7 +98,7 @@ const conversationSubLabel = computed(() => {
   const screen = feed.screen
   if (screen.kind === 'channel') {
     if (screen.channel === GENERAL_CHANNEL_NAME) return `#${GENERAL_CHANNEL_NAME}`
-    const found = channels.channels.find((c) => c.id === screen.channel)
+    const found = channels.findById(screen.channel)
     return found ? `#${found.name}` : null
   }
   if (screen.kind === 'triage') return t('nav.backlog')

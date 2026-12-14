@@ -4,8 +4,8 @@ import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
-defineProps<{ name: string }>()
-const emit = defineEmits<{ edit: []; remove: [] }>()
+defineProps<{ name: string; archived?: boolean }>()
+const emit = defineEmits<{ edit: []; archive: []; remove: [] }>()
 
 const { t } = useI18n()
 
@@ -34,6 +34,11 @@ function toggle(): void {
 function edit(): void {
   close()
   emit('edit')
+}
+
+function toggleArchive(): void {
+  close()
+  emit('archive')
 }
 
 function confirm(): void {
@@ -89,6 +94,20 @@ onUnmounted(() => {
             <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
           </svg>
           {{ t('channels.editTitle') }}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          data-testid="channel-menu-archive"
+          :class="[ITEM_CLASSES, EDIT_ITEM_CLASSES]"
+          @click="toggleArchive"
+        >
+          <svg :class="ICON_CLASSES" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="20" height="5" x="2" y="3" rx="1" />
+            <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+            <path d="M10 12h4" />
+          </svg>
+          {{ archived ? t('channels.unarchiveChannel') : t('channels.archiveChannel') }}
         </button>
         <hr class="mx-1 border-t border-line" />
         <button type="button" role="menuitem" :class="[ITEM_CLASSES, DELETE_ITEM_CLASSES]" @click="confirming = true">

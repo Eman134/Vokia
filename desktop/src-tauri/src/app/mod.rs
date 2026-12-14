@@ -77,6 +77,7 @@ pub(crate) fn run() {
             commands::channels::create_channel,
             commands::channels::update_channel,
             commands::channels::delete_channel,
+            commands::channels::archive_channel,
             // backlog
             commands::backlog::list_backlog,
             commands::backlog::save_backlog_item,

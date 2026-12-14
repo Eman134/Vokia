@@ -212,13 +212,13 @@ export const useFeed = defineStore('feed', () => {
     if (current.kind !== 'thread') return null
     const threadAgents = activeAgentsForItems(new Set([current.subItemId ?? current.itemId]))
     const windows: ExecutionWindow[] = threadCards.value.map((card) => card.execution)
-    return partitionThread(screenEntries(feed.value, current, channels.channels, threadAgents), windows)
+    return partitionThread(screenEntries(feed.value, current, channels.allChannels, threadAgents), windows)
   })
   const timeline = computed<TimelineItem[]>(() => {
     const current = screen.value
     if (current.kind === 'triage') {
       const triagingIds = useBacklog().triagingIds
-      return buildTimeline(screenEntries(feed.value, current, channels.channels, activeAgentsForItems(triagingIds), triagingIds))
+      return buildTimeline(screenEntries(feed.value, current, channels.allChannels, activeAgentsForItems(triagingIds), triagingIds))
     }
     const partition = threadPartition.value
     if (partition !== null) {
@@ -229,7 +229,7 @@ export const useFeed = defineStore('feed', () => {
       )
       return buildTimeline(partition.visible, false, extras)
     }
-    return buildTimeline(screenEntries(feed.value, current, channels.channels), current.kind === 'logs')
+    return buildTimeline(screenEntries(feed.value, current, channels.allChannels), current.kind === 'logs')
   })
   const absorbedByExecution = computed(() => threadPartition.value?.absorbed ?? new Map<number, FeedEntry[]>())
 
@@ -306,7 +306,7 @@ export const useFeed = defineStore('feed', () => {
         : current.kind === 'triage'
           ? activeAgentsForItems(triagingIds)
           : undefined
-    const toRemove = new Set(screenEntries(feed.value, current, channels.channels, threadAgents, triagingIds))
+    const toRemove = new Set(screenEntries(feed.value, current, channels.allChannels, threadAgents, triagingIds))
     feed.value = feed.value.filter((entry) => !toRemove.has(entry))
   }
 

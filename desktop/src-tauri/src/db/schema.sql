@@ -121,9 +121,15 @@ CREATE TABLE IF NOT EXISTS channels (
         name TEXT NOT NULL,
         members TEXT NOT NULL,
         instructions TEXT NOT NULL DEFAULT '',
+        team_id TEXT,
+        archived_at INTEGER,
         created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)),
         UNIQUE (project_id, name)
     );
+
+CREATE UNIQUE INDEX IF NOT EXISTS channels_project_team_unique
+    ON channels(project_id, team_id)
+    WHERE team_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS orch_settings (
         id INTEGER PRIMARY KEY CHECK (id = 1),

@@ -42,7 +42,8 @@ const busy = ref(false)
 const failure = ref<string | null>(null)
 
 const allSelected = computed(() => roster.agents.length > 0 && members.value.length === roster.agents.length)
-const membersEnough = computed(() => members.value.length >= MIN_MEMBERS)
+const minMembers = computed(() => (props.channel?.teamId ? 0 : MIN_MEMBERS))
+const membersEnough = computed(() => members.value.length >= minMembers.value)
 const canSubmit = computed(() => name.value.length >= NAME_MIN_CHARS && membersEnough.value && !busy.value)
 const membersSummary = computed(() =>
   t('channels.membersSummary', { count: members.value.length, min: MIN_MEMBERS }, members.value.length),

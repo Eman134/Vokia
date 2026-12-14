@@ -104,14 +104,14 @@ function channelName(target: number | typeof GENERAL_CHANNEL_NAME): string | nul
   if (target === GENERAL_CHANNEL_NAME) {
     return GENERAL_CHANNEL_NAME
   }
-  return channels.channels.find((channel) => channel.id === target)?.name ?? null
+  return channels.findById(target)?.name ?? null
 }
 
 const activeCustomChannel = computed(() => {
   const screen = feed.screen
   if (screen.kind !== 'channel') return null
   if (screen.channel === GENERAL_CHANNEL_NAME) return null
-  const found = channels.channels.find((channel) => channel.id === screen.channel)
+  const found = channels.findById(screen.channel)
   if (!found || found.name === GENERAL_CHANNEL_NAME || found.name === TRIAGE_CHANNEL_NAME || found.name === LOGS_CHANNEL_NAME) {
     return null
   }
@@ -308,7 +308,7 @@ const scopedPendingAgents = computed<AgentProfile[]>(() => {
     return [base ? { ...base, id: copyId, name: screenLabel.value, role: screenRole.value } : fallback]
   }
   return filterPendingAgentsForScreen(feed.pendingAgents, feed.screen, {
-    channels: channels.channels,
+    channels: channels.allChannels,
     thread: activeThread.value,
     agentItems: feed.stateItem,
     agentChannels: feed.stateChannel,
@@ -536,6 +536,13 @@ watch(
         </div>
         <div class="flex min-w-0 items-baseline gap-2">
           <span class="truncate text-lead text-ink" data-testid="conversation-screen">{{ screenLabel }}</span>
+          <span
+            v-if="activeCustomChannel?.archivedAt"
+            data-testid="channel-archived-badge"
+            class="shrink-0 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny font-medium text-muted"
+          >
+            {{ t('channels.archivedBadge') }}
+          </span>
           <span v-if="screenRole" class="truncate text-caption text-muted">{{ screenRole }}</span>
         </div>
       </div>

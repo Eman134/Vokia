@@ -12,10 +12,13 @@ pub struct Channel {
     pub name: String,
     pub members: Vec<String>,
     pub instructions: String,
+    pub team_id: Option<String>,
+    pub archived_at: Option<i64>,
     pub created_at: i64,
 }
 
-const CHANNEL_COLUMNS: &str = "id, project_id, name, members, instructions, created_at";
+const CHANNEL_COLUMNS: &str =
+    "id, project_id, name, members, instructions, team_id, archived_at, created_at";
 const MEMBERS_COLUMN: usize = 3;
 
 fn channel_from_row(row: &Row<'_>) -> rusqlite::Result<Channel> {
@@ -33,18 +36,175 @@ fn channel_from_row(row: &Row<'_>) -> rusqlite::Result<Channel> {
         name: row.get(2)?,
         members,
         instructions: row.get(4)?,
-        created_at: row.get(5)?,
+        team_id: row.get(5)?,
+        archived_at: row.get(6)?,
+        created_at: row.get(7)?,
     })
+}
+
+fn slugify_team_channel_name(raw: &str) -> String {
+    let mut slug = String::new();
+    let mut prev_hyphen = true;
+    for ch in raw.trim().chars() {
+        let lower = ch.to_ascii_lowercase();
+        if lower.is_ascii_lowercase() || lower.is_ascii_digit() {
+            slug.push(lower);
+            prev_hyphen = false;
+        } else if !prev_hyphen {
+            slug.push('-');
+            prev_hyphen = true;
+        }
+    }
+    while slug.ends_with('-') {
+        slug.pop();
+    }
+    if slug.chars().count() < 2 || slug == "geral" {
+        if slug.is_empty() || slug == "geral" {
+            return "time".to_string();
+        }
+        slug.push_str("-time");
+    }
+    if slug.chars().count() > 32 {
+        slug = slug.chars().take(32).collect();
+        while slug.ends_with('-') {
+            slug.pop();
+        }
+    }
+    if slug.chars().count() < 2 {
+        "time".to_string()
+    } else {
+        slug
+    }
+}
+
+fn unique_channel_name(
+    conn: &rusqlite::Connection,
+    project_id: i64,
+    base: &str,
+) -> Result<String, DbError> {
+    let exists = |candidate: &str| -> Result<bool, DbError> {
+        let count: i64 = conn.query_row(
+            "SELECT COUNT(1) FROM channels WHERE project_id = ?1 AND name = ?2",
+            params![project_id, candidate],
+            |row| row.get(0),
+        )?;
+        Ok(count > 0)
+    };
+    if !exists(base)? {
+        return Ok(base.to_string());
+    }
+    for n in 2..=999 {
+        let suffix = format!("-{n}");
+        let max_base = 32usize.saturating_sub(suffix.len());
+        let prefix: String = base.chars().take(max_base).collect();
+        let candidate = format!("{prefix}{suffix}");
+        if !exists(&candidate)? {
+            return Ok(candidate);
+        }
+    }
+    Ok(base.to_string())
+}
+
+fn ensure_team_channels(conn: &rusqlite::Connection, project_id: i64) -> Result<(), DbError> {
+    let project_exists: i64 = conn.query_row(
+        "SELECT COUNT(1) FROM projects WHERE id = ?1",
+        [project_id],
+        |row| row.get(0),
+    )?;
+    if project_exists == 0 {
+        return Ok(());
+    }
+    let mut team_stmt = conn.prepare(
+        "SELECT id, name, leader_agent, instructions FROM orch_teams ORDER BY position, id",
+    )?;
+    let teams: Vec<(String, String, Option<String>, String)> = team_stmt
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+        .collect::<Result<_, _>>()?;
+    for (team_id, team_name, leader_agent, instructions) in teams {
+        let already_exists: i64 = conn.query_row(
+            "SELECT COUNT(1) FROM channels WHERE project_id = ?1 AND team_id = ?2",
+            params![project_id, team_id],
+            |row| row.get(0),
+        )?;
+        if already_exists > 0 {
+            continue;
+        }
+        let mut members_stmt = conn.prepare(
+            "SELECT agent_id FROM orch_placements WHERE team_id = ?1 ORDER BY agent_id",
+        )?;
+        let mut members: Vec<String> = members_stmt
+            .query_map([&team_id], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        if let Some(leader) = leader_agent {
+            if !leader.trim().is_empty() && !members.contains(&leader) {
+                members.push(leader);
+            }
+        }
+        let members_json =
+            serde_json::to_string(&members).expect("uma lista de textos sempre serializa para JSON");
+        let base_name = slugify_team_channel_name(&team_name);
+        let channel_name = unique_channel_name(conn, project_id, &base_name)?;
+        conn.execute(
+            "INSERT INTO channels(project_id, name, members, instructions, team_id) \
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![project_id, channel_name, members_json, instructions.trim(), team_id],
+        )?;
+    }
+    Ok(())
 }
 
 impl Db {
     pub fn list_channels(&self, project_id: i64) -> Result<Vec<Channel>, DbError> {
         let conn = self.conn()?;
+        ensure_team_channels(&conn, project_id)?;
         let mut statement = conn.prepare(&format!(
             "SELECT {CHANNEL_COLUMNS} FROM channels WHERE project_id = ?1 ORDER BY id"
         ))?;
         let rows = statement.query_map([project_id], channel_from_row)?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn read_channel(&self, project_id: i64, id: i64) -> Result<Channel, DbError> {
+        let conn = self.conn()?;
+        conn.query_row(
+            &format!("SELECT {CHANNEL_COLUMNS} FROM channels WHERE project_id = ?1 AND id = ?2"),
+            params![project_id, id],
+            channel_from_row,
+        )
+        .map_err(|error| match error {
+            rusqlite::Error::QueryReturnedNoRows => DbError::ChannelNotFound,
+            other => DbError::Sqlite(other),
+        })
+    }
+
+    pub fn set_channel_archived(
+        &self,
+        project_id: i64,
+        id: i64,
+        archived: bool,
+    ) -> Result<Channel, DbError> {
+        let conn = self.conn()?;
+        let archived_at = if archived {
+            let millis = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0);
+            Some(millis)
+        } else {
+            None
+        };
+        let updated = conn.execute(
+            "UPDATE channels SET archived_at = ?3 WHERE project_id = ?1 AND id = ?2",
+            params![project_id, id, archived_at],
+        )?;
+        if updated == 0 {
+            return Err(DbError::ChannelNotFound);
+        }
+        Ok(conn.query_row(
+            &format!("SELECT {CHANNEL_COLUMNS} FROM channels WHERE id = ?1"),
+            [id],
+            channel_from_row,
+        )?)
     }
 
     pub fn create_channel(
