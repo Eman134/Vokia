@@ -43,6 +43,7 @@ pub fn graceful_shutdown(app: &AppHandle, state: &AppState) -> ShutdownReport {
 
     state.sessions.close_all();
     state.pty.kill_all();
+    let _ = state.awake.set_active(false);
 
     ShutdownReport {
         interrupted_runs,

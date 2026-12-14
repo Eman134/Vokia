@@ -4,6 +4,7 @@
 mod agents;
 mod app;
 mod attachments;
+mod awake;
 mod claude;
 mod commands;
 mod console_log;

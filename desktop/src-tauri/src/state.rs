@@ -38,6 +38,7 @@ pub struct AppState {
     pub memory_review_active: AtomicBool,
     pub task_cards: crate::orchestrator::task_card::TaskCardQueue,
     pub pty: PtyManager,
+    pub awake: crate::awake::AwakeManager,
 }
 
 impl AppState {
@@ -62,6 +63,7 @@ impl AppState {
             task_cards: Default::default(),
             memory_review_active: AtomicBool::new(false),
             pty: PtyManager::default(),
+            awake: crate::awake::AwakeManager::default(),
         }
     }
 
@@ -84,6 +86,7 @@ pub struct PendingDecision {
     pub item_id: Option<String>,
     // Opções da decisão: quando o Ember pergunta o projeto, a escolha troca o projeto do pedido.
     pub options: Vec<String>,
+    pub questions: Vec<crate::events::DecisionQuestion>,
     pub channel_id: Option<i64>,
 }
 
@@ -102,6 +105,7 @@ impl PendingDecision {
             title: self.title.clone(),
             detail: self.detail.clone(),
             options: self.options.clone(),
+            questions: self.questions.clone(),
             project_id: Some(self.project_id),
             item_id: self.item_id.clone(),
             channel_id: self.channel_id,

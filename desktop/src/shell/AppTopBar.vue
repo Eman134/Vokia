@@ -3,6 +3,7 @@ import {
   Brain,
   Check,
   ChevronDown,
+  Coffee,
   FolderTree,
   Minus,
   PanelBottom,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { AWAKE_PRESET_MINUTES, useAwake, type AwakeMode } from '../features/awake/useAwake'
 import ProjectIcon from '../features/projects/ProjectIcon.vue'
 import { projectColorOf } from '../features/projects/projectColors'
 import { useProjects } from '../features/projects/useProjects'
@@ -28,6 +30,7 @@ import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
 import { useWorkspaceTree } from '../features/workspaceTree/useWorkspaceTree'
 import { INK_FOCUS_CLASSES } from '../ui/handDrawn'
 import UiIcon from '../ui/UiIcon.vue'
+import UiTooltip from '../ui/UiTooltip.vue'
 import {
   isProjectPage,
   PAGE_LABELS,
@@ -39,7 +42,7 @@ import {
 import { useNavigation } from './useNavigation'
 import { useShellLayout, type ShellLayoutState } from './useShellLayout'
 
-type OpenMenu = 'project' | 'page' | 'conversation' | 'settings' | null
+type OpenMenu = 'project' | 'page' | 'conversation' | 'awake' | 'settings' | null
 
 const { t } = useI18n()
 const projects = useProjects()
@@ -52,12 +55,15 @@ const feed = useFeed()
 const threads = useThreads()
 const roster = useRoster()
 const learningStore = useLearningSuggestions()
+const awake = useAwake()
+const customAwakeMinutes = ref(String(awake.timedMinutes))
 
 const openMenu = ref<OpenMenu>(null)
 const barRef = ref<HTMLElement | null>(null)
 const projectTriggerRef = ref<HTMLElement | null>(null)
 const pageTriggerRef = ref<HTMLElement | null>(null)
 const conversationTriggerRef = ref<HTMLElement | null>(null)
+const awakeTriggerRef = ref<HTMLElement | null>(null)
 const settingsTriggerRef = ref<HTMLElement | null>(null)
 
 const terminalsTabActive = computed(() => ptyTerminals.workspaceOpen && !ptyTerminals.docked)
@@ -72,9 +78,7 @@ const siblingPages = computed(() =>
   isProjectPage(navigation.page) ? VISIBLE_PROJECT_TOOLS : VISIBLE_WORKSPACE_ITEMS,
 )
 const isWorkModePage = computed(
-  () =>
-    !terminalsTabActive.value &&
-    (navigation.page === 'conversas' || navigation.page === 'live-canvas' || navigation.page === 'mapa'),
+  () => !terminalsTabActive.value && (navigation.page === 'conversas' || navigation.page === 'live-canvas'),
 )
 
 function shortThreadId(thread: { itemId: string; publicId?: string }): string | null {
@@ -136,7 +140,22 @@ function closeMenus(restoreFocus = false): void {
   if (prev === 'project') projectTriggerRef.value?.focus()
   else if (prev === 'page') pageTriggerRef.value?.focus()
   else if (prev === 'conversation') conversationTriggerRef.value?.focus()
+  else if (prev === 'awake') awakeTriggerRef.value?.focus()
   else if (prev === 'settings') settingsTriggerRef.value?.focus()
+}
+
+function chooseAwakeMode(mode: AwakeMode, minutes?: number): void {
+  awake.setMode(mode, minutes)
+  if (typeof minutes === 'number') {
+    customAwakeMinutes.value = String(minutes)
+  }
+  closeMenus()
+}
+
+function applyCustomAwakeMinutes(): void {
+  const parsed = Number.parseInt(customAwakeMinutes.value, 10)
+  if (!Number.isFinite(parsed) || parsed < 1) return
+  chooseAwakeMode('timed', parsed)
 }
 
 function selectConversation(screen: ConversationScreen): void {
@@ -412,32 +431,6 @@ onUnmounted(() => {
                 />
               </button>
               <button
-                type="button"
-                role="menuitem"
-                :class="[
-                  'flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
-                  feed.screen.kind === 'triage' ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink',
-                  INK_FOCUS_CLASSES,
-                ]"
-                @click="selectConversation({ kind: 'triage' })"
-              >
-                <span class="min-w-0 flex-1 truncate">{{ t('nav.backlog') }}</span>
-                <UiIcon v-if="feed.screen.kind === 'triage'" :icon="Check" :size="12" class="shrink-0 text-accent" />
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                :class="[
-                  'flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
-                  feed.screen.kind === 'logs' ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink',
-                  INK_FOCUS_CLASSES,
-                ]"
-                @click="selectConversation({ kind: 'logs' })"
-              >
-                <span class="min-w-0 flex-1 truncate">{{ LOGS_CHANNEL_NAME }}</span>
-                <UiIcon v-if="feed.screen.kind === 'logs'" :icon="Check" :size="12" class="shrink-0 text-accent" />
-              </button>
-              <button
                 v-for="channel in channels.channels"
                 :key="channel.id"
                 type="button"
@@ -570,18 +563,6 @@ onUnmounted(() => {
         >
           {{ t('app.topBar.canvasMode') }}
         </button>
-        <button
-          type="button"
-          :aria-pressed="navigation.page === 'mapa'"
-          :class="[
-            'cursor-pointer rounded-xs px-2 py-0.5 text-tiny font-medium transition-colors',
-            INK_FOCUS_CLASSES,
-            navigation.page === 'mapa' ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:text-ink',
-          ]"
-          @click="navigateTo('mapa')"
-        >
-          {{ t('app.topBar.flowMode') }}
-        </button>
       </div>
       <template v-if="terminalsTabActive">
         <button
@@ -636,70 +617,210 @@ onUnmounted(() => {
         <span class="mx-1 h-4 w-px bg-line" aria-hidden="true" />
       </template>
 
-      <button
-        v-if="activeProject"
-        type="button"
-        data-testid="topbar-project-memory"
-        :aria-label="t('app.topBar.memoryAndGraph')"
-        :title="t('app.topBar.memoryAndGraph')"
-        :aria-pressed="navigation.page === 'memoria'"
-        :class="[
-          'relative inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-2 text-tiny font-medium transition-colors',
-          navigation.page === 'memoria' ? 'bg-surface-2 text-ink' : 'text-ink/80 hover:bg-hover hover:text-ink',
-          INK_FOCUS_CLASSES,
-        ]"
-        @click="navigateTo(navigation.page === 'memoria' ? navigation.rememberedPage(activeProject.id) : 'memoria')"
-      >
-        <UiIcon :icon="Brain" :size="15" />
-        <span class="hidden md:inline">{{ t('nav.memoria') }}</span>
-        <span
-          v-if="learningStore.pendingCount > 0"
-          class="inline-flex min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 font-mono text-[10px] font-semibold text-accent"
-        >
-          {{ learningStore.pendingCount }}
-        </span>
-      </button>
-
-      <button
-        v-if="workspaceTree.available"
-        type="button"
-        data-testid="topbar-files-button"
-        :aria-label="t('workspaceTree.toggleLabel')"
-        :title="t('workspaceTree.toggleLabel')"
-        :aria-pressed="shellLayout.showFilesEdgeTab && workspaceTree.visible"
-        :class="[
-          'relative inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-tiny font-medium transition-colors',
-          shellLayout.showFilesEdgeTab && workspaceTree.visible ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
-          INK_FOCUS_CLASSES,
-        ]"
-        @click="toggleFilesPanel()"
-      >
-        <UiIcon :icon="FolderTree" :size="14" />
-        <span
-          v-if="workspaceTree.changedCount > 0"
-          class="inline-flex min-w-4 items-center justify-center rounded-full bg-warn/20 px-1 font-mono text-[10px] font-semibold text-warn"
-        >
-          {{ workspaceTree.changedCount }}
-        </span>
-      </button>
-
       <div class="relative">
+        <UiTooltip :text="t('awake.tooltip')">
+          <button
+            ref="awakeTriggerRef"
+            type="button"
+            data-testid="topbar-awake-button"
+            :aria-expanded="openMenu === 'awake'"
+            :aria-label="t('awake.aria')"
+            :class="[
+              'relative inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-tiny font-medium transition-colors',
+              awake.isAsserting
+                ? 'bg-warn-soft text-warn-text'
+                : awake.mode === 'tasks'
+                  ? 'bg-surface-2 text-ink'
+                  : openMenu === 'awake'
+                    ? 'bg-surface-2 text-ink'
+                    : 'text-muted hover:bg-hover hover:text-ink',
+              INK_FOCUS_CLASSES,
+            ]"
+            @click="toggleMenu('awake')"
+          >
+            <UiIcon :icon="Coffee" :size="14" />
+            <span v-if="awake.remainingLabel" class="font-mono text-[10px] tabular-nums">
+              {{ awake.remainingLabel }}
+            </span>
+            <span
+              v-else-if="awake.isAsserting"
+              class="size-1.5 rounded-full bg-warn"
+              aria-hidden="true"
+            />
+          </button>
+        </UiTooltip>
+
+        <div
+          v-if="openMenu === 'awake'"
+          role="menu"
+          data-testid="topbar-awake-menu"
+          class="absolute right-0 top-full z-50 mt-1.5 flex w-64 flex-col gap-0.5 rounded-md border border-line bg-surface p-1.5 shadow-paper"
+        >
+          <div class="flex items-center justify-between px-2 pt-1 pb-1.5">
+            <span class="text-tiny font-semibold uppercase tracking-wide text-faint">{{ t('awake.title') }}</span>
+            <span v-if="awake.isAsserting" class="text-tiny font-medium text-warn-text">
+              {{ awake.remainingLabel ? awake.remainingLabel : t('awake.activeBadge') }}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            role="menuitem"
+            :class="[
+              'flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
+              awake.mode === 'off' ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+              INK_FOCUS_CLASSES,
+            ]"
+            @click="chooseAwakeMode('off')"
+          >
+            <div class="min-w-0">
+              <div class="truncate">{{ t('awake.modes.off') }}</div>
+              <div class="truncate text-tiny text-faint">{{ t('awake.modes.offHint') }}</div>
+            </div>
+            <UiIcon v-if="awake.mode === 'off'" :icon="Check" :size="12" class="shrink-0 text-accent" />
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            :class="[
+              'flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
+              awake.mode === 'tasks' ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+              INK_FOCUS_CLASSES,
+            ]"
+            @click="chooseAwakeMode('tasks')"
+          >
+            <div class="min-w-0">
+              <div class="truncate">{{ t('awake.modes.tasks') }}</div>
+              <div class="truncate text-tiny text-faint">{{ t('awake.modes.tasksHint') }}</div>
+            </div>
+            <UiIcon v-if="awake.mode === 'tasks'" :icon="Check" :size="12" class="shrink-0 text-accent" />
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            :class="[
+              'flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
+              awake.mode === 'full' ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+              INK_FOCUS_CLASSES,
+            ]"
+            @click="chooseAwakeMode('full')"
+          >
+            <div class="min-w-0">
+              <div class="truncate">{{ t('awake.modes.full') }}</div>
+              <div class="truncate text-tiny text-faint">{{ t('awake.modes.fullHint') }}</div>
+            </div>
+            <UiIcon v-if="awake.mode === 'full'" :icon="Check" :size="12" class="shrink-0 text-accent" />
+          </button>
+
+          <div class="my-1 h-px bg-line" aria-hidden="true" />
+          <p class="px-2 pt-0.5 pb-1 text-tiny font-semibold uppercase tracking-wide text-faint">
+            {{ t('awake.timedHeading') }}
+          </p>
+          <div class="grid grid-cols-4 gap-1 px-1.5 pb-1">
+            <button
+              v-for="mins in AWAKE_PRESET_MINUTES"
+              :key="mins"
+              type="button"
+              :class="[
+                'cursor-pointer rounded-sm border px-1.5 py-1 font-mono text-tiny transition-colors',
+                awake.mode === 'timed' && awake.timedMinutes === mins
+                  ? 'border-accent bg-accent-soft font-semibold text-ink'
+                  : 'border-line bg-surface-2 text-muted hover:bg-hover hover:text-ink',
+                INK_FOCUS_CLASSES,
+              ]"
+              @click="chooseAwakeMode('timed', mins)"
+            >
+              {{ mins >= 60 ? `${mins / 60}h` : `${mins}m` }}
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5 px-1.5 pb-1">
+            <input
+              v-model="customAwakeMinutes"
+              type="number"
+              min="1"
+              max="1440"
+              :aria-label="t('awake.customMinutesAria')"
+              class="min-w-0 flex-1 rounded-sm border border-line bg-surface-2 px-2 py-1 font-mono text-tiny text-ink outline-none focus:border-accent"
+              @keydown.enter="applyCustomAwakeMinutes"
+            />
+            <span class="text-tiny text-faint">{{ t('awake.minutesUnit') }}</span>
+            <button
+              type="button"
+              class="cursor-pointer rounded-sm border border-line bg-surface-2 px-2 py-1 text-tiny font-medium text-ink hover:bg-hover"
+              @click="applyCustomAwakeMinutes"
+            >
+              {{ t('awake.startTimer') }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <UiTooltip v-if="activeProject" :text="t('app.topBar.memoryAndGraph')">
         <button
-          ref="settingsTriggerRef"
           type="button"
-          data-testid="topbar-view-settings"
-          :aria-label="t('app.topBar.viewSettings')"
-          :title="t('app.topBar.viewSettings')"
-          :aria-expanded="openMenu === 'settings'"
+          data-testid="topbar-project-memory"
+          :aria-label="t('app.topBar.memoryAndGraph')"
+          :aria-pressed="navigation.page === 'memoria'"
           :class="[
-            'grid size-7 cursor-pointer place-items-center rounded-sm transition-colors',
-            openMenu === 'settings' ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+            'relative inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-tiny font-medium transition-colors',
+            navigation.page === 'memoria' ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
             INK_FOCUS_CLASSES,
           ]"
-          @click="toggleMenu('settings')"
+          @click="navigateTo(navigation.page === 'memoria' ? navigation.rememberedPage(activeProject.id) : 'memoria')"
         >
-          <UiIcon :icon="SlidersHorizontal" :size="14" />
+          <UiIcon :icon="Brain" :size="15" />
+          <span
+            v-if="learningStore.pendingCount > 0"
+            class="inline-flex min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 font-mono text-[10px] font-semibold text-accent"
+          >
+            {{ learningStore.pendingCount }}
+          </span>
         </button>
+      </UiTooltip>
+
+      <UiTooltip v-if="workspaceTree.available" :text="t('workspaceTree.toggleLabel')">
+        <button
+          type="button"
+          data-testid="topbar-files-button"
+          :aria-label="t('workspaceTree.toggleLabel')"
+          :aria-pressed="shellLayout.showFilesEdgeTab && workspaceTree.visible"
+          :class="[
+            'relative inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-tiny font-medium transition-colors',
+            shellLayout.showFilesEdgeTab && workspaceTree.visible ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+            INK_FOCUS_CLASSES,
+          ]"
+          @click="toggleFilesPanel()"
+        >
+          <UiIcon :icon="FolderTree" :size="14" />
+          <span
+            v-if="workspaceTree.changedCount > 0"
+            class="inline-flex min-w-4 items-center justify-center rounded-full bg-warn/20 px-1 font-mono text-[10px] font-semibold text-warn"
+          >
+            {{ workspaceTree.changedCount }}
+          </span>
+        </button>
+      </UiTooltip>
+
+      <div class="relative">
+        <UiTooltip :text="t('app.topBar.viewSettings')">
+          <button
+            ref="settingsTriggerRef"
+            type="button"
+            data-testid="topbar-view-settings"
+            :aria-label="t('app.topBar.viewSettings')"
+            :aria-expanded="openMenu === 'settings'"
+            :class="[
+              'grid size-7 cursor-pointer place-items-center rounded-sm transition-colors',
+              openMenu === 'settings' ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+              INK_FOCUS_CLASSES,
+            ]"
+            @click="toggleMenu('settings')"
+          >
+            <UiIcon :icon="SlidersHorizontal" :size="14" />
+          </button>
+        </UiTooltip>
 
         <div
           v-if="openMenu === 'settings'"

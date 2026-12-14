@@ -1,6 +1,7 @@
 pub(crate) mod agents;
 pub(crate) mod artifacts;
 pub(crate) mod attachments;
+pub(crate) mod awake;
 pub(crate) mod backlog;
 pub(crate) mod card_workspace;
 pub(crate) mod channels;

@@ -58,6 +58,7 @@ pub(crate) fn run() {
             commands::execution_mode::get_execution_mode,
             commands::economy::get_economy_level,
             commands::economy::set_economy_level,
+            commands::awake::set_awake_assertion,
             commands::economy::get_economy_config,
             commands::economy::set_economy_config,
             commands::advisor::get_advisor_config,
