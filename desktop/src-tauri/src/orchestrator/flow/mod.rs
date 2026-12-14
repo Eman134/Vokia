@@ -1190,10 +1190,12 @@ pub(crate) async fn stop_agent_turn(
     project_id: i64,
     agent: &Agent,
     item_id: Option<&str>,
+    channel_id: Option<i64>,
 ) -> Result<bool, FlowError> {
     let waiters = collect_and_clear_waiters(app, state, project_id, agent, item_id);
 
-    let mut any_interrupted = stop_single_agent_turn(app, state, project_id, agent, item_id).await?;
+    let mut any_interrupted =
+        stop_single_agent_turn(app, state, project_id, agent, item_id, channel_id).await?;
     for (waiter, waiter_item) in waiters {
         let stopped = stop_single_agent_turn(
             app,
@@ -1201,6 +1203,7 @@ pub(crate) async fn stop_agent_turn(
             project_id,
             &waiter,
             waiter_item.as_deref().or(item_id),
+            channel_id,
         )
         .await?;
         any_interrupted = any_interrupted || stopped;
@@ -1217,6 +1220,7 @@ async fn stop_single_agent_turn(
     project_id: i64,
     agent: &Agent,
     item_id: Option<&str>,
+    channel_id: Option<i64>,
 ) -> Result<bool, FlowError> {
     state.continuations.cancel_agent(project_id, agent);
     let key = SessionKey {
@@ -1224,12 +1228,19 @@ async fn stop_single_agent_turn(
         agent: agent.clone(),
     };
     let interrupted = state.sessions.interrupt_turn(&key).await.unwrap_or(false);
-    let active_item = if let Ok(mut flow) = state.flow.lock() {
-        flow.running.remove(&key)
+    let (active_item, active_channel) = if let Ok(mut flow) = state.flow.lock() {
+        let item = flow.running.remove(&key);
+        let chan = flow.agent_channels.get(&(project_id, agent.clone())).copied();
+        (item, chan)
     } else {
-        None
+        (None, None)
     };
     let effective_item = item_id.map(str::to_string).or(active_item);
+    let effective_channel = if effective_item.is_some() {
+        None
+    } else {
+        channel_id.or(active_channel)
+    };
     let _ = emit_state(
         app,
         project_id,
@@ -1237,12 +1248,14 @@ async fn stop_single_agent_turn(
         AgentState::Idle,
         effective_item.as_deref(),
     );
-    let _ = emit_feed_note(
+    let _ = crate::orchestrator::emit::emit_feed_note_scoped(
         app,
         project_id,
         Speaker::from(agent.clone()),
         "Parado",
         now_millis()?,
+        effective_channel,
+        effective_item.as_deref(),
     );
     Ok(interrupted)
 }
@@ -2011,6 +2024,7 @@ async fn run_parallel_item(
             name: instances::display_name(team, &key.agent),
         },
     )?;
+    super::emit::set_agent_channel(app, key.project_id, &key.agent, channel_id);
     emit_state(app, key.project_id, key.agent.clone(), AgentState::Sending, item_id)?;
     if let Some(id) = batch {
         with_batch(state, id, |open| open.started.push(key.agent.clone()));
@@ -2579,6 +2593,7 @@ async fn exchange_turns(
     reply_to: Option<&Agent>,
     user_authored: bool,
 ) -> Result<TaskOutcome, FlowError> {
+    super::emit::set_agent_channel(app, key.project_id, &key.agent, channel_id);
     emit_state(app, key.project_id, key.agent.clone(), AgentState::Sending, item_id)?;
     let channel = find_channel(app, key.project_id, channel_id, team);
     let raw_request = request;
@@ -2731,9 +2746,17 @@ fn find_channel(
                 .map(|p| format!("{} ({}: {})", p.name, p.id, p.role))
         })
         .collect();
+    let mut note = channel_note(&channel.name, &names, &outside, locale);
+    let instructions = channel.instructions.trim();
+    if !instructions.is_empty() {
+        note.push_str(&format!(
+            "\n[Instruções do canal #{}]\n{}",
+            channel.name, instructions
+        ));
+    }
     Some(FoundChannel {
         id: channel.id,
-        note: channel_note(&channel.name, &names, &outside, locale),
+        note,
     })
 }
 

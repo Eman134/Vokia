@@ -248,43 +248,55 @@ async fn check_goal(
     );
     let locale = crate::i18n::locale_from_app(app);
     let profile = super::flow::profile_of(team, &key.agent)?;
-    let reply = match super::fallback::ask_with_fallback(
-        app,
-        state,
-        cli,
-        &key.agent,
-        profile,
-        &message,
-        goal_verifier_role(locale),
-    )
-    .await
-    {
-        Ok(reply) => reply,
-        Err(error) => {
-            notify_unavailable(
-                app,
-                key.project_id,
-                &definition.objetivo,
-                checks,
-                &error.to_string(),
-            )?;
-            return Ok(None);
+    let mut attempt_message = message;
+    let mut last_bad_reply = false;
+
+    for attempt in 0..2 {
+        let reply = match super::fallback::ask_with_fallback(
+            app,
+            state,
+            cli,
+            &key.agent,
+            profile,
+            &attempt_message,
+            goal_verifier_role(locale),
+        )
+        .await
+        {
+            Ok(reply) => reply,
+            Err(error) => {
+                notify_unavailable(
+                    app,
+                    key.project_id,
+                    &definition.objetivo,
+                    checks,
+                    &error.to_string(),
+                )?;
+                return Ok(None);
+            }
+        };
+        report_limits(app, reply.limits)?;
+        if let Some(judgement) = parse_verdict(&reply.text) {
+            return Ok(Some(judgement));
         }
-    };
-    report_limits(app, reply.limits)?;
-    match parse_verdict(&reply.text) {
-        Some(judgement) => Ok(Some(judgement)),
-        None => {
-            notify_unavailable(
-                app,
-                key.project_id,
-                &definition.objetivo,
-                checks,
-                "resposta fora do formato",
-            )?;
-            Ok(None)
+        last_bad_reply = true;
+        if attempt == 0 {
+            attempt_message = format!(
+                "Sua resposta anterior não seguiu o formato obrigatório. Responda APENAS com uma das palavras na primeira linha: ATINGIDO, INCOMPLETO ou SEM_AVANCO, seguida de:\nMotivo: <frase curta>\nPróximo: <frase curta se INCOMPLETO>\n\nContexto:\n{attempt_message}"
+            );
         }
     }
+
+    if last_bad_reply {
+        notify_unavailable(
+            app,
+            key.project_id,
+            &definition.objetivo,
+            checks,
+            "resposta fora do formato",
+        )?;
+    }
+    Ok(None)
 }
 
 fn notify_unavailable(
@@ -325,34 +337,65 @@ fn verifier_message(
     )
 }
 
-fn parse_verdict(reply: &str) -> Option<Judgement> {
-    let mut lines = reply.lines().map(str::trim).filter(|line| !line.is_empty());
-    let head = lines.next()?.trim_matches(VERDICT_DECORATION).trim();
-    let rest: Vec<&str> = lines.collect();
-    let verdict = if head.eq_ignore_ascii_case(VERDICT_ACHIEVED) {
-        Verdict::Achieved
-    } else if head.eq_ignore_ascii_case(VERDICT_INCOMPLETE) {
-        Verdict::Incomplete {
-            next: field(&rest, NEXT_PREFIX),
+fn normalize_verdict_token(raw: &str) -> &str {
+    let trimmed = raw
+        .trim()
+        .trim_start_matches(['-', '•', ' '])
+        .trim_matches(VERDICT_DECORATION)
+        .trim();
+    for prefix in ["veredito:", "veredicto:", "verdict:", "resultado:", "status:"] {
+        if let Some(rest) = trimmed
+            .get(..prefix.len())
+            .filter(|head| head.eq_ignore_ascii_case(prefix))
+            .map(|_| &trimmed[prefix.len()..])
+        {
+            return rest.trim().trim_matches(VERDICT_DECORATION).trim();
         }
-    } else if head.eq_ignore_ascii_case(VERDICT_NO_PROGRESS) {
-        Verdict::NoProgress
-    } else {
-        return None;
-    };
-    Some(Judgement {
-        verdict,
-        reason: field(&rest, REASON_PREFIX),
-    })
+    }
+    trimmed
+}
+
+fn parse_verdict(reply: &str) -> Option<Judgement> {
+    let lines: Vec<&str> = reply
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("```"))
+        .collect();
+
+    for (idx, line) in lines.iter().enumerate() {
+        let head = normalize_verdict_token(line);
+        let verdict = if head.eq_ignore_ascii_case(VERDICT_ACHIEVED) {
+            Some(Verdict::Achieved)
+        } else if head.eq_ignore_ascii_case(VERDICT_INCOMPLETE) {
+            Some(Verdict::Incomplete {
+                next: field(&lines[idx + 1..], NEXT_PREFIX),
+            })
+        } else if head.eq_ignore_ascii_case(VERDICT_NO_PROGRESS) {
+            Some(Verdict::NoProgress)
+        } else {
+            None
+        };
+        if let Some(verdict) = verdict {
+            return Some(Judgement {
+                verdict,
+                reason: field(&lines[idx + 1..], REASON_PREFIX),
+            });
+        }
+    }
+    None
 }
 
 fn field(lines: &[&str], prefix: &str) -> String {
     lines
         .iter()
-        .find_map(|line| line.strip_prefix(prefix))
-        .map_or_else(String::new, |value| {
-            truncate(value.trim(), GOAL_REASON_MAX_CHARS)
+        .find_map(|line| {
+            let cleaned = line
+                .trim_start_matches(['-', '*', '•', ' '])
+                .trim_start_matches("**");
+            let stripped = cleaned.strip_prefix(prefix)?;
+            Some(stripped.trim_start_matches("**").trim())
         })
+        .map_or_else(String::new, |value| truncate(value, GOAL_REASON_MAX_CHARS))
 }
 
 fn sem_avanco_message(objective: &str, reason: &str, checks: u32, history: &str) -> String {

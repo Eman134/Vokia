@@ -402,6 +402,7 @@ pub(super) async fn run_turns(
         } else {
             reply
         };
+        let missing_judgment = judging && judgment.is_none();
         if let (Some(judgment), Some(item)) = (judgment, *item_id) {
             record_flow_judgment(app, project_id, item, &turn.speaker, judgment.mode)?;
         }
@@ -425,6 +426,16 @@ pub(super) async fn run_turns(
             },
             &reply,
         )?;
+        if missing_judgment && text_decision.is_none() {
+            rejected.push(
+                crate::i18n::tr(
+                    locale,
+                    "Sua resposta estava fora do formato esperado. Informe o veredito no formato solicitado.",
+                    "Your reply was out of the expected format. Provide the verdict in the requested format.",
+                )
+                .to_string(),
+            );
+        }
         let raised = decision.or(text_decision).map(|decision| (decision, visible.clone()));
         // Decisão, proposta de card e ferramenta que escreve ou executa são trabalho, mesmo num pedido que parecia conversa.
         let worked = activity.as_ref().is_some_and(|activity| {

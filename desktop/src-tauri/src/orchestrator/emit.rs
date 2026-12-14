@@ -90,6 +90,18 @@ pub(crate) fn emit_feed_note(
     text: &str,
     time: u64,
 ) -> Result<(), FlowError> {
+    emit_feed_note_scoped(app, project_id, from, text, time, None, None)
+}
+
+pub(crate) fn emit_feed_note_scoped(
+    app: &AppHandle,
+    project_id: i64,
+    from: Speaker,
+    text: &str,
+    time: u64,
+    channel_id: Option<i64>,
+    item_id: Option<&str>,
+) -> Result<(), FlowError> {
     emit(
         app,
         VokiaEvent::Message {
@@ -98,8 +110,8 @@ pub(crate) fn emit_feed_note(
             text: text.to_string(),
             time,
             project_id: Some(project_id),
-            channel_id: None,
-            item_id: None,
+            channel_id,
+            item_id: item_id.map(str::to_string),
             activity: None,
             request_proposal: None,
             usage: None,
