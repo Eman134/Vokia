@@ -14,9 +14,9 @@
   --color-ink: light-dark(#1c1c21, #f0ede6);
   --color-muted: light-dark(#6a6a75, #b5b0a6);
   --color-faint: light-dark(#6b6b75, #8b867d);
-  --color-ink-pen: light-dark(#2f4f9e, #a3b9f5);
+  --color-ink-pen: light-dark(#c94a1d, #f58a5b);
   --color-accent: var(--color-ink-pen);
-  --color-accent-soft: light-dark(#e6ecf8, #242b3d);
+  --color-accent-soft: light-dark(#fbeae2, #3a231a);
   --color-accent-ink: light-dark(#ffffff, #1c1b1a);
   /* Véu de hover sobre superfícies neutras: tinta sobre fundo claro, claro sobre fundo escuro. */
   --color-hover: light-dark(rgb(28 28 33 / 9%), rgb(240 237 230 / 10%));
