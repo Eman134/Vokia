@@ -1,24 +1,37 @@
 <script lang="ts">
+import type { Component } from 'vue'
+
 const DEFAULT_SIZE = 16
 </script>
 
 <script setup lang="ts">
-withDefaults(defineProps<{ path: string; size?: number }>(), { size: DEFAULT_SIZE })
+withDefaults(defineProps<{ icon?: Component; path?: string; size?: number }>(), {
+  icon: undefined,
+  path: undefined,
+  size: DEFAULT_SIZE,
+})
 </script>
 
 <template>
+  <component
+    :is="icon"
+    v-if="icon"
+    :size="size"
+    :stroke-width="1.75"
+    aria-hidden="true"
+  />
   <svg
+    v-else-if="path"
     :width="size"
     :height="size"
     viewBox="0 0 16 16"
     fill="none"
     stroke="currentColor"
-    stroke-width="1.45"
+    stroke-width="1.6"
     stroke-linecap="round"
     stroke-linejoin="round"
     aria-hidden="true"
   >
-    <path :d="path" opacity="0.2" stroke-width="0.95" transform="translate(0.32 0.28)" />
     <path :d="path" />
   </svg>
 </template>

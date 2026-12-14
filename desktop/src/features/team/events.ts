@@ -597,8 +597,3 @@ export type VokiaEvent =
   | VokiaProvidersChanged
   | VokiaLearningSuggestionsChanged
 
-export interface CliProblem {
-  reason: string
-  details: string | null
-  fixCommand: string
-}

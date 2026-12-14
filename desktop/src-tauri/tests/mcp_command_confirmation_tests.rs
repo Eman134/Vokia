@@ -1,0 +1,220 @@
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use serde_json::{json, Value};
+use tauri::Manager;
+
+use super::backlog_tests::{world, Caller, World};
+use crate::db::NewProject;
+use crate::orchestrator::command_consent::{COMMAND_CONFIRM_ALLOW, COMMAND_CONFIRM_DENY};
+use crate::permissions::ExecutionMode;
+use crate::state::AppState;
+
+static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
+
+const AGENT_REPLY: &str = "Continuei depois da confirmação";
+const NEW_PROJECT: &str = "Projeto confirmado";
+const AWAITING: &str = "awaiting_user_confirmation";
+
+// Falhas que o teste cobre: aprovar executa o comando mas o agente nunca é acordado (turno morto);
+// recusa sem aviso ao agente; o agente acordado sem saber o desfecho; modo Auto pulando o cartão.
+
+struct Sandbox {
+    dir: PathBuf,
+    program: PathBuf,
+    log: PathBuf,
+}
+
+impl Sandbox {
+    // CLI falsa que anota cada mensagem recebida (argumento -p ou linha NDJSON no stdin) e responde com sucesso.
+    fn new() -> Sandbox {
+        let dir = std::env::temp_dir().join(format!(
+            "vokia-command-confirmation-{}-{}",
+            std::process::id(),
+            NEXT_DIR.fetch_add(1, Ordering::SeqCst)
+        ));
+        std::fs::create_dir_all(dir.join("projeto")).expect("pasta do projeto");
+        let log = dir.join("recebido.log");
+        let line = json!({ "type": "result", "subtype": "success", "result": AGENT_REPLY, "is_error": false });
+        let source = dir.join("fake_cli.rs");
+        std::fs::write(
+            &source,
+            format!(
+                r#"use std::io::{{BufRead, Write}};
+fn record(text: &str) {{
+    let mut log = std::fs::OpenOptions::new().create(true).append(true).open({log:?}).unwrap();
+    writeln!(log, "{{text}}").unwrap();
+}}
+fn main() {{
+    record(&std::env::args().skip(1).collect::<Vec<_>>().join(" "));
+    let mut answered = false;
+    for line in std::io::stdin().lock().lines() {{
+        let Ok(line) = line else {{ break }};
+        if line.trim().is_empty() {{ continue; }}
+        record(&line);
+        println!("{{}}", {result:?});
+        std::io::stdout().flush().unwrap();
+        answered = true;
+    }}
+    if !answered {{ println!("{{}}", {result:?}); }}
+}}
+"#,
+                log = log.to_string_lossy(),
+                result = line.to_string(),
+            ),
+        )
+        .expect("fonte da CLI falsa");
+        let program = dir.join(format!("claude{}", std::env::consts::EXE_SUFFIX));
+        let status = std::process::Command::new("rustc")
+            .arg(&source)
+            .arg("-o")
+            .arg(&program)
+            .status()
+            .expect("rustc deveria estar disponível nos testes");
+        assert!(status.success(), "falha ao compilar a CLI falsa");
+        Sandbox { dir, program, log }
+    }
+
+    fn received(&self) -> String {
+        std::fs::read_to_string(&self.log).unwrap_or_default()
+    }
+
+    fn folder(&self, name: &str) -> PathBuf {
+        let path = self.dir.join(name);
+        std::fs::create_dir_all(&path).expect("pasta");
+        path
+    }
+}
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn setup(world: &World, sandbox: &Sandbox) -> (i64, Caller) {
+    let path = sandbox.dir.join("projeto");
+    let project = world
+        .db()
+        .insert_project(&NewProject {
+            name: "Base",
+            symbol: "folder",
+            description: "",
+            path: &path.to_string_lossy(),
+            origin_kind: "folder",
+            origin_repo: None,
+        })
+        .expect("projeto")
+        .id;
+    world
+        .app
+        .manage(crate::mcp::McpState::start(world.app.handle().clone()));
+    super::support::use_fake_claude(&world.app, &sandbox.program);
+    let state = world.app.state::<AppState>();
+    state
+        .permissions
+        .set_mode(world.app.handle(), project, ExecutionMode::Auto)
+        .expect("modo auto");
+    let ember = crate::agents::Agent::ember();
+    (project, world.agent(ember.as_str(), "Ember", project))
+}
+
+fn create_project_args(folder: &Path) -> Value {
+    json!({
+        "input": {
+            "name": NEW_PROJECT,
+            "symbol": "folder",
+            "description": "",
+            "origin": { "kind": "folder", "path": folder.to_string_lossy() }
+        }
+    })
+}
+
+fn request_confirmation(world: &World, who: &Caller, name: &str, arguments: Value) -> u64 {
+    let outcome = world.command(who, name, arguments);
+    assert!(!outcome.is_error, "{}", outcome.text);
+    let reply: Value = serde_json::from_str(&outcome.text).expect("JSON");
+    assert_eq!(reply["status"], AWAITING, "modo Auto deve abrir o cartão: {reply}");
+    assert!(
+        reply["message"].as_str().unwrap_or_default().contains("nova mensagem")
+            || reply["message"].as_str().unwrap_or_default().contains("new message"),
+        "o agente precisa saber que o resultado chega depois: {reply}"
+    );
+    reply["decisionId"].as_u64().expect("decisionId")
+}
+
+fn answer(world: &World, id: u64, answer: &str) {
+    let app = world.app.handle().clone();
+    let answer = answer.to_string();
+    tauri::async_runtime::block_on(async move {
+        let state = app.state::<AppState>();
+        crate::orchestrator::answer_decision(&app, &state, id, &answer).await
+    })
+    .expect("responder a decisão");
+}
+
+fn project_named(world: &World, name: &str) -> bool {
+    world
+        .db()
+        .list_projects()
+        .expect("projetos")
+        .iter()
+        .any(|project| project.name == name)
+}
+
+#[test]
+fn aprovar_executa_o_comando_e_o_agente_continua_com_o_resultado() {
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (_, ember) = setup(&world, &sandbox);
+    let folder = sandbox.folder("novo");
+
+    let id = request_confirmation(&world, &ember, "create_project", create_project_args(&folder));
+    assert!(!project_named(&world, NEW_PROJECT), "nada roda antes da confirmação");
+
+    answer(&world, id, COMMAND_CONFIRM_ALLOW);
+
+    assert!(project_named(&world, NEW_PROJECT), "a aprovação executa o comando");
+    let received = sandbox.received();
+    assert!(
+        received.contains("create_project") && received.contains(NEW_PROJECT),
+        "o agente deve ser acordado com o resultado do comando: {received}"
+    );
+}
+
+#[test]
+fn recusar_nao_executa_e_o_agente_continua_sabendo_da_recusa() {
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (_, ember) = setup(&world, &sandbox);
+    let folder = sandbox.folder("recusado");
+
+    let id = request_confirmation(&world, &ember, "create_project", create_project_args(&folder));
+    answer(&world, id, COMMAND_CONFIRM_DENY);
+
+    assert!(!project_named(&world, NEW_PROJECT), "a recusa não executa o comando");
+    let received = sandbox.received();
+    assert!(
+        received.contains("create_project") && (received.contains("recusou") || received.contains("declined")),
+        "o agente deve ser acordado com a recusa: {received}"
+    );
+}
+
+#[test]
+fn comando_que_apaga_o_proprio_projeto_conclui_sem_tentar_retomar() {
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (project, ember) = setup(&world, &sandbox);
+
+    let id = request_confirmation(&world, &ember, "delete_project", json!({ "id": project }));
+    answer(&world, id, COMMAND_CONFIRM_ALLOW);
+
+    assert!(
+        !world.db().list_projects().unwrap().iter().any(|p| p.id == project),
+        "o projeto foi apagado"
+    );
+    assert!(
+        !sandbox.received().contains("delete_project"),
+        "sem projeto não há turno a retomar"
+    );
+}

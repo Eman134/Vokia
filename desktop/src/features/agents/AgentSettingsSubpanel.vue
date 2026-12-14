@@ -143,7 +143,7 @@ const titleId = useId()
 const avatarLabelId = useId()
 
 const newDir = ref('')
-const newBackupCli = ref(roster.presets[0]?.id ?? '')
+const newBackupCli = ref('')
 const newBackupTier = ref<ModelTier>('intermediate')
 const commandDraft = ref(props.agent.command)
 const copiedExport = ref(false)

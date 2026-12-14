@@ -24,6 +24,7 @@ import {
 import { useProjects } from './useProjects'
 
 export type WizardStep = 1 | 2 | 3
+export type ProjectPlaybook = 'general' | 'dev' | 'research' | 'ops'
 export type ErrorField = 'path' | 'repo' | 'parentDir' | 'branch' | 'symbol' | 'general'
 
 export interface WizardError {
@@ -77,7 +78,25 @@ export const useNovoProjeto = defineStore('newProject', () => {
   const permissionLevel = ref<PermissionLevel>('edicao')
   const setupCommand = ref('')
   const verificationCommands = ref('')
+  const playbook = ref<ProjectPlaybook>('general')
   const autoScanGraph = ref(true)
+
+  function selectPlaybook(nextPlaybook: ProjectPlaybook): void {
+    playbook.value = nextPlaybook
+    if (nextPlaybook === 'research') {
+      permissionLevel.value = 'leitura'
+      autoScanGraph.value = true
+    } else if (nextPlaybook === 'dev') {
+      permissionLevel.value = 'edicao'
+      autoScanGraph.value = true
+    } else if (nextPlaybook === 'ops') {
+      permissionLevel.value = 'edicao'
+      autoScanGraph.value = false
+    } else {
+      permissionLevel.value = 'edicao'
+      autoScanGraph.value = false
+    }
+  }
   const firstRequest = ref('')
   const firstRequestAgent = ref<Agent | null>(null)
   const nameEdited = ref(false)
@@ -257,7 +276,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
 
   return {
     step, originKind, path, repo, mode, parentDir, branch, linkedRepo, name, symbol, color, description,
-    permissionLevel, setupCommand, verificationCommands, autoScanGraph, firstRequest, firstRequestAgent, busy, error,
-    choosePath, chooseParent, inspect, setName, setSymbol, next, back, goBackTo, create, reset,
+    permissionLevel, playbook, setupCommand, verificationCommands, autoScanGraph, firstRequest, firstRequestAgent, busy, error,
+    choosePath, chooseParent, inspect, setName, setSymbol, selectPlaybook, next, back, goBackTo, create, reset,
   }
 })

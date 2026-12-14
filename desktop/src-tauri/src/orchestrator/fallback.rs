@@ -398,9 +398,20 @@ pub(crate) fn effective_tool_transport_for(
     agent: &Agent,
     permission_level: Option<PermissionLevel>,
 ) -> ToolTransport {
-    let Some(profile) = team.profile(agent) else {
-        return ToolTransport::None;
-    };
+    effective_provider_for(app, state, team, agent, permission_level)
+        .map(|provider| provider.effective_tool_transport())
+        .unwrap_or_default()
+}
+
+// Provedor que atenderia o agente agora: o primeiro candidato ou, sem candidato disponível, o do perfil.
+pub(crate) fn effective_provider_for(
+    app: &AppHandle,
+    state: &AppState,
+    team: &Team,
+    agent: &Agent,
+    permission_level: Option<PermissionLevel>,
+) -> Option<ProviderConfig> {
+    let profile = team.profile(agent)?;
     let providers = app.state::<ProviderRegistry>();
     let global_active = load_global_active_llm(app);
     let global_fallback = load_global_fallback(app);
@@ -413,13 +424,19 @@ pub(crate) fn effective_tool_transport_for(
         &global_fallback,
         permission_level,
     );
-    if let Some(first) = candidates.first() {
-        return first.provider.effective_tool_transport();
+    if let Some(first) = candidates.into_iter().next() {
+        return Some(first.provider);
     }
-    providers
-        .get(&profile.cli)
-        .map(|provider| provider.effective_tool_transport())
-        .unwrap_or_default()
+    providers.get(&profile.cli).ok()
+}
+
+// Sem provedor o app não escolhe um pelo usuário: a mensagem diz onde fazer a escolha.
+pub(crate) fn no_provider_error(app: &AppHandle, agent_name: &str) -> FlowError {
+    FlowError::CliUnavailable(crate::i18n::format(
+        crate::i18n::locale_from_app(app),
+        "orchestrator.noProvider",
+        &[("agent", agent_name)],
+    ))
 }
 
 pub fn mark_cooldown(state: &AppState, cli: &str, model: &str) {
@@ -543,11 +560,7 @@ pub fn schedule_limit_return(app: AppHandle, release_at_ms: u64) {
     });
 }
 
-pub fn resolve_program_for(
-    agent: &Agent,
-    command: &str,
-    default_claude_cli: &Path,
-) -> Result<(PathBuf, Vec<String>), FlowError> {
+pub fn resolve_program_for(agent: &Agent, command: &str) -> Result<(PathBuf, Vec<String>), FlowError> {
     let parts = shlex::split(command.trim()).ok_or_else(|| {
         FlowError::CliUnavailable(format!("Comando inválido para {agent}: {command}."))
     })?;
@@ -556,9 +569,6 @@ pub fn resolve_program_for(
             "Comando vazio para {agent}."
         )));
     };
-    if agent == &Agent::ember() && bin == "claude" && args.is_empty() {
-        return Ok((default_claude_cli.to_path_buf(), Vec::new()));
-    }
     let program = which::which(bin).map_err(|_| {
         FlowError::CliUnavailable(format!("CLI {bin} não encontrada (comando: {command})."))
     })?;
@@ -568,7 +578,6 @@ pub fn resolve_program_for(
 pub(crate) async fn ask_with_fallback(
     app: &AppHandle,
     state: &AppState,
-    default_cli: &Path,
     agent: &Agent,
     profile: &AgentProfile,
     message: &str,
@@ -577,7 +586,6 @@ pub(crate) async fn ask_with_fallback(
     ask_with_fallback_in_access(
         app,
         state,
-        default_cli,
         agent,
         profile,
         message,
@@ -591,7 +599,6 @@ pub(crate) async fn ask_with_fallback(
 pub(crate) async fn ask_project_readonly_with_fallback(
     app: &AppHandle,
     state: &AppState,
-    default_cli: &Path,
     agent: &Agent,
     profile: &AgentProfile,
     project_id: i64,
@@ -609,7 +616,6 @@ pub(crate) async fn ask_project_readonly_with_fallback(
     ask_with_fallback_in_access(
         app,
         state,
-        default_cli,
         agent,
         profile,
         message,
@@ -624,7 +630,6 @@ pub(crate) async fn ask_project_readonly_with_fallback(
 async fn ask_with_fallback_in_access(
     app: &AppHandle,
     state: &AppState,
-    default_cli: &Path,
     agent: &Agent,
     profile: &AgentProfile,
     message: &str,
@@ -645,9 +650,7 @@ async fn ask_with_fallback_in_access(
         None,
     );
     if candidates.is_empty() {
-        return Err(FlowError::CliUnavailable(
-            "Nenhum provedor ativo disponível para executar esta ação.".to_string(),
-        ));
+        return Err(no_provider_error(app, &profile.name));
     }
 
     let mut last_error: Option<FlowError> = None;
@@ -655,14 +658,14 @@ async fn ask_with_fallback_in_access(
         let res: Result<Reply, FlowError> = match (candidate.provider.protocol, access) {
             (ProviderProtocol::ClaudeLive, Access::TextOnly) => {
                 let (program, _) =
-                    resolve_program_for(agent, &candidate.command, default_cli)?;
+                    resolve_program_for(agent, &candidate.command)?;
                 claude::ask(&program, message, role, &candidate.model)
                     .await
                     .map_err(FlowError::Claude)
             }
             _ => {
                 let (program, mut user_args) =
-                    resolve_program_for(agent, &candidate.command, default_cli)?;
+                    resolve_program_for(agent, &candidate.command)?;
                 user_args.extend(candidate.provider.resolve_effort_args(
                     &candidate.model,
                     candidate.reasoning_effort.as_deref(),
@@ -744,7 +747,5 @@ async fn ask_with_fallback_in_access(
         }
     }
 
-    Err(last_error.unwrap_or_else(|| {
-        FlowError::CliUnavailable("Nenhum provedor disponível na cadeia de fallback.".to_string())
-    }))
+    Err(last_error.unwrap_or_else(|| no_provider_error(app, &profile.name)))
 }

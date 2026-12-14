@@ -608,7 +608,7 @@ async function saveAddWithoutTest(): Promise<void> {
               </UiButton>
               <UiEditButton @press="openEditModal(provider)" />
               <UiDeleteButton
-                v-if="!provider.builtinSeed && provider.id !== 'claude'"
+                v-if="!provider.builtinSeed"
                 :label="t('providers.remove')"
                 @press="openRemoveModal(provider)"
               />

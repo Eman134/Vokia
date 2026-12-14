@@ -430,3 +430,51 @@ fn loads_agents_json_when_id_differs_from_name() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn o_app_nao_escolhe_provedor_pelo_usuario() {
+    let dir = temp_dir("agent-no-default-provider");
+    let providers = ProviderRegistry::seeded();
+    let registry = AgentRegistry::load(&dir);
+
+    let team = registry.team().expect("time inicial");
+    assert!(
+        team.profiles().iter().all(|profile| profile.cli.is_empty() && profile.model.is_empty()),
+        "nenhum agente nasce preso a um provedor: {:?}",
+        team.profiles().iter().map(|p| (&p.name, &p.cli, &p.model)).collect::<Vec<_>>()
+    );
+
+    let following = AgentDraft {
+        name: "Lyra".to_string(),
+        role: "Tech Lead".to_string(),
+        avatar: "onix-negro".to_string(),
+        follow_default_llm: true,
+        ..Default::default()
+    };
+    let created = registry.create(&following, &providers).expect("segue o LLM padrão do usuário");
+    assert_eq!(created.cli, "");
+    assert_eq!(created.model, "");
+
+    let without_choice = AgentDraft {
+        name: "Orion".to_string(),
+        role: "Backend".to_string(),
+        avatar: "selene-ouro".to_string(),
+        follow_default_llm: false,
+        ..Default::default()
+    };
+    let refused = registry.create(&without_choice, &providers);
+    assert!(matches!(refused, Err(AgentError::ProviderRequired)), "{refused:?}");
+
+    let ember = Agent::ember();
+    let kept = registry
+        .update_builtin_llm(&ember, None, None, None, None, Vec::new(), Some(true), &providers)
+        .expect("Ember segue o LLM padrão sem provedor próprio");
+    assert_eq!(kept.cli, "", "o app não escolhe o primeiro provedor com ferramentas");
+    assert!(matches!(
+        registry.update_builtin_llm(&ember, None, None, None, None, Vec::new(), Some(false), &providers),
+        Err(AgentError::ProviderRequired)
+    ));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+

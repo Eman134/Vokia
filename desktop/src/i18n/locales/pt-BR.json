@@ -20,6 +20,7 @@
       "focusMode": "Modo foco",
       "feedMode": "Feed",
       "canvasMode": "Canvas",
+      "flowMode": "Fluxo",
       "memoryAndGraph": "Memória e grafo",
       "moreProjects": "Ver todos (+{count})",
       "resetDefaults": "Restaurar padrão"
@@ -123,6 +124,22 @@
     "done": "Concluir",
     "send": "Enviar",
     "noResultsFor": "Nenhum resultado para «{query}»"
+  },
+  "diffPage": {
+    "refresh": "Atualizar",
+    "noProject": "Selecione um projeto para inspecionar alterações.",
+    "notGitRepo": "Este projeto não é um repositório Git.",
+    "cleanTree": "Nenhuma alteração pendente na árvore de trabalho.",
+    "changedFiles": "Arquivos alterados ({count})",
+    "clickLineHint": "Clique em uma linha para comentar",
+    "loadingDiff": "Carregando diff...",
+    "noTextDiff": "Sem diff textual disponível para este arquivo.",
+    "commentLine": "Comentar nesta linha",
+    "commentingAt": "Comentando na linha {line}",
+    "commentPlaceholder": "Descreva o ajuste ou revisão para o agente...",
+    "cancel": "Cancelar",
+    "sendToAgent": "Enviar ao agente",
+    "reviewPrefix": "Revisão de Diff"
   },
   "nav": {
     "projetos": "Projetos",
@@ -265,6 +282,10 @@
       "general": {
         "description": "aparência e o básico do app",
         "theme": "Tema",
+        "railMode": "Menu lateral (trilho)",
+        "railModeHint": "expandido por padrão para mostrar projetos e ferramentas; recolhido deixa só ícones",
+        "railExpanded": "Expandido",
+        "railCollapsed": "Recolhido",
         "language": "Idioma",
         "density": "Densidade",
         "densityHint": "compacta mostra mais cards no kanban e no mapa",
@@ -570,6 +591,9 @@
     "triageNone": "Nenhum card em triagem",
     "triageCount": "{count} card em triagem | {count} cards em triagem",
     "clearConversation": "Limpar conversa",
+    "settleThread": "Concluir",
+    "settleThreadHint": "Mover thread para Concluídas e limpar da inbox ativa",
+    "recapLabel": "Resumo",
     "clearConversationTitle": "Limpar conversa?",
     "clearConversationMessage": "Apaga apenas as mensagens desta conversa e compacta o contexto.",
     "clearAction": "Limpar",
@@ -1697,6 +1721,25 @@
       "activeAgentsCount": "{count} agentes ativos · líder {leader}",
       "connectedProviders": "Provedores conectados: {list}",
       "noConnectedProviders": "Nenhum provedor conectado ainda",
+      "playbookLabel": "Como você vai usar este espaço?",
+      "playbooks": {
+        "general": {
+          "label": "Assistente Geral",
+          "hint": "Um coordenador organiza pedidos, documentos e tarefas sem expor fluxo complexo"
+        },
+        "dev": {
+          "label": "Engenharia de Software",
+          "hint": "Planejamento, implementação, revisão com Diff, Git worktrees e Tasks"
+        },
+        "research": {
+          "label": "Pesquisa & Síntese",
+          "hint": "Leitura segura, coleta de fontes e síntese em artefatos estruturados"
+        },
+        "ops": {
+          "label": "Documentos & Fluxos",
+          "hint": "Checklists, aprovações e entregas guiadas por etapas sob demanda"
+        }
+      },
       "step2PermissionLabel": "Permissão inicial do projeto",
       "step2TeamLabel": "Elenco ativo neste projeto",
       "step2AutoScanLabel": "Mapear grafo de memória automaticamente após criar",

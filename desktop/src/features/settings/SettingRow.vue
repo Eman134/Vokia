@@ -25,6 +25,7 @@ import EconomyConfigEditor from '../usage/EconomyConfigEditor.vue'
 import { useUsage } from '../usage/useUsage'
 import { primaryWindowsOf, providerDisplayName, renewsLabel } from '../usage/usagePlans'
 import { useNavigation } from '../../shell/useNavigation'
+import { useRail } from '../../shell/useRail'
 import UiButton from '../../ui/UiButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
 import UiProgress from '../../ui/UiProgress.vue'
@@ -62,6 +63,15 @@ const MODE_OPTIONS = computed(() => EXECUTION_MODES.map((mode) => ({ label: EXEC
 const theme = useTheme()
 const avatarProfiles = useAvatarProfiles()
 const navigation = useNavigation()
+const rail = useRail()
+const RAIL_MODE_OPTIONS = computed(() => [
+  { label: t('settings.sections.general.railExpanded'), value: 'expanded' },
+  { label: t('settings.sections.general.railCollapsed'), value: 'collapsed' },
+])
+const railModeValue = computed(() => (rail.requested ? 'expanded' : 'collapsed'))
+function chooseRailMode(value: string): void {
+  rail.setExpanded(value === 'expanded')
+}
 const updater = useUpdater()
 const usage = useUsage()
 const moments = useMoments()
@@ -658,6 +668,13 @@ function toOptions(labels: readonly string[]) {
 
     <div :class="CONTROL_CLASSES">
       <ThemeSwitch v-if="item.control.kind === 'theme'" />
+      <UiSegmented
+        v-else-if="item.control.kind === 'rail-mode'"
+        :options="RAIL_MODE_OPTIONS"
+        :model-value="railModeValue"
+        :label="item.label"
+        @update:model-value="chooseRailMode"
+      />
       <div v-else-if="item.control.kind === 'app-version'" :class="STACK_CLASSES">
         <div class="flex items-baseline gap-1.5">
           <b class="text-control text-ink">{{ updater.currentVersion ?? packageJson.version }}</b>

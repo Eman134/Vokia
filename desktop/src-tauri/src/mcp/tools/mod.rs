@@ -122,7 +122,9 @@ const DELEGATION_GENERAL_KIND: TextKey = TextKey("mcpResults.delegationGeneralKi
 const DELEGATION_NO_ITEM: TextKey = TextKey("mcpResults.delegationNoItem");
 const DELEGATION_NOTICE_STATUS: TextKey = TextKey("mcpResults.delegationNoticeStatus");
 const DELEGATION_PENDING_STATUS: TextKey = TextKey("mcpResults.delegationPendingStatus");
-const DELEGATION_TO_SELF: &str = "Você não pode delegar a si mesmo.";
+const DELEGATION_NO_PROVIDER: &str = "mcpResults.delegationNoProvider";
+const DELEGATION_NO_TOOLS: &str = "mcpResults.delegationNoTools";
+const DELEGATION_TO_SELF: &str = "mcpResults.delegationToSelf";
 
 const PROBLEM_EVENT: &str = "harness_problem";
 const PROBLEM_RECORDED: TextKey = TextKey("mcpResults.problemRecorded");

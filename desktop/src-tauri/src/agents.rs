@@ -6,7 +6,6 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
-use crate::claude::DEFAULT_MODEL;
 use crate::db::DbError;
 use crate::orchestrator::fallback::LlmTarget;
 use crate::providers::{
@@ -31,7 +30,6 @@ const DESCRIPTION_MAX_CHARS: usize = 500;
 const CHAT_COLOR_MAX_CHARS: usize = 32;
 const VALID_NOTIFICATION_MODES: [&str; 3] = ["default", "needs_me", "mute"];
 const VALID_BACKUP_MODES: [&str; 3] = ["ask", "auto", "global"];
-const CLAUDE_CLI: &str = "claude";
 const EMBER: &str = "ember";
 const ADVISOR: &str = "advisor";
 const AXIOM: &str = "axiom";
@@ -293,6 +291,7 @@ pub enum AgentError {
     InvalidChatColor(String),
     InvalidNotificationMode(String),
     InvalidBackupMode(String),
+    ProviderRequired,
 }
 
 impl From<DbError> for AgentError {
@@ -320,6 +319,10 @@ impl Display for AgentError {
             AgentError::InvalidAvatar(id) => write!(f, "Avatar inválido: {id}."),
             AgentError::AvatarInUse(name) => write!(f, "Esse avatar já é usado por {name}."),
             AgentError::UnknownCli(cli) => write!(f, "CLI desconhecida: {cli}."),
+            AgentError::ProviderRequired => write!(
+                f,
+                "Escolha um provedor para o agente ou marque para seguir o LLM padrão."
+            ),
             AgentError::InvalidModel(model) => write!(f, "Modelo inválido: {model}."),
             AgentError::InvalidReasoningEffort(detail) => f.write_str(detail),
             AgentError::InvalidCommand => write!(
@@ -386,8 +389,8 @@ fn builtin(id: Agent, name: &str, role: &str, avatar: &str) -> AgentProfile {
         name: name.to_string(),
         role: role.to_string(),
         avatar: avatar.to_string(),
-        cli: CLAUDE_CLI.to_string(),
-        model: DEFAULT_MODEL.to_string(),
+        cli: String::new(),
+        model: String::new(),
         model_tier: None,
         reasoning_effort: None,
         follow_default_llm: true,
@@ -432,8 +435,8 @@ fn initial_agents() -> Vec<AgentProfile> {
             name: name.to_string(),
             role: role.to_string(),
             avatar: avatar.to_string(),
-            cli: CLAUDE_CLI.to_string(),
-            model: DEFAULT_MODEL.to_string(),
+            cli: String::new(),
+            model: String::new(),
             model_tier: None,
             reasoning_effort: None,
             follow_default_llm: true,
@@ -554,7 +557,7 @@ fn default_command_for(cli: &str) -> String {
     crate::providers::initial_presets()
         .into_iter()
         .find(|preset| preset.id == cli)
-        .map_or_else(|| CLAUDE_CLI.to_string(), |preset| preset.default_command)
+        .map_or_else(String::new, |preset| preset.default_command)
 }
 
 fn validate_command(reserved: &[String], command: &str) -> Result<(), AgentError> {
@@ -575,6 +578,18 @@ fn validate_command(reserved: &[String], command: &str) -> Result<(), AgentError
         }
     }
     Ok(())
+}
+
+// Agente que segue o LLM padrão pode não ter provedor próprio.
+fn own_provider(draft: &AgentDraft, providers: &ProviderRegistry) -> Result<Option<ProviderConfig>, AgentError> {
+    let cli = draft.cli.trim();
+    if cli.is_empty() {
+        return Ok(None);
+    }
+    providers
+        .get(cli)
+        .map(Some)
+        .map_err(|_| AgentError::UnknownCli(cli.to_string()))
 }
 
 fn validate(
@@ -624,6 +639,11 @@ fn validate(
         }
     }
 
+    // Sem provedor próprio o agente segue o LLM padrão escolhido pelo usuário; o app não escolhe por ele.
+    let has_own_provider = !draft.cli.trim().is_empty();
+    if !has_own_provider && !draft.follow_default_llm {
+        return Err(AgentError::ProviderRequired);
+    }
     let resolved_model = match (draft.model.trim(), draft.model_tier, provider) {
         ("", Some(tier), Some(provider)) => provider.tiers.get(tier).to_string(),
         (other, _, _) => other.to_string(),
@@ -631,7 +651,7 @@ fn validate(
     let model_chars = resolved_model.chars().count();
     let model_is_valid = (1..=MODEL_MAX_CHARS).contains(&model_chars)
         && !resolved_model.contains(['\n', '\r']);
-    if !model_is_valid {
+    if (has_own_provider || !resolved_model.is_empty()) && !model_is_valid {
         return Err(AgentError::InvalidModel(resolved_model));
     }
     let reserved = provider.map_or(&[][..], |item| item.reserved_flags.as_slice());
@@ -919,14 +939,12 @@ impl AgentRegistry {
         draft: &AgentDraft,
         providers: &ProviderRegistry,
     ) -> Result<AgentProfile, AgentError> {
-        let provider = providers
-            .get(&draft.cli)
-            .map_err(|_| AgentError::UnknownCli(draft.cli.clone()))?;
+        let provider = own_provider(draft, providers)?;
         let mut state = self.lock();
         let stored = stored_mut(&mut state)?;
         let team = team_of(&stored.agents, &stored.builtin_overrides);
         let (id, next_id) = allocate_agent_id(&team, stored.next_id);
-        let profile = validate(draft, &team, &id, Some(&provider))?;
+        let profile = validate(draft, &team, &id, provider.as_ref())?;
         let mut next = stored.agents.clone();
         next.push(profile.clone());
         write_file(
@@ -951,9 +969,7 @@ impl AgentRegistry {
         if let Some(builtin) = builtins().into_iter().find(|profile| &profile.id == id) {
             return Err(AgentError::BuiltinLocked(builtin.name));
         }
-        let provider = providers
-            .get(&draft.cli)
-            .map_err(|_| AgentError::UnknownCli(draft.cli.clone()))?;
+        let provider = own_provider(draft, providers)?;
         let mut state = self.lock();
         let stored = stored_mut(&mut state)?;
         let index = stored
@@ -965,7 +981,7 @@ impl AgentRegistry {
             draft,
             &team_of(&stored.agents, &stored.builtin_overrides),
             id,
-            Some(&provider),
+            provider.as_ref(),
         )?;
         let mut next = stored.agents.clone();
         next[index] = profile.clone();
@@ -997,36 +1013,37 @@ impl AgentRegistry {
             .find(|profile| &profile.id == id)
             .map(|profile| profile.name)
             .ok_or_else(|| AgentError::UnknownAgent(id.to_string()))?;
-        let cli_id = match cli.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            Some(id) => id.to_string(),
-            None => providers
-                .list()
-                .ok()
-                .and_then(|list| list.into_iter().find(|p| p.has_tools()).map(|p| p.id))
-                .unwrap_or_else(|| CLAUDE_CLI.to_string()),
-        };
-        let provider = providers
-            .get(&cli_id)
-            .map_err(|_| AgentError::UnknownCli(cli_id.clone()))?;
-        if requires_tools(id) && !provider.has_tools() {
-            return Err(AgentError::SaveFailed(format!(
-                "O agente {builtin_name} exige um provedor com suporte a ferramentas (MCP ou Vokia CLI)."
-            )));
-        }
         let normalized_effort = validate_reasoning_effort(reasoning_effort.as_deref())
             .map_err(AgentError::InvalidReasoningEffort)?;
-        let resolved_model = crate::orchestrator::fallback::resolve_model_for_provider(
-            &provider,
-            model_tier,
-            model.as_deref().unwrap_or(""),
-        );
-        let model_chars = resolved_model.chars().count();
-        if !(1..=MODEL_MAX_CHARS).contains(&model_chars) || resolved_model.contains(['\n', '\r']) {
-            return Err(AgentError::InvalidModel(resolved_model));
-        }
+        // Sem provedor escolhido o embutido segue o LLM padrão do usuário; o app não escolhe um por ele.
+        let own_llm = match cli.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            Some(cli_id) => {
+                let provider = providers
+                    .get(cli_id)
+                    .map_err(|_| AgentError::UnknownCli(cli_id.to_string()))?;
+                if requires_tools(id) && !provider.has_tools() {
+                    return Err(AgentError::SaveFailed(format!(
+                        "O agente {builtin_name} exige um provedor com suporte a ferramentas (MCP ou Vokia CLI)."
+                    )));
+                }
+                let resolved_model = crate::orchestrator::fallback::resolve_model_for_provider(
+                    &provider,
+                    model_tier,
+                    model.as_deref().unwrap_or(""),
+                );
+                let model_chars = resolved_model.chars().count();
+                if !(1..=MODEL_MAX_CHARS).contains(&model_chars) || resolved_model.contains(['\n', '\r']) {
+                    return Err(AgentError::InvalidModel(resolved_model));
+                }
+                Some((cli_id.to_string(), resolved_model))
+            }
+            None if follow_default_llm == Some(false) => return Err(AgentError::ProviderRequired),
+            None => None,
+        };
+        let (own_cli, own_model) = own_llm.unzip();
         let override_cfg = BuiltinOverride {
-            cli: Some(cli_id),
-            model: Some(resolved_model),
+            cli: own_cli,
+            model: own_model,
             model_tier,
             reasoning_effort: normalized_effort,
             fallback,
@@ -1228,8 +1245,8 @@ fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
                 name: name.to_string(),
                 role: role.to_string(),
                 avatar,
-                cli: CLAUDE_CLI.to_string(),
-                model: DEFAULT_MODEL.to_string(),
+                cli: String::new(),
+                model: String::new(),
                 model_tier: None,
                 reasoning_effort: None,
                 follow_default_llm: true,

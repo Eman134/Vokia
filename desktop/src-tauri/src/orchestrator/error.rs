@@ -51,7 +51,8 @@ pub enum FlowError {
     Worktree(WorktreeError),
     Roles(RoleError),
     ProviderDisabled { provider: String, reason: String },
-    CommandConfirmation(String),
+    // O usuário parou o turno; a mensagem já vem no idioma dele.
+    Interrupted(String),
 }
 
 impl fmt::Display for FlowError {
@@ -125,7 +126,7 @@ impl fmt::Display for FlowError {
             FlowError::ProviderDisabled { provider, reason } => {
                 write!(f, "Provedor {provider} desativado: {reason}")
             }
-            FlowError::CommandConfirmation(reason) => write!(f, "{reason}"),
+            FlowError::Interrupted(message) => f.write_str(message),
         }
     }
 }
@@ -144,6 +145,10 @@ impl FlowError {
             FlowError::Claude(error) => error.usage_limit(),
             _ => None,
         }
+    }
+
+    pub fn is_interrupted(&self) -> bool {
+        matches!(self, FlowError::Interrupted(_))
     }
 
     pub fn is_limit(&self) -> bool {

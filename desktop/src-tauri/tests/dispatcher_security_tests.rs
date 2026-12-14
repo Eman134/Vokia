@@ -43,64 +43,43 @@ fn create_project(db: &Db, name: &str, path: &str) -> i64 {
 }
 
 #[test]
-fn user_only_commands_are_hidden_and_blocked_for_agents() {
-    let list = list_commands_filtered(None);
-    for forbidden in [
-        "erase_all_data",
-        "delete_project",
-        "save_provider",
-        "set_provider_env",
-        "set_permission_level",
-        "delete_permission_rule",
-        "set_setting",
-        "answer_permission",
-        "answer_decision",
-        "dismiss_decision",
-        "pty_spawn",
-        "pty_list",
-        "pty_load_workspace",
-        "pty_restore_workspace",
-        "pty_resume",
-        "pty_save_workspace_state",
-        "pty_set_session_title",
-        "pty_write",
-    ] {
-        assert!(
-            !list.iter().any(|c| c["name"] == forbidden),
-            "{forbidden} não deve aparecer no catálogo exposto a agentes"
-        );
-    }
-
-    let dir = temp_dir("user-only");
+fn sensitive_commands_require_user_confirmation_for_agents() {
+    let dir = temp_dir("sensitive-confirm");
     let app = build_app(&dir);
     let handle = app.handle();
+    let db_state = handle.state::<DbState>();
+    let db = db_state.require().unwrap();
+    let project_id = create_project(db, "Sigma", "/tmp/sigma");
     let agent = Agent::axiom();
-    let blocked_calls = [
+    let confirmed_calls = [
         ("erase_all_data", json!({ "confirm": true })),
-        ("delete_project", json!({ "id": 1 })),
-        ("set_permission_level", json!({ "projectId": 1, "level": "liberado" })),
-        ("delete_permission_rule", json!({ "projectId": 1, "tool": "Bash", "command": "ls" })),
+        ("delete_project", json!({ "id": project_id })),
+        ("create_project", json!({ "input": { "name": "Novo", "symbol": "folder", "description": "", "origin": { "kind": "folder", "path": "/tmp/novo" } } })),
+        ("set_permission_level", json!({ "projectId": project_id, "level": "liberado" })),
         ("set_setting", json!({ "key": "permission_grant", "value": "all" })),
-        ("answer_permission", json!({ "id": "p1", "allow": true, "always": true })),
-        ("answer_decision", json!({ "id": 1, "answer": "Sim" })),
-        ("dismiss_decision", json!({ "id": 1 })),
         ("pty_spawn", json!({ "providerId": "shell" })),
     ];
 
-    for (name, args) in blocked_calls {
+    for (name, args) in confirmed_calls {
+        assert!(
+            catalog().iter().any(|c| c.name == name && c.policy == CommandPolicy::ConfirmByUser),
+            "{name} deve exigir confirmação do usuário"
+        );
         let result = tauri::async_runtime::block_on(dispatch_for_project(
             handle,
             Some(&agent),
-            Some(1),
+            Some(project_id),
             name,
             args,
         ))
-        .expect("comando registrado");
-        assert!(
-            result.is_err(),
-            "agente não pode executar comando UserOnly '{name}'"
-        );
+        .expect("comando registrado")
+        .unwrap_or_else(|error| panic!("{name} deveria abrir decisão: {error}"));
+        assert_eq!(result["status"], "awaiting_user_confirmation", "{name}");
     }
+    assert!(
+        db.list_projects().unwrap().iter().any(|p| p.id == project_id),
+        "nenhum comando pode executar antes da confirmação"
+    );
 }
 
 #[test]
@@ -149,6 +128,8 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
     let db_state = handle.state::<DbState>();
     let db = db_state.require().unwrap();
     let project_id = create_project(db, "Gamma", "/tmp/gamma");
+    // Responder retoma o agente; sem provedor escolhido a retomada falha antes de abrir qualquer processo.
+    // A continuação do agente é coberta em mcp_command_confirmation_tests, com CLI falsa.
     let created = tauri::async_runtime::block_on(dispatch_for_project(
         handle,
         None,
@@ -193,7 +174,7 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
         decision_id,
         COMMAND_CONFIRM_DENY,
     ))
-    .expect("responder recusa");
+    .expect_err("sem CLI a retomada do agente falha depois de aplicar a resposta");
     let snap_after_deny = db.list_backlog(project_id).unwrap();
     assert!(
         snap_after_deny.items.iter().any(|item| item.id == item_id),
@@ -217,7 +198,7 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
         decision_id_2,
         COMMAND_CONFIRM_ALLOW,
     ))
-    .expect("responder aprovação");
+    .expect_err("sem CLI a retomada do agente falha depois de aplicar a resposta");
     let snap_after_allow = db.list_backlog(project_id).unwrap();
     assert!(
         !snap_after_allow.items.iter().any(|item| item.id == item_id),
@@ -284,18 +265,6 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
     assert!(ui_err.contains("UI-only command"), "{ui_err}");
     assert_eq!(CommandError::classify_message(ui_err).code, "UI_ONLY");
 
-    let user_err = tauri::async_runtime::block_on(dispatch_for_project(
-        handle,
-        Some(&agent),
-        Some(p1),
-        "delete_project",
-        json!({ "id": p1 }),
-    ))
-    .unwrap()
-    .unwrap_err();
-    assert!(user_err.contains("User-only command"), "{user_err}");
-    assert_eq!(CommandError::classify_message(user_err).code, "USER_ONLY");
-
     let cross_err = tauri::async_runtime::block_on(dispatch_for_project(
         handle,
         Some(&agent),
@@ -331,7 +300,7 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
     .unwrap();
     assert_eq!(
         confirm_en["message"],
-        "Destructive action awaiting user confirmation on the decision card."
+        "Awaiting user confirmation on the decision card. Do not repeat the call: once the user answers, the result reaches you in a new message and you continue from there."
     );
 
     db.save_setting(APP_LANGUAGE_SETTING, "pt-BR").unwrap();

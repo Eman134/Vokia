@@ -4,7 +4,7 @@ use tokio::time::timeout;
 
 use super::command::{agent_command, timeout_for, Access};
 use super::error::ClaudeError;
-use super::locate::cli_message;
+use super::output::cli_message;
 use super::stream::{into_reply, parse_stream, Reply};
 
 pub async fn ask(cli: &Path, message: &str, role: &str, model: &str) -> Result<Reply, ClaudeError> {

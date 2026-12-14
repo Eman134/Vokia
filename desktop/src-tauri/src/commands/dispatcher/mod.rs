@@ -21,7 +21,6 @@ pub enum CommandPolicy {
     Read,
     ProjectWrite,
     ConfirmByUser,
-    UserOnly,
     UiOnly,
 }
 
@@ -57,24 +56,11 @@ fn ui_only_error(locale: Locale) -> &'static str {
     text(locale, "dispatcher.errors.uiOnly")
 }
 
-fn user_only_error(locale: Locale) -> &'static str {
-    text(locale, "dispatcher.errors.userOnly")
-}
-
 const fn exposed(domain: &'static str, name: &'static str, schema: fn(Locale) -> Value) -> CommandMeta {
     CommandMeta {
         domain,
         name,
         policy: default_policy_for(name),
-        schema,
-    }
-}
-
-const fn user_only(domain: &'static str, name: &'static str, schema: fn(Locale) -> Value) -> CommandMeta {
-    CommandMeta {
-        domain,
-        name,
-        policy: CommandPolicy::UserOnly,
         schema,
     }
 }
@@ -115,7 +101,6 @@ const fn str_eq(a: &str, b: &str) -> bool {
 
 const fn default_policy_for(name: &str) -> CommandPolicy {
     const READ_COMMANDS: &[&str] = &[
-        "cli_problem",
         "list_agent_pauses",
         "list_interrupted_runs",
         "request_target",
@@ -317,12 +302,10 @@ mod schemas;
 use schemas::*;
 
 const COMMANDS: &[CommandMeta] = &[
-    exposed("team", "cli_problem", empty_object_schema),
-    exposed("team", "recheck_cli", empty_object_schema),
     exposed("team", "send_request", empty_object_schema),
-    user_only("team", "answer_permission", empty_object_schema),
-    user_only("team", "answer_decision", empty_object_schema),
-    user_only("team", "dismiss_decision", schema_dismiss_decision),
+    confirm_by_user("team", "answer_permission", empty_object_schema),
+    confirm_by_user("team", "answer_decision", empty_object_schema),
+    confirm_by_user("team", "dismiss_decision", schema_dismiss_decision),
     exposed("team", "list_agent_pauses", empty_object_schema),
     exposed("team", "list_interrupted_runs", empty_object_schema),
     exposed("team", "resume_interrupted_run", empty_object_schema),
@@ -340,7 +323,7 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("team", "agent_console", empty_object_schema),
     exposed("projects", "list_projects", empty_object_schema),
     exposed("projects", "list_project_files", schema_list_project_files),
-    user_only("projects", "select_project", empty_object_schema),
+    confirm_by_user("projects", "select_project", empty_object_schema),
     ui_only("projects", "pick_folder"),
     ui_only("permissions", "set_execution_mode"),
     exposed("usage", "get_economy_level", empty_object_schema),
@@ -364,17 +347,17 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("permissions", "get_execution_mode", schema_project_id),
     exposed("projects", "inspect_folder", empty_object_schema),
     exposed("projects", "inspect_github_repo", empty_object_schema),
-    user_only("projects", "create_project", empty_object_schema),
-    user_only("projects", "update_project", empty_object_schema),
-    user_only("projects", "delete_project", empty_object_schema),
-    user_only("projects", "pin_project", empty_object_schema),
+    confirm_by_user("projects", "create_project", empty_object_schema),
+    confirm_by_user("projects", "update_project", empty_object_schema),
+    confirm_by_user("projects", "delete_project", empty_object_schema),
+    confirm_by_user("projects", "pin_project", empty_object_schema),
     confirm_by_user("projects", "clear_conversation", empty_object_schema),
     exposed("projects", "load_history", empty_object_schema),
     exposed("projects", "load_history_page", empty_object_schema),
     exposed("projects", "load_thread_summaries", schema_project_id),
-    user_only("projects", "set_permission_level", empty_object_schema),
+    confirm_by_user("projects", "set_permission_level", empty_object_schema),
     exposed("projects", "list_permission_rules", empty_object_schema),
-    user_only("projects", "delete_permission_rule", empty_object_schema),
+    confirm_by_user("projects", "delete_permission_rule", empty_object_schema),
     exposed("channels", "list_channels", schema_project_id),
     exposed("channels", "create_channel", schema_create_channel),
     exposed("channels", "update_channel", schema_update_channel),
@@ -457,13 +440,13 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("roles", "role_list", empty_object_schema),
     exposed("roles", "role_create", schema_role_create),
     exposed("roles", "role_update", schema_id_edit),
-    user_only("roles", "role_delete", schema_id),
+    confirm_by_user("roles", "role_delete", schema_id),
     exposed("orchestration", "get_orchestration", empty_object_schema),
     exposed("orchestration", "save_layer", schema_draft),
-    user_only("orchestration", "delete_layer", schema_id),
+    confirm_by_user("orchestration", "delete_layer", schema_id),
     exposed("orchestration", "reorder_layers", schema_reorder_layers),
     exposed("orchestration", "save_team", schema_save_team),
-    user_only("orchestration", "delete_team", schema_id),
+    confirm_by_user("orchestration", "delete_team", schema_id),
     exposed("orchestration", "place_agent", schema_draft),
     exposed("orchestration", "unplace_agent", schema_unplace_agent),
     exposed("orchestration", "save_team_flow", schema_save_team_flow),
@@ -491,27 +474,27 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("providers", "list_providers", empty_object_schema),
     exposed("providers", "check_provider_status", schema_optional_id),
     exposed("providers", "get_active_llm", empty_object_schema),
-    user_only("providers", "set_active_llm", schema_set_active_llm),
-    user_only("providers", "set_provider_enabled", schema_set_provider_enabled),
-    user_only("providers", "save_provider", schema_save_provider),
-    user_only("providers", "delete_provider", schema_id),
+    confirm_by_user("providers", "set_active_llm", schema_set_active_llm),
+    confirm_by_user("providers", "set_provider_enabled", schema_set_provider_enabled),
+    confirm_by_user("providers", "save_provider", schema_save_provider),
+    confirm_by_user("providers", "delete_provider", schema_id),
     exposed("providers", "discover_provider_models", schema_id),
-    user_only("providers", "inspect_cli", schema_inspect_cli),
+    confirm_by_user("providers", "inspect_cli", schema_inspect_cli),
     exposed("providers", "build_setup_prompt", empty_object_schema),
-    user_only("providers", "test_provider_config", schema_test_provider_config),
-    user_only("providers", "auto_configure_provider", empty_object_schema),
-    user_only("providers", "start_provider_login", empty_object_schema),
+    confirm_by_user("providers", "test_provider_config", schema_test_provider_config),
+    confirm_by_user("providers", "auto_configure_provider", empty_object_schema),
+    confirm_by_user("providers", "start_provider_login", empty_object_schema),
     exposed("providers", "get_provider_login_state", schema_id),
-    user_only("providers", "submit_provider_login_code", empty_object_schema),
-    user_only("providers", "cancel_provider_login", schema_id),
-    user_only("providers", "logout_provider", schema_id),
+    confirm_by_user("providers", "submit_provider_login_code", empty_object_schema),
+    confirm_by_user("providers", "cancel_provider_login", schema_id),
+    confirm_by_user("providers", "logout_provider", schema_id),
     exposed("providers", "list_provider_env", schema_id),
-    user_only("providers", "set_provider_env", empty_object_schema),
-    user_only("providers", "delete_provider_env", empty_object_schema),
+    confirm_by_user("providers", "set_provider_env", empty_object_schema),
+    confirm_by_user("providers", "delete_provider_env", empty_object_schema),
     exposed("settings", "db_problem", empty_object_schema),
-    user_only("settings", "erase_all_data", schema_erase_all_data),
+    confirm_by_user("settings", "erase_all_data", schema_erase_all_data),
     exposed("settings", "get_settings", empty_object_schema),
-    user_only("settings", "set_setting", schema_set_setting),
+    confirm_by_user("settings", "set_setting", schema_set_setting),
     ui_only("window", "hide_main_window"),
     ui_only("window", "quit_app"),
     exposed("workspace", "list_workspace_dir", empty_object_schema),
@@ -535,8 +518,8 @@ const COMMANDS: &[CommandMeta] = &[
     ui_only("search", "save_firecrawl_settings"),
     exposed("transcription", "whisper_status", empty_object_schema),
     exposed("transcription", "transcribe_audio", empty_object_schema),
-    user_only("transcription", "whisper_download", empty_object_schema),
-    user_only("transcription", "whisper_delete_model", empty_object_schema),
+    confirm_by_user("transcription", "whisper_download", empty_object_schema),
+    confirm_by_user("transcription", "whisper_delete_model", empty_object_schema),
     exposed("learning", "run_memory_review", schema_run_memory_review),
     exposed("learning", "list_learning_suggestions", schema_list_learning_suggestions),
     exposed("learning", "apply_learning_suggestion", schema_apply_learning_suggestion),
@@ -546,16 +529,16 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("learning", "get_context_graph", schema_project_id),
     exposed("learning", "memory_graph_query", empty_object_schema),
     exposed("learning", "memory_graph_save", empty_object_schema),
-    user_only("pty", "pty_spawn", empty_object_schema),
-    user_only("pty", "pty_list", empty_object_schema),
-    user_only("pty", "pty_load_workspace", empty_object_schema),
-    user_only("pty", "pty_restore_workspace", empty_object_schema),
-    user_only("pty", "pty_resume", empty_object_schema),
-    user_only("pty", "pty_save_workspace_state", empty_object_schema),
-    user_only("pty", "pty_set_session_title", empty_object_schema),
-    user_only("pty", "pty_write", empty_object_schema),
-    user_only("pty", "pty_resize", empty_object_schema),
-    user_only("pty", "pty_kill", empty_object_schema),
+    confirm_by_user("pty", "pty_spawn", empty_object_schema),
+    confirm_by_user("pty", "pty_list", empty_object_schema),
+    confirm_by_user("pty", "pty_load_workspace", empty_object_schema),
+    confirm_by_user("pty", "pty_restore_workspace", empty_object_schema),
+    confirm_by_user("pty", "pty_resume", empty_object_schema),
+    confirm_by_user("pty", "pty_save_workspace_state", empty_object_schema),
+    confirm_by_user("pty", "pty_set_session_title", empty_object_schema),
+    confirm_by_user("pty", "pty_write", empty_object_schema),
+    confirm_by_user("pty", "pty_resize", empty_object_schema),
+    confirm_by_user("pty", "pty_kill", empty_object_schema),
 ];
 
 #[derive(Deserialize, Default)]
@@ -649,9 +632,6 @@ pub async fn dispatch_for_project(
     let command = COMMANDS.iter().find(|command| command.name == canonical)?;
     if command.policy == CommandPolicy::UiOnly {
         return Some(Err(ui_only_error(locale).to_string()));
-    }
-    if caller.is_some() && command.policy == CommandPolicy::UserOnly {
-        return Some(Err(user_only_error(locale).to_string()));
     }
     if let Err(error) = enforce_project_binding(command, bound_project_id, &mut arguments, locale) {
         return Some(Err(error));
@@ -785,8 +765,6 @@ async fn run_inner(
     arguments: Value,
 ) -> Result<Value, DispatchError> {
     match name {
-        "cli_problem" => json_ok(team::cli_problem_exec(app)),
-        "recheck_cli" => json_ok(team::recheck_cli_exec(app).await),
         "send_request" => json_result(team::send_request_exec(app, parse_args(arguments)?).await),
         "answer_permission" => {
             json_result(team::answer_permission_exec(app, parse_args(arguments)?))

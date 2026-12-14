@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
@@ -80,6 +80,8 @@ pub struct TaskCardSnapshot {
 }
 
 // Pedido automático (etapa seguinte, junção de lote) segurado enquanto o card está pausado.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PausedRequest {
     pub project_id: i64,
     pub root_item: String,
@@ -413,9 +415,35 @@ pub(crate) fn resume(app: &AppHandle, project_id: i64, item_id: &str) -> Result<
 }
 
 // Card parado pelo usuário: o que estava segurado pela pausa não volta mais.
-pub(crate) fn forget_paused(state: &AppState, project_id: i64, item_id: &str) {
+// Os pedidos segurados ficam no card raiz da execução: uma etapa de plano parada libera os do plano inteiro.
+pub(crate) fn forget_paused(app: &AppHandle, state: &AppState, project_id: i64, item_id: &str) {
+    let root = app
+        .state::<DbState>()
+        .db()
+        .map_or_else(|| item_id.to_string(), |db| execution_root(db, project_id, item_id));
     if let Ok(mut paused) = state.task_cards.paused.lock() {
-        paused.retain(|request| !(request.project_id == project_id && request.root_item == item_id));
+        paused.retain(|request| !(request.project_id == project_id && request.root_item == root));
+    }
+}
+
+pub(crate) fn paused_requests(state: &AppState) -> Vec<PausedRequest> {
+    state
+        .task_cards
+        .paused
+        .lock()
+        .map(|paused| paused.clone())
+        .unwrap_or_default()
+}
+
+pub(crate) fn restore_paused_requests(state: &AppState, requests: Vec<PausedRequest>) {
+    if let Ok(mut paused) = state.task_cards.paused.lock() {
+        paused.extend(requests);
+    }
+}
+
+pub(crate) fn forget_project(state: &AppState, project_id: i64) {
+    if let Ok(mut paused) = state.task_cards.paused.lock() {
+        paused.retain(|request| request.project_id != project_id);
     }
 }
 

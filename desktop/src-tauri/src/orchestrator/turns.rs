@@ -1,4 +1,3 @@
-use std::path::Path;
 
 use tauri::{AppHandle, Manager};
 
@@ -55,7 +54,6 @@ const MOVEMENT_ERROR_PREFIX: &str = "Não foi possível registrar o movimento: "
 pub(super) struct Exchange<'a> {
     pub(super) app: &'a AppHandle,
     pub(super) state: &'a AppState,
-    pub(super) cli: &'a Path,
     pub(super) project: ProjectAccess<'a>,
     pub(super) project_context: &'a str,
     pub(super) request: &'a str,

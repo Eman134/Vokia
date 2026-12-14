@@ -1,4 +1,16 @@
 <script setup lang="ts">
+import {
+  Brain,
+  Check,
+  ChevronDown,
+  FolderTree,
+  Minus,
+  PanelBottom,
+  PanelLeft,
+  Plus,
+  SlidersHorizontal,
+  Terminal,
+} from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ProjectIcon from '../features/projects/ProjectIcon.vue'
@@ -26,20 +38,6 @@ import {
 } from './railNav'
 import { useNavigation } from './useNavigation'
 import { useShellLayout, type ShellLayoutState } from './useShellLayout'
-
-const CHEVRON_DOWN = 'M4.5 6.5 8 10l3.5-3.5'
-const RAIL_SHOW_ICON = 'M2 2.5h12v11H2zM6 2.5v11M9 6l2 2-2 2'
-const FILES_ICON =
-  'M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.3 1.5h4.7A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z'
-const VIEW_SETTINGS_ICON =
-  'M2.5 4.5h11M2.5 8h11M2.5 11.5h11M5.5 3v3M10.5 6.5v3M6.5 10v3'
-const PLUS_ICON = 'M8 3v10M3 8h10'
-const DOCK_ICON = 'M2 2.5h12v11H2zM2 9h12'
-const MINIMIZE_ICON = 'M3.5 8h9'
-const TERMINAL_ICON = 'M2.3 3.4 Q8 2.8 13.6 3.5 Q14 8 13.5 12.5 Q8 13.1 2.5 12.4 Q2.1 8 2.3 3.4 M4.6 6.2 L7.1 8 L4.6 9.8 M8.4 10 Q9.9 9.8 11.4 10'
-const CHECK_ICON = 'M3.5 8.5 6.5 11.5 12.5 5'
-const MEMORY_ICON =
-  'M8 3.2C5.9 2.2 3.2 3.4 3.2 5.9c0 .7.2 1.3.5 1.8-.6.6-.9 1.4-.9 2.3 0 1.9 1.4 3.3 3.3 3.3.7 0 1.4-.2 1.9-.6 M8 3.2c2.1-1 4.8.2 4.8 2.7 0 .7-.2 1.3-.5 1.8.6.6.9 1.4.9 2.3 0 1.9-1.4 3.3-3.3 3.3-.7 0-1.4-.2-1.9-.6 M8 3.2v9.5 M5.2 6.5h1.3 M9.5 6.5h1.3 M5 9.8h1.5 M9.5 9.8h1.5'
 
 type OpenMenu = 'project' | 'page' | 'conversation' | 'settings' | null
 
@@ -74,7 +72,9 @@ const siblingPages = computed(() =>
   isProjectPage(navigation.page) ? VISIBLE_PROJECT_TOOLS : VISIBLE_WORKSPACE_ITEMS,
 )
 const isWorkModePage = computed(
-  () => !terminalsTabActive.value && (navigation.page === 'conversas' || navigation.page === 'live-canvas'),
+  () =>
+    !terminalsTabActive.value &&
+    (navigation.page === 'conversas' || navigation.page === 'live-canvas' || navigation.page === 'mapa'),
 )
 
 function shortThreadId(thread: { itemId: string; publicId?: string }): string | null {
@@ -214,7 +214,7 @@ onUnmounted(() => {
         :aria-label="t('app.topBar.showRail')"
         @click="shellLayout.set('showRail', true)"
       >
-        <UiIcon :path="RAIL_SHOW_ICON" :size="15" />
+        <UiIcon :icon="PanelLeft" :size="15" />
       </button>
 
       <nav
@@ -257,7 +257,7 @@ onUnmounted(() => {
                 {{ activeProject.name }}
               </span>
               <UiIcon
-                :path="CHEVRON_DOWN"
+                :icon="ChevronDown"
                 :size="11"
                 class="shrink-0 text-faint opacity-60 transition-opacity group-hover:opacity-100"
               />
@@ -282,7 +282,7 @@ onUnmounted(() => {
               >
                 <ProjectIcon :icon="proj.symbol" :color="projectColorOf(proj)" class="size-3.5 shrink-0" />
                 <span class="min-w-0 flex-1 truncate">{{ proj.name }}</span>
-                <UiIcon v-if="proj.id === activeProject.id" :path="CHECK_ICON" :size="12" class="shrink-0 text-accent" />
+                <UiIcon v-if="proj.id === activeProject.id" :icon="Check" :size="12" class="shrink-0 text-accent" />
               </button>
               <div class="my-1 h-px bg-line" aria-hidden="true" />
               <button
@@ -315,7 +315,7 @@ onUnmounted(() => {
             >
               <span class="truncate text-[clamp(0.8125rem,1.1vw,0.9375rem)]">{{ pageLabel }}</span>
               <UiIcon
-                :path="CHEVRON_DOWN"
+                :icon="ChevronDown"
                 :size="11"
                 class="shrink-0 text-faint opacity-50 transition-opacity group-hover:opacity-100"
               />
@@ -338,9 +338,9 @@ onUnmounted(() => {
                 ]"
                 @click="navigateTo(item.page)"
               >
-                <UiIcon :path="item.path" :size="14" class="shrink-0" />
+                <UiIcon :icon="item.icon" :size="14" class="shrink-0" />
                 <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
-                <UiIcon v-if="item.page === navigation.page" :path="CHECK_ICON" :size="12" class="shrink-0 text-accent" />
+                <UiIcon v-if="item.page === navigation.page" :icon="Check" :size="12" class="shrink-0 text-accent" />
               </button>
             </div>
           </div>
@@ -349,7 +349,7 @@ onUnmounted(() => {
             v-else
             class="inline-flex items-center gap-1.5 px-1.5 py-0.5 font-semibold tracking-tight text-ink"
           >
-            <UiIcon :path="TERMINAL_ICON" :size="13" class="shrink-0 text-accent" />
+            <UiIcon :icon="Terminal" :size="13" class="shrink-0 text-accent" />
             <span class="truncate text-[clamp(0.8125rem,1.1vw,0.9375rem)]">{{ t('terminal.workspace.title') }}</span>
             <span class="font-mono text-tiny font-normal text-faint">
               {{ t('terminal.workspace.activeCount', { count: ptyTerminals.activeCount }) }}
@@ -376,7 +376,7 @@ onUnmounted(() => {
             >
               <span class="truncate">{{ conversationSubLabel }}</span>
               <UiIcon
-                :path="CHEVRON_DOWN"
+                :icon="ChevronDown"
                 :size="11"
                 class="shrink-0 text-faint opacity-50 transition-opacity group-hover:opacity-100"
               />
@@ -406,7 +406,7 @@ onUnmounted(() => {
                 <span class="min-w-0 flex-1 truncate">#{{ GENERAL_CHANNEL_NAME }}</span>
                 <UiIcon
                   v-if="feed.screen.kind === 'channel' && feed.screen.channel === GENERAL_CHANNEL_NAME"
-                  :path="CHECK_ICON"
+                  :icon="Check"
                   :size="12"
                   class="shrink-0 text-accent"
                 />
@@ -422,7 +422,7 @@ onUnmounted(() => {
                 @click="selectConversation({ kind: 'triage' })"
               >
                 <span class="min-w-0 flex-1 truncate">{{ t('nav.backlog') }}</span>
-                <UiIcon v-if="feed.screen.kind === 'triage'" :path="CHECK_ICON" :size="12" class="shrink-0 text-accent" />
+                <UiIcon v-if="feed.screen.kind === 'triage'" :icon="Check" :size="12" class="shrink-0 text-accent" />
               </button>
               <button
                 type="button"
@@ -435,7 +435,7 @@ onUnmounted(() => {
                 @click="selectConversation({ kind: 'logs' })"
               >
                 <span class="min-w-0 flex-1 truncate">{{ LOGS_CHANNEL_NAME }}</span>
-                <UiIcon v-if="feed.screen.kind === 'logs'" :path="CHECK_ICON" :size="12" class="shrink-0 text-accent" />
+                <UiIcon v-if="feed.screen.kind === 'logs'" :icon="Check" :size="12" class="shrink-0 text-accent" />
               </button>
               <button
                 v-for="channel in channels.channels"
@@ -454,7 +454,7 @@ onUnmounted(() => {
                 <span class="min-w-0 flex-1 truncate">#{{ channel.name }}</span>
                 <UiIcon
                   v-if="feed.screen.kind === 'channel' && feed.screen.channel === channel.id"
-                  :path="CHECK_ICON"
+                  :icon="Check"
                   :size="12"
                   class="shrink-0 text-accent"
                 />
@@ -490,7 +490,7 @@ onUnmounted(() => {
                   <span class="min-w-0 flex-1 truncate">{{ thread.title }}</span>
                   <UiIcon
                     v-if="feed.screen.kind === 'thread' && feed.screen.itemId === thread.itemId"
-                    :path="CHECK_ICON"
+                    :icon="Check"
                     :size="12"
                     class="shrink-0 text-accent"
                   />
@@ -519,7 +519,7 @@ onUnmounted(() => {
                   <span class="min-w-0 flex-1 truncate">@{{ agent.id }}</span>
                   <UiIcon
                     v-if="feed.screen.kind === 'agent' && feed.screen.agent === agent.id"
-                    :path="CHECK_ICON"
+                    :icon="Check"
                     :size="12"
                     class="shrink-0 text-accent"
                   />
@@ -570,6 +570,18 @@ onUnmounted(() => {
         >
           {{ t('app.topBar.canvasMode') }}
         </button>
+        <button
+          type="button"
+          :aria-pressed="navigation.page === 'mapa'"
+          :class="[
+            'cursor-pointer rounded-xs px-2 py-0.5 text-tiny font-medium transition-colors',
+            INK_FOCUS_CLASSES,
+            navigation.page === 'mapa' ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:text-ink',
+          ]"
+          @click="navigateTo('mapa')"
+        >
+          {{ t('app.topBar.flowMode') }}
+        </button>
       </div>
       <template v-if="terminalsTabActive">
         <button
@@ -578,7 +590,7 @@ onUnmounted(() => {
           :class="`inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm border border-ink bg-ink px-2 text-tiny font-medium text-bg transition-opacity hover:opacity-90 ${INK_FOCUS_CLASSES}`"
           @click="ptyTerminals.openPalette($event.currentTarget as HTMLElement)"
         >
-          <UiIcon :path="PLUS_ICON" :size="12" />
+          <UiIcon :icon="Plus" :size="12" />
           <span class="max-sm:hidden">{{ t('terminal.workspace.newTerminal') }}</span>
         </button>
         <button
@@ -609,7 +621,7 @@ onUnmounted(() => {
           :title="t('terminal.workspace.dock')"
           @click="ptyTerminals.toggleDock()"
         >
-          <UiIcon :path="DOCK_ICON" :size="13" />
+          <UiIcon :icon="PanelBottom" :size="13" />
           <span class="max-sm:hidden">{{ t('terminal.workspace.dock') }}</span>
         </button>
         <button
@@ -619,7 +631,7 @@ onUnmounted(() => {
           :title="t('terminal.workspace.minimize')"
           @click="ptyTerminals.closeWorkspace()"
         >
-          <UiIcon :path="MINIMIZE_ICON" :size="13" />
+          <UiIcon :icon="Minus" :size="13" />
         </button>
         <span class="mx-1 h-4 w-px bg-line" aria-hidden="true" />
       </template>
@@ -638,7 +650,7 @@ onUnmounted(() => {
         ]"
         @click="navigateTo(navigation.page === 'memoria' ? navigation.rememberedPage(activeProject.id) : 'memoria')"
       >
-        <UiIcon :path="MEMORY_ICON" :size="16" />
+        <UiIcon :icon="Brain" :size="15" />
         <span class="hidden md:inline">{{ t('nav.memoria') }}</span>
         <span
           v-if="learningStore.pendingCount > 0"
@@ -662,7 +674,7 @@ onUnmounted(() => {
         ]"
         @click="toggleFilesPanel()"
       >
-        <UiIcon :path="FILES_ICON" :size="14" />
+        <UiIcon :icon="FolderTree" :size="14" />
         <span
           v-if="workspaceTree.changedCount > 0"
           class="inline-flex min-w-4 items-center justify-center rounded-full bg-warn/20 px-1 font-mono text-[10px] font-semibold text-warn"
@@ -686,7 +698,7 @@ onUnmounted(() => {
           ]"
           @click="toggleMenu('settings')"
         >
-          <UiIcon :path="VIEW_SETTINGS_ICON" :size="14" />
+          <UiIcon :icon="SlidersHorizontal" :size="14" />
         </button>
 
         <div

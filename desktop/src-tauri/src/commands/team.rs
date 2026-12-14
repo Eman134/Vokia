@@ -3,7 +3,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::{Agent, AgentError, AgentRegistry};
 use crate::attachments;
-use crate::claude::{self, CliProblem};
+use crate::claude;
 use crate::console_log::ConsoleEntry;
 use crate::db::{AgentPause, DbState, InterruptedRun, QueuedRequestRecord};
 use crate::events::Speaker;
@@ -140,18 +140,6 @@ pub(crate) struct AskBtwArgs {
 pub struct AskBtwResponse {
     pub agent: Agent,
     pub answer: String,
-}
-
-pub(crate) fn cli_problem_exec(app: &AppHandle) -> Option<CliProblem> {
-    app.state::<AppState>().cli().err()
-}
-
-pub(crate) async fn recheck_cli_exec(app: &AppHandle) -> Option<CliProblem> {
-    let state = app.state::<AppState>();
-    let located = claude::locate().await;
-    let problem = located.as_ref().err().cloned();
-    state.set_cli(located);
-    problem
 }
 
 pub(crate) async fn check_connection_exec() -> bool {
@@ -292,7 +280,7 @@ pub(crate) fn set_agent_paused_exec(
             .continuations
             .cancel_agent(args.project_id, &agent);
     } else {
-        orchestrator::drain_waiting_for_project(app, &app.state::<AppState>(), args.project_id);
+        orchestrator::release_held(app, &app.state::<AppState>(), args.project_id);
     }
     Ok(())
 }
@@ -400,16 +388,6 @@ pub(crate) fn remove_queued_request_exec(
     let db = state.require().map_err(|error| error.to_string())?;
     db.remove_queued_request(args.id)
         .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-pub fn cli_problem(app: AppHandle) -> Option<CliProblem> {
-    cli_problem_exec(&app)
-}
-
-#[tauri::command]
-pub async fn recheck_cli(app: AppHandle) -> Option<CliProblem> {
-    recheck_cli_exec(&app).await
 }
 
 #[tauri::command]
@@ -611,7 +589,6 @@ pub(crate) async fn ask_btw_exec(
         .cloned()
         .ok_or_else(|| i18n::text(locale, "btw.noAgent").to_string())?;
     let state = app.state::<AppState>();
-    let default_cli = state.cli().map_err(|problem| problem.reason)?;
 
     let item_id = args.item_id.as_deref().filter(|id| !id.trim().is_empty());
     let context_block = args
@@ -635,7 +612,6 @@ pub(crate) async fn ask_btw_exec(
     let reply = orchestrator::fallback::ask_with_fallback(
         app,
         &state,
-        &default_cli,
         &profile.id,
         &profile,
         &prompt,

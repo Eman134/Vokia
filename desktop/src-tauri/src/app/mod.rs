@@ -3,20 +3,17 @@ mod bootstrap;
 use tauri::{Manager, RunEvent};
 
 use crate::state::AppState;
-use crate::{claude, commands, orchestrator, shell};
+use crate::{commands, orchestrator, shell};
 
 pub(crate) fn run() {
-    let cli = tauri::async_runtime::block_on(claude::locate());
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(
             shell::handle_second_instance,
         ))
         .plugin(tauri_plugin_notification::init())
-        .manage(AppState::new(cli))
+        .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             // team
-            commands::team::cli_problem,
-            commands::team::recheck_cli,
             commands::team::send_request,
             commands::team::answer_permission,
             commands::team::answer_decision,

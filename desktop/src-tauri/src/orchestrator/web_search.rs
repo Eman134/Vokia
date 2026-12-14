@@ -323,7 +323,6 @@ async fn run_auxiliary_search(
     step_label: &str,
 ) -> Result<WebSearchResponse, String> {
     let state = app.state::<AppState>();
-    let default_cli = state.cli().unwrap_or_default();
     let search_agent = Agent::from_stored("oracle").unwrap_or_else(Agent::axiom);
     let model = if !provider.tiers.basic.trim().is_empty() {
         provider.tiers.basic.clone()
@@ -337,7 +336,7 @@ async fn run_auxiliary_search(
     let reply: Reply = match provider.protocol {
         ProviderProtocol::ClaudeLive => {
             let (program, _) =
-                resolve_program_for(&search_agent, &provider.default_command, &default_cli)
+                resolve_program_for(&search_agent, &provider.default_command)
                     .map_err(|err| err.to_string())?;
             timeout(
                 Duration::from_secs(AUX_SEARCH_TIMEOUT_SECS),
@@ -349,7 +348,7 @@ async fn run_auxiliary_search(
         }
         _ => {
             let (program, user_args) =
-                resolve_program_for(&search_agent, &provider.default_command, &default_cli)
+                resolve_program_for(&search_agent, &provider.default_command)
                     .map_err(|err| err.to_string())?;
             let adapter = ProviderAdapter::from_config(provider.clone());
             let broker = PermissionBroker::default();

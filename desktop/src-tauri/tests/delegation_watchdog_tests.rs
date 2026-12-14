@@ -566,3 +566,52 @@ fn desistencia_com_card_fica_registrada_na_atividade_do_card() {
     let expected = format!("O agente {} não respondeu à delegação do card {}.", vexa.as_str(), card.id);
     assert_eq!(activity.last().map(|entry| entry.text.as_str()), Some(expected.as_str()));
 }
+
+// O watchdog reenvia etapa travada gastando uma tentativa; parada do usuário não é trava e não pode consumir tentativas.
+#[test]
+fn etapa_parada_pelo_usuario_nao_conta_como_travada() {
+    let world = world();
+    let db_state = world.app.state::<crate::db::DbState>();
+    let db = db_state.db().expect("banco aberto");
+    let project = db
+        .insert_project(&crate::db::NewProject {
+            name: "parada",
+            symbol: "folder",
+            description: "",
+            path: &world.dir.to_string_lossy(),
+            origin_kind: "folder",
+            origin_repo: None,
+        })
+        .expect("projeto")
+        .id;
+    let card = db
+        .create_card(
+            project,
+            &crate::db::NewCard {
+                title: "Card".to_string(),
+                description: None,
+                origin: "usuario".to_string(),
+                links: Vec::new(),
+            },
+        )
+        .expect("card")
+        .id;
+    let vexa = Agent::vexa();
+    let held = || super::watchdog::held_by_user(world.app.handle(), db, project, &vexa, &card);
+
+    db.advance_card(project, &card, "In progress").expect("em execução");
+    db.sync_task_executions(project, 1).expect("execução aberta");
+    assert!(!held(), "card em execução sem pausa está de fato travado");
+
+    db.set_agent_paused(project, vexa.clone(), true).expect("agente pausado");
+    assert!(held(), "agente pausado pelo usuário");
+    db.set_agent_paused(project, vexa.clone(), false).expect("agente despausado");
+
+    db.set_execution_pause(project, &card, true).expect("task pausada");
+    assert!(held(), "task pausada pelo usuário");
+    db.set_execution_pause(project, &card, false).expect("task retomada");
+
+    db.move_backlog_item(project, &card, "Ready").expect("card parado");
+    assert!(held(), "card parado pelo usuário voltou para Ready");
+}
+

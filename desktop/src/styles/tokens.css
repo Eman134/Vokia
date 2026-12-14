@@ -4,29 +4,29 @@
   --text-*: initial;
   --shadow-*: initial;
 
-  --color-paper: light-dark(#faf8f4, #121214);
+  --color-paper: light-dark(#faf8f4, #1c1b1a);
   --color-bg: var(--color-paper);
-  --color-surface: light-dark(#fffdf9, #1a1a1e);
-  --color-surface-2: light-dark(#f3f0ea, #232328);
-  --color-line: light-dark(#e7e3da, #2f2f36);
-  --color-graphite: light-dark(#8c8678, #8a8a94);
-  --color-graphite-soft: light-dark(#d9d3c6, #34343b);
-  --color-ink: light-dark(#1c1c21, #ececf0);
-  --color-muted: light-dark(#6a6a75, #aeaeb8);
-  --color-faint: light-dark(#6b6b75, #8e8e9a);
-  --color-ink-pen: light-dark(#2f4f9e, #9db4f0);
+  --color-surface: light-dark(#fffdf9, #242321);
+  --color-surface-2: light-dark(#f3f0ea, #2d2b28);
+  --color-line: light-dark(#e7e3da, #3a3834);
+  --color-graphite: light-dark(#8c8678, #9c968b);
+  --color-graphite-soft: light-dark(#d9d3c6, #43403b);
+  --color-ink: light-dark(#1c1c21, #f0ede6);
+  --color-muted: light-dark(#6a6a75, #b5b0a6);
+  --color-faint: light-dark(#6b6b75, #8b867d);
+  --color-ink-pen: light-dark(#2f4f9e, #a3b9f5);
   --color-accent: var(--color-ink-pen);
-  --color-accent-soft: light-dark(#e6ecf8, #1f2638);
-  --color-accent-ink: light-dark(#ffffff, #121214);
+  --color-accent-soft: light-dark(#e6ecf8, #242b3d);
+  --color-accent-ink: light-dark(#ffffff, #1c1b1a);
   /* Véu de hover sobre superfícies neutras: tinta sobre fundo claro, claro sobre fundo escuro. */
-  --color-hover: light-dark(rgb(28 28 33 / 9%), rgb(236 236 240 / 12%));
+  --color-hover: light-dark(rgb(28 28 33 / 9%), rgb(240 237 230 / 10%));
   --color-ok: light-dark(#2f9e5b, #5fd08e);
-  --color-ok-soft: light-dark(#e7f5ec, #1b2e23);
+  --color-ok-soft: light-dark(#e7f5ec, #1f3327);
   --color-warn: light-dark(#e07b24, #ffa257);
   --color-warn-text: light-dark(#a55917, #ffa257);
-  --color-warn-soft: light-dark(#fdf0e4, #33251a);
+  --color-warn-soft: light-dark(#fdf0e4, #38281c);
   --color-danger: light-dark(#be3c2f, #ff7f70);
-  --color-dot: light-dark(#e3e3e8, #26262c);
+  --color-dot: light-dark(#e3e3e8, #2c2a27);
   --color-sticky: light-dark(#fff1a8, #e8dc8f);
   /* Marca-texto é sempre pastel: o texto sobre ele usa mark-ink nos dois temas, senão o tema escuro perde contraste. */
   --color-mark-yellow: var(--color-sticky);
@@ -61,14 +61,14 @@
   --color-project-slate: light-dark(#475569, #94a3b8);
   --color-project-crimson: light-dark(#be123c, #fda4af);
   /* O swatch claro já contrasta sozinho com a superfície; o traço escuro só faz sentido sobre os pastéis do tema escuro. */
-  --color-project-line: light-dark(var(--color-line), #2a2a31);
+  --color-project-line: light-dark(var(--color-line), #34322e);
 
-  /* Terminal do console: escuro nos dois temas, com os valores do tema escuro acima. */
-  --color-term-bg: #1a1a1e;
-  --color-term-surface: #131316;
-  --color-term-line: #2f2f36;
-  --color-term-ink: #ececf0;
-  --color-term-muted: #a1a1ac;
+  /* Terminal do console: grafite quente escuro nos dois temas. */
+  --color-term-bg: #1f1e1c;
+  --color-term-surface: #191816;
+  --color-term-line: #3a3834;
+  --color-term-ink: #f0ede6;
+  --color-term-muted: #a8a298;
   --color-term-ok: #5fd08e;
   --color-term-warn: #ffa257;
   --color-term-danger: #ff7f70;
@@ -81,7 +81,7 @@
   --shadow-paper: 3px 3px 0 var(--color-graphite-soft);
   --shadow-paper-stack: 3px 3px 0 var(--color-graphite-soft), 6px 6px 0 var(--color-line);
   /* No escuro a sombra preta some no fundo: a opacidade sobe para a barra continuar destacada. */
-  --shadow-bar: 0 8px 24px -10px light-dark(rgb(0 0 0 / 22%), rgb(0 0 0 / 60%)), 0 1px 3px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 40%));
+  --shadow-bar: 0 8px 24px -8px light-dark(rgb(0 0 0 / 22%), rgb(0 0 0 / 45%)), 0 1px 3px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 30%));
 
   --stroke-hand: 1.4px;
   --stroke-hand-bold: 2px;

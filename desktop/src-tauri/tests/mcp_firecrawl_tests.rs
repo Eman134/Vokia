@@ -121,11 +121,19 @@ fn agente_nao_consegue_conceder_o_proprio_consentimento() {
         json!({ "consent": "granted" }),
     );
 
-    for outcome in [&by_decision, &by_setting, &by_ui_command] {
-        assert!(outcome.is_error, "o agente não pode se autorizar: {}", outcome.text);
+    assert!(by_ui_command.is_error, "o agente não pode se autorizar: {}", by_ui_command.text);
+    for outcome in [&by_decision, &by_setting] {
+        assert!(
+            outcome.text.contains("awaiting_user_confirmation"),
+            "o agente só pode pedir confirmação ao usuário: {}",
+            outcome.text
+        );
     }
     assert_eq!(consent(&world), FirecrawlConsent::Pending);
-    assert_eq!(open_consents(&world).len(), 1, "a decisão continua esperando o usuário");
+    assert!(
+        open_consents(&world).iter().any(|(open_id, _)| *open_id == id),
+        "a decisão continua esperando o usuário"
+    );
 }
 
 #[test]

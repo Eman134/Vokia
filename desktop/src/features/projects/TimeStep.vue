@@ -16,12 +16,19 @@ import {
 import AgentPortrait from '../team/AgentPortrait.vue'
 import { useRoster } from '../team/useRoster'
 import type { PermissionLevel } from './projectsApi'
-import { useNovoProjeto } from './useNovoProjeto'
+import { useNovoProjeto, type ProjectPlaybook } from './useNovoProjeto'
 
 const { t } = useI18n()
 const wizard = useNovoProjeto()
 const roster = useRoster()
-const { permissionLevel, setupCommand, verificationCommands, autoScanGraph } = storeToRefs(wizard)
+const { permissionLevel, playbook, setupCommand, verificationCommands, autoScanGraph } = storeToRefs(wizard)
+
+const playbookOptions = computed<{ id: ProjectPlaybook; label: string; hint: string }[]>(() => [
+  { id: 'general', label: t('projects.wizard.playbooks.general.label'), hint: t('projects.wizard.playbooks.general.hint') },
+  { id: 'dev', label: t('projects.wizard.playbooks.dev.label'), hint: t('projects.wizard.playbooks.dev.hint') },
+  { id: 'research', label: t('projects.wizard.playbooks.research.label'), hint: t('projects.wizard.playbooks.research.hint') },
+  { id: 'ops', label: t('projects.wizard.playbooks.ops.label'), hint: t('projects.wizard.playbooks.ops.hint') },
+])
 
 const permissionOptions = computed<{ label: string; value: PermissionLevel; hint: string }[]>(() => [
   { label: t('projects.edit.permissionRead'), value: 'leitura', hint: t('projects.edit.permissionReadHint') },
@@ -35,6 +42,28 @@ const activeHint = computed(
 
 <template>
   <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-2">
+      <span class="text-label font-medium text-ink">{{ t('projects.wizard.playbookLabel') }}</span>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <button
+          v-for="option in playbookOptions"
+          :key="option.id"
+          type="button"
+          :aria-pressed="playbook === option.id"
+          :class="[
+            'flex cursor-pointer flex-col gap-0.5 rounded-md border p-3 text-left transition-colors',
+            playbook === option.id
+              ? 'border-accent bg-accent-soft/70 text-ink'
+              : 'border-line bg-surface-2 text-muted hover:bg-hover hover:text-ink',
+          ]"
+          @click="wizard.selectPlaybook(option.id)"
+        >
+          <span class="text-caption font-semibold text-ink">{{ option.label }}</span>
+          <span class="text-tiny text-muted">{{ option.hint }}</span>
+        </button>
+      </div>
+    </div>
+
     <div class="flex flex-col gap-2">
       <span class="text-label font-medium text-ink">{{ t('projects.wizard.step2PermissionLabel') }}</span>
       <div role="group" :aria-label="t('projects.wizard.step2PermissionLabel')" :class="`${SEGMENTED_GROUP_CLASSES} w-fit`">

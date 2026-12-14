@@ -290,10 +290,13 @@ impl ProviderAdapter {
         runtimes: &AdapterRuntimePool,
     ) -> Result<Option<Reply>, FlowError> {
         match (self, access) {
-            (Self::Claude(_), Access::Project(project)) => {
-                held.reply(project, gate, store, call, prompts, first, console)
-                    .await
-            }
+            (Self::Claude(provider), Access::Project(project)) => held
+                .reply(project, gate, store, call, prompts, first, console)
+                .await
+                .map_err(|err| match err {
+                    FlowError::Claude(err) => FlowError::Claude(err.with_cli(&provider.id)),
+                    other => other,
+                }),
             (Self::CodexAppServer(provider), _) => {
                 let stored = store.load().ok().flatten();
                 let persisted_thread_id = stored.as_deref().and_then(|raw| {
@@ -401,7 +404,9 @@ impl ProviderAdapter {
         runtimes: &AdapterRuntimePool,
     ) -> Result<Reply, ClaudeError> {
         match self {
-            Self::Claude(_) => claude::run_fresh(access, gate, pid, call, message, console).await,
+            Self::Claude(provider) => claude::run_fresh(access, gate, pid, call, message, console)
+                .await
+                .map_err(|err| err.with_cli(&provider.id)),
             Self::CodexAppServer(provider) => {
                 let mcp_session = super::agent_session::open_mcp_headless(call)?;
                 if let Some(session) = &mcp_session {
@@ -643,12 +648,6 @@ pub(crate) fn inject_vokia_cli_env_parts(
             command.env("PATH", joined);
         }
     }
-}
-
-pub(crate) fn cli_has_tools(cli: &str, providers: &ProviderRegistry) -> bool {
-    providers
-        .get(cli)
-        .is_ok_and(|provider| provider.has_tools())
 }
 
 pub(super) async fn run_cli_process<F>(
