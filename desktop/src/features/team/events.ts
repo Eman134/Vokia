@@ -258,6 +258,14 @@ export type DecisionKind =
   | 'validacao'
   | 'consentimento'
   | 'acao_manual'
+  | 'plano'
+
+export interface DecisionQuestion {
+  title: string
+  options: string[]
+  multi: boolean
+  recommended?: string
+}
 
 export interface VokiaDecision {
   type: 'decision'
@@ -267,6 +275,7 @@ export interface VokiaDecision {
   title: string
   detail: string
   options: string[]
+  questions?: DecisionQuestion[]
   projectId: number | null
   itemId: string | null
   channelId?: number

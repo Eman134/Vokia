@@ -24,6 +24,7 @@ import {
   PERMISSION_DENY,
   type CardAction,
 } from './decisionCopy'
+import QuestionRound from './QuestionRound.vue'
 import { useDecisions, type PanelCard } from './useDecisions'
 
 const props = defineProps<{ card: PanelCard; compact?: boolean; asMessage?: boolean }>()
@@ -40,7 +41,8 @@ const motiveText = ref('')
 const name = computed(() => agentName(props.card.agent))
 const actions = computed(() => actionsFor(props.card.kind, name.value, props.card.options))
 const checkpoint = computed(() => isCheckpoint(props.card.kind, props.card.options))
-const isChoice = computed(() => acceptsTypedAnswer(props.card.kind, props.card.options.length))
+const isRound = computed(() => props.card.questions.length > 0)
+const isChoice = computed(() => !isRound.value && acceptsTypedAnswer(props.card.kind, props.card.options.length))
 const subject = computed(() => (props.card.kind === 'permissao' ? props.card.detail : props.card.title))
 const chosenAnswer = computed(() => pickAnswer(selected.value, otherText.value))
 const isReviewCard = computed(() => props.card.kind === 'validacao' || props.card.kind === 'revisao')
@@ -184,7 +186,8 @@ function dismissChoice(): void {
       </p>
     </div>
     <MarkdownText v-else-if="card.detail" :text="card.detail" tasks class="text-caption! text-muted" />
-    <template v-if="isChoice">
+    <QuestionRound v-if="isRound" :card="card" />
+    <template v-else-if="isChoice">
       <div class="mt-2 flex flex-wrap gap-1.5">
         <UiChip
           v-for="option in card.options"

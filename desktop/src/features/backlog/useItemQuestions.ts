@@ -34,6 +34,8 @@ export const useItemQuestions = defineStore('itemQuestions', () => {
   function syncPending(): void {
     for (const decision of decisions.pending) {
       if (decision.itemId === null || isLinked(decision.id)) continue
+      // Rodada e plano têm resposta estruturada: ficam no cartão de decisão, não viram pergunta de texto do item.
+      if ((decision.questions?.length ?? 0) > 0 || decision.kind === 'plano') continue
       if (backlog.loadedProjectId !== decision.projectId) continue
       if (!backlog.items.some((item) => item.id === decision.itemId)) continue
       const { text, detail } = normalizeQuestion(decision.title, decision.detail)

@@ -1,5 +1,5 @@
 import { i18n } from '../../i18n'
-import type { DecisionKind } from '../team/events'
+import type { DecisionKind, DecisionQuestion } from '../team/events'
 
 const t = (key: string, params?: Record<string, unknown>) =>
   params ? i18n.global.t(key, params) : i18n.global.t(key)
@@ -35,6 +35,7 @@ export const KIND_LABELS: Record<CardKind, string> = {
   get validacao() { return t('decisions.kind.validacao') },
   get consentimento() { return t('decisions.kind.consentimento') },
   get acao_manual() { return t('decisions.kind.acao_manual') },
+  get plano() { return t('decisions.kind.plano') },
   get permissao() { return t('decisions.kind.permissao') },
 }
 
@@ -174,6 +175,28 @@ const MANUAL_ACTIONS: readonly CardAction[] = [
   },
 ]
 
+// Espelham PLAN_APPROVE/PLAN_ADJUST de src-tauri/src/orchestrator/plan_approval.rs: o backend compara o texto exato.
+export const PLAN_APPROVE_ANSWER = 'Aprovar plano'
+export const PLAN_ADJUST_ANSWER = 'Ajustar'
+
+const PLAN_ACTIONS: readonly CardAction[] = [
+  {
+    id: 'plan-approve',
+    get label() { return t('decisions.planApprove') },
+    variant: 'approve',
+    answer: PLAN_APPROVE_ANSWER,
+    message: (agent, subject) => t('decisions.planApprovedMessage', { agent, subject }),
+  },
+  {
+    id: 'plan-adjust',
+    get label() { return t('decisions.planAdjust') },
+    variant: 'quiet',
+    answer: PLAN_ADJUST_ANSWER,
+    message: (agent, subject) => t('decisions.planAdjustMessage', { agent, subject }),
+    motive: true,
+  },
+]
+
 const PERMISSION_ACTIONS: readonly CardAction[] = [
   { ...APPROVE_ACTION, answer: PERMISSION_ALLOW },
   { ...DENY_ACTION, answer: PERMISSION_DENY },
@@ -192,6 +215,8 @@ export function actionsFor(kind: CardKind, _agent: string, options: readonly str
       return [...CONSENT_ACTIONS]
     case 'acao_manual':
       return [...MANUAL_ACTIONS]
+    case 'plano':
+      return [...PLAN_ACTIONS]
     case 'revisao':
     case 'validacao':
       return []
@@ -217,4 +242,35 @@ export function motiveAnswer(action: CardAction, motive: string): string {
 
 export function chosenAnswer(selected: string | null, typed: string): string {
   return typed.trim() || (selected ?? '')
+}
+
+// Resposta de uma pergunta da rodada: opções marcadas e texto livre se somam.
+export interface RoundAnswer {
+  selected: string[]
+  text: string
+}
+
+export function emptyRoundAnswers(questions: readonly DecisionQuestion[]): RoundAnswer[] {
+  return questions.map(() => ({ selected: [], text: '' }))
+}
+
+// Seleção única troca a opção; múltipla liga e desliga.
+export function toggleRoundOption(question: DecisionQuestion, answer: RoundAnswer, option: string): RoundAnswer {
+  if (!question.multi) {
+    return { ...answer, selected: answer.selected.includes(option) ? [] : [option] }
+  }
+  const selected = answer.selected.includes(option)
+    ? answer.selected.filter((chosen) => chosen !== option)
+    : question.options.filter((candidate) => candidate === option || answer.selected.includes(candidate))
+  return { ...answer, selected }
+}
+
+export function roundAnswerSummary(answer: RoundAnswer): string {
+  const typed = answer.text.trim()
+  return [...answer.selected, ...(typed ? [typed] : [])].join(', ')
+}
+
+// O backend valida este JSON contra as perguntas da rodada antes de fechar a decisão.
+export function roundAnswerPayload(answers: readonly RoundAnswer[]): string {
+  return JSON.stringify(answers.map((answer) => ({ selected: answer.selected, text: answer.text.trim() })))
 }

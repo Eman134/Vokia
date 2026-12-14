@@ -4,7 +4,7 @@ import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
 import { useBalloons } from '../balloon/useBalloons'
 import { useProjects } from '../projects/useProjects'
-import type { Agent, VokiaDecision } from '../team/events'
+import type { Agent, DecisionQuestion, VokiaDecision } from '../team/events'
 import { answerDecision, dismissDecision } from '../team/teamApi'
 import { listPendingDecisions } from '../team/taskCard/taskCardApi'
 import { useFeed } from '../team/useFeed'
@@ -18,6 +18,7 @@ export interface PanelCard {
   title: string
   detail: string
   options: string[]
+  questions: DecisionQuestion[]
   decisionId: number | null
   permissionId: string | null
   itemId: string | null
@@ -69,6 +70,7 @@ export const useDecisions = defineStore('decisions', () => {
       title: permission.tool,
       detail: permission.detail,
       options: [],
+      questions: [],
       decisionId: null,
       permissionId: permission.id,
       itemId: null,
@@ -82,6 +84,7 @@ export const useDecisions = defineStore('decisions', () => {
         title: decision.title,
         detail: decision.detail,
         options: decision.options,
+        questions: decision.questions ?? [],
         decisionId: decision.id,
         permissionId: null,
         itemId: decision.itemId ?? null,
