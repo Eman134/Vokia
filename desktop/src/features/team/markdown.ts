@@ -23,7 +23,7 @@ interface FenceRules {
 const CHAT_FENCES: FenceRules = { open: /^```\s*([\w+#.-]*)\s*$/, close: /^```\s*$/ }
 // Com taskList vale a regra de toggle_check e de artifactChecks.ts: toda linha que começa com ``` (após espaços) abre ou fecha cerca.
 const TASK_FENCES: FenceRules = { open: /^\s*```\s*([\w+#.-]*).*$/, close: /^\s*```/ }
-const HEADING = /^(#{1,3})\s+(.+?)\s*#*\s*$/
+const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/
 const QUOTE = /^\s{0,3}>\s?(.*)$/
 const UL_ITEM = /^\s*[-*+]\s+(.*)$/
@@ -323,7 +323,7 @@ function renderBlocks(
 
     const heading = HEADING.exec(line)
     if (heading) {
-      const level = heading[1].length + 2
+      const level = Math.min(6, heading[1].length + 2)
       html.push(`<h${level}>${formatInline(heading[2], mentions, taskMentions, artifactMentions, artifactGroupMentions)}</h${level}>`)
       i++
       continue

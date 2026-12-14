@@ -12,7 +12,7 @@ import { useProjects } from '../projects/useProjects'
 import { agentName } from '../team/agents'
 import MarkdownText from '../team/MarkdownText.vue'
 import AudioTranscriptPanel from '../transcription/AudioTranscriptPanel.vue'
-import { openArtifactFile, revealArtifactFile, type ArtifactDocument } from './artifactApi'
+import { openArtifactFile, revealArtifactFile, savePlanMarkdown, type ArtifactDocument } from './artifactApi'
 import { fileNameOf, fileUrlOf, mediaKindOf } from './preview/artifactMedia'
 import { WRAP_CLASSES } from './artifactCardClasses'
 import { useArtifacts } from './useArtifacts'
@@ -22,7 +22,7 @@ const MARGIN_SEED = 4
 // A margem de caderno é um traço vertical que estica com a folha; o desenho cabe numa altura fixa.
 const MARGIN_PATH = sketchLine(4, 0, 4, MARGIN_HEIGHT, MARGIN_SEED, DEFAULT_JITTER)
 const SHEET_CLASSES =
-  'relative flex min-w-0 max-w-[68ch] flex-col gap-6 rounded-sm border border-line bg-surface py-6 pr-6 pl-14 shadow-paper'
+  'relative mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-6 rounded-sm border border-line bg-surface py-6 pr-8 pl-14 shadow-paper'
 const MARGIN_CLASSES = 'pointer-events-none absolute inset-y-0 left-9 h-full w-2 overflow-visible text-danger opacity-40'
 const TITLE_CLASSES = `text-card-title text-ink ${WRAP_CLASSES}`
 
@@ -35,6 +35,46 @@ const projects = useProjects()
 // Uma leitura recusada deixa o checkbox marcado no navegador; trocar a chave refaz o HTML a partir do documento.
 const renderKey = ref(0)
 const fileActionError = ref<string | null>(null)
+const exportNotice = ref<string | null>(null)
+const exporting = ref(false)
+
+function artifactExportFileName(doc: ArtifactDocument): string {
+  const slug = doc.title
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return `${slug || doc.id}.md`
+}
+
+function artifactToMarkdown(doc: ArtifactDocument): string {
+  const sections: string[] = [`# ${doc.title}`]
+  if (doc.summary.trim()) {
+    sections.push(`> ${doc.summary.trim()}`)
+  }
+  if (doc.body.trim()) {
+    sections.push(doc.body.trim())
+  }
+  return `${sections.join('\n\n')}\n`
+}
+
+async function exportDocument(): Promise<void> {
+  if (exporting.value) return
+  exporting.value = true
+  fileActionError.value = null
+  exportNotice.value = null
+  try {
+    const path = await savePlanMarkdown(artifactExportFileName(props.document), artifactToMarkdown(props.document))
+    if (path) {
+      exportNotice.value = t('artifacts.document.exportedNotice', { path })
+    }
+  } catch (error) {
+    fileActionError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    exporting.value = false
+  }
+}
 
 const fileKind = computed(() => mediaKindOf(props.document.filePath))
 const fileUrl = computed(() => fileUrlOf(props.document.filePath))
@@ -108,6 +148,9 @@ async function remove(): Promise<void> {
               {{ group.name }}
             </option>
           </select>
+          <UiButton variant="quiet" size="sm" :disabled="artifacts.saving || exporting" data-testid="artifact-export" @press="exportDocument">
+            {{ exporting ? t('artifacts.document.exporting') : t('artifacts.document.export') }}
+          </UiButton>
           <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-edit" @press="emit('edit')">
             {{ t('common.edit') }}
           </UiButton>
@@ -129,6 +172,7 @@ async function remove(): Promise<void> {
 
     <UiNotice v-if="artifacts.error" :text="artifacts.error" @close="artifacts.clearFeedback()" />
     <UiNotice v-else-if="fileActionError" :text="fileActionError" @close="fileActionError = null" />
+    <UiNotice v-else-if="exportNotice" tone="ok" :text="exportNotice" @close="exportNotice = null" />
 
     <section v-if="document.filePath" :aria-label="t('artifacts.document.referencedFileAria')" class="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface-2 p-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
