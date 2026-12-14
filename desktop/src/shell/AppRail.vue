@@ -15,10 +15,8 @@ import {
 } from './railNav'
 import { useNavigation } from './useNavigation'
 import { useRail } from './useRail'
-import UiHandDivider from '../ui/UiHandDivider.vue'
-import UiHandLine from '../ui/UiHandLine.vue'
 import UiIcon from '../ui/UiIcon.vue'
-import { HAND_MARK_CLASSES, INK_FOCUS_CLASSES, handReveal } from '../ui/handDrawn'
+import { INK_FOCUS_CLASSES } from '../ui/handDrawn'
 import UsageAvatar from '../features/usage/UsageAvatar.vue'
 import VokiaLogo from '../features/brand/VokiaLogo.vue'
 import ProjectIcon from '../features/projects/ProjectIcon.vue'
@@ -38,20 +36,17 @@ const ITEM_EXPANDED_PAD = 'pr-2'
 // Caixa fixa do ícone: mantém x e y do ícone iguais nos dois modos do trilho.
 const ICON_BOX = 'grid size-8 [@media(max-height:740px)]:size-7 flex-none place-items-center'
 const PROJECT_BADGE = 'size-4 flex-none'
-// SVG não estica por left/right como uma div: a largura precisa ser explícita para o traço não vazar do botão.
-const ACTIVE_MARK = `${HAND_MARK_CLASSES} text-ink-pen! bottom-0.5 left-1.5 w-[calc(100%-0.75rem)]`
-const ITEM_ON = 'text-ink-pen'
+const ITEM_ON = 'bg-accent-soft/80 text-accent font-semibold'
 const ITEM_OFF = 'text-muted hover:bg-hover hover:text-ink'
 const GROUP = 'flex flex-col gap-0.5'
-const SECTION_DIVIDER = 'my-0.5 h-px w-full shrink-0 bg-graphite-soft'
+const SECTION_DIVIDER = 'my-0.5 h-px w-full shrink-0 bg-line'
 const HEADER_ICON_BTN = `grid size-6 place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink cursor-pointer ${INK_FOCUS_CLASSES}`
 const ICON_SIZE = 16
 const SEARCH_SHORTCUT = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘K' : 'Ctrl+K'
 const SEARCH_KBD = 'ml-auto rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-tiny text-faint'
 const TERMINAL_SHORTCUT = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘`' : 'Ctrl+`'
 const LABEL = 'overflow-hidden text-ellipsis text-label'
-// O nome do projeto saiu do cabeçalho das páginas e vive aqui, no estilo manuscrito.
-const PROJECT_LABEL = 'overflow-hidden text-ellipsis text-label font-medium'
+const PROJECT_LABEL = 'overflow-hidden text-ellipsis text-control font-semibold text-ink'
 const RAIL_MOTION = 'duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]'
 const SUBLIST = `grid transition-[grid-template-rows,opacity] ${RAIL_MOTION}`
 const SUBLIST_OPEN = 'grid-rows-[1fr] opacity-100'
@@ -219,10 +214,9 @@ function toggleProject(project: Project) {
 
 <template>
   <div
-    :class="`relative flex h-full shrink-0 flex-col items-start gap-2 bg-paper px-3 py-3.5 [@media(max-height:740px)]:gap-1.5 [@media(max-height:740px)]:py-2.5 font-sans transition-[width] ${RAIL_MOTION}`"
+    :class="`relative flex h-full shrink-0 flex-col items-start gap-2 border-r border-line bg-paper px-3 py-3.5 [@media(max-height:740px)]:gap-1.5 [@media(max-height:740px)]:py-2.5 font-sans transition-[width] ${RAIL_MOTION}`"
     :style="{ width: `${expanded ? RAIL_EXPANDED_WIDTH : RAIL_COLLAPSED_WIDTH}px` }"
   >
-    <UiHandDivider class="absolute inset-y-0 right-0 h-full text-line!" />
     <div class="flex shrink-0 items-center gap-2">
       <button
         type="button"
@@ -277,7 +271,6 @@ function toggleProject(project: Project) {
         >
           {{ inboxBadgeCount }}
         </span>
-        <UiHandLine :class="[ACTIVE_MARK, handReveal(isActive(item.page))]" />
       </button>
     </nav>
 
@@ -317,12 +310,12 @@ function toggleProject(project: Project) {
         <div v-if="index > 0" class="my-0.5 h-px w-full shrink-0 bg-line/60" aria-hidden="true" />
         <div
           class="flex flex-col rounded-md transition-colors"
-          :class="isOpen(project.name) ? 'bg-surface-2/45 py-0.5' : undefined"
+          :class="isOpen(project.name) ? 'border border-line/70 bg-surface/75 p-0.5' : undefined"
         >
         <div class="group/proj relative flex items-center">
           <button
             type="button"
-            :class="[itemSize, ITEM_OFF, isOpen(project.name) && 'bg-surface-2', expanded && 'w-full', expanded && canPinProject(project) && 'pr-7']"
+            :class="[itemSize, ITEM_OFF, isOpen(project.name) && 'bg-surface-2/70', expanded && 'w-full', expanded && canPinProject(project) && 'pr-7']"
             :aria-label="project.name"
             :aria-expanded="isOpen(project.name)"
             :aria-controls="groupId(project.name)"
@@ -360,7 +353,7 @@ function toggleProject(project: Project) {
           :inert="!isOpen(project.name)"
         >
           <div class="flex min-h-0 flex-col gap-0.5 overflow-hidden">
-            <UiHandLine class="mx-1.5 my-0.5 h-1.5 text-line" />
+            <div class="mx-2 my-0.5 h-px bg-line/60" aria-hidden="true" />
             <button
               v-for="item in VISIBLE_PROJECT_TOOLS"
               :key="item.page"
@@ -375,7 +368,6 @@ function toggleProject(project: Project) {
                 <UiIcon class="flex-none" :icon="item.icon" :size="ICON_SIZE" />
               </span>
               <span v-if="expanded" :class="LABEL">{{ item.label }}</span>
-              <UiHandLine :class="[ACTIVE_MARK, handReveal(isActiveSubpage(project.name, item.page))]" />
             </button>
           </div>
         </div>
@@ -433,11 +425,10 @@ function toggleProject(project: Project) {
         >
           {{ ptyTerminals.totalCount }}
         </span>
-        <UiHandLine :class="[ACTIVE_MARK, handReveal(terminalsTabActive)]" />
       </button>
       <button
         type="button"
-        :class="[itemSize, isActive('config') ? ITEM_ON : ITEM_OFF]"
+        :class="[itemSize, expanded && 'w-full', isActive('config') ? ITEM_ON : ITEM_OFF]"
         :aria-current="isActive('config') ? 'page' : undefined"
         :aria-label="PAGE_LABELS.config"
         :title="PAGE_LABELS.config"
@@ -447,7 +438,6 @@ function toggleProject(project: Project) {
           <UiIcon class="flex-none" :icon="Settings" :size="ICON_SIZE" />
         </span>
         <span v-if="expanded" :class="LABEL">{{ PAGE_LABELS.config }}</span>
-        <UiHandLine :class="[ACTIVE_MARK, handReveal(isActive('config'))]" />
       </button>
       <UsageAvatar :expanded="expanded" />
     </div>

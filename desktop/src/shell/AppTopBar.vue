@@ -22,6 +22,7 @@ import { GENERAL_CHANNEL_NAME, LOGS_CHANNEL_NAME } from '../features/channels/ch
 import { useChannels } from '../features/channels/useChannels'
 import { useLearningSuggestions } from '../features/memory/useLearningSuggestions'
 import { splitThreads } from '../features/team/threadStatus'
+import { agentName } from '../features/team/agents'
 import type { ConversationScreen } from '../features/team/timeline'
 import { useFeed } from '../features/team/useFeed'
 import { useRoster } from '../features/team/useRoster'
@@ -107,8 +108,8 @@ const conversationSubLabel = computed(() => {
   }
   if (screen.kind === 'triage') return t('nav.backlog')
   if (screen.kind === 'logs') return LOGS_CHANNEL_NAME
-  if (screen.kind === 'agent') return `@${screen.agent}`
-  if (screen.kind === 'copy') return `@${screen.baseAgent}`
+  if (screen.kind === 'agent') return `@${agentName(screen.agent)}`
+  if (screen.kind === 'copy') return `@${agentName(screen.baseAgent)}`
   if (screen.kind === 'thread') {
     const thread = threads.find(screen.itemId)
     if (screen.subItemId) {
@@ -242,16 +243,18 @@ onUnmounted(() => {
         data-testid="project-context-bar"
         :aria-label="activeProject ? t('app.projectContextAria', { project: activeProject.name, page: pageLabel }) : pageLabel"
       >
-        <button
-          type="button"
-          :class="`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
-          @click="navigateTo(PROJECT_LIST_PAGE)"
-        >
-          <span class="font-medium tracking-tight">Vokia</span>
-        </button>
+        <template v-if="!shellLayout.showRail">
+          <button
+            type="button"
+            :class="`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
+            @click="navigateTo(PROJECT_LIST_PAGE)"
+          >
+            <span class="font-medium tracking-tight">Vokia</span>
+          </button>
+          <span v-if="showProjectSegment && activeProject" class="text-graphite-soft" aria-hidden="true">/</span>
+        </template>
 
         <template v-if="showProjectSegment && activeProject">
-          <span class="text-graphite-soft" aria-hidden="true">/</span>
           <div class="relative min-w-0">
             <button
               ref="projectTriggerRef"
@@ -509,7 +512,7 @@ onUnmounted(() => {
                   ]"
                   @click="selectConversation({ kind: 'agent', agent: agent.id })"
                 >
-                  <span class="min-w-0 flex-1 truncate">@{{ agent.id }}</span>
+                  <span class="min-w-0 flex-1 truncate">@{{ agent.name }}</span>
                   <UiIcon
                     v-if="feed.screen.kind === 'agent' && feed.screen.agent === agent.id"
                     :icon="Check"
