@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiMarker from '../../ui/UiMarker.vue'
-import UiNotice from '../../ui/UiNotice.vue'
+import { useFeed } from '../team/useFeed'
 import { DEFAULT_JITTER, sketchLine } from '../../ui/sketch/sketchPath'
 import { tagLabel, tagMarkerTone } from '../backlog/tags'
 import { useProjects } from '../projects/useProjects'
@@ -32,11 +32,26 @@ const emit = defineEmits<{ edit: []; removed: [] }>()
 const { t, locale } = useI18n()
 const artifacts = useArtifacts()
 const projects = useProjects()
+const feed = useFeed()
 // Uma leitura recusada deixa o checkbox marcado no navegador; trocar a chave refaz o HTML a partir do documento.
 const renderKey = ref(0)
 const fileActionError = ref<string | null>(null)
 const exportNotice = ref<string | null>(null)
 const exporting = ref(false)
+
+watch(fileActionError, (msg) => {
+  if (msg) {
+    feed.notify(msg)
+    fileActionError.value = null
+  }
+})
+
+watch(exportNotice, (msg) => {
+  if (msg) {
+    feed.notify(msg)
+    exportNotice.value = null
+  }
+})
 
 function artifactExportFileName(doc: ArtifactDocument): string {
   const slug = doc.title
@@ -169,10 +184,6 @@ async function remove(): Promise<void> {
         <UiMarker v-for="tag in document.tags" :key="tag" :tone="tagMarkerTone(tag)" class="text-meta">{{ tagLabel(tag) }}</UiMarker>
       </div>
     </header>
-
-    <UiNotice v-if="artifacts.error" :text="artifacts.error" @close="artifacts.clearFeedback()" />
-    <UiNotice v-else-if="fileActionError" :text="fileActionError" @close="fileActionError = null" />
-    <UiNotice v-else-if="exportNotice" tone="ok" :text="exportNotice" @close="exportNotice = null" />
 
     <section v-if="document.filePath" :aria-label="t('artifacts.document.referencedFileAria')" class="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface-2 p-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
