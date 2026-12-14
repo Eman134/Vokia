@@ -48,7 +48,7 @@ function approve(andImplement = false): void {
   approving.value = true
   try {
     itemPlan.accept(props.item.id)
-    if (andImplement) {
+    if (andImplement && runItem.canRun(props.item.id)) {
       void runItem.run(props.item.id)
     }
   } finally {
@@ -94,7 +94,7 @@ function sendAdjust(text: string): void {
       <UiButton
         variant="primary"
         size="lg"
-        :disabled="approving"
+        :disabled="approving || !runItem.canRun(props.item.id)"
         data-testid="plan-accept-and-run"
         @press="approve(true)"
       >
