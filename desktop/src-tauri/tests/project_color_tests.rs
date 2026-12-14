@@ -84,7 +84,7 @@ fn cor_fora_da_paleta_e_recusada_e_a_gravada_continua() {
     let id = temp.project().id;
     update_project(&temp.db, id, edit("blue")).unwrap();
 
-    for invalid in ["", "#ff0000", "Blue", "magenta"] {
+    for invalid in ["", "#ff00", "#gg0000", "ff0000", "Blue", "magenta"] {
         let error = update_project(&temp.db, id, edit(invalid))
             .expect_err("a cor fora da paleta deveria ser recusada");
         assert_eq!(
@@ -98,4 +98,13 @@ fn cor_fora_da_paleta_e_recusada_e_a_gravada_continua() {
         temp.db.project(id).unwrap().color.as_deref(),
         Some("blue")
     );
+}
+
+#[test]
+fn cor_hex_do_seletor_e_aceita() {
+    let temp = TempDb::open();
+    let id = temp.project().id;
+    update_project(&temp.db, id, edit("#ff0000")).unwrap();
+
+    assert_eq!(temp.db.project(id).unwrap().color.as_deref(), Some("#ff0000"));
 }
