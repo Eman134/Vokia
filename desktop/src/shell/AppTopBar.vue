@@ -39,7 +39,7 @@ const MINIMIZE_ICON = 'M3.5 8h9'
 const TERMINAL_ICON = 'M2.3 3.4 Q8 2.8 13.6 3.5 Q14 8 13.5 12.5 Q8 13.1 2.5 12.4 Q2.1 8 2.3 3.4 M4.6 6.2 L7.1 8 L4.6 9.8 M8.4 10 Q9.9 9.8 11.4 10'
 const CHECK_ICON = 'M3.5 8.5 6.5 11.5 12.5 5'
 const MEMORY_ICON =
-  'M7.9 2.3 C5.8 2.2 4.7 3.4 4.8 5 C3.5 5.4 2.8 6.5 2.9 7.9 C2.9 9.1 3.6 10 4.6 10.4 C4.6 12.2 5.9 13.6 7.9 13.7 C9.9 13.6 11.2 12.2 11.2 10.4 C12.2 10 12.9 9.1 12.9 7.9 C13 6.5 12.3 5.4 11 5 C11.1 3.4 10 2.2 7.9 2.3 M7.9 2.5 V13.5 M5.2 7.5 Q6.5 7.2 7.8 7.6 M8.1 9.5 Q9.5 9.2 10.8 9.6'
+  'M8 3.2C5.9 2.2 3.2 3.4 3.2 5.9c0 .7.2 1.3.5 1.8-.6.6-.9 1.4-.9 2.3 0 1.9 1.4 3.3 3.3 3.3.7 0 1.4-.2 1.9-.6 M8 3.2c2.1-1 4.8.2 4.8 2.7 0 .7-.2 1.3-.5 1.8.6.6.9 1.4.9 2.3 0 1.9-1.4 3.3-3.3 3.3-.7 0-1.4-.2-1.9-.6 M8 3.2v9.5 M5.2 6.5h1.3 M9.5 6.5h1.3 M5 9.8h1.5 M9.5 9.8h1.5'
 
 type OpenMenu = 'project' | 'page' | 'conversation' | 'settings' | null
 
@@ -632,13 +632,14 @@ onUnmounted(() => {
         :title="t('app.topBar.memoryAndGraph')"
         :aria-pressed="navigation.page === 'memoria'"
         :class="[
-          'relative inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-tiny font-medium transition-colors',
-          navigation.page === 'memoria' ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+          'relative inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-2 text-tiny font-medium transition-colors',
+          navigation.page === 'memoria' ? 'bg-surface-2 text-ink' : 'text-ink/80 hover:bg-hover hover:text-ink',
           INK_FOCUS_CLASSES,
         ]"
         @click="navigateTo(navigation.page === 'memoria' ? navigation.rememberedPage(activeProject.id) : 'memoria')"
       >
-        <UiIcon :path="MEMORY_ICON" :size="14" />
+        <UiIcon :path="MEMORY_ICON" :size="16" />
+        <span class="hidden md:inline">{{ t('nav.memoria') }}</span>
         <span
           v-if="learningStore.pendingCount > 0"
           class="inline-flex min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 font-mono text-[10px] font-semibold text-accent"
