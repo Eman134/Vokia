@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { BarChart3 } from 'lucide-vue-next'
 import { PAGE_LABELS } from '../../shell/railNav'
 import { useNavigation } from '../../shell/useNavigation'
 import UiButton from '../../ui/UiButton.vue'
@@ -116,7 +117,19 @@ async function save(): Promise<void> {
 
 <template>
   <div :class="PAGE_CLASSES">
-    <UiPageHeader :title="PAGE_LABELS.config" />
+    <UiPageHeader :title="PAGE_LABELS.config">
+      <template #actions>
+        <UiButton
+          variant="quiet"
+          size="sm"
+          data-testid="settings-open-analytics"
+          @press="navigation.goTo('estatisticas')"
+        >
+          <BarChart3 class="size-3.5" aria-hidden="true" />
+          {{ t('usage.panel.openAnalytics') }}
+        </UiButton>
+      </template>
+    </UiPageHeader>
 
     <div class="mt-5 flex min-h-0 flex-1 flex-col items-start gap-6 lg:flex-row">
       <nav :aria-label="t('settings.sectionsAria')" :class="NAV_CLASSES">
