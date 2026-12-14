@@ -198,30 +198,40 @@ const liveRunCard = computed(() => {
 })
 const liveRunCardEl = ref<HTMLElement | null>(null)
 const lightboxArtifact = ref<LinkedArtifact | null>(null)
-// Decisões pertencentes exatamente à conversa atual (thread do card, canal específico ou chat direto com o agente).
-const screenDecisionCards = computed(() => {
+function cardMatchesCurrentScreen(card: {
+  kind: string
+  itemId: string | null
+  channelId: number | null
+  agent: string
+}): boolean {
   const screen = feed.screen
-  if (screen.kind === 'logs') return []
-  return decisions.cards.filter((card) => {
-    if (card.kind === 'consentimento') return false
-    if (card.itemId !== null) {
-      if (screen.kind !== 'thread') return false
-      const rootId = threadRootId.value
-      if (!rootId || liveRunCard.value) return false
-      return card.itemId === rootId || card.itemId.startsWith(`plano-${rootId}.`)
-    }
-    if (card.channelId !== null) {
-      return screen.kind === 'channel' && screen.channel === card.channelId
-    }
-    if (screen.kind === 'agent') {
-      return card.agent === screen.agent
-    }
-    if (screen.kind === 'copy') {
-      return card.agent === screen.baseAgent
-    }
-    return false
-  })
-})
+  if (screen.kind === 'logs') return false
+  if (card.kind === 'consentimento') return true
+  if (card.itemId !== null) {
+    if (screen.kind !== 'thread') return false
+    const rootId = threadRootId.value
+    if (!rootId || liveRunCard.value) return false
+    return card.itemId === rootId || card.itemId.startsWith(`plano-${rootId}.`)
+  }
+  if (card.channelId !== null) {
+    return screen.kind === 'channel' && screen.channel === card.channelId
+  }
+  if (screen.kind === 'agent') {
+    return card.agent === screen.agent
+  }
+  if (screen.kind === 'copy') {
+    return card.agent === screen.baseAgent
+  }
+  return false
+}
+
+// Decisões pertencentes exatamente à conversa atual (thread do card, canal específico ou chat direto com o agente).
+const screenDecisionCards = computed(() =>
+  decisions.cards.filter((card) => card.kind !== 'consentimento' && cardMatchesCurrentScreen(card)),
+)
+const screenResolvedDecisions = computed(() =>
+  decisions.resolved.filter((entry) => entry.card && cardMatchesCurrentScreen(entry.card)),
+)
 const visibleMemorySuggestions = computed(() => {
   if (feed.screen.kind === 'logs' || projectsStore.selected === null) return []
   const screen = feed.screen
@@ -946,11 +956,12 @@ watch(
         </li>
       </ol>
       <div
-        v-if="feed.screen.kind !== 'logs' && (screenPermissions[0] || consentCards.length > 0 || screenDecisionCards.length > 0 || visibleMemorySuggestions.length > 0)"
+        v-if="feed.screen.kind !== 'logs' && (screenPermissions[0] || consentCards.length > 0 || screenResolvedDecisions.length > 0 || screenDecisionCards.length > 0 || visibleMemorySuggestions.length > 0)"
         class="mt-2 flex w-full min-w-0 flex-col gap-2"
       >
         <PermissionRow v-if="screenPermissions[0]" :key="screenPermissions[0].id" :permission="screenPermissions[0]" :pending-count="screenPermissions.length" />
         <DecisionCard v-for="card in consentCards" :key="card.key" :card="card" as-message />
+        <DecisionCard v-for="entry in screenResolvedDecisions" :key="`resolved-${entry.key}`" :card="entry.card!" :resolved="entry" as-message />
         <DecisionCard v-for="card in screenDecisionCards" :key="card.key" :card="card" as-message />
         <MemorySuggestionCard
           v-for="suggestion in visibleMemorySuggestions"
