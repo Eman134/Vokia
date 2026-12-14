@@ -441,7 +441,7 @@ async function refreshAll(): Promise<void> {
         aria-modal="true"
         :aria-labelledby="titleId"
         tabindex="-1"
-        class="flex h-[min(560px,82vh)] w-[680px] max-w-full flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper focus:outline-none"
+        class="flex h-[min(660px,86vh)] w-[820px] max-w-[94vw] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper focus:outline-none"
         @keydown.esc.stop="closeModal()"
         @keydown.tab="trapFocus($event, dialogRef)"
       >
@@ -732,16 +732,21 @@ async function refreshAll(): Promise<void> {
                   >
                     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                       <div class="flex min-w-0 items-center gap-1.5">
-                        <span class="truncate font-medium text-ink" :title="item.baseModelId">
-                          {{ item.displayName }}
+                        <span class="truncate font-mono font-medium text-ink" :title="item.baseModelId">
+                          {{ item.baseModelId }}
                         </span>
                         <span
-                          v-for="tierLabel in item.tierLabels"
-                          :key="tierLabel"
-                          data-testid="model-tier-badge"
-                          class="inline-flex h-4.5 shrink-0 items-center rounded-sm bg-surface-2 px-1.5 text-tiny font-medium text-muted"
+                          v-if="item.displayName !== item.baseModelId"
+                          class="hidden truncate text-tiny text-muted sm:inline"
                         >
-                          {{ tierLabel }}
+                          ({{ item.displayName }})
+                        </span>
+                        <span
+                          v-if="item.isActive"
+                          data-testid="model-selected-badge"
+                          class="inline-flex h-4.5 shrink-0 items-center rounded-sm bg-accent-soft px-1.5 text-tiny font-semibold text-accent"
+                        >
+                          {{ t('providers.card.selected') }}
                         </span>
                         <span
                           v-if="item.isFree && !section.isFreeSection"
