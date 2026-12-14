@@ -875,12 +875,7 @@ async fn run_whisper_cli(
     }
 
     let raw_text = String::from_utf8_lossy(&output.stdout);
-    let text = raw_text
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ");
+    let text = clean_whisper_transcript(&raw_text);
 
     Ok(TranscribeResult {
         text,
@@ -888,6 +883,37 @@ async fn run_whisper_cli(
         model: model_id.to_string(),
         language: language.to_string(),
     })
+}
+
+fn clean_whisper_transcript(raw: &str) -> String {
+    const ARTIFACTS: [&str; 6] = [
+        "[BLANK_AUDIO]",
+        "(blank audio)",
+        "[SILENCE]",
+        "(silence)",
+        "[NO_SPEECH]",
+        "[INAUDIBLE]",
+    ];
+    raw.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| {
+            let mut cleaned = line.to_string();
+            for marker in ARTIFACTS {
+                let needle = marker.to_ascii_lowercase();
+                while let Some(pos) = cleaned.to_ascii_lowercase().find(&needle) {
+                    let end = pos + marker.len();
+                    cleaned.replace_range(pos..end, " ");
+                }
+            }
+            cleaned
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 #[cfg(test)]
@@ -928,5 +954,14 @@ mod tests {
         assert!(args.contains(&"-l".to_string()));
         assert!(args.contains(&"pt".to_string()));
         assert!(args.contains(&"-nt".to_string()));
+    }
+
+    #[test]
+    fn clean_whisper_transcript_strips_blank_audio() {
+        assert_eq!(
+            clean_whisper_transcript("Alô, tá me ouvindo? [BLANK_AUDIO]\n"),
+            "Alô, tá me ouvindo?"
+        );
+        assert_eq!(clean_whisper_transcript("  [BLANK_AUDIO]  [SILENCE] "), "");
     }
 }

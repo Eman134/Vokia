@@ -828,7 +828,7 @@ async function useChip(id: string): Promise<void> {
             :aria-controls="menuOpen && menuCount > 0 ? listboxId : undefined"
             :aria-activedescendant="activeOptionId"
             :aria-label="t('team.composer.fieldLabel')"
-            :placeholder="placeholder"
+            :placeholder="voice.liveWords.value.length > 0 ? '' : placeholder"
             :disabled="isThreadDone"
             :class="[expanded ? FIELD_EXPANDED_CLASSES : FIELD_CLASSES, 'disabled:cursor-not-allowed disabled:opacity-60']"
             data-testid="conversation-composer-field"

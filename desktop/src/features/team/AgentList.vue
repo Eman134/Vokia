@@ -60,7 +60,7 @@ const CARD_CLASSES = `flex w-full cursor-pointer items-center gap-2 rounded-md p
 const MENTION_CLASSES =
   `absolute right-1.5 bottom-1 grid size-5 cursor-pointer place-items-center rounded-full text-tiny font-semibold text-muted transition-[transform,color,background-color] duration-150 ease-out enabled:hover:scale-115 enabled:hover:bg-accent-soft enabled:hover:text-accent focus-visible:scale-115 focus-visible:bg-accent-soft focus-visible:text-accent disabled:opacity-40 motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
 const MENTION_GLYPH = '@'
-const SELECTED_TEXT_CLASSES = 'bg-accent-soft/80 text-accent font-semibold'
+const SELECTED_TEXT_CLASSES = 'bg-accent-soft/80 text-ink font-semibold'
 const UNSELECTED_CLASSES = 'text-muted hover:bg-hover hover:text-ink'
 const PORTRAIT_CIRCLE_CLASSES = 'pointer-events-none absolute -inset-1 size-[calc(100%+0.5rem)] text-ink-pen'
 const CHANNEL_CLASSES = `relative flex w-full min-w-0 cursor-pointer items-center overflow-hidden rounded-md py-1.5 pl-2.5 pr-7 text-left text-label ${INK_FOCUS_CLASSES}`
