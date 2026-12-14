@@ -3735,7 +3735,12 @@
       "new": "+ Novo grupo",
       "namePlaceholder": "Nome do grupo",
       "rename": "Renomear",
-      "delete": "Excluir grupo"
+      "delete": "Excluir grupo",
+      "precisa": "Precisam de atenção",
+      "execucao": "Em execução",
+      "prontos": "Prontos para iniciar",
+      "concluidos": "Concluídos",
+      "documentos": "Documentos"
     },
     "editor": {
       "write": "Escrever",
@@ -3803,14 +3808,17 @@
       "edit": "Editar etapa {title}"
     },
     "import": {
-      "button": "Importar plano",
-      "title": "Importar plano",
+      "button": "Importar",
+      "title": "Importar artefato",
       "sourceFile": "Arquivo",
       "sourcePaste": "Colar texto",
-      "sourceLabel": "Origem do plano",
+      "sourceLabel": "Origem",
       "pickFile": "Escolher arquivo",
       "noFile": "Nenhum arquivo escolhido.",
-      "pasteLabel": "Texto do plano",
+      "pasteLabel": "Conteúdo",
+      "detectedCategory": "Categoria detectada: {category}",
+      "importAction": "Importar",
+      "asPlan": "Triar como plano",
       "pastePlaceholder": "Cole aqui o plano em Markdown ou texto",
       "recognized": "Plano do Vokia reconhecido",
       "freeText": "Texto livre: um agente pode organizar em etapas, ou você salva como está",

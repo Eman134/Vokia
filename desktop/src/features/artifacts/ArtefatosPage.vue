@@ -358,6 +358,11 @@ function imported(itemId: string): void {
   opened.value = { source: PLAN_SOURCE, id: itemId }
 }
 
+function importedDocument(documentId: string): void {
+  importing.value = false
+  openDocument(documentId)
+}
+
 function openCreate(): void {
   editor.value = {}
 }
@@ -594,6 +599,6 @@ function saved(document: ArtifactDocument): void {
       @close="editor = null"
       @saved="saved"
     />
-    <PlanImportDialog v-if="importing" @close="importing = false" @done="imported" />
+    <PlanImportDialog v-if="importing" @close="importing = false" @done="imported" @done-document="importedDocument" />
   </section>
 </template>
