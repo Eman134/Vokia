@@ -1453,7 +1453,10 @@
         "editDoneLabel": "Pronto quando (um por linha)",
         "editLimitsLabel": "Não fazer (um por linha)",
         "editSave": "Salvar alteração",
-        "editTitleRequired": "O título da micro-tarefa é obrigatório."
+        "editTitleRequired": "O título da micro-tarefa é obrigatório.",
+        "stepRoutingLabel": "Modelo e esforço da etapa",
+        "stepModelLabel": "Nível do modelo",
+        "stepEffortLabel": "Esforço"
       },
       "depth": {
         "label": "Profundidade do plano",
@@ -1613,6 +1616,8 @@
       "detailCost": "Custo",
       "detailTime": "Tempo",
       "timeByAgent": "Tempo por agente",
+      "moreDetails": "Mais detalhes",
+      "lessDetails": "Menos detalhes",
       "responsibleLabel": "Responsável",
       "executionStyleLabel": "Execução",
       "workspaceLabel": "Ambiente",

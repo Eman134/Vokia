@@ -19,6 +19,10 @@ export const useStepRoutes = defineStore('step-routes', () => {
     return Object.values(byCard.value[keyOf(projectId, itemId)] ?? {})
   }
 
+  function routeFor(projectId: number, itemId: string, agent: string): VokiaStepRouted | undefined {
+    return byCard.value[keyOf(projectId, itemId)]?.[agent]
+  }
+
   function apply(event: VokiaStepRouted): void {
     if (event.itemId === null) return
     const key = keyOf(event.projectId, event.itemId)
@@ -28,19 +32,47 @@ export const useStepRoutes = defineStore('step-routes', () => {
   const isOverridden = (route: VokiaStepRouted): boolean => route.userChosen || route.reasons.includes('advisor')
 
   // Muda um eixo e mantém o outro como está na etapa; os dois vazios devolvem a etapa ao automático.
-  async function choose(route: VokiaStepRouted, change: { tier?: ModelTier | null; effort?: string | null }): Promise<void> {
-    if (route.itemId === null) return
-    const current = isOverridden(route) ? { tier: route.tier, effort: route.effort } : { tier: null, effort: null }
+  async function setAgentOverride(
+    projectId: number,
+    itemId: string,
+    agent: string,
+    change: { tier?: ModelTier | null; effort?: string | null },
+  ): Promise<void> {
+    const existing = routeFor(projectId, itemId, agent)
+    const current =
+      existing && isOverridden(existing) ? { tier: existing.tier, effort: existing.effort } : { tier: null, effort: null }
     const next = { ...current, ...change }
     try {
-      await saveStepModel(route.projectId, route.itemId, route.agent, next)
+      await saveStepModel(projectId, itemId, agent, next)
+      const key = keyOf(projectId, itemId)
+      const hasOverride = next.tier !== null || next.effort !== null
+      const updated: VokiaStepRouted = existing
+        ? { ...existing, tier: next.tier, effort: next.effort, userChosen: hasOverride }
+        : {
+            type: 'step-routed',
+            projectId,
+            itemId,
+            agent,
+            model: '',
+            class: 'standard',
+            tier: next.tier,
+            effort: next.effort,
+            reasons: [],
+            userChosen: hasOverride,
+          }
+      byCard.value[key] = { ...byCard.value[key], [agent]: updated }
       error.value = null
     } catch (failure) {
       error.value = t('routing.saveError', { error: String(failure) })
     }
   }
 
-  return { error, routesOf, apply, choose, isOverridden }
+  async function choose(route: VokiaStepRouted, change: { tier?: ModelTier | null; effort?: string | null }): Promise<void> {
+    if (route.itemId === null) return
+    await setAgentOverride(route.projectId, route.itemId, route.agent, change)
+  }
+
+  return { error, routesOf, routeFor, apply, choose, setAgentOverride, isOverridden }
 })
 
 export function registerStepRouteEvents(): void {

@@ -1453,7 +1453,10 @@
         "editDoneLabel": "Done when (one per line)",
         "editLimitsLabel": "Limits (one per line)",
         "editSave": "Save change",
-        "editTitleRequired": "The micro-task title is required."
+        "editTitleRequired": "The micro-task title is required.",
+        "stepRoutingLabel": "Step model & effort",
+        "stepModelLabel": "Model tier",
+        "stepEffortLabel": "Effort"
       },
       "depth": {
         "label": "Plan depth",
@@ -1613,6 +1616,8 @@
       "detailCost": "Cost",
       "detailTime": "Time",
       "timeByAgent": "Time by agent",
+      "moreDetails": "More details",
+      "lessDetails": "Less details",
       "responsibleLabel": "Assignee",
       "executionStyleLabel": "Execution",
       "workspaceLabel": "Workspace",
