@@ -19,6 +19,7 @@ pub(super) fn persist(app: &AppHandle, decision: &PendingDecision) -> Result<u64
         title: &decision.title,
         detail: &decision.detail,
         options: &decision.options,
+        questions: &decision.questions,
         request: &decision.request,
         channel_id: decision.channel_id,
         created_at: now_millis()? as i64,
@@ -55,6 +56,7 @@ fn pending_of(stored: StoredDecision) -> Option<(u64, PendingDecision)> {
             request: stored.request,
             item_id: stored.item_id,
             options: stored.options,
+            questions: stored.questions,
             channel_id: stored.channel_id,
         },
     ))

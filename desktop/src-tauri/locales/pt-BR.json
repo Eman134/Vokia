@@ -1108,7 +1108,8 @@
     "userRequest": "Pedido do usuário: {request}",
     "rejectionAttemptsLeft": "tentativas restantes antes de a tarefa parar sem avanço: {left}",
     "goalContinuation": "O verificador disse que o objetivo ainda não foi atingido: {reason}.{next} Verificações restantes antes de a tarefa parar: {left}. Continue o pedido original.",
-    "goalNextStep": " Próximo passo: {next}."
+    "goalNextStep": " Próximo passo: {next}.",
+    "planningInterview": "Modo planejamento ativo: nada é alterado até o usuário aprovar o plano. Entreviste o usuário antes de planejar: leia o projeto e abra rodadas de 3 a 5 perguntas com request_decision, kind pergunta, title com o tema da rodada e questions = [{\"title\": pergunta, \"options\": [opções concretas], \"multi\": true quando várias valerem juntas, \"recommended\": a opção que você sugere}]. O usuário responde a rodada inteira de uma vez e as respostas chegam juntas na próxima mensagem. Depois de cada rodada, aprofunde o que ficou vago ou ambíguo. Quando não houver dúvida relevante, escreva o plano completo na resposta e chame request_decision com kind plano (title com o nome do plano); a aprovação encerra o planejamento e você executa em seguida."
   },
   "mcpTools": {
     "list_backlog": {
@@ -1161,7 +1162,7 @@
       "description": "Remove um card do backlog de vez. Não remove card em andamento nem card com plano."
     },
     "request_decision": {
-      "description": "Pede uma decisão ao usuário com pergunta curta (title); detail traz só contexto breve, porque o usuário lê num cartão (planos vão em save_item_plan). Depois de chamar, termine a resposta."
+      "description": "Pede uma decisão ao usuário (title: pergunta curta; detail: contexto breve; planos vão em save_item_plan). Depois, termine a resposta."
     },
     "propose_request": {
       "description": "Indica que esta resposta merece virar um pedido no backlog; o usuário decide com um botão. Não espera resposta: continue e escreva o texto normalmente."
@@ -1182,7 +1183,7 @@
       "description": "Lista os agentes do elenco, com nome, papel e instruções."
     },
     "save_item_plan": {
-      "description": "Grava o plano de um card do backlog. state vazio limpa o plano; proposto exige proposal; vinculado exige plan com id (ID público curto), name (título bem resumido) e meta (estimativa para execução por LLM em minutos, ex: '~5min', '~15min'). Defina public_id bem curto (ex: FIL01, ANIM01) na triagem. {planHint}",
+      "description": "Grava o plano de um card do backlog. state vazio limpa o plano; proposto exige proposal; vinculado exige plan com id (ID público curto), name (título bem resumido) e meta (estimativa para execução por LLM em minutos, ex: '~5min', '~15min'). Defina public_id na triagem. {planHint}",
       "params": {
         "public_id": "Identificador público curto do card (ex: FIL01, ANIM01).",
         "proposal": "Texto do plano no formato #plano-pronto."
@@ -1239,7 +1240,12 @@
     "problemRecorded": "Problema registrado e mostrado ao usuário. Continue se puder; se não, termine dizendo o bloqueio.",
     "problemEmpty": "Descreva o problema em problem.",
     "problemNotice": "{agent} relatou um problema: {problem}",
-    "problemActivity": "Problema relatado por {agent}: {problem}"
+    "problemActivity": "Problema relatado por {agent}: {problem}",
+    "questionsNeedPergunta": "Rodadas de perguntas (questions) usam kind pergunta.",
+    "questionsTooMany": "Uma rodada aceita até {max} perguntas.",
+    "questionEmptyTitle": "A pergunta {n} está sem título.",
+    "questionMultiWithoutOptions": "A pergunta {n} é multi e precisa de pelo menos 2 opções.",
+    "questionUnknownRecommended": "A opção recomendada \"{recommended}\" da pergunta {n} não está entre as opções."
   },
   "cardWorkspace": {
     "errors": {
@@ -1262,5 +1268,23 @@
     "activity": {
       "worktreeCreated": "Worktree criado na branch {branch} em {path}."
     }
+  },
+  "planning": {
+    "denial": "Modo planejamento: nada pode ser alterado agora. Faça as perguntas que faltam com request_decision (questions) e apresente o plano com kind plano; ele é executado depois da aprovação.",
+    "modeManual": "Manual",
+    "modePlanning": "Planejamento",
+    "modeAuto": "Auto",
+    "modeBypass": "Bypass",
+    "approved": "O usuário aprovou o plano. Execute-o agora, de onde parou.",
+    "approvedModeRestored": "O usuário aprovou o plano e o projeto saiu do modo planejamento (agora em {mode}). Execute o plano agora, de onde parou.",
+    "adjust": "O usuário pediu ajustes no plano: {motive}\nO projeto continua em planejamento: revise o plano, pergunte o que faltar e apresente-o de novo com kind plano.",
+    "answerNotJson": "A resposta da rodada de perguntas não é um JSON válido: {error}",
+    "answerCountMismatch": "A rodada tem {expected} perguntas, mas a resposta trouxe {got}.",
+    "answerUnknownOption": "A pergunta {n} não tem a opção \"{option}\".",
+    "answerSingleChoice": "A pergunta {n} aceita só uma opção.",
+    "answersHeader": "Respostas do usuário à rodada \"{title}\":",
+    "answerLine": "{n}. {question}\n   → {answer}",
+    "answerTyped": "outro: {text}",
+    "answerSkipped": "(sem resposta)"
   }
 }

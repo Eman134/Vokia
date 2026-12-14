@@ -417,6 +417,7 @@ fn ask_activation(
             )
             .to_string(),
             options: answer_options(locale),
+            questions: Vec::new(),
         },
     );
 }

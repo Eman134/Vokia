@@ -568,3 +568,33 @@ fn report_problem_mapeia_para_a_tool_mcp_e_exige_problem() {
     let missing = parse_args(&s(&["report-problem"]), || Ok(String::new()));
     assert_eq!(missing, Err("flag obrigatória ausente: --problem".to_string()));
 }
+
+#[test]
+fn parse_request_decision_com_rodada_de_perguntas() {
+    let round = r#"[{"title":"Qual plataforma?","options":["Discord","Telegram"],"recommended":"Discord"},{"title":"Módulos?","options":["Combate","Loja"],"multi":true}]"#;
+    let dec = parse_args(
+        &s(&["request-decision", "--kind", "pergunta", "--title", "Escopo", "--questions", round]),
+        || Ok(String::new()),
+    )
+    .unwrap();
+    assert_eq!(
+        dec,
+        Action::CallTool {
+            name: "request_decision".to_string(),
+            arguments: json!({
+                "kind": "pergunta",
+                "title": "Escopo",
+                "questions": [
+                    { "title": "Qual plataforma?", "options": ["Discord", "Telegram"], "recommended": "Discord" },
+                    { "title": "Módulos?", "options": ["Combate", "Loja"], "multi": true }
+                ]
+            }),
+        }
+    );
+
+    let invalid = parse_args(
+        &s(&["request-decision", "--kind", "pergunta", "--title", "Escopo", "--questions", "não é json"]),
+        || Ok(String::new()),
+    );
+    assert!(invalid.is_err(), "--questions inválido deve falhar antes de chamar o app");
+}

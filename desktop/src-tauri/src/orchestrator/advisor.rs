@@ -535,6 +535,7 @@ fn ask_to_apply(
             title: tr(locale, "Ajustar o modelo das etapas?", "Adjust the model for the steps?").to_string(),
             detail: format!("{}\n\n{}", advice.summary, describe(picks)),
             options: answer_options(locale),
+            questions: Vec::new(),
         },
     )
 }

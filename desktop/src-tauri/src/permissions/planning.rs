@@ -3,8 +3,7 @@ use serde_json::Value;
 use super::broker::COMMAND_FIELD;
 
 // Planejamento só lê: qualquer pedido que altere o projeto é negado com um motivo que leva o agente a propor o plano.
-pub(super) const PLANNING_DENIAL: &str =
-    "Modo planejamento: nada pode ser alterado agora. Apresente o plano ao usuário e aguarde a aprovação antes de executar.";
+pub(super) const PLANNING_DENIAL: &str = "planning.denial";
 
 const FILE_WRITE_TOOLS: [&str; 4] = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
 const SHELL_TOOLS: [&str; 2] = ["Bash", "PowerShell"];

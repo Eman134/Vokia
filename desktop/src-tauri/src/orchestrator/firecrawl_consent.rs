@@ -43,6 +43,7 @@ pub(crate) fn request_consent(
             )
             .to_string(),
             options: vec![CONSENT_ALLOW.to_string(), CONSENT_DENY.to_string()],
+            questions: Vec::new(),
         },
     )
 }

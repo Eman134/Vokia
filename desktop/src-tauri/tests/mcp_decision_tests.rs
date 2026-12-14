@@ -37,6 +37,7 @@ fn request_decision_nao_bloqueia_e_grava_a_decisao_no_slot() {
             title: "Qual caminho?".to_string(),
             detail: "Contexto".to_string(),
             options: vec!["A".to_string(), "B".to_string()],
+            questions: Vec::new(),
         })
     );
 }
@@ -143,7 +144,7 @@ fn decisao_de_uma_troca_nao_vaza_para_a_proxima_nem_para_outro_agente() {
 }
 
 #[test]
-fn tools_list_traz_request_decision_com_os_cinco_tipos() {
+fn tools_list_traz_request_decision_com_os_seis_tipos() {
     let world = world();
     let project = world.project("a");
     let axiom = world.agent("axiom", "Axiom", project);
@@ -161,7 +162,7 @@ fn tools_list_traz_request_decision_com_os_cinco_tipos() {
 
     assert_eq!(
         tool["inputSchema"]["properties"]["kind"]["enum"],
-        json!(["aprovacao", "escolha", "pergunta", "revisao", "acao_manual"])
+        json!(["aprovacao", "escolha", "pergunta", "revisao", "acao_manual", "plano"])
     );
     assert_eq!(tool["inputSchema"]["required"], json!(["kind", "title"]));
     assert!(world
@@ -177,6 +178,7 @@ fn absorb_junta_confirmacoes_e_fica_com_a_decisao_mais_recente() {
         title: "Antiga".to_string(),
         detail: String::new(),
         options: Vec::new(),
+        questions: Vec::new(),
     };
     let second = SlotDecision {
         title: "Nova".to_string(),

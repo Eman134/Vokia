@@ -50,6 +50,8 @@ pub enum FlowError {
     Worktree(WorktreeError),
     Roles(RoleError),
     ProviderDisabled { provider: String, reason: String },
+    InvalidAnswer(String),
+    PlanApproval(String),
 }
 
 impl fmt::Display for FlowError {
@@ -122,6 +124,7 @@ impl fmt::Display for FlowError {
             FlowError::ProviderDisabled { provider, reason } => {
                 write!(f, "Provedor {provider} desativado: {reason}")
             }
+            FlowError::InvalidAnswer(reason) | FlowError::PlanApproval(reason) => write!(f, "{reason}"),
         }
     }
 }

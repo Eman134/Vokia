@@ -42,6 +42,7 @@ use super::emit::{
 use super::error::{FlowError, RequestOutcome};
 use super::{advisor, checkpoint, decision_store, economy, task_card};
 use super::command_consent;
+use super::{plan_approval, questionnaire};
 use super::firecrawl_consent;
 use super::project_context::{
     load_project, project_context, project_context_without_tree, project_dir, project_dir_of, project_id_from_choice,
@@ -314,7 +315,7 @@ pub async fn answer_decision(
     id: u64,
     answer: &str,
 ) -> Result<(), FlowError> {
-    let decision = {
+    let (decision, round_text) = {
         let mut decisions = state
             .decisions
             .lock()
@@ -323,6 +324,8 @@ pub async fn answer_decision(
         let pending = decisions.get(&id).ok_or(FlowError::UnknownDecision)?;
         let motive_prefix = if pending.kind == DecisionKind::Validacao {
             Some(VALIDATION_RETURN)
+        } else if pending.kind == DecisionKind::Plano {
+            Some(plan_approval::PLAN_ADJUST)
         } else if checkpoint::is_checkpoint(&pending.request) {
             Some(checkpoint::CHECKPOINT_ADJUST)
         } else {
@@ -331,7 +334,10 @@ pub async fn answer_decision(
         if motive_prefix.is_some_and(|prefix| answers_without_motive(answer, prefix)) {
             return Err(DbError::ReturnMotiveRequired.into());
         }
-        decisions.remove(&id).ok_or(FlowError::UnknownDecision)?
+        let round_text = (!pending.questions.is_empty())
+            .then(|| questionnaire::answers_text(locale_from_app(app), &pending.title, &pending.questions, answer))
+            .transpose()?;
+        (decisions.remove(&id).ok_or(FlowError::UnknownDecision)?, round_text)
     };
     decision_store::resolve(app, id, Some(answer))?;
     crate::shell::sync_user_attention(app, false);
@@ -357,6 +363,29 @@ pub async fn answer_decision(
         economy::apply_answer(app, answer)?;
         reconcile_waiting(app, state, decision.project_id);
         return Ok(());
+    }
+    if decision.kind == DecisionKind::Plano {
+        record_orch_event(
+            app,
+            decision.project_id,
+            decision.item_id.as_deref(),
+            Some(decision.agent.as_str()),
+            "decision_answered",
+            serde_json::json!({ "decisionId": id, "kind": "plan_approval", "answer": answer }),
+        );
+        let text = plan_approval::apply_answer(app, decision.project_id, answer)?;
+        return resume_agent(app, state, decision, &text).await;
+    }
+    if let Some(text) = round_text {
+        record_orch_event(
+            app,
+            decision.project_id,
+            decision.item_id.as_deref(),
+            Some(decision.agent.as_str()),
+            "decision_answered",
+            serde_json::json!({ "decisionId": id, "kind": "questionnaire", "answer": answer }),
+        );
+        return resume_agent(app, state, decision, &text).await;
     }
     if command_consent::is_pending(state, id)? {
         let answered = command_consent::apply_answer(app, state, id, answer).await?;
@@ -410,12 +439,23 @@ pub async fn answer_decision(
     result.map(|_| ())
 }
 
-// O comando pode ter apagado o próprio projeto (delete_project, erase_all_data): aí não há turno a retomar.
 async fn resume_after_confirmation(
     app: &AppHandle,
     state: &AppState,
     decision: PendingDecision,
     answered: &command_consent::AnsweredConfirmation,
+) -> Result<(), FlowError> {
+    let text = command_consent::resume_text(locale_from_app(app), answered);
+    resume_agent(app, state, decision, &text).await
+}
+
+// A resposta volta ao agente que perguntou, sem aparecer no chat como mensagem do usuário.
+// O comando confirmado pode ter apagado o próprio projeto (delete_project, erase_all_data): aí não há turno a retomar.
+async fn resume_agent(
+    app: &AppHandle,
+    state: &AppState,
+    decision: PendingDecision,
+    text: &str,
 ) -> Result<(), FlowError> {
     let project_gone = matches!(
         app.state::<DbState>().require()?.project(decision.project_id),
@@ -425,10 +465,9 @@ async fn resume_after_confirmation(
         reconcile_waiting(app, state, decision.project_id);
         return Ok(());
     }
-    let text = command_consent::resume_text(locale_from_app(app), answered);
     let mut context = RequestContext::new(None, decision.item_id, None);
     context.silent = true;
-    let result = handle_request(app, state, &text, decision.agent, decision.project_id, context).await;
+    let result = handle_request(app, state, text, decision.agent, decision.project_id, context).await;
     if !matches!(result, Ok(RequestOutcome::Finished)) {
         reconcile_waiting(app, state, decision.project_id);
     }
@@ -2261,7 +2300,8 @@ async fn answer_once(
             card.as_deref(),
             locale,
         ))
-    })?;
+    })?
+    .with_note(plan_approval::mode_note(exchange.app, project_id, tool_mode, locale));
     let turn_started = Instant::now();
     let mut reply = match ask_step(exchange, sessions, &agent, &prompts).await {
         Ok(reply) => reply,

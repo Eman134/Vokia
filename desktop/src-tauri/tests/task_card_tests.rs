@@ -28,6 +28,7 @@ fn decision(resolved: bool) -> StoredDecision {
         created_at: 1,
         resolved_at: resolved.then_some(2),
         answer: resolved.then(|| "Aprovar".to_string()),
+        questions: Vec::new(),
     }
 }
 

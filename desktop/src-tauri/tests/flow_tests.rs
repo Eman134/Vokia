@@ -511,6 +511,7 @@ mod waiting_reconcile {
                 item_id: None,
                 options: Vec::new(),
                 detail: String::new(),
+                questions: Vec::new(),
                 channel_id: None,
             },
         );
@@ -601,6 +602,7 @@ mod waiting_reconcile {
                 item_id: Some(created.id),
                 options: vec!["Concluir".to_string(), "Devolver".to_string()],
                 detail: String::new(),
+                questions: Vec::new(),
                 channel_id: None,
             },
         );
@@ -1172,6 +1174,7 @@ mod orchestration_continuity {
                     item_id: item.map(str::to_string),
                     options: Vec::new(),
                     detail: String::new(),
+                    questions: Vec::new(),
                     channel_id: None,
                 },
             );

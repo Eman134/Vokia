@@ -379,6 +379,13 @@ pub fn definitions(locale: Locale) -> Vec<Value> {
                 "title": { "type": "string" },
                 "detail": { "type": "string" },
                 "options": { "type": "array", "items": { "type": "string" } },
+                "questions": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": { "title": { "type": "string" } },
+                    },
+                },
             }),
             &["kind", "title"],
         ),
@@ -634,7 +641,7 @@ pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -
         BACKLOG_ARCHIVE_ITEM => parse(name, arguments).and_then(|args| archive_backlog_item(app, binding, args)),
         BACKLOG_RESTORE_ITEM => parse(name, arguments).and_then(|args| restore_backlog_item(app, binding, args)),
         BACKLOG_DELETE_ITEM => parse(name, arguments).and_then(|args| delete_backlog_item(app, binding, args)),
-        REQUEST_DECISION => parse(name, arguments).and_then(|args| request_decision(binding, args)),
+        REQUEST_DECISION => parse(name, arguments).and_then(|args| request_decision(app, binding, args)),
         PROPOSE_REQUEST => parse(name, arguments).and_then(|args| propose_request(binding, args)),
         DELEGATE => parse(name, arguments).and_then(|args| delegate(app, binding, args)),
         GET_VARIABLES => get_variables(app, binding),

@@ -789,9 +789,17 @@ fn parse_request_decision(rest: &[String]) -> Result<Action, String> {
     let mut title: Option<String> = None;
     let mut detail: Option<String> = None;
     let mut options: Vec<String> = Vec::new();
+    let mut questions: Option<Value> = None;
     let mut i = 0;
     while i < rest.len() {
         match rest[i].as_str() {
+            "--questions" => {
+                i += 1;
+                let raw = next_val(rest, i, "--questions")?;
+                questions = Some(
+                    serde_json::from_str(&raw).map_err(|error| format!("--questions precisa ser um JSON válido: {error}"))?,
+                );
+            }
             "--kind" => {
                 i += 1;
                 kind = Some(next_val(rest, i, "--kind")?);
@@ -822,6 +830,9 @@ fn parse_request_decision(rest: &[String]) -> Result<Action, String> {
     }
     if !options.is_empty() {
         map.insert("options".to_string(), json!(options));
+    }
+    if let Some(questions) = questions {
+        map.insert("questions".to_string(), questions);
     }
     Ok(Action::CallTool {
         name: "request_decision".to_string(),
@@ -1158,7 +1169,7 @@ Uso:
   vokia-cli archive-card --item-id <id>
   vokia-cli restore-card --item-id <id>
   vokia-cli delete-card --item-id <id>
-  vokia-cli request-decision --kind <k> --title <t> [--detail <d>] [--option <o>]...
+  vokia-cli request-decision --kind <k> --title <t> [--detail <d>] [--option <o>]... [--questions <json>]
   vokia-cli propose-request --title <t> [--detail <d>]
   vokia-cli delegate --agent <a> --task <t> --what <o quê> --why <por quê> --done <pronto quando> --returns <retorno> [--where <onde>] [--when <quando>] [--limits <limites>] [--kind <k>] [--event <e>] [--item-id <id>] [--ping-seconds <s>] [--notify true]
   vokia-cli get-variables

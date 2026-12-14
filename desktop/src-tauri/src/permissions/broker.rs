@@ -54,6 +54,8 @@ pub struct PermissionBroker {
     pending: Mutex<HashMap<String, PendingPermission>>,
     // Modo de execução por projeto: só em memória, então volta a manual a cada abertura do app.
     modes: Mutex<HashMap<i64, ExecutionMode>>,
+    // Modo que o projeto tinha ao entrar no planejamento: aprovar o plano volta a ele.
+    before_planning: Mutex<HashMap<i64, ExecutionMode>>,
 }
 
 struct PendingPermission {
@@ -86,7 +88,10 @@ impl PermissionGate<'_> {
             ExecutionMode::Bypass => return self.approve_by_mode(&request, mode),
             ExecutionMode::Planning => match planning_outcome(&request.tool, &request.input) {
                 PlanningOutcome::Allow => return self.approve_by_mode(&request, mode),
-                PlanningOutcome::Deny => return PermissionVerdict::Deny(Some(PLANNING_DENIAL.to_string())),
+                PlanningOutcome::Deny => {
+                    let locale = crate::i18n::locale_from_app(self.app);
+                    return PermissionVerdict::Deny(Some(crate::i18n::text(locale, PLANNING_DENIAL).to_string()));
+                }
                 PlanningOutcome::Ask => {}
             },
             ExecutionMode::Auto | ExecutionMode::Manual => {}
@@ -304,6 +309,16 @@ impl PermissionBroker {
     pub fn set_mode(&self, app: &AppHandle, project_id: i64, mode: ExecutionMode) -> Result<(), PermissionError> {
         {
             let mut modes = self.modes.lock().map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
+            let current = modes.get(&project_id).copied().unwrap_or_default();
+            let mut before = self
+                .before_planning
+                .lock()
+                .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
+            if mode == ExecutionMode::Planning && current != ExecutionMode::Planning {
+                before.insert(project_id, current);
+            } else if mode != ExecutionMode::Planning {
+                before.remove(&project_id);
+            }
             if mode == ExecutionMode::Manual {
                 modes.remove(&project_id);
             } else {
@@ -317,6 +332,22 @@ impl PermissionBroker {
         }
         let _ = app.emit(EVENT_NAME, VokiaEvent::ExecutionModeChanged { project_id, mode });
         Ok(())
+    }
+
+    // Plano aprovado: o projeto volta ao modo de antes do planejamento. None quando já não estava planejando.
+    pub fn leave_planning(&self, app: &AppHandle, project_id: i64) -> Result<Option<ExecutionMode>, PermissionError> {
+        if self.mode(project_id) != ExecutionMode::Planning {
+            return Ok(None);
+        }
+        let previous = self
+            .before_planning
+            .lock()
+            .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?
+            .get(&project_id)
+            .copied()
+            .unwrap_or_default();
+        self.set_mode(app, project_id, previous)?;
+        Ok(Some(previous))
     }
 
     fn allow_pending(

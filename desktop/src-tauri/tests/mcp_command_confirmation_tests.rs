@@ -19,7 +19,7 @@ const AWAITING: &str = "awaiting_user_confirmation";
 // Falhas que o teste cobre: aprovar executa o comando mas o agente nunca é acordado (turno morto);
 // recusa sem aviso ao agente; o agente acordado sem saber o desfecho; modo Auto pulando o cartão.
 
-struct Sandbox {
+pub(super) struct Sandbox {
     dir: PathBuf,
     program: PathBuf,
     log: PathBuf,
@@ -27,7 +27,7 @@ struct Sandbox {
 
 impl Sandbox {
     // CLI falsa que anota cada mensagem recebida (argumento -p ou linha NDJSON no stdin) e responde com sucesso.
-    fn new() -> Sandbox {
+    pub(super) fn new() -> Sandbox {
         let dir = std::env::temp_dir().join(format!(
             "vokia-command-confirmation-{}-{}",
             std::process::id(),
@@ -75,7 +75,7 @@ fn main() {{
         Sandbox { dir, program, log }
     }
 
-    fn received(&self) -> String {
+    pub(super) fn received(&self) -> String {
         std::fs::read_to_string(&self.log).unwrap_or_default()
     }
 
@@ -92,7 +92,7 @@ impl Drop for Sandbox {
     }
 }
 
-fn setup(world: &World, sandbox: &Sandbox) -> (i64, Caller) {
+pub(super) fn setup(world: &World, sandbox: &Sandbox) -> (i64, Caller) {
     let path = sandbox.dir.join("projeto");
     let project = world
         .db()

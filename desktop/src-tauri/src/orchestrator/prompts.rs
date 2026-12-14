@@ -352,6 +352,19 @@ impl StepPrompts {
             minimal: prompt(RECOVERY_CONVERSATION_ITEMS, true, instruction),
         }
     }
+
+    // O modo do projeto muda entre turnos da mesma sessão: a nota vai em cada turno, não no papel fixo.
+    pub(super) fn with_note(self, note: Option<&str>) -> Self {
+        let Some(note) = note else {
+            return self;
+        };
+        let append = |prompt: String| format!("{prompt}\n\n{note}");
+        Self {
+            opening: append(self.opening),
+            follow_up: append(self.follow_up),
+            minimal: append(self.minimal),
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

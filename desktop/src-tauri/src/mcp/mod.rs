@@ -154,3 +154,7 @@ mod btw_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_command_confirmation_tests.rs"]
 mod command_confirmation_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_planning_tests.rs"]
+mod planning_tests;

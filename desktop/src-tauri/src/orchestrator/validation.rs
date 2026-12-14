@@ -291,6 +291,7 @@ fn open_manual_validation(
                 VALIDATION_CONCLUDE.to_string(),
                 VALIDATION_RETURN.to_string(),
             ],
+            questions: Vec::new(),
         },
     )?;
     emit_state(

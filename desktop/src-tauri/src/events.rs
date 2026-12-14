@@ -88,23 +88,40 @@ pub enum DecisionKind {
     // O usuário precisa fazer algo fora do app (login, enviar arquivo) e avisar quando terminou.
     #[serde(rename = "acao_manual")]
     AcaoManual,
+    // Plano pronto para aprovação: as opções são fixas do app e aprovar encerra o modo planejamento.
+    Plano,
+}
+
+// Uma pergunta de uma rodada: o usuário responde todas antes de o agente receber as respostas juntas.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecisionQuestion {
+    pub title: String,
+    #[serde(default)]
+    pub options: Vec<String>,
+    #[serde(default)]
+    pub multi: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recommended: Option<String>,
 }
 
 impl DecisionKind {
-    pub const ALL: [DecisionKind; 5] = [
+    pub const ALL: [DecisionKind; 6] = [
         DecisionKind::Aprovacao,
         DecisionKind::Escolha,
         DecisionKind::Pergunta,
         DecisionKind::Revisao,
         DecisionKind::AcaoManual,
+        DecisionKind::Plano,
     ];
 
-    const STORED: [DecisionKind; 7] = [
+    const STORED: [DecisionKind; 8] = [
         DecisionKind::Aprovacao,
         DecisionKind::Escolha,
         DecisionKind::Pergunta,
         DecisionKind::Revisao,
         DecisionKind::AcaoManual,
+        DecisionKind::Plano,
         DecisionKind::Validacao,
         DecisionKind::Consentimento,
     ];
@@ -118,6 +135,7 @@ impl DecisionKind {
             DecisionKind::Validacao => "validacao",
             DecisionKind::Consentimento => "consentimento",
             DecisionKind::AcaoManual => "acao_manual",
+            DecisionKind::Plano => "plano",
         }
     }
 
@@ -327,6 +345,8 @@ pub enum VokiaEvent {
         title: String,
         detail: String,
         options: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        questions: Vec<DecisionQuestion>,
         project_id: Option<i64>,
         item_id: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]

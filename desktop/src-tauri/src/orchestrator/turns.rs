@@ -264,7 +264,8 @@ pub(super) async fn run_turns(
                 card.as_deref(),
                 locale,
             ))
-        })?;
+        })?
+        .with_note(super::plan_approval::mode_note(app, project_id, tool_mode, locale));
         super::emit::set_agent_channel(app, project_id, &turn.speaker, scope.channel_id);
         let turn_started = std::time::Instant::now();
         let StepReply {
@@ -956,6 +957,7 @@ pub(super) async fn run_turns(
                     title: review.title.to_string(),
                     detail: review.detail,
                     options: Vec::new(),
+                    questions: Vec::new(),
                 };
                 return raise_decision(
                     exchange,
@@ -1002,6 +1004,7 @@ pub(super) async fn run_turns(
                     title,
                     detail: visible.clone(),
                     options: Vec::new(),
+                    questions: Vec::new(),
                 };
                 return raise_decision(
                     exchange,
@@ -1410,6 +1413,7 @@ pub(super) fn open_decision_returning_id(
         request: request.to_string(),
         item_id: item_id.map(str::to_string),
         options: decision.options,
+        questions: decision.questions,
         channel_id,
     };
     let id = super::decision_store::persist(app, &pending)?;
@@ -1451,12 +1455,6 @@ fn raise_decision(
     } = exchange;
     let scope = exchange.scope();
     let project_id = key.project_id;
-    let SlotDecision {
-        kind,
-        title,
-        detail,
-        options,
-    } = decision;
     let agent = turn.speaker.clone();
     if !visible.is_empty() {
         say(
@@ -1480,12 +1478,7 @@ fn raise_decision(
         project_id,
         *item_id,
         request,
-        SlotDecision {
-            kind,
-            title,
-            detail,
-            options,
-        },
+        decision,
     )?;
     // Decisão aberta: a task espera o usuário, então não conta como parada.
     if let Some(item) = *item_id {
@@ -1519,6 +1512,7 @@ fn escalate_limit(
         title: policy::LIMIT_TITLE.to_string(),
         detail: motive,
         options: Vec::new(),
+        questions: Vec::new(),
     };
     raise_decision(
         exchange, transcript, turn, decision, visible, activity, proposal, usage,

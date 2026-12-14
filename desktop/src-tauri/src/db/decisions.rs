@@ -2,10 +2,11 @@ use rusqlite::{params, Row};
 use serde::Serialize;
 
 use super::connection::Db;
+use crate::events::DecisionQuestion;
 use super::error::DbError;
 
 const DECISION_COLUMNS: &str =
-    "id, project_id, item_id, agent, kind, title, detail, options, request, channel_id, created_at, resolved_at, answer";
+    "id, project_id, item_id, agent, kind, title, detail, options, request, channel_id, created_at, resolved_at, answer, questions";
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,6 +24,7 @@ pub struct StoredDecision {
     pub created_at: i64,
     pub resolved_at: Option<i64>,
     pub answer: Option<String>,
+    pub questions: Vec<DecisionQuestion>,
 }
 
 pub struct NewDecision<'a> {
@@ -33,6 +35,7 @@ pub struct NewDecision<'a> {
     pub title: &'a str,
     pub detail: &'a str,
     pub options: &'a [String],
+    pub questions: &'a [DecisionQuestion],
     pub request: &'a str,
     pub channel_id: Option<i64>,
     pub created_at: i64,
@@ -40,6 +43,7 @@ pub struct NewDecision<'a> {
 
 fn decision_from_row(row: &Row<'_>) -> rusqlite::Result<StoredDecision> {
     let options: String = row.get(7)?;
+    let questions: String = row.get(13)?;
     Ok(StoredDecision {
         id: row.get(0)?,
         project_id: row.get(1)?,
@@ -55,6 +59,8 @@ fn decision_from_row(row: &Row<'_>) -> rusqlite::Result<StoredDecision> {
         created_at: row.get(10)?,
         resolved_at: row.get(11)?,
         answer: row.get(12)?,
+        // Perguntas ilegíveis viram decisão comum: o usuário ainda responde por texto.
+        questions: serde_json::from_str(&questions).unwrap_or_default(),
     })
 }
 
@@ -62,10 +68,12 @@ impl Db {
     pub fn insert_decision(&self, decision: &NewDecision<'_>) -> Result<i64, DbError> {
         let options = serde_json::to_string(decision.options)
             .map_err(|error| DbError::DecisionData(error.to_string()))?;
+        let questions = serde_json::to_string(decision.questions)
+            .map_err(|error| DbError::DecisionData(error.to_string()))?;
         let conn = self.conn()?;
         let inserted = conn.execute(
-            "INSERT INTO decisions(project_id, item_id, agent, kind, title, detail, options, request, channel_id, created_at) \
-             SELECT id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 FROM projects WHERE id = ?1",
+            "INSERT INTO decisions(project_id, item_id, agent, kind, title, detail, options, request, channel_id, created_at, questions) \
+             SELECT id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11 FROM projects WHERE id = ?1",
             params![
                 decision.project_id,
                 decision.item_id,
@@ -77,6 +85,7 @@ impl Db {
                 decision.request,
                 decision.channel_id,
                 decision.created_at,
+                questions,
             ],
         )?;
         if inserted == 0 {

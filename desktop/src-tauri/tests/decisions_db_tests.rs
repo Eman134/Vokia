@@ -51,6 +51,7 @@ fn decide(db: &Db, project_id: i64, item_id: &str, title: &str, created_at: i64)
         title,
         detail: "Roteiro com 3 cenas",
         options: &options,
+        questions: &[],
         request: "#checkpoint:plano-1.1",
         channel_id: None,
         created_at,
@@ -114,4 +115,45 @@ fn parar_o_card_fecha_so_as_decisoes_dele_e_o_historico_respeita_o_inicio_da_exe
     assert_eq!(since.len(), 1);
     assert_eq!(since[0].title, "Na execução");
     assert!(since[0].answer.is_none(), "decisão dispensada fica sem resposta");
+}
+
+#[test]
+fn rodada_de_perguntas_aberta_volta_com_multi_e_recomendada_ao_reabrir() {
+    let dir = TempDir::new();
+    let questions = vec![
+        crate::events::DecisionQuestion {
+            title: "Qual plataforma?".to_string(),
+            options: vec!["Discord".to_string(), "Telegram".to_string()],
+            multi: false,
+            recommended: Some("Discord".to_string()),
+        },
+        crate::events::DecisionQuestion {
+            title: "Quais módulos?".to_string(),
+            options: vec!["Combate".to_string(), "Loja".to_string()],
+            multi: true,
+            recommended: None,
+        },
+    ];
+    {
+        let db = dir.open();
+        let project_id = project(&db);
+        db.insert_decision(&NewDecision {
+            project_id,
+            item_id: None,
+            agent: "ember",
+            kind: "pergunta",
+            title: "Escopo",
+            detail: "",
+            options: &[],
+            questions: &questions,
+            request: "",
+            channel_id: None,
+            created_at: 10,
+        })
+        .expect("a rodada deveria ser gravada");
+    }
+
+    let pending = dir.open().open_decisions().unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].questions, questions);
 }

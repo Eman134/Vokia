@@ -1,13 +1,17 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::agents::Agent;
-use crate::events::{DecisionKind, RequestProposal};
+use crate::events::{DecisionKind, DecisionQuestion, RequestProposal};
+use crate::i18n::{format, text, Locale};
+use crate::orchestrator::plan_approval::PLAN_OPTIONS;
 use crate::task::Change;
 
 use super::tools::decision_kind_names;
 
 const DECISION_EMPTY_TITLE: &str = "O título da decisão não pode ser vazio.";
 const DECISION_CHOICE_WITHOUT_OPTIONS: &str = "Uma decisão do tipo escolha precisa de opções.";
+const MAX_QUESTIONS_PER_ROUND: usize = 8;
+const MIN_MULTI_OPTIONS: usize = 2;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotDecision {
@@ -15,6 +19,7 @@ pub struct SlotDecision {
     pub title: String,
     pub detail: String,
     pub options: Vec<String>,
+    pub questions: Vec<DecisionQuestion>,
 }
 
 impl SlotDecision {
@@ -44,13 +49,80 @@ impl SlotDecision {
         if kind == DecisionKind::Escolha && options.is_empty() {
             return Err(DECISION_CHOICE_WITHOUT_OPTIONS.to_string());
         }
+        // O app compara a resposta do plano com textos fixos: opções do agente seriam ignoradas na resposta.
+        let options = if kind == DecisionKind::Plano {
+            PLAN_OPTIONS.iter().map(|option| option.to_string()).collect()
+        } else {
+            options
+        };
         Ok(SlotDecision {
             kind,
             title: title.to_string(),
             detail: detail.trim().to_string(),
             options,
+            questions: Vec::new(),
         })
     }
+
+    // Rodada de perguntas: o usuário responde todas num cartão e o agente recebe as respostas juntas.
+    pub fn with_questions(mut self, questions: Vec<DecisionQuestion>, locale: Locale) -> Result<SlotDecision, String> {
+        if questions.is_empty() {
+            return Ok(self);
+        }
+        if self.kind != DecisionKind::Pergunta {
+            return Err(text(locale, "mcpResults.questionsNeedPergunta").to_string());
+        }
+        if questions.len() > MAX_QUESTIONS_PER_ROUND {
+            return Err(format(
+                locale,
+                "mcpResults.questionsTooMany",
+                &[("max", &MAX_QUESTIONS_PER_ROUND.to_string())],
+            ));
+        }
+        self.questions = questions
+            .into_iter()
+            .enumerate()
+            .map(|(index, question)| validated_question(index + 1, question, locale))
+            .collect::<Result<_, _>>()?;
+        Ok(self)
+    }
+}
+
+fn validated_question(number: usize, question: DecisionQuestion, locale: Locale) -> Result<DecisionQuestion, String> {
+    let number = number.to_string();
+    let title = question.title.trim().to_string();
+    if title.is_empty() {
+        return Err(format(locale, "mcpResults.questionEmptyTitle", &[("n", &number)]));
+    }
+    let options: Vec<String> = question
+        .options
+        .iter()
+        .map(|option| option.trim())
+        .filter(|option| !option.is_empty())
+        .map(str::to_string)
+        .collect();
+    if question.multi && options.len() < MIN_MULTI_OPTIONS {
+        return Err(format(locale, "mcpResults.questionMultiWithoutOptions", &[("n", &number)]));
+    }
+    let recommended = question
+        .recommended
+        .map(|recommended| recommended.trim().to_string())
+        .filter(|recommended| !recommended.is_empty());
+    if let Some(recommended) = &recommended {
+        if !options.contains(recommended) {
+            return Err(format(
+                locale,
+                "mcpResults.questionUnknownRecommended",
+                &[("n", &number), ("recommended", recommended)],
+            ));
+        }
+    }
+    Ok(DecisionQuestion {
+        title,
+        options,
+        multi: question.multi,
+        recommended,
+    })
 }
 
 // O que as chamadas de variável aceitaram na troca: alimenta o feed e a contagem de avanço da meta.

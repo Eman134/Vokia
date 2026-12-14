@@ -69,6 +69,8 @@ pub(super) struct DecisionArgs {
     title: String,
     detail: Option<String>,
     options: Option<Vec<String>>,
+    #[serde(default)]
+    questions: Vec<crate::events::DecisionQuestion>,
 }
 
 #[derive(Deserialize)]
@@ -442,13 +444,14 @@ pub(super) fn orchestration_snapshot(app: &AppHandle) -> Result<Option<Orchestra
         .map_err(|_| SYSTEM_FAILURE.to_string())
 }
 
-pub(super) fn request_decision(binding: &Binding, args: DecisionArgs) -> ToolText {
+pub(super) fn request_decision(app: &AppHandle, binding: &Binding, args: DecisionArgs) -> ToolText {
     let decision = SlotDecision::validated(
         &args.kind,
         &args.title,
         args.detail.as_deref().unwrap_or_default(),
         args.options.iter().flatten().map(String::as_str),
-    )?;
+    )?
+    .with_questions(args.questions, locale_from_app(app))?;
     let mut slot = binding.slot.lock();
     if slot.decision.is_some() {
         return Err(DECISION_ALREADY_REGISTERED.to_string());

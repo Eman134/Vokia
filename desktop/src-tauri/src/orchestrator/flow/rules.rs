@@ -19,6 +19,7 @@ pub(super) fn limit_decision(motive: String) -> SlotDecision {
         title: policy::LIMIT_TITLE.to_string(),
         detail: motive,
         options: Vec::new(),
+        questions: Vec::new(),
     }
 }
 

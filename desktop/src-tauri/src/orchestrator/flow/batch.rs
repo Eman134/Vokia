@@ -454,6 +454,7 @@ fn join_batch(
             title: title.to_string(),
             detail: format!("Resultados de {count} trocas em paralelo."),
             options: Vec::new(),
+            questions: Vec::new(),
         },
     )?;
     emit_state(

@@ -52,6 +52,7 @@ pub(crate) fn request_confirmation(
                 COMMAND_CONFIRM_ALLOW.to_string(),
                 COMMAND_CONFIRM_DENY.to_string(),
             ],
+            questions: Vec::new(),
         },
     )?;
 

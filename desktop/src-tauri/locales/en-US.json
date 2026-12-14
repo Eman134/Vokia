@@ -1108,7 +1108,8 @@
     "userRequest": "User request: {request}",
     "rejectionAttemptsLeft": "attempts left before the task stops for lack of progress: {left}",
     "goalContinuation": "The verifier said the goal is not met yet: {reason}.{next} Checks left before the task stops: {left}. Continue the original request.",
-    "goalNextStep": " Next step: {next}."
+    "goalNextStep": " Next step: {next}.",
+    "planningInterview": "Planning mode is on: nothing changes until the user approves the plan. Interview the user before planning: read the project and open rounds of 3 to 5 questions with request_decision, kind pergunta, title naming the round and questions = [{\"title\": question, \"options\": [concrete options], \"multi\": true when several apply together, \"recommended\": the option you suggest}]. The user answers the whole round at once and the answers arrive together in the next message. After each round, dig into what stayed vague or ambiguous. When no relevant doubt is left, write the full plan in your reply and call request_decision with kind plano (title naming the plan); approval ends planning and you execute next."
   },
   "mcpTools": {
     "list_backlog": {
@@ -1161,7 +1162,7 @@
       "description": "Deletes a backlog card for good. It won't delete a card in progress or one with a plan."
     },
     "request_decision": {
-      "description": "Asks the user for a decision with a short question (title); detail carries only brief context, because the user reads it on a card (plans go in save_item_plan). After calling, end your reply."
+      "description": "Asks the user for a decision (title: short question; detail: brief context; plans go in save_item_plan). Then end your reply."
     },
     "propose_request": {
       "description": "Flags that this reply deserves to become a backlog request; the user decides with a button. It doesn't wait: continue and write your reply normally."
@@ -1182,7 +1183,7 @@
       "description": "Lists the roster's agents, with name, role and instructions."
     },
     "save_item_plan": {
-      "description": "Saves a backlog card's plan. Empty state clears the plan; proposto requires proposal; vinculado requires plan with id (short public ID), name (very short title) and meta (LLM execution estimate in minutes, e.g. '~5min', '~15min'). Set a very short public_id (e.g. FIL01, ANIM01) during triage. {planHint}",
+      "description": "Saves a backlog card's plan. Empty state clears the plan; proposto requires proposal; vinculado requires plan with id (short public ID), name (very short title) and meta (LLM execution estimate in minutes, e.g. '~5min', '~15min'). Set public_id during triage. {planHint}",
       "params": {
         "public_id": "Short public card identifier (e.g. FIL01, ANIM01).",
         "proposal": "Plan text in the #plano-pronto format."
@@ -1239,7 +1240,12 @@
     "problemRecorded": "Problem recorded and shown to the user. Continue if you can; otherwise end your reply stating the blocker.",
     "problemEmpty": "Describe the problem in problem.",
     "problemNotice": "{agent} reported a problem: {problem}",
-    "problemActivity": "Problem reported by {agent}: {problem}"
+    "problemActivity": "Problem reported by {agent}: {problem}",
+    "questionsNeedPergunta": "Question rounds (questions) use kind pergunta.",
+    "questionsTooMany": "A round accepts at most {max} questions.",
+    "questionEmptyTitle": "Question {n} has no title.",
+    "questionMultiWithoutOptions": "Question {n} is multi and needs at least 2 options.",
+    "questionUnknownRecommended": "The recommended option \"{recommended}\" of question {n} is not among its options."
   },
   "cardWorkspace": {
     "errors": {
@@ -1262,5 +1268,23 @@
     "activity": {
       "worktreeCreated": "Worktree created on branch {branch} at {path}."
     }
+  },
+  "planning": {
+    "denial": "Planning mode: nothing can be changed right now. Ask what is still missing with request_decision (questions) and present the plan with kind plano; it runs after approval.",
+    "modeManual": "Manual",
+    "modePlanning": "Planning",
+    "modeAuto": "Auto",
+    "modeBypass": "Bypass",
+    "approved": "The user approved the plan. Execute it now, from where you stopped.",
+    "approvedModeRestored": "The user approved the plan and the project left planning mode (now {mode}). Execute the plan now, from where you stopped.",
+    "adjust": "The user asked for changes to the plan: {motive}\nThe project is still in planning: revise the plan, ask what is missing and present it again with kind plano.",
+    "answerNotJson": "The question round answer is not valid JSON: {error}",
+    "answerCountMismatch": "The round has {expected} questions, but the answer has {got}.",
+    "answerUnknownOption": "Question {n} has no option \"{option}\".",
+    "answerSingleChoice": "Question {n} accepts only one option.",
+    "answersHeader": "User answers to the \"{title}\" round:",
+    "answerLine": "{n}. {question}\n   → {answer}",
+    "answerTyped": "other: {text}",
+    "answerSkipped": "(no answer)"
   }
 }

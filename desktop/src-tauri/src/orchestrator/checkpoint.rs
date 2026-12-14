@@ -62,6 +62,7 @@ pub(super) fn open(app: &AppHandle, project_id: i64, stage: &BacklogItem) -> Res
             title: stage.title.clone(),
             detail,
             options: vec![CHECKPOINT_APPROVE.to_string(), CHECKPOINT_ADJUST.to_string()],
+            questions: Vec::new(),
         },
     )
 }
