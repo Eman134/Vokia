@@ -53,7 +53,6 @@ const IPC_STUB = `(() => {
     unregisterCallback() {},
     invoke(cmd, args) {
       window.__IPC_LOG__.push({ cmd, event: args?.event })
-      if (cmd === 'cli_problem') return Promise.resolve(null)
       if (cmd === 'list_agents') return Promise.resolve(${TEAM_LISTING_JS})
       if (cmd === 'check_connection') return Promise.resolve(true)
       if (cmd === 'list_agent_pauses') return Promise.resolve(window.__PAUSES__)

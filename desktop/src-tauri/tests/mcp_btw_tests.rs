@@ -2,7 +2,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use serde_json::{json, Value};
-use tauri::Manager;
 
 use super::backlog_tests::{world, Caller, Outcome, World};
 use super::support::{run, send, Request};
@@ -64,10 +63,7 @@ impl Drop for FakeCli {
 }
 
 fn use_cli(world: &World, cli: &FakeCli) {
-    world
-        .app
-        .state::<crate::state::AppState>()
-        .set_cli(Ok(cli.program.clone()));
+    super::support::use_fake_claude(&world.app, &cli.program);
 }
 
 fn command(world: &World, who: &Caller, name: &str, arguments: Value) -> Outcome {

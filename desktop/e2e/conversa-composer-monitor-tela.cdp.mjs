@@ -41,7 +41,6 @@ const IPC_STUB = `(() => {
     invoke(cmd) {
       if (cmd === 'list_agents') return Promise.resolve(${JSON.stringify({ agents: MANY_AGENTS, presets: [] })})
       if (cmd === 'check_connection') return Promise.resolve(true)
-      if (cmd === 'cli_problem') return Promise.resolve(null)
       if (cmd === 'get_settings') return Promise.resolve({})
       if (cmd === 'list_projects') return Promise.resolve([${JSON.stringify(PROJECT)}])
       if (cmd === 'list_backlog') return Promise.resolve({ items: [], plans: [], sprints: [] })

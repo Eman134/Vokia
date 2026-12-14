@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::*;
-use crate::agents::{replica_id, Agent, AgentRegistry, Team};
+use crate::agents::{replica_id, Agent, AgentProfile, AgentRegistry, Team};
 use crate::db::{OrchestrationSettings, OrchestrationSnapshot, Team as OrchTeam};
 use crate::orchestrator::agent_session::Place;
 use crate::orchestrator::fallback::{now_millis_u64, LlmTarget, OverrideReason, TemporaryOverride};
@@ -19,6 +19,15 @@ static TEST_DIR_COUNTER: AtomicU32 = AtomicU32::new(0);
 
 fn base_agent() -> Agent {
     Agent::from_stored("vexa").expect("agente")
+}
+
+// Sem provedor padrão no app: o teste declara que o agente escolheu o Claude com o modelo haiku.
+fn on_claude(profile: &AgentProfile) -> AgentProfile {
+    AgentProfile {
+        cli: "claude".into(),
+        model: "haiku".into(),
+        ..profile.clone()
+    }
 }
 
 fn test_team() -> (Team, PathBuf) {
@@ -153,7 +162,7 @@ fn preload_candidate_aceita_primario_claude_sem_cooldown() {
     let vexa = Agent::from_stored("vexa").expect("vexa");
     let profile = team.profile(&vexa).expect("perfil de vexa");
     let providers = ProviderRegistry::seeded();
-    let state = AppState::new(Ok(PathBuf::from("claude")));
+    let state = AppState::default();
 
     let active = LlmTarget {
         cli: "claude".into(),
@@ -186,7 +195,7 @@ fn preload_candidate_trata_primario_stateless_identificando_protocolo() {
     let vexa = Agent::from_stored("vexa").expect("vexa");
     let profile = team.profile(&vexa).expect("perfil de vexa");
     let providers = ProviderRegistry::seeded();
-    let state = AppState::new(Ok(PathBuf::from("claude")));
+    let state = AppState::default();
 
     let active = LlmTarget {
         cli: "codex".into(),
@@ -222,9 +231,9 @@ fn preload_candidate_trata_primario_stateless_identificando_protocolo() {
 fn preload_candidate_regras_de_fallback_e_cooldown() {
     let (team, dir) = test_team();
     let vexa = Agent::from_stored("vexa").expect("vexa");
-    let profile = team.profile(&vexa).expect("perfil de vexa");
+    let profile = &on_claude(team.profile(&vexa).expect("perfil de vexa"));
     let providers = ProviderRegistry::seeded();
-    let state = AppState::new(Ok(PathBuf::from("claude")));
+    let state = AppState::default();
 
     // Caso (a): Primário codex em cooldown + fallback claude -> seleciona claude (ClaudeLive)
     let active_codex = LlmTarget {
@@ -288,7 +297,7 @@ fn preload_candidate_regras_de_fallback_e_cooldown() {
     );
 
     // Caso (b): Primário claude/sonnet em cooldown + fallback claude/haiku -> seleciona fallback
-    let state2 = AppState::new(Ok(PathBuf::from("claude")));
+    let state2 = AppState::default();
     let active_sonnet = LlmTarget {
         cli: "claude".into(),
         model_tier: None,
@@ -346,9 +355,9 @@ fn preload_candidate_regras_de_fallback_e_cooldown() {
 fn preload_candidate_aceita_override_temporario_e_respeita_cooldown() {
     let (team, dir) = test_team();
     let vexa = Agent::from_stored("vexa").expect("vexa");
-    let profile = team.profile(&vexa).expect("perfil de vexa");
+    let profile = &on_claude(team.profile(&vexa).expect("perfil de vexa"));
     let providers = ProviderRegistry::seeded();
-    let state = AppState::new(Ok(PathBuf::from("claude")));
+    let state = AppState::default();
 
     let now = now_millis_u64();
     let temp_override = TemporaryOverride {
@@ -411,9 +420,9 @@ fn preload_candidate_aceita_override_temporario_e_respeita_cooldown() {
 fn preload_candidate_respeita_has_tools_do_ember_e_sandbox_em_liberado() {
     let (team, dir) = test_team();
     let ember = Agent::ember();
-    let ember_profile = team.profile(&ember).expect("perfil do ember");
+    let ember_profile = &on_claude(team.profile(&ember).expect("perfil do ember"));
     let providers = ProviderRegistry::seeded();
-    let state = AppState::new(Ok(PathBuf::from("claude")));
+    let state = AppState::default();
 
     // 1. Provedor customizado sem ferramentas (ToolTransport::None) não serve para Ember
     let mut no_tools_provider = providers.get("claude").expect("claude").clone();
@@ -444,7 +453,7 @@ fn preload_candidate_respeita_has_tools_do_ember_e_sandbox_em_liberado() {
 
     // 2. Provedor sem suporte a sandbox (opencode) é recusado no nível Liberado
     let axiom = Agent::from_stored("axiom").expect("axiom");
-    let axiom_profile = team.profile(&axiom).expect("perfil de axiom");
+    let axiom_profile = &on_claude(team.profile(&axiom).expect("perfil de axiom"));
     let opencode_target = LlmTarget {
         cli: "opencode".into(),
         model_tier: None,
@@ -644,3 +653,58 @@ fn remover_agente_fecha_sessoes_dele_e_das_replicas_e_esquece_o_resume() {
         let _ = std::fs::remove_dir_all(&dir);
     });
 }
+
+// Processo longo que faz as vezes da CLI de um provedor sem interrupção pelo protocolo (ClaudeLive, Codex JSONL, OpenCode...).
+fn long_running_process() -> std::process::Child {
+    #[cfg(windows)]
+    let mut command = {
+        let mut command = std::process::Command::new("ping");
+        command.args(["-n", "60", "127.0.0.1"]);
+        command
+    };
+    #[cfg(not(windows))]
+    let mut command = {
+        let mut command = std::process::Command::new("sleep");
+        command.arg("60");
+        command
+    };
+    command
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .expect("processo de teste")
+}
+
+fn exited_within(child: &mut std::process::Child, limit: Duration) -> bool {
+    let deadline = std::time::Instant::now() + limit;
+    while std::time::Instant::now() < deadline {
+        if child.try_wait().expect("estado do processo").is_some() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    false
+}
+
+#[test]
+fn parar_turno_de_provedor_sem_interrupcao_nativa_encerra_o_processo_e_marca_a_parada() {
+    tauri::async_runtime::block_on(async {
+        let pool = SessionPool::default();
+        let key = SessionKey { project_id: 1, agent: base_agent() };
+        let slot = pool.slot(key.clone());
+        let mut child = long_running_process();
+        slot.pid.store(child.id(), Ordering::SeqCst);
+        let before = pool.stop_epoch(&key);
+
+        // Sessão livre: não há turno em andamento, então nada é encerrado.
+        assert!(!pool.interrupt_turn(&key).await.expect("interrupção"));
+        assert!(!exited_within(&mut child, Duration::from_millis(300)), "sessão ociosa não pode ser morta");
+
+        let turn = Arc::clone(&slot.session).lock_owned().await;
+        assert!(pool.interrupt_turn(&key).await.expect("interrupção"));
+        assert!(exited_within(&mut child, Duration::from_secs(10)), "o processo do turno deveria ter sido encerrado");
+        assert_eq!(slot.pid.load(Ordering::SeqCst), NO_PID);
+        assert_eq!(pool.stop_epoch(&key), before + 2, "cada parada fica marcada para o passo não tentar de novo");
+        drop(turn);
+    });
+}
+

@@ -40,7 +40,6 @@ const IPC_STUB = `(() => {
       delete callbacks[id]
     },
     invoke(cmd, args) {
-      if (cmd === 'cli_problem') return Promise.resolve(null)
       if (cmd === 'list_agents') return Promise.resolve(${TEAM_LISTING_JS})
       if (cmd === 'check_connection') return Promise.resolve(true)
       if (cmd === 'get_settings') return Promise.resolve({ user_name: 'Retratos E2E' })

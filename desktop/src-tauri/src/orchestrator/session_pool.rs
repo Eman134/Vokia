@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -32,22 +32,27 @@ const PRELOAD_DEBOUNCE: Duration = Duration::from_millis(300);
 const SESSION_REAP_INTERVAL: Duration = Duration::from_secs(SESSION_REAP_INTERVAL_SECS);
 
 // `closing` e `pid` ficam fora do lock da sessão: o fechamento pode ser marcado e o processo encerrado com uma mensagem em andamento.
+// `stops` conta as paradas pedidas pelo usuário: um passo que vê o contador mudar não tenta de novo nem troca de provedor.
 pub(super) struct SessionSlot {
     pub(super) closing: AtomicBool,
     pub(super) pid: Arc<AtomicU32>,
+    pub(super) stops: Arc<AtomicU64>,
     pub(super) session: Arc<Mutex<AgentSession>>,
 }
 
 impl SessionSlot {
     fn new() -> Self {
         let pid = Arc::new(AtomicU32::new(NO_PID));
+        let stops = Arc::new(AtomicU64::new(0));
         let session = AgentSession {
             pid: Arc::clone(&pid),
+            stops: Arc::clone(&stops),
             ..AgentSession::default()
         };
         Self {
             closing: AtomicBool::new(false),
             pid,
+            stops,
             session: Arc::new(Mutex::new(session)),
         }
     }
@@ -167,8 +172,30 @@ impl SessionPool {
         self.adapters.steer_turn(key, message).await
     }
 
+    pub(super) fn stop_epoch(&self, key: &SessionKey) -> u64 {
+        self.slot(key.clone()).stops.load(Ordering::SeqCst)
+    }
+
+    // Só Codex App Server e ACP interrompem o turno pelo protocolo; os demais param pelo processo da sessão em uso.
     pub(crate) async fn interrupt_turn(&self, key: &SessionKey) -> Result<bool, FlowError> {
-        self.adapters.interrupt_turn(key).await
+        let slot = self.lock().get(key).cloned();
+        if let Some(slot) = &slot {
+            slot.stops.fetch_add(1, Ordering::SeqCst);
+        }
+        if self.adapters.interrupt_turn(key).await? {
+            return Ok(true);
+        }
+        let Some(slot) = slot else {
+            return Ok(false);
+        };
+        if slot.session.try_lock().is_ok() {
+            return Ok(false);
+        }
+        let pid = slot.pid.swap(NO_PID, Ordering::SeqCst);
+        if pid != NO_PID {
+            kill_process_tree(pid);
+        }
+        Ok(true)
     }
 
     // Na saída do app o processo é encerrado pelo pid, sem esperar o lock de um passo em andamento.
@@ -225,9 +252,6 @@ impl SessionPool {
 
     pub(super) async fn preload_project(&self, app: &AppHandle, project_id: i64) {
         let state = app.state::<AppState>();
-        let Ok(cli) = state.cli() else {
-            return;
-        };
         let Ok(project_dir) = project_dir(app, project_id) else {
             return;
         };
@@ -320,7 +344,6 @@ impl SessionPool {
                         &paused,
                         if agent == Agent::ember() { &ember_context } else { &context },
                         &candidate,
-                        &cli,
                     ) {
                         Ok((live, resume, place, provider_key)) => {
                             guard.adopt_preload(live, resume, place, provider_key);
@@ -337,7 +360,7 @@ impl SessionPool {
                 | ProviderProtocol::AntigravityStream
                 | ProviderProtocol::OpenCodeJson
                 | ProviderProtocol::GenericCli => {
-                    if let Err(err) = resolve_program_for(&agent, &candidate.command, &cli) {
+                    if let Err(err) = resolve_program_for(&agent, &candidate.command) {
                         eprintln!("CLI indisponível na pré-carga de {agent}: {err}");
                     }
                 }

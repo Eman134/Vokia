@@ -59,6 +59,25 @@ pub(super) fn world() -> World {
     }
 }
 
+// Sem provedor padrão no app: o mundo em que agentes trabalham tem o LLM padrão escolhido pelo usuário.
+pub(super) fn world_with_default_llm() -> World {
+    let world = world();
+    let target = crate::orchestrator::fallback::LlmTarget {
+        cli: "claude".to_string(),
+        model_tier: None,
+        model: None,
+        reasoning_effort: None,
+    };
+    world
+        .db()
+        .save_setting(
+            crate::db::SETTING_ACTIVE_LLM,
+            &serde_json::to_string(&target).expect("LLM padrão"),
+        )
+        .expect("LLM padrão salvo");
+    world
+}
+
 impl World {
     pub(super) fn db(&self) -> &crate::db::Db {
         self.app

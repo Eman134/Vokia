@@ -101,7 +101,6 @@ const fn str_eq(a: &str, b: &str) -> bool {
 
 const fn default_policy_for(name: &str) -> CommandPolicy {
     const READ_COMMANDS: &[&str] = &[
-        "cli_problem",
         "list_agent_pauses",
         "list_interrupted_runs",
         "request_target",
@@ -303,8 +302,6 @@ mod schemas;
 use schemas::*;
 
 const COMMANDS: &[CommandMeta] = &[
-    exposed("team", "cli_problem", empty_object_schema),
-    exposed("team", "recheck_cli", empty_object_schema),
     exposed("team", "send_request", empty_object_schema),
     confirm_by_user("team", "answer_permission", empty_object_schema),
     confirm_by_user("team", "answer_decision", empty_object_schema),
@@ -768,8 +765,6 @@ async fn run_inner(
     arguments: Value,
 ) -> Result<Value, DispatchError> {
     match name {
-        "cli_problem" => json_ok(team::cli_problem_exec(app)),
-        "recheck_cli" => json_ok(team::recheck_cli_exec(app).await),
         "send_request" => json_result(team::send_request_exec(app, parse_args(arguments)?).await),
         "answer_permission" => {
             json_result(team::answer_permission_exec(app, parse_args(arguments)?))

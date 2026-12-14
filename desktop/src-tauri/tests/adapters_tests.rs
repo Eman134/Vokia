@@ -1046,7 +1046,7 @@ async fn llm3_inspect_cli_sem_shell_cli_ausente_e_truncamento_8kb() {
 }
 
 #[test]
-fn llm3_delete_provider_claude_recusado() {
+fn llm3_remover_provedor_em_uso_por_agente_e_recusado() {
     let dir = std::env::temp_dir().join(format!(
         "vokia-llm3-delete-test-{}-{}",
         std::process::id(),
@@ -1056,13 +1056,25 @@ fn llm3_delete_provider_claude_recusado() {
 
     let app = crate::mcp::support::build_app(&dir);
     use tauri::Manager;
+    app.state::<crate::agents::AgentRegistry>()
+        .update_builtin_llm(
+            &crate::agents::Agent::ember(),
+            Some("claude".to_string()),
+            Some(crate::providers::ModelTier::Basic),
+            None,
+            None,
+            Vec::new(),
+            Some(false),
+            &app.state::<crate::providers::ProviderRegistry>(),
+        )
+        .expect("o usuário escolhe o claude para o Ember");
 
     let err = crate::commands::providers::delete_provider(
         app.state::<crate::providers::ProviderRegistry>(),
         app.state::<crate::agents::AgentRegistry>(),
         "claude".to_string(),
     )
-    .expect_err("remoção do provedor claude deve ser recusada");
+    .expect_err("remoção de provedor em uso deve ser recusada");
 
     assert!(
         err.contains("está em uso pelo agente"),
@@ -1080,7 +1092,7 @@ fn llm3_delete_provider_claude_recusado() {
 #[test]
 fn llm4_resolve_candidates_prioridade_override_follow_default_agent_e_global_fallback() {
     let providers = crate::providers::ProviderRegistry::seeded();
-    let state = crate::state::AppState::new(Ok(std::path::PathBuf::from("claude")));
+    let state = crate::state::AppState::default();
 
     let agent = crate::agents::Agent::from_stored("axiom").unwrap();
     let profile = crate::agents::AgentProfile {
@@ -1176,7 +1188,7 @@ fn llm4_resolve_candidates_prioridade_override_follow_default_agent_e_global_fal
 #[test]
 fn mdl1_modelo_especifico_em_active_llm_propaga_para_ember_e_lider_e_faz_fallback_em_cooldown() {
     let providers = crate::providers::ProviderRegistry::seeded();
-    let state = crate::state::AppState::new(Ok(std::path::PathBuf::from("claude")));
+    let state = crate::state::AppState::default();
 
     // Usuário escolheu um modelo específico no seletor da ActionBar (model_tier: None, model: Some(...))
     let global_active = crate::orchestrator::fallback::LlmTarget {
@@ -1259,7 +1271,7 @@ fn mdl1_modelo_especifico_em_active_llm_propaga_para_ember_e_lider_e_faz_fallbac
         command: String::new(),
         ..ember_profile.clone()
     };
-    let fresh_state = crate::state::AppState::new(Ok(std::path::PathBuf::from("claude")));
+    let fresh_state = crate::state::AppState::default();
     let tiered = crate::orchestrator::fallback::resolve_candidates(
         &ember,
         &tiered_profile,
@@ -1278,7 +1290,7 @@ fn mdl1_modelo_especifico_em_active_llm_propaga_para_ember_e_lider_e_faz_fallbac
 #[test]
 fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker() {
     let providers = crate::providers::ProviderRegistry::seeded();
-    let state = crate::state::AppState::new(Ok(std::path::PathBuf::from("claude")));
+    let state = crate::state::AppState::default();
 
     // 1. Filtro MCP do Ember:
     // Ember só pode usar provedores com supports_mcp == true (ex: claude)
@@ -1394,7 +1406,7 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker(
 #[test]
 fn llm4_expiracao_automatica_vs_clear_temporary_override() {
     let providers = crate::providers::ProviderRegistry::seeded();
-    let state = crate::state::AppState::new(Ok(std::path::PathBuf::from("claude")));
+    let state = crate::state::AppState::default();
     let agent = crate::agents::Agent::from_stored("axiom").unwrap();
     let profile = crate::agents::AgentProfile {
         id: agent.clone(),
@@ -1748,7 +1760,7 @@ fn req085_reasoning_effort_persists_in_agent_profile_and_llm_target() {
     assert_eq!(legacy.reasoning_effort, None);
 
     // resolve_candidates propaga reasoning_effort e resolve sufixo no fallback do Gemini
-    let state = crate::state::AppState::new(Ok(std::path::PathBuf::from("codex")));
+    let state = crate::state::AppState::default();
     let candidates = crate::orchestrator::fallback::resolve_candidates(
         &stored.id,
         stored,
@@ -1857,9 +1869,14 @@ fn billing_or_auth_error_disables_provider_and_excludes_from_candidates() {
     let providers = crate::providers::ProviderRegistry::load(&dir);
     let agents = crate::agents::AgentRegistry::load(&dir);
     let team = agents.team().unwrap();
-    let app_state = crate::state::AppState::new(Ok(std::path::PathBuf::from("claude")));
+    let app_state = crate::state::AppState::default();
     let agent = crate::agents::Agent::ember();
-    let profile = team.profile(&agent).unwrap().clone();
+    // Sem provedor padrão no app: o agente do teste escolheu o Claude.
+    let profile = crate::agents::AgentProfile {
+        cli: "claude".to_string(),
+        model: "haiku".to_string(),
+        ..team.profile(&agent).unwrap().clone()
+    };
 
     let before = crate::orchestrator::fallback::resolve_candidates(
         &agent,

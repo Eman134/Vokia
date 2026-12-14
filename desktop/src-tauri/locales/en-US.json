@@ -13,14 +13,6 @@
       "denied": "The user declined the `{command}` command; it was not executed. Continue the task without this action or ask the user how they prefer to proceed."
     },
     "commands": {
-      "cli_problem": {
-        "description": "Problem detected while locating the Claude CLI, if any.",
-        "whenToUse": "To diagnose why no agent can run: returns the issue locating the Claude CLI, or null if everything is ready."
-      },
-      "recheck_cli": {
-        "description": "Re-locates the default CLI (Claude) without restarting the app and returns the problem, or null if everything is ready. For the status of all providers, use check_provider_status.",
-        "whenToUse": "After installing or signing into the default CLI: re-runs detection and returns { reason, details, fixCommand }, or null if ready."
-      },
       "send_request": {
         "description": "Sends a text request to an agent in a project. Parameters: projectId, to, text; optional: itemId, channelId, attachments, steer (boolean to steer an active turn without waiting for it to finish), userAuthored (boolean; true only for user-typed text, which becomes the literal request of the card created or updated in the turn).",
         "whenToUse": "To send a request to an agent on behalf of the user. Requires the project and target agent; use after checking the project with list_projects."
@@ -1285,7 +1277,17 @@
     "questionsTooMany": "A round accepts at most {max} questions.",
     "questionEmptyTitle": "Question {n} has no title.",
     "questionMultiWithoutOptions": "Question {n} is multi and needs at least 2 options.",
-    "questionUnknownRecommended": "The recommended option \"{recommended}\" of question {n} is not among its options."
+    "questionUnknownRecommended": "The recommended option \"{recommended}\" of question {n} is not among its options.",
+    "delegationNoProvider": "{agent} has no provider configured: the user must choose a provider for the agent or a default LLM before it can receive card delegation.",
+    "delegationNoTools": "{agent} uses a provider without tool support (MCP or Vokia CLI) and cannot receive card delegation.",
+    "delegationToSelf": "You cannot delegate to yourself.",
+    "delegationUnknownAgent": "There is no agent named {name}. Colleagues: {colleagues}.",
+    "delegationKindInvalid": "Invalid request kind.",
+    "delegationEventInvalid": "Invalid event.",
+    "choiceAllowed": "{invalid} Use one of: {allowed}.",
+    "itemNotInBacklog": "Item {item} does not exist in this project's backlog.",
+    "delegationSoloCard": "This card is in end-to-end (solo) mode: carry out the implementation directly without delegating execution stages. If you want another agent's opinion or a one-off review, consult them as an observer/reviewer using kind=\"revisar\" or kind=\"pesquisar\".",
+    "soloObserverBanner": "[Observer/reviewer mode — card running end to end]\nYou are taking part only as an observer and reviewer for this card.\nDo NOT edit files, do NOT change code and do NOT delegate stages to other agents.\nAnswer concisely with only your opinion, technical assessment, risks or improvement suggestions for the owner."
   },
   "cardWorkspace": {
     "errors": {
@@ -1326,5 +1328,36 @@
     "answerLine": "{n}. {question}\n   → {answer}",
     "answerTyped": "other: {text}",
     "answerSkipped": "(no answer)"
+  },
+  "orchestrator": {
+    "noProvider": "{agent} has no provider to run on: choose a provider for the agent or a default LLM in Settings › Providers.",
+    "interruptedByUser": "interrupted by the user",
+    "cardStoppedActivity": "Execution stopped by the user.",
+    "stoppedNote": "Stopped",
+    "stall": {
+      "resend": "Task {item} stopped at your stage with no movement. Resume this stage's work from where it stopped.",
+      "escalate": "Task {item} is stuck at {agent}'s stage, with no movement after {retries} resends. Decide how to proceed: resume with whoever has the context, resend to the right node, or conclude the task.",
+      "noLeader": "Task {item} stopped at {agent}'s stage and there is no leader to resume it."
+    },
+    "queue": {
+      "combined": "You have {total} requests queued to carry out in sequence in this turn. Do all of them in the order below, keeping each delivery clearly separate, without delegating back to continue the queue:\n\n{requests}",
+      "section": "### Request {number}"
+    },
+    "wake": {
+      "branchResults": "Branch results:\n\n{results}",
+      "branchesReturnedCard": "The delegated branches of card {item} returned:\n\n{results}\n\nConsolidate the results, update completed criteria/stages and proceed with the next stages.",
+      "branchesReturned": "The delegated branches returned:\n\n{results}\n\nConsolidate the results and continue the task.",
+      "batchReviewDetail": "Results of {count} parallel exchanges.",
+      "delegationStopped": "The delegation to {agent} was interrupted: {reason}. Assess the current state and continue the task.",
+      "delegationDone": "The delegation to {agent} was completed:\n\n{result}\n\nConsolidate the result and continue the task.",
+      "branchStoppedNote": "Branch {agent} of {item} stopped: {reason}.",
+      "emptyResult": "Execution completed with no additional text.",
+      "delegationDoneCard": "The delegation to {agent} on card {item} was completed:\n\n{result}\n\nConsolidate the result, update completed criteria/stages and proceed with the next stages.",
+      "delegationStoppedCard": "The delegation to {agent} on card {item} was interrupted: {reason}. Assess the current state, resume or redelegate the pending stage.",
+      "delegationSilentCard": "The delegation to {agent} on card {item} stopped responding: {reason} Assess the current state, resume or redelegate the pending stage.",
+      "noticeStopped": "The notice to {agent} was interrupted: {reason}.",
+      "noticeAnswered": "{agent} answered your notice:\n\n{result}"
+    },
+    "worktreeWait": "Waiting for a free worktree for {item} (limit {max})."
   }
 }

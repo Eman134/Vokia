@@ -1435,8 +1435,7 @@ async fn execute_toolless_basic_review(
     prompt: &str,
 ) -> Result<Reply, FlowError> {
     let agent = Agent::ember();
-    let default_cli = state.cli().unwrap_or_else(|_| PathBuf::from("claude"));
-    let (program, user_args) = resolve_program_for(&agent, &candidate.provider.default_command, &default_cli)?;
+    let (program, user_args) = resolve_program_for(&agent, &candidate.provider.default_command)?;
     let adapter = ProviderAdapter::from_config(candidate.provider.clone());
     let broker = PermissionBroker::default();
     let granted = std::sync::Arc::new(std::sync::Mutex::new(HashSet::new()));

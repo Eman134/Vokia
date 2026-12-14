@@ -302,6 +302,7 @@ pub(crate) fn submit_card_for_review(
                             title: "Verification Gate falhou".to_string(),
                             detail: tail.clone(),
                             options: vec!["Tentar novamente".to_string(), "Ignorar e revisar".to_string()],
+                            questions: Vec::new(),
                         },
                     );
                     let _ = emit_state(

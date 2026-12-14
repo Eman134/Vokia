@@ -1,7 +1,7 @@
 use serde_json::json;
 use tauri::Manager;
 
-use super::backlog_tests::world;
+use super::backlog_tests::world_with_default_llm as world;
 use super::*;
 use crate::agents::Agent;
 
@@ -315,7 +315,7 @@ fn em_ingles_o_retorno_mostra_o_contador_e_o_teto_explica_o_limite() {
 }
 
 #[test]
-fn absorb_fica_com_as_delegacoes_mais_recentes() {
+fn absorb_soma_tentativas_e_so_substitui_a_mesma_vaga() {
     let mut collected = ExchangeOutcome {
         delegations: vec![Delegation {
             agent: agent("vexa"),
@@ -337,6 +337,35 @@ fn absorb_fica_com_as_delegacoes_mais_recentes() {
         ..ExchangeOutcome::default()
     });
     assert_eq!(requests(&collected), vec!["Nova"]);
+
+    // Outra tentativa que delega a outro agente não apaga a delegação já registrada.
+    collected.absorb(ExchangeOutcome {
+        delegations: vec![Delegation {
+            agent: agent("ember"),
+            request: "Outra".to_string(),
+            intent: DelegationIntent::default(),
+        }],
+        ..ExchangeOutcome::default()
+    });
+    assert_eq!(requests(&collected), vec!["Nova", "Outra"]);
+}
+
+#[test]
+fn em_ingles_os_erros_do_delegate_saem_em_ingles() {
+    let world = world();
+    world.db().save_setting("app_language", "en-US").expect("idioma do teste");
+    let project = world.project("a");
+    let axiom = world.leader(project);
+
+    axiom.slot.begin(None, None, None);
+    let unknown = world.call(&axiom, "delegate", work("Fantasma", "Faça"));
+    let to_self = world.call(&axiom, "delegate", work(&world.leader_name(), "Faça"));
+    let missing = world.call(&axiom, "delegate", with(work("Vexa", "Faça"), json!({ "item_id": "T999" })));
+    axiom.slot.end();
+
+    assert!(unknown.text.starts_with("There is no agent named Fantasma. Colleagues: "), "{}", unknown.text);
+    assert_eq!(to_self.text, "You cannot delegate to yourself.");
+    assert_eq!(missing.text, "Item T999 does not exist in this project's backlog.");
 }
 
 mod map_rules {
@@ -932,3 +961,41 @@ fn backlog_set_responsible_aceita_execution_style_e_alias_camel_case() {
     assert_eq!(item.who, "vexa");
     assert_eq!(item.execution_style.as_deref(), Some("solo"));
 }
+
+#[test]
+fn sem_llm_escolhido_pelo_usuario_a_delegacao_de_card_pede_a_escolha_do_provedor() {
+    let world = super::backlog_tests::world();
+    let project = world.project("a");
+    let axiom = world.leader(project);
+    let card = world.create(&axiom, "Card sem provedor");
+
+    axiom.slot.begin(None, None, None);
+    let refused = world.call(
+        &axiom,
+        "delegate",
+        with(work("Vexa", "Implemente"), json!({ "item_id": card })),
+    );
+    assert!(refused.is_error);
+    assert!(refused.text.contains("não tem provedor configurado"), "{}", refused.text);
+    assert!(axiom.slot.end().delegations.is_empty());
+
+    let target = crate::orchestrator::fallback::LlmTarget {
+        cli: "claude".to_string(),
+        model_tier: None,
+        model: None,
+        reasoning_effort: None,
+    };
+    world
+        .db()
+        .save_setting(crate::db::SETTING_ACTIVE_LLM, &serde_json::to_string(&target).unwrap())
+        .unwrap();
+    axiom.slot.begin(None, None, None);
+    let accepted = world.call(
+        &axiom,
+        "delegate",
+        with(work("Vexa", "Implemente"), json!({ "item_id": card })),
+    );
+    assert!(!accepted.is_error, "{}", accepted.text);
+    assert_eq!(axiom.slot.end().delegations.len(), 1);
+}
+

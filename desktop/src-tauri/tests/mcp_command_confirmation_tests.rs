@@ -109,13 +109,12 @@ pub(super) fn setup(world: &World, sandbox: &Sandbox) -> (i64, Caller) {
     world
         .app
         .manage(crate::mcp::McpState::start(world.app.handle().clone()));
+    super::support::use_fake_claude(&world.app, &sandbox.program);
     let state = world.app.state::<AppState>();
-    state.set_cli(Ok(sandbox.program.clone()));
     state
         .permissions
         .set_mode(world.app.handle(), project, ExecutionMode::Auto)
         .expect("modo auto");
-    // Só o Ember usa `state.cli`; os demais resolvem `claude` pelo PATH e chamariam a CLI real da máquina.
     let ember = crate::agents::Agent::ember();
     (project, world.agent(ember.as_str(), "Ember", project))
 }

@@ -7,7 +7,6 @@ use tokio::process::Command;
 use crate::mcp::McpConfigFile;
 use crate::permissions::PermissionLevel;
 
-pub const DEFAULT_MODEL: &str = "haiku";
 const TEXT_ONLY_MAX_TURNS: &str = "3";
 const PROJECT_MAX_TURNS: &str = "120";
 const CLI_TIMEOUT: Duration = Duration::from_secs(120);

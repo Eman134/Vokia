@@ -910,9 +910,11 @@ mod orchestration_continuity {
     use crate::mcp::support::build_app;
     use crate::orchestrator::turn_plan::{TurnPlan, TurnPlanStep, TurnPlanStepStatus};
     use crate::orchestrator::validation;
+    use crate::events::Speaker;
+    use crate::i18n::Locale;
     use crate::state::{
-        ActiveDelegation, AppState, Batch, DeferredSettlement, PendingDecision, QueuedJob, RequestContext,
-        MAX_WATCHDOG_RETRIES,
+        ActiveDelegation, AppState, Batch, DeferredSettlement, DeferredWake, HeldRequest, PendingDecision,
+        QueuedJob, RequestContext, WaitingDelegation, WaitingReason, MAX_WATCHDOG_RETRIES,
     };
 
     static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
@@ -1237,6 +1239,7 @@ mod orchestration_continuity {
             parallel_result: None,
             reply_to,
             feedback: false,
+            interrupted_by_user: false,
         }
     }
 
@@ -1413,6 +1416,7 @@ mod orchestration_continuity {
             parallel_result: None,
             reply_to: Some(reply_to),
             feedback: true,
+            interrupted_by_user: false,
         }
     }
 
@@ -1608,8 +1612,10 @@ mod orchestration_continuity {
         let project = world.project();
         let item = world.card(project, "In progress");
         let vexa = Agent::vexa();
+        let axiom = Agent::axiom();
         world.open_branches(project, &item, 1);
         world.register_delegation(activated(project, &vexa, &item, PING + Duration::from_secs(1)));
+        world.state().flow.lock().unwrap().defer_wake(project, axiom.clone(), wake(&axiom, &vexa, Some(&item), "retome"));
 
         let stopped = stop_task_flow(world.app.handle(), &world.state(), project, &item).await.unwrap();
         sweep_silent_delegations(world.app.handle());
@@ -1618,6 +1624,9 @@ mod orchestration_continuity {
         assert!(world.delegation_of(project, &vexa, &item).is_none());
         assert_eq!(world.branch_count(project, &item), None);
         assert!(world.errors().is_empty());
+        assert_eq!(world.column(project, &item).as_deref(), Some("Ready"), "card parado sai de execução");
+        assert_eq!(world.activities(project, &item).last().map(String::as_str), Some("Execução interrompida pelo usuário."));
+        assert!(world.state().flow.lock().unwrap().deferred_wakes.is_empty(), "aviso do card parado não volta");
     }
 
     #[test]
@@ -2014,6 +2023,222 @@ mod orchestration_continuity {
         assert!(
             world.state().decisions.lock().unwrap().is_empty(),
             "não deve abrir decisão de fim enquanto houver etapas pendentes"
+        );
+    }
+
+    fn wake(leader: &Agent, from: &Agent, item: Option<&str>, text: &str) -> DeferredWake {
+        DeferredWake {
+            leader: leader.clone(),
+            from_agent: from.clone(),
+            item_id: item.map(str::to_string),
+            channel_id: None,
+            text: text.to_string(),
+        }
+    }
+
+    async fn wait_queue_len(world: &World, project_id: i64, leader: &Agent, len: usize) -> Vec<String> {
+        let deadline = Instant::now() + WAKE_TIMEOUT;
+        loop {
+            let queued = world.leader_queue(project_id, leader);
+            if queued.len() >= len || Instant::now() >= deadline {
+                return queued;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn ramo_parado_pelo_usuario_nao_acorda_o_lider() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        world.open_branches(project, &item, 2);
+        world.hold_leader_waiting(project, &axiom);
+        let key = SessionKey { project_id: project, agent: Agent::vexa() };
+        let mut outcome = branch(&item, Some(&axiom));
+        outcome.stopped = Some("interrompido pelo usuário".to_string());
+        outcome.interrupted_by_user = true;
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        assert!(world.queue_after_settle(project, &axiom).await.is_empty());
+        assert!(world.state().flow.lock().unwrap().deferred_wakes.is_empty());
+        assert_eq!(world.branch_count(project, &item), Some(1), "o ramo fecha mesmo sem acordar ninguém");
+    }
+
+    #[tokio::test]
+    async fn avisos_adiados_do_mesmo_lider_chegam_todos_e_em_ordem() {
+        let world = world();
+        let project = world.project();
+        let first = world.card(project, "In progress");
+        let second = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        world.open_branches(project, &first, 1);
+        world.open_branches(project, &second, 1);
+        world.hold_leader_waiting(project, &axiom);
+        world.mark_busy(project, &axiom);
+        for (item, result) in [(&first, "lote A pronto"), (&second, "lote B pronto")] {
+            let key = SessionKey { project_id: project, agent: Agent::vexa() };
+            let mut outcome = branch(item, Some(&axiom));
+            outcome.parallel_result = Some(result.to_string());
+            release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+        }
+        assert!(world.queue_after_settle(project, &axiom).await.is_empty(), "líder ocupado: nada sai ainda");
+
+        batch::flush_deferred_wake(world.app.handle(), &world.state(), project, &axiom);
+
+        let queued = wait_queue_len(&world, project, &axiom, 2).await;
+        assert_eq!(queued.len(), 2, "{queued:?}");
+        assert!(queued[0].contains("lote A pronto") && queued[1].contains("lote B pronto"), "{queued:?}");
+    }
+
+    #[tokio::test]
+    async fn decisao_aberta_adia_o_aviso_e_ele_chega_quando_a_decisao_sai() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let axiom = Agent::axiom();
+        world.open_branches(project, &item, 1);
+        world.hold_leader_waiting(project, &axiom);
+        world.open_decision_for(project, &axiom, None);
+        let key = SessionKey { project_id: project, agent: Agent::vexa() };
+        let mut outcome = branch(&item, Some(&axiom));
+        outcome.parallel_result = Some("feito".to_string());
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+        assert!(world.queue_after_settle(project, &axiom).await.is_empty());
+
+        dismiss_decision(world.app.handle(), &world.state(), 500).expect("decisão dispensada");
+
+        let queued = world.wait_wake(project, &axiom).await;
+        assert_eq!(queued.len(), 1, "{queued:?}");
+        assert!(queued[0].contains("feito"), "{}", queued[0]);
+    }
+
+    #[tokio::test]
+    async fn pedido_de_agente_para_agente_pausado_espera_a_despausa() {
+        let world = world();
+        let project = world.project();
+        let vexa = Agent::vexa();
+        world.db().set_agent_paused(project, vexa.clone(), true).expect("vexa pausada");
+        let mut context = RequestContext::new(None, None, None);
+        context.silent = true;
+
+        let outcome = handle_request_from(
+            world.app.handle(),
+            &world.state(),
+            "revise o login",
+            Speaker::from(Agent::axiom()),
+            vexa.clone(),
+            project,
+            context,
+        )
+        .await
+        .expect("pedido aceito");
+
+        assert_eq!(outcome, RequestOutcome::Queued);
+        assert_eq!(world.state().flow.lock().unwrap().held_requests.len(), 1);
+        world.hold_leader_waiting(project, &vexa);
+
+        crate::commands::team::set_agent_paused_exec(
+            world.app.handle(),
+            crate::commands::team::SetAgentPausedArgs { project_id: project, agent: vexa.clone(), paused: false },
+        )
+        .expect("vexa despausada");
+
+        assert_eq!(world.wait_wake(project, &vexa).await, ["revise o login"]);
+        assert!(world.state().flow.lock().unwrap().held_requests.is_empty());
+    }
+
+    #[test]
+    fn fila_so_junta_pedidos_do_mesmo_card_e_canal_sem_retorno_pendente() {
+        let world = world();
+        let project = world.project();
+        let key = SessionKey { project_id: project, agent: Agent::axiom() };
+        let job = |text: &str, item: Option<&str>, run: u64| QueuedJob {
+            db_id: None,
+            text: text.to_string(),
+            context: RequestContext::new(Some(run), item.map(str::to_string), None),
+            queued_at: Instant::now(),
+        };
+        let mut answering = job("responda a Vexa", Some("A"), 5);
+        answering.context.reply_to = Some(Agent::vexa());
+        world.state().flow.lock().unwrap().pending.insert(
+            key.clone(),
+            VecDeque::from([
+                job("primeiro de A", Some("A"), 1),
+                job("segundo de A", Some("A"), 2),
+                job("de B", Some("B"), 3),
+                job("terceiro de A", Some("A"), 4),
+                answering,
+            ]),
+        );
+        let drain = || drain_next_jobs_with_db(None, &world.state(), key.clone()).expect("fila");
+
+        let (combined, extra_runs) = combine_queued_jobs(Locale::PtBr, drain());
+        assert_eq!(combined.context.item_id.as_deref(), Some("A"));
+        assert!(combined.text.contains("primeiro de A") && combined.text.contains("segundo de A"), "{}", combined.text);
+        assert!(!combined.text.contains("de B"), "{}", combined.text);
+        assert_eq!(extra_runs, [2]);
+
+        let texts = |jobs: Vec<QueuedJob>| jobs.into_iter().map(|job| job.text).collect::<Vec<_>>();
+        assert_eq!(texts(drain()), ["de B"]);
+        assert_eq!(texts(drain()), ["terceiro de A"], "pedido com retorno pendente não entra no mesmo turno");
+        let last = drain();
+        assert_eq!(last[0].context.reply_to, Some(Agent::vexa()), "reply_to do pedido segue com ele");
+    }
+
+    #[tokio::test]
+    async fn esperas_avisos_e_pedidos_segurados_atravessam_o_reinicio() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let (axiom, vexa) = (Agent::axiom(), Agent::vexa());
+        // Agentes pausados: na volta tudo fica segurado de novo, sem abrir a CLI.
+        world.db().set_agent_paused(project, axiom.clone(), true).expect("axiom pausado");
+        world.db().set_agent_paused(project, vexa.clone(), true).expect("vexa pausada");
+        {
+            let state = world.state();
+            let mut flow = state.flow.lock().unwrap();
+            flow.waiting.entry(project).or_default().push_back(WaitingDelegation {
+                base: vexa.clone(),
+                text: "etapa 2".to_string(),
+                context: RequestContext::new(None, Some(item.clone()), None),
+                reason: WaitingReason::Paused,
+                queued_at: Instant::now(),
+            });
+            flow.defer_wake(project, axiom.clone(), wake(&axiom, &vexa, Some(&item), "ramo voltou"));
+            flow.held_requests.push(HeldRequest {
+                project_id: project,
+                from: Speaker::from(axiom.clone()),
+                recipient: vexa.clone(),
+                text: "revise".to_string(),
+                context: RequestContext::new(None, None, None),
+            });
+        }
+
+        save_pending(world.app.handle(), &world.state()).expect("snapshot gravado");
+        {
+            let state = world.state();
+            let flow = state.flow.lock().unwrap();
+            assert!(flow.waiting.is_empty() && flow.deferred_wakes.is_empty() && flow.held_requests.is_empty());
+        }
+
+        restore_pending(world.app.handle()).expect("snapshot restaurado");
+        tokio::time::sleep(WAKE_SETTLE).await;
+
+        let state = world.state();
+        let flow = state.flow.lock().unwrap();
+        assert_eq!(flow.waiting.get(&project).map(VecDeque::len), Some(1));
+        assert_eq!(flow.deferred_wakes.get(&(project, axiom.clone())).map(Vec::len), Some(1));
+        assert_eq!(flow.held_requests.len(), 1);
+        assert_eq!(flow.held_requests[0].text, "revise");
+        drop(flow);
+        assert_eq!(
+            world.db().load_settings().unwrap().get(crate::db::SETTING_PENDING_ORCHESTRATION).map(String::as_str),
+            Some("{}"),
+            "o snapshot é consumido na abertura"
         );
     }
 }

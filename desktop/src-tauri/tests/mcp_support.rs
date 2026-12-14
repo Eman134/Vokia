@@ -202,6 +202,29 @@ pub fn build_app(data_dir: &std::path::Path) -> tauri::App {
     app.manage(db);
     app.manage(crate::providers::ProviderRegistry::load(data_dir));
     app.manage(agents);
-    app.manage(crate::state::AppState::new(Ok(std::path::PathBuf::from("claude"))));
+    app.manage(crate::state::AppState::default());
     app
+}
+
+// O app não tem provedor padrão: o teste escolhe o "claude" como LLM padrão, apontando para a CLI falsa.
+pub fn use_fake_claude(app: &tauri::App, program: &std::path::Path) {
+    use tauri::Manager;
+    let providers = app.state::<crate::providers::ProviderRegistry>();
+    let mut claude = providers.get("claude").expect("preset claude");
+    claude.default_command = format!("'{}'", program.display());
+    providers.save_provider(claude).expect("provedor falso");
+    let target = crate::orchestrator::fallback::LlmTarget {
+        cli: "claude".to_string(),
+        model_tier: None,
+        model: None,
+        reasoning_effort: None,
+    };
+    app.state::<crate::db::DbState>()
+        .require()
+        .expect("banco de teste")
+        .save_setting(
+            crate::db::SETTING_ACTIVE_LLM,
+            &serde_json::to_string(&target).expect("LLM padrão"),
+        )
+        .expect("LLM padrão salvo");
 }

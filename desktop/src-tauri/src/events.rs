@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::claude::{ConsoleKind, LimitName, TurnActivity, TurnUsage};
 use crate::orchestrator::fallback::TemporaryOverride;
@@ -37,6 +37,14 @@ impl Speaker {
 impl Serialize for Speaker {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(self.as_str())
+    }
+}
+
+// Remetente que não existe mais nesta instância volta como Foreign, como na leitura do histórico.
+impl<'de> Deserialize<'de> for Speaker {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = String::deserialize(deserializer)?;
+        Ok(Speaker::parse(&raw).unwrap_or(Speaker::Foreign(raw)))
     }
 }
 

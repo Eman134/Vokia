@@ -7,7 +7,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde_json::{json, Value};
 use tauri::Manager;
 
-use super::backlog_tests::{world, Caller, World};
+use super::backlog_tests::{world_with_default_llm as world, Caller, World};
 use crate::db::NewProject;
 use crate::projects::worktree::project_worktrees_dir;
 
