@@ -20,25 +20,30 @@ interface FenceRules {
 }
 
 // No chat a cerca é estrita, para que "```npm run build```" numa linha continue sendo código inline.
-const CHAT_FENCES: FenceRules = { open: /^```\s*([\w+#.-]*)\s*$/, close: /^```\s*$/ }
+const CHAT_FENCES: FenceRules = { open: /^(```|~~~)\s*([\w+#.-]*)\s*$/, close: /^(```|~~~)\s*$/ }
 // Com taskList vale a regra de toggle_check e de artifactChecks.ts: toda linha que começa com ``` (após espaços) abre ou fecha cerca.
-const TASK_FENCES: FenceRules = { open: /^\s*```\s*([\w+#.-]*).*$/, close: /^\s*```/ }
+const TASK_FENCES: FenceRules = { open: /^\s*(```|~~~)\s*([\w+#.-]*).*$/, close: /^\s*(```|~~~)/ }
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/
 const QUOTE = /^\s{0,3}>\s?(.*)$/
-const UL_ITEM = /^\s*[-*+]\s+(.*)$/
-const OL_ITEM = /^\s*\d+[.)]\s+(.*)$/
+const UL_ITEM = /^(\s*)[-*+]\s+(.*)$/
+const OL_ITEM = /^(\s*)(\d+)[.)]\s+(.*)$/
 // Mesma regra de set_artifact_check no backend: só "- [ ]" e "- [x]", com o índice contado na ordem do texto fora de blocos de código.
 const TASK_ITEM = /^\s*- \[( |x|X)\](.*)$/
 const TABLE_SEPARATOR_CELL = /^:?-{1,}:?$/
-const CODE_SPAN = /`([^`]+)`/g
+const CODE_SPAN = /(`+)([^`][\s\S]*?)\1/g
+const IMAGE = /!\[([^\]]*)\]\((https?:\/\/[^\s)]+|file:\/\/[^\s)]+|data:image\/(?:png|jpeg|webp|gif);base64,[^\s)]+)\)/g
 const LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+|file:\/\/[^\s)]+|artifact-group:(?:\/\/)?[^\s)]+|artifact:(?:\/\/)?[^\s)]+)\)/g
+const ANGLE_AUTOLINK = /&lt;(https?:\/\/[^\s<>]+)&gt;/g
+const BARE_URL = /(^|[\s(])(https?:\/\/[^\s<>\])"']+)/g
 const FILE_ICON_SVG =
   '<svg viewBox="0 0 20 20" class="size-3.5 shrink-0 text-muted" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5h6.2l3.8 3.8v9.2a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z" /><path d="M11.5 3.5v3.8h4" /></svg>'
 const GROUP_ICON_SVG =
   '<svg viewBox="0 0 20 20" class="size-3.5 shrink-0 text-muted" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3.4l1.6 1.5h6A1.5 1.5 0 0 1 17 8v6.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5Z" /></svg>'
+const BOLD_ITALIC = /\*\*\*(?=\S)(.+?)(?<=\S)\*\*\*|___(?=\S)(.+?)(?<=\S)___/g
 const BOLD = /\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__/g
 const STRIKE = /~~(?=\S)(.+?)(?<=\S)~~/g
+const HIGHLIGHT = /==(?=\S)(.+?)(?<=\S)==/g
 const ITALIC_STAR = /(^|[^*\w])\*(?=\S)([^*]+?)(?<=\S)\*(?!\*)/g
 const ITALIC_UNDER = /(^|[^_\w])_(?=\S)([^_]+?)(?<=\S)_(?![_\w])/g
 const PLACEHOLDER = /\u0000(\d+)\u0000/g
@@ -262,8 +267,11 @@ function formatInline(
   const hold = (html: string): string => `\u0000${stash.push(html) - 1}\u0000`
 
   let text = raw.replace(/\u0000/g, '')
-  text = text.replace(CODE_SPAN, (_, code: string) => hold(`<code>${escapeHtml(code)}</code>`))
+  text = text.replace(CODE_SPAN, (_, _ticks: string, code: string) => hold(`<code>${escapeHtml(code.trim())}</code>`))
   text = escapeHtml(text)
+  text = text.replace(IMAGE, (_, alt: string, url: string) =>
+    hold(`<img src="${url}" alt="${alt}" class="my-1 max-w-full rounded-md border border-line" loading="lazy" />`),
+  )
   text = text.replace(LINK, (_, label: string, url: string) =>
     hold(
       url.startsWith('artifact-group:')
@@ -275,9 +283,19 @@ function formatInline(
             : `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`,
     ),
   )
+  text = text.replace(ANGLE_AUTOLINK, (_, url: string) =>
+    hold(`<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`),
+  )
+  text = text.replace(BARE_URL, (_, prefix: string, rawUrl: string) => {
+    const clean = rawUrl.replace(/[.,;:!?]+$/, '')
+    const trailing = rawUrl.slice(clean.length)
+    return `${prefix}${hold(`<a href="${clean}" target="_blank" rel="noopener noreferrer">${clean}</a>`)}${trailing}`
+  })
   text = text
+    .replace(BOLD_ITALIC, (_, a: string | undefined, b: string | undefined) => `<strong><em>${a ?? b}</em></strong>`)
     .replace(BOLD, (_, a: string | undefined, b: string | undefined) => `<strong>${a ?? b}</strong>`)
     .replace(STRIKE, '<del>$1</del>')
+    .replace(HIGHLIGHT, '<mark class="rounded-xs bg-warn-soft px-0.5 text-ink">$1</mark>')
     .replace(ITALIC_STAR, '$1<em>$2</em>')
     .replace(ITALIC_UNDER, '$1<em>$2</em>')
     .replace(/\\([\\`*_{}[\]()#+\-.!|~])/g, '$1')
@@ -287,6 +305,83 @@ function formatInline(
   text = highlightArtifactMentions(text, artifactMentions)
   text = highlightArtifactGroupMentions(text, artifactGroupMentions)
   return text.replace(PLACEHOLDER, (_, index: string) => stash[Number(index)])
+}
+
+interface ParsedListLine {
+  indent: number
+  tag: 'ul' | 'ol'
+  start: number
+  content: string
+  taskMatch: RegExpExecArray | null
+}
+
+function parseListLine(line: string, tasks: TaskCounter | null): ParsedListLine | null {
+  const ul = UL_ITEM.exec(line)
+  if (ul) {
+    return {
+      indent: ul[1].length,
+      tag: 'ul',
+      start: 1,
+      content: ul[2],
+      taskMatch: tasks !== null ? TASK_ITEM.exec(line) : null,
+    }
+  }
+  const ol = OL_ITEM.exec(line)
+  if (ol) {
+    return {
+      indent: ol[1].length,
+      tag: 'ol',
+      start: Number(ol[2]),
+      content: ol[3],
+      taskMatch: null,
+    }
+  }
+  return null
+}
+
+function renderNestedList(
+  lines: readonly string[],
+  startIdx: number,
+  endIdx: number,
+  mentions: readonly MentionAgent[],
+  taskMentions: readonly MentionTask[],
+  artifactMentions: readonly MentionArtifact[],
+  artifactGroupMentions: readonly MentionArtifactGroup[],
+  tasks: TaskCounter | null,
+): { html: string; nextIdx: number } {
+  const first = parseListLine(lines[startIdx], tasks)
+  if (!first) return { html: '', nextIdx: startIdx + 1 }
+  const baseIndent = first.indent
+  const tag = first.tag
+  const startAttr = tag === 'ol' && first.start !== 1 ? ` start="${first.start}"` : ''
+  const items: string[] = []
+  let i = startIdx
+
+  while (i < endIdx) {
+    const parsed = parseListLine(lines[i], tasks)
+    if (!parsed || parsed.indent < baseIndent || (parsed.indent === baseIndent && parsed.tag !== tag)) {
+      break
+    }
+    if (parsed.indent > baseIndent) {
+      const nested = renderNestedList(lines, i, endIdx, mentions, taskMentions, artifactMentions, artifactGroupMentions, tasks)
+      if (items.length > 0) {
+        const last = items[items.length - 1]
+        items[items.length - 1] = last.replace(/<\/li>$/, `${nested.html}</li>`)
+      } else {
+        items.push(`<li>${nested.html}</li>`)
+      }
+      i = nested.nextIdx
+      continue
+    }
+    const li =
+      parsed.taskMatch && tasks
+        ? taskListItem(parsed.taskMatch, tasks.next++, mentions, taskMentions, artifactMentions, artifactGroupMentions)
+        : `<li>${formatInline(parsed.content, mentions, taskMentions, artifactMentions, artifactGroupMentions)}</li>`
+    items.push(li)
+    i++
+  }
+
+  return { html: `<${tag}${startAttr}>${items.join('')}</${tag}>`, nextIdx: i }
 }
 
 function renderBlocks(
@@ -306,14 +401,17 @@ function renderBlocks(
 
     const fence = fences.open.exec(line)
     if (fence) {
+      const marker = fence[1]
       const code: string[] = []
       i++
-      while (i < lines.length && !fences.close.test(lines[i])) {
+      while (i < lines.length) {
+        const closeMatch = fences.close.exec(lines[i])
+        if (closeMatch && closeMatch[1] === marker) break
         code.push(lines[i])
         i++
       }
       i++ // pula a cerca de fechamento (ou o fim do texto)
-      const lang = fence[1] ? ` class="language-${escapeHtml(fence[1])}"` : ''
+      const lang = fence[2] ? ` class="language-${escapeHtml(fence[2])}"` : ''
       html.push(`<pre><code${lang}>${escapeHtml(code.join('\n'))}</code></pre>`)
       continue
     }
@@ -347,20 +445,10 @@ function renderBlocks(
       continue
     }
 
-    const listPattern = UL_ITEM.test(line) ? UL_ITEM : OL_ITEM.test(line) ? OL_ITEM : null
-    if (listPattern !== null) {
-      const tag = listPattern === UL_ITEM ? 'ul' : 'ol'
-      const items: string[] = []
-      while (i < lines.length && listPattern.test(lines[i])) {
-        const task = tasks !== null && listPattern === UL_ITEM ? TASK_ITEM.exec(lines[i]) : null
-        items.push(
-          task && tasks
-            ? taskListItem(task, tasks.next++, mentions, taskMentions, artifactMentions, artifactGroupMentions)
-            : `<li>${formatInline(listPattern.exec(lines[i])![1], mentions, taskMentions, artifactMentions, artifactGroupMentions)}</li>`,
-        )
-        i++
-      }
-      html.push(`<${tag}>${items.join('')}</${tag}>`)
+    if (UL_ITEM.test(line) || OL_ITEM.test(line)) {
+      const list = renderNestedList(lines, i, lines.length, mentions, taskMentions, artifactMentions, artifactGroupMentions, tasks)
+      html.push(list.html)
+      i = list.nextIdx
       continue
     }
 

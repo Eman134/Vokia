@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { onEvent } from '../team/eventRegistry'
 import { useProjects } from '../projects/useProjects'
 import { useFeed } from '../team/useFeed'
+import { useNavigation } from '../../shell/useNavigation'
 import { useMoments } from '../balloon/useMoments'
 import type { VokiaMessage } from '../team/events'
 import {
@@ -61,9 +62,11 @@ export const useBacklog = defineStore('backlog', () => {
   const loading = ref(false)
   const loadError = ref<string | null>(null)
   const requestDraft = ref<NewRequestDraft | null>(null)
+  const openInTasksAfterCreate = ref(false)
   const creating = ref(false)
   const createdProposals = ref<string[]>([])
   const feed = useFeed()
+  const navigation = useNavigation()
   const projects = useProjects()
   const queues = new Map<string, ItemQueue>()
   let loadSeq = 0
@@ -120,16 +123,18 @@ export const useBacklog = defineStore('backlog', () => {
     openId.value = null
   }
 
-  function startRequest(prefill?: Partial<NewRequestDraft>): void {
+  function startRequest(prefill?: Partial<NewRequestDraft>, options?: { openInTasks?: boolean }): void {
     if (!projects.selected) {
       feed.notify(NEW_REQUEST_NO_PROJECT_NOTICE)
       return
     }
+    openInTasksAfterCreate.value = Boolean(options?.openInTasks)
     requestDraft.value = { title: '', description: '', origin: ORIGIN_USER, links: [], ...prefill }
   }
 
   function discardRequest(): void {
     requestDraft.value = null
+    openInTasksAfterCreate.value = false
   }
 
   function cancelRequest(): void {
@@ -143,6 +148,7 @@ export const useBacklog = defineStore('backlog', () => {
     if (!draft || projectId === undefined || !title || creating.value) return false
     creating.value = true
     try {
+      const shouldOpenInTasks = openInTasksAfterCreate.value
       const created = await createBacklogItem(projectId, {
         title,
         description: draft.description.trim() || undefined,
@@ -151,7 +157,10 @@ export const useBacklog = defineStore('backlog', () => {
       }, options?.workspace)
       if (requestDraft.value === draft) discardRequest()
       if (loadedProjectId.value === projectId) items.value = [...items.value, created]
-      if (options?.openThread) {
+      if (shouldOpenInTasks) {
+        navigation.goTo('backlog')
+        open(created.id)
+      } else if (options?.openThread) {
         feed.showScreen({ kind: 'thread', itemId: created.id })
       }
       return true

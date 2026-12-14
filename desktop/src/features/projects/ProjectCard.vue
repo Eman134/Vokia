@@ -5,7 +5,8 @@ import { ICON_BUTTON_CLASSES } from '../../ui/handDrawn'
 import UiBadge from '../../ui/UiBadge.vue'
 import UiButton from '../../ui/UiButton.vue'
 import ProjectIcon from './ProjectIcon.vue'
-import { projectColorOf } from './projectColors'
+import { projectColorCss, projectColorOf } from './projectColors'
+import { isCustomProjectImage } from './projectIcons'
 import { PROJECTS_COPY } from './projetosCopy'
 import type { Project } from './projectsApi'
 
@@ -14,7 +15,13 @@ const emit = defineEmits<{ open: []; edit: []; pin: []; graph: []; scan: []; fil
 
 const { t } = useI18n()
 
-const spineColor = computed(() => `var(--color-project-${projectColorOf(props.project)})`)
+const iconColor = computed(() => projectColorOf(props.project))
+const hasCustomImage = computed(() => isCustomProjectImage(props.project.symbol))
+const iconBadgeStyle = computed(() => ({
+  backgroundColor: hasCustomImage.value
+    ? 'transparent'
+    : `color-mix(in srgb, ${projectColorCss(iconColor.value)} 14%, transparent)`,
+}))
 const path = computed(() => props.project.path || PROJECTS_COPY.emptyPath)
 const originLabel = computed(() =>
   props.project.originKind === 'github'
@@ -26,26 +33,28 @@ const originLabel = computed(() =>
 <template>
   <article
     :class="[
-      'relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-md border bg-surface p-4 pl-5.5 shadow-paper transition-[border-color,transform] duration-150 ease-out hover:border-ink/25 motion-reduce:transition-none',
+      'relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-xl border bg-surface p-4 shadow-paper transition-[border-color,transform] duration-150 ease-out hover:border-ink/25 motion-reduce:transition-none',
       project.selected ? 'border-ink/30 ring-1 ring-ink/15' : 'border-line',
     ]"
     data-testid="project-card"
   >
-    <span class="absolute inset-y-0 left-0 w-1.5" :style="{ backgroundColor: spineColor }" aria-hidden="true" />
-
     <header class="flex min-w-0 flex-wrap items-start justify-between gap-2">
       <div class="flex min-w-[9rem] flex-1 items-center gap-2.5">
-        <ProjectIcon
-          :icon="project.symbol"
-          :color="projectColorOf(project)"
-          class="size-8 shrink-0"
-          data-testid="project-card-icon"
-        />
+        <span
+          class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-line/60"
+          :style="iconBadgeStyle"
+        >
+          <ProjectIcon
+            :icon="project.symbol"
+            :color="iconColor"
+            :class="hasCustomImage ? 'size-full' : 'size-4.5'"
+            data-testid="project-card-icon"
+          />
+        </span>
         <div class="min-w-0">
           <div class="flex min-w-0 flex-wrap items-center gap-1.5">
             <h2 class="truncate text-card-title font-bold text-ink">{{ project.name }}</h2>
             <UiBadge v-if="project.selected" status="livre" label="Ativo" />
-            <UiBadge v-if="project.pinned" status="lote" :label="t('projects.pinned')" />
           </div>
           <p class="truncate font-mono text-meta text-muted" :title="path">{{ path }}</p>
         </div>
@@ -67,14 +76,14 @@ const originLabel = computed(() =>
         </button>
         <button
           type="button"
-          :class="[ICON_BUTTON_CLASSES, 'size-7!', project.pinned ? 'text-accent' : '']"
+          :class="[ICON_BUTTON_CLASSES, 'size-7!', project.pinned ? 'bg-accent-soft/60 text-accent!' : '']"
           :title="project.pinned ? t('projects.unpin') : t('projects.pin')"
           :aria-label="project.pinned ? t('projects.unpin') : t('projects.pin')"
           :disabled="!project.pinned && project.path.trim() === ''"
           data-testid="project-card-pin"
           @click="emit('pin')"
         >
-          <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="size-3.5" viewBox="0 0 16 16" :fill="project.pinned ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9.8 2.2 13.8 6.2 11.4 7.3 9.7 10.6 5.4 6.3 8.7 4.6Z" />
             <path d="M6.8 9.2 2.5 13.5" />
           </svg>
