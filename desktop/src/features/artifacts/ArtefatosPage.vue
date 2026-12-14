@@ -457,6 +457,9 @@ async function contextDelete(): Promise<void> {
   closeContextMenu()
   if (!entry) return
   const artifactId = entry.plan ? planArtifactId(entry.id) : entry.id
+  if (opened.value && (opened.value.id === entry.id || opened.value.id === artifactId)) {
+    back()
+  }
   await artifacts.remove(artifactId)
 }
 

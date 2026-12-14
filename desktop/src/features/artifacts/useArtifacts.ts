@@ -242,11 +242,12 @@ export const useArtifacts = defineStore('artifacts', () => {
   }
 
   async function remove(id: string): Promise<boolean> {
+    const wasCurrent = current.value?.id === id
+    if (wasCurrent) current.value = null
     const removed = await write(async (projectId) => {
       await deleteArtifact(projectId, id)
       return true
     })
-    if (removed && current.value?.id === id) current.value = null
     return removed === true
   }
 
