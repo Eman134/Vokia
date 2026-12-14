@@ -88,6 +88,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   const dragOverComposer = ref(false)
   const openFiles = ref<string[]>([])
   const pinnedFiles = ref<Set<string>>(new Set())
+  const previewFilePath = ref<string | null>(null)
   const editorLayout = ref<WorkspaceEditorLayout>('hidden')
   const editorWidthPct = ref(readStoredEditorWidthPct())
   const dirtyFiles = ref<Set<string>>(new Set())
@@ -266,9 +267,26 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     }
   }
 
+  function keepFileOpen(relativePath: string): void {
+    if (previewFilePath.value === relativePath) {
+      previewFilePath.value = null
+    }
+  }
+
   async function openFile(relativePath: string): Promise<void> {
     if (!openFiles.value.includes(relativePath)) {
-      openFiles.value = [...openFiles.value, relativePath]
+      const prevPreview = previewFilePath.value
+      if (
+        prevPreview &&
+        prevPreview !== relativePath &&
+        !pinnedFiles.value.has(prevPreview) &&
+        !dirtyFiles.value.has(prevPreview)
+      ) {
+        openFiles.value = openFiles.value.map((p) => (p === prevPreview ? relativePath : p))
+      } else {
+        openFiles.value = [...openFiles.value, relativePath]
+      }
+      previewFilePath.value = relativePath
     }
     activeFilePath.value = relativePath
     if (editorLayout.value === 'hidden' || editorLayout.value === 'collapsed') {
@@ -281,6 +299,16 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     if (!openFiles.value.includes(relativePath)) {
       await openFile(relativePath)
       return
+    }
+    const prevPreview = previewFilePath.value
+    if (
+      prevPreview &&
+      prevPreview !== relativePath &&
+      !pinnedFiles.value.has(prevPreview) &&
+      !dirtyFiles.value.has(prevPreview)
+    ) {
+      openFiles.value = openFiles.value.filter((p) => p !== prevPreview)
+      previewFilePath.value = null
     }
     activeFilePath.value = relativePath
     if (editorLayout.value === 'hidden' || editorLayout.value === 'collapsed') {
@@ -298,6 +326,9 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   async function closeOpenFile(relativePath: string): Promise<void> {
     const idx = openFiles.value.indexOf(relativePath)
     if (idx === -1) return
+    if (previewFilePath.value === relativePath) {
+      previewFilePath.value = null
+    }
     const nextList = openFiles.value.filter((path) => path !== relativePath)
     openFiles.value = nextList
     if (dirtyFiles.value.has(relativePath)) {
@@ -427,8 +458,10 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     const has = dirtyFiles.value.has(relativePath)
     if (has === dirty) return
     const next = new Set(dirtyFiles.value)
-    if (dirty) next.add(relativePath)
-    else next.delete(relativePath)
+    if (dirty) {
+      next.add(relativePath)
+      keepFileOpen(relativePath)
+    } else next.delete(relativePath)
     dirtyFiles.value = next
   }
 
@@ -442,6 +475,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
 
   function togglePinTab(relativePath: string): void {
     if (!openFiles.value.includes(relativePath)) return
+    keepFileOpen(relativePath)
     const nextPins = new Set(pinnedFiles.value)
     if (nextPins.has(relativePath)) nextPins.delete(relativePath)
     else nextPins.add(relativePath)
@@ -572,6 +606,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     const root = activeRoot.value
     const rel = activeFilePath.value
     if (id === null || !root || !rel) return false
+    keepFileOpen(rel)
     fileSaving.value = true
     fileError.value = null
     try {
@@ -703,6 +738,8 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     registerComposerDropHandler,
     openFiles,
     pinnedFiles,
+    previewFilePath,
+    keepFileOpen,
     editorLayout,
     editorWidthPct,
     dirtyFiles,

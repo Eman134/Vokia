@@ -464,8 +464,10 @@ function diffPrefix(kind: string): string {
             path === tree.activeFilePath
               ? 'bg-surface font-medium text-ink'
               : 'text-muted hover:bg-hover hover:text-ink',
+            tree.previewFilePath === path ? 'italic' : '',
             dragOverTabPath === path ? 'ring-1 ring-accent bg-accent-soft/40' : '',
           ]"
+          @dblclick="tree.keepFileOpen(path)"
           @dragstart="onTabDragStart($event, path)"
           @dragover.prevent="onTabDragOver($event, path)"
           @dragleave="dragOverTabPath === path && (dragOverTabPath = null)"
