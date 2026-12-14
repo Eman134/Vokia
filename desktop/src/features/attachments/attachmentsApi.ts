@@ -67,3 +67,19 @@ export function listenFileDrops(onPaths: (paths: string[]) => void): Promise<Unl
     }
   })
 }
+
+export function listenFileDropEvents(handlers: {
+  onHover?: (over: boolean) => void
+  onDrop: (paths: string[]) => void
+}): Promise<UnlistenFn> {
+  return getCurrentWebview().onDragDropEvent((event) => {
+    if (event.payload.type === 'enter' || event.payload.type === 'over') {
+      handlers.onHover?.(true)
+    } else if (event.payload.type === 'leave') {
+      handlers.onHover?.(false)
+    } else if (event.payload.type === DROP_EVENT_TYPE) {
+      handlers.onHover?.(false)
+      handlers.onDrop(event.payload.paths)
+    }
+  })
+}

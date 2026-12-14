@@ -13,6 +13,7 @@ import AgentPicker from '../agents/AgentPicker.vue'
 import AgentPortrait from './AgentPortrait.vue'
 import AttachmentChips from '../attachments/AttachmentChips.vue'
 import InlineAttachmentChip from '../attachments/InlineAttachmentChip.vue'
+import { listenFileDropEvents } from '../attachments/attachmentsApi'
 import UiImageViewer from '../../ui/UiImageViewer.vue'
 import { useAttachmentPreviews } from '../attachments/useAttachmentPreviews'
 import {
@@ -170,13 +171,37 @@ function insertWorkspaceFileMention(absolutePath: string, relativePath?: string)
 }
 
 let unregisterDropHandler: (() => void) | null = null
+let stopNativeFileDrops: (() => void) | undefined
+let composerUnmounted = false
 onMounted(() => {
   unregisterDropHandler = workspaceTree.registerComposerDropHandler(async (absolutePath) => {
     if (isThreadDone.value) return
     insertWorkspaceFileMention(absolutePath)
   })
+  void listenFileDropEvents({
+    onHover(over) {
+      if (!isThreadDone.value) dragOverFile.value = over
+    },
+    onDrop(paths) {
+      dragOverFile.value = false
+      if (!isThreadDone.value && paths.length > 0) {
+        void attachments.addPaths(paths)
+      }
+    },
+  })
+    .then((stop) => {
+      if (composerUnmounted) {
+        stop()
+      } else {
+        stopNativeFileDrops = stop
+      }
+    })
+    .catch(() => {})
 })
 onUnmounted(() => {
+  composerUnmounted = true
+  stopNativeFileDrops?.()
+  stopNativeFileDrops = undefined
   unregisterDropHandler?.()
   unregisterDropHandler = null
 })
@@ -514,10 +539,15 @@ function onBackspace(event: KeyboardEvent): void {
   attachments.remove(last.id)
 }
 
-// Só intercepta quando há arquivo (ex.: print); colar texto segue o caminho padrão do campo.
+// Só intercepta quando há arquivo (ex.: print ou arquivo copiado); colar texto segue o caminho padrão do campo.
 async function onPaste(event: ClipboardEvent): Promise<void> {
   if (isThreadDone.value) return
-  const files = Array.from(event.clipboardData?.files ?? [])
+  const directFiles = Array.from(event.clipboardData?.files ?? [])
+  const itemFiles = Array.from(event.clipboardData?.items ?? [])
+    .filter((item) => item.kind === 'file')
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => file !== null)
+  const files = directFiles.length > 0 ? directFiles : itemFiles
   if (files.length === 0) return
   event.preventDefault()
   const start = field.value?.selectionStart ?? draft.value.length
