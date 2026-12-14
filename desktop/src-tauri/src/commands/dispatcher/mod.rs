@@ -164,6 +164,9 @@ const fn default_policy_for(name: &str) -> CommandPolicy {
         "list_turn_checkpoints",
         "preview_turn_checkpoint",
         "diff_turn_checkpoints",
+        "get_card_diff",
+        "check_card_pr",
+        "get_card_git_status",
         "get_turn_plan",
         "list_providers",
         "check_provider_status",
@@ -286,6 +289,12 @@ fn is_project_scoped(name: &str) -> bool {
             | "restore_turn_checkpoint"
             | "restore_checkpoint"
             | "run_project_checks"
+            | "get_card_diff"
+            | "return_card_with_comments"
+            | "accept_card_review"
+            | "open_card_pr"
+            | "check_card_pr"
+            | "get_card_git_status"
             | "get_turn_plan"
             | "get_usage_analytics"
             | "global_search"
@@ -472,6 +481,12 @@ const COMMANDS: &[CommandMeta] = &[
     confirm_by_user("orchestration", "restore_turn_checkpoint", empty_object_schema),
     confirm_by_user("orchestration", "restore_checkpoint", empty_object_schema),
     exposed("orchestration", "run_project_checks", schema_project_id),
+    exposed("orchestration", "get_card_diff", schema_project_id),
+    exposed("orchestration", "return_card_with_comments", empty_object_schema),
+    exposed("orchestration", "accept_card_review", empty_object_schema),
+    exposed("orchestration", "open_card_pr", empty_object_schema),
+    exposed("orchestration", "check_card_pr", schema_project_id),
+    exposed("orchestration", "get_card_git_status", schema_project_id),
     exposed("orchestration", "get_turn_plan", schema_get_turn_plan),
     exposed("providers", "list_providers", empty_object_schema),
     exposed("providers", "check_provider_status", schema_optional_id),
@@ -1139,6 +1154,21 @@ async fn run_inner(
             parse_args(arguments)?,
         )),
         "run_project_checks" => json_result(delivery::run_project_checks_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "get_card_diff" => json_result(delivery::get_card_diff_exec(app, parse_args(arguments)?)),
+        "return_card_with_comments" => json_result(delivery::return_card_with_comments_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "accept_card_review" => json_result(delivery::accept_card_review_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "open_card_pr" => json_result(delivery::open_card_pr_exec(app, parse_args(arguments)?)),
+        "check_card_pr" => json_result(delivery::check_card_pr_exec(app, parse_args(arguments)?)),
+        "get_card_git_status" => json_result(delivery::get_card_git_status_exec(
             app,
             parse_args(arguments)?,
         )),

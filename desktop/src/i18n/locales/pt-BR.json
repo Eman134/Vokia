@@ -913,7 +913,35 @@
       "viewTechnicalDetail": "Ver detalhe técnico",
       "graphTitle": "Grafo e contexto da mensagem"
     },
-    "checkpoints": {
+    "delivery": {
+    "diff": {
+      "openButton": "Ver diff",
+      "noWorktreeReason": "Indisponível: o card não possui worktree ativo",
+      "title": "Diff · {id}",
+      "scopeLastTurn": "Último turno",
+      "scopeCard": "Card",
+      "scopeBranch": "Branch vs main",
+      "loading": "Carregando diff…",
+      "empty": "Nenhuma alteração encontrada neste escopo.",
+      "addComment": "Comentar nesta linha",
+      "commentPlaceholder": "Escreva o ajuste para esta linha…",
+      "saveDraft": "Adicionar comentário",
+      "draftComments": "{count} comentário(s) em rascunho",
+      "turnIntoCard": "Virar pedido",
+      "returnToAuthor": "Devolver ao autor",
+      "accept": "Aceitar"
+    },
+    "pr": {
+      "openButton": "Abrir PR",
+      "opening": "Abrindo PR…",
+      "merged": "mesclado",
+      "closed": "fechado",
+      "ciFailed": "CI falhou",
+      "ciPassed": "CI passou",
+      "ciRunning": "CI rodando"
+    }
+  },
+  "checkpoints": {
     "revertBeforeTurn": "Voltar para antes deste turno",
     "agentBusyReason": "Indisponível enquanto {agent} trabalha neste worktree",
     "checkingFiles": "Calculando arquivos a restaurar…",
@@ -3117,6 +3145,34 @@
           "failed": "Falha ao salvar na memória"
         }
       }
+    }
+  },
+  "delivery": {
+    "diff": {
+      "openButton": "Ver diff",
+      "noWorktreeReason": "Indisponível: o card não possui worktree ativo",
+      "title": "Diff · {id}",
+      "scopeLastTurn": "Último turno",
+      "scopeCard": "Card",
+      "scopeBranch": "Branch vs main",
+      "loading": "Carregando diff…",
+      "empty": "Nenhuma alteração encontrada neste escopo.",
+      "addComment": "Comentar nesta linha",
+      "commentPlaceholder": "Escreva o ajuste para esta linha…",
+      "saveDraft": "Adicionar comentário",
+      "draftComments": "{count} comentário(s) em rascunho",
+      "turnIntoCard": "Virar pedido",
+      "returnToAuthor": "Devolver ao autor",
+      "accept": "Aceitar"
+    },
+    "pr": {
+      "openButton": "Abrir PR",
+      "opening": "Abrindo PR…",
+      "merged": "mesclado",
+      "closed": "fechado",
+      "ciFailed": "CI falhou",
+      "ciPassed": "CI passou",
+      "ciRunning": "CI rodando"
     }
   },
   "checkpoints": {

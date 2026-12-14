@@ -913,7 +913,35 @@
       "viewTechnicalDetail": "View technical detail",
       "graphTitle": "Message graph and context"
     },
-    "checkpoints": {
+    "delivery": {
+    "diff": {
+      "openButton": "View diff",
+      "noWorktreeReason": "Unavailable: card has no active worktree",
+      "title": "Diff · {id}",
+      "scopeLastTurn": "Last turn",
+      "scopeCard": "Card",
+      "scopeBranch": "Branch vs main",
+      "loading": "Loading diff…",
+      "empty": "No changes found in this scope.",
+      "addComment": "Comment on this line",
+      "commentPlaceholder": "Describe the requested change for this line…",
+      "saveDraft": "Add comment",
+      "draftComments": "{count} draft comment(s)",
+      "turnIntoCard": "Turn into card",
+      "returnToAuthor": "Return to author",
+      "accept": "Accept"
+    },
+    "pr": {
+      "openButton": "Open PR",
+      "opening": "Opening PR…",
+      "merged": "merged",
+      "closed": "closed",
+      "ciFailed": "CI failed",
+      "ciPassed": "CI passed",
+      "ciRunning": "CI running"
+    }
+  },
+  "checkpoints": {
     "revertBeforeTurn": "Revert to before this turn",
     "agentBusyReason": "Unavailable while {agent} is working in this worktree",
     "checkingFiles": "Checking files to restore…",
@@ -3117,6 +3145,34 @@
           "failed": "Failed to save to memory"
         }
       }
+    }
+  },
+  "delivery": {
+    "diff": {
+      "openButton": "View diff",
+      "noWorktreeReason": "Unavailable: card has no active worktree",
+      "title": "Diff · {id}",
+      "scopeLastTurn": "Last turn",
+      "scopeCard": "Card",
+      "scopeBranch": "Branch vs main",
+      "loading": "Loading diff…",
+      "empty": "No changes found in this scope.",
+      "addComment": "Comment on this line",
+      "commentPlaceholder": "Describe the requested change for this line…",
+      "saveDraft": "Add comment",
+      "draftComments": "{count} draft comment(s)",
+      "turnIntoCard": "Turn into card",
+      "returnToAuthor": "Return to author",
+      "accept": "Accept"
+    },
+    "pr": {
+      "openButton": "Open PR",
+      "opening": "Opening PR…",
+      "merged": "merged",
+      "closed": "closed",
+      "ciFailed": "CI failed",
+      "ciPassed": "CI passed",
+      "ciRunning": "CI running"
     }
   },
   "checkpoints": {

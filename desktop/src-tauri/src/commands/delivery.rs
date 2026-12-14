@@ -325,6 +325,240 @@ pub(crate) fn run_project_checks_exec(
     )
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct GetCardDiffArgs {
+    pub project_id: i64,
+    pub item_id: String,
+    #[serde(default)]
+    pub scope: crate::orchestrator::card_diff::DiffScope,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DiffLineComment {
+    pub path: String,
+    pub line: u32,
+    pub text: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ReturnCardWithCommentsArgs {
+    pub project_id: i64,
+    pub item_id: String,
+    #[serde(default)]
+    pub comments: Vec<DiffLineComment>,
+    #[serde(default)]
+    pub summary: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CardIdActionArgs {
+    pub project_id: i64,
+    pub item_id: String,
+}
+
+pub(crate) fn get_card_diff_exec(
+    app: &AppHandle,
+    args: GetCardDiffArgs,
+) -> Result<crate::orchestrator::card_diff::CardDiffReport, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|e| e.to_string())?;
+    let card = db
+        .read_card(args.project_id, &args.item_id)
+        .map_err(|e| e.to_string())?;
+    let wt = card
+        .worktree_path
+        .as_deref()
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    crate::orchestrator::card_diff::compute_card_diff(&wt, &card.id, args.scope)
+}
+
+pub(crate) fn return_card_with_comments_exec(
+    app: &AppHandle,
+    args: ReturnCardWithCommentsArgs,
+) -> Result<String, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|e| e.to_string())?;
+    let item = db
+        .read_card(args.project_id, &args.item_id)
+        .map_err(|e| e.to_string())?;
+    let mut lines = Vec::new();
+    if let Some(summary) = args.summary.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        lines.push(summary.to_string());
+    }
+    for comment in &args.comments {
+        let text = comment.text.trim();
+        if !text.is_empty() {
+            lines.push(format!("- `{}:{}`: {}", comment.path, comment.line, text));
+        }
+    }
+    if lines.is_empty() {
+        return Err("Informe ao menos um comentário ou motivo para devolver o card.".to_string());
+    }
+    let body = format!(
+        "Revisão do card {} · {} solicitou ajustes:\n{}",
+        item.id,
+        item.title,
+        lines.join("\n")
+    );
+    if item.column.as_deref() != Some("In progress") {
+        db.advance_card(args.project_id, &item.id, "In progress")
+            .map_err(|e| e.to_string())?;
+    }
+    let _ = db.add_card_activity(args.project_id, &item.id, &body);
+    let _ = crate::orchestrator::emit_backlog_changed(app, args.project_id);
+
+    let author = crate::agents::Agent::from_stored(&item.who)
+        .unwrap_or_else(crate::agents::Agent::axiom);
+    let app_clone = app.clone();
+    let item_id = item.id.clone();
+    let project_id = args.project_id;
+    let prompt = body.clone();
+    tauri::async_runtime::spawn(async move {
+        let state = app_clone.state::<AppState>();
+        let ctx = crate::state::RequestContext::new(None, Some(item_id), None);
+        let _ = crate::orchestrator::handle_request_from(
+            &app_clone,
+            &state,
+            &prompt,
+            crate::events::Speaker::User,
+            author,
+            project_id,
+            ctx,
+        )
+        .await;
+    });
+    Ok(body)
+}
+
+pub(crate) fn accept_card_review_exec(app: &AppHandle, args: CardIdActionArgs) -> Result<(), String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|e| e.to_string())?;
+    db.close_card(args.project_id, &args.item_id, "usuario")
+        .map_err(|e| e.to_string())?;
+    let _ = db.add_card_activity(
+        args.project_id,
+        &args.item_id,
+        &format!("Revisão aceita para {}.", args.item_id),
+    );
+    crate::orchestrator::schedule_done_cleanup(app, args.project_id, &args.item_id);
+    let _ = crate::orchestrator::emit_backlog_changed(app, args.project_id);
+    Ok(())
+}
+
+pub(crate) fn open_card_pr_exec(
+    app: &AppHandle,
+    args: CardIdActionArgs,
+) -> Result<crate::orchestrator::pr_watch::PrStatusReport, String> {
+    crate::orchestrator::pr_watch::open_card_pr(app, args.project_id, &args.item_id)
+}
+
+pub(crate) fn check_card_pr_exec(
+    app: &AppHandle,
+    args: CardIdActionArgs,
+) -> Result<crate::orchestrator::pr_watch::PrStatusReport, String> {
+    crate::orchestrator::pr_watch::check_card_pr(app, args.project_id, &args.item_id)
+}
+
+pub(crate) fn get_card_git_status_exec(
+    app: &AppHandle,
+    args: CardIdActionArgs,
+) -> Result<crate::orchestrator::pr_watch::CardGitStatus, String> {
+    crate::orchestrator::pr_watch::card_git_status(app, args.project_id, &args.item_id)
+}
+
+#[tauri::command]
+pub async fn get_card_diff(
+    app: AppHandle,
+    project_id: i64,
+    item_id: String,
+    scope: Option<crate::orchestrator::card_diff::DiffScope>,
+) -> Result<crate::orchestrator::card_diff::CardDiffReport, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        get_card_diff_exec(
+            &app,
+            GetCardDiffArgs {
+                project_id,
+                item_id,
+                scope: scope.unwrap_or_default(),
+            },
+        )
+    })
+    .await
+    .map_err(|error| format!("Falha interna ao calcular diff do card: {error}"))?
+}
+
+#[tauri::command]
+pub async fn return_card_with_comments(
+    app: AppHandle,
+    project_id: i64,
+    item_id: String,
+    comments: Vec<DiffLineComment>,
+    summary: Option<String>,
+) -> Result<String, String> {
+    return_card_with_comments_exec(
+        &app,
+        ReturnCardWithCommentsArgs {
+            project_id,
+            item_id,
+            comments,
+            summary,
+        },
+    )
+}
+
+#[tauri::command]
+pub async fn accept_card_review(
+    app: AppHandle,
+    project_id: i64,
+    item_id: String,
+) -> Result<(), String> {
+    accept_card_review_exec(&app, CardIdActionArgs { project_id, item_id })
+}
+
+#[tauri::command]
+pub async fn open_card_pr(
+    app: AppHandle,
+    project_id: i64,
+    item_id: String,
+) -> Result<crate::orchestrator::pr_watch::PrStatusReport, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_card_pr_exec(&app, CardIdActionArgs { project_id, item_id })
+    })
+    .await
+    .map_err(|error| format!("Falha interna ao abrir PR: {error}"))?
+}
+
+#[tauri::command]
+pub async fn check_card_pr(
+    app: AppHandle,
+    project_id: i64,
+    item_id: String,
+) -> Result<crate::orchestrator::pr_watch::PrStatusReport, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        check_card_pr_exec(&app, CardIdActionArgs { project_id, item_id })
+    })
+    .await
+    .map_err(|error| format!("Falha interna ao consultar PR: {error}"))?
+}
+
+#[tauri::command]
+pub async fn get_card_git_status(
+    app: AppHandle,
+    project_id: i64,
+    item_id: String,
+) -> Result<crate::orchestrator::pr_watch::CardGitStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        get_card_git_status_exec(&app, CardIdActionArgs { project_id, item_id })
+    })
+    .await
+    .map_err(|error| format!("Falha interna ao consultar estado git do card: {error}"))?
+}
+
 #[tauri::command]
 pub async fn run_project_checks(
     app: AppHandle,

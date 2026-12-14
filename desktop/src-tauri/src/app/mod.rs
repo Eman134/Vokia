@@ -197,6 +197,12 @@ pub(crate) fn run() {
             commands::delivery::restore_turn_checkpoint,
             commands::delivery::diff_turn_checkpoints,
             commands::delivery::run_project_checks,
+            commands::delivery::get_card_diff,
+            commands::delivery::return_card_with_comments,
+            commands::delivery::accept_card_review,
+            commands::delivery::open_card_pr,
+            commands::delivery::check_card_pr,
+            commands::delivery::get_card_git_status,
             commands::turn_plan::get_turn_plan,
             // providers
             commands::providers::list_providers,

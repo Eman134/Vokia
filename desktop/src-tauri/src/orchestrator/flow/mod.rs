@@ -182,7 +182,7 @@ pub async fn handle_request(
 }
 
 // O pedido pode vir de quem não é o usuário (o líder devolvendo uma task reprovada pela validação automática).
-pub(super) async fn handle_request_from(
+pub(crate) async fn handle_request_from(
     app: &AppHandle,
     state: &AppState,
     request: &str,

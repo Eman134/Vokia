@@ -649,6 +649,30 @@
         "description": "Runs the project's configured Verification Gate commands (in the card's worktree, if provided). Parameters: projectId, cardId (optional).",
         "whenToUse": "To validate build, typecheck, tests, and lint before calling submit_for_review."
       },
+      "get_card_diff": {
+        "description": "Returns the card's unified diff for scopes last_turn, card, or branch_vs_main. Parameters: projectId, itemId, scope.",
+        "whenToUse": "To review changed files and lines in a card worktree."
+      },
+      "return_card_with_comments": {
+        "description": "Returns the card to In progress sending line-level diff comments to the author agent. Parameters: projectId, itemId, comments, summary.",
+        "whenToUse": "To request changes pointing to specific files and lines."
+      },
+      "accept_card_review": {
+        "description": "Accepts the card review, closes it as Done, and schedules worktree cleanup. Parameters: projectId, itemId.",
+        "whenToUse": "When the card diff is approved in review."
+      },
+      "open_card_pr": {
+        "description": "Pushes the card branch and creates a GitHub PR via gh, linking it to the card. Parameters: projectId, itemId.",
+        "whenToUse": "To open a PR for an accepted card."
+      },
+      "check_card_pr": {
+        "description": "Checks PR state, CI status, merge conflicts, and review comments via gh. Parameters: projectId, itemId.",
+        "whenToUse": "To monitor CI and review activity on a linked PR."
+      },
+      "get_card_git_status": {
+        "description": "Returns branch, additions/deletions, and PR/CI status for a card. Parameters: projectId, itemId.",
+        "whenToUse": "To display summary git status on a card."
+      },
       "get_turn_plan": {
         "description": "Returns the live step plan for an agent's current (or latest) turn. Parameters: agent (required), projectId (optional), cardId (optional).",
         "whenToUse": "To inspect an agent's active step checklist or the latest plan recorded for a card."
