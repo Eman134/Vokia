@@ -22,6 +22,7 @@ export interface PanelCard {
   decisionId: number | null
   permissionId: string | null
   itemId: string | null
+  channelId: number | null
 }
 
 export interface ResolvedEntry {
@@ -74,6 +75,7 @@ export const useDecisions = defineStore('decisions', () => {
       decisionId: null,
       permissionId: permission.id,
       itemId: null,
+      channelId: null,
     })),
     ...pending.value
       .filter((decision) => belongsToSelectedProject(decision.projectId))
@@ -88,6 +90,7 @@ export const useDecisions = defineStore('decisions', () => {
         decisionId: decision.id,
         permissionId: null,
         itemId: decision.itemId ?? null,
+        channelId: decision.channelId ?? null,
       })),
   ])
   const pendingCount = computed(() => cards.value.length)

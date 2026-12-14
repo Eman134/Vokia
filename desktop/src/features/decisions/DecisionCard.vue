@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { Check } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiChip from '../../ui/UiChip.vue'
 import UiField from '../../ui/UiField.vue'
+import UiIcon from '../../ui/UiIcon.vue'
 import { useNavigation } from '../../shell/useNavigation'
 import { extractAttachments } from '../attachments/attachmentBlock'
 import { COLUMN_LABEL } from '../backlog/backlogTypes'
@@ -45,6 +47,9 @@ const isRound = computed(() => props.card.questions.length > 0)
 const isChoice = computed(() => !isRound.value && acceptsTypedAnswer(props.card.kind, props.card.options.length))
 const subject = computed(() => (props.card.kind === 'permissao' ? props.card.detail : props.card.title))
 const chosenAnswer = computed(() => pickAnswer(selected.value, otherText.value))
+const isAttentionKind = computed(
+  () => props.card.kind === 'permissao' || props.card.kind === 'consentimento',
+)
 const isReviewCard = computed(() => props.card.kind === 'validacao' || props.card.kind === 'revisao')
 const validationTask = computed(() =>
   isReviewCard.value && props.card.itemId
@@ -145,11 +150,25 @@ function dismissChoice(): void {
       class="mt-0.5 shrink-0"
     />
     <div :class="asMessage ? 'flex min-w-0 flex-1 flex-col gap-1.5' : 'contents'">
-      <div v-if="asMessage" class="flex flex-wrap items-baseline gap-2">
+      <div v-if="asMessage" class="flex flex-wrap items-center gap-2">
         <span class="text-caption font-semibold text-ink">{{ name }}</span>
-        <span class="text-tiny text-muted">{{ KIND_LABELS[card.kind] }}</span>
+        <span
+          class="rounded-full px-2 py-0.5 text-tiny font-semibold"
+          :class="isAttentionKind ? 'bg-warn-soft text-warn-text' : 'bg-accent-soft text-accent'"
+        >
+          {{ KIND_LABELS[card.kind] }}
+        </span>
       </div>
-      <div :class="asMessage ? 'w-full max-w-xl rounded-md border border-line bg-surface px-3.5 py-2.5 shadow-paper' : 'contents'">
+      <div
+        :class="
+          asMessage
+            ? [
+                'w-full max-w-xl rounded-md border border-line border-l-3 bg-surface p-3.5 shadow-paper',
+                isAttentionKind ? 'border-l-warn' : 'border-l-accent',
+              ]
+            : 'contents'
+        "
+      >
         <template v-if="!asMessage">
           <p class="text-tiny text-muted">{{ KIND_LABELS[card.kind] }}</p>
           <p class="flex items-start gap-1.5 wrap-break-word text-label font-semibold text-ink">
@@ -157,7 +176,7 @@ function dismissChoice(): void {
             <span class="min-w-0">{{ name }} · {{ card.title }}</span>
           </p>
         </template>
-        <p v-else class="wrap-break-word text-label font-semibold text-ink">
+        <p v-else class="wrap-break-word text-lead font-semibold text-ink">
           {{ card.title }}
         </p>
     <div
@@ -188,7 +207,30 @@ function dismissChoice(): void {
     <MarkdownText v-else-if="card.detail" :text="card.detail" tasks class="text-caption! text-muted" />
     <QuestionRound v-if="isRound" :card="card" />
     <template v-else-if="isChoice">
-      <div class="mt-2 flex flex-wrap gap-1.5">
+      <div v-if="asMessage && card.options.length > 0" class="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+        <button
+          v-for="option in card.options"
+          :key="option"
+          type="button"
+          :aria-pressed="selected === option"
+          class="flex cursor-pointer items-center gap-2 rounded-sm border px-2.5 py-2 text-left text-small transition-colors"
+          :class="
+            selected === option
+              ? 'border-accent bg-accent-soft/75 font-semibold text-ink'
+              : 'border-line bg-surface-2 text-ink/90 hover:bg-hover'
+          "
+          @click="choose(option)"
+        >
+          <span
+            class="grid size-4 shrink-0 place-items-center rounded-full border transition-colors"
+            :class="selected === option ? 'border-accent bg-accent text-accent-ink' : 'border-graphite'"
+          >
+            <UiIcon v-if="selected === option" :icon="Check" :size="10" />
+          </span>
+          <span class="min-w-0 flex-1 wrap-break-word">{{ option }}</span>
+        </button>
+      </div>
+      <div v-else class="mt-2 flex flex-wrap gap-1.5">
         <UiChip
           v-for="option in card.options"
           :key="option"
@@ -197,7 +239,7 @@ function dismissChoice(): void {
           @press="choose(option)"
         />
       </div>
-      <UiField v-model="otherText" class="mt-2" :label="t('decisions.otherFieldLabel')" @keydown.enter.prevent="submitChoice" />
+      <UiField v-model="otherText" class="mt-2.5" :label="t('decisions.otherFieldLabel')" @keydown.enter.prevent="submitChoice" />
       <div class="mt-2 flex items-center justify-end gap-2">
         <span v-if="card.kind === 'escolha' && chosenAnswer === ''" class="mr-auto text-caption text-muted">{{ t('decisions.chooseHint') }}</span>
         <UiButton variant="quiet" size="sm" data-testid="decision-dismiss" @press="dismissChoice">

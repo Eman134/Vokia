@@ -60,16 +60,24 @@ export function isAgentInScreen(
     case 'all':
       return true
     case 'agent':
-      return screen.agent === agentId
+      return (
+        screen.agent === agentId &&
+        context.agentItems?.[agentId] === undefined &&
+        context.agentChannels?.[agentId] === undefined
+      )
     case 'copy':
-      return screen.copyId === agentId
+      return (
+        screen.copyId === agentId &&
+        context.agentItems?.[agentId] === undefined &&
+        context.agentChannels?.[agentId] === undefined
+      )
     case 'channel': {
+      if (context.agentItems?.[agentId] !== undefined) {
+        return false
+      }
       const origin = context.agentChannels?.[agentId]
       if (origin !== undefined) {
         return origin === (screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel)
-      }
-      if (context.agentItems?.[agentId] !== undefined) {
-        return false
       }
       if (screen.channel === GENERAL_CHANNEL_NAME) {
         return true
@@ -78,11 +86,13 @@ export function isAgentInScreen(
       return channel?.members.includes(agentId) ?? false
     }
     case 'thread': {
+      const targetItem = screen.subItemId ?? screen.itemId
       if (screen.agent) {
-        return screen.agent === agentId
+        if (screen.agent !== agentId) return false
+        return context.agentItems === undefined || context.agentItems[agentId] === targetItem
       }
       if (context.agentItems !== undefined) {
-        return context.agentItems[agentId] === (screen.subItemId ?? screen.itemId)
+        return context.agentItems[agentId] === targetItem
       }
       if (!context.thread) {
         return false

@@ -198,13 +198,29 @@ const liveRunCard = computed(() => {
 })
 const liveRunCardEl = ref<HTMLElement | null>(null)
 const lightboxArtifact = ref<LinkedArtifact | null>(null)
-// Decisões do card que não estão num card de execução vivo (conversa fora de execução) aparecem no fio.
-const threadDecisionCards = computed(() => {
-  const rootId = threadRootId.value
-  if (!rootId || liveRunCard.value) return []
-  return decisions.cards.filter(
-    (card) => card.kind !== 'consentimento' && card.itemId !== null && (card.itemId === rootId || card.itemId.startsWith(`plano-${rootId}.`)),
-  )
+// Decisões pertencentes exatamente à conversa atual (thread do card, canal específico ou chat direto com o agente).
+const screenDecisionCards = computed(() => {
+  const screen = feed.screen
+  if (screen.kind === 'logs') return []
+  return decisions.cards.filter((card) => {
+    if (card.kind === 'consentimento') return false
+    if (card.itemId !== null) {
+      if (screen.kind !== 'thread') return false
+      const rootId = threadRootId.value
+      if (!rootId || liveRunCard.value) return false
+      return card.itemId === rootId || card.itemId.startsWith(`plano-${rootId}.`)
+    }
+    if (card.channelId !== null) {
+      return screen.kind === 'channel' && screen.channel === card.channelId
+    }
+    if (screen.kind === 'agent') {
+      return card.agent === screen.agent
+    }
+    if (screen.kind === 'copy') {
+      return card.agent === screen.baseAgent
+    }
+    return false
+  })
 })
 const visibleMemorySuggestions = computed(() => {
   if (feed.screen.kind === 'logs' || projectsStore.selected === null) return []
@@ -930,12 +946,12 @@ watch(
         </li>
       </ol>
       <div
-        v-if="feed.screen.kind !== 'logs' && (screenPermissions[0] || consentCards.length > 0 || threadDecisionCards.length > 0 || visibleMemorySuggestions.length > 0)"
+        v-if="feed.screen.kind !== 'logs' && (screenPermissions[0] || consentCards.length > 0 || screenDecisionCards.length > 0 || visibleMemorySuggestions.length > 0)"
         class="mt-2 flex w-full min-w-0 flex-col gap-2"
       >
         <PermissionRow v-if="screenPermissions[0]" :key="screenPermissions[0].id" :permission="screenPermissions[0]" :pending-count="screenPermissions.length" />
         <DecisionCard v-for="card in consentCards" :key="card.key" :card="card" as-message />
-        <DecisionCard v-for="card in threadDecisionCards" :key="card.key" :card="card" />
+        <DecisionCard v-for="card in screenDecisionCards" :key="card.key" :card="card" as-message />
         <MemorySuggestionCard
           v-for="suggestion in visibleMemorySuggestions"
           :key="suggestion.id"
