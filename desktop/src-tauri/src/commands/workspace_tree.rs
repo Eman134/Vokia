@@ -332,6 +332,22 @@ pub(crate) async fn read_workspace_file_exec(
     let _ = app.asset_protocol_scope().allow_file(&canonical_target);
 
     let metadata = fs::metadata(&canonical_target).map_err(|error| error.to_string())?;
+    if metadata.is_dir() {
+        let (git_status, mut diff_lines) = read_file_diff(&root, &relative_path, "").await;
+        diff_lines.truncate(MAX_DIFF_LINES);
+        return Ok(WorkspaceFileContent {
+            relative_path,
+            absolute_path,
+            content: String::new(),
+            preview_markdown: None,
+            is_binary: false,
+            too_large: false,
+            compacted: false,
+            size_bytes: 0,
+            git_status,
+            diff_lines,
+        });
+    }
     let size_bytes = metadata.len();
     let ext = canonical_target
         .extension()

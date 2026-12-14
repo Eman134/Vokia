@@ -28,6 +28,7 @@ const navigation = useNavigation()
 const loading = ref(false)
 const fileLoading = ref(false)
 const error = ref<string | null>(null)
+const fileError = ref<string | null>(null)
 const isGitRepo = ref(true)
 const branch = ref<string | null>(null)
 const entries = ref<WorkspaceGitEntry[]>([])
@@ -84,6 +85,7 @@ async function selectFile(path: string): Promise<void> {
   selectedPath.value = path
   commentLine.value = null
   commentText.value = ''
+  fileError.value = null
   fileLoading.value = true
   try {
     const file = await readWorkspaceFile({ projectId: project.id, relativePath: path })
@@ -100,7 +102,7 @@ async function selectFile(path: string): Promise<void> {
       diffLines.value = []
     }
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    fileError.value = cause instanceof Error ? cause.message : String(cause)
     diffLines.value = []
   } finally {
     fileLoading.value = false
@@ -214,6 +216,10 @@ watch(
 
         <div v-if="fileLoading" class="p-4 text-small text-muted">
           {{ t('diffPage.loadingDiff') }}
+        </div>
+
+        <div v-else-if="fileError" role="alert" class="m-4 rounded-md border border-danger/40 bg-danger/10 p-3 text-small text-danger">
+          {{ fileError }}
         </div>
 
         <div v-else-if="diffLines.length === 0" class="flex flex-1 items-center justify-center p-4">
