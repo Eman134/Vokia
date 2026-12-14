@@ -11,7 +11,13 @@ import { trapFocus } from './dialogFocus'
 import { useBacklog } from './useBacklog'
 import RequestSourcePicker from './RequestSourcePicker.vue'
 import RequestWorkspaceFields from './RequestWorkspaceFields.vue'
-import { fetchCardWorkspaceOptions, type CardWorkspaceOptions, type GithubItem, type GithubItemKind } from './cardWorkspaceApi'
+import {
+  fetchCardWorkspaceOptions,
+  getCachedCardWorkspaceOptions,
+  type CardWorkspaceOptions,
+  type GithubItem,
+  type GithubItemKind,
+} from './cardWorkspaceApi'
 import {
   emptyWorkspaceForm,
   githubItemLink,
@@ -74,15 +80,24 @@ const githubHint = computed(() => {
 
 async function loadWorkspaceOptions(projectId: number): Promise<void> {
   const seq = (optionsSeq += 1)
-  loadingOptions.value = true
+  const cached = getCachedCardWorkspaceOptions(projectId)
+  if (cached) {
+    workspaceOptions.value = cached
+    workspace.value = emptyWorkspaceForm(cached)
+    loadingOptions.value = false
+  } else {
+    loadingOptions.value = true
+  }
   optionsError.value = null
   try {
     const options = await fetchCardWorkspaceOptions(projectId)
     if (seq !== optionsSeq) return
     workspaceOptions.value = options
-    workspace.value = emptyWorkspaceForm(options)
+    if (!cached) {
+      workspace.value = emptyWorkspaceForm(options)
+    }
   } catch (error) {
-    if (seq !== optionsSeq) return
+    if (seq !== optionsSeq || cached) return
     workspaceOptions.value = null
     optionsError.value = error instanceof Error ? error.message : String(error)
   } finally {
