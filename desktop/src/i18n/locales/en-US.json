@@ -126,10 +126,10 @@
   },
   "nav": {
     "projetos": "Projects",
-    "agentes": "Agents & layers",
+    "agentes": "Agents",
     "estatisticas": "Statistics",
     "skills": "Skills",
-    "mapa": "Orchestration flow",
+    "mapa": "Teams",
     "backlog": "Tasks",
     "conversas": "Work",
     "liveCanvas": "Canvas",
@@ -257,7 +257,7 @@
       "permissions": "Permissions",
       "memorySkills": "Memory & Skills",
       "usageLimits": "Usage & limits",
-      "mcp": "MCP connections",
+      "mcp": "Connectors",
       "advisor": "Advisor",
       "transcription": "Voice & transcription"
     },
@@ -460,7 +460,7 @@
         "eraseDataHint": "projects, conversations, backlog, and plans; includes settings (theme and permissions reset to default); does not touch repositories"
       },
       "mcp": {
-        "description": "Third-party MCP servers that agents can use."
+        "description": "External MCP connectors that agents can use."
       },
       "advisor": {
         "description": "A cheap agent that reviews deliveries and suggests the model tier and effort per step. Set it per project or for the whole app."
@@ -616,6 +616,7 @@
     },
     "sidebar": {
       "newChannel": "New channel",
+      "archivedChannels": "Archived ({count})",
       "mention": "Mention",
       "openConversationWith": "Open conversation with {name}",
       "threads": "Threads",
@@ -2149,6 +2150,7 @@
       "providersAria": "Providers",
       "selectedProviderTitle": "Selected provider",
       "remainingQuota": "Remaining quota",
+      "usedQuota": "Used",
       "missingCliHint": "Install this provider's CLI or point to the executable in settings.",
       "signedOutHint": "Sign in to the CLI to list and use this provider's models.",
       "installCli": "Install CLI",
@@ -3165,8 +3167,8 @@
       "noDataText": "No usage data available",
       "abovePace": "high pace",
       "refresh": "Refresh",
-      "paceAbove": "Above sustainable pace: {quotaLeft}% quota left vs. {timeLeft}% time left",
-      "paceSustainable": "Sustainable pace: {quotaLeft}% quota left vs. {timeLeft}% time left",
+      "paceAbove": "Above sustainable pace: {quotaUsed}% used vs. {timeElapsed}% of window",
+      "paceSustainable": "Sustainable pace: {quotaUsed}% used vs. {timeElapsed}% of window",
       "openAnalytics": "View in Statistics"
     },
     "analytics": {
@@ -3839,7 +3841,7 @@
       "escalar": "Call user",
       "consultar": "Consult"
     },
-    "flowTitle": "Orchestration flow",
+    "flowTitle": "Teams",
     "flowStart": "Start",
     "flowEnd": "End",
     "leaderBadge": "Leader",
@@ -3954,6 +3956,9 @@
     "saveChanges": "Save changes",
     "createChannel": "Create channel",
     "menuActionsAria": "Actions for channel #{name}",
+    "archiveChannel": "Archive channel",
+    "unarchiveChannel": "Unarchive channel",
+    "archivedBadge": "Archived",
     "deleteChannel": "Delete channel",
     "deleteMessage": "Deletes the channel. Its messages return to #general.",
     "unreadMessages": "Unread messages"
@@ -4283,17 +4288,17 @@
     "maxConsults": "Consultations per step (maximum)"
   },
   "mcp": {
-    "intro": "Connect third-party MCP servers so agents can use external tools (docs, browser, GitHub, tasks). You choose which projects each one applies to.",
+    "intro": "Connect external tools and MCP servers so agents can access APIs, docs, browsers, GitHub, and more. You choose which projects each connector applies to.",
     "connected": {
-      "title": "Connected",
-      "emptyTitle": "No servers connected",
-      "emptyText": "Pick one from the catalog below or add a custom server."
+      "title": "Active connectors",
+      "emptyTitle": "No connectors configured",
+      "emptyText": "Pick one from the catalog below or add any external connector."
     },
-    "custom": "Custom server",
-    "tokenCostWarning": "Every enabled server adds its tools to every agent session and increases token usage. Enable only what the project needs.",
+    "custom": "+ Connect external",
+    "tokenCostWarning": "Every enabled connector adds its tools to every agent session and increases token usage. Enable only what the project needs.",
     "catalogTitle": "Catalog",
-    "search": "Search servers",
-    "noResults": "No servers found",
+    "search": "Search connectors",
+    "noResults": "No connectors found",
     "connect": "Connect",
     "remove": "Remove",
     "removeConfirm": "Remove {name} and delete its stored secrets?",
@@ -4307,6 +4312,16 @@
       "ready": "ready",
       "needsConsent": "needs confirmation",
       "connected": "connected"
+    },
+    "card": {
+      "http": "Remote (HTTP)",
+      "stdio": "Local (stdio)",
+      "connectedTools": "Connected · {count} tool | Connected · {count} tools",
+      "configuredActive": "Configured & active",
+      "configured": "Configured",
+      "testFailed": "Saved (test failed)",
+      "configuredByAgent": "Configured in Connectors",
+      "openConnectors": "Open Connectors"
     },
     "project": {
       "label": "In this project: {project}",
@@ -4343,7 +4358,7 @@
     "dialog": {
       "connectTitle": "Connect {name}",
       "editTitle": "Edit {name}",
-      "customTitle": "Custom server",
+      "customTitle": "External connector",
       "subtitle": "Review what will run before enabling it for agents.",
       "tabsLabel": "How to add",
       "tab": {
@@ -4353,6 +4368,9 @@
       "importLabel": "Paste the contents of a .mcp.json",
       "importRead": "Read JSON",
       "importError": "JSON not accepted: {error}",
+      "quickFillLabel": "Quick fill (paste a command or URL)",
+      "quickFillPlaceholder": "npx -y @modelcontextprotocol/server-postgres ... or https://...",
+      "quickFillApply": "Fill",
       "name": "Name",
       "transport": "Server type",
       "transportStdio": "Local process",

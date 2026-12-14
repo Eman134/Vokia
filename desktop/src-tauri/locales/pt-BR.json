@@ -141,6 +141,10 @@
         "description": "Lista os servidores MCP de terceiros conectados: { servers: [{ id, name, transport, url|command+args, defaultEnabled, consentedAt, secretKeys, secretsSaved }], projects } onde projects[projectId][id] é \"on\" ou \"off\" (ausente herda defaultEnabled). Nunca devolve valores de segredo. Sem parâmetros.",
         "whenToUse": "Para ver quais MCPs de terceiros estão conectados e em quais projetos valem."
       },
+      "configure_connector": {
+        "description": "Configura e ativa um conector externo (MCP) em Conectores a partir de nome, comando/args (stdio) ou URL (http), segredos opcionais e teste automático, exibindo um card personalizado na conversa.",
+        "whenToUse": "Quando o usuário pedir para conectar ou configurar um novo conector/MCP externo para os agentes usarem."
+      },
       "save_mcp_connection": {
         "description": "Conecta ou edita um servidor MCP de terceiros, com segredos e consentimento (só a interface).",
         "whenToUse": ""
@@ -772,6 +776,10 @@
       "get_firecrawl_status": {
         "description": "Devolve o estado do Firecrawl: consent (pending|granted|declined), backend (api_key|local|keyless), hasApiKey, localAvailable (Firecrawl Local em localhost:3002) e npxAvailable.",
         "whenToUse": "Para saber se o Firecrawl está ativado e qual backend será usado antes de chamar firecrawl."
+      },
+      "read_tweet": {
+        "description": "Lê o conteúdo de um tweet (autor, @handle, texto, data, tweet citado e mídias) a partir de um link do x.com ou twitter.com.",
+        "whenToUse": "Quando houver um link de tweet (x.com ou twitter.com) para ler ou analisar o conteúdo completo."
       },
       "save_firecrawl_settings": {
         "description": "Grava o consentimento e a chave de API do Firecrawl (só o usuário, pela interface).",

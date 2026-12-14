@@ -126,10 +126,10 @@
   },
   "nav": {
     "projetos": "Projetos",
-    "agentes": "Agentes e camadas",
+    "agentes": "Agentes",
     "estatisticas": "Estatísticas",
     "skills": "Skills",
-    "mapa": "Fluxo de orquestração",
+    "mapa": "Times",
     "backlog": "Tasks",
     "conversas": "Work",
     "liveCanvas": "Canvas",
@@ -257,7 +257,7 @@
       "permissions": "Permissões",
       "memorySkills": "Memória e Skills",
       "usageLimits": "Uso e limites",
-      "mcp": "Conexões MCP",
+      "mcp": "Conectores",
       "advisor": "Advisor",
       "transcription": "Voz e transcrição"
     },
@@ -460,7 +460,7 @@
         "eraseDataHint": "projetos, conversas, backlog e planos; inclui as configurações (tema e permissões voltam ao padrão); não mexe nos repositórios"
       },
       "mcp": {
-        "description": "Servidores MCP de terceiros que os agentes podem usar."
+        "description": "Conectores externos (MCP) que os agentes podem usar."
       },
       "advisor": {
         "description": "Agente barato que revisa entregas e sugere nível e esforço de modelo por etapa. Configure por projeto ou para o app inteiro."
@@ -616,6 +616,7 @@
     },
     "sidebar": {
       "newChannel": "Novo canal",
+      "archivedChannels": "Arquivados ({count})",
       "mention": "Mencionar",
       "openConversationWith": "Abrir conversa de {name}",
       "threads": "Threads",
@@ -2149,6 +2150,7 @@
       "providersAria": "Provedores",
       "selectedProviderTitle": "Provedor selecionado",
       "remainingQuota": "Cota restante",
+      "usedQuota": "Consumido",
       "missingCliHint": "Instale a CLI deste provedor ou aponte o executável nas configurações.",
       "signedOutHint": "Faça login na CLI para listar e usar os modelos deste provedor.",
       "installCli": "Instalar CLI",
@@ -3165,8 +3167,8 @@
       "noDataText": "Sem dados de uso disponíveis",
       "abovePace": "ritmo alto",
       "refresh": "Atualizar",
-      "paceAbove": "Ritmo acima do sustentável: {quotaLeft}% cota restante vs. {timeLeft}% tempo restante",
-      "paceSustainable": "Ritmo sustentável: {quotaLeft}% cota restante vs. {timeLeft}% tempo restante",
+      "paceAbove": "Ritmo acima do sustentável: {quotaUsed}% consumido vs. {timeElapsed}% da janela",
+      "paceSustainable": "Ritmo sustentável: {quotaUsed}% consumido vs. {timeElapsed}% da janela",
       "openAnalytics": "Ver em Estatísticas"
     },
     "analytics": {
@@ -3839,7 +3841,7 @@
       "escalar": "Chamar o usuário",
       "consultar": "Consultar"
     },
-    "flowTitle": "Fluxo de orquestração",
+    "flowTitle": "Times",
     "flowStart": "Início",
     "flowEnd": "Fim",
     "leaderBadge": "Líder",
@@ -3954,6 +3956,9 @@
     "saveChanges": "Salvar alterações",
     "createChannel": "Criar canal",
     "menuActionsAria": "Ações do canal #{name}",
+    "archiveChannel": "Arquivar canal",
+    "unarchiveChannel": "Desarquivar canal",
+    "archivedBadge": "Arquivado",
     "deleteChannel": "Excluir canal",
     "deleteMessage": "Apaga o canal. As mensagens dele voltam para #geral.",
     "unreadMessages": "Mensagens não lidas"
@@ -4283,17 +4288,17 @@
     "maxConsults": "Consultas por etapa (máximo)"
   },
   "mcp": {
-    "intro": "Conecte servidores MCP de terceiros para que os agentes usem ferramentas externas (documentação, navegador, GitHub, tarefas). Você escolhe em quais projetos cada um vale.",
+    "intro": "Conecte ferramentas e servidores externos (MCP) para que os agentes acessem APIs, documentação, navegador, GitHub e outros serviços. Você escolhe em quais projetos cada conector vale.",
     "connected": {
-      "title": "Conectados",
-      "emptyTitle": "Nenhum servidor conectado",
-      "emptyText": "Escolha um do catálogo abaixo ou adicione um servidor personalizado."
+      "title": "Conectores ativos",
+      "emptyTitle": "Nenhum conector configurado",
+      "emptyText": "Escolha um do catálogo abaixo ou adicione qualquer conector externo."
     },
-    "custom": "Servidor personalizado",
-    "tokenCostWarning": "Cada servidor ligado soma suas ferramentas a toda sessão dos agentes e aumenta o uso de tokens. Ligue só o que o projeto precisa.",
+    "custom": "+ Conectar externo",
+    "tokenCostWarning": "Cada conector ligado soma suas ferramentas à sessão dos agentes e aumenta o uso de tokens. Ligue só o que o projeto precisa.",
     "catalogTitle": "Catálogo",
-    "search": "Buscar servidor",
-    "noResults": "Nenhum servidor encontrado",
+    "search": "Buscar conector",
+    "noResults": "Nenhum conector encontrado",
     "connect": "Conectar",
     "remove": "Remover",
     "removeConfirm": "Remover {name} e apagar os segredos guardados?",
@@ -4307,6 +4312,16 @@
       "ready": "pronto",
       "needsConsent": "precisa de confirmação",
       "connected": "conectado"
+    },
+    "card": {
+      "http": "Remoto (HTTP)",
+      "stdio": "Local (stdio)",
+      "connectedTools": "Conectado · {count} ferramenta | Conectado · {count} ferramentas",
+      "configuredActive": "Configurado e ativo",
+      "configured": "Configurado",
+      "testFailed": "Salvo (falha ao testar)",
+      "configuredByAgent": "Configurado em Conectores",
+      "openConnectors": "Abrir Conectores"
     },
     "project": {
       "label": "Neste projeto: {project}",
@@ -4343,7 +4358,7 @@
     "dialog": {
       "connectTitle": "Conectar {name}",
       "editTitle": "Editar {name}",
-      "customTitle": "Servidor personalizado",
+      "customTitle": "Conector externo",
       "subtitle": "Confira o que será executado antes de liberar aos agentes.",
       "tabsLabel": "Como adicionar",
       "tab": {
@@ -4353,6 +4368,9 @@
       "importLabel": "Cole o conteúdo de um .mcp.json",
       "importRead": "Ler JSON",
       "importError": "JSON não aceito: {error}",
+      "quickFillLabel": "Preenchimento rápido (cole um comando ou URL)",
+      "quickFillPlaceholder": "npx -y @modelcontextprotocol/server-postgres ... ou https://...",
+      "quickFillApply": "Preencher",
       "name": "Nome",
       "transport": "Tipo de servidor",
       "transportStdio": "Processo local",

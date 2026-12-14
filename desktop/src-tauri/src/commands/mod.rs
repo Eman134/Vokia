@@ -28,6 +28,7 @@ pub(crate) mod sprints;
 pub(crate) mod task_card;
 pub(crate) mod team;
 pub(crate) mod transcription;
+pub(crate) mod tweet;
 pub(crate) mod turn_plan;
 pub(crate) mod usage;
 pub(crate) mod usage_analytics;
