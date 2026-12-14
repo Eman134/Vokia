@@ -265,6 +265,7 @@ pub(super) async fn run_turns(
                 locale,
             ))
         })?;
+        super::emit::set_agent_channel(app, project_id, &turn.speaker, scope.channel_id);
         let turn_started = std::time::Instant::now();
         let StepReply {
             text: reply,
@@ -1464,8 +1465,10 @@ fn raise_decision(
         flow.turn_waiters.remove(key);
     }
     for requester in &turn.requesters {
+        super::emit::set_agent_channel(app, project_id, requester, scope.channel_id);
         emit_state(app, project_id, requester.clone(), AgentState::Idle, *item_id)?;
     }
+    super::emit::set_agent_channel(app, project_id, &agent, scope.channel_id);
     emit_state(app, project_id, agent, AgentState::Waiting, *item_id)?;
     Ok(TaskOutcome::Finished)
 }

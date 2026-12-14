@@ -704,7 +704,22 @@ impl Db {
         )?)
     }
 
-    // Card passa para In progress ou In review por ação do app (fim do fluxo, devolução); Done só por close_card.
+    fn clear_child_review_gates(
+    tx: &rusqlite::Transaction<'_>,
+    project_id: i64,
+    parent_id: &str,
+) -> Result<(), DbError> {
+    tx.execute(
+        "UPDATE backlog_items
+         SET \"column\" = CASE WHEN \"column\" = ?3 THEN 'Ready' ELSE \"column\" END,
+             review_gate = 0
+         WHERE project_id = ?1 AND parent = ?2 AND (\"column\" = ?3 OR review_gate != 0)",
+        params![project_id, parent_id, IN_REVIEW_COLUMN],
+    )?;
+    Ok(())
+}
+
+// Card passa para In progress ou In review por ação do app (fim do fluxo, devolução); Done só por close_card.
     pub fn advance_card(&self, project_id: i64, id: &str, column: &str) -> Result<(), DbError> {
         if column != IN_PROGRESS_COLUMN && column != IN_REVIEW_COLUMN {
             return Err(DbError::ColumnNotMovable(column.to_string()));
@@ -721,6 +736,9 @@ impl Db {
         )?;
         if changed == 0 {
             return Err(DbError::BacklogItemNotFound(id.to_string()));
+        }
+        if column == IN_PROGRESS_COLUMN {
+            Self::clear_child_review_gates(&tx, project_id, id)?;
         }
         refresh_parent_of(&tx, project_id, id)?;
         tx.commit()?;
@@ -782,6 +800,7 @@ impl Db {
             public_id: item.public_id.clone(),
         };
         write_item_plan(&tx, project_id, item_id, &plan)?;
+        Self::clear_child_review_gates(&tx, project_id, item_id)?;
         tx.commit()?;
         Ok(true)
     }
