@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { CheckCheck, Sparkles, X } from 'lucide-vue-next'
+import { Sparkles, X } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useNavigation, type PendingMessageTarget } from '../../shell/useNavigation'
 import type { TurnActivity } from './events'
@@ -358,14 +358,6 @@ const quietGroups = computed(() => {
     .filter((group) => group.entries.length > 0)
 })
 
-const canSettleThread = computed(
-  () => feed.screen.kind === 'thread' && activeThread.value !== undefined && activeThread.value.column !== 'Done',
-)
-function settleActiveThread(): void {
-  if (!activeThread.value) return
-  backlog.moveTo(activeThread.value.itemId, 'Done')
-}
-
 const recapDismissedForId = ref<string | null>(null)
 const threadRecap = computed<{ from: string; text: string } | null>(() => {
   if (feed.screen.kind !== 'thread' || !activeThread.value) return null
@@ -616,17 +608,6 @@ watch(
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-3">
-        <button
-          v-if="canSettleThread"
-          type="button"
-          data-testid="thread-settle-button"
-          class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-2 text-tiny font-medium text-ink transition-colors hover:bg-hover"
-          :title="t('team.settleThreadHint')"
-          @click="settleActiveThread"
-        >
-          <UiIcon :icon="CheckCheck" :size="13" class="text-ok" />
-          <span>{{ t('team.settleThread') }}</span>
-        </button>
         <button
           v-if="hasThreadFilters"
           type="button"

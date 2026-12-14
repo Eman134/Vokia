@@ -636,8 +636,6 @@
     "triageNone": "No cards in triage",
     "triageCount": "{count} card in triage | {count} cards in triage",
     "clearConversation": "Clear conversation",
-    "settleThread": "Settle",
-    "settleThreadHint": "Move thread to Done and clear from active inbox",
     "recapLabel": "Recap",
     "triagingBadge": "Triaging",
     "clearConversationTitle": "Clear conversation?",

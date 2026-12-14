@@ -636,8 +636,6 @@
     "triageNone": "Nenhum card em triagem",
     "triageCount": "{count} card em triagem | {count} cards em triagem",
     "clearConversation": "Limpar conversa",
-    "settleThread": "Concluir",
-    "settleThreadHint": "Mover thread para Concluídas e limpar da inbox ativa",
     "recapLabel": "Resumo",
     "triagingBadge": "Em triagem",
     "clearConversationTitle": "Limpar conversa?",
