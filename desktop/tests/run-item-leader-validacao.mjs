@@ -26,8 +26,9 @@ test('delegação explícita vence o dono do card e o plano', () => {
   assert.equal(resolveExecutionAgent(card('kairo'), 'gitta', snapshot, 'sentry'), 'gitta')
 })
 
-test('card com dono roda pelo líder do time do dono', () => {
-  assert.equal(resolveExecutionAgent(card('kairo'), undefined, snapshot, 'sentry'), 'vexa')
+test('card com dono em auto roda pelo próprio dono e em team pelo líder do time', () => {
+  assert.equal(resolveExecutionAgent(card('kairo'), undefined, snapshot, 'sentry'), 'kairo')
+  assert.equal(resolveExecutionAgent({ ...card('kairo'), executionStyle: 'team' }, undefined, snapshot, 'sentry'), 'vexa')
 })
 
 test('dono sem time com líder roda pelo próprio dono', () => {

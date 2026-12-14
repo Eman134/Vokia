@@ -77,6 +77,7 @@ const modeOpen = ref(false)
 const agentPickerOpen = ref(false)
 const fieldHandoff = ref<FieldSelection | null>(null)
 const promptModalOpen = ref(false)
+const dictating = ref(false)
 const { railPage } = usePageActions((size) => emit('compose', size))
 
 const hasDraft = computed(() => hasComposerContent(draft.value, attachments.attachments.value.length, confirmed.value.size))
@@ -90,7 +91,8 @@ const interacting = computed(
     memoryOpen.value ||
     modeOpen.value ||
     agentPickerOpen.value ||
-    promptModalOpen.value,
+    promptModalOpen.value ||
+    dictating.value,
 )
 const inlinePermission = computed(() =>
   showsInlinePermission({
@@ -316,6 +318,7 @@ function onPointerLeave(): void {
           @menu-open="menuOpen = $event"
           @submit="submit"
           @open-modal="promptModalOpen = true"
+          @dictating="dictating = $event"
         />
         <div class="flex items-center justify-between gap-2 px-0.5">
           <div class="flex min-w-0 items-center gap-2">
@@ -414,6 +417,7 @@ function onPointerLeave(): void {
           :attachments="attachments"
           @menu-open="menuOpen = $event"
           @submit="submit"
+          @dictating="dictating = $event"
         />
         <div
           v-else-if="expanded && !flow.active && !inlinePermission"

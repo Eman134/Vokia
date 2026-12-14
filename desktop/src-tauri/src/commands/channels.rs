@@ -24,6 +24,8 @@ pub(crate) struct CreateChannelArgs {
     pub project_id: i64,
     pub name: String,
     pub members: Vec<String>,
+    #[serde(default)]
+    pub instructions: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -33,6 +35,8 @@ pub(crate) struct UpdateChannelArgs {
     pub id: i64,
     pub name: String,
     pub members: Vec<String>,
+    #[serde(default)]
+    pub instructions: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -40,6 +44,14 @@ pub(crate) struct UpdateChannelArgs {
 pub(crate) struct DeleteChannelArgs {
     pub project_id: i64,
     pub id: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ArchiveChannelArgs {
+    pub project_id: i64,
+    pub id: i64,
+    pub archived: bool,
 }
 
 pub(crate) fn list_channels_exec(
@@ -69,8 +81,13 @@ pub(crate) fn create_channel_exec(
     )?;
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    db.create_channel(args.project_id, &name, &members)
-        .map_err(|error| error.to_string())
+    db.create_channel_with_instructions(
+        args.project_id,
+        &name,
+        &members,
+        args.instructions.as_deref().unwrap_or(""),
+    )
+    .map_err(|error| error.to_string())
 }
 
 pub(crate) fn update_channel_exec(
@@ -82,15 +99,36 @@ pub(crate) fn update_channel_exec(
         .state::<AgentRegistry>()
         .team()
         .map_err(|error| error.to_string())?;
-    let (name, members) = normalize_channel_with_locale(
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    let existing = db
+        .read_channel(args.project_id, args.id)
+        .map_err(|error| error.to_string())?;
+    let min_members = if existing.team_id.is_some() { 0 } else { MIN_MEMBERS };
+    let (name, members) = normalize_channel_with_min(
         &args.name,
         &args.members,
         |id| Agent::from_stored(id).is_some_and(|agent| team.profile(&agent).is_some()),
         locale,
+        min_members,
     )?;
+    db.update_channel_with_instructions(
+        args.project_id,
+        args.id,
+        &name,
+        &members,
+        args.instructions.as_deref().unwrap_or(""),
+    )
+    .map_err(|error| error.to_string())
+}
+
+pub(crate) fn archive_channel_exec(
+    app: &AppHandle,
+    args: ArchiveChannelArgs,
+) -> Result<Channel, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    db.update_channel(args.project_id, args.id, &name, &members)
+    db.set_channel_archived(args.project_id, args.id, args.archived)
         .map_err(|error| error.to_string())
 }
 
@@ -112,6 +150,7 @@ pub fn create_channel(
     project_id: i64,
     name: String,
     members: Vec<String>,
+    instructions: Option<String>,
 ) -> Result<Channel, String> {
     create_channel_exec(
         &app,
@@ -119,6 +158,7 @@ pub fn create_channel(
             project_id,
             name,
             members,
+            instructions,
         },
     )
 }
@@ -130,6 +170,7 @@ pub fn update_channel(
     id: i64,
     name: String,
     members: Vec<String>,
+    instructions: Option<String>,
 ) -> Result<Channel, String> {
     update_channel_exec(
         &app,
@@ -138,6 +179,7 @@ pub fn update_channel(
             id,
             name,
             members,
+            instructions,
         },
     )
 }
@@ -145,6 +187,23 @@ pub fn update_channel(
 #[tauri::command]
 pub fn delete_channel(app: AppHandle, project_id: i64, id: i64) -> Result<(), String> {
     delete_channel_exec(&app, DeleteChannelArgs { project_id, id })
+}
+
+#[tauri::command]
+pub fn archive_channel(
+    app: AppHandle,
+    project_id: i64,
+    id: i64,
+    archived: bool,
+) -> Result<Channel, String> {
+    archive_channel_exec(
+        &app,
+        ArchiveChannelArgs {
+            project_id,
+            id,
+            archived,
+        },
+    )
 }
 
 #[cfg_attr(not(test), allow(dead_code))]
@@ -162,6 +221,16 @@ pub(crate) fn normalize_channel_with_locale(
     is_agent: impl Fn(&str) -> bool,
     locale: Locale,
 ) -> Result<(String, Vec<String>), String> {
+    normalize_channel_with_min(name, members, is_agent, locale, MIN_MEMBERS)
+}
+
+fn normalize_channel_with_min(
+    name: &str,
+    members: &[String],
+    is_agent: impl Fn(&str) -> bool,
+    locale: Locale,
+    min_members: usize,
+) -> Result<(String, Vec<String>), String> {
     let name = normalize_name(name, locale)?;
     let mut distinct: Vec<String> = Vec::with_capacity(members.len());
     for id in members {
@@ -175,7 +244,7 @@ pub(crate) fn normalize_channel_with_locale(
             distinct.push(id.clone());
         }
     }
-    if distinct.len() < MIN_MEMBERS {
+    if distinct.len() < min_members {
         return Err(tr(
             locale,
             "Um canal precisa de pelo menos 2 agentes.",
@@ -228,7 +297,7 @@ pub(crate) fn post_agent_message(
         let channels = db.list_channels(project_id).map_err(|_| post_failed())?;
         let found = channels
             .into_iter()
-            .find(|candidate| candidate.name == name)
+            .find(|candidate| candidate.archived_at.is_none() && candidate.name == name)
             .ok_or_else(|| match locale {
                 Locale::PtBr => format!("O canal #{name} não existe neste projeto."),
                 Locale::EnUs => format!("Channel #{name} does not exist in this project."),

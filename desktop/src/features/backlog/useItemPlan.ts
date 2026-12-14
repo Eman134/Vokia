@@ -302,7 +302,7 @@ export const useItemPlan = defineStore('itemPlan', () => {
 
   function cancel(itemId: string): void {
     const current = states.value[itemId]
-    if (current?.state !== 'gerando') return
+    if (!current || (current.state !== 'gerando' && current.state !== 'triagem')) return
     // Muda no lugar: request() compara a identidade do registro para limpar o cancelado quando o envio termina.
     current.state = 'vazio'
     current.cancelled = true

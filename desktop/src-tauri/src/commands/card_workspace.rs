@@ -247,12 +247,14 @@ pub(crate) async fn card_workspace_options_exec(
         });
     }
     let locale = locale_from_app(app);
-    let branches = worktree::list_branches(project_dir)
-        .await
-        .map_err(|error| error.localized(locale))?;
-    let mut worktrees = worktree::list_worktrees(project_dir)
-        .await
-        .map_err(|error| error.localized(locale))?;
+    let (branches_res, worktrees_res, inspect_res, can_branch) = tokio::join!(
+        worktree::list_branches(project_dir),
+        worktree::list_worktrees(project_dir),
+        inspect_folder(&project.path),
+        worktree::can_branch(project_dir),
+    );
+    let branches = branches_res.map_err(|error| error.localized(locale))?;
+    let mut worktrees = worktrees_res.map_err(|error| error.localized(locale))?;
     let cards = {
         let state = app.state::<DbState>();
         let db = state.require().map_err(|error| error.to_string())?;
@@ -264,13 +266,12 @@ pub(crate) async fn card_workspace_options_exec(
     for entry in worktrees.iter_mut().filter(|entry| !entry.is_main) {
         entry.item_id = card_of_worktree(&cards, &root, Path::new(&entry.path));
     }
-    let github_repo = inspect_folder(&project.path)
-        .await
+    let github_repo = inspect_res
         .ok()
         .and_then(|info| info.github_repo().map(str::to_string));
     Ok(CardWorkspaceOptions {
         is_git_repo: true,
-        can_branch: worktree::can_branch(project_dir).await,
+        can_branch,
         current_branch: branches
             .iter()
             .find(|branch| branch.current)

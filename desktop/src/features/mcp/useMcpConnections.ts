@@ -1,3 +1,4 @@
+import { listen } from '@tauri-apps/api/event'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import {
@@ -41,6 +42,10 @@ export const useMcpConnections = defineStore('mcp-connections', () => {
   async function setProjectState(projectId: number, id: string, state: McpProjectState | null): Promise<void> {
     view.value = await setMcpProjectEnabled(projectId, id, state)
   }
+
+  void listen('mcp-connections-changed', () => {
+    void load()
+  }).catch(() => {})
 
   return { catalog, view, loaded, error, load, save, remove, setProjectState }
 })

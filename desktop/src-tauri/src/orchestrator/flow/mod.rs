@@ -241,7 +241,7 @@ pub(super) async fn handle_request_from(
         emit_message(
             app,
             project_id,
-            from,
+            from.clone(),
             Speaker::from(recipient.clone()),
             request,
             MessageScope {
@@ -259,6 +259,12 @@ pub(super) async fn handle_request_from(
                 .mark_attachments_sent(project_id, &context.attachments)?;
         }
     }
+    let enriched_request = if from == Speaker::User && !context.silent {
+        crate::commands::tweet::enrich_request_with_tweets(request).await
+    } else {
+        None
+    };
+    let request_for_agent = enriched_request.as_deref().unwrap_or(request);
     let resolved_agent = if context.resumed_run.is_none() {
         request_instance(app, state, project_id, &recipient, context.item_id.as_deref())
     } else {
@@ -272,20 +278,29 @@ pub(super) async fn handle_request_from(
         return Ok(RequestOutcome::Paused);
     }
     if context.steer {
-        if let Ok(true) = state.sessions.steer_active_turn(&key, request).await {
+        if let Ok(true) = state.sessions.steer_active_turn(&key, request_for_agent).await {
             return Ok(RequestOutcome::Steered);
         }
     }
-    if !start_or_enqueue(app, state, key.clone(), request, context.clone())? {
+    if !start_or_enqueue(app, state, key.clone(), request_for_agent, context.clone())? {
         return Ok(RequestOutcome::Queued);
     }
     // Fire-and-ack: pedidos da UI com run_id disparam em background e liberam o chamador imediatamente.
     if context.run_id.is_some() && context.resumed_run.is_none() {
-        spawn_flow(app, key, request.to_string(), context);
+        spawn_flow(app, key, request_for_agent.to_string(), context);
         return Ok(RequestOutcome::Started);
     }
     let item_id = context.item_id.clone();
-    let result = run_flow(app, state, &cli, key.clone(), request, context, &team).await;
+    let result = run_flow(
+        app,
+        state,
+        &cli,
+        key.clone(),
+        request_for_agent,
+        context,
+        &team,
+    )
+    .await;
     if result.is_err() {
         abandon_flow(app, state, &key, item_id.as_deref());
     }
@@ -1190,10 +1205,12 @@ pub(crate) async fn stop_agent_turn(
     project_id: i64,
     agent: &Agent,
     item_id: Option<&str>,
+    channel_id: Option<i64>,
 ) -> Result<bool, FlowError> {
     let waiters = collect_and_clear_waiters(app, state, project_id, agent, item_id);
 
-    let mut any_interrupted = stop_single_agent_turn(app, state, project_id, agent, item_id).await?;
+    let mut any_interrupted =
+        stop_single_agent_turn(app, state, project_id, agent, item_id, channel_id).await?;
     for (waiter, waiter_item) in waiters {
         let stopped = stop_single_agent_turn(
             app,
@@ -1201,6 +1218,7 @@ pub(crate) async fn stop_agent_turn(
             project_id,
             &waiter,
             waiter_item.as_deref().or(item_id),
+            channel_id,
         )
         .await?;
         any_interrupted = any_interrupted || stopped;
@@ -1217,6 +1235,7 @@ async fn stop_single_agent_turn(
     project_id: i64,
     agent: &Agent,
     item_id: Option<&str>,
+    channel_id: Option<i64>,
 ) -> Result<bool, FlowError> {
     state.continuations.cancel_agent(project_id, agent);
     let key = SessionKey {
@@ -1224,12 +1243,19 @@ async fn stop_single_agent_turn(
         agent: agent.clone(),
     };
     let interrupted = state.sessions.interrupt_turn(&key).await.unwrap_or(false);
-    let active_item = if let Ok(mut flow) = state.flow.lock() {
-        flow.running.remove(&key)
+    let (active_item, active_channel) = if let Ok(mut flow) = state.flow.lock() {
+        let item = flow.running.remove(&key);
+        let chan = flow.agent_channels.get(&(project_id, agent.clone())).copied();
+        (item, chan)
     } else {
-        None
+        (None, None)
     };
     let effective_item = item_id.map(str::to_string).or(active_item);
+    let effective_channel = if effective_item.is_some() {
+        None
+    } else {
+        channel_id.or(active_channel)
+    };
     let _ = emit_state(
         app,
         project_id,
@@ -1237,12 +1263,14 @@ async fn stop_single_agent_turn(
         AgentState::Idle,
         effective_item.as_deref(),
     );
-    let _ = emit_feed_note(
+    let _ = crate::orchestrator::emit::emit_feed_note_scoped(
         app,
         project_id,
         Speaker::from(agent.clone()),
         "Parado",
         now_millis()?,
+        effective_channel,
+        effective_item.as_deref(),
     );
     Ok(interrupted)
 }
@@ -1260,6 +1288,7 @@ fn collect_and_clear_waiters(
     queue.push_back(root_agent.clone());
     let mut result = Vec::new();
     let mut stopped_settlements = Vec::new();
+    let mut removed_db_ids = Vec::new();
 
     if let Ok(mut flow) = state.flow.lock() {
         while let Some(current) = queue.pop_front() {
@@ -1284,6 +1313,75 @@ fn collect_and_clear_waiters(
             }
 
             let mut matched_batch_ids = HashSet::new();
+            let current_base = batch::base_agent(&current);
+
+            if let Some(pending) = flow.pending.get_mut(&key) {
+                let mut kept = VecDeque::with_capacity(pending.len());
+                while let Some(job) = pending.pop_front() {
+                    let is_waiter_job = (job.context.reply_to.is_some() || job.context.batch.is_some())
+                        && item_id.is_none_or(|id| job.context.item_id.as_deref() == Some(id));
+                    if is_waiter_job {
+                        if let Some(batch_id) = job.context.batch {
+                            matched_batch_ids.insert(batch_id);
+                        }
+                        if let Some(requester) = job.context.reply_to.clone() {
+                            if visited.insert(requester.clone()) {
+                                queue.push_back(requester.clone());
+                                result.push((requester, job.context.item_id.clone()));
+                            }
+                        }
+                        if let Some(run_id) = job.context.run_id {
+                            upsert_deferred(
+                                &mut stopped_settlements,
+                                DeferredSettlement {
+                                    run_id,
+                                    project_id,
+                                    outcome: RequestOutcome::Failed,
+                                },
+                            );
+                        }
+                        if let Some(db_id) = job.db_id {
+                            removed_db_ids.push(db_id);
+                        }
+                    } else {
+                        kept.push_back(job);
+                    }
+                }
+                *pending = kept;
+            }
+
+            if let Some(waiting) = flow.waiting.get_mut(&project_id) {
+                let mut kept = VecDeque::with_capacity(waiting.len());
+                while let Some(entry) = waiting.pop_front() {
+                    let matches = entry.base == current_base
+                        && item_id.is_none_or(|id| entry.context.item_id.as_deref() == Some(id));
+                    if matches {
+                        if let Some(batch_id) = entry.context.batch {
+                            matched_batch_ids.insert(batch_id);
+                        }
+                        if let Some(requester) = entry.context.reply_to.clone() {
+                            if visited.insert(requester.clone()) {
+                                queue.push_back(requester.clone());
+                                result.push((requester, entry.context.item_id.clone()));
+                            }
+                        }
+                        if let Some(run_id) = entry.context.run_id {
+                            upsert_deferred(
+                                &mut stopped_settlements,
+                                DeferredSettlement {
+                                    run_id,
+                                    project_id,
+                                    outcome: RequestOutcome::Failed,
+                                },
+                            );
+                        }
+                    } else {
+                        kept.push_back(entry);
+                    }
+                }
+                *waiting = kept;
+            }
+
             flow.active_delegations.retain(|(pid, to_agent, del_item), delegation| {
                 let matches = *pid == project_id
                     && to_agent == &current
@@ -1296,7 +1394,6 @@ fn collect_and_clear_waiters(
                 !matches
             });
 
-            let current_base = batch::base_agent(&current);
             let matching_batches: Vec<(u64, Agent, Option<String>)> = flow
                 .batches
                 .iter()
@@ -1324,11 +1421,30 @@ fn collect_and_clear_waiters(
                 }
             }
 
+            let woken_waiters: Vec<(Agent, Option<String>)> = flow
+                .deferred_wakes
+                .iter()
+                .filter(|((pid, _), wake)| *pid == project_id && wake.from_agent == current)
+                .map(|((_, _), wake)| (wake.leader.clone(), wake.item_id.clone()))
+                .collect();
             flow.deferred_wakes
                 .retain(|(pid, _), wake| !(*pid == project_id && wake.from_agent == current));
+            for (waiter, waiter_item) in woken_waiters {
+                if visited.insert(waiter.clone()) {
+                    queue.push_back(waiter.clone());
+                    result.push((waiter, waiter_item));
+                }
+            }
         }
     }
 
+    if !removed_db_ids.is_empty() {
+        if let Some(db) = app.state::<DbState>().db() {
+            for id in removed_db_ids {
+                let _ = db.remove_flow_job(id);
+            }
+        }
+    }
     let _ = emit_settlements(app, stopped_settlements);
     result
 }
@@ -2011,6 +2127,7 @@ async fn run_parallel_item(
             name: instances::display_name(team, &key.agent),
         },
     )?;
+    super::emit::set_agent_channel(app, key.project_id, &key.agent, channel_id);
     emit_state(app, key.project_id, key.agent.clone(), AgentState::Sending, item_id)?;
     if let Some(id) = batch {
         with_batch(state, id, |open| open.started.push(key.agent.clone()));
@@ -2579,6 +2696,7 @@ async fn exchange_turns(
     reply_to: Option<&Agent>,
     user_authored: bool,
 ) -> Result<TaskOutcome, FlowError> {
+    super::emit::set_agent_channel(app, key.project_id, &key.agent, channel_id);
     emit_state(app, key.project_id, key.agent.clone(), AgentState::Sending, item_id)?;
     let channel = find_channel(app, key.project_id, channel_id, team);
     let raw_request = request;
@@ -2731,9 +2849,17 @@ fn find_channel(
                 .map(|p| format!("{} ({}: {})", p.name, p.id, p.role))
         })
         .collect();
+    let mut note = channel_note(&channel.name, &names, &outside, locale);
+    let instructions = channel.instructions.trim();
+    if !instructions.is_empty() {
+        note.push_str(&format!(
+            "\n[Instruções do canal #{}]\n{}",
+            channel.name, instructions
+        ));
+    }
     Some(FoundChannel {
         id: channel.id,
-        note: channel_note(&channel.name, &names, &outside, locale),
+        note,
     })
 }
 

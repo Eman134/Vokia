@@ -57,8 +57,16 @@ export interface CardWorkspaceInput {
   copyFrom?: { itemId?: string; includeChanges: boolean }
 }
 
-export function fetchCardWorkspaceOptions(projectId: number): Promise<CardWorkspaceOptions> {
-  return invoke<CardWorkspaceOptions>(CARD_WORKSPACE_OPTIONS_COMMAND, { projectId })
+const workspaceOptionsCache = new Map<number, CardWorkspaceOptions>()
+
+export function getCachedCardWorkspaceOptions(projectId: number): CardWorkspaceOptions | null {
+  return workspaceOptionsCache.get(projectId) ?? null
+}
+
+export async function fetchCardWorkspaceOptions(projectId: number): Promise<CardWorkspaceOptions> {
+  const options = await invoke<CardWorkspaceOptions>(CARD_WORKSPACE_OPTIONS_COMMAND, { projectId })
+  workspaceOptionsCache.set(projectId, options)
+  return options
 }
 
 export function listGithubItems(projectId: number, kind: GithubItemKind, search: string): Promise<GithubItem[]> {

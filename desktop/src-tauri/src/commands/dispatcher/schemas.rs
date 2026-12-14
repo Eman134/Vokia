@@ -414,6 +414,33 @@ pub(super) fn schema_save_provider(_locale: Locale) -> Value {
     obj_schema(json!({ "config": { "type": "object" } }), &["config"])
 }
 
+pub(super) fn schema_read_tweet(_locale: Locale) -> Value {
+    obj_schema(
+        json!({ "url": { "type": "string", "description": "Tweet URL from x.com or twitter.com" } }),
+        &["url"],
+    )
+}
+
+pub(super) fn schema_configure_connector(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "name": { "type": "string", "description": "Display name of the connector (e.g. Context7, Postgres, Figma)" },
+            "id": { "type": "string", "description": "Optional slug identifier" },
+            "transport": { "type": "string", "enum": ["stdio", "http"] },
+            "url": { "type": "string", "description": "Server URL for HTTP/SSE transport" },
+            "command": { "type": "string", "description": "Executable command for stdio transport (e.g. npx, uvx, node)" },
+            "args": { "type": "array", "items": { "type": "string" } },
+            "env": { "type": "object" },
+            "secrets": { "type": "object" },
+            "bearerKey": { "type": "string" },
+            "defaultEnabled": { "type": "boolean" },
+            "enableInProject": { "type": "boolean" },
+            "test": { "type": "boolean" },
+        }),
+        &["name"],
+    )
+}
+
 pub(super) fn schema_inspect_cli(_locale: Locale) -> Value {
     obj_schema(json!({ "command": { "type": "string" } }), &["command"])
 }
@@ -431,6 +458,7 @@ pub(super) fn schema_create_channel(_locale: Locale) -> Value {
             "projectId": { "type": "integer" },
             "name": { "type": "string" },
             "members": { "type": "array", "items": { "type": "string" } },
+            "instructions": { "type": "string" },
         }),
         &["projectId", "name", "members"],
     )
@@ -443,6 +471,7 @@ pub(super) fn schema_update_channel(_locale: Locale) -> Value {
             "id": { "type": "integer" },
             "name": { "type": "string" },
             "members": { "type": "array", "items": { "type": "string" } },
+            "instructions": { "type": "string" },
         }),
         &["projectId", "id", "name", "members"],
     )

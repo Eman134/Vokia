@@ -32,6 +32,13 @@ export interface AttachmentMentionSpan {
   name: string
 }
 
+export interface FileMentionSpan {
+  start: number
+  end: number
+  label: string
+  path: string
+}
+
 export function findTrigger(text: string, caret: number, trigger: string): TriggerMatch | null {
   const match = new RegExp(`(?:^|\\s)${escapeRegExp(trigger)}([\\p{L}\\p{N}_./-]*)$`, 'u').exec(text.slice(0, caret))
   if (match === null) {
@@ -146,6 +153,31 @@ export type HighlightSegment =
   | { kind: 'agent'; text: string; agent: Agent }
   | { kind: 'task'; text: string; itemId: string }
   | { kind: 'attachment'; text: string; attachmentId: string; name: string }
+  | { kind: 'file'; text: string; label: string; path: string }
+
+export function findFileMentions(text: string): FileMentionSpan[] {
+  const spans: FileMentionSpan[] = []
+  const fileLinkRe = /\[([^\]]+)\]\(file:\/\/([^)]+)\)/g
+  for (const match of text.matchAll(fileLinkRe)) {
+    const start = match.index ?? 0
+    const label = match[1] ?? ''
+    const path = match[2] ?? ''
+    if (!label || !path) continue
+    spans.push({ start, end: start + match[0].length, label, path })
+  }
+  const backtickPathRe = /`([^`\r\n]+(?:\/|\\|\.[a-zA-Z0-9]{1,8}))`/g
+  for (const match of text.matchAll(backtickPathRe)) {
+    const start = match.index ?? 0
+    const end = start + match[0].length
+    if (spans.some((s) => start < s.end && end > s.start)) continue
+    const path = match[1] ?? ''
+    if (!path || /\s{2,}/.test(path)) continue
+    const slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
+    const label = slash >= 0 ? path.slice(slash + 1) : path
+    spans.push({ start, end, label, path })
+  }
+  return spans.sort((a, b) => a.start - b.start)
+}
 
 export function findAttachmentMentions(
   text: string,
@@ -178,11 +210,13 @@ export function composerHighlightSegments(
   agentSpans: readonly MentionSpan[],
   taskSpans: readonly TaskMentionSpan[],
   attachmentSpans: readonly AttachmentMentionSpan[] = [],
+  fileSpans: readonly FileMentionSpan[] = [],
 ): HighlightSegment[] {
   type Combined =
     | { kind: 'agent'; start: number; end: number; agent: Agent }
     | { kind: 'task'; start: number; end: number; itemId: string }
     | { kind: 'attachment'; start: number; end: number; attachmentId: string; name: string }
+    | { kind: 'file'; start: number; end: number; label: string; path: string }
 
   const combined: Combined[] = [
     ...agentSpans.map((span) => ({ kind: 'agent' as const, start: span.start, end: span.end, agent: span.agent })),
@@ -193,6 +227,13 @@ export function composerHighlightSegments(
       end: span.end,
       attachmentId: span.attachmentId,
       name: span.name,
+    })),
+    ...fileSpans.map((span) => ({
+      kind: 'file' as const,
+      start: span.start,
+      end: span.end,
+      label: span.label,
+      path: span.path,
     })),
   ].sort((a, b) => a.start - b.start)
 
@@ -207,6 +248,13 @@ export function composerHighlightSegments(
       segments.push({ kind: 'agent', text: text.slice(span.start, span.end), agent: span.agent })
     } else if (span.kind === 'task') {
       segments.push({ kind: 'task', text: text.slice(span.start, span.end), itemId: span.itemId })
+    } else if (span.kind === 'file') {
+      segments.push({
+        kind: 'file',
+        text: text.slice(span.start, span.end),
+        label: span.label,
+        path: span.path,
+      })
     } else {
       segments.push({
         kind: 'attachment',

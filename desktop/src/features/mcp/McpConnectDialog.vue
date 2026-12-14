@@ -61,6 +61,7 @@ const saving = ref(false)
 const testing = ref(false)
 const error = ref<string | null>(null)
 const testResult = ref<McpTestResult | null>(null)
+const quickInput = ref('')
 const importText = ref('')
 const imported = ref<{ connection: McpConnection; secrets: Record<string, string> }[]>([])
 
@@ -173,6 +174,70 @@ async function readImport(): Promise<void> {
   }
 }
 
+function splitCommandLine(raw: string): string[] {
+  const tokens: string[] = []
+  let current = ''
+  let quote: '"' | "'" | null = null
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i]!
+    if (quote) {
+      if (ch === quote) {
+        quote = null
+      } else {
+        current += ch
+      }
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+      continue
+    }
+    if (/\s/.test(ch)) {
+      if (current.length > 0) {
+        tokens.push(current)
+        current = ''
+      }
+      continue
+    }
+    current += ch
+  }
+  if (current.length > 0) tokens.push(current)
+  return tokens
+}
+
+function inferNameFromPackage(token: string): string {
+  const clean = token.replace(/^@[^/]+\//, '').replace(/^server-/, '').replace(/^mcp-/, '')
+  return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : ''
+}
+
+function applyQuickFill(): void {
+  const raw = quickInput.value.trim()
+  if (!raw) return
+  if (/^https?:\/\//i.test(raw)) {
+    transport.value = 'http'
+    url.value = raw
+    if (name.value.trim() === '') {
+      try {
+        const host = new URL(raw).hostname.replace(/^www\./, '').split('.')[0] ?? ''
+        if (host) name.value = host.charAt(0).toUpperCase() + host.slice(1)
+      } catch {
+        // ignore invalid URL
+      }
+    }
+    return
+  }
+  const tokens = splitCommandLine(raw)
+  if (tokens.length === 0) return
+  transport.value = 'stdio'
+  command.value = tokens[0]!
+  const rest = tokens.slice(1)
+  argsText.value = rest.join('\n')
+  if (name.value.trim() === '') {
+    const pkg = rest.find((t) => !t.startsWith('-')) ?? tokens[0]!
+    name.value = inferNameFromPackage(pkg)
+  }
+}
+
 function useDraft(draft: { connection: McpConnection; secrets: Record<string, string> }): void {
   const source = draft.connection
   name.value = source.name
@@ -242,6 +307,22 @@ const tabOptions = computed(() => TABS.map((value) => ({ label: t(`mcp.dialog.ta
       </div>
 
       <div v-else class="flex flex-col gap-3">
+        <div v-if="!entry && !editing" class="flex flex-col gap-1.5 rounded-md border border-dashed border-line bg-surface-2/60 p-3">
+          <span :class="LABEL_CLASSES">{{ t('mcp.dialog.quickFillLabel') }}</span>
+          <div class="flex items-center gap-2">
+            <input
+              v-model="quickInput"
+              type="text"
+              :class="INPUT_CLASSES"
+              :placeholder="t('mcp.dialog.quickFillPlaceholder')"
+              data-testid="mcp-quick-fill"
+              @keydown.enter.prevent="applyQuickFill"
+            />
+            <UiButton variant="quiet" size="sm" :disabled="quickInput.trim() === ''" @press="applyQuickFill">
+              {{ t('mcp.dialog.quickFillApply') }}
+            </UiButton>
+          </div>
+        </div>
         <UiField v-if="!entry" v-model="name" :label="t('mcp.dialog.name')" data-testid="mcp-name" />
         <UiSegmented
           v-if="!entry && !editing"

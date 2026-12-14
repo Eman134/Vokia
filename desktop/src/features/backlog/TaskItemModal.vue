@@ -223,7 +223,17 @@ const delegateTargets = computed(() =>
 const isActiveRun = computed(() =>
   item.value !== null && (runItem.isRunning(item.value.id) || column.value === 'In progress'),
 )
-const isPlanBusy = computed(() => planState.value === 'triagem' || planState.value === 'gerando')
+const hasActiveAgentOnItem = computed(
+  () => item.value !== null && feed.activeAgentsForItems(new Set([item.value.id])).size > 0,
+)
+const isActivelyTriaging = computed(
+  () =>
+    item.value !== null &&
+    (triage.isRunning(item.value.id) ||
+      triage.isQueued(item.value.id) ||
+      (planState.value === 'triagem' && hasActiveAgentOnItem.value)),
+)
+const isPlanBusy = computed(() => planState.value === 'gerando' || isActivelyTriaging.value)
 const canDiscardPlan = computed(() =>
   item.value !== null && (Boolean(item.value.plan) || planState.value === 'proposto' || planState.value === 'vinculado'),
 )
@@ -503,9 +513,10 @@ async function stopActiveWork(): Promise<void> {
   stopping.value = true
   try {
     if (isPlanBusy.value) {
+      triage.cancelItem(item.value.id)
       itemPlan.cancel(item.value.id)
     }
-    if (isActiveRun.value) {
+    if (isActiveRun.value || isActivelyTriaging.value) {
       await runItem.stop(item.value.id)
     }
   } finally {

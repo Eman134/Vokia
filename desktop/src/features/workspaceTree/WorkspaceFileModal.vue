@@ -7,6 +7,7 @@ import MarkdownText from '../team/MarkdownText.vue'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
+import AudioTranscriptPanel from '../transcription/AudioTranscriptPanel.vue'
 import { useWorkspaceTree } from './useWorkspaceTree'
 import type { WorkspaceGitFileStatus } from './workspaceTreeApi'
 
@@ -15,7 +16,7 @@ type ModalTab = 'preview' | 'file' | 'diff'
 const MARKDOWN_EXTS = new Set(['md', 'mdx', 'markdown'])
 const HTML_EXTS = new Set(['html', 'htm', 'xhtml'])
 const EXTRA_AUDIO_EXTS = new Set(['opus'])
-const EXTRA_IMAGE_EXTS = new Set(['ico'])
+const EXTRA_IMAGE_EXTS = new Set(['ico', 'svg'])
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
@@ -85,8 +86,10 @@ const canEdit = computed(
 const hasDiff = computed(() => (tree.fileData?.diffLines.length ?? 0) > 0)
 const renderedTextSource = computed(() => (editing.value ? draft.value : (tree.fileData?.content ?? '')))
 
+let pendingDefaultTab = true
+
 function defaultTabForOpen(): ModalTab {
-  if (tree.onlyChanged) return 'diff'
+  if (tree.onlyChanged && hasDiff.value) return 'diff'
   if (hasPreview.value) return 'preview'
   return 'file'
 }
@@ -94,12 +97,15 @@ function defaultTabForOpen(): ModalTab {
 watch(
   () => tree.activeFilePath,
   async (next, prev) => {
-    if (next !== null && prev === null) {
-      origin = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    if (next !== null) {
       editing.value = false
       zoomed.value = false
       actionError.value = null
+      pendingDefaultTab = true
       tab.value = defaultTabForOpen()
+    }
+    if (next !== null && prev === null) {
+      origin = document.activeElement instanceof HTMLElement ? document.activeElement : null
       await nextTick()
       dialog.value?.focus()
     } else if (next === null && prev !== null) {
@@ -110,6 +116,7 @@ watch(
       origin = null
     }
   },
+  { immediate: true },
 )
 
 watch(
@@ -119,11 +126,16 @@ watch(
     if (!editing.value) {
       draft.value = data.content
     }
+    if (pendingDefaultTab) {
+      pendingDefaultTab = false
+      tab.value = defaultTabForOpen()
+      return
+    }
     if (tab.value === 'file' && !hasTextView.value && hasPreview.value) {
       tab.value = 'preview'
     } else if (tab.value === 'preview' && !hasPreview.value) {
       tab.value = 'file'
-    } else if (tab.value === 'diff' && data.diffLines.length === 0 && !tree.onlyChanged) {
+    } else if (tab.value === 'diff' && data.diffLines.length === 0) {
       tab.value = hasPreview.value ? 'preview' : 'file'
     }
   },
@@ -282,6 +294,7 @@ function diffPrefix(kind: string): string {
                 {{ t('workspaceTree.fileModal.viewTab') }}
               </button>
               <button
+                v-if="hasDiff"
                 type="button"
                 class="flex cursor-pointer items-center gap-1.5 rounded-sm px-2.5 py-1 transition-colors"
                 :class="tab === 'diff' ? 'bg-surface font-medium text-ink shadow-xs' : 'text-muted hover:text-ink'"
@@ -377,10 +390,11 @@ function diffPrefix(kind: string): string {
 
               <div
                 v-else-if="previewKind === 'audio'"
-                class="flex h-full items-center justify-center p-8"
+                class="flex h-full flex-col items-center justify-center gap-4 p-8"
                 data-testid="file-modal-preview-audio"
               >
                 <audio :src="mediaUrl" controls class="w-full max-w-xl" />
+                <AudioTranscriptPanel :file-path="tree.fileData?.absolutePath" :media-url="mediaUrl" />
               </div>
 
               <iframe

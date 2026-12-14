@@ -126,10 +126,10 @@
   },
   "nav": {
     "projetos": "Projetos",
-    "agentes": "Agentes e camadas",
+    "agentes": "Agentes",
     "estatisticas": "Estatísticas",
     "skills": "Skills",
-    "mapa": "Fluxo de orquestração",
+    "mapa": "Times",
     "backlog": "Tasks",
     "conversas": "Work",
     "liveCanvas": "Canvas",
@@ -257,8 +257,9 @@
       "permissions": "Permissões",
       "memorySkills": "Memória e Skills",
       "usageLimits": "Uso e limites",
-      "mcp": "Conexões MCP",
-      "advisor": "Advisor"
+      "mcp": "Conectores",
+      "advisor": "Advisor",
+      "transcription": "Voz e transcrição"
     },
     "sections": {
       "general": {
@@ -392,6 +393,11 @@
         "autoReviewHint": "extrai aprendizados duráveis em segundo plano usando modelo leve",
         "turnCadence": "Cadência por turnos concluídos",
         "turnCadenceHint": "dispara revisão em background a cada N turnos (além de card concluído, ociosidade e limpeza)",
+        "graphDetail": "Detalhamento da memória e grafo",
+        "graphDetailHint": "controla a profundidade e compactação das consultas de memória (impacta consumo de tokens)",
+        "detailMinimal": "Mínimo",
+        "detailBalanced": "Padrão",
+        "detailDetailed": "Completo",
         "confirmFact": "Confirmar antes de guardar um fato",
         "confirmFactHint": "sugestões dos agentes esperam o seu ok",
         "extractFromArtifacts": "Extrair fatos de artefatos",
@@ -454,13 +460,38 @@
         "eraseDataHint": "projetos, conversas, backlog e planos; inclui as configurações (tema e permissões voltam ao padrão); não mexe nos repositórios"
       },
       "mcp": {
-        "description": "Servidores MCP de terceiros que os agentes podem usar."
+        "description": "Conectores externos (MCP) que os agentes podem usar."
       },
       "advisor": {
         "description": "Agente barato que revisa entregas e sugere nível e esforço de modelo por etapa. Configure por projeto ou para o app inteiro."
       }
     },
     "checking": "Verificando…",
+    "transcription": {
+      "title": "Transcrição por voz (OpenAI Whisper)",
+      "description": "Transcrição gratuita e 100% local usando o modelo open-source Whisper (whisper.cpp). Nenhum áudio sai do seu computador.",
+      "statusReady": "Pronto",
+      "statusSetupNeeded": "Download necessário",
+      "languageLabel": "Idioma do ditado",
+      "languageHint": "Detectar automaticamente ou fixar o idioma melhora a precisão e velocidade.",
+      "langAuto": "Detectar automaticamente",
+      "langPt": "Português",
+      "langEn": "Inglês",
+      "langEs": "Espanhol",
+      "livePreviewLabel": "Prévia palavra por palavra ao vivo",
+      "livePreviewHint": "Exibe e anima as palavras no campo enquanto você fala.",
+      "modelsLabel": "Modelos Whisper (GGML)",
+      "modelsHint": "Modelos maiores são mais precisos em termos técnicos, porém usam mais memória.",
+      "downloaded": "Baixado",
+      "download": "Baixar",
+      "downloading": "Baixando...",
+      "useModel": "Usar este",
+      "delete": "Remover",
+      "testTitle": "Testar microfone",
+      "testHint": "Grave uma frase curta para testar a captura e a animação ao vivo.",
+      "testButton": "Gravar teste",
+      "testEmpty": "Nenhuma fala detectada."
+    },
     "firecrawl": {
       "title": "Firecrawl",
       "description": "Páginas e documentos (PDF, Word, Excel, PowerPoint, ODT, RTF, EPUB, CSV) são lidos no próprio Vokia, sem enviar nada à Firecrawl. A nuvem da Firecrawl é opcional: busca na web, rastreamento de sites e o que a leitura local não alcança (páginas que exigem JavaScript, sites que bloqueiam robôs, PDFs escaneados).",
@@ -585,6 +616,7 @@
     },
     "sidebar": {
       "newChannel": "Novo canal",
+      "archivedChannels": "Arquivados ({count})",
       "mention": "Mencionar",
       "openConversationWith": "Abrir conversa de {name}",
       "threads": "Threads",
@@ -870,6 +902,8 @@
       "badgeReview": "Revisão",
       "badgeDelegation": "Delegação",
       "quoteMessage": "Citar mensagem",
+      "copyId": "Copiar ID da mensagem ({id})",
+      "copiedId": "ID copiado!",
       "quoteDelegation": "Citar delegação",
       "viewGraph": "Ver grafo e contexto da mensagem",
       "viewArtifact": "Ver artefato completo",
@@ -2116,6 +2150,7 @@
       "providersAria": "Provedores",
       "selectedProviderTitle": "Provedor selecionado",
       "remainingQuota": "Cota restante",
+      "usedQuota": "Consumido",
       "missingCliHint": "Instale a CLI deste provedor ou aponte o executável nas configurações.",
       "signedOutHint": "Faça login na CLI para listar e usar os modelos deste provedor.",
       "installCli": "Instalar CLI",
@@ -3132,8 +3167,8 @@
       "noDataText": "Sem dados de uso disponíveis",
       "abovePace": "ritmo alto",
       "refresh": "Atualizar",
-      "paceAbove": "Ritmo acima do sustentável: {quotaLeft}% cota restante vs. {timeLeft}% tempo restante",
-      "paceSustainable": "Ritmo sustentável: {quotaLeft}% cota restante vs. {timeLeft}% tempo restante",
+      "paceAbove": "Ritmo acima do sustentável: {quotaUsed}% consumido vs. {timeElapsed}% da janela",
+      "paceSustainable": "Ritmo sustentável: {quotaUsed}% consumido vs. {timeElapsed}% da janela",
       "openAnalytics": "Ver em Estatísticas"
     },
     "analytics": {
@@ -3496,7 +3531,20 @@
     "checkError": "Não foi possível verificar atualizações: {error}",
     "installError": "Não foi possível atualizar: {error}",
     "restartError": "Não foi possível reiniciar: {error}",
-    "releaseError": "Não foi possível liberar a atualização: {error}"
+    "releaseError": "Não foi possível liberar a atualização: {error}",
+    "toast": {
+      "availableTitle": "Nova versão disponível · v{version}",
+      "readyTitle": "Atualização pronta · v{version}",
+      "currentHint": "Instalada: v{current}",
+      "dismiss": "Dismiss",
+      "checkIntervalLabel": "Verificação automática",
+      "checkIntervalHint": "Consulta silenciosamente o release mais recente sem custo de API.",
+      "interval1h": "A cada 1 hora",
+      "interval4h": "A cada 4 horas",
+      "interval12h": "A cada 12 horas",
+      "interval24h": "A cada 24 horas",
+      "intervalOff": "Desativada"
+    }
   },
   "ui": {
     "refresh": "Atualizar",
@@ -3793,7 +3841,7 @@
       "escalar": "Chamar o usuário",
       "consultar": "Consultar"
     },
-    "flowTitle": "Fluxo de orquestração",
+    "flowTitle": "Times",
     "flowStart": "Início",
     "flowEnd": "Fim",
     "leaderBadge": "Líder",
@@ -3900,12 +3948,17 @@
     "nameLabel": "Nome do canal",
     "namePlaceholder": "ex: squad-frontend",
     "nameRules": "Letras minúsculas, números e hífens, sem espaços.",
+    "instructionsLabel": "Instruções do canal (opcional)",
+    "instructionsPlaceholder": "Regras, foco ou contexto que o líder e os agentes devem seguir neste canal…",
     "membersLabel": "Agentes participantes",
     "clearSelection": "Limpar seleção",
     "selectAll": "Selecionar todos",
     "saveChanges": "Salvar alterações",
     "createChannel": "Criar canal",
     "menuActionsAria": "Ações do canal #{name}",
+    "archiveChannel": "Arquivar canal",
+    "unarchiveChannel": "Desarquivar canal",
+    "archivedBadge": "Arquivado",
     "deleteChannel": "Excluir canal",
     "deleteMessage": "Apaga o canal. As mensagens dele voltam para #geral.",
     "unreadMessages": "Mensagens não lidas"
@@ -4235,17 +4288,17 @@
     "maxConsults": "Consultas por etapa (máximo)"
   },
   "mcp": {
-    "intro": "Conecte servidores MCP de terceiros para que os agentes usem ferramentas externas (documentação, navegador, GitHub, tarefas). Você escolhe em quais projetos cada um vale.",
+    "intro": "Conecte ferramentas e servidores externos (MCP) para que os agentes acessem APIs, documentação, navegador, GitHub e outros serviços. Você escolhe em quais projetos cada conector vale.",
     "connected": {
-      "title": "Conectados",
-      "emptyTitle": "Nenhum servidor conectado",
-      "emptyText": "Escolha um do catálogo abaixo ou adicione um servidor personalizado."
+      "title": "Conectores ativos",
+      "emptyTitle": "Nenhum conector configurado",
+      "emptyText": "Escolha um do catálogo abaixo ou adicione qualquer conector externo."
     },
-    "custom": "Servidor personalizado",
-    "tokenCostWarning": "Cada servidor ligado soma suas ferramentas a toda sessão dos agentes e aumenta o uso de tokens. Ligue só o que o projeto precisa.",
+    "custom": "+ Conectar externo",
+    "tokenCostWarning": "Cada conector ligado soma suas ferramentas à sessão dos agentes e aumenta o uso de tokens. Ligue só o que o projeto precisa.",
     "catalogTitle": "Catálogo",
-    "search": "Buscar servidor",
-    "noResults": "Nenhum servidor encontrado",
+    "search": "Buscar conector",
+    "noResults": "Nenhum conector encontrado",
     "connect": "Conectar",
     "remove": "Remover",
     "removeConfirm": "Remover {name} e apagar os segredos guardados?",
@@ -4259,6 +4312,16 @@
       "ready": "pronto",
       "needsConsent": "precisa de confirmação",
       "connected": "conectado"
+    },
+    "card": {
+      "http": "Remoto (HTTP)",
+      "stdio": "Local (stdio)",
+      "connectedTools": "Conectado · {count} ferramenta | Conectado · {count} ferramentas",
+      "configuredActive": "Configurado e ativo",
+      "configured": "Configurado",
+      "testFailed": "Salvo (falha ao testar)",
+      "configuredByAgent": "Configurado em Conectores",
+      "openConnectors": "Abrir Conectores"
     },
     "project": {
       "label": "Neste projeto: {project}",
@@ -4295,7 +4358,7 @@
     "dialog": {
       "connectTitle": "Conectar {name}",
       "editTitle": "Editar {name}",
-      "customTitle": "Servidor personalizado",
+      "customTitle": "Conector externo",
       "subtitle": "Confira o que será executado antes de liberar aos agentes.",
       "tabsLabel": "Como adicionar",
       "tab": {
@@ -4305,6 +4368,9 @@
       "importLabel": "Cole o conteúdo de um .mcp.json",
       "importRead": "Ler JSON",
       "importError": "JSON não aceito: {error}",
+      "quickFillLabel": "Preenchimento rápido (cole um comando ou URL)",
+      "quickFillPlaceholder": "npx -y @modelcontextprotocol/server-postgres ... ou https://...",
+      "quickFillApply": "Preencher",
       "name": "Nome",
       "transport": "Tipo de servidor",
       "transportStdio": "Processo local",
@@ -4481,6 +4547,37 @@
       "in": "Aumentar zoom",
       "out": "Diminuir zoom",
       "fit": "Enquadrar"
+    }
+  },
+  "transcription": {
+    "mic": {
+      "start": "Ditar com microfone (Whisper local)",
+      "stop": "Parar gravação",
+      "transcribing": "Transcrevendo áudio..."
+    },
+    "setup": {
+      "title": "Ativar transcrição gratuita (Whisper)",
+      "description": "Baixe o motor local OpenAI Whisper (open-source, 100% offline e gratuito) para ditar mensagens.",
+      "downloadBase": "Baixar Base (~142 MB)",
+      "downloading": "Baixando...",
+      "downloadingBinary": "Baixando motor whisper-cli...",
+      "downloadingModel": "Baixando modelo Whisper ({percent}%)...",
+      "openSettings": "Configurações"
+    },
+    "errors": {
+      "permissionDenied": "Permissão de microfone negada. Libere o microfone nas configurações do sistema.",
+      "noMicrophone": "Nenhum microfone encontrado neste dispositivo.",
+      "captureFailed": "Não foi possível iniciar a captura de áudio.",
+      "transcribeFailed": "Falha ao transcrever o áudio."
+    },
+    "panel": {
+      "transcribeButton": "Transcrever com Whisper",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "emptyResult": "Nenhuma fala detectada neste áudio."
+    },
+    "attachments": {
+      "transcribe": "Transcrever"
     }
   }
 }

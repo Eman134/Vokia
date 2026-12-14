@@ -37,11 +37,13 @@ const channels = useChannels()
 const roster = useRoster()
 const name = ref(props.channel?.name ?? '')
 const members = ref<Agent[]>([...(props.channel?.members ?? [])])
+const instructions = ref(props.channel?.instructions ?? '')
 const busy = ref(false)
 const failure = ref<string | null>(null)
 
 const allSelected = computed(() => roster.agents.length > 0 && members.value.length === roster.agents.length)
-const membersEnough = computed(() => members.value.length >= MIN_MEMBERS)
+const minMembers = computed(() => (props.channel?.teamId ? 0 : MIN_MEMBERS))
+const membersEnough = computed(() => members.value.length >= minMembers.value)
 const canSubmit = computed(() => name.value.length >= NAME_MIN_CHARS && membersEnough.value && !busy.value)
 const membersSummary = computed(() =>
   t('channels.membersSummary', { count: members.value.length, min: MIN_MEMBERS }, members.value.length),
@@ -67,9 +69,9 @@ async function submit(): Promise<void> {
   busy.value = true
   try {
     if (props.channel) {
-      await channels.update(props.channel.id, name.value, members.value)
+      await channels.update(props.channel.id, name.value, members.value, instructions.value)
     } else {
-      await channels.create(name.value, members.value)
+      await channels.create(name.value, members.value, instructions.value)
     }
     emit('done')
   } catch (error) {
@@ -127,6 +129,16 @@ async function submit(): Promise<void> {
       </ul>
       <p :class="['text-caption', membersEnough ? 'text-ok' : 'text-muted']" aria-live="polite">{{ membersSummary }}</p>
     </fieldset>
+    <div class="flex flex-col gap-1.5">
+      <label for="channel-instructions" :class="SECTION_LABEL_CLASSES">{{ t('channels.instructionsLabel') }}</label>
+      <textarea
+        id="channel-instructions"
+        v-model="instructions"
+        rows="3"
+        :placeholder="t('channels.instructionsPlaceholder')"
+        class="w-full resize-y rounded-md border border-line bg-surface-2 px-3 py-2 text-control text-ink outline-none placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent/30"
+      />
+    </div>
     <UiNotice v-if="failure" :text="failure" @close="failure = null" />
     <div class="flex items-center justify-end gap-2 border-t border-line pt-4">
       <button type="button" :class="CANCEL_CLASSES" @click="emit('cancel')">{{ t('common.cancel') }}</button>

@@ -86,6 +86,8 @@ pub(crate) struct StopAgentTurnArgs {
     pub project_id: i64,
     pub agent: Agent,
     pub item_id: Option<String>,
+    #[serde(default)]
+    pub channel_id: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -170,7 +172,7 @@ pub(crate) async fn send_request_exec(
     let state = app.state::<AppState>();
     ensure_agent_exists(&app.state::<AgentRegistry>(), &args.to)?;
     let attachment_ids = args.attachments.unwrap_or_default();
-    let text = if attachment_ids.is_empty() {
+    let mut text = if attachment_ids.is_empty() {
         args.text
     } else {
         let db = app.state::<DbState>();
@@ -179,6 +181,7 @@ pub(crate) async fn send_request_exec(
             .map_err(|error| error.to_string())?;
         attachments::append_block(&args.text, &taken)
     };
+    text = append_referenced_messages(app, args.project_id, text);
     let mut context = RequestContext::new(args.run_id, args.item_id, args.channel_id);
     context.attachments = attachment_ids;
     context.steer = args.steer;
@@ -305,6 +308,7 @@ pub(crate) async fn stop_agent_turn_exec(
         args.project_id,
         &args.agent,
         args.item_id.as_deref(),
+        args.channel_id,
     )
     .await
     .map_err(|error| error.to_string())
@@ -523,6 +527,7 @@ pub async fn stop_agent_turn(
     project_id: i64,
     agent: Agent,
     item_id: Option<String>,
+    channel_id: Option<i64>,
 ) -> Result<bool, String> {
     stop_agent_turn_exec(
         &app,
@@ -530,6 +535,7 @@ pub async fn stop_agent_turn(
             project_id,
             agent,
             item_id,
+            channel_id,
         },
     )
     .await
@@ -771,4 +777,79 @@ pub(crate) fn ensure_agent_exists(registry: &AgentRegistry, agent: &Agent) -> Re
         return Err(AgentError::UnknownAgent(agent.to_string()).to_string());
     }
     Ok(())
+}
+
+pub(crate) fn parse_message_ref(token: &str) -> Option<(i64, Option<i64>)> {
+    let trimmed = token.trim().trim_start_matches('#');
+    let rest = trimmed.strip_prefix("msg-")?;
+    if let Some((time_str, id_str)) = rest.split_once('-') {
+        let time = time_str.parse::<i64>().ok()?;
+        let id = id_str.parse::<i64>().ok()?;
+        Some((time, Some(id)))
+    } else {
+        let time = rest.parse::<i64>().ok()?;
+        Some((time, None))
+    }
+}
+
+fn extract_message_refs(text: &str) -> Vec<(String, i64, Option<i64>)> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some(pos) = rest.find("msg-") {
+        let after_prefix = &rest[pos + 4..];
+        let digits_len = after_prefix
+            .bytes()
+            .take_while(|b| b.is_ascii_digit() || *b == b'-')
+            .count();
+        let candidate = &rest[pos..pos + 4 + digits_len];
+        let trimmed = candidate.trim_end_matches('-');
+        if let Some((time, id)) = parse_message_ref(trimmed) {
+            if !found.iter().any(|(raw, _, _)| raw == trimmed) {
+                found.push((trimmed.to_string(), time, id));
+                if found.len() >= 5 {
+                    break;
+                }
+            }
+        }
+        rest = &rest[pos + 4 + digits_len.max(1)..];
+    }
+    found
+}
+
+fn append_referenced_messages(app: &AppHandle, project_id: i64, text: String) -> String {
+    let refs = extract_message_refs(&text);
+    if refs.is_empty() {
+        return text;
+    }
+    let state = app.state::<DbState>();
+    let Ok(db) = state.require() else {
+        return text;
+    };
+    let mut blocks = Vec::new();
+    for (label, time, id) in refs {
+        if let Ok(Some(msg)) = db.find_message_by_ref(project_id, time, id) {
+            let preview: String = msg.text.chars().take(1200).collect();
+            blocks.push(format!(
+                "[Mensagem referenciada {label} · de: {} · para: {} · time: {}]\n{}",
+                msg.from, msg.to, msg.time, preview
+            ));
+        }
+    }
+    if blocks.is_empty() {
+        return text;
+    }
+    format!("{text}\n\n{}", blocks.join("\n\n"))
+}
+
+#[cfg(test)]
+mod message_ref_tests {
+    use super::*;
+
+    #[test]
+    fn extract_message_refs_parses_timestamp_and_id() {
+        let refs = extract_message_refs("Veja msg-1734130000000-42 e também #msg-1734130000999.");
+        assert_eq!(refs.len(), 2);
+        assert_eq!(refs[0], ("msg-1734130000000-42".to_string(), 1734130000000, Some(42)));
+        assert_eq!(refs[1], ("msg-1734130000999".to_string(), 1734130000999, None));
+    }
 }

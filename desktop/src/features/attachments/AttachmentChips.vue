@@ -1,17 +1,27 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import type { Attachment } from './attachmentsApi'
 import { attachmentIconPath, formatSize } from './attachmentBlock'
 import { useAttachmentPreviews } from './useAttachmentPreviews'
+import { isAudioFileName } from '../transcription/wavEncoder'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiImageViewer from '../../ui/UiImageViewer.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 
+const { t } = useI18n()
 const SAVING_LABEL = 'Anexando…'
 const EXPAND_LABEL_PREFIX = 'Ampliar'
 const EXPAND_BUTTON_CLASSES = `flex min-w-0 cursor-zoom-in items-center gap-1 rounded-full hover:text-accent ${INK_FOCUS_CLASSES}`
 
-const props = defineProps<{ attachments: Attachment[]; saving: boolean }>()
-const emit = defineEmits<{ remove: [id: string] }>()
+const props = defineProps<{
+  attachments: Attachment[]
+  saving: boolean
+  transcribingId?: string | null
+}>()
+const emit = defineEmits<{
+  remove: [id: string]
+  transcribe: [attachment: Attachment]
+}>()
 
 const { previews, expanded } = useAttachmentPreviews(() => props.attachments)
 </script>
@@ -45,6 +55,22 @@ const { previews, expanded } = useAttachmentPreviews(() => props.attachments)
         <span class="max-w-28 truncate" :title="`${attachment.name} (${formatSize(attachment.size)})`">
           {{ attachment.name }}
         </span>
+        <button
+          v-if="isAudioFileName(attachment.name)"
+          type="button"
+          class="cursor-pointer rounded-full px-1.5 py-0.5 text-meta font-medium text-accent hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
+          :class="INK_FOCUS_CLASSES"
+          :disabled="transcribingId === attachment.id"
+          :title="t('transcription.panel.transcribeButton')"
+          :data-testid="`transcribe-attachment-${attachment.id}`"
+          @click.stop="emit('transcribe', attachment)"
+        >
+          {{
+            transcribingId === attachment.id
+              ? t('transcription.mic.transcribing')
+              : t('transcription.attachments.transcribe')
+          }}
+        </button>
       </template>
       <button
         type="button"

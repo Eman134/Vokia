@@ -392,7 +392,7 @@ function toggleProject(project: Project) {
         </span>
         <span v-if="expanded" :class="LABEL">{{ t('nav.collapse') }}</span>
       </button>
-      <UsageAvatar class="-ml-0.75" :expanded="expanded" />
+      <UsageAvatar :expanded="expanded" />
     </div>
   </div>
 </template>

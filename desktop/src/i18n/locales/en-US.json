@@ -126,10 +126,10 @@
   },
   "nav": {
     "projetos": "Projects",
-    "agentes": "Agents & layers",
+    "agentes": "Agents",
     "estatisticas": "Statistics",
     "skills": "Skills",
-    "mapa": "Orchestration flow",
+    "mapa": "Teams",
     "backlog": "Tasks",
     "conversas": "Work",
     "liveCanvas": "Canvas",
@@ -257,8 +257,9 @@
       "permissions": "Permissions",
       "memorySkills": "Memory & Skills",
       "usageLimits": "Usage & limits",
-      "mcp": "MCP connections",
-      "advisor": "Advisor"
+      "mcp": "Connectors",
+      "advisor": "Advisor",
+      "transcription": "Voice & transcription"
     },
     "sections": {
       "general": {
@@ -392,6 +393,11 @@
         "autoReviewHint": "extracts durable learnings in the background using a lightweight model",
         "turnCadence": "Completed turns cadence",
         "turnCadenceHint": "triggers background review every N turns (in addition to card completion, idle, and cleanup)",
+        "graphDetail": "Memory & graph detail level",
+        "graphDetailHint": "controls memory query depth and graph compaction (affects token usage)",
+        "detailMinimal": "Minimal",
+        "detailBalanced": "Balanced",
+        "detailDetailed": "Detailed",
         "confirmFact": "Confirm before saving a fact",
         "confirmFactHint": "agent suggestions wait for your approval",
         "extractFromArtifacts": "Extract facts from artifacts",
@@ -454,13 +460,38 @@
         "eraseDataHint": "projects, conversations, backlog, and plans; includes settings (theme and permissions reset to default); does not touch repositories"
       },
       "mcp": {
-        "description": "Third-party MCP servers that agents can use."
+        "description": "External MCP connectors that agents can use."
       },
       "advisor": {
         "description": "A cheap agent that reviews deliveries and suggests the model tier and effort per step. Set it per project or for the whole app."
       }
     },
     "checking": "Checking…",
+    "transcription": {
+      "title": "Voice transcription (OpenAI Whisper)",
+      "description": "Free, 100% local transcription powered by open-source Whisper (whisper.cpp). No audio leaves your machine.",
+      "statusReady": "Ready",
+      "statusSetupNeeded": "Setup needed",
+      "languageLabel": "Dictation language",
+      "languageHint": "Auto-detect or pin a language for better accuracy and speed.",
+      "langAuto": "Auto-detect",
+      "langPt": "Portuguese",
+      "langEn": "English",
+      "langEs": "Spanish",
+      "livePreviewLabel": "Live word-by-word preview",
+      "livePreviewHint": "Stream and animate words in the composer as you speak.",
+      "modelsLabel": "Whisper models (GGML)",
+      "modelsHint": "Larger models are more accurate for technical terms, at higher memory cost.",
+      "downloaded": "Downloaded",
+      "download": "Download",
+      "downloading": "Downloading...",
+      "useModel": "Use this",
+      "delete": "Remove",
+      "testTitle": "Test microphone",
+      "testHint": "Record a short phrase to verify audio capture and live animation.",
+      "testButton": "Record test",
+      "testEmpty": "No speech detected."
+    },
     "firecrawl": {
       "title": "Firecrawl",
       "description": "Pages and documents (PDF, Word, Excel, PowerPoint, ODT, RTF, EPUB, CSV) are read inside Vokia, without sending anything to Firecrawl. The Firecrawl cloud is optional: web search, site crawling and what local reading cannot reach (pages that need JavaScript, sites that block bots, scanned PDFs).",
@@ -585,6 +616,7 @@
     },
     "sidebar": {
       "newChannel": "New channel",
+      "archivedChannels": "Archived ({count})",
       "mention": "Mention",
       "openConversationWith": "Open conversation with {name}",
       "threads": "Threads",
@@ -870,6 +902,8 @@
       "badgeReview": "Review",
       "badgeDelegation": "Delegation",
       "quoteMessage": "Quote message",
+      "copyId": "Copy message ID ({id})",
+      "copiedId": "ID copied!",
       "quoteDelegation": "Quote delegation",
       "viewGraph": "View message graph and context",
       "viewArtifact": "View full artifact",
@@ -2116,6 +2150,7 @@
       "providersAria": "Providers",
       "selectedProviderTitle": "Selected provider",
       "remainingQuota": "Remaining quota",
+      "usedQuota": "Used",
       "missingCliHint": "Install this provider's CLI or point to the executable in settings.",
       "signedOutHint": "Sign in to the CLI to list and use this provider's models.",
       "installCli": "Install CLI",
@@ -3132,8 +3167,8 @@
       "noDataText": "No usage data available",
       "abovePace": "high pace",
       "refresh": "Refresh",
-      "paceAbove": "Above sustainable pace: {quotaLeft}% quota left vs. {timeLeft}% time left",
-      "paceSustainable": "Sustainable pace: {quotaLeft}% quota left vs. {timeLeft}% time left",
+      "paceAbove": "Above sustainable pace: {quotaUsed}% used vs. {timeElapsed}% of window",
+      "paceSustainable": "Sustainable pace: {quotaUsed}% used vs. {timeElapsed}% of window",
       "openAnalytics": "View in Statistics"
     },
     "analytics": {
@@ -3496,7 +3531,20 @@
     "checkError": "Could not check for updates: {error}",
     "installError": "Could not update: {error}",
     "restartError": "Could not restart: {error}",
-    "releaseError": "Could not release update: {error}"
+    "releaseError": "Could not release update: {error}",
+    "toast": {
+      "availableTitle": "New version available · v{version}",
+      "readyTitle": "Update ready · v{version}",
+      "currentHint": "Installed: v{current}",
+      "dismiss": "Dismiss",
+      "checkIntervalLabel": "Automatic check",
+      "checkIntervalHint": "Silently checks the latest release manifest with zero API cost.",
+      "interval1h": "Every 1 hour",
+      "interval4h": "Every 4 hours",
+      "interval12h": "Every 12 hours",
+      "interval24h": "Every 24 hours",
+      "intervalOff": "Disabled"
+    }
   },
   "ui": {
     "refresh": "Refresh",
@@ -3793,7 +3841,7 @@
       "escalar": "Call user",
       "consultar": "Consult"
     },
-    "flowTitle": "Orchestration flow",
+    "flowTitle": "Teams",
     "flowStart": "Start",
     "flowEnd": "End",
     "leaderBadge": "Leader",
@@ -3900,12 +3948,17 @@
     "nameLabel": "Channel name",
     "namePlaceholder": "e.g. squad-frontend",
     "nameRules": "Lowercase letters, numbers, and hyphens, no spaces.",
+    "instructionsLabel": "Channel instructions (optional)",
+    "instructionsPlaceholder": "Rules, focus, or context that the leader and agents should follow in this channel…",
     "membersLabel": "Participating agents",
     "clearSelection": "Clear selection",
     "selectAll": "Select all",
     "saveChanges": "Save changes",
     "createChannel": "Create channel",
     "menuActionsAria": "Actions for channel #{name}",
+    "archiveChannel": "Archive channel",
+    "unarchiveChannel": "Unarchive channel",
+    "archivedBadge": "Archived",
     "deleteChannel": "Delete channel",
     "deleteMessage": "Deletes the channel. Its messages return to #general.",
     "unreadMessages": "Unread messages"
@@ -4235,17 +4288,17 @@
     "maxConsults": "Consultations per step (maximum)"
   },
   "mcp": {
-    "intro": "Connect third-party MCP servers so agents can use external tools (docs, browser, GitHub, tasks). You choose which projects each one applies to.",
+    "intro": "Connect external tools and MCP servers so agents can access APIs, docs, browsers, GitHub, and more. You choose which projects each connector applies to.",
     "connected": {
-      "title": "Connected",
-      "emptyTitle": "No servers connected",
-      "emptyText": "Pick one from the catalog below or add a custom server."
+      "title": "Active connectors",
+      "emptyTitle": "No connectors configured",
+      "emptyText": "Pick one from the catalog below or add any external connector."
     },
-    "custom": "Custom server",
-    "tokenCostWarning": "Every enabled server adds its tools to every agent session and increases token usage. Enable only what the project needs.",
+    "custom": "+ Connect external",
+    "tokenCostWarning": "Every enabled connector adds its tools to every agent session and increases token usage. Enable only what the project needs.",
     "catalogTitle": "Catalog",
-    "search": "Search servers",
-    "noResults": "No servers found",
+    "search": "Search connectors",
+    "noResults": "No connectors found",
     "connect": "Connect",
     "remove": "Remove",
     "removeConfirm": "Remove {name} and delete its stored secrets?",
@@ -4259,6 +4312,16 @@
       "ready": "ready",
       "needsConsent": "needs confirmation",
       "connected": "connected"
+    },
+    "card": {
+      "http": "Remote (HTTP)",
+      "stdio": "Local (stdio)",
+      "connectedTools": "Connected · {count} tool | Connected · {count} tools",
+      "configuredActive": "Configured & active",
+      "configured": "Configured",
+      "testFailed": "Saved (test failed)",
+      "configuredByAgent": "Configured in Connectors",
+      "openConnectors": "Open Connectors"
     },
     "project": {
       "label": "In this project: {project}",
@@ -4295,7 +4358,7 @@
     "dialog": {
       "connectTitle": "Connect {name}",
       "editTitle": "Edit {name}",
-      "customTitle": "Custom server",
+      "customTitle": "External connector",
       "subtitle": "Review what will run before enabling it for agents.",
       "tabsLabel": "How to add",
       "tab": {
@@ -4305,6 +4368,9 @@
       "importLabel": "Paste the contents of a .mcp.json",
       "importRead": "Read JSON",
       "importError": "JSON not accepted: {error}",
+      "quickFillLabel": "Quick fill (paste a command or URL)",
+      "quickFillPlaceholder": "npx -y @modelcontextprotocol/server-postgres ... or https://...",
+      "quickFillApply": "Fill",
       "name": "Name",
       "transport": "Server type",
       "transportStdio": "Local process",
@@ -4481,6 +4547,37 @@
       "in": "Zoom in",
       "out": "Zoom out",
       "fit": "Fit view"
+    }
+  },
+  "transcription": {
+    "mic": {
+      "start": "Dictate with microphone (local Whisper)",
+      "stop": "Stop recording",
+      "transcribing": "Transcribing audio..."
+    },
+    "setup": {
+      "title": "Enable free transcription (Whisper)",
+      "description": "Download the local OpenAI Whisper engine (open-source, 100% offline and free) to dictate messages.",
+      "downloadBase": "Download Base (~142 MB)",
+      "downloading": "Downloading...",
+      "downloadingBinary": "Downloading whisper-cli engine...",
+      "downloadingModel": "Downloading Whisper model ({percent}%)...",
+      "openSettings": "Settings"
+    },
+    "errors": {
+      "permissionDenied": "Microphone permission denied. Allow microphone access in system settings.",
+      "noMicrophone": "No microphone found on this device.",
+      "captureFailed": "Could not start audio capture.",
+      "transcribeFailed": "Failed to transcribe audio."
+    },
+    "panel": {
+      "transcribeButton": "Transcribe with Whisper",
+      "copy": "Copy",
+      "copied": "Copied",
+      "emptyResult": "No speech detected in this audio."
+    },
+    "attachments": {
+      "transcribe": "Transcribe"
     }
   }
 }

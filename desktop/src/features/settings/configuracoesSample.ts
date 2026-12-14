@@ -24,7 +24,9 @@ type SettingsControl =
   | { kind: 'continuation-max-count' }
   | { kind: 'learning-mode' }
   | { kind: 'learning-turn-cadence' }
+  | { kind: 'memory-graph-detail' }
   | { kind: 'notifications-enabled' }
+  | { kind: 'update-check-interval' }
   | { kind: 'app-version' }
   | { kind: 'switch'; on: boolean }
   | { kind: 'segmented'; readonly options: readonly string[]; readonly selected: string }
@@ -64,8 +66,9 @@ interface SettingsSectionData {
 export const GENERAL_SECTION_TITLE = 'Geral'
 export const PROVIDERS_SECTION_TITLE = 'Provedores'
 export const SEARCH_SECTION_TITLE = 'Pesquisa'
-export const MCP_SECTION_TITLE = 'Conexões MCP'
+export const MCP_SECTION_TITLE = 'Conectores'
 export const ADVISOR_SECTION_TITLE = 'Advisor'
+export const TRANSCRIPTION_SECTION_TITLE = 'Voz e transcrição'
 
 const SECTION_LABEL_KEYS: Record<string, string> = {
   [GENERAL_SECTION_TITLE]: 'settings.sectionNames.general',
@@ -76,6 +79,7 @@ const SECTION_LABEL_KEYS: Record<string, string> = {
   [SEARCH_SECTION_TITLE]: 'settings.sectionNames.search',
   [MCP_SECTION_TITLE]: 'settings.sectionNames.mcp',
   [ADVISOR_SECTION_TITLE]: 'settings.sectionNames.advisor',
+  [TRANSCRIPTION_SECTION_TITLE]: 'settings.sectionNames.transcription',
   'Execução': 'settings.sectionNames.execution',
   'Permissões': 'settings.sectionNames.permissions',
   'Memória e Skills': 'settings.sectionNames.memorySkills',
@@ -103,7 +107,7 @@ export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = [
     get label() {
       return t('settings.groups.aiProviders')
     },
-    sections: [PROVIDERS_SECTION_TITLE, SEARCH_SECTION_TITLE, MCP_SECTION_TITLE],
+    sections: [PROVIDERS_SECTION_TITLE, SEARCH_SECTION_TITLE, MCP_SECTION_TITLE, TRANSCRIPTION_SECTION_TITLE],
   },
   {
     get label() {
@@ -504,6 +508,16 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
       {
         kind: 'row',
         get label() {
+          return t('settings.sections.memorySkills.graphDetail')
+        },
+        get hint() {
+          return t('settings.sections.memorySkills.graphDetailHint')
+        },
+        control: { kind: 'memory-graph-detail' },
+      },
+      {
+        kind: 'row',
+        get label() {
           return t('settings.sections.memorySkills.storageLocation')
         },
         get hint() {
@@ -651,6 +665,16 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
           return t('settings.sections.updates.installedVersionHint')
         },
         control: { kind: 'app-version' },
+      },
+      {
+        kind: 'row',
+        get label() {
+          return t('updater.toast.checkIntervalLabel')
+        },
+        get hint() {
+          return t('updater.toast.checkIntervalHint')
+        },
+        control: { kind: 'update-check-interval' },
       },
       {
         kind: 'row',

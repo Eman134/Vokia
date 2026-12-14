@@ -12,6 +12,9 @@ import { useBacklog } from '../backlog/useBacklog'
 import { useProjects } from '../projects/useProjects'
 import { STATE_LABELS } from '../team/agentStateStyle'
 import type { Agent } from '../team/events'
+import { stopAgentTurn } from '../team/teamApi'
+import { detectStalledCommand, formatStalledDuration } from '../team/stalledTask'
+import { useConsole } from '../console/useConsole'
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
 import CanvasTaskCard, { type CanvasTaskAgent } from './CanvasTaskCard.vue'
@@ -58,7 +61,26 @@ const backlog = useBacklog()
 const roster = useRoster()
 const roles = useRoles()
 const feed = useFeed()
+const consoleStore = useConsole()
 const canvas = useTerminalCanvas()
+const now = ref(Date.now())
+const stoppingAgents = ref<Set<Agent>>(new Set())
+let stalledClock: ReturnType<typeof setInterval> | undefined
+
+async function stopCanvasAgent(taskId: string, agentId: Agent): Promise<void> {
+  const projectId = projects.selected?.id
+  if (projectId === undefined || stoppingAgents.value.has(agentId)) return
+  const next = new Set(stoppingAgents.value)
+  next.add(agentId)
+  stoppingAgents.value = next
+  try {
+    await stopAgentTurn(projectId, agentId, taskId)
+  } finally {
+    const after = new Set(stoppingAgents.value)
+    after.delete(agentId)
+    stoppingAgents.value = after
+  }
+}
 
 const viewportRef = ref<HTMLElement | null>(null)
 const searchQuery = ref('')
@@ -142,6 +164,13 @@ function agentsForTask(item: BacklogItem): CanvasTaskAgent[] {
       : working
         ? STATE_LABELS[feed.stateOf(id)]
         : t('liveCanvas.badge.idle')
+    const stalled = detectStalledCommand({
+      working,
+      entries: consoleStore.entriesOf(id),
+      activity: feed.liveActivityOf(id, item.id),
+      now: now.value,
+      since: feed.sinceOf(id),
+    })
     return {
       id,
       name: roster.nameOf(id),
@@ -149,6 +178,15 @@ function agentsForTask(item: BacklogItem): CanvasTaskAgent[] {
       modelLabel: modelLabelOf(id),
       status,
       stateLabel,
+      stalledLabel: stalled
+        ? t('liveCanvas.terminal.stalled', { time: formatStalledDuration(stalled.elapsedMs) })
+        : undefined,
+      stalledTooltip: stalled
+        ? t('liveCanvas.terminal.stalledTitle', {
+            time: formatStalledDuration(stalled.elapsedMs),
+            command: stalled.commandLabel,
+          })
+        : undefined,
     }
   })
 }
@@ -583,9 +621,13 @@ watch(
 onMounted(() => {
   if (roles.roles.length === 0) void roles.load()
   if (roster.agents.length === 0) void roster.load()
+  stalledClock = setInterval(() => {
+    now.value = Date.now()
+  }, 5000)
 })
 
 onUnmounted(() => {
+  if (stalledClock !== undefined) clearInterval(stalledClock)
   onViewportPointerUp()
   cancelActiveDrag?.()
 })
@@ -731,9 +773,11 @@ onUnmounted(() => {
         :expanded="entry.expanded"
         :has-permission="entry.hasPermission"
         :position="entry.position"
+        :stopping-agents="stoppingAgents"
         @toggle-expand="canvas.toggleTask(entry.item.id)"
         @drag-start="startTaskDrag(entry.item.id, entry.position, $event)"
         @open-detail="backlog.open(entry.item.id)"
+        @stop-agent="(agentId) => void stopCanvasAgent(entry.item.id, agentId)"
       />
 
       <SimulatedTerminalCard

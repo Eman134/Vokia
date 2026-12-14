@@ -24,7 +24,7 @@ import { EFFORT_LABELS, normalizeReasoningEffort } from '../providers/providerMo
 import { useActiveLlm } from '../providers/useActiveLlm'
 import { useTemporaryOverrides } from '../providers/useTemporaryOverrides'
 import AgentPortrait from '../team/AgentPortrait.vue'
-import type { AgentDraft, AgentProfile, ModelTier } from '../team/teamApi'
+import type { AgentDraft, AgentProfile } from '../team/teamApi'
 import { normalizeName, useRoster } from '../team/useRoster'
 import { PROVIDERS_SECTION_TITLE } from '../settings/configuracoesSample'
 import { useUsageAnalytics } from '../usage/useUsageAnalytics'
@@ -80,13 +80,6 @@ const PORTRAIT_SIZE = 28
 const FICHA_PORTRAIT_SIZE = 44
 
 const { t } = useI18n()
-
-const TIER_KEYS: readonly ModelTier[] = ['basic', 'intermediate', 'advanced']
-const TIER_LABELS = computed<Record<ModelTier, string>>(() => ({
-  basic: t('providers.tierBasic'),
-  intermediate: t('providers.tierIntermediate'),
-  advanced: t('providers.tierAdvanced'),
-}))
 
 const roster = useRoster()
 const activeLlm = useActiveLlm()
@@ -327,13 +320,10 @@ const modelSummary = computed(() => {
   const agent = selected.value
   if (!agent) return ''
   const resolved = resolveAgentLlm(agent, { presets: roster.presets, activeLlm: activeLlm.active })
-  const baseModel = agent.modelTier
-    ? `${TIER_LABELS.value[agent.modelTier]} (${resolved.model})`
-    : resolved.model
   const effort = normalizeReasoningEffort(agent.reasoningEffort)
   const effortText = effort ? ` · ${EFFORT_LABELS[effort]}` : ''
   const prefix = agent.followDefaultLlm ? t('agents.panel.globalDefaultPrefix') : ''
-  return `${prefix}${resolved.providerLabel} · ${baseModel}${effortText}`
+  return `${prefix}${resolved.providerLabel} · ${resolved.model}${effortText}`
 })
 
 const backupSummary = computed(() => {
@@ -474,38 +464,8 @@ async function setFollowPrimary(follow: boolean): Promise<void> {
   }
 }
 
-async function setAgentTier(agent: AgentProfile, tier: ModelTier): Promise<void> {
-  saving.value = true
-  failure.value = null
-  try {
-    if (agent.builtin) {
-      await roster.updateBuiltin(agent.id, {
-        cli: agent.cli,
-        modelTier: tier,
-        model: null,
-        reasoningEffort: agent.reasoningEffort ?? null,
-        fallback: agent.fallback,
-        followDefaultLlm: agent.followDefaultLlm,
-      })
-    } else {
-      await roster.update(
-        agent.id,
-        buildDraft(agent, {
-          model: '',
-          modelTier: tier,
-        }),
-      )
-    }
-  } catch (error) {
-    failure.value = String(error)
-  } finally {
-    saving.value = false
-  }
-}
-
 async function handleModelSelect(payload: ModelSelectionPayload): Promise<void> {
   const agent = selected.value
-  modelPickerOpen.value = false
   if (!agent) return
   saving.value = true
   failure.value = null
@@ -912,26 +872,6 @@ async function removeSelected(): Promise<void> {
               data-testid="agent-follow-global"
               @update:model-value="setFollowPrimary"
             />
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2">
-            <span class="text-tiny font-medium text-muted">{{ t('agents.panel.quickTierLabel') }}</span>
-            <div class="flex items-center gap-1">
-              <button
-                v-for="tier in TIER_KEYS"
-                :key="tier"
-                type="button"
-                :disabled="saving"
-                :class="[
-                  'cursor-pointer rounded-sm border px-2 py-0.5 text-tiny font-medium transition-colors',
-                  selected.modelTier === tier
-                    ? 'border-accent bg-accent-soft text-accent'
-                    : 'border-line bg-surface text-muted hover:bg-hover hover:text-ink',
-                ]"
-                @click="setAgentTier(selected, tier)"
-              >
-                {{ TIER_LABELS[tier] }}
-              </button>
-            </div>
           </div>
           <div :class="SECTION_CARD_CLASSES">
             <AgentSettingsRow

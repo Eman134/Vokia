@@ -8,24 +8,80 @@ import {
   type DownloadEvent,
   type Update,
 } from './updaterApi'
+import {
+  DEFAULT_UPDATE_INTERVAL_HOURS,
+  isVersionDismissed,
+  normalizeUpdateIntervalHours,
+  shouldRunAutoCheck,
+  type UpdateIntervalHours,
+} from './updaterSchedule'
 
 const UPDATE_CHECK_TIMEOUT_MS = 10_000
+const AUTO_CHECK_TICK_MS = 15 * 60 * 1000
 const PERCENT = 100
+const STORAGE_INTERVAL_KEY = 'vokia.updater.intervalHours'
+const STORAGE_LAST_CHECKED_KEY = 'vokia.updater.lastCheckedAt'
+const STORAGE_DISMISSED_KEY = 'vokia.updater.dismissedVersion'
 
 export type UpdateStatus = 'idle' | 'available' | 'downloading' | 'installing' | 'ready' | 'failed'
+export type UpdatePresentation = 'toast' | 'modal'
+
+export interface CheckUpdateOptions {
+  silent?: boolean
+  presentation?: UpdatePresentation
+}
+
+function readStoredNumber(key: string): number | null {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return null
+    const parsed = Number(raw)
+    return Number.isFinite(parsed) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function readStoredString(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function writeStored(key: string, value: string | null): void {
+  try {
+    if (value === null) {
+      localStorage.removeItem(key)
+    } else {
+      localStorage.setItem(key, value)
+    }
+  } catch {
+    // localStorage pode estar indisponível em ambientes restritos
+  }
+}
 
 export const useUpdater = defineStore('updater', () => {
   const status = ref<UpdateStatus>('idle')
+  const presentation = ref<UpdatePresentation>('toast')
   // shallowRef: o Update é um recurso do backend, não deve ser envolvido pelo proxy reativo.
   const update = shallowRef<Update | null>(null)
   const installedVersion = ref<string | null>(null)
   const checking = ref(false)
   const upToDate = ref(false)
-  const lastCheckedAt = ref<number | null>(null)
+  const lastCheckedAt = ref<number | null>(readStoredNumber(STORAGE_LAST_CHECKED_KEY))
+  const checkIntervalHours = ref<UpdateIntervalHours>(
+    normalizeUpdateIntervalHours(readStoredNumber(STORAGE_INTERVAL_KEY) ?? DEFAULT_UPDATE_INTERVAL_HOURS),
+  )
+  const dismissedVersion = ref<string | null>(readStoredString(STORAGE_DISMISSED_KEY))
   const downloadedBytes = ref(0)
   const totalBytes = ref<number | null>(null)
   const checkError = ref<string | null>(null)
   const installError = ref<string | null>(null)
+
+  let autoCheckTimer: ReturnType<typeof setInterval> | null = null
+  let visibilityBound = false
 
   const busy = computed<boolean>(() => status.value === 'downloading' || status.value === 'installing')
   const version = computed<string | null>(() => update.value?.version ?? null)
@@ -50,31 +106,107 @@ export const useUpdater = defineStore('updater', () => {
     }
   }
 
-  async function check(): Promise<void> {
+  function setCheckIntervalHours(hours: UpdateIntervalHours): void {
+    const normalized = normalizeUpdateIntervalHours(hours)
+    checkIntervalHours.value = normalized
+    writeStored(STORAGE_INTERVAL_KEY, String(normalized))
+    maybeRunAutoCheck()
+  }
+
+  function recordCheckedAt(timestamp: number): void {
+    lastCheckedAt.value = timestamp
+    writeStored(STORAGE_LAST_CHECKED_KEY, String(timestamp))
+  }
+
+  async function check(options: CheckUpdateOptions = {}): Promise<void> {
     if (checking.value || busy.value) return
+    const silent = options.silent ?? false
+    const nextPresentation: UpdatePresentation = options.presentation ?? (silent ? 'toast' : 'modal')
+
     checking.value = true
-    checkError.value = null
+    if (!silent) {
+      checkError.value = null
+    }
     upToDate.value = false
     await ensureVersion()
     if (!import.meta.env.PROD) {
-      lastCheckedAt.value = Date.now()
+      recordCheckedAt(Date.now())
       upToDate.value = true
       checking.value = false
       return
     }
     try {
       const found = await checkForUpdate(UPDATE_CHECK_TIMEOUT_MS)
-      lastCheckedAt.value = Date.now()
+      recordCheckedAt(Date.now())
       if (found !== null) {
+        if (
+          isVersionDismissed({
+            version: found.version,
+            dismissedVersion: dismissedVersion.value,
+            silent,
+          })
+        ) {
+          await found.close().catch(() => {})
+          return
+        }
         update.value = found
+        presentation.value = nextPresentation
         status.value = 'available'
       } else {
         upToDate.value = true
       }
     } catch (error) {
-      checkError.value = t('updater.checkError', { error: String(error) })
+      if (silent) {
+        console.debug('[updater] silent check failed:', error)
+      } else {
+        checkError.value = t('updater.checkError', { error: String(error) })
+      }
     } finally {
       checking.value = false
+    }
+  }
+
+  function maybeRunAutoCheck(): void {
+    if (status.value !== 'idle' || checking.value || busy.value) return
+    const isVisible = typeof document === 'undefined' || document.visibilityState === 'visible'
+    if (
+      shouldRunAutoCheck({
+        now: Date.now(),
+        lastCheckedAt: lastCheckedAt.value,
+        intervalHours: checkIntervalHours.value,
+        isVisible,
+      })
+    ) {
+      void check({ silent: true, presentation: 'toast' })
+    }
+  }
+
+  function onVisibilityOrFocus(): void {
+    maybeRunAutoCheck()
+  }
+
+  function startAutoCheck(): void {
+    void ensureVersion()
+    maybeRunAutoCheck()
+    if (!autoCheckTimer) {
+      autoCheckTimer = setInterval(maybeRunAutoCheck, AUTO_CHECK_TICK_MS)
+    }
+    if (!visibilityBound && typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityOrFocus)
+      window.addEventListener('focus', onVisibilityOrFocus)
+      visibilityBound = true
+    }
+  }
+
+  function stopAutoCheck(): void {
+    if (autoCheckTimer) {
+      clearInterval(autoCheckTimer)
+      autoCheckTimer = null
+    }
+    if (visibilityBound && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus)
+      window.removeEventListener('focus', onVisibilityOrFocus)
+      visibilityBound = false
     }
   }
 
@@ -128,15 +260,29 @@ export const useUpdater = defineStore('updater', () => {
     }
   }
 
+  async function dismissToast(): Promise<void> {
+    if (version.value) {
+      dismissedVersion.value = version.value
+      writeStored(STORAGE_DISMISSED_KEY, version.value)
+    }
+    await dismissUpdate()
+  }
+
+  function openModal(): void {
+    presentation.value = 'modal'
+  }
+
   function dismissCheckError(): void {
     checkError.value = null
   }
 
   return {
     status,
+    presentation,
     checking,
     upToDate,
     lastCheckedAt,
+    checkIntervalHours,
     busy,
     version,
     currentVersion,
@@ -147,10 +293,15 @@ export const useUpdater = defineStore('updater', () => {
     checkError,
     installError,
     ensureVersion,
+    setCheckIntervalHours,
+    startAutoCheck,
+    stopAutoCheck,
     check,
     install,
     restart,
     dismissUpdate,
+    dismissToast,
+    openModal,
     dismissCheckError,
   }
 })

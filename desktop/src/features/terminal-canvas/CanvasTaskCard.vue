@@ -16,6 +16,8 @@ export interface CanvasTaskAgent {
   modelLabel: string
   status: 'working' | 'waiting' | 'idle'
   stateLabel: string
+  stalledLabel?: string
+  stalledTooltip?: string
 }
 
 const CHEVRON_DOWN = 'M4.5 6L8 9.5 11.5 6'
@@ -28,12 +30,14 @@ const props = defineProps<{
   expanded: boolean
   hasPermission: boolean
   position: { x: number; y: number }
+  stoppingAgents?: ReadonlySet<Agent>
 }>()
 
 const emit = defineEmits<{
   toggleExpand: []
   dragStart: [event: PointerEvent]
   openDetail: []
+  stopAgent: [agent: Agent]
 }>()
 
 const { t } = useI18n()
@@ -146,7 +150,26 @@ const progressText = computed(() => {
         <AgentPortrait :who="agent.id" :size="22" class="shrink-0" />
         <span class="truncate font-semibold text-ink">{{ agent.name }}</span>
         <span v-if="agent.role" class="truncate text-muted">{{ agent.role }}</span>
+        <span
+          v-if="agent.stalledLabel"
+          :title="agent.stalledTooltip"
+          data-testid="canvas-task-stalled"
+          class="shrink-0 rounded-sm border border-warn/40 bg-warn/15 px-1.5 py-0.5 font-mono text-tiny font-semibold text-warn"
+        >
+          {{ agent.stalledLabel }}
+        </span>
         <span class="ml-auto shrink-0 font-mono text-small text-faint">{{ agent.stateLabel }}</span>
+        <button
+          v-if="agent.status === 'working' || agent.status === 'waiting'"
+          type="button"
+          :disabled="stoppingAgents?.has(agent.id)"
+          data-testid="canvas-task-stop-agent"
+          class="shrink-0 cursor-pointer rounded-sm border border-danger/40 bg-danger/10 px-1.5 py-0.5 font-mono text-tiny font-semibold text-danger transition-colors hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-60"
+          @pointerdown.stop
+          @click.stop="emit('stopAgent', agent.id)"
+        >
+          {{ stoppingAgents?.has(agent.id) ? t('liveCanvas.terminal.stopping') : t('liveCanvas.terminal.stop') }}
+        </button>
       </div>
     </div>
 

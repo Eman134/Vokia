@@ -253,8 +253,9 @@ export function stopAgentTurn(
   projectId: number,
   agent: Agent,
   itemId?: string,
+  channelId?: number,
 ): Promise<boolean> {
-  return invoke<boolean>(STOP_AGENT_TURN_COMMAND, { projectId, agent, itemId })
+  return invoke<boolean>(STOP_AGENT_TURN_COMMAND, { projectId, agent, itemId, channelId })
 }
 
 export function listQueuedRequests(): Promise<QueuedRequestRecord[]> {

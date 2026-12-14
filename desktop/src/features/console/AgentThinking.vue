@@ -16,6 +16,7 @@ import UiHandLine from '../../ui/UiHandLine.vue'
 import UiIcon from '../../ui/UiIcon.vue'
 import { useProjects } from '../projects/useProjects'
 import { stopAgentTurn } from '../team/teamApi'
+import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import { detectStalledCommand, formatStalledDuration } from '../team/stalledTask'
 import { useFeed } from '../team/useFeed'
 import { liveTimeline } from './liveTimeline'
@@ -28,11 +29,11 @@ const THINKING_LABEL = 'Pensando…'
 const STOP_LABEL = 'Parar'
 const STOP_ICON_PATH = 'M4.5 4.5h7v7h-7z'
 const TICK_MS = 1000
-const TIME_FORMAT = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const DOT_CLASSES = 'size-2 fill-current motion-reduce:animate-none'
 const DOT_ANIMATIONS = ['animate-dot-1', 'animate-dot-2', 'animate-dot-3']
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const timeFormat = computed(() => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }))
 const consoleStore = useConsole()
 const backlog = useBacklog()
 const roster = useRoster()
@@ -42,12 +43,18 @@ const feed = useFeed()
 const stopping = ref(false)
 const now = ref(Date.now())
 
+const activeChannelId = computed<number | undefined>(() => {
+  if (feed.screen.kind !== 'channel') return undefined
+  if (feed.screen.channel === GENERAL_CHANNEL_NAME) return GENERAL_CHANNEL_ID
+  return typeof feed.screen.channel === 'number' ? feed.screen.channel : undefined
+})
+
 async function stopAgent(): Promise<void> {
   const projectId = projects.selected?.id
   if (stopping.value || projectId === undefined) return
   stopping.value = true
   try {
-    await stopAgentTurn(projectId, props.agent.id, props.itemId)
+    await stopAgentTurn(projectId, props.agent.id, props.itemId, activeChannelId.value)
   } catch (error) {
     feed.feed.push({ type: 'error', message: error instanceof Error ? error.message : String(error) })
   } finally {
@@ -99,6 +106,7 @@ const stalledInfo = computed(() =>
     entries: consoleStore.entriesOf(props.agent.id),
     activity: props.activity,
     now: now.value,
+    since: props.since,
   }),
 )
 const stalledLabel = computed(() =>
@@ -138,7 +146,7 @@ const label = computed(() => {
     <span class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-caption text-muted">
       <span class="font-semibold text-ink" :title="agent.name">{{ agent.name }}</span>
       <span v-if="agent.title || agent.role" class="text-small text-muted">{{ agent.title || agent.role }}</span>
-      <time v-if="since !== undefined" class="text-small tabular-nums text-muted">{{ TIME_FORMAT.format(since) }}</time>
+      <time v-if="since !== undefined" class="text-small tabular-nums text-muted">{{ timeFormat.format(since) }}</time>
       <span v-if="agent.model" class="text-small text-muted">· {{ agent.model }}</span>
       <button
         type="button"

@@ -16,12 +16,15 @@ pub const SETTING_ACTIVE_LLM: &str = "active_llm";
 pub const SETTING_LLM_FALLBACK: &str = "llm_fallback";
 pub const SETTING_WEB_SEARCH: &str = "web_search";
 pub const SETTING_FIRECRAWL: &str = "firecrawl";
+pub const SETTING_WHISPER_CONFIG: &str = "whisper_config";
 pub const SETTING_AUTO_PAUSE_ON_LIMIT: &str = "auto_pause_on_limit";
 pub const SETTING_USAGE_PAUSE_THRESHOLD: &str = "usage_pause_threshold";
 pub const SETTING_CONTINUATION_ENABLED: &str = "continuationEnabled";
 pub const SETTING_CONTINUATION_MAX_COUNT: &str = "continuationMaxCount";
 pub const SETTING_LEARNING_MODE: &str = "learning_mode";
 pub const SETTING_LEARNING_TURN_CADENCE: &str = "learning_turn_cadence";
+pub const SETTING_MEMORY_GRAPH_DETAIL: &str = "memory_graph_detail";
+const MEMORY_GRAPH_DETAIL_VALUES: &[&str] = &["minimal", "balanced", "detailed"];
 pub const SETTING_NOTIFICATIONS_ENABLED: &str = "notifications_enabled";
 pub const SETTING_AUTO_COMPACT_PERCENT: &str = "auto_compact_percent";
 pub const AUTO_COMPACT_OFF: &str = "off";
@@ -98,6 +101,7 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     (SETTING_LLM_FALLBACK, SettingRule::Json),
     (SETTING_WEB_SEARCH, SettingRule::Json),
     (SETTING_FIRECRAWL, SettingRule::Json),
+    (SETTING_WHISPER_CONFIG, SettingRule::Json),
     (SETTING_AUTO_PAUSE_ON_LIMIT, SettingRule::OneOf(BOOL_VALUES)),
     (
         SETTING_USAGE_PAUSE_THRESHOLD,
@@ -121,6 +125,10 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     (
         SETTING_LEARNING_TURN_CADENCE,
         SettingRule::OneOf(LEARNING_CADENCE_VALUES),
+    ),
+    (
+        SETTING_MEMORY_GRAPH_DETAIL,
+        SettingRule::OneOf(MEMORY_GRAPH_DETAIL_VALUES),
     ),
     (SETTING_NOTIFICATIONS_ENABLED, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_ROUTING_TABLE, SettingRule::Json),

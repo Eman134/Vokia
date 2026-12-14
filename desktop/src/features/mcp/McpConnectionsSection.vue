@@ -99,7 +99,7 @@ function setDefault(server: McpConnectionView, enabled: boolean): void {
     <section class="flex flex-col gap-3" :aria-label="t('mcp.connected.title')">
       <div class="flex items-center justify-between gap-3">
         <h3 class="text-control font-semibold text-ink">{{ t('mcp.connected.title') }}</h3>
-        <UiButton variant="quiet" size="sm" data-testid="mcp-add-custom" @press="dialog = { entry: null, existing: null }">
+        <UiButton variant="primary" size="sm" data-testid="mcp-add-custom" @press="dialog = { entry: null, existing: null }">
           {{ t('mcp.custom') }}
         </UiButton>
       </div>

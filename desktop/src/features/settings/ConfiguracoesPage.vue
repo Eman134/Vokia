@@ -21,6 +21,7 @@ import WebSearchSettingsSection from './WebSearchSettingsSection.vue'
 import FirecrawlSettingsSection from './FirecrawlSettingsSection.vue'
 import McpConnectionsSection from '../mcp/McpConnectionsSection.vue'
 import AdvisorConfigEditor from '../advisor/AdvisorConfigEditor.vue'
+import TranscriptionSettingsSection from './TranscriptionSettingsSection.vue'
 import { APP_LANGUAGE_SETTING_KEY, fetchSettings, saveSetting } from './settingsApi'
 import { applyAppLanguage, LANGUAGE_OPTIONS, normalizeAppLanguage, type AppLanguage } from '../../i18n'
 import {
@@ -29,6 +30,7 @@ import {
   MCP_SECTION_TITLE,
   PROVIDERS_SECTION_TITLE,
   SEARCH_SECTION_TITLE,
+  TRANSCRIPTION_SECTION_TITLE,
   SETTINGS_NAV_GROUPS,
   SETTINGS_SECTIONS,
   settingsSectionLabel,
@@ -51,7 +53,7 @@ const ALL_NAV_SECTIONS = new Set<string>(SETTINGS_NAV_GROUPS.flatMap((group) => 
 const { t } = useI18n()
 const profile = useUserProfile()
 const draft = useProfileDraft()
-const CUSTOM_SECTIONS: readonly string[] = [SEARCH_SECTION_TITLE, PROVIDERS_SECTION_TITLE, MCP_SECTION_TITLE, ADVISOR_SECTION_TITLE]
+const CUSTOM_SECTIONS: readonly string[] = [SEARCH_SECTION_TITLE, PROVIDERS_SECTION_TITLE, MCP_SECTION_TITLE, ADVISOR_SECTION_TITLE, TRANSCRIPTION_SECTION_TITLE]
 const providersStore = useProviders()
 const navigation = useNavigation()
 const editing = ref(false)
@@ -229,6 +231,8 @@ async function save(): Promise<void> {
           <WebSearchSettingsSection />
           <FirecrawlSettingsSection />
         </div>
+
+        <TranscriptionSettingsSection v-if="activeSection === TRANSCRIPTION_SECTION_TITLE" />
 
         <McpConnectionsSection v-if="activeSection === MCP_SECTION_TITLE" />
 

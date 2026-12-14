@@ -35,6 +35,8 @@ pub(crate) struct HistoryReadArgs {
     #[serde(default)]
     pub message_id: Option<i64>,
     #[serde(default)]
+    pub message_ref: Option<String>,
+    #[serde(default)]
     pub before_message_id: Option<i64>,
     #[serde(default)]
     pub cursor: Option<String>,
@@ -137,9 +139,23 @@ pub(crate) fn history_read_exec(
         resolve_before_message_id(args.before_message_id, args.cursor.as_deref())?;
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
+    let mut resolved_message_id = args.message_id;
+    if resolved_message_id.is_none() {
+        if let Some(ref_str) = args.message_ref.as_deref() {
+            if let Some((time, id)) = super::team::parse_message_ref(ref_str) {
+                resolved_message_id = match id {
+                    Some(id) => Some(id),
+                    None => db
+                        .find_message_by_ref(project_id, time, None)
+                        .map_err(|e| e.to_string())?
+                        .map(|m| m.id),
+                };
+            }
+        }
+    }
     db.history_read(&HistoryReadQuery {
         project_id,
-        message_id: args.message_id,
+        message_id: resolved_message_id,
         before_message_id,
         limit: args.limit,
         offset: args.offset.unwrap_or(0),
@@ -203,6 +219,7 @@ pub async fn history_read(
             HistoryReadArgs {
                 project_id: Some(project_id),
                 message_id,
+                message_ref: None,
                 before_message_id,
                 cursor,
                 limit,

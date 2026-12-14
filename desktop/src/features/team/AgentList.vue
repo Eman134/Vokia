@@ -183,6 +183,7 @@ watch(
 )
 const threadCategories = computed(() => categorizeThreads(threads.threads))
 const categoryOpenOverrides = ref<Partial<Record<ThreadCategoryKey, boolean>>>({})
+const showArchivedChannels = ref(false)
 
 function hasShownThread(thread: TaskThread): boolean {
   return threadShown(thread.itemId) || thread.subthreads.some(hasShownThread)
@@ -225,6 +226,18 @@ async function removeChannel(channel: Channel): Promise<void> {
   try {
     await channels.remove(channel.id)
     if (channelShown(channel.id)) {
+      feed.showScreen({ kind: 'channel', channel: GENERAL_CHANNEL_NAME })
+    }
+  } catch (error) {
+    channelError.value = String(error)
+  }
+}
+
+async function toggleArchiveChannel(channel: Channel, archived: boolean): Promise<void> {
+  channelError.value = null
+  try {
+    await channels.setArchived(channel.id, archived)
+    if (archived && channelShown(channel.id)) {
       feed.showScreen({ kind: 'channel', channel: GENERAL_CHANNEL_NAME })
     }
   } catch (error) {
@@ -389,9 +402,50 @@ function closeChannelDialog(): void {
             <UnreadDot :state="indicatorOf({ kind: 'channel', channel: channel.id }, channelShown(channel.id))" class="ml-auto" />
             <UiHandLine v-if="channelShown(channel.id)" draw :class="CHANNEL_MARK_CLASSES" />
           </button>
-          <ChannelMenu :name="channel.name" @edit="openChannelDialog(channel)" @remove="removeChannel(channel)" />
+          <ChannelMenu
+            :name="channel.name"
+            :archived="false"
+            @edit="openChannelDialog(channel)"
+            @archive="toggleArchiveChannel(channel, true)"
+            @remove="removeChannel(channel)"
+          />
         </li>
       </ul>
+      <div v-if="channels.archivedChannels.length > 0" class="mt-1 flex flex-col gap-1">
+        <button
+          type="button"
+          class="flex w-fit cursor-pointer items-center gap-1 text-tiny font-semibold text-faint hover:text-ink"
+          :class="INK_FOCUS_CLASSES"
+          :aria-expanded="showArchivedChannels"
+          data-testid="archived-channels-toggle"
+          @click="showArchivedChannels = !showArchivedChannels"
+        >
+          <span aria-hidden="true">{{ showArchivedChannels ? '▾' : '▸' }}</span>
+          <span>{{ t('team.sidebar.archivedChannels', { count: channels.archivedChannels.length }) }}</span>
+        </button>
+        <ul v-if="showArchivedChannels" class="flex flex-col gap-0.5 pl-1 opacity-75">
+          <li v-for="channel in channels.archivedChannels" :key="channel.id" class="group relative">
+            <button
+              type="button"
+              data-testid="archived-channel-item"
+              :class="[CHANNEL_CLASSES, channelShown(channel.id) ? SELECTED_TEXT_CLASSES : UNSELECTED_CLASSES]"
+              :aria-label="t('team.sidebar.openChannelAria', { name: channel.name })"
+              :aria-pressed="channelShown(channel.id)"
+              @click="feed.showScreen({ kind: 'channel', channel: channel.id })"
+            >
+              #{{ channel.name }}
+              <UiHandLine v-if="channelShown(channel.id)" draw :class="CHANNEL_MARK_CLASSES" />
+            </button>
+            <ChannelMenu
+              :name="channel.name"
+              :archived="true"
+              @edit="openChannelDialog(channel)"
+              @archive="toggleArchiveChannel(channel, false)"
+              @remove="removeChannel(channel)"
+            />
+          </li>
+        </ul>
+      </div>
       <div class="mt-2 flex flex-col gap-1">
         <h2 class="text-small font-semibold text-muted">{{ t('team.sidebar.threads') }}</h2>
         <p v-if="threadCategories.length === 0" class="text-tiny text-faint">

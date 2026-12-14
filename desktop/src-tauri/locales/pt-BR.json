@@ -141,6 +141,10 @@
         "description": "Lista os servidores MCP de terceiros conectados: { servers: [{ id, name, transport, url|command+args, defaultEnabled, consentedAt, secretKeys, secretsSaved }], projects } onde projects[projectId][id] é \"on\" ou \"off\" (ausente herda defaultEnabled). Nunca devolve valores de segredo. Sem parâmetros.",
         "whenToUse": "Para ver quais MCPs de terceiros estão conectados e em quais projetos valem."
       },
+      "configure_connector": {
+        "description": "Configura e ativa um conector externo (MCP) em Conectores a partir de nome, comando/args (stdio) ou URL (http), segredos opcionais e teste automático, exibindo um card personalizado na conversa.",
+        "whenToUse": "Quando o usuário pedir para conectar ou configurar um novo conector/MCP externo para os agentes usarem."
+      },
       "save_mcp_connection": {
         "description": "Conecta ou edita um servidor MCP de terceiros, com segredos e consentimento (só a interface).",
         "whenToUse": ""
@@ -773,9 +777,29 @@
         "description": "Devolve o estado do Firecrawl: consent (pending|granted|declined), backend (api_key|local|keyless), hasApiKey, localAvailable (Firecrawl Local em localhost:3002) e npxAvailable.",
         "whenToUse": "Para saber se o Firecrawl está ativado e qual backend será usado antes de chamar firecrawl."
       },
+      "read_tweet": {
+        "description": "Lê o conteúdo de um tweet (autor, @handle, texto, data, tweet citado e mídias) a partir de um link do x.com ou twitter.com.",
+        "whenToUse": "Quando houver um link de tweet (x.com ou twitter.com) para ler ou analisar o conteúdo completo."
+      },
       "save_firecrawl_settings": {
         "description": "Grava o consentimento e a chave de API do Firecrawl (só o usuário, pela interface).",
         "whenToUse": ""
+      },
+      "whisper_status": {
+        "description": "Devolve o estado da transcrição local OpenAI Whisper: se o binário whisper-cli está instalado, modelos baixados, modelo ativo e idioma configurado.",
+        "whenToUse": "Para verificar se a transcrição local com Whisper está pronta antes de transcrever um áudio."
+      },
+      "transcribe_audio": {
+        "description": "Transcreve áudio (WAV, MP3, OGG, FLAC, AAC, M4A ou OPUS/WEBM) usando o modelo local OpenAI Whisper (whisper.cpp). Parâmetros: audioBase64, filePath ou attachmentId (um dos três obrigatório), model (opcional), language (opcional: auto, pt, en, es). Devolve text, durationMs, model e language.",
+        "whenToUse": "Para transcrever gravações de voz, áudios anexados (attachmentId) ou arquivos de áudio no workspace localmente sem custo de API."
+      },
+      "whisper_download": {
+        "description": "Baixa o binário whisper-cli e o modelo GGML especificado (tiny, base, small, medium, large-v3-turbo).",
+        "whenToUse": "Acionado pelo usuário na interface para instalar um modelo local do Whisper."
+      },
+      "whisper_delete_model": {
+        "description": "Remove um modelo GGML do Whisper do disco local.",
+        "whenToUse": "Acionado pelo usuário na interface para liberar espaço removendo um modelo Whisper."
       },
       "run_memory_review": {
         "description": "Dispara revisão assíncrona de memórias e sugestão de skills para um projeto usando ModelTier::Basic, respeitando limites de uso (75%) e modo configurado. Parâmetros: projectId, agent (opcional), cardId (opcional), trigger (opcional).",

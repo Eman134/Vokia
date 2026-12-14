@@ -1,18 +1,24 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { t } from '../../i18n'
-import { createChannel, deleteChannel, listChannels, updateChannel, type Channel } from './channelsApi'
+import { archiveChannel, createChannel, deleteChannel, listChannels, updateChannel, type Channel } from './channelsApi'
 import type { Agent } from '../team/events'
 import { useProjects } from '../projects/useProjects'
 
 export const useChannels = defineStore('channels', () => {
-  const channels = ref<Channel[]>([])
+  const allChannels = ref<Channel[]>([])
+  const channels = computed(() => allChannels.value.filter((channel) => !channel.archivedAt))
+  const archivedChannels = computed(() => allChannels.value.filter((channel) => Boolean(channel.archivedAt)))
   const loadError = ref<string | null>(null)
   const projects = useProjects()
 
+  function findById(id: number): Channel | undefined {
+    return allChannels.value.find((channel) => channel.id === id)
+  }
+
   async function load(): Promise<void> {
     const projectId = projects.selected?.id
-    channels.value = []
+    allChannels.value = []
     loadError.value = null
     if (projectId === undefined) {
       return
@@ -20,7 +26,7 @@ export const useChannels = defineStore('channels', () => {
     try {
       const listed = await listChannels(projectId)
       if (projects.selected?.id === projectId) {
-        channels.value = listed
+        allChannels.value = listed
       }
     } catch (error) {
       if (projects.selected?.id === projectId) {
@@ -29,24 +35,31 @@ export const useChannels = defineStore('channels', () => {
     }
   }
 
-  async function create(name: string, members: readonly Agent[]): Promise<Channel> {
+  async function create(name: string, members: readonly Agent[], instructions = ''): Promise<Channel> {
     const projectId = requireProject()
-    const channel = await createChannel(projectId, name, members)
-    channels.value = [...channels.value, channel]
+    const channel = await createChannel(projectId, name, members, instructions)
+    allChannels.value = [...allChannels.value, channel]
     return channel
   }
 
-  async function update(id: number, name: string, members: readonly Agent[]): Promise<Channel> {
+  async function update(id: number, name: string, members: readonly Agent[], instructions = ''): Promise<Channel> {
     const projectId = requireProject()
-    const updated = await updateChannel(projectId, id, name, members)
-    channels.value = channels.value.map((channel) => (channel.id === id ? updated : channel))
+    const updated = await updateChannel(projectId, id, name, members, instructions)
+    allChannels.value = allChannels.value.map((channel) => (channel.id === id ? updated : channel))
+    return updated
+  }
+
+  async function setArchived(id: number, archived: boolean): Promise<Channel> {
+    const projectId = requireProject()
+    const updated = await archiveChannel(projectId, id, archived)
+    allChannels.value = allChannels.value.map((channel) => (channel.id === id ? updated : channel))
     return updated
   }
 
   async function remove(id: number): Promise<void> {
     const projectId = requireProject()
     await deleteChannel(projectId, id)
-    channels.value = channels.value.filter((channel) => channel.id !== id)
+    allChannels.value = allChannels.value.filter((channel) => channel.id !== id)
   }
 
   function requireProject(): number {
@@ -59,5 +72,16 @@ export const useChannels = defineStore('channels', () => {
 
   watch(() => projects.selected?.id, load, { immediate: true })
 
-  return { channels, loadError, load, create, update, remove }
+  return {
+    allChannels,
+    channels,
+    archivedChannels,
+    findById,
+    loadError,
+    load,
+    create,
+    update,
+    setArchived,
+    remove,
+  }
 })

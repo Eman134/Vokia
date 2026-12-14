@@ -35,7 +35,7 @@ function makeItem(overrides = {}) {
   }
 }
 
-test('resolveExecutionAgent respeita modo solo sem redirecionar para o líder do time', () => {
+test('resolveExecutionAgent respeita modo solo, team e auto para dono vinculado', () => {
   const soloItem = makeItem({ who: 'vexa', executionStyle: 'solo' })
   assert.equal(resolveExecutionAgent(soloItem, undefined, snapshot), 'vexa')
 
@@ -43,7 +43,7 @@ test('resolveExecutionAgent respeita modo solo sem redirecionar para o líder do
   assert.equal(resolveExecutionAgent(teamItem, undefined, snapshot), 'axiom')
 
   const autoItem = makeItem({ who: 'vexa', executionStyle: null })
-  assert.equal(resolveExecutionAgent(autoItem, undefined, snapshot), 'axiom')
+  assert.equal(resolveExecutionAgent(autoItem, undefined, snapshot), 'vexa')
 })
 
 test('isTeamLeader identifica líder de time com pares e retorna false para membro comum', () => {

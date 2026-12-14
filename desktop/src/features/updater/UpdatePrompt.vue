@@ -7,7 +7,9 @@ export const RESTART_LABEL = translate('updater.restart')
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
+import UiProgress from '../../ui/UiProgress.vue'
 import VokiaMascot from '../brand/VokiaMascot.vue'
 import MarkdownText from '../team/MarkdownText.vue'
 import { useUpdater } from './useUpdater'
@@ -38,7 +40,58 @@ const installLabel = computed<string>(() => {
 
 <template>
   <div
-    v-if="updater.status !== 'idle'"
+    v-if="updater.status !== 'idle' && updater.presentation === 'toast'"
+    role="status"
+    aria-live="polite"
+    data-testid="update-toast-balloon"
+    class="fixed right-4 bottom-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2.5 rounded-md border border-line bg-surface p-3.5 shadow-paper"
+  >
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <p class="text-caption font-semibold text-ink">
+          {{
+            updater.status === 'ready'
+              ? t('updater.toast.readyTitle', { version: updater.version })
+              : t('updater.toast.availableTitle', { version: updater.version })
+          }}
+        </p>
+        <p v-if="updater.currentVersion && updater.status !== 'ready'" class="mt-0.5 text-tiny text-muted">
+          {{ t('updater.toast.currentHint', { current: updater.currentVersion }) }}
+        </p>
+      </div>
+      <UiCloseButton v-if="!updater.busy" @press="void updater.dismissToast()" />
+    </div>
+
+    <UiProgress v-if="updater.busy" :value="updater.progressPercent ?? 0" />
+    <p v-if="updater.installError" class="text-tiny text-danger">{{ updater.installError }}</p>
+
+    <div class="flex items-center justify-end gap-1.5">
+      <template v-if="updater.status === 'ready'">
+        <UiButton variant="quiet" size="sm" @press="void updater.dismissToast()">
+          {{ t('updater.toast.dismiss') }}
+        </UiButton>
+        <UiButton variant="primary" size="sm" @press="void updater.restart()">
+          {{ t('updater.restart') }}
+        </UiButton>
+      </template>
+      <template v-else-if="updater.status === 'failed'">
+        <UiButton variant="quiet" size="sm" @press="void updater.dismissToast()">
+          {{ t('common.close') }}
+        </UiButton>
+      </template>
+      <template v-else>
+        <UiButton variant="quiet" size="sm" :disabled="updater.busy" @press="void updater.dismissToast()">
+          {{ t('updater.toast.dismiss') }}
+        </UiButton>
+        <UiButton variant="primary" size="sm" :disabled="updater.busy" @press="void updater.install()">
+          {{ installLabel }}
+        </UiButton>
+      </template>
+    </div>
+  </div>
+
+  <div
+    v-if="updater.status !== 'idle' && updater.presentation === 'modal'"
     class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
   >
     <section

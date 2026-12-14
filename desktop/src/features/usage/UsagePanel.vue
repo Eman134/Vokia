@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import type { ProviderPlanUsage, ProviderUsageWindow } from '../team/events'
+import ProviderAvatar from './ProviderAvatar.vue'
 import { useEconomy } from './useEconomy'
 import { useUsage } from './useUsage'
 import {
@@ -64,11 +65,11 @@ function windowBarClass(provider: ProviderPlanUsage, window: ProviderUsageWindow
 function paceTooltip(window: ProviderUsageWindow): string | undefined {
   const pace = paceInfo(window, now.value)
   if (!pace) return undefined
-  const timeLeft = Math.round(pace.remainingTimePercent)
-  const quotaLeft = Math.round(pace.remainingQuotaPercent)
+  const quotaUsed = Math.round(clampPercent(window.percent))
+  const timeElapsed = Math.round(pace.expectedUsedPercent)
   return pace.status === 'above-pace'
-    ? t('usage.panel.paceAbove', { quotaLeft, timeLeft })
-    : t('usage.panel.paceSustainable', { quotaLeft, timeLeft })
+    ? t('usage.panel.paceAbove', { quotaUsed, timeElapsed })
+    : t('usage.panel.paceSustainable', { quotaUsed, timeElapsed })
 }
 
 function paceMarkerClass(window: ProviderUsageWindow): string {
@@ -122,6 +123,11 @@ function isAbovePace(window: ProviderUsageWindow): boolean {
         :class="index > 0 ? 'border-t border-line pt-2.5' : ''"
       >
         <div class="flex flex-wrap items-center gap-1.5 text-caption">
+          <ProviderAvatar
+            :provider-id="provider.providerId"
+            :label="providerDisplayName(provider)"
+            :size="18"
+          />
           <b class="font-semibold">{{ providerDisplayName(provider) }}</b>
           <span
             v-if="provider.creditsAvailable === true"
@@ -200,33 +206,35 @@ function isAbovePace(window: ProviderUsageWindow): boolean {
             :key="`${provider.providerId}-g-${group.id}`"
             class="flex flex-col gap-0.5"
           >
-            <span class="grid grid-cols-[88px_minmax(0,1fr)_36px] items-center gap-2 text-meta">
+            <span class="flex flex-col gap-0.5 text-meta">
               <span
-                class="truncate text-muted"
+                class="truncate text-tiny font-medium text-muted"
                 :title="group.models?.length ? group.models.join(', ') : group.label"
               >
                 {{ group.label }}
               </span>
-              <span
-                class="relative h-1.5 rounded-full bg-surface-2"
-                :title="paceTooltip(group.window)"
-              >
+              <span class="grid grid-cols-[minmax(0,1fr)_36px] items-center gap-2">
                 <span
-                  class="block h-full rounded-full"
-                  :class="windowBarClass(provider, group.window)"
-                  :style="{ width: `${clampPercent(group.window.percent)}%` }"
-                />
-                <span
-                  v-if="paceInfo(group.window, now)"
-                  class="pointer-events-none absolute -top-0.5 -bottom-0.5 w-0.5 -translate-x-1/2 rounded-full"
-                  :class="paceMarkerClass(group.window)"
-                  :style="{ left: `${paceInfo(group.window, now)!.expectedUsedPercent}%` }"
-                  aria-hidden="true"
-                />
+                  class="relative h-1.5 rounded-full bg-surface-2"
+                  :title="paceTooltip(group.window)"
+                >
+                  <span
+                    class="block h-full rounded-full"
+                    :class="windowBarClass(provider, group.window)"
+                    :style="{ width: `${clampPercent(group.window.percent)}%` }"
+                  />
+                  <span
+                    v-if="paceInfo(group.window, now)"
+                    class="pointer-events-none absolute -top-0.5 -bottom-0.5 w-0.5 -translate-x-1/2 rounded-full"
+                    :class="paceMarkerClass(group.window)"
+                    :style="{ left: `${paceInfo(group.window, now)!.expectedUsedPercent}%` }"
+                    aria-hidden="true"
+                  />
+                </span>
+                <span class="text-right font-medium tabular-nums">{{ group.window.percent }}%</span>
               </span>
-              <span class="text-right font-medium tabular-nums">{{ group.window.percent }}%</span>
             </span>
-            <span class="flex items-center justify-between pl-[96px] text-tiny text-muted">
+            <span class="flex items-center justify-between text-tiny text-muted">
               <span>{{ renewsLabel(group.window.resetsAt, now) }}</span>
               <span v-if="isAbovePace(group.window)" class="font-medium text-warn-text">{{ ABOVE_PACE_LABEL }}</span>
             </span>

@@ -77,6 +77,7 @@ pub(crate) fn run() {
             commands::channels::create_channel,
             commands::channels::update_channel,
             commands::channels::delete_channel,
+            commands::channels::archive_channel,
             // backlog
             commands::backlog::list_backlog,
             commands::backlog::save_backlog_item,
@@ -233,6 +234,11 @@ pub(crate) fn run() {
             commands::web_search::web_search,
             commands::firecrawl::get_firecrawl_status,
             commands::firecrawl::save_firecrawl_settings,
+            // transcription (whisper)
+            commands::transcription::whisper_status,
+            commands::transcription::whisper_download,
+            commands::transcription::whisper_delete_model,
+            commands::transcription::transcribe_audio,
             // learning
             commands::learning::run_memory_review,
             commands::learning::list_learning_suggestions,

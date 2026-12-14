@@ -1260,6 +1260,8 @@ const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (24, migrate_v24_backlog_execution_style),
     (25, migrate_v25_artifact_groups),
     (26, migrate_v26_backlog_workspace_mode),
+    (27, migrate_v27_channel_instructions),
+    (28, migrate_v28_channel_team_and_archive),
 ];
 
 pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
@@ -1420,6 +1422,20 @@ fn migrate_v24_backlog_execution_style(tx: &Transaction) -> rusqlite::Result<()>
 
 fn migrate_v26_backlog_workspace_mode(tx: &Transaction) -> rusqlite::Result<()> {
     ensure_column(tx, "backlog_items", "workspace_mode", "TEXT")
+}
+
+fn migrate_v27_channel_instructions(tx: &Transaction) -> rusqlite::Result<()> {
+    ensure_column(tx, "channels", "instructions", "TEXT NOT NULL DEFAULT ''")
+}
+
+fn migrate_v28_channel_team_and_archive(tx: &Transaction) -> rusqlite::Result<()> {
+    ensure_column(tx, "channels", "team_id", "TEXT")?;
+    ensure_column(tx, "channels", "archived_at", "INTEGER")?;
+    tx.execute_batch(
+        "CREATE UNIQUE INDEX IF NOT EXISTS channels_project_team_unique
+            ON channels(project_id, team_id)
+            WHERE team_id IS NOT NULL;",
+    )
 }
 
 fn migrate_v25_artifact_groups(tx: &Transaction) -> rusqlite::Result<()> {

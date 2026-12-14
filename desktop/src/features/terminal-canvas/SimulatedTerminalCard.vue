@@ -6,6 +6,7 @@ import { useFollowEnd } from '../../ui/useFollowEnd'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import { STATE_LABELS } from '../team/agentStateStyle'
 import type { Agent, VokiaMessage } from '../team/events'
+import { DEFAULT_RECIPIENT } from '../team/agents'
 import { answerPermission, stopAgentTurn } from '../team/teamApi'
 import { detectStalledCommand, formatStalledDuration } from '../team/stalledTask'
 import { useFeed } from '../team/useFeed'
@@ -120,13 +121,15 @@ const working = computed(() => feed.activeAgents.some((profile) => profile.id ==
 const activeTaskWorking = computed(
   () => working.value && (feed.itemOf(props.agent) === undefined || feed.itemOf(props.agent) === props.taskId),
 )
+const canQueue = computed(() => working.value && props.agent !== DEFAULT_RECIPIENT)
 const activeActivity = computed(() => feed.liveActivityOf(props.agent, props.taskId))
 const stalledInfo = computed(() =>
   detectStalledCommand({
-    working: activeTaskWorking.value,
+    working: working.value,
     entries: entries.value,
     activity: activeActivity.value,
     now: now.value,
+    since: feed.sinceOf(props.agent),
   }),
 )
 const stalledLabel = computed(() =>
@@ -301,7 +304,7 @@ onUnmounted(() => clearInterval(clock))
         {{ stalledLabel }}
       </span>
       <button
-        v-if="activeTaskWorking"
+        v-if="working"
         type="button"
         :disabled="stoppingAgent"
         data-testid="canvas-terminal-stop"
@@ -561,7 +564,7 @@ onUnmounted(() => clearInterval(clock))
         />
         <template v-if="draft.trim().length > 0">
           <button
-            v-if="working"
+            v-if="canQueue"
             type="button"
             data-testid="canvas-terminal-send-now"
             class="shrink-0 cursor-pointer rounded-sm border border-term-warn/45 bg-term-warn/15 px-2 py-1 font-mono text-tiny font-semibold text-term-warn transition-colors hover:bg-term-warn/25"
@@ -574,7 +577,7 @@ onUnmounted(() => clearInterval(clock))
             data-testid="canvas-terminal-send"
             class="shrink-0 cursor-pointer rounded-sm bg-term-user/22 px-2 py-1 font-mono text-tiny font-semibold text-term-user transition-colors hover:bg-term-user/35"
           >
-            {{ working ? t('liveCanvas.terminal.queue') : t('liveCanvas.terminal.send') }}
+            {{ canQueue ? t('liveCanvas.terminal.queue') : t('liveCanvas.terminal.send') }}
           </button>
         </template>
       </form>
