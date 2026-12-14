@@ -24,6 +24,7 @@ type SettingsControl =
   | { kind: 'continuation-max-count' }
   | { kind: 'learning-mode' }
   | { kind: 'learning-turn-cadence' }
+  | { kind: 'memory-graph-detail' }
   | { kind: 'notifications-enabled' }
   | { kind: 'update-check-interval' }
   | { kind: 'app-version' }
@@ -503,6 +504,16 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
           return t('settings.sections.memorySkills.turnCadenceHint')
         },
         control: { kind: 'learning-turn-cadence' },
+      },
+      {
+        kind: 'row',
+        get label() {
+          return t('settings.sections.memorySkills.graphDetail')
+        },
+        get hint() {
+          return t('settings.sections.memorySkills.graphDetailHint')
+        },
+        control: { kind: 'memory-graph-detail' },
       },
       {
         kind: 'row',

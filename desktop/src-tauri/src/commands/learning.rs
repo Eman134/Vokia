@@ -447,6 +447,13 @@ pub(crate) fn save_project_memory_exec(
     })
 }
 
+fn memory_graph_detail_of(db: &crate::db::Db) -> String {
+    db.load_settings()
+        .ok()
+        .and_then(|s| s.get(crate::db::SETTING_MEMORY_GRAPH_DETAIL).cloned())
+        .unwrap_or_else(|| "balanced".to_string())
+}
+
 pub(crate) fn get_context_graph_exec(
     app: &AppHandle,
     args: GetContextGraphArgs,
@@ -454,7 +461,13 @@ pub(crate) fn get_context_graph_exec(
     let db_state = app.state::<DbState>();
     let db = db_state.require().map_err(|e| e.to_string())?;
     let graph = build_context_graph(db, args.project_id)?;
-    if !args.compact {
+    let detail = memory_graph_detail_of(db);
+    let should_compact = match detail.as_str() {
+        "minimal" => true,
+        "detailed" => false,
+        _ => args.compact,
+    };
+    if !should_compact {
         return Ok(graph);
     }
     let focus: HashSet<String> = graph
@@ -2060,14 +2073,25 @@ pub(crate) fn memory_graph_query_exec(
 ) -> Result<MemoryGraphQueryResult, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|e| e.to_string())?;
+    let detail = memory_graph_detail_of(db);
+    let effective_limit = match detail.as_str() {
+        "minimal" => args.limit.unwrap_or(6).min(6),
+        "detailed" => args.limit.unwrap_or(28).max(20),
+        _ => args.limit.unwrap_or(DEFAULT_QUERY_LIMIT),
+    };
     let result = query_memory_graph(
         db,
         args.project_id,
         &args.query,
-        args.limit.unwrap_or(DEFAULT_QUERY_LIMIT),
+        effective_limit,
         args.intent,
     )?;
-    if !args.compact {
+    let should_compact = match detail.as_str() {
+        "minimal" => true,
+        "detailed" => false,
+        _ => args.compact,
+    };
+    if !should_compact {
         return Ok(result);
     }
     let focus = matching_node_ids(&result.nodes, &args.query);

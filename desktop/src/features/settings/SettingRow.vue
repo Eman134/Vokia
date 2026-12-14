@@ -40,6 +40,7 @@ import {
   CONTINUATION_MAX_COUNT_SETTING_KEY,
   LEARNING_MODE_SETTING_KEY,
   LEARNING_TURN_CADENCE_SETTING_KEY,
+  MEMORY_GRAPH_DETAIL_SETTING_KEY,
   NOTIFICATIONS_ENABLED_SETTING_KEY,
   USAGE_PAUSE_THRESHOLD_SETTING_KEY,
   AUTO_COMPACT_PERCENT_SETTING_KEY,
@@ -359,6 +360,40 @@ async function loadLearningCadence(): Promise<void> {
   }
 }
 
+const MEMORY_GRAPH_DETAILS = ['minimal', 'balanced', 'detailed'] as const
+type MemoryGraphDetailChoice = (typeof MEMORY_GRAPH_DETAILS)[number]
+const MEMORY_GRAPH_DETAIL_OPTIONS = computed(() => [
+  { label: t('settings.sections.memorySkills.detailMinimal'), value: 'minimal' },
+  { label: t('settings.sections.memorySkills.detailBalanced'), value: 'balanced' },
+  { label: t('settings.sections.memorySkills.detailDetailed'), value: 'detailed' },
+])
+const memoryGraphDetail = ref<MemoryGraphDetailChoice>('balanced')
+const memoryGraphDetailError = ref<string | null>(null)
+
+async function loadMemoryGraphDetail(): Promise<void> {
+  try {
+    const stored = (await fetchSettings())[MEMORY_GRAPH_DETAIL_SETTING_KEY]
+    if (MEMORY_GRAPH_DETAILS.some((d) => d === stored)) {
+      memoryGraphDetail.value = stored as MemoryGraphDetailChoice
+    }
+  } catch (error) {
+    memoryGraphDetailError.value = String(error)
+  }
+}
+
+async function chooseMemoryGraphDetail(next: string): Promise<void> {
+  if (!MEMORY_GRAPH_DETAILS.some((d) => d === next)) return
+  const prev = memoryGraphDetail.value
+  memoryGraphDetail.value = next as MemoryGraphDetailChoice
+  try {
+    await saveSetting(MEMORY_GRAPH_DETAIL_SETTING_KEY, next)
+    memoryGraphDetailError.value = null
+  } catch (error) {
+    memoryGraphDetail.value = prev
+    memoryGraphDetailError.value = String(error)
+  }
+}
+
 async function chooseLearningCadence(next: string): Promise<void> {
   if (!LEARNING_CADENCES.some((c) => c === next)) return
   const prev = learningCadence.value
@@ -468,6 +503,9 @@ onMounted(() => {
   }
   if (props.item.kind === 'row' && props.item.control.kind === 'learning-turn-cadence') {
     void loadLearningCadence()
+  }
+  if (props.item.kind === 'row' && props.item.control.kind === 'memory-graph-detail') {
+    void loadMemoryGraphDetail()
   }
   if (props.item.kind === 'row' && props.item.control.kind === 'app-language') {
     void loadAppLanguageSetting()
@@ -800,6 +838,16 @@ function toOptions(labels: readonly string[]) {
           @update:model-value="chooseLearningCadence"
         />
         <p v-if="learningCadenceError" role="alert" :class="ERROR_CLASSES">{{ learningCadenceError }}</p>
+      </div>
+      <div v-else-if="item.control.kind === 'memory-graph-detail'" :class="STACK_CLASSES">
+        <UiSegmented
+          :options="MEMORY_GRAPH_DETAIL_OPTIONS"
+          :model-value="memoryGraphDetail"
+          :label="item.label"
+          data-testid="memory-graph-detail-segmented"
+          @update:model-value="chooseMemoryGraphDetail"
+        />
+        <p v-if="memoryGraphDetailError" role="alert" :class="ERROR_CLASSES">{{ memoryGraphDetailError }}</p>
       </div>
       <div v-else-if="item.control.kind === 'erase-data'" :class="ERASE_CLASSES">
         <UiConfirm

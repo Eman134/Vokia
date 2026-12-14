@@ -92,7 +92,8 @@ function highlightTaskMentions(html: string, tasks: readonly MentionTask[]): str
     const task = byKey.get(rawKey.toLowerCase())
     if (!task) return full
     const title = escapeHtml(task.title)
-    return `${prefix}<span data-task-mention="${escapeHtml(task.id)}" class="inline-flex cursor-pointer items-center rounded-sm bg-surface-2 px-1 font-mono text-small font-semibold text-accent hover:underline" title="${title}">#${rawKey}</span>`
+    const shownId = escapeHtml(task.publicId ?? rawKey)
+    return `${prefix}<span data-task-mention="${escapeHtml(task.id)}" class="inline-flex cursor-pointer items-center rounded-sm bg-surface-2 px-1 font-mono text-small font-semibold text-accent hover:underline" title="${title}">#${shownId}</span>`
   })
 }
 
