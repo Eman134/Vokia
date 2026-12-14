@@ -700,3 +700,81 @@ fn listagem_traz_branches_locais_e_remotas_e_os_worktrees_com_pendencia() {
     assert_eq!(worktrees[1].branch.as_deref(), Some("vokia/card"));
     assert!(worktrees[1].dirty);
 }
+
+#[test]
+fn copy_paths_copia_arquivos_locais_configurados_no_projeto() {
+    let sandbox = Sandbox::with_repo();
+    fs::write(sandbox.project.join(".env.local"), "API_KEY=123\n").unwrap();
+    fs::write(sandbox.project.join(".npmrc"), "registry=https://example.com\n").unwrap();
+    let accelerate = WorktreeAccelerate {
+        copy_paths: Some(".env.local, .npmrc, ../escapa".to_string()),
+        cache_node: false,
+        cache_rust: false,
+    };
+    let worktree = tauri::async_runtime::block_on(create_with_options(
+        &sandbox.project,
+        &sandbox.worktrees,
+        "card-copy",
+        &WorktreeRequest::default(),
+        None,
+        &accelerate,
+    ))
+    .expect("worktree criado");
+    assert_eq!(
+        fs::read_to_string(worktree.path.join(".env.local")).unwrap(),
+        "API_KEY=123\n"
+    );
+    assert_eq!(
+        fs::read_to_string(worktree.path.join(".npmrc")).unwrap(),
+        "registry=https://example.com\n"
+    );
+}
+
+#[test]
+fn cache_node_reaproveita_node_modules_quando_lockfile_bate_e_cai_para_setup_se_divergir() {
+    let sandbox = Sandbox::with_repo();
+    fs::write(sandbox.project.join("package-lock.json"), "{\"lockfileVersion\":3}").unwrap();
+    git_in(&sandbox.project, &["add", "package-lock.json"]);
+    commit(&sandbox.project, "add lockfile");
+
+    fs::create_dir_all(sandbox.project.join("node_modules/pkg")).unwrap();
+    fs::write(sandbox.project.join("node_modules/pkg/index.js"), "ok").unwrap();
+
+    let accelerate = WorktreeAccelerate {
+        copy_paths: None,
+        cache_node: true,
+        cache_rust: false,
+    };
+    let wt_same = tauri::async_runtime::block_on(create_with_options(
+        &sandbox.project,
+        &sandbox.worktrees,
+        "card-node-ok",
+        &WorktreeRequest::default(),
+        Some(SETUP_FAILS),
+        &accelerate,
+    ))
+    .expect("lockfile idêntico deve linkar node_modules e pular setup");
+    assert!(wt_same.path.join("node_modules/pkg/index.js").is_file());
+
+    // Altera o lockfile no projeto principal sem commitar: o worktree terá o lockfile antigo, divergindo.
+    fs::write(sandbox.project.join("package-lock.json"), "{\"lockfileVersion\":99}").unwrap();
+    let wt_div = tauri::async_runtime::block_on(create_with_options(
+        &sandbox.project,
+        &sandbox.worktrees,
+        "card-node-div",
+        &WorktreeRequest::default(),
+        Some(SETUP_OK),
+        &accelerate,
+    ))
+    .expect("lockfile divergente deve cair para setup_command");
+    assert!(wt_div.path.join(SETUP_MARK).exists());
+}
+
+#[test]
+fn cache_rust_injeta_cargo_target_dir_compartilhado() {
+    let sandbox = Sandbox::new();
+    assert!(cargo_target_env(&sandbox.project, false).is_none());
+    let (key, val) = cargo_target_env(&sandbox.project, true).expect("CARGO_TARGET_DIR esperado");
+    assert_eq!(key, "CARGO_TARGET_DIR");
+    assert!(val.ends_with(".vokia-cargo-target"));
+}

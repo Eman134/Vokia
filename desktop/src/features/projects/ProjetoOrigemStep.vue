@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiField from '../../ui/UiField.vue'
@@ -12,9 +13,7 @@ import {
   SEGMENTED_MARK_CLASSES,
   SEGMENTED_OPTION_CLASSES,
 } from '../../ui/UiSegmented.vue'
-import { storeToRefs } from 'pinia'
-import ProjectColorPicker from './ProjectColorPicker.vue'
-import ProjectIconPicker from './ProjectIconPicker.vue'
+import ProjectAvatarPicker from './ProjectAvatarPicker.vue'
 import type { CloneMode, OriginKind } from './projectsApi'
 import { useNovoProjeto } from './useNovoProjeto'
 
@@ -37,7 +36,7 @@ const MODE_OPTIONS: readonly ToggleOption<CloneMode>[] = [
 
 const GROUP_CLASSES = `${SEGMENTED_GROUP_CLASSES} w-fit`
 const OPTION_CLASSES = `cursor-pointer ${SEGMENTED_OPTION_CLASSES}`
-const FOOTER_CLASSES ='flex items-center justify-end gap-2'
+const FOOTER_CLASSES = 'flex items-center justify-end gap-2 pt-1'
 
 const wizard = useNovoProjeto()
 const { originKind, path, repo, mode, parentDir, branch, linkedRepo, name, symbol, color, description, busy, error } =
@@ -49,7 +48,7 @@ function errorFor(field: string): string | undefined {
 </script>
 
 <template>
-  <div class="flex flex-col gap-5.5">
+  <div class="flex flex-col gap-4">
     <div role="group" :aria-label="t('projects.wizard.originAria')" :class="GROUP_CLASSES">
       <button
         v-for="option in originOptions"
@@ -97,17 +96,24 @@ function errorFor(field: string): string | undefined {
       <UiField v-model="branch" :label="t('projects.wizard.branchOptionalLabel')" :error="errorFor('branch')" data-testid="field-branch" />
     </template>
 
-    <UiField
-      :model-value="name"
-      :label="t('projects.edit.nameLabel')"
-      data-testid="field-name"
-      @update:model-value="wizard.setName"
-    />
-    <div class="flex flex-col gap-1.5">
-      <ProjectIconPicker :model-value="symbol" @update:model-value="wizard.setSymbol" />
-      <p v-if="errorFor('symbol')" role="alert" class="text-small text-danger">{{ errorFor('symbol') }}</p>
+    <div class="flex items-end gap-2.5">
+      <ProjectAvatarPicker
+        :symbol="symbol"
+        :color="color"
+        @update:symbol="wizard.setSymbol"
+        @update:color="color = $event"
+      />
+      <UiField
+        :model-value="name"
+        class="min-w-0 flex-1"
+        :label="t('projects.edit.nameLabel')"
+        :placeholder="t('projects.steps.newProject')"
+        data-testid="field-name"
+        @update:model-value="wizard.setName"
+      />
     </div>
-    <ProjectColorPicker v-model="color" />
+    <p v-if="errorFor('symbol')" role="alert" class="text-small text-danger">{{ errorFor('symbol') }}</p>
+
     <UiField v-model="description" :label="t('projects.wizard.descriptionOptionalLabel')" data-testid="field-description" />
 
     <p v-if="errorFor('general')" role="alert" class="text-small text-danger">{{ errorFor('general') }}</p>

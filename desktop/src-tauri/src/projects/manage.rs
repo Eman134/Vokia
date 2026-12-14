@@ -9,7 +9,7 @@ use super::folder::inspect_folder;
 use super::github::{create_from_github, GithubOrigin};
 
 // Espelha as chaves de desktop/src/features/projects/projectIcons.ts.
-const PROJECT_ICONS: [&str; 24] = [
+const PROJECT_ICONS: [&str; 40] = [
     "folder",
     "circle",
     "target",
@@ -34,11 +34,29 @@ const PROJECT_ICONS: [&str; 24] = [
     "bell",
     "mountain",
     "sun",
+    "code",
+    "terminal",
+    "gitBranch",
+    "cpu",
+    "database",
+    "globe",
+    "rocket",
+    "layers",
+    "shield",
+    "package",
+    "bug",
+    "wrench",
+    "sparkles",
+    "compass",
+    "key",
+    "box",
 ];
 // Espelha as chaves de desktop/src/features/projects/projectColors.ts.
-const PROJECT_COLORS: [&str; 8] = [
+const PROJECT_COLORS: [&str; 16] = [
     "rose", "peach", "yellow", "green", "teal", "blue", "purple", "pink",
+    "indigo", "cyan", "emerald", "lime", "amber", "orange", "slate", "crimson",
 ];
+const CUSTOM_IMAGE_MAX_BYTES: usize = 350_000;
 const SETUP_COMMAND_MAX_CHARS: usize = 300;
 static CREATE_RUNNING: AtomicBool = AtomicBool::new(false);
 
@@ -69,6 +87,20 @@ pub struct ProjectEdit {
     setup_command: Option<String>,
     #[serde(default)]
     teardown_command: Option<String>,
+    #[serde(default)]
+    worktree_copy_paths: Option<String>,
+    #[serde(default)]
+    worktree_cache_node: bool,
+    #[serde(default)]
+    worktree_cache_rust: bool,
+    #[serde(default)]
+    verification_commands: Option<String>,
+    #[serde(default = "default_verification_max_attempts")]
+    verification_max_attempts: i64,
+}
+
+fn default_verification_max_attempts() -> i64 {
+    3
 }
 
 struct CreateGuard;
@@ -93,8 +125,21 @@ impl Drop for CreateGuard {
     }
 }
 
+fn is_valid_custom_image(symbol: &str) -> bool {
+    if symbol.len() > CUSTOM_IMAGE_MAX_BYTES {
+        return false;
+    }
+    const PREFIXES: [&str; 4] = [
+        "data:image/png;base64,",
+        "data:image/jpeg;base64,",
+        "data:image/webp;base64,",
+        "data:image/gif;base64,",
+    ];
+    PREFIXES.iter().any(|prefix| symbol.starts_with(prefix))
+}
+
 fn ensure_known_icon(symbol: &str) -> Result<(), ProjectError> {
-    if PROJECT_ICONS.contains(&symbol) {
+    if PROJECT_ICONS.contains(&symbol) || is_valid_custom_image(symbol) {
         return Ok(());
     }
     Err(ProjectError::new(
@@ -135,6 +180,18 @@ pub fn update_project(db: &Db, id: i64, edit: ProjectEdit) -> Result<Project, Pr
     ensure_known_color(&edit.color)?;
     let setup_command = normalize_lifecycle_command(edit.setup_command, "preparo")?;
     let teardown_command = normalize_lifecycle_command(edit.teardown_command, "encerramento")?;
+    let worktree_copy_paths = edit
+        .worktree_copy_paths
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_string);
+    let verification_commands = edit
+        .verification_commands
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_string);
     Ok(db.update_project(
         id,
         &edit.name,
@@ -143,6 +200,11 @@ pub fn update_project(db: &Db, id: i64, edit: ProjectEdit) -> Result<Project, Pr
         &edit.color,
         setup_command.as_deref(),
         teardown_command.as_deref(),
+        worktree_copy_paths.as_deref(),
+        edit.worktree_cache_node,
+        edit.worktree_cache_rust,
+        verification_commands.as_deref(),
+        edit.verification_max_attempts,
     )?)
 }
 
@@ -185,6 +247,11 @@ pub async fn create_project(db: &Db, input: NewProjectInput) -> Result<Project, 
             color,
             None,
             None,
+            None,
+            false,
+            false,
+            None,
+            3,
         )?),
         None => Ok(project),
     }

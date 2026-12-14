@@ -8,7 +8,8 @@ use super::error::DbError;
 
 const PROJECT_COLUMNS: &str =
     "id, name, path, selected, created_at, symbol, description, origin_kind, origin_repo, pinned, \
-     (SELECT MAX(created_at) FROM messages WHERE project_id = projects.id), permission_level, color, setup_command, teardown_command";
+     (SELECT MAX(created_at) FROM messages WHERE project_id = projects.id), permission_level, color, setup_command, teardown_command, \
+     worktree_copy_paths, worktree_cache_node, worktree_cache_rust, verification_commands, verification_max_attempts";
 
 // Critérios antes de artefatos, e os dois com item_plans antes de backlog_items: as chaves estrangeiras apontam nessa ordem.
 const PROJECT_CHILD_TABLES: &[&str] = &[
@@ -49,6 +50,11 @@ pub struct Project {
     pub color: Option<String>,
     pub setup_command: Option<String>,
     pub teardown_command: Option<String>,
+    pub worktree_copy_paths: Option<String>,
+    pub worktree_cache_node: bool,
+    pub worktree_cache_rust: bool,
+    pub verification_commands: Option<String>,
+    pub verification_max_attempts: i64,
 }
 
 fn project_from_row(row: &Row<'_>) -> rusqlite::Result<Project> {
@@ -76,6 +82,11 @@ fn project_from_row(row: &Row<'_>) -> rusqlite::Result<Project> {
         color: row.get(12)?,
         setup_command: row.get(13)?,
         teardown_command: row.get(14)?,
+        worktree_copy_paths: row.get(15)?,
+        worktree_cache_node: row.get(16)?,
+        worktree_cache_rust: row.get(17)?,
+        verification_commands: row.get(18)?,
+        verification_max_attempts: row.get(19)?,
     })
 }
 
@@ -179,6 +190,7 @@ impl Db {
         Ok(project)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn update_project(
         &self,
         id: i64,
@@ -188,12 +200,32 @@ impl Db {
         color: &str,
         setup_command: Option<&str>,
         teardown_command: Option<&str>,
+        worktree_copy_paths: Option<&str>,
+        worktree_cache_node: bool,
+        worktree_cache_rust: bool,
+        verification_commands: Option<&str>,
+        verification_max_attempts: i64,
     ) -> Result<Project, DbError> {
         validate_project_fields(name, symbol)?;
         let conn = self.conn()?;
         let changed = conn.execute(
-            "UPDATE projects SET name = ?1, symbol = ?2, description = ?3, color = ?4, setup_command = ?5, teardown_command = ?6 WHERE id = ?7",
-            params![name.trim(), symbol.trim(), description.trim(), color, setup_command, teardown_command, id],
+            "UPDATE projects SET name = ?1, symbol = ?2, description = ?3, color = ?4, setup_command = ?5, teardown_command = ?6, \
+             worktree_copy_paths = ?7, worktree_cache_node = ?8, worktree_cache_rust = ?9, \
+             verification_commands = ?10, verification_max_attempts = ?11 WHERE id = ?12",
+            params![
+                name.trim(),
+                symbol.trim(),
+                description.trim(),
+                color,
+                setup_command,
+                teardown_command,
+                worktree_copy_paths,
+                worktree_cache_node,
+                worktree_cache_rust,
+                verification_commands,
+                verification_max_attempts.clamp(1, 10),
+                id
+            ],
         )?;
         if changed == 0 {
             return Err(DbError::ProjectNotFound(id));

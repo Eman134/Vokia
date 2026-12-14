@@ -59,17 +59,27 @@ pub enum RunError {
 
 // A saída vai para arquivo, não para pipe: o fim do comando é a saída do processo, e um filho em segundo plano
 // que herdou o descritor não segura a resposta até morrer (o que acontece quando se espera o EOF do pipe).
+#[allow(dead_code)]
 pub async fn run(dir: &Path, command: &str, limit: Duration) -> Result<CommandOutcome, RunError> {
+    run_with_env(dir, command, limit, &[]).await
+}
+
+pub async fn run_with_env(
+    dir: &Path,
+    command: &str,
+    limit: Duration,
+    extra_env: &[(String, String)],
+) -> Result<CommandOutcome, RunError> {
     let started = Instant::now();
     let capture = Capture::create().map_err(RunError::Capture)?;
     let mut child = match direct_argv(command) {
-        Some(argv) => match spawn(direct_command(&argv), dir, &capture) {
+        Some(argv) => match spawn(direct_command(&argv), dir, &capture, extra_env) {
             Err(RunError::Spawn(error)) if error.kind() == io::ErrorKind::NotFound => {
-                spawn(shell_command(command)?, dir, &capture)?
+                spawn(shell_command(command)?, dir, &capture, extra_env)?
             }
             other => other?,
         },
-        None => spawn(shell_command(command)?, dir, &capture)?,
+        None => spawn(shell_command(command)?, dir, &capture, extra_env)?,
     };
     let ending = match timeout(limit, child.wait()).await {
         Ok(status) => Ending::Exited(status.map_err(RunError::Wait)?),
@@ -108,12 +118,18 @@ fn shell_command(script: &str) -> Result<Command, RunError> {
     Ok(command)
 }
 
-fn spawn(mut command: Command, dir: &Path, capture: &Capture) -> Result<tokio::process::Child, RunError> {
+fn spawn(
+    mut command: Command,
+    dir: &Path,
+    capture: &Capture,
+    extra_env: &[(String, String)],
+) -> Result<tokio::process::Child, RunError> {
     let stdout = File::options().write(true).open(&capture.stdout).map_err(RunError::Capture)?;
     let stderr = File::options().write(true).open(&capture.stderr).map_err(RunError::Capture)?;
     command
         .current_dir(dir)
         .envs(PROMPT_ENV)
+        .envs(extra_env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr))
         .kill_on_drop(true)

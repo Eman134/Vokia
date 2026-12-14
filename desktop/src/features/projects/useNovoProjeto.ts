@@ -14,6 +14,7 @@ import {
   inspectGithubRepo,
   isProjectError,
   pickFolder,
+  updateProject,
   type CloneMode,
   type NewProjectInput,
   type OriginKind,
@@ -76,6 +77,8 @@ export const useNovoProjeto = defineStore('newProject', () => {
   const description = ref('')
   const permissionLevel = ref<PermissionLevel>('edicao')
   const playbook = ref<ProjectPlaybook>('general')
+  const setupCommand = ref('')
+  const verificationCommands = ref('')
   const autoScanGraph = ref(true)
 
   function selectPlaybook(nextPlaybook: ProjectPlaybook): void {
@@ -184,6 +187,8 @@ export const useNovoProjeto = defineStore('newProject', () => {
     color.value = DEFAULT_PROJECT_COLOR
     description.value = ''
     permissionLevel.value = 'edicao'
+    setupCommand.value = ''
+    verificationCommands.value = ''
     autoScanGraph.value = true
     firstRequest.value = ''
     firstRequestAgent.value = null
@@ -232,7 +237,19 @@ export const useNovoProjeto = defineStore('newProject', () => {
       const initialAgent = firstRequestAgent.value
       const scanAfter = autoScanGraph.value
       const chosenPermission = permissionLevel.value
+      const chosenSetup = setupCommand.value.trim()
+      const chosenVerification = verificationCommands.value.trim()
       const created = await createProject(buildInput())
+      if (chosenSetup || chosenVerification) {
+        await updateProject(created.id, {
+          name: created.name,
+          symbol: created.symbol,
+          description: created.description,
+          color: created.color ?? color.value,
+          setupCommand: chosenSetup,
+          verificationCommands: chosenVerification,
+        })
+      }
       if (chosenPermission !== created.permissionLevel) {
         await projects.setPermission(created.id, chosenPermission)
       }
@@ -259,7 +276,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
 
   return {
     step, originKind, path, repo, mode, parentDir, branch, linkedRepo, name, symbol, color, description,
-    permissionLevel, playbook, autoScanGraph, firstRequest, firstRequestAgent, busy, error,
+    permissionLevel, playbook, setupCommand, verificationCommands, autoScanGraph, firstRequest, firstRequestAgent, busy, error,
     choosePath, chooseParent, inspect, setName, setSymbol, selectPlaybook, next, back, goBackTo, create, reset,
   }
 })

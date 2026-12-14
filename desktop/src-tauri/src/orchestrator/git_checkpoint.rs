@@ -93,12 +93,15 @@ pub fn create_turn_checkpoint(
     let _ = run_git(repo_dir, &["rev-parse", "--is-inside-work-tree"], &[])?;
     let head = run_git(repo_dir, &["rev-parse", "HEAD"], &[])?;
 
+    static NEXT_INDEX: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = NEXT_INDEX.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let temp_index = std::env::temp_dir().join(format!(
-        "vokia-ckpt-index-{}-{}-{}-{}",
+        "vokia-ckpt-index-{}-{}-{}-{}-{}",
         std::process::id(),
         safe_card,
         turn,
-        now_secs()
+        now_secs(),
+        seq
     ));
     let git_dir = run_git(repo_dir, &["rev-parse", "--git-dir"], &[])?;
     let real_index = repo_dir.join(git_dir).join("index");
@@ -223,6 +226,61 @@ pub fn restore_turn_checkpoint(
     })
 }
 
+fn validate_ref_name(raw: &str) -> Result<&str, String> {
+    let trimmed = raw.trim();
+    if !trimmed.starts_with(REF_PREFIX) || trimmed.contains("..") {
+        return Err(format!("Referência de checkpoint inválida: '{trimmed}'"));
+    }
+    Ok(trimmed)
+}
+
+pub fn count_restore_files(repo_dir: &Path, ref_name: &str) -> Result<usize, String> {
+    let trimmed = validate_ref_name(ref_name)?;
+    let _ = run_git(repo_dir, &["rev-parse", "--verify", trimmed], &[])?;
+    let tracked = run_git(repo_dir, &["diff", "--name-only", trimmed], &[])?;
+    let untracked = run_git(repo_dir, &["ls-files", "--others", "--exclude-standard"], &[])?;
+    let mut files = std::collections::HashSet::new();
+    for line in tracked.lines().chain(untracked.lines()) {
+        let name = line.trim();
+        if !name.is_empty() {
+            files.insert(name.to_string());
+        }
+    }
+    Ok(files.len())
+}
+
+pub fn diff_turn_checkpoints(
+    repo_dir: &Path,
+    from_ref: &str,
+    to_ref: Option<&str>,
+) -> Result<String, String> {
+    let from = validate_ref_name(from_ref)?;
+    let _ = run_git(repo_dir, &["rev-parse", "--verify", from], &[])?;
+    match to_ref.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(to) => {
+            let to = validate_ref_name(to)?;
+            let _ = run_git(repo_dir, &["rev-parse", "--verify", to], &[])?;
+            run_git(repo_dir, &["diff", from, to], &[])
+        }
+        None => run_git(repo_dir, &["diff", from], &[]),
+    }
+}
+
+pub fn delete_card_checkpoints(repo_dir: &Path, card_id: &str) -> Result<usize, String> {
+    let prefix = format!("{REF_PREFIX}{}/", sanitize_segment(card_id)?);
+    let output = run_git(
+        repo_dir,
+        &["for-each-ref", "--format=%(refname)", &prefix],
+        &[],
+    )?;
+    let mut removed = 0;
+    for line in output.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        run_git(repo_dir, &["update-ref", "-d", line], &[])?;
+        removed += 1;
+    }
+    Ok(removed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -284,6 +342,29 @@ mod tests {
             "untracked-v2"
         );
         assert!(!repo.join("garbage.txt").exists());
+
+        let _ = fs::remove_dir_all(&repo);
+    }
+
+    #[test]
+    fn preview_diff_and_delete_card_checkpoints() {
+        let repo = temp_git_repo();
+        let ckpt1 = create_turn_checkpoint(&repo, "item-37", 1, "t1").unwrap();
+        fs::write(repo.join("app.txt"), "v2\n").unwrap();
+        fs::write(repo.join("new.txt"), "hi\n").unwrap();
+        let ckpt2 = create_turn_checkpoint(&repo, "item-37", 2, "t2").unwrap();
+
+        let diff = diff_turn_checkpoints(&repo, &ckpt1.ref_name, Some(&ckpt2.ref_name)).unwrap();
+        assert!(diff.contains("app.txt"));
+        assert!(diff.contains("+v2"));
+
+        fs::write(repo.join("app.txt"), "v3\n").unwrap();
+        let count = count_restore_files(&repo, &ckpt1.ref_name).unwrap();
+        assert_eq!(count, 2);
+
+        let deleted = delete_card_checkpoints(&repo, "item-37").unwrap();
+        assert_eq!(deleted, 2);
+        assert!(list_turn_checkpoints(&repo, Some("item-37")).unwrap().is_empty());
 
         let _ = fs::remove_dir_all(&repo);
     }

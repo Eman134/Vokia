@@ -983,7 +983,44 @@
       "viewTechnicalDetail": "View technical detail",
       "graphTitle": "Message graph and context"
     },
-    "usage": {
+    "delivery": {
+    "diff": {
+      "openButton": "View diff",
+      "noWorktreeReason": "Unavailable: card has no active worktree",
+      "title": "Diff · {id}",
+      "scopeLastTurn": "Last turn",
+      "scopeCard": "Card",
+      "scopeBranch": "Branch vs main",
+      "loading": "Loading diff…",
+      "empty": "No changes found in this scope.",
+      "addComment": "Comment on this line",
+      "commentPlaceholder": "Describe the requested change for this line…",
+      "saveDraft": "Add comment",
+      "draftComments": "{count} draft comment(s)",
+      "turnIntoCard": "Turn into card",
+      "returnToAuthor": "Return to author",
+      "accept": "Accept"
+    },
+    "pr": {
+      "openButton": "Open PR",
+      "opening": "Opening PR…",
+      "merged": "merged",
+      "closed": "closed",
+      "ciFailed": "CI failed",
+      "ciPassed": "CI passed",
+      "ciRunning": "CI running"
+    }
+  },
+  "checkpoints": {
+    "revertBeforeTurn": "Revert to before this turn",
+    "agentBusyReason": "Unavailable while {agent} is working in this worktree",
+    "checkingFiles": "Checking files to restore…",
+    "confirmRestore": "Restore {count} file(s) to the state before this turn? Later changes will be discarded.",
+    "confirmAction": "Restore",
+    "restoring": "Restoring…",
+    "restored": "Restored"
+  },
+  "usage": {
       "provider": "Provider",
       "model": "Model",
       "input": "Input",
@@ -1766,7 +1803,20 @@
       "summaryPermission": "Permission",
       "summaryGraph": "Initial graph",
       "summaryGraphOn": "Scan automatically",
-      "summaryGraphOff": "Manual"
+      "summaryGraphOff": "Manual",
+      "verificationGateLabel": "Verification Gate · optional",
+      "verificationGatePlaceholder": "npm run typecheck",
+      "teamCompactHint": "{count} agents ready in this project"
+    },
+    "avatar": {
+      "triggerHint": "Change project icon, color, or image",
+      "popoverLabel": "Project appearance",
+      "colorsHeading": "Color",
+      "iconsHeading": "Icon",
+      "uploadImage": "Upload image…",
+      "removeImage": "Remove image",
+      "imageTooLarge": "Image is too large after resizing.",
+      "invalidImage": "Could not read the selected image."
     },
     "colors": {
       "rose": "Rose",
@@ -1776,7 +1826,15 @@
       "teal": "Teal",
       "blue": "Blue",
       "purple": "Purple",
-      "pink": "Magenta"
+      "pink": "Magenta",
+      "indigo": "Indigo",
+      "cyan": "Cyan",
+      "emerald": "Emerald",
+      "lime": "Lime",
+      "amber": "Amber",
+      "orange": "Orange",
+      "slate": "Slate",
+      "crimson": "Crimson"
     },
     "icons": {
       "folder": "Folder",
@@ -1802,7 +1860,23 @@
       "lock": "Lock",
       "bell": "Bell",
       "mountain": "Mountain",
-      "sun": "Sun"
+      "sun": "Sun",
+      "code": "Code",
+      "terminal": "Terminal",
+      "gitBranch": "Git branch",
+      "cpu": "CPU",
+      "database": "Database",
+      "globe": "Globe",
+      "rocket": "Rocket",
+      "layers": "Layers",
+      "shield": "Shield",
+      "package": "Package",
+      "bug": "Bug",
+      "wrench": "Wrench",
+      "sparkles": "Sparkles",
+      "compass": "Compass",
+      "key": "Key",
+      "box": "Box"
     },
     "edit": {
       "iconLabel": "Project icon",
@@ -1837,7 +1911,16 @@
       "deleteHint": "Removes the project from Vokia. The folder on disk stays intact.",
       "automationIntro": "Optional commands Vokia runs in each backlog item's worktree.",
       "setupCommandPlaceholder": "npm install",
-      "teardownCommandPlaceholder": "docker compose down"
+      "teardownCommandPlaceholder": "docker compose down",
+      "worktreeCopyPathsLabel": "Local files to copy (copyPaths)",
+      "worktreeCopyPathsHint": "Relative paths separated by comma or newline (e.g., .env, .env.local, .npmrc).",
+      "worktreeCopyPathsPlaceholder": ".env, .env.local",
+      "worktreeCacheNodeLabel": "Reuse node_modules via link when lockfile matches",
+      "worktreeCacheRustLabel": "Share CARGO_TARGET_DIR across project worktrees",
+      "verificationCommandsLabel": "Pre-review Verification Gate (one command per line)",
+      "verificationCommandsHint": "Run in order inside the worktree before moving a card to In review.",
+      "verificationCommandsPlaceholder": "npm run typecheck\ncargo test --quiet",
+      "verificationMaxAttemptsLabel": "Automatic retries before pausing"
     },
     "permissionRules": {
       "label": "Always allowed permissions",
@@ -3211,6 +3294,43 @@
         }
       }
     }
+  },
+  "delivery": {
+    "diff": {
+      "openButton": "View diff",
+      "noWorktreeReason": "Unavailable: card has no active worktree",
+      "title": "Diff · {id}",
+      "scopeLastTurn": "Last turn",
+      "scopeCard": "Card",
+      "scopeBranch": "Branch vs main",
+      "loading": "Loading diff…",
+      "empty": "No changes found in this scope.",
+      "addComment": "Comment on this line",
+      "commentPlaceholder": "Describe the requested change for this line…",
+      "saveDraft": "Add comment",
+      "draftComments": "{count} draft comment(s)",
+      "turnIntoCard": "Turn into card",
+      "returnToAuthor": "Return to author",
+      "accept": "Accept"
+    },
+    "pr": {
+      "openButton": "Open PR",
+      "opening": "Opening PR…",
+      "merged": "merged",
+      "closed": "closed",
+      "ciFailed": "CI failed",
+      "ciPassed": "CI passed",
+      "ciRunning": "CI running"
+    }
+  },
+  "checkpoints": {
+    "revertBeforeTurn": "Revert to before this turn",
+    "agentBusyReason": "Unavailable while {agent} is working in this worktree",
+    "checkingFiles": "Checking files to restore…",
+    "confirmRestore": "Restore {count} file(s) to the state before this turn? Later changes will be discarded.",
+    "confirmAction": "Restore",
+    "restoring": "Restoring…",
+    "restored": "Restored"
   },
   "usage": {
     "ariaEmpty": "Plan usage: no data",

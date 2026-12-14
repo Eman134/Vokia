@@ -51,7 +51,7 @@ const SEARCH_KBD = 'ml-auto rounded-sm border border-line bg-surface-2 px-1.5 py
 const TERMINAL_SHORTCUT = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘`' : 'Ctrl+`'
 const LABEL = 'overflow-hidden text-ellipsis text-label'
 // O nome do projeto saiu do cabeçalho das páginas e vive aqui, no estilo manuscrito.
-const PROJECT_LABEL = 'overflow-hidden text-ellipsis font-hand text-annotation'
+const PROJECT_LABEL = 'overflow-hidden text-ellipsis text-label font-medium'
 const RAIL_MOTION = 'duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]'
 const SUBLIST = `grid transition-[grid-template-rows,opacity] ${RAIL_MOTION}`
 const SUBLIST_OPEN = 'grid-rows-[1fr] opacity-100'

@@ -272,7 +272,7 @@ onUnmounted(() => {
                 :color="projectColorOf(activeProject)"
                 class="size-3.5 shrink-0"
               />
-              <span class="truncate font-hand text-[15px] leading-none font-semibold text-ink">
+              <span class="truncate text-caption leading-none font-medium text-ink">
                 {{ activeProject.name }}
               </span>
               <UiIcon

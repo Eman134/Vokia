@@ -983,7 +983,44 @@
       "viewTechnicalDetail": "Ver detalhe técnico",
       "graphTitle": "Grafo e contexto da mensagem"
     },
-    "usage": {
+    "delivery": {
+    "diff": {
+      "openButton": "Ver diff",
+      "noWorktreeReason": "Indisponível: o card não possui worktree ativo",
+      "title": "Diff · {id}",
+      "scopeLastTurn": "Último turno",
+      "scopeCard": "Card",
+      "scopeBranch": "Branch vs main",
+      "loading": "Carregando diff…",
+      "empty": "Nenhuma alteração encontrada neste escopo.",
+      "addComment": "Comentar nesta linha",
+      "commentPlaceholder": "Escreva o ajuste para esta linha…",
+      "saveDraft": "Adicionar comentário",
+      "draftComments": "{count} comentário(s) em rascunho",
+      "turnIntoCard": "Virar pedido",
+      "returnToAuthor": "Devolver ao autor",
+      "accept": "Aceitar"
+    },
+    "pr": {
+      "openButton": "Abrir PR",
+      "opening": "Abrindo PR…",
+      "merged": "mesclado",
+      "closed": "fechado",
+      "ciFailed": "CI falhou",
+      "ciPassed": "CI passou",
+      "ciRunning": "CI rodando"
+    }
+  },
+  "checkpoints": {
+    "revertBeforeTurn": "Voltar para antes deste turno",
+    "agentBusyReason": "Indisponível enquanto {agent} trabalha neste worktree",
+    "checkingFiles": "Calculando arquivos a restaurar…",
+    "confirmRestore": "Restaurar {count} arquivo(s) para o estado anterior a este turno? Mudanças posteriores serão descartadas.",
+    "confirmAction": "Restaurar",
+    "restoring": "Restaurando…",
+    "restored": "Restaurado"
+  },
+  "usage": {
       "provider": "Provedor",
       "model": "Modelo",
       "input": "Entrada",
@@ -1766,7 +1803,20 @@
       "summaryPermission": "Permissão",
       "summaryGraph": "Grafo inicial",
       "summaryGraphOn": "Mapear automaticamente",
-      "summaryGraphOff": "Manual"
+      "summaryGraphOff": "Manual",
+      "verificationGateLabel": "Verification Gate · opcional",
+      "verificationGatePlaceholder": "npm run typecheck",
+      "teamCompactHint": "{count} agentes prontos neste projeto"
+    },
+    "avatar": {
+      "triggerHint": "Alterar ícone, cor ou imagem do projeto",
+      "popoverLabel": "Aparência do projeto",
+      "colorsHeading": "Cor",
+      "iconsHeading": "Ícone",
+      "uploadImage": "Enviar imagem…",
+      "removeImage": "Remover imagem",
+      "imageTooLarge": "Imagem muito grande após redimensionar.",
+      "invalidImage": "Não foi possível ler a imagem selecionada."
     },
     "colors": {
       "rose": "Rosa",
@@ -1776,7 +1826,15 @@
       "teal": "Turquesa",
       "blue": "Azul",
       "purple": "Roxo",
-      "pink": "Magenta"
+      "pink": "Magenta",
+      "indigo": "Índigo",
+      "cyan": "Ciano",
+      "emerald": "Esmeralda",
+      "lime": "Lima",
+      "amber": "Âmbar",
+      "orange": "Laranja",
+      "slate": "Ardósia",
+      "crimson": "Carmesim"
     },
     "icons": {
       "folder": "Pasta",
@@ -1802,7 +1860,23 @@
       "lock": "Cadeado",
       "bell": "Sino",
       "mountain": "Montanha",
-      "sun": "Sol"
+      "sun": "Sol",
+      "code": "Código",
+      "terminal": "Terminal",
+      "gitBranch": "Branch Git",
+      "cpu": "CPU",
+      "database": "Banco de dados",
+      "globe": "Globo",
+      "rocket": "Foguete",
+      "layers": "Camadas",
+      "shield": "Escudo",
+      "package": "Pacote",
+      "bug": "Bug",
+      "wrench": "Ferramenta",
+      "sparkles": "Brilho",
+      "compass": "Bússola",
+      "key": "Chave",
+      "box": "Caixa"
     },
     "edit": {
       "iconLabel": "Ícone do projeto",
@@ -1837,7 +1911,16 @@
       "deleteHint": "Remove o projeto do Vokia. A pasta no disco continua intacta.",
       "automationIntro": "Comandos opcionais que o Vokia roda no worktree de cada item do backlog.",
       "setupCommandPlaceholder": "npm install",
-      "teardownCommandPlaceholder": "docker compose down"
+      "teardownCommandPlaceholder": "docker compose down",
+      "worktreeCopyPathsLabel": "Arquivos locais a copiar (copyPaths)",
+      "worktreeCopyPathsHint": "Caminhos relativos separados por vírgula ou quebra de linha (ex.: .env, .env.local, .npmrc).",
+      "worktreeCopyPathsPlaceholder": ".env, .env.local",
+      "worktreeCacheNodeLabel": "Reaproveitar node_modules via link quando o lockfile for idêntico",
+      "worktreeCacheRustLabel": "Compartilhar CARGO_TARGET_DIR entre worktrees do projeto",
+      "verificationCommandsLabel": "Verification Gate pré-revisão (um comando por linha)",
+      "verificationCommandsHint": "Executados em ordem na worktree antes de mover o card para Em revisão.",
+      "verificationCommandsPlaceholder": "npm run typecheck\ncargo test --quiet",
+      "verificationMaxAttemptsLabel": "Tentativas automáticas antes de pausar"
     },
     "permissionRules": {
       "label": "Permissões sempre permitidas",
@@ -3211,6 +3294,43 @@
         }
       }
     }
+  },
+  "delivery": {
+    "diff": {
+      "openButton": "Ver diff",
+      "noWorktreeReason": "Indisponível: o card não possui worktree ativo",
+      "title": "Diff · {id}",
+      "scopeLastTurn": "Último turno",
+      "scopeCard": "Card",
+      "scopeBranch": "Branch vs main",
+      "loading": "Carregando diff…",
+      "empty": "Nenhuma alteração encontrada neste escopo.",
+      "addComment": "Comentar nesta linha",
+      "commentPlaceholder": "Escreva o ajuste para esta linha…",
+      "saveDraft": "Adicionar comentário",
+      "draftComments": "{count} comentário(s) em rascunho",
+      "turnIntoCard": "Virar pedido",
+      "returnToAuthor": "Devolver ao autor",
+      "accept": "Aceitar"
+    },
+    "pr": {
+      "openButton": "Abrir PR",
+      "opening": "Abrindo PR…",
+      "merged": "mesclado",
+      "closed": "fechado",
+      "ciFailed": "CI falhou",
+      "ciPassed": "CI passou",
+      "ciRunning": "CI rodando"
+    }
+  },
+  "checkpoints": {
+    "revertBeforeTurn": "Voltar para antes deste turno",
+    "agentBusyReason": "Indisponível enquanto {agent} trabalha neste worktree",
+    "checkingFiles": "Calculando arquivos a restaurar…",
+    "confirmRestore": "Restaurar {count} arquivo(s) para o estado anterior a este turno? Mudanças posteriores serão descartadas.",
+    "confirmAction": "Restaurar",
+    "restoring": "Restaurando…",
+    "restored": "Restaurado"
   },
   "usage": {
     "ariaEmpty": "Uso dos planos: sem dados",

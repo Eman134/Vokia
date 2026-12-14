@@ -52,6 +52,14 @@
   --color-project-blue: light-dark(#0074af, #99b7d8);
   --color-project-purple: light-dark(#886df9, #b4a7d6);
   --color-project-pink: light-dark(#b639a5, #d5a3c3);
+  --color-project-indigo: light-dark(#4f46e5, #a5b4fc);
+  --color-project-cyan: light-dark(#0891b2, #67e8f9);
+  --color-project-emerald: light-dark(#059669, #6ee7b7);
+  --color-project-lime: light-dark(#65a30d, #bef264);
+  --color-project-amber: light-dark(#d97706, #fcd34d);
+  --color-project-orange: light-dark(#ea580c, #fdba74);
+  --color-project-slate: light-dark(#475569, #94a3b8);
+  --color-project-crimson: light-dark(#be123c, #fda4af);
   /* O swatch claro já contrasta sozinho com a superfície; o traço escuro só faz sentido sobre os pastéis do tema escuro. */
   --color-project-line: light-dark(var(--color-line), #34322e);
 

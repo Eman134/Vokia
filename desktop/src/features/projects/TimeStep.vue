@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
+import UiField from '../../ui/UiField.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import { handReveal } from '../../ui/handDrawn'
 import {
@@ -20,7 +21,7 @@ import { useNovoProjeto, type ProjectPlaybook } from './useNovoProjeto'
 const { t } = useI18n()
 const wizard = useNovoProjeto()
 const roster = useRoster()
-const { permissionLevel, playbook, autoScanGraph } = storeToRefs(wizard)
+const { permissionLevel, playbook, setupCommand, verificationCommands, autoScanGraph } = storeToRefs(wizard)
 
 const playbookOptions = computed<{ id: ProjectPlaybook; label: string; hint: string }[]>(() => [
   { id: 'general', label: t('projects.wizard.playbooks.general.label'), hint: t('projects.wizard.playbooks.general.hint') },
@@ -40,7 +41,7 @@ const activeHint = computed(
 </script>
 
 <template>
-  <div class="flex flex-col gap-5.5">
+  <div class="flex flex-col gap-4">
     <div class="flex flex-col gap-2">
       <span class="text-label font-medium text-ink">{{ t('projects.wizard.playbookLabel') }}</span>
       <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -85,25 +86,41 @@ const activeHint = computed(
       <p class="text-caption text-muted">{{ activeHint }}</p>
     </div>
 
-    <div class="flex flex-col gap-2">
-      <span class="text-label font-medium text-ink">{{ t('projects.wizard.step2TeamLabel') }}</span>
-      <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <li
-          v-for="agent in roster.agents"
-          :key="agent.id"
-          class="flex items-center gap-2.5 rounded-md border border-line bg-surface-2 px-3 py-2"
-        >
-          <AgentPortrait :who="agent.id" :size="26" />
-          <div class="min-w-0 flex-1">
-            <span class="block truncate text-caption font-semibold text-ink">{{ agent.name }}</span>
-            <span class="block truncate text-tiny text-muted">{{ agent.role }}</span>
-          </div>
-        </li>
-      </ul>
-      <p class="text-caption text-muted">{{ t('projects.wizard.teamFooterHint') }}</p>
+    <div class="grid grid-cols-1 gap-3 rounded-lg border border-line bg-surface-2/50 p-3.5 sm:grid-cols-2">
+      <UiField
+        v-model="setupCommand"
+        mono
+        :label="t('projects.edit.setupCommandLabel')"
+        :placeholder="t('projects.edit.setupCommandPlaceholder')"
+        data-testid="wizard-setup-command"
+      />
+      <UiField
+        v-model="verificationCommands"
+        mono
+        :label="t('projects.wizard.verificationGateLabel')"
+        :placeholder="t('projects.wizard.verificationGatePlaceholder')"
+        data-testid="wizard-verification-commands"
+      />
     </div>
 
-    <label class="flex cursor-pointer items-start gap-2.5 rounded-md border border-line bg-surface-2 px-3.5 py-2.5">
+    <div class="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-2/40 px-3.5 py-2.5">
+      <div class="flex items-center gap-2">
+        <div class="flex">
+          <AgentPortrait
+            v-for="(agent, i) in roster.agents.slice(0, 6)"
+            :key="agent.id"
+            :who="agent.id"
+            :size="24"
+            :class="i > 0 && '-ml-1.5'"
+          />
+        </div>
+        <span class="text-caption text-muted">
+          {{ t('projects.wizard.teamCompactHint', { count: roster.agents.length }) }}
+        </span>
+      </div>
+    </div>
+
+    <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-surface-2/40 px-3.5 py-2.5">
       <input
         v-model="autoScanGraph"
         type="checkbox"
@@ -116,12 +133,12 @@ const activeHint = computed(
       </span>
     </label>
 
-    <div class="flex items-center justify-end gap-3">
+    <div class="flex items-center justify-end gap-2 pt-1">
       <UiButton variant="quiet" size="lg" data-testid="step-back" @press="wizard.back">
         {{ t('common.back') }}
       </UiButton>
-      <UiButton variant="primary" size="lg" data-testid="step-continue" @press="wizard.next">
-        {{ t('projects.wizard.continueToGuide') }}
+      <UiButton variant="primary" size="lg" data-testid="step-next" @press="wizard.next">
+        {{ t('projects.wizard.next') }}
       </UiButton>
     </div>
   </div>

@@ -39,6 +39,11 @@ export interface Project {
   color: string | null
   setupCommand: string | null
   teardownCommand: string | null
+  worktreeCopyPaths: string | null
+  worktreeCacheNode: boolean
+  worktreeCacheRust: boolean
+  verificationCommands: string | null
+  verificationMaxAttempts: number
 }
 
 export const SETUP_COMMAND_MAX_CHARS = 300
@@ -171,6 +176,11 @@ export interface ProjectEdit {
   color: string
   setupCommand: string
   teardownCommand?: string
+  worktreeCopyPaths?: string
+  worktreeCacheNode?: boolean
+  worktreeCacheRust?: boolean
+  verificationCommands?: string
+  verificationMaxAttempts?: number
 }
 
 export function createProject(input: NewProjectInput): Promise<Project> {
