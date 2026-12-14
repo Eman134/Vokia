@@ -522,14 +522,14 @@ watch(
         />
         <div
           v-else-if="channelParticipants.length > 0"
-          class="flex shrink-0 items-center -space-x-2"
+          class="flex shrink-0 items-center -space-x-1.5"
           :title="channelParticipants.map((id) => agentName(id)).join(', ')"
           data-testid="channel-participants-avatars"
         >
           <span
             v-for="member in channelParticipants"
             :key="member"
-            class="inline-flex rounded-full ring-2 ring-paper"
+            class="inline-flex"
           >
             <AgentPortrait :who="member" :size="24" />
           </span>
