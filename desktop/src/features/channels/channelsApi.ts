@@ -11,6 +11,7 @@ export interface Channel {
   projectId: number
   name: string
   members: Agent[]
+  instructions?: string
   createdAt: number
 }
 
@@ -18,8 +19,13 @@ export function listChannels(projectId: number): Promise<Channel[]> {
   return invoke<Channel[]>(LIST_CHANNELS_COMMAND, { projectId })
 }
 
-export function createChannel(projectId: number, name: string, members: readonly Agent[]): Promise<Channel> {
-  return invoke<Channel>(CREATE_CHANNEL_COMMAND, { projectId, name, members })
+export function createChannel(
+  projectId: number,
+  name: string,
+  members: readonly Agent[],
+  instructions = '',
+): Promise<Channel> {
+  return invoke<Channel>(CREATE_CHANNEL_COMMAND, { projectId, name, members, instructions })
 }
 
 export function updateChannel(
@@ -27,8 +33,9 @@ export function updateChannel(
   id: number,
   name: string,
   members: readonly Agent[],
+  instructions = '',
 ): Promise<Channel> {
-  return invoke<Channel>(UPDATE_CHANNEL_COMMAND, { projectId, id, name, members })
+  return invoke<Channel>(UPDATE_CHANNEL_COMMAND, { projectId, id, name, members, instructions })
 }
 
 export function deleteChannel(projectId: number, id: number): Promise<void> {

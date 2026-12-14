@@ -11,10 +11,11 @@ pub struct Channel {
     pub project_id: i64,
     pub name: String,
     pub members: Vec<String>,
+    pub instructions: String,
     pub created_at: i64,
 }
 
-const CHANNEL_COLUMNS: &str = "id, project_id, name, members, created_at";
+const CHANNEL_COLUMNS: &str = "id, project_id, name, members, instructions, created_at";
 const MEMBERS_COLUMN: usize = 3;
 
 fn channel_from_row(row: &Row<'_>) -> rusqlite::Result<Channel> {
@@ -31,7 +32,8 @@ fn channel_from_row(row: &Row<'_>) -> rusqlite::Result<Channel> {
         project_id: row.get(1)?,
         name: row.get(2)?,
         members,
-        created_at: row.get(4)?,
+        instructions: row.get(4)?,
+        created_at: row.get(5)?,
     })
 }
 
@@ -51,14 +53,24 @@ impl Db {
         name: &str,
         members: &[String],
     ) -> Result<Channel, DbError> {
+        self.create_channel_with_instructions(project_id, name, members, "")
+    }
+
+    pub fn create_channel_with_instructions(
+        &self,
+        project_id: i64,
+        name: &str,
+        members: &[String],
+        instructions: &str,
+    ) -> Result<Channel, DbError> {
         let members_json =
             serde_json::to_string(members).expect("uma lista de textos sempre serializa para JSON");
         let conn = self.conn()?;
         let inserted = conn
             .execute(
-                "INSERT INTO channels(project_id, name, members) \
-                 SELECT id, ?2, ?3 FROM projects WHERE id = ?1",
-                params![project_id, name, members_json],
+                "INSERT INTO channels(project_id, name, members, instructions) \
+                 SELECT id, ?2, ?3, ?4 FROM projects WHERE id = ?1",
+                params![project_id, name, members_json, instructions.trim()],
             )
             .map_err(|error| match error.sqlite_error_code() {
                 Some(ErrorCode::ConstraintViolation) => DbError::ChannelNameTaken(name.to_string()),
@@ -82,13 +94,24 @@ impl Db {
         name: &str,
         members: &[String],
     ) -> Result<Channel, DbError> {
+        self.update_channel_with_instructions(project_id, id, name, members, "")
+    }
+
+    pub fn update_channel_with_instructions(
+        &self,
+        project_id: i64,
+        id: i64,
+        name: &str,
+        members: &[String],
+        instructions: &str,
+    ) -> Result<Channel, DbError> {
         let members_json =
             serde_json::to_string(members).expect("uma lista de textos sempre serializa para JSON");
         let conn = self.conn()?;
         let updated = conn
             .execute(
-                "UPDATE channels SET name = ?3, members = ?4 WHERE project_id = ?1 AND id = ?2",
-                params![project_id, id, name, members_json],
+                "UPDATE channels SET name = ?3, members = ?4, instructions = ?5 WHERE project_id = ?1 AND id = ?2",
+                params![project_id, id, name, members_json, instructions.trim()],
             )
             .map_err(|error| match error.sqlite_error_code() {
                 Some(ErrorCode::ConstraintViolation) => DbError::ChannelNameTaken(name.to_string()),

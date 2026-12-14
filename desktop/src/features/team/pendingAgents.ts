@@ -68,6 +68,9 @@ export function isAgentInScreen(
       if (origin !== undefined) {
         return origin === (screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel)
       }
+      if (context.agentItems?.[agentId] !== undefined) {
+        return false
+      }
       if (screen.channel === GENERAL_CHANNEL_NAME) {
         return true
       }

@@ -29,16 +29,16 @@ export const useChannels = defineStore('channels', () => {
     }
   }
 
-  async function create(name: string, members: readonly Agent[]): Promise<Channel> {
+  async function create(name: string, members: readonly Agent[], instructions = ''): Promise<Channel> {
     const projectId = requireProject()
-    const channel = await createChannel(projectId, name, members)
+    const channel = await createChannel(projectId, name, members, instructions)
     channels.value = [...channels.value, channel]
     return channel
   }
 
-  async function update(id: number, name: string, members: readonly Agent[]): Promise<Channel> {
+  async function update(id: number, name: string, members: readonly Agent[], instructions = ''): Promise<Channel> {
     const projectId = requireProject()
-    const updated = await updateChannel(projectId, id, name, members)
+    const updated = await updateChannel(projectId, id, name, members, instructions)
     channels.value = channels.value.map((channel) => (channel.id === id ? updated : channel))
     return updated
   }

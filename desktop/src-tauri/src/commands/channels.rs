@@ -24,6 +24,8 @@ pub(crate) struct CreateChannelArgs {
     pub project_id: i64,
     pub name: String,
     pub members: Vec<String>,
+    #[serde(default)]
+    pub instructions: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -33,6 +35,8 @@ pub(crate) struct UpdateChannelArgs {
     pub id: i64,
     pub name: String,
     pub members: Vec<String>,
+    #[serde(default)]
+    pub instructions: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -69,8 +73,13 @@ pub(crate) fn create_channel_exec(
     )?;
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    db.create_channel(args.project_id, &name, &members)
-        .map_err(|error| error.to_string())
+    db.create_channel_with_instructions(
+        args.project_id,
+        &name,
+        &members,
+        args.instructions.as_deref().unwrap_or(""),
+    )
+    .map_err(|error| error.to_string())
 }
 
 pub(crate) fn update_channel_exec(
@@ -90,8 +99,14 @@ pub(crate) fn update_channel_exec(
     )?;
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    db.update_channel(args.project_id, args.id, &name, &members)
-        .map_err(|error| error.to_string())
+    db.update_channel_with_instructions(
+        args.project_id,
+        args.id,
+        &name,
+        &members,
+        args.instructions.as_deref().unwrap_or(""),
+    )
+    .map_err(|error| error.to_string())
 }
 
 pub(crate) fn delete_channel_exec(app: &AppHandle, args: DeleteChannelArgs) -> Result<(), String> {
@@ -112,6 +127,7 @@ pub fn create_channel(
     project_id: i64,
     name: String,
     members: Vec<String>,
+    instructions: Option<String>,
 ) -> Result<Channel, String> {
     create_channel_exec(
         &app,
@@ -119,6 +135,7 @@ pub fn create_channel(
             project_id,
             name,
             members,
+            instructions,
         },
     )
 }
@@ -130,6 +147,7 @@ pub fn update_channel(
     id: i64,
     name: String,
     members: Vec<String>,
+    instructions: Option<String>,
 ) -> Result<Channel, String> {
     update_channel_exec(
         &app,
@@ -138,6 +156,7 @@ pub fn update_channel(
             id,
             name,
             members,
+            instructions,
         },
     )
 }

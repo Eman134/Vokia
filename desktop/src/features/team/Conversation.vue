@@ -107,6 +107,18 @@ function channelName(target: number | typeof GENERAL_CHANNEL_NAME): string | nul
   return channels.channels.find((channel) => channel.id === target)?.name ?? null
 }
 
+const activeCustomChannel = computed(() => {
+  const screen = feed.screen
+  if (screen.kind !== 'channel') return null
+  if (screen.channel === GENERAL_CHANNEL_NAME) return null
+  const found = channels.channels.find((channel) => channel.id === screen.channel)
+  if (!found || found.name === GENERAL_CHANNEL_NAME || found.name === TRIAGE_CHANNEL_NAME || found.name === LOGS_CHANNEL_NAME) {
+    return null
+  }
+  return found
+})
+const channelParticipants = computed(() => activeCustomChannel.value?.members ?? [])
+
 const threads = useThreads()
 const draftsStore = useConversationDrafts()
 const backlog = useBacklog()
@@ -508,6 +520,20 @@ watch(
           live
           animated
         />
+        <div
+          v-else-if="channelParticipants.length > 0"
+          class="flex shrink-0 items-center -space-x-2"
+          :title="channelParticipants.map((id) => agentName(id)).join(', ')"
+          data-testid="channel-participants-avatars"
+        >
+          <span
+            v-for="member in channelParticipants"
+            :key="member"
+            class="inline-flex rounded-full ring-2 ring-paper"
+          >
+            <AgentPortrait :who="member" :size="24" />
+          </span>
+        </div>
         <div class="flex min-w-0 items-baseline gap-2">
           <span class="truncate text-lead text-ink" data-testid="conversation-screen">{{ screenLabel }}</span>
           <span v-if="screenRole" class="truncate text-caption text-muted">{{ screenRole }}</span>
@@ -906,7 +932,9 @@ watch(
         <UiIcon :path="JUMP_TO_END_ICON" :size="16" />
       </button>
     </div>
-    <ConversationComposer v-if="projectsStore.selected !== null">
+    <ConversationComposer
+      v-if="projectsStore.selected !== null && feed.screen.kind !== 'triage' && feed.screen.kind !== 'logs'"
+    >
       <template #top>
         <TaskProgressTimeline v-if="latestRunCard" :card="latestRunCard" />
       </template>

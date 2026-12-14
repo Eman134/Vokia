@@ -431,6 +431,7 @@ pub(super) fn schema_create_channel(_locale: Locale) -> Value {
             "projectId": { "type": "integer" },
             "name": { "type": "string" },
             "members": { "type": "array", "items": { "type": "string" } },
+            "instructions": { "type": "string" },
         }),
         &["projectId", "name", "members"],
     )
@@ -443,6 +444,7 @@ pub(super) fn schema_update_channel(_locale: Locale) -> Value {
             "id": { "type": "integer" },
             "name": { "type": "string" },
             "members": { "type": "array", "items": { "type": "string" } },
+            "instructions": { "type": "string" },
         }),
         &["projectId", "id", "name", "members"],
     )

@@ -1260,6 +1260,7 @@ const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (24, migrate_v24_backlog_execution_style),
     (25, migrate_v25_artifact_groups),
     (26, migrate_v26_backlog_workspace_mode),
+    (27, migrate_v27_channel_instructions),
 ];
 
 pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
@@ -1420,6 +1421,10 @@ fn migrate_v24_backlog_execution_style(tx: &Transaction) -> rusqlite::Result<()>
 
 fn migrate_v26_backlog_workspace_mode(tx: &Transaction) -> rusqlite::Result<()> {
     ensure_column(tx, "backlog_items", "workspace_mode", "TEXT")
+}
+
+fn migrate_v27_channel_instructions(tx: &Transaction) -> rusqlite::Result<()> {
+    ensure_column(tx, "channels", "instructions", "TEXT NOT NULL DEFAULT ''")
 }
 
 fn migrate_v25_artifact_groups(tx: &Transaction) -> rusqlite::Result<()> {

@@ -120,6 +120,7 @@ CREATE TABLE IF NOT EXISTS channels (
         project_id INTEGER NOT NULL REFERENCES projects(id),
         name TEXT NOT NULL,
         members TEXT NOT NULL,
+        instructions TEXT NOT NULL DEFAULT '',
         created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)),
         UNIQUE (project_id, name)
     );
