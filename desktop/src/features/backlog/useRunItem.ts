@@ -130,8 +130,8 @@ export function resolveExecutionAgent(
   if (delegateTo) return delegateTo
   const style = executionStyleOverride !== undefined ? executionStyleOverride : (item.executionStyle ?? null)
   if (!isUnassigned(item)) {
-    if (style === 'solo') return item.who
-    return teamLeaderOf(snapshot, item.who) ?? item.who
+    if (style === 'team') return teamLeaderOf(snapshot, item.who) ?? item.who
+    return item.who
   }
   const planTeamLeader = teamLeaderOf(snapshot, planAgent)
   if (planTeamLeader) return planTeamLeader

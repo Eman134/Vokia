@@ -16,14 +16,16 @@ const snapshot = {
   placements: [{ agentId: 'kairo', teamId: 'front' }],
 }
 
-test('mensagem na thread vai ao líder do card, não ao líder global nem ao Ember', () => {
+test('mensagem na thread vai ao responsável vinculado do card, não ao líder global nem ao Ember', () => {
   const leader = resolveExecutionAgent({ id: 'T9', who: 'kairo' }, undefined, snapshot)
-  assert.equal(leader, 'vexa')
+  assert.equal(leader, 'kairo')
   assert.deepEqual(screenDestination('conversas', THREAD, [], ROSTER, null, leader), {
-    to: 'vexa',
+    to: 'kairo',
     channelId: null,
     itemId: 'T9',
   })
+  const teamLeader = resolveExecutionAgent({ id: 'T9', who: 'kairo', executionStyle: 'team' }, undefined, snapshot)
+  assert.equal(teamLeader, 'vexa')
 })
 
 test('menção explícita e agente fixado na tela vencem o líder do card', () => {
