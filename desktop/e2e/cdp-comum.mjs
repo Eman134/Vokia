@@ -41,7 +41,8 @@ export const createInvoke = (evaluate) => (cmd, args = {}) =>
 
 // Pedido ao agente exige projeto selecionado com pasta; o projeto padrão não tem. Qualquer pasta existente serve:
 // ela fica fixa em tmpdir, para sobreviver às fases e execuções.
-export async function selectBaseProject(evaluate) {
+// `composer: false` para roteiros que pedem por invoke: na página de conversas a barra não traz mais o campo (dbb4a051).
+export async function selectBaseProject(evaluate, { composer = true } = {}) {
   const invoke = createInvoke(evaluate)
   mkdirSync(BASE_PROJECT_FOLDER, { recursive: true })
   const listed = await invoke('list_projects')
@@ -62,6 +63,7 @@ export async function selectBaseProject(evaluate) {
   }, PROJECT_IN_STORE_TIMEOUT_MS)
   if (stored === null) throw new Error('a store de projetos não enxergou o projeto de base')
   await evaluate(OPEN_CONVERSATIONS_JS)
+  if (!composer) return project
   await evaluate(HOVER_BAR_JS)
   if (!(await waitUntil(() => evaluate(COMPOSER_PRESENT_JS), COMPOSER_TIMEOUT_MS))) {
     throw new Error('a barra de pedido não apareceu depois de selecionar o projeto de base')
