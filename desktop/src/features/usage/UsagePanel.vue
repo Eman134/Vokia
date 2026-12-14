@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
+import { BarChart3, RefreshCw } from 'lucide-vue-next'
 import { useNavigation } from '../../shell/useNavigation'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import type { ProviderPlanUsage, ProviderUsageWindow } from '../team/events'
@@ -89,38 +90,53 @@ function isAbovePace(window: ProviderUsageWindow): boolean {
     :id="panelId"
     role="dialog"
     :aria-label="PANEL_TITLE"
-    class="absolute bottom-0 z-40 flex max-h-[75vh] w-84 max-w-[calc(100vw-var(--rail-w,88px)-1.5rem)] flex-col gap-3 overflow-y-auto rounded-md border border-line bg-surface p-3.5 text-left text-ink shadow-paper"
+    class="absolute bottom-0 z-40 flex max-h-[78vh] w-[420px] max-w-[calc(100vw-var(--rail-w,88px)-1.5rem)] flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-surface p-4 text-left text-ink shadow-xl"
   >
-    <div class="flex flex-wrap items-center gap-2">
-      <b class="text-control">{{ PANEL_TITLE }}</b>
-      <span
-        v-if="economy.economic"
-        class="rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny font-semibold text-accent"
-        :title="t('economy.badgeTitle')"
-        data-testid="usage-economy-badge"
-      >{{ t('economy.badge') }}</span>
-      <span v-if="latestUpdatedAtMs !== null" class="text-meta text-muted">{{
-        updatedLabel(latestUpdatedAtMs, now)
-      }}</span>
-      <button
-        type="button"
-        class="ml-auto cursor-pointer rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny text-ink hover:bg-hover disabled:cursor-not-allowed disabled:opacity-60"
-        :disabled="refreshing"
-        :aria-label="REFRESH_LABEL"
-        :title="REFRESH_LABEL"
-        @click="store.refresh()"
-      >
-        {{ refreshing ? '…' : REFRESH_LABEL }}
-      </button>
-      <UiCloseButton @press="emit('close')" />
+    <div class="flex items-start justify-between gap-2 border-b border-line pb-3">
+      <div class="flex min-w-0 flex-col gap-0.5">
+        <div class="flex items-center gap-1.5">
+          <b class="text-control">{{ PANEL_TITLE }}</b>
+          <span
+            v-if="economy.economic"
+            class="rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny font-semibold text-accent"
+            :title="t('economy.badgeTitle')"
+            data-testid="usage-economy-badge"
+          >{{ t('economy.badge') }}</span>
+        </div>
+        <span v-if="latestUpdatedAtMs !== null" class="text-tiny text-muted">{{
+          updatedLabel(latestUpdatedAtMs, now)
+        }}</span>
+      </div>
+
+      <div class="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-line bg-surface-2 px-2 text-tiny font-medium text-ink transition-colors hover:border-accent hover:bg-hover"
+          :title="t('usage.panel.openAnalytics')"
+          @click="openAnalytics"
+        >
+          <BarChart3 class="size-3.5 text-muted" aria-hidden="true" />
+          <span>{{ t('usage.panel.openAnalytics') }}</span>
+        </button>
+        <button
+          type="button"
+          class="grid size-7 cursor-pointer place-items-center rounded-md border border-line bg-surface-2 text-ink transition-colors hover:border-accent hover:bg-hover disabled:cursor-not-allowed disabled:opacity-60"
+          :disabled="refreshing"
+          :aria-label="REFRESH_LABEL"
+          :title="REFRESH_LABEL"
+          @click="store.refresh()"
+        >
+          <RefreshCw class="size-3.5" :class="refreshing && 'animate-spin'" aria-hidden="true" />
+        </button>
+        <UiCloseButton @press="emit('close')" />
+      </div>
     </div>
 
     <template v-if="providerList.length > 0">
       <div
-        v-for="(provider, index) in providerList"
+        v-for="provider in providerList"
         :key="provider.providerId"
-        class="flex flex-col gap-2"
-        :class="index > 0 ? 'border-t border-line pt-2.5' : ''"
+        class="flex flex-col gap-2 rounded-lg border border-line/70 bg-surface-2/40 p-3"
       >
         <div class="flex flex-wrap items-center gap-1.5 text-caption">
           <ProviderAvatar
@@ -240,16 +256,6 @@ function isAbovePace(window: ProviderUsageWindow): boolean {
             </span>
           </div>
         </div>
-      </div>
-
-      <div class="flex gap-1.5 border-t border-line pt-2.5">
-        <button
-          type="button"
-          class="grid h-8 flex-1 cursor-pointer place-items-center rounded-md bg-ink text-caption font-semibold text-bg"
-          @click="openAnalytics"
-        >
-          {{ t('usage.panel.openAnalytics') }}
-        </button>
       </div>
     </template>
     <span v-else class="text-meta" :class="TONE_TEXT.danger">{{ startupError }}</span>
