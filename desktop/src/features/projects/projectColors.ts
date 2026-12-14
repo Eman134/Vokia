@@ -25,16 +25,30 @@ export type ProjectColorKey = keyof typeof PROJECT_COLORS
 export const PROJECT_COLOR_KEYS = Object.keys(PROJECT_COLORS) as ProjectColorKey[]
 export const DEFAULT_PROJECT_COLOR: ProjectColorKey = PROJECT_COLOR_KEYS[0]
 
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
+
+export function isHexColor(key: string): boolean {
+  return HEX_COLOR_RE.test(key)
+}
+
 export function isProjectColorKey(key: string): key is ProjectColorKey {
   return key in PROJECT_COLORS
 }
 
-export function resolveProjectColor(key: string): ProjectColorKey {
-  return isProjectColorKey(key) ? key : DEFAULT_PROJECT_COLOR
+export function resolveProjectColor(key: string): string {
+  if (isProjectColorKey(key) || isHexColor(key)) return key
+  return DEFAULT_PROJECT_COLOR
+}
+
+export function projectColorCss(color: string): string {
+  const resolved = resolveProjectColor(color)
+  return isHexColor(resolved) ? resolved : `var(--color-project-${resolved})`
 }
 
 // Sem escolha gravada, a cor sai do id: o mesmo projeto tem sempre a mesma cor.
-export function projectColorOf(project: { id: number; color: string | null }): ProjectColorKey {
-  if (project.color !== null && isProjectColorKey(project.color)) return project.color
+export function projectColorOf(project: { id: number; color: string | null }): string {
+  if (project.color !== null && (isProjectColorKey(project.color) || isHexColor(project.color))) {
+    return project.color
+  }
   return PROJECT_COLOR_KEYS[project.id % PROJECT_COLOR_KEYS.length]
 }

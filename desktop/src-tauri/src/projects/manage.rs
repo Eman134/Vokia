@@ -148,8 +148,14 @@ fn ensure_known_icon(symbol: &str) -> Result<(), ProjectError> {
     ))
 }
 
+fn is_valid_hex_color(color: &str) -> bool {
+    color.len() == 7
+        && color.starts_with('#')
+        && color[1..].bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 fn ensure_known_color(color: &str) -> Result<(), ProjectError> {
-    if PROJECT_COLORS.contains(&color) {
+    if PROJECT_COLORS.contains(&color) || is_valid_hex_color(color) {
         return Ok(());
     }
     Err(ProjectError::new(

@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ProjectIcon from './ProjectIcon.vue'
-import { PROJECT_COLOR_KEYS, PROJECT_COLORS, resolveProjectColor } from './projectColors'
+import { isHexColor, PROJECT_COLOR_KEYS, PROJECT_COLORS, projectColorCss, resolveProjectColor } from './projectColors'
 import {
   DEFAULT_PROJECT_ICON,
   isCustomProjectImage,
@@ -26,16 +26,30 @@ const open = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
+const hexInputRef = ref<HTMLInputElement | null>(null)
 const uploadError = ref<string | null>(null)
 
 const resolvedColor = computed(() => resolveProjectColor(props.color))
 const hasCustomImage = computed(() => isCustomProjectImage(props.symbol))
+const presetColors = computed(() => PROJECT_COLOR_KEYS.slice(0, 15))
+const customHexActive = computed(() => isHexColor(resolvedColor.value))
 
 const triggerStyle = computed(() => ({
   backgroundColor: hasCustomImage.value
     ? 'transparent'
-    : `color-mix(in srgb, var(--color-project-${resolvedColor.value}) 14%, transparent)`,
+    : `color-mix(in srgb, ${projectColorCss(resolvedColor.value)} 14%, transparent)`,
 }))
+
+function openHexPicker() {
+  hexInputRef.value?.click()
+}
+
+function handleHexChange(event: Event) {
+  const value = (event.target as HTMLInputElement).value
+  if (isHexColor(value)) {
+    emit('update:color', value)
+  }
+}
 
 function togglePopover() {
   open.value = !open.value
@@ -131,7 +145,7 @@ function clearCustomImage() {
     <button
       ref="triggerRef"
       type="button"
-      class="group relative grid size-10 cursor-pointer place-items-center overflow-hidden rounded-lg border border-line transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      class="group relative grid size-10 cursor-pointer place-items-center overflow-hidden rounded-full border border-line transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       :style="triggerStyle"
       :title="t('projects.avatar.triggerHint')"
       :aria-label="t('projects.avatar.triggerHint')"
@@ -139,7 +153,7 @@ function clearCustomImage() {
       data-testid="project-avatar-trigger"
       @click="togglePopover"
     >
-      <ProjectIcon :icon="symbol" :color="resolvedColor" class="size-5" />
+      <ProjectIcon :icon="symbol" :color="resolvedColor" :class="hasCustomImage ? 'size-full' : 'size-5'" />
     </button>
 
     <div
@@ -155,7 +169,7 @@ function clearCustomImage() {
         </p>
         <div class="grid grid-cols-8 gap-1.5">
           <button
-            v-for="key in PROJECT_COLOR_KEYS"
+            v-for="key in presetColors"
             :key="key"
             type="button"
             class="grid size-6 cursor-pointer place-items-center rounded-full border transition-transform hover:scale-110"
@@ -164,6 +178,26 @@ function clearCustomImage() {
             :title="PROJECT_COLORS[key].label"
             :aria-label="PROJECT_COLORS[key].label"
             @click="selectColor(key)"
+          />
+          <button
+            type="button"
+            class="grid size-6 cursor-pointer place-items-center rounded-full border border-dashed text-xs font-semibold leading-none transition-transform hover:scale-110"
+            :class="customHexActive ? 'border-ink ring-2 ring-ink/25 text-white' : 'border-line text-muted hover:border-accent hover:text-ink'"
+            :style="customHexActive ? { backgroundColor: resolvedColor } : undefined"
+            :title="t('projects.avatar.customColor')"
+            :aria-label="t('projects.avatar.customColor')"
+            data-testid="project-avatar-hex-btn"
+            @click="openHexPicker"
+          >
+            +
+          </button>
+          <input
+            ref="hexInputRef"
+            type="color"
+            class="sr-only"
+            :value="customHexActive ? resolvedColor : '#4f46e5'"
+            data-testid="project-avatar-hex-input"
+            @input="handleHexChange"
           />
         </div>
       </div>

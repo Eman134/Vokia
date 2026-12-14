@@ -9,12 +9,10 @@ import LogsChannelPanel, { type LogFilter } from '../team/LogsChannelPanel.vue'
 import { useLogs } from '../team/useLogs'
 import { useThreads } from '../team/useThreads'
 import { useNavigation } from '../../shell/useNavigation'
-import { PAGE_LABELS } from '../../shell/railNav'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
 import UiButton from '../../ui/UiButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiIcon from '../../ui/UiIcon.vue'
-import UiPageHeader from '../../ui/UiPageHeader.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 
 type InboxTab = 'all' | 'pending' | 'logs'
@@ -87,47 +85,53 @@ function openThread(itemId: string): void {
 
 <template>
   <div :class="`flex min-w-0 flex-1 flex-col overflow-hidden ${PAGE_INSET_CLASSES}`">
-    <UiPageHeader :title="PAGE_LABELS.inbox">
-      <template #actions>
-        <div role="tablist" class="inline-flex items-center rounded-sm border border-line bg-surface p-0.5">
-          <button
-            v-for="tab in (['all', 'pending', 'logs'] as const)"
-            :key="tab"
-            type="button"
-            role="tab"
-            :aria-selected="activeTab === tab"
-            :class="[
-              'cursor-pointer rounded-xs px-2.5 py-1 text-tiny font-medium transition-colors',
-              INK_FOCUS_CLASSES,
-              activeTab === tab ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:text-ink',
-            ]"
-            @click="activeTab = tab"
+    <div class="min-h-0 flex-1 overflow-y-auto pr-1">
+      <div class="mx-auto flex w-full max-w-4xl flex-col gap-5 pb-12 pt-1">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+          <div role="tablist" class="inline-flex items-center rounded-lg border border-line bg-surface p-0.5">
+            <button
+              v-for="tab in (['all', 'pending', 'logs'] as const)"
+              :key="tab"
+              type="button"
+              role="tab"
+              :aria-selected="activeTab === tab"
+              :class="[
+                'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-caption font-medium transition-colors',
+                INK_FOCUS_CLASSES,
+                activeTab === tab ? 'bg-ink text-bg' : 'text-muted hover:text-ink',
+              ]"
+              @click="activeTab = tab"
+            >
+              <span>{{ t(`inboxPage.tabs.${tab}`) }}</span>
+              <span
+                v-if="tab === 'pending' && decisions.cards.length + needsAttentionThreads.length > 0"
+                class="rounded-full px-1.5 py-0.25 text-tiny tabular-nums"
+                :class="activeTab === tab ? 'bg-bg/20 text-bg' : 'bg-surface-2 text-muted'"
+              >
+                {{ decisions.cards.length + needsAttentionThreads.length }}
+              </span>
+            </button>
+          </div>
+
+          <UiButton
+            v-if="logs.unreadCount > 0"
+            variant="quiet"
+            size="sm"
+            @click="logs.markAllRead()"
           >
-            {{ t(`inboxPage.tabs.${tab}`) }}
-          </button>
+            <UiIcon :icon="CheckCheck" :size="14" />
+            {{ t('inboxPage.markAllRead') }}
+          </UiButton>
         </div>
 
-        <UiButton
-          v-if="logs.unreadCount > 0"
-          variant="quiet"
-          size="sm"
-          @click="logs.markAllRead()"
+        <div
+          v-if="totalPendingCount === 0 && logs.items.length === 0 && needsAttentionThreads.length === 0"
+          class="flex py-16 items-center justify-center"
         >
-          <UiIcon :icon="CheckCheck" :size="14" />
-          {{ t('inboxPage.markAllRead') }}
-        </UiButton>
-      </template>
-    </UiPageHeader>
+          <UiEmpty :title="t('inboxPage.empty')" />
+        </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto pr-1">
-      <div
-        v-if="totalPendingCount === 0 && logs.items.length === 0 && needsAttentionThreads.length === 0"
-        class="flex h-full items-center justify-center"
-      >
-        <UiEmpty :title="t('inboxPage.empty')" />
-      </div>
-
-      <div v-else class="mx-auto flex max-w-4xl flex-col gap-5 pb-12">
+        <template v-else>
         <section v-if="activeTab !== 'logs' && decisions.cards.length > 0" class="flex flex-col gap-2.5">
           <div class="flex items-center gap-2">
             <UiIcon :icon="ShieldAlert" :size="15" class="text-warn" />
@@ -234,17 +238,19 @@ function openThread(itemId: string): void {
           </div>
         </section>
 
-        <section v-if="activeTab !== 'pending'" class="flex flex-col gap-2.5">
-          <div class="flex items-center justify-between gap-2">
+        <section v-if="activeTab !== 'pending'" class="flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-label font-semibold text-ink">{{ t('inboxPage.logsHeading') }}</h2>
-            <div class="inline-flex items-center gap-1">
+            <div class="inline-flex flex-wrap items-center gap-1">
               <button
                 v-for="f in (['all', 'unread', 'error', 'decision'] as const)"
                 :key="f"
                 type="button"
                 :class="[
-                  'cursor-pointer rounded-sm px-2 py-0.5 text-tiny transition-colors',
-                  logFilter === f ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+                  'cursor-pointer rounded-full border px-2.5 py-0.5 text-tiny font-medium transition-colors',
+                  logFilter === f
+                    ? 'border-accent bg-accent-soft text-ink'
+                    : 'border-line bg-surface text-muted hover:bg-hover hover:text-ink',
                 ]"
                 @click="logFilter = f"
               >
@@ -257,6 +263,7 @@ function openThread(itemId: string): void {
             {{ t('inboxPage.noLogs') }}
           </p>
         </section>
+        </template>
       </div>
     </div>
   </div>

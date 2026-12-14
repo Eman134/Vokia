@@ -41,7 +41,7 @@ const permissionLabel = computed(() => {
   <div class="flex flex-col gap-4">
     <div class="flex items-center gap-3 rounded-lg border border-line bg-surface-2/50 p-3.5">
       <span
-        class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-surface"
+        class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-surface"
       >
         <ProjectIcon :icon="symbol" :color="resolvedColor" class="size-5" />
       </span>
