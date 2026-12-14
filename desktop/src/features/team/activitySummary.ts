@@ -164,6 +164,7 @@ export interface ActivityRowModel {
   chip?: ActivityChip
   text?: string
   meta?: string
+  groupKey?: string
   items?: string[]
   preview?: ToolChange
   // Comando cru sob a frase do agente, quando ele explicou o que o comando faz.
@@ -584,19 +585,27 @@ function defaultRow(
     if (cliRow) return cliRow
   }
   if (tool.category === 'command' && tool.description !== undefined) {
-    return { id: tool.callId, icon, verb: tool.description, command: tool.target, failed }
+    return {
+      id: tool.callId,
+      icon,
+      verb: tool.description,
+      command: tool.target,
+      groupKey: `command-desc:${tool.description}`,
+      failed,
+    }
   }
   const target = tool.target === '' && NAMED_CATEGORIES.includes(tool.category) ? shownName(tool) : tool.target
   const showChanges = tool.status === 'ok' && tool.added !== undefined && tool.removed !== undefined
   const meta = showChanges ? `+${tool.added} ${MINUS}${tool.removed}` : undefined
   const verb = verbFor(tool.category, tool.status)
+  const groupKey = `${tool.category}:${tool.name}`
   if (FILE_CATEGORIES.includes(tool.category) && target !== '') {
-    return { id: tool.callId, icon, verb, chip: chipOf(target), meta, preview: tool.change, failed }
+    return { id: tool.callId, icon, verb, chip: chipOf(target), meta, groupKey, preview: tool.change, failed }
   }
   if (WHOLE_TARGET_CATEGORIES.includes(tool.category) && target !== '') {
-    return { id: tool.callId, icon, verb, chip: patternChip(target), meta, failed }
+    return { id: tool.callId, icon, verb, chip: patternChip(target), meta, groupKey, failed }
   }
-  return { id: tool.callId, icon, verb, text: target === '' ? undefined : target, meta, failed }
+  return { id: tool.callId, icon, verb, text: target === '' ? undefined : target, meta, groupKey, failed }
 }
 
 // Uma linha só para todas as tarefas criadas, na posição da primeira; o nome de cada uma vai na lista.
@@ -832,7 +841,7 @@ function buildRows(
 // Só linhas simples se fundem: as que têm prévia carregam conteúdo próprio que o contador esconderia.
 function groupVerbKey(row: ActivityRowModel): string | undefined {
   if (row.items !== undefined || row.preview !== undefined) return undefined
-  return JSON.stringify([row.verb, row.failed])
+  return JSON.stringify([row.groupKey ?? row.verb, Boolean(row.failed)])
 }
 
 function rowDetailLabel(row: ActivityRowModel): string {
@@ -848,6 +857,7 @@ export function groupRepeatedRows(rows: readonly ActivityRowModel[]): ActivityRo
     const verbKey = groupVerbKey(row)
     const last = grouped[grouped.length - 1]
     if (verbKey !== undefined && verbKey === previousVerbKey && last) {
+      last.verb = row.verb
       const detail = rowDetailLabel(row)
       if (!last.items) {
         if (lastSingleDetail !== undefined && lastSingleDetail === detail) {

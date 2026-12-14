@@ -8,6 +8,7 @@ import { useNavigation } from '../../shell/useNavigation'
 import UiIcon from '../../ui/UiIcon.vue'
 import { fileBasename, fileIconSpec, splitFileName } from '../workspaceTree/filePresentation'
 import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
+import { useProjects } from '../projects/useProjects'
 import AgentPicker from '../agents/AgentPicker.vue'
 import AgentPortrait from './AgentPortrait.vue'
 import AttachmentChips from '../attachments/AttachmentChips.vue'
@@ -39,6 +40,7 @@ import { wantsExpandedComposer } from './bar/expandedDraft'
 import {
   composerHighlightSegments,
   findAttachmentMentions,
+  findFileMentions,
   findTaskMentions,
   MENTION_TRIGGER,
   mentionSpans,
@@ -142,15 +144,36 @@ async function toggleMicrophone(): Promise<void> {
   }
 }
 const workspaceTree = useWorkspaceTree()
+const projects = useProjects()
 const dragOverFile = ref(false)
 const isDragOver = computed(() => !isThreadDone.value && (dragOverFile.value || workspaceTree.dragOverComposer))
 const showDropTarget = computed(() => !isThreadDone.value && (dragOverFile.value || workspaceTree.draggingFilePath !== null))
+
+function insertWorkspaceFileMention(absolutePath: string, relativePath?: string): void {
+  const normPath = absolutePath.replace(/\\/g, '/')
+  const normRoot = projects.selected?.path ? projects.selected.path.replace(/\\/g, '/').replace(/\/$/, '') : ''
+  const rel =
+    relativePath?.replace(/\\/g, '/') ||
+    (normRoot && normPath.startsWith(`${normRoot}/`) ? normPath.slice(normRoot.length + 1) : normPath)
+  const label = fileBasename(rel)
+  const token = `[${label}](file://${rel})`
+  const { nextDraft, nextCaret } = insertDictationText(draft.value, caret.value, token)
+  draft.value = nextDraft
+  caret.value = nextCaret
+  void nextTick(() => {
+    const el = field.value
+    if (el) {
+      el.focus()
+      el.setSelectionRange(nextCaret, nextCaret)
+    }
+  })
+}
 
 let unregisterDropHandler: (() => void) | null = null
 onMounted(() => {
   unregisterDropHandler = workspaceTree.registerComposerDropHandler(async (absolutePath) => {
     if (isThreadDone.value) return
-    await attachments.addPaths([absolutePath])
+    insertWorkspaceFileMention(absolutePath)
   })
 })
 onUnmounted(() => {
@@ -242,9 +265,9 @@ async function onComposerDrop(event: DragEvent): Promise<void> {
   const vokiaPayload = event.dataTransfer.getData('application/x-vokia-file')
   if (vokiaPayload) {
     try {
-      const parsed = JSON.parse(vokiaPayload) as { absolutePath?: string }
+      const parsed = JSON.parse(vokiaPayload) as { absolutePath?: string; relativePath?: string }
       if (parsed.absolutePath) {
-        await attachments.addPaths([parsed.absolutePath])
+        insertWorkspaceFileMention(parsed.absolutePath, parsed.relativePath)
         return
       }
     } catch {
@@ -307,6 +330,7 @@ const highlightSegments = computed(() =>
     findAgentMentions(draft.value, roster.agents).map(({ start, end, agent }) => ({ start, end, agent: agent.id })),
     findTaskMentions(draft.value, backlog.items),
     findAttachmentMentions(draft.value, attachments.attachments.value),
+    findFileMentions(draft.value),
   ),
 )
 const scrollTop = ref(0)
@@ -736,6 +760,11 @@ async function useChip(id: string): Promise<void> {
               <span v-else-if="segment.kind === 'task'" :data-task-mention="segment.itemId" class="font-mono text-accent">{{
                 segment.text
               }}</span>
+              <span
+                v-else-if="segment.kind === 'file'"
+                :data-file-mention="segment.path"
+                class="rounded-sm bg-accent-soft/50 text-accent underline decoration-accent/50 underline-offset-2"
+              >{{ segment.text }}</span>
               <InlineAttachmentChip
                 v-else-if="segment.kind === 'attachment'"
                 :attachment-id="segment.attachmentId"

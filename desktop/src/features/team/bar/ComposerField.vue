@@ -13,6 +13,7 @@ import { placeholderFor, queueSuffix } from '../composerPlaceholder'
 import {
   composerHighlightSegments,
   findAttachmentMentions,
+  findFileMentions,
   findTaskMentions,
   mentionSegments,
   mentionSpans,
@@ -277,6 +278,7 @@ const highlightSegments = computed(() =>
     findAgentMentions(draft.value, roster.agents).map(({ start, end, agent }) => ({ start, end, agent: agent.id })),
     findTaskMentions(draft.value, backlog.items),
     findAttachmentMentions(draft.value, props.attachments.attachments.value),
+    findFileMentions(draft.value),
   ),
 )
 const queueHint = computed(() => {
@@ -542,6 +544,11 @@ defineExpose({ isFocused, selectRecipient })
           <span v-else-if="segment.kind === 'task'" :data-task-mention="segment.itemId" class="font-mono text-accent">{{
             segment.text
           }}</span>
+          <span
+            v-else-if="segment.kind === 'file'"
+            :data-file-mention="segment.path"
+            class="rounded-sm bg-accent-soft/50 text-accent underline decoration-accent/50 underline-offset-2"
+          >{{ segment.text }}</span>
           <InlineAttachmentChip
             v-else-if="segment.kind === 'attachment'"
             :attachment-id="segment.attachmentId"

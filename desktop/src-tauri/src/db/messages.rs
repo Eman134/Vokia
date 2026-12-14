@@ -32,8 +32,58 @@ pub struct ClearConversationScope {
     pub item_ids: Vec<String>,
 }
 
+#[derive(Clone, Debug)]
+pub struct ReferencedMessage {
+    pub id: i64,
+    pub from: String,
+    pub to: String,
+    pub text: String,
+    pub time: i64,
+}
+
 impl Db {
-    #[cfg(test)]
+    pub fn find_message_by_ref(
+        &self,
+        project_id: i64,
+        time: i64,
+        id: Option<i64>,
+    ) -> Result<Option<ReferencedMessage>, DbError> {
+        let conn = self.conn()?;
+        if let Some(msg_id) = id {
+            return conn
+                .query_row(
+                    "SELECT id, from_agent, to_agent, text, time FROM messages WHERE project_id = ?1 AND id = ?2 LIMIT 1",
+                    params![project_id, msg_id],
+                    |row| {
+                        Ok(ReferencedMessage {
+                            id: row.get(0)?,
+                            from: row.get(1)?,
+                            to: row.get(2)?,
+                            text: row.get(3)?,
+                            time: row.get(4)?,
+                        })
+                    },
+                )
+                .optional()
+                .map_err(Into::into);
+        }
+        conn.query_row(
+            "SELECT id, from_agent, to_agent, text, time FROM messages WHERE project_id = ?1 AND time = ?2 ORDER BY id DESC LIMIT 1",
+            params![project_id, time],
+            |row| {
+                Ok(ReferencedMessage {
+                    id: row.get(0)?,
+                    from: row.get(1)?,
+                    to: row.get(2)?,
+                    text: row.get(3)?,
+                    time: row.get(4)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(Into::into)
+    }
+
     pub fn clear_messages(&self, project_id: i64) -> Result<(), DbError> {
         self.clear_messages_scoped(project_id, None)
     }
