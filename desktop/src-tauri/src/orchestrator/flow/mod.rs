@@ -560,7 +560,7 @@ async fn resume_agent(
         reconcile_waiting(app, state, decision.project_id);
         return Ok(());
     }
-    let mut context = RequestContext::new(None, decision.item_id, None);
+    let mut context = RequestContext::new(None, decision.item_id, decision.channel_id);
     context.silent = true;
     let result = handle_request(app, state, text, decision.agent, decision.project_id, context).await;
     if !matches!(result, Ok(RequestOutcome::Finished)) {

@@ -446,6 +446,7 @@ pub enum VokiaEvent {
         project_id: i64,
     },
     OrchestrationChanged,
+    ProjectsChanged,
     #[serde(rename_all = "camelCase")]
     BatchProgress {
         project_id: i64,

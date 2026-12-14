@@ -130,6 +130,11 @@ pub(crate) async fn create_project_exec(
     if !trimmed.is_empty() {
         let _ = app.asset_protocol_scope().allow_directory(trimmed, true);
     }
+    let _ = tauri::Emitter::emit(
+        app,
+        crate::events::EVENT_NAME,
+        crate::events::VokiaEvent::ProjectsChanged,
+    );
     Ok(project)
 }
 

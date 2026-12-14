@@ -3,6 +3,7 @@ import { registerArtifactEvents } from '../artifacts/useArtifacts'
 import { registerBacklogEvents } from '../backlog/useBacklog'
 import { registerConsoleEvents } from '../console/useConsole'
 import { registerDecisionEvents } from '../decisions/useDecisions'
+import { registerProjectEvents } from '../projects/useProjects'
 import { registerStepRouteEvents } from '../routing/useStepRoutes'
 import { registerExecutionModeEvents } from '../permissions/useExecutionMode'
 import { registerLearningSuggestionEvents } from '../memory/useLearningSuggestions'
@@ -27,6 +28,7 @@ export function registerEventHandlers(): void {
   registerBacklogEvents()
   registerConsoleEvents()
   registerDecisionEvents()
+  registerProjectEvents()
   registerEconomyEvents()
   registerExecutionModeEvents()
   registerLearningSuggestionEvents()

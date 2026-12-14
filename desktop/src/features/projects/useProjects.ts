@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { onEvent } from '../team/eventRegistry'
 import {
   deleteProject,
   listProjects,
@@ -50,3 +51,7 @@ export const useProjects = defineStore('projects', () => {
 
   return { projects, loaded, selected, pinned, load, select, update, remove, pin, setPermission }
 })
+
+export function registerProjectEvents(): void {
+  onEvent('projects-changed', () => void useProjects().load())
+}
