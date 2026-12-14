@@ -12,6 +12,7 @@ export interface PageAction {
 export const ACTION_SHORTCUT_MODIFIER = 'Alt'
 
 const PAGE_ACTION_DEFS: Record<RailPage, Array<{ id: string; size?: ComposeSize }>> = {
+  inbox: [],
   projetos: [{ id: 'novo-projeto' }],
   mapa: [
     { id: 'pausar-time' },

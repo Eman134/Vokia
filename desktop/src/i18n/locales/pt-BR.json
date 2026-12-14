@@ -125,6 +125,24 @@
     "send": "Enviar",
     "noResultsFor": "Nenhum resultado para «{query}»"
   },
+  "awake": {
+    "aria": "Manter computador acordado",
+    "tooltip": "Manter acordado (Awake)",
+    "title": "Manter acordado",
+    "activeBadge": "Ativo",
+    "timedHeading": "Por tempo determinado",
+    "customMinutesAria": "Minutos personalizados",
+    "minutesUnit": "min",
+    "startTimer": "Ativar",
+    "modes": {
+      "off": "Desativado",
+      "offHint": "Suspensão normal do sistema",
+      "tasks": "Somente em tarefas",
+      "tasksHint": "Ativo enquanto agentes estiverem trabalhando",
+      "full": "Sempre ativo",
+      "fullHint": "Mantém acordado continuamente"
+    }
+  },
   "diffPage": {
     "refresh": "Atualizar",
     "noProject": "Selecione um projeto para inspecionar alterações.",
@@ -141,7 +159,34 @@
     "sendToAgent": "Enviar ao agente",
     "reviewPrefix": "Revisão de Diff"
   },
+  "inboxPage": {
+    "empty": "Tudo em dia — nenhuma decisão, alerta ou log pendente.",
+    "markAllRead": "Marcar tudo como lido",
+    "pendingDecisions": "Aguardando você ({count})",
+    "threadsNeedingYou": "Threads aguardando resposta ({count})",
+    "logsHeading": "Logs e eventos",
+    "noLogs": "Nenhum log registrado nesta sessão.",
+    "dismiss": "Dispensar",
+    "allowOnce": "Permitir uma vez",
+    "allowAlways": "Permitir sempre",
+    "deny": "Negar",
+    "answerPlaceholder": "Responder ao agente...",
+    "sendAnswer": "Enviar",
+    "openThread": "Abrir thread",
+    "tabs": {
+      "all": "Tudo",
+      "pending": "Pendentes",
+      "logs": "Logs"
+    },
+    "logFilters": {
+      "all": "Todos",
+      "unread": "Não lidos",
+      "error": "Erros",
+      "decision": "Decisões"
+    }
+  },
   "nav": {
+    "inbox": "Inbox",
     "projetos": "Projetos",
     "agentes": "Agentes",
     "estatisticas": "Estatísticas",
@@ -594,6 +639,7 @@
     "settleThread": "Concluir",
     "settleThreadHint": "Mover thread para Concluídas e limpar da inbox ativa",
     "recapLabel": "Resumo",
+    "triagingBadge": "Em triagem",
     "clearConversationTitle": "Limpar conversa?",
     "clearConversationMessage": "Apaga apenas as mensagens desta conversa e compacta o contexto.",
     "clearAction": "Limpar",
@@ -2406,7 +2452,29 @@
       "validacao": "Validação",
       "permissao": "Permissão",
       "consentimento": "Consentimento",
-      "acao_manual": "Ação manual"
+      "acao_manual": "Ação manual",
+      "plano": "Plano"
+    },
+    "planApprove": "Aprovar plano e executar",
+    "planApprovedMessage": "Você aprovou o plano de {agent}: {subject}",
+    "planAdjust": "Pedir ajuste",
+    "planAdjustMessage": "Você pediu ajuste no plano de {agent}: {subject}",
+    "round": {
+      "progress": "Pergunta {current} de {total}",
+      "back": "Voltar",
+      "next": "Avançar",
+      "review": "Revisar respostas",
+      "reviewTitle": "Revise antes de enviar",
+      "send": "Enviar respostas",
+      "edit": "Editar",
+      "recommended": "Recomendada",
+      "singleHint": "Escolha uma",
+      "multiHint": "Escolha uma ou mais",
+      "openHint": "Responda com suas palavras",
+      "otherLabel": "Outro (soma à escolha)",
+      "skipped": "Sem resposta",
+      "keyboardHint": "1–9 escolhe · Enter avança · Esc volta",
+      "sentMessage": "Você respondeu a rodada de {agent}: {subject}"
     },
     "validationReturn": "Devolver",
     "validationReturnPrefix": "Devolver: ",

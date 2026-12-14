@@ -439,19 +439,6 @@ function onPointerLeave(): void {
           >
             {{ t('team.conversationBar.general') }}
           </button>
-          <button
-            type="button"
-            class="h-7 shrink-0 cursor-pointer rounded-full px-2.5 text-tiny font-medium transition-colors"
-            :class="
-              feed.screen.kind === 'triage'
-                ? 'bg-surface-2 text-ink shadow-seg'
-                : 'text-muted hover:bg-hover hover:text-ink'
-            "
-            :title="t('team.conversationBar.triage')"
-            @click="feed.showScreen({ kind: 'triage' })"
-          >
-            {{ t('team.conversationBar.triage') }}
-          </button>
           <template v-if="quickThreads.length > 0">
             <span class="mx-0.5 h-4 w-px shrink-0 bg-line max-md:hidden" aria-hidden="true" />
             <button

@@ -9,13 +9,12 @@ import { categorizeThreads, type ThreadCategoryKey } from './threadStatus'
 import { useRoster } from './useRoster'
 import { useConnection } from './useConnection'
 import { useFeed } from './useFeed'
-import { useLogs } from './useLogs'
 import { useThreads, type TaskThread } from './useThreads'
 import ThreadTreeNode from './ThreadTreeNode.vue'
 import { useRequests } from './useRequests'
 import { presenceOf } from './agentStateStyle'
 import { useChannels } from '../channels/useChannels'
-import { GENERAL_CHANNEL_NAME, LOGS_CHANNEL_NAME, TRIAGE_CHANNEL_NAME } from '../channels/channelRouting'
+import { GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import UnreadDot from '../channels/UnreadDot.vue'
 import type { UnreadState } from '../channels/unread'
 import { useUnread } from '../channels/useUnread'
@@ -37,8 +36,6 @@ import UiIcon from '../../ui/UiIcon.vue'
 import { HAND_DRAWN_RADIUS, HAND_MARK_CLASSES, INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiNotice from '../../ui/UiNotice.vue'
 
-const TRIAGE_SCREEN: ConversationScreen = { kind: 'triage' }
-const LOGS_SCREEN: ConversationScreen = { kind: 'logs' }
 const THREAD_CATEGORY_ICON: Record<ThreadCategoryKey, string> = {
   recent: 'M8 3.5a4.5 4.5 0 1 0 4.5 4.5A4.5 4.5 0 0 0 8 3.5z M8 5.5v2.7l1.8 1.1',
   'needs-you': 'M8 2.5l5.5 10.5h-11z M8 6.5v3 M8 11v.4',
@@ -57,10 +54,6 @@ const THREAD_CATEGORY_COLOR: Record<ThreadCategoryKey, string> = {
 }
 const GENERAL_ICON_PATH =
   'M2.3 4.2 Q7 2.8 11.4 4.1 Q12.3 7.2 11.2 9.8 Q7.8 10.6 5.2 10.2 L3.1 12.1 Q3.4 10.5 3.3 9.7 Q1.9 7.2 2.3 4.2 M12.2 6.5 Q14.1 7.2 13.9 9.7 Q13.8 11.5 12.6 12.1 L13.1 13.7 Q11.7 12.9 10.8 12.5 Q9.2 12.6 8.1 11.8'
-const TRIAGE_ICON_PATH =
-  'M2.4 3.4 Q8 2.8 13.6 3.5 Q11.4 6.6 9.5 8.8 Q9.3 11.2 9.4 13.3 Q8 13.9 6.6 13.1 Q6.7 10.9 6.5 8.8 Q4.5 6.5 2.4 3.4 M7.9 1.6 Q8.1 2.2 7.8 2.8'
-const LOGS_ICON_PATH =
-  'M2.6 3.3 Q8 2.7 13.4 3.4 Q13.9 8 13.3 12.7 Q8 13.3 2.7 12.6 Q2.1 8 2.6 3.3 M4.6 6.1 Q5.7 7 6.5 7.4 Q5.5 8.1 4.5 8.9 M7.6 8.9 Q9.4 8.7 11.2 9 M4.7 10.8 Q7.6 10.5 10.6 10.9'
 const PANEL_BASE_CLASSES =
   'relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden p-1 max-md:max-h-[42vh] md:max-w-[calc(100%-16rem)] md:py-1.5 md:pl-1 md:pr-2'
 const PANEL_DEFAULT_WIDTH_CLASSES = 'md:w-48 lg:w-56 xl:w-64'
@@ -85,7 +78,6 @@ const COPY_THINKING_DOT_CLASSES = 'size-1 rounded-full bg-current animate-pulse 
 const { t } = useI18n()
 const connection = useConnection()
 const feed = useFeed()
-const logs = useLogs()
 const requests = useRequests()
 const roster = useRoster()
 const control = useAgentControl()
@@ -203,14 +195,6 @@ function toggleCategory(key: ThreadCategoryKey, currentOpen: boolean): void {
 // O item aberto já está à vista: a bolinha só aparece nos outros.
 function indicatorOf(screen: ConversationScreen, shown: boolean): UnreadState {
   return shown ? 'read' : unread.stateOf(screen)
-}
-
-function triageShown(): boolean {
-  return feed.screen.kind === 'triage'
-}
-
-function logsShown(): boolean {
-  return feed.screen.kind === 'logs'
 }
 
 function channelShown(target: number | typeof GENERAL_CHANNEL_NAME): boolean {
@@ -348,46 +332,6 @@ function closeChannelDialog(): void {
               class="ml-auto"
             />
             <UiHandLine v-if="channelShown(GENERAL_CHANNEL_NAME)" draw :class="CHANNEL_MARK_CLASSES" />
-          </button>
-        </li>
-        <li>
-          <button
-            type="button"
-            :class="[CHANNEL_CLASSES, 'gap-1.5', triageShown() ? SELECTED_TEXT_CLASSES : UNSELECTED_CLASSES]"
-            :aria-label="t('team.sidebar.openChannelRawAria', { name: TRIAGE_CHANNEL_NAME })"
-            :aria-pressed="triageShown()"
-            @click="feed.showScreen(TRIAGE_SCREEN)"
-          >
-            <svg viewBox="0 0 16 16" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path :d="TRIAGE_ICON_PATH" />
-            </svg>
-            {{ TRIAGE_CHANNEL_NAME }}
-            <UnreadDot :state="indicatorOf(TRIAGE_SCREEN, triageShown())" class="ml-auto" />
-            <UiHandLine v-if="triageShown()" draw :class="CHANNEL_MARK_CLASSES" />
-          </button>
-        </li>
-        <li>
-          <button
-            type="button"
-            :class="[CHANNEL_CLASSES, 'gap-1.5', logsShown() ? SELECTED_TEXT_CLASSES : UNSELECTED_CLASSES]"
-            :aria-label="t('team.sidebar.openLogsAria')"
-            :aria-pressed="logsShown()"
-            data-testid="channel-logs"
-            @click="feed.showScreen(LOGS_SCREEN)"
-          >
-            <svg viewBox="0 0 16 16" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path :d="LOGS_ICON_PATH" />
-            </svg>
-            <span class="truncate">{{ LOGS_CHANNEL_NAME }}</span>
-            <span
-              v-if="logs.unreadCount > 0"
-              class="ml-auto rounded-full px-1.5 text-tiny font-semibold tabular-nums"
-              :class="logs.unreadErrorCount > 0 ? 'bg-danger/15 text-danger' : 'bg-accent/15 text-accent'"
-              data-testid="logs-unread-count"
-            >
-              {{ logs.unreadCount }}
-            </span>
-            <UiHandLine v-if="logsShown()" draw :class="CHANNEL_MARK_CLASSES" />
           </button>
         </li>
         <li v-for="channel in channels.channels" :key="channel.id" class="group relative">

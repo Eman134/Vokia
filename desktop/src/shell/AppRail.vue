@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ArrowLeftRight, Pin, Plus, Search, Settings, Terminal } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { ArrowLeftRight, Check, Pin, Plus, Search, Settings, Terminal } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import {
@@ -28,6 +28,8 @@ import { useProjects } from '../features/projects/useProjects'
 import { useGlobalSearch } from '../features/search/useGlobalSearch'
 import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
 import { useFeed } from '../features/team/useFeed'
+import { useDecisions } from '../features/decisions/useDecisions'
+import { useLogs } from '../features/team/useLogs'
 
 const NEW_PROJECT_PAGE: AppPage = 'novo-projeto'
 
@@ -57,16 +59,21 @@ const SUBLIST_CLOSED = 'grid-rows-[0fr] opacity-0'
 
 const { t } = useI18n()
 const navigation = useNavigation()
-// Novo projeto é página fora do trilho: o item Projetos segue ativo enquanto ela aparece.
-const railPage = computed<AppPage>(() =>
-  navigation.page === 'novo-projeto' ? PROJECT_LIST_PAGE : navigation.page,
-)
+// Novo projeto mantém Projetos ativo; Canvas (live-canvas) é um modo de Work e mantém Work ativo.
+const railPage = computed<AppPage>(() => {
+  if (navigation.page === 'novo-projeto') return PROJECT_LIST_PAGE
+  if (navigation.page === 'live-canvas') return 'conversas'
+  return navigation.page
+})
 const rail = useRail()
 const { expanded } = storeToRefs(rail)
 const projectsStore = useProjects()
 const globalSearch = useGlobalSearch()
 const ptyTerminals = usePtyTerminals()
 const feed = useFeed()
+const decisions = useDecisions()
+const logs = useLogs()
+const inboxBadgeCount = computed(() => decisions.cards.length + logs.unreadCount)
 const openProject = ref<string | null>(projectsStore.selected?.name ?? null)
 watch(
   () => projectsStore.selected?.name ?? null,
@@ -87,6 +94,59 @@ const visibleRailProjects = computed(() => {
   })
 })
 const pinBusyId = ref<number | null>(null)
+const switcherOpen = ref(false)
+const switcherTriggerRef = ref<HTMLElement | null>(null)
+const switcherMenuRef = ref<HTMLElement | null>(null)
+const switcherStyle = ref<{ top: string; left: string }>({ top: '0px', left: '0px' })
+
+async function toggleProjectSwitcher(): Promise<void> {
+  if (switcherOpen.value) {
+    switcherOpen.value = false
+    return
+  }
+  switcherOpen.value = true
+  await nextTick()
+  const rect = switcherTriggerRef.value?.getBoundingClientRect()
+  if (!rect) return
+  const left = Math.min(rect.left, Math.max(8, window.innerWidth - 236))
+  const top = Math.min(rect.bottom + 6, Math.max(8, window.innerHeight - 260))
+  switcherStyle.value = { top: `${top}px`, left: `${left}px` }
+}
+
+function closeSwitcher(restoreFocus = false): void {
+  if (!switcherOpen.value) return
+  switcherOpen.value = false
+  if (restoreFocus) switcherTriggerRef.value?.focus()
+}
+
+function onSwitcherPointerDown(event: PointerEvent): void {
+  if (!switcherOpen.value) return
+  const target = event.target as Node | null
+  if (target && (switcherMenuRef.value?.contains(target) || switcherTriggerRef.value?.contains(target))) return
+  closeSwitcher()
+}
+
+function onSwitcherKeydown(event: KeyboardEvent): void {
+  if (switcherOpen.value && event.key === 'Escape') {
+    event.preventDefault()
+    closeSwitcher(true)
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onSwitcherPointerDown)
+  document.addEventListener('keydown', onSwitcherKeydown)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('pointerdown', onSwitcherPointerDown)
+  document.removeEventListener('keydown', onSwitcherKeydown)
+})
+
+async function pickProjectFromSwitcher(project: Project): Promise<void> {
+  closeSwitcher()
+  await enterProject(project)
+}
 
 function canPinProject(project: Project): boolean {
   return projectsStore.projects.length > 1 && project.path.trim() !== ''
@@ -207,6 +267,16 @@ function toggleProject(project: Project) {
           <UiIcon class="flex-none" :icon="item.icon" :size="ICON_SIZE" />
         </span>
         <span v-if="expanded" :class="LABEL">{{ item.label }}</span>
+        <span
+          v-if="item.page === 'inbox' && inboxBadgeCount > 0"
+          :class="
+            expanded
+              ? 'ml-auto rounded-full bg-accent-soft px-1.5 py-0.5 font-mono text-tiny font-semibold text-accent tabular-nums'
+              : 'absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-accent px-1 font-mono text-[10px] font-semibold text-accent-ink tabular-nums'
+          "
+        >
+          {{ inboxBadgeCount }}
+        </span>
         <UiHandLine :class="[ACTIVE_MARK, handReveal(isActive(item.page))]" />
       </button>
     </nav>
@@ -216,11 +286,14 @@ function toggleProject(project: Project) {
       <span class="text-tiny font-semibold tracking-wider text-faint uppercase">{{ t('nav.projects') }}</span>
       <div class="flex items-center gap-0.5">
         <button
+          ref="switcherTriggerRef"
           type="button"
+          data-testid="rail-project-switcher"
           :class="HEADER_ICON_BTN"
-          :aria-label="PAGE_LABELS.projetos"
-          :title="PAGE_LABELS.projetos"
-          @click="navigation.goTo(PROJECT_LIST_PAGE)"
+          :aria-label="t('app.topBar.switchProject')"
+          :aria-expanded="switcherOpen"
+          :title="t('app.topBar.switchProject')"
+          @click="toggleProjectSwitcher"
         >
           <UiIcon :icon="ArrowLeftRight" :size="13" />
         </button>
@@ -377,6 +450,42 @@ function toggleProject(project: Project) {
         <UiHandLine :class="[ACTIVE_MARK, handReveal(isActive('config'))]" />
       </button>
       <UsageAvatar :expanded="expanded" />
+    </div>
+
+    <div
+      v-if="switcherOpen"
+      ref="switcherMenuRef"
+      role="menu"
+      data-testid="rail-project-switcher-menu"
+      :style="switcherStyle"
+      class="fixed z-60 flex max-h-72 w-56 flex-col gap-0.5 overflow-y-auto rounded-md border border-line bg-surface p-1.5 shadow-paper"
+    >
+      <button
+        v-for="proj in visibleRailProjects"
+        :key="proj.id"
+        type="button"
+        role="menuitem"
+        :class="[
+          'flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-small transition-colors',
+          proj.id === projectsStore.selected?.id ? 'bg-surface-2 font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink',
+          INK_FOCUS_CLASSES,
+        ]"
+        @click="pickProjectFromSwitcher(proj)"
+      >
+        <ProjectIcon :icon="proj.symbol" :color="projectColorOf(proj)" class="size-3.5 shrink-0" />
+        <span class="min-w-0 flex-1 truncate">{{ proj.name }}</span>
+        <UiIcon v-if="proj.pinned" :icon="Pin" :size="11" class="shrink-0 text-accent" />
+        <UiIcon v-if="proj.id === projectsStore.selected?.id" :icon="Check" :size="12" class="shrink-0 text-accent" />
+      </button>
+      <div class="my-1 h-px bg-line" aria-hidden="true" />
+      <button
+        type="button"
+        role="menuitem"
+        :class="`flex w-full cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left text-tiny font-medium text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
+        @click="closeSwitcher(); navigation.goTo(PROJECT_LIST_PAGE)"
+      >
+        <span>{{ t('app.topBar.allProjects') }}</span>
+      </button>
     </div>
   </div>
 </template>

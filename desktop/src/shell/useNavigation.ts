@@ -126,8 +126,12 @@ export const useNavigation = defineStore('navigation', () => {
   }
 
   function openTriage(itemId?: string): void {
-    if (itemId !== undefined) useTriage().selectedTriageId = itemId
-    useFeed().showScreen({ kind: 'triage' })
+    if (itemId !== undefined) {
+      useTriage().selectedTriageId = itemId
+      useFeed().showScreen({ kind: 'thread', itemId })
+    } else {
+      useFeed().showScreen({ kind: 'channel', channel: 'geral' })
+    }
     goTo('conversas')
   }
 

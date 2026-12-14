@@ -125,6 +125,24 @@
     "send": "Send",
     "noResultsFor": "No results for «{query}»"
   },
+  "awake": {
+    "aria": "Keep computer awake",
+    "tooltip": "Keep awake",
+    "title": "Keep awake",
+    "activeBadge": "Active",
+    "timedHeading": "Timed",
+    "customMinutesAria": "Custom minutes",
+    "minutesUnit": "min",
+    "startTimer": "Start",
+    "modes": {
+      "off": "Off",
+      "offHint": "Normal system sleep behavior",
+      "tasks": "Tasks only",
+      "tasksHint": "Active while agents are working",
+      "full": "Full",
+      "fullHint": "Keep awake continuously"
+    }
+  },
   "diffPage": {
     "refresh": "Refresh",
     "noProject": "Select a project to inspect changes.",
@@ -141,7 +159,34 @@
     "sendToAgent": "Send to agent",
     "reviewPrefix": "Diff Review"
   },
+  "inboxPage": {
+    "empty": "All caught up — no pending decisions, alerts, or logs.",
+    "markAllRead": "Mark all read",
+    "pendingDecisions": "Waiting for you ({count})",
+    "threadsNeedingYou": "Threads awaiting reply ({count})",
+    "logsHeading": "Logs & events",
+    "noLogs": "No logs recorded in this session.",
+    "dismiss": "Dismiss",
+    "allowOnce": "Allow once",
+    "allowAlways": "Allow always",
+    "deny": "Deny",
+    "answerPlaceholder": "Reply to agent...",
+    "sendAnswer": "Send",
+    "openThread": "Open thread",
+    "tabs": {
+      "all": "All",
+      "pending": "Pending",
+      "logs": "Logs"
+    },
+    "logFilters": {
+      "all": "All",
+      "unread": "Unread",
+      "error": "Errors",
+      "decision": "Decisions"
+    }
+  },
   "nav": {
+    "inbox": "Inbox",
     "projetos": "Projects",
     "agentes": "Agents",
     "estatisticas": "Statistics",
@@ -594,6 +639,7 @@
     "settleThread": "Settle",
     "settleThreadHint": "Move thread to Done and clear from active inbox",
     "recapLabel": "Recap",
+    "triagingBadge": "Triaging",
     "clearConversationTitle": "Clear conversation?",
     "clearConversationMessage": "Deletes only the messages in this conversation and compacts the context.",
     "clearAction": "Clear",
@@ -2406,7 +2452,29 @@
       "validacao": "Validation",
       "permissao": "Permission",
       "consentimento": "Consent",
-      "acao_manual": "Manual action"
+      "acao_manual": "Manual action",
+      "plano": "Plan"
+    },
+    "planApprove": "Approve plan and run",
+    "planApprovedMessage": "You approved {agent}'s plan: {subject}",
+    "planAdjust": "Ask for changes",
+    "planAdjustMessage": "You asked {agent} to change the plan: {subject}",
+    "round": {
+      "progress": "Question {current} of {total}",
+      "back": "Back",
+      "next": "Next",
+      "review": "Review answers",
+      "reviewTitle": "Review before sending",
+      "send": "Send answers",
+      "edit": "Edit",
+      "recommended": "Recommended",
+      "singleHint": "Pick one",
+      "multiHint": "Pick one or more",
+      "openHint": "Answer in your own words",
+      "otherLabel": "Other (adds to your choice)",
+      "skipped": "No answer",
+      "keyboardHint": "1–9 picks · Enter next · Esc back",
+      "sentMessage": "You answered {agent}'s round: {subject}"
     },
     "validationReturn": "Return",
     "validationReturnPrefix": "Return: ",

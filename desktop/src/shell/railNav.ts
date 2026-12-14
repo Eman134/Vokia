@@ -2,13 +2,14 @@ import type { Component } from 'vue'
 import {
   BarChart3,
   Brain,
-  FileText,
   FolderKanban,
   GitCompareArrows,
+  Inbox,
   LayoutGrid,
   ListTodo,
-  MessageSquareText,
+  MessagesSquare,
   Network,
+  NotebookPen,
   Sparkles,
   Users,
 } from 'lucide-vue-next'
@@ -16,6 +17,7 @@ import { PROJECT_ICONS } from '../features/projects/projectIcons'
 import { i18n } from '../i18n'
 
 export type RailPage =
+  | 'inbox'
   | 'projetos'
   | 'agentes'
   | 'estatisticas'
@@ -40,6 +42,9 @@ export interface RailItem {
 }
 
 export const PAGE_LABELS: Record<AppPage, string> = {
+  get inbox() {
+    return i18n.global.t('nav.inbox')
+  },
   get projetos() {
     return i18n.global.t('nav.projetos')
   },
@@ -95,6 +100,14 @@ export const RAIL_EXPANDED_WIDTH = 204
 
 // Skills e Memória ficam fora do trilho até terem persistência completa; Diff entra como ferramenta de projeto.
 export const WORKSPACE_ITEMS: readonly RailItem[] = [
+  {
+    page: 'inbox',
+    get label() {
+      return PAGE_LABELS.inbox
+    },
+    path: 'M2.5 4.5h11v7h-11z M2.5 8.5h3l1.2 1.5h2.6l1.2-1.5h3',
+    icon: Inbox,
+  },
   {
     page: 'projetos',
     get label() {
@@ -157,7 +170,7 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
       return PAGE_LABELS.conversas
     },
     path: 'M2.3 3.9 Q8 2.9 13.6 3.8 Q14.1 8 13.5 12.1 Q8 13 2.4 12.1 Q1.9 8 2.3 3.9 M8.8 5.1 L6.4 8.1 L8.3 8.1 L7.2 10.9 L9.9 7.6 L8 7.6 Z',
-    icon: MessageSquareText,
+    icon: MessagesSquare,
   },
   {
     page: 'live-canvas',
@@ -174,7 +187,7 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
       return PAGE_LABELS.canvas
     },
     path: 'M2.3 2.8 Q4.7 2.3 6.9 2.8 Q7.1 4.7 6.8 6.4 Q4.5 6.8 2.4 6.4 Q2.1 4.6 2.3 2.8 M11.8 7.3 C13.3 7.3 14.3 8.4 14.2 9.9 C14.1 11.4 13.1 12.4 11.7 12.4 C10.3 12.4 9.3 11.3 9.4 9.8 C9.5 8.3 10.5 7.3 11.8 7.3 M2.2 13.3 L5 9.2 L7.9 13.2 Q5 13.5 2.2 13.3 M7.2 4.4 Q9.4 4.2 10.6 4.5 Q10.8 5.9 10.5 7.2',
-    icon: FileText,
+    icon: NotebookPen,
   },
   {
     page: 'diff',

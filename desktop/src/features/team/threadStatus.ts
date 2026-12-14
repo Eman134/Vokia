@@ -94,7 +94,7 @@ export function isScreenThreadDone(
   return false
 }
 
-// Triagem fica no canal #triagem (Backlog); cards em Ready/In progress/In review aparecem em Threads e Done fica visível até arquivar.
+// Cards em Backlog que já iniciaram triagem ou têm mensagens abrem direto como Thread; Ready/In progress/In review também são Threads.
 export function showsAsThread(
   item: {
     column: BacklogColumn
@@ -105,7 +105,9 @@ export function showsAsThread(
   },
   now = Date.now(),
 ): boolean {
-  if (item.column === 'Backlog') return false
+  if (item.column === 'Backlog') {
+    return item.isTriaging || item.messageCount > 0 || Boolean(item.hasSubthreadMessages)
+  }
   if (THREAD_COLUMNS.includes(item.column)) return true
   if (item.column === DONE_COLUMN && (item.messageCount > 0 || item.hasSubthreadMessages)) {
     const last = item.lastActivity ?? 0

@@ -572,6 +572,14 @@ watch(
         <div class="flex min-w-0 items-baseline gap-2">
           <span class="truncate text-lead text-ink" data-testid="conversation-screen">{{ screenLabel }}</span>
           <span
+            v-if="feed.screen.kind === 'thread' && activeThread?.isTriaging"
+            data-testid="thread-triaging-badge"
+            class="inline-flex shrink-0 items-center gap-1 rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny font-medium text-accent"
+          >
+            <span class="size-1.5 rounded-full bg-accent animate-pulse" aria-hidden="true" />
+            {{ t('team.triagingBadge') }}
+          </span>
+          <span
             v-if="activeCustomChannel?.archivedAt"
             data-testid="channel-archived-badge"
             class="shrink-0 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny font-medium text-muted"
