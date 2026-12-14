@@ -26,7 +26,7 @@ import {
 } from './decisionCopy'
 import { useDecisions, type PanelCard } from './useDecisions'
 
-const props = defineProps<{ card: PanelCard; compact?: boolean }>()
+const props = defineProps<{ card: PanelCard; compact?: boolean; asMessage?: boolean }>()
 
 const { t } = useI18n()
 const decisions = useDecisions()
@@ -125,16 +125,39 @@ function dismissChoice(): void {
 
 <template>
   <li
-    class="min-w-0 rounded-md border px-3 py-2.5"
-    :class="compact ? 'border-accent/40 bg-accent-soft/30' : 'border-line bg-surface'"
+    class="min-w-0 list-none"
+    :class="
+      asMessage
+        ? 'flex items-start gap-2.5'
+        : ['rounded-md border px-3 py-2.5', compact ? 'border-accent/40 bg-accent-soft/30' : 'border-line bg-surface']
+    "
     :data-testid="`decision-card-${card.key}`"
     :data-kind="card.kind"
   >
-    <p class="text-tiny text-muted">{{ KIND_LABELS[card.kind] }}</p>
-    <p class="flex items-start gap-1.5 wrap-break-word text-label font-semibold text-ink">
-      <AgentPortrait :who="card.agent" :size="PORTRAIT_SIZES.stack" emotion="atento" animated class="mt-0.5 shrink-0" />
-      <span class="min-w-0">{{ name }} · {{ card.title }}</span>
-    </p>
+    <AgentPortrait
+      v-if="asMessage"
+      :who="card.agent"
+      :size="PORTRAIT_SIZES.chat"
+      emotion="atento"
+      animated
+      class="mt-0.5 shrink-0"
+    />
+    <div :class="asMessage ? 'flex min-w-0 flex-1 flex-col gap-1.5' : 'contents'">
+      <div v-if="asMessage" class="flex flex-wrap items-baseline gap-2">
+        <span class="text-caption font-semibold text-ink">{{ name }}</span>
+        <span class="text-tiny text-muted">{{ KIND_LABELS[card.kind] }}</span>
+      </div>
+      <div :class="asMessage ? 'w-full max-w-xl rounded-md border border-line bg-surface px-3.5 py-2.5 shadow-paper' : 'contents'">
+        <template v-if="!asMessage">
+          <p class="text-tiny text-muted">{{ KIND_LABELS[card.kind] }}</p>
+          <p class="flex items-start gap-1.5 wrap-break-word text-label font-semibold text-ink">
+            <AgentPortrait :who="card.agent" :size="PORTRAIT_SIZES.stack" emotion="atento" animated class="mt-0.5 shrink-0" />
+            <span class="min-w-0">{{ name }} · {{ card.title }}</span>
+          </p>
+        </template>
+        <p v-else class="wrap-break-word text-label font-semibold text-ink">
+          {{ card.title }}
+        </p>
     <div
       v-if="isReviewCard"
       class="mt-2 flex flex-col gap-1.5 rounded-sm border border-line bg-surface-2 p-2.5"
@@ -220,6 +243,8 @@ function dismissChoice(): void {
       <UiButton v-if="card.decisionId !== null" variant="quiet" size="sm" data-testid="decision-dismiss" @press="dismissChoice">
         {{ t('decisions.dismiss') }}
       </UiButton>
+    </div>
+      </div>
     </div>
   </li>
 </template>

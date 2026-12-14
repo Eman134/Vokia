@@ -863,7 +863,7 @@ watch(
         class="mt-2 flex w-full min-w-0 flex-col gap-2"
       >
         <PermissionRow v-if="screenPermissions[0]" :key="screenPermissions[0].id" :permission="screenPermissions[0]" :pending-count="screenPermissions.length" />
-        <DecisionCard v-for="card in consentCards" :key="card.key" :card="card" />
+        <DecisionCard v-for="card in consentCards" :key="card.key" :card="card" as-message />
         <DecisionCard v-for="card in threadDecisionCards" :key="card.key" :card="card" />
         <MemorySuggestionCard
           v-for="suggestion in visibleMemorySuggestions"
