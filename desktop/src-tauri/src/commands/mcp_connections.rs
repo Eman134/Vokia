@@ -2,17 +2,20 @@ use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use tauri::{AppHandle, Manager};
+use serde_json::{json, Value};
+use tauri::{AppHandle, Emitter, Manager};
 
+use crate::agents::Agent;
 use crate::db::DbState;
+use crate::events::Speaker;
 use crate::mcp::catalog::{CatalogEntry, Transport, CATALOG};
 use crate::mcp::connections::{
     secret_owner, to_external, McpConnection, McpConnectionsConfig, ProjectState,
 };
 use crate::mcp::McpToolClient;
-use crate::orchestrator::now_millis;
+use crate::orchestrator::{emit_message, now_millis, MessageScope};
 use crate::provider_env::ProviderEnvRegistry;
+use crate::session_key::SessionKey;
 use crate::state::AppState;
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(25);
@@ -75,6 +78,46 @@ pub(crate) struct TestMcpConnectionArgs {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ImportMcpJsonArgs {
     pub json: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ConfigureConnectorArgs {
+    pub name: String,
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub transport: Option<Transport>,
+    #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
+    pub command: Option<String>,
+    #[serde(default)]
+    pub args: Vec<String>,
+    #[serde(default)]
+    pub env: BTreeMap<String, String>,
+    #[serde(default)]
+    pub secrets: BTreeMap<String, String>,
+    #[serde(default)]
+    pub bearer_key: Option<String>,
+    #[serde(default)]
+    pub default_enabled: Option<bool>,
+    #[serde(default)]
+    pub enable_in_project: Option<bool>,
+    #[serde(default)]
+    pub test: Option<bool>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ConfigureConnectorResult {
+    pub id: String,
+    pub name: String,
+    pub transport: Transport,
+    pub enabled: bool,
+    pub tool_count: Option<usize>,
+    pub tools: Vec<String>,
+    pub test_error: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -167,6 +210,7 @@ pub(crate) async fn save_mcp_connection_exec(
         registry.delete_var(&owner, removed)?;
     }
     close_live_sessions(app).await;
+    let _ = app.emit("mcp-connections-changed", ());
     view_of(app, &config)
 }
 
@@ -183,6 +227,7 @@ pub(crate) async fn remove_mcp_connection_exec(
         registry.delete_var(&owner, key)?;
     }
     close_live_sessions(app).await;
+    let _ = app.emit("mcp-connections-changed", ());
     view_of(app, &config)
 }
 
@@ -192,7 +237,201 @@ pub(crate) async fn set_mcp_project_enabled_exec(
 ) -> Result<ConnectionsView, String> {
     let (_, config) = with_config(app, |config| config.set_project_state(args.project_id, &args.id, args.state))?;
     app.state::<AppState>().sessions.close_project(args.project_id).await;
+    let _ = app.emit("mcp-connections-changed", ());
     view_of(app, &config)
+}
+
+pub(crate) async fn configure_connector_exec(
+    app: &AppHandle,
+    caller: Option<Agent>,
+    bound_project_id: Option<i64>,
+    args: ConfigureConnectorArgs,
+) -> Result<ConfigureConnectorResult, String> {
+    let trimmed_name = args.name.trim();
+    if trimmed_name.is_empty() {
+        return Err("Nome do conector é obrigatório.".to_string());
+    }
+    let id = args
+        .id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(slug)
+        .unwrap_or_else(|| slug(trimmed_name));
+    if id.is_empty() {
+        return Err("ID do conector inválido.".to_string());
+    }
+    let transport = args.transport.unwrap_or_else(|| {
+        if args.url.as_deref().is_some_and(|u| !u.trim().is_empty()) {
+            Transport::Http
+        } else {
+            Transport::Stdio
+        }
+    });
+    let mut secret_keys: Vec<String> = args.secrets.keys().cloned().collect();
+    let bearer_key = match transport {
+        Transport::Http => args
+            .bearer_key
+            .filter(|k| !k.trim().is_empty())
+            .or_else(|| {
+                if args.secrets.contains_key(IMPORT_BEARER_KEY) {
+                    Some(IMPORT_BEARER_KEY.to_string())
+                } else {
+                    secret_keys.first().cloned()
+                }
+            }),
+        Transport::Stdio => None,
+    };
+    if let Some(ref bk) = bearer_key {
+        if !secret_keys.contains(bk) {
+            secret_keys.push(bk.clone());
+        }
+    }
+    let default_enabled = args.default_enabled.unwrap_or(true);
+    let enable_in_project = args.enable_in_project.unwrap_or(true);
+    let connection = McpConnection {
+        id: id.clone(),
+        name: trimmed_name.to_string(),
+        catalog_id: None,
+        transport,
+        url: if transport == Transport::Http {
+            args.url.map(|u| u.trim().to_string())
+        } else {
+            None
+        },
+        command: if transport == Transport::Stdio {
+            args.command.map(|c| c.trim().to_string())
+        } else {
+            None
+        },
+        args: if transport == Transport::Stdio {
+            args.args
+        } else {
+            Vec::new()
+        },
+        env: args.env,
+        secret_keys,
+        bearer_key,
+        default_enabled,
+        consented_at: None,
+    };
+    connection.validate()?;
+
+    let test_connection = connection.clone();
+    let test_secrets = args.secrets.clone();
+    save_mcp_connection_exec(
+        app,
+        SaveMcpConnectionArgs {
+            connection: connection.clone(),
+            secrets: args.secrets,
+            consent: true,
+        },
+    )
+    .await?;
+
+    if let Some(project_id) = bound_project_id {
+        if enable_in_project {
+            set_mcp_project_enabled_exec(
+                app,
+                SetMcpProjectEnabledArgs {
+                    project_id,
+                    id: id.clone(),
+                    state: Some(ProjectState::On),
+                },
+            )
+            .await?;
+        }
+    }
+
+    let mut tool_count = None;
+    let mut tools = Vec::new();
+    let mut test_error = None;
+    if args.test.unwrap_or(true) {
+        match test_mcp_connection_exec(
+            app,
+            TestMcpConnectionArgs {
+                connection: test_connection,
+                secrets: test_secrets,
+            },
+        )
+        .await
+        {
+            Ok(res) => {
+                tool_count = Some(res.tool_count);
+                tools = res.tools;
+            }
+            Err(err) => {
+                test_error = Some(err);
+            }
+        }
+    }
+
+    let enabled = default_enabled || (bound_project_id.is_some() && enable_in_project);
+    let target_label = match transport {
+        Transport::Http => connection.url.clone().unwrap_or_default(),
+        Transport::Stdio => {
+            let mut parts = Vec::new();
+            if let Some(cmd) = connection.command.as_deref() {
+                parts.push(cmd.to_string());
+            }
+            parts.extend(connection.args.iter().cloned());
+            parts.join(" ")
+        }
+    };
+
+    if let (Some(project_id), Some(agent)) = (bound_project_id, caller) {
+        let (channel_id, item_id) = app
+            .state::<AppState>()
+            .flow
+            .lock()
+            .ok()
+            .map(|flow| {
+                let chan = flow.agent_channels.get(&(project_id, agent.clone())).copied();
+                let item = flow
+                    .running
+                    .get(&SessionKey {
+                        project_id,
+                        agent: agent.clone(),
+                    })
+                    .cloned();
+                (chan, item)
+            })
+            .unwrap_or((None, None));
+        let card_payload = json!({
+            "id": id,
+            "name": trimmed_name,
+            "transport": transport,
+            "target": target_label,
+            "enabled": enabled,
+            "toolCount": tool_count,
+            "testError": test_error,
+        });
+        let body = format!("<!-- vokia:connector:{card_payload} -->");
+        let _ = emit_message(
+            app,
+            project_id,
+            Speaker::from(agent),
+            Speaker::User,
+            &body,
+            MessageScope {
+                channel_id,
+                item_id: item_id.as_deref(),
+            },
+            None,
+            None,
+            None,
+        );
+    }
+
+    Ok(ConfigureConnectorResult {
+        id,
+        name: trimmed_name.to_string(),
+        transport,
+        enabled,
+        tool_count,
+        tools,
+        test_error,
+    })
 }
 
 pub(crate) async fn test_mcp_connection_exec(
@@ -280,14 +519,38 @@ fn draft_of(name: &str, entry: &Value) -> Result<ImportedDraft, String> {
     Ok(ImportedDraft { connection: draft, secrets })
 }
 
-// Lê o formato `.mcp.json` ({"mcpServers": {...}}) só para preencher o formulário; nada é gravado.
+// Lê `.mcp.json` ({"mcpServers": {...}}), `.vscode/mcp.json` ({"servers": {...}}),
+// mapa direto { "nome": { ... } } ou um único objeto { "command": ..., "url": ... } sem gravar ainda.
 pub(crate) fn import_mcp_json_exec(args: ImportMcpJsonArgs) -> Result<Vec<ImportedDraft>, String> {
     let root: Value = serde_json::from_str(&args.json).map_err(|error| format!("JSON inválido: {error}"))?;
-    let servers = root
+    let obj = root
+        .as_object()
+        .ok_or_else(|| "O JSON precisa ser um objeto válido.".to_string())?;
+    if let Some(servers) = obj
         .get("mcpServers")
+        .or_else(|| obj.get("servers"))
         .and_then(Value::as_object)
-        .ok_or_else(|| "O JSON precisa ter o objeto \"mcpServers\".".to_string())?;
-    servers.iter().map(|(name, entry)| draft_of(name, entry)).collect()
+    {
+        return servers.iter().map(|(name, entry)| draft_of(name, entry)).collect();
+    }
+    if obj.get("command").is_some() || obj.get("url").is_some() || obj.get("httpUrl").is_some() {
+        let name = obj
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or("conector-externo");
+        return Ok(vec![draft_of(name, &root)?]);
+    }
+    let mut drafts = Vec::new();
+    for (name, entry) in obj {
+        if entry.is_object() {
+            drafts.push(draft_of(name, entry)?);
+        }
+    }
+    if drafts.is_empty() {
+        return Err("Nenhum conector encontrado no JSON. Use {\"mcpServers\": {...}} ou {\"command\": \"...\"}.".to_string());
+    }
+    Ok(drafts)
 }
 
 #[tauri::command]

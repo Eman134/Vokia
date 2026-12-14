@@ -66,7 +66,7 @@ interface SettingsSectionData {
 export const GENERAL_SECTION_TITLE = 'Geral'
 export const PROVIDERS_SECTION_TITLE = 'Provedores'
 export const SEARCH_SECTION_TITLE = 'Pesquisa'
-export const MCP_SECTION_TITLE = 'Conexões MCP'
+export const MCP_SECTION_TITLE = 'Conectores'
 export const ADVISOR_SECTION_TITLE = 'Advisor'
 export const TRANSCRIPTION_SECTION_TITLE = 'Voz e transcrição'
 

@@ -49,6 +49,8 @@ import TokenUsageChart from './TokenUsageChart.vue'
 import { extractAttachments } from '../attachments/attachmentBlock'
 import { extractAgentVisualPreviews } from '../attachments/visualPreviews'
 import AttachmentPreviewList from '../attachments/AttachmentPreviewList.vue'
+import { extractConnectorCards } from '../mcp/connectorCardBlock'
+import ConnectorMessageCard from '../mcp/ConnectorMessageCard.vue'
 import AgentPortrait from './AgentPortrait.vue'
 import UsageLimitFailedNotice from './UsageLimitFailedNotice.vue'
 import { PORTRAIT_SIZES } from './portraitArt'
@@ -179,11 +181,13 @@ const channelsStore = useChannels()
 const feedStore = useFeed()
 const dismissedInvites = ref<Record<string, boolean>>({})
 const agentContent = computed(() => extractAttachments(confirmations.value.rest))
-const agentDecisions = computed(() => extractInlineDecisions(agentContent.value.text))
+const agentConnectorSplit = computed(() => extractConnectorCards(agentContent.value.text))
+const agentDecisions = computed(() => extractInlineDecisions(agentConnectorSplit.value.text))
 const agentInviteSplit = computed(() => extractChannelInvites(agentDecisions.value.cleanText))
 const agentParsed = computed(() => ({
   cleanText: agentInviteSplit.value.cleanText,
   decisions: agentDecisions.value.decisions,
+  connectorCards: agentConnectorSplit.value.cards,
 }))
 const activeChannelForEntry = computed(() => {
   const entry = props.entry
@@ -727,6 +731,11 @@ const graphModalMeta = computed(() => {
           <ActivityRow v-for="row in confirmations.rows" :key="row.id" :row="row" />
         </ul>
         <MarkdownText v-if="agentParsed.cleanText !== ''" :class="READING_WIDTH_CLASSES" :text="agentParsed.cleanText" />
+        <ConnectorMessageCard
+          v-for="connector in agentParsed.connectorCards"
+          :key="connector.id"
+          :card="connector"
+        />
         <InlineDecisionCard
           v-for="(dec, decIdx) in agentParsed.decisions"
           :key="decIdx"
