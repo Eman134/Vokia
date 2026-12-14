@@ -12,8 +12,13 @@ const DOCK_ICON = 'M2 2.5h12v11H2zM2 9h12'
 const MINIMIZE_ICON = 'M3.5 8h9'
 const DOCK_KEYBOARD_STEP = 0.05
 
+const props = defineProps<{
+  hiddenByEditor?: boolean
+}>()
+
 const { t } = useI18n()
 const pty = usePtyTerminals()
+const isVisible = computed(() => pty.workspaceOpen && (pty.dockMode || !props.hiddenByEditor))
 
 function onResizePointerDown(event: PointerEvent): void {
   const handle = event.currentTarget as HTMLElement
@@ -45,21 +50,21 @@ const gridClasses = computed(() => {
   const n = pty.attachedSessions.length
   if (pty.layoutMode === 'columns') {
     if (n <= 1) return 'grid-cols-1 grid-rows-1'
-    if (n === 2) return 'grid-cols-1 grid-rows-2 sm:grid-cols-2 sm:grid-rows-1'
-    if (n === 3) return 'grid-cols-1 grid-rows-3 sm:grid-cols-3 sm:grid-rows-1'
-    return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 lg:grid-rows-1'
+    if (n === 2) return 'grid-cols-1 grid-rows-2 @xl:grid-cols-2 @xl:grid-rows-1'
+    if (n === 3) return 'grid-cols-1 grid-rows-3 @xl:grid-cols-2 @xl:grid-rows-2 @4xl:grid-cols-3 @4xl:grid-rows-1'
+    return 'grid-cols-1 @xl:grid-cols-2 @5xl:grid-cols-4 @5xl:grid-rows-1'
   }
   if (n <= 1) return 'grid-cols-1 grid-rows-1'
-  if (n === 2) return 'grid-cols-1 grid-rows-2 sm:grid-cols-2 sm:grid-rows-1'
-  if (n === 3 || n === 4) return 'grid-cols-1 sm:grid-cols-2 sm:grid-rows-2'
-  return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 lg:grid-rows-2'
+  if (n === 2) return 'grid-cols-1 grid-rows-2 @xl:grid-cols-2 @xl:grid-rows-1'
+  if (n === 3 || n === 4) return 'grid-cols-1 @xl:grid-cols-2 @xl:grid-rows-2'
+  return 'grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3 @4xl:grid-rows-2'
 })
 
 function paneSpanClass(sessionId: string): string | undefined {
   if (pty.zoomedId !== null) return undefined
   const index = pty.attachedSessions.findIndex((session) => session.id === sessionId)
   if (pty.layoutMode === 'auto' && pty.attachedSessions.length === 3 && index === 2) {
-    return 'sm:col-span-2'
+    return '@xl:col-span-2'
   }
   return undefined
 }
@@ -67,11 +72,15 @@ function paneSpanClass(sessionId: string): string | undefined {
 
 <template>
   <section
-    v-show="pty.workspaceOpen"
+    v-show="isVisible"
     :aria-label="t('terminal.workspace.aria')"
-    class="fixed right-0 bottom-0 z-45 flex flex-col border-l border-line bg-paper"
-    :class="pty.dockMode ? 'border-t border-graphite-soft shadow-bar' : 'top-10'"
-    :style="{ left: 'var(--rail-w, 88px)', height: pty.dockMode ? pty.dockHeight : undefined }"
+    class="@container flex flex-col bg-paper"
+    :class="
+      pty.dockMode
+        ? 'fixed right-0 bottom-0 z-45 border-t border-l border-line border-t-graphite-soft shadow-bar'
+        : 'min-h-0 min-w-0 flex-1'
+    "
+    :style="pty.dockMode ? { left: 'var(--rail-w, 88px)', height: pty.dockHeight } : undefined"
     data-testid="real-terminal-workspace"
   >
     <div
@@ -157,7 +166,7 @@ function paneSpanClass(sessionId: string): string | undefined {
     >
       {{ t('terminal.workspace.restoring') }}
     </div>
-    <div v-else class="grid min-h-0 flex-1 gap-px bg-term-line" :class="gridClasses">
+    <div v-else class="grid min-h-0 flex-1 auto-rows-fr gap-px bg-term-line" :class="gridClasses">
       <PtyTerminalPane
         v-for="session in pty.sessions"
         v-show="!pty.isDetached(session.id) && (pty.zoomedId === null || pty.zoomedId === session.id)"

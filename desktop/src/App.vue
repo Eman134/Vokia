@@ -79,6 +79,7 @@ const railWidth = computed(() => {
 watchEffect(() => document.documentElement.style.setProperty('--rail-w', `${railWidth.value}px`))
 
 const editorAreaRef = ref<HTMLElement | null>(null)
+const terminalsTabActive = computed(() => ptyTerminals.workspaceOpen && !ptyTerminals.docked)
 const showEditorPane = computed(
   () =>
     workspaceTree.openFiles.length > 0 &&
@@ -242,7 +243,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <AppTopBar v-if="showTopBar" />
         <div ref="editorAreaRef" class="relative flex min-h-0 min-w-0 flex-1">
-          <div v-show="!isEditorFull" class="flex min-h-0 min-w-0 flex-1">
+          <div v-show="!isEditorFull && !terminalsTabActive" class="flex min-h-0 min-w-0 flex-1">
             <template v-if="pageViews">
               <component :is="view" v-for="(view, index) in pageViews" :key="index" />
             </template>
@@ -253,6 +254,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
               :text="t('app.unbuiltPage')"
             />
           </div>
+          <RealTerminalWorkspace :hidden-by-editor="isEditorFull" />
           <template v-if="showEditorPane">
             <div
               v-if="workspaceTree.editorLayout === 'split' || workspaceTree.editorLayout === 'full'"
@@ -290,7 +292,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
     </div>
     <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && !workspaceTree.pinned" />
     <WorkspaceTreeEdgeTab v-if="shellLayout.showFilesEdgeTab" />
-    <ActionBar v-if="shellLayout.showActionBar" @compose="backlog.startRequest()" />
+    <ActionBar v-if="shellLayout.showActionBar && !terminalsTabActive" @compose="backlog.startRequest()" />
   </div>
   <SplashScreen v-else />
   <NewRequestDialog />
@@ -299,7 +301,6 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   <ProviderSetupDialog />
   <GlobalSearchDialog />
   <TerminalModelPalette />
-  <RealTerminalWorkspace />
   <ProviderProblemsCard />
   <UpdatePrompt />
   <CelebrationOverlay />

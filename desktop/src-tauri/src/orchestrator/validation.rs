@@ -176,6 +176,22 @@ pub(super) async fn on_flow_end(
         return emit_backlog_changed(app, project_id);
     }
     if matches!(check, FinalCheck::Passed { .. }) {
+        if let Ok(report) = super::verification_gate::run_for_project(app, project_id, Some(item_id)).await {
+            if !report.skipped {
+                if report.passed {
+                    let _ = db.add_card_activity(
+                        project_id,
+                        item_id,
+                        &format!("Verification Gate aprovado: {}", report.summary),
+                    );
+                } else {
+                    let tail = report.failure_tail.unwrap_or(report.summary);
+                    check = FinalCheck::Failed(vec![tail]);
+                }
+            }
+        }
+    }
+    if matches!(check, FinalCheck::Passed { .. }) {
         if let Some(objection) = advisor::review_delivery(app, project_id, item_id).await {
             check = FinalCheck::Failed(vec![format!("revisão do Advisor: {objection}")]);
         }
@@ -256,6 +272,59 @@ pub(crate) fn submit_card_for_review(
     let mut item = db.read_card(project_id, item_id)?;
     while let Some(parent_id) = item.parent.as_deref() {
         item = db.read_card(project_id, parent_id)?;
+    }
+    if let Ok(report) = super::verification_gate::run_for_project_blocking(app, project_id, Some(&item.id)) {
+        if !report.skipped {
+            if report.passed {
+                let _ = db.add_card_activity(
+                    project_id,
+                    &item.id,
+                    &format!("Verification Gate aprovado: {}", report.summary),
+                );
+            } else {
+                let tail = report.failure_tail.unwrap_or_else(|| report.summary.clone());
+                let attempt = item.auto_attempts + 1;
+                if attempt >= report.max_attempts {
+                    let _ = db.add_card_activity(
+                        project_id,
+                        &item.id,
+                        &format!("Verification Gate bloqueado após {attempt} tentativa(s): {}", report.summary),
+                    );
+                    let _ = open_decision(
+                        app,
+                        state,
+                        leader,
+                        project_id,
+                        Some(&item.id),
+                        &item.title,
+                        SlotDecision {
+                            kind: DecisionKind::AcaoManual,
+                            title: "Verification Gate falhou".to_string(),
+                            detail: tail.clone(),
+                            options: vec!["Tentar novamente".to_string(), "Ignorar e revisar".to_string()],
+                        },
+                    );
+                    let _ = emit_state(
+                        app,
+                        project_id,
+                        leader.clone(),
+                        AgentState::Waiting,
+                        Some(&item.id),
+                    );
+                    return Err(FlowError::VerificationFailed(format!(
+                        "Verification Gate atingiu o limite de {attempt} tentativa(s) e pausou para decisão do usuário:\n{tail}"
+                    )));
+                }
+                db.bump_auto_attempts(project_id, &item.id)?;
+                db.add_card_activity(
+                    project_id,
+                    &item.id,
+                    &format!("Verification Gate falhou (tentativa {attempt}/{}): {}", report.max_attempts, report.summary),
+                )?;
+                emit_backlog_changed(app, project_id)?;
+                return Err(FlowError::VerificationFailed(tail));
+            }
+        }
     }
     if item.column.as_deref() != Some("Done") && item.column.as_deref() != Some("In review") {
         db.advance_card(project_id, &item.id, "In review")?;

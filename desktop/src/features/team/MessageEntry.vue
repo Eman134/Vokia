@@ -61,6 +61,7 @@ import { runTitleOf } from '../backlog/runPrompt'
 import { useProjects } from '../projects/useProjects'
 import { useRequests } from './useRequests'
 import ContextGraphModal from '../memory/ContextGraphModal.vue'
+import TurnCheckpointAction from './TurnCheckpointAction.vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiIcon from '../../ui/UiIcon.vue'
@@ -525,6 +526,12 @@ const graphModalMeta = computed(() => {
             <path d="M4.8 4.8 7 10.7M11.2 4.8 9 10.7M5 4h6" />
           </svg>
         </button>
+        <TurnCheckpointAction
+          v-if="entry.itemId && entry.projectId"
+          :project-id="entry.projectId"
+          :card-id="entry.itemId"
+          :message-time="entry.time"
+        />
       </div>
       <ul v-if="protocolRow" :class="[EXCHANGE_TEXT_CLASSES, 'flex min-w-0 flex-col']">
         <ActivityRow :row="protocolRow" />
@@ -679,6 +686,12 @@ const graphModalMeta = computed(() => {
             <path d="M4.8 4.8 7 10.7M11.2 4.8 9 10.7M5 4h6" />
           </svg>
         </button>
+        <TurnCheckpointAction
+          v-if="entry.itemId && entry.projectId"
+          :project-id="entry.projectId"
+          :card-id="entry.itemId"
+          :message-time="entry.time"
+        />
       </div>
       <TurnPlanCard v-if="messagePlan" :plan="messagePlan" :status="messagePlanStatus" class="my-1" />
       <ActivityRun v-if="entry.activity" :activity="entry.activity" />

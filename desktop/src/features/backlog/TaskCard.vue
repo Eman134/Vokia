@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useProjects } from '../projects/useProjects'
+import { cachedCardGitStatus, loadCardGitStatus } from './cardDeliveryApi'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiBadge from '../../ui/UiBadge.vue'
 import UiIcon from '../../ui/UiIcon.vue'
@@ -92,7 +94,24 @@ const CHECK_PATH = 'M3.5 8.5 6.5 11.5 12.5 5'
 const LIVE_CANVAS_ICON = 'M2 2.5h5v4H2zM9 2.5h5v4H9zM2 9.5h5v4H2zM9 9.5h5v4H9z'
 
 const roster = useRoster()
+const projects = useProjects()
 const terminalCanvas = useTerminalCanvas()
+
+const gitStatus = computed(() => {
+  const projectId = projects.selected?.id
+  if (!projectId || !props.item.worktreePath) return null
+  return cachedCardGitStatus(projectId, props.item.id)
+})
+
+watch(
+  () => [projects.selected?.id, props.item.id, props.item.worktreePath] as const,
+  ([projectId, itemId, worktreePath]) => {
+    if (projectId && worktreePath) {
+      void loadCardGitStatus(projectId, itemId)
+    }
+  },
+  { immediate: true },
+)
 const itemUsage = useItemUsage(() => props.item.id)
 const usageText = computed(() => formatItemUsage(itemUsage.value))
 const displayId = computed(() => props.item.publicId ?? props.item.id)
@@ -268,6 +287,41 @@ function onCardClick(event: MouseEvent): void {
       <span v-if="extraTagsCount > 0" class="text-tiny text-muted">+{{ extraTagsCount }}</span>
     </div>
     <p v-if="usageText && !isCompact" class="hidden text-meta text-muted xl:block" data-testid="card-usage">{{ usageText }}</p>
+    <div
+      v-if="gitStatus && gitStatus.hasWorktree && !isCompact"
+      class="flex flex-wrap items-center gap-1.5 text-tiny text-muted"
+      data-testid="card-git-status"
+      @click.stop
+    >
+      <span v-if="gitStatus.branch" class="max-w-[140px] truncate rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-ink">
+        {{ gitStatus.branch }}
+      </span>
+      <span
+        v-if="gitStatus.additions > 0 || gitStatus.deletions > 0"
+        class="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono"
+      >
+        <span class="text-ok">+{{ gitStatus.additions }}</span>
+        <span class="ml-1 text-danger">-{{ gitStatus.deletions }}</span>
+      </span>
+      <a
+        v-if="gitStatus.prUrl"
+        :href="gitStatus.prUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-ink hover:border-accent"
+        :class="{
+          'text-danger': gitStatus.ciStatus === 'failed',
+          'text-ok': gitStatus.ciStatus === 'passed',
+        }"
+      >
+        PR #{{ gitStatus.prNumber }}
+        <template v-if="gitStatus.prState === 'merged'"> · {{ t('delivery.pr.merged') }}</template>
+        <template v-else-if="gitStatus.prState === 'closed'"> · {{ t('delivery.pr.closed') }}</template>
+        <template v-else-if="gitStatus.ciStatus === 'failed'"> · {{ t('delivery.pr.ciFailed') }}</template>
+        <template v-else-if="gitStatus.ciStatus === 'passed'"> · {{ t('delivery.pr.ciPassed') }}</template>
+        <template v-else-if="gitStatus.ciStatus === 'running'"> · {{ t('delivery.pr.ciRunning') }}</template>
+      </a>
+    </div>
     <p v-if="item.error" role="alert" class="text-caption font-semibold text-danger">
       {{ t('backlog.card.readError', { reason: item.error.reason }) }}
     </p>

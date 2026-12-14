@@ -168,8 +168,8 @@ onUnmounted(() => {
     :style="{ width: `${tree.width}px` }"
     :class="
       tree.pinned
-        ? 'relative flex h-full min-h-0 shrink-0 flex-col border-l border-line bg-surface'
-        : 'fixed right-3 top-14 bottom-16 z-40 flex flex-col rounded-md border border-line bg-surface shadow-paper'
+        ? 'relative flex h-full min-h-0 max-w-[45vw] shrink-0 flex-col border-l border-line bg-surface max-sm:max-w-[55vw]'
+        : 'fixed right-3 top-14 bottom-16 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col rounded-md border border-line bg-surface shadow-paper'
     "
   >
     <div

@@ -32,8 +32,11 @@ const WHISPER_CLI_BIN_NAME: &str = "whisper-cli.exe";
 const WHISPER_CLI_BIN_NAME: &str = "whisper-cli";
 
 #[cfg(windows)]
-const WHISPER_BIN_ARCHIVE_URL: &str =
-    "https://github.com/ggml-org/whisper.cpp/releases/latest/download/whisper-bin-x64.zip";
+const WHISPER_RELEASES_API_URL: &str =
+    "https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=10";
+#[cfg(windows)]
+const WHISPER_BIN_ARCHIVE_FALLBACK_URL: &str =
+    "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip";
 
 const DEFAULT_MODEL_ID: &str = "base";
 const DEFAULT_LANGUAGE: &str = "auto";
@@ -269,6 +272,39 @@ pub async fn download_model(app: &AppHandle, model_id: &str) -> Result<WhisperSt
 }
 
 #[cfg(windows)]
+async fn resolve_whisper_bin_archive_url(client: &reqwest::Client) -> String {
+    let Ok(resp) = client
+        .get(WHISPER_RELEASES_API_URL)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+    else {
+        return WHISPER_BIN_ARCHIVE_FALLBACK_URL.to_string();
+    };
+    let Ok(releases) = resp.json::<serde_json::Value>().await else {
+        return WHISPER_BIN_ARCHIVE_FALLBACK_URL.to_string();
+    };
+    let Some(items) = releases.as_array() else {
+        return WHISPER_BIN_ARCHIVE_FALLBACK_URL.to_string();
+    };
+    for release in items {
+        let Some(assets) = release.get("assets").and_then(|v| v.as_array()) else {
+            continue;
+        };
+        for asset in assets {
+            let name = asset.get("name").and_then(|v| v.as_str());
+            let url = asset.get("browser_download_url").and_then(|v| v.as_str());
+            if name == Some("whisper-bin-x64.zip") {
+                if let Some(found) = url {
+                    return found.to_string();
+                }
+            }
+        }
+    }
+    WHISPER_BIN_ARCHIVE_FALLBACK_URL.to_string()
+}
+
+#[cfg(windows)]
 async fn download_whisper_binary(
     app: &AppHandle,
     client: &reqwest::Client,
@@ -276,10 +312,11 @@ async fn download_whisper_binary(
     model_id: &str,
 ) -> Result<(), String> {
     let zip_path = bin_dir(root).join("whisper-bin-x64.zip");
+    let archive_url = resolve_whisper_bin_archive_url(client).await;
     download_file_with_progress(
         app,
         client,
-        WHISPER_BIN_ARCHIVE_URL,
+        &archive_url,
         &zip_path,
         "binary",
         model_id,

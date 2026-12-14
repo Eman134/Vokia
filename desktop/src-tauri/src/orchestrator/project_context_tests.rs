@@ -18,6 +18,11 @@ fn tok2_ember_recebe_identidade_sem_bloco_da_arvore() {
         last_activity_at: None,
         setup_command: None,
         teardown_command: None,
+        worktree_copy_paths: None,
+        worktree_cache_node: false,
+        worktree_cache_rust: false,
+        verification_commands: None,
+        verification_max_attempts: 3,
     };
     let ember = project_context_without_tree(&project);
 
@@ -128,6 +133,11 @@ fn project_at(dir: &std::path::Path) -> Project {
         last_activity_at: None,
         setup_command: None,
         teardown_command: None,
+        worktree_copy_paths: None,
+        worktree_cache_node: false,
+        worktree_cache_rust: false,
+        verification_commands: None,
+        verification_max_attempts: 3,
     }
 }
 

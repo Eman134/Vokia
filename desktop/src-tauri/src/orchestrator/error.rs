@@ -45,6 +45,7 @@ pub enum FlowError {
     Orchestration(DbError),
     CardStart { item_id: String, source: DbError },
     PlanStage(String),
+    VerificationFailed(String),
     Runs(DbError),
     Team(AgentError),
     Worktree(WorktreeError),
@@ -114,6 +115,7 @@ impl fmt::Display for FlowError {
                 write!(f, "Não foi possível iniciar o card {item_id}: {source}")
             }
             FlowError::PlanStage(reason) => write!(f, "{reason}"),
+            FlowError::VerificationFailed(reason) => write!(f, "{reason}"),
             FlowError::Runs(error) => {
                 write!(f, "Não foi possível atualizar os pedidos interrompidos: {error}")
             }

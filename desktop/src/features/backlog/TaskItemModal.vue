@@ -26,6 +26,8 @@ import { FIBONACCI_EFFORT_META } from './effort'
 import { useFeed } from '../team/useFeed'
 import { useDecisions } from '../decisions/useDecisions'
 import TaskBtwDialog from './TaskBtwDialog.vue'
+import CardDiffModal from './CardDiffModal.vue'
+import { openCardPr, checkCardPr, type PrStatusReport } from './cardDeliveryApi'
 import { useProjects } from '../projects/useProjects'
 import { fetchPlanArtifact, setArtifactCriterion, type PlanArtifactDetail } from '../artifacts/artifactApi'
 import ContextGraphModal from '../memory/ContextGraphModal.vue'
@@ -572,6 +574,39 @@ function pickOption(question: TriageQuestion, option: string): void {
 
 const graphModalOpen = ref(false)
 const projects = useProjects()
+const diffModalOpen = ref(false)
+const prOpening = ref(false)
+const prReport = ref<PrStatusReport | null>(null)
+const prError = ref<string | null>(null)
+
+async function triggerOpenPr() {
+  const projectId = projects.selected?.id
+  const current = item.value
+  if (!projectId || !current || prOpening.value) return
+  prOpening.value = true
+  prError.value = null
+  try {
+    prReport.value = await openCardPr(projectId, current.id)
+    await backlog.load(projectId)
+  } catch (err) {
+    prError.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    prOpening.value = false
+  }
+}
+
+watch(
+  () => [item.value?.id, item.value?.branch, projects.selected?.id] as const,
+  async ([itemId, branch, projectId]) => {
+    if (!projectId || !itemId || !branch) return
+    try {
+      prReport.value = await checkCardPr(projectId, itemId)
+    } catch {
+      // ignora quando não há PR vinculado ainda
+    }
+  },
+  { immediate: true },
+)
 
 const taskGraphContext = computed(() => {
   const current = item.value
@@ -1299,6 +1334,16 @@ watch(
                 <UiButton
                   variant="quiet"
                   size="lg"
+                  :disabled="!item.worktreePath"
+                  :title="item.worktreePath ? t('delivery.diff.openButton') : t('delivery.diff.noWorktreeReason')"
+                  data-testid="open-card-diff"
+                  @press="diffModalOpen = true"
+                >
+                  {{ t('delivery.diff.openButton') }}
+                </UiButton>
+                <UiButton
+                  variant="quiet"
+                  size="lg"
                   data-testid="return-to-ready"
                   @press="requestingReviewChange = true"
                 >
@@ -1316,6 +1361,27 @@ watch(
             </template>
 
             <template v-else-if="column === DONE_COLUMN_NAME">
+              <UiButton
+                v-if="item.branch && !prReport?.prUrl"
+                variant="primary"
+                size="lg"
+                :disabled="prOpening || (prReport !== null && (!prReport.ghAvailable || !prReport.ghAuthenticated))"
+                :title="prReport?.ghReason ?? t('delivery.pr.openButton')"
+                data-testid="open-card-pr"
+                @press="void triggerOpenPr()"
+              >
+                {{ prOpening ? t('delivery.pr.opening') : t('delivery.pr.openButton') }}
+              </UiButton>
+              <a
+                v-if="prReport?.prUrl"
+                :href="prReport.prUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 rounded-md border border-line bg-surface-2 px-2.5 py-1 text-caption text-ink hover:border-accent"
+              >
+                PR #{{ prReport.prNumber }} · {{ prReport.ciStatus }}
+              </a>
+              <span v-if="prError" class="text-caption text-danger">{{ prError }}</span>
               <template v-if="autoClosed">
                 <input
                   v-if="reopening"
@@ -1423,6 +1489,19 @@ watch(
         </div>
       </div>
     </Teleport>
+
+    <CardDiffModal
+      v-if="diffModalOpen && projects.selected?.id"
+      :open="diffModalOpen"
+      :project-id="projects.selected.id"
+      :item-id="item.id"
+      :item-title="item.title"
+      :can-review-actions="column === 'In review'"
+      @close="diffModalOpen = false"
+      @returned="projects.selected?.id && void backlog.load(projects.selected.id)"
+      @accepted="projects.selected?.id && void backlog.load(projects.selected.id)"
+      @card-created="projects.selected?.id && void backlog.load(projects.selected.id)"
+    />
 
     <ContextGraphModal
       v-if="graphModalOpen"

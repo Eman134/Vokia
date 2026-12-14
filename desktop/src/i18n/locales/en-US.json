@@ -913,7 +913,44 @@
       "viewTechnicalDetail": "View technical detail",
       "graphTitle": "Message graph and context"
     },
-    "usage": {
+    "delivery": {
+    "diff": {
+      "openButton": "View diff",
+      "noWorktreeReason": "Unavailable: card has no active worktree",
+      "title": "Diff · {id}",
+      "scopeLastTurn": "Last turn",
+      "scopeCard": "Card",
+      "scopeBranch": "Branch vs main",
+      "loading": "Loading diff…",
+      "empty": "No changes found in this scope.",
+      "addComment": "Comment on this line",
+      "commentPlaceholder": "Describe the requested change for this line…",
+      "saveDraft": "Add comment",
+      "draftComments": "{count} draft comment(s)",
+      "turnIntoCard": "Turn into card",
+      "returnToAuthor": "Return to author",
+      "accept": "Accept"
+    },
+    "pr": {
+      "openButton": "Open PR",
+      "opening": "Opening PR…",
+      "merged": "merged",
+      "closed": "closed",
+      "ciFailed": "CI failed",
+      "ciPassed": "CI passed",
+      "ciRunning": "CI running"
+    }
+  },
+  "checkpoints": {
+    "revertBeforeTurn": "Revert to before this turn",
+    "agentBusyReason": "Unavailable while {agent} is working in this worktree",
+    "checkingFiles": "Checking files to restore…",
+    "confirmRestore": "Restore {count} file(s) to the state before this turn? Later changes will be discarded.",
+    "confirmAction": "Restore",
+    "restoring": "Restoring…",
+    "restored": "Restored"
+  },
+  "usage": {
       "provider": "Provider",
       "model": "Model",
       "input": "Input",
@@ -1748,7 +1785,16 @@
       "deleteHint": "Removes the project from Vokia. The folder on disk stays intact.",
       "automationIntro": "Optional commands Vokia runs in each backlog item's worktree.",
       "setupCommandPlaceholder": "npm install",
-      "teardownCommandPlaceholder": "docker compose down"
+      "teardownCommandPlaceholder": "docker compose down",
+      "worktreeCopyPathsLabel": "Local files to copy (copyPaths)",
+      "worktreeCopyPathsHint": "Relative paths separated by comma or newline (e.g., .env, .env.local, .npmrc).",
+      "worktreeCopyPathsPlaceholder": ".env, .env.local",
+      "worktreeCacheNodeLabel": "Reuse node_modules via link when lockfile matches",
+      "worktreeCacheRustLabel": "Share CARGO_TARGET_DIR across project worktrees",
+      "verificationCommandsLabel": "Pre-review Verification Gate (one command per line)",
+      "verificationCommandsHint": "Run in order inside the worktree before moving a card to In review.",
+      "verificationCommandsPlaceholder": "npm run typecheck\ncargo test --quiet",
+      "verificationMaxAttemptsLabel": "Automatic retries before pausing"
     },
     "permissionRules": {
       "label": "Always allowed permissions",
@@ -2391,6 +2437,10 @@
     "consentDeny": "Don't enable",
     "consentAllowedMessage": "Firecrawl enabled · {agent} can use it",
     "consentDeniedMessage": "Firecrawl declined · {agent} continues without it",
+    "commandConfirmAllow": "Confirm action",
+    "commandConfirmDeny": "Cancel",
+    "commandConfirmedMessage": "You confirmed for {agent}: {subject}",
+    "commandCancelledMessage": "You cancelled for {agent}: {subject}",
     "checkpointApprove": "Approve and continue",
     "checkpointApprovedMessage": "You approved {agent}'s stage: {subject}",
     "checkpointAdjust": "Ask for changes",
@@ -3096,6 +3146,43 @@
         }
       }
     }
+  },
+  "delivery": {
+    "diff": {
+      "openButton": "View diff",
+      "noWorktreeReason": "Unavailable: card has no active worktree",
+      "title": "Diff · {id}",
+      "scopeLastTurn": "Last turn",
+      "scopeCard": "Card",
+      "scopeBranch": "Branch vs main",
+      "loading": "Loading diff…",
+      "empty": "No changes found in this scope.",
+      "addComment": "Comment on this line",
+      "commentPlaceholder": "Describe the requested change for this line…",
+      "saveDraft": "Add comment",
+      "draftComments": "{count} draft comment(s)",
+      "turnIntoCard": "Turn into card",
+      "returnToAuthor": "Return to author",
+      "accept": "Accept"
+    },
+    "pr": {
+      "openButton": "Open PR",
+      "opening": "Opening PR…",
+      "merged": "merged",
+      "closed": "closed",
+      "ciFailed": "CI failed",
+      "ciPassed": "CI passed",
+      "ciRunning": "CI running"
+    }
+  },
+  "checkpoints": {
+    "revertBeforeTurn": "Revert to before this turn",
+    "agentBusyReason": "Unavailable while {agent} is working in this worktree",
+    "checkingFiles": "Checking files to restore…",
+    "confirmRestore": "Restore {count} file(s) to the state before this turn? Later changes will be discarded.",
+    "confirmAction": "Restore",
+    "restoring": "Restoring…",
+    "restored": "Restored"
   },
   "usage": {
     "ariaEmpty": "Plan usage: no data",

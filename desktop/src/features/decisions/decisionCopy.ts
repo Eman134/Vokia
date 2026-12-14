@@ -80,6 +80,34 @@ const ALWAYS_ACTION: CardAction = {
 // Espelham CONSENT_ALLOW/CONSENT_DENY de src-tauri/src/orchestrator/firecrawl_consent.rs: o backend compara o texto exato.
 export const CONSENT_ALLOW_ANSWER = 'Ativar Firecrawl'
 export const CONSENT_DENY_ANSWER = 'Não ativar'
+// Espelham COMMAND_CONFIRM_ALLOW/COMMAND_CONFIRM_DENY de src-tauri/src/orchestrator/command_consent.rs.
+export const COMMAND_CONFIRM_ALLOW_ANSWER = 'Confirmar ação'
+export const COMMAND_CONFIRM_DENY_ANSWER = 'Cancelar'
+
+export function isCommandConfirmation(kind: CardKind, options: readonly string[]): boolean {
+  return (
+    kind === 'consentimento' &&
+    options.includes(COMMAND_CONFIRM_ALLOW_ANSWER) &&
+    options.includes(COMMAND_CONFIRM_DENY_ANSWER)
+  )
+}
+
+const COMMAND_CONFIRM_ACTIONS: readonly CardAction[] = [
+  {
+    id: 'command-confirm-allow',
+    get label() { return t('decisions.commandConfirmAllow') },
+    variant: 'approve',
+    answer: COMMAND_CONFIRM_ALLOW_ANSWER,
+    message: (agent, subject) => t('decisions.commandConfirmedMessage', { agent, subject }),
+  },
+  {
+    id: 'command-confirm-deny',
+    get label() { return t('decisions.commandConfirmDeny') },
+    variant: 'danger',
+    answer: COMMAND_CONFIRM_DENY_ANSWER,
+    message: (agent, subject) => t('decisions.commandCancelledMessage', { agent, subject }),
+  },
+]
 
 const CONSENT_ACTIONS: readonly CardAction[] = [
   {
@@ -154,6 +182,7 @@ const PERMISSION_ACTIONS: readonly CardAction[] = [
 
 export function actionsFor(kind: CardKind, _agent: string, options: readonly string[] = []): CardAction[] {
   if (isCheckpoint(kind, options)) return [...CHECKPOINT_ACTIONS]
+  if (isCommandConfirmation(kind, options)) return [...COMMAND_CONFIRM_ACTIONS]
   switch (kind) {
     case 'aprovacao':
       return [APPROVE_ACTION, DENY_ACTION, ALWAYS_ACTION]

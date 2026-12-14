@@ -182,7 +182,7 @@ pub async fn handle_request(
 }
 
 // O pedido pode vir de quem não é o usuário (o líder devolvendo uma task reprovada pela validação automática).
-pub(super) async fn handle_request_from(
+pub(crate) async fn handle_request_from(
     app: &AppHandle,
     state: &AppState,
     request: &str,
@@ -2056,11 +2056,17 @@ async fn working_dir(
         return Ok(project_dir.to_path_buf());
     }
     let project = load_project(app, project_id)?;
-    let worktree = match worktree::ensure(
+    let accelerate = worktree::WorktreeAccelerate {
+        copy_paths: project.worktree_copy_paths.clone(),
+        cache_node: project.worktree_cache_node,
+        cache_rust: project.worktree_cache_rust,
+    };
+    let worktree = match worktree::ensure_with_options(
         project_dir,
         &root,
         &resolved.target_item_id,
         project.setup_command.as_deref(),
+        &accelerate,
     )
     .await
     {

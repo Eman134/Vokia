@@ -69,6 +69,20 @@ pub struct ProjectEdit {
     setup_command: Option<String>,
     #[serde(default)]
     teardown_command: Option<String>,
+    #[serde(default)]
+    worktree_copy_paths: Option<String>,
+    #[serde(default)]
+    worktree_cache_node: bool,
+    #[serde(default)]
+    worktree_cache_rust: bool,
+    #[serde(default)]
+    verification_commands: Option<String>,
+    #[serde(default = "default_verification_max_attempts")]
+    verification_max_attempts: i64,
+}
+
+fn default_verification_max_attempts() -> i64 {
+    3
 }
 
 struct CreateGuard;
@@ -135,6 +149,18 @@ pub fn update_project(db: &Db, id: i64, edit: ProjectEdit) -> Result<Project, Pr
     ensure_known_color(&edit.color)?;
     let setup_command = normalize_lifecycle_command(edit.setup_command, "preparo")?;
     let teardown_command = normalize_lifecycle_command(edit.teardown_command, "encerramento")?;
+    let worktree_copy_paths = edit
+        .worktree_copy_paths
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_string);
+    let verification_commands = edit
+        .verification_commands
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_string);
     Ok(db.update_project(
         id,
         &edit.name,
@@ -143,6 +169,11 @@ pub fn update_project(db: &Db, id: i64, edit: ProjectEdit) -> Result<Project, Pr
         &edit.color,
         setup_command.as_deref(),
         teardown_command.as_deref(),
+        worktree_copy_paths.as_deref(),
+        edit.worktree_cache_node,
+        edit.worktree_cache_rust,
+        verification_commands.as_deref(),
+        edit.verification_max_attempts,
     )?)
 }
 
@@ -185,6 +216,11 @@ pub async fn create_project(db: &Db, input: NewProjectInput) -> Result<Project, 
             color,
             None,
             None,
+            None,
+            false,
+            false,
+            None,
+            3,
         )?),
         None => Ok(project),
     }

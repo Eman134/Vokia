@@ -19,7 +19,10 @@ mod error;
 pub(crate) mod fallback;
 pub(crate) mod firecrawl_consent;
 mod flow;
+pub(crate) mod card_diff;
 pub(crate) mod git_checkpoint;
+pub(crate) mod pr_watch;
+pub(crate) mod verification_gate;
 mod goal;
 mod loop_guard;
 mod markers;
@@ -55,7 +58,8 @@ pub use error::{FlowError, RequestOutcome};
 pub use flow::{answer_decision, dismiss_decision, handle_request, report_failure, request_target};
 pub use shutdown::graceful_shutdown;
 pub(crate) use flow::{
-    publish_plan_stage_change, schedule_done_cleanup, spawn_dead_worktree_sweeper, spawn_delegation_watchdog,
+    handle_request_from, publish_plan_stage_change, schedule_done_cleanup,
+    spawn_dead_worktree_sweeper, spawn_delegation_watchdog,
 };
 pub(crate) use memory_review::{
     capture_review_snapshot, schedule_memory_review, spawn_memory_review_idle_watcher,

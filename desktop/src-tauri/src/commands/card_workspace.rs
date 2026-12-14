@@ -187,12 +187,18 @@ pub(crate) async fn apply(
             existing_branch: input.use_existing_branch,
             copy_from,
         };
-        let created = worktree::create_with(
+        let accelerate = worktree::WorktreeAccelerate {
+            copy_paths: project.worktree_copy_paths.clone(),
+            cache_node: project.worktree_cache_node,
+            cache_rust: project.worktree_cache_rust,
+        };
+        let created = worktree::create_with_options(
             project_dir,
             &worktrees_root(app, project_id)?,
             item_id,
             &request,
             project.setup_command.as_deref(),
+            &accelerate,
         )
         .await
         .map_err(|error| error.localized(locale))?;
