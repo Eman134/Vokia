@@ -633,6 +633,22 @@
         "description": "Restaura o working tree do projeto para um checkpoint refs/vokia/... (salva backup antes); exige confirmação do usuário.",
         "whenToUse": "Para desfazer mudanças de um turno voltando ao checkpoint salvo."
       },
+      "restore_checkpoint": {
+        "description": "Alias para restore_turn_checkpoint: restaura o working tree para um checkpoint refs/vokia/...; exige confirmação do usuário.",
+        "whenToUse": "Para desfazer mudanças de um turno voltando ao checkpoint salvo."
+      },
+      "preview_turn_checkpoint": {
+        "description": "Mostra quantos arquivos serão alterados ao restaurar um checkpoint e se há agente trabalhando no card.",
+        "whenToUse": "Antes de restaurar um checkpoint para informar impacto e verificar bloqueios."
+      },
+      "diff_turn_checkpoints": {
+        "description": "Compara dois checkpoints consecutivos (ou um checkpoint contra o working tree) e devolve o diff unificado.",
+        "whenToUse": "Para inspecionar o que mudou em um turno específico."
+      },
+      "run_project_checks": {
+        "description": "Executa os comandos do Verification Gate configurados no projeto (no worktree do card, se informado). Parâmetros: projectId, cardId (opcional).",
+        "whenToUse": "Para validar build, typecheck, testes e lint antes de chamar submit_for_review."
+      },
       "get_turn_plan": {
         "description": "Devolve o plano vivo de etapas do turno atual (ou mais recente) de um agente. Parâmetros: agent (obrigatório), projectId (opcional), cardId (opcional).",
         "whenToUse": "Para consultar o checklist de etapas em execução de um agente ou o último plano registrado para um card."

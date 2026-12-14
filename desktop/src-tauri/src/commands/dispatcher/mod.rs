@@ -162,6 +162,8 @@ const fn default_policy_for(name: &str) -> CommandPolicy {
         "list_agent_copies",
         "list_orch_events",
         "list_turn_checkpoints",
+        "preview_turn_checkpoint",
+        "diff_turn_checkpoints",
         "get_turn_plan",
         "list_providers",
         "check_provider_status",
@@ -279,7 +281,11 @@ fn is_project_scoped(name: &str) -> bool {
             | "list_orch_events"
             | "list_turn_checkpoints"
             | "create_turn_checkpoint"
+            | "preview_turn_checkpoint"
+            | "diff_turn_checkpoints"
             | "restore_turn_checkpoint"
+            | "restore_checkpoint"
+            | "run_project_checks"
             | "get_turn_plan"
             | "get_usage_analytics"
             | "global_search"
@@ -461,7 +467,11 @@ const COMMANDS: &[CommandMeta] = &[
     exposed("orchestration", "list_orch_events", schema_project_id),
     exposed("orchestration", "list_turn_checkpoints", schema_project_id),
     exposed("orchestration", "create_turn_checkpoint", empty_object_schema),
+    exposed("orchestration", "preview_turn_checkpoint", empty_object_schema),
+    exposed("orchestration", "diff_turn_checkpoints", empty_object_schema),
     confirm_by_user("orchestration", "restore_turn_checkpoint", empty_object_schema),
+    confirm_by_user("orchestration", "restore_checkpoint", empty_object_schema),
+    exposed("orchestration", "run_project_checks", schema_project_id),
     exposed("orchestration", "get_turn_plan", schema_get_turn_plan),
     exposed("providers", "list_providers", empty_object_schema),
     exposed("providers", "check_provider_status", schema_optional_id),
@@ -1114,7 +1124,21 @@ async fn run_inner(
             app,
             parse_args(arguments)?,
         )),
-        "restore_turn_checkpoint" => json_result(delivery::restore_turn_checkpoint_exec(
+        "restore_turn_checkpoint" | "restore_checkpoint" => {
+            json_result(delivery::restore_turn_checkpoint_exec(
+                app,
+                parse_args(arguments)?,
+            ))
+        }
+        "preview_turn_checkpoint" => json_result(delivery::preview_turn_checkpoint_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "diff_turn_checkpoints" => json_result(delivery::diff_turn_checkpoints_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "run_project_checks" => json_result(delivery::run_project_checks_exec(
             app,
             parse_args(arguments)?,
         )),

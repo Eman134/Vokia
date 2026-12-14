@@ -108,10 +108,27 @@ async fn execute(app: &AppHandle, binding: &Binding, shell: &ShellAccess, comman
     if let PermissionVerdict::Deny(reason) = authorize(app, binding, shell, command).await {
         return Item::Denied(reason);
     }
-    match shell_runner::run(&shell.dir, command, limit).await {
+    let extra_env = shell_env_for_project(app, binding.project_id);
+    match shell_runner::run_with_env(&shell.dir, command, limit, &extra_env).await {
         Ok(outcome) => Item::Ran(outcome),
         Err(error) => Item::Failed(describe_run_error(&error, locale_from_app(app))),
     }
+}
+
+fn shell_env_for_project(app: &AppHandle, project_id: i64) -> Vec<(String, String)> {
+    let db_state = app.state::<crate::db::DbState>();
+    let Ok(db) = db_state.require() else {
+        return Vec::new();
+    };
+    let Ok(project) = db.project(project_id) else {
+        return Vec::new();
+    };
+    crate::projects::worktree::cargo_target_env(
+        std::path::Path::new(&project.path),
+        project.worktree_cache_rust,
+    )
+    .into_iter()
+    .collect()
 }
 
 async fn authorize(app: &AppHandle, binding: &Binding, shell: &ShellAccess, command: &str) -> PermissionVerdict {

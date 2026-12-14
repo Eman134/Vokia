@@ -1342,6 +1342,11 @@ fn migrate_v20_consolidate_post_baseline(tx: &Transaction) -> rusqlite::Result<(
     }
     ensure_column(tx, "projects", "setup_command", "TEXT")?;
     ensure_column(tx, "projects", "teardown_command", "TEXT")?;
+    ensure_column(tx, "projects", "worktree_copy_paths", "TEXT")?;
+    ensure_column(tx, "projects", "worktree_cache_node", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(tx, "projects", "worktree_cache_rust", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(tx, "projects", "verification_commands", "TEXT")?;
+    ensure_column(tx, "projects", "verification_max_attempts", "INTEGER NOT NULL DEFAULT 3")?;
     ensure_column(tx, "orch_teams", "leader_agent", "TEXT")?;
     ensure_column(tx, "messages", "usage", "TEXT")?;
     ensure_column(tx, "messages", "task_result", "TEXT")?;

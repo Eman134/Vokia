@@ -913,7 +913,16 @@
       "viewTechnicalDetail": "Ver detalhe técnico",
       "graphTitle": "Grafo e contexto da mensagem"
     },
-    "usage": {
+    "checkpoints": {
+    "revertBeforeTurn": "Voltar para antes deste turno",
+    "agentBusyReason": "Indisponível enquanto {agent} trabalha neste worktree",
+    "checkingFiles": "Calculando arquivos a restaurar…",
+    "confirmRestore": "Restaurar {count} arquivo(s) para o estado anterior a este turno? Mudanças posteriores serão descartadas.",
+    "confirmAction": "Restaurar",
+    "restoring": "Restaurando…",
+    "restored": "Restaurado"
+  },
+  "usage": {
       "provider": "Provedor",
       "model": "Modelo",
       "input": "Entrada",
@@ -1748,7 +1757,16 @@
       "deleteHint": "Remove o projeto do Vokia. A pasta no disco continua intacta.",
       "automationIntro": "Comandos opcionais que o Vokia roda no worktree de cada item do backlog.",
       "setupCommandPlaceholder": "npm install",
-      "teardownCommandPlaceholder": "docker compose down"
+      "teardownCommandPlaceholder": "docker compose down",
+      "worktreeCopyPathsLabel": "Arquivos locais a copiar (copyPaths)",
+      "worktreeCopyPathsHint": "Caminhos relativos separados por vírgula ou quebra de linha (ex.: .env, .env.local, .npmrc).",
+      "worktreeCopyPathsPlaceholder": ".env, .env.local",
+      "worktreeCacheNodeLabel": "Reaproveitar node_modules via link quando o lockfile for idêntico",
+      "worktreeCacheRustLabel": "Compartilhar CARGO_TARGET_DIR entre worktrees do projeto",
+      "verificationCommandsLabel": "Verification Gate pré-revisão (um comando por linha)",
+      "verificationCommandsHint": "Executados em ordem na worktree antes de mover o card para Em revisão.",
+      "verificationCommandsPlaceholder": "npm run typecheck\ncargo test --quiet",
+      "verificationMaxAttemptsLabel": "Tentativas automáticas antes de pausar"
     },
     "permissionRules": {
       "label": "Permissões sempre permitidas",
@@ -3100,6 +3118,15 @@
         }
       }
     }
+  },
+  "checkpoints": {
+    "revertBeforeTurn": "Voltar para antes deste turno",
+    "agentBusyReason": "Indisponível enquanto {agent} trabalha neste worktree",
+    "checkingFiles": "Calculando arquivos a restaurar…",
+    "confirmRestore": "Restaurar {count} arquivo(s) para o estado anterior a este turno? Mudanças posteriores serão descartadas.",
+    "confirmAction": "Restaurar",
+    "restoring": "Restaurando…",
+    "restored": "Restaurado"
   },
   "usage": {
     "ariaEmpty": "Uso dos planos: sem dados",

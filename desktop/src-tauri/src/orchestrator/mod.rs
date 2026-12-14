@@ -20,6 +20,7 @@ pub(crate) mod fallback;
 pub(crate) mod firecrawl_consent;
 mod flow;
 pub(crate) mod git_checkpoint;
+pub(crate) mod verification_gate;
 mod goal;
 mod loop_guard;
 mod markers;

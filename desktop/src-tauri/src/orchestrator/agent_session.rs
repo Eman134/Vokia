@@ -88,6 +88,7 @@ pub(super) async fn ask_step(
         item_id.map(str::to_string),
     );
     console.started();
+    auto_turn_checkpoint(exchange, agent).await;
     let result = run_step(exchange, sessions, agent, prompts, &console).await;
     if result.is_err() {
         if let Some(partial) = console.take_last_activity() {
@@ -97,6 +98,45 @@ pub(super) async fn ask_step(
     console.finished(&result);
     state.economy.mark_turn_end(agent);
     result
+}
+
+async fn auto_turn_checkpoint(exchange: &Exchange<'_>, agent: &Agent) {
+    let Some(item_id) = exchange.item_id else {
+        return;
+    };
+    let project_id = exchange.key.project_id;
+    let worktree_dir = {
+        let db_state = exchange.app.state::<crate::db::DbState>();
+        let Some(db) = db_state.db() else {
+            return;
+        };
+        let Ok(card) = db.read_card(project_id, item_id) else {
+            return;
+        };
+        if card.worktree_path.as_deref().is_none_or(|p| p.trim().is_empty()) {
+            return;
+        }
+        exchange.project.dir.to_path_buf()
+    };
+    let card_id = item_id.to_string();
+    let label = format!("antes do turno de {agent}");
+    let _ = tokio::task::spawn_blocking(move || {
+        let next_turn = crate::orchestrator::git_checkpoint::list_turn_checkpoints(
+            &worktree_dir,
+            Some(&card_id),
+        )
+        .map(|items| items.iter().map(|c| c.turn).max().unwrap_or(0) + 1)
+        .unwrap_or(1);
+        if let Err(error) = crate::orchestrator::git_checkpoint::create_turn_checkpoint(
+            &worktree_dir,
+            &card_id,
+            next_turn,
+            &label,
+        ) {
+            eprintln!("Aviso: falha ao gravar checkpoint automático de {card_id}: {error}");
+        }
+    })
+    .await;
 }
 
 async fn run_step(

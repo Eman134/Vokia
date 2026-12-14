@@ -2056,11 +2056,17 @@ async fn working_dir(
         return Ok(project_dir.to_path_buf());
     }
     let project = load_project(app, project_id)?;
-    let worktree = match worktree::ensure(
+    let accelerate = worktree::WorktreeAccelerate {
+        copy_paths: project.worktree_copy_paths.clone(),
+        cache_node: project.worktree_cache_node,
+        cache_rust: project.worktree_cache_rust,
+    };
+    let worktree = match worktree::ensure_with_options(
         project_dir,
         &root,
         &resolved.target_item_id,
         project.setup_command.as_deref(),
+        &accelerate,
     )
     .await
     {

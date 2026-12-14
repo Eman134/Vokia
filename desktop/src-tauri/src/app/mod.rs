@@ -193,7 +193,10 @@ pub(crate) fn run() {
             commands::delivery::list_orch_events,
             commands::delivery::list_turn_checkpoints,
             commands::delivery::create_turn_checkpoint,
+            commands::delivery::preview_turn_checkpoint,
             commands::delivery::restore_turn_checkpoint,
+            commands::delivery::diff_turn_checkpoints,
+            commands::delivery::run_project_checks,
             commands::turn_plan::get_turn_plan,
             // providers
             commands::providers::list_providers,

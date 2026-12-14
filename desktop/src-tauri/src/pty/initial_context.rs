@@ -47,6 +47,11 @@ mod tests {
             color: None,
             setup_command: None,
             teardown_command: None,
+            worktree_copy_paths: None,
+            worktree_cache_node: false,
+            worktree_cache_rust: false,
+            verification_commands: None,
+            verification_max_attempts: 3,
         }
     }
 

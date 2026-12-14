@@ -633,6 +633,22 @@
         "description": "Restores the project working tree to a refs/vokia/... checkpoint (saves a backup first); requires user confirmation.",
         "whenToUse": "To revert a turn's changes back to a saved checkpoint."
       },
+      "restore_checkpoint": {
+        "description": "Alias for restore_turn_checkpoint: restores the working tree to a refs/vokia/... checkpoint; requires user confirmation.",
+        "whenToUse": "To revert a turn's changes back to a saved checkpoint."
+      },
+      "preview_turn_checkpoint": {
+        "description": "Shows how many files will be changed when restoring a checkpoint and whether an agent is working on the card.",
+        "whenToUse": "Before restoring a checkpoint to check impact and busy state."
+      },
+      "diff_turn_checkpoints": {
+        "description": "Compares two consecutive checkpoints (or a checkpoint against the working tree) and returns the unified diff.",
+        "whenToUse": "To inspect what changed during a specific turn."
+      },
+      "run_project_checks": {
+        "description": "Runs the project's configured Verification Gate commands (in the card's worktree, if provided). Parameters: projectId, cardId (optional).",
+        "whenToUse": "To validate build, typecheck, tests, and lint before calling submit_for_review."
+      },
       "get_turn_plan": {
         "description": "Returns the live step plan for an agent's current (or latest) turn. Parameters: agent (required), projectId (optional), cardId (optional).",
         "whenToUse": "To inspect an agent's active step checklist or the latest plan recorded for a card."

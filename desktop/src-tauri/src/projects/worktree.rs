@@ -284,13 +284,40 @@ fn release_port(worktree_path: &Path) {
     ports.remove(worktree_path);
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct WorktreeAccelerate {
+    pub copy_paths: Option<String>,
+    pub cache_node: bool,
+    pub cache_rust: bool,
+}
+
+pub(crate) fn cargo_target_env(project_dir: &Path, cache_rust: bool) -> Option<(String, String)> {
+    if !cache_rust {
+        return None;
+    }
+    let dir = project_dir.join(".vokia-cargo-target");
+    Some((
+        "CARGO_TARGET_DIR".to_string(),
+        dir.to_string_lossy().into_owned(),
+    ))
+}
+
 pub(crate) fn worktree_env(
     project_dir: &Path,
     worktree_path: &Path,
     item_id: &str,
 ) -> Vec<(String, String)> {
+    worktree_env_with_options(project_dir, worktree_path, item_id, false)
+}
+
+pub(crate) fn worktree_env_with_options(
+    project_dir: &Path,
+    worktree_path: &Path,
+    item_id: &str,
+    cache_rust: bool,
+) -> Vec<(String, String)> {
     let port = allocate_port(worktree_path);
-    vec![
+    let mut envs = vec![
         (
             "VOKIA_WORKTREE_PATH".to_string(),
             worktree_path.to_string_lossy().into_owned(),
@@ -301,7 +328,11 @@ pub(crate) fn worktree_env(
         ),
         ("VOKIA_CARD_ID".to_string(), item_id.to_string()),
         ("VOKIA_PORT".to_string(), port.to_string()),
-    ]
+    ];
+    if let Some(target_env) = cargo_target_env(project_dir, cache_rust) {
+        envs.push(target_env);
+    }
+    envs
 }
 
 async fn run_setup(
@@ -415,6 +446,25 @@ pub async fn create_with(
     request: &WorktreeRequest,
     setup_command: Option<&str>,
 ) -> Result<Worktree, WorktreeError> {
+    create_with_options(
+        project_dir,
+        worktrees_root,
+        item_id,
+        request,
+        setup_command,
+        &WorktreeAccelerate::default(),
+    )
+    .await
+}
+
+pub async fn create_with_options(
+    project_dir: &Path,
+    worktrees_root: &Path,
+    item_id: &str,
+    request: &WorktreeRequest,
+    setup_command: Option<&str>,
+    accelerate: &WorktreeAccelerate,
+) -> Result<Worktree, WorktreeError> {
     let git_path = find_git()?;
     let name = safe_name(item_id);
     let path = worktrees_root.join(&name);
@@ -461,9 +511,9 @@ pub async fn create_with(
     git(&git_path, project_dir, &args).await?;
     // Branch criada pelo --track também é nossa: desfazer o worktree a apaga junto.
     let owns_branch = checkout.created || checkout.start.is_some();
-    let envs = worktree_env(project_dir, &path, item_id);
+    let envs = worktree_env_with_options(project_dir, &path, item_id, accelerate.cache_rust);
     // A pasta que fica depois de um preparo falho seria reaproveitada pelo ensure como se estivesse pronta.
-    if let Err(error) = prepare(&git_path, project_dir, &path, request, setup_command, &envs).await {
+    if let Err(error) = prepare(&git_path, project_dir, &path, request, setup_command, accelerate, &envs).await {
         release_port(&path);
         let mut rollback_steps: Vec<Vec<&str>> =
             vec![vec!["worktree", "remove", "--force", &path_arg]];
@@ -634,16 +684,113 @@ async fn prepare(
     path: &Path,
     request: &WorktreeRequest,
     setup_command: Option<&str>,
+    accelerate: &WorktreeAccelerate,
     envs: &[(String, String)],
 ) -> Result<(), WorktreeError> {
-    copy_included(project_dir, path)?;
+    let started = std::time::Instant::now();
+    let extra_paths = parse_copy_paths(accelerate.copy_paths.as_deref());
+    copy_included_with_extra(project_dir, path, &extra_paths)?;
     if let Some(source) = request.copy_from.as_ref().filter(|source| source.include_changes) {
         carry_changes(git_path, &source.path, path).await?;
     }
-    if let Some(command) = setup_command.map(str::trim).filter(|text| !text.is_empty()) {
+    let node_cached = if accelerate.cache_node {
+        try_link_node_modules(project_dir, path)
+    } else {
+        false
+    };
+    if node_cached {
+        eprintln!(
+            "Worktree {} reutilizou node_modules por lockfile idêntico ({} ms).",
+            path.display(),
+            started.elapsed().as_millis()
+        );
+    } else if let Some(command) = setup_command.map(str::trim).filter(|text| !text.is_empty()) {
         run_setup(path, command, envs).await?;
     }
+    eprintln!(
+        "Worktree {} preparado em {} ms (cache_node={}, cache_rust={}).",
+        path.display(),
+        started.elapsed().as_millis(),
+        node_cached,
+        accelerate.cache_rust
+    );
     Ok(())
+}
+
+pub(crate) fn parse_copy_paths(raw: Option<&str>) -> Vec<PathBuf> {
+    let Some(raw) = raw else {
+        return Vec::new();
+    };
+    raw.split([',', '\n', ';'])
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with('!'))
+        .filter(|line| !line.contains(INCLUDE_PATTERN_CHARS))
+        .map(|line| PathBuf::from(line.trim_start_matches("./")))
+        .filter(|path| {
+            !path.as_os_str().is_empty()
+                && path
+                    .components()
+                    .all(|component| matches!(component, std::path::Component::Normal(_)))
+        })
+        .collect()
+}
+
+pub(crate) fn try_link_node_modules(project_dir: &Path, worktree_path: &Path) -> bool {
+    let source_modules = project_dir.join("node_modules");
+    let target_modules = worktree_path.join("node_modules");
+    if !source_modules.is_dir() || target_modules.exists() {
+        return false;
+    }
+    const LOCKFILES: [&str; 3] = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock"];
+    let mut matched = false;
+    for lockfile in LOCKFILES {
+        let src_lock = project_dir.join(lockfile);
+        let dst_lock = worktree_path.join(lockfile);
+        if src_lock.is_file() {
+            let Ok(src_bytes) = std::fs::read(&src_lock) else {
+                return false;
+            };
+            let Ok(dst_bytes) = std::fs::read(&dst_lock) else {
+                return false;
+            };
+            if src_bytes != dst_bytes {
+                return false;
+            }
+            matched = true;
+        }
+    }
+    if !matched {
+        return false;
+    }
+    create_dir_link(&source_modules, &target_modules).is_ok()
+}
+
+#[cfg(windows)]
+fn create_dir_link(source: &Path, target: &Path) -> std::io::Result<()> {
+    let mut cmd = std::process::Command::new("cmd");
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(crate::silent_process::CREATE_NO_WINDOW);
+    }
+    let status = cmd
+        .args([
+            "/C",
+            "mklink",
+            "/J",
+            &target.to_string_lossy(),
+            &source.to_string_lossy(),
+        ])
+        .status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(std::io::Error::other("mklink /J falhou"))
+    }
+}
+
+#[cfg(not(windows))]
+fn create_dir_link(source: &Path, target: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(source, target)
 }
 
 // Só caminhos literais e relativos ao repositório: glob, negação e saída da pasta ficam de fora.
@@ -663,8 +810,19 @@ pub(crate) fn worktree_include_entries(project_dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-fn copy_included(project_dir: &Path, worktree_path: &Path) -> Result<(), WorktreeError> {
-    for relative in worktree_include_entries(project_dir) {
+fn copy_included_with_extra(
+    project_dir: &Path,
+    worktree_path: &Path,
+    extra_paths: &[PathBuf],
+) -> Result<(), WorktreeError> {
+    let mut seen = HashSet::new();
+    for relative in worktree_include_entries(project_dir)
+        .into_iter()
+        .chain(extra_paths.iter().cloned())
+    {
+        if !seen.insert(relative.clone()) {
+            continue;
+        }
         let source = project_dir.join(&relative);
         let target = worktree_path.join(&relative);
         if !source.exists() || target.exists() {
@@ -858,6 +1016,23 @@ pub async fn ensure(
     item_id: &str,
     setup_command: Option<&str>,
 ) -> Result<Worktree, WorktreeError> {
+    ensure_with_options(
+        project_dir,
+        worktrees_root,
+        item_id,
+        setup_command,
+        &WorktreeAccelerate::default(),
+    )
+    .await
+}
+
+pub async fn ensure_with_options(
+    project_dir: &Path,
+    worktrees_root: &Path,
+    item_id: &str,
+    setup_command: Option<&str>,
+    accelerate: &WorktreeAccelerate,
+) -> Result<Worktree, WorktreeError> {
     let name = safe_name(item_id);
     let path = worktrees_root.join(&name);
     let lock = item_lock(&path);
@@ -868,7 +1043,15 @@ pub async fn ensure(
             .unwrap_or_else(|| format!("{BRANCH_PREFIX}{name}"));
         return Ok(Worktree { branch, path });
     }
-    create(project_dir, worktrees_root, item_id, setup_command).await
+    create_with_options(
+        project_dir,
+        worktrees_root,
+        item_id,
+        &WorktreeRequest::default(),
+        setup_command,
+        accelerate,
+    )
+    .await
 }
 
 // Só sai o que está integrado à base e sem alterações: trabalho não commitado ou commit fora da base devolve a
@@ -971,7 +1154,10 @@ pub async fn cleanup_done_with_teardown(
         _ => None,
     };
     let outcome = match remove(project_dir, &path, &branch, &base).await {
-        Ok(RemoveOutcome::Removed) => CleanupOutcome::Removed,
+        Ok(RemoveOutcome::Removed) => {
+            let _ = crate::orchestrator::git_checkpoint::delete_card_checkpoints(project_dir, item_id);
+            CleanupOutcome::Removed
+        }
         Ok(RemoveOutcome::BranchKept { commits }) => CleanupOutcome::Kept(format!(
             "a branch {branch} tem {commits} commit(s) que não estão em {base}"
         )),

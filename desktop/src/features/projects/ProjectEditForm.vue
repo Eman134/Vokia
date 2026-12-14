@@ -62,6 +62,11 @@ const color = ref<string>(projectColorOf(props.project))
 const level = ref<PermissionLevel>(props.project.permissionLevel)
 const setupCommand = ref(props.project.setupCommand ?? '')
 const teardownCommand = ref(props.project.teardownCommand ?? '')
+const worktreeCopyPaths = ref(props.project.worktreeCopyPaths ?? '')
+const worktreeCacheNode = ref(props.project.worktreeCacheNode)
+const worktreeCacheRust = ref(props.project.worktreeCacheRust)
+const verificationCommands = ref(props.project.verificationCommands ?? '')
+const verificationMaxAttempts = ref(props.project.verificationMaxAttempts ?? 3)
 
 const previewName = computed(() => name.value.trim() || props.project.name)
 const previewColor = computed(() => resolveProjectColor(color.value))
@@ -128,6 +133,11 @@ function submit(): void {
       color: color.value,
       setupCommand: setupCommand.value,
       teardownCommand: teardownCommand.value,
+      worktreeCopyPaths: worktreeCopyPaths.value,
+      worktreeCacheNode: worktreeCacheNode.value,
+      worktreeCacheRust: worktreeCacheRust.value,
+      verificationCommands: verificationCommands.value,
+      verificationMaxAttempts: Number(verificationMaxAttempts.value) || 3,
     },
     level.value,
   )
@@ -246,6 +256,62 @@ onMounted(() => dialog.value?.querySelector<HTMLElement>(NAME_FIELD_SELECTOR)?.f
             :error="teardownCommandError"
             data-testid="edit-teardown-command"
           />
+          <UiField
+            v-model="worktreeCopyPaths"
+            mono
+            :label="t('projects.edit.worktreeCopyPathsLabel')"
+            :description="t('projects.edit.worktreeCopyPathsHint')"
+            :placeholder="t('projects.edit.worktreeCopyPathsPlaceholder')"
+            data-testid="edit-worktree-copy-paths"
+          />
+          <div class="flex flex-col gap-2 pt-1">
+            <label class="flex cursor-pointer items-center gap-2 text-body text-ink">
+              <input
+                v-model="worktreeCacheNode"
+                type="checkbox"
+                class="h-4 w-4 cursor-pointer accent-accent"
+                data-testid="edit-worktree-cache-node"
+              />
+              <span>{{ t('projects.edit.worktreeCacheNodeLabel') }}</span>
+            </label>
+            <label class="flex cursor-pointer items-center gap-2 text-body text-ink">
+              <input
+                v-model="worktreeCacheRust"
+                type="checkbox"
+                class="h-4 w-4 cursor-pointer accent-accent"
+                data-testid="edit-worktree-cache-rust"
+              />
+              <span>{{ t('projects.edit.worktreeCacheRustLabel') }}</span>
+            </label>
+          </div>
+          <div class="flex flex-col gap-1.5 pt-2">
+            <label for="edit-verification-commands" class="text-caption font-medium text-ink">
+              {{ t('projects.edit.verificationCommandsLabel') }}
+            </label>
+            <textarea
+              id="edit-verification-commands"
+              v-model="verificationCommands"
+              rows="3"
+              class="w-full rounded-md border border-line bg-surface px-2.5 py-1.5 font-mono text-caption text-ink focus:border-accent focus:outline-none"
+              :placeholder="t('projects.edit.verificationCommandsPlaceholder')"
+              data-testid="edit-verification-commands"
+            />
+            <p class="text-small text-muted">{{ t('projects.edit.verificationCommandsHint') }}</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <label for="edit-verification-attempts" class="text-caption text-ink">
+              {{ t('projects.edit.verificationMaxAttemptsLabel') }}
+            </label>
+            <input
+              id="edit-verification-attempts"
+              v-model.number="verificationMaxAttempts"
+              type="number"
+              min="1"
+              max="10"
+              class="w-20 rounded-md border border-line bg-surface px-2 py-1 text-caption tabular-nums text-ink focus:border-accent focus:outline-none"
+              data-testid="edit-verification-max-attempts"
+            />
+          </div>
         </template>
 
         <template v-else>
