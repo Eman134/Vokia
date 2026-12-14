@@ -24,7 +24,7 @@ type EditorTabMode = 'preview' | 'file' | 'diff'
 const MARKDOWN_EXTS = new Set(['md', 'mdx', 'markdown'])
 const HTML_EXTS = new Set(['html', 'htm', 'xhtml'])
 const EXTRA_AUDIO_EXTS = new Set(['opus'])
-const EXTRA_IMAGE_EXTS = new Set(['ico'])
+const EXTRA_IMAGE_EXTS = new Set(['ico', 'svg'])
 
 const SPLIT_ICON = 'M2 2.5h12v11H2zM8 2.5v11'
 const FULL_ICON = 'M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3'
@@ -123,8 +123,10 @@ const canEdit = computed(
 const hasDiff = computed(() => (tree.fileData?.diffLines.length ?? 0) > 0)
 const renderedTextSource = computed(() => (editing.value ? draft.value : (tree.fileData?.content ?? '')))
 
+let pendingDefaultTab = true
+
 function defaultTabForOpen(): EditorTabMode {
-  if (tree.onlyChanged) return 'diff'
+  if (tree.onlyChanged && hasDiff.value) return 'diff'
   if (hasPreview.value) return 'preview'
   return 'file'
 }
@@ -136,8 +138,10 @@ watch(
     zoomed.value = false
     actionError.value = null
     codeSelection.value = null
+    pendingDefaultTab = true
     tab.value = defaultTabForOpen()
   },
+  { immediate: true },
 )
 
 watch(hasUnsavedChanges, (dirty) => {
@@ -153,11 +157,16 @@ watch(
     if (!editing.value) {
       draft.value = data.content
     }
+    if (pendingDefaultTab) {
+      pendingDefaultTab = false
+      tab.value = defaultTabForOpen()
+      return
+    }
     if (tab.value === 'file' && !hasTextView.value && hasPreview.value) {
       tab.value = 'preview'
     } else if (tab.value === 'preview' && !hasPreview.value) {
       tab.value = 'file'
-    } else if (tab.value === 'diff' && data.diffLines.length === 0 && !tree.onlyChanged) {
+    } else if (tab.value === 'diff' && data.diffLines.length === 0) {
       tab.value = hasPreview.value ? 'preview' : 'file'
     }
   },
@@ -590,6 +599,7 @@ function diffPrefix(kind: string): string {
             {{ t('workspaceTree.fileModal.viewTab') }}
           </button>
           <button
+            v-if="hasDiff"
             type="button"
             class="flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-0.5 transition-colors"
             :class="tab === 'diff' ? 'bg-surface font-medium text-ink shadow-xs' : 'text-muted hover:text-ink'"
