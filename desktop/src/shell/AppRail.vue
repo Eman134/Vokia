@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowLeftRight, Pin, Plus, Search, Settings, Terminal } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
@@ -30,31 +31,22 @@ import { useFeed } from '../features/team/useFeed'
 
 const NEW_PROJECT_PAGE: AppPage = 'novo-projeto'
 
-const ITEM = `group relative flex h-9.5 [@media(max-height:860px)]:h-8.5 [@media(max-height:740px)]:h-7.5 cursor-pointer items-center rounded-md whitespace-nowrap text-left ${INK_FOCUS_CLASSES}`
-const ITEM_EXPANDED_PAD = 'pr-2.5'
+const ITEM = `group relative flex h-8 [@media(max-height:740px)]:h-7 cursor-pointer items-center rounded-md whitespace-nowrap text-left ${INK_FOCUS_CLASSES}`
+const ITEM_EXPANDED_PAD = 'pr-2'
 // Caixa fixa do ícone: mantém x e y do ícone iguais nos dois modos do trilho.
-const ICON_BOX = 'grid size-9.5 [@media(max-height:860px)]:size-8.5 [@media(max-height:740px)]:size-7.5 flex-none place-items-center'
-const PROJECT_BADGE = 'size-4.5 flex-none'
+const ICON_BOX = 'grid size-8 [@media(max-height:740px)]:size-7 flex-none place-items-center'
+const PROJECT_BADGE = 'size-4 flex-none'
 // SVG não estica por left/right como uma div: a largura precisa ser explícita para o traço não vazar do botão.
 const ACTIVE_MARK = `${HAND_MARK_CLASSES} text-ink-pen! bottom-0.5 left-1.5 w-[calc(100%-0.75rem)]`
 const ITEM_ON = 'text-ink-pen'
 const ITEM_OFF = 'text-muted hover:bg-hover hover:text-ink'
-const TOGGLE = 'cursor-pointer bg-transparent text-ink'
 const GROUP = 'flex flex-col gap-0.5'
 const SECTION_DIVIDER = 'my-0.5 h-px w-full shrink-0 bg-graphite-soft'
-const ICON_SIZE = 17
-const SEARCH_ICON = 'M6.8 11.9 C4.1 11.9 2.2 9.9 2.3 7.1 C2.4 4.3 4.3 2.4 7.1 2.4 C9.9 2.4 11.8 4.4 11.7 7.2 C11.6 9.9 9.7 11.9 6.8 11.9 M10.6 10.6 Q12.3 12.2 13.9 13.9'
+const HEADER_ICON_BTN = `grid size-6 place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink cursor-pointer ${INK_FOCUS_CLASSES}`
+const ICON_SIZE = 16
 const SEARCH_SHORTCUT = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘K' : 'Ctrl+K'
 const SEARCH_KBD = 'ml-auto rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-tiny text-faint'
-const NEW_PROJECT_ICON = 'M8 3v10M3 8h10'
-const PIN_GLYPH_PATH = 'M5.5 2.5h5M6 2.5v4L4.5 9h7L10 6.5v-4M8 9v5'
-const SETTINGS_ICON =
-  'M6.52 3.43 L6.69 1.84 L9.31 1.84 L9.48 3.43 L11.21 4.43 L12.68 3.78 L13.99 6.05 L12.69 7 L12.69 9 L13.99 9.95 L12.68 12.22 L11.21 11.57 L9.48 12.57 L9.31 14.16 L6.69 14.16 L6.52 12.57 L4.79 11.57 L3.32 12.22 L2.01 9.95 L3.31 9 L3.31 7 L2.01 6.05 L3.32 3.78 L4.79 4.43 Z M10 8 a2 2 0 1 0 -4 0 a2 2 0 1 0 4 0'
-const PANEL_ICON = 'M2.2 2.7 Q8 2.2 13.8 2.7 Q14.1 8 13.7 13.3 Q8 13.7 2.3 13.2 Q1.9 8 2.2 2.7 M6 2.6 Q6.2 8 6 13.3'
-const TERMINAL_ICON = 'M2.3 3.4 Q8 2.8 13.6 3.5 Q14 8 13.5 12.5 Q8 13.1 2.5 12.4 Q2.1 8 2.3 3.4 M4.6 6.2 L7.1 8 L4.6 9.8 M8.4 10 Q9.9 9.8 11.4 10'
 const TERMINAL_SHORTCUT = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘`' : 'Ctrl+`'
-const PANEL_COLLAPSE_ARROW = 'M11 6L9 8l2 2'
-const PANEL_EXPAND_ARROW = 'M9 6l2 2-2 2'
 const LABEL = 'overflow-hidden text-ellipsis text-label'
 // O nome do projeto saiu do cabeçalho das páginas e vive aqui, no estilo manuscrito.
 const PROJECT_LABEL = 'overflow-hidden text-ellipsis font-hand text-annotation'
@@ -83,25 +75,17 @@ watch(
   },
 )
 const itemSize = computed(() => [ITEM, expanded.value && ITEM_EXPANDED_PAD])
-const togglePath = computed(() => `${PANEL_ICON} ${expanded.value ? PANEL_COLLAPSE_ARROW : PANEL_EXPAND_ARROW}`)
-const toggleLabel = computed(() => (expanded.value ? t('nav.collapseMenu') : t('nav.expandMenu')))
 const hasSingleProject = computed(() => projectsStore.projects.length === 1)
-const MAX_RAIL_PROJECTS = 3
 const visibleRailProjects = computed(() => {
   const all = projectsStore.projects
-  if (all.length <= MAX_RAIL_PROJECTS) return all
   const selectedId = projectsStore.selected?.id ?? null
-  const prioritized = [...all].sort((a, b) => {
+  return [...all].sort((a, b) => {
     if (a.id === selectedId) return -1
     if (b.id === selectedId) return 1
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
-    return 0
+    return b.id - a.id
   })
-  return prioritized.slice(0, MAX_RAIL_PROJECTS)
 })
-const hiddenRailProjectsCount = computed(() =>
-  Math.max(0, projectsStore.projects.length - visibleRailProjects.value.length),
-)
 const pinBusyId = ref<number | null>(null)
 
 function canPinProject(project: Project): boolean {
@@ -175,11 +159,11 @@ function toggleProject(project: Project) {
 
 <template>
   <div
-    :class="`relative flex h-full shrink-0 flex-col items-start gap-3 bg-paper px-[25px] py-5 [@media(max-height:860px)]:gap-2 [@media(max-height:860px)]:py-3.5 [@media(max-height:740px)]:gap-1.5 [@media(max-height:740px)]:py-2.5 font-sans transition-[width] ${RAIL_MOTION}`"
+    :class="`relative flex h-full shrink-0 flex-col items-start gap-2 bg-paper px-3 py-3.5 [@media(max-height:740px)]:gap-1.5 [@media(max-height:740px)]:py-2.5 font-sans transition-[width] ${RAIL_MOTION}`"
     :style="{ width: `${expanded ? RAIL_EXPANDED_WIDTH : RAIL_COLLAPSED_WIDTH}px` }"
   >
     <UiHandDivider class="absolute inset-y-0 right-0 h-full text-line!" />
-    <div class="flex shrink-0 items-center gap-2.5">
+    <div class="flex shrink-0 items-center gap-2">
       <button
         type="button"
         :class="`${ICON_BOX} rounded-md text-ink [--logo-cut:var(--color-paper)] ${INK_FOCUS_CLASSES}`"
@@ -187,12 +171,12 @@ function toggleProject(project: Project) {
         title="Vokia"
         @click="navigation.goTo(PROJECT_LIST_PAGE)"
       >
-        <VokiaLogo variant="cheio" :size="24" />
+        <VokiaLogo variant="cheio" :size="20" />
       </button>
       <span v-if="expanded" class="order-2 text-lead text-ink">Vokia</span>
     </div>
 
-    <div class="flex min-h-0 w-full flex-1 flex-col items-start gap-3 [@media(max-height:860px)]:gap-2 [@media(max-height:740px)]:gap-1.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div class="flex min-h-0 w-full flex-1 flex-col items-start gap-2 [@media(max-height:740px)]:gap-1.5 overflow-hidden">
     <button
       type="button"
       data-testid="rail-global-search"
@@ -202,7 +186,7 @@ function toggleProject(project: Project) {
       @click="globalSearch.openDialog()"
     >
       <span :class="ICON_BOX">
-        <UiIcon class="flex-none" :path="SEARCH_ICON" :size="ICON_SIZE" />
+        <UiIcon class="flex-none" :icon="Search" :size="ICON_SIZE" />
       </span>
       <span v-if="expanded" :class="LABEL">{{ t('nav.search') }}</span>
       <kbd v-if="expanded" :class="SEARCH_KBD">{{ SEARCH_SHORTCUT }}</kbd>
@@ -220,7 +204,7 @@ function toggleProject(project: Project) {
         @click="navigation.goTo(item.page)"
       >
         <span :class="ICON_BOX">
-          <UiIcon class="flex-none" :path="item.path" :size="ICON_SIZE" />
+          <UiIcon class="flex-none" :icon="item.icon" :size="ICON_SIZE" />
         </span>
         <span v-if="expanded" :class="LABEL">{{ item.label }}</span>
         <UiHandLine :class="[ACTIVE_MARK, handReveal(isActive(item.page))]" />
@@ -228,13 +212,36 @@ function toggleProject(project: Project) {
     </nav>
 
     <div v-if="projectsStore.projects.length > 0 || projectsStore.loaded" :class="SECTION_DIVIDER" aria-hidden="true" />
+    <div v-if="expanded && projectsStore.loaded" class="flex w-full shrink-0 items-center justify-between px-1.5">
+      <span class="text-tiny font-semibold tracking-wider text-faint uppercase">{{ t('nav.projects') }}</span>
+      <div class="flex items-center gap-0.5">
+        <button
+          type="button"
+          :class="HEADER_ICON_BTN"
+          :aria-label="PAGE_LABELS.projetos"
+          :title="PAGE_LABELS.projetos"
+          @click="navigation.goTo(PROJECT_LIST_PAGE)"
+        >
+          <UiIcon :icon="ArrowLeftRight" :size="13" />
+        </button>
+        <button
+          type="button"
+          :class="HEADER_ICON_BTN"
+          :aria-label="PAGE_LABELS[NEW_PROJECT_PAGE]"
+          :title="PAGE_LABELS[NEW_PROJECT_PAGE]"
+          @click="navigation.goTo(NEW_PROJECT_PAGE)"
+        >
+          <UiIcon :icon="Plus" :size="14" />
+        </button>
+      </div>
+    </div>
     <nav
       v-if="projectsStore.projects.length > 0"
       :aria-label="t('nav.projects')"
-      :class="[GROUP, 'shrink-0', expanded && 'w-full']"
+      :class="[GROUP, 'min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', expanded && 'w-full']"
     >
       <template v-for="(project, index) in visibleRailProjects" :key="project.id">
-        <div v-if="index > 0" :class="SECTION_DIVIDER" aria-hidden="true" />
+        <div v-if="index > 0" class="my-0.5 h-px w-full shrink-0 bg-line/60" aria-hidden="true" />
         <div
           class="flex flex-col rounded-md transition-colors"
           :class="isOpen(project.name) ? 'bg-surface-2/45 py-0.5' : undefined"
@@ -242,7 +249,7 @@ function toggleProject(project: Project) {
         <div class="group/proj relative flex items-center">
           <button
             type="button"
-            :class="[itemSize, ITEM_OFF, isOpen(project.name) && 'bg-surface-2', expanded && 'w-full', expanded && canPinProject(project) && 'pr-8']"
+            :class="[itemSize, ITEM_OFF, isOpen(project.name) && 'bg-surface-2', expanded && 'w-full', expanded && canPinProject(project) && 'pr-7']"
             :aria-label="project.name"
             :aria-expanded="isOpen(project.name)"
             :aria-controls="groupId(project.name)"
@@ -260,7 +267,7 @@ function toggleProject(project: Project) {
             data-testid="rail-project-pin"
             :disabled="pinBusyId === project.id"
             :class="[
-              'absolute right-1.5 grid size-6 place-items-center rounded-sm transition-opacity',
+              'absolute right-1 grid size-5.5 place-items-center rounded-sm transition-opacity',
               INK_FOCUS_CLASSES,
               project.pinned
                 ? 'text-accent opacity-100 hover:bg-hover'
@@ -271,7 +278,7 @@ function toggleProject(project: Project) {
             :aria-pressed="project.pinned"
             @click.stop="togglePinProject(project)"
           >
-            <UiIcon :path="PIN_GLYPH_PATH" :size="13" />
+            <UiIcon :icon="Pin" :size="12" />
           </button>
         </div>
         <div
@@ -280,7 +287,7 @@ function toggleProject(project: Project) {
           :inert="!isOpen(project.name)"
         >
           <div class="flex min-h-0 flex-col gap-0.5 overflow-hidden">
-            <UiHandLine class="mx-1.5 my-0.75 h-1.5 text-line" />
+            <UiHandLine class="mx-1.5 my-0.5 h-1.5 text-line" />
             <button
               v-for="item in VISIBLE_PROJECT_TOOLS"
               :key="item.page"
@@ -292,7 +299,7 @@ function toggleProject(project: Project) {
               @click="openProjectSubpage(project, item.page)"
             >
               <span :class="ICON_BOX">
-                <UiIcon class="flex-none" :path="item.path" :size="ICON_SIZE" />
+                <UiIcon class="flex-none" :icon="item.icon" :size="ICON_SIZE" />
               </span>
               <span v-if="expanded" :class="LABEL">{{ item.label }}</span>
               <UiHandLine :class="[ACTIVE_MARK, handReveal(isActiveSubpage(project.name, item.page))]" />
@@ -301,15 +308,6 @@ function toggleProject(project: Project) {
         </div>
         </div>
       </template>
-      <button
-        v-if="expanded && hiddenRailProjectsCount > 0"
-        type="button"
-        data-testid="rail-more-projects"
-        :class="[itemSize, ITEM_OFF, 'w-full pl-9.5 text-tiny font-medium']"
-        @click="navigation.goTo(PROJECT_LIST_PAGE)"
-      >
-        <span :class="LABEL">{{ t('app.topBar.moreProjects', { count: hiddenRailProjectsCount }) }}</span>
-      </button>
     </nav>
     <div v-else class="min-h-0 flex-1">
       <nav v-if="projectsStore.loaded" :aria-label="t('nav.projects')" :class="[GROUP, 'shrink-0', expanded && 'w-full']">
@@ -321,7 +319,7 @@ function toggleProject(project: Project) {
           @click="navigation.goTo(NEW_PROJECT_PAGE)"
         >
           <span :class="ICON_BOX">
-            <UiIcon class="flex-none" :path="NEW_PROJECT_ICON" :size="ICON_SIZE" />
+            <UiIcon class="flex-none" :icon="Plus" :size="ICON_SIZE" />
           </span>
           <span v-if="expanded" :class="LABEL">{{ PAGE_LABELS[NEW_PROJECT_PAGE] }}</span>
         </button>
@@ -329,7 +327,7 @@ function toggleProject(project: Project) {
     </div>
     </div>
 
-    <div class="mt-auto flex shrink-0 flex-col items-start gap-1" :class="expanded && 'w-full'">
+    <div class="mt-auto flex shrink-0 flex-col items-start gap-0.5" :class="expanded && 'w-full'">
       <button
         type="button"
         data-terminal-launcher
@@ -346,7 +344,7 @@ function toggleProject(project: Project) {
         @click="ptyTerminals.toggleWorkspace()"
       >
         <span :class="ICON_BOX">
-          <UiIcon class="flex-none" :path="TERMINAL_ICON" :size="ICON_SIZE" />
+          <UiIcon class="flex-none" :icon="Terminal" :size="ICON_SIZE" />
         </span>
         <span v-if="expanded" :class="LABEL">{{ t('nav.terminals') }}</span>
         <span
@@ -373,24 +371,10 @@ function toggleProject(project: Project) {
         @click="navigation.goTo('config')"
       >
         <span :class="ICON_BOX">
-          <UiIcon class="flex-none" :path="SETTINGS_ICON" :size="ICON_SIZE" />
+          <UiIcon class="flex-none" :icon="Settings" :size="ICON_SIZE" />
         </span>
         <span v-if="expanded" :class="LABEL">{{ PAGE_LABELS.config }}</span>
         <UiHandLine :class="[ACTIVE_MARK, handReveal(isActive('config'))]" />
-      </button>
-      <button
-        v-if="rail.canExpand"
-        type="button"
-        :class="[itemSize, TOGGLE]"
-        :aria-label="toggleLabel"
-        :aria-expanded="expanded"
-        :title="toggleLabel"
-        @click="rail.toggle"
-      >
-        <span :class="ICON_BOX">
-          <UiIcon class="flex-none" :path="togglePath" :size="ICON_SIZE" />
-        </span>
-        <span v-if="expanded" :class="LABEL">{{ t('nav.collapse') }}</span>
       </button>
       <UsageAvatar :expanded="expanded" />
     </div>

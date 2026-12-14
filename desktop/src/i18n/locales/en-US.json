@@ -20,6 +20,7 @@
       "focusMode": "Focus mode",
       "feedMode": "Feed",
       "canvasMode": "Canvas",
+      "flowMode": "Flow",
       "memoryAndGraph": "Memory & graph",
       "moreProjects": "All projects (+{count})",
       "resetDefaults": "Reset defaults"
@@ -123,6 +124,22 @@
     "done": "Done",
     "send": "Send",
     "noResultsFor": "No results for «{query}»"
+  },
+  "diffPage": {
+    "refresh": "Refresh",
+    "noProject": "Select a project to inspect changes.",
+    "notGitRepo": "This project is not a Git repository.",
+    "cleanTree": "No uncommitted changes in the working tree.",
+    "changedFiles": "Changed files ({count})",
+    "clickLineHint": "Click any line to comment",
+    "loadingDiff": "Loading diff...",
+    "noTextDiff": "No text diff available for this file.",
+    "commentLine": "Comment on this line",
+    "commentingAt": "Commenting on line {line}",
+    "commentPlaceholder": "Describe the requested change or review note...",
+    "cancel": "Cancel",
+    "sendToAgent": "Send to agent",
+    "reviewPrefix": "Diff Review"
   },
   "nav": {
     "projetos": "Projects",
@@ -265,6 +282,10 @@
       "general": {
         "description": "appearance and app basics",
         "theme": "Theme",
+        "railMode": "Sidebar rail",
+        "railModeHint": "expanded by default to show projects and tools; collapsed shows icons only",
+        "railExpanded": "Expanded",
+        "railCollapsed": "Collapsed",
         "language": "Language",
         "density": "Density",
         "densityHint": "compact shows more cards on the kanban and map",
@@ -570,6 +591,9 @@
     "triageNone": "No cards in triage",
     "triageCount": "{count} card in triage | {count} cards in triage",
     "clearConversation": "Clear conversation",
+    "settleThread": "Settle",
+    "settleThreadHint": "Move thread to Done and clear from active inbox",
+    "recapLabel": "Recap",
     "clearConversationTitle": "Clear conversation?",
     "clearConversationMessage": "Deletes only the messages in this conversation and compacts the context.",
     "clearAction": "Clear",
@@ -1660,6 +1684,25 @@
       "activeAgentsCount": "{count} active agents · leader {leader}",
       "connectedProviders": "Connected providers: {list}",
       "noConnectedProviders": "No connected providers yet",
+      "playbookLabel": "How will you use this space?",
+      "playbooks": {
+        "general": {
+          "label": "General Assistant",
+          "hint": "One coordinator handles requests, docs, and tasks without complex graph setup"
+        },
+        "dev": {
+          "label": "Software Engineering",
+          "hint": "Planning, implementation, Diff review, Git worktrees, and Tasks"
+        },
+        "research": {
+          "label": "Research & Synthesis",
+          "hint": "Read-safe exploration, source gathering, and structured artifact synthesis"
+        },
+        "ops": {
+          "label": "Docs & Workflows",
+          "hint": "Checklists, approvals, and on-demand step-by-step deliverables"
+        }
+      },
       "step2PermissionLabel": "Initial project permission",
       "step2TeamLabel": "Active roster for this project",
       "step2AutoScanLabel": "Automatically scan memory graph after creation",
