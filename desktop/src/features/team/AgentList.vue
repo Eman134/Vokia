@@ -29,11 +29,9 @@ import { useAgentCopies } from './useAgentCopies'
 import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, useSidebarResize } from './useSidebarResize'
 import { useProjects } from '../projects/useProjects'
 import { useBacklog } from '../backlog/useBacklog'
-import UiChip from '../../ui/UiChip.vue'
-import UiHandDivider from '../../ui/UiHandDivider.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiIcon from '../../ui/UiIcon.vue'
-import { HAND_DRAWN_RADIUS, HAND_MARK_CLASSES, INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { HAND_DRAWN_RADIUS, INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiNotice from '../../ui/UiNotice.vue'
 
 const THREAD_CATEGORY_ICON: Record<ThreadCategoryKey, string> = {
@@ -52,10 +50,8 @@ const THREAD_CATEGORY_COLOR: Record<ThreadCategoryKey, string> = {
   ready: 'text-project-teal',
   done: 'text-ok',
 }
-const GENERAL_ICON_PATH =
-  'M2.3 4.2 Q7 2.8 11.4 4.1 Q12.3 7.2 11.2 9.8 Q7.8 10.6 5.2 10.2 L3.1 12.1 Q3.4 10.5 3.3 9.7 Q1.9 7.2 2.3 4.2 M12.2 6.5 Q14.1 7.2 13.9 9.7 Q13.8 11.5 12.6 12.1 L13.1 13.7 Q11.7 12.9 10.8 12.5 Q9.2 12.6 8.1 11.8'
 const PANEL_BASE_CLASSES =
-  'relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden p-1 max-md:max-h-[42vh] md:max-w-[calc(100%-16rem)] md:py-1.5 md:pl-1 md:pr-2'
+  'relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden border-r border-line px-2 py-2 max-md:max-h-[42vh] md:max-w-[calc(100%-16rem)]'
 const PANEL_DEFAULT_WIDTH_CLASSES = 'md:w-48 lg:w-56 xl:w-64'
 const PANEL_CUSTOM_WIDTH_CLASSES = 'md:w-[var(--sidebar-width)]'
 const QUEUE_BADGE_CLASSES =
@@ -64,11 +60,10 @@ const CARD_CLASSES = `flex w-full cursor-pointer items-center gap-2 rounded-md p
 const MENTION_CLASSES =
   `absolute right-1.5 bottom-1 grid size-5 cursor-pointer place-items-center rounded-full text-tiny font-semibold text-muted transition-[transform,color,background-color] duration-150 ease-out enabled:hover:scale-115 enabled:hover:bg-accent-soft enabled:hover:text-accent focus-visible:scale-115 focus-visible:bg-accent-soft focus-visible:text-accent disabled:opacity-40 motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
 const MENTION_GLYPH = '@'
-const SELECTED_TEXT_CLASSES = 'text-ink-pen'
-const UNSELECTED_CLASSES = 'hover:bg-surface-2'
+const SELECTED_TEXT_CLASSES = 'bg-accent-soft/80 text-accent font-semibold'
+const UNSELECTED_CLASSES = 'text-muted hover:bg-hover hover:text-ink'
 const PORTRAIT_CIRCLE_CLASSES = 'pointer-events-none absolute -inset-1 size-[calc(100%+0.5rem)] text-ink-pen'
-const CHANNEL_MARK_CLASSES = `${HAND_MARK_CLASSES} text-ink-pen! bottom-0.5 left-2 w-[calc(100%-2.75rem)]`
-const CHANNEL_CLASSES = `relative flex w-full min-w-0 cursor-pointer items-center overflow-hidden rounded-md py-1 pl-2 pr-7 text-left text-label text-ink ${INK_FOCUS_CLASSES}`
+const CHANNEL_CLASSES = `relative flex w-full min-w-0 cursor-pointer items-center overflow-hidden rounded-md py-1.5 pl-2.5 pr-7 text-left text-label ${INK_FOCUS_CLASSES}`
 const COPY_CLASSES = `flex w-full cursor-pointer items-start gap-1.5 rounded-md border border-line px-2 py-1 text-left transition-colors hover:bg-surface-2 ${INK_FOCUS_CLASSES}`
 // COPY_CLASSES já fixa border-line; o `!` faz a tinta vencer.
 const COPY_SELECTED_CLASSES = `border-[1.5px]! border-ink! bg-surface-2 ${HAND_DRAWN_RADIUS}`
@@ -269,14 +264,14 @@ function closeChannelDialog(): void {
       :aria-valuemax="MAX_SIDEBAR_WIDTH"
       :aria-valuenow="customWidth ?? undefined"
       tabindex="0"
-      class="group absolute inset-y-0 right-0 z-10 flex w-3 cursor-col-resize touch-none select-none justify-end outline-none max-md:hidden focus-visible:bg-accent/15"
+      class="group absolute inset-y-0 right-0 z-10 flex w-2 cursor-col-resize touch-none select-none justify-end outline-none max-md:hidden focus-visible:bg-accent/15"
       @pointerdown="startResize"
       @dblclick="resetWidth"
       @keydown="onResizeKeyDown"
     >
-      <UiHandDivider
-        class="h-full transition-colors duration-150"
-        :class="isResizing ? 'text-ink' : 'group-hover:text-ink group-focus-visible:text-ink'"
+      <div
+        class="h-full w-px transition-colors duration-150"
+        :class="isResizing ? 'bg-accent' : 'bg-transparent group-hover:bg-accent/60 group-focus-visible:bg-accent'"
       />
     </div>
     <div :class="['flex min-h-0 flex-1 flex-col', stripCollapsed && 'max-md:hidden']">
@@ -310,28 +305,32 @@ function closeChannelDialog(): void {
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto pr-1">
       <template v-if="sidebarTab === 'canais'">
-      <div class="mb-1 flex flex-wrap items-center justify-between gap-1.5">
-        <h2 class="text-small font-semibold text-muted">{{ t('team.sidebar.channels') }}</h2>
-        <UiChip kind="add" :label="`+ ${t('team.sidebar.newChannel')}`" @press="openChannelDialog()" />
+      <div class="mb-1 flex items-center justify-between gap-1.5 px-1">
+        <h2 class="text-tiny font-semibold uppercase tracking-wide text-faint">{{ t('team.sidebar.channels') }}</h2>
+        <button
+          type="button"
+          :class="`grid size-5.5 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
+          :title="t('team.sidebar.newChannel')"
+          :aria-label="t('team.sidebar.newChannel')"
+          @click="openChannelDialog()"
+        >
+          <UiIcon path="M8 3v10M3 8h10" :size="12" />
+        </button>
       </div>
       <ul class="mb-1.5 flex flex-col gap-0.5">
         <li>
           <button
             type="button"
-            :class="[CHANNEL_CLASSES, 'gap-1.5', channelShown(GENERAL_CHANNEL_NAME) ? SELECTED_TEXT_CLASSES : UNSELECTED_CLASSES]"
+            :class="[CHANNEL_CLASSES, channelShown(GENERAL_CHANNEL_NAME) ? SELECTED_TEXT_CLASSES : UNSELECTED_CLASSES]"
             :aria-label="t('team.sidebar.openChannelAria', { name: GENERAL_CHANNEL_NAME })"
             :aria-pressed="channelShown(GENERAL_CHANNEL_NAME)"
             @click="feed.showScreen({ kind: 'channel', channel: GENERAL_CHANNEL_NAME })"
           >
-            <svg viewBox="0 0 16 16" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path :d="GENERAL_ICON_PATH" />
-            </svg>
-            {{ GENERAL_CHANNEL_NAME }}
+            #{{ GENERAL_CHANNEL_NAME }}
             <UnreadDot
               :state="indicatorOf({ kind: 'channel', channel: GENERAL_CHANNEL_NAME }, channelShown(GENERAL_CHANNEL_NAME))"
               class="ml-auto"
             />
-            <UiHandLine v-if="channelShown(GENERAL_CHANNEL_NAME)" draw :class="CHANNEL_MARK_CLASSES" />
           </button>
         </li>
         <li v-for="channel in channels.channels" :key="channel.id" class="group relative">
@@ -344,7 +343,6 @@ function closeChannelDialog(): void {
           >
             #{{ channel.name }}
             <UnreadDot :state="indicatorOf({ kind: 'channel', channel: channel.id }, channelShown(channel.id))" class="ml-auto" />
-            <UiHandLine v-if="channelShown(channel.id)" draw :class="CHANNEL_MARK_CLASSES" />
           </button>
           <ChannelMenu
             :name="channel.name"
@@ -378,7 +376,6 @@ function closeChannelDialog(): void {
               @click="feed.showScreen({ kind: 'channel', channel: channel.id })"
             >
               #{{ channel.name }}
-              <UiHandLine v-if="channelShown(channel.id)" draw :class="CHANNEL_MARK_CLASSES" />
             </button>
             <ChannelMenu
               :name="channel.name"
@@ -403,7 +400,7 @@ function closeChannelDialog(): void {
             'group flex w-full cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-line px-2.5 py-1.5 text-left text-small font-medium text-muted transition-colors hover:border-ink hover:bg-hover hover:text-ink',
             INK_FOCUS_CLASSES,
           ]"
-          @click="backlog.startRequest()"
+          @click="backlog.startRequest(undefined, { openInTasks: true })"
         >
           <UiIcon path="M8 3v10M3 8h10" :size="13" class="shrink-0 text-faint group-hover:text-ink" />
           <span class="truncate">{{ t('team.sidebar.newCardThread') }}</span>
