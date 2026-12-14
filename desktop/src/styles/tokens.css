@@ -16,7 +16,7 @@
   --color-faint: light-dark(#6b6b75, #8b867d);
   --color-ink-pen: light-dark(#c94a1d, #f58a5b);
   --color-accent: var(--color-ink-pen);
-  --color-accent-soft: light-dark(#fbeae2, #3a231a);
+  --color-accent-soft: light-dark(#ece8e0, #33312d);
   --color-accent-ink: light-dark(#ffffff, #1c1b1a);
   /* Véu de hover sobre superfícies neutras: tinta sobre fundo claro, claro sobre fundo escuro. */
   --color-hover: light-dark(rgb(28 28 33 / 9%), rgb(240 237 230 / 10%));
