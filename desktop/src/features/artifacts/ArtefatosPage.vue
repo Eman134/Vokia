@@ -7,7 +7,6 @@ import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import { DOT_GRID_CLASSES } from '../../ui/dotGrid'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
-import UiNotice from '../../ui/UiNotice.vue'
 import UiPageHeader from '../../ui/UiPageHeader.vue'
 import UiSegmented from '../../ui/UiSegmented.vue'
 import UiSelect from '../../ui/UiSelect.vue'
@@ -18,6 +17,7 @@ import { useBacklog } from '../backlog/useBacklog'
 import { parseProposal } from '../backlog/planProposal'
 import { useItemPlan } from '../backlog/useItemPlan'
 import { useProjects } from '../projects/useProjects'
+import { useFeed } from '../team/useFeed'
 import { fetchArtifact, planArtifactId, savePlanMarkdown, type ArtifactDocument, type ArtifactSummary } from './artifactApi'
 import { ALL_STATES, groupEntries, matchesQuery, matchesState, type BrowsableArtifact, type StateFilter } from './artifactBrowse'
 import ArtifactCard from './ArtifactCard.vue'
@@ -364,7 +364,26 @@ watch(
 const editor = ref<{ document?: ArtifactDocument } | null>(null)
 const importing = ref(false)
 const contextMenu = ref<{ x: number; y: number; entry: CatalogEntry } | null>(null)
+const feed = useFeed()
 const actionFeedback = ref<string | null>(null)
+
+watch(
+  () => artifacts.error,
+  (msg) => {
+    if (msg) {
+      feed.notify(msg)
+      artifacts.clearFeedback()
+    }
+  },
+  { immediate: true },
+)
+
+watch(actionFeedback, (msg) => {
+  if (msg) {
+    feed.notify(msg)
+    actionFeedback.value = null
+  }
+})
 
 function openContextMenu(event: MouseEvent, entry: CatalogEntry): void {
   contextMenu.value = { x: event.clientX, y: event.clientY, entry }
@@ -513,11 +532,9 @@ function saved(document: ArtifactDocument): void {
         @removed="back"
       />
       <p v-else-if="artifacts.opening" class="text-small text-muted">{{ t('artifacts.opening') }}</p>
-      <UiNotice v-else-if="artifacts.error" :text="artifacts.error" @close="artifacts.clearFeedback()" />
     </template>
 
     <template v-else>
-      <UiNotice v-if="artifacts.error" :text="artifacts.error" @close="artifacts.clearFeedback()" />
       <div class="flex flex-wrap items-center gap-3">
         <UiSegmented v-model="filter" :options="filterOptions" :label="t('artifacts.filterLabel')" wrap />
         <div class="ml-auto flex min-w-0 flex-wrap items-center gap-2">
@@ -612,8 +629,6 @@ function saved(document: ArtifactDocument): void {
           {{ t('artifacts.groups.new') }}
         </UiButton>
       </div>
-
-      <UiNotice v-if="actionFeedback" :text="actionFeedback" @close="actionFeedback = null" />
 
       <div :class="AREA_CLASSES">
         <div aria-hidden="true" :class="DOT_GRID_CLASSES" />
