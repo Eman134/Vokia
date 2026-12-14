@@ -199,9 +199,7 @@ fn locate_binary(root: &Path) -> Option<PathBuf> {
     if local.is_file() {
         return Some(local);
     }
-    which::which("whisper-cli")
-        .or_else(|_| which::which("whisper"))
-        .ok()
+    which::which("whisper-cli").ok()
 }
 
 pub fn status(app: &AppHandle) -> Result<WhisperStatus, String> {
