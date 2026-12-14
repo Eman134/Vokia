@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { isCustomProjectImage, projectIconOf } from './projectIcons'
-import type { ProjectColorKey } from './projectColors'
+import { projectColorCss } from './projectColors'
 
-const props = defineProps<{ icon: string; color?: ProjectColorKey }>()
+const props = defineProps<{ icon: string; color?: string }>()
 
 const isCustom = computed(() => isCustomProjectImage(props.icon))
 const path = computed(() => projectIconOf(props.icon).path)
 const colorStyle = computed(() =>
-  props.color ? { color: `var(--color-project-${props.color})` } : undefined,
+  props.color ? { color: projectColorCss(props.color) } : undefined,
 )
 </script>
 
@@ -17,7 +17,7 @@ const colorStyle = computed(() =>
     v-if="isCustom"
     :src="icon"
     alt=""
-    class="rounded-[inherit] object-cover"
+    class="rounded-full object-cover"
     aria-hidden="true"
   />
   <svg

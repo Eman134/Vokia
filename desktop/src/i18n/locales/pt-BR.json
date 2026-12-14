@@ -1766,6 +1766,7 @@
       "triggerHint": "Alterar ícone, cor ou imagem do projeto",
       "popoverLabel": "Aparência do projeto",
       "colorsHeading": "Cor",
+      "customColor": "Escolher cor personalizada (hex)",
       "iconsHeading": "Ícone",
       "uploadImage": "Enviar imagem…",
       "removeImage": "Remover imagem",
