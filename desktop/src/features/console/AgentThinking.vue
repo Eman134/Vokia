@@ -106,6 +106,7 @@ const stalledInfo = computed(() =>
     entries: consoleStore.entriesOf(props.agent.id),
     activity: props.activity,
     now: now.value,
+    since: props.since,
   }),
 )
 const stalledLabel = computed(() =>

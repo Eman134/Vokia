@@ -39,6 +39,11 @@ export const useTriage = defineStore('triage', () => {
     activeIds.value = []
   }
 
+  function cancelItem(itemId: string): void {
+    queue.value = queue.value.filter((id) => id !== itemId)
+    activeIds.value = activeIds.value.filter((id) => id !== itemId)
+  }
+
   watch(
     () => projects.selected?.id,
     () => {
@@ -118,5 +123,6 @@ export const useTriage = defineStore('triage', () => {
     isRunning,
     enqueueBatch,
     clearBatch,
+    cancelItem,
   }
 })

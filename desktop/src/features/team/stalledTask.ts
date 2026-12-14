@@ -21,6 +21,7 @@ export function detectStalledCommand(params: {
   entries: readonly ConsoleEntry[]
   activity?: TurnActivity
   now: number
+  since?: number
   thresholdMs?: number
 }): StalledCommandInfo | null {
   if (!params.working) return null
@@ -35,7 +36,17 @@ export function detectStalledCommand(params: {
     return null
   }
 
-  const lastActivityAt = lastEntry?.time
+  let lastToolEntry: ConsoleEntry | undefined
+  for (let i = turnEntries.length - 1; i >= 0; i -= 1) {
+    if (turnEntries[i]?.kind === 'tool') {
+      lastToolEntry = turnEntries[i]
+      break
+    }
+  }
+
+  const lastActivityAt = runningTool
+    ? (lastToolEntry?.time ?? lastEntry?.time ?? params.since)
+    : (lastEntry?.time ?? params.since)
   if (lastActivityAt === undefined) return null
 
   const elapsedMs = params.now - lastActivityAt
@@ -44,6 +55,7 @@ export function detectStalledCommand(params: {
   const commandLabel =
     runningTool?.description?.trim() ||
     runningTool?.name ||
+    lastToolEntry?.text ||
     lastEntry?.text ||
     ''
 
