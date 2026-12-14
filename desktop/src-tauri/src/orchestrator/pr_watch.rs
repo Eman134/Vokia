@@ -417,6 +417,7 @@ fn handle_pr_transitions(
                     title: "PR fechado sem merge".to_string(),
                     detail: format!("O PR de {} foi fechado sem merge.", item.id),
                     options: vec!["Reabrir trabalho".to_string(), "Arquivar card".to_string()],
+                    questions: Vec::new(),
                 },
             );
             return;
@@ -449,6 +450,7 @@ fn handle_pr_transitions(
                         .clone()
                         .unwrap_or_else(|| "Conflito com a branch base.".to_string()),
                     options: vec!["Corrigir manualmente".to_string()],
+                    questions: Vec::new(),
                 },
             );
             let _ = emit_state(app, project_id, leader, AgentState::Waiting, Some(&item.id));

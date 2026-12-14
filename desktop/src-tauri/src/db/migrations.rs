@@ -1265,6 +1265,7 @@ const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (28, migrate_v28_channel_team_and_archive),
     (29, migrate_v29_artifact_archived_at),
     (30, migrate_v30_decision_questions),
+    (31, migrate_v31_project_worktree_and_gate),
 ];
 
 pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
@@ -1454,6 +1455,14 @@ fn migrate_v29_artifact_archived_at(tx: &Transaction) -> rusqlite::Result<()> {
 
 fn migrate_v30_decision_questions(tx: &Transaction) -> rusqlite::Result<()> {
     ensure_column(tx, "decisions", "questions", "TEXT NOT NULL DEFAULT '[]'")
+}
+
+fn migrate_v31_project_worktree_and_gate(tx: &Transaction) -> rusqlite::Result<()> {
+    ensure_column(tx, "projects", "worktree_copy_paths", "TEXT")?;
+    ensure_column(tx, "projects", "worktree_cache_node", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(tx, "projects", "worktree_cache_rust", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(tx, "projects", "verification_commands", "TEXT")?;
+    ensure_column(tx, "projects", "verification_max_attempts", "INTEGER NOT NULL DEFAULT 3")
 }
 
 fn migrate_v25_artifact_groups(tx: &Transaction) -> rusqlite::Result<()> {
