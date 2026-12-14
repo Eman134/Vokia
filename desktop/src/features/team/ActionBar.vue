@@ -80,10 +80,12 @@ const promptModalOpen = ref(false)
 const dictating = ref(false)
 const { railPage } = usePageActions((size) => emit('compose', size))
 
+const isConversationPage = computed(() => railPage.value === 'conversas')
 const hasDraft = computed(() => hasComposerContent(draft.value, attachments.attachments.value.length, confirmed.value.size))
+const activeDraft = computed(() => !isConversationPage.value && hasDraft.value)
 const interacting = computed(
   () =>
-    hasDraft.value ||
+    activeDraft.value ||
     hovered.value ||
     focusWithin.value ||
     menuOpen.value ||
@@ -98,7 +100,7 @@ const inlinePermission = computed(() =>
   showsInlinePermission({
     flowActive: flow.active,
     pendingCount: feed.projectPermissions.length,
-    hasContent: hasDraft.value,
+    hasContent: activeDraft.value,
   }),
 )
 const pillExpanded = computed(() => interacting.value || inlinePermission.value)
@@ -111,7 +113,6 @@ const quickThreads = computed(() => {
     .slice(0, 3)
 })
 const expanded = computed(() => prefs.actionBarMode === 'always-open' || flow.active || pillExpanded.value)
-const isConversationPage = computed(() => railPage.value === 'conversas')
 const canAsk = computed(() => flow.flow !== 'onboarding')
 const ultraExpanded = computed(
   () =>
@@ -229,7 +230,7 @@ let unmounted = false
 
 onMounted(async () => {
   const stop = await listenFileDrops((paths) => {
-    if (canAsk.value && connection.online) {
+    if (!isConversationPage.value && canAsk.value && connection.online) {
       void attachments.addPaths(paths)
     }
   })
