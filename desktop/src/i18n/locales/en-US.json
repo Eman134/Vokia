@@ -1041,43 +1041,43 @@
       "graphTitle": "Message graph and context"
     },
     "delivery": {
-    "diff": {
-      "openButton": "View diff",
-      "noWorktreeReason": "Unavailable: card has no active worktree",
-      "title": "Diff · {id}",
-      "scopeLastTurn": "Last turn",
-      "scopeCard": "Card",
-      "scopeBranch": "Branch vs main",
-      "loading": "Loading diff…",
-      "empty": "No changes found in this scope.",
-      "addComment": "Comment on this line",
-      "commentPlaceholder": "Describe the requested change for this line…",
-      "saveDraft": "Add comment",
-      "draftComments": "{count} draft comment(s)",
-      "turnIntoCard": "Turn into card",
-      "returnToAuthor": "Return to author",
-      "accept": "Accept"
+      "diff": {
+        "openButton": "View diff",
+        "noWorktreeReason": "Unavailable: card has no active worktree",
+        "title": "Diff · {id}",
+        "scopeLastTurn": "Last turn",
+        "scopeCard": "Card",
+        "scopeBranch": "Branch vs main",
+        "loading": "Loading diff…",
+        "empty": "No changes found in this scope.",
+        "addComment": "Comment on this line",
+        "commentPlaceholder": "Describe the requested change for this line…",
+        "saveDraft": "Add comment",
+        "draftComments": "{count} draft comment(s)",
+        "turnIntoCard": "Turn into card",
+        "returnToAuthor": "Return to author",
+        "accept": "Accept"
+      },
+      "pr": {
+        "openButton": "Open PR",
+        "opening": "Opening PR…",
+        "merged": "merged",
+        "closed": "closed",
+        "ciFailed": "CI failed",
+        "ciPassed": "CI passed",
+        "ciRunning": "CI running"
+      }
     },
-    "pr": {
-      "openButton": "Open PR",
-      "opening": "Opening PR…",
-      "merged": "merged",
-      "closed": "closed",
-      "ciFailed": "CI failed",
-      "ciPassed": "CI passed",
-      "ciRunning": "CI running"
-    }
-  },
-  "checkpoints": {
-    "revertBeforeTurn": "Revert to before this turn",
-    "agentBusyReason": "Unavailable while {agent} is working in this worktree",
-    "checkingFiles": "Checking files to restore…",
-    "confirmRestore": "Restore {count} file(s) to the state before this turn? Later changes will be discarded.",
-    "confirmAction": "Restore",
-    "restoring": "Restoring…",
-    "restored": "Restored"
-  },
-  "usage": {
+    "checkpoints": {
+      "revertBeforeTurn": "Revert to before this turn",
+      "agentBusyReason": "Unavailable while {agent} is working in this worktree",
+      "checkingFiles": "Checking files to restore…",
+      "confirmRestore": "Restore {count} file(s) to the state before this turn? Later changes will be discarded.",
+      "confirmAction": "Restore",
+      "restoring": "Restoring…",
+      "restored": "Restored"
+    },
+    "usage": {
       "provider": "Provider",
       "model": "Model",
       "input": "Input",
@@ -1729,7 +1729,11 @@
       "pendingDecisionTitle": "There is a pending decision; click to continue anyway",
       "continueAnyway": "Continue anyway",
       "approveAndStart": "Approve and start",
-      "graphModalTitle": "Task graph — {code}"
+      "graphModalTitle": "Task graph — {code}",
+      "newStageInstruction": "[New stage] Triage only this new stage, add it to the existing plan (save_item_plan) and run it: {motive}",
+      "graphContextDescription": "\nDescription:\n{text}",
+      "graphContextPlanNote": "\nPlan note:\n{text}",
+      "tokensUsage": "{input} in · {output} out ({turns}t)"
     },
     "page": {
       "sortDefault": "Default",
@@ -2686,7 +2690,6 @@
     "sendingToAgent": "Sending to agent...",
     "sentToAgent": "Sent to agent",
     "sendNow": "Send now",
-    "undo": "Undo",
     "consentAllow": "Enable Firecrawl",
     "consentDeny": "Don't enable",
     "consentAllowedMessage": "Firecrawl enabled · {agent} can use it",
@@ -3426,7 +3429,8 @@
       "closed": "closed",
       "ciFailed": "CI failed",
       "ciPassed": "CI passed",
-      "ciRunning": "CI running"
+      "ciRunning": "CI running",
+      "linkLabel": "PR #{number} · {ci}"
     }
   },
   "checkpoints": {
@@ -3994,9 +3998,17 @@
       "decisao": "Decisions"
     },
     "groups": {
-      "precisa": "Needs you",
+      "label": "Groups:",
+      "all": "All",
+      "ungrouped": "Ungrouped",
+      "none": "No group",
+      "new": "+ New group",
+      "namePlaceholder": "Group name",
+      "rename": "Rename",
+      "delete": "Delete group",
+      "precisa": "Needs attention",
       "execucao": "In progress",
-      "prontos": "Ready",
+      "prontos": "Ready to start",
       "concluidos": "Completed",
       "documentos": "Documents"
     },
@@ -4089,21 +4101,6 @@
       "criteriaTitle": "Plan criteria",
       "cardCriteriaTitle": "Card criteria",
       "risksTitle": "Risks"
-    },
-    "groups": {
-      "label": "Groups:",
-      "all": "All",
-      "ungrouped": "Ungrouped",
-      "none": "No group",
-      "new": "+ New group",
-      "namePlaceholder": "Group name",
-      "rename": "Rename",
-      "delete": "Delete group",
-      "precisa": "Needs attention",
-      "execucao": "In progress",
-      "prontos": "Ready to start",
-      "concluidos": "Completed",
-      "documentos": "Documents"
     },
     "editor": {
       "write": "Write",

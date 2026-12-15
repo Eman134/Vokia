@@ -1041,43 +1041,43 @@
       "graphTitle": "Grafo e contexto da mensagem"
     },
     "delivery": {
-    "diff": {
-      "openButton": "Ver diff",
-      "noWorktreeReason": "Indisponível: o card não possui worktree ativo",
-      "title": "Diff · {id}",
-      "scopeLastTurn": "Último turno",
-      "scopeCard": "Card",
-      "scopeBranch": "Branch vs main",
-      "loading": "Carregando diff…",
-      "empty": "Nenhuma alteração encontrada neste escopo.",
-      "addComment": "Comentar nesta linha",
-      "commentPlaceholder": "Escreva o ajuste para esta linha…",
-      "saveDraft": "Adicionar comentário",
-      "draftComments": "{count} comentário(s) em rascunho",
-      "turnIntoCard": "Virar pedido",
-      "returnToAuthor": "Devolver ao autor",
-      "accept": "Aceitar"
+      "diff": {
+        "openButton": "Ver diff",
+        "noWorktreeReason": "Indisponível: o card não possui worktree ativo",
+        "title": "Diff · {id}",
+        "scopeLastTurn": "Último turno",
+        "scopeCard": "Card",
+        "scopeBranch": "Branch vs main",
+        "loading": "Carregando diff…",
+        "empty": "Nenhuma alteração encontrada neste escopo.",
+        "addComment": "Comentar nesta linha",
+        "commentPlaceholder": "Escreva o ajuste para esta linha…",
+        "saveDraft": "Adicionar comentário",
+        "draftComments": "{count} comentário(s) em rascunho",
+        "turnIntoCard": "Virar pedido",
+        "returnToAuthor": "Devolver ao autor",
+        "accept": "Aceitar"
+      },
+      "pr": {
+        "openButton": "Abrir PR",
+        "opening": "Abrindo PR…",
+        "merged": "mesclado",
+        "closed": "fechado",
+        "ciFailed": "CI falhou",
+        "ciPassed": "CI passou",
+        "ciRunning": "CI rodando"
+      }
     },
-    "pr": {
-      "openButton": "Abrir PR",
-      "opening": "Abrindo PR…",
-      "merged": "mesclado",
-      "closed": "fechado",
-      "ciFailed": "CI falhou",
-      "ciPassed": "CI passou",
-      "ciRunning": "CI rodando"
-    }
-  },
-  "checkpoints": {
-    "revertBeforeTurn": "Voltar para antes deste turno",
-    "agentBusyReason": "Indisponível enquanto {agent} trabalha neste worktree",
-    "checkingFiles": "Calculando arquivos a restaurar…",
-    "confirmRestore": "Restaurar {count} arquivo(s) para o estado anterior a este turno? Mudanças posteriores serão descartadas.",
-    "confirmAction": "Restaurar",
-    "restoring": "Restaurando…",
-    "restored": "Restaurado"
-  },
-  "usage": {
+    "checkpoints": {
+      "revertBeforeTurn": "Voltar para antes deste turno",
+      "agentBusyReason": "Indisponível enquanto {agent} trabalha neste worktree",
+      "checkingFiles": "Calculando arquivos a restaurar…",
+      "confirmRestore": "Restaurar {count} arquivo(s) para o estado anterior a este turno? Mudanças posteriores serão descartadas.",
+      "confirmAction": "Restaurar",
+      "restoring": "Restaurando…",
+      "restored": "Restaurado"
+    },
+    "usage": {
       "provider": "Provedor",
       "model": "Modelo",
       "input": "Entrada",
@@ -1729,7 +1729,11 @@
       "pendingDecisionTitle": "Há uma decisão pendente; clique para seguir mesmo assim",
       "continueAnyway": "Seguir mesmo assim",
       "approveAndStart": "Aprovar e iniciar",
-      "graphModalTitle": "Grafo da task — {code}"
+      "graphModalTitle": "Grafo da task — {code}",
+      "newStageInstruction": "[Nova etapa] Triar apenas esta nova etapa, adicionar ao plano existente (save_item_plan) e executar: {motive}",
+      "graphContextDescription": "\nDescrição:\n{text}",
+      "graphContextPlanNote": "\nNota do plano:\n{text}",
+      "tokensUsage": "{input} entrada · {output} saída ({turns}t)"
     },
     "page": {
       "sortDefault": "Padrão",
@@ -2686,7 +2690,6 @@
     "sendingToAgent": "Enviando para o agente...",
     "sentToAgent": "Enviado para o agente",
     "sendNow": "Enviar agora",
-    "undo": "Desfazer",
     "consentAllow": "Ativar Firecrawl",
     "consentDeny": "Não ativar",
     "consentAllowedMessage": "Firecrawl ativado · {agent} pode usar",
@@ -3426,7 +3429,8 @@
       "closed": "fechado",
       "ciFailed": "CI falhou",
       "ciPassed": "CI passou",
-      "ciRunning": "CI rodando"
+      "ciRunning": "CI rodando",
+      "linkLabel": "PR #{number} · {ci}"
     }
   },
   "checkpoints": {
@@ -3994,9 +3998,17 @@
       "decisao": "Decisões"
     },
     "groups": {
-      "precisa": "Precisa de você",
+      "label": "Grupos:",
+      "all": "Todos",
+      "ungrouped": "Sem grupo",
+      "none": "Sem grupo",
+      "new": "+ Novo grupo",
+      "namePlaceholder": "Nome do grupo",
+      "rename": "Renomear",
+      "delete": "Excluir grupo",
+      "precisa": "Precisam de atenção",
       "execucao": "Em execução",
-      "prontos": "Prontos",
+      "prontos": "Prontos para iniciar",
       "concluidos": "Concluídos",
       "documentos": "Documentos"
     },
@@ -4089,21 +4101,6 @@
       "criteriaTitle": "Critérios do plano",
       "cardCriteriaTitle": "Critérios do card",
       "risksTitle": "Riscos"
-    },
-    "groups": {
-      "label": "Grupos:",
-      "all": "Todos",
-      "ungrouped": "Sem grupo",
-      "none": "Sem grupo",
-      "new": "+ Novo grupo",
-      "namePlaceholder": "Nome do grupo",
-      "rename": "Renomear",
-      "delete": "Excluir grupo",
-      "precisa": "Precisam de atenção",
-      "execucao": "Em execução",
-      "prontos": "Prontos para iniciar",
-      "concluidos": "Concluídos",
-      "documentos": "Documentos"
     },
     "editor": {
       "write": "Escrever",
