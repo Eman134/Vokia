@@ -1,0 +1,45 @@
+use serde_json::Value;
+
+use crate::commands::{artifacts};
+
+use super::CommandCall;
+use super::super::dispatch::{DispatchError};
+use super::super::response::{json_ok, json_result, parse_args};
+
+pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
+    let CommandCall { app, caller: _, bound_project_id: _, name, arguments } = call;
+    match name {
+        "list_artifact_kinds" => json_ok(artifacts::list_artifact_kinds_exec()),
+        "list_artifacts" => json_result(artifacts::list_artifacts_exec(app, parse_args(arguments)?)),
+        "get_artifact" => json_result(artifacts::get_artifact_exec(app, parse_args(arguments)?)),
+        "create_artifact" => json_result(artifacts::create_artifact_exec(app, parse_args(arguments)?)),
+        "update_artifact" => json_result(artifacts::update_artifact_exec(app, parse_args(arguments)?)),
+        "delete_artifact" => json_result(artifacts::delete_artifact_exec(app, parse_args(arguments)?)),
+        "set_artifact_check" => {
+            json_result(artifacts::set_artifact_check_exec(app, parse_args(arguments)?))
+        }
+        "update_item_plan" => {
+            json_result(artifacts::update_item_plan_exec(app, parse_args(arguments)?))
+        }
+        "import_plan" => json_result(artifacts::import_plan_exec(app, parse_args(arguments)?)),
+        "set_artifact_criterion" => {
+            json_result(artifacts::set_artifact_criterion_exec(app, parse_args(arguments)?))
+        }
+        "list_artifact_groups" => {
+            json_result(artifacts::list_artifact_groups_exec(app, parse_args(arguments)?))
+        }
+        "create_artifact_group" => {
+            json_result(artifacts::create_artifact_group_exec(app, parse_args(arguments)?))
+        }
+        "update_artifact_group" => {
+            json_result(artifacts::update_artifact_group_exec(app, parse_args(arguments)?))
+        }
+        "delete_artifact_group" => {
+            json_result(artifacts::delete_artifact_group_exec(app, parse_args(arguments)?))
+        }
+        "assign_artifacts_group" => {
+            json_result(artifacts::assign_artifacts_group_exec(app, parse_args(arguments)?))
+        }
+        _ => Err(DispatchError::UnknownCommand(name.to_string())),
+    }
+}
