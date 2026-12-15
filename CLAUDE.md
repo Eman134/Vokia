@@ -27,7 +27,7 @@ Ao adicionar, remover ou editar um comando, uma tool MCP ou um campo de argument
 
 - **Struct de argumentos x schema publicado**: o `json!` da tool em `src-tauri/src/mcp/tools/mod.rs` (propriedades e `required`) tem de casar com a struct `*Args` que o `parse` desserializa. Atenção ao `rename_all = "camelCase"` em structs reaproveitadas (`#[serde(flatten)]` de tipos `db::*`): se o schema MCP publica `snake_case`, adicione `alias`, porque o campo seria ignorado sem erro (foi o que aconteceu com `public_id` em `save_item_plan`).
 - **Descrições**: a descrição da tool, ou a de `COMMANDS` no dispatcher, cita os parâmetros e o retorno atuais. Parâmetro removido sai da descrição.
-- **CLI**: flags e ajuda de `vokia-cli` (`src-tauri/src/bin/vokia_cli.rs`) acompanham o contrato da tool/comando equivalente (ex.: `delegate`).
+- **CLI**: flags e ajuda de `vokia-cli` (`src-tauri/src/bin/vokia_cli/`) acompanham o contrato da tool/comando equivalente (ex.: `delegate`).
 - **Renomear ou remover campo**: sessões retomadas dos agentes ainda trazem chamadas antigas no histórico. Prefira `#[serde(alias = "<antigo>")]` para o nome antigo em vez de quebrar a chamada, mas sem contornar a validação do formato novo.
 - **Identificadores de agente**: ferramentas que recebem um agente resolvem por nome ou por id interno via `Team::named`. Não crie resolução paralela.
 - **Erros de argumento**: `parse` devolve o detalhe do serde (campo ausente, tipo errado) para o agente corrigir sozinho. Não troque por mensagem genérica.
@@ -43,7 +43,7 @@ Ao adicionar, remover ou editar um comando, uma tool MCP ou um campo de argument
 - `src-tauri/src/app/mod.rs`: builder e handlers do Tauri. `app/bootstrap.rs`: setup e registries.
 - `src-tauri/src/commands/*.rs`: lógica nas funções `_exec`; `commands/dispatcher/mod.rs` é o catálogo único de exposição.
 - `src-tauri/src/mcp/`: mantenha `tools/list` enxuto. Os agentes da orquestração pagam esses tokens a cada sessão. Funcionalidade que não precise estar sempre à vista entra por `commands/list` e `commands/call`, não como tool nova. O payload tem teto em bytes (`TOOLS_LIST_COORDINATOR_MAX_BYTES`/`TOOLS_LIST_WORKER_MAX_BYTES` em `mcp/tools/mod.rs`), guardado por `tools_list_permanece_enxuto_dentro_do_orcamento_em_bytes_e_alerta_em_inflacao`: descrições de tool (sobretudo `delegate`) ficam curtas e campos de texto livre do `delegate` mantêm `maxLength`.
-- `src-tauri/src/bin/vokia_cli.rs` (`vokia-cli`): CLI oficial para automação, testes e agentes locais.
+- `src-tauri/src/bin/vokia_cli/` (`vokia-cli`): CLI oficial para automação, testes e agentes locais.
 
 ## Tamanho de arquivo e modularização
 

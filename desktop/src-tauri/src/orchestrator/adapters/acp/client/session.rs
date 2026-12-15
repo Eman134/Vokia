@@ -101,6 +101,7 @@ pub async fn open_acp_session(
             &endpoint.vokia_url,
             &endpoint.token,
             &cli_path,
+            mcp_session.map(McpSession::locale).unwrap_or_default(),
         );
     }
     let transport = AcpTransport::spawn(spec, pid_sink)?;

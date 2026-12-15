@@ -287,7 +287,7 @@ At the center is **how work flows**: your request goes to **Ember**, the only bu
 - **`desktop/`**: Tauri 2 desktop app with **Vue 3 + TypeScript + Tailwind CSS** (`src/`) and **Rust** core (`src-tauri/`).
 - **Rust core (`desktop/src-tauri/src/`)**:
   - `orchestrator/` &amp; `orchestration/`: turn execution, continuation engine, batch/flow routing, Advisor, anti-abandonment, loop detection, and session lifecycle.
-  - `mcp/`: built-in local MCP server (`tools/mod.rs`, `backlog.rs`, `coordination.rs`, `artifacts.rs`) + `bin/vokia_cli.rs` CLI fallback.
+  - `mcp/`: built-in local MCP server (`tools/mod.rs`, `backlog.rs`, `coordination.rs`, `artifacts.rs`) + `bin/vokia_cli/` CLI fallback.
   - `providers/` &amp; `orchestrator/adapters/`: provider registry, ACP/JSONL/App-Server adapters, fallback chain, and real usage/quota readers.
   - `db/`: local SQLite persistence with FTS5 search, migrations, backlog, plan artifacts, channels, bi-temporal memory graph, and usage telemetry.
   - `permissions/` &amp; `projects/`: permission broker, git worktrees, branches, and workspace inspection.

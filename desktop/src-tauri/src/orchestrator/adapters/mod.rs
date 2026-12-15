@@ -628,7 +628,7 @@ pub(crate) fn inject_vokia_cli_env(
     session: &McpSession,
     cli_path: &Path,
 ) {
-    inject_vokia_cli_env_parts(command, session.url(), session.token(), cli_path);
+    inject_vokia_cli_env_parts(command, session.url(), session.token(), cli_path, session.locale());
 }
 
 pub(crate) fn inject_vokia_cli_env_parts(
@@ -636,8 +636,10 @@ pub(crate) fn inject_vokia_cli_env_parts(
     url: &str,
     token: &str,
     cli_path: &Path,
+    locale: crate::i18n::Locale,
 ) {
     command.env("VOKIA_URL", url);
+    command.env("VOKIA_LOCALE", locale.tag());
     command.env("VOKIA_TOKEN", token);
     command.env("VOKIA_CLI", cli_path);
     if let Some(bin_dir) = cli_path.parent() {

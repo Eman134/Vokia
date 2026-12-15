@@ -27,7 +27,7 @@ Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre co
 - `src-tauri/src/app/mod.rs`: builder e handlers do Tauri. `app/bootstrap.rs`: setup e registries.
 - `src-tauri/src/commands/*.rs`: lógica nas funções `_exec`; `commands/dispatcher/mod.rs` é o catálogo único de exposição.
 - `src-tauri/src/mcp/`: mantenha `tools/list` enxuto. Os agentes da orquestração pagam esses tokens a cada sessão. Funcionalidade que não precise estar sempre à vista entra por `commands/list` e `commands/call`, não como tool nova. O payload tem teto em bytes (`TOOLS_LIST_COORDINATOR_MAX_BYTES`/`TOOLS_LIST_WORKER_MAX_BYTES` em `mcp/tools/mod.rs`), guardado por `tools_list_permanece_enxuto_dentro_do_orcamento_em_bytes_e_alerta_em_inflacao`: descrições de tool (sobretudo `delegate`) ficam curtas e campos de texto livre do `delegate` mantêm `maxLength`.
-- `src-tauri/src/bin/vokia_cli.rs` (`vokia-cli`): CLI oficial para automação, testes e agentes locais.
+- `src-tauri/src/bin/vokia_cli/` (`vokia-cli`): CLI oficial para automação, testes e agentes locais.
 
 ## Tamanho de arquivo e modularização
 
