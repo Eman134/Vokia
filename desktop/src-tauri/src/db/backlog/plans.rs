@@ -1,5 +1,6 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::agents::canonical_agent_id;
 use crate::events::Agent;
 use crate::orchestration::stages::plan_script_refusal;
 use crate::plan_proposal::{parse_proposal, PlanDraft, PlanLot};
@@ -61,7 +62,7 @@ pub(super) fn write_item_plan(
             linked.map(|linked| linked.id.as_str()),
             linked.map(|linked| linked.name.as_str()),
             linked.map(|linked| linked.meta.as_str()),
-            plan.agent,
+            plan.agent.as_deref().map(canonical_agent_id),
         ],
     )?;
     if let Some(code) = plan

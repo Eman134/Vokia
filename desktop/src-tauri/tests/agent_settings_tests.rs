@@ -105,7 +105,7 @@ fn agent_settings_persist_new_fields_and_load_legacy_json() {
             "version": 1,
             "rosterMigrated": true,
             "agents": [{
-                "id": "Argo",
+                "id": "argo",
                 "name": "Argo",
                 "role": "Tech Lead",
                 "avatar": "quarzo",
@@ -121,13 +121,13 @@ fn agent_settings_persist_new_fields_and_load_legacy_json() {
     .unwrap();
     let legacy_registry = AgentRegistry::load(&legacy_dir);
     let legacy_team = legacy_registry.team().unwrap();
-    let Argo = legacy_team.profile(&Agent::argo()).expect("Argo");
-    assert_eq!(Argo.title, None);
-    assert_eq!(Argo.description, None);
-    assert_eq!(Argo.chat_color, None);
-    assert!(Argo.extra_dirs.is_empty());
-    assert_eq!(Argo.notification_mode, None);
-    assert_eq!(Argo.backup_mode, None);
+    let argo = legacy_team.profile(&Agent::argo()).expect("argo");
+    assert_eq!(argo.title, None);
+    assert_eq!(argo.description, None);
+    assert_eq!(argo.chat_color, None);
+    assert!(argo.extra_dirs.is_empty());
+    assert_eq!(argo.notification_mode, None);
+    assert_eq!(argo.backup_mode, None);
 
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&legacy_dir);
@@ -145,7 +145,7 @@ fn dispatcher_update_agent_persists_new_fields_and_returns_in_list_agents() {
             None,
             "update_agent",
             json!({
-                "id": "Argo",
+                "id": "argo",
                 "draft": {
                     "name": "Argo",
                     "role": "Tech Lead",
@@ -184,17 +184,17 @@ fn dispatcher_update_agent_persists_new_fields_and_returns_in_list_agents() {
             .await
             .expect("list_agents via dispatcher");
         let agents = listed["agents"].as_array().expect("agents array");
-        let Argo = agents
+        let argo = agents
             .iter()
-            .find(|a| a["id"] == "Argo")
-            .expect("Argo in list_agents");
-        assert_eq!(Argo["title"], "Líder técnico");
+            .find(|a| a["id"] == "argo")
+            .expect("argo in list_agents");
+        assert_eq!(argo["title"], "Líder técnico");
         assert_eq!(
-            Argo["extraDirs"],
+            argo["extraDirs"],
             json!(["C:/extra/one", "C:/extra/two"])
         );
-        assert_eq!(Argo["notificationMode"], "mute");
-        assert_eq!(Argo["backupMode"], "ask");
+        assert_eq!(argo["notificationMode"], "mute");
+        assert_eq!(argo["backupMode"], "ask");
     });
 
     // Também verifica no AgentRegistry diretamente
@@ -501,3 +501,50 @@ fn o_app_nao_escolhe_provedor_pelo_usuario() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+
+#[test]
+fn id_de_agente_digitado_com_maiuscula_ou_espacos_vale_pelo_id_gravado() {
+    let dir = temp_dir("dispatcher-agent-id-formatado");
+    let app = build_app(&dir);
+
+    tauri::async_runtime::block_on(async {
+        let updated = run(
+            app.handle(),
+            None,
+            None,
+            "update_agent",
+            json!({
+                "id": " ARGO ",
+                "draft": {
+                    "name": "Argo",
+                    "role": "Tech Lead",
+                    "avatar": "quarzo",
+                    "cli": "claude",
+                    "model": "sonnet",
+                    "command": "claude",
+                    "followDefaultLlm": false,
+                    "fallback": [],
+                    "title": "Líder técnico"
+                }
+            }),
+        )
+        .await
+        .expect("id formatado resolve o agente existente");
+        assert_eq!(updated["id"], "argo");
+        assert_eq!(updated["title"], "Líder técnico");
+    });
+
+    assert_eq!(Agent::from_stored("Lúmen"), Some(Agent::lumen()));
+    assert_eq!(Agent::from_stored("agente x"), None, "espaço interno não vira outro agente");
+    assert_eq!(
+        serde_json::from_value::<crate::events::Speaker>(json!("User")).unwrap(),
+        crate::events::Speaker::User,
+        "o usuário não vira um agente chamado user"
+    );
+    assert_eq!(
+        serde_json::from_value::<crate::events::Speaker>(json!(" Lumen ")).unwrap(),
+        crate::events::Speaker::Agent(Agent::lumen())
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}

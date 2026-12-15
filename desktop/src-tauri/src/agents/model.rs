@@ -8,14 +8,20 @@ use crate::providers::{
 };
 
 use super::catalog::{ADVISOR, ARGO, EMBER, LUMEN};
-use super::naming::is_agent_id;
+use super::naming::{canonical_agent_id, is_agent_id};
 
 pub(super) const VALID_NOTIFICATION_MODES: [&str; 3] = ["default", "needs_me", "mute"];
 pub(super) const VALID_BACKUP_MODES: [&str; 3] = ["ask", "auto", "global"];
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 #[serde(transparent)]
 pub struct Agent(pub(super) String);
+
+impl<'de> Deserialize<'de> for Agent {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer).map(|raw| Agent(canonical_agent_id(&raw)))
+    }
+}
 
 impl Agent {
     pub fn as_str(&self) -> &str {
@@ -44,7 +50,8 @@ impl Agent {
     }
 
     pub(crate) fn from_stored(id: &str) -> Option<Agent> {
-        is_agent_id(id).then(|| Agent(id.to_string()))
+        let id = canonical_agent_id(id);
+        is_agent_id(&id).then_some(Agent(id))
     }
 }
 

@@ -33,11 +33,9 @@ fn leader_in_cast(
         return Ok(None);
     };
     let team = registry.team().map_err(|error| error.to_string())?;
-    let in_cast = Agent::from_stored(&id).is_some_and(|agent| team.profile(&agent).is_some());
-    if in_cast {
-        Ok(Some(id))
-    } else {
-        Err(AgentError::UnknownAgent(id).to_string())
+    match Agent::from_stored(&id).filter(|agent| team.profile(agent).is_some()) {
+        Some(agent) => Ok(Some(agent.as_str().to_string())),
+        None => Err(AgentError::UnknownAgent(id).to_string()),
     }
 }
 

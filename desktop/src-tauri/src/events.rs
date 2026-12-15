@@ -8,6 +8,7 @@ use crate::permissions::ExecutionMode;
 pub use crate::agents::Agent;
 
 pub const EVENT_NAME: &str = "vokia://event";
+const USER_SPEAKER: &str = "user";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Speaker {
@@ -20,17 +21,16 @@ pub enum Speaker {
 impl Speaker {
     pub fn as_str(&self) -> &str {
         match self {
-            Speaker::User => "user",
+            Speaker::User => USER_SPEAKER,
             Speaker::Agent(agent) => agent.as_str(),
             Speaker::Foreign(raw) => raw.as_str(),
         }
     }
 
+    // "User" e " user " também são o usuário: o id passa pela mesma normalização dos agentes.
     pub fn parse(value: &str) -> Option<Speaker> {
-        if value == "user" {
-            return Some(Speaker::User);
-        }
-        Agent::from_stored(value).map(Speaker::Agent)
+        let agent = Agent::from_stored(value)?;
+        Some(if agent.as_str() == USER_SPEAKER { Speaker::User } else { Speaker::Agent(agent) })
     }
 }
 

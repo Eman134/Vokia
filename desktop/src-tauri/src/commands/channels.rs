@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
-use crate::agents::{Agent, AgentRegistry};
+use crate::agents::{canonical_agent_id, Agent, AgentRegistry};
 use crate::db::{Channel, DbState, GENERAL_CHANNEL_ID};
 use crate::events::Speaker;
 use crate::i18n::{self, locale_from_app, Locale};
@@ -233,12 +233,13 @@ fn normalize_channel_with_min(
 ) -> Result<(String, Vec<String>), String> {
     let name = normalize_name(name, locale)?;
     let mut distinct: Vec<String> = Vec::with_capacity(members.len());
-    for id in members {
-        if !is_agent(id) {
-            return Err(i18n::format(locale, "commands.channels.unknownAgent", &[("id", id)]));
+    for raw in members {
+        let id = canonical_agent_id(raw);
+        if !is_agent(&id) {
+            return Err(i18n::format(locale, "commands.channels.unknownAgent", &[("id", raw)]));
         }
-        if !distinct.contains(id) {
-            distinct.push(id.clone());
+        if !distinct.contains(&id) {
+            distinct.push(id);
         }
     }
     if distinct.len() < min_members {

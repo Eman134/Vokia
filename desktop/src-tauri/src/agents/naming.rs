@@ -109,6 +109,12 @@ pub(super) fn is_avatar_id(avatar: &str) -> bool {
         && !avatar.contains("--")
 }
 
+// Id chega digitado pelo usuário ou pelo agente ("Lumen", " LÚMEN "); a forma gravada é sempre a chave do nome.
+// Espaço interno continua inválido: "agente x" não vira outro agente por acidente.
+pub(crate) fn canonical_agent_id(raw: &str) -> String {
+    name_key(raw.trim())
+}
+
 pub fn name_key(name: &str) -> String {
     name.chars()
         .flat_map(char::to_lowercase)

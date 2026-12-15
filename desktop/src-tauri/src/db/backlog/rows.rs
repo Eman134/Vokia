@@ -4,6 +4,7 @@ use chrono::{Local, NaiveDateTime};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{de::DeserializeOwned, Serialize};
 
+use crate::agents::canonical_agent_id;
 use crate::events::Agent;
 
 use super::cards::{normalize_execution_style, normalize_public_id, normalized_description};
@@ -340,7 +341,7 @@ pub(super) fn read_plans(conn: &Connection, project_id: i64) -> Result<Vec<ItemP
 pub(super) fn plan_from_row(row: &Row<'_>) -> Result<ItemPlanEntry, DbError> {
     let item_id: String = row.get("item_id")?;
     let state: String = row.get("state")?;
-    let agent: Option<String> = row.get("agent")?;
+    let agent: Option<String> = row.get::<_, Option<String>>("agent")?.map(|agent| canonical_agent_id(&agent));
     let plan_id: Option<String> = row.get("plan_id")?;
     let plan_name: Option<String> = row.get("plan_name")?;
     let plan_meta: Option<String> = row.get("plan_meta")?;
