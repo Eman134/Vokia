@@ -58,7 +58,7 @@ const thinkingSummary = computed(() =>
         class="max-h-40 min-w-0 overflow-y-auto rounded-sm border border-line/60 bg-surface-2/40 px-2.5 py-1.5 pl-3 text-meta italic text-muted"
         data-testid="activity-thinking-text"
       >
-        <MarkdownText :text="activity.thinkingText" />
+        <MarkdownText :text="activity.thinkingText" agent-mentions />
       </div>
     </div>
     <ul v-if="live && rows.length > 0" class="flex min-w-0 flex-col gap-1" data-testid="activity-live">

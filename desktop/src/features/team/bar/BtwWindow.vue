@@ -83,7 +83,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       v-if="active.status === 'done'"
       class="mt-2 max-h-64 overflow-y-auto border-t border-line pt-2 text-small text-ink"
     >
-      <MarkdownText :text="active.answer || t('team.btw.noAnswer')" />
+      <MarkdownText :text="active.answer || t('team.btw.noAnswer')" agent-mentions />
     </div>
     <p v-else-if="active.status === 'error'" class="mt-2 border-t border-line pt-2 text-caption text-danger">
       {{ active.error }}

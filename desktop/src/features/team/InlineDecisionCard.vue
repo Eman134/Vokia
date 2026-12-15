@@ -121,6 +121,7 @@ async function requestMoreDetail(): Promise<void> {
     <MarkdownText
       v-if="decision.detail"
       :text="decision.detail"
+      agent-mentions
       class="text-caption leading-relaxed text-muted"
     />
 

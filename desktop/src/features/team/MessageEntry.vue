@@ -441,7 +441,7 @@ const graphModalMeta = computed(() => {
         v-else-if="userContent.text !== '' || userContent.attachments.length === 0"
         :class="[USER_TEXT_CLASSES, USER_BUBBLE_CLASSES]"
       >
-        <MarkdownText :text="userContent.text" />
+        <MarkdownText :text="userContent.text" agent-mentions />
       </div>
       <AttachmentPreviewList
         v-if="userContent.attachments.length > 0"
@@ -559,7 +559,7 @@ const graphModalMeta = computed(() => {
           "
           :style="!exchangeExpanded ? { maxHeight: '4.5rem', overflow: 'hidden' } : undefined"
         >
-          <MarkdownText :text="formatExchangeText(entry.text)" class="text-caption! leading-relaxed" />
+          <MarkdownText :text="formatExchangeText(entry.text)" agent-mentions class="text-caption! leading-relaxed" />
           <div
             v-if="!exchangeExpanded && exchangeOverflowing"
             aria-hidden="true"
@@ -743,7 +743,7 @@ const graphModalMeta = computed(() => {
         <ul v-if="confirmations.rows.length > 0" class="flex min-w-0 flex-col gap-1 text-caption text-muted" data-testid="vokia-confirmations">
           <ActivityRow v-for="row in confirmations.rows" :key="row.id" :row="row" />
         </ul>
-        <MarkdownText v-if="agentParsed.cleanText !== ''" :class="READING_WIDTH_CLASSES" :text="agentParsed.cleanText" />
+        <MarkdownText v-if="agentParsed.cleanText !== ''" :class="READING_WIDTH_CLASSES" :text="agentParsed.cleanText" agent-mentions />
         <ConnectorMessageCard
           v-for="connector in agentParsed.connectorCards"
           :key="connector.id"

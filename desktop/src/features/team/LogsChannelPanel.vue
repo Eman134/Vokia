@@ -115,15 +115,15 @@ function formatTime(ms: number): string {
         </template>
 
         <div v-else-if="item.kind === 'decision'" class="flex flex-col gap-1 text-ink">
-          <MarkdownText :text="item.title" tasks class="font-medium text-caption!" />
-          <MarkdownText v-if="item.detail" :text="item.detail" tasks class="text-caption! text-muted" />
+          <MarkdownText :text="item.title" tasks agent-mentions class="font-medium text-caption!" />
+          <MarkdownText v-if="item.detail" :text="item.detail" tasks agent-mentions class="text-caption! text-muted" />
           <p v-if="item.answer" class="text-tiny text-ok">{{ t('team.logs.answered', { answer: item.answer }) }}</p>
           <p v-else-if="item.undone" class="text-tiny text-muted">{{ t('team.logs.answerUndone') }}</p>
         </div>
 
         <div v-else class="flex flex-col gap-1 text-ink">
-          <MarkdownText :text="item.title" tasks class="font-medium text-caption!" />
-          <MarkdownText v-if="item.text" :text="item.text" tasks class="text-caption! text-muted" />
+          <MarkdownText :text="item.title" tasks agent-mentions class="font-medium text-caption!" />
+          <MarkdownText v-if="item.text" :text="item.text" tasks agent-mentions class="text-caption! text-muted" />
         </div>
       </li>
     </ol>

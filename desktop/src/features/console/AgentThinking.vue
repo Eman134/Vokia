@@ -171,7 +171,7 @@ const label = computed(() => {
     />
     <template v-for="(segment, index) in timelineSegments" :key="index">
       <div v-if="segment.kind === 'text'" class="line-clamp-4 min-w-0">
-        <MarkdownText :text="segment.text" />
+        <MarkdownText :text="segment.text" agent-mentions />
       </div>
       <ul
         v-else-if="segment.rows.length > 0"
