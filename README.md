@@ -16,7 +16,7 @@
 <h2>AI engineering teams inside your local workspace.</h2>
 
 <p>
-  Local-first &amp; open source. Bring your own CLIs and subscriptions (<strong>Claude Code</strong>, <strong>Codex</strong>, <strong>OpenCode</strong>, <strong>Gemini / Antigravity</strong>). Organize agents into layered teams, isolate every card in its own git worktree, review diffs inline, and supervise every step live across multiple projects.
+  Local-first &amp; source-available. Bring your own CLIs and subscriptions (<strong>Claude Code</strong>, <strong>Codex</strong>, <strong>OpenCode</strong>, <strong>Gemini / Antigravity</strong>). Organize agents into layered teams, isolate every card in its own git worktree, review diffs inline, and supervise every step live across multiple projects.
 </p>
 
 <p>
@@ -352,3 +352,9 @@ npm run tauri:build
 
 - [Product Vision (`docs/vokia-visao-de-produto.md`)](docs/vokia-visao-de-produto.md)
 - [Roadmap (`docs/roadmap.md`)](docs/roadmap.md)
+
+---
+
+## License
+
+**All Rights Reserved.** Vokia is **proprietary, source-available software** — not open source. Forking, redistributing, commercializing, or creating derivative works/products from this codebase is strictly prohibited without prior written permission. See [LICENSE](LICENSE) for the full terms.

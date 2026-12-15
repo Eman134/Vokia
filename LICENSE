@@ -1,0 +1,101 @@
+PROPRIETARY SOURCE-AVAILABLE LICENSE — ALL RIGHTS RESERVED
+Vokia
+Copyright (c) 2026 Kayke (Eman134). All Rights Reserved.
+
+NOTICE: THIS SOFTWARE IS PROPRIETARY AND NOT OPEN SOURCE.
+By accessing, viewing, downloading, compiling, installing, or using any part of
+this repository, source code, binaries, documentation, assets, or related
+materials (collectively, the "Software"), you ("You" or "User") agree to be
+bound by the terms of this License. If you do not agree to these terms, you
+must immediately cease all access to and use of the Software and delete all
+copies in your possession.
+
+1. OWNERSHIP AND COPYRIGHT
+All right, title, and interest in and to the Software—including all source code,
+compiled binaries, architecture, user interface, designs, icons, documentation,
+and trademarks ("Vokia")—are and shall remain the exclusive property of Kayke
+(Eman134) (the "Copyright Holder"). No ownership rights are transferred to You.
+
+2. LIMITED PERMITTED USE
+Subject to strict compliance with this License, the Copyright Holder grants You
+a limited, non-exclusive, non-transferable, non-sublicensable, revocable license
+solely to:
+  (a) View and read the public Source Code for personal, educational, or
+      evaluation purposes; and
+  (b) Download, install, and execute official releases (or compile the Source
+      Code locally) strictly for Your own personal, non-commercial use on devices
+      You own or control.
+
+3. STRICT PROHIBITIONS
+Except as expressly permitted in Section 2 or with prior written authorization
+signed by the Copyright Holder, You are STRICTLY PROHIBITED from:
+
+  (a) NO FORKS, MIRRORS, OR REDISTRIBUTION:
+      You may NOT fork, clone for redistribution, mirror, republish, upload,
+      distribute, sublicense, rent, lease, lend, or otherwise make available
+      the Software or any portion of its Source Code or binaries to any third
+      party, whether publicly or privately, in original or modified form.
+      (To the extent platform terms such as GitHub's Terms of Service technically
+      permit viewing public repositories, no copyright license is granted to
+      fork, copy, redistribute, or build upon this Software.)
+
+  (b) NO COMMERCIAL USE:
+      You may NOT use the Software, its Source Code, or its binaries for any
+      commercial purpose whatsoever, including but not limited to: selling or
+      licensing the Software; offering the Software as a hosted service, SaaS,
+      cloud platform, or managed offering; monetizing access to the Software; or
+      bundling the Software with any commercial product or paid service.
+
+  (c) NO DERIVATIVE WORKS OR NEW PRODUCTS:
+      You may NOT modify, adapt, translate, port, rebrand, white-label,
+      repackage, or create any derivative work, spin-off, competing tool, or
+      separate product or service based in whole or in part on the Software,
+      its Source Code, its workflows, or its user interface.
+
+  (d) NO REVERSE ENGINEERING OR EXTRACTION:
+      You may NOT decompile, disassemble, or reverse-engineer compiled binaries
+      of the Software, nor extract components, modules, or assets for reuse in
+      another project or product, except to the minimum extent expressly
+      permitted by non-waivable applicable law.
+
+  (e) NO AI/ML TRAINING OR DATASET SCRAPING:
+      You may NOT use the Source Code, documentation, or assets of the Software
+      to train, fine-tune, benchmark, or evaluate artificial intelligence or
+      machine learning models, nor scrape or include them in any dataset.
+
+  (f) NO TRADEMARK OR BRANDING USE:
+      You may NOT use the "Vokia" name, logos, icons, or branding in any
+      external product, service, domain, package, or promotional material.
+
+4. SUBMISSIONS AND FEEDBACK
+If You submit any bug reports, feature requests, suggestions, patches, or
+pull requests to the Copyright Holder, You grant the Copyright Holder a
+perpetual, irrevocable, worldwide, royalty-free, transferable license to use,
+modify, incorporate, and commercialize such submissions in any manner without
+compensation or attribution obligation.
+
+5. TERMINATION
+This License and all rights granted under Section 2 terminate automatically and
+immediately without notice if You breach any term of this License. Upon
+termination, You must immediately destroy all copies of the Software (including
+all source code, builds, and backups) in Your possession or control.
+
+6. DISCLAIMER OF WARRANTY
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT. THE COPYRIGHT
+HOLDER DOES NOT WARRANT THAT THE SOFTWARE WILL BE ERROR-FREE, UNINTERRUPTED,
+OR SECURE.
+
+7. LIMITATION OF LIABILITY
+IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING
+FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE, INCLUDING ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING LOSS OF DATA, PROFITS, OR
+BUSINESS INTERRUPTION), EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+8. RESERVATION OF RIGHTS & CONTACT
+All rights not expressly granted herein are strictly reserved by the Copyright
+Holder. For commercial licensing inquiries or written permissions, contact:
+Kayke (Eman134) — https://github.com/Eman134
