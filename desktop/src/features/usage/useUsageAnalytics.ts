@@ -17,7 +17,6 @@ export const PERIOD_OPTIONS: readonly { label: string; value: PeriodPreset }[] =
   { get label() { return t('usage.analytics.periodCustom') }, value: 'custom' },
 ]
 
-export const UNPRICED_COST_LABEL = 'Sem estimativa'
 const CENT = 0.01
 
 function localIsoDate(date: Date): string {
