@@ -98,6 +98,9 @@ pub enum DecisionKind {
     AcaoManual,
     // Plano pronto para aprovação: as opções são fixas do app e aprovar encerra o modo planejamento.
     Plano,
+    // Agente identificou que o pedido pode seguir pelo Fast Path ou ser promovido a um card formal.
+    #[serde(rename = "fast_path")]
+    FastPath,
 }
 
 // Uma pergunta de uma rodada: o usuário responde todas antes de o agente receber as respostas juntas.
@@ -114,22 +117,24 @@ pub struct DecisionQuestion {
 }
 
 impl DecisionKind {
-    pub const ALL: [DecisionKind; 6] = [
+    pub const ALL: [DecisionKind; 7] = [
         DecisionKind::Aprovacao,
         DecisionKind::Escolha,
         DecisionKind::Pergunta,
         DecisionKind::Revisao,
         DecisionKind::AcaoManual,
         DecisionKind::Plano,
+        DecisionKind::FastPath,
     ];
 
-    const STORED: [DecisionKind; 8] = [
+    const STORED: [DecisionKind; 9] = [
         DecisionKind::Aprovacao,
         DecisionKind::Escolha,
         DecisionKind::Pergunta,
         DecisionKind::Revisao,
         DecisionKind::AcaoManual,
         DecisionKind::Plano,
+        DecisionKind::FastPath,
         DecisionKind::Validacao,
         DecisionKind::Consentimento,
     ];
@@ -144,6 +149,7 @@ impl DecisionKind {
             DecisionKind::Consentimento => "consentimento",
             DecisionKind::AcaoManual => "acao_manual",
             DecisionKind::Plano => "plano",
+            DecisionKind::FastPath => "fast_path",
         }
     }
 

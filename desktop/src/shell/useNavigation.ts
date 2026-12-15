@@ -26,6 +26,7 @@ export const useNavigation = defineStore('navigation', () => {
   const pendingSettingsSection = ref<string | null>(null)
   const pendingCardId = ref<string | null>(null)
   const pendingMessageTarget = ref<PendingMessageTarget | null>(null)
+  const pendingDiffTarget = ref<{ rootPath?: string | null; baseRef?: string | null; targetRef?: string | null } | null>(null)
   const projects = useProjects()
   // Só na sessão: a lembrança não é persistida no banco.
   const lastPageByProject = new Map<number, AppPage>()
@@ -135,6 +136,17 @@ export const useNavigation = defineStore('navigation', () => {
     goTo('conversas')
   }
 
+  function openDiff(target?: { rootPath?: string | null; baseRef?: string | null; targetRef?: string | null }): void {
+    pendingDiffTarget.value = target ?? null
+    goTo('diff')
+  }
+
+  function takePendingDiffTarget() {
+    const next = pendingDiffTarget.value
+    pendingDiffTarget.value = null
+    return next
+  }
+
   return {
     page,
     pendingArtifactPlanId,
@@ -143,7 +155,10 @@ export const useNavigation = defineStore('navigation', () => {
     pendingSettingsSection,
     pendingCardId,
     pendingMessageTarget,
+    pendingDiffTarget,
     goTo,
+    openDiff,
+    takePendingDiffTarget,
     openPlanArtifact,
     takePendingPlanId,
     openArtifactDocument,

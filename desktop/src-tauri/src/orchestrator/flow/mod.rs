@@ -471,6 +471,72 @@ async fn apply_decision_answer(
         let text = plan_approval::apply_answer(app, decision.project_id, answer)?;
         return resume_agent(app, state, decision, &text).await;
     }
+    if decision.kind == DecisionKind::FastPath {
+        record_orch_event(
+            app,
+            decision.project_id,
+            decision.item_id.as_deref(),
+            Some(decision.agent.as_str()),
+            "decision_answered",
+            serde_json::json!({ "decisionId": id, "kind": "fast_path", "answer": answer }),
+        );
+        let lower = answer.to_lowercase();
+        if lower.contains("promover") || lower.contains("card") {
+            let db_state = app.state::<DbState>();
+            let db = db_state.require()?;
+            let promoted_id = match decision.item_id.as_deref() {
+                Some(existing) if !existing.starts_with("quick-") => existing.to_string(),
+                maybe_quick => {
+                    let title = if decision.title.trim().is_empty() {
+                        "Fast Path promovido".to_string()
+                    } else {
+                        decision.title.clone()
+                    };
+                    let description = if !decision.detail.trim().is_empty() {
+                        Some(decision.detail.clone())
+                    } else if !decision.request.trim().is_empty() {
+                        Some(decision.request.clone())
+                    } else {
+                        None
+                    };
+                    let created = db
+                        .create_card(
+                            decision.project_id,
+                            &crate::db::NewCard {
+                                title,
+                                description,
+                                origin: "fast_path".to_string(),
+                                links: Vec::new(),
+                            },
+                        )
+                        .map_err(FlowError::from)?;
+                    if let Some(quick_id) = maybe_quick {
+                        if let Ok(Some(qr)) = db.get_quick_run(decision.project_id, quick_id) {
+                            if let (Some(wt), Some(br)) = (qr.worktree_path, qr.branch) {
+                                let _ = db.set_item_worktree(
+                                    decision.project_id,
+                                    &created.id,
+                                    Some(&wt),
+                                    Some(&br),
+                                );
+                            }
+                            let _ = db.mark_quick_run_promoted(decision.project_id, quick_id, &created.id);
+                        }
+                    }
+                    let _ = emit_backlog_changed(app, decision.project_id);
+                    created.id
+                }
+            };
+            let text = format!(
+                "Decisão Fast Path: o usuário optou por **Promover para card** (card #{promoted_id}). Siga pelo fluxo normal de card e planejamento."
+            );
+            return resume_agent(app, state, decision, &text).await;
+        }
+        let text = format!(
+            "Decisão Fast Path: o usuário optou por **Seguir como Fast Path** ({answer}). Execute diretamente de forma enxuta sem criar card ou breakdown formal."
+        );
+        return resume_agent(app, state, decision, &text).await;
+    }
     if let Some(text) = round_text {
         record_orch_event(
             app,
@@ -2184,6 +2250,19 @@ async fn working_dir(
     is_parallel: bool,
     batch_id: Option<u64>,
 ) -> Result<PathBuf, FlowError> {
+    if let Some(item) = item_id {
+        if item.starts_with("quick-") {
+            let db_state = app.state::<DbState>();
+            if let Some(db) = db_state.db() {
+                if let Ok(Some(qr)) = db.get_quick_run(project_id, item) {
+                    if let Some(wt_path) = qr.worktree_path.filter(|p| !p.trim().is_empty()) {
+                        return Ok(PathBuf::from(wt_path));
+                    }
+                }
+            }
+            return Ok(project_dir.to_path_buf());
+        }
+    }
     let (Some(snapshot), Some(item)) = (snapshot, item_id) else {
         return Ok(project_dir.to_path_buf());
     };

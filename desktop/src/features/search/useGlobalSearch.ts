@@ -5,6 +5,7 @@ import { PAGE_LABELS, type AppPage, type RailPage } from '../../shell/railNav'
 import { useNavigation } from '../../shell/useNavigation'
 import { useRail } from '../../shell/useRail'
 import { useBacklog } from '../backlog/useBacklog'
+import { useQuickRun } from '../quickRun/useQuickRun'
 import { useProjects } from '../projects/useProjects'
 import { useProviders } from '../providers/useProviders'
 import { SETTINGS_SECTIONS } from '../settings/configuracoesSample'
@@ -241,6 +242,16 @@ export const useGlobalSearch = defineStore('global-search', () => {
     const hasProject = projects.selected !== null
 
     const quickActions: Array<PaletteItem & { priority: number }> = [
+      {
+        key: 'action:quick-run',
+        group: 'actions',
+        badge: t('search.badges.action'),
+        title: t('quickRun.title'),
+        subtitle: t('quickRun.subtitle'),
+        keywords: 'quick run fast path rapido worktree ctrl shift k',
+        target: { kind: 'action', actionId: 'quick-run' },
+        priority: hasProject ? 0 : 3,
+      },
       {
         key: 'action:new-request',
         group: 'actions',
@@ -814,6 +825,7 @@ export const useGlobalSearch = defineStore('global-search', () => {
     switch (target.kind) {
       case 'action':
         if (target.actionId === 'new-request') backlog.startRequest()
+        else if (target.actionId === 'quick-run') useQuickRun().open()
         else if (target.actionId === 'toggle-rail') rail.toggle()
         else if (target.actionId === 'toggle-pin-project' && projects.selected) {
           void projects.pin(projects.selected.pinned ? null : projects.selected.id)

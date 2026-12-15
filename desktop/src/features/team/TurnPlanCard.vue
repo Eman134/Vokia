@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { TurnPlan, TurnPlanStep, TurnPlanStepStatus } from './events'
-import type { TurnPlanCardStatus } from './useTurnPlans'
+import type { Agent, TurnPlan, TurnPlanStep, TurnPlanStepStatus } from './events'
+import { useTurnPlans, type TurnPlanCardStatus } from './useTurnPlans'
+import { useRequests } from './useRequests'
+import { useFeed } from './useFeed'
+import { useNavigation } from '../../shell/useNavigation'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 
 const props = defineProps<{
@@ -11,9 +14,16 @@ const props = defineProps<{
   compact?: boolean
   title?: string
   defaultOpen?: boolean
+  projectId?: number
+  agent?: Agent
+  cardId?: string
 }>()
 
 const { t } = useI18n()
+const turnPlans = useTurnPlans()
+const requests = useRequests()
+const feed = useFeed()
+const navigation = useNavigation()
 
 const STATUS_LABELS = computed((): Record<TurnPlanCardStatus, string> => ({
   active: t('team.turnPlan.statusActive'),
@@ -44,6 +54,84 @@ const STEP_ROW_PENDING_CLASSES = `${STEP_ROW_BASE_CLASSES} text-muted`
 
 const open = ref(props.defaultOpen ?? props.status !== 'replaced')
 const listId = useId()
+const editing = ref(false)
+const saving = ref(false)
+const draftSteps = ref<TurnPlanStep[]>([])
+const newStepText = ref('')
+
+const canEdit = computed(
+  () => props.status === 'active' && Boolean(props.agent) && props.projectId !== undefined,
+)
+
+function startEdit(): void {
+  if (!canEdit.value) return
+  draftSteps.value = props.plan.steps.map((step) => ({ ...step }))
+  newStepText.value = ''
+  editing.value = true
+  open.value = true
+}
+
+function cancelEdit(): void {
+  editing.value = false
+  draftSteps.value = []
+  newStepText.value = ''
+}
+
+function addPendingStep(): void {
+  const text = newStepText.value.trim()
+  if (!text) return
+  draftSteps.value.push({
+    id: `manual-${Date.now()}-${draftSteps.value.length + 1}`,
+    text,
+    status: 'pending',
+  })
+  newStepText.value = ''
+}
+
+function removePendingStep(index: number): void {
+  const target = draftSteps.value[index]
+  if (!target || target.status !== 'pending') return
+  draftSteps.value.splice(index, 1)
+}
+
+function movePendingStep(index: number, delta: -1 | 1): void {
+  const nextIndex = index + delta
+  const current = draftSteps.value[index]
+  const neighbor = draftSteps.value[nextIndex]
+  if (!current || !neighbor || current.status !== 'pending' || neighbor.status !== 'pending') return
+  const copy = [...draftSteps.value]
+  copy[index] = neighbor
+  copy[nextIndex] = current
+  draftSteps.value = copy
+}
+
+async function saveAndSteer(): Promise<void> {
+  if (!props.agent || props.projectId === undefined || saving.value) return
+  const cleaned = draftSteps.value
+    .map((step) => ({ ...step, text: step.text.trim() }))
+    .filter((step) => step.text.length > 0)
+  if (cleaned.length === 0) return
+  saving.value = true
+  try {
+    turnPlans.updateSteps(props.projectId, props.agent, cleaned)
+    const pendingLines = cleaned
+      .filter((step) => step.status === 'pending')
+      .map((step, idx) => `${idx + 1}. ${step.text}`)
+    const steerText =
+      pendingLines.length > 0
+        ? `[Plano do turno ajustado pelo usuário]\nSiga esta ordem atualizada para os passos pendentes:\n${pendingLines.join('\n')}`
+        : `[Plano do turno ajustado pelo usuário]\nTodos os passos pendentes foram removidos; finalize o turno com segurança.`
+    feed.notify(t('team.turnPlan.steeredNote'))
+    editing.value = false
+    await requests.send(steerText, props.agent, {
+      projectId: props.projectId,
+      itemId: props.cardId ?? undefined,
+      userAuthored: true,
+    })
+  } finally {
+    saving.value = false
+  }
+}
 
 watch(
   () => props.status,
@@ -136,7 +224,27 @@ function stepRowClasses(status: TurnPlanStepStatus): string {
       <p v-if="plan.explanation" class="wrap-break-word text-small text-muted">
         {{ plan.explanation }}
       </p>
-      <ol class="flex flex-col gap-0.5" data-testid="turn-plan-steps">
+      <div v-if="!editing && (canEdit || cardId)" class="flex flex-wrap items-center justify-end gap-2">
+        <button
+          v-if="cardId"
+          type="button"
+          class="cursor-pointer text-tiny text-muted hover:text-accent"
+          data-testid="turn-plan-open-card"
+          @click="navigation.openCard(cardId)"
+        >
+          {{ t('team.turnPlan.openCardPlan') }}
+        </button>
+        <button
+          v-if="canEdit"
+          type="button"
+          class="cursor-pointer rounded-sm border border-line bg-surface-2 px-2 py-0.5 text-tiny font-medium text-ink hover:border-accent hover:text-accent"
+          data-testid="turn-plan-edit"
+          @click="startEdit"
+        >
+          {{ t('team.turnPlan.edit') }}
+        </button>
+      </div>
+      <ol v-if="!editing" class="flex flex-col gap-0.5" data-testid="turn-plan-steps">
         <li
           v-for="step in plan.steps"
           :key="step.id"
@@ -196,6 +304,92 @@ function stepRowClasses(status: TurnPlanStepStatus): string {
           </span>
         </li>
       </ol>
+
+      <div v-else class="flex flex-col gap-2" data-testid="turn-plan-editor">
+        <ol class="flex flex-col gap-1.5">
+          <li
+            v-for="(step, idx) in draftSteps"
+            :key="step.id"
+            :class="stepRowClasses(step.status)"
+          >
+            <span class="w-4 shrink-0 text-tiny text-faint tabular-nums">{{ idx + 1 }}.</span>
+            <input
+              v-if="step.status === 'pending'"
+              v-model="step.text"
+              type="text"
+              class="min-w-0 flex-1 rounded-sm border border-line bg-surface px-2 py-1 text-caption text-ink outline-none focus:border-accent"
+            />
+            <span
+              v-else
+              class="min-w-0 flex-1 opacity-70"
+              :class="step.status === 'completed' ? 'line-through decoration-line' : ''"
+            >
+              {{ stepDisplayText(step) }}
+            </span>
+            <div v-if="step.status === 'pending'" class="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                class="cursor-pointer rounded-sm border border-line px-1.5 py-0.5 text-tiny text-muted hover:text-ink disabled:opacity-40"
+                :disabled="idx === 0 || draftSteps[idx - 1]?.status !== 'pending'"
+                @click="movePendingStep(idx, -1)"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                class="cursor-pointer rounded-sm border border-line px-1.5 py-0.5 text-tiny text-muted hover:text-ink disabled:opacity-40"
+                :disabled="idx === draftSteps.length - 1 || draftSteps[idx + 1]?.status !== 'pending'"
+                @click="movePendingStep(idx, 1)"
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                class="cursor-pointer rounded-sm border border-line px-1.5 py-0.5 text-tiny text-danger hover:bg-danger/10"
+                @click="removePendingStep(idx)"
+              >
+                ×
+              </button>
+            </div>
+          </li>
+        </ol>
+
+        <div class="flex gap-1.5">
+          <input
+            v-model="newStepText"
+            type="text"
+            class="min-w-0 flex-1 rounded-sm border border-line bg-surface px-2 py-1 text-caption text-ink outline-none focus:border-accent"
+            :placeholder="t('team.turnPlan.newStepPlaceholder')"
+            @keydown.enter.prevent="addPendingStep"
+          />
+          <button
+            type="button"
+            class="cursor-pointer rounded-sm border border-line bg-surface-2 px-2 py-1 text-tiny font-medium text-ink hover:border-accent"
+            @click="addPendingStep"
+          >
+            + {{ t('team.turnPlan.addStep') }}
+          </button>
+        </div>
+
+        <div class="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            class="cursor-pointer px-2 py-1 text-tiny text-muted hover:text-ink"
+            @click="cancelEdit"
+          >
+            {{ t('team.turnPlan.cancel') }}
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer rounded-sm bg-accent px-2.5 py-1 text-tiny font-medium text-accent-ink disabled:opacity-50"
+            :disabled="saving"
+            data-testid="turn-plan-save"
+            @click="saveAndSteer"
+          >
+            {{ t('team.turnPlan.saveAndSteer') }}
+          </button>
+        </div>
+      </div>
     </div>
   </section>
 </template>

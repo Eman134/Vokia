@@ -259,6 +259,7 @@ export type DecisionKind =
   | 'consentimento'
   | 'acao_manual'
   | 'plano'
+  | 'fast_path'
 
 export interface DecisionQuestion {
   title: string

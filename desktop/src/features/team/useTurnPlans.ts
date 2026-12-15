@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { onEvent } from './eventRegistry'
-import type { Agent, TurnPlan, VokiaMessage, VokiaTurnPlanUpdated } from './events'
+import type { Agent, TurnPlan, TurnPlanStep, VokiaMessage, VokiaTurnPlanUpdated } from './events'
 import { projectAgentKey } from './projectAgentKey'
 import { useProjects } from '../projects/useProjects'
 import { useFeed } from './useFeed'
@@ -52,6 +52,17 @@ export const useTurnPlans = defineStore('turn-plans', () => {
     const entry = byKey.value[key]
     if (entry) {
       byKey.value[key] = { ...entry, active: false }
+    }
+  }
+
+  function updateSteps(projectId: number, agent: Agent, steps: TurnPlanStep[]): void {
+    const key = projectAgentKey(projectId, agent)
+    const entry = byKey.value[key]
+    if (!entry) return
+    byKey.value[key] = {
+      ...entry,
+      plan: { ...entry.plan, steps },
+      updatedAt: Date.now(),
     }
   }
 
@@ -146,6 +157,7 @@ export const useTurnPlans = defineStore('turn-plans', () => {
     byKey,
     apply,
     markFinished,
+    updateSteps,
     forgetProject,
     livePlanOf,
     planOf,

@@ -21,6 +21,7 @@ mod permission_rules;
 mod projects;
 mod pty_workspace;
 mod queued_requests;
+pub mod quick_run;
 mod runs;
 pub mod search;
 mod settings;
@@ -67,6 +68,7 @@ pub(crate) use orchestration::{
     REQUEST_KIND_VALUES, START_EDGE_EVENT, WHEN_EVENT_VALUES,
 };
 pub use projects::{NewProject, Project, ORIGIN_FOLDER, ORIGIN_GITHUB};
+pub use quick_run::{CardUsageSummary, NewQuickRun, QuickRunRecord};
 pub use pty_workspace::{
     PersistedPtySession, PersistedPtyWorkspaceState, DEFAULT_DOCK_FRACTION, LAYOUT_AUTO,
     LAYOUT_COLUMNS, MAX_DOCK_FRACTION, MIN_DOCK_FRACTION,

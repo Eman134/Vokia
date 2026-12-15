@@ -94,6 +94,7 @@ export function buildTriagePrompt(
     `- Para atribuir direto, chame a ferramenta backlog_set_responsible com item_id "${item.id}" e agent com o id entre parênteses abaixo.`,
     '- Para delegar, use o fluxo de delegação do time. Você só delega: quem grava o responsável é a ferramenta.',
     executionStyleLine,
+    '- Se identificar que o pedido é pontual e pode seguir pelo Fast Path (execução direta por um único agente sem breakdown formal), abra uma decisão via request_decision com kind: "fast_path" perguntando ao usuário se deseja Seguir como Fast Path ou Promover para card.',
     '- Ao gravar plano via save_item_plan, use ' + PLAN_PROTOCOL_HINT,
     '- Não abra request_decision por padrão para cada lote ou etapa; só abra decisão quando houver ambiguidade real de produto/requisito que não possa ser resolvida pelo código ou plano (nunca cole o plano completo em request_decision; planos vão apenas em save_item_plan).',
     '- Na triagem, defina também um public_id bem curto para o card (ex: FIL01 para filtros, ANIM01 para animações, máx. 8 caracteres) ao chamar save_item_plan ou backlog_set_responsible.',

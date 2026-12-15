@@ -161,7 +161,14 @@ const label = computed(() => {
         <span>{{ STOP_LABEL }}</span>
       </button>
     </span>
-    <TurnPlanCard v-if="activePlan" :plan="activePlan" status="active" />
+    <TurnPlanCard
+      v-if="activePlan"
+      :plan="activePlan"
+      status="active"
+      :project-id="projects.selected?.id"
+      :agent="agent.id"
+      :card-id="itemId"
+    />
     <template v-for="(segment, index) in timelineSegments" :key="index">
       <div v-if="segment.kind === 'text'" class="line-clamp-4 min-w-0">
         <MarkdownText :text="segment.text" />

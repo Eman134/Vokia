@@ -18,6 +18,8 @@ import PlanDialog from './features/backlog/PlanDialog.vue'
 import ProviderSetupDialog from './features/providers/ProviderSetupDialog.vue'
 import GlobalSearchDialog from './features/search/GlobalSearchDialog.vue'
 import { useGlobalSearch } from './features/search/useGlobalSearch'
+import QuickRunDialog from './features/quickRun/QuickRunDialog.vue'
+import { useQuickRun } from './features/quickRun/useQuickRun'
 import RealTerminalWorkspace from './features/terminal/RealTerminalWorkspace.vue'
 import TerminalModelPalette from './features/terminal/TerminalModelPalette.vue'
 import { usePtyTerminals } from './features/terminal/usePtyTerminals'
@@ -50,6 +52,7 @@ const appPreferences = useAppPreferences()
 const rail = useRail()
 const backlog = useBacklog()
 const globalSearch = useGlobalSearch()
+const quickRun = useQuickRun()
 const ptyTerminals = usePtyTerminals()
 const updater = useUpdater()
 const usage = useUsage()
@@ -198,7 +201,11 @@ function onGlobalKeydown(event: KeyboardEvent): void {
   }
   if (event.key.toLowerCase() === 'k') {
     event.preventDefault()
-    globalSearch.toggle()
+    if (event.shiftKey) {
+      quickRun.toggle()
+    } else {
+      globalSearch.toggle()
+    }
     return
   }
   if (event.key === '`') {
@@ -300,6 +307,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   <PlanDialog />
   <ProviderSetupDialog />
   <GlobalSearchDialog />
+  <QuickRunDialog />
   <TerminalModelPalette />
   <ProviderProblemsCard />
   <UpdatePrompt />

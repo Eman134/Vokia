@@ -81,6 +81,7 @@ import { useBacklog } from './useBacklog'
 import { PLAN_TAB_BY_ACTION, useItemPlan } from './useItemPlan'
 import { useRunItem } from './useRunItem'
 import { useTriage } from './useTriage'
+import { useShortcuts } from '../../ui/useShortcuts'
 
 // Do md para cima a página não rola: cada coluna rola sozinha, e o cabeçalho e o "Novo pedido" ficam à vista.
 // A folga da barra de ação sai da página e vai para o fim de cada coluna.
@@ -248,6 +249,10 @@ function onSortMenuPointerDown(e: PointerEvent): void {
 
 function onWindowKeydown(e: KeyboardEvent): void {
   if (e.key !== 'Escape') return
+  if (shortcutsHelpOpen.value) {
+    shortcutsHelpOpen.value = false
+    return
+  }
   if (draggingId.value !== null) {
     clearDragState()
     return
@@ -274,6 +279,45 @@ onUnmounted(() => {
   window.removeEventListener('pointerdown', onSortMenuPointerDown)
   window.removeEventListener('keydown', onWindowKeydown)
 })
+const searchInputRef = ref<HTMLInputElement | null>(null)
+const shortcutsHelpOpen = ref(false)
+const focusedCardId = ref<string | null>(null)
+
+function visibleCardIds(): string[] {
+  return visibleItems.value.map((item) => item.id)
+}
+
+function moveFocusedCard(delta: -1 | 1): void {
+  const ids = visibleCardIds()
+  if (ids.length === 0) return
+  const currentIdx = focusedCardId.value ? ids.indexOf(focusedCardId.value) : -1
+  const nextIdx =
+    currentIdx === -1
+      ? delta > 0
+        ? 0
+        : ids.length - 1
+      : (currentIdx + delta + ids.length) % ids.length
+  focusedCardId.value = ids[nextIdx]
+}
+
+useShortcuts(
+  {
+    n: () => backlog.startRequest(),
+    '/': () => searchInputRef.value?.focus(),
+    j: () => moveFocusedCard(1),
+    k: () => moveFocusedCard(-1),
+    Enter: () => {
+      if (focusedCardId.value) backlog.open(focusedCardId.value)
+    },
+    '?': () => {
+      shortcutsHelpOpen.value = !shortcutsHelpOpen.value
+    },
+  },
+  {
+    enabled: () => backlog.openId === null && itemPlan.dialogItemId === null,
+  },
+)
+
 const searchQuery = ref('')
 const featureFilter = ref<string>(ALL_FEATURES_VALUE)
 const ownerFilter = ref<string>(ALL_FILTER_VALUE)
@@ -763,6 +807,7 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
     <div :class="FILTER_ROW_CLASSES">
       <div v-if="topLevelItems.length > 0" class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
         <input
+          ref="searchInputRef"
           v-model="searchQuery"
           type="search"
           :class="SEARCH_INPUT_CLASSES"
@@ -1243,5 +1288,42 @@ async function applyDrop(item: BacklogItem, targetColumn: BacklogColumn, targetI
     </Teleport>
     <SprintManagerModal :open="sprintManagerOpen" @close="sprintManagerOpen = false" />
     <ArchivedItemsModal :open="archivedModalOpen" @close="archivedModalOpen = false" />
+    <Teleport to="body">
+      <div
+        v-if="shortcutsHelpOpen"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+        role="dialog"
+        aria-modal="true"
+        data-testid="board-shortcuts-dialog"
+        @click.self="shortcutsHelpOpen = false"
+      >
+        <div class="w-full max-w-sm rounded-lg border border-line bg-surface p-4 shadow-xl">
+          <div class="mb-3 flex items-center justify-between">
+            <h3 class="text-body font-semibold text-ink">{{ t('backlog.modal.shortcutsTitle') }}</h3>
+            <button
+              type="button"
+              class="cursor-pointer text-small text-muted hover:text-ink"
+              @click="shortcutsHelpOpen = false"
+            >
+              Esc
+            </button>
+          </div>
+          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-small">
+            <dt><kbd class="rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-tiny">N</kbd></dt>
+            <dd class="text-muted">{{ t('backlog.modal.shortcutNew') }}</dd>
+            <dt><kbd class="rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-tiny">/</kbd></dt>
+            <dd class="text-muted">{{ t('backlog.modal.shortcutSearch') }}</dd>
+            <dt><kbd class="rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-tiny">J</kbd> / <kbd class="rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-tiny">K</kbd></dt>
+            <dd class="text-muted">{{ t('backlog.modal.shortcutNextPrev') }}</dd>
+            <dt><kbd class="rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-tiny">Enter</kbd></dt>
+            <dd class="text-muted">{{ t('backlog.modal.shortcutOpen') }}</dd>
+            <dt><kbd class="rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-tiny">Ctrl+Shift+K</kbd></dt>
+            <dd class="text-muted">{{ t('backlog.modal.shortcutQuickRun') }}</dd>
+            <dt><kbd class="rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-tiny">?</kbd></dt>
+            <dd class="text-muted">{{ t('backlog.modal.shortcutHelp') }}</dd>
+          </dl>
+        </div>
+      </div>
+    </Teleport>
   </section>
 </template>
