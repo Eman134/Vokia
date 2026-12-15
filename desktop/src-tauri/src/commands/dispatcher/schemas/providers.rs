@@ -1,0 +1,146 @@
+use serde_json::{json, Value};
+
+use crate::i18n::{text, Locale};
+
+use super::common::obj_schema;
+
+pub(in crate::commands::dispatcher) fn schema_update_builtin_llm(locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "agent": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.builtinAgent"),
+            },
+            "cli": { "type": "string" },
+            "modelTier": { "type": "string" },
+            "model": { "type": "string" },
+            "reasoningEffort": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.reasoningEffort"),
+            },
+            "fallback": { "type": "array" },
+            "followDefaultLlm": {
+                "type": "boolean",
+                "description": text(locale, "dispatcher.schemas.followDefaultLlm"),
+            },
+        }),
+        &["agent"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_set_active_llm(locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "cli": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.providerIdRequired"),
+            },
+            "modelTier": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.modelTierOptional"),
+            },
+            "model": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.modelIdOptional"),
+            },
+            "reasoningEffort": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.reasoningEffort"),
+            },
+        }),
+        &["cli"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_set_provider_enabled(locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "string", "description": text(locale, "dispatcher.schemas.providerId") },
+            "enabled": {
+                "type": "boolean",
+                "description": text(locale, "dispatcher.schemas.providerEnabled"),
+            },
+            "reason": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.providerDisabledReason"),
+            },
+        }),
+        &["id", "enabled"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_save_provider(_locale: Locale) -> Value {
+    obj_schema(json!({ "config": { "type": "object" } }), &["config"])
+}
+
+pub(in crate::commands::dispatcher) fn schema_configure_connector(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "name": { "type": "string", "description": "Display name of the connector (e.g. Context7, Postgres, Figma)" },
+            "id": { "type": "string", "description": "Optional slug identifier" },
+            "transport": { "type": "string", "enum": ["stdio", "http"] },
+            "url": { "type": "string", "description": "Server URL for HTTP/SSE transport" },
+            "command": { "type": "string", "description": "Executable command for stdio transport (e.g. npx, uvx, node)" },
+            "args": { "type": "array", "items": { "type": "string" } },
+            "env": { "type": "object" },
+            "secrets": { "type": "object" },
+            "bearerKey": { "type": "string" },
+            "defaultEnabled": { "type": "boolean" },
+            "enableInProject": { "type": "boolean" },
+            "test": { "type": "boolean" },
+        }),
+        &["name"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_inspect_cli(_locale: Locale) -> Value {
+    obj_schema(json!({ "command": { "type": "string" } }), &["command"])
+}
+
+pub(in crate::commands::dispatcher) fn schema_test_provider_config(_locale: Locale) -> Value {
+    obj_schema(
+        json!({ "config": { "type": "object" }, "model": { "type": "string" } }),
+        &["config"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_plan_usage(locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "providerId": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.planUsageProviderId"),
+            }
+        }),
+        &[],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_get_usage_analytics(locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 367,
+                "description": text(locale, "dispatcher.schemas.analyticsDays"),
+            },
+            "from": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.analyticsFrom"),
+            },
+            "to": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.analyticsTo"),
+            },
+            "timezone": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.analyticsTimezone"),
+            },
+            "projectId": { "type": "integer", "description": text(locale, "dispatcher.schemas.filterByProject") },
+            "agentId": { "type": "string", "description": text(locale, "dispatcher.schemas.filterByAgent") },
+            "providerId": { "type": "string", "description": text(locale, "dispatcher.schemas.filterByProvider") },
+        }),
+        &[],
+    )
+}
