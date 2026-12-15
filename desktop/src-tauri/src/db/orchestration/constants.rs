@@ -26,7 +26,7 @@ pub(super) const FLOW_GRID_ROW_STEP: f64 = 150.0;
 // Último centro de cartão que ainda cabe na área: margem (32) mais meia largura do cartão (84).
 pub(super) const FLOW_GRID_MAX_X: f64 = FLOW_CANVAS_SIZE - 32.0 - 84.0;
 
-pub(crate) const DEFAULT_LEADER_AGENT: &str = "axiom";
+pub(crate) const DEFAULT_LEADER_AGENT: &str = "argo";
 
 // Ember e Advisor ficam fora do mapa: não conduzem time nem ocupam posição de camada.
 pub(super) fn is_orchestrator(agent_id: &str) -> bool {

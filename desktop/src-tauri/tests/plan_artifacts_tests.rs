@@ -78,7 +78,7 @@ fn proposed(text: &str) -> ItemPlanInput {
         state: "proposto".to_string(),
         proposal: Some(text.to_string()),
         plan: None,
-        agent: Some("axiom".to_string()),
+        agent: Some("Argo".to_string()),
         public_id: None,
     }
 }
@@ -92,7 +92,7 @@ fn linked(item_id: &str, plan_id: &str, text: Option<&str>) -> ItemPlanInput {
             name: format!("Plano de {item_id}"),
             meta: "proposta aceita".to_string(),
         }),
-        agent: Some("axiom".to_string()),
+        agent: Some("Argo".to_string()),
         public_id: None,
     }
 }
@@ -164,7 +164,7 @@ fn triar_aceitar_concluir_etapas_e_reabrir_o_banco_mantem_filhos_e_progresso() {
     assert_eq!(artifacts[0].points, ["Base", "Tela"]);
     assert_eq!(artifacts[0].risks, ["Prazo curto"]);
     assert_eq!(artifacts[0].tags, ["auth", "ui"]);
-    assert_eq!(artifacts[0].author.as_deref(), Some("axiom"));
+    assert_eq!(artifacts[0].author.as_deref(), Some("Argo"));
     assert_eq!(
         criteria(&db, project_id),
         [("c1".to_string(), false), ("c2".to_string(), false)]
@@ -190,7 +190,7 @@ fn triar_aceitar_concluir_etapas_e_reabrir_o_banco_mantem_filhos_e_progresso() {
     assert_eq!(lot_one.description.as_deref(), Some("Base pronta"));
     assert_eq!(lot_one.column.as_deref(), Some("Backlog"));
     assert_eq!(lot_one.origin, "agente");
-    assert_eq!(lot_one.by, "axiom");
+    assert_eq!(lot_one.by, "Argo");
     let task = item(&db, project_id, &format!("{plan_id}.1.2"));
     assert_eq!(task.title, "Criar API");
     assert_eq!(task.parent.as_deref(), Some(format!("{plan_id}.1").as_str()));
@@ -446,7 +446,7 @@ fn migracao_converte_plano_e_micro_tarefas_sem_criar_etapas_e_nao_repete_ao_reab
     let raw = dir.raw();
     raw.execute(
         "INSERT INTO item_plans (project_id, item_id, state, text, plan_id, plan_name, plan_meta, agent, linked_at) \
-         VALUES (?1, ?2, 'vinculado', ?3, ?2, 'Plano', 'meta', 'axiom', 0)",
+         VALUES (?1, ?2, 'vinculado', ?3, ?2, 'Plano', 'meta', 'Argo', 0)",
         rusqlite::params![project_id, planned, PROPOSAL],
     )
     .unwrap();
@@ -455,7 +455,7 @@ fn migracao_converte_plano_e_micro_tarefas_sem_criar_etapas_e_nao_repete_ao_reab
         rusqlite::params![
             project_id,
             with_micro,
-            r#"[{"title":"Micro A","status":"feito","who":"vexa"},{"title":"Micro B","status":"ready"},{"title":"  "}]"#
+            r#"[{"title":"Micro A","status":"feito","who":"Lumen"},{"title":"Micro B","status":"ready"},{"title":"  "}]"#
         ],
     )
     .unwrap();
@@ -476,7 +476,7 @@ fn migracao_converte_plano_e_micro_tarefas_sem_criar_etapas_e_nao_repete_ao_reab
     assert_eq!(micro_a.title, "Micro A");
     assert_eq!(micro_a.column.as_deref(), Some("Done"));
     assert_eq!(micro_a.parent.as_deref(), Some(with_micro.as_str()));
-    assert_eq!(micro_a.who, "vexa");
+    assert_eq!(micro_a.who, "Lumen");
     assert_eq!(
         item(&db, project_id, &format!("micro-{with_micro}.2")).column.as_deref(),
         Some("Ready")
@@ -761,7 +761,7 @@ fn importar_plano_cria_card_com_plano_proposto_sem_etapas() {
     let project_id = project(&db, "a");
     let before = items(&db, project_id).len();
 
-    let imported = db.import_plan(project_id, "  Login importado  ", PROPOSAL, Some("axiom")).unwrap();
+    let imported = db.import_plan(project_id, "  Login importado  ", PROPOSAL, Some("Argo")).unwrap();
 
     assert_eq!(items(&db, project_id).len(), before + 1);
     assert_eq!(imported.title, "Login importado");
@@ -770,7 +770,7 @@ fn importar_plano_cria_card_com_plano_proposto_sem_etapas() {
     assert_eq!(artifacts[0].id, format!("plano-{}", imported.id));
     assert_eq!(artifacts[0].item_id, imported.id);
     assert_eq!(artifacts[0].points, ["Base", "Tela"]);
-    assert_eq!(artifacts[0].author.as_deref(), Some("axiom"));
+    assert_eq!(artifacts[0].author.as_deref(), Some("Argo"));
     assert_eq!(stored_plan_text(&dir, project_id, &imported.id), PROPOSAL);
     let plans = db.list_backlog(project_id).unwrap().plans;
     assert_eq!(plans.len(), 1);
@@ -1034,8 +1034,8 @@ fn etapas_sem_agente_alocam_o_lider_ao_iniciar_plano_ou_execucao() {
 
     let stage_one = item(&db, project_id, &format!("{plan_id}.1"));
     let subtask = item(&db, project_id, &format!("{plan_id}.1.1"));
-    assert_eq!(stage_one.who, "axiom");
-    assert_eq!(subtask.who, "axiom");
+    assert_eq!(stage_one.who, "Argo");
+    assert_eq!(subtask.who, "Argo");
 
     // Simula etapa previamente sem responsável; ao iniciar execução do card, aloca o líder.
     let mut unallocated = stage_one.clone();
@@ -1043,5 +1043,5 @@ fn etapas_sem_agente_alocam_o_lider_ao_iniciar_plano_ou_execucao() {
     db.save_backlog_item(project_id, &unallocated).unwrap();
     db.start_card(project_id, &item_id).unwrap();
 
-    assert_eq!(item(&db, project_id, &format!("{plan_id}.1")).who, "axiom");
+    assert_eq!(item(&db, project_id, &format!("{plan_id}.1")).who, "Argo");
 }

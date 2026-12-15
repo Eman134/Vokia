@@ -1,6 +1,6 @@
 use super::*;
 
-const KNOWN_AGENTS: [&str; 4] = ["axiom", "vexa", "kairo", "sentry"];
+const KNOWN_AGENTS: [&str; 4] = ["Argo", "Lumen", "Flint", "Vigil"];
 const INVALID_NAME: &str =
     "Nome de canal inválido: use de 2 a 32 letras minúsculas, números ou hífen.";
 const TOO_FEW: &str = "Um canal precisa de pelo menos 2 agentes.";
@@ -15,7 +15,7 @@ fn normalize(name: &str, members: &[&str]) -> Result<(String, Vec<String>), Stri
 
 #[test]
 fn nome_com_espaco_nas_pontas_hashtag_e_maiuscula_vira_minusculo_sem_marcas() {
-    let (name, _) = normalize("  #Front-End2 ", &["axiom", "vexa"]).unwrap();
+    let (name, _) = normalize("  #Front-End2 ", &["Argo", "Lumen"]).unwrap();
 
     assert_eq!(name, "front-end2");
 }
@@ -24,8 +24,8 @@ fn nome_com_espaco_nas_pontas_hashtag_e_maiuscula_vira_minusculo_sem_marcas() {
 fn nomes_nos_limites_de_tamanho_sao_aceitos() {
     let longest = "a".repeat(32);
 
-    assert_eq!(normalize("ab", &["axiom", "vexa"]).unwrap().0, "ab");
-    assert_eq!(normalize(&longest, &["axiom", "vexa"]).unwrap().0, longest);
+    assert_eq!(normalize("ab", &["Argo", "Lumen"]).unwrap().0, "ab");
+    assert_eq!(normalize(&longest, &["Argo", "Lumen"]).unwrap().0, longest);
 }
 
 #[test]
@@ -47,7 +47,7 @@ fn nomes_fora_das_regras_falham_com_a_mensagem_de_nome_invalido() {
 
     for name in invalid {
         assert_eq!(
-            normalize(name, &["axiom", "vexa"]),
+            normalize(name, &["Argo", "Lumen"]),
             Err(INVALID_NAME.to_string()),
             "nome {name:?}"
         );
@@ -58,7 +58,7 @@ fn nomes_fora_das_regras_falham_com_a_mensagem_de_nome_invalido() {
 fn geral_com_ou_sem_hashtag_e_maiuscula_e_reservado() {
     for name in ["geral", "#geral", " GERAL "] {
         assert_eq!(
-            normalize(name, &["axiom", "vexa"]),
+            normalize(name, &["Argo", "Lumen"]),
             Err("O canal #geral já existe.".to_string()),
             "nome {name:?}"
         );
@@ -67,7 +67,7 @@ fn geral_com_ou_sem_hashtag_e_maiuscula_e_reservado() {
 
 #[test]
 fn menos_de_dois_agentes_distintos_falha() {
-    for members in [&["axiom", "axiom"][..], &["vexa"], &[]] {
+    for members in [&["Argo", "Argo"][..], &["Lumen"], &[]] {
         assert_eq!(
             normalize("time", members),
             Err(TOO_FEW.to_string()),
@@ -78,15 +78,15 @@ fn menos_de_dois_agentes_distintos_falha() {
 
 #[test]
 fn membros_repetidos_sao_removidos_mantendo_a_ordem_da_primeira_aparicao() {
-    let (_, members) = normalize("time", &["sentry", "axiom", "sentry", "vexa", "axiom"]).unwrap();
+    let (_, members) = normalize("time", &["Vigil", "Argo", "Vigil", "Lumen", "Argo"]).unwrap();
 
-    assert_eq!(members, ids(&["sentry", "axiom", "vexa"]));
+    assert_eq!(members, ids(&["Vigil", "Argo", "Lumen"]));
 }
 
 #[test]
 fn id_fora_do_registro_falha_citando_o_id() {
     assert_eq!(
-        normalize("time", &["axiom", "fantasma"]),
+        normalize("time", &["Argo", "fantasma"]),
         Err("Agente desconhecido: fantasma.".to_string())
     );
     assert_eq!(
@@ -98,7 +98,7 @@ fn id_fora_do_registro_falha_citando_o_id() {
 #[test]
 fn nome_invalido_vence_o_membro_desconhecido() {
     assert_eq!(
-        normalize("Ação", &["fantasma", "axiom"]),
+        normalize("Ação", &["fantasma", "Argo"]),
         Err(INVALID_NAME.to_string())
     );
 }

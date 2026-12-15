@@ -492,7 +492,10 @@ pub(super) fn get_orchestration(app: &AppHandle) -> ToolText {
 pub(super) fn list_agents(app: &AppHandle) -> ToolText {
     let listing = app
         .state::<AgentRegistry>()
-        .listing(&app.state::<crate::providers::ProviderRegistry>())
+        .listing_for(
+            &app.state::<crate::providers::ProviderRegistry>(),
+            crate::i18n::locale_from_app(app),
+        )
         .map_err(|_| SYSTEM_FAILURE.to_string())?;
     to_json(&listing)
 }

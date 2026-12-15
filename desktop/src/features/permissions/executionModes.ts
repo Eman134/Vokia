@@ -3,7 +3,7 @@ import { t } from '../../i18n'
 // Espelha o enum ExecutionMode de src-tauri/src/permissions/mode.rs.
 export const EXECUTION_MODES = ['planejamento', 'manual', 'auto', 'bypass'] as const
 export type ExecutionMode = (typeof EXECUTION_MODES)[number]
-export const DEFAULT_EXECUTION_MODE: ExecutionMode = 'manual'
+export const DEFAULT_EXECUTION_MODE: ExecutionMode = 'auto'
 
 export interface ExecutionModeInfo {
   readonly label: string

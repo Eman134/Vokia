@@ -228,7 +228,10 @@ pub(super) fn spawn_flow(app: &AppHandle, key: SessionKey, request: String, cont
         let item_id = context.item_id.clone();
         let batch_id = context.batch;
         let run_id = context.run_id;
-        let team = match app.state::<AgentRegistry>().team() {
+        let team = match app
+            .state::<AgentRegistry>()
+            .team_for(locale_from_app(&app))
+        {
             Ok(team) => team,
             Err(error) => {
                 let _ = report_failure(&app, project_id, &FlowError::Team(error));

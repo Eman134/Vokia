@@ -43,7 +43,7 @@ fn relay_http_loopback_autentica_ponte_vokia_e_encerra_ao_fechar_ultima_sessao()
         let vokia_server = McpServer::start().await.expect("McpServer::start");
         let binding = Binding {
             project_id: 1,
-            agent: Agent::vexa(),
+            agent: Agent::lumen(),
             agent_name: "Dev".to_string(),
             slot: ExchangeSlot::default(),
             scope: ToolScope::Coordinator,
@@ -176,8 +176,8 @@ fn relay_da_mesma_pasta_encaminha_cada_sessao_com_o_token_do_proprio_agente() {
         let bridge = |token: &str| VokiaMcpBridge { url: upstream.clone(), token: token.to_string() };
 
         let manager = McpRelayManager::new();
-        let lead = manager.acquire_for_directory(&dir, Some(bridge("token-axiom")), Vec::new()).await.expect("lead");
-        let worker = manager.acquire_for_directory(&dir, Some(bridge("token-kairo")), Vec::new()).await.expect("worker");
+        let lead = manager.acquire_for_directory(&dir, Some(bridge("token-Argo")), Vec::new()).await.expect("lead");
+        let worker = manager.acquire_for_directory(&dir, Some(bridge("token-Flint")), Vec::new()).await.expect("worker");
         assert_eq!(lead.port(), worker.port(), "a pasta continua com um relay só");
         assert_ne!(lead.token(), worker.token());
 
@@ -196,17 +196,17 @@ fn relay_da_mesma_pasta_encaminha_cada_sessao_com_o_token_do_proprio_agente() {
                 body["result"]["auth"].as_str().unwrap_or_default().to_string()
             }
         };
-        assert_eq!(identity(&lead).await, "Bearer token-axiom");
-        assert_eq!(identity(&worker).await, "Bearer token-kairo");
+        assert_eq!(identity(&lead).await, "Bearer token-Argo");
+        assert_eq!(identity(&worker).await, "Bearer token-Flint");
 
-        worker.update_vokia_bridge(Some(bridge("token-kairo-2")));
-        assert_eq!(identity(&worker).await, "Bearer token-kairo-2");
-        assert_eq!(identity(&lead).await, "Bearer token-axiom", "renovar uma sessão não troca a outra");
+        worker.update_vokia_bridge(Some(bridge("token-Flint-2")));
+        assert_eq!(identity(&worker).await, "Bearer token-Flint-2");
+        assert_eq!(identity(&lead).await, "Bearer token-Argo", "renovar uma sessão não troca a outra");
 
         let (worker_url, worker_token) = (worker.vokia_url(), worker.token().to_string());
         drop(worker);
         assert_eq!(call(worker_url, worker_token).await.status(), reqwest::StatusCode::UNAUTHORIZED);
-        assert_eq!(identity(&lead).await, "Bearer token-axiom");
+        assert_eq!(identity(&lead).await, "Bearer token-Argo");
 
         drop(lead);
         let _ = std::fs::remove_dir_all(&dir);
@@ -529,7 +529,7 @@ rl.on('line', (line) => {
         let pid = AtomicU32::new(0);
         let key = SessionKey {
             project_id: 99,
-            agent: Agent::vexa(),
+            agent: Agent::lumen(),
         };
 
         let reply = pool
@@ -641,7 +641,7 @@ rl.on('line', (line) => {
         let pid = AtomicU32::new(0);
         let key = SessionKey {
             project_id: 77,
-            agent: Agent::vexa(),
+            agent: Agent::lumen(),
         };
         assert_eq!(pool.session_status(&key), AcpSessionStatus::Stopped);
 

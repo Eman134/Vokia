@@ -113,12 +113,12 @@ impl World {
 fn estado_sending_ou_thinking_do_agente_destino_marca_a_delegacao_como_ativada() {
     for state in [AgentState::Sending, AgentState::Thinking] {
         let world = world();
-        let vexa = Agent::vexa();
-        world.register(delegation(PROJECT, &vexa, Duration::ZERO));
+        let Lumen = Agent::lumen();
+        world.register(delegation(PROJECT, &Lumen, Duration::ZERO));
 
-        emit_state(world.app.handle(), PROJECT, vexa.clone(), state, Some(ITEM)).unwrap();
+        emit_state(world.app.handle(), PROJECT, Lumen.clone(), state, Some(ITEM)).unwrap();
 
-        assert_eq!(world.snapshot(PROJECT, &vexa).map(|(activated, _, _)| activated), Some(true));
+        assert_eq!(world.snapshot(PROJECT, &Lumen).map(|(activated, _, _)| activated), Some(true));
     }
 }
 
@@ -126,54 +126,54 @@ fn estado_sending_ou_thinking_do_agente_destino_marca_a_delegacao_como_ativada()
 fn estado_idle_ou_waiting_nao_ativa_a_delegacao() {
     for state in [AgentState::Idle, AgentState::Waiting] {
         let world = world();
-        let vexa = Agent::vexa();
-        world.register(delegation(PROJECT, &vexa, Duration::ZERO));
+        let Lumen = Agent::lumen();
+        world.register(delegation(PROJECT, &Lumen, Duration::ZERO));
 
-        emit_state(world.app.handle(), PROJECT, vexa.clone(), state, Some(ITEM)).unwrap();
+        emit_state(world.app.handle(), PROJECT, Lumen.clone(), state, Some(ITEM)).unwrap();
 
-        assert_eq!(world.snapshot(PROJECT, &vexa).map(|(activated, _, _)| activated), Some(false));
+        assert_eq!(world.snapshot(PROJECT, &Lumen).map(|(activated, _, _)| activated), Some(false));
     }
 }
 
 #[test]
 fn ativacao_vale_so_para_o_agente_e_o_projeto_do_estado_emitido() {
     let world = world();
-    let vexa = Agent::vexa();
-    let axiom = Agent::axiom();
-    world.register(delegation(PROJECT, &vexa, Duration::ZERO));
-    world.register(delegation(PROJECT, &axiom, Duration::ZERO));
-    world.register(delegation(OTHER_PROJECT, &vexa, Duration::ZERO));
+    let Lumen = Agent::lumen();
+    let Argo = Agent::argo();
+    world.register(delegation(PROJECT, &Lumen, Duration::ZERO));
+    world.register(delegation(PROJECT, &Argo, Duration::ZERO));
+    world.register(delegation(OTHER_PROJECT, &Lumen, Duration::ZERO));
 
-    emit_state(world.app.handle(), PROJECT, vexa.clone(), AgentState::Thinking, Some(ITEM)).unwrap();
+    emit_state(world.app.handle(), PROJECT, Lumen.clone(), AgentState::Thinking, Some(ITEM)).unwrap();
 
-    assert_eq!(world.snapshot(PROJECT, &vexa).unwrap().0, true);
-    assert_eq!(world.snapshot(PROJECT, &axiom).unwrap().0, false);
-    assert_eq!(world.snapshot(OTHER_PROJECT, &vexa).unwrap().0, false);
+    assert_eq!(world.snapshot(PROJECT, &Lumen).unwrap().0, true);
+    assert_eq!(world.snapshot(PROJECT, &Argo).unwrap().0, false);
+    assert_eq!(world.snapshot(OTHER_PROJECT, &Lumen).unwrap().0, false);
 }
 
 #[test]
 fn varredura_remove_delegacao_ativada_sem_tentar_de_novo_nem_avisar_erro() {
     let world = world();
-    let vexa = Agent::vexa();
-    let mut active = delegation(PROJECT, &vexa, PING + Duration::from_secs(1));
+    let Lumen = Agent::lumen();
+    let mut active = delegation(PROJECT, &Lumen, PING + Duration::from_secs(1));
     active.activated = true;
     world.register(active);
 
     world.sweep();
 
-    assert!(world.snapshot(PROJECT, &vexa).is_none());
+    assert!(world.snapshot(PROJECT, &Lumen).is_none());
     assert!(world.errors().is_empty());
 }
 
 #[test]
 fn varredura_nao_mexe_em_delegacao_silenciosa_antes_do_intervalo() {
     let world = world();
-    let vexa = Agent::vexa();
-    world.register(delegation(PROJECT, &vexa, Duration::from_secs(5)));
+    let Lumen = Agent::lumen();
+    world.register(delegation(PROJECT, &Lumen, Duration::from_secs(5)));
 
     world.sweep();
 
-    let (activated, retries, _) = world.snapshot(PROJECT, &vexa).expect("continua registrada");
+    let (activated, retries, _) = world.snapshot(PROJECT, &Lumen).expect("continua registrada");
     assert!(!activated);
     assert_eq!(retries, 0);
     assert!(world.errors().is_empty());
@@ -182,68 +182,68 @@ fn varredura_nao_mexe_em_delegacao_silenciosa_antes_do_intervalo() {
 #[test]
 fn varredura_conta_tentativa_reinicia_o_relogio_e_so_desiste_depois_do_limite() {
     let world = world();
-    let vexa = Agent::vexa();
-    world.register(delegation(PROJECT, &vexa, PING + Duration::from_secs(1)));
+    let Lumen = Agent::lumen();
+    world.register(delegation(PROJECT, &Lumen, PING + Duration::from_secs(1)));
 
     for attempt in 1..=MAX_WATCHDOG_RETRIES {
         world.sweep();
-        let (_, retries, elapsed) = world.snapshot(PROJECT, &vexa).expect("ainda tentando");
+        let (_, retries, elapsed) = world.snapshot(PROJECT, &Lumen).expect("ainda tentando");
         assert_eq!(retries, attempt);
         assert!(elapsed < PING, "o relógio recomeça a cada tentativa");
         assert!(world.errors().is_empty(), "nada de erro na tentativa {attempt}");
-        world.expire(PROJECT, &vexa);
+        world.expire(PROJECT, &Lumen);
     }
 
     world.sweep();
 
-    assert!(world.snapshot(PROJECT, &vexa).is_none());
+    assert!(world.snapshot(PROJECT, &Lumen).is_none());
     assert_eq!(
         world.errors(),
-        [format!("O agente {} não respondeu à delegação do card {ITEM}.", vexa.as_str())]
+        [format!("O agente {} não respondeu à delegação do card {ITEM}.", Lumen.as_str())]
     );
 }
 
 #[test]
 fn delegacao_ativada_entre_tentativas_nao_gera_erro() {
     let world = world();
-    let vexa = Agent::vexa();
-    world.register(delegation(PROJECT, &vexa, PING + Duration::from_secs(1)));
+    let Lumen = Agent::lumen();
+    world.register(delegation(PROJECT, &Lumen, PING + Duration::from_secs(1)));
     world.sweep();
-    world.expire(PROJECT, &vexa);
+    world.expire(PROJECT, &Lumen);
 
-    emit_state(world.app.handle(), PROJECT, vexa.clone(), AgentState::Sending, Some(ITEM)).unwrap();
+    emit_state(world.app.handle(), PROJECT, Lumen.clone(), AgentState::Sending, Some(ITEM)).unwrap();
     world.sweep();
     world.sweep();
 
-    assert!(world.snapshot(PROJECT, &vexa).is_none());
+    assert!(world.snapshot(PROJECT, &Lumen).is_none());
     assert!(world.errors().is_empty());
 }
 
 #[test]
 fn desistencia_sem_card_nao_cita_card_na_mensagem() {
     let world = world();
-    let vexa = Agent::vexa();
-    let mut silent = delegation(PROJECT, &vexa, PING + Duration::from_secs(1));
+    let Lumen = Agent::lumen();
+    let mut silent = delegation(PROJECT, &Lumen, PING + Duration::from_secs(1));
     silent.item_id = None;
     silent.retries = MAX_WATCHDOG_RETRIES;
-    world.state().flow.lock().unwrap().active_delegations.insert((PROJECT, vexa.clone(), None), silent);
+    world.state().flow.lock().unwrap().active_delegations.insert((PROJECT, Lumen.clone(), None), silent);
 
     world.sweep();
 
-    assert_eq!(world.errors(), [format!("O agente {} não respondeu à delegação.", vexa.as_str())]);
+    assert_eq!(world.errors(), [format!("O agente {} não respondeu à delegação.", Lumen.as_str())]);
 }
 
 fn dispatched_ping(ping_seconds: Option<u64>) -> Duration {
     let world = world();
-    let vexa = Agent::vexa();
+    let Lumen = Agent::lumen();
     let mut context = RequestContext::new(None, None, None);
     context.ping_seconds = ping_seconds;
 
-    start_dispatch(world.app.handle(), &world.state(), PROJECT, &vexa, "Revise", context, 1, 1, false).unwrap();
+    start_dispatch(world.app.handle(), &world.state(), PROJECT, &Lumen, "Revise", context, 1, 1, false).unwrap();
 
     let state = world.state();
     let flow = state.flow.lock().unwrap();
-    let ping = flow.active_delegations.get(&(PROJECT, vexa, None)).expect("delegação registrada no despacho").ping_interval;
+    let ping = flow.active_delegations.get(&(PROJECT, Lumen, None)).expect("delegação registrada no despacho").ping_interval;
     ping
 }
 
@@ -296,22 +296,22 @@ fn register_with_item(world: &World, project_id: i64, agent: &Agent, item: Optio
 #[test]
 fn abandonar_o_fluxo_antes_de_sending_remove_so_a_delegacao_daquele_card() {
     let world = world();
-    let vexa = Agent::vexa();
-    let axiom = Agent::axiom();
-    register_with_item(&world, PROJECT, &vexa, Some(ITEM));
-    register_with_item(&world, PROJECT, &vexa, Some(OTHER_ITEM));
-    register_with_item(&world, PROJECT, &axiom, Some(ITEM));
-    register_with_item(&world, OTHER_PROJECT, &vexa, Some(ITEM));
-    let key = reserve_session(&world, &vexa);
+    let Lumen = Agent::lumen();
+    let Argo = Agent::argo();
+    register_with_item(&world, PROJECT, &Lumen, Some(ITEM));
+    register_with_item(&world, PROJECT, &Lumen, Some(OTHER_ITEM));
+    register_with_item(&world, PROJECT, &Argo, Some(ITEM));
+    register_with_item(&world, OTHER_PROJECT, &Lumen, Some(ITEM));
+    let key = reserve_session(&world, &Lumen);
 
     abandon_flow(world.app.handle(), &world.state(), &key, Some(ITEM));
 
     assert_eq!(
         registered_keys(&world),
         [
-            (PROJECT, axiom.as_str().to_string(), Some(ITEM.to_string())),
-            (PROJECT, vexa.as_str().to_string(), Some(OTHER_ITEM.to_string())),
-            (OTHER_PROJECT, vexa.as_str().to_string(), Some(ITEM.to_string())),
+            (PROJECT, Argo.as_str().to_string(), Some(ITEM.to_string())),
+            (PROJECT, Lumen.as_str().to_string(), Some(OTHER_ITEM.to_string())),
+            (OTHER_PROJECT, Lumen.as_str().to_string(), Some(ITEM.to_string())),
         ]
     );
     let state = world.state();
@@ -323,26 +323,26 @@ fn abandonar_o_fluxo_antes_de_sending_remove_so_a_delegacao_daquele_card() {
 #[test]
 fn abandonar_fluxo_sem_card_remove_a_delegacao_sem_card() {
     let world = world();
-    let vexa = Agent::vexa();
-    register_with_item(&world, PROJECT, &vexa, None);
-    register_with_item(&world, PROJECT, &vexa, Some(ITEM));
-    let key = reserve_session(&world, &vexa);
+    let Lumen = Agent::lumen();
+    register_with_item(&world, PROJECT, &Lumen, None);
+    register_with_item(&world, PROJECT, &Lumen, Some(ITEM));
+    let key = reserve_session(&world, &Lumen);
 
     abandon_flow(world.app.handle(), &world.state(), &key, None);
 
-    assert_eq!(registered_keys(&world), [(PROJECT, vexa.as_str().to_string(), Some(ITEM.to_string()))]);
+    assert_eq!(registered_keys(&world), [(PROJECT, Lumen.as_str().to_string(), Some(ITEM.to_string()))]);
 }
 
 #[test]
 fn fim_do_fluxo_sem_jobs_na_fila_limpa_as_delegacoes_do_agente_e_do_projeto() {
     let world = world();
-    let vexa = Agent::vexa();
-    let axiom = Agent::axiom();
-    register_with_item(&world, PROJECT, &vexa, Some(ITEM));
-    register_with_item(&world, PROJECT, &vexa, None);
-    register_with_item(&world, PROJECT, &axiom, Some(ITEM));
-    register_with_item(&world, OTHER_PROJECT, &vexa, Some(ITEM));
-    let key = reserve_session(&world, &vexa);
+    let Lumen = Agent::lumen();
+    let Argo = Agent::argo();
+    register_with_item(&world, PROJECT, &Lumen, Some(ITEM));
+    register_with_item(&world, PROJECT, &Lumen, None);
+    register_with_item(&world, PROJECT, &Argo, Some(ITEM));
+    register_with_item(&world, OTHER_PROJECT, &Lumen, Some(ITEM));
+    let key = reserve_session(&world, &Lumen);
 
     let next = next_job(&world.state(), key.clone()).unwrap();
 
@@ -350,8 +350,8 @@ fn fim_do_fluxo_sem_jobs_na_fila_limpa_as_delegacoes_do_agente_e_do_projeto() {
     assert_eq!(
         registered_keys(&world),
         [
-            (PROJECT, axiom.as_str().to_string(), Some(ITEM.to_string())),
-            (OTHER_PROJECT, vexa.as_str().to_string(), Some(ITEM.to_string())),
+            (PROJECT, Argo.as_str().to_string(), Some(ITEM.to_string())),
+            (OTHER_PROJECT, Lumen.as_str().to_string(), Some(ITEM.to_string())),
         ]
     );
     let state = world.state();
@@ -363,9 +363,9 @@ fn fim_do_fluxo_sem_jobs_na_fila_limpa_as_delegacoes_do_agente_e_do_projeto() {
 #[test]
 fn fluxo_com_job_na_fila_continua_e_mantem_as_delegacoes_registradas() {
     let world = world();
-    let vexa = Agent::vexa();
-    register_with_item(&world, PROJECT, &vexa, Some(ITEM));
-    let key = reserve_session(&world, &vexa);
+    let Lumen = Agent::lumen();
+    register_with_item(&world, PROJECT, &Lumen, Some(ITEM));
+    let key = reserve_session(&world, &Lumen);
     world.state().flow.lock().unwrap().pending.get_mut(&key).unwrap().push_back(QueuedJob {
         db_id: None,
         text: "próximo".to_string(),
@@ -376,16 +376,16 @@ fn fluxo_com_job_na_fila_continua_e_mantem_as_delegacoes_registradas() {
     let next = next_job(&world.state(), key).unwrap();
 
     assert_eq!(next.map(|job| job.text), Some("próximo".to_string()));
-    assert_eq!(registered_keys(&world), [(PROJECT, vexa.as_str().to_string(), Some(ITEM.to_string()))]);
+    assert_eq!(registered_keys(&world), [(PROJECT, Lumen.as_str().to_string(), Some(ITEM.to_string()))]);
 }
 
 #[test]
 fn emit_state_propaga_item_id_apenas_quando_presente() {
     let world = world();
-    let vexa = Agent::vexa();
+    let Lumen = Agent::lumen();
 
-    emit_state(world.app.handle(), PROJECT, vexa.clone(), AgentState::Thinking, Some(ITEM)).unwrap();
-    emit_state(world.app.handle(), PROJECT, vexa, AgentState::Idle, None).unwrap();
+    emit_state(world.app.handle(), PROJECT, Lumen.clone(), AgentState::Thinking, Some(ITEM)).unwrap();
+    emit_state(world.app.handle(), PROJECT, Lumen, AgentState::Idle, None).unwrap();
 
     let states: Vec<Value> = world
         .events
@@ -418,7 +418,7 @@ fn emit_message_e_emit_error_message_preservam_item_id_do_escopo() {
         })
         .unwrap()
         .id;
-    let speaker = crate::events::Speaker::from(Agent::vexa());
+    let speaker = crate::events::Speaker::from(Agent::lumen());
     let scope = crate::orchestrator::MessageScope {
         channel_id: None,
         item_id: Some(ITEM),
@@ -476,52 +476,52 @@ fn moving(world: &World, agent: &Agent) -> bool {
 #[test]
 fn etapa_parada_nao_espera_outra_task_do_projeto_terminar() {
     let world = world();
-    run_item(&world, PROJECT, &Agent::axiom(), OTHER_ITEM);
+    run_item(&world, PROJECT, &Agent::argo(), OTHER_ITEM);
 
-    assert!(!moving(&world, &Agent::vexa()));
+    assert!(!moving(&world, &Agent::lumen()));
 }
 
 #[test]
 fn etapa_com_o_proprio_card_rodando_esta_andando() {
     let world = world();
-    run_item(&world, PROJECT, &Agent::axiom(), ITEM);
+    run_item(&world, PROJECT, &Agent::argo(), ITEM);
 
-    assert!(moving(&world, &Agent::vexa()));
+    assert!(moving(&world, &Agent::lumen()));
 }
 
 #[test]
 fn etapa_cujo_agente_ou_replica_esta_ocupado_no_projeto_esta_andando() {
     let world = world();
-    let vexa = Agent::vexa();
-    run_item(&world, PROJECT, &crate::agents::replica_id(&vexa, 2), OTHER_ITEM);
+    let Lumen = Agent::lumen();
+    run_item(&world, PROJECT, &crate::agents::replica_id(&Lumen, 2), OTHER_ITEM);
 
-    assert!(moving(&world, &vexa));
+    assert!(moving(&world, &Lumen));
 }
 
 #[test]
 fn etapa_com_delegacao_pendente_para_o_card_esta_andando() {
     let world = world();
-    register_with_item(&world, PROJECT, &Agent::axiom(), Some(ITEM));
+    register_with_item(&world, PROJECT, &Agent::argo(), Some(ITEM));
 
-    assert!(moving(&world, &Agent::vexa()));
+    assert!(moving(&world, &Agent::lumen()));
 }
 
 #[test]
 fn mesmo_card_rodando_em_outro_projeto_nao_conta() {
     let world = world();
-    let vexa = Agent::vexa();
-    run_item(&world, OTHER_PROJECT, &vexa, ITEM);
+    let Lumen = Agent::lumen();
+    run_item(&world, OTHER_PROJECT, &Lumen, ITEM);
 
-    assert!(!moving(&world, &vexa));
+    assert!(!moving(&world, &Lumen));
 }
 
 #[test]
 fn etapa_gravada_com_replica_ve_o_agente_base_ocupado() {
     let world = world();
-    let vexa = Agent::vexa();
-    run_item(&world, PROJECT, &vexa, OTHER_ITEM);
+    let Lumen = Agent::lumen();
+    run_item(&world, PROJECT, &Lumen, OTHER_ITEM);
 
-    assert!(moving(&world, &crate::agents::replica_id(&vexa, 2)));
+    assert!(moving(&world, &crate::agents::replica_id(&Lumen, 2)));
 }
 
 #[test]
@@ -551,8 +551,8 @@ fn desistencia_com_card_fica_registrada_na_atividade_do_card() {
             },
         )
         .unwrap();
-    let vexa = Agent::vexa();
-    let mut silent = delegation(project_id, &vexa, PING + Duration::from_secs(1));
+    let Lumen = Agent::lumen();
+    let mut silent = delegation(project_id, &Lumen, PING + Duration::from_secs(1));
     silent.item_id = Some(card.id.clone());
     silent.retries = MAX_WATCHDOG_RETRIES;
     world
@@ -561,12 +561,12 @@ fn desistencia_com_card_fica_registrada_na_atividade_do_card() {
         .lock()
         .unwrap()
         .active_delegations
-        .insert((project_id, vexa.clone(), Some(card.id.clone())), silent);
+        .insert((project_id, Lumen.clone(), Some(card.id.clone())), silent);
 
     world.sweep();
 
     let activity = db.read_card(project_id, &card.id).unwrap().activity;
-    let expected = format!("O agente {} não respondeu à delegação do card {}.", vexa.as_str(), card.id);
+    let expected = format!("O agente {} não respondeu à delegação do card {}.", Lumen.as_str(), card.id);
     assert_eq!(activity.last().map(|entry| entry.text.as_str()), Some(expected.as_str()));
 }
 
@@ -599,16 +599,16 @@ fn etapa_parada_pelo_usuario_nao_conta_como_travada() {
         )
         .expect("card")
         .id;
-    let vexa = Agent::vexa();
-    let held = || super::watchdog::held_by_user(world.app.handle(), db, project, &vexa, &card);
+    let Lumen = Agent::lumen();
+    let held = || super::watchdog::held_by_user(world.app.handle(), db, project, &Lumen, &card);
 
     db.advance_card(project, &card, "In progress").expect("em execução");
     db.sync_task_executions(project, 1).expect("execução aberta");
     assert!(!held(), "card em execução sem pausa está de fato travado");
 
-    db.set_agent_paused(project, vexa.clone(), true).expect("agente pausado");
+    db.set_agent_paused(project, Lumen.clone(), true).expect("agente pausado");
     assert!(held(), "agente pausado pelo usuário");
-    db.set_agent_paused(project, vexa.clone(), false).expect("agente despausado");
+    db.set_agent_paused(project, Lumen.clone(), false).expect("agente despausado");
 
     db.set_execution_pause(project, &card, true).expect("task pausada");
     assert!(held(), "task pausada pelo usuário");

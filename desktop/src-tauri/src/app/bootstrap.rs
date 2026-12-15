@@ -52,6 +52,7 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
             ) {
                 state.usage.set_pause_threshold(threshold);
             }
+            restore_awake_from_settings(db, app.handle());
             crate::orchestrator::economy::load_state(app.handle());
             crate::orchestrator::decision_store::restore(app.handle()).map_err(|error| error.to_string())?;
         }
@@ -76,6 +77,38 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     shell::setup_tray(app)?;
     shell::sync_user_attention(app.handle(), false);
     Ok(())
+}
+
+fn restore_awake_from_settings(db: &crate::db::Db, app: &tauri::AppHandle) {
+    let Ok(settings) = db.load_settings() else {
+        return;
+    };
+    let Some(raw) = settings.get("awake_config") else {
+        return;
+    };
+    let Ok(parsed) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return;
+    };
+    let mode = parsed.get("mode").and_then(|v| v.as_str()).unwrap_or("");
+    let should_activate = match mode {
+        "full" => true,
+        "timed" => {
+            let now_ms = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as f64)
+                .unwrap_or(0.0);
+            parsed
+                .get("expiresAt")
+                .and_then(|v| v.as_f64())
+                .is_some_and(|exp| exp > now_ms)
+        }
+        _ => false,
+    };
+    if should_activate {
+        if let Some(state) = app.try_state::<crate::state::AppState>() {
+            let _ = state.awake.set_active(true);
+        }
+    }
 }
 
 fn register_asset_protocol_scopes(

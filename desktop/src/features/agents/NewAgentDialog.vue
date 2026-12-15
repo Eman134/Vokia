@@ -9,7 +9,12 @@ import UiNotice from '../../ui/UiNotice.vue'
 import UiSegmented from '../../ui/UiSegmented.vue'
 import UiSelect from '../../ui/UiSelect.vue'
 import { trapFocus } from '../backlog/dialogFocus'
-import { AVATAR_PROFILES } from '../identities/avatarProfiles'
+import {
+  AVATAR_PROFILES,
+  renderAvatarArt,
+  resolveAvatarProfile,
+} from '../identities/avatarProfiles'
+import { useAvatarProfiles } from '../identities/useAvatarProfiles'
 import AvatarPicker from '../identities/AvatarPicker.vue'
 import ProviderModelPickerModal, {
   type ModelSelectionPayload,
@@ -45,6 +50,7 @@ const { t } = useI18n()
 const roster = useRoster()
 const roles = useRoles()
 const providersStore = useProviders()
+const avatarProfilesStore = useAvatarProfiles()
 const titleId = useId()
 const dialog = ref<HTMLElement>()
 const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -194,10 +200,22 @@ const modelOptions = computed(() => {
   return Array.from(merged)
 })
 
+const selectedAvatarProfile = computed(() =>
+  resolveAvatarProfile(avatar.value, avatarProfilesStore.profiles),
+)
+const headerAvatarArt = computed(() => renderAvatarArt(selectedAvatarProfile.value))
+const headerDisplayName = computed(
+  () => name.value.trim() || (props.agent ? EDIT_TITLE : DIALOG_TITLE),
+)
+const headerSubtitle = computed(() => {
+  const parts = [title.value.trim(), role.value.trim()].filter(Boolean)
+  return parts.length > 0 ? parts.join(' · ') : t('agents.form.newAgentSubtitle')
+})
+
 const canSave = computed(() => {
   if (submitting.value) return false
   if (props.agent?.builtin) {
-    return effectiveModel.value !== ''
+    return followDefaultLlm.value || (cli.value !== '' && effectiveModel.value !== '')
   }
   if (name.value.trim() === '' || role.value === '') return false
   if (followDefaultLlm.value) return true
@@ -349,188 +367,241 @@ onMounted(focusName)
       aria-modal="true"
       :aria-labelledby="titleId"
       tabindex="-1"
-      class="relative flex max-h-full w-105 max-w-full flex-col gap-4 overflow-y-auto rounded-md border border-line bg-surface p-5 shadow-paper"
+      class="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-paper"
       @keydown.esc.stop="close()"
       @keydown.tab="trapFocus($event, dialog)"
     >
-      <UiCloseButton class="absolute right-3 top-3 z-10" @press="close()" />
-      <h2 :id="titleId" class="text-control font-bold text-ink">{{ agent ? EDIT_TITLE : DIALOG_TITLE }}</h2>
-      <fieldset :disabled="submitting" class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-        <div class="flex flex-col gap-3" @keydown.enter.prevent="submit()">
-          <UiField v-model="name" :label="NAME_LABEL" :disabled="isBuiltin" />
-          <UiField
-            v-if="!isBuiltin"
-            v-model="title"
-            :label="t('agents.form.titleLabel')"
-            :placeholder="t('agents.titlePlaceholder')"
-          />
-          <label v-if="!isBuiltin" class="flex flex-col gap-1.5">
-            <span class="text-label font-medium text-muted">{{ t('agents.form.descriptionLabel') }}</span>
-            <textarea
-              v-model="description"
-              rows="2"
-              maxlength="500"
-              :placeholder="t('agents.descriptionPlaceholder')"
-              :class="`w-full min-w-0 rounded-md border border-line bg-surface px-3 py-2 text-control text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`"
-            />
-          </label>
-          <label class="flex flex-col gap-1.5">
-            <span class="text-label font-medium text-muted">{{ ROLE_LABEL }}</span>
-            <UiSelect
-              v-model="role"
-              :options="roleOptions"
-              :label="ROLE_LABEL"
-              :disabled="isBuiltin"
-              :placeholder="t('agents.form.rolePlaceholder')"
-            />
-          </label>
-          <p v-if="roleOptions.length === 0" class="text-caption text-muted">{{ NO_ROLES_HINT }}</p>
+      <header class="flex shrink-0 items-center gap-3.5 border-b border-line px-6 py-4 pr-12">
+        <div class="grid size-11 shrink-0 place-items-center rounded-lg border border-line bg-canvas">
+          <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true">
+            <g v-html="headerAvatarArt" />
+          </svg>
         </div>
-        <div v-if="!isBuiltin" class="flex flex-col gap-1.5">
-          <span :id="`${titleId}-avatar`" class="text-label font-medium text-muted">{{ AVATAR_LABEL }}</span>
-          <AvatarPicker v-model="avatar" :label-id="`${titleId}-avatar`" :unavailable="avatarOwners" />
-        </div>
-
-        <label class="flex cursor-pointer items-center gap-2 text-caption text-ink">
-          <input v-model="followDefaultLlm" type="checkbox" class="size-4 accent-accent" />
-          <span>{{ t('agents.form.followGlobalDefault') }}</span>
-        </label>
-
-        <template v-if="!followDefaultLlm">
-          <div class="flex flex-col gap-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-label font-medium text-muted">{{ DEFAULT_PROVIDER_LABEL }}</span>
-              <button
-                type="button"
-                data-testid="agent-open-model-picker"
-                :class="`cursor-pointer rounded-sm px-1.5 py-0.5 text-small font-medium text-accent hover:bg-hover ${INK_FOCUS_CLASSES}`"
-                @click="modelPickerOpen = true"
-              >
-                {{ t('agents.form.openCatalog') }}
-              </button>
-            </div>
-            <UiSelect
-              v-model="cli"
-              data-testid="agent-default-provider"
-              :options="cliOptions"
-              :label="DEFAULT_PROVIDER_LABEL"
-            />
-            <p
-              v-if="isBuiltin && !selectedProviderSupportsPerCommandPermissions"
-              class="text-small text-muted"
-            >
-              {{ t('agents.form.sandboxHint') }}
-            </p>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <h2 :id="titleId" class="truncate text-control font-bold text-ink">
+              {{ headerDisplayName }}
+            </h2>
+            <span class="shrink-0 rounded-sm border border-line bg-canvas px-1.5 py-0.5 text-tiny font-medium text-muted">
+              {{ agent ? EDIT_TITLE : DIALOG_TITLE }}
+            </span>
           </div>
+          <p class="truncate text-caption text-muted">{{ headerSubtitle }}</p>
+        </div>
+        <UiCloseButton class="absolute right-3.5 top-3.5 z-10" @press="close()" />
+      </header>
 
-          <div class="flex flex-col gap-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-label font-medium text-muted">{{ EFFORT_LEVEL_LABEL }}</span>
-              <UiSegmented
-                v-model="modelMode"
-                :options="MODEL_MODE_OPTIONS"
-                :label="EFFORT_LEVEL_LABEL"
-              />
-            </div>
+      <div class="flex-1 overflow-y-auto px-6 py-5">
+        <fieldset :disabled="submitting" class="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
+          <section class="flex flex-col gap-3.5 rounded-md border border-line bg-canvas/40 p-4">
+            <h3 class="text-label font-semibold uppercase tracking-wide text-muted">
+              {{ t('agents.form.identitySection') }}
+            </h3>
 
-            <template v-if="modelMode === 'tier'">
-              <UiSelect
-                v-model="modelTier"
-                data-testid="agent-tier-select"
-                :options="EFFORT_LEVEL_OPTIONS"
-                :label="EFFORT_LEVEL_LABEL"
-              />
-              <p v-if="resolvedTierModel" class="text-small text-muted">
-                {{ t('agents.form.resolvesTo') }} <span class="font-mono text-ink">{{ resolvedTierModel }}</span>
-              </p>
-            </template>
+            <p v-if="isBuiltin" class="text-caption text-muted">
+              {{ t('agents.form.builtinIdentityHint') }}
+            </p>
 
             <template v-else>
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2" @keydown.enter.prevent="submit()">
+                <UiField v-model="name" :label="NAME_LABEL" />
+                <label class="flex flex-col gap-1.5">
+                  <span class="text-label font-medium text-muted">{{ ROLE_LABEL }}</span>
+                  <UiSelect
+                    v-model="role"
+                    :options="roleOptions"
+                    :label="ROLE_LABEL"
+                    :placeholder="t('agents.form.rolePlaceholder')"
+                  />
+                </label>
+              </div>
+              <p v-if="roleOptions.length === 0" class="text-caption text-muted">{{ NO_ROLES_HINT }}</p>
+
+              <div @keydown.enter.prevent="submit()">
+                <UiField
+                  v-model="title"
+                  :label="t('agents.form.titleLabel')"
+                  :placeholder="t('agents.titlePlaceholder')"
+                />
+              </div>
+
               <label class="flex flex-col gap-1.5">
-                <span class="text-label font-medium text-muted">{{ MODEL_LABEL }}</span>
-                <UiCombobox
-                  v-model="model"
-                  data-testid="agent-model-combobox"
-                  :options="modelOptions"
-                  :loading="discoveringModels"
-                  :show-refresh="true"
-                  :refresh-label="t('agents.form.refreshModels')"
-                  :placeholder="t('agents.form.modelPlaceholder')"
-                  @refresh="refreshModels()"
+                <span class="flex items-center justify-between gap-2">
+                  <span class="text-label font-medium text-muted">{{ t('agents.form.descriptionLabel') }}</span>
+                  <span class="text-tiny tabular-nums text-faint">{{ description.length }}/500</span>
+                </span>
+                <textarea
+                  v-model="description"
+                  rows="2"
+                  maxlength="500"
+                  :placeholder="t('agents.descriptionPlaceholder')"
+                  :class="`w-full min-w-0 resize-y rounded-md border border-line bg-surface px-3 py-2 text-control text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`"
                 />
               </label>
-              <p v-if="discoverError" class="text-small text-warn-text">{{ discoverError }}</p>
+
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span :id="`${titleId}-avatar`" class="text-label font-medium text-muted">{{ AVATAR_LABEL }}</span>
+                  <span class="text-tiny font-medium text-muted">{{ selectedAvatarProfile.nome }}</span>
+                </div>
+                <AvatarPicker v-model="avatar" :label-id="`${titleId}-avatar`" :unavailable="avatarOwners" />
+              </div>
+            </template>
+          </section>
+
+          <section class="flex flex-col gap-3.5 rounded-md border border-line bg-canvas/40 p-4">
+            <h3 class="text-label font-semibold uppercase tracking-wide text-muted">
+              {{ t('agents.form.modelSection') }}
+            </h3>
+
+            <label class="flex cursor-pointer items-start gap-2.5 rounded-md border border-line bg-surface px-3 py-2.5 text-caption text-ink hover:bg-hover/40">
+              <input v-model="followDefaultLlm" type="checkbox" class="mt-0.5 size-4 shrink-0 accent-accent" />
+              <span class="flex flex-col gap-0.5">
+                <span class="font-medium text-ink">{{ t('agents.form.followGlobalDefault') }}</span>
+                <span class="text-small text-muted">{{ t('agents.form.followGlobalHint') }}</span>
+              </span>
+            </label>
+
+            <template v-if="!followDefaultLlm">
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-label font-medium text-muted">{{ DEFAULT_PROVIDER_LABEL }}</span>
+                  <button
+                    type="button"
+                    data-testid="agent-open-model-picker"
+                    :class="`cursor-pointer rounded-sm px-1.5 py-0.5 text-small font-medium text-accent hover:bg-hover ${INK_FOCUS_CLASSES}`"
+                    @click="modelPickerOpen = true"
+                  >
+                    {{ t('agents.form.openCatalog') }}
+                  </button>
+                </div>
+                <UiSelect
+                  v-model="cli"
+                  data-testid="agent-default-provider"
+                  :options="cliOptions"
+                  :label="DEFAULT_PROVIDER_LABEL"
+                />
+                <p
+                  v-if="isBuiltin && !selectedProviderSupportsPerCommandPermissions"
+                  class="text-small text-muted"
+                >
+                  {{ t('agents.form.sandboxHint') }}
+                </p>
+              </div>
+
+              <div class="flex flex-col gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-label font-medium text-muted">{{ EFFORT_LEVEL_LABEL }}</span>
+                  <UiSegmented
+                    v-model="modelMode"
+                    :options="MODEL_MODE_OPTIONS"
+                    :label="EFFORT_LEVEL_LABEL"
+                  />
+                </div>
+
+                <template v-if="modelMode === 'tier'">
+                  <UiSelect
+                    v-model="modelTier"
+                    data-testid="agent-tier-select"
+                    :options="EFFORT_LEVEL_OPTIONS"
+                    :label="EFFORT_LEVEL_LABEL"
+                  />
+                  <p v-if="resolvedTierModel" class="text-small text-muted">
+                    {{ t('agents.form.resolvesTo') }} <span class="font-mono text-ink">{{ resolvedTierModel }}</span>
+                  </p>
+                </template>
+
+                <template v-else>
+                  <label class="flex flex-col gap-1.5">
+                    <span class="text-label font-medium text-muted">{{ MODEL_LABEL }}</span>
+                    <UiCombobox
+                      v-model="model"
+                      data-testid="agent-model-combobox"
+                      :options="modelOptions"
+                      :loading="discoveringModels"
+                      :show-refresh="true"
+                      :refresh-label="t('agents.form.refreshModels')"
+                      :placeholder="t('agents.form.modelPlaceholder')"
+                      @refresh="refreshModels()"
+                    />
+                  </label>
+                  <p v-if="discoverError" class="text-small text-warn-text">{{ discoverError }}</p>
+                </template>
+
+                <div
+                  v-if="effortSegmentedOptions.length > 0"
+                  data-testid="agent-reasoning-effort"
+                  class="flex flex-wrap items-center justify-between gap-2 pt-1"
+                >
+                  <span class="text-label font-medium text-muted">{{ t('agents.form.reasoningEffort') }}</span>
+                  <UiSegmented
+                    v-model="currentReasoningEffortValue"
+                    :options="effortSegmentedOptions"
+                    :label="t('agents.form.reasoningEffort')"
+                  />
+                </div>
+              </div>
             </template>
 
-            <div
-              v-if="effortSegmentedOptions.length > 0"
-              data-testid="agent-reasoning-effort"
-              class="flex items-center justify-between gap-2 pt-1"
-            >
-              <span class="text-label font-medium text-muted">{{ t('agents.form.reasoningEffort') }}</span>
-              <UiSegmented
-                v-model="currentReasoningEffortValue"
-                :options="effortSegmentedOptions"
-                :label="t('agents.form.reasoningEffort')"
-              />
+            <div ref="fallbackSectionRef" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label class="flex min-w-0 flex-col gap-1.5">
+                <span class="text-label font-medium text-muted">{{ FALLBACK_PROVIDER_LABEL }}</span>
+                <UiSelect
+                  v-model="fallbackCli"
+                  data-testid="agent-fallback-provider"
+                  :options="fallbackCliOptions"
+                  :label="FALLBACK_PROVIDER_LABEL"
+                />
+              </label>
+              <label v-if="fallbackCli !== ''" class="flex min-w-0 flex-col gap-1.5">
+                <span class="text-label font-medium text-muted">{{ EFFORT_LEVEL_LABEL }}</span>
+                <UiSelect
+                  v-model="fallbackTier"
+                  :options="EFFORT_LEVEL_OPTIONS"
+                  :label="EFFORT_LEVEL_LABEL"
+                />
+              </label>
             </div>
-          </div>
-        </template>
 
-        <div ref="fallbackSectionRef" class="flex gap-3">
-          <label class="flex min-w-0 flex-1 flex-col gap-1.5">
-            <span class="text-label font-medium text-muted">{{ FALLBACK_PROVIDER_LABEL }}</span>
-            <UiSelect
-              v-model="fallbackCli"
-              data-testid="agent-fallback-provider"
-              :options="fallbackCliOptions"
-              :label="FALLBACK_PROVIDER_LABEL"
-            />
-          </label>
-          <label v-if="fallbackCli !== ''" class="flex min-w-0 flex-1 flex-col gap-1.5">
-            <span class="text-label font-medium text-muted">{{ EFFORT_LEVEL_LABEL }}</span>
-            <UiSelect
-              v-model="fallbackTier"
-              :options="EFFORT_LEVEL_OPTIONS"
-              :label="EFFORT_LEVEL_LABEL"
-            />
-          </label>
-        </div>
-
-        <div v-if="!isBuiltin && !followDefaultLlm" class="flex flex-col gap-1.5">
-          <div class="flex items-baseline justify-between gap-3">
-            <label :for="commandId" class="text-label font-medium text-muted">{{ COMMAND_LABEL }}</label>
-            <button
-              type="button"
-              class="cursor-pointer text-caption text-muted hover:text-ink hover:underline disabled:cursor-not-allowed disabled:opacity-50"
-              :disabled="submitting || command === ''"
-              @click="restoreDefaultCommand()"
-            >
-              {{ RESTORE_DEFAULT_LABEL }}
-            </button>
-          </div>
-          <input
-            :id="commandId"
-            v-model="command"
-            :placeholder="preset?.defaultCommand ?? ''"
-            :disabled="submitting"
-            :class="[
-              `h-9 w-full min-w-0 rounded-md border bg-surface px-3 font-mono text-control text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`,
-              commandError ? 'border-danger' : 'border-line',
-            ]"
-            :aria-invalid="Boolean(commandError)"
-            @keydown.enter.prevent="submit()"
-          />
-          <span v-if="commandError" role="alert" class="text-small text-danger">{{ commandError }}</span>
-        </div>
-      </fieldset>
-      <UiNotice v-if="failure !== null && !commandError" :text="failure" @close="dismissFailure()" />
-      <div class="flex justify-end gap-2">
-        <UiButton variant="quiet" size="lg" @press="close()">{{ CANCEL_LABEL }}</UiButton>
-        <UiButton variant="primary" size="lg" :disabled="!canSave" @press="submit()">
-          {{ agent ? SAVE_LABEL : CREATE_LABEL }}
-        </UiButton>
+            <div v-if="!isBuiltin && !followDefaultLlm" class="flex flex-col gap-1.5">
+              <div class="flex items-baseline justify-between gap-3">
+                <label :for="commandId" class="text-label font-medium text-muted">{{ COMMAND_LABEL }}</label>
+                <button
+                  type="button"
+                  class="cursor-pointer text-caption text-muted hover:text-ink hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                  :disabled="submitting || command === ''"
+                  @click="restoreDefaultCommand()"
+                >
+                  {{ RESTORE_DEFAULT_LABEL }}
+                </button>
+              </div>
+              <input
+                :id="commandId"
+                v-model="command"
+                :placeholder="preset?.defaultCommand ?? ''"
+                :disabled="submitting"
+                :class="[
+                  `h-9 w-full min-w-0 rounded-md border bg-surface px-3 font-mono text-control text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`,
+                  commandError ? 'border-danger' : 'border-line',
+                ]"
+                :aria-invalid="Boolean(commandError)"
+                @keydown.enter.prevent="submit()"
+              />
+              <span v-if="commandError" role="alert" class="text-small text-danger">{{ commandError }}</span>
+            </div>
+          </section>
+        </fieldset>
       </div>
+
+      <footer class="flex shrink-0 flex-col gap-3 border-t border-line px-6 py-4">
+        <UiNotice v-if="failure !== null && !commandError" :text="failure" @close="dismissFailure()" />
+        <div class="flex justify-end gap-2">
+          <UiButton variant="quiet" size="lg" @press="close()">{{ CANCEL_LABEL }}</UiButton>
+          <UiButton variant="primary" size="lg" :disabled="!canSave" @press="submit()">
+            {{ agent ? SAVE_LABEL : CREATE_LABEL }}
+          </UiButton>
+        </div>
+      </footer>
     </section>
 
     <ProviderModelPickerModal

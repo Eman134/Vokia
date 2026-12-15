@@ -7,6 +7,7 @@ use tauri::Manager;
 
 use super::run;
 use crate::agents::{
+    BuiltinLlmChoice,
     should_notify_agent, Agent, AgentDraft, AgentError, AgentProfile, AgentRegistry,
     NotificationKind,
 };
@@ -104,8 +105,8 @@ fn agent_settings_persist_new_fields_and_load_legacy_json() {
             "version": 1,
             "rosterMigrated": true,
             "agents": [{
-                "id": "axiom",
-                "name": "Axiom",
+                "id": "Argo",
+                "name": "Argo",
                 "role": "Tech Lead",
                 "avatar": "quarzo",
                 "cli": "claude",
@@ -120,13 +121,13 @@ fn agent_settings_persist_new_fields_and_load_legacy_json() {
     .unwrap();
     let legacy_registry = AgentRegistry::load(&legacy_dir);
     let legacy_team = legacy_registry.team().unwrap();
-    let axiom = legacy_team.profile(&Agent::axiom()).expect("axiom");
-    assert_eq!(axiom.title, None);
-    assert_eq!(axiom.description, None);
-    assert_eq!(axiom.chat_color, None);
-    assert!(axiom.extra_dirs.is_empty());
-    assert_eq!(axiom.notification_mode, None);
-    assert_eq!(axiom.backup_mode, None);
+    let Argo = legacy_team.profile(&Agent::argo()).expect("Argo");
+    assert_eq!(Argo.title, None);
+    assert_eq!(Argo.description, None);
+    assert_eq!(Argo.chat_color, None);
+    assert!(Argo.extra_dirs.is_empty());
+    assert_eq!(Argo.notification_mode, None);
+    assert_eq!(Argo.backup_mode, None);
 
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&legacy_dir);
@@ -144,9 +145,9 @@ fn dispatcher_update_agent_persists_new_fields_and_returns_in_list_agents() {
             None,
             "update_agent",
             json!({
-                "id": "axiom",
+                "id": "Argo",
                 "draft": {
-                    "name": "Axiom",
+                    "name": "Argo",
                     "role": "Tech Lead",
                     "avatar": "quarzo",
                     "cli": "claude",
@@ -183,23 +184,23 @@ fn dispatcher_update_agent_persists_new_fields_and_returns_in_list_agents() {
             .await
             .expect("list_agents via dispatcher");
         let agents = listed["agents"].as_array().expect("agents array");
-        let axiom = agents
+        let Argo = agents
             .iter()
-            .find(|a| a["id"] == "axiom")
-            .expect("axiom in list_agents");
-        assert_eq!(axiom["title"], "Líder técnico");
+            .find(|a| a["id"] == "Argo")
+            .expect("Argo in list_agents");
+        assert_eq!(Argo["title"], "Líder técnico");
         assert_eq!(
-            axiom["extraDirs"],
+            Argo["extraDirs"],
             json!(["C:/extra/one", "C:/extra/two"])
         );
-        assert_eq!(axiom["notificationMode"], "mute");
-        assert_eq!(axiom["backupMode"], "ask");
+        assert_eq!(Argo["notificationMode"], "mute");
+        assert_eq!(Argo["backupMode"], "ask");
     });
 
     // Também verifica no AgentRegistry diretamente
     let registry = app.state::<AgentRegistry>();
     let team = registry.team().unwrap();
-    let profile = team.profile(&Agent::axiom()).unwrap();
+    let profile = team.profile(&Agent::argo()).unwrap();
     assert_eq!(profile.notification_mode.as_deref(), Some("mute"));
     assert_eq!(profile.extra_dirs, vec!["C:/extra/one", "C:/extra/two"]);
 
@@ -268,8 +269,8 @@ fn extra_dirs_are_passed_as_add_dir_to_adapters() {
 fn notification_mode_controls_native_notification_eligibility() {
     let make_profile = |mode: Option<&str>| -> AgentProfile {
         AgentProfile {
-            id: Agent::axiom(),
-            name: "Axiom".to_string(),
+            id: Agent::argo(),
+            name: "Argo".to_string(),
             role: "Tech Lead".to_string(),
             avatar: "quarzo".to_string(),
             cli: "claude".to_string(),
@@ -467,11 +468,33 @@ fn o_app_nao_escolhe_provedor_pelo_usuario() {
 
     let ember = Agent::ember();
     let kept = registry
-        .update_builtin_llm(&ember, None, None, None, None, Vec::new(), Some(true), &providers)
+        .update_builtin_llm(
+            &ember,
+            BuiltinLlmChoice {
+                cli: None,
+                model_tier: None,
+                model: None,
+                reasoning_effort: None,
+                fallback: Vec::new(),
+                follow_default_llm: Some(true),
+            },
+            &providers,
+        )
         .expect("Ember segue o LLM padrão sem provedor próprio");
     assert_eq!(kept.cli, "", "o app não escolhe o primeiro provedor com ferramentas");
     assert!(matches!(
-        registry.update_builtin_llm(&ember, None, None, None, None, Vec::new(), Some(false), &providers),
+        registry.update_builtin_llm(
+            &ember,
+            BuiltinLlmChoice {
+                cli: None,
+                model_tier: None,
+                model: None,
+                reasoning_effort: None,
+                fallback: Vec::new(),
+                follow_default_llm: Some(false),
+            },
+            &providers,
+        ),
         Err(AgentError::ProviderRequired)
     ));
 

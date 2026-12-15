@@ -5,7 +5,7 @@ use crate::db::{
 
 const TEAM_ID: &str = "time";
 const TEAM_NAME: &str = "Time";
-const SENTRY_ID: &str = "sentry";
+const VIGIL_ID: &str = "vigil";
 const LEADER_KIND: &str = "planejar";
 const IMPLEMENTATION_KIND: &str = "implementar";
 const REVIEW_KIND: &str = "revisar";
@@ -66,9 +66,9 @@ fn default_instances_for(layer_id: &str) -> i64 {
 }
 
 fn layer_of(agent: &Agent) -> &'static str {
-    if *agent == Agent::axiom() {
+    if *agent == Agent::argo() {
         LEADER_LAYER_ID
-    } else if agent.as_str() == SENTRY_ID {
+    } else if agent.as_str() == VIGIL_ID {
         REVIEW_LAYER_ID
     } else {
         IMPLEMENTATION_LAYER_ID

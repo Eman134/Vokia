@@ -229,7 +229,10 @@ async fn consult(
     prompt: &str,
 ) -> Result<String, String> {
     let state = app.state::<AppState>();
-    let team = app.state::<crate::agents::AgentRegistry>().team().map_err(|error| error.to_string())?;
+    let team = app
+        .state::<crate::agents::AgentRegistry>()
+        .team_for(locale_from_app(app))
+        .map_err(|error| error.to_string())?;
     let mut profile = team
         .profile(&Agent::advisor())
         .cloned()

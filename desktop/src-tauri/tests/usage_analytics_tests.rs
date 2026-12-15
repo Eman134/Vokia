@@ -63,7 +63,7 @@ fn metricas_permanecem_intactas_apos_limpar_conversa() {
         .db
         .insert_message(
             project.id,
-            Speaker::from(crate::agents::Agent::from_stored("axiom").expect("axiom")),
+            Speaker::from(crate::agents::Agent::from_stored("Argo").expect("Argo")),
             Speaker::User,
             "Resposta que será apagada ao limpar conversa",
             occurred_at as u64,
@@ -76,7 +76,7 @@ fn metricas_permanecem_intactas_apos_limpar_conversa() {
         .expect("inserir mensagem");
 
     let providers = [
-        ("claude", "claude-sonnet-4-6", "axiom"),
+        ("claude", "claude-sonnet-4-6", "Argo"),
         ("codex", "gpt-5.3-codex", "codex-dev"),
         ("opencode", "deepseek-v3", "scout"),
         ("antigravity", "gemini-2.5-pro", "gemini-lead"),
@@ -150,7 +150,7 @@ fn agrupamento_por_dia_respeita_fuso_horario_iana_e_offset() {
         output_tokens: Some(400),
         ..Default::default()
     };
-    let record = NewUsageRecord::from_turn_usage(ts, Some(1), None, "axiom", "quick", &usage, 800);
+    let record = NewUsageRecord::from_turn_usage(ts, Some(1), None, "Argo", "quick", &usage, 800);
     fixture.db.record_usage(&record).expect("gravar uso");
 
     let now_ms = utc_ms(2026, 5, 10, 12, 0);
@@ -396,7 +396,7 @@ fn agregacao_por_provedor_agente_modelo_filtros_e_economia() {
         day1,
         Some(10),
         Some("C-1".to_string()),
-        "axiom",
+        "Argo",
         "card",
         &TurnUsage {
             provider: Some("claude".to_string()),
@@ -435,7 +435,7 @@ fn agregacao_por_provedor_agente_modelo_filtros_e_economia() {
         day2,
         Some(20),
         None,
-        "axiom",
+        "Argo",
         "triage",
         &TurnUsage {
             provider: Some("claude".to_string()),
@@ -486,14 +486,14 @@ fn agregacao_por_provedor_agente_modelo_filtros_e_economia() {
                 days: Some(7),
                 timezone: Some("UTC".to_string()),
                 project_id: Some(10),
-                agent_id: Some("axiom".to_string()),
+                agent_id: Some("Argo".to_string()),
                 provider_id: Some("claude".to_string()),
                 ..Default::default()
             },
         )
         .expect("consulta filtrada");
     assert_eq!(filtered.totals.turns, 1);
-    assert_eq!(filtered.by_agent[0].agent_id, "axiom");
+    assert_eq!(filtered.by_agent[0].agent_id, "Argo");
     assert_eq!(filtered.by_model[0].model, "claude-haiku-4-5");
 
     // Checkpoint cumulativo sem dupla contagem

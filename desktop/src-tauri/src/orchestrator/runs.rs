@@ -114,9 +114,12 @@ pub(crate) fn emit_agent_pauses_changed(app: &AppHandle) -> Result<(), FlowError
 }
 
 fn project_team_agents(app: &AppHandle) -> Vec<Agent> {
-    match app.state::<AgentRegistry>().team() {
+    match app
+        .state::<AgentRegistry>()
+        .team_for(crate::i18n::locale_from_app(app))
+    {
         Ok(team) => team.ids().cloned().collect(),
-        Err(_) => vec![Agent::ember(), Agent::axiom(), Agent::vexa()],
+        Err(_) => vec![Agent::ember(), Agent::argo(), Agent::lumen()],
     }
 }
 

@@ -323,7 +323,7 @@ async fn run_auxiliary_search(
     step_label: &str,
 ) -> Result<WebSearchResponse, String> {
     let state = app.state::<AppState>();
-    let search_agent = Agent::from_stored("oracle").unwrap_or_else(Agent::axiom);
+    let search_agent = Agent::from_stored("scout").unwrap_or_else(Agent::argo);
     let model = if !provider.tiers.basic.trim().is_empty() {
         provider.tiers.basic.clone()
     } else {

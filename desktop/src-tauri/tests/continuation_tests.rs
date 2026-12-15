@@ -490,13 +490,13 @@ fn criterio_6_cancela_imediatamente_por_nova_mensagem_ou_pausa_e_respeita_limite
     let registry = ContinuationRegistry::default();
     let key = SessionKey {
         project_id: 7,
-        agent: Agent::axiom(),
+        agent: Agent::argo(),
     };
     let token = registry.register(&key);
     assert!(!token.is_cancelled());
 
     // Simula usuário enviando nova mensagem ou pausando o agente.
-    registry.cancel_agent(7, &Agent::axiom());
+    registry.cancel_agent(7, &Agent::argo());
     assert!(token.is_cancelled());
 
     // Cancelamento direto por sessão também descarta a cadeia ativa.
@@ -687,7 +687,7 @@ fn settings_persiste_e_valida_continuation_enabled_e_max_count_e_expoe_no_dispat
         // Serialização do evento discreto de continuação.
         let evt = VokiaEvent::TurnContinuation {
             project_id: 1,
-            agent: Agent::axiom(),
+            agent: Agent::argo(),
             trigger: ContinuationTrigger::Plan,
             attempt: 1,
             max_attempts: 5,

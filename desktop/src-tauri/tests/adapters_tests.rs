@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use crate::agents::BuiltinLlmChoice;
 use crate::claude::{Access, ClaudeError, ProjectAccess};
 use crate::permissions::PermissionLevel;
 
@@ -1059,12 +1060,14 @@ fn llm3_remover_provedor_em_uso_por_agente_e_recusado() {
     app.state::<crate::agents::AgentRegistry>()
         .update_builtin_llm(
             &crate::agents::Agent::ember(),
-            Some("claude".to_string()),
-            Some(crate::providers::ModelTier::Basic),
-            None,
-            None,
-            Vec::new(),
-            Some(false),
+            BuiltinLlmChoice {
+                cli: Some("claude".to_string()),
+                model_tier: Some(crate::providers::ModelTier::Basic),
+                model: None,
+                reasoning_effort: None,
+                fallback: Vec::new(),
+                follow_default_llm: Some(false),
+            },
             &app.state::<crate::providers::ProviderRegistry>(),
         )
         .expect("o usuário escolhe o claude para o Ember");
@@ -1094,10 +1097,10 @@ fn llm4_resolve_candidates_prioridade_override_follow_default_agent_e_global_fal
     let providers = crate::providers::ProviderRegistry::seeded();
     let state = crate::state::AppState::default();
 
-    let agent = crate::agents::Agent::from_stored("axiom").unwrap();
+    let agent = crate::agents::Agent::from_stored("Argo").unwrap();
     let profile = crate::agents::AgentProfile {
         id: agent.clone(),
-        name: "Axiom".to_string(),
+        name: "Argo".to_string(),
         role: "Líder".to_string(),
         avatar: "pensador".to_string(),
         cli: "claude".to_string(),
@@ -1345,10 +1348,10 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker(
 
     // 2. Filtro Sandbox no nível Liberado:
     // OpenCode tem supports_sandbox: false, então deve ser filtrado no Liberado
-    let axiom = crate::agents::Agent::from_stored("axiom").unwrap();
+    let Argo = crate::agents::Agent::from_stored("Argo").unwrap();
     let axiom_profile = crate::agents::AgentProfile {
-        id: axiom.clone(),
-        name: "Axiom".to_string(),
+        id: Argo.clone(),
+        name: "Argo".to_string(),
         role: "Líder".to_string(),
         avatar: "pensador".to_string(),
         cli: "opencode".to_string(),
@@ -1374,7 +1377,7 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker(
     };
 
     let liberado_candidates = crate::orchestrator::fallback::resolve_candidates(
-        &axiom,
+        &Argo,
         &axiom_profile,
         &providers,
         &state,
@@ -1392,7 +1395,7 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker(
     crate::orchestrator::fallback::mark_cooldown(&state, "opencode", "openai/gpt-6-astra");
     crate::orchestrator::fallback::mark_cooldown(&state, "claude", "haiku");
     let after_cooldown = crate::orchestrator::fallback::resolve_candidates(
-        &axiom,
+        &Argo,
         &axiom_profile,
         &providers,
         &state,
@@ -1407,10 +1410,10 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker(
 fn llm4_expiracao_automatica_vs_clear_temporary_override() {
     let providers = crate::providers::ProviderRegistry::seeded();
     let state = crate::state::AppState::default();
-    let agent = crate::agents::Agent::from_stored("axiom").unwrap();
+    let agent = crate::agents::Agent::from_stored("Argo").unwrap();
     let profile = crate::agents::AgentProfile {
         id: agent.clone(),
-        name: "Axiom".to_string(),
+        name: "Argo".to_string(),
         role: "Líder".to_string(),
         avatar: "pensador".to_string(),
         cli: "claude".to_string(),
@@ -1530,12 +1533,14 @@ fn agentes_embutidos_tem_titulo_e_descricao_e_seguem_o_principal_por_escolha() {
     let own = agents
         .update_builtin_llm(
             &crate::agents::Agent::ember(),
-            Some("claude".to_string()),
-            None,
-            Some("opus".to_string()),
-            None,
-            vec![],
-            Some(false),
+            BuiltinLlmChoice {
+                cli: Some("claude".to_string()),
+                model_tier: None,
+                model: Some("opus".to_string()),
+                reasoning_effort: None,
+                fallback: vec![],
+                follow_default_llm: Some(false),
+            },
             &providers,
         )
         .unwrap();
@@ -1562,12 +1567,14 @@ fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
     let updated = agents
         .update_builtin_llm(
             &crate::agents::Agent::ember(),
-            Some("claude".to_string()),
-            None,
-            Some("opus".to_string()),
-            Some("high".to_string()),
-            vec![],
-            None,
+            BuiltinLlmChoice {
+                cli: Some("claude".to_string()),
+                model_tier: None,
+                model: Some("opus".to_string()),
+                reasoning_effort: Some("high".to_string()),
+                fallback: vec![],
+                follow_default_llm: None,
+            },
             &providers,
         )
         .expect("update_builtin_llm com Claude deve ter sucesso");
@@ -1616,12 +1623,14 @@ fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
     let err = agents
         .update_builtin_llm(
             &crate::agents::Agent::ember(),
-            Some("sem-tools".to_string()),
-            None,
-            Some("base".to_string()),
-            None,
-            vec![],
-            None,
+            BuiltinLlmChoice {
+                cli: Some("sem-tools".to_string()),
+                model_tier: None,
+                model: Some("base".to_string()),
+                reasoning_effort: None,
+                fallback: vec![],
+                follow_default_llm: None,
+            },
             &providers,
         )
         .expect_err("update_builtin_llm com ToolTransport::None deve falhar");

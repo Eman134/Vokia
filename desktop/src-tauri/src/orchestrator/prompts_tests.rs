@@ -199,13 +199,13 @@ fn tok3_catalogo_cli_e_step_prompt_sem_variaveis_ficam_compactos() {
         &cache,
         &plain,
         &agent,
-        "Axiom pediu: explique o projeto",
+        "Argo pediu: explique o projeto",
         ToolPromptMode::None,
         None,
         Locale::EnUs,
     );
     assert!(delegated.opening.contains("goal: Oi"));
-    assert!(delegated.opening.contains("instruction: Axiom pediu: explique o projeto"));
+    assert!(delegated.opening.contains("instruction: Argo pediu: explique o projeto"));
 }
 
 #[test]
@@ -437,7 +437,7 @@ fn papel_sem_texto_ou_ausente_nao_muda_o_prompt() {
 
 #[test]
 fn card_da_troca_vai_na_abertura_e_na_recuperacao_mas_nao_no_seguimento() {
-    let agent = Agent::axiom();
+    let agent = Agent::argo();
     let cache = crate::task::Cache::default();
     let definition = crate::task::TaskDefinition {
         kind: crate::task::TaskKind::Demanda,
@@ -590,10 +590,10 @@ fn prompts_seguem_idioma_configurado_em_pt_br_e_en_us() {
         assert!(goal_verifier_role(Locale::EnUs).contains("You check whether a goal was met"));
         assert!(goal_verifier_role(Locale::EnUs).contains("ATINGIDO"));
 
-        let note_pt = channel_note("front", &["Vexa".to_string()], &[], Locale::PtBr);
-        let note_en = channel_note("front", &["Vexa".to_string()], &[], Locale::EnUs);
-        assert!(note_pt.contains("Mensagem enviada no canal #front (membros: Vexa)."));
-        assert!(note_en.contains("Message sent in channel #front (members: Vexa)."));
+        let note_pt = channel_note("front", &["Lumen".to_string()], &[], Locale::PtBr);
+        let note_en = channel_note("front", &["Lumen".to_string()], &[], Locale::EnUs);
+        assert!(note_pt.contains("Mensagem enviada no canal #front (membros: Lumen)."));
+        assert!(note_en.contains("Message sent in channel #front (members: Lumen)."));
         assert_eq!(general_channel_note(Locale::PtBr), "Mensagem enviada no canal #geral.");
         assert_eq!(general_channel_note(Locale::EnUs), "Message sent in channel #geral.");
     });
@@ -634,7 +634,7 @@ fn follow_up_no_resume_omite_papel_instrucoes_card_e_conversa_mantendo_4w_e_tare
         limits: Some("Não alterar schema".to_string()),
         returns: Some("Devolva ao líder".to_string()),
     }
-    .render("Você é Kairo, Dev", Some("implementar"), Some("T9"));
+    .render("Você é Flint, Dev", Some("implementar"), Some("T9"));
 
     let prompts = StepPrompts::build(
         &cache,
@@ -646,7 +646,7 @@ fn follow_up_no_resume_omite_papel_instrucoes_card_e_conversa_mantendo_4w_e_tare
         Locale::EnUs,
     );
 
-    assert!(prompts.opening.contains("<papel>Você é Kairo, Dev</papel>"), "{}", prompts.opening);
+    assert!(prompts.opening.contains("<papel>Você é Flint, Dev</papel>"), "{}", prompts.opening);
     assert!(prompts.opening.contains("card:\nCard T9: Login"), "{}", prompts.opening);
     assert!(prompts.opening.contains("conversation:"), "{}", prompts.opening);
 

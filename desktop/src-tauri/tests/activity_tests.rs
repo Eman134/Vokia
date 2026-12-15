@@ -869,10 +869,10 @@ fn snapshot_acompanha_current_step_label_ao_vivo_e_finish_limpa() {
 
 #[test]
 fn proxy_de_mcp_so_desembrulha_call_mcp_tool_com_servidor_e_ferramenta() {
-    let call = json!({ "ServerName": "vokia", "ToolName": "delegate", "Arguments": "{\"agent\":\"Axiom\"}" });
+    let call = json!({ "ServerName": "vokia", "ToolName": "delegate", "Arguments": "{\"agent\":\"Argo\"}" });
     assert_eq!(
         unwrap_mcp_proxy("call_mcp_tool", &call),
-        Some(("mcp__vokia__delegate".to_string(), json!({ "agent": "Axiom" })))
+        Some(("mcp__vokia__delegate".to_string(), json!({ "agent": "Argo" })))
     );
     assert_eq!(unwrap_mcp_proxy("run_command", &call), None);
     assert_eq!(unwrap_mcp_proxy("call_mcp_tool", &json!({ "ServerName": "vokia" })), None);
@@ -881,8 +881,8 @@ fn proxy_de_mcp_so_desembrulha_call_mcp_tool_com_servidor_e_ferramenta() {
 #[test]
 fn resumo_dos_argumentos_corta_valor_longo_e_aceita_json_em_texto() {
     let long = "x".repeat(100);
-    let summary = tool_args_summary(&json!({ "agent": "Axiom", "task": long })).expect("resumo");
-    assert!(summary.starts_with("agent=Axiom task=xxx"), "{summary}");
+    let summary = tool_args_summary(&json!({ "agent": "Argo", "task": long })).expect("resumo");
+    assert!(summary.starts_with("agent=Argo task=xxx"), "{summary}");
     assert!(summary.ends_with('…') && summary.chars().count() < 80, "{summary}");
     assert_eq!(tool_args_summary(&json!("{\"id\":\"T1\"}")).as_deref(), Some("id=T1"));
     assert_eq!(tool_args_summary(&json!("não é json")), None);

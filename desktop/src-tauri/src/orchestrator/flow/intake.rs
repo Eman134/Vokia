@@ -178,7 +178,10 @@ pub(crate) async fn handle_request_from(
     if let Some(problem) = app.state::<DbState>().problem() {
         return Err(FlowError::DatabaseUnavailable(problem.reason));
     }
-    let team = app.state::<AgentRegistry>().team().map_err(FlowError::Team)?;
+    let team = app
+        .state::<AgentRegistry>()
+        .team_for(crate::i18n::locale_from_app(app))
+        .map_err(FlowError::Team)?;
     project_dir(app, project_id)?;
     if blocked_by_decision(state, project_id, &from, &context) {
         hold_request(state, project_id, from, recipient, request, context)?;

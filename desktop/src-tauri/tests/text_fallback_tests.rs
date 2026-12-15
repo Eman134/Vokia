@@ -12,7 +12,7 @@ use crate::mcp::support::build_app;
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 const OLD_MARKER_LINES: &str =
-    "Texto.\n#card criar Fantasma|x\n$contagem = 3\n@Vexa: revise isso";
+    "Texto.\n#card criar Fantasma|x\n$contagem = 3\n@Lumen: revise isso";
 const CHOICE_WITHOUT_OPTIONS: &str = "Uma decisão do tipo escolha precisa de opções.";
 
 struct World {
@@ -101,7 +101,7 @@ fn sem_mcp_card_criar_grava_o_card_do_agente_e_a_linha_some_do_texto() {
 
     let reply = world.read(
         false,
-        "axiom",
+        "Argo",
         "Registrando.\n#card criar Revisar login|Checar o token\nPronto.",
     );
 
@@ -121,9 +121,9 @@ fn sem_mcp_card_criar_grava_o_card_do_agente_e_a_linha_some_do_texto() {
 #[test]
 fn sem_mcp_card_mover_leva_o_card_do_proprio_agente_para_a_coluna() {
     let world = world();
-    world.read(false, "axiom", "#card criar Um");
+    world.read(false, "Argo", "#card criar Um");
 
-    let reply = world.read(false, "axiom", "#card mover T1|In progress");
+    let reply = world.read(false, "Argo", "#card mover T1|In progress");
 
     assert!(reply.rejected.is_empty(), "{:?}", reply.rejected);
     assert_eq!(
@@ -139,7 +139,7 @@ fn sem_mcp_decisao_vira_decisao_para_subir_e_a_linha_some_do_texto() {
 
     let reply = world.read(
         false,
-        "axiom",
+        "Argo",
         "Preciso decidir.\n#decisao escolha|Qual caminho?|Com detalhe|A;B",
     );
     let decision = reply.decision.expect("a linha #decisao deveria ser lida");
@@ -157,7 +157,7 @@ fn com_mcp_decisao_em_texto_tambem_vira_decisao_e_a_linha_some_do_texto() {
 
     let reply = world.read(
         true,
-        "axiom",
+        "Argo",
         "Preciso decidir.
 #decisao escolha|Qual caminho?|Com detalhe|A;B",
     );
@@ -175,7 +175,7 @@ fn decisao_malformada_e_recusada_com_o_motivo_e_nao_aparece_no_texto() {
     let world = world();
 
     for with_tools in [false, true] {
-        let reply = world.read(with_tools, "axiom", "Vou perguntar.
+        let reply = world.read(with_tools, "Argo", "Vou perguntar.
 #decisao escolha|Qual?|Contexto|");
 
         assert!(reply.decision.is_none());
@@ -188,8 +188,8 @@ fn decisao_malformada_e_recusada_com_o_motivo_e_nao_aparece_no_texto() {
 fn decisao_com_tipo_desconhecido_ou_sem_titulo_e_recusada() {
     let world = world();
 
-    let unknown = world.read(false, "axiom", "#decisao talvez|Qual?||A;B");
-    let untitled = world.read(false, "axiom", "#decisao pergunta|  ||");
+    let unknown = world.read(false, "Argo", "#decisao talvez|Qual?||A;B");
+    let untitled = world.read(false, "Argo", "#decisao pergunta|  ||");
 
     assert!(unknown.rejected[0].starts_with("Tipo de decisão inválido."), "{:?}", unknown.rejected);
     assert_eq!(untitled.rejected, ["O título da decisão não pode ser vazio."]);
@@ -199,7 +199,7 @@ fn decisao_com_tipo_desconhecido_ou_sem_titulo_e_recusada() {
 fn decisao_malformada_recusa_a_resposta_inteira_e_nada_e_gravado() {
     let world = world();
 
-    let reply = world.read(false, "axiom", "#card criar Fantasma|x
+    let reply = world.read(false, "Argo", "#card criar Fantasma|x
 $bom = 1
 #decisao escolha|Qual?||");
 
@@ -212,7 +212,7 @@ $bom = 1
 fn sem_mcp_variavel_de_texto_altera_o_cache_e_conta_como_avanco() {
     let world = world();
 
-    let reply = world.read(false, "axiom", "Feito.\n$contagem = 3");
+    let reply = world.read(false, "Argo", "Feito.\n$contagem = 3");
 
     assert_eq!(reply.visible, "Feito.");
     assert!(reply.rejected.is_empty(), "{:?}", reply.rejected);
@@ -225,13 +225,13 @@ fn sem_mcp_variavel_de_texto_altera_o_cache_e_conta_como_avanco() {
 fn sem_mcp_nome_do_colega_com_dois_pontos_delega_e_a_linha_some_do_texto() {
     let world = world();
 
-    let reply = world.read(false, "axiom", "Preciso de revisão.\n@Vexa: revise o login");
+    let reply = world.read(false, "Argo", "Preciso de revisão.\n@Lumen: revise o login");
 
     assert_eq!(reply.visible, "Preciso de revisão.");
     assert_eq!(
         reply.delegation,
         Some((
-            Agent::from_stored("vexa").expect("agente"),
+            Agent::from_stored("Lumen").expect("agente"),
             "revise o login".to_string()
         ))
     );
@@ -241,7 +241,7 @@ fn sem_mcp_nome_do_colega_com_dois_pontos_delega_e_a_linha_some_do_texto() {
 fn sem_mcp_uma_linha_invalida_recusa_a_resposta_inteira_e_nada_e_gravado() {
     let world = world();
 
-    let reply = world.read(false, "axiom", "$ok = 1\n#card criar |sem título");
+    let reply = world.read(false, "Argo", "$ok = 1\n#card criar |sem título");
 
     assert_eq!(reply.rejected, ["o título do card não pode ser vazio"]);
     assert!(!reply.cards.changed);
@@ -252,7 +252,7 @@ fn sem_mcp_uma_linha_invalida_recusa_a_resposta_inteira_e_nada_e_gravado() {
 fn sem_mcp_marcador_de_variavel_mal_formado_e_recusado_sem_gravar_o_resto() {
     let world = world();
 
-    let reply = world.read(false, "axiom", "$bom = 1\n$ruim");
+    let reply = world.read(false, "Argo", "$bom = 1\n$ruim");
 
     assert!(!reply.rejected.is_empty());
     assert_eq!(world.number("bom"), None);
@@ -263,9 +263,9 @@ fn sem_mcp_marcador_de_variavel_mal_formado_e_recusado_sem_gravar_o_resto() {
 fn com_mcp_so_a_linha_de_mencao_age_e_as_outras_aparecem_como_texto_sem_executar() {
     let world = world();
 
-    let reply = world.read(true, "axiom", OLD_MARKER_LINES);
+    let reply = world.read(true, "Argo", OLD_MARKER_LINES);
 
-    assert_eq!(reply.delegation, Some((vexa(), "revise isso".to_string())));
+    assert_eq!(reply.delegation, Some((Lumen(), "revise isso".to_string())));
     assert_eq!(
         reply.visible,
         "Texto.\n#card criar Fantasma|x\n$contagem = 3"
@@ -278,19 +278,19 @@ fn com_mcp_so_a_linha_de_mencao_age_e_as_outras_aparecem_como_texto_sem_executar
     assert_eq!(world.number("contagem"), None);
 }
 
-fn vexa() -> Agent {
-    Agent::from_stored("vexa").expect("agente")
+fn Lumen() -> Agent {
+    Agent::from_stored("Lumen").expect("agente")
 }
 
 #[test]
 fn com_mcp_mencao_de_agente_real_delega_e_a_linha_sai_da_fala() {
     let world = world();
 
-    let reply = world.read(true, "axiom", "Preciso de revisão.\n@Vexa: revise o login");
+    let reply = world.read(true, "Argo", "Preciso de revisão.\n@Lumen: revise o login");
 
     assert_eq!(
         reply.delegation,
-        Some((vexa(), "revise o login".to_string()))
+        Some((Lumen(), "revise o login".to_string()))
     );
     assert_eq!(reply.visible, "Preciso de revisão.");
 }
@@ -299,9 +299,9 @@ fn com_mcp_mencao_de_agente_real_delega_e_a_linha_sai_da_fala() {
 fn com_mcp_so_a_mencao_nao_deixa_fala_do_agente() {
     let world = world();
 
-    let reply = world.read(true, "axiom", "@Vexa: vexa oi");
+    let reply = world.read(true, "Argo", "@Lumen: Lumen oi");
 
-    assert_eq!(reply.delegation, Some((vexa(), "vexa oi".to_string())));
+    assert_eq!(reply.delegation, Some((Lumen(), "Lumen oi".to_string())));
     assert_eq!(reply.visible, "");
 }
 
@@ -311,11 +311,11 @@ fn com_mcp_mencao_de_quem_nao_existe_ou_de_si_mesmo_ou_sem_pedido_fica_texto() {
 
     for text in [
         "@Fantasma: faça isso",
-        "@Axiom: faça isso",
-        "@Vexa:",
-        "@Vexa sem dois pontos",
+        "@Argo: faça isso",
+        "@Lumen:",
+        "@Lumen sem dois pontos",
     ] {
-        let reply = world.read(true, "axiom", text);
+        let reply = world.read(true, "Argo", text);
 
         assert!(reply.delegation.is_none(), "{text}");
         assert_eq!(reply.visible, text);
@@ -328,19 +328,19 @@ fn com_mcp_a_ultima_mencao_valida_vale() {
 
     let reply = world.read(
         true,
-        "axiom",
-        "@Fantasma: x\n@Vexa: primeiro\n@Vexa: segundo",
+        "Argo",
+        "@Fantasma: x\n@Lumen: primeiro\n@Lumen: segundo",
     );
 
-    assert_eq!(reply.delegation, Some((vexa(), "segundo".to_string())));
+    assert_eq!(reply.delegation, Some((Lumen(), "segundo".to_string())));
 }
 
 #[test]
 fn sem_mcp_a_mencao_segue_delegando_e_a_linha_continua_saindo_do_texto() {
     let world = world();
 
-    let reply = world.read(false, "axiom", "Preciso.\n@Vexa: revise");
+    let reply = world.read(false, "Argo", "Preciso.\n@Lumen: revise");
 
-    assert_eq!(reply.delegation, Some((vexa(), "revise".to_string())));
+    assert_eq!(reply.delegation, Some((Lumen(), "revise".to_string())));
     assert_eq!(reply.visible, "Preciso.");
 }

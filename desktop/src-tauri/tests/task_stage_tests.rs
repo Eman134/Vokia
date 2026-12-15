@@ -97,7 +97,7 @@ fn team() -> OrchTeam {
         id: "time".to_string(),
         name: "Core".to_string(),
         position: 0,
-        leader_agent: Some("axiom".to_string()),
+        leader_agent: Some("Argo".to_string()),
         instructions: String::new(),
         final_validation: String::new(),
         start_x: None,
@@ -126,7 +126,7 @@ fn snapshot(placements: Vec<crate::db::Placement>) -> OrchestrationSnapshot {
     OrchestrationSnapshot {
         settings: crate::db::OrchestrationSettings {
             enforcement: String::new(),
-            leader_agent: "axiom".to_string(),
+            leader_agent: "Argo".to_string(),
             step_mode: String::new(),
             human_gate: String::new(),
             max_parallel: 1,
@@ -145,21 +145,21 @@ fn snapshot(placements: Vec<crate::db::Placement>) -> OrchestrationSnapshot {
 
 #[test]
 fn roteiro_recusa_agente_fora_do_time() {
-    let snapshot = snapshot(vec![placement("kairo", "implementacao")]);
-    let refusal = plan_script_refusal(&snapshot, &team(), &[(1, Some("kairo")), (2, Some("vexa"))]);
+    let snapshot = snapshot(vec![placement("Flint", "implementacao")]);
+    let refusal = plan_script_refusal(&snapshot, &team(), &[(1, Some("Flint")), (2, Some("Lumen"))]);
     assert_eq!(
         refusal.as_deref(),
-        Some("A etapa 2 é de vexa, que não está no time Core.")
+        Some("A etapa 2 é de Lumen, que não está no time Core.")
     );
 }
 
 #[test]
 fn roteiro_aceita_etapa_inicial_de_qualquer_membro_e_camada_pulada() {
     let snapshot = snapshot(vec![
-        placement("kairo", "implementacao"),
-        placement("vexa", "entrega"),
+        placement("Flint", "implementacao"),
+        placement("Lumen", "entrega"),
     ]);
-    let lots = [(1, Some("vexa")), (2, Some("kairo")), (3, None)];
+    let lots = [(1, Some("Lumen")), (2, Some("Flint")), (3, None)];
     assert_eq!(plan_script_refusal(&snapshot, &team(), &lots), None);
 }
 
@@ -180,10 +180,10 @@ fn judged(mut snapshot: OrchestrationSnapshot, enabled: bool) -> OrchestrationSn
 
 #[test]
 fn lider_com_julgamento_ligado_recebe_a_regra_do_fluxo() {
-    let placements = vec![placement("axiom", "lideranca"), placement("kairo", "implementacao")];
+    let placements = vec![placement("Argo", "lideranca"), placement("Flint", "implementacao")];
 
-    assert!(prompt_text(&judged(snapshot(placements.clone()), true), "axiom").contains(JUDGMENT_RULE));
-    assert!(!prompt_text(&judged(snapshot(placements.clone()), false), "axiom").contains(JUDGMENT_RULE));
+    assert!(prompt_text(&judged(snapshot(placements.clone()), true), "Argo").contains(JUDGMENT_RULE));
+    assert!(!prompt_text(&judged(snapshot(placements.clone()), false), "Argo").contains(JUDGMENT_RULE));
     // Só o líder julga: o membro do mesmo time não recebe a regra.
-    assert!(!prompt_text(&judged(snapshot(placements), true), "kairo").contains(JUDGMENT_RULE));
+    assert!(!prompt_text(&judged(snapshot(placements), true), "Flint").contains(JUDGMENT_RULE));
 }

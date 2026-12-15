@@ -85,7 +85,7 @@ pub(in crate::orchestrator) fn stop_with_error(
 pub(super) fn set_agents_idle(app: &AppHandle, project_id: i64) -> Result<(), FlowError> {
     let agents = match app.state::<AgentRegistry>().team() {
         Ok(team) => team.ids().cloned().collect(),
-        Err(_) => vec![Agent::ember(), Agent::axiom(), Agent::vexa()],
+        Err(_) => vec![Agent::ember(), Agent::argo(), Agent::lumen()],
     };
     for agent in agents {
         emit_state(app, project_id, agent, AgentState::Idle, None)?;

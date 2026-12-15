@@ -50,7 +50,7 @@ fn sensitive_commands_require_user_confirmation_for_agents() {
     let db_state = handle.state::<DbState>();
     let db = db_state.require().unwrap();
     let project_id = create_project(db, "Sigma", "/tmp/sigma");
-    let agent = Agent::axiom();
+    let agent = Agent::argo();
     let confirmed_calls = [
         ("erase_all_data", json!({ "confirm": true })),
         ("delete_project", json!({ "id": project_id })),
@@ -91,7 +91,7 @@ fn bound_project_id_blocks_cross_project_access_and_injects_default() {
     let db = db_state.require().unwrap();
     let p1 = create_project(db, "Alpha", "/tmp/alpha");
     let p2 = create_project(db, "Beta", "/tmp/beta");
-    let agent = Agent::axiom();
+    let agent = Agent::argo();
 
     // Tentar acessar p2 quando vinculado a p1 deve falhar
     let cross = tauri::async_runtime::block_on(dispatch_for_project(
@@ -147,7 +147,7 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
     .expect("create_backlog_item registrado")
     .expect("criar card");
     let item_id = created["id"].as_str().expect("id do card").to_string();
-    let agent = Agent::axiom();
+    let agent = Agent::argo();
 
     // 1. Chamada pelo agente abre cartão de decisão sem apagar o card
     let pending = tauri::async_runtime::block_on(dispatch_for_project(
@@ -249,7 +249,7 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
     let db = db_state.require().unwrap();
     let p1 = create_project(db, "Alpha", "/tmp/alpha");
     let p2 = create_project(db, "Beta", "/tmp/beta");
-    let agent = Agent::axiom();
+    let agent = Agent::argo();
 
     db.save_setting(APP_LANGUAGE_SETTING, "en-US").unwrap();
 
@@ -361,7 +361,7 @@ fn agent_roster_commands_require_confirmation_unless_bypass_mode() {
     .unwrap()
     .unwrap();
     let item_id = created["id"].as_str().unwrap().to_string();
-    let agent = Agent::axiom();
+    let agent = Agent::argo();
 
     // Em modo Bypass, ConfirmByUser executa diretamente sem abrir decisão
     handle

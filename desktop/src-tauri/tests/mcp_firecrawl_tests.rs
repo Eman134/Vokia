@@ -79,10 +79,10 @@ fn answer_as_user(world: &World, id: u64, answer: &str) {
 fn primeiro_uso_abre_uma_unica_decisao_de_consentimento_para_todos_os_agentes() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let Argo = world.agent("Argo", "Argo", project);
     let worker = world.agent_with_scope("forge", "Forge", project, ToolScope::Worker);
 
-    let first = world.call(&axiom, "firecrawl", search_args());
+    let first = world.call(&Argo, "firecrawl", search_args());
     let second = world.call(&worker, "firecrawl", search_args());
     let from_cli = cli_call(&world, &worker, "firecrawl", search_args());
 
@@ -100,23 +100,23 @@ fn primeiro_uso_abre_uma_unica_decisao_de_consentimento_para_todos_os_agentes() 
 fn agente_nao_consegue_conceder_o_proprio_consentimento() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
-    world.call(&axiom, "firecrawl", search_args());
+    let Argo = world.agent("Argo", "Argo", project);
+    world.call(&Argo, "firecrawl", search_args());
     let (id, _) = open_consents(&world)[0].clone();
 
     let by_decision = world.call(
-        &axiom,
+        &Argo,
         "app_command_call",
         json!({ "name": "answer_decision", "arguments": { "id": id, "answer": CONSENT_ALLOW } }),
     );
     let by_setting = world.call(
-        &axiom,
+        &Argo,
         "app_command_call",
         json!({ "name": "set_setting", "arguments": { "key": "firecrawl", "value": "{\"consent\":\"granted\"}" } }),
     );
     let by_ui_command = cli_call(
         &world,
-        &axiom,
+        &Argo,
         "save_firecrawl_settings",
         json!({ "consent": "granted" }),
     );
@@ -140,14 +140,14 @@ fn agente_nao_consegue_conceder_o_proprio_consentimento() {
 fn recusa_do_usuario_bloqueia_e_nada_e_entregue_as_clis() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
-    world.call(&axiom, "firecrawl", search_args());
+    let Argo = world.agent("Argo", "Argo", project);
+    world.call(&Argo, "firecrawl", search_args());
     let (id, _) = open_consents(&world)[0];
 
     answer_as_user(&world, id, CONSENT_DENY);
 
     assert_eq!(consent(&world), FirecrawlConsent::Declined);
-    let again = world.call(&axiom, "firecrawl", search_args());
+    let again = world.call(&Argo, "firecrawl", search_args());
     assert!(again.is_error);
     assert!(again.text.contains("recusou"), "{}", again.text);
     assert!(open_consents(&world).is_empty(), "recusa não reabre a pergunta");
@@ -158,9 +158,9 @@ fn recusa_do_usuario_bloqueia_e_nada_e_entregue_as_clis() {
 fn aceite_do_usuario_entrega_o_firecrawl_na_config_do_claude_com_ferramentas_liberadas() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let Argo = world.agent("Argo", "Argo", project);
     assert!(firecrawl::session_server(world.app.handle(), project).is_none());
-    world.call(&axiom, "firecrawl", search_args());
+    world.call(&Argo, "firecrawl", search_args());
     let (id, _) = open_consents(&world)[0];
 
     answer_as_user(&world, id, CONSENT_ALLOW);
@@ -171,7 +171,7 @@ fn aceite_do_usuario_entrega_o_firecrawl_na_config_do_claude_com_ferramentas_lib
     let dir = std::env::temp_dir().join(format!("vokia-firecrawl-cfg-{}", std::process::id()));
     let mut session = world
         .server
-        .open_session(&dir, super::support::binding("axiom", "Axiom"))
+        .open_session(&dir, super::support::binding("Argo", "Argo"))
         .expect("sessão");
     session.attach_external(vec![server]).expect("anexar Firecrawl");
 
@@ -201,9 +201,9 @@ fn projeto_somente_leitura_nao_sai_para_a_rede_nem_recebe_o_firecrawl() {
         },
     )
     .unwrap();
-    let axiom = world.agent("axiom", "Axiom", project);
+    let Argo = world.agent("Argo", "Argo", project);
 
-    let outcome = world.call(&axiom, "firecrawl", scrape_args());
+    let outcome = world.call(&Argo, "firecrawl", scrape_args());
 
     assert!(outcome.is_error);
     assert!(outcome.text.contains("Somente leitura"), "{}", outcome.text);
@@ -216,10 +216,10 @@ fn projeto_somente_leitura_nao_sai_para_a_rede_nem_recebe_o_firecrawl() {
 fn firecrawl_live_session_le_pagina_real_no_vokia_sem_consentimento() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let Argo = world.agent("Argo", "Argo", project);
 
-    let scraped = world.call(&axiom, "firecrawl", scrape_args());
-    let from_cli = cli_call(&world, &axiom, "firecrawl", scrape_args());
+    let scraped = world.call(&Argo, "firecrawl", scrape_args());
+    let from_cli = cli_call(&world, &Argo, "firecrawl", scrape_args());
 
     for outcome in [&scraped, &from_cli] {
         assert!(!outcome.is_error, "{}", outcome.text);
@@ -233,10 +233,10 @@ fn firecrawl_live_session_le_pagina_real_no_vokia_sem_consentimento() {
 fn firecrawl_live_session_le_artigo_e_pdf_reais_no_vokia() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let Argo = world.agent("Argo", "Argo", project);
 
-    let article = world.call(&axiom, "firecrawl", scrape_url_args("https://en.wikipedia.org/wiki/Rust_(programming_language)"));
-    let pdf = world.call(&axiom, "firecrawl", scrape_url_args("https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"));
+    let article = world.call(&Argo, "firecrawl", scrape_url_args("https://en.wikipedia.org/wiki/Rust_(programming_language)"));
+    let pdf = world.call(&Argo, "firecrawl", scrape_url_args("https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"));
 
     assert!(!article.is_error, "{}", article.text);
     assert!(article.text.contains("title: Rust (programming language)"), "{}", &article.text[..article.text.len().min(600)]);
@@ -250,10 +250,10 @@ fn firecrawl_live_session_le_artigo_e_pdf_reais_no_vokia() {
 fn firecrawl_live_session_busca_na_nuvem_depois_do_consentimento() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let Argo = world.agent("Argo", "Argo", project);
     let api_key = std::env::var("FIRECRAWL_API_KEY").ok();
     let expected_backend = if api_key.is_some() { "api_key" } else { "keyless" };
-    world.call(&axiom, "firecrawl", search_args());
+    world.call(&Argo, "firecrawl", search_args());
     let (id, _) = open_consents(&world)[0];
     answer_as_user(&world, id, CONSENT_ALLOW);
     if let Some(key) = api_key {
@@ -262,8 +262,8 @@ fn firecrawl_live_session_busca_na_nuvem_depois_do_consentimento() {
         firecrawl::save_settings(world.db(), &settings).unwrap();
     }
 
-    let searched = world.call(&axiom, "firecrawl", search_args());
-    let from_cli = cli_call(&world, &axiom, "firecrawl", search_args());
+    let searched = world.call(&Argo, "firecrawl", search_args());
+    let from_cli = cli_call(&world, &Argo, "firecrawl", search_args());
 
     for outcome in [&searched, &from_cli] {
         assert!(!outcome.is_error, "{}", outcome.text);
@@ -436,11 +436,11 @@ fn serve_site() -> Site {
 fn scrape_le_a_pagina_no_vokia_sem_consentimento_e_sem_navegacao_scripts_ou_rodape() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let Argo = world.agent("Argo", "Argo", project);
     let site = serve_site();
 
-    let scraped = world.call(&axiom, "firecrawl", scrape_url_args(&site.url("/artigo")));
-    let from_cli = cli_call(&world, &axiom, "firecrawl", scrape_url_args(&site.url("/artigo")));
+    let scraped = world.call(&Argo, "firecrawl", scrape_url_args(&site.url("/artigo")));
+    let from_cli = cli_call(&world, &Argo, "firecrawl", scrape_url_args(&site.url("/artigo")));
 
     for outcome in [&scraped, &from_cli] {
         assert!(!outcome.is_error, "{}", outcome.text);
@@ -459,11 +459,11 @@ fn scrape_le_a_pagina_no_vokia_sem_consentimento_e_sem_navegacao_scripts_ou_roda
 fn scrape_converte_documento_servido_pela_url_e_respeita_o_charset_da_pagina() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let Argo = world.agent("Argo", "Argo", project);
     let site = serve_site();
 
-    let document = world.call(&axiom, "firecrawl", scrape_url_args(&site.url("/relatorio")));
-    let latin1 = world.call(&axiom, "firecrawl", scrape_url_args(&site.url("/latin1")));
+    let document = world.call(&Argo, "firecrawl", scrape_url_args(&site.url("/relatorio")));
+    let latin1 = world.call(&Argo, "firecrawl", scrape_url_args(&site.url("/latin1")));
 
     assert!(!document.is_error, "{}", document.text);
     assert!(document.text.contains("Receita do trimestre"), "{}", document.text);
@@ -477,11 +477,11 @@ fn scrape_converte_documento_servido_pela_url_e_respeita_o_charset_da_pagina() {
 fn scrape_que_exige_navegador_pede_a_nuvem_pelo_consentimento_e_respeita_a_recusa() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let Argo = world.agent("Argo", "Argo", project);
     let site = serve_site();
 
-    let javascript = world.call(&axiom, "firecrawl", scrape_url_args(&site.url("/so-js")));
-    let blocked = world.call(&axiom, "firecrawl", scrape_url_args(&site.url("/bloqueado")));
+    let javascript = world.call(&Argo, "firecrawl", scrape_url_args(&site.url("/so-js")));
+    let blocked = world.call(&Argo, "firecrawl", scrape_url_args(&site.url("/bloqueado")));
 
     assert!(javascript.is_error);
     assert!(javascript.text.contains("JavaScript"), "{}", javascript.text);
@@ -492,7 +492,7 @@ fn scrape_que_exige_navegador_pede_a_nuvem_pelo_consentimento_e_respeita_a_recus
     assert_eq!(consents.len(), 1, "uma decisão só para os dois pedidos");
 
     answer_as_user(&world, consents[0].0, CONSENT_DENY);
-    let after_decline = world.call(&axiom, "firecrawl", scrape_url_args(&site.url("/bloqueado")));
+    let after_decline = world.call(&Argo, "firecrawl", scrape_url_args(&site.url("/bloqueado")));
     assert!(after_decline.is_error);
     assert!(after_decline.text.contains("403"), "{}", after_decline.text);
     assert!(after_decline.text.contains("recusou"), "{}", after_decline.text);
@@ -503,12 +503,12 @@ fn scrape_que_exige_navegador_pede_a_nuvem_pelo_consentimento_e_respeita_a_recus
 fn scrape_de_pagina_inexistente_ou_esquema_nao_http_falha_sem_abrir_decisao() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let Argo = world.agent("Argo", "Argo", project);
     let site = serve_site();
 
-    let missing = world.call(&axiom, "firecrawl", scrape_url_args(&site.url("/sumiu")));
-    let local_file = world.call(&axiom, "firecrawl", scrape_url_args("file:///C:/Windows/win.ini"));
-    let without_url = world.call(&axiom, "firecrawl", json!({ "tool": "firecrawl_scrape", "arguments": {} }));
+    let missing = world.call(&Argo, "firecrawl", scrape_url_args(&site.url("/sumiu")));
+    let local_file = world.call(&Argo, "firecrawl", scrape_url_args("file:///C:/Windows/win.ini"));
+    let without_url = world.call(&Argo, "firecrawl", json!({ "tool": "firecrawl_scrape", "arguments": {} }));
 
     assert!(missing.is_error);
     assert!(missing.text.contains("404"), "{}", missing.text);
@@ -523,17 +523,17 @@ fn scrape_de_pagina_inexistente_ou_esquema_nao_http_falha_sem_abrir_decisao() {
 fn parse_converte_word_excel_csv_e_html_do_projeto_no_vokia_sem_consentimento() {
     let world = world();
     let project = project_with_folder(&world, "parse-local");
-    let axiom = world.agent("axiom", "Axiom", project.id);
+    let Argo = world.agent("Argo", "Argo", project.id);
     std::fs::create_dir_all(project.dir.join("docs")).unwrap();
     std::fs::write(project.dir.join("docs/relatorio.docx"), report_docx()).unwrap();
     std::fs::write(project.dir.join("vendas.xlsx"), xlsx(&[["Mês", "Total"], ["Março", "4200"]])).unwrap();
     std::fs::write(project.dir.join("precos.csv"), "produto,preco\nCafe Vokia,12\n").unwrap();
     std::fs::write(project.dir.join("pagina.html"), article_page()).unwrap();
 
-    let word = world.call(&axiom, "firecrawl", parse_args("docs/relatorio.docx"));
-    let excel = cli_call(&world, &axiom, "firecrawl", parse_args("vendas.xlsx"));
-    let csv = world.call(&axiom, "firecrawl", parse_args("precos.csv"));
-    let html = world.call(&axiom, "firecrawl", parse_args(&project.dir.join("pagina.html").to_string_lossy()));
+    let word = world.call(&Argo, "firecrawl", parse_args("docs/relatorio.docx"));
+    let excel = cli_call(&world, &Argo, "firecrawl", parse_args("vendas.xlsx"));
+    let csv = world.call(&Argo, "firecrawl", parse_args("precos.csv"));
+    let html = world.call(&Argo, "firecrawl", parse_args(&project.dir.join("pagina.html").to_string_lossy()));
 
     for (outcome, markers) in [
         (&word, vec!["Receita do trimestre", "| Café Vokia | 12 |"]),
@@ -560,12 +560,12 @@ fn parse_funciona_em_projeto_somente_leitura_mas_scrape_continua_bloqueado() {
         .db()
         .set_permission_level(project.id, PermissionLevel::Leitura)
         .unwrap();
-    let axiom = world.agent("axiom", "Axiom", project.id);
+    let Argo = world.agent("Argo", "Argo", project.id);
     std::fs::write(project.dir.join("precos.csv"), "produto,preco\nCafe Vokia,12\n").unwrap();
     let site = serve_site();
 
-    let parsed = world.call(&axiom, "firecrawl", parse_args("precos.csv"));
-    let scraped = world.call(&axiom, "firecrawl", scrape_url_args(&site.url("/artigo")));
+    let parsed = world.call(&Argo, "firecrawl", parse_args("precos.csv"));
+    let scraped = world.call(&Argo, "firecrawl", scrape_url_args(&site.url("/artigo")));
 
     assert!(!parsed.is_error, "ler arquivo do projeto não sai para a rede: {}", parsed.text);
     assert!(parsed.text.contains("Cafe Vokia"), "{}", parsed.text);
@@ -577,10 +577,10 @@ fn parse_funciona_em_projeto_somente_leitura_mas_scrape_continua_bloqueado() {
 fn parse_de_documento_corrompido_falha_com_erro_claro_e_sem_pedir_a_nuvem() {
     let world = world();
     let project = project_with_folder(&world, "parse-corrompido");
-    let axiom = world.agent("axiom", "Axiom", project.id);
+    let Argo = world.agent("Argo", "Argo", project.id);
     std::fs::write(project.dir.join("quebrado.docx"), b"isto nao e um docx").unwrap();
 
-    let outcome = world.call(&axiom, "firecrawl", parse_args("quebrado.docx"));
+    let outcome = world.call(&Argo, "firecrawl", parse_args("quebrado.docx"));
 
     assert!(outcome.is_error);
     assert!(outcome.text.contains("converter o documento"), "{}", outcome.text);
@@ -591,15 +591,15 @@ fn parse_de_documento_corrompido_falha_com_erro_claro_e_sem_pedir_a_nuvem() {
 fn parse_recusa_arquivo_fora_do_projeto() {
     let world = world();
     let project = project_with_folder(&world, "parse-fora");
-    let axiom = world.agent("axiom", "Axiom", project.id);
+    let Argo = world.agent("Argo", "Argo", project.id);
     let outside_dir = std::env::temp_dir().join(format!("vokia-firecrawl-segredo-{}", std::process::id()));
     std::fs::create_dir_all(&outside_dir).unwrap();
     let secret = outside_dir.join("segredo.csv");
     std::fs::write(&secret, "chave,valor\n").unwrap();
     let traversal = format!("../{}/segredo.csv", outside_dir.file_name().unwrap().to_string_lossy());
 
-    let absolute = world.call(&axiom, "firecrawl", parse_args(&secret.to_string_lossy()));
-    let relative = world.call(&axiom, "firecrawl", parse_args(&traversal));
+    let absolute = world.call(&Argo, "firecrawl", parse_args(&secret.to_string_lossy()));
+    let relative = world.call(&Argo, "firecrawl", parse_args(&traversal));
 
     for outcome in [&absolute, &relative] {
         assert!(outcome.is_error, "arquivo fora do projeto não pode ser lido: {}", outcome.text);
@@ -613,11 +613,11 @@ fn parse_recusa_arquivo_fora_do_projeto() {
 fn parse_recusa_formato_nao_suportado_e_arquivo_inexistente() {
     let world = world();
     let project = project_with_folder(&world, "parse-formato");
-    let axiom = world.agent("axiom", "Axiom", project.id);
+    let Argo = world.agent("Argo", "Argo", project.id);
     std::fs::write(project.dir.join("script.sh"), "echo oi\n").unwrap();
 
-    let unsupported = world.call(&axiom, "firecrawl", parse_args("script.sh"));
-    let missing = world.call(&axiom, "firecrawl", parse_args("nao-existe.pdf"));
+    let unsupported = world.call(&Argo, "firecrawl", parse_args("script.sh"));
+    let missing = world.call(&Argo, "firecrawl", parse_args("nao-existe.pdf"));
 
     assert!(unsupported.is_error);
     assert!(unsupported.text.contains("Formato não suportado"), "{}", unsupported.text);
@@ -629,10 +629,10 @@ fn parse_recusa_formato_nao_suportado_e_arquivo_inexistente() {
 fn scrape_de_pagina_curta_com_script_nao_e_confundida_com_pagina_que_exige_javascript() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let Argo = world.agent("Argo", "Argo", project);
     let site = serve_site();
 
-    let outcome = world.call(&axiom, "firecrawl", scrape_url_args(&site.url("/curta")));
+    let outcome = world.call(&Argo, "firecrawl", scrape_url_args(&site.url("/curta")));
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert!(outcome.text.contains("title: Domínio de exemplo"), "{}", outcome.text);

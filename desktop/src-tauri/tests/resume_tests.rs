@@ -40,22 +40,22 @@ fn lines(text: &str) -> Vec<&str> {
 #[test]
 fn com_delegacoes_e_ember_o_prompt_traz_delegacoes_e_pede_coordenacao_no_fim() {
     let progress = RunProgress {
-        handoffs: vec![handoff("vexa", "hefesto", Some("item-1")), handoff("vexa", "axiom", None)],
+        handoffs: vec![handoff("Lumen", "hefesto", Some("item-1")), handoff("Lumen", "Argo", None)],
         messages: Vec::new(),
     };
 
-    let text = continuation(&run("vexa", Some("item-1")), &progress, true);
+    let text = continuation(&run("Lumen", Some("item-1")), &progress, true);
 
     assert_eq!(
         lines(&text),
         [
             RESUME_HEADING,
             "Pedido original: Implementar o login",
-            "Agente que atendia: vexa",
+            "Agente que atendia: Lumen",
             "Card: item-1",
             "Delegações já feitas:",
-            "- vexa → hefesto (implementar de item-1)",
-            "- vexa → axiom (implementar)",
+            "- Lumen → hefesto (implementar de item-1)",
+            "- Lumen → Argo (implementar)",
             EMBER_COORDINATION,
         ]
     );
@@ -64,7 +64,7 @@ fn com_delegacoes_e_ember_o_prompt_traz_delegacoes_e_pede_coordenacao_no_fim() {
 #[test]
 fn ember_original_com_delegacoes_nao_recebe_instrucao_de_coordenacao() {
     let progress = RunProgress {
-        handoffs: vec![handoff("ember", "vexa", None)],
+        handoffs: vec![handoff("ember", "Lumen", None)],
         messages: Vec::new(),
     };
 
@@ -82,7 +82,7 @@ fn sem_nada_registrado_o_prompt_manda_comecar_pelo_pedido_original() {
         messages: Vec::new(),
     };
 
-    let text = continuation(&run("vexa", Some("item-1")), &empty, false);
+    let text = continuation(&run("Lumen", Some("item-1")), &empty, false);
 
     assert_eq!(lines(&text).last().copied(), Some(NOTHING_RECORDED));
     assert!(!text.contains(HANDOFFS_HEADING));
@@ -94,9 +94,9 @@ fn mensagens_entram_em_ordem_com_as_ferramentas_usadas() {
     let progress = RunProgress {
         handoffs: Vec::new(),
         messages: vec![
-            message("vexa", "user", "Comecei pela tabela", None),
+            message("Lumen", "user", "Comecei pela tabela", None),
             message(
-                "vexa",
+                "Lumen",
                 "user",
                 "Tabela criada",
                 Some(r#"{"tools":[{"callId":"1","name":"Edit","category":"edit","target":"src/db.rs","status":"ok"},{"callId":"2","name":"Bash","category":"command","target":"","status":"failed"}]}"#),
@@ -104,14 +104,14 @@ fn mensagens_entram_em_ordem_com_as_ferramentas_usadas() {
         ],
     };
 
-    let text = continuation(&run("vexa", None), &progress, false);
+    let text = continuation(&run("Lumen", None), &progress, false);
 
     assert_eq!(
         lines(&text)[3..],
         [
             "Mensagens já trocadas (mais antigas primeiro):",
-            "- vexa → user: Comecei pela tabela",
-            "- vexa → user: Tabela criada",
+            "- Lumen → user: Comecei pela tabela",
+            "- Lumen → user: Tabela criada",
             "  ferramentas: Edit src/db.rs; Bash",
         ]
     );
@@ -123,10 +123,10 @@ fn texto_longo_e_cortado_em_1500_caracteres_sem_quebrar_multibyte() {
     let long: String = std::iter::repeat_n(MULTIBYTE, PROGRESS_TEXT_MAX_CHARS + 100).collect();
     let exact: String = std::iter::repeat_n(MULTIBYTE, PROGRESS_TEXT_MAX_CHARS).collect();
 
-    let cut = message_lines(&message("vexa", "user", &long, None));
-    let kept = message_lines(&message("vexa", "user", &exact, None));
+    let cut = message_lines(&message("Lumen", "user", &long, None));
+    let kept = message_lines(&message("Lumen", "user", &exact, None));
 
-    let prefix = "- vexa → user: ";
+    let prefix = "- Lumen → user: ";
     let body = cut[0].strip_prefix(prefix).expect("linha da mensagem");
     assert_eq!(body.chars().count(), PROGRESS_TEXT_MAX_CHARS);
     assert!(body.chars().all(|c| c == MULTIBYTE));

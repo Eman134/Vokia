@@ -103,8 +103,8 @@ fn placement_draft(agent: &str, team: &str, layer: &str) -> PlacementDraft {
 fn handoff_draft(item: &str, action: &str) -> HandoffDraft {
     HandoffDraft {
         run_id: Some(7),
-        from_agent: "axiom".to_string(),
-        to_agent: "vexa".to_string(),
+        from_agent: "Argo".to_string(),
+        to_agent: "Lumen".to_string(),
         from_layer: Some("lideranca".to_string()),
         to_layer: None,
         action: action.to_string(),
@@ -143,7 +143,7 @@ fn projeto_novo_le_o_snapshot_com_os_valores_iniciais_e_sem_nada_cadastrado() {
         snapshot.settings,
         OrchestrationSettings {
             enforcement: "off".to_string(),
-            leader_agent: crate::agents::Agent::axiom().as_str().to_string(),
+            leader_agent: crate::agents::Agent::argo().as_str().to_string(),
             step_mode: "lotes".to_string(),
             human_gate: "lote".to_string(),
             max_parallel: 4,
@@ -263,7 +263,7 @@ fn instrucoes_de_4001_caracteres_sao_recusadas_e_4000_passam_na_camada_e_no_agen
     let placed =
         t.db.place_agent(&PlacementDraft {
             instructions: at_limit.clone(),
-            ..placement_draft("vexa", &team.id, &layer.id)
+            ..placement_draft("Lumen", &team.id, &layer.id)
         })
         .unwrap();
 
@@ -279,7 +279,7 @@ fn instrucoes_de_4001_caracteres_sao_recusadas_e_4000_passam_na_camada_e_no_agen
     assert_eq!(
         message_of(t.db.place_agent(&PlacementDraft {
             instructions: over_limit,
-            ..placement_draft("oracle", &team.id, &layer.id)
+            ..placement_draft("Scout", &team.id, &layer.id)
         })),
         expected
     );
@@ -296,7 +296,7 @@ fn max_instances_0_e_5_sao_recusados_e_1_e_4_passam() {
     for instances in [0, 5] {
         let draft = PlacementDraft {
             max_instances: instances,
-            ..placement_draft("vexa", &team.id, &layer.id)
+            ..placement_draft("Lumen", &team.id, &layer.id)
         };
         assert_eq!(
             message_of(t.db.place_agent(&draft)),
@@ -307,7 +307,7 @@ fn max_instances_0_e_5_sao_recusados_e_1_e_4_passam() {
     for instances in [1, 4] {
         let draft = PlacementDraft {
             max_instances: instances,
-            ..placement_draft("vexa", &team.id, &layer.id)
+            ..placement_draft("Lumen", &team.id, &layer.id)
         };
         assert_eq!(t.db.place_agent(&draft).unwrap().max_instances, instances);
     }
@@ -322,8 +322,8 @@ fn agente_posicionado_duas_vezes_continua_com_uma_so_posicao_a_ultima() {
     let build = t.layer("Implementação");
     let review = t.layer("Revisão");
 
-    t.place("vexa", &web.id, &build.id);
-    let moved = t.place("vexa", &api.id, &review.id);
+    t.place("Lumen", &web.id, &build.id);
+    let moved = t.place("Lumen", &api.id, &review.id);
 
     let placements = t.db.orchestration().unwrap().placements;
     assert_eq!(placements.len(), 1);
@@ -333,7 +333,7 @@ fn agente_posicionado_duas_vezes_continua_com_uma_so_posicao_a_ultima() {
             placements[0].team_id.as_str(),
             placements[0].layer_id.as_str()
         ),
-        ("vexa", "api", "revisao")
+        ("Lumen", "api", "revisao")
     );
     assert_eq!(moved.layer_id, "revisao");
 }
@@ -345,11 +345,11 @@ fn agente_so_e_posicionado_em_time_e_camada_que_existem() {
     let layer = t.layer("Implementação");
 
     assert_eq!(
-        message_of(t.db.place_agent(&placement_draft("vexa", "fantasma", &layer.id))),
+        message_of(t.db.place_agent(&placement_draft("Lumen", "fantasma", &layer.id))),
         "O time fantasma não existe neste projeto."
     );
     assert_eq!(
-        message_of(t.db.place_agent(&placement_draft("vexa", &team.id, "fantasma"))),
+        message_of(t.db.place_agent(&placement_draft("Lumen", &team.id, "fantasma"))),
         "A camada fantasma não existe neste projeto."
     );
     assert!(t.db.orchestration().unwrap().placements.is_empty());
@@ -361,7 +361,7 @@ fn apagar_camada_com_agente_posicionado_e_recusado_e_nada_muda() {
     let team = t.team("Time");
     t.layer("Liderança");
     t.layer("Implementação");
-    t.place("vexa", &team.id, "implementacao");
+    t.place("Lumen", &team.id, "implementacao");
 
     let error = message_of(t.db.delete_layer("implementacao"));
 
@@ -379,7 +379,7 @@ fn apagar_time_com_agente_passa_os_cards_ao_sucessor_e_apaga_as_posicoes() {
     let project = t.project("alfa");
     let team = t.team("Time");
     let layer = t.layer("Implementação");
-    t.place("vexa", &team.id, &layer.id);
+    t.place("Lumen", &team.id, &layer.id);
     let card =
         t.db.create_card(
             project,
@@ -394,7 +394,7 @@ fn apagar_time_com_agente_passa_os_cards_ao_sucessor_e_apaga_as_posicoes() {
     t.db.conn()
         .unwrap()
         .execute(
-            "UPDATE backlog_items SET who = 'vexa' WHERE id = ?1",
+            "UPDATE backlog_items SET who = 'Lumen' WHERE id = ?1",
             [&card.id],
         )
         .unwrap();
@@ -404,7 +404,7 @@ fn apagar_time_com_agente_passa_os_cards_ao_sucessor_e_apaga_as_posicoes() {
             &team.id,
             &Agent::ember(),
             "Ember",
-            |_| "Vexa".to_string(),
+            |_| "Lumen".to_string(),
             1,
         )
         .unwrap();
@@ -423,7 +423,7 @@ fn apagar_time_com_agente_passa_os_cards_ao_sucessor_e_apaga_as_posicoes() {
     assert_eq!(notes[0].project_id, project);
     assert_eq!(
         notes[0].text,
-        format!("Ember assumiu o card {} de Vexa", card.id)
+        format!("Ember assumiu o card {} de Lumen", card.id)
     );
     let snapshot = t.db.orchestration().unwrap();
     assert!(snapshot.placements.is_empty());
@@ -526,7 +526,7 @@ fn list_movements_devolve_os_mais_recentes_primeiro_respeitando_o_limite_e_o_pro
             all[0].to_agent.as_str(),
             all[0].run_id
         ),
-        ("axiom", "vexa", Some(7))
+        ("Argo", "Lumen", Some(7))
     );
 }
 
@@ -640,7 +640,7 @@ fn configuracao_fora_das_faixas_e_recusada_e_dentro_das_faixas_e_gravada() {
 
     let edge = OrchestrationSettings {
         enforcement: "on".to_string(),
-        leader_agent: "oracle".to_string(),
+        leader_agent: "Scout".to_string(),
         step_mode: "livre".to_string(),
         human_gate: "nunca".to_string(),
         max_parallel: 8,
@@ -688,11 +688,11 @@ fn apagar_o_projeto_apaga_movimentos_e_pedidos_dele_e_mantem_a_orquestracao() {
     let team = t.team("Time");
     t.layer("Liderança");
     t.layer("Implementação");
-    t.place("vexa", &team.id, "implementacao");
+    t.place("Lumen", &team.id, "implementacao");
     for id in [project, other] {
         t.db.record_handoff(id, &handoff_draft("item-1", "delegar"))
             .unwrap();
-        t.db.start_run(id, "vexa", "implementar", None, None, 1)
+        t.db.start_run(id, "Lumen", "implementar", None, None, 1)
             .unwrap();
     }
 

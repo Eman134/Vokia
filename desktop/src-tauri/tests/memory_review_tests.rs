@@ -622,7 +622,7 @@ fn revisao_descarta_copia_de_plano_e_orienta_referencia_no_prompt() {
     let dir = temp_dir("plan-copy");
     let (db, project_id, proj_dir) = setup_db_with_project(&dir);
 
-    let prompt = build_review_prompt(&[], &[], &[], &[], Some("T9"), Some("axiom"));
+    let prompt = build_review_prompt(&[], &[], &[], &[], Some("T9"), Some("Argo"));
     assert!(prompt.contains("get_artifact"), "{prompt}");
 
     let output = ParsedReviewOutput {
@@ -653,7 +653,7 @@ fn revisao_descarta_copia_de_plano_e_orienta_referencia_no_prompt() {
         LEARNING_MODE_ASK,
         &output,
         ReviewProvenance {
-            source_agent: Some("axiom"),
+            source_agent: Some("Argo"),
             source_card_id: Some("T9"),
             provider_id: None,
             model: None,
@@ -688,7 +688,7 @@ fn aplicar_sugestao_antiga_que_copia_plano_e_recusado() {
         content: "Triagem item-71: #plano-pronto\n#estimativa ~45min\n#lote 1|Módulo|Meta|Criar módulo",
         previous_content: None,
         rationale: "",
-        source_agent: Some("axiom"),
+        source_agent: Some("Argo"),
         source_card_id: Some("item-71"),
         provider_id: None,
         model: None,

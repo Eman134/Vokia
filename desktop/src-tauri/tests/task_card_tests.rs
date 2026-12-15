@@ -18,7 +18,7 @@ fn decision(resolved: bool) -> StoredDecision {
         id: 1,
         project_id: 1,
         item_id: Some("plano-1.1".to_string()),
-        agent: "axiom".to_string(),
+        agent: "Argo".to_string(),
         kind: "revisao".to_string(),
         title: "Roteiro".to_string(),
         detail: String::new(),
@@ -35,7 +35,7 @@ fn decision(resolved: bool) -> StoredDecision {
 fn working() -> LiveWork {
     LiveWork {
         active: vec![TaskCardAgent {
-            agent: Agent::from_stored("axiom").expect("agente conhecido"),
+            agent: Agent::from_stored("Argo").expect("agente conhecido"),
             item_id: "1".to_string(),
             state: AgentState::Thinking,
         }],

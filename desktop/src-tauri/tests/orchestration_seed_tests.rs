@@ -98,7 +98,7 @@ fn table_rows(db: &Db, table: &str) -> i64 {
 fn semente_do_elenco_padrao_cria_tres_camadas_um_time_e_uma_posicao_por_agente() {
     let dir = TempDir::new();
 
-    let leader = Agent::axiom();
+    let leader = Agent::argo();
     let seed = build(&full_team(&dir));
 
     let layers: Vec<(&str, &str, &str, &str)> = seed
@@ -139,10 +139,10 @@ fn semente_do_elenco_padrao_cria_tres_camadas_um_time_e_uma_posicao_por_agente()
         placed,
         vec![
             (leader.as_str(), "time", "lideranca", 2),
-            ("vexa", "time", "implementacao", 3),
-            ("kairo", "time", "implementacao", 3),
-            ("sentry", "time", "revisao", 2),
-            ("oracle", "time", "implementacao", 3),
+            ("Lumen", "time", "implementacao", 3),
+            ("Flint", "time", "implementacao", 3),
+            ("Vigil", "time", "revisao", 2),
+            ("Scout", "time", "implementacao", 3),
         ]
     );
 }
@@ -150,19 +150,19 @@ fn semente_do_elenco_padrao_cria_tres_camadas_um_time_e_uma_posicao_por_agente()
 #[test]
 fn semente_sem_sentry_no_elenco_nao_posiciona_sentry_e_deixa_revisao_sem_agente() {
     let dir = TempDir::new();
-    let leader = Agent::axiom();
+    let leader = Agent::argo();
     let db = Db::open(&dir.0).unwrap();
 
-    db.seed_orchestration(&build(&team_without(&dir, "sentry")))
+    db.seed_orchestration(&build(&team_without(&dir, "Vigil")))
         .unwrap();
 
     assert_eq!(
         placement_layers(&db),
         sorted_pairs(vec![
-            pair("vexa", "implementacao"),
+            pair("Lumen", "implementacao"),
             pair(leader.as_str(), "lideranca"),
-            pair("kairo", "implementacao"),
-            pair("oracle", "implementacao"),
+            pair("Flint", "implementacao"),
+            pair("Scout", "implementacao"),
         ])
     );
     assert_eq!(db.orchestration().unwrap().layers.len(), 3);
@@ -306,7 +306,7 @@ fn registro_recusa_nome_com_espaco_ou_hifen_que_colidiria_com_id_de_replica() {
     let registry = AgentRegistry::load(&dir.0);
 
     let providers = ProviderRegistry::seeded();
-    for name in ["Vexa 2", "Vexa-2", "Lia-3"] {
+    for name in ["Lumen 2", "Lumen-2", "Lia-3"] {
         let error = registry.create(&draft(name), &providers).unwrap_err();
         assert!(matches!(error, AgentError::InvalidName), "{name}");
     }
@@ -321,8 +321,8 @@ fn migracao_de_agents_json_antigo_sem_axiom_e_vexa_insere_ambos_sem_builtin_e_na
         "version": 1,
         "agents": [
             {
-                "id": "kairo",
-                "name": "Kairo",
+                "id": "Flint",
+                "name": "Flint",
                 "role": "Backend Developer",
                 "avatar": "vesper",
                 "cli": "claude",
@@ -334,20 +334,20 @@ fn migracao_de_agents_json_antigo_sem_axiom_e_vexa_insere_ambos_sem_builtin_e_na
     });
     fs::write(&file, serde_json::to_string_pretty(&initial_json).unwrap()).unwrap();
 
-    // 1º carregamento: migra e insere axiom e vexa com builtin: false
+    // 1º carregamento: migra e insere Argo e Lumen com builtin: false
     let registry1 = AgentRegistry::load(&dir.0);
     let team1 = registry1.team().expect("time após migração");
 
-    let axiom_profile = team1.profile(&Agent::axiom()).expect("axiom deve existir");
-    assert_eq!(axiom_profile.id.as_str(), "axiom");
-    assert_eq!(axiom_profile.name, "Axiom");
+    let axiom_profile = team1.profile(&Agent::argo()).expect("Argo deve existir");
+    assert_eq!(axiom_profile.id.as_str(), "Argo");
+    assert_eq!(axiom_profile.name, "Argo");
     assert_eq!(axiom_profile.role, "Tech Lead");
     assert_eq!(axiom_profile.avatar, "quarzo");
     assert_eq!(axiom_profile.builtin, false);
 
-    let vexa_profile = team1.profile(&Agent::vexa()).expect("vexa deve existir");
-    assert_eq!(vexa_profile.id.as_str(), "vexa");
-    assert_eq!(vexa_profile.name, "Vexa");
+    let vexa_profile = team1.profile(&Agent::lumen()).expect("Lumen deve existir");
+    assert_eq!(vexa_profile.id.as_str(), "Lumen");
+    assert_eq!(vexa_profile.name, "Lumen");
     assert_eq!(vexa_profile.role, "Frontend Developer");
     assert_eq!(vexa_profile.avatar, "lume");
     assert_eq!(vexa_profile.builtin, false);
@@ -360,28 +360,28 @@ fn migracao_de_agents_json_antigo_sem_axiom_e_vexa_insere_ambos_sem_builtin_e_na
     let disk_content: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
     let disk_agents = disk_content["agents"].as_array().expect("array de agentes");
-    assert_eq!(disk_agents.len(), 3); // kairo, axiom, vexa
+    assert_eq!(disk_agents.len(), 3); // Flint, Argo, Lumen
     let disk_axiom = disk_agents
         .iter()
-        .find(|a| a["id"] == "axiom")
-        .expect("axiom no json");
+        .find(|a| a["id"] == "Argo")
+        .expect("Argo no json");
     assert_eq!(disk_axiom["builtin"], false);
     let disk_vexa = disk_agents
         .iter()
-        .find(|a| a["id"] == "vexa")
-        .expect("vexa no json");
+        .find(|a| a["id"] == "Lumen")
+        .expect("Lumen no json");
     assert_eq!(disk_vexa["builtin"], false);
 
-    // 2º carregamento: não deve duplicar axiom nem vexa
+    // 2º carregamento: não deve duplicar Argo nem Lumen
     let registry2 = AgentRegistry::load(&dir.0);
     let team2 = registry2.team().expect("time no segundo carregamento");
-    assert_eq!(team2.profiles().len(), 5); // 2 builtins (ember, advisor) + 3 persistidos (kairo, axiom, vexa)
+    assert_eq!(team2.profiles().len(), 5); // 2 builtins (ember, advisor) + 3 persistidos (Flint, Argo, Lumen)
     assert_eq!(
-        team2.profiles().iter().filter(|p| p.id == Agent::axiom()).count(),
+        team2.profiles().iter().filter(|p| p.id == Agent::argo()).count(),
         1
     );
     assert_eq!(
-        team2.profiles().iter().filter(|p| p.id == Agent::vexa()).count(),
+        team2.profiles().iter().filter(|p| p.id == Agent::lumen()).count(),
         1
     );
 }
@@ -422,9 +422,9 @@ fn axiom_e_vexa_sao_editaveis_e_ember_recusa_alteracao_com_builtin_locked() {
         err_remove_ember
     );
 
-    // Axiom pode ser editado
+    // Argo pode ser editado
     let axiom_draft = AgentDraft {
-        name: "Axiom".to_string(),
+        name: "Argo".to_string(),
         role: "Principal Architect".to_string(),
         avatar: "quarzo".to_string(),
         cli: "claude".to_string(),
@@ -437,16 +437,16 @@ fn axiom_e_vexa_sao_editaveis_e_ember_recusa_alteracao_com_builtin_locked() {
         ..Default::default()
     };
     let updated_axiom = registry
-        .update(&Agent::axiom(), &axiom_draft, &providers)
-        .expect("edição do Axiom deve ser permitida");
-    assert_eq!(updated_axiom.id, Agent::axiom());
+        .update(&Agent::argo(), &axiom_draft, &providers)
+        .expect("edição do Argo deve ser permitida");
+    assert_eq!(updated_axiom.id, Agent::argo());
     assert_eq!(updated_axiom.role, "Principal Architect");
     assert_eq!(updated_axiom.model, "opus");
     assert_eq!(updated_axiom.builtin, false);
 
-    // Vexa pode ser editada
+    // Lumen pode ser editada
     let vexa_draft = AgentDraft {
-        name: "Vexa".to_string(),
+        name: "Lumen".to_string(),
         role: "Frontend Lead".to_string(),
         avatar: "lume".to_string(),
         cli: "claude".to_string(),
@@ -459,9 +459,9 @@ fn axiom_e_vexa_sao_editaveis_e_ember_recusa_alteracao_com_builtin_locked() {
         ..Default::default()
     };
     let updated_vexa = registry
-        .update(&Agent::vexa(), &vexa_draft, &providers)
-        .expect("edição da Vexa deve ser permitida");
-    assert_eq!(updated_vexa.id, Agent::vexa());
+        .update(&Agent::lumen(), &vexa_draft, &providers)
+        .expect("edição da Lumen deve ser permitida");
+    assert_eq!(updated_vexa.id, Agent::lumen());
     assert_eq!(updated_vexa.role, "Frontend Lead");
     assert_eq!(updated_vexa.model, "haiku");
     assert_eq!(updated_vexa.builtin, false);
@@ -475,26 +475,26 @@ fn remocao_de_axiom_bloqueada_enquanto_lider_ativo_com_posicao_no_banco() {
     let team = registry.team().unwrap();
     db.seed_orchestration(&build(&team)).unwrap();
 
-    let axiom = Agent::axiom();
+    let Argo = Agent::argo();
     let ember = Agent::ember();
 
-    let res = db.remove_agent::<DbError>(&axiom, "Axiom", &ember, "Ember", 1000, || {
-        registry.remove(&axiom).map_err(|e| DbError::AgentHasPosition(e.to_string()))
+    let res = db.remove_agent::<DbError>(&Argo, "Argo", &ember, "Ember", 1000, || {
+        registry.remove(&Argo).map_err(|e| DbError::AgentHasPosition(e.to_string()))
     });
 
     match res {
         Err(DbError::AgentHasPosition(msg)) => {
             assert!(
-                msg.contains("Axiom está posicionado em") || msg.contains("líder"),
+                msg.contains("Argo está posicionado em") || msg.contains("líder"),
                 "mensagem inesperada: {msg}"
             );
         }
         Err(other) => panic!("esperava DbError::AgentHasPosition, obteve {:?}", other),
-        Ok(_) => panic!("remoção do Axiom posicionado deveria ter falhado"),
+        Ok(_) => panic!("remoção do Argo posicionado deveria ter falhado"),
     }
 
-    // Garante que Axiom não foi removido do registro
-    assert!(registry.team().unwrap().profile(&axiom).is_some());
+    // Garante que Argo não foi removido do registro
+    assert!(registry.team().unwrap().profile(&Argo).is_some());
 }
 
 #[test]
@@ -503,16 +503,16 @@ fn remocao_de_vexa_sem_posicao_no_banco_tem_sucesso() {
     let db = Db::open(&dir.0).unwrap();
     let registry = AgentRegistry::load(&dir.0);
 
-    // Sem semear orquestração, Vexa não possui posições nem liderança
-    let vexa = Agent::vexa();
+    // Sem semear orquestração, Lumen não possui posições nem liderança
+    let Lumen = Agent::lumen();
     let ember = Agent::ember();
-    let res = db.remove_agent::<DbError>(&vexa, "Vexa", &ember, "Ember", 1000, || {
-        registry.remove(&vexa).map_err(|e| DbError::AgentHasPosition(e.to_string()))
+    let res = db.remove_agent::<DbError>(&Lumen, "Lumen", &ember, "Ember", 1000, || {
+        registry.remove(&Lumen).map_err(|e| DbError::AgentHasPosition(e.to_string()))
     });
-    assert!(res.is_ok(), "remoção de Vexa sem posição deve ter sucesso");
+    assert!(res.is_ok(), "remoção de Lumen sem posição deve ter sucesso");
     let notes = res.unwrap();
     assert!(notes.is_empty());
-    assert!(registry.team().unwrap().profile(&vexa).is_none());
+    assert!(registry.team().unwrap().profile(&Lumen).is_none());
 }
 
 #[test]
@@ -524,8 +524,8 @@ fn migracao_de_agents_json_legado_sem_command_segue_o_comando_do_provedor() {
         "version": 1,
         "agents": [
             {
-                "id": "kairo",
-                "name": "Kairo",
+                "id": "Flint",
+                "name": "Flint",
                 "role": "Backend Developer",
                 "avatar": "vesper",
                 "cli": "claude",
@@ -540,14 +540,14 @@ fn migracao_de_agents_json_legado_sem_command_segue_o_comando_do_provedor() {
     let registry = AgentRegistry::load(&dir.0);
     let team = registry.team().expect("time legado com migração");
 
-    let kairo = team.profile(&Agent::from_stored("kairo").unwrap()).unwrap();
-    assert_eq!(kairo.command, "");
+    let Flint = team.profile(&Agent::from_stored("Flint").unwrap()).unwrap();
+    assert_eq!(Flint.command, "");
 
-    let axiom = team.profile(&Agent::axiom()).unwrap();
-    assert_eq!(axiom.command, "");
+    let Argo = team.profile(&Agent::argo()).unwrap();
+    assert_eq!(Argo.command, "");
 
-    let vexa = team.profile(&Agent::vexa()).unwrap();
-    assert_eq!(vexa.command, "");
+    let Lumen = team.profile(&Agent::lumen()).unwrap();
+    assert_eq!(Lumen.command, "");
 }
 
 #[test]
@@ -733,9 +733,9 @@ fn cadastrar_e_editar_comando_customizado_com_persistencia_e_restaurar_padrao() 
     let disk_text = fs::read_to_string(&file).unwrap();
     assert!(disk_text.contains("\"command\": \"\""));
 
-    // 4. Axiom e Vexa editáveis com comando customizado
+    // 4. Argo e Lumen editáveis com comando customizado
     let axiom_draft = AgentDraft {
-        name: "Axiom".to_string(),
+        name: "Argo".to_string(),
         role: "Tech Lead".to_string(),
         avatar: "quarzo".to_string(),
         cli: "claude".to_string(),
@@ -747,24 +747,24 @@ fn cadastrar_e_editar_comando_customizado_com_persistencia_e_restaurar_padrao() 
         fallback: Vec::new(),
         ..Default::default()
     };
-    let updated_axiom = registry_reloaded.update(&Agent::axiom(), &axiom_draft, &providers).expect("update axiom com custom command");
+    let updated_axiom = registry_reloaded.update(&Agent::argo(), &axiom_draft, &providers).expect("update Argo com custom command");
     assert_eq!(updated_axiom.command, "claude --dangerously-skip-permissions");
 
     let vexa_draft = AgentDraft {
-        name: "Vexa".to_string(),
+        name: "Lumen".to_string(),
         role: "Frontend Developer".to_string(),
         avatar: "lume".to_string(),
         cli: "codex".to_string(),
         model: "gpt-6-luna".to_string(),
         model_tier: None,
         reasoning_effort: None,
-        command: "codex --custom-vexa".to_string(),
+        command: "codex --custom-Lumen".to_string(),
         follow_default_llm: false,
         fallback: Vec::new(),
         ..Default::default()
     };
-    let updated_vexa = registry_reloaded.update(&Agent::vexa(), &vexa_draft, &providers).expect("update vexa com codex");
-    assert_eq!(updated_vexa.command, "codex --custom-vexa");
+    let updated_vexa = registry_reloaded.update(&Agent::lumen(), &vexa_draft, &providers).expect("update Lumen com codex");
+    assert_eq!(updated_vexa.command, "codex --custom-Lumen");
     assert_eq!(updated_vexa.cli, "codex");
 }
 
@@ -773,14 +773,14 @@ fn read_or_seed_com_roster_migrated_true_nao_reinjeta_axiom_nem_vexa_apos_remoca
     let dir = TempDir::new();
     let file = dir.0.join("agents.json");
 
-    // 1. Arquivo com rosterMigrated: true onde o usuário removeu Axiom e Vexa
+    // 1. Arquivo com rosterMigrated: true onde o usuário removeu Argo e Lumen
     let migrated_json = serde_json::json!({
         "version": 1,
         "rosterMigrated": true,
         "agents": [
             {
-                "id": "kairo",
-                "name": "Kairo",
+                "id": "Flint",
+                "name": "Flint",
                 "role": "Backend Developer",
                 "avatar": "vesper",
                 "cli": "claude",
@@ -796,20 +796,20 @@ fn read_or_seed_com_roster_migrated_true_nao_reinjeta_axiom_nem_vexa_apos_remoca
     let registry = AgentRegistry::load(&dir.0);
     let team = registry.team().expect("time após carregamento com rosterMigrated: true");
 
-    // Axiom e Vexa NÃO devem ser reinjetados
+    // Argo e Lumen NÃO devem ser reinjetados
     assert!(
-        team.profile(&Agent::axiom()).is_none(),
-        "Axiom não deveria ser reinjetado quando rosterMigrated é true"
+        team.profile(&Agent::argo()).is_none(),
+        "Argo não deveria ser reinjetado quando rosterMigrated é true"
     );
     assert!(
-        team.profile(&Agent::vexa()).is_none(),
-        "Vexa não deveria ser reinjetada quando rosterMigrated é true"
+        team.profile(&Agent::lumen()).is_none(),
+        "Lumen não deveria ser reinjetada quando rosterMigrated é true"
     );
-    assert!(team.profile(&Agent::from_stored("kairo").unwrap()).is_some());
+    assert!(team.profile(&Agent::from_stored("Flint").unwrap()).is_some());
     assert!(team.profile(&Agent::ember()).is_some());
-    assert_eq!(team.profiles().len(), 3); // 2 builtins (ember, advisor) + 1 persistido (kairo)
+    assert_eq!(team.profiles().len(), 3); // 2 builtins (ember, advisor) + 1 persistido (Flint)
 
-    // 2. Arquivo legado sem rosterMigrated (ou rosterMigrated: false): DEVE migrar e injetar Axiom e Vexa
+    // 2. Arquivo legado sem rosterMigrated (ou rosterMigrated: false): DEVE migrar e injetar Argo e Lumen
     let dir_legacy = TempDir::new();
     let file_legacy = dir_legacy.0.join("agents.json");
     let unmigrated_json = serde_json::json!({
@@ -817,8 +817,8 @@ fn read_or_seed_com_roster_migrated_true_nao_reinjeta_axiom_nem_vexa_apos_remoca
         "rosterMigrated": false,
         "agents": [
             {
-                "id": "kairo",
-                "name": "Kairo",
+                "id": "Flint",
+                "name": "Flint",
                 "role": "Backend Developer",
                 "avatar": "vesper",
                 "cli": "claude",
@@ -833,6 +833,6 @@ fn read_or_seed_com_roster_migrated_true_nao_reinjeta_axiom_nem_vexa_apos_remoca
 
     let registry_legacy = AgentRegistry::load(&dir_legacy.0);
     let team_legacy = registry_legacy.team().expect("time após migração");
-    assert!(team_legacy.profile(&Agent::axiom()).is_some());
-    assert!(team_legacy.profile(&Agent::vexa()).is_some());
+    assert!(team_legacy.profile(&Agent::argo()).is_some());
+    assert!(team_legacy.profile(&Agent::lumen()).is_some());
 }

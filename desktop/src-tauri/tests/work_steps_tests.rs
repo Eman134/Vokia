@@ -295,7 +295,7 @@ fn pacote_de_handoff_deterministico_respeita_teto_32k_e_orcamentos() {
     );
     let older_messages: Vec<HandoffMessage> = (1..=30)
         .map(|i| HandoffMessage {
-            author: "axiom".into(),
+            author: "Argo".into(),
             text: format!("Decisao antiga #{i}: {}", "detalhe historico ".repeat(25)),
         })
         .collect();
@@ -305,7 +305,7 @@ fn pacote_de_handoff_deterministico_respeita_teto_32k_e_orcamentos() {
             text: "Mensagem recente curta 1".into(),
         },
         HandoffMessage {
-            author: "kairo".into(),
+            author: "Flint".into(),
             text: huge_message,
         },
     ];
@@ -407,8 +407,8 @@ fn persistencia_sqlite_paginacao_isolamento_e_tolerancia_a_corrupcao() {
         })
         .expect("insere projeto");
 
-    let key_card_1 = work_steps_session_key(project.id, "kairo", Some("item-1"));
-    let key_card_2 = work_steps_session_key(project.id, "kairo", Some("item-2"));
+    let key_card_1 = work_steps_session_key(project.id, "Flint", Some("item-1"));
+    let key_card_2 = work_steps_session_key(project.id, "Flint", Some("item-2"));
     assert_ne!(key_card_1, key_card_2);
 
     for turn in 1..=3 {
@@ -417,7 +417,7 @@ fn persistencia_sqlite_paginacao_isolamento_e_tolerancia_a_corrupcao() {
         let formatted = collector.format().unwrap();
         db.insert_turn_work_steps(&NewTurnWorkSteps {
             project_id: project.id,
-            agent: "kairo",
+            agent: "Flint",
             session_key: &key_card_1,
             card_id: Some("item-1"),
             provider: Some("claude"),
@@ -432,7 +432,7 @@ fn persistencia_sqlite_paginacao_isolamento_e_tolerancia_a_corrupcao() {
     // Outro card não vaza na consulta do card 1.
     db.insert_turn_work_steps(&NewTurnWorkSteps {
         project_id: project.id,
-        agent: "kairo",
+        agent: "Flint",
         session_key: &key_card_2,
         card_id: Some("item-2"),
         provider: Some("codex"),
@@ -445,7 +445,7 @@ fn persistencia_sqlite_paginacao_isolamento_e_tolerancia_a_corrupcao() {
 
     // Paginação (mais recente -> mais antigo) para history_read.
     let page = db
-        .list_turn_work_steps(project.id, "kairo", &key_card_1, 2, 1)
+        .list_turn_work_steps(project.id, "Flint", &key_card_1, 2, 1)
         .unwrap();
     assert_eq!(page.len(), 2);
     assert!(page[0].block.contains("turno-2"));
@@ -456,19 +456,19 @@ fn persistencia_sqlite_paginacao_isolamento_e_tolerancia_a_corrupcao() {
         let conn = db.conn().unwrap();
         conn.execute(
             "INSERT INTO turn_work_steps (project_id, agent, session_key, card_id, provider, block, step_count, omitted_count, created_at) \
-             VALUES (?1, 'kairo', ?2, 'item-1', 'claude', 'lixo-corrompido-sem-marcadores', 1, 0, 1004)",
+             VALUES (?1, 'Flint', ?2, 'item-1', 'claude', 'lixo-corrompido-sem-marcadores', 1, 0, 1004)",
             rusqlite::params![project.id, &key_card_1],
         )
         .unwrap();
         conn.execute(
             "INSERT INTO turn_work_steps (project_id, agent, session_key, card_id, provider, block, step_count, omitted_count, created_at) \
-             VALUES (?1, 'kairo', ?2, 'item-1', 'claude', X'FFFE00', 1, 0, 1005)",
+             VALUES (?1, 'Flint', ?2, 'item-1', 'claude', X'FFFE00', 1, 0, 1005)",
             rusqlite::params![project.id, &key_card_1],
         )
         .unwrap();
     }
 
-    let loaded = db.load_recent_work_steps_tolerant(project.id, "kairo", &key_card_1, 10);
+    let loaded = db.load_recent_work_steps_tolerant(project.id, "Flint", &key_card_1, 10);
     assert_eq!(loaded.len(), 3, "deve ignorar linhas corrompidas e manter as 3 válidas");
     assert!(loaded[0].block.contains("turno-1"));
     assert!(loaded[2].block.contains("turno-3"));
@@ -479,7 +479,7 @@ fn persistencia_sqlite_paginacao_isolamento_e_tolerancia_a_corrupcao() {
         let conn = db.conn().unwrap();
         conn.execute("DROP TABLE turn_work_steps", []).unwrap();
     }
-    let after_drop = db.load_recent_work_steps_tolerant(project.id, "kairo", &key_card_1, 10);
+    let after_drop = db.load_recent_work_steps_tolerant(project.id, "Flint", &key_card_1, 10);
     assert!(after_drop.is_empty());
 
     // Arquivo de banco corrompido (DbState::open falha) -> helper seguro devolve vazio e handoff segue.
@@ -490,7 +490,7 @@ fn persistencia_sqlite_paginacao_isolamento_e_tolerancia_a_corrupcao() {
     let safe_blocks: Vec<String> = load_recent_work_steps_safe(
         corrupt_state.db(),
         project.id,
-        "kairo",
+        "Flint",
         &key_card_1,
         10,
     )

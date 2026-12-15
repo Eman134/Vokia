@@ -76,20 +76,20 @@ fn pausa_do_projeto_cobre_agentes_base_e_replicas_e_isola_projetos() {
     let db = db_state.require().unwrap();
     let p1 = create_project(&db, "p1", &setup.dir.join("p1"));
     let p2 = create_project(&db, "p2", &setup.dir.join("p2"));
-    let kairo = Agent::from_stored("kairo").unwrap();
-    let vexa = Agent::vexa();
-    let kairo_replica = replica_id(&kairo, 2);
+    let Flint = Agent::from_stored("Flint").unwrap();
+    let Lumen = Agent::lumen();
+    let kairo_replica = replica_id(&Flint, 2);
 
-    db.pause_project_agents(p1, &[kairo.clone(), vexa.clone()])
+    db.pause_project_agents(p1, &[Flint.clone(), Lumen.clone()])
         .unwrap();
 
-    assert!(db.is_agent_paused(p1, &kairo).unwrap());
-    assert!(db.is_agent_paused(p1, &vexa).unwrap());
+    assert!(db.is_agent_paused(p1, &Flint).unwrap());
+    assert!(db.is_agent_paused(p1, &Lumen).unwrap());
     assert!(db.is_agent_paused(p1, &kairo_replica).unwrap());
-    assert!(!db.is_agent_paused(p2, &kairo).unwrap());
+    assert!(!db.is_agent_paused(p2, &Flint).unwrap());
 
     db.resume_project_agents(p1).unwrap();
-    assert!(!db.is_agent_paused(p1, &kairo).unwrap());
+    assert!(!db.is_agent_paused(p1, &Flint).unwrap());
     assert!(!db.is_agent_paused(p1, &kairo_replica).unwrap());
 }
 
@@ -112,10 +112,10 @@ fn pause_run_pausa_todos_os_agentes_do_projeto_e_interrompe_o_run() {
     let db = db_state.require().unwrap();
     let project_id = create_project(&db, "p1", &setup.dir);
     let run_id = db
-        .start_run(project_id, "kairo", "Implementar API", None, Some("item-51"), 1_000)
+        .start_run(project_id, "Flint", "Implementar API", None, Some("item-51"), 1_000)
         .unwrap();
-    let kairo = Agent::from_stored("kairo").unwrap();
-    let replica = replica_id(&kairo, 2);
+    let Flint = Agent::from_stored("Flint").unwrap();
+    let replica = replica_id(&Flint, 2);
     let key = SessionKey {
         project_id,
         agent: replica.clone(),

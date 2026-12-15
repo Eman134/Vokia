@@ -7,9 +7,9 @@ use super::backlog_tests::{world, World};
 const PROPOSAL: &str = "#plano-pronto\n\
 #lote 1|Base|Criar a tabela de sessões|Criar tabela; Criar API\n\
 #lote 2|Tela|Montar a tela de login|Formulário\n\
-#roteiro 2|quem:axiom~apos:0~ctx:Usuário entra pela tela~arq:src/Login.vue, src/api.ts~passo:Desenhar o formulário~passo:Ligar à API~pronto:Login funciona~pronto:Erro aparece~nao:Não mexer no backend\n\
+#roteiro 2|quem:Argo~apos:0~ctx:Usuário entra pela tela~arq:src/Login.vue, src/api.ts~passo:Desenhar o formulário~passo:Ligar à API~pronto:Login funciona~pronto:Erro aparece~nao:Não mexer no backend\n\
 #lote 3|Revisão|Revisar tudo|Ler o diff\n\
-#roteiro 3|quem:axiom~apos:1, 2";
+#roteiro 3|quem:Argo~apos:1, 2";
 
 fn stage_id(world: &World, project: i64, title: &str) -> String {
     world
@@ -24,22 +24,22 @@ fn stage_id(world: &World, project: i64, title: &str) -> String {
 fn read_card_da_etapa_traz_o_4w_e_a_tarefa_do_roteiro() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
-    let card = world.create(&axiom, "Login");
+    let Argo = world.agent("Argo", "Argo", project);
+    let card = world.create(&Argo, "Login");
     let saved = world.call(
-        &axiom,
+        &Argo,
         "save_item_plan",
         json!({
             "item_id": card,
             "state": "vinculado",
             "proposal": PROPOSAL,
             "plan": { "id": card, "name": "Plano", "meta": "proposta aceita" },
-            "agent": "axiom"
+            "agent": "Argo"
         }),
     );
     assert!(!saved.is_error, "{}", saved.text);
 
-    let tela = world.call(&axiom, "read_card", json!({ "id": stage_id(&world, project, "Tela") })).text;
+    let tela = world.call(&Argo, "read_card", json!({ "id": stage_id(&world, project, "Tela") })).text;
     for expected in [
         "<4w>",
         "O quê: Montar a tela de login",
@@ -55,16 +55,16 @@ fn read_card_da_etapa_traz_o_4w_e_a_tarefa_do_roteiro() {
         assert!(tela.contains(expected), "faltou {expected:?} em:\n{tela}");
     }
 
-    let base = world.call(&axiom, "read_card", json!({ "id": stage_id(&world, project, "Base") })).text;
+    let base = world.call(&Argo, "read_card", json!({ "id": stage_id(&world, project, "Base") })).text;
     assert!(base.contains("O quê: Criar a tabela de sessões"), "{base}");
     assert!(base.contains("Quando: no início"), "{base}");
     assert!(base.contains("- Criar tabela\n- Criar API"), "{base}");
     assert!(!base.contains("Por quê:"), "etapa sem roteiro não inventa campos vazios:\n{base}");
 
-    let revisao = world.call(&axiom, "read_card", json!({ "id": stage_id(&world, project, "Revisão") })).text;
+    let revisao = world.call(&Argo, "read_card", json!({ "id": stage_id(&world, project, "Revisão") })).text;
     assert!(revisao.contains("Quando: depois das etapas 1, 2"), "{revisao}");
 
-    let parent = world.call(&axiom, "read_card", json!({ "id": card })).text;
+    let parent = world.call(&Argo, "read_card", json!({ "id": card })).text;
     assert!(!parent.contains("<4w>"), "o card pai lista as etapas, não o brief de uma delas:\n{parent}");
 }
 
@@ -72,28 +72,28 @@ fn read_card_da_etapa_traz_o_4w_e_a_tarefa_do_roteiro() {
 fn editar_o_por_que_pelo_update_item_plan_chega_ao_card_da_etapa() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
-    let card = world.create(&axiom, "Login");
+    let Argo = world.agent("Argo", "Argo", project);
+    let card = world.create(&Argo, "Login");
     world.call(
-        &axiom,
+        &Argo,
         "save_item_plan",
         json!({
             "item_id": card,
             "state": "vinculado",
             "proposal": PROPOSAL,
             "plan": { "id": card, "name": "Plano", "meta": "proposta aceita" },
-            "agent": "axiom"
+            "agent": "Argo"
         }),
     );
     let edited = PROPOSAL.replace("ctx:Usuário entra pela tela", "ctx:Sessão precisa sobreviver ao reinício");
     let outcome = world.call(
-        &axiom,
+        &Argo,
         "app_command_call",
         json!({ "name": "update_item_plan", "arguments": { "projectId": project, "itemId": card, "proposal": edited } }),
     );
     assert!(!outcome.is_error, "{}", outcome.text);
 
-    let tela = world.call(&axiom, "read_card", json!({ "id": stage_id(&world, project, "Tela") })).text;
+    let tela = world.call(&Argo, "read_card", json!({ "id": stage_id(&world, project, "Tela") })).text;
     assert!(tela.contains("Por quê: Sessão precisa sobreviver ao reinício"), "{tela}");
     assert!(!tela.contains("Usuário entra pela tela"), "{tela}");
 }

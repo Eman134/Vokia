@@ -265,7 +265,7 @@ mod tests {
         let first = db
             .enqueue_queued_request(
                 project_id,
-                &Agent::from_stored("kairo").unwrap(),
+                &Agent::from_stored("Flint").unwrap(),
                 "Primeiro pedido",
                 Some(2),
                 Some("010"),
@@ -276,7 +276,7 @@ mod tests {
         let second = db
             .enqueue_queued_request(
                 project_id,
-                &Agent::from_stored("vexa").unwrap(),
+                &Agent::from_stored("Lumen").unwrap(),
                 "Segundo pedido",
                 None,
                 None,
@@ -310,7 +310,7 @@ mod tests {
         let id1 = db
             .enqueue_flow_job(
                 project_id,
-                &Agent::from_stored("kairo").unwrap(),
+                &Agent::from_stored("Flint").unwrap(),
                 "Job 1",
                 &ctx,
             )
@@ -318,7 +318,7 @@ mod tests {
         let id2 = db
             .enqueue_flow_job(
                 project_id,
-                &Agent::from_stored("kairo").unwrap(),
+                &Agent::from_stored("Flint").unwrap(),
                 "Job 2",
                 &RequestContext::default(),
             )
@@ -335,7 +335,7 @@ mod tests {
         db.remove_flow_job(id1).unwrap();
         assert_eq!(db.list_flow_queue().unwrap().len(), 1);
 
-        db.clear_flow_queue_for_session(project_id, &Agent::from_stored("kairo").unwrap())
+        db.clear_flow_queue_for_session(project_id, &Agent::from_stored("Flint").unwrap())
             .unwrap();
         assert!(db.list_flow_queue().unwrap().is_empty());
     }

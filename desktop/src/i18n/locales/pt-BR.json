@@ -2113,7 +2113,12 @@
       "modelPlaceholder": "Digite ou selecione um modelo",
       "reasoningEffort": "Esforço de raciocínio",
       "useGlobalFallback": "Usar fallback global",
-      "selectModelTitle": "Selecionar modelo do agente"
+      "selectModelTitle": "Selecionar modelo do agente",
+      "identitySection": "Identidade",
+      "modelSection": "Modelo e execução",
+      "followGlobalHint": "Usa o provedor, modelo e nível configurados nas preferências globais.",
+      "builtinIdentityHint": "Nome, papel e avatar de agentes embutidos são gerenciados pelo Vokia.",
+      "newAgentSubtitle": "Configure identidade, avatar e modelo do agente."
     },
     "override": {
       "reasonUsageLimit": "Limite esgotado",

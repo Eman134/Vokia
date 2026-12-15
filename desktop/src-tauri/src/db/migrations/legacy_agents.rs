@@ -5,7 +5,7 @@ pub(super) const ORCHESTRATOR_OUT_OF_TEAMS_SQL: &str = "
     DELETE FROM orch_flow_edges WHERE from_node = 'ember' OR to_node = 'ember';
     DELETE FROM orch_placements WHERE agent_id = 'ember';
     UPDATE orch_teams SET leader_agent = NULL WHERE leader_agent = 'ember';
-    UPDATE orch_settings SET leader_agent = 'axiom' WHERE leader_agent = 'ember';
+    UPDATE orch_settings SET leader_agent = 'argo' WHERE leader_agent = 'ember';
 ";
 
 // Roda a cada abertura: só mexe em linhas que ainda guardam o id antigo, então repetir não muda nada.

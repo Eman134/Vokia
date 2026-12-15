@@ -58,25 +58,25 @@ fn i18n_en_us_issues_suggestions_and_reasons() {
 fn auto_routing_picks_matching_agent_and_learns_from_feedback() {
     let candidates = vec![
         RoutingCandidate {
-            id: "vexa".to_string(),
-            name: "Vexa".to_string(),
+            id: "Lumen".to_string(),
+            name: "Lumen".to_string(),
             role: "Frontend Developer Vue CSS UI".to_string(),
             instructions: "Componentes visuais e estilização".to_string(),
         },
         RoutingCandidate {
-            id: "kairo".to_string(),
-            name: "Kairo".to_string(),
+            id: "Flint".to_string(),
+            name: "Flint".to_string(),
             role: "Backend Developer Rust SQLite API".to_string(),
             instructions: "Consultas SQL e comandos Tauri".to_string(),
         },
     ];
     let picked = route_message("Ajustar layout CSS do componente Vue", &candidates);
-    assert_eq!(picked.agent_id.as_deref(), Some("vexa"));
+    assert_eq!(picked.agent_id.as_deref(), Some("Lumen"));
     assert!(picked.confidence > 0.4);
 
     // Feedback incremental reforça um termo novo ("migration") para qualquer agente.
-    record_routing_outcome("Executar migration v12 no banco", "kairo", true);
-    record_routing_outcome("Executar migration v12 no banco", "kairo", true);
+    record_routing_outcome("Executar migration v12 no banco", "Flint", true);
+    record_routing_outcome("Executar migration v12 no banco", "Flint", true);
     let learned = route_message("Criar migration v13", &candidates);
-    assert_eq!(learned.agent_id.as_deref(), Some("kairo"));
+    assert_eq!(learned.agent_id.as_deref(), Some("Flint"));
 }

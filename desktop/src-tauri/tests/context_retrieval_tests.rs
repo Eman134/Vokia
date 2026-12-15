@@ -26,8 +26,8 @@ use crate::mcp::tools::{
 };
 use crate::mcp::{Binding, ExchangeSlot, McpServer, ToolScope};
 
-fn kairo() -> Agent {
-    Agent::from_stored("kairo").expect("agente kairo")
+fn Flint() -> Agent {
+    Agent::from_stored("Flint").expect("agente Flint")
 }
 
 fn temp_dir(tag: &str) -> PathBuf {
@@ -247,7 +247,7 @@ fn history_search_recupera_turnos_antigos_com_limites_reset_like_e_isolamento() 
     );
     let old_msg_id = fixture.insert_msg(
         proj_a,
-        Speaker::Agent(Agent::axiom()),
+        Speaker::Agent(Agent::argo()),
         Speaker::User,
         &target_text,
         1_700_000_000_000,
@@ -260,7 +260,7 @@ fn history_search_recupera_turnos_antigos_com_limites_reset_like_e_isolamento() 
         fixture.insert_msg(
             proj_a,
             Speaker::User,
-            Speaker::Agent(Agent::axiom()),
+            Speaker::Agent(Agent::argo()),
             &format!("Turno intermediário #{turn} discutindo ajustes gerais de UI e testes."),
             1_700_000_000_000 + turn * 1_000,
             None,
@@ -271,7 +271,7 @@ fn history_search_recupera_turnos_antigos_com_limites_reset_like_e_isolamento() 
     // Projeto B também menciona o mesmo termo — jamais pode vazar na busca do projeto A.
     fixture.insert_msg(
         proj_b,
-        Speaker::Agent(kairo()),
+        Speaker::Agent(Flint()),
         Speaker::User,
         "SEGREDO_PROJETO_B usando token_rotacao_quantico em outra conta.",
         1_700_000_999_000,
@@ -311,7 +311,7 @@ fn history_search_recupera_turnos_antigos_com_limites_reset_like_e_isolamento() 
         );
         fixture.insert_msg(
             proj_a,
-            Speaker::Agent(kairo()),
+            Speaker::Agent(Flint()),
             Speaker::User,
             &verbose,
             1_700_001_000_000 + idx * 1_000,
@@ -350,7 +350,7 @@ fn history_search_recupera_turnos_antigos_com_limites_reset_like_e_isolamento() 
     fixture.insert_msg(
         proj_a,
         Speaker::User,
-        Speaker::Agent(Agent::axiom()),
+        Speaker::Agent(Agent::argo()),
         CONTEXT_RESET_MARKER,
         1_700_002_000_000,
         None,
@@ -358,7 +358,7 @@ fn history_search_recupera_turnos_antigos_com_limites_reset_like_e_isolamento() 
     );
     let post_reset_id = fixture.insert_msg(
         proj_a,
-        Speaker::Agent(Agent::axiom()),
+        Speaker::Agent(Agent::argo()),
         Speaker::User,
         "Nova sessão após reset discutindo protocolo_alfa_omega versão 2.",
         1_700_002_005_000,
@@ -418,7 +418,7 @@ fn history_read_pagina_mensagem_longa_e_work_steps_dentro_de_16000_chars() {
 
     let msg_id = fixture.insert_msg(
         proj_a,
-        Speaker::Agent(kairo()),
+        Speaker::Agent(Flint()),
         Speaker::User,
         &long_body,
         1_700_000_100_000,
@@ -427,7 +427,7 @@ fn history_read_pagina_mensagem_longa_e_work_steps_dentro_de_16000_chars() {
     );
 
     // Registra 4 blocos `[work steps]` grandes (~3.200 chars cada) para forçar paginação de workStepsOffset.
-    let session_key = work_steps_session_key(proj_a, "kairo", Some("card-096"));
+    let session_key = work_steps_session_key(proj_a, "Flint", Some("card-096"));
     for turn in 1..=4 {
         let block = format!(
             "[work steps]\n$ cargo test turno_{turn} (exit 0)\n  {}\n[end work steps]",
@@ -437,7 +437,7 @@ fn history_read_pagina_mensagem_longa_e_work_steps_dentro_de_16000_chars() {
             .db
             .insert_turn_work_steps(&NewTurnWorkSteps {
                 project_id: proj_a,
-                agent: "kairo",
+                agent: "Flint",
                 session_key: &session_key,
                 card_id: Some("card-096"),
                 provider: Some("claude"),
@@ -543,7 +543,7 @@ fn history_read_pagina_mensagens_recentes_e_anteriores_com_limites_10_e_20() {
         let id = fixture.insert_msg(
             proj,
             Speaker::User,
-            Speaker::Agent(Agent::axiom()),
+            Speaker::Agent(Agent::argo()),
             &format!("Mensagem sequencial #{i:02}"),
             1_700_000_000_000 + i * 1_000,
             None,
@@ -632,7 +632,7 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
     db.insert_message(
         proj_a,
         Speaker::User,
-        Speaker::Agent(Agent::axiom()),
+        Speaker::Agent(Agent::argo()),
         "Mensagem do projeto A com termo_comum",
         1_700_000_001_000,
         None,
@@ -645,7 +645,7 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
     db.insert_message(
         proj_b,
         Speaker::User,
-        Speaker::Agent(kairo()),
+        Speaker::Agent(Flint()),
         "Mensagem secreta do projeto B com termo_comum",
         1_700_000_002_000,
         None,
@@ -693,7 +693,7 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
     // 3. Dispatcher direto: leitura do messageId de B sob projectId A é recusada.
     let direct_err = tauri::async_runtime::block_on(dispatch(
         app.handle(),
-        Some(&Agent::axiom()),
+        Some(&Agent::argo()),
         "history_read",
         json!({ "projectId": proj_a, "messageId": msg_b_id }),
     ))
@@ -704,7 +704,7 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
     // 4. Dispatcher com escopo MCP vinculado ao projeto A: tentar passar projectId = B em history_search ou history_read falha.
     let mcp_search_err = tauri::async_runtime::block_on(dispatch_for_project(
         app.handle(),
-        Some(&Agent::axiom()),
+        Some(&Agent::argo()),
         Some(proj_a),
         "history_search",
         json!({ "projectId": proj_b, "query": "termo_comum" }),
@@ -715,7 +715,7 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
 
     let mcp_read_err = tauri::async_runtime::block_on(dispatch_for_project(
         app.handle(),
-        Some(&Agent::axiom()),
+        Some(&Agent::argo()),
         Some(proj_a),
         "history_read",
         json!({ "projectId": proj_b }),
@@ -732,8 +732,8 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
         let token = server
             .register(Binding {
                 project_id: proj_a,
-                agent: Agent::axiom(),
-                agent_name: "Axiom".to_string(),
+                agent: Agent::argo(),
+                agent_name: "Argo".to_string(),
                 slot: ExchangeSlot::default(),
                 scope: ToolScope::Coordinator,
                 shell: None,

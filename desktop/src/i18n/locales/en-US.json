@@ -2113,7 +2113,12 @@
       "modelPlaceholder": "Type or select a model",
       "reasoningEffort": "Reasoning effort",
       "useGlobalFallback": "Use global fallback",
-      "selectModelTitle": "Select agent model"
+      "selectModelTitle": "Select agent model",
+      "identitySection": "Identity",
+      "modelSection": "Model & execution",
+      "followGlobalHint": "Uses the provider, model, and tier configured in global preferences.",
+      "builtinIdentityHint": "Name, role, and avatar of built-in agents are managed by Vokia.",
+      "newAgentSubtitle": "Configure the agent's identity, avatar, and model."
     },
     "override": {
       "reasonUsageLimit": "Usage limit reached",

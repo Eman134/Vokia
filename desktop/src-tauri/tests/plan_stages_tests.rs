@@ -24,7 +24,7 @@ fn snapshot(edges: Vec<FlowEdge>) -> OrchestrationSnapshot {
     OrchestrationSnapshot {
         settings: OrchestrationSettings {
             enforcement: String::new(),
-            leader_agent: "axiom".to_string(),
+            leader_agent: "Argo".to_string(),
             step_mode: String::new(),
             human_gate: String::new(),
             max_parallel: 1,
@@ -43,17 +43,17 @@ fn snapshot(edges: Vec<FlowEdge>) -> OrchestrationSnapshot {
 
 #[test]
 fn passagem_sem_aresta_avanca_sem_id_de_aresta() {
-    assert_eq!(handoff_edge(&snapshot(Vec::new()), "time", "kairo", "vexa"), None);
+    assert_eq!(handoff_edge(&snapshot(Vec::new()), "time", "Flint", "Lumen"), None);
 }
 
 #[test]
 fn passagem_com_aresta_devolve_o_id_dela() {
-    let snapshot = snapshot(vec![edge("kairo", "vexa")]);
-    assert_eq!(handoff_edge(&snapshot, "time", "kairo", "vexa"), Some(7));
+    let snapshot = snapshot(vec![edge("Flint", "Lumen")]);
+    assert_eq!(handoff_edge(&snapshot, "time", "Flint", "Lumen"), Some(7));
 }
 
 #[test]
 fn mesmo_agente_em_etapas_seguidas_nao_usa_aresta() {
-    let snapshot = snapshot(vec![edge("kairo", "kairo")]);
-    assert_eq!(handoff_edge(&snapshot, "time", "kairo", "kairo"), None);
+    let snapshot = snapshot(vec![edge("Flint", "Flint")]);
+    assert_eq!(handoff_edge(&snapshot, "time", "Flint", "Flint"), None);
 }

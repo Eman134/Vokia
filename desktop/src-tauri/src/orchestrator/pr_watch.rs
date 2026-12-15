@@ -388,7 +388,7 @@ fn handle_pr_transitions(
         return;
     };
     let state = app.state::<AppState>();
-    let leader = Agent::from_stored(&item.who).unwrap_or_else(Agent::axiom);
+    let leader = Agent::from_stored(&item.who).unwrap_or_else(Agent::argo);
 
     match report.pr_state {
         Some(PrState::Merged) => {

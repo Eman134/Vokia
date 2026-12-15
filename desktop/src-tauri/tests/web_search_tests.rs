@@ -18,8 +18,8 @@ use crate::providers::{initial_providers, ModelTier};
 
 fn sample_profile(cli: &str) -> AgentProfile {
     AgentProfile {
-        id: Agent::from_stored("kairo").unwrap(),
-        name: "Kairo".to_string(),
+        id: Agent::from_stored("Flint").unwrap(),
+        name: "Flint".to_string(),
         role: "Backend Developer".to_string(),
         avatar: "vesper".to_string(),
         cli: cli.to_string(),
@@ -72,7 +72,7 @@ fn criterion_1_native_providers_default_true_and_no_extra_tokens_in_prompt_or_to
         let with_native = role_with_options(
             &profile,
             None,
-            "Elenco: Kairo.",
+            "Elenco: Flint.",
             None,
             "Projeto: Teste.",
             mode,
@@ -85,7 +85,7 @@ fn criterion_1_native_providers_default_true_and_no_extra_tokens_in_prompt_or_to
         let without_backend = role_with_options(
             &profile,
             None,
-            "Elenco: Kairo.",
+            "Elenco: Flint.",
             None,
             "Projeto: Teste.",
             mode,
@@ -104,7 +104,7 @@ fn criterion_1_native_providers_default_true_and_no_extra_tokens_in_prompt_or_to
     let opencode_prompt = role_with_options(
         &opencode_profile,
         None,
-        "Elenco: Kairo.",
+        "Elenco: Flint.",
         None,
         "Projeto: Teste.",
         ToolPromptMode::VokiaCli,
