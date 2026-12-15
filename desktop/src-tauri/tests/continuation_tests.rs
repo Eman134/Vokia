@@ -16,7 +16,18 @@ use crate::usage::{
     UsageEngine,
 };
 
-use super::*;
+use tauri::Manager;
+
+use super::detection::detect_next_step_announcement;
+use super::model::{ContinuationConfig, ContinuationStopReason};
+use super::prompts::format_continuation_marker;
+use super::{
+    classify_turn_failure, has_verification_evidence, load_continuation_config,
+    ContinuationDecision, ContinuationRegistry, ContinuationTrigger, PlanContinuation, TurnEndInput,
+    TurnFailureKind, DEFAULT_CONTINUATION_MAX_COUNT, MAX_FINISH_CHECK_NUDGES, MAX_NEXT_STEP_NUDGES,
+    MAX_RECOVERY_NUDGES, NEXT_STEP_MAX_CHARS,
+};
+use crate::i18n::Locale;
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
@@ -319,7 +330,7 @@ fn finish_check_dispara_ate_3_vezes_sem_evidencia_e_conclui_com_evidencia() {
     let mut engine = PlanContinuation::new(ContinuationConfig {
         enabled: true,
         max_count: 10,
-    });
+    }, Locale::PtBr);
     let criteria = vec!["C1: cargo test passando sem regressões".to_string()];
 
     for expected in 1..=MAX_FINISH_CHECK_NUDGES {
@@ -569,7 +580,7 @@ fn respeita_teto_global_e_desativacao_via_configuracao() {
     let mut disabled = PlanContinuation::new(ContinuationConfig {
         enabled: false,
         max_count: 5,
-    });
+    }, Locale::PtBr);
     assert_eq!(
         disabled.consider(&TurnEndInput {
             reply_text: "Agora vou rodar os testes.".to_string(),
@@ -584,7 +595,7 @@ fn respeita_teto_global_e_desativacao_via_configuracao() {
     let mut capped = PlanContinuation::new(ContinuationConfig {
         enabled: true,
         max_count: 2,
-    });
+    }, Locale::PtBr);
     for i in 1..=2 {
         let plan = plan_with(vec![step(
             &format!("s{i}"),
@@ -691,7 +702,7 @@ fn settings_persiste_e_valida_continuation_enabled_e_max_count_e_expoe_no_dispat
             trigger: ContinuationTrigger::Plan,
             attempt: 1,
             max_attempts: 5,
-            marker: format_continuation_marker(1, 5, ContinuationTrigger::Plan),
+            marker: format_continuation_marker(Locale::PtBr, 1, 5, ContinuationTrigger::Plan),
             time: 12345,
             channel_id: None,
             item_id: Some("card-1".to_string()),
@@ -795,4 +806,28 @@ fn coluna_fora_da_execucao_bloqueia_continuacao_automatica() {
             trigger: None,
         }
     );
+}
+
+#[test]
+fn continuacao_em_ingles_gera_marcador_e_prompt_de_retomada_no_idioma_do_usuario() {
+    let mut engine = PlanContinuation::new(ContinuationConfig::default(), Locale::EnUs);
+    let plan = plan_with(vec![step("s1", "Wire the endpoint", TurnPlanStepStatus::InProgress)]);
+
+    let decision = engine.consider(&TurnEndInput {
+        reply_text: "Partial progress.".to_string(),
+        turn_plan: Some(plan),
+        provider_exited_abruptly: true,
+        work_steps_blocks: vec!["[work steps]\n$ cargo build (exit 0)\n[end work steps]".to_string()],
+        ..Default::default()
+    });
+
+    let ContinuationDecision::Continue { trigger, prompt, marker, .. } = decision else {
+        panic!("esperava retomada: {decision:?}");
+    };
+    assert_eq!(trigger, ContinuationTrigger::ProviderExit);
+    assert_eq!(marker, "Automatic continuation 1/5 · resume after CLI crash");
+    assert!(prompt.starts_with("Automatic resume after the provider CLI exited unexpectedly"), "{prompt}");
+    assert!(prompt.contains("- [in progress] Wire the endpoint"), "{prompt}");
+    assert!(prompt.contains("$ cargo build (exit 0)"), "{prompt}");
+    assert!(!prompt.contains("Retomada") && !prompt.contains("andamento"), "{prompt}");
 }

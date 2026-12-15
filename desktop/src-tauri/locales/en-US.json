@@ -1484,6 +1484,32 @@
         "sessionRotation": "session rotation",
         "continuity": "continuity"
       }
+    },
+    "continuation": {
+      "marker": "Automatic continuation {attempt}/{max} · {label}",
+      "triggers": {
+        "plan": "pending steps",
+        "nextStep": "announced next step",
+        "finishCheck": "pending verification",
+        "compaction": "compaction recovery",
+        "providerExit": "resume after CLI crash"
+      },
+      "stepStatus": {
+        "inProgress": "in progress",
+        "pending": "pending",
+        "completed": "completed"
+      },
+      "planIntro": "Automatic continuation: the turn plan still has open steps. Finish only what is left without repeating completed steps:",
+      "planOutro": "Carry out the pending steps directly, update the plan status, and stop only when done or when you need an explicit decision from the user.",
+      "nextStep": "Automatic continuation: you announced the next action (\"{excerpt}\") and ended the turn without doing it. Carry out the announced action now with the available tools and reply only when it is done.",
+      "finishIntro": "Automatic continuation: there are still criteria or checks pending before finishing:",
+      "finishOutro": "Run the required verification (e.g. tests, build, or checking the criteria above) and report concrete evidence before finishing.",
+      "leaderIntro": "Automatic continuation: you are the leader and plan criteria are still pending before the task can be finished:",
+      "leaderOutro": "Check the plan/card and the orchestration (get_orchestration) to see the next step and who owns it (including integrating/merging branches of finished batches), delegate or do it directly without opening request_decision for the user (unless the requirement is genuinely ambiguous), and finish only after completing and verifying every criterion.",
+      "recoveryCompaction": "Automatic resume after a context compaction failure: continue the task where it stopped without redoing completed steps.",
+      "recoveryProviderExit": "Automatic resume after the provider CLI exited unexpectedly: continue the task where it stopped without redoing completed steps.",
+      "recoveryOpenSteps": "Steps still open in the plan:",
+      "recoveryExecuted": "Steps already carried out before the interruption (do not repeat what is done):"
     }
   },
   "attachments": {

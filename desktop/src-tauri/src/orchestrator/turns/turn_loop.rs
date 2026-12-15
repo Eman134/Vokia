@@ -95,8 +95,8 @@ impl<'a, 's> TurnLoop<'a, 's> {
         let Exchange { app, state, key, definition, .. } = exchange;
         let waiters = TurnWaitersGuard { state, key };
         let continuation_guard = ContinuationGuard::register(&state.continuations, key);
-        let continuation = PlanContinuation::new(load_continuation_config(app));
         let locale = crate::i18n::locale_from_app(app);
+        let continuation = PlanContinuation::new(load_continuation_config(app), locale);
         Self {
             turn: Turn::first(definition, &key.agent, exchange.request, locale),
             counters: Counters::new(definition.kind, &key.agent),

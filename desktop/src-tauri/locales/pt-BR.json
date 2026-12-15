@@ -1484,6 +1484,32 @@
         "sessionRotation": "rotação de sessão",
         "continuity": "continuidade"
       }
+    },
+    "continuation": {
+      "marker": "Continuação automática {attempt}/{max} · {label}",
+      "triggers": {
+        "plan": "etapas pendentes",
+        "nextStep": "próximo passo anunciado",
+        "finishCheck": "verificação pendente",
+        "compaction": "recuperação de compactação",
+        "providerExit": "retomada após queda da CLI"
+      },
+      "stepStatus": {
+        "inProgress": "em andamento",
+        "pending": "pendente",
+        "completed": "concluída"
+      },
+      "planIntro": "Continuação automática: ainda restam etapas abertas no plano do turno. Conclua apenas o que falta sem repetir etapas já concluídas:",
+      "planOutro": "Execute diretamente as etapas pendentes, atualize o status do plano e só encerre quando terminar ou precisar de uma decisão explícita do usuário.",
+      "nextStep": "Continuação automática: você anunciou a próxima ação (\"{excerpt}\") e encerrou o turno sem executá-la. Execute diretamente a ação anunciada agora usando as ferramentas disponíveis e só responda ao concluir.",
+      "finishIntro": "Continuação automática: ainda há critérios ou verificações pendentes antes de concluir:",
+      "finishOutro": "Execute a verificação necessária (ex.: testes, build ou checagem dos critérios acima) e reporte a evidência concreta antes de finalizar.",
+      "leaderIntro": "Continuação automática: você é o líder e ainda há critérios do plano pendentes antes de concluir a task:",
+      "leaderOutro": "Consulte o plano/card e a orquestração (get_orchestration) para verificar a próxima etapa e quem é responsável (inclusive integração/merge de branches de lotes concluídos), delegue ou execute diretamente sem abrir request_decision para o usuário (a menos que haja ambiguidade real de requisito) e só finalize após concluir e verificar todos os critérios.",
+      "recoveryCompaction": "Retomada automática após falha na compactação de contexto: continue a tarefa de onde parou sem refazer passos já concluídos.",
+      "recoveryProviderExit": "Retomada automática após saída inesperada da CLI do provedor: continue a tarefa de onde parou sem refazer passos já concluídos.",
+      "recoveryOpenSteps": "Etapas ainda abertas no plano:",
+      "recoveryExecuted": "Passos já executados antes da interrupção (não repita o que já foi concluído):"
     }
   },
   "attachments": {
