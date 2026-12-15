@@ -6,6 +6,7 @@ import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useProjects } from '../projects/useProjects'
 import { useProviders } from '../providers/useProviders'
 import { computePalettePositionStyle } from './palettePosition'
+import { SHELL_PROVIDER_ID } from './ptyApi'
 import { usePtyTerminals } from './usePtyTerminals'
 
 interface LaunchOption {
@@ -18,7 +19,6 @@ interface LaunchOption {
 }
 
 const SEARCH_ICON = 'M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M10.8 10.8 14 14'
-const SHELL_PROVIDER_ID = 'shell'
 
 const { t } = useI18n()
 const pty = usePtyTerminals()

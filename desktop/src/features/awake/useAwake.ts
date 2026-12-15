@@ -2,7 +2,9 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { invoke } from '@tauri-apps/api/core'
 import { useFeed } from '../team/useFeed'
+import { usePtyTerminals } from '../terminal/usePtyTerminals'
 import { AWAKE_CONFIG_SETTING_KEY, fetchSettings, saveSetting } from '../settings/settingsApi'
+import { hasActiveAwakeTasks } from './awakeTasks'
 
 export type AwakeMode = 'off' | 'tasks' | 'full' | 'timed'
 
@@ -101,6 +103,7 @@ export const useAwake = defineStore('awake', () => {
   const nowMs = ref<number>(Date.now())
   const lastError = ref<string | null>(null)
   const feed = useFeed()
+  const ptyTerminals = usePtyTerminals()
   let userTouched = false
 
   let ticker: ReturnType<typeof setInterval> | null = null
@@ -172,7 +175,12 @@ export const useAwake = defineStore('awake', () => {
     mode.value === 'timed' && remainingSeconds.value > 0 ? formatAwakeRemaining(remainingSeconds.value) : null,
   )
 
-  const hasActiveTasks = computed(() => feed.pendingAgents.length > 0)
+  const hasActiveTasks = computed(() =>
+    hasActiveAwakeTasks({
+      pendingAgentCount: feed.pendingAgents.length,
+      ptySessions: ptyTerminals.sessions,
+    }),
+  )
 
   const isAsserting = computed(() => {
     if (mode.value === 'full') return true

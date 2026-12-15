@@ -4,6 +4,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 export const PTY_OUTPUT_EVENT = 'vokia://pty-output'
 export const PTY_EXIT_EVENT = 'vokia://pty-exit'
 export const PTY_SESSION_UPDATED_EVENT = 'vokia://pty-session-updated'
+export const SHELL_PROVIDER_ID = 'shell'
 
 export interface PtySpawnRequest {
   providerId: string
