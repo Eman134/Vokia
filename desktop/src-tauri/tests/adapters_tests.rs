@@ -1027,7 +1027,7 @@ fn llm3_parse_codex_models_cache_e_parse_json_models() {
 #[tokio::test]
 async fn llm3_inspect_cli_sem_shell_cli_ausente_e_truncamento_8kb() {
     // 1. CLI inexistente retorna found: false sem erro nem panic
-    let result = crate::commands::providers::inspect_cli("cli_totalmente_inexistente_xyz_12345".to_string())
+    let result = crate::commands::providers::inspect_command(crate::i18n::Locale::PtBr, "cli_totalmente_inexistente_xyz_12345")
         .await
         .expect("inspect_cli de comando inexistente deve retornar Ok com found: false");
     assert!(!result.found);
@@ -1035,10 +1035,13 @@ async fn llm3_inspect_cli_sem_shell_cli_ausente_e_truncamento_8kb() {
     assert!(result.help_text.is_empty());
 
     // 2. build_setup_prompt inclui ajuda truncada e schema JSON esperado sem shell
-    let prompt = crate::commands::providers::build_setup_prompt(
-        "MinhaCli".to_string(),
-        "minha-cli".to_string(),
-        "Texto de ajuda da CLI".to_string(),
+    let prompt = crate::commands::providers::setup_prompt(
+        crate::i18n::Locale::PtBr,
+        &crate::commands::providers::BuildSetupPromptArgs {
+            cli_name: "MinhaCli".to_string(),
+            command: "minha-cli".to_string(),
+            help_text: "Texto de ajuda da CLI".to_string(),
+        },
     );
     assert!(prompt.contains("MinhaCli"));
     assert!(prompt.contains("minha-cli"));

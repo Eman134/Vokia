@@ -696,8 +696,7 @@ pub fn diagnose_provider_sync(
     let has_stored_env = env_registry
         .is_some_and(|reg| reg.has_saved_var(&config.id, &probe.env_vars));
     let has_cred_file = probe.credential_files.iter().any(|rel| {
-        resolve_user_path(rel)
-            .ok()
+        user_path(rel)
             .and_then(|path| std::fs::metadata(path).ok())
             .is_some_and(|meta| meta.is_file() && meta.len() > 0)
     });
@@ -824,14 +823,11 @@ pub async fn logout_provider(
     })
 }
 
-fn resolve_user_path(raw: &str) -> Result<PathBuf, String> {
+pub(crate) fn user_path(raw: &str) -> Option<PathBuf> {
     let candidate = PathBuf::from(raw);
     if candidate.is_absolute() {
-        return Ok(candidate);
+        return Some(candidate);
     }
-    let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .ok_or_else(|| "Diretório HOME do usuário não definido.".to_string())?;
-    Ok(home.join(candidate))
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
+    Some(PathBuf::from(home).join(candidate))
 }

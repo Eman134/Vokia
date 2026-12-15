@@ -1170,10 +1170,10 @@ async fn run_inner(
         "discover_provider_models" => {
             json_result(providers::discover_provider_models_exec(app, parse_args(arguments)?).await)
         }
-        "inspect_cli" => json_result(providers::inspect_cli_exec(parse_args(arguments)?).await),
-        "build_setup_prompt" => json_ok(providers::build_setup_prompt_exec(parse_args(arguments)?)),
+        "inspect_cli" => json_result(providers::inspect_cli_exec(app, parse_args(arguments)?).await),
+        "build_setup_prompt" => json_ok(providers::build_setup_prompt_exec(app, parse_args(arguments)?)),
         "test_provider_config" => {
-            json_result(providers::test_provider_config_exec(parse_args(arguments)?).await)
+            json_result(providers::test_provider_config_exec(app, parse_args(arguments)?).await)
         }
         "auto_configure_provider" => {
             json_result(providers::auto_configure_provider_exec(app, parse_args(arguments)?).await)

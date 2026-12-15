@@ -1141,7 +1141,8 @@
     "rejectionAttemptsLeft": "attempts left before the task stops for lack of progress: {left}",
     "goalContinuation": "The verifier said the goal is not met yet: {reason}.{next} Checks left before the task stops: {left}. Continue the original request.",
     "goalNextStep": " Next step: {next}.",
-    "planningInterview": "Planning mode is on: nothing changes until the user approves the plan. Interview the user before planning: read the project and open rounds of 3 to 5 questions with request_decision, kind pergunta, title naming the round and questions = [{\"title\": question, \"options\": [concrete options], \"multi\": true when several apply together, \"recommended\": the option you suggest}]. The user answers the whole round at once and the answers arrive together in the next message. After each round, dig into what stayed vague or ambiguous. When no relevant doubt is left, write the full plan in your reply and call request_decision with kind plano (title naming the plan); approval ends planning and you execute next."
+    "planningInterview": "Planning mode is on: nothing changes until the user approves the plan. Interview the user before planning: read the project and open rounds of 3 to 5 questions with request_decision, kind pergunta, title naming the round and questions = [{\"title\": question, \"options\": [concrete options], \"multi\": true when several apply together, \"recommended\": the option you suggest}]. The user answers the whole round at once and the answers arrive together in the next message. After each round, dig into what stayed vague or ambiguous. When no relevant doubt is left, write the full plan in your reply and call request_decision with kind plano (title naming the plan); approval ends planning and you execute next.",
+    "providerSetup": "Generate ONLY a valid JSON object following Vokia's `ProviderConfig` schema to configure the \"{cliName}\" CLI (base command: `{command}`).\n\nMandatory rules:\n- Never use a shell (`sh -c`, `cmd /C`) or pipes. Every flag must be explicit in arrays.\n- Use `\"protocol\": \"generic-cli\"` for new CLIs (or `\"claude-live\"`, `\"codex-app-server\"`, `\"codex-jsonl\"`, `\"open-code-json\"`, `\"antigravity-stream\"` when compatible).\n- Set `\"toolTransport\"`: `\"mcp-native\"` (if the CLI accepts MCP through a session flag), `\"vokia-cli\"` (default for new CLIs without a per-session MCP flag) or `\"none\"`.\n- Fill `tiers` (`basic`, `intermediate`, `advanced`) with valid models suggested by or compatible with the CLI.\n- Fill `rateLimitPatterns` and `modelUnavailablePatterns` with expected error snippets.\n\nExpected JSON schema:\n{\n  \"id\": \"string-kebab-case\",\n  \"label\": \"Display name\",\n  \"protocol\": \"generic-cli\",\n  \"defaultCommand\": \"{command}\",\n  \"defaultModel\": \"default-model\",\n  \"models\": [\"model-1\", \"model-2\"],\n  \"tiers\": {\n    \"basic\": \"fast-model\",\n    \"intermediate\": \"balanced-model\",\n    \"advanced\": \"advanced-model\"\n  },\n  \"supportsMcp\": false,\n  \"toolTransport\": \"vokia-cli\",\n  \"supportsSandbox\": false,\n  \"reservedFlags\": [],\n  \"rateLimitPatterns\": [\"rate_limit\", \"usage_limit\", \"quota\"],\n  \"modelUnavailablePatterns\": [\"model_not_found\", \"not available\"],\n  \"discovery\": {\n    \"args\": [\"models\"],\n    \"jsonPath\": null,\n    \"cacheFile\": null\n  },\n  \"generic\": {\n    \"promptArgs\": [\"-p\", \"{prompt}\"],\n    \"promptViaStdin\": false,\n    \"modelFlag\": \"--model\",\n    \"dirFlag\": null,\n    \"jsonOutputArgs\": [],\n    \"textJsonPaths\": [],\n    \"errorJsonPaths\": [],\n    \"sandboxArgs\": {}\n  },\n  \"builtinSeed\": false\n}\n\nOutput of `{command} --help`:\n```\n{helpText}\n```"
   },
   "mcpTools": {
     "list_backlog": {
@@ -1705,7 +1706,18 @@
     "invalidCommandQuotes": "Invalid command: unclosed quotes.",
     "emptyCommand": "Provider command cannot be empty.",
     "readFileFailed": "Could not read {path}: {error}",
-    "homeDirUndefined": "User HOME directory is not defined."
+    "homeDirUndefined": "User HOME directory is not defined.",
+    "cliIdRequired": "Provide the provider identifier in 'cli'.",
+    "processStartFailed": "Failed to start the process: {error}",
+    "processWaitFailed": "Failed while waiting for the process: {error}",
+    "timeoutExceeded": "Time limit ({seconds}s) exceeded.",
+    "claudeInitializeFailed": "claude initialize returned an error: {error}",
+    "discoveryCommandFailed": "command returned an error: {error}",
+    "discoveryEmpty": "Discovery returned no models; using the local cache.",
+    "discoveryFailed": "Failed to refresh models ({reason}); keeping the local cache.",
+    "usageLimitReached": "Usage limit reached.",
+    "cliRunFailed": "Failed to run the CLI: {error}",
+    "testPingPrompt": "Reply only OK."
   },
   "dbError": {
     "io": "Could not create data folder {path}: {error}",
