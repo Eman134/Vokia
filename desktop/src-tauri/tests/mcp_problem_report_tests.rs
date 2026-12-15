@@ -58,12 +58,12 @@ fn relato_com_card_fica_no_historico_no_card_e_avisa_o_usuario() {
     let world = world();
     with_language(&world, "pt-BR");
     let project = world.project("a");
-    let Argo = world.leader(project);
-    let card = world.create(&Argo, "Configurar ambiente");
+    let argo = world.leader(project);
+    let card = world.create(&argo, "Configurar ambiente");
     let events = listen_events(&world);
 
     let outcome = world.call(
-        &Argo,
+        &argo,
         "report_problem",
         json!({ "problem": format!("  {PROBLEM}  "), "item_id": card }),
     );
@@ -73,12 +73,12 @@ fn relato_com_card_fica_no_historico_no_card_e_avisa_o_usuario() {
     assert_eq!(outcome.text, RECORDED_PT);
     let recorded = recorded_problems(&world, project);
     assert_eq!(recorded.len(), 1);
-    assert_eq!(recorded[0].0, "Argo");
+    assert_eq!(recorded[0].0, "argo");
     assert_eq!(recorded[0].1.as_deref(), Some(card.as_str()));
     let payload: Value = serde_json::from_str(&recorded[0].2).expect("payload JSON");
     assert_eq!(payload["problem"], PROBLEM);
 
-    let read = world.call(&Argo, "read_card", json!({ "id": card }));
+    let read = world.call(&argo, "read_card", json!({ "id": card }));
     assert!(read.text.contains(&format!("Problema relatado por Argo: {PROBLEM}")), "{}", read.text);
 
     let seen = events.lock().unwrap().clone();
@@ -98,15 +98,15 @@ fn relato_vazio_ou_com_card_inexistente_e_recusado_sem_gravar() {
     let world = world();
     with_language(&world, "pt-BR");
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    let empty = world.call(&Argo, "report_problem", json!({ "problem": "   " }));
+    let empty = world.call(&argo, "report_problem", json!({ "problem": "   " }));
     let unknown = world.call(
-        &Argo,
+        &argo,
         "report_problem",
         json!({ "problem": PROBLEM, "item_id": "nao-existe" }),
     );
-    let missing = world.call(&Argo, "report_problem", json!({}));
+    let missing = world.call(&argo, "report_problem", json!({}));
 
     assert!(empty.is_error);
     assert_eq!(empty.text, "Descreva o problema em problem.");
@@ -122,9 +122,9 @@ fn relato_sem_card_vale_para_worker_e_responde_no_idioma_do_app() {
     let world = world();
     with_language(&world, "en-US");
     let project = world.project("a");
-    let Lumen = world.agent_with_scope("Lumen", "Lumen", project, ToolScope::Worker);
+    let lumen = world.agent_with_scope("lumen", "Lumen", project, ToolScope::Worker);
 
-    let listed = tools_list(&world, &Lumen);
+    let listed = tools_list(&world, &lumen);
     let report = listed
         .iter()
         .find(|tool| tool["name"] == "report_problem")
@@ -135,13 +135,13 @@ fn relato_sem_card_vale_para_worker_e_responde_no_idioma_do_app() {
     );
     assert_eq!(report["inputSchema"]["required"], json!(["problem"]));
 
-    let outcome = world.call(&Lumen, "report_problem", json!({ "problem": PROBLEM }));
+    let outcome = world.call(&lumen, "report_problem", json!({ "problem": PROBLEM }));
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert_eq!(outcome.text, RECORDED_EN);
     let recorded = recorded_problems(&world, project);
     assert_eq!(recorded.len(), 1);
-    assert_eq!(recorded[0].0, "Lumen");
+    assert_eq!(recorded[0].0, "lumen");
     assert_eq!(recorded[0].1, None);
 }
 
@@ -149,12 +149,12 @@ fn relato_sem_card_vale_para_worker_e_responde_no_idioma_do_app() {
 fn tools_list_publica_as_descricoes_no_idioma_do_app() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
     with_language(&world, "en-US");
-    let english = tools_list(&world, &Argo);
+    let english = tools_list(&world, &argo);
     with_language(&world, "pt-BR");
-    let portuguese = tools_list(&world, &Argo);
+    let portuguese = tools_list(&world, &argo);
 
     let description = |tools: &[Value], name: &str| {
         tools

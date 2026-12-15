@@ -260,7 +260,7 @@ fn e2e_full_card_triage_plan_and_memory_graph_flow() {
     let mut card = make_active_card(
         "E2E-1",
         "Implementar autenticação com refresh token",
-        "Flint",
+        "flint",
         "Backlog",
         vec!["src/auth/token.rs", "src/auth/middleware.ts"],
     );
@@ -280,7 +280,7 @@ fn e2e_full_card_triage_plan_and_memory_graph_flow() {
             category: Some("decisao".to_string()),
             files: vec!["src/auth/token.rs".to_string()],
             card_id: Some("E2E-1".to_string()),
-            author: Some("Flint".to_string()),
+            author: Some("flint".to_string()),
             wing: None,
             room: None,
             supersede_id: None,
@@ -305,7 +305,7 @@ fn e2e_full_card_triage_plan_and_memory_graph_flow() {
     assert!(query_res.compact_context.contains("[decisões]"));
 
     // 5. Contexto compacto injetado nas delegações contém decisões, palavras-chave e instruções
-    let compact = build_compact_memory_context(&db, project_id, Some("E2E-1"), Some("Flint"), 2200);
+    let compact = build_compact_memory_context(&db, project_id, Some("E2E-1"), Some("flint"), 2200);
     assert!(compact.contains("[núcleo]"));
     assert!(compact.contains("[palavras-chave]"));
     assert!(compact.contains("memory_graph_query"));
@@ -320,7 +320,7 @@ fn triage_work_steps_and_plan_prepopulate_card_graph_and_prioritize_context() {
     let mut card = make_active_card(
         "TRI-1",
         "Corrigir fila de notificacoes",
-        "Argo",
+        "argo",
         "Backlog",
         vec!["src/notify/queue.rs"],
     );
@@ -331,19 +331,19 @@ fn triage_work_steps_and_plan_prepopulate_card_graph_and_prioritize_context() {
         &db,
         project_id,
         "TRI-1",
-        "Argo",
+        "argo",
         "[work steps]\nfiles (ok): read src/notify/worker.rs\n[end work steps]",
     );
     prepopulate_card_graph_from_plan(
         &db,
         project_id,
         "TRI-1",
-        "Argo",
+        "argo",
         &crate::db::ItemPlanInput {
             state: "proposto".to_string(),
             proposal: Some("Priorizar retry exponencial na fila".to_string()),
             plan: None,
-            agent: Some("Argo".to_string()),
+            agent: Some("argo".to_string()),
             public_id: Some("TRI-1".to_string()),
         },
     );
@@ -353,7 +353,7 @@ fn triage_work_steps_and_plan_prepopulate_card_graph_and_prioritize_context() {
         .iter()
         .any(|e| e.source_node == "card:TRI-1" && e.target_node == "file:src/notify/worker.rs"));
 
-    let compact = build_compact_memory_context(&db, project_id, Some("TRI-1"), Some("Flint"), 2200);
+    let compact = build_compact_memory_context(&db, project_id, Some("TRI-1"), Some("flint"), 2200);
     assert!(compact.contains("[prioridade da task] TRI-1 (alta)"));
     assert!(compact.contains("[contexto triagem]"));
 }

@@ -76,7 +76,7 @@ fn with_plan(db: &Db, project_id: i64, item_id: &str) -> Vec<String> {
                 name: "Plano".to_string(),
                 meta: String::new(),
             }),
-            agent: Some("Argo".to_string()),
+            agent: Some("argo".to_string()),
             public_id: None,
         },
     )

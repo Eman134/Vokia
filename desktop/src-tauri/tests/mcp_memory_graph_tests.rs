@@ -107,11 +107,11 @@ fn fato_com_arquivo_alterado_ou_apagado_volta_marcado_como_evidencia_obsoleta() 
     let repo = Repo::new();
     repo.write("src/auth/token.rs", "pub fn rotate() {}\n");
     let project = project_on_disk(&world, &repo);
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
     let id = saved_id(&save(
         &world,
-        &Argo,
+        &argo,
         json!({
             "fact": "Rotação de refresh token fica em token.rs com revogação em SQLite",
             "category": "decisao",
@@ -120,20 +120,20 @@ fn fato_com_arquivo_alterado_ou_apagado_volta_marcado_como_evidencia_obsoleta() 
     ));
     let query = json!({ "query": "refresh token" });
 
-    let fresh = compact_context(&world, &Argo, query.clone());
+    let fresh = compact_context(&world, &argo, query.clone());
     assert!(fresh.contains("Rotação de refresh token"), "{fresh}");
     assert!(!fresh.contains(STALE_WARNING), "{fresh}");
-    let result = dispatcher_query(&world, &Argo, json!({ "projectId": project, "query": "refresh token" }));
+    let result = dispatcher_query(&world, &argo, json!({ "projectId": project, "query": "refresh token" }));
     assert_eq!(evidence_status(&result, &id).as_deref(), Some("current"));
 
     repo.write("src/auth/token.rs", "pub fn rotate_v2() {}\n");
-    let changed = compact_context(&world, &Argo, query.clone());
+    let changed = compact_context(&world, &argo, query.clone());
     assert!(changed.contains(STALE_WARNING) && changed.contains(STALE_CHANGED), "{changed}");
-    let result = dispatcher_query(&world, &Argo, json!({ "projectId": project, "query": "refresh token" }));
+    let result = dispatcher_query(&world, &argo, json!({ "projectId": project, "query": "refresh token" }));
     assert_eq!(evidence_status(&result, &id).as_deref(), Some("changed"));
 
     std::fs::remove_file(repo.path().join("src/auth/token.rs")).unwrap();
-    let missing = compact_context(&world, &Argo, query);
+    let missing = compact_context(&world, &argo, query);
     assert!(missing.contains(STALE_MISSING), "{missing}");
 }
 
@@ -143,18 +143,18 @@ fn reafirmar_o_fato_com_o_codigo_atual_renova_a_evidencia() {
     let repo = Repo::new();
     repo.write("src/auth/token.rs", "v1\n");
     let project = project_on_disk(&world, &repo);
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     let fact = json!({
         "fact": "Rotação de refresh token fica em token.rs com revogação em SQLite",
         "files": ["src/auth/token.rs"],
     });
-    let id = saved_id(&save(&world, &Argo, fact.clone()));
+    let id = saved_id(&save(&world, &argo, fact.clone()));
 
     repo.write("src/auth/token.rs", "v2\n");
-    let reinforced = saved_id(&save(&world, &Argo, fact));
+    let reinforced = saved_id(&save(&world, &argo, fact));
 
     assert_eq!(reinforced, id, "a deduplicação deveria reforçar a mesma memória");
-    let result = dispatcher_query(&world, &Argo, json!({ "projectId": project, "query": "refresh token" }));
+    let result = dispatcher_query(&world, &argo, json!({ "projectId": project, "query": "refresh token" }));
     assert_eq!(evidence_status(&result, &id).as_deref(), Some("current"));
 }
 
@@ -163,21 +163,21 @@ fn consulta_parafraseada_e_sem_acento_ranqueia_o_fato_relevante_acima_do_casamen
     let world = world();
     let repo = Repo::new();
     let project = project_on_disk(&world, &repo);
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     let relevant = saved_id(&save(
         &world,
-        &Argo,
+        &argo,
         json!({ "fact": "Fila de notificações usa retry exponencial com teto de cinco tentativas", "category": "padrao" }),
     ));
     saved_id(&save(
         &world,
-        &Argo,
+        &argo,
         json!({ "fact": "Painel de configurações mostra a fila de builds do CI em tempo real", "category": "macro" }),
     ));
 
     let result = dispatcher_query(
         &world,
-        &Argo,
+        &argo,
         json!({ "projectId": project, "query": "tentativas exponencial notificacoes fila" }),
     );
 
@@ -190,22 +190,22 @@ fn memoria_antiga_relevante_vira_no_mesmo_com_mais_de_24_memorias_recentes() {
     let world = world();
     let repo = Repo::new();
     let project = project_on_disk(&world, &repo);
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     let old = saved_id(&save(
         &world,
-        &Argo,
+        &argo,
         json!({ "fact": "Criptografia de backups usa chave derivada com argon2id", "category": "padrao" }),
     ));
     world.db().touch_project_memory(project, &old, OLDEST_UPDATE_MS).unwrap();
     for index in 0..RECENT_MEMORIES {
         saved_id(&save(
             &world,
-            &Argo,
+            &argo,
             json!({ "fact": format!("Convenção de layout tela{index:03} usa grade própria"), "category": "padrao" }),
         ));
     }
 
-    let result = dispatcher_query(&world, &Argo, json!({ "projectId": project, "query": "argon2id backups" }));
+    let result = dispatcher_query(&world, &argo, json!({ "projectId": project, "query": "argon2id backups" }));
 
     let node_id = format!("memory:{old}");
     let nodes = result["nodes"].as_array().expect("nós");
@@ -217,15 +217,15 @@ fn relacao_tipada_valida_vira_aresta_e_intent_filtra_o_que_e_seguido() {
     let world = world();
     let repo = Repo::new();
     let project = project_on_disk(&world, &repo);
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     let base = saved_id(&save(
         &world,
-        &Argo,
+        &argo,
         json!({ "fact": "Camada de sincronização offline guarda operações pendentes em fila local", "category": "padrao" }),
     ));
     let dependent = saved_id(&save(
         &world,
-        &Argo,
+        &argo,
         json!({
             "fact": "Resolução de conflitos do editor colaborativo reaplica operações pendentes",
             "category": "padrao",
@@ -244,7 +244,7 @@ fn relacao_tipada_valida_vira_aresta_e_intent_filtra_o_que_e_seguido() {
 
     let result = dispatcher_query(
         &world,
-        &Argo,
+        &argo,
         json!({ "projectId": project, "query": "conflitos editor colaborativo", "intent": "dependencies" }),
     );
     let kinds: Vec<&str> = result["edges"]
@@ -264,7 +264,7 @@ fn relacao_tipada_valida_vira_aresta_e_intent_filtra_o_que_e_seguido() {
 
     let via_mcp = compact_context(
         &world,
-        &Argo,
+        &argo,
         json!({ "query": "conflitos editor colaborativo", "intent": "dependencies" }),
     );
     assert!(via_mcp.contains("Resolução de conflitos"), "{via_mcp}");
@@ -275,12 +275,12 @@ fn relacao_invalida_e_recusada_com_detalhe_e_nada_e_gravado() {
     let world = world();
     let repo = Repo::new();
     let project = project_on_disk(&world, &repo);
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     let fact = "Exportação de relatórios roda em worker separado do processo principal";
 
     let bad_predicate = save(
         &world,
-        &Argo,
+        &argo,
         json!({ "fact": fact, "relations": [{ "to": "card:item-1", "predicate": "blocks" }] }),
     );
     assert!(bad_predicate.is_error);
@@ -292,7 +292,7 @@ fn relacao_invalida_e_recusada_com_detalhe_e_nada_e_gravado() {
 
     let bad_target = save(
         &world,
-        &Argo,
+        &argo,
         json!({ "fact": fact, "relations": [{ "to": "item-1", "predicate": "part_of" }] }),
     );
     assert!(bad_target.is_error);
@@ -300,14 +300,14 @@ fn relacao_invalida_e_recusada_com_detalhe_e_nada_e_gravado() {
 
     let unknown_memory = save(
         &world,
-        &Argo,
+        &argo,
         json!({ "fact": fact, "relations": [{ "to": "memory:mem-inexistente", "predicate": "contradicts" }] }),
     );
     assert!(unknown_memory.is_error);
     assert!(unknown_memory.text.contains("mem-inexistente"), "{}", unknown_memory.text);
 
     assert!(world.db().list_project_memories(project).unwrap().is_empty());
-    let intent = world.call(&Argo, "memory_graph_query", json!({ "query": "x", "intent": "porque" }));
+    let intent = world.call(&argo, "memory_graph_query", json!({ "query": "x", "intent": "porque" }));
     assert!(intent.is_error);
     assert!(intent.text.contains("porque") && intent.text.contains("dependencies"), "{}", intent.text);
 }
@@ -317,14 +317,14 @@ fn chamada_legada_sem_intent_nem_relations_continua_funcionando() {
     let world = world();
     let repo = Repo::new();
     let project = project_on_disk(&world, &repo);
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
     saved_id(&save(
         &world,
-        &Argo,
+        &argo,
         json!({ "fact": "Uploads grandes vão em partes de oito megabytes", "category": "macro", "keywords": ["upload"], "card_id": "item-9" }),
     ));
-    let context = compact_context(&world, &Argo, json!({ "query": "upload", "limit": 5 }));
+    let context = compact_context(&world, &argo, json!({ "query": "upload", "limit": 5 }));
 
     assert!(context.contains("[memórias]") && context.contains("oito megabytes"), "{context}");
 }
@@ -334,10 +334,10 @@ fn fato_fixado_grava_arestas_com_confianca_maior_que_o_afirmado_comum() {
     let world = world();
     let repo = Repo::new();
     let project = project_on_disk(&world, &repo);
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     let pinned = saved_id(&save(
         &world,
-        &Argo,
+        &argo,
         json!({ "fact": "Arquitetura hexagonal separa domínio de adaptadores", "category": "macro", "card_id": "item-2" }),
     ));
 
@@ -355,10 +355,10 @@ fn dispatcher_salva_relacao_tipada_em_camel_case() {
     let repo = Repo::new();
     repo.write("src/sync.rs", "pub fn flush() {}\n");
     let project = project_on_disk(&world, &repo);
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
     let outcome = world.call(
-        &Argo,
+        &argo,
         "app_command_call",
         json!({
             "name": "memory_graph_save",
@@ -377,6 +377,6 @@ fn dispatcher_salva_relacao_tipada_em_camel_case() {
     let source = format!("memory:{id}");
     assert!(edges.iter().any(|e| e.source_node == source && e.relation == "part_of" && e.target_node == "file:src/sync.rs"));
     assert!(edges.iter().any(|e| e.source_node == source && e.relation == "about_card" && e.target_node == "card:item-4"));
-    let result = dispatcher_query(&world, &Argo, json!({ "projectId": project, "query": "flush sincronização" }));
+    let result = dispatcher_query(&world, &argo, json!({ "projectId": project, "query": "flush sincronização" }));
     assert_eq!(evidence_status(&result, &id).as_deref(), Some("current"));
 }

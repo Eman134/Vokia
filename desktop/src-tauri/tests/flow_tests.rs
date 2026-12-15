@@ -155,7 +155,7 @@ mod dispatch {
             setup.app.handle(),
             &state,
             PROJECT,
-            &agent("Lumen"),
+            &agent("lumen"),
             REQUEST,
             RequestContext::new(None, None, None),
             max_instances,
@@ -188,7 +188,7 @@ mod dispatch {
     #[test]
     fn no_teto_de_max_parallel_a_delegacao_espera_no_projeto_e_nao_inicia_fluxo() {
         let setup = setup();
-        mark_running(&setup, &[agent("Argo")]);
+        mark_running(&setup, &[agent("argo")]);
 
         dispatch(&setup, 2, 1);
 
@@ -199,7 +199,7 @@ mod dispatch {
     #[test]
     fn instancia_livre_da_replica_tambem_espera_quando_o_teto_ja_esta_cheio() {
         let setup = setup();
-        mark_running(&setup, &[agent("Lumen"), agent("Argo")]);
+        mark_running(&setup, &[agent("lumen"), agent("argo")]);
 
         dispatch(&setup, 2, 2);
 
@@ -210,11 +210,11 @@ mod dispatch {
     #[test]
     fn todas_as_instancias_ocupadas_enfileiram_na_base_sem_esperar_o_teto() {
         let setup = setup();
-        mark_running(&setup, &[agent("Lumen"), replica_id(&agent("Lumen"), 2)]);
+        mark_running(&setup, &[agent("lumen"), replica_id(&agent("lumen"), 2)]);
 
         dispatch(&setup, 2, 8);
 
-        assert_eq!(queued_on(&setup, agent("Lumen")), 1);
+        assert_eq!(queued_on(&setup, agent("lumen")), 1);
         assert!(waiting_texts(&setup).is_empty());
         assert_eq!(running_count(&setup), 2);
     }
@@ -270,7 +270,7 @@ mod dispatch {
         crate::orchestrator::emit::emit_error_message(
             setup.app.handle(),
             project_id,
-            Speaker::from(agent("Lumen")),
+            Speaker::from(agent("lumen")),
             crate::orchestrator::emit::MessageScope {
                 channel_id: Some(9),
                 item_id: None,
@@ -290,7 +290,7 @@ mod dispatch {
                 is_error,
                 ..
             } => {
-                assert_eq!(*from, Speaker::from(agent("Lumen")));
+                assert_eq!(*from, Speaker::from(agent("lumen")));
                 assert_eq!(*to, Speaker::User);
                 assert_eq!(
                     text,
@@ -336,7 +336,7 @@ mod dispatch {
             setup.app.handle(),
             project_id,
             Speaker::from(agent("ember")),
-            Speaker::from(agent("Lumen")),
+            Speaker::from(agent("lumen")),
             "faça a tela",
             MessageScope {
                 channel_id: Some(4),
@@ -352,7 +352,7 @@ mod dispatch {
         match history.as_slice() {
             [crate::events::VokiaEvent::Message { from, to, channel_id, item_id, .. }] => {
                 assert_eq!(*from, Speaker::from(agent("ember")));
-                assert_eq!(*to, Speaker::from(agent("Lumen")));
+                assert_eq!(*to, Speaker::from(agent("lumen")));
                 assert_eq!(*channel_id, Some(4), "o canal do fluxo vale também entre agentes");
                 assert_eq!(item_id.as_deref(), Some("PP-1"));
             }
@@ -370,7 +370,7 @@ mod dispatch {
             setup.app.handle(),
             project_id,
             Speaker::from(agent("ember")),
-            Speaker::from(agent("Lumen")),
+            Speaker::from(agent("lumen")),
             "conversa solta",
             MessageScope::default(),
             None,
@@ -451,20 +451,20 @@ mod waiting_reconcile {
     fn agente_em_waiting_sem_motivo_ativo_volta_para_idle() {
         let world = world();
         let state = world.app.state::<AppState>();
-        let Flint = agent("Flint");
+        let flint = agent("flint");
 
-        emit_state(world.app.handle(), PROJECT, Flint.clone(), AgentState::Waiting, None).unwrap();
-        assert_eq!(last_state_for(&world, "Flint").as_deref(), Some("waiting"));
+        emit_state(world.app.handle(), PROJECT, flint.clone(), AgentState::Waiting, None).unwrap();
+        assert_eq!(last_state_for(&world, "flint").as_deref(), Some("waiting"));
 
         reconcile_waiting(world.app.handle(), &state, PROJECT);
 
-        assert_eq!(last_state_for(&world, "Flint").as_deref(), Some("idle"));
+        assert_eq!(last_state_for(&world, "flint").as_deref(), Some("idle"));
         assert!(!state
             .flow
             .lock()
             .unwrap()
             .agent_states
-            .contains_key(&(PROJECT, Flint)));
+            .contains_key(&(PROJECT, flint)));
     }
 
     #[test]
@@ -472,11 +472,11 @@ mod waiting_reconcile {
         let world = world();
         let state = world.app.state::<AppState>();
         let ember = agent("ember");
-        let Argo = agent("Argo");
-        let Lumen = agent("Lumen");
-        let Flint = agent("Flint");
+        let argo = agent("argo");
+        let lumen = agent("lumen");
+        let flint = agent("flint");
 
-        for a in [&ember, &Argo, &Lumen, &Flint] {
+        for a in [&ember, &argo, &lumen, &flint] {
             emit_state(world.app.handle(), PROJECT, a.clone(), AgentState::Waiting, None).unwrap();
         }
 
@@ -488,12 +488,12 @@ mod waiting_reconcile {
             let mut flow = state.flow.lock().unwrap();
             flow.pending.insert(ember_key.clone(), VecDeque::new());
             flow.turn_waiters
-                .insert(ember_key.clone(), vec![Flint.clone()]);
+                .insert(ember_key.clone(), vec![flint.clone()]);
             flow.batches.insert(
                 1,
                 Batch {
                     project_id: PROJECT,
-                    leader: Argo.clone(),
+                    leader: argo.clone(),
                     objective: "obj".to_string(),
                     variables: Vec::new(),
                     channel_id: None,
@@ -512,7 +512,7 @@ mod waiting_reconcile {
         state.decisions.lock().unwrap().insert(
             99,
             PendingDecision {
-                agent: Lumen.clone(),
+                agent: lumen.clone(),
                 project_id: PROJECT,
                 kind: DecisionKind::Pergunta,
                 title: "t".to_string(),
@@ -526,7 +526,7 @@ mod waiting_reconcile {
         );
 
         reconcile_waiting(world.app.handle(), &state, PROJECT);
-        for name in ["ember", "Argo", "Lumen", "Flint"] {
+        for name in ["ember", "argo", "lumen", "flint"] {
             assert_eq!(
                 last_state_for(&world, name).as_deref(),
                 Some("waiting"),
@@ -543,7 +543,7 @@ mod waiting_reconcile {
         state.decisions.lock().unwrap().remove(&99);
 
         reconcile_waiting(world.app.handle(), &state, PROJECT);
-        for name in ["ember", "Argo", "Lumen", "Flint"] {
+        for name in ["ember", "argo", "lumen", "flint"] {
             assert_eq!(
                 last_state_for(&world, name).as_deref(),
                 Some("idle"),
@@ -556,17 +556,17 @@ mod waiting_reconcile {
     fn abandon_flow_reconcilia_agente_preso_em_waiting() {
         let world = world();
         let state = world.app.state::<AppState>();
-        let Lumen = agent("Lumen");
+        let lumen = agent("lumen");
         let key = SessionKey {
             project_id: PROJECT,
-            agent: Lumen.clone(),
+            agent: lumen.clone(),
         };
         state.flow.lock().unwrap().pending.insert(key.clone(), VecDeque::new());
-        emit_state(world.app.handle(), PROJECT, Lumen, AgentState::Waiting, None).unwrap();
+        emit_state(world.app.handle(), PROJECT, lumen, AgentState::Waiting, None).unwrap();
 
         abandon_flow(world.app.handle(), &state, &key, None);
 
-        assert_eq!(last_state_for(&world, "Lumen").as_deref(), Some("idle"));
+        assert_eq!(last_state_for(&world, "lumen").as_deref(), Some("idle"));
     }
 
     #[tokio::test]
@@ -599,11 +599,11 @@ mod waiting_reconcile {
             .expect("in review");
 
         let state = world.app.state::<AppState>();
-        let Argo = agent("Argo");
+        let argo = agent("argo");
         state.decisions.lock().unwrap().insert(
             7,
             PendingDecision {
-                agent: Argo.clone(),
+                agent: argo.clone(),
                 project_id: project.id,
                 kind: DecisionKind::Validacao,
                 title: "Validação final".to_string(),
@@ -615,13 +615,13 @@ mod waiting_reconcile {
                 channel_id: None,
             },
         );
-        emit_state(world.app.handle(), project.id, Argo, AgentState::Waiting, None).unwrap();
+        emit_state(world.app.handle(), project.id, argo, AgentState::Waiting, None).unwrap();
 
         answer_decision(world.app.handle(), &state, 7, "Concluir")
             .await
             .expect("concluir validacao");
 
-        assert_eq!(last_state_for(&world, "Argo").as_deref(), Some("idle"));
+        assert_eq!(last_state_for(&world, "argo").as_deref(), Some("idle"));
     }
 }
 
@@ -659,8 +659,8 @@ mod parallel_improvements {
         let (app, dir) = setup();
         let state = app.state::<AppState>();
 
-        let lock_a = state.sessions.task_lock(1, "agent:Argo:PP-1");
-        let lock_b = state.sessions.task_lock(1, "agent:Argo-2:PP-2");
+        let lock_a = state.sessions.task_lock(1, "agent:argo:PP-1");
+        let lock_b = state.sessions.task_lock(1, "agent:argo-2:PP-2");
         let _guard_a = lock_a.lock_owned().await;
         let acquired_b = tokio::time::timeout(Duration::from_millis(100), lock_b.lock_owned()).await;
         assert!(acquired_b.is_ok(), "réplica/card distinto não pode esperar task_lock");
@@ -671,18 +671,18 @@ mod parallel_improvements {
     fn replica_ociosa_faz_work_stealing_da_fila_da_instancia_base() {
         let (app, dir) = setup();
         let state = app.state::<AppState>();
-        let Lumen = agent("Lumen");
-        let vexa_2 = replica_id(&Lumen, 2);
+        let lumen = agent("lumen");
+        let vexa_2 = replica_id(&lumen, 2);
         {
             let mut flow = state.flow.lock().unwrap();
-            flow.pending.insert(SessionKey { project_id: 1, agent: Lumen.clone() }, VecDeque::new());
+            flow.pending.insert(SessionKey { project_id: 1, agent: lumen.clone() }, VecDeque::new());
             flow.pending.insert(SessionKey { project_id: 1, agent: vexa_2.clone() }, VecDeque::new());
         }
         dispatch_request(
             app.handle(),
             &state,
             1,
-            &Lumen,
+            &lumen,
             "pedido-roubavel",
             RequestContext::new(None, None, None),
             2,
@@ -692,7 +692,7 @@ mod parallel_improvements {
 
         let stolen = next_job(&state, SessionKey { project_id: 1, agent: vexa_2.clone() })
             .expect("next_job")
-            .expect("Lumen-2 deveria roubar o pedido da fila de Lumen");
+            .expect("lumen-2 deveria roubar o pedido da fila de lumen");
         assert_eq!(stolen.text, "pedido-roubavel");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -701,20 +701,20 @@ mod parallel_improvements {
     fn agente_em_waiting_nao_consome_vaga_de_max_parallel() {
         let (app, dir) = setup();
         let state = app.state::<AppState>();
-        let Argo = agent("Argo");
-        let Lumen = agent("Lumen");
+        let argo = agent("argo");
+        let lumen = agent("lumen");
         {
             let mut flow = state.flow.lock().unwrap();
-            flow.pending.insert(SessionKey { project_id: 1, agent: Argo.clone() }, VecDeque::new());
-            flow.pending.insert(SessionKey { project_id: 1, agent: Lumen.clone() }, VecDeque::new());
-            flow.agent_states.insert((1, Argo), AgentState::Waiting);
+            flow.pending.insert(SessionKey { project_id: 1, agent: argo.clone() }, VecDeque::new());
+            flow.pending.insert(SessionKey { project_id: 1, agent: lumen.clone() }, VecDeque::new());
+            flow.agent_states.insert((1, argo), AgentState::Waiting);
         }
 
         dispatch_request(
             app.handle(),
             &state,
             1,
-            &Lumen,
+            &lumen,
             "segundo-worker",
             RequestContext::new(None, None, None),
             2,
@@ -725,9 +725,9 @@ mod parallel_improvements {
         let flow = state.flow.lock().unwrap();
         assert!(
             flow.waiting.get(&1).is_none_or(VecDeque::is_empty),
-            "Lumen-2 deveria iniciar sem ir para waiting quando Argo está apenas Waiting"
+            "lumen-2 deveria iniciar sem ir para waiting quando argo está apenas Waiting"
         );
-        assert!(flow.pending.contains_key(&SessionKey { project_id: 1, agent: replica_id(&Lumen, 2) }));
+        assert!(flow.pending.contains_key(&SessionKey { project_id: 1, agent: replica_id(&lumen, 2) }));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -760,16 +760,16 @@ mod parallel_improvements {
     fn queue_metrics_reporta_filas_e_esperas_com_motivo() {
         let (app, dir) = setup();
         let state = app.state::<AppState>();
-        let Lumen = agent("Lumen");
+        let lumen = agent("lumen");
         {
             let mut flow = state.flow.lock().unwrap();
-            flow.pending.insert(SessionKey { project_id: 1, agent: Lumen.clone() }, VecDeque::new());
+            flow.pending.insert(SessionKey { project_id: 1, agent: lumen.clone() }, VecDeque::new());
         }
         dispatch_request(
             app.handle(),
             &state,
             1,
-            &Lumen,
+            &lumen,
             "espera-teto",
             RequestContext::new(None, Some("PP-9".to_string()), None),
             2,
@@ -1028,7 +1028,7 @@ mod orchestration_continuity {
                     state: "proposto".to_string(),
                     proposal: Some(TWO_STAGE_PLAN.to_string()),
                     plan: None,
-                    agent: Some("Argo".to_string()),
+                    agent: Some("argo".to_string()),
                     public_id: None,
                 },
             );
@@ -1201,8 +1201,8 @@ mod orchestration_continuity {
         }
     }
 
-    fn Flint() -> Agent {
-        Agent::from_stored("Flint").expect("Flint")
+    fn flint() -> Agent {
+        Agent::from_stored("flint").expect("flint")
     }
 
     fn activated(project_id: i64, agent: &Agent, item: &str, age: Duration) -> ActiveDelegation {
@@ -1381,7 +1381,7 @@ mod orchestration_continuity {
                 "state": "vinculado",
                 "proposal": TWO_STAGE_PLAN,
                 "plan": { "id": item, "name": "Plano", "meta": "aceito" },
-                "agent": "Argo",
+                "agent": "argo",
             }))
             .expect("plano vinculado"),
         );
@@ -1393,18 +1393,18 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Argo = Agent::argo();
-        let Lumen = Agent::lumen();
+        let argo = Agent::argo();
+        let lumen = Agent::lumen();
         world.open_branches(project, &item, 1);
-        world.hold_leader_waiting(project, &Argo);
-        let key = SessionKey { project_id: project, agent: Lumen.clone() };
-        let mut outcome = branch(&item, Some(&Argo));
+        world.hold_leader_waiting(project, &argo);
+        let key = SessionKey { project_id: project, agent: lumen.clone() };
+        let mut outcome = branch(&item, Some(&argo));
         outcome.parallel_result = Some("Botão entregue".to_string());
 
         release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
 
-        let queued = world.wait_wake(project, &Argo).await;
-        let name = world.team().name_of(&Lumen).to_string();
+        let queued = world.wait_wake(project, &argo).await;
+        let name = world.team().name_of(&lumen).to_string();
         assert_eq!(queued.len(), 1, "um único wake: {queued:?}");
         assert!(
             queued[0].starts_with(&format!("A delegação para {name} no card {item} foi concluída:\n\nBotão entregue\n\n")),
@@ -1434,15 +1434,15 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let ember = Agent::ember();
-        let Lumen = Agent::lumen();
+        let lumen = Agent::lumen();
         world.hold_leader_waiting(project, &ember);
-        let key = SessionKey { project_id: project, agent: Lumen.clone() };
+        let key = SessionKey { project_id: project, agent: lumen.clone() };
         let mut outcome = notice(&ember);
         outcome.parallel_result = Some("Oi!".to_string());
 
         release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
 
-        let name = world.team().name_of(&Lumen).to_string();
+        let name = world.team().name_of(&lumen).to_string();
         assert_eq!(world.wait_wake(project, &ember).await, [format!("{name} respondeu ao seu aviso:\n\nOi!")]);
     }
 
@@ -1450,17 +1450,17 @@ mod orchestration_continuity {
     async fn aviso_interrompido_avisa_quem_avisou() {
         let world = world();
         let project = world.project();
-        let Argo = Agent::argo();
-        let Lumen = Agent::lumen();
-        world.hold_leader_waiting(project, &Argo);
-        let key = SessionKey { project_id: project, agent: Lumen.clone() };
-        let mut outcome = notice(&Argo);
+        let argo = Agent::argo();
+        let lumen = Agent::lumen();
+        world.hold_leader_waiting(project, &argo);
+        let key = SessionKey { project_id: project, agent: lumen.clone() };
+        let mut outcome = notice(&argo);
         outcome.stopped = Some("conexão caiu".to_string());
 
         release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
 
-        let name = world.team().name_of(&Lumen).to_string();
-        assert_eq!(world.wait_wake(project, &Argo).await, [format!("O aviso para {name} foi interrompido: conexão caiu.")]);
+        let name = world.team().name_of(&lumen).to_string();
+        assert_eq!(world.wait_wake(project, &argo).await, [format!("O aviso para {name} foi interrompido: conexão caiu.")]);
     }
 
     #[tokio::test]
@@ -1468,19 +1468,19 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Argo = Agent::argo();
-        let Lumen = Agent::lumen();
+        let argo = Agent::argo();
+        let lumen = Agent::lumen();
         world.open_branches(project, &item, 2);
-        world.hold_leader_waiting(project, &Argo);
-        let key = SessionKey { project_id: project, agent: Lumen.clone() };
-        let mut outcome = branch(&item, Some(&Argo));
+        world.hold_leader_waiting(project, &argo);
+        let key = SessionKey { project_id: project, agent: lumen.clone() };
+        let mut outcome = branch(&item, Some(&argo));
         outcome.stopped = Some("conexão caiu".to_string());
 
         release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
 
-        let name = world.team().name_of(&Lumen).to_string();
+        let name = world.team().name_of(&lumen).to_string();
         assert_eq!(
-            world.wait_wake(project, &Argo).await,
+            world.wait_wake(project, &argo).await,
             [format!(
                 "A delegação para {name} no card {item} foi interrompida: conexão caiu. Avalie o estado atual, retome ou redelegue a etapa pendente."
             )]
@@ -1493,17 +1493,17 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Argo = Agent::argo();
+        let argo = Agent::argo();
         world.open_branches(project, &item, 2);
-        world.hold_leader_waiting(project, &Argo);
+        world.hold_leader_waiting(project, &argo);
         let key = SessionKey { project_id: project, agent: Agent::lumen() };
-        let mut outcome = branch(&item, Some(&Argo));
+        let mut outcome = branch(&item, Some(&argo));
         outcome.stopped = Some("limite de uso".to_string());
         outcome.paused = true;
 
         release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
 
-        assert!(world.queue_after_settle(project, &Argo).await.is_empty());
+        assert!(world.queue_after_settle(project, &argo).await.is_empty());
     }
 
     #[tokio::test]
@@ -1511,17 +1511,17 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Argo = Agent::argo();
+        let argo = Agent::argo();
         world.open_branches(project, &item, 1);
-        world.hold_leader_waiting(project, &Argo);
-        world.open_decision_for(project, &Argo, None);
+        world.hold_leader_waiting(project, &argo);
+        world.open_decision_for(project, &argo, None);
         let key = SessionKey { project_id: project, agent: Agent::lumen() };
-        let mut outcome = branch(&item, Some(&Argo));
+        let mut outcome = branch(&item, Some(&argo));
         outcome.parallel_result = Some("feito".to_string());
 
         release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
 
-        assert!(world.queue_after_settle(project, &Argo).await.is_empty());
+        assert!(world.queue_after_settle(project, &argo).await.is_empty());
     }
 
     #[tokio::test]
@@ -1529,17 +1529,17 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Argo = Agent::argo();
+        let argo = Agent::argo();
         world.open_branches(project, &item, 1);
-        world.hold_leader_waiting(project, &Argo);
-        world.mark_busy(project, &Argo);
+        world.hold_leader_waiting(project, &argo);
+        world.mark_busy(project, &argo);
         let key = SessionKey { project_id: project, agent: Agent::lumen() };
-        let mut outcome = branch(&item, Some(&Argo));
+        let mut outcome = branch(&item, Some(&argo));
         outcome.parallel_result = Some("feito".to_string());
 
         release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
 
-        assert!(world.queue_after_settle(project, &Argo).await.is_empty());
+        assert!(world.queue_after_settle(project, &argo).await.is_empty());
     }
 
     #[test]
@@ -1547,14 +1547,14 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Lumen = Agent::lumen();
+        let lumen = Agent::lumen();
         world.open_branches(project, &item, 1);
-        world.run_session(project, &Lumen, &item, AgentState::Thinking);
-        world.register_delegation(activated(project, &Lumen, &item, PING + Duration::from_secs(5)));
+        world.run_session(project, &lumen, &item, AgentState::Thinking);
+        world.register_delegation(activated(project, &lumen, &item, PING + Duration::from_secs(5)));
 
         sweep_silent_delegations(world.app.handle());
 
-        let (retries, elapsed) = world.delegation_of(project, &Lumen, &item).expect("segue monitorada");
+        let (retries, elapsed) = world.delegation_of(project, &lumen, &item).expect("segue monitorada");
         assert_eq!(retries, 0);
         assert!(elapsed < PING, "o relógio recomeça enquanto o agente trabalha");
         assert!(world.errors().is_empty());
@@ -1565,17 +1565,17 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Argo = Agent::argo();
-        let Lumen = Agent::lumen();
-        world.owned_by(project, &item, &Argo);
+        let argo = Agent::argo();
+        let lumen = Agent::lumen();
+        world.owned_by(project, &item, &argo);
         world.open_branches(project, &item, 1);
-        world.hold_leader_waiting(project, &Argo);
-        world.defer(project, &Argo, Some(&item), None, &[71], RequestOutcome::Finished);
-        world.register_delegation(activated(project, &Lumen, &item, PING + Duration::from_secs(1)));
+        world.hold_leader_waiting(project, &argo);
+        world.defer(project, &argo, Some(&item), None, &[71], RequestOutcome::Finished);
+        world.register_delegation(activated(project, &lumen, &item, PING + Duration::from_secs(1)));
 
         sweep_silent_delegations(world.app.handle());
 
-        assert_eq!(world.delegation_of(project, &Lumen, &item).map(|(retries, _)| retries), Some(1));
+        assert_eq!(world.delegation_of(project, &lumen, &item).map(|(retries, _)| retries), Some(1));
         assert!(world.errors().is_empty());
         assert!(world.settled().is_empty());
 
@@ -1584,19 +1584,19 @@ mod orchestration_continuity {
             let mut flow = state.flow.lock().unwrap();
             let entry = flow
                 .active_delegations
-                .get_mut(&(project, Lumen.clone(), Some(item.clone())))
+                .get_mut(&(project, lumen.clone(), Some(item.clone())))
                 .expect("delegação ainda monitorada");
             entry.retries = MAX_WATCHDOG_RETRIES;
             entry.created_at = Instant::now().checked_sub(PING + Duration::from_secs(1)).unwrap();
         }
         sweep_silent_delegations(world.app.handle());
 
-        let message = format!("O agente {} interrompeu a delegação do card {item} sem concluir.", Lumen.as_str());
-        assert!(world.delegation_of(project, &Lumen, &item).is_none());
+        let message = format!("O agente {} interrompeu a delegação do card {item} sem concluir.", lumen.as_str());
+        assert!(world.delegation_of(project, &lumen, &item).is_none());
         assert_eq!(world.errors(), [message.clone()]);
         assert_eq!(world.branch_count(project, &item), None);
         assert_eq!(world.settled(), [(71, "failed".to_string())]);
-        let queued = world.wait_wake(project, &Argo).await;
+        let queued = world.wait_wake(project, &argo).await;
         assert_eq!(queued.len(), 1, "{queued:?}");
         assert!(queued[0].contains(&format!("no card {item} parou de responder: {message}")), "{}", queued[0]);
     }
@@ -1606,12 +1606,12 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Lumen = Agent::lumen();
-        world.register_delegation(activated(project, &Lumen, &item, PING + Duration::from_secs(1)));
+        let lumen = Agent::lumen();
+        world.register_delegation(activated(project, &lumen, &item, PING + Duration::from_secs(1)));
 
         sweep_silent_delegations(world.app.handle());
 
-        assert!(world.delegation_of(project, &Lumen, &item).is_none());
+        assert!(world.delegation_of(project, &lumen, &item).is_none());
         assert!(world.errors().is_empty());
     }
 
@@ -1620,17 +1620,17 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Lumen = Agent::lumen();
-        let Argo = Agent::argo();
+        let lumen = Agent::lumen();
+        let argo = Agent::argo();
         world.open_branches(project, &item, 1);
-        world.register_delegation(activated(project, &Lumen, &item, PING + Duration::from_secs(1)));
-        world.state().flow.lock().unwrap().defer_wake(project, Argo.clone(), wake(&Argo, &Lumen, Some(&item), "retome"));
+        world.register_delegation(activated(project, &lumen, &item, PING + Duration::from_secs(1)));
+        world.state().flow.lock().unwrap().defer_wake(project, argo.clone(), wake(&argo, &lumen, Some(&item), "retome"));
 
         let stopped = stop_task_flow(world.app.handle(), &world.state(), project, &item).await.unwrap();
         sweep_silent_delegations(world.app.handle());
 
         assert!(stopped);
-        assert!(world.delegation_of(project, &Lumen, &item).is_none());
+        assert!(world.delegation_of(project, &lumen, &item).is_none());
         assert_eq!(world.branch_count(project, &item), None);
         assert!(world.errors().is_empty());
         assert_eq!(world.column(project, &item).as_deref(), Some("Ready"), "card parado sai de execução");
@@ -1643,11 +1643,11 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        world.register_delegation(activated(project, &Flint(), &item, Duration::ZERO));
+        world.register_delegation(activated(project, &flint(), &item, Duration::ZERO));
 
         assert!(!stage_is_moving(&world.state(), project, &item, &Agent::lumen()));
 
-        world.run_session(project, &Flint(), "outro-card", AgentState::Thinking);
+        world.run_session(project, &flint(), "outro-card", AgentState::Thinking);
         assert!(stage_is_moving(&world.state(), project, &item, &Agent::lumen()));
     }
 
@@ -1691,13 +1691,13 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Argo = Agent::argo();
+        let argo = Agent::argo();
         world.open_branches(project, &item, 1);
 
         for outcome in [RequestOutcome::Finished, RequestOutcome::Paused, RequestOutcome::Finished] {
-            world.defer(project, &Argo, Some(&item), None, &[21], outcome);
+            world.defer(project, &argo, Some(&item), None, &[21], outcome);
         }
-        world.defer(project, &Argo, Some(&item), None, &[22], RequestOutcome::Finished);
+        world.defer(project, &argo, Some(&item), None, &[22], RequestOutcome::Finished);
         close_branch(&world.state(), project, &item, false);
         world.flush_card(project, &item);
 
@@ -1724,16 +1724,16 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Argo = Agent::argo();
-        world.hold_leader_waiting(project, &Argo);
+        let argo = Agent::argo();
+        world.hold_leader_waiting(project, &argo);
         world.open_branches(project, &item, 2);
-        world.defer(project, &Argo, Some(&item), None, &[41], RequestOutcome::Finished);
+        world.defer(project, &argo, Some(&item), None, &[41], RequestOutcome::Finished);
         let key = SessionKey { project_id: project, agent: Agent::lumen() };
 
-        release_branch(world.app.handle(), &world.state(), &world.team(), &key, branch(&item, Some(&Argo))).await;
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, branch(&item, Some(&argo))).await;
         assert!(world.settled().is_empty(), "um ramo ainda aberto segura o settlement");
 
-        release_branch(world.app.handle(), &world.state(), &world.team(), &key, branch(&item, Some(&Argo))).await;
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, branch(&item, Some(&argo))).await;
         assert_eq!(world.settled(), [(41, "finished".to_string())]);
     }
 
@@ -1742,10 +1742,10 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Lumen = Agent::lumen();
+        let lumen = Agent::lumen();
         world.open_branches(project, &item, 1);
-        world.defer(project, &Lumen, Some(&item), None, &[51], RequestOutcome::Finished);
-        let key = SessionKey { project_id: project, agent: Lumen.clone() };
+        world.defer(project, &lumen, Some(&item), None, &[51], RequestOutcome::Finished);
+        let key = SessionKey { project_id: project, agent: lumen.clone() };
         world.state().flow.lock().unwrap().pending.insert(
             key.clone(),
             VecDeque::from([QueuedJob {
@@ -1767,10 +1767,10 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Argo = Agent::argo();
+        let argo = Agent::argo();
         world.open_branches(project, &item, 1);
-        let batch_id = open_batch(&world.state(), batch(project, &Argo, Some(&item), 2)).unwrap();
-        world.defer(project, &Argo, Some(&item), Some(batch_id), &[61], RequestOutcome::Finished);
+        let batch_id = open_batch(&world.state(), batch(project, &argo, Some(&item), 2)).unwrap();
+        world.defer(project, &argo, Some(&item), Some(batch_id), &[61], RequestOutcome::Finished);
         world.state().flow.lock().unwrap().deferred_batch_settlements.insert(
             batch_id,
             vec![DeferredSettlement { run_id: 62, project_id: project, outcome: RequestOutcome::Finished }],
@@ -1790,9 +1790,9 @@ mod orchestration_continuity {
     fn lote_sem_card_segura_o_settlement_ate_a_juncao() {
         let world = world();
         let project = world.project();
-        let Argo = Agent::argo();
-        world.hold_leader_waiting(project, &Argo);
-        let batch_id = open_batch(&world.state(), batch(project, &Argo, None, 1)).unwrap();
+        let argo = Agent::argo();
+        world.hold_leader_waiting(project, &argo);
+        let batch_id = open_batch(&world.state(), batch(project, &argo, None, 1)).unwrap();
 
         world.defer(project, &Agent::lumen(), None, Some(batch_id), &[81], RequestOutcome::Finished);
         assert!(world.settled().is_empty());
@@ -1811,17 +1811,17 @@ mod orchestration_continuity {
         let project = world.project();
         let item = world.card(project, "In progress");
         let team = world.team();
-        let Argo = Agent::argo();
-        let Lumen = Agent::lumen();
-        world.hold_leader_waiting(project, &Argo);
-        let mut open = batch(project, &Argo, Some(&item), 3);
-        open.dispatched = vec![Lumen.clone(), Flint()];
-        open.started = vec![Lumen.clone(), Flint()];
+        let argo = Agent::argo();
+        let lumen = Agent::lumen();
+        world.hold_leader_waiting(project, &argo);
+        let mut open = batch(project, &argo, Some(&item), 3);
+        open.dispatched = vec![lumen.clone(), flint()];
+        open.started = vec![lumen.clone(), flint()];
         let batch_id = open_batch(&world.state(), open).unwrap();
-        world.defer(project, &Argo, Some(&item), Some(batch_id), &[91], RequestOutcome::Finished);
+        world.defer(project, &argo, Some(&item), Some(batch_id), &[91], RequestOutcome::Finished);
 
         for (agent, text, thinking_ms, call_id, input, output) in
-            [(Lumen.clone(), "tela pronta", 100, "a", 10, 4), (Flint(), "api pronta", 50, "b", 20, 6)]
+            [(lumen.clone(), "tela pronta", 100, "a", 10, 4), (flint(), "api pronta", 50, "b", 20, 6)]
         {
             finish_item(
                 world.app.handle(),
@@ -1845,7 +1845,7 @@ mod orchestration_continuity {
         let join = world
             .events_of("message")
             .into_iter()
-            .find(|event| event["from"] == Argo.as_str() && event["itemId"] == item.as_str())
+            .find(|event| event["from"] == argo.as_str() && event["itemId"] == item.as_str())
             .expect("mensagem da junção");
         assert_eq!(join["usage"]["inputTokens"], 30);
         assert_eq!(join["usage"]["outputTokens"], 10);
@@ -1951,17 +1951,17 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Argo = Agent::argo();
+        let argo = Agent::argo();
         world.open_branches(project, &item, 1);
-        world.hold_leader_waiting(project, &Argo);
-        world.mark_busy(project, &Argo);
+        world.hold_leader_waiting(project, &argo);
+        world.mark_busy(project, &argo);
         let key = SessionKey { project_id: project, agent: Agent::lumen() };
-        let mut outcome = branch(&item, Some(&Argo));
+        let mut outcome = branch(&item, Some(&argo));
         outcome.parallel_result = Some("lote 1 concluido".to_string());
 
         release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
 
-        assert!(world.queue_after_settle(project, &Argo).await.is_empty());
+        assert!(world.queue_after_settle(project, &argo).await.is_empty());
         assert!(
             world
                 .state()
@@ -1969,13 +1969,13 @@ mod orchestration_continuity {
                 .lock()
                 .unwrap()
                 .deferred_wakes
-                .contains_key(&(project, Argo.clone())),
+                .contains_key(&(project, argo.clone())),
             "wake deveria ficar registrado em deferred_wakes"
         );
 
-        batch::flush_deferred_wake(world.app.handle(), &world.state(), project, &Argo);
+        batch::flush_deferred_wake(world.app.handle(), &world.state(), project, &argo);
 
-        let queued = world.wait_wake(project, &Argo).await;
+        let queued = world.wait_wake(project, &argo).await;
         assert_eq!(queued.len(), 1, "{queued:?}");
         assert!(queued[0].contains("lote 1 concluido"), "{}", queued[0]);
         assert!(
@@ -1985,7 +1985,7 @@ mod orchestration_continuity {
                 .lock()
                 .unwrap()
                 .deferred_wakes
-                .contains_key(&(project, Argo)),
+                .contains_key(&(project, argo)),
             "deferred_wakes deve ser limpo após flush"
         );
     }
@@ -1995,8 +1995,8 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Argo = Agent::argo();
-        world.owned_by(project, &item, &Argo);
+        let argo = Agent::argo();
+        world.owned_by(project, &item, &argo);
         world.save_plan(
             project,
             &item,
@@ -2004,17 +2004,17 @@ mod orchestration_continuity {
                 "state": "vinculado",
                 "proposal": TWO_STAGE_PLAN,
                 "plan": { "id": item, "name": "Plano", "meta": "~10min" },
-                "agent": "Argo"
+                "agent": "argo"
             }))
             .expect("ItemPlanInput"),
         );
         let mut orch = world.db().orchestration().expect("orquestracao");
         orch.settings.human_gate = "fim".to_string();
         world.db().save_settings(&orch.settings).expect("settings");
-        world.hold_leader_waiting(project, &Argo);
+        world.hold_leader_waiting(project, &argo);
         world.open_branches(project, &item, 1);
 
-        let batch_id = open_batch(&world.state(), batch(project, &Argo, Some(&item), 1)).unwrap();
+        let batch_id = open_batch(&world.state(), batch(project, &argo, Some(&item), 1)).unwrap();
         batch::finish_item(
             world.app.handle(),
             &world.state(),
@@ -2026,7 +2026,7 @@ mod orchestration_continuity {
             None,
         );
 
-        let queued = world.wait_wake(project, &Argo).await;
+        let queued = world.wait_wake(project, &argo).await;
         assert_eq!(queued.len(), 1, "{queued:?}");
         assert!(queued[0].contains("Consolide os resultados"), "{}", queued[0]);
         assert!(
@@ -2061,17 +2061,17 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Argo = Agent::argo();
+        let argo = Agent::argo();
         world.open_branches(project, &item, 2);
-        world.hold_leader_waiting(project, &Argo);
+        world.hold_leader_waiting(project, &argo);
         let key = SessionKey { project_id: project, agent: Agent::lumen() };
-        let mut outcome = branch(&item, Some(&Argo));
+        let mut outcome = branch(&item, Some(&argo));
         outcome.stopped = Some("interrompido pelo usuário".to_string());
         outcome.interrupted_by_user = true;
 
         release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
 
-        assert!(world.queue_after_settle(project, &Argo).await.is_empty());
+        assert!(world.queue_after_settle(project, &argo).await.is_empty());
         assert!(world.state().flow.lock().unwrap().deferred_wakes.is_empty());
         assert_eq!(world.branch_count(project, &item), Some(1), "o ramo fecha mesmo sem acordar ninguém");
     }
@@ -2082,22 +2082,22 @@ mod orchestration_continuity {
         let project = world.project();
         let first = world.card(project, "In progress");
         let second = world.card(project, "In progress");
-        let Argo = Agent::argo();
+        let argo = Agent::argo();
         world.open_branches(project, &first, 1);
         world.open_branches(project, &second, 1);
-        world.hold_leader_waiting(project, &Argo);
-        world.mark_busy(project, &Argo);
+        world.hold_leader_waiting(project, &argo);
+        world.mark_busy(project, &argo);
         for (item, result) in [(&first, "lote A pronto"), (&second, "lote B pronto")] {
             let key = SessionKey { project_id: project, agent: Agent::lumen() };
-            let mut outcome = branch(item, Some(&Argo));
+            let mut outcome = branch(item, Some(&argo));
             outcome.parallel_result = Some(result.to_string());
             release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
         }
-        assert!(world.queue_after_settle(project, &Argo).await.is_empty(), "líder ocupado: nada sai ainda");
+        assert!(world.queue_after_settle(project, &argo).await.is_empty(), "líder ocupado: nada sai ainda");
 
-        batch::flush_deferred_wake(world.app.handle(), &world.state(), project, &Argo);
+        batch::flush_deferred_wake(world.app.handle(), &world.state(), project, &argo);
 
-        let queued = wait_queue_len(&world, project, &Argo, 2).await;
+        let queued = wait_queue_len(&world, project, &argo, 2).await;
         assert_eq!(queued.len(), 2, "{queued:?}");
         assert!(queued[0].contains("lote A pronto") && queued[1].contains("lote B pronto"), "{queued:?}");
     }
@@ -2107,20 +2107,20 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let Argo = Agent::argo();
+        let argo = Agent::argo();
         world.open_branches(project, &item, 1);
-        world.hold_leader_waiting(project, &Argo);
-        world.open_decision_for(project, &Argo, None);
+        world.hold_leader_waiting(project, &argo);
+        world.open_decision_for(project, &argo, None);
         let key = SessionKey { project_id: project, agent: Agent::lumen() };
-        let mut outcome = branch(&item, Some(&Argo));
+        let mut outcome = branch(&item, Some(&argo));
         outcome.parallel_result = Some("feito".to_string());
 
         release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
-        assert!(world.queue_after_settle(project, &Argo).await.is_empty());
+        assert!(world.queue_after_settle(project, &argo).await.is_empty());
 
         dismiss_decision(world.app.handle(), &world.state(), 500).expect("decisão dispensada");
 
-        let queued = world.wait_wake(project, &Argo).await;
+        let queued = world.wait_wake(project, &argo).await;
         assert_eq!(queued.len(), 1, "{queued:?}");
         assert!(queued[0].contains("feito"), "{}", queued[0]);
     }
@@ -2129,8 +2129,8 @@ mod orchestration_continuity {
     async fn pedido_de_agente_para_agente_pausado_espera_a_despausa() {
         let world = world();
         let project = world.project();
-        let Lumen = Agent::lumen();
-        world.db().set_agent_paused(project, Lumen.clone(), true).expect("Lumen pausada");
+        let lumen = Agent::lumen();
+        world.db().set_agent_paused(project, lumen.clone(), true).expect("lumen pausada");
         let mut context = RequestContext::new(None, None, None);
         context.silent = true;
 
@@ -2139,7 +2139,7 @@ mod orchestration_continuity {
             &world.state(),
             "revise o login",
             Speaker::from(Agent::argo()),
-            Lumen.clone(),
+            lumen.clone(),
             project,
             context,
         )
@@ -2148,15 +2148,15 @@ mod orchestration_continuity {
 
         assert_eq!(outcome, RequestOutcome::Queued);
         assert_eq!(world.state().flow.lock().unwrap().held_requests.len(), 1);
-        world.hold_leader_waiting(project, &Lumen);
+        world.hold_leader_waiting(project, &lumen);
 
         crate::commands::team::set_agent_paused_exec(
             world.app.handle(),
-            crate::commands::team::SetAgentPausedArgs { project_id: project, agent: Lumen.clone(), paused: false },
+            crate::commands::team::SetAgentPausedArgs { project_id: project, agent: lumen.clone(), paused: false },
         )
-        .expect("Lumen despausada");
+        .expect("lumen despausada");
 
-        assert_eq!(world.wait_wake(project, &Lumen).await, ["revise o login"]);
+        assert_eq!(world.wait_wake(project, &lumen).await, ["revise o login"]);
         assert!(world.state().flow.lock().unwrap().held_requests.is_empty());
     }
 
@@ -2203,25 +2203,25 @@ mod orchestration_continuity {
         let world = world();
         let project = world.project();
         let item = world.card(project, "In progress");
-        let (Argo, Lumen) = (Agent::argo(), Agent::lumen());
+        let (argo, lumen) = (Agent::argo(), Agent::lumen());
         // Agentes pausados: na volta tudo fica segurado de novo, sem abrir a CLI.
-        world.db().set_agent_paused(project, Argo.clone(), true).expect("Argo pausado");
-        world.db().set_agent_paused(project, Lumen.clone(), true).expect("Lumen pausada");
+        world.db().set_agent_paused(project, argo.clone(), true).expect("argo pausado");
+        world.db().set_agent_paused(project, lumen.clone(), true).expect("lumen pausada");
         {
             let state = world.state();
             let mut flow = state.flow.lock().unwrap();
             flow.waiting.entry(project).or_default().push_back(WaitingDelegation {
-                base: Lumen.clone(),
+                base: lumen.clone(),
                 text: "etapa 2".to_string(),
                 context: RequestContext::new(None, Some(item.clone()), None),
                 reason: WaitingReason::Paused,
                 queued_at: Instant::now(),
             });
-            flow.defer_wake(project, Argo.clone(), wake(&Argo, &Lumen, Some(&item), "ramo voltou"));
+            flow.defer_wake(project, argo.clone(), wake(&argo, &lumen, Some(&item), "ramo voltou"));
             flow.held_requests.push(HeldRequest {
                 project_id: project,
-                from: Speaker::from(Argo.clone()),
-                recipient: Lumen.clone(),
+                from: Speaker::from(argo.clone()),
+                recipient: lumen.clone(),
                 text: "revise".to_string(),
                 context: RequestContext::new(None, None, None),
             });
@@ -2240,7 +2240,7 @@ mod orchestration_continuity {
         let state = world.state();
         let flow = state.flow.lock().unwrap();
         assert_eq!(flow.waiting.get(&project).map(VecDeque::len), Some(1));
-        assert_eq!(flow.deferred_wakes.get(&(project, Argo.clone())).map(Vec::len), Some(1));
+        assert_eq!(flow.deferred_wakes.get(&(project, argo.clone())).map(Vec::len), Some(1));
         assert_eq!(flow.held_requests.len(), 1);
         assert_eq!(flow.held_requests[0].text, "revise");
         drop(flow);

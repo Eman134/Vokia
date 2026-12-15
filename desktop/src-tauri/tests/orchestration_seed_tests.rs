@@ -139,10 +139,10 @@ fn semente_do_elenco_padrao_cria_tres_camadas_um_time_e_uma_posicao_por_agente()
         placed,
         vec![
             (leader.as_str(), "time", "lideranca", 2),
-            ("Lumen", "time", "implementacao", 3),
-            ("Flint", "time", "implementacao", 3),
-            ("Vigil", "time", "revisao", 2),
-            ("Scout", "time", "implementacao", 3),
+            ("lumen", "time", "implementacao", 3),
+            ("flint", "time", "implementacao", 3),
+            ("vigil", "time", "revisao", 2),
+            ("scout", "time", "implementacao", 3),
         ]
     );
 }
@@ -153,16 +153,16 @@ fn semente_sem_sentry_no_elenco_nao_posiciona_sentry_e_deixa_revisao_sem_agente(
     let leader = Agent::argo();
     let db = Db::open(&dir.0).unwrap();
 
-    db.seed_orchestration(&build(&team_without(&dir, "Vigil")))
+    db.seed_orchestration(&build(&team_without(&dir, "vigil")))
         .unwrap();
 
     assert_eq!(
         placement_layers(&db),
         sorted_pairs(vec![
-            pair("Lumen", "implementacao"),
+            pair("lumen", "implementacao"),
             pair(leader.as_str(), "lideranca"),
-            pair("Flint", "implementacao"),
-            pair("Scout", "implementacao"),
+            pair("flint", "implementacao"),
+            pair("scout", "implementacao"),
         ])
     );
     assert_eq!(db.orchestration().unwrap().layers.len(), 3);
@@ -321,7 +321,7 @@ fn migracao_de_agents_json_antigo_sem_axiom_e_vexa_insere_ambos_sem_builtin_e_na
         "version": 1,
         "agents": [
             {
-                "id": "Flint",
+                "id": "flint",
                 "name": "Flint",
                 "role": "Backend Developer",
                 "avatar": "vesper",
@@ -334,19 +334,19 @@ fn migracao_de_agents_json_antigo_sem_axiom_e_vexa_insere_ambos_sem_builtin_e_na
     });
     fs::write(&file, serde_json::to_string_pretty(&initial_json).unwrap()).unwrap();
 
-    // 1º carregamento: migra e insere Argo e Lumen com builtin: false
+    // 1º carregamento: migra e insere argo e lumen com builtin: false
     let registry1 = AgentRegistry::load(&dir.0);
     let team1 = registry1.team().expect("time após migração");
 
     let axiom_profile = team1.profile(&Agent::argo()).expect("Argo deve existir");
-    assert_eq!(axiom_profile.id.as_str(), "Argo");
+    assert_eq!(axiom_profile.id.as_str(), "argo");
     assert_eq!(axiom_profile.name, "Argo");
     assert_eq!(axiom_profile.role, "Tech Lead");
     assert_eq!(axiom_profile.avatar, "quarzo");
     assert_eq!(axiom_profile.builtin, false);
 
     let vexa_profile = team1.profile(&Agent::lumen()).expect("Lumen deve existir");
-    assert_eq!(vexa_profile.id.as_str(), "Lumen");
+    assert_eq!(vexa_profile.id.as_str(), "lumen");
     assert_eq!(vexa_profile.name, "Lumen");
     assert_eq!(vexa_profile.role, "Frontend Developer");
     assert_eq!(vexa_profile.avatar, "lume");
@@ -360,22 +360,22 @@ fn migracao_de_agents_json_antigo_sem_axiom_e_vexa_insere_ambos_sem_builtin_e_na
     let disk_content: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
     let disk_agents = disk_content["agents"].as_array().expect("array de agentes");
-    assert_eq!(disk_agents.len(), 3); // Flint, Argo, Lumen
+    assert_eq!(disk_agents.len(), 3); // flint, argo, lumen
     let disk_axiom = disk_agents
         .iter()
-        .find(|a| a["id"] == "Argo")
-        .expect("Argo no json");
+        .find(|a| a["id"] == "argo")
+        .expect("argo no json");
     assert_eq!(disk_axiom["builtin"], false);
     let disk_vexa = disk_agents
         .iter()
-        .find(|a| a["id"] == "Lumen")
-        .expect("Lumen no json");
+        .find(|a| a["id"] == "lumen")
+        .expect("lumen no json");
     assert_eq!(disk_vexa["builtin"], false);
 
-    // 2º carregamento: não deve duplicar Argo nem Lumen
+    // 2º carregamento: não deve duplicar argo nem lumen
     let registry2 = AgentRegistry::load(&dir.0);
     let team2 = registry2.team().expect("time no segundo carregamento");
-    assert_eq!(team2.profiles().len(), 5); // 2 builtins (ember, advisor) + 3 persistidos (Flint, Argo, Lumen)
+    assert_eq!(team2.profiles().len(), 5); // 2 builtins (ember, advisor) + 3 persistidos (flint, argo, lumen)
     assert_eq!(
         team2.profiles().iter().filter(|p| p.id == Agent::argo()).count(),
         1
@@ -475,11 +475,11 @@ fn remocao_de_axiom_bloqueada_enquanto_lider_ativo_com_posicao_no_banco() {
     let team = registry.team().unwrap();
     db.seed_orchestration(&build(&team)).unwrap();
 
-    let Argo = Agent::argo();
+    let argo = Agent::argo();
     let ember = Agent::ember();
 
-    let res = db.remove_agent::<DbError>(&Argo, "Argo", &ember, "Ember", 1000, || {
-        registry.remove(&Argo).map_err(|e| DbError::AgentHasPosition(e.to_string()))
+    let res = db.remove_agent::<DbError>(&argo, "Argo", &ember, "Ember", 1000, || {
+        registry.remove(&argo).map_err(|e| DbError::AgentHasPosition(e.to_string()))
     });
 
     match res {
@@ -494,7 +494,7 @@ fn remocao_de_axiom_bloqueada_enquanto_lider_ativo_com_posicao_no_banco() {
     }
 
     // Garante que Argo não foi removido do registro
-    assert!(registry.team().unwrap().profile(&Argo).is_some());
+    assert!(registry.team().unwrap().profile(&argo).is_some());
 }
 
 #[test]
@@ -504,15 +504,15 @@ fn remocao_de_vexa_sem_posicao_no_banco_tem_sucesso() {
     let registry = AgentRegistry::load(&dir.0);
 
     // Sem semear orquestração, Lumen não possui posições nem liderança
-    let Lumen = Agent::lumen();
+    let lumen = Agent::lumen();
     let ember = Agent::ember();
-    let res = db.remove_agent::<DbError>(&Lumen, "Lumen", &ember, "Ember", 1000, || {
-        registry.remove(&Lumen).map_err(|e| DbError::AgentHasPosition(e.to_string()))
+    let res = db.remove_agent::<DbError>(&lumen, "Lumen", &ember, "Ember", 1000, || {
+        registry.remove(&lumen).map_err(|e| DbError::AgentHasPosition(e.to_string()))
     });
     assert!(res.is_ok(), "remoção de Lumen sem posição deve ter sucesso");
     let notes = res.unwrap();
     assert!(notes.is_empty());
-    assert!(registry.team().unwrap().profile(&Lumen).is_none());
+    assert!(registry.team().unwrap().profile(&lumen).is_none());
 }
 
 #[test]
@@ -524,7 +524,7 @@ fn migracao_de_agents_json_legado_sem_command_segue_o_comando_do_provedor() {
         "version": 1,
         "agents": [
             {
-                "id": "Flint",
+                "id": "flint",
                 "name": "Flint",
                 "role": "Backend Developer",
                 "avatar": "vesper",
@@ -540,14 +540,14 @@ fn migracao_de_agents_json_legado_sem_command_segue_o_comando_do_provedor() {
     let registry = AgentRegistry::load(&dir.0);
     let team = registry.team().expect("time legado com migração");
 
-    let Flint = team.profile(&Agent::from_stored("Flint").unwrap()).unwrap();
-    assert_eq!(Flint.command, "");
+    let flint = team.profile(&Agent::from_stored("flint").unwrap()).unwrap();
+    assert_eq!(flint.command, "");
 
-    let Argo = team.profile(&Agent::argo()).unwrap();
-    assert_eq!(Argo.command, "");
+    let argo = team.profile(&Agent::argo()).unwrap();
+    assert_eq!(argo.command, "");
 
-    let Lumen = team.profile(&Agent::lumen()).unwrap();
-    assert_eq!(Lumen.command, "");
+    let lumen = team.profile(&Agent::lumen()).unwrap();
+    assert_eq!(lumen.command, "");
 }
 
 #[test]
@@ -758,13 +758,13 @@ fn cadastrar_e_editar_comando_customizado_com_persistencia_e_restaurar_padrao() 
         model: "gpt-6-luna".to_string(),
         model_tier: None,
         reasoning_effort: None,
-        command: "codex --custom-Lumen".to_string(),
+        command: "codex --custom-lumen".to_string(),
         follow_default_llm: false,
         fallback: Vec::new(),
         ..Default::default()
     };
     let updated_vexa = registry_reloaded.update(&Agent::lumen(), &vexa_draft, &providers).expect("update Lumen com codex");
-    assert_eq!(updated_vexa.command, "codex --custom-Lumen");
+    assert_eq!(updated_vexa.command, "codex --custom-lumen");
     assert_eq!(updated_vexa.cli, "codex");
 }
 
@@ -779,7 +779,7 @@ fn read_or_seed_com_roster_migrated_true_nao_reinjeta_axiom_nem_vexa_apos_remoca
         "rosterMigrated": true,
         "agents": [
             {
-                "id": "Flint",
+                "id": "flint",
                 "name": "Flint",
                 "role": "Backend Developer",
                 "avatar": "vesper",
@@ -805,9 +805,9 @@ fn read_or_seed_com_roster_migrated_true_nao_reinjeta_axiom_nem_vexa_apos_remoca
         team.profile(&Agent::lumen()).is_none(),
         "Lumen não deveria ser reinjetada quando rosterMigrated é true"
     );
-    assert!(team.profile(&Agent::from_stored("Flint").unwrap()).is_some());
+    assert!(team.profile(&Agent::from_stored("flint").unwrap()).is_some());
     assert!(team.profile(&Agent::ember()).is_some());
-    assert_eq!(team.profiles().len(), 3); // 2 builtins (ember, advisor) + 1 persistido (Flint)
+    assert_eq!(team.profiles().len(), 3); // 2 builtins (ember, advisor) + 1 persistido (flint)
 
     // 2. Arquivo legado sem rosterMigrated (ou rosterMigrated: false): DEVE migrar e injetar Argo e Lumen
     let dir_legacy = TempDir::new();
@@ -817,7 +817,7 @@ fn read_or_seed_com_roster_migrated_true_nao_reinjeta_axiom_nem_vexa_apos_remoca
         "rosterMigrated": false,
         "agents": [
             {
-                "id": "Flint",
+                "id": "flint",
                 "name": "Flint",
                 "role": "Backend Developer",
                 "avatar": "vesper",

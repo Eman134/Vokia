@@ -1097,7 +1097,7 @@ fn llm4_resolve_candidates_prioridade_override_follow_default_agent_e_global_fal
     let providers = crate::providers::ProviderRegistry::seeded();
     let state = crate::state::AppState::default();
 
-    let agent = crate::agents::Agent::from_stored("Argo").unwrap();
+    let agent = crate::agents::Agent::from_stored("argo").unwrap();
     let profile = crate::agents::AgentProfile {
         id: agent.clone(),
         name: "Argo".to_string(),
@@ -1348,9 +1348,9 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker(
 
     // 2. Filtro Sandbox no nível Liberado:
     // OpenCode tem supports_sandbox: false, então deve ser filtrado no Liberado
-    let Argo = crate::agents::Agent::from_stored("Argo").unwrap();
+    let argo = crate::agents::Agent::from_stored("argo").unwrap();
     let axiom_profile = crate::agents::AgentProfile {
-        id: Argo.clone(),
+        id: argo.clone(),
         name: "Argo".to_string(),
         role: "Líder".to_string(),
         avatar: "pensador".to_string(),
@@ -1377,7 +1377,7 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker(
     };
 
     let liberado_candidates = crate::orchestrator::fallback::resolve_candidates(
-        &Argo,
+        &argo,
         &axiom_profile,
         &providers,
         &state,
@@ -1395,7 +1395,7 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker(
     crate::orchestrator::fallback::mark_cooldown(&state, "opencode", "openai/gpt-6-astra");
     crate::orchestrator::fallback::mark_cooldown(&state, "claude", "haiku");
     let after_cooldown = crate::orchestrator::fallback::resolve_candidates(
-        &Argo,
+        &argo,
         &axiom_profile,
         &providers,
         &state,
@@ -1410,7 +1410,7 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker(
 fn llm4_expiracao_automatica_vs_clear_temporary_override() {
     let providers = crate::providers::ProviderRegistry::seeded();
     let state = crate::state::AppState::default();
-    let agent = crate::agents::Agent::from_stored("Argo").unwrap();
+    let agent = crate::agents::Agent::from_stored("argo").unwrap();
     let profile = crate::agents::AgentProfile {
         id: agent.clone(),
         name: "Argo".to_string(),

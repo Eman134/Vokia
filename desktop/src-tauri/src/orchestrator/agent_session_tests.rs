@@ -90,7 +90,7 @@ fn ember_lider_geral_e_lideres_de_time_coordenam_e_os_demais_trabalham() {
     };
     let snapshot = OrchestrationSnapshot {
         settings: OrchestrationSettings {
-            leader_agent: "Argo".to_string(),
+            leader_agent: "argo".to_string(),
             ..Default::default()
         },
         layers: Vec::new(),
@@ -103,11 +103,11 @@ fn ember_lider_geral_e_lideres_de_time_coordenam_e_os_demais_trabalham() {
     let agent = |id: &str| Agent::from_stored(id).expect("agente");
 
     assert_eq!(tool_scope(Some(&snapshot), &Agent::ember()), ToolScope::Coordinator);
-    assert_eq!(tool_scope(Some(&snapshot), &agent("Argo")), ToolScope::Coordinator);
+    assert_eq!(tool_scope(Some(&snapshot), &agent("argo")), ToolScope::Coordinator);
     assert_eq!(tool_scope(Some(&snapshot), &agent("triage")), ToolScope::Coordinator);
-    assert_eq!(tool_scope(Some(&snapshot), &agent("Flint")), ToolScope::Worker);
-    assert_eq!(tool_scope(None, &agent("Argo")), ToolScope::Coordinator, "sem mapa o líder padrão é o Argo");
-    assert_eq!(tool_scope(None, &agent("Flint")), ToolScope::Worker);
+    assert_eq!(tool_scope(Some(&snapshot), &agent("flint")), ToolScope::Worker);
+    assert_eq!(tool_scope(None, &agent("argo")), ToolScope::Coordinator, "sem mapa o líder padrão é o Argo");
+    assert_eq!(tool_scope(None, &agent("flint")), ToolScope::Worker);
 }
 
 #[test]

@@ -58,25 +58,25 @@ fn i18n_en_us_issues_suggestions_and_reasons() {
 fn auto_routing_picks_matching_agent_and_learns_from_feedback() {
     let candidates = vec![
         RoutingCandidate {
-            id: "Lumen".to_string(),
+            id: "lumen".to_string(),
             name: "Lumen".to_string(),
             role: "Frontend Developer Vue CSS UI".to_string(),
             instructions: "Componentes visuais e estilização".to_string(),
         },
         RoutingCandidate {
-            id: "Flint".to_string(),
+            id: "flint".to_string(),
             name: "Flint".to_string(),
             role: "Backend Developer Rust SQLite API".to_string(),
             instructions: "Consultas SQL e comandos Tauri".to_string(),
         },
     ];
     let picked = route_message("Ajustar layout CSS do componente Vue", &candidates);
-    assert_eq!(picked.agent_id.as_deref(), Some("Lumen"));
+    assert_eq!(picked.agent_id.as_deref(), Some("lumen"));
     assert!(picked.confidence > 0.4);
 
     // Feedback incremental reforça um termo novo ("migration") para qualquer agente.
-    record_routing_outcome("Executar migration v12 no banco", "Flint", true);
-    record_routing_outcome("Executar migration v12 no banco", "Flint", true);
+    record_routing_outcome("Executar migration v12 no banco", "flint", true);
+    record_routing_outcome("Executar migration v12 no banco", "flint", true);
     let learned = route_message("Criar migration v13", &candidates);
-    assert_eq!(learned.agent_id.as_deref(), Some("Flint"));
+    assert_eq!(learned.agent_id.as_deref(), Some("flint"));
 }

@@ -121,7 +121,7 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
             &serde_json::from_value::<ItemPlanInput>(json!({
                 "state": "proposto",
                 "proposal": "Resumo do plano HMAC\n#lote 1|Validar HMAC|Assinatura verificada",
-                "agent": "Argo"
+                "agent": "argo"
             }))
             .expect("plano input"),
         )
@@ -135,7 +135,7 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
                 body: Some("Guardamos o payload bruto para checar HMAC SHA-256.".to_string()),
                 file_path: None,
                 tags: vec!["seguranca".to_string()],
-                author: Some("Argo".to_string()),
+                author: Some("argo".to_string()),
                 ..Default::default()
             },
         )
@@ -494,7 +494,7 @@ fn global_search_exposto_no_dispatcher_combina_fts5_e_agentes() {
 
     let agent_hits = agent_res["groups"][0]["hits"].as_array().unwrap();
     assert_eq!(agent_hits.len(), 1);
-    assert_eq!(agent_hits[0]["id"], "Argo");
+    assert_eq!(agent_hits[0]["id"], "argo");
     assert_eq!(agent_hits[0]["title"], "Argo");
 
     let _ = fs::remove_dir_all(&dir);

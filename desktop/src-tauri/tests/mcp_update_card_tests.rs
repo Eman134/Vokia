@@ -20,14 +20,14 @@ fn update(world: &World, who: &super::backlog_tests::Caller, arguments: Value) -
 fn editar_so_o_titulo_grava_confirma_registra_atividade_e_mantem_a_descricao() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     world.call(
-        &Argo,
+        &argo,
         "create_card",
         json!({ "title": "Velho", "description": "Contexto" }),
     );
 
-    let outcome = update(&world, &Argo, json!({ "id": "T1", "title": " Novo " }));
+    let outcome = update(&world, &argo, json!({ "id": "T1", "title": " Novo " }));
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert_eq!(outcome.text, "Card T1 atualizado: Novo.");
@@ -44,17 +44,17 @@ fn editar_so_o_titulo_grava_confirma_registra_atividade_e_mantem_a_descricao() {
 fn editar_so_a_descricao_e_os_dois_de_uma_vez_registram_a_atividade_certa() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    world.call(&Argo, "create_card", json!({ "title": "Um" }));
+    let argo = world.agent("argo", "Argo", project);
+    world.call(&argo, "create_card", json!({ "title": "Um" }));
 
     update(
         &world,
-        &Argo,
+        &argo,
         json!({ "id": "T1", "description": "Primeira" }),
     );
     update(
         &world,
-        &Argo,
+        &argo,
         json!({ "id": "T1", "title": "Dois", "description": "Segunda" }),
     );
 
@@ -79,9 +79,9 @@ fn editar_so_a_descricao_e_os_dois_de_uma_vez_registram_a_atividade_certa() {
 fn chamada_sem_nenhum_campo_ou_so_com_descricao_em_branco_e_recusada() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     world.call(
-        &Argo,
+        &argo,
         "create_card",
         json!({ "title": "Um", "description": "Atual" }),
     );
@@ -90,7 +90,7 @@ fn chamada_sem_nenhum_campo_ou_so_com_descricao_em_branco_e_recusada() {
         json!({ "id": "um" }),
         json!({ "id": "um", "description": "   " }),
     ] {
-        let outcome = update(&world, &Argo, arguments);
+        let outcome = update(&world, &argo, arguments);
         assert!(outcome.is_error);
         assert_eq!(outcome.text, WITHOUT_FIELDS);
     }
@@ -104,16 +104,16 @@ fn chamada_sem_nenhum_campo_ou_so_com_descricao_em_branco_e_recusada() {
 fn descricao_vazia_junto_de_um_titulo_nao_apaga_a_descricao_atual() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     world.call(
-        &Argo,
+        &argo,
         "create_card",
         json!({ "title": "Um", "description": "Atual" }),
     );
 
     let outcome = update(
         &world,
-        &Argo,
+        &argo,
         json!({ "id": "T1", "title": "Dois", "description": "" }),
     );
 
@@ -127,18 +127,18 @@ fn descricao_vazia_junto_de_um_titulo_nao_apaga_a_descricao_atual() {
 fn titulo_em_branco_e_titulo_acima_de_200_sao_recusados_e_200_exatos_passam() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    world.call(&Argo, "create_card", json!({ "title": "Um" }));
+    let argo = world.agent("argo", "Argo", project);
+    world.call(&argo, "create_card", json!({ "title": "Um" }));
 
-    let blank = update(&world, &Argo, json!({ "id": "T1", "title": "   " }));
+    let blank = update(&world, &argo, json!({ "id": "T1", "title": "   " }));
     let long = update(
         &world,
-        &Argo,
+        &argo,
         json!({ "id": "T1", "title": "x".repeat(MAX_TITLE + 1) }),
     );
     let exact = update(
         &world,
-        &Argo,
+        &argo,
         json!({ "id": "T1", "title": "y".repeat(MAX_TITLE) }),
     );
 
@@ -153,18 +153,18 @@ fn titulo_em_branco_e_titulo_acima_de_200_sao_recusados_e_200_exatos_passam() {
 fn card_de_outro_agente_e_recusado_e_o_card_da_troca_atual_e_aceito() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    let Lumen = world.agent("Lumen", "Lumen", project);
-    world.call(&Lumen, "create_card", json!({ "title": "Do Lumen" }));
+    let argo = world.agent("argo", "Argo", project);
+    let lumen = world.agent("lumen", "Lumen", project);
+    world.call(&lumen, "create_card", json!({ "title": "Do Lumen" }));
 
-    let refused = update(&world, &Argo, json!({ "id": "T1", "title": "Roubado" }));
-    Argo.slot.begin(Some("T1"), None, None);
+    let refused = update(&world, &argo, json!({ "id": "T1", "title": "Roubado" }));
+    argo.slot.begin(Some("T1"), None, None);
     let accepted = update(
         &world,
-        &Argo,
+        &argo,
         json!({ "id": "T1", "title": "Da troca" }),
     );
-    Argo.slot.end();
+    argo.slot.end();
 
     assert!(refused.is_error);
     assert_eq!(refused.text, "O card T1 não é seu nem do pedido atual.");
@@ -176,10 +176,10 @@ fn card_de_outro_agente_e_recusado_e_o_card_da_troca_atual_e_aceito() {
 fn id_inexistente_e_recusado_e_nada_e_gravado() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    world.call(&Argo, "create_card", json!({ "title": "Um" }));
+    let argo = world.agent("argo", "Argo", project);
+    world.call(&argo, "create_card", json!({ "title": "Um" }));
 
-    let outcome = update(&world, &Argo, json!({ "id": "item-99", "title": "Novo" }));
+    let outcome = update(&world, &argo, json!({ "id": "item-99", "title": "Novo" }));
 
     assert!(outcome.is_error);
     assert!(outcome.text.contains("item-99"), "{}", outcome.text);
@@ -190,12 +190,12 @@ fn id_inexistente_e_recusado_e_nada_e_gravado() {
 fn titulo_duplicado_e_recusado_mas_mudar_so_a_caixa_do_proprio_titulo_passa() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    world.call(&Argo, "create_card", json!({ "title": "Um" }));
-    world.call(&Argo, "create_card", json!({ "title": "Dois" }));
+    let argo = world.agent("argo", "Argo", project);
+    world.call(&argo, "create_card", json!({ "title": "Um" }));
+    world.call(&argo, "create_card", json!({ "title": "Dois" }));
 
-    let duplicate = update(&world, &Argo, json!({ "id": "T2", "title": " um " }));
-    let own_case = update(&world, &Argo, json!({ "id": "T2", "title": "DOIS" }));
+    let duplicate = update(&world, &argo, json!({ "id": "T2", "title": " um " }));
+    let own_case = update(&world, &argo, json!({ "id": "T2", "title": "DOIS" }));
 
     assert!(duplicate.is_error);
     assert!(duplicate.text.contains("T1"), "{}", duplicate.text);
@@ -212,19 +212,19 @@ fn titulo_duplicado_e_recusado_mas_mudar_so_a_caixa_do_proprio_titulo_passa() {
 fn card_em_ready_e_card_em_done_nao_sao_editados_pelo_agente() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    world.call(&Argo, "create_card", json!({ "title": "Um" }));
+    let argo = world.agent("argo", "Argo", project);
+    world.call(&argo, "create_card", json!({ "title": "Um" }));
 
     world
         .db()
         .move_backlog_item(project, "T1", "Ready")
         .expect("o usuário move para Ready");
-    let in_ready = update(&world, &Argo, json!({ "id": "T1", "title": "Novo" }));
+    let in_ready = update(&world, &argo, json!({ "id": "T1", "title": "Novo" }));
     world
         .db()
         .move_backlog_item(project, "T1", "Done")
         .expect("o usuário move para Done");
-    let in_done = update(&world, &Argo, json!({ "id": "T1", "title": "Novo" }));
+    let in_done = update(&world, &argo, json!({ "id": "T1", "title": "Novo" }));
 
     assert!(in_ready.is_error);
     assert_eq!(
@@ -241,8 +241,8 @@ fn card_de_outro_projeto_com_o_mesmo_id_nao_e_tocado() {
     let world = world();
     let first = world.project("a");
     let second = world.project("b");
-    let in_first = world.agent("Argo", "Argo", first);
-    let in_second = world.agent("Argo", "Argo", second);
+    let in_first = world.agent("argo", "Argo", first);
+    let in_second = world.agent("argo", "Argo", second);
     world.call(&in_first, "create_card", json!({ "title": "Mesmo card" }));
     world.call(&in_second, "create_card", json!({ "title": "Mesmo card" }));
 
@@ -260,7 +260,7 @@ fn card_de_outro_projeto_com_o_mesmo_id_nao_e_tocado() {
 fn confirmacao_vai_ao_slot_e_o_evento_sai_so_quando_algo_mudou() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     let events: Arc<Mutex<Vec<Value>>> = Arc::default();
     let sink = events.clone();
     world.app.handle().listen(EVENT_NAME, move |event| {
@@ -268,19 +268,19 @@ fn confirmacao_vai_ao_slot_e_o_evento_sai_so_quando_algo_mudou() {
             .unwrap()
             .push(serde_json::from_str(event.payload()).unwrap());
     });
-    world.call(&Argo, "create_card", json!({ "title": "Um" }));
-    Argo.slot.begin(None, None, None);
+    world.call(&argo, "create_card", json!({ "title": "Um" }));
+    argo.slot.begin(None, None, None);
 
-    let changed = update(&world, &Argo, json!({ "id": "T1", "title": "Dois" }));
-    let same = update(&world, &Argo, json!({ "id": "T1", "title": "Dois" }));
-    let refused = update(&world, &Argo, json!({ "id": "T1" }));
+    let changed = update(&world, &argo, json!({ "id": "T1", "title": "Dois" }));
+    let same = update(&world, &argo, json!({ "id": "T1", "title": "Dois" }));
+    let refused = update(&world, &argo, json!({ "id": "T1" }));
     std::thread::sleep(std::time::Duration::from_millis(300));
 
     assert_eq!(changed.text, "Card T1 atualizado: Dois.");
     assert_eq!(same.text, "Card T1 já está assim: nada mudou.");
     assert!(refused.is_error);
     assert_eq!(
-        Argo.slot.end().confirmations,
+        argo.slot.end().confirmations,
         ["Card T1 atualizado: Dois."]
     );
     let seen = events.lock().unwrap().clone();
@@ -295,12 +295,12 @@ fn confirmacao_vai_ao_slot_e_o_evento_sai_so_quando_algo_mudou() {
 fn update_card_aparece_em_tools_list_com_titulo_limitado_e_so_id_obrigatorio() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
 
     let reply = run(send(
         world.port,
-        &Request::post(world.port, &Argo.token, body),
+        &Request::post(world.port, &argo.token, body),
     ));
     let tools = reply.json()["result"]["tools"].clone();
     let tool = tools
@@ -323,7 +323,7 @@ fn update_card_aparece_em_tools_list_com_titulo_limitado_e_so_id_obrigatorio() {
 fn update_card_com_completed_stage_ids_normaliza_sincroniza_criterios_e_devolve_next_stage() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     let events: Arc<Mutex<Vec<Value>>> = Arc::default();
     let sink = events.clone();
     world.app.handle().listen(EVENT_NAME, move |event| {
@@ -332,23 +332,23 @@ fn update_card_com_completed_stage_ids_normaliza_sincroniza_criterios_e_devolve_
             .push(serde_json::from_str(event.payload()).unwrap());
     });
 
-    world.call(&Argo, "create_card", json!({ "title": "Fluxo" }));
+    world.call(&argo, "create_card", json!({ "title": "Fluxo" }));
     let plan = world.call(
-        &Argo,
+        &argo,
         "save_item_plan",
         json!({
             "item_id": "T1",
             "state": "vinculado",
             "proposal": "Resumo\n#lote 1|Backend|Base pronta|Criar tabela\n#lote 2|Revisao|QA ok|Validar fluxo\n#lote 3|Entrega|PR aberto|Finalizar",
             "plan": { "id": "T1", "name": "Plano", "meta": "~20min" },
-            "agent": "Argo"
+            "agent": "argo"
         }),
     );
     assert!(!plan.is_error, "{}", plan.text);
 
     let step1 = update(
         &world,
-        &Argo,
+        &argo,
         json!({ "id": "T1", "completed_stage_ids": ["T1.1"] }),
     );
     assert!(!step1.is_error, "{}", step1.text);
@@ -359,7 +359,7 @@ fn update_card_com_completed_stage_ids_normaliza_sincroniza_criterios_e_devolve_
 
     let step2 = update(
         &world,
-        &Argo,
+        &argo,
         json!({ "id": "T1", "completed_stage_ids": ["plano-T1.2", "c3"] }),
     );
     assert!(!step2.is_error, "{}", step2.text);
@@ -407,23 +407,23 @@ fn update_card_com_completed_stage_ids_normaliza_sincroniza_criterios_e_devolve_
 fn update_card_com_completed_stage_ids_ignora_vazios_e_mantem_next_stage_pendente() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    world.call(&Argo, "create_card", json!({ "title": "Fluxo" }));
+    let argo = world.agent("argo", "Argo", project);
+    world.call(&argo, "create_card", json!({ "title": "Fluxo" }));
     world.call(
-        &Argo,
+        &argo,
         "save_item_plan",
         json!({
             "item_id": "T1",
             "state": "vinculado",
             "proposal": "Resumo\n#lote 1|Backend|Base pronta|Criar tabela",
             "plan": { "id": "T1", "name": "Plano", "meta": "~10min" },
-            "agent": "Argo"
+            "agent": "argo"
         }),
     );
 
     let outcome = update(
         &world,
-        &Argo,
+        &argo,
         json!({ "id": "T1", "completed_stage_ids": ["", "   "] }),
     );
 

@@ -147,11 +147,11 @@ fn primeira_leitura_semeia_e_a_segunda_devolve_o_mesmo_sem_emitir_evento() {
     assert_eq!(
         placed(&first),
         sorted(vec![
-            ("Lumen", "implementacao"),
+            ("lumen", "implementacao"),
             (leader.as_str(), "lideranca"),
-            ("Flint", "implementacao"),
-            ("Scout", "implementacao"),
-            ("Vigil", "revisao"),
+            ("flint", "implementacao"),
+            ("scout", "implementacao"),
+            ("vigil", "revisao"),
         ])
     );
     assert!(first.edges.is_empty());
@@ -329,8 +329,8 @@ fn list_movements_devolve_os_20_mais_recentes_sem_semear_nem_emitir() {
                 project,
                 &HandoffDraft {
                     run_id: None,
-                    from_agent: "Argo".to_string(),
-                    to_agent: "Lumen".to_string(),
+                    from_agent: "argo".to_string(),
+                    to_agent: "lumen".to_string(),
                     from_layer: None,
                     to_layer: None,
                     action: "delegar".to_string(),

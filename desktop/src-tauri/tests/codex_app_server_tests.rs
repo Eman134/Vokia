@@ -512,7 +512,7 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
 
         let key = SessionKey {
             project_id: 7,
-            agent: Agent::from_stored("Flint").unwrap(),
+            agent: Agent::from_stored("flint").unwrap(),
         };
         let pid = AtomicU32::new(NO_PID);
         let dir = Path::new("C:/test/repo");
@@ -630,7 +630,7 @@ fn idle_pool_nunca_descarrega_com_aprovacao_pergunta_terminal_background_ou_guar
 
         let key = SessionKey {
             project_id: 1,
-            agent: Agent::from_stored("Lumen").unwrap(),
+            agent: Agent::from_stored("lumen").unwrap(),
         };
         let pid = AtomicU32::new(NO_PID);
         pool.run_persistent_turn(
@@ -702,14 +702,14 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
         .await;
 
         let pid = AtomicU32::new(NO_PID);
-        let Flint = Agent::from_stored("Flint").unwrap();
-        let kairo_rep = replica_id(&Flint, 2);
-        let Lumen = Agent::from_stored("Lumen").unwrap();
+        let flint = Agent::from_stored("flint").unwrap();
+        let kairo_rep = replica_id(&flint, 2);
+        let lumen = Agent::from_stored("lumen").unwrap();
         let att = Path::new("C:/test/att");
 
-        // Thread 1: Flint no worktree CARD-10
+        // Thread 1: flint no worktree CARD-10
         pool.run_persistent_turn(
-            SessionKey { project_id: 1, agent: Flint.clone() },
+            SessionKey { project_id: 1, agent: flint.clone() },
             Some("CARD-10".to_string()),
             &program,
             &[],
@@ -728,7 +728,7 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
         .await
         .unwrap();
 
-        // Thread 2: réplica Flint-2 no projeto 1
+        // Thread 2: réplica flint-2 no projeto 1
         pool.run_persistent_turn(
             SessionKey { project_id: 1, agent: kairo_rep.clone() },
             Some("CARD-11".to_string()),
@@ -749,9 +749,9 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
         .await
         .unwrap();
 
-        // Thread 3: Lumen no projeto 2
+        // Thread 3: lumen no projeto 2
         pool.run_persistent_turn(
-            SessionKey { project_id: 2, agent: Lumen.clone() },
+            SessionKey { project_id: 2, agent: lumen.clone() },
             None,
             &program,
             &[],
@@ -777,7 +777,7 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
         assert_eq!(archived_wt, 1);
 
         // 2. Exclusão de agente arquiva réplicas remanescentes do agente
-        let archived_agent = pool.archive_agent(&Flint).await;
+        let archived_agent = pool.archive_agent(&flint).await;
         assert_eq!(archived_agent, 1);
 
         // 3. Encerramento do projeto 2 arquiva thread do projeto 2
@@ -813,7 +813,7 @@ fn steering_entrega_correcao_no_turno_ativo_e_interrupt_cancela_turno() {
 
         let key = SessionKey {
             project_id: 3,
-            agent: Agent::from_stored("Argo").unwrap(),
+            agent: Agent::from_stored("argo").unwrap(),
         };
 
         // Sem turno ativo -> steer retorna Ok(false)
@@ -1279,7 +1279,7 @@ fn adapter_runtime_pool_delega_steer_interrupt_e_responde_requisicao_de_aprovaca
         let runtime_pool = crate::orchestrator::adapters::AdapterRuntimePool::default();
         let idle_key = SessionKey {
             project_id: 99,
-            agent: Agent::from_stored("Flint").unwrap(),
+            agent: Agent::from_stored("flint").unwrap(),
         };
         assert!(!runtime_pool.steer_turn(&idle_key, "sem turno").await.unwrap());
         assert!(!runtime_pool.interrupt_turn(&idle_key).await.unwrap());

@@ -223,7 +223,7 @@ fn escrita_via_comando_emite_evento_artifacts_changed() {
 fn tool_mcp_artifact_escritas_emitem_evento_artifacts_changed() {
     let world = world();
     let project = world.project("proj_mcp_events");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
     let events: Arc<Mutex<Vec<Value>>> = Arc::default();
     let sink = events.clone();
@@ -236,7 +236,7 @@ fn tool_mcp_artifact_escritas_emitem_evento_artifacts_changed() {
     });
 
     let create_outcome = world.call(
-        &Argo,
+        &argo,
         "artifact",
         json!({
             "op": "create",
@@ -247,7 +247,7 @@ fn tool_mcp_artifact_escritas_emitem_evento_artifacts_changed() {
     assert!(!create_outcome.is_error, "erro: {}", create_outcome.text);
 
     let update_outcome = world.call(
-        &Argo,
+        &argo,
         "artifact",
         json!({
             "op": "update",
@@ -258,7 +258,7 @@ fn tool_mcp_artifact_escritas_emitem_evento_artifacts_changed() {
     assert!(!update_outcome.is_error, "erro: {}", update_outcome.text);
 
     let check_outcome = world.call(
-        &Argo,
+        &argo,
         "artifact",
         json!({
             "op": "check",
@@ -304,7 +304,7 @@ fn tool_mcp_artifact_com_op_create_usa_binding_project_id_e_grava_autor_binding_
     assert!(!outcome_a.is_error, "erro: {}", outcome_a.text);
     let doc_a: Value = serde_json::from_str(&outcome_a.text).unwrap();
     assert_eq!(doc_a["id"], "checklist-1");
-    assert_eq!(doc_a["author"], "Argo");
+    assert_eq!(doc_a["author"], "argo");
 
     let outcome_b = world.call(
         &vexa_b,
@@ -318,21 +318,21 @@ fn tool_mcp_artifact_com_op_create_usa_binding_project_id_e_grava_autor_binding_
     assert!(!outcome_b.is_error, "erro: {}", outcome_b.text);
     let doc_b: Value = serde_json::from_str(&outcome_b.text).unwrap();
     assert_eq!(doc_b["id"], "checklist-1");
-    assert_eq!(doc_b["author"], "Lumen");
+    assert_eq!(doc_b["author"], "lumen");
 
     let doc_db_a = match world.db().get_artifact(project_a, "checklist-1").unwrap() {
         crate::db::ArtifactDetail::Document(doc) => doc,
         other => panic!("esperava Document, obteve {other:?}"),
     };
     assert_eq!(doc_db_a.title, "Checklist do Argo");
-    assert_eq!(doc_db_a.author.as_deref(), Some("Argo"));
+    assert_eq!(doc_db_a.author.as_deref(), Some("argo"));
 
     let doc_db_b = match world.db().get_artifact(project_b, "checklist-1").unwrap() {
         crate::db::ArtifactDetail::Document(doc) => doc,
         other => panic!("esperava Document, obteve {other:?}"),
     };
     assert_eq!(doc_db_b.title, "Checklist da Lumen");
-    assert_eq!(doc_db_b.author.as_deref(), Some("Lumen"));
+    assert_eq!(doc_db_b.author.as_deref(), Some("lumen"));
 
     let read_a = world.call(
         &axiom_a,
@@ -345,17 +345,17 @@ fn tool_mcp_artifact_com_op_create_usa_binding_project_id_e_grava_autor_binding_
     assert!(!read_a.is_error);
     let read_val_a: Value = serde_json::from_str(&read_a.text).unwrap();
     assert_eq!(read_val_a["title"], "Checklist do Argo");
-    assert_eq!(read_val_a["author"], "Argo");
+    assert_eq!(read_val_a["author"], "argo");
 }
 
 #[test]
 fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure() {
     let world = world();
     let project = world.project("proj_refusals");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
     let outcome_op = world.call(
-        &Argo,
+        &argo,
         "artifact",
         json!({
             "op": "desconhecida"
@@ -373,7 +373,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     );
 
     let outcome_missing_id = world.call(
-        &Argo,
+        &argo,
         "artifact",
         json!({
             "op": "read"
@@ -391,7 +391,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     );
 
     let outcome_kind = world.call(
-        &Argo,
+        &argo,
         "artifact",
         json!({
             "op": "create",
@@ -411,7 +411,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     );
 
     let outcome_title = world.call(
-        &Argo,
+        &argo,
         "artifact",
         json!({
             "op": "create",
@@ -431,7 +431,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     );
 
     let outcome_not_found = world.call(
-        &Argo,
+        &argo,
         "artifact",
         json!({
             "op": "read",
@@ -450,7 +450,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     );
 
     let create_ok = world.call(
-        &Argo,
+        &argo,
         "artifact",
         json!({
             "op": "create",
@@ -461,7 +461,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     assert!(!create_ok.is_error);
 
     let outcome_conflict = world.call(
-        &Argo,
+        &argo,
         "artifact",
         json!({
             "op": "update",
@@ -482,7 +482,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     );
 
     let outcome_index = world.call(
-        &Argo,
+        &argo,
         "artifact",
         json!({
             "op": "check",
@@ -502,9 +502,9 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
         "não pode ser SYSTEM_FAILURE"
     );
 
-    let card_id = world.create(&Argo, "Card do Plano");
+    let card_id = world.create(&argo, "Card do Plano");
     let save_plan_outcome = world.call(
-        &Argo,
+        &argo,
         "save_item_plan",
         linked_plan_arguments(&card_id),
     );
@@ -512,7 +512,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
 
     let plan_id = format!("plano-{card_id}");
     let outcome_readonly = world.call(
-        &Argo,
+        &argo,
         "artifact",
         json!({
             "op": "update",
@@ -561,7 +561,7 @@ fn delete_artifact_de_plano_pelo_dispatcher_apaga_em_cascata_emite_evento_e_nao_
 #lote 1|Base|Base pronta|Criar tabela
 #lote 2|Tela|Tela pronta",
             "plan": { "id": item_id, "name": "Plano", "meta": "proposta aceita" },
-            "agent": "Argo"
+            "agent": "argo"
         }))
         .expect("entrada do plano"),
     )

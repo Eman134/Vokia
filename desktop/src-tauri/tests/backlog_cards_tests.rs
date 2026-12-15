@@ -55,12 +55,12 @@ fn actor(id: &str, name: &str, current_card: Option<&str>) -> AgentActor {
     }
 }
 
-fn Lumen() -> AgentActor {
-    actor("Lumen", "Lumen", None)
+fn lumen() -> AgentActor {
+    actor("lumen", "Lumen", None)
 }
 
-fn Argo() -> AgentActor {
-    actor("Argo", "Argo", None)
+fn argo() -> AgentActor {
+    actor("argo", "Argo", None)
 }
 
 fn create(title: &str) -> CardOperation {
@@ -120,7 +120,7 @@ fn criar_grava_card_do_agente_em_backlog_com_atividade_e_origem() {
     let results = db
         .apply_card_operations(
             project_id,
-            &Lumen(),
+            &lumen(),
             &[CardOperation::Create {
                 title: "Revisar login".to_string(),
                 description: Some("Checar o token".to_string()),
@@ -136,8 +136,8 @@ fn criar_grava_card_do_agente_em_backlog_com_atividade_e_origem() {
     assert_eq!(item.id, results[0].id);
     assert_eq!(item.origin, "agente");
     assert_eq!(item.state, "triagem");
-    assert_eq!(item.who, "Lumen");
-    assert_eq!(item.by, "Lumen");
+    assert_eq!(item.who, "lumen");
+    assert_eq!(item.by, "lumen");
     assert_eq!(item.description.as_deref(), Some("Checar o token"));
     assert_eq!(item.activity.len(), 1);
     assert_eq!(item.activity[0].text, "Lumen criou o card na conversa.");
@@ -149,12 +149,12 @@ fn mover_para_ready_e_recusado_e_o_card_fica_onde_estava() {
     let db = dir.open();
     let project_id = project(&db, "a");
     let id = db
-        .apply_card_operations(project_id, &Lumen(), &[create("Um")])
+        .apply_card_operations(project_id, &lumen(), &[create("Um")])
         .unwrap()[0]
         .id
         .clone();
 
-    let error = refused(db.apply_card_operations(project_id, &Lumen(), &[move_to(&id, "Ready")]));
+    let error = refused(db.apply_card_operations(project_id, &lumen(), &[move_to(&id, "Ready")]));
 
     assert!(
         matches!(error, DbError::AgentForbiddenColumn(_)),
@@ -171,13 +171,13 @@ fn mover_card_de_outro_agente_e_recusado_mas_o_card_do_pedido_atual_e_aceito() {
     let db = dir.open();
     let project_id = project(&db, "a");
     let id = db
-        .apply_card_operations(project_id, &Argo(), &[create("Da Argo")])
+        .apply_card_operations(project_id, &argo(), &[create("Da Argo")])
         .unwrap()[0]
         .id
         .clone();
 
     let error =
-        refused(db.apply_card_operations(project_id, &Lumen(), &[move_to(&id, "In progress")]));
+        refused(db.apply_card_operations(project_id, &lumen(), &[move_to(&id, "In progress")]));
 
     assert!(
         matches!(&error, DbError::CardNotOwned(found) if *found == id),
@@ -189,7 +189,7 @@ fn mover_card_de_outro_agente_e_recusado_mas_o_card_do_pedido_atual_e_aceito() {
     );
     assert_eq!(column_of(&db, project_id, &id), "Backlog");
 
-    let current = actor("Lumen", "Lumen", Some(&id));
+    let current = actor("lumen", "Lumen", Some(&id));
     let results = db
         .apply_card_operations(project_id, &current, &[move_to(&id, "In progress")])
         .unwrap();
@@ -205,7 +205,7 @@ fn mover_id_inexistente_e_recusado_e_nada_e_gravado() {
     let project_id = project(&db, "a");
 
     let error =
-        refused(db.apply_card_operations(project_id, &Lumen(), &[move_to("item-99", "In review")]));
+        refused(db.apply_card_operations(project_id, &lumen(), &[move_to("item-99", "In review")]));
 
     assert!(
         matches!(&error, DbError::BacklogItemNotFound(id) if id == "item-99"),
@@ -221,13 +221,13 @@ fn titulo_duplicado_ignora_caixa_e_espacos_e_so_libera_com_o_card_em_done() {
     let db = dir.open();
     let project_id = project(&db, "a");
     let id = db
-        .apply_card_operations(project_id, &Lumen(), &[create("Revisar login")])
+        .apply_card_operations(project_id, &lumen(), &[create("Revisar login")])
         .unwrap()[0]
         .id
         .clone();
 
     let error =
-        refused(db.apply_card_operations(project_id, &Lumen(), &[create("  revisar LOGIN ")]));
+        refused(db.apply_card_operations(project_id, &lumen(), &[create("  revisar LOGIN ")]));
 
     assert!(
         matches!(&error, DbError::DuplicateCardTitle(found) if *found == id),
@@ -237,7 +237,7 @@ fn titulo_duplicado_ignora_caixa_e_espacos_e_so_libera_com_o_card_em_done() {
     assert_eq!(titles(&db, project_id), vec!["Revisar login"]);
 
     db.move_backlog_item(project_id, &id, "Done").unwrap();
-    db.apply_card_operations(project_id, &Lumen(), &[create("Revisar login")])
+    db.apply_card_operations(project_id, &lumen(), &[create("Revisar login")])
         .unwrap();
 
     assert_eq!(
@@ -252,13 +252,13 @@ fn titulo_equivalente_por_acento_espacos_internos_ou_ponto_final_e_duplicado() {
     let db = dir.open();
     let project_id = project(&db, "a");
     let id = db
-        .apply_card_operations(project_id, &Lumen(), &[create("Menu de edição nas threads")])
+        .apply_card_operations(project_id, &lumen(), &[create("Menu de edição nas threads")])
         .unwrap()[0]
         .id
         .clone();
 
     for variant in ["menu de EDICAO nas threads", "Menu de edição   nas threads.", "Menu de edição nas threads!"] {
-        let error = refused(db.apply_card_operations(project_id, &Lumen(), &[create(variant)]));
+        let error = refused(db.apply_card_operations(project_id, &lumen(), &[create(variant)]));
 
         assert!(
             matches!(&error, DbError::DuplicateCardTitle(found) if *found == id),
@@ -267,7 +267,7 @@ fn titulo_equivalente_por_acento_espacos_internos_ou_ponto_final_e_duplicado() {
     }
     db.apply_card_operations(
         project_id,
-        &Lumen(),
+        &lumen(),
         &[create("Menu de edição nos canais"), create("Suporte a C"), create("Suporte a C++")],
     )
     .unwrap();
@@ -280,11 +280,11 @@ fn criar_card_equivalente_ao_card_da_troca_e_recusado_apontando_para_ele() {
     let db = dir.open();
     let project_id = project(&db, "a");
     let id = db
-        .apply_card_operations(project_id, &Lumen(), &[create("Revisar login")])
+        .apply_card_operations(project_id, &lumen(), &[create("Revisar login")])
         .unwrap()[0]
         .id
         .clone();
-    let working_on_it = actor("Argo", "Argo", Some(&id));
+    let working_on_it = actor("argo", "Argo", Some(&id));
 
     let error =
         refused(db.apply_card_operations(project_id, &working_on_it, &[create("revisar login.")]));
@@ -304,7 +304,7 @@ fn corrigir_so_o_acento_do_proprio_titulo_nao_e_duplicado() {
     let db = dir.open();
     let project_id = project(&db, "a");
     let id = db
-        .apply_card_operations(project_id, &Lumen(), &[create("Menu de edicao")])
+        .apply_card_operations(project_id, &lumen(), &[create("Menu de edicao")])
         .unwrap()[0]
         .id
         .clone();
@@ -312,7 +312,7 @@ fn corrigir_so_o_acento_do_proprio_titulo_nao_e_duplicado() {
     let results = db
         .apply_card_operations(
             project_id,
-            &Lumen(),
+            &lumen(),
             &[CardOperation::Update {
                 id: id.clone(),
                 title: Some("Menu de edição".to_string()),
@@ -332,7 +332,7 @@ fn dois_criar_com_o_mesmo_titulo_na_mesma_resposta_recusam_e_nenhum_grava() {
     let project_id = project(&db, "a");
 
     let error =
-        refused(db.apply_card_operations(project_id, &Lumen(), &[create("Igual"), create("igual")]));
+        refused(db.apply_card_operations(project_id, &lumen(), &[create("Igual"), create("igual")]));
 
     assert!(matches!(error, DbError::DuplicateCardTitle(_)), "{error:?}");
     assert!(titles(&db, project_id).is_empty());
@@ -346,7 +346,7 @@ fn criar_valido_mais_mover_invalido_na_mesma_resposta_nao_grava_nenhum_dos_dois(
 
     let error = refused(db.apply_card_operations(
         project_id,
-        &Lumen(),
+        &lumen(),
         &[create("Valido"), move_to("item-99", "In review")],
     ));
 
@@ -364,9 +364,9 @@ fn repetir_a_mesma_resposta_nao_duplica_o_card() {
     let project_id = project(&db, "a");
     let operations = [create("Uma vez só")];
 
-    db.apply_card_operations(project_id, &Lumen(), &operations)
+    db.apply_card_operations(project_id, &lumen(), &operations)
         .unwrap();
-    let error = refused(db.apply_card_operations(project_id, &Lumen(), &operations));
+    let error = refused(db.apply_card_operations(project_id, &lumen(), &operations));
 
     assert!(matches!(error, DbError::DuplicateCardTitle(_)), "{error:?}");
     assert_eq!(titles(&db, project_id), vec!["Uma vez só"]);
@@ -378,13 +378,13 @@ fn card_em_done_nao_sai_e_mover_para_a_coluna_atual_nao_muda_nem_registra_ativid
     let db = dir.open();
     let project_id = project(&db, "a");
     let id = db
-        .apply_card_operations(project_id, &Lumen(), &[create("Um")])
+        .apply_card_operations(project_id, &lumen(), &[create("Um")])
         .unwrap()[0]
         .id
         .clone();
 
     let same = db
-        .apply_card_operations(project_id, &Lumen(), &[move_to(&id, "Backlog")])
+        .apply_card_operations(project_id, &lumen(), &[move_to(&id, "Backlog")])
         .unwrap();
 
     assert_eq!(same[0].outcome, CardOutcome::Unchanged);
@@ -392,7 +392,7 @@ fn card_em_done_nao_sai_e_mover_para_a_coluna_atual_nao_muda_nem_registra_ativid
 
     db.move_backlog_item(project_id, &id, "Done").unwrap();
     let error =
-        refused(db.apply_card_operations(project_id, &Lumen(), &[move_to(&id, "In progress")]));
+        refused(db.apply_card_operations(project_id, &lumen(), &[move_to(&id, "In progress")]));
 
     assert!(
         matches!(&error, DbError::CardClosed(found) if *found == id),
@@ -407,13 +407,13 @@ fn coluna_em_minusculas_e_aceita_e_grava_a_forma_canonica_com_atividade_de_ida()
     let db = dir.open();
     let project_id = project(&db, "a");
     let id = db
-        .apply_card_operations(project_id, &Lumen(), &[create("Um")])
+        .apply_card_operations(project_id, &lumen(), &[create("Um")])
         .unwrap()[0]
         .id
         .clone();
 
     let results = db
-        .apply_card_operations(project_id, &Lumen(), &[move_to(&id, "in progress")])
+        .apply_card_operations(project_id, &lumen(), &[move_to(&id, "in progress")])
         .unwrap();
 
     assert_eq!(results[0].column, "In progress");
@@ -431,14 +431,14 @@ fn coluna_inexistente_e_card_de_outro_projeto_sao_recusados() {
     let first = project(&db, "a");
     let second = project(&db, "b");
     let id = db
-        .apply_card_operations(first, &Lumen(), &[create("Do A")])
+        .apply_card_operations(first, &lumen(), &[create("Do A")])
         .unwrap()[0]
         .id
         .clone();
 
-    let column = refused(db.apply_card_operations(first, &Lumen(), &[move_to(&id, "Review")]));
+    let column = refused(db.apply_card_operations(first, &lumen(), &[move_to(&id, "Review")]));
     let other_project =
-        refused(db.apply_card_operations(second, &Lumen(), &[move_to(&id, "In review")]));
+        refused(db.apply_card_operations(second, &lumen(), &[move_to(&id, "In review")]));
 
     assert!(
         matches!(column, DbError::InvalidBacklogColumn(_)),
@@ -461,7 +461,7 @@ fn ember_move_card_de_outro_agente_e_aceito_e_a_atividade_registra_quem_moveu() 
     let db = dir.open();
     let project_id = project(&db, "ember-move");
     let id = db
-        .apply_card_operations(project_id, &Argo(), &[create("Da Argo")])
+        .apply_card_operations(project_id, &argo(), &[create("Da Argo")])
         .unwrap()[0]
         .id
         .clone();
@@ -482,7 +482,7 @@ fn ember_continua_limitado_as_colunas_e_nao_mexe_em_card_done() {
     let db = dir.open();
     let project_id = project(&db, "ember-colunas");
     let id = db
-        .apply_card_operations(project_id, &Argo(), &[create("Da Argo")])
+        .apply_card_operations(project_id, &argo(), &[create("Da Argo")])
         .unwrap()[0]
         .id
         .clone();
@@ -501,7 +501,7 @@ fn ember_edita_card_alheio_e_outro_agente_nao() {
     let db = dir.open();
     let project_id = project(&db, "ember-edita");
     let id = db
-        .apply_card_operations(project_id, &Argo(), &[create("Da Argo")])
+        .apply_card_operations(project_id, &argo(), &[create("Da Argo")])
         .unwrap()[0]
         .id
         .clone();
@@ -514,7 +514,7 @@ fn ember_edita_card_alheio_e_outro_agente_nao() {
     let results = db.apply_card_operations(project_id, &ember(), &[update("Ajustado pelo Ember")]).unwrap();
     assert_eq!(results[0].outcome, CardOutcome::Updated);
 
-    let error = refused(db.apply_card_operations(project_id, &Lumen(), &[update("Lumen tenta")]));
+    let error = refused(db.apply_card_operations(project_id, &lumen(), &[update("Lumen tenta")]));
     assert!(matches!(&error, DbError::CardNotOwned(found) if *found == id), "{error:?}");
 }
 
@@ -559,17 +559,17 @@ fn agente_que_nao_e_o_responsavel_nao_troca_o_responsavel_de_card_alheio() {
     let project_id = project(&db, "responsavel-recusa");
     let team = default_team();
     let id = db
-        .apply_card_operations(project_id, &Argo(), &[create("Da Argo")])
+        .apply_card_operations(project_id, &argo(), &[create("Da Argo")])
         .unwrap()[0]
         .id
         .clone();
 
     let error = db
-        .set_backlog_responsible(project_id, &id, &agent("Lumen"), &team, Some(&agent("Lumen")))
-        .expect_err("Lumen não pode trocar o responsável de card da Argo");
+        .set_backlog_responsible(project_id, &id, &agent("lumen"), &team, Some(&agent("lumen")))
+        .expect_err("lumen não pode trocar o responsável de card da argo");
 
     assert!(matches!(&error, DbError::ResponsibleNotAllowed(found) if *found == id), "{error:?}");
-    assert_eq!(responsible_of(&db, project_id, &id), "Argo");
+    assert_eq!(responsible_of(&db, project_id, &id), "argo");
     assert_eq!(activity_count(&db, project_id, &id), 1);
 }
 
@@ -580,17 +580,17 @@ fn ember_troca_o_responsavel_de_card_alheio_e_a_atividade_registra_quem_trocou()
     let project_id = project(&db, "responsavel-ember");
     let team = default_team();
     let id = db
-        .apply_card_operations(project_id, &Argo(), &[create("Da Argo")])
+        .apply_card_operations(project_id, &argo(), &[create("Da Argo")])
         .unwrap()[0]
         .id
         .clone();
 
     let outcome = db
-        .set_backlog_responsible(project_id, &id, &agent("Lumen"), &team, Some(&agent("ember")))
+        .set_backlog_responsible(project_id, &id, &agent("lumen"), &team, Some(&agent("ember")))
         .expect("o ember pode trocar o responsável");
 
     assert_eq!(outcome, CardOutcome::Updated);
-    assert_eq!(responsible_of(&db, project_id, &id), "Lumen");
+    assert_eq!(responsible_of(&db, project_id, &id), "lumen");
     assert!(
         last_activity(&db, project_id, &id).contains("Ember trocou o responsável"),
         "{}",
@@ -605,19 +605,19 @@ fn responsavel_atual_troca_o_proprio_card_e_outro_agente_nao_troca_depois() {
     let project_id = project(&db, "responsavel-dono");
     let team = default_team();
     let id = db
-        .apply_card_operations(project_id, &Argo(), &[create("Da Argo")])
+        .apply_card_operations(project_id, &argo(), &[create("Da Argo")])
         .unwrap()[0]
         .id
         .clone();
-    db.set_backlog_responsible(project_id, &id, &agent("Lumen"), &team, Some(&agent("Argo")))
-        .expect("a Argo, dona do card, passa para a Lumen");
+    db.set_backlog_responsible(project_id, &id, &agent("lumen"), &team, Some(&agent("argo")))
+        .expect("a argo, dona do card, passa para a lumen");
 
     let error = db
-        .set_backlog_responsible(project_id, &id, &agent("Argo"), &team, Some(&agent("Argo")))
-        .expect_err("a Argo já não é a responsável");
+        .set_backlog_responsible(project_id, &id, &agent("argo"), &team, Some(&agent("argo")))
+        .expect_err("a argo já não é a responsável");
 
     assert!(matches!(error, DbError::ResponsibleNotAllowed(_)), "{error:?}");
-    assert_eq!(responsible_of(&db, project_id, &id), "Lumen");
+    assert_eq!(responsible_of(&db, project_id, &id), "lumen");
 }
 
 #[test]
@@ -627,15 +627,15 @@ fn interface_do_usuario_sem_solicitante_troca_e_a_atividade_diz_voce() {
     let project_id = project(&db, "responsavel-usuario");
     let team = default_team();
     let id = db
-        .apply_card_operations(project_id, &Argo(), &[create("Da Argo")])
+        .apply_card_operations(project_id, &argo(), &[create("Da Argo")])
         .unwrap()[0]
         .id
         .clone();
 
-    db.set_backlog_responsible(project_id, &id, &agent("Lumen"), &team, None)
+    db.set_backlog_responsible(project_id, &id, &agent("lumen"), &team, None)
         .expect("a interface do usuário pode trocar");
 
-    assert_eq!(responsible_of(&db, project_id, &id), "Lumen");
+    assert_eq!(responsible_of(&db, project_id, &id), "lumen");
     assert!(last_activity(&db, project_id, &id).starts_with("Você trocou"));
 }
 
@@ -653,13 +653,13 @@ fn card_sem_responsavel_aceita_qualquer_agente_e_o_mesmo_responsavel_nao_registr
         .clone();
 
     let outcome = db
-        .set_backlog_responsible(project_id, &id, &agent("Lumen"), &team, Some(&agent("Lumen")))
+        .set_backlog_responsible(project_id, &id, &agent("lumen"), &team, Some(&agent("lumen")))
         .expect("card sem dono aceita qualquer agente");
     assert_eq!(outcome, CardOutcome::Updated);
     assert_eq!(activity_count(&db, project_id, &id), 2);
 
     let outcome = db
-        .set_backlog_responsible(project_id, &id, &agent("Lumen"), &team, Some(&agent("Argo")))
+        .set_backlog_responsible(project_id, &id, &agent("lumen"), &team, Some(&agent("argo")))
         .expect("trocar para quem já é o responsável não faz nada");
     assert_eq!(outcome, CardOutcome::Unchanged);
     assert_eq!(activity_count(&db, project_id, &id), 2);
@@ -673,7 +673,7 @@ fn reordenar_coluna_atualiza_posicoes_em_transacao_sem_colidir_novos_cards() {
     let created = db
         .apply_card_operations(
             project_id,
-            &Lumen(),
+            &lumen(),
             &[
                 create("Primeiro"),
                 create("Segundo"),
@@ -703,7 +703,7 @@ fn reordenar_coluna_atualiza_posicoes_em_transacao_sem_colidir_novos_cards() {
     assert_eq!(backlog_titles, vec!["Quarto", "Primeiro", "Terceiro"]);
 
     let fifth = db
-        .apply_card_operations(project_id, &Lumen(), &[create("Quinto")])
+        .apply_card_operations(project_id, &lumen(), &[create("Quinto")])
         .expect("novo card após reordenação não deve colidir")
         .pop()
         .unwrap();
@@ -718,7 +718,7 @@ fn reordenar_coluna_recusa_duplicata_coluna_invalida_ou_card_de_outra_coluna() {
     let created = db
         .apply_card_operations(
             project_id,
-            &Lumen(),
+            &lumen(),
             &[create("Um"), create("Dois"), create("Três")],
         )
         .unwrap();
@@ -752,7 +752,7 @@ fn definir_prioridade_valida_valores_normaliza_e_limpa_com_vazio() {
     let db = dir.open();
     let project_id = project(&db, "prioridade");
     let id = db
-        .apply_card_operations(project_id, &Lumen(), &[create("Com prioridade")])
+        .apply_card_operations(project_id, &lumen(), &[create("Com prioridade")])
         .unwrap()[0]
         .id
         .clone();
@@ -785,7 +785,7 @@ fn definir_prioridade_valida_valores_normaliza_e_limpa_com_vazio() {
 
 fn created_ids(db: &Db, project_id: i64, titles: &[&str]) -> Vec<String> {
     let operations: Vec<CardOperation> = titles.iter().map(|title| create(title)).collect();
-    db.apply_card_operations(project_id, &Lumen(), &operations)
+    db.apply_card_operations(project_id, &lumen(), &operations)
         .expect("a criação deveria ser aceita")
         .into_iter()
         .map(|result| result.id)

@@ -60,20 +60,20 @@ fn requests(collected: &ExchangeOutcome) -> Vec<&str> {
 fn delegate_registra_agente_e_pedido_no_slot_sem_bloquear() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let outcome = world.call(
-        &Argo,
+        &argo,
         "delegate",
-        work(" Lumen ", " Revise o login "),
+        work(" lumen ", " Revise o login "),
     );
-    let collected = Argo.slot.end();
+    let collected = argo.slot.end();
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert!(outcome.text.starts_with(REGISTERED), "{}", outcome.text);
     assert_eq!(collected.delegations.len(), 1);
-    assert_eq!(collected.delegations[0].agent, agent("Lumen"));
+    assert_eq!(collected.delegations[0].agent, agent("lumen"));
     assert_eq!(task_of(&collected.delegations[0].request), "Revise o login");
 }
 
@@ -81,29 +81,29 @@ fn delegate_registra_agente_e_pedido_no_slot_sem_bloquear() {
 fn delegar_a_si_mesmo_e_recusado_e_nada_e_gravado() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let outcome = world.call(
-        &Argo,
+        &argo,
         "delegate",
         work(&world.leader_name(), "Faça isso"),
     );
 
     assert!(outcome.is_error);
     assert_eq!(outcome.text, TO_SELF);
-    assert!(Argo.slot.end().delegations.is_empty());
+    assert!(argo.slot.end().delegations.is_empty());
 }
 
 #[test]
 fn agente_inexistente_e_recusado_e_a_frase_lista_os_colegas_sem_o_proprio_agente() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let outcome = world.call(
-        &Argo,
+        &argo,
         "delegate",
         work("Fantasma", "Faça isso"),
     );
@@ -122,19 +122,19 @@ fn agente_inexistente_e_recusado_e_a_frase_lista_os_colegas_sem_o_proprio_agente
         "{}",
         outcome.text
     );
-    assert!(Argo.slot.end().delegations.is_empty());
+    assert!(argo.slot.end().delegations.is_empty());
 }
 
 #[test]
 fn pedido_vazio_ou_em_branco_e_recusado() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     for request in ["", "   "] {
         let outcome = world.call(
-            &Argo,
+            &argo,
             "delegate",
             work("Lumen", request),
         );
@@ -142,27 +142,27 @@ fn pedido_vazio_ou_em_branco_e_recusado() {
         assert_eq!(outcome.text, EMPTY_TASK);
     }
 
-    assert!(Argo.slot.end().delegations.is_empty());
+    assert!(argo.slot.end().delegations.is_empty());
 }
 
 #[test]
 fn delegacao_igual_na_mesma_resposta_substitui_a_anterior() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     world.call(
-        &Argo,
+        &argo,
         "delegate",
         work("Lumen", "Primeiro"),
     );
     let second = world.call(
-        &Argo,
+        &argo,
         "delegate",
         work("Lumen", "Segundo"),
     );
-    let collected = Argo.slot.end();
+    let collected = argo.slot.end();
 
     assert!(!second.is_error, "{}", second.text);
     assert!(second.text.starts_with(REPLACED), "{}", second.text);
@@ -173,27 +173,27 @@ fn delegacao_igual_na_mesma_resposta_substitui_a_anterior() {
 fn varias_delegacoes_na_mesma_resposta_ficam_registradas_com_contexto() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
-    let first_card = world.create(&Argo, "Lote 1");
-    let second_card = world.create(&Argo, "Lote 2");
+    let argo = world.leader(project);
+    let first_card = world.create(&argo, "Lote 1");
+    let second_card = world.create(&argo, "Lote 2");
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     world.call(
-        &Argo,
+        &argo,
         "delegate",
         json!({ "agent": "Ember", "task": "Começamos o item", "notify": true }),
     );
     world.call(
-        &Argo,
+        &argo,
         "delegate",
         with(work("Lumen", "Lote 1"), json!({ "item_id": first_card })),
     );
     let last = world.call(
-        &Argo,
+        &argo,
         "delegate",
         with(work("Lumen", "Lote 2"), json!({ "item_id": second_card })),
     );
-    let collected = Argo.slot.end();
+    let collected = argo.slot.end();
 
     assert!(!last.is_error, "{}", last.text);
     assert!(
@@ -223,20 +223,20 @@ fn varias_delegacoes_na_mesma_resposta_ficam_registradas_com_contexto() {
 fn aviso_nao_ocupa_vaga_e_o_teto_recusa_a_delegacao_alem_de_cinco() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
     let cards: Vec<String> = (1..=MAX_PER_REPLY + 1)
-        .map(|n| world.create(&Argo, &format!("Card {n}")))
+        .map(|n| world.create(&argo, &format!("Card {n}")))
         .collect();
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     world.call(
-        &Argo,
+        &argo,
         "delegate",
         json!({ "agent": "Ember", "task": "Aviso", "notify": true }),
     );
     for (index, card) in cards[..MAX_PER_REPLY].iter().enumerate() {
         let outcome = world.call(
-            &Argo,
+            &argo,
             "delegate",
             with(work("Lumen", "Faça"), json!({ "item_id": card })),
         );
@@ -245,11 +245,11 @@ fn aviso_nao_ocupa_vaga_e_o_teto_recusa_a_delegacao_alem_de_cinco() {
         assert!(outcome.text.contains(&header), "{}", outcome.text);
     }
     let refused = world.call(
-        &Argo,
+        &argo,
         "delegate",
         with(work("Lumen", "Faça"), json!({ "item_id": cards[MAX_PER_REPLY] })),
     );
-    let collected = Argo.slot.end();
+    let collected = argo.slot.end();
 
     assert!(refused.is_error);
     assert_eq!(refused.text, LIMIT);
@@ -264,31 +264,31 @@ fn em_ingles_o_retorno_mostra_o_contador_e_o_teto_explica_o_limite() {
         .save_setting("app_language", "en-US")
         .expect("idioma do teste");
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
     let cards: Vec<String> = (1..=MAX_PER_REPLY + 1)
-        .map(|n| world.create(&Argo, &format!("Card {n}")))
+        .map(|n| world.create(&argo, &format!("Card {n}")))
         .collect();
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let notice = world.call(
-        &Argo,
+        &argo,
         "delegate",
         json!({ "agent": "Ember", "task": "Heads-up", "notify": true }),
     );
     let mut last = None;
     for card in &cards[..MAX_PER_REPLY] {
         last = Some(world.call(
-            &Argo,
+            &argo,
             "delegate",
             with(work("Lumen", "Do it"), json!({ "item_id": card })),
         ));
     }
     let refused = world.call(
-        &Argo,
+        &argo,
         "delegate",
         with(work("Lumen", "Do it"), json!({ "item_id": cards[MAX_PER_REPLY] })),
     );
-    Argo.slot.end();
+    argo.slot.end();
 
     assert!(notice.text.starts_with("Delegation registered."), "{}", notice.text);
     assert!(
@@ -318,7 +318,7 @@ fn em_ingles_o_retorno_mostra_o_contador_e_o_teto_explica_o_limite() {
 fn absorb_soma_tentativas_e_so_substitui_a_mesma_vaga() {
     let mut collected = ExchangeOutcome {
         delegations: vec![Delegation {
-            agent: agent("Lumen"),
+            agent: agent("lumen"),
             request: "Antiga".to_string(),
             intent: DelegationIntent::default(),
         }],
@@ -330,7 +330,7 @@ fn absorb_soma_tentativas_e_so_substitui_a_mesma_vaga() {
 
     collected.absorb(ExchangeOutcome {
         delegations: vec![Delegation {
-            agent: agent("Lumen"),
+            agent: agent("lumen"),
             request: "Nova".to_string(),
             intent: DelegationIntent::default(),
         }],
@@ -355,13 +355,13 @@ fn em_ingles_os_erros_do_delegate_saem_em_ingles() {
     let world = world();
     world.db().save_setting("app_language", "en-US").expect("idioma do teste");
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
-    let unknown = world.call(&Argo, "delegate", work("Fantasma", "Faça"));
-    let to_self = world.call(&Argo, "delegate", work(&world.leader_name(), "Faça"));
-    let missing = world.call(&Argo, "delegate", with(work("Lumen", "Faça"), json!({ "item_id": "T999" })));
-    Argo.slot.end();
+    argo.slot.begin(None, None, None);
+    let unknown = world.call(&argo, "delegate", work("Fantasma", "Faça"));
+    let to_self = world.call(&argo, "delegate", work(&world.leader_name(), "Faça"));
+    let missing = world.call(&argo, "delegate", with(work("Lumen", "Faça"), json!({ "item_id": "T999" })));
+    argo.slot.end();
 
     assert!(unknown.text.starts_with("There is no agent named Fantasma. Colleagues: "), "{}", unknown.text);
     assert_eq!(to_self.text, "You cannot delegate to yourself.");
@@ -426,14 +426,14 @@ mod map_rules {
         let lead = layer(world, "Liderança", "planejar");
         let build = layer(world, "Implementação", "implementar");
         let review = layer(world, "Revisão", "revisar");
-        place(world, &team, "Argo", &lead);
-        place(world, &team, "Lumen", &build);
-        place(world, &team, "Vigil", &review);
+        place(world, &team, "argo", &lead);
+        place(world, &team, "lumen", &build);
+        place(world, &team, "vigil", &review);
         db.conn()
             .expect("conexão")
             .execute(
                 "INSERT INTO orch_flow_edges (team_id, from_node, to_node, sync_mode, when_event, action, kind, position) \
-                 VALUES (?1, 'Argo', 'Lumen', ?2, 'plano_aprovado', 'delegar', 'implementar', 0)",
+                 VALUES (?1, 'argo', 'lumen', ?2, 'plano_aprovado', 'delegar', 'implementar', 0)",
                 rusqlite::params![team, sync_mode],
             )
             .expect("ligação");
@@ -458,7 +458,7 @@ mod map_rules {
         );
         assert!(!relayed.is_error, "{}", relayed.text);
         assert_eq!(collected.delegations.len(), 1);
-        assert_eq!(collected.delegations[0].agent, agent("Argo"));
+        assert_eq!(collected.delegations[0].agent, agent("argo"));
     }
 
     #[test]
@@ -466,15 +466,15 @@ mod map_rules {
         let world = world();
         let project = world.project("a");
         enforced_map(&world, SEQUENTIAL);
-        let Argo = world.leader(project);
+        let argo = world.leader(project);
 
-        Argo.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let outcome = world.call(
-            &Argo,
+            &argo,
             "delegate",
             work("Vigil", "Revise"),
         );
-        let collected = Argo.slot.end();
+        let collected = argo.slot.end();
 
         assert!(outcome.is_error);
         assert_eq!(
@@ -489,15 +489,15 @@ mod map_rules {
         let world = world();
         let project = world.project("a");
         enforced_map(&world, SEQUENTIAL);
-        let Argo = world.leader(project);
+        let argo = world.leader(project);
 
-        Argo.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let outcome = world.call(
-            &Argo,
+            &argo,
             "delegate",
             with(work("Lumen", "Corrija"), json!({ "event": "testes_falharam" })),
         );
-        let collected = Argo.slot.end();
+        let collected = argo.slot.end();
 
         assert!(outcome.is_error);
         assert_eq!(outcome.text, EVENT_NOT_ALLOWED);
@@ -509,19 +509,19 @@ mod map_rules {
         let world = world();
         let project = world.project("a");
         enforced_map(&world, SEQUENTIAL);
-        let Argo = world.leader(project);
+        let argo = world.leader(project);
 
-        Argo.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let outcome = world.call(
-            &Argo,
+            &argo,
             "delegate",
             with(work("Lumen", "Implemente"), json!({ "event": "plano_aprovado" })),
         );
-        let collected = Argo.slot.end();
+        let collected = argo.slot.end();
 
         assert!(!outcome.is_error, "{}", outcome.text);
         assert_eq!(collected.delegations.len(), 1);
-        assert_eq!(collected.delegations[0].agent, agent("Lumen"));
+        assert_eq!(collected.delegations[0].agent, agent("lumen"));
         assert_eq!(task_of(&collected.delegations[0].request), "Implemente");
     }
 
@@ -530,15 +530,15 @@ mod map_rules {
         let world = world();
         let project = world.project("a");
         enforced_map(&world, SEQUENTIAL);
-        let Argo = world.leader(project);
+        let argo = world.leader(project);
 
-        Argo.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let outcome = world.call(
-            &Argo,
+            &argo,
             "delegate",
             with(work("Lumen", "Teste"), json!({ "kind": "testar" })),
         );
-        let collected = Argo.slot.end();
+        let collected = argo.slot.end();
 
         assert!(outcome.is_error);
         assert_eq!(
@@ -553,20 +553,20 @@ mod map_rules {
         let world = world();
         let project = world.project("a");
         enforced_map(&world, SEQUENTIAL);
-        let Argo = world.leader(project);
+        let argo = world.leader(project);
 
-        Argo.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         world.call(
-            &Argo,
+            &argo,
             "delegate",
             work("Lumen", "Um"),
         );
         let second = world.call(
-            &Argo,
+            &argo,
             "delegate",
             work("Lumen", "Dois"),
         );
-        let collected = Argo.slot.end();
+        let collected = argo.slot.end();
 
         assert!(!second.is_error, "{}", second.text);
         assert!(second.text.starts_with(REPLACED), "{}", second.text);
@@ -584,22 +584,22 @@ mod map_rules {
         world.create(&other_leader, "Primeiro alheio");
         let foreign = world.create(&other_leader, "Card alheio");
         let own = world.create(&world.leader(mine), "Card meu");
-        let Argo = world.leader(mine);
+        let argo = world.leader(mine);
 
-        Argo.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let refused = world.call(
-            &Argo,
+            &argo,
             "delegate",
             with(work("Lumen", "Faça"), json!({ "item_id": foreign })),
         );
-        let after_refusal = Argo.slot.end();
-        Argo.slot.begin(None, None, None);
+        let after_refusal = argo.slot.end();
+        argo.slot.begin(None, None, None);
         let accepted = world.call(
-            &Argo,
+            &argo,
             "delegate",
             with(work("Lumen", "Faça"), json!({ "item_id": own })),
         );
-        let collected = Argo.slot.end();
+        let collected = argo.slot.end();
 
         assert!(refused.is_error);
         assert_eq!(
@@ -619,8 +619,8 @@ fn delegate_com_item_id_recusa_agente_sem_suporte_a_mcp_conforme_d2() {
 
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
-    let card = world.create(&Argo, "Login");
+    let argo = world.leader(project);
+    let card = world.create(&argo, "Login");
 
     let registry = world.app.state::<AgentRegistry>();
     let providers = crate::providers::ProviderRegistry::seeded();
@@ -644,29 +644,29 @@ fn delegate_com_item_id_recusa_agente_sem_suporte_a_mcp_conforme_d2() {
             ..Default::default()
         };
         registry
-            .update(&agent("Lumen"), &draft, &providers)
-            .expect("update Lumen");
+            .update(&agent("lumen"), &draft, &providers)
+            .expect("update lumen");
 
         // 1. Com item_id (delegação de card) -> MCP-1: provedores com MCP nativo ou Vokia CLI aceitam delegação de card
-        Argo.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let outcome_card = world.call(
-            &Argo,
+            &argo,
             "delegate",
             with(work("Lumen", "Faça o card"), json!({ "item_id": card })),
         );
-        let after = Argo.slot.end();
+        let after = argo.slot.end();
         assert!(!outcome_card.is_error, "deveria aceitar delegação de card para {cli}: {}", outcome_card.text);
         assert!(outcome_card.text.starts_with(REGISTERED), "{}", outcome_card.text);
         assert_eq!(requests(&after), vec!["Faça o card"]);
 
         // 2. Sem item_id (conversa pura de texto) -> DEVE ACEITAR
-        Argo.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let outcome_text = world.call(
-            &Argo,
+            &argo,
             "delegate",
             work("Lumen", "Responda em texto"),
         );
-        let after_text = Argo.slot.end();
+        let after_text = argo.slot.end();
         assert!(!outcome_text.is_error, "deveria aceitar texto para {cli}: {}", outcome_text.text);
         assert!(outcome_text.text.starts_with(REGISTERED), "{}", outcome_text.text);
         assert_eq!(requests(&after_text), vec!["Responda em texto"]);
@@ -677,14 +677,14 @@ fn delegate_com_item_id_recusa_agente_sem_suporte_a_mcp_conforme_d2() {
 fn delegate_leva_ping_seconds_ao_slot_e_o_schema_publica_os_limites() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
-    let outcome = world.call(&Argo, "delegate", with(work("Lumen", "Revise"), json!({ "ping_seconds": 45 })));
-    let with_ping = Argo.slot.end();
-    Argo.slot.begin(None, None, None);
-    world.call(&Argo, "delegate", work("Lumen", "Revise"));
-    let without_ping = Argo.slot.end();
+    argo.slot.begin(None, None, None);
+    let outcome = world.call(&argo, "delegate", with(work("lumen", "Revise"), json!({ "ping_seconds": 45 })));
+    let with_ping = argo.slot.end();
+    argo.slot.begin(None, None, None);
+    world.call(&argo, "delegate", work("lumen", "Revise"));
+    let without_ping = argo.slot.end();
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert_eq!(with_ping.delegations[0].intent.ping_seconds, Some(45));
@@ -702,21 +702,21 @@ fn delegate_leva_ping_seconds_ao_slot_e_o_schema_publica_os_limites() {
 fn delegacao_de_trabalho_chega_no_brief_com_papel_e_campo_obrigatorio_faltando_e_recusado() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
-    let card = world.create(&Argo, "Login");
+    let argo = world.leader(project);
+    let card = world.create(&argo, "Login");
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let accepted = world.call(
-        &Argo,
+        &argo,
         "delegate",
         with(work("Lumen", "Ajuste o login"), json!({ "item_id": card, "kind": "implementar" })),
     );
     let missing_returns = world.call(
-        &Argo,
+        &argo,
         "delegate",
         json!({ "agent": "Vigil", "what": "Revisar", "why": "Pedido", "task": "Revise", "done": "Ok" }),
     );
-    let collected = Argo.slot.end();
+    let collected = argo.slot.end();
 
     assert!(!accepted.is_error, "{}", accepted.text);
     assert!(missing_returns.is_error);
@@ -732,7 +732,7 @@ fn delegacao_de_trabalho_chega_no_brief_com_papel_e_campo_obrigatorio_faltando_e
 fn delegate_aceita_o_id_interno_do_agente_alem_do_nome() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
     let providers = world.app.state::<crate::providers::ProviderRegistry>();
     let lyra = world
         .app
@@ -752,9 +752,9 @@ fn delegate_aceita_o_id_interno_do_agente_alem_do_nome() {
         .expect("agente criado");
     assert_ne!(lyra.id.as_str(), "lyra");
 
-    Argo.slot.begin(None, None, None);
-    let outcome = world.call(&Argo, "delegate", work(lyra.id.as_str(), "Revise a API"));
-    let collected = Argo.slot.end();
+    argo.slot.begin(None, None, None);
+    let outcome = world.call(&argo, "delegate", work(lyra.id.as_str(), "Revise a API"));
+    let collected = argo.slot.end();
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert_eq!(collected.delegations.len(), 1);
@@ -765,15 +765,15 @@ fn delegate_aceita_o_id_interno_do_agente_alem_do_nome() {
 fn delegate_com_request_do_schema_antigo_vira_task_e_mantem_o_brief_obrigatorio() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
-    let legacy_only = world.call(&Argo, "delegate", json!({ "agent": "Lumen", "request": "Revise o login" }));
+    argo.slot.begin(None, None, None);
+    let legacy_only = world.call(&argo, "delegate", json!({ "agent": "Lumen", "request": "Revise o login" }));
     let mut legacy_brief = work("Lumen", "ignorado");
     legacy_brief.as_object_mut().unwrap().remove("task");
     legacy_brief["request"] = json!("Revise o login");
-    let accepted = world.call(&Argo, "delegate", legacy_brief);
-    let collected = Argo.slot.end();
+    let accepted = world.call(&argo, "delegate", legacy_brief);
+    let collected = argo.slot.end();
 
     assert!(legacy_only.is_error);
     assert!(!legacy_only.text.starts_with("Argumentos inválidos"), "{}", legacy_only.text);
@@ -799,14 +799,14 @@ fn channels_of(world: &super::backlog_tests::World, project: i64, scope: crate::
 fn post_channel_message_no_geral_grava_no_canal_geral_e_nao_na_conversa_do_agente() {
     let world = world();
     let project = world.project("a");
-    let Lumen = world.agent("Lumen", "Lumen", project);
+    let lumen = world.agent("lumen", "Lumen", project);
 
-    let posted = world.call(&Lumen, "post_channel_message", json!({ "channel": "#geral", "text": "Oi!" }));
+    let posted = world.call(&lumen, "post_channel_message", json!({ "channel": "#geral", "text": "Oi!" }));
     assert!(!posted.is_error, "{}", posted.text);
 
     let general = channels_of(&world, project, crate::db::HistoryScope::General);
     assert_eq!(general, vec![("Oi!".to_string(), Some(0))], "o #geral é o canal 0");
-    let direct = channels_of(&world, project, crate::db::HistoryScope::Agent("Lumen".to_string()));
+    let direct = channels_of(&world, project, crate::db::HistoryScope::Agent("lumen".to_string()));
     assert!(direct.is_empty(), "a mensagem não pode cair na conversa direta: {direct:?}");
 }
 
@@ -814,16 +814,16 @@ fn post_channel_message_no_geral_grava_no_canal_geral_e_nao_na_conversa_do_agent
 fn delegate_com_tipo_invalido_ou_nao_objeto_detalha_o_campo_e_o_tipo_esperado() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let wrong_type = world.call(
-        &Argo,
+        &argo,
         "delegate",
         with(work("Lumen", "Revise o login"), json!({ "ping_seconds": "30" })),
     );
-    let non_object = world.call(&Argo, "delegate", json!(["invalido"]));
-    assert!(Argo.slot.end().delegations.is_empty());
+    let non_object = world.call(&argo, "delegate", json!(["invalido"]));
+    assert!(argo.slot.end().delegations.is_empty());
 
     assert!(wrong_type.is_error);
     assert!(
@@ -843,20 +843,20 @@ fn delegate_com_tipo_invalido_ou_nao_objeto_detalha_o_campo_e_o_tipo_esperado() 
 fn delegate_com_notify_true_exige_so_agent_e_task_enquanto_sem_notify_lista_campos_ausentes() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let without_notify = world.call(
-        &Argo,
+        &argo,
         "delegate",
         json!({ "agent": "Lumen", "task": "Verifique o card" }),
     );
     let with_notify = world.call(
-        &Argo,
+        &argo,
         "delegate",
         json!({ "agent": "Lumen", "task": "Verifique o card", "notify": true }),
     );
-    let collected = Argo.slot.end();
+    let collected = argo.slot.end();
 
     assert!(without_notify.is_error);
     assert!(
@@ -874,11 +874,11 @@ fn delegate_com_notify_true_exige_so_agent_e_task_enquanto_sem_notify_lista_camp
 fn card_solo_recusa_delegacao_de_implementacao_e_marca_revisao_como_observador() {
     let world = world();
     let project = world.project("solo-mode");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
     let _vexa = world.agent("Lumen", "Lumen", project);
 
     let created = world.call(
-        &Argo,
+        &argo,
         "create_card",
         json!({ "title": "Ajuste ponta a ponta", "description": "Fazer tudo direto." }),
     );
@@ -886,13 +886,13 @@ fn card_solo_recusa_delegacao_de_implementacao_e_marca_revisao_como_observador()
     let card_id = world.cards(project)[0].id.clone();
 
     let updated = world.call(
-        &Argo,
+        &argo,
         "update_card",
         json!({ "id": card_id, "execution_style": "solo" }),
     );
     assert!(!updated.is_error, "{}", updated.text);
 
-    let card_info = world.call(&Argo, "read_card", json!({ "id": card_id }));
+    let card_info = world.call(&argo, "read_card", json!({ "id": card_id }));
     assert!(!card_info.is_error, "{}", card_info.text);
     assert!(
         card_info.text.contains("Modo de execução: Ponta a ponta"),
@@ -900,9 +900,9 @@ fn card_solo_recusa_delegacao_de_implementacao_e_marca_revisao_como_observador()
         card_info.text
     );
 
-    Argo.slot.begin(None, None, Some(&card_id));
+    argo.slot.begin(None, None, Some(&card_id));
     let blocked_impl = world.call(
-        &Argo,
+        &argo,
         "delegate",
         with(
             work("Lumen", "Implemente a tela"),
@@ -917,14 +917,14 @@ fn card_solo_recusa_delegacao_de_implementacao_e_marca_revisao_como_observador()
     );
 
     let observer_review = world.call(
-        &Argo,
+        &argo,
         "delegate",
         with(
             work("Lumen", "Dê uma opinião rápida sobre a abordagem"),
             json!({ "kind": "revisar", "item_id": card_id }),
         ),
     );
-    let collected = Argo.slot.end();
+    let collected = argo.slot.end();
     assert!(!observer_review.is_error, "{}", observer_review.text);
     assert_eq!(collected.delegations.len(), 1);
     assert!(
@@ -940,11 +940,11 @@ fn card_solo_recusa_delegacao_de_implementacao_e_marca_revisao_como_observador()
 fn backlog_set_responsible_aceita_execution_style_e_alias_camel_case() {
     let world = world();
     let project = world.project("solo-responsible");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
     let _vexa = world.agent("Lumen", "Lumen", project);
 
     let created = world.call(
-        &Argo,
+        &argo,
         "create_card",
         json!({ "title": "Tarefa solo via responsavel" }),
     );
@@ -952,13 +952,13 @@ fn backlog_set_responsible_aceita_execution_style_e_alias_camel_case() {
     let card_id = world.cards(project)[0].id.clone();
 
     let assigned = world.call(
-        &Argo,
+        &argo,
         "backlog_set_responsible",
-        json!({ "item_id": card_id, "agent": "Lumen", "executionStyle": "solo" }),
+        json!({ "item_id": card_id, "agent": "lumen", "executionStyle": "solo" }),
     );
     assert!(!assigned.is_error, "{}", assigned.text);
     let item = world.cards(project).into_iter().find(|i| i.id == card_id).unwrap();
-    assert_eq!(item.who, "Lumen");
+    assert_eq!(item.who, "lumen");
     assert_eq!(item.execution_style.as_deref(), Some("solo"));
 }
 
@@ -966,18 +966,18 @@ fn backlog_set_responsible_aceita_execution_style_e_alias_camel_case() {
 fn sem_llm_escolhido_pelo_usuario_a_delegacao_de_card_pede_a_escolha_do_provedor() {
     let world = super::backlog_tests::world();
     let project = world.project("a");
-    let Argo = world.leader(project);
-    let card = world.create(&Argo, "Card sem provedor");
+    let argo = world.leader(project);
+    let card = world.create(&argo, "Card sem provedor");
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let refused = world.call(
-        &Argo,
+        &argo,
         "delegate",
         with(work("Lumen", "Implemente"), json!({ "item_id": card })),
     );
     assert!(refused.is_error);
     assert!(refused.text.contains("não tem provedor configurado"), "{}", refused.text);
-    assert!(Argo.slot.end().delegations.is_empty());
+    assert!(argo.slot.end().delegations.is_empty());
 
     let target = crate::orchestrator::fallback::LlmTarget {
         cli: "claude".to_string(),
@@ -989,13 +989,13 @@ fn sem_llm_escolhido_pelo_usuario_a_delegacao_de_card_pede_a_escolha_do_provedor
         .db()
         .save_setting(crate::db::SETTING_ACTIVE_LLM, &serde_json::to_string(&target).unwrap())
         .unwrap();
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let accepted = world.call(
-        &Argo,
+        &argo,
         "delegate",
         with(work("Lumen", "Implemente"), json!({ "item_id": card })),
     );
     assert!(!accepted.is_error, "{}", accepted.text);
-    assert_eq!(Argo.slot.end().delegations.len(), 1);
+    assert_eq!(argo.slot.end().delegations.len(), 1);
 }
 

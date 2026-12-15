@@ -26,8 +26,8 @@ use crate::mcp::tools::{
 };
 use crate::mcp::{Binding, ExchangeSlot, McpServer, ToolScope};
 
-fn Flint() -> Agent {
-    Agent::from_stored("Flint").expect("agente Flint")
+fn flint() -> Agent {
+    Agent::from_stored("flint").expect("agente flint")
 }
 
 fn temp_dir(tag: &str) -> PathBuf {
@@ -271,7 +271,7 @@ fn history_search_recupera_turnos_antigos_com_limites_reset_like_e_isolamento() 
     // Projeto B também menciona o mesmo termo — jamais pode vazar na busca do projeto A.
     fixture.insert_msg(
         proj_b,
-        Speaker::Agent(Flint()),
+        Speaker::Agent(flint()),
         Speaker::User,
         "SEGREDO_PROJETO_B usando token_rotacao_quantico em outra conta.",
         1_700_000_999_000,
@@ -311,7 +311,7 @@ fn history_search_recupera_turnos_antigos_com_limites_reset_like_e_isolamento() 
         );
         fixture.insert_msg(
             proj_a,
-            Speaker::Agent(Flint()),
+            Speaker::Agent(flint()),
             Speaker::User,
             &verbose,
             1_700_001_000_000 + idx * 1_000,
@@ -418,7 +418,7 @@ fn history_read_pagina_mensagem_longa_e_work_steps_dentro_de_16000_chars() {
 
     let msg_id = fixture.insert_msg(
         proj_a,
-        Speaker::Agent(Flint()),
+        Speaker::Agent(flint()),
         Speaker::User,
         &long_body,
         1_700_000_100_000,
@@ -427,7 +427,7 @@ fn history_read_pagina_mensagem_longa_e_work_steps_dentro_de_16000_chars() {
     );
 
     // Registra 4 blocos `[work steps]` grandes (~3.200 chars cada) para forçar paginação de workStepsOffset.
-    let session_key = work_steps_session_key(proj_a, "Flint", Some("card-096"));
+    let session_key = work_steps_session_key(proj_a, "flint", Some("card-096"));
     for turn in 1..=4 {
         let block = format!(
             "[work steps]\n$ cargo test turno_{turn} (exit 0)\n  {}\n[end work steps]",
@@ -437,7 +437,7 @@ fn history_read_pagina_mensagem_longa_e_work_steps_dentro_de_16000_chars() {
             .db
             .insert_turn_work_steps(&NewTurnWorkSteps {
                 project_id: proj_a,
-                agent: "Flint",
+                agent: "flint",
                 session_key: &session_key,
                 card_id: Some("card-096"),
                 provider: Some("claude"),
@@ -645,7 +645,7 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
     db.insert_message(
         proj_b,
         Speaker::User,
-        Speaker::Agent(Flint()),
+        Speaker::Agent(flint()),
         "Mensagem secreta do projeto B com termo_comum",
         1_700_000_002_000,
         None,

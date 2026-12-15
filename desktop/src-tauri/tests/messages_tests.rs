@@ -67,11 +67,11 @@ fn marca_de_canal_sobrevive_a_reabrir_o_banco_e_mensagem_sem_canal_continua_sem(
     let project_id = {
         let db = dir.open();
         let project_id = project(&db, "a");
-        db.insert_message(project_id, Speaker::User, agent("Lumen"), "no canal", 1, Some(7), None, None, None, None)
+        db.insert_message(project_id, Speaker::User, agent("lumen"), "no canal", 1, Some(7), None, None, None, None)
             .unwrap();
-        db.insert_message(project_id, agent("Lumen"), Speaker::User, "resposta no canal", 2, Some(7), None, None, None, None)
+        db.insert_message(project_id, agent("lumen"), Speaker::User, "resposta no canal", 2, Some(7), None, None, None, None)
             .unwrap();
-        db.insert_message(project_id, Speaker::User, agent("Argo"), "sem canal", 3, None, None, None, None, None)
+        db.insert_message(project_id, Speaker::User, agent("argo"), "sem canal", 3, None, None, None, None, None)
             .unwrap();
         project_id
     };
@@ -89,9 +89,9 @@ fn json_do_evento_traz_channel_id_so_com_canal_e_nunca_null() {
     let dir = TempDir::new();
     let db = dir.open();
     let project_id = project(&db, "a");
-    db.insert_message(project_id, Speaker::User, agent("Lumen"), "com", 1, Some(3), None, None, None, None)
+    db.insert_message(project_id, Speaker::User, agent("lumen"), "com", 1, Some(3), None, None, None, None)
         .unwrap();
-    db.insert_message(project_id, Speaker::User, agent("Lumen"), "sem", 2, None, None, None, None, None)
+    db.insert_message(project_id, Speaker::User, agent("lumen"), "sem", 2, None, None, None, None, None)
         .unwrap();
 
     let json: Vec<serde_json::Value> = db
@@ -115,9 +115,9 @@ fn historico_de_um_projeto_nao_traz_a_marca_de_outro() {
     let db = dir.open();
     let first = project(&db, "a");
     let second = project(&db, "b");
-    db.insert_message(first, Speaker::User, agent("Lumen"), "do a", 1, Some(1), None, None, None, None)
+    db.insert_message(first, Speaker::User, agent("lumen"), "do a", 1, Some(1), None, None, None, None)
         .unwrap();
-    db.insert_message(second, Speaker::User, agent("Lumen"), "do b", 2, None, None, None, None, None)
+    db.insert_message(second, Speaker::User, agent("lumen"), "do b", 2, None, None, None, None, None)
         .unwrap();
 
     let history = db.load_history(second).unwrap();
@@ -135,9 +135,9 @@ fn proposta_de_pedido_sobrevive_ao_historico_e_mensagem_sem_proposta_volta_sem_e
         detail: "Detalhe".to_string(),
     };
 
-    db.insert_message(project_id, agent("Lumen"), Speaker::User, "com", 1, None, None, None, Some(&proposal), None)
+    db.insert_message(project_id, agent("lumen"), Speaker::User, "com", 1, None, None, None, Some(&proposal), None)
         .unwrap();
-    db.insert_message(project_id, agent("Lumen"), Speaker::User, "sem", 2, None, None, None, None, None)
+    db.insert_message(project_id, agent("lumen"), Speaker::User, "sem", 2, None, None, None, None, None)
         .unwrap();
     let history = db.load_history(project_id).unwrap();
 
@@ -150,7 +150,7 @@ fn proposta_ilegivel_no_banco_nao_esconde_a_mensagem() {
     let dir = TempDir::new();
     let db = dir.open();
     let project_id = project(&db, "a");
-    db.insert_message(project_id, agent("Lumen"), Speaker::User, "texto", 1, None, None, None, None, None)
+    db.insert_message(project_id, agent("lumen"), Speaker::User, "texto", 1, None, None, None, None, None)
         .unwrap();
     db.conn()
         .unwrap()
@@ -197,18 +197,18 @@ fn load_history_marca_is_error_apenas_em_mensagens_de_agente_de_limite_ou_falha_
     let project_id = project(&db, "a");
 
     let casos = [
-        (agent("Lumen"), "Limite esgotado", true),
+        (agent("lumen"), "Limite esgotado", true),
         (
-            agent("Lumen"),
+            agent("lumen"),
             "A CLI antigravity saiu com código 2: Error: -p took --input-format as its prompt",
             true,
         ),
         (
-            agent("Lumen"),
+            agent("lumen"),
             "Não foi possível iniciar a CLI antigravity: arquivo não encontrado",
             true,
         ),
-        (agent("Lumen"), "Resposta normal do agente", false),
+        (agent("lumen"), "Resposta normal do agente", false),
         (Speaker::User, "Limite esgotado", false),
         (Speaker::User, "A CLI antigravity saiu com código 2", false),
     ];
@@ -254,12 +254,12 @@ fn task_result_persiste_ordem_canal_e_clear_messages() {
         objective: objective.to_string(),
         concluded: true,
         turns: 3,
-        agents: vec![Agent::from_stored("ember").unwrap(), Agent::from_stored("Lumen").unwrap()],
+        agents: vec![Agent::from_stored("ember").unwrap(), Agent::from_stored("lumen").unwrap()],
     };
 
     db.insert_task_result(project_id, Speaker::Agent(Agent::from_stored("ember").unwrap()), 20, None, None, &result("Sem canal"))
         .unwrap();
-    db.insert_task_result(project_id, Speaker::Agent(Agent::from_stored("Lumen").unwrap()), 10, Some(5), None, &result("Canal 5"))
+    db.insert_task_result(project_id, Speaker::Agent(Agent::from_stored("lumen").unwrap()), 10, Some(5), None, &result("Canal 5"))
         .unwrap();
 
     let history = db.load_history(project_id).unwrap();
@@ -333,7 +333,7 @@ fn task_da_mensagem_e_do_resultado_sobrevive_a_reabrir_o_banco() {
     let project_id = {
         let db = dir.open();
         let project_id = project(&db, "item-id");
-        db.insert_message(project_id, agent("ember"), agent("Lumen"), "faça a tela", 1, Some(2), Some("PP-1"), None, None, None)
+        db.insert_message(project_id, agent("ember"), agent("lumen"), "faça a tela", 1, Some(2), Some("PP-1"), None, None, None)
             .unwrap();
         db.insert_message(project_id, Speaker::User, agent("ember"), "sem task", 2, None, None, None, None, None)
             .unwrap();
@@ -388,7 +388,7 @@ fn banco_sem_a_coluna_item_id_migra_e_mantem_as_mensagens() {
     drop(raw);
 
     let db = dir.open();
-    db.insert_message(project_id, agent("ember"), agent("Lumen"), "nova", 2, None, Some("PP-9"), None, None, None)
+    db.insert_message(project_id, agent("ember"), agent("lumen"), "nova", 2, None, Some("PP-9"), None, None, None)
         .unwrap();
 
     let history = db.load_history(project_id).unwrap();
@@ -402,13 +402,13 @@ fn mensagem_de_instancia_excluida_carrega_com_id_bruto_e_marca_foreign_instance(
     let dir = TempDir::new();
     let db = dir.open();
     let project_id = project(&db, "instancia-excluida");
-    db.insert_message(project_id, agent("Lumen"), Speaker::User, "de fora", 1, None, None, None, None, None)
+    db.insert_message(project_id, agent("lumen"), Speaker::User, "de fora", 1, None, None, None, None, None)
         .unwrap();
-    db.insert_message(project_id, Speaker::User, agent("Argo"), "local", 2, None, None, None, None, None)
+    db.insert_message(project_id, Speaker::User, agent("argo"), "local", 2, None, None, None, None, None)
         .unwrap();
     db.conn()
         .unwrap()
-        .execute("UPDATE messages SET from_agent = 'Lumen-antiga' WHERE text = 'de fora'", [])
+        .execute("UPDATE messages SET from_agent = 'lumen-antiga' WHERE text = 'de fora'", [])
         .unwrap();
 
     let history = db.load_history(project_id).unwrap();
@@ -416,7 +416,7 @@ fn mensagem_de_instancia_excluida_carrega_com_id_bruto_e_marca_foreign_instance(
     assert_eq!(history.len(), 2, "a mensagem de instância excluída não pode sumir do histórico");
     match &history[0] {
         VokiaEvent::Message { from, to, text, foreign_instance, .. } => {
-            assert_eq!(from.as_str(), "Lumen-antiga");
+            assert_eq!(from.as_str(), "lumen-antiga");
             assert_eq!(*to, Speaker::User);
             assert_eq!(text, "de fora");
             assert!(*foreign_instance);
@@ -426,7 +426,7 @@ fn mensagem_de_instancia_excluida_carrega_com_id_bruto_e_marca_foreign_instance(
     assert!(matches!(&history[1], VokiaEvent::Message { foreign_instance: false, .. }));
 
     let json = serde_json::to_value(&history[0]).unwrap();
-    assert_eq!(json["from"], serde_json::json!("Lumen-antiga"));
+    assert_eq!(json["from"], serde_json::json!("lumen-antiga"));
     assert_eq!(json["foreignInstance"], serde_json::json!(true));
     assert!(serde_json::to_value(&history[1]).unwrap().get("foreignInstance").is_none());
 }
@@ -444,11 +444,11 @@ fn load_thread_summaries_agrupa_atividade_e_participantes_sem_mensagens_de_canal
     // Thread antiga com 1 mensagem usuário -> agente e 1 troca agente -> agente.
     db.insert_message(project_id, Speaker::User, agent("ember"), "pedido", 100, None, Some("card-a"), None, None, None)
         .unwrap();
-    db.insert_message(project_id, agent("ember"), agent("Lumen"), "delega", 200, None, Some("card-a"), None, None, None)
+    db.insert_message(project_id, agent("ember"), agent("lumen"), "delega", 200, None, Some("card-a"), None, None, None)
         .unwrap();
 
     // Thread mais recente com 1 mensagem.
-    db.insert_message(project_id, Speaker::User, agent("Argo"), "recente", 350, None, Some("card-b"), None, None, None)
+    db.insert_message(project_id, Speaker::User, agent("argo"), "recente", 350, None, Some("card-b"), None, None, None)
         .unwrap();
 
     let summaries = db.load_thread_summaries(project_id).unwrap();
@@ -458,13 +458,13 @@ fn load_thread_summaries_agrupa_atividade_e_participantes_sem_mensagens_de_canal
     assert_eq!(summaries[0].last_activity, 350);
     assert_eq!(summaries[0].message_count, 1);
     assert_eq!(summaries[0].exchange_count, 0);
-    assert_eq!(summaries[0].participants, vec!["Argo".to_string()]);
+    assert_eq!(summaries[0].participants, vec!["argo".to_string()]);
 
     assert_eq!(summaries[1].item_id, "card-a");
     assert_eq!(summaries[1].last_activity, 200);
     assert_eq!(summaries[1].message_count, 2);
     assert_eq!(summaries[1].exchange_count, 1);
     assert!(summaries[1].participants.contains(&"ember".to_string()));
-    assert!(summaries[1].participants.contains(&"Lumen".to_string()));
+    assert!(summaries[1].participants.contains(&"lumen".to_string()));
     assert!(!summaries[1].participants.contains(&"user".to_string()));
 }

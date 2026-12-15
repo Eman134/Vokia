@@ -368,9 +368,9 @@ fn limit_gate_isola_por_provedor_modelo_e_retorna_apos_reset_mais_30s() {
     assert!(!UsageLimitGate::can_failover(false, false));
 
     // Registra usage_limit_return para voltar ao modelo original
-    let Flint = Agent::from_stored("Flint").expect("Flint");
+    let flint = Agent::from_stored("flint").expect("flint");
     gate.register_return(UsageLimitReturn {
-        agent: Flint.clone(),
+        agent: flint.clone(),
         original_provider_id: "claude".to_string(),
         original_model: "sonnet".to_string(),
         original_tier: Some(ModelTier::Intermediate),
@@ -384,7 +384,7 @@ fn limit_gate_isola_por_provedor_modelo_e_retorna_apos_reset_mais_30s() {
     let before = gate.release_expired(expected_release_ms - 1_000);
     assert!(before.released_keys.is_empty());
     assert!(before.returns.is_empty());
-    assert!(gate.get_return(&Flint).is_some());
+    assert!(gate.get_return(&flint).is_some());
 
     // Em resetsAt + 30s libera a fila e devolve o agente ao modelo original
     let released = gate.release_expired(expected_release_ms);
@@ -393,11 +393,11 @@ fn limit_gate_isola_por_provedor_modelo_e_retorna_apos_reset_mais_30s() {
         vec![("claude".to_string(), "sonnet".to_string())]
     );
     assert_eq!(released.returns.len(), 1);
-    assert_eq!(released.returns[0].agent, Flint);
+    assert_eq!(released.returns[0].agent, flint);
     assert_eq!(released.returns[0].original_provider_id, "claude");
     assert_eq!(released.returns[0].original_model, "sonnet");
     assert!(!gate.is_limited("claude", "sonnet", expected_release_ms));
-    assert!(gate.get_return(&Flint).is_none());
+    assert!(gate.get_return(&flint).is_none());
 
     // Sem resetsAt conhecido agenda rechecagem em 15 minutos
     let unknown = gate.mark_reached("codex", "gpt-6-luna", None, now_ms);
@@ -408,7 +408,7 @@ fn limit_gate_isola_por_provedor_modelo_e_retorna_apos_reset_mais_30s() {
 
     // Confirmação explícita de renovação libera imediatamente
     gate.register_return(UsageLimitReturn {
-        agent: Flint.clone(),
+        agent: flint.clone(),
         original_provider_id: "codex".to_string(),
         original_model: "gpt-6-luna".to_string(),
         original_tier: None,

@@ -61,12 +61,12 @@ fn markers_survive_surrounding_prose_and_case() {
 #[test]
 fn picks_need_a_known_executor_outside_the_orchestrator() {
     let lots = vec![
-        PlanLot { n: 1, who: Some("Lumen".to_string()), ..PlanLot::default() },
+        PlanLot { n: 1, who: Some("lumen".to_string()), ..PlanLot::default() },
         PlanLot { n: 2, who: None, ..PlanLot::default() },
         PlanLot { n: 3, who: Some("ember".to_string()), ..PlanLot::default() },
     ];
     let parsed = advice("#veredito escalar\n#etapa 1|advanced|high|a\n#etapa 2|advanced|high|b\n#etapa 3|advanced|high|c").unwrap();
     let picks = picks_for(&parsed, &lots);
     assert_eq!(picks.len(), 1);
-    assert_eq!(picks[0].agent, "Lumen");
+    assert_eq!(picks[0].agent, "lumen");
 }

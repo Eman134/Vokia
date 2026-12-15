@@ -40,7 +40,7 @@ impl TempDb {
 
     fn channel(&self, project: i64, name: &str) -> Channel {
         self.db
-            .create_channel(project, name, &members(&["Argo", "Lumen"]))
+            .create_channel(project, name, &members(&["argo", "lumen"]))
             .expect("o canal deveria ser criado")
     }
 
@@ -78,17 +78,17 @@ fn canal_criado_volta_listado_com_membros_na_ordem_gravada() {
     let project = t.project("a");
 
     let created =
-        t.db.create_channel(project, "front", &members(&["Vigil", "Argo", "Lumen"]))
+        t.db.create_channel(project, "front", &members(&["vigil", "argo", "lumen"]))
             .unwrap();
     let listed = t.db.list_channels(project).unwrap();
 
     assert_eq!(created.project_id, project);
     assert_eq!(created.name, "front");
-    assert_eq!(created.members, members(&["Vigil", "Argo", "Lumen"]));
+    assert_eq!(created.members, members(&["vigil", "argo", "lumen"]));
     assert!(created.created_at > 0);
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].id, created.id);
-    assert_eq!(listed[0].members, members(&["Vigil", "Argo", "Lumen"]));
+    assert_eq!(listed[0].members, members(&["vigil", "argo", "lumen"]));
 }
 
 #[test]
@@ -109,7 +109,7 @@ fn nome_repetido_no_mesmo_projeto_falha_com_a_mensagem_do_nome() {
     t.channel(project, "front");
 
     let error =
-        t.db.create_channel(project, "front", &members(&["Flint", "Vigil"]))
+        t.db.create_channel(project, "front", &members(&["flint", "vigil"]))
             .unwrap_err();
 
     assert_eq!(
@@ -135,7 +135,7 @@ fn criar_em_projeto_inexistente_falha_sem_gravar() {
     let t = TempDb::open();
 
     let error =
-        t.db.create_channel(999, "front", &members(&["Argo", "Lumen"]))
+        t.db.create_channel(999, "front", &members(&["argo", "lumen"]))
             .unwrap_err();
 
     assert_eq!(error.to_string(), "O projeto 999 não existe.");
@@ -150,12 +150,12 @@ fn editar_troca_nome_e_membros_sem_mexer_nos_outros_canais() {
     t.channel(project, "dois");
 
     let edited =
-        t.db.update_channel(project, target.id, "novo", &members(&["Lumen", "nox", "Argo"]))
+        t.db.update_channel(project, target.id, "novo", &members(&["lumen", "nox", "argo"]))
             .unwrap();
 
     assert_eq!(edited.id, target.id);
     assert_eq!(edited.name, "novo");
-    assert_eq!(edited.members, members(&["Lumen", "nox", "Argo"]));
+    assert_eq!(edited.members, members(&["lumen", "nox", "argo"]));
     assert_eq!(t.names(project), vec!["novo", "dois"]);
 }
 
@@ -166,7 +166,7 @@ fn editar_para_nome_de_outro_canal_falha_e_preserva_o_original() {
     let target = t.channel(project, "um");
     t.channel(project, "dois");
 
-    let error = t.db.update_channel(project, target.id, "dois", &members(&["Argo"])).unwrap_err();
+    let error = t.db.update_channel(project, target.id, "dois", &members(&["argo"])).unwrap_err();
 
     assert!(matches!(error, DbError::ChannelNameTaken(_)));
     assert_eq!(t.names(project), vec!["um", "dois"]);
@@ -178,8 +178,8 @@ fn editar_canal_de_outro_projeto_ou_inexistente_falha() {
     let (owner, other) = (t.project("a"), t.project("b"));
     let channel = t.channel(owner, "front");
 
-    let foreign = t.db.update_channel(other, channel.id, "x1", &members(&["Argo"])).unwrap_err();
-    let missing = t.db.update_channel(owner, 42, "x1", &members(&["Argo"])).unwrap_err();
+    let foreign = t.db.update_channel(other, channel.id, "x1", &members(&["argo"])).unwrap_err();
+    let missing = t.db.update_channel(owner, 42, "x1", &members(&["argo"])).unwrap_err();
 
     assert_eq!(foreign.to_string(), "Canal não encontrado.");
     assert_eq!(missing.to_string(), "Canal não encontrado.");

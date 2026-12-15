@@ -199,10 +199,10 @@ impl World {
 fn create_card_grava_no_projeto_do_binding_com_o_agente_dono_e_confirma_na_frase() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
     let outcome = world.call(
-        &Argo,
+        &argo,
         "create_card",
         json!({ "title": "Revisar login", "description": "Checar o token" }),
     );
@@ -210,7 +210,7 @@ fn create_card_grava_no_projeto_do_binding_com_o_agente_dono_e_confirma_na_frase
     assert!(!outcome.is_error);
     assert_eq!(outcome.text, "Card T1 criado: Revisar login.");
     let card = &world.cards(project)[0];
-    assert_eq!(card.who, "Argo");
+    assert_eq!(card.who, "argo");
     assert_eq!(card.origin, "agente");
     assert_eq!(card.state, "triagem");
     assert_eq!(card.description.as_deref(), Some("Checar o token"));
@@ -221,11 +221,11 @@ fn create_card_grava_no_projeto_do_binding_com_o_agente_dono_e_confirma_na_frase
 fn move_card_aceita_coluna_em_minuscula_e_grava_a_forma_canonica() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    let id = world.create(&Argo, "Um");
+    let argo = world.agent("argo", "Argo", project);
+    let id = world.create(&argo, "Um");
 
     let outcome = world.call(
-        &Argo,
+        &argo,
         "move_card",
         json!({ "id": id, "column": "in progress" }),
     );
@@ -242,31 +242,31 @@ fn move_card_aceita_coluna_em_minuscula_e_grava_a_forma_canonica() {
 fn move_card_para_a_coluna_atual_avisa_sem_mudar_nem_confirmar_no_slot() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    let id = world.create(&Argo, "Um");
-    Argo.slot.lock().confirmations.clear();
-    Argo.slot.lock().changed = false;
+    let argo = world.agent("argo", "Argo", project);
+    let id = world.create(&argo, "Um");
+    argo.slot.lock().confirmations.clear();
+    argo.slot.lock().changed = false;
 
-    let outcome = world.call(&Argo, "move_card", json!({ "id": id, "column": "Backlog" }));
+    let outcome = world.call(&argo, "move_card", json!({ "id": id, "column": "Backlog" }));
 
     assert!(!outcome.is_error);
     assert_eq!(outcome.text, "Card T1 já está em Backlog.");
-    assert!(!Argo.slot.lock().changed);
-    assert!(Argo.slot.lock().confirmations.is_empty());
+    assert!(!argo.slot.lock().changed);
+    assert!(argo.slot.lock().confirmations.is_empty());
 }
 
 #[test]
 fn read_card_devolve_coluna_dono_origem_descricao_e_atividade() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     world.call(
-        &Argo,
+        &argo,
         "create_card",
         json!({ "title": "Um", "description": "Detalhe" }),
     );
 
-    let outcome = world.call(&Argo, "read_card", json!({ "id": "T1" }));
+    let outcome = world.call(&argo, "read_card", json!({ "id": "T1" }));
 
     assert!(!outcome.is_error);
     let lines: Vec<&str> = outcome.text.lines().collect();
@@ -275,7 +275,7 @@ fn read_card_devolve_coluna_dono_origem_descricao_e_atividade() {
         [
             "Card T1: Um",
             "Coluna: Backlog",
-            "Dono: Argo",
+            "Dono: argo",
             "Origem: agente",
             "Descrição: Detalhe"
         ]
@@ -291,24 +291,24 @@ fn read_card_devolve_coluna_dono_origem_descricao_e_atividade() {
 fn list_backlog_lista_do_mais_novo_para_o_mais_antigo_e_filtra_por_coluna() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    world.create(&Argo, "Primeiro");
-    let second = world.create(&Argo, "Segundo");
+    let argo = world.agent("argo", "Argo", project);
+    world.create(&argo, "Primeiro");
+    let second = world.create(&argo, "Segundo");
     world.call(
-        &Argo,
+        &argo,
         "move_card",
         json!({ "id": second, "column": "In review" }),
     );
 
-    let all = world.call(&Argo, "list_backlog", json!({}));
-    let done = world.call(&Argo, "list_backlog", json!({ "column": "in review" }));
-    let ready = world.call(&Argo, "list_backlog", json!({ "column": "Ready" }));
+    let all = world.call(&argo, "list_backlog", json!({}));
+    let done = world.call(&argo, "list_backlog", json!({ "column": "in review" }));
+    let ready = world.call(&argo, "list_backlog", json!({ "column": "Ready" }));
 
     assert_eq!(
         all.text,
-        "T2 | Segundo | In review | Argo | agente\nT1 | Primeiro | Backlog | Argo | agente"
+        "T2 | Segundo | In review | argo | agente\nT1 | Primeiro | Backlog | argo | agente"
     );
-    assert_eq!(done.text, "T2 | Segundo | In review | Argo | agente");
+    assert_eq!(done.text, "T2 | Segundo | In review | argo | agente");
     assert_eq!((ready.is_error, ready.text.as_str()), (false, NO_CARDS));
 }
 
@@ -316,9 +316,9 @@ fn list_backlog_lista_do_mais_novo_para_o_mais_antigo_e_filtra_por_coluna() {
 fn list_backlog_de_projeto_sem_cards_responde_nenhum_card_sem_erro() {
     let world = world();
     let project = world.project("vazio");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
-    let outcome = world.call(&Argo, "list_backlog", json!({}));
+    let outcome = world.call(&argo, "list_backlog", json!({}));
 
     assert!(!outcome.is_error);
     assert_eq!(outcome.text, NO_CARDS);
@@ -328,11 +328,11 @@ fn list_backlog_de_projeto_sem_cards_responde_nenhum_card_sem_erro() {
 fn recusas_do_banco_voltam_como_is_error_com_a_frase_e_nada_e_gravado() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    let Lumen = world.agent("Lumen", "Lumen", project);
-    let own = world.create(&Argo, "Da Argo");
-    let foreign = world.create(&Lumen, "Do Lumen");
-    let closed = world.create(&Argo, "Fechado");
+    let argo = world.agent("argo", "Argo", project);
+    let lumen = world.agent("lumen", "Lumen", project);
+    let own = world.create(&argo, "Da Argo");
+    let foreign = world.create(&lumen, "Do Lumen");
+    let closed = world.create(&argo, "Fechado");
     world
         .db()
         .move_backlog_item(project, &closed, "Done")
@@ -361,7 +361,7 @@ fn recusas_do_banco_voltam_como_is_error_com_a_frase_e_nada_e_gravado() {
         (
             "título duplicado",
             "create_card",
-            json!({ "title": "  da Argo " }),
+            json!({ "title": "  da ARGO " }),
             format!("Já existe o card {own} com esse título."),
         ),
         (
@@ -378,7 +378,7 @@ fn recusas_do_banco_voltam_como_is_error_com_a_frase_e_nada_e_gravado() {
         ),
     ];
     for (label, tool, arguments, phrase) in cases {
-        let outcome = world.call(&Argo, tool, arguments);
+        let outcome = world.call(&argo, tool, arguments);
 
         assert!(outcome.is_error, "{label}");
         assert_eq!(outcome.text, phrase, "{label}");
@@ -401,13 +401,13 @@ fn column(world: &World, project: i64, id: &str) -> String {
 fn o_card_do_pedido_atual_no_slot_pode_ser_movido_mesmo_com_outro_dono() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    let Lumen = world.agent("Lumen", "Lumen", project);
-    let foreign = world.create(&Lumen, "Do Lumen");
+    let argo = world.agent("argo", "Argo", project);
+    let lumen = world.agent("lumen", "Lumen", project);
+    let foreign = world.create(&lumen, "Do Lumen");
 
-    Argo.slot.begin(Some(&foreign), None, None);
+    argo.slot.begin(Some(&foreign), None, None);
     let outcome = world.call(
-        &Argo,
+        &argo,
         "move_card",
         json!({ "id": foreign, "column": "In progress" }),
     );
@@ -421,19 +421,19 @@ fn project_id_e_agent_nos_argumentos_sao_ignorados() {
     let world = world();
     let mine = world.project("minha");
     let other = world.project("outra");
-    let Argo = world.agent("Argo", "Argo", mine);
-    let Lumen = world.agent("Lumen", "Lumen", mine);
-    let davis = world.create(&Lumen, "Do Lumen");
+    let argo = world.agent("argo", "Argo", mine);
+    let lumen = world.agent("lumen", "Lumen", mine);
+    let davis = world.create(&lumen, "Do Lumen");
 
     let created = world.call(
-        &Argo,
+        &argo,
         "create_card",
-        json!({ "title": "Injetado", "project_id": other, "projectId": other, "agent": "Lumen" }),
+        json!({ "title": "Injetado", "project_id": other, "projectId": other, "agent": "lumen" }),
     );
     let moved = world.call(
-        &Argo,
+        &argo,
         "move_card",
-        json!({ "id": davis, "column": "Done", "agent": "Lumen", "project_id": other }),
+        json!({ "id": davis, "column": "Done", "agent": "lumen", "project_id": other }),
     );
 
     assert!(!created.is_error, "{}", created.text);
@@ -442,7 +442,7 @@ fn project_id_e_agent_nos_argumentos_sao_ignorados() {
         .into_iter()
         .find(|card| card.title == "Injetado")
         .expect("no projeto do binding");
-    assert_eq!(card.who, "Argo");
+    assert_eq!(card.who, "argo");
     assert!(world.cards(other).is_empty());
     assert!(moved.is_error);
     assert_eq!(column(&world, mine, &davis), "Backlog");
@@ -452,16 +452,16 @@ fn project_id_e_agent_nos_argumentos_sao_ignorados() {
 fn titulo_com_mais_de_200_caracteres_e_recusado_e_com_exatamente_200_e_aceito() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
     let over = world.call(
-        &Argo,
+        &argo,
         "create_card",
         json!({ "title": "a".repeat(MAX_TITLE + 1) }),
     );
     let created_after_over = world.cards(project).len();
     let exact = world.call(
-        &Argo,
+        &argo,
         "create_card",
         json!({ "title": "é".repeat(MAX_TITLE) }),
     );
@@ -478,8 +478,8 @@ fn card_de_outro_projeto_com_o_mesmo_id_nao_aparece_nem_se_confunde() {
     let world = world();
     let first = world.project("a");
     let second = world.project("b");
-    let in_a = world.agent("Argo", "Argo", first);
-    let in_b = world.agent("Argo", "Argo", second);
+    let in_a = world.agent("argo", "Argo", first);
+    let in_b = world.agent("argo", "Argo", second);
     world.create(&in_a, "Mesmo card");
 
     let missing = world.call(&in_b, "read_card", json!({ "id": "T1" }));
@@ -502,7 +502,7 @@ fn card_de_outro_projeto_com_o_mesmo_id_nao_aparece_nem_se_confunde() {
         "{}",
         read_b.text
     );
-    assert_eq!(list_b.text, "T1 | Mesmo card | Backlog | Argo | agente");
+    assert_eq!(list_b.text, "T1 | Mesmo card | Backlog | argo | agente");
     assert_eq!(column(&world, first, "T1"), "Backlog");
 }
 
@@ -510,9 +510,9 @@ fn card_de_outro_projeto_com_o_mesmo_id_nao_aparece_nem_se_confunde() {
 fn argumentos_fora_do_schema_voltam_como_is_error() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
-    let outcome = world.call(&Argo, "create_card", json!({ "description": "sem título" }));
+    let outcome = world.call(&argo, "create_card", json!({ "description": "sem título" }));
 
     assert!(outcome.is_error);
     assert_eq!(
@@ -526,12 +526,12 @@ fn argumentos_fora_do_schema_voltam_como_is_error() {
 fn tools_list_traz_as_ferramentas_e_move_card_nao_oferece_ready() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
 
     let reply = run(send(
         world.port,
-        &Request::post(world.port, &Argo.token, body),
+        &Request::post(world.port, &argo.token, body),
     ));
 
     let tools = reply.json()["result"]["tools"]
@@ -629,7 +629,7 @@ fn tools_list_traz_as_ferramentas_e_move_card_nao_oferece_ready() {
 fn sucesso_grava_confirmacao_no_slot_e_emite_um_evento_so_quando_algo_mudou() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     let events: Arc<Mutex<Vec<Value>>> = Arc::default();
     let sink = events.clone();
     world.app.handle().listen(EVENT_NAME, move |event| {
@@ -638,26 +638,26 @@ fn sucesso_grava_confirmacao_no_slot_e_emite_um_evento_so_quando_algo_mudou() {
             .push(serde_json::from_str(event.payload()).unwrap());
     });
 
-    world.call(&Argo, "create_card", json!({ "title": "Um" }));
+    world.call(&argo, "create_card", json!({ "title": "Um" }));
     world.call(
-        &Argo,
+        &argo,
         "move_card",
         json!({ "id": "um", "column": "Backlog" }),
     );
     world.call(
-        &Argo,
+        &argo,
         "move_card",
         json!({ "id": "T1", "column": "Ready" }),
     );
-    world.call(&Argo, "read_card", json!({ "id": "T1" }));
+    world.call(&argo, "read_card", json!({ "id": "T1" }));
     world.call(
-        &Argo,
+        &argo,
         "move_card",
         json!({ "id": "T1", "column": "In review" }),
     );
     std::thread::sleep(std::time::Duration::from_millis(300));
 
-    let slot = Argo.slot.lock();
+    let slot = argo.slot.lock();
     assert!(slot.changed);
     assert_eq!(
         slot.confirmations,
@@ -678,47 +678,47 @@ fn sucesso_grava_confirmacao_no_slot_e_emite_um_evento_so_quando_algo_mudou() {
 fn confirmacao_da_troca_sai_no_end_e_o_slot_fica_vazio_depois_do_envio() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
-    Argo.slot.begin(None, None, None);
-    world.call(&Argo, "create_card", json!({ "title": "Um" }));
-    let collected = Argo.slot.end().confirmations;
-    let again = Argo.slot.end().confirmations;
+    argo.slot.begin(None, None, None);
+    world.call(&argo, "create_card", json!({ "title": "Um" }));
+    let collected = argo.slot.end().confirmations;
+    let again = argo.slot.end().confirmations;
 
     assert_eq!(collected, ["Card T1 criado: Um."]);
     assert!(again.is_empty());
-    assert!(!Argo.slot.lock().changed);
-    assert!(Argo.slot.lock().confirmations.is_empty());
+    assert!(!argo.slot.lock().changed);
+    assert!(argo.slot.lock().confirmations.is_empty());
 }
 
 #[test]
 fn confirmacao_nao_coletada_de_uma_troca_nao_vaza_para_a_proxima() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
-    Argo.slot.begin(None, None, None);
-    world.call(&Argo, "create_card", json!({ "title": "Um" }));
+    argo.slot.begin(None, None, None);
+    world.call(&argo, "create_card", json!({ "title": "Um" }));
     // A troca caiu antes do end(): a seguinte começa do zero.
-    Argo.slot.begin(None, None, None);
-    let collected = Argo.slot.end().confirmations;
+    argo.slot.begin(None, None, None);
+    let collected = argo.slot.end().confirmations;
 
     assert!(collected.is_empty(), "{collected:?}");
-    assert!(!Argo.slot.lock().changed);
+    assert!(!argo.slot.lock().changed);
 }
 
 #[test]
 fn card_do_pedido_so_vale_dentro_da_troca_e_deixa_de_valer_depois_do_end() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    let Lumen = world.agent("Lumen", "Lumen", project);
-    let foreign = world.create(&Lumen, "Do Lumen");
+    let argo = world.agent("argo", "Argo", project);
+    let lumen = world.agent("lumen", "Lumen", project);
+    let foreign = world.create(&lumen, "Do Lumen");
 
-    Argo.slot.begin(Some(&foreign), None, None);
-    Argo.slot.end();
+    argo.slot.begin(Some(&foreign), None, None);
+    argo.slot.end();
     let outcome = world.call(
-        &Argo,
+        &argo,
         "move_card",
         json!({ "id": foreign, "column": "In progress" }),
     );
@@ -738,7 +738,7 @@ fn linked_plan_arguments(card: &str) -> Value {
         "state": "vinculado",
         "proposal": PLAN_PROPOSAL,
         "plan": { "id": card, "name": "Plano", "meta": "proposta aceita" },
-        "agent": "Argo"
+        "agent": "argo"
     })
 }
 
@@ -757,11 +757,11 @@ fn criteria_of(world: &World, project: i64) -> Vec<(String, bool)> {
 fn save_item_plan_vinculado_pelo_mcp_cria_os_filhos_e_marca_a_troca_como_alterada() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    let card = world.create(&Argo, "Login");
-    Argo.slot.lock().changed = false;
+    let argo = world.agent("argo", "Argo", project);
+    let card = world.create(&argo, "Login");
+    argo.slot.lock().changed = false;
 
-    let outcome = world.call(&Argo, "save_item_plan", linked_plan_arguments(&card));
+    let outcome = world.call(&argo, "save_item_plan", linked_plan_arguments(&card));
 
     assert!(!outcome.is_error, "{}", outcome.text);
     let mut ids: Vec<String> = world
@@ -782,19 +782,19 @@ fn save_item_plan_vinculado_pelo_mcp_cria_os_filhos_e_marca_a_troca_como_alterad
     let parent = world.cards(project).into_iter().find(|item| item.id == card).unwrap();
     let children = parent.children.expect("o card deveria ter progresso");
     assert_eq!((children.total, children.done), (2, 0));
-    assert!(Argo.slot.lock().changed);
+    assert!(argo.slot.lock().changed);
 }
 
 #[test]
 fn artifact_set_criterion_marca_responde_com_a_frase_e_aparece_marcado_na_leitura() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    let card = world.create(&Argo, "Login");
-    world.call(&Argo, "save_item_plan", linked_plan_arguments(&card));
+    let argo = world.agent("argo", "Argo", project);
+    let card = world.create(&argo, "Login");
+    world.call(&argo, "save_item_plan", linked_plan_arguments(&card));
 
     let outcome = world.call(
-        &Argo,
+        &argo,
         "artifact_set_criterion",
         json!({ "artifact_id": format!("plano-{card}"), "criterion_id": "c1", "done": true }),
     );
@@ -807,7 +807,7 @@ fn artifact_set_criterion_marca_responde_com_a_frase_e_aparece_marcado_na_leitur
     );
 
     let undone = world.call(
-        &Argo,
+        &argo,
         "artifact_set_criterion",
         json!({ "artifact_id": format!("plano-{card}"), "criterion_id": "c1", "done": false }),
     );
@@ -819,17 +819,17 @@ fn artifact_set_criterion_marca_responde_com_a_frase_e_aparece_marcado_na_leitur
 fn artifact_set_criterion_com_criterio_ou_plano_inexistente_volta_como_erro_com_a_frase() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    let card = world.create(&Argo, "Login");
-    world.call(&Argo, "save_item_plan", linked_plan_arguments(&card));
+    let argo = world.agent("argo", "Argo", project);
+    let card = world.create(&argo, "Login");
+    world.call(&argo, "save_item_plan", linked_plan_arguments(&card));
 
     let wrong_criterion = world.call(
-        &Argo,
+        &argo,
         "artifact_set_criterion",
         json!({ "artifact_id": format!("plano-{card}"), "criterion_id": "c9", "done": true }),
     );
     let wrong_plan = world.call(
-        &Argo,
+        &argo,
         "artifact_set_criterion",
         json!({ "artifact_id": "plano-item-99", "criterion_id": "c1", "done": true }),
     );
@@ -887,10 +887,10 @@ fn artifact_set_criterion_de_outro_projeto_e_recusado_e_done_invalido_volta_como
 fn app_commands_list_com_dominio_roles_retorna_apenas_os_quatro_comandos_com_schemas() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
     let outcome = world.call(
-        &Argo,
+        &argo,
         "app_commands_list",
         json!({ "domain": "roles" }),
     );
@@ -916,7 +916,7 @@ fn app_commands_list_com_dominio_roles_retorna_apenas_os_quatro_comandos_com_sch
 fn app_command_call_sem_name_ou_uionly_ou_inexistente_retorna_erro_e_comando_valido_executa() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
     // 1. tools/call para app_command_call sem name -> erro claro (-32602)
     let body_sem_name = json!({
@@ -928,7 +928,7 @@ fn app_command_call_sem_name_ou_uionly_ou_inexistente_retorna_erro_e_comando_val
             "arguments": {}
         }
     });
-    let reply_sem_name = run(send(world.port, &Request::post(world.port, &Argo.token, body_sem_name)));
+    let reply_sem_name = run(send(world.port, &Request::post(world.port, &argo.token, body_sem_name)));
     let json_sem_name = reply_sem_name.json();
     assert_eq!(json_sem_name["error"]["code"], -32602);
     assert_eq!(
@@ -938,7 +938,7 @@ fn app_command_call_sem_name_ou_uionly_ou_inexistente_retorna_erro_e_comando_val
 
     // 2. tools/call para app_command_call com name: "pick_folder" (UiOnly) -> isError: true
     let outcome_uionly = world.call(
-        &Argo,
+        &argo,
         "app_command_call",
         json!({ "name": "pick_folder" }),
     );
@@ -950,7 +950,7 @@ fn app_command_call_sem_name_ou_uionly_ou_inexistente_retorna_erro_e_comando_val
 
     // 3. tools/call para app_command_call com name: "inexistente" -> isError: true
     let outcome_inexistente = world.call(
-        &Argo,
+        &argo,
         "app_command_call",
         json!({ "name": "inexistente" }),
     );
@@ -959,7 +959,7 @@ fn app_command_call_sem_name_ou_uionly_ou_inexistente_retorna_erro_e_comando_val
 
     // 4. Execução de comando administrativo válido via app_command_call
     let outcome_valido = world.call(
-        &Argo,
+        &argo,
         "app_command_call",
         json!({ "name": "role_list" }),
     );
@@ -970,7 +970,7 @@ fn app_command_call_sem_name_ou_uionly_ou_inexistente_retorna_erro_e_comando_val
 fn meta_tools_e_commands_list_e_commands_call_sem_regressao_nas_tools_existentes() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
     // 1. McpServer::tool_names() inclui mcp__vokia__app_commands_list e mcp__vokia__app_command_call
     let tool_names = world.server.tool_names(ToolScope::Coordinator, false);
@@ -985,7 +985,7 @@ fn meta_tools_e_commands_list_e_commands_call_sem_regressao_nas_tools_existentes
         "method": "commands/list",
         "params": { "domain": "roles" }
     });
-    let reply_list = run(send(world.port, &Request::post(world.port, &Argo.token, body_list)));
+    let reply_list = run(send(world.port, &Request::post(world.port, &argo.token, body_list)));
     let commands = reply_list.json()["result"]["commands"].as_array().cloned().expect("commands");
     assert_eq!(commands.len(), 4);
 
@@ -999,12 +999,12 @@ fn meta_tools_e_commands_list_e_commands_call_sem_regressao_nas_tools_existentes
             "arguments": {}
         }
     });
-    let reply_call = run(send(world.port, &Request::post(world.port, &Argo.token, body_call)));
+    let reply_call = run(send(world.port, &Request::post(world.port, &argo.token, body_call)));
     assert_eq!(reply_call.status, 200);
     assert_eq!(reply_call.json()["result"]["isError"], false);
 
     // 4. Tool existente de backlog continua funcionando
-    let card_id = world.create(&Argo, "Verificação regressão");
+    let card_id = world.create(&argo, "Verificação regressão");
     assert!(!card_id.is_empty());
 }
 
@@ -1012,11 +1012,11 @@ fn meta_tools_e_commands_list_e_commands_call_sem_regressao_nas_tools_existentes
 fn app_commands_list_e_commands_list_retornam_when_to_use_e_schema_com_filtro_domain() {
     let world = world();
     let project = world.project("mcp3");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
 
     // 1. app_commands_list sem filtro devolve comandos com when_to_use preenchido
     let outcome_todos = world.call(
-        &Argo,
+        &argo,
         "app_commands_list",
         json!({}),
     );
@@ -1032,7 +1032,7 @@ fn app_commands_list_e_commands_list_retornam_when_to_use_e_schema_com_filtro_do
 
     // 2. app_commands_list com filtro domain: roles devolve os 4 comandos expostos a agentes (role_delete exige confirmação)
     let outcome_roles = world.call(
-        &Argo,
+        &argo,
         "app_commands_list",
         json!({ "domain": "roles" }),
     );
@@ -1053,7 +1053,7 @@ fn app_commands_list_e_commands_list_retornam_when_to_use_e_schema_com_filtro_do
         "method": "commands/list",
         "params": { "domain": "agents" }
     });
-    let reply_list = run(send(world.port, &Request::post(world.port, &Argo.token, body_list)));
+    let reply_list = run(send(world.port, &Request::post(world.port, &argo.token, body_list)));
     assert_eq!(reply_list.status, 200);
     let agents_cmds = reply_list.json()["result"]["commands"].as_array().cloned().expect("agents commands");
     assert!(!agents_cmds.is_empty());
@@ -1082,8 +1082,8 @@ fn worker_lista_so_as_ferramentas_de_trabalho_e_coordenador_lista_todas() {
             .collect()
     };
 
-    let worker = names_for(&world.agent_with_scope("Flint", "Flint", project, ToolScope::Worker));
-    let coordinator = names_for(&world.agent("Argo", "Argo", project));
+    let worker = names_for(&world.agent_with_scope("flint", "Flint", project, ToolScope::Worker));
+    let coordinator = names_for(&world.agent("argo", "Argo", project));
 
     for admin in [
         "app_commands_list",
@@ -1145,11 +1145,11 @@ fn read_card_e_list_backlog_expoem_closed_at() {
 fn save_item_plan_grava_o_public_id_enviado_em_snake_case() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    let card = world.create(&Argo, "Filtro");
+    let argo = world.agent("argo", "Argo", project);
+    let card = world.create(&argo, "Filtro");
 
     let outcome = world.call(
-        &Argo,
+        &argo,
         "save_item_plan",
         json!({ "item_id": card, "state": "proposto", "proposal": PLAN_PROPOSAL, "public_id": "FIL01" }),
     );
@@ -1175,11 +1175,11 @@ fn memory_facts(world: &World, project: i64) -> Vec<String> {
 fn save_item_plan_pelo_mcp_grava_na_memoria_so_a_referencia_ao_plano() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    let card = world.create(&Argo, "Login com refresh token");
+    let argo = world.agent("argo", "Argo", project);
+    let card = world.create(&argo, "Login com refresh token");
 
     let outcome = world.call(
-        &Argo,
+        &argo,
         "save_item_plan",
         json!({ "item_id": card, "state": "proposto", "proposal": PLAN_PROPOSAL }),
     );
@@ -1198,11 +1198,11 @@ fn save_item_plan_pelo_mcp_grava_na_memoria_so_a_referencia_ao_plano() {
 fn memory_graph_save_pelo_mcp_recusa_copia_de_plano_e_orienta_a_referencia() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
-    let card = world.create(&Argo, "Login");
+    let argo = world.agent("argo", "Argo", project);
+    let card = world.create(&argo, "Login");
 
     let outcome = world.call(
-        &Argo,
+        &argo,
         "memory_graph_save",
         json!({ "fact": PLAN_COPY_FACT, "category": "decisao", "card_id": card }),
     );
@@ -1217,7 +1217,7 @@ fn memory_graph_save_pelo_mcp_recusa_copia_de_plano_e_orienta_a_referencia() {
 fn memory_graph_save_pelo_mcp_recusa_copia_de_artefato_e_aceita_a_referencia() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     let body = "O checkout parcela em até doze vezes sem juros quando o total passa de cem reais, e a parcela mínima é de vinte reais para cartões de crédito nacionais.";
     let document = world
         .db()
@@ -1230,14 +1230,14 @@ fn memory_graph_save_pelo_mcp_recusa_copia_de_artefato_e_aceita_a_referencia() {
                 body: Some(format!("# Parcelas\n\n{body}\n")),
                 file_path: None,
                 tags: Vec::new(),
-                author: Some("Argo".to_string()),
+                author: Some("argo".to_string()),
                 ..Default::default()
             },
         )
         .unwrap();
 
     let copy = world.call(
-        &Argo,
+        &argo,
         "memory_graph_save",
         json!({ "fact": format!("Regra de parcelas: {body}"), "category": "decisao" }),
     );
@@ -1251,7 +1251,7 @@ fn memory_graph_save_pelo_mcp_recusa_copia_de_artefato_e_aceita_a_referencia() {
         document.id
     );
     let saved = world.call(
-        &Argo,
+        &argo,
         "memory_graph_save",
         json!({ "fact": reference, "category": "decisao" }),
     );
@@ -1264,10 +1264,10 @@ fn memory_graph_save_pelo_mcp_recusa_copia_de_artefato_e_aceita_a_referencia() {
 fn memory_graph_save_pelo_mcp_aceita_convencao_que_cita_o_protocolo_de_plano() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.agent("Argo", "Argo", project);
+    let argo = world.agent("argo", "Argo", project);
     let fact = "Planos seguem o protocolo #plano-pronto com uma linha #lote <n>|<título>|<meta>|<tarefas> por etapa.";
 
-    let outcome = world.call(&Argo, "memory_graph_save", json!({ "fact": fact, "category": "padrao" }));
+    let outcome = world.call(&argo, "memory_graph_save", json!({ "fact": fact, "category": "padrao" }));
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert_eq!(memory_facts(&world, project), [fact]);

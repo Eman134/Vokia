@@ -18,7 +18,7 @@ use crate::providers::{initial_providers, ModelTier};
 
 fn sample_profile(cli: &str) -> AgentProfile {
     AgentProfile {
-        id: Agent::from_stored("Flint").unwrap(),
+        id: Agent::from_stored("flint").unwrap(),
         name: "Flint".to_string(),
         role: "Backend Developer".to_string(),
         avatar: "vesper".to_string(),

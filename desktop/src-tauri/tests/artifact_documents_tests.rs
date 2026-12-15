@@ -78,7 +78,7 @@ fn create_card_with_plan(db: &Db, project_id: i64, title: &str) -> (String, Stri
             state: "proposto".to_string(),
             proposal: Some(PLAN_PROPOSAL.to_string()),
             plan: None,
-            agent: Some("Argo".to_string()),
+            agent: Some("argo".to_string()),
             public_id: None,
         },
     )

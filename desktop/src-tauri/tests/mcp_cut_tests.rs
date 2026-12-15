@@ -33,7 +33,7 @@ fn with_team(check: impl FnOnce(&Team)) {
 }
 
 fn axiom_and_vexa() -> (Agent, Agent) {
-    (Agent::argo(), Agent::from_stored("Lumen").expect("agente"))
+    (Agent::argo(), Agent::from_stored("lumen").expect("agente"))
 }
 
 fn empty_definition(participant: Agent) -> TaskDefinition {
@@ -80,8 +80,8 @@ fn resposta_vazia_com_uma_variavel_aceita_pela_ferramenta_mostra_o_valor() {
 #[test]
 fn regra_de_ferramentas_so_entra_no_papel_quando_ha_mcp() {
     with_team(|team| {
-        let (Argo, _) = axiom_and_vexa();
-        let profile = team.profile(&Argo).expect("perfil");
+        let (argo, _) = axiom_and_vexa();
+        let profile = team.profile(&argo).expect("perfil");
 
         let with = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::Mcp, crate::mcp::ToolScope::Coordinator, None, Locale::EnUs);
         let without = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::None, crate::mcp::ToolScope::Coordinator, None, Locale::EnUs);
@@ -97,8 +97,8 @@ fn regra_de_ferramentas_so_entra_no_papel_quando_ha_mcp() {
 #[test]
 fn papel_ensina_a_sintaxe_de_texto_so_sem_mcp() {
     with_team(|team| {
-        let (Argo, _) = axiom_and_vexa();
-        let profile = team.profile(&Argo).expect("perfil");
+        let (argo, _) = axiom_and_vexa();
+        let profile = team.profile(&argo).expect("perfil");
 
         let with = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::Mcp, crate::mcp::ToolScope::Coordinator, None, Locale::EnUs);
         let without = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::None, crate::mcp::ToolScope::Coordinator, None, Locale::EnUs);
@@ -114,12 +114,12 @@ fn papel_ensina_a_sintaxe_de_texto_so_sem_mcp() {
 
 #[test]
 fn prompt_do_passo_ensina_as_ferramentas_com_mcp_e_a_sintaxe_de_texto_sem_mcp() {
-    let (Argo, _) = axiom_and_vexa();
-    let definition = empty_definition(Argo.clone());
+    let (argo, _) = axiom_and_vexa();
+    let definition = empty_definition(argo.clone());
     let cache = Cache::default();
 
-    let with = StepPrompts::build(&cache, &definition, &Argo, "Faça", crate::orchestrator::prompts::ToolPromptMode::Mcp, None, Locale::EnUs);
-    let without = StepPrompts::build(&cache, &definition, &Argo, "Faça", crate::orchestrator::prompts::ToolPromptMode::None, None, Locale::EnUs);
+    let with = StepPrompts::build(&cache, &definition, &argo, "Faça", crate::orchestrator::prompts::ToolPromptMode::Mcp, None, Locale::EnUs);
+    let without = StepPrompts::build(&cache, &definition, &argo, "Faça", crate::orchestrator::prompts::ToolPromptMode::None, None, Locale::EnUs);
 
     for prompt in [&with.opening, &with.follow_up, &with.minimal] {
         assert!(!prompt.contains("set_variable"), "sem variáveis, prompt MCP compacto: {prompt}");
@@ -144,29 +144,29 @@ instruction: Faça", "follow_up traz só o pedido");
 
 #[test]
 fn next_turn_passa_a_vez_ao_agente_delegado_e_empilha_quem_pediu() {
-    let (Argo, Lumen) = axiom_and_vexa();
-    let definition = empty_definition(Argo.clone());
-    let turn = Turn::first(&definition, &Argo, "Faça", Locale::PtBr);
-    let delegation = (Lumen.clone(), "Revise".to_string());
+    let (argo, lumen) = axiom_and_vexa();
+    let definition = empty_definition(argo.clone());
+    let turn = Turn::first(&definition, &argo, "Faça", Locale::PtBr);
+    let delegation = (lumen.clone(), "Revise".to_string());
 
     let next = next_turn(&definition, &turn, "feed", Some(&delegation), Locale::PtBr)
         .expect("deveria haver próximo turno");
 
-    assert_eq!(next.speaker, Lumen);
+    assert_eq!(next.speaker, lumen);
     assert_eq!(next.base, "Revise");
-    assert_eq!(next.requesters, [Argo]);
+    assert_eq!(next.requesters, [argo]);
 }
 
 #[test]
 fn mencao_do_usuario_na_barra_chega_intacta_ao_primeiro_turno() {
-    let (Argo, _) = axiom_and_vexa();
-    let definition = empty_definition(Argo.clone());
+    let (argo, _) = axiom_and_vexa();
+    let definition = empty_definition(argo.clone());
 
-    let turn = Turn::first(&definition, &Argo, "@Lumen revise o login", Locale::PtBr);
+    let turn = Turn::first(&definition, &argo, "@Lumen revise o login", Locale::PtBr);
 
     assert_eq!(turn.base, "Pedido do usuário: @Lumen revise o login");
     assert_eq!(turn.received, "@Lumen revise o login");
-    let turn_en = Turn::first(&definition, &Argo, "@Lumen fix login", Locale::EnUs);
+    let turn_en = Turn::first(&definition, &argo, "@Lumen fix login", Locale::EnUs);
     assert_eq!(turn_en.base, "User request: @Lumen fix login");
 }
 
@@ -180,41 +180,41 @@ fn registered(agent: Agent, request: &str) -> Delegation {
 
 #[test]
 fn pedido_igual_pela_ferramenta_e_pelo_texto_conta_uma_delegacao_so() {
-    let (_, Lumen) = axiom_and_vexa();
+    let (_, lumen) = axiom_and_vexa();
 
     let merged = resolve_delegations(
-        vec![registered(Lumen.clone(), "Revise")],
-        Some((Lumen.clone(), "Revise".to_string())),
+        vec![registered(lumen.clone(), "Revise")],
+        Some((lumen.clone(), "Revise".to_string())),
         false,
     );
 
     assert_eq!(merged.len(), 1);
-    assert_eq!(merged[0].agent, Lumen);
+    assert_eq!(merged[0].agent, lumen);
 }
 
 #[test]
 fn se_ferramenta_e_texto_divergem_a_ferramenta_vale_e_o_texto_sozinho_tambem_delega() {
-    let (Argo, Lumen) = axiom_and_vexa();
-    let text = Some((Argo.clone(), "Do texto".to_string()));
+    let (argo, lumen) = axiom_and_vexa();
+    let text = Some((argo.clone(), "Do texto".to_string()));
 
-    let by_tool = resolve_delegations(vec![registered(Lumen, "Da ferramenta")], text.clone(), false);
+    let by_tool = resolve_delegations(vec![registered(lumen, "Da ferramenta")], text.clone(), false);
     let by_text = resolve_delegations(Vec::new(), text.clone(), false);
     let alternate = resolve_delegations(Vec::new(), text, true);
 
     assert_eq!(by_tool.len(), 1);
     assert_eq!(by_tool[0].request, "Da ferramenta");
     assert_eq!(by_text.len(), 1);
-    assert_eq!(by_text[0].agent, Argo);
+    assert_eq!(by_text[0].agent, argo);
     assert_eq!(by_text[0].request, "Do texto");
     assert!(alternate.is_empty());
 }
 
 #[test]
 fn resposta_de_quem_foi_chamado_sem_delegacao_nao_gera_turno_de_volta() {
-    let (Argo, Lumen) = axiom_and_vexa();
-    let definition = empty_definition(Argo.clone());
-    let first = Turn::first(&definition, &Argo, "Faça", Locale::PtBr);
-    let delegation = (Lumen.clone(), "Revise".to_string());
+    let (argo, lumen) = axiom_and_vexa();
+    let definition = empty_definition(argo.clone());
+    let first = Turn::first(&definition, &argo, "Faça", Locale::PtBr);
+    let delegation = (lumen.clone(), "Revise".to_string());
     let helper_turn = next_turn(&definition, &first, "feed", Some(&delegation), Locale::PtBr)
         .expect("deveria haver turno do colega");
 

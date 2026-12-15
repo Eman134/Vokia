@@ -30,15 +30,15 @@ fn collected(title: &str, detail: &str) -> RequestProposal {
 fn propose_request_grava_a_proposta_no_slot_sem_criar_card() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let outcome = world.call(
-        &Argo,
+        &argo,
         "propose_request",
         proposal(" Revisar login ", json!(" Detalhe ")),
     );
-    let slot = Argo.slot.end();
+    let slot = argo.slot.end();
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert_eq!(outcome.text, REGISTERED);
@@ -50,25 +50,25 @@ fn propose_request_grava_a_proposta_no_slot_sem_criar_card() {
 fn detail_e_opcional() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
-    let outcome = world.call(&Argo, "propose_request", json!({ "title": "Sem detalhe" }));
+    argo.slot.begin(None, None, None);
+    let outcome = world.call(&argo, "propose_request", json!({ "title": "Sem detalhe" }));
 
     assert!(!outcome.is_error, "{}", outcome.text);
-    assert_eq!(Argo.slot.end().proposal, Some(collected("Sem detalhe", "")));
+    assert_eq!(argo.slot.end().proposal, Some(collected("Sem detalhe", "")));
 }
 
 #[test]
 fn segunda_chamada_na_mesma_resposta_e_erro_e_a_primeira_fica() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
-    world.call(&Argo, "propose_request", proposal("Primeira", json!("")));
-    let second = world.call(&Argo, "propose_request", proposal("Segunda", json!("")));
-    let slot = Argo.slot.end();
+    argo.slot.begin(None, None, None);
+    world.call(&argo, "propose_request", proposal("Primeira", json!("")));
+    let second = world.call(&argo, "propose_request", proposal("Segunda", json!("")));
+    let slot = argo.slot.end();
 
     assert!(second.is_error);
     assert_eq!(second.text, ALREADY);
@@ -79,31 +79,31 @@ fn segunda_chamada_na_mesma_resposta_e_erro_e_a_primeira_fica() {
 fn titulo_vazio_ou_acima_de_200_e_recusado_e_nada_e_gravado() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
     let too_long = "x".repeat(MAX_TITLE + 1);
 
-    Argo.slot.begin(None, None, None);
-    let empty = world.call(&Argo, "propose_request", proposal("   ", json!("")));
-    let long = world.call(&Argo, "propose_request", proposal(&too_long, json!("")));
-    let missing = world.call(&Argo, "propose_request", json!({ "detail": "só detalhe" }));
+    argo.slot.begin(None, None, None);
+    let empty = world.call(&argo, "propose_request", proposal("   ", json!("")));
+    let long = world.call(&argo, "propose_request", proposal(&too_long, json!("")));
+    let missing = world.call(&argo, "propose_request", json!({ "detail": "só detalhe" }));
 
     assert!(empty.is_error);
     assert_eq!(empty.text, EMPTY_TITLE);
     assert!(long.is_error);
     assert_eq!(long.text, TITLE_TOO_LONG);
     assert!(missing.is_error);
-    assert!(Argo.slot.end().proposal.is_none());
+    assert!(argo.slot.end().proposal.is_none());
 }
 
 #[test]
 fn titulo_com_exatamente_200_e_aceito() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
 
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let outcome = world.call(
-        &Argo,
+        &argo,
         "propose_request",
         proposal(&"x".repeat(MAX_TITLE), json!("")),
     );
@@ -115,27 +115,27 @@ fn titulo_com_exatamente_200_e_aceito() {
 fn proposta_de_uma_troca_nao_vaza_para_a_proxima_nem_para_outro_agente() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
-    let Lumen = world.agent("Lumen", "Lumen", project);
+    let argo = world.leader(project);
+    let lumen = world.agent("lumen", "Lumen", project);
 
-    Argo.slot.begin(None, None, None);
-    world.call(&Argo, "propose_request", proposal("Da Argo", json!("")));
-    Argo.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
+    world.call(&argo, "propose_request", proposal("Da Argo", json!("")));
+    argo.slot.begin(None, None, None);
 
-    assert!(Lumen.slot.end().proposal.is_none());
-    assert!(Argo.slot.end().proposal.is_none());
+    assert!(lumen.slot.end().proposal.is_none());
+    assert!(argo.slot.end().proposal.is_none());
 }
 
 #[test]
 fn tools_list_traz_propose_request_com_titulo_obrigatorio() {
     let world = world();
     let project = world.project("a");
-    let Argo = world.leader(project);
+    let argo = world.leader(project);
     let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
 
     let reply = run(send(
         world.port,
-        &Request::post(world.port, &Argo.token, body),
+        &Request::post(world.port, &argo.token, body),
     ));
     let tools = reply.json()["result"]["tools"].clone();
     let tool = tools
@@ -240,7 +240,7 @@ fn comando_cria_no_projeto_recebido_e_recusa_agente_desconhecido() {
     let first = world.project("a");
     let second = world.project("b");
 
-    create_from(&world, second, "Lumen", "Do segundo", None).expect("criação");
+    create_from(&world, second, "lumen", "Do segundo", None).expect("criação");
     let unknown = create_from(&world, first, "fantasma", "Qualquer", None);
 
     assert!(world.cards(first).is_empty());

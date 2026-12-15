@@ -141,10 +141,10 @@ fn run_count(world: &World) -> i64 {
 fn retomar_fluxo_com_delegacao_vai_ao_ember_sem_card_no_contexto() {
     let world = world();
     let project_id = resume_project(&world);
-    let id = interrupted_run(&world, project_id, "Lumen", now_ms() - RESUME_WINDOW_MS);
-    delegation(&world, project_id, "Lumen", "hefesto");
+    let id = interrupted_run(&world, project_id, "lumen", now_ms() - RESUME_WINDOW_MS);
+    delegation(&world, project_id, "lumen", "hefesto");
     occupy(&world, project_id, "ember");
-    occupy(&world, project_id, "Lumen");
+    occupy(&world, project_id, "lumen");
     let feed_before = feed(&world, project_id);
     let runs_before = run_count(&world);
 
@@ -152,12 +152,12 @@ fn retomar_fluxo_com_delegacao_vai_ao_ember_sem_card_no_contexto() {
 
     let jobs = queued(&world, project_id, "ember");
     assert_eq!(jobs.len(), 1, "o Ember deveria receber a continuação");
-    assert!(queued(&world, project_id, "Lumen").is_empty(), "o agente original não recebe a continuação");
+    assert!(queued(&world, project_id, "lumen").is_empty(), "o agente original não recebe a continuação");
     assert_eq!(jobs[0].item_id, None, "o Ember coordena sem prender a sessão do card");
     assert_eq!(jobs[0].resumed_run, Some(id));
     assert!(jobs[0].text.contains(ORIGINAL_REQUEST_TEXT), "{}", jobs[0].text);
     assert!(jobs[0].text.contains(HANDOFFS_TEXT), "{}", jobs[0].text);
-    assert!(jobs[0].text.contains("- Lumen → hefesto (implementar de item-1)"), "{}", jobs[0].text);
+    assert!(jobs[0].text.contains("- lumen → hefesto (implementar de item-1)"), "{}", jobs[0].text);
     assert!(jobs[0].text.contains(COORDINATION_TEXT), "{}", jobs[0].text);
     let added: Vec<_> = feed(&world, project_id).into_iter().skip(feed_before.len()).collect();
     assert_eq!(
@@ -174,7 +174,7 @@ fn retomar_sem_delegacao_continua_no_agente_original_com_o_card_original() {
     let world = world();
     let project_id = resume_project(&world);
     let started_at = now_ms() - RESUME_WINDOW_MS;
-    let id = interrupted_run(&world, project_id, "Lumen", started_at);
+    let id = interrupted_run(&world, project_id, "lumen", started_at);
     world
         .db()
         .insert_message(
@@ -190,21 +190,21 @@ fn retomar_sem_delegacao_continua_no_agente_original_com_o_card_original() {
             None,
         )
         .unwrap();
-    occupy(&world, project_id, "Lumen");
+    occupy(&world, project_id, "lumen");
 
     resume(&world, id).expect("a retomada deveria ser aceita e enfileirada");
 
-    let jobs = queued(&world, project_id, "Lumen");
+    let jobs = queued(&world, project_id, "lumen");
     assert_eq!(jobs.len(), 1);
     assert!(queued(&world, project_id, "ember").is_empty());
     assert_eq!(jobs[0].item_id.as_deref(), Some("item-1"));
     assert_eq!(jobs[0].resumed_run, Some(id));
     assert!(jobs[0].text.contains(MESSAGES_TEXT), "{}", jobs[0].text);
-    assert!(jobs[0].text.contains("- Lumen → user: Criei a tabela de usuários"), "{}", jobs[0].text);
+    assert!(jobs[0].text.contains("- lumen → user: Criei a tabela de usuários"), "{}", jobs[0].text);
     assert!(!jobs[0].text.contains(HANDOFFS_TEXT), "{}", jobs[0].text);
     assert!(!jobs[0].text.contains(COORDINATION_TEXT), "{}", jobs[0].text);
     let last = feed(&world, project_id).pop().unwrap();
-    assert_eq!(last, ("Lumen".to_string(), "user".to_string(), RESUME_NOTE_TEXT.to_string()));
+    assert_eq!(last, ("lumen".to_string(), "user".to_string(), RESUME_NOTE_TEXT.to_string()));
 }
 
 #[test]
@@ -212,7 +212,7 @@ fn ember_original_com_delegacao_continua_no_ember_sem_instrucao_de_coordenacao()
     let world = world();
     let project_id = resume_project(&world);
     let id = interrupted_run(&world, project_id, "ember", now_ms() - RESUME_WINDOW_MS);
-    delegation(&world, project_id, "ember", "Lumen");
+    delegation(&world, project_id, "ember", "lumen");
     occupy(&world, project_id, "ember");
 
     resume(&world, id).expect("a retomada deveria ser aceita e enfileirada");
@@ -228,21 +228,21 @@ fn ember_original_com_delegacao_continua_no_ember_sem_instrucao_de_coordenacao()
 fn segundo_clique_em_retomar_e_recusado_e_nao_enfileira_de_novo() {
     let world = world();
     let project_id = resume_project(&world);
-    let id = interrupted_run(&world, project_id, "Lumen", now_ms() - RESUME_WINDOW_MS);
-    occupy(&world, project_id, "Lumen");
+    let id = interrupted_run(&world, project_id, "lumen", now_ms() - RESUME_WINDOW_MS);
+    occupy(&world, project_id, "lumen");
 
     resume(&world, id).expect("a primeira retomada deveria ser aceita");
     let second = resume(&world, id).unwrap_err();
 
     assert!(second.ends_with(&format!("O pedido {id} não está mais interrompido.")), "{second}");
-    assert_eq!(queued(&world, project_id, "Lumen").len(), 1);
+    assert_eq!(queued(&world, project_id, "lumen").len(), 1);
 }
 
 #[test]
 fn erro_depois_de_reivindicar_devolve_o_pedido_aos_interrompidos() {
     let world = world();
     let project_id = resume_project(&world);
-    let id = interrupted_run(&world, project_id, "Lumen", now_ms() - RESUME_WINDOW_MS);
+    let id = interrupted_run(&world, project_id, "lumen", now_ms() - RESUME_WINDOW_MS);
     world
         .db()
         .conn()
