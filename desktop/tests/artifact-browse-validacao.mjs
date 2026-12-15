@@ -27,6 +27,8 @@ test('grupo vem do estado e da coluna do card', () => {
   assert.equal(groupOf(plan('a', 'vinculado', 'In review', 1)), 'execucao')
   assert.equal(groupOf(plan('a', 'vinculado', 'Ready', 1)), 'prontos')
   assert.equal(groupOf(plan('a', 'vinculado', 'Done', 1)), 'concluidos')
+  assert.equal(groupOf(plan('a', 'proposto', 'Done', 1)), 'concluidos')
+  assert.equal(groupOf(plan('a', 'triagem', 'Done', 1)), 'concluidos')
   assert.equal(groupOf(doc('d', 1)), 'documentos')
 })
 

@@ -36,9 +36,9 @@ export function stageChip(stage: BacklogItem): StageChip {
 
 const LINKED_STATE: BacklogState = 'vinculado'
 
-// Depois de aceito, o estado que importa é o do card: "pronto" num card já concluído engana.
+// Depois de aceito ou concluído, o estado que importa é o do card: "pronto" ou "proposta" num card já concluído engana.
 export function planChip(state: BacklogState, column: BacklogColumn | undefined): StageChip {
-  const columnChip = state === LINKED_STATE && column ? COLUMN_CHIP[column] : undefined
+  const columnChip = (state === LINKED_STATE || column === DONE_COLUMN) && column ? COLUMN_CHIP[column] : undefined
   return columnChip ?? { label: STATE_CHIP[state], status: STATE_BADGE[state] }
 }
 

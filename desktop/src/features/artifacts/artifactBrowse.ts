@@ -46,9 +46,9 @@ export function matchesQuery(entry: BrowsableArtifact, query: string): boolean {
 // Mesmas entradas do selo do card (planChip), para o grupo e o selo nunca discordarem.
 export function groupOf(entry: BrowsableArtifact): ArtifactGroupId {
   if (entry.state === undefined) return 'documentos'
+  if (entry.column === 'Done') return 'concluidos'
   if (entry.state === 'proposto') return 'precisa'
   if (entry.state !== 'vinculado') return 'execucao'
-  if (entry.column === 'Done') return 'concluidos'
   return entry.column !== undefined && IN_EXECUTION_COLUMNS.includes(entry.column) ? 'execucao' : 'prontos'
 }
 

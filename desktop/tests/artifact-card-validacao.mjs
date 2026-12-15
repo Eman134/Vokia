@@ -20,11 +20,12 @@ test('resumo mantém identificadores e listas legíveis', () => {
   assert.equal(plainSummary(''), '')
 })
 
-test('plano aceito usa a coluna do card; proposta continua proposta', () => {
+test('plano aceito ou card concluído usa a coluna do card; proposta aberta continua proposta', () => {
   assert.deepEqual(planChip('vinculado', 'Done'), { label: 'concluído', status: 'trabalhando' })
   assert.deepEqual(planChip('vinculado', 'In progress'), { label: 'em andamento', status: 'lote' })
   assert.equal(planChip('vinculado', 'Backlog').label, 'pronto')
-  assert.equal(planChip('proposto', 'Done').label, 'proposta')
+  assert.deepEqual(planChip('proposto', 'Done'), { label: 'concluído', status: 'trabalhando' })
+  assert.equal(planChip('proposto', 'Backlog').label, 'proposta')
 })
 
 test('abas de tipo no plural, com o rótulo do backend para tipo novo', () => {

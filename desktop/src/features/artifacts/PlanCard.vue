@@ -33,8 +33,10 @@ const stageLabel = computed(() => t('artifacts.plan.stageCount', { count: stageC
 const chip = computed(() => planChip(props.state, props.item.column))
 const summary = computed(() => plainSummary(props.proposal.summary))
 const finished = computed(() => isStageDone(props.item))
-// Depois de aceito o selo já diz a coluna; antes, o rodapé diz onde o card está.
-const cardColumn = computed(() => (props.state === 'vinculado' || props.item.column === undefined ? undefined : COLUMN_LABEL[props.item.column]))
+// Depois de aceito ou concluído o selo já diz a coluna; antes, o rodapé diz onde o card está.
+const cardColumn = computed(() =>
+  props.state === 'vinculado' || props.item.column === 'Done' || props.item.column === undefined ? undefined : COLUMN_LABEL[props.item.column],
+)
 </script>
 
 <template>
