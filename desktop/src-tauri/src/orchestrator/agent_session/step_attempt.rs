@@ -60,14 +60,14 @@ impl StepRunner<'_> {
     ) -> Result<StepPrompts, FlowError> {
         let exchange = self.exchange;
         let provider_switched = run.previous_provider.is_some();
-        let label = handoff_reason_label(reason, provider_switched, rotating);
+        let label = handoff_reason_label(crate::i18n::locale_from_app(exchange.app), reason, provider_switched, rotating);
         let handoff = build_handoff_prompts(
             exchange,
             self.agent,
             self.prompts,
             run.previous_provider.as_ref(),
             &run.current_provider,
-            Some(label),
+            Some(&label),
         );
         if rotating && !provider_switched {
             emit(

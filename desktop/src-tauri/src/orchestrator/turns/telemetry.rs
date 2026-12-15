@@ -57,7 +57,7 @@ pub(in crate::orchestrator) fn record_turn_work_steps(
         return;
     };
     let collector = super::super::work_steps::WorkStepCollector::from_turn_activity(activity);
-    let Some(formatted) = collector.format() else {
+    let Some(formatted) = collector.format(crate::i18n::locale_from_app(exchange.app)) else {
         return;
     };
     let created_at = match now_millis() {

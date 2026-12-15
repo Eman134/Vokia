@@ -1457,6 +1457,33 @@
         "title": "Confirm destructive action?",
         "detail": "An agent requested execution of the destructive action `{command}`{target}."
       }
+    },
+    "workSteps": {
+      "omittedOne": "(1 earlier step omitted)",
+      "omittedMany": "({count} earlier steps omitted)"
+    },
+    "handoff": {
+      "midOmission": "[... excerpt omitted ...]",
+      "providerSwitch": "provider_switch: {from} -> {to}{reason}",
+      "replacementSession": "replacement_session: {to}",
+      "objective": "objective: {text}",
+      "openSteps": "open_steps:",
+      "card": "card: {text}",
+      "currentRequest": "current_request: {text}",
+      "continuity": "continuity: Resume the task from the state above without repeating commands or edits already done.",
+      "historyHint": "history: Use history_search or history_read (includeWorkSteps=true, workStepsOffset) to look up earlier turns.",
+      "historyPointer": "history: {text}",
+      "olderHeader": "earlier_excerpts:",
+      "recentHeader": "recent_messages:",
+      "lostAcpSession": "previous ACP session ({sessionId}) lost or expired",
+      "reasons": {
+        "usageLimit": "usage limit",
+        "modelUnavailable": "model unavailable",
+        "manualSwitch": "manual switch",
+        "providerSwitch": "provider switch",
+        "sessionRotation": "session rotation",
+        "continuity": "continuity"
+      }
     }
   },
   "attachments": {

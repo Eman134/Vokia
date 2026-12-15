@@ -13,6 +13,7 @@ use crate::session_key::SessionKey;
 use super::error::FlowError;
 use super::turn_plan::{TurnPlan, TurnPlanStep, TurnPlanStepStatus};
 use super::work_steps::{preserve_head_and_tail, HANDOFF_WORK_STEPS_BUDGET};
+use crate::i18n::Locale;
 
 pub const DEFAULT_CONTINUATION_ENABLED: bool = true;
 pub const DEFAULT_CONTINUATION_MAX_COUNT: u32 = 5;
@@ -709,7 +710,7 @@ fn build_plan_prompt(open_steps: &[&TurnPlanStep]) -> String {
 }
 
 fn build_next_step_prompt(previous_reply: &str) -> String {
-    let excerpt = preserve_head_and_tail(previous_reply.trim(), 240);
+    let excerpt = preserve_head_and_tail(Locale::PtBr, previous_reply.trim(), 240);
     format!(
         "Continuação automática: você anunciou a próxima ação (\"{excerpt}\") e encerrou o turno sem executá-la. Execute diretamente a ação anunciada agora usando as ferramentas disponíveis e só responda ao concluir."
     )
@@ -789,7 +790,7 @@ fn build_recovery_prompt(
         .collect();
     if !cleaned_blocks.is_empty() {
         let joined = cleaned_blocks.join("\n");
-        let bounded = preserve_head_and_tail(&joined, HANDOFF_WORK_STEPS_BUDGET);
+        let bounded = preserve_head_and_tail(Locale::PtBr, &joined, HANDOFF_WORK_STEPS_BUDGET);
         sections.push(format!(
             "Passos já executados antes da interrupção (não repita o que já foi concluído):\n{bounded}"
         ));

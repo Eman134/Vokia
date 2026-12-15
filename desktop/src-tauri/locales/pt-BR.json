@@ -1457,6 +1457,33 @@
         "title": "Confirmar ação destrutiva?",
         "detail": "Um agente solicitou a execução da ação destrutiva `{command}`{target}."
       }
+    },
+    "workSteps": {
+      "omittedOne": "(1 passo anterior omitido)",
+      "omittedMany": "({count} passos anteriores omitidos)"
+    },
+    "handoff": {
+      "midOmission": "[... trecho omitido ...]",
+      "providerSwitch": "troca_provedor: {from} -> {to}{reason}",
+      "replacementSession": "sessao_substituta: {to}",
+      "objective": "objetivo: {text}",
+      "openSteps": "etapas_abertas:",
+      "card": "card: {text}",
+      "currentRequest": "pedido_atual: {text}",
+      "continuity": "continuidade: Retome a tarefa a partir do estado acima sem repetir comandos ou edições já concluídos.",
+      "historyHint": "historico: Use history_search ou history_read (includeWorkSteps=true, workStepsOffset) para consultar turnos anteriores.",
+      "historyPointer": "historico: {text}",
+      "olderHeader": "excertos_anteriores:",
+      "recentHeader": "mensagens_recentes:",
+      "lostAcpSession": "sessão ACP anterior ({sessionId}) perdida ou expirada",
+      "reasons": {
+        "usageLimit": "limite de uso",
+        "modelUnavailable": "modelo indisponível",
+        "manualSwitch": "troca manual",
+        "providerSwitch": "troca de provedor",
+        "sessionRotation": "rotação de sessão",
+        "continuity": "continuidade"
+      }
     }
   },
   "attachments": {

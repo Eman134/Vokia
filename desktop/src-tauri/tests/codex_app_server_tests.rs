@@ -1155,7 +1155,7 @@ fn coletor_de_eventos_alimenta_turn_plan_cotas_step_labels_work_steps_e_contexto
         .any(|t| t.category == ToolCategory::Command && t.status == ToolStatus::Ok && t.exit_code == Some(0)));
 
     let work_steps = WorkStepCollector::from_turn_activity(&reply.activity)
-        .format()
+        .format(crate::i18n::Locale::PtBr)
         .expect("bloco [work steps]");
     assert!(work_steps.block.contains("[work steps]"));
     assert!(work_steps.block.contains("cargo test --quiet"));

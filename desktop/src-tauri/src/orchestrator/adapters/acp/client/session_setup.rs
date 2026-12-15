@@ -3,6 +3,7 @@ use std::path::Path;
 use serde_json::{json, Value as Json};
 
 use crate::claude::ClaudeError;
+use crate::i18n::{self, Locale};
 use crate::orchestrator::work_steps::{build_handoff_packet, HandoffInput};
 use crate::providers::ProviderConfig;
 
@@ -10,16 +11,13 @@ use super::session::{ACP_RPC_TIMEOUT, drain_incoming};
 use super::super::flavor::AcpFlavor;
 use super::super::transport::{AcpTransport, TransportError};
 
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn open_or_resume_session(
     transport: &AcpTransport,
     flavor: &dyn AcpFlavor,
     cwd: &Path,
     mcp_servers: &[Json],
     persisted_session_id: Option<&str>,
-    provider: Option<&ProviderConfig>,
-    model: &str,
-    work_steps_blocks: &[String],
+    recovery: &RecoveryHandoff<'_>,
 ) -> Result<(String, bool, Option<String>), ClaudeError> {
     let cwd_str = cwd.to_string_lossy().to_string();
 
@@ -53,13 +51,7 @@ pub(super) async fn open_or_resume_session(
                         if flavor.is_lost_session_error(resume_rpc.code, &resume_rpc.message) =>
                     {
                         let new_sid = create_new_session(transport, &cwd_str, mcp_servers).await?;
-                        let handoff = build_recovery_handoff(
-                            provider,
-                            model,
-                            existing_id,
-                            work_steps_blocks,
-                        );
-                        return Ok((new_sid, false, Some(handoff)));
+                        return Ok((new_sid, false, Some(recovery.build(existing_id))));
                     }
                     Err(_) => {
                         let new_sid = create_new_session(transport, &cwd_str, mcp_servers).await?;
@@ -71,9 +63,7 @@ pub(super) async fn open_or_resume_session(
                 if flavor.is_lost_session_error(rpc.code, &rpc.message) =>
             {
                 let new_sid = create_new_session(transport, &cwd_str, mcp_servers).await?;
-                let handoff =
-                    build_recovery_handoff(provider, model, existing_id, work_steps_blocks);
-                return Ok((new_sid, false, Some(handoff)));
+                return Ok((new_sid, false, Some(recovery.build(existing_id))));
             }
             Err(err) => return Err(ClaudeError::from(err)),
         }
@@ -119,38 +109,33 @@ pub(super) async fn set_session_model(
         .map(|_| ())
 }
 
-pub(super) fn build_recovery_handoff(
-    provider: Option<&ProviderConfig>,
-    model: &str,
-    lost_session_id: &str,
-    work_steps_blocks: &[String],
-) -> String {
-    let provider_label = provider
-        .map(|p| {
-            if model.trim().is_empty() {
-                p.id.clone()
-            } else {
-                format!("{} ({model})", p.id)
-            }
-        })
-        .unwrap_or_else(|| model.to_string());
+// O que é preciso para repassar o trabalho de uma sessão ACP perdida para a nova.
+pub(super) struct RecoveryHandoff<'a> {
+    pub(super) provider: Option<&'a ProviderConfig>,
+    pub(super) model: &'a str,
+    pub(super) work_steps_blocks: &'a [String],
+    pub(super) locale: Locale,
+}
 
-    let packet = build_handoff_packet(&HandoffInput {
-        from_provider: Some(provider_label.clone()),
-        to_provider: Some(provider_label),
-        reason: Some(format!(
-            "sessão ACP anterior ({lost_session_id}) perdida ou expirada"
-        )),
-        objective: None,
-        current_request: None,
-        card_summary: None,
-        open_plan_steps: Vec::new(),
-        recent_messages: Vec::new(),
-        older_messages: Vec::new(),
-        work_steps_blocks: work_steps_blocks.to_vec(),
-        history_pointers: Vec::new(),
-    });
-    packet.text
+impl RecoveryHandoff<'_> {
+    pub(super) fn build(&self, lost_session_id: &str) -> String {
+        let model = self.model;
+        let provider_label = self
+            .provider
+            .map(|p| if model.trim().is_empty() { p.id.clone() } else { format!("{} ({model})", p.id) })
+            .unwrap_or_else(|| model.to_string());
+        let reason =
+            i18n::format(self.locale, "orchestrator.handoff.lostAcpSession", &[("sessionId", lost_session_id)]);
+        build_handoff_packet(&HandoffInput {
+            locale: self.locale,
+            from_provider: Some(provider_label.clone()),
+            to_provider: Some(provider_label),
+            reason: Some(reason),
+            work_steps_blocks: self.work_steps_blocks.to_vec(),
+            ..HandoffInput::default()
+        })
+        .text
+    }
 }
 
 pub(super) fn extract_session_id(val: &Json) -> Option<String> {

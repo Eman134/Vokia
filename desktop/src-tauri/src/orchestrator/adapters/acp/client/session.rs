@@ -13,9 +13,10 @@ use crate::mcp::{
     ExternalMcpServer, McpRelayManager, McpSession, RelaySessionGuard, StdioMcpServerConfig,
     VokiaMcpBridge,
 };
+use crate::i18n::Locale;
 use crate::providers::ProviderConfig;
 
-use super::session_setup::{open_or_resume_session, set_session_model};
+use super::session_setup::{open_or_resume_session, set_session_model, RecoveryHandoff};
 use super::super::flavor::{
     build_acp_mcp_servers, resolve_flavor, AcpFlavor,
 };
@@ -39,6 +40,7 @@ pub struct AcpSessionHandle {
     pub context_tokens_used: u64,
     pub context_tokens_limit: Option<u64>,
     pub last_work_steps: Vec<String>,
+    pub locale: Locale,
 }
 
 impl AcpSessionHandle {
@@ -86,6 +88,7 @@ pub async fn open_acp_session(
     let AcpLaunch { program, user_args, model, access, provider, mcp_session, stdio_servers, persisted_session_id, pid_sink } =
         launch;
     let flavor = resolve_flavor(provider, program);
+    let locale = mcp_session.map(McpSession::locale).unwrap_or_default();
     let cwd = resolve_cwd(access);
     let external_servers = mcp_session.map(|s| s.external_servers().to_vec()).unwrap_or_default();
     let relay_guard = acquire_relay(&cwd, mcp_session, stdio_servers, &external_servers, relay_manager).await?;
@@ -101,7 +104,7 @@ pub async fn open_acp_session(
             &endpoint.vokia_url,
             &endpoint.token,
             &cli_path,
-            mcp_session.map(McpSession::locale).unwrap_or_default(),
+            locale,
         );
     }
     let transport = AcpTransport::spawn(spec, pid_sink)?;
@@ -114,9 +117,7 @@ pub async fn open_acp_session(
         &cwd,
         &mcp_servers,
         persisted_session_id,
-        provider,
-        model,
-        &[],
+        &RecoveryHandoff { provider, model, work_steps_blocks: &[], locale },
     )
     .await?;
     if !model.trim().is_empty() {
@@ -138,6 +139,7 @@ pub async fn open_acp_session(
         context_tokens_used: 0,
         context_tokens_limit: None,
         last_work_steps: Vec::new(),
+        locale,
     };
     Ok((handle, resumed, recovery_handoff))
 }

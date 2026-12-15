@@ -74,7 +74,7 @@ fn agy_call_mcp_tool_vira_a_ferramenta_real_com_os_argumentos_nas_etapas() {
     assert_eq!(tool.name, "mcp__vokia__post_channel_message");
     assert_eq!(tool.category, ToolCategory::App);
     assert_eq!(tool.args.as_deref(), Some("channel=geral text=Oi, pessoal"));
-    let block = work_steps.format().expect("etapas").block;
+    let block = work_steps.format(crate::i18n::Locale::PtBr).expect("etapas").block;
     assert!(
         block.contains("tool mcp__vokia__post_channel_message :: channel=geral text=Oi, pessoal (ok)"),
         "{block}"

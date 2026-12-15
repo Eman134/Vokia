@@ -284,6 +284,6 @@ fn criterion_4_step_labels_and_work_steps_integrate_web_search() {
     collector.record(WorkStep::WebSearch {
         query: "rust async trait".to_string(),
     });
-    let formatted = collector.format().unwrap();
+    let formatted = collector.format(crate::i18n::Locale::PtBr).unwrap();
     assert!(formatted.block.contains("searched: rust async trait"));
 }

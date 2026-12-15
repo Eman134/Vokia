@@ -44,18 +44,20 @@ pub(super) fn detect_previous_provider(
 }
 
 pub(super) fn handoff_reason_label(
+    locale: crate::i18n::Locale,
     fallback_reason: Option<OverrideReason>,
     provider_switched: bool,
     rotating_session: bool,
-) -> &'static str {
-    match fallback_reason {
-        Some(OverrideReason::UsageLimit) => "limite de uso",
-        Some(OverrideReason::ModelUnavailable) => "modelo indisponível",
-        Some(OverrideReason::ManualTemp) => "troca manual",
-        None if provider_switched => "troca de provedor",
-        None if rotating_session => "rotação de sessão",
-        None => "continuidade",
-    }
+) -> String {
+    let reason = match fallback_reason {
+        Some(OverrideReason::UsageLimit) => "usageLimit",
+        Some(OverrideReason::ModelUnavailable) => "modelUnavailable",
+        Some(OverrideReason::ManualTemp) => "manualSwitch",
+        None if provider_switched => "providerSwitch",
+        None if rotating_session => "sessionRotation",
+        None => "continuity",
+    };
+    crate::i18n::text(locale, &format!("orchestrator.handoff.reasons.{reason}")).to_string()
 }
 
 pub(super) fn format_provider_label(provider: &(String, String)) -> String {
@@ -118,6 +120,7 @@ pub(super) fn build_handoff_prompts(
     let card_summary = exchange.card_context();
 
     let packet = build_handoff_packet(&HandoffInput {
+        locale: crate::i18n::locale_from_app(exchange.app),
         from_provider: previous_provider.map(format_provider_label),
         to_provider: Some(format_provider_label(current_provider)),
         reason: reason.map(str::to_string),

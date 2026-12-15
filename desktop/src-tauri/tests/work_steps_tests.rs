@@ -1,4 +1,10 @@
-use super::*;
+use super::step::{FileChange, FileChangeKind};
+use super::{
+    build_handoff_packet, HandoffInput, HandoffMessage, WorkStepCollector, HANDOFF_CONTINUITY_BUDGET,
+    HANDOFF_MAX_CHARS, HANDOFF_OLDER_BUDGET, HANDOFF_RECENT_BUDGET, HANDOFF_WORK_STEPS_BUDGET, MAX_STEP_CHARS,
+    MAX_TURN_WORK_STEPS_CHARS, WORK_STEPS_CLOSE, WORK_STEPS_OPEN,
+};
+use crate::i18n::Locale;
 use crate::claude::{ToolActivity, ToolCategory, ToolDetail, ToolStatus, TurnActivity};
 use crate::db::{
     load_recent_work_steps_safe, work_steps_session_key, Db, DbState, NewProject,
@@ -153,7 +159,7 @@ fn captura_compacta_turno_com_cargo_test_edicoes_e_mcp_sem_reasoning_cru() {
 
     let collector = WorkStepCollector::from_turn_activity(&activity);
     assert!(!collector.is_empty());
-    let formatted = collector.format().expect("deve gerar bloco [work steps]");
+    let formatted = collector.format(Locale::PtBr).expect("deve gerar bloco [work steps]");
 
     assert!(formatted.block.starts_with(WORK_STEPS_OPEN));
     assert!(formatted.block.ends_with(WORK_STEPS_CLOSE));
@@ -196,7 +202,7 @@ fn quarenta_comandos_longos_descartam_passos_antigos_e_respeitam_4000_chars() {
         );
     }
 
-    let formatted = collector.format().expect("deve gerar bloco truncado");
+    let formatted = collector.format(Locale::PtBr).expect("deve gerar bloco truncado");
     assert!(
         formatted.block.chars().count() <= MAX_TURN_WORK_STEPS_CHARS,
         "bloco excedeu 4.000 chars: {}",
@@ -234,7 +240,7 @@ fn segredos_em_comandos_saidas_notas_e_handoff_sao_redigidos() {
     collector.record_note("Usando sk-ant-api03-secretkey999999 para validar");
     collector.record_web_search("docs token=topsecret999");
 
-    let formatted = collector.format().expect("deve formatar passos redigidos");
+    let formatted = collector.format(Locale::PtBr).expect("deve formatar passos redigidos");
     let block = &formatted.block;
 
     for leaked in [
@@ -287,7 +293,7 @@ fn pacote_de_handoff_deterministico_respeita_teto_32k_e_orcamentos() {
             },
         ],
     );
-    let steps_block = collector.format().unwrap().block;
+    let steps_block = collector.format(Locale::PtBr).unwrap().block;
 
     let huge_message = format!(
         "INICIO_CRITICO_DA_MENSAGEM {} FIM_CRITICO_DA_MENSAGEM",
@@ -311,6 +317,7 @@ fn pacote_de_handoff_deterministico_respeita_teto_32k_e_orcamentos() {
     ];
 
     let input = HandoffInput {
+        locale: Locale::PtBr,
         from_provider: Some("claude (sonnet)".into()),
         to_provider: Some("codex (gpt-5.3-codex)".into()),
         reason: Some("limite de uso".into()),
@@ -363,7 +370,7 @@ fn handoff_reaproveita_sobra_de_orcamento_para_mais_texto_recente_e_compacta_blo
             Some(&"resultado detalhado ".repeat(25)),
         );
     }
-    let big_block = collector.format().unwrap().block;
+    let big_block = collector.format(Locale::PtBr).unwrap().block;
     assert!(big_block.chars().count() > HANDOFF_WORK_STEPS_BUDGET);
 
     // Sem older_messages, a sobra de 4.000 + sobra de continuidade deve ir para mensagens recentes.
@@ -414,7 +421,7 @@ fn persistencia_sqlite_paginacao_isolamento_e_tolerancia_a_corrupcao() {
     for turn in 1..=3 {
         let mut collector = WorkStepCollector::new();
         collector.record_command(&format!("echo turno-{turn}"), Some(0), "ok", None);
-        let formatted = collector.format().unwrap();
+        let formatted = collector.format(Locale::PtBr).unwrap();
         db.insert_turn_work_steps(&NewTurnWorkSteps {
             project_id: project.id,
             agent: "flint",
@@ -509,4 +516,29 @@ fn persistencia_sqlite_paginacao_isolamento_e_tolerancia_a_corrupcao() {
     drop(db);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&corrupt_dir);
+}
+
+#[test]
+fn bloco_salvo_em_portugues_recompactado_no_handoff_em_ingles_preserva_a_contagem_de_passos() {
+    const TOTAL_STEPS: usize = 60;
+    let mut collector = WorkStepCollector::new();
+    for idx in 0..TOTAL_STEPS {
+        collector.record_command(&format!("cargo test --quiet modulo_{idx:02} -- --nocapture --test-threads=1"), Some(0), "ok", None);
+    }
+    let stored = collector.format(Locale::PtBr).expect("bloco");
+    assert!(stored.omitted_count > 0 && stored.block.contains("passos anteriores omitidos"), "{}", stored.block);
+
+    let packet = build_handoff_packet(&HandoffInput {
+        locale: Locale::EnUs,
+        work_steps_blocks: vec![stored.block],
+        ..HandoffInput::default()
+    });
+
+    assert!(!packet.text.contains("passos anteriores"), "{}", packet.text);
+    assert!(packet.text.contains("continuity: Resume the task"), "{}", packet.text);
+    let notice = packet.text.lines().find(|line| line.ends_with("earlier steps omitted)")).expect("aviso em inglês");
+    let omitted: usize = notice.trim_start_matches('(').split_whitespace().next().unwrap().parse().unwrap();
+    let kept = packet.text.lines().filter(|line| line.starts_with("$ cargo test")).count();
+    assert_eq!(omitted + kept, TOTAL_STEPS, "{}", packet.text);
+    assert!(packet.text.contains("modulo_59"), "o passo mais recente precisa sobreviver: {}", packet.text);
 }

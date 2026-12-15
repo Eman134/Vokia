@@ -10,7 +10,7 @@ use crate::permissions::PermissionGate;
 use super::incoming::PromptCollector;
 use super::prompt_drive::{drive_prompt, PromptChannels};
 use super::session::AcpSessionHandle;
-use super::session_setup::{build_recovery_handoff, create_new_session, extract_session_id, set_session_model};
+use super::session_setup::{create_new_session, RecoveryHandoff, extract_session_id, set_session_model};
 use super::super::flavor::build_acp_mcp_servers;
 use super::super::transport::{AcpRpcError, TransportError};
 use super::usage::extract_usage_from_result;
@@ -74,12 +74,13 @@ async fn recover_session(handle: &mut AcpSessionHandle) -> Result<String, Claude
     if !handle.model.trim().is_empty() {
         let _ = set_session_model(&handle.transport, &handle.session_id, &handle.model).await;
     }
-    Ok(build_recovery_handoff(
-        handle.provider.as_ref(),
-        &handle.model,
-        &old_sid,
-        &handle.last_work_steps,
-    ))
+    let recovery = RecoveryHandoff {
+        provider: handle.provider.as_ref(),
+        model: &handle.model,
+        work_steps_blocks: &handle.last_work_steps,
+        locale: handle.locale,
+    };
+    Ok(recovery.build(&old_sid))
 }
 
 pub(super) enum PromptFailure {
@@ -112,7 +113,7 @@ pub(super) async fn execute_single_prompt(
         collector.usage = Some(usage);
     }
     handle.track_wake_and_background(&result, &collector.activity).await;
-    if let Some(formatted) = collector.work_steps.format() {
+    if let Some(formatted) = collector.work_steps.format(handle.locale) {
         handle.remember_work_steps(formatted.block);
     }
     let text = final_text(&collector.text, &result);
