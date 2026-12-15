@@ -1914,5 +1914,20 @@
     "ghFailedOutput": "gh failed: {detail}",
     "ghUnexpectedResponse": "Unexpected response from gh: {error}",
     "cloneTimeout": "Cloning {repo} exceeded 10 minutes and was canceled."
+  },
+  "pty": {
+    "providerMissing": "No provider given to open the terminal.",
+    "notFound": "Terminal not found: {id}",
+    "notRunning": "Terminal {id} is not running.",
+    "readerStartFailed": "Failed to start the PTY reader: {error}",
+    "titleSaveFailed": "Failed to save the title of terminal {id}: {error}",
+    "writeFailed": "Failed to write to terminal {id}: {error}",
+    "resizeFailed": "Failed to resize terminal {id}: {error}",
+    "invalidProvider": "Invalid provider ({provider}): {error}",
+    "openFailed": "Failed to open the PTY: {error}",
+    "startFailed": "Failed to start '{command}': {error}",
+    "readOpenFailed": "Failed to open the PTY for reading: {error}",
+    "writeOpenFailed": "Failed to open the PTY for writing: {error}",
+    "workspaceSaveFailed": "Failed to save the terminal workspace state: {error}"
   }
 }

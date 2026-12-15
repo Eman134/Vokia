@@ -1914,5 +1914,20 @@
     "ghFailedOutput": "O gh falhou: {detail}",
     "ghUnexpectedResponse": "Resposta inesperada do gh: {error}",
     "cloneTimeout": "O clone de {repo} passou de 10 minutos e foi cancelado."
+  },
+  "pty": {
+    "providerMissing": "Provedor não informado para abrir terminal.",
+    "notFound": "Terminal não encontrado: {id}",
+    "notRunning": "Terminal {id} não está em execução.",
+    "readerStartFailed": "Falha ao iniciar leitor do PTY: {error}",
+    "titleSaveFailed": "Falha ao salvar título do terminal {id}: {error}",
+    "writeFailed": "Falha ao escrever no terminal {id}: {error}",
+    "resizeFailed": "Falha ao redimensionar terminal {id}: {error}",
+    "invalidProvider": "Provedor inválido ({provider}): {error}",
+    "openFailed": "Falha ao abrir PTY: {error}",
+    "startFailed": "Falha ao iniciar '{command}': {error}",
+    "readOpenFailed": "Falha ao abrir leitura do PTY: {error}",
+    "writeOpenFailed": "Falha ao abrir escrita do PTY: {error}",
+    "workspaceSaveFailed": "Falha ao salvar estado do workspace de terminais: {error}"
   }
 }
