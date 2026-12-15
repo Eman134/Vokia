@@ -5,6 +5,12 @@ import { useBacklog } from '../backlog/useBacklog'
 import { useProjects } from '../projects/useProjects'
 import { useFeed } from '../team/useFeed'
 import {
+  buildWorktreeOptions,
+  resolveActiveWorktree,
+  type WorkspaceScopeSelection,
+  type WorkspaceWorktreeOption,
+} from './worktreeScope'
+import {
   fetchWorkspaceGitStatus,
   listWorkspaceDir,
   openWorkspaceFileExternal,
@@ -71,7 +77,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   const onlyChanged = ref(false)
   const showHidden = ref(false)
   const filterQuery = ref('')
-  const preferProjectRoot = ref(false)
+  const scopeSelection = ref<WorkspaceScopeSelection>({ kind: 'auto' })
 
   const childrenByDir = ref<Record<string, WorkspaceDirEntry[]>>({})
   const expandedDirs = ref<Set<string>>(new Set())
@@ -103,28 +109,26 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   let unlistenEvents: UnlistenFn | null = null
 
   const projectId = computed(() => projects.selected?.id ?? null)
+  const projectName = computed(() => projects.selected?.name ?? '')
   const projectRoot = computed(() => projects.selected?.path?.trim() ?? '')
 
-  const threadWorktree = computed(() => {
-    if (feed.screen.kind !== 'thread') return null
-    const itemId = feed.screen.subItemId ?? feed.screen.itemId
-    const item = backlog.items.find((entry) => entry.id === itemId)
-    const wt = item?.worktreePath?.trim()
-    if (!wt) return null
-    return {
-      path: wt,
-      label: item?.publicId ?? item?.title ?? wt,
-    }
-  })
-
-  const hasThreadWorktree = computed(() => threadWorktree.value !== null)
-  const usingWorktree = computed(() => hasThreadWorktree.value && !preferProjectRoot.value)
-  const activeRoot = computed(() =>
-    usingWorktree.value && threadWorktree.value ? threadWorktree.value.path : projectRoot.value,
+  const worktreeOptions = computed<WorkspaceWorktreeOption[]>(() =>
+    buildWorktreeOptions(backlog.items, projectRoot.value, feed.screen),
   )
+
+  const activeWorktree = computed<WorkspaceWorktreeOption | null>(() =>
+    resolveActiveWorktree(worktreeOptions.value, scopeSelection.value),
+  )
+
+  const hasWorktrees = computed(() => worktreeOptions.value.length > 0)
+  const hasThreadWorktree = computed(() => hasWorktrees.value)
+  const usingWorktree = computed(() => activeWorktree.value !== null)
+  const activeRoot = computed(() => activeWorktree.value?.path ?? projectRoot.value)
   const contextLabel = computed(() => {
-    if (usingWorktree.value && threadWorktree.value) return threadWorktree.value.label
-    return projects.selected?.name ?? ''
+    if (activeWorktree.value) {
+      return activeWorktree.value.publicId ?? activeWorktree.value.title
+    }
+    return projectName.value
   })
 
   const available = computed(() => projectId.value !== null && activeRoot.value.length > 0)
@@ -186,9 +190,23 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     open.value = false
   }
 
+  function selectProjectScope(): void {
+    scopeSelection.value = { kind: 'project' }
+  }
+
+  function selectWorktreeScope(path: string): void {
+    const match = worktreeOptions.value.find((opt) => opt.path === path)
+    if (!match) return
+    scopeSelection.value = match.isCurrentThread ? { kind: 'auto' } : { kind: 'worktree', path: match.path }
+  }
+
   function toggleWorktreeScope(): void {
-    if (!hasThreadWorktree.value) return
-    preferProjectRoot.value = !preferProjectRoot.value
+    if (usingWorktree.value) {
+      selectProjectScope()
+      return
+    }
+    const target = worktreeOptions.value.find((opt) => opt.isCurrentThread) ?? worktreeOptions.value[0]
+    if (target) selectWorktreeScope(target.path)
   }
 
   async function loadDir(relativePath = ''): Promise<void> {
@@ -652,6 +670,10 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     await revealWorkspaceFile({ projectId: id, rootPath: root, relativePath: rel })
   }
 
+  watch(projectId, () => {
+    scopeSelection.value = { kind: 'auto' }
+  })
+
   watch(activeRoot, () => {
     childrenByDir.value = {}
     expandedDirs.value = new Set()
@@ -711,9 +733,13 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     onlyChanged,
     showHidden,
     filterQuery,
-    preferProjectRoot,
     available,
     visible,
+    projectName,
+    projectRoot,
+    worktreeOptions,
+    activeWorktree,
+    hasWorktrees,
     hasThreadWorktree,
     usingWorktree,
     activeRoot,
@@ -751,6 +777,8 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     setWidth,
     toggleOpen,
     closePopup,
+    selectProjectScope,
+    selectWorktreeScope,
     toggleWorktreeScope,
     loadDir,
     toggleDir,

@@ -7,6 +7,7 @@ import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiIcon from '../../ui/UiIcon.vue'
 import { fileBasename, fileIconSpec, splitFileName } from './filePresentation'
 import { useWorkspaceTree } from './useWorkspaceTree'
+import { worktreeFolderName } from './worktreeScope'
 import WorkspaceTreeNode from './WorkspaceTreeNode.vue'
 import type { WorkspaceGitFileStatus } from './workspaceTreeApi'
 
@@ -15,6 +16,40 @@ const tree = useWorkspaceTree()
 const panelRef = ref<HTMLElement>()
 const treeMenu = ref<{ path: string; isDir: boolean; x: number; y: number } | null>(null)
 const treeMenuRef = ref<HTMLElement>()
+const scopeMenuOpen = ref(false)
+const scopeMenuRef = ref<HTMLElement>()
+
+const scopeDisplayLabel = computed(() => {
+  if (tree.usingWorktree && tree.activeWorktree) {
+    if (tree.activeWorktree.publicId && tree.branch) {
+      return `${tree.activeWorktree.publicId} · ${tree.branch}`
+    }
+    return tree.branch ?? tree.contextLabel
+  }
+  return tree.branch ?? tree.contextLabel
+})
+
+const scopeTitle = computed(() => {
+  if (tree.usingWorktree && tree.activeWorktree) {
+    return `${tree.activeWorktree.title}\n${tree.activeRoot}`
+  }
+  return tree.activeRoot
+})
+
+function toggleScopeMenu(): void {
+  if (!tree.hasWorktrees) return
+  scopeMenuOpen.value = !scopeMenuOpen.value
+}
+
+function chooseProjectScope(): void {
+  tree.selectProjectScope()
+  scopeMenuOpen.value = false
+}
+
+function chooseWorktreeScope(path: string): void {
+  tree.selectWorktreeScope(path)
+  scopeMenuOpen.value = false
+}
 
 const STATUS_BADGE: Record<WorkspaceGitFileStatus, { letter: string; className: string }> = {
   modified: { letter: 'M', className: 'text-warn' },
@@ -129,6 +164,9 @@ async function runTreeMenuAction(action: string): Promise<void> {
 
 function onDocumentPointerDown(event: PointerEvent): void {
   const target = event.target as Node | null
+  if (scopeMenuOpen.value && (!target || !scopeMenuRef.value?.contains(target))) {
+    scopeMenuOpen.value = false
+  }
   if (treeMenu.value && (!target || !treeMenuRef.value?.contains(target))) {
     closeTreeMenu()
   }
@@ -140,6 +178,11 @@ function onDocumentPointerDown(event: PointerEvent): void {
 
 function onDocumentKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape') return
+  if (scopeMenuOpen.value) {
+    event.stopPropagation()
+    scopeMenuOpen.value = false
+    return
+  }
   if (treeMenu.value) {
     event.stopPropagation()
     closeTreeMenu()
@@ -242,28 +285,174 @@ onUnmounted(() => {
     </header>
 
     <div class="flex flex-col gap-1.5 border-b border-line px-2.5 py-2">
-      <div class="flex items-center justify-between gap-1.5 text-tiny">
-        <div class="flex min-w-0 items-center gap-1.5">
-          <span
-            class="shrink-0 rounded-sm px-1.5 py-0.5 font-medium"
-            :class="tree.usingWorktree ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-muted'"
-          >
-            {{ tree.usingWorktree ? t('workspaceTree.worktreeBadge') : t('workspaceTree.projectBadge') }}
+      <div ref="scopeMenuRef" class="relative">
+        <div
+          v-if="!tree.hasWorktrees"
+          class="flex items-center gap-1.5 px-0.5 py-0.5 text-tiny"
+        >
+          <span class="shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 font-medium text-muted">
+            {{ t('workspaceTree.projectBadge') }}
           </span>
-          <span class="truncate font-mono text-muted" :title="tree.activeRoot">
-            {{ tree.branch ?? tree.contextLabel }}
+          <span class="truncate font-mono text-muted" :title="scopeTitle">
+            {{ scopeDisplayLabel }}
           </span>
         </div>
 
         <button
-          v-if="tree.hasThreadWorktree"
+          v-else
           type="button"
-          class="shrink-0 cursor-pointer text-tiny text-accent hover:underline"
+          :class="[
+            'flex w-full cursor-pointer items-center justify-between gap-1.5 rounded-sm px-1 py-0.5 text-tiny transition-colors hover:bg-hover',
+            INK_FOCUS_CLASSES,
+            scopeMenuOpen ? 'bg-hover' : '',
+          ]"
+          :title="scopeTitle"
+          :aria-expanded="scopeMenuOpen"
+          aria-haspopup="listbox"
           data-testid="workspace-tree-switch-scope"
-          @click="tree.toggleWorktreeScope"
+          @click="toggleScopeMenu"
         >
-          {{ tree.usingWorktree ? t('workspaceTree.switchToProject') : t('workspaceTree.switchToWorktree') }}
+          <span class="flex min-w-0 items-center gap-1.5">
+            <span
+              class="shrink-0 rounded-sm px-1.5 py-0.5 font-medium"
+              :class="tree.usingWorktree ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-muted'"
+            >
+              {{ tree.usingWorktree ? t('workspaceTree.worktreeBadge') : t('workspaceTree.projectBadge') }}
+            </span>
+            <span class="truncate font-mono text-muted">
+              {{ scopeDisplayLabel }}
+            </span>
+          </span>
+
+          <span class="flex shrink-0 items-center gap-1">
+            <span
+              v-if="tree.worktreeOptions.length > 1"
+              class="inline-flex items-center gap-0.5 rounded-sm bg-surface-2 px-1 py-0.5 font-mono text-[10px] text-muted"
+              :title="t('workspaceTree.worktreesCount', { count: tree.worktreeOptions.length })"
+            >
+              <svg viewBox="0 0 16 16" class="size-2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="5" cy="4" r="1.5" />
+                <circle cx="11" cy="12" r="1.5" />
+                <path d="M5 5.5v7M11 10.5V6a2 2 0 0 0-2-2H7" />
+              </svg>
+              {{ tree.worktreeOptions.length }}
+            </span>
+            <svg
+              viewBox="0 0 16 16"
+              class="size-3 text-muted transition-transform"
+              :class="scopeMenuOpen ? 'rotate-180' : ''"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 6l4 4 4-4" />
+            </svg>
+          </span>
         </button>
+
+        <div
+          v-if="scopeMenuOpen && tree.hasWorktrees"
+          role="listbox"
+          data-testid="workspace-tree-scope-menu"
+          class="absolute right-0 left-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-md border border-line bg-surface p-1 shadow-paper"
+        >
+          <button
+            type="button"
+            role="option"
+            :aria-selected="!tree.usingWorktree"
+            data-testid="workspace-tree-scope-project"
+            class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors"
+            :class="!tree.usingWorktree ? 'bg-accent-soft/60 text-ink' : 'hover:bg-hover'"
+            @click="chooseProjectScope"
+          >
+            <span class="flex min-w-0 items-center gap-1.5">
+              <span class="shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
+                {{ t('workspaceTree.projectBadge') }}
+              </span>
+              <span class="truncate text-caption font-medium text-ink">
+                {{ tree.projectName || t('workspaceTree.projectBadge') }}
+              </span>
+            </span>
+            <svg
+              v-if="!tree.usingWorktree"
+              viewBox="0 0 16 16"
+              class="size-3.5 shrink-0 text-accent"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+            </svg>
+          </button>
+
+          <div class="my-1 border-t border-line" />
+
+          <div class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
+            {{ t('workspaceTree.worktreesSection') }}
+          </div>
+
+          <button
+            v-for="option in tree.worktreeOptions"
+            :key="option.path"
+            type="button"
+            role="option"
+            :aria-selected="tree.usingWorktree && tree.activeRoot === option.path"
+            data-testid="workspace-tree-scope-option"
+            class="flex w-full cursor-pointer items-start justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors"
+            :class="tree.usingWorktree && tree.activeRoot === option.path ? 'bg-accent-soft/60 text-ink' : 'hover:bg-hover'"
+            :title="`${option.title}\n${option.path}`"
+            @click="chooseWorktreeScope(option.path)"
+          >
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="flex min-w-0 items-center gap-1">
+                <span
+                  v-if="option.publicId"
+                  class="shrink-0 font-mono text-[10px] font-semibold text-accent"
+                >
+                  {{ option.publicId }}
+                </span>
+                <span class="truncate text-caption font-medium text-ink">
+                  {{ option.title }}
+                </span>
+                <span
+                  v-if="option.isCurrentThread"
+                  class="shrink-0 rounded-xs bg-accent-soft px-1 py-0.2 text-[10px] font-medium text-accent"
+                >
+                  {{ t('workspaceTree.currentThreadBadge') }}
+                </span>
+                <span
+                  v-else-if="option.isChildOfCurrentThread"
+                  class="shrink-0 rounded-xs bg-surface-2 px-1 py-0.2 text-[10px] font-medium text-muted"
+                >
+                  {{ t('workspaceTree.subthreadBadge') }}
+                </span>
+              </span>
+              <span class="truncate font-mono text-[11px] text-muted">
+                {{ option.branch ?? worktreeFolderName(option.path) }}
+              </span>
+            </span>
+
+            <svg
+              v-if="tree.usingWorktree && tree.activeRoot === option.path"
+              viewBox="0 0 16 16"
+              class="mt-0.5 size-3.5 shrink-0 text-accent"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       <input
