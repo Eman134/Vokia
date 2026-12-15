@@ -1,0 +1,60 @@
+use rusqlite::{Connection, Transaction};
+
+use super::versions::{migrate_v20_consolidate_post_baseline, migrate_v21_message_pagination_indexes, migrate_v22_orch_events, migrate_v23_pty_workspace, migrate_v24_backlog_execution_style, migrate_v25_artifact_groups, migrate_v26_backlog_workspace_mode, migrate_v27_channel_instructions, migrate_v28_channel_team_and_archive, migrate_v29_artifact_archived_at, migrate_v30_decision_questions, migrate_v31_project_worktree_and_gate, migrate_v32_criterion_blocked, migrate_v33_quick_runs_and_card_budget};
+
+pub(super) const SCHEMA: &str = include_str!("../schema.sql");
+
+// Versão gravada em schema_version para um banco novo criado a partir de schema.sql.
+pub(super) const BASELINE_VERSION: i64 = 19;
+
+pub(super) type MigrationFn = fn(&Transaction) -> rusqlite::Result<()>;
+
+pub(super) const MIGRATIONS: &[(i64, MigrationFn)] = &[
+    (20, migrate_v20_consolidate_post_baseline),
+    (21, migrate_v21_message_pagination_indexes),
+    (22, migrate_v22_orch_events),
+    (23, migrate_v23_pty_workspace),
+    (24, migrate_v24_backlog_execution_style),
+    (25, migrate_v25_artifact_groups),
+    (26, migrate_v26_backlog_workspace_mode),
+    (27, migrate_v27_channel_instructions),
+    (28, migrate_v28_channel_team_and_archive),
+    (29, migrate_v29_artifact_archived_at),
+    (30, migrate_v30_decision_questions),
+    (31, migrate_v31_project_worktree_and_gate),
+    (32, migrate_v32_criterion_blocked),
+    (33, migrate_v33_quick_runs_and_card_budget),
+];
+
+pub(in crate::db) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)")?;
+    let mut current: i64 = conn.query_row(
+        "SELECT COALESCE(MAX(version), 0) FROM schema_version",
+        [],
+        |row| row.get(0),
+    )?;
+    if current == 0 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA)?;
+        tx.execute(
+            "INSERT INTO schema_version(version) VALUES (?1)",
+            [BASELINE_VERSION],
+        )?;
+        tx.commit()?;
+        current = BASELINE_VERSION;
+    } else if current < BASELINE_VERSION {
+        return Err(rusqlite::Error::InvalidParameterName(format!(
+            "banco na versão {current}; a versão mínima suportada é {BASELINE_VERSION}"
+        )));
+    }
+    for &(version, step) in MIGRATIONS {
+        if current < version {
+            let tx = conn.transaction()?;
+            step(&tx)?;
+            tx.execute("INSERT INTO schema_version(version) VALUES (?1)", [version])?;
+            tx.commit()?;
+            current = version;
+        }
+    }
+    Ok(())
+}
