@@ -1524,7 +1524,16 @@
     },
     "workspaceTree": {
       "noLocalFolder": "Project has no local folder configured.",
-      "folderOutsideProject": "Folder is outside the selected project scope."
+      "folderOutsideProject": "Folder is outside the selected project scope.",
+      "outsideRoot": "Path outside the workspace root.",
+      "invalidGitRef": "Invalid git reference.",
+      "gitNotFound": "Git was not found in PATH.",
+      "gitCommandFailed": "git {command} failed.",
+      "commitSummaryRequired": "Commit summary is required.",
+      "commitPathsRequired": "Select at least one file to commit.",
+      "unsupportedSyncAction": "Unsupported git sync action: {action}.",
+      "branchRequired": "Branch is required.",
+      "commitShaRequired": "Commit SHA is required."
     }
   },
   "whisper": {

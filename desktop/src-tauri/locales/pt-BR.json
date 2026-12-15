@@ -1524,7 +1524,16 @@
     },
     "workspaceTree": {
       "noLocalFolder": "Projeto sem pasta local configurada.",
-      "folderOutsideProject": "Pasta fora do escopo do projeto selecionado."
+      "folderOutsideProject": "Pasta fora do escopo do projeto selecionado.",
+      "outsideRoot": "Caminho fora da raiz do workspace.",
+      "invalidGitRef": "Referência git inválida.",
+      "gitNotFound": "Git não encontrado no PATH.",
+      "gitCommandFailed": "Falha ao executar git {command}.",
+      "commitSummaryRequired": "Informe o resumo do commit.",
+      "commitPathsRequired": "Selecione ao menos um arquivo para o commit.",
+      "unsupportedSyncAction": "Ação de sincronização git não suportada: {action}.",
+      "branchRequired": "Informe a branch.",
+      "commitShaRequired": "Informe o SHA do commit."
     }
   },
   "whisper": {
