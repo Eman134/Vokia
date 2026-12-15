@@ -123,6 +123,8 @@ const ARTIFACTS_SCHEMA: &str = "
         position INTEGER NOT NULL,
         text TEXT NOT NULL,
         done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0,1)),
+        blocked INTEGER NOT NULL DEFAULT 0 CHECK (blocked IN (0,1)),
+        blocked_reason TEXT,
         PRIMARY KEY (project_id, artifact_id, id),
         FOREIGN KEY (project_id, artifact_id) REFERENCES artifacts(project_id, id) ON DELETE CASCADE
     );
@@ -1266,6 +1268,8 @@ const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (29, migrate_v29_artifact_archived_at),
     (30, migrate_v30_decision_questions),
     (31, migrate_v31_project_worktree_and_gate),
+    (32, migrate_v32_criterion_blocked),
+    (33, migrate_v33_quick_runs_and_card_budget),
 ];
 
 pub(super) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
@@ -1463,6 +1467,37 @@ fn migrate_v31_project_worktree_and_gate(tx: &Transaction) -> rusqlite::Result<(
     ensure_column(tx, "projects", "worktree_cache_rust", "INTEGER NOT NULL DEFAULT 0")?;
     ensure_column(tx, "projects", "verification_commands", "TEXT")?;
     ensure_column(tx, "projects", "verification_max_attempts", "INTEGER NOT NULL DEFAULT 3")
+}
+
+fn migrate_v32_criterion_blocked(tx: &Transaction) -> rusqlite::Result<()> {
+    ensure_column(tx, "artifact_criteria", "blocked", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(tx, "artifact_criteria", "blocked_reason", "TEXT")
+}
+
+fn migrate_v33_quick_runs_and_card_budget(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS quick_runs (
+            id TEXT PRIMARY KEY,
+            project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            prompt TEXT NOT NULL,
+            agent TEXT NOT NULL,
+            provider_id TEXT,
+            model TEXT,
+            worktree_path TEXT,
+            branch TEXT,
+            base_ref TEXT,
+            status TEXT NOT NULL DEFAULT 'running',
+            promoted_card_id TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_quick_runs_project
+            ON quick_runs(project_id, updated_at DESC);",
+    )?;
+    ensure_column(tx, "backlog_items", "budget_usd", "REAL")?;
+    ensure_column(tx, "backlog_items", "preferred_provider", "TEXT")?;
+    ensure_column(tx, "backlog_items", "preferred_model", "TEXT")?;
+    ensure_column(tx, "projects", "default_card_budget_usd", "REAL")
 }
 
 fn migrate_v25_artifact_groups(tx: &Transaction) -> rusqlite::Result<()> {

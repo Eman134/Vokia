@@ -97,6 +97,8 @@ export interface ArtifactCriterion {
   id: string
   text: string
   done: boolean
+  blocked?: boolean
+  blockedReason?: string | null
 }
 
 export interface PlanArtifactDetail {

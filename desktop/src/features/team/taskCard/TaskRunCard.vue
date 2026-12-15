@@ -139,13 +139,30 @@ function togglePause(): void {
         >
           <span
             class="mt-0.5 inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border text-[10px]"
-            :class="criterion.done ? 'border-ok bg-ok text-bg' : 'border-line bg-surface text-transparent'"
+            :class="
+              criterion.done
+                ? 'border-ok bg-ok text-bg'
+                : criterion.blocked
+                  ? 'border-warn bg-warn-soft text-warn-text font-bold'
+                  : 'border-line bg-surface text-transparent'
+            "
             aria-hidden="true"
           >
-            ✓
+            {{ criterion.done ? '✓' : criterion.blocked ? '!' : '' }}
           </span>
-          <span class="min-w-0 flex-1 wrap-break-word" :class="criterion.done ? 'text-muted line-through' : 'text-ink'">
-            {{ criterion.text }}
+          <span class="min-w-0 flex-1 wrap-break-word">
+            <span :class="criterion.done ? 'text-muted line-through' : 'text-ink'">
+              {{ criterion.text }}
+            </span>
+            <span
+              v-if="criterion.blocked"
+              class="ml-1.5 inline-flex items-center rounded-sm bg-warn-soft px-1.5 py-0.5 text-[10px] font-semibold text-warn-text"
+            >
+              {{ t('taskCard.criterionBlocked') }}
+            </span>
+            <span v-if="criterion.blocked && criterion.blockedReason" class="mt-0.5 block text-tiny text-muted">
+              {{ criterion.blockedReason }}
+            </span>
           </span>
         </li>
       </ul>

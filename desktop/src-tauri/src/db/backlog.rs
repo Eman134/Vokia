@@ -202,6 +202,10 @@ pub struct Criterion {
     pub id: String,
     pub text: String,
     pub done: bool,
+    #[serde(default)]
+    pub blocked: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocked_reason: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

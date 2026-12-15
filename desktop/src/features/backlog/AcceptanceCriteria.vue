@@ -37,11 +37,23 @@ const BOX_UNCHECKED_CLASSES = 'border-graphite'
           :class="ITEM_BUTTON_CLASSES"
           @click="emit('toggle', criterion.id)"
         >
-          <span aria-hidden="true" :class="[BOX_CLASSES, criterion.done ? BOX_CHECKED_CLASSES : BOX_UNCHECKED_CLASSES]">
+          <span aria-hidden="true" :class="[BOX_CLASSES, criterion.done ? BOX_CHECKED_CLASSES : criterion.blocked ? 'border-warn bg-warn-soft text-warn-text font-bold' : BOX_UNCHECKED_CLASSES]">
             <UiIcon v-if="criterion.done" :path="CHECK_PATH" :size="CHECK_BOX" />
+            <span v-else-if="criterion.blocked" class="text-[11px] leading-none">!</span>
           </span>
-          <span :class="['min-w-0 flex-1 wrap-break-word text-control', criterion.done ? 'text-muted line-through decoration-ink-pen/60' : 'text-ink']">
-            {{ criterion.text }}
+          <span class="min-w-0 flex-1 wrap-break-word text-control">
+            <span :class="criterion.done ? 'text-muted line-through decoration-ink-pen/60' : 'text-ink'">
+              {{ criterion.text }}
+            </span>
+            <span
+              v-if="criterion.blocked"
+              class="ml-1.5 inline-flex items-center rounded-sm bg-warn-soft px-1.5 py-0.5 text-[10px] font-semibold text-warn-text"
+            >
+              {{ t('taskCard.criterionBlocked') }}
+            </span>
+            <span v-if="criterion.blocked && criterion.blockedReason" class="mt-0.5 block text-tiny text-muted">
+              {{ criterion.blockedReason }}
+            </span>
           </span>
         </button>
       </li>

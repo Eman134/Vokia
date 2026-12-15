@@ -7,7 +7,9 @@ use crate::db::{
     ArtifactDocumentPatch, NewArtifactDocument,
 };
 
+use crate::i18n::{locale_from_app, tr};
 use super::super::registry::Binding;
+use super::super::slot::SlotDecision;
 use super::{
     ARTIFACT_OPS, refusal_or_system, to_json, ToolText,
     CRITERION_DONE, CRITERION_UNDONE,
@@ -28,7 +30,12 @@ pub(super) struct SavePlanArgs {
 pub(super) struct CriterionArgs {
     artifact_id: String,
     criterion_id: String,
-    done: bool,
+    #[serde(default)]
+    done: Option<bool>,
+    #[serde(default)]
+    blocked: Option<bool>,
+    #[serde(default)]
+    blocked_reason: Option<String>,
 }
 pub(super) fn save_item_plan(app: &AppHandle, binding: &Binding, args: SavePlanArgs) -> ToolText {
     {
@@ -53,12 +60,78 @@ pub(super) fn save_item_plan(app: &AppHandle, binding: &Binding, args: SavePlanA
 }
 
 pub(super) fn set_artifact_criterion(app: &AppHandle, binding: &Binding, args: CriterionArgs) -> ToolText {
+    let locale = locale_from_app(app);
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| refusal_or_system(&error))?;
+    if args.blocked == Some(true) {
+        let reason = args.blocked_reason.as_deref().map(str::trim).filter(|s| !s.is_empty());
+        let (stage, criterion_text) = db
+            .set_artifact_criterion_blocked(
+                binding.project_id,
+                &args.artifact_id,
+                &args.criterion_id,
+                true,
+                reason,
+            )
+            .map_err(|error| refusal_or_system(&error))?;
+        let reason_label = reason.unwrap_or_else(|| {
+            tr(
+                locale,
+                "Etapa/critério bloqueado pelo agente.",
+                "Step/criterion blocked by the agent.",
+            )
+        });
+        let message = format!(
+            "Critério {} do plano {} marcado como bloqueado: {}.",
+            args.criterion_id, args.artifact_id, reason_label
+        );
+        record_backlog_change(app, binding, vec![message.clone()]);
+        if let Some(stage_id) = stage {
+            let _ = crate::orchestrator::publish_plan_stage_change(app, binding.project_id, &stage_id);
+        }
+        let mut slot = binding.slot.lock();
+        if slot.decision.is_none() {
+            let title = format!(
+                "{}: {}",
+                tr(locale, "Critério bloqueado", "Blocked criterion"),
+                args.criterion_id
+            );
+            let detail = format!("{criterion_text}\n\n{reason_label}");
+            let options = if locale == crate::i18n::Locale::EnUs {
+                ["Unblock and retry", "Skip criterion and proceed", "Stop execution"]
+            } else {
+                ["Destravar e tentar novamente", "Pular critério e seguir", "Parar execução"]
+            };
+            if let Ok(decision) = SlotDecision::validated("escolha", &title, &detail, options) {
+                slot.decision = Some(decision);
+            }
+        }
+        return Ok(message);
+    }
+
+    if args.blocked == Some(false) && args.done.is_none() {
+        let (stage, _) = db
+            .set_artifact_criterion_blocked(
+                binding.project_id,
+                &args.artifact_id,
+                &args.criterion_id,
+                false,
+                None,
+            )
+            .map_err(|error| refusal_or_system(&error))?;
+        let message = format!("Critério {} do plano {} desbloqueado.", args.criterion_id, args.artifact_id);
+        record_backlog_change(app, binding, vec![message.clone()]);
+        if let Some(stage_id) = stage {
+            let _ = crate::orchestrator::publish_plan_stage_change(app, binding.project_id, &stage_id);
+        }
+        return Ok(message);
+    }
+
+    let done = args.done.unwrap_or(false);
     let stage = db
-        .set_artifact_criterion(binding.project_id, &args.artifact_id, &args.criterion_id, args.done)
+        .set_artifact_criterion(binding.project_id, &args.artifact_id, &args.criterion_id, done)
         .map_err(|error| refusal_or_system(&error))?;
-    let mark = if args.done { CRITERION_DONE } else { CRITERION_UNDONE };
+    let mark = if done { CRITERION_DONE } else { CRITERION_UNDONE };
     let message = format!("Critério {} do plano {} {mark}.", args.criterion_id, args.artifact_id);
     record_backlog_change(app, binding, vec![message.clone()]);
     if let Some(stage_id) = stage {
