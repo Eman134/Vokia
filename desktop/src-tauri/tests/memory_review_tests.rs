@@ -1,9 +1,16 @@
 use std::fs;
 use std::path::PathBuf;
 
-use super::*;
+use std::path::Path;
+use super::limits::{IDLE_MIN_NEW_TURNS, IDLE_REVIEW_SECS, MAX_WORK_STEPS};
+use super::parse::{ParsedMemoryOp, ParsedReviewOutput, ParsedSkillSuggestion, parse_review_response};
+use super::persist::{persist_review_output, ReviewProvenance, ReviewTarget};
+use super::prompt::{build_review_prompt, prioritize_work_steps};
+use super::provider_pick::{ProviderSelectionResult, select_basic_provider_candidate};
+use super::scheduling::capture_review_snapshot;
+use super::suggestions::{apply_learning_suggestion_on_db, dismiss_learning_suggestion_on_db};
 use crate::db::{
-    Db, MemoryOriginType, NewProject, NewProjectMemory, NewTurnWorkSteps, SkillScope,
+    Db, MemoryOriginType, ReviewMessageEntry, NewProject, NewProjectMemory, NewTurnWorkSteps, SkillScope,
     SuggestionKind, SuggestionStatus, LEARNING_MODE_ASK, LEARNING_MODE_AUTO,
     LEARNING_MODE_OFF, SETTING_LEARNING_MODE, SETTING_LEARNING_TURN_CADENCE,
 };
@@ -104,17 +111,21 @@ fn criterio_1_prioriza_work_steps_falha_sucesso_redige_segredos_e_gera_sugestao_
 
     let parsed = parse_review_response(raw_json).expect("JSON válido");
     let (created, auto_applied) = persist_review_output(
-        &db,
-        project_id,
-        Some(&proj_dir),
-        Some(&dir),
+        ReviewTarget {
+            db: &db,
+            project_id,
+            project_path: Some(&proj_dir),
+            app_data_dir: Some(&dir),
+        },
         LEARNING_MODE_ASK,
         &parsed,
-        Some("nina"),
-        Some("CARD-98"),
-        Some("codex"),
-        Some("gpt-5-mini"),
-        1_700_000_000_000,
+        ReviewProvenance {
+            source_agent: Some("nina"),
+            source_card_id: Some("CARD-98"),
+            provider_id: Some("codex"),
+            model: Some("gpt-5-mini"),
+            now_ms: 1_700_000_000_000,
+        },
     )
     .expect("persistir sugestões");
 
@@ -185,17 +196,21 @@ fn criterio_2_preserva_memorias_manuais_e_fixadas_contra_update_e_forget() {
     };
 
     let (created, auto_applied) = persist_review_output(
-        &db,
-        project_id,
-        Some(&proj_dir),
-        Some(&dir),
+        ReviewTarget {
+            db: &db,
+            project_id,
+            project_path: Some(&proj_dir),
+            app_data_dir: Some(&dir),
+        },
         LEARNING_MODE_AUTO,
         &output,
-        Some("ember"),
-        None,
-        Some("codex"),
-        Some("gpt-5-mini"),
-        2000,
+        ReviewProvenance {
+            source_agent: Some("ember"),
+            source_card_id: None,
+            provider_id: Some("codex"),
+            model: Some("gpt-5-mini"),
+            now_ms: 2000,
+        },
     )
     .expect("persistir auto");
 
@@ -341,17 +356,21 @@ fn criterio_4_apply_e_dismiss_learning_suggestion_grava_skill_md_valido() {
     };
 
     persist_review_output(
-        &db,
-        project_id,
-        Some(&proj_dir),
-        Some(&dir),
+        ReviewTarget {
+            db: &db,
+            project_id,
+            project_path: Some(&proj_dir),
+            app_data_dir: Some(&dir),
+        },
         LEARNING_MODE_ASK,
         &output,
-        Some("davi"),
-        None,
-        Some("codex"),
-        Some("gpt-5-mini"),
-        5000,
+        ReviewProvenance {
+            source_agent: Some("davi"),
+            source_card_id: None,
+            provider_id: Some("codex"),
+            model: Some("gpt-5-mini"),
+            now_ms: 5000,
+        },
     )
     .unwrap();
 
@@ -391,17 +410,21 @@ fn criterio_4_apply_e_dismiss_learning_suggestion_grava_skill_md_valido() {
         skill: None,
     };
     persist_review_output(
-        &db,
-        project_id,
-        Some(&proj_dir),
-        Some(&dir),
+        ReviewTarget {
+            db: &db,
+            project_id,
+            project_path: Some(&proj_dir),
+            app_data_dir: Some(&dir),
+        },
         LEARNING_MODE_ASK,
         &output2,
-        None,
-        None,
-        None,
-        None,
-        7000,
+        ReviewProvenance {
+            source_agent: None,
+            source_card_id: None,
+            provider_id: None,
+            model: None,
+            now_ms: 7000,
+        },
     )
     .unwrap();
     let pending2 = db
@@ -444,17 +467,21 @@ fn criterio_5_modo_desligado_nao_persiste_e_cadencia_idle_clear_funcionam() {
         skill: None,
     };
     let (created, auto_applied) = persist_review_output(
-        &db,
-        project_id,
-        Some(&proj_dir),
-        Some(&dir),
+        ReviewTarget {
+            db: &db,
+            project_id,
+            project_path: Some(&proj_dir),
+            app_data_dir: Some(&dir),
+        },
         LEARNING_MODE_OFF,
         &output,
-        None,
-        None,
-        None,
-        None,
-        9000,
+        ReviewProvenance {
+            source_agent: None,
+            source_card_id: None,
+            provider_id: None,
+            model: None,
+            now_ms: 9000,
+        },
     )
     .unwrap();
     assert_eq!(created, 0);
@@ -568,17 +595,21 @@ fn graph_precheck_descarta_memoria_duplicada_ou_ruido() {
     };
 
     let (created, _) = persist_review_output(
-        &db,
-        project_id,
-        Some(&proj_dir),
-        Some(&dir),
+        ReviewTarget {
+            db: &db,
+            project_id,
+            project_path: Some(&proj_dir),
+            app_data_dir: Some(&dir),
+        },
         LEARNING_MODE_ASK,
         &output,
-        None,
-        None,
-        None,
-        None,
-        2000,
+        ReviewProvenance {
+            source_agent: None,
+            source_card_id: None,
+            provider_id: None,
+            model: None,
+            now_ms: 2000,
+        },
     )
     .unwrap();
     assert_eq!(created, 1, "apenas o fato novo e relevante deve gerar sugestão");
@@ -613,17 +644,21 @@ fn revisao_descarta_copia_de_plano_e_orienta_referencia_no_prompt() {
     };
 
     let (created, _) = persist_review_output(
-        &db,
-        project_id,
-        Some(&proj_dir),
-        Some(&dir),
+        ReviewTarget {
+            db: &db,
+            project_id,
+            project_path: Some(&proj_dir),
+            app_data_dir: Some(&dir),
+        },
         LEARNING_MODE_ASK,
         &output,
-        Some("axiom"),
-        Some("T9"),
-        None,
-        None,
-        2000,
+        ReviewProvenance {
+            source_agent: Some("axiom"),
+            source_card_id: Some("T9"),
+            provider_id: None,
+            model: None,
+            now_ms: 2000,
+        },
     )
     .unwrap();
 
