@@ -4695,6 +4695,9 @@
       "idle": "livre"
     },
     "criteria": "{done}/{total} critérios",
+    "stagesCount": "{done}/{total} etapas",
+    "criteriaHeading": "Critérios",
+    "turnsHeading": "Turnos e marcos ({count})",
     "startedAt": "desde {time}",
     "tookTime": "levou {hours}h{minutes}min",
     "stageWaiting": "revisão",

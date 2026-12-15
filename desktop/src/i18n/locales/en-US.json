@@ -4695,6 +4695,9 @@
       "idle": "idle"
     },
     "criteria": "{done}/{total} criteria",
+    "stagesCount": "{done}/{total} stages",
+    "criteriaHeading": "Criteria",
+    "turnsHeading": "Completed turns & events ({count})",
     "startedAt": "since {time}",
     "tookTime": "took {hours}h{minutes}m",
     "stageWaiting": "review",
