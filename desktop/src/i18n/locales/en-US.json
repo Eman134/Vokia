@@ -4840,6 +4840,7 @@
       "aria": "Launch real terminal",
       "searchPlaceholder": "Choose a model or shell…",
       "empty": "No model or shell found.",
+      "recentGroup": "Recent",
       "shellGroup": "Shell",
       "systemShell": "System shell",
       "systemShellCmd": "pwsh / shell",

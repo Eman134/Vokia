@@ -10,6 +10,11 @@ import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
 const { computePalettePositionStyle } = await jiti.import('../src/features/terminal/palettePosition.ts')
+const {
+  readRecentTerminalKeys,
+  recordRecentTerminalKey,
+  buildRecentTerminalOptions,
+} = await jiti.import('../src/features/terminal/paletteRecents.ts')
 
 test('sem âncora mantém posição padrão ao lado do rail', () => {
   const style = computePalettePositionStyle(null, { width: 1280, height: 800 })
@@ -46,4 +51,32 @@ test('em dock baixo sem espaço embaixo abre acima do botão', () => {
   )
   assert.equal(style.bottom, '128px')
   assert.equal(style.top, undefined)
+})
+
+test('registra recentes sem duplicatas, respeita limite e resolve opções disponíveis', () => {
+  const store = new Map()
+  const storage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+  }
+
+  let keys = readRecentTerminalKeys(storage)
+  assert.deepEqual(keys, [])
+
+  for (const key of ['claude:haiku', 'gemini:pro', 'shell', 'codex:mini', 'claude:sonnet', 'claude:opus', 'gemini:pro']) {
+    keys = recordRecentTerminalKey(keys, key, storage)
+  }
+
+  assert.deepEqual(keys, ['gemini:pro', 'claude:opus', 'claude:sonnet', 'codex:mini', 'shell'])
+  assert.deepEqual(readRecentTerminalKeys(storage), keys)
+
+  const allOptions = [
+    { key: 'claude:opus', group: 'CLAUDE CODE', label: 'opus' },
+    { key: 'shell', group: 'Shell', label: 'System shell' },
+  ]
+  const recents = buildRecentTerminalOptions(allOptions, keys, 'Recent')
+  assert.deepEqual(recents, [
+    { key: 'claude:opus', renderKey: 'recent:claude:opus', group: 'Recent', label: 'opus' },
+    { key: 'shell', renderKey: 'recent:shell', group: 'Recent', label: 'System shell' },
+  ])
 })

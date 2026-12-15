@@ -87,10 +87,11 @@ function saveStored(mode: AwakeMode, timedMinutes: number, expiresAt: number | n
 export function formatAwakeRemaining(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds))
   if (safe < 60) return `${safe}s`
-  const hours = Math.floor(safe / 3600)
-  const minutes = Math.ceil((safe % 3600) / 60)
+  const totalMinutes = Math.ceil(safe / 60)
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
   if (hours > 0) {
-    return minutes > 0 && minutes < 60 ? `${hours}h${String(minutes).padStart(2, '0')}m` : `${hours}h`
+    return minutes > 0 ? `${hours}h${String(minutes).padStart(2, '0')}m` : `${hours}h`
   }
   return `${minutes}m`
 }

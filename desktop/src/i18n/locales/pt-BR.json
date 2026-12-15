@@ -4840,6 +4840,7 @@
       "aria": "Invocar terminal real",
       "searchPlaceholder": "Escolher modelo ou shell…",
       "empty": "Nenhum modelo ou shell encontrado.",
+      "recentGroup": "Recentes",
       "shellGroup": "Shell",
       "systemShell": "Shell do sistema",
       "systemShellCmd": "pwsh / shell",

@@ -6,11 +6,17 @@ import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useProjects } from '../projects/useProjects'
 import { useProviders } from '../providers/useProviders'
 import { computePalettePositionStyle } from './palettePosition'
+import {
+  buildRecentTerminalOptions,
+  readRecentTerminalKeys,
+  recordRecentTerminalKey,
+} from './paletteRecents'
 import { SHELL_PROVIDER_ID } from './ptyApi'
 import { usePtyTerminals } from './usePtyTerminals'
 
 interface LaunchOption {
   key: string
+  renderKey?: string
   group: string
   providerId: string
   model?: string
@@ -27,6 +33,7 @@ const projectsStore = useProjects()
 
 const query = ref('')
 const selectedIndex = ref(0)
+const recentKeys = ref<string[]>(readRecentTerminalKeys())
 const inputRef = ref<HTMLInputElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
 const viewport = ref({
@@ -73,9 +80,16 @@ const allOptions = computed<LaunchOption[]>(() => {
   return list
 })
 
-const filteredOptions = computed(() => {
+const filteredOptions = computed<LaunchOption[]>(() => {
   const q = query.value.trim().toLowerCase()
-  if (q === '') return allOptions.value
+  if (q === '') {
+    const recents = buildRecentTerminalOptions(
+      allOptions.value,
+      recentKeys.value,
+      t('terminal.palette.recentGroup'),
+    )
+    return [...recents, ...allOptions.value]
+  }
   return allOptions.value.filter((item) =>
     `${item.group} ${item.label} ${item.commandPreview}`.toLowerCase().includes(q),
   )
@@ -104,6 +118,7 @@ const shortCwd = computed(() => {
 
 async function launch(option: LaunchOption): Promise<void> {
   if (pty.spawning) return
+  recentKeys.value = recordRecentTerminalKey(recentKeys.value, option.key)
   await pty.spawn({
     providerId: option.providerId,
     model: option.model,
@@ -205,7 +220,7 @@ onUnmounted(() => {
         </div>
         <button
           v-for="{ option, flatIndex } in section.items"
-          :key="option.key"
+          :key="option.renderKey ?? option.key"
           type="button"
           :disabled="pty.spawning"
           :class="[
