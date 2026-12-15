@@ -5,10 +5,12 @@ use chrono::{TimeZone, Utc};
 
 use crate::claude::TurnUsage;
 use crate::db::usage_analytics::{
-    diff_cumulative_usage, NewUsageRecord, UsageAnalyticsQuery, MAX_RANGE_DAYS,
+    diff_cumulative_usage, NewUsageRecord, UsageAnalyticsQuery, UsageQueryError, MAX_RANGE_DAYS,
 };
 use crate::db::usage_pricing::{estimate_usage_price, TokenCounts};
+use crate::db::settings::SETTING_APP_LANGUAGE;
 use crate::db::{Db, DbError, NewProject, ORIGIN_FOLDER};
+use crate::i18n::Locale;
 use crate::events::Speaker;
 
 struct TempDb {
@@ -350,7 +352,7 @@ fn rejeita_intervalo_maior_que_367_dias_e_aceita_ate_367() {
         )
         .expect_err("deve rejeitar > 367 dias");
     assert!(
-        matches!(err_days, DbError::InvalidUsageQuery(ref msg) if msg.contains("367")),
+        matches!(err_days, DbError::InvalidUsageQuery(UsageQueryError::DaysTooLong(368))),
         "erro inesperado: {err_days}"
     );
 
@@ -367,7 +369,7 @@ fn rejeita_intervalo_maior_que_367_dias_e_aceita_ate_367() {
         )
         .expect_err("deve rejeitar intervalo customizado > 367 dias");
     assert!(
-        matches!(err_custom, DbError::InvalidUsageQuery(ref msg) if msg.contains("367")),
+        matches!(err_custom, DbError::InvalidUsageQuery(UsageQueryError::RangeTooLong(368))),
         "erro inesperado: {err_custom}"
     );
 
@@ -518,4 +520,29 @@ fn agregacao_por_provedor_agente_modelo_filtros_e_economia() {
     assert_eq!(delta.cache_write_tokens, 0);
     assert_eq!(delta.output_tokens, 600);
     assert_eq!(delta.thought_tokens, 350);
+}
+
+#[test]
+fn erros_de_consulta_e_aviso_de_custo_saem_no_idioma_do_usuario() {
+    let fixture = TempDb::open();
+    let now_ms = utc_ms(2026, 5, 11, 12, 0);
+    let too_long = UsageAnalyticsQuery {
+        days: Some(MAX_RANGE_DAYS + 1),
+        timezone: Some("UTC".to_string()),
+        ..Default::default()
+    };
+    let err = fixture.db.query_usage_analytics_at(now_ms, &too_long).expect_err("> 367 dias");
+    assert_eq!(err.display(Locale::PtBr), "O período solicitado (368 dias) excede o máximo permitido de 367 dias.");
+    assert_eq!(err.display(Locale::EnUs), "The requested period (368 days) exceeds the maximum of 367 days.");
+
+    let bad_zone = UsageAnalyticsQuery { timezone: Some("Marte/Olympus".to_string()), ..Default::default() };
+    let err = fixture.db.query_usage_analytics_at(now_ms, &bad_zone).expect_err("fuso inválido");
+    assert!(err.display(Locale::EnUs).starts_with("Unrecognized time zone: Marte/Olympus."), "{}", err.display(Locale::EnUs));
+
+    let ok = UsageAnalyticsQuery { timezone: Some("UTC".to_string()), ..Default::default() };
+    let report = fixture.db.query_usage_analytics_at(now_ms, &ok).unwrap();
+    assert!(report.cost_disclaimer.starts_with("Estimativa equivalente à API"), "{}", report.cost_disclaimer);
+    fixture.db.save_setting(SETTING_APP_LANGUAGE, "en-US").unwrap();
+    let report = fixture.db.query_usage_analytics_at(now_ms, &ok).unwrap();
+    assert!(report.cost_disclaimer.starts_with("API-equivalent estimate"), "{}", report.cost_disclaimer);
 }
