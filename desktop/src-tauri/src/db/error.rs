@@ -111,7 +111,7 @@ pub enum DbError {
     PlanFileTooLarge { max: usize },
     PlanFileNotText,
     InvalidUsageQuery(super::usage_analytics::UsageQueryError),
-    CrossProjectAccess(String),
+    CrossProjectAccess(super::history::CrossProjectRef),
     MessageNotFound(i64),
     SprintNotFound(String),
     EmptySprintName,
@@ -440,7 +440,13 @@ impl DbError {
             }
             DbError::PlanFileNotText => i18n::text(locale, "dbError.planFileNotText").to_string(),
             DbError::InvalidUsageQuery(reason) => reason.localized(locale),
-            DbError::CrossProjectAccess(reason) => reason.clone(),
+            DbError::CrossProjectAccess(target) => {
+                let (key, id) = match target {
+                    super::history::CrossProjectRef::Message(id) => ("dbError.crossProject.message", id),
+                    super::history::CrossProjectRef::Cursor(id) => ("dbError.crossProject.cursor", id),
+                };
+                i18n::format(locale, key, &[("id", &id.to_string())])
+            }
             DbError::TaskExecutionNotFound(id) => {
                 i18n::format(locale, "dbError.taskExecutionNotFound", &[("id", id)])
             }

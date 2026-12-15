@@ -1889,6 +1889,10 @@
       "dateOutOfRange": "Date out of range: {value}",
       "dateInvalidInZone": "Date is not valid in the time zone: {value}",
       "invalidOrigin": "Invalid usage origin: {value}."
+    },
+    "crossProject": {
+      "message": "Access denied: message {id} belongs to another project.",
+      "cursor": "Access denied: cursor {id} belongs to another project."
     }
   },
   "flowError": {
@@ -2077,5 +2081,8 @@
   },
   "usageAnalytics": {
     "costDisclaimer": "API-equivalent estimate (it does not represent an additional charge on your subscription)."
+  },
+  "history": {
+    "taskResult": "[task result] {objective}"
   }
 }

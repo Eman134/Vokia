@@ -679,6 +679,10 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
         "esperava CrossProjectAccess, obteve {err:?}"
     );
     assert!(err.to_string().contains("Acesso negado"));
+    assert_eq!(
+        err.display(Locale::EnUs),
+        format!("Access denied: message {msg_b_id} belongs to another project.")
+    );
 
     // 2. Cursor beforeMessageId pertencente a outro projeto também é recusado.
     let err_cursor = db
@@ -689,6 +693,10 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
         })
         .expect_err("deveria recusar beforeMessageId de outro projeto");
     assert!(matches!(err_cursor, DbError::CrossProjectAccess(_)));
+    assert_eq!(
+        err_cursor.display(Locale::PtBr),
+        format!("Acesso negado: o cursor {msg_b_id} pertence a outro projeto.")
+    );
 
     // 3. Dispatcher direto: leitura do messageId de B sob projectId A é recusada.
     let direct_err = tauri::async_runtime::block_on(dispatch(

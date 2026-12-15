@@ -1889,6 +1889,10 @@
       "dateOutOfRange": "Data fora do intervalo: {value}",
       "dateInvalidInZone": "Data inválida no fuso: {value}",
       "invalidOrigin": "Origem de uso inválida: {value}."
+    },
+    "crossProject": {
+      "message": "Acesso negado: a mensagem {id} pertence a outro projeto.",
+      "cursor": "Acesso negado: o cursor {id} pertence a outro projeto."
     }
   },
   "flowError": {
@@ -2077,5 +2081,8 @@
   },
   "usageAnalytics": {
     "costDisclaimer": "Estimativa equivalente à API (não representa cobrança adicional sobre a sua assinatura)."
+  },
+  "history": {
+    "taskResult": "[resultado da tarefa] {objective}"
   }
 }
