@@ -99,7 +99,8 @@
       "binaryNotice": "Binary file — direct preview is not supported.",
       "tooLargeNotice": "File is too large to open in the editor ({size}).",
       "compactedNotice": "Large file ({size}): showing a compacted read-only preview.",
-      "noDiff": "No changes compared to the last commit."
+      "noDiff": "No changes compared to the last commit.",
+      "copyFailed": "Failed to copy to clipboard."
     }
   },
   "common": {
@@ -127,7 +128,8 @@
     "copied": "Copied",
     "done": "Done",
     "send": "Send",
-    "noResultsFor": "No results for «{query}»"
+    "noResultsFor": "No results for «{query}»",
+    "remove": "Remove"
   },
   "awake": {
     "aria": "Keep computer awake",
@@ -1611,6 +1613,7 @@
       "viewInCanvas": "View in canvas"
     },
     "modal": {
+      "delegateTo": "Delegate to",
       "triagePlanText": "Plan leaves triage",
       "archiveLabel": "Archive card",
       "archiveMessage": "Removes the card from the board without deleting history. You can restore it later.",
@@ -1881,7 +1884,8 @@
       "summaryGraphOff": "Manual",
       "verificationGateLabel": "Verification Gate · optional",
       "verificationGatePlaceholder": "npm run typecheck",
-      "teamCompactHint": "{count} agents ready in this project"
+      "teamCompactHint": "{count} agents ready in this project",
+      "next": "Next"
     },
     "avatar": {
       "triggerHint": "Change project icon, color, or image",
@@ -3959,9 +3963,17 @@
     "modelLabel": "Model",
     "loadingProviders": "loading providers...",
     "selectPlaceholder": "Select a model...",
-    "applyAndContinue": "Apply and continue"
+    "applyAndContinue": "Apply and continue",
+    "decisionBadge": "Decision",
+    "bannerTitle": "The selected model is invalid for this provider.",
+    "decisionHint": "The configured model was not accepted by the provider. Select the next valid model to fix it and open the agent page.",
+    "fixAndOpenAgent": "Fix to next valid model",
+    "openAgentPage": "Open agent page"
   },
   "artifacts": {
+    "kinds": {
+      "plano": "Plan"
+    },
     "openArtifactAria": "Open artifact {title}",
     "openRowAria": "Open {kind} {title}",
     "checkedItems": "{done} of {total} items checked",

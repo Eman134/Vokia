@@ -7,7 +7,7 @@ use crate::db::{
     ArtifactDocumentPatch, NewArtifactDocument,
 };
 
-use crate::i18n::{locale_from_app, tr};
+use crate::i18n::{self, locale_from_app};
 use super::super::registry::Binding;
 use super::super::slot::SlotDecision;
 use super::{
@@ -74,13 +74,8 @@ pub(super) fn set_artifact_criterion(app: &AppHandle, binding: &Binding, args: C
                 reason,
             )
             .map_err(|error| refusal_or_system(&error))?;
-        let reason_label = reason.unwrap_or_else(|| {
-            tr(
-                locale,
-                "Etapa/critério bloqueado pelo agente.",
-                "Step/criterion blocked by the agent.",
-            )
-        });
+        let reason_label = reason
+            .unwrap_or_else(|| i18n::text(locale, "mcpArtifacts.blockedReasonDefault"));
         let message = format!(
             "Critério {} do plano {} marcado como bloqueado: {}.",
             args.criterion_id, args.artifact_id, reason_label
@@ -91,17 +86,17 @@ pub(super) fn set_artifact_criterion(app: &AppHandle, binding: &Binding, args: C
         }
         let mut slot = binding.slot.lock();
         if slot.decision.is_none() {
-            let title = format!(
-                "{}: {}",
-                tr(locale, "Critério bloqueado", "Blocked criterion"),
-                args.criterion_id
+            let title = i18n::format(
+                locale,
+                "mcpArtifacts.blockedTitle",
+                &[("id", &args.criterion_id)],
             );
             let detail = format!("{criterion_text}\n\n{reason_label}");
-            let options = if locale == crate::i18n::Locale::EnUs {
-                ["Unblock and retry", "Skip criterion and proceed", "Stop execution"]
-            } else {
-                ["Destravar e tentar novamente", "Pular critério e seguir", "Parar execução"]
-            };
+            let options = [
+                i18n::text(locale, "mcpArtifacts.blockedOptions.unblock"),
+                i18n::text(locale, "mcpArtifacts.blockedOptions.skip"),
+                i18n::text(locale, "mcpArtifacts.blockedOptions.stop"),
+            ];
             if let Ok(decision) = SlotDecision::validated("escolha", &title, &detail, options) {
                 slot.decision = Some(decision);
             }

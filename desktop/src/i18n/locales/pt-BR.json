@@ -99,7 +99,8 @@
       "binaryNotice": "Arquivo binário — visualização direta não suportada.",
       "tooLargeNotice": "Arquivo muito grande para abrir no editor ({size}).",
       "compactedNotice": "Arquivo grande ({size}): exibindo prévia compactada em modo somente leitura.",
-      "noDiff": "Sem alterações em relação ao último commit."
+      "noDiff": "Sem alterações em relação ao último commit.",
+      "copyFailed": "Não foi possível copiar para a área de transferência."
     }
   },
   "common": {
@@ -127,7 +128,8 @@
     "copied": "Copiado",
     "done": "Concluir",
     "send": "Enviar",
-    "noResultsFor": "Nenhum resultado para «{query}»"
+    "noResultsFor": "Nenhum resultado para «{query}»",
+    "remove": "Remover"
   },
   "awake": {
     "aria": "Manter computador acordado",
@@ -1611,6 +1613,7 @@
       "viewInCanvas": "Ver no canvas"
     },
     "modal": {
+      "delegateTo": "Delegar para",
       "triagePlanText": "Plano sai da triagem",
       "archiveLabel": "Arquivar card",
       "archiveMessage": "Tira o card do quadro sem apagar o histórico. Você pode restaurá-lo depois.",
@@ -1881,7 +1884,8 @@
       "summaryGraphOff": "Manual",
       "verificationGateLabel": "Verification Gate · opcional",
       "verificationGatePlaceholder": "npm run typecheck",
-      "teamCompactHint": "{count} agentes prontos neste projeto"
+      "teamCompactHint": "{count} agentes prontos neste projeto",
+      "next": "Avançar"
     },
     "avatar": {
       "triggerHint": "Alterar ícone, cor ou imagem do projeto",
@@ -3959,9 +3963,17 @@
     "modelLabel": "Modelo",
     "loadingProviders": "carregando provedores...",
     "selectPlaceholder": "Selecione um modelo...",
-    "applyAndContinue": "Aplicar e continuar"
+    "applyAndContinue": "Aplicar e continuar",
+    "decisionBadge": "Decisão",
+    "bannerTitle": "O modelo selecionado é inválido para este provedor.",
+    "decisionHint": "O modelo configurado não foi aceito pelo provedor. Selecione o próximo modelo válido para corrigir e abrir a página do agente.",
+    "fixAndOpenAgent": "Corrigir para próximo modelo válido",
+    "openAgentPage": "Abrir página do agente"
   },
   "artifacts": {
+    "kinds": {
+      "plano": "Plano"
+    },
     "openArtifactAria": "Abrir artefato {title}",
     "openRowAria": "Abrir {kind} {title}",
     "checkedItems": "{done} de {total} itens marcados",

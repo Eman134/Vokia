@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { currentLocale } from '../../i18n'
 import { onEvent } from '../team/eventRegistry'
 import { useProjects } from '../projects/useProjects'
 import { useFeed } from '../team/useFeed'
@@ -350,7 +351,7 @@ export const useBacklog = defineStore('backlog', () => {
     if (!item) return
     item.activity = [
       ...(item.activity ?? []),
-      { id: crypto.randomUUID(), text, at: new Date().toLocaleString('pt-BR') },
+      { id: crypto.randomUUID(), text, at: new Date().toLocaleString(currentLocale()) },
     ]
     saveItem(id)
   }

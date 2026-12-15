@@ -11,7 +11,7 @@ use super::artifacts::spawn_os_open;
 
 use crate::claude::base_command;
 use crate::db::DbState;
-use crate::i18n::{locale_from_app, tr};
+use crate::i18n::{self, locale_from_app};
 use crate::projects::worktree;
 
 pub(crate) const WORKSPACE_TREE_CHANGED_EVENT: &str = "workspace:tree-changed";
@@ -142,12 +142,7 @@ fn resolve_authorized_root(
         .map_err(|error| error.to_string())?;
     let project_path = project.path.trim();
     if project_path.is_empty() {
-        return Err(tr(
-            locale,
-            "Projeto sem pasta local configurada.",
-            "Project has no local folder configured.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "commands.workspaceTree.noLocalFolder").to_string());
     }
     let canonical_project = fs::canonicalize(project_path).map_err(|error| error.to_string())?;
     let Some(raw_root) = requested_root.map(str::trim).filter(|value| !value.is_empty()) else {
@@ -176,12 +171,7 @@ fn resolve_authorized_root(
             return Ok(canonical_requested);
         }
     }
-    Err(tr(
-        locale,
-        "Pasta fora do escopo do projeto selecionado.",
-        "Folder is outside the selected project scope.",
-    )
-    .to_string())
+    Err(i18n::text(locale, "commands.workspaceTree.folderOutsideProject").to_string())
 }
 
 fn resolve_relative_path(root: &Path, relative: Option<&str>) -> Result<PathBuf, String> {

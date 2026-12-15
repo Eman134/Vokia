@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use anydoc::{ConvertError, Format};
 
 use super::{front_matter, html, ReadError};
-use crate::i18n::{tr, Locale};
+use crate::i18n::{self, Locale};
 
 // Também é o teto do /v2/parse da Firecrawl, usado como reserva para OCR.
 const MAX_FILE_BYTES: u64 = 50 * 1024 * 1024;
@@ -24,40 +24,23 @@ pub fn resolve_project_file(
         project_dir.join(requested)
     };
     let file = joined.canonicalize().map_err(|error| {
-        format!(
-            "{} {}: {error}",
-            tr(locale, "Arquivo não encontrado", "File not found"),
-            joined.display()
-        )
+        let path = joined.display().to_string();
+        let err = error.to_string();
+        i18n::format(locale, "reader.fileNotFound", &[("path", &path), ("error", &err)])
     })?;
     let inside_project = allowed_roots
         .iter()
         .filter_map(|root| root.canonicalize().ok())
         .any(|root| file.starts_with(root));
     if !inside_project {
-        return Err(tr(
-            locale,
-            "Só arquivos da pasta do projeto, dos anexos ou dos worktrees dele podem ser lidos.",
-            "Only files in the project folder, its attachments or its worktrees can be read.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "reader.outsideProject").to_string());
     }
     if !is_supported(&file) {
-        return Err(tr(
-            locale,
-            "Formato não suportado. Use PDF, Word (doc, docx), Excel (xls, xlsx, xlsb, ods), PowerPoint (ppt, pptx, odp), ODT, RTF, EPUB, CSV ou HTML.",
-            "Format not supported. Use PDF, Word (doc, docx), Excel (xls, xlsx, xlsb, ods), PowerPoint (ppt, pptx, odp), ODT, RTF, EPUB, CSV or HTML.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "reader.unsupportedFormat").to_string());
     }
     let size = file.metadata().map_err(|error| error.to_string())?.len();
     if size > MAX_FILE_BYTES {
-        return Err(tr(
-            locale,
-            "O arquivo passa de 50 MB, o limite de leitura.",
-            "The file exceeds 50 MB, the read limit.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "reader.exceedsLimit").to_string());
     }
     Ok(file)
 }

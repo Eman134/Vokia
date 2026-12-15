@@ -2,7 +2,7 @@ use serde_json::Value;
 use tauri::AppHandle;
 
 use crate::events::{Agent, DecisionKind};
-use crate::i18n::{format, locale_from_app, tr, Locale};
+use crate::i18n::{self, format, locale_from_app, Locale};
 use crate::mcp::SlotDecision;
 use crate::state::{AppState, PendingCommandConfirmation};
 
@@ -189,138 +189,34 @@ fn confirmation_copy(
     let target_suffix = target
         .map(|t| format!(" ({t})"))
         .unwrap_or_default();
-    match command {
-        "delete_backlog_item" => (
-            tr(locale, "Excluir card do backlog?", "Delete backlog card?").to_string(),
-            format!(
-                "{}{target_suffix}",
-                tr(
-                    locale,
-                    "Um agente pediu para excluir definitivamente este card do backlog. Essa ação é irreversível.",
-                    "An agent requested to permanently delete this backlog card. This action cannot be undone.",
-                )
+    let known = [
+        "delete_backlog_item",
+        "delete_artifact",
+        "delete_channel",
+        "delete_sprint",
+        "clear_conversation",
+        "create_agent",
+        "update_agent",
+        "delete_agent",
+        "set_agent_instructions",
+        "update_builtin_llm",
+        "create_project",
+    ];
+    if known.contains(&command) {
+        let title_key = format!("orchestrator.commandConsent.{command}.title");
+        let detail_key = format!("orchestrator.commandConsent.{command}.detail");
+        (
+            i18n::text(locale, &title_key).to_string(),
+            i18n::format(locale, &detail_key, &[("target", &target_suffix)]),
+        )
+    } else {
+        (
+            i18n::text(locale, "orchestrator.commandConsent.fallback.title").to_string(),
+            i18n::format(
+                locale,
+                "orchestrator.commandConsent.fallback.detail",
+                &[("command", command), ("target", &target_suffix)],
             ),
-        ),
-        "delete_artifact" => (
-            tr(locale, "Excluir artefato ou plano?", "Delete artifact or plan?").to_string(),
-            format!(
-                "{}{target_suffix}",
-                tr(
-                    locale,
-                    "Um agente pediu para excluir definitivamente este artefato (planos também removem suas etapas). Essa ação é irreversível.",
-                    "An agent requested to permanently delete this artifact (plans also remove their stages). This action cannot be undone.",
-                )
-            ),
-        ),
-        "delete_channel" => (
-            tr(locale, "Excluir canal do projeto?", "Delete project channel?").to_string(),
-            format!(
-                "{}{target_suffix}",
-                tr(
-                    locale,
-                    "Um agente pediu para excluir este canal do projeto.",
-                    "An agent requested to delete this project channel.",
-                )
-            ),
-        ),
-        "delete_sprint" => (
-            tr(locale, "Excluir sprint do projeto?", "Delete project sprint?").to_string(),
-            format!(
-                "{}{target_suffix}",
-                tr(
-                    locale,
-                    "Um agente pediu para excluir esta sprint e desvincular seus cards.",
-                    "An agent requested to delete this sprint and unlink its cards.",
-                )
-            ),
-        ),
-        "clear_conversation" => (
-            tr(locale, "Apagar conversa do projeto?", "Clear project conversation?").to_string(),
-            format!(
-                "{}{target_suffix}",
-                tr(
-                    locale,
-                    "Um agente pediu para apagar o histórico de conversa do projeto. Essa ação é irreversível.",
-                    "An agent requested to clear the project's conversation history. This action cannot be undone.",
-                )
-            ),
-        ),
-        "create_agent" => (
-            tr(locale, "Criar novo agente?", "Create new agent?").to_string(),
-            format!(
-                "{}{target_suffix}",
-                tr(
-                    locale,
-                    "Um agente pediu para criar um novo agente no elenco.",
-                    "An agent requested to create a new agent in the roster.",
-                )
-            ),
-        ),
-        "update_agent" => (
-            tr(locale, "Editar agente?", "Update agent?").to_string(),
-            format!(
-                "{}{target_suffix}",
-                tr(
-                    locale,
-                    "Um agente pediu para alterar a configuração de um agente do elenco.",
-                    "An agent requested to update a roster agent's configuration.",
-                )
-            ),
-        ),
-        "delete_agent" => (
-            tr(locale, "Excluir agente?", "Delete agent?").to_string(),
-            format!(
-                "{}{target_suffix}",
-                tr(
-                    locale,
-                    "Um agente pediu para excluir este agente do elenco. Os cards dele passam ao Ember.",
-                    "An agent requested to delete this agent from the roster. Their cards will move to Ember.",
-                )
-            ),
-        ),
-        "set_agent_instructions" => (
-            tr(locale, "Alterar instruções do agente?", "Update agent instructions?").to_string(),
-            format!(
-                "{}{target_suffix}",
-                tr(
-                    locale,
-                    "Um agente pediu para alterar as instruções extras deste agente (a sessão dele será reiniciada).",
-                    "An agent requested to change this agent's extra instructions (their session will restart).",
-                )
-            ),
-        ),
-        "update_builtin_llm" => (
-            tr(locale, "Alterar LLM de agente embutido?", "Update built-in agent LLM?").to_string(),
-            format!(
-                "{}{target_suffix}",
-                tr(
-                    locale,
-                    "Um agente pediu para alterar o provedor ou modelo de um agente embutido.",
-                    "An agent requested to change a built-in agent's provider or model.",
-                )
-            ),
-        ),
-        "create_project" => (
-            tr(locale, "Criar projeto?", "Create project?").to_string(),
-            format!(
-                "{}{target_suffix}",
-                tr(
-                    locale,
-                    "Um agente pediu para cadastrar um novo projeto no Vokia.",
-                    "An agent requested to register a new project in Vokia.",
-                )
-            ),
-        ),
-        _ => (
-            tr(locale, "Confirmar ação destrutiva?", "Confirm destructive action?").to_string(),
-            format!(
-                "{} `{command}`{target_suffix}.",
-                tr(
-                    locale,
-                    "Um agente solicitou a execução da ação destrutiva",
-                    "An agent requested execution of the destructive action",
-                )
-            ),
-        ),
+        )
     }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { currentLocale } from '../../i18n'
 import { TOOLBAR_BUTTON_CLASSES } from '../../ui/handDrawn'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
@@ -349,7 +350,7 @@ const columnSort = ref<Record<BacklogColumn, ColumnSortKey>>({
 const featureOptions = computed(() => [
   { label: ALL_FEATURES_LABEL, value: ALL_FEATURES_VALUE },
   ...[...new Set(backlog.items.map((item) => item.feature).filter((feature): feature is string => Boolean(feature)))]
-    .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+    .sort((a, b) => a.localeCompare(b, currentLocale()))
     .map((feature) => ({ label: feature, value: feature })),
 ])
 
@@ -361,13 +362,13 @@ const ownerOptions = computed(() => {
     }
   }
   return [...seen.entries()]
-    .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))
+    .sort((a, b) => a[1].localeCompare(b[1], currentLocale()))
     .map(([value, label]) => ({ value, label }))
 })
 
 const tagOptions = computed(() =>
   [...new Set(backlog.items.filter((item) => !item.parent).flatMap((item) => item.tags))].sort((a, b) =>
-    a.localeCompare(b, 'pt-BR'),
+    a.localeCompare(b, currentLocale()),
   ),
 )
 

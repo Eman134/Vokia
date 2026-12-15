@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::db::{DbState, OrchEventRecord};
-use crate::i18n::{locale_from_app, tr};
+use crate::i18n::locale_from_app;
 use crate::orchestrator::git_checkpoint::{
     self, TurnCheckpoint, TurnCheckpointRestore,
 };
@@ -206,13 +206,10 @@ pub(crate) fn restore_turn_checkpoint_exec(
     let inferred = args.card_id.or_else(|| card_id_from_ref(&args.ref_name));
     if let Some(agent) = active_agent_on_card(app, args.project_id, inferred.as_deref()) {
         let locale = locale_from_app(app);
-        return Err(format!(
-            "{} ({agent})",
-            tr(
-                locale,
-                "Não é possível restaurar enquanto um agente trabalha neste worktree",
-                "Cannot restore while an agent is working in this worktree",
-            )
+        return Err(crate::i18n::format(
+            locale,
+            "commands.delivery.restoreWhileBusy",
+            &[("agent", &agent)],
         ));
     }
     let dir = card_repo_dir(app, args.project_id, inferred.as_deref())?;

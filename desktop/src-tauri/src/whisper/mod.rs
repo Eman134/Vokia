@@ -15,7 +15,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::process::Command;
 
 use crate::db::{DbState, SETTING_WHISPER_CONFIG};
-use crate::i18n::{locale_from_app, tr};
+use crate::i18n::{self, locale_from_app};
 use crate::silent_process::resolve_direct_executable;
 
 #[cfg(windows)]
@@ -240,14 +240,8 @@ pub fn status(app: &AppHandle) -> Result<WhisperStatus, String> {
 
 pub async fn download_model(app: &AppHandle, model_id: &str) -> Result<WhisperStatus, String> {
     let locale = locale_from_app(app);
-    let spec = find_model_spec(model_id).ok_or_else(|| {
-        tr(
-            locale,
-            "Modelo Whisper desconhecido.",
-            "Unknown Whisper model.",
-        )
-        .to_string()
-    })?;
+    let spec = find_model_spec(model_id)
+        .ok_or_else(|| i18n::text(locale, "whisper.unknownModel").to_string())?;
 
     crate::tls::install_crypto_provider();
     let root = whisper_root_dir(app)?;
@@ -355,12 +349,7 @@ async fn download_whisper_binary(
 
     if !target_dir.join(WHISPER_CLI_BIN_NAME).is_file() {
         let locale = locale_from_app(app);
-        return Err(tr(
-            locale,
-            "Não foi possível extrair whisper-cli.exe do pacote baixado.",
-            "Could not extract whisper-cli.exe from downloaded archive.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "whisper.extractBinaryFailed").to_string());
     }
     Ok(())
 }
@@ -373,12 +362,7 @@ async fn download_whisper_binary(
     _model_id: &str,
 ) -> Result<(), String> {
     let locale = locale_from_app(app);
-    Err(tr(
-        locale,
-        "Instale o `whisper-cli` (whisper.cpp) no PATH do sistema para usar transcrição neste sistema operacional.",
-        "Install `whisper-cli` (whisper.cpp) on your system PATH to use transcription on this OS.",
-    )
-    .to_string())
+    Err(i18n::text(locale, "whisper.installOnPath").to_string())
 }
 
 async fn download_file_with_progress(
@@ -444,12 +428,7 @@ fn emit_progress(
 pub fn delete_model(app: &AppHandle, model_id: &str) -> Result<WhisperStatus, String> {
     let locale = locale_from_app(app);
     if find_model_spec(model_id).is_none() {
-        return Err(tr(
-            locale,
-            "Modelo Whisper desconhecido.",
-            "Unknown Whisper model.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "whisper.unknownModel").to_string());
     }
     let root = whisper_root_dir(app)?;
     let path = model_file_path(&root, model_id);
@@ -731,12 +710,7 @@ pub async fn ensure_wav_16k_mono(
         return Ok(wav);
     }
     let locale = locale_from_app(app);
-    Err(tr(
-        locale,
-        "Formato de áudio não suportado ou arquivo corrompido. Formatos suportados: WAV, MP3, OGG, FLAC, AAC, M4A (ou OPUS/WEBM com ffmpeg).",
-        "Unsupported audio format or corrupted file. Supported formats: WAV, MP3, OGG, FLAC, AAC, M4A (or OPUS/WEBM with ffmpeg).",
-    )
-    .to_string())
+    Err(i18n::text(locale, "whisper.unsupportedAudio").to_string())
 }
 
 pub fn build_whisper_args(model_path: &Path, wav_path: &Path, language: &str) -> Vec<String> {
@@ -777,14 +751,8 @@ pub async fn transcribe_audio_bytes(
     let wav_bytes = ensure_wav_16k_mono(app, audio_bytes, hint_ext).await?;
 
     let root = whisper_root_dir(app)?;
-    let bin_path = locate_binary(&root).ok_or_else(|| {
-        tr(
-            locale,
-            "Whisper não instalado. Baixe um modelo em Configurações › Voz e transcrição.",
-            "Whisper is not installed. Download a model in Settings › Voice & transcription.",
-        )
-        .to_string()
-    })?;
+    let bin_path = locate_binary(&root)
+        .ok_or_else(|| i18n::text(locale, "whisper.notInstalled").to_string())?;
 
     let cfg = load_config(app);
     let model_id = model_override
@@ -797,12 +765,7 @@ pub async fn transcribe_audio_bytes(
 
     let model_path = model_file_path(&root, &model_id);
     if !model_path.is_file() {
-        return Err(tr(
-            locale,
-            "Modelo Whisper não encontrado. Baixe-o em Configurações › Voz e transcrição.",
-            "Whisper model not found. Download it in Settings › Voice & transcription.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "whisper.modelNotFound").to_string());
     }
 
     let nonce = SystemTime::now()
@@ -850,25 +813,14 @@ async fn run_whisper_cli(
     cmd.creation_flags(CREATE_NO_WINDOW);
 
     let output = cmd.output().await.map_err(|e| {
-        format!(
-            "{}: {e}",
-            tr(
-                locale,
-                "Falha ao executar whisper-cli",
-                "Failed to run whisper-cli",
-            )
-        )
+        let err = e.to_string();
+        i18n::format(locale, "whisper.runFailed", &[("error", &err)])
     })?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
         return Err(if stderr.is_empty() {
-            tr(
-                locale,
-                "Erro ao transcrever áudio com Whisper.",
-                "Error transcribing audio with Whisper.",
-            )
-            .to_string()
+            i18n::text(locale, "whisper.transcribeFailed").to_string()
         } else {
             stderr
         });

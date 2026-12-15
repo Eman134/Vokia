@@ -97,12 +97,8 @@ impl TurnLoop<'_, '_> {
         )?;
         if missing_judgment && text_decision.is_none() {
             rejected.push(
-                crate::i18n::tr(
-                    self.locale,
-                    "Sua resposta estava fora do formato esperado. Informe o veredito no formato solicitado.",
-                    "Your reply was out of the expected format. Provide the verdict in the requested format.",
-                )
-                .to_string(),
+                crate::i18n::text(self.locale, "orchestrator.turnReply.invalidVerdictFormat")
+                    .to_string(),
             );
         }
         let raised = decision.or(text_decision);

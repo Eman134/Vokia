@@ -107,24 +107,24 @@ pub struct ToolRegistry {
 }
 
 struct LocalizedDefinitions {
-    pt_br: Vec<Value>,
-    en_us: Vec<Value>,
+    by_locale: HashMap<Locale, Vec<Value>>,
 }
 
 impl ToolRegistry {
     pub fn definitions(&self, locale: Locale) -> &[Value] {
-        self.definitions.get().map_or(&[], |definitions| match locale {
-            Locale::PtBr => &definitions.pt_br,
-            Locale::EnUs => &definitions.en_us,
-        })
+        self.definitions
+            .get()
+            .and_then(|definitions| definitions.by_locale.get(&locale))
+            .map_or(&[], Vec::as_slice)
     }
 
     // Só a primeira instalação vale: as ferramentas não mudam com o servidor no ar, só o idioma das descrições.
     pub fn install(&self, build: fn(Locale) -> Vec<Value>) {
-        let _ = self.definitions.set(LocalizedDefinitions {
-            pt_br: build(Locale::PtBr),
-            en_us: build(Locale::EnUs),
-        });
+        let by_locale = Locale::ALL
+            .iter()
+            .map(|&locale| (locale, build(locale)))
+            .collect();
+        let _ = self.definitions.set(LocalizedDefinitions { by_locale });
     }
 
     pub fn definitions_for(&self, scope: ToolScope, shell: bool, locale: Locale) -> Vec<Value> {

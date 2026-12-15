@@ -83,10 +83,11 @@ pub(crate) fn apply_learning_suggestion_exec(
 ) -> Result<LearningSuggestion, String> {
     let db_state = app.state::<DbState>();
     let db = db_state.require().map_err(|e| e.to_string())?;
+    let locale = crate::i18n::locale_from_db(db);
     let existing = db
         .get_learning_suggestion(&args.id)
         .map_err(|e| e.to_string())?
-        .ok_or_else(|| format!("Sugestão não encontrada: {}", args.id))?;
+        .ok_or_else(|| crate::i18n::format(locale, "memoryReview.suggestionNotFound", &[("id", &args.id)]))?;
     let project_path = db
         .project(existing.project_id)
         .ok()

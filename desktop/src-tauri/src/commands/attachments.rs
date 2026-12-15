@@ -8,7 +8,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::attachments::{self, Attachment, AttachmentError, ATTACHMENTS_PER_MESSAGE};
 use crate::db::{Db, DbState};
-use crate::i18n::{locale_from_app, tr, Locale};
+use crate::i18n::{self, locale_from_app, Locale};
 
 const PROJECT_HEADER: &str = "x-vokia-project";
 const NAME_HEADER: &str = "x-vokia-name";
@@ -100,7 +100,7 @@ pub async fn save_attachment_bytes(
 ) -> Result<Attachment, String> {
     let locale = locale_from_app(&app);
     let bytes = body_bytes(request.body())
-        .ok_or_else(|| tr(locale, "corpo binário esperado", "binary body expected").to_string())?;
+        .ok_or_else(|| i18n::text(locale, "attachments.errors.binaryBodyExpected").to_string())?;
     let project_id = header(&request, PROJECT_HEADER, locale)?
         .parse::<i64>()
         .map_err(|_| header_error(PROJECT_HEADER, locale))?;
@@ -174,10 +174,7 @@ fn header<'a>(request: &'a Request<'_>, name: &str, locale: Locale) -> Result<&'
 }
 
 fn header_error(name: &str, locale: Locale) -> String {
-    match locale {
-        Locale::PtBr => format!("cabeçalho {name} ausente ou inválido"),
-        Locale::EnUs => format!("missing or invalid {name} header"),
-    }
+    i18n::format(locale, "attachments.errors.headerMissingOrInvalid", &[("name", name)])
 }
 
 fn percent_decode(encoded: &str) -> Option<String> {

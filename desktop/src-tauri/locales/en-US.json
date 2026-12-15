@@ -1305,6 +1305,18 @@
       "optionsNeedWorktreeMode": "Base, branch, PR and copy only apply with mode=worktree.",
       "existingBranchNeedsName": "Set branch to the name of the existing branch.",
       "existingBranchExclusive": "Using an existing branch cannot be combined with a PR or a worktree copy.",
+      "gitNotInstalled": "Git is not installed or not in PATH.",
+      "gitExecFailed": "Could not run git: {detail}",
+      "noBaseBranch": "The project is not on a branch; worktrees require a base branch.",
+      "nameConflict": "Another item already uses the name {name} for branch and folder; nothing was created.",
+      "pathTooLong": "The path {path} exceeds {max} characters.",
+      "gitNoResponse": "Git did not respond.",
+      "gitRejected": "Git rejected the command:\n{output}",
+      "gitInvalidCommitCount": "Git rejected the command:\ninvalid commit count: {detail}",
+      "worktreesFolderIo": "Could not create the worktrees folder: {message}",
+      "setupFailed": "The setup command failed in {path}; the worktree was kept.\n{output}",
+      "setupTimedOut": "The setup command exceeded {seconds} s in {path}; the worktree was kept.",
+      "uncommittedChanges": "{path} has uncommitted changes; the worktree was kept.",
       "sourceWithoutWorktree": "Card {item} has no worktree to copy from."
     },
     "activity": {
@@ -1358,6 +1370,258 @@
       "noticeStopped": "The notice to {agent} was interrupted: {reason}.",
       "noticeAnswered": "{agent} answered your notice:\n\n{result}"
     },
-    "worktreeWait": "Waiting for a free worktree for {item} (limit {max})."
+    "worktreeWait": "Waiting for a free worktree for {item} (limit {max}).",
+    "advisor": {
+      "assessFailed": "The Advisor could not assess the plan: {error}",
+      "adjusted": "The Advisor adjusted the model for the steps: {steps} — {summary}",
+      "askTitle": "Adjust the model for the steps?",
+      "answers": {
+        "apply": "Apply",
+        "always": "Apply and always automatic",
+        "ignore": "Ignore"
+      }
+    },
+    "economy": {
+      "askTitle": "Turn on Economy mode?",
+      "askDetail": "A provider quota went past the warning limit. In Economy mode agents follow the limits you set (model, reasoning, parallelism, instances, worktree and context). It applies to the whole app and goes back to Normal when the quota renews. You can also change this in Settings › Usage and limits.",
+      "answers": {
+        "now": "Turn on now",
+        "always": "Automatic activation",
+        "ignore": "Ignore for now"
+      }
+    },
+    "firecrawlConsent": {
+      "title": "Use the Firecrawl cloud?",
+      "detail": "The agent needs the Firecrawl cloud: to search the web, crawl sites or read what Vokia cannot read on its own (pages that need JavaScript, sites that block bots, scanned PDFs). Searches, URLs and those files go to Firecrawl servers (free keyless plan when there is no key). Regular pages and documents are still read inside Vokia. Once enabled, Firecrawl is given to every agent; change it in Settings › Search."
+    },
+    "turnReply": {
+      "invalidVerdictFormat": "Your reply was out of the expected format. Provide the verdict in the requested format."
+    },
+    "commandConsent": {
+      "delete_backlog_item": {
+        "title": "Delete backlog card?",
+        "detail": "An agent requested to permanently delete this backlog card. This action cannot be undone.{target}"
+      },
+      "delete_artifact": {
+        "title": "Delete artifact or plan?",
+        "detail": "An agent requested to permanently delete this artifact (plans also remove their stages). This action cannot be undone.{target}"
+      },
+      "delete_channel": {
+        "title": "Delete project channel?",
+        "detail": "An agent requested to delete this project channel.{target}"
+      },
+      "delete_sprint": {
+        "title": "Delete project sprint?",
+        "detail": "An agent requested to delete this sprint and unlink its cards.{target}"
+      },
+      "clear_conversation": {
+        "title": "Clear project conversation?",
+        "detail": "An agent requested to clear the project's conversation history. This action cannot be undone.{target}"
+      },
+      "create_agent": {
+        "title": "Create new agent?",
+        "detail": "An agent requested to create a new agent in the roster.{target}"
+      },
+      "update_agent": {
+        "title": "Update agent?",
+        "detail": "An agent requested to update a roster agent's configuration.{target}"
+      },
+      "delete_agent": {
+        "title": "Delete agent?",
+        "detail": "An agent requested to delete this agent from the roster. Their cards will move to Ember.{target}"
+      },
+      "set_agent_instructions": {
+        "title": "Update agent instructions?",
+        "detail": "An agent requested to change this agent's extra instructions (their session will restart).{target}"
+      },
+      "update_builtin_llm": {
+        "title": "Update built-in agent LLM?",
+        "detail": "An agent requested to change a built-in agent's provider or model.{target}"
+      },
+      "create_project": {
+        "title": "Create project?",
+        "detail": "An agent requested to register a new project in Vokia.{target}"
+      },
+      "fallback": {
+        "title": "Confirm destructive action?",
+        "detail": "An agent requested execution of the destructive action `{command}`{target}."
+      }
+    }
+  },
+  "attachments": {
+    "ioActions": {
+      "createAttachmentsDir": "create attachments folder",
+      "readFile": "read file",
+      "copyFile": "copy file",
+      "writeAttachment": "write attachment",
+      "createAttachmentDir": "create attachment folder",
+      "deleteAttachmentDir": "delete attachment folder",
+      "readMetadata": "read attachment metadata",
+      "readAttachedImage": "read attached image"
+    },
+    "errors": {
+      "tooLarge": "The file \"{name}\" is {size} and exceeds the {maxMb} MB limit per attachment.",
+      "tooMany": "You can only send up to {limit} attachments per message.",
+      "empty": "The file \"{name}\" is empty.",
+      "notAFile": "\"{path}\" does not exist or is not a file.",
+      "notFound": "Attachment {id} does not exist in this project.",
+      "outsideAttachmentsDir": "The path \"{path}\" is outside Vokia's attachments directory.",
+      "unsupportedImage": "The file \"{path}\" is not a supported image for preview.",
+      "ioFailed": "Failed to {action} ({path}): {error}",
+      "binaryBodyExpected": "binary body expected",
+      "headerMissingOrInvalid": "missing or invalid {name} header"
+    }
+  },
+  "reader": {
+    "fileNotFound": "File not found {path}: {error}",
+    "outsideProject": "Only files in the project folder, its attachments or its worktrees can be read.",
+    "unsupportedFormat": "Format not supported. Use PDF, Word (doc, docx), Excel (xls, xlsx, xlsb, ods), PowerPoint (ppt, pptx, odp), ODT, RTF, EPUB, CSV or HTML.",
+    "exceedsLimit": "The file exceeds 50 MB, the read limit."
+  },
+  "commands": {
+    "search": {
+      "invalidCursor": "Invalid pagination cursor: {raw}"
+    },
+    "delivery": {
+      "restoreWhileBusy": "Cannot restore while an agent is working in this worktree ({agent})"
+    },
+    "backlog": {
+      "createdCardMissing": "Database did not return the created card."
+    },
+    "channels": {
+      "unknownAgent": "Unknown agent: {id}.",
+      "minMembers": "A channel needs at least 2 agents.",
+      "postFailed": "Could not save the message right now. Please try again later.",
+      "emptyMessage": "Message text cannot be empty.",
+      "channelNotFound": "Channel #{name} does not exist in this project.",
+      "notMember": "You are not a member of this channel.",
+      "invalidName": "Invalid channel name: use 2 to 32 lowercase letters, numbers, or hyphens.",
+      "generalExists": "The #geral channel already exists."
+    },
+    "firecrawl": {
+      "missingTool": "Provide the tool in `tool`.",
+      "missingUrl": "Provide the URL in `arguments.url`.",
+      "consentDeclined": "The user declined the Firecrawl cloud. Continue without it; only the user can enable it in Settings › Search.",
+      "consentRequested": "This needs the Firecrawl cloud, which requires the user's consent: a decision was opened for them. Continue without it or end your turn; you will get the answer as a new request.",
+      "consentPending": "The Firecrawl cloud is not enabled yet. Enable it in Settings › Search.",
+      "readTimeout": "Read timed out.",
+      "missingProjectId": "Provide `projectId` to read files."
+    },
+    "orchestration": {
+      "uiNotifyFailed": "The change was saved, but the UI could not be notified: {error}."
+    },
+    "settings": {
+      "eraseConfirmRequired": "Confirmation required: provide { \"confirm\": true }.",
+      "requestInProgress": "A request is in progress; please wait for it to finish."
+    },
+    "team": {
+      "emberNoQueue": "Ember does not have a queue; send the request directly for delegation."
+    },
+    "transcription": {
+      "invalidBase64": "Invalid base64 audio: {error}",
+      "attachmentNotFound": "Attachment not found.",
+      "missingInput": "Provide `audioBase64`, `attachmentId`, or `filePath` to transcribe."
+    },
+    "workspaceTree": {
+      "noLocalFolder": "Project has no local folder configured.",
+      "folderOutsideProject": "Folder is outside the selected project scope."
+    }
+  },
+  "whisper": {
+    "unknownModel": "Unknown Whisper model.",
+    "extractBinaryFailed": "Could not extract whisper-cli.exe from downloaded archive.",
+    "installOnPath": "Install `whisper-cli` (whisper.cpp) on your system PATH to use transcription on this OS.",
+    "unsupportedAudio": "Unsupported audio format or corrupted file. Supported formats: WAV, MP3, OGG, FLAC, AAC, M4A (or OPUS/WEBM with ffmpeg).",
+    "notInstalled": "Whisper is not installed. Download a model in Settings › Voice & transcription.",
+    "modelNotFound": "Whisper model not found. Download it in Settings › Voice & transcription.",
+    "runFailed": "Failed to run whisper-cli: {error}",
+    "transcribeFailed": "Error transcribing audio with Whisper."
+  },
+  "decision": {
+    "prompt": {
+      "issues": {
+        "tooShort": "Prompt is too short or generic.",
+        "missingAction": "Missing a clear action verb.",
+        "missingScope": "Target scope or file is not specified.",
+        "missingCriteria": "No acceptance criteria or constraints."
+      },
+      "suggestions": {
+        "tooShort": "Describe the minimum context of what needs to be done.",
+        "missingAction": "Start with a direct action (e.g. fix, implement, optimize).",
+        "missingScope": "Mention the affected file, screen, component, or module.",
+        "missingCriteria": "State how to verify completion or what to avoid."
+      }
+    },
+    "plan": {
+      "issues": {
+        "missingGoal": "Plan lacks a clear goal section.",
+        "missingSteps": "Missing ordered stages or steps.",
+        "missingFiles": "Target files or modules are not listed.",
+        "missingCriteria": "No verification or completion criteria."
+      },
+      "suggestions": {
+        "missingGoal": "Add a goal summarizing the problem and expected outcome.",
+        "missingSteps": "Break execution into clear steps.",
+        "missingFiles": "List the files that will be created or modified.",
+        "missingCriteria": "Include test commands or objective completion criteria."
+      }
+    },
+    "delegation": {
+      "ok": "Delegation contains a goal and minimum context."
+    }
+  },
+  "mcpShell": {
+    "unrestrictedOnly": "The shell tool is only available in projects at the Unrestricted level.",
+    "commandCountRange": "Send from 1 to {max}.",
+    "emptyCommand": "Empty command in the batch.",
+    "commandTooLong": "Command exceeds the character limit: {max}.",
+    "captureFailed": "Failed to prepare output capture: {error}",
+    "spawnFailed": "Failed to start: {error}",
+    "waitFailed": "Failed to wait for the process: {error}",
+    "shellMissing": "The command needs a shell and Git Bash was not found.",
+    "deniedByUser": "[denied by the user]",
+    "killedBySignal": "killed by signal",
+    "timedOut": "timed out, process killed after {seconds} s",
+    "truncated": "output truncated in the middle: {bytes} bytes"
+  },
+  "mcpArtifacts": {
+    "blockedReasonDefault": "Step/criterion blocked by the agent.",
+    "blockedTitle": "Blocked criterion: {id}",
+    "blockedOptions": {
+      "unblock": "Unblock and retry",
+      "skip": "Skip criterion and proceed",
+      "stop": "Stop execution"
+    }
+  },
+  "memoryReview": {
+    "suggestionTitleAdd": "New suggested memory",
+    "suggestionTitleUpdate": "Memory update",
+    "suggestionTitleForget": "Remove obsolete memory",
+    "suggestionTitleCreate": "New memory",
+    "suggestionNotFound": "Suggestion not found: {id}",
+    "suggestionNotPendingWithStatus": "Suggestion '{id}' is not pending (current status: {status}).",
+    "suggestionNotPending": "Suggestion '{id}' is not pending.",
+    "updateMissingMemoryId": "Update suggestion is missing memory id.",
+    "forgetMissingMemoryId": "Forget suggestion is missing memory id.",
+    "memoryProtectedOrMissing": "Memory is manually protected by the user or does not exist.",
+    "skillMissingSlug": "Skill suggestion is missing slug.",
+    "suggestionNotFoundAfterApply": "Suggestion not found after applying: {id}",
+    "suggestionNotFoundAfterDismiss": "Suggestion not found after dismissing: {id}",
+    "autoAppliedNote": "Auto-learning recorded {count} memory/skill update(s) ({trigger}).",
+    "silentReviewerSystem": "You are a silent reviewer of memories and skills. Reply with valid JSON only.",
+    "invalidSkillSlug": "Invalid skill slug: {slug}",
+    "emptySkillContent": "SKILL.md content cannot be empty.",
+    "projectPathUnavailable": "Project path unavailable to save local skill.",
+    "appDataDirUnavailable": "App global directory unavailable to save skill."
+  },
+  "providerUpdates": {
+    "npmRegistryFailed": "Failed to query npm registry: {error}",
+    "npmRegistryHttp": "npm registry returned HTTP {status}",
+    "npmRegistryInvalid": "Invalid response from npm registry: {error}",
+    "npmRegistryMissingVersion": "Version missing in npm registry response.",
+    "noAutoUpdateCommand": "No automatic update command configured for {label}.",
+    "updateTimedOut": "Update for {label} timed out after {seconds}s.",
+    "commandExecFailed": "Failed to execute '{command}': {error}",
+    "commandFailed": "Command '{command}' failed."
   }
 }

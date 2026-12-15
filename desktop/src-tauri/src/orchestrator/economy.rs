@@ -12,7 +12,7 @@ use crate::db::{
     SETTING_ECONOMY_CONFIG, SETTING_ECONOMY_LEVEL,
 };
 use crate::events::{DecisionKind, VokiaEvent};
-use crate::i18n::{locale_from_app, tr, Locale};
+use crate::i18n::{self, locale_from_app, Locale};
 use crate::mcp::SlotDecision;
 use crate::orchestration::snapshot::placement_of;
 use crate::providers::ModelTier;
@@ -292,16 +292,15 @@ pub(crate) fn apply_level(
     Ok(())
 }
 
-const ANSWER_NOW: [&str; 2] = ["Ativar agora", "Turn on now"];
-const ANSWER_ALWAYS: [&str; 2] = ["Ativação automática", "Automatic activation"];
-const ANSWER_IGNORE: [&str; 2] = ["Ignorar por agora", "Ignore for now"];
+const KEY_ANSWER_NOW: &str = "orchestrator.economy.answers.now";
+const KEY_ANSWER_ALWAYS: &str = "orchestrator.economy.answers.always";
+const KEY_ANSWER_IGNORE: &str = "orchestrator.economy.answers.ignore";
 
 fn answer_options(locale: Locale) -> Vec<String> {
-    let index = usize::from(matches!(locale, Locale::EnUs));
     vec![
-        ANSWER_NOW[index].to_string(),
-        ANSWER_ALWAYS[index].to_string(),
-        ANSWER_IGNORE[index].to_string(),
+        i18n::text(locale, KEY_ANSWER_NOW).to_string(),
+        i18n::text(locale, KEY_ANSWER_ALWAYS).to_string(),
+        i18n::text(locale, KEY_ANSWER_IGNORE).to_string(),
     ]
 }
 
@@ -312,15 +311,14 @@ pub(crate) fn is_economy_decision(request: &str) -> bool {
 // Resposta que não é reconhecida conta como "ignorar": na dúvida, nada muda.
 pub(crate) fn apply_answer(app: &AppHandle, answer: &str) -> Result<(), FlowError> {
     let answer = answer.trim();
-    let is = |options: [&str; 2]| options.contains(&answer);
-    if is(ANSWER_ALWAYS) {
+    if i18n::matches_any_locale(KEY_ANSWER_ALWAYS, answer) {
         let db_state = app.state::<DbState>();
         db_state
             .require()?
             .save_setting(SETTING_ECONOMY_AUTO, ECONOMY_AUTO_ON)
             .map_err(FlowError::Settings)?;
     }
-    if is(ANSWER_NOW) || is(ANSWER_ALWAYS) {
+    if i18n::matches_any_locale(KEY_ANSWER_NOW, answer) || i18n::matches_any_locale(KEY_ANSWER_ALWAYS, answer) {
         apply_level(app, EconomyLevel::Economic, true).map_err(FlowError::DatabaseUnavailable)?;
     }
     Ok(())
@@ -404,18 +402,8 @@ fn ask_activation(
         ECONOMY_DECISION_REQUEST,
         SlotDecision {
             kind: DecisionKind::Escolha,
-            title: tr(
-                locale,
-                "Ativar o modo Econômico?",
-                "Turn on Economy mode?",
-            )
-            .to_string(),
-            detail: tr(
-                locale,
-                "A cota de um provedor passou do limite de aviso. No modo Econômico os agentes passam a respeitar os tetos que você definir (modelo, raciocínio, paralelismo, instâncias, worktree e contexto). Ele vale para o app inteiro e volta a Normal quando a cota renova. Você também pode mudar isso em Configurações › Uso e limites.",
-                "A provider quota went past the warning limit. In Economy mode agents follow the limits you set (model, reasoning, parallelism, instances, worktree and context). It applies to the whole app and goes back to Normal when the quota renews. You can also change this in Settings › Usage and limits.",
-            )
-            .to_string(),
+            title: i18n::text(locale, "orchestrator.economy.askTitle").to_string(),
+            detail: i18n::text(locale, "orchestrator.economy.askDetail").to_string(),
             options: answer_options(locale),
             questions: Vec::new(),
         },

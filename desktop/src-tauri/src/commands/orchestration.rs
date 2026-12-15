@@ -10,7 +10,7 @@ use crate::db::{
     Placement, PlacementDraft, Team, TeamDraft, TeamFlowDraft,
 };
 use crate::events::{Speaker, VokiaEvent, EVENT_NAME};
-use crate::i18n::{locale_from_app, tr};
+use crate::i18n::{self, locale_from_app};
 use crate::orchestration::seed;
 use crate::orchestrator;
 use crate::state::AppState;
@@ -64,13 +64,12 @@ fn write<T>(
         .map_err(|error| error.to_string())?;
     let value = operation(db).map_err(|error| write_error_text(&error))?;
     close_all_sessions(app);
-    let notify_prefix = tr(
-        locale_from_app(app),
-        "A alteração foi gravada, mas a tela não foi avisada: ",
-        "The change was saved, but the UI could not be notified: ",
-    );
+    let locale = locale_from_app(app);
     app.emit(EVENT_NAME, VokiaEvent::OrchestrationChanged)
-        .map_err(|error| format!("{notify_prefix}{error}."))?;
+        .map_err(|error| {
+            let err = error.to_string();
+            i18n::format(locale, "commands.orchestration.uiNotifyFailed", &[("error", &err)])
+        })?;
     Ok(value)
 }
 

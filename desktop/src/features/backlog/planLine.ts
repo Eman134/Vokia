@@ -1,7 +1,10 @@
+import { currentLocale } from '../../i18n'
+
 export const PLAN_LINE_SEPARATOR = ' · '
 
 function sameText(a: string, b: string): boolean {
-  return a.trim().toLocaleLowerCase('pt-BR') === b.trim().toLocaleLowerCase('pt-BR')
+  const locale = currentLocale()
+  return a.trim().toLocaleLowerCase(locale) === b.trim().toLocaleLowerCase(locale)
 }
 
 // O plano aceito costuma levar o título do card: repetir o nome logo abaixo do título só ocupa espaço.

@@ -1,4 +1,4 @@
-import { t } from '../../i18n'
+import { currentLocale, t } from '../../i18n'
 import { effectiveLastActivityAt } from './backlogFilters'
 import type { BacklogItem } from './backlogTypes'
 import {
@@ -55,7 +55,7 @@ export function formatRelativeClosedAt(ms: number | null, now: number = Date.now
 
 export function formatFullClosedAt(ms: number | null): string {
   if (ms === null || !Number.isFinite(ms)) return ''
-  return new Date(ms).toLocaleString('pt-BR')
+  return new Date(ms).toLocaleString(currentLocale())
 }
 
 export function groupDoneItems(

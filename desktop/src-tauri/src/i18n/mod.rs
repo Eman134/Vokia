@@ -10,11 +10,29 @@ const PT_BR_JSON: &str = include_str!("../../locales/pt-BR.json");
 const EN_US_JSON: &str = include_str!("../../locales/en-US.json");
 
 /// Idiomas suportados no backend para textos no idioma do usuário (mensagens, prompts e descrições).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Locale {
     #[default]
     PtBr,
     EnUs,
+}
+
+impl Locale {
+    /// Lista todos os idiomas suportados. Para adicionar um novo idioma, basta incluí-lo aqui,
+    /// em `catalog` e em `from_tag`.
+    pub const ALL: &'static [Locale] = &[Locale::PtBr, Locale::EnUs];
+
+    /// Converte um código de idioma (ex.: `"en-US"`, `"pt_BR"`) para `Locale`.
+    pub fn from_tag(raw: &str) -> Option<Self> {
+        let lower = raw.trim().to_ascii_lowercase();
+        if lower == "en" || lower.starts_with("en-") || lower.starts_with("en_") {
+            Some(Locale::EnUs)
+        } else if lower == "pt" || lower.starts_with("pt-") || lower.starts_with("pt_") {
+            Some(Locale::PtBr)
+        } else {
+            None
+        }
+    }
 }
 
 type Catalog = HashMap<String, String>;
@@ -106,6 +124,11 @@ pub fn format(locale: Locale, key: &str, vars: &[(&str, &str)]) -> String {
     out
 }
 
+/// Verifica se `answer` corresponde ao texto da chave `key` em qualquer idioma suportado.
+pub fn matches_any_locale(key: &str, answer: &str) -> bool {
+    Locale::ALL.iter().any(|&locale| text(locale, key) == answer)
+}
+
 /// Retorna um campo localizado de comando do dispatcher (`description` ou `whenToUse`).
 pub fn command_field(locale: Locale, command: &str, field: &str) -> &'static str {
     let key = format!("dispatcher.commands.{command}.{field}");
@@ -118,35 +141,18 @@ pub fn resolve_locale(setting: Option<&str>) -> Locale {
     if raw.is_empty() || raw.eq_ignore_ascii_case("auto") {
         return system_locale();
     }
-    let lower = raw.to_ascii_lowercase();
-    if lower == "en" || lower.starts_with("en-") || lower.starts_with("en_") {
-        Locale::EnUs
-    } else {
-        Locale::PtBr
-    }
+    Locale::from_tag(raw).unwrap_or_default()
 }
 
 fn system_locale() -> Locale {
     for var in ["LC_ALL", "LC_MESSAGES", "LANG"] {
         if let Ok(val) = std::env::var(var) {
-            let lower = val.trim().to_ascii_lowercase();
-            if lower == "en" || lower.starts_with("en-") || lower.starts_with("en_") {
-                return Locale::EnUs;
-            }
-            if lower.starts_with("pt") {
-                return Locale::PtBr;
+            if let Some(locale) = Locale::from_tag(&val) {
+                return locale;
             }
         }
     }
-    Locale::PtBr
-}
-
-/// Seleciona a string traduzida conforme o `Locale`.
-pub const fn tr<'a>(locale: Locale, pt: &'a str, en: &'a str) -> &'a str {
-    match locale {
-        Locale::PtBr => pt,
-        Locale::EnUs => en,
-    }
+    Locale::default()
 }
 
 /// Lê `app_language` das configurações no `Db` e resolve o `Locale`.
@@ -198,25 +204,26 @@ mod tests {
     }
 
     #[test]
-    fn tr_selects_matching_language() {
-        assert_eq!(tr(Locale::PtBr, "Olá", "Hello"), "Olá");
-        assert_eq!(tr(Locale::EnUs, "Olá", "Hello"), "Hello");
-    }
-
-    #[test]
     fn external_locale_catalogs_have_identical_keys_and_placeholders() {
-        let pt = catalog(Locale::PtBr);
-        let en = catalog(Locale::EnUs);
-        let pt_keys: BTreeSet<&str> = pt.keys().map(String::as_str).collect();
-        let en_keys: BTreeSet<&str> = en.keys().map(String::as_str).collect();
-        assert_eq!(pt_keys, en_keys, "chaves divergentes entre pt-BR.json e en-US.json");
+        let base_locale = Locale::PtBr;
+        let base = catalog(base_locale);
+        let base_keys: BTreeSet<&str> = base.keys().map(String::as_str).collect();
 
-        for key in &pt_keys {
-            if key.starts_with("dispatcher.errors.") || *key == "prompts.roleIdentity" || *key == "prompts.userRequest" {
+        for &locale in Locale::ALL {
+            if locale == base_locale {
+                continue;
+            }
+            let current = catalog(locale);
+            let current_keys: BTreeSet<&str> = current.keys().map(String::as_str).collect();
+            assert_eq!(
+                base_keys, current_keys,
+                "chaves divergentes entre {base_locale:?} e {locale:?}"
+            );
+            for key in &base_keys {
                 assert_eq!(
-                    ident_placeholders(&pt[*key]),
-                    ident_placeholders(&en[*key]),
-                    "placeholders divergentes na chave {key}"
+                    ident_placeholders(&base[*key]),
+                    ident_placeholders(&current[*key]),
+                    "placeholders divergentes na chave {key} para {locale:?}"
                 );
             }
         }

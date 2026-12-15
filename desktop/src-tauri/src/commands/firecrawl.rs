@@ -10,7 +10,7 @@ use crate::db::DbState;
 use crate::events::Agent;
 use crate::firecrawl::{self, FirecrawlBackend, FirecrawlConsent, FirecrawlStatus};
 use crate::attachments;
-use crate::i18n::{locale_from_app, tr, Locale};
+use crate::i18n::{self, locale_from_app, Locale};
 use crate::projects::worktree;
 use crate::reader::{self, ReadError};
 use crate::mcp::{ExternalMcpServer, McpToolClient};
@@ -72,7 +72,7 @@ pub(crate) async fn firecrawl_exec(
     let locale = locale_from_app(app);
     let tool = args.tool.trim().to_string();
     if tool.is_empty() {
-        return Err(tr(locale, "Informe a ferramenta em `tool`.", "Provide the tool in `tool`.").to_string());
+        return Err(i18n::text(locale, "commands.firecrawl.missingTool").to_string());
     }
     let project_id = bound_project_id.or(args.project_id);
     let (settings, restricted) = {
@@ -140,7 +140,7 @@ async fn native_read(
         let url = arguments
             .get(URL_ARG)
             .and_then(Value::as_str)
-            .ok_or_else(|| tr(locale, "Informe a URL em `arguments.url`.", "Provide the URL in `arguments.url`.").to_string())?;
+            .ok_or_else(|| i18n::text(locale, "commands.firecrawl.missingUrl").to_string())?;
         let only_main_content = arguments
             .get(ONLY_MAIN_CONTENT_ARG)
             .and_then(Value::as_bool)
@@ -165,28 +165,17 @@ fn ensure_consent(
 ) -> Result<(), String> {
     match (consent, caller, project_id) {
         (FirecrawlConsent::Granted, _, _) => Ok(()),
-        (FirecrawlConsent::Declined, _, _) => Err(tr(
-            locale,
-            "O usuário recusou a nuvem da Firecrawl. Siga sem ela; só o usuário pode ativá-la em Configurações › Pesquisa.",
-            "The user declined the Firecrawl cloud. Continue without it; only the user can enable it in Settings › Search.",
-        )
-        .to_string()),
+        (FirecrawlConsent::Declined, _, _) => {
+            Err(i18n::text(locale, "commands.firecrawl.consentDeclined").to_string())
+        }
         (FirecrawlConsent::Pending, Some(agent), Some(project_id)) => {
             request_consent(app, &app.state::<AppState>(), agent, project_id, tool)
                 .map_err(|error| error.to_string())?;
-            Err(tr(
-                locale,
-                "Isso precisa da nuvem da Firecrawl, que depende do consentimento do usuário: a decisão foi aberta para ele. Siga sem ela ou encerre o turno; você recebe a resposta como um novo pedido.",
-                "This needs the Firecrawl cloud, which requires the user's consent: a decision was opened for them. Continue without it or end your turn; you will get the answer as a new request.",
-            )
-            .to_string())
+            Err(i18n::text(locale, "commands.firecrawl.consentRequested").to_string())
         }
-        (FirecrawlConsent::Pending, _, _) => Err(tr(
-            locale,
-            "A nuvem da Firecrawl ainda não foi ativada. Ative em Configurações › Pesquisa.",
-            "The Firecrawl cloud is not enabled yet. Enable it in Settings › Search.",
-        )
-        .to_string()),
+        (FirecrawlConsent::Pending, _, _) => {
+            Err(i18n::text(locale, "commands.firecrawl.consentPending").to_string())
+        }
     }
 }
 
@@ -202,7 +191,7 @@ fn respond(engine: ReadEngine, backend: Option<FirecrawlBackend>, tool: String, 
 }
 
 fn timeout_error(locale: Locale) -> String {
-    tr(locale, "Tempo limite excedido na leitura.", "Read timed out.").to_string()
+    i18n::text(locale, "commands.firecrawl.readTimeout").to_string()
 }
 
 pub(crate) fn get_firecrawl_status_exec(app: &AppHandle) -> Result<FirecrawlStatus, String> {
@@ -234,8 +223,7 @@ fn project_file(
     locale: Locale,
 ) -> Result<PathBuf, String> {
     let project_id = project_id.ok_or_else(|| {
-        tr(locale, "Informe o projeto em `projectId` para ler arquivos.", "Provide `projectId` to read files.")
-            .to_string()
+        i18n::text(locale, "commands.firecrawl.missingProjectId").to_string()
     })?;
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;

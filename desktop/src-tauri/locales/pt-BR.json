@@ -1305,6 +1305,18 @@
       "optionsNeedWorktreeMode": "Base, branch, PR e cópia só valem com mode=worktree.",
       "existingBranchNeedsName": "Informe em branch o nome da branch existente.",
       "existingBranchExclusive": "Usar branch existente não combina com PR nem com cópia de worktree.",
+      "gitNotInstalled": "O Git não está instalado ou não está no PATH.",
+      "gitExecFailed": "Não foi possível executar o git: {detail}",
+      "noBaseBranch": "O projeto não está numa branch; o worktree precisa de uma branch base.",
+      "nameConflict": "Outro item já usa o nome {name} para branch e pasta; nada foi criado.",
+      "pathTooLong": "O caminho {path} passa de {max} caracteres.",
+      "gitNoResponse": "O git não respondeu.",
+      "gitRejected": "O git recusou o comando:\n{output}",
+      "gitInvalidCommitCount": "O git recusou o comando:\ncontagem de commits inválida: {detail}",
+      "worktreesFolderIo": "Não foi possível criar a pasta dos worktrees: {message}",
+      "setupFailed": "O comando de preparo falhou em {path}; o worktree foi mantido.\n{output}",
+      "setupTimedOut": "O comando de preparo passou de {seconds} s em {path}; o worktree foi mantido.",
+      "uncommittedChanges": "{path} tem alterações não commitadas; o worktree foi mantido.",
       "sourceWithoutWorktree": "O card {item} não tem worktree para copiar."
     },
     "activity": {
@@ -1358,6 +1370,258 @@
       "noticeStopped": "O aviso para {agent} foi interrompido: {reason}.",
       "noticeAnswered": "{agent} respondeu ao seu aviso:\n\n{result}"
     },
-    "worktreeWait": "Aguardando worktree livre para {item} (limite {max})."
+    "worktreeWait": "Aguardando worktree livre para {item} (limite {max}).",
+    "advisor": {
+      "assessFailed": "O Advisor não conseguiu avaliar o plano: {error}",
+      "adjusted": "O Advisor ajustou o modelo das etapas: {steps} — {summary}",
+      "askTitle": "Ajustar o modelo das etapas?",
+      "answers": {
+        "apply": "Aplicar",
+        "always": "Aplicar e sempre automático",
+        "ignore": "Ignorar"
+      }
+    },
+    "economy": {
+      "askTitle": "Ativar o modo Econômico?",
+      "askDetail": "A cota de um provedor passou do limite de aviso. No modo Econômico os agentes passam a respeitar os tetos que você definir (modelo, raciocínio, paralelismo, instâncias, worktree e contexto). Ele vale para o app inteiro e volta a Normal quando a cota renova. Você também pode mudar isso em Configurações › Uso e limites.",
+      "answers": {
+        "now": "Ativar agora",
+        "always": "Ativação automática",
+        "ignore": "Ignorar por agora"
+      }
+    },
+    "firecrawlConsent": {
+      "title": "Usar a nuvem da Firecrawl?",
+      "detail": "O agente precisa da nuvem da Firecrawl: para buscar na web, rastrear sites ou ler o que o Vokia não lê sozinho (página que exige JavaScript, site que bloqueia robôs, PDF escaneado). Buscas, URLs e esses arquivos vão para os servidores da Firecrawl (plano gratuito sem cadastro se não houver chave). Páginas e documentos comuns continuam sendo lidos no próprio Vokia. Ativada, a Firecrawl passa a ser entregue a todos os agentes; mude em Configurações › Pesquisa."
+    },
+    "turnReply": {
+      "invalidVerdictFormat": "Sua resposta estava fora do formato esperado. Informe o veredito no formato solicitado."
+    },
+    "commandConsent": {
+      "delete_backlog_item": {
+        "title": "Excluir card do backlog?",
+        "detail": "Um agente pediu para excluir definitivamente este card do backlog. Essa ação é irreversível.{target}"
+      },
+      "delete_artifact": {
+        "title": "Excluir artefato ou plano?",
+        "detail": "Um agente pediu para excluir definitivamente este artefato (planos também removem suas etapas). Essa ação é irreversível.{target}"
+      },
+      "delete_channel": {
+        "title": "Excluir canal do projeto?",
+        "detail": "Um agente pediu para excluir este canal do projeto.{target}"
+      },
+      "delete_sprint": {
+        "title": "Excluir sprint do projeto?",
+        "detail": "Um agente pediu para excluir esta sprint e desvincular seus cards.{target}"
+      },
+      "clear_conversation": {
+        "title": "Apagar conversa do projeto?",
+        "detail": "Um agente pediu para apagar o histórico de conversa do projeto. Essa ação é irreversível.{target}"
+      },
+      "create_agent": {
+        "title": "Criar novo agente?",
+        "detail": "Um agente pediu para criar um novo agente no elenco.{target}"
+      },
+      "update_agent": {
+        "title": "Editar agente?",
+        "detail": "Um agente pediu para alterar a configuração de um agente do elenco.{target}"
+      },
+      "delete_agent": {
+        "title": "Excluir agente?",
+        "detail": "Um agente pediu para excluir este agente do elenco. Os cards dele passam ao Ember.{target}"
+      },
+      "set_agent_instructions": {
+        "title": "Alterar instruções do agente?",
+        "detail": "Um agente pediu para alterar as instruções extras deste agente (a sessão dele será reiniciada).{target}"
+      },
+      "update_builtin_llm": {
+        "title": "Alterar LLM de agente embutido?",
+        "detail": "Um agente pediu para alterar o provedor ou modelo de um agente embutido.{target}"
+      },
+      "create_project": {
+        "title": "Criar projeto?",
+        "detail": "Um agente pediu para cadastrar um novo projeto no Vokia.{target}"
+      },
+      "fallback": {
+        "title": "Confirmar ação destrutiva?",
+        "detail": "Um agente solicitou a execução da ação destrutiva `{command}`{target}."
+      }
+    }
+  },
+  "attachments": {
+    "ioActions": {
+      "createAttachmentsDir": "criar a pasta de anexos",
+      "readFile": "ler o arquivo",
+      "copyFile": "copiar o arquivo",
+      "writeAttachment": "gravar o anexo",
+      "createAttachmentDir": "criar a pasta do anexo",
+      "deleteAttachmentDir": "apagar a pasta do anexo",
+      "readMetadata": "ler metadados do anexo",
+      "readAttachedImage": "ler a imagem anexada"
+    },
+    "errors": {
+      "tooLarge": "O arquivo \"{name}\" tem {size} e passa do limite de {maxMb} MB por anexo.",
+      "tooMany": "Só é possível enviar até {limit} anexos por mensagem.",
+      "empty": "O arquivo \"{name}\" está vazio.",
+      "notAFile": "\"{path}\" não existe ou não é um arquivo.",
+      "notFound": "O anexo {id} não existe neste projeto.",
+      "outsideAttachmentsDir": "O caminho \"{path}\" não pertence à pasta de anexos do Vokia.",
+      "unsupportedImage": "O arquivo \"{path}\" não é uma imagem suportada para pré-visualização.",
+      "ioFailed": "Falha ao {action} ({path}): {error}",
+      "binaryBodyExpected": "corpo binário esperado",
+      "headerMissingOrInvalid": "cabeçalho {name} ausente ou inválido"
+    }
+  },
+  "reader": {
+    "fileNotFound": "Arquivo não encontrado {path}: {error}",
+    "outsideProject": "Só arquivos da pasta do projeto, dos anexos ou dos worktrees dele podem ser lidos.",
+    "unsupportedFormat": "Formato não suportado. Use PDF, Word (doc, docx), Excel (xls, xlsx, xlsb, ods), PowerPoint (ppt, pptx, odp), ODT, RTF, EPUB, CSV ou HTML.",
+    "exceedsLimit": "O arquivo passa de 50 MB, o limite de leitura."
+  },
+  "commands": {
+    "search": {
+      "invalidCursor": "Cursor de paginação inválido: {raw}"
+    },
+    "delivery": {
+      "restoreWhileBusy": "Não é possível restaurar enquanto um agente trabalha neste worktree ({agent})"
+    },
+    "backlog": {
+      "createdCardMissing": "O banco não devolveu o card criado."
+    },
+    "channels": {
+      "unknownAgent": "Agente desconhecido: {id}.",
+      "minMembers": "Um canal precisa de pelo menos 2 agentes.",
+      "postFailed": "Não foi possível gravar a mensagem agora. Tente de novo mais tarde.",
+      "emptyMessage": "O texto da mensagem não pode ser vazio.",
+      "channelNotFound": "O canal #{name} não existe neste projeto.",
+      "notMember": "Você não é membro deste canal.",
+      "invalidName": "Nome de canal inválido: use de 2 a 32 letras minúsculas, números ou hífen.",
+      "generalExists": "O canal #geral já existe."
+    },
+    "firecrawl": {
+      "missingTool": "Informe a ferramenta em `tool`.",
+      "missingUrl": "Informe a URL em `arguments.url`.",
+      "consentDeclined": "O usuário recusou a nuvem da Firecrawl. Siga sem ela; só o usuário pode ativá-la em Configurações › Pesquisa.",
+      "consentRequested": "Isso precisa da nuvem da Firecrawl, que depende do consentimento do usuário: a decisão foi aberta para ele. Siga sem ela ou encerre o turno; você recebe a resposta como um novo pedido.",
+      "consentPending": "A nuvem da Firecrawl ainda não foi ativada. Ative em Configurações › Pesquisa.",
+      "readTimeout": "Tempo limite excedido na leitura.",
+      "missingProjectId": "Informe o projeto em `projectId` para ler arquivos."
+    },
+    "orchestration": {
+      "uiNotifyFailed": "A alteração foi gravada, mas a tela não foi avisada: {error}."
+    },
+    "settings": {
+      "eraseConfirmRequired": "Confirmação obrigatória: informe { \"confirm\": true }.",
+      "requestInProgress": "Há um pedido em andamento; aguarde terminar."
+    },
+    "team": {
+      "emberNoQueue": "O Ember não possui fila; envie o pedido diretamente para ele delegar."
+    },
+    "transcription": {
+      "invalidBase64": "Áudio base64 inválido: {error}",
+      "attachmentNotFound": "Anexo não encontrado.",
+      "missingInput": "Informe `audioBase64`, `attachmentId` ou `filePath` para transcrever."
+    },
+    "workspaceTree": {
+      "noLocalFolder": "Projeto sem pasta local configurada.",
+      "folderOutsideProject": "Pasta fora do escopo do projeto selecionado."
+    }
+  },
+  "whisper": {
+    "unknownModel": "Modelo Whisper desconhecido.",
+    "extractBinaryFailed": "Não foi possível extrair whisper-cli.exe do pacote baixado.",
+    "installOnPath": "Instale o `whisper-cli` (whisper.cpp) no PATH do sistema para usar transcrição neste sistema operacional.",
+    "unsupportedAudio": "Formato de áudio não suportado ou arquivo corrompido. Formatos suportados: WAV, MP3, OGG, FLAC, AAC, M4A (ou OPUS/WEBM com ffmpeg).",
+    "notInstalled": "Whisper não instalado. Baixe um modelo em Configurações › Voz e transcrição.",
+    "modelNotFound": "Modelo Whisper não encontrado. Baixe-o em Configurações › Voz e transcrição.",
+    "runFailed": "Falha ao executar whisper-cli: {error}",
+    "transcribeFailed": "Erro ao transcrever áudio com Whisper."
+  },
+  "decision": {
+    "prompt": {
+      "issues": {
+        "tooShort": "Prompt muito curto ou genérico.",
+        "missingAction": "Falta um verbo de ação claro.",
+        "missingScope": "Escopo ou arquivo-alvo não especificado.",
+        "missingCriteria": "Sem critério de aceite ou restrição."
+      },
+      "suggestions": {
+        "tooShort": "Descreva o contexto mínimo do que precisa ser feito.",
+        "missingAction": "Comece com uma ação direta (ex: corrigir, implementar, otimizar).",
+        "missingScope": "Cite o arquivo, tela, componente ou módulo afetado.",
+        "missingCriteria": "Indique como validar que ficou pronto ou o que evitar."
+      }
+    },
+    "plan": {
+      "issues": {
+        "missingGoal": "Plano sem seção de objetivo clara.",
+        "missingSteps": "Faltam etapas ou passos ordenados.",
+        "missingFiles": "Arquivos ou módulos-alvo não listados.",
+        "missingCriteria": "Sem critérios de verificação ou pronto."
+      },
+      "suggestions": {
+        "missingGoal": "Adicione um objetivo resumindo o problema e o resultado esperado.",
+        "missingSteps": "Divida a execução em etapas claras.",
+        "missingFiles": "Liste os arquivos que serão criados ou modificados.",
+        "missingCriteria": "Inclua comandos de teste ou critérios objetivos de conclusão."
+      }
+    },
+    "delegation": {
+      "ok": "Delegação contém objetivo e contexto mínimo."
+    }
+  },
+  "mcpShell": {
+    "unrestrictedOnly": "A tool shell só está disponível em projetos no nível Liberado.",
+    "commandCountRange": "Envie de 1 a {max}.",
+    "emptyCommand": "Comando vazio no lote.",
+    "commandTooLong": "Comando passa do limite de caracteres: {max}.",
+    "captureFailed": "Falha ao preparar a captura da saída: {error}",
+    "spawnFailed": "Falha ao iniciar: {error}",
+    "waitFailed": "Falha ao aguardar o processo: {error}",
+    "shellMissing": "O comando precisa de shell e o Git Bash não foi encontrado.",
+    "deniedByUser": "[negado pelo usuário]",
+    "killedBySignal": "encerrado por sinal",
+    "timedOut": "tempo esgotado, processo encerrado após {seconds} s",
+    "truncated": "saída cortada no meio: {bytes} bytes"
+  },
+  "mcpArtifacts": {
+    "blockedReasonDefault": "Etapa/critério bloqueado pelo agente.",
+    "blockedTitle": "Critério bloqueado: {id}",
+    "blockedOptions": {
+      "unblock": "Destravar e tentar novamente",
+      "skip": "Pular critério e seguir",
+      "stop": "Parar execução"
+    }
+  },
+  "memoryReview": {
+    "suggestionTitleAdd": "Nova memória sugerida",
+    "suggestionTitleUpdate": "Atualização de memória",
+    "suggestionTitleForget": "Remover memória obsoleta",
+    "suggestionTitleCreate": "Nova memória",
+    "suggestionNotFound": "Sugestão não encontrada: {id}",
+    "suggestionNotPendingWithStatus": "Sugestão '{id}' não está pendente (estado atual: {status}).",
+    "suggestionNotPending": "Sugestão '{id}' não está pendente.",
+    "updateMissingMemoryId": "Sugestão de atualização sem id da memória.",
+    "forgetMissingMemoryId": "Sugestão de remoção sem id da memória.",
+    "memoryProtectedOrMissing": "Memória protegida manualmente pelo usuário ou inexistente.",
+    "skillMissingSlug": "Sugestão de skill sem slug.",
+    "suggestionNotFoundAfterApply": "Sugestão não encontrada após aplicar: {id}",
+    "suggestionNotFoundAfterDismiss": "Sugestão não encontrada após descartar: {id}",
+    "autoAppliedNote": "Aprendizado automático registrou {count} atualização(ões) de memória/skill ({trigger}).",
+    "silentReviewerSystem": "Você é um revisor silencioso de memórias e skills. Responda apenas JSON válido.",
+    "invalidSkillSlug": "Slug de skill inválido: {slug}",
+    "emptySkillContent": "Conteúdo de SKILL.md não pode ser vazio.",
+    "projectPathUnavailable": "Caminho do projeto indisponível para salvar skill local.",
+    "appDataDirUnavailable": "Diretório global do app indisponível para salvar skill."
+  },
+  "providerUpdates": {
+    "npmRegistryFailed": "Falha ao consultar registro npm: {error}",
+    "npmRegistryHttp": "Registro npm retornou HTTP {status}",
+    "npmRegistryInvalid": "Resposta inválida do registro npm: {error}",
+    "npmRegistryMissingVersion": "Versão ausente na resposta do registro npm.",
+    "noAutoUpdateCommand": "Não há comando de atualização automático configurado para {label}.",
+    "updateTimedOut": "Atualização de {label} excedeu o tempo limite de {seconds}s.",
+    "commandExecFailed": "Falha ao executar '{command}': {error}",
+    "commandFailed": "Comando '{command}' falhou."
   }
 }

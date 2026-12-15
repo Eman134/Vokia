@@ -6,7 +6,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
 use crate::db::DbState;
-use crate::i18n::{locale_from_app, tr};
+use crate::i18n::{self, locale_from_app};
 use crate::whisper::{self, TranscribeResult, WhisperStatus};
 
 #[derive(Deserialize)]
@@ -51,10 +51,8 @@ pub(crate) async fn transcribe_audio_exec(
     let locale = locale_from_app(app);
     if let Some(encoded) = args.audio_base64.as_deref() {
         let bytes = STANDARD.decode(encoded).map_err(|e| {
-            format!(
-                "{}: {e}",
-                tr(locale, "Áudio base64 inválido", "Invalid base64 audio")
-            )
+            let err = e.to_string();
+            i18n::format(locale, "commands.transcription.invalidBase64", &[("error", &err)])
         })?;
         return whisper::transcribe_audio_bytes(
             app,
@@ -74,12 +72,7 @@ pub(crate) async fn transcribe_audio_exec(
                 .find_attachment_by_id(attachment_id)
                 .map_err(|e| e.to_string())?
                 .ok_or_else(|| {
-                    tr(
-                        locale,
-                        "Anexo não encontrado.",
-                        "Attachment not found.",
-                    )
-                    .to_string()
+                    i18n::text(locale, "commands.transcription.attachmentNotFound").to_string()
                 })?;
             PathBuf::from(found.path)
         };
@@ -102,12 +95,7 @@ pub(crate) async fn transcribe_audio_exec(
         .await;
     }
 
-    Err(tr(
-        locale,
-        "Informe `audioBase64`, `attachmentId` ou `filePath` para transcrever.",
-        "Provide `audioBase64`, `attachmentId`, or `filePath` to transcribe.",
-    )
-    .to_string())
+    Err(i18n::text(locale, "commands.transcription.missingInput").to_string())
 }
 
 #[tauri::command]

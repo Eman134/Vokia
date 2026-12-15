@@ -3,7 +3,7 @@ use tauri::{AppHandle, Manager};
 use crate::db::DbState;
 use crate::events::{Agent, DecisionKind};
 use crate::firecrawl::{self, FirecrawlConsent};
-use crate::i18n::{locale_from_app, tr};
+use crate::i18n::{self, locale_from_app};
 use crate::mcp::SlotDecision;
 use crate::state::AppState;
 
@@ -35,13 +35,8 @@ pub(crate) fn request_consent(
         &format!("usar o Firecrawl ({tool})"),
         SlotDecision {
             kind: DecisionKind::Consentimento,
-            title: tr(locale, "Usar a nuvem da Firecrawl?", "Use the Firecrawl cloud?").to_string(),
-            detail: tr(
-                locale,
-                "O agente precisa da nuvem da Firecrawl: para buscar na web, rastrear sites ou ler o que o Vokia não lê sozinho (página que exige JavaScript, site que bloqueia robôs, PDF escaneado). Buscas, URLs e esses arquivos vão para os servidores da Firecrawl (plano gratuito sem cadastro se não houver chave). Páginas e documentos comuns continuam sendo lidos no próprio Vokia. Ativada, a Firecrawl passa a ser entregue a todos os agentes; mude em Configurações › Pesquisa.",
-                "The agent needs the Firecrawl cloud: to search the web, crawl sites or read what Vokia cannot read on its own (pages that need JavaScript, sites that block bots, scanned PDFs). Searches, URLs and those files go to Firecrawl servers (free keyless plan when there is no key). Regular pages and documents are still read inside Vokia. Once enabled, Firecrawl is given to every agent; change it in Settings › Search.",
-            )
-            .to_string(),
+            title: i18n::text(locale, "orchestrator.firecrawlConsent.title").to_string(),
+            detail: i18n::text(locale, "orchestrator.firecrawlConsent.detail").to_string(),
             options: vec![CONSENT_ALLOW.to_string(), CONSENT_DENY.to_string()],
             questions: Vec::new(),
         },

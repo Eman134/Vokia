@@ -188,31 +188,49 @@ fn build_update_plan(
     None
 }
 
-async fn fetch_npm_latest_version(client: &reqwest::Client, package: &str) -> Result<String, String> {
+async fn fetch_npm_latest_version(
+    client: &reqwest::Client,
+    package: &str,
+    locale: crate::i18n::Locale,
+) -> Result<String, String> {
     let url = format!("https://registry.npmjs.org/{package}/latest");
     let response = client
         .get(&url)
         .header("Accept", "application/json")
         .send()
         .await
-        .map_err(|err| format!("Falha ao consultar registro npm: {err}"))?;
+        .map_err(|err| {
+            crate::i18n::format(
+                locale,
+                "providerUpdates.npmRegistryFailed",
+                &[("error", &err.to_string())],
+            )
+        })?;
     if !response.status().is_success() {
-        return Err(format!("Registro npm retornou HTTP {}", response.status()));
+        return Err(crate::i18n::format(
+            locale,
+            "providerUpdates.npmRegistryHttp",
+            &[("status", &response.status().to_string())],
+        ));
     }
-    let parsed: NpmLatestResponse = response
-        .json()
-        .await
-        .map_err(|err| format!("Resposta inválida do registro npm: {err}"))?;
+    let parsed: NpmLatestResponse = response.json().await.map_err(|err| {
+        crate::i18n::format(
+            locale,
+            "providerUpdates.npmRegistryInvalid",
+            &[("error", &err.to_string())],
+        )
+    })?;
     parsed
         .version
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty())
-        .ok_or_else(|| "Versão ausente na resposta do registro npm.".to_string())
+        .ok_or_else(|| crate::i18n::text(locale, "providerUpdates.npmRegistryMissingVersion").to_string())
 }
 
 async fn check_single_provider_update(
     client: &reqwest::Client,
     provider: ProviderConfig,
+    locale: crate::i18n::Locale,
 ) -> ProviderUpdateInfo {
     let resolved = resolve_provider_executable(&provider.default_command).ok();
     let executable_path = resolved
@@ -254,7 +272,7 @@ async fn check_single_provider_update(
         };
     };
 
-    match fetch_npm_latest_version(client, package).await {
+    match fetch_npm_latest_version(client, package, locale).await {
         Ok(latest_raw) => {
             let latest_clean = parse_semver(&latest_raw)
                 .map(|(a, b, c)| format!("{a}.{b}.{c}"))
@@ -291,6 +309,7 @@ pub async fn check_provider_updates(
     app: AppHandle,
     id: Option<String>,
 ) -> Result<Vec<ProviderUpdateInfo>, String> {
+    let locale = crate::i18n::locale_from_app(&app);
     let registry = app.state::<ProviderRegistry>();
     let targets = match id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(target_id) => vec![registry.get(target_id).map_err(|e| e.to_string())?],
@@ -312,7 +331,7 @@ pub async fn check_provider_updates(
     for provider in targets {
         let client_ref = client.clone();
         handles.push(tokio::spawn(async move {
-            check_single_provider_update(&client_ref, provider).await
+            check_single_provider_update(&client_ref, provider, locale).await
         }));
     }
 
@@ -367,6 +386,7 @@ pub async fn install_provider_update(
     app: AppHandle,
     id: String,
 ) -> Result<InstallProviderUpdateResult, String> {
+    let locale = crate::i18n::locale_from_app(&app);
     let registry = app.state::<ProviderRegistry>();
     let provider = registry.get(&id).map_err(|e| e.to_string())?;
     let prev_diag = diagnose_provider_sync(&provider, None);
@@ -383,25 +403,34 @@ pub async fn install_provider_update(
         .map(|r| r.program.to_string_lossy().into_owned());
 
     let Some(plan) = build_update_plan(&provider, executable_path.as_deref()) else {
-        return Err(format!(
-            "Não há comando de atualização automático configurado para {}.",
-            provider.label
+        return Err(crate::i18n::format(
+            locale,
+            "providerUpdates.noAutoUpdateCommand",
+            &[("label", &provider.label)],
         ));
     };
 
     let mut cmd = spawn_hidden_command(&plan.program, &plan.args);
+    let timeout_secs = UPDATE_INSTALL_TIMEOUT_SECS.to_string();
     let output = timeout(
         Duration::from_secs(UPDATE_INSTALL_TIMEOUT_SECS),
         cmd.output(),
     )
     .await
     .map_err(|_| {
-        format!(
-            "Atualização de {} excedeu o tempo limite de {}s.",
-            provider.label, UPDATE_INSTALL_TIMEOUT_SECS
+        crate::i18n::format(
+            locale,
+            "providerUpdates.updateTimedOut",
+            &[("label", &provider.label), ("seconds", &timeout_secs)],
         )
     })?
-    .map_err(|e| format!("Falha ao executar '{}': {e}", plan.display_command))?;
+    .map_err(|e| {
+        crate::i18n::format(
+            locale,
+            "providerUpdates.commandExecFailed",
+            &[("command", &plan.display_command), ("error", &e.to_string())],
+        )
+    })?;
 
     let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
@@ -420,7 +449,11 @@ pub async fn install_provider_update(
             models: provider.models,
             output: combined_output.clone(),
             error: Some(if combined_output.is_empty() {
-                format!("Comando '{}' falhou.", plan.display_command)
+                crate::i18n::format(
+                    locale,
+                    "providerUpdates.commandFailed",
+                    &[("command", &plan.display_command)],
+                )
             } else {
                 combined_output
             }),

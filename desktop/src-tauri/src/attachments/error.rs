@@ -2,7 +2,7 @@ use std::fmt;
 use std::io;
 
 use crate::db::DbError;
-use crate::i18n::{tr, Locale};
+use crate::i18n::{self, Locale};
 use crate::mcp::RandomnessUnavailable;
 
 use super::{format_size, ATTACHMENT_MAX_BYTES, BYTES_PER_MB};
@@ -21,26 +21,17 @@ pub enum IoAction {
 
 impl IoAction {
     fn label(self, locale: Locale) -> &'static str {
-        match self {
-            IoAction::CreateAttachmentsDir => {
-                tr(locale, "criar a pasta de anexos", "create attachments folder")
-            }
-            IoAction::ReadFile => tr(locale, "ler o arquivo", "read file"),
-            IoAction::CopyFile => tr(locale, "copiar o arquivo", "copy file"),
-            IoAction::WriteAttachment => tr(locale, "gravar o anexo", "write attachment"),
-            IoAction::CreateAttachmentDir => {
-                tr(locale, "criar a pasta do anexo", "create attachment folder")
-            }
-            IoAction::DeleteAttachmentDir => {
-                tr(locale, "apagar a pasta do anexo", "delete attachment folder")
-            }
-            IoAction::ReadMetadata => {
-                tr(locale, "ler metadados do anexo", "read attachment metadata")
-            }
-            IoAction::ReadAttachedImage => {
-                tr(locale, "ler a imagem anexada", "read attached image")
-            }
-        }
+        let key = match self {
+            IoAction::CreateAttachmentsDir => "attachments.ioActions.createAttachmentsDir",
+            IoAction::ReadFile => "attachments.ioActions.readFile",
+            IoAction::CopyFile => "attachments.ioActions.copyFile",
+            IoAction::WriteAttachment => "attachments.ioActions.writeAttachment",
+            IoAction::CreateAttachmentDir => "attachments.ioActions.createAttachmentDir",
+            IoAction::DeleteAttachmentDir => "attachments.ioActions.deleteAttachmentDir",
+            IoAction::ReadMetadata => "attachments.ioActions.readMetadata",
+            IoAction::ReadAttachedImage => "attachments.ioActions.readAttachedImage",
+        };
+        i18n::text(locale, key)
     }
 }
 
@@ -61,36 +52,43 @@ pub enum AttachmentError {
 impl AttachmentError {
     /// Formata a mensagem de erro no idioma especificado.
     pub fn localized(&self, locale: Locale) -> String {
-        if locale == Locale::PtBr {
-            return self.to_string();
-        }
         match self {
-            AttachmentError::TooLarge { name, size } => format!(
-                "The file \"{name}\" is {} and exceeds the {} MB limit per attachment.",
-                format_size(*size),
-                ATTACHMENT_MAX_BYTES / BYTES_PER_MB
-            ),
-            AttachmentError::TooMany { limit } => {
-                format!("You can only send up to {limit} attachments per message.")
+            AttachmentError::TooLarge { name, size } => {
+                let formatted_size = format_size(*size);
+                let max_mb = (ATTACHMENT_MAX_BYTES / BYTES_PER_MB).to_string();
+                i18n::format(
+                    locale,
+                    "attachments.errors.tooLarge",
+                    &[("name", name), ("size", &formatted_size), ("maxMb", &max_mb)],
+                )
             }
-            AttachmentError::Empty(name) => format!("The file \"{name}\" is empty."),
+            AttachmentError::TooMany { limit } => {
+                let limit_str = limit.to_string();
+                i18n::format(locale, "attachments.errors.tooMany", &[("limit", &limit_str)])
+            }
+            AttachmentError::Empty(name) => {
+                i18n::format(locale, "attachments.errors.empty", &[("name", name)])
+            }
             AttachmentError::NotAFile(path) => {
-                format!("\"{path}\" does not exist or is not a file.")
+                i18n::format(locale, "attachments.errors.notAFile", &[("path", path)])
             }
             AttachmentError::NotFound(id) => {
-                format!("Attachment {id} does not exist in this project.")
+                i18n::format(locale, "attachments.errors.notFound", &[("id", id)])
             }
-            AttachmentError::OutsideAttachmentsDir(path) => {
-                format!("The path \"{path}\" is outside Vokia's attachments directory.")
-            }
+            AttachmentError::OutsideAttachmentsDir(path) => i18n::format(
+                locale,
+                "attachments.errors.outsideAttachmentsDir",
+                &[("path", path)],
+            ),
             AttachmentError::UnsupportedImage(path) => {
-                format!("The file \"{path}\" is not a supported image for preview.")
+                i18n::format(locale, "attachments.errors.unsupportedImage", &[("path", path)])
             }
             AttachmentError::Io(action, path, error) => {
-                format!(
-                    "{} {} ({path}): {error}",
-                    tr(locale, "Falha ao", "Failed to"),
-                    action.label(locale),
+                let err_str = error.to_string();
+                i18n::format(
+                    locale,
+                    "attachments.errors.ioFailed",
+                    &[("action", action.label(locale)), ("path", path), ("error", &err_str)],
                 )
             }
             AttachmentError::Randomness(error) => error.to_string(),
@@ -101,37 +99,7 @@ impl AttachmentError {
 
 impl fmt::Display for AttachmentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            AttachmentError::TooLarge { name, size } => write!(
-                f,
-                "O arquivo \"{name}\" tem {} e passa do limite de {} MB por anexo.",
-                format_size(*size),
-                ATTACHMENT_MAX_BYTES / BYTES_PER_MB
-            ),
-            AttachmentError::TooMany { limit } => {
-                write!(f, "Só é possível enviar até {limit} anexos por mensagem.")
-            }
-            AttachmentError::Empty(name) => write!(f, "O arquivo \"{name}\" está vazio."),
-            AttachmentError::NotAFile(path) => {
-                write!(f, "\"{path}\" não existe ou não é um arquivo.")
-            }
-            AttachmentError::NotFound(id) => write!(f, "O anexo {id} não existe neste projeto."),
-            AttachmentError::OutsideAttachmentsDir(path) => write!(
-                f,
-                "O caminho \"{path}\" não pertence à pasta de anexos do Vokia."
-            ),
-            AttachmentError::UnsupportedImage(path) => write!(
-                f,
-                "O arquivo \"{path}\" não é uma imagem suportada para pré-visualização."
-            ),
-            AttachmentError::Io(action, path, error) => write!(
-                f,
-                "Falha ao {} ({path}): {error}",
-                action.label(Locale::PtBr)
-            ),
-            AttachmentError::Randomness(error) => write!(f, "{error}"),
-            AttachmentError::Db(error) => write!(f, "{error}"),
-        }
+        f.write_str(&self.localized(Locale::PtBr))
     }
 }
 

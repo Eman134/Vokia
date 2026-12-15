@@ -6,7 +6,7 @@ use crate::db::{
     AgentActor, BacklogItem, BacklogSnapshot, CardOperation, CardResult, DbState, GitRefLinkInput,
     ItemPlanInput, Link, NewCard,
 };
-use crate::i18n::{locale_from_app, tr};
+use crate::i18n::{self, locale_from_app};
 use crate::orchestrator::{self, emit_backlog_changed};
 use crate::projects::{self, GitRefs};
 
@@ -234,12 +234,7 @@ fn create_request_from_proposal_impl(
         .map_err(|error| error.to_string())?
         .pop()
         .ok_or_else(|| {
-            tr(
-                locale_from_app(app),
-                "O banco não devolveu o card criado.",
-                "Database did not return the created card.",
-            )
-            .to_string()
+            i18n::text(locale_from_app(app), "commands.backlog.createdCardMissing").to_string()
         })
 }
 

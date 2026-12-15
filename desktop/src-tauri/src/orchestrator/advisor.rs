@@ -7,7 +7,7 @@ use crate::agents::Agent;
 use crate::claude::TurnUsage;
 use crate::db::{artifact_id, DbState, NewUsageRecord};
 use crate::events::{DecisionKind, Speaker};
-use crate::i18n::{locale_from_app, tr, Locale};
+use crate::i18n::{self, locale_from_app, Locale};
 use crate::mcp::SlotDecision;
 use crate::plan_proposal::{parse_proposal, PlanLot};
 use crate::providers::ModelTier;
@@ -33,9 +33,9 @@ const CONSULT_ACTIVITY_PREFIX: &str = "Advisor consultado por";
 const CONSULT_INSTRUCTIONS: &str = "\nDê um parecer curto (até 8 linhas): comece com `seguir`, `ajustar` ou `escalar`, depois os passos objetivos e, se couber, o nível e o esforço recomendados para a etapa.";
 const CONSULT_REMINDER: &str = "O parecer é uma recomendação: pese com seriedade, mas adapte se a evidência do código disser outra coisa. Se discordar por um dado que o Advisor não viu, consulte de novo com esse dado em vez de mudar de rumo em silêncio.";
 
-const ANSWER_APPLY: [&str; 2] = ["Aplicar", "Apply"];
-const ANSWER_ALWAYS: [&str; 2] = ["Aplicar e sempre automático", "Apply and always automatic"];
-const ANSWER_IGNORE: [&str; 2] = ["Ignorar", "Ignore"];
+const KEY_ANSWER_APPLY: &str = "orchestrator.advisor.answers.apply";
+const KEY_ANSWER_ALWAYS: &str = "orchestrator.advisor.answers.always";
+const KEY_ANSWER_IGNORE: &str = "orchestrator.advisor.answers.ignore";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Verdict {
@@ -176,10 +176,8 @@ pub(crate) fn on_plan_approved(app: &AppHandle, project_id: i64, item_id: &str) 
             Err(error) => error,
         };
         let locale = locale_from_app(&app);
-        let text = format!(
-            "{} {failure}",
-            tr(locale, "O Advisor não conseguiu avaliar o plano:", "The Advisor could not assess the plan:")
-        );
+        let err = failure.to_string();
+        let text = i18n::format(locale, "orchestrator.advisor.assessFailed", &[("error", &err)]);
         let _ = emit_feed_note(&app, project_id, Speaker::Agent(Agent::advisor()), &text, now_millis().unwrap_or(0));
     });
 }
@@ -493,18 +491,21 @@ fn notify_applied(app: &AppHandle, project_id: i64, advice: &Advice, applied: Ve
         return;
     }
     let locale = locale_from_app(app);
-    let text = format!(
-        "{} {} — {}",
-        tr(locale, "O Advisor ajustou o modelo das etapas:", "The Advisor adjusted the model for the steps:"),
-        describe(&applied),
-        advice.summary
+    let steps = describe(&applied);
+    let text = i18n::format(
+        locale,
+        "orchestrator.advisor.adjusted",
+        &[("steps", &steps), ("summary", &advice.summary)],
     );
     let _ = emit_feed_note(app, project_id, Speaker::Agent(Agent::advisor()), &text, now_millis().unwrap_or(0));
 }
 
 fn answer_options(locale: Locale) -> Vec<String> {
-    let index = usize::from(matches!(locale, Locale::EnUs));
-    vec![ANSWER_APPLY[index].to_string(), ANSWER_ALWAYS[index].to_string(), ANSWER_IGNORE[index].to_string()]
+    vec![
+        i18n::text(locale, KEY_ANSWER_APPLY).to_string(),
+        i18n::text(locale, KEY_ANSWER_ALWAYS).to_string(),
+        i18n::text(locale, KEY_ANSWER_IGNORE).to_string(),
+    ]
 }
 
 fn ask_to_apply(
@@ -530,7 +531,7 @@ fn ask_to_apply(
         &request,
         SlotDecision {
             kind: DecisionKind::Escolha,
-            title: tr(locale, "Ajustar o modelo das etapas?", "Adjust the model for the steps?").to_string(),
+            title: i18n::text(locale, "orchestrator.advisor.askTitle").to_string(),
             detail: format!("{}\n\n{}", advice.summary, describe(picks)),
             options: answer_options(locale),
             questions: Vec::new(),
@@ -551,8 +552,7 @@ pub(crate) fn apply_answer(app: &AppHandle, project_id: i64, request: &str, answ
         return Ok(());
     };
     let answer = answer.trim();
-    let is = |options: [&str; 2]| options.contains(&answer);
-    if is(ANSWER_ALWAYS) {
+    if i18n::matches_any_locale(KEY_ANSWER_ALWAYS, answer) {
         let db_state = app.state::<DbState>();
         let db = db_state.require()?;
         let config = AdvisorConfig::load(db);
@@ -563,7 +563,7 @@ pub(crate) fn apply_answer(app: &AppHandle, project_id: i64, request: &str, answ
             .and_then(|updated| updated.save(db))
             .map_err(FlowError::DatabaseUnavailable)?;
     }
-    if is(ANSWER_APPLY) || is(ANSWER_ALWAYS) {
+    if i18n::matches_any_locale(KEY_ANSWER_APPLY, answer) || i18n::matches_any_locale(KEY_ANSWER_ALWAYS, answer) {
         apply_picks(app, project_id, &pending.item_id, &pending.picks, OverrideSource::AdvisorAccepted)
             .map_err(FlowError::DatabaseUnavailable)?;
     }

@@ -59,54 +59,78 @@ impl WorktreeError {
     /// Formata o erro no idioma especificado.
     #[allow(dead_code)]
     pub fn localized(&self, locale: Locale) -> String {
-        if locale == Locale::PtBr {
-            return self.to_string();
-        }
         match self {
             WorktreeError::GitNotInstalled(message) => {
                 if message == GIT_MISSING_MESSAGE {
-                    "Git is not installed or not in PATH.".to_string()
+                    i18n::text(locale, "cardWorkspace.errors.gitNotInstalled").to_string()
                 } else if let Some(rest) = message.strip_prefix("Não foi possível executar o git: ")
                 {
-                    format!("Could not run git: {rest}")
+                    i18n::format(locale, "cardWorkspace.errors.gitExecFailed", &[("detail", rest)])
                 } else {
                     message.clone()
                 }
             }
             WorktreeError::NoBaseBranch => {
-                "The project is not on a branch; worktrees require a base branch.".to_string()
+                i18n::text(locale, "cardWorkspace.errors.noBaseBranch").to_string()
             }
-            WorktreeError::NameConflict(name) => format!(
-                "Another item already uses the name {name} for branch and folder; nothing was created."
-            ),
+            WorktreeError::NameConflict(name) => {
+                i18n::format(locale, "cardWorkspace.errors.nameConflict", &[("name", name)])
+            }
             WorktreeError::PathTooLong(path) => {
-                format!("The path {path} exceeds {MAX_PATH_CHARS} characters.")
+                let max = MAX_PATH_CHARS.to_string();
+                i18n::format(
+                    locale,
+                    "cardWorkspace.errors.pathTooLong",
+                    &[("path", path), ("max", &max)],
+                )
             }
             WorktreeError::Git(output) => {
                 if output == "O git não respondeu." {
-                    "Git did not respond.".to_string()
+                    i18n::text(locale, "cardWorkspace.errors.gitNoResponse").to_string()
                 } else if let Some(rest) = output.strip_prefix("contagem de commits inválida: ") {
-                    format!("Git rejected the command:\ninvalid commit count: {rest}")
+                    i18n::format(
+                        locale,
+                        "cardWorkspace.errors.gitInvalidCommitCount",
+                        &[("detail", rest)],
+                    )
                 } else {
-                    format!("Git rejected the command:\n{output}")
+                    i18n::format(
+                        locale,
+                        "cardWorkspace.errors.gitRejected",
+                        &[("output", output)],
+                    )
                 }
             }
-            WorktreeError::Io(message) => {
-                format!("Could not create the worktrees folder: {message}")
+            WorktreeError::Io(message) => i18n::format(
+                locale,
+                "cardWorkspace.errors.worktreesFolderIo",
+                &[("message", message)],
+            ),
+            WorktreeError::SetupFailed { path, output } => {
+                let path_str = path.display().to_string();
+                i18n::format(
+                    locale,
+                    "cardWorkspace.errors.setupFailed",
+                    &[("path", &path_str), ("output", output)],
+                )
             }
-            WorktreeError::SetupFailed { path, output } => format!(
-                "The setup command failed in {}; the worktree was kept.\n{output}",
-                path.display()
-            ),
-            WorktreeError::SetupTimedOut(path) => format!(
-                "The setup command exceeded {} s in {}; the worktree was kept.",
-                SETUP_TIMEOUT.as_secs(),
-                path.display()
-            ),
-            WorktreeError::UncommittedChanges(path) => format!(
-                "{} has uncommitted changes; the worktree was kept.",
-                path.display()
-            ),
+            WorktreeError::SetupTimedOut(path) => {
+                let seconds = SETUP_TIMEOUT.as_secs().to_string();
+                let path_str = path.display().to_string();
+                i18n::format(
+                    locale,
+                    "cardWorkspace.errors.setupTimedOut",
+                    &[("seconds", &seconds), ("path", &path_str)],
+                )
+            }
+            WorktreeError::UncommittedChanges(path) => {
+                let path_str = path.display().to_string();
+                i18n::format(
+                    locale,
+                    "cardWorkspace.errors.uncommittedChanges",
+                    &[("path", &path_str)],
+                )
+            }
             WorktreeError::InvalidBranch(_)
             | WorktreeError::BranchExists(_)
             | WorktreeError::BranchNotFound(_)
@@ -134,40 +158,7 @@ impl WorktreeError {
 
 impl fmt::Display for WorktreeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            WorktreeError::GitNotInstalled(message) => f.write_str(message),
-            WorktreeError::NoBaseBranch => {
-                f.write_str("O projeto não está numa branch; o worktree precisa de uma branch base.")
-            }
-            WorktreeError::NameConflict(name) => write!(
-                f,
-                "Outro item já usa o nome {name} para branch e pasta; nada foi criado."
-            ),
-            WorktreeError::PathTooLong(path) => {
-                write!(f, "O caminho {path} passa de {MAX_PATH_CHARS} caracteres.")
-            }
-            WorktreeError::Git(output) => write!(f, "O git recusou o comando:\n{output}"),
-            WorktreeError::Io(message) => {
-                write!(f, "Não foi possível criar a pasta dos worktrees: {message}")
-            }
-            WorktreeError::SetupFailed { path, output } => write!(
-                f,
-                "O comando de preparo falhou em {}; o worktree foi mantido.\n{output}",
-                path.display()
-            ),
-            WorktreeError::SetupTimedOut(path) => write!(
-                f,
-                "O comando de preparo passou de {} s em {}; o worktree foi mantido.",
-                SETUP_TIMEOUT.as_secs(),
-                path.display()
-            ),
-            WorktreeError::UncommittedChanges(path) => write!(
-                f,
-                "{} tem alterações não commitadas; o worktree foi mantido.",
-                path.display()
-            ),
-            other => f.write_str(&other.catalog_message(Locale::PtBr).unwrap_or_default()),
-        }
+        f.write_str(&self.localized(Locale::PtBr))
     }
 }
 

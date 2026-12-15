@@ -4,7 +4,7 @@ use tauri::{AppHandle, Manager};
 use crate::agents::{name_key, AgentProfile, AgentRegistry};
 use crate::db::search::{resolve_limit, GlobalSearchQuery, GlobalSearchResponse, SearchGroup, SearchHit, SearchKind};
 use crate::db::DbState;
-use crate::i18n::{locale_from_app, Locale};
+use crate::i18n::{self, locale_from_app, Locale};
 
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -29,10 +29,8 @@ fn parse_offset(
     locale: Locale,
 ) -> Result<usize, String> {
     if let Some(raw) = cursor.map(str::trim).filter(|value| !value.is_empty()) {
-        raw.parse::<usize>().map_err(|_| match locale {
-            Locale::PtBr => format!("Cursor de paginação inválido: {raw}"),
-            Locale::EnUs => format!("Invalid pagination cursor: {raw}"),
-        })
+        raw.parse::<usize>()
+            .map_err(|_| i18n::format(locale, "commands.search.invalidCursor", &[("raw", raw)]))
     } else {
         Ok(offset.unwrap_or(0))
     }
