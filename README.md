@@ -1,59 +1,244 @@
 <div align="center">
 
-# Vokia
+<h1>
+  <img src="desktop/src-tauri/icons/128x128.png" alt="Vokia" width="52" valign="middle" /> Vokia
+</h1>
 
-**Local-first desktop workspace to orchestrate AI engineering teams — with Kanban, git worktrees, and live supervision.**
+<p>
+  <img src="https://img.shields.io/badge/Tauri-2.x-FFC131?logo=tauri&logoColor=black" alt="Tauri 2" />
+  <img src="https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white" alt="Rust" />
+  <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white" alt="Vue 3" />
+  <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/SQLite-local--first-003B57?logo=sqlite&logoColor=white" alt="SQLite" />
+  <a href="https://github.com/Eman134/Vokia/releases/latest"><img src="https://img.shields.io/github/v/release/Eman134/Vokia?label=release&color=1084fe&cacheSeconds=300" alt="Release" /></a>
+</p>
 
-Every agent in Vokia runs locally on top of the CLIs and subscriptions you already have (**Claude Code**, **Codex**, **OpenCode**, **Gemini / Antigravity**, and custom providers) — with its own role, model tier, isolated worktree, MCP tools, and memory graph.
-Delegate tasks like a real team. Watch every step live. Approve what matters.
+<h2>AI engineering teams inside your local workspace.</h2>
 
-![Tauri 2](https://img.shields.io/badge/Tauri-2.x-FFC131?logo=tauri&logoColor=black)
-![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white)
-![Vue 3](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-local--first-003B57?logo=sqlite&logoColor=white)
-[![Release](https://img.shields.io/github/v/release/Eman134/Vokia?label=release&color=1084fe&cacheSeconds=300)](https://github.com/Eman134/Vokia/releases/latest)
+<p>
+  Local-first &amp; open source. Bring your own CLIs and subscriptions (<strong>Claude Code</strong>, <strong>Codex</strong>, <strong>OpenCode</strong>, <strong>Gemini / Antigravity</strong>). Organize agents into layered teams, isolate every card in its own git worktree, review diffs inline, and supervise every step live across multiple projects.
+</p>
 
-<br>
+<p>
+  <a href="https://github.com/Eman134/Vokia/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Eman134/Vokia?style=for-the-badge&label=%E2%AC%87%EF%B8%8F%20%20Download%20for%20Windows%20%28x64%29&labelColor=070707&color=4cc2ff&cacheSeconds=300" alt="Download latest Vokia for Windows (.exe)" height="40" />
+  </a>
+</p>
 
-<a href="https://github.com/Eman134/Vokia/releases/latest">
-  <img src="https://img.shields.io/github/v/release/Eman134/Vokia?style=for-the-badge&label=%E2%AC%87%EF%B8%8F%20%20Download%20for%20Windows%20%28x64%29&labelColor=070707&color=4cc2ff&cacheSeconds=300" alt="Download latest Vokia for Windows (.exe)" height="40">
-</a>
+<sub><a href="https://github.com/Eman134/Vokia/releases/latest">latest release</a> &nbsp;·&nbsp; Windows x64 NSIS installer &nbsp;·&nbsp; signed auto-updater (<code>latest.json</code>) &nbsp;·&nbsp; <a href="docs/vokia-visao-de-produto.md">Product Vision →</a></sub>
 
-<sub>[latest release](https://github.com/Eman134/Vokia/releases/latest) &nbsp;·&nbsp; Windows x64 NSIS installer &nbsp;·&nbsp; signed auto-updater (`latest.json`) &nbsp;·&nbsp; [all releases](https://github.com/Eman134/Vokia/releases)</sub>
+<!-- Hero demo slot: record docs/assets/readme-hero.webp (or .gif) and uncomment below
+<br /><br />
+<picture>
+  <source srcset="docs/assets/readme-hero.webp" type="image/webp" />
+  <img src="docs/assets/readme-hero.gif" alt="Vokia desktop workspace overview" width="960" />
+</picture>
+-->
 
 </div>
 
 ---
 
-## Why Vokia
+## Why Vokia (and where other tools fall short)
 
-Most AI coding tools give you a single chat window. Vokia gives you an **orchestrated workspace** where a coordinator, a tech lead, specialists, and QA work together on real repositories:
+Most AI coding tools solve only one slice of the workflow and leave the coordination burden on you:
 
-- **Local-first & BYO subscriptions** — runs directly against your installed CLIs (`claude`, `codex`, `opencode`, `gemini`, or custom CLIs) with zero cloud lock-in.
-- **Native MCP + `vokia-cli` fallback** — every session receives structured tools (`list_backlog`, `read_card`, `delegate`, `save_item_plan`, `submit_for_review`, `memory_graph_*`) and falls back cleanly to `vokia-cli` when native MCP isn't available.
-- **Isolated execution** — parallel stages run in dedicated **git worktrees** so agents never trample each other's working tree.
+- **Terminal multiplexers &amp; raw agent CLIs** (`cmux`, `Claude Code Agent Teams`, multiple terminal tabs) force you to track 5–10 sessions in your head — losing sight of who is doing what, which agent is blocked waiting for a decision, and forcing manual copy-paste between implementation, review, and QA.
+- **Parallel worktree tile runners** (`Conductor`, `Paradev`, `Orca`) isolate sessions into separate worktrees, but stop at *parallel chat tiles*: there is no built-in Kanban backlog, no dependency-aware stage routing, no visual team hierarchy/gateways, and no persistent project memory shared across tasks.
+- **Lightweight Kanban wrappers** (`Vibe Kanban`) give you a board, but lack a mature orchestration engine (anti-abandonment, loop detection, parallel agent replicas, cost/quota-aware routing) and lack structured artifacts or bi-temporal memory.
+- **Single-vendor lock-in &amp; quota walls** stall your work the moment a 5-hour or weekly rate limit hits, with no automatic handoff to another provider.
+
+**Vokia unifies the entire engineering loop** in one local-first desktop app: planning, multi-agent orchestration, isolated worktrees, inline diff &amp; review, artifacts, persistent memory, and multi-provider failover.
 
 ---
 
-## How Vokia compares
+## Features
 
-Most tools in the AI coding orchestrator ecosystem specialize in a single slice — terminal multiplexing (`cmux`), parallel worktree tiles (`Conductor`, `Paradev`, `Orca`), a task board (`Vibe Kanban`), or a single-vendor CLI (`Claude Code Agent Teams`, `OpenCode`). **Vokia's structural advantage** is unifying the entire engineering loop in one local-first desktop workspace:
+<!-- Each row below has a commented <picture> slot ready for a .webp or .gif recording in docs/assets/readme-features/ -->
 
-| Capability | Vokia | Vibe Kanban | Conductor / Paradev / Orca | cmux / Claude Agent Teams | OpenCode / Zed |
-| --- | --- | --- | --- | --- | --- |
-| **Multi-provider CLIs (BYO)** | Claude, Codex, OpenCode, Gemini/ACP | Multi-CLI | Multi-CLI | CLI / Anthropic-centric | Model-agnostic harness / editor |
-| **Git worktree isolation** | Per card & stage + port pool (`4100–4999`) | Per card | Per session / workspace | Worktree or local session | Local workspace |
-| **Backlog, plans & acceptance criteria** | Built-in triage, breakdown & stage routing | Kanban cards | Prompt / workspace tiles | Terminal tasks | Editor / CLI loop |
-| **Visual team & flow orchestration** | `FlowDiagram` + roles, layers & replicas | — | — | Subagent spawning | — |
-| **Developer-in-the-loop controls** | Inline decision cards, live terminal, quotas | Log streaming | Diffs & tiles | Terminal multiplexing | Inline editor / CLI |
-| **Persistent project memory** | Bi-temporal SQLite memory graph + learnings | — | — | Session / repo files | Context pins |
+<table>
+<tr>
+<td width="58%" valign="middle">
 
-### Planned developer-control priorities
+### Mature Multi-Agent Orchestration
 
-- **Review & Git loop:** unified per-worktree diff viewer, inline diff comments routed back to the stage agent, and 1-click merge / PR creation.
-- **Deterministic quality gates:** automatic pre-review checks (`typecheck`, tests, lint) and turn-level Git checkpoints/rewind.
-- **Runtime & multi-project ergonomics:** embedded web preview per worktree port, cross-project attention inbox, dependency-cache syncing, and `Ctrl+K` fast-path runs.
+Hand any request to **Ember**, the built-in coordinator. It routes work to your team leaders (**Axiom**, **Vexa**, **Kairo**, **Sentry**, **Oracle**), executes your visual `FlowDiagram` across **Leadership**, **Implementation**, and **Review** layers with **decision, parallel, and join gateways**, and scales parallel replicas (`backend-2`) with card affinity.
+
+- **Anti-abandonment &amp; loop protection:** automatically resumes agents that stall with open stages or compact mid-turn, and halts after 3 repeated steps, 3 refusals, or 3 turns without progress.
+- **Crash recovery &amp; Advisor:** reconstructs interrupted runs from the delegation chain without duplicating messages, while the built-in **Advisor** recommends model tiers per stage and audits deliveries before closing.
+- **Vokia Decision:** local scoring engine (1/4–4/4 ring) that evaluates prompt, plan, and delegation quality and learns routing from outcomes.
+
+[Anatomy →](#anatomy-of-a-vokia-agent) · [Product Vision →](docs/vokia-visao-de-produto.md)
+
+</td>
+<td width="42%" align="center" valign="middle">
+  <sub>🎬 <i>Recording slot: <code>docs/assets/readme-features/orchestration.webp</code> (or <code>.gif</code>)</i></sub>
+  <!--
+  <picture>
+    <source srcset="docs/assets/readme-features/orchestration.webp" type="image/webp" />
+    <img src="docs/assets/readme-features/orchestration.gif" alt="Visual multi-agent orchestration flow from Ember through team layers and parallel replicas" width="100%" />
+  </picture>
+  -->
+</td>
+</tr>
+<tr>
+<td width="58%" valign="middle">
+
+### Threads, Channels &amp; Structured Cards
+
+Work stays organized instead of disappearing into ephemeral chat windows:
+
+- **Kanban Cards (`T1…Tn`):** Backlog, Ready, In progress, In review, and Done columns with parent/child cards, Fibonacci effort, sprints, labels, acceptance criteria checklists, and human-vs-AI time &amp; cost comparison.
+- **Discord-style Channels &amp; Card Threads:** `#geral`, `#triagem`, `#logs`, custom channels, direct agent chats, and **per-card threads + subthreads** showing live turn plans (`TurnPlan`), subprocess trees, tool labels, and token/cost telemetry.
+- **Mid-turn control:** send `/btw` side-questions without interrupting work, `steer` an active agent mid-turn, or reorder/edit its queued requests.
+
+</td>
+<td width="42%" align="center" valign="middle">
+  <sub>🎬 <i>Recording slot: <code>docs/assets/readme-features/threads-cards.webp</code> (or <code>.gif</code>)</i></sub>
+  <!--
+  <picture>
+    <source srcset="docs/assets/readme-features/threads-cards.webp" type="image/webp" />
+    <img src="docs/assets/readme-features/threads-cards.gif" alt="Kanban cards, Discord-style channels, and per-card agent threads" width="100%" />
+  </picture>
+  -->
+</td>
+</tr>
+<tr>
+<td width="58%" valign="middle">
+
+### Diff &amp; Review Workspace
+
+Inspect and ship agent changes without switching to another tool:
+
+- **Per-card &amp; per-worktree diffs:** switch between any card's worktree and compare base/target refs across **Changes** and **Commit History** (`CommitTreePanel`) tabs.
+- **Inline diff comments:** click any diff line to leave feedback that routes directly back to the responsible agent's thread.
+- **Built-in Git loop:** stage files, commit, checkout branches, sync (pull/push), or undo the last commit right from the review page.
+
+</td>
+<td width="42%" align="center" valign="middle">
+  <sub>🎬 <i>Recording slot: <code>docs/assets/readme-features/diff-review.webp</code> (or <code>.gif</code>)</i></sub>
+  <!--
+  <picture>
+    <source srcset="docs/assets/readme-features/diff-review.webp" type="image/webp" />
+    <img src="docs/assets/readme-features/diff-review.gif" alt="Per-worktree diff viewer with inline comments and commit history" width="100%" />
+  </picture>
+  -->
+</td>
+</tr>
+<tr>
+<td width="58%" valign="middle">
+
+### Artifacts &amp; Execution Plans
+
+Every plan, spec, and generated document becomes a first-class, traceable artifact:
+
+- **6 artifact types:** **Plan**, **Document**, **Specification**, **Checklist**, **Architecture**, and **Decision** — browsable in grid or list views grouped by status (*Needs you*, *Running*, *Ready*, *Done*).
+- **Linked to cards &amp; threads:** plans track stage owners, dependencies (`pos`), and acceptance criteria in real time; agent-created files are indexed automatically as clickable conversation artifacts.
+- **Markdown portability:** export and re-import plans and documents as `.md` files (with structured `vokia-plano` blocks).
+
+</td>
+<td width="42%" align="center" valign="middle">
+  <sub>🎬 <i>Recording slot: <code>docs/assets/readme-features/artifacts.webp</code> (or <code>.gif</code>)</i></sub>
+  <!--
+  <picture>
+    <source srcset="docs/assets/readme-features/artifacts.webp" type="image/webp" />
+    <img src="docs/assets/readme-features/artifacts.gif" alt="Artifacts workspace with execution plans, specs, and Markdown export" width="100%" />
+  </picture>
+  -->
+</td>
+</tr>
+<tr>
+<td width="58%" valign="middle">
+
+### Isolated Git Worktrees &amp; Port Pool
+
+Every active card runs in its own **git worktree** (`vokia/<id>`) with an allocated local port (`VOKIA_PORT` in `4100–4999`). Configure per-project setup and teardown hooks (`VOKIA_WORKTREE_PATH`, `VOKIA_PROJECT_ROOT`, `VOKIA_CARD_ID`, `VOKIA_PORT`) so multiple agents edit, build, and test concurrently without stepping on each other — with automatic cleanup when a card finishes.
+
+</td>
+<td width="42%" align="center" valign="middle">
+  <sub>🎬 <i>Recording slot: <code>docs/assets/readme-features/worktrees.webp</code> (or <code>.gif</code>)</i></sub>
+  <!--
+  <picture>
+    <source srcset="docs/assets/readme-features/worktrees.webp" type="image/webp" />
+    <img src="docs/assets/readme-features/worktrees.gif" alt="Parallel isolated git worktrees with dedicated branches and local ports" width="100%" />
+  </picture>
+  -->
+</td>
+</tr>
+<tr>
+<td width="58%" valign="middle">
+
+### Multi-Project Workspace &amp; Guardrails
+
+Manage multiple local repositories or GitHub clones (`gh`) side-by-side from the left rail — each with its own pinned status, icon, color, team topology, and permission rules:
+
+- **4 Execution Modes:** switch per project between **Planning** (read-only), **Manual** (approve every command), **Auto** (safe local actions auto-approved, risky ones prompt), and **Bypass** — resetting safely to Manual on app restart.
+- **Persistent Action Bar:** always anchored at the bottom center to launch requests (`@agent`, `#card`, `/triar`, `/iniciar`, `/btw`), answer inline decisions, and monitor parallel agents in *Happening now*.
+
+</td>
+<td width="42%" align="center" valign="middle">
+  <sub>🎬 <i>Recording slot: <code>docs/assets/readme-features/multi-project.webp</code> (or <code>.gif</code>)</i></sub>
+  <!--
+  <picture>
+    <source srcset="docs/assets/readme-features/multi-project.webp" type="image/webp" />
+    <img src="docs/assets/readme-features/multi-project.gif" alt="Multi-project rail, execution modes, and persistent Action Bar" width="100%" />
+  </picture>
+  -->
+</td>
+</tr>
+<tr>
+<td width="58%" valign="middle">
+
+### Multi-Provider Brains, Quotas &amp; Auto-Fallback
+
+Run agents on your own CLI subscriptions (**Claude Code**, **Codex** persistent app-server, **OpenCode** ACP, **Gemini / Antigravity** ACP, or custom CLIs) with **Basic / Intermediate / Advanced** tiers and reasoning effort controls. Real quota readers monitor 5-hour, daily, weekly, and monthly windows (warn at 75%, optional auto-pause at 90%, **Economic Mode** tier capping), and automatically fail over to the next provider with a **32 KB handoff packet**.
+
+</td>
+<td width="42%" align="center" valign="middle">
+  <sub>🎬 <i>Recording slot: <code>docs/assets/readme-features/providers.webp</code> (or <code>.gif</code>)</i></sub>
+  <!--
+  <picture>
+    <source srcset="docs/assets/readme-features/providers.webp" type="image/webp" />
+    <img src="docs/assets/readme-features/providers.gif" alt="Multi-provider CLI configuration with model tiers, quota bars, and auto-fallback" width="100%" />
+  </picture>
+  -->
+</td>
+</tr>
+<tr>
+<td width="58%" valign="middle">
+
+### Bi-Temporal Memory Graph &amp; Skill Learning
+
+Persist architectural decisions, module maps, and patterns in a local SQLite **bi-temporal memory graph** (`valid_from`, `valid_until`, `superseded_by`) organized by wings, rooms, and drawers — with fail-closed file verification (`memory_graph_save`) and interactive graph inspection. Background review automatically extracts durable memories and reviewable `SKILL.md` suggestions from real runs.
+
+</td>
+<td width="42%" align="center" valign="middle">
+  <sub>🎬 <i>Recording slot: <code>docs/assets/readme-features/memory-graph.webp</code> (or <code>.gif</code>)</i></sub>
+  <!--
+  <picture>
+    <source srcset="docs/assets/readme-features/memory-graph.webp" type="image/webp" />
+    <img src="docs/assets/readme-features/memory-graph.gif" alt="Bi-temporal SQLite memory graph visualization and skill learning inspector" width="100%" />
+  </picture>
+  -->
+</td>
+</tr>
+</table>
+
+---
+
+## Supported CLIs &amp; Tools
+
+<p align="center">
+  <kbd><img src="https://www.google.com/s2/favicons?domain=claude.ai&sz=64" alt="Claude Code" width="16" valign="middle" /> Claude Code</kbd> &nbsp;
+  <kbd><img src="https://www.google.com/s2/favicons?domain=openai.com&sz=64" alt="Codex" width="16" valign="middle" /> Codex</kbd> &nbsp;
+  <kbd><img src="https://www.google.com/s2/favicons?domain=opencode.ai&sz=64" alt="OpenCode" width="16" valign="middle" /> OpenCode</kbd> &nbsp;
+  <kbd><img src="https://www.google.com/s2/favicons?domain=gemini.google.com&sz=64" alt="Gemini" width="16" valign="middle" /> Gemini / Antigravity</kbd> &nbsp;
+  <kbd>+ any custom CLI</kbd>
+</p>
+
+<p align="center">
+  <sub>Every session receives native MCP tools (<code>list_backlog</code>, <code>read_card</code>, <code>delegate</code>, <code>save_item_plan</code>, <code>submit_for_review</code>, <code>memory_graph_*</code>) and falls back cleanly to <code>vokia-cli</code> (~150 app commands on demand) when native MCP isn't available. Full <strong>PT-BR</strong> &amp; <strong>EN-US</strong> UI, FTS5 global search (<code>Cmd/Ctrl+K</code>), and live usage/cost analytics.</sub>
+</p>
 
 ---
 
@@ -79,58 +264,17 @@ At the center is **how work flows**: your request goes to **Ember**, the only bu
 
 ---
 
-## Features
+## How Vokia compares
 
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### 🧠 Multi-provider brains & automatic fallback
-
-Pick a provider and model tier (**Basic**, **Intermediate**, **Advanced**) per agent — Claude Code, Codex, OpenCode, Gemini/Antigravity, or custom CLIs — with reasoning effort controls, quota tracking, and automatic fallback on rate limits or billing/auth failures.
-
-</td>
-<td width="50%" valign="top">
-
-### 📋 Backlog, plans & stage routing
-
-Turn requests into structured cards (`#plano-pronto`) with Fibonacci effort, acceptance criteria, and multi-stage batches (`#roteiro`). Stages auto-allocate owners (falling back to the team leader), sync progress in real time, and move cards to **In review** when ready.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### 🙋 Inline approvals & final validation
-
-Permission requests, ambiguous product questions, and final review gates (`Concluir` / `Devolver`) surface as structured decision cards right in the conversation and action bar — keeping you in control of risky edits, commands, and merges.
-
-</td>
-<td width="50%" valign="top">
-
-### 🕸️ Orchestration flow & team map
-
-Design visual execution graphs (`FlowDiagram`) connecting teams, roles, layers, and review gates. Watch live agent state (`thinking`, `sending`, `waiting for <Agent>`, `idle`), parallel replicas, and active worktrees on the team map.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### 🧬 Project memory graph & learning
-
-Persist architectural decisions, file maps, and patterns in a local SQLite **memory graph** (`memory_graph_query` / `memory_graph_save`), plus reviewable learning suggestions extracted from real runs.
-
-</td>
-<td width="50%" valign="top">
-
-### 🌐 Channels, threads & bilingual UI
-
-Separate `#geral`, `#triagem`, `#logs`, custom channels, direct agent chats, and card/stage threads — with full **PT-BR** and **EN-US** internationalization (`vue-i18n`), global search (`Cmd/Ctrl+K`), and live usage/cost analytics.
-
-</td>
-</tr>
-</table>
+| Capability | Vokia | Vibe Kanban | Conductor / Paradev / Orca | cmux / Claude Agent Teams | OpenCode / Zed |
+| --- | --- | --- | --- | --- | --- |
+| **Multi-provider CLIs (BYO)** | Claude, Codex, OpenCode, Gemini/ACP + failover | Multi-CLI | Multi-CLI | CLI / Anthropic-centric | Model-agnostic harness / editor |
+| **Git worktree isolation** | Per card &amp; stage + port pool (`4100–4999`) | Per card | Per session / workspace | Worktree or local session | Local workspace |
+| **Backlog, plans &amp; acceptance criteria** | Built-in triage, breakdown, stages &amp; sprints | Kanban cards | Prompt / workspace tiles | Terminal tasks | Editor / CLI loop |
+| **Visual team &amp; flow orchestration** | `FlowDiagram` + gateways, layers, replicas &amp; anti-abandonment | — | — | Subagent spawning | — |
+| **Diff &amp; review loop** | Per-worktree diffs, commit tree, inline comments &amp; Git actions | Log streaming | Diffs &amp; tiles | Terminal multiplexing | Inline editor / CLI |
+| **Artifacts &amp; persistent memory** | 6 artifact types + bi-temporal SQLite memory graph &amp; `SKILL.md` | — | — | Session / repo files | Context pins |
+| **Multi-project &amp; quota guardrails** | Multi-project rail, 4 execution modes, Economic Mode &amp; 32 KB handoff | Basic project list | Workspace switcher | Per-terminal | Per-window |
 
 ---
 
@@ -138,11 +282,11 @@ Separate `#geral`, `#triagem`, `#logs`, custom channels, direct agent chats, and
 
 - **`desktop/`**: Tauri 2 desktop app with **Vue 3 + TypeScript + Tailwind CSS** (`src/`) and **Rust** core (`src-tauri/`).
 - **Rust core (`desktop/src-tauri/src/`)**:
-  - `orchestrator/`: turn execution, continuation engine, batch/flow routing, prompts, validation, and session lifecycle.
+  - `orchestrator/` &amp; `orchestration/`: turn execution, continuation engine, batch/flow routing, Advisor, anti-abandonment, loop detection, and session lifecycle.
   - `mcp/`: built-in local MCP server (`tools/mod.rs`, `backlog.rs`, `coordination.rs`, `artifacts.rs`) + `bin/vokia_cli.rs` CLI fallback.
-  - `providers.rs` & `claude/` / `codex_app_server/` / `orchestrator/adapters/`: provider registry, ACP/JSONL/App-Server adapters, and usage readers.
-  - `db/`: local SQLite persistence, migrations, backlog, plan artifacts, channels, memory graph, and usage telemetry.
-  - `permissions/` & `projects/`: permission broker, git worktrees, branches, and workspace inspection.
+  - `providers/` &amp; `orchestrator/adapters/`: provider registry, ACP/JSONL/App-Server adapters, fallback chain, and real usage/quota readers.
+  - `db/`: local SQLite persistence with FTS5 search, migrations, backlog, plan artifacts, channels, bi-temporal memory graph, and usage telemetry.
+  - `permissions/` &amp; `projects/`: permission broker, git worktrees, branches, and workspace inspection.
 - **Frontend (`desktop/src/`)**:
   - Unidirectional flow: `Component → Pinia Store (useX.ts) → Service (xApi.ts) → Tauri IPC`.
   - Design tokens in `desktop/src/styles/tokens.css` and complete `pt-BR` / `en-US` dictionaries in `desktop/src/i18n/locales/`.
@@ -153,7 +297,7 @@ Separate `#geral`, `#triagem`, `#logs`, custom channels, direct agent chats, and
 
 ### Prerequisites
 
-- **Node.js** (20+) & **npm**
+- **Node.js** (20+) &amp; **npm**
 - **Rust** (`stable` toolchain)
 - At least one supported CLI installed and authenticated (e.g., `claude`, `codex`, `opencode`, or `gemini`)
 
@@ -167,7 +311,7 @@ npm run tauri:dev
 
 *(Auto-updater checks are disabled in dev mode.)*
 
-### Checks & local build
+### Checks &amp; local build
 
 ```bash
 # Frontend typecheck & production bundle
@@ -203,3 +347,4 @@ npm run tauri:build
 ## Documentation
 
 - [Product Vision (`docs/vokia-visao-de-produto.md`)](docs/vokia-visao-de-produto.md)
+- [Roadmap (`docs/roadmap.md`)](docs/roadmap.md)
