@@ -23,7 +23,8 @@ use crate::provider_auth::{
 };
 use crate::provider_env::{ProviderEnvRegistry, ProviderEnvVarView};
 use crate::providers::{
-    parse_codex_models_cache, parse_json_models, parse_models_lines, validate_reasoning_effort,
+    parse_claude_initialize_models, parse_codex_models_cache, parse_json_models,
+    parse_models_lines, validate_reasoning_effort,
     ModelTier, ProviderConfig, ProviderProtocol, ProviderRegistry,
 };
 use crate::state::AppState;
@@ -600,7 +601,9 @@ pub(crate) async fn discover_provider_models_exec(
     let provider = providers.get(&id).map_err(|error| error.to_string())?;
     let cached = provider.models.clone();
 
-    let live_result: Result<Vec<String>, String> = if matches!(
+    let live_result: Result<Vec<String>, String> = if provider.protocol == ProviderProtocol::ClaudeLive {
+        discover_claude_models(&provider.default_command).await
+    } else if matches!(
         provider.protocol,
         ProviderProtocol::CodexAppServer | ProviderProtocol::Acp
     ) {
@@ -638,6 +641,17 @@ pub(crate) async fn discover_provider_models_exec(
                         .as_ref()
                         .and_then(|d| d.json_path.as_deref());
                     discover_from_cache_file(cache_file, json_path)
+                } else if let Some(discovery) = provider
+                    .discovery
+                    .as_ref()
+                    .filter(|d| !d.args.is_empty())
+                {
+                    discover_from_command(
+                        &provider.default_command,
+                        &discovery.args,
+                        discovery.json_path.as_deref(),
+                    )
+                    .await
                 } else {
                     rpc_fallback.unwrap_or_else(|| Ok(Vec::new()))
                 }
@@ -981,6 +995,43 @@ fn discover_from_cache_file(
     } else {
         parse_codex_models_cache(&text)
     }
+}
+
+async fn discover_claude_models(default_command: &str) -> Result<Vec<String>, String> {
+    let (program_path, mut args) = resolve_program(default_command)?;
+    args.extend([
+        "-p".to_string(),
+        "--input-format".to_string(),
+        "stream-json".to_string(),
+        "--output-format".to_string(),
+        "stream-json".to_string(),
+        "--verbose".to_string(),
+        "--permission-mode".to_string(),
+        "bypassPermissions".to_string(),
+    ]);
+    let init_request =
+        "{\"type\":\"control_request\",\"request_id\":\"vokia-init\",\"request\":{\"subtype\":\"initialize\"}}\n";
+    let output = run_bounded_process_for_provider(
+        "claude",
+        &program_path,
+        &args,
+        Some(init_request),
+        Duration::from_secs(DISCOVER_TIMEOUT_SECS),
+    )
+    .await?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    for line in stdout.lines() {
+        if let Some(models) = parse_claude_initialize_models(line) {
+            if !models.is_empty() {
+                return Ok(models);
+            }
+        }
+    }
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("claude initialize retornou erro: {}", stderr.trim()));
+    }
+    Ok(Vec::new())
 }
 
 async fn discover_from_command(

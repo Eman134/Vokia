@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use super::super::config::ProviderConfig;
 use super::super::effort::ReasoningEffortSpec;
-use super::super::model::{AuthFlowKind, EffortMode, ModelEffortRule, ModelGroupingMode, ModelTiers, ProviderAuthFlowSpec, ProviderAuthProbe, ProviderEnvPreset, ProviderLogoutSpec, ProviderProtocol, ToolTransport};
-use super::{default_auth_diagnostics, default_model_unavailable_patterns, default_rate_limit_patterns, vec_str};
+use super::super::model::{AuthFlowKind, EffortMode, ModelEffortRule, ModelGroupingMode, ProviderAuthFlowSpec, ProviderAuthProbe, ProviderEnvPreset, ProviderLogoutSpec, ProviderProtocol, ToolTransport};
+use super::{default_auth_diagnostics, default_model_unavailable_patterns, default_rate_limit_patterns, empty_tiers, vec_str};
 
 pub(super) fn claude() -> ProviderConfig {
     ProviderConfig {
@@ -13,14 +13,10 @@ pub(super) fn claude() -> ProviderConfig {
         disabled_reason: None,
         protocol: ProviderProtocol::ClaudeLive,
         default_command: "claude".to_string(),
-        default_model: "haiku".to_string(),
-        models: vec_str(&["haiku", "sonnet", "opus"]),
+        default_model: String::new(),
+        models: Vec::new(),
         free_models: Vec::new(),
-        tiers: ModelTiers {
-            basic: "haiku".to_string(),
-            intermediate: "sonnet".to_string(),
-            advanced: "opus".to_string(),
-        },
+        tiers: empty_tiers(),
         supports_mcp: true,
         tool_transport: Some(ToolTransport::McpNative),
         has_native_web_search: true,

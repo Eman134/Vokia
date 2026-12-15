@@ -2272,6 +2272,14 @@
     }
   },
   "providers": {
+    "updates": {
+      "popupTitle": "Provider updates available",
+      "popupSubtitle": "{count} CLI update available | {count} CLI updates available",
+      "install": "Install",
+      "installAll": "Update all",
+      "installing": "Installing…",
+      "dismiss": "Dismiss"
+    },
     "problem": {
       "missingTitle": "{provider} not found",
       "missingText": "Some agents use {provider}, but its CLI was not found. Install it with the command below, then check again.",

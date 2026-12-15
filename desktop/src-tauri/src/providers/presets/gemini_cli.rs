@@ -1,6 +1,6 @@
 use super::super::config::ProviderConfig;
-use super::super::model::{AuthFlowKind, ModelGroupingMode, ModelTiers, ProviderAuthFlowSpec, ProviderAuthProbe, ProviderEnvPreset, ProviderProtocol, ToolTransport};
-use super::{default_auth_diagnostics, default_rate_limit_patterns, vec_str};
+use super::super::model::{AuthFlowKind, ModelDiscoveryConfig, ModelGroupingMode, ProviderAuthFlowSpec, ProviderAuthProbe, ProviderEnvPreset, ProviderProtocol, ToolTransport};
+use super::{default_auth_diagnostics, default_rate_limit_patterns, empty_tiers, vec_str};
 
 pub(super) fn gemini_cli() -> ProviderConfig {
     ProviderConfig {
@@ -10,14 +10,10 @@ pub(super) fn gemini_cli() -> ProviderConfig {
         disabled_reason: None,
         protocol: ProviderProtocol::Acp,
         default_command: "gemini".to_string(),
-        default_model: "gemini-2.5-pro".to_string(),
-        models: vec_str(&["gemini-2.5-pro", "gemini-2.5-flash"]),
+        default_model: String::new(),
+        models: Vec::new(),
         free_models: Vec::new(),
-        tiers: ModelTiers {
-            basic: "gemini-2.5-flash".to_string(),
-            intermediate: "gemini-2.5-pro".to_string(),
-            advanced: "gemini-2.5-pro".to_string(),
-        },
+        tiers: empty_tiers(),
         supports_mcp: true,
         tool_transport: Some(ToolTransport::McpNative),
         has_native_web_search: true,
@@ -30,7 +26,11 @@ pub(super) fn gemini_cli() -> ProviderConfig {
             "not available for your account",
             "model is not supported",
         ]),
-        discovery: None,
+        discovery: Some(ModelDiscoveryConfig {
+            args: vec_str(&["--list-models"]),
+            json_path: None,
+            cache_file: None,
+        }),
         generic: None,
         model_grouping: ModelGroupingMode::Flat,
         effort: None,

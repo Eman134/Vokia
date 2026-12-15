@@ -216,6 +216,8 @@ pub(crate) fn run() {
             commands::providers::save_provider,
             commands::providers::delete_provider,
             commands::providers::discover_provider_models,
+            commands::provider_updates::check_provider_updates,
+            commands::provider_updates::install_provider_update,
             commands::providers::inspect_cli,
             commands::providers::build_setup_prompt,
             commands::providers::test_provider_config,
@@ -308,6 +310,16 @@ pub(crate) fn run() {
         .build(tauri::generate_context!())
         .expect("falha ao iniciar o app Vokia")
         .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Reopen {
+                has_visible_windows,
+                ..
+            } = event
+            {
+                if !has_visible_windows {
+                    let _ = shell::show_main_window(app);
+                }
+            }
             if matches!(event, RunEvent::Exit) {
                 let state = app.state::<AppState>();
                 let _ = orchestrator::graceful_shutdown(app, &state);

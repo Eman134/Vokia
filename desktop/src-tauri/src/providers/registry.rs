@@ -116,7 +116,11 @@ impl ProviderRegistry {
 
     pub fn update_cached_models(&self, id: &str, models: Vec<String>) -> Result<(), ProviderError> {
         self.commit(|providers| {
-            find_mut(providers, id)?.models = models;
+            let target = find_mut(providers, id)?;
+            target.models = models.clone();
+            if !models.is_empty() {
+                sync_model_defaults_from_discovered(target, &models);
+            }
             Ok(())
         })
     }
@@ -150,6 +154,54 @@ pub(super) fn load_failed(file: &Path, detail: impl Display) -> ProviderError {
         "Não foi possível carregar os provedores de {}: {detail}.",
         file.display()
     ))
+}
+
+fn pick_tier_model(models: &[String], keywords: &[&str], fallback: &str) -> String {
+    for kw in keywords {
+        if let Some(found) = models.iter().find(|m| m.to_ascii_lowercase().contains(kw)) {
+            return found.clone();
+        }
+    }
+    fallback.to_string()
+}
+
+fn sync_model_defaults_from_discovered(target: &mut ProviderConfig, models: &[String]) {
+    let has_model = |value: &str| !value.trim().is_empty() && models.iter().any(|m| m == value.trim());
+
+    if !has_model(&target.default_model) {
+        target.default_model = models[0].clone();
+    }
+    if !has_model(&target.tiers.basic) {
+        target.tiers.basic = pick_tier_model(
+            models,
+            &["flash-lite", "flash", "haiku", "mini", "fast", "low"],
+            &target.default_model,
+        );
+    }
+    if !has_model(&target.tiers.intermediate) {
+        target.tiers.intermediate = pick_tier_model(
+            models,
+            &["sonnet", "pro", "medium"],
+            &target.default_model,
+        );
+    }
+    if !has_model(&target.tiers.advanced) {
+        target.tiers.advanced = pick_tier_model(
+            models,
+            &["opus", "fable", "max", "high", "ultra"],
+            &models[0],
+        );
+    }
+    if target.free_models.is_empty() {
+        let free: Vec<String> = models
+            .iter()
+            .filter(|m| m.to_ascii_lowercase().ends_with("-free"))
+            .cloned()
+            .collect();
+        if !free.is_empty() {
+            target.free_models = free;
+        }
+    }
 }
 
 fn find_mut<'a>(providers: &'a mut [ProviderConfig], id: &str) -> Result<&'a mut ProviderConfig, ProviderError> {

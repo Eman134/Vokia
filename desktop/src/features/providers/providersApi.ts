@@ -43,6 +43,8 @@ const LOGOUT_PROVIDER_COMMAND = 'logout_provider'
 const LIST_PROVIDER_ENV_COMMAND = 'list_provider_env'
 const SET_PROVIDER_ENV_COMMAND = 'set_provider_env'
 const DELETE_PROVIDER_ENV_COMMAND = 'delete_provider_env'
+const CHECK_PROVIDER_UPDATES_COMMAND = 'check_provider_updates'
+const INSTALL_PROVIDER_UPDATE_COMMAND = 'install_provider_update'
 
 export type ProviderConnectionStatus = 'connected' | 'signed-out' | 'missing' | 'error'
 export type ProviderDiagnosticState = 'not_installed' | 'installed_signed_out' | 'connected' | 'error'
@@ -338,6 +340,35 @@ export function setProviderEnv(
   return invoke<ProviderEnvVarView>(SET_PROVIDER_ENV_COMMAND, { id, key, value, sensitive })
 }
 
+export interface ProviderUpdateInfo {
+  id: string
+  label: string
+  installed: boolean
+  currentVersion: string | null
+  latestVersion: string | null
+  hasUpdate: boolean
+  updateCommand: string | null
+  error: string | null
+}
+
+export interface InstallProviderUpdateResult {
+  id: string
+  ok: boolean
+  previousVersion: string | null
+  currentVersion: string | null
+  models: string[]
+  output: string
+  error: string | null
+}
+
 export function deleteProviderEnv(id: string, key: string): Promise<boolean> {
   return invoke<boolean>(DELETE_PROVIDER_ENV_COMMAND, { id, key })
+}
+
+export function checkProviderUpdates(id?: string): Promise<ProviderUpdateInfo[]> {
+  return invoke<ProviderUpdateInfo[]>(CHECK_PROVIDER_UPDATES_COMMAND, { id: id ?? null })
+}
+
+export function installProviderUpdate(id: string): Promise<InstallProviderUpdateResult> {
+  return invoke<InstallProviderUpdateResult>(INSTALL_PROVIDER_UPDATE_COMMAND, { id })
 }

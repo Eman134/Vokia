@@ -7,7 +7,15 @@ mod opencode;
 use crate::agents::CliPreset;
 
 use super::config::ProviderConfig;
-use super::model::ProviderAuthDiagnosticRules;
+use super::model::{ModelTiers, ProviderAuthDiagnosticRules};
+
+pub(super) fn empty_tiers() -> ModelTiers {
+    ModelTiers {
+        basic: String::new(),
+        intermediate: String::new(),
+        advanced: String::new(),
+    }
+}
 
 pub(crate) fn initial_presets() -> Vec<CliPreset> {
     initial_providers()

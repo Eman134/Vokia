@@ -20,7 +20,10 @@ pub use effort::{ReasoningEffortSpec, effort_rank, validate_reasoning_effort};
 pub use config::ProviderConfig;
 pub use registry::ProviderRegistry;
 pub(crate) use presets::initial_presets;
-pub use model_lists::{parse_models_lines, parse_codex_models_cache, parse_json_models};
+pub use model_lists::{
+    parse_claude_initialize_models, parse_codex_models_cache, parse_json_models,
+    parse_models_lines,
+};
 #[cfg(test)]
 pub use model::{GenericCliSpec, ProviderAuthProbe};
 #[cfg(test)]

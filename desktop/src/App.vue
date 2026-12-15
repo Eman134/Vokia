@@ -26,6 +26,8 @@ import { usePtyTerminals } from './features/terminal/usePtyTerminals'
 import { useBacklog } from './features/backlog/useBacklog'
 import UpdatePrompt from './features/updater/UpdatePrompt.vue'
 import { useUpdater } from './features/updater/useUpdater'
+import ProviderUpdatePrompt from './features/providers/ProviderUpdatePrompt.vue'
+import { useProviders } from './features/providers/useProviders'
 import { useUsage } from './features/usage/useUsage'
 import { useLimitNotices } from './features/usage/useLimitNotices'
 import { useMoments } from './features/balloon/useMoments'
@@ -55,6 +57,7 @@ const globalSearch = useGlobalSearch()
 const quickRun = useQuickRun()
 const ptyTerminals = usePtyTerminals()
 const updater = useUpdater()
+const providers = useProviders()
 const usage = useUsage()
 const limitNotices = useLimitNotices()
 const moments = useMoments()
@@ -217,6 +220,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
 onMounted(connection.start)
 onMounted(() => void appPreferences.load())
 onMounted(providerProblems.refresh)
+onMounted(() => void providers.startStartupSync())
 onMounted(updater.startAutoCheck)
 onMounted(usage.start)
 onMounted(limitNotices.start)
@@ -310,6 +314,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   <QuickRunDialog />
   <TerminalModelPalette />
   <ProviderProblemsCard />
+  <ProviderUpdatePrompt />
   <UpdatePrompt />
   <CelebrationOverlay />
   <GuidedTourOverlay />

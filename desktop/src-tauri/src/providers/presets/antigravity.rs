@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use super::super::config::ProviderConfig;
 use super::super::effort::ReasoningEffortSpec;
-use super::super::model::{AuthFlowKind, EffortMode, ModelDiscoveryConfig, ModelGroupingMode, ModelTiers, ProviderAuthFlowSpec, ProviderAuthProbe, ProviderEnvPreset, ProviderLogoutSpec, ProviderProtocol, ToolTransport};
-use super::{default_auth_diagnostics, default_model_unavailable_patterns, default_rate_limit_patterns, vec_str};
+use super::super::model::{AuthFlowKind, EffortMode, ModelDiscoveryConfig, ModelGroupingMode, ProviderAuthFlowSpec, ProviderAuthProbe, ProviderEnvPreset, ProviderLogoutSpec, ProviderProtocol, ToolTransport};
+use super::{default_auth_diagnostics, default_model_unavailable_patterns, default_rate_limit_patterns, empty_tiers, vec_str};
 
 pub(super) fn antigravity() -> ProviderConfig {
     ProviderConfig {
@@ -13,19 +13,10 @@ pub(super) fn antigravity() -> ProviderConfig {
         disabled_reason: None,
         protocol: ProviderProtocol::Acp,
         default_command: "agy".to_string(),
-        default_model: "gemini-4-hydrogen-medium".to_string(),
-        models: vec_str(&[
-            "gemini-4-hydrogen-medium",
-            "gemini-4-neon-medium",
-            "gemini-4-argon-medium",
-            "gemini-3.8-flash-medium",
-        ]),
+        default_model: String::new(),
+        models: Vec::new(),
         free_models: Vec::new(),
-        tiers: ModelTiers {
-            basic: "gemini-3.8-flash-medium".to_string(),
-            intermediate: "gemini-4-argon-medium".to_string(),
-            advanced: "gemini-4-hydrogen-medium".to_string(),
-        },
+        tiers: empty_tiers(),
         supports_mcp: true,
         tool_transport: Some(ToolTransport::McpNative),
         has_native_web_search: true,

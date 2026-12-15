@@ -52,6 +52,7 @@ impl ProviderConfig {
             self.label = seed.label.clone();
             changed = true;
         }
+        changed |= fill(&mut self.discovery, &seed.discovery);
         changed |= fill(&mut self.effort, &seed.effort);
         changed |= fill(&mut self.auth_probe, &seed.auth_probe);
         changed |= fill_list(&mut self.auth_flows, &seed.auth_flows);

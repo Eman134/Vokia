@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use super::super::config::ProviderConfig;
 use super::super::effort::ReasoningEffortSpec;
-use super::super::model::{AuthFlowKind, EffortMode, ModelDiscoveryConfig, ModelGroupingMode, ModelTiers, ProviderAuthFlowSpec, ProviderAuthProbe, ProviderEnvPreset, ProviderLogoutSpec, ProviderProtocol, ToolTransport};
-use super::{default_auth_diagnostics, default_model_unavailable_patterns, default_rate_limit_patterns, vec_str};
+use super::super::model::{AuthFlowKind, EffortMode, ModelDiscoveryConfig, ModelGroupingMode, ProviderAuthFlowSpec, ProviderAuthProbe, ProviderEnvPreset, ProviderLogoutSpec, ProviderProtocol, ToolTransport};
+use super::{default_auth_diagnostics, default_model_unavailable_patterns, default_rate_limit_patterns, empty_tiers, vec_str};
 
 pub(super) fn opencode() -> ProviderConfig {
     ProviderConfig {
@@ -13,19 +13,10 @@ pub(super) fn opencode() -> ProviderConfig {
         disabled_reason: None,
         protocol: ProviderProtocol::Acp,
         default_command: "opencode".to_string(),
-        default_model: "openai/gpt-6-astra".to_string(),
-        models: vec_str(&[
-            "opencode/big-pickle",
-            "openai/gpt-6-astra",
-            "openai/gpt-5.6-luna",
-            "openai/gpt-5.4-mini",
-        ]),
-        free_models: vec_str(&["opencode/big-pickle"]),
-        tiers: ModelTiers {
-            basic: "openai/gpt-5.4-mini".to_string(),
-            intermediate: "openai/gpt-5.6-luna".to_string(),
-            advanced: "openai/gpt-6-astra".to_string(),
-        },
+        default_model: String::new(),
+        models: Vec::new(),
+        free_models: Vec::new(),
+        tiers: empty_tiers(),
         supports_mcp: true,
         tool_transport: Some(ToolTransport::McpNative),
         has_native_web_search: false,

@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use super::super::config::ProviderConfig;
 use super::super::effort::ReasoningEffortSpec;
-use super::super::model::{AuthFlowKind, EffortMode, ModelDiscoveryConfig, ModelGroupingMode, ModelTiers, ProviderAuthFlowSpec, ProviderAuthProbe, ProviderEnvPreset, ProviderLogoutSpec, ProviderProtocol, ToolTransport};
-use super::{default_auth_diagnostics, default_model_unavailable_patterns, default_rate_limit_patterns, vec_str};
+use super::super::model::{AuthFlowKind, EffortMode, ModelDiscoveryConfig, ModelGroupingMode, ProviderAuthFlowSpec, ProviderAuthProbe, ProviderEnvPreset, ProviderLogoutSpec, ProviderProtocol, ToolTransport};
+use super::{default_auth_diagnostics, default_model_unavailable_patterns, default_rate_limit_patterns, empty_tiers, vec_str};
 
 pub(super) fn codex() -> ProviderConfig {
     let mut codex_effort_map = BTreeMap::new();
@@ -16,14 +16,10 @@ pub(super) fn codex() -> ProviderConfig {
         disabled_reason: None,
         protocol: ProviderProtocol::CodexAppServer,
         default_command: "codex".to_string(),
-        default_model: "gpt-6-luna".to_string(),
-        models: vec_str(&["gpt-6-luna", "gpt-5.6-terra", "gpt-5.6-luna"]),
+        default_model: String::new(),
+        models: Vec::new(),
         free_models: Vec::new(),
-        tiers: ModelTiers {
-            basic: "gpt-5.6-luna".to_string(),
-            intermediate: "gpt-5.6-terra".to_string(),
-            advanced: "gpt-6-luna".to_string(),
-        },
+        tiers: empty_tiers(),
         supports_mcp: true,
         tool_transport: Some(ToolTransport::McpNative),
         has_native_web_search: true,
