@@ -1,8 +1,16 @@
-use super::*;
-use crate::agents::Agent;
-use crate::db::{DbState, NewProject};
-use crate::mcp::support;
+use std::path::PathBuf;
 use tauri::Manager;
+use crate::agents::Agent;
+use crate::db::DbState;
+use crate::session_key::SessionKey;
+use super::super::fallback::OverrideReason;
+use super::handoff::{detect_previous_provider, record_provider_switch_card_activity};
+use super::provider_session::{decode_provider_session, encode_provider_session};
+use super::session::AgentSession;
+use super::session_store::{Attempt, Place, SessionStore};
+use super::tool_access::tool_scope;
+use crate::db::NewProject;
+use crate::mcp::support;
 
 #[test]
 fn tok4_provider_sessions_are_scoped_and_prefixed_ids_are_not_claude_resumes() {

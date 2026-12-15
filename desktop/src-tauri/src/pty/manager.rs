@@ -156,6 +156,20 @@ struct PtySession {
     replay: Arc<Mutex<VecDeque<u8>>>,
 }
 
+/// Evita iniciar o replay no meio de um caractere UTF-8 multi-byte ou sequência ANSI cortada.
+fn replay_safe_start(bytes: &[u8]) -> usize {
+    let mut start = 0;
+    if bytes.len() >= MAX_REPLAY_BYTES {
+        if let Some(pos) = bytes.iter().take(512).position(|&b| b == b'\n') {
+            start = pos + 1;
+        }
+    }
+    while start < bytes.len() && (bytes[start] & 0b1100_0000) == 0b1000_0000 {
+        start += 1;
+    }
+    start
+}
+
 impl PtySession {
     fn snapshot(&self, include_replay: bool) -> PtySessionInfo {
         let mut info = self
@@ -179,7 +193,8 @@ impl PtySession {
             let guard = self.replay.lock().unwrap_or_else(PoisonError::into_inner);
             if !guard.is_empty() {
                 let bytes: Vec<u8> = guard.iter().copied().collect();
-                info.replay_base64 = Some(BASE64.encode(bytes));
+                let start = replay_safe_start(&bytes);
+                info.replay_base64 = Some(BASE64.encode(&bytes[start..]));
             }
         }
         info
@@ -1277,5 +1292,18 @@ mod tests {
         );
         drop(writer);
         std::mem::forget(pair.master);
+    }
+
+    #[test]
+    fn replay_safe_start_skips_utf8_continuation_and_wrapped_partial_line() {
+        // Simula buffer cortado no meio de um caractere UTF-8 multi-byte ('📁' = F0 9F 93 81).
+        let broken = [0x9F, 0x93, 0x81, b'a', b'b'];
+        assert_eq!(replay_safe_start(&broken), 3);
+
+        // Quando o ring buffer atingiu MAX_REPLAY_BYTES, avança para depois do primeiro '\n'.
+        let mut wrapped = vec![b'x'; MAX_REPLAY_BYTES];
+        wrapped[10] = b'\n';
+        wrapped[11] = b'y';
+        assert_eq!(replay_safe_start(&wrapped), 11);
     }
 }
