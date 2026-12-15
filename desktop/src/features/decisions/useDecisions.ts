@@ -30,6 +30,9 @@ export interface ResolvedEntry {
   message: string
   decisionId: number | null
   sent: boolean
+  answer: string | null
+  card?: PanelCard
+  inPanel?: boolean
 }
 
 interface Awaiting {
@@ -63,6 +66,22 @@ export const useDecisions = defineStore('decisions', () => {
     return projectId === null || projectId === (projects.selected?.id ?? null)
   }
 
+  function toPanelCard(decision: VokiaDecision): PanelCard {
+    return {
+      key: `decisao-${decision.id}`,
+      kind: decision.kind,
+      agent: decision.agent,
+      title: decision.title,
+      detail: decision.detail,
+      options: decision.options,
+      questions: decision.questions ?? [],
+      decisionId: decision.id,
+      permissionId: null,
+      itemId: decision.itemId ?? null,
+      channelId: decision.channelId ?? null,
+    }
+  }
+
   const cards = computed<PanelCard[]>(() => [
     ...feed.projectPermissions.map((permission) => ({
       key: `permissao-${permission.id}`,
@@ -79,19 +98,7 @@ export const useDecisions = defineStore('decisions', () => {
     })),
     ...pending.value
       .filter((decision) => belongsToSelectedProject(decision.projectId))
-      .map((decision) => ({
-        key: `decisao-${decision.id}`,
-        kind: decision.kind,
-        agent: decision.agent,
-        title: decision.title,
-        detail: decision.detail,
-        options: decision.options,
-        questions: decision.questions ?? [],
-        decisionId: decision.id,
-        permissionId: null,
-        itemId: decision.itemId ?? null,
-        channelId: decision.channelId ?? null,
-      })),
+      .map(toPanelCard),
   ])
   const pendingCount = computed(() => cards.value.length)
 
@@ -130,10 +137,23 @@ export const useDecisions = defineStore('decisions', () => {
       return
     }
     pending.value = pending.value.filter((candidate) => candidate.id !== id)
-    resolved.value.push({ key: `decisao-${id}`, message, decisionId: id, sent: false })
+    resolved.value.push({
+      key: `decisao-${id}`,
+      message,
+      decisionId: id,
+      sent: false,
+      answer: text,
+      card: toPanelCard(decision),
+      inPanel: true,
+    })
     logAnswer({ decisionId: id, text, kind: 'answered' })
     logs.recordDecisionAnswer(id, text)
-    awaiting.set(id, { decision, answer: text, timer: setTimeout(() => void send(id), UNDO_WINDOW_MS) })
+    if (decision.kind === 'consentimento') {
+      awaiting.set(id, { decision, answer: text, timer: setTimeout(() => {}, 0) })
+      void send(id)
+    } else {
+      awaiting.set(id, { decision, answer: text, timer: setTimeout(() => void send(id), UNDO_WINDOW_MS) })
+    }
   }
 
   function dismiss(id: number, message = t('decisions.dismissedDefault')): void {
@@ -142,9 +162,24 @@ export const useDecisions = defineStore('decisions', () => {
       return
     }
     pending.value = pending.value.filter((candidate) => candidate.id !== id)
-    resolved.value.push({ key: `decisao-${id}`, message, decisionId: id, sent: false })
+    resolved.value.push({
+      key: `decisao-${id}`,
+      message,
+      decisionId: id,
+      sent: false,
+      answer: null,
+      card: toPanelCard(decision),
+      inPanel: true,
+    })
     logAnswer({ decisionId: id, text: '', kind: 'answered' })
     awaiting.set(id, { decision, answer: null, timer: setTimeout(() => void send(id), UNDO_WINDOW_MS) })
+  }
+
+  function flush(id: number): void {
+    const entry = awaiting.get(id)
+    if (entry === undefined) return
+    clearTimeout(entry.timer)
+    void send(id)
   }
 
   async function send(id: number): Promise<void> {
@@ -183,14 +218,17 @@ export const useDecisions = defineStore('decisions', () => {
 
   function answerPermission(id: string, allow: boolean, message: string, always = false): void {
     void feed.decidePermission(id, allow, always)
-    resolved.value.push({ key: `permissao-${id}`, message, decisionId: null, sent: true })
+    resolved.value.push({ key: `permissao-${id}`, message, decisionId: null, sent: true, answer: message })
   }
 
   function setOpen(next: boolean): void {
     open.value = next
     balloons.setPanelOpen(next)
     if (!next) {
-      resolved.value = resolved.value.filter((entry) => !entry.sent)
+      for (const entry of resolved.value) {
+        if (entry.sent) entry.inPanel = false
+      }
+      resolved.value = resolved.value.filter((entry) => !entry.sent || entry.card !== undefined)
     }
   }
 
@@ -205,7 +243,7 @@ export const useDecisions = defineStore('decisions', () => {
     awaiting.clear()
   }
 
-  return { pending, resolved, answerLog, answerLogTotal, cards, pendingCount, open, apply, restore, answer, dismiss, undo, answerPermission, setOpen, toggle, stop }
+  return { pending, resolved, answerLog, answerLogTotal, cards, pendingCount, open, apply, restore, answer, dismiss, flush, undo, answerPermission, setOpen, toggle, stop }
 })
 
 export function registerDecisionEvents(): void {

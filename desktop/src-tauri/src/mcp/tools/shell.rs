@@ -116,19 +116,24 @@ async fn execute(app: &AppHandle, binding: &Binding, shell: &ShellAccess, comman
 }
 
 fn shell_env_for_project(app: &AppHandle, project_id: i64) -> Vec<(String, String)> {
+    let mut envs = Vec::new();
+    if let Ok(app_dir) = app.path().app_data_dir() {
+        let temp_dir = app_dir.join("temp");
+        let _ = std::fs::create_dir_all(&temp_dir);
+        envs.push(("VOKIA_TEMP_DIR".to_string(), temp_dir.to_string_lossy().into_owned()));
+    }
     let db_state = app.state::<crate::db::DbState>();
-    let Ok(db) = db_state.require() else {
-        return Vec::new();
-    };
-    let Ok(project) = db.project(project_id) else {
-        return Vec::new();
-    };
-    crate::projects::worktree::cargo_target_env(
-        std::path::Path::new(&project.path),
-        project.worktree_cache_rust,
-    )
-    .into_iter()
-    .collect()
+    if let Ok(db) = db_state.require() {
+        if let Ok(project) = db.project(project_id) {
+            if let Some(cargo_env) = crate::projects::worktree::cargo_target_env(
+                std::path::Path::new(&project.path),
+                project.worktree_cache_rust,
+            ) {
+                envs.push(cargo_env);
+            }
+        }
+    }
+    envs
 }
 
 async fn authorize(app: &AppHandle, binding: &Binding, shell: &ShellAccess, command: &str) -> PermissionVerdict {

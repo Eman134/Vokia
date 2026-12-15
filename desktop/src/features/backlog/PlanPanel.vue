@@ -22,7 +22,6 @@ import PlanSlotPicker from './PlanSlotPicker.vue'
 import {
   DEFAULT_DEPTH,
   DEFAULT_DETAIL_LEVEL,
-  NO_PLAN_TEXT,
   PLAN_TAB_BY_ACTION,
   PLAN_STEPS,
   REVIEWED_PLAN_META,
@@ -98,7 +97,7 @@ function onCardAction(action: TaskCardAction): void {
 <template>
   <div class="flex flex-col gap-3" :class="simplified && SIMPLIFIED_FRAME" data-testid="plan-panel">
     <template v-if="current.state === 'vazio' && simplified">
-      <p class="text-control text-ink">{{ NO_PLAN_TEXT }}</p>
+      <p class="text-control text-ink">{{ t('backlog.plan.noPlanText') }}</p>
       <p v-if="current.error" class="text-small text-danger">{{ current.error }}</p>
       <BacklogPlanActions :action="TRIAGE_ACTION" @action="onCardAction" />
     </template>

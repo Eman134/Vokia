@@ -30,7 +30,7 @@ import { DEFAULT_VIEW, readView, writeView, type ArtifactsView } from './artifac
 import PlanArtifact from './PlanArtifact.vue'
 import PlanCard from './PlanCard.vue'
 import PlanImportDialog from './PlanImportDialog.vue'
-import { planChip, planProgress, stagesOf } from './planProgress'
+import { planChip, planProgressOrCriteria, stagesOf } from './planProgress'
 import { useArtifacts } from './useArtifacts'
 
 const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col gap-4.5 overflow-y-auto ${PAGE_INSET_CLASSES}`
@@ -268,8 +268,14 @@ function chipOf(entry: CatalogEntry): ReturnType<typeof planChip> | undefined {
 
 function progressOf(entry: CatalogEntry): string | undefined {
   if (entry.plan) {
-    const progress = planProgress(entry.plan.stages)
-    return progress ? t('artifacts.progressStages', { done: progress.done, total: progress.total }) : undefined
+    const progress = planProgressOrCriteria(
+      entry.plan.stages,
+      artifacts.progress[planArtifactId(entry.plan.item.id)],
+      entry.plan.item.criteria,
+    )
+    if (!progress) return undefined
+    const key = progress.kind === 'stages' ? 'artifacts.progressStages' : 'artifacts.progressCriteria'
+    return t(key, { done: progress.done, total: progress.total })
   }
   const checklist = entry.document ? artifacts.progress[entry.document.id] : undefined
   return checklist && checklist.total > 0 ? t('artifacts.progressItems', { done: checklist.done, total: checklist.total }) : undefined
@@ -677,6 +683,7 @@ function saved(document: ArtifactDocument): void {
                     :proposal="entry.plan.proposal"
                     :state="entry.plan.state"
                     :stages="entry.plan.stages"
+                    :criteria-progress="artifacts.progress[planArtifactId(entry.plan.item.id)]"
                     @open="openEntry(entry)"
                     @contextmenu.prevent="openContextMenu($event, entry)"
                   />
@@ -727,6 +734,7 @@ function saved(document: ArtifactDocument): void {
                     :proposal="entry.plan.proposal"
                     :state="entry.plan.state"
                     :stages="entry.plan.stages"
+                    :criteria-progress="artifacts.progress[planArtifactId(entry.plan.item.id)]"
                     @open="openEntry(entry)"
                     @contextmenu.prevent="openContextMenu($event, entry)"
                   />

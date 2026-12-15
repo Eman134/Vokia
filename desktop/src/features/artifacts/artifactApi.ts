@@ -97,6 +97,8 @@ export interface ArtifactCriterion {
   id: string
   text: string
   done: boolean
+  blocked?: boolean
+  blockedReason?: string | null
 }
 
 export interface PlanArtifactDetail {
@@ -158,8 +160,12 @@ export function fetchArtifact(projectId: number, id: string): Promise<ArtifactDo
 }
 
 // O mesmo get_artifact devolve o plano com os critérios persistidos quando o id é plano-<card>.
+export function fetchPlanArtifactById(projectId: number, id: string): Promise<PlanArtifactDetail> {
+  return invoke<PlanArtifactDetail>(GET_ARTIFACT_COMMAND, { projectId, id })
+}
+
 export function fetchPlanArtifact(projectId: number, itemId: string): Promise<PlanArtifactDetail> {
-  return invoke<PlanArtifactDetail>(GET_ARTIFACT_COMMAND, { projectId, id: planArtifactId(itemId) })
+  return fetchPlanArtifactById(projectId, planArtifactId(itemId))
 }
 
 export function createArtifact(projectId: number, document: NewArtifactInput): Promise<ArtifactDocument> {

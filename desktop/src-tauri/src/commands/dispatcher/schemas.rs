@@ -20,6 +20,34 @@ pub(super) fn schema_draft(_locale: Locale) -> Value {
     obj_schema(json!({ "draft": { "type": "object" } }), &["draft"])
 }
 
+pub(super) fn schema_create_project(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "input": {
+                "type": "object",
+                "properties": {
+                    "name": { "type": "string" },
+                    "symbol": { "type": "string", "description": "folder | rocket | code | shield | package | bug | wrench | sparkles | compass | key | box" },
+                    "description": { "type": "string" },
+                    "color": { "type": "string" },
+                    "origin": {
+                        "type": "object",
+                        "properties": {
+                            "kind": { "type": "string", "enum": ["folder", "github"] },
+                            "path": { "type": "string" },
+                            "repo": { "type": "string" },
+                            "mode": { "type": "string", "enum": ["link", "clone"] }
+                        },
+                        "required": ["kind"]
+                    }
+                },
+                "required": ["name", "symbol", "description", "origin"]
+            }
+        }),
+        &["input"],
+    )
+}
+
 pub(super) fn schema_agent(_locale: Locale) -> Value {
     obj_schema(json!({ "agent": { "type": "string" } }), &["agent"])
 }

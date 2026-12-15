@@ -141,11 +141,15 @@ fn append_plan_criteria_section_lista_criterios_concluidos_e_pendentes_para_reva
             id: "c1".to_string(),
             text: "Backend".to_string(),
             done: true,
+            blocked: false,
+            blocked_reason: None,
         },
         crate::db::ArtifactCriterion {
             id: "c2".to_string(),
             text: "Frontend".to_string(),
             done: false,
+            blocked: false,
+            blocked_reason: None,
         },
     ];
     let with_criteria = append_plan_criteria_section(base.clone(), &criteria);

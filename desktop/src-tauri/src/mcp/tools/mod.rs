@@ -477,8 +477,10 @@ pub fn definitions(locale: Locale) -> Vec<Value> {
                 "artifact_id": { "type": "string" },
                 "criterion_id": { "type": "string" },
                 "done": { "type": "boolean" },
+                "blocked": { "type": "boolean" },
+                "blocked_reason": { "type": "string" },
             }),
-            &["artifact_id", "criterion_id", "done"],
+            &["artifact_id", "criterion_id"],
         ),
         tool(
             locale,

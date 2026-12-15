@@ -179,7 +179,21 @@ export const useRunItem = defineStore('runItem', () => {
 
   function isRunning(itemId: string): boolean {
     const projectId = backlog.loadedProjectId
-    return projectId !== null && running.value[runKey(projectId, itemId)] === true
+    if (projectId === null) return false
+    if (running.value[runKey(projectId, itemId)] === true) return true
+    const item = findItem(itemId)
+    if (item?.column === 'In progress') return true
+    const stages = stagesOf(backlog.items, itemId)
+    const trackedIds = new Set([itemId, ...stages.map((stage) => stage.id)])
+    if (feed.activeAgentsForItems(trackedIds).size > 0) return true
+    if (
+      orchestration.snapshot?.taskStages.some(
+        (stage) => stage.projectId === projectId && trackedIds.has(stage.itemId) && stage.state === 'em_andamento',
+      )
+    ) {
+      return true
+    }
+    return false
   }
 
   function canRun(itemId: string): boolean {

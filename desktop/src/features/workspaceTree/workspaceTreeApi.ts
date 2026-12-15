@@ -51,6 +51,8 @@ export function listWorkspaceDir(args: {
 export function fetchWorkspaceGitStatus(args: {
   projectId: number
   rootPath?: string | null
+  baseRef?: string | null
+  targetRef?: string | null
 }): Promise<WorkspaceGitStatus> {
   return invoke<WorkspaceGitStatus>('workspace_git_status', { args })
 }
@@ -59,6 +61,8 @@ export function readWorkspaceFile(args: {
   projectId: number
   rootPath?: string | null
   relativePath: string
+  baseRef?: string | null
+  targetRef?: string | null
 }): Promise<WorkspaceFileContent> {
   return invoke<WorkspaceFileContent>('read_workspace_file', { args })
 }
@@ -86,4 +90,91 @@ export function revealWorkspaceFile(args: {
   relativePath: string
 }): Promise<void> {
   return invoke<void>('reveal_workspace_file', { args })
+}
+
+export interface GitLastCommit {
+  sha: string
+  shortSha: string
+  summary: string
+  timestamp: number
+}
+
+export interface GitRepoSummary {
+  branch: string | null
+  remote: string | null
+  ahead: number
+  behind: number
+  lastCommit: GitLastCommit | null
+}
+
+export interface GitCommitNode {
+  sha: string
+  shortSha: string
+  parents: string[]
+  author: string
+  timestamp: number
+  refs: string[]
+  summary: string
+}
+
+export interface GitCommitDiffResult {
+  files: WorkspaceGitEntry[]
+  diffLines: WorkspaceDiffLine[]
+}
+
+export function fetchGitRepoSummary(args: {
+  projectId: number
+  rootPath?: string | null
+}): Promise<GitRepoSummary> {
+  return invoke<GitRepoSummary>('git_repo_summary', { args })
+}
+
+export function commitGitFiles(args: {
+  projectId: number
+  rootPath?: string | null
+  paths: string[]
+  summary: string
+  description?: string | null
+}): Promise<GitLastCommit> {
+  return invoke<GitLastCommit>('git_commit_files', { args })
+}
+
+export function undoLastGitCommit(args: {
+  projectId: number
+  rootPath?: string | null
+}): Promise<void> {
+  return invoke<void>('git_undo_last_commit', { args })
+}
+
+export function syncGitAction(args: {
+  projectId: number
+  rootPath?: string | null
+  action: 'fetch' | 'pull' | 'push'
+}): Promise<string> {
+  return invoke<string>('git_sync_action', { args })
+}
+
+export function checkoutGitBranch(args: {
+  projectId: number
+  rootPath?: string | null
+  branch: string
+}): Promise<void> {
+  return invoke<void>('git_checkout_branch', { args })
+}
+
+export function fetchGitCommitHistory(args: {
+  projectId: number
+  rootPath?: string | null
+  limit?: number
+}): Promise<GitCommitNode[]> {
+  return invoke<GitCommitNode[]>('git_commit_history', { args })
+}
+
+export function fetchGitCommitFilesDiff(args: {
+  projectId: number
+  rootPath?: string | null
+  sha: string
+  relativePath?: string | null
+}): Promise<GitCommitDiffResult> {
+  return invoke<GitCommitDiffResult>('git_commit_files_diff', { args })
 }

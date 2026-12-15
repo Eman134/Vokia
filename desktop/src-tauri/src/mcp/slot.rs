@@ -52,6 +52,11 @@ impl SlotDecision {
         // O app compara a resposta do plano com textos fixos: opções do agente seriam ignoradas na resposta.
         let options = if kind == DecisionKind::Plano {
             PLAN_OPTIONS.iter().map(|option| option.to_string()).collect()
+        } else if kind == DecisionKind::FastPath && options.is_empty() {
+            vec![
+                "Seguir como Fast Path".to_string(),
+                "Promover para card".to_string(),
+            ]
         } else {
             options
         };

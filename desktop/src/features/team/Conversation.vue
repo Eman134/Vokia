@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { CheckCheck, Sparkles, X } from 'lucide-vue-next'
+import { Sparkles, X } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useNavigation, type PendingMessageTarget } from '../../shell/useNavigation'
 import type { TurnActivity } from './events'
@@ -198,30 +198,40 @@ const liveRunCard = computed(() => {
 })
 const liveRunCardEl = ref<HTMLElement | null>(null)
 const lightboxArtifact = ref<LinkedArtifact | null>(null)
-// Decisões pertencentes exatamente à conversa atual (thread do card, canal específico ou chat direto com o agente).
-const screenDecisionCards = computed(() => {
+function cardMatchesCurrentScreen(card: {
+  kind: string
+  itemId: string | null
+  channelId: number | null
+  agent: string
+}): boolean {
   const screen = feed.screen
-  if (screen.kind === 'logs') return []
-  return decisions.cards.filter((card) => {
-    if (card.kind === 'consentimento') return false
-    if (card.itemId !== null) {
-      if (screen.kind !== 'thread') return false
-      const rootId = threadRootId.value
-      if (!rootId || liveRunCard.value) return false
-      return card.itemId === rootId || card.itemId.startsWith(`plano-${rootId}.`)
-    }
-    if (card.channelId !== null) {
-      return screen.kind === 'channel' && screen.channel === card.channelId
-    }
-    if (screen.kind === 'agent') {
-      return card.agent === screen.agent
-    }
-    if (screen.kind === 'copy') {
-      return card.agent === screen.baseAgent
-    }
-    return false
-  })
-})
+  if (screen.kind === 'logs') return false
+  if (card.kind === 'consentimento') return true
+  if (card.itemId !== null) {
+    if (screen.kind !== 'thread') return false
+    const rootId = threadRootId.value
+    if (!rootId || liveRunCard.value) return false
+    return card.itemId === rootId || card.itemId.startsWith(`plano-${rootId}.`)
+  }
+  if (card.channelId !== null) {
+    return screen.kind === 'channel' && screen.channel === card.channelId
+  }
+  if (screen.kind === 'agent') {
+    return card.agent === screen.agent
+  }
+  if (screen.kind === 'copy') {
+    return card.agent === screen.baseAgent
+  }
+  return false
+}
+
+// Decisões pertencentes exatamente à conversa atual (thread do card, canal específico ou chat direto com o agente).
+const screenDecisionCards = computed(() =>
+  decisions.cards.filter((card) => card.kind !== 'consentimento' && cardMatchesCurrentScreen(card)),
+)
+const screenResolvedDecisions = computed(() =>
+  decisions.resolved.filter((entry) => entry.card && cardMatchesCurrentScreen(entry.card)),
+)
 const visibleMemorySuggestions = computed(() => {
   if (feed.screen.kind === 'logs' || projectsStore.selected === null) return []
   const screen = feed.screen
@@ -347,14 +357,6 @@ const quietGroups = computed(() => {
     .map((group) => ({ ...group, entries: group.entries.filter((entry) => !liveIds.has(entry.agent.id)) }))
     .filter((group) => group.entries.length > 0)
 })
-
-const canSettleThread = computed(
-  () => feed.screen.kind === 'thread' && activeThread.value !== undefined && activeThread.value.column !== 'Done',
-)
-function settleActiveThread(): void {
-  if (!activeThread.value) return
-  backlog.moveTo(activeThread.value.itemId, 'Done')
-}
 
 const recapDismissedForId = ref<string | null>(null)
 const threadRecap = computed<{ from: string; text: string } | null>(() => {
@@ -606,17 +608,6 @@ watch(
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-3">
-        <button
-          v-if="canSettleThread"
-          type="button"
-          data-testid="thread-settle-button"
-          class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-2 text-tiny font-medium text-ink transition-colors hover:bg-hover"
-          :title="t('team.settleThreadHint')"
-          @click="settleActiveThread"
-        >
-          <UiIcon :icon="CheckCheck" :size="13" class="text-ok" />
-          <span>{{ t('team.settleThread') }}</span>
-        </button>
         <button
           v-if="hasThreadFilters"
           type="button"
@@ -946,11 +937,12 @@ watch(
         </li>
       </ol>
       <div
-        v-if="feed.screen.kind !== 'logs' && (screenPermissions[0] || consentCards.length > 0 || screenDecisionCards.length > 0 || visibleMemorySuggestions.length > 0)"
+        v-if="feed.screen.kind !== 'logs' && (screenPermissions[0] || consentCards.length > 0 || screenResolvedDecisions.length > 0 || screenDecisionCards.length > 0 || visibleMemorySuggestions.length > 0)"
         class="mt-2 flex w-full min-w-0 flex-col gap-2"
       >
         <PermissionRow v-if="screenPermissions[0]" :key="screenPermissions[0].id" :permission="screenPermissions[0]" :pending-count="screenPermissions.length" />
         <DecisionCard v-for="card in consentCards" :key="card.key" :card="card" as-message />
+        <DecisionCard v-for="entry in screenResolvedDecisions" :key="`resolved-${entry.key}`" :card="entry.card!" :resolved="entry" as-message />
         <DecisionCard v-for="card in screenDecisionCards" :key="card.key" :card="card" as-message />
         <MemorySuggestionCard
           v-for="suggestion in visibleMemorySuggestions"

@@ -194,7 +194,7 @@
         "whenToUse": "To validate a GitHub repository before creating a project from it."
       },
       "create_project": {
-        "description": "Creates a project.",
+        "description": "Creates a project. Pass { input: { name, symbol, description, color?, origin: { kind: \"folder\", path } } }.",
         "whenToUse": "To create a new project after inspecting the folder or repository."
       },
       "update_project": {
@@ -1100,7 +1100,7 @@
     "stageReportRule": "On stage completion, mark the criterion via artifact_set_criterion (artifact_id, criterion_id, done true) and update set_variable.",
     "stageReportRuleVokiaCli": "On stage completion, run `vokia-cli set-criterion --artifact-id <id> --criterion-id <c> --done true` and `vokia-cli set-variable`.",
     "webSearchHintMcp": " To search the web, call `web_search` (query).",
-    "shellToolHintMcp": " For terminal commands, use the Vokia `shell` tool instead of a shell of your own: it does not hang on processes left in the background, and independent commands should go together in `commands` in a single call.",
+    "shellToolHintMcp": " For terminal commands, use the Vokia `shell` tool instead of a shell of your own: it does not hang on processes left in the background, and independent commands should go together in `commands` in a single call. In Unrestricted projects you have full freedom to build, run tests, and launch isolated app/server/browser instances for E2E (use `VOKIA_TEMP_DIR` in Roaming or `.vokia/temp` for temporary profiles, binaries, and logs, with `timeoutMs` up to 600000). If a step or criterion is blocked, use `artifact_set_criterion` with `blocked: true` and `blocked_reason` to open a decision for the user instead of looping.",
     "firecrawlHintVokiaCli": " To read a page as Markdown, run `vokia-cli cmd firecrawl --json '{\"tool\":\"firecrawl_scrape\",\"arguments\":{\"url\":\"...\"}}'`; for project PDF/Word/Excel/PowerPoint files, use firecrawl_parse with {\"filePath\":\"...\"}. Both run inside Vokia; firecrawl_search, map and crawl use the Firecrawl cloud and require user consent.",
     "webSearchHintVokiaCli": " To search the web, run `vokia-cli cmd web_search --json '{\"query\":\"...\"}'`.",
     "instructionFilesRule": "The root CLAUDE.md/AGENTS.md in context already applies; don't reread it. When editing a subfolder, read its instruction files up to the root (closest wins). On conflict, reply BLOCKED.",

@@ -92,7 +92,7 @@ const parallelTooltip = computed(() =>
         : feed.permissions.some((p) => p.agent === agent.id)
           ? t('team.statusRing.waitingPermission')
           : feed.stateOf(agent.id) === 'waiting'
-            ? t('team.statusRing.waiting')
+            ? (feed.waitingLabel(agent.id) ?? t('team.statusRing.waiting'))
             : step ?? t('team.statusRing.working')
       return `${agent.name}: ${stateText}`
     })
@@ -111,8 +111,9 @@ const parallelStepItems = computed<Array<{ icon: RowIconKind | null; label: stri
   const seen = new Set<string>()
   const taskTitles: string[] = []
   for (const agent of feed.activeAgents) {
-    const badge = badgeForAgent(agent.id)
-    const step = badge?.label ?? feed.stepLabelOf(agent.id)?.trim()
+    const waiting = feed.stateOf(agent.id) === 'waiting' ? feed.waitingLabel(agent.id) : undefined
+    const badge = waiting ? null : badgeForAgent(agent.id)
+    const step = waiting ?? badge?.label ?? feed.stepLabelOf(agent.id)?.trim()
     if (step && !seen.has(step)) {
       seen.add(step)
       items.push({ icon: badge?.icon ?? null, label: step })
@@ -137,7 +138,7 @@ const parallelStepItems = computed<Array<{ icon: RowIconKind | null; label: stri
 const singleActiveIcon = computed<RowIconKind | null>(() => {
   if (isParallel.value || flow.flow !== null || statusStore.status !== 'working') return null
   const agent = feed.activeAgents[0]
-  if (!agent) return null
+  if (!agent || feed.stateOf(agent.id) === 'waiting') return null
   return badgeForAgent(agent.id)?.icon ?? null
 })
 

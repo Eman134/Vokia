@@ -36,6 +36,7 @@ export const KIND_LABELS: Record<CardKind, string> = {
   get consentimento() { return t('decisions.kind.consentimento') },
   get acao_manual() { return t('decisions.kind.acao_manual') },
   get plano() { return t('decisions.kind.plano') },
+  get fast_path() { return t('decisions.kind.fast_path') },
   get permissao() { return t('decisions.kind.permissao') },
 }
 
@@ -222,6 +223,7 @@ export function actionsFor(kind: CardKind, _agent: string, options: readonly str
       return []
     case 'escolha':
     case 'pergunta':
+    case 'fast_path':
       return []
   }
 }

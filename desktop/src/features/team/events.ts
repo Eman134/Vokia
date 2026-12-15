@@ -259,6 +259,7 @@ export type DecisionKind =
   | 'consentimento'
   | 'acao_manual'
   | 'plano'
+  | 'fast_path'
 
 export interface DecisionQuestion {
   title: string
@@ -457,6 +458,10 @@ export interface VokiaOrchestrationChanged {
   type: 'orchestration-changed'
 }
 
+export interface VokiaProjectsChanged {
+  type: 'projects-changed'
+}
+
 export interface VokiaBatchProgress {
   type: 'batch-progress'
   projectId: number
@@ -596,6 +601,7 @@ export type VokiaEvent =
   | VokiaBacklogChanged
   | VokiaArtifactsChanged
   | VokiaOrchestrationChanged
+  | VokiaProjectsChanged
   | VokiaAgentNamed
   | VokiaBatchProgress
   | VokiaTaskStage

@@ -102,6 +102,11 @@ pub(crate) fn run() {
             commands::backlog::unlink_git_ref,
             commands::backlog::list_git_refs,
             commands::card_workspace::card_workspace_options,
+            commands::quick_run::quick_run_start,
+            commands::quick_run::quick_run_list,
+            commands::quick_run::quick_run_promote,
+            commands::quick_run::quick_run_discard,
+            commands::quick_run::quick_run_merge,
             commands::card_workspace::list_github_items,
             commands::card_workspace::fetch_github_item,
             commands::card_workspace::set_item_workspace_mode,
@@ -233,6 +238,8 @@ pub(crate) fn run() {
             commands::usage::refresh_plan_usage,
             // analytics
             commands::usage_analytics::get_usage_analytics,
+            commands::usage_analytics::get_card_usage_summary,
+            commands::usage_analytics::set_card_budget_and_model,
             // search
             commands::search::global_search,
             commands::command_search::command_search,
@@ -279,7 +286,14 @@ pub(crate) fn run() {
             commands::workspace_tree::read_workspace_file,
             commands::workspace_tree::write_workspace_file,
             commands::workspace_tree::open_workspace_file,
-            commands::workspace_tree::reveal_workspace_file
+            commands::workspace_tree::reveal_workspace_file,
+            commands::workspace_tree::git_repo_summary,
+            commands::workspace_tree::git_commit_files,
+            commands::workspace_tree::git_undo_last_commit,
+            commands::workspace_tree::git_sync_action,
+            commands::workspace_tree::git_checkout_branch,
+            commands::workspace_tree::git_commit_history,
+            commands::workspace_tree::git_commit_files_diff
         ])
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())

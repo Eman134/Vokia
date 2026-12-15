@@ -22,6 +22,8 @@ import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import MarkdownText from '../team/MarkdownText.vue'
 import { useRoster } from '../team/useRoster'
+import type { ModelTier } from '../team/teamApi'
+import { useStepRoutes } from '../routing/useStepRoutes'
 import { formatItemUsage, type ItemUsage } from '../team/itemUsage'
 import { showsStepStatus, toggleStep } from './breakdownAccordion'
 import { FLOW_STATE_LABEL, MICRO_STATUS_BADGE } from './backlogLabels'
@@ -46,6 +48,8 @@ interface StepEditDraft {
 const props = defineProps<{
   breakdown: PlanBreakdown
   leader: string
+  projectId?: number
+  itemId?: string
   stageUsage?: Readonly<Record<string, ItemUsage>>
   editable?: boolean
   savingStepId?: string | null
@@ -61,6 +65,52 @@ const { t } = useI18n()
 const expanded = defineModel<Set<string>>('expanded', { required: true })
 const listRoot = ref<HTMLElement>()
 const roster = useRoster()
+const stepRoutes = useStepRoutes()
+
+const AUTO_ROUTE_VALUE = 'auto'
+const TIER_VALUES: readonly ModelTier[] = ['basic', 'intermediate', 'advanced']
+const EFFORT_VALUES = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+
+const tierOptions = computed(() => [
+  { label: t('routing.tier.auto'), value: AUTO_ROUTE_VALUE },
+  ...TIER_VALUES.map((value) => ({ label: t(`routing.tier.${value}`), value })),
+])
+
+const effortOptions = computed(() => [
+  { label: t('routing.tier.auto'), value: AUTO_ROUTE_VALUE },
+  ...EFFORT_VALUES.map((value) => ({ label: t(`economy.config.effort.${value}`), value })),
+])
+
+function stepRouteOf(agent?: string) {
+  if (props.projectId === undefined || !props.itemId || !agent) return undefined
+  return stepRoutes.routeFor(props.projectId, props.itemId, agent)
+}
+
+function stepTierOf(agent?: string): string {
+  const route = stepRouteOf(agent)
+  if (!route || !stepRoutes.isOverridden(route) || route.tier === null) return AUTO_ROUTE_VALUE
+  return route.tier
+}
+
+function stepEffortOf(agent?: string): string {
+  const route = stepRouteOf(agent)
+  if (!route || !stepRoutes.isOverridden(route) || route.effort === null) return AUTO_ROUTE_VALUE
+  return route.effort
+}
+
+function onStepTierChange(agent: string, value: string): void {
+  if (props.projectId === undefined || !props.itemId) return
+  void stepRoutes.setAgentOverride(props.projectId, props.itemId, agent, {
+    tier: value === AUTO_ROUTE_VALUE ? null : (value as ModelTier),
+  })
+}
+
+function onStepEffortChange(agent: string, value: string): void {
+  if (props.projectId === undefined || !props.itemId) return
+  void stepRoutes.setAgentOverride(props.projectId, props.itemId, agent, {
+    effort: value === AUTO_ROUTE_VALUE ? null : value,
+  })
+}
 
 const editingStepId = ref<string | null>(null)
 const draft = ref<StepEditDraft | null>(null)
@@ -401,7 +451,7 @@ function onRowKeydown(event: KeyboardEvent): void {
         </div>
       </form>
 
-      <div v-show="editingStepId !== step.id && expanded.has(step.id)" :id="panelId(step.id)">
+      <div v-show="editingStepId !== step.id && expanded.has(step.id)" :id="panelId(step.id)" class="flex flex-col gap-2">
         <MicroTaskScript
           v-if="step.script && isScriptValid(step.script)"
           :script="step.script"
@@ -416,6 +466,46 @@ function onRowKeydown(event: KeyboardEvent): void {
           <div v-if="step.goal" class="flex flex-col gap-1">
             <h4 class="font-semibold text-ink">{{ t('backlog.plan.breakdown.doneHeading') }}</h4>
             <MarkdownText :text="step.goal" class="text-caption text-muted" />
+          </div>
+        </div>
+
+        <div
+          v-if="projectId !== undefined && itemId && step.who"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line/70 bg-surface-2/50 px-2.5 py-2"
+          :data-testid="`breakdown-step-routing-${step.id}`"
+        >
+          <div class="flex min-w-0 items-center gap-2">
+            <span class="text-tiny font-medium text-muted">{{ t('backlog.plan.breakdown.stepRoutingLabel') }}</span>
+            <code
+              v-if="stepRouteOf(step.who)?.model"
+              class="rounded-sm bg-surface px-1.5 py-0.5 text-[11px] text-ink"
+            >
+              {{ stepRouteOf(step.who)?.model }}
+            </code>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select
+              :value="stepTierOf(step.who)"
+              :aria-label="t('backlog.plan.breakdown.stepModelLabel')"
+              class="h-7 cursor-pointer rounded-sm border border-line bg-surface px-2 text-tiny text-ink focus:border-ink focus:outline-none"
+              :data-testid="`step-route-select-${step.who}`"
+              @change="onStepTierChange(step.who!, ($event.target as HTMLSelectElement).value)"
+            >
+              <option v-for="opt in tierOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+            <select
+              :value="stepEffortOf(step.who)"
+              :aria-label="t('backlog.plan.breakdown.stepEffortLabel')"
+              class="h-7 cursor-pointer rounded-sm border border-line bg-surface px-2 text-tiny text-ink focus:border-ink focus:outline-none"
+              :data-testid="`step-route-effort-${step.who}`"
+              @change="onStepEffortChange(step.who!, ($event.target as HTMLSelectElement).value)"
+            >
+              <option v-for="opt in effortOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
           </div>
         </div>
       </div>

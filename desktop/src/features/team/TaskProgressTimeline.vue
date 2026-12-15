@@ -4,14 +4,30 @@ import { useI18n } from 'vue-i18n'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiTooltip from '../../ui/UiTooltip.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
-import type { TaskCardSnapshot, TaskCardStage } from './taskCard/taskCardApi'
-import { currentStage, doneStages, isStageFinished, stageProgress, type StageProgress } from './taskCard/taskRunView'
+import type { TaskCardSnapshot } from './taskCard/taskCardApi'
+import { ENDED_PHASES } from './taskCard/taskCardApi'
+import { stageProgress, type StageProgress } from './taskCard/taskRunView'
+import { useBacklog } from '../backlog/useBacklog'
+import { useItemPlan } from '../backlog/useItemPlan'
+import { breakdownOf } from '../backlog/planBreakdown'
+import { parseProposal } from '../backlog/planProposal'
+import { stagesOf } from '../artifacts/planProgress'
+import { useTurnPlans } from './useTurnPlans'
+
+interface TimelineStep {
+  id: string
+  title: string
+  progress: StageProgress
+}
 
 const props = defineProps<{
   card: TaskCardSnapshot
 }>()
 
 const { t } = useI18n()
+const backlog = useBacklog()
+const itemPlan = useItemPlan()
+const turnPlans = useTurnPlans()
 
 const FULL_RAIL_PERCENT = 100
 const DOT_CLASSES: Record<StageProgress, string> = {
@@ -30,28 +46,107 @@ const progressLabels = computed((): Record<StageProgress, string> => ({
   pending: t('team.turnPlan.stepPending'),
 }))
 
-const totalCount = computed(() => props.card.stages.length)
-const finishedCount = computed(() => doneStages(props.card))
+const timelineSteps = computed<TimelineStep[]>(() => {
+  if (props.card.stages.length > 0) {
+    return props.card.stages.map((stage) => ({
+      id: stage.id,
+      title: stage.title,
+      progress: stageProgress(stage),
+    }))
+  }
+
+  const itemId = props.card.execution.itemId
+  const live = !ENDED_PHASES.has(props.card.phase)
+
+  // Fallback 1: live TurnPlan emitted by an active agent working on this card
+  for (const activeAgent of props.card.active) {
+    const planEntry = turnPlans.livePlanOf(activeAgent.agent, itemId)
+    if (planEntry && planEntry.plan.steps.length > 0) {
+      return planEntry.plan.steps.map((step) => ({
+        id: step.id,
+        title: step.status === 'in_progress' && step.activeText ? step.activeText : step.text,
+        progress:
+          step.status === 'completed'
+            ? 'done'
+            : step.status === 'in_progress'
+              ? 'running'
+              : 'pending',
+      }))
+    }
+  }
+
+  const item = backlog.items.find((entry) => entry.id === itemId)
+  if (!item) return []
+
+  // Fallback 2: PlanBreakdown micro-tasks
+  const plan = itemPlan.planOf(itemId)
+  if (plan.proposal) {
+    const parsed = parseProposal(plan.proposal)
+    const breakdown = breakdownOf(item, parsed, stagesOf(backlog.items, itemId))
+    if (breakdown.steps.length > 0) {
+      return breakdown.steps.map((step) => ({
+        id: step.id,
+        title: step.title,
+        progress:
+          step.status === 'concluído'
+            ? 'done'
+            : step.status === 'em revisão'
+              ? 'review'
+              : step.status === 'em andamento'
+                ? 'running'
+                : 'pending',
+      }))
+    }
+  }
+
+  // Fallback 3: Acceptance criteria on the card
+  if (item.criteria && item.criteria.length > 0) {
+    let firstOpenSeen = false
+    return item.criteria.map((criterion) => {
+      if (criterion.done) {
+        return { id: criterion.id, title: criterion.text, progress: 'done' as const }
+      }
+      const isCurrent = live && !firstOpenSeen
+      firstOpenSeen = true
+      return {
+        id: criterion.id,
+        title: criterion.text,
+        progress: isCurrent ? ('running' as const) : ('pending' as const),
+      }
+    })
+  }
+
+  return []
+})
+
+const totalCount = computed(() => timelineSteps.value.length)
+const finishedCount = computed(
+  () => timelineSteps.value.filter((step) => step.progress === 'done' || step.progress === 'review').length,
+)
 const isCompleted = computed(() => totalCount.value > 0 && finishedCount.value === totalCount.value)
 const statusLabel = computed(() =>
   isCompleted.value ? t('team.turnPlan.statusCompleted') : t('team.turnPlan.statusActive'),
 )
 
 const railFillPercent = computed(() => {
-  const current = currentStage(props.card)
+  const current = timelineSteps.value.find((step) => step.progress === 'running' || step.progress === 'waiting')
+    ?? timelineSteps.value.find((step) => step.progress === 'pending')
   if (current === undefined) return FULL_RAIL_PERCENT
   const lastIndex = totalCount.value - 1
   if (lastIndex <= 0) return 0
-  return Math.round((props.card.stages.indexOf(current) / lastIndex) * FULL_RAIL_PERCENT)
+  return Math.round((timelineSteps.value.indexOf(current) / lastIndex) * FULL_RAIL_PERCENT)
 })
 
-function stageTooltip(stage: TaskCardStage): string {
-  return `${stage.title}\n${progressLabels.value[stageProgress(stage)]}`
+function stageTooltip(step: TimelineStep): string {
+  return `${step.title}\n${progressLabels.value[step.progress]}`
 }
 
-function isActive(stage: TaskCardStage): boolean {
-  const progress = stageProgress(stage)
-  return progress === 'running' || progress === 'waiting'
+function isActive(step: TimelineStep): boolean {
+  return step.progress === 'running' || step.progress === 'waiting'
+}
+
+function isStepFinished(step: TimelineStep): boolean {
+  return step.progress === 'done' || step.progress === 'review'
 }
 </script>
 
@@ -122,7 +217,7 @@ function isActive(stage: TaskCardStage): boolean {
       </div>
 
       <div
-        v-for="stage in card.stages"
+        v-for="stage in timelineSteps"
         :key="stage.id"
         role="listitem"
         class="relative z-10 flex items-center justify-center"
@@ -132,9 +227,9 @@ function isActive(stage: TaskCardStage): boolean {
             tabindex="0"
             :aria-label="stageTooltip(stage)"
             class="relative inline-flex size-4 cursor-pointer items-center justify-center rounded-full border-2 transition-transform duration-200 ease-out hover:scale-125 motion-reduce:transition-none"
-            :class="[INK_FOCUS_CLASSES, DOT_CLASSES[stageProgress(stage)]]"
+            :class="[INK_FOCUS_CLASSES, DOT_CLASSES[stage.progress]]"
             data-testid="task-progress-dot"
-            :data-stage-progress="stageProgress(stage)"
+            :data-stage-progress="stage.progress"
           >
             <span
               v-if="isActive(stage)"
@@ -147,7 +242,7 @@ function isActive(stage: TaskCardStage): boolean {
               aria-hidden="true"
             />
             <svg
-              v-else-if="isStageFinished(stage)"
+              v-else-if="isStepFinished(stage)"
               class="size-2.5"
               viewBox="0 0 12 12"
               fill="none"

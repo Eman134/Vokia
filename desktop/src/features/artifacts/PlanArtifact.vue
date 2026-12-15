@@ -5,6 +5,7 @@ import UiBadge from '../../ui/UiBadge.vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiCheckbox from '../../ui/UiCheckbox.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
+import UiHandLine from '../../ui/UiHandLine.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import UiProgress from '../../ui/UiProgress.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
@@ -24,22 +25,20 @@ import {
   type ArtifactCriterion,
   type PlanArtifactDetail,
 } from './artifactApi'
-import { MD_HEADING_MARK_CLASSES, MD_SECTION_CLASSES } from './planClasses'
+import { MD_SECTION_CLASSES, PLAN_SHEET_CLASSES } from './planClasses'
 import { planStages } from './planDocument'
 import PlanDocumentEditor from './PlanDocumentEditor.vue'
 import { planFileName, planToMarkdown } from './planMarkdown'
 import { planChip, planProgress } from './planProgress'
+import PlanRichText from './PlanRichText.vue'
 import PlanStageBlock from './PlanStageBlock.vue'
 import { useArtifacts } from './useArtifacts'
 import { useOpenCard } from './useOpenCard'
 
 const GENERATING_STATE: BacklogState = 'gerando'
-const TITLE_MARK = '#'
-const SECTION_MARK = '##'
 const TAG_MARK = '#'
 const META_JOINER = ' · '
-const DOCUMENT_CLASSES = 'mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-8'
-const SECTION_HEADING_CLASSES = 'text-control font-semibold text-ink'
+const SECTION_HEADING_CLASSES = 'text-card-title text-ink'
 
 const props = defineProps<{
   item: BacklogItem
@@ -160,13 +159,13 @@ function saved(fresh: PlanArtifactDetail): void {
 </script>
 
 <template>
-  <article :class="DOCUMENT_CLASSES" :aria-label="t('artifacts.plan.detailAria', { title: item.title })">
-    <header class="flex min-w-0 flex-col gap-3">
-      <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
+  <article :class="PLAN_SHEET_CLASSES" :aria-label="t('artifacts.plan.detailAria', { title: item.title })">
+    <header class="flex min-w-0 flex-col gap-4 border-b border-line pb-5">
+      <div class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2 text-caption text-muted">
         <span>{{ t('artifacts.plan.breadcrumb') }}</span>
-        <span class="font-mono text-faint">{{ item.id }}</span>
+        <span class="rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-meta text-ink">{{ item.id }}</span>
         <UiBadge :status="chip.status" :label="chip.label" />
-        <span class="ml-auto flex flex-wrap items-center gap-1">
+        <span class="ml-auto flex flex-wrap items-center gap-1 rounded-sm border border-line/80 bg-paper/60 p-0.5">
           <UiButton variant="quiet" size="sm" data-testid="plan-open-card" @press="openCard(item.id)">{{ t('artifacts.plan.openCard') }}</UiButton>
           <UiButton
             variant="quiet"
@@ -188,13 +187,19 @@ function saved(fresh: PlanArtifactDetail): void {
           />
         </span>
       </div>
-      <h3 class="min-w-0 text-lead text-ink wrap-break-word">
-        <span aria-hidden="true" :class="MD_HEADING_MARK_CLASSES">{{ TITLE_MARK }}</span>{{ item.title }}
-      </h3>
-      <div v-if="metaLine" class="flex min-w-0 flex-col gap-1.5">
-        <p class="text-meta text-muted" data-testid="plan-meta">
-          {{ metaLine }}<template v-if="progress">{{ META_JOINER }}{{ progress.percent }}%</template>
-        </p>
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <h3 class="min-w-0 text-page text-ink wrap-break-word">
+          {{ item.title }}
+        </h3>
+        <UiHandLine class="h-1.5 w-full max-w-44 text-graphite" />
+      </div>
+      <div v-if="metaLine" class="flex min-w-0 flex-col gap-2 rounded-sm border border-line/80 bg-surface-2/60 px-3.5 py-2.5">
+        <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <p class="text-caption font-medium text-muted" data-testid="plan-meta">
+            {{ metaLine }}
+          </p>
+          <span v-if="progress" class="font-mono text-caption font-semibold text-ink">{{ progress.percent }}%</span>
+        </div>
         <UiProgress v-if="progress" :value="progress.percent" pencil />
       </div>
     </header>
@@ -220,14 +225,19 @@ function saved(fresh: PlanArtifactDetail): void {
       <MarkdownText v-if="proposal.summary" :text="proposal.summary" data-testid="plan-summary" />
 
       <section v-if="stageViews.length" :aria-label="t('artifacts.plan.stagesTitle')" :class="MD_SECTION_CLASSES">
-        <h4 :class="SECTION_HEADING_CLASSES"><span aria-hidden="true" :class="MD_HEADING_MARK_CLASSES">{{ SECTION_MARK }}</span>{{ t('artifacts.plan.stagesTitle') }}</h4>
-        <PlanStageBlock
-          v-for="(stage, index) in stageViews"
-          :key="stage.key"
-          :stage="stage"
-          :editable="canEdit && stage.fromPlan"
-          @edit="editingFrom = index"
-        />
+        <div class="flex items-center gap-2.5">
+          <h4 :class="SECTION_HEADING_CLASSES">{{ t('artifacts.plan.stagesTitle') }}</h4>
+          <span class="rounded-full border border-line bg-surface-2 px-2 py-0.5 font-mono text-meta text-muted">{{ stageViews.length }}</span>
+        </div>
+        <div class="flex min-w-0 flex-col gap-4">
+          <PlanStageBlock
+            v-for="(stage, index) in stageViews"
+            :key="stage.key"
+            :stage="stage"
+            :editable="canEdit && stage.fromPlan"
+            @edit="editingFrom = index"
+          />
+        </div>
       </section>
 
       <section
@@ -235,15 +245,15 @@ function saved(fresh: PlanArtifactDetail): void {
         :aria-label="t('artifacts.plan.criteriaTitle')"
         :class="MD_SECTION_CLASSES"
       >
-        <h4 :class="SECTION_HEADING_CLASSES"><span aria-hidden="true" :class="MD_HEADING_MARK_CLASSES">{{ SECTION_MARK }}</span>{{ t('artifacts.plan.criteriaTitle') }}</h4>
-        <ul v-if="artifact?.criteria.length" class="flex flex-col gap-2" data-testid="plan-criteria">
+        <h4 :class="SECTION_HEADING_CLASSES">{{ t('artifacts.plan.criteriaTitle') }}</h4>
+        <ul v-if="artifact?.criteria.length" class="flex flex-col gap-2 rounded-sm border border-line/80 bg-paper/60 p-3.5" data-testid="plan-criteria">
           <li v-for="criterion in artifact.criteria" :key="criterion.id">
             <UiCheckbox :checked="criterion.done" @change="toggleCriterion(criterion)">{{ criterion.text }}</UiCheckbox>
           </li>
         </ul>
         <template v-if="item.criteria?.length">
           <p class="text-small font-semibold text-muted">{{ t('artifacts.plan.cardCriteriaTitle') }}</p>
-          <ul class="flex flex-col gap-2" data-testid="plan-card-criteria">
+          <ul class="flex flex-col gap-2 rounded-sm border border-line/80 bg-paper/60 p-3.5" data-testid="plan-card-criteria">
             <li v-for="criterion in item.criteria" :key="criterion.id">
               <UiCheckbox :checked="criterion.done" @change="backlog.toggleCriterion(item.id, criterion.id)">{{ criterion.text }}</UiCheckbox>
             </li>
@@ -252,12 +262,20 @@ function saved(fresh: PlanArtifactDetail): void {
       </section>
 
       <section v-if="proposal.risk" :aria-label="t('artifacts.plan.risksTitle')" :class="MD_SECTION_CLASSES">
-        <h4 :class="SECTION_HEADING_CLASSES"><span aria-hidden="true" :class="MD_HEADING_MARK_CLASSES">{{ SECTION_MARK }}</span>{{ t('artifacts.plan.risksTitle') }}</h4>
-        <p class="text-small text-ink wrap-break-word">{{ proposal.risk }}</p>
+        <h4 :class="SECTION_HEADING_CLASSES">{{ t('artifacts.plan.risksTitle') }}</h4>
+        <div class="rounded-sm border-l-2 border-warn bg-warn-soft/45 px-3.5 py-2.5">
+          <PlanRichText :text="proposal.risk" />
+        </div>
       </section>
 
-      <p v-if="proposal.tags.length" class="flex min-w-0 flex-wrap gap-x-3 gap-y-1 font-mono text-meta text-muted" data-testid="plan-tags">
-        <span v-for="tag in proposal.tags" :key="tag"><span aria-hidden="true" class="text-faint">{{ TAG_MARK }}</span>{{ tagLabel(tag) }}</span>
+      <p v-if="proposal.tags.length" class="flex min-w-0 flex-wrap gap-2 border-t border-line pt-4 font-mono text-meta text-muted" data-testid="plan-tags">
+        <span
+          v-for="tag in proposal.tags"
+          :key="tag"
+          class="rounded-full border border-line bg-surface-2 px-2.5 py-0.5"
+        >
+          <span aria-hidden="true" class="text-faint">{{ TAG_MARK }}</span>{{ tagLabel(tag) }}
+        </span>
       </p>
     </template>
   </article>

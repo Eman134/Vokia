@@ -80,6 +80,9 @@ export const useTeamStatus = defineStore('teamStatus', () => {
     }),
   )
   function activeStepFor(agentId: Parameters<typeof feed.stepLabelOf>[0]): string | undefined {
+    if (feed.stateOf(agentId) === 'waiting') {
+      return feed.waitingLabel(agentId) ?? feed.stepLabelOf(agentId)
+    }
     const tool = activeToolSummary(
       feed.liveActivityOf(agentId),
       (id) => backlog.items.find((item) => item.id === id)?.title,

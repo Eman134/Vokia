@@ -13,6 +13,7 @@ import {
   fetchArtifactGroups,
   fetchArtifactKinds,
   fetchArtifacts,
+  fetchPlanArtifactById,
   isArtifactConflict,
   PLAN_KIND,
   setArtifactCheck,
@@ -28,6 +29,7 @@ import {
   type NewArtifactInput,
 } from './artifactApi'
 import { checklistProgress, type ChecklistProgress } from './artifactChecks'
+import { criteriaProgress } from './planProgress'
 
 const CHECKLIST_KIND = 'checklist'
 
@@ -102,24 +104,48 @@ export const useArtifacts = defineStore('artifacts', () => {
     }
   }
 
-  // O resumo não traz o corpo; o progresso do checklist vem da leitura do documento, refeita só quando ele mudou.
+  // O resumo não traz o corpo; o progresso de checklists e dos critérios de planos vem da leitura do artefato, refeita só quando mudou.
   async function loadProgress(projectId: number, seq: number): Promise<void> {
     const stale = documents.value.filter(
       (summary) => summary.kind === CHECKLIST_KIND && progress.value[summary.id]?.updatedAt !== summary.updatedAt,
     )
-    const loaded = await Promise.all(
-      stale.map(async (summary) => {
-        try {
-          const document = await fetchArtifact(projectId, summary.id)
-          return { id: summary.id, value: { ...checklistProgress(document.body), updatedAt: document.updatedAt } }
-        } catch {
-          return null
-        }
-      }),
+    const stalePlans = Object.entries(planUpdatedAt.value).filter(
+      ([id, updatedAt]) => progress.value[id]?.updatedAt !== updatedAt,
     )
+    const [loadedDocs, loadedPlans] = await Promise.all([
+      Promise.all(
+        stale.map(async (summary) => {
+          try {
+            const document = await fetchArtifact(projectId, summary.id)
+            return { id: summary.id, value: { ...checklistProgress(document.body), updatedAt: document.updatedAt } }
+          } catch {
+            return null
+          }
+        }),
+      ),
+      Promise.all(
+        stalePlans.map(async ([id]) => {
+          try {
+            const plan = await fetchPlanArtifactById(projectId, id)
+            const counts = criteriaProgress(plan.criteria)
+            return {
+              id,
+              value: {
+                done: counts?.done ?? 0,
+                total: counts?.total ?? 0,
+                percent: counts?.percent ?? 0,
+                updatedAt: plan.updatedAt,
+              },
+            }
+          } catch {
+            return null
+          }
+        }),
+      ),
+    ])
     if (seq !== loadSeq) return
     const next = { ...progress.value }
-    for (const entry of loaded) if (entry) next[entry.id] = entry.value
+    for (const entry of [...loadedDocs, ...loadedPlans]) if (entry) next[entry.id] = entry.value
     progress.value = next
   }
 
@@ -344,4 +370,5 @@ export const useArtifacts = defineStore('artifacts', () => {
 
 export function registerArtifactEvents(): void {
   onEvent('artifacts-changed', (event) => void useArtifacts().reloadIfCurrent(event.projectId))
+  onEvent('backlog-changed', (event) => void useArtifacts().reloadIfCurrent(event.projectId))
 }

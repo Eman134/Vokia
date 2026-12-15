@@ -36,9 +36,9 @@ export function stageChip(stage: BacklogItem): StageChip {
 
 const LINKED_STATE: BacklogState = 'vinculado'
 
-// Depois de aceito, o estado que importa é o do card: "pronto" num card já concluído engana.
+// Depois de aceito ou concluído, o estado que importa é o do card: "pronto" ou "proposta" num card já concluído engana.
 export function planChip(state: BacklogState, column: BacklogColumn | undefined): StageChip {
-  const columnChip = state === LINKED_STATE && column ? COLUMN_CHIP[column] : undefined
+  const columnChip = (state === LINKED_STATE || column === DONE_COLUMN) && column ? COLUMN_CHIP[column] : undefined
   return columnChip ?? { label: STATE_CHIP[state], status: STATE_BADGE[state] }
 }
 
@@ -73,4 +73,31 @@ export function matchStages(itemId: string, stages: readonly BacklogItem[], titl
 
 export function planProgress(stages: readonly BacklogItem[]): Progress | undefined {
   return progressOf(stages.filter(isStageDone).length, stages.length)
+}
+
+export type PlanProgressKind = 'stages' | 'criteria'
+
+export interface TypedProgress extends Progress {
+  kind: PlanProgressKind
+}
+
+export function criteriaProgress(criteria: readonly { done: boolean }[] | undefined): Progress | undefined {
+  if (!criteria || criteria.length === 0) return undefined
+  return progressOf(criteria.filter((criterion) => criterion.done).length, criteria.length)
+}
+
+// Quando ainda não há cards de etapa materializados, o card do plano usa os critérios (do plano, depois do card) na barra.
+export function planProgressOrCriteria(
+  stages: readonly BacklogItem[],
+  planCriteria?: { done: number; total: number } | undefined,
+  cardCriteria?: readonly { done: boolean }[],
+): TypedProgress | undefined {
+  const byStages = planProgress(stages)
+  if (byStages) return { ...byStages, kind: 'stages' }
+  if (planCriteria && planCriteria.total > 0) {
+    const byPlan = progressOf(planCriteria.done, planCriteria.total)
+    if (byPlan) return { ...byPlan, kind: 'criteria' }
+  }
+  const byCard = criteriaProgress(cardCriteria)
+  return byCard ? { ...byCard, kind: 'criteria' } : undefined
 }

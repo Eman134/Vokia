@@ -27,9 +27,9 @@ import {
   type CardAction,
 } from './decisionCopy'
 import QuestionRound from './QuestionRound.vue'
-import { useDecisions, type PanelCard } from './useDecisions'
+import { useDecisions, type PanelCard, type ResolvedEntry } from './useDecisions'
 
-const props = defineProps<{ card: PanelCard; compact?: boolean; asMessage?: boolean }>()
+const props = defineProps<{ card: PanelCard; compact?: boolean; asMessage?: boolean; resolved?: ResolvedEntry }>()
 
 const { t } = useI18n()
 const decisions = useDecisions()
@@ -205,7 +205,62 @@ function dismissChoice(): void {
       </p>
     </div>
     <MarkdownText v-else-if="card.detail" :text="card.detail" tasks class="text-caption! text-muted" />
-    <QuestionRound v-if="isRound" :card="card" />
+    <template v-if="resolved">
+      <div v-if="card.options.length > 0" class="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+        <div
+          v-for="option in card.options"
+          :key="option"
+          class="flex items-center gap-2 rounded-sm border px-2.5 py-2 text-left text-small"
+          :class="
+            resolved.answer === option
+              ? 'border-ok bg-ok-soft/75 font-semibold text-ink'
+              : 'border-line bg-surface-2/60 text-muted opacity-70'
+          "
+        >
+          <span
+            class="grid size-4 shrink-0 place-items-center rounded-full border"
+            :class="resolved.answer === option ? 'border-ok bg-ok text-accent-ink' : 'border-graphite/50'"
+          >
+            <UiIcon v-if="resolved.answer === option" :icon="Check" :size="10" />
+          </span>
+          <span class="min-w-0 flex-1 wrap-break-word">{{ option }}</span>
+        </div>
+      </div>
+      <div
+        v-else-if="resolved.answer"
+        class="mt-2.5 flex items-center gap-2 rounded-sm border border-ok bg-ok-soft/60 px-2.5 py-1.5 text-small text-ink"
+      >
+        <UiIcon :icon="Check" :size="13" class="shrink-0 text-ok" />
+        <span class="min-w-0 flex-1 wrap-break-word font-medium">{{ resolved.answer }}</span>
+      </div>
+      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2">
+        <span
+          v-if="!resolved.sent"
+          class="inline-flex items-center gap-1.5 text-caption font-medium text-accent"
+          data-testid="decision-sending-status"
+        >
+          <span class="size-2 rounded-full bg-accent animate-pulse" aria-hidden="true" />
+          {{ t('decisions.sendingToAgent') }}
+        </span>
+        <span
+          v-else
+          class="inline-flex items-center gap-1.5 text-caption font-medium text-ok"
+          data-testid="decision-sent-status"
+        >
+          <UiIcon :icon="Check" :size="13" />
+          {{ t('decisions.sentToAgent') }}
+        </span>
+        <div v-if="!resolved.sent && resolved.decisionId !== null" class="flex items-center gap-1.5">
+          <UiButton variant="quiet" size="sm" @press="decisions.undo(resolved.decisionId)">
+            {{ t('decisions.undo') }}
+          </UiButton>
+          <UiButton variant="primary" size="sm" @press="decisions.flush(resolved.decisionId)">
+            {{ t('decisions.sendNow') }}
+          </UiButton>
+        </div>
+      </div>
+    </template>
+    <QuestionRound v-else-if="isRound" :card="card" />
     <template v-else-if="isChoice">
       <div v-if="asMessage && card.options.length > 0" class="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
         <button

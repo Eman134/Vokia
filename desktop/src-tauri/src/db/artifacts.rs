@@ -1,7 +1,7 @@
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::Serialize;
 
-use crate::orchestration::stages::{STAGE_DONE, STAGE_RUNNING};
+use crate::orchestration::stages::{STAGE_DONE, STAGE_RUNNING, STAGE_WAITING};
 use crate::plan_proposal::PlanDraft;
 
 use super::backlog::{ensure_project, plan_stage_of};
@@ -33,6 +33,9 @@ pub struct ArtifactCriterion {
     pub id: String,
     pub text: String,
     pub done: bool,
+    pub blocked: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blocked_reason: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -83,7 +86,7 @@ impl Db {
             return Err(DbError::ArtifactNotFound(artifact_id.to_string()));
         }
         let changed = tx.execute(
-            "UPDATE artifact_criteria SET done = ?4 WHERE project_id = ?1 AND artifact_id = ?2 AND id = ?3",
+            "UPDATE artifact_criteria SET done = ?4, blocked = 0, blocked_reason = NULL WHERE project_id = ?1 AND artifact_id = ?2 AND id = ?3",
             params![project_id, artifact_id, criterion_id, done],
         )?;
         if changed == 0 {
@@ -100,6 +103,57 @@ impl Db {
         }
         tx.commit()?;
         Ok(stage)
+    }
+
+    pub fn set_artifact_criterion_blocked(
+        &self,
+        project_id: i64,
+        artifact_id: &str,
+        criterion_id: &str,
+        blocked: bool,
+        reason: Option<&str>,
+    ) -> Result<(Option<String>, String), DbError> {
+        let mut conn = self.conn()?;
+        let tx = conn.transaction()?;
+        ensure_project(&tx, project_id)?;
+        let exists: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM artifacts WHERE project_id = ?1 AND id = ?2)",
+            params![project_id, artifact_id],
+            |row| row.get(0),
+        )?;
+        if !exists {
+            return Err(DbError::ArtifactNotFound(artifact_id.to_string()));
+        }
+        let text: String = tx
+            .query_row(
+                "SELECT text FROM artifact_criteria WHERE project_id = ?1 AND artifact_id = ?2 AND id = ?3",
+                params![project_id, artifact_id, criterion_id],
+                |row| row.get(0),
+            )
+            .map_err(|error| match error {
+                rusqlite::Error::QueryReturnedNoRows => DbError::CriterionNotFound(criterion_id.to_string()),
+                other => DbError::Sqlite(other),
+            })?;
+        let clean_reason = reason.map(str::trim).filter(|s| !s.is_empty());
+        tx.execute(
+            "UPDATE artifact_criteria \
+             SET done = CASE WHEN ?4 THEN 0 ELSE done END, \
+                 blocked = ?4, \
+                 blocked_reason = CASE WHEN ?4 THEN ?5 ELSE NULL END \
+             WHERE project_id = ?1 AND artifact_id = ?2 AND id = ?3",
+            params![project_id, artifact_id, criterion_id, blocked, clean_reason],
+        )?;
+        tx.execute(
+            "UPDATE artifacts SET updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) \
+             WHERE project_id = ?1 AND id = ?2",
+            params![project_id, artifact_id],
+        )?;
+        let stage = plan_stage_of_criterion(&tx, project_id, artifact_id, criterion_id)?;
+        if let Some(stage_id) = &stage {
+            transition_stage(&tx, project_id, stage_id, if blocked { STAGE_WAITING } else { STAGE_RUNNING })?;
+        }
+        tx.commit()?;
+        Ok((stage, text))
     }
 }
 
@@ -304,7 +358,7 @@ pub(super) fn json_list(row: &Row<'_>, column: &str, item_id: &str) -> Result<Ve
 
 fn read_criteria(conn: &Connection, project_id: i64, artifact_id: &str) -> rusqlite::Result<Vec<ArtifactCriterion>> {
     let mut statement = conn.prepare(
-        "SELECT id, text, done FROM artifact_criteria \
+        "SELECT id, text, done, blocked, blocked_reason FROM artifact_criteria \
          WHERE project_id = ?1 AND artifact_id = ?2 ORDER BY position",
     )?;
     let rows = statement.query_map(params![project_id, artifact_id], |row| {
@@ -312,6 +366,8 @@ fn read_criteria(conn: &Connection, project_id: i64, artifact_id: &str) -> rusql
             id: row.get(0)?,
             text: row.get(1)?,
             done: row.get(2)?,
+            blocked: row.get(3)?,
+            blocked_reason: row.get(4)?,
         })
     })?;
     rows.collect()

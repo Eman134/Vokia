@@ -36,7 +36,6 @@ import {
   COLUMN_LABEL,
   CONVERSATIONS_LABEL,
   DEFAULT_COLUMN,
-  DELEGATE_LABEL,
   isUnassigned,
   MAIN_ACTION_LABEL,
   UNASSIGNED_TEXT,
@@ -56,8 +55,9 @@ import {
 } from './backlogTypes'
 import AcceptanceCriteria from './AcceptanceCriteria.vue'
 import LinkedTo from './LinkedTo.vue'
-import StepRoutes from '../routing/StepRoutes.vue'
 import PlanBreakdown, { type BreakdownStepPatch } from './PlanBreakdown.vue'
+import PlanDocumentEditor from '../artifacts/PlanDocumentEditor.vue'
+import { getCardUsageSummary, setCardBudgetAndModel, type CardUsageSummary } from './cardUsageApi'
 import { joinTasks, parseProposal, serializeProposal, type ProposalLot } from './planProposal'
 import { firstPendingStepId } from './breakdownAccordion'
 import PlanPanel from './PlanPanel.vue'
@@ -311,7 +311,62 @@ async function saveMicrotaskStep(patch: BreakdownStepPatch): Promise<void> {
   }
 }
 const planArtifact = ref<PlanArtifactDetail | null>(null)
+const editingFullPlan = ref(false)
+const cardUsageSummary = ref<CardUsageSummary | null>(null)
+const budgetDraft = ref('')
+const modelDraft = ref('')
+const savingBudget = ref(false)
+const budgetMessage = ref<string | null>(null)
 let planArtifactSeq = 0
+
+async function loadCardUsageSummary(): Promise<void> {
+  const current = item.value
+  const projectId = backlog.loadedProjectId
+  if (!current || projectId === null) {
+    cardUsageSummary.value = null
+    return
+  }
+  try {
+    const summary = await getCardUsageSummary(projectId, current.id)
+    if (item.value?.id === current.id) {
+      cardUsageSummary.value = summary
+      budgetDraft.value = summary.budgetUsd !== null ? String(summary.budgetUsd) : ''
+      modelDraft.value = summary.preferredModel ?? ''
+      budgetMessage.value = null
+    }
+  } catch {
+    cardUsageSummary.value = null
+  }
+}
+
+async function saveCardBudgetModel(): Promise<void> {
+  const current = item.value
+  const projectId = backlog.loadedProjectId
+  if (!current || projectId === null || savingBudget.value) return
+  const parsedBudget = budgetDraft.value.trim() ? Number(budgetDraft.value.trim()) : null
+  const validBudget = parsedBudget !== null && Number.isFinite(parsedBudget) && parsedBudget > 0 ? parsedBudget : null
+  const preferredModel = modelDraft.value.trim() || null
+  savingBudget.value = true
+  budgetMessage.value = null
+  try {
+    await setCardBudgetAndModel({
+      projectId,
+      itemId: current.id,
+      budgetUsd: validBudget,
+      preferredProvider: null,
+      preferredModel,
+    })
+    await loadCardUsageSummary()
+    budgetMessage.value = t('backlog.modal.budgetSaved')
+  } finally {
+    savingBudget.value = false
+  }
+}
+
+function onFullPlanSaved(fresh: PlanArtifactDetail): void {
+  planArtifact.value = fresh
+  editingFullPlan.value = false
+}
 
 async function loadPlanArtifact(): Promise<void> {
   const current = item.value
@@ -335,6 +390,7 @@ watch(
   [() => item.value?.id, planState, () => backlog.items],
   () => {
     void loadPlanArtifact()
+    void loadCardUsageSummary()
   },
   { immediate: true },
 )
@@ -448,7 +504,16 @@ function formatLastActivity(ms: number | null): string | undefined {
   return new Date(ms).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
 }
 
-const details = computed(() => {
+const showMoreDetails = ref(false)
+const summaryDetails = computed(() => {
+  const rows: [string, string | undefined][] = [
+    [t('backlog.modal.detailCost'), usage.value.turns > 0 ? (formatCostUsd(usage.value.costUsd) ?? undefined) : undefined],
+    [t('backlog.modal.detailTime'), usage.value.workMs > 0 ? (formatThinkingDuration(usage.value.workMs) ?? undefined) : undefined],
+  ]
+  return rows.filter((row): row is [string, string] => Boolean(row[1]))
+})
+
+const secondaryDetails = computed(() => {
   const current = item.value
   if (!current) return []
   const interactionCount = current.interactionCount ?? 0
@@ -469,8 +534,6 @@ const details = computed(() => {
     [t('backlog.modal.detailEstimate'), current.estimate],
     [t('backlog.modal.detailInteractions'), interactionsLabel],
     [t('backlog.modal.detailLastActivity'), lastActivityLabel],
-    [t('backlog.modal.detailCost'), usage.value.turns > 0 ? (formatCostUsd(usage.value.costUsd) ?? undefined) : undefined],
-    [t('backlog.modal.detailTime'), usage.value.workMs > 0 ? (formatThinkingDuration(usage.value.workMs) ?? undefined) : undefined],
   ]
   return rows.filter((row): row is [string, string] => Boolean(row[1]))
 })
@@ -1038,11 +1101,33 @@ watch(
               </div>
             </section>
 
+            <div v-if="canEditMicrotasks && planArtifact && !editingFullPlan" class="flex justify-end">
+              <UiButton
+                variant="quiet"
+                size="sm"
+                data-testid="card-edit-full-plan"
+                @click="editingFullPlan = true"
+              >
+                {{ t('backlog.modal.editFullPlan') }}
+              </UiButton>
+            </div>
+
+            <PlanDocumentEditor
+              v-if="editingFullPlan && planArtifact"
+              :item="item"
+              :artifact="planArtifact"
+              :stages="backlog.items.filter((entry) => entry.parent === item?.id)"
+              @close="editingFullPlan = false"
+              @saved="onFullPlanSaved"
+            />
+
             <PlanBreakdown
-              v-if="breakdown && breakdown.steps.length > 0"
+              v-else-if="breakdown && breakdown.steps.length > 0"
               v-model:expanded="expandedMicro"
               :breakdown="breakdown"
               :leader="leaderName"
+              :project-id="projects.selected?.id"
+              :item-id="item.id"
               :stage-usage="usageBreakdown.byStage"
               :editable="canEditMicrotasks"
               :saving-step-id="savingMicroStepId"
@@ -1084,8 +1169,6 @@ watch(
                 </UiButton>
               </div>
             </section>
-
-            <StepRoutes v-if="projects.selected" :project-id="projects.selected.id" :item-id="item.id" />
 
             <section v-if="item.activity?.length">
               <h3 class="mb-1 text-label font-semibold text-ink">{{ t('backlog.modal.activityHeading') }}</h3>
@@ -1188,14 +1271,77 @@ watch(
                     </option>
                   </select>
                 </dd>
-                <template v-for="[label, value] in details" :key="label">
+                <template v-for="[label, value] in summaryDetails" :key="label">
                   <dt class="text-muted">{{ label }}</dt>
                   <dd class="wrap-break-word text-ink">{{ value }}</dd>
                 </template>
+                <template v-if="showMoreDetails">
+                  <template v-for="[label, value] in secondaryDetails" :key="label">
+                    <dt class="text-muted">{{ label }}</dt>
+                    <dd class="wrap-break-word text-ink">{{ value }}</dd>
+                  </template>
+                </template>
               </dl>
+              <button
+                v-if="secondaryDetails.length > 0 || usageBreakdown.byAgent.length > 0 || cardUsageSummary !== null"
+                type="button"
+                class="mt-2 inline-flex cursor-pointer items-center gap-1 text-tiny font-medium text-muted transition-colors hover:text-ink"
+                :aria-expanded="showMoreDetails"
+                data-testid="task-details-more-toggle"
+                @click="showMoreDetails = !showMoreDetails"
+              >
+                <span aria-hidden="true">{{ showMoreDetails ? '▾' : '▸' }}</span>
+                <span>{{ showMoreDetails ? t('backlog.modal.lessDetails') : t('backlog.modal.moreDetails') }}</span>
+              </button>
               <div
-                v-if="usageBreakdown.byAgent.length > 0"
-                class="mt-1 flex flex-col gap-1.5 border-t border-line/60 pt-2"
+                v-if="showMoreDetails && cardUsageSummary"
+                class="mt-2 flex flex-col gap-2 border-t border-line/60 pt-2 text-tiny"
+                data-testid="task-card-budget-telemetry"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2 text-muted">
+                  <span>{{ t('backlog.modal.tokensSummary') }}</span>
+                  <span class="font-mono text-ink tabular-nums">
+                    {{ cardUsageSummary.inputTokens.toLocaleString() }} in · {{ cardUsageSummary.outputTokens.toLocaleString() }} out ({{ cardUsageSummary.turns }}t)
+                  </span>
+                </div>
+                <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  <label class="flex flex-col gap-0.5 text-muted">
+                    <span>{{ t('backlog.modal.budgetLabel') }}</span>
+                    <input
+                      v-model="budgetDraft"
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      class="h-7 rounded-sm border border-line bg-surface px-2 text-caption text-ink outline-none focus:border-accent"
+                      :placeholder="t('backlog.modal.budgetPlaceholder')"
+                    />
+                  </label>
+                  <label class="flex flex-col gap-0.5 text-muted">
+                    <span>{{ t('backlog.modal.handoffModelLabel') }}</span>
+                    <input
+                      v-model="modelDraft"
+                      type="text"
+                      class="h-7 rounded-sm border border-line bg-surface px-2 text-caption text-ink outline-none focus:border-accent"
+                      :placeholder="t('backlog.modal.handoffModelPlaceholder')"
+                    />
+                  </label>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span v-if="budgetMessage" class="text-ok">{{ budgetMessage }}</span>
+                  <span v-else />
+                  <UiButton
+                    variant="quiet"
+                    size="sm"
+                    :disabled="savingBudget"
+                    @click="saveCardBudgetModel"
+                  >
+                    {{ t('backlog.modal.saveBudgetAndModel') }}
+                  </UiButton>
+                </div>
+              </div>
+              <div
+                v-if="showMoreDetails && usageBreakdown.byAgent.length > 0"
+                class="mt-2 flex flex-col gap-1.5 border-t border-line/60 pt-2"
                 data-testid="task-time-by-agent"
               >
                 <span class="text-tiny font-semibold text-muted">{{ t('backlog.modal.timeByAgent') }}</span>
@@ -1423,8 +1569,8 @@ watch(
                 align="end"
                 floating="fixed"
                 trigger-variant="compact"
-                :placeholder="`${DELEGATE_LABEL}…`"
-                :label="DELEGATE_LABEL"
+                :placeholder="`${t('backlog.modal.delegateTo')}…`"
+                :label="t('backlog.modal.delegateTo')"
                 :show-check="false"
                 test-id="task-delegate-picker"
                 @select="onDelegateTo"
