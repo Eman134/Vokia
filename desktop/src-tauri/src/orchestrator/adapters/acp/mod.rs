@@ -22,7 +22,7 @@ use crate::providers::ProviderConfig;
 use crate::session_key::SessionKey;
 
 use self::client::{
-    discover_acp_models, interrupt_acp_session, open_acp_session, run_acp_prompt,
+    discover_acp_models, interrupt_acp_session, open_acp_session, run_acp_prompt, AcpLaunch,
     steer_acp_session, test_acp_connection, SharedAcpSession,
 };
 
@@ -212,16 +212,18 @@ impl AcpRuntimePool {
             }
             if needs_reopen {
                 let (new_handle, resumed, handoff) = open_acp_session(
-                    program,
-                    user_args,
-                    model,
-                    access,
-                    provider,
-                    mcp_session,
-                    stdio_servers,
+                    AcpLaunch {
+                        program,
+                        user_args,
+                        model,
+                        access,
+                        provider,
+                        mcp_session,
+                        stdio_servers,
+                        persisted_session_id,
+                        pid_sink: Some(pid_sink),
+                    },
                     &self.relay_manager,
-                    persisted_session_id,
-                    Some(pid_sink),
                 )
                 .await?;
                 needs_opening_context = !resumed;
@@ -232,16 +234,18 @@ impl AcpRuntimePool {
             handle_arc
         } else {
             let (new_handle, resumed, handoff) = open_acp_session(
-                program,
-                user_args,
-                model,
-                access,
-                provider,
-                mcp_session,
-                stdio_servers,
+                AcpLaunch {
+                    program,
+                    user_args,
+                    model,
+                    access,
+                    provider,
+                    mcp_session,
+                    stdio_servers,
+                    persisted_session_id,
+                    pid_sink: Some(pid_sink),
+                },
                 &self.relay_manager,
-                persisted_session_id,
-                Some(pid_sink),
             )
             .await?;
             needs_opening_context = !resumed;
@@ -328,16 +332,18 @@ impl AcpRuntimePool {
         console: Option<&ConsoleSink<'_>>,
     ) -> Result<Reply, ClaudeError> {
         let (mut handle, _, handoff) = open_acp_session(
-            program,
-            user_args,
-            model,
-            access,
-            provider,
-            mcp_session,
-            stdio_servers,
+            AcpLaunch {
+                program,
+                user_args,
+                model,
+                access,
+                provider,
+                mcp_session,
+                stdio_servers,
+                persisted_session_id: None,
+                pid_sink: Some(pid_sink),
+            },
             &self.relay_manager,
-            None,
-            Some(pid_sink),
         )
         .await?;
 
