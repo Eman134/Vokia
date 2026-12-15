@@ -613,7 +613,11 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
       })
       fileError.value = null
     } catch (error) {
-      if (!silent) fileError.value = String(error)
+      if (!silent) {
+        // Sem isso o cabeçalho segue mostrando status e diff do arquivo aberto antes.
+        fileData.value = null
+        fileError.value = String(error)
+      }
     } finally {
       if (!silent) fileLoading.value = false
     }

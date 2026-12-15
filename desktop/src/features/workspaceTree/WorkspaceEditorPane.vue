@@ -154,7 +154,8 @@ const renderedTextSource = computed(() => (editing.value ? draft.value : (tree.f
 let pendingDefaultTab = true
 
 function defaultTabForOpen(): EditorTabMode {
-  if (tree.onlyChanged && hasDiff.value) return 'diff'
+  const deleted = tree.fileData?.gitStatus === 'deleted'
+  if ((tree.onlyChanged || deleted) && hasDiff.value) return 'diff'
   if (hasPreview.value) return 'preview'
   return 'file'
 }
