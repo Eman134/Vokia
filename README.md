@@ -23,9 +23,13 @@
   <a href="https://github.com/Eman134/Vokia/releases/latest">
     <img src="https://img.shields.io/github/v/release/Eman134/Vokia?style=for-the-badge&label=%E2%AC%87%EF%B8%8F%20%20Download%20for%20Windows%20%28x64%29&labelColor=070707&color=4cc2ff&cacheSeconds=300" alt="Download latest Vokia for Windows (.exe)" height="40" />
   </a>
+  &nbsp;
+  <a href="https://github.com/Eman134/Vokia/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Eman134/Vokia?style=for-the-badge&label=%E2%AC%87%EF%B8%8F%20%20Download%20for%20macOS%20%28Apple%20Silicon%29&labelColor=070707&color=a2aaad&cacheSeconds=300" alt="Download latest Vokia for macOS (.dmg)" height="40" />
+  </a>
 </p>
 
-<sub><a href="https://github.com/Eman134/Vokia/releases/latest">latest release</a> &nbsp;·&nbsp; Windows x64 NSIS installer &nbsp;·&nbsp; signed auto-updater (<code>latest.json</code>) &nbsp;·&nbsp; <a href="docs/vokia-visao-de-produto.md">Product Vision →</a></sub>
+<sub><a href="https://github.com/Eman134/Vokia/releases/latest">latest release</a> &nbsp;·&nbsp; Windows x64 (<code>.exe</code>) &amp; macOS Apple Silicon (<code>.dmg</code>) &nbsp;·&nbsp; signed auto-updater (<code>latest.json</code>) &nbsp;·&nbsp; <a href="docs/vokia-visao-de-produto.md">Product Vision →</a></sub>
 
 <!-- Hero demo slot: record docs/assets/readme-hero.webp (or .gif) and uncomment below
 <br /><br />

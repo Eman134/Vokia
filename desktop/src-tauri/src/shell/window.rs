@@ -34,6 +34,7 @@ pub(crate) fn handle_second_instance(app: &AppHandle, _args: Vec<String>, _cwd: 
     }
 }
 
+#[cfg(windows)]
 fn focus_over_foreground_thread(window: &tauri::WebviewWindow) -> tauri::Result<()> {
     let foreground_thread =
         unsafe { GetWindowThreadProcessId(GetForegroundWindow(), std::ptr::null_mut()) };
@@ -46,9 +47,17 @@ fn focus_over_foreground_thread(window: &tauri::WebviewWindow) -> tauri::Result<
     result
 }
 
+#[cfg(not(windows))]
+fn focus_over_foreground_thread(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    window.set_focus()
+}
+
+#[cfg(windows)]
 const ATTACH: i32 = 1;
+#[cfg(windows)]
 const DETACH: i32 = 0;
 
+#[cfg(windows)]
 #[link(name = "user32")]
 extern "system" {
     fn GetForegroundWindow() -> *mut std::ffi::c_void;
@@ -56,6 +65,7 @@ extern "system" {
     fn AttachThreadInput(attach: u32, attach_to: u32, attach_flag: i32) -> i32;
 }
 
+#[cfg(windows)]
 extern "system" {
     fn GetCurrentThreadId() -> u32;
 }

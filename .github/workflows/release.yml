@@ -14,9 +14,20 @@ concurrency:
 
 jobs:
   release:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            cli_bin: vokia-cli.exe
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            cli_bin: vokia-cli
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Otimizar Windows Defender para build
+        if: matrix.os == 'windows-latest'
         shell: pwsh
         run: |
           Add-MpPreference -ExclusionPath "${{ github.workspace }}", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\npm-cache" -ErrorAction SilentlyContinue
@@ -56,11 +67,13 @@ jobs:
           node-version: 24
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop/src-tauri
-          shared-key: release
+          shared-key: release-${{ matrix.target }}
           cache-on-failure: true
 
       - name: Cache de node_modules
@@ -77,13 +90,19 @@ jobs:
 
       - name: Compilar vokia-cli
         working-directory: desktop
-        run: cargo build --release --bin vokia-cli --manifest-path src-tauri/Cargo.toml
+        run: cargo build --release --bin vokia-cli --target ${{ matrix.target }} --manifest-path src-tauri/Cargo.toml
 
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           projectPath: desktop
           tagName: ${{ github.ref_name }}
@@ -93,4 +112,4 @@ jobs:
           prerelease: false
           includeUpdaterJson: true
           updaterJsonPreferNsis: true
-          args: '--config {"bundle":{"createUpdaterArtifacts":true,"resources":{"target/release/vokia-cli.exe":"vokia-cli.exe"}}}'
+          args: '--target ${{ matrix.target }} --config {"bundle":{"createUpdaterArtifacts":true,"resources":{"target/${{ matrix.target }}/release/${{ matrix.cli_bin }}":"${{ matrix.cli_bin }}"}}}'

@@ -10,7 +10,7 @@
     "test": "node --import ./tests/setup-locale.mjs --test tests/*-validacao.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
-    "tauri:build": "cargo build --release --bin vokia-cli --manifest-path src-tauri/Cargo.toml && tauri build --config {\"bundle\":{\"resources\":{\"target/release/vokia-cli.exe\":\"vokia-cli.exe\"}}}",
+    "tauri:build": "node scripts/tauri-build.mjs",
     "icons": "tauri icon app-icon.svg && tauri icon app-icon-dev.svg -o src-tauri/icons-dev"
   },
   "dependencies": {
