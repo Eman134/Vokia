@@ -7,7 +7,7 @@ import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
 const { plainSummary, kindTabLabel } = jiti('../src/features/artifacts/artifactsCopy.ts')
-const { planChip } = jiti('../src/features/artifacts/planProgress.ts')
+const { planChip, criteriaProgress, planProgressOrCriteria } = jiti('../src/features/artifacts/planProgress.ts')
 
 test('resumo pula o título e tira a marcação', () => {
   assert.equal(plainSummary('## Causa raiz\nEm `emit.rs` o **AgentState** não leva o item.'), 'Em emit.rs o AgentState não leva o item.')
@@ -33,4 +33,32 @@ test('abas de tipo no plural, com o rótulo do backend para tipo novo', () => {
   assert.equal(kindTabLabel('decisao', 'Decisão'), 'Decisões')
   assert.equal(kindTabLabel('especificacao', 'Especificação'), 'Especificações')
   assert.equal(kindTabLabel('roteiro', 'Roteiro'), 'Roteiro')
+})
+
+test('progresso do plano prioriza etapas e cai para critérios do plano ou do card', () => {
+  const stageDone = { id: 'plano-T1.1', title: '1', type: 'task', state: 'vinculado', who: 'a', by: 'b', column: 'Done', tags: [], tasks: [], criteria: [], questions: [], links: [], activity: [] }
+  const stagePending = { ...stageDone, id: 'plano-T1.2', column: 'Backlog' }
+  const cardCriteria = [{ id: 'c1', text: 'a', done: true }, { id: 'c2', text: 'b', done: false }]
+
+  assert.deepEqual(planProgressOrCriteria([stageDone, stagePending], { done: 1, total: 4 }, cardCriteria), {
+    done: 1,
+    total: 2,
+    percent: 50,
+    kind: 'stages',
+  })
+  assert.deepEqual(planProgressOrCriteria([], { done: 2, total: 5 }, cardCriteria), {
+    done: 2,
+    total: 5,
+    percent: 40,
+    kind: 'criteria',
+  })
+  assert.deepEqual(planProgressOrCriteria([], { done: 0, total: 0 }, cardCriteria), {
+    done: 1,
+    total: 2,
+    percent: 50,
+    kind: 'criteria',
+  })
+  assert.equal(planProgressOrCriteria([], undefined, []), undefined)
+  assert.deepEqual(criteriaProgress(cardCriteria), { done: 1, total: 2, percent: 50 })
+  assert.equal(criteriaProgress([]), undefined)
 })

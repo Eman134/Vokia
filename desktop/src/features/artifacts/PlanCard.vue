@@ -8,7 +8,7 @@ import { COLUMN_LABEL, type BacklogItem, type BacklogState } from '../backlog/ba
 import type { ParsedProposal } from '../backlog/planProposal'
 import { CARD_CLASSES, CARD_FOOTER_CLASSES, SUMMARY_LINES_CLASSES, WRAP_CLASSES, sheetTilt } from './artifactCardClasses'
 import { plainSummary } from './artifactsCopy'
-import { isStageDone, planChip, planProgress } from './planProgress'
+import { isStageDone, planChip, planProgressOrCriteria } from './planProgress'
 
 const TAB_WIDTH = 44
 const TAB_HEIGHT = 18
@@ -21,13 +21,19 @@ const props = defineProps<{
   proposal: ParsedProposal
   state: BacklogState
   stages: BacklogItem[]
+  criteriaProgress?: { done: number; total: number }
 }>()
 
 defineEmits<{ open: [] }>()
 
 const { t } = useI18n()
 
-const progress = computed(() => planProgress(props.stages))
+const progress = computed(() => planProgressOrCriteria(props.stages, props.criteriaProgress, props.item.criteria))
+const progressLabel = computed(() => {
+  if (!progress.value) return ''
+  const key = progress.value.kind === 'stages' ? 'artifacts.plan.stagesDone' : 'artifacts.plan.criteriaDone'
+  return t(key, { done: progress.value.done, total: progress.value.total })
+})
 const stageCount = computed(() => (props.stages.length > 0 ? props.stages.length : props.proposal.lots.length))
 const stageLabel = computed(() => t('artifacts.plan.stageCount', { count: stageCount.value }, stageCount.value))
 const chip = computed(() => planChip(props.state, props.item.column))
@@ -55,14 +61,14 @@ const cardColumn = computed(() =>
     <span v-if="summary" :class="['text-small text-muted', SUMMARY_LINES_CLASSES, WRAP_CLASSES]">{{ summary }}</span>
     <span :class="CARD_FOOTER_CLASSES">
       <span v-if="progress" class="flex flex-wrap justify-between gap-x-3">
-        <span>{{ t('artifacts.plan.stagesDone', { done: progress.done, total: progress.total }) }}</span>
+        <span>{{ progressLabel }}</span>
         <span>{{ progress.percent }}%</span>
       </span>
       <UiProgress v-if="progress" :value="progress.percent" pencil />
       <span class="flex flex-wrap justify-between gap-x-3">
         <span class="font-mono text-faint">{{ item.id }}</span>
         <span v-if="cardColumn">{{ cardColumn }}</span>
-        <span v-else-if="!progress && stageCount > 0">{{ stageLabel }}</span>
+        <span v-else-if="(!progress || progress.kind !== 'stages') && stageCount > 0">{{ stageLabel }}</span>
       </span>
     </span>
   </button>
