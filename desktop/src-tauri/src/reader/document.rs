@@ -47,8 +47,13 @@ pub fn resolve_project_file(
 
 pub async fn document_to_markdown(file: PathBuf) -> Result<String, ReadError> {
     tokio::task::spawn_blocking(move || {
-        let bytes = std::fs::read(&file)
-            .map_err(|error| ReadError::Failed(format!("Falha ao ler {}: {error}", file.display())))?;
+        let bytes = std::fs::read(&file).map_err(|error| {
+            ReadError::Failed(i18n::format(
+                Locale::PtBr,
+                "readerExt.readFailed",
+                &[("path", &file.display().to_string()), ("error", &error.to_string())],
+            ))
+        })?;
         let source = display_path(&file);
         if html_extension(&file) {
             let page = html::to_markdown(&String::from_utf8_lossy(&bytes), None, false);
@@ -59,11 +64,19 @@ pub async fn document_to_markdown(file: PathBuf) -> Result<String, ReadError> {
         Ok(front_matter(&source, None, &markdown))
     })
     .await
-    .map_err(|error| ReadError::Failed(format!("A conversão do documento falhou: {error}")))?
+    .map_err(|error| {
+        ReadError::Failed(i18n::format(
+            Locale::PtBr,
+            "readerExt.conversionFailed",
+            &[("error", &error.to_string())],
+        ))
+    })?
 }
 
 pub(super) fn bytes_to_markdown(bytes: &[u8], format: Option<Format>) -> Result<String, ReadError> {
-    let format = format.ok_or_else(|| ReadError::Failed("Formato de documento não reconhecido.".to_string()))?;
+    let format = format.ok_or_else(|| {
+        ReadError::Failed(i18n::text(Locale::PtBr, "readerExt.unrecognizedFormat").to_string())
+    })?;
     anydoc::to_markdown_bytes(bytes, format).map_err(convert_error)
 }
 
@@ -73,13 +86,19 @@ pub(super) fn detect_format(bytes: &[u8]) -> Option<Format> {
 
 fn convert_error(error: ConvertError) -> ReadError {
     match error {
-        ConvertError::NeedsOcr { .. } => ReadError::NeedsCloud(format!(
-            "{error}: o documento é escaneado e precisa de OCR, que só a Firecrawl faz."
+        ConvertError::NeedsOcr { .. } => ReadError::NeedsCloud(i18n::format(
+            Locale::PtBr,
+            "readerExt.needsOcr",
+            &[("error", &error.to_string())],
         )),
         ConvertError::Encrypted => {
-            ReadError::Failed("O documento está protegido por senha.".to_string())
+            ReadError::Failed(i18n::text(Locale::PtBr, "readerExt.encrypted").to_string())
         }
-        other => ReadError::Failed(format!("Não foi possível converter o documento: {other}")),
+        other => ReadError::Failed(i18n::format(
+            Locale::PtBr,
+            "readerExt.cannotConvert",
+            &[("error", &other.to_string())],
+        )),
     }
 }
 

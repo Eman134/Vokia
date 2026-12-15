@@ -181,7 +181,7 @@ fn resolve_relative_path(root: &Path, relative: Option<&str>) -> Result<PathBuf,
     }
     let rel_path = Path::new(clean);
     if rel_path.is_absolute() {
-        return Err("Caminho relativo inválido.".to_string());
+        return Err(crate::i18n::text(crate::i18n::Locale::PtBr, "commandsExt.workspaceTree.invalidRelativePath").to_string());
     }
     let mut joined = root.to_path_buf();
     for component in rel_path.components() {

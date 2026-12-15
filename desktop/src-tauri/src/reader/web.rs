@@ -26,15 +26,29 @@ const CSV_MIME: &str = "text/csv";
 const TEXT_MIMES: [&str; 3] = ["application/json", "application/xml", "application/rss+xml"];
 
 pub async fn scrape(raw_url: &str, only_main_content: bool) -> Result<String, ReadError> {
-    let url = Url::parse(raw_url.trim())
-        .map_err(|error| ReadError::Failed(format!("URL inválida ({raw_url}): {error}")))?;
+    let locale = crate::i18n::Locale::PtBr;
+    let url = Url::parse(raw_url.trim()).map_err(|error| {
+        ReadError::Failed(crate::i18n::format(
+            locale,
+            "readerExt.invalidUrl",
+            &[("url", raw_url), ("error", &error.to_string())],
+        ))
+    })?;
     if !matches!(url.scheme(), "http" | "https") {
-        return Err(ReadError::Failed("Só URLs http e https podem ser lidas.".to_string()));
+        return Err(ReadError::Failed(
+            crate::i18n::text(locale, "readerExt.httpOnly").to_string(),
+        ));
     }
     let page = fetch(url).await?;
     tokio::task::spawn_blocking(move || render(&page, only_main_content))
         .await
-        .map_err(|error| ReadError::Failed(format!("A conversão da página falhou: {error}")))?
+        .map_err(|error| {
+            ReadError::Failed(crate::i18n::format(
+                locale,
+                "readerExt.pageConversionFailed",
+                &[("error", &error.to_string())],
+            ))
+        })?
 }
 
 struct FetchedPage {
@@ -102,10 +116,10 @@ fn render(page: &FetchedPage, only_main_content: bool) -> Result<String, ReadErr
     if HTML_MIMES.contains(&mime) || (mime.is_empty() && text.trim_start().starts_with('<')) {
         let converted = html::to_markdown(&text, Some(&page.url), only_main_content);
         if visible_chars(&converted.markdown) < JS_SHELL_MAX_CHARS && text.contains(SCRIPT_TAG) {
-            return Err(ReadError::NeedsCloud(format!(
-                "{} quase não tem texto sem JavaScript; só um navegador (a Firecrawl) consegue renderizá-la. Lido sem JavaScript:\n\n{}",
-                page.url,
-                converted.markdown.trim()
+            return Err(ReadError::NeedsCloud(crate::i18n::format(
+                crate::i18n::Locale::PtBr,
+                "readerExt.needsJsBrowser",
+                &[("url", &page.url), ("preview", converted.markdown.trim())],
             )));
         }
         return Ok(front_matter(&page.url, converted.title.as_deref(), &converted.markdown));
@@ -113,9 +127,10 @@ fn render(page: &FetchedPage, only_main_content: bool) -> Result<String, ReadErr
     if mime.starts_with("text/") || TEXT_MIMES.contains(&mime) {
         return Ok(front_matter(&page.url, None, &text));
     }
-    Err(ReadError::Failed(format!(
-        "{} tem um tipo de conteúdo que não dá para ler: {mime}.",
-        page.url
+    Err(ReadError::Failed(crate::i18n::format(
+        crate::i18n::Locale::PtBr,
+        "readerExt.unreadableContentType",
+        &[("url", &page.url), ("mime", mime)],
     )))
 }
 

@@ -268,7 +268,7 @@ pub fn delete_provider(
     agents: State<'_, AgentRegistry>,
     id: String,
 ) -> Result<(), String> {
-    delete_provider_impl(&providers, &agents, &id)
+    delete_provider_impl(crate::i18n::Locale::PtBr, &providers, &agents, &id)
 }
 
 #[tauri::command]
@@ -488,11 +488,16 @@ pub(crate) async fn set_active_llm_exec(
         .get(&cli)
         .map_err(|error| error.to_string())?;
     if !provider.enabled {
+        let locale = crate::i18n::locale_from_app(app);
         let reason = provider
             .disabled_reason
             .as_deref()
-            .unwrap_or("Provedor desativado.");
-        return Err(format!("{} está desativado ({reason}).", provider.label));
+            .unwrap_or_else(|| crate::i18n::text(locale, "providers.disabledDefaultReason"));
+        return Err(crate::i18n::format(
+            locale,
+            "providers.disabled",
+            &[("label", &provider.label), ("reason", reason)],
+        ));
     }
     let normalized_effort = validate_reasoning_effort(args.reasoning_effort.as_deref())?;
     let resolved_model = match args.model.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
@@ -530,7 +535,8 @@ pub(crate) fn save_provider_exec(
     app: &AppHandle,
     args: SaveProviderArgs,
 ) -> Result<ProviderConfig, String> {
-    validate_provider_config(&args.config)?;
+    let locale = crate::i18n::locale_from_app(app);
+    validate_provider_config(locale, &args.config)?;
     let saved = app
         .state::<ProviderRegistry>()
         .save_provider(args.config)
@@ -564,7 +570,9 @@ pub(crate) fn set_provider_enabled_exec(
 }
 
 pub(crate) fn delete_provider_exec(app: &AppHandle, args: ProviderIdArgs) -> Result<(), String> {
+    let locale = crate::i18n::locale_from_app(app);
     delete_provider_impl(
+        locale,
         &app.state::<ProviderRegistry>(),
         &app.state::<AgentRegistry>(),
         &args.id,
@@ -576,15 +584,17 @@ pub(crate) fn delete_provider_exec(app: &AppHandle, args: ProviderIdArgs) -> Res
 }
 
 fn delete_provider_impl(
+    locale: crate::i18n::Locale,
     providers: &ProviderRegistry,
     agents: &AgentRegistry,
     id: &str,
 ) -> Result<(), String> {
     let team = agents.team().map_err(|error| error.to_string())?;
     if let Some(in_use) = team.profiles().iter().find(|agent| agent.cli == id) {
-        return Err(format!(
-            "Não é possível remover '{id}': está em uso pelo agente {}.",
-            in_use.name
+        return Err(crate::i18n::format(
+            locale,
+            "providers.inUseByAgent",
+            &[("id", id), ("agent", &in_use.name)],
         ));
     }
     providers
@@ -710,7 +720,7 @@ pub(crate) async fn discover_provider_models_exec(
 }
 
 pub(crate) async fn inspect_cli_exec(args: InspectCliArgs) -> Result<InspectCliResult, String> {
-    let (program, mut base_args) = split_command(&args.command)?;
+    let (program, mut base_args) = split_command(crate::i18n::Locale::PtBr, &args.command)?;
     let Ok(program_path) = which::which(&program) else {
         return Ok(InspectCliResult {
             found: false,
@@ -808,7 +818,7 @@ pub(crate) async fn test_provider_config_exec(
     args: TestProviderConfigArgs,
 ) -> Result<TestProviderResult, String> {
     let TestProviderConfigArgs { config, model } = args;
-    validate_provider_config(&config)?;
+    validate_provider_config(crate::i18n::Locale::PtBr, &config)?;
     let (program_path, base_args) = match resolve_program(&config.default_command) {
         Ok(resolved) => resolved,
         Err(message) => {
@@ -936,44 +946,56 @@ pub(crate) async fn auto_configure_provider_exec(
         .state::<AgentRegistry>()
         .team()
         .map_err(|error| error.to_string())?;
+    let locale = crate::i18n::locale_from_app(app);
     let profile = team
         .profile(&Agent::ember())
         .or_else(|| team.profiles().first())
-        .ok_or_else(|| "Nenhum agente configurado para auto-configuração.".to_string())?;
+        .ok_or_else(|| crate::i18n::text(locale, "providers.noAgentForAutoConfig").to_string())?;
 
     let reply = ask_with_fallback(app, &state, &profile.id, profile, &prompt, "")
         .await
-        .map_err(|error| format!("Falha ao consultar agente para auto-configuração: {error}"))?;
+        .map_err(|error| {
+            crate::i18n::format(
+                locale,
+                "providers.autoConfigAgentFailed",
+                &[("error", &error.to_string())],
+            )
+        })?;
 
     let json_slice = extract_json_object(&reply.text)
-        .ok_or_else(|| "A resposta do agente não conteve um objeto JSON válido.".to_string())?;
-    let config: ProviderConfig = serde_json::from_str(json_slice)
-        .map_err(|error| format!("JSON gerado inválido: {error}"))?;
-    validate_provider_config(&config)?;
+        .ok_or_else(|| crate::i18n::text(locale, "providers.autoConfigInvalidJsonResponse").to_string())?;
+    let config: ProviderConfig = serde_json::from_str(json_slice).map_err(|error| {
+        crate::i18n::format(
+            locale,
+            "providers.autoConfigGeneratedJsonInvalid",
+            &[("error", &error.to_string())],
+        )
+    })?;
+    validate_provider_config(locale, &config)?;
     Ok(config)
 }
 
-fn validate_provider_config(config: &ProviderConfig) -> Result<(), String> {
+fn validate_provider_config(locale: crate::i18n::Locale, config: &ProviderConfig) -> Result<(), String> {
     let id = config.id.trim();
     if id.is_empty()
         || !id
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
     {
-        return Err("ID do provedor inválido: use apenas letras, números, '-' ou '_'.".to_string());
+        return Err(crate::i18n::text(locale, "providers.invalidProviderId").to_string());
     }
     if config.label.trim().is_empty() {
-        return Err("Nome de exibição do provedor é obrigatório.".to_string());
+        return Err(crate::i18n::text(locale, "providers.labelRequired").to_string());
     }
-    split_command(&config.default_command)?;
+    split_command(locale, &config.default_command)?;
     Ok(())
 }
 
-fn split_command(command: &str) -> Result<(String, Vec<String>), String> {
+fn split_command(locale: crate::i18n::Locale, command: &str) -> Result<(String, Vec<String>), String> {
     let tokens = shlex::split(command.trim())
-        .ok_or_else(|| "Comando inválido: aspas não fechadas.".to_string())?;
+        .ok_or_else(|| crate::i18n::text(locale, "providers.invalidCommandQuotes").to_string())?;
     let Some((program, rest)) = tokens.split_first() else {
-        return Err("Comando do provedor não pode ficar vazio.".to_string());
+        return Err(crate::i18n::text(locale, "providers.emptyCommand").to_string());
     };
     Ok((program.clone(), rest.to_vec()))
 }
@@ -988,8 +1010,13 @@ fn discover_from_cache_file(
     json_path: Option<&str>,
 ) -> Result<Vec<String>, String> {
     let path = resolve_user_path(cache_file)?;
-    let text = std::fs::read_to_string(&path)
-        .map_err(|error| format!("Não foi possível ler {}: {error}", path.display()))?;
+    let text = std::fs::read_to_string(&path).map_err(|error| {
+        crate::i18n::format(
+            crate::i18n::Locale::PtBr,
+            "providers.readFileFailed",
+            &[("path", &path.display().to_string()), ("error", &error.to_string())],
+        )
+    })?;
     if json_path.is_some() {
         parse_json_models(&text, json_path)
     } else {
@@ -1067,7 +1094,7 @@ fn resolve_user_path(raw: &str) -> Result<PathBuf, String> {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
-        .ok_or_else(|| "Diretório HOME do usuário não definido.".to_string())?;
+        .ok_or_else(|| crate::i18n::text(crate::i18n::Locale::PtBr, "providers.homeDirUndefined").to_string())?;
     Ok(home.join(candidate))
 }
 

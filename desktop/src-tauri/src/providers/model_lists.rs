@@ -54,8 +54,9 @@ pub fn parse_claude_initialize_models(json_line: &str) -> Option<Vec<String>> {
 }
 
 pub fn parse_codex_models_cache(json_text: &str) -> Result<Vec<String>, String> {
-    let value: serde_json::Value =
-        serde_json::from_str(json_text).map_err(|error| format!("JSON inválido: {error}"))?;
+    let locale = crate::i18n::Locale::PtBr;
+    let value: serde_json::Value = serde_json::from_str(json_text)
+        .map_err(|error| crate::i18n::format(locale, "providers.invalidJson", &[("error", &error.to_string())]))?;
     let items = if let Some(array) = value.as_array() {
         array
     } else if let Some(array) = value.get("models").and_then(|v| v.as_array()) {
@@ -63,25 +64,26 @@ pub fn parse_codex_models_cache(json_text: &str) -> Result<Vec<String>, String> 
     } else if let Some(array) = value.get("data").and_then(|v| v.as_array()) {
         array
     } else {
-        return Err("Formato de models_cache.json sem array de modelos.".to_string());
+        return Err(crate::i18n::text(locale, "providers.modelsCacheMissingArray").to_string());
     };
     Ok(extract_model_ids(items))
 }
 
 pub fn parse_json_models(json_text: &str, json_path: Option<&str>) -> Result<Vec<String>, String> {
-    let value: serde_json::Value =
-        serde_json::from_str(json_text).map_err(|error| format!("JSON inválido: {error}"))?;
+    let locale = crate::i18n::Locale::PtBr;
+    let value: serde_json::Value = serde_json::from_str(json_text)
+        .map_err(|error| crate::i18n::format(locale, "providers.invalidJson", &[("error", &error.to_string())]))?;
     let mut current = &value;
     if let Some(path) = json_path.filter(|p| !p.trim().is_empty()) {
         for segment in path.split('.') {
             current = current
                 .get(segment)
-                .ok_or_else(|| format!("Caminho JSON '{path}' não encontrado."))?;
+                .ok_or_else(|| crate::i18n::format(locale, "providers.jsonPathNotFound", &[("path", path)]))?;
         }
     }
     let items = current
         .as_array()
-        .ok_or_else(|| "Resposta JSON não contém um array de modelos.".to_string())?;
+        .ok_or_else(|| crate::i18n::text(locale, "providers.jsonMissingModelsArray").to_string())?;
     Ok(extract_model_ids(items))
 }
 

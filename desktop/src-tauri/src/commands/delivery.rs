@@ -45,6 +45,7 @@ pub async fn list_orch_events(
     before_id: Option<i64>,
     limit: Option<usize>,
 ) -> Result<Vec<OrchEventRecord>, String> {
+    let locale = crate::i18n::locale_from_app(&app);
     tauri::async_runtime::spawn_blocking(move || {
         list_orch_events_exec(
             &app,
@@ -57,7 +58,13 @@ pub async fn list_orch_events(
         )
     })
     .await
-    .map_err(|error| format!("Falha interna ao listar eventos da orquestração: {error}"))?
+    .map_err(|error| {
+        crate::i18n::format(
+            locale,
+            "commandsExt.delivery.listEventsFailed",
+            &[("error", &error.to_string())],
+        )
+    })?
 }
 
 #[derive(Deserialize)]
@@ -120,9 +127,10 @@ fn project_repo_dir(app: &AppHandle, project_id: i64) -> Result<PathBuf, String>
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
     let project = db.project(project_id).map_err(|error| error.to_string())?;
+    let locale = crate::i18n::locale_from_app(app);
     let trimmed = project.path.trim();
     if trimmed.is_empty() {
-        return Err("O projeto não possui pasta local configurada.".to_string());
+        return Err(crate::i18n::text(locale, "commandsExt.delivery.noLocalFolder").to_string());
     }
     Ok(PathBuf::from(trimmed))
 }
@@ -393,14 +401,14 @@ pub(crate) fn return_card_with_comments_exec(
             lines.push(format!("- `{}:{}`: {}", comment.path, comment.line, text));
         }
     }
+    let locale = crate::i18n::locale_from_app(app);
     if lines.is_empty() {
-        return Err("Informe ao menos um comentário ou motivo para devolver o card.".to_string());
+        return Err(crate::i18n::text(locale, "commandsExt.delivery.returnReasonRequired").to_string());
     }
-    let body = format!(
-        "Revisão do card {} · {} solicitou ajustes:\n{}",
-        item.id,
-        item.title,
-        lines.join("\n")
+    let body = crate::i18n::format(
+        locale,
+        "commandsExt.delivery.reviewReturnedNote",
+        &[("id", &item.id), ("title", &item.title), ("comments", &lines.join("\n"))],
     );
     if item.column.as_deref() != Some("In progress") {
         db.advance_card(args.project_id, &item.id, "In progress")
@@ -410,7 +418,7 @@ pub(crate) fn return_card_with_comments_exec(
     let _ = crate::orchestrator::emit_backlog_changed(app, args.project_id);
 
     let author = crate::agents::Agent::from_stored(&item.who)
-        .unwrap_or_else(crate::agents::Agent::axiom);
+        .unwrap_or_else(crate::agents::Agent::argo);
     let app_clone = app.clone();
     let item_id = item.id.clone();
     let project_id = args.project_id;
@@ -437,10 +445,15 @@ pub(crate) fn accept_card_review_exec(app: &AppHandle, args: CardIdActionArgs) -
     let db = state.require().map_err(|e| e.to_string())?;
     db.close_card(args.project_id, &args.item_id, "usuario")
         .map_err(|e| e.to_string())?;
+    let locale = crate::i18n::locale_from_app(app);
     let _ = db.add_card_activity(
         args.project_id,
         &args.item_id,
-        &format!("Revisão aceita para {}.", args.item_id),
+        &crate::i18n::format(
+            locale,
+            "commandsExt.delivery.reviewAcceptedNote",
+            &[("id", &args.item_id)],
+        ),
     );
     crate::orchestrator::schedule_done_cleanup(app, args.project_id, &args.item_id);
     let _ = crate::orchestrator::emit_backlog_changed(app, args.project_id);

@@ -193,7 +193,13 @@ pub async fn history_search(
         )
     })
     .await
-    .map_err(|error| format!("Falha interna na busca de histórico: {error}"))?
+    .map_err(|error| {
+        crate::i18n::format(
+            crate::i18n::Locale::PtBr,
+            "commandsExt.history.searchFailed",
+            &[("error", &error.to_string())],
+        )
+    })?
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -233,7 +239,13 @@ pub async fn history_read(
         )
     })
     .await
-    .map_err(|error| format!("Falha interna ao ler histórico: {error}"))?
+    .map_err(|error| {
+        crate::i18n::format(
+            crate::i18n::Locale::PtBr,
+            "commandsExt.history.readFailed",
+            &[("error", &error.to_string())],
+        )
+    })?
 }
 
 pub(crate) fn list_turn_work_steps_exec(

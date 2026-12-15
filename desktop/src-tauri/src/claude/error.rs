@@ -3,10 +3,11 @@ use std::time::Duration;
 
 use chrono::Local;
 
+use crate::i18n::{self, Locale};
+
 use super::reset_time::usage_limit_from_message;
 use super::stream::UsageLimit;
 
-const LIMIT_SUMMARY: &str = "Limite esgotado";
 // Saída técnica maior que isso (stack trace, JSON de stream) não ajuda quem lê; o final costuma trazer a causa.
 const DETAILS_MAX_CHARS: usize = 4000;
 const DETAILS_TRUNCATED_MARK: char = '…';
@@ -192,93 +193,118 @@ impl ClaudeError {
     // Texto para o usuário: o resumo na primeira linha e, quando a CLI deixou saída técnica, ela vem depois,
     // para a tela mostrar recolhida. O `Display` continua sendo o texto completo, usado em logs e no registro.
     pub fn user_message(&self) -> String {
-        self.user_message_for("claude")
+        self.user_message_in(Locale::PtBr)
     }
 
-    fn user_message_for(&self, cli: &str) -> String {
+    pub fn user_message_in(&self, locale: Locale) -> String {
+        self.user_message_for("claude", locale)
+    }
+
+    pub fn display(&self, locale: Locale) -> String {
+        self.display_with_cli("claude", locale)
+    }
+
+    fn user_message_for(&self, cli: &str, locale: Locale) -> String {
         match self {
-            ClaudeError::ForCli { cli, inner } => inner.user_message_for(cli),
-            _ if self.is_limit() => LIMIT_SUMMARY.to_string(),
-            ClaudeError::SessionClosed(reason) => {
-                with_details(format!("A sessão da CLI {cli} foi encerrada."), reason)
-            }
-            ClaudeError::Exit { code: Some(code), message } => {
-                with_details(format!("A CLI {cli} saiu com código {code}."), message)
-            }
-            ClaudeError::Exit { code: None, message } => {
-                with_details(format!("A CLI {cli} foi interrompida."), message)
-            }
-            other => Described(other, cli).to_string(),
+            ClaudeError::ForCli { cli, inner } => inner.user_message_for(cli, locale),
+            _ if self.is_limit() => i18n::text(locale, "claudeError.limitSummary").to_string(),
+            ClaudeError::SessionClosed(reason) => with_details(
+                i18n::format(locale, "claudeError.sessionClosedSummary", &[("cli", cli)]),
+                reason,
+            ),
+            ClaudeError::Exit {
+                code: Some(code),
+                message,
+            } => with_details(
+                i18n::format(
+                    locale,
+                    "claudeError.exitWithCodeSummary",
+                    &[("cli", cli), ("code", &code.to_string())],
+                ),
+                message,
+            ),
+            ClaudeError::Exit { code: None, message } => with_details(
+                i18n::format(locale, "claudeError.exitInterruptedSummary", &[("cli", cli)]),
+                message,
+            ),
+            other => other.display_with_cli(cli, locale),
         }
     }
 
-    fn fmt_with_cli(&self, cli: &str, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn display_with_cli(&self, cli: &str, locale: Locale) -> String {
         match self {
-            ClaudeError::ForCli { cli, inner } => inner.fmt_with_cli(cli, f),
-            ClaudeError::Spawn(error) => {
-                write!(f, "Não foi possível executar a CLI {cli}: {error}")
-            }
+            ClaudeError::ForCli { cli, inner } => inner.display_with_cli(cli, locale),
+            ClaudeError::Spawn(error) => i18n::format(
+                locale,
+                "claudeError.spawn",
+                &[("cli", cli), ("error", &error.to_string())],
+            ),
             ClaudeError::Exit { message, .. } if is_limit_message(message) => {
-                f.write_str("Limite esgotado")
+                i18n::text(locale, "claudeError.limitSummary").to_string()
             }
             ClaudeError::Exit {
                 code: Some(code),
                 message,
-            } => {
-                write!(f, "A CLI {cli} saiu com código {code}: {message}")
-            }
+            } => i18n::format(
+                locale,
+                "claudeError.exitWithCode",
+                &[("cli", cli), ("code", &code.to_string()), ("message", message)],
+            ),
             ClaudeError::Exit {
                 code: None,
                 message,
-            } => {
-                write!(f, "A CLI {cli} foi interrompida: {message}")
-            }
-            ClaudeError::InvalidJson(error) => {
-                write!(f, "A CLI {cli} devolveu um JSON inválido: {error}")
-            }
-            ClaudeError::MissingResult => write!(
-                f,
-                "A CLI {cli} terminou sem a linha de resultado do stream-json."
+            } => i18n::format(
+                locale,
+                "claudeError.exitInterrupted",
+                &[("cli", cli), ("message", message)],
             ),
-            ClaudeError::Timeout(limit) => {
-                write!(
-                    f,
-                    "A CLI {cli} não respondeu em {} s e foi encerrada.",
-                    limit.as_secs()
-                )
+            ClaudeError::InvalidJson(error) => i18n::format(
+                locale,
+                "claudeError.invalidJson",
+                &[("cli", cli), ("error", &error.to_string())],
+            ),
+            ClaudeError::MissingResult => {
+                i18n::format(locale, "claudeError.missingResult", &[("cli", cli)])
             }
+            ClaudeError::Timeout(limit) => i18n::format(
+                locale,
+                "claudeError.timeout",
+                &[("cli", cli), ("seconds", &limit.as_secs().to_string())],
+            ),
             ClaudeError::Reported(message) if is_limit_message(message) => {
-                f.write_str("Limite esgotado")
+                i18n::text(locale, "claudeError.limitSummary").to_string()
             }
-            ClaudeError::Reported(message) => {
-                write!(f, "A CLI {cli} devolveu um erro: {message}")
-            }
+            ClaudeError::Reported(message) => i18n::format(
+                locale,
+                "claudeError.reported",
+                &[("cli", cli), ("message", message)],
+            ),
             ClaudeError::UsageLimit(_) | ClaudeError::LimitExhausted => {
-                f.write_str(LIMIT_SUMMARY)
+                i18n::text(locale, "claudeError.limitSummary").to_string()
             }
             ClaudeError::ModelUnavailable {
                 provider,
                 model,
                 detail,
-            } => write!(f, "Modelo {model} indisponível em {provider}: {detail}"),
-            ClaudeError::ProviderAuthOrBilling { provider, reason } => {
-                write!(f, "Provedor {provider} desativado: {reason}")
-            }
-            ClaudeError::SessionClosed(reason) => {
-                write!(f, "A sessão da CLI {cli} foi encerrada: {reason}")
-            }
+            } => i18n::format(
+                locale,
+                "claudeError.modelUnavailable",
+                &[("model", model), ("provider", provider), ("detail", detail)],
+            ),
+            ClaudeError::ProviderAuthOrBilling { provider, reason } => i18n::format(
+                locale,
+                "claudeError.providerAuthOrBilling",
+                &[("provider", provider), ("reason", reason)],
+            ),
+            ClaudeError::SessionClosed(reason) => i18n::format(
+                locale,
+                "claudeError.sessionClosed",
+                &[("cli", cli), ("reason", reason)],
+            ),
             ClaudeError::Mcp(reason) => {
-                write!(f, "Não foi possível preparar o MCP do Vokia: {reason}")
+                i18n::format(locale, "claudeError.mcp", &[("reason", reason)])
             }
         }
-    }
-}
-
-struct Described<'a>(&'a ClaudeError, &'a str);
-
-impl fmt::Display for Described<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt_with_cli(self.1, f)
     }
 }
 
@@ -297,7 +323,7 @@ fn with_details(summary: String, raw: &str) -> String {
 
 impl fmt::Display for ClaudeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.fmt_with_cli("claude", f)
+        f.write_str(&self.display(Locale::PtBr))
     }
 }
 

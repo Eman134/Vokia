@@ -136,8 +136,9 @@ pub(crate) struct ImportedDraft {
 }
 
 fn registry(app: &AppHandle) -> Result<tauri::State<'_, ProviderEnvRegistry>, String> {
+    let locale = crate::i18n::locale_from_app(app);
     app.try_state::<ProviderEnvRegistry>()
-        .ok_or_else(|| "O cofre de segredos não está disponível.".to_string())
+        .ok_or_else(|| crate::i18n::text(locale, "commandsExt.mcpConnections.vaultUnavailable").to_string())
 }
 
 fn view_of(app: &AppHandle, config: &McpConnectionsConfig) -> Result<ConnectionsView, String> {
@@ -193,8 +194,13 @@ pub(crate) async fn save_mcp_connection_exec(
     let registry = registry(app)?;
     let mut connection = args.connection;
     connection.consented_at = if args.consent { Some(now_millis().map_err(|error| error.to_string())?) } else { None };
+    let locale = crate::i18n::locale_from_app(app);
     if let Some(key) = args.secrets.keys().find(|key| !connection.secret_keys.contains(key)) {
-        return Err(format!("O segredo {key} não faz parte desta conexão."));
+        return Err(crate::i18n::format(
+            locale,
+            "commandsExt.mcpConnections.secretNotInConnection",
+            &[("key", key)],
+        ));
     }
     let owner = secret_owner(&connection.id);
     let kept_keys = connection.secret_keys.clone();
@@ -218,9 +224,16 @@ pub(crate) async fn remove_mcp_connection_exec(
     app: &AppHandle,
     args: RemoveMcpConnectionArgs,
 ) -> Result<ConnectionsView, String> {
+    let locale = crate::i18n::locale_from_app(app);
     let registry = registry(app)?;
     let (removed, config) = with_config(app, |config| {
-        config.remove(&args.id).ok_or_else(|| format!("Conexão \"{}\" não existe.", args.id))
+        config.remove(&args.id).ok_or_else(|| {
+            crate::i18n::format(
+                locale,
+                "commandsExt.mcpConnections.connectionNotFound",
+                &[("id", &args.id)],
+            )
+        })
     })?;
     let owner = secret_owner(&removed.id);
     for key in &removed.secret_keys {
@@ -247,9 +260,10 @@ pub(crate) async fn configure_connector_exec(
     bound_project_id: Option<i64>,
     args: ConfigureConnectorArgs,
 ) -> Result<ConfigureConnectorResult, String> {
+    let locale = crate::i18n::locale_from_app(app);
     let trimmed_name = args.name.trim();
     if trimmed_name.is_empty() {
-        return Err("Nome do conector é obrigatório.".to_string());
+        return Err(crate::i18n::text(locale, "commandsExt.mcpConnections.nameRequired").to_string());
     }
     let id = args
         .id
@@ -259,7 +273,7 @@ pub(crate) async fn configure_connector_exec(
         .map(slug)
         .unwrap_or_else(|| slug(trimmed_name));
     if id.is_empty() {
-        return Err("ID do conector inválido.".to_string());
+        return Err(crate::i18n::text(locale, "commandsExt.mcpConnections.invalidId").to_string());
     }
     let transport = args.transport.unwrap_or_else(|| {
         if args.url.as_deref().is_some_and(|u| !u.trim().is_empty()) {
@@ -438,10 +452,13 @@ pub(crate) async fn test_mcp_connection_exec(
     app: &AppHandle,
     args: TestMcpConnectionArgs,
 ) -> Result<TestResult, String> {
+    let locale = crate::i18n::locale_from_app(app);
     args.connection.validate()?;
     let mut secrets = registry(app)?.resolve_env_for_provider(&secret_owner(&args.connection.id));
     secrets.extend(args.secrets.into_iter().filter(|(_, value)| !value.trim().is_empty()));
-    let server = to_external(&args.connection, &secrets).ok_or_else(|| "A conexão está incompleta.".to_string())?;
+    let server = to_external(&args.connection, &secrets).ok_or_else(|| {
+        crate::i18n::text(locale, "commandsExt.mcpConnections.incompleteConnection").to_string()
+    })?;
     let started = Instant::now();
     let tools = tokio::time::timeout(TEST_TIMEOUT, async {
         let mut client = McpToolClient::connect(&server).await?;
@@ -450,7 +467,7 @@ pub(crate) async fn test_mcp_connection_exec(
         listed
     })
     .await
-    .map_err(|_| "O servidor não respondeu a tempo.".to_string())??;
+    .map_err(|_| crate::i18n::text(locale, "commandsExt.mcpConnections.timeout").to_string())??;
     Ok(TestResult {
         tool_count: tools.len(),
         tools: tools.into_iter().take(TEST_TOOLS_SHOWN).collect(),
@@ -522,10 +539,17 @@ fn draft_of(name: &str, entry: &Value) -> Result<ImportedDraft, String> {
 // Lê `.mcp.json` ({"mcpServers": {...}}), `.vscode/mcp.json` ({"servers": {...}}),
 // mapa direto { "nome": { ... } } ou um único objeto { "command": ..., "url": ... } sem gravar ainda.
 pub(crate) fn import_mcp_json_exec(args: ImportMcpJsonArgs) -> Result<Vec<ImportedDraft>, String> {
-    let root: Value = serde_json::from_str(&args.json).map_err(|error| format!("JSON inválido: {error}"))?;
+    let locale = crate::i18n::Locale::PtBr;
+    let root: Value = serde_json::from_str(&args.json).map_err(|error| {
+        crate::i18n::format(
+            locale,
+            "commandsExt.mcpConnections.invalidJson",
+            &[("error", &error.to_string())],
+        )
+    })?;
     let obj = root
         .as_object()
-        .ok_or_else(|| "O JSON precisa ser um objeto válido.".to_string())?;
+        .ok_or_else(|| crate::i18n::text(locale, "commandsExt.mcpConnections.jsonObjectRequired").to_string())?;
     if let Some(servers) = obj
         .get("mcpServers")
         .or_else(|| obj.get("servers"))

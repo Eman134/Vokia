@@ -83,7 +83,7 @@ pub(crate) fn apply_learning_suggestion_exec(
 ) -> Result<LearningSuggestion, String> {
     let db_state = app.state::<DbState>();
     let db = db_state.require().map_err(|e| e.to_string())?;
-    let locale = crate::i18n::locale_from_db(db);
+    let locale = crate::i18n::locale_from_app(app);
     let existing = db
         .get_learning_suggestion(&args.id)
         .map_err(|e| e.to_string())?
@@ -146,9 +146,10 @@ pub(crate) fn save_project_memory_exec(
     app: &AppHandle,
     args: SaveProjectMemoryArgs,
 ) -> Result<ProjectMemory, String> {
+    let locale = crate::i18n::locale_from_app(app);
     let fact = args.fact.trim();
     if fact.is_empty() {
-        return Err("Informe o fato a salvar após /lembrar.".to_string());
+        return Err(crate::i18n::text(locale, "commandsExt.learning.rememberFactRequired").to_string());
     }
     let db_state = app.state::<DbState>();
     let db = db_state.require().map_err(|e| e.to_string())?;

@@ -392,6 +392,7 @@ pub(crate) fn load_history_page_exec(
     app: &AppHandle,
     args: LoadHistoryPageArgs,
 ) -> Result<HistoryPage, String> {
+    let locale = crate::i18n::locale_from_app(app);
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
     let scope = match args.scope_kind.as_deref() {
@@ -399,21 +400,21 @@ pub(crate) fn load_history_page_exec(
         Some("channel") => {
             let cid = args
                 .channel_id
-                .ok_or_else(|| "channelId obrigatório para scopeKind 'channel'.".to_string())?;
+                .ok_or_else(|| crate::i18n::text(locale, "commandsExt.projects.channelIdRequired").to_string())?;
             HistoryScope::Channel(cid)
         }
         Some("thread") => {
             let item = args
                 .item_id
                 .filter(|s| !s.trim().is_empty())
-                .ok_or_else(|| "itemId obrigatório para scopeKind 'thread'.".to_string())?;
+                .ok_or_else(|| crate::i18n::text(locale, "commandsExt.projects.itemIdRequired").to_string())?;
             HistoryScope::Thread(item)
         }
         Some("agent") => {
             let agent = args
                 .agent
                 .filter(|s| !s.trim().is_empty())
-                .ok_or_else(|| "agent obrigatório para scopeKind 'agent'.".to_string())?;
+                .ok_or_else(|| crate::i18n::text(locale, "commandsExt.projects.agentRequired").to_string())?;
             HistoryScope::Agent(agent)
         }
         _ => HistoryScope::All,
@@ -424,9 +425,16 @@ pub(crate) fn load_history_page_exec(
 
 #[tauri::command]
 pub async fn load_history(app: AppHandle, project_id: i64) -> Result<Vec<VokiaEvent>, String> {
+    let locale = crate::i18n::locale_from_app(&app);
     tauri::async_runtime::spawn_blocking(move || load_history_exec(&app, ProjectIdArgs { project_id }))
         .await
-        .map_err(|error| format!("Falha interna ao carregar histórico: {error}"))?
+        .map_err(|error| {
+            crate::i18n::format(
+                locale,
+                "commandsExt.projects.loadHistoryFailed",
+                &[("error", &error.to_string())],
+            )
+        })?
 }
 
 pub(crate) fn load_thread_summaries_exec(

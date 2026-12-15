@@ -150,9 +150,12 @@ impl ProviderRegistry {
 }
 
 pub(super) fn load_failed(file: &Path, detail: impl Display) -> ProviderError {
-    ProviderError::LoadFailed(format!(
-        "Não foi possível carregar os provedores de {}: {detail}.",
-        file.display()
+    let file_str = file.display().to_string();
+    let detail_str = detail.to_string();
+    ProviderError::LoadFailed(crate::i18n::format(
+        crate::i18n::Locale::PtBr,
+        "providers.loadFailed",
+        &[("file", &file_str), ("detail", &detail_str)],
     ))
 }
 
@@ -222,7 +225,11 @@ pub(super) fn read_or_seed(dir: &Path, file: &Path) -> Result<Vec<ProviderConfig
     let raw_json: Option<serde_json::Value> = serde_json::from_str(&text).ok();
     let parsed: ProvidersFile = serde_json::from_str(&text).map_err(|error| load_failed(file, error))?;
     if parsed.version != FILE_VERSION {
-        return Err(load_failed(file, format!("versão {} desconhecida", parsed.version)));
+        let ver = parsed.version.to_string();
+        return Err(load_failed(
+            file,
+            crate::i18n::format(crate::i18n::Locale::PtBr, "providers.unknownVersion", &[("version", &ver)]),
+        ));
     }
     let mut providers = parsed.providers;
     if upgrade_builtin_providers(&mut providers, raw_json.as_ref()) {

@@ -66,7 +66,11 @@ pub fn validate_reasoning_effort(raw: Option<&str>) -> Result<Option<String>, St
             .chars()
             .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_')
     {
-        return Err(format!("Nível de esforço de raciocínio inválido: {normalized}."));
+        return Err(crate::i18n::format(
+            crate::i18n::Locale::PtBr,
+            "providers.invalidReasoningEffort",
+            &[("value", &normalized)],
+        ));
     }
     Ok(Some(normalized))
 }

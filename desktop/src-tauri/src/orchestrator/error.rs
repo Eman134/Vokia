@@ -7,6 +7,7 @@ use crate::agents::AgentError;
 use crate::attachments::AttachmentError;
 use crate::claude::{ClaudeError, UsageLimit};
 use crate::db::DbError;
+use crate::i18n::{self, Locale};
 use crate::projects::worktree::WorktreeError;
 use crate::roles::RoleError;
 
@@ -57,89 +58,89 @@ pub enum FlowError {
     Interrupted(String),
 }
 
-impl fmt::Display for FlowError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl FlowError {
+    pub fn display(&self, locale: Locale) -> String {
         match self {
-            FlowError::CliUnavailable(reason) => write!(f, "{reason}"),
-            FlowError::DatabaseUnavailable(reason) => write!(f, "{reason}"),
-            FlowError::Claude(error) => write!(f, "{error}"),
-            FlowError::Emit(error) => write!(f, "Não foi possível emitir o evento: {error}"),
-            FlowError::CachePoisoned => write!(
-                f,
-                "O cache de variáveis ficou inconsistente após uma falha anterior."
-            ),
-            FlowError::Cache(reason) => write!(f, "{reason}"),
-            FlowError::QueuePoisoned => write!(
-                f,
-                "A fila de pedidos ficou inconsistente após uma falha anterior."
-            ),
-            FlowError::ArchivePoisoned => write!(
-                f,
-                "O arquivo de tarefas ficou inconsistente após uma falha anterior."
-            ),
-            FlowError::ArchivePath(error) => write!(
-                f,
-                "Não foi possível localizar a pasta de dados do app: {error}"
-            ),
+            FlowError::CliUnavailable(reason) | FlowError::DatabaseUnavailable(reason) => {
+                reason.clone()
+            }
+            FlowError::Claude(error) => error.display(locale),
+            FlowError::Emit(error) => {
+                i18n::format(locale, "flowError.emit", &[("error", &error.to_string())])
+            }
+            FlowError::CachePoisoned => i18n::text(locale, "flowError.cachePoisoned").to_string(),
+            FlowError::Cache(reason) => reason.clone(),
+            FlowError::QueuePoisoned => i18n::text(locale, "flowError.queuePoisoned").to_string(),
+            FlowError::ArchivePoisoned => i18n::text(locale, "flowError.archivePoisoned").to_string(),
+            FlowError::ArchivePath(error) => {
+                i18n::format(locale, "flowError.archivePath", &[("error", &error.to_string())])
+            }
             FlowError::AttachmentsDir(error) => {
-                write!(f, "Não foi possível preparar a pasta de anexos: {error}")
+                i18n::format(locale, "flowError.attachmentsDir", &[("error", &error.to_string())])
             }
             FlowError::ArchiveIo(error) => {
-                write!(f, "Não foi possível gravar o arquivo de tarefas: {error}")
+                i18n::format(locale, "flowError.archiveIo", &[("error", &error.to_string())])
             }
             FlowError::ArchiveJson(error) => {
-                write!(
-                    f,
-                    "Não foi possível serializar o arquivo de tarefas: {error}"
-                )
+                i18n::format(locale, "flowError.archiveJson", &[("error", &error.to_string())])
             }
             FlowError::Clock(error) => {
-                write!(f, "O relógio do sistema está antes de 1970: {error}")
+                i18n::format(locale, "flowError.clock", &[("error", &error.to_string())])
             }
             FlowError::History(error) => {
-                write!(f, "Não foi possível gravar o histórico: {error}")
+                i18n::format(locale, "flowError.history", &[("error", &error.display(locale))])
             }
-            FlowError::ProjectFolder(reason) => write!(f, "{reason}"),
-            FlowError::DecisionsPoisoned => write!(
-                f,
-                "As decisões pendentes ficaram inconsistentes após uma falha anterior."
-            ),
-            FlowError::UnknownDecision => write!(f, "Esta decisão não existe mais."),
+            FlowError::ProjectFolder(reason) => reason.clone(),
+            FlowError::DecisionsPoisoned => i18n::text(locale, "flowError.decisionsPoisoned").to_string(),
+            FlowError::UnknownDecision => i18n::text(locale, "flowError.unknownDecision").to_string(),
             FlowError::SessionStore(error) => {
-                write!(f, "Não foi possível guardar a sessão do agente: {error}")
+                i18n::format(locale, "flowError.sessionStore", &[("error", &error.display(locale))])
             }
             FlowError::Settings(error) => {
-                write!(f, "Não foi possível ler as configurações: {error}")
+                i18n::format(locale, "flowError.settings", &[("error", &error.display(locale))])
             }
             FlowError::Orchestration(error) => {
-                write!(f, "Não foi possível ler a orquestração: {error}")
+                i18n::format(locale, "flowError.orchestration", &[("error", &error.display(locale))])
             }
-            FlowError::CardStart { item_id, source } => {
-                write!(f, "Não foi possível iniciar o card {item_id}: {source}")
-            }
-            FlowError::PlanStage(reason) => write!(f, "{reason}"),
-            FlowError::VerificationFailed(reason) => write!(f, "{reason}"),
+            FlowError::CardStart { item_id, source } => i18n::format(
+                locale,
+                "flowError.cardStart",
+                &[("id", item_id), ("source", &source.display(locale))],
+            ),
+            FlowError::PlanStage(reason) | FlowError::VerificationFailed(reason) => reason.clone(),
             FlowError::Runs(error) => {
-                write!(f, "Não foi possível atualizar os pedidos interrompidos: {error}")
+                i18n::format(locale, "flowError.runs", &[("error", &error.display(locale))])
             }
-            FlowError::Team(error) => write!(f, "{error}"),
-            FlowError::Worktree(error) => write!(f, "{error}"),
-            FlowError::Roles(error) => write!(f, "{error}"),
-            FlowError::ProviderDisabled { provider, reason } => {
-                write!(f, "Provedor {provider} desativado: {reason}")
-            }
-            FlowError::InvalidAnswer(reason) | FlowError::PlanApproval(reason) => write!(f, "{reason}"),
-            FlowError::Interrupted(message) => f.write_str(message),
+            FlowError::Team(error) => error.display(locale),
+            FlowError::Worktree(error) => error.to_string(),
+            FlowError::Roles(error) => error.to_string(),
+            FlowError::ProviderDisabled { provider, reason } => i18n::format(
+                locale,
+                "flowError.providerDisabled",
+                &[("provider", provider), ("reason", reason)],
+            ),
+            FlowError::InvalidAnswer(reason) | FlowError::PlanApproval(reason) => reason.clone(),
+            FlowError::Interrupted(message) => message.clone(),
         }
+    }
+}
+
+impl fmt::Display for FlowError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.display(Locale::PtBr))
     }
 }
 
 impl FlowError {
     // O que a tela mostra: resumo na primeira linha e a saída técnica da CLI depois, para ficar recolhida.
     pub fn user_message(&self) -> String {
+        self.user_message_in(Locale::PtBr)
+    }
+
+    pub fn user_message_in(&self, locale: Locale) -> String {
         match self {
-            FlowError::Claude(error) => error.user_message(),
-            other => other.to_string(),
+            FlowError::Claude(error) => error.user_message_in(locale),
+            other => other.display(locale),
         }
     }
 

@@ -233,14 +233,22 @@ pub(crate) fn ensure_directory(raw: &str) -> Result<PathBuf, ProjectError> {
     if !dir.exists() {
         return Err(ProjectError::new(
             ErrorCode::FolderNotFound,
-            format!("A pasta {path} não existe."),
+            crate::i18n::format(
+                crate::i18n::Locale::PtBr,
+                "projects.folderNotFound",
+                &[("path", &path)],
+            ),
         )
         .with_path(path));
     }
     if !dir.is_dir() {
         return Err(ProjectError::new(
             ErrorCode::NotADirectory,
-            format!("{path} não é uma pasta."),
+            crate::i18n::format(
+                crate::i18n::Locale::PtBr,
+                "projects.notAFolder",
+                &[("path", &path)],
+            ),
         )
         .with_path(path));
     }

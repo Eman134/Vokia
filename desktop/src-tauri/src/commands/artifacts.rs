@@ -342,11 +342,12 @@ fn artifact_file_path(app: &AppHandle, args: ArtifactRefArgs) -> Result<std::pat
     let detail = db
         .get_artifact(args.project_id, &args.id)
         .map_err(|error| error.to_string())?;
+    let locale = crate::i18n::locale_from_db(db);
     let raw = match detail {
         ArtifactDetail::Document(doc) => doc.file_path,
         ArtifactDetail::Plan(_) => None,
     }
-    .ok_or_else(|| "Este artefato não referencia um arquivo local.".to_string())?;
+    .ok_or_else(|| crate::i18n::text(locale, "commandsExt.artifacts.notLocalFile").to_string())?;
     let path = std::path::PathBuf::from(&raw);
     let resolved = if path.is_absolute() {
         path
@@ -361,7 +362,11 @@ fn artifact_file_path(app: &AppHandle, args: ArtifactRefArgs) -> Result<std::pat
         path
     };
     if !resolved.exists() {
-        return Err(format!("Arquivo não encontrado: {}", resolved.display()));
+        return Err(crate::i18n::format(
+            locale,
+            "commandsExt.artifacts.fileNotFound",
+            &[("path", &resolved.display().to_string())],
+        ));
     }
     Ok(resolved)
 }
