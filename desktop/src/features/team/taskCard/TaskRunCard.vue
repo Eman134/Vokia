@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../../ui/UiButton.vue'
-import UiSwitch from '../../../ui/UiSwitch.vue'
 import ArtifactMiniPreview from '../../artifacts/preview/ArtifactMiniPreview.vue'
 import { useBacklog } from '../../backlog/useBacklog'
 import { useRunItem } from '../../backlog/useRunItem'
@@ -56,10 +55,6 @@ const timeLabel = computed(() => {
   if (endedAt === null) return t('taskCard.startedAt', { time: started })
   return t('taskCard.tookTime', durationParts(startedAt, endedAt))
 })
-
-function toggleGate(stageId: string, enabled: boolean): void {
-  void taskCards.setReviewGate(props.projectId, itemId.value, stageId, enabled)
-}
 
 function togglePause(): void {
   const action = paused.value ? taskCards.resume : taskCards.pause
@@ -199,15 +194,7 @@ function togglePause(): void {
         >
           {{ t('backlog.columns.inReview') }}
         </span>
-        <UiSwitch
-          v-if="live && !isStageFinished(stage)"
-          :model-value="stage.reviewGate"
-          :label="t('taskCard.reviewGate', { title: stage.title })"
-          :disabled="busy"
-          data-testid="task-run-review-gate"
-          @update:model-value="toggleGate(stage.id, $event)"
-        />
-        <span v-else-if="stage.reviewGate" class="shrink-0 text-tiny text-muted">{{ t('taskCard.reviewGateOn') }}</span>
+        <span v-if="stage.reviewGate" class="shrink-0 text-tiny text-muted">{{ t('taskCard.reviewGateOn') }}</span>
       </li>
     </ol>
 
