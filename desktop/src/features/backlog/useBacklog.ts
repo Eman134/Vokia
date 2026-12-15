@@ -27,7 +27,7 @@ import {
   type ItemPlanEntry,
   type ItemPlanInput,
 } from './backlogApi'
-import { NEW_REQUEST_NO_PROJECT_NOTICE } from './tasksPageCopy'
+import { TASKS_COPY } from './tasksPageCopy'
 import { setItemWorkspaceMode as setItemWorkspaceModeApi, type CardWorkspaceInput } from './cardWorkspaceApi'
 import {
   DEFAULT_COLUMN,
@@ -126,7 +126,7 @@ export const useBacklog = defineStore('backlog', () => {
 
   function startRequest(prefill?: Partial<NewRequestDraft>, options?: { openInTasks?: boolean }): void {
     if (!projects.selected) {
-      feed.notify(NEW_REQUEST_NO_PROJECT_NOTICE)
+      feed.notify(TASKS_COPY.noProjectNotice)
       return
     }
     openInTasksAfterCreate.value = Boolean(options?.openInTasks)

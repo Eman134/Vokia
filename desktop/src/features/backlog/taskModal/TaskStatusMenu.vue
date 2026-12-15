@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { BADGE_DOT, COLUMN_CHIP } from '../backlogLabels'
 import { COLUMN_LABEL, MOVABLE_COLUMNS, type BacklogColumn } from '../backlogTypes'
 import { MENU_ITEM_CLASSES, POPOVER_CLASSES } from './taskModalClasses'
-import { usePopoverMenu } from './usePopoverMenu'
+import { usePopoverMenu } from '../../../ui/usePopoverMenu'
 
 const TRIGGER_CLASSES =
   'inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-line bg-surface-2 px-2 py-0.5 text-tiny font-medium text-ink transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-70'

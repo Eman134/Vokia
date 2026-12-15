@@ -1,11 +1,6 @@
 import { currentLocale, t } from '../../i18n'
 import { effectiveLastActivityAt } from './backlogFilters'
 import type { BacklogItem } from './backlogTypes'
-import {
-  DONE_GROUP_OLDER_LABEL,
-  DONE_GROUP_TODAY_LABEL,
-  DONE_GROUP_WEEK_LABEL,
-} from './tasksPageCopy'
 
 export const DONE_RECENT_LIMIT = 10
 
@@ -47,10 +42,7 @@ export function formatRelativeClosedAt(ms: number | null, now: number = Date.now
   if (diff < DAY_MS) return t('backlog.doneRelative.hours', { count: Math.floor(diff / HOUR_MS) })
   if (diff < 2 * DAY_MS) return t('backlog.doneRelative.yesterday')
   if (diff < WEEK_DAYS * DAY_MS) return t('backlog.doneRelative.days', { count: Math.floor(diff / DAY_MS) })
-  const date = new Date(ms)
-  const day = String(date.getDate()).padStart(2, '0')
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  return `${day}/${month}`
+  return new Intl.DateTimeFormat(currentLocale(), { day: '2-digit', month: '2-digit' }).format(new Date(ms))
 }
 
 export function formatFullClosedAt(ms: number | null): string {
@@ -97,7 +89,7 @@ export function groupDoneItems(
   if (todayItems.length > 0) {
     groups.push({
       key: 'today',
-      label: DONE_GROUP_TODAY_LABEL,
+      label: t('backlog.page.doneGroupToday'),
       items: todayItems,
       defaultCollapsed: false,
     })
@@ -105,7 +97,7 @@ export function groupDoneItems(
   if (weekItems.length > 0) {
     groups.push({
       key: 'week',
-      label: DONE_GROUP_WEEK_LABEL,
+      label: t('backlog.page.doneGroupWeek'),
       items: weekItems,
       defaultCollapsed: false,
     })
@@ -113,7 +105,7 @@ export function groupDoneItems(
   if (olderItems.length > 0) {
     groups.push({
       key: 'older',
-      label: `${DONE_GROUP_OLDER_LABEL} (${olderItems.length})`,
+      label: t('backlog.page.doneGroupOlder', { count: olderItems.length }),
       items: olderItems,
       defaultCollapsed: true,
     })

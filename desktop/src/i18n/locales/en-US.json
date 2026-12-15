@@ -1306,7 +1306,6 @@
       "linkThisPlan": "Link this plan",
       "stageProgress": "{total} stage, {done} done | {total} stages, {done} done"
     },
-    "title": "Tasks",
     "sprintsButton": "Sprints",
     "sprintAll": "Sprint: all",
     "sprintNone": "No sprint",
@@ -1324,7 +1323,6 @@
     "noProjectNotice": "Select a project to create a request.",
     "emptyColumn": "nothing here",
     "allFeatures": "All",
-    "loading": "Loading backlog…",
     "emptyBoardTitle": "No items in this project.",
     "emptyBoardText": "Create a card to delegate a task to agents or start from a suggestion below.",
     "flowGuide": {
@@ -1768,7 +1766,15 @@
       "countOf": "{visible} of {total}",
       "columnsAria": "Backlog columns",
       "sortColumnTitle": "Sort {column}: {sort}",
-      "sortColumnAria": "Sort {column}"
+      "sortColumnAria": "Sort {column}",
+      "filterFeatureLabel": "Feature",
+      "expandColumn": "Expand {column}",
+      "collapseColumn": "Collapse {column}",
+      "doneShowAll": "See all ({count})",
+      "doneShowLess": "Show less",
+      "doneGroupToday": "Today",
+      "doneGroupWeek": "This week",
+      "doneGroupOlder": "Earlier ({count})"
     },
     "archived": {
       "title": "Archived cards",
@@ -1777,7 +1783,8 @@
       "emptyFiltered": "No archived cards match this filter.",
       "restore": "Restore",
       "restoring": "Restoring…"
-    }
+    },
+    "relatedFileDescription": "Related file: `{path}`"
   },
   "projects": {
     "title": "Your projects",

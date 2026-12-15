@@ -5,7 +5,7 @@ import { useFeed } from '../../team/useFeed'
 import { CONVERSATIONS_LABEL } from '../backlogTypes'
 import { HEADER_PILL_CLASSES, MENU_ITEM_CLASSES, MENU_ITEM_DANGER_CLASSES, POPOVER_CLASSES } from './taskModalClasses'
 import type { TaskConfirmKind } from './useTaskConfirm'
-import { usePopoverMenu } from './usePopoverMenu'
+import { usePopoverMenu } from '../../../ui/usePopoverMenu'
 
 const props = defineProps<{ identifier: string; canDiscardPlan: boolean }>()
 const emit = defineEmits<{ confirm: [kind: TaskConfirmKind]; openConversations: [] }>()

@@ -1306,7 +1306,6 @@
       "linkThisPlan": "Vincular este plano",
       "stageProgress": "{total} etapa, {done} feita | {total} etapas, {done} feitas"
     },
-    "title": "Tasks",
     "sprintsButton": "Sprints",
     "sprintAll": "Sprint: todas",
     "sprintNone": "Sem sprint",
@@ -1324,7 +1323,6 @@
     "noProjectNotice": "Selecione um projeto para criar um pedido.",
     "emptyColumn": "nada por aqui",
     "allFeatures": "Todas",
-    "loading": "Carregando o backlog…",
     "emptyBoardTitle": "Nenhum item neste projeto.",
     "emptyBoardText": "Crie um card para delegar uma tarefa aos agentes ou comece por uma sugestão abaixo.",
     "flowGuide": {
@@ -1768,7 +1766,15 @@
       "countOf": "{visible} de {total}",
       "columnsAria": "Colunas do backlog",
       "sortColumnTitle": "Ordenar {column}: {sort}",
-      "sortColumnAria": "Ordenar {column}"
+      "sortColumnAria": "Ordenar {column}",
+      "filterFeatureLabel": "Feature",
+      "expandColumn": "Expandir {column}",
+      "collapseColumn": "Recolher {column}",
+      "doneShowAll": "Ver todos ({count})",
+      "doneShowLess": "Mostrar menos",
+      "doneGroupToday": "Hoje",
+      "doneGroupWeek": "Esta semana",
+      "doneGroupOlder": "Anteriores ({count})"
     },
     "archived": {
       "title": "Cards arquivados",
@@ -1777,7 +1783,8 @@
       "emptyFiltered": "Nenhum card arquivado encontrado.",
       "restore": "Restaurar",
       "restoring": "Restaurando…"
-    }
+    },
+    "relatedFileDescription": "Arquivo relacionado: `{path}`"
   },
   "projects": {
     "title": "Seus projetos",
