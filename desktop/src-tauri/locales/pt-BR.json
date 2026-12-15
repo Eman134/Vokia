@@ -1322,6 +1322,16 @@
     },
     "activity": {
       "worktreeCreated": "Worktree criado na branch {branch} em {path}."
+    },
+    "keepReasons": {
+      "noBaseBranch": "o projeto não está numa branch base",
+      "unmergedCommits": "a branch {branch} tem {commits} commit(s) que não estão em {base}",
+      "uncommittedChanges": "o worktree tem alterações não commitadas"
+    },
+    "cleanup": {
+      "removed": "Limpei o worktree e a branch de {item}: estavam integrados à main e sem alterações.",
+      "kept": "Mantive o worktree de {item}: {reason}.",
+      "failed": "Não consegui limpar o worktree de {item}: {error}."
     }
   },
   "planning": {
