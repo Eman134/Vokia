@@ -10,6 +10,9 @@ export const SEGMENTED_MARK_CLASSES = 'absolute bottom-0.5 left-3 h-1.5 w-[calc(
 </script>
 
 <script setup lang="ts" generic="T extends string">
+import { ref } from 'vue'
+import { moveFocusInContainer } from './keyboardNav'
+
 const props = defineProps<{
   options: readonly { label: string; value: T }[]
   label: string
@@ -17,16 +20,43 @@ const props = defineProps<{
   wrap?: boolean
 }>()
 const model = defineModel<T>({ required: true })
+const groupRef = ref<HTMLElement>()
 
 function select(value: T) {
   if (props.disabled || value === model.value) return
   model.value = value
 }
+
+function onOptionKeydown(event: KeyboardEvent): void {
+  if (props.disabled) return
+  if (
+    event.key === 'ArrowLeft' ||
+    event.key === 'ArrowRight' ||
+    event.key === 'Home' ||
+    event.key === 'End'
+  ) {
+    if (
+      moveFocusInContainer(
+        groupRef.value,
+        'button[role="radio"]',
+        event.key,
+        event.currentTarget as HTMLElement,
+        { horizontal: true, vertical: false },
+      )
+    ) {
+      event.preventDefault()
+      const focused = document.activeElement as HTMLElement | null
+      const val = focused?.dataset.segmentedValue as T | undefined
+      if (val !== undefined) select(val)
+    }
+  }
+}
 </script>
 
 <template>
   <div
-    role="group"
+    ref="groupRef"
+    role="radiogroup"
     :aria-label="label"
     :aria-disabled="disabled"
     :class="[SEGMENTED_GROUP_CLASSES, wrap ? 'flex-wrap' : 'overflow-x-auto', disabled && 'opacity-40']"
@@ -35,14 +65,17 @@ function select(value: T) {
       v-for="option in options"
       :key="option.value"
       type="button"
+      role="radio"
+      :data-segmented-value="option.value"
       :disabled="disabled"
       :class="[
         SEGMENTED_OPTION_CLASSES,
         disabled ? 'cursor-default' : 'cursor-pointer',
         option.value === model ? SEGMENTED_ACTIVE_CLASSES : SEGMENTED_INACTIVE_CLASSES,
       ]"
-      :aria-pressed="option.value === model"
+      :aria-checked="option.value === model"
       @click="select(option.value)"
+      @keydown="onOptionKeydown"
     >
       {{ option.label }}
       <UiHandLine :class="[SEGMENTED_MARK_CLASSES, handReveal(option.value === model)]" />

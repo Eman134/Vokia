@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { fileExtOf, fileUrlOf, mediaKindOf } from '../artifacts/preview/artifactMedia'
 import MarkdownText from '../team/MarkdownText.vue'
 import { HAND_MARK_CLASSES, INK_FOCUS_CLASSES, handReveal } from '../../ui/handDrawn'
+import { moveFocusInContainer } from '../../ui/keyboardNav'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiButton from '../../ui/UiButton.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
@@ -69,7 +70,34 @@ const copied = ref(false)
 const savedNotice = ref(false)
 const zoomed = ref(false)
 const actionError = ref<string | null>(null)
+const tablistRef = ref<HTMLElement>()
 const tabMenu = ref<{ path: string; x: number; y: number } | null>(null)
+
+function onTabKeydown(event: KeyboardEvent, path: string): void {
+  if (
+    event.key === 'ArrowLeft' ||
+    event.key === 'ArrowRight' ||
+    event.key === 'Home' ||
+    event.key === 'End'
+  ) {
+    if (
+      moveFocusInContainer(
+        tablistRef.value,
+        '[role="tab"]',
+        event.key,
+        event.currentTarget as HTMLElement,
+        { horizontal: true, vertical: false },
+      )
+    ) {
+      event.preventDefault()
+    }
+    return
+  }
+  if (event.key === 'Delete') {
+    event.preventDefault()
+    void tree.closeOpenFile(path)
+  }
+}
 const tabMenuRef = ref<HTMLElement>()
 const draggingTabPath = ref<string | null>(null)
 const dragOverTabPath = ref<string | null>(null)
@@ -452,6 +480,7 @@ function diffPrefix(kind: string): string {
     <!-- Barra de abas estilo VS Code / Orca com traço Vokia -->
     <div class="flex h-9.5 shrink-0 items-center justify-between gap-1 border-b border-line bg-paper px-1.5">
       <div
+        ref="tablistRef"
         role="tablist"
         :class="`flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto ${HIDDEN_SCROLLBAR_CLASSES}`"
       >
@@ -483,6 +512,7 @@ function diffPrefix(kind: string): string {
             :title="path"
             :class="`flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left ${INK_FOCUS_CLASSES}`"
             @click="tree.selectOpenFile(path)"
+            @keydown="onTabKeydown($event, path)"
           >
             <UiIcon
               :path="fileIconSpec(path).path"

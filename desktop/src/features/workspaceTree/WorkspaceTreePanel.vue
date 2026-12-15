@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, provide, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, provide, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { focusElement, moveFocusInContainer } from '../../ui/keyboardNav'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiIcon from '../../ui/UiIcon.vue'
@@ -18,6 +19,11 @@ const treeMenu = ref<{ path: string; isDir: boolean; x: number; y: number } | nu
 const treeMenuRef = ref<HTMLElement>()
 const scopeMenuOpen = ref(false)
 const scopeMenuRef = ref<HTMLElement>()
+const scopeListboxRef = ref<HTMLElement>()
+const openEditorsListRef = ref<HTMLElement>()
+const treeContainerRef = ref<HTMLElement>()
+
+provide('treeListContainer', treeContainerRef)
 
 const scopeDisplayLabel = computed(() => {
   if (tree.usingWorktree && tree.activeWorktree) {
@@ -36,9 +42,15 @@ const scopeTitle = computed(() => {
   return tree.activeRoot
 })
 
-function toggleScopeMenu(): void {
+async function toggleScopeMenu(): Promise<void> {
   if (!tree.hasWorktrees) return
   scopeMenuOpen.value = !scopeMenuOpen.value
+  if (scopeMenuOpen.value) {
+    await nextTick()
+    const selected = scopeListboxRef.value?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')
+    const first = scopeListboxRef.value?.querySelector<HTMLElement>('[role="option"]')
+    focusElement(selected ?? first)
+  }
 }
 
 function chooseProjectScope(): void {
@@ -101,12 +113,96 @@ function onFilePointerDown(event: PointerEvent, relativePath: string): void {
   tree.startFileDrag(relativePath, event)
 }
 
-function openTreeMenu(event: MouseEvent, target: { path: string; isDir: boolean }): void {
+async function openTreeMenu(event: MouseEvent, target: { path: string; isDir: boolean }): Promise<void> {
   const menuW = 220
   const menuH = 300
   const x = Math.max(8, Math.min(event.clientX, window.innerWidth - menuW))
   const y = Math.max(8, Math.min(event.clientY, window.innerHeight - menuH))
   treeMenu.value = { path: target.path, isDir: target.isDir, x, y }
+  await nextTick()
+  const firstItem = treeMenuRef.value?.querySelector<HTMLElement>('[role="menuitem"]')
+  focusElement(firstItem)
+}
+
+function onFilterKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'ArrowDown') return
+  const selector = tree.onlyChanged ? '[data-changed-nav-item]' : '[data-tree-nav-item]'
+  if (moveFocusInContainer(treeContainerRef.value, selector, 'ArrowDown', null, { wrap: false })) {
+    event.preventDefault()
+  }
+}
+
+function onChangedListKeydown(event: KeyboardEvent): void {
+  if (
+    event.key === 'ArrowDown' ||
+    event.key === 'ArrowUp' ||
+    event.key === 'Home' ||
+    event.key === 'End'
+  ) {
+    if (
+      moveFocusInContainer(
+        treeContainerRef.value,
+        '[data-changed-nav-item]',
+        event.key,
+        event.currentTarget as HTMLElement,
+        { wrap: false },
+      )
+    ) {
+      event.preventDefault()
+    }
+  }
+}
+
+function onOpenEditorsKeydown(event: KeyboardEvent, path: string): void {
+  if (
+    event.key === 'ArrowDown' ||
+    event.key === 'ArrowUp' ||
+    event.key === 'Home' ||
+    event.key === 'End'
+  ) {
+    if (
+      moveFocusInContainer(
+        openEditorsListRef.value,
+        '[data-open-editor-item]',
+        event.key,
+        event.currentTarget as HTMLElement,
+        { wrap: false },
+      )
+    ) {
+      event.preventDefault()
+    }
+    return
+  }
+  if (event.key === 'Delete') {
+    event.preventDefault()
+    void tree.closeOpenFile(path)
+  }
+}
+
+function onScopeMenuKeydown(event: KeyboardEvent): void {
+  if (
+    event.key === 'ArrowDown' ||
+    event.key === 'ArrowUp' ||
+    event.key === 'Home' ||
+    event.key === 'End'
+  ) {
+    if (moveFocusInContainer(scopeListboxRef.value, '[role="option"]', event.key)) {
+      event.preventDefault()
+    }
+  }
+}
+
+function onContextMenuKeydown(event: KeyboardEvent): void {
+  if (
+    event.key === 'ArrowDown' ||
+    event.key === 'ArrowUp' ||
+    event.key === 'Home' ||
+    event.key === 'End'
+  ) {
+    if (moveFocusInContainer(treeMenuRef.value, '[role="menuitem"]', event.key)) {
+      event.preventDefault()
+    }
+  }
 }
 
 provide('openTreeContextMenu', openTreeMenu)
@@ -355,9 +451,11 @@ onUnmounted(() => {
 
         <div
           v-if="scopeMenuOpen && tree.hasWorktrees"
+          ref="scopeListboxRef"
           role="listbox"
           data-testid="workspace-tree-scope-menu"
           class="absolute right-0 left-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-md border border-line bg-surface p-1 shadow-paper"
+          @keydown="onScopeMenuKeydown"
         >
           <button
             type="button"
@@ -459,8 +557,10 @@ onUnmounted(() => {
         v-model="tree.filterQuery"
         type="search"
         :placeholder="t('workspaceTree.filterPlaceholder')"
+        :aria-label="t('workspaceTree.filterPlaceholder')"
         data-testid="workspace-tree-filter"
         class="h-7 w-full rounded-sm border border-line bg-paper px-2 text-caption text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+        @keydown="onFilterKeydown"
       />
     </div>
 
@@ -483,10 +583,17 @@ onUnmounted(() => {
           {{ t('workspaceTree.restoreEditor') }}
         </button>
       </div>
-      <ul class="flex max-h-32 flex-col gap-0.5 overflow-y-auto">
+      <ul
+        ref="openEditorsListRef"
+        role="listbox"
+        :aria-label="t('workspaceTree.openEditors')"
+        class="flex max-h-32 flex-col gap-0.5 overflow-y-auto"
+      >
         <li
           v-for="path in tree.openFiles"
           :key="path"
+          role="option"
+          :aria-selected="path === tree.activeFilePath && tree.editorLayout !== 'collapsed'"
           class="group flex items-center justify-between gap-1 rounded-sm px-1.5 py-1 text-caption transition-colors"
           :class="
             path === tree.activeFilePath && tree.editorLayout !== 'collapsed'
@@ -497,10 +604,12 @@ onUnmounted(() => {
         >
           <button
             type="button"
-            class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
+            data-open-editor-item
+            class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs text-left focus-visible:outline-2 focus-visible:outline-ink-pen"
             :title="path"
             @click="tree.consumeSuppressedClick() || tree.openFromTree(path)"
             @pointerdown="onFilePointerDown($event, path)"
+            @keydown="onOpenEditorsKeydown($event, path)"
           >
             <UiIcon
               :path="fileIconSpec(path).path"
@@ -539,7 +648,12 @@ onUnmounted(() => {
       </ul>
     </div>
 
-    <div :class="`min-h-0 flex-1 overflow-y-auto py-1.5 ${HIDDEN_SCROLLBAR_CLASSES}`">
+    <div
+      ref="treeContainerRef"
+      :role="tree.onlyChanged ? 'listbox' : 'tree'"
+      :aria-label="tree.onlyChanged ? t('workspaceTree.onlyChanged') : t('workspaceTree.title')"
+      :class="`min-h-0 flex-1 overflow-y-auto py-1.5 ${HIDDEN_SCROLLBAR_CLASSES}`"
+    >
       <p v-if="tree.dirError" class="px-3 py-2 text-caption text-danger">{{ tree.dirError }}</p>
 
       <template v-else-if="tree.onlyChanged">
@@ -551,14 +665,18 @@ onUnmounted(() => {
           v-else
           :key="entry.path"
           type="button"
+          role="option"
+          :aria-selected="tree.activeFilePath === entry.path"
+          data-changed-nav-item
           :class="[
-            'flex h-6.5 w-full cursor-pointer items-center justify-between gap-2 px-3 text-left text-caption transition-colors hover:bg-hover',
+            'flex h-6.5 w-full cursor-pointer items-center justify-between gap-2 px-3 text-left text-caption transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-ink-pen',
             tree.activeFilePath === entry.path ? 'bg-accent-soft text-ink font-medium' : 'text-ink',
           ]"
           :title="entry.path"
           :data-testid="`tree-changed-${entry.path}`"
           @click="tree.consumeSuppressedClick() || tree.openFromTree(entry.path)"
           @pointerdown="onFilePointerDown($event, entry.path)"
+          @keydown="onChangedListKeydown"
           @contextmenu.prevent="openTreeMenu($event, { path: entry.path, isDir: false })"
         >
           <span class="flex min-w-0 flex-1 items-center gap-1.5" :class="STATUS_BADGE[entry.status].className">
@@ -597,6 +715,7 @@ onUnmounted(() => {
         data-testid="workspace-tree-context-menu"
         :style="{ left: `${treeMenu.x}px`, top: `${treeMenu.y}px` }"
         class="fixed z-60 flex w-52 flex-col gap-0.5 rounded-md border border-line bg-surface p-1.5 text-small shadow-paper"
+        @keydown="onContextMenuKeydown"
       >
         <template v-if="!treeMenu.isDir">
           <button

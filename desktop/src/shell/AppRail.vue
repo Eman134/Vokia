@@ -18,6 +18,7 @@ import { useRail } from './useRail'
 import UiIcon from '../ui/UiIcon.vue'
 import UiHandLine from '../ui/UiHandLine.vue'
 import { HAND_MARK_CLASSES, INK_FOCUS_CLASSES, handReveal } from '../ui/handDrawn'
+import { focusElement, moveFocusInContainer } from '../ui/keyboardNav'
 import UsageAvatar from '../features/usage/UsageAvatar.vue'
 import VokiaLogo from '../features/brand/VokiaLogo.vue'
 import ProjectIcon from '../features/projects/ProjectIcon.vue'
@@ -108,6 +109,7 @@ async function toggleProjectSwitcher(): Promise<void> {
   const left = Math.min(rect.left, Math.max(8, window.innerWidth - 236))
   const top = Math.min(rect.bottom + 6, Math.max(8, window.innerHeight - 260))
   switcherStyle.value = { top: `${top}px`, left: `${left}px` }
+  focusElement(switcherMenuRef.value?.querySelector<HTMLElement>('[role="menuitem"]'))
 }
 
 function closeSwitcher(restoreFocus = false): void {
@@ -127,6 +129,33 @@ function onSwitcherKeydown(event: KeyboardEvent): void {
   if (switcherOpen.value && event.key === 'Escape') {
     event.preventDefault()
     closeSwitcher(true)
+  }
+}
+
+function onSwitcherMenuKeydown(event: KeyboardEvent): void {
+  if (
+    event.key === 'ArrowDown' ||
+    event.key === 'ArrowUp' ||
+    event.key === 'Home' ||
+    event.key === 'End'
+  ) {
+    if (moveFocusInContainer(switcherMenuRef.value, '[role="menuitem"]', event.key)) {
+      event.preventDefault()
+    }
+  }
+}
+
+function onNavKeydown(event: KeyboardEvent): void {
+  if (
+    event.key === 'ArrowDown' ||
+    event.key === 'ArrowUp' ||
+    event.key === 'Home' ||
+    event.key === 'End'
+  ) {
+    const navEl = event.currentTarget as HTMLElement | null
+    if (moveFocusInContainer(navEl, 'button', event.key, event.target as HTMLElement, { wrap: false })) {
+      event.preventDefault()
+    }
   }
 }
 
@@ -248,7 +277,11 @@ function toggleProject(project: Project) {
       <kbd v-if="expanded" :class="SEARCH_KBD">{{ SEARCH_SHORTCUT }}</kbd>
     </button>
 
-    <nav :aria-label="t('nav.workspace')" :class="[GROUP, 'shrink-0', expanded && 'w-full']">
+    <nav
+      :aria-label="t('nav.workspace')"
+      :class="[GROUP, 'shrink-0', expanded && 'w-full']"
+      @keydown="onNavKeydown"
+    >
       <button
         v-for="item in VISIBLE_WORKSPACE_ITEMS"
         :key="item.page"
@@ -308,6 +341,7 @@ function toggleProject(project: Project) {
       v-if="projectsStore.projects.length > 0"
       :aria-label="t('nav.projects')"
       :class="[GROUP, 'min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', expanded && 'w-full']"
+      @keydown="onNavKeydown"
     >
       <template v-for="(project, index) in visibleRailProjects" :key="project.id">
         <div v-if="index > 0" class="my-0.5 h-px w-full shrink-0 bg-line/60" aria-hidden="true" />
@@ -453,6 +487,7 @@ function toggleProject(project: Project) {
       data-testid="rail-project-switcher-menu"
       :style="switcherStyle"
       class="fixed z-60 flex max-h-72 w-56 flex-col gap-0.5 overflow-y-auto rounded-md border border-line bg-surface p-1.5 shadow-paper"
+      @keydown="onSwitcherMenuKeydown"
     >
       <button
         v-for="proj in visibleRailProjects"
