@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -6,7 +7,9 @@ use serde_json::Value;
 use tauri::{Listener, Manager};
 
 use super::*;
+use super::super::emit::emit_state;
 use crate::agents::Agent;
+use crate::session_key::SessionKey;
 use crate::events::{AgentState, EVENT_NAME};
 use crate::mcp::support::build_app;
 use crate::state::{

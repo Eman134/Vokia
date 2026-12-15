@@ -1,4 +1,13 @@
 use super::*;
+use tauri::Manager;
+
+use super::super::prompts::channel_note;
+use crate::agents::Agent;
+use crate::db::DbState;
+use crate::events::Speaker;
+use crate::orchestrator::{FlowError, RequestOutcome};
+use crate::session_key::SessionKey;
+use crate::state::{AppState, FlowQueue, RequestContext, WaitingReason};
 
 #[test]
 fn tok1_interpreter_fast_path_cobre_marcadores_e_variaveis_ativas() {

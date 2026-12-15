@@ -1,0 +1,257 @@
+use tauri::AppHandle;
+
+use crate::agents::{Agent, Team};
+use crate::events::Speaker;
+use crate::i18n::locale_from_app;
+use crate::orchestrator::emit::{
+    emit_feed_note,
+    now_millis,
+};
+use crate::orchestrator::error::FlowError;
+use crate::orchestrator::validation;
+use crate::session_key::SessionKey;
+use crate::state::{AppState, FlowQueue};
+
+use super::batch_state::base_agent;
+use super::branch_wake::{card_still_in_progress_with_pending_stages, has_pending_plan_stages, sync_completed_branch_stage, wake_for_branch_completion, wake_for_branch_stop};
+use super::leader_wake::{deliver_notice_feedback, resolve_card_leader, wake_leader_if_needed};
+use super::settlements::flush_card_settlements_if_settled;
+use super::super::report_failure;
+
+// O card chegou ao fim do fluxo por este agente; a validação final espera o último ramo terminar.
+pub(in crate::orchestrator) fn mark_flow_end(
+    state: &AppState,
+    project_id: i64,
+    item_id: &str,
+    speaker: &Agent,
+) -> Result<(), FlowError> {
+    let mut flow = state.flow.lock().map_err(|_| FlowError::QueuePoisoned)?;
+    flow.ended
+        .insert((project_id, item_id.to_string()), speaker.clone());
+    Ok(())
+}
+
+// Cada troca com card é um ramo dele; a primeira registra o ramo principal.
+pub(in crate::orchestrator) fn register_main_branch(
+    state: &AppState,
+    project_id: i64,
+    item_id: Option<&str>,
+) -> Result<(), FlowError> {
+    let Some(item) = item_id else {
+        return Ok(());
+    };
+    let mut flow = state.flow.lock().map_err(|_| FlowError::QueuePoisoned)?;
+    flow.open_branches
+        .entry((project_id, item.to_string()))
+        .or_insert(1);
+    Ok(())
+}
+
+// Um ramo novo do card: linha assíncrona, saída de gateway paralelo ou a entrega da junção.
+pub(in crate::orchestrator) fn count_branch(
+    state: &AppState,
+    project_id: i64,
+    item_id: Option<&str>,
+) -> Result<(), FlowError> {
+    let Some(item) = item_id else {
+        return Ok(());
+    };
+    let mut flow = state.flow.lock().map_err(|_| FlowError::QueuePoisoned)?;
+    *flow
+        .open_branches
+        .entry((project_id, item.to_string()))
+        .or_insert(0) += 1;
+    Ok(())
+}
+
+pub(in crate::orchestrator) struct BranchOutcome<'a> {
+    pub(in crate::orchestrator) item_id: Option<&'a str>,
+    pub(in crate::orchestrator) channel_id: Option<i64>,
+    pub(in crate::orchestrator) stopped: Option<String>,
+    pub(in crate::orchestrator) paused: bool,
+    pub(in crate::orchestrator) parallel: bool,
+    pub(in crate::orchestrator) batch: Option<u64>,
+    pub(in crate::orchestrator) parallel_result: Option<String>,
+    pub(in crate::orchestrator) reply_to: Option<&'a Agent>,
+    pub(in crate::orchestrator) feedback: bool,
+    pub(in crate::orchestrator) interrupted_by_user: bool,
+}
+
+// O ramo terminou (concluído ou não). Limpa a delegação ativa, fecha o ramo e acorda o líder quando necessário.
+pub(in crate::orchestrator) async fn release_branch(
+    app: &AppHandle,
+    state: &AppState,
+    team: &Team,
+    key: &SessionKey,
+    outcome: BranchOutcome<'_>,
+) {
+    if let Ok(mut flow) = state.flow.lock() {
+        flow.active_delegations.remove(&(
+            key.project_id,
+            key.agent.clone(),
+            outcome.item_id.map(str::to_string),
+        ));
+    }
+    // Quem parou foi o usuário: ninguém é acordado para retomar ou redelegar o que ele mandou parar.
+    let wakes = !outcome.interrupted_by_user;
+    if outcome.feedback {
+        if wakes {
+            deliver_notice_feedback(app, team, key, &outcome);
+        }
+        return;
+    }
+    let Some(item) = outcome.item_id else {
+        if wakes && outcome.parallel && outcome.batch.is_none() {
+            if let Some(requester) = outcome
+                .reply_to
+                .filter(|agent| **agent != Agent::ember() && base_agent(agent) != base_agent(&key.agent))
+            {
+                let base = base_agent(&key.agent);
+                let agent_name = team.name_of(&base);
+                if let Some(reason) = outcome.stopped.as_deref().filter(|_| !outcome.paused) {
+                    let wake_text = crate::i18n::format(locale_from_app(app), "orchestrator.wake.delegationStopped", &[("agent", agent_name), ("reason", reason)]);
+                    wake_leader_if_needed(
+                        app,
+                        state,
+                        key.project_id,
+                        requester,
+                        &key.agent,
+                        None,
+                        outcome.channel_id,
+                        wake_text,
+                        false,
+                    );
+                } else if let Some(result) = outcome.parallel_result {
+                    let wake_text = crate::i18n::format(locale_from_app(app), "orchestrator.wake.delegationDone", &[("agent", agent_name), ("result", &result)]);
+                    wake_leader_if_needed(
+                        app,
+                        state,
+                        key.project_id,
+                        requester,
+                        &key.agent,
+                        None,
+                        outcome.channel_id,
+                        wake_text,
+                        false,
+                    );
+                }
+            }
+        }
+        return;
+    };
+    let failed = outcome.stopped.is_some();
+    let leader = resolve_card_leader(app, team, key.project_id, item, outcome.reply_to);
+    let base = base_agent(&key.agent);
+    let agent_name = team.name_of(&base);
+    if !failed && !outcome.paused {
+        sync_completed_branch_stage(app, key.project_id, item, &base, &leader, outcome.parallel);
+    }
+    if let Some(reason) = outcome.stopped.as_deref() {
+        let text = crate::i18n::format(locale_from_app(app), "orchestrator.wake.branchStoppedNote", &[("agent", agent_name), ("item", item), ("reason", reason)]);
+        if let Ok(time) = now_millis() {
+            let _ = emit_feed_note(app, key.project_id, Speaker::from(leader.clone()), &text, time);
+        }
+    }
+    let branch_closed = close_branch(state, key.project_id, item, failed);
+    if let Some((Some(speaker), finished)) = branch_closed {
+        if let Err(error) =
+            validation::on_flow_end(app, state, team, key.project_id, item, &speaker, finished)
+                .await
+        {
+            let _ = report_failure(app, key.project_id, &error);
+        }
+        if !finished && outcome.batch.is_none() && !outcome.paused && wakes {
+            if let Some(reason) = outcome.stopped.as_deref() {
+                wake_for_branch_stop(
+                    app,
+                    state,
+                    key,
+                    &leader,
+                    agent_name,
+                    item,
+                    outcome.channel_id,
+                    reason,
+                );
+            }
+        } else if finished
+            && outcome.batch.is_none()
+            && !outcome.paused
+            && base_agent(&leader) != base
+            && card_still_in_progress_with_pending_stages(app, key.project_id, item)
+        {
+            wake_for_branch_completion(app, state, key, &leader, agent_name, item, &outcome);
+        }
+        flush_card_settlements_if_settled(app, state, key.project_id, item, None);
+        return;
+    }
+    if outcome.batch.is_some() {
+        if branch_closed.is_some() {
+            flush_card_settlements_if_settled(app, state, key.project_id, item, None);
+        }
+        return;
+    }
+    if let Some(reason) = outcome.stopped.as_deref() {
+        if !outcome.paused && wakes {
+            wake_for_branch_stop(
+                app,
+                state,
+                key,
+                &leader,
+                agent_name,
+                item,
+                outcome.channel_id,
+                reason,
+            );
+        }
+        if branch_closed.is_some() {
+            flush_card_settlements_if_settled(app, state, key.project_id, item, None);
+        }
+        return;
+    }
+    if branch_closed.is_some()
+        && base_agent(&leader) != base
+        && (outcome.parallel || has_pending_plan_stages(app, key.project_id, item))
+    {
+        wake_for_branch_completion(app, state, key, &leader, agent_name, item, &outcome);
+    }
+    if branch_closed.is_some() {
+        flush_card_settlements_if_settled(app, state, key.project_id, item, None);
+    }
+}
+
+// Fecha um ramo do card. Devolve None enquanto restam ramos abertos; no último, o agente que chegou ao fim (se algum
+// chegou) e se todos os ramos terminaram sem parar por erro.
+pub(in crate::orchestrator) fn close_branch(
+    state: &AppState,
+    project_id: i64,
+    item: &str,
+    failed: bool,
+) -> Option<(Option<Agent>, bool)> {
+    let mut flow = state.flow.lock().ok()?;
+    let branch = (project_id, item.to_string());
+    if failed {
+        flow.stopped.insert(branch.clone());
+    }
+    let open = flow.open_branches.get(&branch).copied().unwrap_or(0);
+    if open > 1 {
+        flow.open_branches.insert(branch, open - 1);
+        return None;
+    }
+    flow.open_branches.remove(&branch);
+    let finished = !flow.stopped.remove(&branch);
+    Some((flow.ended.remove(&branch), finished))
+}
+
+pub(super) fn has_open_branch_for_card(flow: &FlowQueue, project_id: i64, item_id: &str) -> bool {
+    flow.open_branches
+        .get(&(project_id, item_id.to_string()))
+        .copied()
+        .unwrap_or(0)
+        > 0
+}
+
+pub(super) fn has_open_batch_for_card(flow: &FlowQueue, project_id: i64, item_id: &str) -> bool {
+    flow.batches
+        .values()
+        .any(|batch| batch.project_id == project_id && batch.item_id.as_deref() == Some(item_id))
+}

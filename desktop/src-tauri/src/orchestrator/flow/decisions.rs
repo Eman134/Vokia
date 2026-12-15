@@ -1,0 +1,326 @@
+use tauri::{AppHandle, Manager};
+
+use crate::agents::Agent;
+use crate::db::{DbError, DbState};
+use crate::events::DecisionKind;
+use crate::i18n::locale_from_app;
+use crate::state::{AppState, PendingDecision, RequestContext};
+
+use super::super::emit::reconcile_waiting;
+use super::super::error::{FlowError, RequestOutcome};
+use super::super::project_context::project_id_from_choice;
+use super::super::validation::{self, VALIDATION_RETURN};
+use super::super::{
+    advisor, checkpoint, command_consent, decision_store, economy, firecrawl_consent, plan_approval, questionnaire,
+    task_card,
+};
+use super::fast_path::{promote_fast_path, wants_promotion};
+use super::intake::{handle_request, release_held};
+use super::rules::answers_without_motive;
+
+const DECISION_ANSWERED: &str = "decision_answered";
+const DECISION_DISMISSED: &str = "decision_dismissed";
+
+// Cada tipo de decisão tem um destino próprio para a resposta; a ordem de `classify` decide quem reconhece primeiro.
+enum DecisionRoute {
+    Checkpoint,
+    Validation,
+    Advisor,
+    Economy,
+    PlanApproval,
+    FastPath,
+    Questionnaire(String),
+    CommandConfirmation,
+    Generic,
+}
+
+impl DecisionRoute {
+    fn classify(
+        state: &AppState,
+        id: u64,
+        decision: &PendingDecision,
+        round_text: Option<String>,
+    ) -> Result<Self, FlowError> {
+        let route = if checkpoint::is_checkpoint(&decision.request) {
+            Self::Checkpoint
+        } else if decision.kind == DecisionKind::Validacao {
+            Self::Validation
+        } else if advisor::is_advisor_decision(&decision.request) {
+            Self::Advisor
+        } else if economy::is_economy_decision(&decision.request) {
+            Self::Economy
+        } else if decision.kind == DecisionKind::Plano {
+            Self::PlanApproval
+        } else if decision.kind == DecisionKind::FastPath {
+            Self::FastPath
+        } else if let Some(text) = round_text {
+            Self::Questionnaire(text)
+        } else if command_consent::is_pending(state, id)? {
+            Self::CommandConfirmation
+        } else {
+            Self::Generic
+        };
+        Ok(route)
+    }
+
+    fn recorded_kind(&self) -> Option<&'static str> {
+        match self {
+            Self::PlanApproval => Some("plan_approval"),
+            Self::FastPath => Some("fast_path"),
+            Self::Questionnaire(_) => Some("questionnaire"),
+            Self::CommandConfirmation => Some("command_confirmation"),
+            _ => None,
+        }
+    }
+}
+
+pub async fn answer_decision(
+    app: &AppHandle,
+    state: &AppState,
+    id: u64,
+    answer: &str,
+) -> Result<(), FlowError> {
+    let (decision, round_text) = take_answerable(app, state, id, answer)?;
+    let project_id = decision.project_id;
+    let result = apply_decision_answer(app, state, id, decision, answer, round_text).await;
+    release_held(app, state, project_id);
+    result
+}
+
+// Devolver sem motivo é recusado com a decisão ainda aberta: só some depois de aceita.
+fn take_answerable(
+    app: &AppHandle,
+    state: &AppState,
+    id: u64,
+    answer: &str,
+) -> Result<(PendingDecision, Option<String>), FlowError> {
+    let mut decisions = state.decisions.lock().map_err(|_| FlowError::DecisionsPoisoned)?;
+    let pending = decisions.get(&id).ok_or(FlowError::UnknownDecision)?;
+    if motive_prefix(pending).is_some_and(|prefix| answers_without_motive(answer, prefix)) {
+        return Err(DbError::ReturnMotiveRequired.into());
+    }
+    let round_text = (!pending.questions.is_empty())
+        .then(|| questionnaire::answers_text(locale_from_app(app), &pending.title, &pending.questions, answer))
+        .transpose()?;
+    Ok((decisions.remove(&id).ok_or(FlowError::UnknownDecision)?, round_text))
+}
+
+fn motive_prefix(pending: &PendingDecision) -> Option<&'static str> {
+    if pending.kind == DecisionKind::Validacao {
+        Some(VALIDATION_RETURN)
+    } else if pending.kind == DecisionKind::Plano {
+        Some(plan_approval::PLAN_ADJUST)
+    } else if checkpoint::is_checkpoint(&pending.request) {
+        Some(checkpoint::CHECKPOINT_ADJUST)
+    } else {
+        None
+    }
+}
+
+async fn apply_decision_answer(
+    app: &AppHandle,
+    state: &AppState,
+    id: u64,
+    decision: PendingDecision,
+    answer: &str,
+    round_text: Option<String>,
+) -> Result<(), FlowError> {
+    decision_store::resolve(app, id, Some(answer))?;
+    crate::shell::sync_user_attention(app, false);
+    if let Some(item_id) = decision.item_id.as_deref() {
+        task_card::schedule_publish(app, decision.project_id, item_id);
+    }
+    let route = DecisionRoute::classify(state, id, &decision, round_text)?;
+    let recorded = serde_json::json!({ "decisionId": id, "kind": route.recorded_kind(), "answer": answer });
+    let project_id = decision.project_id;
+    let settled = |result: Result<(), FlowError>| {
+        reconcile_waiting(app, state, project_id);
+        result
+    };
+    match route {
+        DecisionRoute::Checkpoint => settled(checkpoint::apply_answer(app, &decision, answer)),
+        DecisionRoute::Validation => settled(answer_validation(app, state, &decision, answer).await),
+        DecisionRoute::Advisor => {
+            advisor::apply_answer(app, project_id, &decision.request, answer)?;
+            settled(Ok(()))
+        }
+        DecisionRoute::Economy => {
+            economy::apply_answer(app, answer)?;
+            settled(Ok(()))
+        }
+        DecisionRoute::PlanApproval => {
+            record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
+            let text = plan_approval::apply_answer(app, project_id, answer)?;
+            resume_agent(app, state, decision, &text).await
+        }
+        DecisionRoute::FastPath => {
+            record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
+            let text = if wants_promotion(answer) {
+                let promoted_id = promote_fast_path(app, &decision)?;
+                format!(
+                    "Decisão Fast Path: o usuário optou por **Promover para card** (card #{promoted_id}). Siga pelo fluxo normal de card e planejamento."
+                )
+            } else {
+                format!(
+                    "Decisão Fast Path: o usuário optou por **Seguir como Fast Path** ({answer}). Execute diretamente de forma enxuta sem criar card ou breakdown formal."
+                )
+            };
+            resume_agent(app, state, decision, &text).await
+        }
+        DecisionRoute::Questionnaire(text) => {
+            record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
+            resume_agent(app, state, decision, &text).await
+        }
+        DecisionRoute::CommandConfirmation => {
+            let answered = command_consent::apply_answer(app, state, id, answer).await?;
+            record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
+            match answered {
+                Some(answered) => {
+                    let text = command_consent::resume_text(locale_from_app(app), &answered);
+                    resume_agent(app, state, decision, &text).await
+                }
+                None => settled(Ok(())),
+            }
+        }
+        DecisionRoute::Generic => answer_generic(app, state, id, decision, answer).await,
+    }
+}
+
+async fn answer_generic(
+    app: &AppHandle,
+    state: &AppState,
+    id: u64,
+    decision: PendingDecision,
+    answer: &str,
+) -> Result<(), FlowError> {
+    record_decision_event(
+        app,
+        &decision,
+        DECISION_ANSWERED,
+        serde_json::json!({ "decisionId": id, "title": decision.title, "answer": answer }),
+    );
+    if decision.kind == DecisionKind::Consentimento {
+        firecrawl_consent::apply_answer(app, answer)?;
+    }
+    let text = format!(
+        "Decisão \"{}\" (sobre o pedido: {}): {answer}",
+        decision.title, decision.request
+    );
+    let (project_id, item_id, channel_id) = match chosen_project(app, &decision, answer) {
+        Ok(Some(chosen)) if chosen != decision.project_id => (chosen, None, None),
+        Ok(_) => (decision.project_id, decision.item_id, decision.channel_id),
+        Err(error) => {
+            reconcile_waiting(app, state, decision.project_id);
+            return Err(error);
+        }
+    };
+    if project_id != decision.project_id {
+        reconcile_waiting(app, state, decision.project_id);
+    }
+    let context = RequestContext::new(None, item_id, channel_id);
+    let result = handle_request(app, state, &text, decision.agent, project_id, context).await;
+    if !matches!(result, Ok(RequestOutcome::Finished)) {
+        reconcile_waiting(app, state, project_id);
+    }
+    result.map(|_| ())
+}
+
+// A resposta volta ao agente que perguntou, sem aparecer no chat como mensagem do usuário.
+// O comando confirmado pode ter apagado o próprio projeto (delete_project, erase_all_data): aí não há turno a retomar.
+async fn resume_agent(
+    app: &AppHandle,
+    state: &AppState,
+    decision: PendingDecision,
+    text: &str,
+) -> Result<(), FlowError> {
+    let project_gone = matches!(
+        app.state::<DbState>().require()?.project(decision.project_id),
+        Err(DbError::ProjectNotFound(_))
+    );
+    if project_gone {
+        reconcile_waiting(app, state, decision.project_id);
+        return Ok(());
+    }
+    let mut context = RequestContext::new(None, decision.item_id, decision.channel_id);
+    context.silent = true;
+    let result = handle_request(app, state, text, decision.agent, decision.project_id, context).await;
+    if !matches!(result, Ok(RequestOutcome::Finished)) {
+        reconcile_waiting(app, state, decision.project_id);
+    }
+    result.map(|_| ())
+}
+
+pub fn dismiss_decision(app: &AppHandle, state: &AppState, id: u64) -> Result<(), FlowError> {
+    let decision = {
+        let mut decisions = state.decisions.lock().map_err(|_| FlowError::DecisionsPoisoned)?;
+        decisions.remove(&id).ok_or(FlowError::UnknownDecision)?
+    };
+    command_consent::discard(state, id);
+    decision_store::resolve(app, id, None)?;
+    crate::shell::sync_user_attention(app, false);
+    record_decision_event(
+        app,
+        &decision,
+        DECISION_DISMISSED,
+        serde_json::json!({ "decisionId": id, "title": decision.title }),
+    );
+    if let Some(item_id) = decision.item_id.as_deref() {
+        task_card::schedule_publish(app, decision.project_id, item_id);
+    }
+    reconcile_waiting(app, state, decision.project_id);
+    release_held(app, state, decision.project_id);
+    Ok(())
+}
+
+fn record_decision_event(app: &AppHandle, decision: &PendingDecision, kind: &str, payload: serde_json::Value) {
+    let Some(db_state) = app.try_state::<DbState>() else {
+        return;
+    };
+    let Some(db) = db_state.db() else {
+        return;
+    };
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    let _ = db.append_orch_event(
+        decision.project_id,
+        decision.item_id.as_deref(),
+        Some(decision.agent.as_str()),
+        kind,
+        &payload,
+        now_ms,
+    );
+}
+
+// Validação final: "Concluir" fecha o card sem falar com agente; "Devolver: <motivo>" volta a task ao líder.
+async fn answer_validation(
+    app: &AppHandle,
+    state: &AppState,
+    decision: &PendingDecision,
+    answer: &str,
+) -> Result<(), FlowError> {
+    let item_id = decision.item_id.as_deref().ok_or(FlowError::UnknownDecision)?;
+    match answer.strip_prefix(VALIDATION_RETURN) {
+        Some(rest) => {
+            let motive = rest.trim_start_matches(':');
+            validation::return_task(app, state, decision.project_id, item_id, motive).await
+        }
+        None => validation::conclude_card(app, decision.project_id, item_id),
+    }
+}
+
+// Escolha de projeto feita pelo Ember, pelo id do rótulo. O card de origem pertence ao projeto original e não vai junto.
+fn chosen_project(
+    app: &AppHandle,
+    decision: &PendingDecision,
+    answer: &str,
+) -> Result<Option<i64>, FlowError> {
+    let asks_project = decision.agent == Agent::ember()
+        && decision.kind != DecisionKind::Consentimento
+        && decision.options.iter().any(|option| option == answer);
+    if !asks_project {
+        return Ok(None);
+    }
+    project_id_from_choice(app, answer)
+}

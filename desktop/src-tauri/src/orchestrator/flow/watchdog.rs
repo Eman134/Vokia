@@ -28,7 +28,8 @@ use super::batch::{
     has_open_decision_for, mark_deferred_failed, resolve_card_leader,
     wake_leader_for_interruption,
 };
-use super::{drain_waiting, handle_request, load_orchestration};
+use super::waiting::drain_waiting;
+use super::{handle_request, load_orchestration};
 
 pub(crate) fn spawn_delegation_watchdog(app: AppHandle) {
     tauri::async_runtime::spawn(async move {

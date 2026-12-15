@@ -1,0 +1,186 @@
+use tauri::{AppHandle, Manager};
+
+use crate::agents::{Agent, AgentRegistry};
+use crate::db::{is_stage_finished, DbState};
+use crate::i18n::locale_from_app;
+use crate::orchestration::stages::STAGE_DONE;
+use crate::orchestrator::emit::{
+    emit_artifacts_changed, emit_backlog_changed,
+};
+use crate::session_key::SessionKey;
+use crate::state::AppState;
+
+use super::batch_state::base_agent;
+use super::branches::BranchOutcome;
+use super::leader_wake::{resolve_card_leader, wake_leader_if_needed};
+use super::super::set_stage_state;
+
+pub(super) fn wake_for_branch_completion(
+    app: &AppHandle,
+    state: &AppState,
+    key: &SessionKey,
+    leader: &Agent,
+    agent_name: &str,
+    item: &str,
+    outcome: &BranchOutcome<'_>,
+) {
+    let locale = locale_from_app(app);
+    let body = outcome
+        .parallel_result
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .unwrap_or_else(|| crate::i18n::text(locale, "orchestrator.wake.emptyResult"));
+    let wake_text = crate::i18n::format(
+        locale,
+        "orchestrator.wake.delegationDoneCard",
+        &[("agent", agent_name), ("item", item), ("result", body)],
+    );
+    wake_leader_if_needed(
+        app,
+        state,
+        key.project_id,
+        leader,
+        &key.agent,
+        Some(item),
+        outcome.channel_id,
+        wake_text,
+        false,
+    );
+}
+
+pub(super) fn has_pending_plan_stages(app: &AppHandle, project_id: i64, item_id: &str) -> bool {
+    let db_state = app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return false;
+    };
+    db.plan_stages(project_id, item_id)
+        .map(|stages| {
+            stages
+                .iter()
+                .any(|stage| !stage.column.as_deref().is_some_and(is_stage_finished))
+        })
+        .unwrap_or(false)
+}
+
+pub(super) fn card_still_in_progress_with_pending_stages(app: &AppHandle, project_id: i64, item_id: &str) -> bool {
+    let db_state = app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return false;
+    };
+    let in_progress = db
+        .read_card(project_id, item_id)
+        .is_ok_and(|card| card.column.as_deref() == Some("In progress"));
+    in_progress && has_pending_plan_stages(app, project_id, item_id)
+}
+
+pub(super) fn sync_completed_branch_stage(
+    app: &AppHandle,
+    project_id: i64,
+    item_id: &str,
+    agent_base: &Agent,
+    leader: &Agent,
+    parallel: bool,
+) {
+    if item_id.starts_with("plano-") && item_id.contains('.') {
+        let _ = set_stage_state(app, project_id, item_id, STAGE_DONE);
+        let _ = emit_artifacts_changed(app, project_id);
+        return;
+    }
+    if !parallel || *agent_base == base_agent(leader) {
+        return;
+    }
+    let db_state = app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return;
+    };
+    let Ok(stages) = db.plan_stages(project_id, item_id) else {
+        return;
+    };
+    let pending_for_agent: Vec<_> = stages
+        .iter()
+        .filter(|stage| {
+            stage.who == agent_base.as_str()
+                && !stage.column.as_deref().is_some_and(is_stage_finished)
+        })
+        .collect();
+    let target = if pending_for_agent.len() == 1 {
+        pending_for_agent.first().copied()
+    } else {
+        let in_progress: Vec<_> = pending_for_agent
+            .iter()
+            .copied()
+            .filter(|stage| stage.column.as_deref() == Some("In progress"))
+            .collect();
+        if in_progress.len() == 1 {
+            in_progress.first().copied()
+        } else {
+            None
+        }
+    };
+    if let Some(stage) = target {
+        if db.set_task_stage_state(project_id, &stage.id, STAGE_DONE).is_ok() {
+            let _ = emit_backlog_changed(app, project_id);
+            let _ = emit_artifacts_changed(app, project_id);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn wake_for_branch_stop(
+    app: &AppHandle,
+    state: &AppState,
+    key: &SessionKey,
+    leader: &Agent,
+    agent_name: &str,
+    item_id: &str,
+    channel_id: Option<i64>,
+    reason: &str,
+) {
+    if base_agent(leader) == base_agent(&key.agent) {
+        return;
+    }
+    let wake_text = crate::i18n::format(locale_from_app(app), "orchestrator.wake.delegationStoppedCard", &[("agent", agent_name), ("item", item_id), ("reason", reason)]);
+    wake_leader_if_needed(
+        app,
+        state,
+        key.project_id,
+        leader,
+        &key.agent,
+        Some(item_id),
+        channel_id,
+        wake_text,
+        false,
+    );
+}
+
+pub(in crate::orchestrator) fn wake_leader_for_interruption(
+    app: &AppHandle,
+    state: &AppState,
+    project_id: i64,
+    item_id: &str,
+    from_agent: &Agent,
+    reason: &str,
+) {
+    let Ok(team) = app.state::<AgentRegistry>().team() else {
+        return;
+    };
+    let leader = resolve_card_leader(app, &team, project_id, item_id, None);
+    if base_agent(&leader) == base_agent(from_agent) {
+        return;
+    }
+    let base = base_agent(from_agent);
+    let agent_name = team.name_of(&base);
+    let wake_text = crate::i18n::format(locale_from_app(app), "orchestrator.wake.delegationSilentCard", &[("agent", agent_name), ("item", item_id), ("reason", reason)]);
+    wake_leader_if_needed(
+        app,
+        state,
+        project_id,
+        &leader,
+        from_agent,
+        Some(item_id),
+        None,
+        wake_text,
+        false,
+    );
+}
