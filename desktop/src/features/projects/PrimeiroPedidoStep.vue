@@ -39,7 +39,7 @@ const permissionLabel = computed(() => {
 
 <template>
   <div class="flex flex-col gap-4">
-    <div class="flex items-center gap-3 rounded-lg border border-line bg-surface-2/50 p-3.5">
+    <div class="flex items-center gap-3 rounded-md border border-line bg-surface-2/50 p-3.5">
       <span
         class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-surface"
       >
@@ -77,7 +77,7 @@ const permissionLabel = computed(() => {
         id="wizard-first-request"
         v-model="firstRequest"
         rows="3"
-        class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-body text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+        class="w-full rounded-md border border-line bg-surface px-3 py-2 text-body text-ink placeholder:text-muted focus:border-accent focus:outline-none"
         :placeholder="t('projects.wizard.step3RequestPlaceholder')"
         data-testid="wizard-first-request"
       />

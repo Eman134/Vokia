@@ -90,7 +90,7 @@ function formatCount(value: number): string {
     <div class="flex items-center justify-between gap-2">
       <span v-if="savedMessage" class="text-ok">{{ savedMessage }}</span>
       <span v-else />
-      <UiButton variant="quiet" size="sm" :disabled="saving" @click="save">
+      <UiButton variant="quiet" size="sm" :disabled="saving" @press="save">
         {{ t('backlog.modal.saveBudgetAndModel') }}
       </UiButton>
     </div>

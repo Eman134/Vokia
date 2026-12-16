@@ -91,7 +91,7 @@ onMounted(() => {
       </span>
       <span class="min-w-0 flex-1 truncate">{{ item.title }}</span>
       <span
-        class="shrink-0 rounded-xs px-1.5 py-0.5 font-mono text-[10px]"
+        class="shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-[10px]"
         :class="item.kind === 'prototipo' ? 'bg-accent/15 text-accent' : 'bg-surface-2 text-faint'"
       >
         {{ kindShortLabel(item.kind) }}

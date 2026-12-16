@@ -69,7 +69,7 @@ const SKIP_CLASSES = `cursor-pointer rounded-sm px-1 text-caption text-muted und
       </p>
       <div
         v-else-if="tour.testStatus === 'done' && tour.testResultText"
-        class="max-h-32 overflow-y-auto rounded bg-surface p-2 text-caption leading-relaxed text-ink whitespace-pre-wrap"
+        class="max-h-32 overflow-y-auto rounded-sm bg-surface p-2 text-caption leading-relaxed text-ink whitespace-pre-wrap"
       >
         {{ tour.testResultText }}
       </div>

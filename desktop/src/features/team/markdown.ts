@@ -295,7 +295,7 @@ function formatInline(
     .replace(BOLD_ITALIC, (_, a: string | undefined, b: string | undefined) => `<strong><em>${a ?? b}</em></strong>`)
     .replace(BOLD, (_, a: string | undefined, b: string | undefined) => `<strong>${a ?? b}</strong>`)
     .replace(STRIKE, '<del>$1</del>')
-    .replace(HIGHLIGHT, '<mark class="rounded-xs bg-warn-soft px-0.5 text-ink">$1</mark>')
+    .replace(HIGHLIGHT, '<mark class="rounded-sm bg-warn-soft px-0.5 text-ink">$1</mark>')
     .replace(ITALIC_STAR, '$1<em>$2</em>')
     .replace(ITALIC_UNDER, '$1<em>$2</em>')
     .replace(/\\([\\`*_{}[\]()#+\-.!|~])/g, '$1')

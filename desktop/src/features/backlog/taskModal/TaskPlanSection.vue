@@ -48,7 +48,7 @@ function onFullPlanSaved(fresh: PlanArtifactDetail): void {
 
 <template>
   <div v-if="canEditMicrotasks && plan.artifact.value && !editingFullPlan" class="flex justify-end">
-    <UiButton variant="quiet" size="sm" data-testid="card-edit-full-plan" @click="editingFullPlan = true">
+    <UiButton variant="quiet" size="sm" data-testid="card-edit-full-plan" @press="editingFullPlan = true">
       {{ t('backlog.modal.editFullPlan') }}
     </UiButton>
   </div>

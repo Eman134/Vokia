@@ -13,6 +13,7 @@ import { useLogs } from '../team/useLogs'
 import { useThreads } from '../team/useThreads'
 import { useNavigation } from '../../shell/useNavigation'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
+import { moveFocusInContainer } from '../../ui/keyboardNav'
 import UiButton from '../../ui/UiButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiIcon from '../../ui/UiIcon.vue'
@@ -166,6 +167,26 @@ function dismissCard(card: PanelCard): void {
   decisions.dismiss(card.decisionId)
 }
 
+const tabListRef = ref<HTMLElement>()
+
+function onTabKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return
+  if (
+    moveFocusInContainer(
+      tabListRef.value,
+      'button[role="tab"]',
+      event.key,
+      event.currentTarget as HTMLElement,
+      { horizontal: true, vertical: false },
+    )
+  ) {
+    event.preventDefault()
+    const focused = document.activeElement as HTMLElement | null
+    const val = focused?.dataset.inboxTab as InboxTab | undefined
+    if (val) activeTab.value = val
+  }
+}
+
 function openThread(itemId: string): void {
   feed.showScreen({ kind: 'thread', itemId })
   navigation.goTo('conversas')
@@ -177,19 +198,21 @@ function openThread(itemId: string): void {
     <div class="min-h-0 flex-1 overflow-y-auto pr-1">
       <div class="mx-auto flex w-full max-w-4xl flex-col gap-5 pb-12 pt-1">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-          <div role="tablist" class="inline-flex items-center rounded-lg border border-line bg-surface p-0.5">
+          <div ref="tabListRef" role="tablist" class="inline-flex items-center gap-0.5 rounded-md border border-line bg-surface-2 p-0.75">
             <button
               v-for="tab in (['all', 'pending', 'logs'] as const)"
               :key="tab"
               type="button"
               role="tab"
+              :data-inbox-tab="tab"
               :aria-selected="activeTab === tab"
               :class="[
-                'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-caption font-medium transition-colors',
+                'inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1 text-caption font-medium transition-colors',
                 INK_FOCUS_CLASSES,
-                activeTab === tab ? 'bg-ink text-bg' : 'text-muted hover:text-ink',
+                activeTab === tab ? 'bg-ink text-bg shadow-seg' : 'text-muted hover:text-ink',
               ]"
               @click="activeTab = tab"
+              @keydown="onTabKeydown"
             >
               <span>{{ t(`inboxPage.tabs.${tab}`) }}</span>
               <span
@@ -203,7 +226,7 @@ function openThread(itemId: string): void {
           </div>
 
           <div class="flex items-center gap-2">
-            <label class="flex cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1 text-small text-ink">
+            <label class="flex h-7 cursor-pointer select-none items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-small text-ink">
               <input v-model="allProjects" type="checkbox" class="accent-accent" data-testid="inbox-all-projects" />
               <span>{{ t('inboxPage.allProjectsToggle') }}</span>
             </label>
@@ -211,7 +234,7 @@ function openThread(itemId: string): void {
               v-if="logs.unreadCount > 0"
               variant="quiet"
               size="sm"
-              @click="logs.markAllRead()"
+              @press="logs.markAllRead()"
             >
               <UiIcon :icon="CheckCheck" :size="14" />
               {{ t('inboxPage.markAllRead') }}
@@ -375,13 +398,13 @@ function openThread(itemId: string): void {
             </div>
 
             <div v-if="card.permissionId" class="flex flex-wrap items-center gap-2">
-              <UiButton variant="primary" size="sm" @click="approvePermission(card, false)">
+              <UiButton variant="primary" size="sm" @press="approvePermission(card, false)">
                 {{ t('inboxPage.allowOnce') }}
               </UiButton>
-              <UiButton variant="quiet" size="sm" @click="approvePermission(card, true)">
+              <UiButton variant="quiet" size="sm" @press="approvePermission(card, true)">
                 {{ t('inboxPage.allowAlways') }}
               </UiButton>
-              <UiButton variant="quiet" size="sm" @click="denyPermission(card)">
+              <UiButton variant="quiet" size="sm" @press="denyPermission(card)">
                 {{ t('inboxPage.deny') }}
               </UiButton>
             </div>

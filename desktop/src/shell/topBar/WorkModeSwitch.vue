@@ -7,7 +7,7 @@ const MODES = [
   { page: 'conversas', labelKey: 'app.topBar.feedMode' },
   { page: 'live-canvas', labelKey: 'app.topBar.canvasMode' },
 ] as const
-const MODE_BUTTON_CLASSES = `cursor-pointer rounded-xs px-2 py-0.5 text-tiny font-medium transition-colors ${INK_FOCUS_CLASSES}`
+const MODE_BUTTON_CLASSES = `cursor-pointer rounded-sm px-2 py-0.5 text-tiny font-medium transition-colors ${INK_FOCUS_CLASSES}`
 
 const { t } = useI18n()
 const navigation = useNavigation()
@@ -18,7 +18,7 @@ const navigation = useNavigation()
     role="group"
     :aria-label="t('app.topBar.switchPage')"
     data-testid="topbar-work-mode-switch"
-    class="mr-1 inline-flex h-7 items-center rounded-sm border border-line bg-surface p-0.5"
+    class="mr-1 inline-flex h-7 items-center gap-0.5 rounded-md border border-line bg-surface-2 p-0.5"
   >
     <button
       v-for="mode in MODES"

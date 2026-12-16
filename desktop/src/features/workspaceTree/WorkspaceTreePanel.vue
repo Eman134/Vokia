@@ -50,13 +50,13 @@ function onFilterKeydown(event: KeyboardEvent): void {
     <TreePanelHeader />
 
     <div class="flex flex-col gap-1.5 border-b border-line px-2.5 py-2">
-      <div role="tablist" :aria-label="t('workspaceTree.panelTitle')" class="grid grid-cols-2 gap-0.5 rounded-sm border border-line bg-surface-2 p-0.5">
+      <div role="tablist" :aria-label="t('workspaceTree.panelTitle')" class="grid grid-cols-2 gap-0.5 rounded-md border border-line bg-surface-2 p-0.5">
         <button
           type="button"
           role="tab"
           :aria-selected="tree.panelCategory === 'arquivos'"
           data-testid="panel-switch-files"
-          class="h-6.5 cursor-pointer rounded-xs text-caption font-medium transition-colors"
+          class="h-6.5 cursor-pointer rounded-sm text-caption font-medium transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
           :class="tree.panelCategory === 'arquivos' ? 'bg-surface font-semibold text-ink shadow-seg' : 'text-muted hover:text-ink'"
           @click="tree.setPanelCategory('arquivos')"
         >
@@ -67,7 +67,7 @@ function onFilterKeydown(event: KeyboardEvent): void {
           role="tab"
           :aria-selected="tree.panelCategory === 'artefatos'"
           data-testid="panel-switch-artifacts"
-          class="h-6.5 cursor-pointer rounded-xs text-caption font-medium transition-colors"
+          class="h-6.5 cursor-pointer rounded-sm text-caption font-medium transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
           :class="tree.panelCategory === 'artefatos' ? 'bg-surface font-semibold text-ink shadow-seg' : 'text-muted hover:text-ink'"
           @click="tree.setPanelCategory('artefatos')"
         >

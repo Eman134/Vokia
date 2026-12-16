@@ -19,13 +19,14 @@ const { t } = useI18n()
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
       role="dialog"
       aria-modal="true"
       data-testid="board-shortcuts-dialog"
       @click.self="$emit('close')"
+      @keydown.esc.window="$emit('close')"
     >
-      <div class="w-full max-w-sm rounded-lg border border-line bg-surface p-4 shadow-xl">
+      <div class="w-full max-w-sm rounded-md border border-line bg-surface p-4 shadow-paper">
         <div class="mb-3 flex items-center justify-between">
           <h3 class="text-body font-semibold text-ink">{{ t('backlog.modal.shortcutsTitle') }}</h3>
           <button type="button" class="cursor-pointer text-small text-muted hover:text-ink" @click="$emit('close')">

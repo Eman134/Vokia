@@ -23,6 +23,7 @@ const tree = useWorkspaceTree()
         type="button"
         :class="[ICON_BTN_CLASSES, tree.onlyChanged ? ICON_BTN_ACTIVE_CLASSES : '']"
         :title="t('workspaceTree.onlyChanged')"
+        :aria-label="t('workspaceTree.onlyChanged')"
         :aria-pressed="tree.onlyChanged"
         data-testid="workspace-tree-only-changed"
         @click="tree.onlyChanged = !tree.onlyChanged"
@@ -47,7 +48,7 @@ const tree = useWorkspaceTree()
         </svg>
       </button>
 
-      <button type="button" :class="ICON_BTN_CLASSES" :title="t('workspaceTree.refresh')" data-testid="workspace-tree-refresh" @click="tree.refreshAll()">
+      <button type="button" :class="ICON_BTN_CLASSES" :title="t('workspaceTree.refresh')" :aria-label="t('workspaceTree.refresh')" data-testid="workspace-tree-refresh" @click="tree.refreshAll()">
         <svg viewBox="0 0 16 16" class="size-3.5" v-bind="ICON_STROKE" aria-hidden="true">
           <path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7" />
           <path d="M13.5 2.5v3h-3" />
@@ -58,6 +59,7 @@ const tree = useWorkspaceTree()
         type="button"
         :class="[ICON_BTN_CLASSES, tree.pinned ? ICON_BTN_ACTIVE_CLASSES : '']"
         :title="tree.pinned ? t('workspaceTree.unpin') : t('workspaceTree.pin')"
+        :aria-label="tree.pinned ? t('workspaceTree.unpin') : t('workspaceTree.pin')"
         :aria-pressed="tree.pinned"
         data-testid="workspace-tree-pin"
         @click="tree.setPinned(!tree.pinned)"

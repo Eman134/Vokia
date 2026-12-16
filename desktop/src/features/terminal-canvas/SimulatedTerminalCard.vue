@@ -530,7 +530,7 @@ onUnmounted(() => clearInterval(clock))
 
             <div
               v-else
-              class="rounded-xs border px-2.5 py-1 text-small font-medium"
+              class="rounded-sm border px-2.5 py-1 text-small font-medium"
               :class="NOTE_CLASSES[row.tone]"
             >
               {{ row.text }}
@@ -539,7 +539,7 @@ onUnmounted(() => clearInterval(clock))
         </ol>
         <p
           v-if="progressText !== null"
-          class="mt-2.5 inline-flex items-center gap-2 rounded-xs bg-term-agent/12 px-2.5 py-1 text-small text-term-agent"
+          class="mt-2.5 inline-flex items-center gap-2 rounded-sm bg-term-agent/12 px-2.5 py-1 text-small text-term-agent"
           role="status"
         >
           <span

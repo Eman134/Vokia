@@ -57,13 +57,13 @@ onUnmounted(() => {
       ref="menuRef"
       role="menu"
       :style="positionStyle"
-      class="fixed z-50 min-w-[200px] rounded-xl border border-line bg-surface p-1.5 shadow-lg"
+      class="fixed z-50 min-w-[200px] rounded-md border border-line bg-surface p-1.5 shadow-bar"
       @contextmenu.prevent
     >
       <button
         type="button"
         role="menuitem"
-        class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink transition hover:bg-hover"
+        class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-caption text-ink transition hover:bg-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
         @click="emit('open')"
       >
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-muted" aria-hidden="true">
@@ -77,7 +77,7 @@ onUnmounted(() => {
       <button
         type="button"
         role="menuitem"
-        class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink transition hover:bg-hover"
+        class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-caption text-ink transition hover:bg-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
         @click="emit('copyMention')"
       >
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-muted" aria-hidden="true">
@@ -91,7 +91,7 @@ onUnmounted(() => {
         v-if="canEdit"
         type="button"
         role="menuitem"
-        class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink transition hover:bg-hover"
+        class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-caption text-ink transition hover:bg-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
         @click="emit('edit')"
       >
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-muted" aria-hidden="true">
@@ -103,7 +103,7 @@ onUnmounted(() => {
       <button
         type="button"
         role="menuitem"
-        class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink transition hover:bg-hover"
+        class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-caption text-ink transition hover:bg-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
         @click="emit('export')"
       >
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-muted" aria-hidden="true">
@@ -119,7 +119,7 @@ onUnmounted(() => {
       <button
         type="button"
         role="menuitem"
-        class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink transition hover:bg-hover"
+        class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-caption text-ink transition hover:bg-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
         @click="emit('archive')"
       >
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-muted" aria-hidden="true">
@@ -134,7 +134,7 @@ onUnmounted(() => {
       <button
         type="button"
         role="menuitem"
-        class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-danger transition hover:bg-danger/10"
+        class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-caption text-danger transition hover:bg-danger/10 focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
         @click="emit('delete')"
       >
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

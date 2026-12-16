@@ -8,6 +8,7 @@ import { useDecisions } from '../decisions/useDecisions'
 import { usePanelTab, type PanelTab } from './usePanelTab'
 
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 interface TabEntry {
   id: PanelTab
   label: string
@@ -60,17 +61,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           {{ entry.label }} <span data-testid="panel-tab-count">{{ entry.count }}</span>
         </button>
       </div>
-      <button
-        type="button"
-        class="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-ink"
-        :class="INK_FOCUS_CLASSES"
-        :aria-label="t('common.close')"
-        :title="t('panel.closeTitle')"
-        data-testid="decision-panel-close"
-        @click="decisions.setOpen(false)"
-      >
-        ×
-      </button>
+      <UiCloseButton data-testid="decision-panel-close" :title="t('panel.closeTitle')" @press="decisions.setOpen(false)" />
     </div>
     <DecisionPanel v-if="panelTab.tab === 'decisoes'" />
     <NowPanel v-else />

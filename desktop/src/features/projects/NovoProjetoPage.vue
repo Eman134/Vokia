@@ -11,7 +11,7 @@ import { useNovoProjeto, type WizardStep } from './useNovoProjeto'
 
 const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col overflow-y-auto ${PAGE_INSET_CLASSES}`
 const CONTAINER_CLASSES = 'mx-auto flex w-full max-w-2xl flex-col gap-5 py-2'
-const FORM_CLASSES = 'flex w-full flex-col gap-5 rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6'
+const FORM_CLASSES = 'flex w-full flex-col gap-5 rounded-md border border-line bg-surface p-5 shadow-paper sm:p-6'
 
 const wizard = useNovoProjeto()
 const flow = useFlow()

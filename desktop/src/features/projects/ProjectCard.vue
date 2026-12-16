@@ -86,7 +86,7 @@ function runAction(action: () => void) {
 <template>
   <article
     :class="[
-      'group relative flex min-w-0 cursor-pointer flex-col gap-3 rounded-xl border bg-surface p-4 shadow-paper transition-[border-color,box-shadow] duration-150 ease-out hover:border-ink/30 motion-reduce:transition-none',
+      'group relative flex min-w-0 cursor-pointer flex-col gap-3 rounded-md border bg-surface p-4 shadow-paper transition-[border-color,box-shadow] duration-150 ease-out hover:border-ink/30 motion-reduce:transition-none',
       project.selected ? 'border-accent/50 ring-1 ring-accent/20' : 'border-line',
     ]"
     data-testid="project-card"
@@ -155,7 +155,7 @@ function runAction(action: () => void) {
           <div
             v-if="menuOpen"
             role="menu"
-            class="absolute top-full right-0 z-30 mt-1 w-44 rounded-lg border border-line bg-surface p-1 shadow-xl"
+            class="absolute top-full right-0 z-30 mt-1 w-44 rounded-md border border-line bg-surface p-1 shadow-bar"
           >
             <button
               type="button"

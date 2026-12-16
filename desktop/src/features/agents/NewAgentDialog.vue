@@ -83,18 +83,18 @@ onMounted(focusName)
       aria-modal="true"
       :aria-labelledby="titleId"
       tabindex="-1"
-      class="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-paper"
+      class="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper"
       @keydown.esc.stop="close()"
       @keydown.tab="trapFocus($event, dialog)"
     >
       <header class="flex shrink-0 items-center gap-3.5 border-b border-line px-6 py-4 pr-12">
-        <div class="grid size-11 shrink-0 place-items-center rounded-lg border border-line bg-canvas">
+        <div class="grid size-11 shrink-0 place-items-center rounded-md border border-line bg-surface-2">
           <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true"><g v-html="headerArt" /></svg>
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
             <h2 :id="titleId" class="truncate text-control font-bold text-ink">{{ headerName }}</h2>
-            <span class="shrink-0 rounded-sm border border-line bg-canvas px-1.5 py-0.5 text-tiny font-medium text-muted">{{ modeTitle }}</span>
+            <span class="shrink-0 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny font-medium text-muted">{{ modeTitle }}</span>
           </div>
           <p class="truncate text-caption text-muted">{{ headerSubtitle }}</p>
         </div>

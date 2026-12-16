@@ -90,7 +90,7 @@ function isAbovePace(window: ProviderUsageWindow): boolean {
     :id="panelId"
     role="dialog"
     :aria-label="PANEL_TITLE"
-    class="absolute bottom-0 z-40 flex max-h-[78vh] w-[420px] max-w-[calc(100vw-var(--rail-w,88px)-1.5rem)] flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-surface p-4 text-left text-ink shadow-xl"
+    class="absolute bottom-0 z-40 flex max-h-[78vh] w-[420px] max-w-[calc(100vw-var(--rail-w,88px)-1.5rem)] flex-col gap-3 overflow-y-auto rounded-md border border-line bg-surface p-4 text-left text-ink shadow-bar"
   >
     <div class="flex items-start justify-between gap-2 border-b border-line pb-3">
       <div class="flex min-w-0 flex-col gap-0.5">
@@ -136,7 +136,7 @@ function isAbovePace(window: ProviderUsageWindow): boolean {
       <div
         v-for="provider in providerList"
         :key="provider.providerId"
-        class="flex flex-col gap-2 rounded-lg border border-line/70 bg-surface-2/40 p-3"
+        class="flex flex-col gap-2 rounded-md border border-line/70 bg-surface-2/40 p-3"
       >
         <div class="flex flex-wrap items-center gap-1.5 text-caption">
           <ProviderAvatar

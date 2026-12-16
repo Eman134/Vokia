@@ -51,7 +51,7 @@ function onKeydown(event: KeyboardEvent, path: string): void {
         v-if="tree.editorLayout === 'collapsed'"
         type="button"
         data-testid="workspace-restore-editor"
-        class="cursor-pointer rounded-xs px-1.5 py-0.5 text-tiny font-medium text-accent hover:bg-hover"
+        class="cursor-pointer rounded-sm px-1.5 py-0.5 text-tiny font-medium text-accent hover:bg-hover"
         @click="tree.setEditorLayout('split')"
       >
         {{ t('workspaceTree.restoreEditor') }}
@@ -70,7 +70,7 @@ function onKeydown(event: KeyboardEvent, path: string): void {
         <button
           type="button"
           data-open-editor-item
-          class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs text-left focus-visible:outline-2 focus-visible:outline-ink-pen"
+          class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ink-pen"
           :title="artifactOf(path)?.title ?? path"
           @click="tree.consumeSuppressedClick() || tree.openFromTree(path)"
           @pointerdown="startItemDrag(path, $event)"
@@ -94,7 +94,7 @@ function onKeydown(event: KeyboardEvent, path: string): void {
         </button>
         <button
           type="button"
-          class="grid size-4 shrink-0 cursor-pointer place-items-center rounded-xs text-faint opacity-0 transition-opacity hover:bg-hover hover:text-ink group-hover:opacity-100"
+          class="grid size-4 shrink-0 cursor-pointer place-items-center rounded-sm text-faint opacity-0 transition-opacity hover:bg-hover hover:text-ink group-hover:opacity-100"
           :aria-label="t('workspaceTree.closeTab')"
           :title="t('workspaceTree.closeTab')"
           @click.stop="tree.closeOpenFile(path)"

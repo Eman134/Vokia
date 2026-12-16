@@ -160,7 +160,7 @@ function clearCustomImage() {
       v-if="open"
       role="dialog"
       :aria-label="t('projects.avatar.popoverLabel')"
-      class="absolute top-full left-0 z-40 mt-2 w-72 rounded-xl border border-line bg-surface p-3 shadow-xl"
+      class="absolute top-full left-0 z-40 mt-2 w-72 rounded-md border border-line bg-surface p-3 shadow-bar"
       data-testid="project-avatar-popover"
     >
       <div class="mb-2.5">
@@ -181,7 +181,7 @@ function clearCustomImage() {
           />
           <button
             type="button"
-            class="grid size-6 cursor-pointer place-items-center rounded-full border border-dashed text-xs font-semibold leading-none transition-transform hover:scale-110"
+            class="grid size-6 cursor-pointer place-items-center rounded-full border border-dashed text-small font-semibold leading-none transition-transform hover:scale-110"
             :class="customHexActive ? 'border-ink ring-2 ring-ink/25 text-white' : 'border-line text-muted hover:border-accent hover:text-ink'"
             :style="customHexActive ? { backgroundColor: resolvedColor } : undefined"
             :title="t('projects.avatar.customColor')"

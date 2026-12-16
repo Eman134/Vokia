@@ -176,7 +176,15 @@ function createBacklogCard(): void {
     >
       <div class="flex items-center justify-between">
         <span class="text-caption font-semibold text-ink">{{ t('prototype.slidersTitle') }}</span>
-        <button type="button" class="grid size-5 cursor-pointer place-items-center rounded-xs text-muted hover:bg-hover hover:text-ink" @click="emit('update:showSliders', false)">×</button>
+        <button
+          type="button"
+          :aria-label="t('common.close')"
+          :title="t('common.close')"
+          class="grid size-6 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
+          @click="emit('update:showSliders', false)"
+        >
+          ×
+        </button>
       </div>
       <label class="flex flex-col gap-1 text-[11.5px] text-muted">
         <span class="flex justify-between"><span>{{ t('prototype.tokenRadius') }}</span><strong class="font-mono text-ink">{{ localTokens.radius }}px</strong></span>
@@ -186,10 +194,10 @@ function createBacklogCard(): void {
         <span class="flex justify-between"><span>{{ t('prototype.tokenGap') }}</span><strong class="font-mono text-ink">{{ localTokens.gap }}px</strong></span>
         <input v-model.number="localTokens.gap" type="range" min="6" max="26" class="w-full cursor-pointer accent-accent" @change="saveTokens" />
       </label>
-      <div class="grid grid-cols-2 gap-1 rounded-sm border border-line bg-surface-2 p-0.5">
+      <div class="grid grid-cols-2 gap-1 rounded-md border border-line bg-surface-2 p-0.5">
         <button
           type="button"
-          class="h-6 cursor-pointer rounded-xs text-[11px] font-medium"
+          class="h-6 cursor-pointer rounded-sm text-tiny font-medium"
           :class="localTokens.theme === 'light' ? 'bg-surface font-semibold text-ink shadow-seg' : 'text-muted'"
           @click="localTokens.theme = 'light'; void saveTokens()"
         >
@@ -197,7 +205,7 @@ function createBacklogCard(): void {
         </button>
         <button
           type="button"
-          class="h-6 cursor-pointer rounded-xs text-[11px] font-medium"
+          class="h-6 cursor-pointer rounded-sm text-tiny font-medium"
           :class="localTokens.theme === 'dark' ? 'bg-surface font-semibold text-ink shadow-seg' : 'text-muted'"
           @click="localTokens.theme = 'dark'; void saveTokens()"
         >
@@ -219,7 +227,7 @@ function createBacklogCard(): void {
         </div>
         <div
           data-proto-frame
-          class="flex flex-col rounded-xl border border-line p-5 shadow-bar"
+          class="flex flex-col rounded-md border border-line p-5 shadow-bar"
           :style="{
             width: `${frame.width}px`,
             minHeight: `${frame.height}px`,
@@ -272,6 +280,8 @@ function createBacklogCard(): void {
         class="grid size-7 cursor-pointer place-items-center rounded-sm transition-colors"
         :class="[tool === 'select' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-ink', INK_FOCUS_CLASSES]"
         :title="t('prototype.toolSelect')"
+        :aria-label="t('prototype.toolSelect')"
+        :aria-pressed="tool === 'select'"
         @click="tool = 'select'"
       >
         <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z" /></svg>
@@ -281,6 +291,8 @@ function createBacklogCard(): void {
         class="grid size-7 cursor-pointer place-items-center rounded-sm transition-colors"
         :class="[tool === 'pan' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-ink', INK_FOCUS_CLASSES]"
         :title="t('prototype.toolPan')"
+        :aria-label="t('prototype.toolPan')"
+        :aria-pressed="tool === 'pan'"
         @click="tool = 'pan'"
       >
         <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8l-2-2a2 2 0 0 0-2.8 2.8L7 21h9a6 6 0 0 0 6-6v-5a2 2 0 1 0-4 0" /></svg>
@@ -291,6 +303,7 @@ function createBacklogCard(): void {
         class="grid size-7 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"
         :class="INK_FOCUS_CLASSES"
         :title="t('prototype.resetCamera')"
+        :aria-label="t('prototype.resetCamera')"
         @click="resetCamera"
       >
         <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>

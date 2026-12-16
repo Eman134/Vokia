@@ -122,7 +122,7 @@ function tabClasses(path: string): string[] {
           type="button"
           :aria-label="t('workspaceTree.closeTab')"
           :title="t('workspaceTree.closeTab')"
-          :class="`relative grid size-4.5 shrink-0 cursor-pointer place-items-center rounded-xs text-faint transition-opacity hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
+          :class="`relative grid size-4.5 shrink-0 cursor-pointer place-items-center rounded-sm text-faint transition-opacity hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
           @click.stop="tree.closeOpenFile(path)"
         >
           <span

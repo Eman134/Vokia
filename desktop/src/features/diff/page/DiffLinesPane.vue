@@ -59,7 +59,7 @@ const { viewer, changes, review } = props.page
           :placeholder="t('diffPage.commentPlaceholder')"
           @keydown.enter="review.send"
         />
-        <UiButton variant="primary" size="sm" :disabled="!review.text.value.trim()" @click="review.send">{{ t('diffPage.sendToAgent') }}</UiButton>
+        <UiButton variant="primary" size="sm" :disabled="!review.text.value.trim()" @press="review.send">{{ t('diffPage.sendToAgent') }}</UiButton>
       </div>
     </div>
   </section>

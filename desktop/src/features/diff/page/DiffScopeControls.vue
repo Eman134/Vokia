@@ -64,19 +64,19 @@ function worktreeLabel(wt: CardWorkspaceOptions['worktrees'][number]): string {
   </span>
 
   <div v-if="changes.isGitRepo.value && git.summary.value?.remote" class="inline-flex items-center gap-1">
-    <UiButton variant="quiet" size="sm" :disabled="git.syncing.value" @click="git.sync('fetch')">{{ t('diffPage.fetchOrigin') }}</UiButton>
+    <UiButton variant="quiet" size="sm" :disabled="git.syncing.value" @press="git.sync('fetch')">{{ t('diffPage.fetchOrigin') }}</UiButton>
     <UiButton v-if="git.summary.value.behind > 0" variant="quiet" size="sm" :disabled="git.syncing.value" @click="git.sync('pull')">
       <UiIcon :icon="ArrowDown" :size="13" />
       {{ t('diffPage.pullOrigin') }} {{ git.summary.value.behind }}
     </UiButton>
-    <UiButton variant="quiet" size="sm" :disabled="git.syncing.value" @click="git.sync('push')">
+    <UiButton variant="quiet" size="sm" :disabled="git.syncing.value" @press="git.sync('push')">
       <UiIcon :icon="ArrowUp" :size="13" />
       {{ t('diffPage.pushOrigin') }}
       <span v-if="git.summary.value.ahead > 0" class="rounded-full bg-accent-soft px-1.5 text-tiny text-accent tabular-nums">{{ git.summary.value.ahead }}</span>
     </UiButton>
   </div>
 
-  <UiButton variant="quiet" size="sm" :disabled="changes.loading.value" @click="page.refreshAll">
+  <UiButton variant="quiet" size="sm" :disabled="changes.loading.value" @press="page.refreshAll">
     <UiIcon :icon="RefreshCw" :size="14" :class="changes.loading.value && 'animate-spin'" />
     {{ t('diffPage.refresh') }}
   </UiButton>

@@ -83,7 +83,7 @@ onMounted(() => inputRef.value?.focus())
         </label>
         <button
           type="button"
-          class="grid size-5 cursor-pointer place-items-center rounded-xs text-muted hover:bg-hover hover:text-ink"
+          class="grid size-5 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"
           :class="INK_FOCUS_CLASSES"
           :aria-label="t('common.close')"
           @click="emit('close')"

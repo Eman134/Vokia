@@ -19,7 +19,7 @@ import { useAgentSections } from './useAgentSections'
 
 const COLUMNS_CLASSES =
   'grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)]'
-const DRAG_GHOST_CLASSES = 'pointer-events-none fixed z-50 rotate-1 bg-surface opacity-90 shadow-lg'
+const DRAG_GHOST_CLASSES = 'pointer-events-none fixed z-50 rotate-1 rounded-md bg-surface opacity-90 shadow-paper'
 
 const { t } = useI18n()
 const roster = useRoster()

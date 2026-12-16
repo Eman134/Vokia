@@ -132,10 +132,10 @@ function onListKeydown(event: KeyboardEvent): void {
           <span class="flex min-w-0 items-center gap-1">
             <span v-if="option.publicId" class="shrink-0 font-mono text-[10px] font-semibold text-accent">{{ option.publicId }}</span>
             <span class="truncate text-caption font-medium text-ink">{{ option.title }}</span>
-            <span v-if="option.isCurrentThread" class="shrink-0 rounded-xs bg-accent-soft px-1 py-0.2 text-[10px] font-medium text-accent">
+            <span v-if="option.isCurrentThread" class="shrink-0 rounded-sm bg-accent-soft px-1 py-0.2 text-[10px] font-medium text-accent">
               {{ t('workspaceTree.currentThreadBadge') }}
             </span>
-            <span v-else-if="option.isChildOfCurrentThread" class="shrink-0 rounded-xs bg-surface-2 px-1 py-0.2 text-[10px] font-medium text-muted">
+            <span v-else-if="option.isChildOfCurrentThread" class="shrink-0 rounded-sm bg-surface-2 px-1 py-0.2 text-[10px] font-medium text-muted">
               {{ t('workspaceTree.subthreadBadge') }}
             </span>
           </span>

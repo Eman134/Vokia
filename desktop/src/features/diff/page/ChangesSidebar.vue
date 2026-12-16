@@ -66,7 +66,7 @@ function commit(): void {
     </UiButton>
     <div v-if="git.summary.value?.lastCommit" class="flex items-center justify-between gap-2 border-t border-line/60 pt-2 text-tiny text-muted">
       <span class="min-w-0 truncate" :title="git.summary.value.lastCommit.summary">{{ git.summary.value.lastCommit.summary }}</span>
-      <UiButton variant="quiet" size="sm" :disabled="git.committing.value" @click="git.undoLastCommit">
+      <UiButton variant="quiet" size="sm" :disabled="git.committing.value" @press="git.undoLastCommit">
         <UiIcon :icon="RotateCcw" :size="12" />
         {{ t('diffPage.undoCommit') }}
       </UiButton>

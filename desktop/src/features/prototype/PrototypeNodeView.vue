@@ -48,7 +48,7 @@ function onClick(event: MouseEvent): void {
   >
     <span
       v-if="isSelected"
-      class="pointer-events-none absolute -top-5 -left-0.5 z-10 rounded-xs bg-accent px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap text-accent-ink"
+      class="pointer-events-none absolute -top-5 -left-0.5 z-10 rounded-sm bg-accent px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap text-accent-ink"
     >
       #{{ nodeId }} · {{ tag }}
     </span>
