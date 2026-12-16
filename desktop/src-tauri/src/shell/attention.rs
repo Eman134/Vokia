@@ -14,6 +14,7 @@ const DOT_COLOR: [u8; 4] = [239, 68, 68, 255];
 const BORDER_COLOR: [u8; 4] = [255, 255, 255, 235];
 
 static ATTENTION_ACTIVE: AtomicBool = AtomicBool::new(false);
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 static OVERLAY_DOT_ICON: OnceLock<Image<'static>> = OnceLock::new();
 static TRAY_BADGED_ICON: OnceLock<Option<Image<'static>>> = OnceLock::new();
 
@@ -28,6 +29,7 @@ fn needs_user_action(app: &AppHandle) -> bool {
     has_decisions || state.permissions.has_any_pending()
 }
 
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 fn overlay_dot_icon() -> &'static Image<'static> {
     OVERLAY_DOT_ICON.get_or_init(build_taskbar_dot_icon)
 }
@@ -91,6 +93,7 @@ fn apply_tray_badge(app: &AppHandle, active: bool) {
     }
 }
 
+#[cfg(target_os = "windows")]
 fn apply_window_overlay(app: &AppHandle, active: bool) {
     let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
         return;
@@ -103,6 +106,19 @@ fn apply_window_overlay(app: &AppHandle, active: bool) {
     let _ = window.set_overlay_icon(overlay);
 }
 
+#[cfg(target_os = "macos")]
+fn apply_window_overlay(app: &AppHandle, active: bool) {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
+        return;
+    };
+    let label = if active { Some("•".to_string()) } else { None };
+    let _ = window.set_badge_label(label);
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn apply_window_overlay(_app: &AppHandle, _active: bool) {}
+
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 fn build_taskbar_dot_icon() -> Image<'static> {
     let size = OVERLAY_ICON_SIZE;
     let mut rgba = vec![0u8; (size * size * 4) as usize];
