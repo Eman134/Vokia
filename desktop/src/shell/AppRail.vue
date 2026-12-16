@@ -58,10 +58,9 @@ const SUBLIST_CLOSED = 'grid-rows-[0fr] opacity-0'
 
 const { t } = useI18n()
 const navigation = useNavigation()
-// Novo projeto mantém Projetos ativo; Canvas (live-canvas) é um modo de Work e mantém Work ativo.
+// Novo projeto mantém Projetos ativo.
 const railPage = computed<AppPage>(() => {
   if (navigation.page === 'novo-projeto') return PROJECT_LIST_PAGE
-  if (navigation.page === 'live-canvas') return 'conversas'
   return navigation.page
 })
 const rail = useRail()

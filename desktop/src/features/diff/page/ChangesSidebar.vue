@@ -56,7 +56,7 @@ function commit(): void {
       variant="primary"
       size="sm"
       :disabled="git.committing.value || !git.commitSummary.value.trim() || changes.selectedForCommit.value.size === 0"
-      @click="commit"
+      @press="commit"
     >
       {{
         git.committing.value

@@ -16,11 +16,9 @@ import ProjectToolButtons from './topBar/ProjectToolButtons.vue'
 import TerminalWorkspaceActions from './topBar/TerminalWorkspaceActions.vue'
 import { useConversationLabel } from './topBar/useConversationLabel'
 import ViewSettingsMenu from './topBar/ViewSettingsMenu.vue'
-import WorkModeSwitch from './topBar/WorkModeSwitch.vue'
 import { useNavigation } from './useNavigation'
 import { useShellLayout } from './useShellLayout'
 
-const WORK_MODE_PAGES = ['conversas', 'live-canvas']
 const PRODUCT_NAME = 'Vokia'
 const PAGE_TITLE_SIZE_CLASSES = 'truncate text-[clamp(0.8125rem,1.1vw,0.9375rem)]'
 
@@ -40,7 +38,6 @@ const pageLabel = computed(() => {
   if (editorFullActive.value) return workspaceTree.activeFileName || t('workspaceTree.editorPageTitle')
   return PAGE_LABELS[navigation.page] ?? ''
 })
-const isWorkModePage = computed(() => !overlayPageActive.value && WORK_MODE_PAGES.includes(navigation.page))
 const conversation = useConversationLabel(overlayPageActive)
 </script>
 
@@ -99,7 +96,6 @@ const conversation = useConversationLabel(overlayPageActive)
       </h1>
     </div>
     <div class="flex shrink-0 items-center gap-1">
-      <WorkModeSwitch v-if="isWorkModePage" />
       <TerminalWorkspaceActions v-if="terminalsActive" />
       <AwakeMenu />
       <ProjectToolButtons />

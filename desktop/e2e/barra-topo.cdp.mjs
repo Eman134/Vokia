@@ -6,7 +6,6 @@ import { createVisualRun } from './frontend-visual-comum.mjs'
 const OUT_DIR = process.env.OUT_DIR
 const SETTLE_MS = 400
 const CONVERSATIONS_PAGE = 'conversas'
-const CANVAS_PAGE = 'live-canvas'
 const GLOBALS_JS = `document.querySelector('#app').__vue_app__.config.globalProperties`
 const I18N_JS = `${GLOBALS_JS}.$i18n`
 const STORE = (id) => `${GLOBALS_JS}.$pinia._s.get('${id}')`
@@ -97,16 +96,6 @@ async function checkConversationMenu() {
   await sleep(SETTLE_MS)
 }
 
-async function checkWorkModeSwitch() {
-  const buttons = `document.querySelectorAll('[data-testid=topbar-work-mode-switch] button')`
-  await clickElement(`${buttons}[1]`)
-  await sleep(SETTLE_MS)
-  check('o seletor de modo leva à tela de canvas', (await evaluate(`${STORE('navigation')}.page`)) === CANVAS_PAGE)
-  await clickElement(`${buttons}[0]`)
-  await sleep(SETTLE_MS)
-  check('e volta ao feed', (await evaluate(`${STORE('navigation')}.page`)) === CONVERSATIONS_PAGE)
-}
-
 async function checkAwakeMenu() {
   await open(AWAKE_TRIGGER)
   await clickElement(`document.querySelectorAll('[data-testid=topbar-awake-menu] .grid button')[${AWAKE_PRESET_TIMED_INDEX}]`)
@@ -156,7 +145,6 @@ await screenshot('barra-topo')
 await checkProjectMenu()
 await checkOnlyOneOpen()
 await checkConversationMenu()
-await checkWorkModeSwitch()
 await checkAwakeMenu()
 await checkViewSettings()
 await checkPageMenu()

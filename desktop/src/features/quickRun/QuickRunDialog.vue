@@ -143,7 +143,7 @@ function openRunThread(quickId: string): void {
             variant="primary"
             size="sm"
             :disabled="quickRun.busy || !selectedProjectId || !prompt.trim()"
-            @click="submit"
+            @press="submit"
           >
             <UiIcon :icon="Zap" :size="14" />
             {{ quickRun.busy ? t('quickRun.starting') : t('quickRun.start') }}
@@ -170,7 +170,7 @@ function openRunThread(quickId: string): void {
                   v-if="run.worktreePath"
                   variant="quiet"
                   size="sm"
-                  @click="quickRun.openDiff(run)"
+                  @press="quickRun.openDiff(run)"
                 >
                   <UiIcon :icon="FileDiff" :size="13" />
                   {{ t('quickRun.openDiff') }}
@@ -180,7 +180,7 @@ function openRunThread(quickId: string): void {
                   variant="quiet"
                   size="sm"
                   :disabled="quickRun.busy"
-                  @click="quickRun.merge(run.projectId, run.id)"
+                  @press="quickRun.merge(run.projectId, run.id)"
                 >
                   <UiIcon :icon="GitMerge" :size="13" />
                   {{ t('quickRun.merge') }}
@@ -189,7 +189,7 @@ function openRunThread(quickId: string): void {
                   variant="quiet"
                   size="sm"
                   :disabled="quickRun.busy"
-                  @click="quickRun.promote(run.projectId, run.id)"
+                  @press="quickRun.promote(run.projectId, run.id)"
                 >
                   <UiIcon :icon="Layers" :size="13" />
                   {{ t('quickRun.promote') }}
@@ -198,7 +198,7 @@ function openRunThread(quickId: string): void {
                   variant="quiet"
                   size="sm"
                   :disabled="quickRun.busy"
-                  @click="quickRun.discard(run.projectId, run.id)"
+                  @press="quickRun.discard(run.projectId, run.id)"
                 >
                   <UiIcon :icon="Trash2" :size="13" />
                   {{ t('quickRun.discard') }}

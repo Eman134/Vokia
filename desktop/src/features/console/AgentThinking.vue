@@ -110,11 +110,11 @@ const stalledInfo = computed(() =>
   }),
 )
 const stalledLabel = computed(() =>
-  stalledInfo.value ? t('liveCanvas.terminal.stalled', { time: formatStalledDuration(stalledInfo.value.elapsedMs) }) : null,
+  stalledInfo.value ? t('console.stalled', { time: formatStalledDuration(stalledInfo.value.elapsedMs) }) : null,
 )
 const stalledTooltip = computed(() =>
   stalledInfo.value
-    ? t('liveCanvas.terminal.stalledTitle', {
+    ? t('console.stalledTitle', {
         time: formatStalledDuration(stalledInfo.value.elapsedMs),
         command: stalledInfo.value.commandLabel,
       })

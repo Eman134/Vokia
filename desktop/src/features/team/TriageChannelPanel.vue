@@ -109,7 +109,7 @@ function sendAdjustment(itemId: string): void {
           variant="quiet"
           size="sm"
           :class="isSelected(item) && 'bg-surface-2 text-ink'"
-          @click="triage.selectedTriageId = item.id"
+          @press="triage.selectedTriageId = item.id"
         >
           {{ isSelected(item) ? t('team.triage.talkingHere') : t('team.triage.talk') }}
         </UiButton>

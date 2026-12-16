@@ -285,7 +285,7 @@ function openThread(itemId: string): void {
               <UiButton
                 variant="quiet"
                 size="sm"
-                @click="jumpToDecisionProject(decision.projectId, decision.itemId ?? undefined)"
+                @press="jumpToDecisionProject(decision.projectId, decision.itemId ?? undefined)"
               >
                 {{ t('inboxPage.openProject') }}
               </UiButton>
@@ -296,7 +296,7 @@ function openThread(itemId: string): void {
                 :key="option"
                 variant="quiet"
                 size="sm"
-                @click="decisions.answer(decision.id, option, option)"
+                @press="decisions.answer(decision.id, option, option)"
               >
                 {{ option }}
               </UiButton>
@@ -356,7 +356,7 @@ function openThread(itemId: string): void {
               v-if="err.projectId"
               variant="quiet"
               size="sm"
-              @click="jumpToDecisionProject(err.projectId, err.itemId ?? undefined)"
+              @press="jumpToDecisionProject(err.projectId, err.itemId ?? undefined)"
             >
               {{ t('inboxPage.openProject') }}
             </UiButton>
@@ -416,7 +416,7 @@ function openThread(itemId: string): void {
                   :key="option"
                   variant="quiet"
                   size="sm"
-                  @click="answerOption(card, option)"
+                  @press="answerOption(card, option)"
                 >
                   {{ option }}
                 </UiButton>
@@ -433,7 +433,7 @@ function openThread(itemId: string): void {
                   variant="primary"
                   size="sm"
                   :disabled="!(customAnswers[card.key] ?? '').trim()"
-                  @click="submitCustomAnswer(card)"
+                  @press="submitCustomAnswer(card)"
                 >
                   {{ t('inboxPage.sendAnswer') }}
                 </UiButton>

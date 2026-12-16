@@ -114,7 +114,7 @@ function runAction(action: () => void) {
               class="inline-flex shrink-0 items-center gap-1 rounded-full bg-ok/15 px-2 py-0.5 text-tiny font-medium text-ok"
             >
               <span class="size-1.5 rounded-full bg-ok" aria-hidden="true" />
-              Ativo
+              {{ t('projects.activeBadge') }}
             </span>
           </div>
           <p class="truncate font-mono text-tiny text-muted" :title="subtitleTitle">

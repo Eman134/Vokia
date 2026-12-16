@@ -18,8 +18,6 @@
       "toggleFilesEdgeTab": "Aba lateral de arquivos",
       "toggleActionBar": "Barra inferior de status",
       "focusMode": "Modo foco",
-      "feedMode": "Feed",
-      "canvasMode": "Canvas",
       "flowMode": "Fluxo",
       "memoryAndGraph": "Memória e grafo",
       "moreProjects": "Ver todos (+{count})",
@@ -317,7 +315,6 @@
     "mapa": "Times",
     "backlog": "Tasks",
     "conversas": "Work",
-    "liveCanvas": "Canvas",
     "canvas": "Artefatos",
     "diff": "Diff e revisão",
     "memoria": "Memória e grafo",
@@ -1668,8 +1665,7 @@
       "criteriaCount": "{total} critério · {done} feito | {total} critérios · {done} feitos",
       "sprintTitle": "Sprint: {name}",
       "selectAria": "Selecionar {title}",
-      "readError": "Erro ao ler este item: {reason}",
-      "viewInCanvas": "Ver no canvas"
+      "readError": "Erro ao ler este item: {reason}"
     },
     "modal": {
       "delegateTo": "Delegar para",
@@ -2098,7 +2094,8 @@
     "scanConfirmFollow": "Você será redirecionado para o canal geral para acompanhar o andamento.",
     "scanConfirmStart": "Iniciar mapeamento",
     "graphTitleNamed": "Grafo · {name}",
-    "graphTitleDefault": "Grafo do projeto"
+    "graphTitleDefault": "Grafo do projeto",
+    "activeBadge": "Ativo"
   },
   "agents": {
     "pageTitle": "Agentes",
@@ -4034,7 +4031,9 @@
     "shortcuts": "enter enviar · esc sair",
     "waitingPermission": "{name} espera sua permissão.",
     "talkToPlaceholder": "fale com {name}",
-    "loadError": "Não foi possível carregar o console: {error}"
+    "loadError": "Não foi possível carregar o console: {error}",
+    "stalled": "Travado? · {time}",
+    "stalledTitle": "Sem progresso há {time} no mesmo comando: {command}"
   },
   "invalidModel": {
     "modalTitle": "Selecionar novo modelo válido",
@@ -4996,62 +4995,6 @@
       "maximize": "Maximizar painel",
       "restore": "Restaurar divisão",
       "close": "Encerrar terminal"
-    }
-  },
-  "liveCanvas": {
-    "title": "Canvas",
-    "subtitle": "{total} task no canvas · clique em Expandir para abrir os terminais | {total} tasks no canvas · clique em Expandir para abrir os terminais",
-    "subtitleExpanded": "{total} tasks no canvas · {expanded} expandida(s)",
-    "toolbarAria": "Controles do canvas",
-    "toolbar": {
-      "connections": "Conexões",
-      "collapseAll": "Recolher todas",
-      "organize": "Organizar"
-    },
-    "emptyTitle": "Nenhuma task ativa neste projeto",
-    "emptyText": "Mova uma task para Pronta, Em andamento ou Em revisão para acompanhá-la no Canvas.",
-    "search": {
-      "placeholder": "Buscar task por título, ID ou agente...",
-      "aria": "Buscar task no Canvas",
-      "clear": "Limpar busca",
-      "emptyTitle": "Nenhuma task encontrada",
-      "emptyText": "Nenhuma task ativa corresponde a «{query}»."
-    },
-    "badge": {
-      "needsYou": "precisa de você",
-      "working": "trabalhando",
-      "done": "concluída",
-      "idle": "livre"
-    },
-    "taskCard": {
-      "openDetail": "Abrir detalhes da task",
-      "openTask": "Abrir",
-      "stepsCount": "{done}/{total} etapas",
-      "agentsCount": "{count} agente | {count} agentes",
-      "expand": "Expandir",
-      "collapse": "Recolher"
-    },
-    "terminal": {
-      "awaitingPermission": "Aguardando aprovação",
-      "allow": "Permitir",
-      "deny": "Negar",
-      "you": "Você",
-      "agent": "Agente",
-      "error": "Erro",
-      "fromSender": "De {name}",
-      "toRecipient": "para {name}",
-      "send": "Enviar",
-      "queue": "Na fila",
-      "sendNow": "Enviar agora",
-      "stop": "Parar",
-      "stopping": "Parando...",
-      "stalled": "Travado? · {time}",
-      "stalledTitle": "Sem progresso há {time} no mesmo comando: {command}"
-    },
-    "zoom": {
-      "in": "Aumentar zoom",
-      "out": "Diminuir zoom",
-      "fit": "Enquadrar"
     }
   },
   "transcription": {

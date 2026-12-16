@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ICON_BUTTON_DANGER_CLASSES } from './handDrawn'
 import UiButton from './UiButton.vue'
 import UiCloseButton from './UiCloseButton.vue'
+import UiIcon from './UiIcon.vue'
 
 const { t } = useI18n()
 
@@ -54,12 +56,7 @@ function confirm(): void {
     v-bind="$attrs"
     @click="onClick"
   >
-    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M2.5 4.2h11" />
-      <path d="M5.8 4.2V2.9c0-.4.3-.7.7-.7h3c.4 0 .7.3.7.7v1.3" />
-      <path d="M4.2 4.2l.6 8.8c0 .5.4.8.9.8h4.6c.5 0 .9-.3.9-.8l.6-8.8" />
-      <path d="M6.7 7v4.2M9.3 7v4.2" />
-    </svg>
+    <UiIcon :icon="Trash2" :size="15" />
   </button>
 
   <Teleport to="body">

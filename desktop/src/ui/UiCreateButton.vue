@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { Plus } from 'lucide-vue-next'
 import { TOOLBAR_BUTTON_CLASSES } from './handDrawn'
+import UiIcon from './UiIcon.vue'
+
 const props = defineProps<{ disabled?: boolean }>()
 const emit = defineEmits<{ press: [] }>()
 
@@ -12,19 +15,7 @@ function press() {
 
 <template>
   <button type="button" :class="TOOLBAR_BUTTON_CLASSES" :disabled="disabled" @click="press">
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.6"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M8 3.2v9.6M3.2 8h9.6" />
-    </svg>
+    <UiIcon :icon="Plus" :size="15" />
     <span><slot /></span>
   </button>
 </template>

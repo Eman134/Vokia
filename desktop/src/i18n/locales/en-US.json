@@ -18,8 +18,6 @@
       "toggleFilesEdgeTab": "Floating files tab",
       "toggleActionBar": "Bottom status bar",
       "focusMode": "Focus mode",
-      "feedMode": "Feed",
-      "canvasMode": "Canvas",
       "flowMode": "Flow",
       "memoryAndGraph": "Memory & graph",
       "moreProjects": "All projects (+{count})",
@@ -317,7 +315,6 @@
     "mapa": "Teams",
     "backlog": "Tasks",
     "conversas": "Work",
-    "liveCanvas": "Canvas",
     "canvas": "Artifacts",
     "diff": "Diff & review",
     "memoria": "Memory & graph",
@@ -1668,8 +1665,7 @@
       "criteriaCount": "{total} criterion · {done} done | {total} criteria · {done} done",
       "sprintTitle": "Sprint: {name}",
       "selectAria": "Select {title}",
-      "readError": "Error reading this item: {reason}",
-      "viewInCanvas": "View in canvas"
+      "readError": "Error reading this item: {reason}"
     },
     "modal": {
       "delegateTo": "Delegate to",
@@ -2098,7 +2094,8 @@
     "scanConfirmFollow": "You will be redirected to the general channel to follow progress.",
     "scanConfirmStart": "Start mapping",
     "graphTitleNamed": "Graph · {name}",
-    "graphTitleDefault": "Project graph"
+    "graphTitleDefault": "Project graph",
+    "activeBadge": "Active"
   },
   "agents": {
     "pageTitle": "Agents",
@@ -4034,7 +4031,9 @@
     "shortcuts": "enter send · esc exit",
     "waitingPermission": "{name} is waiting for your permission.",
     "talkToPlaceholder": "talk to {name}",
-    "loadError": "Could not load console: {error}"
+    "loadError": "Could not load console: {error}",
+    "stalled": "Stalled? · {time}",
+    "stalledTitle": "No progress for {time} on the same command: {command}"
   },
   "invalidModel": {
     "modalTitle": "Select a valid model",
@@ -4996,62 +4995,6 @@
       "maximize": "Maximize pane",
       "restore": "Restore split",
       "close": "Close terminal"
-    }
-  },
-  "liveCanvas": {
-    "title": "Canvas",
-    "subtitle": "{total} task on canvas · click Expand to open terminals | {total} tasks on canvas · click Expand to open terminals",
-    "subtitleExpanded": "{total} tasks on canvas · {expanded} expanded",
-    "toolbarAria": "Canvas controls",
-    "toolbar": {
-      "connections": "Connections",
-      "collapseAll": "Collapse all",
-      "organize": "Organize"
-    },
-    "emptyTitle": "No active tasks in this project",
-    "emptyText": "Move a task to Ready, In progress, or In review to follow it on the Canvas.",
-    "search": {
-      "placeholder": "Search task by title, ID, or agent...",
-      "aria": "Search task on Canvas",
-      "clear": "Clear search",
-      "emptyTitle": "No tasks found",
-      "emptyText": "No active tasks match «{query}»."
-    },
-    "badge": {
-      "needsYou": "needs you",
-      "working": "working",
-      "done": "done",
-      "idle": "idle"
-    },
-    "taskCard": {
-      "openDetail": "Open task details",
-      "openTask": "Open",
-      "stepsCount": "{done}/{total} steps",
-      "agentsCount": "{count} agent | {count} agents",
-      "expand": "Expand",
-      "collapse": "Collapse"
-    },
-    "terminal": {
-      "awaitingPermission": "Awaiting approval",
-      "allow": "Allow",
-      "deny": "Deny",
-      "you": "You",
-      "agent": "Agent",
-      "error": "Error",
-      "fromSender": "From {name}",
-      "toRecipient": "to {name}",
-      "send": "Send",
-      "queue": "Queue",
-      "sendNow": "Send now",
-      "stop": "Stop",
-      "stopping": "Stopping...",
-      "stalled": "Stalled? · {time}",
-      "stalledTitle": "No progress for {time} on the same command: {command}"
-    },
-    "zoom": {
-      "in": "Zoom in",
-      "out": "Zoom out",
-      "fit": "Fit view"
     }
   },
   "transcription": {
