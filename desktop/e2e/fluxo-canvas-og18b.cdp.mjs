@@ -42,7 +42,7 @@ await cdp.connect()
 await cdp.waitForAppMount()
 await viewport(1600, 1000)
 await sleep(SETTLE_MS)
-await selectBaseProject(evaluate)
+await selectBaseProject(evaluate, { composer: false })
 await navigate('mapa')
 await sleep(SETTLE_MS * 2)
 
