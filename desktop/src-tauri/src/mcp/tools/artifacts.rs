@@ -5,19 +5,17 @@ use crate::commands::artifact_versions::artifact_card_marker;
 use crate::commands::artifacts::notify_artifacts_changed;
 use crate::commands::entity_card::plan_entity_card;
 use crate::db::{
-    Db, DbState, ItemPlanInput,
-    ArtifactDocumentPatch, ArtifactTab, NewArtifactDocument,
+    ArtifactDocumentPatch, ArtifactTab, Db, DbState, ItemPlanInput, NewArtifactDocument,
 };
 
-use crate::i18n::{self, locale_from_app};
 use super::super::registry::Binding;
 use super::super::slot::SlotDecision;
-use super::{
-    ARTIFACT_OPS, refusal_or_system, to_json, ToolText,
-    CRITERION_DONE, CRITERION_UNDONE,
-    ARTIFACT_OP_CHECK, ARTIFACT_OP_CREATE, ARTIFACT_OP_LIST, ARTIFACT_OP_READ, ARTIFACT_OP_UPDATE,
-};
 use super::backlog::record_backlog_change;
+use super::{
+    refusal_or_system, to_json, ToolText, ARTIFACT_OPS, ARTIFACT_OP_CHECK, ARTIFACT_OP_CREATE,
+    ARTIFACT_OP_LIST, ARTIFACT_OP_READ, ARTIFACT_OP_UPDATE, CRITERION_DONE, CRITERION_UNDONE,
+};
+use crate::i18n::{self, locale_from_app};
 
 #[derive(Deserialize)]
 #[cfg_attr(test, derive(Debug))]
@@ -40,13 +38,20 @@ pub(super) struct CriterionArgs {
     blocked_reason: Option<String>,
 }
 pub(super) fn save_item_plan(app: &AppHandle, binding: &Binding, args: SavePlanArgs) -> ToolText {
+    let locale = crate::i18n::locale_from_app(app);
     {
         let state = app.state::<DbState>();
-        let db = state.require().map_err(|error| refusal_or_system(&error))?;
+        let db = state
+            .require()
+            .map_err(|error| refusal_or_system(locale, &error))?;
         match db.save_item_plan(binding.project_id, &args.item_id, &args.plan) {
-            Ok(true) => crate::orchestrator::advisor::on_plan_approved(app, binding.project_id, &args.item_id),
+            Ok(true) => crate::orchestrator::advisor::on_plan_approved(
+                app,
+                binding.project_id,
+                &args.item_id,
+            ),
             Ok(false) => {}
-            Err(error) => return Err(refusal_or_system(&error)),
+            Err(error) => return Err(refusal_or_system(locale, &error)),
         }
         crate::commands::learning::prepopulate_card_graph_from_plan(
             db,
@@ -66,12 +71,22 @@ pub(super) fn save_item_plan(app: &AppHandle, binding: &Binding, args: SavePlanA
     Ok(message)
 }
 
-pub(super) fn set_artifact_criterion(app: &AppHandle, binding: &Binding, args: CriterionArgs) -> ToolText {
+pub(super) fn set_artifact_criterion(
+    app: &AppHandle,
+    binding: &Binding,
+    args: CriterionArgs,
+) -> ToolText {
     let locale = locale_from_app(app);
     let state = app.state::<DbState>();
-    let db = state.require().map_err(|error| refusal_or_system(&error))?;
+    let db = state
+        .require()
+        .map_err(|error| refusal_or_system(locale, &error))?;
     if args.blocked == Some(true) {
-        let reason = args.blocked_reason.as_deref().map(str::trim).filter(|s| !s.is_empty());
+        let reason = args
+            .blocked_reason
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
         let (stage, criterion_text) = db
             .set_artifact_criterion_blocked(
                 binding.project_id,
@@ -80,16 +95,17 @@ pub(super) fn set_artifact_criterion(app: &AppHandle, binding: &Binding, args: C
                 true,
                 reason,
             )
-            .map_err(|error| refusal_or_system(&error))?;
-        let reason_label = reason
-            .unwrap_or_else(|| i18n::text(locale, "mcpArtifacts.blockedReasonDefault"));
+            .map_err(|error| refusal_or_system(locale, &error))?;
+        let reason_label =
+            reason.unwrap_or_else(|| i18n::text(locale, "mcpArtifacts.blockedReasonDefault"));
         let message = format!(
             "Critério {} do plano {} marcado como bloqueado: {}.",
             args.criterion_id, args.artifact_id, reason_label
         );
         record_backlog_change(app, binding, vec![message.clone()]);
         if let Some(stage_id) = stage {
-            let _ = crate::orchestrator::publish_plan_stage_change(app, binding.project_id, &stage_id);
+            let _ =
+                crate::orchestrator::publish_plan_stage_change(app, binding.project_id, &stage_id);
         }
         let mut slot = binding.slot.lock();
         if slot.decision.is_none() {
@@ -120,21 +136,37 @@ pub(super) fn set_artifact_criterion(app: &AppHandle, binding: &Binding, args: C
                 false,
                 None,
             )
-            .map_err(|error| refusal_or_system(&error))?;
-        let message = format!("Critério {} do plano {} desbloqueado.", args.criterion_id, args.artifact_id);
+            .map_err(|error| refusal_or_system(locale, &error))?;
+        let message = format!(
+            "Critério {} do plano {} desbloqueado.",
+            args.criterion_id, args.artifact_id
+        );
         record_backlog_change(app, binding, vec![message.clone()]);
         if let Some(stage_id) = stage {
-            let _ = crate::orchestrator::publish_plan_stage_change(app, binding.project_id, &stage_id);
+            let _ =
+                crate::orchestrator::publish_plan_stage_change(app, binding.project_id, &stage_id);
         }
         return Ok(message);
     }
 
     let done = args.done.unwrap_or(false);
     let stage = db
-        .set_artifact_criterion(binding.project_id, &args.artifact_id, &args.criterion_id, done)
-        .map_err(|error| refusal_or_system(&error))?;
-    let mark = if done { CRITERION_DONE } else { CRITERION_UNDONE };
-    let message = format!("Critério {} do plano {} {mark}.", args.criterion_id, args.artifact_id);
+        .set_artifact_criterion(
+            binding.project_id,
+            &args.artifact_id,
+            &args.criterion_id,
+            done,
+        )
+        .map_err(|error| refusal_or_system(locale, &error))?;
+    let mark = if done {
+        CRITERION_DONE.get(locale)
+    } else {
+        CRITERION_UNDONE.get(locale)
+    };
+    let message = format!(
+        "Critério {} do plano {} {mark}.",
+        args.criterion_id, args.artifact_id
+    );
     record_backlog_change(app, binding, vec![message.clone()]);
     if let Some(stage_id) = stage {
         // O banco já gravou: falha ao avisar a tela não vira erro para o agente.
@@ -166,11 +198,7 @@ fn missing_artifact_field(op: &str, field: &str) -> String {
     format!("A operação '{op}' de artefato exige o campo '{field}'.")
 }
 
-fn resolve_artifact_file_path(
-    db: &Db,
-    project_id: i64,
-    raw: Option<String>,
-) -> Option<String> {
+fn resolve_artifact_file_path(db: &Db, project_id: i64, raw: Option<String>) -> Option<String> {
     let trimmed = raw?.trim().to_string();
     if trimmed.is_empty() {
         return Some(String::new());
@@ -182,7 +210,12 @@ fn resolve_artifact_file_path(
     if let Ok(project) = db.project(project_id) {
         let base = project.path.trim();
         if !base.is_empty() {
-            return Some(std::path::Path::new(base).join(candidate).to_string_lossy().into_owned());
+            return Some(
+                std::path::Path::new(base)
+                    .join(candidate)
+                    .to_string_lossy()
+                    .into_owned(),
+            );
         }
     }
     Some(trimmed)
@@ -191,7 +224,9 @@ fn resolve_artifact_file_path(
 // Artefato criado ou alterado durante a execução de um card entra na conversa e na galeria daquele card.
 fn link_to_running_card(app: &AppHandle, db: &Db, binding: &Binding, artifact_id: &str) {
     let project_id = binding.project_id;
-    let Some(item_id) = crate::orchestrator::task_card::running_root_item(app, project_id, &binding.agent) else {
+    let Some(item_id) =
+        crate::orchestrator::task_card::running_root_item(app, project_id, &binding.agent)
+    else {
         return;
     };
     let execution_id = db
@@ -208,23 +243,38 @@ fn link_to_running_card(app: &AppHandle, db: &Db, binding: &Binding, artifact_id
 }
 
 pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -> ToolText {
+    let locale = crate::i18n::locale_from_app(app);
     let state = app.state::<DbState>();
-    let db = state.require().map_err(|error| refusal_or_system(&error))?;
+    let db = state
+        .require()
+        .map_err(|error| refusal_or_system(locale, &error))?;
     let project_id = binding.project_id;
     let op = args.op.as_str();
-    let id = || args.id.clone().ok_or_else(|| missing_artifact_field(op, "id"));
+    let id = || {
+        args.id
+            .clone()
+            .ok_or_else(|| missing_artifact_field(op, "id"))
+    };
     match op {
         ARTIFACT_OP_LIST => to_json(
+            locale,
             &db.list_artifact_summaries(project_id)
-                .map_err(|error| refusal_or_system(&error))?,
+                .map_err(|error| refusal_or_system(locale, &error))?,
         ),
         ARTIFACT_OP_READ => to_json(
+            locale,
             &db.get_artifact(project_id, &id()?)
-                .map_err(|error| refusal_or_system(&error))?,
+                .map_err(|error| refusal_or_system(locale, &error))?,
         ),
         ARTIFACT_OP_CREATE => {
-            let kind = args.kind.clone().ok_or_else(|| missing_artifact_field(op, "kind"))?;
-            let title = args.title.clone().ok_or_else(|| missing_artifact_field(op, "title"))?;
+            let kind = args
+                .kind
+                .clone()
+                .ok_or_else(|| missing_artifact_field(op, "kind"))?;
+            let title = args
+                .title
+                .clone()
+                .ok_or_else(|| missing_artifact_field(op, "title"))?;
             let file_path = resolve_artifact_file_path(db, project_id, args.file_path);
             let document = db
                 .create_artifact_document(
@@ -241,11 +291,15 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
                         group_id: args.group_id,
                     },
                 )
-                .map_err(|error| refusal_or_system(&error))?;
+                .map_err(|error| refusal_or_system(locale, &error))?;
             link_to_running_card(app, db, binding, &document.id);
-            binding.slot.lock().confirmations.push(artifact_card_marker(&document));
+            binding
+                .slot
+                .lock()
+                .confirmations
+                .push(artifact_card_marker(&document));
             notify_artifacts_changed(app, project_id);
-            to_json(&document)
+            to_json(locale, &document)
         }
         ARTIFACT_OP_UPDATE => {
             let file_path = resolve_artifact_file_path(db, project_id, args.file_path);
@@ -264,19 +318,23 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
                         expected_updated_at: args.expected_updated_at,
                     },
                 )
-                .map_err(|error| refusal_or_system(&error))?;
+                .map_err(|error| refusal_or_system(locale, &error))?;
             link_to_running_card(app, db, binding, &document.id);
             notify_artifacts_changed(app, project_id);
-            to_json(&document)
+            to_json(locale, &document)
         }
         ARTIFACT_OP_CHECK => {
-            let index = args.index.ok_or_else(|| missing_artifact_field(op, "index"))?;
-            let done = args.done.ok_or_else(|| missing_artifact_field(op, "done"))?;
+            let index = args
+                .index
+                .ok_or_else(|| missing_artifact_field(op, "index"))?;
+            let done = args
+                .done
+                .ok_or_else(|| missing_artifact_field(op, "done"))?;
             let document = db
                 .set_artifact_check(project_id, &id()?, index, done)
-                .map_err(|error| refusal_or_system(&error))?;
+                .map_err(|error| refusal_or_system(locale, &error))?;
             notify_artifacts_changed(app, project_id);
-            to_json(&document)
+            to_json(locale, &document)
         }
         other => Err(format!(
             "Operação de artefato desconhecida: {other}. Use {}.",
@@ -284,4 +342,3 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
         )),
     }
 }
-

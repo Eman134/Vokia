@@ -47,7 +47,9 @@ pub(in crate::mcp) async fn call(app: &AppHandle, binding: &Binding, arguments: 
     let Some(shell) = binding.shell.clone() else {
         return result(i18n::text(locale, "mcpShell.unrestrictedOnly"), true);
     };
-    let args = match parse::<ShellArgs>(SHELL, arguments).and_then(|args| validate(args, locale)) {
+    let args = match parse::<ShellArgs>(locale, SHELL, arguments)
+        .and_then(|args| validate(args, locale))
+    {
         Ok(args) => args,
         Err(error) => return result(&error, true),
     };
@@ -59,13 +61,19 @@ pub(in crate::mcp) async fn call(app: &AppHandle, binding: &Binding, arguments: 
         .commands
         .iter()
         .map(|command| {
-            let (app, binding, shell, command) = (app.clone(), binding.clone(), shell.clone(), command.clone());
-            tauri::async_runtime::spawn(async move { execute(&app, &binding, &shell, &command, limit).await })
+            let (app, binding, shell, command) =
+                (app.clone(), binding.clone(), shell.clone(), command.clone());
+            tauri::async_runtime::spawn(async move {
+                execute(&app, &binding, &shell, &command, limit).await
+            })
         })
         .collect();
     let mut items = Vec::with_capacity(tasks.len());
     for task in tasks {
-        items.push(task.await.unwrap_or_else(|error| Item::Failed(error.to_string())));
+        items.push(
+            task.await
+                .unwrap_or_else(|error| Item::Failed(error.to_string())),
+        );
     }
     let failed = items.iter().any(|item| !item.succeeded());
     let text = args
@@ -81,19 +89,41 @@ pub(in crate::mcp) async fn call(app: &AppHandle, binding: &Binding, arguments: 
 fn validate(args: ShellArgs, locale: Locale) -> Result<ShellArgs, String> {
     if args.commands.is_empty() || args.commands.len() > MAX_COMMANDS {
         let max = MAX_COMMANDS.to_string();
-        return Err(i18n::format(locale, "mcpShell.commandCountRange", &[("max", &max)]));
+        return Err(i18n::format(
+            locale,
+            "mcpShell.commandCountRange",
+            &[("max", &max)],
+        ));
     }
-    if args.commands.iter().any(|command| command.trim().is_empty()) {
+    if args
+        .commands
+        .iter()
+        .any(|command| command.trim().is_empty())
+    {
         return Err(i18n::text(locale, "mcpShell.emptyCommand").to_string());
     }
-    if args.commands.iter().any(|command| command.chars().count() > COMMAND_MAX_CHARS) {
+    if args
+        .commands
+        .iter()
+        .any(|command| command.chars().count() > COMMAND_MAX_CHARS)
+    {
         let max = COMMAND_MAX_CHARS.to_string();
-        return Err(i18n::format(locale, "mcpShell.commandTooLong", &[("max", &max)]));
+        return Err(i18n::format(
+            locale,
+            "mcpShell.commandTooLong",
+            &[("max", &max)],
+        ));
     }
     Ok(args)
 }
 
-async fn execute(app: &AppHandle, binding: &Binding, shell: &ShellAccess, command: &str, limit: Duration) -> Item {
+async fn execute(
+    app: &AppHandle,
+    binding: &Binding,
+    shell: &ShellAccess,
+    command: &str,
+    limit: Duration,
+) -> Item {
     if let PermissionVerdict::Deny(reason) = authorize(app, binding, shell, command).await {
         return Item::Denied(reason);
     }
@@ -109,7 +139,10 @@ fn shell_env_for_project(app: &AppHandle, project_id: i64) -> Vec<(String, Strin
     if let Ok(app_dir) = app.path().app_data_dir() {
         let temp_dir = app_dir.join("temp");
         let _ = std::fs::create_dir_all(&temp_dir);
-        envs.push(("VOKIA_TEMP_DIR".to_string(), temp_dir.to_string_lossy().into_owned()));
+        envs.push((
+            "VOKIA_TEMP_DIR".to_string(),
+            temp_dir.to_string_lossy().into_owned(),
+        ));
     }
     let db_state = app.state::<crate::db::DbState>();
     if let Ok(db) = db_state.require() {
@@ -125,7 +158,12 @@ fn shell_env_for_project(app: &AppHandle, project_id: i64) -> Vec<(String, Strin
     envs
 }
 
-async fn authorize(app: &AppHandle, binding: &Binding, shell: &ShellAccess, command: &str) -> PermissionVerdict {
+async fn authorize(
+    app: &AppHandle,
+    binding: &Binding,
+    shell: &ShellAccess,
+    command: &str,
+) -> PermissionVerdict {
     if allowlisted(command) {
         return PermissionVerdict::Allow;
     }
@@ -213,7 +251,12 @@ fn render(command: &str, item: &Item, limit: Duration, locale: Locale) -> String
     out
 }
 
-fn push_stream(out: &mut String, label: Option<&str>, captured: &shell_runner::Captured, locale: Locale) {
+fn push_stream(
+    out: &mut String,
+    label: Option<&str>,
+    captured: &shell_runner::Captured,
+    locale: Locale,
+) {
     if captured.text.trim().is_empty() {
         return;
     }

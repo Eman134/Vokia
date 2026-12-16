@@ -63,7 +63,9 @@ fn sample(schema: &Value) -> Value {
     };
     match kind {
         "string" => json!("x"),
-        "integer" => schema["minimum"].as_i64().map_or(json!(7), |minimum| json!(minimum)),
+        "integer" => schema["minimum"]
+            .as_i64()
+            .map_or(json!(7), |minimum| json!(minimum)),
         "boolean" => json!(true),
         "array" => json!([sample(&schema["items"])]),
         "object" => Value::Object(
@@ -92,7 +94,9 @@ fn todo_campo_do_schema_publicado_e_consumido_pela_struct_da_tool() {
     let mut problems = Vec::new();
     for definition in definitions(crate::i18n::Locale::PtBr) {
         let tool = definition["name"].as_str().expect("nome").to_string();
-        let properties = definition["inputSchema"]["properties"].as_object().expect("properties");
+        let properties = definition["inputSchema"]["properties"]
+            .as_object()
+            .expect("properties");
         if properties.is_empty() || FORWARDED_TOOLS.contains(&tool.as_str()) {
             continue;
         }
@@ -118,7 +122,9 @@ fn todo_campo_do_schema_publicado_e_consumido_pela_struct_da_tool() {
         let decoded_full = match decode(&Value::Object(full.clone())) {
             Ok(text) => text,
             Err(error) => {
-                problems.push(format!("{tool}: schema completo não desserializa ({error})"));
+                problems.push(format!(
+                    "{tool}: schema completo não desserializa ({error})"
+                ));
                 continue;
             }
         };
@@ -128,19 +134,40 @@ fn todo_campo_do_schema_publicado_e_consumido_pela_struct_da_tool() {
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect();
         if let Err(error) = decode(&Value::Object(minimal)) {
-            problems.push(format!("{tool}: só os campos required não bastam ({error})"));
+            problems.push(format!(
+                "{tool}: só os campos required não bastam ({error})"
+            ));
         }
         for field in properties.keys() {
             let outcome = decode(&without(&full, field));
             match (required.contains(&field.as_str()), outcome) {
-                (true, Ok(_)) => problems.push(format!("{tool}: `{field}` é required no schema mas opcional na struct")),
-                (false, Err(error)) => problems.push(format!("{tool}: `{field}` é opcional no schema mas obrigatório na struct ({error})")),
-                (false, Ok(text)) if text == decoded_full => {
-                    problems.push(format!("{tool}: `{field}` é publicado no schema mas ignorado pela struct"))
-                }
+                (true, Ok(_)) => problems.push(format!(
+                    "{tool}: `{field}` é required no schema mas opcional na struct"
+                )),
+                (false, Err(error)) => problems.push(format!(
+                    "{tool}: `{field}` é opcional no schema mas obrigatório na struct ({error})"
+                )),
+                (false, Ok(text)) if text == decoded_full => problems.push(format!(
+                    "{tool}: `{field}` é publicado no schema mas ignorado pela struct"
+                )),
                 _ => {}
             }
         }
     }
-    assert!(problems.is_empty(), "schemas divergentes:\n{}", problems.join("\n"));
+    assert!(
+        problems.is_empty(),
+        "schemas divergentes:\n{}",
+        problems.join("\n")
+    );
+}
+
+#[test]
+fn parse_errors_follow_the_requested_locale() {
+    let wrong_type = json!({ "column": 5 });
+    let en = parse::<ListArgs>(crate::i18n::Locale::EnUs, LIST_BACKLOG, &wrong_type).unwrap_err();
+    assert!(en.starts_with("Invalid arguments for list_backlog"), "{en}");
+    assert!(en.contains("received integer, expected string"), "{en}");
+    let pt = parse::<ListArgs>(crate::i18n::Locale::PtBr, LIST_BACKLOG, &wrong_type).unwrap_err();
+    assert!(pt.starts_with("Argumentos inválidos para list_backlog"), "{pt}");
+    assert!(pt.contains("recebeu integer, esperado string"), "{pt}");
 }

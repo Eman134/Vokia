@@ -47,7 +47,7 @@ impl<'a> Exchange<'a> {
         let mut seen_ids = std::collections::HashSet::new();
 
         if let Some(item_id) = self.item_id {
-            if let Ok(text) = crate::mcp::tools::card_text(db, self.key.project_id, item_id) {
+            if let Ok(text) = crate::mcp::tools::card_text(crate::i18n::locale_from_app(self.app), db, self.key.project_id, item_id) {
                 seen_ids.insert(item_id.to_string());
                 // Sem a regra, a resposta a uma decisão de triagem virava card novo em vez de continuar este.
                 sections.push(format!("{text}\n{}", current_card_rule(item_id)));
@@ -55,7 +55,7 @@ impl<'a> Exchange<'a> {
         }
 
         for mentioned_id in extract_mentioned_card_ids(db, self.key.project_id, self.request, &seen_ids) {
-            if let Ok(text) = crate::mcp::tools::card_text(db, self.key.project_id, &mentioned_id) {
+            if let Ok(text) = crate::mcp::tools::card_text(crate::i18n::locale_from_app(self.app), db, self.key.project_id, &mentioned_id) {
                 seen_ids.insert(mentioned_id);
                 sections.push(text);
             }
