@@ -60,7 +60,6 @@ export type ConversationScreen =
   | { kind: 'logs' }
 
 export const ALL_SCREEN: ConversationScreen = { kind: 'all' }
-export const ALL_SCREEN_LABEL = 'Todos'
 
 export function entryInvolves(entry: FeedEntry, agent: Agent): boolean {
   switch (entry.type) {
