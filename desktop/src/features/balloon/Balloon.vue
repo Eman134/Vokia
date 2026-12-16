@@ -66,6 +66,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         :style="pileStyle(index)"
         @mouseenter="store.setHovered(item.id, true)"
         @mouseleave="store.setHovered(item.id, false)"
+        @click="store.markPopupRead(item.id)"
       >
         <div class="flex items-start gap-2">
           <VokiaMascot v-if="item.mascot" :look="item.mascot" :size="28" />

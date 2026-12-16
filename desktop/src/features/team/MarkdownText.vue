@@ -15,7 +15,7 @@ const ARTIFACT_MENTION_SELECTOR = '[data-artifact-id]'
 const ARTIFACT_GROUP_MENTION_SELECTOR = '[data-artifact-group-id]'
 const CHECK_INDEX_ATTRIBUTE = 'checkIndex'
 
-const props = defineProps<{ text: string; tasks?: boolean }>()
+const props = defineProps<{ text: string; tasks?: boolean; agentMentions?: boolean }>()
 const emit = defineEmits<{ toggle: [index: number, done: boolean] }>()
 
 const navigation = useNavigation()
@@ -83,7 +83,7 @@ function toggleTask(event: Event): void {
 
 // renderMarkdown escapa todo o texto antes de montar o HTML, então v-html recebe só marcação nossa.
 const html = computed(() =>
-  renderMarkdown(props.text, mentions.agents, {
+  renderMarkdown(props.text, props.agentMentions ? mentions.agents : [], {
     taskList: props.tasks,
     taskMentions: mentions.taskMentions,
     artifactMentions: mentions.artifactMentions,

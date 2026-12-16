@@ -8,7 +8,7 @@ use crate::db::{
     parse_usage_pause_threshold, DbProblem, DbState, SETTING_ACTIVE_LLM,
     SETTING_CONTINUATION_ENABLED, SETTING_USAGE_PAUSE_THRESHOLD,
 };
-use crate::i18n::{locale_from_app, tr};
+use crate::i18n::{self, locale_from_app};
 use crate::orchestrator;
 use crate::state::AppState;
 
@@ -28,23 +28,13 @@ pub(crate) fn db_problem_exec(app: &AppHandle) -> Option<DbProblem> {
 pub(crate) async fn erase_all_data_exec(app: &AppHandle, confirm: bool) -> Result<(), String> {
     let locale = locale_from_app(app);
     if !confirm {
-        return Err(tr(
-            locale,
-            "Confirmação obrigatória: informe { \"confirm\": true }.",
-            "Confirmation required: provide { \"confirm\": true }.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "commands.settings.eraseConfirmRequired").to_string());
     }
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
     let app_state = app.state::<AppState>();
     if orchestrator::has_flow(&app_state, None).map_err(|error| error.to_string())? {
-        return Err(tr(
-            locale,
-            "Há um pedido em andamento; aguarde terminar.",
-            "A request is in progress; please wait for it to finish.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "commands.settings.requestInProgress").to_string());
     }
     let existing = db.list_projects().map_err(|error| error.to_string())?;
     for project in &existing {

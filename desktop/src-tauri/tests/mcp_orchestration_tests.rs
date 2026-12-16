@@ -40,9 +40,9 @@ fn as_quatro_ferramentas_de_orquestracao_tem_descricao_em_portugues() {
 fn get_orchestration_devolve_o_mapa_real_do_projeto_com_a_posicao_do_lider() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    let outcome = world.call(&axiom, "get_orchestration", json!({}));
+    let outcome = world.call(&argo, "get_orchestration", json!({}));
 
     assert!(!outcome.is_error, "{}", outcome.text);
     let snapshot = json_of(&outcome.text);
@@ -57,7 +57,7 @@ fn get_orchestration_devolve_o_mapa_real_do_projeto_com_a_posicao_do_lider() {
         .as_array()
         .expect("posições")
         .iter()
-        .find(|placement| placement["agentId"] == "axiom")
+        .find(|placement| placement["agentId"] == "argo")
         .expect("o líder deveria estar posicionado");
     assert_eq!(leader["layerId"], "lideranca");
     assert_eq!(snapshot["settings"]["enforcement"], "off");
@@ -67,34 +67,34 @@ fn get_orchestration_devolve_o_mapa_real_do_projeto_com_a_posicao_do_lider() {
 fn list_agents_devolve_o_elenco_real_com_nome_e_papel() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    let outcome = world.call(&axiom, "list_agents", json!({}));
+    let outcome = world.call(&argo, "list_agents", json!({}));
 
     assert!(!outcome.is_error, "{}", outcome.text);
     let listing = json_of(&outcome.text);
     let agents = listing["agents"].as_array().expect("agentes");
-    let vexa = agents
+    let lumen = agents
         .iter()
-        .find(|agent| agent["id"] == "vexa")
-        .expect("Vexa deveria estar no elenco");
-    assert_eq!(vexa["name"], "Vexa");
-    assert_eq!(vexa["role"], "Frontend Developer");
-    assert!(agents.iter().any(|agent| agent["id"] == "axiom"));
+        .find(|agent| agent["id"] == "lumen")
+        .expect("Lumen deveria estar no elenco");
+    assert_eq!(lumen["name"], "Lumen");
+    assert_eq!(lumen["role"], "Frontend Developer");
+    assert!(agents.iter().any(|agent| agent["id"] == "argo"));
 }
 
 #[test]
 fn save_item_plan_proposto_grava_o_plano_do_card_e_responde_com_o_id() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
-    let card = world.create(&axiom, "Login");
+    let argo = world.leader(project);
+    let card = world.create(&argo, "Login");
 
     let proposal = "#plano-pronto\n#lote 1|Base|preparar|Dividir em 2 lotes";
     let outcome = world.call(
-        &axiom,
+        &argo,
         "save_item_plan",
-        json!({ "item_id": card, "state": "proposto", "proposal": proposal, "agent": "axiom" }),
+        json!({ "item_id": card, "state": "proposto", "proposal": proposal, "agent": "argo" }),
     );
 
     assert!(!outcome.is_error, "{}", outcome.text);
@@ -104,35 +104,35 @@ fn save_item_plan_proposto_grava_o_plano_do_card_e_responde_com_o_id() {
     assert_eq!(plans[0].item_id, card);
     assert_eq!(plans[0].state, "proposto");
     assert_eq!(plans[0].proposal.as_deref(), Some(proposal));
-    assert_eq!(plans[0].agent.as_deref(), Some("axiom"));
+    assert_eq!(plans[0].agent.as_deref(), Some("argo"));
 }
 
 #[test]
 fn save_item_plan_aceita_agente_do_elenco_alem_de_axiom_e_vexa() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
-    let card = world.create(&axiom, "Login");
+    let argo = world.leader(project);
+    let card = world.create(&argo, "Login");
 
     let outcome = world.call(
-        &axiom,
+        &argo,
         "save_item_plan",
-        json!({ "item_id": card, "state": "proposto", "proposal": "#plano-pronto\n#lote 1|Base|preparar|Dividir em 2 lotes", "agent": "sentry" }),
+        json!({ "item_id": card, "state": "proposto", "proposal": "#plano-pronto\n#lote 1|Base|preparar|Dividir em 2 lotes", "agent": "vigil" }),
     );
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert_eq!(outcome.text, format!("Plano do card {card} gravado."));
     let plans = world.db().list_backlog(project).expect("backlog").plans;
     assert_eq!(plans.len(), 1);
-    assert_eq!(plans[0].agent.as_deref(), Some("sentry"));
+    assert_eq!(plans[0].agent.as_deref(), Some("vigil"));
 }
 
 #[test]
 fn save_item_plan_recusa_entrada_invalida_e_nao_grava_plano() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
-    let card = world.create(&axiom, "Login");
+    let argo = world.leader(project);
+    let card = world.create(&argo, "Login");
     let invalid = [
         json!({ "item_id": card, "state": "inventado" }),
         json!({ "item_id": card, "state": "proposto" }),
@@ -143,7 +143,7 @@ fn save_item_plan_recusa_entrada_invalida_e_nao_grava_plano() {
     ];
 
     for arguments in invalid {
-        let outcome = world.call(&axiom, "save_item_plan", arguments.clone());
+        let outcome = world.call(&argo, "save_item_plan", arguments.clone());
         assert!(outcome.is_error, "{arguments}: {}", outcome.text);
     }
 
@@ -154,9 +154,9 @@ fn save_item_plan_recusa_entrada_invalida_e_nao_grava_plano() {
 fn save_item_plan_sem_campo_obrigatorio_volta_como_argumentos_invalidos() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    let outcome = world.call(&axiom, "save_item_plan", json!({ "state": "proposto" }));
+    let outcome = world.call(&argo, "save_item_plan", json!({ "state": "proposto" }));
 
     assert!(outcome.is_error);
     assert_eq!(outcome.text, SAVE_ITEM_PLAN_BAD_ARGUMENTS);
@@ -167,7 +167,7 @@ fn list_movements_devolve_as_passagens_gravadas_do_projeto_e_nao_as_de_outro() {
     let world = world();
     let project = world.project("a");
     let other = world.project("b");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
     let handoff = |from: &str, to: &str| HandoffDraft {
         run_id: None,
         from_agent: from.to_string(),
@@ -182,17 +182,17 @@ fn list_movements_devolve_as_passagens_gravadas_do_projeto_e_nao_as_de_outro() {
         event: None,
         edge_id: None,
     };
-    world.db().record_handoff(project, &handoff("axiom", "vexa")).expect("passagem");
-    world.db().record_handoff(other, &handoff("axiom", "kairo")).expect("passagem de outro projeto");
+    world.db().record_handoff(project, &handoff("argo", "lumen")).expect("passagem");
+    world.db().record_handoff(other, &handoff("argo", "flint")).expect("passagem de outro projeto");
 
-    let outcome = world.call(&axiom, "list_movements", json!({}));
+    let outcome = world.call(&argo, "list_movements", json!({}));
 
     assert!(!outcome.is_error, "{}", outcome.text);
     let moves = json_of(&outcome.text);
     let moves = moves.as_array().expect("lista");
     assert_eq!(moves.len(), 1);
-    assert_eq!(moves[0]["fromAgent"], "axiom");
-    assert_eq!(moves[0]["toAgent"], "vexa");
+    assert_eq!(moves[0]["fromAgent"], "argo");
+    assert_eq!(moves[0]["toAgent"], "lumen");
     assert_eq!(moves[0]["fromLayer"], "lideranca");
     assert_eq!(moves[0]["action"], "delegar");
 }

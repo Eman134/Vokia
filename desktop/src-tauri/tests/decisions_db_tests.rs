@@ -46,7 +46,7 @@ fn decide(db: &Db, project_id: i64, item_id: &str, title: &str, created_at: i64)
     db.insert_decision(&NewDecision {
         project_id,
         item_id: Some(item_id),
-        agent: "axiom",
+        agent: "argo",
         kind: "revisao",
         title,
         detail: "Roteiro com 3 cenas",

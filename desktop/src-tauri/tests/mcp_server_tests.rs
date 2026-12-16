@@ -16,7 +16,7 @@ async fn started() -> (McpServer, u16, Token) {
     let server = McpServer::start().await.expect("o servidor deveria abrir");
     let port = port_of(&server);
     let token = server
-        .register(binding("axiom", "Axiom"))
+        .register(binding("argo", "Argo"))
         .expect("o token deveria ser gerado");
     (server, port, token)
 }
@@ -123,15 +123,15 @@ fn token_revogado_responde_401_e_antes_da_revogacao_respondia_200() {
 #[test]
 fn dois_tokens_de_agentes_diferentes_nao_se_cruzam() {
     run(async {
-        let (server, port, axiom) = started().await;
-        let vexa = server
-            .register(binding("vexa", "Vexa"))
-            .expect("token do Vexa");
+        let (server, port, argo) = started().await;
+        let lumen = server
+            .register(binding("lumen", "Lumen"))
+            .expect("token do Lumen");
 
-        assert_ne!(axiom.as_str(), vexa.as_str());
-        server.revoke(&axiom);
-        let revoked = send(port, &Request::post(port, &axiom, rpc(1, "ping"))).await;
-        let kept = send(port, &Request::post(port, &vexa, rpc(2, "ping"))).await;
+        assert_ne!(argo.as_str(), lumen.as_str());
+        server.revoke(&argo);
+        let revoked = send(port, &Request::post(port, &argo, rpc(1, "ping"))).await;
+        let kept = send(port, &Request::post(port, &lumen, rpc(2, "ping"))).await;
 
         assert_eq!(revoked.status, 401);
         assert_eq!(kept.status, 200);
@@ -142,16 +142,16 @@ fn dois_tokens_de_agentes_diferentes_nao_se_cruzam() {
 #[test]
 fn duas_chamadas_concorrentes_de_agentes_diferentes_recebem_cada_uma_a_sua_resposta() {
     run(async {
-        let (server, port, axiom) = started().await;
-        let vexa = server
-            .register(binding("vexa", "Vexa"))
-            .expect("token do Vexa");
+        let (server, port, argo) = started().await;
+        let lumen = server
+            .register(binding("lumen", "Lumen"))
+            .expect("token do Lumen");
         let tasks: Vec<_> = (0..20)
             .map(|index| {
                 let (token, id) = if index % 2 == 0 {
-                    (axiom.clone(), 1000 + index)
+                    (argo.clone(), 1000 + index)
                 } else {
-                    (vexa.clone(), 2000 + index)
+                    (lumen.clone(), 2000 + index)
                 };
                 tauri::async_runtime::spawn(async move {
                     let reply = send(port, &Request::post(port, &token, rpc(id, "ping"))).await;

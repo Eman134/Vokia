@@ -5,8 +5,8 @@ use serde_json::{json, Value as Json};
 use tokio::process::Command;
 
 use crate::claude::{
-    base_command_for_provider, classify_provider_error, Access, ClaudeError, Reply, ToolActivity, ToolCategory,
-    ToolStatus, TurnActivity, TurnUsage, tool_args_summary,
+    base_command_for_provider, classify_provider_error, tool_args_summary, Access, ClaudeError,
+    Reply, ToolActivity, ToolCategory, ToolStatus, TurnActivity, TurnUsage,
 };
 use crate::mcp::{ExternalMcpServer, McpSession};
 use crate::permissions::PermissionLevel;
@@ -47,7 +47,10 @@ pub(crate) fn build_command(
     }
     if let Some(session) = mcp {
         command.env(MCP_TOKEN_ENV, session.token());
-        command.args(["-c", &format!("mcp_servers.vokia.url=\"{}\"", session.url())]);
+        command.args([
+            "-c",
+            &format!("mcp_servers.vokia.url=\"{}\"", session.url()),
+        ]);
         command.args([
             "-c",
             &format!("mcp_servers.vokia.bearer_token_env_var=\"{MCP_TOKEN_ENV}\""),
@@ -71,7 +74,10 @@ fn add_external_server(command: &mut Command, server: &ExternalMcpServer) {
         ..
     } = server
     {
-        let env = format!("VOKIA_MCP_{}_TOKEN", name.to_ascii_uppercase().replace('-', "_"));
+        let env = format!(
+            "VOKIA_MCP_{}_TOKEN",
+            name.to_ascii_uppercase().replace('-', "_")
+        );
         command.env(&env, token);
         command.args([
             "-c",
@@ -153,7 +159,11 @@ pub(super) async fn run_turn(
                 let item = &value["item"];
                 let item_type = item.get("type").and_then(Json::as_str).unwrap_or("");
                 if item_type == "reasoning" {
-                    if let Some(text) = item.get("text").and_then(Json::as_str).filter(|s| !s.is_empty()) {
+                    if let Some(text) = item
+                        .get("text")
+                        .and_then(Json::as_str)
+                        .filter(|s| !s.is_empty())
+                    {
                         match &mut activity.thinking_text {
                             Some(existing) => {
                                 existing.push('\n');
@@ -162,7 +172,8 @@ pub(super) async fn run_turn(
                             None => activity.thinking_text = Some(text.to_string()),
                         }
                     }
-                    activity.thinking_ms = Some(activity.thinking_ms.unwrap_or(0).saturating_add(elapsed_ms));
+                    activity.thinking_ms =
+                        Some(activity.thinking_ms.unwrap_or(0).saturating_add(elapsed_ms));
                     activity.current_step_label = None;
                     console.live_activity(activity.clone());
                 } else if matches!(
@@ -324,7 +335,11 @@ fn collect_codex_tools(item: &Json, tools: &mut Vec<ToolActivity>) {
         .and_then(Json::as_str)
         .map(str::to_string)
         .unwrap_or_else(|| format!("codex-{}", tools.len() + 1));
-    let status = match item.get("status").and_then(Json::as_str).unwrap_or("completed") {
+    let status = match item
+        .get("status")
+        .and_then(Json::as_str)
+        .unwrap_or("completed")
+    {
         "failed" | "error" => ToolStatus::Failed,
         "in_progress" | "running" => ToolStatus::Running,
         _ => ToolStatus::Ok,

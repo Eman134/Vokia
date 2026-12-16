@@ -199,13 +199,13 @@ fn score_against_query(
 
     let name_tokens = tokenize(command.name);
     let domain_tokens = tokenize(command.domain);
-    let desc_tokens: Vec<String> = tokenize(command_field(Locale::PtBr, command.name, "description"))
-        .into_iter()
-        .chain(tokenize(command_field(Locale::EnUs, command.name, "description")))
+    let desc_tokens: Vec<String> = Locale::ALL
+        .iter()
+        .flat_map(|&locale| tokenize(command_field(locale, command.name, "description")))
         .collect();
-    let when_tokens: Vec<String> = tokenize(command_field(Locale::PtBr, command.name, "whenToUse"))
-        .into_iter()
-        .chain(tokenize(command_field(Locale::EnUs, command.name, "whenToUse")))
+    let when_tokens: Vec<String> = Locale::ALL
+        .iter()
+        .flat_map(|&locale| tokenize(command_field(locale, command.name, "whenToUse")))
         .collect();
 
     let canonical = canonical_command_query(raw_query);

@@ -23,7 +23,15 @@ const CHECK_MARK_OFFSET: usize = 3;
 const NOW_MS: &str = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
 
 const DOCUMENT_COLUMNS: &str =
-    "id, kind, title, summary, body, file_path, tags, author, group_id, archived_at, created_at, updated_at";
+    "id, kind, title, summary, body, file_path, tags, tabs, author, group_id, archived_at, created_at, updated_at";
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArtifactTab {
+    pub id: String,
+    pub title: String,
+    pub body: String,
+}
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,6 +44,8 @@ pub struct ArtifactDocument {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file_path: Option<String>,
     pub tags: Vec<String>,
+    #[serde(default)]
+    pub tabs: Vec<ArtifactTab>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -107,6 +117,8 @@ pub struct NewArtifactDocument {
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
+    pub tabs: Option<Vec<ArtifactTab>>,
+    #[serde(default)]
     pub author: Option<String>,
     #[serde(default)]
     pub group_id: Option<String>,
@@ -125,6 +137,8 @@ pub struct ArtifactDocumentPatch {
     pub file_path: Option<String>,
     #[serde(default)]
     pub tags: Option<Vec<String>>,
+    #[serde(default)]
+    pub tabs: Option<Vec<ArtifactTab>>,
     #[serde(default)]
     pub group_id: Option<String>,
     #[serde(default)]
@@ -158,11 +172,13 @@ impl Db {
             |row| row.get(0),
         )?;
         let id = format!("{}-{seq}", kind.kind);
+        let tabs = new.tabs.unwrap_or_default();
+        let tabs_json = serde_json::to_string(&tabs).unwrap_or_else(|_| "[]".to_string());
         tx.execute(
             &format!(
                 "INSERT INTO artifact_documents \
-                 (project_id, id, kind, seq, title, summary, body, file_path, tags, author, group_id, created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, {NOW_MS}, {NOW_MS})"
+                 (project_id, id, kind, seq, title, summary, body, file_path, tags, tabs, author, group_id, created_at, updated_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, {NOW_MS}, {NOW_MS})"
             ),
             params![
                 project_id,
@@ -174,6 +190,7 @@ impl Db {
                 body,
                 file_path,
                 json_text(&new.tags)?,
+                tabs_json,
                 new.author,
                 group_id,
             ],
@@ -196,6 +213,7 @@ impl Db {
             && patch.body.is_none()
             && patch.file_path.is_none()
             && patch.tags.is_none()
+            && patch.tabs.is_none()
             && patch.group_id.is_none()
         {
             return Err(DbError::EmptyArtifactPatch);
@@ -225,6 +243,8 @@ impl Db {
             None => current.file_path,
         };
         let tags = patch.tags.unwrap_or(current.tags);
+        let tabs = patch.tabs.unwrap_or(current.tabs);
+        let tabs_json = serde_json::to_string(&tabs).unwrap_or_else(|_| "[]".to_string());
         let group_id = match &patch.group_id {
             Some(raw) => normalize_group_ref(&tx, project_id, Some(raw))?,
             None => current.group_id,
@@ -233,10 +253,10 @@ impl Db {
         check_length("corpo", &body, BODY_MAX_CHARS)?;
         tx.execute(
             &format!(
-                "UPDATE artifact_documents SET title = ?3, summary = ?4, body = ?5, file_path = ?6, tags = ?7, group_id = ?8, \
+                "UPDATE artifact_documents SET title = ?3, summary = ?4, body = ?5, file_path = ?6, tags = ?7, tabs = ?8, group_id = ?9, \
                  updated_at = MAX({NOW_MS}, updated_at + 1) WHERE project_id = ?1 AND id = ?2"
             ),
-            params![project_id, id, title, summary, body, file_path, json_text(&tags)?, group_id],
+            params![project_id, id, title, summary, body, file_path, json_text(&tags)?, tabs_json, group_id],
         )?;
         let document = read_document(&tx, project_id, id)?
             .ok_or_else(|| DbError::ArtifactNotFound(id.to_string()))?;
@@ -426,7 +446,7 @@ fn check_length(field: &'static str, text: &str, max: usize) -> Result<(), DbErr
     Ok(())
 }
 
-fn read_document(
+pub(super) fn read_document(
     conn: &Connection,
     project_id: i64,
     id: &str,
@@ -440,6 +460,11 @@ fn read_document(
     .transpose()
 }
 
+pub(super) fn parse_tabs_json(raw: Option<String>) -> Vec<ArtifactTab> {
+    raw.and_then(|text| serde_json::from_str::<Vec<ArtifactTab>>(&text).ok())
+        .unwrap_or_default()
+}
+
 fn document_from_row(row: &Row<'_>) -> Result<ArtifactDocument, DbError> {
     let id: String = row.get("id")?;
     Ok(ArtifactDocument {
@@ -449,6 +474,7 @@ fn document_from_row(row: &Row<'_>) -> Result<ArtifactDocument, DbError> {
         body: row.get("body")?,
         file_path: row.get("file_path")?,
         tags: json_list(row, "tags", &id)?,
+        tabs: parse_tabs_json(row.get("tabs").ok()),
         author: row.get("author")?,
         group_id: row.get("group_id")?,
         archived_at: row.get("archived_at").ok().flatten(),

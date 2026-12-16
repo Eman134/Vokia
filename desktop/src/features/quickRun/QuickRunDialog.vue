@@ -57,22 +57,24 @@ function openRunThread(quickId: string): void {
   <Teleport to="body">
     <div
       v-if="quickRun.isOpen"
-      class="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-16 backdrop-blur-xs"
+      class="fixed inset-0 z-50 flex items-start justify-center bg-overlay p-4 pt-16 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       data-testid="quick-run-dialog"
       @click.self="quickRun.close()"
       @keydown.esc="quickRun.close()"
     >
-      <div class="flex w-full max-w-xl flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-xl">
+      <div class="flex w-full max-w-xl flex-col gap-4 rounded-md border border-line bg-surface p-5 shadow-paper">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <UiIcon :icon="Zap" :size="18" class="text-accent" />
-            <h2 class="text-title font-semibold text-ink">{{ t('quickRun.title') }}</h2>
+            <h2 class="text-card-title font-semibold text-ink">{{ t('quickRun.title') }}</h2>
           </div>
           <button
             type="button"
-            class="grid size-7 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"
+            :aria-label="t('common.close')"
+            :title="t('common.close')"
+            class="grid size-8 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
             @click="quickRun.close()"
           >
             <UiIcon :icon="X" :size="16" />
@@ -134,14 +136,14 @@ function openRunThread(quickId: string): void {
         </div>
 
         <div class="flex items-center justify-end gap-2">
-          <UiButton variant="quiet" size="sm" @click="quickRun.close()">
+          <UiButton variant="quiet" size="sm" @press="quickRun.close()">
             {{ t('quickRun.cancel') }}
           </UiButton>
           <UiButton
             variant="primary"
             size="sm"
             :disabled="quickRun.busy || !selectedProjectId || !prompt.trim()"
-            @click="submit"
+            @press="submit"
           >
             <UiIcon :icon="Zap" :size="14" />
             {{ quickRun.busy ? t('quickRun.starting') : t('quickRun.start') }}
@@ -168,7 +170,7 @@ function openRunThread(quickId: string): void {
                   v-if="run.worktreePath"
                   variant="quiet"
                   size="sm"
-                  @click="quickRun.openDiff(run)"
+                  @press="quickRun.openDiff(run)"
                 >
                   <UiIcon :icon="FileDiff" :size="13" />
                   {{ t('quickRun.openDiff') }}
@@ -178,7 +180,7 @@ function openRunThread(quickId: string): void {
                   variant="quiet"
                   size="sm"
                   :disabled="quickRun.busy"
-                  @click="quickRun.merge(run.projectId, run.id)"
+                  @press="quickRun.merge(run.projectId, run.id)"
                 >
                   <UiIcon :icon="GitMerge" :size="13" />
                   {{ t('quickRun.merge') }}
@@ -187,7 +189,7 @@ function openRunThread(quickId: string): void {
                   variant="quiet"
                   size="sm"
                   :disabled="quickRun.busy"
-                  @click="quickRun.promote(run.projectId, run.id)"
+                  @press="quickRun.promote(run.projectId, run.id)"
                 >
                   <UiIcon :icon="Layers" :size="13" />
                   {{ t('quickRun.promote') }}
@@ -196,7 +198,7 @@ function openRunThread(quickId: string): void {
                   variant="quiet"
                   size="sm"
                   :disabled="quickRun.busy"
-                  @click="quickRun.discard(run.projectId, run.id)"
+                  @press="quickRun.discard(run.projectId, run.id)"
                 >
                   <UiIcon :icon="Trash2" :size="13" />
                   {{ t('quickRun.discard') }}

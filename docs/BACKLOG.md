@@ -142,6 +142,12 @@ Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produt
 | 152 | Orçamento e handoff de modelo por card | Mostra custo/tokens acumulados por card, aplica teto configurável e permite escalar modelo no meio do card. | [152](backlog/152.md) |
 | 153 | Edição interativa do plano vivo (`TurnPlan`) | Permite editar, reordenar ou remover passos pendentes do plano do agente em tempo real. | [153](backlog/153.md) |
 
+### Etapa 9 · Distribuição e licenciamento
+
+| ID | Nome | O que faz | Documento |
+| --- | --- | --- | --- |
+| 154 | Distribuição privada e licença para +1 projeto | Mantém código privado com releases/auto-update públicos e exige licença paga a partir do 2º projeto. | [154](backlog/154.md) |
+
 ## Pendências
 
 As decisões ainda abertas sobre estes requisitos estão em [PENDENCIAS.md](PENDENCIAS.md).

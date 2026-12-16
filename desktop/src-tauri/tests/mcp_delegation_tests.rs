@@ -6,7 +6,7 @@ use super::*;
 use crate::agents::Agent;
 
 const REGISTERED: &str = "Delegação registrada.";
-const REPLACED: &str = "Delegação a Vexa atualizada: a anterior, do mesmo tipo e item nesta resposta, foi substituída.";
+const REPLACED: &str = "Delegação a Lumen atualizada: a anterior, do mesmo tipo e item nesta resposta, foi substituída.";
 const LIMIT: &str = "Limite de 5 delegações com retorno por resposta atingido; avisos com notify true ainda cabem.";
 const EMPTY_TASK: &str = "Informe o campo task da delegação: o que entregar, descrito como resultado.";
 const TO_SELF: &str = "Você não pode delegar a si mesmo.";
@@ -60,20 +60,20 @@ fn requests(collected: &ExchangeOutcome) -> Vec<&str> {
 fn delegate_registra_agente_e_pedido_no_slot_sem_bloquear() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let outcome = world.call(
-        &axiom,
+        &argo,
         "delegate",
-        work(" vexa ", " Revise o login "),
+        work(" lumen ", " Revise o login "),
     );
-    let collected = axiom.slot.end();
+    let collected = argo.slot.end();
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert!(outcome.text.starts_with(REGISTERED), "{}", outcome.text);
     assert_eq!(collected.delegations.len(), 1);
-    assert_eq!(collected.delegations[0].agent, agent("vexa"));
+    assert_eq!(collected.delegations[0].agent, agent("lumen"));
     assert_eq!(task_of(&collected.delegations[0].request), "Revise o login");
 }
 
@@ -81,29 +81,29 @@ fn delegate_registra_agente_e_pedido_no_slot_sem_bloquear() {
 fn delegar_a_si_mesmo_e_recusado_e_nada_e_gravado() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let outcome = world.call(
-        &axiom,
+        &argo,
         "delegate",
         work(&world.leader_name(), "Faça isso"),
     );
 
     assert!(outcome.is_error);
     assert_eq!(outcome.text, TO_SELF);
-    assert!(axiom.slot.end().delegations.is_empty());
+    assert!(argo.slot.end().delegations.is_empty());
 }
 
 #[test]
 fn agente_inexistente_e_recusado_e_a_frase_lista_os_colegas_sem_o_proprio_agente() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let outcome = world.call(
-        &axiom,
+        &argo,
         "delegate",
         work("Fantasma", "Faça isso"),
     );
@@ -116,53 +116,53 @@ fn agente_inexistente_e_recusado_e_a_frase_lista_os_colegas_sem_o_proprio_agente
         "{}",
         outcome.text
     );
-    assert!(outcome.text.contains("Vexa"), "{}", outcome.text);
+    assert!(outcome.text.contains("Lumen"), "{}", outcome.text);
     assert!(
         !outcome.text.contains(&world.leader_name()),
         "{}",
         outcome.text
     );
-    assert!(axiom.slot.end().delegations.is_empty());
+    assert!(argo.slot.end().delegations.is_empty());
 }
 
 #[test]
 fn pedido_vazio_ou_em_branco_e_recusado() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     for request in ["", "   "] {
         let outcome = world.call(
-            &axiom,
+            &argo,
             "delegate",
-            work("Vexa", request),
+            work("Lumen", request),
         );
         assert!(outcome.is_error);
         assert_eq!(outcome.text, EMPTY_TASK);
     }
 
-    assert!(axiom.slot.end().delegations.is_empty());
+    assert!(argo.slot.end().delegations.is_empty());
 }
 
 #[test]
 fn delegacao_igual_na_mesma_resposta_substitui_a_anterior() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     world.call(
-        &axiom,
+        &argo,
         "delegate",
-        work("Vexa", "Primeiro"),
+        work("Lumen", "Primeiro"),
     );
     let second = world.call(
-        &axiom,
+        &argo,
         "delegate",
-        work("Vexa", "Segundo"),
+        work("Lumen", "Segundo"),
     );
-    let collected = axiom.slot.end();
+    let collected = argo.slot.end();
 
     assert!(!second.is_error, "{}", second.text);
     assert!(second.text.starts_with(REPLACED), "{}", second.text);
@@ -173,27 +173,27 @@ fn delegacao_igual_na_mesma_resposta_substitui_a_anterior() {
 fn varias_delegacoes_na_mesma_resposta_ficam_registradas_com_contexto() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
-    let first_card = world.create(&axiom, "Lote 1");
-    let second_card = world.create(&axiom, "Lote 2");
+    let argo = world.leader(project);
+    let first_card = world.create(&argo, "Lote 1");
+    let second_card = world.create(&argo, "Lote 2");
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     world.call(
-        &axiom,
+        &argo,
         "delegate",
         json!({ "agent": "Ember", "task": "Começamos o item", "notify": true }),
     );
     world.call(
-        &axiom,
+        &argo,
         "delegate",
-        with(work("Vexa", "Lote 1"), json!({ "item_id": first_card })),
+        with(work("Lumen", "Lote 1"), json!({ "item_id": first_card })),
     );
     let last = world.call(
-        &axiom,
+        &argo,
         "delegate",
-        with(work("Vexa", "Lote 2"), json!({ "item_id": second_card })),
+        with(work("Lumen", "Lote 2"), json!({ "item_id": second_card })),
     );
-    let collected = axiom.slot.end();
+    let collected = argo.slot.end();
 
     assert!(!last.is_error, "{}", last.text);
     assert!(
@@ -202,12 +202,12 @@ fn varias_delegacoes_na_mesma_resposta_ficam_registradas_com_contexto() {
         last.text
     );
     assert!(
-        last.text.contains(&format!("Vexa · geral · {first_card} · pendente")),
+        last.text.contains(&format!("Lumen · geral · {first_card} · pendente")),
         "{}",
         last.text
     );
     assert!(
-        last.text.contains(&format!("Vexa · geral · {second_card} · pendente")),
+        last.text.contains(&format!("Lumen · geral · {second_card} · pendente")),
         "{}",
         last.text
     );
@@ -223,33 +223,33 @@ fn varias_delegacoes_na_mesma_resposta_ficam_registradas_com_contexto() {
 fn aviso_nao_ocupa_vaga_e_o_teto_recusa_a_delegacao_alem_de_cinco() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
     let cards: Vec<String> = (1..=MAX_PER_REPLY + 1)
-        .map(|n| world.create(&axiom, &format!("Card {n}")))
+        .map(|n| world.create(&argo, &format!("Card {n}")))
         .collect();
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     world.call(
-        &axiom,
+        &argo,
         "delegate",
         json!({ "agent": "Ember", "task": "Aviso", "notify": true }),
     );
     for (index, card) in cards[..MAX_PER_REPLY].iter().enumerate() {
         let outcome = world.call(
-            &axiom,
+            &argo,
             "delegate",
-            with(work("Vexa", "Faça"), json!({ "item_id": card })),
+            with(work("Lumen", "Faça"), json!({ "item_id": card })),
         );
         assert!(!outcome.is_error, "{}", outcome.text);
         let header = format!("Delegações nesta resposta ({} de {MAX_PER_REPLY} com retorno):", index + 1);
         assert!(outcome.text.contains(&header), "{}", outcome.text);
     }
     let refused = world.call(
-        &axiom,
+        &argo,
         "delegate",
-        with(work("Vexa", "Faça"), json!({ "item_id": cards[MAX_PER_REPLY] })),
+        with(work("Lumen", "Faça"), json!({ "item_id": cards[MAX_PER_REPLY] })),
     );
-    let collected = axiom.slot.end();
+    let collected = argo.slot.end();
 
     assert!(refused.is_error);
     assert_eq!(refused.text, LIMIT);
@@ -264,31 +264,31 @@ fn em_ingles_o_retorno_mostra_o_contador_e_o_teto_explica_o_limite() {
         .save_setting("app_language", "en-US")
         .expect("idioma do teste");
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
     let cards: Vec<String> = (1..=MAX_PER_REPLY + 1)
-        .map(|n| world.create(&axiom, &format!("Card {n}")))
+        .map(|n| world.create(&argo, &format!("Card {n}")))
         .collect();
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let notice = world.call(
-        &axiom,
+        &argo,
         "delegate",
         json!({ "agent": "Ember", "task": "Heads-up", "notify": true }),
     );
     let mut last = None;
     for card in &cards[..MAX_PER_REPLY] {
         last = Some(world.call(
-            &axiom,
+            &argo,
             "delegate",
-            with(work("Vexa", "Do it"), json!({ "item_id": card })),
+            with(work("Lumen", "Do it"), json!({ "item_id": card })),
         ));
     }
     let refused = world.call(
-        &axiom,
+        &argo,
         "delegate",
-        with(work("Vexa", "Do it"), json!({ "item_id": cards[MAX_PER_REPLY] })),
+        with(work("Lumen", "Do it"), json!({ "item_id": cards[MAX_PER_REPLY] })),
     );
-    axiom.slot.end();
+    argo.slot.end();
 
     assert!(notice.text.starts_with("Delegation registered."), "{}", notice.text);
     assert!(
@@ -318,7 +318,7 @@ fn em_ingles_o_retorno_mostra_o_contador_e_o_teto_explica_o_limite() {
 fn absorb_soma_tentativas_e_so_substitui_a_mesma_vaga() {
     let mut collected = ExchangeOutcome {
         delegations: vec![Delegation {
-            agent: agent("vexa"),
+            agent: agent("lumen"),
             request: "Antiga".to_string(),
             intent: DelegationIntent::default(),
         }],
@@ -330,7 +330,7 @@ fn absorb_soma_tentativas_e_so_substitui_a_mesma_vaga() {
 
     collected.absorb(ExchangeOutcome {
         delegations: vec![Delegation {
-            agent: agent("vexa"),
+            agent: agent("lumen"),
             request: "Nova".to_string(),
             intent: DelegationIntent::default(),
         }],
@@ -355,13 +355,13 @@ fn em_ingles_os_erros_do_delegate_saem_em_ingles() {
     let world = world();
     world.db().save_setting("app_language", "en-US").expect("idioma do teste");
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    axiom.slot.begin(None, None, None);
-    let unknown = world.call(&axiom, "delegate", work("Fantasma", "Faça"));
-    let to_self = world.call(&axiom, "delegate", work(&world.leader_name(), "Faça"));
-    let missing = world.call(&axiom, "delegate", with(work("Vexa", "Faça"), json!({ "item_id": "T999" })));
-    axiom.slot.end();
+    argo.slot.begin(None, None, None);
+    let unknown = world.call(&argo, "delegate", work("Fantasma", "Faça"));
+    let to_self = world.call(&argo, "delegate", work(&world.leader_name(), "Faça"));
+    let missing = world.call(&argo, "delegate", with(work("Lumen", "Faça"), json!({ "item_id": "T999" })));
+    argo.slot.end();
 
     assert!(unknown.text.starts_with("There is no agent named Fantasma. Colleagues: "), "{}", unknown.text);
     assert_eq!(to_self.text, "You cannot delegate to yourself.");
@@ -374,7 +374,7 @@ mod map_rules {
     use crate::db::{LayerDraft, OrchestrationSettings, PlacementDraft, TeamDraft};
 
     const SEQUENTIAL: &str = "sincrona";
-    const EVENT_NOT_ALLOWED: &str = "O evento testes_falharam não é permitido de Axiom para Vexa.";
+    const EVENT_NOT_ALLOWED: &str = "O evento testes_falharam não é permitido de Argo para Lumen.";
 
     fn layer(world: &World, name: &str, kind: &str) -> String {
         world
@@ -407,7 +407,7 @@ mod map_rules {
             .expect("posição");
     }
 
-    // Axiom → Vexa é a única ligação, e só no evento plano_aprovado; Sentry não tem ligação de entrada.
+    // Argo → Lumen é a única ligação, e só no evento plano_aprovado; Vigil não tem ligação de entrada.
     fn enforced_map(world: &World, sync_mode: &str) {
         let db = world.db();
         db.save_settings(&OrchestrationSettings {
@@ -426,14 +426,14 @@ mod map_rules {
         let lead = layer(world, "Liderança", "planejar");
         let build = layer(world, "Implementação", "implementar");
         let review = layer(world, "Revisão", "revisar");
-        place(world, &team, "axiom", &lead);
-        place(world, &team, "vexa", &build);
-        place(world, &team, "sentry", &review);
+        place(world, &team, "argo", &lead);
+        place(world, &team, "lumen", &build);
+        place(world, &team, "vigil", &review);
         db.conn()
             .expect("conexão")
             .execute(
                 "INSERT INTO orch_flow_edges (team_id, from_node, to_node, sync_mode, when_event, action, kind, position) \
-                 VALUES (?1, 'axiom', 'vexa', ?2, 'plano_aprovado', 'delegar', 'implementar', 0)",
+                 VALUES (?1, 'argo', 'lumen', ?2, 'plano_aprovado', 'delegar', 'implementar', 0)",
                 rusqlite::params![team, sync_mode],
             )
             .expect("ligação");
@@ -447,18 +447,18 @@ mod map_rules {
         let ember = world.agent("ember", "Ember", project);
 
         ember.slot.begin(None, None, None);
-        let refused = world.call(&ember, "delegate", work("Vexa", "Dê um oi"));
-        let relayed = world.call(&ember, "delegate", work("Axiom", "Peça a Vexa que dê um oi"));
+        let refused = world.call(&ember, "delegate", work("Lumen", "Dê um oi"));
+        let relayed = world.call(&ember, "delegate", work("Argo", "Peça a Lumen que dê um oi"));
         let collected = ember.slot.end();
 
         assert!(refused.is_error);
         assert_eq!(
             refused.text,
-            "Vexa não é líder de time. Delegue ao líder do time (Time (líder Axiom)) e peça na task que ele repasse o pedido a Vexa."
+            "Lumen não é líder de time. Delegue ao líder do time (Time (líder Argo)) e peça na task que ele repasse o pedido a Lumen."
         );
         assert!(!relayed.is_error, "{}", relayed.text);
         assert_eq!(collected.delegations.len(), 1);
-        assert_eq!(collected.delegations[0].agent, agent("axiom"));
+        assert_eq!(collected.delegations[0].agent, agent("argo"));
     }
 
     #[test]
@@ -466,20 +466,20 @@ mod map_rules {
         let world = world();
         let project = world.project("a");
         enforced_map(&world, SEQUENTIAL);
-        let axiom = world.leader(project);
+        let argo = world.leader(project);
 
-        axiom.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let outcome = world.call(
-            &axiom,
+            &argo,
             "delegate",
-            work("Sentry", "Revise"),
+            work("Vigil", "Revise"),
         );
-        let collected = axiom.slot.end();
+        let collected = argo.slot.end();
 
         assert!(outcome.is_error);
         assert_eq!(
             outcome.text,
-            "Sentry não é um destino permitido para Axiom. Destinos permitidos: Vexa."
+            "Vigil não é um destino permitido para Argo. Destinos permitidos: Lumen."
         );
         assert!(collected.delegations.is_empty());
     }
@@ -489,15 +489,15 @@ mod map_rules {
         let world = world();
         let project = world.project("a");
         enforced_map(&world, SEQUENTIAL);
-        let axiom = world.leader(project);
+        let argo = world.leader(project);
 
-        axiom.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let outcome = world.call(
-            &axiom,
+            &argo,
             "delegate",
-            with(work("Vexa", "Corrija"), json!({ "event": "testes_falharam" })),
+            with(work("Lumen", "Corrija"), json!({ "event": "testes_falharam" })),
         );
-        let collected = axiom.slot.end();
+        let collected = argo.slot.end();
 
         assert!(outcome.is_error);
         assert_eq!(outcome.text, EVENT_NOT_ALLOWED);
@@ -509,19 +509,19 @@ mod map_rules {
         let world = world();
         let project = world.project("a");
         enforced_map(&world, SEQUENTIAL);
-        let axiom = world.leader(project);
+        let argo = world.leader(project);
 
-        axiom.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let outcome = world.call(
-            &axiom,
+            &argo,
             "delegate",
-            with(work("Vexa", "Implemente"), json!({ "event": "plano_aprovado" })),
+            with(work("Lumen", "Implemente"), json!({ "event": "plano_aprovado" })),
         );
-        let collected = axiom.slot.end();
+        let collected = argo.slot.end();
 
         assert!(!outcome.is_error, "{}", outcome.text);
         assert_eq!(collected.delegations.len(), 1);
-        assert_eq!(collected.delegations[0].agent, agent("vexa"));
+        assert_eq!(collected.delegations[0].agent, agent("lumen"));
         assert_eq!(task_of(&collected.delegations[0].request), "Implemente");
     }
 
@@ -530,20 +530,20 @@ mod map_rules {
         let world = world();
         let project = world.project("a");
         enforced_map(&world, SEQUENTIAL);
-        let axiom = world.leader(project);
+        let argo = world.leader(project);
 
-        axiom.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let outcome = world.call(
-            &axiom,
+            &argo,
             "delegate",
-            with(work("Vexa", "Teste"), json!({ "kind": "testar" })),
+            with(work("Lumen", "Teste"), json!({ "kind": "testar" })),
         );
-        let collected = axiom.slot.end();
+        let collected = argo.slot.end();
 
         assert!(outcome.is_error);
         assert_eq!(
             outcome.text,
-            "O tipo testar não é o da seta de Axiom para Vexa: use implementar."
+            "O tipo testar não é o da seta de Argo para Lumen: use implementar."
         );
         assert!(collected.delegations.is_empty());
     }
@@ -553,20 +553,20 @@ mod map_rules {
         let world = world();
         let project = world.project("a");
         enforced_map(&world, SEQUENTIAL);
-        let axiom = world.leader(project);
+        let argo = world.leader(project);
 
-        axiom.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         world.call(
-            &axiom,
+            &argo,
             "delegate",
-            work("Vexa", "Um"),
+            work("Lumen", "Um"),
         );
         let second = world.call(
-            &axiom,
+            &argo,
             "delegate",
-            work("Vexa", "Dois"),
+            work("Lumen", "Dois"),
         );
-        let collected = axiom.slot.end();
+        let collected = argo.slot.end();
 
         assert!(!second.is_error, "{}", second.text);
         assert!(second.text.starts_with(REPLACED), "{}", second.text);
@@ -584,22 +584,22 @@ mod map_rules {
         world.create(&other_leader, "Primeiro alheio");
         let foreign = world.create(&other_leader, "Card alheio");
         let own = world.create(&world.leader(mine), "Card meu");
-        let axiom = world.leader(mine);
+        let argo = world.leader(mine);
 
-        axiom.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let refused = world.call(
-            &axiom,
+            &argo,
             "delegate",
-            with(work("Vexa", "Faça"), json!({ "item_id": foreign })),
+            with(work("Lumen", "Faça"), json!({ "item_id": foreign })),
         );
-        let after_refusal = axiom.slot.end();
-        axiom.slot.begin(None, None, None);
+        let after_refusal = argo.slot.end();
+        argo.slot.begin(None, None, None);
         let accepted = world.call(
-            &axiom,
+            &argo,
             "delegate",
-            with(work("Vexa", "Faça"), json!({ "item_id": own })),
+            with(work("Lumen", "Faça"), json!({ "item_id": own })),
         );
-        let collected = axiom.slot.end();
+        let collected = argo.slot.end();
 
         assert!(refused.is_error);
         assert_eq!(
@@ -619,8 +619,8 @@ fn delegate_com_item_id_recusa_agente_sem_suporte_a_mcp_conforme_d2() {
 
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
-    let card = world.create(&axiom, "Login");
+    let argo = world.leader(project);
+    let card = world.create(&argo, "Login");
 
     let registry = world.app.state::<AgentRegistry>();
     let providers = crate::providers::ProviderRegistry::seeded();
@@ -631,7 +631,7 @@ fn delegate_com_item_id_recusa_agente_sem_suporte_a_mcp_conforme_d2() {
         ("antigravity", "gemini-4-hydrogen-medium", "agy"),
     ] {
         let draft = AgentDraft {
-            name: "Vexa".to_string(),
+            name: "Lumen".to_string(),
             role: "Frontend Developer".to_string(),
             avatar: "lume".to_string(),
             cli: cli.to_string(),
@@ -644,29 +644,29 @@ fn delegate_com_item_id_recusa_agente_sem_suporte_a_mcp_conforme_d2() {
             ..Default::default()
         };
         registry
-            .update(&agent("vexa"), &draft, &providers)
-            .expect("update vexa");
+            .update(&agent("lumen"), &draft, &providers)
+            .expect("update lumen");
 
         // 1. Com item_id (delegação de card) -> MCP-1: provedores com MCP nativo ou Vokia CLI aceitam delegação de card
-        axiom.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let outcome_card = world.call(
-            &axiom,
+            &argo,
             "delegate",
-            with(work("Vexa", "Faça o card"), json!({ "item_id": card })),
+            with(work("Lumen", "Faça o card"), json!({ "item_id": card })),
         );
-        let after = axiom.slot.end();
+        let after = argo.slot.end();
         assert!(!outcome_card.is_error, "deveria aceitar delegação de card para {cli}: {}", outcome_card.text);
         assert!(outcome_card.text.starts_with(REGISTERED), "{}", outcome_card.text);
         assert_eq!(requests(&after), vec!["Faça o card"]);
 
         // 2. Sem item_id (conversa pura de texto) -> DEVE ACEITAR
-        axiom.slot.begin(None, None, None);
+        argo.slot.begin(None, None, None);
         let outcome_text = world.call(
-            &axiom,
+            &argo,
             "delegate",
-            work("Vexa", "Responda em texto"),
+            work("Lumen", "Responda em texto"),
         );
-        let after_text = axiom.slot.end();
+        let after_text = argo.slot.end();
         assert!(!outcome_text.is_error, "deveria aceitar texto para {cli}: {}", outcome_text.text);
         assert!(outcome_text.text.starts_with(REGISTERED), "{}", outcome_text.text);
         assert_eq!(requests(&after_text), vec!["Responda em texto"]);
@@ -677,14 +677,14 @@ fn delegate_com_item_id_recusa_agente_sem_suporte_a_mcp_conforme_d2() {
 fn delegate_leva_ping_seconds_ao_slot_e_o_schema_publica_os_limites() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    axiom.slot.begin(None, None, None);
-    let outcome = world.call(&axiom, "delegate", with(work("vexa", "Revise"), json!({ "ping_seconds": 45 })));
-    let with_ping = axiom.slot.end();
-    axiom.slot.begin(None, None, None);
-    world.call(&axiom, "delegate", work("vexa", "Revise"));
-    let without_ping = axiom.slot.end();
+    argo.slot.begin(None, None, None);
+    let outcome = world.call(&argo, "delegate", with(work("lumen", "Revise"), json!({ "ping_seconds": 45 })));
+    let with_ping = argo.slot.end();
+    argo.slot.begin(None, None, None);
+    world.call(&argo, "delegate", work("lumen", "Revise"));
+    let without_ping = argo.slot.end();
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert_eq!(with_ping.delegations[0].intent.ping_seconds, Some(45));
@@ -702,28 +702,28 @@ fn delegate_leva_ping_seconds_ao_slot_e_o_schema_publica_os_limites() {
 fn delegacao_de_trabalho_chega_no_brief_com_papel_e_campo_obrigatorio_faltando_e_recusado() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
-    let card = world.create(&axiom, "Login");
+    let argo = world.leader(project);
+    let card = world.create(&argo, "Login");
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let accepted = world.call(
-        &axiom,
+        &argo,
         "delegate",
-        with(work("Vexa", "Ajuste o login"), json!({ "item_id": card, "kind": "implementar" })),
+        with(work("Lumen", "Ajuste o login"), json!({ "item_id": card, "kind": "implementar" })),
     );
     let missing_returns = world.call(
-        &axiom,
+        &argo,
         "delegate",
-        json!({ "agent": "Sentry", "what": "Revisar", "why": "Pedido", "task": "Revise", "done": "Ok" }),
+        json!({ "agent": "Vigil", "what": "Revisar", "why": "Pedido", "task": "Revise", "done": "Ok" }),
     );
-    let collected = axiom.slot.end();
+    let collected = argo.slot.end();
 
     assert!(!accepted.is_error, "{}", accepted.text);
     assert!(missing_returns.is_error);
     assert!(missing_returns.text.starts_with("Informe o campo returns "), "{}", missing_returns.text);
     assert_eq!(collected.delegations.len(), 1);
     let request = &collected.delegations[0].request;
-    assert!(request.starts_with("<papel>Você é Vexa"), "{request}");
+    assert!(request.starts_with("<papel>Você é Lumen"), "{request}");
     assert!(request.contains(&format!("<tarefa tipo=\"implementar\" card=\"{card}\">")), "{request}");
     assert!(request.contains("<retorno>Devolva o resultado</retorno>"), "{request}");
 }
@@ -732,7 +732,7 @@ fn delegacao_de_trabalho_chega_no_brief_com_papel_e_campo_obrigatorio_faltando_e
 fn delegate_aceita_o_id_interno_do_agente_alem_do_nome() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
     let providers = world.app.state::<crate::providers::ProviderRegistry>();
     let lyra = world
         .app
@@ -752,9 +752,9 @@ fn delegate_aceita_o_id_interno_do_agente_alem_do_nome() {
         .expect("agente criado");
     assert_ne!(lyra.id.as_str(), "lyra");
 
-    axiom.slot.begin(None, None, None);
-    let outcome = world.call(&axiom, "delegate", work(lyra.id.as_str(), "Revise a API"));
-    let collected = axiom.slot.end();
+    argo.slot.begin(None, None, None);
+    let outcome = world.call(&argo, "delegate", work(lyra.id.as_str(), "Revise a API"));
+    let collected = argo.slot.end();
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert_eq!(collected.delegations.len(), 1);
@@ -765,15 +765,15 @@ fn delegate_aceita_o_id_interno_do_agente_alem_do_nome() {
 fn delegate_com_request_do_schema_antigo_vira_task_e_mantem_o_brief_obrigatorio() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    axiom.slot.begin(None, None, None);
-    let legacy_only = world.call(&axiom, "delegate", json!({ "agent": "Vexa", "request": "Revise o login" }));
-    let mut legacy_brief = work("Vexa", "ignorado");
+    argo.slot.begin(None, None, None);
+    let legacy_only = world.call(&argo, "delegate", json!({ "agent": "Lumen", "request": "Revise o login" }));
+    let mut legacy_brief = work("Lumen", "ignorado");
     legacy_brief.as_object_mut().unwrap().remove("task");
     legacy_brief["request"] = json!("Revise o login");
-    let accepted = world.call(&axiom, "delegate", legacy_brief);
-    let collected = axiom.slot.end();
+    let accepted = world.call(&argo, "delegate", legacy_brief);
+    let collected = argo.slot.end();
 
     assert!(legacy_only.is_error);
     assert!(!legacy_only.text.starts_with("Argumentos inválidos"), "{}", legacy_only.text);
@@ -799,14 +799,14 @@ fn channels_of(world: &super::backlog_tests::World, project: i64, scope: crate::
 fn post_channel_message_no_geral_grava_no_canal_geral_e_nao_na_conversa_do_agente() {
     let world = world();
     let project = world.project("a");
-    let vexa = world.agent("vexa", "Vexa", project);
+    let lumen = world.agent("lumen", "Lumen", project);
 
-    let posted = world.call(&vexa, "post_channel_message", json!({ "channel": "#geral", "text": "Oi!" }));
+    let posted = world.call(&lumen, "post_channel_message", json!({ "channel": "#geral", "text": "Oi!" }));
     assert!(!posted.is_error, "{}", posted.text);
 
     let general = channels_of(&world, project, crate::db::HistoryScope::General);
     assert_eq!(general, vec![("Oi!".to_string(), Some(0))], "o #geral é o canal 0");
-    let direct = channels_of(&world, project, crate::db::HistoryScope::Agent("vexa".to_string()));
+    let direct = channels_of(&world, project, crate::db::HistoryScope::Agent("lumen".to_string()));
     assert!(direct.is_empty(), "a mensagem não pode cair na conversa direta: {direct:?}");
 }
 
@@ -814,16 +814,16 @@ fn post_channel_message_no_geral_grava_no_canal_geral_e_nao_na_conversa_do_agent
 fn delegate_com_tipo_invalido_ou_nao_objeto_detalha_o_campo_e_o_tipo_esperado() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let wrong_type = world.call(
-        &axiom,
+        &argo,
         "delegate",
-        with(work("Vexa", "Revise o login"), json!({ "ping_seconds": "30" })),
+        with(work("Lumen", "Revise o login"), json!({ "ping_seconds": "30" })),
     );
-    let non_object = world.call(&axiom, "delegate", json!(["invalido"]));
-    assert!(axiom.slot.end().delegations.is_empty());
+    let non_object = world.call(&argo, "delegate", json!(["invalido"]));
+    assert!(argo.slot.end().delegations.is_empty());
 
     assert!(wrong_type.is_error);
     assert!(
@@ -843,20 +843,20 @@ fn delegate_com_tipo_invalido_ou_nao_objeto_detalha_o_campo_e_o_tipo_esperado() 
 fn delegate_com_notify_true_exige_so_agent_e_task_enquanto_sem_notify_lista_campos_ausentes() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let without_notify = world.call(
-        &axiom,
+        &argo,
         "delegate",
-        json!({ "agent": "Vexa", "task": "Verifique o card" }),
+        json!({ "agent": "Lumen", "task": "Verifique o card" }),
     );
     let with_notify = world.call(
-        &axiom,
+        &argo,
         "delegate",
-        json!({ "agent": "Vexa", "task": "Verifique o card", "notify": true }),
+        json!({ "agent": "Lumen", "task": "Verifique o card", "notify": true }),
     );
-    let collected = axiom.slot.end();
+    let collected = argo.slot.end();
 
     assert!(without_notify.is_error);
     assert!(
@@ -874,11 +874,11 @@ fn delegate_com_notify_true_exige_so_agent_e_task_enquanto_sem_notify_lista_camp
 fn card_solo_recusa_delegacao_de_implementacao_e_marca_revisao_como_observador() {
     let world = world();
     let project = world.project("solo-mode");
-    let axiom = world.leader(project);
-    let _vexa = world.agent("vexa", "Vexa", project);
+    let argo = world.leader(project);
+    let _vexa = world.agent("Lumen", "Lumen", project);
 
     let created = world.call(
-        &axiom,
+        &argo,
         "create_card",
         json!({ "title": "Ajuste ponta a ponta", "description": "Fazer tudo direto." }),
     );
@@ -886,13 +886,13 @@ fn card_solo_recusa_delegacao_de_implementacao_e_marca_revisao_como_observador()
     let card_id = world.cards(project)[0].id.clone();
 
     let updated = world.call(
-        &axiom,
+        &argo,
         "update_card",
         json!({ "id": card_id, "execution_style": "solo" }),
     );
     assert!(!updated.is_error, "{}", updated.text);
 
-    let card_info = world.call(&axiom, "read_card", json!({ "id": card_id }));
+    let card_info = world.call(&argo, "read_card", json!({ "id": card_id }));
     assert!(!card_info.is_error, "{}", card_info.text);
     assert!(
         card_info.text.contains("Modo de execução: Ponta a ponta"),
@@ -900,12 +900,12 @@ fn card_solo_recusa_delegacao_de_implementacao_e_marca_revisao_como_observador()
         card_info.text
     );
 
-    axiom.slot.begin(None, None, Some(&card_id));
+    argo.slot.begin(None, None, Some(&card_id));
     let blocked_impl = world.call(
-        &axiom,
+        &argo,
         "delegate",
         with(
-            work("Vexa", "Implemente a tela"),
+            work("Lumen", "Implemente a tela"),
             json!({ "kind": "implementar", "item_id": card_id }),
         ),
     );
@@ -917,14 +917,14 @@ fn card_solo_recusa_delegacao_de_implementacao_e_marca_revisao_como_observador()
     );
 
     let observer_review = world.call(
-        &axiom,
+        &argo,
         "delegate",
         with(
-            work("Vexa", "Dê uma opinião rápida sobre a abordagem"),
+            work("Lumen", "Dê uma opinião rápida sobre a abordagem"),
             json!({ "kind": "revisar", "item_id": card_id }),
         ),
     );
-    let collected = axiom.slot.end();
+    let collected = argo.slot.end();
     assert!(!observer_review.is_error, "{}", observer_review.text);
     assert_eq!(collected.delegations.len(), 1);
     assert!(
@@ -940,11 +940,11 @@ fn card_solo_recusa_delegacao_de_implementacao_e_marca_revisao_como_observador()
 fn backlog_set_responsible_aceita_execution_style_e_alias_camel_case() {
     let world = world();
     let project = world.project("solo-responsible");
-    let axiom = world.leader(project);
-    let _vexa = world.agent("vexa", "Vexa", project);
+    let argo = world.leader(project);
+    let _vexa = world.agent("Lumen", "Lumen", project);
 
     let created = world.call(
-        &axiom,
+        &argo,
         "create_card",
         json!({ "title": "Tarefa solo via responsavel" }),
     );
@@ -952,13 +952,13 @@ fn backlog_set_responsible_aceita_execution_style_e_alias_camel_case() {
     let card_id = world.cards(project)[0].id.clone();
 
     let assigned = world.call(
-        &axiom,
+        &argo,
         "backlog_set_responsible",
-        json!({ "item_id": card_id, "agent": "vexa", "executionStyle": "solo" }),
+        json!({ "item_id": card_id, "agent": "lumen", "executionStyle": "solo" }),
     );
     assert!(!assigned.is_error, "{}", assigned.text);
     let item = world.cards(project).into_iter().find(|i| i.id == card_id).unwrap();
-    assert_eq!(item.who, "vexa");
+    assert_eq!(item.who, "lumen");
     assert_eq!(item.execution_style.as_deref(), Some("solo"));
 }
 
@@ -966,18 +966,18 @@ fn backlog_set_responsible_aceita_execution_style_e_alias_camel_case() {
 fn sem_llm_escolhido_pelo_usuario_a_delegacao_de_card_pede_a_escolha_do_provedor() {
     let world = super::backlog_tests::world();
     let project = world.project("a");
-    let axiom = world.leader(project);
-    let card = world.create(&axiom, "Card sem provedor");
+    let argo = world.leader(project);
+    let card = world.create(&argo, "Card sem provedor");
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let refused = world.call(
-        &axiom,
+        &argo,
         "delegate",
-        with(work("Vexa", "Implemente"), json!({ "item_id": card })),
+        with(work("Lumen", "Implemente"), json!({ "item_id": card })),
     );
     assert!(refused.is_error);
     assert!(refused.text.contains("não tem provedor configurado"), "{}", refused.text);
-    assert!(axiom.slot.end().delegations.is_empty());
+    assert!(argo.slot.end().delegations.is_empty());
 
     let target = crate::orchestrator::fallback::LlmTarget {
         cli: "claude".to_string(),
@@ -989,13 +989,13 @@ fn sem_llm_escolhido_pelo_usuario_a_delegacao_de_card_pede_a_escolha_do_provedor
         .db()
         .save_setting(crate::db::SETTING_ACTIVE_LLM, &serde_json::to_string(&target).unwrap())
         .unwrap();
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let accepted = world.call(
-        &axiom,
+        &argo,
         "delegate",
-        with(work("Vexa", "Implemente"), json!({ "item_id": card })),
+        with(work("Lumen", "Implemente"), json!({ "item_id": card })),
     );
     assert!(!accepted.is_error, "{}", accepted.text);
-    assert_eq!(axiom.slot.end().delegations.len(), 1);
+    assert_eq!(argo.slot.end().delegations.len(), 1);
 }
 

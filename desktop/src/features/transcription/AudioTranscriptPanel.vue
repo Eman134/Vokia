@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import { useNavigation } from '../../shell/useNavigation'
+import { TRANSCRIPTION_SECTION_TITLE } from '../settings/configuracoesSample'
 import { getWhisperStatus, transcribeAudio } from './transcriptionApi'
 import { decodeAudioBytesToWav16k, uint8ArrayToBase64 } from './wavEncoder'
 
@@ -119,7 +120,7 @@ async function copyTranscript(): Promise<void> {
       class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-2 px-3 py-2 text-tiny text-muted"
     >
       <span>{{ t('transcription.setup.title') }}</span>
-      <UiButton variant="quiet" size="sm" @press="navigation.openSettingsSection('Voz e transcrição')">
+      <UiButton variant="quiet" size="sm" @press="navigation.openSettingsSection(TRANSCRIPTION_SECTION_TITLE)">
         {{ t('transcription.setup.openSettings') }}
       </UiButton>
     </div>

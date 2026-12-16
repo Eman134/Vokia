@@ -2,6 +2,9 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { invoke } from '@tauri-apps/api/core'
 import { useFeed } from '../team/useFeed'
+import { usePtyTerminals } from '../terminal/usePtyTerminals'
+import { AWAKE_CONFIG_SETTING_KEY, fetchSettings, saveSetting } from '../settings/settingsApi'
+import { hasActiveAwakeTasks } from './awakeTasks'
 
 export type AwakeMode = 'off' | 'tasks' | 'full' | 'timed'
 
@@ -12,53 +15,97 @@ const STORAGE_KEY = 'vokia.awake.v1'
 interface StoredAwake {
   mode?: string
   timedMinutes?: number
+  expiresAt?: number | null
 }
 
-function loadStored(): { mode: AwakeMode; timedMinutes: number } {
+interface ParsedAwake {
+  mode: AwakeMode
+  timedMinutes: number
+  expiresAt: number | null
+}
+
+function parseStored(raw: string | undefined | null, now = Date.now()): ParsedAwake | null {
+  if (!raw) return null
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { mode: 'off', timedMinutes: 30 }
     const parsed = JSON.parse(raw) as StoredAwake
-    const mode: AwakeMode =
-      parsed.mode === 'tasks' || parsed.mode === 'full' ? parsed.mode : 'off'
     const timedMinutes =
       typeof parsed.timedMinutes === 'number' && parsed.timedMinutes >= 1 && parsed.timedMinutes <= 1440
         ? Math.round(parsed.timedMinutes)
         : 30
-    return { mode, timedMinutes }
+    const rawExpires =
+      typeof parsed.expiresAt === 'number' && Number.isFinite(parsed.expiresAt) ? parsed.expiresAt : null
+    if (parsed.mode === 'timed') {
+      if (rawExpires !== null && rawExpires > now) {
+        return { mode: 'timed', timedMinutes, expiresAt: rawExpires }
+      }
+      return { mode: 'off', timedMinutes, expiresAt: null }
+    }
+    const mode: AwakeMode =
+      parsed.mode === 'tasks' || parsed.mode === 'full' ? parsed.mode : 'off'
+    return { mode, timedMinutes, expiresAt: null }
   } catch {
-    return { mode: 'off', timedMinutes: 30 }
+    return null
   }
 }
 
-function saveStored(mode: AwakeMode, timedMinutes: number): void {
+function loadLocalStored(): ParsedAwake {
   try {
-    const persistedMode = mode === 'timed' ? 'off' : mode
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ mode: persistedMode, timedMinutes }))
+    return parseStored(window.localStorage.getItem(STORAGE_KEY)) ?? {
+      mode: 'off',
+      timedMinutes: 30,
+      expiresAt: null,
+    }
+  } catch {
+    return { mode: 'off', timedMinutes: 30, expiresAt: null }
+  }
+}
+
+function serializeAwake(mode: AwakeMode, timedMinutes: number, expiresAt: number | null): string {
+  return JSON.stringify({
+    mode,
+    timedMinutes,
+    expiresAt: mode === 'timed' ? expiresAt : null,
+  })
+}
+
+function saveLocalStored(payload: string): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, payload)
   } catch {
     // ignora falha de persistência local
   }
 }
 
+function saveStored(mode: AwakeMode, timedMinutes: number, expiresAt: number | null): void {
+  const payload = serializeAwake(mode, timedMinutes, expiresAt)
+  saveLocalStored(payload)
+  void saveSetting(AWAKE_CONFIG_SETTING_KEY, payload).catch(() => {
+    // ignora falha ao persistir no banco (ex.: fora do runtime Tauri)
+  })
+}
+
 export function formatAwakeRemaining(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds))
   if (safe < 60) return `${safe}s`
-  const hours = Math.floor(safe / 3600)
-  const minutes = Math.ceil((safe % 3600) / 60)
+  const totalMinutes = Math.ceil(safe / 60)
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
   if (hours > 0) {
-    return minutes > 0 && minutes < 60 ? `${hours}h${String(minutes).padStart(2, '0')}m` : `${hours}h`
+    return minutes > 0 ? `${hours}h${String(minutes).padStart(2, '0')}m` : `${hours}h`
   }
   return `${minutes}m`
 }
 
 export const useAwake = defineStore('awake', () => {
-  const initial = loadStored()
+  const initial = loadLocalStored()
   const mode = ref<AwakeMode>(initial.mode)
   const timedMinutes = ref<number>(initial.timedMinutes)
-  const expiresAt = ref<number | null>(null)
+  const expiresAt = ref<number | null>(initial.expiresAt)
   const nowMs = ref<number>(Date.now())
   const lastError = ref<string | null>(null)
   const feed = useFeed()
+  const ptyTerminals = usePtyTerminals()
+  let userTouched = false
 
   let ticker: ReturnType<typeof setInterval> | null = null
 
@@ -77,10 +124,44 @@ export const useAwake = defineStore('awake', () => {
         mode.value = 'off'
         expiresAt.value = null
         stopTicker()
-        saveStored(mode.value, timedMinutes.value)
+        saveStored(mode.value, timedMinutes.value, expiresAt.value)
       }
     }, 1000)
   }
+
+  if (mode.value === 'timed' && expiresAt.value !== null) {
+    ensureTicker()
+  }
+
+  async function loadFromDb(): Promise<void> {
+    try {
+      const settings = await fetchSettings()
+      if (userTouched) return
+      const raw = settings[AWAKE_CONFIG_SETTING_KEY]
+      const parsed = parseStored(raw)
+      if (!parsed) {
+        // Migra configuração já existente no localStorage para o banco.
+        if (mode.value !== 'off' || timedMinutes.value !== 30) {
+          saveStored(mode.value, timedMinutes.value, expiresAt.value)
+        }
+        return
+      }
+      mode.value = parsed.mode
+      timedMinutes.value = parsed.timedMinutes
+      expiresAt.value = parsed.expiresAt
+      nowMs.value = Date.now()
+      if (parsed.mode === 'timed' && parsed.expiresAt !== null) {
+        ensureTicker()
+      } else {
+        stopTicker()
+      }
+      saveLocalStored(serializeAwake(parsed.mode, parsed.timedMinutes, parsed.expiresAt))
+    } catch {
+      // ignora falha fora do runtime Tauri
+    }
+  }
+
+  void loadFromDb()
 
   onScopeDispose(() => {
     stopTicker()
@@ -95,7 +176,12 @@ export const useAwake = defineStore('awake', () => {
     mode.value === 'timed' && remainingSeconds.value > 0 ? formatAwakeRemaining(remainingSeconds.value) : null,
   )
 
-  const hasActiveTasks = computed(() => feed.pendingAgents.length > 0)
+  const hasActiveTasks = computed(() =>
+    hasActiveAwakeTasks({
+      pendingAgentCount: feed.pendingAgents.length,
+      ptySessions: ptyTerminals.sessions,
+    }),
+  )
 
   const isAsserting = computed(() => {
     if (mode.value === 'full') return true
@@ -105,6 +191,7 @@ export const useAwake = defineStore('awake', () => {
   })
 
   function setMode(nextMode: AwakeMode, minutes?: number): void {
+    userTouched = true
     if (typeof minutes === 'number' && Number.isFinite(minutes)) {
       timedMinutes.value = Math.min(1440, Math.max(1, Math.round(minutes)))
     }
@@ -117,7 +204,7 @@ export const useAwake = defineStore('awake', () => {
       expiresAt.value = null
       stopTicker()
     }
-    saveStored(mode.value, timedMinutes.value)
+    saveStored(mode.value, timedMinutes.value, expiresAt.value)
   }
 
   let lastSent: boolean | null = null

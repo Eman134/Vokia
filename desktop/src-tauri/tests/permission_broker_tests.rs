@@ -583,7 +583,7 @@ fn modo_de_execucao_nao_persiste_entre_execucoes_e_comeca_manual() {
 
     assert_eq!(world.app.state::<AppState>().permissions.mode(project_id), ExecutionMode::Bypass);
     let fresh = PermissionBroker::default();
-    assert_eq!(fresh.mode(project_id), ExecutionMode::Manual, "uma execução nova não pode herdar o modo");
+    assert_eq!(fresh.mode(project_id), ExecutionMode::Auto, "uma execução nova não pode herdar o modo");
 }
 
 #[test]
@@ -593,5 +593,5 @@ fn modo_de_execucao_vale_so_para_o_projeto_em_que_foi_definido() {
 
     let broker = &world.app.state::<AppState>().permissions;
 
-    assert_eq!(broker.mode(world.project_id + 1), ExecutionMode::Manual);
+    assert_eq!(broker.mode(world.project_id + 1), ExecutionMode::Auto);
 }

@@ -23,7 +23,7 @@ use crate::session_key::SessionKey;
 
 use self::client::{
     discover_acp_models, interrupt_acp_session, open_acp_session, run_acp_prompt,
-    steer_acp_session, test_acp_connection, SharedAcpSession,
+    steer_acp_session, test_acp_connection, AcpLaunch, SharedAcpSession,
 };
 
 pub const ACP_DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
@@ -212,16 +212,18 @@ impl AcpRuntimePool {
             }
             if needs_reopen {
                 let (new_handle, resumed, handoff) = open_acp_session(
-                    program,
-                    user_args,
-                    model,
-                    access,
-                    provider,
-                    mcp_session,
-                    stdio_servers,
+                    AcpLaunch {
+                        program,
+                        user_args,
+                        model,
+                        access,
+                        provider,
+                        mcp_session,
+                        stdio_servers,
+                        persisted_session_id,
+                        pid_sink: Some(pid_sink),
+                    },
                     &self.relay_manager,
-                    persisted_session_id,
-                    Some(pid_sink),
                 )
                 .await?;
                 needs_opening_context = !resumed;
@@ -232,16 +234,18 @@ impl AcpRuntimePool {
             handle_arc
         } else {
             let (new_handle, resumed, handoff) = open_acp_session(
-                program,
-                user_args,
-                model,
-                access,
-                provider,
-                mcp_session,
-                stdio_servers,
+                AcpLaunch {
+                    program,
+                    user_args,
+                    model,
+                    access,
+                    provider,
+                    mcp_session,
+                    stdio_servers,
+                    persisted_session_id,
+                    pid_sink: Some(pid_sink),
+                },
                 &self.relay_manager,
-                persisted_session_id,
-                Some(pid_sink),
             )
             .await?;
             needs_opening_context = !resumed;
@@ -328,16 +332,18 @@ impl AcpRuntimePool {
         console: Option<&ConsoleSink<'_>>,
     ) -> Result<Reply, ClaudeError> {
         let (mut handle, _, handoff) = open_acp_session(
-            program,
-            user_args,
-            model,
-            access,
-            provider,
-            mcp_session,
-            stdio_servers,
+            AcpLaunch {
+                program,
+                user_args,
+                model,
+                access,
+                provider,
+                mcp_session,
+                stdio_servers,
+                persisted_session_id: None,
+                pid_sink: Some(pid_sink),
+            },
             &self.relay_manager,
-            None,
-            Some(pid_sink),
         )
         .await?;
 
@@ -407,7 +413,15 @@ impl AcpRuntimePool {
         config: &ProviderConfig,
         limit: Duration,
     ) -> Result<String, ClaudeError> {
-        test_acp_connection(program, user_args, model, config, limit, &self.relay_manager).await
+        test_acp_connection(
+            program,
+            user_args,
+            model,
+            config,
+            limit,
+            &self.relay_manager,
+        )
+        .await
     }
 
     pub async fn reap_idle(
@@ -456,7 +470,8 @@ impl AcpRuntimePool {
     }
 
     pub async fn archive_project(&self, project_id: i64) {
-        self.remove_matching(|k, _| k.project_id == project_id).await;
+        self.remove_matching(|k, _| k.project_id == project_id)
+            .await;
     }
 
     pub async fn archive_agent(&self, agent: &Agent) {
@@ -495,10 +510,7 @@ impl AcpRuntimePool {
         self.relay_manager.shutdown_all();
     }
 
-    async fn remove_matching(
-        &self,
-        pred: impl Fn(&SessionKey, &PooledAcpSession) -> bool,
-    ) {
+    async fn remove_matching(&self, pred: impl Fn(&SessionKey, &PooledAcpSession) -> bool) {
         let removed: Vec<SharedAcpSession> = {
             let mut guard = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
             let keys: Vec<SessionKey> = guard

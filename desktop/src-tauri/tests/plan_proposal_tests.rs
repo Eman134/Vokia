@@ -99,7 +99,7 @@ fn roteiro_nao_vai_para_o_resumo() {
         "Resumo limpo.\nSegunda linha do resumo.\n#plano-pronto\n\
          #roteiro 1|quem:ember~modelo:sonnet~ctx:Contexto~arq:a.ts\n\
          #lote 1|Base|Meta\n\
-         #roteiro 2|quem:kairo~modelo:haiku~ctx:Segundo~arq:b.ts",
+         #roteiro 2|quem:flint~modelo:haiku~ctx:Segundo~arq:b.ts",
     );
 
     assert_eq!(draft.summary, "Resumo limpo.\nSegunda linha do resumo.");
@@ -178,10 +178,10 @@ fn apos_define_dependencias_e_sem_apos_vale_o_lote_anterior() {
 #lote 2|B|b|x
 #lote 3|C|c|x
 #lote 4|D|d|x
-         #roteiro 1|quem:kairo~apos:0
-#roteiro 2|quem:vexa~apos:1
-#roteiro 3|quem:kairo~apos:1
-         #roteiro 4|quem:sentry~apos:2, 3",
+         #roteiro 1|quem:flint~apos:0
+#roteiro 2|quem:lumen~apos:1
+#roteiro 3|quem:flint~apos:1
+         #roteiro 4|quem:vigil~apos:2, 3",
     );
 
     assert_eq!(
@@ -207,7 +207,7 @@ fn apos_para_lote_que_nao_vem_antes_e_recusado() {
             "#lote 1|A|a|x
 #lote 2|B|b|x
 #lote 3|C|c|x
-#roteiro 2|quem:kairo~apos:{after}"
+#roteiro 2|quem:flint~apos:{after}"
         ));
 
         assert!(draft.dependency_refusal().is_some(), "apos:{after}");

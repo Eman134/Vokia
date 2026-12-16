@@ -24,6 +24,11 @@ export const MEMORY_GRAPH_DETAIL_SETTING_KEY = 'memory_graph_detail'
 export const NOTIFICATIONS_ENABLED_SETTING_KEY = 'notifications_enabled'
 export const MOMENTS_CONFIG_SETTING_KEY = 'moments_config'
 export const GUIDED_TOUR_STATE_SETTING_KEY = 'guided_tour_state'
+export const AWAKE_CONFIG_SETTING_KEY = 'awake_config'
+export const BYPASS_WARNING_ACK_SETTING_KEY = 'bypass_warning_acknowledged'
+export const UPDATER_STATE_SETTING_KEY = 'updater_state'
+export const SHELL_LAYOUT_SETTING_KEY = 'shell_layout'
+export const RAIL_EXPANDED_SETTING_KEY = 'rail_expanded'
 
 export type WebSearchMode = 'auxiliary_provider' | 'mcp_connector' | 'disabled'
 

@@ -74,7 +74,7 @@ mod tests {
 
     #[test]
     fn parallel_definition_isola_participante_sem_alternancia() {
-        let agent = Agent::vexa();
+        let agent = Agent::lumen();
         let def = parallel_definition(&agent, "Revisar PR".to_string(), Vec::new());
         assert_eq!(def.participants, vec![agent]);
         assert_eq!(def.objetivo, "Revisar PR");

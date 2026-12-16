@@ -111,22 +111,22 @@ fn pedido_aberto_por_delegacao_nao_corta_a_janela_do_pedido_interrompido() {
     let dir = TempDir::new();
     let db = dir.open();
     let project_id = project(&db, "a");
-    let run = interrupted(&db, project_id, "vexa", STARTED_AT);
-    message(&db, project_id, "vexa", "user", "Vou delegar a API", STARTED_AT);
-    handoff(&dir, project_id, "vexa", "hefesto", Some("item-1"), STARTED_AT + 100);
+    let run = interrupted(&db, project_id, "lumen", STARTED_AT);
+    message(&db, project_id, "lumen", "user", "Vou delegar a API", STARTED_AT);
+    handoff(&dir, project_id, "lumen", "hefesto", Some("item-1"), STARTED_AT + 100);
     db.start_run(project_id, "hefesto", "Implementar API", None, Some("item-1"), STARTED_AT + 200)
         .unwrap();
-    handoff(&dir, project_id, "vexa", "axiom-2", None, STARTED_AT + 250);
-    db.start_run(project_id, "axiom", "Revisar", None, None, STARTED_AT + 300).unwrap();
-    message(&db, project_id, "hefesto", "vexa", "API pronta", STARTED_AT + 400);
+    handoff(&dir, project_id, "lumen", "argo-2", None, STARTED_AT + 250);
+    db.start_run(project_id, "argo", "Revisar", None, None, STARTED_AT + 300).unwrap();
+    message(&db, project_id, "hefesto", "lumen", "API pronta", STARTED_AT + 400);
 
     let progress = db.run_progress(&run).unwrap();
 
     assert_eq!(
         routes(&progress),
         [
-            ("vexa".to_string(), "hefesto".to_string()),
-            ("vexa".to_string(), "axiom-2".to_string())
+            ("lumen".to_string(), "hefesto".to_string()),
+            ("lumen".to_string(), "argo-2".to_string())
         ]
     );
     assert_eq!(progress.handoffs[0].item_id.as_deref(), Some("item-1"));
@@ -136,12 +136,12 @@ fn pedido_aberto_por_delegacao_nao_corta_a_janela_do_pedido_interrompido() {
 
 #[test]
 fn novo_pedido_independente_depois_do_interrompido_nao_traz_o_que_vem_depois() {
-    for next_agent in ["vexa", "axiom"] {
+    for next_agent in ["lumen", "argo"] {
         let dir = TempDir::new();
         let db = dir.open();
         let project_id = project(&db, "a");
-        let run = interrupted(&db, project_id, "vexa", STARTED_AT);
-        message(&db, project_id, "vexa", "user", "antes", STARTED_AT + 10);
+        let run = interrupted(&db, project_id, "lumen", STARTED_AT);
+        message(&db, project_id, "lumen", "user", "antes", STARTED_AT + 10);
         db.start_run(project_id, next_agent, "Outro pedido", None, None, STARTED_AT + 500)
             .unwrap();
         message(&db, project_id, next_agent, "user", "depois", STARTED_AT + 500);
@@ -160,12 +160,12 @@ fn mensagens_e_delegacoes_de_outro_projeto_ou_anteriores_ao_pedido_nao_entram() 
     let db = dir.open();
     let project_a = project(&db, "a");
     let project_b = project(&db, "b");
-    let run = interrupted(&db, project_a, "vexa", STARTED_AT);
-    message(&db, project_a, "user", "vexa", "pedido gravado antes do registro", STARTED_AT - 1);
-    message(&db, project_b, "vexa", "user", "de outro projeto", STARTED_AT + 10);
-    handoff(&dir, project_b, "vexa", "hefesto", None, STARTED_AT + 10);
-    db.start_run(project_b, "vexa", "Pedido do B", None, None, STARTED_AT + 20).unwrap();
-    message(&db, project_a, "vexa", "user", "do projeto certo", STARTED_AT + 30);
+    let run = interrupted(&db, project_a, "lumen", STARTED_AT);
+    message(&db, project_a, "user", "lumen", "pedido gravado antes do registro", STARTED_AT - 1);
+    message(&db, project_b, "lumen", "user", "de outro projeto", STARTED_AT + 10);
+    handoff(&dir, project_b, "lumen", "hefesto", None, STARTED_AT + 10);
+    db.start_run(project_b, "lumen", "Pedido do B", None, None, STARTED_AT + 20).unwrap();
+    message(&db, project_a, "lumen", "user", "do projeto certo", STARTED_AT + 30);
 
     let progress = db.run_progress(&run).unwrap();
 
@@ -178,9 +178,9 @@ fn mais_de_30_mensagens_traz_as_30_mais_recentes_em_ordem_crescente() {
     let dir = TempDir::new();
     let db = dir.open();
     let project_id = project(&db, "a");
-    let run = interrupted(&db, project_id, "vexa", STARTED_AT);
+    let run = interrupted(&db, project_id, "lumen", STARTED_AT);
     for n in 1..=35 {
-        message(&db, project_id, "vexa", "user", &format!("m{n}"), STARTED_AT + n);
+        message(&db, project_id, "lumen", "user", &format!("m{n}"), STARTED_AT + n);
     }
 
     let progress = db.run_progress(&run).unwrap();
@@ -195,9 +195,9 @@ fn atividade_ilegivel_vira_none_e_atividade_valida_traz_as_ferramentas() {
     let dir = TempDir::new();
     let db = dir.open();
     let project_id = project(&db, "a");
-    let run = interrupted(&db, project_id, "vexa", STARTED_AT);
-    message(&db, project_id, "vexa", "user", "quebrada", STARTED_AT + 1);
-    message(&db, project_id, "vexa", "user", "valida", STARTED_AT + 2);
+    let run = interrupted(&db, project_id, "lumen", STARTED_AT);
+    message(&db, project_id, "lumen", "user", "quebrada", STARTED_AT + 1);
+    message(&db, project_id, "lumen", "user", "valida", STARTED_AT + 2);
     let raw = dir.raw();
     raw.execute("UPDATE messages SET activity = '{nao e json' WHERE text = 'quebrada'", [])
         .unwrap();
@@ -221,7 +221,7 @@ fn pedido_sem_nada_registrado_tem_progresso_vazio() {
     let dir = TempDir::new();
     let db = dir.open();
     let project_id = project(&db, "a");
-    let run = interrupted(&db, project_id, "vexa", STARTED_AT);
+    let run = interrupted(&db, project_id, "lumen", STARTED_AT);
 
     assert!(db.run_progress(&run).unwrap().is_empty());
 }
@@ -231,7 +231,7 @@ fn reivindicar_volta_a_em_andamento_e_o_segundo_clique_e_recusado() {
     let dir = TempDir::new();
     let db = dir.open();
     let project_id = project(&db, "a");
-    let run = interrupted(&db, project_id, "vexa", STARTED_AT);
+    let run = interrupted(&db, project_id, "lumen", STARTED_AT);
 
     let claimed = db.claim_interrupted_run(run.id).unwrap();
 
@@ -256,7 +256,7 @@ fn liberar_devolve_aos_interrompidos_e_nao_reverte_pedido_concluido() {
     let dir = TempDir::new();
     let db = dir.open();
     let project_id = project(&db, "a");
-    let run = interrupted(&db, project_id, "vexa", STARTED_AT);
+    let run = interrupted(&db, project_id, "lumen", STARTED_AT);
     db.claim_interrupted_run(run.id).unwrap();
 
     db.release_run(run.id).unwrap();
@@ -278,7 +278,7 @@ fn reivindicado_sem_fim_volta_a_interrompido_ao_reabrir_o_banco() {
     let run_id = {
         let db = dir.open();
         let project_id = project(&db, "a");
-        let run = interrupted(&db, project_id, "vexa", STARTED_AT);
+        let run = interrupted(&db, project_id, "lumen", STARTED_AT);
         db.claim_interrupted_run(run.id).unwrap();
         run.id
     };
@@ -296,11 +296,11 @@ fn fluxo_paralelo_de_outro_agente_fica_fora_e_delegacao_em_cadeia_entra() {
     let dir = TempDir::new();
     let db = dir.open();
     let project_id = project(&db, "a");
-    let run = interrupted(&db, project_id, "vexa", STARTED_AT);
-    message(&db, project_id, "user", "axiom", "pedido paralelo", STARTED_AT + 5);
-    message(&db, project_id, "axiom", "user", "resposta paralela", STARTED_AT + 6);
-    handoff(&dir, project_id, "axiom", "ember", None, STARTED_AT + 7);
-    handoff(&dir, project_id, "vexa", "hefesto-2", Some("item-1"), STARTED_AT + 10);
+    let run = interrupted(&db, project_id, "lumen", STARTED_AT);
+    message(&db, project_id, "user", "argo", "pedido paralelo", STARTED_AT + 5);
+    message(&db, project_id, "argo", "user", "resposta paralela", STARTED_AT + 6);
+    handoff(&dir, project_id, "argo", "ember", None, STARTED_AT + 7);
+    handoff(&dir, project_id, "lumen", "hefesto-2", Some("item-1"), STARTED_AT + 10);
     handoff(&dir, project_id, "hefesto", "ember", Some("item-1"), STARTED_AT + 20);
     message(&db, project_id, "ember", "hefesto", "revisado", STARTED_AT + 30);
 
@@ -309,7 +309,7 @@ fn fluxo_paralelo_de_outro_agente_fica_fora_e_delegacao_em_cadeia_entra() {
     assert_eq!(
         routes(&progress),
         [
-            ("vexa".to_string(), "hefesto-2".to_string()),
+            ("lumen".to_string(), "hefesto-2".to_string()),
             ("hefesto".to_string(), "ember".to_string())
         ]
     );

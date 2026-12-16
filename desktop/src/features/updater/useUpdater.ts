@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { t } from '../../i18n'
+import { fetchSettings, saveSetting, UPDATER_STATE_SETTING_KEY } from '../settings/settingsApi'
 import {
   checkForUpdate,
   getAppVersion,
@@ -79,6 +80,57 @@ export const useUpdater = defineStore('updater', () => {
   const totalBytes = ref<number | null>(null)
   const checkError = ref<string | null>(null)
   const installError = ref<string | null>(null)
+  let updaterStateTouched = false
+
+  function persistUpdaterStateToDb(): void {
+    updaterStateTouched = true
+    const payload = JSON.stringify({
+      intervalHours: checkIntervalHours.value,
+      lastCheckedAt: lastCheckedAt.value,
+      dismissedVersion: dismissedVersion.value,
+    })
+    void saveSetting(UPDATER_STATE_SETTING_KEY, payload).catch(() => {})
+  }
+
+  async function loadUpdaterStateFromDb(): Promise<void> {
+    try {
+      const settings = await fetchSettings()
+      if (updaterStateTouched) return
+      const raw = settings[UPDATER_STATE_SETTING_KEY]
+      if (!raw) {
+        if (lastCheckedAt.value !== null || dismissedVersion.value !== null || checkIntervalHours.value !== DEFAULT_UPDATE_INTERVAL_HOURS) {
+          const payload = JSON.stringify({
+            intervalHours: checkIntervalHours.value,
+            lastCheckedAt: lastCheckedAt.value,
+            dismissedVersion: dismissedVersion.value,
+          })
+          void saveSetting(UPDATER_STATE_SETTING_KEY, payload).catch(() => {})
+        }
+        return
+      }
+      const parsed = JSON.parse(raw) as {
+        intervalHours?: unknown
+        lastCheckedAt?: unknown
+        dismissedVersion?: unknown
+      }
+      if (typeof parsed.intervalHours === 'number') {
+        checkIntervalHours.value = normalizeUpdateIntervalHours(parsed.intervalHours)
+        writeStored(STORAGE_INTERVAL_KEY, String(checkIntervalHours.value))
+      }
+      if (typeof parsed.lastCheckedAt === 'number' && Number.isFinite(parsed.lastCheckedAt)) {
+        lastCheckedAt.value = parsed.lastCheckedAt
+        writeStored(STORAGE_LAST_CHECKED_KEY, String(parsed.lastCheckedAt))
+      }
+      if (typeof parsed.dismissedVersion === 'string') {
+        dismissedVersion.value = parsed.dismissedVersion
+        writeStored(STORAGE_DISMISSED_KEY, parsed.dismissedVersion)
+      }
+    } catch {
+      // ignora falha fora do runtime Tauri
+    }
+  }
+
+  void loadUpdaterStateFromDb()
 
   let autoCheckTimer: ReturnType<typeof setInterval> | null = null
   let visibilityBound = false
@@ -110,12 +162,14 @@ export const useUpdater = defineStore('updater', () => {
     const normalized = normalizeUpdateIntervalHours(hours)
     checkIntervalHours.value = normalized
     writeStored(STORAGE_INTERVAL_KEY, String(normalized))
+    persistUpdaterStateToDb()
     maybeRunAutoCheck()
   }
 
   function recordCheckedAt(timestamp: number): void {
     lastCheckedAt.value = timestamp
     writeStored(STORAGE_LAST_CHECKED_KEY, String(timestamp))
+    persistUpdaterStateToDb()
   }
 
   async function check(options: CheckUpdateOptions = {}): Promise<void> {
@@ -264,6 +318,7 @@ export const useUpdater = defineStore('updater', () => {
     if (version.value) {
       dismissedVersion.value = version.value
       writeStored(STORAGE_DISMISSED_KEY, version.value)
+      persistUpdaterStateToDb()
     }
     await dismissUpdate()
   }

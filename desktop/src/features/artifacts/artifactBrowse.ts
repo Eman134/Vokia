@@ -1,3 +1,4 @@
+import { currentLocale } from '../../i18n'
 import type { BacklogColumn, BacklogState } from '../backlog/backlogTypes'
 import { plainSummary } from './artifactsCopy'
 
@@ -34,7 +35,7 @@ const DIACRITICS = /\p{Diacritic}/gu
 const NO_DATE = 0
 
 function normalized(text: string): string {
-  return text.normalize('NFD').replace(DIACRITICS, '').toLocaleLowerCase('pt-BR')
+  return text.normalize('NFD').replace(DIACRITICS, '').toLocaleLowerCase(currentLocale())
 }
 
 export function matchesQuery(entry: BrowsableArtifact, query: string): boolean {

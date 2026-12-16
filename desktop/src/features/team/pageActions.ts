@@ -26,9 +26,6 @@ const PAGE_ACTION_DEFS: Record<RailPage, Array<{ id: string; size?: ComposeSize 
     { id: 'nova-conversa' },
     { id: 'pausar-todos' },
   ],
-  'live-canvas': [
-    { id: 'novo-pedido', size: 'feature' },
-  ],
   canvas: [
     { id: 'novo-artefato' },
     { id: 'gerar-cards' },

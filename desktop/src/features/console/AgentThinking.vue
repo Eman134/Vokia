@@ -110,11 +110,11 @@ const stalledInfo = computed(() =>
   }),
 )
 const stalledLabel = computed(() =>
-  stalledInfo.value ? t('liveCanvas.terminal.stalled', { time: formatStalledDuration(stalledInfo.value.elapsedMs) }) : null,
+  stalledInfo.value ? t('console.stalled', { time: formatStalledDuration(stalledInfo.value.elapsedMs) }) : null,
 )
 const stalledTooltip = computed(() =>
   stalledInfo.value
-    ? t('liveCanvas.terminal.stalledTitle', {
+    ? t('console.stalledTitle', {
         time: formatStalledDuration(stalledInfo.value.elapsedMs),
         command: stalledInfo.value.commandLabel,
       })
@@ -171,7 +171,7 @@ const label = computed(() => {
     />
     <template v-for="(segment, index) in timelineSegments" :key="index">
       <div v-if="segment.kind === 'text'" class="line-clamp-4 min-w-0">
-        <MarkdownText :text="segment.text" />
+        <MarkdownText :text="segment.text" agent-mentions />
       </div>
       <ul
         v-else-if="segment.rows.length > 0"

@@ -7,6 +7,7 @@ use serde::Serialize;
 use super::artifact_kinds::ARTIFACT_KINDS;
 use super::backlog::BACKLOG_LABEL_MAX_CHARS;
 use super::orchestration::FlowProblem;
+use crate::i18n::{self, Locale};
 
 #[derive(Debug)]
 pub enum DbError {
@@ -109,8 +110,8 @@ pub enum DbError {
     PlanStageStarted(String),
     PlanFileTooLarge { max: usize },
     PlanFileNotText,
-    InvalidUsageQuery(String),
-    CrossProjectAccess(String),
+    InvalidUsageQuery(super::usage_analytics::UsageQueryError),
+    CrossProjectAccess(super::history::CrossProjectRef),
     MessageNotFound(i64),
     SprintNotFound(String),
     EmptySprintName,
@@ -188,328 +189,302 @@ impl DbError {
     }
 }
 
-impl fmt::Display for DbError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl DbError {
+    pub fn display(&self, locale: Locale) -> String {
         match self {
-            DbError::Io(path, error) => write!(
-                f,
-                "Não foi possível criar a pasta de dados {}: {error}",
-                path.display()
+            DbError::Io(path, error) => i18n::format(
+                locale,
+                "dbError.io",
+                &[("path", &path.display().to_string()), ("error", &error.to_string())],
             ),
-            DbError::Corrupt(path) => write!(
-                f,
-                "O banco de dados {} está corrompido ou não é um banco válido.",
-                path.display()
+            DbError::Corrupt(path) => i18n::format(
+                locale,
+                "dbError.corrupt",
+                &[("path", &path.display().to_string())],
             ),
-            DbError::Inaccessible(path, error) => write!(
-                f,
-                "Sem acesso ao banco de dados {}: {error}",
-                path.display()
+            DbError::Inaccessible(path, error) => i18n::format(
+                locale,
+                "dbError.inaccessible",
+                &[("path", &path.display().to_string()), ("error", &error.to_string())],
             ),
-            DbError::ReadOnly(path) => write!(
-                f,
-                "Sem acesso ao banco de dados {}: o arquivo está somente leitura.",
-                path.display()
+            DbError::ReadOnly(path) => i18n::format(
+                locale,
+                "dbError.readOnly",
+                &[("path", &path.display().to_string())],
             ),
-            DbError::Sqlite(error) => write!(f, "Erro no banco de dados: {error}"),
-            DbError::Poisoned => write!(
-                f,
-                "O banco de dados ficou inconsistente após uma falha anterior."
-            ),
-            DbError::Unavailable(reason) => write!(f, "{reason}"),
-            DbError::NoSelectedProject => write!(f, "Nenhum projeto está selecionado."),
-            DbError::ProjectNotFound(id) => write!(f, "O projeto {id} não existe."),
-            DbError::ProjectBusy => write!(
-                f,
-                "Há um pedido em andamento neste projeto; aguarde terminar."
-            ),
-            DbError::ProjectHasNoFolder => {
-                write!(f, "Escolha a pasta do projeto antes de fixá-lo.")
+            DbError::Sqlite(error) => {
+                i18n::format(locale, "dbError.sqlite", &[("error", &error.to_string())])
             }
+            DbError::Poisoned => i18n::text(locale, "dbError.poisoned").to_string(),
+            DbError::Unavailable(reason) => reason.clone(),
+            DbError::NoSelectedProject => i18n::text(locale, "dbError.noSelectedProject").to_string(),
+            DbError::ProjectNotFound(id) => {
+                i18n::format(locale, "dbError.projectNotFound", &[("id", &id.to_string())])
+            }
+            DbError::ProjectBusy => i18n::text(locale, "dbError.projectBusy").to_string(),
+            DbError::ProjectHasNoFolder => i18n::text(locale, "dbError.projectHasNoFolder").to_string(),
             DbError::ProjectPathTaken(path) => {
-                write!(f, "Já existe um projeto na pasta {path}.")
+                i18n::format(locale, "dbError.projectPathTaken", &[("path", path)])
             }
-            DbError::InvalidProject(reason) => write!(f, "{reason}"),
+            DbError::InvalidProject(reason) => (*reason).to_string(),
             DbError::InvalidAgent(value) => {
-                write!(
-                    f,
-                    "O banco guarda uma pausa de agente desconhecido: {value}."
-                )
+                i18n::format(locale, "dbError.invalidAgent", &[("value", value)])
             }
-            DbError::InvalidSetting(key, value) => {
-                write!(f, "A configuração {key} não aceita o valor {value:?}.")
-            }
+            DbError::InvalidSetting(key, value) => i18n::format(
+                locale,
+                "dbError.invalidSetting",
+                &[("key", key), ("value", &format!("{value:?}"))],
+            ),
             DbError::ChannelNameTaken(name) => {
-                write!(f, "Já existe um canal #{name} neste projeto.")
+                i18n::format(locale, "dbError.channelNameTaken", &[("name", name)])
             }
-            DbError::ChannelNotFound => write!(f, "Canal não encontrado."),
-            DbError::InvalidPermissionLevel(value) => {
-                write!(f, "O nível de permissão {value:?} não existe.")
-            }
-            DbError::InvalidBacklogColumn(value) => {
-                write!(f, "O backlog não tem a coluna {value:?}.")
-            }
-            DbError::ColumnNotMovable(value) => {
-                write!(
-                    f,
-                    "A coluna {value:?} é automática e não aceita movimento manual."
-                )
-            }
-            DbError::InvalidBacklogPriority(value) => {
-                write!(
-                    f,
-                    "A prioridade {value:?} não é válida. Use Baixa, Média, Alta, Urgente ou vazio para limpar."
-                )
-            }
-            DbError::InvalidBacklogReorder(reason) => f.write_str(reason),
-            DbError::InvalidBacklogState(value) => {
-                write!(f, "O item do backlog não aceita o estado {value:?}.")
-            }
-            DbError::InvalidBacklogType(value) => {
-                write!(f, "O item do backlog não aceita o tipo {value:?}.")
-            }
-            DbError::InvalidMicroTaskStatus(value) => {
-                write!(f, "A micro-tarefa não aceita o status {value:?}.")
-            }
-            DbError::InvalidPlanState(value) => {
-                write!(f, "O plano do item não aceita o estado {value:?}.")
-            }
-            DbError::InvalidPlanAgent(value) => {
-                write!(f, "O plano do item não aceita o agente {value:?}.")
-            }
-            DbError::InvalidBacklogPlan(reason) => write!(f, "{reason}"),
+            DbError::ChannelNotFound => i18n::text(locale, "dbError.channelNotFound").to_string(),
+            DbError::InvalidPermissionLevel(value) => i18n::format(
+                locale,
+                "dbError.invalidPermissionLevel",
+                &[("value", &format!("{value:?}"))],
+            ),
+            DbError::InvalidBacklogColumn(value) => i18n::format(
+                locale,
+                "dbError.invalidBacklogColumn",
+                &[("value", &format!("{value:?}"))],
+            ),
+            DbError::ColumnNotMovable(value) => i18n::format(
+                locale,
+                "dbError.columnNotMovable",
+                &[("value", &format!("{value:?}"))],
+            ),
+            DbError::InvalidBacklogPriority(value) => i18n::format(
+                locale,
+                "dbError.invalidBacklogPriority",
+                &[("value", &format!("{value:?}"))],
+            ),
+            DbError::InvalidBacklogReorder(reason) => reason.clone(),
+            DbError::InvalidBacklogState(value) => i18n::format(
+                locale,
+                "dbError.invalidBacklogState",
+                &[("value", &format!("{value:?}"))],
+            ),
+            DbError::InvalidBacklogType(value) => i18n::format(
+                locale,
+                "dbError.invalidBacklogType",
+                &[("value", &format!("{value:?}"))],
+            ),
+            DbError::InvalidMicroTaskStatus(value) => i18n::format(
+                locale,
+                "dbError.invalidMicroTaskStatus",
+                &[("value", &format!("{value:?}"))],
+            ),
+            DbError::InvalidPlanState(value) => i18n::format(
+                locale,
+                "dbError.invalidPlanState",
+                &[("value", &format!("{value:?}"))],
+            ),
+            DbError::InvalidPlanAgent(value) => i18n::format(
+                locale,
+                "dbError.invalidPlanAgent",
+                &[("value", &format!("{value:?}"))],
+            ),
+            DbError::InvalidBacklogPlan(reason) => (*reason).to_string(),
             DbError::BacklogItemNotFound(id) => {
-                write!(f, "O item {id} não existe no backlog deste projeto.")
+                i18n::format(locale, "dbError.backlogItemNotFound", &[("id", id)])
             }
-            DbError::BacklogLabelLength => write!(
-                f,
-                "A etiqueta precisa ter de 1 a {BACKLOG_LABEL_MAX_CHARS} caracteres."
+            DbError::BacklogLabelLength => i18n::format(
+                locale,
+                "dbError.backlogLabelLength",
+                &[("max", &BACKLOG_LABEL_MAX_CHARS.to_string())],
             ),
             DbError::DuplicateBacklogLabel(label) => {
-                write!(f, "A etiqueta {label} já existe neste item.")
+                i18n::format(locale, "dbError.duplicateBacklogLabel", &[("label", label)])
             }
             DbError::BacklogLabelNotFound(label) => {
-                write!(f, "O item não tem a etiqueta {label}.")
+                i18n::format(locale, "dbError.backlogLabelNotFound", &[("label", label)])
             }
             DbError::InvalidGitRefKind(kind) => {
-                write!(f, "Tipo de referência Git inválido: {kind} (use commit, branch ou pr).")
+                i18n::format(locale, "dbError.invalidGitRefKind", &[("kind", kind)])
             }
-            DbError::EmptyGitRef => {
-                write!(f, "A referência Git não pode ser vazia.")
-            }
+            DbError::EmptyGitRef => i18n::text(locale, "dbError.emptyGitRef").to_string(),
             DbError::DuplicateGitRef(id) => {
-                write!(f, "A referência {id} já está vinculada a este item.")
+                i18n::format(locale, "dbError.duplicateGitRef", &[("id", id)])
             }
             DbError::GitRefNotFound(id) => {
-                write!(f, "A referência {id} não está vinculada a este item.")
+                i18n::format(locale, "dbError.gitRefNotFound", &[("id", id)])
             }
-            DbError::ResponsibleNotAllowed(item_id) => write!(
-                f,
-                "Só o Ember ou o responsável atual pode trocar o responsável do card {item_id}."
-            ),
+            DbError::ResponsibleNotAllowed(item_id) => {
+                i18n::format(locale, "dbError.responsibleNotAllowed", &[("id", item_id)])
+            }
             DbError::ResponsibleOutsideTeam(agent) => {
-                write!(f, "O agente {agent} não faz parte do elenco.")
+                i18n::format(locale, "dbError.responsibleOutsideTeam", &[("agent", agent)])
             }
-            DbError::AgentHasPosition(message) => f.write_str(message),
-            DbError::BacklogItemArchived => write!(f, "O item já está arquivado."),
-            DbError::BacklogItemNotArchived => write!(f, "O item não está arquivado."),
-            DbError::BacklogDeleteInProgress => {
-                write!(f, "Um item em andamento não pode ser removido.")
-            }
-            DbError::BacklogDeleteWithPlan => write!(
-                f,
-                "O item tem plano; remova o plano antes de excluir o item."
-            ),
-            DbError::BacklogItemData { item_id, reason } => write!(
-                f,
-                "Os dados do item {item_id} do backlog são inválidos: {reason}"
+            DbError::AgentHasPosition(message) => message.clone(),
+            DbError::BacklogItemArchived => i18n::text(locale, "dbError.backlogItemArchived").to_string(),
+            DbError::BacklogItemNotArchived => i18n::text(locale, "dbError.backlogItemNotArchived").to_string(),
+            DbError::BacklogDeleteInProgress => i18n::text(locale, "dbError.backlogDeleteInProgress").to_string(),
+            DbError::BacklogDeleteWithPlan => i18n::text(locale, "dbError.backlogDeleteWithPlan").to_string(),
+            DbError::BacklogItemData { item_id, reason } => i18n::format(
+                locale,
+                "dbError.backlogItemData",
+                &[("id", item_id), ("reason", reason)],
             ),
             DbError::MessageActivityData(reason) => {
-                write!(f, "A atividade da mensagem é inválida: {reason}")
+                i18n::format(locale, "dbError.messageActivityData", &[("reason", reason)])
             }
             DbError::MessageProposalData(reason) => {
-                write!(f, "O pedido proposto na mensagem é inválido: {reason}")
+                i18n::format(locale, "dbError.messageProposalData", &[("reason", reason)])
             }
-            DbError::EmptyCardTitle => write!(f, "O título do card não pode ser vazio."),
+            DbError::EmptyCardTitle => i18n::text(locale, "dbError.emptyCardTitle").to_string(),
             DbError::DuplicateCardTitle(id) => {
-                write!(f, "Já existe o card {id} com esse título.")
+                i18n::format(locale, "dbError.duplicateCardTitle", &[("id", id)])
             }
-            DbError::CurrentCardTitle(id) => write!(
-                f,
-                "O card {id} já é o card deste pedido: atualize-o com update_card (e save_item_plan) em vez de criar outro."
-            ),
-            DbError::InvalidBacklogOrigin(value) => write!(f, "A origem {value} não existe."),
-            DbError::AgentOriginNotAllowed => {
-                write!(f, "A origem agente só vale para card criado por agente.")
+            DbError::CurrentCardTitle(id) => {
+                i18n::format(locale, "dbError.currentCardTitle", &[("id", id)])
             }
+            DbError::InvalidBacklogOrigin(value) => {
+                i18n::format(locale, "dbError.invalidBacklogOrigin", &[("value", value)])
+            }
+            DbError::AgentOriginNotAllowed => i18n::text(locale, "dbError.agentOriginNotAllowed").to_string(),
             DbError::AgentForbiddenColumn(column) => {
-                write!(f, "Agente não move card para {column}.")
+                i18n::format(locale, "dbError.agentForbiddenColumn", &[("column", column)])
             }
-            DbError::CardClosed(id) => write!(f, "O card {id} já está em Done."),
-            DbError::CardNotOwned(id) => {
-                write!(f, "O card {id} não é seu nem do pedido atual.")
-            }
-            DbError::CardInReady(id) => {
-                write!(f, "O card {id} está em Ready: só o usuário altera.")
-            }
-            DbError::InvalidOrchestrationField { field, value } => write!(
-                f,
-                "O campo {field} da orquestração não aceita o valor {value:?}."
+            DbError::CardClosed(id) => i18n::format(locale, "dbError.cardClosed", &[("id", id)]),
+            DbError::CardNotOwned(id) => i18n::format(locale, "dbError.cardNotOwned", &[("id", id)]),
+            DbError::CardInReady(id) => i18n::format(locale, "dbError.cardInReady", &[("id", id)]),
+            DbError::InvalidOrchestrationField { field, value } => i18n::format(
+                locale,
+                "dbError.invalidOrchestrationField",
+                &[("field", field), ("value", &format!("{value:?}"))],
             ),
-            DbError::OrchestrationOutOfRange { field, min, max } => write!(
-                f,
-                "O campo {field} da orquestração deve ficar entre {min} e {max}."
+            DbError::OrchestrationOutOfRange { field, min, max } => i18n::format(
+                locale,
+                "dbError.orchestrationOutOfRange",
+                &[("field", field), ("min", &min.to_string()), ("max", &max.to_string())],
             ),
-            DbError::OrchestrationInstructionsTooLong { max } => {
-                write!(f, "As instruções aceitam até {max} caracteres.")
-            }
-            DbError::OrchestrationNameEmpty => {
-                write!(f, "O nome precisa ter letras ou números.")
-            }
-            DbError::ReservedLayerName(name) => write!(
-                f,
-                "{name:?} é o nó Você e não pode ser o nome de uma camada."
+            DbError::OrchestrationInstructionsTooLong { max } => i18n::format(
+                locale,
+                "dbError.orchestrationInstructionsTooLong",
+                &[("max", &max.to_string())],
+            ),
+            DbError::OrchestrationNameEmpty => i18n::text(locale, "dbError.orchestrationNameEmpty").to_string(),
+            DbError::ReservedLayerName(name) => i18n::format(
+                locale,
+                "dbError.reservedLayerName",
+                &[("name", &format!("{name:?}"))],
             ),
             DbError::LayerNameTaken(id) => {
-                write!(
-                    f,
-                    "Já existe uma camada com o identificador {id} neste projeto."
-                )
+                i18n::format(locale, "dbError.layerNameTaken", &[("id", id)])
             }
-            DbError::LayerNotFound(id) => write!(f, "A camada {id} não existe neste projeto."),
-            DbError::LayerHasAgents(id) => write!(
-                f,
-                "A camada {id} tem agentes posicionados: mova os agentes antes de excluí-la."
-            ),
-            DbError::LayerOrderInvalid => write!(
-                f,
-                "A nova ordem precisa listar cada camada do projeto uma única vez."
-            ),
-            DbError::TeamNameTaken(id) => {
-                write!(
-                    f,
-                    "Já existe um time com o identificador {id} neste projeto."
-                )
-            }
-            DbError::TeamNotFound(id) => write!(f, "O time {id} não existe neste projeto."),
-            DbError::FlowInvalid(problems) => {
-                let messages: Vec<&str> = problems
-                    .iter()
-                    .map(|problem| problem.message.as_str())
-                    .collect();
-                f.write_str(&messages.join(" "))
-            }
-            DbError::ReturnMotiveRequired => write!(f, "Informe o motivo da devolução."),
+            DbError::LayerNotFound(id) => i18n::format(locale, "dbError.layerNotFound", &[("id", id)]),
+            DbError::LayerHasAgents(id) => i18n::format(locale, "dbError.layerHasAgents", &[("id", id)]),
+            DbError::LayerOrderInvalid => i18n::text(locale, "dbError.layerOrderInvalid").to_string(),
+            DbError::TeamNameTaken(id) => i18n::format(locale, "dbError.teamNameTaken", &[("id", id)]),
+            DbError::TeamNotFound(id) => i18n::format(locale, "dbError.teamNotFound", &[("id", id)]),
+            DbError::FlowInvalid(problems) => problems
+                .iter()
+                .map(|problem| problem.message.as_str())
+                .collect::<Vec<_>>()
+                .join(" "),
+            DbError::ReturnMotiveRequired => i18n::text(locale, "dbError.returnMotiveRequired").to_string(),
             DbError::InvalidClosedBy(closer) => {
-                write!(
-                    f,
-                    "Quem concluiu o card precisa ser usuario ou automatico, não {closer}."
-                )
+                i18n::format(locale, "dbError.invalidClosedBy", &[("closer", closer)])
             }
             DbError::FlowNodeOutsideTeam(agent) => {
-                write!(f, "O agente {agent} não está posicionado neste time.")
+                i18n::format(locale, "dbError.flowNodeOutsideTeam", &[("agent", agent)])
             }
-            DbError::OrchestratorNotPlaceable => write!(
-                f,
-                "O orquestrador geral não pode ser posicionado em time ou camada."
-            ),
-            DbError::OrchestratorNotLeader => {
-                write!(f, "O orquestrador geral não pode conduzir um time.")
-            }
+            DbError::OrchestratorNotPlaceable => i18n::text(locale, "dbError.orchestratorNotPlaceable").to_string(),
+            DbError::OrchestratorNotLeader => i18n::text(locale, "dbError.orchestratorNotLeader").to_string(),
             DbError::RunNotInterrupted(id) => {
-                write!(f, "O pedido {id} não está mais interrompido.")
+                i18n::format(locale, "dbError.runNotInterrupted", &[("id", &id.to_string())])
             }
             DbError::ArtifactNotFound(id) => {
-                write!(f, "O artefato {id} não existe neste projeto.")
+                i18n::format(locale, "dbError.artifactNotFound", &[("id", id)])
             }
             DbError::ArtifactGroupNotFound(id) => {
-                write!(f, "O grupo de artefatos {id} não existe neste projeto.")
+                i18n::format(locale, "dbError.artifactGroupNotFound", &[("id", id)])
             }
             DbError::CriterionNotFound(id) => {
-                write!(f, "O critério {id} não existe neste plano.")
+                i18n::format(locale, "dbError.criterionNotFound", &[("id", id)])
             }
             DbError::UnknownArtifactKind(kind) => {
                 let kinds: Vec<&str> = ARTIFACT_KINDS.iter().map(|known| known.kind).collect();
-                write!(
-                    f,
-                    "Tipo de artefato desconhecido: {kind}. Use {}.",
-                    kinds.join(", ")
+                i18n::format(
+                    locale,
+                    "dbError.unknownArtifactKind",
+                    &[("kind", kind), ("kinds", &kinds.join(", "))],
                 )
             }
             DbError::ArtifactReadOnly(id) => {
-                write!(f, "O artefato {id} é um plano e não pode ser alterado aqui; edite o plano pelo card.")
+                i18n::format(locale, "dbError.artifactReadOnly", &[("id", id)])
             }
             DbError::ArtifactConflict(id) => {
-                write!(f, "O artefato {id} foi alterado depois da sua leitura; recarregue e tente de novo.")
+                i18n::format(locale, "dbError.artifactConflict", &[("id", id)])
             }
             DbError::ArtifactCheckNotFound(index) => {
-                write!(f, "O artefato não tem o item de checklist de índice {index}.")
+                i18n::format(locale, "dbError.artifactCheckNotFound", &[("index", &index.to_string())])
             }
-            DbError::ArtifactFieldTooLong { field, max } => {
-                write!(f, "O campo {field} do artefato passa de {max} caracteres.")
-            }
-            DbError::EmptyArtifactTitle => write!(f, "O título do artefato não pode ficar vazio."),
-            DbError::EmptyArtifactGroupName => write!(f, "O nome do grupo de artefatos não pode ficar vazio."),
-            DbError::MissingArtifactFilePath => {
-                write!(f, "Artefatos do tipo 'arquivo' exigem o caminho do arquivo local (filePath).")
-            }
-            DbError::EmptyArtifactPatch => {
-                write!(f, "Informe ao menos um campo para atualizar o artefato.")
-            }
-            DbError::EmptyArtifactGroupPatch => {
-                write!(f, "Informe ao menos um campo para atualizar o grupo de artefatos.")
-            }
-            DbError::PlanNotFound => write!(f, "Este item não tem um plano próprio para editar."),
+            DbError::ArtifactFieldTooLong { field, max } => i18n::format(
+                locale,
+                "dbError.artifactFieldTooLong",
+                &[("field", field), ("max", &max.to_string())],
+            ),
+            DbError::EmptyArtifactTitle => i18n::text(locale, "dbError.emptyArtifactTitle").to_string(),
+            DbError::EmptyArtifactGroupName => i18n::text(locale, "dbError.emptyArtifactGroupName").to_string(),
+            DbError::MissingArtifactFilePath => i18n::text(locale, "dbError.missingArtifactFilePath").to_string(),
+            DbError::EmptyArtifactPatch => i18n::text(locale, "dbError.emptyArtifactPatch").to_string(),
+            DbError::EmptyArtifactGroupPatch => i18n::text(locale, "dbError.emptyArtifactGroupPatch").to_string(),
+            DbError::PlanNotFound => i18n::text(locale, "dbError.planNotFound").to_string(),
             DbError::PlanStageStarted(id) => {
-                write!(f, "A etapa {id} já foi iniciada e não pode ser removida do plano.")
+                i18n::format(locale, "dbError.planStageStarted", &[("id", id)])
             }
             DbError::PlanFileTooLarge { max } => {
-                write!(f, "O arquivo passa de {max} bytes; escolha um arquivo menor.")
+                i18n::format(locale, "dbError.planFileTooLarge", &[("max", &max.to_string())])
             }
-            DbError::PlanFileNotText => write!(f, "O arquivo não é um texto UTF-8 legível."),
-            DbError::InvalidUsageQuery(reason) => f.write_str(reason),
-            DbError::CrossProjectAccess(reason) => f.write_str(reason),
+            DbError::PlanFileNotText => i18n::text(locale, "dbError.planFileNotText").to_string(),
+            DbError::InvalidUsageQuery(reason) => reason.localized(locale),
+            DbError::CrossProjectAccess(target) => {
+                let (key, id) = match target {
+                    super::history::CrossProjectRef::Message(id) => ("dbError.crossProject.message", id),
+                    super::history::CrossProjectRef::Cursor(id) => ("dbError.crossProject.cursor", id),
+                };
+                i18n::format(locale, key, &[("id", &id.to_string())])
+            }
             DbError::TaskExecutionNotFound(id) => {
-                write!(f, "O card {id} não tem execução em andamento.")
+                i18n::format(locale, "dbError.taskExecutionNotFound", &[("id", id)])
             }
             DbError::NotPlanStage(id) => {
-                write!(f, "{id} não é uma etapa de plano; só etapas aceitam ponto de revisão.")
+                i18n::format(locale, "dbError.notPlanStage", &[("id", id)])
             }
             DbError::DecisionData(reason) => {
-                write!(f, "Não foi possível gravar as opções da decisão: {reason}")
+                i18n::format(locale, "dbError.decisionData", &[("reason", reason)])
             }
             DbError::MessageNotFound(id) => {
-                write!(f, "A mensagem {id} não existe neste projeto.")
+                i18n::format(locale, "dbError.messageNotFound", &[("id", &id.to_string())])
             }
             DbError::SprintNotFound(id) => {
-                write!(f, "A sprint {id} não existe neste projeto.")
+                i18n::format(locale, "dbError.sprintNotFound", &[("id", id)])
             }
-            DbError::EmptySprintName => write!(f, "O nome da sprint não pode ficar vazio."),
-            DbError::SprintFieldTooLong { field, max } => {
-                write!(f, "O campo {field} da sprint passa de {max} caracteres.")
-            }
-            DbError::InvalidSprintStatus(status) => {
-                write!(
-                    f,
-                    "A sprint não aceita o estado {status:?}. Use planejada, ativa ou encerrada."
-                )
-            }
-            DbError::InvalidSprintPeriod => {
-                write!(
-                    f,
-                    "A data de término da sprint não pode ser anterior à data de início."
-                )
-            }
+            DbError::EmptySprintName => i18n::text(locale, "dbError.emptySprintName").to_string(),
+            DbError::SprintFieldTooLong { field, max } => i18n::format(
+                locale,
+                "dbError.sprintFieldTooLong",
+                &[("field", field), ("max", &max.to_string())],
+            ),
+            DbError::InvalidSprintStatus(status) => i18n::format(
+                locale,
+                "dbError.invalidSprintStatus",
+                &[("status", &format!("{status:?}"))],
+            ),
+            DbError::InvalidSprintPeriod => i18n::text(locale, "dbError.invalidSprintPeriod").to_string(),
             DbError::ActiveSprintExists(id) => {
-                write!(
-                    f,
-                    "Já existe a sprint ativa {id} neste projeto; encerre-a antes de ativar outra."
-                )
+                i18n::format(locale, "dbError.activeSprintExists", &[("id", id)])
             }
-            DbError::SprintClosed(id) => {
-                write!(f, "A sprint {id} está encerrada e não aceita novos vínculos.")
-            }
+            DbError::SprintClosed(id) => i18n::format(locale, "dbError.sprintClosed", &[("id", id)]),
         }
+    }
+}
+
+impl fmt::Display for DbError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.display(Locale::PtBr))
     }
 }
 

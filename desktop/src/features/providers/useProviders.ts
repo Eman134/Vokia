@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { onEvent } from '../team/eventRegistry'
 import { useRoster } from '../team/useRoster'
@@ -7,11 +7,13 @@ import {
   buildSetupPrompt,
   cancelProviderLogin,
   checkProviderStatus,
+  checkProviderUpdates,
   deleteProvider,
   deleteProviderEnv,
   discoverProviderModels,
   getProviderLoginState,
   inspectCli,
+  installProviderUpdate,
   listProviderEnv,
   listProviders,
   logoutProvider,
@@ -23,11 +25,13 @@ import {
   testProviderConfig,
   type DiscoverModelsResult,
   type InspectCliResult,
+  type InstallProviderUpdateResult,
   type ProviderConfig,
   type ProviderEnvVarView,
   type ProviderLoginState,
   type ProviderLogoutResult,
   type ProviderStatusSummary,
+  type ProviderUpdateInfo,
   type ProviderWithStatus,
   type TestProviderResult,
 } from './providersApi'
@@ -42,8 +46,19 @@ export const useProviders = defineStore('providers', () => {
   const error = ref<string | null>(null)
 
   const discoveredOnce = ref<Record<string, boolean>>({})
+  const updates = ref<ProviderUpdateInfo[]>([])
+  const checkingUpdates = ref(false)
+  const installingUpdates = ref<Record<string, boolean>>({})
+  const updateErrors = ref<Record<string, string>>({})
+  const updatePopupDismissed = ref(false)
+  const startupSyncStarted = ref(false)
   const setupOpen = ref(false)
   const setupInitialProvider = ref('')
+
+  const availableUpdates = computed(() => updates.value.filter((item) => item.hasUpdate))
+  const showUpdatePopup = computed(
+    () => !updatePopupDismissed.value && availableUpdates.value.length > 0,
+  )
 
   function openSetup(provider?: string): void {
     setupInitialProvider.value = provider?.trim() ?? ''
@@ -227,6 +242,89 @@ export const useProviders = defineStore('providers', () => {
     return view
   }
 
+  async function checkUpdates(id?: string): Promise<ProviderUpdateInfo[]> {
+    checkingUpdates.value = true
+    try {
+      const result = await checkProviderUpdates(id)
+      if (!id) {
+        updates.value = result
+      } else {
+        const byId = new Map(result.map((entry) => [entry.id, entry]))
+        const merged = updates.value.map((entry) => byId.get(entry.id) ?? entry)
+        for (const entry of result) {
+          if (!merged.some((item) => item.id === entry.id)) {
+            merged.push(entry)
+          }
+        }
+        updates.value = merged
+      }
+      if (result.some((item) => item.hasUpdate)) {
+        updatePopupDismissed.value = false
+      }
+      return result
+    } finally {
+      checkingUpdates.value = false
+    }
+  }
+
+  async function installUpdate(id: string): Promise<InstallProviderUpdateResult> {
+    installingUpdates.value = { ...installingUpdates.value, [id]: true }
+    const nextErrors = { ...updateErrors.value }
+    delete nextErrors[id]
+    updateErrors.value = nextErrors
+    try {
+      const result = await installProviderUpdate(id)
+      if (result.ok) {
+        updates.value = updates.value.map((entry) =>
+          entry.id === id
+            ? {
+                ...entry,
+                currentVersion: result.currentVersion ?? entry.latestVersion,
+                hasUpdate: false,
+                error: null,
+              }
+            : entry,
+        )
+        await Promise.allSettled([load(), checkStatus(id)])
+      } else {
+        updateErrors.value = {
+          ...updateErrors.value,
+          [id]: result.error || result.output || 'Update failed',
+        }
+      }
+      return result
+    } catch (err) {
+      updateErrors.value = { ...updateErrors.value, [id]: String(err) }
+      throw err
+    } finally {
+      installingUpdates.value = { ...installingUpdates.value, [id]: false }
+    }
+  }
+
+  async function installAllUpdates(): Promise<void> {
+    const targets = availableUpdates.value.map((item) => item.id)
+    for (const id of targets) {
+      await installUpdate(id).catch(() => {})
+    }
+  }
+
+  function dismissUpdatePopup(): void {
+    updatePopupDismissed.value = true
+  }
+
+  async function startStartupSync(): Promise<void> {
+    if (startupSyncStarted.value) return
+    startupSyncStarted.value = true
+    try {
+      await load()
+      await checkStatus().catch(() => {})
+      void discoverAllInstalled().catch(() => {})
+      void checkUpdates().catch(() => {})
+    } catch {
+      // Falha pontual no startup não deve travar a UI.
+    }
+  }
+
   async function deleteEnv(id: string, key: string): Promise<boolean> {
     const removed = await deleteProviderEnv(id, key)
     await checkStatus(id).catch(() => {})
@@ -240,6 +338,12 @@ export const useProviders = defineStore('providers', () => {
     checkingStatus,
     error,
     discoveredOnce,
+    updates,
+    availableUpdates,
+    checkingUpdates,
+    installingUpdates,
+    updateErrors,
+    showUpdatePopup,
     setupOpen,
     setupInitialProvider,
     openSetup,
@@ -249,6 +353,11 @@ export const useProviders = defineStore('providers', () => {
     checkStatus,
     discover,
     discoverAllInstalled,
+    checkUpdates,
+    installUpdate,
+    installAllUpdates,
+    dismissUpdatePopup,
+    startStartupSync,
     save,
     remove,
     inspect,

@@ -100,17 +100,32 @@ pub async fn inspect_github_repo(raw: &str) -> Result<GithubRepoInfo, ProjectErr
         {
             ProjectError::new(
                 ErrorCode::RepoNotFound,
-                format!("O repositório {full_name} não existe ou você não tem acesso."),
+                crate::i18n::format(
+                    crate::i18n::Locale::PtBr,
+                    "projects.repoNotFoundOrNoAccess",
+                    &[("repo", &full_name)],
+                ),
             )
         } else {
-            ProjectError::new(ErrorCode::GhFailed, format!("O gh falhou: {stderr}"))
+            ProjectError::new(
+                ErrorCode::GhFailed,
+                crate::i18n::format(
+                    crate::i18n::Locale::PtBr,
+                    "projects.ghFailedOutput",
+                    &[("detail", &stderr)],
+                ),
+            )
         };
         return Err(code.with_repo(full_name));
     }
     let view: GhRepoView = serde_json::from_slice(&output.stdout).map_err(|error| {
         ProjectError::new(
             ErrorCode::GhFailed,
-            format!("Resposta inesperada do gh: {error}"),
+            crate::i18n::format(
+                crate::i18n::Locale::PtBr,
+                "projects.ghUnexpectedResponse",
+                &[("error", &error.to_string())],
+            ),
         )
     })?;
     Ok(GithubRepoInfo {
@@ -137,7 +152,11 @@ pub(super) async fn create_from_github(
     if destination.exists() {
         return Err(ProjectError::new(
             ErrorCode::DestinationExists,
-            format!("A pasta de destino {destination_text} já existe."),
+            crate::i18n::format(
+                crate::i18n::Locale::PtBr,
+                "projects.destFolderExists",
+                &[("path", &destination_text)],
+            ),
         )
         .with_path(destination_text));
     }
@@ -204,15 +223,27 @@ async fn clone_repo(
         Ok(output) if output.status.success() => return Ok(()),
         Ok(output) => ProjectError::new(
             ErrorCode::CloneFailed,
-            format!("Não foi possível clonar {full_name}: {}", tail(&output)),
+            crate::i18n::format(
+                crate::i18n::Locale::PtBr,
+                "projects.cloneFailedOutput",
+                &[("repo", &full_name), ("detail", &tail(&output))],
+            ),
         ),
         Err(RunError::TimedOut) => ProjectError::new(
             ErrorCode::CloneTimeout,
-            format!("O clone de {full_name} passou de 10 minutos e foi cancelado."),
+            crate::i18n::format(
+                crate::i18n::Locale::PtBr,
+                "projects.cloneTimeout",
+                &[("repo", &full_name)],
+            ),
         ),
         Err(RunError::Spawn(error)) => ProjectError::new(
             ErrorCode::CloneFailed,
-            format!("Não foi possível clonar {full_name}: {error}"),
+            crate::i18n::format(
+                crate::i18n::Locale::PtBr,
+                "projects.cloneFailedError",
+                &[("repo", &full_name), ("error", &error.to_string())],
+            ),
         ),
     };
     discard(Path::new(destination));
@@ -234,7 +265,11 @@ async fn switch_branch(
 fn branch_not_found(full_name: &str, branch: &str) -> ProjectError {
     ProjectError::new(
         ErrorCode::BranchNotFound,
-        format!("A branch {branch} não existe em {full_name}."),
+        crate::i18n::format(
+            crate::i18n::Locale::PtBr,
+            "projects.branchNotFoundInRepo",
+            &[("branch", branch), ("repo", full_name)],
+        ),
     )
     .with_repo(full_name)
     .with_branch(branch)
@@ -253,7 +288,7 @@ fn locate_gh() -> Result<PathBuf, ProjectError> {
     locate(
         GH_PROGRAM,
         ErrorCode::GhNotInstalled,
-        "O GitHub CLI (gh) não está instalado ou não está no PATH.",
+        crate::i18n::text(crate::i18n::Locale::PtBr, "projects.ghMissing"),
     )
 }
 
@@ -266,7 +301,7 @@ async fn ensure_authenticated(gh: &Path) -> Result<(), ProjectError> {
     } else {
         Err(ProjectError::new(
             ErrorCode::GhNotAuthenticated,
-            "O GitHub CLI não está autenticado. Rode gh auth login.",
+            crate::i18n::text(crate::i18n::Locale::PtBr, "projects.ghNotAuthenticated"),
         ))
     }
 }
@@ -274,18 +309,23 @@ async fn ensure_authenticated(gh: &Path) -> Result<(), ProjectError> {
 fn invalid_repo_ref() -> ProjectError {
     ProjectError::new(
         ErrorCode::InvalidRepoRef,
-        "Referência de repositório inválida: use owner/nome ou o link do GitHub.",
+        crate::i18n::text(crate::i18n::Locale::PtBr, "projects.invalidRepoRef"),
     )
 }
 
 fn gh_run_error(error: RunError) -> ProjectError {
     match error {
-        RunError::TimedOut => {
-            ProjectError::new(ErrorCode::GhFailed, "O gh não respondeu em 30 segundos.")
-        }
+        RunError::TimedOut => ProjectError::new(
+            ErrorCode::GhFailed,
+            crate::i18n::text(crate::i18n::Locale::PtBr, "projects.ghTimedOut"),
+        ),
         RunError::Spawn(error) => ProjectError::new(
             ErrorCode::GhFailed,
-            format!("Não foi possível executar o gh: {error}"),
+            crate::i18n::format(
+                crate::i18n::Locale::PtBr,
+                "projects.ghExecFailed",
+                &[("error", &error.to_string())],
+            ),
         ),
     }
 }

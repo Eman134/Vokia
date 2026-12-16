@@ -1,5 +1,5 @@
 import type UiBadge from '../../ui/UiBadge.vue'
-import { i18n } from '../../i18n'
+import { currentLocale, i18n } from '../../i18n'
 import { COLUMN_LABEL, type TaskCardAction, type BacklogColumn, type BacklogOrigin, type BacklogState } from './backlogTypes'
 import type { TaskStageState } from '../orchestration/orchestrationTypes'
 import type { BreakdownStatus } from './planBreakdown'
@@ -67,7 +67,7 @@ export const DONE_COLUMN_NAME = 'Done'
 export const CLOSED_BY_AUTOMATIC = 'automatico'
 
 function chipLabel(column: BacklogColumn): string {
-  return COLUMN_LABEL[column].toLocaleLowerCase('pt-BR')
+  return COLUMN_LABEL[column].toLocaleLowerCase(currentLocale())
 }
 
 export const COLUMN_CHIP: Partial<Record<BacklogColumn, { label: string; status: BadgeStatus }>> = {

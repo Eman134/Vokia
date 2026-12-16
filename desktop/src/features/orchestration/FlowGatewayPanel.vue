@@ -3,6 +3,7 @@ import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiSegmented from '../../ui/UiSegmented.vue'
 import UiSelect from '../../ui/UiSelect.vue'
 import UiSwitch from '../../ui/UiSwitch.vue'
+import { gatewayKindLabel, gatewayLabel } from './gatewayLabels'
 import { EVENT_OPTIONS, VIEW_COPY } from './orchestrationLabels'
 import { GATEWAY_KIND_VALUES, type GatewayKind, type WhenEvent } from './orchestrationTypes'
 
@@ -27,7 +28,7 @@ const emit = defineEmits<{
 
 const KIND_OPTIONS = GATEWAY_KIND_VALUES.map((value) => ({
   value,
-  label: value === 'paralelo' ? VIEW_COPY.gatewayKindParallel : VIEW_COPY.gatewayKindExclusive,
+  label: gatewayKindLabel(value),
 }))
 </script>
 
@@ -35,7 +36,7 @@ const KIND_OPTIONS = GATEWAY_KIND_VALUES.map((value) => ({
   <section class="flex min-w-0 flex-col gap-4 rounded-md border border-line bg-surface p-5 shadow-paper">
     <header class="flex items-center justify-between gap-3 border-b border-line/60 pb-3">
       <h3 class="truncate text-control font-bold text-ink">
-        {{ kind === 'paralelo' ? VIEW_COPY.gatewayParallel : VIEW_COPY.gatewayExclusive }}
+        {{ gatewayLabel(kind) }}
       </h3>
       <div class="flex shrink-0 items-center gap-1">
         <button

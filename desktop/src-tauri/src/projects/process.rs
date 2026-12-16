@@ -37,11 +37,16 @@ pub(super) async fn git_output(
         .map_err(|error| match error {
             RunError::Spawn(error) => ProjectError::new(
                 ErrorCode::GitNotInstalled,
-                format!("Não foi possível executar o git: {error}"),
+                crate::i18n::format(
+                    crate::i18n::Locale::PtBr,
+                    "projects.gitExecFailed",
+                    &[("error", &error.to_string())],
+                ),
             ),
-            RunError::TimedOut => {
-                ProjectError::new(ErrorCode::GitNotInstalled, "O git não respondeu.")
-            }
+            RunError::TimedOut => ProjectError::new(
+                ErrorCode::GitNotInstalled,
+                crate::i18n::text(crate::i18n::Locale::PtBr, "projects.gitTimedOut"),
+            ),
         })?;
     Ok(output
         .status

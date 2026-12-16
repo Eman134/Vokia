@@ -113,7 +113,7 @@ impl CreateGuard {
             .map_err(|_| {
                 ProjectError::new(
                     ErrorCode::CreateInProgress,
-                    "Já existe uma criação de projeto em andamento.",
+                    crate::i18n::text(crate::i18n::Locale::PtBr, "projects.creationInProgress"),
                 )
             })
     }
@@ -144,7 +144,7 @@ fn ensure_known_icon(symbol: &str) -> Result<(), ProjectError> {
     }
     Err(ProjectError::new(
         ErrorCode::InvalidIcon,
-        "O ícone do projeto não está no catálogo.",
+        crate::i18n::text(crate::i18n::Locale::PtBr, "projects.invalidIcon"),
     ))
 }
 
@@ -160,7 +160,7 @@ fn ensure_known_color(color: &str) -> Result<(), ProjectError> {
     }
     Err(ProjectError::new(
         ErrorCode::InvalidColor,
-        "A cor do projeto não está na paleta.",
+        crate::i18n::text(crate::i18n::Locale::PtBr, "projects.invalidColor"),
     ))
 }
 

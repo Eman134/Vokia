@@ -113,7 +113,7 @@ onUnmounted(() => {
             {{ t('team.btw.thinking') }}
           </span>
           <div v-else-if="session.status === 'done'" class="max-h-72 overflow-y-auto border-t border-line pt-2 text-small text-ink">
-            <MarkdownText :text="session.answer || t('team.btw.noAnswer')" />
+            <MarkdownText :text="session.answer || t('team.btw.noAnswer')" agent-mentions />
           </div>
           <div v-else class="flex items-start gap-2 border-t border-line pt-2">
             <p class="min-w-0 flex-1 text-caption text-danger">{{ session.error }}</p>

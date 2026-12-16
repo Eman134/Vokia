@@ -153,6 +153,7 @@ export const useLogs = defineStore('logs', () => {
         ? { ...entry, answer, undone: false }
         : entry,
     )
+    markRead(`decision:${decisionId}`)
   }
 
   function recordDecisionUndone(decisionId: number): void {

@@ -3,7 +3,9 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
+import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { WebLinksAddon } from '@xterm/addon-web-links'
+import { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import UiIcon from '../../ui/UiIcon.vue'
 import { decodeBase64Bytes, type PtySessionInfo } from './ptyApi'
@@ -33,6 +35,9 @@ let fitAddon: FitAddon | null = null
 let resizeObserver: ResizeObserver | null = null
 let stopSub: (() => void) | null = null
 let resizeTimer: ReturnType<typeof setTimeout> | undefined
+let lastCols: number | null = null
+let lastRows: number | null = null
+let disposed = false
 
 const shortDir = computed(() => {
   const raw = props.session.cwd.trim()
@@ -46,7 +51,11 @@ function fitAndNotify(): void {
   if (hostRef.value.clientWidth < 40 || hostRef.value.clientHeight < 40) return
   try {
     fitAddon.fit()
-    void pty.resize(props.session.id, term.cols, term.rows)
+    if (term.cols !== lastCols || term.rows !== lastRows) {
+      lastCols = term.cols
+      lastRows = term.rows
+      void pty.resize(props.session.id, term.cols, term.rows)
+    }
   } catch {
     // Container ainda pode estar fora do layout visível.
   }
@@ -70,9 +79,13 @@ onMounted(() => {
   const host = hostRef.value
   if (!host) return
 
+  const isWindows = typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows')
+
   term = new Terminal({
+    allowProposedApi: true,
+    windowsPty: isWindows ? { backend: 'conpty' } : undefined,
     fontFamily: "'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace",
-    fontSize: 12.5,
+    fontSize: 13,
     lineHeight: 1.4,
     cursorBlink: true,
     scrollback: 5000,
@@ -101,9 +114,25 @@ onMounted(() => {
   })
 
   fitAddon = new FitAddon()
+  const unicode11Addon = new Unicode11Addon()
   term.loadAddon(fitAddon)
+  term.loadAddon(unicode11Addon)
+  term.unicode.activeVersion = '11'
   term.loadAddon(new WebLinksAddon())
   term.open(host)
+
+  try {
+    const webglAddon = new WebglAddon()
+    webglAddon.onContextLoss(() => {
+      webglAddon.dispose()
+    })
+    term.loadAddon(webglAddon)
+  } catch {
+    // WebGL indisponível no WebView; mantém o renderer DOM padrão.
+  }
+
+  // Ajusta cols/rows antes de aplicar o replay para evitar reflow em 80x24.
+  fitAndNotify()
 
   if (props.session.replayBase64) {
     term.write(decodeBase64Bytes(props.session.replayBase64))
@@ -127,6 +156,9 @@ onMounted(() => {
   resizeObserver.observe(host)
 
   scheduleFit()
+  void document.fonts?.ready.then(() => {
+    if (!disposed) scheduleFit()
+  })
   if (props.focused) {
     term.focus()
   }
@@ -151,12 +183,15 @@ watch(
 )
 
 onUnmounted(() => {
+  disposed = true
   clearTimeout(resizeTimer)
   stopSub?.()
   resizeObserver?.disconnect()
   term?.dispose()
   term = null
   fitAddon = null
+  lastCols = null
+  lastRows = null
 })
 </script>
 

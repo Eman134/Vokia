@@ -180,6 +180,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
             </div>
             <ContextGraphCanvas
               v-else
+              class="h-[340px] w-full"
               v-model:selected-node-id="selectedNodeId"
               :nodes="nodes"
               :edges="edges"

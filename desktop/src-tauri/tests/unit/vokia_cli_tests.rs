@@ -1,4 +1,6 @@
-use super::*;
+use serde_json::json;
+
+use super::{parse_args, parse_http_response, parse_loopback_url, Action, Endpoint};
 
 fn s(items: &[&str]) -> Vec<String> {
     items.iter().map(|v| (*v).to_string()).collect()
@@ -365,7 +367,7 @@ fn parse_cmd_artifacts_kebab_case_to_camel_case() {
 #[test]
 fn delegate_envia_ping_seconds_como_inteiro_e_omite_quando_ausente() {
     let with_ping = parse_args(
-        &s(&["delegate", "--agent", "vexa", "--task", "Revise", "--ping-seconds", "45"]),
+        &s(&["delegate", "--agent", "lumen", "--task", "Revise", "--ping-seconds", "45"]),
         || Ok(String::new()),
     )
     .unwrap();
@@ -373,16 +375,16 @@ fn delegate_envia_ping_seconds_como_inteiro_e_omite_quando_ausente() {
         with_ping,
         Action::CallTool {
             name: "delegate".to_string(),
-            arguments: json!({ "agent": "vexa", "task": "Revise", "ping_seconds": 45 }),
+            arguments: json!({ "agent": "lumen", "task": "Revise", "ping_seconds": 45 }),
         }
     );
 
-    let without = parse_args(&s(&["delegate", "--agent", "vexa", "--task", "Revise"]), || Ok(String::new())).unwrap();
+    let without = parse_args(&s(&["delegate", "--agent", "lumen", "--task", "Revise"]), || Ok(String::new())).unwrap();
     assert_eq!(
         without,
         Action::CallTool {
             name: "delegate".to_string(),
-            arguments: json!({ "agent": "vexa", "task": "Revise" }),
+            arguments: json!({ "agent": "lumen", "task": "Revise" }),
         }
     );
 }
@@ -418,7 +420,7 @@ fn delegate_leva_os_campos_do_brief_e_recusa_a_flag_antiga_request() {
 fn delegate_recusa_ping_seconds_que_nao_e_inteiro_positivo() {
     for invalid in ["abc", "-5", "2.5", ""] {
         let error = parse_args(
-            &s(&["delegate", "--agent", "vexa", "--task", "Revise", "--ping-seconds", invalid]),
+            &s(&["delegate", "--agent", "lumen", "--task", "Revise", "--ping-seconds", invalid]),
             || Ok(String::new()),
         )
         .unwrap_err();

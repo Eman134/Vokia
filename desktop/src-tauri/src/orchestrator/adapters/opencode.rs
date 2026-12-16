@@ -4,7 +4,8 @@ use serde_json::Value as Json;
 use tokio::process::Command;
 
 use crate::claude::{
-    base_command_for_provider, classify_provider_error, Access, ClaudeError, Reply, TurnActivity, TurnUsage,
+    base_command_for_provider, classify_provider_error, Access, ClaudeError, Reply, TurnActivity,
+    TurnUsage,
 };
 use crate::mcp::McpSession;
 use crate::permissions::PermissionLevel;
@@ -74,8 +75,15 @@ pub(super) async fn run_turn(
     resume_session: Option<&str>,
     console: &super::ConsoleSink<'_>,
 ) -> Result<Reply, ClaudeError> {
-    let mut command =
-        build_command_with_resume(program, user_args, role, model, access, message, resume_session)?;
+    let mut command = build_command_with_resume(
+        program,
+        user_args,
+        role,
+        model,
+        access,
+        message,
+        resume_session,
+    )?;
     if let Some((session, cli_path)) = vokia_cli {
         super::inject_vokia_cli_env(&mut command, session, cli_path);
     }
@@ -103,7 +111,10 @@ pub(super) async fn run_turn(
                 return;
             }
             let kind = value.get("type").and_then(Json::as_str).unwrap_or("");
-            let part_type = value["part"].get("type").and_then(Json::as_str).unwrap_or("");
+            let part_type = value["part"]
+                .get("type")
+                .and_then(Json::as_str)
+                .unwrap_or("");
             if matches!(kind, "reasoning" | "thinking") || part_type == "reasoning" {
                 let text = value["part"]["text"]
                     .as_str()
@@ -118,7 +129,8 @@ pub(super) async fn run_turn(
                         None => activity.thinking_text = Some(t.to_string()),
                     }
                 }
-                activity.thinking_ms = Some(activity.thinking_ms.unwrap_or(0).saturating_add(elapsed_ms));
+                activity.thinking_ms =
+                    Some(activity.thinking_ms.unwrap_or(0).saturating_add(elapsed_ms));
                 activity.current_step_label = None;
                 console.live_activity(activity.clone());
             } else if kind == "tool_use" || part_type == "tool_use" || part_type == "tool" {
@@ -165,10 +177,7 @@ fn extract_opencode_tool_plan(
     let parsed_string = raw_input
         .and_then(Json::as_str)
         .and_then(|s| serde_json::from_str::<Json>(s).ok());
-    let input = parsed_string
-        .as_ref()
-        .or(raw_input)
-        .unwrap_or(&Json::Null);
+    let input = parsed_string.as_ref().or(raw_input).unwrap_or(&Json::Null);
     crate::orchestrator::turn_plan::fold_claude_plan_call(state, call_id, name, input)
 }
 

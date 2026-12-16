@@ -1,0 +1,162 @@
+use serde_json::{json, Value};
+
+use crate::i18n::Locale;
+
+use super::common::obj_schema;
+
+pub(in crate::commands::dispatcher) fn schema_create_project(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "input": {
+                "type": "object",
+                "properties": {
+                    "name": { "type": "string" },
+                    "symbol": { "type": "string", "description": "folder | rocket | code | shield | package | bug | wrench | sparkles | compass | key | box" },
+                    "description": { "type": "string" },
+                    "color": { "type": "string" },
+                    "origin": {
+                        "type": "object",
+                        "properties": {
+                            "kind": { "type": "string", "enum": ["folder", "github"] },
+                            "path": { "type": "string" },
+                            "repo": { "type": "string" },
+                            "mode": { "type": "string", "enum": ["link", "clone"] }
+                        },
+                        "required": ["kind"]
+                    }
+                },
+                "required": ["name", "symbol", "description", "origin"]
+            }
+        }),
+        &["input"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_create_sprint(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "name": { "type": "string" },
+            "goal": { "type": "string" },
+            "startsAt": { "type": ["integer", "null"] },
+            "endsAt": { "type": ["integer", "null"] },
+            "status": { "type": "string", "enum": ["planejada", "ativa", "encerrada"] },
+        }),
+        &["projectId", "name"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_update_sprint(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "name": { "type": "string" },
+            "goal": { "type": "string" },
+            "startsAt": { "type": ["integer", "null"] },
+            "endsAt": { "type": ["integer", "null"] },
+            "status": { "type": "string", "enum": ["planejada", "ativa", "encerrada"] },
+        }),
+        &["projectId", "id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_close_sprint(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "movePendingToSprintId": { "type": ["string", "null"] },
+        }),
+        &["projectId", "id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_delete_sprint(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+        }),
+        &["projectId", "id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_set_item_sprint(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "sprintId": { "type": ["string", "null"] },
+        }),
+        &["projectId", "itemId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_link_git_ref(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "kind": { "type": "string", "enum": ["commit", "branch", "pr", "issue"] },
+            "refId": { "type": "string" },
+            "label": { "type": "string" },
+            "url": { "type": "string" },
+        }),
+        &["projectId", "itemId", "kind", "refId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_unlink_git_ref(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "linkId": { "type": "string" },
+        }),
+        &["projectId", "itemId", "linkId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_list_github_items(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "kind": { "type": "string", "enum": ["issue", "pr"] },
+            "search": { "type": "string" },
+            "limit": { "type": "integer" },
+        }),
+        &["projectId", "kind"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_fetch_github_item(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "reference": { "type": "string" },
+        }),
+        &["projectId", "reference"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_list_git_refs(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "limit": { "type": "integer" },
+        }),
+        &["projectId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_list_project_files(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "query": { "type": "string" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+        }),
+        &["projectId"],
+    )
+}

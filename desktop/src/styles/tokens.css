@@ -8,6 +8,7 @@
   --color-bg: var(--color-paper);
   --color-surface: light-dark(#fffdf9, #242321);
   --color-surface-2: light-dark(#f3f0ea, #2d2b28);
+  --color-graph-paper: light-dark(#fcf6e3, #17171c);
   --color-line: light-dark(#e7e3da, #3a3834);
   --color-graphite: light-dark(#8c8678, #9c968b);
   --color-graphite-soft: light-dark(#d9d3c6, #43403b);

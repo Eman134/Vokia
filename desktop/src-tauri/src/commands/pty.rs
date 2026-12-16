@@ -100,7 +100,7 @@ pub fn pty_set_session_title_exec(app: &AppHandle, args: PtySetTitleArgs) -> Res
 }
 
 pub fn pty_write_exec(app: &AppHandle, args: PtyWriteArgs) -> Result<(), String> {
-    app.state::<AppState>().pty.write(&args.id, &args.data)
+    app.state::<AppState>().pty.write(crate::i18n::locale_from_app(app), &args.id, &args.data)
 }
 
 pub fn pty_resize_exec(app: &AppHandle, args: PtyResizeArgs) -> Result<(), String> {

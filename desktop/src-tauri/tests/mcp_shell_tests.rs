@@ -15,7 +15,7 @@ use crate::state::AppState;
 
 static NEXT_REPO: AtomicU32 = AtomicU32::new(0);
 const SHELL: &str = "shell";
-const AGENT: &str = "vexa";
+const AGENT: &str = "lumen";
 const PENDING_POLL: Duration = Duration::from_millis(20);
 const PENDING_WAIT: Duration = Duration::from_secs(10);
 

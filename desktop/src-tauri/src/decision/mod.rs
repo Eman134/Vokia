@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::db::DbState;
-use crate::i18n::{locale_from_app, tr, Locale};
+use crate::i18n::{self, locale_from_app, Locale};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -225,76 +225,20 @@ pub fn evaluate_prompt_with_locale(text: &str, locale: Locale) -> DecisionScore 
     let mut suggestions = Vec::new();
 
     if features[0].1 == 0.0 {
-        issues.push(
-            tr(
-                locale,
-                "Prompt muito curto ou genérico.",
-                "Prompt is too short or generic.",
-            )
-            .to_string(),
-        );
-        suggestions.push(
-            tr(
-                locale,
-                "Descreva o contexto mínimo do que precisa ser feito.",
-                "Describe the minimum context of what needs to be done.",
-            )
-            .to_string(),
-        );
+        issues.push(i18n::text(locale, "decision.prompt.issues.tooShort").to_string());
+        suggestions.push(i18n::text(locale, "decision.prompt.suggestions.tooShort").to_string());
     }
     if features[1].1 == 0.0 {
-        issues.push(
-            tr(
-                locale,
-                "Falta um verbo de ação claro.",
-                "Missing a clear action verb.",
-            )
-            .to_string(),
-        );
-        suggestions.push(
-            tr(
-                locale,
-                "Comece com uma ação direta (ex: corrigir, implementar, otimizar).",
-                "Start with a direct action (e.g. fix, implement, optimize).",
-            )
-            .to_string(),
-        );
+        issues.push(i18n::text(locale, "decision.prompt.issues.missingAction").to_string());
+        suggestions.push(i18n::text(locale, "decision.prompt.suggestions.missingAction").to_string());
     }
     if features[2].1 == 0.0 {
-        issues.push(
-            tr(
-                locale,
-                "Escopo ou arquivo-alvo não especificado.",
-                "Target scope or file is not specified.",
-            )
-            .to_string(),
-        );
-        suggestions.push(
-            tr(
-                locale,
-                "Cite o arquivo, tela, componente ou módulo afetado.",
-                "Mention the affected file, screen, component, or module.",
-            )
-            .to_string(),
-        );
+        issues.push(i18n::text(locale, "decision.prompt.issues.missingScope").to_string());
+        suggestions.push(i18n::text(locale, "decision.prompt.suggestions.missingScope").to_string());
     }
     if features[3].1 == 0.0 {
-        issues.push(
-            tr(
-                locale,
-                "Sem critério de aceite ou restrição.",
-                "No acceptance criteria or constraints.",
-            )
-            .to_string(),
-        );
-        suggestions.push(
-            tr(
-                locale,
-                "Indique como validar que ficou pronto ou o que evitar.",
-                "State how to verify completion or what to avoid.",
-            )
-            .to_string(),
-        );
+        issues.push(i18n::text(locale, "decision.prompt.issues.missingCriteria").to_string());
+        suggestions.push(i18n::text(locale, "decision.prompt.suggestions.missingCriteria").to_string());
     }
 
     DecisionScore {
@@ -376,76 +320,20 @@ pub fn evaluate_plan_with_locale(text: &str, locale: Locale) -> DecisionScore {
     let mut issues = Vec::new();
     let mut suggestions = Vec::new();
     if features[0].1 == 0.0 {
-        issues.push(
-            tr(
-                locale,
-                "Plano sem seção de objetivo clara.",
-                "Plan lacks a clear goal section.",
-            )
-            .to_string(),
-        );
-        suggestions.push(
-            tr(
-                locale,
-                "Adicione um objetivo resumindo o problema e o resultado esperado.",
-                "Add a goal summarizing the problem and expected outcome.",
-            )
-            .to_string(),
-        );
+        issues.push(i18n::text(locale, "decision.plan.issues.missingGoal").to_string());
+        suggestions.push(i18n::text(locale, "decision.plan.suggestions.missingGoal").to_string());
     }
     if features[1].1 == 0.0 {
-        issues.push(
-            tr(
-                locale,
-                "Faltam etapas ou passos ordenados.",
-                "Missing ordered stages or steps.",
-            )
-            .to_string(),
-        );
-        suggestions.push(
-            tr(
-                locale,
-                "Divida a execução em etapas claras.",
-                "Break execution into clear steps.",
-            )
-            .to_string(),
-        );
+        issues.push(i18n::text(locale, "decision.plan.issues.missingSteps").to_string());
+        suggestions.push(i18n::text(locale, "decision.plan.suggestions.missingSteps").to_string());
     }
     if features[2].1 == 0.0 {
-        issues.push(
-            tr(
-                locale,
-                "Arquivos ou módulos-alvo não listados.",
-                "Target files or modules are not listed.",
-            )
-            .to_string(),
-        );
-        suggestions.push(
-            tr(
-                locale,
-                "Liste os arquivos que serão criados ou modificados.",
-                "List the files that will be created or modified.",
-            )
-            .to_string(),
-        );
+        issues.push(i18n::text(locale, "decision.plan.issues.missingFiles").to_string());
+        suggestions.push(i18n::text(locale, "decision.plan.suggestions.missingFiles").to_string());
     }
     if features[3].1 == 0.0 {
-        issues.push(
-            tr(
-                locale,
-                "Sem critérios de verificação ou pronto.",
-                "No verification or completion criteria.",
-            )
-            .to_string(),
-        );
-        suggestions.push(
-            tr(
-                locale,
-                "Inclua comandos de teste ou critérios objetivos de conclusão.",
-                "Include test commands or objective completion criteria.",
-            )
-            .to_string(),
-        );
+        issues.push(i18n::text(locale, "decision.plan.issues.missingCriteria").to_string());
+        suggestions.push(i18n::text(locale, "decision.plan.suggestions.missingCriteria").to_string());
     }
 
     DecisionScore {
@@ -474,12 +362,7 @@ pub fn evaluate_delegation_with_locale(text: &str, locale: Locale) -> DecisionBo
         value,
         confidence: prompt_eval.confidence,
         reasons: if value {
-            vec![tr(
-                locale,
-                "Delegação contém objetivo e contexto mínimo.",
-                "Delegation contains a goal and minimum context.",
-            )
-            .to_string()]
+            vec![i18n::text(locale, "decision.delegation.ok").to_string()]
         } else {
             prompt_eval.issues
         },

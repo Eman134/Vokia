@@ -18,15 +18,15 @@ fn decision(kind: &str, title: &str, options: Value) -> Value {
 fn request_decision_nao_bloqueia_e_grava_a_decisao_no_slot() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let argo = world.agent("argo", "Argo", project);
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let outcome = world.call(
-        &axiom,
+        &argo,
         "request_decision",
         decision("escolha", " Qual caminho? ", json!(["A", " B ", ""])),
     );
-    let collected = axiom.slot.end();
+    let collected = argo.slot.end();
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert_eq!(outcome.text, REGISTERED);
@@ -46,20 +46,20 @@ fn request_decision_nao_bloqueia_e_grava_a_decisao_no_slot() {
 fn segunda_decisao_na_mesma_resposta_e_erro_e_a_primeira_fica() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let argo = world.agent("argo", "Argo", project);
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     world.call(
-        &axiom,
+        &argo,
         "request_decision",
         decision("pergunta", "Primeira", json!([])),
     );
     let second = world.call(
-        &axiom,
+        &argo,
         "request_decision",
         decision("pergunta", "Segunda", json!([])),
     );
-    let collected = axiom.slot.end();
+    let collected = argo.slot.end();
 
     assert!(second.is_error);
     assert_eq!(second.text, ALREADY);
@@ -73,12 +73,12 @@ fn segunda_decisao_na_mesma_resposta_e_erro_e_a_primeira_fica() {
 fn escolha_sem_opcoes_ou_so_com_opcoes_em_branco_e_recusada_e_nada_e_gravado() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let argo = world.agent("argo", "Argo", project);
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     for options in [json!([]), json!(["  ", ""])] {
         let outcome = world.call(
-            &axiom,
+            &argo,
             "request_decision",
             decision("escolha", "Qual?", options),
         );
@@ -86,29 +86,29 @@ fn escolha_sem_opcoes_ou_so_com_opcoes_em_branco_e_recusada_e_nada_e_gravado() {
         assert_eq!(outcome.text, CHOICE_WITHOUT_OPTIONS);
     }
     let without_field = world.call(
-        &axiom,
+        &argo,
         "request_decision",
         json!({ "kind": "escolha", "title": "Qual?" }),
     );
 
     assert!(without_field.is_error);
-    assert!(axiom.slot.end().decision.is_none());
+    assert!(argo.slot.end().decision.is_none());
 }
 
 #[test]
 fn tipo_invalido_e_titulo_vazio_sao_recusados() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let argo = world.agent("argo", "Argo", project);
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     let kind = world.call(
-        &axiom,
+        &argo,
         "request_decision",
         decision("talvez", "Qual?", json!([])),
     );
     let title = world.call(
-        &axiom,
+        &argo,
         "request_decision",
         decision("pergunta", "   ", json!([])),
     );
@@ -121,38 +121,38 @@ fn tipo_invalido_e_titulo_vazio_sao_recusados() {
     );
     assert!(title.is_error);
     assert_eq!(title.text, EMPTY_TITLE);
-    assert!(axiom.slot.end().decision.is_none());
+    assert!(argo.slot.end().decision.is_none());
 }
 
 #[test]
 fn decisao_de_uma_troca_nao_vaza_para_a_proxima_nem_para_outro_agente() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
-    let vexa = world.agent("vexa", "Vexa", project);
+    let argo = world.agent("argo", "Argo", project);
+    let lumen = world.agent("lumen", "Lumen", project);
 
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
     world.call(
-        &axiom,
+        &argo,
         "request_decision",
-        decision("pergunta", "Da Axiom", json!([])),
+        decision("pergunta", "Da Argo", json!([])),
     );
-    axiom.slot.begin(None, None, None);
+    argo.slot.begin(None, None, None);
 
-    assert!(vexa.slot.end().decision.is_none());
-    assert!(axiom.slot.end().decision.is_none());
+    assert!(lumen.slot.end().decision.is_none());
+    assert!(argo.slot.end().decision.is_none());
 }
 
 #[test]
 fn tools_list_traz_request_decision_com_os_seis_tipos() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let argo = world.agent("argo", "Argo", project);
     let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
 
     let reply = run(send(
         world.port,
-        &Request::post(world.port, &axiom.token, body),
+        &Request::post(world.port, &argo.token, body),
     ));
     let tools = reply.json()["result"]["tools"].clone();
     let tool = tools

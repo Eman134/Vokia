@@ -4,7 +4,17 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use serde_json::json;
 
-use super::*;
+use std::collections::HashSet;
+
+use super::model::{
+    MAX_PLAN_EXPLANATION_CHARS, MAX_PLAN_STEP_ID_CHARS, MAX_PLAN_STEP_TEXT_CHARS,
+    MAX_TURN_PLAN_STEPS,
+};
+use super::{
+    fold_claude_plan_call, fold_claude_plan_result, plan_from_acp_entries,
+    plan_from_acp_notification, plan_from_codex_notification, ClaudePlanState, TurnPlan,
+    TurnPlanSnapshot, TurnPlanStep, TurnPlanStepStatus, TurnPlanStore,
+};
 use crate::agents::Agent;
 use crate::claude::TurnActivity;
 use crate::commands::dispatcher;
@@ -116,17 +126,9 @@ fn normalizacao_trunca_textos_e_ids_longos_com_utf8_seguro() {
         MAX_PLAN_EXPLANATION_CHARS
     );
     assert_eq!(plan.steps[0].id.chars().count(), MAX_PLAN_STEP_ID_CHARS);
+    assert_eq!(plan.steps[0].text.chars().count(), MAX_PLAN_STEP_TEXT_CHARS);
     assert_eq!(
-        plan.steps[0].text.chars().count(),
-        MAX_PLAN_STEP_TEXT_CHARS
-    );
-    assert_eq!(
-        plan.steps[0]
-            .active_text
-            .as_ref()
-            .unwrap()
-            .chars()
-            .count(),
+        plan.steps[0].active_text.as_ref().unwrap().chars().count(),
         MAX_PLAN_STEP_TEXT_CHARS
     );
 }
@@ -336,7 +338,8 @@ fn codex_todo_list_jsonl_e_eventos_nao_relacionados() {
     assert_eq!(plan.steps[0].status, TurnPlanStepStatus::Completed);
     assert_eq!(plan.steps[1].status, TurnPlanStepStatus::Pending);
 
-    let unrelated = json!({ "type": "item.completed", "item": { "type": "agent_message", "text": "oi" } });
+    let unrelated =
+        json!({ "type": "item.completed", "item": { "type": "agent_message", "text": "oi" } });
     assert_eq!(plan_from_codex_notification(&unrelated), None);
 }
 
@@ -452,14 +455,12 @@ fn comando_get_turn_plan_le_memoria_filtra_por_card_e_faz_fallback_no_banco() {
     let hefesto = agent("hefesto");
     let live_plan = TurnPlan {
         explanation: None,
-        steps: vec![
-            TurnPlanStep {
-                id: "1".to_string(),
-                text: "Passo ativo".to_string(),
-                active_text: Some("Executando passo ativo".to_string()),
-                status: TurnPlanStepStatus::InProgress,
-            },
-        ],
+        steps: vec![TurnPlanStep {
+            id: "1".to_string(),
+            text: "Passo ativo".to_string(),
+            active_text: Some("Executando passo ativo".to_string()),
+            status: TurnPlanStepStatus::InProgress,
+        }],
     };
 
     store.upsert(TurnPlanSnapshot {
@@ -584,7 +585,10 @@ fn comando_get_turn_plan_le_memoria_filtra_por_card_e_faz_fallback_no_banco() {
 
 #[test]
 fn comando_get_turn_plan_esta_registrado_no_dispatcher() {
-    assert_eq!(dispatcher::command_domain("get_turn_plan"), Some("orchestration"));
+    assert_eq!(
+        dispatcher::command_domain("get_turn_plan"),
+        Some("orchestration")
+    );
     let commands = dispatcher::list_commands();
     let meta = commands
         .iter()

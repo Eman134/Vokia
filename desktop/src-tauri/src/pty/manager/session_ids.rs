@@ -1,0 +1,180 @@
+use std::collections::HashSet;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, PoisonError};
+
+use tauri::{AppHandle, Manager};
+
+use crate::db::{
+    Db, PersistedPtySession,
+};
+
+use super::registry::PtyManager;
+use super::session::{PtySession, SESSION_TRACKER_INTERVAL, now_ms, with_app_db};
+use super::super::session_resume::{
+    discover_session_id, extract_resume_session_id_from_output, session_exists_on_disk,
+};
+
+/// Atualiza periodicamente os IDs de sessão CLI dos terminais PTY abertos.
+pub fn spawn_session_tracker(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let mut interval = tokio::time::interval(SESSION_TRACKER_INTERVAL);
+        interval.tick().await;
+        loop {
+            interval.tick().await;
+            let Some(state) = app.try_state::<crate::state::AppState>() else {
+                break;
+            };
+            if !state.pty.has_live_trackable_sessions() {
+                continue;
+            }
+            let handle = app.clone();
+            let _ = tauri::async_runtime::spawn_blocking(move || {
+                if let Some(st) = handle.try_state::<crate::state::AppState>() {
+                    st.pty.refresh_session_ids(&handle);
+                }
+            })
+            .await;
+        }
+    });
+}
+impl PtyManager {
+
+    pub fn has_live_trackable_sessions(&self) -> bool {
+        let map = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
+        map.values().any(|session| {
+            let trackable = session
+                .meta
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .session_driver
+                .is_some_and(|d| d.supports_session_resume());
+            let is_alive = session
+                .runtime
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_ref()
+                .is_some_and(|rt| rt.alive.load(Ordering::SeqCst));
+            trackable && is_alive
+        })
+    }
+
+    pub fn refresh_session_ids(&self, app: &AppHandle) {
+        let sessions: Vec<Arc<PtySession>> = {
+            let map = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
+            map.values().cloned().collect()
+        };
+        if sessions.is_empty() {
+            return;
+        }
+
+        let mut claimed: HashSet<String> = HashSet::new();
+        for session in &sessions {
+            let meta = session.meta.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(ref cid) = meta.info.cli_session_id {
+                claimed.insert(cid.clone());
+            }
+        }
+        if let Some(Ok(ws)) = with_app_db(app, |db| db.load_pty_workspace()) {
+            for saved in ws.sessions {
+                if let Some(cid) = saved.cli_session_id {
+                    claimed.insert(cid);
+                }
+            }
+        }
+
+        for session in sessions {
+            self.refresh_single_session_id(app, &session, &mut claimed);
+        }
+    }
+
+    pub(super) fn refresh_single_session_id(
+        &self,
+        app: &AppHandle,
+        session: &Arc<PtySession>,
+        claimed: &mut HashSet<String>,
+    ) {
+        let (driver, roots, cwd, current_cli_id) = {
+            let meta = session.meta.lock().unwrap_or_else(PoisonError::into_inner);
+            (
+                meta.session_driver,
+                meta.storage_roots.clone(),
+                meta.info.cwd.clone(),
+                meta.info.cli_session_id.clone(),
+            )
+        };
+        let Some(driver) = driver else {
+            return;
+        };
+        if !driver.supports_session_resume() {
+            return;
+        }
+        let runtime = session
+            .runtime
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let (spawned_at_ms, pre_existing) = match runtime {
+            Some(rt) => (rt.spawned_at_ms, rt.pre_existing_ids.clone()),
+            None => (0, HashSet::new()),
+        };
+
+        let replay_text = session.replay_utf8();
+        if let Some(parsed_id) = extract_resume_session_id_from_output(driver, &replay_text) {
+            if current_cli_id.as_deref() != Some(parsed_id.as_str())
+                && session_exists_on_disk(driver, &roots, &parsed_id, &cwd)
+            {
+                self.commit_cli_session_id(app, session, &parsed_id, claimed);
+                return;
+            }
+        }
+
+        if current_cli_id.is_none() || driver.rechecks_for_newer_session() {
+            if let Some(found) = discover_session_id(
+                driver,
+                &roots,
+                &cwd,
+                spawned_at_ms,
+                &pre_existing,
+                claimed,
+            ) {
+                if current_cli_id.as_deref() != Some(found.as_str()) {
+                    self.commit_cli_session_id(app, session, &found, claimed);
+                }
+            }
+        }
+    }
+
+    pub(super) fn commit_cli_session_id(
+        &self,
+        app: &AppHandle,
+        session: &Arc<PtySession>,
+        new_id: &str,
+        claimed: &mut HashSet<String>,
+    ) {
+        claimed.insert(new_id.to_string());
+        let updated_at = now_ms();
+        {
+            let mut meta = session.meta.lock().unwrap_or_else(PoisonError::into_inner);
+            meta.info.cli_session_id = Some(new_id.to_string());
+            meta.updated_at = updated_at;
+        }
+        with_app_db(app, |db| {
+            let _ = db.update_pty_cli_session_id(&session.id, Some(new_id), updated_at);
+        });
+    }
+
+    pub fn refresh_and_persist_all(&self, app: &AppHandle, db: &Db) {
+        self.refresh_session_ids(app);
+        let sessions: Vec<Arc<PtySession>> = {
+            let map = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
+            map.values().cloned().collect()
+        };
+        if sessions.is_empty() {
+            return;
+        }
+        let mut persisted: Vec<PersistedPtySession> =
+            sessions.iter().map(|s| s.to_persisted()).collect();
+        persisted.sort_by_key(|s| (s.position, s.created_at));
+        let _ = db.sync_pty_sessions(&persisted);
+    }
+}

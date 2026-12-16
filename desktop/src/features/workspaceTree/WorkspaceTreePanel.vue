@@ -1,529 +1,109 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, provide, ref } from 'vue'
+import { computed, provide, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { moveFocusInContainer } from '../../ui/keyboardNav'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
-import UiCloseButton from '../../ui/UiCloseButton.vue'
-import UiIcon from '../../ui/UiIcon.vue'
-import { fileBasename, fileIconSpec, splitFileName } from './filePresentation'
+import ChangedFilesList from './panel/ChangedFilesList.vue'
+import FileDragGhost from './panel/FileDragGhost.vue'
+import OpenEditorsList from './panel/OpenEditorsList.vue'
+import PanelArtifactsList from './panel/PanelArtifactsList.vue'
+import TreeContextMenu from './panel/TreeContextMenu.vue'
+import TreePanelHeader from './panel/TreePanelHeader.vue'
+import { OPEN_TREE_CONTEXT_MENU, TREE_LIST_CONTAINER } from './panel/treePanelShared'
+import { usePanelResize } from './panel/usePanelResize'
+import { usePopupDismiss } from './panel/usePopupDismiss'
+import WorkspaceScopeSelector from './panel/WorkspaceScopeSelector.vue'
 import { useWorkspaceTree } from './useWorkspaceTree'
 import WorkspaceTreeNode from './WorkspaceTreeNode.vue'
-import type { WorkspaceGitFileStatus } from './workspaceTreeApi'
+
+const PINNED_CLASSES = 'relative flex h-full min-h-0 max-w-[45vw] shrink-0 flex-col border-l border-line bg-surface max-sm:max-w-[55vw]'
+const POPUP_CLASSES = 'fixed right-3 top-14 bottom-16 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col rounded-md border border-line bg-surface shadow-paper'
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
-const panelRef = ref<HTMLElement>()
-const treeMenu = ref<{ path: string; isDir: boolean; x: number; y: number } | null>(null)
-const treeMenuRef = ref<HTMLElement>()
+const panel = ref<HTMLElement>()
+const treeContainer = ref<HTMLElement>()
+const contextMenu = ref<InstanceType<typeof TreeContextMenu>>()
+const { startResize } = usePanelResize()
+usePopupDismiss(panel)
 
-const STATUS_BADGE: Record<WorkspaceGitFileStatus, { letter: string; className: string }> = {
-  modified: { letter: 'M', className: 'text-warn' },
-  added: { letter: 'A', className: 'text-ok' },
-  untracked: { letter: 'U', className: 'text-ok' },
-  deleted: { letter: 'D', className: 'text-danger' },
-  renamed: { letter: 'R', className: 'text-accent' },
-}
-
-const ICON_BTN_CLASSES =
-  `inline-flex size-6.5 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`
+provide(TREE_LIST_CONTAINER, treeContainer)
+provide(OPEN_TREE_CONTEXT_MENU, (event, target) => void contextMenu.value?.openAt(event, target))
 
 const rootEntries = computed(() => {
   const list = tree.childrenByDir[''] ?? []
   const query = tree.filterQuery.trim().toLowerCase()
-  if (!query) return list
-  return list.filter(
-    (entry) => entry.isDir || entry.name.toLowerCase().includes(query),
-  )
+  return query ? list.filter((entry) => entry.isDir || entry.name.toLowerCase().includes(query)) : list
 })
 
-const filteredGitEntries = computed(() => {
-  const query = tree.filterQuery.trim().toLowerCase()
-  if (!query) return tree.gitEntries
-  return tree.gitEntries.filter((entry) => entry.path.toLowerCase().includes(query))
-})
-
-function startResize(event: PointerEvent): void {
-  if (!tree.pinned) return
-  event.preventDefault()
-  const startX = event.clientX
-  const startWidth = tree.width
-
-  function onMove(moveEvent: PointerEvent): void {
-    const delta = startX - moveEvent.clientX
-    tree.setWidth(startWidth + delta)
-  }
-
-  function onUp(): void {
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
-  }
-
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
+function onFilterKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'ArrowDown') return
+  const selector = tree.onlyChanged ? '[data-changed-nav-item]' : '[data-tree-nav-item]'
+  if (moveFocusInContainer(treeContainer.value, selector, 'ArrowDown', null, { wrap: false })) event.preventDefault()
 }
-
-function onFilePointerDown(event: PointerEvent, relativePath: string): void {
-  tree.startFileDrag(relativePath, event)
-}
-
-function openTreeMenu(event: MouseEvent, target: { path: string; isDir: boolean }): void {
-  const menuW = 220
-  const menuH = 300
-  const x = Math.max(8, Math.min(event.clientX, window.innerWidth - menuW))
-  const y = Math.max(8, Math.min(event.clientY, window.innerHeight - menuH))
-  treeMenu.value = { path: target.path, isDir: target.isDir, x, y }
-}
-
-provide('openTreeContextMenu', openTreeMenu)
-
-function closeTreeMenu(): void {
-  treeMenu.value = null
-}
-
-async function copyTreeText(value: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(value)
-  } catch {
-    // Ignora falha de clipboard.
-  }
-}
-
-async function runTreeMenuAction(action: string): Promise<void> {
-  const current = treeMenu.value
-  closeTreeMenu()
-  if (!current) return
-  switch (action) {
-    case 'open':
-      await tree.openFromTree(current.path)
-      break
-    case 'openFull':
-      await tree.openFromTree(current.path)
-      tree.setEditorLayout('full')
-      break
-    case 'openExternal':
-      await tree.openExternalPath(current.path)
-      break
-    case 'reveal':
-      await tree.revealPath(current.path)
-      break
-    case 'copyPath':
-      await copyTreeText(tree.absolutePathOf(current.path))
-      break
-    case 'copyRelative':
-      await copyTreeText(current.path)
-      break
-    case 'toggleDir':
-      await tree.toggleDir(current.path)
-      break
-    case 'refreshDir':
-      await tree.loadDir(current.path)
-      break
-    case 'pinTab':
-      tree.togglePinTab(current.path)
-      break
-    case 'closeTab':
-      await tree.closeOpenFile(current.path)
-      break
-  }
-}
-
-function onDocumentPointerDown(event: PointerEvent): void {
-  const target = event.target as Node | null
-  if (treeMenu.value && (!target || !treeMenuRef.value?.contains(target))) {
-    closeTreeMenu()
-  }
-  if (!tree.visible || tree.pinned || tree.activeFilePath !== null) return
-  if (!target) return
-  if (panelRef.value?.contains(target)) return
-  tree.closePopup()
-}
-
-function onDocumentKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape') return
-  if (treeMenu.value) {
-    event.stopPropagation()
-    closeTreeMenu()
-    return
-  }
-  if (!tree.visible || tree.pinned || tree.activeFilePath !== null) return
-  tree.closePopup()
-}
-
-onMounted(() => {
-  document.addEventListener('pointerdown', onDocumentPointerDown)
-  document.addEventListener('keydown', onDocumentKeydown)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('pointerdown', onDocumentPointerDown)
-  document.removeEventListener('keydown', onDocumentKeydown)
-})
 </script>
 
 <template>
-  <aside
-    v-if="tree.visible"
-    ref="panelRef"
-    data-testid="workspace-tree-panel"
-    :style="{ width: `${tree.width}px` }"
-    :class="
-      tree.pinned
-        ? 'relative flex h-full min-h-0 max-w-[45vw] shrink-0 flex-col border-l border-line bg-surface max-sm:max-w-[55vw]'
-        : 'fixed right-3 top-14 bottom-16 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col rounded-md border border-line bg-surface shadow-paper'
-    "
-  >
-    <div
-      v-if="tree.pinned"
-      class="absolute top-0 bottom-0 left-0 z-10 w-1 cursor-col-resize hover:bg-accent/40"
-      aria-hidden="true"
-      @pointerdown="startResize"
-    />
+  <aside v-if="tree.visible && !tree.compact" ref="panel" data-testid="workspace-tree-panel" :style="{ width: `${tree.width}px` }" :class="tree.pinned ? PINNED_CLASSES : POPUP_CLASSES">
+    <div v-if="tree.pinned" class="absolute top-0 bottom-0 left-0 z-10 w-1 cursor-col-resize hover:bg-accent/40" aria-hidden="true" @pointerdown="startResize" />
 
-    <header class="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line px-3">
-      <div class="flex min-w-0 items-center gap-1.5">
-        <span class="truncate text-caption font-semibold text-ink">{{ t('workspaceTree.title') }}</span>
-        <span
-          v-if="tree.changedCount > 0"
-          class="rounded-full bg-warn/15 px-1.5 py-0.5 font-mono text-tiny font-semibold text-warn"
-        >
-          {{ tree.changedCount }}
-        </span>
-      </div>
-
-      <div class="flex shrink-0 items-center gap-0.5">
-        <button
-          type="button"
-          :class="[ICON_BTN_CLASSES, tree.onlyChanged ? 'bg-accent-soft text-accent' : '']"
-          :title="t('workspaceTree.onlyChanged')"
-          :aria-pressed="tree.onlyChanged"
-          data-testid="workspace-tree-only-changed"
-          @click="tree.onlyChanged = !tree.onlyChanged"
-        >
-          <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="5" cy="4" r="1.5" />
-            <circle cx="11" cy="12" r="1.5" />
-            <path d="M5 5.5v7M11 10.5V6a2 2 0 0 0-2-2H7" />
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          :class="ICON_BTN_CLASSES"
-          :title="t('workspaceTree.refresh')"
-          data-testid="workspace-tree-refresh"
-          @click="tree.refreshAll()"
-        >
-          <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7" />
-            <path d="M13.5 2.5v3h-3" />
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          :class="[ICON_BTN_CLASSES, tree.pinned ? 'bg-accent-soft text-accent' : '']"
-          :title="tree.pinned ? t('workspaceTree.unpin') : t('workspaceTree.pin')"
-          :aria-pressed="tree.pinned"
-          data-testid="workspace-tree-pin"
-          @click="tree.setPinned(!tree.pinned)"
-        >
-          <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9.5 2.5 13.5 6.5l-1.5 1-2.5-.5L7 9.5l.5 2.5-1 1L4 10.5 2 14l3.5-2L3 9.5l1-1 2.5.5L9 6.5l-.5-2.5z" />
-          </svg>
-        </button>
-
-        <UiCloseButton
-          v-if="!tree.pinned"
-          class="size-6.5!"
-          data-testid="workspace-tree-close"
-          @press="tree.closePopup"
-        />
-      </div>
-    </header>
+    <TreePanelHeader />
 
     <div class="flex flex-col gap-1.5 border-b border-line px-2.5 py-2">
-      <div class="flex items-center justify-between gap-1.5 text-tiny">
-        <div class="flex min-w-0 items-center gap-1.5">
-          <span
-            class="shrink-0 rounded-sm px-1.5 py-0.5 font-medium"
-            :class="tree.usingWorktree ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-muted'"
-          >
-            {{ tree.usingWorktree ? t('workspaceTree.worktreeBadge') : t('workspaceTree.projectBadge') }}
-          </span>
-          <span class="truncate font-mono text-muted" :title="tree.activeRoot">
-            {{ tree.branch ?? tree.contextLabel }}
-          </span>
-        </div>
-
+      <div role="tablist" :aria-label="t('workspaceTree.panelTitle')" class="grid grid-cols-2 gap-0.5 rounded-md border border-line bg-surface-2 p-0.5">
         <button
-          v-if="tree.hasThreadWorktree"
           type="button"
-          class="shrink-0 cursor-pointer text-tiny text-accent hover:underline"
-          data-testid="workspace-tree-switch-scope"
-          @click="tree.toggleWorktreeScope"
+          role="tab"
+          :aria-selected="tree.panelCategory === 'arquivos'"
+          data-testid="panel-switch-files"
+          class="h-6.5 cursor-pointer rounded-sm text-caption font-medium transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
+          :class="tree.panelCategory === 'arquivos' ? 'bg-surface font-semibold text-ink shadow-seg' : 'text-muted hover:text-ink'"
+          @click="tree.setPanelCategory('arquivos')"
         >
-          {{ tree.usingWorktree ? t('workspaceTree.switchToProject') : t('workspaceTree.switchToWorktree') }}
+          {{ t('workspaceTree.filesTab') }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="tree.panelCategory === 'artefatos'"
+          data-testid="panel-switch-artifacts"
+          class="h-6.5 cursor-pointer rounded-sm text-caption font-medium transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
+          :class="tree.panelCategory === 'artefatos' ? 'bg-surface font-semibold text-ink shadow-seg' : 'text-muted hover:text-ink'"
+          @click="tree.setPanelCategory('artefatos')"
+        >
+          {{ t('workspaceTree.artifactsTab') }}
         </button>
       </div>
-
+      <WorkspaceScopeSelector v-if="tree.panelCategory === 'arquivos'" />
       <input
         v-model="tree.filterQuery"
         type="search"
-        :placeholder="t('workspaceTree.filterPlaceholder')"
+        :placeholder="tree.panelCategory === 'artefatos' ? t('workspaceTree.filterArtifactsPlaceholder') : t('workspaceTree.filterPlaceholder')"
+        :aria-label="tree.panelCategory === 'artefatos' ? t('workspaceTree.filterArtifactsPlaceholder') : t('workspaceTree.filterPlaceholder')"
         data-testid="workspace-tree-filter"
         class="h-7 w-full rounded-sm border border-line bg-paper px-2 text-caption text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+        @keydown="onFilterKeydown"
       />
     </div>
 
+    <OpenEditorsList />
+
     <div
-      v-if="tree.openFiles.length > 0"
-      data-testid="workspace-open-editors"
-      class="shrink-0 border-b border-line bg-paper/60 px-2 py-1.5"
+      ref="treeContainer"
+      :role="tree.panelCategory === 'artefatos' || tree.onlyChanged ? 'listbox' : 'tree'"
+      :aria-label="tree.panelCategory === 'artefatos' ? t('workspaceTree.artifactsTab') : tree.onlyChanged ? t('workspaceTree.onlyChanged') : t('workspaceTree.title')"
+      :class="`min-h-0 flex-1 overflow-y-auto py-1.5 ${HIDDEN_SCROLLBAR_CLASSES}`"
     >
-      <div class="mb-1 flex items-center justify-between gap-1 px-1">
-        <span class="text-[11px] font-semibold uppercase tracking-wide text-muted">
-          {{ t('workspaceTree.openEditors') }} ({{ tree.openFiles.length }})
-        </span>
-        <button
-          v-if="tree.editorLayout === 'collapsed'"
-          type="button"
-          data-testid="workspace-restore-editor"
-          class="cursor-pointer rounded-xs px-1.5 py-0.5 text-tiny font-medium text-accent hover:bg-hover"
-          @click="tree.setEditorLayout('split')"
-        >
-          {{ t('workspaceTree.restoreEditor') }}
-        </button>
-      </div>
-      <ul class="flex max-h-32 flex-col gap-0.5 overflow-y-auto">
-        <li
-          v-for="path in tree.openFiles"
-          :key="path"
-          class="group flex items-center justify-between gap-1 rounded-sm px-1.5 py-1 text-caption transition-colors"
-          :class="
-            path === tree.activeFilePath && tree.editorLayout !== 'collapsed'
-              ? 'bg-accent-soft font-medium text-ink'
-              : 'text-muted hover:bg-hover hover:text-ink'
-          "
-          @contextmenu.prevent="openTreeMenu($event, { path, isDir: false })"
-        >
-          <button
-            type="button"
-            class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
-            :title="path"
-            @click="tree.consumeSuppressedClick() || tree.openFromTree(path)"
-            @pointerdown="onFilePointerDown($event, path)"
-          >
-            <UiIcon
-              :path="fileIconSpec(path).path"
-              :size="13"
-              :class="['shrink-0', fileIconSpec(path).colorClass]"
-            />
-            <span class="flex min-w-0 flex-1 items-baseline font-mono text-[11px]">
-              <span class="min-w-0 truncate">{{ splitFileName(path).stem }}</span>
-              <span v-if="splitFileName(path).ext" class="shrink-0">{{ splitFileName(path).ext }}</span>
-            </span>
-            <span
-              v-if="tree.gitStatusByPath.get(path)"
-              class="shrink-0 font-mono text-[10px] font-bold"
-              :class="STATUS_BADGE[tree.gitStatusByPath.get(path)!].className"
-            >
-              {{ STATUS_BADGE[tree.gitStatusByPath.get(path)!].letter }}
-            </span>
-            <span
-              v-if="tree.dirtyFiles.has(path)"
-              class="size-1.5 shrink-0 rounded-full bg-accent"
-              aria-hidden="true"
-            />
-          </button>
-          <button
-            type="button"
-            class="grid size-4 shrink-0 cursor-pointer place-items-center rounded-xs text-faint opacity-0 transition-opacity hover:bg-hover hover:text-ink group-hover:opacity-100"
-            :aria-label="t('workspaceTree.closeTab')"
-            :title="t('workspaceTree.closeTab')"
-            @click.stop="tree.closeOpenFile(path)"
-          >
-            <svg viewBox="0 0 16 16" class="size-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-              <path d="M4 4l8 8M12 4l-8 8" />
-            </svg>
-          </button>
-        </li>
-      </ul>
-    </div>
-
-    <div :class="`min-h-0 flex-1 overflow-y-auto py-1.5 ${HIDDEN_SCROLLBAR_CLASSES}`">
-      <p v-if="tree.dirError" class="px-3 py-2 text-caption text-danger">{{ tree.dirError }}</p>
-
-      <template v-else-if="tree.onlyChanged">
-        <p v-if="filteredGitEntries.length === 0" class="px-3 py-4 text-center text-caption text-muted">
-          {{ t('workspaceTree.emptyChanged') }}
-        </p>
-        <button
-          v-for="entry in filteredGitEntries"
-          v-else
-          :key="entry.path"
-          type="button"
-          :class="[
-            'flex h-6.5 w-full cursor-pointer items-center justify-between gap-2 px-3 text-left text-caption transition-colors hover:bg-hover',
-            tree.activeFilePath === entry.path ? 'bg-accent-soft text-ink font-medium' : 'text-ink',
-          ]"
-          :title="entry.path"
-          :data-testid="`tree-changed-${entry.path}`"
-          @click="tree.consumeSuppressedClick() || tree.openFromTree(entry.path)"
-          @pointerdown="onFilePointerDown($event, entry.path)"
-          @contextmenu.prevent="openTreeMenu($event, { path: entry.path, isDir: false })"
-        >
-          <span class="flex min-w-0 flex-1 items-center gap-1.5" :class="STATUS_BADGE[entry.status].className">
-            <UiIcon :path="fileIconSpec(entry.path).path" :size="13" :class="['shrink-0', fileIconSpec(entry.path).colorClass]" />
-            <span class="flex min-w-0 flex-1 items-baseline">
-              <span class="min-w-0 truncate">{{ entry.path.slice(0, entry.path.length - splitFileName(entry.path).ext.length) }}</span>
-              <span v-if="splitFileName(entry.path).ext" class="shrink-0">{{ splitFileName(entry.path).ext }}</span>
-            </span>
-          </span>
-          <span class="shrink-0 font-mono text-tiny font-semibold" :class="STATUS_BADGE[entry.status].className">
-            {{ STATUS_BADGE[entry.status].letter }}
-          </span>
-        </button>
-      </template>
-
+      <PanelArtifactsList v-if="tree.panelCategory === 'artefatos'" />
+      <p v-else-if="tree.dirError" class="px-3 py-2 text-caption text-danger">{{ tree.dirError }}</p>
+      <ChangedFilesList v-else-if="tree.onlyChanged" />
       <template v-else>
-        <p v-if="rootEntries.length === 0" class="px-3 py-4 text-center text-caption text-muted">
-          {{ t('workspaceTree.emptyDir') }}
-        </p>
-        <WorkspaceTreeNode
-          v-for="entry in rootEntries"
-          v-else
-          :key="entry.relativePath"
-          :entry="entry"
-          :depth="0"
-          :filter="tree.filterQuery"
-        />
+        <p v-if="rootEntries.length === 0" class="px-3 py-4 text-center text-caption text-muted">{{ t('workspaceTree.emptyDir') }}</p>
+        <WorkspaceTreeNode v-for="entry in rootEntries" v-else :key="entry.relativePath" :entry="entry" :depth="0" :filter="tree.filterQuery" />
       </template>
     </div>
 
-    <Teleport to="body">
-      <div
-        v-if="treeMenu"
-        ref="treeMenuRef"
-        role="menu"
-        data-testid="workspace-tree-context-menu"
-        :style="{ left: `${treeMenu.x}px`, top: `${treeMenu.y}px` }"
-        class="fixed z-60 flex w-52 flex-col gap-0.5 rounded-md border border-line bg-surface p-1.5 text-small shadow-paper"
-      >
-        <template v-if="!treeMenu.isDir">
-          <button
-            type="button"
-            role="menuitem"
-            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
-            @click="runTreeMenuAction('open')"
-          >
-            {{ t('workspaceTree.treeMenu.open') }}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
-            @click="runTreeMenuAction('openFull')"
-          >
-            {{ t('workspaceTree.treeMenu.openFull') }}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
-            @click="runTreeMenuAction('openExternal')"
-          >
-            {{ t('workspaceTree.treeMenu.openExternal') }}
-          </button>
-        </template>
-        <template v-else>
-          <button
-            type="button"
-            role="menuitem"
-            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
-            @click="runTreeMenuAction('toggleDir')"
-          >
-            {{ tree.expandedDirs.has(treeMenu.path) ? t('workspaceTree.treeMenu.collapse') : t('workspaceTree.treeMenu.expand') }}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
-            @click="runTreeMenuAction('refreshDir')"
-          >
-            {{ t('workspaceTree.treeMenu.refreshDir') }}
-          </button>
-        </template>
-        <div class="my-1 h-px bg-line" aria-hidden="true" />
-        <button
-          type="button"
-          role="menuitem"
-          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
-          @click="runTreeMenuAction('copyPath')"
-        >
-          {{ t('workspaceTree.tabMenu.copyPath') }}
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
-          @click="runTreeMenuAction('copyRelative')"
-        >
-          {{ t('workspaceTree.tabMenu.copyRelativePath') }}
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
-          @click="runTreeMenuAction('reveal')"
-        >
-          {{ t('workspaceTree.tabMenu.reveal') }}
-        </button>
-        <template v-if="!treeMenu.isDir && tree.openFiles.includes(treeMenu.path)">
-          <div class="my-1 h-px bg-line" aria-hidden="true" />
-          <button
-            type="button"
-            role="menuitem"
-            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
-            @click="runTreeMenuAction('pinTab')"
-          >
-            {{ tree.pinnedFiles.has(treeMenu.path) ? t('workspaceTree.tabMenu.unpin') : t('workspaceTree.tabMenu.pin') }}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover"
-            @click="runTreeMenuAction('closeTab')"
-          >
-            {{ t('workspaceTree.tabMenu.close') }}
-          </button>
-        </template>
-      </div>
-    </Teleport>
-
-    <Teleport to="body">
-      <div
-        v-if="tree.draggingFilePath && tree.dragPointer"
-        data-testid="file-drag-ghost"
-        class="pointer-events-none fixed z-[9999] inline-flex max-w-[240px] items-center gap-1.5 rounded-md border bg-surface px-2.5 py-1.5 font-mono text-tiny font-semibold text-ink shadow-paper"
-        :class="tree.dragOverComposer ? 'border-ink-pen ring-2 ring-ink-pen/25' : 'border-line'"
-        :style="{
-          left: `${tree.dragPointer.x + 14}px`,
-          top: `${tree.dragPointer.y + 14}px`,
-        }"
-      >
-        <UiIcon
-          :path="fileIconSpec(tree.draggingFilePath).path"
-          :size="14"
-          :class="['shrink-0', fileIconSpec(tree.draggingFilePath).colorClass]"
-        />
-        <span class="truncate">{{ fileBasename(tree.draggingFilePath) }}</span>
-        <span
-          v-if="tree.dragOverComposer"
-          class="shrink-0 rounded-xs bg-accent-soft px-1 text-[10px] font-bold text-ink-pen"
-        >
-          +
-        </span>
-      </div>
-    </Teleport>
+    <TreeContextMenu ref="contextMenu" />
+    <FileDragGhost />
   </aside>
 </template>

@@ -15,10 +15,21 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
 
     assert_eq!(
         artifact_cmds.len(),
-        15,
-        "devem existir 15 comandos no domínio artifacts"
+        23,
+        "devem existir 23 comandos no domínio artifacts"
     );
-    for expected in ["update_item_plan", "import_plan"] {
+    for expected in [
+        "update_item_plan",
+        "import_plan",
+        "list_artifact_versions",
+        "save_artifact_version",
+        "restore_artifact_version",
+        "duplicate_artifact",
+        "prototype_read_layers",
+        "prototype_find_layers",
+        "prototype_edit_layers",
+        "prototype_put_frame",
+    ] {
         assert!(
             artifact_cmds.iter().any(|cmd| cmd["name"] == expected),
             "{expected} deveria estar exposto no domínio artifacts"
@@ -223,7 +234,7 @@ fn escrita_via_comando_emite_evento_artifacts_changed() {
 fn tool_mcp_artifact_escritas_emitem_evento_artifacts_changed() {
     let world = world();
     let project = world.project("proj_mcp_events");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let argo = world.agent("argo", "Argo", project);
 
     let events: Arc<Mutex<Vec<Value>>> = Arc::default();
     let sink = events.clone();
@@ -236,7 +247,7 @@ fn tool_mcp_artifact_escritas_emitem_evento_artifacts_changed() {
     });
 
     let create_outcome = world.call(
-        &axiom,
+        &argo,
         "artifact",
         json!({
             "op": "create",
@@ -247,7 +258,7 @@ fn tool_mcp_artifact_escritas_emitem_evento_artifacts_changed() {
     assert!(!create_outcome.is_error, "erro: {}", create_outcome.text);
 
     let update_outcome = world.call(
-        &axiom,
+        &argo,
         "artifact",
         json!({
             "op": "update",
@@ -258,7 +269,7 @@ fn tool_mcp_artifact_escritas_emitem_evento_artifacts_changed() {
     assert!(!update_outcome.is_error, "erro: {}", update_outcome.text);
 
     let check_outcome = world.call(
-        &axiom,
+        &argo,
         "artifact",
         json!({
             "op": "check",
@@ -289,8 +300,8 @@ fn tool_mcp_artifact_com_op_create_usa_binding_project_id_e_grava_autor_binding_
     let project_a = world.project("proj_a");
     let project_b = world.project("proj_b");
 
-    let axiom_a = world.agent("axiom", "Axiom", project_a);
-    let vexa_b = world.agent("vexa", "Vexa", project_b);
+    let axiom_a = world.agent("Argo", "Argo", project_a);
+    let vexa_b = world.agent("Lumen", "Lumen", project_b);
 
     let outcome_a = world.call(
         &axiom_a,
@@ -298,13 +309,13 @@ fn tool_mcp_artifact_com_op_create_usa_binding_project_id_e_grava_autor_binding_
         json!({
             "op": "create",
             "kind": "checklist",
-            "title": "Checklist do Axiom"
+            "title": "Checklist do Argo"
         }),
     );
     assert!(!outcome_a.is_error, "erro: {}", outcome_a.text);
     let doc_a: Value = serde_json::from_str(&outcome_a.text).unwrap();
     assert_eq!(doc_a["id"], "checklist-1");
-    assert_eq!(doc_a["author"], "axiom");
+    assert_eq!(doc_a["author"], "argo");
 
     let outcome_b = world.call(
         &vexa_b,
@@ -312,27 +323,27 @@ fn tool_mcp_artifact_com_op_create_usa_binding_project_id_e_grava_autor_binding_
         json!({
             "op": "create",
             "kind": "checklist",
-            "title": "Checklist da Vexa"
+            "title": "Checklist da Lumen"
         }),
     );
     assert!(!outcome_b.is_error, "erro: {}", outcome_b.text);
     let doc_b: Value = serde_json::from_str(&outcome_b.text).unwrap();
     assert_eq!(doc_b["id"], "checklist-1");
-    assert_eq!(doc_b["author"], "vexa");
+    assert_eq!(doc_b["author"], "lumen");
 
     let doc_db_a = match world.db().get_artifact(project_a, "checklist-1").unwrap() {
         crate::db::ArtifactDetail::Document(doc) => doc,
         other => panic!("esperava Document, obteve {other:?}"),
     };
-    assert_eq!(doc_db_a.title, "Checklist do Axiom");
-    assert_eq!(doc_db_a.author.as_deref(), Some("axiom"));
+    assert_eq!(doc_db_a.title, "Checklist do Argo");
+    assert_eq!(doc_db_a.author.as_deref(), Some("argo"));
 
     let doc_db_b = match world.db().get_artifact(project_b, "checklist-1").unwrap() {
         crate::db::ArtifactDetail::Document(doc) => doc,
         other => panic!("esperava Document, obteve {other:?}"),
     };
-    assert_eq!(doc_db_b.title, "Checklist da Vexa");
-    assert_eq!(doc_db_b.author.as_deref(), Some("vexa"));
+    assert_eq!(doc_db_b.title, "Checklist da Lumen");
+    assert_eq!(doc_db_b.author.as_deref(), Some("lumen"));
 
     let read_a = world.call(
         &axiom_a,
@@ -344,18 +355,18 @@ fn tool_mcp_artifact_com_op_create_usa_binding_project_id_e_grava_autor_binding_
     );
     assert!(!read_a.is_error);
     let read_val_a: Value = serde_json::from_str(&read_a.text).unwrap();
-    assert_eq!(read_val_a["title"], "Checklist do Axiom");
-    assert_eq!(read_val_a["author"], "axiom");
+    assert_eq!(read_val_a["title"], "Checklist do Argo");
+    assert_eq!(read_val_a["author"], "argo");
 }
 
 #[test]
 fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure() {
     let world = world();
     let project = world.project("proj_refusals");
-    let axiom = world.agent("axiom", "Axiom", project);
+    let argo = world.agent("argo", "Argo", project);
 
     let outcome_op = world.call(
-        &axiom,
+        &argo,
         "artifact",
         json!({
             "op": "desconhecida"
@@ -373,7 +384,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     );
 
     let outcome_missing_id = world.call(
-        &axiom,
+        &argo,
         "artifact",
         json!({
             "op": "read"
@@ -391,7 +402,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     );
 
     let outcome_kind = world.call(
-        &axiom,
+        &argo,
         "artifact",
         json!({
             "op": "create",
@@ -411,7 +422,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     );
 
     let outcome_title = world.call(
-        &axiom,
+        &argo,
         "artifact",
         json!({
             "op": "create",
@@ -431,7 +442,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     );
 
     let outcome_not_found = world.call(
-        &axiom,
+        &argo,
         "artifact",
         json!({
             "op": "read",
@@ -450,7 +461,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     );
 
     let create_ok = world.call(
-        &axiom,
+        &argo,
         "artifact",
         json!({
             "op": "create",
@@ -461,7 +472,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     assert!(!create_ok.is_error);
 
     let outcome_conflict = world.call(
-        &axiom,
+        &argo,
         "artifact",
         json!({
             "op": "update",
@@ -482,7 +493,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
     );
 
     let outcome_index = world.call(
-        &axiom,
+        &argo,
         "artifact",
         json!({
             "op": "check",
@@ -502,9 +513,9 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
         "não pode ser SYSTEM_FAILURE"
     );
 
-    let card_id = world.create(&axiom, "Card do Plano");
+    let card_id = world.create(&argo, "Card do Plano");
     let save_plan_outcome = world.call(
-        &axiom,
+        &argo,
         "save_item_plan",
         linked_plan_arguments(&card_id),
     );
@@ -512,7 +523,7 @@ fn recusas_de_erro_db_error_sao_tratadas_com_refusal_claro_e_nao_system_failure(
 
     let plan_id = format!("plano-{card_id}");
     let outcome_readonly = world.call(
-        &axiom,
+        &argo,
         "artifact",
         json!({
             "op": "update",
@@ -561,7 +572,7 @@ fn delete_artifact_de_plano_pelo_dispatcher_apaga_em_cascata_emite_evento_e_nao_
 #lote 1|Base|Base pronta|Criar tabela
 #lote 2|Tela|Tela pronta",
             "plan": { "id": item_id, "name": "Plano", "meta": "proposta aceita" },
-            "agent": "axiom"
+            "agent": "argo"
         }))
         .expect("entrada do plano"),
     )
@@ -608,4 +619,77 @@ fn delete_artifact_de_plano_pelo_dispatcher_apaga_em_cascata_emite_evento_e_nao_
     assert!(again.is_err(), "excluir plano já removido deve falhar: {again:?}");
     std::thread::sleep(EVENT_SETTLE);
     assert_eq!(events.lock().unwrap().len(), 1, "falha não emite evento");
+}
+
+#[test]
+fn prototipo_cria_le_busca_edita_por_layer_id_e_salva_versao_anterior() {
+    use crate::commands::dispatcher::dispatch;
+
+    let world = world();
+    let project = world.project("proj_proto_e2e");
+
+    let created = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "create_artifact",
+        json!({
+            "projectId": project,
+            "kind": "prototipo",
+            "title": "Checkout Redesign",
+            "author": "designer"
+        }),
+    ))
+    .expect("create_artifact reconhecido")
+    .expect("create_artifact prototipo deveria funcionar");
+    let id = created["id"].as_str().expect("id do prototipo").to_string();
+
+    let read = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "prototype_read_layers",
+        json!({ "projectId": project, "id": id }),
+    ))
+    .expect("prototype_read_layers reconhecido")
+    .expect("leitura deveria funcionar");
+    assert!(read["tree"].as_str().unwrap_or("").contains("#cta-primary"));
+
+    let found = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "prototype_find_layers",
+        json!({ "projectId": project, "id": id, "tag": "button" }),
+    ))
+    .expect("prototype_find_layers reconhecido")
+    .expect("busca deveria funcionar");
+    assert_eq!(found.as_array().map(|a| a.len()), Some(1));
+    assert_eq!(found[0]["layerId"], json!("cta-primary"));
+
+    let edited = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "prototype_edit_layers",
+        json!({
+            "projectId": project,
+            "id": id,
+            "frameId": "frame-main",
+            "author": "designer",
+            "operations": [
+                { "op": "set_text", "layerId": "cta-primary", "text": "Assinar Pro" },
+                { "op": "set_styles", "layerId": "cta-primary", "styles": { "background": "#2f9e5b" } }
+            ]
+        }),
+    ))
+    .expect("prototype_edit_layers reconhecido")
+    .expect("edicao por layerId deveria funcionar");
+    assert!(edited["body"].as_str().unwrap_or("").contains("Assinar Pro"));
+
+    let versions = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "list_artifact_versions",
+        json!({ "projectId": project, "id": id }),
+    ))
+    .expect("list_artifact_versions reconhecido")
+    .expect("versoes deveriam listar");
+    assert_eq!(versions.as_array().map(|a| a.len()), Some(1));
 }

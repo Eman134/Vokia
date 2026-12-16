@@ -41,21 +41,21 @@ fn record_events(world: &World) -> Arc<Mutex<Vec<Value>>> {
 
 fn planned(world: &World) -> (i64, Caller) {
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
-    world.call(&axiom, "create_card", json!({ "title": "Fluxo" }));
+    let argo = world.agent("argo", "Argo", project);
+    world.call(&argo, "create_card", json!({ "title": "Fluxo" }));
     let plan = world.call(
-        &axiom,
+        &argo,
         "save_item_plan",
         json!({
             "item_id": "T1",
             "state": "vinculado",
             "proposal": PROPOSAL,
             "plan": { "id": "T1", "name": "Plano", "meta": "~20min" },
-            "agent": "axiom"
+            "agent": "argo"
         }),
     );
     assert!(!plan.is_error, "{}", plan.text);
-    (project, axiom)
+    (project, argo)
 }
 
 fn column(world: &World, project: i64, id: &str) -> String {
@@ -106,12 +106,12 @@ fn emitted(events: &Arc<Mutex<Vec<Value>>>, kind: &str) -> Vec<Value> {
 #[test]
 fn marcar_e_desmarcar_criterio_pela_tool_move_a_etapa_e_a_linha_da_task_e_avisa_a_etapa() {
     let world = world();
-    let (project, axiom) = planned(&world);
-    world.db().start_plan_stage(project, STAGE_1, "kairo", "impl", None).unwrap();
+    let (project, argo) = planned(&world);
+    world.db().start_plan_stage(project, STAGE_1, "flint", "impl", None).unwrap();
     let events = record_events(&world);
 
     let marked = world.call(
-        &axiom,
+        &argo,
         "artifact_set_criterion",
         json!({ "artifact_id": "plano-T1", "criterion_id": "c1", "done": true }),
     );
@@ -127,7 +127,7 @@ fn marcar_e_desmarcar_criterio_pela_tool_move_a_etapa_e_a_linha_da_task_e_avisa_
     );
 
     let unmarked = world.call(
-        &axiom,
+        &argo,
         "artifact_set_criterion",
         json!({ "artifact_id": "plano-T1", "criterion_id": "c1", "done": false }),
     );
@@ -141,24 +141,24 @@ fn marcar_e_desmarcar_criterio_pela_tool_move_a_etapa_e_a_linha_da_task_e_avisa_
 #[test]
 fn mover_etapa_pelo_commands_call_leva_criterio_e_linha_da_task_em_cada_coluna() {
     let world = world();
-    let (project, axiom) = planned(&world);
-    world.db().start_plan_stage(project, STAGE_1, "kairo", "impl", None).unwrap();
+    let (project, argo) = planned(&world);
+    world.db().start_plan_stage(project, STAGE_1, "flint", "impl", None).unwrap();
     let events = record_events(&world);
 
-    move_card(&world, &axiom, project, STAGE_1, "In review");
+    move_card(&world, &argo, project, STAGE_1, "In review");
     assert!(criterion(&world, project, "c1"));
     assert_eq!(stage_state(&world, project, STAGE_1).as_deref(), Some("concluida"));
 
-    move_card(&world, &axiom, project, STAGE_1, "In progress");
+    move_card(&world, &argo, project, STAGE_1, "In progress");
     assert!(!criterion(&world, project, "c1"));
     assert_eq!(stage_state(&world, project, STAGE_1).as_deref(), Some("em_andamento"));
 
-    move_card(&world, &axiom, project, STAGE_1, "Done");
+    move_card(&world, &argo, project, STAGE_1, "Done");
     assert!(criterion(&world, project, "c1"));
     assert_eq!(stage_state(&world, project, STAGE_1).as_deref(), Some("concluida"));
     assert!(!emitted(&events, "artifacts-changed").is_empty());
 
-    move_card(&world, &axiom, project, STAGE_1, "Backlog");
+    move_card(&world, &argo, project, STAGE_1, "Backlog");
     assert!(!criterion(&world, project, "c1"));
     assert_eq!(stage_state(&world, project, STAGE_1), None);
     assert!(
@@ -170,11 +170,11 @@ fn mover_etapa_pelo_commands_call_leva_criterio_e_linha_da_task_em_cada_coluna()
 #[test]
 fn etapa_aguardando_o_usuario_continua_aguardando_ao_ir_para_in_progress() {
     let world = world();
-    let (project, axiom) = planned(&world);
-    world.db().start_plan_stage(project, STAGE_1, "kairo", "impl", None).unwrap();
+    let (project, argo) = planned(&world);
+    world.db().start_plan_stage(project, STAGE_1, "flint", "impl", None).unwrap();
     world.db().set_task_stage_state(project, STAGE_1, "aguardando").unwrap();
 
-    move_card(&world, &axiom, project, STAGE_1, "In progress");
+    move_card(&world, &argo, project, STAGE_1, "In progress");
 
     assert_eq!(stage_state(&world, project, STAGE_1).as_deref(), Some("aguardando"));
 }
@@ -182,10 +182,10 @@ fn etapa_aguardando_o_usuario_continua_aguardando_ao_ir_para_in_progress() {
 #[test]
 fn etapa_em_done_ao_lado_de_etapas_no_backlog_poe_o_pai_em_andamento() {
     let world = world();
-    let (project, axiom) = planned(&world);
+    let (project, argo) = planned(&world);
     assert_eq!(column(&world, project, "T1"), "Ready");
 
-    move_card(&world, &axiom, project, STAGE_1, "Done");
+    move_card(&world, &argo, project, STAGE_1, "Done");
 
     assert_eq!(column(&world, project, STAGE_2), "Backlog");
     assert_eq!(column(&world, project, STAGE_3), "Backlog");
@@ -195,13 +195,13 @@ fn etapa_em_done_ao_lado_de_etapas_no_backlog_poe_o_pai_em_andamento() {
 #[test]
 fn card_vivo_conta_os_criterios_do_plano_quando_o_card_nao_tem_os_proprios() {
     let world = world();
-    let (project, axiom) = planned(&world);
-    move_card(&world, &axiom, project, STAGE_1, "In review");
+    let (project, argo) = planned(&world);
+    move_card(&world, &argo, project, STAGE_1, "In review");
     std::thread::sleep(EVENT_SETTLE);
 
     let outcome = command(
         &world,
-        &axiom,
+        &argo,
         "get_task_card",
         json!({ "projectId": project, "itemId": "T1" }),
     );
@@ -217,11 +217,11 @@ fn card_vivo_conta_os_criterios_do_plano_quando_o_card_nao_tem_os_proprios() {
 fn mover_card_sem_plano_nao_cria_linha_de_etapa_nem_toca_criterios() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
-    world.call(&axiom, "create_card", json!({ "title": "Solto" }));
+    let argo = world.agent("argo", "Argo", project);
+    world.call(&argo, "create_card", json!({ "title": "Solto" }));
     let events = record_events(&world);
 
-    move_card(&world, &axiom, project, "T1", "In progress");
+    move_card(&world, &argo, project, "T1", "In progress");
 
     assert_eq!(column(&world, project, "T1"), "In progress");
     assert_eq!(stage_state(&world, project, "T1"), None);

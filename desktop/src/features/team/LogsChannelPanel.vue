@@ -64,6 +64,7 @@ function formatTime(ms: number): string {
         ]"
         :data-testid="`log-item-${item.kind}`"
         :data-log-read="logs.isRead(item.id) ? 'true' : 'false'"
+        @click="!logs.isRead(item.id) && logs.markRead(item.id)"
       >
         <div class="flex items-center justify-between gap-2">
           <div class="flex min-w-0 items-center gap-1.5">
@@ -95,7 +96,7 @@ function formatTime(ms: number): string {
             :aria-label="logs.isRead(item.id) ? t('team.logs.markUnread') : t('team.logs.markRead')"
             :title="logs.isRead(item.id) ? t('team.logs.markUnread') : t('team.logs.markRead')"
             data-testid="log-toggle-read"
-            @click="logs.toggleRead(item.id)"
+            @click.stop="logs.toggleRead(item.id)"
           >
             <UiIcon :path="CHECK_ICON_PATH" :size="12" />
             <span>{{ logs.isRead(item.id) ? t('team.logs.read') : t('team.logs.markRead') }}</span>
@@ -114,15 +115,15 @@ function formatTime(ms: number): string {
         </template>
 
         <div v-else-if="item.kind === 'decision'" class="flex flex-col gap-1 text-ink">
-          <MarkdownText :text="item.title" tasks class="font-medium text-caption!" />
-          <MarkdownText v-if="item.detail" :text="item.detail" tasks class="text-caption! text-muted" />
+          <MarkdownText :text="item.title" tasks agent-mentions class="font-medium text-caption!" />
+          <MarkdownText v-if="item.detail" :text="item.detail" tasks agent-mentions class="text-caption! text-muted" />
           <p v-if="item.answer" class="text-tiny text-ok">{{ t('team.logs.answered', { answer: item.answer }) }}</p>
           <p v-else-if="item.undone" class="text-tiny text-muted">{{ t('team.logs.answerUndone') }}</p>
         </div>
 
         <div v-else class="flex flex-col gap-1 text-ink">
-          <MarkdownText :text="item.title" tasks class="font-medium text-caption!" />
-          <MarkdownText v-if="item.text" :text="item.text" tasks class="text-caption! text-muted" />
+          <MarkdownText :text="item.title" tasks agent-mentions class="font-medium text-caption!" />
+          <MarkdownText v-if="item.text" :text="item.text" tasks agent-mentions class="text-caption! text-muted" />
         </div>
       </li>
     </ol>

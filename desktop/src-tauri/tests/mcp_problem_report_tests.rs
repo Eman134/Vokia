@@ -58,12 +58,12 @@ fn relato_com_card_fica_no_historico_no_card_e_avisa_o_usuario() {
     let world = world();
     with_language(&world, "pt-BR");
     let project = world.project("a");
-    let axiom = world.leader(project);
-    let card = world.create(&axiom, "Configurar ambiente");
+    let argo = world.leader(project);
+    let card = world.create(&argo, "Configurar ambiente");
     let events = listen_events(&world);
 
     let outcome = world.call(
-        &axiom,
+        &argo,
         "report_problem",
         json!({ "problem": format!("  {PROBLEM}  "), "item_id": card }),
     );
@@ -73,18 +73,18 @@ fn relato_com_card_fica_no_historico_no_card_e_avisa_o_usuario() {
     assert_eq!(outcome.text, RECORDED_PT);
     let recorded = recorded_problems(&world, project);
     assert_eq!(recorded.len(), 1);
-    assert_eq!(recorded[0].0, "axiom");
+    assert_eq!(recorded[0].0, "argo");
     assert_eq!(recorded[0].1.as_deref(), Some(card.as_str()));
     let payload: Value = serde_json::from_str(&recorded[0].2).expect("payload JSON");
     assert_eq!(payload["problem"], PROBLEM);
 
-    let read = world.call(&axiom, "read_card", json!({ "id": card }));
-    assert!(read.text.contains(&format!("Problema relatado por Axiom: {PROBLEM}")), "{}", read.text);
+    let read = world.call(&argo, "read_card", json!({ "id": card }));
+    assert!(read.text.contains(&format!("Problema relatado por Argo: {PROBLEM}")), "{}", read.text);
 
     let seen = events.lock().unwrap().clone();
     assert!(
         seen.iter().any(|event| event["type"] == "error"
-            && event["message"] == json!(format!("Axiom relatou um problema: {PROBLEM}"))),
+            && event["message"] == json!(format!("Argo relatou um problema: {PROBLEM}"))),
         "{seen:?}"
     );
     assert!(
@@ -98,15 +98,15 @@ fn relato_vazio_ou_com_card_inexistente_e_recusado_sem_gravar() {
     let world = world();
     with_language(&world, "pt-BR");
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
-    let empty = world.call(&axiom, "report_problem", json!({ "problem": "   " }));
+    let empty = world.call(&argo, "report_problem", json!({ "problem": "   " }));
     let unknown = world.call(
-        &axiom,
+        &argo,
         "report_problem",
         json!({ "problem": PROBLEM, "item_id": "nao-existe" }),
     );
-    let missing = world.call(&axiom, "report_problem", json!({}));
+    let missing = world.call(&argo, "report_problem", json!({}));
 
     assert!(empty.is_error);
     assert_eq!(empty.text, "Descreva o problema em problem.");
@@ -122,9 +122,9 @@ fn relato_sem_card_vale_para_worker_e_responde_no_idioma_do_app() {
     let world = world();
     with_language(&world, "en-US");
     let project = world.project("a");
-    let vexa = world.agent_with_scope("vexa", "Vexa", project, ToolScope::Worker);
+    let lumen = world.agent_with_scope("lumen", "Lumen", project, ToolScope::Worker);
 
-    let listed = tools_list(&world, &vexa);
+    let listed = tools_list(&world, &lumen);
     let report = listed
         .iter()
         .find(|tool| tool["name"] == "report_problem")
@@ -135,13 +135,13 @@ fn relato_sem_card_vale_para_worker_e_responde_no_idioma_do_app() {
     );
     assert_eq!(report["inputSchema"]["required"], json!(["problem"]));
 
-    let outcome = world.call(&vexa, "report_problem", json!({ "problem": PROBLEM }));
+    let outcome = world.call(&lumen, "report_problem", json!({ "problem": PROBLEM }));
 
     assert!(!outcome.is_error, "{}", outcome.text);
     assert_eq!(outcome.text, RECORDED_EN);
     let recorded = recorded_problems(&world, project);
     assert_eq!(recorded.len(), 1);
-    assert_eq!(recorded[0].0, "vexa");
+    assert_eq!(recorded[0].0, "lumen");
     assert_eq!(recorded[0].1, None);
 }
 
@@ -149,12 +149,12 @@ fn relato_sem_card_vale_para_worker_e_responde_no_idioma_do_app() {
 fn tools_list_publica_as_descricoes_no_idioma_do_app() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.leader(project);
+    let argo = world.leader(project);
 
     with_language(&world, "en-US");
-    let english = tools_list(&world, &axiom);
+    let english = tools_list(&world, &argo);
     with_language(&world, "pt-BR");
-    let portuguese = tools_list(&world, &axiom);
+    let portuguese = tools_list(&world, &argo);
 
     let description = |tools: &[Value], name: &str| {
         tools

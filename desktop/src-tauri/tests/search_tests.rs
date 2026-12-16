@@ -6,9 +6,7 @@ use rusqlite::Connection;
 use serde_json::json;
 
 use crate::commands::dispatcher::{command_domain, dispatch, list_commands};
-use crate::db::{
-    Db, ItemPlanInput, NewArtifactDocument, NewCard, NewProject, ORIGIN_FOLDER,
-};
+use crate::db::{Db, ItemPlanInput, NewArtifactDocument, NewCard, NewProject, ORIGIN_FOLDER};
 use crate::events::{Agent, Speaker};
 
 use super::{build_fts_query, GlobalSearchQuery, SearchKind};
@@ -104,7 +102,7 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
             .expect("etiqueta");
         db.insert_message(
             project.id,
-            Speaker::Agent(Agent::axiom()),
+            Speaker::Agent(Agent::argo()),
             Speaker::User,
             "Investiguei o webhook do PSP e o txid chega em maiúsculas.",
             1_700_000_000_000,
@@ -121,7 +119,7 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
             &serde_json::from_value::<ItemPlanInput>(json!({
                 "state": "proposto",
                 "proposal": "Resumo do plano HMAC\n#lote 1|Validar HMAC|Assinatura verificada",
-                "agent": "axiom"
+                "agent": "argo"
             }))
             .expect("plano input"),
         )
@@ -135,7 +133,7 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
                 body: Some("Guardamos o payload bruto para checar HMAC SHA-256.".to_string()),
                 file_path: None,
                 tags: vec!["seguranca".to_string()],
-                author: Some("axiom".to_string()),
+                author: Some("argo".to_string()),
                 ..Default::default()
             },
         )
@@ -183,8 +181,16 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
         })
         .expect("busca pós-backfill");
 
-    let cards = res.groups.iter().find(|g| g.kind == SearchKind::Cards).unwrap();
-    let plans = res.groups.iter().find(|g| g.kind == SearchKind::Plans).unwrap();
+    let cards = res
+        .groups
+        .iter()
+        .find(|g| g.kind == SearchKind::Cards)
+        .unwrap();
+    let plans = res
+        .groups
+        .iter()
+        .find(|g| g.kind == SearchKind::Plans)
+        .unwrap();
     let artifacts = res
         .groups
         .iter()
@@ -193,7 +199,11 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
     assert_eq!(cards.hits.len(), 1);
     assert_eq!(plans.hits.len(), 1);
     assert_eq!(artifacts.hits.len(), 1);
-    assert!(cards.hits[0].snippet.as_deref().unwrap_or("").contains("<mark>HMAC</mark>"));
+    assert!(cards.hits[0]
+        .snippet
+        .as_deref()
+        .unwrap_or("")
+        .contains("<mark>HMAC</mark>"));
 
     // Busca sem acento encontra "Decisão" (unicode61 remove_diacritics 2).
     let accent_res = db
@@ -206,7 +216,10 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
         })
         .expect("busca sem acento");
     assert_eq!(accent_res.groups[0].hits.len(), 1);
-    assert_eq!(accent_res.groups[0].hits[0].title, "ADR Decisão de Assinatura");
+    assert_eq!(
+        accent_res.groups[0].hits[0].title,
+        "ADR Decisão de Assinatura"
+    );
 
     // Busca em mensagem backfilled com snippet destacado.
     let msg_res = db
@@ -270,7 +283,7 @@ fn busca_em_cards_mensagens_artefatos_com_filtros_especiais_e_paginacao() {
             .insert_message(
                 proj_a,
                 Speaker::User,
-                Speaker::Agent(Agent::axiom()),
+                Speaker::Agent(Agent::argo()),
                 &format!("Mensagem #{idx} sobre pagamento pix no lote"),
                 1_700_000_000_000 + idx * 1000,
                 None,
@@ -485,7 +498,7 @@ fn global_search_exposto_no_dispatcher_combina_fts5_e_agentes() {
         None,
         "global_search",
         json!({
-            "query": "Axiom",
+            "query": "Argo",
             "kinds": ["agents"]
         }),
     ))
@@ -494,8 +507,8 @@ fn global_search_exposto_no_dispatcher_combina_fts5_e_agentes() {
 
     let agent_hits = agent_res["groups"][0]["hits"].as_array().unwrap();
     assert_eq!(agent_hits.len(), 1);
-    assert_eq!(agent_hits[0]["id"], "axiom");
-    assert_eq!(agent_hits[0]["title"], "Axiom");
+    assert_eq!(agent_hits[0]["id"], "argo");
+    assert_eq!(agent_hits[0]["title"], "Argo");
 
     let _ = fs::remove_dir_all(&dir);
 }

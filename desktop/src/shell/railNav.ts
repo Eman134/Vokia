@@ -5,7 +5,6 @@ import {
   FolderKanban,
   GitCompareArrows,
   Inbox,
-  LayoutGrid,
   ListTodo,
   MessagesSquare,
   Network,
@@ -25,7 +24,6 @@ export type RailPage =
   | 'mapa'
   | 'backlog'
   | 'conversas'
-  | 'live-canvas'
   | 'canvas'
   | 'diff'
   | 'memoria'
@@ -65,9 +63,6 @@ export const PAGE_LABELS: Record<AppPage, string> = {
   },
   get conversas() {
     return i18n.global.t('nav.conversas')
-  },
-  get 'live-canvas'() {
-    return i18n.global.t('nav.liveCanvas')
   },
   get canvas() {
     return i18n.global.t('nav.canvas')
@@ -171,15 +166,6 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
     },
     path: 'M2.3 3.9 Q8 2.9 13.6 3.8 Q14.1 8 13.5 12.1 Q8 13 2.4 12.1 Q1.9 8 2.3 3.9 M8.8 5.1 L6.4 8.1 L8.3 8.1 L7.2 10.9 L9.9 7.6 L8 7.6 Z',
     icon: MessagesSquare,
-  },
-  {
-    page: 'live-canvas',
-    hidden: true,
-    get label() {
-      return PAGE_LABELS['live-canvas']
-    },
-    path: 'M2 2.5h5v4H2zM9 2.5h5v4H9zM2 9.5h5v4H2zM9 9.5h5v4H9z',
-    icon: LayoutGrid,
   },
   {
     page: 'canvas',

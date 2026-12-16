@@ -112,7 +112,12 @@ impl AcpTerminalManager {
             .and_then(Json::as_str)
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .ok_or_else(|| (-32602, "parâmetro 'command' ausente em terminal/create".to_string()))?;
+            .ok_or_else(|| {
+                (
+                    -32602,
+                    "parâmetro 'command' ausente em terminal/create".to_string(),
+                )
+            })?;
 
         let args: Vec<String> = params
             .get("args")
@@ -150,9 +155,12 @@ impl AcpTerminalManager {
             cmd.creation_flags(crate::silent_process::CREATE_NO_WINDOW);
         }
 
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| (-32000, format!("falha ao iniciar terminal '{command}': {e}")))?;
+        let mut child = cmd.spawn().map_err(|e| {
+            (
+                -32000,
+                format!("falha ao iniciar terminal '{command}': {e}"),
+            )
+        })?;
 
         let pid = child.id();
         let terminal_id = format!("term-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
@@ -238,10 +246,7 @@ impl AcpTerminalManager {
             .get(terminal_id)
             .ok_or_else(|| (-32001, format!("terminal desconhecido: {terminal_id}")))?;
 
-        let guard = entry
-            .buffer
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let guard = entry.buffer.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(json!({
             "output": guard.output,
             "truncated": guard.truncated,
@@ -249,7 +254,10 @@ impl AcpTerminalManager {
         }))
     }
 
-    pub fn wait_target(&self, params: &Json) -> Result<(Arc<StdMutex<TerminalBuffer>>, Arc<Notify>), (i64, String)> {
+    pub fn wait_target(
+        &self,
+        params: &Json,
+    ) -> Result<(Arc<StdMutex<TerminalBuffer>>, Arc<Notify>), (i64, String)> {
         let terminal_id = extract_terminal_id(params)?;
         let entry = self
             .terminals
@@ -457,14 +465,24 @@ mod tests {
         let params = json!({ "command": "sh", "args": ["-c", "echo hello-acp-terminal"] });
 
         let created = mgr.create(&params).expect("terminal/create deve funcionar");
-        let term_id = created["terminalId"].as_str().expect("terminalId").to_string();
+        let term_id = created["terminalId"]
+            .as_str()
+            .expect("terminalId")
+            .to_string();
 
-        let (buf, notify) = mgr.wait_target(&json!({ "terminalId": term_id })).expect("wait_target");
+        let (buf, notify) = mgr
+            .wait_target(&json!({ "terminalId": term_id }))
+            .expect("wait_target");
         let exit = wait_for_terminal_exit(buf, notify).await;
         assert_eq!(exit["exitCode"].as_i64(), Some(0));
 
-        let out = mgr.output(&json!({ "terminalId": term_id })).expect("output");
-        assert!(out["output"].as_str().unwrap_or("").contains("hello-acp-terminal"));
+        let out = mgr
+            .output(&json!({ "terminalId": term_id }))
+            .expect("output");
+        assert!(out["output"]
+            .as_str()
+            .unwrap_or("")
+            .contains("hello-acp-terminal"));
 
         // Deve ter emitido ao menos uma atualização para o canal de live output.
         let mut saw_output = false;
@@ -475,7 +493,8 @@ mod tests {
         }
         assert!(saw_output);
 
-        mgr.release(&json!({ "terminalId": term_id })).expect("release");
+        mgr.release(&json!({ "terminalId": term_id }))
+            .expect("release");
         assert!(mgr.output(&json!({ "terminalId": term_id })).is_err());
     }
 }

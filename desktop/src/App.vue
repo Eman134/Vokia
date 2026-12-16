@@ -10,34 +10,25 @@ import { useAppPreferences } from './features/settings/useAppPreferences'
 import { useRail } from './shell/useRail'
 import { PAGE_VIEWS } from './shell/pages'
 import ActionBar from './features/team/ActionBar.vue'
-import ProviderProblemsCard from './features/providers/ProviderProblemsCard.vue'
 import { useProviderProblems } from './features/providers/useProviderProblems'
-import NewRequestDialog from './features/backlog/NewRequestDialog.vue'
-import TaskItemModal from './features/backlog/TaskItemModal.vue'
-import PlanDialog from './features/backlog/PlanDialog.vue'
-import ProviderSetupDialog from './features/providers/ProviderSetupDialog.vue'
-import GlobalSearchDialog from './features/search/GlobalSearchDialog.vue'
 import { useGlobalSearch } from './features/search/useGlobalSearch'
-import QuickRunDialog from './features/quickRun/QuickRunDialog.vue'
 import { useQuickRun } from './features/quickRun/useQuickRun'
 import RealTerminalWorkspace from './features/terminal/RealTerminalWorkspace.vue'
-import TerminalModelPalette from './features/terminal/TerminalModelPalette.vue'
 import { usePtyTerminals } from './features/terminal/usePtyTerminals'
 import { useBacklog } from './features/backlog/useBacklog'
-import UpdatePrompt from './features/updater/UpdatePrompt.vue'
 import { useUpdater } from './features/updater/useUpdater'
+import { useProviders } from './features/providers/useProviders'
 import { useUsage } from './features/usage/useUsage'
 import { useLimitNotices } from './features/usage/useLimitNotices'
 import { useMoments } from './features/balloon/useMoments'
-import CelebrationOverlay from './features/balloon/CelebrationOverlay.vue'
-import GuidedTourOverlay from './features/onboarding/GuidedTourOverlay.vue'
 import { useGuidedTour } from './features/onboarding/useGuidedTour'
 import { useInterruptedRuns } from './features/panel/useInterruptedRuns'
 import SplashScreen from './features/system/SplashScreen.vue'
-import CloseConfirmDialog from './shell/CloseConfirmDialog.vue'
+import AppOverlays from './shell/AppOverlays.vue'
 import WorkspaceEditorPane from './features/workspaceTree/WorkspaceEditorPane.vue'
 import WorkspaceTreeEdgeTab from './features/workspaceTree/WorkspaceTreeEdgeTab.vue'
 import WorkspaceTreePanel from './features/workspaceTree/WorkspaceTreePanel.vue'
+import PainelCompactBar from './features/workspaceTree/panel/PainelCompactBar.vue'
 import { useWorkspaceTree } from './features/workspaceTree/useWorkspaceTree'
 import UiEmpty from './ui/UiEmpty.vue'
 import { useI18n } from 'vue-i18n'
@@ -55,6 +46,7 @@ const globalSearch = useGlobalSearch()
 const quickRun = useQuickRun()
 const ptyTerminals = usePtyTerminals()
 const updater = useUpdater()
+const providers = useProviders()
 const usage = useUsage()
 const limitNotices = useLimitNotices()
 const moments = useMoments()
@@ -217,6 +209,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
 onMounted(connection.start)
 onMounted(() => void appPreferences.load())
 onMounted(providerProblems.refresh)
+onMounted(() => void providers.startStartupSync())
 onMounted(updater.startAutoCheck)
 onMounted(usage.start)
 onMounted(limitNotices.start)
@@ -295,23 +288,13 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
           />
         </div>
       </div>
-      <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && workspaceTree.pinned" />
+      <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && workspaceTree.pinned && !workspaceTree.compact" />
+      <PainelCompactBar v-if="shellLayout.showFilesEdgeTab && workspaceTree.compact" />
     </div>
-    <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && !workspaceTree.pinned" />
+    <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && !workspaceTree.pinned && !workspaceTree.compact" />
     <WorkspaceTreeEdgeTab v-if="shellLayout.showFilesEdgeTab" />
     <ActionBar v-if="shellLayout.showActionBar && !terminalsTabActive" @compose="backlog.startRequest()" />
   </div>
   <SplashScreen v-else />
-  <NewRequestDialog />
-  <TaskItemModal />
-  <PlanDialog />
-  <ProviderSetupDialog />
-  <GlobalSearchDialog />
-  <QuickRunDialog />
-  <TerminalModelPalette />
-  <ProviderProblemsCard />
-  <UpdatePrompt />
-  <CelebrationOverlay />
-  <GuidedTourOverlay />
-  <CloseConfirmDialog />
+  <AppOverlays />
 </template>

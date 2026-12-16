@@ -445,6 +445,38 @@
         "description": "Atribui ou remove vários artefatos de um grupo. Parâmetros: projectId, artifactIds, groupId (opcional ou vazio para desagrupar). Devolve a quantidade atualizada.",
         "whenToUse": "Para mover um ou mais artefatos para um grupo ou removê-los do grupo."
       },
+      "list_artifact_versions": {
+        "description": "Lista as versões salvas de um artefato. Parâmetros: projectId, id.",
+        "whenToUse": "Para consultar o histórico de snapshots salvos de um artefato."
+      },
+      "save_artifact_version": {
+        "description": "Salva um snapshot da versão atual de um artefato. Parâmetros: projectId, id, label opcional, author opcional.",
+        "whenToUse": "Para registrar um marco nomeado antes ou depois de mudanças importantes no artefato."
+      },
+      "restore_artifact_version": {
+        "description": "Restaura um artefato para uma versão salva anterior. Parâmetros: projectId, id, versionId.",
+        "whenToUse": "Para recuperar o conteúdo (título, resumo, corpo e abas) de uma versão anterior."
+      },
+      "duplicate_artifact": {
+        "description": "Duplica um artefato existente com suas abas e conteúdo. Parâmetros: projectId, id.",
+        "whenToUse": "Para criar uma cópia editável de um artefato."
+      },
+      "prototype_read_layers": {
+        "description": "Lê a árvore de frames e camadas de um artefato protótipo com seus IDs estáveis. Parâmetros: projectId, id, frameId opcional.",
+        "whenToUse": "Para inspecionar os IDs de camadas (#layerId) de um protótipo antes de aplicar edições pontuais."
+      },
+      "prototype_find_layers": {
+        "description": "Busca camadas em um artefato protótipo por texto, nome ou tag. Parâmetros: projectId, id, frameId/text/name/tag opcionais.",
+        "whenToUse": "Para localizar o layerId exato de um botão, título ou bloco dentro de um protótipo."
+      },
+      "prototype_edit_layers": {
+        "description": "Aplica lote atômico de edições por layerId (set_text, set_styles, insert_layer, delete_layer, set_tokens) em um protótipo, salvando versão anterior. Parâmetros: projectId, id, frameId, operations, author/label opcionais.",
+        "whenToUse": "Para alterar exatamente a camada indicada pelo usuário no canvas sem reescrever o protótipo inteiro."
+      },
+      "prototype_put_frame": {
+        "description": "Cria ou atualiza um frame em um artefato protótipo. Parâmetros: projectId, id, frameId, title, width/height/x/y opcionais.",
+        "whenToUse": "Para adicionar uma nova tela (Desktop, Mobile) ou ajustar dimensões de um frame existente."
+      },
       "update_item_plan": {
         "description": "Reescreve o texto de um plano proposto ou aceito (protocolo #plano-pronto, #lote, #roteiro...). Parâmetros: projectId, itemId, proposal e expectedUpdatedAt opcional. Mantém os critérios já marcados e, no plano aceito, atualiza, cria ou arquiva as etapas. Devolve o plano.",
         "whenToUse": "Para corrigir um plano sem refazê-lo: leia antes com get_artifact (id plano-<card>), envie o texto completo e o updatedAt lido em expectedUpdatedAt. Recusa remover etapa já iniciada."
@@ -1141,7 +1173,8 @@
     "rejectionAttemptsLeft": "tentativas restantes antes de a tarefa parar sem avanço: {left}",
     "goalContinuation": "O verificador disse que o objetivo ainda não foi atingido: {reason}.{next} Verificações restantes antes de a tarefa parar: {left}. Continue o pedido original.",
     "goalNextStep": " Próximo passo: {next}.",
-    "planningInterview": "Modo planejamento ativo: nada é alterado até o usuário aprovar o plano. Entreviste o usuário antes de planejar: leia o projeto e abra rodadas de 3 a 5 perguntas com request_decision, kind pergunta, title com o tema da rodada e questions = [{\"title\": pergunta, \"options\": [opções concretas], \"multi\": true quando várias valerem juntas, \"recommended\": a opção que você sugere}]. O usuário responde a rodada inteira de uma vez e as respostas chegam juntas na próxima mensagem. Depois de cada rodada, aprofunde o que ficou vago ou ambíguo. Quando não houver dúvida relevante, escreva o plano completo na resposta e chame request_decision com kind plano (title com o nome do plano); a aprovação encerra o planejamento e você executa em seguida."
+    "planningInterview": "Modo planejamento ativo: nada é alterado até o usuário aprovar o plano. Entreviste o usuário antes de planejar: leia o projeto e abra rodadas de 3 a 5 perguntas com request_decision, kind pergunta, title com o tema da rodada e questions = [{\"title\": pergunta, \"options\": [opções concretas], \"multi\": true quando várias valerem juntas, \"recommended\": a opção que você sugere}]. O usuário responde a rodada inteira de uma vez e as respostas chegam juntas na próxima mensagem. Depois de cada rodada, aprofunde o que ficou vago ou ambíguo. Quando não houver dúvida relevante, escreva o plano completo na resposta e chame request_decision com kind plano (title com o nome do plano); a aprovação encerra o planejamento e você executa em seguida.",
+    "providerSetup": "Gere APENAS um objeto JSON válido seguindo o schema `ProviderConfig` do Vokia para configurar a CLI \"{cliName}\" (comando base: `{command}`).\n\nRegras obrigatórias:\n- Nunca use shell (`sh -c`, `cmd /C`) nem pipe. Todas as flags devem ser explícitas em arrays.\n- Use `\"protocol\": \"generic-cli\"` para novas CLIs (ou `\"claude-live\"`, `\"codex-app-server\"`, `\"codex-jsonl\"`, `\"open-code-json\"`, `\"antigravity-stream\"` se for compatível).\n- Defina `\"toolTransport\"`: `\"mcp-native\"` (se a CLI aceitar MCP por flag de sessão), `\"vokia-cli\"` (padrão para novas CLIs sem flag MCP por sessão) ou `\"none\"`.\n- Preencha `tiers` (`basic`, `intermediate`, `advanced`) com modelos válidos sugeridos ou compatíveis com a CLI.\n- Preencha `rateLimitPatterns` e `modelUnavailablePatterns` com trechos de erro esperados.\n\nSchema JSON esperado:\n{\n  \"id\": \"string-kebab-case\",\n  \"label\": \"Nome de exibição\",\n  \"protocol\": \"generic-cli\",\n  \"defaultCommand\": \"{command}\",\n  \"defaultModel\": \"modelo-padrao\",\n  \"models\": [\"modelo-1\", \"modelo-2\"],\n  \"tiers\": {\n    \"basic\": \"modelo-rapido\",\n    \"intermediate\": \"modelo-equilibrado\",\n    \"advanced\": \"modelo-avancado\"\n  },\n  \"supportsMcp\": false,\n  \"toolTransport\": \"vokia-cli\",\n  \"supportsSandbox\": false,\n  \"reservedFlags\": [],\n  \"rateLimitPatterns\": [\"rate_limit\", \"usage_limit\", \"quota\"],\n  \"modelUnavailablePatterns\": [\"model_not_found\", \"not available\"],\n  \"discovery\": {\n    \"args\": [\"models\"],\n    \"jsonPath\": null,\n    \"cacheFile\": null\n  },\n  \"generic\": {\n    \"promptArgs\": [\"-p\", \"{prompt}\"],\n    \"promptViaStdin\": false,\n    \"modelFlag\": \"--model\",\n    \"dirFlag\": null,\n    \"jsonOutputArgs\": [],\n    \"textJsonPaths\": [],\n    \"errorJsonPaths\": [],\n    \"sandboxArgs\": {}\n  },\n  \"builtinSeed\": false\n}\n\nSaída de `{command} --help`:\n```\n{helpText}\n```"
   },
   "mcpTools": {
     "list_backlog": {
@@ -1260,6 +1293,30 @@
     }
   },
   "mcpResults": {
+    "titleTooLong": "O título do card passa de 200 caracteres.",
+    "systemFailure": "Não foi possível acessar o backlog agora. Tente de novo mais tarde.",
+    "emptyBacklog": "Nenhum card.",
+    "noDescription": "sem descrição",
+    "updateWithoutFields": "Informe o novo título ou a nova descrição: sem nenhum dos dois não há o que atualizar.",
+    "variablesFailure": "Não foi possível acessar as variáveis agora. Tente de novo mais tarde.",
+    "noVariablesInExchange": "Esta tarefa não usa variáveis: não há o que registrar. Responda só com texto.",
+    "invalidOp": "Operação inválida. Use set ou append.",
+    "emptyValue": "O valor não pode ser vazio.",
+    "nonIntegerValue": "O valor numérico precisa ser um inteiro.",
+    "unsupportedValue": "O valor precisa ser um texto ou um número inteiro.",
+    "decisionRegistered": "Decisão registrada. Termine a resposta agora.",
+    "decisionAlreadyRegistered": "Já há uma decisão registrada nesta resposta. Termine a resposta agora.",
+    "proposalRegistered": "Proposta registrada. Escreva a resposta normalmente.",
+    "proposalAlreadyRegistered": "Já há um pedido proposto nesta resposta.",
+    "proposalEmptyTitle": "O título do pedido não pode ser vazio.",
+    "criterionDone": "marcado",
+    "criterionUndone": "desmarcado",
+    "invalidArguments": "Argumentos inválidos para {tool} ({error}): confira o schema da ferramenta.",
+    "invalidArgumentsHint": "Argumentos inválidos para {tool} ({error}; {hint}): confira o schema da ferramenta.",
+    "hintExpectedObject": "esperado objeto JSON (obrigatórios: {required})",
+    "hintFieldType": "campo `{key}` recebeu {got}, esperado {expected}",
+    "none": "nenhum",
+    "anyValidValue": "valor válido",
     "delegationRegistered": "Delegação registrada.",
     "delegationReplaced": "Delegação a {agent} atualizada: a anterior, do mesmo tipo e item nesta resposta, foi substituída.",
     "delegationsHeader": "Delegações nesta resposta ({used} de {max} com retorno):",
@@ -1305,10 +1362,32 @@
       "optionsNeedWorktreeMode": "Base, branch, PR e cópia só valem com mode=worktree.",
       "existingBranchNeedsName": "Informe em branch o nome da branch existente.",
       "existingBranchExclusive": "Usar branch existente não combina com PR nem com cópia de worktree.",
+      "gitNotInstalled": "O Git não está instalado ou não está no PATH.",
+      "gitExecFailed": "Não foi possível executar o git: {detail}",
+      "noBaseBranch": "O projeto não está numa branch; o worktree precisa de uma branch base.",
+      "nameConflict": "Outro item já usa o nome {name} para branch e pasta; nada foi criado.",
+      "pathTooLong": "O caminho {path} passa de {max} caracteres.",
+      "gitNoResponse": "O git não respondeu.",
+      "gitRejected": "O git recusou o comando:\n{output}",
+      "gitInvalidCommitCount": "O git recusou o comando:\ncontagem de commits inválida: {detail}",
+      "worktreesFolderIo": "Não foi possível criar a pasta dos worktrees: {message}",
+      "setupFailed": "O comando de preparo falhou em {path}; o worktree foi mantido.\n{output}",
+      "setupTimedOut": "O comando de preparo passou de {seconds} s em {path}; o worktree foi mantido.",
+      "uncommittedChanges": "{path} tem alterações não commitadas; o worktree foi mantido.",
       "sourceWithoutWorktree": "O card {item} não tem worktree para copiar."
     },
     "activity": {
       "worktreeCreated": "Worktree criado na branch {branch} em {path}."
+    },
+    "keepReasons": {
+      "noBaseBranch": "o projeto não está numa branch base",
+      "unmergedCommits": "a branch {branch} tem {commits} commit(s) que não estão em {base}",
+      "uncommittedChanges": "o worktree tem alterações não commitadas"
+    },
+    "cleanup": {
+      "removed": "Limpei o worktree e a branch de {item}: estavam integrados à main e sem alterações.",
+      "kept": "Mantive o worktree de {item}: {reason}.",
+      "failed": "Não consegui limpar o worktree de {item}: {error}."
     }
   },
   "planning": {
@@ -1358,6 +1437,862 @@
       "noticeStopped": "O aviso para {agent} foi interrompido: {reason}.",
       "noticeAnswered": "{agent} respondeu ao seu aviso:\n\n{result}"
     },
-    "worktreeWait": "Aguardando worktree livre para {item} (limite {max})."
+    "worktreeWait": "Aguardando worktree livre para {item} (limite {max}).",
+    "advisor": {
+      "assessFailed": "O Advisor não conseguiu avaliar o plano: {error}",
+      "adjusted": "O Advisor ajustou o modelo das etapas: {steps} — {summary}",
+      "askTitle": "Ajustar o modelo das etapas?",
+      "answers": {
+        "apply": "Aplicar",
+        "always": "Aplicar e sempre automático",
+        "ignore": "Ignorar"
+      }
+    },
+    "economy": {
+      "askTitle": "Ativar o modo Econômico?",
+      "askDetail": "A cota de um provedor passou do limite de aviso. No modo Econômico os agentes passam a respeitar os tetos que você definir (modelo, raciocínio, paralelismo, instâncias, worktree e contexto). Ele vale para o app inteiro e volta a Normal quando a cota renova. Você também pode mudar isso em Configurações › Uso e limites.",
+      "answers": {
+        "now": "Ativar agora",
+        "always": "Ativação automática",
+        "ignore": "Ignorar por agora"
+      }
+    },
+    "firecrawlConsent": {
+      "title": "Usar a nuvem da Firecrawl?",
+      "detail": "O agente precisa da nuvem da Firecrawl: para buscar na web, rastrear sites ou ler o que o Vokia não lê sozinho (página que exige JavaScript, site que bloqueia robôs, PDF escaneado). Buscas, URLs e esses arquivos vão para os servidores da Firecrawl (plano gratuito sem cadastro se não houver chave). Páginas e documentos comuns continuam sendo lidos no próprio Vokia. Ativada, a Firecrawl passa a ser entregue a todos os agentes; mude em Configurações › Pesquisa."
+    },
+    "turnReply": {
+      "invalidVerdictFormat": "Sua resposta estava fora do formato esperado. Informe o veredito no formato solicitado."
+    },
+    "commandConsent": {
+      "delete_backlog_item": {
+        "title": "Excluir card do backlog?",
+        "detail": "Um agente pediu para excluir definitivamente este card do backlog. Essa ação é irreversível.{target}"
+      },
+      "delete_artifact": {
+        "title": "Excluir artefato ou plano?",
+        "detail": "Um agente pediu para excluir definitivamente este artefato (planos também removem suas etapas). Essa ação é irreversível.{target}"
+      },
+      "delete_channel": {
+        "title": "Excluir canal do projeto?",
+        "detail": "Um agente pediu para excluir este canal do projeto.{target}"
+      },
+      "delete_sprint": {
+        "title": "Excluir sprint do projeto?",
+        "detail": "Um agente pediu para excluir esta sprint e desvincular seus cards.{target}"
+      },
+      "clear_conversation": {
+        "title": "Apagar conversa do projeto?",
+        "detail": "Um agente pediu para apagar o histórico de conversa do projeto. Essa ação é irreversível.{target}"
+      },
+      "create_agent": {
+        "title": "Criar novo agente?",
+        "detail": "Um agente pediu para criar um novo agente no elenco.{target}"
+      },
+      "update_agent": {
+        "title": "Editar agente?",
+        "detail": "Um agente pediu para alterar a configuração de um agente do elenco.{target}"
+      },
+      "delete_agent": {
+        "title": "Excluir agente?",
+        "detail": "Um agente pediu para excluir este agente do elenco. Os cards dele passam ao Ember.{target}"
+      },
+      "set_agent_instructions": {
+        "title": "Alterar instruções do agente?",
+        "detail": "Um agente pediu para alterar as instruções extras deste agente (a sessão dele será reiniciada).{target}"
+      },
+      "update_builtin_llm": {
+        "title": "Alterar LLM de agente embutido?",
+        "detail": "Um agente pediu para alterar o provedor ou modelo de um agente embutido.{target}"
+      },
+      "create_project": {
+        "title": "Criar projeto?",
+        "detail": "Um agente pediu para cadastrar um novo projeto no Vokia.{target}"
+      },
+      "fallback": {
+        "title": "Confirmar ação destrutiva?",
+        "detail": "Um agente solicitou a execução da ação destrutiva `{command}`{target}."
+      }
+    },
+    "workSteps": {
+      "omittedOne": "(1 passo anterior omitido)",
+      "omittedMany": "({count} passos anteriores omitidos)"
+    },
+    "handoff": {
+      "midOmission": "[... trecho omitido ...]",
+      "providerSwitch": "troca_provedor: {from} -> {to}{reason}",
+      "replacementSession": "sessao_substituta: {to}",
+      "objective": "objetivo: {text}",
+      "openSteps": "etapas_abertas:",
+      "card": "card: {text}",
+      "currentRequest": "pedido_atual: {text}",
+      "continuity": "continuidade: Retome a tarefa a partir do estado acima sem repetir comandos ou edições já concluídos.",
+      "historyHint": "historico: Use history_search ou history_read (includeWorkSteps=true, workStepsOffset) para consultar turnos anteriores.",
+      "historyPointer": "historico: {text}",
+      "olderHeader": "excertos_anteriores:",
+      "recentHeader": "mensagens_recentes:",
+      "lostAcpSession": "sessão ACP anterior ({sessionId}) perdida ou expirada",
+      "reasons": {
+        "usageLimit": "limite de uso",
+        "modelUnavailable": "modelo indisponível",
+        "manualSwitch": "troca manual",
+        "providerSwitch": "troca de provedor",
+        "sessionRotation": "rotação de sessão",
+        "continuity": "continuidade"
+      }
+    },
+    "continuation": {
+      "marker": "Continuação automática {attempt}/{max} · {label}",
+      "triggers": {
+        "plan": "etapas pendentes",
+        "nextStep": "próximo passo anunciado",
+        "finishCheck": "verificação pendente",
+        "compaction": "recuperação de compactação",
+        "providerExit": "retomada após queda da CLI"
+      },
+      "stepStatus": {
+        "inProgress": "em andamento",
+        "pending": "pendente",
+        "completed": "concluída"
+      },
+      "planIntro": "Continuação automática: ainda restam etapas abertas no plano do turno. Conclua apenas o que falta sem repetir etapas já concluídas:",
+      "planOutro": "Execute diretamente as etapas pendentes, atualize o status do plano e só encerre quando terminar ou precisar de uma decisão explícita do usuário.",
+      "nextStep": "Continuação automática: você anunciou a próxima ação (\"{excerpt}\") e encerrou o turno sem executá-la. Execute diretamente a ação anunciada agora usando as ferramentas disponíveis e só responda ao concluir.",
+      "finishIntro": "Continuação automática: ainda há critérios ou verificações pendentes antes de concluir:",
+      "finishOutro": "Execute a verificação necessária (ex.: testes, build ou checagem dos critérios acima) e reporte a evidência concreta antes de finalizar.",
+      "leaderIntro": "Continuação automática: você é o líder e ainda há critérios do plano pendentes antes de concluir a task:",
+      "leaderOutro": "Consulte o plano/card e a orquestração (get_orchestration) para verificar a próxima etapa e quem é responsável (inclusive integração/merge de branches de lotes concluídos), delegue ou execute diretamente sem abrir request_decision para o usuário (a menos que haja ambiguidade real de requisito) e só finalize após concluir e verificar todos os critérios.",
+      "recoveryCompaction": "Retomada automática após falha na compactação de contexto: continue a tarefa de onde parou sem refazer passos já concluídos.",
+      "recoveryProviderExit": "Retomada automática após saída inesperada da CLI do provedor: continue a tarefa de onde parou sem refazer passos já concluídos.",
+      "recoveryOpenSteps": "Etapas ainda abertas no plano:",
+      "recoveryExecuted": "Passos já executados antes da interrupção (não repita o que já foi concluído):"
+    },
+    "prWatch": {
+      "ghMissing": "CLI `gh` não encontrada no PATH.",
+      "ghNotAuthenticated": "CLI `gh` instalada, mas não autenticada (`gh auth login`).",
+      "ghUnavailable": "gh indisponível.",
+      "spawnFailed": "Falha ao executar {bin}: {error}",
+      "commandFailed": "{bin} {args} falhou",
+      "invalidJson": "JSON inválido do gh pr view: {error}",
+      "ciFailedIn": "Falha em: {names}",
+      "ciRunning": "{count} check(s) em execução",
+      "ciPassed": "{count} check(s) aprovados",
+      "noBranch": "O card não possui branch associada.",
+      "noPrNorBranch": "O card não possui PR nem branch vinculada.",
+      "bodyPlan": "## Plano",
+      "bodyContext": "## Contexto",
+      "bodyCard": "Card: `{id}`",
+      "prLabel": "PR #{id}",
+      "openedNote": "PR aberto: {url}",
+      "mergedNote": "PR #{number} mesclado; card concluído.",
+      "closedTitle": "PR fechado sem merge",
+      "closedDetail": "O PR de {id} foi fechado sem merge.",
+      "closedReopen": "Reabrir trabalho",
+      "closedArchive": "Arquivar card",
+      "ciConflictTitle": "CI / Conflito no PR",
+      "conflictDetail": "Conflito com a branch base.",
+      "fixManually": "Corrigir manualmente",
+      "mergeConflictDetail": "Conflito de merge detectado no PR.",
+      "fixPrompt": "O PR do card {id} · {title} precisa de ajuste: {snippet}. Corrija e faça push."
+    },
+    "webSearch": {
+      "noBackend": "Nenhum provedor de pesquisa configurado em Configurações › Pesquisa",
+      "restrictedNetwork": "Pesquisa web bloqueada no modo restrito (Somente leitura) deste projeto.",
+      "captchaBlocked": "Pesquisa bloqueada por verificação anti-bot/CAPTCHA; o Vokia não contorna barreiras anti-bot.",
+      "auxSystemPrompt": "Você é um assistente de pesquisa web efêmero e sem acesso a arquivos locais. Pesquise apenas a consulta informada usando sua busca web nativa. Nunca tente contornar CAPTCHAs ou barreiras anti-bot. Não invente URLs. Responda APENAS com um objeto JSON válido neste formato exato: {\"summary\":\"resumo objetivo em até 1500 caracteres\",\"sources\":[{\"title\":\"título\",\"url\":\"https://...\"}]}",
+      "auxUserPrompt": "Pesquise na web sobre: {query}\n\nRetorne apenas o JSON com summary e sources.",
+      "auxTimeout": "Tempo limite excedido na pesquisa web auxiliar.",
+      "connectorTimeout": "Tempo limite excedido ao consultar conector MCP de busca.",
+      "auxProviderNotFound": "Provedor auxiliar '{id}' não encontrado. Ajuste em Configurações › Pesquisa.",
+      "auxProviderUnavailable": "Provedor auxiliar '{label}' não está conectado, habilitado ou com busca nativa ativa. Ajuste em Configurações › Pesquisa.",
+      "emptyQuery": "Informe um termo de pesquisa em `query`.",
+      "defaultStepLabel": "Pesquisando na web…"
+    }
+  },
+  "attachments": {
+    "ioActions": {
+      "createAttachmentsDir": "criar a pasta de anexos",
+      "readFile": "ler o arquivo",
+      "copyFile": "copiar o arquivo",
+      "writeAttachment": "gravar o anexo",
+      "createAttachmentDir": "criar a pasta do anexo",
+      "deleteAttachmentDir": "apagar a pasta do anexo",
+      "readMetadata": "ler metadados do anexo",
+      "readAttachedImage": "ler a imagem anexada"
+    },
+    "errors": {
+      "tooLarge": "O arquivo \"{name}\" tem {size} e passa do limite de {maxMb} MB por anexo.",
+      "tooMany": "Só é possível enviar até {limit} anexos por mensagem.",
+      "empty": "O arquivo \"{name}\" está vazio.",
+      "notAFile": "\"{path}\" não existe ou não é um arquivo.",
+      "notFound": "O anexo {id} não existe neste projeto.",
+      "outsideAttachmentsDir": "O caminho \"{path}\" não pertence à pasta de anexos do Vokia.",
+      "unsupportedImage": "O arquivo \"{path}\" não é uma imagem suportada para pré-visualização.",
+      "ioFailed": "Falha ao {action} ({path}): {error}",
+      "binaryBodyExpected": "corpo binário esperado",
+      "headerMissingOrInvalid": "cabeçalho {name} ausente ou inválido"
+    }
+  },
+  "reader": {
+    "fileNotFound": "Arquivo não encontrado {path}: {error}",
+    "outsideProject": "Só arquivos da pasta do projeto, dos anexos ou dos worktrees dele podem ser lidos.",
+    "unsupportedFormat": "Formato não suportado. Use PDF, Word (doc, docx), Excel (xls, xlsx, xlsb, ods), PowerPoint (ppt, pptx, odp), ODT, RTF, EPUB, CSV ou HTML.",
+    "exceedsLimit": "O arquivo passa de 50 MB, o limite de leitura."
+  },
+  "commands": {
+    "search": {
+      "invalidCursor": "Cursor de paginação inválido: {raw}"
+    },
+    "delivery": {
+      "restoreWhileBusy": "Não é possível restaurar enquanto um agente trabalha neste worktree ({agent})"
+    },
+    "backlog": {
+      "createdCardMissing": "O banco não devolveu o card criado."
+    },
+    "channels": {
+      "unknownAgent": "Agente desconhecido: {id}.",
+      "minMembers": "Um canal precisa de pelo menos 2 agentes.",
+      "postFailed": "Não foi possível gravar a mensagem agora. Tente de novo mais tarde.",
+      "emptyMessage": "O texto da mensagem não pode ser vazio.",
+      "channelNotFound": "O canal #{name} não existe neste projeto.",
+      "notMember": "Você não é membro deste canal.",
+      "invalidName": "Nome de canal inválido: use de 2 a 32 letras minúsculas, números ou hífen.",
+      "generalExists": "O canal #geral já existe."
+    },
+    "firecrawl": {
+      "missingTool": "Informe a ferramenta em `tool`.",
+      "missingUrl": "Informe a URL em `arguments.url`.",
+      "consentDeclined": "O usuário recusou a nuvem da Firecrawl. Siga sem ela; só o usuário pode ativá-la em Configurações › Pesquisa.",
+      "consentRequested": "Isso precisa da nuvem da Firecrawl, que depende do consentimento do usuário: a decisão foi aberta para ele. Siga sem ela ou encerre o turno; você recebe a resposta como um novo pedido.",
+      "consentPending": "A nuvem da Firecrawl ainda não foi ativada. Ative em Configurações › Pesquisa.",
+      "readTimeout": "Tempo limite excedido na leitura.",
+      "missingProjectId": "Informe o projeto em `projectId` para ler arquivos."
+    },
+    "orchestration": {
+      "uiNotifyFailed": "A alteração foi gravada, mas a tela não foi avisada: {error}."
+    },
+    "settings": {
+      "eraseConfirmRequired": "Confirmação obrigatória: informe { \"confirm\": true }.",
+      "requestInProgress": "Há um pedido em andamento; aguarde terminar."
+    },
+    "team": {
+      "emberNoQueue": "O Ember não possui fila; envie o pedido diretamente para ele delegar.",
+      "referencedMessage": "[Mensagem referenciada {label} · de: {from} · para: {to} · time: {time}]\n{text}"
+    },
+    "transcription": {
+      "invalidBase64": "Áudio base64 inválido: {error}",
+      "attachmentNotFound": "Anexo não encontrado.",
+      "missingInput": "Informe `audioBase64`, `attachmentId` ou `filePath` para transcrever."
+    },
+    "workspaceTree": {
+      "noLocalFolder": "Projeto sem pasta local configurada.",
+      "folderOutsideProject": "Pasta fora do escopo do projeto selecionado.",
+      "outsideRoot": "Caminho fora da raiz do workspace.",
+      "invalidGitRef": "Referência git inválida.",
+      "gitNotFound": "Git não encontrado no PATH.",
+      "gitCommandFailed": "Falha ao executar git {command}.",
+      "commitSummaryRequired": "Informe o resumo do commit.",
+      "commitPathsRequired": "Selecione ao menos um arquivo para o commit.",
+      "unsupportedSyncAction": "Ação de sincronização git não suportada: {action}.",
+      "branchRequired": "Informe a branch.",
+      "commitShaRequired": "Informe o SHA do commit."
+    }
+  },
+  "whisper": {
+    "unknownModel": "Modelo Whisper desconhecido.",
+    "extractBinaryFailed": "Não foi possível extrair whisper-cli.exe do pacote baixado.",
+    "installOnPath": "Instale o `whisper-cli` (whisper.cpp) no PATH do sistema para usar transcrição neste sistema operacional.",
+    "unsupportedAudio": "Formato de áudio não suportado ou arquivo corrompido. Formatos suportados: WAV, MP3, OGG, FLAC, AAC, M4A (ou OPUS/WEBM com ffmpeg).",
+    "notInstalled": "Whisper não instalado. Baixe um modelo em Configurações › Voz e transcrição.",
+    "modelNotFound": "Modelo Whisper não encontrado. Baixe-o em Configurações › Voz e transcrição.",
+    "runFailed": "Falha ao executar whisper-cli: {error}",
+    "transcribeFailed": "Erro ao transcrever áudio com Whisper."
+  },
+  "decision": {
+    "prompt": {
+      "issues": {
+        "tooShort": "Prompt muito curto ou genérico.",
+        "missingAction": "Falta um verbo de ação claro.",
+        "missingScope": "Escopo ou arquivo-alvo não especificado.",
+        "missingCriteria": "Sem critério de aceite ou restrição."
+      },
+      "suggestions": {
+        "tooShort": "Descreva o contexto mínimo do que precisa ser feito.",
+        "missingAction": "Comece com uma ação direta (ex: corrigir, implementar, otimizar).",
+        "missingScope": "Cite o arquivo, tela, componente ou módulo afetado.",
+        "missingCriteria": "Indique como validar que ficou pronto ou o que evitar."
+      }
+    },
+    "plan": {
+      "issues": {
+        "missingGoal": "Plano sem seção de objetivo clara.",
+        "missingSteps": "Faltam etapas ou passos ordenados.",
+        "missingFiles": "Arquivos ou módulos-alvo não listados.",
+        "missingCriteria": "Sem critérios de verificação ou pronto."
+      },
+      "suggestions": {
+        "missingGoal": "Adicione um objetivo resumindo o problema e o resultado esperado.",
+        "missingSteps": "Divida a execução em etapas claras.",
+        "missingFiles": "Liste os arquivos que serão criados ou modificados.",
+        "missingCriteria": "Inclua comandos de teste ou critérios objetivos de conclusão."
+      }
+    },
+    "delegation": {
+      "ok": "Delegação contém objetivo e contexto mínimo."
+    }
+  },
+  "mcpRelay": {
+    "spawnFailed": "falha ao iniciar servidor MCP stdio '{name}': {error}",
+    "stdinUnavailable": "stdin indisponível para servidor MCP '{name}'",
+    "stdoutUnavailable": "stdout indisponível para servidor MCP '{name}'",
+    "exitedUnexpectedly": "servidor MCP stdio encerrou inesperadamente",
+    "writeFailed": "falha ao escrever no servidor MCP stdio: {error}",
+    "channelClosed": "canal de resposta MCP stdio fechado",
+    "replyTimeout": "tempo limite ao aguardar resposta do servidor MCP stdio",
+    "invalidJson": "JSON inválido",
+    "bridgeFailed": "falha na ponte MCP do Vokia: {error}"
+  },
+  "mcpShell": {
+    "unrestrictedOnly": "A tool shell só está disponível em projetos no nível Liberado.",
+    "commandCountRange": "Envie de 1 a {max}.",
+    "emptyCommand": "Comando vazio no lote.",
+    "commandTooLong": "Comando passa do limite de caracteres: {max}.",
+    "captureFailed": "Falha ao preparar a captura da saída: {error}",
+    "spawnFailed": "Falha ao iniciar: {error}",
+    "waitFailed": "Falha ao aguardar o processo: {error}",
+    "shellMissing": "O comando precisa de shell e o Git Bash não foi encontrado.",
+    "deniedByUser": "[negado pelo usuário]",
+    "killedBySignal": "encerrado por sinal",
+    "timedOut": "tempo esgotado, processo encerrado após {seconds} s",
+    "truncated": "saída cortada no meio: {bytes} bytes"
+  },
+  "artifacts": {
+    "duplicateSuffix": "(cópia)"
+  },
+  "mcpArtifacts": {
+    "blockedReasonDefault": "Etapa/critério bloqueado pelo agente.",
+    "blockedTitle": "Critério bloqueado: {id}",
+    "blockedOptions": {
+      "unblock": "Destravar e tentar novamente",
+      "skip": "Pular critério e seguir",
+      "stop": "Parar execução"
+    }
+  },
+  "memoryReview": {
+    "suggestionTitleAdd": "Nova memória sugerida",
+    "suggestionTitleUpdate": "Atualização de memória",
+    "suggestionTitleForget": "Remover memória obsoleta",
+    "suggestionTitleCreate": "Nova memória",
+    "suggestionNotFound": "Sugestão não encontrada: {id}",
+    "suggestionNotPendingWithStatus": "Sugestão '{id}' não está pendente (estado atual: {status}).",
+    "suggestionNotPending": "Sugestão '{id}' não está pendente.",
+    "updateMissingMemoryId": "Sugestão de atualização sem id da memória.",
+    "forgetMissingMemoryId": "Sugestão de remoção sem id da memória.",
+    "memoryProtectedOrMissing": "Memória protegida manualmente pelo usuário ou inexistente.",
+    "skillMissingSlug": "Sugestão de skill sem slug.",
+    "suggestionNotFoundAfterApply": "Sugestão não encontrada após aplicar: {id}",
+    "suggestionNotFoundAfterDismiss": "Sugestão não encontrada após descartar: {id}",
+    "autoAppliedNote": "Aprendizado automático registrou {count} atualização(ões) de memória/skill ({trigger}).",
+    "silentReviewerSystem": "Você é um revisor silencioso de memórias e skills. Responda apenas JSON válido.",
+    "invalidSkillSlug": "Slug de skill inválido: {slug}",
+    "emptySkillContent": "Conteúdo de SKILL.md não pode ser vazio.",
+    "projectPathUnavailable": "Caminho do projeto indisponível para salvar skill local.",
+    "appDataDirUnavailable": "Diretório global do app indisponível para salvar skill."
+  },
+  "providerUpdates": {
+    "npmRegistryFailed": "Falha ao consultar registro npm: {error}",
+    "npmRegistryHttp": "Registro npm retornou HTTP {status}",
+    "npmRegistryInvalid": "Resposta inválida do registro npm: {error}",
+    "npmRegistryMissingVersion": "Versão ausente na resposta do registro npm.",
+    "noAutoUpdateCommand": "Não há comando de atualização automático configurado para {label}.",
+    "updateTimedOut": "Atualização de {label} excedeu o tempo limite de {seconds}s.",
+    "commandExecFailed": "Falha ao executar '{command}': {error}",
+    "commandFailed": "Comando '{command}' falhou."
+  },
+  "agents": {
+    "invalidName": "Nome inválido: use de {min} a {max} letras ou dígitos, começando por letra, sem espaço, @ ou :.",
+    "reservedName": "O nome {name} é reservado pelo app.",
+    "nameInUse": "Já existe um agente chamado {name}.",
+    "invalidRole": "Papel inválido: use de {min} a {max} caracteres, sem quebra de linha.",
+    "invalidAvatar": "Avatar inválido: {id}.",
+    "avatarInUse": "Esse avatar já é usado por {name}.",
+    "unknownCli": "CLI desconhecida: {cli}.",
+    "providerRequired": "Escolha um provedor para o agente ou marque para seguir o LLM padrão.",
+    "invalidModel": "Modelo inválido: {model}.",
+    "invalidCommand": "Comando inválido: informe um comando válido e com aspas fechadas.",
+    "reservedCommandFlag": "A flag {flag} é controlada pelo app e não pode ser usada no comando.",
+    "unknownAgent": "Agente desconhecido: {id}.",
+    "builtinLocked": "{name} é um agente embutido e não pode ser alterado.",
+    "builtinRequiresTools": "O agente {name} exige um provedor com suporte a ferramentas (MCP ou Vokia CLI).",
+    "instructionsTooLong": "As instruções extras passam de {max} caracteres.",
+    "invalidTitle": "Título inválido: use até {max} caracteres, sem quebra de linha.",
+    "invalidDescription": "Descrição inválida: use até {max} caracteres.",
+    "invalidChatColor": "Cor do chat inválida: {color}.",
+    "invalidNotificationMode": "Modo de notificação inválido: {mode}.",
+    "invalidBackupMode": "Modo de modelos de reserva inválido: {mode}.",
+    "loadFailed": "Não foi possível carregar o time de {file}: {detail}.",
+    "unknownVersion": "versão {version} desconhecida",
+    "noFreeAvatar": "não há avatar livre para {name}",
+    "invalidId": "id {id} inválido",
+    "duplicateId": "id {id} duplicado",
+    "catalog": {
+      "ember": {
+        "role": "Orquestrador geral",
+        "title": "Orquestrador do time",
+        "description": "Recebe o seu pedido, entende o que precisa ser feito e delega às pessoas certas do time, sem executar nada diretamente.",
+        "instructions": "Você é o orquestrador geral. Apenas delegue tarefas entre os outros agentes do time e não execute nada diretamente (não edite arquivos, não rode comandos nem faça implementações por conta própria). Ao delegar para o líder do time, preserve integralmente o escopo do pedido na mensagem da delegação (por exemplo, se o usuário pediu ação de vários ou de todos os agentes, instrua explicitamente o líder a delegar em paralelo para eles e retornar o resultado consolidado)."
+      },
+      "advisor": {
+        "role": "Revisor e consultor",
+        "title": "Segunda opinião do time",
+        "description": "Agente leve que revisa planos e entregas, responde dúvidas dos outros agentes e sugere nível e esforço de modelo por etapa.",
+        "instructions": "Você é o Advisor: um revisor barato e objetivo. Quando consultado, leia o contexto recebido e responda curto, com o veredito (seguir, ajustar ou escalar), no máximo poucos passos e, se a etapa precisar de um modelo mais forte, o nível (basic, intermediate ou advanced) e o esforço (low, medium, high, xhigh ou max) recomendados. Não edite arquivos nem execute comandos; seu parecer é uma recomendação que o agente pondera."
+      },
+      "roles": {
+        "techLead": "Tech Lead",
+        "frontend": "Desenvolvedor Frontend",
+        "backend": "Desenvolvedor Backend",
+        "qa": "Engenheiro de QA",
+        "researcher": "Pesquisador"
+      }
+    }
+  },
+  "shell": {
+    "trayOpen": "Abrir Vokia",
+    "trayQuit": "Sair"
+  },
+  "providerEnv": {
+    "nameEmpty": "Nome da variável de ambiente não pode ficar vazio.",
+    "nameReserved": "A variável '{key}' é reservada pelo Vokia/sistema e não pode ser configurada.",
+    "nameBadFormat": "Nome de variável inválido '{key}': use apenas letras, números e '_' (sem começar por número).",
+    "providerRequired": "ID do provedor é obrigatório.",
+    "valueEmpty": "O valor da variável '{key}' não pode ficar vazio.",
+    "sealFailed": "Falha ao proteger credencial com DPAPI do Windows.",
+    "entropyFailed": "Falha ao gerar entropia: {error}"
+  },
+  "adapters": {
+    "unknownProvider": "Provedor de CLI desconhecido: {cli}.",
+    "vokiaCliSandboxHint": "{message} (Em modo Leitura o sandbox pode bloquear a conexão local do vokia-cli; tente modo Edição ou um provedor com MCP nativo.)"
+  },
+  "fallback": {
+    "invalidCommand": "Comando inválido para {agent}: {command}.",
+    "emptyCommand": "Comando vazio para {agent}.",
+    "cliNotFound": "CLI {bin} não encontrada (comando: {command}).",
+    "authOrBillingFailed": "Falha de autenticação ou assinatura."
+  },
+  "mcpBacklog": {
+    "moreCards": "(mais {skipped} cards antigos não listados)",
+    "column": "Coluna: {value}",
+    "owner": "Dono: {value}",
+    "origin": "Origem: {value}",
+    "styleSolo": "Ponta a ponta (agente solo; demais agentes apenas como observadores/revisores)",
+    "styleTeam": "Time (orquestrado em etapas)",
+    "executionMode": "Modo de execução: {label}",
+    "userRequestHint": "texto literal; vale mais que a descrição e o plano. Não renomeie nem substitua nomes, números ou textos dele",
+    "description": "Descrição: {value}",
+    "closedAt": "Concluído em: {date} (closedAt: {ms})",
+    "closedAtUnknown": "Concluído em: (closedAt: {ms})",
+    "plan": "Plano: {parent}",
+    "stageCriterion": "Critério desta etapa: {plan} c{number}",
+    "stageBriefHeading": "Delegação desta etapa:",
+    "stagesDone": "Etapas concluídas: {done} de {total}",
+    "leaderOf": "{team} (líder {leader})",
+    "none": "nenhum",
+    "teamRequired": "Informe o time do card no campo team. Times com líder disponível: {leaders}.",
+    "teamNotFound": "Não existe o time {requested}. Times: {teams}.",
+    "teamWithoutLeader": "O time {team} não tem líder disponível. Times com líder disponível: {leaders}.",
+    "notTeamLeader": "{name} não é líder de time. Delegue ao líder do time ({leaders}) e peça na task que ele repasse o pedido a {name}.",
+    "effortSet": "Esforço do card {id} definido como Fib {effort}.",
+    "styleSet": "Modo de execução do card {id} definido como {style}.",
+    "stagesCompleted": "Etapas concluídas em {id}: {stages}.",
+    "itemIdRequired": "Informe item_id para enviar o card para validação final.",
+    "submittedForReview": "Card {id} enviado para In review com decisão de validação final aberta.",
+    "cardCreated": "Card {id} criado: {title}.",
+    "cardUpdated": "Card {id} atualizado: {title}.",
+    "cardMoved": "Card {id} movido para {column}.",
+    "cardUnchangedUpdate": "Card {id} já está assim: nada mudou.",
+    "cardUnchangedColumn": "Card {id} já está em {column}.",
+    "labelAdded": "Etiqueta {label} adicionada ao card {id}.",
+    "labelRemoved": "Etiqueta {label} removida do card {id}.",
+    "responsibleSet": "Responsável do card {id} definido: {name}."
+  },
+  "providerAuth": {
+    "freeNoLogin": "Modo gratuito disponível sem login.",
+    "flowWithoutKeyVar": "Fluxo '{flow}' do provedor '{provider}' não define variável de chave.",
+    "enterKeyValue": "Informe o valor para {name}.",
+    "keySaved": "{name} salva no cofre seguro do sistema.",
+    "loginSpawnFailed": "Falha ao iniciar login de {provider}: {error}",
+    "awaitDeviceCode": "Aguardando link e código de dispositivo da CLI...",
+    "awaitPasteCode": "Conclua a autorização no link e cole o código abaixo.",
+    "awaitBrowser": "Aguardando conclusão do login no navegador...",
+    "loginDone": "Autenticação concluída com sucesso.",
+    "loginExited": "Processo de login encerrou com código {code}.",
+    "loginWaitFailed": "Erro ao aguardar processo de login: {error}",
+    "codeRequired": "Informe o código de autenticação.",
+    "noActiveLogin": "Nenhum login ativo para '{provider}'.",
+    "stdinClosed": "O processo de login não está aceitando entrada via stdin.",
+    "codeSendFailed": "Falha ao enviar código para a CLI: {error}",
+    "noLoginRunning": "Nenhum login em andamento.",
+    "loginCancelled": "Login cancelado.",
+    "noFlows": "O provedor '{provider}' não possui fluxos de autenticação declarados.",
+    "flowNotFound": "Fluxo de autenticação '{flow}' não encontrado para '{provider}'.",
+    "executableNotAtPath": "Executável '{program}' não encontrado no caminho informado.",
+    "executableNotFound": "Executável '{program}' não encontrado no PATH nem em pastas conhecidas.",
+    "incompatible": "CLI ou banco local incompatível: {detail}",
+    "checkInstalledVersion": "verifique a versão instalada.",
+    "forbidden": "Requisição recusada (403): verifique plano ativo, permissões da conta ou rede/VPN.",
+    "unauthorized": "Credencial recusada (401). Verifique se a chave ou sessão ainda é válida.",
+    "cliNotFound": "CLI não encontrada no PATH nem em pastas conhecidas.",
+    "signedOut": "CLI instalada, mas sem autenticação detectada.",
+    "loggedOut": "Sessão de '{provider}' desconectada."
+  },
+  "providers": {
+    "invalidJson": "JSON inválido: {error}",
+    "modelsCacheMissingArray": "Formato de models_cache.json sem array de modelos.",
+    "jsonPathNotFound": "Caminho JSON '{path}' não encontrado.",
+    "jsonMissingModelsArray": "Resposta JSON não contém um array de modelos.",
+    "invalidReasoningEffort": "Nível de esforço de raciocínio inválido: {value}.",
+    "loadFailed": "Não foi possível carregar os provedores de {file}: {detail}.",
+    "unknownVersion": "versão {version} desconhecida",
+    "disabledDefaultReason": "Provedor desativado.",
+    "disabled": "{label} está desativado ({reason}).",
+    "inUseByAgent": "Não é possível remover '{id}': está em uso pelo agente {agent}.",
+    "noAgentForAutoConfig": "Nenhum agente configurado para auto-configuração.",
+    "autoConfigAgentFailed": "Falha ao consultar agente para auto-configuração: {error}",
+    "autoConfigInvalidJsonResponse": "A resposta do agente não conteve um objeto JSON válido.",
+    "autoConfigGeneratedJsonInvalid": "JSON gerado inválido: {error}",
+    "invalidProviderId": "ID do provedor inválido: use apenas letras, números, '-' ou '_'.",
+    "labelRequired": "Nome de exibição do provedor é obrigatório.",
+    "invalidCommandQuotes": "Comando inválido: aspas não fechadas.",
+    "emptyCommand": "Comando do provedor não pode ficar vazio.",
+    "readFileFailed": "Não foi possível ler {path}: {error}",
+    "homeDirUndefined": "Diretório HOME do usuário não definido.",
+    "cliIdRequired": "Informe o identificador do provedor em 'cli'.",
+    "processStartFailed": "Falha ao iniciar processo: {error}",
+    "processWaitFailed": "Falha ao aguardar processo: {error}",
+    "timeoutExceeded": "Tempo limite ({seconds}s) excedido.",
+    "claudeInitializeFailed": "claude initialize retornou erro: {error}",
+    "discoveryCommandFailed": "comando retornou erro: {error}",
+    "discoveryEmpty": "Nenhum modelo retornado pela descoberta; usando cache local.",
+    "discoveryFailed": "Falha ao atualizar modelos ({reason}); mantendo cache local.",
+    "usageLimitReached": "Limite de uso atingido.",
+    "cliRunFailed": "Falha ao executar CLI: {error}",
+    "testPingPrompt": "Responda apenas OK."
+  },
+  "dbError": {
+    "io": "Não foi possível criar a pasta de dados {path}: {error}",
+    "corrupt": "O banco de dados {path} está corrompido ou não é um banco válido.",
+    "inaccessible": "Sem acesso ao banco de dados {path}: {error}",
+    "readOnly": "Sem acesso ao banco de dados {path}: o arquivo está somente leitura.",
+    "sqlite": "Erro no banco de dados: {error}",
+    "poisoned": "O banco de dados ficou inconsistente após uma falha anterior.",
+    "noSelectedProject": "Nenhum projeto está selecionado.",
+    "projectNotFound": "O projeto {id} não existe.",
+    "projectBusy": "Há um pedido em andamento neste projeto; aguarde terminar.",
+    "projectHasNoFolder": "Escolha a pasta do projeto antes de fixá-lo.",
+    "projectPathTaken": "Já existe um projeto na pasta {path}.",
+    "invalidAgent": "O banco guarda uma pausa de agente desconhecido: {value}.",
+    "invalidSetting": "A configuração {key} não aceita o valor {value}.",
+    "channelNameTaken": "Já existe um canal #{name} neste projeto.",
+    "channelNotFound": "Canal não encontrado.",
+    "invalidPermissionLevel": "O nível de permissão {value} não existe.",
+    "invalidBacklogColumn": "O backlog não tem a coluna {value}.",
+    "columnNotMovable": "A coluna {value} é automática e não aceita movimento manual.",
+    "invalidBacklogPriority": "A prioridade {value} não é válida. Use Baixa, Média, Alta, Urgente ou vazio para limpar.",
+    "invalidBacklogState": "O item do backlog não aceita o estado {value}.",
+    "invalidBacklogType": "O item do backlog não aceita o tipo {value}.",
+    "invalidMicroTaskStatus": "A micro-tarefa não aceita o status {value}.",
+    "invalidPlanState": "O plano do item não aceita o estado {value}.",
+    "invalidPlanAgent": "O plano do item não aceita o agente {value}.",
+    "backlogItemNotFound": "O item {id} não existe no backlog deste projeto.",
+    "backlogLabelLength": "A etiqueta precisa ter de 1 a {max} caracteres.",
+    "duplicateBacklogLabel": "A etiqueta {label} já existe neste item.",
+    "backlogLabelNotFound": "O item não tem a etiqueta {label}.",
+    "invalidGitRefKind": "Tipo de referência Git inválido: {kind} (use commit, branch ou pr).",
+    "emptyGitRef": "A referência Git não pode ser vazia.",
+    "duplicateGitRef": "A referência {id} já está vinculada a este item.",
+    "gitRefNotFound": "A referência {id} não está vinculada a este item.",
+    "responsibleNotAllowed": "Só o Ember ou o responsável atual pode trocar o responsável do card {id}.",
+    "responsibleOutsideTeam": "O agente {agent} não faz parte do elenco.",
+    "backlogItemArchived": "O item já está arquivado.",
+    "backlogItemNotArchived": "O item não está arquivado.",
+    "backlogDeleteInProgress": "Um item em andamento não pode ser removido.",
+    "backlogDeleteWithPlan": "O item tem plano; remova o plano antes de excluir o item.",
+    "backlogItemData": "Os dados do item {id} do backlog são inválidos: {reason}",
+    "messageActivityData": "A atividade da mensagem é inválida: {reason}",
+    "messageProposalData": "O pedido proposto na mensagem é inválido: {reason}",
+    "emptyCardTitle": "O título do card não pode ser vazio.",
+    "duplicateCardTitle": "Já existe o card {id} com esse título.",
+    "currentCardTitle": "O card {id} já é o card deste pedido: atualize-o com update_card (e save_item_plan) em vez de criar outro.",
+    "invalidBacklogOrigin": "A origem {value} não existe.",
+    "agentOriginNotAllowed": "A origem agente só vale para card criado por agente.",
+    "agentForbiddenColumn": "Agente não move card para {column}.",
+    "cardClosed": "O card {id} já está em Done.",
+    "cardNotOwned": "O card {id} não é seu nem do pedido atual.",
+    "cardInReady": "O card {id} está em Ready: só o usuário altera.",
+    "invalidOrchestrationField": "O campo {field} da orquestração não aceita o valor {value}.",
+    "orchestrationOutOfRange": "O campo {field} da orquestração deve ficar entre {min} e {max}.",
+    "orchestrationInstructionsTooLong": "As instruções aceitam até {max} caracteres.",
+    "orchestrationNameEmpty": "O nome precisa ter letras ou números.",
+    "reservedLayerName": "{name} é o nó Você e não pode ser o nome de uma camada.",
+    "layerNameTaken": "Já existe uma camada com o identificador {id} neste projeto.",
+    "layerNotFound": "A camada {id} não existe neste projeto.",
+    "layerHasAgents": "A camada {id} tem agentes posicionados: mova os agentes antes de excluí-la.",
+    "layerOrderInvalid": "A nova ordem precisa listar cada camada do projeto uma única vez.",
+    "teamNameTaken": "Já existe um time com o identificador {id} neste projeto.",
+    "teamNotFound": "O time {id} não existe neste projeto.",
+    "returnMotiveRequired": "Informe o motivo da devolução.",
+    "invalidClosedBy": "Quem concluiu o card precisa ser usuario ou automatico, não {closer}.",
+    "flowNodeOutsideTeam": "O agente {agent} não está posicionado neste time.",
+    "orchestratorNotPlaceable": "O orquestrador geral não pode ser posicionado em time ou camada.",
+    "orchestratorNotLeader": "O orquestrador geral não pode conduzir um time.",
+    "runNotInterrupted": "O pedido {id} não está mais interrompido.",
+    "artifactNotFound": "O artefato {id} não existe neste projeto.",
+    "artifactGroupNotFound": "O grupo de artefatos {id} não existe neste projeto.",
+    "criterionNotFound": "O critério {id} não existe neste plano.",
+    "unknownArtifactKind": "Tipo de artefato desconhecido: {kind}. Use {kinds}.",
+    "artifactReadOnly": "O artefato {id} é um plano e não pode ser alterado aqui; edite o plano pelo card.",
+    "artifactConflict": "O artefato {id} foi alterado depois da sua leitura; recarregue e tente de novo.",
+    "artifactCheckNotFound": "O artefato não tem o item de checklist de índice {index}.",
+    "artifactFieldTooLong": "O campo {field} do artefato passa de {max} caracteres.",
+    "emptyArtifactTitle": "O título do artefato não pode ficar vazio.",
+    "emptyArtifactGroupName": "O nome do grupo de artefatos não pode ficar vazio.",
+    "missingArtifactFilePath": "Artefatos do tipo 'arquivo' exigem o caminho do arquivo local (filePath).",
+    "emptyArtifactPatch": "Informe ao menos um campo para atualizar o artefato.",
+    "emptyArtifactGroupPatch": "Informe ao menos um campo para atualizar o grupo de artefatos.",
+    "planNotFound": "Este item não tem um plano próprio para editar.",
+    "planStageStarted": "A etapa {id} já foi iniciada e não pode ser removida do plano.",
+    "planFileTooLarge": "O arquivo passa de {max} bytes; escolha um arquivo menor.",
+    "planFileNotText": "O arquivo não é um texto UTF-8 legível.",
+    "taskExecutionNotFound": "O card {id} não tem execução em andamento.",
+    "notPlanStage": "{id} não é uma etapa de plano; só etapas aceitam ponto de revisão.",
+    "decisionData": "Não foi possível gravar as opções da decisão: {reason}",
+    "messageNotFound": "A mensagem {id} não existe neste projeto.",
+    "sprintNotFound": "A sprint {id} não existe neste projeto.",
+    "emptySprintName": "O nome da sprint não pode ficar vazio.",
+    "sprintFieldTooLong": "O campo {field} da sprint passa de {max} caracteres.",
+    "invalidSprintStatus": "A sprint não aceita o estado {status}. Use planejada, ativa ou encerrada.",
+    "invalidSprintPeriod": "A data de término da sprint não pode ser anterior à data de início.",
+    "activeSprintExists": "Já existe a sprint ativa {id} neste projeto; encerre-a antes de ativar outra.",
+    "sprintClosed": "A sprint {id} está encerrada e não aceita novos vínculos.",
+    "usageQuery": {
+      "invalidTimezone": "Fuso horário inválido: {value}",
+      "unknownTimezone": "Fuso horário não reconhecido: {value}. Use um identificador IANA (ex.: America/Sao_Paulo), UTC ou deslocamento (±HH:MM).",
+      "invalidDate": "Data inválida: {value}. Use o formato YYYY-MM-DD ou RFC3339.",
+      "fromAfterTo": "A data inicial (from) não pode ser posterior à data final (to).",
+      "rangeTooLong": "O intervalo solicitado ({days} dias) excede o máximo permitido de {max} dias.",
+      "daysTooShort": "O período (days) precisa ser de pelo menos 1 dia.",
+      "daysTooLong": "O período solicitado ({days} dias) excede o máximo permitido de {max} dias.",
+      "dateOutOfRange": "Data fora do intervalo: {value}",
+      "dateInvalidInZone": "Data inválida no fuso: {value}",
+      "invalidOrigin": "Origem de uso inválida: {value}."
+    },
+    "crossProject": {
+      "message": "Acesso negado: a mensagem {id} pertence a outro projeto.",
+      "cursor": "Acesso negado: o cursor {id} pertence a outro projeto."
+    }
+  },
+  "flowError": {
+    "emit": "Não foi possível emitir o evento: {error}",
+    "cachePoisoned": "O cache de variáveis ficou inconsistente após uma falha anterior.",
+    "queuePoisoned": "A fila de pedidos ficou inconsistente após uma falha anterior.",
+    "archivePoisoned": "O arquivo de tarefas ficou inconsistente após uma falha anterior.",
+    "archivePath": "Não foi possível localizar a pasta de dados do app: {error}",
+    "attachmentsDir": "Não foi possível preparar a pasta de anexos: {error}",
+    "archiveIo": "Não foi possível gravar o arquivo de tarefas: {error}",
+    "archiveJson": "Não foi possível serializar o arquivo de tarefas: {error}",
+    "clock": "O relógio do sistema está antes de 1970: {error}",
+    "history": "Não foi possível gravar o histórico: {error}",
+    "decisionsPoisoned": "As decisões pendentes ficaram inconsistentes após uma falha anterior.",
+    "unknownDecision": "Esta decisão não existe mais.",
+    "sessionStore": "Não foi possível guardar a sessão do agente: {error}",
+    "settings": "Não foi possível ler as configurações: {error}",
+    "orchestration": "Não foi possível ler a orquestração: {error}",
+    "cardStart": "Não foi possível iniciar o card {id}: {source}",
+    "runs": "Não foi possível atualizar os pedidos interrompidos: {error}",
+    "providerDisabled": "Provedor {provider} desativado: {reason}"
+  },
+  "claudeError": {
+    "limitSummary": "Limite esgotado",
+    "spawn": "Não foi possível executar a CLI {cli}: {error}",
+    "exitWithCodeSummary": "A CLI {cli} saiu com código {code}.",
+    "exitInterruptedSummary": "A CLI {cli} foi interrompida.",
+    "exitWithCode": "A CLI {cli} saiu com código {code}: {message}",
+    "exitInterrupted": "A CLI {cli} foi interrompida: {message}",
+    "invalidJson": "A CLI {cli} devolveu um JSON inválido: {error}",
+    "missingResult": "A CLI {cli} terminou sem a linha de resultado do stream-json.",
+    "timeout": "A CLI {cli} não respondeu em {seconds} s e foi encerrada.",
+    "reported": "A CLI {cli} devolveu um erro: {message}",
+    "modelUnavailable": "Modelo {model} indisponível em {provider}: {detail}",
+    "providerAuthOrBilling": "Provedor {provider} desativado: {reason}",
+    "sessionClosedSummary": "A sessão da CLI {cli} foi encerrada.",
+    "sessionClosed": "A sessão da CLI {cli} foi encerrada: {reason}",
+    "mcp": "Não foi possível preparar o MCP do Vokia: {reason}"
+  },
+  "commandsExt": {
+    "delivery": {
+      "listEventsFailed": "Falha interna ao listar eventos da orquestração: {error}",
+      "listCheckpointsFailed": "Falha interna ao listar checkpoints: {error}",
+      "createCheckpointFailed": "Falha interna ao criar checkpoint: {error}",
+      "restoreCheckpointFailed": "Falha interna ao restaurar checkpoint: {error}",
+      "previewCheckpointFailed": "Falha interna ao inspecionar checkpoint: {error}",
+      "diffCheckpointsFailed": "Falha interna ao calcular diff dos checkpoints: {error}",
+      "cardDiffFailed": "Falha interna ao calcular diff do card: {error}",
+      "openPrFailed": "Falha interna ao abrir PR: {error}",
+      "checkPrFailed": "Falha interna ao consultar PR: {error}",
+      "cardGitStatusFailed": "Falha interna ao consultar estado git do card: {error}",
+      "noLocalFolder": "O projeto não possui pasta local configurada.",
+      "returnReasonRequired": "Informe ao menos um comentário ou motivo para devolver o card.",
+      "reviewReturnedNote": "Revisão do card {id} · {title} solicitou ajustes:\n{comments}",
+      "reviewAcceptedNote": "Revisão aceita para {id}."
+    },
+    "projects": {
+      "channelIdRequired": "channelId obrigatório para scopeKind 'channel'.",
+      "itemIdRequired": "itemId obrigatório para scopeKind 'thread'.",
+      "agentRequired": "agent obrigatório para scopeKind 'agent'.",
+      "loadHistoryFailed": "Falha interna ao carregar histórico: {error}",
+      "paginateHistoryFailed": "Falha interna ao paginar histórico: {error}",
+      "summarizeThreadsFailed": "Falha interna ao resumir threads: {error}"
+    },
+    "mcpConnections": {
+      "vaultUnavailable": "O cofre de segredos não está disponível.",
+      "secretNotInConnection": "O segredo {key} não faz parte desta conexão.",
+      "connectionNotFound": "Conexão \"{id}\" não existe.",
+      "nameRequired": "Nome do conector é obrigatório.",
+      "invalidId": "ID do conector inválido.",
+      "incompleteConnection": "A conexão está incompleta.",
+      "timeout": "O servidor não respondeu a tempo.",
+      "invalidJson": "JSON inválido: {error}",
+      "jsonObjectRequired": "O JSON precisa ser um objeto válido.",
+      "noConnectorsFound": "Nenhum conector encontrado no JSON. Use {\"mcpServers\": {...}} ou {\"command\": \"...\"}."
+    },
+    "routing": {
+      "invalidEffort": "Esforço inválido: use low, medium, high, xhigh ou max."
+    },
+    "workspaceTree": {
+      "invalidRelativePath": "Caminho relativo inválido."
+    },
+    "artifacts": {
+      "listFailed": "Falha interna ao listar artefatos: {error}",
+      "readFailed": "Falha interna ao ler artefato: {error}",
+      "notLocalFile": "Este artefato não referencia um arquivo local.",
+      "fileNotFound": "Arquivo não encontrado: {path}"
+    },
+    "history": {
+      "accessDenied": "Acesso negado: o projeto {req} não pertence ao projeto atual ({bound}).",
+      "projectIdRequired": "Informe projectId para consultar o histórico.",
+      "invalidCursor": "Cursor de histórico inválido: {cursor}",
+      "searchFailed": "Falha interna na busca de histórico: {error}",
+      "readFailed": "Falha interna ao ler histórico: {error}"
+    },
+    "learning": {
+      "rememberFactRequired": "Informe o fato a salvar após /lembrar."
+    }
+  },
+  "readerExt": {
+    "readFailed": "Falha ao ler {path}: {error}",
+    "conversionFailed": "A conversão do documento falhou: {error}",
+    "unrecognizedFormat": "Formato de documento não reconhecido.",
+    "needsOcr": "{error}: o documento é escaneado e precisa de OCR, que só a Firecrawl faz.",
+    "encrypted": "O documento está protegido por senha.",
+    "cannotConvert": "Não foi possível converter o documento: {error}",
+    "invalidUrl": "URL inválida ({url}): {error}",
+    "httpOnly": "Só URLs http e https podem ser lidas.",
+    "pageConversionFailed": "A conversão da página falhou: {error}",
+    "needsJsBrowser": "{url} quase não tem texto sem JavaScript; só um navegador (a Firecrawl) consegue renderizá-la. Lido sem JavaScript:\n\n{preview}",
+    "unreadableContentType": "{url} tem um tipo de conteúdo que não dá para ler: {mime}."
+  },
+  "projects": {
+    "gitMissing": "O git não está instalado ou não está no PATH.",
+    "gitExecFailed": "Não foi possível executar o git: {error}",
+    "gitTimedOut": "O git não respondeu.",
+    "repoNotFoundOrNoAccess": "O repositório {repo} não existe ou você não tem acesso.",
+    "destFolderExists": "A pasta de destino {path} já existe.",
+    "cloneFailedOutput": "Não foi possível clonar {repo}: {detail}",
+    "cloneFailedError": "Não foi possível clonar {repo}: {error}",
+    "branchNotFoundInRepo": "A branch {branch} não existe em {repo}.",
+    "ghMissing": "O GitHub CLI (gh) não está instalado ou não está no PATH.",
+    "ghNotAuthenticated": "O GitHub CLI não está autenticado. Rode gh auth login.",
+    "invalidRepoRef": "Referência de repositório inválida: use owner/nome ou o link do GitHub.",
+    "ghTimedOut": "O gh não respondeu em 30 segundos.",
+    "ghExecFailed": "Não foi possível executar o gh: {error}",
+    "folderNotFound": "A pasta {path} não existe.",
+    "notAFolder": "{path} não é uma pasta.",
+    "creationInProgress": "Já existe uma criação de projeto em andamento.",
+    "invalidIcon": "O ícone do projeto não está no catálogo.",
+    "invalidColor": "A cor do projeto não está na paleta.",
+    "ghFailedOutput": "O gh falhou: {detail}",
+    "ghUnexpectedResponse": "Resposta inesperada do gh: {error}",
+    "cloneTimeout": "O clone de {repo} passou de 10 minutos e foi cancelado."
+  },
+  "pty": {
+    "providerMissing": "Provedor não informado para abrir terminal.",
+    "notFound": "Terminal não encontrado: {id}",
+    "notRunning": "Terminal {id} não está em execução.",
+    "readerStartFailed": "Falha ao iniciar leitor do PTY: {error}",
+    "titleSaveFailed": "Falha ao salvar título do terminal {id}: {error}",
+    "writeFailed": "Falha ao escrever no terminal {id}: {error}",
+    "resizeFailed": "Falha ao redimensionar terminal {id}: {error}",
+    "invalidProvider": "Provedor inválido ({provider}): {error}",
+    "openFailed": "Falha ao abrir PTY: {error}",
+    "startFailed": "Falha ao iniciar '{command}': {error}",
+    "readOpenFailed": "Falha ao abrir leitura do PTY: {error}",
+    "writeOpenFailed": "Falha ao abrir escrita do PTY: {error}",
+    "workspaceSaveFailed": "Falha ao salvar estado do workspace de terminais: {error}"
+  },
+  "cli": {
+    "errorPrefix": "Erro: {message}",
+    "envMissing": "Variável de ambiente {name} não definida.",
+    "invalidUrl": "URL inválida ({name}): {error}",
+    "connectionFailed": "Falha de comunicação com Vokia: {error}",
+    "httpStatus": "Servidor respondeu HTTP {status}.",
+    "httpStatusDetail": "Servidor respondeu HTTP {status}: {detail}",
+    "invalidJsonResponse": "Resposta JSON inválida do servidor: {error}",
+    "missingResult": "Resposta sem campo 'result'.",
+    "toolFailed": "Ferramenta retornou erro.",
+    "whenToUse": "  Quando usar: {when}",
+    "stdinReadFailed": "falha ao ler stdin: {error}",
+    "loopbackOnly": "apenas URLs http:// em loopback são aceitas.",
+    "hostRefused": "host '{host}' recusado; apenas 127.0.0.1 ou localhost é permitido.",
+    "invalidPort": "porta inválida: '{port}'.",
+    "zeroPort": "porta 0 não é válida.",
+    "connectFailed": "erro ao conectar em {addr}: {error}",
+    "sendFailed": "erro ao enviar requisição: {error}",
+    "readFailed": "erro ao ler resposta: {error}",
+    "malformedResponse": "resposta HTTP malformada (sem separador de cabeçalho).",
+    "missingStatus": "resposta HTTP sem status.",
+    "invalidStatusLine": "linha de status HTTP inválida: '{line}'.",
+    "bodyNotUtf8": "corpo da resposta não é UTF-8: {error}",
+    "invalidChunkSize": "tamanho de chunk inválido: '{size}'.",
+    "truncatedChunk": "chunk HTTP truncado.",
+    "unknownArg": "argumento desconhecido: {arg}",
+    "unknownArgIn": "argumento desconhecido em '{command}': {arg}",
+    "unknownFlagIn": "flag desconhecida em '{command}': {flag}",
+    "unknownSubcommand": "subcomando desconhecido: '{command}'. Use --help para ver os comandos.",
+    "noExtraArgs": "'{tool}' não aceita argumentos extras.",
+    "missingValue": "falta valor após {flag}",
+    "missingFlag": "flag obrigatória ausente: {flag}",
+    "boolExpected": "{flag} deve ser true ou false, recebeu '{value}'",
+    "integerExpected": "{flag} precisa ser um número inteiro válido, recebeu '{value}'",
+    "pingSecondsInvalid": "--ping-seconds precisa ser um número inteiro de segundos",
+    "invalidJson": "JSON inválido: {error}",
+    "jsonMustBeObject": "os argumentos devem ser um objeto JSON.",
+    "jsonOrStdin": "use apenas --json ou --stdin, não ambos.",
+    "jsonOrStdinRequired": "informe --json <json> ou --stdin.",
+    "bodyOrStdin": "use apenas --body ou --stdin, não ambos.",
+    "mixedJsonAndFlags": "não misture --json/--stdin com flags dinâmicas.",
+    "callUsage": "uso: vokia-cli call <tool_name> [--json <json> | --stdin]",
+    "cmdUsage": "uso: vokia-cli cmd <command_name> [--json <json> | --stdin | --<flag> <valor>...]",
+    "questionsInvalid": "--questions precisa ser um JSON válido: {error}",
+    "relationFormat": "--relation precisa ser <predicado>=<destino> (ex.: depends_on=memory:mem-1)",
+    "artifactOpInvalid": "--op deve ser {ops}, recebeu '{op}'",
+    "artifactEditRequired": "informe ao menos um campo: --title, --summary, --body, --tags ou --stdin.",
+    "help": "vokia-cli — cliente local das ferramentas do Vokia (requer {url} e {token})\n\nUso:\n  vokia-cli tools [--json]\n  vokia-cli call <tool_name> [--json <json_obj> | --stdin]\n  vokia-cli commands [--domain <dom>] [--json]\n  vokia-cli cmd <command_name> [--json <json_obj> | --stdin | --<flag> <valor>...]\n  vokia-cli list-backlog [--column <col>]\n  vokia-cli read-card --id <id>\n  vokia-cli create-card --title <t> [--description <d>] [--team <team>]\n  vokia-cli move-card --id <id> --column <col>\n  vokia-cli update-card --id <id> [--title <t>] [--description <d>]\n  vokia-cli add-label --item-id <id> --label <l>\n  vokia-cli remove-label --item-id <id> --label <l>\n  vokia-cli set-responsible --item-id <id> --agent <a>\n  vokia-cli archive-card --item-id <id>\n  vokia-cli restore-card --item-id <id>\n  vokia-cli delete-card --item-id <id>\n  vokia-cli request-decision --kind <k> --title <t> [--detail <d>] [--option <o>]... [--questions <json>]\n  vokia-cli propose-request --title <t> [--detail <d>]\n  vokia-cli delegate --agent <a> --task <t> --what <o quê> --why <por quê> --done <pronto quando> --returns <retorno> [--where <onde>] [--when <quando>] [--limits <limites>] [--kind <k>] [--event <e>] [--item-id <id>] [--ping-seconds <s>] [--notify true]\n  vokia-cli get-variables\n  vokia-cli set-variable --name <n> --op <set|append> --value <v> [--int] [--share]\n  vokia-cli get-orchestration\n  vokia-cli list-agents\n  vokia-cli save-item-plan --item-id <id> (--json <json> | --stdin)\n  vokia-cli set-criterion --artifact-id <a> --criterion-id <c> --done <true|false>\n  vokia-cli submit-for-review [--item-id <id>] [--note <n>]\n  vokia-cli memory-graph-query --query <q> [--limit <n>] [--intent <general|why|dependencies|change>]\n  vokia-cli memory-graph-save --fact <f> [--category <c>] [--card-id <id>] [--file <p>]... [--keyword <k>]...\n                              [--relation <depends_on|part_of|contradicts|decided_for>=<memory:id|file:p|card:id|keyword:k>]...\n  vokia-cli list-movements\n  vokia-cli post-channel-message --channel <c> --text <t>\n  vokia-cli report-problem --problem <p> [--item-id <id>]\n  vokia-cli artifact --op <list|read|create|update|check> [--id <id>] [--kind <k>] [--title <t>]\n                     [--summary <s>] [--tags <a,b>] [--index <n>] [--done <true|false>]\n                     [--expected-updated-at <ms>] [--body <md> | --stdin | --json <json_obj>]\n\nExemplos de artefato:\n  echo \"# Corpo\" | vokia-cli artifact --op update --id especificacao-1 --stdin\n  vokia-cli cmd create_artifact --json '{\"projectId\":1,\"kind\":\"especificacao\",\"title\":\"Login\"}'"
+  },
+  "usageAnalytics": {
+    "costDisclaimer": "Estimativa equivalente à API (não representa cobrança adicional sobre a sua assinatura)."
+  },
+  "history": {
+    "taskResult": "[resultado da tarefa] {objective}"
   }
 }

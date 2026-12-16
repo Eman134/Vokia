@@ -7,17 +7,17 @@ use serde_json::{json, Value};
 
 use crate::agents::Agent;
 use crate::claude::{Access, ProjectAccess};
+use crate::i18n::Locale;
 use crate::mcp::{
-    Binding, ExchangeSlot, McpRelayManager, McpServer, RelaySessionGuard, StdioMcpServerConfig, ToolScope,
-    VokiaMcpBridge,
+    Binding, ExchangeSlot, McpRelayManager, McpServer, RelaySessionGuard, StdioMcpServerConfig,
+    ToolScope, VokiaMcpBridge,
 };
 use crate::orchestrator::adapters::acp::flavor::{
     resolve_flavor, AcpFlavor, AcpSteeringMode, DiscoveredModel, GeminiFlavor, OpenCodeFlavor,
     OPENCODE_DISABLED_TOOLS,
 };
 use crate::orchestrator::adapters::acp::{
-    AcpRuntimePool, AcpSessionStatus, WorkHoldState, WORK_HOLD_IDLE_TIMEOUT,
-    WORK_HOLD_MAX_DURATION,
+    AcpRuntimePool, AcpSessionStatus, WorkHoldState, WORK_HOLD_IDLE_TIMEOUT, WORK_HOLD_MAX_DURATION,
 };
 use crate::orchestrator::adapters::ProviderAdapter;
 use crate::orchestrator::turn_plan::TurnPlanStepStatus;
@@ -43,7 +43,7 @@ fn relay_http_loopback_autentica_ponte_vokia_e_encerra_ao_fechar_ultima_sessao()
         let vokia_server = McpServer::start().await.expect("McpServer::start");
         let binding = Binding {
             project_id: 1,
-            agent: Agent::vexa(),
+            agent: Agent::lumen(),
             agent_name: "Dev".to_string(),
             slot: ExchangeSlot::default(),
             scope: ToolScope::Coordinator,
@@ -81,17 +81,26 @@ rl.on('line', (line) => {
         };
 
         let guard1 = manager
-            .acquire_for_directory(&dir, Some(bridge.clone()), vec![stdio_cfg.clone()])
+            .acquire_for_directory(
+                &dir,
+                Some(bridge.clone()),
+                vec![stdio_cfg.clone()],
+                Locale::PtBr,
+            )
             .await
             .expect("acquire guard1");
         let guard2 = manager
-            .acquire_for_directory(&dir, Some(bridge), vec![stdio_cfg])
+            .acquire_for_directory(&dir, Some(bridge), vec![stdio_cfg], Locale::PtBr)
             .await
             .expect("acquire guard2");
 
         assert_eq!(manager.session_count_for(&dir), 2);
         assert_eq!(guard1.port(), guard2.port());
-        assert_ne!(guard1.token(), guard2.token(), "cada sessão tem o próprio token no relay");
+        assert_ne!(
+            guard1.token(),
+            guard2.token(),
+            "cada sessão tem o próprio token no relay"
+        );
 
         let client = reqwest::Client::new();
         // Sem token -> 401
@@ -151,7 +160,10 @@ rl.on('line', (line) => {
             .json(&json!({"jsonrpc":"2.0","id":5,"method":"tools/list"}))
             .send()
             .await;
-        assert!(after_close.is_err(), "relay deveria estar encerrado após fechar última sessão");
+        assert!(
+            after_close.is_err(),
+            "relay deveria estar encerrado após fechar última sessão"
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     });
@@ -163,22 +175,41 @@ fn relay_da_mesma_pasta_encaminha_cada_sessao_com_o_token_do_proprio_agente() {
     tauri::async_runtime::block_on(async {
         let dir = temp_test_dir("relay-identidade");
         // Upstream que devolve o Authorization recebido: mostra com que identidade o relay chegou ao Vokia.
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
         let upstream = format!("http://{}/mcp", listener.local_addr().expect("addr"));
         let echo = axum::Router::new().route(
             "/mcp",
             axum::routing::post(|headers: axum::http::HeaderMap| async move {
-                let auth = headers.get("authorization").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+                let auth = headers
+                    .get("authorization")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("")
+                    .to_string();
                 axum::Json(json!({ "jsonrpc": "2.0", "id": 1, "result": { "auth": auth } }))
             }),
         );
         tokio::spawn(async move { axum::serve(listener, echo).await.expect("serve") });
-        let bridge = |token: &str| VokiaMcpBridge { url: upstream.clone(), token: token.to_string() };
+        let bridge = |token: &str| VokiaMcpBridge {
+            url: upstream.clone(),
+            token: token.to_string(),
+        };
 
         let manager = McpRelayManager::new();
-        let lead = manager.acquire_for_directory(&dir, Some(bridge("token-axiom")), Vec::new()).await.expect("lead");
-        let worker = manager.acquire_for_directory(&dir, Some(bridge("token-kairo")), Vec::new()).await.expect("worker");
-        assert_eq!(lead.port(), worker.port(), "a pasta continua com um relay só");
+        let lead = manager
+            .acquire_for_directory(&dir, Some(bridge("token-argo")), Vec::new(), Locale::PtBr)
+            .await
+            .expect("lead");
+        let worker = manager
+            .acquire_for_directory(&dir, Some(bridge("token-flint")), Vec::new(), Locale::PtBr)
+            .await
+            .expect("worker");
+        assert_eq!(
+            lead.port(),
+            worker.port(),
+            "a pasta continua com um relay só"
+        );
         assert_ne!(lead.token(), worker.token());
 
         let client = reqwest::Client::new();
@@ -193,20 +224,30 @@ fn relay_da_mesma_pasta_encaminha_cada_sessao_com_o_token_do_proprio_agente() {
             let pending = call(guard.vokia_url(), guard.token().to_string());
             async move {
                 let body: Value = pending.await.json().await.expect("json");
-                body["result"]["auth"].as_str().unwrap_or_default().to_string()
+                body["result"]["auth"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string()
             }
         };
-        assert_eq!(identity(&lead).await, "Bearer token-axiom");
-        assert_eq!(identity(&worker).await, "Bearer token-kairo");
+        assert_eq!(identity(&lead).await, "Bearer token-argo");
+        assert_eq!(identity(&worker).await, "Bearer token-flint");
 
-        worker.update_vokia_bridge(Some(bridge("token-kairo-2")));
-        assert_eq!(identity(&worker).await, "Bearer token-kairo-2");
-        assert_eq!(identity(&lead).await, "Bearer token-axiom", "renovar uma sessão não troca a outra");
+        worker.update_vokia_bridge(Some(bridge("token-flint-2")));
+        assert_eq!(identity(&worker).await, "Bearer token-flint-2");
+        assert_eq!(
+            identity(&lead).await,
+            "Bearer token-argo",
+            "renovar uma sessão não troca a outra"
+        );
 
         let (worker_url, worker_token) = (worker.vokia_url(), worker.token().to_string());
         drop(worker);
-        assert_eq!(call(worker_url, worker_token).await.status(), reqwest::StatusCode::UNAUTHORIZED);
-        assert_eq!(identity(&lead).await, "Bearer token-axiom");
+        assert_eq!(
+            call(worker_url, worker_token).await.status(),
+            reqwest::StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(identity(&lead).await, "Bearer token-argo");
 
         drop(lead);
         let _ = std::fs::remove_dir_all(&dir);
@@ -222,7 +263,10 @@ fn opencode_flavor_desativa_ferramentas_via_opencode_config_temporario_sem_tocar
     std::fs::write(&user_opencode_json, r#"{"userSetting":true}"#).unwrap();
 
     let flavor = OpenCodeFlavor;
-    assert_eq!(flavor.steering_mode(), AcpSteeringMode::CustomMethod("_session/steering"));
+    assert_eq!(
+        flavor.steering_mode(),
+        AcpSteeringMode::CustomMethod("_session/steering")
+    );
     assert_eq!(flavor.relist_delay(), Some(Duration::from_secs(5)));
 
     let relay = crate::mcp::RelayEndpoint {
@@ -413,11 +457,17 @@ fn gemini_flavor_rotulo_gemini_args_e_preset_gemini_cli_e_retrocompatibilidade()
     // Fallback legado continua disponível
     let mut legacy_oc = providers.get("opencode").unwrap();
     legacy_oc.protocol = ProviderProtocol::OpenCodeJson;
-    assert!(matches!(ProviderAdapter::from_config(legacy_oc), ProviderAdapter::OpenCode(_)));
+    assert!(matches!(
+        ProviderAdapter::from_config(legacy_oc),
+        ProviderAdapter::OpenCode(_)
+    ));
 
     let mut legacy_agy = agy.clone();
     legacy_agy.protocol = ProviderProtocol::AntigravityStream;
-    assert!(matches!(ProviderAdapter::from_config(legacy_agy), ProviderAdapter::Antigravity(_)));
+    assert!(matches!(
+        ProviderAdapter::from_config(legacy_agy),
+        ProviderAdapter::Antigravity(_)
+    ));
 
     // Verifica --gemini-dir absoluto e --app-data-dir relativo no agy
     let project_dir = temp_test_dir("gemini-args");
@@ -452,21 +502,23 @@ fn gemini_flavor_rotulo_gemini_args_e_preset_gemini_cli_e_retrocompatibilidade()
     assert!(!std_args.contains(&"--gemini-dir".to_string()));
     assert!(!std_args.contains(&"--app-data-dir".to_string()));
 
-    let bypass_spec = GeminiFlavor { is_gemini_cli: false }
-        .build_spawn_spec(
-            Path::new("agy"),
-            &[],
-            Access::Project(ProjectAccess {
-                dir: &project_dir,
-                attachments: &attachments_dir,
-                extra_dirs: &[],
-                level: PermissionLevel::Liberado,
-                builtin_tools: true,
-            }),
-            None,
-            &project_dir,
-        )
-        .expect("bypass build_spawn_spec");
+    let bypass_spec = GeminiFlavor {
+        is_gemini_cli: false,
+    }
+    .build_spawn_spec(
+        Path::new("agy"),
+        &[],
+        Access::Project(ProjectAccess {
+            dir: &project_dir,
+            attachments: &attachments_dir,
+            extra_dirs: &[],
+            level: PermissionLevel::Liberado,
+            builtin_tools: true,
+        }),
+        None,
+        &project_dir,
+    )
+    .expect("bypass build_spawn_spec");
     let bypass_args: Vec<String> = bypass_spec
         .command
         .as_std()
@@ -476,9 +528,18 @@ fn gemini_flavor_rotulo_gemini_args_e_preset_gemini_cli_e_retrocompatibilidade()
     assert!(bypass_args.contains(&"--dangerously-skip-permissions".to_string()));
 
     // Preserva ordem de modelos da CLI
-    let ordered = GeminiFlavor { is_gemini_cli: false }.sort_models(vec![
-        DiscoveredModel { id: "gemini-pro".into(), is_free: false },
-        DiscoveredModel { id: "gemini-free".into(), is_free: true },
+    let ordered = GeminiFlavor {
+        is_gemini_cli: false,
+    }
+    .sort_models(vec![
+        DiscoveredModel {
+            id: "gemini-pro".into(),
+            is_free: false,
+        },
+        DiscoveredModel {
+            id: "gemini-free".into(),
+            is_free: true,
+        },
     ]);
     assert_eq!(ordered, vec!["gemini-pro", "gemini-free"]);
 
@@ -529,7 +590,7 @@ rl.on('line', (line) => {
         let pid = AtomicU32::new(0);
         let key = SessionKey {
             project_id: 99,
-            agent: Agent::vexa(),
+            agent: Agent::lumen(),
         };
 
         let reply = pool
@@ -641,7 +702,7 @@ rl.on('line', (line) => {
         let pid = AtomicU32::new(0);
         let key = SessionKey {
             project_id: 77,
-            agent: Agent::vexa(),
+            agent: Agent::lumen(),
         };
         assert_eq!(pool.session_status(&key), AcpSessionStatus::Stopped);
 
@@ -668,7 +729,10 @@ rl.on('line', (line) => {
             .expect("turn with plan");
 
         assert_eq!(reply.text, "Feito!");
-        assert_eq!(reply.activity.thinking_text.as_deref(), Some("Analisando..."));
+        assert_eq!(
+            reply.activity.thinking_text.as_deref(),
+            Some("Analisando...")
+        );
         assert_eq!(reply.activity.tools.len(), 1);
         let plan = reply.activity.plan.expect("TurnPlan populated");
         assert_eq!(plan.steps.len(), 2);
@@ -686,11 +750,59 @@ rl.on('line', (line) => {
         assert!(hold.is_expired(now + WORK_HOLD_MAX_DURATION));
 
         // Reap dentro da janela mantém WorkHold; restart_session encerra e volta a Stopped
-        let reaped = pool.reap_idle(Instant::now() + Duration::from_secs(600), |_| false).await;
+        let reaped = pool
+            .reap_idle(Instant::now() + Duration::from_secs(600), |_| false)
+            .await;
         assert!(reaped.is_empty());
         assert!(pool.restart_session(&key).await);
         assert_eq!(pool.session_status(&key), AcpSessionStatus::Stopped);
 
         let _ = std::fs::remove_dir_all(&dir);
+    });
+}
+
+#[test]
+fn relay_devolve_os_erros_no_idioma_da_sessao() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    tauri::async_runtime::block_on(async {
+        let dir = temp_test_dir("relay-idioma");
+        let broken = StdioMcpServerConfig {
+            name: "quebrado".to_string(),
+            command: "vokia-comando-que-nao-existe".to_string(),
+            args: Vec::new(),
+            env: BTreeMap::new(),
+            cwd: Some(dir.clone()),
+        };
+        let manager = McpRelayManager::new();
+        let guard = manager
+            .acquire_for_directory(&dir, None, vec![broken], Locale::EnUs)
+            .await
+            .expect("guard");
+        let client = reqwest::Client::new();
+        let post = |body: String| {
+            client
+                .post(guard.url_for("quebrado"))
+                .header("Authorization", format!("Bearer {}", guard.token()))
+                .header("Content-Type", "application/json")
+                .body(body)
+                .send()
+        };
+
+        let invalid = post("{nao é json".to_string()).await.expect("invalid json");
+        assert_eq!(invalid.status(), reqwest::StatusCode::BAD_REQUEST);
+        let body: Value = invalid.json().await.expect("json");
+        assert_eq!(body["error"]["message"], "Invalid JSON");
+
+        let failed = post(json!({"jsonrpc":"2.0","id":7,"method":"tools/list"}).to_string())
+            .await
+            .expect("spawn failure");
+        assert_eq!(failed.status(), reqwest::StatusCode::BAD_GATEWAY);
+        let body: Value = failed.json().await.expect("json");
+        assert_eq!(body["id"], 7);
+        let message = body["error"]["message"].as_str().unwrap_or_default();
+        assert!(
+            message.starts_with("failed to start stdio MCP server 'quebrado'"),
+            "{message}"
+        );
     });
 }

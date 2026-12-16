@@ -172,6 +172,7 @@ export const useDecisions = defineStore('decisions', () => {
       inPanel: true,
     })
     logAnswer({ decisionId: id, text: '', kind: 'answered' })
+    logs.markRead(`decision:${id}`)
     awaiting.set(id, { decision, answer: null, timer: setTimeout(() => void send(id), UNDO_WINDOW_MS) })
   }
 

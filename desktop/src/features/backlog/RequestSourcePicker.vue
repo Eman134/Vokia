@@ -18,7 +18,7 @@ const SEARCH_CLASSES = `h-8 min-w-0 flex-1 rounded-md border border-line bg-surf
 const RESULT_CLASSES =
   'flex w-full cursor-pointer items-start gap-2 rounded-sm px-2 py-1.5 text-left text-caption text-ink transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent'
 const NUMBER_CLASSES = 'shrink-0 font-mono text-tiny text-muted'
-const LABEL_CLASSES = 'rounded-xs bg-surface-2 px-1 text-tiny text-muted'
+const LABEL_CLASSES = 'rounded-sm bg-surface-2 px-1 text-tiny text-muted'
 
 const { t } = useI18n()
 const searchId = useId()

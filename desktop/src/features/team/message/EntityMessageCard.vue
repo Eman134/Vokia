@@ -1,0 +1,180 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useNavigation } from '../../../shell/useNavigation'
+import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import UiIcon from '../../../ui/UiIcon.vue'
+import { fileUrlOf, mediaKindOf } from '../../artifacts/preview/artifactMedia'
+import { attachmentIconPath } from '../../attachments/attachmentBlock'
+import type { EntityCardPayload, EntityCardType } from './entityCardBlock'
+
+const props = defineProps<{ card: EntityCardPayload }>()
+
+const ICONS: Record<EntityCardType, string> = {
+  artifact: 'M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm7 0v5h5M9 13h6M9 17h4',
+  plan: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9 2 2 4-4',
+  backlog: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Zm4 4h8M8 14h5',
+  sprint: 'M13 2 3 14h7l-1 8 10-12h-7l1-8Z',
+  memory: 'M12 3a7 7 0 0 0-4 12.75V18a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.25A7 7 0 0 0 12 3Zm-2 18h4',
+  channel: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10Z',
+  artifact_group: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z',
+  agent: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0',
+  project: 'M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z',
+}
+const CHECK_ICON = 'm5 12 4.5 4.5L19 7'
+const CARD_BASE =
+  `group/card flex max-w-full cursor-pointer flex-col overflow-hidden rounded-md border border-line bg-surface text-left transition-all hover:border-graphite hover:shadow-paper ${INK_FOCUS_CLASSES}`
+
+const { t } = useI18n()
+const navigation = useNavigation()
+
+const isRichPreview = computed(() => props.card.type === 'artifact')
+const fileKind = computed(() => mediaKindOf(props.card.filePath ?? undefined))
+const fileUrl = computed(() => fileUrlOf(props.card.filePath ?? undefined))
+const iconPath = computed(() =>
+  props.card.type === 'artifact' && props.card.filePath
+    ? attachmentIconPath(props.card.filePath)
+    : ICONS[props.card.type],
+)
+
+const previewLines = computed(() => {
+  const source = props.card.excerpt || props.card.subtitle || ''
+  return source
+    .split('\n')
+    .map((line) => line.replace(/^#+\s*/, '').trim())
+    .filter(Boolean)
+    .slice(0, 4)
+})
+
+const typeLabel = computed(() => {
+  if (props.card.type === 'artifact' && props.card.kind) {
+    const key = `artifacts.kinds.${props.card.kind}`
+    const translated = t(key)
+    return translated === key ? props.card.kind : translated
+  }
+  return t(`entityCard.types.${props.card.type}`)
+})
+
+const badgeText = computed(() => {
+  if (props.card.badge) return props.card.badge
+  if (props.card.type === 'artifact') return t('artifacts.cardPreview.savedInArtifacts')
+  return t(`entityCard.savedBadge.${props.card.type}`)
+})
+
+function openEntity(): void {
+  const target = props.card.targetId || props.card.id
+  switch (props.card.type) {
+    case 'artifact':
+      navigation.openArtifactDocument(target)
+      break
+    case 'plan':
+      navigation.openPlanArtifact(target)
+      break
+    case 'backlog':
+      navigation.openCard(target)
+      break
+    case 'sprint':
+      navigation.goTo('backlog')
+      break
+    case 'memory':
+      navigation.goTo('memoria')
+      break
+    case 'channel':
+      navigation.goTo('conversas')
+      break
+    case 'artifact_group':
+      navigation.openArtifactGroup(target)
+      break
+    case 'agent':
+      navigation.goTo('agentes')
+      break
+    case 'project':
+      navigation.goTo('projetos')
+      break
+  }
+}
+</script>
+
+<template>
+  <button
+    type="button"
+    :class="[CARD_BASE, isRichPreview ? 'w-68' : 'w-72']"
+    :aria-label="t('entityCard.openAria', { type: typeLabel, title: card.title })"
+    data-testid="entity-message-card"
+    :data-entity-type="card.type"
+    :data-entity-id="card.id"
+    @click="openEntity"
+  >
+    <div v-if="isRichPreview" class="relative flex h-34 w-full justify-center overflow-hidden bg-paper px-3.5 pt-3">
+      <div class="flex w-full flex-col gap-1.5 rounded-t-sm border border-b-0 border-line bg-surface px-3 py-2.5">
+        <p class="truncate text-caption font-semibold text-ink">{{ card.title }}</p>
+        <img
+          v-if="fileKind === 'image' && fileUrl"
+          :src="fileUrl"
+          :alt="card.title"
+          class="h-20 w-full rounded-sm border border-line object-cover"
+        />
+        <div v-else-if="previewLines.length > 0" class="flex flex-col gap-1">
+          <p
+            v-for="(line, idx) in previewLines"
+            :key="idx"
+            class="truncate text-tiny leading-snug text-muted"
+          >
+            {{ line }}
+          </p>
+        </div>
+        <div v-else class="flex flex-col gap-1.5 pt-1 opacity-55" aria-hidden="true">
+          <div class="h-1.5 w-4/5 rounded-full bg-graphite-soft" />
+          <div class="h-1.5 w-full rounded-full bg-graphite-soft" />
+          <div class="h-1.5 w-2/3 rounded-full bg-graphite-soft" />
+        </div>
+      </div>
+      <div
+        class="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-b from-transparent to-surface-2"
+        aria-hidden="true"
+      />
+    </div>
+
+    <div
+      :class="[
+        'flex items-start gap-2.5 px-3 py-2.5',
+        isRichPreview ? 'border-t border-line bg-surface-2' : 'bg-surface',
+      ]"
+    >
+      <UiIcon :path="iconPath" class="mt-0.5 size-4 shrink-0 text-muted" />
+      <div class="flex min-w-0 flex-1 flex-col gap-1">
+        <span class="line-clamp-2 text-label font-semibold leading-snug text-ink">
+          {{ card.title }}
+        </span>
+        <p v-if="!isRichPreview && (card.subtitle || card.excerpt)" class="line-clamp-2 text-tiny leading-snug text-muted">
+          {{ card.subtitle || card.excerpt }}
+        </p>
+        <div v-if="card.meta && card.meta.length > 0" class="flex flex-wrap gap-1 pt-0.5">
+          <span
+            v-for="(chip, idx) in card.meta"
+            :key="idx"
+            class="rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny text-muted"
+          >
+            {{ chip }}
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5 text-tiny text-muted">
+          <span>
+            {{ typeLabel }}
+            <template v-if="card.tabCount && card.tabCount > 1">
+              · {{ t('artifacts.cardPreview.tabsCount', { count: card.tabCount }) }}
+            </template>
+          </span>
+          <span
+            v-if="card.saved !== false"
+            class="inline-flex items-center gap-1 rounded-full bg-ok-soft px-1.5 py-0.5 text-tiny font-medium text-ok"
+            data-testid="entity-saved-badge"
+          >
+            <UiIcon :path="CHECK_ICON" class="size-2.5 shrink-0" />
+            {{ badgeText }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </button>
+</template>

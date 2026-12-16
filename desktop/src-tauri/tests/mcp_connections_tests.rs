@@ -6,6 +6,7 @@ use crate::mcp::catalog::{Transport, CATALOG};
 use crate::mcp::connections::{to_external, McpConnection, McpConnectionsConfig, ProjectState};
 use crate::mcp::{ExternalMcpServer, SERVER_NAME};
 use crate::commands::mcp_connections::{import_mcp_json_exec, ImportMcpJsonArgs};
+use crate::i18n::Locale;
 use crate::permissions::PermissionLevel;
 
 fn stdio(id: &str) -> McpConnection {
@@ -125,7 +126,7 @@ fn catalogo_e_integro() {
             Transport::Http => assert!(entry.url.is_some_and(|url| url.starts_with("https://")) && entry.command.is_none(), "{}", entry.id),
             Transport::Stdio => assert!(entry.command.is_some() && entry.url.is_none(), "{}", entry.id),
         }
-        assert!(entry.secrets.iter().all(|secret| crate::provider_env::validate_env_var_name(secret.key).is_ok()));
+        assert!(entry.secrets.iter().all(|secret| crate::provider_env::validate_env_var_name(crate::i18n::Locale::PtBr, secret.key).is_ok()));
         assert!(entry.secrets.iter().filter(|secret| secret.bearer).count() <= 1);
         assert!(entry.secrets.iter().all(|secret| !secret.bearer) || entry.transport == Transport::Http);
         assert!(!entry.oauth_only || entry.secrets.is_empty(), "{}: OAuth não pede segredo", entry.id);
@@ -177,7 +178,7 @@ fn importar_mcp_json_separa_segredos_e_extrai_o_bearer() {
         "remoto": { "type": "http", "url": "https://exemplo.dev/mcp", "headers": { "Authorization": "Bearer tok" } },
     }})
     .to_string();
-    let drafts = import_mcp_json_exec(ImportMcpJsonArgs { json }).unwrap();
+    let drafts = import_mcp_json_exec(Locale::PtBr, ImportMcpJsonArgs { json }).unwrap();
     let local = drafts.iter().find(|draft| draft.connection.id == "meu-servidor").unwrap();
     assert_eq!(local.connection.secret_keys, vec!["API_KEY".to_string()]);
     assert_eq!(local.connection.env.get("MODO").map(String::as_str), Some("x"));
@@ -190,10 +191,10 @@ fn importar_mcp_json_separa_segredos_e_extrai_o_bearer() {
 
 #[test]
 fn importar_recusa_json_sem_mcp_servers_e_entrada_invalida() {
-    assert!(import_mcp_json_exec(ImportMcpJsonArgs { json: "nao é json".to_string() }).is_err());
-    assert!(import_mcp_json_exec(ImportMcpJsonArgs { json: "{}".to_string() }).is_err());
+    assert!(import_mcp_json_exec(Locale::PtBr, ImportMcpJsonArgs { json: "nao é json".to_string() }).is_err());
+    assert!(import_mcp_json_exec(Locale::PtBr, ImportMcpJsonArgs { json: "{}".to_string() }).is_err());
     let sem_comando = json!({ "mcpServers": { "a": {} } }).to_string();
-    assert!(import_mcp_json_exec(ImportMcpJsonArgs { json: sem_comando }).is_err());
+    assert!(import_mcp_json_exec(Locale::PtBr, ImportMcpJsonArgs { json: sem_comando }).is_err());
 }
 
 #[test]
@@ -236,4 +237,13 @@ fn entrega_so_do_consentido_e_ligado_e_sem_rede_so_o_local() {
 
     world.db().set_permission_level(project, PermissionLevel::Leitura).unwrap();
     assert_eq!(names(project), vec![local_entry.id.to_string()]);
+}
+
+#[test]
+fn importar_json_sem_conectores_devolve_o_erro_no_idioma_pedido() {
+    let json = r#"{ "nada": 1 }"#.to_string();
+    let en = import_mcp_json_exec(Locale::EnUs, ImportMcpJsonArgs { json: json.clone() }).err().unwrap();
+    assert!(en.starts_with("No connector found in the JSON"), "{en}");
+    let pt = import_mcp_json_exec(Locale::PtBr, ImportMcpJsonArgs { json }).err().unwrap();
+    assert!(pt.starts_with("Nenhum conector encontrado no JSON"), "{pt}");
 }

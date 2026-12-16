@@ -86,7 +86,7 @@ const activeHint = computed(
       <p class="text-caption text-muted">{{ activeHint }}</p>
     </div>
 
-    <div class="grid grid-cols-1 gap-3 rounded-lg border border-line bg-surface-2/50 p-3.5 sm:grid-cols-2">
+    <div class="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface-2/50 p-3.5 sm:grid-cols-2">
       <UiField
         v-model="setupCommand"
         mono
@@ -103,7 +103,7 @@ const activeHint = computed(
       />
     </div>
 
-    <div class="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-2/40 px-3.5 py-2.5">
+    <div class="flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2/40 px-3.5 py-2.5">
       <div class="flex items-center gap-2">
         <div class="flex">
           <AgentPortrait
@@ -120,7 +120,7 @@ const activeHint = computed(
       </div>
     </div>
 
-    <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-surface-2/40 px-3.5 py-2.5">
+    <label class="flex cursor-pointer items-start gap-2.5 rounded-md border border-line bg-surface-2/40 px-3.5 py-2.5">
       <input
         v-model="autoScanGraph"
         type="checkbox"

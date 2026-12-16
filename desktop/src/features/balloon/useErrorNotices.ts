@@ -13,14 +13,10 @@ import { useProjects } from '../projects/useProjects'
 import type { BalloonAction, BalloonItem } from './balloonTypes'
 import { useBalloons } from './useBalloons'
 import { buildWorktreeFixPrompt, FIX_LABEL, fixSentText, worktreeConflictName } from './worktreeConflictFix'
+import { USAGE_LIMIT_SENTINEL } from '../usage/usageLimitSentinel'
+import { invalidModelAgentId, isInvalidModelError } from '../agents/invalidModelError'
 
 const ERROR_ID = (index: number) => `error:${index}`
-const LIMIT_ERROR_TEXT = 'Limite esgotado'
-
-function isInvalidModelError(message: string): boolean {
-  const lower = message.toLowerCase()
-  return lower.includes('invalid model selection') || lower.includes('is not recognized as a known model')
-}
 
 function extractInvalidModelName(message: string): string | null {
   const quoted = /--model\s+"([^"]+)"/i.exec(message)?.[1]
@@ -28,9 +24,6 @@ function extractInvalidModelName(message: string): string | null {
   return /model\s+([^\s]+)\s+is not recognized/i.exec(message)?.[1] ?? null
 }
 
-function extractTargetAgent(message: string): string | undefined {
-  return /\[agent:([^\]]+)\]/i.exec(message)?.[1]?.trim() || undefined
-}
 
 function extractAvailableModelsFromError(message: string): string[] {
   const marker = 'Available models:'
@@ -79,7 +72,7 @@ export const useErrorNotices = defineStore('errorNotices', () => {
   }
 
   async function enqueueInvalidModelDecision(index: number, message: string): Promise<void> {
-    const targetAgent = extractTargetAgent(message) ?? roster.agents[0]?.id ?? DEFAULT_RECIPIENT
+    const targetAgent = invalidModelAgentId(message) ?? roster.agents[0]?.id ?? DEFAULT_RECIPIENT
     const agentLabel = roster.nameOf(targetAgent)
     const badModel = extractInvalidModelName(message)
 
@@ -150,7 +143,7 @@ export const useErrorNotices = defineStore('errorNotices', () => {
       for (const entry of feed.feed) {
         if (entry.type !== 'error' || announced.has(entry)) continue
         announced.add(entry)
-        if (entry.message === LIMIT_ERROR_TEXT) continue
+        if (entry.message === USAGE_LIMIT_SENTINEL) continue
         count += 1
         if (isInvalidModelError(entry.message)) {
           void enqueueInvalidModelDecision(count, entry.message)

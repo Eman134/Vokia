@@ -78,6 +78,10 @@ impl McpSession {
         self.token.as_str()
     }
 
+    pub(crate) fn locale(&self) -> crate::i18n::Locale {
+        self.shared.app.get().map(crate::i18n::locale_from_app).unwrap_or_default()
+    }
+
     pub fn slot(&self) -> &ExchangeSlot {
         &self.slot
     }

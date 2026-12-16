@@ -1,10 +1,10 @@
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
-use crate::agents::{Agent, AgentRegistry};
+use crate::agents::{canonical_agent_id, Agent, AgentRegistry};
 use crate::db::{Channel, DbState, GENERAL_CHANNEL_ID};
 use crate::events::Speaker;
-use crate::i18n::{locale_from_app, tr, Locale};
+use crate::i18n::{self, locale_from_app, Locale};
 use crate::orchestrator::{emit_message, MessageScope};
 
 const GENERAL_CHANNEL: &str = "geral";
@@ -233,24 +233,17 @@ fn normalize_channel_with_min(
 ) -> Result<(String, Vec<String>), String> {
     let name = normalize_name(name, locale)?;
     let mut distinct: Vec<String> = Vec::with_capacity(members.len());
-    for id in members {
-        if !is_agent(id) {
-            return Err(match locale {
-                Locale::PtBr => format!("Agente desconhecido: {id}."),
-                Locale::EnUs => format!("Unknown agent: {id}."),
-            });
+    for raw in members {
+        let id = canonical_agent_id(raw);
+        if !is_agent(&id) {
+            return Err(i18n::format(locale, "commands.channels.unknownAgent", &[("id", raw)]));
         }
-        if !distinct.contains(id) {
-            distinct.push(id.clone());
+        if !distinct.contains(&id) {
+            distinct.push(id);
         }
     }
     if distinct.len() < min_members {
-        return Err(tr(
-            locale,
-            "Um canal precisa de pelo menos 2 agentes.",
-            "A channel needs at least 2 agents.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "commands.channels.minMembers").to_string());
     }
     Ok((name, distinct))
 }
@@ -270,22 +263,10 @@ pub(crate) fn post_agent_message(
     text: &str,
 ) -> Result<(), String> {
     let locale = locale_from_app(app);
-    let post_failed = || {
-        tr(
-            locale,
-            "Não foi possível gravar a mensagem agora. Tente de novo mais tarde.",
-            "Could not save the message right now. Please try again later.",
-        )
-        .to_string()
-    };
+    let post_failed = || i18n::text(locale, "commands.channels.postFailed").to_string();
     let text = text.trim();
     if text.is_empty() {
-        return Err(tr(
-            locale,
-            "O texto da mensagem não pode ser vazio.",
-            "Message text cannot be empty.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "commands.channels.emptyMessage").to_string());
     }
     let name = plain_name(channel);
     // O #geral não é uma linha de `list_channels`: é o canal 0, aberto a todos os agentes.
@@ -298,17 +279,11 @@ pub(crate) fn post_agent_message(
         let found = channels
             .into_iter()
             .find(|candidate| candidate.archived_at.is_none() && candidate.name == name)
-            .ok_or_else(|| match locale {
-                Locale::PtBr => format!("O canal #{name} não existe neste projeto."),
-                Locale::EnUs => format!("Channel #{name} does not exist in this project."),
+            .ok_or_else(|| {
+                i18n::format(locale, "commands.channels.channelNotFound", &[("name", &name)])
             })?;
         if !found.members.iter().any(|member| member == agent.as_str()) {
-            return Err(tr(
-                locale,
-                "Você não é membro deste canal.",
-                "You are not a member of this channel.",
-            )
-            .to_string());
+            return Err(i18n::text(locale, "commands.channels.notMember").to_string());
         }
         Some(found.id)
     };
@@ -337,20 +312,10 @@ fn normalize_name(raw: &str, locale: Locale) -> Result<String, String> {
         .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
     if !(NAME_MIN_CHARS..=NAME_MAX_CHARS).contains(&length) || !valid_chars || name.starts_with('-')
     {
-        return Err(tr(
-            locale,
-            "Nome de canal inválido: use de 2 a 32 letras minúsculas, números ou hífen.",
-            "Invalid channel name: use 2 to 32 lowercase letters, numbers, or hyphens.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "commands.channels.invalidName").to_string());
     }
     if name == GENERAL_CHANNEL {
-        return Err(tr(
-            locale,
-            "O canal #geral já existe.",
-            "The #geral channel already exists.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "commands.channels.generalExists").to_string());
     }
     Ok(name)
 }

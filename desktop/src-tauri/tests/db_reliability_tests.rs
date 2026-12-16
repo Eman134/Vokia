@@ -82,7 +82,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
         db.conn()
             .unwrap()
             .execute(
-                "INSERT INTO orch_runs(project_id, agent, request, state, started_at) VALUES (?1, 'axiom', 'teste', 'em_andamento', 100)",
+                "INSERT INTO orch_runs(project_id, agent, request, state, started_at) VALUES (?1, 'argo', 'teste', 'em_andamento', 100)",
                 [project.id],
             )
             .unwrap();
@@ -124,7 +124,7 @@ fn load_history_page_paginates_thread_even_after_hundreds_of_other_messages() {
         let conn = db.conn().unwrap();
         for i in 1..=5_i64 {
             conn.execute(
-                "INSERT INTO messages(project_id, from_agent, to_agent, text, created_at, item_id) VALUES (?1, 'user', 'axiom', ?2, ?3, 'item-old')",
+                "INSERT INTO messages(project_id, from_agent, to_agent, text, created_at, item_id) VALUES (?1, 'user', 'argo', ?2, ?3, 'item-old')",
                 rusqlite::params![project.id, format!("thread msg {i}"), 1000 + i],
             )
             .unwrap();
@@ -132,7 +132,7 @@ fn load_history_page_paginates_thread_even_after_hundreds_of_other_messages() {
         // 520 mensagens posteriores fora da thread (ultrapassando HISTORY_LIMIT=500)
         for i in 1..=520_i64 {
             conn.execute(
-                "INSERT INTO messages(project_id, from_agent, to_agent, text, created_at) VALUES (?1, 'user', 'axiom', ?2, ?3)",
+                "INSERT INTO messages(project_id, from_agent, to_agent, text, created_at) VALUES (?1, 'user', 'argo', ?2, ?3)",
                 rusqlite::params![project.id, format!("noise {i}"), 2000 + i],
             )
             .unwrap();
@@ -181,7 +181,7 @@ fn orch_events_append_and_query_and_shutdown_marks_runs_interrupted() {
         .append_orch_event(
             project.id,
             Some("item-41"),
-            Some("axiom"),
+            Some("argo"),
             "decision_answered",
             &serde_json::json!({ "answer": "Aprovar" }),
             1000,
@@ -191,7 +191,7 @@ fn orch_events_append_and_query_and_shutdown_marks_runs_interrupted() {
         .append_orch_event(
             project.id,
             Some("item-41"),
-            Some("axiom"),
+            Some("argo"),
             "checkpoint_created",
             &serde_json::json!({ "turn": 1 }),
             2000,
@@ -209,7 +209,7 @@ fn orch_events_append_and_query_and_shutdown_marks_runs_interrupted() {
     db.conn()
         .unwrap()
         .execute(
-            "INSERT INTO orch_runs(project_id, agent, request, state, started_at) VALUES (?1, 'axiom', 'run ativa', 'em_andamento', 100)",
+            "INSERT INTO orch_runs(project_id, agent, request, state, started_at) VALUES (?1, 'argo', 'run ativa', 'em_andamento', 100)",
             [project.id],
         )
         .unwrap();

@@ -1,8 +1,16 @@
-use super::*;
-use crate::agents::Agent;
-use crate::db::{DbState, NewProject};
-use crate::mcp::support;
+use std::path::PathBuf;
 use tauri::Manager;
+use crate::agents::Agent;
+use crate::db::DbState;
+use crate::session_key::SessionKey;
+use super::super::fallback::OverrideReason;
+use super::handoff::{detect_previous_provider, record_provider_switch_card_activity};
+use super::provider_session::{decode_provider_session, encode_provider_session};
+use super::session::AgentSession;
+use super::session_store::{Attempt, Place, SessionStore};
+use super::tool_access::tool_scope;
+use crate::db::NewProject;
+use crate::mcp::support;
 
 #[test]
 fn tok4_provider_sessions_are_scoped_and_prefixed_ids_are_not_claude_resumes() {
@@ -82,7 +90,7 @@ fn ember_lider_geral_e_lideres_de_time_coordenam_e_os_demais_trabalham() {
     };
     let snapshot = OrchestrationSnapshot {
         settings: OrchestrationSettings {
-            leader_agent: "axiom".to_string(),
+            leader_agent: "argo".to_string(),
             ..Default::default()
         },
         layers: Vec::new(),
@@ -95,11 +103,11 @@ fn ember_lider_geral_e_lideres_de_time_coordenam_e_os_demais_trabalham() {
     let agent = |id: &str| Agent::from_stored(id).expect("agente");
 
     assert_eq!(tool_scope(Some(&snapshot), &Agent::ember()), ToolScope::Coordinator);
-    assert_eq!(tool_scope(Some(&snapshot), &agent("axiom")), ToolScope::Coordinator);
+    assert_eq!(tool_scope(Some(&snapshot), &agent("argo")), ToolScope::Coordinator);
     assert_eq!(tool_scope(Some(&snapshot), &agent("triage")), ToolScope::Coordinator);
-    assert_eq!(tool_scope(Some(&snapshot), &agent("kairo")), ToolScope::Worker);
-    assert_eq!(tool_scope(None, &agent("axiom")), ToolScope::Coordinator, "sem mapa o líder padrão é o Axiom");
-    assert_eq!(tool_scope(None, &agent("kairo")), ToolScope::Worker);
+    assert_eq!(tool_scope(Some(&snapshot), &agent("flint")), ToolScope::Worker);
+    assert_eq!(tool_scope(None, &agent("argo")), ToolScope::Coordinator, "sem mapa o líder padrão é o Argo");
+    assert_eq!(tool_scope(None, &agent("flint")), ToolScope::Worker);
 }
 
 #[test]

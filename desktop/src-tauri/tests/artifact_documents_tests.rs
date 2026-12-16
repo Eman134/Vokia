@@ -78,7 +78,7 @@ fn create_card_with_plan(db: &Db, project_id: i64, title: &str) -> (String, Stri
             state: "proposto".to_string(),
             proposal: Some(PLAN_PROPOSAL.to_string()),
             plan: None,
-            agent: Some("axiom".to_string()),
+            agent: Some("argo".to_string()),
             public_id: None,
         },
     )
@@ -624,7 +624,7 @@ fn get_artifact_unificado_devolve_plan_ou_document_com_fidelidade() {
                 body: Some("## Diagrama".to_string()),
                 file_path: None,
                 tags: vec!["arch".to_string()],
-                author: Some("Axiom".to_string()),
+                author: Some("Argo".to_string()),
                 ..Default::default()
             },
         )
@@ -652,7 +652,7 @@ fn get_artifact_unificado_devolve_plan_ou_document_com_fidelidade() {
             assert_eq!(document.summary, "Desenho da solução");
             assert_eq!(document.body, "## Diagrama");
             assert_eq!(document.tags, vec!["arch"]);
-            assert_eq!(document.author, Some("Axiom".to_string()));
+            assert_eq!(document.author, Some("Argo".to_string()));
         }
         ArtifactDetail::Plan(_) => panic!("deveria ser Document"),
     }

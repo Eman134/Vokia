@@ -18,7 +18,7 @@ const BLOCKED_PROBE: Duration = Duration::from_millis(150);
 static TEST_DIR_COUNTER: AtomicU32 = AtomicU32::new(0);
 
 fn base_agent() -> Agent {
-    Agent::from_stored("vexa").expect("agente")
+    Agent::from_stored("lumen").expect("agente")
 }
 
 // Sem provedor padrão no app: o teste declara que o agente escolheu o Claude com o modelo haiku.
@@ -81,12 +81,12 @@ fn a_mesma_instancia_em_duas_trocas_espera_a_primeira_soltar() {
 #[test]
 fn preload_targets_inclui_ember_e_lideres_deduplicados_sem_pausados() {
     let (team, dir) = test_team();
-    let axiom = Agent::from_stored("axiom").expect("axiom");
-    let vexa = Agent::from_stored("vexa").expect("vexa");
+    let argo = Agent::from_stored("argo").expect("argo");
+    let lumen = Agent::from_stored("lumen").expect("lumen");
 
     let snapshot = OrchestrationSnapshot {
         settings: OrchestrationSettings {
-            leader_agent: "axiom".to_string(),
+            leader_agent: "argo".to_string(),
             ..Default::default()
         },
         layers: Vec::new(),
@@ -95,7 +95,7 @@ fn preload_targets_inclui_ember_e_lideres_deduplicados_sem_pausados() {
                 id: "team-1".into(),
                 name: "Team 1".into(),
                 position: 0,
-                leader_agent: Some("axiom".into()),
+                leader_agent: Some("argo".into()),
                 instructions: String::new(),
                 final_validation: String::new(),
                 start_x: None,
@@ -108,7 +108,7 @@ fn preload_targets_inclui_ember_e_lideres_deduplicados_sem_pausados() {
                 id: "team-2".into(),
                 name: "Team 2".into(),
                 position: 1,
-                leader_agent: Some("vexa".into()),
+                leader_agent: Some("lumen".into()),
                 instructions: String::new(),
                 final_validation: String::new(),
                 start_x: None,
@@ -137,19 +137,19 @@ fn preload_targets_inclui_ember_e_lideres_deduplicados_sem_pausados() {
         task_stages: Vec::new(),
     };
 
-    // Caso 1: Vexa pausado -> Ember e Axiom deduplicados (fantasma ignorado por não estar no Team)
-    let targets_paused = preload_targets(Some(&snapshot), &team, &[vexa.clone()]);
+    // Caso 1: Lumen pausado -> Ember e Argo deduplicados (fantasma ignorado por não estar no Team)
+    let targets_paused = preload_targets(Some(&snapshot), &team, &[lumen.clone()]);
     assert_eq!(
         targets_paused,
-        vec![Agent::ember(), axiom.clone()],
-        "vexa pausado deve ser excluído da pré-carga"
+        vec![Agent::ember(), argo.clone()],
+        "lumen pausado deve ser excluído da pré-carga"
     );
 
-    // Caso 2: Nenhum pausado -> Ember, Axiom e Vexa deduplicados
+    // Caso 2: Nenhum pausado -> Ember, Argo e Lumen deduplicados
     let targets_unpaused = preload_targets(Some(&snapshot), &team, &[]);
     assert_eq!(
         targets_unpaused,
-        vec![Agent::ember(), axiom, vexa],
+        vec![Agent::ember(), argo, lumen],
         "todos os líderes válidos e não pausados devem ser incluídos sem duplicatas"
     );
 
@@ -159,8 +159,8 @@ fn preload_targets_inclui_ember_e_lideres_deduplicados_sem_pausados() {
 #[test]
 fn preload_candidate_aceita_primario_claude_sem_cooldown() {
     let (team, dir) = test_team();
-    let vexa = Agent::from_stored("vexa").expect("vexa");
-    let profile = team.profile(&vexa).expect("perfil de vexa");
+    let lumen = Agent::from_stored("lumen").expect("lumen");
+    let profile = team.profile(&lumen).expect("perfil de lumen");
     let providers = ProviderRegistry::seeded();
     let state = AppState::default();
 
@@ -172,7 +172,7 @@ fn preload_candidate_aceita_primario_claude_sem_cooldown() {
     };
 
     let candidate = preload_candidate(
-        &vexa,
+        &lumen,
         profile,
         &providers,
         &state,
@@ -192,8 +192,8 @@ fn preload_candidate_aceita_primario_claude_sem_cooldown() {
 #[test]
 fn preload_candidate_trata_primario_stateless_identificando_protocolo() {
     let (team, dir) = test_team();
-    let vexa = Agent::from_stored("vexa").expect("vexa");
-    let profile = team.profile(&vexa).expect("perfil de vexa");
+    let lumen = Agent::from_stored("lumen").expect("lumen");
+    let profile = team.profile(&lumen).expect("perfil de lumen");
     let providers = ProviderRegistry::seeded();
     let state = AppState::default();
 
@@ -211,7 +211,7 @@ fn preload_candidate_trata_primario_stateless_identificando_protocolo() {
     }];
 
     let candidate = preload_candidate(
-        &vexa,
+        &lumen,
         profile,
         &providers,
         &state,
@@ -230,8 +230,8 @@ fn preload_candidate_trata_primario_stateless_identificando_protocolo() {
 #[test]
 fn preload_candidate_regras_de_fallback_e_cooldown() {
     let (team, dir) = test_team();
-    let vexa = Agent::from_stored("vexa").expect("vexa");
-    let profile = &on_claude(team.profile(&vexa).expect("perfil de vexa"));
+    let lumen = Agent::from_stored("lumen").expect("lumen");
+    let profile = &on_claude(team.profile(&lumen).expect("perfil de lumen"));
     let providers = ProviderRegistry::seeded();
     let state = AppState::default();
 
@@ -255,7 +255,7 @@ fn preload_candidate_regras_de_fallback_e_cooldown() {
         .mark("codex", "gpt-5-codex", Duration::from_secs(120));
 
     let candidate_fallback_claude = preload_candidate(
-        &vexa,
+        &lumen,
         profile,
         &providers,
         &state,
@@ -279,7 +279,7 @@ fn preload_candidate_regras_de_fallback_e_cooldown() {
         .unwrap()
         .mark("claude", "haiku", Duration::from_secs(120));
     let candidate_global_fallback = preload_candidate(
-        &vexa,
+        &lumen,
         profile,
         &providers,
         &state,
@@ -311,7 +311,7 @@ fn preload_candidate_regras_de_fallback_e_cooldown() {
         .mark("claude", "claude-sonnet-4-5", Duration::from_secs(120));
 
     let candidate_haiku = preload_candidate(
-        &vexa,
+        &lumen,
         profile,
         &providers,
         &state2,
@@ -335,7 +335,7 @@ fn preload_candidate_regras_de_fallback_e_cooldown() {
         .mark("claude", "haiku", Duration::from_secs(120));
 
     let candidate_none = preload_candidate(
-        &vexa,
+        &lumen,
         profile,
         &providers,
         &state2,
@@ -354,14 +354,14 @@ fn preload_candidate_regras_de_fallback_e_cooldown() {
 #[test]
 fn preload_candidate_aceita_override_temporario_e_respeita_cooldown() {
     let (team, dir) = test_team();
-    let vexa = Agent::from_stored("vexa").expect("vexa");
-    let profile = &on_claude(team.profile(&vexa).expect("perfil de vexa"));
+    let lumen = Agent::from_stored("lumen").expect("lumen");
+    let profile = &on_claude(team.profile(&lumen).expect("perfil de lumen"));
     let providers = ProviderRegistry::seeded();
     let state = AppState::default();
 
     let now = now_millis_u64();
     let temp_override = TemporaryOverride {
-        agent: vexa.clone(),
+        agent: lumen.clone(),
         cli: "claude".into(),
         model: "claude-opus-4-5".into(),
         model_tier: None,
@@ -380,10 +380,10 @@ fn preload_candidate_aceita_override_temporario_e_respeita_cooldown() {
         .temporary_overrides
         .lock()
         .unwrap()
-        .insert(vexa.clone(), temp_override);
+        .insert(lumen.clone(), temp_override);
 
     let candidate = preload_candidate(
-        &vexa,
+        &lumen,
         profile,
         &providers,
         &state,
@@ -402,7 +402,7 @@ fn preload_candidate_aceita_override_temporario_e_respeita_cooldown() {
         .unwrap()
         .mark("claude", "claude-opus-4-5", Duration::from_secs(120));
     let candidate_after_cooldown = preload_candidate(
-        &vexa,
+        &lumen,
         profile,
         &providers,
         &state,
@@ -452,8 +452,8 @@ fn preload_candidate_respeita_has_tools_do_ember_e_sandbox_em_liberado() {
     assert!(candidate_ember.provider.has_tools());
 
     // 2. Provedor sem suporte a sandbox (opencode) é recusado no nível Liberado
-    let axiom = Agent::from_stored("axiom").expect("axiom");
-    let axiom_profile = &on_claude(team.profile(&axiom).expect("perfil de axiom"));
+    let argo = Agent::from_stored("argo").expect("argo");
+    let axiom_profile = &on_claude(team.profile(&argo).expect("perfil de Argo"));
     let opencode_target = LlmTarget {
         cli: "opencode".into(),
         model_tier: None,
@@ -468,7 +468,7 @@ fn preload_candidate_respeita_has_tools_do_ember_e_sandbox_em_liberado() {
     }];
 
     let candidate_liberado = preload_candidate(
-        &axiom,
+        &argo,
         axiom_profile,
         &providers,
         &state,
@@ -631,7 +631,7 @@ fn remover_agente_fecha_sessoes_dele_e_das_replicas_e_esquece_o_resume() {
         let pool = SessionPool::default();
         let removed = base_agent();
         let replica = crate::agents::replica_id(&removed, 2);
-        let other = Agent::from_stored("kairo").expect("agente");
+        let other = Agent::from_stored("flint").expect("agente");
         let key = |agent: &Agent| crate::session_key::SessionKey { project_id: PROJECT, agent: agent.clone() };
         for agent in [&removed, &replica, &other] {
             db.save_agent_session(&key(agent), "sessao-anterior").unwrap();

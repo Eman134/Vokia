@@ -4,6 +4,7 @@ mod approvals;
 mod artifact_documents;
 mod artifact_groups;
 mod artifact_kinds;
+mod artifact_versions;
 mod artifacts;
 mod attachments;
 mod backlog;
@@ -37,8 +38,10 @@ pub use artifacts::{Artifact, ArtifactCriterion};
 pub(crate) use artifacts::artifact_id;
 pub(crate) use backlog::{parse_activity_timestamp_ms, plan_stage_number};
 pub use artifact_documents::{
-    ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, ArtifactSummary, LinkedArtifact, NewArtifactDocument,
+    ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, ArtifactSummary, ArtifactTab, LinkedArtifact,
+    NewArtifactDocument,
 };
+pub use artifact_versions::ArtifactVersion;
 pub use artifact_groups::{ArtifactGroup, ArtifactGroupPatch, NewArtifactGroup};
 pub use artifact_kinds::{ArtifactKind, ARTIFACT_KINDS, KIND_PLAN};
 pub use messages::{ClearConversationScope, HistoryPage, HistoryScope, StoredTaskResult, ThreadSummary, GENERAL_CHANNEL_ID};
@@ -76,7 +79,7 @@ pub use pty_workspace::{
 pub use queued_requests::{PersistedFlowJob, QueuedRequestRecord};
 pub use runs::{InterruptedRun, RunHandoff, RunMessage, RunProgress};
 pub use learning::{
-    LearningSuggestion, MemoryEvidence, MemoryOriginType, NewLearningSuggestion,
+    LearningSuggestion, MemoryEdge, MemoryEvidence, MemoryOriginType, NewLearningSuggestion,
     NewProjectMemory, ProjectMemory,
     ReviewMessageEntry, SkillScope, SuggestionKind, SuggestionOperation, SuggestionStatus,
 };

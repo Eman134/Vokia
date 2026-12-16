@@ -1,6 +1,6 @@
 [package]
 name = "vokia"
-version = "0.32.0"
+version = "0.40.0"
 edition = "2021"
 default-run = "vokia"
 # tests/ guarda módulos de teste incluídos por #[path] nos fontes, não crates de integração.
@@ -12,7 +12,7 @@ path = "src/main.rs"
 
 [[bin]]
 name = "vokia-cli"
-path = "src/bin/vokia_cli.rs"
+path = "src/bin/vokia_cli/main.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

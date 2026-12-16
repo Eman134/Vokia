@@ -18,8 +18,6 @@
       "toggleFilesEdgeTab": "Aba lateral de arquivos",
       "toggleActionBar": "Barra inferior de status",
       "focusMode": "Modo foco",
-      "feedMode": "Feed",
-      "canvasMode": "Canvas",
       "flowMode": "Fluxo",
       "memoryAndGraph": "Memória e grafo",
       "moreProjects": "Ver todos (+{count})",
@@ -32,11 +30,77 @@
       "closeAll": "Fechar tudo"
     }
   },
+  "entityCard": {
+    "openAria": "Abrir {type}: {title}",
+    "types": {
+      "artifact": "Artefato",
+      "plan": "Plano",
+      "backlog": "Tarefa",
+      "sprint": "Sprint",
+      "memory": "Memória",
+      "channel": "Canal",
+      "artifact_group": "Grupo de artefatos",
+      "agent": "Agente",
+      "project": "Projeto"
+    },
+    "savedBadge": {
+      "artifact": "Salvo em Artefatos",
+      "plan": "Salvo em Planos",
+      "backlog": "Salvo em Tarefas",
+      "sprint": "Salvo em Sprints",
+      "memory": "Salvo em Memória",
+      "channel": "Salvo em Conversas",
+      "artifact_group": "Salvo em Artefatos",
+      "agent": "Salvo em Agentes",
+      "project": "Salvo em Projetos"
+    }
+  },
+  "prototype": {
+    "kindBadge": "Protótipo",
+    "newButton": "Novo protótipo",
+    "defaultTitle": "Novo protótipo",
+    "defaultSummary": "Canvas de prototipação interativo com camadas endereçáveis por ID.",
+    "ownerPrefix": "Responsável:",
+    "assigneeLabel": "Responsável pela edição",
+    "editPlaceholder": "O que mudar em {layer}?",
+    "sendEdit": "Enviar",
+    "sentToAssignee": "Pedido para {agent} sobre {layer} preparado na conversa.",
+    "slidersButton": "Sliders",
+    "slidersTitle": "Tokens do Protótipo",
+    "tokenRadius": "Raio de borda",
+    "tokenGap": "Espaçamento",
+    "themeLight": "Claro",
+    "themeDark": "Escuro",
+    "zoomIn": "Aumentar zoom",
+    "zoomOut": "Diminuir zoom",
+    "toolSelect": "Selecionar e editar",
+    "toolPan": "Mover canvas",
+    "resetCamera": "Centralizar canvas",
+    "copyVue": "Copiar Vue",
+    "copiedVue": "Código Vue de {layer} copiado.",
+    "copyFailed": "Não foi possível copiar para a área de transferência.",
+    "createCard": "Criar card",
+    "cardTitle": "Implementar {target}"
+  },
   "workspaceTree": {
-    "toggleLabel": "Arquivos do projeto",
+    "toggleLabel": "Painel do projeto",
+    "panelTitle": "Painel",
     "title": "Arquivos",
+    "filesTab": "Arquivos",
+    "artifactsTab": "Artefatos",
+    "filterArtifactsPlaceholder": "Filtrar artefatos...",
+    "emptyArtifacts": "Nenhum artefato encontrado",
+    "compactPanel": "Modo compacto (barrinha)",
+    "expandPanel": "Expandir Painel",
+    "collapseToEdge": "Recolher para aba de borda",
+    "pinInPanel": "Fixar no Painel",
+    "editorPageTitle": "Editor",
     "worktreeBadge": "Worktree",
     "projectBadge": "Projeto",
+    "worktreesSection": "Worktrees das threads",
+    "worktreesCount": "{count} worktrees de threads disponíveis",
+    "currentThreadBadge": "Atual",
+    "subthreadBadge": "Subthread",
     "switchToProject": "Ver pasta do projeto",
     "switchToWorktree": "Ver worktree da thread",
     "pin": "Fixar na direita",
@@ -76,7 +140,9 @@
     },
     "selection": {
       "sendToWork": "Enviar trecho para o Work",
-      "createCard": "Criar card deste trecho"
+      "createCard": "Criar card deste trecho",
+      "snippetBlock": "Arquivo `{path}`:\n```{lang}\n{snippet}\n```",
+      "cardTitle": "Ajuste em {file}"
     },
     "fileModal": {
       "previewTab": "Prévia",
@@ -95,7 +161,15 @@
       "binaryNotice": "Arquivo binário — visualização direta não suportada.",
       "tooLargeNotice": "Arquivo muito grande para abrir no editor ({size}).",
       "compactedNotice": "Arquivo grande ({size}): exibindo prévia compactada em modo somente leitura.",
-      "noDiff": "Sem alterações em relação ao último commit."
+      "noDiff": "Sem alterações em relação ao último commit.",
+      "copyFailed": "Não foi possível copiar para a área de transferência."
+    },
+    "gitStatus": {
+      "modified": "modificado",
+      "added": "adicionado",
+      "untracked": "novo",
+      "deleted": "apagado",
+      "renamed": "renomeado"
     }
   },
   "common": {
@@ -123,7 +197,8 @@
     "copied": "Copiado",
     "done": "Concluir",
     "send": "Enviar",
-    "noResultsFor": "Nenhum resultado para «{query}»"
+    "noResultsFor": "Nenhum resultado para «{query}»",
+    "remove": "Remover"
   },
   "awake": {
     "aria": "Manter computador acordado",
@@ -240,7 +315,6 @@
     "mapa": "Times",
     "backlog": "Tasks",
     "conversas": "Work",
-    "liveCanvas": "Canvas",
     "canvas": "Artefatos",
     "diff": "Diff e revisão",
     "memoria": "Memória e grafo",
@@ -312,7 +386,13 @@
       "readUsageThreshold": "Não foi possível ler o limiar de pausa: {error}",
       "saveUsageThreshold": "Não foi possível salvar o limiar de pausa: {error}",
       "readNotifications": "Não foi possível ler as notificações: {error}",
-      "saveNotifications": "Não foi possível salvar as notificações: {error}"
+      "saveNotifications": "Não foi possível salvar as notificações: {error}",
+      "readAutoCompact": "Não foi possível ler a compactação automática: {error}",
+      "saveAutoCompact": "Não foi possível salvar a compactação automática: {error}",
+      "readGraphDetail": "Não foi possível ler o detalhe do grafo: {error}",
+      "saveGraphDetail": "Não foi possível salvar o detalhe do grafo: {error}",
+      "readLanguage": "Não foi possível ler o idioma: {error}",
+      "saveLanguage": "Não foi possível salvar o idioma: {error}"
     },
     "webSearch": {
       "aria": "Pesquisa web unificada",
@@ -393,25 +473,7 @@
       },
       "agents": {
         "description": "os CLIs que a Vokia usa; o login é sempre o do próprio CLI",
-        "action": "Verificar de novo",
-        "loggedIn": "Logado",
-        "loggedInAs": "Logado como {'@'}kayke",
-        "ready": "Pronto",
-        "test": "Testar",
-        "switchAccount": "Trocar conta",
-        "viewConfig": "Ver config",
-        "defaultModelGroup": "Modelo padrão por camada",
-        "leadership": "Liderança",
-        "leadershipHint": "planeja, divide em cards e revisa lotes",
-        "uiServices": "Interface e Serviços",
-        "uiServicesHint": "implementação; cada agente pode trocar em Agentes",
-        "quality": "Qualidade",
-        "qualityHint": "revisão e testes",
-        "research": "Pesquisa",
-        "researchHint": "comparar, pesquisar e resumir",
-        "microTasks": "Micro-tarefas",
-        "microTasksHint": "o que a líder desdobra de uma feature; ela sobe o modelo se a tarefa pedir",
-        "note": "A Vokia nunca lê nem guarda tokens. Para trocar de conta, use o próprio CLI e clique em Verificar de novo."
+        "test": "Testar"
       },
       "execution": {
         "description": "quanto o time roda ao mesmo tempo e quando para",
@@ -1035,43 +1097,43 @@
       "graphTitle": "Grafo e contexto da mensagem"
     },
     "delivery": {
-    "diff": {
-      "openButton": "Ver diff",
-      "noWorktreeReason": "Indisponível: o card não possui worktree ativo",
-      "title": "Diff · {id}",
-      "scopeLastTurn": "Último turno",
-      "scopeCard": "Card",
-      "scopeBranch": "Branch vs main",
-      "loading": "Carregando diff…",
-      "empty": "Nenhuma alteração encontrada neste escopo.",
-      "addComment": "Comentar nesta linha",
-      "commentPlaceholder": "Escreva o ajuste para esta linha…",
-      "saveDraft": "Adicionar comentário",
-      "draftComments": "{count} comentário(s) em rascunho",
-      "turnIntoCard": "Virar pedido",
-      "returnToAuthor": "Devolver ao autor",
-      "accept": "Aceitar"
+      "diff": {
+        "openButton": "Ver diff",
+        "noWorktreeReason": "Indisponível: o card não possui worktree ativo",
+        "title": "Diff · {id}",
+        "scopeLastTurn": "Último turno",
+        "scopeCard": "Card",
+        "scopeBranch": "Branch vs main",
+        "loading": "Carregando diff…",
+        "empty": "Nenhuma alteração encontrada neste escopo.",
+        "addComment": "Comentar nesta linha",
+        "commentPlaceholder": "Escreva o ajuste para esta linha…",
+        "saveDraft": "Adicionar comentário",
+        "draftComments": "{count} comentário(s) em rascunho",
+        "turnIntoCard": "Virar pedido",
+        "returnToAuthor": "Devolver ao autor",
+        "accept": "Aceitar"
+      },
+      "pr": {
+        "openButton": "Abrir PR",
+        "opening": "Abrindo PR…",
+        "merged": "mesclado",
+        "closed": "fechado",
+        "ciFailed": "CI falhou",
+        "ciPassed": "CI passou",
+        "ciRunning": "CI rodando"
+      }
     },
-    "pr": {
-      "openButton": "Abrir PR",
-      "opening": "Abrindo PR…",
-      "merged": "mesclado",
-      "closed": "fechado",
-      "ciFailed": "CI falhou",
-      "ciPassed": "CI passou",
-      "ciRunning": "CI rodando"
-    }
-  },
-  "checkpoints": {
-    "revertBeforeTurn": "Voltar para antes deste turno",
-    "agentBusyReason": "Indisponível enquanto {agent} trabalha neste worktree",
-    "checkingFiles": "Calculando arquivos a restaurar…",
-    "confirmRestore": "Restaurar {count} arquivo(s) para o estado anterior a este turno? Mudanças posteriores serão descartadas.",
-    "confirmAction": "Restaurar",
-    "restoring": "Restaurando…",
-    "restored": "Restaurado"
-  },
-  "usage": {
+    "checkpoints": {
+      "revertBeforeTurn": "Voltar para antes deste turno",
+      "agentBusyReason": "Indisponível enquanto {agent} trabalha neste worktree",
+      "checkingFiles": "Calculando arquivos a restaurar…",
+      "confirmRestore": "Restaurar {count} arquivo(s) para o estado anterior a este turno? Mudanças posteriores serão descartadas.",
+      "confirmAction": "Restaurar",
+      "restoring": "Restaurando…",
+      "restored": "Restaurado"
+    },
+    "usage": {
       "provider": "Provedor",
       "model": "Modelo",
       "input": "Entrada",
@@ -1226,7 +1288,9 @@
       "addAgent": "Adicionar {name} ao canal",
       "dismiss": "Ignorar",
       "added": "{name} adicionado ao canal #{channel}."
-    }
+    },
+    "allScreenLabel": "Todos",
+    "threadFallbackLabel": "Thread"
   },
   "backlog": {
     "linkedTo": "Ligado a",
@@ -1300,7 +1364,6 @@
       "linkThisPlan": "Vincular este plano",
       "stageProgress": "{total} etapa, {done} feita | {total} etapas, {done} feitas"
     },
-    "title": "Tasks",
     "sprintsButton": "Sprints",
     "sprintAll": "Sprint: todas",
     "sprintNone": "Sem sprint",
@@ -1318,7 +1381,6 @@
     "noProjectNotice": "Selecione um projeto para criar um pedido.",
     "emptyColumn": "nada por aqui",
     "allFeatures": "Todas",
-    "loading": "Carregando o backlog…",
     "emptyBoardTitle": "Nenhum item neste projeto.",
     "emptyBoardText": "Crie um card para delegar uma tarefa aos agentes ou comece por uma sugestão abaixo.",
     "flowGuide": {
@@ -1603,10 +1665,10 @@
       "criteriaCount": "{total} critério · {done} feito | {total} critérios · {done} feitos",
       "sprintTitle": "Sprint: {name}",
       "selectAria": "Selecionar {title}",
-      "readError": "Erro ao ler este item: {reason}",
-      "viewInCanvas": "Ver no canvas"
+      "readError": "Erro ao ler este item: {reason}"
     },
     "modal": {
+      "delegateTo": "Delegar para",
       "triagePlanText": "Plano sai da triagem",
       "archiveLabel": "Arquivar card",
       "archiveMessage": "Tira o card do quadro sem apagar o histórico. Você pode restaurá-lo depois.",
@@ -1722,7 +1784,11 @@
       "pendingDecisionTitle": "Há uma decisão pendente; clique para seguir mesmo assim",
       "continueAnyway": "Seguir mesmo assim",
       "approveAndStart": "Aprovar e iniciar",
-      "graphModalTitle": "Grafo da task — {code}"
+      "graphModalTitle": "Grafo da task — {code}",
+      "newStageInstruction": "[Nova etapa] Triar apenas esta nova etapa, adicionar ao plano existente (save_item_plan) e executar: {motive}",
+      "graphContextDescription": "\nDescrição:\n{text}",
+      "graphContextPlanNote": "\nNota do plano:\n{text}",
+      "tokensUsage": "{input} entrada · {output} saída ({turns}t)"
     },
     "page": {
       "sortDefault": "Padrão",
@@ -1757,7 +1823,15 @@
       "countOf": "{visible} de {total}",
       "columnsAria": "Colunas do backlog",
       "sortColumnTitle": "Ordenar {column}: {sort}",
-      "sortColumnAria": "Ordenar {column}"
+      "sortColumnAria": "Ordenar {column}",
+      "filterFeatureLabel": "Feature",
+      "expandColumn": "Expandir {column}",
+      "collapseColumn": "Recolher {column}",
+      "doneShowAll": "Ver todos ({count})",
+      "doneShowLess": "Mostrar menos",
+      "doneGroupToday": "Hoje",
+      "doneGroupWeek": "Esta semana",
+      "doneGroupOlder": "Anteriores ({count})"
     },
     "archived": {
       "title": "Cards arquivados",
@@ -1766,7 +1840,8 @@
       "emptyFiltered": "Nenhum card arquivado encontrado.",
       "restore": "Restaurar",
       "restoring": "Restaurando…"
-    }
+    },
+    "relatedFileDescription": "Arquivo relacionado: `{path}`"
   },
   "projects": {
     "title": "Seus projetos",
@@ -1877,7 +1952,8 @@
       "summaryGraphOff": "Manual",
       "verificationGateLabel": "Verification Gate · opcional",
       "verificationGatePlaceholder": "npm run typecheck",
-      "teamCompactHint": "{count} agentes prontos neste projeto"
+      "teamCompactHint": "{count} agentes prontos neste projeto",
+      "next": "Avançar"
     },
     "avatar": {
       "triggerHint": "Alterar ícone, cor ou imagem do projeto",
@@ -2018,7 +2094,8 @@
     "scanConfirmFollow": "Você será redirecionado para o canal geral para acompanhar o andamento.",
     "scanConfirmStart": "Iniciar mapeamento",
     "graphTitleNamed": "Grafo · {name}",
-    "graphTitleDefault": "Grafo do projeto"
+    "graphTitleDefault": "Grafo do projeto",
+    "activeBadge": "Ativo"
   },
   "agents": {
     "pageTitle": "Agentes",
@@ -2105,7 +2182,12 @@
       "modelPlaceholder": "Digite ou selecione um modelo",
       "reasoningEffort": "Esforço de raciocínio",
       "useGlobalFallback": "Usar fallback global",
-      "selectModelTitle": "Selecionar modelo do agente"
+      "selectModelTitle": "Selecionar modelo do agente",
+      "identitySection": "Identidade",
+      "modelSection": "Modelo e execução",
+      "followGlobalHint": "Usa o provedor, modelo e nível configurados nas preferências globais.",
+      "builtinIdentityHint": "Nome, papel e avatar de agentes embutidos são gerenciados pelo Vokia.",
+      "newAgentSubtitle": "Configure identidade, avatar e modelo do agente."
     },
     "override": {
       "reasonUsageLimit": "Limite esgotado",
@@ -2200,7 +2282,8 @@
       "filterContent": "Conteúdo & Vídeo",
       "filterCustom": "Personalizados",
       "moreOptions": "Mais opções ({count})",
-      "customModelBadge": "Próprio"
+      "customModelBadge": "Próprio",
+      "rulesAndNotify": "{rules} e {notify}"
     },
     "subpanel": {
       "titles": {
@@ -2264,10 +2347,20 @@
       "dangerZone": "Zona de exclusão",
       "notifyDefaultHint": "Segue a configuração global de notificações do Vokia.",
       "notifyNeedsMeHint": "Notifica apenas quando abrir uma decisão, aprovação ou pergunta.",
-      "notifyMuteHint": "Não dispara notificações nativas mesmo com turnos concluídos em segundo plano."
+      "notifyMuteHint": "Não dispara notificações nativas mesmo com turnos concluídos em segundo plano.",
+      "backupAuto": "Automático",
+      "copyFailed": "Não foi possível copiar: {error}"
     }
   },
   "providers": {
+    "updates": {
+      "popupTitle": "Atualizações de provedores disponíveis",
+      "popupSubtitle": "{count} CLI com atualização disponível | {count} CLIs com atualização disponível",
+      "install": "Instalar",
+      "installAll": "Atualizar todos",
+      "installing": "Instalando…",
+      "dismiss": "Dispensar"
+    },
     "problem": {
       "missingTitle": "{provider} não encontrado",
       "missingText": "Há agentes que usam {provider}, mas a CLI não foi encontrada. Instale com o comando abaixo e verifique de novo.",
@@ -2665,7 +2758,6 @@
     "sendingToAgent": "Enviando para o agente...",
     "sentToAgent": "Enviado para o agente",
     "sendNow": "Enviar agora",
-    "undo": "Desfazer",
     "consentAllow": "Ativar Firecrawl",
     "consentDeny": "Não ativar",
     "consentAllowedMessage": "Firecrawl ativado · {agent} pode usar",
@@ -3405,7 +3497,8 @@
       "closed": "fechado",
       "ciFailed": "CI falhou",
       "ciPassed": "CI passou",
-      "ciRunning": "CI rodando"
+      "ciRunning": "CI rodando",
+      "linkLabel": "PR #{number} · {ci}"
     }
   },
   "checkpoints": {
@@ -3938,7 +4031,9 @@
     "shortcuts": "enter enviar · esc sair",
     "waitingPermission": "{name} espera sua permissão.",
     "talkToPlaceholder": "fale com {name}",
-    "loadError": "Não foi possível carregar o console: {error}"
+    "loadError": "Não foi possível carregar o console: {error}",
+    "stalled": "Travado? · {time}",
+    "stalledTitle": "Sem progresso há {time} no mesmo comando: {command}"
   },
   "invalidModel": {
     "modalTitle": "Selecionar novo modelo válido",
@@ -3947,9 +4042,17 @@
     "modelLabel": "Modelo",
     "loadingProviders": "carregando provedores...",
     "selectPlaceholder": "Selecione um modelo...",
-    "applyAndContinue": "Aplicar e continuar"
+    "applyAndContinue": "Aplicar e continuar",
+    "decisionBadge": "Decisão",
+    "bannerTitle": "O modelo selecionado é inválido para este provedor.",
+    "decisionHint": "O modelo configurado não foi aceito pelo provedor. Selecione o próximo modelo válido para corrigir e abrir a página do agente.",
+    "fixAndOpenAgent": "Corrigir para próximo modelo válido",
+    "openAgentPage": "Abrir página do agente"
   },
   "artifacts": {
+    "kinds": {
+      "plano": "Plano"
+    },
     "openArtifactAria": "Abrir artefato {title}",
     "openRowAria": "Abrir {kind} {title}",
     "checkedItems": "{done} de {total} itens marcados",
@@ -3962,12 +4065,21 @@
       "especificacao": "Especificações",
       "checklist": "Checklists",
       "arquitetura": "Arquiteturas",
-      "decisao": "Decisões"
+      "decisao": "Decisões",
+      "prototipo": "Protótipos"
     },
     "groups": {
-      "precisa": "Precisa de você",
+      "label": "Grupos:",
+      "all": "Todos",
+      "ungrouped": "Sem grupo",
+      "none": "Sem grupo",
+      "new": "+ Novo grupo",
+      "namePlaceholder": "Nome do grupo",
+      "rename": "Renomear",
+      "delete": "Excluir grupo",
+      "precisa": "Precisam de atenção",
       "execucao": "Em execução",
-      "prontos": "Prontos",
+      "prontos": "Prontos para iniciar",
       "concluidos": "Concluídos",
       "documentos": "Documentos"
     },
@@ -4023,10 +4135,24 @@
       "risksHeading": "Riscos",
       "tags": "Etiquetas"
     },
+    "cardPreview": {
+      "openAria": "Abrir artefato {title}",
+      "savedInArtifacts": "Salvo em Artefatos",
+      "tabsCount": "{count} abas"
+    },
     "document": {
       "anonymousAuthor": "Você",
       "ariaLabel": "Artefato {title}",
       "breadcrumb": "Artefatos › {kind}",
+      "breadcrumbAria": "Caminho do artefato",
+      "savedStatus": "Salvo",
+      "share": "Compartilhar",
+      "conversation": "Conversa",
+      "moreOptions": "Mais opções do artefato",
+      "editTabContent": "Editar aba",
+      "copiedLinkNotice": "Referência do artefato copiada.",
+      "duplicatedNotice": "Artefato duplicado: {title}",
+      "shortcutsHint": "Atalhos: Ctrl+S salva a aba em edição · Esc fecha menus · Duplo clique renomeia uma aba.",
       "deleteMessage": "Excluir este artefato? Não dá para desfazer.",
       "deleteConfirm": "Excluir artefato",
       "export": "Exportar",
@@ -4038,7 +4164,50 @@
       "revealFile": "Mostrar na pasta",
       "fileMissingPreview": "Pré-visualização indisponível para este formato; abra o arquivo no sistema.",
       "contentAria": "Conteúdo",
-      "emptyBody": "Este artefato não tem conteúdo."
+      "emptyBody": "Este artefato não tem conteúdo.",
+      "options": {
+        "download": "Baixar (.md)",
+        "versions": "Versões",
+        "saveVersion": "Salvar versão…",
+        "copyLink": "Copiar link",
+        "duplicate": "Duplicar",
+        "showInArtifacts": "Mostrar em Artefatos",
+        "shortcuts": "Atalhos do teclado",
+        "moveToTrash": "Mover para a lixeira"
+      },
+      "tabs": {
+        "ariaLabel": "Abas do artefato",
+        "mainTab": "Principal",
+        "add": "Nova aba",
+        "defaultNewTitle": "Aba {n}",
+        "closeAria": "Remover aba {title}"
+      },
+      "toolbar": {
+        "ariaLabel": "Formatação do documento",
+        "h1": "Título 1",
+        "h2": "Título 2",
+        "bold": "Negrito",
+        "italic": "Itálico",
+        "strike": "Tachado",
+        "ul": "Lista com marcadores",
+        "list": "Lista",
+        "ol": "Lista numerada",
+        "check": "Checklist",
+        "code": "Código",
+        "link": "Link",
+        "table": "Tabela"
+      },
+      "versions": {
+        "ariaLabel": "Histórico de versões",
+        "title": "Versões salvas",
+        "labelPlaceholder": "Nome da versão (ex.: Revisão final)",
+        "saveButton": "Salvar versão",
+        "loading": "Carregando versões…",
+        "empty": "Nenhuma versão salva ainda.",
+        "restore": "Restaurar",
+        "savedNotice": "Versão salva no histórico.",
+        "restoredNotice": "Versão restaurada."
+      }
     },
     "plan": {
       "stageAria": "Etapa {title}",
@@ -4060,21 +4229,6 @@
       "criteriaTitle": "Critérios do plano",
       "cardCriteriaTitle": "Critérios do card",
       "risksTitle": "Riscos"
-    },
-    "groups": {
-      "label": "Grupos:",
-      "all": "Todos",
-      "ungrouped": "Sem grupo",
-      "none": "Sem grupo",
-      "new": "+ Novo grupo",
-      "namePlaceholder": "Nome do grupo",
-      "rename": "Renomear",
-      "delete": "Excluir grupo",
-      "precisa": "Precisam de atenção",
-      "execucao": "Em execução",
-      "prontos": "Prontos para iniciar",
-      "concluidos": "Concluídos",
-      "documentos": "Documentos"
     },
     "editor": {
       "write": "Escrever",
@@ -4811,6 +4965,7 @@
       "aria": "Invocar terminal real",
       "searchPlaceholder": "Escolher modelo ou shell…",
       "empty": "Nenhum modelo ou shell encontrado.",
+      "recentGroup": "Recentes",
       "shellGroup": "Shell",
       "systemShell": "Shell do sistema",
       "systemShellCmd": "pwsh / shell",
@@ -4840,62 +4995,6 @@
       "maximize": "Maximizar painel",
       "restore": "Restaurar divisão",
       "close": "Encerrar terminal"
-    }
-  },
-  "liveCanvas": {
-    "title": "Canvas",
-    "subtitle": "{total} task no canvas · clique em Expandir para abrir os terminais | {total} tasks no canvas · clique em Expandir para abrir os terminais",
-    "subtitleExpanded": "{total} tasks no canvas · {expanded} expandida(s)",
-    "toolbarAria": "Controles do canvas",
-    "toolbar": {
-      "connections": "Conexões",
-      "collapseAll": "Recolher todas",
-      "organize": "Organizar"
-    },
-    "emptyTitle": "Nenhuma task ativa neste projeto",
-    "emptyText": "Mova uma task para Pronta, Em andamento ou Em revisão para acompanhá-la no Canvas.",
-    "search": {
-      "placeholder": "Buscar task por título, ID ou agente...",
-      "aria": "Buscar task no Canvas",
-      "clear": "Limpar busca",
-      "emptyTitle": "Nenhuma task encontrada",
-      "emptyText": "Nenhuma task ativa corresponde a «{query}»."
-    },
-    "badge": {
-      "needsYou": "precisa de você",
-      "working": "trabalhando",
-      "done": "concluída",
-      "idle": "livre"
-    },
-    "taskCard": {
-      "openDetail": "Abrir detalhes da task",
-      "openTask": "Abrir",
-      "stepsCount": "{done}/{total} etapas",
-      "agentsCount": "{count} agente | {count} agentes",
-      "expand": "Expandir",
-      "collapse": "Recolher"
-    },
-    "terminal": {
-      "awaitingPermission": "Aguardando aprovação",
-      "allow": "Permitir",
-      "deny": "Negar",
-      "you": "Você",
-      "agent": "Agente",
-      "error": "Erro",
-      "fromSender": "De {name}",
-      "toRecipient": "para {name}",
-      "send": "Enviar",
-      "queue": "Na fila",
-      "sendNow": "Enviar agora",
-      "stop": "Parar",
-      "stopping": "Parando...",
-      "stalled": "Travado? · {time}",
-      "stalledTitle": "Sem progresso há {time} no mesmo comando: {command}"
-    },
-    "zoom": {
-      "in": "Aumentar zoom",
-      "out": "Diminuir zoom",
-      "fit": "Enquadrar"
     }
   },
   "transcription": {

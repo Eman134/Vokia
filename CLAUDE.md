@@ -27,7 +27,7 @@ Ao adicionar, remover ou editar um comando, uma tool MCP ou um campo de argument
 
 - **Struct de argumentos x schema publicado**: o `json!` da tool em `src-tauri/src/mcp/tools/mod.rs` (propriedades e `required`) tem de casar com a struct `*Args` que o `parse` desserializa. Atenção ao `rename_all = "camelCase"` em structs reaproveitadas (`#[serde(flatten)]` de tipos `db::*`): se o schema MCP publica `snake_case`, adicione `alias`, porque o campo seria ignorado sem erro (foi o que aconteceu com `public_id` em `save_item_plan`).
 - **Descrições**: a descrição da tool, ou a de `COMMANDS` no dispatcher, cita os parâmetros e o retorno atuais. Parâmetro removido sai da descrição.
-- **CLI**: flags e ajuda de `vokia-cli` (`src-tauri/src/bin/vokia_cli.rs`) acompanham o contrato da tool/comando equivalente (ex.: `delegate`).
+- **CLI**: flags e ajuda de `vokia-cli` (`src-tauri/src/bin/vokia_cli/`) acompanham o contrato da tool/comando equivalente (ex.: `delegate`).
 - **Renomear ou remover campo**: sessões retomadas dos agentes ainda trazem chamadas antigas no histórico. Prefira `#[serde(alias = "<antigo>")]` para o nome antigo em vez de quebrar a chamada, mas sem contornar a validação do formato novo.
 - **Identificadores de agente**: ferramentas que recebem um agente resolvem por nome ou por id interno via `Team::named`. Não crie resolução paralela.
 - **Erros de argumento**: `parse` devolve o detalhe do serde (campo ausente, tipo errado) para o agente corrigir sozinho. Não troque por mensagem genérica.
@@ -43,7 +43,21 @@ Ao adicionar, remover ou editar um comando, uma tool MCP ou um campo de argument
 - `src-tauri/src/app/mod.rs`: builder e handlers do Tauri. `app/bootstrap.rs`: setup e registries.
 - `src-tauri/src/commands/*.rs`: lógica nas funções `_exec`; `commands/dispatcher/mod.rs` é o catálogo único de exposição.
 - `src-tauri/src/mcp/`: mantenha `tools/list` enxuto. Os agentes da orquestração pagam esses tokens a cada sessão. Funcionalidade que não precise estar sempre à vista entra por `commands/list` e `commands/call`, não como tool nova. O payload tem teto em bytes (`TOOLS_LIST_COORDINATOR_MAX_BYTES`/`TOOLS_LIST_WORKER_MAX_BYTES` em `mcp/tools/mod.rs`), guardado por `tools_list_permanece_enxuto_dentro_do_orcamento_em_bytes_e_alerta_em_inflacao`: descrições de tool (sobretudo `delegate`) ficam curtas e campos de texto livre do `delegate` mantêm `maxLength`.
-- `src-tauri/src/bin/vokia_cli.rs` (`vokia-cli`): CLI oficial para automação, testes e agentes locais.
+- `src-tauri/src/bin/vokia_cli/` (`vokia-cli`): CLI oficial para automação, testes e agentes locais.
+
+## Tamanho de arquivo e modularização
+
+- **Arquivos pequenos e coesos**: até ~400 linhas de código de produção por arquivo (Rust, TS e Vue); acima de 600 é dívida. Antes de acrescentar código a um arquivo que já passou do alvo, extraia para um módulo próprio a responsabilidade que você está mexendo, na mesma mudança ou num commit `refactor` logo antes. Nunca crie arquivo novo já acima do alvo.
+- **Uma responsabilidade por módulo**: divida por etapa ou conceito, não por tipo de item. Referência: `src-tauri/src/orchestrator/flow/` (`intake`, `dispatch`, `waiting`, `job_queue`, `runner`, `exchange`, `parallel`, `decisions`, `stop`...). O `mod.rs` é fachada: declara submódulos e reexporta o que o resto usa, sem lógica.
+- **Funções curtas**: até ~60 linhas. Laço ou `match` que cresce vira função ou método com nome. Mais de ~6 parâmetros, ou o mesmo grupo de parâmetros repetido, vira struct de argumentos (ex.: `ExchangeRequest`).
+- **Orientação a objetos onde estado e comportamento andam juntos**:
+  - comportamento que só lê ou escreve um tipo vai para o `impl` dele (GRASP Information Expert; ex.: `FlowQueue::active_running_count`, `FlowQueue::active_items`);
+  - construção com valores padrão fica em construtor (Creator; ex.: `QueuedJob::new`, `DeferredSettlement::failed`);
+  - varredura com vários acumuladores vira objeto com um método por etapa (ex.: `CardSweep`, `WaiterSweep`);
+  - ramificação por tipo vira `enum` classificador mais `match` (ex.: `DecisionRoute`), não uma cadeia de `if` com `return`.
+- **Padrões GoF/GRASP só contra duplicação ou acoplamento reais.** Não crie trait ou abstração com uma única implementação "para o futuro".
+- **Testes** ficam fora do limite, mas importam explicitamente o que usam. Não dependa de `use super::*` herdar os `use` do módulo testado.
+- **Frontend**: componente Vue acima de ~400 linhas se divide em subcomponentes e composables (`useX.ts`); a lógica sai do `<script setup>` para módulos `.ts`.
 
 ## Internacionalização (i18n)
 
@@ -55,7 +69,7 @@ Ao adicionar, remover ou editar um comando, uma tool MCP ou um campo de argument
 
 - Use os tokens de `src/styles/tokens.css` (`text-ink`, `text-muted`, `bg-surface`, `border-line`, `accent`, `ok`...). Eles usam `light-dark()` e já servem os temas claro e escuro. Não escreva cores fixas.
 - Botão habilitado: `cursor-pointer`. Desabilitado: `disabled:cursor-not-allowed`.
-- Modal e popover: `Escape` fecha, clique fora fecha e o foco é tratado (`focus-within`, devolver o foco a quem abriu). Referências: o popup de limpar conversa em `features/team/Conversation.vue` e o diálogo de canal em `AgentList.vue`.
+- Modal e popover: `Escape` fecha, clique fora fecha e o foco é tratado (`focus-within`, devolver o foco a quem abriu). Referências: o popup de limpar conversa em `features/team/conversation/ClearConversationButton.vue` (via `ui/usePopoverMenu.ts`) e o diálogo de canal em `AgentList.vue`.
 - Constantes nomeadas para classes repetidas e textos, como nos componentes existentes.
 - Sem teste de componente para detalhes visuais; valide no navegador.
 

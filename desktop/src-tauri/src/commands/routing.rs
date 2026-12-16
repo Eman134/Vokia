@@ -47,8 +47,9 @@ pub(crate) fn set_routing_table_exec(
 // Vale para o próximo turno do agente neste card, até o usuário devolver a etapa ao automático.
 pub(crate) fn set_step_model_exec(app: &AppHandle, args: SetStepModelArgs) -> Result<(), String> {
     ensure_agent_exists(&app.state::<crate::agents::AgentRegistry>(), &args.agent)?;
+    let locale = crate::i18n::locale_from_app(app);
     if args.effort.as_deref().is_some_and(|effort| !is_effort(effort)) {
-        return Err("Esforço inválido: use low, medium, high, xhigh ou max.".to_string());
+        return Err(crate::i18n::text(locale, "commandsExt.routing.invalidEffort").to_string());
     }
     let db = app.state::<DbState>();
     let db = db.require().map_err(|error| error.to_string())?;

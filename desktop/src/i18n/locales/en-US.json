@@ -18,8 +18,6 @@
       "toggleFilesEdgeTab": "Floating files tab",
       "toggleActionBar": "Bottom status bar",
       "focusMode": "Focus mode",
-      "feedMode": "Feed",
-      "canvasMode": "Canvas",
       "flowMode": "Flow",
       "memoryAndGraph": "Memory & graph",
       "moreProjects": "All projects (+{count})",
@@ -32,11 +30,77 @@
       "closeAll": "Close everything"
     }
   },
+  "entityCard": {
+    "openAria": "Open {type}: {title}",
+    "types": {
+      "artifact": "Artifact",
+      "plan": "Plan",
+      "backlog": "Task",
+      "sprint": "Sprint",
+      "memory": "Memory",
+      "channel": "Channel",
+      "artifact_group": "Artifact group",
+      "agent": "Agent",
+      "project": "Project"
+    },
+    "savedBadge": {
+      "artifact": "Saved in Artifacts",
+      "plan": "Saved in Plans",
+      "backlog": "Saved in Tasks",
+      "sprint": "Saved in Sprints",
+      "memory": "Saved in Memory",
+      "channel": "Saved in Conversations",
+      "artifact_group": "Saved in Artifacts",
+      "agent": "Saved in Agents",
+      "project": "Saved in Projects"
+    }
+  },
+  "prototype": {
+    "kindBadge": "Prototype",
+    "newButton": "New prototype",
+    "defaultTitle": "New prototype",
+    "defaultSummary": "Interactive prototyping canvas with ID-addressable layers.",
+    "ownerPrefix": "Owner:",
+    "assigneeLabel": "Edit assignee",
+    "editPlaceholder": "What should change in {layer}?",
+    "sendEdit": "Send",
+    "sentToAssignee": "Request for {agent} on {layer} queued in conversation.",
+    "slidersButton": "Sliders",
+    "slidersTitle": "Prototype Tokens",
+    "tokenRadius": "Border radius",
+    "tokenGap": "Spacing",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "toolSelect": "Select & edit",
+    "toolPan": "Pan canvas",
+    "resetCamera": "Reset view",
+    "copyVue": "Copy Vue",
+    "copiedVue": "Vue snippet for {layer} copied.",
+    "copyFailed": "Could not copy to clipboard.",
+    "createCard": "Create card",
+    "cardTitle": "Implement {target}"
+  },
   "workspaceTree": {
-    "toggleLabel": "Project files",
+    "toggleLabel": "Project panel",
+    "panelTitle": "Panel",
     "title": "Files",
+    "filesTab": "Files",
+    "artifactsTab": "Artifacts",
+    "filterArtifactsPlaceholder": "Filter artifacts...",
+    "emptyArtifacts": "No artifacts found",
+    "compactPanel": "Compact mode (slim bar)",
+    "expandPanel": "Expand Panel",
+    "collapseToEdge": "Collapse to edge tab",
+    "pinInPanel": "Pin in Panel",
+    "editorPageTitle": "Editor",
     "worktreeBadge": "Worktree",
     "projectBadge": "Project",
+    "worktreesSection": "Thread worktrees",
+    "worktreesCount": "{count} thread worktrees available",
+    "currentThreadBadge": "Current",
+    "subthreadBadge": "Subthread",
     "switchToProject": "View project folder",
     "switchToWorktree": "View thread worktree",
     "pin": "Pin to right",
@@ -76,7 +140,9 @@
     },
     "selection": {
       "sendToWork": "Send snippet to Work",
-      "createCard": "Create card from snippet"
+      "createCard": "Create card from snippet",
+      "snippetBlock": "File `{path}`:\n```{lang}\n{snippet}\n```",
+      "cardTitle": "Change in {file}"
     },
     "fileModal": {
       "previewTab": "Preview",
@@ -95,7 +161,15 @@
       "binaryNotice": "Binary file — direct preview is not supported.",
       "tooLargeNotice": "File is too large to open in the editor ({size}).",
       "compactedNotice": "Large file ({size}): showing a compacted read-only preview.",
-      "noDiff": "No changes compared to the last commit."
+      "noDiff": "No changes compared to the last commit.",
+      "copyFailed": "Failed to copy to clipboard."
+    },
+    "gitStatus": {
+      "modified": "modified",
+      "added": "added",
+      "untracked": "new",
+      "deleted": "deleted",
+      "renamed": "renamed"
     }
   },
   "common": {
@@ -123,7 +197,8 @@
     "copied": "Copied",
     "done": "Done",
     "send": "Send",
-    "noResultsFor": "No results for «{query}»"
+    "noResultsFor": "No results for «{query}»",
+    "remove": "Remove"
   },
   "awake": {
     "aria": "Keep computer awake",
@@ -240,7 +315,6 @@
     "mapa": "Teams",
     "backlog": "Tasks",
     "conversas": "Work",
-    "liveCanvas": "Canvas",
     "canvas": "Artifacts",
     "diff": "Diff & review",
     "memoria": "Memory & graph",
@@ -312,7 +386,13 @@
       "readUsageThreshold": "Could not read pause threshold: {error}",
       "saveUsageThreshold": "Could not save pause threshold: {error}",
       "readNotifications": "Could not read notifications setting: {error}",
-      "saveNotifications": "Could not save notifications setting: {error}"
+      "saveNotifications": "Could not save notifications setting: {error}",
+      "readAutoCompact": "Could not read auto-compact setting: {error}",
+      "saveAutoCompact": "Could not save auto-compact setting: {error}",
+      "readGraphDetail": "Could not read graph detail setting: {error}",
+      "saveGraphDetail": "Could not save graph detail setting: {error}",
+      "readLanguage": "Could not read language setting: {error}",
+      "saveLanguage": "Could not save language setting: {error}"
     },
     "webSearch": {
       "aria": "Unified web search",
@@ -393,25 +473,7 @@
       },
       "agents": {
         "description": "the CLIs Vokia uses; login is always handled by each CLI",
-        "action": "Check again",
-        "loggedIn": "Logged in",
-        "loggedInAs": "Logged in as {'@'}kayke",
-        "ready": "Ready",
-        "test": "Test",
-        "switchAccount": "Switch account",
-        "viewConfig": "View config",
-        "defaultModelGroup": "Default model by layer",
-        "leadership": "Leadership",
-        "leadershipHint": "plans, splits into cards, and reviews batches",
-        "uiServices": "UI & Services",
-        "uiServicesHint": "implementation; each agent can override in Agents",
-        "quality": "Quality",
-        "qualityHint": "review and tests",
-        "research": "Research",
-        "researchHint": "compare, search, and summarize",
-        "microTasks": "Micro-tasks",
-        "microTasksHint": "what the leader breaks down from a feature; upgrades model if needed",
-        "note": "Vokia never reads or stores tokens. To switch accounts, use the CLI itself and click Check again."
+        "test": "Test"
       },
       "execution": {
         "description": "how much the team runs in parallel and when it stops",
@@ -1035,43 +1097,43 @@
       "graphTitle": "Message graph and context"
     },
     "delivery": {
-    "diff": {
-      "openButton": "View diff",
-      "noWorktreeReason": "Unavailable: card has no active worktree",
-      "title": "Diff · {id}",
-      "scopeLastTurn": "Last turn",
-      "scopeCard": "Card",
-      "scopeBranch": "Branch vs main",
-      "loading": "Loading diff…",
-      "empty": "No changes found in this scope.",
-      "addComment": "Comment on this line",
-      "commentPlaceholder": "Describe the requested change for this line…",
-      "saveDraft": "Add comment",
-      "draftComments": "{count} draft comment(s)",
-      "turnIntoCard": "Turn into card",
-      "returnToAuthor": "Return to author",
-      "accept": "Accept"
+      "diff": {
+        "openButton": "View diff",
+        "noWorktreeReason": "Unavailable: card has no active worktree",
+        "title": "Diff · {id}",
+        "scopeLastTurn": "Last turn",
+        "scopeCard": "Card",
+        "scopeBranch": "Branch vs main",
+        "loading": "Loading diff…",
+        "empty": "No changes found in this scope.",
+        "addComment": "Comment on this line",
+        "commentPlaceholder": "Describe the requested change for this line…",
+        "saveDraft": "Add comment",
+        "draftComments": "{count} draft comment(s)",
+        "turnIntoCard": "Turn into card",
+        "returnToAuthor": "Return to author",
+        "accept": "Accept"
+      },
+      "pr": {
+        "openButton": "Open PR",
+        "opening": "Opening PR…",
+        "merged": "merged",
+        "closed": "closed",
+        "ciFailed": "CI failed",
+        "ciPassed": "CI passed",
+        "ciRunning": "CI running"
+      }
     },
-    "pr": {
-      "openButton": "Open PR",
-      "opening": "Opening PR…",
-      "merged": "merged",
-      "closed": "closed",
-      "ciFailed": "CI failed",
-      "ciPassed": "CI passed",
-      "ciRunning": "CI running"
-    }
-  },
-  "checkpoints": {
-    "revertBeforeTurn": "Revert to before this turn",
-    "agentBusyReason": "Unavailable while {agent} is working in this worktree",
-    "checkingFiles": "Checking files to restore…",
-    "confirmRestore": "Restore {count} file(s) to the state before this turn? Later changes will be discarded.",
-    "confirmAction": "Restore",
-    "restoring": "Restoring…",
-    "restored": "Restored"
-  },
-  "usage": {
+    "checkpoints": {
+      "revertBeforeTurn": "Revert to before this turn",
+      "agentBusyReason": "Unavailable while {agent} is working in this worktree",
+      "checkingFiles": "Checking files to restore…",
+      "confirmRestore": "Restore {count} file(s) to the state before this turn? Later changes will be discarded.",
+      "confirmAction": "Restore",
+      "restoring": "Restoring…",
+      "restored": "Restored"
+    },
+    "usage": {
       "provider": "Provider",
       "model": "Model",
       "input": "Input",
@@ -1226,7 +1288,9 @@
       "addAgent": "Add {name} to channel",
       "dismiss": "Dismiss",
       "added": "Added {name} to #{channel}."
-    }
+    },
+    "allScreenLabel": "All",
+    "threadFallbackLabel": "Thread"
   },
   "backlog": {
     "linkedTo": "Linked to",
@@ -1300,7 +1364,6 @@
       "linkThisPlan": "Link this plan",
       "stageProgress": "{total} stage, {done} done | {total} stages, {done} done"
     },
-    "title": "Tasks",
     "sprintsButton": "Sprints",
     "sprintAll": "Sprint: all",
     "sprintNone": "No sprint",
@@ -1318,7 +1381,6 @@
     "noProjectNotice": "Select a project to create a request.",
     "emptyColumn": "nothing here",
     "allFeatures": "All",
-    "loading": "Loading backlog…",
     "emptyBoardTitle": "No items in this project.",
     "emptyBoardText": "Create a card to delegate a task to agents or start from a suggestion below.",
     "flowGuide": {
@@ -1603,10 +1665,10 @@
       "criteriaCount": "{total} criterion · {done} done | {total} criteria · {done} done",
       "sprintTitle": "Sprint: {name}",
       "selectAria": "Select {title}",
-      "readError": "Error reading this item: {reason}",
-      "viewInCanvas": "View in canvas"
+      "readError": "Error reading this item: {reason}"
     },
     "modal": {
+      "delegateTo": "Delegate to",
       "triagePlanText": "Plan leaves triage",
       "archiveLabel": "Archive card",
       "archiveMessage": "Removes the card from the board without deleting history. You can restore it later.",
@@ -1722,7 +1784,11 @@
       "pendingDecisionTitle": "There is a pending decision; click to continue anyway",
       "continueAnyway": "Continue anyway",
       "approveAndStart": "Approve and start",
-      "graphModalTitle": "Task graph — {code}"
+      "graphModalTitle": "Task graph — {code}",
+      "newStageInstruction": "[New stage] Triage only this new stage, add it to the existing plan (save_item_plan) and run it: {motive}",
+      "graphContextDescription": "\nDescription:\n{text}",
+      "graphContextPlanNote": "\nPlan note:\n{text}",
+      "tokensUsage": "{input} in · {output} out ({turns}t)"
     },
     "page": {
       "sortDefault": "Default",
@@ -1757,7 +1823,15 @@
       "countOf": "{visible} of {total}",
       "columnsAria": "Backlog columns",
       "sortColumnTitle": "Sort {column}: {sort}",
-      "sortColumnAria": "Sort {column}"
+      "sortColumnAria": "Sort {column}",
+      "filterFeatureLabel": "Feature",
+      "expandColumn": "Expand {column}",
+      "collapseColumn": "Collapse {column}",
+      "doneShowAll": "See all ({count})",
+      "doneShowLess": "Show less",
+      "doneGroupToday": "Today",
+      "doneGroupWeek": "This week",
+      "doneGroupOlder": "Earlier ({count})"
     },
     "archived": {
       "title": "Archived cards",
@@ -1766,7 +1840,8 @@
       "emptyFiltered": "No archived cards match this filter.",
       "restore": "Restore",
       "restoring": "Restoring…"
-    }
+    },
+    "relatedFileDescription": "Related file: `{path}`"
   },
   "projects": {
     "title": "Your projects",
@@ -1877,7 +1952,8 @@
       "summaryGraphOff": "Manual",
       "verificationGateLabel": "Verification Gate · optional",
       "verificationGatePlaceholder": "npm run typecheck",
-      "teamCompactHint": "{count} agents ready in this project"
+      "teamCompactHint": "{count} agents ready in this project",
+      "next": "Next"
     },
     "avatar": {
       "triggerHint": "Change project icon, color, or image",
@@ -2018,7 +2094,8 @@
     "scanConfirmFollow": "You will be redirected to the general channel to follow progress.",
     "scanConfirmStart": "Start mapping",
     "graphTitleNamed": "Graph · {name}",
-    "graphTitleDefault": "Project graph"
+    "graphTitleDefault": "Project graph",
+    "activeBadge": "Active"
   },
   "agents": {
     "pageTitle": "Agents",
@@ -2105,7 +2182,12 @@
       "modelPlaceholder": "Type or select a model",
       "reasoningEffort": "Reasoning effort",
       "useGlobalFallback": "Use global fallback",
-      "selectModelTitle": "Select agent model"
+      "selectModelTitle": "Select agent model",
+      "identitySection": "Identity",
+      "modelSection": "Model & execution",
+      "followGlobalHint": "Uses the provider, model, and tier configured in global preferences.",
+      "builtinIdentityHint": "Name, role, and avatar of built-in agents are managed by Vokia.",
+      "newAgentSubtitle": "Configure the agent's identity, avatar, and model."
     },
     "override": {
       "reasonUsageLimit": "Usage limit reached",
@@ -2200,7 +2282,8 @@
       "filterContent": "Content & Video",
       "filterCustom": "Custom",
       "moreOptions": "More options ({count})",
-      "customModelBadge": "Custom"
+      "customModelBadge": "Custom",
+      "rulesAndNotify": "{rules} & {notify}"
     },
     "subpanel": {
       "titles": {
@@ -2264,10 +2347,20 @@
       "dangerZone": "Danger zone",
       "notifyDefaultHint": "Follows Vokia's global notification settings.",
       "notifyNeedsMeHint": "Notifies only when a decision, approval or question is opened.",
-      "notifyMuteHint": "Does not trigger native notifications even when turns finish in the background."
+      "notifyMuteHint": "Does not trigger native notifications even when turns finish in the background.",
+      "backupAuto": "Automatic",
+      "copyFailed": "Could not copy: {error}"
     }
   },
   "providers": {
+    "updates": {
+      "popupTitle": "Provider updates available",
+      "popupSubtitle": "{count} CLI update available | {count} CLI updates available",
+      "install": "Install",
+      "installAll": "Update all",
+      "installing": "Installing…",
+      "dismiss": "Dismiss"
+    },
     "problem": {
       "missingTitle": "{provider} not found",
       "missingText": "Some agents use {provider}, but its CLI was not found. Install it with the command below, then check again.",
@@ -2665,7 +2758,6 @@
     "sendingToAgent": "Sending to agent...",
     "sentToAgent": "Sent to agent",
     "sendNow": "Send now",
-    "undo": "Undo",
     "consentAllow": "Enable Firecrawl",
     "consentDeny": "Don't enable",
     "consentAllowedMessage": "Firecrawl enabled · {agent} can use it",
@@ -3405,7 +3497,8 @@
       "closed": "closed",
       "ciFailed": "CI failed",
       "ciPassed": "CI passed",
-      "ciRunning": "CI running"
+      "ciRunning": "CI running",
+      "linkLabel": "PR #{number} · {ci}"
     }
   },
   "checkpoints": {
@@ -3938,7 +4031,9 @@
     "shortcuts": "enter send · esc exit",
     "waitingPermission": "{name} is waiting for your permission.",
     "talkToPlaceholder": "talk to {name}",
-    "loadError": "Could not load console: {error}"
+    "loadError": "Could not load console: {error}",
+    "stalled": "Stalled? · {time}",
+    "stalledTitle": "No progress for {time} on the same command: {command}"
   },
   "invalidModel": {
     "modalTitle": "Select a valid model",
@@ -3947,9 +4042,17 @@
     "modelLabel": "Model",
     "loadingProviders": "loading providers...",
     "selectPlaceholder": "Select a model...",
-    "applyAndContinue": "Apply and continue"
+    "applyAndContinue": "Apply and continue",
+    "decisionBadge": "Decision",
+    "bannerTitle": "The selected model is invalid for this provider.",
+    "decisionHint": "The configured model was not accepted by the provider. Select the next valid model to fix it and open the agent page.",
+    "fixAndOpenAgent": "Fix to next valid model",
+    "openAgentPage": "Open agent page"
   },
   "artifacts": {
+    "kinds": {
+      "plano": "Plan"
+    },
     "openArtifactAria": "Open artifact {title}",
     "openRowAria": "Open {kind} {title}",
     "checkedItems": "{done} of {total} items checked",
@@ -3962,12 +4065,21 @@
       "especificacao": "Specs",
       "checklist": "Checklists",
       "arquitetura": "Architectures",
-      "decisao": "Decisions"
+      "decisao": "Decisions",
+      "prototipo": "Prototypes"
     },
     "groups": {
-      "precisa": "Needs you",
+      "label": "Groups:",
+      "all": "All",
+      "ungrouped": "Ungrouped",
+      "none": "No group",
+      "new": "+ New group",
+      "namePlaceholder": "Group name",
+      "rename": "Rename",
+      "delete": "Delete group",
+      "precisa": "Needs attention",
       "execucao": "In progress",
-      "prontos": "Ready",
+      "prontos": "Ready to start",
       "concluidos": "Completed",
       "documentos": "Documents"
     },
@@ -4023,10 +4135,24 @@
       "risksHeading": "Risks",
       "tags": "Tags"
     },
+    "cardPreview": {
+      "openAria": "Open artifact {title}",
+      "savedInArtifacts": "Saved in Artifacts",
+      "tabsCount": "{count} tabs"
+    },
     "document": {
       "anonymousAuthor": "You",
       "ariaLabel": "Artifact {title}",
       "breadcrumb": "Artifacts › {kind}",
+      "breadcrumbAria": "Artifact path",
+      "savedStatus": "Saved",
+      "share": "Share",
+      "conversation": "Conversation",
+      "moreOptions": "More artifact options",
+      "editTabContent": "Edit tab",
+      "copiedLinkNotice": "Artifact reference copied.",
+      "duplicatedNotice": "Artifact duplicated: {title}",
+      "shortcutsHint": "Shortcuts: Ctrl+S saves the active tab · Esc closes menus · Double-click renames a tab.",
       "deleteMessage": "Delete this artifact? This cannot be undone.",
       "deleteConfirm": "Delete artifact",
       "export": "Export",
@@ -4038,7 +4164,50 @@
       "revealFile": "Show in folder",
       "fileMissingPreview": "Preview unavailable for this format; open the file in your system.",
       "contentAria": "Content",
-      "emptyBody": "This artifact has no content."
+      "emptyBody": "This artifact has no content.",
+      "options": {
+        "download": "Download (.md)",
+        "versions": "Versions",
+        "saveVersion": "Save version…",
+        "copyLink": "Copy link",
+        "duplicate": "Duplicate",
+        "showInArtifacts": "Show in Artifacts",
+        "shortcuts": "Keyboard shortcuts",
+        "moveToTrash": "Move to trash"
+      },
+      "tabs": {
+        "ariaLabel": "Artifact tabs",
+        "mainTab": "Main",
+        "add": "New tab",
+        "defaultNewTitle": "Tab {n}",
+        "closeAria": "Remove tab {title}"
+      },
+      "toolbar": {
+        "ariaLabel": "Document formatting",
+        "h1": "Heading 1",
+        "h2": "Heading 2",
+        "bold": "Bold",
+        "italic": "Italic",
+        "strike": "Strikethrough",
+        "ul": "Bulleted list",
+        "list": "List",
+        "ol": "Numbered list",
+        "check": "Checklist",
+        "code": "Code",
+        "link": "Link",
+        "table": "Table"
+      },
+      "versions": {
+        "ariaLabel": "Version history",
+        "title": "Saved versions",
+        "labelPlaceholder": "Version name (e.g. Final review)",
+        "saveButton": "Save version",
+        "loading": "Loading versions…",
+        "empty": "No saved versions yet.",
+        "restore": "Restore",
+        "savedNotice": "Version saved to history.",
+        "restoredNotice": "Version restored."
+      }
     },
     "plan": {
       "stageAria": "Stage {title}",
@@ -4060,21 +4229,6 @@
       "criteriaTitle": "Plan criteria",
       "cardCriteriaTitle": "Card criteria",
       "risksTitle": "Risks"
-    },
-    "groups": {
-      "label": "Groups:",
-      "all": "All",
-      "ungrouped": "Ungrouped",
-      "none": "No group",
-      "new": "+ New group",
-      "namePlaceholder": "Group name",
-      "rename": "Rename",
-      "delete": "Delete group",
-      "precisa": "Needs attention",
-      "execucao": "In progress",
-      "prontos": "Ready to start",
-      "concluidos": "Completed",
-      "documentos": "Documents"
     },
     "editor": {
       "write": "Write",
@@ -4811,6 +4965,7 @@
       "aria": "Launch real terminal",
       "searchPlaceholder": "Choose a model or shell…",
       "empty": "No model or shell found.",
+      "recentGroup": "Recent",
       "shellGroup": "Shell",
       "systemShell": "System shell",
       "systemShellCmd": "pwsh / shell",
@@ -4840,62 +4995,6 @@
       "maximize": "Maximize pane",
       "restore": "Restore split",
       "close": "Close terminal"
-    }
-  },
-  "liveCanvas": {
-    "title": "Canvas",
-    "subtitle": "{total} task on canvas · click Expand to open terminals | {total} tasks on canvas · click Expand to open terminals",
-    "subtitleExpanded": "{total} tasks on canvas · {expanded} expanded",
-    "toolbarAria": "Canvas controls",
-    "toolbar": {
-      "connections": "Connections",
-      "collapseAll": "Collapse all",
-      "organize": "Organize"
-    },
-    "emptyTitle": "No active tasks in this project",
-    "emptyText": "Move a task to Ready, In progress, or In review to follow it on the Canvas.",
-    "search": {
-      "placeholder": "Search task by title, ID, or agent...",
-      "aria": "Search task on Canvas",
-      "clear": "Clear search",
-      "emptyTitle": "No tasks found",
-      "emptyText": "No active tasks match «{query}»."
-    },
-    "badge": {
-      "needsYou": "needs you",
-      "working": "working",
-      "done": "done",
-      "idle": "idle"
-    },
-    "taskCard": {
-      "openDetail": "Open task details",
-      "openTask": "Open",
-      "stepsCount": "{done}/{total} steps",
-      "agentsCount": "{count} agent | {count} agents",
-      "expand": "Expand",
-      "collapse": "Collapse"
-    },
-    "terminal": {
-      "awaitingPermission": "Awaiting approval",
-      "allow": "Allow",
-      "deny": "Deny",
-      "you": "You",
-      "agent": "Agent",
-      "error": "Error",
-      "fromSender": "From {name}",
-      "toRecipient": "to {name}",
-      "send": "Send",
-      "queue": "Queue",
-      "sendNow": "Send now",
-      "stop": "Stop",
-      "stopping": "Stopping...",
-      "stalled": "Stalled? · {time}",
-      "stalledTitle": "No progress for {time} on the same command: {command}"
-    },
-    "zoom": {
-      "in": "Zoom in",
-      "out": "Zoom out",
-      "fit": "Fit view"
     }
   },
   "transcription": {

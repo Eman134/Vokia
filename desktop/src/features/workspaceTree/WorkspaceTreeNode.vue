@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
+import { focusElement, moveFocusInContainer } from '../../ui/keyboardNav'
 import UiIcon from '../../ui/UiIcon.vue'
 import { fileIconSpec, splitFileName } from './filePresentation'
+import { isListNavKey, OPEN_TREE_CONTEXT_MENU, STATUS_BADGE, TREE_LIST_CONTAINER } from './panel/treePanelShared'
 import { useWorkspaceTree } from './useWorkspaceTree'
-import type { WorkspaceDirEntry, WorkspaceGitFileStatus } from './workspaceTreeApi'
+import type { WorkspaceDirEntry } from './workspaceTreeApi'
 
 const props = defineProps<{
   entry: WorkspaceDirEntry
@@ -12,17 +14,13 @@ const props = defineProps<{
 }>()
 
 const tree = useWorkspaceTree()
-const openTreeContextMenu = inject<
-  ((event: MouseEvent, target: { path: string; isDir: boolean }) => void) | undefined
->('openTreeContextMenu', undefined)
+const openTreeContextMenu = inject(OPEN_TREE_CONTEXT_MENU, undefined)
+const treeListContainer = inject(TREE_LIST_CONTAINER, undefined)
 
-const STATUS_BADGE: Record<WorkspaceGitFileStatus, { letter: string; className: string }> = {
-  modified: { letter: 'M', className: 'text-warn' },
-  added: { letter: 'A', className: 'text-ok' },
-  untracked: { letter: 'U', className: 'text-ok' },
-  deleted: { letter: 'D', className: 'text-danger' },
-  renamed: { letter: 'R', className: 'text-accent' },
-}
+const parentPath = computed<string | null>(() => {
+  const idx = props.entry.relativePath.lastIndexOf('/')
+  return idx > 0 ? props.entry.relativePath.slice(0, idx) : null
+})
 
 const ROW_CLASSES =
   'group flex h-6.5 w-full cursor-pointer items-center gap-1.5 rounded-sm pr-2 text-left text-caption transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-ink-pen'
@@ -61,18 +59,62 @@ function onPointerDown(event: PointerEvent): void {
   if (props.entry.isDir) return
   tree.startFileDrag(props.entry.relativePath, event)
 }
+
+function onKeydown(event: KeyboardEvent): void {
+  const container = treeListContainer?.value
+  const current = event.currentTarget as HTMLElement | null
+  if (isListNavKey(event.key)) {
+    if (moveFocusInContainer(container, '[data-tree-nav-item]', event.key, current, { wrap: false })) {
+      event.preventDefault()
+    }
+    return
+  }
+  if (event.key === 'ArrowRight') {
+    event.preventDefault()
+    if (!props.entry.isDir) return
+    if (!expanded.value) {
+      void tree.toggleDir(props.entry.relativePath)
+      return
+    }
+    if (children.value.length > 0) {
+      moveFocusInContainer(container, '[data-tree-nav-item]', 'ArrowDown', current, { wrap: false })
+    }
+    return
+  }
+  if (event.key === 'ArrowLeft') {
+    event.preventDefault()
+    if (props.entry.isDir && expanded.value) {
+      void tree.toggleDir(props.entry.relativePath)
+      return
+    }
+    if (parentPath.value && container) {
+      const parentEl = container.querySelector<HTMLElement>(
+        `[data-tree-nav-item][data-tree-path="${CSS.escape(parentPath.value)}"]`,
+      )
+      focusElement(parentEl)
+    }
+  }
+}
 </script>
 
 <template>
   <div>
     <button
       type="button"
+      role="treeitem"
+      :aria-expanded="entry.isDir ? expanded : undefined"
+      :aria-selected="isSelected"
+      :aria-level="depth + 1"
+      data-tree-nav-item
+      :data-tree-path="entry.relativePath"
+      :data-tree-parent="parentPath ?? ''"
       :class="[ROW_CLASSES, isSelected ? 'bg-accent-soft text-ink font-medium' : 'text-ink']"
       :style="{ paddingLeft: `${depth * 12 + 8}px` }"
       :title="entry.relativePath"
       :data-testid="`tree-node-${entry.relativePath}`"
       @click="onClick"
       @pointerdown="onPointerDown"
+      @keydown="onKeydown"
       @contextmenu.prevent="openTreeContextMenu?.($event, { path: entry.relativePath, isDir: entry.isDir })"
     >
       <span class="inline-flex size-3.5 shrink-0 items-center justify-center text-muted">
@@ -139,7 +181,7 @@ function onPointerDown(event: PointerEvent): void {
       />
     </button>
 
-    <div v-if="expanded" class="relative">
+    <div v-if="expanded" role="group" class="relative">
       <span
         class="pointer-events-none absolute top-0 bottom-0 w-px bg-line/70"
         :style="{ left: `${depth * 12 + 14}px` }"

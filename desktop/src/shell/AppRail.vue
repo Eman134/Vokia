@@ -18,6 +18,7 @@ import { useRail } from './useRail'
 import UiIcon from '../ui/UiIcon.vue'
 import UiHandLine from '../ui/UiHandLine.vue'
 import { HAND_MARK_CLASSES, INK_FOCUS_CLASSES, handReveal } from '../ui/handDrawn'
+import { focusElement, moveFocusInContainer } from '../ui/keyboardNav'
 import UsageAvatar from '../features/usage/UsageAvatar.vue'
 import VokiaLogo from '../features/brand/VokiaLogo.vue'
 import ProjectIcon from '../features/projects/ProjectIcon.vue'
@@ -26,6 +27,7 @@ import type { Project } from '../features/projects/projectsApi'
 import { useProjects } from '../features/projects/useProjects'
 import { useGlobalSearch } from '../features/search/useGlobalSearch'
 import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
+import { useWorkspaceTree } from '../features/workspaceTree/useWorkspaceTree'
 import { useFeed } from '../features/team/useFeed'
 import { useDecisions } from '../features/decisions/useDecisions'
 import { useLogs } from '../features/team/useLogs'
@@ -56,10 +58,9 @@ const SUBLIST_CLOSED = 'grid-rows-[0fr] opacity-0'
 
 const { t } = useI18n()
 const navigation = useNavigation()
-// Novo projeto mantém Projetos ativo; Canvas (live-canvas) é um modo de Work e mantém Work ativo.
+// Novo projeto mantém Projetos ativo.
 const railPage = computed<AppPage>(() => {
   if (navigation.page === 'novo-projeto') return PROJECT_LIST_PAGE
-  if (navigation.page === 'live-canvas') return 'conversas'
   return navigation.page
 })
 const rail = useRail()
@@ -67,6 +68,7 @@ const { expanded } = storeToRefs(rail)
 const projectsStore = useProjects()
 const globalSearch = useGlobalSearch()
 const ptyTerminals = usePtyTerminals()
+const workspaceTree = useWorkspaceTree()
 const feed = useFeed()
 const decisions = useDecisions()
 const logs = useLogs()
@@ -108,6 +110,7 @@ async function toggleProjectSwitcher(): Promise<void> {
   const left = Math.min(rect.left, Math.max(8, window.innerWidth - 236))
   const top = Math.min(rect.bottom + 6, Math.max(8, window.innerHeight - 260))
   switcherStyle.value = { top: `${top}px`, left: `${left}px` }
+  focusElement(switcherMenuRef.value?.querySelector<HTMLElement>('[role="menuitem"]'))
 }
 
 function closeSwitcher(restoreFocus = false): void {
@@ -127,6 +130,33 @@ function onSwitcherKeydown(event: KeyboardEvent): void {
   if (switcherOpen.value && event.key === 'Escape') {
     event.preventDefault()
     closeSwitcher(true)
+  }
+}
+
+function onSwitcherMenuKeydown(event: KeyboardEvent): void {
+  if (
+    event.key === 'ArrowDown' ||
+    event.key === 'ArrowUp' ||
+    event.key === 'Home' ||
+    event.key === 'End'
+  ) {
+    if (moveFocusInContainer(switcherMenuRef.value, '[role="menuitem"]', event.key)) {
+      event.preventDefault()
+    }
+  }
+}
+
+function onNavKeydown(event: KeyboardEvent): void {
+  if (
+    event.key === 'ArrowDown' ||
+    event.key === 'ArrowUp' ||
+    event.key === 'Home' ||
+    event.key === 'End'
+  ) {
+    const navEl = event.currentTarget as HTMLElement | null
+    if (moveFocusInContainer(navEl, 'button', event.key, event.target as HTMLElement, { wrap: false })) {
+      event.preventDefault()
+    }
   }
 }
 
@@ -161,10 +191,17 @@ async function togglePinProject(project: Project): Promise<void> {
   }
 }
 
+function toggleTerminals(): void {
+  if (workspaceTree.isEditorPageActive) {
+    workspaceTree.setEditorLayout('collapsed')
+  }
+  ptyTerminals.toggleWorkspace()
+}
+
 const terminalsTabActive = computed(() => ptyTerminals.workspaceOpen && !ptyTerminals.docked)
 
 function isActive(page: AppPage) {
-  if (terminalsTabActive.value) return false
+  if (terminalsTabActive.value || workspaceTree.isEditorPageActive) return false
   return page === railPage.value
 }
 
@@ -248,7 +285,11 @@ function toggleProject(project: Project) {
       <kbd v-if="expanded" :class="SEARCH_KBD">{{ SEARCH_SHORTCUT }}</kbd>
     </button>
 
-    <nav :aria-label="t('nav.workspace')" :class="[GROUP, 'shrink-0', expanded && 'w-full']">
+    <nav
+      :aria-label="t('nav.workspace')"
+      :class="[GROUP, 'shrink-0', expanded && 'w-full']"
+      @keydown="onNavKeydown"
+    >
       <button
         v-for="item in VISIBLE_WORKSPACE_ITEMS"
         :key="item.page"
@@ -308,6 +349,7 @@ function toggleProject(project: Project) {
       v-if="projectsStore.projects.length > 0"
       :aria-label="t('nav.projects')"
       :class="[GROUP, 'min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', expanded && 'w-full']"
+      @keydown="onNavKeydown"
     >
       <template v-for="(project, index) in visibleRailProjects" :key="project.id">
         <div v-if="index > 0" class="my-0.5 h-px w-full shrink-0 bg-line/60" aria-hidden="true" />
@@ -410,7 +452,7 @@ function toggleProject(project: Project) {
         :aria-pressed="ptyTerminals.workspaceOpen"
         :aria-label="`${t('nav.terminals')} (${TERMINAL_SHORTCUT})`"
         :title="`${t('nav.terminals')} (${TERMINAL_SHORTCUT})`"
-        @click="ptyTerminals.toggleWorkspace()"
+        @click="toggleTerminals()"
       >
         <span :class="ICON_BOX">
           <UiIcon class="flex-none" :icon="Terminal" :size="ICON_SIZE" />
@@ -453,6 +495,7 @@ function toggleProject(project: Project) {
       data-testid="rail-project-switcher-menu"
       :style="switcherStyle"
       class="fixed z-60 flex max-h-72 w-56 flex-col gap-0.5 overflow-y-auto rounded-md border border-line bg-surface p-1.5 shadow-paper"
+      @keydown="onSwitcherMenuKeydown"
     >
       <button
         v-for="proj in visibleRailProjects"

@@ -6,6 +6,7 @@ import { useUserProfile } from '../features/profile/useUserProfile'
 import { useTriage } from '../features/backlog/useTriage'
 import { useFeed } from '../features/team/useFeed'
 import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
+import { useWorkspaceTree } from '../features/workspaceTree/useWorkspaceTree'
 import { DEFAULT_PAGE, PROJECT_LIST_PAGE, isProjectPage, type AppPage } from './railNav'
 
 export interface PendingMessageTarget {
@@ -20,6 +21,8 @@ export const useNavigation = defineStore('navigation', () => {
   const profile = useUserProfile()
   // Perfil incompleto abre o onboarding antes do resto do app; main.ts carrega o perfil antes de montar.
   const page = ref<AppPage>(profile.pendingStep === null ? DEFAULT_PAGE : 'onboarding')
+  // Salva a página atual ao entrar no modo expandido do editor para restaurá-la ao recolher.
+  const savedPageBeforeEditor = ref<AppPage | null>(null)
   const pendingArtifactPlanId = ref<string | null>(null)
   const pendingArtifactDocumentId = ref<string | null>(null)
   const pendingArtifactGroupId = ref<string | null>(null)
@@ -41,10 +44,30 @@ export const useNavigation = defineStore('navigation', () => {
     return lastPageByProject.get(projectId) ?? DEFAULT_PAGE
   }
 
+  function enterEditorPage(): void {
+    if (savedPageBeforeEditor.value === null) {
+      savedPageBeforeEditor.value = page.value
+    }
+  }
+
+  function restoreSavedPageFromEditor(): void {
+    if (savedPageBeforeEditor.value !== null) {
+      const target = savedPageBeforeEditor.value
+      savedPageBeforeEditor.value = null
+      page.value = target
+    }
+  }
+
   function goTo(target: AppPage): void {
     const pty = usePtyTerminals()
     if (pty.workspaceOpen && !pty.docked) {
       pty.closeWorkspace()
+    }
+    const workspaceTree = useWorkspaceTree()
+    if (workspaceTree.isEditorPageActive) {
+      // Clicar em outra página recolhe e minimiza o editor, mantendo apenas Files fixado.
+      savedPageBeforeEditor.value = null
+      workspaceTree.setEditorLayout('collapsed')
     }
     const selected = projects.selected
     if (selected && isProjectPage(target)) {
@@ -149,6 +172,9 @@ export const useNavigation = defineStore('navigation', () => {
 
   return {
     page,
+    savedPageBeforeEditor,
+    enterEditorPage,
+    restoreSavedPageFromEditor,
     pendingArtifactPlanId,
     pendingArtifactDocumentId,
     pendingArtifactGroupId,

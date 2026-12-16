@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
-use crate::agents::{Agent, AgentDraft, AgentProfile, AgentRegistry, TeamListing};
+use crate::agents::{Agent, AgentDraft, AgentProfile, AgentRegistry, BuiltinLlmChoice, TeamListing};
 use crate::db::DbState;
 use crate::events::Speaker;
 use crate::orchestrator::fallback::{
@@ -70,7 +70,10 @@ pub(crate) struct UpdateBuiltinLlmArgs {
 
 pub(crate) fn list_agents_exec(app: &AppHandle) -> Result<TeamListing, String> {
     app.state::<AgentRegistry>()
-        .listing(&app.state::<ProviderRegistry>())
+        .listing_for(
+            &app.state::<ProviderRegistry>(),
+            crate::i18n::locale_from_app(app),
+        )
         .map_err(|error| error.to_string())
 }
 
@@ -295,12 +298,14 @@ pub(crate) async fn update_builtin_llm_exec(
         .state::<AgentRegistry>()
         .update_builtin_llm(
             &args.agent,
-            args.cli,
-            args.model_tier,
-            args.model,
-            args.reasoning_effort,
-            args.fallback.unwrap_or_default(),
-            args.follow_default_llm,
+            BuiltinLlmChoice {
+                cli: args.cli,
+                model_tier: args.model_tier,
+                model: args.model,
+                reasoning_effort: args.reasoning_effort,
+                fallback: args.fallback.unwrap_or_default(),
+                follow_default_llm: args.follow_default_llm,
+            },
             &app.state::<ProviderRegistry>(),
         )
         .map_err(|error| error.to_string())?;
@@ -388,14 +393,14 @@ pub async fn clear_all_temporary_overrides(app: AppHandle) -> Result<(), String>
 
 #[tauri::command]
 pub async fn update_builtin_llm(
-    app: AppHandle,
-    agent: Agent,
-    cli: Option<String>,
-    model_tier: Option<ModelTier>,
-    model: Option<String>,
-    reasoning_effort: Option<String>,
-    fallback: Option<Vec<LlmTarget>>,
-    follow_default_llm: Option<bool>,
+app: AppHandle,
+agent: Agent,
+cli: Option<String>,
+model_tier: Option<ModelTier>,
+model: Option<String>,
+reasoning_effort: Option<String>,
+fallback: Option<Vec<LlmTarget>>,
+follow_default_llm: Option<bool>,
 ) -> Result<AgentProfile, String> {
     update_builtin_llm_exec(
         &app,

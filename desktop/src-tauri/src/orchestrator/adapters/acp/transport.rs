@@ -74,24 +74,20 @@ pub struct AcpTransport {
 }
 
 impl AcpTransport {
-    pub fn spawn(
-        spec: AcpSpawnSpec,
-        pid_sink: Option<&AtomicU32>,
-    ) -> Result<Self, ClaudeError> {
-        let mut child = crate::silent_process::spawn_silent(spec.command).map_err(ClaudeError::Spawn)?;
+    pub fn spawn(spec: AcpSpawnSpec, pid_sink: Option<&AtomicU32>) -> Result<Self, ClaudeError> {
+        let mut child =
+            crate::silent_process::spawn_silent(spec.command).map_err(ClaudeError::Spawn)?;
         let pid = child.id().unwrap_or(NO_PID);
         if let Some(sink) = pid_sink {
             sink.store(pid, Ordering::SeqCst);
         }
 
-        let stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| ClaudeError::Reported("stdin indisponível no processo ACP".to_string()))?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| ClaudeError::Reported("stdout indisponível no processo ACP".to_string()))?;
+        let stdin = child.stdin.take().ok_or_else(|| {
+            ClaudeError::Reported("stdin indisponível no processo ACP".to_string())
+        })?;
+        let stdout = child.stdout.take().ok_or_else(|| {
+            ClaudeError::Reported("stdout indisponível no processo ACP".to_string())
+        })?;
         let stderr = child.stderr.take();
 
         let pending: Arc<StdMutex<HashMap<u64, oneshot::Sender<Result<Json, AcpRpcError>>>>> =
@@ -150,7 +146,9 @@ impl AcpTransport {
 
                 if let Some(id_num) = value.get("id").and_then(Json::as_u64) {
                     let tx = {
-                        let mut map = pending_reader.lock().unwrap_or_else(PoisonError::into_inner);
+                        let mut map = pending_reader
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner);
                         map.remove(&id_num)
                     };
                     if let Some(tx) = tx {
@@ -172,7 +170,9 @@ impl AcpTransport {
             let _ = child.wait().await;
             alive_reader.store(false, Ordering::SeqCst);
             let stderr_msg = {
-                let g = tail_for_reader.lock().unwrap_or_else(PoisonError::into_inner);
+                let g = tail_for_reader
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
                 g.iter().cloned().collect::<Vec<_>>().join(" | ")
             };
             let detail = if stderr_msg.is_empty() {
@@ -180,7 +180,9 @@ impl AcpTransport {
             } else {
                 format!("processo ACP encerrou inesperadamente: {stderr_msg}")
             };
-            let mut map = pending_reader.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut map = pending_reader
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
             for (_, tx) in map.drain() {
                 let _ = tx.send(Err(AcpRpcError {
                     code: -32000,
@@ -210,7 +212,10 @@ impl AcpTransport {
     }
 
     pub fn stderr_tail(&self) -> String {
-        let guard = self.stderr_tail.lock().unwrap_or_else(PoisonError::into_inner);
+        let guard = self
+            .stderr_tail
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         guard.iter().cloned().collect::<Vec<_>>().join("\n")
     }
 
@@ -242,7 +247,9 @@ impl AcpTransport {
         match tokio::time::timeout(timeout_dur, rx).await {
             Ok(Ok(Ok(result))) => Ok(result),
             Ok(Ok(Err(rpc))) => Err(TransportError::Rpc(rpc)),
-            Ok(Err(_)) => Err(TransportError::Io(self.with_stderr("canal RPC ACP fechado"))),
+            Ok(Err(_)) => Err(TransportError::Io(
+                self.with_stderr("canal RPC ACP fechado"),
+            )),
             Err(_) => {
                 let mut map = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
                 map.remove(&id);
@@ -278,7 +285,9 @@ impl AcpTransport {
         match rx.await {
             Ok(Ok(result)) => Ok(result),
             Ok(Err(rpc)) => Err(TransportError::Rpc(rpc)),
-            Err(_) => Err(TransportError::Io(self.with_stderr("canal RPC ACP fechado"))),
+            Err(_) => Err(TransportError::Io(
+                self.with_stderr("canal RPC ACP fechado"),
+            )),
         }
     }
 
@@ -327,18 +336,16 @@ impl AcpTransport {
     }
 
     async fn write_json(&self, value: &Json) -> Result<(), TransportError> {
-        let mut line = serde_json::to_string(value)
-            .map_err(|err| TransportError::Io(err.to_string()))?;
+        let mut line =
+            serde_json::to_string(value).map_err(|err| TransportError::Io(err.to_string()))?;
         line.push('\n');
         let mut stdin = self.stdin.lock().await;
-        stdin
-            .write_all(line.as_bytes())
-            .await
-            .map_err(|err| TransportError::Io(self.with_stderr(&format!("falha ao escrever no ACP: {err}"))))?;
-        stdin
-            .flush()
-            .await
-            .map_err(|err| TransportError::Io(self.with_stderr(&format!("falha ao enviar flush no ACP: {err}"))))?;
+        stdin.write_all(line.as_bytes()).await.map_err(|err| {
+            TransportError::Io(self.with_stderr(&format!("falha ao escrever no ACP: {err}")))
+        })?;
+        stdin.flush().await.map_err(|err| {
+            TransportError::Io(self.with_stderr(&format!("falha ao enviar flush no ACP: {err}")))
+        })?;
         Ok(())
     }
 

@@ -9,6 +9,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, Mutex as AsyncMutex};
 
 use crate::agents::{replica_id, Agent};
+use crate::claude::TurnActivity;
 use crate::claude::{Access, ClaudeError, ConsoleLine, ProjectAccess, ToolCategory, ToolStatus};
 use crate::orchestrator::adapters::ProviderAdapter;
 use crate::orchestrator::session_pool::NO_PID;
@@ -19,7 +20,15 @@ use crate::providers::{ProviderProtocol, ProviderRegistry};
 use crate::session_key::SessionKey;
 use crate::usage::model::{ProviderPlanUsage, UsageWindowKind};
 
-use super::*;
+use super::collector::{CodexTurnCollector, CumulativeTokenCheckpoint, TurnEventCallbacks};
+use super::errors::{classify_app_server_error, detect_missing_code_mode_host};
+use super::process::{
+    build_app_server_command, has_user_config_override, token_saving_config_args, CodexIdleConfig,
+    ServerKey,
+};
+use super::rpc::CodexRpcClient;
+use super::sessions::{CodexIdleSessions, ServerLifecycleState, ThreadLifecycleState};
+use super::thread_params::{build_thread_resume_params, build_thread_start_params, ThreadParams};
 
 fn args_of(command: &tokio::process::Command) -> Vec<String> {
     command
@@ -460,7 +469,10 @@ fn economia_de_tokens_desativa_tool_suggest_e_recommended_plugins_sem_sobrescrev
         "features.tool_suggest=true".to_string(),
         "--config=features.recommended_plugins=true".to_string(),
     ];
-    assert!(has_user_config_override(&user_args, "features.tool_suggest"));
+    assert!(has_user_config_override(
+        &user_args,
+        "features.tool_suggest"
+    ));
     assert!(has_user_config_override(
         &user_args,
         "features.recommended_plugins"
@@ -478,7 +490,10 @@ fn economia_de_tokens_desativa_tool_suggest_e_recommended_plugins_sem_sobrescrev
     );
 
     // Override parcial: só o flag não definido recebe =false
-    let partial = vec!["--config".to_string(), "features.tool_suggest = true".to_string()];
+    let partial = vec![
+        "--config".to_string(),
+        "features.tool_suggest = true".to_string(),
+    ];
     let extra = token_saving_config_args(&partial);
     assert_eq!(extra, vec!["-c", "features.recommended_plugins=false"]);
 }
@@ -501,12 +516,16 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
         });
         let program = PathBuf::from("fake-codex");
         let server_key = ServerKey::new(&program, &[]);
-        pool.register_client_for_test(server_key.clone(), Arc::clone(&server.client), Instant::now())
-            .await;
+        pool.register_client_for_test(
+            server_key.clone(),
+            Arc::clone(&server.client),
+            Instant::now(),
+        )
+        .await;
 
         let key = SessionKey {
             project_id: 7,
-            agent: Agent::from_stored("kairo").unwrap(),
+            agent: Agent::from_stored("flint").unwrap(),
         };
         let pid = AtomicU32::new(NO_PID);
         let dir = Path::new("C:/test/repo");
@@ -545,7 +564,10 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
         let after_5_min = Instant::now() + Duration::from_secs(301);
         let reap = pool.reap_idle(after_5_min, |_| false).await;
         assert_eq!(reap.unsubscribed_threads, vec!["thr_1".to_string()]);
-        assert_eq!(reap.closed_servers, 0, "servidor deve ficar vivo por 30 min");
+        assert_eq!(
+            reap.closed_servers, 0,
+            "servidor deve ficar vivo por 30 min"
+        );
         let snap = pool.thread_snapshot(&key).expect("thread preservada");
         assert_eq!(snap.state, ThreadLifecycleState::Unloaded);
         assert_eq!(snap.thread_id, "thr_1");
@@ -581,7 +603,13 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
         let methods = server.method_names();
         assert!(methods.contains(&"initialize".to_string()));
         assert!(methods.contains(&"initialized".to_string()));
-        assert_eq!(methods.iter().filter(|m| m.as_str() == "thread/start").count(), 1);
+        assert_eq!(
+            methods
+                .iter()
+                .filter(|m| m.as_str() == "thread/start")
+                .count(),
+            1
+        );
         assert_eq!(
             methods
                 .iter()
@@ -590,7 +618,10 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
             1
         );
         assert_eq!(
-            methods.iter().filter(|m| m.as_str() == "thread/resume").count(),
+            methods
+                .iter()
+                .filter(|m| m.as_str() == "thread/resume")
+                .count(),
             1
         );
 
@@ -609,7 +640,11 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
 fn idle_pool_nunca_descarrega_com_aprovacao_pergunta_terminal_background_ou_guarda_externa() {
     tauri::async_runtime::block_on(async {
         let server = FakeAppServer::spawn(false);
-        server.client.initialize(Duration::from_secs(5)).await.unwrap();
+        server
+            .client
+            .initialize(Duration::from_secs(5))
+            .await
+            .unwrap();
 
         let pool = CodexIdleSessions::with_config(CodexIdleConfig {
             thread_idle_timeout: Duration::from_secs(300),
@@ -619,12 +654,16 @@ fn idle_pool_nunca_descarrega_com_aprovacao_pergunta_terminal_background_ou_guar
         });
         let program = PathBuf::from("fake-codex");
         let server_key = ServerKey::new(&program, &[]);
-        pool.register_client_for_test(server_key.clone(), Arc::clone(&server.client), Instant::now())
-            .await;
+        pool.register_client_for_test(
+            server_key.clone(),
+            Arc::clone(&server.client),
+            Instant::now(),
+        )
+        .await;
 
         let key = SessionKey {
             project_id: 1,
-            agent: Agent::from_stored("vexa").unwrap(),
+            agent: Agent::from_stored("lumen").unwrap(),
         };
         let pid = AtomicU32::new(NO_PID);
         pool.run_persistent_turn(
@@ -684,7 +723,11 @@ fn idle_pool_nunca_descarrega_com_aprovacao_pergunta_terminal_background_ou_guar
 fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree() {
     tauri::async_runtime::block_on(async {
         let server = FakeAppServer::spawn(false);
-        server.client.initialize(Duration::from_secs(5)).await.unwrap();
+        server
+            .client
+            .initialize(Duration::from_secs(5))
+            .await
+            .unwrap();
 
         let pool = CodexIdleSessions::default();
         let program = PathBuf::from("fake-codex");
@@ -696,20 +739,27 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
         .await;
 
         let pid = AtomicU32::new(NO_PID);
-        let kairo = Agent::from_stored("kairo").unwrap();
-        let kairo_rep = replica_id(&kairo, 2);
-        let vexa = Agent::from_stored("vexa").unwrap();
+        let flint = Agent::from_stored("flint").unwrap();
+        let kairo_rep = replica_id(&flint, 2);
+        let lumen = Agent::from_stored("lumen").unwrap();
         let att = Path::new("C:/test/att");
 
-        // Thread 1: kairo no worktree CARD-10
+        // Thread 1: flint no worktree CARD-10
         pool.run_persistent_turn(
-            SessionKey { project_id: 1, agent: kairo.clone() },
+            SessionKey {
+                project_id: 1,
+                agent: flint.clone(),
+            },
             Some("CARD-10".to_string()),
             &program,
             &[],
             "",
             "gpt-6-luna",
-            project_access(Path::new("C:/worktrees/1/CARD-10"), att, PermissionLevel::Edicao),
+            project_access(
+                Path::new("C:/worktrees/1/CARD-10"),
+                att,
+                PermissionLevel::Edicao,
+            ),
             "t1",
             "t1",
             None,
@@ -722,15 +772,22 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
         .await
         .unwrap();
 
-        // Thread 2: réplica kairo-2 no projeto 1
+        // Thread 2: réplica flint-2 no projeto 1
         pool.run_persistent_turn(
-            SessionKey { project_id: 1, agent: kairo_rep.clone() },
+            SessionKey {
+                project_id: 1,
+                agent: kairo_rep.clone(),
+            },
             Some("CARD-11".to_string()),
             &program,
             &[],
             "",
             "gpt-6-luna",
-            project_access(Path::new("C:/worktrees/1/CARD-11"), att, PermissionLevel::Edicao),
+            project_access(
+                Path::new("C:/worktrees/1/CARD-11"),
+                att,
+                PermissionLevel::Edicao,
+            ),
             "t2",
             "t2",
             None,
@@ -743,9 +800,12 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
         .await
         .unwrap();
 
-        // Thread 3: vexa no projeto 2
+        // Thread 3: lumen no projeto 2
         pool.run_persistent_turn(
-            SessionKey { project_id: 2, agent: vexa.clone() },
+            SessionKey {
+                project_id: 2,
+                agent: lumen.clone(),
+            },
             None,
             &program,
             &[],
@@ -771,7 +831,7 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
         assert_eq!(archived_wt, 1);
 
         // 2. Exclusão de agente arquiva réplicas remanescentes do agente
-        let archived_agent = pool.archive_agent(&kairo).await;
+        let archived_agent = pool.archive_agent(&flint).await;
         assert_eq!(archived_agent, 1);
 
         // 3. Encerramento do projeto 2 arquiva thread do projeto 2
@@ -794,7 +854,11 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
 fn steering_entrega_correcao_no_turno_ativo_e_interrupt_cancela_turno() {
     tauri::async_runtime::block_on(async {
         let server = FakeAppServer::spawn(true);
-        server.client.initialize(Duration::from_secs(5)).await.unwrap();
+        server
+            .client
+            .initialize(Duration::from_secs(5))
+            .await
+            .unwrap();
 
         let pool = Arc::new(CodexIdleSessions::default());
         let program = PathBuf::from("fake-codex");
@@ -807,7 +871,7 @@ fn steering_entrega_correcao_no_turno_ativo_e_interrupt_cancela_turno() {
 
         let key = SessionKey {
             project_id: 3,
-            agent: Agent::from_stored("axiom").unwrap(),
+            agent: Agent::from_stored("argo").unwrap(),
         };
 
         // Sem turno ativo -> steer retorna Ok(false)
@@ -906,7 +970,9 @@ fn steering_entrega_correcao_no_turno_ativo_e_interrupt_cancela_turno() {
 
         assert!(pool.interrupt_turn(&key).await.unwrap());
         let interrupted_res = interrupt_handle.await.unwrap();
-        assert!(matches!(interrupted_res, Err(ClaudeError::Reported(msg)) if msg.contains("interrompido")));
+        assert!(
+            matches!(interrupted_res, Err(ClaudeError::Reported(msg)) if msg.contains("interrompido"))
+        );
     });
 }
 
@@ -914,7 +980,11 @@ fn steering_entrega_correcao_no_turno_ativo_e_interrupt_cancela_turno() {
 fn model_list_e_rate_limits_read_funcionam_via_rpc() {
     tauri::async_runtime::block_on(async {
         let server = FakeAppServer::spawn(false);
-        server.client.initialize(Duration::from_secs(5)).await.unwrap();
+        server
+            .client
+            .initialize(Duration::from_secs(5))
+            .await
+            .unwrap();
 
         let pool = CodexIdleSessions::default();
         let program = PathBuf::from("fake-codex");
@@ -935,9 +1005,15 @@ fn model_list_e_rate_limits_read_funcionam_via_rpc() {
             .expect("cota do codex");
         assert_eq!(usage.provider_id, "codex");
         assert_eq!(usage.primary.as_ref().unwrap().percent, 35);
-        assert_eq!(usage.primary.as_ref().unwrap().kind, UsageWindowKind::FiveHour);
+        assert_eq!(
+            usage.primary.as_ref().unwrap().kind,
+            UsageWindowKind::FiveHour
+        );
         assert_eq!(usage.secondary.as_ref().unwrap().percent, 22);
-        assert_eq!(usage.secondary.as_ref().unwrap().kind, UsageWindowKind::Weekly);
+        assert_eq!(
+            usage.secondary.as_ref().unwrap().kind,
+            UsageWindowKind::Weekly
+        );
         assert_eq!(usage.credits_available, Some(true));
         assert_eq!(usage.reset_credits_available, Some(2));
         drop(server.control_tx);
@@ -1112,8 +1188,14 @@ fn coletor_de_eventos_alimenta_turn_plan_cotas_step_labels_work_steps_e_contexto
     // 1. Plano vivo (088)
     assert_eq!(captured_plans.len(), 1);
     assert_eq!(captured_plans[0].steps.len(), 2);
-    assert_eq!(captured_plans[0].steps[0].status, TurnPlanStepStatus::Completed);
-    assert_eq!(captured_plans[0].steps[1].status, TurnPlanStepStatus::InProgress);
+    assert_eq!(
+        captured_plans[0].steps[0].status,
+        TurnPlanStepStatus::Completed
+    );
+    assert_eq!(
+        captured_plans[0].steps[1].status,
+        TurnPlanStepStatus::InProgress
+    );
 
     // 2. Cotas e créditos (084/083)
     assert_eq!(captured_usage.len(), 1);
@@ -1129,7 +1211,9 @@ fn coletor_de_eventos_alimenta_turn_plan_cotas_step_labels_work_steps_e_contexto
     assert!(!captured_console.is_empty());
 
     // 4. Reply final, contexto e [work steps] (091)
-    let (reply, checkpoint) = collector.into_reply("thr_ev".to_string(), Some(&codex_cfg)).unwrap();
+    let (reply, checkpoint) = collector
+        .into_reply("thr_ev".to_string(), Some(&codex_cfg))
+        .unwrap();
     assert_eq!(reply.text, "Adaptador implementado com sucesso.");
     assert_eq!(reply.session_id.as_deref(), Some("thr_ev"));
     assert_eq!(checkpoint.input_tokens, 9_000);
@@ -1146,10 +1230,12 @@ fn coletor_de_eventos_alimenta_turn_plan_cotas_step_labels_work_steps_e_contexto
         .activity
         .tools
         .iter()
-        .any(|t| t.category == ToolCategory::Command && t.status == ToolStatus::Ok && t.exit_code == Some(0)));
+        .any(|t| t.category == ToolCategory::Command
+            && t.status == ToolStatus::Ok
+            && t.exit_code == Some(0)));
 
     let work_steps = WorkStepCollector::from_turn_activity(&reply.activity)
-        .format()
+        .format(crate::i18n::Locale::PtBr)
         .expect("bloco [work steps]");
     assert!(work_steps.block.contains("[work steps]"));
     assert!(work_steps.block.contains("cargo test --quiet"));
@@ -1273,9 +1359,12 @@ fn adapter_runtime_pool_delega_steer_interrupt_e_responde_requisicao_de_aprovaca
         let runtime_pool = crate::orchestrator::adapters::AdapterRuntimePool::default();
         let idle_key = SessionKey {
             project_id: 99,
-            agent: Agent::from_stored("kairo").unwrap(),
+            agent: Agent::from_stored("flint").unwrap(),
         };
-        assert!(!runtime_pool.steer_turn(&idle_key, "sem turno").await.unwrap());
+        assert!(!runtime_pool
+            .steer_turn(&idle_key, "sem turno")
+            .await
+            .unwrap());
         assert!(!runtime_pool.interrupt_turn(&idle_key).await.unwrap());
 
         // Simula requisição server -> client de aprovação durante um turno ativo
@@ -1305,9 +1394,9 @@ fn adapter_runtime_pool_delega_steer_interrupt_e_responde_requisicao_de_aprovaca
                 let method = msg.get("method").and_then(Json::as_str).unwrap_or("");
                 let resp = match method {
                     "initialize" => Some(json!({ "jsonrpc": "2.0", "id": id, "result": {} })),
-                    "thread/start" => {
-                        Some(json!({ "jsonrpc": "2.0", "id": id, "result": { "thread": { "id": "thr_ap" } } }))
-                    }
+                    "thread/start" => Some(
+                        json!({ "jsonrpc": "2.0", "id": id, "result": { "thread": { "id": "thr_ap" } } }),
+                    ),
                     "turn/start" => {
                         let start_resp = json!({ "jsonrpc": "2.0", "id": id, "result": { "turn": { "id": "turn_ap" } } });
                         let _ = s2c_w.write_all(format!("{start_resp}\n").as_bytes()).await;
@@ -1317,7 +1406,9 @@ fn adapter_runtime_pool_delega_steer_interrupt_e_responde_requisicao_de_aprovaca
                             "method": "item/commandExecution/requestApproval",
                             "params": { "threadId": "thr_ap", "command": "rm -rf /tmp/x" }
                         });
-                        let _ = s2c_w.write_all(format!("{approval_req}\n").as_bytes()).await;
+                        let _ = s2c_w
+                            .write_all(format!("{approval_req}\n").as_bytes())
+                            .await;
                         let _ = s2c_w.flush().await;
                         None
                     }
@@ -1369,8 +1460,14 @@ fn adapter_runtime_pool_delega_steer_interrupt_e_responde_requisicao_de_aprovaca
             .unwrap()
             .clone()
             .expect("resposta JSON-RPC de aprovacao enviada ao servidor");
-        assert_eq!(reply_msg.pointer("/result/decision").and_then(Json::as_str), Some("decline"));
-        assert_eq!(pool.thread_snapshot(&idle_key).unwrap().pending_approvals, 0);
+        assert_eq!(
+            reply_msg.pointer("/result/decision").and_then(Json::as_str),
+            Some("decline")
+        );
+        assert_eq!(
+            pool.thread_snapshot(&idle_key).unwrap().pending_approvals,
+            0
+        );
     });
 }
 
@@ -1378,7 +1475,7 @@ fn adapter_runtime_pool_delega_steer_interrupt_e_responde_requisicao_de_aprovaca
 fn thread_resume_params_omitem_developer_instructions_enquanto_thread_start_inclui() {
     let params = ThreadParams {
         model: "gpt-5.3-codex",
-        role: "Você é Kairo, Dev. Contexto do projeto.",
+        role: "Você é Flint, Dev. Contexto do projeto.",
         access: Access::TextOnly,
         provider: None,
         mcp: None,
@@ -1390,7 +1487,10 @@ fn thread_resume_params_omitem_developer_instructions_enquanto_thread_start_incl
     );
 
     let resume = build_thread_resume_params("thr_123", &params);
-    assert_eq!(resume.get("threadId").and_then(Json::as_str), Some("thr_123"));
+    assert_eq!(
+        resume.get("threadId").and_then(Json::as_str),
+        Some("thr_123")
+    );
     assert!(
         resume.get("developerInstructions").is_none(),
         "thread/resume não deve reenviar developerInstructions: {resume}"

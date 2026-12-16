@@ -86,7 +86,7 @@ fn say(world: &World, project: i64, item: Option<&str>, text: &str) {
         .insert_message(
             project,
             Speaker::User,
-            Speaker::from(Agent::axiom()),
+            Speaker::from(Agent::argo()),
             text,
             1,
             None,
@@ -110,10 +110,10 @@ fn thread(world: &World, project: i64, item: &str) -> Vec<(String, String)> {
 
 fn with_cards(world: &World) -> (i64, Caller) {
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
-    world.create(&axiom, "Primeira");
-    world.create(&axiom, "Segunda");
-    (project, axiom)
+    let argo = world.agent("argo", "Argo", project);
+    world.create(&argo, "Primeira");
+    world.create(&argo, "Segunda");
+    (project, argo)
 }
 
 // Falhas que o teste cobre: contexto da task vazando conversa de outra task ou do chat direto;
@@ -129,7 +129,7 @@ fn contexto_com_item_usa_so_a_conversa_da_task() {
     say(&world, project, None, IN_DIRECT_CHAT);
     let app = world.app.handle();
 
-    let context = btw_context(app, Locale::PtBr, project, Some(CARD), "axiom");
+    let context = btw_context(app, Locale::PtBr, project, Some(CARD), "argo");
 
     assert!(context.contains(IN_TASK), "{context}");
     assert!(!context.contains(IN_OTHER_TASK), "{context}");
@@ -144,7 +144,7 @@ fn contexto_sem_item_mantem_a_conversa_recente_do_projeto() {
     say(&world, project, Some(CARD), IN_TASK);
     say(&world, project, None, IN_DIRECT_CHAT);
 
-    let context = btw_context(world.app.handle(), Locale::EnUs, project, None, "axiom");
+    let context = btw_context(world.app.handle(), Locale::EnUs, project, None, "argo");
 
     assert!(context.contains(IN_TASK), "{context}");
     assert!(context.contains(IN_DIRECT_CHAT), "{context}");
@@ -154,13 +154,13 @@ fn contexto_sem_item_mantem_a_conversa_recente_do_projeto() {
 #[test]
 fn ask_btw_com_item_grava_pergunta_e_resposta_na_thread_da_task() {
     let world = world();
-    let (project, axiom) = with_cards(&world);
+    let (project, argo) = with_cards(&world);
     let cli = FakeCli::new(ANSWER);
     use_cli(&world, &cli);
 
     let outcome = command(
         &world,
-        &axiom,
+        &argo,
         "ask_btw",
         json!({ "projectId": project, "agent": "ember", "itemId": CARD, "question": QUESTION }),
     );
@@ -182,13 +182,13 @@ fn ask_btw_com_item_grava_pergunta_e_resposta_na_thread_da_task() {
 #[test]
 fn ask_btw_sem_item_responde_sem_gravar_na_conversa() {
     let world = world();
-    let (project, axiom) = with_cards(&world);
+    let (project, argo) = with_cards(&world);
     let cli = FakeCli::new(ANSWER);
     use_cli(&world, &cli);
 
     let outcome = command(
         &world,
-        &axiom,
+        &argo,
         "ask_btw",
         json!({ "projectId": project, "agent": "ember", "question": QUESTION }),
     );
@@ -205,7 +205,7 @@ fn ask_btw_sem_item_responde_sem_gravar_na_conversa() {
 #[test]
 fn ask_btw_com_pergunta_vazia_erra_no_idioma_configurado() {
     let world = world();
-    let (project, axiom) = with_cards(&world);
+    let (project, argo) = with_cards(&world);
     let cli = FakeCli::new(ANSWER);
     use_cli(&world, &cli);
 
@@ -216,7 +216,7 @@ fn ask_btw_com_pergunta_vazia_erra_no_idioma_configurado() {
             .expect("idioma");
         let outcome = command(
             &world,
-            &axiom,
+            &argo,
             "ask_btw",
             json!({ "projectId": project, "itemId": CARD, "question": "  " }),
         );

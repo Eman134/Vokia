@@ -262,7 +262,6 @@ async function save(): Promise<void> {
             v-if="section.title === activeSection && !CUSTOM_SECTIONS.includes(section.title)"
             :title="settingsSectionLabel(section.title)"
             :description="section.description"
-            :action="section.action"
           >
             <SettingRow v-for="(item, index) in section.items" :key="index" :item="item" />
           </SettingsSection>

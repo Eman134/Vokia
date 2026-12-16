@@ -65,19 +65,19 @@ fn update_card_reescreve_a_descricao_sem_tocar_no_pedido_e_o_ajuste_do_usuario_s
 fn read_card_mostra_o_pedido_literal_no_card_e_nas_etapas_do_plano() {
     let world = world();
     let project = world.project("a");
-    let axiom = world.agent("axiom", "Axiom", project);
-    axiom.slot.begin(None, None, Some(LITERAL));
-    let card = world.create(&axiom, "Vídeo da Lola");
-    axiom.slot.end();
+    let argo = world.agent("argo", "Argo", project);
+    argo.slot.begin(None, None, Some(LITERAL));
+    let card = world.create(&argo, "Vídeo da Lola");
+    argo.slot.end();
     world.call(
-        &axiom,
+        &argo,
         "save_item_plan",
         json!({
             "item_id": card,
             "state": "vinculado",
             "proposal": "Resumo\n#lote 1|Roteiro|Roteiro pronto|Escrever cenas",
             "plan": { "id": card, "name": "Plano", "meta": "proposta aceita" },
-            "agent": "axiom"
+            "agent": "argo"
         }),
     );
     let stage = world
@@ -87,8 +87,8 @@ fn read_card_mostra_o_pedido_literal_no_card_e_nas_etapas_do_plano() {
         .map(|item| item.id)
         .expect("o plano vinculado deveria criar a etapa");
 
-    let parent_text = world.call(&axiom, "read_card", json!({ "id": card })).text;
-    let stage_text = world.call(&axiom, "read_card", json!({ "id": stage })).text;
+    let parent_text = world.call(&argo, "read_card", json!({ "id": card })).text;
+    let stage_text = world.call(&argo, "read_card", json!({ "id": stage })).text;
 
     assert!(parent_text.contains(LITERAL), "{parent_text}");
     assert!(stage_text.contains(LITERAL), "{stage_text}");

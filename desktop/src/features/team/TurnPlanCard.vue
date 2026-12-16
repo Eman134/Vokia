@@ -345,7 +345,9 @@ function stepRowClasses(status: TurnPlanStepStatus): string {
               </button>
               <button
                 type="button"
-                class="cursor-pointer rounded-sm border border-line px-1.5 py-0.5 text-tiny text-danger hover:bg-danger/10"
+                class="cursor-pointer rounded-sm border border-line px-1.5 py-0.5 text-tiny text-danger hover:bg-danger/10 focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
+                :aria-label="t('common.delete')"
+                :title="t('common.delete')"
                 @click="removePendingStep(idx)"
               >
                 ×

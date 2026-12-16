@@ -138,6 +138,17 @@ pub struct QueuedJob {
     pub queued_at: Instant,
 }
 
+impl QueuedJob {
+    pub fn new(db_id: Option<i64>, text: String, context: RequestContext) -> Self {
+        Self {
+            db_id,
+            text,
+            context,
+            queued_at: Instant::now(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WaitingReason {
@@ -154,6 +165,18 @@ pub struct WaitingDelegation {
     pub context: RequestContext,
     pub reason: WaitingReason,
     pub queued_at: Instant,
+}
+
+impl WaitingDelegation {
+    pub fn new(base: crate::events::Agent, text: String, context: RequestContext, reason: WaitingReason) -> Self {
+        Self {
+            base,
+            text,
+            context,
+            reason,
+            queued_at: Instant::now(),
+        }
+    }
 }
 
 pub const DEFAULT_DELEGATION_PING_SECS: u64 = 20;
@@ -178,6 +201,16 @@ pub struct DeferredSettlement {
     pub run_id: u64,
     pub project_id: i64,
     pub outcome: RequestOutcome,
+}
+
+impl DeferredSettlement {
+    pub fn failed(run_id: u64, project_id: i64) -> Self {
+        Self {
+            run_id,
+            project_id,
+            outcome: RequestOutcome::Failed,
+        }
+    }
 }
 
 // Uma chave presente é um fluxo em andamento; os pedidos que chegam nesse meio-tempo esperam aqui.
@@ -224,6 +257,56 @@ pub struct HeldRequest {
 }
 
 impl FlowQueue {
+    pub fn enqueue_waiting(&mut self, project_id: i64, waiting: WaitingDelegation) {
+        self.waiting.entry(project_id).or_default().push_back(waiting);
+    }
+
+    pub fn pop_waiting(&mut self, project_id: i64) -> Option<WaitingDelegation> {
+        self.waiting.get_mut(&project_id)?.pop_front()
+    }
+
+    // Agentes em Waiting (aguardando lote ou decisão humana) não consomem vaga de execução paralela.
+    pub fn active_running_count(&self, project_id: i64) -> i64 {
+        self.pending
+            .keys()
+            .filter(|key| {
+                key.project_id == project_id
+                    && self.agent_states.get(&(project_id, key.agent.clone())) != Some(&AgentState::Waiting)
+            })
+            .count() as i64
+    }
+
+    pub fn open_branch_count(&self, project_id: i64, item_id: &str) -> u32 {
+        self.open_branches
+            .get(&(project_id, item_id.to_string()))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    // Cards com trabalho vivo no projeto: turno rodando, ramo aberto ou delegação despachada.
+    pub fn active_items(&self, project_id: i64) -> Vec<&str> {
+        let running = self
+            .running
+            .iter()
+            .filter(|(key, _)| key.project_id == project_id)
+            .map(|(_, item)| item.as_str());
+        let branches = self
+            .open_branches
+            .iter()
+            .filter(|((pid, _), count)| *pid == project_id && **count > 0)
+            .map(|((_, item), _)| item.as_str());
+        let delegations = self
+            .active_delegations
+            .iter()
+            .filter(|((pid, _, _), _)| *pid == project_id)
+            .filter_map(|(_, delegation)| delegation.item_id.as_deref());
+        running
+            .chain(branches)
+            .chain(delegations)
+            .filter(|item| !item.trim().is_empty())
+            .collect()
+    }
+
     pub fn defer_wake(&mut self, project_id: i64, leader_base: Agent, wake: DeferredWake) {
         self.deferred_wakes
             .entry((project_id, leader_base))

@@ -360,7 +360,7 @@ impl SessionPool {
                 | ProviderProtocol::AntigravityStream
                 | ProviderProtocol::OpenCodeJson
                 | ProviderProtocol::GenericCli => {
-                    if let Err(err) = resolve_program_for(&agent, &candidate.command) {
+                    if let Err(err) = resolve_program_for(crate::i18n::locale_from_app(app), &agent, &candidate.command) {
                         eprintln!("CLI indisponível na pré-carga de {agent}: {err}");
                     }
                 }

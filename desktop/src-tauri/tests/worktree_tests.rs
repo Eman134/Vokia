@@ -3,7 +3,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use super::*;
+use std::collections::HashSet;
+use super::copy::{WORKTREE_INCLUDE_FILE, worktree_include_entries};
+use super::create::{CopySource, WorktreeRequest, create, create_with, create_with_options};
+use super::error::WorktreeError;
+use super::git::{can_branch, is_git_repo};
+use super::lifecycle::{CleanupOutcome, KeepReason, RemoveOutcome, Worktree, ensure, remove, sweep_dead_worktrees};
+use super::listing::{list_branches, list_worktrees};
+use super::setup_env::{WorktreeAccelerate, cargo_target_env};
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 const MAIN_BRANCH: &str = "main";
@@ -270,7 +277,7 @@ fn remover_worktree_com_commit_guarda_a_branch_e_conta_os_commits() {
 }
 
 fn cleanup_done(sandbox: &Sandbox, item: &str) -> Result<CleanupOutcome, WorktreeError> {
-    tauri::async_runtime::block_on(super::cleanup_done(&sandbox.project, &sandbox.worktrees, item))
+    tauri::async_runtime::block_on(super::lifecycle::cleanup_done(&sandbox.project, &sandbox.worktrees, item))
 }
 
 #[test]
@@ -296,7 +303,7 @@ fn concluir_card_com_commit_fora_da_main_mantem_pasta_e_branch_com_o_motivo() {
     let outcome = cleanup_done(&sandbox, "card-2").expect("limpeza");
 
     assert!(
-        matches!(&outcome, CleanupOutcome::Kept(reason) if reason.contains("1 commit")),
+        matches!(&outcome, CleanupOutcome::Kept(KeepReason::UnmergedCommits { commits: 1, .. })),
         "{outcome:?}"
     );
     assert!(worktree.path.exists());
@@ -313,7 +320,7 @@ fn concluir_card_com_alteracao_nao_commitada_mantem_tudo() {
 
     assert_eq!(
         outcome,
-        CleanupOutcome::Kept("o worktree tem alterações não commitadas".to_string())
+        CleanupOutcome::Kept(KeepReason::UncommittedChanges)
     );
     assert_eq!(read(&worktree.path.join(SHARED_FILE)), "editado\n");
     assert!(branches(&sandbox).contains(&"vokia/card-3".to_string()));

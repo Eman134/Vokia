@@ -1,0 +1,58 @@
+<script setup lang="ts">
+import { watch } from 'vue'
+import NewRequestDialog from '../features/backlog/NewRequestDialog.vue'
+import PlanDialog from '../features/backlog/PlanDialog.vue'
+import TaskItemModal from '../features/backlog/TaskItemModal.vue'
+import CelebrationOverlay from '../features/balloon/CelebrationOverlay.vue'
+import GuidedTourOverlay from '../features/onboarding/GuidedTourOverlay.vue'
+import ProviderProblemsCard from '../features/providers/ProviderProblemsCard.vue'
+import ProviderSetupDialog from '../features/providers/ProviderSetupDialog.vue'
+import ProviderUpdatePrompt from '../features/providers/ProviderUpdatePrompt.vue'
+import QuickRunDialog from '../features/quickRun/QuickRunDialog.vue'
+import { useQuickRun } from '../features/quickRun/useQuickRun'
+import GlobalSearchDialog from '../features/search/GlobalSearchDialog.vue'
+import { useGlobalSearch } from '../features/search/useGlobalSearch'
+import TerminalModelPalette from '../features/terminal/TerminalModelPalette.vue'
+import UpdatePrompt from '../features/updater/UpdatePrompt.vue'
+import CloseConfirmDialog from './CloseConfirmDialog.vue'
+
+const globalSearch = useGlobalSearch()
+const quickRun = useQuickRun()
+
+// Paletas de comando são mutuamente exclusivas para evitar sobreposição de foco e atalhos.
+watch(
+  () => globalSearch.isOpen,
+  (open) => {
+    if (open && quickRun.isOpen) quickRun.close()
+  },
+)
+watch(
+  () => quickRun.isOpen,
+  (open) => {
+    if (open && globalSearch.isOpen) globalSearch.closeDialog()
+  },
+)
+</script>
+
+<template>
+  <!-- Modais de trabalho -->
+  <NewRequestDialog />
+  <TaskItemModal />
+  <PlanDialog />
+  <ProviderSetupDialog />
+
+  <!-- Paletas rápidas (Ctrl+K / Ctrl+Shift+K / modelos) -->
+  <GlobalSearchDialog />
+  <QuickRunDialog />
+  <TerminalModelPalette />
+
+  <!-- Avisos de sistema e atualizações -->
+  <ProviderProblemsCard />
+  <ProviderUpdatePrompt />
+  <UpdatePrompt />
+
+  <!-- Onboarding, celebração e confirmação de encerramento -->
+  <CelebrationOverlay />
+  <GuidedTourOverlay />
+  <CloseConfirmDialog />
+</template>

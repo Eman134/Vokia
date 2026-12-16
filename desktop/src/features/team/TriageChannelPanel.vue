@@ -109,7 +109,7 @@ function sendAdjustment(itemId: string): void {
           variant="quiet"
           size="sm"
           :class="isSelected(item) && 'bg-surface-2 text-ink'"
-          @click="triage.selectedTriageId = item.id"
+          @press="triage.selectedTriageId = item.id"
         >
           {{ isSelected(item) ? t('team.triage.talkingHere') : t('team.triage.talk') }}
         </UiButton>
@@ -122,6 +122,7 @@ function sendAdjustment(itemId: string): void {
         <MarkdownText
           v-if="itemPlan.proposalFor(item)!.summary"
           :text="formatPlanSummary(itemPlan.proposalFor(item)!.summary)"
+          agent-mentions
           class="text-caption leading-[1.5] [&>h2]:mt-2 [&>h2]:text-caption [&>h2]:font-semibold [&>h3]:mt-1.5 [&>h3]:text-caption [&>h3]:font-semibold [&>p]:my-0.5 [&>ul]:my-1 [&>ul]:pl-4 [&>ol]:my-1 [&>ol]:pl-4"
         />
         <p class="text-meta font-medium">

@@ -5,7 +5,8 @@ use serde_json::Value as Json;
 use tokio::process::Command;
 
 use crate::claude::{
-    base_command_for_provider, classify_provider_error, Access, ClaudeError, Reply, TurnActivity, TurnUsage,
+    base_command_for_provider, classify_provider_error, Access, ClaudeError, Reply, TurnActivity,
+    TurnUsage,
 };
 use crate::mcp::McpSession;
 use crate::permissions::PermissionLevel;
@@ -104,8 +105,15 @@ pub(super) async fn run_turn(
     if let Some((session, cli_path)) = vokia_cli {
         super::inject_vokia_cli_env(&mut command, session, cli_path);
     }
-    let stdout = super::run_cli_process(command, access, pid, stdin_input, Some((provider, model)), |_| {})
-        .await?;
+    let stdout = super::run_cli_process(
+        command,
+        access,
+        pid,
+        stdin_input,
+        Some((provider, model)),
+        |_| {},
+    )
+    .await?;
     parse_output(&stdout, provider, model)
 }
 

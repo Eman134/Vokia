@@ -31,6 +31,7 @@ import { useRoster } from '../useRoster'
 import { useChannels } from '../../channels/useChannels'
 import { useComposerAttachments } from '../../attachments/useComposerAttachments'
 import { useProviders } from '../../providers/useProviders'
+import type { DeliveryMode } from './deliveryMode'
 
 // Rascunho é persistido automaticamente por contexto (conversa/barra), sobrevivendo à troca de página sem modal.
 export function useComposerSubmit(scope: ComposerScope = 'bar') {
@@ -43,7 +44,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
   const roster = useRoster()
   const providers = useProviders()
   const draftsStore = useConversationDrafts()
-  const deliveryMode = ref<'auto' | 'now' | 'queue'>('auto')
+  const deliveryMode = ref<DeliveryMode>('auto')
   const composerAttachments = useComposerAttachments()
   const projects = useProjects()
 

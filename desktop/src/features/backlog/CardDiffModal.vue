@@ -172,15 +172,16 @@ async function acceptReview() {
 <template>
   <div
     v-if="open"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
     role="dialog"
     aria-modal="true"
     @mousedown.self="emit('close')"
+    @keydown.esc.window="emit('close')"
   >
-    <div class="flex h-[82vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-xl">
+    <div class="flex h-[82vh] w-full max-w-5xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
       <header class="flex items-center justify-between border-b border-line px-4 py-3">
         <div class="flex items-center gap-3">
-          <h2 class="text-title font-semibold text-ink">
+          <h2 class="text-card-title font-semibold text-ink">
             {{ t('delivery.diff.title', { id: itemId }) }}
           </h2>
           <span v-if="report" class="font-mono text-caption text-muted">
@@ -231,12 +232,12 @@ async function acceptReview() {
           <div v-if="errorText" class="border-b border-line bg-danger/10 px-4 py-2 text-caption text-danger">
             {{ errorText }}
           </div>
-          <div class="min-h-0 flex-1 overflow-auto p-3 font-mono text-xs">
+          <div class="min-h-0 flex-1 overflow-auto p-3 font-mono text-small">
             <template v-if="selectedFile">
               <div
                 v-for="entry in patchLines"
                 :key="entry.line"
-                class="group flex items-start gap-2 rounded-xs px-1.5 py-0.5 hover:bg-surface-2"
+                class="group flex items-start gap-2 rounded-sm px-1.5 py-0.5 hover:bg-surface-2"
                 :class="{
                   'bg-ok/10 text-ink': entry.isAdd,
                   'bg-danger/10 text-ink': entry.isDel,

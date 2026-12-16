@@ -331,13 +331,13 @@ fn backlog_aggregates_interaction_count_and_last_activity_at() {
     .unwrap();
     conn.execute(
         "INSERT INTO messages (project_id, from_agent, to_agent, text, created_at, item_id) \
-         VALUES (?1, 'kairo', 'ember', 'm1', 10000, ?2), (?1, 'ember', 'kairo', 'm2', 25000, ?2)",
+         VALUES (?1, 'flint', 'ember', 'm1', 10000, ?2), (?1, 'ember', 'flint', 'm2', 25000, ?2)",
         params![p1, card.id],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO orch_handoffs (project_id, from_agent, to_agent, action, kind, item_id, return_count, created_at) \
-         VALUES (?1, 'axiom', 'kairo', 'delegar', 'implementar', ?2, 0, 30000)",
+         VALUES (?1, 'argo', 'flint', 'delegar', 'implementar', ?2, 0, 30000)",
         params![p1, card.id],
     )
     .unwrap();

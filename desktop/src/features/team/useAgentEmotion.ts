@@ -5,10 +5,10 @@ import { useUsageLimit } from '../usage/useUsageLimit'
 import { resolveAgentEmotion, type AgentEmotion } from './agentEmotion'
 import type { AgentState } from './events'
 import { useFeed } from './useFeed'
+import { USAGE_LIMIT_SENTINEL } from '../usage/usageLimitSentinel'
 
 const CELEBRATION_DURATION_MS = 4000
 const ERROR_DURATION_MS = 30_000
-const LIMIT_EXHAUSTED_TEXT = 'Limite esgotado'
 
 function isWorkingState(state: AgentState): boolean {
   return state === 'thinking' || state === 'sending'
@@ -63,7 +63,7 @@ export function useAgentEmotion(who: MaybeRefOrGetter<string>): ComputedRef<Agen
     latestAgentMessage,
     (message) => {
       clearErrorTimer()
-      if (!message || (!message.isError && message.text !== LIMIT_EXHAUSTED_TEXT)) {
+      if (!message || (!message.isError && message.text !== USAGE_LIMIT_SENTINEL)) {
         recentError.value = false
         return
       }

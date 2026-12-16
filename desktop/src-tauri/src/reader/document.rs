@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use anydoc::{ConvertError, Format};
 
 use super::{front_matter, html, ReadError};
-use crate::i18n::{tr, Locale};
+use crate::i18n::{self, Locale};
 
 // Também é o teto do /v2/parse da Firecrawl, usado como reserva para OCR.
 const MAX_FILE_BYTES: u64 = 50 * 1024 * 1024;
@@ -24,48 +24,36 @@ pub fn resolve_project_file(
         project_dir.join(requested)
     };
     let file = joined.canonicalize().map_err(|error| {
-        format!(
-            "{} {}: {error}",
-            tr(locale, "Arquivo não encontrado", "File not found"),
-            joined.display()
-        )
+        let path = joined.display().to_string();
+        let err = error.to_string();
+        i18n::format(locale, "reader.fileNotFound", &[("path", &path), ("error", &err)])
     })?;
     let inside_project = allowed_roots
         .iter()
         .filter_map(|root| root.canonicalize().ok())
         .any(|root| file.starts_with(root));
     if !inside_project {
-        return Err(tr(
-            locale,
-            "Só arquivos da pasta do projeto, dos anexos ou dos worktrees dele podem ser lidos.",
-            "Only files in the project folder, its attachments or its worktrees can be read.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "reader.outsideProject").to_string());
     }
     if !is_supported(&file) {
-        return Err(tr(
-            locale,
-            "Formato não suportado. Use PDF, Word (doc, docx), Excel (xls, xlsx, xlsb, ods), PowerPoint (ppt, pptx, odp), ODT, RTF, EPUB, CSV ou HTML.",
-            "Format not supported. Use PDF, Word (doc, docx), Excel (xls, xlsx, xlsb, ods), PowerPoint (ppt, pptx, odp), ODT, RTF, EPUB, CSV or HTML.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "reader.unsupportedFormat").to_string());
     }
     let size = file.metadata().map_err(|error| error.to_string())?.len();
     if size > MAX_FILE_BYTES {
-        return Err(tr(
-            locale,
-            "O arquivo passa de 50 MB, o limite de leitura.",
-            "The file exceeds 50 MB, the read limit.",
-        )
-        .to_string());
+        return Err(i18n::text(locale, "reader.exceedsLimit").to_string());
     }
     Ok(file)
 }
 
 pub async fn document_to_markdown(file: PathBuf) -> Result<String, ReadError> {
     tokio::task::spawn_blocking(move || {
-        let bytes = std::fs::read(&file)
-            .map_err(|error| ReadError::Failed(format!("Falha ao ler {}: {error}", file.display())))?;
+        let bytes = std::fs::read(&file).map_err(|error| {
+            ReadError::Failed(i18n::format(
+                Locale::PtBr,
+                "readerExt.readFailed",
+                &[("path", &file.display().to_string()), ("error", &error.to_string())],
+            ))
+        })?;
         let source = display_path(&file);
         if html_extension(&file) {
             let page = html::to_markdown(&String::from_utf8_lossy(&bytes), None, false);
@@ -76,11 +64,19 @@ pub async fn document_to_markdown(file: PathBuf) -> Result<String, ReadError> {
         Ok(front_matter(&source, None, &markdown))
     })
     .await
-    .map_err(|error| ReadError::Failed(format!("A conversão do documento falhou: {error}")))?
+    .map_err(|error| {
+        ReadError::Failed(i18n::format(
+            Locale::PtBr,
+            "readerExt.conversionFailed",
+            &[("error", &error.to_string())],
+        ))
+    })?
 }
 
 pub(super) fn bytes_to_markdown(bytes: &[u8], format: Option<Format>) -> Result<String, ReadError> {
-    let format = format.ok_or_else(|| ReadError::Failed("Formato de documento não reconhecido.".to_string()))?;
+    let format = format.ok_or_else(|| {
+        ReadError::Failed(i18n::text(Locale::PtBr, "readerExt.unrecognizedFormat").to_string())
+    })?;
     anydoc::to_markdown_bytes(bytes, format).map_err(convert_error)
 }
 
@@ -90,13 +86,19 @@ pub(super) fn detect_format(bytes: &[u8]) -> Option<Format> {
 
 fn convert_error(error: ConvertError) -> ReadError {
     match error {
-        ConvertError::NeedsOcr { .. } => ReadError::NeedsCloud(format!(
-            "{error}: o documento é escaneado e precisa de OCR, que só a Firecrawl faz."
+        ConvertError::NeedsOcr { .. } => ReadError::NeedsCloud(i18n::format(
+            Locale::PtBr,
+            "readerExt.needsOcr",
+            &[("error", &error.to_string())],
         )),
         ConvertError::Encrypted => {
-            ReadError::Failed("O documento está protegido por senha.".to_string())
+            ReadError::Failed(i18n::text(Locale::PtBr, "readerExt.encrypted").to_string())
         }
-        other => ReadError::Failed(format!("Não foi possível converter o documento: {other}")),
+        other => ReadError::Failed(i18n::format(
+            Locale::PtBr,
+            "readerExt.cannotConvert",
+            &[("error", &other.to_string())],
+        )),
     }
 }
 

@@ -1,6 +1,11 @@
-use super::*;
+use crate::agents::Agent;
+use crate::events::{Speaker, VokiaEvent};
+use crate::task::{TaskDefinition, TaskKind};
+use super::super::goal::Trigger;
+use super::counters::{Counters, Step, resolve};
+use super::exchange::Exchange;
+use super::turn::{Turn, final_recipient, next_turn, speech_recipient};
 use crate::i18n::Locale;
-use crate::task::TaskKind;
 
 fn agent(id: &str) -> Agent {
     Agent::from_stored(id).expect("agente")
@@ -13,7 +18,7 @@ fn definition() -> TaskDefinition {
         objetivo: "teste".to_string(),
         criterion: String::new(),
         verify: false,
-        participants: vec![agent("axiom"), agent("vexa")],
+        participants: vec![agent("argo"), agent("lumen")],
         alternate: false,
         variables: Vec::new(),
         stop: None,
@@ -22,7 +27,7 @@ fn definition() -> TaskDefinition {
 
 #[test]
 fn cls1_demanda_promovida_dinamicamente_quando_a_definicao_ganha_estrutura() {
-    let origin = agent("axiom");
+    let origin = agent("argo");
     let mut conversation = TaskDefinition {
         kind: TaskKind::Conversa,
         nova_tarefa: false,
@@ -36,7 +41,7 @@ fn cls1_demanda_promovida_dinamicamente_quando_a_definicao_ganha_estrutura() {
     };
 
     assert!(!conversation.has_task_structure());
-    conversation.participants.push(agent("vexa"));
+    conversation.participants.push(agent("lumen"));
     assert!(conversation.has_task_structure());
     conversation.promote_to_demand();
     assert_eq!(conversation.kind, TaskKind::Demanda);
@@ -45,72 +50,72 @@ fn cls1_demanda_promovida_dinamicamente_quando_a_definicao_ganha_estrutura() {
 #[test]
 fn delegacao_abre_turno_do_helper_com_o_requisitante_na_fila() {
     let definition = definition();
-    let axiom = Turn::new(agent("axiom"), "pedido", "pedido", Vec::new());
-    let delegation = (agent("vexa"), "vexa oi".to_string());
+    let argo = Turn::new(agent("argo"), "pedido", "pedido", Vec::new());
+    let delegation = (agent("lumen"), "lumen oi".to_string());
 
-    let next = next_turn(&definition, &axiom, "Oi", Some(&delegation), Locale::PtBr).expect("turno do helper");
+    let next = next_turn(&definition, &argo, "Oi", Some(&delegation), Locale::PtBr).expect("turno do helper");
 
-    assert!(next.speaker == agent("vexa"));
-    assert_eq!(next.received, "vexa oi");
-    assert!(next.requesters.len() == 1 && next.requesters[0] == agent("axiom"));
+    assert!(next.speaker == agent("lumen"));
+    assert_eq!(next.received, "lumen oi");
+    assert!(next.requesters.len() == 1 && next.requesters[0] == agent("argo"));
 }
 
 #[test]
 fn fala_com_delegacao_vai_a_quem_pediu_e_nao_ao_helper() {
     let definition = definition();
-    let axiom = Turn::new(agent("axiom"), "pedido", "pedido", Vec::new());
-    let delegation = (agent("vexa"), "vexa oi".to_string());
-    let next = next_turn(&definition, &axiom, "Oi", Some(&delegation), Locale::PtBr);
+    let argo = Turn::new(agent("argo"), "pedido", "pedido", Vec::new());
+    let delegation = (agent("lumen"), "lumen oi".to_string());
+    let next = next_turn(&definition, &argo, "Oi", Some(&delegation), Locale::PtBr);
 
-    assert!(speech_recipient(&definition, &axiom, next.as_ref()) == Speaker::User);
+    assert!(speech_recipient(&definition, &argo, next.as_ref()) == Speaker::User);
 }
 
 #[test]
 fn resposta_do_helper_sem_proximo_turno_entrega_ao_usuario_e_nao_ao_requisitante() {
     let definition = definition();
-    let vexa = Turn::new(agent("vexa"), "vexa oi", "vexa oi", vec![agent("axiom")]);
+    let lumen = Turn::new(agent("lumen"), "lumen oi", "lumen oi", vec![agent("argo")]);
 
-    let next = next_turn(&definition, &vexa, "Oi! Em que posso ajudar?", None, Locale::PtBr);
+    let next = next_turn(&definition, &lumen, "Oi! Em que posso ajudar?", None, Locale::PtBr);
 
     assert!(next.is_none());
-    assert!(speech_recipient(&definition, &vexa, None) == Speaker::User);
+    assert!(speech_recipient(&definition, &lumen, None) == Speaker::User);
 }
 
 #[test]
 fn fala_intermediaria_em_cadeia_sincrona_responde_ao_requisitante() {
     let definition = definition();
-    let vexa = Turn::new(agent("vexa"), "vexa oi", "vexa oi", vec![agent("axiom")]);
+    let lumen = Turn::new(agent("lumen"), "lumen oi", "lumen oi", vec![agent("argo")]);
     let delegation = (agent("gitta"), "gitta confere".to_string());
-    let next = next_turn(&definition, &vexa, "Vou confirmar com a Gitta.", Some(&delegation), Locale::PtBr);
+    let next = next_turn(&definition, &lumen, "Vou confirmar com a Gitta.", Some(&delegation), Locale::PtBr);
 
     assert!(next.is_some());
-    assert!(speech_recipient(&definition, &vexa, next.as_ref()) == Speaker::from(agent("axiom")));
+    assert!(speech_recipient(&definition, &lumen, next.as_ref()) == Speaker::from(agent("argo")));
     assert!(
-        final_recipient(&definition, &vexa, next.as_ref(), Some(&Agent::ember()))
-            == Speaker::from(agent("axiom"))
+        final_recipient(&definition, &lumen, next.as_ref(), Some(&Agent::ember()))
+            == Speaker::from(agent("argo"))
     );
 }
 
 #[test]
 fn sem_delegacao_nem_requisitante_a_fala_vai_ao_usuario_e_a_conversa_termina() {
     let definition = definition();
-    let axiom = Turn::new(agent("axiom"), "pedido", "pedido", Vec::new());
+    let argo = Turn::new(agent("argo"), "pedido", "pedido", Vec::new());
 
-    assert!(next_turn(&definition, &axiom, "Oi", None, Locale::PtBr).is_none());
-    assert!(speech_recipient(&definition, &axiom, None) == Speaker::User);
+    assert!(next_turn(&definition, &argo, "Oi", None, Locale::PtBr).is_none());
+    assert!(speech_recipient(&definition, &argo, None) == Speaker::User);
 }
 
-// Ember→Axiom→User e Ember→Axiom→Gitta→User: o fim de cadeia entrega ao usuário mesmo com reply_to ou requesters.
+// Ember→Argo→User e Ember→Argo→Gitta→User: o fim de cadeia entrega ao usuário mesmo com reply_to ou requesters.
 #[test]
 fn fim_de_cadeia_delegada_pelo_ember_entrega_ao_usuario() {
     let definition = definition();
     let ember = Agent::ember();
-    let axiom = Turn::new(agent("axiom"), "release", "release", Vec::new());
-    let gitta = Turn::new(agent("gitta"), "release", "release", vec![agent("axiom")]);
+    let argo = Turn::new(agent("argo"), "release", "release", Vec::new());
+    let gitta = Turn::new(agent("gitta"), "release", "release", vec![agent("argo")]);
 
-    assert!(final_recipient(&definition, &axiom, None, Some(&ember)) == Speaker::User);
+    assert!(final_recipient(&definition, &argo, None, Some(&ember)) == Speaker::User);
     assert!(final_recipient(&definition, &gitta, None, Some(&ember)) == Speaker::User);
-    assert!(final_recipient(&definition, &axiom, None, None) == Speaker::User);
+    assert!(final_recipient(&definition, &argo, None, None) == Speaker::User);
 }
 
 #[test]
@@ -118,15 +123,15 @@ fn modo_alternado_mantem_revezamento_e_entrega_ao_usuario_no_fim() {
     let mut definition = definition();
     definition.alternate = true;
     let ember = Agent::ember();
-    let axiom = Turn::new(agent("axiom"), "pedido", "pedido", Vec::new());
-    let next = next_turn(&definition, &axiom, "Minha vez.", None, Locale::PtBr).expect("próximo do revezamento");
+    let argo = Turn::new(agent("argo"), "pedido", "pedido", Vec::new());
+    let next = next_turn(&definition, &argo, "Minha vez.", None, Locale::PtBr).expect("próximo do revezamento");
 
-    assert!(next.speaker == agent("vexa"));
+    assert!(next.speaker == agent("lumen"));
     assert!(
-        final_recipient(&definition, &axiom, Some(&next), Some(&ember))
-            == Speaker::from(agent("vexa"))
+        final_recipient(&definition, &argo, Some(&next), Some(&ember))
+            == Speaker::from(agent("lumen"))
     );
-    assert!(final_recipient(&definition, &axiom, None, Some(&ember)) == Speaker::User);
+    assert!(final_recipient(&definition, &argo, None, Some(&ember)) == Speaker::User);
 }
 
 #[test]

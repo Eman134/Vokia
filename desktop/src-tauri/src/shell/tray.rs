@@ -5,12 +5,11 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, Tray
 use tauri::{App, AppHandle};
 
 use super::window::{report_window_error, show_main_window};
+use crate::i18n;
 
 pub(crate) const MAIN_TRAY_ID: &str = "main-tray";
 const TRAY_OPEN_ID: &str = "open";
 const TRAY_QUIT_ID: &str = "quit";
-const TRAY_OPEN_LABEL: &str = "Abrir Vokia";
-const TRAY_QUIT_LABEL: &str = "Sair";
 const TRAY_TOOLTIP: &str = if cfg!(debug_assertions) {
     "Vokia (dev)"
 } else {
@@ -19,14 +18,15 @@ const TRAY_TOOLTIP: &str = if cfg!(debug_assertions) {
 const QUIT_EXIT_CODE: i32 = 0;
 
 pub(crate) fn setup_tray(app: &App) -> Result<(), Box<dyn Error>> {
+    let locale = i18n::locale_from_app(app.handle());
     let icon = app
         .default_window_icon()
         .cloned()
         .ok_or("Ícone padrão da Vokia não encontrado; a bandeja não pode ser criada.")?;
-    let open = MenuItemBuilder::with_id(TRAY_OPEN_ID, TRAY_OPEN_LABEL)
+    let open = MenuItemBuilder::with_id(TRAY_OPEN_ID, i18n::text(locale, "shell.trayOpen"))
         .build(app)
         .map_err(tray_error)?;
-    let quit = MenuItemBuilder::with_id(TRAY_QUIT_ID, TRAY_QUIT_LABEL)
+    let quit = MenuItemBuilder::with_id(TRAY_QUIT_ID, i18n::text(locale, "shell.trayQuit"))
         .build(app)
         .map_err(tray_error)?;
     let menu = Menu::with_items(app, &[&open, &quit]).map_err(tray_error)?;

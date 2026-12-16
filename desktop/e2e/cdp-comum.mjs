@@ -35,6 +35,14 @@ export async function waitUntil(read, timeoutMs = 5000) {
   }
 }
 
+// O aviso de atualização dos CLIs da máquina e o tour guiado do primeiro uso abrem no canto inferior direito
+// e cobrem botões da página. Fecha os dois como o usuário faria (X do aviso, "pular" do tour).
+export async function dismissCornerOverlays(evaluate) {
+  const stores = `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s`
+  await evaluate(`${stores}.get('providers').dismissUpdatePopup()`)
+  await evaluate(`${stores}.get('guidedTour')?.skipAll()`)
+}
+
 // Devolve { ok } ou { err }: err é a string rejeitada pelo comando ou, para ProjectError, o objeto { code, message }.
 export const createInvoke = (evaluate) => (cmd, args = {}) =>
   evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)}).then((ok) => ({ ok }), (err) => ({ err: typeof err === 'object' && err !== null && !(err instanceof Error) ? err : String(err) }))`)

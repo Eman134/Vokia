@@ -71,7 +71,11 @@ export const useBalloons = defineStore('balloons', () => {
     if (item?.kind === 'moment') {
       suggestions.value.push(item)
     }
-    dismiss(id)
+    dismiss(id, false)
+  }
+
+  function markPopupRead(id: string): void {
+    useLogs().markRead(`popup:${id}`)
   }
 
   function startTimer(item: BalloonItem): void {
@@ -142,6 +146,7 @@ export const useBalloons = defineStore('balloons', () => {
     if (action === undefined || action.disabled) {
       return
     }
+    markPopupRead(id)
     clearAutoTimer(id)
     const text = await action.run?.()
     if (!items.value.some((candidate) => candidate.id === id)) {
@@ -155,7 +160,10 @@ export const useBalloons = defineStore('balloons', () => {
     confirmTimers.set(id, setTimeout(() => dismiss(id), CONFIRM_VISIBLE_MS))
   }
 
-  function dismiss(id: string): void {
+  function dismiss(id: string, markRead = true): void {
+    if (markRead) {
+      markPopupRead(id)
+    }
     clearAutoTimer(id)
     clearConfirmTimer(id)
     hoveredIds.delete(id)
@@ -164,6 +172,9 @@ export const useBalloons = defineStore('balloons', () => {
   }
 
   function dismissAll(): void {
+    for (const item of items.value) {
+      markPopupRead(item.id)
+    }
     clearAllTimers()
     hoveredIds.clear()
     confirmations.value = {}
@@ -229,6 +240,7 @@ export const useBalloons = defineStore('balloons', () => {
     act,
     dismiss,
     dismissAll,
+    markPopupRead,
     setPanelOpen,
     setHovered,
   }

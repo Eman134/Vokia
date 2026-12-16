@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
 use crate::claude::{PermissionRequest, PermissionVerdict};
-use crate::i18n::{locale_from_app, tr, Locale};
+use crate::i18n::{self, locale_from_app, Locale};
 use crate::permissions::shell_policy::allowlisted;
 use crate::permissions::PermissionGate;
 use crate::shell_runner::{self, CommandOutcome, Ending, RunError, DEFAULT_TIMEOUT, MAX_TIMEOUT};
@@ -45,16 +45,11 @@ impl Item {
 pub(in crate::mcp) async fn call(app: &AppHandle, binding: &Binding, arguments: &Value) -> Value {
     let locale = locale_from_app(app);
     let Some(shell) = binding.shell.clone() else {
-        return result(
-            tr(
-                locale,
-                "A tool shell só está disponível em projetos no nível Liberado.",
-                "The shell tool is only available in projects at the Unrestricted level.",
-            ),
-            true,
-        );
+        return result(i18n::text(locale, "mcpShell.unrestrictedOnly"), true);
     };
-    let args = match parse::<ShellArgs>(SHELL, arguments).and_then(|args| validate(args, locale)) {
+    let args = match parse::<ShellArgs>(locale, SHELL, arguments)
+        .and_then(|args| validate(args, locale))
+    {
         Ok(args) => args,
         Err(error) => return result(&error, true),
     };
@@ -66,13 +61,19 @@ pub(in crate::mcp) async fn call(app: &AppHandle, binding: &Binding, arguments: 
         .commands
         .iter()
         .map(|command| {
-            let (app, binding, shell, command) = (app.clone(), binding.clone(), shell.clone(), command.clone());
-            tauri::async_runtime::spawn(async move { execute(&app, &binding, &shell, &command, limit).await })
+            let (app, binding, shell, command) =
+                (app.clone(), binding.clone(), shell.clone(), command.clone());
+            tauri::async_runtime::spawn(async move {
+                execute(&app, &binding, &shell, &command, limit).await
+            })
         })
         .collect();
     let mut items = Vec::with_capacity(tasks.len());
     for task in tasks {
-        items.push(task.await.unwrap_or_else(|error| Item::Failed(error.to_string())));
+        items.push(
+            task.await
+                .unwrap_or_else(|error| Item::Failed(error.to_string())),
+        );
     }
     let failed = items.iter().any(|item| !item.succeeded());
     let text = args
@@ -87,24 +88,42 @@ pub(in crate::mcp) async fn call(app: &AppHandle, binding: &Binding, arguments: 
 
 fn validate(args: ShellArgs, locale: Locale) -> Result<ShellArgs, String> {
     if args.commands.is_empty() || args.commands.len() > MAX_COMMANDS {
-        return Err(format!(
-            "{} {MAX_COMMANDS}.",
-            tr(locale, "Envie de 1 a", "Send from 1 to"),
+        let max = MAX_COMMANDS.to_string();
+        return Err(i18n::format(
+            locale,
+            "mcpShell.commandCountRange",
+            &[("max", &max)],
         ));
     }
-    if args.commands.iter().any(|command| command.trim().is_empty()) {
-        return Err(tr(locale, "Comando vazio no lote.", "Empty command in the batch.").to_string());
+    if args
+        .commands
+        .iter()
+        .any(|command| command.trim().is_empty())
+    {
+        return Err(i18n::text(locale, "mcpShell.emptyCommand").to_string());
     }
-    if args.commands.iter().any(|command| command.chars().count() > COMMAND_MAX_CHARS) {
-        return Err(format!(
-            "{} {COMMAND_MAX_CHARS}.",
-            tr(locale, "Comando passa do limite de caracteres:", "Command exceeds the character limit:"),
+    if args
+        .commands
+        .iter()
+        .any(|command| command.chars().count() > COMMAND_MAX_CHARS)
+    {
+        let max = COMMAND_MAX_CHARS.to_string();
+        return Err(i18n::format(
+            locale,
+            "mcpShell.commandTooLong",
+            &[("max", &max)],
         ));
     }
     Ok(args)
 }
 
-async fn execute(app: &AppHandle, binding: &Binding, shell: &ShellAccess, command: &str, limit: Duration) -> Item {
+async fn execute(
+    app: &AppHandle,
+    binding: &Binding,
+    shell: &ShellAccess,
+    command: &str,
+    limit: Duration,
+) -> Item {
     if let PermissionVerdict::Deny(reason) = authorize(app, binding, shell, command).await {
         return Item::Denied(reason);
     }
@@ -120,7 +139,10 @@ fn shell_env_for_project(app: &AppHandle, project_id: i64) -> Vec<(String, Strin
     if let Ok(app_dir) = app.path().app_data_dir() {
         let temp_dir = app_dir.join("temp");
         let _ = std::fs::create_dir_all(&temp_dir);
-        envs.push(("VOKIA_TEMP_DIR".to_string(), temp_dir.to_string_lossy().into_owned()));
+        envs.push((
+            "VOKIA_TEMP_DIR".to_string(),
+            temp_dir.to_string_lossy().into_owned(),
+        ));
     }
     let db_state = app.state::<crate::db::DbState>();
     if let Ok(db) = db_state.require() {
@@ -136,7 +158,12 @@ fn shell_env_for_project(app: &AppHandle, project_id: i64) -> Vec<(String, Strin
     envs
 }
 
-async fn authorize(app: &AppHandle, binding: &Binding, shell: &ShellAccess, command: &str) -> PermissionVerdict {
+async fn authorize(
+    app: &AppHandle,
+    binding: &Binding,
+    shell: &ShellAccess,
+    command: &str,
+) -> PermissionVerdict {
     if allowlisted(command) {
         return PermissionVerdict::Allow;
     }
@@ -164,21 +191,19 @@ async fn authorize(app: &AppHandle, binding: &Binding, shell: &ShellAccess, comm
 
 fn describe_run_error(error: &RunError, locale: Locale) -> String {
     match error {
-        RunError::Capture(error) => format!(
-            "{} {error}",
-            tr(locale, "Falha ao preparar a captura da saída:", "Failed to prepare output capture:")
-        ),
-        RunError::Spawn(error) => format!("{} {error}", tr(locale, "Falha ao iniciar:", "Failed to start:")),
-        RunError::Wait(error) => format!(
-            "{} {error}",
-            tr(locale, "Falha ao aguardar o processo:", "Failed to wait for the process:")
-        ),
-        RunError::ShellMissing => tr(
-            locale,
-            "O comando precisa de shell e o Git Bash não foi encontrado.",
-            "The command needs a shell and Git Bash was not found.",
-        )
-        .to_string(),
+        RunError::Capture(error) => {
+            let err = error.to_string();
+            i18n::format(locale, "mcpShell.captureFailed", &[("error", &err)])
+        }
+        RunError::Spawn(error) => {
+            let err = error.to_string();
+            i18n::format(locale, "mcpShell.spawnFailed", &[("error", &err)])
+        }
+        RunError::Wait(error) => {
+            let err = error.to_string();
+            i18n::format(locale, "mcpShell.waitFailed", &[("error", &err)])
+        }
+        RunError::ShellMissing => i18n::text(locale, "mcpShell.shellMissing").to_string(),
     }
 }
 
@@ -186,7 +211,7 @@ fn render(command: &str, item: &Item, limit: Duration, locale: Locale) -> String
     let mut out = format!("$ {command}\n");
     match item {
         Item::Denied(reason) => {
-            out.push_str(tr(locale, "[negado pelo usuário]", "[denied by the user]"));
+            out.push_str(i18n::text(locale, "mcpShell.deniedByUser"));
             if let Some(reason) = reason {
                 let _ = write!(out, " {reason}");
             }
@@ -203,15 +228,19 @@ fn render(command: &str, item: &Item, limit: Duration, locale: Locale) -> String
                         let _ = writeln!(out, "[exit {code} · {elapsed} ms]");
                     }
                     None => {
-                        let _ = writeln!(out, "[{} · {elapsed} ms]", tr(locale, "encerrado por sinal", "killed by signal"));
+                        let _ = writeln!(
+                            out,
+                            "[{} · {elapsed} ms]",
+                            i18n::text(locale, "mcpShell.killedBySignal")
+                        );
                     }
                 },
                 Ending::TimedOut => {
+                    let seconds = limit.as_secs().to_string();
                     let _ = writeln!(
                         out,
-                        "[{} {} s]",
-                        tr(locale, "tempo esgotado, processo encerrado após", "timed out, process killed after"),
-                        limit.as_secs()
+                        "[{}]",
+                        i18n::format(locale, "mcpShell.timedOut", &[("seconds", &seconds)])
                     );
                 }
             }
@@ -222,7 +251,12 @@ fn render(command: &str, item: &Item, limit: Duration, locale: Locale) -> String
     out
 }
 
-fn push_stream(out: &mut String, label: Option<&str>, captured: &shell_runner::Captured, locale: Locale) {
+fn push_stream(
+    out: &mut String,
+    label: Option<&str>,
+    captured: &shell_runner::Captured,
+    locale: Locale,
+) {
     if captured.text.trim().is_empty() {
         return;
     }
@@ -232,11 +266,11 @@ fn push_stream(out: &mut String, label: Option<&str>, captured: &shell_runner::C
     out.push_str(captured.text.trim_end());
     out.push('\n');
     if captured.omitted_bytes > 0 {
+        let bytes = captured.omitted_bytes.to_string();
         let _ = writeln!(
             out,
-            "[{} {} bytes]",
-            tr(locale, "saída cortada no meio:", "output truncated in the middle:"),
-            captured.omitted_bytes
+            "[{}]",
+            i18n::format(locale, "mcpShell.truncated", &[("bytes", &bytes)])
         );
     }
 }

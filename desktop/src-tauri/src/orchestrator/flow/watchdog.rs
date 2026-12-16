@@ -28,7 +28,8 @@ use super::batch::{
     has_open_decision_for, mark_deferred_failed, resolve_card_leader,
     wake_leader_for_interruption,
 };
-use super::{drain_waiting, handle_request, load_orchestration};
+use super::waiting::drain_waiting;
+use super::{handle_request, load_orchestration};
 
 pub(crate) fn spawn_delegation_watchdog(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
@@ -251,15 +252,20 @@ pub(crate) fn schedule_done_cleanup(app: &AppHandle, project_id: i64, item_id: &
     let item = item_id.to_string();
     tauri::async_runtime::spawn(async move {
         let outcome = done_cleanup(&app, project_id, &item).await;
+        let locale = locale_from_app(&app);
         let text = match outcome {
             Ok(worktree::CleanupOutcome::Absent) => return,
-            Ok(worktree::CleanupOutcome::Removed) => format!(
-                "Limpei o worktree e a branch de {item}: estavam integrados à main e sem alterações."
+            Ok(worktree::CleanupOutcome::Removed) => format(locale, "cardWorkspace.cleanup.removed", &[("item", &item)]),
+            Ok(worktree::CleanupOutcome::Kept(reason)) => format(
+                locale,
+                "cardWorkspace.cleanup.kept",
+                &[("item", &item), ("reason", &reason.localized(locale))],
             ),
-            Ok(worktree::CleanupOutcome::Kept(reason)) => {
-                format!("Mantive o worktree de {item}: {reason}.")
-            }
-            Err(error) => format!("Não consegui limpar o worktree de {item}: {error}."),
+            Err(error) => format(
+                locale,
+                "cardWorkspace.cleanup.failed",
+                &[("item", &item), ("error", &error.to_string())],
+            ),
         };
         record_on_card(&app, project_id, &item, &text);
     });

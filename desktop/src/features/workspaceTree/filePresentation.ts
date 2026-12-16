@@ -3,6 +3,10 @@ export interface FileNameParts {
   ext: string
 }
 
+export interface ChangedFilePathParts extends FileNameParts {
+  dir: string
+}
+
 export interface FileIconSpec {
   path: string
   colorClass: string
@@ -33,6 +37,24 @@ export function splitFileName(pathOrName: string): FileNameParts {
   return {
     stem: name.slice(0, dot),
     ext: name.slice(dot),
+  }
+}
+
+/** Split a relative file path into filename stem/ext and a compact directory label. */
+export function splitChangedFilePath(path: string, maxDirSegments = 2): ChangedFilePathParts {
+  const { stem, ext } = splitFileName(path)
+  const slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
+  if (slash <= 0) {
+    return { stem, ext, dir: '' }
+  }
+  const segments = path.slice(0, slash).split(/[/\\]+/).filter(Boolean)
+  if (segments.length <= maxDirSegments) {
+    return { stem, ext, dir: segments.join('/') }
+  }
+  return {
+    stem,
+    ext,
+    dir: `…/${segments.slice(-maxDirSegments).join('/')}`,
   }
 }
 
