@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::commands::{artifact_versions, artifacts};
+use crate::commands::{artifact_versions, artifacts, prototype};
 
 use super::CommandCall;
 use super::super::dispatch::{DispatchError};
@@ -51,6 +51,18 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         }
         "duplicate_artifact" => {
             json_result(artifact_versions::duplicate_artifact_exec(app, parse_args(arguments)?))
+        }
+        "prototype_read_layers" => {
+            json_result(prototype::prototype_read_layers_exec(app, parse_args(arguments)?))
+        }
+        "prototype_find_layers" => {
+            json_result(prototype::prototype_find_layers_exec(app, parse_args(arguments)?))
+        }
+        "prototype_edit_layers" => {
+            json_result(prototype::prototype_edit_layers_exec(app, parse_args(arguments)?))
+        }
+        "prototype_put_frame" => {
+            json_result(prototype::prototype_put_frame_exec(app, parse_args(arguments)?))
         }
         _ => Err(DispatchError::UnknownCommand(name.to_string())),
     }

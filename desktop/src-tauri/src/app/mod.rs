@@ -148,6 +148,10 @@ pub(crate) fn run() {
             commands::artifact_versions::save_artifact_version,
             commands::artifact_versions::restore_artifact_version,
             commands::artifact_versions::duplicate_artifact,
+            commands::prototype::prototype_read_layers,
+            commands::prototype::prototype_find_layers,
+            commands::prototype::prototype_edit_layers,
+            commands::prototype::prototype_put_frame,
             // attachments
             commands::attachments::pick_attachment_files,
             commands::attachments::save_attachment_files,

@@ -461,6 +461,22 @@
         "description": "Duplicates an existing artifact including its tabs and content. Parameters: projectId, id.",
         "whenToUse": "To create an editable copy of an artifact."
       },
+      "prototype_read_layers": {
+        "description": "Reads the frame and layer tree of a prototype artifact with stable IDs. Parameters: projectId, id, optional frameId.",
+        "whenToUse": "To inspect layer IDs (#layerId) of a prototype before applying targeted edits."
+      },
+      "prototype_find_layers": {
+        "description": "Searches layers in a prototype artifact by text, name, or tag. Parameters: projectId, id, optional frameId/text/name/tag.",
+        "whenToUse": "To locate the exact layerId of a button, heading, or block inside a prototype."
+      },
+      "prototype_edit_layers": {
+        "description": "Applies an atomic batch of edits by layerId (set_text, set_styles, insert_layer, delete_layer, set_tokens) to a prototype, auto-saving a previous version. Parameters: projectId, id, frameId, operations, optional author/label.",
+        "whenToUse": "To update the exact layer selected by the user on the canvas without rewriting the entire prototype."
+      },
+      "prototype_put_frame": {
+        "description": "Creates or updates a frame in a prototype artifact. Parameters: projectId, id, frameId, title, optional width/height/x/y.",
+        "whenToUse": "To add a new screen (Desktop, Mobile) or adjust dimensions of an existing frame."
+      },
       "update_item_plan": {
         "description": "Rewrites the text of a proposed or accepted plan (#plano-pronto, #lote, #roteiro... protocol). Parameters: projectId, itemId, proposal, and optional expectedUpdatedAt. Preserves already-checked criteria and, on accepted plans, updates, creates, or archives stages. Returns the plan.",
         "whenToUse": "To revise a plan without starting over: read it first with get_artifact (id plano-<card>), send the full text and the read updatedAt as expectedUpdatedAt. Refuses removing stages already started."

@@ -22,6 +22,7 @@ pub(crate) mod learning;
 pub(crate) mod memory_evidence;
 pub(crate) mod orchestration;
 pub(crate) mod projects;
+pub(crate) mod prototype;
 pub(crate) mod provider_updates;
 pub(crate) mod providers;
 pub(crate) mod pty;

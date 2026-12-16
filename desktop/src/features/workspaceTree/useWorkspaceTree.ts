@@ -5,6 +5,7 @@ import { useNavigation } from '../../shell/useNavigation'
 import { useBacklog } from '../backlog/useBacklog'
 import { useProjects } from '../projects/useProjects'
 import { useFeed } from '../team/useFeed'
+import { artifactTabKey } from './store/panelTabs'
 import { useActiveFile } from './store/useActiveFile'
 import { useEditorLayout } from './store/useEditorLayout'
 import { useFileDrag } from './store/useFileDrag'
@@ -105,8 +106,16 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
 
   // Solto, o painel flutua por cima do editor que acabou de abrir: escolher arquivo nele o fixa ao lado.
   async function openFromTree(relativePath: string): Promise<void> {
-    if (!panel.pinned.value) panel.setPinned(true)
+    if (!panel.pinned.value && !panel.compact.value) panel.setPinned(true)
     await tabs.selectOpenFile(relativePath)
+  }
+
+  async function openArtifact(artifactId: string, options?: { compact?: boolean }): Promise<void> {
+    const key = artifactTabKey(artifactId)
+    await tabs.selectOpenFile(key)
+    if (options?.compact !== false) {
+      panel.setCompact(true)
+    }
   }
 
   async function saveActiveFile(content: string): Promise<boolean> {
@@ -176,6 +185,8 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   return {
     open: panel.open,
     pinned: panel.pinned,
+    compact: panel.compact,
+    panelCategory: panel.category,
     width: panel.width,
     onlyChanged,
     showHidden,
@@ -207,6 +218,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     dragOverComposer: drag.dragOverComposer,
     setDraggingFile: drag.setDraggingFile,
     startFileDrag: drag.startFileDrag,
+    startArtifactDrag: drag.startArtifactDrag,
     consumeSuppressedClick: drag.consumeSuppressedClick,
     registerComposerDropHandler: drag.registerComposerDropHandler,
     openFiles: tabs.openFiles,
@@ -223,8 +235,11 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     fileSaving: activeFile.fileSaving,
     fileError: activeFile.fileError,
     setPinned: panel.setPinned,
+    setCompact: panel.setCompact,
+    setPanelCategory: panel.setCategory,
     setWidth: panel.setWidth,
     toggleOpen: panel.toggleOpen,
+    collapseToEdge: panel.collapseToEdge,
     closePopup: panel.closePopup,
     selectProjectScope,
     selectWorktreeScope,
@@ -235,6 +250,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     openFile: tabs.openFile,
     selectOpenFile: tabs.selectOpenFile,
     openFromTree,
+    openArtifact,
     closeOpenFile: tabs.closeOpenFile,
     togglePinTab: tabs.togglePinTab,
     reorderOpenFiles: tabs.reorderOpenFiles,

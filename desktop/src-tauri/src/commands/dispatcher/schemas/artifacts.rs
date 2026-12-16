@@ -164,3 +164,58 @@ pub(in crate::commands::dispatcher) fn schema_restore_artifact_version(_locale: 
         &["projectId", "id", "versionId"],
     )
 }
+
+pub(in crate::commands::dispatcher) fn schema_prototype_read_layers(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "frameId": { "type": "string" },
+        }),
+        &["projectId", "id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_prototype_find_layers(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "frameId": { "type": "string" },
+            "text": { "type": "string" },
+            "name": { "type": "string" },
+            "tag": { "type": "string" },
+        }),
+        &["projectId", "id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_prototype_edit_layers(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "frameId": { "type": "string" },
+            "operations": { "type": "array", "items": { "type": "object" } },
+            "author": { "type": "string" },
+            "label": { "type": "string" },
+        }),
+        &["projectId", "id", "frameId", "operations"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_prototype_put_frame(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "frameId": { "type": "string" },
+            "title": { "type": "string" },
+            "width": { "type": "integer" },
+            "height": { "type": "integer" },
+            "x": { "type": "integer" },
+            "y": { "type": "integer" },
+        }),
+        &["projectId", "id", "frameId", "title"],
+    )
+}

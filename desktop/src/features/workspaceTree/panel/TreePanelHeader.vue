@@ -11,14 +11,15 @@ const tree = useWorkspaceTree()
 <template>
   <header class="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line px-3">
     <div class="flex min-w-0 items-center gap-1.5">
-      <span class="truncate text-caption font-semibold text-ink">{{ t('workspaceTree.title') }}</span>
-      <span v-if="tree.changedCount > 0" class="rounded-full bg-warn/15 px-1.5 py-0.5 font-mono text-tiny font-semibold text-warn">
+      <span class="truncate text-caption font-semibold text-ink">{{ t('workspaceTree.panelTitle') }}</span>
+      <span v-if="tree.panelCategory === 'arquivos' && tree.changedCount > 0" class="rounded-full bg-warn/15 px-1.5 py-0.5 font-mono text-tiny font-semibold text-warn">
         {{ tree.changedCount }}
       </span>
     </div>
 
     <div class="flex shrink-0 items-center gap-0.5">
       <button
+        v-if="tree.panelCategory === 'arquivos'"
         type="button"
         :class="[ICON_BTN_CLASSES, tree.onlyChanged ? ICON_BTN_ACTIVE_CLASSES : '']"
         :title="t('workspaceTree.onlyChanged')"
@@ -30,6 +31,19 @@ const tree = useWorkspaceTree()
           <circle cx="5" cy="4" r="1.5" />
           <circle cx="11" cy="12" r="1.5" />
           <path d="M5 5.5v7M11 10.5V6a2 2 0 0 0-2-2H7" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        :class="ICON_BTN_CLASSES"
+        :title="t('workspaceTree.compactPanel')"
+        :aria-label="t('workspaceTree.compactPanel')"
+        data-testid="workspace-tree-compact"
+        @click="tree.setCompact(true)"
+      >
+        <svg viewBox="0 0 24 24" class="size-3.5" v-bind="ICON_STROKE" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6" />
         </svg>
       </button>
 

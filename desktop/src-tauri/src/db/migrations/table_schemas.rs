@@ -73,7 +73,7 @@ pub(super) const ARTIFACT_DOCUMENTS_SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS artifact_documents (
         project_id INTEGER NOT NULL,
         id TEXT NOT NULL,
-        kind TEXT NOT NULL CHECK (kind IN ('documento','especificacao','checklist','arquitetura','decisao','arquivo')),
+        kind TEXT NOT NULL CHECK (kind IN ('documento','especificacao','checklist','arquitetura','decisao','arquivo','prototipo')),
         seq INTEGER NOT NULL,
         title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 200),
         summary TEXT NOT NULL DEFAULT '' CHECK (length(summary) <= 500),

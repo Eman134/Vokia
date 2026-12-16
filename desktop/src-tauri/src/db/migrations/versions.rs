@@ -259,3 +259,37 @@ pub(super) fn migrate_v34_artifact_tabs_and_versions(tx: &Transaction) -> rusqli
             ON artifact_versions(project_id, artifact_id, created_at DESC);",
     )
 }
+
+pub(super) fn migrate_v35_prototype_artifact_kind(tx: &Transaction) -> rusqlite::Result<()> {
+    let sql: String = tx.query_row(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'artifact_documents'",
+        [],
+        |row| row.get(0),
+    )?;
+    if sql.contains("'prototipo'") {
+        return Ok(());
+    }
+    tx.execute_batch("ALTER TABLE artifact_documents RENAME TO artifact_documents_v35_legacy;")?;
+    tx.execute_batch(ARTIFACT_DOCUMENTS_SCHEMA)?;
+    ensure_column(tx, "artifact_documents", "file_path", "TEXT")?;
+    ensure_column(tx, "artifact_documents", "item_id", "TEXT")?;
+    ensure_column(tx, "artifact_documents", "execution_id", "INTEGER")?;
+    ensure_column(tx, "artifact_documents", "group_id", "TEXT")?;
+    ensure_column(tx, "artifact_documents", "archived_at", "INTEGER")?;
+    ensure_column(tx, "artifact_documents", "tabs", "TEXT NOT NULL DEFAULT '[]'")?;
+    tx.execute_batch(
+        "INSERT INTO artifact_documents
+         (project_id, id, kind, seq, title, summary, body, file_path, tags, tabs, author, item_id, execution_id, group_id, archived_at, created_at, updated_at)
+         SELECT project_id, id, kind, seq, title, summary, body, file_path, tags, tabs, author, item_id, execution_id, group_id, archived_at, created_at, updated_at
+         FROM artifact_documents_v35_legacy;
+         DROP TABLE artifact_documents_v35_legacy;
+         CREATE INDEX IF NOT EXISTS artifact_documents_by_item ON artifact_documents(project_id, item_id);
+         DROP TABLE IF EXISTS search_artifacts_fts;",
+    )?;
+    super::search_fts::ensure_fts_index(
+        tx,
+        "search_artifacts_fts",
+        super::search_sql::SEARCH_ARTIFACTS_FTS_SQL,
+        super::search_sql::SEARCH_ARTIFACTS_BACKFILL_SQL,
+    )
+}

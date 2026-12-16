@@ -40,6 +40,7 @@ import CloseConfirmDialog from './shell/CloseConfirmDialog.vue'
 import WorkspaceEditorPane from './features/workspaceTree/WorkspaceEditorPane.vue'
 import WorkspaceTreeEdgeTab from './features/workspaceTree/WorkspaceTreeEdgeTab.vue'
 import WorkspaceTreePanel from './features/workspaceTree/WorkspaceTreePanel.vue'
+import PainelCompactBar from './features/workspaceTree/panel/PainelCompactBar.vue'
 import { useWorkspaceTree } from './features/workspaceTree/useWorkspaceTree'
 import UiEmpty from './ui/UiEmpty.vue'
 import { useI18n } from 'vue-i18n'
@@ -299,9 +300,10 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
           />
         </div>
       </div>
-      <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && workspaceTree.pinned" />
+      <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && workspaceTree.pinned && !workspaceTree.compact" />
+      <PainelCompactBar v-if="shellLayout.showFilesEdgeTab && workspaceTree.compact" />
     </div>
-    <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && !workspaceTree.pinned" />
+    <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && !workspaceTree.pinned && !workspaceTree.compact" />
     <WorkspaceTreeEdgeTab v-if="shellLayout.showFilesEdgeTab" />
     <ActionBar v-if="shellLayout.showActionBar && !terminalsTabActive" @compose="backlog.startRequest()" />
   </div>

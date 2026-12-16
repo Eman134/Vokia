@@ -13,6 +13,7 @@ import { useProjects } from '../projects/useProjects'
 import type { ArtifactDocument } from './artifactApi'
 import ArtifactContextMenu from './ArtifactContextMenu.vue'
 import ArtifactDocumentView from './ArtifactDocumentView.vue'
+import PrototypeCanvasView from '../prototype/PrototypeCanvasView.vue'
 import ArtifactEditorDialog from './ArtifactEditorDialog.vue'
 import { groupLabel } from './artifactsCopy'
 import ArtifactGroupSection from './page/ArtifactGroupSection.vue'
@@ -94,8 +95,11 @@ function saved(document: ArtifactDocument): void {
       <div>
         <UiButton variant="quiet" size="sm" data-testid="artifacts-back" @press="opened.back">{{ t('common.back') }}</UiButton>
       </div>
+      <div v-if="openedDocument && openedDocument.kind === 'prototipo'" class="flex min-h-[540px] flex-1 overflow-hidden rounded-md border border-line">
+        <PrototypeCanvasView :document="openedDocument" @updated="void artifacts.openDocument(openedDocument.id)" />
+      </div>
       <ArtifactDocumentView
-        v-if="openedDocument"
+        v-else-if="openedDocument"
         :document="openedDocument"
         :kind-label="kindLabelOf(openedDocument.kind)"
         @edit="openEdit"

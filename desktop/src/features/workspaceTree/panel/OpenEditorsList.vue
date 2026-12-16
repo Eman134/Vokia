@@ -1,18 +1,36 @@
 <script setup lang="ts">
-import { inject, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { moveFocusInContainer } from '../../../ui/keyboardNav'
 import UiIcon from '../../../ui/UiIcon.vue'
+import { useArtifacts } from '../../artifacts/useArtifacts'
 import { fileIconSpec, splitFileName } from '../filePresentation'
+import { isArtifactTabKey, parseArtifactTabId } from '../store/panelTabs'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 import { isListNavKey, OPEN_TREE_CONTEXT_MENU, STATUS_BADGE } from './treePanelShared'
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
+const artifacts = useArtifacts()
 const openContextMenu = inject(OPEN_TREE_CONTEXT_MENU)
 const list = ref<HTMLElement>()
 
+const artifactById = computed(() => new Map(artifacts.documents.map((item) => [item.id, item])))
 const isShown = (path: string) => path === tree.activeFilePath && tree.editorLayout !== 'collapsed'
+
+function artifactOf(key: string) {
+  const id = parseArtifactTabId(key)
+  return id ? artifactById.value.get(id) ?? null : null
+}
+
+function startItemDrag(key: string, event: PointerEvent): void {
+  const id = parseArtifactTabId(key)
+  if (id) {
+    tree.startArtifactDrag(id, artifactById.value.get(id)?.title ?? id, event)
+    return
+  }
+  tree.startFileDrag(key, event)
+}
 
 function onKeydown(event: KeyboardEvent, path: string): void {
   if (isListNavKey(event.key)) {
@@ -53,13 +71,19 @@ function onKeydown(event: KeyboardEvent, path: string): void {
           type="button"
           data-open-editor-item
           class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs text-left focus-visible:outline-2 focus-visible:outline-ink-pen"
-          :title="path"
+          :title="artifactOf(path)?.title ?? path"
           @click="tree.consumeSuppressedClick() || tree.openFromTree(path)"
-          @pointerdown="tree.startFileDrag(path, $event)"
+          @pointerdown="startItemDrag(path, $event)"
           @keydown="onKeydown($event, path)"
         >
-          <UiIcon :path="fileIconSpec(path).path" :size="13" :class="['shrink-0', fileIconSpec(path).colorClass]" />
-          <span class="flex min-w-0 flex-1 items-baseline font-mono text-[11px]">
+          <span v-if="isArtifactTabKey(path)" :class="artifactOf(path)?.kind === 'prototipo' ? 'shrink-0 text-accent' : 'shrink-0 text-muted'" aria-hidden="true">
+            {{ artifactOf(path)?.kind === 'prototipo' ? '◈' : '▤' }}
+          </span>
+          <UiIcon v-else :path="fileIconSpec(path).path" :size="13" :class="['shrink-0', fileIconSpec(path).colorClass]" />
+          <span v-if="isArtifactTabKey(path)" class="min-w-0 flex-1 truncate text-[11.5px]">
+            {{ artifactOf(path)?.title ?? parseArtifactTabId(path) }}
+          </span>
+          <span v-else class="flex min-w-0 flex-1 items-baseline font-mono text-[11px]">
             <span class="min-w-0 truncate">{{ splitFileName(path).stem }}</span>
             <span v-if="splitFileName(path).ext" class="shrink-0">{{ splitFileName(path).ext }}</span>
           </span>

@@ -119,6 +119,8 @@ pub(super) const fn default_policy_for(name: &str) -> CommandPolicy {
         "get_artifact",
         "list_artifact_groups",
         "list_artifact_versions",
+        "prototype_read_layers",
+        "prototype_find_layers",
         "read_attachment_preview",
         "list_agents",
         "available_providers",
@@ -247,6 +249,10 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
             | "save_artifact_version"
             | "restore_artifact_version"
             | "duplicate_artifact"
+            | "prototype_read_layers"
+            | "prototype_find_layers"
+            | "prototype_edit_layers"
+            | "prototype_put_frame"
             | "list_project_files"
             | "update_item_plan"
             | "import_plan"

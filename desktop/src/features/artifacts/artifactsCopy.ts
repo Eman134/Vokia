@@ -17,7 +17,7 @@ export function updatedAgo(updatedAt: number, now: number = Date.now()): string 
   return t('artifacts.updatedDays', { count: Math.floor(hours / HOURS_PER_DAY) })
 }
 
-const PLURAL_KINDS = new Set(['documento', 'especificacao', 'checklist', 'arquitetura', 'decisao'])
+const PLURAL_KINDS = new Set(['documento', 'especificacao', 'checklist', 'arquitetura', 'decisao', 'prototipo'])
 
 export function kindTabLabel(kind: string, label: string): string {
   return PLURAL_KINDS.has(kind) ? t(`artifacts.kindPlural.${kind}`) : label

@@ -35,7 +35,7 @@ const STAGE_STARTED_PATTERN = /A etapa (\S+) já foi iniciada/
 
 export const PLAN_KIND = 'plano'
 
-export type ArtifactKindId = 'documento' | 'especificacao' | 'checklist' | 'arquitetura' | 'decisao' | 'arquivo'
+export type ArtifactKindId = 'documento' | 'especificacao' | 'checklist' | 'arquitetura' | 'decisao' | 'arquivo' | 'prototipo'
 
 export interface ArtifactKindInfo {
   kind: ArtifactKindId

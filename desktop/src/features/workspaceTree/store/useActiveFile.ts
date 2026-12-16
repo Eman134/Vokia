@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { openWorkspaceFileExternal, readWorkspaceFile, revealWorkspaceFile, writeWorkspaceFile, type WorkspaceFileContent } from '../workspaceTreeApi'
+import { isArtifactTabKey } from './panelTabs'
 import { workspaceTarget, type WorkspaceContext } from './workspaceContext'
 
 // Conteúdo do arquivo em foco no editor: leitura, gravação e ações no sistema de arquivos.
@@ -13,7 +14,8 @@ export function useActiveFile(context: WorkspaceContext) {
   function activeTarget() {
     const target = workspaceTarget(context)
     const relativePath = activeFilePath.value
-    return target && relativePath ? { ...target, relativePath } : null
+    if (!target || !relativePath || isArtifactTabKey(relativePath)) return null
+    return { ...target, relativePath }
   }
 
   // Silencioso é o recarregamento de fundo: não pisca o carregando nem apaga o arquivo por uma falha pontual.

@@ -15,8 +15,8 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
 
     assert_eq!(
         artifact_cmds.len(),
-        19,
-        "devem existir 19 comandos no domínio artifacts"
+        23,
+        "devem existir 23 comandos no domínio artifacts"
     );
     for expected in [
         "update_item_plan",
@@ -25,6 +25,10 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
         "save_artifact_version",
         "restore_artifact_version",
         "duplicate_artifact",
+        "prototype_read_layers",
+        "prototype_find_layers",
+        "prototype_edit_layers",
+        "prototype_put_frame",
     ] {
         assert!(
             artifact_cmds.iter().any(|cmd| cmd["name"] == expected),
@@ -615,4 +619,77 @@ fn delete_artifact_de_plano_pelo_dispatcher_apaga_em_cascata_emite_evento_e_nao_
     assert!(again.is_err(), "excluir plano já removido deve falhar: {again:?}");
     std::thread::sleep(EVENT_SETTLE);
     assert_eq!(events.lock().unwrap().len(), 1, "falha não emite evento");
+}
+
+#[test]
+fn prototipo_cria_le_busca_edita_por_layer_id_e_salva_versao_anterior() {
+    use crate::commands::dispatcher::dispatch;
+
+    let world = world();
+    let project = world.project("proj_proto_e2e");
+
+    let created = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "create_artifact",
+        json!({
+            "projectId": project,
+            "kind": "prototipo",
+            "title": "Checkout Redesign",
+            "author": "designer"
+        }),
+    ))
+    .expect("create_artifact reconhecido")
+    .expect("create_artifact prototipo deveria funcionar");
+    let id = created["id"].as_str().expect("id do prototipo").to_string();
+
+    let read = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "prototype_read_layers",
+        json!({ "projectId": project, "id": id }),
+    ))
+    .expect("prototype_read_layers reconhecido")
+    .expect("leitura deveria funcionar");
+    assert!(read["tree"].as_str().unwrap_or("").contains("#cta-primary"));
+
+    let found = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "prototype_find_layers",
+        json!({ "projectId": project, "id": id, "tag": "button" }),
+    ))
+    .expect("prototype_find_layers reconhecido")
+    .expect("busca deveria funcionar");
+    assert_eq!(found.as_array().map(|a| a.len()), Some(1));
+    assert_eq!(found[0]["layerId"], json!("cta-primary"));
+
+    let edited = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "prototype_edit_layers",
+        json!({
+            "projectId": project,
+            "id": id,
+            "frameId": "frame-main",
+            "author": "designer",
+            "operations": [
+                { "op": "set_text", "layerId": "cta-primary", "text": "Assinar Pro" },
+                { "op": "set_styles", "layerId": "cta-primary", "styles": { "background": "#2f9e5b" } }
+            ]
+        }),
+    ))
+    .expect("prototype_edit_layers reconhecido")
+    .expect("edicao por layerId deveria funcionar");
+    assert!(edited["body"].as_str().unwrap_or("").contains("Assinar Pro"));
+
+    let versions = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "list_artifact_versions",
+        json!({ "projectId": project, "id": id }),
+    ))
+    .expect("list_artifact_versions reconhecido")
+    .expect("versoes deveriam listar");
+    assert_eq!(versions.as_array().map(|a| a.len()), Some(1));
 }

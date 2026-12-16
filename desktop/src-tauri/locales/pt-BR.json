@@ -461,6 +461,22 @@
         "description": "Duplica um artefato existente com suas abas e conteúdo. Parâmetros: projectId, id.",
         "whenToUse": "Para criar uma cópia editável de um artefato."
       },
+      "prototype_read_layers": {
+        "description": "Lê a árvore de frames e camadas de um artefato protótipo com seus IDs estáveis. Parâmetros: projectId, id, frameId opcional.",
+        "whenToUse": "Para inspecionar os IDs de camadas (#layerId) de um protótipo antes de aplicar edições pontuais."
+      },
+      "prototype_find_layers": {
+        "description": "Busca camadas em um artefato protótipo por texto, nome ou tag. Parâmetros: projectId, id, frameId/text/name/tag opcionais.",
+        "whenToUse": "Para localizar o layerId exato de um botão, título ou bloco dentro de um protótipo."
+      },
+      "prototype_edit_layers": {
+        "description": "Aplica lote atômico de edições por layerId (set_text, set_styles, insert_layer, delete_layer, set_tokens) em um protótipo, salvando versão anterior. Parâmetros: projectId, id, frameId, operations, author/label opcionais.",
+        "whenToUse": "Para alterar exatamente a camada indicada pelo usuário no canvas sem reescrever o protótipo inteiro."
+      },
+      "prototype_put_frame": {
+        "description": "Cria ou atualiza um frame em um artefato protótipo. Parâmetros: projectId, id, frameId, title, width/height/x/y opcionais.",
+        "whenToUse": "Para adicionar uma nova tela (Desktop, Mobile) ou ajustar dimensões de um frame existente."
+      },
       "update_item_plan": {
         "description": "Reescreve o texto de um plano proposto ou aceito (protocolo #plano-pronto, #lote, #roteiro...). Parâmetros: projectId, itemId, proposal e expectedUpdatedAt opcional. Mantém os critérios já marcados e, no plano aceito, atualiza, cria ou arquiva as etapas. Devolve o plano.",
         "whenToUse": "Para corrigir um plano sem refazê-lo: leia antes com get_artifact (id plano-<card>), envie o texto completo e o updatedAt lido em expectedUpdatedAt. Recusa remover etapa já iniciada."

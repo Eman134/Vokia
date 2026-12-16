@@ -2,6 +2,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { listenFileDropEvents } from '../../attachments/attachmentsApi'
 import { useProjects } from '../../projects/useProjects'
 import { fileBasename, fileIconSpec } from '../../workspaceTree/filePresentation'
+import { ARTIFACT_DROP_PREFIX } from '../../workspaceTree/store/useFileDrag'
 import { useWorkspaceTree } from '../../workspaceTree/useWorkspaceTree'
 import type { ComposerAttachments } from '../composer/composerTypes'
 
@@ -84,8 +85,17 @@ export function useWorkspaceFileDrop({ attachments, disabled, insertText }: File
   let unmounted = false
 
   onMounted(() => {
-    unregisterDropHandler = workspaceTree.registerComposerDropHandler(async (absolutePath) => {
-      if (!disabled()) insertFileMention(absolutePath)
+    unregisterDropHandler = workspaceTree.registerComposerDropHandler(async (payload) => {
+      if (disabled()) return
+      if (payload.startsWith(ARTIFACT_DROP_PREFIX)) {
+        const rest = payload.slice(ARTIFACT_DROP_PREFIX.length)
+        const sep = rest.indexOf('|')
+        const id = sep >= 0 ? rest.slice(0, sep) : rest
+        const title = sep >= 0 ? rest.slice(sep + 1) : id
+        insertText(`[${title}](artifact://${id})`)
+        return
+      }
+      insertFileMention(payload)
     })
     void listenFileDropEvents({
       onHover(over) {
