@@ -1,5 +1,6 @@
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::i18n::locale_from_app;
 use crate::provider_env::{ProviderEnvRegistry, ProviderEnvVarView};
 use crate::providers::ProviderRegistry;
 
@@ -25,6 +26,7 @@ pub(crate) fn set_provider_env_exec(
         .get(&args.id)
         .map_err(|error| error.to_string())?;
     let view = app.state::<ProviderEnvRegistry>().set_var(
+        locale_from_app(app),
         &args.id,
         &args.key,
         &args.value,

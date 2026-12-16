@@ -1,3 +1,4 @@
+use crate::i18n::{locale_from_app, Locale};
 use tauri::{AppHandle, Manager};
 
 use crate::provider_auth::{
@@ -23,9 +24,10 @@ pub(super) fn map_diagnostic_to_connection_status(state: ProviderDiagnosticState
 
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn evaluate_provider_status(
+    locale: Locale,
     config: &ProviderConfig,
 ) -> (bool, ProviderConnectionStatus, Option<String>) {
-    let diag = diagnose_provider_sync(config, None);
+    let diag = diagnose_provider_sync(locale, config, None);
     (
         diag.installed,
         map_diagnostic_to_connection_status(diag.state),
@@ -35,7 +37,7 @@ pub(crate) fn evaluate_provider_status(
 
 pub(super) fn diagnose_with_app(app: &AppHandle, config: &ProviderConfig) -> ProviderDiagnosticResult {
     let env_reg = app.try_state::<ProviderEnvRegistry>();
-    diagnose_provider_sync(config, env_reg.as_deref())
+    diagnose_provider_sync(locale_from_app(app), config, env_reg.as_deref())
 }
 
 pub(crate) fn list_providers_exec(app: &AppHandle) -> Result<Vec<ProviderWithStatus>, String> {

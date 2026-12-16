@@ -22,8 +22,8 @@ pub(super) fn split_command(locale: Locale, command: &str) -> Result<(String, Ve
     Ok((program.clone(), rest.to_vec()))
 }
 
-pub(super) fn resolve_program(command: &str) -> Result<(PathBuf, Vec<String>), String> {
-    let resolved = resolve_provider_executable(command)?;
+pub(super) fn resolve_program(locale: Locale, command: &str) -> Result<(PathBuf, Vec<String>), String> {
+    let resolved = resolve_provider_executable(locale, command)?;
     Ok((resolved.program, resolved.base_args))
 }
 

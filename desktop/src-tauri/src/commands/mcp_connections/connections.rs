@@ -83,7 +83,7 @@ pub(crate) async fn save_mcp_connection_exec(
         .iter()
         .filter(|(_, value)| !value.trim().is_empty())
     {
-        registry.set_var(&owner, key, value, true)?;
+        registry.set_var(locale_from_app(app), &owner, key, value, true)?;
     }
     for removed in previous
         .iter()

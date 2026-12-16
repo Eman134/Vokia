@@ -6,9 +6,7 @@ use rusqlite::Connection;
 use serde_json::json;
 
 use crate::commands::dispatcher::{command_domain, dispatch, list_commands};
-use crate::db::{
-    Db, ItemPlanInput, NewArtifactDocument, NewCard, NewProject, ORIGIN_FOLDER,
-};
+use crate::db::{Db, ItemPlanInput, NewArtifactDocument, NewCard, NewProject, ORIGIN_FOLDER};
 use crate::events::{Agent, Speaker};
 
 use super::{build_fts_query, GlobalSearchQuery, SearchKind};
@@ -183,8 +181,16 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
         })
         .expect("busca pós-backfill");
 
-    let cards = res.groups.iter().find(|g| g.kind == SearchKind::Cards).unwrap();
-    let plans = res.groups.iter().find(|g| g.kind == SearchKind::Plans).unwrap();
+    let cards = res
+        .groups
+        .iter()
+        .find(|g| g.kind == SearchKind::Cards)
+        .unwrap();
+    let plans = res
+        .groups
+        .iter()
+        .find(|g| g.kind == SearchKind::Plans)
+        .unwrap();
     let artifacts = res
         .groups
         .iter()
@@ -193,7 +199,11 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
     assert_eq!(cards.hits.len(), 1);
     assert_eq!(plans.hits.len(), 1);
     assert_eq!(artifacts.hits.len(), 1);
-    assert!(cards.hits[0].snippet.as_deref().unwrap_or("").contains("<mark>HMAC</mark>"));
+    assert!(cards.hits[0]
+        .snippet
+        .as_deref()
+        .unwrap_or("")
+        .contains("<mark>HMAC</mark>"));
 
     // Busca sem acento encontra "Decisão" (unicode61 remove_diacritics 2).
     let accent_res = db
@@ -206,7 +216,10 @@ fn migracao_fts5_faz_backfill_seguro_para_registros_pre_existentes() {
         })
         .expect("busca sem acento");
     assert_eq!(accent_res.groups[0].hits.len(), 1);
-    assert_eq!(accent_res.groups[0].hits[0].title, "ADR Decisão de Assinatura");
+    assert_eq!(
+        accent_res.groups[0].hits[0].title,
+        "ADR Decisão de Assinatura"
+    );
 
     // Busca em mensagem backfilled com snippet destacado.
     let msg_res = db

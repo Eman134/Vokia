@@ -126,7 +126,7 @@ fn catalogo_e_integro() {
             Transport::Http => assert!(entry.url.is_some_and(|url| url.starts_with("https://")) && entry.command.is_none(), "{}", entry.id),
             Transport::Stdio => assert!(entry.command.is_some() && entry.url.is_none(), "{}", entry.id),
         }
-        assert!(entry.secrets.iter().all(|secret| crate::provider_env::validate_env_var_name(secret.key).is_ok()));
+        assert!(entry.secrets.iter().all(|secret| crate::provider_env::validate_env_var_name(crate::i18n::Locale::PtBr, secret.key).is_ok()));
         assert!(entry.secrets.iter().filter(|secret| secret.bearer).count() <= 1);
         assert!(entry.secrets.iter().all(|secret| !secret.bearer) || entry.transport == Transport::Http);
         assert!(!entry.oauth_only || entry.secrets.is_empty(), "{}: OAuth não pede segredo", entry.id);

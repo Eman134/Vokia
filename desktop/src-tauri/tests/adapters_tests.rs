@@ -1842,7 +1842,7 @@ fn req085_evaluate_provider_status_abstract_probe() {
         display_order: None,
         builtin_seed: false,
     };
-    let (installed, status, _) = crate::commands::providers::evaluate_provider_status(&missing);
+    let (installed, status, _) = crate::commands::providers::evaluate_provider_status(crate::i18n::Locale::PtBr, &missing);
     assert!(!installed);
     assert_eq!(
         status,

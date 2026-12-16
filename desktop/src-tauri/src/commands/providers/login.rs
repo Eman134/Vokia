@@ -1,3 +1,4 @@
+use crate::i18n::locale_from_app;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::provider_auth::{
@@ -21,6 +22,7 @@ pub(crate) async fn start_provider_login_exec(
     let env_reg = app.state::<ProviderEnvRegistry>();
     let state = manager
         .start_login(
+            locale_from_app(app),
             &config,
             args.flow_id.as_deref(),
             args.api_key.as_deref(),
@@ -46,7 +48,7 @@ pub(crate) async fn submit_provider_login_code_exec(
     args: SubmitProviderLoginCodeArgs,
 ) -> Result<ProviderLoginState, String> {
     app.state::<ProviderLoginManager>()
-        .submit_code(&args.id, &args.code)
+        .submit_code(locale_from_app(app), &args.id, &args.code)
         .await
 }
 
@@ -54,7 +56,7 @@ pub(crate) fn cancel_provider_login_exec(
     app: &AppHandle,
     args: ProviderIdArgs,
 ) -> Result<ProviderLoginState, String> {
-    app.state::<ProviderLoginManager>().cancel_login(&args.id)
+    app.state::<ProviderLoginManager>().cancel_login(locale_from_app(app), &args.id)
 }
 
 pub(crate) async fn logout_provider_exec(
@@ -66,7 +68,7 @@ pub(crate) async fn logout_provider_exec(
         .get(&args.id)
         .map_err(|error| error.to_string())?;
     let env_reg = app.state::<ProviderEnvRegistry>();
-    let result = auth_logout_provider(&config, &env_reg).await?;
+    let result = auth_logout_provider(locale_from_app(app), &config, &env_reg).await?;
     if let Some(state) = app.try_state::<AppState>() {
         state.usage.invalidate_provider(&config.id);
     }

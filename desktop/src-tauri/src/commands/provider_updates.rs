@@ -232,13 +232,13 @@ async fn check_single_provider_update(
     provider: ProviderConfig,
     locale: crate::i18n::Locale,
 ) -> ProviderUpdateInfo {
-    let resolved = resolve_provider_executable(&provider.default_command).ok();
+    let resolved = resolve_provider_executable(locale, &provider.default_command).ok();
     let executable_path = resolved
         .as_ref()
         .map(|r| r.program.to_string_lossy().into_owned());
     let plan = build_update_plan(&provider, executable_path.as_deref());
 
-    let diag = diagnose_provider_sync(&provider, None);
+    let diag = diagnose_provider_sync(locale, &provider, None);
     if !diag.installed {
         return ProviderUpdateInfo {
             id: provider.id,
@@ -389,7 +389,7 @@ pub async fn install_provider_update(
     let locale = crate::i18n::locale_from_app(&app);
     let registry = app.state::<ProviderRegistry>();
     let provider = registry.get(&id).map_err(|e| e.to_string())?;
-    let prev_diag = diagnose_provider_sync(&provider, None);
+    let prev_diag = diagnose_provider_sync(locale, &provider, None);
     let previous_version = prev_diag
         .version
         .as_deref()
@@ -397,7 +397,7 @@ pub async fn install_provider_update(
         .map(|(a, b, c)| format!("{a}.{b}.{c}"))
         .or(prev_diag.version.clone());
 
-    let resolved = resolve_provider_executable(&provider.default_command).ok();
+    let resolved = resolve_provider_executable(locale, &provider.default_command).ok();
     let executable_path = resolved
         .as_ref()
         .map(|r| r.program.to_string_lossy().into_owned());
@@ -460,7 +460,7 @@ pub async fn install_provider_update(
         });
     }
 
-    let after_diag = diagnose_provider_sync(&provider, None);
+    let after_diag = diagnose_provider_sync(locale, &provider, None);
     let current_version = after_diag
         .version
         .as_deref()

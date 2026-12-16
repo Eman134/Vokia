@@ -52,7 +52,7 @@ pub(crate) async fn discover_provider_models_exec(
 }
 
 async fn discover_by_rpc(app: &AppHandle, provider: &ProviderConfig) -> Option<Result<Vec<String>, String>> {
-    let (program_path, base_args) = resolve_program(&provider.default_command).ok()?;
+    let (program_path, base_args) = resolve_program(locale_from_app(app), &provider.default_command).ok()?;
     let state = app.try_state::<AppState>()?;
     state
         .sessions
@@ -95,7 +95,7 @@ fn discover_from_cache_file(
 }
 
 async fn discover_claude_models(locale: Locale, default_command: &str) -> Result<Vec<String>, String> {
-    let (program_path, mut args) = resolve_program(default_command)?;
+    let (program_path, mut args) = resolve_program(locale, default_command)?;
     args.extend([
         "-p".to_string(),
         "--input-format".to_string(),
@@ -130,7 +130,7 @@ async fn discover_from_command(
     discovery_args: &[String],
     json_path: Option<&str>,
 ) -> Result<Vec<String>, String> {
-    let (program_path, mut args) = resolve_program(default_command)?;
+    let (program_path, mut args) = resolve_program(locale, default_command)?;
     args.extend(discovery_args.iter().cloned());
     let output = BoundedRun::new(locale, Duration::from_secs(DISCOVER_TIMEOUT_SECS))
         .run(&program_path, &args)

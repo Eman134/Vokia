@@ -26,7 +26,7 @@ pub(crate) async fn test_provider_config_exec(
     let locale = locale_from_app(app);
     let TestProviderConfigArgs { config, model } = args;
     validate_provider_config(locale, &config)?;
-    let (program_path, base_args) = match resolve_program(&config.default_command) {
+    let (program_path, base_args) = match resolve_program(locale, &config.default_command) {
         Ok(resolved) => resolved,
         Err(message) => return Ok(TestProviderResult::failed(0, OTHER_ERROR, message)),
     };

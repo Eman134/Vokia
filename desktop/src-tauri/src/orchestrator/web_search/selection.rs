@@ -37,11 +37,11 @@ impl ProviderSelectionError {
     }
 }
 
-pub(super) fn provider_statuses(providers: &[ProviderConfig]) -> ProviderStatuses {
+pub(super) fn provider_statuses(locale: Locale, providers: &[ProviderConfig]) -> ProviderStatuses {
     providers
         .iter()
         .map(|provider| {
-            let (installed, status, _) = evaluate_provider_status(provider);
+            let (installed, status, _) = evaluate_provider_status(locale, provider);
             (provider.id.clone(), installed, status)
         })
         .collect()
@@ -116,5 +116,5 @@ pub fn is_web_search_configured_for_app(app: &AppHandle) -> bool {
     let Ok(providers) = app.state::<ProviderRegistry>().list() else {
         return false;
     };
-    has_configured_web_search_backend(&settings, &providers, &provider_statuses(&providers))
+    has_configured_web_search_backend(&settings, &providers, &provider_statuses(i18n::locale_from_app(app), &providers))
 }

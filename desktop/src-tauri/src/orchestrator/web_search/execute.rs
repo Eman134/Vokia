@@ -38,7 +38,7 @@ pub async fn execute_web_search(
                 .state::<ProviderRegistry>()
                 .list()
                 .map_err(|err| err.to_string())?;
-            let statuses = provider_statuses(&providers);
+            let statuses = provider_statuses(locale, &providers);
             let provider = select_auxiliary_provider(
                 &providers,
                 &statuses,

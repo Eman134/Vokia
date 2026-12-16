@@ -1652,7 +1652,8 @@
       "requestInProgress": "Há um pedido em andamento; aguarde terminar."
     },
     "team": {
-      "emberNoQueue": "O Ember não possui fila; envie o pedido diretamente para ele delegar."
+      "emberNoQueue": "O Ember não possui fila; envie o pedido diretamente para ele delegar.",
+      "referencedMessage": "[Mensagem referenciada {label} · de: {from} · para: {to} · time: {time}]\n{text}"
     },
     "transcription": {
       "invalidBase64": "Áudio base64 inválido: {error}",
@@ -1835,6 +1836,45 @@
   "shell": {
     "trayOpen": "Abrir Vokia",
     "trayQuit": "Sair"
+  },
+  "providerEnv": {
+    "nameEmpty": "Nome da variável de ambiente não pode ficar vazio.",
+    "nameReserved": "A variável '{key}' é reservada pelo Vokia/sistema e não pode ser configurada.",
+    "nameBadFormat": "Nome de variável inválido '{key}': use apenas letras, números e '_' (sem começar por número).",
+    "providerRequired": "ID do provedor é obrigatório.",
+    "valueEmpty": "O valor da variável '{key}' não pode ficar vazio.",
+    "sealFailed": "Falha ao proteger credencial com DPAPI do Windows.",
+    "entropyFailed": "Falha ao gerar entropia: {error}"
+  },
+  "providerAuth": {
+    "freeNoLogin": "Modo gratuito disponível sem login.",
+    "flowWithoutKeyVar": "Fluxo '{flow}' do provedor '{provider}' não define variável de chave.",
+    "enterKeyValue": "Informe o valor para {name}.",
+    "keySaved": "{name} salva no cofre seguro do sistema.",
+    "loginSpawnFailed": "Falha ao iniciar login de {provider}: {error}",
+    "awaitDeviceCode": "Aguardando link e código de dispositivo da CLI...",
+    "awaitPasteCode": "Conclua a autorização no link e cole o código abaixo.",
+    "awaitBrowser": "Aguardando conclusão do login no navegador...",
+    "loginDone": "Autenticação concluída com sucesso.",
+    "loginExited": "Processo de login encerrou com código {code}.",
+    "loginWaitFailed": "Erro ao aguardar processo de login: {error}",
+    "codeRequired": "Informe o código de autenticação.",
+    "noActiveLogin": "Nenhum login ativo para '{provider}'.",
+    "stdinClosed": "O processo de login não está aceitando entrada via stdin.",
+    "codeSendFailed": "Falha ao enviar código para a CLI: {error}",
+    "noLoginRunning": "Nenhum login em andamento.",
+    "loginCancelled": "Login cancelado.",
+    "noFlows": "O provedor '{provider}' não possui fluxos de autenticação declarados.",
+    "flowNotFound": "Fluxo de autenticação '{flow}' não encontrado para '{provider}'.",
+    "executableNotAtPath": "Executável '{program}' não encontrado no caminho informado.",
+    "executableNotFound": "Executável '{program}' não encontrado no PATH nem em pastas conhecidas.",
+    "incompatible": "CLI ou banco local incompatível: {detail}",
+    "checkInstalledVersion": "verifique a versão instalada.",
+    "forbidden": "Requisição recusada (403): verifique plano ativo, permissões da conta ou rede/VPN.",
+    "unauthorized": "Credencial recusada (401). Verifique se a chave ou sessão ainda é válida.",
+    "cliNotFound": "CLI não encontrada no PATH nem em pastas conhecidas.",
+    "signedOut": "CLI instalada, mas sem autenticação detectada.",
+    "loggedOut": "Sessão de '{provider}' desconectada."
   },
   "providers": {
     "invalidJson": "JSON inválido: {error}",

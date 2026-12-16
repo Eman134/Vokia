@@ -1652,7 +1652,8 @@
       "requestInProgress": "A request is in progress; please wait for it to finish."
     },
     "team": {
-      "emberNoQueue": "Ember does not have a queue; send the request directly for delegation."
+      "emberNoQueue": "Ember does not have a queue; send the request directly for delegation.",
+      "referencedMessage": "[Referenced message {label} · from: {from} · to: {to} · time: {time}]\n{text}"
     },
     "transcription": {
       "invalidBase64": "Invalid base64 audio: {error}",
@@ -1835,6 +1836,45 @@
   "shell": {
     "trayOpen": "Open Vokia",
     "trayQuit": "Quit"
+  },
+  "providerEnv": {
+    "nameEmpty": "The environment variable name cannot be empty.",
+    "nameReserved": "The variable '{key}' is reserved by Vokia/the system and cannot be configured.",
+    "nameBadFormat": "Invalid variable name '{key}': use only letters, digits and '_' (not starting with a digit).",
+    "providerRequired": "Provider ID is required.",
+    "valueEmpty": "The value of variable '{key}' cannot be empty.",
+    "sealFailed": "Failed to protect the credential with Windows DPAPI.",
+    "entropyFailed": "Failed to generate entropy: {error}"
+  },
+  "providerAuth": {
+    "freeNoLogin": "Free mode available without login.",
+    "flowWithoutKeyVar": "Flow '{flow}' of provider '{provider}' does not define a key variable.",
+    "enterKeyValue": "Enter the value for {name}.",
+    "keySaved": "{name} saved to the system secure vault.",
+    "loginSpawnFailed": "Failed to start login for {provider}: {error}",
+    "awaitDeviceCode": "Waiting for the CLI link and device code...",
+    "awaitPasteCode": "Finish the authorization at the link and paste the code below.",
+    "awaitBrowser": "Waiting for the login to finish in the browser...",
+    "loginDone": "Authentication completed successfully.",
+    "loginExited": "Login process exited with code {code}.",
+    "loginWaitFailed": "Error waiting for the login process: {error}",
+    "codeRequired": "Enter the authentication code.",
+    "noActiveLogin": "No active login for '{provider}'.",
+    "stdinClosed": "The login process is not accepting input via stdin.",
+    "codeSendFailed": "Failed to send the code to the CLI: {error}",
+    "noLoginRunning": "No login in progress.",
+    "loginCancelled": "Login cancelled.",
+    "noFlows": "Provider '{provider}' has no authentication flows declared.",
+    "flowNotFound": "Authentication flow '{flow}' not found for '{provider}'.",
+    "executableNotAtPath": "Executable '{program}' not found at the given path.",
+    "executableNotFound": "Executable '{program}' not found on PATH or in known folders.",
+    "incompatible": "CLI or local database incompatible: {detail}",
+    "checkInstalledVersion": "check the installed version.",
+    "forbidden": "Request refused (403): check the active plan, account permissions or network/VPN.",
+    "unauthorized": "Credential refused (401). Check that the key or session is still valid.",
+    "cliNotFound": "CLI not found on PATH or in known folders.",
+    "signedOut": "CLI installed, but no authentication detected.",
+    "loggedOut": "Session for '{provider}' disconnected."
   },
   "providers": {
     "invalidJson": "Invalid JSON: {error}",

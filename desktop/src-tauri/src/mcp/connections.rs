@@ -4,6 +4,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
+use crate::i18n::Locale;
 use crate::db::{Db, DbState, SETTING_MCP_CONNECTIONS};
 use crate::provider_env::{validate_env_var_name, ProviderEnvRegistry};
 use crate::silent_process::resolve_direct_executable;
@@ -83,7 +84,7 @@ impl McpConnection {
             }
         }
         for key in self.env.keys().chain(&self.secret_keys) {
-            validate_env_var_name(key)?;
+            validate_env_var_name(Locale::PtBr, key)?;
         }
         if let Some(bearer) = &self.bearer_key {
             if self.transport != Transport::Http || !self.secret_keys.contains(bearer) {

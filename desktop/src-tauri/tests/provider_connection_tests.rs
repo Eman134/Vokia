@@ -7,6 +7,7 @@ use crate::provider_auth::{
     extract_first_url, ExecutableSource, LoginSessionPhase, ProviderDiagnosticState,
     ProviderLoginManager,
 };
+use crate::i18n::Locale;
 use crate::provider_env::{
     redact_registered_secrets, validate_env_var_name, ProviderEnvRegistry,
 };
@@ -72,7 +73,7 @@ fn ca1_diagnoses_not_installed_and_installed_signed_out_with_version() {
         builtin_seed: false,
     };
 
-    let diag_missing = diagnose_provider_sync(&missing_cfg, None);
+    let diag_missing = diagnose_provider_sync(Locale::PtBr, &missing_cfg, None);
     assert!(!diag_missing.installed);
     assert_eq!(diag_missing.state, ProviderDiagnosticState::NotInstalled);
 
@@ -98,7 +99,7 @@ fn ca1_diagnoses_not_installed_and_installed_signed_out_with_version() {
     installed_cfg.id = "fake-cli".to_string();
     installed_cfg.default_command = script_path.display().to_string();
 
-    let diag_signed_out = diagnose_provider_sync(&installed_cfg, None);
+    let diag_signed_out = diagnose_provider_sync(Locale::PtBr, &installed_cfg, None);
     assert!(diag_signed_out.installed);
     assert_eq!(
         diag_signed_out.state,
@@ -129,7 +130,7 @@ fn ca2_extracts_device_code_and_url_and_handles_free_no_login() {
 
     let rt = tokio::runtime::Runtime::new().unwrap();
     let state = rt
-        .block_on(manager.start_login(&opencode, Some("free-no-login"), None, &env_reg))
+        .block_on(manager.start_login(Locale::PtBr, &opencode, Some("free-no-login"), None, &env_reg))
         .expect("free-no-login deve concluir imediatamente");
     assert_eq!(state.phase, LoginSessionPhase::Completed);
     assert_eq!(state.kind, AuthFlowKind::FreeNoLogin);
@@ -142,7 +143,7 @@ fn ca3_sensitive_env_var_never_returns_value_and_is_redacted_in_logs() {
     let secret = "oc_super_secret_token_987654321";
 
     let saved = env_reg
-        .set_var("opencode", "OPENCODE_API_KEY", secret, true)
+        .set_var(Locale::PtBr, "opencode", "OPENCODE_API_KEY", secret, true)
         .expect("salvar variável sensível");
     assert!(saved.sensitive);
     assert!(saved.stored);
@@ -168,7 +169,7 @@ fn ca3_sensitive_env_var_never_returns_value_and_is_redacted_in_logs() {
 #[test]
 fn ca4_rejects_reserved_env_var_names() {
     for reserved in ["PATH", "path", "HOME", "VOKIA_URL", "VOKIA_TOKEN", "vokia_token", "VOKIA_CLI"] {
-        let err = validate_env_var_name(reserved)
+        let err = validate_env_var_name(Locale::PtBr, reserved)
             .expect_err(&format!("variável reservada '{reserved}' deve ser rejeitada"));
         assert!(
             err.contains("reservada"),
@@ -178,7 +179,7 @@ fn ca4_rejects_reserved_env_var_names() {
 
     let env_reg = ProviderEnvRegistry::in_memory();
     let err = env_reg
-        .set_var("claude", "VOKIA_TOKEN", "abc", false)
+        .set_var(Locale::PtBr, "claude", "VOKIA_TOKEN", "abc", false)
         .expect_err("set_var deve rejeitar VOKIA_TOKEN");
     assert!(err.contains("reservada"));
 }
@@ -189,7 +190,7 @@ fn ca5_classifies_403_distinctly_from_401_and_incompatible() {
     let opencode = registry.get("opencode").expect("opencode seed");
     let rules = opencode.auth_diagnostics.as_ref();
 
-    let err_403 = classify_auth_diagnostic_error("HTTP 403 Forbidden: plan inactive", rules);
+    let err_403 = classify_auth_diagnostic_error(Locale::PtBr, "HTTP 403 Forbidden: plan inactive", rules);
     assert_eq!(err_403.category, "forbidden_403");
     assert!(err_403.message.contains("403"));
     assert!(
@@ -198,11 +199,11 @@ fn ca5_classifies_403_distinctly_from_401_and_incompatible() {
         err_403.message
     );
 
-    let err_401 = classify_auth_diagnostic_error("HTTP 401 Unauthorized: invalid_api_key", rules);
+    let err_401 = classify_auth_diagnostic_error(Locale::PtBr, "HTTP 401 Unauthorized: invalid_api_key", rules);
     assert_eq!(err_401.category, "unauthorized_401");
     assert!(err_401.message.contains("401"));
 
-    let err_db = classify_auth_diagnostic_error("SQLite database schema version is newer version", rules);
+    let err_db = classify_auth_diagnostic_error(Locale::PtBr, "SQLite database schema version is newer version", rules);
     assert_eq!(err_db.category, "incompatible");
 }
 
@@ -305,4 +306,35 @@ fn read_or_seed_restores_builtin_protocol_and_transport() {
     assert!(restored.supports_mcp);
     assert_eq!(restored.tool_transport, Some(ToolTransport::McpNative));
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn login_and_diagnostic_messages_follow_the_requested_locale() {
+    let manager = ProviderLoginManager::default();
+    let empty = tauri::async_runtime::block_on(manager.submit_code(Locale::EnUs, "x", "  ")).unwrap_err();
+    assert_eq!(empty, "Enter the authentication code.");
+    let missing = tauri::async_runtime::block_on(manager.submit_code(Locale::PtBr, "x", "123")).unwrap_err();
+    assert_eq!(missing, "Nenhum login ativo para 'x'.");
+
+    let idle = manager.cancel_login(Locale::EnUs, "x").unwrap();
+    assert_eq!(idle.message.as_deref(), Some("No login in progress."));
+
+    let forbidden = classify_auth_diagnostic_error(Locale::EnUs, "HTTP 403 Forbidden", None);
+    assert!(forbidden.message.starts_with("Request refused (403)"), "{}", forbidden.message);
+    let unauthorized = classify_auth_diagnostic_error(Locale::PtBr, "401 unauthorized", None);
+    assert!(unauthorized.message.starts_with("Credencial recusada (401)"), "{}", unauthorized.message);
+
+    let not_found = crate::provider_auth::resolve_provider_executable(Locale::EnUs, "vokia-cli-que-nao-existe-xyz").unwrap_err();
+    assert!(not_found.starts_with("Executable 'vokia-cli-que-nao-existe-xyz' not found on PATH"), "{not_found}");
+}
+
+#[test]
+fn env_var_errors_follow_the_requested_locale() {
+    let reserved = validate_env_var_name(Locale::EnUs, "PATH").unwrap_err();
+    assert_eq!(reserved, "The variable 'PATH' is reserved by Vokia/the system and cannot be configured.");
+    let empty = validate_env_var_name(Locale::PtBr, "  ").unwrap_err();
+    assert_eq!(empty, "Nome da variável de ambiente não pode ficar vazio.");
+    let registry = ProviderEnvRegistry::in_memory();
+    let blank = registry.set_var(Locale::EnUs, "claude", "FOO", "  ", false).unwrap_err();
+    assert_eq!(blank, "The value of variable 'FOO' cannot be empty.");
 }
