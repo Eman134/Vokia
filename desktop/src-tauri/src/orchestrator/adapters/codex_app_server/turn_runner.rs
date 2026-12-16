@@ -1,25 +1,23 @@
 use std::path::Path;
-use std::sync::PoisonError;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::PoisonError;
 use std::time::{Duration, Instant};
 
 use tokio::time::timeout;
 
 use crate::agents::Agent;
-use crate::claude::{
-    Access, ClaudeError, Reply,
-};
+use crate::claude::{Access, ClaudeError, Reply};
 use crate::mcp::McpSession;
 use crate::orchestrator::session_pool::NO_PID;
 use crate::permissions::PermissionGate;
 use crate::providers::ProviderConfig;
 use crate::session_key::SessionKey;
 
+use super::super::ConsoleSink;
 use super::collector::CumulativeTokenCheckpoint;
 use super::errors::{enrich_code_mode_error, is_thread_not_found_error};
 use super::process::{CodexIdleConfig, ServerKey};
 use super::sessions::{CodexIdleSessions, CodexThreadEntry, ThreadLifecycleState};
-use super::super::ConsoleSink;
 use super::thread_params::ThreadParams;
 
 /// Testa conectividade com `codex app-server` executando handshake + `model/list` + turno ping leve.
@@ -61,7 +59,6 @@ pub async fn test_connection(
     }
 }
 impl CodexIdleSessions {
-
     /// Executa um turno persistente reutilizando o `codex app-server` compartilhado e
     /// retomando o `thread_id` (em memória ou persistido no SQLite) via `thread/resume`.
     #[allow(clippy::too_many_arguments)]
@@ -130,40 +127,41 @@ impl CodexIdleSessions {
             mcp,
         };
 
-        let (thread_id, resumed_existing, initial_checkpoint) = if let Some(tid) = candidate_thread_id {
-            if already_loaded_in_server {
-                let cp = compatible_existing
-                    .as_ref()
-                    .map(|e| e.cumulative_usage)
-                    .unwrap_or_default();
-                (tid, true, cp)
-            } else {
-                match client
-                    .thread_resume(&tid, &thread_params, self.config.rpc_timeout)
-                    .await
-                {
-                    Ok(resumed_id) => {
-                        let cp = compatible_existing
-                            .as_ref()
-                            .map(|e| e.cumulative_usage)
-                            .unwrap_or_default();
-                        (resumed_id, true, cp)
+        let (thread_id, resumed_existing, initial_checkpoint) =
+            if let Some(tid) = candidate_thread_id {
+                if already_loaded_in_server {
+                    let cp = compatible_existing
+                        .as_ref()
+                        .map(|e| e.cumulative_usage)
+                        .unwrap_or_default();
+                    (tid, true, cp)
+                } else {
+                    match client
+                        .thread_resume(&tid, &thread_params, self.config.rpc_timeout)
+                        .await
+                    {
+                        Ok(resumed_id) => {
+                            let cp = compatible_existing
+                                .as_ref()
+                                .map(|e| e.cumulative_usage)
+                                .unwrap_or_default();
+                            (resumed_id, true, cp)
+                        }
+                        Err(err) if is_thread_not_found_error(&err.to_string()) => {
+                            let fresh_id = client
+                                .thread_start(&thread_params, self.config.rpc_timeout)
+                                .await?;
+                            (fresh_id, false, CumulativeTokenCheckpoint::default())
+                        }
+                        Err(err) => return Err(err),
                     }
-                    Err(err) if is_thread_not_found_error(&err.to_string()) => {
-                        let fresh_id = client
-                            .thread_start(&thread_params, self.config.rpc_timeout)
-                            .await?;
-                        (fresh_id, false, CumulativeTokenCheckpoint::default())
-                    }
-                    Err(err) => return Err(err),
                 }
-            }
-        } else {
-            let fresh_id = client
-                .thread_start(&thread_params, self.config.rpc_timeout)
-                .await?;
-            (fresh_id, false, CumulativeTokenCheckpoint::default())
-        };
+            } else {
+                let fresh_id = client
+                    .thread_start(&thread_params, self.config.rpc_timeout)
+                    .await?;
+                (fresh_id, false, CumulativeTokenCheckpoint::default())
+            };
 
         let prompt = if resumed_existing {
             follow_up_message

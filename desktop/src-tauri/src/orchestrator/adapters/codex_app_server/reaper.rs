@@ -5,8 +5,10 @@ use std::time::{Duration, Instant};
 use crate::agents::{is_agent_or_replica, Agent};
 use crate::session_key::SessionKey;
 
-use super::process::{ServerKey, terminate_process_tree};
-use super::sessions::{CodexIdleSessions, CodexThreadEntry, ReapReport, ServerLifecycleState, ThreadLifecycleState};
+use super::process::{terminate_process_tree, ServerKey};
+use super::sessions::{
+    CodexIdleSessions, CodexThreadEntry, ReapReport, ServerLifecycleState, ThreadLifecycleState,
+};
 
 pub(super) fn paths_match_or_descend(cwd: &Path, target: &Path) -> bool {
     let normalize = |p: &Path| {
@@ -20,7 +22,6 @@ pub(super) fn paths_match_or_descend(cwd: &Path, target: &Path) -> bool {
     a == b || a.starts_with(&format!("{b}/"))
 }
 impl CodexIdleSessions {
-
     /// Executa coleta de ociosidade:
     /// 1) Envia `thread/unsubscribe` após 5 min sem turno ativo, aprovação pendente, pergunta aberta ou terminal em background (mantendo `thread_id` recuperável).
     /// 2) Encerra `codex app-server` após 30 min sem uso (preservando o cache MCP em memória antes disso).
@@ -73,9 +74,7 @@ impl CodexIdleSessions {
             let threads = self.threads.lock().unwrap_or_else(PoisonError::into_inner);
             threads
                 .values()
-                .filter(|entry| {
-                    entry.is_protected_from_unload() || external_busy(&entry.key)
-                })
+                .filter(|entry| entry.is_protected_from_unload() || external_busy(&entry.key))
                 .map(|entry| entry.server_key.clone())
                 .collect()
         };

@@ -11,11 +11,13 @@ use crate::orchestrator::turn_plan::plan_from_acp_notification;
 use crate::orchestrator::work_steps::WorkStepCollector;
 use crate::permissions::PermissionGate;
 
-use super::permissions::handle_permission_request;
-use super::prompt::PromptContext;
 use super::super::terminal::{wait_for_terminal_exit, AcpTerminalManager, TerminalOutputUpdate};
 use super::super::transport::{AcpTransport, IncomingRpc};
-use super::tool_updates::{apply_terminal_output_update, apply_tool_call_update, record_terminal_link};
+use super::permissions::handle_permission_request;
+use super::prompt::PromptContext;
+use super::tool_updates::{
+    apply_terminal_output_update, apply_tool_call_update, record_terminal_link,
+};
 use super::usage::{extract_content_text, extract_usage_from_result};
 
 const SESSION_UPDATE_METHOD: &str = "session/update";
@@ -58,25 +60,42 @@ impl PromptCollector {
         }
     }
 
-    pub(super) async fn handle(&mut self, transport: &AcpTransport, msg: IncomingRpc, ctx: PromptContext<'_>) {
+    pub(super) async fn handle(
+        &mut self,
+        transport: &AcpTransport,
+        msg: IncomingRpc,
+        ctx: PromptContext<'_>,
+    ) {
         match msg {
             IncomingRpc::Notification { method, params } if method == SESSION_UPDATE_METHOD => {
                 self.on_session_update(params, ctx.console);
             }
             IncomingRpc::Notification { .. } => {}
             IncomingRpc::Request { id, method, params } => {
-                self.on_request(transport, id, &method, &params, ctx.access, ctx.gate).await;
+                self.on_request(transport, id, &method, &params, ctx.access, ctx.gate)
+                    .await;
             }
         }
     }
 
-    pub(super) fn on_terminal_output(&mut self, update: TerminalOutputUpdate, console: Option<&ConsoleSink<'_>>) {
-        apply_terminal_output_update(update, &self.tool_terminal_map, &mut self.activity, &mut self.tool_index, console);
+    pub(super) fn on_terminal_output(
+        &mut self,
+        update: TerminalOutputUpdate,
+        console: Option<&ConsoleSink<'_>>,
+    ) {
+        apply_terminal_output_update(
+            update,
+            &self.tool_terminal_map,
+            &mut self.activity,
+            &mut self.tool_index,
+            console,
+        );
     }
 
     fn on_session_update(&mut self, params: Json, console: Option<&ConsoleSink<'_>>) {
         let now = Instant::now();
-        let elapsed_ms = (now.saturating_duration_since(self.last_at).as_millis() as u64).max(MIN_STEP_ELAPSED_MS);
+        let elapsed_ms = (now.saturating_duration_since(self.last_at).as_millis() as u64)
+            .max(MIN_STEP_ELAPSED_MS);
         self.last_at = now;
 
         let envelope = json!({ "method": SESSION_UPDATE_METHOD, "params": params });
@@ -101,7 +120,12 @@ impl PromptCollector {
             "agent_thought_chunk" => self.on_thought_chunk(update, elapsed_ms, console),
             "tool_call" | "tool_call_update" => {
                 record_terminal_link(update, &mut self.tool_terminal_map);
-                apply_tool_call_update(update, &mut self.activity, &mut self.tool_index, &mut self.work_steps);
+                apply_tool_call_update(
+                    update,
+                    &mut self.activity,
+                    &mut self.tool_index,
+                    &mut self.work_steps,
+                );
                 self.publish(console);
             }
             "usage_update" => {
@@ -113,7 +137,12 @@ impl PromptCollector {
         }
     }
 
-    fn on_message_chunk(&mut self, update: &Json, elapsed_ms: u64, console: Option<&ConsoleSink<'_>>) {
+    fn on_message_chunk(
+        &mut self,
+        update: &Json,
+        elapsed_ms: u64,
+        console: Option<&ConsoleSink<'_>>,
+    ) {
         let Some(chunk) = extract_content_text(update) else {
             return;
         };
@@ -125,7 +154,12 @@ impl PromptCollector {
         }
     }
 
-    fn on_thought_chunk(&mut self, update: &Json, elapsed_ms: u64, console: Option<&ConsoleSink<'_>>) {
+    fn on_thought_chunk(
+        &mut self,
+        update: &Json,
+        elapsed_ms: u64,
+        console: Option<&ConsoleSink<'_>>,
+    ) {
         let activity = &mut self.activity;
         if let Some(chunk) = extract_content_text(update) {
             match &mut activity.thinking_text {
@@ -156,7 +190,9 @@ impl PromptCollector {
         gate: Option<&PermissionGate<'_>>,
     ) {
         let result = match method {
-            "session/request_permission" => Ok(handle_permission_request(params, access, gate).await),
+            "session/request_permission" => {
+                Ok(handle_permission_request(params, access, gate).await)
+            }
             "terminal/create" => self.terminals.create(params),
             "terminal/output" => self.terminals.output(params),
             "terminal/kill" => self.terminals.kill(params),
@@ -173,7 +209,10 @@ impl PromptCollector {
                 }
                 Err(error) => Err(error),
             },
-            _ => Err((JSONRPC_METHOD_NOT_FOUND, format!("método não suportado: {method}"))),
+            _ => Err((
+                JSONRPC_METHOD_NOT_FOUND,
+                format!("método não suportado: {method}"),
+            )),
         };
         let _ = match result {
             Ok(res) => transport.respond(id, res).await,

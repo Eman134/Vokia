@@ -3,8 +3,7 @@ use std::time::Duration;
 use serde_json::Value as Json;
 
 use crate::claude::{
-    ConsoleKind, ConsoleLine, ToolActivity,
-    ToolCategory, ToolStatus, tool_args_summary,
+    tool_args_summary, ConsoleKind, ConsoleLine, ToolActivity, ToolCategory, ToolStatus,
 };
 use crate::orchestrator::step_labels::label_for_codex_item;
 
@@ -14,14 +13,19 @@ pub(super) const COMMAND_OUTPUT_TAIL_CHARS: usize = 2000;
 pub(super) const COMMAND_OUTPUT_EMIT_INTERVAL: Duration = Duration::from_millis(250);
 
 pub(super) fn json_u64_any(obj: &Json, keys: &[&str]) -> Option<u64> {
-    keys.iter().find_map(|key| obj.get(*key).and_then(Json::as_u64))
+    keys.iter()
+        .find_map(|key| obj.get(*key).and_then(Json::as_u64))
 }
 
 pub(super) fn parse_tool_status(item: &Json, completed: bool) -> ToolStatus {
     match item
         .get("status")
         .and_then(Json::as_str)
-        .unwrap_or(if completed { "completed" } else { "in_progress" })
+        .unwrap_or(if completed {
+            "completed"
+        } else {
+            "in_progress"
+        })
         .to_ascii_lowercase()
         .as_str()
     {
@@ -78,7 +82,6 @@ pub(super) fn tail_chars(text: &str, max_chars: usize) -> String {
     }
 }
 impl CodexTurnCollector {
-
     pub(super) fn handle_item_event(
         &mut self,
         item: &Json,

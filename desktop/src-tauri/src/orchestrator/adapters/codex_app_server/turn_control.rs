@@ -5,7 +5,8 @@ use tokio::sync::mpsc;
 use tokio::time::timeout;
 
 use crate::claude::{
-    timeout_for, Access, ClaudeError, ConsoleLine, PermissionRequest, PermissionVerdict, Reply, TurnActivity,
+    timeout_for, Access, ClaudeError, ConsoleLine, PermissionRequest, PermissionVerdict, Reply,
+    TurnActivity,
 };
 use crate::orchestrator::turn_plan::TurnPlan;
 use crate::permissions::PermissionGate;
@@ -14,13 +15,17 @@ use crate::session_key::SessionKey;
 use crate::usage::model::ProviderPlanUsage;
 use crate::usage::now_millis as usage_now_millis;
 
+use super::super::ConsoleSink;
 use super::collector::{CodexTurnCollector, CumulativeTokenCheckpoint, TurnEventCallbacks};
 use super::errors::classify_app_server_error;
 use super::rpc::{CodexRpcClient, ServerEvent};
 use super::sessions::CodexIdleSessions;
-use super::super::ConsoleSink;
 
-pub(super) fn permission_request_from_codex(id: &Json, method: &str, params: &Json) -> PermissionRequest {
+pub(super) fn permission_request_from_codex(
+    id: &Json,
+    method: &str,
+    params: &Json,
+) -> PermissionRequest {
     let req_id = match id {
         Json::String(s) => s.clone(),
         other => other.to_string(),
@@ -40,7 +45,6 @@ pub(super) fn permission_request_from_codex(id: &Json, method: &str, params: &Js
     }
 }
 impl CodexIdleSessions {
-
     #[allow(clippy::too_many_arguments)]
     pub(super) async fn drive_turn_loop(
         &self,

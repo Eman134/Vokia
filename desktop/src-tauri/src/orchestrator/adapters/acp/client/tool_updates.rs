@@ -3,8 +3,7 @@ use std::collections::HashMap;
 use serde_json::Value as Json;
 
 use crate::claude::{
-    ToolActivity, ToolCategory, ToolStatus, TurnActivity,
-    tool_args_summary, unwrap_mcp_proxy,
+    tool_args_summary, unwrap_mcp_proxy, ToolActivity, ToolCategory, ToolStatus, TurnActivity,
 };
 use crate::orchestrator::adapters::ConsoleSink;
 use crate::orchestrator::step_labels::label_for_tool;
@@ -135,7 +134,10 @@ impl ToolCall {
         let parsed_input = raw_input_val
             .and_then(Json::as_str)
             .and_then(|s| serde_json::from_str::<Json>(s).ok());
-        let raw_input = parsed_input.as_ref().or(raw_input_val).unwrap_or(&Json::Null);
+        let raw_input = parsed_input
+            .as_ref()
+            .or(raw_input_val)
+            .unwrap_or(&Json::Null);
         // O kind do proxy ("execute") diria comando; com o nome real, a categoria sai do prefixo mcp__.
         let proxied = unwrap_mcp_proxy(name, raw_input);
         let (name, input, kind) = match &proxied {
@@ -168,7 +170,9 @@ impl ToolCall {
             existing.name = self.name.clone();
             existing.category = self.category;
         }
-        if (existing.target == existing.name || existing.target == UNKNOWN_TOOL) && self.target != self.name {
+        if (existing.target == existing.name || existing.target == UNKNOWN_TOOL)
+            && self.target != self.name
+        {
             existing.target = self.target.clone();
         }
         if existing.args.is_none() {
@@ -225,7 +229,12 @@ impl ToolCall {
 
     fn step_label(&self, update: &Json) -> Option<String> {
         label_for_tool(&self.name, &self.input)
-            .or_else(|| update.get("title").and_then(Json::as_str).map(str::to_string))
+            .or_else(|| {
+                update
+                    .get("title")
+                    .and_then(Json::as_str)
+                    .map(str::to_string)
+            })
             .or_else(|| Some(self.name.clone()))
     }
 }
@@ -325,15 +334,22 @@ pub(super) fn infer_tool_category(kind: Option<&str>, name: &str) -> ToolCategor
                 ToolCategory::App
             } else if lower.starts_with("mcp__") {
                 ToolCategory::Mcp
-            } else if lower.contains("bash") || lower.contains("exec") || lower.contains("command") {
+            } else if lower.contains("bash") || lower.contains("exec") || lower.contains("command")
+            {
                 ToolCategory::Command
             } else if lower.contains("edit") || lower.contains("write") {
                 ToolCategory::Edit
             } else if lower.contains("read") {
                 ToolCategory::Read
-            } else if lower.contains("list_dir") || lower.contains("find_by_name") || lower == "glob" {
+            } else if lower.contains("list_dir")
+                || lower.contains("find_by_name")
+                || lower == "glob"
+            {
                 ToolCategory::List
-            } else if lower.contains("grep") || lower.contains("search_web") || lower.contains("web_search") {
+            } else if lower.contains("grep")
+                || lower.contains("search_web")
+                || lower.contains("web_search")
+            {
                 if lower.contains("web") {
                     ToolCategory::Web
                 } else {

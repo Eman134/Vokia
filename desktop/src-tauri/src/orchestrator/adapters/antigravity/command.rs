@@ -1,0 +1,83 @@
+use std::path::Path;
+
+use tokio::process::Command;
+
+use crate::claude::{base_command_for_provider, Access};
+use crate::permissions::PermissionLevel;
+
+#[cfg_attr(not(test), allow(dead_code))] // usado só nos testes
+pub(crate) fn build_command(
+    program: &Path,
+    user_args: &[String],
+    role: &str,
+    model: &str,
+    access: Access<'_>,
+    message: &str,
+) -> Command {
+    build_command_with_resume(program, user_args, role, model, access, message, None)
+}
+
+pub(super) fn build_stdin_content(
+    role: &str,
+    message: &str,
+    resume_conversation: Option<&str>,
+) -> String {
+    if resume_conversation.is_some_and(|id| !id.trim().is_empty()) {
+        message.to_string()
+    } else {
+        format!("{role}\n\n{message}")
+    }
+}
+
+pub(crate) fn build_command_with_resume(
+    program: &Path,
+    user_args: &[String],
+    _role: &str,
+    model: &str,
+    access: Access<'_>,
+    _message: &str,
+    resume_conversation: Option<&str>,
+) -> Command {
+    let mut command = base_command_for_provider(program, "antigravity");
+    command.kill_on_drop(true);
+    command.args(user_args);
+    command.args([
+        "--print",
+        "",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--model",
+        model,
+        "--disable-slash-commands",
+    ]);
+    if let Some(conv_id) = resume_conversation.map(str::trim).filter(|s| !s.is_empty()) {
+        command.args(["--conversation", conv_id]);
+    }
+    match access {
+        Access::TextOnly => {
+            command.args(["--sandbox", "--mode", "plan"]);
+        }
+        Access::Project(project) => {
+            command.current_dir(project.dir);
+            command.arg("--add-dir").arg(project.dir);
+            command.arg("--add-dir").arg(project.attachments);
+            for extra_dir in project.extra_dirs {
+                command.arg("--add-dir").arg(extra_dir);
+            }
+            match project.level {
+                PermissionLevel::Leitura => {
+                    command.args(["--sandbox", "--mode", "plan"]);
+                }
+                PermissionLevel::Edicao => {
+                    command.args(["--sandbox", "--mode", "accept-edits"]);
+                }
+                PermissionLevel::Liberado => {
+                    command.arg("--dangerously-skip-permissions");
+                }
+            }
+        }
+    }
+    command
+}

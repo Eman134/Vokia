@@ -1,9 +1,6 @@
 use serde_json::{json, Value as Json};
 
-use crate::claude::{
-    Access, PermissionRequest,
-    PermissionVerdict,
-};
+use crate::claude::{Access, PermissionRequest, PermissionVerdict};
 use crate::permissions::{PermissionGate, PermissionLevel};
 
 pub(super) async fn handle_permission_request(
@@ -65,7 +62,9 @@ pub(super) async fn handle_permission_request(
             })
         }
         PermissionVerdict::Deny(_) => {
-            if let Some(reject_id) = pick_option_id(&options, &["reject_once", "reject_always", "deny"]) {
+            if let Some(reject_id) =
+                pick_option_id(&options, &["reject_once", "reject_always", "deny"])
+            {
                 json!({
                     "outcome": {
                         "outcome": "selected",

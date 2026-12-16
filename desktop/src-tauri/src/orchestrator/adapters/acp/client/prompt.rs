@@ -2,17 +2,22 @@ use std::time::Duration;
 
 use serde_json::{json, Value as Json};
 
-use crate::claude::{classify_provider_error, timeout_for, Access, ClaudeError, Reply, ToolStatus, TurnActivity, TurnUsage};
+use crate::claude::{
+    classify_provider_error, timeout_for, Access, ClaudeError, Reply, ToolStatus, TurnActivity,
+    TurnUsage,
+};
 use crate::mcp::RelaySessionGuard;
 use crate::orchestrator::adapters::ConsoleSink;
 use crate::permissions::PermissionGate;
 
+use super::super::flavor::build_acp_mcp_servers;
+use super::super::transport::{AcpRpcError, TransportError};
 use super::incoming::PromptCollector;
 use super::prompt_drive::{drive_prompt, PromptChannels};
 use super::session::AcpSessionHandle;
-use super::session_setup::{create_new_session, RecoveryHandoff, extract_session_id, set_session_model};
-use super::super::flavor::build_acp_mcp_servers;
-use super::super::transport::{AcpRpcError, TransportError};
+use super::session_setup::{
+    create_new_session, extract_session_id, set_session_model, RecoveryHandoff,
+};
 use super::usage::extract_usage_from_result;
 
 const MAX_REMEMBERED_WORK_STEPS: usize = 8;
@@ -56,9 +61,14 @@ pub async fn run_acp_prompt(
             Err(PromptFailure::LostSession(rpc)) if !recovered => {
                 recovered = true;
                 let handoff = recover_session(handle).await?;
-                prompt_text = format!("{handoff}\n\n[Recuperação automática após {}]\n\n{message}", rpc.message);
+                prompt_text = format!(
+                    "{handoff}\n\n[Recuperação automática após {}]\n\n{message}",
+                    rpc.message
+                );
             }
-            Err(PromptFailure::LostSession(rpc)) => return Err(ClaudeError::Reported(rpc.to_string())),
+            Err(PromptFailure::LostSession(rpc)) => {
+                return Err(ClaudeError::Reported(rpc.to_string()))
+            }
             Err(PromptFailure::Error(err)) => return Err(err),
         }
     }
@@ -100,7 +110,10 @@ pub(super) async fn execute_single_prompt(
     let (terminal_tx, terminal_rx) = tokio::sync::mpsc::unbounded_channel();
     let (wait_done_tx, wait_done_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut collector = PromptCollector::new(handle.cwd.clone(), terminal_tx, wait_done_tx);
-    let mut channels = PromptChannels { terminal_rx, wait_done_rx };
+    let mut channels = PromptChannels {
+        terminal_rx,
+        wait_done_rx,
+    };
     let prompt_result = drive_prompt(handle, &mut collector, &mut channels, params, ctx).await;
 
     // Drena notificações que chegaram imediatamente antes da resposta final do prompt.
@@ -112,7 +125,9 @@ pub(super) async fn execute_single_prompt(
     if let Some(usage) = handle.absorb_usage(&result) {
         collector.usage = Some(usage);
     }
-    handle.track_wake_and_background(&result, &collector.activity).await;
+    handle
+        .track_wake_and_background(&result, &collector.activity)
+        .await;
     if let Some(formatted) = collector.work_steps.format(handle.locale) {
         handle.remember_work_steps(formatted.block);
     }
@@ -182,7 +197,10 @@ impl AcpSessionHandle {
     }
 
     async fn track_wake_and_background(&mut self, result: &Json, activity: &TurnActivity) {
-        let has_running_tool = activity.tools.iter().any(|t| t.status == ToolStatus::Running);
+        let has_running_tool = activity
+            .tools
+            .iter()
+            .any(|t| t.status == ToolStatus::Running);
         if self.flavor.wakes_after_prompt_ends() {
             self.wakes_after_prompt_ends = result
                 .get("wakesAfterPromptEnds")
@@ -196,7 +214,11 @@ impl AcpSessionHandle {
     }
 
     async fn record_running_sessions(&mut self) {
-        let Ok(list) = self.transport.request("session/list", json!({}), SESSION_LIST_TIMEOUT).await else {
+        let Ok(list) = self
+            .transport
+            .request("session/list", json!({}), SESSION_LIST_TIMEOUT)
+            .await
+        else {
             return;
         };
         let Some(sessions) = list.get("sessions").and_then(Json::as_array) else {

@@ -3,16 +3,15 @@ use std::time::Instant;
 
 use serde_json::Value as Json;
 
-use crate::claude::{
-    ClaudeError,
-    ConsoleKind, ConsoleLine, Reply, TurnActivity, TurnUsage,
-};
+use crate::claude::{ClaudeError, ConsoleKind, ConsoleLine, Reply, TurnActivity, TurnUsage};
 use crate::orchestrator::turn_plan::{plan_from_codex_notification, TurnPlan};
 use crate::providers::ProviderConfig;
 use crate::usage::model::ProviderPlanUsage;
 use crate::usage::readers::codex::parse_rate_limits_rpc_message;
 
-use super::collector_items::{COMMAND_OUTPUT_EMIT_INTERVAL, COMMAND_OUTPUT_TAIL_CHARS, json_u64_any, tail_chars};
+use super::collector_items::{
+    json_u64_any, tail_chars, COMMAND_OUTPUT_EMIT_INTERVAL, COMMAND_OUTPUT_TAIL_CHARS,
+};
 use super::errors::classify_app_server_error;
 use super::rpc_methods::METHOD_RATE_LIMITS_UPDATED;
 
@@ -107,7 +106,10 @@ impl CodexTurnCollector {
         callbacks: &mut TurnEventCallbacks<'_>,
     ) {
         let now = Instant::now();
-        let elapsed_ms = (now.saturating_duration_since(self.last_event_at).as_millis() as u64).max(100);
+        let elapsed_ms = (now
+            .saturating_duration_since(self.last_event_at)
+            .as_millis() as u64)
+            .max(100);
         self.last_event_at = now;
 
         // 1. Plano vivo (turn/plan/updated) -> alimenta 088
@@ -149,7 +151,11 @@ impl CodexTurnCollector {
                 }
             }
             "item/reasoning/summaryTextDelta" | "item/reasoning/textDelta" => {
-                if let Some(delta) = params.get("delta").and_then(Json::as_str).filter(|s| !s.is_empty()) {
+                if let Some(delta) = params
+                    .get("delta")
+                    .and_then(Json::as_str)
+                    .filter(|s| !s.is_empty())
+                {
                     match &mut self.activity.thinking_text {
                         Some(existing) => existing.push_str(delta),
                         None => self.activity.thinking_text = Some(delta.to_string()),
@@ -272,13 +278,14 @@ impl CodexTurnCollector {
         if let Some(last_obj) = last {
             let last_input = json_u64_any(last_obj, &["inputTokens", "input_tokens"]);
             let last_output = json_u64_any(last_obj, &["outputTokens", "output_tokens"]);
-            let last_total = json_u64_any(last_obj, &["totalTokens", "total_tokens"]).or_else(|| {
-                match (last_input, last_output) {
-                    (Some(i), Some(o)) => Some(i.saturating_add(o)),
-                    (Some(i), None) => Some(i),
-                    _ => None,
-                }
-            });
+            let last_total =
+                json_u64_any(last_obj, &["totalTokens", "total_tokens"]).or_else(|| {
+                    match (last_input, last_output) {
+                        (Some(i), Some(o)) => Some(i.saturating_add(o)),
+                        (Some(i), None) => Some(i),
+                        _ => None,
+                    }
+                });
             if let Some(total) = last_total {
                 self.context_tokens = Some(total);
             }
@@ -286,7 +293,8 @@ impl CodexTurnCollector {
 
         // Contabilização por delta contra o checkpoint cumulativo da thread para evitar dupla contagem.
         if let Some(total_obj) = token_usage.get("total") {
-            let total_input = json_u64_any(total_obj, &["inputTokens", "input_tokens"]).unwrap_or(0);
+            let total_input =
+                json_u64_any(total_obj, &["inputTokens", "input_tokens"]).unwrap_or(0);
             let total_output =
                 json_u64_any(total_obj, &["outputTokens", "output_tokens"]).unwrap_or(0);
             let total_cached =
@@ -351,7 +359,9 @@ impl CodexTurnCollector {
         let text = parts.join("\n\n");
 
         if matches!(self.completion, Some(TurnCompletion::Interrupted)) && text.is_empty() {
-            return Err(ClaudeError::Reported("Turno interrompido no Codex.".to_string()));
+            return Err(ClaudeError::Reported(
+                "Turno interrompido no Codex.".to_string(),
+            ));
         }
 
         let usage = if self.saw_total_usage {

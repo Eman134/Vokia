@@ -6,12 +6,15 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use crate::events::AgentChildNode;
 use crate::orchestrator::adapters::ConsoleSink;
 
-use super::background::{BACKGROUND_RECHECK_INTERVAL, CHILDREN_POLL_INTERVAL, collect_agent_children, should_extend_idle_deadline};
-use super::incoming::PromptCollector;
-use super::prompt::PromptContext;
-use super::session::{AcpSessionHandle, drain_incoming};
 use super::super::terminal::TerminalOutputUpdate;
 use super::super::transport::TransportError;
+use super::background::{
+    collect_agent_children, should_extend_idle_deadline, BACKGROUND_RECHECK_INTERVAL,
+    CHILDREN_POLL_INTERVAL,
+};
+use super::incoming::PromptCollector;
+use super::prompt::PromptContext;
+use super::session::{drain_incoming, AcpSessionHandle};
 
 const PROMPT_METHOD: &str = "session/prompt";
 
@@ -29,11 +32,17 @@ struct ChildrenWatch {
 }
 
 impl ChildrenWatch {
-    async fn poll(&mut self, handle: &AcpSessionHandle, session_id: &str, console: &ConsoleSink<'_>) {
+    async fn poll(
+        &mut self,
+        handle: &AcpSessionHandle,
+        session_id: &str,
+        console: &ConsoleSink<'_>,
+    ) {
         self.ticks += 1;
         // Listar as sessões custa uma chamada a mais: entra em tique sim, tique não.
         let include_sessions = self.ticks % 2 == 1;
-        let next = collect_agent_children(handle, &handle.transport, session_id, include_sessions).await;
+        let next =
+            collect_agent_children(handle, &handle.transport, session_id, include_sessions).await;
         if next != self.last {
             self.last = next.clone();
             console.children(next);

@@ -31,12 +31,17 @@ pub(super) fn approval_policy_for(level: PermissionLevel) -> &'static str {
     }
 }
 
-pub(super) fn build_thread_common_params(params: &ThreadParams<'_>) -> serde_json::Map<String, Json> {
+pub(super) fn build_thread_common_params(
+    params: &ThreadParams<'_>,
+) -> serde_json::Map<String, Json> {
     let mut map = serde_json::Map::new();
     if !params.model.trim().is_empty() {
         map.insert("model".to_string(), json!(params.model));
     }
-    map.insert("sandbox".to_string(), json!(sandbox_mode_for(params.access)));
+    map.insert(
+        "sandbox".to_string(),
+        json!(sandbox_mode_for(params.access)),
+    );
     if !params.role.trim().is_empty() {
         map.insert("developerInstructions".to_string(), json!(params.role));
     }
@@ -63,10 +68,7 @@ pub(super) fn build_thread_common_params(params: &ThreadParams<'_>) -> serde_jso
         }
     }
     if let Some(session) = params.mcp {
-        config_obj.insert(
-            "mcp_servers.vokia.url".to_string(),
-            json!(session.url()),
-        );
+        config_obj.insert("mcp_servers.vokia.url".to_string(), json!(session.url()));
         config_obj.insert(
             "mcp_servers.vokia.http_headers".to_string(),
             json!({ "Authorization": format!("Bearer {}", session.token()) }),
@@ -140,10 +142,7 @@ pub fn parse_model_list_result(result: &Json) -> Vec<String> {
     };
     let mut models = Vec::new();
     for item in items {
-        let hidden = item
-            .get("hidden")
-            .and_then(Json::as_bool)
-            .unwrap_or(false);
+        let hidden = item.get("hidden").and_then(Json::as_bool).unwrap_or(false);
         if hidden {
             continue;
         }

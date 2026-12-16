@@ -169,7 +169,7 @@ pub(super) async fn execute_toolless_basic_review(
     prompt: &str,
 ) -> Result<Reply, FlowError> {
     let agent = Agent::ember();
-    let (program, user_args) = resolve_program_for(&agent, &candidate.provider.default_command)?;
+    let (program, user_args) = resolve_program_for(crate::i18n::locale_from_app(app), &agent, &candidate.provider.default_command)?;
     let adapter = ProviderAdapter::from_config(candidate.provider.clone());
     let broker = PermissionBroker::default();
     let granted = std::sync::Arc::new(std::sync::Mutex::new(HashSet::new()));

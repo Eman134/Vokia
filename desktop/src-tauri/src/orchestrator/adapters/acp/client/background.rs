@@ -2,13 +2,11 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value as Json};
 
-use crate::claude::{
-    ToolStatus, TurnActivity,
-};
+use crate::claude::{ToolStatus, TurnActivity};
 
+use super::super::transport::AcpTransport;
 use super::session::AcpSessionHandle;
 use super::session_setup::extract_session_id;
-use super::super::transport::AcpTransport;
 
 pub(super) const BACKGROUND_RECHECK_INTERVAL: Duration = Duration::from_secs(60);
 pub(super) const MAX_BACKGROUND_WAIT: Duration = Duration::from_secs(3600);
@@ -89,13 +87,18 @@ pub(super) async fn should_extend_idle_deadline(
     if !transport.is_alive() || prompt_started.elapsed() >= MAX_BACKGROUND_WAIT {
         return false;
     }
-    if activity.tools.iter().any(|t| t.status == ToolStatus::Running) {
+    if activity
+        .tools
+        .iter()
+        .any(|t| t.status == ToolStatus::Running)
+    {
         return true;
     }
     let pid = transport.pid();
-    let has_child = tokio::task::spawn_blocking(move || crate::claude::has_active_child_process(pid))
-        .await
-        .unwrap_or(false);
+    let has_child =
+        tokio::task::spawn_blocking(move || crate::claude::has_active_child_process(pid))
+            .await
+            .unwrap_or(false);
     if has_child {
         return true;
     }

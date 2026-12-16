@@ -37,10 +37,13 @@ fn position(args: &[String], flag: &str) -> usize {
 #[test]
 fn provider_adapter_from_cli_reconhece_os_quatro_provedores_e_rejeita_desconhecido() {
     let providers = crate::providers::ProviderRegistry::seeded();
-    let claude = ProviderAdapter::from_cli("claude", &providers).unwrap();
-    let codex = ProviderAdapter::from_cli("codex", &providers).unwrap();
-    let opencode = ProviderAdapter::from_cli("opencode", &providers).unwrap();
-    let antigravity = ProviderAdapter::from_cli("antigravity", &providers).unwrap();
+    let claude =
+        ProviderAdapter::from_cli(crate::i18n::Locale::PtBr, "claude", &providers).unwrap();
+    let codex = ProviderAdapter::from_cli(crate::i18n::Locale::PtBr, "codex", &providers).unwrap();
+    let opencode =
+        ProviderAdapter::from_cli(crate::i18n::Locale::PtBr, "opencode", &providers).unwrap();
+    let antigravity =
+        ProviderAdapter::from_cli(crate::i18n::Locale::PtBr, "antigravity", &providers).unwrap();
 
     assert!(matches!(claude, ProviderAdapter::Claude(_)));
     assert!(matches!(codex, ProviderAdapter::CodexAppServer(_)));
@@ -69,11 +72,14 @@ fn provider_adapter_from_cli_reconhece_os_quatro_provedores_e_rejeita_desconheci
     assert!(matches!(codex_jsonl, ProviderAdapter::Codex(_)));
     assert!(!codex_jsonl.supports_live_session());
 
-    let err = ProviderAdapter::from_cli("desconhecido", &providers).unwrap_err();
+    let err = ProviderAdapter::from_cli(crate::i18n::Locale::PtBr, "desconhecido", &providers)
+        .unwrap_err();
     assert!(
         err.to_string().contains("Provedor de CLI desconhecido"),
         "mensagem inesperada: {err}"
     );
+    let err_en = ProviderAdapter::from_cli(crate::i18n::Locale::EnUs, "desconhecido", &providers).unwrap_err();
+    assert!(err_en.to_string().contains("Unknown CLI provider: desconhecido."), "{err_en}");
 
     assert!(claude.supports_mcp());
     assert!(codex.supports_mcp());
@@ -118,7 +124,10 @@ fn run_cli_process_ignora_linhas_jsonl_malformadas_sem_abortar() {
             lines.push(line.to_string());
         })
         .await;
-        assert!(res.is_ok(), "não deveria abortar em JSONL malformado: {res:?}");
+        assert!(
+            res.is_ok(),
+            "não deveria abortar em JSONL malformado: {res:?}"
+        );
         assert_eq!(lines.len(), 2);
     });
 }
@@ -168,7 +177,10 @@ fn codex_build_command_text_only_e_project_levels_com_user_args_antes_das_flags(
         None,
     );
     let args_edicao = args_of(&cmd_edicao);
-    assert_eq!(args_edicao[position(&args_edicao, "-s") + 1], "workspace-write");
+    assert_eq!(
+        args_edicao[position(&args_edicao, "-s") + 1],
+        "workspace-write"
+    );
 
     // Project: Liberado
     let cmd_liberado = codex::build_command(
@@ -179,7 +191,10 @@ fn codex_build_command_text_only_e_project_levels_com_user_args_antes_das_flags(
         None,
     );
     let args_liberado = args_of(&cmd_liberado);
-    assert_eq!(args_liberado[position(&args_liberado, "-s") + 1], "danger-full-access");
+    assert_eq!(
+        args_liberado[position(&args_liberado, "-s") + 1],
+        "danger-full-access"
+    );
 }
 
 #[test]
@@ -230,7 +245,9 @@ fn opencode_build_command_text_only_e_leitura_e_edicao_e_recusa_liberado_conform
     let message = "analise o código";
 
     // TextOnly
-    let cmd_text = opencode::build_command(program, &user_args, role, model, Access::TextOnly, message).unwrap();
+    let cmd_text =
+        opencode::build_command(program, &user_args, role, model, Access::TextOnly, message)
+            .unwrap();
     let args_text = args_of(&cmd_text);
     assert_eq!(args_text[0], "--user-arg");
     assert_eq!(args_text[1], "run");
@@ -249,7 +266,8 @@ fn opencode_build_command_text_only_e_leitura_e_edicao_e_recusa_liberado_conform
         model,
         Access::Project(project_access(PermissionLevel::Leitura)),
         message,
-    ).unwrap();
+    )
+    .unwrap();
     let args_leitura = args_of(&cmd_leitura);
     assert!(args_leitura.contains(&"--dir".to_string()));
     assert!(!args_leitura.iter().any(|arg| arg.contains('\n')));
@@ -262,7 +280,8 @@ fn opencode_build_command_text_only_e_leitura_e_edicao_e_recusa_liberado_conform
         model,
         Access::Project(project_access(PermissionLevel::Edicao)),
         message,
-    ).unwrap();
+    )
+    .unwrap();
     let args_edicao = args_of(&cmd_edicao);
     assert!(args_edicao.contains(&"--dir".to_string()));
 
@@ -274,7 +293,8 @@ fn opencode_build_command_text_only_e_leitura_e_edicao_e_recusa_liberado_conform
         model,
         Access::Project(project_access(PermissionLevel::Liberado)),
         message,
-    ).unwrap_err();
+    )
+    .unwrap_err();
     match err_liberado {
         ClaudeError::Reported(msg) => {
             assert!(
@@ -282,7 +302,10 @@ fn opencode_build_command_text_only_e_leitura_e_edicao_e_recusa_liberado_conform
                 "mensagem inesperada para Liberado no OpenCode: {msg}"
             );
         }
-        other => panic!("esperava Reported para Liberado no OpenCode, obteve {:?}", other),
+        other => panic!(
+            "esperava Reported para Liberado no OpenCode, obteve {:?}",
+            other
+        ),
     }
 }
 
@@ -297,7 +320,8 @@ fn opencode_parse_json_output_extrai_text_reporta_error_e_ignora_desconhecidos()
     let reply = opencode::parse_json_output(jsonl.as_bytes()).unwrap();
     assert_eq!(reply.text, "Bloco 1 do OpenCode\n\nBloco 2 do OpenCode");
 
-    let err_json = r#"{"type": "error", "error": {"data": {"message": "Falha crítica no OpenCode"}}}"#;
+    let err_json =
+        r#"{"type": "error", "error": {"data": {"message": "Falha crítica no OpenCode"}}}"#;
     match opencode::parse_json_output(err_json.as_bytes()) {
         Err(ClaudeError::Reported(msg)) => assert_eq!(msg, "Falha crítica no OpenCode"),
         _ => panic!("esperava Reported"),
@@ -305,7 +329,10 @@ fn opencode_parse_json_output_extrai_text_reporta_error_e_ignora_desconhecidos()
 
     let plain = b"Resposta simples em texto puro do OpenCode";
     let reply_plain = opencode::parse_json_output(plain).unwrap();
-    assert_eq!(reply_plain.text, "Resposta simples em texto puro do OpenCode");
+    assert_eq!(
+        reply_plain.text,
+        "Resposta simples em texto puro do OpenCode"
+    );
 }
 
 // ==========================================
@@ -321,7 +348,8 @@ fn antigravity_build_command_text_only_leitura_edicao_e_liberado() {
     let message = "crie o plano";
 
     // TextOnly
-    let cmd_text = antigravity::build_command(program, &user_args, role, model, Access::TextOnly, message);
+    let cmd_text =
+        antigravity::build_command(program, &user_args, role, model, Access::TextOnly, message);
     let args_text = args_of(&cmd_text);
     assert_eq!(args_text[0], "--user-agy");
     assert_eq!(args_text[1], "--print");
@@ -361,7 +389,10 @@ fn antigravity_build_command_text_only_leitura_edicao_e_liberado() {
         message,
     );
     let args_edicao = args_of(&cmd_edicao);
-    assert_eq!(args_edicao[position(&args_edicao, "--mode") + 1], "accept-edits");
+    assert_eq!(
+        args_edicao[position(&args_edicao, "--mode") + 1],
+        "accept-edits"
+    );
     assert!(args_edicao.contains(&"--sandbox".to_string()));
 
     // Project: Liberado
@@ -389,7 +420,8 @@ fn antigravity_parse_stream_output_processa_result_assistant_e_erros() {
     assert_eq!(reply.text, "Resultado completo do Antigravity");
 
     // 2. Evento result com is_error: true
-    let err_result = r#"{"type": "result", "is_error": true, "result": "Erro interno no Antigravity"}"#;
+    let err_result =
+        r#"{"type": "result", "is_error": true, "result": "Erro interno no Antigravity"}"#;
     match antigravity::parse_stream_output(err_result.as_bytes()) {
         Err(ClaudeError::Reported(msg)) => assert_eq!(msg, "Erro interno no Antigravity"),
         _ => panic!("esperava Reported"),
@@ -401,7 +433,10 @@ fn antigravity_parse_stream_output_processa_result_assistant_e_erros() {
 {"type": "assistant", "message": {"content": [{"type": "text", "text": "Mensagem assistente 2"}]}}
 "#;
     let reply_asst = antigravity::parse_stream_output(assistant_json.as_bytes()).unwrap();
-    assert_eq!(reply_asst.text, "Mensagem assistente 1\n\nMensagem assistente 2");
+    assert_eq!(
+        reply_asst.text,
+        "Mensagem assistente 1\n\nMensagem assistente 2"
+    );
 
     // 4. Evento error
     let err_event = r#"{"type": "error", "message": "Falha de rede"}"#;
@@ -413,7 +448,10 @@ fn antigravity_parse_stream_output_processa_result_assistant_e_erros() {
     // 5. Fallback para texto puro
     let plain = b"Resposta simples em texto puro do Antigravity";
     let reply_plain = antigravity::parse_stream_output(plain).unwrap();
-    assert_eq!(reply_plain.text, "Resposta simples em texto puro do Antigravity");
+    assert_eq!(
+        reply_plain.text,
+        "Resposta simples em texto puro do Antigravity"
+    );
 }
 
 #[test]
@@ -431,12 +469,17 @@ fn antigravity_build_command_p_colado_nunca_seguido_de_valor_solto_e_prompt_fora
         let cmd = antigravity::build_command(program, &[], role, "m", access, message);
         let args = args_of(&cmd);
         assert_eq!(args.iter().filter(|a| a.as_str() == "--print").count(), 1);
-        assert!(!args.iter().any(|a| a == "-p="), "-p= pode gerar unknown option '-='");
+        assert!(
+            !args.iter().any(|a| a == "-p="),
+            "-p= pode gerar unknown option '-='"
+        );
         let i = position(&args, "--print");
         assert_eq!(args[i + 1], "");
         assert_eq!(args[i + 2], "--input-format");
         assert_eq!(args[i + 3], "stream-json");
-        assert!(!args.iter().any(|a| a.contains("PAPEL-SECRETO") || a.contains("MENSAGEM-SECRETA")));
+        assert!(!args
+            .iter()
+            .any(|a| a.contains("PAPEL-SECRETO") || a.contains("MENSAGEM-SECRETA")));
         assert!(!args.iter().any(|a| a.contains('\n')));
     }
 }
@@ -483,7 +526,12 @@ fn antigravity_parse_step_update_text_delta_sem_result_concatena_deltas_e_ignora
 #[test]
 fn antigravity_parse_formato_antigo_por_type_continua_compativel() {
     let antigo = r#"{"type":"result","is_error":false,"result":"texto antigo"}"#;
-    assert_eq!(antigravity::parse_stream_output(antigo.as_bytes()).unwrap().text, "texto antigo");
+    assert_eq!(
+        antigravity::parse_stream_output(antigo.as_bytes())
+            .unwrap()
+            .text,
+        "texto antigo"
+    );
     let antigo_erro = r#"{"type":"result","is_error":true,"result":"erro antigo"}"#;
     match antigravity::parse_stream_output(antigo_erro.as_bytes()) {
         Err(ClaudeError::Reported(msg)) => assert_eq!(msg, "erro antigo"),
@@ -508,7 +556,10 @@ fn tok4_flags_de_retomada_e_extracao_de_sessao_em_opencode_e_antigravity() {
     let opencode_args = args_of(&opencode_resume);
     assert_eq!(opencode_args[0], "run");
     assert_eq!(opencode_args[1], "--pure");
-    assert_eq!(opencode_args[position(&opencode_args, "-s") + 1], "opencode-session-7");
+    assert_eq!(
+        opencode_args[position(&opencode_args, "-s") + 1],
+        "opencode-session-7"
+    );
 
     let antigravity_resume = antigravity::build_command_with_resume(
         program,
@@ -530,14 +581,20 @@ fn tok4_flags_de_retomada_e_extracao_de_sessao_em_opencode_e_antigravity() {
     )
     .unwrap();
     assert_eq!(opencode_reply.text, "Resposta");
-    assert_eq!(opencode_reply.session_id.as_deref(), Some("opencode-session-7"));
+    assert_eq!(
+        opencode_reply.session_id.as_deref(),
+        Some("opencode-session-7")
+    );
 
     let antigravity_reply = antigravity::parse_stream_output(
         br#"{"event":"result","result":{"status":"SUCCESS","response":"Resposta","conversation_id":"agy-conversation-4"}}"#,
     )
     .unwrap();
     assert_eq!(antigravity_reply.text, "Resposta");
-    assert_eq!(antigravity_reply.session_id.as_deref(), Some("agy-conversation-4"));
+    assert_eq!(
+        antigravity_reply.session_id.as_deref(),
+        Some("agy-conversation-4")
+    );
 }
 
 // ==========================================
@@ -549,7 +606,10 @@ fn llm1_seed_de_providers_json_em_diretorio_vazio_cria_quatro_provedores_iniciai
     let dir = std::env::temp_dir().join(format!(
         "vokia-llm1-seed-test-{}-{}",
         std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
     ));
     std::fs::create_dir_all(&dir).unwrap();
 
@@ -557,7 +617,10 @@ fn llm1_seed_de_providers_json_em_diretorio_vazio_cria_quatro_provedores_iniciai
     assert!(!providers_file.exists());
 
     let registry = crate::providers::ProviderRegistry::load(&dir);
-    assert!(providers_file.exists(), "providers.json deve ser criado no seed");
+    assert!(
+        providers_file.exists(),
+        "providers.json deve ser criado no seed"
+    );
 
     let list = registry.list().expect("carregar lista de provedores");
     assert_eq!(list.len(), 5, "deve semear exatamente 5 provedores");
@@ -580,13 +643,15 @@ fn llm1_seed_de_providers_json_em_diretorio_vazio_cria_quatro_provedores_iniciai
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-
 #[test]
 fn llm1_adicao_de_provedor_customizado_sem_recompilar_e_persistencia() {
     let dir = std::env::temp_dir().join(format!(
         "vokia-llm1-custom-test-{}-{}",
         std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
     ));
     std::fs::create_dir_all(&dir).unwrap();
 
@@ -644,7 +709,9 @@ fn llm1_adicao_de_provedor_customizado_sem_recompilar_e_persistencia() {
         builtin_seed: false,
     };
 
-    let saved = registry.save_provider(custom.clone()).expect("salvar custom provider");
+    let saved = registry
+        .save_provider(custom.clone())
+        .expect("salvar custom provider");
     assert_eq!(saved.id, "meu-llm-custom");
 
     // Verifica que agora tem 6 provedores
@@ -654,20 +721,24 @@ fn llm1_adicao_de_provedor_customizado_sem_recompilar_e_persistencia() {
 
     // Recarrega em nova instância e confirma persistência em providers.json
     let reloaded = crate::providers::ProviderRegistry::load(&dir);
-    let loaded_custom = reloaded.get("meu-llm-custom").expect("recuperar custom persistido");
+    let loaded_custom = reloaded
+        .get("meu-llm-custom")
+        .expect("recuperar custom persistido");
     assert_eq!(loaded_custom.label, "Meu LLM Customizado");
     assert_eq!(loaded_custom.default_command, "meu-llm");
 
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-
 #[test]
 fn llm1_modelo_livre_valido_aceito_vs_invalid_model_em_vazio_ou_com_quebra() {
     let dir = std::env::temp_dir().join(format!(
         "vokia-llm1-model-test-{}-{}",
         std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
     ));
     std::fs::create_dir_all(&dir).unwrap();
 
@@ -688,7 +759,9 @@ fn llm1_modelo_livre_valido_aceito_vs_invalid_model_em_vazio_ou_com_quebra() {
         command: "claude".to_string(),
         ..Default::default()
     };
-    let created = agents.create(&draft_valido, &providers).expect("modelo livre válido deve ser criado");
+    let created = agents
+        .create(&draft_valido, &providers)
+        .expect("modelo livre válido deve ser criado");
     assert_eq!(created.model, "modelo-futuro-2026");
 
     // 2. Modelo com quebra de linha gera InvalidModel
@@ -731,7 +804,6 @@ fn llm1_modelo_livre_valido_aceito_vs_invalid_model_em_vazio_ou_com_quebra() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
-
 
 #[test]
 fn llm1_model_tier_basic_intermediate_advanced_resolvido_via_tiers() {
@@ -793,21 +865,13 @@ fn llm1_model_tier_basic_intermediate_advanced_resolvido_via_tiers() {
 
     // Modelo explícito sem tier resolve o modelo específico informado
     assert_eq!(
-        crate::orchestrator::fallback::resolve_model_for_provider(
-            &claude,
-            None,
-            "custom-override"
-        ),
+        crate::orchestrator::fallback::resolve_model_for_provider(&claude, None, "custom-override"),
         "custom-override"
     );
 
     // Sem tier e sem modelo explícito resolve o default_model do provedor
     assert_eq!(
-        crate::orchestrator::fallback::resolve_model_for_provider(
-            &claude,
-            None,
-            ""
-        ),
+        crate::orchestrator::fallback::resolve_model_for_provider(&claude, None, ""),
         "haiku"
     );
 }
@@ -856,11 +920,17 @@ fn llm2_generic_build_command_sem_shell_e_recusa_liberado_quando_sandbox_false()
     .expect("build_command para TextOnly deve funcionar");
     assert!(stdin.is_none());
     let args = args_of(&cmd);
-    assert_eq!(cmd.as_std().get_program().to_string_lossy(), "minha-cli-bin");
+    assert_eq!(
+        cmd.as_std().get_program().to_string_lossy(),
+        "minha-cli-bin"
+    );
     assert!(args.contains(&"--extra-user-flag".to_string()));
     assert!(args.contains(&"--json".to_string()));
     assert_eq!(args[position(&args, "--model") + 1], "modelo-x");
-    assert_eq!(args[position(&args, "-p") + 1], "Analista\n\nProcessar dados");
+    assert_eq!(
+        args[position(&args, "-p") + 1],
+        "Analista\n\nProcessar dados"
+    );
 
     // 2. Project com Leitura: sucesso
     let (cmd_leitura, _) = generic::build_command(
@@ -905,7 +975,8 @@ fn llm2_generic_parse_output_texto_puro_e_jsonl_field_com_extracao() {
 
     // 1. Sem json paths configurados -> retorna texto bruto
     provider.generic = None;
-    let reply_raw = generic::parse_output(b"  Resposta em texto puro direto   \n", &provider, "m").unwrap();
+    let reply_raw =
+        generic::parse_output(b"  Resposta em texto puro direto   \n", &provider, "m").unwrap();
     assert_eq!(reply_raw.text, "Resposta em texto puro direto");
 
     // 2. Com text_json_paths e error_json_paths configurados
@@ -919,7 +990,9 @@ fn llm2_generic_parse_output_texto_puro_e_jsonl_field_com_extracao() {
     assert_eq!(reply_json.text, "Parte 1 do texto\n\nParte 2 do texto");
 
     // 3. Linha com erro em error_json_paths -> classify_provider_error / Reported
-    let jsonl_err = "{\"type\": \"error\", \"error\": {\"message\": \"Falha de autorizacao interna\"}}\n".as_bytes();
+    let jsonl_err =
+        "{\"type\": \"error\", \"error\": {\"message\": \"Falha de autorizacao interna\"}}\n"
+            .as_bytes();
     let Err(ClaudeError::Reported(msg)) = generic::parse_output(jsonl_err, &provider, "m") else {
         panic!("esperava Reported");
     };
@@ -928,8 +1001,16 @@ fn llm2_generic_parse_output_texto_puro_e_jsonl_field_com_extracao() {
 
 #[test]
 fn llm2_classify_provider_error_retorna_limit_exhausted_vs_model_unavailable() {
-    let limit_patterns = vec!["rate_limit".to_string(), "usage_limit_reached".to_string(), "quota".to_string()];
-    let unavail_patterns = vec!["model_not_found".to_string(), "does not have access to".to_string(), "not available".to_string()];
+    let limit_patterns = vec![
+        "rate_limit".to_string(),
+        "usage_limit_reached".to_string(),
+        "quota".to_string(),
+    ];
+    let unavail_patterns = vec![
+        "model_not_found".to_string(),
+        "does not have access to".to_string(),
+        "not available".to_string(),
+    ];
 
     // 1. ModelUnavailable (ex: conta sem acesso ao modelo neon)
     let msg_unavail = "User account does not have access to model gemini-4-neon-medium.";
@@ -941,7 +1022,11 @@ fn llm2_classify_provider_error_retorna_limit_exhausted_vs_model_unavailable() {
         &unavail_patterns,
     );
     match err_unavail {
-        Some(ClaudeError::ModelUnavailable { provider, model, detail }) => {
+        Some(ClaudeError::ModelUnavailable {
+            provider,
+            model,
+            detail,
+        }) => {
             assert_eq!(provider, "antigravity");
             assert_eq!(model, "gemini-4-neon-medium");
             assert_eq!(detail, msg_unavail);
@@ -1020,16 +1105,20 @@ fn llm3_parse_codex_models_cache_e_parse_json_models() {
             ]
         }
     }"#;
-    let json_models = crate::providers::parse_json_models(nested_json, Some("data.available")).unwrap();
+    let json_models =
+        crate::providers::parse_json_models(nested_json, Some("data.available")).unwrap();
     assert_eq!(json_models, vec!["custom-1", "custom-2"]);
 }
 
 #[tokio::test]
 async fn llm3_inspect_cli_sem_shell_cli_ausente_e_truncamento_8kb() {
     // 1. CLI inexistente retorna found: false sem erro nem panic
-    let result = crate::commands::providers::inspect_command(crate::i18n::Locale::PtBr, "cli_totalmente_inexistente_xyz_12345")
-        .await
-        .expect("inspect_cli de comando inexistente deve retornar Ok com found: false");
+    let result = crate::commands::providers::inspect_command(
+        crate::i18n::Locale::PtBr,
+        "cli_totalmente_inexistente_xyz_12345",
+    )
+    .await
+    .expect("inspect_cli de comando inexistente deve retornar Ok com found: false");
     assert!(!result.found);
     assert!(result.program_path.is_none());
     assert!(result.help_text.is_empty());
@@ -1054,7 +1143,10 @@ fn llm3_remover_provedor_em_uso_por_agente_e_recusado() {
     let dir = std::env::temp_dir().join(format!(
         "vokia-llm3-delete-test-{}-{}",
         std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
     ));
     std::fs::create_dir_all(&dir).unwrap();
 
@@ -1089,7 +1181,6 @@ fn llm3_remover_provedor_em_uso_por_agente_e_recusado() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
-
 
 // ==========================================
 // 8. LLM-4: resolve_candidates prioridades, filtros Ember MCP, sandbox Liberado, CooldownTracker, expiração, update_builtin_llm
@@ -1176,7 +1267,11 @@ fn llm4_resolve_candidates_prioridade_override_follow_default_agent_e_global_fal
         applied_at: now,
         expires_at: Some(now + 60_000),
     };
-    state.temporary_overrides.lock().unwrap().insert(agent.clone(), temp_override);
+    state
+        .temporary_overrides
+        .lock()
+        .unwrap()
+        .insert(agent.clone(), temp_override);
 
     let candidates_with_ov = crate::orchestrator::fallback::resolve_candidates(
         &agent,
@@ -1289,7 +1384,10 @@ fn mdl1_modelo_especifico_em_active_llm_propaga_para_ember_e_lider_e_faz_fallbac
     );
     let opencode = providers.get("opencode").unwrap();
     assert_eq!(tiered[0].cli, "opencode");
-    assert_eq!(tiered[0].model, opencode.tiers.get(crate::providers::ModelTier::Advanced));
+    assert_eq!(
+        tiered[0].model,
+        opencode.tiers.get(crate::providers::ModelTier::Advanced)
+    );
     assert_eq!(tiered[0].command, opencode.default_command);
 }
 
@@ -1406,7 +1504,10 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker(
         &[],
         Some(PermissionLevel::Liberado),
     );
-    assert!(after_cooldown.is_empty(), "candidato em cooldown deve ser filtrado");
+    assert!(
+        after_cooldown.is_empty(),
+        "candidato em cooldown deve ser filtrado"
+    );
 }
 
 #[test]
@@ -1453,7 +1554,11 @@ fn llm4_expiracao_automatica_vs_clear_temporary_override() {
         applied_at: now - 10_000,
         expires_at: Some(now - 1_000), // Expirado há 1s
     };
-    state.temporary_overrides.lock().unwrap().insert(agent.clone(), expired_ov);
+    state
+        .temporary_overrides
+        .lock()
+        .unwrap()
+        .insert(agent.clone(), expired_ov);
 
     let candidates = crate::orchestrator::fallback::resolve_candidates(
         &agent,
@@ -1467,7 +1572,12 @@ fn llm4_expiracao_automatica_vs_clear_temporary_override() {
     // Automaticamente remove o expirado e retorna claude
     assert_eq!(candidates[0].cli, "claude");
     assert!(
-        state.temporary_overrides.lock().unwrap().get(&agent).is_none(),
+        state
+            .temporary_overrides
+            .lock()
+            .unwrap()
+            .get(&agent)
+            .is_none(),
         "override expirado deve ter sido expurgado da memória"
     );
 
@@ -1487,7 +1597,11 @@ fn llm4_expiracao_automatica_vs_clear_temporary_override() {
         applied_at: now,
         expires_at: Some(now + 100_000),
     };
-    state.temporary_overrides.lock().unwrap().insert(agent.clone(), active_ov);
+    state
+        .temporary_overrides
+        .lock()
+        .unwrap()
+        .insert(agent.clone(), active_ov);
 
     let candidates_active = crate::orchestrator::fallback::resolve_candidates(
         &agent,
@@ -1519,17 +1633,29 @@ fn agentes_embutidos_tem_titulo_e_descricao_e_seguem_o_principal_por_escolha() {
     let dir = std::env::temp_dir().join(format!(
         "vokia-builtin-follow-{}-{}",
         std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
     ));
     std::fs::create_dir_all(&dir).unwrap();
     let providers = crate::providers::ProviderRegistry::load(&dir);
     let agents = crate::agents::AgentRegistry::load(&dir);
 
-    for id in [crate::agents::Agent::ember(), crate::agents::Agent::advisor()] {
+    for id in [
+        crate::agents::Agent::ember(),
+        crate::agents::Agent::advisor(),
+    ] {
         let team = agents.team().unwrap();
         let profile = team.profile(&id).unwrap();
-        assert!(profile.title.as_deref().is_some_and(|text| !text.is_empty()));
-        assert!(profile.description.as_deref().is_some_and(|text| !text.is_empty()));
+        assert!(profile
+            .title
+            .as_deref()
+            .is_some_and(|text| !text.is_empty()));
+        assert!(profile
+            .description
+            .as_deref()
+            .is_some_and(|text| !text.is_empty()));
         assert!(profile.follow_default_llm);
     }
 
@@ -1551,7 +1677,14 @@ fn agentes_embutidos_tem_titulo_e_descricao_e_seguem_o_principal_por_escolha() {
     assert!(own.title.is_some() && own.description.is_some());
 
     let reloaded = crate::agents::AgentRegistry::load(&dir);
-    assert!(!reloaded.team().unwrap().profile(&crate::agents::Agent::ember()).unwrap().follow_default_llm);
+    assert!(
+        !reloaded
+            .team()
+            .unwrap()
+            .profile(&crate::agents::Agent::ember())
+            .unwrap()
+            .follow_default_llm
+    );
 }
 
 #[test]
@@ -1559,7 +1692,10 @@ fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
     let dir = std::env::temp_dir().join(format!(
         "vokia-llm4-ember-test-{}-{}",
         std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
     ));
     std::fs::create_dir_all(&dir).unwrap();
 
@@ -1622,7 +1758,9 @@ fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
         display_order: None,
         builtin_seed: false,
     };
-    providers.save_provider(no_tools).expect("salvar provedor sem tools");
+    providers
+        .save_provider(no_tools)
+        .expect("salvar provedor sem tools");
     let err = agents
         .update_builtin_llm(
             &crate::agents::Agent::ember(),
@@ -1670,8 +1808,13 @@ fn req085_declarative_effort_mapping_and_suffix_resolution_across_providers() {
         vec!["--effort", "high"]
     );
     // Nível fora do que o modelo aceita cai no mais próximo da escala do Vokia, em vez de sumir.
-    assert_eq!(claude.resolve_effort_args("haiku", Some("max")), vec!["--effort", "high"]);
-    assert!(claude.resolve_effort_args("haiku", Some("turbo")).is_empty());
+    assert_eq!(
+        claude.resolve_effort_args("haiku", Some("max")),
+        vec!["--effort", "high"]
+    );
+    assert!(claude
+        .resolve_effort_args("haiku", Some("turbo"))
+        .is_empty());
 
     // 2. Flag mode com value_map (Codex): max -> xhigh sem hardcoding no adapter
     let codex = providers.get("codex").unwrap();
@@ -1694,7 +1837,9 @@ fn req085_declarative_effort_mapping_and_suffix_resolution_across_providers() {
         gemini.resolve_model_with_effort("gemini-4-hydrogen", Some("low")),
         "gemini-4-hydrogen-low"
     );
-    assert!(gemini.resolve_effort_args("gemini-4-hydrogen-high", Some("high")).is_empty());
+    assert!(gemini
+        .resolve_effort_args("gemini-4-hydrogen-high", Some("high"))
+        .is_empty());
 
     // 4. OpenCode: variantes descobertas com '/' colapsam e resolvem sufixo apenas quando presentes
     let mut opencode = providers.get("opencode").unwrap();
@@ -1711,7 +1856,9 @@ fn req085_declarative_effort_mapping_and_suffix_resolution_across_providers() {
         opencode.resolve_model_with_effort("openai/gpt-6-astra/low", Some("high")),
         "openai/gpt-6-astra/high"
     );
-    assert!(opencode.supported_efforts_for_model("opencode/big-pickle:free").is_empty());
+    assert!(opencode
+        .supported_efforts_for_model("opencode/big-pickle:free")
+        .is_empty());
     assert_eq!(
         opencode.resolve_model_with_effort("opencode/big-pickle:free", Some("high")),
         "opencode/big-pickle:free"
@@ -1751,7 +1898,9 @@ fn req085_reasoning_effort_persists_in_agent_profile_and_llm_target() {
         command: "codex".to_string(),
         ..Default::default()
     };
-    let created = agents.create(&draft, &providers).expect("criar agente com effort");
+    let created = agents
+        .create(&draft, &providers)
+        .expect("criar agente com effort");
     assert_eq!(created.reasoning_effort.as_deref(), Some("max"));
 
     // Recarrega do disco e verifica persistência JSON em camelCase
@@ -1759,10 +1908,7 @@ fn req085_reasoning_effort_persists_in_agent_profile_and_llm_target() {
     let team = reloaded.team().unwrap();
     let stored = team.profile(&created.id).expect("agente recarregado");
     assert_eq!(stored.reasoning_effort.as_deref(), Some("max"));
-    assert_eq!(
-        stored.fallback[0].reasoning_effort.as_deref(),
-        Some("high")
-    );
+    assert_eq!(stored.fallback[0].reasoning_effort.as_deref(), Some("high"));
 
     // LlmTarget serializa reasoningEffort em camelCase e desserializa JSON legado sem o campo
     let serialized = serde_json::to_string(&stored.fallback[0]).unwrap();
@@ -1842,7 +1988,8 @@ fn req085_evaluate_provider_status_abstract_probe() {
         display_order: None,
         builtin_seed: false,
     };
-    let (installed, status, _) = crate::commands::providers::evaluate_provider_status(crate::i18n::Locale::PtBr, &missing);
+    let (installed, status, _) =
+        crate::commands::providers::evaluate_provider_status(crate::i18n::Locale::PtBr, &missing);
     assert!(!installed);
     assert_eq!(
         status,
@@ -1864,14 +2011,9 @@ fn billing_or_auth_error_disables_provider_and_excludes_from_candidates() {
 
     // 1. Classifica erro de assinatura vencida / pagamento pendente sem tratá-lo como falha de CLI
     let billing_msg = "Claude Code can't use your Claude subscription, usually because a payment is past due · Pay or renew at https://claude.ai/settings/billing";
-    let classified = crate::claude::classify_provider_error(
-        "claude",
-        "sonnet",
-        billing_msg,
-        &[],
-        &[],
-    )
-    .expect("deve classificar erro de billing/assinatura");
+    let classified =
+        crate::claude::classify_provider_error("claude", "sonnet", billing_msg, &[], &[])
+            .expect("deve classificar erro de billing/assinatura");
     assert!(classified.is_auth_or_billing());
     let flow_err = crate::orchestrator::error::FlowError::Claude(classified);
     assert!(flow_err.is_provider_disabled());
@@ -1907,7 +2049,11 @@ fn billing_or_auth_error_disables_provider_and_excludes_from_candidates() {
     assert!(before.iter().any(|c| c.cli == profile.cli));
 
     let disabled = providers
-        .set_enabled(&profile.cli, false, Some("Assinatura vencida ou pagamento pendente."))
+        .set_enabled(
+            &profile.cli,
+            false,
+            Some("Assinatura vencida ou pagamento pendente."),
+        )
         .expect("desabilitar provedor");
     assert!(!disabled.enabled);
     assert!(disabled.disabled_reason.is_some());
@@ -1938,4 +2084,16 @@ fn billing_or_auth_error_disables_provider_and_excludes_from_candidates() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn resolve_program_for_reports_errors_in_the_requested_locale() {
+    use crate::i18n::Locale;
+    use crate::orchestrator::fallback::resolve_program_for;
 
+    let agent = crate::agents::Agent::ember();
+    let empty_en = resolve_program_for(Locale::EnUs, &agent, "  ").unwrap_err().to_string();
+    assert!(empty_en.starts_with("Empty command for"), "{empty_en}");
+    let empty_pt = resolve_program_for(Locale::PtBr, &agent, "  ").unwrap_err().to_string();
+    assert!(empty_pt.starts_with("Comando vazio para"), "{empty_pt}");
+    let missing = resolve_program_for(Locale::EnUs, &agent, "vokia-no-such-cli-xyz --flag").unwrap_err().to_string();
+    assert!(missing.contains("not found (command: vokia-no-such-cli-xyz --flag)"), "{missing}");
+}

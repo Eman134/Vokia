@@ -1846,6 +1846,16 @@
     "sealFailed": "Failed to protect the credential with Windows DPAPI.",
     "entropyFailed": "Failed to generate entropy: {error}"
   },
+  "adapters": {
+    "unknownProvider": "Unknown CLI provider: {cli}.",
+    "vokiaCliSandboxHint": "{message} (In Read mode the sandbox may block vokia-cli's local connection; try Edit mode or a provider with native MCP.)"
+  },
+  "fallback": {
+    "invalidCommand": "Invalid command for {agent}: {command}.",
+    "emptyCommand": "Empty command for {agent}.",
+    "cliNotFound": "CLI {bin} not found (command: {command}).",
+    "authOrBillingFailed": "Authentication or subscription failure."
+  },
   "providerAuth": {
     "freeNoLogin": "Free mode available without login.",
     "flowWithoutKeyVar": "Flow '{flow}' of provider '{provider}' does not define a key variable.",

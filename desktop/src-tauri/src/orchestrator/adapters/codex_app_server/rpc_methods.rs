@@ -3,9 +3,7 @@ use std::time::Duration;
 
 use serde_json::json;
 
-use crate::claude::{
-    Access, ClaudeError,
-};
+use crate::claude::{Access, ClaudeError};
 use crate::providers::ProviderConfig;
 use crate::usage::model::ProviderPlanUsage;
 use crate::usage::readers::codex::parse_rate_limits_rpc_message;
@@ -13,7 +11,10 @@ use crate::usage::readers::codex::parse_rate_limits_rpc_message;
 use super::errors::{classify_app_server_error, is_no_active_turn_error};
 use super::process::terminate_process_tree;
 use super::rpc::CodexRpcClient;
-use super::thread_params::{ThreadParams, approval_policy_for, build_thread_resume_params, build_thread_start_params, extract_thread_id, extract_turn_id, parse_model_list_result};
+use super::thread_params::{
+    approval_policy_for, build_thread_resume_params, build_thread_start_params, extract_thread_id,
+    extract_turn_id, parse_model_list_result, ThreadParams,
+};
 
 pub(super) const METHOD_INITIALIZE: &str = "initialize";
 pub(super) const METHOD_INITIALIZED: &str = "initialized";
@@ -28,7 +29,6 @@ pub(super) const METHOD_MODEL_LIST: &str = "model/list";
 pub(super) const METHOD_RATE_LIMITS_READ: &str = "account/rateLimits/read";
 pub(super) const METHOD_RATE_LIMITS_UPDATED: &str = "account/rateLimits/updated";
 impl CodexRpcClient {
-
     pub async fn initialize(&self, handshake_timeout: Duration) -> Result<(), ClaudeError> {
         let params = json!({
             "clientInfo": {
@@ -56,9 +56,13 @@ impl CodexRpcClient {
         let result = self
             .request(METHOD_THREAD_START, body, rpc_timeout)
             .await
-            .map_err(|err| classify_app_server_error(&err.to_string(), params.model, params.provider))?;
+            .map_err(|err| {
+                classify_app_server_error(&err.to_string(), params.model, params.provider)
+            })?;
         extract_thread_id(&result).ok_or_else(|| {
-            ClaudeError::Reported("codex app-server respondeu thread/start sem threadId.".to_string())
+            ClaudeError::Reported(
+                "codex app-server respondeu thread/start sem threadId.".to_string(),
+            )
         })
     }
 
@@ -72,7 +76,9 @@ impl CodexRpcClient {
         let result = self
             .request(METHOD_THREAD_RESUME, body, rpc_timeout)
             .await
-            .map_err(|err| classify_app_server_error(&err.to_string(), params.model, params.provider))?;
+            .map_err(|err| {
+                classify_app_server_error(&err.to_string(), params.model, params.provider)
+            })?;
         Ok(extract_thread_id(&result).unwrap_or_else(|| thread_id.to_string()))
     }
 
@@ -128,14 +134,18 @@ impl CodexRpcClient {
                     "cwd".to_string(),
                     json!(project.dir.to_string_lossy().as_ref()),
                 );
-                obj.insert("approvalPolicy".to_string(), json!(approval_policy_for(project.level)));
+                obj.insert(
+                    "approvalPolicy".to_string(),
+                    json!(approval_policy_for(project.level)),
+                );
             }
         }
         let result = self
             .request(METHOD_TURN_START, body, rpc_timeout)
             .await
             .map_err(|err| classify_app_server_error(&err.to_string(), model, provider))?;
-        Ok(extract_turn_id(&result).unwrap_or_else(|| format!("turn-{}", self.next_id.load(Ordering::Relaxed))))
+        Ok(extract_turn_id(&result)
+            .unwrap_or_else(|| format!("turn-{}", self.next_id.load(Ordering::Relaxed))))
     }
 
     pub async fn turn_steer(
@@ -177,7 +187,11 @@ impl CodexRpcClient {
 
     pub async fn model_list(&self, rpc_timeout: Duration) -> Result<Vec<String>, ClaudeError> {
         let result = self
-            .request(METHOD_MODEL_LIST, json!({ "includeHidden": false }), rpc_timeout)
+            .request(
+                METHOD_MODEL_LIST,
+                json!({ "includeHidden": false }),
+                rpc_timeout,
+            )
             .await
             .map_err(|err| classify_app_server_error(&err.to_string(), "", None))?;
         Ok(parse_model_list_result(&result))

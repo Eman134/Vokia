@@ -17,7 +17,10 @@ pub(super) fn dispatch_incoming_message(
     global_usage_push: &StdMutex<Option<UsagePushCallback>>,
 ) {
     let has_id = value.get("id").is_some_and(|v| !v.is_null());
-    let method = value.get("method").and_then(Json::as_str).map(str::to_string);
+    let method = value
+        .get("method")
+        .and_then(Json::as_str)
+        .map(str::to_string);
 
     match (has_id, method) {
         // Resposta JSON-RPC para uma requisição pendente do cliente.
@@ -65,9 +68,7 @@ pub(super) fn dispatch_incoming_message(
                     }
                 }
             }
-            let thread_id = value
-                .get("params")
-                .and_then(extract_notification_thread_id);
+            let thread_id = value.get("params").and_then(extract_notification_thread_id);
             route_event_to_listener(
                 listeners,
                 thread_id.as_deref(),

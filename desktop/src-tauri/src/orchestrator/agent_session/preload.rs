@@ -151,7 +151,7 @@ pub(in crate::orchestrator) fn open_preloaded_session(
     } else {
         base
     };
-    let (program, user_args) = resolve_program_for(agent, &candidate.command)?;
+    let (program, user_args) = resolve_program_for(crate::i18n::locale_from_app(app), agent, &candidate.command)?;
     let store = SessionStore {
         app,
         key: SessionKey {

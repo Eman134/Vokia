@@ -22,8 +22,8 @@ use crate::providers::ProviderConfig;
 use crate::session_key::SessionKey;
 
 use self::client::{
-    discover_acp_models, interrupt_acp_session, open_acp_session, run_acp_prompt, AcpLaunch,
-    steer_acp_session, test_acp_connection, SharedAcpSession,
+    discover_acp_models, interrupt_acp_session, open_acp_session, run_acp_prompt,
+    steer_acp_session, test_acp_connection, AcpLaunch, SharedAcpSession,
 };
 
 pub const ACP_DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
@@ -413,7 +413,15 @@ impl AcpRuntimePool {
         config: &ProviderConfig,
         limit: Duration,
     ) -> Result<String, ClaudeError> {
-        test_acp_connection(program, user_args, model, config, limit, &self.relay_manager).await
+        test_acp_connection(
+            program,
+            user_args,
+            model,
+            config,
+            limit,
+            &self.relay_manager,
+        )
+        .await
     }
 
     pub async fn reap_idle(
@@ -462,7 +470,8 @@ impl AcpRuntimePool {
     }
 
     pub async fn archive_project(&self, project_id: i64) {
-        self.remove_matching(|k, _| k.project_id == project_id).await;
+        self.remove_matching(|k, _| k.project_id == project_id)
+            .await;
     }
 
     pub async fn archive_agent(&self, agent: &Agent) {
@@ -501,10 +510,7 @@ impl AcpRuntimePool {
         self.relay_manager.shutdown_all();
     }
 
-    async fn remove_matching(
-        &self,
-        pred: impl Fn(&SessionKey, &PooledAcpSession) -> bool,
-    ) {
+    async fn remove_matching(&self, pred: impl Fn(&SessionKey, &PooledAcpSession) -> bool) {
         let removed: Vec<SharedAcpSession> = {
             let mut guard = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
             let keys: Vec<SessionKey> = guard

@@ -53,7 +53,7 @@ impl<'a> AuxiliarySearch<'a> {
     }
 
     async fn ask_claude_live(&self) -> Result<Reply, String> {
-        let (program, _) = resolve_program_for(&self.agent, &self.provider.default_command)
+        let (program, _) = resolve_program_for(self.locale, &self.agent, &self.provider.default_command)
             .map_err(|err| err.to_string())?;
         timeout(
             Duration::from_secs(AUX_SEARCH_TIMEOUT_SECS),
@@ -71,7 +71,7 @@ impl<'a> AuxiliarySearch<'a> {
 
     async fn ask_adapter(&self) -> Result<Reply, String> {
         let state = self.app.state::<AppState>();
-        let (program, user_args) = resolve_program_for(&self.agent, &self.provider.default_command)
+        let (program, user_args) = resolve_program_for(self.locale, &self.agent, &self.provider.default_command)
             .map_err(|err| err.to_string())?;
         let adapter = ProviderAdapter::from_config(self.provider.clone());
         let broker = PermissionBroker::default();

@@ -33,7 +33,7 @@ impl StepRunner<'_> {
     pub(super) fn build_call(&self, candidate: &ResolvedCandidate) -> Result<Option<AgentCall>, FlowError> {
         let exchange = self.exchange;
         let (app, agent) = (exchange.app, self.agent);
-        let adapter = ProviderAdapter::from_cli(&candidate.cli, &self.providers)?;
+        let adapter = ProviderAdapter::from_cli(crate::i18n::locale_from_app(app), &candidate.cli, &self.providers)?;
         if agent == &Agent::ember() && !adapter.has_tools() {
             return Ok(None);
         }
@@ -52,7 +52,7 @@ impl StepRunner<'_> {
         };
         let tool_mode = tool_mode_for(&adapter, mcp.is_some());
         let role = self.role(candidate, tool_mode, scope, mcp.as_ref())?;
-        let (program, mut user_args) = resolve_program_for(agent, &candidate.command)?;
+        let (program, mut user_args) = resolve_program_for(crate::i18n::locale_from_app(app), agent, &candidate.command)?;
         user_args.extend(
             candidate
                 .provider

@@ -7,9 +7,9 @@ use crate::i18n::{self, Locale};
 use crate::orchestrator::work_steps::{build_handoff_packet, HandoffInput};
 use crate::providers::ProviderConfig;
 
-use super::session::{ACP_RPC_TIMEOUT, drain_incoming};
 use super::super::flavor::AcpFlavor;
 use super::super::transport::{AcpTransport, TransportError};
+use super::session::{drain_incoming, ACP_RPC_TIMEOUT};
 
 pub(super) async fn open_or_resume_session(
     transport: &AcpTransport,
@@ -21,7 +21,10 @@ pub(super) async fn open_or_resume_session(
 ) -> Result<(String, bool, Option<String>), ClaudeError> {
     let cwd_str = cwd.to_string_lossy().to_string();
 
-    if let Some(existing_id) = persisted_session_id.map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(existing_id) = persisted_session_id
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         let load_params = json!({
             "sessionId": existing_id,
             "cwd": cwd_str,
@@ -44,7 +47,8 @@ pub(super) async fn open_or_resume_session(
                 {
                     Ok(res) => {
                         drain_incoming(transport);
-                        let sid = extract_session_id(&res).unwrap_or_else(|| existing_id.to_string());
+                        let sid =
+                            extract_session_id(&res).unwrap_or_else(|| existing_id.to_string());
                         return Ok((sid, true, None));
                     }
                     Err(TransportError::Rpc(resume_rpc))
@@ -122,10 +126,19 @@ impl RecoveryHandoff<'_> {
         let model = self.model;
         let provider_label = self
             .provider
-            .map(|p| if model.trim().is_empty() { p.id.clone() } else { format!("{} ({model})", p.id) })
+            .map(|p| {
+                if model.trim().is_empty() {
+                    p.id.clone()
+                } else {
+                    format!("{} ({model})", p.id)
+                }
+            })
             .unwrap_or_else(|| model.to_string());
-        let reason =
-            i18n::format(self.locale, "orchestrator.handoff.lostAcpSession", &[("sessionId", lost_session_id)]);
+        let reason = i18n::format(
+            self.locale,
+            "orchestrator.handoff.lostAcpSession",
+            &[("sessionId", lost_session_id)],
+        );
         build_handoff_packet(&HandoffInput {
             locale: self.locale,
             from_provider: Some(provider_label.clone()),

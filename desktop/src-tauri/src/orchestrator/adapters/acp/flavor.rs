@@ -160,7 +160,9 @@ impl AcpFlavor for OpenCodeFlavor {
         }
 
         std::fs::create_dir_all(temp_dir).map_err(|err| {
-            ClaudeError::Mcp(format!("falha ao criar diretório temporário do OpenCode: {err}"))
+            ClaudeError::Mcp(format!(
+                "falha ao criar diretório temporário do OpenCode: {err}"
+            ))
         })?;
         let unique = format!(
             "opencode-acp-{}-{}.json",

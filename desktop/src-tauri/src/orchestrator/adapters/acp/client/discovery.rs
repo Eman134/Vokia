@@ -4,18 +4,14 @@ use std::time::Duration;
 
 use serde_json::{json, Value as Json};
 
-use crate::claude::{
-    Access, ClaudeError,
-};
+use crate::claude::{Access, ClaudeError};
 use crate::mcp::McpRelayManager;
 use crate::providers::ProviderConfig;
 
-use super::prompt::run_acp_prompt;
-use super::session::{ACP_RPC_TIMEOUT, AcpLaunch, open_acp_session};
-use super::super::flavor::{
-    DiscoveredModel,
-};
+use super::super::flavor::DiscoveredModel;
 use super::super::transport::AcpTransport;
+use super::prompt::run_acp_prompt;
+use super::session::{open_acp_session, AcpLaunch, ACP_RPC_TIMEOUT};
 
 pub async fn discover_acp_models(
     program: &Path,
@@ -51,7 +47,9 @@ pub async fn discover_acp_models(
     Ok(sorted)
 }
 
-pub(super) async fn query_model_list(transport: &AcpTransport) -> Result<Vec<DiscoveredModel>, ClaudeError> {
+pub(super) async fn query_model_list(
+    transport: &AcpTransport,
+) -> Result<Vec<DiscoveredModel>, ClaudeError> {
     let res = transport
         .request("model/list", json!({}), ACP_RPC_TIMEOUT)
         .await

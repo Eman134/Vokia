@@ -1,8 +1,6 @@
 use std::path::Path;
 
-use crate::claude::{
-    classify_provider_error, ClaudeError,
-};
+use crate::claude::{classify_provider_error, ClaudeError};
 use crate::providers::ProviderConfig;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,7 +32,11 @@ pub fn is_code_mode_model(model: &str) -> bool {
 
 /// Verifica se uma instalação nativa do Codex possui o binário auxiliar `codex-code-mode-host`
 /// quando o modelo selecionado exige code-mode (ex.: família GPT-6).
-pub fn detect_missing_code_mode_host(program_dir: &Path, path_has_host: bool, model: &str) -> Option<String> {
+pub fn detect_missing_code_mode_host(
+    program_dir: &Path,
+    path_has_host: bool,
+    model: &str,
+) -> Option<String> {
     if !is_code_mode_model(model) || path_has_host {
         return None;
     }

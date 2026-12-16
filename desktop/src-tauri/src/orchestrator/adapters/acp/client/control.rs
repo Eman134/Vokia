@@ -2,10 +2,8 @@ use serde_json::{json, Value as Json};
 
 use crate::claude::ClaudeError;
 
-use super::session::{ACP_RPC_TIMEOUT, AcpSessionHandle};
-use super::super::flavor::{
-    AcpSteeringMode,
-};
+use super::super::flavor::AcpSteeringMode;
+use super::session::{AcpSessionHandle, ACP_RPC_TIMEOUT};
 
 pub async fn steer_acp_session(
     handle: &mut AcpSessionHandle,
@@ -60,10 +58,7 @@ pub async fn steer_acp_session(
 pub async fn interrupt_acp_session(handle: &AcpSessionHandle) -> Result<(), ClaudeError> {
     handle
         .transport
-        .notify(
-            "session/cancel",
-            json!({ "sessionId": handle.session_id }),
-        )
+        .notify("session/cancel", json!({ "sessionId": handle.session_id }))
         .await
         .map_err(ClaudeError::from)
 }

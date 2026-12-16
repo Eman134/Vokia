@@ -250,7 +250,10 @@ impl CodexIdleSessions {
         Ok(client)
     }
 
-    pub(super) async fn existing_server(&self, server_key: &ServerKey) -> Option<Arc<CodexRpcClient>> {
+    pub(super) async fn existing_server(
+        &self,
+        server_key: &ServerKey,
+    ) -> Option<Arc<CodexRpcClient>> {
         let servers = self.servers.lock().await;
         servers
             .get(server_key)

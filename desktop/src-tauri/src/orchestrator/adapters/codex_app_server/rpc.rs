@@ -16,7 +16,9 @@ use crate::usage::model::ProviderPlanUsage;
 
 use super::errors::RpcError;
 use super::process::{build_app_server_command, terminate_process_tree};
-use super::rpc_dispatch::{dispatch_incoming_message, fail_all_pending, format_stderr_reason, notify_all_listeners_closed};
+use super::rpc_dispatch::{
+    dispatch_incoming_message, fail_all_pending, format_stderr_reason, notify_all_listeners_closed,
+};
 
 pub const INITIAL_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(60);
 pub const RPC_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);

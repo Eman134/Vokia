@@ -1,26 +1,22 @@
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::AtomicU32;
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::json;
 use tokio::sync::Mutex as AsyncMutex;
 
-use crate::claude::{
-    Access, ClaudeError,
-};
+use crate::claude::{Access, ClaudeError};
+use crate::i18n::Locale;
 use crate::mcp::{
     ExternalMcpServer, McpRelayManager, McpSession, RelaySessionGuard, StdioMcpServerConfig,
     VokiaMcpBridge,
 };
-use crate::i18n::Locale;
 use crate::providers::ProviderConfig;
 
-use super::session_setup::{open_or_resume_session, set_session_model, RecoveryHandoff};
-use super::super::flavor::{
-    build_acp_mcp_servers, resolve_flavor, AcpFlavor,
-};
+use super::super::flavor::{build_acp_mcp_servers, resolve_flavor, AcpFlavor};
 use super::super::transport::AcpTransport;
+use super::session_setup::{open_or_resume_session, set_session_model, RecoveryHandoff};
 
 pub const ACP_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(60);
 pub const ACP_RPC_TIMEOUT: Duration = Duration::from_secs(30);
@@ -85,16 +81,41 @@ pub async fn open_acp_session(
     launch: AcpLaunch<'_>,
     relay_manager: &Arc<McpRelayManager>,
 ) -> Result<(AcpSessionHandle, bool, Option<String>), ClaudeError> {
-    let AcpLaunch { program, user_args, model, access, provider, mcp_session, stdio_servers, persisted_session_id, pid_sink } =
-        launch;
+    let AcpLaunch {
+        program,
+        user_args,
+        model,
+        access,
+        provider,
+        mcp_session,
+        stdio_servers,
+        persisted_session_id,
+        pid_sink,
+    } = launch;
     let flavor = resolve_flavor(provider, program);
     let locale = mcp_session.map(McpSession::locale).unwrap_or_default();
     let cwd = resolve_cwd(access);
-    let external_servers = mcp_session.map(|s| s.external_servers().to_vec()).unwrap_or_default();
-    let relay_guard = acquire_relay(&cwd, mcp_session, stdio_servers, &external_servers, relay_manager, locale).await?;
+    let external_servers = mcp_session
+        .map(|s| s.external_servers().to_vec())
+        .unwrap_or_default();
+    let relay_guard = acquire_relay(
+        &cwd,
+        mcp_session,
+        stdio_servers,
+        &external_servers,
+        relay_manager,
+        locale,
+    )
+    .await?;
     let relay_endpoint = relay_guard.as_ref().map(RelaySessionGuard::endpoint);
     let temp_dir = std::env::temp_dir().join(ACP_TEMP_DIR);
-    let mut spec = flavor.build_spawn_spec(program, user_args, access, relay_endpoint.as_ref(), &temp_dir)?;
+    let mut spec = flavor.build_spawn_spec(
+        program,
+        user_args,
+        access,
+        relay_endpoint.as_ref(),
+        &temp_dir,
+    )?;
     if let (Some(endpoint), Some(cli_path)) = (
         relay_endpoint.as_ref(),
         crate::orchestrator::adapters::resolve_vokia_cli_path(),
@@ -117,7 +138,12 @@ pub async fn open_acp_session(
         &cwd,
         &mcp_servers,
         persisted_session_id,
-        &RecoveryHandoff { provider, model, work_steps_blocks: &[], locale },
+        &RecoveryHandoff {
+            provider,
+            model,
+            work_steps_blocks: &[],
+            locale,
+        },
     )
     .await?;
     if !model.trim().is_empty() {

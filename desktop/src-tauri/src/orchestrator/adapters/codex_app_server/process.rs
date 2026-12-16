@@ -4,9 +4,7 @@ use std::time::Duration;
 
 use tokio::process::Command;
 
-use crate::claude::{
-    base_command_for_provider, kill_process_tree,
-};
+use crate::claude::{base_command_for_provider, kill_process_tree};
 use crate::mcp::McpSession;
 use crate::orchestrator::session_pool::NO_PID;
 

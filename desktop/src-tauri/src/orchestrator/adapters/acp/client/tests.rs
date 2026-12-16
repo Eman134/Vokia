@@ -2,9 +2,7 @@ use std::collections::HashMap;
 
 use serde_json::json;
 
-use crate::claude::{
-    ToolCategory, ToolStatus, TurnActivity,
-};
+use crate::claude::{ToolCategory, ToolStatus, TurnActivity};
 use crate::orchestrator::work_steps::WorkStepCollector;
 
 use super::tool_updates::apply_tool_call_update;
@@ -32,7 +30,10 @@ fn agy_acp_tool_call_e_update_preenchem_tools_target_e_step_label() {
     assert_eq!(activity.tools[0].category, ToolCategory::Read);
     assert_eq!(activity.tools[0].target, "C:\\repo\\desktop\\package.json");
     assert_eq!(activity.tools[0].status, ToolStatus::Running);
-    assert_eq!(activity.current_step_label.as_deref(), Some("Lendo package.json"));
+    assert_eq!(
+        activity.current_step_label.as_deref(),
+        Some("Lendo package.json")
+    );
 
     let finish = json!({
         "sessionUpdate": "tool_call_update",
@@ -74,9 +75,14 @@ fn agy_call_mcp_tool_vira_a_ferramenta_real_com_os_argumentos_nas_etapas() {
     assert_eq!(tool.name, "mcp__vokia__post_channel_message");
     assert_eq!(tool.category, ToolCategory::App);
     assert_eq!(tool.args.as_deref(), Some("channel=geral text=Oi, pessoal"));
-    let block = work_steps.format(crate::i18n::Locale::PtBr).expect("etapas").block;
+    let block = work_steps
+        .format(crate::i18n::Locale::PtBr)
+        .expect("etapas")
+        .block;
     assert!(
-        block.contains("tool mcp__vokia__post_channel_message :: channel=geral text=Oi, pessoal (ok)"),
+        block.contains(
+            "tool mcp__vokia__post_channel_message :: channel=geral text=Oi, pessoal (ok)"
+        ),
         "{block}"
     );
 }
@@ -100,5 +106,9 @@ fn extract_usage_from_result_estima_custo_para_gemini_4_hydrogen_com_cached_read
     assert_eq!(usage.cached_input_tokens, Some(8393));
     assert_eq!(usage.cache_write_tokens, Some(0));
     assert_eq!(usage.thought_tokens, Some(145));
-    assert!(usage.cost_usd.is_some_and(|c| c > 0.0), "cost_usd={:?}", usage.cost_usd);
+    assert!(
+        usage.cost_usd.is_some_and(|c| c > 0.0),
+        "cost_usd={:?}",
+        usage.cost_usd
+    );
 }
