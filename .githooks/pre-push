@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "${VOKIA_SKIP_PREPUSH:-0}" = "1" ]; then
+  exit 0
+fi
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+BASE="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || echo 'origin/develop')"
+if ! git rev-parse --verify "$BASE" >/dev/null 2>&1; then
+  BASE="HEAD~1"
+fi
+
+CHANGED="$(git diff --name-only "$BASE"...HEAD 2>/dev/null || git diff --name-only HEAD~1..HEAD 2>/dev/null || true)"
+if [ -z "$CHANGED" ]; then
+  exit 0
+fi
+
+HAS_FRONTEND=false
+HAS_RUST=false
+
+if echo "$CHANGED" | grep -Eq '^desktop/(src/|tests/|package(-lock)?\.json|vite\.config\.|tsconfig|index\.html)'; then
+  HAS_FRONTEND=true
+fi
+
+if echo "$CHANGED" | grep -Eq '^desktop/src-tauri/'; then
+  HAS_RUST=true
+fi
+
+if [ "$HAS_FRONTEND" = true ]; then
+  echo "[pre-push] Validando frontend (typecheck + testes em paralelo)..."
+  (
+    cd "$ROOT/desktop"
+    npm run typecheck &
+    PID_TSC=$!
+    npm test &
+    PID_TEST=$!
+    STATUS=0
+    wait "$PID_TSC" || STATUS=1
+    wait "$PID_TEST" || STATUS=1
+    exit "$STATUS"
+  )
+fi
+
+if [ "$HAS_RUST" = true ]; then
+  echo "[pre-push] Validando Rust (cargo check --bins)..."
+  cargo check --bins --manifest-path "$ROOT/desktop/src-tauri/Cargo.toml"
+fi

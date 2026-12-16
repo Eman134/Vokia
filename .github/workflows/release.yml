@@ -12,6 +12,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
 jobs:
   release:
     strategy:
@@ -82,6 +86,8 @@ jobs:
         with:
           path: desktop/node_modules
           key: node-modules-${{ runner.os }}-node24-${{ hashFiles('desktop/package-lock.json') }}
+          restore-keys: |
+            node-modules-${{ runner.os }}-node24-
 
       - name: Instalar dependências
         if: steps.node-modules.outputs.cache-hit != 'true'
