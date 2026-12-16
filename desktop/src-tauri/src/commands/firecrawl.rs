@@ -15,7 +15,7 @@ use crate::projects::worktree;
 use crate::reader::{self, ReadError};
 use crate::mcp::{ExternalMcpServer, McpToolClient};
 use crate::orchestrator::firecrawl_consent::request_consent;
-use crate::orchestrator::web_search::{truncate_chars, RESTRICTED_NETWORK_ERROR};
+use crate::orchestrator::web_search::{truncate_chars, restricted_network_error};
 use crate::state::AppState;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(120);
@@ -96,7 +96,7 @@ pub(crate) async fn firecrawl_exec(
         None => message,
     };
     if restricted {
-        return Err(with_reason(RESTRICTED_NETWORK_ERROR.to_string()));
+        return Err(with_reason(restricted_network_error(locale)));
     }
     ensure_consent(app, caller, project_id, &tool, settings.consent, locale).map_err(with_reason)?;
 
@@ -135,7 +135,7 @@ async fn native_read(
 ) -> Result<Option<Result<String, ReadError>>, String> {
     let outcome = if tool == firecrawl::SCRAPE_TOOL {
         if restricted {
-            return Err(RESTRICTED_NETWORK_ERROR.to_string());
+            return Err(restricted_network_error(locale));
         }
         let url = arguments
             .get(URL_ARG)

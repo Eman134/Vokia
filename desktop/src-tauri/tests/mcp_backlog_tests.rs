@@ -1272,3 +1272,112 @@ fn memory_graph_save_pelo_mcp_aceita_convencao_que_cita_o_protocolo_de_plano() {
     assert!(!outcome.is_error, "{}", outcome.text);
     assert_eq!(memory_facts(&world, project), [fact]);
 }
+
+#[test]
+fn comandos_de_entrega_respondem_pelo_commands_call_em_listas_vazias_e_erros_localizados() {
+    let world = world();
+    let project = world.project("a");
+    let argo = world.agent("argo", "Argo", project);
+    let id = world.create(&argo, "Revisar");
+    let locale = crate::i18n::locale_from_app(world.app.handle());
+
+    let events = world.command(&argo, "list_orch_events", json!({ "projectId": project }));
+    assert!(!events.is_error, "{}", events.text);
+    assert!(serde_json::from_str::<Value>(&events.text).unwrap().is_array());
+
+    let returned = world.command(
+        &argo,
+        "return_card_with_comments",
+        json!({ "projectId": project, "itemId": id, "comments": [{ "path": "a.rs", "line": 3, "text": "  " }] }),
+    );
+    assert!(returned.is_error);
+    assert!(returned.text.contains(crate::i18n::text(locale, "commandsExt.delivery.returnReasonRequired")), "{}", returned.text);
+
+    let status = world.command(&argo, "get_card_git_status", json!({ "projectId": project, "itemId": id }));
+    assert!(!status.is_error, "{}", status.text);
+    let status: Value = serde_json::from_str(&status.text).unwrap();
+    assert_eq!(status["ciStatus"], "none");
+    assert_eq!(status["hasWorktree"], false);
+
+    let pr = world.command(&argo, "check_card_pr", json!({ "projectId": project, "itemId": id }));
+    assert!(!pr.is_error, "{}", pr.text);
+    let pr: Value = serde_json::from_str(&pr.text).unwrap();
+    assert_eq!(pr["ghAvailable"], false);
+    assert_eq!(pr["ghReason"], crate::i18n::text(locale, "orchestrator.prWatch.ghMissing"));
+
+    let accepted = world.command(&argo, "accept_card_review", json!({ "projectId": project, "itemId": id }));
+    assert!(!accepted.is_error, "{}", accepted.text);
+    let card = &world.cards(project)[0];
+    assert!(card.activity.iter().any(|entry| entry.text.contains(&id)), "{:?}", card.activity);
+}
+
+#[test]
+fn comandos_de_projeto_listam_arquivos_ranqueados_sem_pastas_ignoradas_e_validam_o_escopo_do_historico() {
+    let world = world();
+    let root = world.dir.join("projeto-arquivos");
+    for file in ["README.md", "src/main.rs", "src/util/main_helper.rs", "node_modules/pacote/main.js"] {
+        let path = root.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "x").unwrap();
+    }
+    let project = world
+        .db()
+        .insert_project(&NewProject {
+            name: "arquivos",
+            symbol: "folder",
+            description: "",
+            path: root.to_str().unwrap(),
+            origin_kind: "folder",
+            origin_repo: None,
+        })
+        .unwrap()
+        .id;
+    let argo = world.agent("argo", "Argo", project);
+    let paths = |outcome: Outcome| -> Vec<String> {
+        assert!(!outcome.is_error, "{}", outcome.text);
+        serde_json::from_str::<Vec<Value>>(&outcome.text)
+            .unwrap()
+            .iter()
+            .map(|entry| entry["path"].as_str().unwrap().to_string())
+            .collect()
+    };
+
+    let all = paths(world.command(&argo, "list_project_files", json!({ "projectId": project })));
+    assert_eq!(all, ["README.md", "src/main.rs", "src/util/main_helper.rs"]);
+
+    let by_name = paths(world.command(&argo, "list_project_files", json!({ "projectId": project, "query": "MAIN" })));
+    assert_eq!(by_name, ["src/main.rs", "src/util/main_helper.rs"]);
+
+    let locale = crate::i18n::locale_from_app(world.app.handle());
+    let history = world.command(&argo, "load_history_page", json!({ "projectId": project, "scopeKind": "channel" }));
+    assert!(history.is_error);
+    assert!(history.text.contains(crate::i18n::text(locale, "commandsExt.projects.channelIdRequired")), "{}", history.text);
+}
+
+#[test]
+fn web_search_pelo_commands_call_rejeita_consulta_vazia_com_erro_localizado() {
+    let world = world();
+    let project = world.project("a");
+    let argo = world.agent("argo", "Argo", project);
+    let locale = crate::i18n::locale_from_app(world.app.handle());
+
+    let empty = world.command(&argo, "web_search", json!({ "query": "   " }));
+    assert!(empty.is_error);
+    assert!(empty.text.contains(crate::i18n::text(locale, "orchestrator.webSearch.emptyQuery")), "{}", empty.text);
+}
+
+#[test]
+fn configure_connector_pelo_commands_call_valida_nome_e_id_com_erros_localizados() {
+    let world = world();
+    let project = world.project("a");
+    let argo = world.agent("argo", "Argo", project);
+    let locale = crate::i18n::locale_from_app(world.app.handle());
+
+    let nameless = world.command(&argo, "configure_connector", json!({ "name": "  " }));
+    assert!(nameless.is_error);
+    assert!(nameless.text.contains(crate::i18n::text(locale, "commandsExt.mcpConnections.nameRequired")), "{}", nameless.text);
+
+    let bad_id = world.command(&argo, "configure_connector", json!({ "name": "Docs", "id": "###" }));
+    assert!(bad_id.is_error);
+    assert!(bad_id.text.contains(crate::i18n::text(locale, "commandsExt.mcpConnections.invalidId")), "{}", bad_id.text);
+}

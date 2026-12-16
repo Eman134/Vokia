@@ -10,8 +10,8 @@ use crate::orchestrator::step_labels::{label_for_action, label_for_tool, StepAct
 use crate::orchestrator::web_search::{
     contains_captcha_marker, has_configured_web_search_backend, load_web_search_settings,
     parse_search_response, sanitize_query, select_auxiliary_provider, step_label_for_query,
-    McpSearchConnectorConfig, WebSearchMode, WebSearchSettings, MAX_WEB_SEARCH_RESPONSE_CHARS,
-    NO_SEARCH_BACKEND_ERROR,
+    McpSearchConnectorConfig, ProviderSelectionError, WebSearchMode, WebSearchSettings,
+    MAX_WEB_SEARCH_RESPONSE_CHARS,
 };
 use crate::orchestrator::work_steps::{WorkStep, WorkStepCollector};
 use crate::providers::{initial_providers, ModelTier};
@@ -57,7 +57,9 @@ fn criterion_1_native_providers_default_true_and_no_extra_tokens_in_prompt_or_to
     for scope in [ToolScope::Coordinator, ToolScope::Worker] {
         let defs = tools::definitions_for_scope(scope, crate::i18n::Locale::PtBr);
         assert!(
-            !defs.iter().any(|d| d["name"].as_str() == Some("web_search")),
+            !defs
+                .iter()
+                .any(|d| d["name"].as_str() == Some("web_search")),
             "web_search não deve entrar no tools/list padrão"
         );
     }
@@ -126,9 +128,21 @@ fn criterion_2_auxiliary_provider_selection_is_dynamic_and_response_is_concise_w
     let providers = initial_providers();
     // Apenas Gemini (antigravity) conectado e habilitado — não deve depender de hardcode de Codex/Claude
     let statuses = vec![
-        ("claude".to_string(), false, ProviderConnectionStatus::Missing),
-        ("codex".to_string(), false, ProviderConnectionStatus::Missing),
-        ("opencode".to_string(), true, ProviderConnectionStatus::Connected),
+        (
+            "claude".to_string(),
+            false,
+            ProviderConnectionStatus::Missing,
+        ),
+        (
+            "codex".to_string(),
+            false,
+            ProviderConnectionStatus::Missing,
+        ),
+        (
+            "opencode".to_string(),
+            true,
+            ProviderConnectionStatus::Connected,
+        ),
         (
             "antigravity".to_string(),
             true,
@@ -152,7 +166,11 @@ fn criterion_2_auxiliary_provider_selection_is_dynamic_and_response_is_concise_w
     custom_list.push(custom);
 
     let custom_statuses = vec![
-        ("opencode".to_string(), true, ProviderConnectionStatus::Connected),
+        (
+            "opencode".to_string(),
+            true,
+            ProviderConnectionStatus::Connected,
+        ),
         (
             "custom-search".to_string(),
             true,
@@ -178,7 +196,7 @@ fn criterion_2_auxiliary_provider_selection_is_dynamic_and_response_is_concise_w
         "tokio runtime",
         &raw,
         "auxiliary:antigravity",
-        &step_label_for_query("tokio runtime"),
+        &step_label_for_query(Locale::PtBr, "tokio runtime"),
     );
     assert!(parsed.truncated);
     assert!(parsed.summary.chars().count() <= MAX_WEB_SEARCH_RESPONSE_CHARS);
@@ -187,7 +205,7 @@ fn criterion_2_auxiliary_provider_selection_is_dynamic_and_response_is_concise_w
     assert_eq!(parsed.sources[1].url, "https://docs.rs/tokio");
 
     // Sanitização remove segredos da query
-    let sanitized = sanitize_query("buscar sk-proj-secret1234567890 rust").unwrap();
+    let sanitized = sanitize_query(Locale::PtBr, "buscar sk-proj-secret1234567890 rust").unwrap();
     assert!(!sanitized.contains("sk-proj-secret"));
 }
 
@@ -195,9 +213,21 @@ fn criterion_2_auxiliary_provider_selection_is_dynamic_and_response_is_concise_w
 fn criterion_3_no_backend_configured_returns_actionable_error_and_persists_settings() {
     let providers = initial_providers();
     let none_connected = vec![
-        ("claude".to_string(), false, ProviderConnectionStatus::Missing),
-        ("codex".to_string(), false, ProviderConnectionStatus::Missing),
-        ("opencode".to_string(), true, ProviderConnectionStatus::Connected),
+        (
+            "claude".to_string(),
+            false,
+            ProviderConnectionStatus::Missing,
+        ),
+        (
+            "codex".to_string(),
+            false,
+            ProviderConnectionStatus::Missing,
+        ),
+        (
+            "opencode".to_string(),
+            true,
+            ProviderConnectionStatus::Connected,
+        ),
         (
             "antigravity".to_string(),
             false,
@@ -206,7 +236,7 @@ fn criterion_3_no_backend_configured_returns_actionable_error_and_persists_setti
     ];
 
     let err = select_auxiliary_provider(&providers, &none_connected, None).unwrap_err();
-    assert_eq!(err, NO_SEARCH_BACKEND_ERROR);
+    assert_eq!(err, ProviderSelectionError::NoneConfigured);
 
     let default_settings = WebSearchSettings::default();
     assert!(!has_configured_web_search_backend(
@@ -216,10 +246,7 @@ fn criterion_3_no_backend_configured_returns_actionable_error_and_persists_setti
     ));
 
     // Persistência em SQLite via SETTING_WEB_SEARCH
-    let db_dir = std::env::temp_dir().join(format!(
-        "vokia-web-search-test-{}",
-        std::process::id()
-    ));
+    let db_dir = std::env::temp_dir().join(format!("vokia-web-search-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&db_dir);
     let db = Db::open(&db_dir).unwrap();
     let mcp_settings = WebSearchSettings {
@@ -229,7 +256,10 @@ fn criterion_3_no_backend_configured_returns_actionable_error_and_persists_setti
             preset: Some("brave".to_string()),
             server_name: "brave-search".to_string(),
             command: "npx".to_string(),
-            args: vec!["-y".to_string(), "@modelcontextprotocol/server-brave-search".to_string()],
+            args: vec![
+                "-y".to_string(),
+                "@modelcontextprotocol/server-brave-search".to_string(),
+            ],
             url: None,
             tool_name: Some("brave_web_search".to_string()),
             env: Default::default(),
@@ -251,8 +281,12 @@ fn criterion_3_no_backend_configured_returns_actionable_error_and_persists_setti
     let _ = std::fs::remove_dir_all(&db_dir);
 
     // Marcadores anti-bot/CAPTCHA são detectados para bloqueio explícito
-    assert!(contains_captcha_marker("Please complete the Cloudflare Turnstile CAPTCHA"));
-    assert!(!contains_captcha_marker("Documentação oficial do Rust 2024"));
+    assert!(contains_captcha_marker(
+        "Please complete the Cloudflare Turnstile CAPTCHA"
+    ));
+    assert!(!contains_captcha_marker(
+        "Documentação oficial do Rust 2024"
+    ));
 }
 
 #[test]
@@ -260,8 +294,11 @@ fn criterion_4_step_labels_and_work_steps_integrate_web_search() {
     let direct = label_for_tool("web_search", &json!({ "query": "tokio spawn" })).unwrap();
     assert_eq!(direct, "Pesquisando na web: 'tokio spawn'");
 
-    let mcp_direct =
-        label_for_tool("mcp__vokia__web_search", &json!({ "query": "serde rename" })).unwrap();
+    let mcp_direct = label_for_tool(
+        "mcp__vokia__web_search",
+        &json!({ "query": "serde rename" }),
+    )
+    .unwrap();
     assert_eq!(mcp_direct, "Pesquisando na web: 'serde rename'");
 
     let via_app_cmd = label_for_tool(
@@ -286,4 +323,35 @@ fn criterion_4_step_labels_and_work_steps_integrate_web_search() {
     });
     let formatted = collector.format(crate::i18n::Locale::PtBr).unwrap();
     assert!(formatted.block.contains("searched: rust async trait"));
+}
+
+#[test]
+fn provider_selection_errors_are_localized_in_both_languages() {
+    let not_found = ProviderSelectionError::NotFound("x1".to_string());
+    assert_eq!(
+        not_found.message(Locale::EnUs),
+        "Auxiliary provider 'x1' not found. Adjust it in Settings › Search."
+    );
+    assert!(not_found
+        .message(Locale::PtBr)
+        .starts_with("Provedor auxiliar 'x1' não encontrado"));
+    let unavailable = ProviderSelectionError::Unavailable("Gemini".to_string());
+    assert!(unavailable
+        .message(Locale::EnUs)
+        .contains("'Gemini' is not connected"));
+    assert!(ProviderSelectionError::NoneConfigured
+        .message(Locale::EnUs)
+        .starts_with("No search provider configured"));
+}
+
+#[test]
+fn empty_query_is_rejected_in_the_requested_language() {
+    assert_eq!(
+        sanitize_query(Locale::EnUs, "   ").unwrap_err(),
+        "Provide a search term in `query`."
+    );
+    assert_eq!(
+        sanitize_query(Locale::PtBr, "").unwrap_err(),
+        "Informe um termo de pesquisa em `query`."
+    );
 }
