@@ -1381,3 +1381,47 @@ fn configure_connector_pelo_commands_call_valida_nome_e_id_com_erros_localizados
     assert!(bad_id.is_error);
     assert!(bad_id.text.contains(crate::i18n::text(locale, "commandsExt.mcpConnections.invalidId")), "{}", bad_id.text);
 }
+
+#[test]
+fn comandos_de_artefato_resolvem_caminho_relativo_e_agrupam_pelo_commands_call() {
+    let world = world();
+    let project = world.project("a");
+    let argo = world.agent("argo", "Argo", project);
+
+    let created = world.command(
+        &argo,
+        "create_artifact",
+        json!({ "projectId": project, "kind": "documento", "title": "Guia", "filePath": "docs/guia.md" }),
+    );
+    assert!(!created.is_error, "{}", created.text);
+    let created: Value = serde_json::from_str(&created.text).unwrap();
+    let file_path = created["filePath"].as_str().expect("filePath");
+    assert!(file_path.starts_with("C:/projetos/a") && file_path.ends_with("guia.md"), "{file_path}");
+    let id = created["id"].as_str().unwrap().to_string();
+
+    let group = world.command(&argo, "create_artifact_group", json!({ "projectId": project, "name": "Guias" }));
+    assert!(!group.is_error, "{}", group.text);
+    let group: Value = serde_json::from_str(&group.text).unwrap();
+    let assigned = world.command(
+        &argo,
+        "assign_artifacts_group",
+        json!({ "projectId": project, "artifactIds": [id], "groupId": group["id"] }),
+    );
+    assert!(!assigned.is_error, "{}", assigned.text);
+    assert_eq!(assigned.text.trim(), "1");
+
+    let listed = world.command(&argo, "list_artifact_groups", json!({ "projectId": project }));
+    assert!(listed.text.contains("Guias"), "{}", listed.text);
+
+    let cleared = world.command(
+        &argo,
+        "update_artifact",
+        json!({ "projectId": project, "id": id, "filePath": "  " }),
+    );
+    assert!(!cleared.is_error, "{}", cleared.text);
+    let cleared: Value = serde_json::from_str(&cleared.text).unwrap();
+    assert!(cleared["filePath"].is_null() || cleared["filePath"] == "", "{cleared}");
+
+    let removed = world.command(&argo, "delete_artifact", json!({ "projectId": project, "id": id }));
+    assert!(!removed.is_error, "{}", removed.text);
+}

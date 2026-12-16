@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 use crate::agents::Agent;
 use crate::claude::{Access, ProjectAccess};
+use crate::i18n::Locale;
 use crate::mcp::{
     Binding, ExchangeSlot, McpRelayManager, McpServer, RelaySessionGuard, StdioMcpServerConfig, ToolScope,
     VokiaMcpBridge,
@@ -81,11 +82,11 @@ rl.on('line', (line) => {
         };
 
         let guard1 = manager
-            .acquire_for_directory(&dir, Some(bridge.clone()), vec![stdio_cfg.clone()])
+            .acquire_for_directory(&dir, Some(bridge.clone()), vec![stdio_cfg.clone()], Locale::PtBr)
             .await
             .expect("acquire guard1");
         let guard2 = manager
-            .acquire_for_directory(&dir, Some(bridge), vec![stdio_cfg])
+            .acquire_for_directory(&dir, Some(bridge), vec![stdio_cfg], Locale::PtBr)
             .await
             .expect("acquire guard2");
 
@@ -176,8 +177,8 @@ fn relay_da_mesma_pasta_encaminha_cada_sessao_com_o_token_do_proprio_agente() {
         let bridge = |token: &str| VokiaMcpBridge { url: upstream.clone(), token: token.to_string() };
 
         let manager = McpRelayManager::new();
-        let lead = manager.acquire_for_directory(&dir, Some(bridge("token-argo")), Vec::new()).await.expect("lead");
-        let worker = manager.acquire_for_directory(&dir, Some(bridge("token-flint")), Vec::new()).await.expect("worker");
+        let lead = manager.acquire_for_directory(&dir, Some(bridge("token-argo")), Vec::new(), Locale::PtBr).await.expect("lead");
+        let worker = manager.acquire_for_directory(&dir, Some(bridge("token-flint")), Vec::new(), Locale::PtBr).await.expect("worker");
         assert_eq!(lead.port(), worker.port(), "a pasta continua com um relay só");
         assert_ne!(lead.token(), worker.token());
 
@@ -692,5 +693,43 @@ rl.on('line', (line) => {
         assert_eq!(pool.session_status(&key), AcpSessionStatus::Stopped);
 
         let _ = std::fs::remove_dir_all(&dir);
+    });
+}
+
+#[test]
+fn relay_devolve_os_erros_no_idioma_da_sessao() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    tauri::async_runtime::block_on(async {
+        let dir = temp_test_dir("relay-idioma");
+        let broken = StdioMcpServerConfig {
+            name: "quebrado".to_string(),
+            command: "vokia-comando-que-nao-existe".to_string(),
+            args: Vec::new(),
+            env: BTreeMap::new(),
+            cwd: Some(dir.clone()),
+        };
+        let manager = McpRelayManager::new();
+        let guard = manager.acquire_for_directory(&dir, None, vec![broken], Locale::EnUs).await.expect("guard");
+        let client = reqwest::Client::new();
+        let post = |body: String| {
+            client
+                .post(guard.url_for("quebrado"))
+                .header("Authorization", format!("Bearer {}", guard.token()))
+                .header("Content-Type", "application/json")
+                .body(body)
+                .send()
+        };
+
+        let invalid = post("{nao é json".to_string()).await.expect("invalid json");
+        assert_eq!(invalid.status(), reqwest::StatusCode::BAD_REQUEST);
+        let body: Value = invalid.json().await.expect("json");
+        assert_eq!(body["error"]["message"], "Invalid JSON");
+
+        let failed = post(json!({"jsonrpc":"2.0","id":7,"method":"tools/list"}).to_string()).await.expect("spawn failure");
+        assert_eq!(failed.status(), reqwest::StatusCode::BAD_GATEWAY);
+        let body: Value = failed.json().await.expect("json");
+        assert_eq!(body["id"], 7);
+        let message = body["error"]["message"].as_str().unwrap_or_default();
+        assert!(message.starts_with("failed to start stdio MCP server 'quebrado'"), "{message}");
     });
 }

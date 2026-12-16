@@ -91,7 +91,7 @@ pub async fn open_acp_session(
     let locale = mcp_session.map(McpSession::locale).unwrap_or_default();
     let cwd = resolve_cwd(access);
     let external_servers = mcp_session.map(|s| s.external_servers().to_vec()).unwrap_or_default();
-    let relay_guard = acquire_relay(&cwd, mcp_session, stdio_servers, &external_servers, relay_manager).await?;
+    let relay_guard = acquire_relay(&cwd, mcp_session, stdio_servers, &external_servers, relay_manager, locale).await?;
     let relay_endpoint = relay_guard.as_ref().map(RelaySessionGuard::endpoint);
     let temp_dir = std::env::temp_dir().join(ACP_TEMP_DIR);
     let mut spec = flavor.build_spawn_spec(program, user_args, access, relay_endpoint.as_ref(), &temp_dir)?;
@@ -151,6 +151,7 @@ async fn acquire_relay(
     mut stdio_servers: Vec<StdioMcpServerConfig>,
     external_servers: &[ExternalMcpServer],
     relay_manager: &Arc<McpRelayManager>,
+    locale: Locale,
 ) -> Result<Option<RelaySessionGuard>, ClaudeError> {
     let vokia_bridge = mcp_session.map(|s| VokiaMcpBridge {
         url: s.url().to_string(),
@@ -164,7 +165,7 @@ async fn acquire_relay(
         return Ok(None);
     }
     relay_manager
-        .acquire_for_directory(cwd, vokia_bridge, stdio_servers)
+        .acquire_for_directory(cwd, vokia_bridge, stdio_servers, locale)
         .await
         .map(Some)
         .map_err(|err| ClaudeError::Mcp(err.to_string()))

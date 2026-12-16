@@ -1700,6 +1700,17 @@
       "ok": "Delegação contém objetivo e contexto mínimo."
     }
   },
+  "mcpRelay": {
+    "spawnFailed": "falha ao iniciar servidor MCP stdio '{name}': {error}",
+    "stdinUnavailable": "stdin indisponível para servidor MCP '{name}'",
+    "stdoutUnavailable": "stdout indisponível para servidor MCP '{name}'",
+    "exitedUnexpectedly": "servidor MCP stdio encerrou inesperadamente",
+    "writeFailed": "falha ao escrever no servidor MCP stdio: {error}",
+    "channelClosed": "canal de resposta MCP stdio fechado",
+    "replyTimeout": "tempo limite ao aguardar resposta do servidor MCP stdio",
+    "invalidJson": "JSON inválido",
+    "bridgeFailed": "falha na ponte MCP do Vokia: {error}"
+  },
   "mcpShell": {
     "unrestrictedOnly": "A tool shell só está disponível em projetos no nível Liberado.",
     "commandCountRange": "Envie de 1 a {max}.",
@@ -2036,6 +2047,8 @@
       "invalidRelativePath": "Caminho relativo inválido."
     },
     "artifacts": {
+      "listFailed": "Falha interna ao listar artefatos: {error}",
+      "readFailed": "Falha interna ao ler artefato: {error}",
       "notLocalFile": "Este artefato não referencia um arquivo local.",
       "fileNotFound": "Arquivo não encontrado: {path}"
     },

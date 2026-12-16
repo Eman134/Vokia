@@ -1700,6 +1700,17 @@
       "ok": "Delegation contains a goal and minimum context."
     }
   },
+  "mcpRelay": {
+    "spawnFailed": "failed to start stdio MCP server '{name}': {error}",
+    "stdinUnavailable": "stdin unavailable for MCP server '{name}'",
+    "stdoutUnavailable": "stdout unavailable for MCP server '{name}'",
+    "exitedUnexpectedly": "stdio MCP server exited unexpectedly",
+    "writeFailed": "failed to write to the stdio MCP server: {error}",
+    "channelClosed": "stdio MCP reply channel closed",
+    "replyTimeout": "timed out waiting for the stdio MCP server reply",
+    "invalidJson": "Invalid JSON",
+    "bridgeFailed": "Vokia MCP bridge failure: {error}"
+  },
   "mcpShell": {
     "unrestrictedOnly": "The shell tool is only available in projects at the Unrestricted level.",
     "commandCountRange": "Send from 1 to {max}.",
@@ -2036,6 +2047,8 @@
       "invalidRelativePath": "Invalid relative path."
     },
     "artifacts": {
+      "listFailed": "Internal failure listing artifacts: {error}",
+      "readFailed": "Internal failure reading artifact: {error}",
       "notLocalFile": "This artifact does not reference a local file.",
       "fileNotFound": "File not found: {path}"
     },
