@@ -13,7 +13,7 @@ path = "src/main.rs"
 
 [[bin]]
 name = "vokia-cli"
-path = "src/bin/vokia_cli/main.rs"
+path = "src/vokia_cli/main.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

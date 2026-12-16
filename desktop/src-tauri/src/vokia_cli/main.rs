@@ -127,5 +127,5 @@ fn render(action: &Action, result: &Value) -> ExitCode {
 use http::parse_http_response;
 
 #[cfg(test)]
-#[path = "../../../tests/unit/vokia_cli_tests.rs"]
+#[path = "../../tests/unit/vokia_cli_tests.rs"]
 mod tests;

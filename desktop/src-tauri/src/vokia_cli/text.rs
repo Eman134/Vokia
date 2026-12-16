@@ -2,7 +2,7 @@ use std::sync::OnceLock;
 
 // Mesmo catálogo do app; o binário usa só parte dele.
 #[allow(dead_code)]
-#[path = "../../i18n/catalog.rs"]
+#[path = "../i18n/catalog.rs"]
 mod catalog;
 
 use catalog::Locale;
