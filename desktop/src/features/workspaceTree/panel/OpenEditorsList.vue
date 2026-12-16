@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import { inject, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { moveFocusInContainer } from '../../../ui/keyboardNav'
+import UiIcon from '../../../ui/UiIcon.vue'
+import { fileIconSpec, splitFileName } from '../filePresentation'
+import { useWorkspaceTree } from '../useWorkspaceTree'
+import { isListNavKey, OPEN_TREE_CONTEXT_MENU, STATUS_BADGE } from './treePanelShared'
+
+const { t } = useI18n()
+const tree = useWorkspaceTree()
+const openContextMenu = inject(OPEN_TREE_CONTEXT_MENU)
+const list = ref<HTMLElement>()
+
+const isShown = (path: string) => path === tree.activeFilePath && tree.editorLayout !== 'collapsed'
+
+function onKeydown(event: KeyboardEvent, path: string): void {
+  if (isListNavKey(event.key)) {
+    if (moveFocusInContainer(list.value, '[data-open-editor-item]', event.key, event.currentTarget as HTMLElement, { wrap: false })) event.preventDefault()
+    return
+  }
+  if (event.key !== 'Delete') return
+  event.preventDefault()
+  void tree.closeOpenFile(path)
+}
+</script>
+
+<template>
+  <div v-if="tree.openFiles.length > 0" data-testid="workspace-open-editors" class="shrink-0 border-b border-line bg-paper/60 px-2 py-1.5">
+    <div class="mb-1 flex items-center justify-between gap-1 px-1">
+      <span class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('workspaceTree.openEditors') }} ({{ tree.openFiles.length }})</span>
+      <button
+        v-if="tree.editorLayout === 'collapsed'"
+        type="button"
+        data-testid="workspace-restore-editor"
+        class="cursor-pointer rounded-xs px-1.5 py-0.5 text-tiny font-medium text-accent hover:bg-hover"
+        @click="tree.setEditorLayout('split')"
+      >
+        {{ t('workspaceTree.restoreEditor') }}
+      </button>
+    </div>
+    <ul ref="list" role="listbox" :aria-label="t('workspaceTree.openEditors')" class="flex max-h-32 flex-col gap-0.5 overflow-y-auto">
+      <li
+        v-for="path in tree.openFiles"
+        :key="path"
+        role="option"
+        :aria-selected="isShown(path)"
+        class="group flex items-center justify-between gap-1 rounded-sm px-1.5 py-1 text-caption transition-colors"
+        :class="isShown(path) ? 'bg-accent-soft font-medium text-ink' : 'text-muted hover:bg-hover hover:text-ink'"
+        @contextmenu.prevent="openContextMenu?.($event, { path, isDir: false })"
+      >
+        <button
+          type="button"
+          data-open-editor-item
+          class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs text-left focus-visible:outline-2 focus-visible:outline-ink-pen"
+          :title="path"
+          @click="tree.consumeSuppressedClick() || tree.openFromTree(path)"
+          @pointerdown="tree.startFileDrag(path, $event)"
+          @keydown="onKeydown($event, path)"
+        >
+          <UiIcon :path="fileIconSpec(path).path" :size="13" :class="['shrink-0', fileIconSpec(path).colorClass]" />
+          <span class="flex min-w-0 flex-1 items-baseline font-mono text-[11px]">
+            <span class="min-w-0 truncate">{{ splitFileName(path).stem }}</span>
+            <span v-if="splitFileName(path).ext" class="shrink-0">{{ splitFileName(path).ext }}</span>
+          </span>
+          <span v-if="tree.gitStatusByPath.get(path)" class="shrink-0 font-mono text-[10px] font-bold" :class="STATUS_BADGE[tree.gitStatusByPath.get(path)!].className">
+            {{ STATUS_BADGE[tree.gitStatusByPath.get(path)!].letter }}
+          </span>
+          <span v-if="tree.dirtyFiles.has(path)" class="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="grid size-4 shrink-0 cursor-pointer place-items-center rounded-xs text-faint opacity-0 transition-opacity hover:bg-hover hover:text-ink group-hover:opacity-100"
+          :aria-label="t('workspaceTree.closeTab')"
+          :title="t('workspaceTree.closeTab')"
+          @click.stop="tree.closeOpenFile(path)"
+        >
+          <svg viewBox="0 0 16 16" class="size-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M4 4l8 8M12 4l-8 8" />
+          </svg>
+        </button>
+      </li>
+    </ul>
+  </div>
+</template>

@@ -27,6 +27,7 @@ import type { Project } from '../features/projects/projectsApi'
 import { useProjects } from '../features/projects/useProjects'
 import { useGlobalSearch } from '../features/search/useGlobalSearch'
 import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
+import { useWorkspaceTree } from '../features/workspaceTree/useWorkspaceTree'
 import { useFeed } from '../features/team/useFeed'
 import { useDecisions } from '../features/decisions/useDecisions'
 import { useLogs } from '../features/team/useLogs'
@@ -68,6 +69,7 @@ const { expanded } = storeToRefs(rail)
 const projectsStore = useProjects()
 const globalSearch = useGlobalSearch()
 const ptyTerminals = usePtyTerminals()
+const workspaceTree = useWorkspaceTree()
 const feed = useFeed()
 const decisions = useDecisions()
 const logs = useLogs()
@@ -190,10 +192,17 @@ async function togglePinProject(project: Project): Promise<void> {
   }
 }
 
+function toggleTerminals(): void {
+  if (workspaceTree.isEditorPageActive) {
+    workspaceTree.setEditorLayout('collapsed')
+  }
+  ptyTerminals.toggleWorkspace()
+}
+
 const terminalsTabActive = computed(() => ptyTerminals.workspaceOpen && !ptyTerminals.docked)
 
 function isActive(page: AppPage) {
-  if (terminalsTabActive.value) return false
+  if (terminalsTabActive.value || workspaceTree.isEditorPageActive) return false
   return page === railPage.value
 }
 
@@ -444,7 +453,7 @@ function toggleProject(project: Project) {
         :aria-pressed="ptyTerminals.workspaceOpen"
         :aria-label="`${t('nav.terminals')} (${TERMINAL_SHORTCUT})`"
         :title="`${t('nav.terminals')} (${TERMINAL_SHORTCUT})`"
-        @click="ptyTerminals.toggleWorkspace()"
+        @click="toggleTerminals()"
       >
         <span :class="ICON_BOX">
           <UiIcon class="flex-none" :icon="Terminal" :size="ICON_SIZE" />
