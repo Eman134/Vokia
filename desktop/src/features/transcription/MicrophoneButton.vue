@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiProgress from '../../ui/UiProgress.vue'
 import { useNavigation } from '../../shell/useNavigation'
+import { TRANSCRIPTION_SECTION_TITLE } from '../settings/configuracoesSample'
 import {
   downloadWhisperModel,
   listenWhisperDownloadProgress,
@@ -102,7 +103,7 @@ async function startQuickDownload(): Promise<void> {
 
 function openSettings(): void {
   emit('dismiss-setup')
-  navigation.openSettingsSection('Voz e transcrição')
+  navigation.openSettingsSection(TRANSCRIPTION_SECTION_TITLE)
 }
 </script>
 

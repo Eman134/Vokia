@@ -17,6 +17,7 @@ import { useProviders } from '../providers/useProviders'
 import { pickMigrationTarget, type MigrationTarget } from './migrationTarget'
 import { useUsage } from './useUsage'
 import { MS_PER_SECOND, resetCountdownLabel } from './usagePlans'
+import { USAGE_LIMIT_SENTINEL } from './usageLimitSentinel'
 
 export const useUsageLimit = defineStore('usageLimit', () => {
   const usage = useUsage()
@@ -282,7 +283,7 @@ export function registerUsageLimitEvents(): void {
   onEvent('model-unavailable', (event) => useUsageLimit().suggestModelUnavailable(event))
   onEvent('provider-disabled', (event) => useUsageLimit().notifyProviderDisabled(event))
   onEvent('message', (event) => {
-    if (event.isError && event.from !== 'user' && event.text === 'Limite esgotado') {
+    if (event.isError && event.from !== 'user' && event.text === USAGE_LIMIT_SENTINEL) {
       useUsageLimit().suggestFromLimitMessage(event.from)
     }
   })
