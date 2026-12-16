@@ -445,6 +445,22 @@
         "description": "Assigns or removes multiple artifacts from a group. Parameters: projectId, artifactIds, groupId (optional or empty to ungroup). Returns the updated count.",
         "whenToUse": "To move one or more artifacts into a group or remove them from their group."
       },
+      "list_artifact_versions": {
+        "description": "Lists saved versions of an artifact. Parameters: projectId, id.",
+        "whenToUse": "To inspect the snapshot history of an artifact."
+      },
+      "save_artifact_version": {
+        "description": "Saves a snapshot of an artifact's current state. Parameters: projectId, id, optional label, optional author.",
+        "whenToUse": "To record a named milestone before or after significant edits."
+      },
+      "restore_artifact_version": {
+        "description": "Restores an artifact to a previously saved version. Parameters: projectId, id, versionId.",
+        "whenToUse": "To recover title, summary, body, and tabs from an earlier snapshot."
+      },
+      "duplicate_artifact": {
+        "description": "Duplicates an existing artifact including its tabs and content. Parameters: projectId, id.",
+        "whenToUse": "To create an editable copy of an artifact."
+      },
       "update_item_plan": {
         "description": "Rewrites the text of a proposed or accepted plan (#plano-pronto, #lote, #roteiro... protocol). Parameters: projectId, itemId, proposal, and optional expectedUpdatedAt. Preserves already-checked criteria and, on accepted plans, updates, creates, or archives stages. Returns the plan.",
         "whenToUse": "To revise a plan without starting over: read it first with get_artifact (id plano-<card>), send the full text and the read updatedAt as expectedUpdatedAt. Refuses removing stages already started."
@@ -1510,6 +1526,47 @@
       "recoveryProviderExit": "Automatic resume after the provider CLI exited unexpectedly: continue the task where it stopped without redoing completed steps.",
       "recoveryOpenSteps": "Steps still open in the plan:",
       "recoveryExecuted": "Steps already carried out before the interruption (do not repeat what is done):"
+    },
+    "prWatch": {
+      "ghMissing": "`gh` CLI not found in PATH.",
+      "ghNotAuthenticated": "`gh` CLI is installed but not authenticated (`gh auth login`).",
+      "ghUnavailable": "gh unavailable.",
+      "spawnFailed": "Failed to run {bin}: {error}",
+      "commandFailed": "{bin} {args} failed",
+      "invalidJson": "Invalid JSON from gh pr view: {error}",
+      "ciFailedIn": "Failed: {names}",
+      "ciRunning": "{count} check(s) running",
+      "ciPassed": "{count} check(s) passed",
+      "noBranch": "The card has no associated branch.",
+      "noPrNorBranch": "The card has no linked PR or branch.",
+      "bodyPlan": "## Plan",
+      "bodyContext": "## Context",
+      "bodyCard": "Card: `{id}`",
+      "prLabel": "PR #{id}",
+      "openedNote": "PR opened: {url}",
+      "mergedNote": "PR #{number} merged; card completed.",
+      "closedTitle": "PR closed without merge",
+      "closedDetail": "The PR for {id} was closed without merge.",
+      "closedReopen": "Reopen work",
+      "closedArchive": "Archive card",
+      "ciConflictTitle": "CI / PR conflict",
+      "conflictDetail": "Conflict with the base branch.",
+      "fixManually": "Fix manually",
+      "mergeConflictDetail": "Merge conflict detected on the PR.",
+      "fixPrompt": "The PR for card {id} · {title} needs changes: {snippet}. Fix it and push."
+    },
+    "webSearch": {
+      "noBackend": "No search provider configured in Settings › Search",
+      "restrictedNetwork": "Web search is blocked in this project's restricted (Read-only) mode.",
+      "captchaBlocked": "Search blocked by an anti-bot/CAPTCHA check; Vokia does not bypass anti-bot barriers.",
+      "auxSystemPrompt": "You are an ephemeral web research assistant with no access to local files. Search only for the given query using your native web search. Never try to bypass CAPTCHAs or anti-bot barriers. Do not invent URLs. Reply ONLY with a valid JSON object in this exact format: {\"summary\":\"objective summary in up to 1500 characters\",\"sources\":[{\"title\":\"title\",\"url\":\"https://...\"}]}",
+      "auxUserPrompt": "Search the web for: {query}\n\nReturn only the JSON with summary and sources.",
+      "auxTimeout": "Timed out in the auxiliary web search.",
+      "connectorTimeout": "Timed out querying the MCP search connector.",
+      "auxProviderNotFound": "Auxiliary provider '{id}' not found. Adjust it in Settings › Search.",
+      "auxProviderUnavailable": "Auxiliary provider '{label}' is not connected, enabled or has native search on. Adjust it in Settings › Search.",
+      "emptyQuery": "Provide a search term in `query`.",
+      "defaultStepLabel": "Searching the web…"
     }
   },
   "attachments": {
@@ -1656,6 +1713,9 @@
     "killedBySignal": "killed by signal",
     "timedOut": "timed out, process killed after {seconds} s",
     "truncated": "output truncated in the middle: {bytes} bytes"
+  },
+  "artifacts": {
+    "duplicateSuffix": "(copy)"
   },
   "mcpArtifacts": {
     "blockedReasonDefault": "Step/criterion blocked by the agent.",
@@ -1935,6 +1995,15 @@
   "commandsExt": {
     "delivery": {
       "listEventsFailed": "Internal failure listing orchestration events: {error}",
+      "listCheckpointsFailed": "Internal failure listing checkpoints: {error}",
+      "createCheckpointFailed": "Internal failure creating checkpoint: {error}",
+      "restoreCheckpointFailed": "Internal failure restoring checkpoint: {error}",
+      "previewCheckpointFailed": "Internal failure inspecting checkpoint: {error}",
+      "diffCheckpointsFailed": "Internal failure computing checkpoint diff: {error}",
+      "cardDiffFailed": "Internal failure computing card diff: {error}",
+      "openPrFailed": "Internal failure opening PR: {error}",
+      "checkPrFailed": "Internal failure checking PR: {error}",
+      "cardGitStatusFailed": "Internal failure reading card git status: {error}",
       "noLocalFolder": "Project has no local folder configured.",
       "returnReasonRequired": "Provide at least one comment or reason to return the card.",
       "reviewReturnedNote": "Review of card {id} · {title} requested changes:\n{comments}",
@@ -1945,7 +2014,8 @@
       "itemIdRequired": "itemId is required for scopeKind 'thread'.",
       "agentRequired": "agent is required for scopeKind 'agent'.",
       "loadHistoryFailed": "Internal failure loading history: {error}",
-      "paginateHistoryFailed": "Internal failure paginating history: {error}"
+      "paginateHistoryFailed": "Internal failure paginating history: {error}",
+      "summarizeThreadsFailed": "Internal failure summarizing threads: {error}"
     },
     "mcpConnections": {
       "vaultUnavailable": "Secrets vault is not available.",
@@ -1956,7 +2026,8 @@
       "incompleteConnection": "Connection is incomplete.",
       "timeout": "Server did not respond in time.",
       "invalidJson": "Invalid JSON: {error}",
-      "jsonObjectRequired": "JSON must be a valid object."
+      "jsonObjectRequired": "JSON must be a valid object.",
+      "noConnectorsFound": "No connector found in the JSON. Use {\"mcpServers\": {...}} or {\"command\": \"...\"}."
     },
     "routing": {
       "invalidEffort": "Invalid effort: use low, medium, high, xhigh, or max."

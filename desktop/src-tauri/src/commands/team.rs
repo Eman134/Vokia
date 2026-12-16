@@ -167,7 +167,16 @@ pub(crate) async fn send_request_exec(
         let db = db.require().map_err(|error| error.to_string())?;
         let taken = attachments::find_for_send(db, args.project_id, &attachment_ids)
             .map_err(|error| error.to_string())?;
-        attachments::append_block(&args.text, &taken)
+        let artifact_markers =
+            crate::commands::artifact_versions::save_attachments_as_artifacts(app, db, args.project_id, &taken);
+        let with_cards = if artifact_markers.is_empty() {
+            args.text
+        } else if args.text.trim().is_empty() {
+            artifact_markers.join("\n")
+        } else {
+            format!("{}\n{}", args.text, artifact_markers.join("\n"))
+        };
+        attachments::append_block(&with_cards, &taken)
     };
     text = append_referenced_messages(app, args.project_id, text);
     let mut context = RequestContext::new(args.run_id, args.item_id, args.channel_id);

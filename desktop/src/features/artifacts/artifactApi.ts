@@ -22,6 +22,10 @@ const CREATE_ARTIFACT_GROUP_COMMAND = 'create_artifact_group'
 const UPDATE_ARTIFACT_GROUP_COMMAND = 'update_artifact_group'
 const DELETE_ARTIFACT_GROUP_COMMAND = 'delete_artifact_group'
 const ASSIGN_ARTIFACTS_GROUP_COMMAND = 'assign_artifacts_group'
+const LIST_ARTIFACT_VERSIONS_COMMAND = 'list_artifact_versions'
+const SAVE_ARTIFACT_VERSION_COMMAND = 'save_artifact_version'
+const RESTORE_ARTIFACT_VERSION_COMMAND = 'restore_artifact_version'
+const DUPLICATE_ARTIFACT_COMMAND = 'duplicate_artifact'
 const PLAN_ARTIFACT_PREFIX = 'plano-'
 
 // O backend só devolve texto; o conflito de edição é reconhecido por este trecho da mensagem (DbError::ArtifactConflict).
@@ -54,6 +58,24 @@ export interface ArtifactSummary {
   archivedAt?: number | null
 }
 
+export interface ArtifactTab {
+  id: string
+  title: string
+  body: string
+}
+
+export interface ArtifactVersion {
+  id: number
+  artifactId: string
+  label: string
+  title: string
+  summary: string
+  body: string
+  tabs: ArtifactTab[]
+  author?: string
+  createdAt: number
+}
+
 export interface ArtifactDocument {
   id: string
   kind: ArtifactKindId
@@ -62,6 +84,7 @@ export interface ArtifactDocument {
   body: string
   filePath?: string
   tags: string[]
+  tabs?: ArtifactTab[]
   author?: string
   groupId?: string
   createdAt: number
@@ -129,6 +152,7 @@ export interface NewArtifactInput {
   body?: string
   filePath?: string
   tags?: string[]
+  tabs?: ArtifactTab[]
   author?: string
   groupId?: string
 }
@@ -139,6 +163,7 @@ export interface ArtifactPatch {
   body?: string
   filePath?: string
   tags?: string[]
+  tabs?: ArtifactTab[]
   groupId?: string
   expectedUpdatedAt?: number
 }
@@ -257,6 +282,31 @@ export function openArtifactFile(projectId: number, id: string): Promise<void> {
 
 export function revealArtifactFile(projectId: number, id: string): Promise<void> {
   return invoke<void>(REVEAL_ARTIFACT_FILE_COMMAND, { projectId, id })
+}
+
+export function fetchArtifactVersions(projectId: number, id: string): Promise<ArtifactVersion[]> {
+  return invoke<ArtifactVersion[]>(LIST_ARTIFACT_VERSIONS_COMMAND, { projectId, id })
+}
+
+export function saveArtifactVersion(
+  projectId: number,
+  id: string,
+  label?: string,
+  author?: string,
+): Promise<ArtifactVersion> {
+  return invoke<ArtifactVersion>(SAVE_ARTIFACT_VERSION_COMMAND, { projectId, id, label, author })
+}
+
+export function restoreArtifactVersion(
+  projectId: number,
+  id: string,
+  versionId: number,
+): Promise<ArtifactDocument> {
+  return invoke<ArtifactDocument>(RESTORE_ARTIFACT_VERSION_COMMAND, { projectId, id, versionId })
+}
+
+export function duplicateArtifact(projectId: number, id: string): Promise<ArtifactDocument> {
+  return invoke<ArtifactDocument>(DUPLICATE_ARTIFACT_COMMAND, { projectId, id })
 }
 
 export function startedStageOf(message: string): string | undefined {

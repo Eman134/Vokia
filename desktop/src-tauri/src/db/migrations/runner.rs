@@ -1,6 +1,6 @@
 use rusqlite::{Connection, Transaction};
 
-use super::versions::{migrate_v20_consolidate_post_baseline, migrate_v21_message_pagination_indexes, migrate_v22_orch_events, migrate_v23_pty_workspace, migrate_v24_backlog_execution_style, migrate_v25_artifact_groups, migrate_v26_backlog_workspace_mode, migrate_v27_channel_instructions, migrate_v28_channel_team_and_archive, migrate_v29_artifact_archived_at, migrate_v30_decision_questions, migrate_v31_project_worktree_and_gate, migrate_v32_criterion_blocked, migrate_v33_quick_runs_and_card_budget};
+use super::versions::{migrate_v20_consolidate_post_baseline, migrate_v21_message_pagination_indexes, migrate_v22_orch_events, migrate_v23_pty_workspace, migrate_v24_backlog_execution_style, migrate_v25_artifact_groups, migrate_v26_backlog_workspace_mode, migrate_v27_channel_instructions, migrate_v28_channel_team_and_archive, migrate_v29_artifact_archived_at, migrate_v30_decision_questions, migrate_v31_project_worktree_and_gate, migrate_v32_criterion_blocked, migrate_v33_quick_runs_and_card_budget, migrate_v34_artifact_tabs_and_versions};
 
 pub(super) const SCHEMA: &str = include_str!("../schema.sql");
 
@@ -24,6 +24,7 @@ pub(super) const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (31, migrate_v31_project_worktree_and_gate),
     (32, migrate_v32_criterion_blocked),
     (33, migrate_v33_quick_runs_and_card_budget),
+    (34, migrate_v34_artifact_tabs_and_versions),
 ];
 
 pub(in crate::db) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

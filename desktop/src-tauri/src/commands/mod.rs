@@ -1,14 +1,17 @@
 pub(crate) mod agents;
+pub(crate) mod artifact_versions;
 pub(crate) mod artifacts;
 pub(crate) mod attachments;
 pub(crate) mod awake;
 pub(crate) mod backlog;
+pub(crate) mod blocking;
 pub(crate) mod card_workspace;
 pub(crate) mod channels;
 pub(crate) mod command_search;
 pub(crate) mod delivery;
 pub(crate) mod advisor;
 pub(crate) mod economy;
+pub(crate) mod entity_card;
 pub(crate) mod error;
 pub(crate) mod execution_mode;
 pub(crate) mod firecrawl;

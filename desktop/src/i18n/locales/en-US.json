@@ -32,9 +32,35 @@
       "closeAll": "Close everything"
     }
   },
+  "entityCard": {
+    "openAria": "Open {type}: {title}",
+    "types": {
+      "artifact": "Artifact",
+      "plan": "Plan",
+      "backlog": "Task",
+      "sprint": "Sprint",
+      "memory": "Memory",
+      "channel": "Channel",
+      "artifact_group": "Artifact group",
+      "agent": "Agent",
+      "project": "Project"
+    },
+    "savedBadge": {
+      "artifact": "Saved in Artifacts",
+      "plan": "Saved in Plans",
+      "backlog": "Saved in Tasks",
+      "sprint": "Saved in Sprints",
+      "memory": "Saved in Memory",
+      "channel": "Saved in Conversations",
+      "artifact_group": "Saved in Artifacts",
+      "agent": "Saved in Agents",
+      "project": "Saved in Projects"
+    }
+  },
   "workspaceTree": {
     "toggleLabel": "Project files",
     "title": "Files",
+    "editorPageTitle": "Editor",
     "worktreeBadge": "Worktree",
     "projectBadge": "Project",
     "worktreesSection": "Thread worktrees",
@@ -80,7 +106,9 @@
     },
     "selection": {
       "sendToWork": "Send snippet to Work",
-      "createCard": "Create card from snippet"
+      "createCard": "Create card from snippet",
+      "snippetBlock": "File `{path}`:\n```{lang}\n{snippet}\n```",
+      "cardTitle": "Change in {file}"
     },
     "fileModal": {
       "previewTab": "Preview",
@@ -101,6 +129,13 @@
       "compactedNotice": "Large file ({size}): showing a compacted read-only preview.",
       "noDiff": "No changes compared to the last commit.",
       "copyFailed": "Failed to copy to clipboard."
+    },
+    "gitStatus": {
+      "modified": "modified",
+      "added": "added",
+      "untracked": "new",
+      "deleted": "deleted",
+      "renamed": "renamed"
     }
   },
   "common": {
@@ -318,7 +353,13 @@
       "readUsageThreshold": "Could not read pause threshold: {error}",
       "saveUsageThreshold": "Could not save pause threshold: {error}",
       "readNotifications": "Could not read notifications setting: {error}",
-      "saveNotifications": "Could not save notifications setting: {error}"
+      "saveNotifications": "Could not save notifications setting: {error}",
+      "readAutoCompact": "Could not read auto-compact setting: {error}",
+      "saveAutoCompact": "Could not save auto-compact setting: {error}",
+      "readGraphDetail": "Could not read graph detail setting: {error}",
+      "saveGraphDetail": "Could not save graph detail setting: {error}",
+      "readLanguage": "Could not read language setting: {error}",
+      "saveLanguage": "Could not save language setting: {error}"
     },
     "webSearch": {
       "aria": "Unified web search",
@@ -399,25 +440,7 @@
       },
       "agents": {
         "description": "the CLIs Vokia uses; login is always handled by each CLI",
-        "action": "Check again",
-        "loggedIn": "Logged in",
-        "loggedInAs": "Logged in as {'@'}kayke",
-        "ready": "Ready",
-        "test": "Test",
-        "switchAccount": "Switch account",
-        "viewConfig": "View config",
-        "defaultModelGroup": "Default model by layer",
-        "leadership": "Leadership",
-        "leadershipHint": "plans, splits into cards, and reviews batches",
-        "uiServices": "UI & Services",
-        "uiServicesHint": "implementation; each agent can override in Agents",
-        "quality": "Quality",
-        "qualityHint": "review and tests",
-        "research": "Research",
-        "researchHint": "compare, search, and summarize",
-        "microTasks": "Micro-tasks",
-        "microTasksHint": "what the leader breaks down from a feature; upgrades model if needed",
-        "note": "Vokia never reads or stores tokens. To switch accounts, use the CLI itself and click Check again."
+        "test": "Test"
       },
       "execution": {
         "description": "how much the team runs in parallel and when it stops",
@@ -1232,7 +1255,9 @@
       "addAgent": "Add {name} to channel",
       "dismiss": "Dismiss",
       "added": "Added {name} to #{channel}."
-    }
+    },
+    "allScreenLabel": "All",
+    "threadFallbackLabel": "Thread"
   },
   "backlog": {
     "linkedTo": "Linked to",
@@ -2224,7 +2249,8 @@
       "filterContent": "Content & Video",
       "filterCustom": "Custom",
       "moreOptions": "More options ({count})",
-      "customModelBadge": "Custom"
+      "customModelBadge": "Custom",
+      "rulesAndNotify": "{rules} & {notify}"
     },
     "subpanel": {
       "titles": {
@@ -2288,7 +2314,9 @@
       "dangerZone": "Danger zone",
       "notifyDefaultHint": "Follows Vokia's global notification settings.",
       "notifyNeedsMeHint": "Notifies only when a decision, approval or question is opened.",
-      "notifyMuteHint": "Does not trigger native notifications even when turns finish in the background."
+      "notifyMuteHint": "Does not trigger native notifications even when turns finish in the background.",
+      "backupAuto": "Automatic",
+      "copyFailed": "Could not copy: {error}"
     }
   },
   "providers": {
@@ -4071,10 +4099,24 @@
       "risksHeading": "Risks",
       "tags": "Tags"
     },
+    "cardPreview": {
+      "openAria": "Open artifact {title}",
+      "savedInArtifacts": "Saved in Artifacts",
+      "tabsCount": "{count} tabs"
+    },
     "document": {
       "anonymousAuthor": "You",
       "ariaLabel": "Artifact {title}",
       "breadcrumb": "Artifacts › {kind}",
+      "breadcrumbAria": "Artifact path",
+      "savedStatus": "Saved",
+      "share": "Share",
+      "conversation": "Conversation",
+      "moreOptions": "More artifact options",
+      "editTabContent": "Edit tab",
+      "copiedLinkNotice": "Artifact reference copied.",
+      "duplicatedNotice": "Artifact duplicated: {title}",
+      "shortcutsHint": "Shortcuts: Ctrl+S saves the active tab · Esc closes menus · Double-click renames a tab.",
       "deleteMessage": "Delete this artifact? This cannot be undone.",
       "deleteConfirm": "Delete artifact",
       "export": "Export",
@@ -4086,7 +4128,50 @@
       "revealFile": "Show in folder",
       "fileMissingPreview": "Preview unavailable for this format; open the file in your system.",
       "contentAria": "Content",
-      "emptyBody": "This artifact has no content."
+      "emptyBody": "This artifact has no content.",
+      "options": {
+        "download": "Download (.md)",
+        "versions": "Versions",
+        "saveVersion": "Save version…",
+        "copyLink": "Copy link",
+        "duplicate": "Duplicate",
+        "showInArtifacts": "Show in Artifacts",
+        "shortcuts": "Keyboard shortcuts",
+        "moveToTrash": "Move to trash"
+      },
+      "tabs": {
+        "ariaLabel": "Artifact tabs",
+        "mainTab": "Main",
+        "add": "New tab",
+        "defaultNewTitle": "Tab {n}",
+        "closeAria": "Remove tab {title}"
+      },
+      "toolbar": {
+        "ariaLabel": "Document formatting",
+        "h1": "Heading 1",
+        "h2": "Heading 2",
+        "bold": "Bold",
+        "italic": "Italic",
+        "strike": "Strikethrough",
+        "ul": "Bulleted list",
+        "list": "List",
+        "ol": "Numbered list",
+        "check": "Checklist",
+        "code": "Code",
+        "link": "Link",
+        "table": "Table"
+      },
+      "versions": {
+        "ariaLabel": "Version history",
+        "title": "Saved versions",
+        "labelPlaceholder": "Version name (e.g. Final review)",
+        "saveButton": "Save version",
+        "loading": "Loading versions…",
+        "empty": "No saved versions yet.",
+        "restore": "Restore",
+        "savedNotice": "Version saved to history.",
+        "restoredNotice": "Version restored."
+      }
     },
     "plan": {
       "stageAria": "Stage {title}",

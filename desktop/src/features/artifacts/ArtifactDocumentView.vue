@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
-import UiConfirm from '../../ui/UiConfirm.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiMarker from '../../ui/UiMarker.vue'
 import { useFeed } from '../team/useFeed'
@@ -12,9 +11,14 @@ import { useProjects } from '../projects/useProjects'
 import { agentName } from '../team/agents'
 import MarkdownText from '../team/MarkdownText.vue'
 import AudioTranscriptPanel from '../transcription/AudioTranscriptPanel.vue'
-import { openArtifactFile, revealArtifactFile, savePlanMarkdown, type ArtifactDocument } from './artifactApi'
-import { fileNameOf, fileUrlOf, mediaKindOf } from './preview/artifactMedia'
+import { openArtifactFile, revealArtifactFile, type ArtifactDocument } from './artifactApi'
 import { WRAP_CLASSES } from './artifactCardClasses'
+import ArtifactDocumentOptionsMenu from './document/ArtifactDocumentOptionsMenu.vue'
+import ArtifactDocumentTabs from './document/ArtifactDocumentTabs.vue'
+import ArtifactFormatToolbar from './document/ArtifactFormatToolbar.vue'
+import ArtifactVersionsPanel from './document/ArtifactVersionsPanel.vue'
+import { useArtifactDocumentState } from './document/useArtifactDocumentState'
+import { fileNameOf, fileUrlOf, mediaKindOf } from './preview/artifactMedia'
 import { useArtifacts } from './useArtifacts'
 
 const MARGIN_HEIGHT = 400
@@ -22,74 +26,27 @@ const MARGIN_SEED = 4
 // A margem de caderno é um traço vertical que estica com a folha; o desenho cabe numa altura fixa.
 const MARGIN_PATH = sketchLine(4, 0, 4, MARGIN_HEIGHT, MARGIN_SEED, DEFAULT_JITTER)
 const SHEET_CLASSES =
-  'relative mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-6 rounded-sm border border-line bg-surface py-6 pr-8 pl-14 shadow-paper'
+  'relative mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-5 rounded-sm border border-line bg-surface py-6 pr-8 pl-14 shadow-paper'
 const MARGIN_CLASSES = 'pointer-events-none absolute inset-y-0 left-9 h-full w-2 overflow-visible text-danger opacity-40'
 const TITLE_CLASSES = `text-card-title text-ink ${WRAP_CLASSES}`
 
 const props = defineProps<{ document: ArtifactDocument; kindLabel: string }>()
-const emit = defineEmits<{ edit: []; removed: [] }>()
+const emit = defineEmits<{ edit: []; removed: []; back: []; openDocument: [id: string] }>()
 
 const { t, locale } = useI18n()
 const artifacts = useArtifacts()
 const projects = useProjects()
 const feed = useFeed()
+const docRef = toRef(props, 'document')
+const state = useArtifactDocumentState(docRef, (id) => emit('openDocument', id))
 // Uma leitura recusada deixa o checkbox marcado no navegador; trocar a chave refaz o HTML a partir do documento.
 const renderKey = ref(0)
-const fileActionError = ref<string | null>(null)
-const exportNotice = ref<string | null>(null)
-const exporting = ref(false)
+const confirmDelete = ref(false)
 
-watch(fileActionError, (msg) => {
-  if (msg) {
-    feed.notify(msg)
-    fileActionError.value = null
-  }
+const currentGroupName = computed(() => {
+  if (!props.document.groupId) return null
+  return artifacts.groups.find((group) => group.id === props.document.groupId)?.name ?? null
 })
-
-watch(exportNotice, (msg) => {
-  if (msg) {
-    feed.notify(msg)
-    exportNotice.value = null
-  }
-})
-
-function artifactExportFileName(doc: ArtifactDocument): string {
-  const slug = doc.title
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  return `${slug || doc.id}.md`
-}
-
-function artifactToMarkdown(doc: ArtifactDocument): string {
-  const sections: string[] = [`# ${doc.title}`]
-  if (doc.summary.trim()) {
-    sections.push(`> ${doc.summary.trim()}`)
-  }
-  if (doc.body.trim()) {
-    sections.push(doc.body.trim())
-  }
-  return `${sections.join('\n\n')}\n`
-}
-
-async function exportDocument(): Promise<void> {
-  if (exporting.value) return
-  exporting.value = true
-  fileActionError.value = null
-  exportNotice.value = null
-  try {
-    const path = await savePlanMarkdown(artifactExportFileName(props.document), artifactToMarkdown(props.document))
-    if (path) {
-      exportNotice.value = t('artifacts.document.exportedNotice', { path })
-    }
-  } catch (error) {
-    fileActionError.value = error instanceof Error ? error.message : String(error)
-  } finally {
-    exporting.value = false
-  }
-}
 
 const fileKind = computed(() => mediaKindOf(props.document.filePath))
 const fileUrl = computed(() => fileUrlOf(props.document.filePath))
@@ -103,22 +60,20 @@ async function changeGroup(event: Event): Promise<void> {
 async function openFile(): Promise<void> {
   const projectId = projects.selected?.id
   if (!projectId) return
-  fileActionError.value = null
   try {
     await openArtifactFile(projectId, props.document.id)
   } catch (error) {
-    fileActionError.value = error instanceof Error ? error.message : String(error)
+    feed.notify(error instanceof Error ? error.message : String(error))
   }
 }
 
 async function revealFile(): Promise<void> {
   const projectId = projects.selected?.id
   if (!projectId) return
-  fileActionError.value = null
   try {
     await revealArtifactFile(projectId, props.document.id)
   } catch (error) {
-    fileActionError.value = error instanceof Error ? error.message : String(error)
+    feed.notify(error instanceof Error ? error.message : String(error))
   }
 }
 
@@ -132,6 +87,7 @@ async function toggle(index: number, done: boolean): Promise<void> {
 }
 
 async function remove(): Promise<void> {
+  confirmDelete.value = false
   if (await artifacts.remove(props.document.id)) emit('removed')
 }
 </script>
@@ -141,14 +97,28 @@ async function remove(): Promise<void> {
     <svg :class="MARGIN_CLASSES" :viewBox="`0 0 8 ${MARGIN_HEIGHT}`" preserveAspectRatio="none" fill="none" stroke="currentColor" aria-hidden="true">
       <path :d="MARGIN_PATH" stroke-width="1.2" stroke-linecap="round" vector-effect="non-scaling-stroke" />
     </svg>
-    <header class="flex min-w-0 flex-col gap-2">
-      <p class="text-caption text-muted">{{ t('artifacts.document.breadcrumb', { kind: kindLabel }) }} · <span class="font-mono">{{ document.id }}</span></p>
-      <div class="flex flex-wrap items-center gap-2.5">
-        <div class="min-w-0 flex-1">
-          <h3 :class="TITLE_CLASSES">{{ document.title }}</h3>
-          <UiHandLine class="h-1.5 w-full max-w-40 text-graphite" />
-        </div>
-        <div class="flex shrink-0 flex-wrap items-center gap-2">
+
+    <header class="flex min-w-0 flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+        <nav class="flex min-w-0 flex-wrap items-center gap-1.5 text-caption text-muted" :aria-label="t('artifacts.document.breadcrumbAria')">
+          <button type="button" class="cursor-pointer rounded-sm px-1 py-0.5 hover:bg-hover hover:text-ink" @click="emit('back')">
+            {{ t('nav.canvas') }}
+          </button>
+          <span aria-hidden="true">/</span>
+          <template v-if="currentGroupName">
+            <button type="button" class="cursor-pointer rounded-sm px-1 py-0.5 hover:bg-hover hover:text-ink" @click="emit('back')">
+              {{ currentGroupName }}
+            </button>
+            <span aria-hidden="true">/</span>
+          </template>
+          <span class="truncate font-medium text-ink">{{ kindLabel }} · <span class="font-mono text-tiny">{{ document.id }}</span></span>
+        </nav>
+
+        <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+          <span class="inline-flex items-center gap-1.5 px-1.5 text-tiny text-muted" data-testid="artifact-save-status">
+            <span class="size-1.5 rounded-full bg-ok" aria-hidden="true" />
+            {{ artifacts.saving ? t('common.saving') : t('artifacts.document.savedStatus') }}
+          </span>
           <select
             v-if="artifacts.groups.length > 0"
             :value="document.groupId ?? ''"
@@ -163,27 +133,94 @@ async function remove(): Promise<void> {
               {{ group.name }}
             </option>
           </select>
-          <UiButton variant="quiet" size="sm" :disabled="artifacts.saving || exporting" data-testid="artifact-export" @press="exportDocument">
-            {{ exporting ? t('artifacts.document.exporting') : t('artifacts.document.export') }}
+          <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-share" @press="state.copyArtifactLink">
+            {{ t('artifacts.document.share') }}
+          </UiButton>
+          <UiButton variant="quiet" size="sm" data-testid="artifact-open-conversation" @press="state.goToConversation">
+            {{ t('artifacts.document.conversation') }}
           </UiButton>
           <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-edit" @press="emit('edit')">
             {{ t('common.edit') }}
           </UiButton>
-          <UiConfirm
-            :label="t('common.delete')"
-            :message="t('artifacts.document.deleteMessage')"
-            :confirm-label="t('artifacts.document.deleteConfirm')"
+          <ArtifactDocumentOptionsMenu
             :busy="artifacts.saving"
-            @confirm="remove"
+            :exporting="state.exporting.value"
+            @export="state.exportDocument"
+            @versions="state.openVersions(false)"
+            @save-version="state.openVersions(true)"
+            @copy-link="state.copyArtifactLink"
+            @duplicate="state.duplicateCurrent"
+            @show-in-artifacts="emit('back')"
+            @shortcuts="state.showShortcuts.value = !state.showShortcuts.value"
+            @delete="confirmDelete = true"
           />
         </div>
       </div>
+
+      <div v-if="confirmDelete" class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/40 bg-surface-2 px-3 py-2 text-small">
+        <span class="text-ink">{{ t('artifacts.document.deleteMessage') }}</span>
+        <div class="flex items-center gap-2">
+          <UiButton variant="quiet" size="sm" @press="confirmDelete = false">{{ t('common.cancel') }}</UiButton>
+          <UiButton variant="danger" size="sm" :disabled="artifacts.saving" data-testid="artifact-confirm-delete" @press="remove">
+            {{ t('artifacts.document.deleteConfirm') }}
+          </UiButton>
+        </div>
+      </div>
+
+      <div v-if="state.showShortcuts.value" class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-2 px-3 py-2 text-small text-muted">
+        <span>{{ t('artifacts.document.shortcutsHint') }}</span>
+        <UiButton variant="quiet" size="sm" @press="state.showShortcuts.value = false">{{ t('common.close') }}</UiButton>
+      </div>
+
+      <div class="min-w-0">
+        <h3 :class="TITLE_CLASSES">{{ document.title }}</h3>
+        <UiHandLine class="h-1.5 w-full max-w-40 text-graphite" />
+      </div>
+
       <p class="text-small text-muted">{{ t('artifacts.document.meta', { author, created, updated }) }}</p>
       <p v-if="document.summary" :class="['whitespace-pre-wrap text-body text-ink', WRAP_CLASSES]">{{ document.summary }}</p>
       <div v-if="document.tags.length" class="flex flex-wrap gap-1.5">
         <UiMarker v-for="tag in document.tags" :key="tag" :tone="tagMarkerTone(tag)" class="text-meta">{{ tagLabel(tag) }}</UiMarker>
       </div>
     </header>
+
+    <ArtifactVersionsPanel
+      v-if="state.versionsOpen.value"
+      :versions="state.versions.value"
+      :loading="state.loadingVersions.value"
+      :saving="state.savingVersion.value"
+      :show-save-input="state.showSaveVersionInput.value"
+      @close="state.versionsOpen.value = false"
+      @save="state.saveVersion"
+      @restore="state.restoreVersion"
+    />
+
+    <ArtifactDocumentTabs
+      :tabs="state.resolvedTabs.value"
+      :active-tab-id="state.activeTabId.value"
+      :disabled="artifacts.saving"
+      @select="state.selectTab"
+      @add="state.addTab"
+      @rename="state.renameTab"
+      @remove="state.removeTab"
+    />
+
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <ArtifactFormatToolbar @apply="state.applyFormat" />
+      <div class="flex items-center gap-1.5">
+        <template v-if="state.inlineEditing.value">
+          <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" @press="state.cancelInlineEdit">
+            {{ t('common.cancel') }}
+          </UiButton>
+          <UiButton variant="primary" size="sm" :disabled="artifacts.saving" data-testid="artifact-inline-save" @press="state.saveInlineEdit">
+            {{ t('common.save') }}
+          </UiButton>
+        </template>
+        <UiButton v-else variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-inline-edit" @press="state.startInlineEdit">
+          {{ t('artifacts.document.editTabContent') }}
+        </UiButton>
+      </div>
+    </div>
 
     <section v-if="document.filePath" :aria-label="t('artifacts.document.referencedFileAria')" class="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface-2 p-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -212,7 +249,15 @@ async function remove(): Promise<void> {
     </section>
 
     <section :aria-label="t('artifacts.document.contentAria')" class="min-w-0">
-      <MarkdownText v-if="document.body.trim()" :key="renderKey" :text="document.body" tasks @toggle="toggle" />
+      <textarea
+        v-if="state.inlineEditing.value"
+        v-model="state.draftBody.value"
+        rows="14"
+        class="w-full resize-y rounded-md border border-line bg-paper p-3 font-mono text-small text-ink focus:border-accent focus:outline-none"
+        data-testid="artifact-inline-textarea"
+        @keydown.ctrl.s.prevent="state.saveInlineEdit"
+      />
+      <MarkdownText v-else-if="state.activeBody.value.trim()" :key="`${state.activeTabId.value}-${renderKey}`" :text="state.activeBody.value" tasks @toggle="toggle" />
       <p v-else-if="!document.filePath" class="text-small text-muted">{{ t('artifacts.document.emptyBody') }}</p>
     </section>
   </article>

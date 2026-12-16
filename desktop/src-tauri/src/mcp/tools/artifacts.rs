@@ -1,10 +1,12 @@
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
+use crate::commands::artifact_versions::artifact_card_marker;
 use crate::commands::artifacts::notify_artifacts_changed;
+use crate::commands::entity_card::plan_entity_card;
 use crate::db::{
     Db, DbState, ItemPlanInput,
-    ArtifactDocumentPatch, NewArtifactDocument,
+    ArtifactDocumentPatch, ArtifactTab, NewArtifactDocument,
 };
 
 use crate::i18n::{self, locale_from_app};
@@ -55,7 +57,12 @@ pub(super) fn save_item_plan(app: &AppHandle, binding: &Binding, args: SavePlanA
         );
     }
     let message = format!("Plano do card {} gravado.", args.item_id);
-    record_backlog_change(app, binding, vec![message.clone()]);
+    let card_marker = plan_entity_card(
+        &args.item_id,
+        &args.plan.state,
+        args.plan.proposal.as_deref().unwrap_or_default(),
+    );
+    record_backlog_change(app, binding, vec![message.clone(), card_marker]);
     Ok(message)
 }
 
@@ -147,6 +154,7 @@ pub(super) struct ArtifactArgs {
     body: Option<String>,
     file_path: Option<String>,
     tags: Option<Vec<String>>,
+    tabs: Option<Vec<ArtifactTab>>,
     #[serde(alias = "groupId")]
     group_id: Option<String>,
     index: Option<usize>,
@@ -228,12 +236,14 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
                         body: args.body,
                         file_path,
                         tags: args.tags.unwrap_or_default(),
+                        tabs: args.tabs,
                         author: Some(binding.agent.as_str().to_string()),
                         group_id: args.group_id,
                     },
                 )
                 .map_err(|error| refusal_or_system(&error))?;
             link_to_running_card(app, db, binding, &document.id);
+            binding.slot.lock().confirmations.push(artifact_card_marker(&document));
             notify_artifacts_changed(app, project_id);
             to_json(&document)
         }
@@ -249,6 +259,7 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
                         body: args.body,
                         file_path,
                         tags: args.tags,
+                        tabs: args.tabs,
                         group_id: args.group_id,
                         expected_updated_at: args.expected_updated_at,
                     },

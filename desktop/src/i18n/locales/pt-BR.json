@@ -32,9 +32,35 @@
       "closeAll": "Fechar tudo"
     }
   },
+  "entityCard": {
+    "openAria": "Abrir {type}: {title}",
+    "types": {
+      "artifact": "Artefato",
+      "plan": "Plano",
+      "backlog": "Tarefa",
+      "sprint": "Sprint",
+      "memory": "Memória",
+      "channel": "Canal",
+      "artifact_group": "Grupo de artefatos",
+      "agent": "Agente",
+      "project": "Projeto"
+    },
+    "savedBadge": {
+      "artifact": "Salvo em Artefatos",
+      "plan": "Salvo em Planos",
+      "backlog": "Salvo em Tarefas",
+      "sprint": "Salvo em Sprints",
+      "memory": "Salvo em Memória",
+      "channel": "Salvo em Conversas",
+      "artifact_group": "Salvo em Artefatos",
+      "agent": "Salvo em Agentes",
+      "project": "Salvo em Projetos"
+    }
+  },
   "workspaceTree": {
     "toggleLabel": "Arquivos do projeto",
     "title": "Arquivos",
+    "editorPageTitle": "Editor",
     "worktreeBadge": "Worktree",
     "projectBadge": "Projeto",
     "worktreesSection": "Worktrees das threads",
@@ -80,7 +106,9 @@
     },
     "selection": {
       "sendToWork": "Enviar trecho para o Work",
-      "createCard": "Criar card deste trecho"
+      "createCard": "Criar card deste trecho",
+      "snippetBlock": "Arquivo `{path}`:\n```{lang}\n{snippet}\n```",
+      "cardTitle": "Ajuste em {file}"
     },
     "fileModal": {
       "previewTab": "Prévia",
@@ -101,6 +129,13 @@
       "compactedNotice": "Arquivo grande ({size}): exibindo prévia compactada em modo somente leitura.",
       "noDiff": "Sem alterações em relação ao último commit.",
       "copyFailed": "Não foi possível copiar para a área de transferência."
+    },
+    "gitStatus": {
+      "modified": "modificado",
+      "added": "adicionado",
+      "untracked": "novo",
+      "deleted": "apagado",
+      "renamed": "renomeado"
     }
   },
   "common": {
@@ -318,7 +353,13 @@
       "readUsageThreshold": "Não foi possível ler o limiar de pausa: {error}",
       "saveUsageThreshold": "Não foi possível salvar o limiar de pausa: {error}",
       "readNotifications": "Não foi possível ler as notificações: {error}",
-      "saveNotifications": "Não foi possível salvar as notificações: {error}"
+      "saveNotifications": "Não foi possível salvar as notificações: {error}",
+      "readAutoCompact": "Não foi possível ler a compactação automática: {error}",
+      "saveAutoCompact": "Não foi possível salvar a compactação automática: {error}",
+      "readGraphDetail": "Não foi possível ler o detalhe do grafo: {error}",
+      "saveGraphDetail": "Não foi possível salvar o detalhe do grafo: {error}",
+      "readLanguage": "Não foi possível ler o idioma: {error}",
+      "saveLanguage": "Não foi possível salvar o idioma: {error}"
     },
     "webSearch": {
       "aria": "Pesquisa web unificada",
@@ -399,25 +440,7 @@
       },
       "agents": {
         "description": "os CLIs que a Vokia usa; o login é sempre o do próprio CLI",
-        "action": "Verificar de novo",
-        "loggedIn": "Logado",
-        "loggedInAs": "Logado como {'@'}kayke",
-        "ready": "Pronto",
-        "test": "Testar",
-        "switchAccount": "Trocar conta",
-        "viewConfig": "Ver config",
-        "defaultModelGroup": "Modelo padrão por camada",
-        "leadership": "Liderança",
-        "leadershipHint": "planeja, divide em cards e revisa lotes",
-        "uiServices": "Interface e Serviços",
-        "uiServicesHint": "implementação; cada agente pode trocar em Agentes",
-        "quality": "Qualidade",
-        "qualityHint": "revisão e testes",
-        "research": "Pesquisa",
-        "researchHint": "comparar, pesquisar e resumir",
-        "microTasks": "Micro-tarefas",
-        "microTasksHint": "o que a líder desdobra de uma feature; ela sobe o modelo se a tarefa pedir",
-        "note": "A Vokia nunca lê nem guarda tokens. Para trocar de conta, use o próprio CLI e clique em Verificar de novo."
+        "test": "Testar"
       },
       "execution": {
         "description": "quanto o time roda ao mesmo tempo e quando para",
@@ -1232,7 +1255,9 @@
       "addAgent": "Adicionar {name} ao canal",
       "dismiss": "Ignorar",
       "added": "{name} adicionado ao canal #{channel}."
-    }
+    },
+    "allScreenLabel": "Todos",
+    "threadFallbackLabel": "Thread"
   },
   "backlog": {
     "linkedTo": "Ligado a",
@@ -2224,7 +2249,8 @@
       "filterContent": "Conteúdo & Vídeo",
       "filterCustom": "Personalizados",
       "moreOptions": "Mais opções ({count})",
-      "customModelBadge": "Próprio"
+      "customModelBadge": "Próprio",
+      "rulesAndNotify": "{rules} e {notify}"
     },
     "subpanel": {
       "titles": {
@@ -2288,7 +2314,9 @@
       "dangerZone": "Zona de exclusão",
       "notifyDefaultHint": "Segue a configuração global de notificações do Vokia.",
       "notifyNeedsMeHint": "Notifica apenas quando abrir uma decisão, aprovação ou pergunta.",
-      "notifyMuteHint": "Não dispara notificações nativas mesmo com turnos concluídos em segundo plano."
+      "notifyMuteHint": "Não dispara notificações nativas mesmo com turnos concluídos em segundo plano.",
+      "backupAuto": "Automático",
+      "copyFailed": "Não foi possível copiar: {error}"
     }
   },
   "providers": {
@@ -4071,10 +4099,24 @@
       "risksHeading": "Riscos",
       "tags": "Etiquetas"
     },
+    "cardPreview": {
+      "openAria": "Abrir artefato {title}",
+      "savedInArtifacts": "Salvo em Artefatos",
+      "tabsCount": "{count} abas"
+    },
     "document": {
       "anonymousAuthor": "Você",
       "ariaLabel": "Artefato {title}",
       "breadcrumb": "Artefatos › {kind}",
+      "breadcrumbAria": "Caminho do artefato",
+      "savedStatus": "Salvo",
+      "share": "Compartilhar",
+      "conversation": "Conversa",
+      "moreOptions": "Mais opções do artefato",
+      "editTabContent": "Editar aba",
+      "copiedLinkNotice": "Referência do artefato copiada.",
+      "duplicatedNotice": "Artefato duplicado: {title}",
+      "shortcutsHint": "Atalhos: Ctrl+S salva a aba em edição · Esc fecha menus · Duplo clique renomeia uma aba.",
       "deleteMessage": "Excluir este artefato? Não dá para desfazer.",
       "deleteConfirm": "Excluir artefato",
       "export": "Exportar",
@@ -4086,7 +4128,50 @@
       "revealFile": "Mostrar na pasta",
       "fileMissingPreview": "Pré-visualização indisponível para este formato; abra o arquivo no sistema.",
       "contentAria": "Conteúdo",
-      "emptyBody": "Este artefato não tem conteúdo."
+      "emptyBody": "Este artefato não tem conteúdo.",
+      "options": {
+        "download": "Baixar (.md)",
+        "versions": "Versões",
+        "saveVersion": "Salvar versão…",
+        "copyLink": "Copiar link",
+        "duplicate": "Duplicar",
+        "showInArtifacts": "Mostrar em Artefatos",
+        "shortcuts": "Atalhos do teclado",
+        "moveToTrash": "Mover para a lixeira"
+      },
+      "tabs": {
+        "ariaLabel": "Abas do artefato",
+        "mainTab": "Principal",
+        "add": "Nova aba",
+        "defaultNewTitle": "Aba {n}",
+        "closeAria": "Remover aba {title}"
+      },
+      "toolbar": {
+        "ariaLabel": "Formatação do documento",
+        "h1": "Título 1",
+        "h2": "Título 2",
+        "bold": "Negrito",
+        "italic": "Itálico",
+        "strike": "Tachado",
+        "ul": "Lista com marcadores",
+        "list": "Lista",
+        "ol": "Lista numerada",
+        "check": "Checklist",
+        "code": "Código",
+        "link": "Link",
+        "table": "Tabela"
+      },
+      "versions": {
+        "ariaLabel": "Histórico de versões",
+        "title": "Versões salvas",
+        "labelPlaceholder": "Nome da versão (ex.: Revisão final)",
+        "saveButton": "Salvar versão",
+        "loading": "Carregando versões…",
+        "empty": "Nenhuma versão salva ainda.",
+        "restore": "Restaurar",
+        "savedNotice": "Versão salva no histórico.",
+        "restoredNotice": "Versão restaurada."
+      }
     },
     "plan": {
       "stageAria": "Etapa {title}",

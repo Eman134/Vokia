@@ -615,12 +615,18 @@ fn apply(app: &AppHandle, binding: &Binding, operation: CardOperation) -> ToolTe
         .apply_card_operations(binding.project_id, &actor, &[operation])
         .map_err(|error| refusal_or_system(&error))?;
     let mut messages = Vec::new();
+    let mut card_markers = Vec::new();
     let mut changed = false;
     for card in results {
         match card.outcome {
             CardOutcome::Created => {
                 changed = true;
                 messages.push(format!("Card {} criado: {}.", card.id, card.title));
+                card_markers.push(crate::commands::entity_card::backlog_entity_card(
+                    &card.id,
+                    &card.title,
+                    &card.column,
+                ));
             }
             CardOutcome::Updated => {
                 changed = true;
@@ -640,6 +646,7 @@ fn apply(app: &AppHandle, binding: &Binding, operation: CardOperation) -> ToolTe
     }
     let text = messages.join("\n");
     if changed {
+        messages.extend(card_markers);
         record_backlog_change(app, binding, messages);
     }
     Ok(text)

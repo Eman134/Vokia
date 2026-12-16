@@ -239,3 +239,23 @@ pub(super) fn migrate_v25_artifact_groups(tx: &Transaction) -> rusqlite::Result<
     )?;
     ensure_column(tx, "artifact_documents", "group_id", "TEXT")
 }
+
+pub(super) fn migrate_v34_artifact_tabs_and_versions(tx: &Transaction) -> rusqlite::Result<()> {
+    ensure_column(tx, "artifact_documents", "tabs", "TEXT NOT NULL DEFAULT '[]'")?;
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS artifact_versions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            artifact_id TEXT NOT NULL,
+            label TEXT NOT NULL DEFAULT '',
+            title TEXT NOT NULL,
+            summary TEXT NOT NULL DEFAULT '',
+            body TEXT NOT NULL DEFAULT '',
+            tabs TEXT NOT NULL DEFAULT '[]',
+            author TEXT,
+            created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_artifact_versions_doc
+            ON artifact_versions(project_id, artifact_id, created_at DESC);",
+    )
+}

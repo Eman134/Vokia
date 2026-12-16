@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::commands::{artifacts};
+use crate::commands::{artifact_versions, artifacts};
 
 use super::CommandCall;
 use super::super::dispatch::{DispatchError};
@@ -39,6 +39,18 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         }
         "assign_artifacts_group" => {
             json_result(artifacts::assign_artifacts_group_exec(app, parse_args(arguments)?))
+        }
+        "list_artifact_versions" => {
+            json_result(artifact_versions::list_artifact_versions_exec(app, parse_args(arguments)?))
+        }
+        "save_artifact_version" => {
+            json_result(artifact_versions::save_artifact_version_exec(app, parse_args(arguments)?))
+        }
+        "restore_artifact_version" => {
+            json_result(artifact_versions::restore_artifact_version_exec(app, parse_args(arguments)?))
+        }
+        "duplicate_artifact" => {
+            json_result(artifact_versions::duplicate_artifact_exec(app, parse_args(arguments)?))
         }
         _ => Err(DispatchError::UnknownCommand(name.to_string())),
     }

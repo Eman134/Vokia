@@ -32,6 +32,18 @@ pub(in crate::commands::dispatcher) fn schema_artifact_create(locale: Locale) ->
                 "description": text(locale, "dispatcher.schemas.artifactFilePath"),
             },
             "tags": { "type": "array", "items": { "type": "string" } },
+            "tabs": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": { "type": "string" },
+                        "title": { "type": "string" },
+                        "body": { "type": "string" }
+                    },
+                    "required": ["id", "title", "body"]
+                }
+            },
             "author": { "type": "string" },
             "groupId": { "type": "string" },
         }),
@@ -50,6 +62,18 @@ pub(in crate::commands::dispatcher) fn schema_artifact_update(_locale: Locale) -
             "body": { "type": "string" },
             "filePath": { "type": "string" },
             "tags": { "type": "array", "items": { "type": "string" } },
+            "tabs": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": { "type": "string" },
+                        "title": { "type": "string" },
+                        "body": { "type": "string" }
+                    },
+                    "required": ["id", "title", "body"]
+                }
+            },
             "groupId": { "type": "string" },
         }),
         &["projectId", "id"],
@@ -115,5 +139,28 @@ pub(in crate::commands::dispatcher) fn schema_set_artifact_criterion(_locale: Lo
             "done": { "type": "boolean" },
         }),
         &["projectId", "artifactId", "criterionId", "done"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_save_artifact_version(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "label": { "type": "string" },
+            "author": { "type": "string" },
+        }),
+        &["projectId", "id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_restore_artifact_version(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "versionId": { "type": "integer" },
+        }),
+        &["projectId", "id", "versionId"],
     )
 }

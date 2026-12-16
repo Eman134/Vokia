@@ -445,6 +445,22 @@
         "description": "Atribui ou remove vários artefatos de um grupo. Parâmetros: projectId, artifactIds, groupId (opcional ou vazio para desagrupar). Devolve a quantidade atualizada.",
         "whenToUse": "Para mover um ou mais artefatos para um grupo ou removê-los do grupo."
       },
+      "list_artifact_versions": {
+        "description": "Lista as versões salvas de um artefato. Parâmetros: projectId, id.",
+        "whenToUse": "Para consultar o histórico de snapshots salvos de um artefato."
+      },
+      "save_artifact_version": {
+        "description": "Salva um snapshot da versão atual de um artefato. Parâmetros: projectId, id, label opcional, author opcional.",
+        "whenToUse": "Para registrar um marco nomeado antes ou depois de mudanças importantes no artefato."
+      },
+      "restore_artifact_version": {
+        "description": "Restaura um artefato para uma versão salva anterior. Parâmetros: projectId, id, versionId.",
+        "whenToUse": "Para recuperar o conteúdo (título, resumo, corpo e abas) de uma versão anterior."
+      },
+      "duplicate_artifact": {
+        "description": "Duplica um artefato existente com suas abas e conteúdo. Parâmetros: projectId, id.",
+        "whenToUse": "Para criar uma cópia editável de um artefato."
+      },
       "update_item_plan": {
         "description": "Reescreve o texto de um plano proposto ou aceito (protocolo #plano-pronto, #lote, #roteiro...). Parâmetros: projectId, itemId, proposal e expectedUpdatedAt opcional. Mantém os critérios já marcados e, no plano aceito, atualiza, cria ou arquiva as etapas. Devolve o plano.",
         "whenToUse": "Para corrigir um plano sem refazê-lo: leia antes com get_artifact (id plano-<card>), envie o texto completo e o updatedAt lido em expectedUpdatedAt. Recusa remover etapa já iniciada."
@@ -1510,6 +1526,47 @@
       "recoveryProviderExit": "Retomada automática após saída inesperada da CLI do provedor: continue a tarefa de onde parou sem refazer passos já concluídos.",
       "recoveryOpenSteps": "Etapas ainda abertas no plano:",
       "recoveryExecuted": "Passos já executados antes da interrupção (não repita o que já foi concluído):"
+    },
+    "prWatch": {
+      "ghMissing": "CLI `gh` não encontrada no PATH.",
+      "ghNotAuthenticated": "CLI `gh` instalada, mas não autenticada (`gh auth login`).",
+      "ghUnavailable": "gh indisponível.",
+      "spawnFailed": "Falha ao executar {bin}: {error}",
+      "commandFailed": "{bin} {args} falhou",
+      "invalidJson": "JSON inválido do gh pr view: {error}",
+      "ciFailedIn": "Falha em: {names}",
+      "ciRunning": "{count} check(s) em execução",
+      "ciPassed": "{count} check(s) aprovados",
+      "noBranch": "O card não possui branch associada.",
+      "noPrNorBranch": "O card não possui PR nem branch vinculada.",
+      "bodyPlan": "## Plano",
+      "bodyContext": "## Contexto",
+      "bodyCard": "Card: `{id}`",
+      "prLabel": "PR #{id}",
+      "openedNote": "PR aberto: {url}",
+      "mergedNote": "PR #{number} mesclado; card concluído.",
+      "closedTitle": "PR fechado sem merge",
+      "closedDetail": "O PR de {id} foi fechado sem merge.",
+      "closedReopen": "Reabrir trabalho",
+      "closedArchive": "Arquivar card",
+      "ciConflictTitle": "CI / Conflito no PR",
+      "conflictDetail": "Conflito com a branch base.",
+      "fixManually": "Corrigir manualmente",
+      "mergeConflictDetail": "Conflito de merge detectado no PR.",
+      "fixPrompt": "O PR do card {id} · {title} precisa de ajuste: {snippet}. Corrija e faça push."
+    },
+    "webSearch": {
+      "noBackend": "Nenhum provedor de pesquisa configurado em Configurações › Pesquisa",
+      "restrictedNetwork": "Pesquisa web bloqueada no modo restrito (Somente leitura) deste projeto.",
+      "captchaBlocked": "Pesquisa bloqueada por verificação anti-bot/CAPTCHA; o Vokia não contorna barreiras anti-bot.",
+      "auxSystemPrompt": "Você é um assistente de pesquisa web efêmero e sem acesso a arquivos locais. Pesquise apenas a consulta informada usando sua busca web nativa. Nunca tente contornar CAPTCHAs ou barreiras anti-bot. Não invente URLs. Responda APENAS com um objeto JSON válido neste formato exato: {\"summary\":\"resumo objetivo em até 1500 caracteres\",\"sources\":[{\"title\":\"título\",\"url\":\"https://...\"}]}",
+      "auxUserPrompt": "Pesquise na web sobre: {query}\n\nRetorne apenas o JSON com summary e sources.",
+      "auxTimeout": "Tempo limite excedido na pesquisa web auxiliar.",
+      "connectorTimeout": "Tempo limite excedido ao consultar conector MCP de busca.",
+      "auxProviderNotFound": "Provedor auxiliar '{id}' não encontrado. Ajuste em Configurações › Pesquisa.",
+      "auxProviderUnavailable": "Provedor auxiliar '{label}' não está conectado, habilitado ou com busca nativa ativa. Ajuste em Configurações › Pesquisa.",
+      "emptyQuery": "Informe um termo de pesquisa em `query`.",
+      "defaultStepLabel": "Pesquisando na web…"
     }
   },
   "attachments": {
@@ -1656,6 +1713,9 @@
     "killedBySignal": "encerrado por sinal",
     "timedOut": "tempo esgotado, processo encerrado após {seconds} s",
     "truncated": "saída cortada no meio: {bytes} bytes"
+  },
+  "artifacts": {
+    "duplicateSuffix": "(cópia)"
   },
   "mcpArtifacts": {
     "blockedReasonDefault": "Etapa/critério bloqueado pelo agente.",
@@ -1935,6 +1995,15 @@
   "commandsExt": {
     "delivery": {
       "listEventsFailed": "Falha interna ao listar eventos da orquestração: {error}",
+      "listCheckpointsFailed": "Falha interna ao listar checkpoints: {error}",
+      "createCheckpointFailed": "Falha interna ao criar checkpoint: {error}",
+      "restoreCheckpointFailed": "Falha interna ao restaurar checkpoint: {error}",
+      "previewCheckpointFailed": "Falha interna ao inspecionar checkpoint: {error}",
+      "diffCheckpointsFailed": "Falha interna ao calcular diff dos checkpoints: {error}",
+      "cardDiffFailed": "Falha interna ao calcular diff do card: {error}",
+      "openPrFailed": "Falha interna ao abrir PR: {error}",
+      "checkPrFailed": "Falha interna ao consultar PR: {error}",
+      "cardGitStatusFailed": "Falha interna ao consultar estado git do card: {error}",
       "noLocalFolder": "O projeto não possui pasta local configurada.",
       "returnReasonRequired": "Informe ao menos um comentário ou motivo para devolver o card.",
       "reviewReturnedNote": "Revisão do card {id} · {title} solicitou ajustes:\n{comments}",
@@ -1945,7 +2014,8 @@
       "itemIdRequired": "itemId obrigatório para scopeKind 'thread'.",
       "agentRequired": "agent obrigatório para scopeKind 'agent'.",
       "loadHistoryFailed": "Falha interna ao carregar histórico: {error}",
-      "paginateHistoryFailed": "Falha interna ao paginar histórico: {error}"
+      "paginateHistoryFailed": "Falha interna ao paginar histórico: {error}",
+      "summarizeThreadsFailed": "Falha interna ao resumir threads: {error}"
     },
     "mcpConnections": {
       "vaultUnavailable": "O cofre de segredos não está disponível.",
@@ -1956,7 +2026,8 @@
       "incompleteConnection": "A conexão está incompleta.",
       "timeout": "O servidor não respondeu a tempo.",
       "invalidJson": "JSON inválido: {error}",
-      "jsonObjectRequired": "O JSON precisa ser um objeto válido."
+      "jsonObjectRequired": "O JSON precisa ser um objeto válido.",
+      "noConnectorsFound": "Nenhum conector encontrado no JSON. Use {\"mcpServers\": {...}} ou {\"command\": \"...\"}."
     },
     "routing": {
       "invalidEffort": "Esforço inválido: use low, medium, high, xhigh ou max."

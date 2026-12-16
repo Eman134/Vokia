@@ -144,6 +144,10 @@ pub(crate) fn run() {
             commands::artifacts::update_artifact_group,
             commands::artifacts::delete_artifact_group,
             commands::artifacts::assign_artifacts_group,
+            commands::artifact_versions::list_artifact_versions,
+            commands::artifact_versions::save_artifact_version,
+            commands::artifact_versions::restore_artifact_version,
+            commands::artifact_versions::duplicate_artifact,
             // attachments
             commands::attachments::pick_attachment_files,
             commands::attachments::save_attachment_files,
