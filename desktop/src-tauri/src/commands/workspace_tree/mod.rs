@@ -9,6 +9,7 @@ mod handlers;
 mod history;
 mod listing;
 mod repo;
+mod search;
 mod status;
 
 pub(crate) use file_ops::{write_workspace_file_exec, WORKSPACE_TREE_CHANGED_EVENT};

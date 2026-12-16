@@ -79,7 +79,7 @@ fn list_agents_devolve_o_elenco_real_com_nome_e_papel() {
         .find(|agent| agent["id"] == "lumen")
         .expect("Lumen deveria estar no elenco");
     assert_eq!(lumen["name"], "Lumen");
-    assert_eq!(lumen["role"], "Frontend Developer");
+    assert_eq!(lumen["role"], "Desenvolvedor Frontend");
     assert!(agents.iter().any(|agent| agent["id"] == "argo"));
 }
 

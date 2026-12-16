@@ -214,6 +214,7 @@ fn permitir_raiz_na_sessao_libera_outro_argumento_do_mesmo_comando_sem_novo_pedi
 #[test]
 fn permitir_raiz_na_sessao_nao_libera_comando_composto_nem_outra_raiz() {
     let world = world();
+    set_mode(&world, ExecutionMode::Manual);
     world.bash(true, "cd /a", ALLOW_ROOT);
 
     let (composed, composed_prompt) = world.bash(true, "cd /a && rm -rf b", Reply::Deny);
@@ -453,6 +454,7 @@ fn bypass_ligado_aprova_escrita_dentro_da_pasta_do_projeto() {
 #[test]
 fn ligar_bypass_resolve_todos_os_pendentes_do_projeto() {
     let world = world();
+    set_mode(&world, ExecutionMode::Manual);
     let common = format!("req-pendente-{}", world.next_request.fetch_add(1, Ordering::SeqCst));
     let destructive = format!("req-pendente-{}", world.next_request.fetch_add(1, Ordering::SeqCst));
     let common_decision = spawn_pending(&world, &common, "npm test");
@@ -468,6 +470,7 @@ fn ligar_bypass_resolve_todos_os_pendentes_do_projeto() {
 #[test]
 fn ligar_auto_resolve_so_os_pendentes_que_ele_aprovaria_sozinho() {
     let world = world();
+    set_mode(&world, ExecutionMode::Manual);
     let common = format!("req-pendente-{}", world.next_request.fetch_add(1, Ordering::SeqCst));
     let destructive = format!("req-pendente-{}", world.next_request.fetch_add(1, Ordering::SeqCst));
     let common_decision = spawn_pending(&world, &common, "npm test");

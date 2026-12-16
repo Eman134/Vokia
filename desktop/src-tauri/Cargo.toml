@@ -5,6 +5,7 @@ edition = "2021"
 default-run = "vokia"
 # tests/ guarda módulos de teste incluídos por #[path] nos fontes, não crates de integração.
 autotests = false
+autobins = false
 
 [[bin]]
 name = "vokia"

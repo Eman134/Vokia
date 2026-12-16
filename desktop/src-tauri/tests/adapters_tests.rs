@@ -634,10 +634,7 @@ fn llm1_seed_de_providers_json_em_diretorio_vazio_cria_quatro_provedores_iniciai
 
     for provider in &list {
         assert!(!provider.default_command.trim().is_empty());
-        assert!(!provider.default_model.trim().is_empty());
-        assert!(!provider.tiers.basic.trim().is_empty());
-        assert!(!provider.tiers.intermediate.trim().is_empty());
-        assert!(!provider.tiers.advanced.trim().is_empty());
+        assert!(!provider.label.trim().is_empty());
     }
 
     let _ = std::fs::remove_dir_all(&dir);
@@ -808,8 +805,19 @@ fn llm1_modelo_livre_valido_aceito_vs_invalid_model_em_vazio_ou_com_quebra() {
 #[test]
 fn llm1_model_tier_basic_intermediate_advanced_resolvido_via_tiers() {
     let providers = crate::providers::ProviderRegistry::seeded();
-    let claude = providers.get("claude").unwrap();
-    let codex = providers.get("codex").unwrap();
+    let mut claude = providers.get("claude").unwrap();
+    claude.default_model = "haiku".to_string();
+    claude.tiers = crate::providers::ModelTiers {
+        basic: "haiku".to_string(),
+        intermediate: "sonnet".to_string(),
+        advanced: "opus".to_string(),
+    };
+    let mut codex = providers.get("codex").unwrap();
+    codex.tiers = crate::providers::ModelTiers {
+        basic: "gpt-5.6-luna".to_string(),
+        intermediate: "gpt-5.6-terra".to_string(),
+        advanced: "gpt-6-luna".to_string(),
+    };
 
     // Claude
     assert_eq!(
@@ -1157,8 +1165,8 @@ fn llm3_remover_provedor_em_uso_por_agente_e_recusado() {
             &crate::agents::Agent::ember(),
             BuiltinLlmChoice {
                 cli: Some("claude".to_string()),
-                model_tier: Some(crate::providers::ModelTier::Basic),
-                model: None,
+                model_tier: None,
+                model: Some("sonnet".to_string()),
                 reasoning_effort: None,
                 fallback: Vec::new(),
                 follow_default_llm: Some(false),
@@ -1777,13 +1785,10 @@ fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
         .expect_err("update_builtin_llm com ToolTransport::None deve falhar");
 
     match err {
-        crate::agents::AgentError::SaveFailed(msg) => {
-            assert!(
-                msg.contains("O agente Ember exige um provedor com suporte a ferramentas"),
-                "mensagem inesperada: {msg}"
-            );
+        crate::agents::AgentError::BuiltinRequiresTools(name) => {
+            assert_eq!(name, "Ember");
         }
-        other => panic!("esperava SaveFailed com recusa de ferramentas, obteve: {other:?}"),
+        other => panic!("esperava BuiltinRequiresTools com recusa de ferramentas, obteve: {other:?}"),
     }
 
     let _ = std::fs::remove_dir_all(&dir);

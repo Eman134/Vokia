@@ -207,6 +207,12 @@ fn comando_fora_da_allowlist_espera_o_usuario_e_negado_nao_derruba_o_lote() {
     let world = world();
     let repo = repo();
     let project = world.project("shell-manual");
+    world
+        .app
+        .state::<AppState>()
+        .permissions
+        .set_mode(world.app.handle(), project, crate::permissions::ExecutionMode::Manual)
+        .expect("modo manual");
     let dev = shell_agent(&world, project, &repo.0);
     let handle = world.app.handle().clone();
     let agent = Agent::from_stored(AGENT).expect("agente");

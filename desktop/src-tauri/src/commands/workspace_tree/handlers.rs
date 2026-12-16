@@ -6,6 +6,7 @@ use super::file_ops::{
 };
 use super::file_read::{read_workspace_file_exec, ReadWorkspaceFileArgs};
 use super::listing::{list_workspace_dir_exec, ListWorkspaceDirArgs, WorkspaceDirEntry};
+use super::search::{search_workspace_files_exec, SearchWorkspaceFilesArgs, WorkspaceSearchMatch};
 use super::status::{workspace_git_status_exec, WorkspaceGitStatus, WorkspaceGitStatusArgs};
 
 #[tauri::command]
@@ -54,4 +55,12 @@ pub fn reveal_workspace_file(
     args: ReadWorkspaceFileArgs,
 ) -> Result<(), String> {
     reveal_workspace_file_exec(&app, args)
+}
+
+#[tauri::command]
+pub async fn search_workspace_files(
+    app: AppHandle,
+    args: SearchWorkspaceFilesArgs,
+) -> Result<Vec<WorkspaceSearchMatch>, String> {
+    search_workspace_files_exec(&app, args).await
 }

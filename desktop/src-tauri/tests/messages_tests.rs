@@ -322,8 +322,8 @@ fn frontend_balloon_oculta_origem_em_erro_e_so_sugere_migracao_para_limite_esgot
     let usage_limit = fs::read_to_string(manifest.join("../src/features/usage/useUsageLimit.ts"))
         .expect("deve ler useUsageLimit.ts");
     assert!(
-        usage_limit.contains("event.isError && event.from !== 'user' && event.text === 'Limite esgotado'"),
-        "useUsageLimit.ts só deve sugerir migração de limite quando text === 'Limite esgotado'"
+        usage_limit.contains("event.isError && event.from !== 'user' && event.text === USAGE_LIMIT_SENTINEL"),
+        "useUsageLimit.ts só deve sugerir migração de limite quando text === USAGE_LIMIT_SENTINEL"
     );
 }
 

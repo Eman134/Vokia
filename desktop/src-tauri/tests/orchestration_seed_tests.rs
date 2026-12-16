@@ -348,7 +348,7 @@ fn migracao_de_agents_json_antigo_sem_axiom_e_vexa_insere_ambos_sem_builtin_e_na
     let vexa_profile = team1.profile(&Agent::lumen()).expect("Lumen deve existir");
     assert_eq!(vexa_profile.id.as_str(), "lumen");
     assert_eq!(vexa_profile.name, "Lumen");
-    assert_eq!(vexa_profile.role, "Frontend Developer");
+    assert_eq!(vexa_profile.role, "Desenvolvedor Frontend");
     assert_eq!(vexa_profile.avatar, "lume");
     assert_eq!(vexa_profile.builtin, false);
 
@@ -634,30 +634,23 @@ fn presets_contem_claude_codex_opencode_e_antigravity_com_defaults_e_modelos_cor
 
     let claude = presets.iter().find(|p| p.id == "claude").expect("preset claude");
     assert_eq!(claude.default_command, "claude");
-    assert_eq!(claude.default_model, "haiku");
-    assert_eq!(claude.models, vec!["haiku", "sonnet", "opus"]);
+    assert!(claude.default_model.is_empty());
+    assert!(claude.models.is_empty());
 
     let codex = presets.iter().find(|p| p.id == "codex").expect("preset codex");
     assert_eq!(codex.default_command, "codex");
-    assert_eq!(codex.default_model, "gpt-6-luna");
-    assert!(codex.models.iter().any(|m| m == "gpt-6-luna"));
-    assert!(codex.models.iter().any(|m| m == "gpt-5.6-terra"));
-    assert!(codex.models.iter().any(|m| m == "gpt-5.6-luna"));
+    assert!(codex.default_model.is_empty());
+    assert!(codex.models.is_empty());
 
     let opencode = presets.iter().find(|p| p.id == "opencode").expect("preset opencode");
     assert_eq!(opencode.default_command, "opencode");
-    assert_eq!(opencode.default_model, "openai/gpt-6-astra");
-    assert!(opencode.models.iter().any(|m| m == "openai/gpt-6-astra"));
-    assert!(opencode.models.iter().any(|m| m == "openai/gpt-5.6-luna"));
-    assert!(opencode.models.iter().any(|m| m == "openai/gpt-5.4-mini"));
+    assert!(opencode.default_model.is_empty());
+    assert!(opencode.models.is_empty());
 
     let agy = presets.iter().find(|p| p.id == "antigravity").expect("preset antigravity");
     assert_eq!(agy.default_command, "agy");
-    assert_eq!(agy.default_model, "gemini-4-hydrogen-medium");
-    assert!(agy.models.iter().any(|m| m == "gemini-4-hydrogen-medium"));
-    assert!(agy.models.iter().any(|m| m == "gemini-4-neon-medium"));
-    assert!(agy.models.iter().any(|m| m == "gemini-4-argon-medium"));
-    assert!(agy.models.iter().any(|m| m == "gemini-3.8-flash-medium"));
+    assert!(agy.default_model.is_empty());
+    assert!(agy.models.is_empty());
 }
 
 #[test]

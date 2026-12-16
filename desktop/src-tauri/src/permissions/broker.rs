@@ -319,7 +319,7 @@ impl PermissionBroker {
             } else if mode != ExecutionMode::Planning {
                 before.remove(&project_id);
             }
-            if mode == ExecutionMode::Manual {
+            if mode == ExecutionMode::default() {
                 modes.remove(&project_id);
             } else {
                 modes.insert(project_id, mode);

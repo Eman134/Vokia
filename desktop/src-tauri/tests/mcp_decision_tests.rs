@@ -162,7 +162,7 @@ fn tools_list_traz_request_decision_com_os_seis_tipos() {
 
     assert_eq!(
         tool["inputSchema"]["properties"]["kind"]["enum"],
-        json!(["aprovacao", "escolha", "pergunta", "revisao", "acao_manual", "plano"])
+        json!(["aprovacao", "escolha", "pergunta", "revisao", "acao_manual", "plano", "fast_path"])
     );
     assert_eq!(tool["inputSchema"]["required"], json!(["kind", "title"]));
     assert!(world

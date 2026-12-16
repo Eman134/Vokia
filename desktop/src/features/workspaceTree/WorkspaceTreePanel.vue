@@ -13,6 +13,7 @@ import { OPEN_TREE_CONTEXT_MENU, TREE_LIST_CONTAINER } from './panel/treePanelSh
 import { usePanelResize } from './panel/usePanelResize'
 import { usePopupDismiss } from './panel/usePopupDismiss'
 import WorkspaceScopeSelector from './panel/WorkspaceScopeSelector.vue'
+import WorkspaceSearchResults from './panel/WorkspaceSearchResults.vue'
 import { useWorkspaceTree } from './useWorkspaceTree'
 import WorkspaceTreeNode from './WorkspaceTreeNode.vue'
 
@@ -97,6 +98,7 @@ function onFilterKeydown(event: KeyboardEvent): void {
       <PanelArtifactsList v-if="tree.panelCategory === 'artefatos'" />
       <p v-else-if="tree.dirError" class="px-3 py-2 text-caption text-danger">{{ tree.dirError }}</p>
       <ChangedFilesList v-else-if="tree.onlyChanged" />
+      <WorkspaceSearchResults v-else-if="tree.filterQuery.trim().length >= 2" :query="tree.filterQuery" />
       <template v-else>
         <p v-if="rootEntries.length === 0" class="px-3 py-4 text-center text-caption text-muted">{{ t('workspaceTree.emptyDir') }}</p>
         <WorkspaceTreeNode v-for="entry in rootEntries" v-else :key="entry.relativePath" :entry="entry" :depth="0" :filter="tree.filterQuery" />

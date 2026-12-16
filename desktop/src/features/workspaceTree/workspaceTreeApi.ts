@@ -48,6 +48,23 @@ export function listWorkspaceDir(args: {
   return invoke<WorkspaceDirEntry[]>('list_workspace_dir', { args })
 }
 
+export interface WorkspaceSearchMatch {
+  relativePath: string
+  name: string
+  matchKind: 'filename' | 'content'
+  lineNumber: number | null
+  snippet: string | null
+}
+
+export function searchWorkspaceFiles(args: {
+  projectId: number
+  rootPath?: string | null
+  query: string
+  maxResults?: number
+}): Promise<WorkspaceSearchMatch[]> {
+  return invoke<WorkspaceSearchMatch[]>('search_workspace_files', { args })
+}
+
 export function fetchWorkspaceGitStatus(args: {
   projectId: number
   rootPath?: string | null

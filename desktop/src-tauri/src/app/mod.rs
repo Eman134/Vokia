@@ -292,6 +292,7 @@ pub(crate) fn run() {
             commands::window::quit_app,
             // workspace_tree
             commands::workspace_tree::list_workspace_dir,
+            commands::workspace_tree::search_workspace_files,
             commands::workspace_tree::workspace_git_status,
             commands::workspace_tree::read_workspace_file,
             commands::workspace_tree::write_workspace_file,

@@ -108,7 +108,7 @@
     "onlyChanged": "Changed only",
     "showHidden": "Show hidden folders",
     "refresh": "Refresh",
-    "filterPlaceholder": "Filter files...",
+    "filterPlaceholder": "Filter files or content...",
     "emptyDir": "Empty folder",
     "emptyChanged": "No pending changes",
     "openEditors": "Open editors",
@@ -170,7 +170,11 @@
       "untracked": "new",
       "deleted": "deleted",
       "renamed": "renamed"
-    }
+    },
+    "searchFilesHeading": "Files ({count})",
+    "searchContentHeading": "Content ({count})",
+    "searchLoading": "Searching files and content...",
+    "searchEmpty": "No matching files or content found."
   },
   "common": {
     "edit": "Edit",
@@ -797,7 +801,7 @@
       "openConversationWith": "Open conversation with {name}",
       "threads": "Threads",
       "threadsEmptyHint": "Threads are created from Tasks cards",
-      "newCardThread": "New card → open thread",
+      "newCardThread": "New",
       "newCardThreadHint": "Creates a backlog card and opens its thread",
       "copies": "Copies",
       "copyCount": "{count} copy | {count} copies",

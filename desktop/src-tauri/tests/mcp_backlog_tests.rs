@@ -659,10 +659,10 @@ fn sucesso_grava_confirmacao_no_slot_e_emite_um_evento_so_quando_algo_mudou() {
 
     let slot = argo.slot.lock();
     assert!(slot.changed);
-    assert_eq!(
-        slot.confirmations,
-        ["Card T1 criado: Um.", "Card T1 movido para In review."]
-    );
+    assert_eq!(slot.confirmations.len(), 3, "{:?}", slot.confirmations);
+    assert_eq!(slot.confirmations[0], "Card T1 criado: Um.");
+    assert!(slot.confirmations[1].starts_with("<!-- vokia:card:"));
+    assert_eq!(slot.confirmations[2], "Card T1 movido para In review.");
     let seen: Vec<Value> = events.lock().unwrap().clone();
     let backlog: Vec<&Value> = seen
         .iter()
@@ -685,7 +685,9 @@ fn confirmacao_da_troca_sai_no_end_e_o_slot_fica_vazio_depois_do_envio() {
     let collected = argo.slot.end().confirmations;
     let again = argo.slot.end().confirmations;
 
-    assert_eq!(collected, ["Card T1 criado: Um."]);
+    assert_eq!(collected.len(), 2, "{collected:?}");
+    assert_eq!(collected[0], "Card T1 criado: Um.");
+    assert!(collected[1].starts_with("<!-- vokia:card:"));
     assert!(again.is_empty());
     assert!(!argo.slot.lock().changed);
     assert!(argo.slot.lock().confirmations.is_empty());

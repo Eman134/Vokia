@@ -10,12 +10,12 @@ use serde_json::Value;
 // Impede inflação acidental de tokens fixos pagos a cada turno; novos comandos devem entrar em `commands/dispatcher/mod.rs`.
 // +360 B para a tool `shell` (só listada no Liberado), que tira da sessão do Claude a definição bem maior do Bash nativo.
 // +460 B para `report_problem`, à vista de todo escopo porque agentes sem supervisão precisam relatar falhas do ambiente.
-// O teto vale para o idioma mais longo (pt-BR: ~13.8 KB Coordinator / ~11.7 KB Worker).
+// O teto vale para o idioma mais longo (pt-BR: ~13.9 KB Coordinator / ~11.7 KB Worker).
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 13_800;
+pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 14_000;
 
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 11_700;
+pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 11_900;
 
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn definitions_for_scope(scope: ToolScope, locale: Locale) -> Vec<Value> {

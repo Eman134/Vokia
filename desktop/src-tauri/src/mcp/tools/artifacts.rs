@@ -149,7 +149,16 @@ pub(super) fn set_artifact_criterion(
         return Ok(message);
     }
 
-    let done = args.done.unwrap_or(false);
+    let Some(done) = args.done else {
+        return Err(i18n::format(
+            locale,
+            "mcpResults.invalidArguments",
+            &[
+                ("tool", "artifact_set_criterion"),
+                ("error", "missing field `done`"),
+            ],
+        ));
+    };
     let stage = db
         .set_artifact_criterion(
             binding.project_id,
