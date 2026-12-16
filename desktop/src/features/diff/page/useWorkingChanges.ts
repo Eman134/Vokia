@@ -1,0 +1,104 @@
+import { computed, ref, type Ref } from 'vue'
+import { useProjects } from '../../projects/useProjects'
+import {
+  fetchWorkspaceGitStatus,
+  readWorkspaceFile,
+  type WorkspaceDiffLine,
+  type WorkspaceGitEntry,
+  type WorkspaceFileContent,
+} from '../../workspaceTree/workspaceTreeApi'
+import { causeMessage } from './diffStyle'
+import type { DiffScope } from './useDiffScope'
+import type { DiffViewer } from './useDiffViewer'
+
+// Arquivo novo ainda fora do git não tem diff: mostra o começo do conteúdo como linhas adicionadas.
+const UNTRACKED_PREVIEW_LINES = 300
+
+function linesOf(file: WorkspaceFileContent): WorkspaceDiffLine[] {
+  if (file.diffLines.length > 0) return file.diffLines
+  if (file.gitStatus !== 'untracked' || !file.content) return []
+  return file.content
+    .split('\n')
+    .slice(0, UNTRACKED_PREVIEW_LINES)
+    .map((text, index) => ({ kind: 'add', text, oldLine: null, newLine: index + 1 }))
+}
+
+// Mudanças do diretório de trabalho: lista, seleção para commit e o arquivo aberto no diff.
+export function useWorkingChanges(scope: DiffScope, viewer: DiffViewer, error: Ref<string | null>) {
+  const projects = useProjects()
+  const loading = ref(false)
+  const isGitRepo = ref(true)
+  const branch = ref<string | null>(null)
+  const entries = ref<WorkspaceGitEntry[]>([])
+  const selectedPath = ref<string | null>(null)
+  const selectedForCommit = ref<Set<string>>(new Set())
+
+  const selectedEntry = computed(() => entries.value.find((entry) => entry.path === selectedPath.value) ?? null)
+  const allSelected = computed(() => entries.value.length > 0 && entries.value.every((entry) => selectedForCommit.value.has(entry.path)))
+
+  function toggleAll(): void {
+    selectedForCommit.value = allSelected.value ? new Set() : new Set(entries.value.map((entry) => entry.path))
+  }
+
+  function toggleFile(path: string): void {
+    const next = new Set(selectedForCommit.value)
+    if (!next.delete(path)) next.add(path)
+    selectedForCommit.value = next
+  }
+
+  async function selectFile(path: string): Promise<void> {
+    const project = projects.selected
+    if (!project) return
+    selectedPath.value = path
+    await viewer.show(async () =>
+      linesOf(
+        await readWorkspaceFile({
+          projectId: project.id,
+          rootPath: scope.activeRootPath.value,
+          relativePath: path,
+          baseRef: scope.activeBaseRef.value,
+          targetRef: scope.activeTargetRef.value,
+        }),
+      ),
+    )
+  }
+
+  async function load(): Promise<void> {
+    const project = projects.selected
+    if (!project) return
+    loading.value = true
+    error.value = null
+    try {
+      const status = await fetchWorkspaceGitStatus({
+        projectId: project.id,
+        rootPath: scope.activeRootPath.value,
+        baseRef: scope.activeBaseRef.value,
+        targetRef: scope.activeTargetRef.value,
+      })
+      isGitRepo.value = status.isGitRepo
+      branch.value = status.branch
+      entries.value = status.entries
+      selectedForCommit.value = new Set(status.entries.map((entry) => entry.path))
+      await reopenSelection()
+    } catch (cause) {
+      error.value = causeMessage(cause)
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // Mantém o arquivo aberto se ele ainda mudou; senão abre o primeiro da lista.
+  async function reopenSelection(): Promise<void> {
+    if (entries.value.length === 0) {
+      selectedPath.value = null
+      viewer.clear()
+      return
+    }
+    const stillChanged = entries.value.some((entry) => entry.path === selectedPath.value)
+    await selectFile(stillChanged ? selectedPath.value! : entries.value[0].path)
+  }
+
+  return { loading, isGitRepo, branch, entries, selectedPath, selectedEntry, selectedForCommit, allSelected, toggleAll, toggleFile, selectFile, load }
+}
+
+export type WorkingChanges = ReturnType<typeof useWorkingChanges>
