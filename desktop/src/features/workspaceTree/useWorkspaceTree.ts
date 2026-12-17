@@ -2,7 +2,9 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useNavigation } from '../../shell/useNavigation'
+import { useArtifacts } from '../artifacts/useArtifacts'
 import { useBacklog } from '../backlog/useBacklog'
+import { usePrototypeEditor } from '../prototype/usePrototypeEditor'
 import { useProjects } from '../projects/useProjects'
 import { useFeed } from '../team/useFeed'
 import { artifactTabKey } from './store/panelTabs'
@@ -19,6 +21,7 @@ import { buildWorktreeOptions, resolveActiveWorktree, type WorkspaceScopeSelecti
 
 export type { WorkspaceEditorLayout } from './store/useEditorLayout'
 
+const PROTOTYPE_KIND = 'prototipo'
 const POLL_INTERVAL_MS = 3000
 const REFRESH_DEBOUNCE_MS = 350
 
@@ -135,7 +138,14 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     await tabs.selectOpenFile(relativePath)
   }
 
+  // Com um protótipo na aba principal, outro protótipo troca o da aba principal em vez de abrir no painel.
+  function redirectsToMainPrototype(artifactId: string): boolean {
+    if (usePrototypeEditor().mainDocumentId === null) return false
+    return useArtifacts().documents.some((document) => document.id === artifactId && document.kind === PROTOTYPE_KIND)
+  }
+
   async function openArtifact(artifactId: string, options?: { compact?: boolean }): Promise<void> {
+    if (redirectsToMainPrototype(artifactId)) return useNavigation().openArtifactDocument(artifactId)
     const key = artifactTabKey(artifactId)
     await tabs.selectOpenFile(key)
     if (options?.compact !== false) {

@@ -52,8 +52,8 @@ pub const ARTIFACT_KINDS: &[ArtifactKind] = &[
     ArtifactKind {
         kind: "prototipo",
         label: "Protótipo",
-        description: "Canvas interativo de prototipação com frames e camadas endereçáveis por ID.",
-        template: r##"{"schemaVersion":1,"tokens":{"radius":10,"gap":14,"theme":"light"},"frames":[{"id":"frame-main","title":"Tela Principal","width":460,"height":360,"x":0,"y":0,"revision":1,"rootIds":["hero-box","cta-primary"],"nodes":{"hero-box":{"type":"element","tag":"section","name":"Cabeçalho","style":{"padding":"16px","background":"var(--p-surface)","border":"1px solid var(--p-line)"},"children":["hero-title","hero-desc"]},"hero-title":{"type":"element","tag":"h2","name":"Título","text":"Novo protótipo","style":{"fontSize":"18px","fontWeight":"700"}},"hero-desc":{"type":"element","tag":"p","name":"Descrição","text":"Clique em qualquer elemento para pedir um ajuste direto ao agente responsável.","style":{"fontSize":"12.5px","color":"var(--p-muted)","marginTop":"4px"}},"cta-primary":{"type":"element","tag":"button","name":"Botão Principal","text":"Ação principal","style":{"width":"100%","padding":"10px 14px","background":"var(--p-accent)","color":"#ffffff","fontWeight":"600","border":"none"}}}}]}"##,
+        description: "Protótipo visual em frames HTML/CSS/JS. Em body envie o HTML completo da tela (vira o frame principal) ou JSON {schemaVersion:2,tokens,frames:[{id,title,width,height,html}]}.",
+        template: r##"{"schemaVersion":2,"tokens":{"radius":10,"gap":14,"theme":"light"},"frames":[{"id":"frame-main","title":"Tela Principal","width":1024,"height":720,"x":0,"y":0,"revision":1,"device":"laptop","html":"<!DOCTYPE html><html lang='pt-BR'><head><meta charset='UTF-8'><style>body{font-family:sans-serif;padding:32px}</style></head><body><h1>Novo protótipo</h1><p>Edite o HTML deste frame.</p></body></html>"}]}"##,
     },
 ];
 

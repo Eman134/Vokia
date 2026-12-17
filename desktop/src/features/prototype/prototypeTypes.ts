@@ -121,7 +121,13 @@ export function defaultPrototypeBody(): string {
   return JSON.stringify(defaultPrototypeDocument(), null, 2)
 }
 
-export function parsePrototypeBody(body: string | undefined | null): PrototypeDocument {
+// Artefatos criados antes da normalização no servidor guardam o HTML cru no corpo: ele vira o frame principal.
+function documentFromRawHtml(html: string, title: string): PrototypeDocument {
+  const base = defaultPrototypeDocument()
+  return { ...base, frames: [{ ...base.frames[0]!, title, html: html.trim() }] }
+}
+
+export function parsePrototypeBody(body: string | undefined | null, title = 'Main Screen'): PrototypeDocument {
   if (!body || !body.trim()) return defaultPrototypeDocument()
   try {
     const parsed = JSON.parse(body) as Partial<PrototypeDocument>
@@ -141,6 +147,6 @@ export function parsePrototypeBody(body: string | undefined | null): PrototypeDo
       frames,
     }
   } catch {
-    return defaultPrototypeDocument()
+    return body.trimStart().startsWith('<') ? documentFromRawHtml(body, title) : defaultPrototypeDocument()
   }
 }

@@ -1,41 +1,33 @@
 <script setup lang="ts">
-import { Minus, MousePointer2, Play, Plus, SlidersHorizontal } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiButton from '../../ui/UiButton.vue'
-import UiIcon from '../../ui/UiIcon.vue'
-import type { ArtifactDocument } from '../artifacts/artifactApi'
+import { fetchArtifactVersions, type ArtifactDocument } from '../artifacts/artifactApi'
 import { useBacklog } from '../backlog/useBacklog'
 import { useProjects } from '../projects/useProjects'
-import { agentName } from '../team/agents'
+import type { Agent } from '../team/events'
 import { composerDraftKey, useConversationDrafts } from '../team/useConversationDrafts'
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
 import { deletePrototypeFrame, putPrototypeFrame, setPrototypeTokens } from './prototypeApi'
 import type { HtmlElementSelection } from './prototypeHtmlBridge'
 import PrototypeHtmlFrame from './PrototypeHtmlFrame.vue'
+import PrototypeContextMenu, { type PrototypeMenuItem } from './PrototypeContextMenu.vue'
 import PrototypeInlineEditBox from './PrototypeInlineEditBox.vue'
+import { usePrototypeEditor, ZOOM_MAX, ZOOM_MIN, ZOOM_RESET, type DevicePreset, type PrototypePlacement } from './usePrototypeEditor'
 import {
   defaultHtmlTemplate,
-  DEVICE_PRESETS,
   parsePrototypeBody,
   type PrototypeDevice,
   type PrototypeFrame,
   type PrototypeTokens,
 } from './prototypeTypes'
 
-const props = defineProps<{
-  document: ArtifactDocument
-  zoom?: number
-  showSliders?: boolean
-}>()
+const props = defineProps<{ document: ArtifactDocument; placement: PrototypePlacement }>()
 
-const emit = defineEmits<{
-  updated: [doc: ArtifactDocument]
-  'update:showSliders': [value: boolean]
-}>()
+const emit = defineEmits<{ updated: [doc: ArtifactDocument] }>()
 
 const { t } = useI18n()
 const projects = useProjects()
@@ -44,19 +36,32 @@ const feed = useFeed()
 const drafts = useConversationDrafts()
 const backlog = useBacklog()
 const navigation = useNavigation()
+const editor = usePrototypeEditor()
 
 const stageRef = ref<HTMLElement>()
-const tool = ref<'select' | 'interact' | 'pan'>('select')
+const tool = computed(() => editor.tool)
 const panX = ref(0)
 const panY = ref(0)
-const localZoom = ref(props.zoom ?? 0.85)
 const selectedFrameId = ref<string | null>(null)
 const selectedLayerId = ref<string | null>(null)
 const selectedTag = ref<string>('div')
 const selectedHtmlContext = ref<HtmlElementSelection | null>(null)
 const editBoxPos = ref<{ x: number; y: number } | null>(null)
+const editing = ref(false)
+const menu = ref<{ x: number; y: number } | null>(null)
+const assignee = ref<Agent | null>(null)
+const assigneePicked = ref(false)
+const lastAuthor = ref<string | null>(null)
+const status = ref<{ text: string; error: boolean } | null>(null)
+let statusTimer: ReturnType<typeof setTimeout> | null = null
+
+// O feed da conversa não aparece nesta tela: o retorno das ações fica aqui, no próprio canvas.
+function showStatus(text: string, error = false): void {
+  status.value = { text, error }
+  if (statusTimer !== null) clearTimeout(statusTimer)
+  statusTimer = setTimeout(() => (status.value = null), STATUS_VISIBLE_MS)
+}
 const localTokens = ref<PrototypeTokens>({ radius: 10, gap: 14, theme: 'light' })
-const addMenuOpen = ref(false)
 
 // Code drawer state
 const codeFrameId = ref<string | null>(null)
@@ -64,16 +69,9 @@ const codeDraftTitle = ref('')
 const codeDraftHtml = ref('')
 const savingCode = ref(false)
 
-const proto = computed(() => parsePrototypeBody(props.document.body))
-const zoomScale = computed(() => Math.min(2, Math.max(0.25, localZoom.value)))
+const proto = computed(() => parsePrototypeBody(props.document.body, props.document.title))
+const zoomScale = computed(() => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, editor.zoom)))
 const codeFrame = computed(() => proto.value.frames.find((f) => f.id === codeFrameId.value) ?? null)
-
-watch(
-  () => props.zoom,
-  (val) => {
-    if (typeof val === 'number') localZoom.value = val
-  },
-)
 
 watch(
   () => proto.value.tokens,
@@ -83,70 +81,128 @@ watch(
   { immediate: true, deep: true },
 )
 
-const defaultAssignee = computed(() => {
-  if (props.document.author) return agentName(props.document.author)
-  return roster.agents[0]?.name ?? 'Designer'
-})
+const USER_AUTHOR = 'user'
+const STATUS_VISIBLE_MS = 3500
 
-const assignees = computed(() => {
-  const names = roster.agents.map((a) => a.name)
-  if (!names.includes(defaultAssignee.value)) names.unshift(defaultAssignee.value)
-  return names
-})
+function agentIdOf(author: string | null | undefined): Agent | null {
+  if (!author || author === USER_AUTHOR) return null
+  const wanted = author.toLowerCase()
+  return roster.agents.find((a) => a.id.toLowerCase() === wanted || a.name.toLowerCase() === wanted)?.id ?? null
+}
+
+// Quem fez a última alteração; sem versões salvas, quem criou o protótipo.
+const defaultAssignee = computed(() => agentIdOf(lastAuthor.value) ?? agentIdOf(props.document.author) ?? roster.agents[0]?.id ?? null)
+
+async function loadLastAuthor(): Promise<void> {
+  const projectId = projects.selected?.id
+  if (!projectId) return
+  try {
+    const versions = await fetchArtifactVersions(projectId, props.document.id)
+    lastAuthor.value = versions.find((version) => agentIdOf(version.author))?.author ?? null
+  } catch {
+    lastAuthor.value = null
+  }
+}
+
+watch(
+  defaultAssignee,
+  (next) => {
+    if (!assigneePicked.value) assignee.value = next
+  },
+  { immediate: true },
+)
+watch(() => [props.document.id, props.document.updatedAt], () => void loadLastAuthor(), { immediate: true })
+watch(() => props.document.id, () => (assigneePicked.value = false))
+
+function onAssigneePicked(next: Agent | null): void {
+  assignee.value = next
+  assigneePicked.value = true
+}
+
+const menuItems = computed<PrototypeMenuItem[]>(() => [
+  { id: 'edit', label: t('prototype.menuEdit') },
+  { id: 'copyHtml', label: t('prototype.copyHtml') },
+  { id: 'createCard', label: t('prototype.createCard') },
+])
+
+function stagePoint(clientX: number, clientY: number): { x: number; y: number } | null {
+  const stage = stageRef.value
+  if (!stage) return null
+  const stageRect = stage.getBoundingClientRect()
+  return {
+    x: Math.max(20, (clientX - stageRect.left) / zoomScale.value),
+    y: Math.max(20, (clientY - stageRect.top) / zoomScale.value),
+  }
+}
+
+function openMenu(clientX: number, clientY: number): void {
+  menu.value = { x: clientX, y: clientY }
+  editing.value = false
+}
 
 function onSelectHtmlElement(payload: { selection: HtmlElementSelection; iframeRect: DOMRect }): void {
-  if (tool.value !== 'select') return
   const { selection, iframeRect } = payload
   selectedHtmlContext.value = selection
   selectedFrameId.value = selection.frameId
   selectedLayerId.value = selection.selector || selection.tag
   selectedTag.value = selection.tag
-  const stage = stageRef.value
-  if (stage) {
-    const stageRect = stage.getBoundingClientRect()
-    const absLeft = iframeRect.left + selection.rect.left * zoomScale.value
-    const absBottom = iframeRect.top + (selection.rect.top + selection.rect.height) * zoomScale.value
-    editBoxPos.value = {
-      x: Math.max(20, (absLeft - stageRect.left) / zoomScale.value),
-      y: (absBottom - stageRect.top) / zoomScale.value + 12,
-    }
-  }
+  const zoom = zoomScale.value
+  const bottom = iframeRect.top + (selection.rect.top + selection.rect.height) * zoom
+  editBoxPos.value = stagePoint(iframeRect.left + selection.rect.left * zoom, bottom + 12 * zoom)
+  openMenu(iframeRect.left + selection.pointer.x * zoom, iframeRect.top + selection.pointer.y * zoom)
 }
 
-function onViewportClick(event: MouseEvent): void {
-  if (editBoxPos.value !== null || addMenuOpen.value) {
-    closeEditBox()
-    return
-  }
-  if (tool.value !== 'select') return
-  const stage = stageRef.value
-  if (!stage) return
-  const stageRect = stage.getBoundingClientRect()
+function onViewportContextMenu(event: MouseEvent): void {
+  event.preventDefault()
   selectedFrameId.value = null
   selectedHtmlContext.value = null
   selectedLayerId.value = 'canvas'
   selectedTag.value = 'canvas'
-  editBoxPos.value = {
-    x: Math.max(20, (event.clientX - stageRect.left) / zoomScale.value),
-    y: Math.max(20, (event.clientY - stageRect.top) / zoomScale.value),
-  }
+  editBoxPos.value = stagePoint(event.clientX, event.clientY)
+  openMenu(event.clientX, event.clientY)
+}
+
+function onViewportClick(): void {
+  if (editing.value) closeEditBox()
 }
 
 function closeEditBox(): void {
   selectedLayerId.value = null
+  selectedFrameId.value = null
   selectedHtmlContext.value = null
   editBoxPos.value = null
-  addMenuOpen.value = false
+  editing.value = false
+  menu.value = null
+}
+
+function onMenuPick(id: string): void {
+  menu.value = null
+  if (id === 'edit') editing.value = true
+  else if (id === 'copyHtml') void copyFrameHtml()
+  else if (id === 'createCard') createBacklogCard()
+  if (id !== 'edit') closeEditBox()
+}
+
+function onMenuClose(): void {
+  menu.value = null
+  if (!editing.value) closeEditBox()
+}
+
+function panBy(dx: number, dy: number): void {
+  panX.value += dx
+  panY.value += dy
 }
 
 function onViewportPointerDown(event: PointerEvent): void {
-  if (tool.value !== 'pan' && event.button !== 1) return
+  if (event.button !== 0 && event.button !== 1) return
+  if ((event.target as HTMLElement).closest('[data-no-pan]')) return
   event.preventDefault()
-  const startX = event.clientX - panX.value
-  const startY = event.clientY - panY.value
+  let lastX = event.clientX
+  let lastY = event.clientY
   const onMove = (e: PointerEvent) => {
-    panX.value = e.clientX - startX
-    panY.value = e.clientY - startY
+    panBy(e.clientX - lastX, e.clientY - lastY)
+    lastX = e.clientX
+    lastY = e.clientY
   }
   const onUp = () => {
     window.removeEventListener('pointermove', onMove)
@@ -159,18 +215,13 @@ function onViewportPointerDown(event: PointerEvent): void {
 function onViewportWheel(event: WheelEvent): void {
   if (!event.ctrlKey && !event.metaKey) return
   event.preventDefault()
-  const delta = event.deltaY < 0 ? 0.1 : -0.1
-  localZoom.value = Math.min(2, Math.max(0.25, Math.round((localZoom.value + delta) * 100) / 100))
-}
-
-function zoomBy(delta: number): void {
-  localZoom.value = Math.min(2, Math.max(0.25, Math.round((localZoom.value + delta) * 100) / 100))
+  editor.zoomBy(event.deltaY < 0 ? 0.1 : -0.1)
 }
 
 function resetCamera(): void {
   panX.value = 0
   panY.value = 0
-  localZoom.value = 0.85
+  editor.zoom = ZOOM_RESET
 }
 
 async function saveTokens(): Promise<void> {
@@ -187,12 +238,11 @@ async function saveTokens(): Promise<void> {
     )
     emit('updated', updated)
   } catch (error) {
-    feed.notify(error instanceof Error ? error.message : String(error))
+    showStatus(error instanceof Error ? error.message : String(error), true)
   }
 }
 
-async function addFrame(preset: (typeof DEVICE_PRESETS)[number]): Promise<void> {
-  addMenuOpen.value = false
+async function addFrame(preset: DevicePreset): Promise<void> {
   const projectId = projects.selected?.id
   if (!projectId) return
   const index = proto.value.frames.length + 1
@@ -209,7 +259,7 @@ async function addFrame(preset: (typeof DEVICE_PRESETS)[number]): Promise<void> 
     })
     emit('updated', updated)
   } catch (error) {
-    feed.notify(error instanceof Error ? error.message : String(error))
+    showStatus(error instanceof Error ? error.message : String(error), true)
   }
 }
 
@@ -227,7 +277,7 @@ async function resizeFrame(payload: { frameId: string; device: PrototypeDevice; 
     })
     emit('updated', updated)
   } catch (error) {
-    feed.notify(error instanceof Error ? error.message : String(error))
+    showStatus(error instanceof Error ? error.message : String(error), true)
   }
 }
 
@@ -247,7 +297,7 @@ async function duplicateFrame(frameId: string): Promise<void> {
     })
     emit('updated', updated)
   } catch (error) {
-    feed.notify(error instanceof Error ? error.message : String(error))
+    showStatus(error instanceof Error ? error.message : String(error), true)
   }
 }
 
@@ -259,7 +309,7 @@ async function removeFrame(frameId: string): Promise<void> {
     const updated = await deletePrototypeFrame(projectId, props.document.id, frameId)
     emit('updated', updated)
   } catch (error) {
-    feed.notify(error instanceof Error ? error.message : String(error))
+    showStatus(error instanceof Error ? error.message : String(error), true)
   }
 }
 
@@ -291,22 +341,23 @@ async function saveCodeDrawer(): Promise<void> {
     })
     emit('updated', updated)
   } catch (error) {
-    feed.notify(error instanceof Error ? error.message : String(error))
+    showStatus(error instanceof Error ? error.message : String(error), true)
   } finally {
     savingCode.value = false
   }
 }
 
-function onSubmitInlineEdit(payload: { assignee: string; prompt: string }): void {
-  if (!selectedLayerId.value) return
+function onSubmitInlineEdit(prompt: string): void {
+  const assigneeName = assignee.value ? roster.nameOf(assignee.value) : null
+  if (!selectedLayerId.value || !assigneeName) return
   const htmlCtx = selectedHtmlContext.value
   const text =
     selectedFrameId.value && htmlCtx
-      ? `@${payload.assignee} no protótipo [${props.document.title}](artifact://${props.document.id}) (frame \`${selectedFrameId.value}\`, elemento \`${htmlCtx.selector}\` <${htmlCtx.tag}>${htmlCtx.text ? ` "${htmlCtx.text}"` : ''}): ${payload.prompt}\n\nAtualize o HTML completo do frame usando \`prototype_put_frame\` (parâmetro \`html\`).`
-      : `@${payload.assignee} no protótipo [${props.document.title}](artifact://${props.document.id}): ${payload.prompt}\n\nUse \`prototype_read_layers\` / \`prototype_find_layers\` para localizar o frame alvo e \`prototype_put_frame\` (parâmetro \`html\`) para criar ou atualizar o HTML.`
+      ? `@${assigneeName} no protótipo [${props.document.title}](artifact://${props.document.id}) (frame \`${selectedFrameId.value}\`, elemento \`${htmlCtx.selector}\` <${htmlCtx.tag}>${htmlCtx.text ? ` "${htmlCtx.text}"` : ''}): ${prompt}\n\nAtualize o HTML completo do frame usando \`prototype_put_frame\` (parâmetro \`html\`).`
+      : `@${assigneeName} no protótipo [${props.document.title}](artifact://${props.document.id}): ${prompt}\n\nUse \`prototype_read_layers\` / \`prototype_find_layers\` para localizar o frame alvo e \`prototype_put_frame\` (parâmetro \`html\`) para criar ou atualizar o HTML.`
   const key = composerDraftKey('conversation', projects.selected?.id ?? null, feed.screen)
   drafts.setText(key, text)
-  feed.notify(t('prototype.sentToAssignee', { agent: payload.assignee, layer: selectedLayerId.value }))
+  feed.notify(t('prototype.sentToAssignee', { agent: assigneeName, layer: selectedLayerId.value }))
   closeEditBox()
   navigation.goTo('conversas')
 }
@@ -319,9 +370,9 @@ async function copyFrameHtml(frameId?: string): Promise<void> {
   if (!frame?.html) return
   try {
     await navigator.clipboard.writeText(frame.html)
-    feed.notify(t('prototype.copiedHtml', { title: frame.title }))
+    showStatus(t('prototype.copiedHtml', { title: frame.title }))
   } catch {
-    feed.notify(t('prototype.copyFailed'))
+    showStatus(t('prototype.copyFailed'), true)
   }
 }
 
@@ -334,6 +385,27 @@ function createBacklogCard(): void {
     description: `[${props.document.title}](artifact://${props.document.id}) — ${target}${code ? `\n\n\`\`\`html\n${code.slice(0, 3000)}\n\`\`\`` : ''}`,
   })
 }
+
+const editorId = Symbol('prototype-canvas')
+function attachEditor(): void {
+  editor.attach(
+    editorId,
+    {
+      addFrame: (preset) => void addFrame(preset),
+      copyHtml: () => void copyFrameHtml(),
+      createCard: createBacklogCard,
+      resetCamera,
+      closeEditBox,
+    },
+    { placement: props.placement, documentId: props.document.id },
+  )
+}
+onMounted(attachEditor)
+watch(() => props.document.id, attachEditor)
+onBeforeUnmount(() => {
+  editor.detach(editorId)
+  if (statusTimer !== null) clearTimeout(statusTimer)
+})
 </script>
 
 <template>
@@ -342,6 +414,7 @@ function createBacklogCard(): void {
       data-testid="prototype-canvas-view"
       class="relative flex h-full min-h-0 flex-1 overflow-auto bg-paper select-none"
       :class="tool === 'pan' ? 'cursor-grab active:cursor-grabbing' : ''"
+      @contextmenu="onViewportContextMenu"
       style="background-image: radial-gradient(var(--color-dot) 1.2px, transparent 1.2px); background-size: 20px 20px;"
       @click="onViewportClick"
       @pointerdown="onViewportPointerDown"
@@ -349,8 +422,9 @@ function createBacklogCard(): void {
     >
       <!-- Sliders de tokens -->
       <div
-        v-if="showSliders"
+        v-if="editor.showSliders"
         data-testid="prototype-sliders-popover"
+        data-no-pan
         class="absolute top-3 right-3 z-20 flex w-56 flex-col gap-2.5 rounded-md border border-line bg-surface p-3 shadow-bar"
         @click.stop
         @pointerdown.stop
@@ -363,7 +437,7 @@ function createBacklogCard(): void {
             :title="t('common.close')"
             class="grid size-6 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"
             :class="INK_FOCUS_CLASSES"
-            @click="emit('update:showSliders', false)"
+            @click="editor.showSliders = false"
           >
             ×
           </button>
@@ -407,10 +481,12 @@ function createBacklogCard(): void {
           :key="frame.id"
           :frame="frame"
           :tokens="localTokens"
-          :inspect-mode="tool === 'select'"
+          :pan-mode="tool === 'pan'"
+          :highlighted="selectedFrameId === frame.id && selectedHtmlContext !== null"
           :code-open="codeFrameId === frame.id"
           :can-delete="proto.frames.length > 1"
           @select="onSelectHtmlElement"
+          @pan="panBy($event.dx, $event.dy)"
           @resize="resizeFrame"
           @toggle-code="toggleCodeDrawer"
           @copy-html="copyFrameHtml"
@@ -419,153 +495,30 @@ function createBacklogCard(): void {
         />
 
         <PrototypeInlineEditBox
-          v-if="selectedLayerId && editBoxPos"
+          v-if="editing && selectedLayerId && editBoxPos"
+          :assignee="assignee"
           :layer-id="selectedLayerId"
-          :tag="selectedTag"
           :x="editBoxPos.x"
           :y="editBoxPos.y"
-          :default-assignee="defaultAssignee"
-          :assignees="assignees"
+          data-no-pan
+          @update:assignee="onAssigneePicked"
           @submit="onSubmitInlineEdit"
           @close="closeEditBox"
         />
       </div>
-
-      <!-- Toolbar flutuante estilo Claude Design -->
-      <div
-        class="fixed bottom-4 left-1/2 z-15 flex -translate-x-1/2 items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-1 shadow-bar"
-        style="position: sticky; margin: auto auto 14px;"
-        @click.stop
-        @pointerdown.stop
-      >
-        <button
-          type="button"
-          class="grid size-7 cursor-pointer place-items-center rounded-sm transition-colors"
-          :class="[tool === 'select' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-ink', INK_FOCUS_CLASSES]"
-          :title="t('prototype.toolSelect')"
-          :aria-label="t('prototype.toolSelect')"
-          :aria-pressed="tool === 'select'"
-          @click="tool = 'select'"
-        >
-          <UiIcon :icon="MousePointer2" :size="14" />
-        </button>
-        <button
-          type="button"
-          class="grid size-7 cursor-pointer place-items-center rounded-sm transition-colors"
-          :class="[tool === 'interact' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-ink', INK_FOCUS_CLASSES]"
-          :title="t('prototype.toolInteract')"
-          :aria-label="t('prototype.toolInteract')"
-          :aria-pressed="tool === 'interact'"
-          data-testid="prototype-tool-interact"
-          @click="tool = 'interact'; closeEditBox()"
-        >
-          <UiIcon :icon="Play" :size="13.5" />
-        </button>
-        <button
-          type="button"
-          class="grid size-7 cursor-pointer place-items-center rounded-sm transition-colors"
-          :class="[tool === 'pan' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-ink', INK_FOCUS_CLASSES]"
-          :title="t('prototype.toolPan')"
-          :aria-label="t('prototype.toolPan')"
-          :aria-pressed="tool === 'pan'"
-          @click="tool = 'pan'; closeEditBox()"
-        >
-          <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8l-2-2a2 2 0 0 0-2.8 2.8L7 21h9a6 6 0 0 0 6-6v-5a2 2 0 1 0-4 0" /></svg>
-        </button>
-
-        <div class="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
-
-        <button
-          type="button"
-          class="grid size-6.5 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"
-          :class="INK_FOCUS_CLASSES"
-          :title="t('prototype.zoomOut')"
-          :aria-label="t('prototype.zoomOut')"
-          @click="zoomBy(-0.15)"
-        >
-          <UiIcon :icon="Minus" :size="13" />
-        </button>
-        <button
-          type="button"
-          class="h-6.5 min-w-11 cursor-pointer rounded-sm px-1 font-mono text-[11px] text-muted tabular-nums hover:bg-hover hover:text-ink"
-          :class="INK_FOCUS_CLASSES"
-          :title="t('prototype.resetCamera')"
-          @click="resetCamera"
-        >
-          {{ Math.round(zoomScale * 100) }}%
-        </button>
-        <button
-          type="button"
-          class="grid size-6.5 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"
-          :class="INK_FOCUS_CLASSES"
-          :title="t('prototype.zoomIn')"
-          :aria-label="t('prototype.zoomIn')"
-          @click="zoomBy(0.15)"
-        >
-          <UiIcon :icon="Plus" :size="13" />
-        </button>
-
-        <div class="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
-
-        <div class="relative">
-          <button
-            type="button"
-            class="inline-flex h-6.5 cursor-pointer items-center gap-1 rounded-sm px-2 text-[11.5px] font-medium text-ink hover:bg-hover"
-            :class="INK_FOCUS_CLASSES"
-            data-testid="prototype-add-frame"
-            @click="addMenuOpen = !addMenuOpen"
-          >
-            <UiIcon :icon="Plus" :size="13" />
-            <span>{{ t('prototype.addFrame') }}</span>
-          </button>
-          <div
-            v-if="addMenuOpen"
-            class="absolute bottom-full left-0 z-30 mb-2 flex w-44 flex-col gap-0.5 rounded-md border border-line bg-surface p-1 shadow-paper"
-          >
-            <button
-              v-for="preset in DEVICE_PRESETS"
-              :key="preset.id"
-              type="button"
-              class="flex cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left text-caption text-ink hover:bg-hover"
-              @click="addFrame(preset)"
-            >
-              <span>{{ preset.label }}</span>
-              <span class="font-mono text-tiny text-muted">{{ preset.width }}×{{ preset.height }}</span>
-            </button>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          class="grid size-7 cursor-pointer place-items-center rounded-sm transition-colors"
-          :class="[showSliders ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-ink', INK_FOCUS_CLASSES]"
-          :title="t('prototype.slidersTitle')"
-          :aria-label="t('prototype.slidersTitle')"
-          @click="emit('update:showSliders', !showSliders)"
-        >
-          <UiIcon :icon="SlidersHorizontal" :size="13.5" />
-        </button>
-
-        <div class="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
-
-        <button
-          type="button"
-          class="h-6.5 cursor-pointer rounded-sm px-2 text-[11.5px] font-medium text-muted hover:bg-hover hover:text-ink"
-          :class="INK_FOCUS_CLASSES"
-          @click="copyFrameHtml()"
-        >
-          {{ t('prototype.copyHtml') }}
-        </button>
-        <button
-          type="button"
-          class="h-6.5 cursor-pointer rounded-sm px-2 text-[11.5px] font-medium text-muted hover:bg-hover hover:text-ink"
-          :class="INK_FOCUS_CLASSES"
-          @click="createBacklogCard"
-        >
-          {{ t('prototype.createCard') }}
-        </button>
-      </div>
     </div>
+
+    <div
+      v-if="status"
+      role="status"
+      data-testid="prototype-status"
+      class="pointer-events-none absolute bottom-4 left-4 z-30 max-w-md rounded-md border bg-surface px-3 py-2 text-caption shadow-paper"
+      :class="status.error ? 'border-danger text-danger' : 'border-line text-ink'"
+    >
+      {{ status.text }}
+    </div>
+
+    <PrototypeContextMenu v-if="menu" :x="menu.x" :y="menu.y" :items="menuItems" @pick="onMenuPick" @close="onMenuClose" />
 
     <!-- Drawer lateral de edição HTML/CSS/JS ao vivo -->
     <aside

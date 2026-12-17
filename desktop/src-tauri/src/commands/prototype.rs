@@ -3,11 +3,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use crate::db::{ArtifactDocument, ArtifactDocumentPatch, Db, DbState};
+use crate::db::{normalize_prototype_body, ArtifactDocument, KIND_PROTOTYPE, ArtifactDocumentPatch, Db, DbState};
 
 use super::artifacts::notify_artifacts_changed;
-
-const KIND_PROTOTYPE: &str = "prototipo";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -223,7 +221,7 @@ fn load_prototype(db: &Db, project_id: i64, id: &str) -> Result<(ArtifactDocumen
     if doc.kind != KIND_PROTOTYPE {
         return Err(format!("Artefato '{id}' é do tipo '{}', esperado '{KIND_PROTOTYPE}'.", doc.kind));
     }
-    let proto: PrototypeDocument = serde_json::from_str(&doc.body)
+    let proto: PrototypeDocument = serde_json::from_str(&normalize_prototype_body(&doc.title, &doc.body))
         .map_err(|err| format!("JSON do protótipo '{id}' inválido: {err}"))?;
     Ok((doc, proto))
 }

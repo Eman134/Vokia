@@ -1,47 +1,27 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AgentPicker from '../agents/AgentPicker.vue'
+import type { Agent } from '../team/events'
 import UiButton from '../../ui/UiButton.vue'
-import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 
-const props = defineProps<{
-  layerId: string
-  tag: string
-  x: number
-  y: number
-  defaultAssignee: string
-  assignees: string[]
-}>()
+const props = defineProps<{ x: number; y: number; layerId: string }>()
+const assignee = defineModel<Agent | null>('assignee', { default: null })
 
 const emit = defineEmits<{
-  submit: [payload: { prompt: string; assignee: string }]
+  submit: [prompt: string]
   close: []
 }>()
 
 const { t } = useI18n()
 const promptText = ref('')
-const assignee = ref(props.defaultAssignee)
 const inputRef = ref<HTMLInputElement>()
-
-watch(
-  () => props.defaultAssignee,
-  (next) => {
-    assignee.value = next
-  },
-)
-
-watch(
-  () => props.layerId,
-  async () => {
-    await nextTick()
-    inputRef.value?.focus()
-  },
-)
+const pickerOpen = ref(false)
 
 function send(): void {
   const text = promptText.value.trim()
-  if (!text) return
-  emit('submit', { prompt: text, assignee: assignee.value })
+  if (!text || !assignee.value) return
+  emit('submit', text)
   promptText.value = ''
 }
 
@@ -61,51 +41,32 @@ onMounted(() => inputRef.value?.focus())
 <template>
   <div
     data-testid="prototype-inline-edit-box"
-    :style="{ left: `${x}px`, top: `${y}px` }"
-    class="absolute z-25 flex w-80 max-w-[calc(100%-24px)] flex-col gap-2 rounded-md border-[1.5px] border-accent bg-surface p-2.5 text-ink shadow-bar"
+    :style="{ left: `${props.x}px`, top: `${props.y}px` }"
+    class="absolute z-25 flex w-96 max-w-[calc(100%-24px)] items-center gap-1.5 rounded-md border border-line bg-surface p-1.5 shadow-paper"
     @click.stop
     @pointerdown.stop
+    @contextmenu.stop
   >
-    <div class="flex items-center justify-between gap-2">
-      <span class="truncate font-mono text-[11px] font-semibold text-accent">
-        #{{ layerId }} · {{ tag }}
-      </span>
-      <div class="flex shrink-0 items-center gap-1">
-        <label class="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[11px] text-muted">
-          <span aria-hidden="true">→</span>
-          <select
-            v-model="assignee"
-            :aria-label="t('prototype.assigneeLabel')"
-            class="cursor-pointer bg-transparent text-[11px] font-semibold text-ink focus:outline-none"
-          >
-            <option v-for="name in assignees" :key="name" :value="name">{{ name }}</option>
-          </select>
-        </label>
-        <button
-          type="button"
-          class="grid size-5 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"
-          :class="INK_FOCUS_CLASSES"
-          :aria-label="t('common.close')"
-          @click="emit('close')"
-        >
-          ×
-        </button>
-      </div>
-    </div>
-
-    <div class="flex items-center gap-1.5">
-      <input
-        ref="inputRef"
-        v-model="promptText"
-        type="text"
-        data-testid="prototype-inline-input"
-        :placeholder="t('prototype.editPlaceholder', { layer: `#${layerId}` })"
-        class="h-8 min-w-0 flex-1 rounded-sm border border-line bg-paper px-2.5 text-caption text-ink placeholder:text-faint focus:border-accent focus:outline-none"
-        @keydown="onKeydown"
-      />
-      <UiButton variant="primary" size="sm" :disabled="!promptText.trim()" data-testid="prototype-inline-send" @press="send">
-        {{ t('prototype.sendEdit') }}
-      </UiButton>
-    </div>
+    <input
+      ref="inputRef"
+      v-model="promptText"
+      type="text"
+      data-testid="prototype-inline-input"
+      :placeholder="t('prototype.editPlaceholder', { layer: `#${layerId}` })"
+      class="h-8 min-w-0 flex-1 bg-transparent px-2 text-caption text-ink placeholder:text-faint focus:outline-none"
+      @keydown="onKeydown"
+    />
+    <AgentPicker
+      v-model="assignee"
+      v-model:open="pickerOpen"
+      trigger-variant="compact"
+      popover-class="w-64"
+      align="end"
+      :label="t('prototype.assigneeLabel')"
+      test-id="prototype-inline-assignee"
+    />
+    <UiButton variant="primary" size="sm" :disabled="!promptText.trim() || !assignee" data-testid="prototype-inline-send" @press="send">
+      {{ t('prototype.sendEdit') }}
+    </UiButton>
   </div>
 </template>

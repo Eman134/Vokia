@@ -622,6 +622,80 @@ fn delete_artifact_de_plano_pelo_dispatcher_apaga_em_cascata_emite_evento_e_nao_
     assert_eq!(events.lock().unwrap().len(), 1, "falha não emite evento");
 }
 
+const LEGACY_NODE_PROTOTYPE: &str = r#"{"schemaVersion":1,"tokens":{"radius":10,"gap":14,"theme":"light"},"frames":[{"id":"frame-main","title":"Tela Principal","width":460,"height":360,"x":0,"y":0,"revision":1,"rootIds":["hero-box","cta-primary"],"nodes":{"hero-box":{"type":"element","tag":"section","name":"Cabeçalho","style":{"padding":"16px"},"children":["hero-title"]},"hero-title":{"type":"element","tag":"h2","name":"Título","text":"Novo protótipo","style":{}},"cta-primary":{"type":"element","tag":"button","name":"Botão Principal","text":"Ação principal","style":{}}}}]}"#;
+const RAW_HTML_BODY: &str = "<!DOCTYPE html><html><body><h1>Antes e depois</h1><button>Expandir</button></body></html>";
+
+#[test]
+fn prototipo_com_html_cru_no_body_vira_frame_e_aceita_edicao_por_put_frame() {
+    use crate::commands::dispatcher::dispatch;
+
+    let world = world();
+    let project = world.project("proj_proto_html");
+    let created = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "create_artifact",
+        json!({ "projectId": project, "kind": "prototipo", "title": "Antes e depois", "body": RAW_HTML_BODY }),
+    ))
+    .expect("create_artifact reconhecido")
+    .expect("HTML cru deveria ser aceito");
+    let id = created["id"].as_str().expect("id").to_string();
+
+    let stored: serde_json::Value = serde_json::from_str(created["body"].as_str().expect("body")).expect("body vira JSON de frames");
+    assert_eq!(stored["frames"][0]["html"], RAW_HTML_BODY);
+    assert_eq!(stored["frames"][0]["title"], "Antes e depois");
+
+    let read = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "prototype_read_layers",
+        json!({ "projectId": project, "id": id }),
+    ))
+    .expect("prototype_read_layers reconhecido")
+    .expect("leitura deveria funcionar");
+    assert!(read["tree"].as_str().unwrap_or("").contains("Expandir"), "{read}");
+
+    let updated = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "prototype_put_frame",
+        json!({ "projectId": project, "id": id, "frameId": "frame-main", "title": "Antes e depois", "html": "<h1>Depois</h1>" }),
+    ))
+    .expect("prototype_put_frame reconhecido")
+    .expect("put_frame deveria funcionar");
+    assert!(updated["body"].as_str().unwrap_or("").contains("Depois"));
+}
+
+#[test]
+fn prototipo_sem_body_nasce_com_frame_html_e_atualizar_com_html_cru_tambem_normaliza() {
+    use crate::commands::dispatcher::dispatch;
+
+    let world = world();
+    let project = world.project("proj_proto_template");
+    let created = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "create_artifact",
+        json!({ "projectId": project, "kind": "prototipo", "title": "Vazio" }),
+    ))
+    .expect("create_artifact reconhecido")
+    .expect("criação sem body");
+    let id = created["id"].as_str().expect("id").to_string();
+    let template: serde_json::Value = serde_json::from_str(created["body"].as_str().expect("body")).expect("JSON");
+    assert!(template["frames"][0]["html"].as_str().unwrap_or("").contains("<h1>"), "o template precisa trazer html");
+
+    let updated = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "update_artifact",
+        json!({ "projectId": project, "id": id, "body": RAW_HTML_BODY }),
+    ))
+    .expect("update_artifact reconhecido")
+    .expect("update com HTML cru");
+    let stored: serde_json::Value = serde_json::from_str(updated["body"].as_str().expect("body")).expect("JSON");
+    assert_eq!(stored["frames"][0]["html"], RAW_HTML_BODY);
+}
+
 #[test]
 fn prototipo_cria_le_busca_edita_por_layer_id_e_salva_versao_anterior() {
     use crate::commands::dispatcher::dispatch;
@@ -637,7 +711,8 @@ fn prototipo_cria_le_busca_edita_por_layer_id_e_salva_versao_anterior() {
             "projectId": project,
             "kind": "prototipo",
             "title": "Checkout Redesign",
-            "author": "designer"
+            "author": "designer",
+            "body": LEGACY_NODE_PROTOTYPE
         }),
     ))
     .expect("create_artifact reconhecido")

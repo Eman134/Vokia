@@ -7,6 +7,7 @@ use super::artifacts::{json_list, json_text, read_plan_artifact, Artifact, ARTIF
 use super::backlog::ensure_project;
 use super::connection::Db;
 use super::error::DbError;
+use super::prototype_body::{normalize_prototype_body, KIND_PROTOTYPE};
 
 pub const TITLE_MAX_CHARS: usize = 200;
 pub const SUMMARY_MAX_CHARS: usize = 500;
@@ -155,7 +156,10 @@ impl Db {
             .ok_or_else(|| DbError::UnknownArtifactKind(new.kind.clone()))?;
         let title = valid_title(&new.title)?;
         let summary = new.summary.unwrap_or_default();
-        let body = new.body.unwrap_or_else(|| kind.template.to_string());
+        let mut body = new.body.unwrap_or_else(|| kind.template.to_string());
+        if kind.kind == KIND_PROTOTYPE {
+            body = normalize_prototype_body(&title, &body);
+        }
         let file_path = normalize_file_path(new.file_path.as_deref())?;
         if kind.kind == KIND_FILE && file_path.is_none() {
             return Err(DbError::MissingArtifactFilePath);
@@ -231,7 +235,11 @@ impl Db {
             None => current.title,
         };
         let summary = patch.summary.unwrap_or(current.summary);
-        let body = patch.body.unwrap_or(current.body);
+        let body = match patch.body {
+            Some(body) if current.kind == KIND_PROTOTYPE => normalize_prototype_body(&title, &body),
+            Some(body) => body,
+            None => current.body,
+        };
         let file_path = match &patch.file_path {
             Some(raw) => {
                 let normalized = normalize_file_path(Some(raw))?;

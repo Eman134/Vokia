@@ -482,7 +482,7 @@
         "whenToUse": "Para alterar exatamente a camada indicada pelo usuário no canvas sem reescrever o protótipo inteiro."
       },
       "prototype_put_frame": {
-        "description": "Cria ou atualiza um frame em um artefato protótipo. Parâmetros: projectId, id, frameId, title, width/height/x/y opcionais.",
+        "description": "Cria ou atualiza um frame em um artefato protótipo. Parâmetros: projectId, id, frameId, title, html opcional (documento HTML/CSS/JS completo da tela), device, width/height/x/y.",
         "whenToUse": "Para adicionar uma nova tela (Desktop, Mobile) ou ajustar dimensões de um frame existente."
       },
       "prototype_delete_frame": {

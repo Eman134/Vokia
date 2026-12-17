@@ -10,13 +10,15 @@ import { DEVICE_PRESETS, type PrototypeDevice, type PrototypeFrame, type Prototy
 const props = defineProps<{
   frame: PrototypeFrame
   tokens: PrototypeTokens
-  inspectMode: boolean
+  panMode: boolean
+  highlighted: boolean
   codeOpen: boolean
   canDelete: boolean
 }>()
 
 const emit = defineEmits<{
   select: [payload: { selection: HtmlElementSelection; iframeRect: DOMRect }]
+  pan: [payload: { dx: number; dy: number }]
   resize: [payload: { frameId: string; device: PrototypeDevice; width: number; height: number }]
   toggleCode: [frameId: string]
   copyHtml: [frameId: string]
@@ -27,14 +29,18 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const iframeRef = ref<HTMLIFrameElement>()
 
-const srcdoc = computed(() =>
-  buildPrototypeSrcdoc(props.frame.id, props.frame.html ?? '', props.tokens, props.inspectMode),
-)
+const srcdoc = computed(() => buildPrototypeSrcdoc(props.frame.id, props.frame.html ?? '', props.tokens))
 
+// O modo segue por postMessage: reconstruir o srcdoc recarregaria o frame.
+function postMode(): void {
+  iframeRef.value?.contentWindow?.postMessage({ type: 'vokia-proto-mode', pan: props.panMode }, '*')
+}
+
+watch(() => props.panMode, postMode)
 watch(
-  () => props.inspectMode,
-  (inspect) => {
-    iframeRef.value?.contentWindow?.postMessage({ type: 'vokia-proto-mode', inspect }, '*')
+  () => props.highlighted,
+  (on) => {
+    if (!on) iframeRef.value?.contentWindow?.postMessage({ type: 'vokia-proto-clear-selection' }, '*')
   },
 )
 
@@ -51,8 +57,9 @@ watch(
 
 function onMessage(event: MessageEvent): void {
   const data = event.data
-  if (!data || typeof data !== 'object' || data.type !== 'vokia-proto-select') return
-  if (data.frameId !== props.frame.id) return
+  if (!data || typeof data !== 'object' || event.source !== iframeRef.value?.contentWindow) return
+  if (data.type === 'vokia-proto-pan') return emit('pan', { dx: Number(data.dx) || 0, dy: Number(data.dy) || 0 })
+  if (data.type !== 'vokia-proto-select' || data.frameId !== props.frame.id) return
   const iframe = iframeRef.value
   if (!iframe) return
   emit('select', {
@@ -63,6 +70,7 @@ function onMessage(event: MessageEvent): void {
       text: String(data.text ?? ''),
       outerHtml: String(data.outerHtml ?? ''),
       rect: data.rect ?? { left: 0, top: 0, width: 0, height: 0 },
+      pointer: data.pointer ?? { x: 0, y: 0 },
     },
     iframeRect: iframe.getBoundingClientRect(),
   })
@@ -81,7 +89,7 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
 
 <template>
   <div class="flex flex-col gap-2" data-testid="prototype-html-frame" :data-frame-id="frame.id" @click.stop>
-    <div class="flex items-center justify-between gap-2 px-0.5 text-[11.5px] font-medium text-muted">
+    <div data-no-pan class="flex items-center justify-between gap-2 px-0.5 text-[11.5px] font-medium text-muted">
       <div class="flex min-w-0 items-center gap-2">
         <span class="truncate font-semibold text-ink">{{ frame.title }}</span>
         <select
@@ -150,6 +158,7 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
         ref="iframeRef"
         :title="frame.title"
         :srcdoc="srcdoc"
+        @load="postMode"
         sandbox="allow-scripts allow-forms allow-popups"
         class="h-full w-full border-0 bg-white"
       />

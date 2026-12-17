@@ -40,6 +40,8 @@ import { useComposerSubmit } from './bar/useComposerSubmit'
 import { hasComposerContent, showsInlinePermission } from './bar/inlinePermission'
 import { usePageActions } from './bar/usePageActions'
 import { listenFileDrops } from '../attachments/attachmentsApi'
+import PrototypeActionBarTools from '../prototype/PrototypeActionBarTools.vue'
+import { usePrototypeEditor } from '../prototype/usePrototypeEditor'
 
 const COMPACT_WIDTH_CLASS = 'w-fit max-w-[min(32rem,100%)]'
 const COLLAPSE_MS = BAR_COLLAPSE_TOTAL_MS
@@ -105,6 +107,7 @@ const inlinePermission = computed(() =>
 )
 const pillExpanded = computed(() => interacting.value || inlinePermission.value)
 const prefs = useAppPreferences()
+const prototypeEditor = usePrototypeEditor()
 const threadsStore = useThreads()
 const quickThreads = computed(() => {
   const priority = (status: string) => (status === 'needs-you' ? 0 : status === 'working' ? 1 : 2)
@@ -112,8 +115,10 @@ const quickThreads = computed(() => {
     .sort((a, b) => priority(a.status) - priority(b.status) || b.lastActivity - a.lastActivity)
     .slice(0, 3)
 })
-const expanded = computed(() => prefs.actionBarMode === 'always-open' || flow.active || pillExpanded.value)
+// Com um protótipo aberto a barra já nasce expandida: as ações do editor moram nela.
+const expanded = computed(() => prefs.actionBarMode === 'always-open' || flow.active || pillExpanded.value || prototypeEditor.active)
 const canAsk = computed(() => flow.flow !== 'onboarding')
+const showPrototypeTools = computed(() => prototypeEditor.active && expanded.value && !flow.active && !inlinePermission.value)
 const ultraExpanded = computed(
   () =>
     !isConversationPage.value &&
@@ -403,6 +408,7 @@ function onPointerLeave(): void {
             ×
           </button>
         </div>
+        <PrototypeActionBarTools v-if="showPrototypeTools" />
         <ComposerField
           v-if="!isConversationPage"
           v-model:draft="draft"
@@ -421,7 +427,7 @@ function onPointerLeave(): void {
           @dictating="dictating = $event"
         />
         <div
-          v-else-if="expanded && !flow.active && !inlinePermission"
+          v-else-if="expanded && !flow.active && !inlinePermission && !showPrototypeTools"
           class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden"
           data-testid="action-bar-conversation-tools"
         >

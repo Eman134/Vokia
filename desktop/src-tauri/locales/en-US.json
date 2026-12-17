@@ -482,7 +482,7 @@
         "whenToUse": "To update the exact layer selected by the user on the canvas without rewriting the entire prototype."
       },
       "prototype_put_frame": {
-        "description": "Creates or updates a frame in a prototype artifact. Parameters: projectId, id, frameId, title, optional width/height/x/y.",
+        "description": "Creates or updates a frame in a prototype artifact. Parameters: projectId, id, frameId, title, optional html (full HTML/CSS/JS document of the screen), device, width/height/x/y.",
         "whenToUse": "To add a new screen (Desktop, Mobile) or adjust dimensions of an existing frame."
       },
       "prototype_delete_frame": {

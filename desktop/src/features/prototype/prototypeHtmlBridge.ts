@@ -7,6 +7,7 @@ export interface HtmlElementSelection {
   text: string
   outerHtml: string
   rect: { left: number; top: number; width: number; height: number }
+  pointer: { x: number; y: number }
 }
 
 export function tokenCssBlock(tokens: PrototypeTokens): string {
@@ -24,21 +25,21 @@ export function tokenCssBlock(tokens: PrototypeTokens): string {
 }`
 }
 
-// Injeta tokens CSS e bridge de inspeção (hover/click) no HTML do frame para funcionar como Claude Design.
-export function buildPrototypeSrcdoc(frameId: string, rawHtml: string, tokens: PrototypeTokens, inspectMode: boolean): string {
+// Injeta tokens CSS e a ponte do frame: botão direito escolhe o elemento e, no modo mover, arrastar pan a tela.
+export function buildPrototypeSrcdoc(frameId: string, rawHtml: string, tokens: PrototypeTokens): string {
   const bridgeStyle = `<style id="__vokia_proto_tokens__">${tokenCssBlock(tokens)}</style>
 <style id="__vokia_proto_inspector_css__">
-  .__vokia_hover__ { outline: 1.5px solid #c94a1d !important; outline-offset: 2px !important; cursor: crosshair !important; }
   .__vokia_selected__ { outline: 2px solid #c94a1d !important; outline-offset: 2px !important; }
+  .__vokia_panning__, .__vokia_panning__ * { cursor: grab !important; user-select: none !important; }
 </style>`
 
   const safeFrameId = JSON.stringify(frameId)
   const bridgeScript = `<script>
 (function(){
   var FRAME_ID = ${safeFrameId};
-  var inspect = ${inspectMode ? 'true' : 'false'};
-  var hovered = null;
+  var panMode = true;
   var selected = null;
+  var drag = null;
 
   function selectorOf(el) {
     if (!el || el.nodeType !== 1) return '';
@@ -50,33 +51,21 @@ export function buildPrototypeSrcdoc(frameId: string, rawHtml: string, tokens: P
     return cls.length ? tag + '.' + cls.join('.') : tag;
   }
 
-  function clearHover() {
-    if (hovered) { hovered.classList.remove('__vokia_hover__'); hovered = null; }
+  function clearSelection() {
+    if (selected) { selected.classList.remove('__vokia_selected__'); selected = null; }
   }
 
-  document.addEventListener('mouseover', function(e) {
-    if (!inspect) return;
-    var target = e.target;
-    if (!target || target === document.body || target === document.documentElement) { clearHover(); return; }
-    if (hovered !== target) {
-      clearHover();
-      hovered = target;
-      hovered.classList.add('__vokia_hover__');
-    }
-  }, true);
+  function setPanMode(on) {
+    panMode = !!on;
+    document.documentElement.classList.toggle('__vokia_panning__', panMode);
+  }
+  setPanMode(true);
 
-  document.addEventListener('mouseout', function(e) {
-    if (!inspect) return;
-    if (hovered && e.target === hovered) clearHover();
-  }, true);
-
-  document.addEventListener('click', function(e) {
-    if (!inspect) return;
-    var target = e.target;
-    if (!target || target === document.body || target === document.documentElement) return;
+  document.addEventListener('contextmenu', function(e) {
     e.preventDefault();
-    e.stopPropagation();
-    if (selected) selected.classList.remove('__vokia_selected__');
+    var target = e.target;
+    if (!target || target === document.documentElement) target = document.body;
+    clearSelection();
     selected = target;
     selected.classList.add('__vokia_selected__');
     var r = target.getBoundingClientRect();
@@ -87,24 +76,39 @@ export function buildPrototypeSrcdoc(frameId: string, rawHtml: string, tokens: P
       tag: target.tagName.toLowerCase(),
       text: (target.innerText || '').trim().slice(0, 140),
       outerHtml: (target.outerHTML || '').slice(0, 480),
-      rect: { left: r.left, top: r.top, width: r.width, height: r.height }
+      rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+      pointer: { x: e.clientX, y: e.clientY }
     }, '*');
+  }, true);
+
+  document.addEventListener('mousedown', function(e) {
+    if (!panMode || e.button !== 0) return;
+    e.preventDefault();
+    drag = { x: e.screenX, y: e.screenY };
+  }, true);
+
+  document.addEventListener('mousemove', function(e) {
+    if (!drag) return;
+    window.parent.postMessage({ type: 'vokia-proto-pan', dx: e.screenX - drag.x, dy: e.screenY - drag.y }, '*');
+    drag = { x: e.screenX, y: e.screenY };
+  }, true);
+
+  window.addEventListener('mouseup', function() { drag = null; }, true);
+
+  document.addEventListener('click', function(e) {
+    if (panMode) { e.preventDefault(); e.stopPropagation(); }
   }, true);
 
   window.addEventListener('message', function(e) {
     var msg = e.data;
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'vokia-proto-mode') {
-      inspect = !!msg.inspect;
-      if (!inspect) {
-        clearHover();
-        if (selected) { selected.classList.remove('__vokia_selected__'); selected = null; }
-      }
+      setPanMode(msg.pan);
     } else if (msg.type === 'vokia-proto-tokens' && typeof msg.css === 'string') {
       var el = document.getElementById('__vokia_proto_tokens__');
       if (el) el.textContent = msg.css;
     } else if (msg.type === 'vokia-proto-clear-selection') {
-      if (selected) { selected.classList.remove('__vokia_selected__'); selected = null; }
+      clearSelection();
     }
   });
 })();
