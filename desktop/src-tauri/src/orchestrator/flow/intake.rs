@@ -191,6 +191,15 @@ pub(crate) async fn handle_request_from(
     // Nova mensagem do usuário cancela imediatamente qualquer continuação automática em curso.
     if from_user {
         state.continuations.cancel_agent(project_id, &recipient);
+        super::decisions::resolve_from_user_reply(
+            app,
+            state,
+            project_id,
+            &recipient,
+            context.item_id.as_deref(),
+            context.channel_id,
+            request,
+        );
     }
     publish_request(app, project_id, &from, &recipient, request, &context)?;
     let enriched_request = if from_user {

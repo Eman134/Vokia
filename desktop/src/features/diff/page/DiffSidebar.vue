@@ -18,7 +18,7 @@ const tabClass = (value: DiffSidebarTab) => [TAB_CLASSES, tab.value === value ? 
 </script>
 
 <template>
-  <aside class="flex min-h-0 flex-col overflow-hidden rounded-md border border-line bg-surface">
+  <aside class="flex max-h-[38vh] min-h-0 flex-col overflow-hidden rounded-md border border-line bg-surface @3xl/page:max-h-none">
     <div class="grid grid-cols-2 border-b border-line bg-surface-2/60 p-1">
       <button type="button" :class="tabClass('changes')" data-testid="diff-tab-changes" @click="tab = 'changes'">
         <UiIcon :icon="GitCommitHorizontal" :size="13" />

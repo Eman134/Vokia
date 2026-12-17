@@ -28,7 +28,7 @@ const override = computed(() => (props.plain ? null : overrides.byAgent(props.ag
   </UiSketchBox>
   <span class="flex min-w-0 flex-1 flex-col">
     <b v-if="plain" :class="NAME_CLASSES">{{ agent.name }}</b>
-    <span v-else class="flex items-center gap-1">
+    <span v-else class="flex min-w-0 items-center gap-1">
       <b :class="NAME_CLASSES">{{ agent.name }}</b>
       <span v-if="color" class="size-2 shrink-0 rounded-full border border-project-line" :class="color.swatchClass" aria-hidden="true" />
       <TemporaryOverrideBadge

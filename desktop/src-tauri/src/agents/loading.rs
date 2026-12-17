@@ -1,6 +1,7 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::i18n::{self, Locale};
 
@@ -14,6 +15,7 @@ use super::team::{team_of, BuiltinOverrides};
 use super::validation::{own_command, validate};
 
 const FIRST_AGENT_SEQ: u64 = 1;
+const QUARANTINE_PREFIX: &str = "agents.json.invalido-";
 
 // Agentes que entraram no elenco depois das primeiras versões; arquivo antigo os recebe uma vez.
 const LATER_ROSTER: [(fn() -> Agent, &str, &str, &str); 2] = [
@@ -21,7 +23,29 @@ const LATER_ROSTER: [(fn() -> Agent, &str, &str, &str); 2] = [
     (Agent::lumen, "Lumen", "agents.catalog.roles.frontend", "lume"),
 ];
 
-pub(super) fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
+// Time ilegível não pode impedir o app de abrir: o arquivo vai para quarentena, ao lado, e o elenco inicial assume.
+pub(super) fn load_or_recover(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
+    let error = match read_or_seed(dir, file) {
+        Ok(stored) => return Ok(stored),
+        Err(error) => error,
+    };
+    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_secs());
+    let quarantine = file.with_file_name(format!("{QUARANTINE_PREFIX}{secs}"));
+    if fs::rename(file, &quarantine).is_err() {
+        return Err(error);
+    }
+    eprintln!(
+        "{}",
+        i18n::format(
+            Locale::default(),
+            "agents.quarantined",
+            &[("detail", &error.to_string()), ("quarantine", &quarantine.display().to_string())],
+        )
+    );
+    seed(dir, file)
+}
+
+fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
     if !file.exists() {
         return seed(dir, file);
     }
@@ -38,7 +62,8 @@ pub(super) fn read_or_seed(dir: &Path, file: &Path) -> Result<Stored, AgentError
     if let Some(legacy) = parsed.ember_override.clone() {
         overrides.entry(EMBER.to_string()).or_insert(legacy);
     }
-    let mut loader = StoredLoader { file, overrides, loaded: Vec::new(), rewrite: false };
+    let stored_ids = parsed.agents.iter().map(|stored| stored.id.as_str().to_string()).collect();
+    let mut loader = StoredLoader { file, overrides, stored_ids, loaded: Vec::new(), rewrite: false };
     for stored in parsed.agents {
         loader.load_profile(stored)?;
     }
@@ -72,6 +97,7 @@ fn seed(dir: &Path, file: &Path) -> Result<Stored, AgentError> {
 struct StoredLoader<'a> {
     file: &'a Path,
     overrides: BuiltinOverrides,
+    stored_ids: BTreeSet<String>,
     loaded: Vec<AgentProfile>,
     rewrite: bool,
 }
@@ -79,6 +105,18 @@ struct StoredLoader<'a> {
 impl StoredLoader<'_> {
     fn load_profile(&mut self, stored: AgentProfile) -> Result<(), AgentError> {
         let profile = renamed_stored(stored.clone());
+        if profile.id != stored.id && self.id_taken(&profile.id) {
+            eprintln!(
+                "{}",
+                i18n::format(
+                    Locale::default(),
+                    "agents.legacyIdSkipped",
+                    &[("old", stored.id.as_str()), ("new", profile.id.as_str())],
+                )
+            );
+            self.rewrite = true;
+            return Ok(());
+        }
         self.rewrite |= profile.id != stored.id;
         let command = own_command(&profile.cli, None, &profile.command);
         self.rewrite |= command != profile.command;
@@ -93,8 +131,12 @@ impl StoredLoader<'_> {
                 )
             })?;
             eprintln!(
-                "Avatar {} de {} já era usado por outro agente; {} passa a usar {free}.",
-                draft.avatar, profile.name, profile.name
+                "{}",
+                i18n::format(
+                    Locale::default(),
+                    "agents.avatarReassigned",
+                    &[("avatar", &draft.avatar), ("name", &profile.name), ("free", free)],
+                )
             );
             draft.avatar = free.to_string();
             self.rewrite = true;
@@ -114,6 +156,11 @@ impl StoredLoader<'_> {
         let validated = validate(&draft, &team, &profile.id, None).map_err(|error| load_failed(self.file, error))?;
         self.loaded.push(validated);
         Ok(())
+    }
+
+    // Id de destino de uma renomeação que outro perfil do arquivo já usa (ou já carregou) pertence a esse perfil.
+    fn id_taken(&self, id: &Agent) -> bool {
+        self.stored_ids.contains(id.as_str()) || self.loaded.iter().any(|other| other.id == *id)
     }
 
     fn add_later_roster(&mut self) {

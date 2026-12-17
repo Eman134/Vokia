@@ -64,6 +64,9 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "prototype_put_frame" => {
             json_result(prototype::prototype_put_frame_exec(app, parse_args(arguments)?))
         }
+        "prototype_delete_frame" => {
+            json_result(prototype::prototype_delete_frame_exec(app, parse_args(arguments)?))
+        }
         _ => Err(DispatchError::UnknownCommand(name.to_string())),
     }
 }

@@ -60,6 +60,7 @@ function permissionEvents({ push, isSelectedProject, permissions, requestSettled
       }
     }),
     onEvent('permission-by-rule', (event) => {
+      if (event.mode === 'bypass') return
       if (isSelectedProject(event.projectId)) {
         push({ type: 'permission-result', agent: event.agent, detail: event.detail, outcome: event.mode ?? 'project-rule', time: Date.now() })
       }

@@ -1,3 +1,4 @@
+pub(crate) mod agent_sections;
 pub(crate) mod agents;
 pub(crate) mod artifact_versions;
 pub(crate) mod artifacts;
@@ -18,6 +19,7 @@ pub(crate) mod firecrawl;
 pub(crate) mod mcp_connections;
 pub(crate) mod graph_compact;
 pub(crate) mod history;
+pub(crate) mod inbox;
 pub(crate) mod learning;
 pub(crate) mod memory_evidence;
 pub(crate) mod orchestration;

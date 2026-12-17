@@ -4,6 +4,7 @@ mod artifacts;
 mod attachments;
 mod backlog;
 mod channels;
+mod inbox;
 mod learning;
 mod orchestration;
 mod permissions;
@@ -47,6 +48,7 @@ pub(super) async fn run_command(call: CommandCall<'_>) -> Result<Value, Dispatch
         "attachments" => attachments::run(call).await,
         "backlog" => backlog::run(call).await,
         "channels" => channels::run(call).await,
+        "inbox" => inbox::run(call).await,
         "learning" => learning::run(call).await,
         "orchestration" => orchestration::run(call).await,
         "permissions" => permissions::run(call).await,

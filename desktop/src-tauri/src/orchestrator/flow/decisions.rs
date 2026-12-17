@@ -6,7 +6,7 @@ use crate::events::DecisionKind;
 use crate::i18n::locale_from_app;
 use crate::state::{AppState, PendingDecision, RequestContext};
 
-use super::super::emit::reconcile_waiting;
+use super::super::emit::{emit_message, reconcile_waiting, MessageScope};
 use super::super::error::{FlowError, RequestOutcome};
 use super::super::project_context::project_id_from_choice;
 use super::super::validation::{self, VALIDATION_RETURN};
@@ -169,6 +169,21 @@ async fn apply_decision_answer(
         }
         DecisionRoute::Questionnaire(text) => {
             record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
+            let scope = MessageScope {
+                channel_id: decision.channel_id,
+                item_id: decision.item_id.as_deref(),
+            };
+            let _ = emit_message(
+                app,
+                decision.project_id,
+                crate::events::Speaker::User,
+                crate::events::Speaker::from(decision.agent.clone()),
+                &text,
+                scope,
+                None,
+                None,
+                None,
+            );
             resume_agent(app, state, decision, &text).await
         }
         DecisionRoute::CommandConfirmation => {
@@ -202,10 +217,6 @@ async fn answer_generic(
     if decision.kind == DecisionKind::Consentimento {
         firecrawl_consent::apply_answer(app, answer)?;
     }
-    let text = format!(
-        "Decisão \"{}\" (sobre o pedido: {}): {answer}",
-        decision.title, decision.request
-    );
     let (project_id, item_id, channel_id) = match chosen_project(app, &decision, answer) {
         Ok(Some(chosen)) if chosen != decision.project_id => (chosen, None, None),
         Ok(_) => (decision.project_id, decision.item_id, decision.channel_id),
@@ -217,12 +228,99 @@ async fn answer_generic(
     if project_id != decision.project_id {
         reconcile_waiting(app, state, decision.project_id);
     }
-    let context = RequestContext::new(None, item_id, channel_id);
+    let scope = MessageScope {
+        channel_id,
+        item_id: item_id.as_deref(),
+    };
+    let _ = emit_message(
+        app,
+        project_id,
+        crate::events::Speaker::User,
+        crate::events::Speaker::from(decision.agent.clone()),
+        answer,
+        scope,
+        None,
+        None,
+        None,
+    );
+    let text = if decision.kind == DecisionKind::Aprovacao {
+        format!(
+            "Decisão \"{}\": {answer}. Se a tarefa já foi concluída, apenas confirme e encerre sem reexecutar.",
+            decision.title
+        )
+    } else {
+        format!("Decisão \"{}\": {answer}", decision.title)
+    };
+    let mut context = RequestContext::new(None, item_id, channel_id);
+    context.silent = true;
     let result = handle_request(app, state, &text, decision.agent, project_id, context).await;
     if !matches!(result, Ok(RequestOutcome::Finished)) {
         reconcile_waiting(app, state, project_id);
     }
     result.map(|_| ())
+}
+
+// Quando o usuário responde diretamente no fio da conversa, fecha a decisão aberta equivalente naquele escopo.
+pub(super) fn resolve_from_user_reply(
+    app: &AppHandle,
+    state: &AppState,
+    project_id: i64,
+    recipient: &Agent,
+    item_id: Option<&str>,
+    channel_id: Option<i64>,
+    reply: &str,
+) {
+    let candidate_id = {
+        let Ok(decisions) = state.decisions.lock() else {
+            return;
+        };
+        decisions
+            .iter()
+            .filter(|(_, d)| {
+                d.project_id == project_id
+                    && d.item_id.as_deref() == item_id
+                    && (d.agent == *recipient || (channel_id.is_some() && d.channel_id == channel_id))
+                    && matches!(
+                        d.kind,
+                        DecisionKind::Pergunta
+                            | DecisionKind::Escolha
+                            | DecisionKind::Aprovacao
+                            | DecisionKind::Plano
+                            | DecisionKind::FastPath
+                    )
+            })
+            .map(|(&id, _)| id)
+            .min()
+    };
+    let Some(id) = candidate_id else {
+        return;
+    };
+    if command_consent::is_pending(state, id).unwrap_or(false) {
+        return;
+    }
+    let removed = state
+        .decisions
+        .lock()
+        .ok()
+        .and_then(|mut decisions| decisions.remove(&id));
+    if let Some(decision) = removed {
+        let _ = decision_store::resolve(app, id, Some(reply));
+        crate::shell::sync_user_attention(app, false);
+        let _ = super::super::emit::emit(
+            app,
+            crate::events::VokiaEvent::DecisionResolved {
+                id,
+                answer: Some(reply.to_string()),
+            },
+        );
+        record_decision_event(
+            app,
+            &decision,
+            DECISION_ANSWERED,
+            serde_json::json!({ "decisionId": id, "answer": reply, "via": "conversation" }),
+        );
+        reconcile_waiting(app, state, project_id);
+    }
 }
 
 // A resposta volta ao agente que perguntou, sem aparecer no chat como mensagem do usuário.

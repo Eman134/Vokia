@@ -158,7 +158,7 @@ function onKeydown(event: KeyboardEvent): void {
       </li>
     </ol>
 
-    <div class="flex items-center justify-end gap-2">
+    <div class="flex items-center justify-end gap-2 pt-1">
       <UiButton variant="quiet" size="sm" class="mr-auto" data-testid="decision-dismiss" @press="dismiss">
         {{ t('decisions.dismiss') }}
       </UiButton>

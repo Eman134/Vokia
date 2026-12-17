@@ -3,6 +3,7 @@ use std::error::Error;
 use tauri::{App, Manager};
 
 use crate::db::DbState;
+use crate::i18n::{self, Locale};
 use crate::{agents, attachments, mcp, orchestration, provider_auth, provider_env, providers, roles, shell};
 
 pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
@@ -38,25 +39,7 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
             .register_optional_reader("codex", shared_codex_reader);
     }
     app.manage(DbState::open(&data_dir));
-    {
-        let team = app
-            .state::<agents::AgentRegistry>()
-            .team()
-            .map_err(|error| error.to_string())?;
-        if let Some(db) = app.state::<DbState>().db() {
-            orchestration::seed::fill_missing_leaders(db, &team)
-                .map_err(|error| error.to_string())?;
-            if let (Ok(threshold), Some(state)) = (
-                db.usage_pause_threshold(),
-                app.try_state::<crate::state::AppState>(),
-            ) {
-                state.usage.set_pause_threshold(threshold);
-            }
-            restore_awake_from_settings(db, app.handle());
-            crate::orchestrator::economy::load_state(app.handle());
-            crate::orchestrator::decision_store::restore(app.handle()).map_err(|error| error.to_string())?;
-        }
-    }
+    restore_persisted_state(app);
     // Um anexo nunca enviado é sobra de rascunho; falha na limpeza não pode impedir o app de abrir.
     if let Some(db) = app.state::<DbState>().db() {
         let _ = attachments::purge_unsent(db, &data_dir);
@@ -69,14 +52,41 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
         app.handle().clone(),
     ));
     // Depois do MCP e das decisões: os pedidos reapresentados podem abrir turnos. Falha aqui não impede a abertura.
-    let _ = crate::orchestrator::restore_pending(app.handle());
+    tolerate("restore_pending", crate::orchestrator::restore_pending(app.handle()));
     crate::orchestrator::spawn_idle_reaper(app.handle().clone());
     crate::orchestrator::spawn_dead_worktree_sweeper(app.handle().clone());
     crate::orchestrator::pr_watch::spawn_watcher(app.handle().clone());
     crate::pty::manager::spawn_session_tracker(app.handle().clone());
-    shell::setup_tray(app)?;
+    tolerate("setup_tray", shell::setup_tray(app));
     shell::sync_user_attention(app.handle(), false);
     Ok(())
+}
+
+// Falha ao restaurar estado salvo é registrada e o app abre assim mesmo; abortar o setup deixaria o usuário sem janela.
+fn tolerate<T, E: std::fmt::Display>(step: &str, result: Result<T, E>) -> Option<T> {
+    result
+        .map_err(|error| {
+            let detail = error.to_string();
+            eprintln!("{}", i18n::format(Locale::default(), "shell.startupStepFailed", &[("step", step), ("detail", &detail)]));
+        })
+        .ok()
+}
+
+fn restore_persisted_state(app: &App) {
+    let Some(team) = tolerate("team", app.state::<agents::AgentRegistry>().team()) else {
+        return;
+    };
+    let db_state = app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return;
+    };
+    tolerate("fill_missing_leaders", orchestration::seed::fill_missing_leaders(db, &team));
+    if let (Ok(threshold), Some(state)) = (db.usage_pause_threshold(), app.try_state::<crate::state::AppState>()) {
+        state.usage.set_pause_threshold(threshold);
+    }
+    restore_awake_from_settings(db, app.handle());
+    crate::orchestrator::economy::load_state(app.handle());
+    tolerate("decision_store::restore", crate::orchestrator::decision_store::restore(app.handle()));
 }
 
 fn restore_awake_from_settings(db: &crate::db::Db, app: &tauri::AppHandle) {
@@ -118,6 +128,8 @@ fn register_asset_protocol_scopes(
 ) {
     let scope = app.asset_protocol_scope();
     let _ = scope.allow_directory(data_dir.join("attachments"), true);
+    let _ = scope.allow_directory(data_dir.join("temp"), true);
+    let _ = scope.allow_directory(data_dir.join("artifacts"), true);
     let Ok(projects) = db.list_projects() else {
         return;
     };

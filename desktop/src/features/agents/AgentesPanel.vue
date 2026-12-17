@@ -18,7 +18,7 @@ import { useAgentSummaries } from './panel/useAgentSummaries'
 import { useAgentSections } from './useAgentSections'
 
 const COLUMNS_CLASSES =
-  'grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)]'
+  'grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-4 overflow-y-auto pb-16 @3xl/page:grid-cols-[minmax(0,1fr)_minmax(0,360px)] @5xl/page:grid-cols-[minmax(0,1fr)_minmax(0,440px)]'
 const DRAG_GHOST_CLASSES = 'pointer-events-none fixed z-50 rotate-1 rounded-md bg-surface opacity-90 shadow-paper'
 
 const { t } = useI18n()

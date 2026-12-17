@@ -70,6 +70,7 @@ impl LiveSession {
         if let Some(session_id) = resume_id {
             command.args(["--resume", session_id]);
         }
+        crate::orchestrator::inject_optional_vokia_env(&mut command, mcp.as_ref());
         command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

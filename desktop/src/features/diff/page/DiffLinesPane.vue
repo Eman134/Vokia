@@ -11,7 +11,7 @@ const LINE_NUMBER_CLASSES = 'w-11 shrink-0 select-none border-r border-line/40 p
 
 const props = defineProps<{ page: DiffPageState }>()
 const { t } = useI18n()
-const { viewer, changes, review } = props.page
+const { viewer, changes, history, tab, review } = props.page
 </script>
 
 <template>
@@ -19,7 +19,9 @@ const { viewer, changes, review } = props.page
     <div class="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
       <div class="flex min-w-0 items-center gap-2">
         <UiIcon :icon="FileDiff" :size="15" class="shrink-0 text-muted" />
-        <span class="truncate font-mono text-caption text-ink">{{ changes.selectedEntry.value?.path ?? '' }}</span>
+        <span class="truncate font-mono text-caption text-ink">
+          {{ tab === 'history' ? (history.selectedFile.value ?? '') : (changes.selectedEntry.value?.path ?? '') }}
+        </span>
       </div>
       <span v-if="changes.selectedEntry.value" class="text-tiny text-faint">{{ t('diffPage.clickLineHint') }}</span>
     </div>

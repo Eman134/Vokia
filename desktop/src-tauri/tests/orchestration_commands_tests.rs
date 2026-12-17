@@ -359,7 +359,7 @@ fn list_movements_devolve_os_20_mais_recentes_sem_semear_nem_emitir() {
 }
 
 #[test]
-fn elenco_que_nao_carrega_faz_o_comando_falhar_sem_semente_sem_poda_e_sem_evento() {
+fn elenco_ilegivel_vai_para_quarentena_e_os_comandos_seguem_com_o_elenco_inicial() {
     let dir = std::env::temp_dir().join(format!(
         "vokia-orch-commands-test-{}-{}-{}",
         std::process::id(),
@@ -368,21 +368,15 @@ fn elenco_que_nao_carrega_faz_o_comando_falhar_sem_semente_sem_poda_e_sem_evento
     ));
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("agents.json"), "{ isto não é json").unwrap();
-    let world = world_in(dir);
-    let expected = world
-        .app
-        .state::<AgentRegistry>()
-        .team()
-        .err()
+    let world = world_in(dir.clone());
+
+    world.app.state::<AgentRegistry>().team().expect("elenco inicial restaurado");
+    world.get().expect("leitura funciona com o elenco restaurado");
+    world.save_layer("Pesquisa", "pesquisar").expect("gravação funciona com o elenco restaurado");
+
+    let quarantined = fs::read_dir(&dir)
         .unwrap()
-        .to_string();
-
-    let read = world.get();
-    let write = world.save_layer("Pesquisa", "pesquisar");
-
-    assert_eq!(read.unwrap_err(), expected);
-    assert_eq!(write.unwrap_err(), expected);
-    let snapshot = world.db().orchestration().unwrap();
-    assert!(snapshot.layers.is_empty() && snapshot.teams.is_empty());
-    assert!(world.events().is_empty());
+        .filter_map(Result::ok)
+        .any(|entry| entry.file_name().to_string_lossy().starts_with("agents.json.invalido-"));
+    assert!(quarantined);
 }

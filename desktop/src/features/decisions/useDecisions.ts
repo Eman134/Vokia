@@ -4,7 +4,7 @@ import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
 import { useBalloons } from '../balloon/useBalloons'
 import { useProjects } from '../projects/useProjects'
-import type { Agent, DecisionQuestion, VokiaDecision } from '../team/events'
+import type { Agent, DecisionQuestion, VokiaDecision, VokiaDecisionResolved } from '../team/events'
 import { answerDecision, dismissDecision } from '../team/teamApi'
 import { listPendingDecisions } from '../team/taskCard/taskCardApi'
 import { useFeed } from '../team/useFeed'
@@ -56,6 +56,7 @@ export const useDecisions = defineStore('decisions', () => {
   const logs = useLogs()
   const pending = ref<VokiaDecision[]>([])
   const resolved = ref<ResolvedEntry[]>([])
+  const createdAt = ref<Record<number, number>>({})
   const answerLog = ref<AnswerLogEntry[]>([])
   // Contador total de entradas: o observador do log usa a diferença dele, pois o array é aparado.
   const answerLogTotal = ref(0)
@@ -103,6 +104,9 @@ export const useDecisions = defineStore('decisions', () => {
   const pendingCount = computed(() => cards.value.length)
 
   function apply(event: VokiaDecision): void {
+    if (createdAt.value[event.id] === undefined) {
+      createdAt.value[event.id] = Date.now()
+    }
     if (!pending.value.some((decision) => decision.id === event.id)) {
       pending.value.push(event)
       if (belongsToSelectedProject(event.projectId)) {
@@ -119,6 +123,12 @@ export const useDecisions = defineStore('decisions', () => {
   async function restore(): Promise<void> {
     try {
       const stored = await listPendingDecisions()
+      const fallbackTime = Date.now()
+      for (const decision of stored) {
+        if (createdAt.value[decision.id] === undefined) {
+          createdAt.value[decision.id] = fallbackTime
+        }
+      }
       const known = new Set(pending.value.map((decision) => decision.id))
       pending.value = [...pending.value, ...stored.filter((decision) => !known.has(decision.id))].sort((a, b) => a.id - b.id)
     } catch (error) {
@@ -244,9 +254,29 @@ export const useDecisions = defineStore('decisions', () => {
     awaiting.clear()
   }
 
-  return { pending, resolved, answerLog, answerLogTotal, cards, pendingCount, open, apply, restore, answer, dismiss, flush, undo, answerPermission, setOpen, toggle, stop }
+  function resolveExternal(event: VokiaDecisionResolved): void {
+    const decision = pending.value.find((candidate) => candidate.id === event.id)
+    if (decision === undefined) return
+    pending.value = pending.value.filter((candidate) => candidate.id !== event.id)
+    const answerText = event.answer ?? null
+    if (!resolved.value.some((entry) => entry.decisionId === event.id)) {
+      resolved.value.push({
+        key: `decisao-${event.id}`,
+        message: answerText ?? t('decisions.dismissedDefault'),
+        decisionId: event.id,
+        sent: true,
+        answer: answerText,
+        card: toPanelCard(decision),
+        inPanel: false,
+      })
+    }
+    logs.markRead(`decision:${event.id}`)
+  }
+
+  return { pending, resolved, createdAt, answerLog, answerLogTotal, cards, pendingCount, open, apply, resolveExternal, restore, answer, dismiss, flush, undo, answerPermission, setOpen, toggle, stop }
 })
 
 export function registerDecisionEvents(): void {
   onEvent('decision', (event) => useDecisions().apply(event))
+  onEvent('decision-resolved', (event) => useDecisions().resolveExternal(event))
 }

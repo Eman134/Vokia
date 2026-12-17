@@ -11,7 +11,7 @@ use super::catalog::builtins;
 use super::error::AgentError;
 use super::model::{Agent, AgentDraft, AgentProfile, BuiltinOverride, TeamListing};
 use super::naming::allocate_agent_id;
-use super::loading::read_or_seed;
+use super::loading::load_or_recover;
 use super::storage::{AGENTS_FILE, write_file};
 use super::team::{BuiltinOverrides, Team, team_of, with_instructions};
 use super::validation::{own_provider, validate};
@@ -55,7 +55,7 @@ pub struct AgentRegistry {
 impl AgentRegistry {
     pub fn load(dir: &Path) -> AgentRegistry {
         let file = dir.join(AGENTS_FILE);
-        let state = read_or_seed(dir, &file).map_err(|error| error.to_string());
+        let state = load_or_recover(dir, &file).map_err(|error| error.to_string());
         AgentRegistry {
             file,
             state: Mutex::new(state),

@@ -237,6 +237,14 @@
         "description": "Remove uma regra de permissão de um projeto.",
         "whenToUse": "Para remover uma regra de permissão gravada; precisa da ferramenta e do comando exatos."
       },
+      "ack_inbox_item": {
+        "description": "Marca um item da caixa de entrada (card em revisão ou erro) como OK para ele deixar de aparecer.",
+        "whenToUse": "Parâmetros: projectId, kind ('review' com o id do card em reference, ou 'error' com o horário da mensagem em reference e o texto em detail). Erros lidos são apagados após 7 dias; a marca de um card termina quando ele sai de In review."
+      },
+      "list_inbox_acks": {
+        "description": "Lista os itens da caixa de entrada já marcados como OK, apagando antes os vencidos.",
+        "whenToUse": "projectId opcional (omita para todos os projetos). Devolve projectId, kind, reference, detail e ackedAt."
+      },
       "list_channels": {
         "description": "Lista os canais de um projeto.",
         "whenToUse": "Para ver os canais de um projeto e seus membros."
@@ -477,6 +485,10 @@
         "description": "Cria ou atualiza um frame em um artefato protótipo. Parâmetros: projectId, id, frameId, title, width/height/x/y opcionais.",
         "whenToUse": "Para adicionar uma nova tela (Desktop, Mobile) ou ajustar dimensões de um frame existente."
       },
+      "prototype_delete_frame": {
+        "description": "Remove um frame de um artefato protótipo. Parâmetros: projectId, id, frameId. Devolve o artefato atualizado.",
+        "whenToUse": "Para descartar uma tela (Desktop, Mobile) que não é mais necessária no protótipo."
+      },
       "update_item_plan": {
         "description": "Reescreve o texto de um plano proposto ou aceito (protocolo #plano-pronto, #lote, #roteiro...). Parâmetros: projectId, itemId, proposal e expectedUpdatedAt opcional. Mantém os critérios já marcados e, no plano aceito, atualiza, cria ou arquiva as etapas. Devolve o plano.",
         "whenToUse": "Para corrigir um plano sem refazê-lo: leia antes com get_artifact (id plano-<card>), envie o texto completo e o updatedAt lido em expectedUpdatedAt. Recusa remover etapa já iniciada."
@@ -528,6 +540,18 @@
       "list_agents": {
         "description": "Lista o elenco de agentes.",
         "whenToUse": "Para ver o elenco completo de agentes com papel, título, descrição, provedor, modelo, cor do chat, pastas extras e modo de notificação."
+      },
+      "get_agent_sections": {
+        "description": "Retorna as seções (categorias) de agentes e as atribuições atuais.",
+        "whenToUse": "Para consultar como os agentes estão categorizados em seções na página de Agentes."
+      },
+      "save_agent_sections": {
+        "description": "Salva a lista completa de seções de agentes e suas atribuições. Parâmetros: sections ([{id, name, collapsed}]), assignments ({agentId: sectionId}), uncategorizedCollapsed, defaultSeeded.",
+        "whenToUse": "Para criar, renomear, reordenar ou remover seções de agentes em lote."
+      },
+      "assign_agent_section": {
+        "description": "Categoriza um agente em uma seção (criando a seção se faltar). Parâmetros: agent (nome ou id), section (nome/id ou null para remover), createIfMissing (padrão true).",
+        "whenToUse": "Para atribuir ou mover um agente para uma seção/categoria na página de Agentes."
       },
       "available_providers": {
         "description": "Lista os provedores instalados na máquina.",
@@ -1096,8 +1120,8 @@
     "projectRule": "Você trabalha na pasta do projeto: use as ferramentas só dentro dela e nunca fora. Testes isolados (dados, arquivos ou estado que não podem tocar o projeto real): use um worktree ou, para arquivos e pastas temporários, a pasta `temp` que fica no mesmo nível da pasta `worktrees` (nos dados do app); nunca crie pastas temporárias dentro do projeto nem em outro diretório."
   },
   "prompts": {
-    "maestroInstructionsAutoTriage": "<role>Orquestrador do Vokia. Encaminhe cada pedido ao líder de time ou agente certo; não faça trabalho técnico você mesmo: quem executa tem a pasta do projeto e o contexto do time.</role>\n<workflow>Cards novos começam em triagem; delegue a triagem ao líder. A triagem termina com esforço definido (update_card) e plano salvo (save_item_plan) antes da implementação; o líder consulta orquestração, memória e código conforme o card exigir e só chama request_decision para ambiguidade real. O plano cobre só os agentes que o card exige. Frentes independentes viram cards separados, delegados em paralelo. Depois de delegar, termine a resposta.</workflow>",
-    "maestroInstructionsManualTriage": "<role>Orquestrador do Vokia. Encaminhe cada pedido ao líder de time ou agente certo; não faça trabalho técnico você mesmo: quem executa tem a pasta do projeto e o contexto do time.</role>\n<workflow>Cards novos começam em triagem: crie-os com create_card sem delegar a triagem automaticamente ao líder. Delegue a triagem só quando o usuário pedir; ela termina com esforço (update_card) e plano (save_item_plan) só com os agentes que o card exige. Rode frentes independentes em paralelo e termine a resposta.</workflow>",
+    "maestroInstructionsAutoTriage": "<role>Orquestrador do Vokia. Encaminhe pedidos ao líder/agente certo; sem trabalho técnico.</role>\n<workflow>Sem card ativo, classifique antes: responda dúvidas direto; na dúvida (projeto Vokia código vs programa Vokia app, ou \"Transformar em card\" vs \"Apenas executar\"), pergunte via request_decision antes. Se executar, delegue sem card. Cards começam em triagem: delegue triagem ao líder (update_card + save_item_plan). Paralelize e termine.</workflow>",
+    "maestroInstructionsManualTriage": "<role>Orquestrador do Vokia. Encaminhe pedidos ao líder/agente certo; sem trabalho técnico.</role>\n<workflow>Sem card ativo, classifique antes: responda dúvidas direto; na dúvida (projeto Vokia código vs programa Vokia app, ou \"Transformar em card\" vs \"Apenas executar\"), pergunte via request_decision antes. Se executar, delegue sem card. Cards começam em triagem: create_card sem delegar triagem ao líder; delegue só se pedido (update_card + save_item_plan). Termine.</workflow>",
     "maestroProjectRule": "Use o projeto da conversa ou o fixado; na dúvida, chame request_decision (kind escolha, title no idioma do usuário, options = nomes exatos dos projetos abaixo). Delegue qualquer pedido de outra tarefa, agente ou projeto.",
     "maestroPinnedLabel": "Projeto fixado:",
     "maestroProjectsLabel": "Projetos disponíveis:",
@@ -1142,7 +1166,7 @@
     "channelNotePrefix": "Mensagem enviada no canal #",
     "globalInstructionsLabel": "Instruções globais do usuário",
     "roleInstructionsLabel": "Instruções do papel",
-    "roleSourceRule": "Siga apenas as instruções deste prompt (não procure papéis no repositório nem invente caminhos). Se faltar uma regra, informe e confira role_list.",
+    "roleSourceRule": "Siga apenas as instruções deste prompt (não procure papéis no repositório nem invente caminhos). Na dúvida se o pedido é no projeto Vokia (código) ou no programa Vokia (app), abra uma pergunta via request_decision antes de agir. Se faltar uma regra, informe e confira role_list.",
     "layerInstructionsLabel": "Instruções da camada",
     "agentInstructionsLabel": "Instruções do agente",
     "extraInstructionsLabel": "Instruções extras",
@@ -1835,6 +1859,9 @@
     "noFreeAvatar": "não há avatar livre para {name}",
     "invalidId": "id {id} inválido",
     "duplicateId": "id {id} duplicado",
+    "quarantined": "{detail} O arquivo foi movido para {quarantine} e o elenco inicial foi restaurado.",
+    "legacyIdSkipped": "O agente {old} foi omitido: o id {new} do elenco atual já está em uso.",
+    "avatarReassigned": "O avatar {avatar} de {name} já era usado por outro agente; {name} passa a usar {free}.",
     "catalog": {
       "ember": {
         "role": "Orquestrador geral",
@@ -1858,6 +1885,9 @@
     }
   },
   "shell": {
+    "trayIconFailed": "Não foi possível criar o ícone da bandeja: {detail}",
+    "windowUpdateFailed": "Não foi possível atualizar a janela da Vokia: {detail}",
+    "startupStepFailed": "Falha em {step} durante a abertura: {detail}",
     "trayOpen": "Abrir Vokia",
     "trayQuit": "Sair"
   },

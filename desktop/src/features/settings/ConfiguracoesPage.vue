@@ -37,17 +37,17 @@ import {
   settingsSectionLabel,
 } from './configuracoesSample'
 
-const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col max-lg:overflow-y-auto lg:overflow-hidden ${PAGE_INSET_CLASSES}`
+const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col @max-3xl/page:overflow-y-auto @3xl/page:overflow-hidden ${PAGE_INSET_CLASSES}`
 const NAV_ITEM_CLASSES = `group relative block w-full cursor-pointer rounded-md px-3 py-2 text-left text-control ${INK_FOCUS_CLASSES}`
 const NAV_ITEM_ACTIVE_CLASSES = 'font-semibold text-ink'
 const NAV_ITEM_IDLE_CLASSES = 'text-muted hover:bg-surface-2 hover:text-ink'
 const NAV_ITEM_MARK_CLASSES = `${HAND_MARK_CLASSES} bottom-0.5 left-3 w-[calc(100%-1.5rem)]`
-const NAV_CLASSES = 'flex w-full shrink-0 flex-col gap-3 max-lg:flex-row max-lg:flex-wrap max-lg:gap-x-6 lg:max-h-full lg:w-[220px] lg:overflow-y-auto'
+const NAV_CLASSES = 'flex w-full shrink-0 flex-col gap-3 @max-3xl/page:flex-row @max-3xl/page:flex-wrap @max-3xl/page:gap-x-6 @3xl/page:max-h-full @3xl/page:w-[210px] @3xl/page:overflow-y-auto'
 const PROFILE_AVATAR_SIZE = 40
 const PROFILE_CLASSES = 'flex max-w-[860px] flex-col gap-4 rounded-md border border-line bg-surface p-4'
 const COLUMN_NARROW_CLASSES = 'max-w-[860px]'
 const COLUMN_WIDE_CLASSES = 'max-w-[1280px]'
-const COLUMN_CLASSES = 'flex min-w-0 flex-1 basis-0 flex-col gap-4 lg:h-full lg:overflow-x-hidden lg:overflow-y-auto lg:pr-2'
+const COLUMN_CLASSES = 'flex w-full min-w-0 flex-1 basis-0 flex-col gap-4 @3xl/page:h-full @3xl/page:overflow-x-hidden @3xl/page:overflow-y-auto @3xl/page:pr-2'
 
 const ALL_NAV_SECTIONS = new Set<string>(SETTINGS_NAV_GROUPS.flatMap((group) => group.sections))
 
@@ -131,7 +131,7 @@ async function save(): Promise<void> {
       </template>
     </UiPageHeader>
 
-    <div class="mt-5 flex min-h-0 flex-1 flex-col items-start gap-6 lg:flex-row">
+    <div class="mt-5 flex min-h-0 flex-1 flex-col items-start gap-6 @3xl/page:flex-row">
       <nav :aria-label="t('settings.sectionsAria')" :class="NAV_CLASSES">
         <div v-for="group in SETTINGS_NAV_GROUPS" :key="group.label" class="flex flex-col gap-0.5">
           <span class="px-3 pb-1 text-tiny font-semibold uppercase tracking-wide text-faint">

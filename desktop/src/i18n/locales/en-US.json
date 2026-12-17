@@ -73,9 +73,18 @@
     "themeDark": "Dark",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "toolSelect": "Select & edit",
+    "toolSelect": "Inspect & comment",
+    "toolInteract": "Interact with prototype",
     "toolPan": "Pan canvas",
     "resetCamera": "Reset view",
+    "addFrame": "New frame",
+    "editCode": "Edit HTML/CSS/JS",
+    "codeDrawerTitle": "Frame HTML code",
+    "frameTitleLabel": "Frame title",
+    "saveCode": "Save HTML",
+    "copyHtml": "Copy HTML",
+    "copiedHtml": "HTML for {title} copied.",
+    "duplicateFrame": "Duplicate frame",
     "copyVue": "Copy Vue",
     "copiedVue": "Vue snippet for {layer} copied.",
     "copyFailed": "Could not copy to clipboard.",
@@ -296,6 +305,7 @@
     "readyForReview": "Ready for Review ({count})",
     "blockingFailures": "Blocking failures ({count})",
     "otherProjectDecisions": "Decisions in other projects ({count})",
+    "markOk": "Mark OK",
     "openCard": "Open card",
     "openProject": "Switch to project",
     "tabs": {
@@ -844,7 +854,8 @@
       "thinking": "thinking in the background…",
       "closeAria": "Close /btw window",
       "closeTitle": "Close (Esc)",
-      "noAnswer": "No answer."
+      "noAnswer": "No answer.",
+      "targetHint": "/btw question to {agent} · use @agent at the start to pick another"
     },
     "promptEditor": {
       "dialogAria": "Prompt editor",
@@ -980,7 +991,7 @@
       "openNowTab": "Open Happening now tab"
     },
     "commands": {
-      "btwMissingArg": "Write your question after /btw.",
+      "btwMissingArg": "Write your question after /btw (e.g., /btw @agent your question).",
       "selectProjectFirst": "Select a project before running this command.",
       "noItemFound": "No item found in {column}.",
       "noItemFoundFor": "No item found in {column} for \"{query}\".",
@@ -1081,6 +1092,8 @@
     },
     "message": {
       "turnIntoRequest": "Turn into request",
+      "expandDelegation": "Expand delegation",
+      "collapseDelegation": "Collapse delegation",
       "turnsCount": "{count} turn | {count} turns",
       "badgeTriage": "Triage",
       "badgeStep": "Step",
@@ -1192,7 +1205,7 @@
     },
     "slashCommands": {
       "btw": {
-        "description": "quick question without interrupting or queuing"
+        "description": "[@agent] <question> · quick question without interrupting or queuing"
       },
       "plano": {
         "description": "break the request into batches",
@@ -3256,6 +3269,19 @@
       "planFallback": "Plan",
       "planReady": "Plan ready"
     },
+    "confirmations": {
+      "responsibleSet": "Responsible set",
+      "labelAdded": "Label added",
+      "labelRemoved": "Label removed",
+      "effortSet": "Effort set",
+      "styleSet": "Execution mode set",
+      "stagesCompleted": "Stages completed",
+      "planSaved": "Plan saved",
+      "criterionUpdated": "Criterion updated",
+      "summary": "{count} card updates",
+      "showDetails": "Show details",
+      "hideDetails": "Hide details"
+    },
     "appCommands": {
       "fallback": {
         "running": "Using command",
@@ -4142,6 +4168,9 @@
     "cardPreview": {
       "openAria": "Open artifact {title}",
       "savedInArtifacts": "Saved in Artifacts",
+      "temporary": "Temporary",
+      "saveToArtifacts": "Save to Artifacts",
+      "saving": "Saving…",
       "tabsCount": "{count} tabs"
     },
     "document": {

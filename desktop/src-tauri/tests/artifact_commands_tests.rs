@@ -15,8 +15,8 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
 
     assert_eq!(
         artifact_cmds.len(),
-        23,
-        "devem existir 23 comandos no domínio artifacts"
+        24,
+        "devem existir 24 comandos no domínio artifacts"
     );
     for expected in [
         "update_item_plan",
@@ -29,6 +29,7 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
         "prototype_find_layers",
         "prototype_edit_layers",
         "prototype_put_frame",
+        "prototype_delete_frame",
     ] {
         assert!(
             artifact_cmds.iter().any(|cmd| cmd["name"] == expected),

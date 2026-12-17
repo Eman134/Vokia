@@ -44,7 +44,7 @@ function highlight(slice: AgentPieSlice | null): void {
       <h2 :class="SECTION_TITLE_CLASSES">{{ t('usage.analytics.tokensByAgentTitle') }}</h2>
       <p class="text-meta text-muted">{{ t('usage.analytics.tokensByAgentSubtitle') }}</p>
     </div>
-    <div v-if="slices.length > 0" class="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+    <div v-if="slices.length > 0" class="flex flex-col items-center gap-4 @lg/page:flex-row @lg/page:items-center">
       <div ref="wrapper" class="relative grid size-48 shrink-0 place-items-center">
         <svg viewBox="0 0 200 200" class="size-48 -rotate-90" role="img" :aria-label="t('usage.analytics.agentPieAria')">
           <circle

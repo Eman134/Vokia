@@ -1,7 +1,9 @@
 import { computed, type Ref } from 'vue'
 import { useBacklog } from '../../backlog/useBacklog'
 import { useChannels } from '../../channels/useChannels'
+import { useDecisions } from '../../decisions/useDecisions'
 import { useProjects } from '../../projects/useProjects'
+import { decisionMatchesScreen } from '../conversation/useScreenInbox'
 import { useTaskCards } from '../taskCard/useTaskCards'
 import {
   buildTimeline,
@@ -12,6 +14,7 @@ import {
   type ExecutionWindow,
   type FeedEntry,
   type ThreadPartition,
+  type TimelineExtra,
   type TimelineItem,
 } from '../timeline'
 import type { AgentStateMaps } from './useAgentStateMaps'
@@ -49,17 +52,46 @@ export function useFeedTimeline(feed: Ref<FeedEntry[]>, screen: Ref<Conversation
     return partitionThread(entriesOf(screen.value), windows)
   })
 
+  function decisionExtras(current: ConversationScreen, hasLiveRunCard: boolean): TimelineExtra[] {
+    if (current.kind === 'logs') return []
+    const decisions = useDecisions()
+    const activeRootId = current.kind === 'thread' ? current.itemId : undefined
+    const seen = new Set<number>()
+    const extras: TimelineExtra[] = []
+    const pushDecision = (decisionId: number | null, card: Parameters<typeof decisionMatchesScreen>[0]) => {
+      if (decisionId === null || seen.has(decisionId)) return
+      if (!decisionMatchesScreen(card, current, activeRootId, hasLiveRunCard)) return
+      seen.add(decisionId)
+      extras.push({
+        time: decisions.createdAt[decisionId] ?? 0,
+        item: { type: 'decision', key: `decisao-${decisionId}`, decisionId },
+      })
+    }
+    for (const card of decisions.cards) {
+      pushDecision(card.decisionId, card)
+    }
+    for (const entry of decisions.resolved) {
+      if (entry.card) pushDecision(entry.decisionId, entry.card)
+    }
+    return extras
+  }
+
   const timeline = computed<TimelineItem[]>(() => {
     const partition = threadPartition.value
     if (partition !== null) {
       const cards = threadCards.value
-      const extras = executionExtras(
-        cards.map((card) => card.execution),
-        cards.flatMap((card) => card.artifacts),
-      )
+      const hasLiveRunCard = cards.some((card) => card.execution.endedAt === null)
+      const extras = [
+        ...executionExtras(
+          cards.map((card) => card.execution),
+          cards.flatMap((card) => card.artifacts),
+        ),
+        ...decisionExtras(screen.value, hasLiveRunCard),
+      ].sort((a, b) => a.time - b.time)
       return buildTimeline(partition.visible, false, extras)
     }
-    return buildTimeline(entriesOf(screen.value), screen.value.kind === 'logs')
+    const extras = decisionExtras(screen.value, false).sort((a, b) => a.time - b.time)
+    return buildTimeline(entriesOf(screen.value), screen.value.kind === 'logs', extras)
   })
 
   const absorbedByExecution = computed(() => threadPartition.value?.absorbed ?? new Map<number, FeedEntry[]>())

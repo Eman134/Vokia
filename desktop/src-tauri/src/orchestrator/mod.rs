@@ -1,3 +1,4 @@
+pub(crate) use adapters::inject_optional_vokia_env;
 #[cfg(test)]
 pub(crate) mod adapters;
 #[cfg(not(test))]

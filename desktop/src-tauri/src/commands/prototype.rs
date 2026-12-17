@@ -79,6 +79,10 @@ pub struct PrototypeFrame {
     pub root_ids: Vec<String>,
     #[serde(default)]
     pub nodes: BTreeMap<String, PrototypeNode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub html: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<String>,
 }
 
 fn default_width() -> i32 {
@@ -197,6 +201,18 @@ pub(crate) struct PrototypePutFrameArgs {
     pub x: Option<i32>,
     #[serde(default)]
     pub y: Option<i32>,
+    #[serde(default)]
+    pub html: Option<String>,
+    #[serde(default)]
+    pub device: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PrototypeDeleteFrameArgs {
+    pub project_id: i64,
+    pub id: String,
+    pub frame_id: String,
 }
 
 fn load_prototype(db: &Db, project_id: i64, id: &str) -> Result<(ArtifactDocument, PrototypeDocument), String> {
@@ -235,6 +251,40 @@ fn format_node_tree(
     }
 }
 
+fn extract_html_highlights(html: &str) -> Vec<String> {
+    let mut items = Vec::new();
+    let lower = html.to_lowercase();
+    for tag in ["h1", "h2", "h3", "button", "section", "header", "nav", "main", "form"] {
+        let open = format!("<{tag}");
+        let mut cursor = 0;
+        while let Some(pos) = lower[cursor..].find(&open) {
+            let start = cursor + pos;
+            let Some(gt_rel) = html[start..].find('>') else { break };
+            let tag_end = start + gt_rel + 1;
+            let close = format!("</{tag}>");
+            let inner = lower[tag_end..]
+                .find(&close)
+                .map(|end_rel| html[tag_end..tag_end + end_rel].trim())
+                .unwrap_or("");
+            let plain: String = inner
+                .split('<')
+                .enumerate()
+                .map(|(i, part)| if i == 0 { part } else { part.split_once('>').map(|(_, r)| r).unwrap_or("") })
+                .collect::<Vec<_>>()
+                .join(" ");
+            let clean = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+            if !clean.is_empty() && clean.len() <= 80 {
+                items.push(format!("<{tag}> \"{clean}\""));
+                if items.len() >= 12 {
+                    return items;
+                }
+            }
+            cursor = tag_end;
+        }
+    }
+    items
+}
+
 fn build_tree_summary(proto: &PrototypeDocument, frame_filter: Option<&str>) -> String {
     let mut lines = Vec::new();
     for frame in &proto.frames {
@@ -243,12 +293,20 @@ fn build_tree_summary(proto: &PrototypeDocument, frame_filter: Option<&str>) -> 
                 continue;
             }
         }
+        let device = frame.device.as_deref().unwrap_or("custom");
+        let html_len = frame.html.as_deref().map(str::len).unwrap_or(0);
         lines.push(format!(
-            "Frame #{} \"{}\" ({}x{}, rev {})",
-            frame.id, frame.title, frame.width, frame.height, frame.revision
+            "Frame #{} \"{}\" [{}] ({}x{}, rev {}, {} bytes HTML)",
+            frame.id, frame.title, device, frame.width, frame.height, frame.revision, html_len
         ));
-        for root_id in &frame.root_ids {
-            format_node_tree(frame, root_id, 1, &mut lines);
+        if let Some(ref html) = frame.html {
+            for item in extract_html_highlights(html) {
+                lines.push(format!("  - {item}"));
+            }
+        } else {
+            for root_id in &frame.root_ids {
+                format_node_tree(frame, root_id, 1, &mut lines);
+            }
         }
     }
     lines.join("\n")
@@ -319,8 +377,15 @@ pub(crate) fn prototype_read_layers_exec(
 ) -> Result<PrototypeReadResult, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|e| e.to_string())?;
-    let (doc, proto) = load_prototype(db, args.project_id, &args.id)?;
+    let (doc, mut proto) = load_prototype(db, args.project_id, &args.id)?;
     let tree = build_tree_summary(&proto, args.frame_id.as_deref());
+    // Sem frameId, omite o HTML completo para economizar tokens; com frameId, devolve só o HTML do frame alvo.
+    for frame in &mut proto.frames {
+        let keep_html = args.frame_id.as_deref().is_some_and(|fid| fid == frame.id);
+        if !keep_html {
+            frame.html = None;
+        }
+    }
     Ok(PrototypeReadResult {
         id: doc.id,
         title: doc.title,
@@ -346,6 +411,45 @@ pub(crate) fn prototype_find_layers_exec(
             if frame.id != fid {
                 continue;
             }
+        }
+        if let Some(ref html) = frame.html {
+            let lower_html = html.to_lowercase();
+            let title_lower = frame.title.to_lowercase();
+            let id_lower = frame.id.to_lowercase();
+            let text_ok = q_text
+                .as_deref()
+                .is_none_or(|q| lower_html.contains(q) || title_lower.contains(q));
+            let name_ok = q_name
+                .as_deref()
+                .is_none_or(|q| title_lower.contains(q) || id_lower.contains(q) || lower_html.contains(q));
+            let tag_ok = q_tag
+                .as_deref()
+                .is_none_or(|q| lower_html.contains(&format!("<{q}")));
+            if text_ok && name_ok && tag_ok {
+                let snippet = q_text
+                    .as_deref()
+                    .or(q_name.as_deref())
+                    .and_then(|q| lower_html.find(q))
+                    .map(|pos| {
+                        let mut start = pos.saturating_sub(40);
+                        while start > 0 && !html.is_char_boundary(start) {
+                            start -= 1;
+                        }
+                        let mut end = (pos + 120).min(html.len());
+                        while end < html.len() && !html.is_char_boundary(end) {
+                            end += 1;
+                        }
+                        html[start..end].trim().to_string()
+                    });
+                matches.push(PrototypeLayerMatch {
+                    frame_id: frame.id.clone(),
+                    layer_id: frame.id.clone(),
+                    tag: q_tag.clone().unwrap_or_else(|| "html".to_string()),
+                    name: frame.title.clone(),
+                    text: snippet,
+                });
+            }
+            continue;
         }
         for (layer_id, node) in &frame.nodes {
             if let Some(ref qt) = q_text {
@@ -427,6 +531,12 @@ pub(crate) fn prototype_put_frame_exec(
         if let Some(y) = args.y {
             frame.y = y;
         }
+        if let Some(html) = args.html {
+            frame.html = Some(html);
+        }
+        if let Some(device) = args.device {
+            frame.device = Some(device);
+        }
         frame.revision += 1;
     } else {
         proto.frames.push(PrototypeFrame {
@@ -439,6 +549,8 @@ pub(crate) fn prototype_put_frame_exec(
             revision: 1,
             root_ids: Vec::new(),
             nodes: BTreeMap::new(),
+            html: args.html,
+            device: args.device,
         });
     }
     let body = serde_json::to_string(&proto).map_err(|e| e.to_string())?;
@@ -495,6 +607,29 @@ pub fn prototype_edit_layers(
     )
 }
 
+pub(crate) fn prototype_delete_frame_exec(
+    app: &AppHandle,
+    args: PrototypeDeleteFrameArgs,
+) -> Result<ArtifactDocument, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|e| e.to_string())?;
+    let (_doc, mut proto) = load_prototype(db, args.project_id, &args.id)?;
+    proto.frames.retain(|f| f.id != args.frame_id);
+    let body = serde_json::to_string(&proto).map_err(|e| e.to_string())?;
+    let updated = db
+        .update_artifact_document(
+            args.project_id,
+            &args.id,
+            ArtifactDocumentPatch {
+                body: Some(body),
+                ..Default::default()
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    notify_artifacts_changed(app, args.project_id);
+    Ok(updated)
+}
+
 #[tauri::command]
 pub fn prototype_put_frame(
     app: AppHandle,
@@ -506,9 +641,21 @@ pub fn prototype_put_frame(
     height: Option<i32>,
     x: Option<i32>,
     y: Option<i32>,
+    html: Option<String>,
+    device: Option<String>,
 ) -> Result<ArtifactDocument, String> {
     prototype_put_frame_exec(
         &app,
-        PrototypePutFrameArgs { project_id, id, frame_id, title, width, height, x, y },
+        PrototypePutFrameArgs { project_id, id, frame_id, title, width, height, x, y, html, device },
     )
+}
+
+#[tauri::command]
+pub fn prototype_delete_frame(
+    app: AppHandle,
+    project_id: i64,
+    id: String,
+    frame_id: String,
+) -> Result<ArtifactDocument, String> {
+    prototype_delete_frame_exec(&app, PrototypeDeleteFrameArgs { project_id, id, frame_id })
 }

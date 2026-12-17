@@ -548,3 +548,47 @@ fn id_de_agente_digitado_com_maiuscula_ou_espacos_vale_pelo_id_gravado() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+fn seeded_agents_json(dir: &Path) -> serde_json::Value {
+    drop(AgentRegistry::load(dir));
+    serde_json::from_str(&fs::read_to_string(dir.join("agents.json")).unwrap()).unwrap()
+}
+
+#[test]
+fn legacy_id_whose_new_id_already_exists_does_not_block_loading() {
+    let dir = temp_dir("agents-legacy-collision");
+    let mut file = seeded_agents_json(&dir);
+    let agents = file["agents"].as_array_mut().unwrap();
+    let mut legacy = agents.iter().find(|agent| agent["id"] == "vigil").unwrap().clone();
+    legacy["id"] = json!("sentry");
+    legacy["name"] = json!("Sentry");
+    legacy["avatar"] = json!("onix-negro");
+    agents.insert(0, legacy);
+    fs::write(dir.join("agents.json"), file.to_string()).unwrap();
+
+    let team = AgentRegistry::load(&dir).team().expect("o time carrega apesar do id legado repetido");
+
+    let ids: Vec<&str> = team.ids().map(|id| id.as_str()).collect();
+    assert_eq!(ids.iter().filter(|id| **id == "vigil").count(), 1);
+    assert!(!ids.contains(&"sentry"));
+    let rewritten = fs::read_to_string(dir.join("agents.json")).unwrap();
+    assert!(!rewritten.contains("\"sentry\""));
+}
+
+#[test]
+fn unreadable_agents_file_is_quarantined_and_roster_restored() {
+    let dir = temp_dir("agents-quarantine");
+    seeded_agents_json(&dir);
+    fs::write(dir.join("agents.json"), "{ nao e json").unwrap();
+
+    let team = AgentRegistry::load(&dir).team().expect("o app abre com o elenco inicial");
+
+    assert!(team.ids().any(|id| id.as_str() == "vigil"));
+    let quarantined: Vec<_> = fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with("agents.json.invalido-"))
+        .collect();
+    assert_eq!(quarantined.len(), 1);
+    assert_eq!(fs::read_to_string(quarantined[0].path()).unwrap(), "{ nao e json");
+}

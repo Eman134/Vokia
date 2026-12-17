@@ -23,7 +23,7 @@ export function useDiffPage() {
 
   async function refreshAll(): Promise<void> {
     await scope.loadOptions()
-    await Promise.all([changes.load(), git.loadSummary(), history.load()])
+    await Promise.all([changes.load(), git.loadSummary(), history.load(tab.value === 'history')])
   }
 
   onMounted(() => {

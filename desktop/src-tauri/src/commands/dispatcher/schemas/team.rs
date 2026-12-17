@@ -174,3 +174,15 @@ pub(in crate::commands::dispatcher) fn schema_ask_btw(locale: Locale) -> Value {
         &["question"],
     )
 }
+
+pub(in crate::commands::dispatcher) fn schema_ack_inbox_item(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "kind": { "type": "string", "enum": ["review", "error"] },
+            "reference": { "type": "string" },
+            "detail": { "type": "string" },
+        }),
+        &["projectId", "kind", "reference"],
+    )
+}

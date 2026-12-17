@@ -25,8 +25,8 @@ import TriageTargetSelect from './conversationComposer/TriageTargetSelect.vue'
 import { useConversationField } from './conversationComposer/useConversationField'
 import { useTriageTarget } from './conversationComposer/useTriageTarget'
 import MentionMenu from './MentionMenu.vue'
-import { screenPlaceholder } from './screenRecipient'
-import { COMMAND_TRIGGER } from './slashCommands'
+import { screenDestination, screenPlaceholder } from './screenRecipient'
+import { COMMAND_TRIGGER, parseBtwTarget, parseLocalCommand } from './slashCommands'
 import TaskMentionMenu from './TaskMentionMenu.vue'
 import { useFeed } from './useFeed'
 import { useRoster } from './useRoster'
@@ -100,8 +100,25 @@ function submitFromModal(): void {
   void composer.submit()
 }
 
+const btwTargetHint = computed(() => {
+  const local = parseLocalCommand(draft.value)
+  if (local?.action !== 'btw') return null
+  const parsed = parseBtwTarget(local.arg, roster.agents)
+  const dest = screenDestination(
+    navigation.page,
+    feed.screen,
+    channels.channels,
+    rosterOrder.value,
+    parsed.agentId,
+    threads.screenAssignee,
+  )
+  if (!dest.to) return null
+  return t('team.btw.targetHint', { agent: agentName(dest.to) })
+})
+
 async function useChip(id: string): Promise<void> {
-  draft.value = `${COMMAND_TRIGGER}${id} `
+  const suffix = id === 'btw' && feed.screen.kind !== 'agent' ? ' @' : ' '
+  draft.value = `${COMMAND_TRIGGER}${id}${suffix}`
   await composer.placeCaret(draft.value.length)
 }
 </script>
@@ -110,6 +127,9 @@ async function useChip(id: string): Promise<void> {
   <div :class="FOOTER_CLASSES" data-testid="conversation-composer">
     <slot name="top" />
     <VokiaDecisionBadge :text="draft" />
+    <p v-if="btwTargetHint" class="text-tiny text-muted" data-testid="btw-target-hint">
+      {{ btwTargetHint }}
+    </p>
     <QuotePreview />
     <CommandChips v-if="!threadDone" @use="useChip" />
     <TriageTargetSelect

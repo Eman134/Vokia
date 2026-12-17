@@ -1,12 +1,13 @@
-import { computed, ref } from 'vue'
+import { computed, ref, type Ref } from 'vue'
 import { fetchWorkspaceGitStatus, type WorkspaceGitFileStatus } from '../workspaceTreeApi'
 import { workspaceTarget, type WorkspaceContext } from './workspaceContext'
 
 // Status do git da raiz ativa e as pastas que contêm arquivos alterados (para marcar na árvore).
-export function useGitStatus(context: WorkspaceContext) {
+export function useGitStatus(context: WorkspaceContext, otherRoots?: Ref<string[]>) {
   const isGitRepo = ref(false)
   const branch = ref<string | null>(null)
   const gitEntries = ref<{ path: string; status: WorkspaceGitFileStatus }[]>([])
+  const rootsWithDiffs = ref<Set<string>>(new Set())
 
   const gitStatusByPath = computed(() => new Map(gitEntries.value.map((entry) => [entry.path, entry.status])))
   const changedFolders = computed(() => {
@@ -18,11 +19,13 @@ export function useGitStatus(context: WorkspaceContext) {
     return dirs
   })
   const changedCount = computed(() => gitEntries.value.length)
+  const hasAnyDiffs = computed(() => changedCount.value > 0 || rootsWithDiffs.value.size > 0)
 
   function clear(): void {
     isGitRepo.value = false
     branch.value = null
     gitEntries.value = []
+    rootsWithDiffs.value = new Set()
   }
 
   async function refreshGitStatus(): Promise<void> {
@@ -32,14 +35,33 @@ export function useGitStatus(context: WorkspaceContext) {
       return
     }
     try {
-      const status = await fetchWorkspaceGitStatus(target)
+      const extras = otherRoots?.value ?? []
+      const [status, extraResults] = await Promise.all([
+        fetchWorkspaceGitStatus(target),
+        Promise.all(
+          extras.map(async (rootPath) => {
+            try {
+              const res = await fetchWorkspaceGitStatus({ projectId: target.projectId, rootPath })
+              return res.entries.length > 0 ? rootPath : null
+            } catch {
+              return null
+            }
+          }),
+        ),
+      ])
       isGitRepo.value = status.isGitRepo
       branch.value = status.branch
       gitEntries.value = status.entries
+      const nextDiffs = new Set<string>()
+      if (status.entries.length > 0) nextDiffs.add(target.rootPath)
+      for (const path of extraResults) {
+        if (path) nextDiffs.add(path)
+      }
+      rootsWithDiffs.value = nextDiffs
     } catch {
       // Mantém o último estado conhecido em caso de falha pontual.
     }
   }
 
-  return { isGitRepo, branch, gitEntries, gitStatusByPath, changedFolders, changedCount, refreshGitStatus, clear }
+  return { isGitRepo, branch, gitEntries, gitStatusByPath, changedFolders, changedCount, rootsWithDiffs, hasAnyDiffs, refreshGitStatus, clear }
 }

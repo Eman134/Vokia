@@ -70,9 +70,9 @@ const backupRoute = computed(() =>
 </script>
 
 <template>
-  <div class="flex w-full min-w-0 flex-col gap-3 rounded-md bg-surface p-4">
+  <div class="@container flex w-full min-w-0 flex-col gap-3 rounded-md bg-surface p-3 @lg/page:p-4">
     <div class="flex flex-wrap items-end gap-2">
-      <UiField v-model="query" class="min-w-[200px] flex-1" :label="t('agents.searchLabel')" />
+      <UiField v-model="query" class="min-w-[min(180px,100%)] flex-1" :label="t('agents.searchLabel')" />
       <div class="flex flex-wrap items-center gap-2">
         <span :ref="editing.newButtonWrap">
           <UiButton variant="quiet" size="sm" data-testid="new-agent-section-btn" @press="editing.openCreate">

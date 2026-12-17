@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { toRef } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActivityRow from '../ActivityRow.vue'
 import type { VokiaMessage } from '../events'
@@ -20,17 +20,38 @@ const props = defineProps<{ message: VokiaMessage }>()
 const READING_WIDTH_CLASSES =
   '[&>blockquote]:max-w-[80ch] [&>h3]:max-w-[80ch] [&>h4]:max-w-[80ch] [&>ol]:max-w-[80ch] [&>p]:max-w-[80ch] [&>ul]:max-w-[80ch]'
 
+const COLLAPSE_CONFIRMATIONS_THRESHOLD = 4
+
 const { t } = useI18n()
 const roster = useRoster()
 const message = toRef(props, 'message')
 const content = useAgentContent(message)
 const invites = useChannelInvites(message, content.invites)
+const confirmationsExpanded = ref(false)
+const canCollapseConfirmations = computed(() => content.confirmationRows.value.length > COLLAPSE_CONFIRMATIONS_THRESHOLD)
 </script>
 
 <template>
-  <ul v-if="content.confirmationRows.value.length > 0" :class="ROW_LIST_CLASSES" data-testid="vokia-confirmations">
-    <ActivityRow v-for="row in content.confirmationRows.value" :key="row.id" :row="row" />
-  </ul>
+  <div v-if="content.confirmationRows.value.length > 0" class="flex min-w-0 flex-col gap-1">
+    <button
+      v-if="canCollapseConfirmations"
+      type="button"
+      class="inline-flex w-fit cursor-pointer items-center gap-1.5 text-caption font-medium text-muted hover:text-ink"
+      :aria-expanded="confirmationsExpanded"
+      data-testid="vokia-confirmations-toggle"
+      @click="confirmationsExpanded = !confirmationsExpanded"
+    >
+      <span>{{ t('activity.confirmations.summary', { count: content.confirmationRows.value.length }) }}</span>
+      <span aria-hidden="true">{{ confirmationsExpanded ? '▾' : '▸' }}</span>
+    </button>
+    <ul
+      v-if="!canCollapseConfirmations || confirmationsExpanded"
+      :class="ROW_LIST_CLASSES"
+      data-testid="vokia-confirmations"
+    >
+      <ActivityRow v-for="row in content.confirmationRows.value" :key="row.id" :row="row" />
+    </ul>
+  </div>
   <MarkdownText v-if="content.cleanText.value !== ''" :class="READING_WIDTH_CLASSES" :text="content.cleanText.value" agent-mentions />
   <div
     v-if="content.entityCards.value.length > 0"

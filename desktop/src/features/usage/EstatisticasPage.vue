@@ -67,10 +67,10 @@ onMounted(async () => {
       <UiNotice v-if="error !== null" :text="error" @close="error = null" />
 
       <div v-if="loading && !data" class="flex flex-col gap-4">
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="grid grid-cols-1 gap-3 @lg/page:grid-cols-2 @4xl/page:grid-cols-4">
           <UiSkeleton v-for="n in SUMMARY_SKELETONS" :key="n" type="card" />
         </div>
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 @3xl/page:grid-cols-2">
           <UiSkeleton type="card" />
           <UiSkeleton type="card" />
         </div>
@@ -80,7 +80,7 @@ onMounted(async () => {
 
       <template v-else-if="data">
         <AnalyticsSummaryCards :data="data" />
-        <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 @4xl/page:grid-cols-2">
           <ProviderDailyChart :data="data" />
           <AgentTokensPie :data="data" />
         </div>

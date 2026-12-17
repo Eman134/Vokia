@@ -14,6 +14,7 @@ import { agentName } from '../team/agents'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import MarkdownText from '../team/MarkdownText.vue'
 import { PORTRAIT_SIZES } from '../team/portraitArt'
+import { useRoster } from '../team/useRoster'
 import {
   acceptsTypedAnswer,
   actionsFor,
@@ -35,12 +36,14 @@ const { t } = useI18n()
 const decisions = useDecisions()
 const backlog = useBacklog()
 const navigation = useNavigation()
+const roster = useRoster()
 const selected = ref<string | null>(null)
 const otherText = ref('')
 const motiveAction = ref<CardAction | null>(null)
 const motiveText = ref('')
 
 const name = computed(() => agentName(props.card.agent))
+const role = computed(() => roster.profileOf(props.card.agent)?.role)
 const actions = computed(() => actionsFor(props.card.kind, name.value, props.card.options))
 const checkpoint = computed(() => isCheckpoint(props.card.kind, props.card.options))
 const isRound = computed(() => props.card.questions.length > 0)
@@ -149,26 +152,13 @@ function dismissChoice(): void {
       animated
       class="mt-0.5 shrink-0"
     />
-    <div :class="asMessage ? 'flex min-w-0 flex-1 flex-col gap-1.5' : 'contents'">
-      <div v-if="asMessage" class="flex flex-wrap items-center gap-2">
-        <span class="text-caption font-semibold text-ink">{{ name }}</span>
-        <span
-          class="rounded-full px-2 py-0.5 text-tiny font-semibold"
-          :class="isAttentionKind ? 'bg-warn-soft text-warn-text' : 'bg-accent-soft text-accent'"
-        >
-          {{ KIND_LABELS[card.kind] }}
-        </span>
+    <div :class="asMessage ? 'flex min-w-0 max-w-[80ch] flex-1 flex-col gap-1.5' : 'contents'">
+      <div v-if="asMessage" class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+        <span class="text-control font-semibold text-ink">{{ name }}</span>
+        <span v-if="role" class="text-small text-muted">{{ role }}</span>
+        <span class="text-small" :class="isAttentionKind ? 'text-warn-text' : 'text-muted'">· {{ KIND_LABELS[card.kind] }}</span>
       </div>
-      <div
-        :class="
-          asMessage
-            ? [
-                'w-full max-w-xl rounded-md border border-line border-l-3 bg-surface p-3.5 shadow-paper',
-                isAttentionKind ? 'border-l-warn' : 'border-l-accent',
-              ]
-            : 'contents'
-        "
-      >
+      <div :class="asMessage ? 'flex flex-col gap-1.5' : 'contents'">
         <template v-if="!asMessage">
           <p class="text-tiny text-muted">{{ KIND_LABELS[card.kind] }}</p>
           <p class="flex items-start gap-1.5 wrap-break-word text-label font-semibold text-ink">
@@ -176,7 +166,7 @@ function dismissChoice(): void {
             <span class="min-w-0">{{ name }} · {{ card.title }}</span>
           </p>
         </template>
-        <p v-else class="wrap-break-word text-lead font-semibold text-ink">
+        <p v-else class="wrap-break-word text-body font-medium text-ink">
           {{ card.title }}
         </p>
     <div
@@ -206,49 +196,12 @@ function dismissChoice(): void {
     </div>
     <MarkdownText v-else-if="card.detail" :text="card.detail" tasks class="text-caption! text-muted" />
     <template v-if="resolved">
-      <div v-if="card.options.length > 0" class="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-        <div
-          v-for="option in card.options"
-          :key="option"
-          class="flex items-center gap-2 rounded-sm border px-2.5 py-2 text-left text-small"
-          :class="
-            resolved.answer === option
-              ? 'border-ok bg-ok-soft/75 font-semibold text-ink'
-              : 'border-line bg-surface-2/60 text-muted opacity-70'
-          "
-        >
-          <span
-            class="grid size-4 shrink-0 place-items-center rounded-full border"
-            :class="resolved.answer === option ? 'border-ok bg-ok text-accent-ink' : 'border-graphite/50'"
-          >
-            <UiIcon v-if="resolved.answer === option" :icon="Check" :size="10" />
-          </span>
-          <span class="min-w-0 flex-1 wrap-break-word">{{ option }}</span>
-        </div>
-      </div>
-      <div
-        v-else-if="resolved.answer"
-        class="mt-2.5 flex items-center gap-2 rounded-sm border border-ok bg-ok-soft/60 px-2.5 py-1.5 text-small text-ink"
-      >
-        <UiIcon :icon="Check" :size="13" class="shrink-0 text-ok" />
-        <span class="min-w-0 flex-1 wrap-break-word font-medium">{{ resolved.answer }}</span>
-      </div>
-      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2">
-        <span
-          v-if="!resolved.sent"
-          class="inline-flex items-center gap-1.5 text-caption font-medium text-accent"
-          data-testid="decision-sending-status"
-        >
-          <span class="size-2 rounded-full bg-accent animate-pulse" aria-hidden="true" />
-          {{ t('decisions.sendingToAgent') }}
-        </span>
-        <span
-          v-else
-          class="inline-flex items-center gap-1.5 text-caption font-medium text-ok"
-          data-testid="decision-sent-status"
-        >
-          <UiIcon :icon="Check" :size="13" />
-          {{ t('decisions.sentToAgent') }}
+      <div v-if="asMessage" class="mt-1 flex flex-wrap items-center gap-2 text-caption">
+        <span class="inline-flex items-center gap-1.5 font-medium" :class="resolved.sent ? 'text-ok' : 'text-accent'" :data-testid="resolved.sent ? 'decision-sent-status' : 'decision-sending-status'">
+          <UiIcon v-if="resolved.sent" :icon="Check" :size="13" />
+          <span v-else class="size-2 rounded-full bg-accent animate-pulse" aria-hidden="true" />
+          <span v-if="resolved.answer">{{ resolved.answer }} ·</span>
+          {{ resolved.sent ? t('decisions.sentToAgent') : t('decisions.sendingToAgent') }}
         </span>
         <div v-if="!resolved.sent && resolved.decisionId !== null" class="flex items-center gap-1.5">
           <UiButton variant="quiet" size="sm" @press="decisions.undo(resolved.decisionId)">
@@ -259,33 +212,65 @@ function dismissChoice(): void {
           </UiButton>
         </div>
       </div>
+      <template v-else>
+        <div v-if="card.options.length > 0" class="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <div
+            v-for="option in card.options"
+            :key="option"
+            class="flex items-center gap-2 rounded-sm border px-2.5 py-2 text-left text-small"
+            :class="
+              resolved.answer === option
+                ? 'border-ok bg-ok-soft/75 font-semibold text-ink'
+                : 'border-line bg-surface-2/60 text-muted opacity-70'
+            "
+          >
+            <span
+              class="grid size-4 shrink-0 place-items-center rounded-full border"
+              :class="resolved.answer === option ? 'border-ok bg-ok text-accent-ink' : 'border-graphite/50'"
+            >
+              <UiIcon v-if="resolved.answer === option" :icon="Check" :size="10" />
+            </span>
+            <span class="min-w-0 flex-1 wrap-break-word">{{ option }}</span>
+          </div>
+        </div>
+        <div
+          v-else-if="resolved.answer"
+          class="mt-2.5 flex items-center gap-2 rounded-sm border border-ok bg-ok-soft/60 px-2.5 py-1.5 text-small text-ink"
+        >
+          <UiIcon :icon="Check" :size="13" class="shrink-0 text-ok" />
+          <span class="min-w-0 flex-1 wrap-break-word font-medium">{{ resolved.answer }}</span>
+        </div>
+        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2">
+          <span
+            v-if="!resolved.sent"
+            class="inline-flex items-center gap-1.5 text-caption font-medium text-accent"
+            data-testid="decision-sending-status"
+          >
+            <span class="size-2 rounded-full bg-accent animate-pulse" aria-hidden="true" />
+            {{ t('decisions.sendingToAgent') }}
+          </span>
+          <span
+            v-else
+            class="inline-flex items-center gap-1.5 text-caption font-medium text-ok"
+            data-testid="decision-sent-status"
+          >
+            <UiIcon :icon="Check" :size="13" />
+            {{ t('decisions.sentToAgent') }}
+          </span>
+          <div v-if="!resolved.sent && resolved.decisionId !== null" class="flex items-center gap-1.5">
+            <UiButton variant="quiet" size="sm" @press="decisions.undo(resolved.decisionId)">
+              {{ t('decisions.undo') }}
+            </UiButton>
+            <UiButton variant="primary" size="sm" @press="decisions.flush(resolved.decisionId)">
+              {{ t('decisions.sendNow') }}
+            </UiButton>
+          </div>
+        </div>
+      </template>
     </template>
     <QuestionRound v-else-if="isRound" :card="card" />
     <template v-else-if="isChoice">
-      <div v-if="asMessage && card.options.length > 0" class="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-        <button
-          v-for="option in card.options"
-          :key="option"
-          type="button"
-          :aria-pressed="selected === option"
-          class="flex cursor-pointer items-center gap-2 rounded-sm border px-2.5 py-2 text-left text-small transition-colors"
-          :class="
-            selected === option
-              ? 'border-accent bg-accent-soft/75 font-semibold text-ink'
-              : 'border-line bg-surface-2 text-ink/90 hover:bg-hover'
-          "
-          @click="choose(option)"
-        >
-          <span
-            class="grid size-4 shrink-0 place-items-center rounded-full border transition-colors"
-            :class="selected === option ? 'border-accent bg-accent text-accent-ink' : 'border-graphite'"
-          >
-            <UiIcon v-if="selected === option" :icon="Check" :size="10" />
-          </span>
-          <span class="min-w-0 flex-1 wrap-break-word">{{ option }}</span>
-        </button>
-      </div>
-      <div v-else class="mt-2 flex flex-wrap gap-1.5">
+      <div v-if="card.options.length > 0" class="mt-2.5 flex flex-wrap gap-1.5">
         <UiChip
           v-for="option in card.options"
           :key="option"
@@ -295,9 +280,9 @@ function dismissChoice(): void {
         />
       </div>
       <UiField v-model="otherText" class="mt-2.5" :label="t('decisions.otherFieldLabel')" @keydown.enter.prevent="submitChoice" />
-      <div class="mt-2 flex items-center justify-end gap-2">
+      <div class="mt-1.5 flex items-center justify-end gap-2">
         <span v-if="card.kind === 'escolha' && chosenAnswer === ''" class="mr-auto text-caption text-muted">{{ t('decisions.chooseHint') }}</span>
-        <UiButton variant="quiet" size="sm" data-testid="decision-dismiss" @press="dismissChoice">
+        <UiButton variant="quiet" size="sm" :class="!asMessage && !(card.kind === 'escolha' && chosenAnswer === '') && 'mr-auto'" data-testid="decision-dismiss" @press="dismissChoice">
           {{ t('decisions.dismiss') }}
         </UiButton>
         <UiButton variant="approve" size="sm" :disabled="chosenAnswer === ''" @press="submitChoice">

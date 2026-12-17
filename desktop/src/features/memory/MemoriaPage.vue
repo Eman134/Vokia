@@ -22,11 +22,11 @@ onMounted(() => {
   if (roster.agents.length === 0) void roster.load()
 })
 
-const PAGE_CLASSES = `flex h-full min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto lg:overflow-hidden ${PAGE_INSET_CLASSES}`
-const SECTIONS_CLASSES = 'flex min-h-0 flex-1 flex-col gap-4 lg:flex-row'
+const PAGE_CLASSES = `flex h-full min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto @3xl/page:overflow-hidden ${PAGE_INSET_CLASSES}`
+const SECTIONS_CLASSES = 'flex min-h-0 flex-1 flex-col gap-4 @3xl/page:flex-row'
 const SECTION_CLASSES = 'flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-line bg-surface'
-const MEMORY_SECTION_CLASSES = `${SECTION_CLASSES} max-h-[420px] w-full shrink-0 lg:h-full lg:max-h-none lg:w-[310px] xl:w-[340px]`
-const GRAPH_SECTION_CLASSES = `${SECTION_CLASSES} min-h-[420px] flex-1 lg:h-full`
+const MEMORY_SECTION_CLASSES = `${SECTION_CLASSES} max-h-[420px] w-full shrink-0 @3xl/page:h-full @3xl/page:max-h-none @3xl/page:w-[300px] @5xl/page:w-[340px]`
+const GRAPH_SECTION_CLASSES = `${SECTION_CLASSES} min-h-[420px] flex-1 @3xl/page:h-full`
 </script>
 
 <template>
@@ -47,7 +47,7 @@ const GRAPH_SECTION_CLASSES = `${SECTION_CLASSES} min-h-[420px] flex-1 lg:h-full
         type="search"
         :placeholder="t('memory.searchPlaceholder')"
         :aria-label="t('memory.searchAria')"
-        class="h-8 w-full min-w-[220px] flex-1 rounded-md border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-muted focus:border-ink focus:outline-none sm:max-w-xs"
+        class="h-8 w-full min-w-[min(220px,100%)] flex-1 rounded-md border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-muted focus:border-ink focus:outline-none @lg/page:max-w-xs"
         data-testid="memory-search"
       />
       <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('memory.filterByAgentAria')">

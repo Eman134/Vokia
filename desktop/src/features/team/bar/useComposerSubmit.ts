@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { t } from '../../../i18n'
 import { DEFAULT_RECIPIENT } from '../agents'
 import { mentionSpans } from '../composerMentions'
-import { expandCommand, parseLocalCommand } from '../slashCommands'
+import { expandCommand, parseBtwTarget, parseLocalCommand } from '../slashCommands'
 import {
   composerDraftKey,
   useConversationDrafts,
@@ -76,11 +76,12 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     }
     const localCommand = parseLocalCommand(text)
     if (localCommand?.action === 'btw') {
-      if (!localCommand.arg) {
+      const parsedBtw = parseBtwTarget(localCommand.arg, roster.agents)
+      if (!parsedBtw.question) {
         feed.notify(t('team.commands.btwMissingArg'))
         return
       }
-      const mention = mentionSpans(draft.value, confirmed.value)[0]?.agent ?? null
+      const mention = parsedBtw.agentId ?? mentionSpans(draft.value, confirmed.value)[0]?.agent ?? null
       const threadAssignee = useThreads().screenAssignee
       const dest = screenDestination(
         navigation.page,
@@ -95,7 +96,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
       void useBtw().ask({
         projectId: projects.selected?.id ?? null,
         agent: dest.to,
-        question: localCommand.arg,
+        question: parsedBtw.question,
       })
       return
     }

@@ -5,7 +5,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, Tray
 use tauri::{App, AppHandle};
 
 use super::window::{report_window_error, show_main_window};
-use crate::i18n;
+use crate::i18n::{self, Locale};
 
 pub(crate) const MAIN_TRAY_ID: &str = "main-tray";
 const TRAY_OPEN_ID: &str = "open";
@@ -43,7 +43,7 @@ pub(crate) fn setup_tray(app: &App) -> Result<(), Box<dyn Error>> {
 }
 
 fn tray_error(error: tauri::Error) -> String {
-    format!("Não foi possível criar o ícone da bandeja: {error}")
+    i18n::format(Locale::default(), "shell.trayIconFailed", &[("detail", &error.to_string())])
 }
 
 fn handle_tray_menu(app: &AppHandle, event: MenuEvent) {

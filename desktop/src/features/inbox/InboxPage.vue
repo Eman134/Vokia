@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertTriangle, CheckCheck, CheckCircle2, Inbox as InboxIcon, ShieldAlert } from 'lucide-vue-next'
+import { CheckCheck, Inbox as InboxIcon, ShieldAlert } from 'lucide-vue-next'
 import { useDecisions, type PanelCard } from '../decisions/useDecisions'
 import { useProjects } from '../projects/useProjects'
 import { fetchBacklog } from '../backlog/backlogApi'
 import type { BacklogItem } from '../backlog/backlogTypes'
+import type { VokiaMessage } from '../team/events'
+import InboxErrorsSection from './InboxErrorsSection.vue'
+import InboxReviewSection, { type ReviewEntry } from './InboxReviewSection.vue'
+import { useInboxAcks } from './useInboxAcks'
 import { useFeed } from '../team/useFeed'
 import { agentName } from '../team/agents'
 import LogsChannelPanel, { type LogFilter } from '../team/LogsChannelPanel.vue'
@@ -28,12 +32,13 @@ const feed = useFeed()
 const logs = useLogs()
 const threads = useThreads()
 const navigation = useNavigation()
+const inboxAcks = useInboxAcks()
 
 const activeTab = ref<InboxTab>('all')
 const logFilter = ref<LogFilter>('all')
 const customAnswers = ref<Record<string, string>>({})
 const allProjects = ref(true)
-const reviewCards = ref<Array<{ projectId: number; projectName: string; item: BacklogItem }>>([])
+const reviewCards = ref<ReviewEntry[]>([])
 
 function projectNameOf(projectId: number | null | undefined): string {
   if (projectId == null) return ''
@@ -48,20 +53,43 @@ const otherProjectDecisions = computed(() => {
     .sort((a, b) => a.id - b.id)
 })
 
+function isErrorAcked(entry: VokiaMessage): boolean {
+  return entry.projectId !== null && inboxAcks.isAcked(entry.projectId, 'error', String(entry.time), entry.text)
+}
+
+const visibleReviewCards = computed(() =>
+  reviewCards.value.filter((entry) => !inboxAcks.isAcked(entry.projectId, 'review', entry.item.id)),
+)
+
+function ackReview(entry: ReviewEntry): void {
+  void inboxAcks.ack({ projectId: entry.projectId, kind: 'review', reference: entry.item.id })
+}
+
+function ackError(entry: VokiaMessage): void {
+  if (entry.projectId === null) return
+  void inboxAcks.ack({ projectId: entry.projectId, kind: 'error', reference: String(entry.time), detail: entry.text })
+}
+
 const blockingErrors = computed(() => {
   const currentId = projects.selected?.id ?? null
   return feed.feed
     .filter(
-      (entry): entry is Extract<typeof entry, { type: 'message' }> =>
+      (entry): entry is VokiaMessage =>
         entry.type === 'message' &&
         entry.isError === true &&
-        (allProjects.value || entry.projectId === currentId || entry.projectId === null),
+        (allProjects.value || entry.projectId === currentId || entry.projectId === null) &&
+        !isErrorAcked(entry),
     )
     .slice(-10)
     .reverse()
 })
 
+function isTopLevelReviewItem(item: BacklogItem): boolean {
+  return item.column === 'In review' && !item.parent
+}
+
 async function loadCrossProjectReviews(): Promise<void> {
+  await inboxAcks.refresh()
   if (!allProjects.value) {
     const active = projects.selected
     if (!active) {
@@ -71,7 +99,7 @@ async function loadCrossProjectReviews(): Promise<void> {
     try {
       const snap = await fetchBacklog(active.id)
       reviewCards.value = snap.items
-        .filter((item) => item.column === 'In review')
+        .filter(isTopLevelReviewItem)
         .map((item) => ({ projectId: active.id, projectName: active.name, item }))
     } catch {
       reviewCards.value = []
@@ -83,7 +111,7 @@ async function loadCrossProjectReviews(): Promise<void> {
       try {
         const snap = await fetchBacklog(proj.id)
         return snap.items
-          .filter((item) => item.column === 'In review')
+          .filter(isTopLevelReviewItem)
           .map((item) => ({ projectId: proj.id, projectName: proj.name, item }))
       } catch {
         return []
@@ -246,7 +274,7 @@ function openThread(itemId: string): void {
           v-if="
             totalPendingCount === 0 &&
             otherProjectDecisions.length === 0 &&
-            reviewCards.length === 0 &&
+            visibleReviewCards.length === 0 &&
             blockingErrors.length === 0 &&
             logs.items.length === 0 &&
             needsAttentionThreads.length === 0
@@ -304,64 +332,20 @@ function openThread(itemId: string): void {
           </div>
         </section>
 
-        <section
-          v-if="activeTab !== 'logs' && reviewCards.length > 0"
-          class="flex flex-col gap-2"
-          data-testid="inbox-review-cards"
-        >
-          <div class="flex items-center gap-2 text-caption font-semibold text-ink">
-            <UiIcon :icon="CheckCircle2" :size="15" class="text-ok" />
-            <span>{{ t('inboxPage.readyForReview', { count: reviewCards.length }) }}</span>
-          </div>
-          <div class="flex flex-col gap-2">
-            <button
-              v-for="entry in reviewCards"
-              :key="`${entry.projectId}:${entry.item.id}`"
-              type="button"
-              :class="`flex cursor-pointer items-center justify-between gap-3 rounded-md border border-line bg-surface px-3.5 py-2.5 text-left transition-colors hover:bg-hover ${INK_FOCUS_CLASSES}`"
-              @click="jumpToCard(entry.projectId, entry.item.id)"
-            >
-              <div class="flex min-w-0 items-center gap-2">
-                <span class="shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-tiny font-semibold text-muted">
-                  {{ entry.projectName }}
-                </span>
-                <span class="truncate text-body font-medium text-ink">{{ entry.item.title }}</span>
-              </div>
-              <span class="shrink-0 text-small font-medium text-accent">{{ t('inboxPage.openCard') }}</span>
-            </button>
-          </div>
-        </section>
+        <InboxReviewSection
+          v-if="activeTab !== 'logs' && visibleReviewCards.length > 0"
+          :entries="visibleReviewCards"
+          @open="jumpToCard($event.projectId, $event.item.id)"
+          @ok="ackReview"
+        />
 
-        <section
+        <InboxErrorsSection
           v-if="activeTab !== 'logs' && blockingErrors.length > 0"
-          class="flex flex-col gap-2"
-          data-testid="inbox-blocking-errors"
-        >
-          <div class="flex items-center gap-2 text-caption font-semibold text-danger">
-            <UiIcon :icon="AlertTriangle" :size="15" />
-            <span>{{ t('inboxPage.blockingFailures', { count: blockingErrors.length }) }}</span>
-          </div>
-          <div
-            v-for="err in blockingErrors"
-            :key="err.id"
-            class="flex items-center justify-between gap-3 rounded-md border border-danger/30 bg-danger/5 px-3.5 py-2 text-small"
-          >
-            <div class="flex min-w-0 items-center gap-2">
-              <span v-if="err.projectId" class="shrink-0 rounded-sm bg-surface px-1.5 py-0.5 text-tiny font-semibold text-muted">
-                {{ projectNameOf(err.projectId) }}
-              </span>
-              <span class="truncate text-ink">{{ err.text }}</span>
-            </div>
-            <UiButton
-              v-if="err.projectId"
-              variant="quiet"
-              size="sm"
-              @press="jumpToDecisionProject(err.projectId, err.itemId ?? undefined)"
-            >
-              {{ t('inboxPage.openProject') }}
-            </UiButton>
-          </div>
-        </section>
+          :errors="blockingErrors"
+          :project-name-of="projectNameOf"
+          @open="jumpToDecisionProject($event.projectId, $event.itemId)"
+          @ok="ackError"
+        />
         <section v-if="activeTab !== 'logs' && decisions.cards.length > 0" class="flex flex-col gap-2.5">
           <div class="flex items-center gap-2">
             <UiIcon :icon="ShieldAlert" :size="15" class="text-warn" />

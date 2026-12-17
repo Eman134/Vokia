@@ -23,6 +23,7 @@ export function useFollowTriggers(scroll: ConversationScroll, inbox: ScreenInbox
   watch(
     [
       () => feed.feed.length,
+      () => feed.timeline.length,
       () => inbox.permissions.value.length,
       () => pending.agents.value.map((agent) => agent.id).join(','),
       () => pending.liveRuns.value.reduce((total, run) => total + run.activity.tools.length, 0),

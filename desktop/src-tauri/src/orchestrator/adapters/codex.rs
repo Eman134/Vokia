@@ -46,6 +46,7 @@ pub(crate) fn build_command(
         }
     }
     if let Some(session) = mcp {
+        super::inject_optional_vokia_env(&mut command, Some(session));
         command.env(MCP_TOKEN_ENV, session.token());
         command.args([
             "-c",

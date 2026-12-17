@@ -26,6 +26,7 @@ pub struct AppState {
     pub permissions: PermissionBroker,
     pub decisions: Mutex<HashMap<u64, PendingDecision>>,
     pub pending_command_confirmations: Mutex<HashMap<u64, PendingCommandConfirmation>>,
+    pub approved_command_retries: Mutex<HashSet<(i64, String, Option<String>)>>,
     pub console: ConsoleLog,
     pub cooldowns: Mutex<CooldownTracker>,
     pub temporary_overrides: Mutex<HashMap<Agent, TemporaryOverride>>,

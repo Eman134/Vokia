@@ -107,6 +107,7 @@ pub(super) const fn default_policy_for(name: &str) -> CommandPolicy {
         "load_thread_summaries",
         "list_permission_rules",
         "list_channels",
+        "list_inbox_acks",
         "list_backlog",
         "list_git_refs",
         "card_workspace_options",
@@ -123,6 +124,7 @@ pub(super) const fn default_policy_for(name: &str) -> CommandPolicy {
         "prototype_find_layers",
         "read_attachment_preview",
         "list_agents",
+        "get_agent_sections",
         "available_providers",
         "list_temporary_overrides",
         "role_list",
@@ -198,6 +200,8 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
             | "get_execution_mode"
             | "set_step_model"
             | "list_channels"
+            | "ack_inbox_item"
+            | "list_inbox_acks"
             | "create_channel"
             | "update_channel"
             | "delete_channel"
@@ -253,6 +257,7 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
             | "prototype_find_layers"
             | "prototype_edit_layers"
             | "prototype_put_frame"
+            | "prototype_delete_frame"
             | "list_project_files"
             | "update_item_plan"
             | "import_plan"

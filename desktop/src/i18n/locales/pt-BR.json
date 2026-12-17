@@ -73,9 +73,18 @@
     "themeDark": "Escuro",
     "zoomIn": "Aumentar zoom",
     "zoomOut": "Diminuir zoom",
-    "toolSelect": "Selecionar e editar",
+    "toolSelect": "Inspecionar e comentar",
+    "toolInteract": "Interagir com o protótipo",
     "toolPan": "Mover canvas",
     "resetCamera": "Centralizar canvas",
+    "addFrame": "Novo frame",
+    "editCode": "Editar HTML/CSS/JS",
+    "codeDrawerTitle": "Código HTML do frame",
+    "frameTitleLabel": "Título do frame",
+    "saveCode": "Salvar HTML",
+    "copyHtml": "Copiar HTML",
+    "copiedHtml": "HTML de {title} copiado.",
+    "duplicateFrame": "Duplicar frame",
     "copyVue": "Copiar Vue",
     "copiedVue": "Código Vue de {layer} copiado.",
     "copyFailed": "Não foi possível copiar para a área de transferência.",
@@ -296,6 +305,7 @@
     "readyForReview": "Prontos para Revisão ({count})",
     "blockingFailures": "Falhas bloqueantes ({count})",
     "otherProjectDecisions": "Decisões em outros projetos ({count})",
+    "markOk": "Marcar OK",
     "openCard": "Abrir card",
     "openProject": "Ir para o projeto",
     "tabs": {
@@ -844,7 +854,8 @@
       "thinking": "pensando em segundo plano…",
       "closeAria": "Fechar janela /btw",
       "closeTitle": "Fechar (Esc)",
-      "noAnswer": "Sem resposta."
+      "noAnswer": "Sem resposta.",
+      "targetHint": "Pergunta /btw para {agent} · use @agente no início para escolher outro"
     },
     "promptEditor": {
       "dialogAria": "Editor de prompt",
@@ -980,7 +991,7 @@
       "openNowTab": "Abrir aba Acontecendo agora"
     },
     "commands": {
-      "btwMissingArg": "Escreva sua pergunta após /btw.",
+      "btwMissingArg": "Escreva sua pergunta após /btw (ex.: /btw @agente sua pergunta).",
       "selectProjectFirst": "Selecione um projeto antes de executar este comando.",
       "noItemFound": "Nenhum item em {column} encontrado.",
       "noItemFoundFor": "Nenhum item em {column} encontrado para \"{query}\".",
@@ -1081,6 +1092,8 @@
     },
     "message": {
       "turnIntoRequest": "Virar pedido",
+      "expandDelegation": "Expandir delegação",
+      "collapseDelegation": "Recolher delegação",
       "turnsCount": "{count} turno | {count} turnos",
       "badgeTriage": "Triagem",
       "badgeStep": "Etapa",
@@ -1192,7 +1205,7 @@
     },
     "slashCommands": {
       "btw": {
-        "description": "pergunta rápida sem interromper nem entrar na fila"
+        "description": "[@agente] <pergunta> · pergunta rápida sem interromper nem entrar na fila"
       },
       "plano": {
         "description": "quebrar o pedido em lotes",
@@ -3256,6 +3269,19 @@
       "planFallback": "Plano",
       "planReady": "Plano pronto"
     },
+    "confirmations": {
+      "responsibleSet": "Responsável definido",
+      "labelAdded": "Etiqueta adicionada",
+      "labelRemoved": "Etiqueta removida",
+      "effortSet": "Esforço definido",
+      "styleSet": "Modo de execução definido",
+      "stagesCompleted": "Etapas concluídas",
+      "planSaved": "Plano gravado",
+      "criterionUpdated": "Critério atualizado",
+      "summary": "{count} atualizações em cards",
+      "showDetails": "Mostrar detalhes",
+      "hideDetails": "Ocultar detalhes"
+    },
     "appCommands": {
       "fallback": {
         "running": "Usando comando",
@@ -4142,6 +4168,9 @@
     "cardPreview": {
       "openAria": "Abrir artefato {title}",
       "savedInArtifacts": "Salvo em Artefatos",
+      "temporary": "Temporário",
+      "saveToArtifacts": "Salvar em Artefatos",
+      "saving": "Salvando…",
       "tabsCount": "{count} abas"
     },
     "document": {

@@ -2,6 +2,7 @@ import { t } from '../../../i18n'
 import { isFinalReply, parseProposal } from '../../backlog/planProposal'
 import { plainChip, type ActivityRowModel, type RowIconKind } from './activityRowModel'
 import { truncateAtWord } from './activitySentence'
+import { groupRepeatedRows } from './groupRepeatedRows'
 
 const LINE_BREAK = '\n'
 const WRAPPING_QUOTES = /^(["'])([\s\S]*)\1$/
@@ -16,9 +17,23 @@ const PROTOCOL_PREFIXES: ReadonlyArray<{ prefix: string; verbKey: string; quoted
 ]
 
 // Confirmações que as ferramentas do Vokia devolvem em texto ("Card X criado: título."); só linhas inteiras casam.
-const CONFIRMATION_LINE = /^(Card|Etapa|Artefato) (\S+) (criado|atualizado|removido|arquivado|restaurado|movido para .+?|já está em .+?)(?:: (.+?))?\.$/
+const CONFIRMATION_LINE =
+  /^(Card|Etapa|Artefato|Stage|Artifact) (\S+) (criado|atualizado|removido|arquivado|restaurado|movido para .+?|já está em .+?|(?:created|updated|removed|archived|restored|moved to .+?|is already in .+?))(?:: (.+?))?\.$/
+const RESPONSIBLE_LINE = /^(?:Responsible of card (\S+) set to|Responsável do card (\S+) definido:) (.+)\.$/
+const LABEL_LINE = /^(?:Label (.+?) (added to|removed from) card (\S+)|Etiqueta (.+?) (adicionada ao|removida do) card (\S+))\.$/
+const EFFORT_LINE = /^(?:Effort of card (\S+) set to|Esforço do card (\S+) definido como) (Fib \S+)\.$/
+const STYLE_LINE = /^(?:Execution mode of card (\S+) set to|Modo de execução do card (\S+) definido como) (.+)\.$/
+const STAGES_LINE = /^(?:Stages completed in|Etapas concluídas em) (\S+): (.+)\.$/
+const PLAN_SAVED_LINE = /^Plano do card (\S+) gravado\.$/
+const CRITERION_LINE = /^Critério (\S+) do plano (\S+) (.+)\.$/
 const CONFIRMATION_ID_PREFIX = 'confirmation-'
-const CONFIRMATION_ICON: Record<string, RowIconKind> = { Card: 'backlog', Etapa: 'backlog', Artefato: 'artifact' }
+const CONFIRMATION_ICON: Record<string, RowIconKind> = {
+  Card: 'backlog',
+  Etapa: 'backlog',
+  Stage: 'backlog',
+  Artefato: 'artifact',
+  Artifact: 'artifact',
+}
 
 export interface VokiaConfirmations {
   rows: ActivityRowModel[]
@@ -62,17 +77,77 @@ export function protocolMessageRow(text: string): ActivityRowModel | null {
   }
 }
 
+function confirmationRow(
+  id: string,
+  icon: RowIconKind,
+  verb: string,
+  itemId: string,
+  detail: string,
+  meta?: string,
+): ActivityRowModel {
+  return { id, icon, verb, chip: plainChip(itemId, detail), meta, failed: false }
+}
+
+function parseConfirmationLine(line: string, index: number): ActivityRowModel | null {
+  const id = `${CONFIRMATION_ID_PREFIX}${index}`
+  const cardMatch = CONFIRMATION_LINE.exec(line)
+  if (cardMatch) {
+    const [, subject, itemId, action, title] = cardMatch
+    return { id, icon: CONFIRMATION_ICON[subject], verb: `${subject} ${action}`, chip: plainChip(title ?? itemId, itemId), failed: false }
+  }
+  const responsibleMatch = RESPONSIBLE_LINE.exec(line)
+  if (responsibleMatch) {
+    const itemId = responsibleMatch[1] ?? responsibleMatch[2]
+    const agentName = responsibleMatch[3].trim()
+    return confirmationRow(id, 'backlog', t('activity.confirmations.responsibleSet'), itemId, `${itemId} → ${agentName}`, agentName)
+  }
+  const labelMatch = LABEL_LINE.exec(line)
+  if (labelMatch) {
+    const label = (labelMatch[1] ?? labelMatch[4]).trim()
+    const action = labelMatch[2] ?? labelMatch[5]
+    const itemId = labelMatch[3] ?? labelMatch[6]
+    const added = action === 'added to' || action === 'adicionada ao'
+    return confirmationRow(id, 'backlog', t(added ? 'activity.confirmations.labelAdded' : 'activity.confirmations.labelRemoved'), itemId, `${itemId} (${label})`, label)
+  }
+  const effortMatch = EFFORT_LINE.exec(line)
+  if (effortMatch) {
+    const itemId = effortMatch[1] ?? effortMatch[2]
+    const effort = effortMatch[3].trim()
+    return confirmationRow(id, 'backlog', t('activity.confirmations.effortSet'), itemId, `${itemId} → ${effort}`, effort)
+  }
+  const styleMatch = STYLE_LINE.exec(line)
+  if (styleMatch) {
+    const itemId = styleMatch[1] ?? styleMatch[2]
+    const style = styleMatch[3].trim()
+    return confirmationRow(id, 'backlog', t('activity.confirmations.styleSet'), itemId, `${itemId} → ${style}`, style)
+  }
+  const stagesMatch = STAGES_LINE.exec(line)
+  if (stagesMatch) {
+    const [, itemId, stages] = stagesMatch
+    return confirmationRow(id, 'backlog', t('activity.confirmations.stagesCompleted'), itemId, `${itemId}: ${stages}`, stages)
+  }
+  const planMatch = PLAN_SAVED_LINE.exec(line)
+  if (planMatch) {
+    return confirmationRow(id, 'artifact', t('activity.confirmations.planSaved'), planMatch[1], planMatch[1])
+  }
+  const criterionMatch = CRITERION_LINE.exec(line)
+  if (criterionMatch) {
+    const [, criterionId, artifactId, status] = criterionMatch
+    return confirmationRow(id, 'artifact', t('activity.confirmations.criterionUpdated'), artifactId, `${artifactId} · ${criterionId} (${status})`, `${criterionId} · ${status}`)
+  }
+  return null
+}
+
 export function splitVokiaConfirmations(text: string): VokiaConfirmations {
   const rows: ActivityRowModel[] = []
   const rest: string[] = []
   for (const line of text.split(LINE_BREAK)) {
-    const match = CONFIRMATION_LINE.exec(line.trim())
-    if (!match) {
+    const row = parseConfirmationLine(line.trim(), rows.length)
+    if (!row) {
       rest.push(line)
       continue
     }
-    const [, subject, id, action, title] = match
-    rows.push({ id: `${CONFIRMATION_ID_PREFIX}${rows.length}`, icon: CONFIRMATION_ICON[subject], verb: `${subject} ${action}`, chip: plainChip(title ?? id, id), failed: false })
+    rows.push(row)
   }
-  return rows.length === 0 ? { rows, rest: text } : { rows, rest: rest.join(LINE_BREAK).trim() }
+  return rows.length === 0 ? { rows, rest: text } : { rows: groupRepeatedRows(rows), rest: rest.join(LINE_BREAK).trim() }
 }

@@ -229,3 +229,14 @@ pub(super) const TURN_WORK_STEPS_SCHEMA: &str = "
         ON turn_work_steps(project_id, card_id, created_at)
         WHERE card_id IS NOT NULL;
 ";
+
+pub(super) const INBOX_ACKS_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS inbox_acks (
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK (kind IN ('review', 'error')),
+        reference TEXT NOT NULL,
+        detail TEXT NOT NULL DEFAULT '',
+        acked_at INTEGER NOT NULL,
+        PRIMARY KEY (project_id, kind, reference, detail)
+    );
+";

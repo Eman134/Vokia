@@ -1,6 +1,7 @@
 use serde_json::Value;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
+use crate::agents::AgentRegistry;
 use crate::events::{Agent, DecisionKind};
 use crate::i18n::{self, format, locale_from_app, Locale};
 use crate::mcp::SlotDecision;
@@ -35,7 +36,7 @@ pub(crate) fn request_confirmation(
     }
 
     let locale = locale_from_app(app);
-    let target = target_summary(&arguments);
+    let target = target_summary(app, command, &arguments);
     let (title, detail) = confirmation_copy(locale, command, target.as_deref());
     let decision_id = open_decision_returning_id(
         app,
@@ -114,6 +115,11 @@ pub(crate) async fn apply_answer(
         return Ok(None);
     };
     let outcome = if answer.trim() == COMMAND_CONFIRM_ALLOW {
+        let retry_key = (
+            entry.project_id,
+            entry.command.clone(),
+            raw_target_key(&entry.arguments),
+        );
         match Box::pin(crate::commands::dispatcher::run_approved(
             app,
             entry.project_id,
@@ -123,7 +129,13 @@ pub(crate) async fn apply_answer(
         .await
         {
             Ok(result) => ConfirmationOutcome::Executed(result),
-            Err(error) => ConfirmationOutcome::Failed(error),
+            Err(error) => {
+                // O usuário já aprovou esta ação: se falhou por validação/erro transitório, permite tentar de novo sem reenviar card.
+                if let Ok(mut retries) = state.approved_command_retries.lock() {
+                    retries.insert(retry_key);
+                }
+                ConfirmationOutcome::Failed(error)
+            }
         }
     } else {
         ConfirmationOutcome::Denied
@@ -156,7 +168,87 @@ pub(crate) fn resume_text(locale: Locale, answered: &AnsweredConfirmation) -> St
     }
 }
 
-fn target_summary(arguments: &Value) -> Option<String> {
+const AGENT_TARGET_COMMANDS: &[&str] = &[
+    "update_agent",
+    "delete_agent",
+    "set_agent_instructions",
+    "update_builtin_llm",
+];
+
+pub(crate) fn consume_approved_retry(
+    state: &AppState,
+    project_id: i64,
+    command: &str,
+    arguments: &Value,
+) -> bool {
+    let key = (project_id, command.to_string(), raw_target_key(arguments));
+    state
+        .approved_command_retries
+        .lock()
+        .map(|mut retries| retries.remove(&key))
+        .unwrap_or(false)
+}
+
+pub(crate) fn grant_approved_retry(
+    state: &AppState,
+    project_id: i64,
+    command: &str,
+    arguments: &Value,
+) {
+    let key = (project_id, command.to_string(), raw_target_key(arguments));
+    if let Ok(mut retries) = state.approved_command_retries.lock() {
+        retries.insert(key);
+    }
+}
+
+fn raw_target_key(arguments: &Value) -> Option<String> {
+    for key in ["itemId", "id", "agent", "channelId", "scope"] {
+        if let Some(value) = arguments.get(key) {
+            if let Some(text) = value.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                return Some(text.to_string());
+            }
+            if let Some(num) = value.as_i64() {
+                return Some(num.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn resolve_agent_display_name(app: &AppHandle, raw_id: &str) -> Option<String> {
+    let agent = Agent::from_stored(raw_id)?;
+    let registry = app.try_state::<AgentRegistry>()?;
+    let team = registry.team().ok()?;
+    let name = crate::orchestration::instances::display_name(&team, &agent);
+    let trimmed = name.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+fn target_summary(app: &AppHandle, command: &str, arguments: &Value) -> Option<String> {
+    if AGENT_TARGET_COMMANDS.contains(&command) {
+        for key in ["id", "agent"] {
+            if let Some(raw) = arguments
+                .get(key)
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                if let Some(name) = resolve_agent_display_name(app, raw) {
+                    return Some(name);
+                }
+            }
+        }
+    }
+    if let Some(raw_agent) = arguments
+        .get("agent")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        if let Some(name) = resolve_agent_display_name(app, raw_agent) {
+            return Some(name);
+        }
+    }
     for key in ["itemId", "id", "agent", "channelId", "scope"] {
         if let Some(value) = arguments.get(key) {
             if let Some(text) = value.as_str() {

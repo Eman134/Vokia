@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::commands::{agents};
+use crate::commands::{agent_sections, agents};
 
 use super::CommandCall;
 use super::super::dispatch::{DispatchError};
@@ -10,6 +10,13 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
     let CommandCall { app, caller: _, bound_project_id: _, name, arguments } = call;
     match name {
         "list_agents" => json_result(agents::list_agents_exec(app)),
+        "get_agent_sections" => json_result(agent_sections::get_agent_sections_exec(app)),
+        "save_agent_sections" => {
+            json_result(agent_sections::save_agent_sections_exec(app, parse_args(arguments)?))
+        }
+        "assign_agent_section" => {
+            json_result(agent_sections::assign_agent_section_exec(app, parse_args(arguments)?))
+        }
         "available_providers" => json_ok(agents::available_providers_exec(app)),
         "create_agent" => json_result(agents::create_agent_exec(app, parse_args(arguments)?)),
         "update_agent" => json_result(agents::update_agent_exec(app, parse_args(arguments)?).await),
