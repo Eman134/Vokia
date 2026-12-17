@@ -4167,6 +4167,7 @@
     },
     "cardPreview": {
       "openAria": "Abrir artefato {title}",
+      "prototypeCanvas": "canvas",
       "savedInArtifacts": "Salvo em Artefatos",
       "temporary": "Temporário",
       "saveToArtifacts": "Salvar em Artefatos",

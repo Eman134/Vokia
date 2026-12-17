@@ -25,6 +25,8 @@ const ICONS: Record<EntityCardType, string> = {
   agent: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0',
   project: 'M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z',
 }
+const PROTOTYPE_KIND = 'prototipo'
+const CANVAS_DOT_GRID_STYLE = 'background-image: radial-gradient(var(--color-dot) 1.2px, transparent 1.2px); background-size: 14px 14px;'
 const CHECK_ICON = 'm5 12 4.5 4.5L19 7'
 const CARD_BASE =
   `group/card flex max-w-full cursor-pointer flex-col overflow-hidden rounded-md border border-line bg-surface text-left transition-all hover:border-graphite hover:shadow-paper ${INK_FOCUS_CLASSES}`
@@ -37,6 +39,7 @@ const feed = useFeed()
 const persisting = ref(false)
 const persistedPath = ref<string | null>(null)
 
+const isPrototype = computed(() => props.card.type === 'artifact' && props.card.kind === PROTOTYPE_KIND)
 const isRichPreview = computed(() => props.card.type === 'artifact')
 const targetId = computed(() => props.card.targetId || props.card.id)
 const liveArtifact = computed(() =>
@@ -146,7 +149,27 @@ function onCardKeydown(event: KeyboardEvent): void {
     @click="openEntity"
     @keydown="onCardKeydown"
   >
-    <div v-if="isRichPreview" class="relative flex h-34 w-full justify-center overflow-hidden bg-paper px-3.5 pt-3">
+    <div
+      v-if="isPrototype"
+      class="relative flex h-34 w-full items-center justify-center overflow-hidden bg-paper"
+      :style="CANVAS_DOT_GRID_STYLE"
+      data-testid="entity-prototype-preview"
+    >
+      <div class="flex h-20 w-32 flex-col overflow-hidden rounded-sm border border-line bg-surface shadow-paper" aria-hidden="true">
+        <div class="flex h-3.5 items-center gap-1 border-b border-line px-1.5">
+          <span class="size-1 rounded-full bg-accent" />
+          <span class="size-1 rounded-full bg-graphite-soft" />
+          <span class="size-1 rounded-full bg-graphite-soft" />
+        </div>
+        <div class="flex flex-1 flex-col gap-1.5 p-2">
+          <div class="h-1.5 w-2/3 rounded-full bg-graphite-soft" />
+          <div class="h-1.5 w-full rounded-full bg-graphite-soft opacity-60" />
+          <div class="mt-auto h-3 w-1/3 rounded-sm bg-accent-soft" />
+        </div>
+      </div>
+      <span class="absolute bottom-2 left-2.5 rounded-sm bg-surface px-1.5 py-0.5 font-mono text-tiny text-muted">{{ t('artifacts.cardPreview.prototypeCanvas') }}</span>
+    </div>
+    <div v-else-if="isRichPreview" class="relative flex h-34 w-full justify-center overflow-hidden bg-paper px-3.5 pt-3">
       <div class="flex w-full flex-col gap-1.5 rounded-t-sm border border-b-0 border-line bg-surface px-3 py-2.5">
         <p class="truncate text-caption font-semibold text-ink">{{ card.title }}</p>
         <img
@@ -179,7 +202,7 @@ function onCardKeydown(event: KeyboardEvent): void {
     <div
       :class="[
         'flex items-start gap-2.5 px-3 py-2.5',
-        isRichPreview ? 'border-t border-line bg-surface-2' : 'bg-surface',
+        isRichPreview || isPrototype ? 'border-t border-line bg-surface-2' : 'bg-surface',
       ]"
     >
       <UiIcon :path="iconPath" class="mt-0.5 size-4 shrink-0 text-muted" />
