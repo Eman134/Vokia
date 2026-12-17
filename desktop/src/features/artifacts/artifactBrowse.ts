@@ -17,7 +17,7 @@ export interface BrowsableArtifact {
 }
 
 export interface ArtifactGroup<T extends BrowsableArtifact = BrowsableArtifact> {
-  id: ArtifactGroupId
+  id: ArtifactGroupId | `kind:${string}`
   entries: T[]
 }
 

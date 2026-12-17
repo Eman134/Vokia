@@ -161,7 +161,7 @@ function saved(fresh: PlanArtifactDetail): void {
 <template>
   <article :class="PLAN_SHEET_CLASSES" :aria-label="t('artifacts.plan.detailAria', { title: item.title })">
     <header class="flex min-w-0 flex-col gap-4 border-b border-line pb-5">
-      <div class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2 text-caption text-muted">
+      <div class="sticky top-0 z-10 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-line/60 bg-surface/95 py-2 text-caption text-muted backdrop-blur-xs">
         <span>{{ t('artifacts.plan.breadcrumb') }}</span>
         <span class="rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-meta text-ink">{{ item.id }}</span>
         <UiBadge :status="chip.status" :label="chip.label" />

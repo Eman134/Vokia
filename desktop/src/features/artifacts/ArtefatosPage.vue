@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { ArrowLeft } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PAGE_LABELS } from '../../shell/railNav'
 import { DOT_GRID_CLASSES } from '../../ui/dotGrid'
+import { TOOLBAR_BUTTON_CLASSES } from '../../ui/handDrawn'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
 import UiButton from '../../ui/UiButton.vue'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
+import UiIcon from '../../ui/UiIcon.vue'
 import UiPageHeader from '../../ui/UiPageHeader.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import { useProjects } from '../projects/useProjects'
@@ -15,7 +18,9 @@ import ArtifactContextMenu from './ArtifactContextMenu.vue'
 import ArtifactDocumentView from './ArtifactDocumentView.vue'
 import PrototypeCanvasView from '../prototype/PrototypeCanvasView.vue'
 import ArtifactEditorDialog from './ArtifactEditorDialog.vue'
-import { groupLabel } from './artifactsCopy'
+import type { ArtifactGroupId } from './artifactBrowse'
+import { groupLabel, kindTabLabel } from './artifactsCopy'
+import { documentKindOf } from './page/documentSection'
 import ArtifactGroupSection from './page/ArtifactGroupSection.vue'
 import ArtifactGroupsBar from './page/ArtifactGroupsBar.vue'
 import { ALL_GROUPS_FILTER } from './page/artifactGroupFilter'
@@ -29,7 +34,7 @@ import PlanArtifact from './PlanArtifact.vue'
 import PlanImportDialog from './PlanImportDialog.vue'
 import { useArtifacts } from './useArtifacts'
 
-const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col gap-4.5 overflow-y-auto ${PAGE_INSET_CLASSES}`
+const PAGE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden ${PAGE_INSET_CLASSES}`
 const ARCHIVED_SECTION = 'archived'
 
 const { t } = useI18n()
@@ -51,6 +56,12 @@ const actions = useArtifactContextActions({
   },
   edit: (document) => (editor.value = { document }),
 })
+
+function sectionLabel(id: string): string {
+  const kind = documentKindOf(id)
+  if (kind === null) return groupLabel(id as ArtifactGroupId)
+  return kindTabLabel(kind, artifacts.kinds.find((info) => info.kind === kind)?.label ?? kind)
+}
 
 function imported(itemId: string): void {
   importing.value = false
@@ -75,8 +86,18 @@ function saved(document: ArtifactDocument): void {
 
 <template>
   <section :class="PAGE_CLASSES">
-    <UiPageHeader :title="PAGE_LABELS.canvas">
+    <UiPageHeader :title="PAGE_LABELS.canvas" class="shrink-0">
       <template #actions>
+        <button
+          v-if="openedPlan || viewingDocument"
+          type="button"
+          :class="TOOLBAR_BUTTON_CLASSES"
+          :data-testid="viewingDocument ? 'artifacts-back' : 'artifacts-plan-back'"
+          @click="opened.back"
+        >
+          <UiIcon :icon="ArrowLeft" :size="14" class="shrink-0 text-muted" />
+          <span>{{ t('common.back') }}</span>
+        </button>
         <UiButton v-if="!opened.opened.value" variant="quiet" size="lg" data-testid="plan-import-open-dialog" :disabled="!projects.selected" @press="importing = true">
           {{ t('artifacts.import.button') }}
         </UiButton>
@@ -84,33 +105,28 @@ function saved(document: ArtifactDocument): void {
       </template>
     </UiPageHeader>
 
-    <template v-if="openedPlan">
-      <div>
-        <UiButton variant="quiet" size="sm" @press="opened.back">{{ t('common.back') }}</UiButton>
-      </div>
-      <PlanArtifact :key="openedPlan.item.id" :item="openedPlan.item" :proposal="openedPlan.proposal" :state="openedPlan.state" :stages="openedPlan.stages" @removed="opened.back" />
-    </template>
+    <div class="flex min-h-0 flex-1 flex-col gap-4.5 overflow-y-auto">
+      <template v-if="openedPlan">
+        <PlanArtifact :key="openedPlan.item.id" :item="openedPlan.item" :proposal="openedPlan.proposal" :state="openedPlan.state" :stages="openedPlan.stages" @removed="opened.back" />
+      </template>
 
-    <template v-else-if="viewingDocument">
-      <div>
-        <UiButton variant="quiet" size="sm" data-testid="artifacts-back" @press="opened.back">{{ t('common.back') }}</UiButton>
-      </div>
-      <div v-if="openedDocument && openedDocument.kind === 'prototipo'" class="flex min-h-[540px] flex-1 overflow-hidden rounded-md border border-line">
-        <PrototypeCanvasView :document="openedDocument" @updated="void artifacts.openDocument(openedDocument.id)" />
-      </div>
-      <ArtifactDocumentView
-        v-else-if="openedDocument"
-        :document="openedDocument"
-        :kind-label="kindLabelOf(openedDocument.kind)"
-        @edit="openEdit"
-        @removed="opened.back"
-        @back="opened.back"
-        @open-document="opened.openDocument"
-      />
-      <p v-else-if="artifacts.opening" class="text-small text-muted">{{ t('artifacts.opening') }}</p>
-    </template>
+      <template v-else-if="viewingDocument">
+        <div v-if="openedDocument && openedDocument.kind === 'prototipo'" class="flex min-h-[540px] flex-1 overflow-hidden rounded-md border border-line">
+          <PrototypeCanvasView :document="openedDocument" placement="main" @updated="void artifacts.openDocument(openedDocument.id)" />
+        </div>
+        <ArtifactDocumentView
+          v-else-if="openedDocument"
+          :document="openedDocument"
+          :kind-label="kindLabelOf(openedDocument.kind)"
+          @edit="openEdit"
+          @removed="opened.back"
+          @back="opened.back"
+          @open-document="opened.openDocument"
+        />
+        <p v-else-if="artifacts.opening" class="text-small text-muted">{{ t('artifacts.opening') }}</p>
+      </template>
 
-    <template v-else>
+      <template v-else>
       <ArtifactsToolbar v-model:filter="filter" v-model:state="stateModel" v-model:view="view" :filter-options="filterOptions" :state-options="stateOptions" />
       <ArtifactGroupsBar v-model="groupFilter" :documents="documents" />
 
@@ -121,7 +137,7 @@ function saved(document: ArtifactDocument): void {
             v-for="group in groups"
             :key="group.id"
             :section-id="group.id"
-            :label="groupLabel(group.id)"
+            :label="sectionLabel(group.id)"
             :entries="group.entries"
             :layout="view.layout"
             :collapsible="browse.isCollapsible(group.id)"
@@ -156,7 +172,8 @@ function saved(document: ArtifactDocument): void {
           </UiEmpty>
         </div>
       </div>
-    </template>
+      </template>
+    </div>
 
     <ArtifactEditorDialog v-if="editor" :document="editor.document" @close="editor = null" @saved="saved" />
     <PlanImportDialog v-if="importing" @close="importing = false" @done="imported" @done-document="importedDocument" />

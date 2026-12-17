@@ -118,7 +118,7 @@ async function remove(): Promise<void> {
     </svg>
 
     <header class="flex min-w-0 flex-col gap-3">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+      <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface/95 py-2.5 backdrop-blur-xs">
         <nav class="flex min-w-0 flex-wrap items-center gap-1.5 text-caption text-muted" :aria-label="t('artifacts.document.breadcrumbAria')">
           <button type="button" class="cursor-pointer rounded-sm px-1 py-0.5 hover:bg-hover hover:text-ink" @click="emit('back')">
             {{ t('nav.canvas') }}

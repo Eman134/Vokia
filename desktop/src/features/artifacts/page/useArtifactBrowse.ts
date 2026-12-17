@@ -1,17 +1,32 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useProjects } from '../../projects/useProjects'
-import { ALL_STATES, groupEntries, matchesQuery, matchesState, type StateFilter } from '../artifactBrowse'
+import { ALL_STATES, groupEntries, type ArtifactGroup, matchesQuery, matchesState, type StateFilter } from '../artifactBrowse'
 import { stateFilterOptions } from '../artifactsCopy'
 import { DEFAULT_VIEW, readView, writeView, type ArtifactsView } from '../artifactsView'
+import { documentSectionId } from './documentSection'
 import { ALL_GROUPS_FILTER, inGroupFilter } from './artifactGroupFilter'
 import type { CatalogEntry } from './catalogEntry'
 
 const CLOSED_GROUP = 'concluidos'
+const DOCUMENTS_GROUP = 'documentos'
 
 interface BrowseSource {
   catalog: ComputedRef<CatalogEntry[]>
   inTab: (entry: CatalogEntry) => boolean
   groupFilter: Ref<string>
+}
+
+// Os documentos se separam primeiro por tipo (protótipo, especificação...), cada tipo numa seção própria.
+function splitDocumentsByKind(groups: ArtifactGroup<CatalogEntry>[]): ArtifactGroup<CatalogEntry>[] {
+  return groups.flatMap((group) => {
+    if (group.id !== DOCUMENTS_GROUP) return [group]
+    const byKind = new Map<string, CatalogEntry[]>()
+    for (const entry of group.entries) {
+      const kind = entry.document?.kind ?? DOCUMENTS_GROUP
+      byKind.set(kind, [...(byKind.get(kind) ?? []), entry])
+    }
+    return [...byKind].map(([kind, entries]) => ({ id: documentSectionId(kind), entries }))
+  })
 }
 
 // Busca, estado, visualização e recolhido valem por projeto e sobrevivem a sair e voltar da página.
@@ -36,7 +51,7 @@ export function useArtifactBrowse({ catalog, inTab, groupFilter }: BrowseSource)
 
   const visible = (entry: CatalogEntry) =>
     inTab(entry) && inGroupFilter(entry, groupFilter.value) && matchesQuery(entry, view.value.query) && matchesState(entry, view.value.state)
-  const groups = computed(() => groupEntries(catalog.value.filter((entry) => !entry.archivedAt && visible(entry))))
+  const groups = computed(() => splitDocumentsByKind(groupEntries(catalog.value.filter((entry) => !entry.archivedAt && visible(entry)))))
   const archivedEntries = computed(() => catalog.value.filter((entry) => Boolean(entry.archivedAt) && visible(entry)))
   const filtering = computed(() => view.value.query.trim() !== '' || view.value.state !== ALL_STATES || groupFilter.value !== ALL_GROUPS_FILTER)
   const showGroupTitles = computed(() => groups.value.length > 1 || groups.value[0]?.id === CLOSED_GROUP)
