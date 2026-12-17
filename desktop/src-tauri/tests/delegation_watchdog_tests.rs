@@ -233,18 +233,12 @@ fn desistencia_sem_card_nao_cita_card_na_mensagem() {
     assert_eq!(world.errors(), [format!("O agente {} não respondeu à delegação.", lumen.as_str())]);
 }
 
+// Lê a delegação que o despacho registra sem passar pelo fluxo em segundo plano: num runner rápido o fluxo falha
+// (o mundo de teste não tem agente real), esvazia a fila e remove a delegação antes de o teste olhar.
 fn dispatched_ping(ping_seconds: Option<u64>) -> Duration {
-    let world = world();
-    let lumen = Agent::lumen();
     let mut context = RequestContext::new(None, None, None);
     context.ping_seconds = ping_seconds;
-
-    start_dispatch(world.app.handle(), &world.state(), PROJECT, &lumen, "Revise", context, 1, 1, false).unwrap();
-
-    let state = world.state();
-    let flow = state.flow.lock().unwrap();
-    let ping = flow.active_delegations.get(&(PROJECT, lumen, None)).expect("delegação registrada no despacho").ping_interval;
-    ping
+    new_delegation(PROJECT, &Agent::lumen(), &context).ping_interval
 }
 
 #[test]

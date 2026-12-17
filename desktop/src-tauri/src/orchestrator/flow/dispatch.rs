@@ -201,7 +201,7 @@ pub(super) fn start_dispatch(
     Ok(())
 }
 
-fn new_delegation(project_id: i64, to_agent: &Agent, context: &RequestContext) -> ActiveDelegation {
+pub(super) fn new_delegation(project_id: i64, to_agent: &Agent, context: &RequestContext) -> ActiveDelegation {
     ActiveDelegation {
         project_id,
         to_agent: to_agent.clone(),

@@ -50,7 +50,7 @@ pub(in crate::orchestrator) use watchdog::spawn_stage_request;
 #[cfg(test)]
 use self::{
     channel::{with_channel_note, FoundChannel},
-    dispatch::start_dispatch,
+    dispatch::new_delegation,
     instance_pick::pick_ember_instance,
     job_queue::{combine_queued_jobs, drain_next_jobs_with_db, next_job},
     stop::abandon_flow,
