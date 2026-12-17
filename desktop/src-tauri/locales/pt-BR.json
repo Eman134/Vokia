@@ -1197,6 +1197,7 @@
     "roleInstructionsLabel": "Instruções do papel",
     "roleSourceRule": "Siga apenas as instruções deste prompt (não procure papéis no repositório nem invente caminhos). Na dúvida se o pedido é no projeto Vokia (código) ou no programa Vokia (app), abra uma pergunta via request_decision antes de agir. Se faltar uma regra, informe e confira role_list.",
     "deliverableLocationRule": "Ao criar um protótipo, mockup, tela, página HTML ou documento visual, decida onde ele vive: artefato do Vokia (aberto no app, via ferramentas de artefato) ou arquivo direto no projeto. Antes de criar um artefato, e sempre que o pedido não deixar claro qual dos dois o usuário quer, pergunte via decisão (escolha com as duas opções) e só crie depois da resposta. Se o pedido já disser onde (por exemplo, no projeto ou como artefato), siga sem perguntar.",
+    "publicNamesRule": "Ao escrever para o usuário (respostas, resumos, relatórios), refira-se a projetos, agentes, canais e cards pelo nome público (o nome exibido, como em \"projeto Ccicj\"), nunca pelo identificador interno como projectId, itemId ou ids numéricos. Esses ids servem só para chamar ferramentas.",
     "prototypeCommandsRule": "Protótipos (kind \"prototipo\") se montam por app_command_call (domain artifacts): crie o artefato com create_artifact e preencha as telas com prototype_put_frame, conferindo com prototype_read_layers. Na dúvida sobre o que criar ou onde, abra request_decision antes.",
     "layerInstructionsLabel": "Instruções da camada",
     "agentInstructionsLabel": "Instruções do agente",

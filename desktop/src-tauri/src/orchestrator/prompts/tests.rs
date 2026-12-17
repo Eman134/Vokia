@@ -6,7 +6,7 @@ use super::maestro::{
 };
 use super::role::{
     ADMIN_TOOLS_RULE, COORDINATION_RULE, COORDINATION_RULE_VOKIA_CLI, ROLE_INSTRUCTIONS_LABEL,
-    DELIVERABLE_LOCATION_RULE, PROTOTYPE_COMMANDS_RULE, ROLE_SOURCE_RULE, TOOLS_RULE, TOOLS_RULE_VOKIA_CLI,
+    DELIVERABLE_LOCATION_RULE, PROTOTYPE_COMMANDS_RULE, PUBLIC_NAMES_RULE, ROLE_SOURCE_RULE, TOOLS_RULE, TOOLS_RULE_VOKIA_CLI,
 };
 use super::step::describe_variable;
 use super::*;
@@ -689,10 +689,9 @@ fn regra_de_onde_criar_entregavel_vale_em_todos_os_modos_e_escopos() {
                 let prompt = role(
                     profile, None, "Roster.", None, "Contexto.", mode, scope, None, Locale::EnUs,
                 );
-                assert!(
-                    prompt.contains(DELIVERABLE_LOCATION_RULE.get(Locale::EnUs)),
-                    "{prompt}"
-                );
+                for rule in [DELIVERABLE_LOCATION_RULE, PUBLIC_NAMES_RULE] {
+                    assert!(prompt.contains(rule.get(Locale::EnUs)), "{prompt}");
+                }
             }
         }
     });
