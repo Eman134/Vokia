@@ -18,7 +18,7 @@ import ArtifactDocumentTabs from './document/ArtifactDocumentTabs.vue'
 import ArtifactFormatToolbar from './document/ArtifactFormatToolbar.vue'
 import ArtifactVersionsPanel from './document/ArtifactVersionsPanel.vue'
 import { useArtifactDocumentState } from './document/useArtifactDocumentState'
-import { fileNameOf, fileUrlOf, isTemporaryArtifactPath, mediaKindOf } from './preview/artifactMedia'
+import { fileNameOf, fileUrlOf, isImageArtifact, isTemporaryArtifactPath, mediaKindOf } from './preview/artifactMedia'
 import { useArtifacts } from './useArtifacts'
 import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
 
@@ -51,6 +51,7 @@ const currentGroupName = computed(() => {
 })
 
 const fileKind = computed(() => mediaKindOf(props.document.filePath))
+const editable = computed(() => !isImageArtifact(props.document.filePath))
 const fileUrl = computed(() => fileUrlOf(props.document.filePath))
 const fileName = computed(() => fileNameOf(props.document.filePath))
 const isTempFile = computed(() => isTemporaryArtifactPath(props.document.filePath))
@@ -134,7 +135,24 @@ async function remove(): Promise<void> {
         </nav>
 
         <div class="flex shrink-0 flex-wrap items-center gap-1.5">
-          <span class="inline-flex items-center gap-1.5 px-1.5 text-tiny text-muted" data-testid="artifact-save-status">
+          <span
+            v-if="isTempFile"
+            class="inline-flex items-center gap-1.5 rounded-full bg-warn-soft px-2 py-0.5 text-tiny font-medium text-warn-text"
+            data-testid="artifact-temp-badge"
+          >
+            {{ t('artifacts.cardPreview.temporary') }}
+          </span>
+          <UiButton
+            v-if="isTempFile"
+            variant="primary"
+            size="sm"
+            :disabled="persistingFile"
+            data-testid="artifact-persist-file"
+            @press="persistFile"
+          >
+            {{ persistingFile ? t('artifacts.cardPreview.saving') : t('artifacts.cardPreview.saveToArtifacts') }}
+          </UiButton>
+          <span v-else class="inline-flex items-center gap-1.5 px-1.5 text-tiny text-muted" data-testid="artifact-save-status">
             <span class="size-1.5 rounded-full bg-ok" aria-hidden="true" />
             {{ artifacts.saving ? t('common.saving') : t('artifacts.document.savedStatus') }}
           </span>
@@ -161,7 +179,7 @@ async function remove(): Promise<void> {
           <UiButton variant="quiet" size="sm" data-testid="artifact-open-conversation" @press="state.goToConversation">
             {{ t('artifacts.document.conversation') }}
           </UiButton>
-          <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-edit" @press="emit('edit')">
+          <UiButton v-if="editable" variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-edit" @press="emit('edit')">
             {{ t('common.edit') }}
           </UiButton>
           <ArtifactDocumentOptionsMenu
@@ -228,8 +246,8 @@ async function remove(): Promise<void> {
     />
 
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <ArtifactFormatToolbar @apply="state.applyFormat" />
-      <div class="flex items-center gap-1.5">
+      <ArtifactFormatToolbar v-if="state.inlineEditing.value" @apply="state.applyFormat" />
+      <div class="ml-auto flex items-center gap-1.5">
         <template v-if="state.inlineEditing.value">
           <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" @press="state.cancelInlineEdit">
             {{ t('common.cancel') }}
@@ -238,7 +256,7 @@ async function remove(): Promise<void> {
             {{ t('common.save') }}
           </UiButton>
         </template>
-        <UiButton v-else variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-inline-edit" @press="state.startInlineEdit">
+        <UiButton v-else-if="editable" variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-inline-edit" @press="state.startInlineEdit">
           {{ t('artifacts.document.editTabContent') }}
         </UiButton>
       </div>
@@ -247,29 +265,10 @@ async function remove(): Promise<void> {
     <section v-if="document.filePath" :aria-label="t('artifacts.document.referencedFileAria')" class="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface-2 p-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5">
-            <p class="truncate text-control font-medium text-ink" :title="fileName">{{ fileName }}</p>
-            <span
-              v-if="isTempFile"
-              class="shrink-0 rounded-full bg-warn-soft px-1.5 py-0.5 text-tiny font-medium text-warn-text"
-              data-testid="artifact-temp-badge"
-            >
-              {{ t('artifacts.cardPreview.temporary') }}
-            </span>
-          </div>
+          <p class="truncate text-control font-medium text-ink" :title="fileName">{{ fileName }}</p>
           <p class="truncate font-mono text-tiny text-muted" :title="document.filePath">{{ document.filePath }}</p>
         </div>
         <div class="flex shrink-0 flex-wrap gap-2">
-          <UiButton
-            v-if="isTempFile"
-            variant="primary"
-            size="sm"
-            :disabled="persistingFile"
-            data-testid="artifact-persist-file"
-            @press="persistFile"
-          >
-            {{ persistingFile ? t('artifacts.cardPreview.saving') : t('artifacts.cardPreview.saveToArtifacts') }}
-          </UiButton>
           <UiButton variant="quiet" size="sm" @press="openFile">{{ t('artifacts.document.openFile') }}</UiButton>
           <UiButton variant="quiet" size="sm" @press="revealFile">{{ t('artifacts.document.revealFile') }}</UiButton>
         </div>

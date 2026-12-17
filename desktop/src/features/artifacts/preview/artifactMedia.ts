@@ -22,6 +22,11 @@ export function mediaKindOf(filePath: string | undefined | null): ArtifactMediaK
   return 'other'
 }
 
+// Imagem é só para ver: nenhuma tela oferece edição dela.
+export function isImageArtifact(filePath: string | undefined | null): boolean {
+  return mediaKindOf(filePath) === 'image'
+}
+
 export function fileUrlOf(filePath: string | undefined | null): string {
   return filePath ? convertFileSrc(filePath) : ''
 }

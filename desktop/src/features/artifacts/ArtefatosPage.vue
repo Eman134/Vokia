@@ -35,6 +35,7 @@ import { useEntryPresentation } from './page/useEntryPresentation'
 import { useOpenedArtifact } from './page/useOpenedArtifact'
 import PlanArtifact from './PlanArtifact.vue'
 import PlanImportDialog from './PlanImportDialog.vue'
+import { isImageArtifact } from './preview/artifactMedia'
 import { useArtifacts } from './useArtifacts'
 
 const PROTOTYPE_KIND = 'prototipo'
@@ -215,7 +216,7 @@ function saved(document: ArtifactDocument): void {
       v-if="actions.menu.value"
       :x="actions.menu.value.x"
       :y="actions.menu.value.y"
-      :can-edit="Boolean(actions.menu.value.entry.document)"
+      :can-edit="Boolean(actions.menu.value.entry.document) && !isImageArtifact(actions.menu.value.entry.document?.filePath)"
       :archived="Boolean(actions.menu.value.entry.archivedAt)"
       @close="actions.close"
       @open="actions.open"
