@@ -13,15 +13,13 @@ import { agentName } from '../team/agents'
 import { composerDraftKey, useConversationDrafts } from '../team/useConversationDrafts'
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
-import { deletePrototypeFrame, editPrototypeLayers, putPrototypeFrame } from './prototypeApi'
+import { deletePrototypeFrame, putPrototypeFrame, setPrototypeTokens } from './prototypeApi'
 import type { HtmlElementSelection } from './prototypeHtmlBridge'
 import PrototypeHtmlFrame from './PrototypeHtmlFrame.vue'
 import PrototypeInlineEditBox from './PrototypeInlineEditBox.vue'
-import PrototypeNodeView from './PrototypeNodeView.vue'
 import {
   defaultHtmlTemplate,
   DEVICE_PRESETS,
-  exportNodeToVueSnippet,
   parsePrototypeBody,
   type PrototypeDevice,
   type PrototypeFrame,
@@ -96,23 +94,6 @@ const assignees = computed(() => {
   return names
 })
 
-function onSelectNode(payload: { frameId: string; layerId: string; tag: string; element: HTMLElement }): void {
-  if (tool.value !== 'select') return
-  selectedHtmlContext.value = null
-  selectedFrameId.value = payload.frameId
-  selectedLayerId.value = payload.layerId
-  selectedTag.value = payload.tag
-  const stage = stageRef.value
-  if (stage) {
-    const elRect = payload.element.getBoundingClientRect()
-    const stageRect = stage.getBoundingClientRect()
-    editBoxPos.value = {
-      x: Math.max(20, (elRect.left - stageRect.left) / zoomScale.value),
-      y: (elRect.bottom - stageRect.top) / zoomScale.value + 12,
-    }
-  }
-}
-
 function onSelectHtmlElement(payload: { selection: HtmlElementSelection; iframeRect: DOMRect }): void {
   if (tool.value !== 'select') return
   const { selection, iframeRect } = payload
@@ -178,11 +159,11 @@ async function saveTokens(): Promise<void> {
   const frameId = proto.value.frames[0]?.id
   if (!projectId || !frameId) return
   try {
-    const updated = await editPrototypeLayers(
+    const updated = await setPrototypeTokens(
       projectId,
       props.document.id,
       frameId,
-      [{ op: 'set_tokens', tokens: { ...localTokens.value } }],
+      { ...localTokens.value },
       { author: 'user', label: 'Tokens' },
     )
     emit('updated', updated)
@@ -298,11 +279,9 @@ async function saveCodeDrawer(): Promise<void> {
 }
 
 function onSubmitInlineEdit(payload: { assignee: string; prompt: string }): void {
-  if (!selectedFrameId.value || !selectedLayerId.value) return
+  if (!selectedFrameId.value || !selectedHtmlContext.value) return
   const htmlCtx = selectedHtmlContext.value
-  const text = htmlCtx
-    ? `@${payload.assignee} no protótipo [${props.document.title}](artifact://${props.document.id}) (frame \`${selectedFrameId.value}\`, elemento \`${htmlCtx.selector}\` <${htmlCtx.tag}>${htmlCtx.text ? ` "${htmlCtx.text}"` : ''}): ${payload.prompt}\n\nAtualize o HTML completo do frame usando \`prototype_put_frame\` (parâmetro \`html\`).`
-    : `@${payload.assignee} no protótipo [${props.document.title}](artifact://${props.document.id}) (frame \`${selectedFrameId.value}\`, camada \`#${selectedLayerId.value}\`): ${payload.prompt}`
+  const text = `@${payload.assignee} no protótipo [${props.document.title}](artifact://${props.document.id}) (frame \`${selectedFrameId.value}\`, elemento \`${htmlCtx.selector}\` <${htmlCtx.tag}>${htmlCtx.text ? ` "${htmlCtx.text}"` : ''}): ${payload.prompt}\n\nAtualize o HTML completo do frame usando \`prototype_put_frame\` (parâmetro \`html\`).`
   const key = composerDraftKey('conversation', projects.selected?.id ?? null, feed.screen)
   drafts.setText(key, text)
   feed.notify(t('prototype.sentToAssignee', { agent: payload.assignee, layer: selectedLayerId.value }))
@@ -315,13 +294,9 @@ async function copyFrameHtml(frameId?: string): Promise<void> {
     (frameId ? proto.value.frames.find((f) => f.id === frameId) : undefined) ??
     proto.value.frames.find((f) => f.id === selectedFrameId.value) ??
     proto.value.frames[0]
-  if (!frame) return
-  const code =
-    frame.html ??
-    (frame.rootIds[0] ? exportNodeToVueSnippet(frame, selectedLayerId.value ?? frame.rootIds[0]) : '')
-  if (!code) return
+  if (!frame?.html) return
   try {
-    await navigator.clipboard.writeText(code)
+    await navigator.clipboard.writeText(frame.html)
     feed.notify(t('prototype.copiedHtml', { title: frame.title }))
   } catch {
     feed.notify(t('prototype.copyFailed'))
@@ -331,10 +306,7 @@ async function copyFrameHtml(frameId?: string): Promise<void> {
 function createBacklogCard(): void {
   const frame = proto.value.frames.find((f) => f.id === selectedFrameId.value) ?? proto.value.frames[0]
   const target = selectedLayerId.value ? `${frame?.title ?? ''} (${selectedLayerId.value})`.trim() : frame?.title ?? props.document.title
-  const code =
-    selectedHtmlContext.value?.outerHtml ??
-    frame?.html ??
-    (frame && selectedLayerId.value ? exportNodeToVueSnippet(frame, selectedLayerId.value) : '')
+  const code = selectedHtmlContext.value?.outerHtml ?? frame?.html ?? ''
   backlog.startRequest({
     title: t('prototype.cardTitle', { target }),
     description: `[${props.document.title}](artifact://${props.document.id}) — ${target}${code ? `\n\n\`\`\`html\n${code.slice(0, 3000)}\n\`\`\`` : ''}`,
@@ -402,63 +374,27 @@ function createBacklogCard(): void {
         </div>
       </div>
 
-      <!-- Palco infinito com múltiplos frames HTML (e fallback legado de nós) -->
+      <!-- Palco infinito com múltiplos frames HTML -->
       <div
         ref="stageRef"
         class="relative flex min-w-max items-start gap-10 p-10 pb-36"
         :style="{ transform: `translate(${panX}px, ${panY}px) scale(${zoomScale})`, transformOrigin: '0 0' }"
       >
-        <template v-for="frame in proto.frames" :key="frame.id">
-          <PrototypeHtmlFrame
-            v-if="frame.html !== undefined"
-            :frame="frame"
-            :tokens="localTokens"
-            :inspect-mode="tool === 'select'"
-            :code-open="codeFrameId === frame.id"
-            :can-delete="proto.frames.length > 1"
-            @select="onSelectHtmlElement"
-            @resize="resizeFrame"
-            @toggle-code="toggleCodeDrawer"
-            @copy-html="copyFrameHtml"
-            @duplicate="duplicateFrame"
-            @delete="removeFrame"
-          />
-
-          <div v-else class="flex flex-col gap-2">
-            <div class="flex items-center justify-between px-0.5 text-[11.5px] font-medium text-muted">
-              <span>{{ frame.title }}</span>
-              <span class="font-mono text-[10.5px] text-faint">{{ frame.width }} × {{ frame.height }}</span>
-            </div>
-            <div
-              data-proto-frame
-              class="flex flex-col rounded-md border border-line p-5 shadow-bar"
-              :style="{
-                width: `${frame.width}px`,
-                minHeight: `${frame.height}px`,
-                gap: `${localTokens.gap}px`,
-                '--p-radius': `${localTokens.radius}px`,
-                '--p-bg': localTokens.theme === 'dark' ? '#18181b' : '#ffffff',
-                '--p-surface': localTokens.theme === 'dark' ? '#232328' : '#f8f7f4',
-                '--p-ink': localTokens.theme === 'dark' ? '#f4f4f5' : '#18181b',
-                '--p-muted': localTokens.theme === 'dark' ? '#a1a1aa' : '#64646f',
-                '--p-line': localTokens.theme === 'dark' ? '#32323a' : '#e4e2dc',
-                '--p-accent': localTokens.theme === 'dark' ? '#f58a5b' : '#c94a1d',
-                background: 'var(--p-bg)',
-                color: 'var(--p-ink)',
-              }"
-            >
-              <PrototypeNodeView
-                v-for="rootId in frame.rootIds"
-                :key="rootId"
-                :frame="frame"
-                :node-id="rootId"
-                :selected-layer-id="selectedLayerId"
-                :selected-frame-id="selectedFrameId"
-                @select="onSelectNode"
-              />
-            </div>
-          </div>
-        </template>
+        <PrototypeHtmlFrame
+          v-for="frame in proto.frames"
+          :key="frame.id"
+          :frame="frame"
+          :tokens="localTokens"
+          :inspect-mode="tool === 'select'"
+          :code-open="codeFrameId === frame.id"
+          :can-delete="proto.frames.length > 1"
+          @select="onSelectHtmlElement"
+          @resize="resizeFrame"
+          @toggle-code="toggleCodeDrawer"
+          @copy-html="copyFrameHtml"
+          @duplicate="duplicateFrame"
+          @delete="removeFrame"
+        />
 
         <PrototypeInlineEditBox
           v-if="selectedLayerId && editBoxPos"

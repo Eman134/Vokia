@@ -4,15 +4,6 @@ export interface PrototypeTokens {
   theme: 'light' | 'dark'
 }
 
-export interface PrototypeNode {
-  type?: string
-  tag: string
-  name: string
-  text?: string
-  style?: Record<string, string>
-  children?: string[]
-}
-
 export type PrototypeDevice = 'desktop' | 'laptop' | 'tablet' | 'mobile' | 'custom'
 
 export interface DevicePreset {
@@ -38,9 +29,7 @@ export interface PrototypeFrame {
   x: number
   y: number
   revision: number
-  rootIds: string[]
-  nodes: Record<string, PrototypeNode>
-  html?: string
+  html: string
   device?: PrototypeDevice
 }
 
@@ -48,28 +37,6 @@ export interface PrototypeDocument {
   schemaVersion: number
   tokens: PrototypeTokens
   frames: PrototypeFrame[]
-}
-
-const ALLOWED_TAGS = new Set([
-  'div', 'section', 'article', 'header', 'footer', 'nav', 'main', 'aside',
-  'h1', 'h2', 'h3', 'h4', 'p', 'span', 'button', 'ul', 'ol', 'li', 'label', 'hr',
-])
-
-const BLOCKED_CSS_VALUE = /url\s*\(\s*['"]?\s*(?:https?:|javascript:|data:text\/html)|expression\s*\(|@import/i
-
-export function safePrototypeTag(tag: string | undefined): string {
-  const lower = (tag ?? 'div').trim().toLowerCase()
-  return ALLOWED_TAGS.has(lower) ? lower : 'div'
-}
-
-export function sanitizePrototypeStyle(style?: Record<string, string>): Record<string, string> {
-  if (!style) return {}
-  const clean: Record<string, string> = {}
-  for (const [key, value] of Object.entries(style)) {
-    if (typeof value !== 'string' || BLOCKED_CSS_VALUE.test(value)) continue
-    clean[key] = value
-  }
-  return clean
 }
 
 export function defaultHtmlTemplate(title = 'New Screen'): string {
@@ -143,8 +110,6 @@ export function defaultPrototypeDocument(): PrototypeDocument {
         x: 0,
         y: 0,
         revision: 1,
-        rootIds: [],
-        nodes: {},
         device: 'laptop',
         html: defaultHtmlTemplate('Main Screen'),
       },
@@ -153,41 +118,29 @@ export function defaultPrototypeDocument(): PrototypeDocument {
 }
 
 export function defaultPrototypeBody(): string {
-  return JSON.stringify(defaultPrototypeDocument())
+  return JSON.stringify(defaultPrototypeDocument(), null, 2)
 }
 
-export function parsePrototypeBody(body: string): PrototypeDocument {
+export function parsePrototypeBody(body: string | undefined | null): PrototypeDocument {
+  if (!body || !body.trim()) return defaultPrototypeDocument()
   try {
     const parsed = JSON.parse(body) as Partial<PrototypeDocument>
-    if (Array.isArray(parsed.frames) && parsed.frames.length > 0) {
-      return {
-        schemaVersion: parsed.schemaVersion ?? 1,
-        tokens: {
-          radius: parsed.tokens?.radius ?? 10,
-          gap: parsed.tokens?.gap ?? 14,
-          theme: parsed.tokens?.theme === 'dark' ? 'dark' : 'light',
-        },
-        frames: parsed.frames,
-      }
+    const frames = Array.isArray(parsed.frames) && parsed.frames.length > 0
+      ? parsed.frames.map((frame) => ({
+          ...frame,
+          html: typeof frame.html === 'string' ? frame.html : defaultHtmlTemplate(frame.title || 'Screen'),
+        }))
+      : defaultPrototypeDocument().frames
+    return {
+      schemaVersion: parsed.schemaVersion ?? 2,
+      tokens: {
+        radius: parsed.tokens?.radius ?? 10,
+        gap: parsed.tokens?.gap ?? 14,
+        theme: parsed.tokens?.theme === 'dark' ? 'dark' : 'light',
+      },
+      frames,
     }
   } catch {
-    // Fallback para documento padrão caso o corpo esteja vazio ou malformado.
+    return defaultPrototypeDocument()
   }
-  return defaultPrototypeDocument()
-}
-
-export function exportNodeToVueSnippet(frame: PrototypeFrame, nodeId: string, indent = 0): string {
-  const node = frame.nodes[nodeId]
-  if (!node) return ''
-  const pad = '  '.repeat(indent)
-  const tag = safePrototypeTag(node.tag)
-  const styleEntries = Object.entries(sanitizePrototypeStyle(node.style))
-  const styleAttr = styleEntries.length > 0
-    ? ` style="${styleEntries.map(([k, v]) => `${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}: ${v}`).join('; ')}"`
-    : ''
-  const children = (node.children ?? []).map((cid) => exportNodeToVueSnippet(frame, cid, indent + 1)).filter(Boolean)
-  if (children.length === 0) {
-    return `${pad}<${tag} data-layer="${nodeId}"${styleAttr}>${node.text ?? ''}</${tag}>`
-  }
-  return `${pad}<${tag} data-layer="${nodeId}"${styleAttr}>\n${children.join('\n')}\n${pad}</${tag}>`
 }

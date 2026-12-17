@@ -305,6 +305,7 @@
     "readyForReview": "Ready for Review ({count})",
     "blockingFailures": "Blocking failures ({count})",
     "otherProjectDecisions": "Decisions in other projects ({count})",
+    "markOk": "Mark OK",
     "openCard": "Open card",
     "openProject": "Switch to project",
     "tabs": {
