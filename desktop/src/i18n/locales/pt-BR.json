@@ -4330,6 +4330,8 @@
       "tagsPlaceholder": "separe com vírgula (opcional)",
       "bodyLabel": "Corpo",
       "bodyModeLabel": "Modo do corpo",
+      "requestLabel": "Pedido",
+      "requestPlaceholder": "Ex.: Uma tela de login com e-mail, senha e botão \"Entrar\", em tons escuros",
       "previewEmpty": "Nada para mostrar ainda.",
       "conflictMessage": "Este artefato foi alterado por outra pessoa ou agente depois que você abriu a edição. Recarregue para ver a versão atual.",
       "reload": "Recarregar",

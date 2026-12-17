@@ -9,8 +9,8 @@ const FIT_MAX_ZOOM = 1
 const PRIMARY_BUTTON_MASK = 1
 const MIDDLE_BUTTON_MASK = 4
 
-// O botão do meio sempre move a tela; o esquerdo só na ferramenta Mão. Ctrl/⌘ + roda dá zoom em torno do cursor,
-// inclusive sobre um frame (a ponte do iframe repassa a roda).
+// O botão do meio sempre move a tela; o esquerdo só na ferramenta Mão. A roda move a tela e Ctrl/⌘ + roda dá zoom em
+// torno do cursor; sobre um frame a roda rola o conteúdo dele e só o zoom é repassado pela ponte do iframe.
 export function useCanvasCamera(stage: Ref<HTMLElement | undefined>) {
   const editor = usePrototypeEditor()
   const panX = ref(0)
@@ -68,9 +68,9 @@ export function useCanvasCamera(stage: Ref<HTMLElement | undefined>) {
   }
 
   function onWheel(event: WheelEvent): void {
-    if (!event.ctrlKey && !event.metaKey) return
     event.preventDefault()
-    zoomAt(event.clientX, event.clientY, event.deltaY)
+    if (event.ctrlKey || event.metaKey) zoomAt(event.clientX, event.clientY, event.deltaY)
+    else panBy(-event.deltaX, -event.deltaY)
   }
 
   // Enquadra o palco inteiro na área visível, centralizado.

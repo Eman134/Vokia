@@ -4330,6 +4330,8 @@
       "tagsPlaceholder": "comma-separated (optional)",
       "bodyLabel": "Body",
       "bodyModeLabel": "Body mode",
+      "requestLabel": "Request",
+      "requestPlaceholder": "e.g. A login screen with email, password and a \"Sign in\" button, in dark tones",
       "previewEmpty": "Nothing to show yet.",
       "conflictMessage": "This artifact was modified by someone else or an agent after you opened it. Reload to see the current version.",
       "reload": "Reload",

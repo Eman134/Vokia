@@ -23,7 +23,9 @@ const WRITE_TAB = 'escrever'
 const PREVIEW_TAB = 'preview'
 const TAG_SEPARATOR = ','
 const BODY_ROWS = 14
-const FIRST_FIELD_SELECTOR = 'input'
+const FIRST_FIELD_SELECTOR = 'input, textarea'
+const PROTOTYPE_KIND: ArtifactKindId = 'prototipo'
+const REQUEST_ROWS = 6
 const LABEL_CLASSES = 'text-label font-medium text-muted'
 const CONTROL_CLASSES =
   `w-full min-w-0 rounded-md border border-line bg-surface px-3 text-control text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
@@ -38,6 +40,7 @@ const artifacts = useArtifacts()
 const projects = useProjects()
 const titleId = useId()
 const titleFieldId = useId()
+const requestFieldId = useId()
 const summaryFieldId = useId()
 const tagsFieldId = useId()
 const groupFieldId = useId()
@@ -70,29 +73,40 @@ const tagsText = ref(tagsToText(props.document?.tags ?? []))
 const groupId = ref(props.document?.groupId ?? '')
 const filePath = ref(props.document?.filePath ?? '')
 const body = ref(props.document?.body ?? templateOf(initialKind))
+const request = ref('')
 const tab = ref<BodyTab>(WRITE_TAB)
 const askingDiscard = ref(false)
 // A base da gravação: com ela o backend recusa a edição se outra pessoa ou agente alterou o artefato antes.
 const baseline = ref({ updatedAt: props.document?.updatedAt, snapshot: snapshotOf() })
 let lastTemplate = props.document ? '' : templateOf(initialKind)
 
+// Ao criar, trocar de tipo ou deixar o corpo igual ao template não é alteração do usuário.
 function snapshotOf(): string {
+  const pristineBody = !editing.value && body.value === templateOf(kind.value)
   return JSON.stringify([
-    kind.value,
+    editing.value ? kind.value : '',
+    request.value.trim(),
     title.value.trim(),
     summary.value,
     filePath.value.trim(),
     textToTags(tagsText.value),
     groupId.value,
-    body.value,
+    pristineBody ? '' : body.value,
   ])
 }
 
+function titleOfRequest(text: string): string {
+  return text.trim().split('\n')[0].slice(0, EDITOR_TITLE_MAX_CHARS).trim()
+}
+
 const dirty = computed(() => snapshotOf() !== baseline.value.snapshot)
+const promptOnly = computed(() => !editing.value && kind.value === PROTOTYPE_KIND)
 const isFileKind = computed(() => kind.value === 'arquivo' || filePath.value.trim() !== '')
-const canSubmit = computed(
-  () => !artifacts.saving && title.value.trim() !== '' && (kind.value !== 'arquivo' || filePath.value.trim() !== ''),
-)
+const canSubmit = computed(() => {
+  if (artifacts.saving) return false
+  if (promptOnly.value) return request.value.trim() !== ''
+  return title.value.trim() !== '' && (kind.value !== 'arquivo' || filePath.value.trim() !== '')
+})
 const tabOptions = computed(() => [
   { label: t('artifacts.editor.write'), value: WRITE_TAB },
   { label: t('artifacts.editor.preview'), value: PREVIEW_TAB },
@@ -157,9 +171,9 @@ async function submit(): Promise<void> {
       })
     : await artifacts.create({
         kind: kind.value,
-        title: title.value.trim(),
-        summary: summary.value,
-        body: body.value,
+        title: promptOnly.value ? titleOfRequest(request.value) : title.value.trim(),
+        summary: promptOnly.value ? request.value.trim() : summary.value,
+        body: promptOnly.value ? templateOf(kind.value) : body.value,
         ...(trimmedFilePath !== '' ? { filePath: trimmedFilePath } : {}),
         tags,
         ...(groupId.value !== '' ? { groupId: groupId.value } : {}),
@@ -204,6 +218,19 @@ async function reload(): Promise<void> {
         <UiSegmented v-model="kind" :options="kindOptions" :label="t('artifacts.editor.kindLabel')" wrap />
       </div>
 
+      <label v-if="promptOnly" class="flex flex-col gap-1.5" :for="requestFieldId">
+        <span :class="LABEL_CLASSES">{{ t('artifacts.editor.requestLabel') }}</span>
+        <textarea
+          :id="requestFieldId"
+          v-model="request"
+          data-testid="artifact-request"
+          :rows="REQUEST_ROWS"
+          :placeholder="t('artifacts.editor.requestPlaceholder')"
+          :class="[CONTROL_CLASSES, 'py-2']"
+        />
+      </label>
+
+      <template v-if="!promptOnly">
       <label class="flex flex-col gap-1.5" :for="titleFieldId">
         <span class="flex items-baseline justify-between gap-3">
           <span :class="LABEL_CLASSES">{{ t('artifacts.editor.titleLabel') }}</span>
@@ -290,6 +317,7 @@ async function reload(): Promise<void> {
           <p v-else class="text-small text-muted">{{ t('artifacts.editor.previewEmpty') }}</p>
         </div>
       </div>
+      </template>
 
       <div v-if="artifacts.conflict" class="flex min-w-0 flex-wrap items-center gap-3 rounded-md bg-surface-2 py-2 pl-3.5 pr-2 text-caption text-ink" role="alert">
         <p class="min-w-0 flex-1">{{ t('artifacts.editor.conflictMessage') }}</p>
