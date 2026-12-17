@@ -76,6 +76,16 @@ export function useFeedTimeline(feed: Ref<FeedEntry[]>, screen: Ref<Conversation
     return extras
   }
 
+  // O agente já cita o artefato (cartão ou link) na própria mensagem: o item da execução repetiria o mesmo artefato.
+  function presentedInMessages(entries: readonly FeedEntry[], artifactId: string): boolean {
+    return entries.some(
+      (entry) =>
+        'text' in entry &&
+        typeof entry.text === 'string' &&
+        entry.text.includes(artifactId),
+    )
+  }
+
   const timeline = computed<TimelineItem[]>(() => {
     const partition = threadPartition.value
     if (partition !== null) {
@@ -84,7 +94,7 @@ export function useFeedTimeline(feed: Ref<FeedEntry[]>, screen: Ref<Conversation
       const extras = [
         ...executionExtras(
           cards.map((card) => card.execution),
-          cards.flatMap((card) => card.artifacts),
+          cards.flatMap((card) => card.artifacts).filter((artifact) => !presentedInMessages(partition.visible, artifact.id)),
         ),
         ...decisionExtras(screen.value, hasLiveRunCard),
       ].sort((a, b) => a.time - b.time)
