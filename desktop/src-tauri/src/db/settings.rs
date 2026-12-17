@@ -61,6 +61,8 @@ pub const GRANT_SESSION: &str = "session";
 pub const GRANT_ONCE: &str = "once";
 const PERMISSION_GRANT_VALUES: &[&str] = &[GRANT_SESSION, GRANT_ONCE];
 const AUTO_TRIAGE_VALUES: &[&str] = &["true", "false"];
+const SETTING_PROVIDER_AUTO_UPDATE: &str = "provider_auto_update";
+const SETTING_PROVIDER_AUTO_UPDATE_BLOCKED: &str = "provider_auto_update_blocked";
 const SETTING_AVATAR_PROFILES: &str = "avatar_profiles";
 const SETTING_USER_NAME: &str = "user_name";
 const SETTING_USER_AVATAR: &str = "user_avatar";
@@ -133,6 +135,8 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
         SettingRule::OneOf(MEMORY_GRAPH_DETAIL_VALUES),
     ),
     (SETTING_NOTIFICATIONS_ENABLED, SettingRule::OneOf(BOOL_VALUES)),
+    (SETTING_PROVIDER_AUTO_UPDATE, SettingRule::OneOf(BOOL_VALUES)),
+    (SETTING_PROVIDER_AUTO_UPDATE_BLOCKED, SettingRule::Json),
     (SETTING_ROUTING_TABLE, SettingRule::Json),
     (SETTING_ECONOMY_CONFIG, SettingRule::Json),
     (SETTING_STEP_OVERRIDES, SettingRule::Json),
@@ -156,6 +160,7 @@ const SETTING_DEFAULTS: &[(&str, &str)] = &[
     (SETTING_LEARNING_MODE, LEARNING_MODE_ASK),
     (SETTING_LEARNING_TURN_CADENCE, "20"),
     (SETTING_NOTIFICATIONS_ENABLED, "true"),
+    (SETTING_PROVIDER_AUTO_UPDATE, "true"),
     (SETTING_ECONOMY_LEVEL, ECONOMY_LEVEL_NORMAL),
     (SETTING_AUTO_COMPACT_PERCENT, "70"),
     (SETTING_ECONOMY_AUTO, ECONOMY_AUTO_ASK),
@@ -309,4 +314,18 @@ fn is_valid_setting(key: &str, value: &str) -> bool {
     SETTINGS_SCHEMA
         .iter()
         .any(|(known, rule)| *known == key && rule.accepts(value))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_valid_setting, SETTING_DEFAULTS};
+
+    #[test]
+    fn atualizacao_automatica_de_provedores_vale_por_padrao_e_valida_os_valores() {
+        assert!(SETTING_DEFAULTS.contains(&("provider_auto_update", "true")));
+        assert!(is_valid_setting("provider_auto_update", "false"));
+        assert!(!is_valid_setting("provider_auto_update", "maybe"));
+        assert!(is_valid_setting("provider_auto_update_blocked", r#"["codex"]"#));
+        assert!(!is_valid_setting("provider_auto_update_blocked", "codex"));
+    }
 }

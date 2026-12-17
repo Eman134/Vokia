@@ -430,15 +430,11 @@ pub async fn install_provider_update(
             current_version: previous_version,
             models: provider.models,
             output: combined_output.clone(),
-            error: Some(if combined_output.is_empty() {
-                crate::i18n::format(
-                    locale,
-                    "providerUpdates.commandFailed",
-                    &[("command", &plan.display_command)],
-                )
-            } else {
-                combined_output
-            }),
+            error: Some(crate::i18n::format(
+                locale,
+                "providerUpdates.manualUpdateRequired",
+                &[("label", &provider.label), ("command", &plan.display_command)],
+            )),
         });
     }
 

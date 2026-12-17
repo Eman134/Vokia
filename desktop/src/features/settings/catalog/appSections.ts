@@ -39,6 +39,7 @@ export const ACTION_BAR_SECTION = section(SECTION_IDS.actionBar, `${ACTION_BAR}.
 
 export const UPDATES_SECTION = section(SECTION_IDS.updates, `${UPDATES}.description`, [
   row(`${UPDATES}.installedVersion`, { kind: 'app-version' }, `${UPDATES}.installedVersionHint`),
+  row(`${UPDATES}.providerAutoUpdate`, { kind: 'provider-auto-update' }, `${UPDATES}.providerAutoUpdateHint`),
   row('updater.toast.checkIntervalLabel', { kind: 'update-check-interval' }, 'updater.toast.checkIntervalHint'),
   row(`${UPDATES}.checkUpdate`, actionButton(`${UPDATES}.checkNow`, 'verificar-atualizacoes'), `${UPDATES}.checkUpdateHint`),
 ])

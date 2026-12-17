@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { onEvent } from '../team/eventRegistry'
 import { useRoster } from '../team/useRoster'
+import { useProviderAutoUpdate } from './useProviderAutoUpdate'
 import {
   autoConfigureProvider,
   buildSetupPrompt,
@@ -55,7 +56,14 @@ export const useProviders = defineStore('providers', () => {
   const setupOpen = ref(false)
   const setupInitialProvider = ref('')
 
-  const availableUpdates = computed(() => updates.value.filter((item) => item.hasUpdate))
+  const autoUpdate = useProviderAutoUpdate()
+
+  // Provedor bloqueado por falha some do aviso nas próximas aberturas, mas fica visível com o erro na sessão em que falhou.
+  const availableUpdates = computed(() =>
+    updates.value.filter(
+      (item) => item.hasUpdate && (!autoUpdate.blockedIds.value.includes(item.id) || item.id in updateErrors.value),
+    ),
+  )
   const showUpdatePopup = computed(
     () => !updatePopupDismissed.value && availableUpdates.value.length > 0,
   )
@@ -258,7 +266,8 @@ export const useProviders = defineStore('providers', () => {
         }
         updates.value = merged
       }
-      if (result.some((item) => item.hasUpdate)) {
+      await autoUpdate.releaseUpToDate(result.filter((item) => !item.hasUpdate).map((item) => item.id))
+      if (availableUpdates.value.length > 0) {
         updatePopupDismissed.value = false
       }
       return result
@@ -291,6 +300,8 @@ export const useProviders = defineStore('providers', () => {
           ...updateErrors.value,
           [id]: result.error || result.output || 'Update failed',
         }
+        // Se a gravação falhar, o aviso só volta na próxima abertura: não vale esconder o erro da instalação.
+        await autoUpdate.block(id).catch(() => {})
       }
       return result
     } catch (err) {
@@ -302,7 +313,7 @@ export const useProviders = defineStore('providers', () => {
   }
 
   async function installAllUpdates(): Promise<void> {
-    const targets = availableUpdates.value.map((item) => item.id)
+    const targets = availableUpdates.value.filter((item) => !(item.id in updateErrors.value)).map((item) => item.id)
     for (const id of targets) {
       await installUpdate(id).catch(() => {})
     }
@@ -319,7 +330,8 @@ export const useProviders = defineStore('providers', () => {
       await load()
       await checkStatus().catch(() => {})
       void discoverAllInstalled().catch(() => {})
-      void checkUpdates().catch(() => {})
+      await autoUpdate.load().catch(() => {})
+      if (autoUpdate.enabled.value) void checkUpdates().catch(() => {})
     } catch {
       // Falha pontual no startup não deve travar a UI.
     }

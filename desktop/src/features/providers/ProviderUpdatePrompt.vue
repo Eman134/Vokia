@@ -63,6 +63,7 @@ const appToastVisible = computed(
             </p>
           </div>
           <UiButton
+            v-if="!providers.updateErrors[item.id]"
             variant="primary"
             size="sm"
             :disabled="Boolean(providers.installingUpdates[item.id])"

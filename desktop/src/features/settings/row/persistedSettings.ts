@@ -7,6 +7,7 @@ import {
   LEARNING_TURN_CADENCE_SETTING_KEY,
   MEMORY_GRAPH_DETAIL_SETTING_KEY,
   NOTIFICATIONS_ENABLED_SETTING_KEY,
+  PROVIDER_AUTO_UPDATE_SETTING_KEY,
   USAGE_PAUSE_THRESHOLD_SETTING_KEY,
 } from '../settingsApi'
 import type { PersistedSettingSpec } from './usePersistedSetting'
@@ -64,6 +65,7 @@ export const CHOICE_SETTINGS = {
   'notifications-enabled': switchSpec(NOTIFICATIONS_ENABLED_SETTING_KEY, true, 'Notifications', 'settings.nativeNotificationsLabel'),
   'auto-pause-on-limit': switchSpec(AUTO_PAUSE_ON_LIMIT_SETTING_KEY, false, 'AutoPause', 'settings.autoPauseOnLimitLabel', 'auto-pause-on-limit-switch'),
   'continuation-enabled': switchSpec(CONTINUATION_ENABLED_SETTING_KEY, true, 'Continuation', 'settings.continuationEnabledLabel', 'continuation-enabled-switch'),
+  'provider-auto-update': switchSpec(PROVIDER_AUTO_UPDATE_SETTING_KEY, true, 'ProviderAutoUpdate', 'settings.providerAutoUpdateLabel', 'provider-auto-update-switch'),
   'permission-grant': {
     widget: 'segmented',
     key: PERMISSION_GRANT_KEY,

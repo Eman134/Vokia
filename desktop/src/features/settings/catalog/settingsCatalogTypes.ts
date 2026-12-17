@@ -23,6 +23,7 @@ export type SettingsControl =
   | { kind: 'learning-turn-cadence' }
   | { kind: 'memory-graph-detail' }
   | { kind: 'notifications-enabled' }
+  | { kind: 'provider-auto-update' }
   | { kind: 'update-check-interval' }
   | { kind: 'app-version' }
   | { kind: 'code'; values: readonly string[]; tone?: 'ok' | 'danger' }
