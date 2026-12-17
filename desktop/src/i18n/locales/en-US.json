@@ -3256,6 +3256,19 @@
       "planFallback": "Plan",
       "planReady": "Plan ready"
     },
+    "confirmations": {
+      "responsibleSet": "Responsible set",
+      "labelAdded": "Label added",
+      "labelRemoved": "Label removed",
+      "effortSet": "Effort set",
+      "styleSet": "Execution mode set",
+      "stagesCompleted": "Stages completed",
+      "planSaved": "Plan saved",
+      "criterionUpdated": "Criterion updated",
+      "summary": "{count} card updates",
+      "showDetails": "Show details",
+      "hideDetails": "Hide details"
+    },
     "appCommands": {
       "fallback": {
         "running": "Using command",

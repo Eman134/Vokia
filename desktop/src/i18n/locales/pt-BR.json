@@ -3256,6 +3256,19 @@
       "planFallback": "Plano",
       "planReady": "Plano pronto"
     },
+    "confirmations": {
+      "responsibleSet": "Responsável definido",
+      "labelAdded": "Etiqueta adicionada",
+      "labelRemoved": "Etiqueta removida",
+      "effortSet": "Esforço definido",
+      "styleSet": "Modo de execução definido",
+      "stagesCompleted": "Etapas concluídas",
+      "planSaved": "Plano gravado",
+      "criterionUpdated": "Critério atualizado",
+      "summary": "{count} atualizações em cards",
+      "showDetails": "Mostrar detalhes",
+      "hideDetails": "Ocultar detalhes"
+    },
     "appCommands": {
       "fallback": {
         "running": "Usando comando",
