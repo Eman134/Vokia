@@ -37,6 +37,8 @@ pub struct RoleDraft {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RoleEdit {
+    #[serde(default)]
+    pub name: Option<String>,
     pub description: String,
     pub instructions: String,
 }
@@ -107,20 +109,45 @@ impl RoleRegistry {
         Ok(loaded(&self.lock())?.clone())
     }
 
-    pub fn find(&self, name: &str) -> Result<Option<Role>, RoleError> {
-        let name = name.trim();
-        Ok(loaded(&self.lock())?
-            .iter()
-            .find(|role| role.name == name)
-            .cloned())
+    // O id é a referência estável; o nome só resolve perfis antigos, gravados antes de existir `role_id`.
+    pub fn resolve(&self, id: Option<&str>, name: &str) -> Result<Role, RoleError> {
+        let state = self.lock();
+        let roles = loaded(&state)?;
+        let id = id.map(str::trim).filter(|id| !id.is_empty());
+        let key = name_key(name);
+        id.and_then(|id| roles.iter().find(|role| role.id == id))
+            .or_else(|| roles.iter().find(|role| name_key(&role.name) == key))
+            .cloned()
+            .ok_or_else(|| RoleError::UnknownRole(name.trim().to_string()))
     }
 
-    pub fn ensure_exists(&self, name: &str) -> Result<(), RoleError> {
-        let name = name.trim();
-        if loaded(&self.lock())?.iter().any(|role| role.name == name) {
+    // Papel do perfil, se cadastrado: os agentes do elenco embutido podem usar um nome que o cadastro não tem.
+    pub fn of_profile(&self, profile: &AgentProfile) -> Result<Option<Role>, RoleError> {
+        match self.resolve(profile.role_id.as_deref(), &profile.role) {
+            Ok(role) => Ok(Some(role)),
+            Err(RoleError::UnknownRole(_)) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    // Perfis antigos guardam só o nome do papel: o cadastro passa a ter um papel para cada um deles.
+    pub fn adopt_missing(&self, profiles: &[AgentProfile]) -> Result<(), RoleError> {
+        let mut state = self.lock();
+        let roles = loaded_mut(&mut state)?;
+        let mut next = roles.clone();
+        let legacy: Vec<AgentProfile> = profiles.iter().filter(|profile| profile.role_id.is_none()).cloned().collect();
+        for role in seed_roles(&legacy) {
+            if next.iter().all(|known| name_key(&known.name) != name_key(&role.name)) {
+                let id = unique_id(&next, role.id);
+                next.push(Role { id, ..role });
+            }
+        }
+        if next.len() == roles.len() {
             return Ok(());
         }
-        Err(RoleError::UnknownRole(name.to_string()))
+        write_roles(&self.file, &next).map_err(RoleError::SaveFailed)?;
+        *roles = next;
+        Ok(())
     }
 
     pub fn create(&self, draft: &RoleDraft) -> Result<Role, RoleError> {
@@ -161,6 +188,16 @@ impl RoleRegistry {
             .ok_or_else(|| RoleError::NotFound(id.to_string()))?;
         let (description, instructions) = validated_texts(&edit.description, &edit.instructions)?;
         let mut next = roles.clone();
+        if let Some(name) = edit.name.as_deref().map(str::trim) {
+            if !is_valid_name(name) {
+                return Err(RoleError::InvalidName);
+            }
+            let key = name_key(name);
+            if roles.iter().any(|role| role.id != id && name_key(&role.name) == key) {
+                return Err(RoleError::NameInUse(name.to_string()));
+            }
+            next[index].name = name.to_string();
+        }
         next[index].description = description;
         next[index].instructions = instructions;
         let updated = next[index].clone();
@@ -180,7 +217,7 @@ impl RoleRegistry {
         let users: Vec<String> = team
             .profiles()
             .iter()
-            .filter(|profile| profile.role == role.name)
+            .filter(|profile| uses_role(profile, role))
             .map(|profile| profile.name.clone())
             .collect();
         if !users.is_empty() {
@@ -213,6 +250,13 @@ fn loaded_mut<'a>(
     match &mut **state {
         Ok(roles) => Ok(roles),
         Err(message) => Err(RoleError::LoadFailed(message.clone())),
+    }
+}
+
+fn uses_role(profile: &AgentProfile, role: &Role) -> bool {
+    match profile.role_id.as_deref() {
+        Some(id) => id == role.id,
+        None => name_key(&profile.role) == name_key(&role.name),
     }
 }
 

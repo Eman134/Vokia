@@ -66,7 +66,10 @@ impl Display for Agent {
 pub struct AgentProfile {
     pub id: Agent,
     pub name: String,
+    // Nome do papel no momento em que foi gravado, para exibição; a referência é `role_id`.
     pub role: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role_id: Option<String>,
     pub avatar: String,
     pub cli: String,
     pub model: String,
@@ -108,6 +111,8 @@ pub(super) fn default_follow_default_llm() -> bool {
 pub struct AgentDraft {
     pub name: String,
     pub role: String,
+    #[serde(default)]
+    pub role_id: Option<String>,
     pub avatar: String,
     pub cli: String,
     pub model: String,
@@ -213,6 +218,7 @@ impl AgentDraft {
         AgentDraft {
             name: profile.name.clone(),
             role: profile.role.clone(),
+            role_id: profile.role_id.clone(),
             avatar: profile.avatar.clone(),
             cli: profile.cli.clone(),
             model: profile.model.clone(),
@@ -238,6 +244,7 @@ impl AgentProfile {
             id,
             name: name.to_string(),
             role: role.to_string(),
+            role_id: None,
             avatar,
             cli: String::new(),
             model: String::new(),

@@ -588,11 +588,11 @@
       },
       "create_agent": {
         "description": "Creates an agent.",
-        "whenToUse": "To create a new agent (draft accepts cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); the role must exist (see role_list) and the provider must be configured."
+        "whenToUse": "To create a new agent (draft accepts cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); the role must exist: pass roleId (see role_list; it wins over role, the name) and the provider must be configured."
       },
       "update_agent": {
         "description": "Updates an agent.",
-        "whenToUse": "To update name, role, provider, model, reasoningEffort, title, description, chatColor, extraDirs, notificationMode, or backupMode of an existing agent."
+        "whenToUse": "To update name, role (roleId), provider, model, reasoningEffort, title, description, chatColor, extraDirs, notificationMode, or backupMode of an existing agent."
       },
       "delete_agent": {
         "description": "Deletes an agent.",
@@ -632,7 +632,7 @@
       },
       "role_update": {
         "description": "Updates a role.",
-        "whenToUse": "To edit an existing role; requires id."
+        "whenToUse": "To edit an existing role; requires id. edit accepts description, instructions and name (renames the role; agents follow it by id)."
       },
       "role_delete": {
         "description": "Deletes a role.",

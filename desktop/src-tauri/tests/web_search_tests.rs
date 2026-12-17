@@ -21,6 +21,7 @@ fn sample_profile(cli: &str) -> AgentProfile {
         id: Agent::from_stored("flint").unwrap(),
         name: "Flint".to_string(),
         role: "Backend Developer".to_string(),
+        role_id: None,
         avatar: "vesper".to_string(),
         cli: cli.to_string(),
         model: "default".to_string(),

@@ -588,11 +588,11 @@
       },
       "create_agent": {
         "description": "Cria um agente.",
-        "whenToUse": "Para criar um agente novo (draft aceita cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); o papel precisa existir (veja role_list) e o provedor, estar configurado."
+        "whenToUse": "Para criar um agente novo (draft aceita cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); o papel precisa existir: informe roleId (veja role_list; vale sobre role, que é o nome) e o provedor, estar configurado."
       },
       "update_agent": {
         "description": "Edita um agente.",
-        "whenToUse": "Para alterar nome, papel, provedor, modelo, esforço de raciocínio (reasoningEffort), title, description, chatColor, extraDirs, notificationMode ou backupMode de um agente existente."
+        "whenToUse": "Para alterar nome, papel (roleId), provedor, modelo, esforço de raciocínio (reasoningEffort), title, description, chatColor, extraDirs, notificationMode ou backupMode de um agente existente."
       },
       "delete_agent": {
         "description": "Exclui um agente.",
@@ -632,7 +632,7 @@
       },
       "role_update": {
         "description": "Edita um papel.",
-        "whenToUse": "Para editar um papel existente; precisa do id."
+        "whenToUse": "Para editar um papel existente; precisa do id. edit aceita description, instructions e name (renomeia o papel; os agentes o seguem pelo id)."
       },
       "role_delete": {
         "description": "Exclui um papel.",

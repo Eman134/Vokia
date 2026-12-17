@@ -40,6 +40,7 @@ fn agent_settings_persist_new_fields_and_load_legacy_json() {
     let draft = AgentDraft {
         name: "Lyra".to_string(),
         role: "Tech Lead".to_string(),
+        role_id: None,
         avatar: "onix".to_string(),
         cli: "claude".to_string(),
         model: "sonnet".to_string(),
@@ -208,6 +209,86 @@ fn dispatcher_update_agent_persists_new_fields_and_returns_in_list_agents() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+// Falhas cobertas: perfil gravado só com o nome do papel (o nome não existia no cadastro e a edição era recusada),
+// renomear o papel quebrando os agentes que o usam, e um nome desatualizado vencendo o id.
+#[test]
+fn agente_segue_o_papel_pelo_id_mesmo_depois_de_renomeado() {
+    let dir = temp_dir("agent-role-id");
+    let app = build_app(&dir);
+    let draft = |role: &str, role_id: serde_json::Value| {
+        json!({
+            "id": "argo",
+            "draft": {
+                "name": "Argo", "role": role, "roleId": role_id, "avatar": "quarzo", "cli": "claude",
+                "model": "sonnet", "command": "claude", "followDefaultLlm": false, "fallback": []
+            }
+        })
+    };
+
+    tauri::async_runtime::block_on(async {
+        let created = run(app.handle(), None, None, "role_create", json!({ "draft": { "name": "Arquiteta", "description": "", "instructions": "" } }))
+            .await
+            .expect("role_create");
+        let role_id = created["id"].as_str().expect("id do papel").to_string();
+
+        let by_name = run(app.handle(), None, None, "update_agent", draft("arquiteta", json!(null))).await.expect("papel legado por nome");
+        assert_eq!(by_name["roleId"], json!(role_id));
+        assert_eq!(by_name["role"], "Arquiteta", "o nome gravado é o do cadastro");
+
+        run(
+            app.handle(),
+            None,
+            None,
+            "role_update",
+            json!({ "id": role_id, "edit": { "name": "Arquitetura", "description": "", "instructions": "" } }),
+        )
+        .await
+        .expect("renomear o papel");
+        let listed = run(app.handle(), None, None, "list_agents", json!({})).await.expect("list_agents");
+        let argo = listed["agents"].as_array().and_then(|agents| agents.iter().find(|a| a["id"] == "argo")).expect("argo");
+        assert_eq!(argo["role"], "Arquitetura", "o agente acompanha o novo nome do papel");
+        assert_eq!(argo["roleId"], json!(role_id));
+
+        let stale = run(app.handle(), None, None, "update_agent", draft("Arquiteta", json!(role_id))).await.expect("id vale sobre nome velho");
+        assert_eq!(stale["role"], "Arquitetura");
+
+        let missing = run(app.handle(), None, None, "update_agent", draft("Papel inexistente", json!(null))).await;
+        assert!(missing.is_err(), "papel desconhecido continua sendo recusado");
+    });
+
+    drop(app);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// Falha coberta: agents.json com o nome de um papel que o roles.json não tem (cadastros semeados em idiomas diferentes).
+#[test]
+fn papel_gravado_so_pelo_nome_e_cadastrado_e_ligado_ao_agente_na_carga() {
+    let dir = temp_dir("agent-role-legacy");
+    fs::write(
+        dir.join("roles.json"),
+        r#"{"version":1,"roles":[{"id":"frontend-developer","name":"Frontend Developer","description":"","instructions":""}]}"#,
+    )
+    .unwrap();
+    let agents = AgentRegistry::load(&dir);
+    let roles = crate::roles::RoleRegistry::load(&dir, &agents);
+    let team = agents.team().unwrap();
+    let lumen = team.profiles().iter().find(|p| p.role_id.is_none() && !p.builtin).expect("agente sem role_id").clone();
+    assert!(roles.resolve(None, &lumen.role).is_err(), "o papel {} ainda não está no cadastro", lumen.role);
+
+    roles.adopt_missing(team.profiles()).unwrap();
+    agents.backfill_role_ids(|name| roles.resolve(None, name).ok().map(|role| role.id)).unwrap();
+
+    let linked = agents.team().unwrap();
+    let after = linked.profile(&lumen.id).unwrap();
+    let role = roles.resolve(after.role_id.as_deref(), &after.role).expect("papel cadastrado");
+    assert_eq!(after.role_id.as_deref(), Some(role.id.as_str()));
+    assert!(roles.list().unwrap().iter().any(|known| known.id == "frontend-developer"), "papéis existentes ficam");
+
+    let reloaded = AgentRegistry::load(&dir);
+    assert_eq!(reloaded.team().unwrap().profile(&lumen.id).unwrap().role_id, after.role_id, "o id fica gravado");
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn extra_dirs_are_passed_as_add_dir_to_adapters() {
     let extra = vec![
@@ -272,6 +353,7 @@ fn notification_mode_controls_native_notification_eligibility() {
             id: Agent::argo(),
             name: "Argo".to_string(),
             role: "Tech Lead".to_string(),
+            role_id: None,
             avatar: "quarzo".to_string(),
             cli: "claude".to_string(),
             model: "sonnet".to_string(),
@@ -343,6 +425,7 @@ fn sequential_unique_agent_ids_and_indicative_names() {
     let make_draft = |name: &str, avatar: &str| AgentDraft {
         name: name.to_string(),
         role: "Researcher".to_string(),
+        role_id: None,
         avatar: avatar.to_string(),
         cli: "claude".to_string(),
         model: "sonnet".to_string(),
@@ -448,6 +531,7 @@ fn o_app_nao_escolhe_provedor_pelo_usuario() {
     let following = AgentDraft {
         name: "Lyra".to_string(),
         role: "Tech Lead".to_string(),
+        role_id: None,
         avatar: "onix-negro".to_string(),
         follow_default_llm: true,
         ..Default::default()
@@ -459,6 +543,7 @@ fn o_app_nao_escolhe_provedor_pelo_usuario() {
     let without_choice = AgentDraft {
         name: "Orion".to_string(),
         role: "Backend".to_string(),
+        role_id: None,
         avatar: "selene-ouro".to_string(),
         follow_default_llm: false,
         ..Default::default()

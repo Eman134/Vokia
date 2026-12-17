@@ -91,15 +91,22 @@ pub(crate) fn available_providers_exec(app: &AppHandle) -> Vec<String> {
         .collect()
 }
 
+// O agente guarda o id do papel: o nome pode mudar sem quebrar a referência.
+fn with_registered_role(app: &AppHandle, draft: AgentDraft) -> Result<AgentDraft, String> {
+    let role = app
+        .state::<RoleRegistry>()
+        .resolve(draft.role_id.as_deref(), &draft.role)
+        .map_err(|error| error.to_string())?;
+    Ok(AgentDraft { role: role.name, role_id: Some(role.id), ..draft })
+}
+
 pub(crate) fn create_agent_exec(
     app: &AppHandle,
     args: CreateAgentArgs,
 ) -> Result<AgentProfile, String> {
-    app.state::<RoleRegistry>()
-        .ensure_exists(&args.draft.role)
-        .map_err(|error| error.to_string())?;
+    let draft = with_registered_role(app, args.draft)?;
     app.state::<AgentRegistry>()
-        .create(&args.draft, &app.state::<ProviderRegistry>())
+        .create(&draft, &app.state::<ProviderRegistry>())
         .map_err(|error| error.to_string())
 }
 
@@ -107,12 +114,10 @@ pub(crate) async fn update_agent_exec(
     app: &AppHandle,
     args: UpdateAgentArgs,
 ) -> Result<AgentProfile, String> {
-    app.state::<RoleRegistry>()
-        .ensure_exists(&args.draft.role)
-        .map_err(|error| error.to_string())?;
+    let draft = with_registered_role(app, args.draft)?;
     let profile = app
         .state::<AgentRegistry>()
-        .update(&args.id, &args.draft, &app.state::<ProviderRegistry>())
+        .update(&args.id, &draft, &app.state::<ProviderRegistry>())
         .map_err(|error| error.to_string())?;
     // Papel, permissões e skills entram no prompt de sistema; a sessão viva seguiria com o perfil antigo.
     app.state::<AppState>().sessions.retire_agent(&args.id).await;

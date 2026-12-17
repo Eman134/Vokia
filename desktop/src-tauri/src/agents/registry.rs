@@ -163,6 +163,42 @@ impl AgentRegistry {
         Ok(with_instructions(profile, &stored.instructions, Locale::default()))
     }
 
+    // Perfis gravados antes de existir `role_id` ganham o id do papel de mesmo nome.
+    pub fn backfill_role_ids(&self, id_of_name: impl Fn(&str) -> Option<String>) -> Result<(), AgentError> {
+        self.rewrite_roles(|profile| {
+            if profile.role_id.is_some() {
+                return false;
+            }
+            profile.role_id = id_of_name(&profile.role);
+            profile.role_id.is_some()
+        })
+    }
+
+    // O nome do papel é só exibição: ao renomeá-lo, os agentes que o usam seguem a referência pelo id.
+    pub fn rename_role(&self, role_id: &str, name: &str) -> Result<(), AgentError> {
+        self.rewrite_roles(|profile| {
+            let changed = profile.role_id.as_deref() == Some(role_id) && profile.role != name;
+            if changed {
+                profile.role = name.to_string();
+            }
+            changed
+        })
+    }
+
+    fn rewrite_roles(&self, mut edit: impl FnMut(&mut AgentProfile) -> bool) -> Result<(), AgentError> {
+        let mut state = self.lock();
+        let stored = stored_mut(&mut state)?;
+        let mut next = stored.agents.clone();
+        let changed = next.iter_mut().fold(false, |any, profile| edit(profile) || any);
+        if !changed {
+            return Ok(());
+        }
+        write_file(&self.file, &next, &stored.instructions, &stored.builtin_overrides, stored.next_id)
+            .map_err(AgentError::SaveFailed)?;
+        stored.agents = next;
+        Ok(())
+    }
+
     // Só tira o registro: posições e cards são tratados antes, na mesma operação do banco.
     pub fn remove(&self, id: &Agent) -> Result<(), AgentError> {
         if let Some(builtin) = builtins(Locale::default())

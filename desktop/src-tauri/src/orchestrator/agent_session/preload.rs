@@ -117,7 +117,7 @@ pub(in crate::orchestrator) fn open_preloaded_session(
     let prompt = agent_prompt(orchestration, team, agent);
     let registered_role = app
         .state::<RoleRegistry>()
-        .find(&profile.role)
+        .of_profile(profile)
         .map_err(FlowError::Roles)?;
     let locale = crate::i18n::locale_from_app(app);
     let web_search_configured = super::super::web_search::is_web_search_configured_for_app(app);

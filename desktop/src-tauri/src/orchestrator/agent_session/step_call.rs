@@ -87,7 +87,7 @@ impl StepRunner<'_> {
         let prompt = agent_prompt(exchange.orchestration, exchange.team, agent);
         let registered_role = app
             .state::<RoleRegistry>()
-            .find(&self.profile.role)
+            .of_profile(&self.profile)
             .map_err(FlowError::Roles)?;
         let locale = crate::i18n::locale_from_app(app);
         let web_search_configured = super::super::web_search::is_web_search_configured_for_app(app);

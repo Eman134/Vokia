@@ -6,12 +6,27 @@ use crate::db::DbState;
 use crate::i18n::{self, Locale};
 use crate::{agents, attachments, mcp, orchestration, provider_auth, provider_env, providers, roles, shell};
 
+// Agentes antigos só guardam o nome do papel: o papel é cadastrado se faltar e o agente passa a apontar para o id.
+fn link_roles_to_agents(role_registry: &roles::RoleRegistry, agents: &agents::AgentRegistry) {
+    let Ok(team) = agents.team() else { return };
+    if let Err(error) = role_registry.adopt_missing(team.profiles()) {
+        eprintln!("[roles] não foi possível cadastrar os papéis em uso: {error}");
+        return;
+    }
+    let id_of_name = |name: &str| role_registry.resolve(None, name).ok().map(|role| role.id);
+    if let Err(error) = agents.backfill_role_ids(id_of_name) {
+        eprintln!("[roles] não foi possível ligar os agentes aos papéis: {error}");
+    }
+}
+
 pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     let data_dir = app.path().app_data_dir()?;
     let providers = providers::ProviderRegistry::load(&data_dir);
     let provider_env = provider_env::ProviderEnvRegistry::load(&data_dir);
     let agents = agents::AgentRegistry::load(&data_dir);
-    app.manage(roles::RoleRegistry::load(&data_dir, &agents));
+    let role_registry = roles::RoleRegistry::load(&data_dir, &agents);
+    link_roles_to_agents(&role_registry, &agents);
+    app.manage(role_registry);
     app.manage(providers);
     app.manage(provider_env);
     app.manage(provider_auth::ProviderLoginManager::default());

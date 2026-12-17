@@ -542,7 +542,7 @@ fn prompt_da_gitta_traz_o_papel_registrado_entre_identidade_e_camada() {
         map_rules: None,
     };
     let registered = roles
-        .find(&gitta.role)
+        .of_profile(&gitta)
         .expect("leitura")
         .expect("papel registrado");
 

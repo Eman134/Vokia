@@ -310,7 +310,7 @@ pub(crate) fn role_summary(
     // O resumo é só lembrete: papel ilegível no registro não impede a delegação, que segue sem a descrição.
     let description = app
         .state::<RoleRegistry>()
-        .find(&profile.role)
+        .of_profile(profile)
         .ok()
         .flatten()
         .map(|role| role.description.trim().to_string())

@@ -104,6 +104,7 @@ pub(super) fn validate(
         id: id.clone(),
         name: name.to_string(),
         role: role.to_string(),
+        role_id: draft.role_id.clone(),
         avatar: avatar.to_string(),
         cli: draft.cli.clone(),
         model: resolved_model,

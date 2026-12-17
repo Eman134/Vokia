@@ -36,9 +36,14 @@ pub(crate) fn role_create_exec(app: &AppHandle, args: RoleCreateArgs) -> Result<
 }
 
 pub(crate) fn role_update_exec(app: &AppHandle, args: RoleUpdateArgs) -> Result<Role, String> {
-    app.state::<RoleRegistry>()
+    let role = app
+        .state::<RoleRegistry>()
         .update(&args.id, &args.edit)
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    app.state::<AgentRegistry>()
+        .rename_role(&role.id, &role.name)
+        .map_err(|error| error.to_string())?;
+    Ok(role)
 }
 
 pub(crate) fn role_delete_exec(app: &AppHandle, args: RoleDeleteArgs) -> Result<(), String> {

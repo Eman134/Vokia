@@ -185,7 +185,7 @@ async fn interpret_task(
     );
     let registered_role = app
         .state::<RoleRegistry>()
-        .find(&profile.role)
+        .of_profile(profile)
         .map_err(FlowError::Roles)?;
     let role = interpreter_role(team, orchestration, registered_role.as_ref(), locale);
     let reply = ask_with_fallback(app, state, &origin, profile, &message, &role).await?;
