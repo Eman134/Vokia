@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { RotateCcw } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiButton from '../../../ui/UiButton.vue'
@@ -7,6 +8,7 @@ import UiIcon from '../../../ui/UiIcon.vue'
 import { splitChangedFilePath } from '../../workspaceTree/filePresentation'
 import { DIFF_STATUS_BADGE, FIELD_CLASSES, IDLE_ROW_CLASSES, SELECTED_ROW_CLASSES } from './diffStyle'
 import type { DiffPageState } from './useDiffPage'
+import { useFileListArrowKeys } from './useFileListArrowKeys'
 
 // Sem branch conhecida o commit vai para o HEAD destacado; é nome do git, não texto traduzível.
 const DETACHED_BRANCH = 'HEAD'
@@ -14,6 +16,9 @@ const DETACHED_BRANCH = 'HEAD'
 const props = defineProps<{ page: DiffPageState }>()
 const { t } = useI18n()
 const { changes, git } = props.page
+const listRoot = ref<HTMLElement>()
+const entryPaths = computed(() => changes.entries.value.map((entry) => entry.path))
+const { onKeydown } = useFileListArrowKeys(listRoot, () => entryPaths.value, () => changes.selectedPath.value, (path) => void changes.selectFile(path))
 
 function commit(): void {
   void git.commit([...changes.selectedForCommit.value])
@@ -27,7 +32,7 @@ function commit(): void {
       <span>{{ t('diffPage.changedFiles', { count: changes.entries.value.length }) }}</span>
     </label>
   </div>
-  <div class="flex-1 overflow-y-auto p-1.5">
+  <div ref="listRoot" class="flex-1 overflow-y-auto p-1.5" @keydown="onKeydown">
     <div v-if="!changes.loading.value && changes.entries.value.length === 0" class="p-4 text-center text-small text-muted">{{ t('diffPage.cleanTree') }}</div>
     <div
       v-for="entry in changes.entries.value"
@@ -35,7 +40,7 @@ function commit(): void {
       :class="['flex w-full items-center gap-1.5 rounded-sm px-2 py-1 text-left text-small transition-colors', entry.path === changes.selectedPath.value ? SELECTED_ROW_CLASSES : IDLE_ROW_CLASSES]"
     >
       <input type="checkbox" :checked="changes.selectedForCommit.value.has(entry.path)" class="shrink-0 accent-accent" @change="changes.toggleFile(entry.path)" />
-      <button type="button" :class="['flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-0.5 text-left', INK_FOCUS_CLASSES]" @click="changes.selectFile(entry.path)">
+      <button type="button" data-file-row :class="['flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-0.5 text-left', INK_FOCUS_CLASSES]" @click="changes.selectFile(entry.path)">
         <span class="grid size-5 shrink-0 place-items-center rounded-sm font-mono text-tiny font-semibold" :class="DIFF_STATUS_BADGE[entry.status].cls">
           {{ DIFF_STATUS_BADGE[entry.status].code }}
         </span>
