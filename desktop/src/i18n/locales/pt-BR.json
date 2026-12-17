@@ -844,7 +844,8 @@
       "thinking": "pensando em segundo plano…",
       "closeAria": "Fechar janela /btw",
       "closeTitle": "Fechar (Esc)",
-      "noAnswer": "Sem resposta."
+      "noAnswer": "Sem resposta.",
+      "targetHint": "Pergunta /btw para {agent} · use @agente no início para escolher outro"
     },
     "promptEditor": {
       "dialogAria": "Editor de prompt",
@@ -980,7 +981,7 @@
       "openNowTab": "Abrir aba Acontecendo agora"
     },
     "commands": {
-      "btwMissingArg": "Escreva sua pergunta após /btw.",
+      "btwMissingArg": "Escreva sua pergunta após /btw (ex.: /btw @agente sua pergunta).",
       "selectProjectFirst": "Selecione um projeto antes de executar este comando.",
       "noItemFound": "Nenhum item em {column} encontrado.",
       "noItemFoundFor": "Nenhum item em {column} encontrado para \"{query}\".",
@@ -1192,7 +1193,7 @@
     },
     "slashCommands": {
       "btw": {
-        "description": "pergunta rápida sem interromper nem entrar na fila"
+        "description": "[@agente] <pergunta> · pergunta rápida sem interromper nem entrar na fila"
       },
       "plano": {
         "description": "quebrar o pedido em lotes",

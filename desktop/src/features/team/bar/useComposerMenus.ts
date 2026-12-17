@@ -18,6 +18,7 @@ import {
   type TriggerMatch,
 } from '../composerMentions'
 import { COMMAND_TRIGGER, findCommandTrigger, SLASH_COMMANDS, type SlashCommand } from '../slashCommands'
+import { useFeed } from '../useFeed'
 
 const MAX_TASK_MENTION_RESULTS = 8
 const MAX_GROUPED_AGENTS = 6
@@ -218,7 +219,8 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
     if (trigger === null || !command.enabled) {
       return
     }
-    const next = replaceTrigger(draft.value, trigger, caret.value, `${COMMAND_TRIGGER}${command.id} `)
+    const suffix = command.id === 'btw' && useFeed().screen.kind !== 'agent' ? ' @' : ' '
+    const next = replaceTrigger(draft.value, trigger, caret.value, `${COMMAND_TRIGGER}${command.id}${suffix}`)
     draft.value = next.text
     caret.value = next.caret
     void placeCaret(next.caret)

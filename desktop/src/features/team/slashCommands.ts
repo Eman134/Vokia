@@ -108,6 +108,39 @@ export function parseLocalCommand(
   return { action: cmd, arg: (match[2] ?? '').trim() }
 }
 
+export function parseBtwTarget(
+  arg: string,
+  agents: readonly { id: string; name: string }[],
+): { agentId: string | null; question: string } {
+  const trimmed = arg.trim()
+  if (!trimmed.startsWith('@')) {
+    return { agentId: null, question: trimmed }
+  }
+  const afterAt = trimmed.slice(1)
+  const lowerAfterAt = afterAt.toLowerCase()
+  const candidates = agents
+    .flatMap((agent) => [
+      { id: agent.id, token: agent.name.trim() },
+      { id: agent.id, token: agent.id.trim() },
+    ])
+    .filter((entry) => entry.token.length > 0)
+    .sort((a, b) => b.token.length - a.token.length)
+
+  for (const candidate of candidates) {
+    const tokenLower = candidate.token.toLowerCase()
+    if (!lowerAfterAt.startsWith(tokenLower)) continue
+    const boundary = afterAt[candidate.token.length]
+    if (boundary === undefined || /[\s:,]/.test(boundary)) {
+      const rest = afterAt
+        .slice(candidate.token.length)
+        .replace(/^[\s:,]+/, '')
+        .trim()
+      return { agentId: candidate.id, question: rest }
+    }
+  }
+  return { agentId: null, question: trimmed }
+}
+
 export function expandCommand(text: string): { text: string } | null {
   const match = COMMAND_PATTERN.exec(text.trim())
   if (match === null) {
