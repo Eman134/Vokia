@@ -63,6 +63,15 @@ impl<'a> Exchange<'a> {
 
         (!sections.is_empty()).then(|| sections.join("\n\n---\n\n"))
     }
+
+    pub(in crate::orchestrator) fn current_card_pointer(&self) -> Option<String> {
+        let item_id = self.item_id?;
+        let db_state = self.app.state::<DbState>();
+        let card = db_state.db()?.read_card(self.key.project_id, item_id).ok()?;
+        let label = format!("{} — {}", card.public_id.as_deref().unwrap_or(&card.id), card.title);
+        let locale = crate::i18n::locale_from_app(self.app);
+        Some(crate::i18n::format(locale, "prompts.currentCardPointer", &[("card", &label)]))
+    }
 }
 
 pub(super) fn current_card_rule(item_id: &str) -> String {

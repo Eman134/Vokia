@@ -65,6 +65,18 @@ impl StepPrompts {
         }
     }
 
+    // A sessão do agente é uma só por projeto e atravessa cards: o follow-up não reenvia o card, então só o
+    // ponteiro impede que ele siga no card em que a sessão trabalhou por último.
+    pub(in crate::orchestrator) fn with_current_card(self, pointer: Option<&str>) -> Self {
+        let Some(pointer) = pointer else {
+            return self;
+        };
+        Self {
+            follow_up: format!("{pointer}\n{}", self.follow_up),
+            ..self
+        }
+    }
+
     // O modo do projeto muda entre turnos da mesma sessão: a nota vai em cada turno, não no papel fixo.
     pub(in crate::orchestrator) fn with_note(self, note: Option<&str>) -> Self {
         let Some(note) = note else {

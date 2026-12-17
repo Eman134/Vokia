@@ -631,10 +631,8 @@ fn papel_sem_texto_ou_ausente_nao_muda_o_prompt() {
     });
 }
 
-#[test]
-fn card_da_troca_vai_na_abertura_e_na_recuperacao_mas_nao_no_seguimento() {
+fn card_prompt_fixture() -> (crate::task::Cache, crate::task::TaskDefinition, Agent) {
     let agent = Agent::argo();
-    let cache = crate::task::Cache::default();
     let definition = crate::task::TaskDefinition {
         kind: crate::task::TaskKind::Demanda,
         nova_tarefa: true,
@@ -646,6 +644,12 @@ fn card_da_troca_vai_na_abertura_e_na_recuperacao_mas_nao_no_seguimento() {
         variables: Vec::new(),
         stop: None,
     };
+    (crate::task::Cache::default(), definition, agent)
+}
+
+#[test]
+fn card_da_troca_vai_na_abertura_e_na_recuperacao_mas_nao_no_seguimento() {
+    let (cache, definition, agent) = card_prompt_fixture();
     let card = "Card VOK-1: Login\nCritério desta etapa: plano-VOK-1 c2";
 
     let with_card = StepPrompts::build(
@@ -675,6 +679,25 @@ fn card_da_troca_vai_na_abertura_e_na_recuperacao_mas_nao_no_seguimento() {
         Locale::EnUs,
     );
     assert!(!without.opening.contains("card:"));
+}
+
+#[test]
+fn follow_up_carrega_o_ponteiro_do_card_atual_e_a_abertura_nao_o_repete() {
+    let (cache, definition, agent) = card_prompt_fixture();
+    let pointer = "Current card: T18 — Compact";
+    let prompts = StepPrompts::build(
+        &cache, &definition, &agent, "Siga", ToolPromptMode::Mcp, Some("Card T18: Compact"), Locale::EnUs,
+    )
+    .with_current_card(Some(pointer));
+    assert!(prompts.follow_up.starts_with(pointer), "{}", prompts.follow_up);
+    assert!(!prompts.opening.contains(pointer), "{}", prompts.opening);
+    assert!(!prompts.minimal.contains(pointer), "{}", prompts.minimal);
+
+    let without_item = StepPrompts::build(
+        &cache, &definition, &agent, "Siga", ToolPromptMode::Mcp, None, Locale::EnUs,
+    )
+    .with_current_card(None);
+    assert!(!without_item.follow_up.contains("Current card"), "{}", without_item.follow_up);
 }
 
 #[test]

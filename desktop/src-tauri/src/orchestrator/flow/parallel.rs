@@ -143,7 +143,8 @@ async fn ask_replica(
             locale,
         ))
     })?
-    .with_note(plan_approval::mode_note(exchange.app, project_id, tool_mode, locale));
+    .with_note(plan_approval::mode_note(exchange.app, project_id, tool_mode, locale))
+    .with_current_card(exchange.current_card_pointer().as_deref());
     let turn_started = Instant::now();
     let mut reply = ask_step(exchange, sessions, agent, &prompts)
         .await
