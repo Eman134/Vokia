@@ -111,7 +111,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # macos-latest em stand-by (planejado para ativação futura junto à release macOS).
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Otimizar Windows Defender para build
