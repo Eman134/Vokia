@@ -74,6 +74,9 @@ impl PtyManager {
                 claimed.insert(cid.clone());
             }
         }
+        if let Some(Ok(agent_ids)) = with_app_db(app, |db| db.agent_cli_session_ids()) {
+            claimed.extend(agent_ids);
+        }
         if let Some(Ok(ws)) = with_app_db(app, |db| db.load_pty_workspace()) {
             for saved in ws.sessions {
                 if let Some(cid) = saved.cli_session_id {

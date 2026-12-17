@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 
@@ -38,6 +40,19 @@ impl Db {
             )
             .optional()?;
         Ok(session_id)
+    }
+
+    // Ids de sessão de CLI em uso pelos agentes: o rastreio dos terminais do workspace não pode adotá-los.
+    pub fn agent_cli_session_ids(&self) -> Result<HashSet<String>, DbError> {
+        let conn = self.conn()?;
+        let mut statement = conn.prepare("SELECT session_id FROM agent_sessions")?;
+        let stored = statement
+            .query_map([], |row| row.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(stored
+            .iter()
+            .filter_map(|value| cli_session_id_of(value))
+            .collect())
     }
 
     pub fn clear_agent_session(&self, key: &SessionKey) -> Result<(), DbError> {
@@ -163,4 +178,27 @@ fn agent_key(agent: &Agent) -> String {
 
 fn parse_agent(value: &str) -> Result<Agent, DbError> {
     Agent::from_stored(value).ok_or_else(|| DbError::InvalidAgent(value.to_string()))
+}
+
+// O valor gravado é `cli:modelo:item:id` (ver encode_provider_session); o id da CLI é o último trecho.
+fn cli_session_id_of(stored: &str) -> Option<String> {
+    stored
+        .rsplit(':')
+        .next()
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cli_session_id_of;
+
+    #[test]
+    fn extrai_o_id_da_cli_do_valor_gravado_pelo_agente() {
+        assert_eq!(cli_session_id_of("claude:sonnet::abc-123").as_deref(), Some("abc-123"));
+        assert_eq!(cli_session_id_of("codex:gpt-5:item-1:thread-9").as_deref(), Some("thread-9"));
+        assert_eq!(cli_session_id_of("abc-123").as_deref(), Some("abc-123"));
+        assert_eq!(cli_session_id_of("claude:sonnet::"), None);
+    }
 }
