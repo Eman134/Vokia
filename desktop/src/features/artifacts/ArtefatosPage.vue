@@ -112,7 +112,7 @@ function saved(document: ArtifactDocument): void {
 
       <template v-else-if="viewingDocument">
         <div v-if="openedDocument && openedDocument.kind === 'prototipo'" class="flex min-h-[540px] flex-1 overflow-hidden rounded-md border border-line">
-          <PrototypeCanvasView :document="openedDocument" placement="main" @updated="void artifacts.openDocument(openedDocument.id)" />
+          <PrototypeCanvasView :document="openedDocument" placement="main" @updated="artifacts.replaceCurrent" />
         </div>
         <ArtifactDocumentView
           v-else-if="openedDocument"

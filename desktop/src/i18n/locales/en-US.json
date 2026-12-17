@@ -65,16 +65,10 @@
     "editPlaceholder": "What should change in {layer}?",
     "sendEdit": "Send",
     "sentToAssignee": "Request for {agent} on {layer} queued in conversation.",
-    "slidersTitle": "Prototype Tokens",
-    "tokenRadius": "Border radius",
-    "tokenGap": "Spacing",
-    "themeLight": "Light",
-    "themeDark": "Dark",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "toolInteract": "Interact with prototype",
     "toolPan": "Pan canvas",
-    "resetCamera": "Reset view",
     "addFrame": "New frame",
     "editCode": "Edit HTML/CSS/JS",
     "codeDrawerTitle": "Frame HTML code",
@@ -89,16 +83,7 @@
     "openInMainNotice": "A prototype is open in the main tab. Only one prototype is shown at a time, so this panel stays collapsed.",
     "openInMain": "Open in main tab",
     "createCard": "Create card",
-    "cardTitle": "Implement {target}",
-    "tokenFont": "Font",
-    "fonts": {
-      "system": "System",
-      "serif": "Serif",
-      "mono": "Monospace",
-      "rounded": "Rounded"
-    },
     "copyOf": "{title} (copy)",
-    "tokensVersion": "Tokens",
     "exported": "Exported to {dir} ({count} files).",
     "assetRejected": "{name} can’t become an asset: use PNG, JPG, GIF, WebP, SVG or WOFF up to 1.5 MB.",
     "assetAdded": "Asset added. Use {ref} in the HTML.",
@@ -130,10 +115,22 @@
     "addComment": "Comment",
     "menuComment": "Comment",
     "request": {
-      "element": "{'@'}{agent} in prototype {link} (frame `{frame}`, element `{selector}` <{tag}>{text}): {prompt}\n\nChange only that part with `prototype_patch_frame` (frameId `{frame}`, focus `{selector}`). Use `prototype_put_frame` only to rewrite the whole frame.",
-      "canvas": "{'@'}{agent} in prototype {link}: {prompt}\n\nUse `prototype_read_layers` to find the frame. Create new screens with `prototype_put_frame` and adjust existing ones with `prototype_patch_frame`, always passing `focus`."
+      "element": "{'@'}{agent} in prototype {link}, at {targets}: {prompt}\n\nChange only those parts with `prototype_patch_frame`, passing each element's frameId and `focus`. Use `prototype_put_frame` only to rewrite a whole frame.",
+      "canvas": "{'@'}{agent} in prototype {link}: {prompt}\n\nUse `prototype_read_layers` to find the frame. Create new screens with `prototype_put_frame` and adjust existing ones with `prototype_patch_frame`, always passing `focus`.",
+      "bar": "In prototype {link}: {prompt}\n\nBefore changing anything, read the design frame (`frame-design`) and the existing screens with `prototype_read_layers` and follow the same visual pattern, reusing its `--p-*` variables and components. Change it with `prototype_patch_frame`, passing `focus`; new screens go in with `prototype_put_frame`.",
+      "newFrame": "Create a {device} screen ({width}×{height}) for "
     },
-    "gotoMissing": "Frame {target} does not exist in this prototype."
+    "gotoMissing": "Frame {target} does not exist in this prototype.",
+    "barPlaceholder": "Ask {agent} for a prototype change…",
+    "card": {
+      "title": "Implement {prototype}",
+      "description": "Implement the interface from prototype {link}: every screen, the navigation between them and the visual tokens.",
+      "screenTitle": "Implement the {screen} screen of {prototype}",
+      "screenDescription": "Implement the {screen} screen as shown in prototype {link}, including its interactions and navigation."
+    },
+    "toolSelect": "Select (Shift/Ctrl adds to the selection)",
+    "selectedCount": "{count} elements",
+    "fitView": "Fit to screen"
   },
   "workspaceTree": {
     "toggleLabel": "Project panel",

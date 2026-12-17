@@ -2,7 +2,9 @@
 // App Tauri real: protótipo com duas telas ligadas por data-go-to, revisão nova aplicada sem recarregar o frame,
 // cursor do agente, comentário fixado, camadas, inspeção pela janela, histórico com comparação e exportação.
 // A gravação "do agente" é real: prototype_edit_layers com autor de agente faz o backend emitir prototype-changed.
-import { rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { dismissCornerOverlays, waitUntil } from './cdp-comum.mjs'
 import { createVisualRun } from './frontend-visual-comum.mjs'
 import { createGitRepo, selectFolderProject } from './projeto-git-comum.mjs'
@@ -64,8 +66,9 @@ async function openPrototype() {
   await navigate('canvas')
   await waitUntil(async () => (await evaluate(`${ENTRIES}.length`)) > 0, LOAD_TIMEOUT_MS)
   await clickElement(`${ENTRIES}.find((b) => b.getAttribute('aria-label').includes(${JSON.stringify(TITLE)}))`)
-  const opened = await waitUntil(async () => (await evaluate(COUNT('prototype-html-frame'))) === 2, LOAD_TIMEOUT_MS)
-  check('o protótipo abre com as duas telas no canvas', opened)
+  // Login, Home e o frame de design que todo protótipo novo ganha.
+  const opened = await waitUntil(async () => (await evaluate(COUNT('prototype-html-frame'))) === 3, LOAD_TIMEOUT_MS)
+  check('o protótipo abre com as duas telas e o frame de design', opened)
   return frames[0].id
 }
 
@@ -94,39 +97,195 @@ async function checkComment(loginId) {
   await mustInvoke('prototype_comment', { projectId, id: docId, action: 'add', frameId: loginId, selector: '#entrar', text: 'Botão maior' })
   const pinned = await waitUntil(() => exists(TESTID('prototype-comment-pin')), LOAD_TIMEOUT_MS)
   check('o comentário aparece como pino no elemento', pinned)
-  await clickElement(TESTID('prototype-comment-pin'))
+  await press('prototype-comment-pin')
   await sleep(SETTLE_MS)
   check('o pino abre o texto do comentário', await evaluate(`document.body.innerText.includes('Botão maior')`))
   await screenshot('prototipo-comentario')
 }
 
-// O relatório da janela vai ao backend pela IPC do Tauri (fetch em ipc.localhost): o CDP lê o corpo e deixa seguir.
-async function captureSubmission(trigger) {
-  let report = null
+// Chamadas da janela ao backend passam pela IPC do Tauri (fetch em ipc.localhost): o CDP lê os argumentos.
+// `block` não deixa a chamada chegar ao backend (um pedido real acordaria o agente); `respond` responde no lugar
+// dele (o seletor de pasta é um diálogo nativo que travaria o roteiro).
+const IPC_OK_HEADERS = [
+  { name: 'Content-Type', value: 'application/json' },
+  { name: 'Tauri-Response', value: 'ok' },
+  { name: 'Access-Control-Allow-Origin', value: '*' },
+  { name: 'Access-Control-Expose-Headers', value: 'Tauri-Response' },
+]
+
+function settleIpc(requestId, { block, respond }) {
+  if (respond !== undefined && !block) {
+    const body = Buffer.from(JSON.stringify(respond)).toString('base64')
+    return send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: IPC_OK_HEADERS, body })
+  }
+  // Bloquear responde vazio em vez de derrubar a chamada: uma falha de rede faz o Tauri trocar o IPC por postMessage,
+  // e as interceptações seguintes deixariam de ver as chamadas.
+  return block ? settleIpc(requestId, { respond: null }) : send('Fetch.continueRequest', { requestId })
+}
+
+async function captureIpc(command, trigger, { block = false, respond } = {}) {
+  let args = null
   cdp.on('Fetch.requestPaused', async ({ requestId, request }) => {
-    try {
-      if (request.postData) report = JSON.parse(request.postData).report ?? null
-    } finally {
+    // O preflight de CORS segue para o backend real; só a chamada em si é capturada.
+    if (request.method === 'OPTIONS') {
       await send('Fetch.continueRequest', { requestId })
+      return
+    }
+    try {
+      args = request.postData ? JSON.parse(request.postData) : {}
+    } finally {
+      await settleIpc(requestId, { block, respond })
     }
   })
-  await send('Fetch.enable', { patterns: [{ urlPattern: '*prototype_submit_inspection*', requestStage: 'Request' }] })
+  await send('Fetch.enable', { patterns: [{ urlPattern: `*${command}*`, requestStage: 'Request' }] })
   try {
     await trigger()
-    await waitUntil(() => report !== null, 25000)
+    await waitUntil(() => args !== null, 25000)
   } finally {
     await send('Fetch.disable')
   }
-  return report
+  return args
 }
 
 async function checkInspector(loginId) {
   const html = page('Inspecionar', '<div style="width:2000px">largo</div><script>throw new Error("quebrou")</script>')
   const payload = { type: 'prototype-inspect-requested', projectId, requestId: 'req-e2e', id: docId, frameId: loginId, html, tokens: {}, assets: {}, width: 480, height: 360, screenshot: true }
-  const report = await captureSubmission(() => dispatchToFront(payload))
+  const report = (await captureIpc('prototype_submit_inspection', () => dispatchToFront(payload)))?.report ?? null
   check('a inspeção devolve o erro de runtime do frame', report?.errors?.some((e) => e.includes('quebrou')), report?.errors)
   check('a inspeção detecta rolagem horizontal', report?.layout?.overflowX === true, report?.layout)
   check('a inspeção devolve uma captura PNG', String(report?.screenshotPng ?? '').startsWith('data:image/png'), report?.screenshotError ?? Object.keys(report ?? {}))
+}
+
+const SUB_BAR = TESTID('sub-actions-bar')
+const BAR_FORM = `${SUB_BAR}.parentElement.querySelector('form')`
+const BAR_INPUT = `${BAR_FORM}.querySelector('[role=combobox]')`
+const STAGE = `document.querySelector('[data-testid=prototype-canvas-view] > div[style*=translate]')`
+const EDITOR = STORE_JS('prototypeEditor')
+const SHIFT = 8
+const CTRL = 2
+
+const mouse = (type, point, extra = {}) => send('Input.dispatchMouseEvent', { type, x: point.x, y: point.y, button: 'left', clickCount: 1, ...extra })
+
+async function clickAt(point, extra = {}) {
+  await mouse('mouseMoved', point, { button: 'none', clickCount: 0 })
+  await mouse('mousePressed', point, extra)
+  await mouse('mouseReleased', point, extra)
+  await sleep(SETTLE_MS)
+}
+
+async function dragFrom(point, delta, button = 'left') {
+  const buttons = button === 'middle' ? 4 : 1
+  await mouse('mousePressed', point, { button })
+  for (let step = 1; step <= 5; step += 1) {
+    await mouse('mouseMoved', { x: point.x + (delta.x * step) / 5, y: point.y + (delta.y * step) / 5 }, { button, buttons })
+  }
+  await mouse('mouseReleased', { x: point.x + delta.x, y: point.y + delta.y }, { button })
+  await sleep(SETTLE_MS)
+}
+
+// Centro de um elemento dentro do frame, em coordenadas da janela (a ponte mede; o retângulo do iframe dá o zoom).
+const elementPoint = (frameId, selector) =>
+  evaluate(`(async () => {
+    const iframe = ${FRAME_IFRAME(frameId)}
+    const channel = await import('/src/features/prototype/frameChannel.ts')
+    const found = await channel.requestFrame(iframe, 'locate', { selector: ${JSON.stringify(selector)} })
+    const r = iframe.getBoundingClientRect()
+    const scale = r.width / iframe.clientWidth
+    return found ? { x: r.left + (found.rect.left + found.rect.width / 2) * scale, y: r.top + (found.rect.top + found.rect.height / 2) * scale } : null
+  })()`)
+
+const centerOf = (js) => evaluate(`(() => { const r = (${js}).getBoundingClientRect(); return { x: r.left + Math.min(40, r.width / 2), y: r.top + r.height / 2 } })()`)
+
+async function checkSelection(loginId) {
+  check('a ferramenta padrão é Selecionar', (await evaluate(`${EDITOR}.tool`)) === 'select')
+  await clickAt(await elementPoint(loginId, '#titulo'))
+  const button = await elementPoint(loginId, '#entrar')
+  await clickAt(button, { modifiers: SHIFT })
+  await clickAt(button, { button: 'right' })
+  const menuOpen = await waitUntil(() => exists(`document.querySelector('[role=menu]')`), LOAD_TIMEOUT_MS)
+  check('o botão direito sobre a seleção abre o menu', menuOpen)
+  await evaluate(`[...document.querySelectorAll('[role=menu] [role=menuitem], [role=menu] button')].find((b) => b.textContent.includes('Alterar')).click()`)
+  const placeholder = await waitUntil(() => evaluate(`document.querySelector('[data-testid=prototype-inline-input]')?.placeholder ?? ''`), LOAD_TIMEOUT_MS)
+  check('Shift+clique soma elementos e o menu age sobre todos', String(placeholder).includes('2 elementos'), placeholder)
+  await screenshot('prototipo-selecao-multipla')
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await sleep(SETTLE_MS)
+}
+
+async function checkCanvasGestures() {
+  const frame = await centerOf(FRAME_IFRAME('frame-home'))
+  const before = await evaluate(`${STAGE}.style.transform`)
+  await dragFrom(frame, { x: -120, y: -60 }, 'middle')
+  const after = await evaluate(`${STAGE}.style.transform`)
+  check('o botão do meio arrasta a tela mesmo sobre um frame', before !== after, { before, after })
+  const zoom = await evaluate(`${EDITOR}.zoom`)
+  await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: frame.x, y: frame.y, deltaX: 0, deltaY: -120, modifiers: CTRL })
+  await sleep(SETTLE_MS)
+  const zoomed = await evaluate(`${EDITOR}.zoom`)
+  check('Ctrl + roda sobre um frame dá zoom no canvas', zoomed > zoom, { zoom, zoomed })
+  await evaluate(`${EDITOR}.actions.fitView()`)
+  await sleep(SETTLE_MS)
+}
+
+async function checkFrameDrag() {
+  // Enquadra tudo (o zoom fica abaixo de 100%) para a alça estar visível e o arraste exercitar a divisão pelo zoom.
+  await evaluate(`${EDITOR}.actions.fitView()`)
+  await sleep(SETTLE_MS)
+  // Marca o canvas montado: se a gravação remontasse a vista, a marca e a câmera se perderiam (a tela piscaria).
+  await evaluate(`${TESTID('prototype-canvas-view')}.__e2eMark = true`)
+  const camera = await evaluate(`({ zoom: ${EDITOR}.zoom, transform: ${STAGE}.style.transform })`)
+  // O título, no começo da alça: com zoom baixo o centro cai no seletor de dispositivo, que não arrasta.
+  const handle = await evaluate(`(() => { const r = document.querySelector('[data-frame-id=frame-home] [data-testid=prototype-frame-handle]').getBoundingClientRect(); return { x: r.left + 4, y: r.top + r.height / 2 } })()`)
+  const start = JSON.parse((await mustInvoke('get_artifact', { projectId, id: docId })).body).frames.find((f) => f.id === 'frame-home')
+  await dragFrom(handle, { x: 160, y: 140 })
+  const moved = await waitUntil(async () => {
+    const frame = JSON.parse((await mustInvoke('get_artifact', { projectId, id: docId })).body).frames.find((f) => f.id === 'frame-home')
+    return frame.x > start.x && frame.y > start.y ? frame : false
+  }, LOAD_TIMEOUT_MS)
+  check('arrastar a linha de título move só aquele frame e grava a posição', Boolean(moved), { start: [start.x, start.y], moved: moved && [moved.x, moved.y] })
+  await sleep(SETTLE_MS)
+  const kept = await evaluate(`({ mark: ${TESTID('prototype-canvas-view')}.__e2eMark === true, zoom: ${EDITOR}.zoom, transform: ${STAGE}.style.transform })`)
+  check('mover um frame mantém o canvas montado, o zoom e a posição da tela', kept.mark && kept.zoom === camera.zoom && kept.transform === camera.transform, { camera, kept })
+  const expected = Math.round(160 / camera.zoom)
+  check('com zoom, o frame acompanha o cursor (deslocamento dividido pelo zoom)', moved && Math.abs(moved.x - start.x - expected) <= 3, { expected, got: moved && moved.x - start.x })
+  await evaluate(`${EDITOR}.actions.fitView()`)
+  await screenshot('prototipo-frame-arrastado')
+}
+
+async function checkSubActionsBar() {
+  const layout = await evaluate(`(() => {
+    const sub = ${SUB_BAR}.getBoundingClientRect()
+    const pill = ${BAR_FORM}.getBoundingClientRect()
+    return { above: sub.bottom <= pill.top, radius: getComputedStyle(${SUB_BAR}).borderRadius, inPill: Boolean(document.querySelector('form [data-testid=prototype-sub-actions]')) }
+  })()`)
+  check('as ações do protótipo ficam na SubActionsBar, acima da ActionBar', layout.above && !layout.inPill, layout)
+  check('a SubActionsBar é arredondada como a ActionBar', parseFloat(layout.radius) >= 24, layout.radius)
+  await viewport(720, 900)
+  await sleep(SETTLE_MS)
+  const narrow = await evaluate(`(() => { const r = ${SUB_BAR}.getBoundingClientRect(); return { left: r.left, right: r.right, width: innerWidth } })()`)
+  check('em janela estreita a SubActionsBar cabe na tela', narrow.left >= 0 && narrow.right <= narrow.width, narrow)
+  await screenshot('prototipo-subactions-estreita')
+  await viewport(1600, 1000)
+  await sleep(SETTLE_MS)
+}
+
+async function checkBarRequest() {
+  // Com o protótipo aberto a pílula fica recolhida: o campo aparece ao passar o mouse.
+  await mouse('mouseMoved', await centerOf(BAR_FORM), { button: 'none', clickCount: 0 })
+  await evaluate(`${BAR_FORM}.dispatchEvent(new PointerEvent('pointerenter'))`)
+  const opened = await waitUntil(() => exists(BAR_INPUT), LOAD_TIMEOUT_MS)
+  if (!opened) {
+    const state = await evaluate(`({ form: ${BAR_FORM}?.outerHTML.slice(0, 1500), hover: document.elementFromPoint(innerWidth / 2, innerHeight - 40)?.outerHTML.slice(0, 300) })`)
+    check('passar o mouse na ActionBar abre o campo', false, state)
+    return
+  }
+  const placeholder = await evaluate(`${BAR_INPUT}.placeholder`)
+  check('o campo da ActionBar anuncia o agente do protótipo', placeholder.includes('Argo'), placeholder)
+  await evaluate(`${BAR_INPUT}.focus()`)
+  await send('Input.insertText', { text: 'Deixe o botão maior' })
+  const args = await captureIpc('send_request', () => send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }), { block: true })
+  check('o pedido da ActionBar vai ao agente do protótipo', args?.to === AGENT, args?.to)
+  check('o pedido leva o link do protótipo', String(args?.text ?? '').includes(`artifact://${docId}`), args?.text)
 }
 
 async function checkHistory(loginId) {
@@ -150,9 +309,47 @@ async function checkHistory(loginId) {
     return body ? JSON.parse(body.body).tokens.font !== AGENT_TOKENS.font : false
   }, LOAD_TIMEOUT_MS)
   check('desfazer o turno devolve o protótipo ao estado anterior ao agente', undone)
-  await press('prototype-export')
-  const exported = await waitUntil(() => evaluate(`${TESTID('prototype-status')}?.innerText.includes('prototypes') ?? false`), LOAD_TIMEOUT_MS)
-  check('exportar informa a pasta gerada', exported)
+}
+
+async function checkFitAndNewFrame() {
+  const fit = await evaluate(`(() => {
+    const view = ${TESTID('prototype-canvas-view')}.getBoundingClientRect()
+    const frames = [...document.querySelectorAll('[data-frame-id]')].map((f) => f.getBoundingClientRect())
+    return { inside: frames.every((f) => f.left >= view.left - 1 && f.right <= view.right + 1 && f.top >= view.top - 1), count: frames.length }
+  })()`)
+  check('o protótipo abre com o zoom ajustado mostrando todas as telas', fit.inside && fit.count >= 3, fit)
+  await press('prototype-add-frame')
+  await waitUntil(() => exists(TESTID('prototype-add-frame-desktop')), LOAD_TIMEOUT_MS)
+  await press('prototype-add-frame-desktop')
+  const prefilled = await waitUntil(async () => {
+    const value = await evaluate(`${BAR_INPUT}?.value ?? ''`)
+    return value.includes('Desktop') && value.includes('1280') ? value : false
+  }, LOAD_TIMEOUT_MS)
+  const focused = await evaluate(`document.activeElement === ${BAR_INPUT}`)
+  check('Novo frame só preenche o pedido na ActionBar, com o foco no campo', Boolean(prefilled) && focused, { prefilled, focused })
+  await evaluate(`(() => { const el = ${BAR_INPUT}; const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set; set.call(el, ''); el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await sleep(SETTLE_MS)
+}
+
+async function checkExport() {
+  const target = mkdtempSync(join(tmpdir(), 'vokia-e2e-export-'))
+  try {
+    const asked = await captureIpc('pick_folder', () => press('prototype-export'), { respond: target })
+    check('exportar pede a pasta de destino', asked !== null)
+    const index = join(target, docId, 'index.html')
+    const written = await waitUntil(() => existsSync(index), LOAD_TIMEOUT_MS)
+    check('a exportação grava na pasta escolhida', written, index)
+    const balloon = await waitUntil(() => evaluate(`(() => {
+      const note = [...document.querySelectorAll('p')].find((p) => p.textContent.includes(${JSON.stringify(target.split(/[\\/]/).pop())}))
+      if (!note) return false
+      const box = note.getBoundingClientRect()
+      return box.bottom <= ${SUB_BAR}.getBoundingClientRect().top
+    })()`), LOAD_TIMEOUT_MS)
+    check('o aviso de exportado aparece acima das duas barras', balloon)
+    await screenshot('prototipo-exportado')
+  } finally {
+    rmSync(target, { recursive: true, force: true })
+  }
 }
 
 const folder = createGitRepo('vokia-e2e-prototipo-', { 'README.md': '# e2e\n' }, {})
@@ -167,11 +364,18 @@ try {
   await selectFolderProject(evaluate, { name: PROJECT_NAME, folder, storeJs: STORE_JS })
   projectId = await evaluate(`${STORE_JS('projects')}.selected.id`)
   const loginId = await openPrototype()
+  await checkFitAndNewFrame()
   await checkFlowArrow()
   await checkLiveRevision(loginId)
   await checkComment(loginId)
+  await checkSelection(loginId)
+  await checkCanvasGestures()
   await checkInspector(loginId)
+  await checkSubActionsBar()
+  await checkBarRequest()
   await checkHistory(loginId)
+  await checkFrameDrag()
+  await checkExport()
   const errors = await evaluate('window.__errs')
   check('sem exceções não tratadas no WebView', errors.length === 0, errors)
 } finally {

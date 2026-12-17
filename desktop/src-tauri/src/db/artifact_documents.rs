@@ -8,6 +8,7 @@ use super::backlog::ensure_project;
 use super::connection::Db;
 use super::error::DbError;
 use super::prototype_body::{normalize_prototype_body, KIND_PROTOTYPE};
+use super::prototype_design::with_design_frame;
 
 pub const TITLE_MAX_CHARS: usize = 200;
 pub const SUMMARY_MAX_CHARS: usize = 500;
@@ -158,7 +159,7 @@ impl Db {
         let summary = new.summary.unwrap_or_default();
         let mut body = new.body.unwrap_or_else(|| kind.template.to_string());
         if kind.kind == KIND_PROTOTYPE {
-            body = normalize_prototype_body(&title, &body);
+            body = with_design_frame(&normalize_prototype_body(&title, &body), crate::i18n::locale_from_db(self));
         }
         let file_path = normalize_file_path(new.file_path.as_deref())?;
         if kind.kind == KIND_FILE && file_path.is_none() {

@@ -1,5 +1,5 @@
 import { bridgeScript, type BridgeMode } from './prototypeBridgeScript'
-import type { PrototypeFont, PrototypeTokens } from './prototypeTypes'
+import { DESIGN_FRAME_ID, type PrototypeDocument, type PrototypeFont, type PrototypeTokens } from './prototypeTypes'
 
 export interface HtmlElementSelection {
   frameId: string
@@ -10,6 +10,16 @@ export interface HtmlElementSelection {
   outerHtml: string
   rect: { left: number; top: number; width: number; height: number }
   pointer: { x: number; y: number }
+}
+
+// Um clique de seleção vindo de um frame: `additive` soma (Shift/Ctrl), `menu` veio do botão direito e
+// `keep` mantém a seleção múltipla em que o botão direito caiu.
+export interface FrameSelectEvent {
+  selection: HtmlElementSelection
+  iframeRect: DOMRect
+  additive: boolean
+  menu: boolean
+  keep: boolean
 }
 
 const FONT_STACKS: Record<PrototypeFont, string> = {
@@ -23,8 +33,9 @@ const ASSET_PREFIX = 'asset:'
 const HEAD_OPEN_RE = /<head\b[^>]*>/i
 const HEAD_CLOSE_RE = /<\/head>/i
 const SCRIPT_RE = /<script\b[^>]*>([\s\S]*?)<\/script>/gi
+const DESIGN_TOKENS_RE = /<style data-design-tokens>([\s\S]*?)<\/style>/i
 
-export function tokenCssBlock(tokens: PrototypeTokens): string {
+function tokenCssBlock(tokens: PrototypeTokens): string {
   const dark = tokens.theme === 'dark'
   return `:root {
   color-scheme: ${dark ? 'dark' : 'light'};
@@ -40,6 +51,12 @@ export function tokenCssBlock(tokens: PrototypeTokens): string {
 }`
 }
 
+// Espelha theme_css do backend: as variáveis do frame de design valem sobre as dos tokens em todas as telas.
+export function prototypeThemeCss(proto: Pick<PrototypeDocument, 'tokens' | 'frames'>): string {
+  const design = proto.frames.find((frame) => frame.id === DESIGN_FRAME_ID)?.html ?? ''
+  return `${tokenCssBlock(proto.tokens)}\n${DESIGN_TOKENS_RE.exec(design)?.[1]?.trim() ?? ''}`
+}
+
 export function inlineAssets(html: string, assets: Record<string, string>): string {
   return Object.entries(assets).reduce((acc, [name, data]) => acc.split(`${ASSET_PREFIX}${name}`).join(data), html)
 }
@@ -49,10 +66,11 @@ export function scriptsOf(html: string): string {
   return Array.from(html.matchAll(SCRIPT_RE), (match) => match[1]).join('\n')
 }
 
-export function buildPrototypeSrcdoc(frameId: string, rawHtml: string, tokens: PrototypeTokens, mode: BridgeMode = 'canvas'): string {
-  const bridgeStyle = `<style id="__vokia_proto_tokens__" data-vokia-bridge>${tokenCssBlock(tokens)}</style>
+export function buildPrototypeSrcdoc(frameId: string, rawHtml: string, themeCss: string, mode: BridgeMode = 'canvas'): string {
+  const bridgeStyle = `<style id="__vokia_proto_tokens__" data-vokia-bridge>${themeCss}</style>
 <style id="__vokia_proto_inspector_css__" data-vokia-bridge>
   .__vokia_selected__ { outline: 2px solid #c94a1d !important; outline-offset: 2px !important; }
+  .__vokia_hover__:not(.__vokia_selected__) { outline: 1px dashed #c94a1d !important; outline-offset: 1px !important; }
   .__vokia_panning__, .__vokia_panning__ * { cursor: grab !important; user-select: none !important; }
 </style>`
   const script = bridgeScript(frameId, mode).replace('<script>', '<script data-vokia-bridge>')

@@ -1,5 +1,7 @@
 // Script injetado em cada frame. Roda num iframe sandbox (origem opaca): só conversa com a tela por postMessage.
-// Modos: "canvas" (pan, seleção por botão direito, navegação data-go-to) e "inspect" (iframe fora da vista que mede o frame).
+// Modos: "canvas" (ferramentas do editor) e "inspect" (iframe fora da vista que mede o frame).
+// Ferramentas do canvas: "select" (esquerdo seleciona, Shift/Ctrl soma), "pan" (esquerdo arrasta a tela) e
+// "interact" (o protótipo roda e data-go-to navega). O botão do meio arrasta a tela em todas.
 export type BridgeMode = 'canvas' | 'inspect'
 
 export function bridgeScript(frameId: string, mode: BridgeMode): string {
@@ -7,8 +9,9 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
 (function(){
   var FRAME_ID = ${JSON.stringify(frameId)};
   var MODE = ${JSON.stringify(mode)};
-  var panMode = MODE === 'canvas';
-  var selected = null;
+  var tool = 'select';
+  var selected = [];
+  var hovered = null;
   var drag = null;
   var errors = [];
   var MAX_ERRORS = 20;
@@ -51,12 +54,12 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
 
   function find(selector) { try { return selector ? document.querySelector(selector) : null; } catch (_) { return null; } }
 
-  function clearSelection() { if (selected) { selected.classList.remove('__vokia_selected__'); selected = null; } }
+  function clearSelection() {
+    selected.forEach(function(el){ el.classList.remove('__vokia_selected__'); });
+    selected = [];
+  }
 
-  function select(el, pointer) {
-    clearSelection();
-    selected = el;
-    selected.classList.add('__vokia_selected__');
+  function describe(el, pointer) {
     return {
       type: 'vokia-proto-select', selector: selectorOf(el), path: pathOf(el), tag: el.tagName.toLowerCase(),
       text: (el.innerText || '').trim().slice(0, 140), outerHtml: (el.outerHTML || '').slice(0, 480),
@@ -64,7 +67,29 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
     };
   }
 
-  function setPanMode(on) { panMode = !!on; document.documentElement.classList.toggle('__vokia_panning__', panMode); }
+  // Shift/Ctrl num elemento já selecionado tira ele da seleção; sem modificador a seleção recomeça.
+  function select(el, pointer, additive) {
+    var index = selected.indexOf(el);
+    if (additive && index >= 0) {
+      selected.splice(index, 1);
+      el.classList.remove('__vokia_selected__');
+      return { type: 'vokia-proto-deselect', path: pathOf(el) };
+    }
+    if (!additive) clearSelection();
+    selected.push(el);
+    el.classList.add('__vokia_selected__');
+    var msg = describe(el, pointer);
+    msg.additive = !!additive;
+    return msg;
+  }
+
+  function setTool(next) {
+    tool = next;
+    document.documentElement.classList.toggle('__vokia_panning__', tool === 'pan');
+    if (tool !== 'select' && hovered) { hovered.classList.remove('__vokia_hover__'); hovered = null; }
+  }
+
+  function targetOf(e) { return e.target && e.target !== document.documentElement && e.target.nodeType === 1 ? e.target : document.body; }
 
   function outline(el, depth) {
     var children = [];
@@ -172,7 +197,7 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
   function handleRequest(msg) {
     var p = msg.payload || {};
     if (msg.action === 'locate') { var el = find(p.selector); return reply(msg.token, el ? { rect: rectOf(el) } : null); }
-    if (msg.action === 'select') { var target = find(p.selector); return reply(msg.token, target ? select(target) : null); }
+    if (msg.action === 'select') { var target = find(p.selector); return reply(msg.token, target ? select(target, null, false) : null); }
     if (msg.action === 'outline') return reply(msg.token, document.body ? outline(document.body, 0) : null);
     if (msg.action === 'html') { morph(String(p.html || '')); return reply(msg.token, true); }
     if (msg.action === 'inspect') {
@@ -186,25 +211,56 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
   }
 
   if (MODE === 'canvas') {
-    setPanMode(true);
+    setTool('select');
+    // Botão direito sobre a seleção abre o menu dela inteira; fora dela, seleciona só o alvo.
     document.addEventListener('contextmenu', function(e) {
       e.preventDefault();
-      var target = e.target && e.target !== document.documentElement ? e.target : document.body;
-      post(select(target, { x: e.clientX, y: e.clientY }));
+      var target = targetOf(e);
+      var pointer = { x: e.clientX, y: e.clientY };
+      var msg = selected.indexOf(target) >= 0 ? describe(target, pointer) : select(target, pointer, false);
+      msg.keep = selected.length > 1;
+      msg.menu = true;
+      post(msg);
     }, true);
     document.addEventListener('mousedown', function(e) {
-      if (!panMode || e.button !== 0) return;
+      var pans = e.button === 1 || (e.button === 0 && tool === 'pan');
+      // Selecionar não pode focar campos nem iniciar seleção de texto dentro do frame.
+      if (e.button === 0 && tool === 'select') e.preventDefault();
+      if (!pans) return;
       e.preventDefault();
-      drag = { x: e.screenX, y: e.screenY };
+      drag = { x: e.screenX, y: e.screenY, mask: e.button === 1 ? 4 : 1 };
+    }, true);
+    // Ctrl/⌘ + roda sobre o frame é zoom do canvas, não do conteúdo: a ponte repassa à tela.
+    window.addEventListener('wheel', function(e) {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      post({ type: 'vokia-proto-zoom', x: e.clientX, y: e.clientY, deltaY: e.deltaY });
+    }, { passive: false, capture: true });
+    document.documentElement.addEventListener('mouseleave', function() {
+      if (hovered) { hovered.classList.remove('__vokia_hover__'); hovered = null; }
+    });
+    document.addEventListener('mouseover', function(e) {
+      if (tool !== 'select') return;
+      if (hovered) hovered.classList.remove('__vokia_hover__');
+      hovered = targetOf(e);
+      hovered.classList.add('__vokia_hover__');
     }, true);
     document.addEventListener('mousemove', function(e) {
       if (!drag) return;
+      // A tela anda e o frame sai de baixo do cursor: o mouseup cai fora do iframe e nunca chega aqui.
+      if ((e.buttons & drag.mask) === 0) { drag = null; return; }
       post({ type: 'vokia-proto-pan', dx: e.screenX - drag.x, dy: e.screenY - drag.y });
-      drag = { x: e.screenX, y: e.screenY };
+      drag = { x: e.screenX, y: e.screenY, mask: drag.mask };
     }, true);
     window.addEventListener('mouseup', function() { drag = null; }, true);
     document.addEventListener('click', function(e) {
-      if (panMode) { e.preventDefault(); e.stopPropagation(); return; }
+      if (tool === 'pan') { e.preventDefault(); e.stopPropagation(); return; }
+      if (tool === 'select') {
+        e.preventDefault();
+        e.stopPropagation();
+        post(select(targetOf(e), { x: e.clientX, y: e.clientY }, e.shiftKey || e.ctrlKey || e.metaKey));
+        return;
+      }
       var link = e.target && e.target.closest ? e.target.closest('[data-go-to]') : null;
       if (link) { e.preventDefault(); post({ type: 'vokia-proto-goto', target: link.getAttribute('data-go-to') }); }
     }, true);
@@ -213,7 +269,7 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
   window.addEventListener('message', function(e) {
     var msg = e.data;
     if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'vokia-proto-mode') setPanMode(msg.pan);
+    if (msg.type === 'vokia-proto-mode') setTool(msg.tool);
     else if (msg.type === 'vokia-proto-tokens' && typeof msg.css === 'string') {
       var el = document.getElementById('__vokia_proto_tokens__');
       if (el) el.textContent = msg.css;

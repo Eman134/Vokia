@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use crate::db::DbState;
+use crate::db::{design_tokens_css, DbState, DESIGN_FRAME_ID};
 use crate::i18n::{format, locale_from_app};
 
 use crate::commands::artifacts::absolutize_in_project;
@@ -41,7 +41,7 @@ fn font_stack(font: &str) -> &'static str {
 }
 
 // Espelha tokenCssBlock do frontend: o HTML dos frames usa as variáveis --p-*.
-pub(super) fn token_css(tokens: &PrototypeTokens) -> String {
+fn token_css(tokens: &PrototypeTokens) -> String {
     let dark = tokens.theme == "dark";
     let pick = |dark_value: &str, light_value: &str| if dark { dark_value.to_string() } else { light_value.to_string() };
     format!(
@@ -59,12 +59,24 @@ pub(super) fn token_css(tokens: &PrototypeTokens) -> String {
     )
 }
 
+// Variáveis base dos tokens, sobrescritas pelas do frame de design quando ele existe.
+pub(super) fn theme_css(proto: &PrototypeDocument) -> String {
+    let design = proto
+        .frames
+        .iter()
+        .find(|frame| frame.id == DESIGN_FRAME_ID)
+        .and_then(|frame| frame.html.as_deref())
+        .and_then(design_tokens_css)
+        .unwrap_or_default();
+    format!("{}\n{design}", token_css(&proto.tokens))
+}
+
 pub(super) fn inline_assets(html: &str, proto: &PrototypeDocument) -> String {
     proto.assets.iter().fold(html.to_string(), |acc, (name, data)| acc.replace(&format!("asset:{name}"), data))
 }
 
 fn standalone_html(proto: &PrototypeDocument, frame: &PrototypeFrame) -> String {
-    let style = format!("<style>{}</style>", token_css(&proto.tokens));
+    let style = format!("<style>{}</style>", theme_css(proto));
     let body = inline_assets(frame.html.as_deref().unwrap_or_default(), proto);
     let lower = body.to_ascii_lowercase();
     match (lower.find("</head>"), lower.rfind("</body>")) {

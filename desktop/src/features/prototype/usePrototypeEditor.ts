@@ -1,41 +1,49 @@
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import type { ArtifactVersion } from '../artifacts/artifactApi'
+import type { Agent } from '../team/events'
 import type { DEVICE_PRESETS } from './prototypeTypes'
 
-export type PrototypeTool = 'interact' | 'pan'
+export type PrototypeTool = 'select' | 'pan' | 'interact'
 export type DevicePreset = (typeof DEVICE_PRESETS)[number]
 
 export type PrototypePlacement = 'main' | 'panel'
 export type PrototypePanel = 'layers' | 'history'
 
 export interface PrototypeEditorActions {
-  addFrame: (preset: DevicePreset) => void
-  copyHtml: () => void
+  requestFrame: (preset: DevicePreset) => void
   createCard: () => void
-  resetCamera: () => void
+  fitView: () => void
   closeEditBox: () => void
   exportHtml: () => void
 }
 
-export const ZOOM_MIN = 0.25
+// Pedido digitado na ActionBar com um protótipo aberto: vai ao agente dele, com o link do protótipo.
+export interface PrototypeBarTarget {
+  documentId: string
+  title: string
+  assignee: Agent | null
+}
+
+export const ZOOM_MIN = 0.05
 export const ZOOM_MAX = 2
 export const ZOOM_STEP = 0.15
-export const ZOOM_INITIAL = 1
-export const ZOOM_RESET = 0.85
+const ZOOM_INITIAL = 1
 
-function clampZoom(value: number): number {
+export function clampZoom(value: number): number {
   return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(value * 100) / 100))
 }
 
 // O canvas mora no painel ou na página de artefatos; as ações moram na barra de ação. Este store é o que os une.
 export const usePrototypeEditor = defineStore('prototypeEditor', () => {
-  const tool = ref<PrototypeTool>('pan')
+  const tool = ref<PrototypeTool>('select')
   const zoom = ref(ZOOM_INITIAL)
-  const showSliders = ref(false)
   const attachedId = ref<symbol | null>(null)
   const attachedPlacement = ref<PrototypePlacement | null>(null)
   const documentId = ref<string | null>(null)
+  const documentTitle = ref('')
+  // Quem criou ou alterou por último; o canvas mantém isto em dia.
+  const assignee = ref<Agent | null>(null)
   const actions = shallowRef<PrototypeEditorActions | null>(null)
   const panel = ref<PrototypePanel | null>(null)
   // Versão aberta para comparar lado a lado com o estado atual.
@@ -44,11 +52,19 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
   const active = computed(() => actions.value !== null)
   // A aba principal manda: com um protótipo nela, o painel não abre nenhum.
   const mainDocumentId = computed(() => (attachedPlacement.value === 'main' ? documentId.value : null))
+  const barTarget = computed<PrototypeBarTarget | null>(() =>
+    active.value && documentId.value ? { documentId: documentId.value, title: documentTitle.value, assignee: assignee.value } : null,
+  )
 
-  function attach(id: symbol, handlers: PrototypeEditorActions, target: { placement: PrototypePlacement; documentId: string }): void {
+  function attach(
+    id: symbol,
+    handlers: PrototypeEditorActions,
+    target: { placement: PrototypePlacement; documentId: string; title: string },
+  ): void {
     attachedId.value = id
     attachedPlacement.value = target.placement
     documentId.value = target.documentId
+    documentTitle.value = target.title
     actions.value = handlers
   }
 
@@ -58,8 +74,9 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     attachedId.value = null
     attachedPlacement.value = null
     documentId.value = null
+    documentTitle.value = ''
+    assignee.value = null
     actions.value = null
-    showSliders.value = false
     panel.value = null
     comparing.value = null
   }
@@ -77,5 +94,20 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     zoom.value = clampZoom(zoom.value + delta)
   }
 
-  return { tool, zoom, showSliders, panel, comparing, active, mainDocumentId, actions, attach, detach, setTool, zoomBy, togglePanel }
+  return {
+    tool,
+    zoom,
+    panel,
+    comparing,
+    assignee,
+    active,
+    mainDocumentId,
+    barTarget,
+    actions,
+    attach,
+    detach,
+    setTool,
+    zoomBy,
+    togglePanel,
+  }
 })

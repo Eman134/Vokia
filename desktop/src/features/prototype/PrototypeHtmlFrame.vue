@@ -5,22 +5,27 @@ import { useI18n } from 'vue-i18n'
 import UiIcon from '../../ui/UiIcon.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { requestFrame } from './frameChannel'
-import { buildPrototypeSrcdoc, inlineAssets, scriptsOf, tokenCssBlock, type HtmlElementSelection } from './prototypeHtmlBridge'
-import { DEVICE_PRESETS, type PrototypeDevice, type PrototypeFrame, type PrototypeTokens } from './prototypeTypes'
+import { buildPrototypeSrcdoc, inlineAssets, scriptsOf, type FrameSelectEvent, type HtmlElementSelection } from './prototypeHtmlBridge'
+import { DEVICE_PRESETS, type PrototypeDevice, type PrototypeFrame } from './prototypeTypes'
+import type { PrototypeTool } from './usePrototypeEditor'
 
 const props = defineProps<{
   frame: PrototypeFrame
-  tokens: PrototypeTokens
+  themeCss: string
   assets: Record<string, string>
-  panMode: boolean
+  tool: PrototypeTool
   highlighted: boolean
+  dragging: boolean
   codeOpen: boolean
   canDelete: boolean
 }>()
 
 const emit = defineEmits<{
-  select: [payload: { selection: HtmlElementSelection; iframeRect: DOMRect }]
+  select: [payload: FrameSelectEvent]
+  deselect: [payload: { frameId: string; path: string }]
+  dragStart: [event: PointerEvent]
   pan: [payload: { dx: number; dy: number }]
+  zoom: [payload: { clientX: number; clientY: number; deltaY: number }]
   goto: [target: string]
   resize: [payload: { frameId: string; device: PrototypeDevice; width: number; height: number }]
   toggleCode: [frameId: string]
@@ -34,7 +39,7 @@ const iframeRef = ref<HTMLIFrameElement>()
 const runtimeErrors = ref<string[]>([])
 
 const html = computed(() => inlineAssets(props.frame.html ?? '', props.assets))
-const srcdoc = ref(buildPrototypeSrcdoc(props.frame.id, html.value, props.tokens))
+const srcdoc = ref(buildPrototypeSrcdoc(props.frame.id, html.value, props.themeCss))
 let loadedScripts = scriptsOf(html.value)
 
 // Revisão nova entra no DOM vivo (sem piscar nem perder estado); só scripts novos exigem recarregar o frame.
@@ -43,15 +48,15 @@ watch(html, async (next) => {
   if (scripts !== loadedScripts || !(await requestFrame(iframeRef.value, 'html', { html: next }))) {
     loadedScripts = scripts
     runtimeErrors.value = []
-    srcdoc.value = buildPrototypeSrcdoc(props.frame.id, next, props.tokens)
+    srcdoc.value = buildPrototypeSrcdoc(props.frame.id, next, props.themeCss)
   }
 })
 
 function postMode(): void {
-  iframeRef.value?.contentWindow?.postMessage({ type: 'vokia-proto-mode', pan: props.panMode }, '*')
+  iframeRef.value?.contentWindow?.postMessage({ type: 'vokia-proto-mode', tool: props.tool }, '*')
 }
 
-watch(() => props.panMode, postMode)
+watch(() => props.tool, postMode)
 watch(
   () => props.highlighted,
   (on) => {
@@ -59,9 +64,8 @@ watch(
   },
 )
 watch(
-  () => props.tokens,
-  (tokens) => iframeRef.value?.contentWindow?.postMessage({ type: 'vokia-proto-tokens', css: tokenCssBlock(tokens) }, '*'),
-  { deep: true },
+  () => props.themeCss,
+  (css) => iframeRef.value?.contentWindow?.postMessage({ type: 'vokia-proto-tokens', css }, '*'),
 )
 
 function selectionOf(data: Record<string, unknown>): HtmlElementSelection {
@@ -77,11 +81,10 @@ function selectionOf(data: Record<string, unknown>): HtmlElementSelection {
   }
 }
 
-type SelectPayload = { selection: HtmlElementSelection; iframeRect: DOMRect }
-
-function payloadOf(data: Record<string, unknown>): SelectPayload | null {
+function payloadOf(data: Record<string, unknown>): FrameSelectEvent | null {
   const iframe = iframeRef.value
-  return iframe ? { selection: selectionOf(data), iframeRect: iframe.getBoundingClientRect() } : null
+  if (!iframe) return null
+  return { selection: selectionOf(data), iframeRect: iframe.getBoundingClientRect(), additive: data.additive === true, menu: data.menu === true, keep: data.keep === true }
 }
 
 function emitSelection(data: Record<string, unknown>): void {
@@ -93,9 +96,20 @@ function onMessage(event: MessageEvent): void {
   const data = event.data as Record<string, unknown> | null
   if (!data || typeof data !== 'object' || event.source !== iframeRef.value?.contentWindow) return
   if (data.type === 'vokia-proto-pan') emit('pan', { dx: Number(data.dx) || 0, dy: Number(data.dy) || 0 })
+  else if (data.type === 'vokia-proto-zoom') emitZoom(data)
   else if (data.type === 'vokia-proto-select') emitSelection(data)
+  else if (data.type === 'vokia-proto-deselect') emit('deselect', { frameId: props.frame.id, path: String(data.path ?? '') })
   else if (data.type === 'vokia-proto-goto' && typeof data.target === 'string') emit('goto', data.target)
   else if (data.type === 'vokia-proto-runtime') runtimeErrors.value = [...runtimeErrors.value, String(data.message ?? '')]
+}
+
+// A roda chega em coordenadas do iframe, que estão em escala 1: o retângulo dele diz o zoom atual.
+function emitZoom(data: Record<string, unknown>): void {
+  const iframe = iframeRef.value
+  if (!iframe) return
+  const rect = iframe.getBoundingClientRect()
+  const scale = iframe.clientWidth > 0 ? rect.width / iframe.clientWidth : 1
+  emit('zoom', { clientX: rect.left + Number(data.x) * scale, clientY: rect.top + Number(data.y) * scale, deltaY: Number(data.deltaY) || 0 })
 }
 
 function onDeviceChange(event: Event): void {
@@ -105,7 +119,13 @@ function onDeviceChange(event: Event): void {
   emit('resize', { frameId: props.frame.id, device: preset.id, width: preset.width, height: preset.height })
 }
 
-async function selectBySelector(selector: string): Promise<SelectPayload | null> {
+// A linha de título é a alça de arrasto do frame; os controles dela continuam clicáveis.
+function onHeaderPointerDown(event: PointerEvent): void {
+  if ((event.target as HTMLElement).closest('button, select, input')) return
+  emit('dragStart', event)
+}
+
+async function selectBySelector(selector: string): Promise<FrameSelectEvent | null> {
   const data = await requestFrame<Record<string, unknown>>(iframeRef.value, 'select', { selector })
   return data ? payloadOf(data) : null
 }
@@ -120,7 +140,12 @@ defineExpose({ selectBySelector, loadOutline })
 
 <template>
   <div class="flex flex-col gap-2" data-testid="prototype-html-frame" :data-frame-id="frame.id" @click.stop>
-    <div data-no-pan class="flex items-center justify-between gap-2 px-0.5 text-[11.5px] font-medium text-muted">
+    <div
+      data-no-pan
+      data-testid="prototype-frame-handle"
+      class="flex cursor-grab items-center justify-between gap-2 px-0.5 text-[11.5px] font-medium text-muted active:cursor-grabbing"
+      @pointerdown="onHeaderPointerDown"
+    >
       <div class="flex min-w-0 items-center gap-2">
         <span class="truncate font-semibold text-ink">{{ frame.title }}</span>
         <span
@@ -201,6 +226,7 @@ defineExpose({ selectBySelector, loadOutline })
         @load="postMode"
         sandbox="allow-scripts allow-forms allow-popups"
         class="h-full w-full border-0 bg-white"
+        :class="dragging ? 'pointer-events-none' : ''"
       />
     </div>
   </div>

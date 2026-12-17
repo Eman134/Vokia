@@ -81,6 +81,8 @@ export function composerDraftKey(
 
 export const useConversationDrafts = defineStore('conversationDrafts', () => {
   const drafts = ref<Record<string, SavedDraft>>(loadFromStorage())
+  // Cada pré-preenchimento pede o foco: o campo põe o cursor no fim para a pessoa completar o pedido.
+  const focusRequest = ref(0)
 
   function getText(key: string): string {
     return drafts.value[key]?.text ?? ''
@@ -115,6 +117,11 @@ export const useConversationDrafts = defineStore('conversationDrafts', () => {
     persistToStorage(next)
   }
 
+  function prefill(key: string, text: string): void {
+    setText(key, text)
+    focusRequest.value += 1
+  }
+
   function clear(key: string): void {
     if (drafts.value[key] === undefined) return
     const next = { ...drafts.value }
@@ -129,6 +136,8 @@ export const useConversationDrafts = defineStore('conversationDrafts', () => {
     getConfirmed,
     setText,
     setConfirmed,
+    prefill,
+    focusRequest,
     clear,
   }
 })

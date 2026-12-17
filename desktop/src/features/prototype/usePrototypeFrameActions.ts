@@ -1,6 +1,7 @@
 import { ref, type ComputedRef, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ArtifactDocument } from '../artifacts/artifactApi'
+import { pickFolder } from '../projects/projectsApi'
 import { useProjects } from '../projects/useProjects'
 import {
   commentOnPrototype,
@@ -8,12 +9,9 @@ import {
   exportPrototype,
   putPrototypeAsset,
   putPrototypeFrame,
-  setPrototypeTokens,
 } from './prototypeApi'
-import { defaultHtmlTemplate, type PrototypeDevice, type PrototypeDocument, type PrototypeFrame, type PrototypeTokens } from './prototypeTypes'
-import type { DevicePreset } from './usePrototypeEditor'
+import { defaultHtmlTemplate, type PrototypeDevice, type PrototypeDocument, type PrototypeFrame } from './prototypeTypes'
 
-const USER_AUTHOR = 'user'
 const ASSET_MAX_BYTES = 1536 * 1024
 const ASSET_NAME_UNSAFE = /[^A-Za-z0-9._-]+/g
 const ASSET_TYPES = /^(image\/(png|jpeg|gif|webp|svg\+xml)|font\/(woff2?))$/
@@ -64,15 +62,16 @@ export function usePrototypeFrameActions(ctx: FrameActionsContext) {
     if (updated) ctx.onUpdated(updated)
   }
 
-  function addFrame(preset: DevicePreset): Promise<void> {
-    const title = `${preset.label} ${ctx.proto.value.frames.length + 1}`
-    return writeFrame({ frameId: newFrameId(), title, width: preset.width, height: preset.height, device: preset.id, html: defaultHtmlTemplate(title) })
-  }
-
   function resizeFrame(payload: { frameId: string; device: PrototypeDevice; width: number; height: number }): Promise<void> {
     const frame = frameOf(payload.frameId)
     if (!frame) return Promise.resolve()
     return writeFrame({ frameId: frame.id, title: frame.title, width: payload.width, height: payload.height, device: payload.device })
+  }
+
+  function moveFrame(frameId: string, position: { x: number; y: number }): Promise<void> {
+    const frame = frameOf(frameId)
+    if (!frame) return Promise.resolve()
+    return writeFrame({ frameId: frame.id, title: frame.title, x: position.x, y: position.y })
   }
 
   function duplicateFrame(frameId: string): Promise<void> {
@@ -99,13 +98,6 @@ export function usePrototypeFrameActions(ctx: FrameActionsContext) {
     }
   }
 
-  async function saveTokens(tokens: PrototypeTokens): Promise<void> {
-    const frameId = ctx.proto.value.frames[0]?.id
-    if (!frameId) return
-    const updated = await run((projectId, id) => setPrototypeTokens(projectId, id, frameId, { ...tokens }, { author: USER_AUTHOR, label: t('prototype.tokensVersion') }))
-    if (updated) ctx.onUpdated(updated)
-  }
-
   async function copyFrameHtml(frameId?: string | null): Promise<void> {
     const frame = frameOf(frameId) ?? ctx.proto.value.frames[0]
     if (!frame?.html) return
@@ -117,8 +109,15 @@ export function usePrototypeFrameActions(ctx: FrameActionsContext) {
     }
   }
 
+  // A pasta escolhida recebe uma subpasta com o id do protótipo, para não espalhar index.html entre outros arquivos.
   async function exportHtml(): Promise<void> {
-    const result = await run((projectId, id) => exportPrototype(projectId, id))
+    const picked = await pickFolder().catch((error: unknown) => {
+      ctx.showError(error)
+      return null
+    })
+    if (!picked) return
+    const separator = picked.includes('\\') ? '\\' : '/'
+    const result = await run((projectId, id) => exportPrototype(projectId, id, `${picked.replace(/[\\/]+$/, '')}${separator}${id}`))
     if (result) ctx.showStatus(t('prototype.exported', { dir: result.dir, count: result.files.length }))
   }
 
@@ -142,12 +141,11 @@ export function usePrototypeFrameActions(ctx: FrameActionsContext) {
 
   return {
     savingCode,
-    addFrame,
     resizeFrame,
+    moveFrame,
     duplicateFrame,
     removeFrame,
     saveCode,
-    saveTokens,
     copyFrameHtml,
     exportHtml,
     uploadAsset,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import type { ArtifactDocument } from '../artifacts/artifactApi'
@@ -8,7 +8,7 @@ import { useProjects } from '../projects/useProjects'
 import { composerDraftKey, useConversationDrafts } from '../team/useConversationDrafts'
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
-import { agentRequestMessage } from './prototypeAgentRequest'
+import { agentRequestMessage, prototypeCardRequest } from './prototypeAgentRequest'
 import PrototypeCodeDrawer from './PrototypeCodeDrawer.vue'
 import PrototypeComparePane from './PrototypeComparePane.vue'
 import PrototypeContextMenu, { type PrototypeMenuItem } from './PrototypeContextMenu.vue'
@@ -17,13 +17,15 @@ import PrototypeHtmlFrame from './PrototypeHtmlFrame.vue'
 import PrototypeInlineEditBox from './PrototypeInlineEditBox.vue'
 import PrototypeLayersPanel, { type OutlineNode } from './PrototypeLayersPanel.vue'
 import PrototypeStageOverlays from './PrototypeStageOverlays.vue'
-import PrototypeTokensPopover from './PrototypeTokensPopover.vue'
-import { parsePrototypeBody, type PrototypeTokens } from './prototypeTypes'
+import { STAGE_PADDING, stageSize } from './prototypeLayout'
+import { prototypeThemeCss } from './prototypeHtmlBridge'
+import { parsePrototypeBody } from './prototypeTypes'
 import { useCanvasCamera } from './useCanvasCamera'
 import { useCanvasStatus } from './useCanvasStatus'
 import { usePrototypeAssignee } from './usePrototypeAssignee'
-import { usePrototypeEditor, type PrototypePlacement } from './usePrototypeEditor'
+import { usePrototypeEditor, type DevicePreset, type PrototypePlacement } from './usePrototypeEditor'
 import { usePrototypeFrameActions } from './usePrototypeFrameActions'
+import { usePrototypeFrameDrag } from './usePrototypeFrameDrag'
 import { usePrototypeOverlays } from './usePrototypeOverlays'
 import { usePrototypeSelection } from './usePrototypeSelection'
 
@@ -31,7 +33,6 @@ const props = defineProps<{ document: ArtifactDocument; placement: PrototypePlac
 const emit = defineEmits<{ updated: [doc: ArtifactDocument] }>()
 
 const GOTO_FLASH_MS = 1400
-const CARD_CODE_MAX_CHARS = 3000
 const DOT_GRID_STYLE = 'background-image: radial-gradient(var(--color-dot) 1.2px, transparent 1.2px); background-size: 20px 20px;'
 
 type FrameHandle = InstanceType<typeof PrototypeHtmlFrame>
@@ -49,23 +50,23 @@ const documentRef = toRef(props, 'document')
 const stageRef = ref<HTMLElement>()
 const frameRefs = new Map<string, FrameHandle>()
 const proto = computed(() => parsePrototypeBody(props.document.body, props.document.title))
-const localTokens = ref<PrototypeTokens>({ ...proto.value.tokens })
+const themeCss = computed(() => prototypeThemeCss(proto.value))
 const codeFrameId = ref<string | null>(null)
 const flashFrameId = ref<string | null>(null)
 const dropping = ref(false)
 let flashTimer: ReturnType<typeof setTimeout> | null = null
 
-const camera = useCanvasCamera()
-const { status, showStatus, showError } = useCanvasStatus()
+const camera = useCanvasCamera(stageRef)
+const { showStatus, showError } = useCanvasStatus()
 const { assignee, pick: pickAssignee } = usePrototypeAssignee(documentRef)
 const selection = usePrototypeSelection(stageRef, camera.zoomScale)
 const actions = usePrototypeFrameActions({ document: documentRef, proto, onUpdated: (doc) => emit('updated', doc), showStatus, showError })
+const drag = usePrototypeFrameDrag(proto, camera.zoomScale, (frameId, position) => void actions.moveFrame(frameId, position))
+const stageBox = computed(() => stageSize(proto.value.frames, drag.positions.value))
 const overlays = usePrototypeOverlays({ stage: stageRef, zoom: camera.zoomScale, proto, documentId: computed(() => props.document.id) })
 
 const codeFrame = computed(() => proto.value.frames.find((frame) => frame.id === codeFrameId.value) ?? null)
 const selectedFrame = computed(() => proto.value.frames.find((frame) => frame.id === selection.frameId.value) ?? proto.value.frames[0])
-
-watch(() => proto.value.tokens, (tokens) => (localTokens.value = { ...tokens }), { deep: true })
 
 const menuItems = computed<PrototypeMenuItem[]>(() => [
   { id: 'edit', label: t('prototype.menuEdit') },
@@ -87,8 +88,14 @@ function onMenuPick(id: string): void {
   selection.clear()
 }
 
+// Clique esquerdo no fundo do canvas desfaz a seleção (os frames param o clique antes de chegar aqui).
 function onViewportClick(): void {
-  if (selection.editMode.value) selection.clear()
+  selection.clear()
+}
+
+function frameStyle(frameId: string): Record<string, string> {
+  const position = drag.positions.value.get(frameId) ?? { x: 0, y: 0 }
+  return { left: `${STAGE_PADDING + position.x}px`, top: `${STAGE_PADDING + position.y}px` }
 }
 
 function sendToAgent(prompt: string): void {
@@ -99,8 +106,7 @@ function sendToAgent(prompt: string): void {
     agentName,
     documentId: props.document.id,
     documentTitle: props.document.title,
-    frameId: selection.frameId.value,
-    element: selection.element.value,
+    elements: selection.elements.value,
     prompt,
   })
   drafts.setText(composerDraftKey('conversation', projects.selected?.id ?? null, feed.screen), text)
@@ -110,10 +116,11 @@ function sendToAgent(prompt: string): void {
 }
 
 async function addComment(text: string): Promise<void> {
-  const element = selection.element.value
-  if (!element) return
+  const targets = selection.elements.value
   selection.clear()
-  await actions.changeComment({ action: 'add', frameId: element.frameId, selector: element.path || element.selector, text })
+  for (const element of targets) {
+    await actions.changeComment({ action: 'add', frameId: element.frameId, selector: element.path || element.selector, text })
+  }
 }
 
 function onSubmitEdit(text: string): void {
@@ -121,15 +128,25 @@ function onSubmitEdit(text: string): void {
   else sendToAgent(text)
 }
 
+// O card só cita o protótipo: quem implementa lê as telas pelo link, sem HTML copiado na descrição.
 function createBacklogCard(): void {
-  const frame = selectedFrame.value
-  const layer = selection.layerId.value
-  const target = layer ? `${frame?.title ?? ''} (${layer})`.trim() : (frame?.title ?? props.document.title)
-  const code = selection.element.value?.outerHtml ?? frame?.html ?? ''
-  backlog.startRequest({
-    title: t('prototype.cardTitle', { target }),
-    description: `[${props.document.title}](artifact://${props.document.id}) — ${target}${code ? `\n\n\`\`\`html\n${code.slice(0, CARD_CODE_MAX_CHARS)}\n\`\`\`` : ''}`,
-  })
+  const screen = selection.frameId.value ? (selectedFrame.value?.title ?? null) : null
+  backlog.startRequest(prototypeCardRequest(t, { documentId: props.document.id, documentTitle: props.document.title, screen }))
+}
+
+// Novo frame é um pedido ao agente: a ActionBar recebe o começo do pedido e a pessoa completa o que a tela deve ter.
+function requestFrame(preset: DevicePreset): void {
+  const key = composerDraftKey('bar', projects.selected?.id ?? null, feed.screen)
+  drafts.prefill(key, t('prototype.request.newFrame', { device: preset.label, width: preset.width, height: preset.height }))
+}
+
+function fitView(): void {
+  camera.fitView(stageBox.value)
+}
+
+// Espera o layout do canvas assentar para medir a área visível.
+function fitWhenLaidOut(): void {
+  void nextTick(() => requestAnimationFrame(fitView))
 }
 
 function goToFrame(target: string): void {
@@ -146,7 +163,7 @@ function goToFrame(target: string): void {
 
 async function pickLayer(target: { frameId: string; path: string }): Promise<void> {
   const payload = await frameRefs.get(target.frameId)?.selectBySelector(target.path)
-  if (payload) selection.selectElement(payload, false)
+  if (payload) selection.selectElement(payload)
 }
 
 async function loadOutline(frameId: string): Promise<OutlineNode | null> {
@@ -172,18 +189,22 @@ function attachEditor(): void {
   editor.attach(
     editorId,
     {
-      addFrame: (preset) => void actions.addFrame(preset),
-      copyHtml: () => void actions.copyFrameHtml(selection.frameId.value),
+      requestFrame,
       createCard: createBacklogCard,
-      resetCamera: camera.resetCamera,
+      fitView,
       closeEditBox: selection.clear,
       exportHtml: () => void actions.exportHtml(),
     },
-    { placement: props.placement, documentId: props.document.id },
+    { placement: props.placement, documentId: props.document.id, title: props.document.title },
   )
 }
-onMounted(attachEditor)
-watch(() => props.document.id, attachEditor)
+onMounted(() => {
+  attachEditor()
+  fitWhenLaidOut()
+})
+watch(() => [props.document.id, props.document.title], attachEditor)
+watch(() => props.document.id, fitWhenLaidOut)
+watch([assignee, () => editor.active], () => (editor.assignee = assignee.value), { immediate: true })
 onBeforeUnmount(() => {
   editor.detach(editorId)
   if (flashTimer !== null) clearTimeout(flashTimer)
@@ -205,38 +226,39 @@ onBeforeUnmount(() => {
       @dragleave="dropping = false"
       @drop.prevent="onDrop"
     >
-      <PrototypeTokensPopover
-        v-if="editor.showSliders"
-        v-model="localTokens"
-        @save="actions.saveTokens(localTokens)"
-        @close="editor.showSliders = false"
-      />
-
       <div
         ref="stageRef"
-        class="relative flex min-w-max flex-col gap-12 p-10 pb-36"
+        class="relative flex min-w-max flex-col self-start"
         :style="{ transform: `translate(${camera.panX.value}px, ${camera.panY.value}px) scale(${camera.zoomScale.value})`, transformOrigin: '0 0' }"
       >
-        <PrototypeComparePane v-if="editor.comparing" :version="editor.comparing" @close="editor.comparing = null" />
+        <PrototypeComparePane v-if="editor.comparing" class="px-10 pt-10" :version="editor.comparing" @close="editor.comparing = null" />
 
-        <div class="flex items-start gap-10">
+        <div class="relative" :style="{ width: `${stageBox.width}px`, height: `${stageBox.height}px` }">
           <div
             v-for="frame in proto.frames"
             :key="frame.id"
-            class="rounded-md transition-shadow duration-300"
-            :class="flashFrameId === frame.id ? 'ring-4 ring-accent/60 ring-offset-4 ring-offset-paper' : ''"
+            class="absolute rounded-md transition-shadow duration-300"
+            :class="[
+              flashFrameId === frame.id ? 'ring-4 ring-accent/60 ring-offset-4 ring-offset-paper' : '',
+              drag.dragging.value === frame.id ? 'z-10 shadow-paper' : '',
+            ]"
+            :style="frameStyle(frame.id)"
           >
             <PrototypeHtmlFrame
               :ref="(handle) => setFrameRef(frame.id, handle)"
               :frame="frame"
-              :tokens="localTokens"
+              :theme-css="themeCss"
               :assets="proto.assets"
-              :pan-mode="editor.tool === 'pan'"
-              :highlighted="selection.frameId.value === frame.id && selection.element.value !== null"
+              :tool="editor.tool"
+              :highlighted="selection.frameIds.value.has(frame.id)"
+              :dragging="drag.dragging.value !== null"
               :code-open="codeFrameId === frame.id"
               :can-delete="proto.frames.length > 1"
               @select="selection.selectElement"
+              @deselect="selection.deselect"
+              @drag-start="drag.start(frame.id, $event)"
               @pan="camera.panBy($event.dx, $event.dy)"
+              @zoom="camera.zoomAt($event.clientX, $event.clientY, $event.deltaY)"
               @goto="goToFrame"
               @resize="actions.resizeFrame"
               @toggle-code="toggleCodeDrawer"
@@ -268,16 +290,6 @@ onBeforeUnmount(() => {
           @close="selection.clear"
         />
       </div>
-    </div>
-
-    <div
-      v-if="status"
-      role="status"
-      data-testid="prototype-status"
-      class="pointer-events-none absolute bottom-4 left-4 z-30 max-w-md rounded-md border bg-surface px-3 py-2 text-caption break-all shadow-paper"
-      :class="status.error ? 'border-danger text-danger' : 'border-line text-ink'"
-    >
-      {{ status.text }}
     </div>
 
     <PrototypeContextMenu

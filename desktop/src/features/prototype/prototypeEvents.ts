@@ -3,7 +3,6 @@ import { onEvent } from '../team/eventRegistry'
 import type { VokiaPrototypeInspectRequested } from '../team/eventTypes/changeTypes'
 import { requestFrame } from './frameChannel'
 import { buildPrototypeSrcdoc, inlineAssets } from './prototypeHtmlBridge'
-import { DEFAULT_TOKENS, type PrototypeTokens } from './prototypeTypes'
 import { usePrototypeLive } from './usePrototypeLive'
 
 const SUBMIT_COMMAND = 'prototype_submit_inspection'
@@ -27,11 +26,10 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // O backend pede, a janela mede: um iframe fora da vista roda o frame com a ponte em modo "inspect".
 async function runInspection(event: VokiaPrototypeInspectRequested): Promise<void> {
-  const tokens: PrototypeTokens = { ...DEFAULT_TOKENS, ...(event.tokens as Partial<PrototypeTokens>) }
   const iframe = document.createElement('iframe')
   iframe.setAttribute('sandbox', 'allow-scripts allow-forms')
   iframe.style.cssText = `${OFFSCREEN_STYLE}width:${event.width}px;height:${event.height}px;`
-  iframe.srcdoc = buildPrototypeSrcdoc(event.frameId, inlineAssets(event.html, event.assets ?? {}), tokens, 'inspect')
+  iframe.srcdoc = buildPrototypeSrcdoc(event.frameId, inlineAssets(event.html, event.assets ?? {}), event.themeCss, 'inspect')
   document.body.appendChild(iframe)
   try {
     const ready = await loaded(iframe)

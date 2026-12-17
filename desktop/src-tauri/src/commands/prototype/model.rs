@@ -137,7 +137,15 @@ fn default_schema_version() -> i32 {
     1
 }
 
+// Espaço entre frames vizinhos no canvas; o frontend usa o mesmo valor para posicionar frames antigos.
+pub(super) const FRAME_GAP: i32 = 40;
+
 impl PrototypeDocument {
+    // Frame novo sem posição entra à direita do último, em vez de cair por cima do primeiro em (0, 0).
+    pub(super) fn next_free_x(&self) -> i32 {
+        self.frames.iter().map(|f| f.x + f.width + FRAME_GAP).max().unwrap_or(0)
+    }
+
     pub(super) fn frame_mut(&mut self, locale: Locale, frame_id: &str) -> Result<&mut PrototypeFrame, String> {
         self.frames
             .iter_mut()

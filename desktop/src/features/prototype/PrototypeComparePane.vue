@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { currentLocale } from '../../i18n'
 import type { ArtifactVersion } from '../artifacts/artifactApi'
-import { buildPrototypeSrcdoc, inlineAssets } from './prototypeHtmlBridge'
+import { buildPrototypeSrcdoc, inlineAssets, prototypeThemeCss } from './prototypeHtmlBridge'
 import { parsePrototypeBody } from './prototypeTypes'
 
 const props = defineProps<{ version: ArtifactVersion }>()
@@ -12,7 +12,7 @@ const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const proto = computed(() => parsePrototypeBody(props.version.body, props.version.title))
 const when = computed(() => new Date(props.version.createdAt).toLocaleString(currentLocale(), { dateStyle: 'short', timeStyle: 'short' }))
-const srcdocOf = (frameId: string, html: string) => buildPrototypeSrcdoc(frameId, inlineAssets(html, proto.value.assets), proto.value.tokens, 'inspect')
+const srcdocOf = (frameId: string, html: string) => buildPrototypeSrcdoc(frameId, inlineAssets(html, proto.value.assets), prototypeThemeCss(proto.value), 'inspect')
 </script>
 
 <template>

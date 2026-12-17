@@ -739,7 +739,7 @@ fn prototipo_cria_le_busca_edita_por_layer_id_e_salva_versao_anterior() {
         world.app.handle(),
         None,
         "prototype_find_layers",
-        json!({ "projectId": project, "id": id, "tag": "button" }),
+        json!({ "projectId": project, "id": id, "frameId": "frame-main", "tag": "button" }),
     ))
     .expect("prototype_find_layers reconhecido")
     .expect("busca deveria funcionar");

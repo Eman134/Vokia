@@ -477,7 +477,7 @@ pub enum VokiaEvent {
         id: String,
         frame_id: String,
         html: String,
-        tokens: serde_json::Value,
+        theme_css: String,
         assets: serde_json::Value,
         width: i32,
         height: i32,

@@ -32,6 +32,8 @@ import { useChannels } from '../../channels/useChannels'
 import { useComposerAttachments } from '../../attachments/useComposerAttachments'
 import { useProviders } from '../../providers/useProviders'
 import type { DeliveryMode } from './deliveryMode'
+import { prototypeBarRoute } from '../../prototype/prototypeAgentRequest'
+import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
 
 // Rascunho é persistido automaticamente por contexto (conversa/barra), sobrevivendo à troca de página sem modal.
 export function useComposerSubmit(scope: ComposerScope = 'bar') {
@@ -227,7 +229,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
           label: triageItem.publicId ?? triageItem.id,
         }
       : null
-    const { to, channelId, itemId } = screenDestination(
+    const destination = screenDestination(
       navigation.page,
       feed.screen,
       channels.channels,
@@ -237,12 +239,15 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
       triageTarget,
     )
     const expandedCommand = expandCommand(text)
+    const prototypeRoute =
+      scope === 'bar' && !expandedCommand ? prototypeBarRoute(usePrototypeEditor().barTarget, mention, text) : null
+    const { to, channelId, itemId } = prototypeRoute ? { to: prototypeRoute.to, channelId: null, itemId: null } : destination
     const pending = draft.value
     const pendingQuote = requests.pendingQuote
     // O watch do rascunho esvazia as menções confirmadas; guardá-las antes permite restaurá-las na falha.
     const pendingConfirmed = confirmed.value
     const batch = composerAttachments.take()
-    const rawBody = expandedCommand?.text ?? text
+    const rawBody = prototypeRoute?.body ?? expandedCommand?.text ?? text
     const quotedLines = pendingQuote
       ? pendingQuote.text
           .trim()

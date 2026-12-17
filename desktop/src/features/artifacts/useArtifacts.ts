@@ -218,6 +218,11 @@ export const useArtifacts = defineStore('artifacts', () => {
     }
   }
 
+  // Gravação feita pela própria tela (ex.: canvas de protótipo): troca o documento no lugar, sem desmontar a vista.
+  function replaceCurrent(document: ArtifactDocument): void {
+    if (current.value?.id === document.id) current.value = document
+  }
+
   function closeDocument(): void {
     current.value = null
   }
@@ -354,6 +359,7 @@ export const useArtifacts = defineStore('artifacts', () => {
     reloadIfCurrent,
     reloadCurrent,
     openDocument,
+    replaceCurrent,
     closeDocument,
     create,
     save,

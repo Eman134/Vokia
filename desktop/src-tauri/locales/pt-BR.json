@@ -484,7 +484,7 @@
       },
       "prototype_put_frame": {
         "description": "Cria ou atualiza um frame (uma tela) de um artefato protótipo. Parâmetros: projectId, id, frameId, title, html opcional (documento HTML/CSS/JS completo da tela), device, width/height/x/y, focus (seletor CSS em que você está trabalhando, mostrado ao vivo como seu cursor). Devolve o artefato mais frameId, revision e avisos de lint (tags abertas, alt ausente, recursos externos, data-go-to quebrado).",
-        "whenToUse": "Para começar uma tela: envie primeiro um esqueleto pequeno que funcione e depois faça crescer com prototype_patch_frame. Dimensione pelo pedido: pedido simples é um frame; um fluxo são vários frames ligados com data-go-to=\"<frameId>\". Deixe interativo (hover, ativo, vazio e erro, abas, modais, formulários) com CSS/JS inline e as variáveis de token --p-*. Referencie imagens enviadas com prototype_put_asset como asset:<nome>."
+        "whenToUse": "Para começar uma tela: envie primeiro um esqueleto pequeno que funcione e depois faça crescer com prototype_patch_frame. Dimensione pelo pedido: pedido simples é um frame; um fluxo são vários frames ligados com data-go-to=\"<frameId>\". Deixe interativo (hover, ativo, vazio e erro, abas, modais, formulários) com CSS/JS inline e as variáveis de token --p-*. Referencie imagens enviadas com prototype_put_asset como asset:<nome>. Antes de criar ou alterar uma tela, leia o frame de design (prototype_read_layers com frameId=frame-design) e as telas existentes: reutilize as variáveis --p-* e as classes de componente (.btn, .input, .card) dele e siga o mesmo padrão visual. Mudança de identidade visual (cor, fonte, raio) se faz no frame de design, que vale para todas as telas."
       },
       "prototype_delete_frame": {
         "description": "Remove um frame de um artefato protótipo. Parâmetros: projectId, id, frameId. Devolve o artefato atualizado.",
@@ -492,7 +492,7 @@
       },
       "prototype_patch_frame": {
         "description": "Aplica edições de texto incrementais e atômicas no HTML de um frame, sem reenviá-lo. Parâmetros: projectId, id, frameId, operations [{op: replace|insert_before|insert_after|remove|append, find (trecho exato e único; all=true para todas as ocorrências), html}], focus opcional (seletor CSS que você está mexendo). Cada chamada é uma nova revisão exibida ao vivo no canvas. Devolve {revision, bytes, warnings}; nada é salvo se uma âncora faltar ou for ambígua.",
-        "whenToUse": "Para construir a tela seção por seção (append) e refinar detalhes (replace). Prefira isso a reenviar o HTML inteiro; corrija os avisos devolvidos no próximo patch."
+        "whenToUse": "Para construir a tela seção por seção (append) e refinar detalhes (replace). Prefira isso a reenviar o HTML inteiro; corrija os avisos devolvidos no próximo patch. Antes de criar ou alterar uma tela, leia o frame de design (prototype_read_layers com frameId=frame-design) e as telas existentes: reutilize as variáveis --p-* e as classes de componente (.btn, .input, .card) dele e siga o mesmo padrão visual. Mudança de identidade visual (cor, fonte, raio) se faz no frame de design, que vale para todas as telas."
       },
       "prototype_undo_turn": {
         "description": "Restaura o protótipo como estava antes do último turno de um agente (todas as gravações dele naquele turno). Parâmetros: projectId, id, agent opcional (padrão: quem chama). Devolve o id e o rótulo da versão restaurada.",
@@ -2396,6 +2396,23 @@
     "tree": {
       "comment": "Comentário {id} em #{frameId} {selector} por {author}: {text}",
       "assets": "Assets: {names}"
+    },
+    "design": {
+      "frameTitle": "Design",
+      "title": "Sistema de design",
+      "intro": "Base visual do protótipo: cores, tipografia e componentes que todas as telas seguem. Edite aqui para mudar tudo de uma vez.",
+      "colors": "Cores",
+      "typography": "Tipografia",
+      "components": "Componentes",
+      "headline": "Título principal",
+      "subtitle": "Subtítulo de seção",
+      "body": "Texto corrido para descrições e conteúdo.",
+      "caption": "Legenda e textos de apoio",
+      "primary": "Ação principal",
+      "secondary": "Secundária",
+      "inputPlaceholder": "Campo de texto",
+      "cardTitle": "Cartão",
+      "cardText": "Superfície para agrupar conteúdo relacionado."
     }
   }
 }

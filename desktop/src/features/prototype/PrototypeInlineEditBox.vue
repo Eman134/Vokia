@@ -53,7 +53,7 @@ onMounted(() => inputRef.value?.focus())
       v-model="promptText"
       type="text"
       data-testid="prototype-inline-input"
-      :placeholder="t(mode === 'comment' ? 'prototype.commentPlaceholder' : 'prototype.editPlaceholder', { layer: `#${layerId}` })"
+      :placeholder="t(mode === 'comment' ? 'prototype.commentPlaceholder' : 'prototype.editPlaceholder', { layer: layerId })"
       class="h-8 min-w-0 flex-1 bg-transparent px-2 text-caption text-ink placeholder:text-faint focus:outline-none"
       @keydown="onKeydown"
     />

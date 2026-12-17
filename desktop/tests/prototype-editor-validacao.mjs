@@ -9,7 +9,7 @@ const { createPinia, setActivePinia } = jiti('pinia')
 const { usePrototypeEditor } = jiti('../src/features/prototype/usePrototypeEditor.ts')
 
 const noop = () => {}
-const handlers = { addFrame: noop, copyHtml: noop, createCard: noop, resetCamera: noop, closeEditBox: noop }
+const handlers = { requestFrame: noop, createCard: noop, fitView: noop, closeEditBox: noop, exportHtml: noop }
 
 test('a aba principal vira a dona e a saída do painel não solta a ligação dela', () => {
   setActivePinia(createPinia())
@@ -41,5 +41,5 @@ test('trocar de protótipo na principal atualiza o dono e sair devolve o painel'
   editor.detach(main)
   assert.equal(editor.mainDocumentId, null)
   assert.equal(editor.active, false)
-  assert.equal(editor.showSliders, false)
+  assert.equal(editor.panel, null)
 })

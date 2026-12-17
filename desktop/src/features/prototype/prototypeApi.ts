@@ -1,23 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { ArtifactDocument } from '../artifacts/artifactApi'
-import type { PrototypeComment, PrototypeTokens } from './prototypeTypes'
-
-export function setPrototypeTokens(
-  projectId: number,
-  id: string,
-  frameId: string,
-  tokens: PrototypeTokens,
-  options?: { author?: string; label?: string },
-): Promise<ArtifactDocument> {
-  return invoke<ArtifactDocument>('prototype_edit_layers', {
-    projectId,
-    id,
-    frameId,
-    operations: [{ op: 'set_tokens', tokens }],
-    author: options?.author,
-    label: options?.label,
-  })
-}
+import type { PrototypeComment } from './prototypeTypes'
 
 export function putPrototypeFrame(
   projectId: number,
@@ -69,8 +52,8 @@ export function putPrototypeAsset(projectId: number, id: string, name: string, d
   return invoke<{ assets: string[] }>('prototype_put_asset', { projectId, id, name, dataUri, remove: dataUri === null })
 }
 
-export function exportPrototype(projectId: number, id: string): Promise<{ dir: string; files: string[] }> {
-  return invoke<{ dir: string; files: string[] }>('prototype_export', { projectId, id })
+export function exportPrototype(projectId: number, id: string, dir: string): Promise<{ dir: string; files: string[] }> {
+  return invoke<{ dir: string; files: string[] }>('prototype_export', { projectId, id, dir })
 }
 
 export function undoPrototypeTurn(projectId: number, id: string, agent: string): Promise<{ restoredVersionId: number; label: string }> {

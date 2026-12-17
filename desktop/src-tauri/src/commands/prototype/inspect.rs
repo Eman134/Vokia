@@ -14,6 +14,7 @@ use crate::events::VokiaEvent;
 use crate::i18n::{format, locale_from_app, text};
 use crate::orchestrator::emit;
 
+use super::export::theme_css;
 use super::model::load_prototype;
 
 const INSPECT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -86,7 +87,7 @@ pub(crate) async fn prototype_inspect_frame_exec(app: &AppHandle, args: Prototyp
         id: args.id.clone(),
         frame_id: frame.id.clone(),
         html: frame.html.clone().unwrap_or_default(),
-        tokens: json!(proto.tokens),
+        theme_css: theme_css(&proto),
         assets: json!(proto.assets),
         width: frame.width,
         height: frame.height,

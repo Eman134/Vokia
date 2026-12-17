@@ -40,8 +40,7 @@ import { useComposerSubmit } from './bar/useComposerSubmit'
 import { hasComposerContent, showsInlinePermission } from './bar/inlinePermission'
 import { usePageActions } from './bar/usePageActions'
 import { listenFileDrops } from '../attachments/attachmentsApi'
-import PrototypeActionBarTools from '../prototype/PrototypeActionBarTools.vue'
-import { usePrototypeEditor } from '../prototype/usePrototypeEditor'
+import SubActionsBar from './bar/SubActionsBar.vue'
 
 const COMPACT_WIDTH_CLASS = 'w-fit max-w-[min(32rem,100%)]'
 const COLLAPSE_MS = BAR_COLLAPSE_TOTAL_MS
@@ -52,6 +51,8 @@ const ULTRA_EXPANDED_WIDTH_CLASS = 'w-full max-w-3xl'
 const NARROW_GAP_CLASS = 'max-sm:gap-1.5'
 // Abaixo de sm a coluna do trilho deixaria a pílula estreita demais para os controles: ela passa a ocupar a janela com 16 px de margem.
 const NARROW_WRAP_CLASS = 'max-sm:left-4 max-sm:right-4'
+// Coluna: a SubActionsBar fica acima da pílula e conta na altura que os popups usam para se ancorar.
+const STACK_CLASS = 'flex-col items-center gap-2'
 const CONVERSATION_EXPANDED_WIDTH_CLASS = 'w-fit max-w-full'
 const CONTENT_WIDTH_CLASS = 'w-fit max-w-full'
 
@@ -107,7 +108,6 @@ const inlinePermission = computed(() =>
 )
 const pillExpanded = computed(() => interacting.value || inlinePermission.value)
 const prefs = useAppPreferences()
-const prototypeEditor = usePrototypeEditor()
 const threadsStore = useThreads()
 const quickThreads = computed(() => {
   const priority = (status: string) => (status === 'needs-you' ? 0 : status === 'working' ? 1 : 2)
@@ -115,10 +115,8 @@ const quickThreads = computed(() => {
     .sort((a, b) => priority(a.status) - priority(b.status) || b.lastActivity - a.lastActivity)
     .slice(0, 3)
 })
-// Com um protótipo aberto a barra já nasce expandida: as ações do editor moram nela.
-const expanded = computed(() => prefs.actionBarMode === 'always-open' || flow.active || pillExpanded.value || prototypeEditor.active)
+const expanded = computed(() => prefs.actionBarMode === 'always-open' || flow.active || pillExpanded.value)
 const canAsk = computed(() => flow.flow !== 'onboarding')
-const showPrototypeTools = computed(() => prototypeEditor.active && expanded.value && !flow.active && !inlinePermission.value)
 const ultraExpanded = computed(
   () =>
     !isConversationPage.value &&
@@ -284,10 +282,11 @@ function onPointerLeave(): void {
 
 <template>
   <div v-if="connection.online" :class="BAR_FADE_CLASSES" aria-hidden="true" data-testid="action-bar-fade" />
-  <div v-if="connection.online" :class="[BAR_WRAP_CLASSES, NARROW_WRAP_CLASS]">
+  <div v-if="connection.online" :class="[BAR_WRAP_CLASSES, NARROW_WRAP_CLASS, STACK_CLASS]">
     <BtwWindow />
     <Balloon />
     <PanelShell />
+    <SubActionsBar />
     <motion.form
       ref="pillRef"
       layout
@@ -408,7 +407,6 @@ function onPointerLeave(): void {
             ×
           </button>
         </div>
-        <PrototypeActionBarTools v-if="showPrototypeTools" />
         <ComposerField
           v-if="!isConversationPage"
           v-model:draft="draft"
@@ -427,7 +425,7 @@ function onPointerLeave(): void {
           @dictating="dictating = $event"
         />
         <div
-          v-else-if="expanded && !flow.active && !inlinePermission && !showPrototypeTools"
+          v-else-if="expanded && !flow.active && !inlinePermission"
           class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden"
           data-testid="action-bar-conversation-tools"
         >

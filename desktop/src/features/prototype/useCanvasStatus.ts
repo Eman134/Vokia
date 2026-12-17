@@ -1,30 +1,30 @@
-import { onBeforeUnmount, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useBalloons } from '../balloon/useBalloons'
 
-const STATUS_VISIBLE_MS = 3500
-
-export interface CanvasStatus {
-  text: string
-  error: boolean
-}
-
-// O feed da conversa não aparece nesta tela: o retorno das ações fica no próprio canvas.
+// O retorno das ações do canvas usa o balão padrão do app, acima da ActionBar; erros ficam até serem dispensados.
 export function useCanvasStatus() {
-  const status = ref<CanvasStatus | null>(null)
-  let timer: ReturnType<typeof setTimeout> | null = null
+  const { t } = useI18n()
+  const balloons = useBalloons()
+  let errorCount = 0
 
   function showStatus(text: string, error = false): void {
-    status.value = { text, error }
-    if (timer !== null) clearTimeout(timer)
-    timer = setTimeout(() => (status.value = null), STATUS_VISIBLE_MS)
+    if (!error) {
+      balloons.alert(text)
+      return
+    }
+    errorCount += 1
+    balloons.enqueue({
+      id: `prototype-error:${errorCount}`,
+      kind: 'error',
+      source: 'conversa',
+      title: text,
+      actions: [{ id: 'dismiss', label: t('balloon.dismiss'), primary: true }],
+    })
   }
 
   function showError(error: unknown): void {
     showStatus(error instanceof Error ? error.message : String(error), true)
   }
 
-  onBeforeUnmount(() => {
-    if (timer !== null) clearTimeout(timer)
-  })
-
-  return { status, showStatus, showError }
+  return { showStatus, showError }
 }

@@ -124,7 +124,7 @@ fn comentario_e_asset_aparecem_para_o_agente_sem_vazar_dados_e_exportacao_embute
 
     let dir = world.dir.join("export-proto");
     let exported = ok(&world, &argo, "prototype_export", json!({ "id": id, "dir": dir.display().to_string() }));
-    assert_eq!(exported["files"].as_array().map(Vec::len), Some(2), "index + frame");
+    assert_eq!(exported["files"].as_array().map(Vec::len), Some(3), "index + frame principal + frame de design");
     let frame = std::fs::read_to_string(dir.join("frame-main.html")).expect("frame exportado");
     assert!(frame.contains("--p-accent") && frame.contains("iVBORw0KGgo") && frame.contains("data-go-to"), "tokens, asset e navegação embutidos");
 }
@@ -158,4 +158,54 @@ fn inspecao_pede_a_janela_e_devolve_relatorio_com_screenshot_em_arquivo() {
     assert!(report.get("screenshotPng").is_none(), "o base64 não volta para o agente");
     let path = report["screenshotPath"].as_str().expect("caminho do PNG");
     assert!(std::fs::metadata(path).map(|m| m.len() > 0).unwrap_or(false), "PNG gravado em {path}");
+}
+
+fn frame_of(result: &Value, frame_id: &str) -> Value {
+    let body: Value = serde_json::from_str(result["body"].as_str().expect("body")).expect("corpo JSON");
+    body["frames"].as_array().expect("frames").iter().find(|f| f["id"] == json!(frame_id)).cloned().expect("frame")
+}
+
+// Falhas cobertas: frame novo sem posição caindo em (0, 0) por cima do primeiro, e posição explícita ignorada.
+#[test]
+fn frame_novo_sem_posicao_entra_a_direita_e_posicao_explicita_vale() {
+    let world = world();
+    let project = world.project("proto_posicao");
+    let argo = world.leader(project);
+    let id = prototype(&world, &argo);
+    let base = ok(&world, &argo, "prototype_put_frame", json!({ "id": id, "frameId": "frame-main", "title": "Principal", "width": 400, "x": 0, "y": 0 }));
+    assert_eq!(base["frameId"], json!("frame-main"));
+
+    let placed = ok(&world, &argo, "prototype_put_frame", json!({ "id": id, "frameId": "frame-b", "title": "B", "width": 300, "html": SKELETON }));
+    let body: Value = serde_json::from_str(placed["body"].as_str().expect("body")).expect("corpo JSON");
+    let others = body["frames"].as_array().expect("frames").iter().filter(|f| f["id"] != json!("frame-b"));
+    let right_edge = others.map(|f| f["x"].as_i64().unwrap() + f["width"].as_i64().unwrap() + 40).max().unwrap();
+    assert_eq!(frame_of(&placed, "frame-b")["x"], json!(right_edge), "entra 40px à direita do frame mais à direita");
+
+    let moved = ok(&world, &argo, "prototype_put_frame", json!({ "id": id, "frameId": "frame-b", "title": "B", "x": 120, "y": 600 }));
+    let frame = frame_of(&moved, "frame-b");
+    assert_eq!((frame["x"].clone(), frame["y"].clone()), (json!(120), json!(600)));
+    assert!(frame["html"].as_str().unwrap_or_default().contains("Antes"), "mover não apaga o HTML");
+}
+
+// Falhas cobertas: protótipo nascendo sem frame de design, variáveis do design fora das telas exportadas e
+// tela que não herda a troca de cor feita no design.
+#[test]
+fn prototipo_nasce_com_frame_de_design_que_vale_para_todas_as_telas() {
+    let world = world();
+    let project = world.project("proto_design");
+    let argo = world.leader(project);
+    let id = prototype(&world, &argo);
+
+    let layers = ok(&world, &argo, "prototype_read_layers", json!({ "id": id, "frameId": "frame-design" }));
+    let frames = layers["document"]["frames"].as_array().expect("frames").clone();
+    let design = frames.iter().find(|f| f["id"] == json!("frame-design")).and_then(|f| f["html"].as_str()).unwrap_or_default().to_string();
+    assert!(design.contains("<style data-design-tokens>") && design.contains("--p-accent"), "{design}");
+
+    let recolored = design.replace("--p-accent: #c94a1d", "--p-accent: #123456");
+    ok(&world, &argo, "prototype_put_frame", json!({ "id": id, "frameId": "frame-design", "title": "Design", "html": recolored }));
+    let dir = world.dir.join("export-design");
+    ok(&world, &argo, "prototype_export", json!({ "id": id, "dir": dir.display().to_string() }));
+    let main = std::fs::read_to_string(dir.join("frame-main.html")).expect("tela exportada");
+    assert!(main.contains("--p-accent: #123456"), "a tela exportada usa as variáveis do frame de design");
+
 }

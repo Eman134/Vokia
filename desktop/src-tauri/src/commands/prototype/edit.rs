@@ -185,13 +185,13 @@ fn apply_frame_fields(frame: &mut PrototypeFrame, args: &PrototypePutFrameArgs) 
 }
 
 impl PrototypeFrame {
-    fn from_put(args: &PrototypePutFrameArgs) -> Self {
+    fn from_put(args: &PrototypePutFrameArgs, next_x: i32) -> Self {
         Self {
             id: args.frame_id.clone(),
             title: args.title.clone(),
             width: args.width.unwrap_or_else(default_width),
             height: args.height.unwrap_or_else(default_height),
-            x: args.x.unwrap_or(0),
+            x: args.x.unwrap_or(next_x),
             y: args.y.unwrap_or(0),
             revision: 1,
             root_ids: Vec::new(),
@@ -216,7 +216,10 @@ pub(crate) fn prototype_put_frame_exec(app: &AppHandle, args: PrototypePutFrameA
         None if frame_count >= MAX_FRAMES => {
             return Err(format(locale, "prototype.errors.tooManyFrames", &[("limit", &MAX_FRAMES.to_string())]));
         }
-        None => proto.frames.push(PrototypeFrame::from_put(&args)),
+        None => {
+            let next_x = proto.next_free_x();
+            proto.frames.push(PrototypeFrame::from_put(&args, next_x));
+        }
     }
     let frame_ids = proto.frame_ids();
     let frame = proto.frame_mut(locale, &args.frame_id)?;

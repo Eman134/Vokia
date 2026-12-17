@@ -119,8 +119,13 @@ pub fn prototype_put_asset(
 }
 
 #[tauri::command]
-pub fn prototype_export(app: AppHandle, project_id: i64, id: String) -> Result<PrototypeExportResult, String> {
-    prototype_export_exec(&app, PrototypeExportArgs { project_id, id, dir: None })
+pub fn prototype_export(
+    app: AppHandle,
+    project_id: i64,
+    id: String,
+    dir: Option<String>,
+) -> Result<PrototypeExportResult, String> {
+    prototype_export_exec(&app, PrototypeExportArgs { project_id, id, dir })
 }
 
 #[tauri::command]

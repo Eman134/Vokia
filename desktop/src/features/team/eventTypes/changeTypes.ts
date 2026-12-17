@@ -40,7 +40,7 @@ export interface VokiaPrototypeInspectRequested {
   id: string
   frameId: string
   html: string
-  tokens: Record<string, unknown>
+  themeCss: string
   assets: Record<string, string>
   width: number
   height: number

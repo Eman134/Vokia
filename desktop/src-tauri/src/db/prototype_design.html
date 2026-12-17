@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style data-design-tokens>
+:root {
+  --p-bg: #ffffff;
+  --p-surface: #f8f7f4;
+  --p-ink: #18181b;
+  --p-muted: #64646f;
+  --p-line: #e4e2dc;
+  --p-accent: #c94a1d;
+  --p-accent-ink: #ffffff;
+  --p-ok: #2f855a;
+  --p-danger: #c53030;
+  --p-radius: 10px;
+  --p-gap: 14px;
+  --p-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  --p-text-sm: 13px;
+  --p-text-md: 15px;
+  --p-text-lg: 20px;
+  --p-text-xl: 28px;
+}
+</style>
+<style>
+* { box-sizing: border-box; margin: 0; }
+body { font-family: var(--p-font); background: var(--p-bg); color: var(--p-ink); padding: 32px; display: flex; flex-direction: column; gap: 28px; line-height: 1.5; }
+h1 { font-size: var(--p-text-xl); letter-spacing: -0.02em; }
+h2 { font-size: var(--p-text-sm); text-transform: uppercase; letter-spacing: 0.08em; color: var(--p-muted); margin-bottom: 12px; }
+.intro { color: var(--p-muted); font-size: var(--p-text-md); }
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--p-gap); }
+.swatch { border: 1px solid var(--p-line); border-radius: var(--p-radius); overflow: hidden; font-size: 12px; }
+.swatch i { display: block; height: 44px; }
+.swatch span { display: block; padding: 6px 8px; font-family: ui-monospace, Consolas, monospace; }
+.type p { margin-bottom: 6px; }
+.row { display: flex; gap: var(--p-gap); align-items: center; flex-wrap: wrap; }
+.btn { border: 0; border-radius: var(--p-radius); padding: 9px 16px; font: 600 var(--p-text-sm) var(--p-font); cursor: pointer; }
+.btn-primary { background: var(--p-accent); color: var(--p-accent-ink); }
+.btn-secondary { background: transparent; color: var(--p-ink); border: 1px solid var(--p-line); }
+.input { border: 1px solid var(--p-line); border-radius: var(--p-radius); padding: 9px 12px; font: var(--p-text-sm) var(--p-font); background: var(--p-bg); color: var(--p-ink); min-width: 220px; }
+.card { background: var(--p-surface); border: 1px solid var(--p-line); border-radius: var(--p-radius); padding: 20px; max-width: 360px; margin-top: var(--p-gap); }
+.card p { color: var(--p-muted); font-size: var(--p-text-sm); margin-top: 4px; }
+</style>
+</head>
+<body>
+<header><h1>{{title}}</h1><p class="intro">{{intro}}</p></header>
+<section>
+<h2>{{colors}}</h2>
+<div class="swatches">
+<div class="swatch"><i style="background: var(--p-accent)"></i><span>--p-accent</span></div>
+<div class="swatch"><i style="background: var(--p-ink)"></i><span>--p-ink</span></div>
+<div class="swatch"><i style="background: var(--p-muted)"></i><span>--p-muted</span></div>
+<div class="swatch"><i style="background: var(--p-line)"></i><span>--p-line</span></div>
+<div class="swatch"><i style="background: var(--p-surface)"></i><span>--p-surface</span></div>
+<div class="swatch"><i style="background: var(--p-bg)"></i><span>--p-bg</span></div>
+<div class="swatch"><i style="background: var(--p-ok)"></i><span>--p-ok</span></div>
+<div class="swatch"><i style="background: var(--p-danger)"></i><span>--p-danger</span></div>
+</div>
+</section>
+<section class="type">
+<h2>{{typography}}</h2>
+<p style="font-size: var(--p-text-xl); font-weight: 700">{{headline}}</p>
+<p style="font-size: var(--p-text-lg); font-weight: 600">{{subtitle}}</p>
+<p style="font-size: var(--p-text-md)">{{body}}</p>
+<p style="font-size: var(--p-text-sm); color: var(--p-muted)">{{caption}}</p>
+</section>
+<section>
+<h2>{{components}}</h2>
+<div class="row"><button class="btn btn-primary">{{primary}}</button><button class="btn btn-secondary">{{secondary}}</button><input class="input" placeholder="{{inputPlaceholder}}"></div>
+<div class="card"><strong>{{cardTitle}}</strong><p>{{cardText}}</p></div>
+</section>
+</body>
+</html>

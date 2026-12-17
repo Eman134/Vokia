@@ -22,6 +22,7 @@ mod orchestration;
 mod permission_rules;
 mod projects;
 mod prototype_body;
+mod prototype_design;
 mod pty_workspace;
 mod queued_requests;
 pub mod quick_run;
@@ -58,6 +59,7 @@ pub use sprints::{NewSprint, Sprint, SprintPatch};
 pub use decisions::{NewDecision, StoredDecision};
 pub use inbox_acks::{InboxAck, InboxKind};
 pub use prototype_body::{normalize_prototype_body, KIND_PROTOTYPE};
+pub use prototype_design::{design_tokens_css, DESIGN_FRAME_ID};
 pub use task_executions::{TaskExecution, OUTCOME_DONE, OUTCOME_FAILED};
 #[cfg(test)]
 pub use backlog::{MicroTask, ScriptBlock};

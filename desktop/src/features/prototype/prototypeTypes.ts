@@ -56,6 +56,9 @@ export interface PrototypeDocument {
   assets: Record<string, string>
 }
 
+// Frame com as variáveis --p-* e os componentes base; o backend o cria em todo protótipo novo.
+export const DESIGN_FRAME_ID = 'frame-design'
+
 export const DEFAULT_TOKENS: PrototypeTokens = { radius: 10, gap: 14, theme: 'light', font: 'system' }
 
 function fontOf(value: unknown): PrototypeFont {

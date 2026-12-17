@@ -20,6 +20,7 @@ import type { Agent } from '../events'
 import MentionMenu from '../MentionMenu.vue'
 import TaskMentionMenu from '../TaskMentionMenu.vue'
 import { useConnection } from '../useConnection'
+import { useConversationDrafts } from '../useConversationDrafts'
 import { useFeed } from '../useFeed'
 import { useRequests } from '../useRequests'
 import { useRoster } from '../useRoster'
@@ -163,6 +164,7 @@ function autoResizeTextarea(): void {
 }
 
 watch([draft, () => props.ultraExpanded], () => void nextTick(autoResizeTextarea))
+watch(() => useConversationDrafts().focusRequest, () => void nextTick(() => placeCaret(draft.value.length)))
 
 onBeforeUnmount(() => {
   if (inputRef.value !== null && isFocused()) handoff.value = captureSelection(inputRef.value)

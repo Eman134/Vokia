@@ -484,7 +484,7 @@
       },
       "prototype_put_frame": {
         "description": "Creates or updates a frame (one screen) in a prototype artifact. Parameters: projectId, id, frameId, title, optional html (full HTML/CSS/JS document of the screen), device, width/height/x/y, focus (CSS selector you are working on, shown live as your cursor). Returns the artifact plus frameId, revision and lint warnings (unclosed tags, missing alt, external resources, broken data-go-to).",
-        "whenToUse": "To start a screen: send a small working skeleton first, then grow it with prototype_patch_frame. Size the work to the request: a simple ask is one frame; a flow is several frames linked with data-go-to=\"<frameId>\". Make it interactive (hover, active, empty and error states, tabs, modals, forms) with inline CSS/JS and the --p-* token variables. Reference images uploaded with prototype_put_asset as asset:<name>."
+        "whenToUse": "To start a screen: send a small working skeleton first, then grow it with prototype_patch_frame. Size the work to the request: a simple ask is one frame; a flow is several frames linked with data-go-to=\"<frameId>\". Make it interactive (hover, active, empty and error states, tabs, modals, forms) with inline CSS/JS and the --p-* token variables. Reference images uploaded with prototype_put_asset as asset:<name>. Before creating or changing a screen, read the design frame (prototype_read_layers with frameId=frame-design) and the existing screens: reuse its --p-* variables and component classes (.btn, .input, .card) and follow the same visual pattern. Visual identity changes (color, font, radius) go in the design frame, which applies to every screen."
       },
       "prototype_delete_frame": {
         "description": "Removes a frame from a prototype artifact. Parameters: projectId, id, frameId. Returns the updated artifact.",
@@ -492,7 +492,7 @@
       },
       "prototype_patch_frame": {
         "description": "Applies incremental, atomic text edits to a frame's HTML without resending it. Parameters: projectId, id, frameId, operations [{op: replace|insert_before|insert_after|remove|append, find (exact unique snippet; all=true for every match), html}], optional focus (CSS selector you are touching). Each call is a new revision shown live on the canvas. Returns {revision, bytes, warnings}; nothing is saved if an anchor is missing or ambiguous.",
-        "whenToUse": "To build a screen section by section (append) and to refine details (replace). Prefer it over resending the whole HTML; fix the reported warnings in the next patch."
+        "whenToUse": "To build a screen section by section (append) and to refine details (replace). Prefer it over resending the whole HTML; fix the reported warnings in the next patch. Before creating or changing a screen, read the design frame (prototype_read_layers with frameId=frame-design) and the existing screens: reuse its --p-* variables and component classes (.btn, .input, .card) and follow the same visual pattern. Visual identity changes (color, font, radius) go in the design frame, which applies to every screen."
       },
       "prototype_undo_turn": {
         "description": "Restores the prototype to how it was before the latest turn of an agent (all its writes in that turn). Parameters: projectId, id, optional agent (defaults to the caller). Returns the restored version id and label.",
@@ -2396,6 +2396,23 @@
     "tree": {
       "comment": "Comment {id} on #{frameId} {selector} by {author}: {text}",
       "assets": "Assets: {names}"
+    },
+    "design": {
+      "frameTitle": "Design",
+      "title": "Design system",
+      "intro": "The prototype's visual base: colors, typography and components every screen follows. Edit it here to change everything at once.",
+      "colors": "Colors",
+      "typography": "Typography",
+      "components": "Components",
+      "headline": "Main headline",
+      "subtitle": "Section subtitle",
+      "body": "Body text for descriptions and content.",
+      "caption": "Captions and supporting text",
+      "primary": "Primary action",
+      "secondary": "Secondary",
+      "inputPlaceholder": "Text field",
+      "cardTitle": "Card",
+      "cardText": "Surface that groups related content."
     }
   }
 }

@@ -65,16 +65,10 @@
     "editPlaceholder": "O que mudar em {layer}?",
     "sendEdit": "Enviar",
     "sentToAssignee": "Pedido para {agent} sobre {layer} preparado na conversa.",
-    "slidersTitle": "Tokens do Protótipo",
-    "tokenRadius": "Raio de borda",
-    "tokenGap": "Espaçamento",
-    "themeLight": "Claro",
-    "themeDark": "Escuro",
     "zoomIn": "Aumentar zoom",
     "zoomOut": "Diminuir zoom",
     "toolInteract": "Interagir com o protótipo",
     "toolPan": "Mover canvas",
-    "resetCamera": "Centralizar canvas",
     "addFrame": "Novo frame",
     "editCode": "Editar HTML/CSS/JS",
     "codeDrawerTitle": "Código HTML do frame",
@@ -89,16 +83,7 @@
     "openInMainNotice": "Há um protótipo aberto na aba principal. Só um protótipo é exibido por vez, então este painel fica recolhido.",
     "openInMain": "Abrir na aba principal",
     "createCard": "Criar card",
-    "cardTitle": "Implementar {target}",
-    "tokenFont": "Fonte",
-    "fonts": {
-      "system": "Sistema",
-      "serif": "Serifada",
-      "mono": "Monoespaçada",
-      "rounded": "Arredondada"
-    },
     "copyOf": "{title} (cópia)",
-    "tokensVersion": "Tokens",
     "exported": "Exportado em {dir} ({count} arquivos).",
     "assetRejected": "{name} não pode virar asset: use PNG, JPG, GIF, WebP, SVG ou WOFF de até 1,5 MB.",
     "assetAdded": "Asset adicionado. Use {ref} no HTML.",
@@ -130,10 +115,22 @@
     "addComment": "Comentar",
     "menuComment": "Comentar",
     "request": {
-      "element": "{'@'}{agent} no protótipo {link} (frame `{frame}`, elemento `{selector}` <{tag}>{text}): {prompt}\n\nAltere só esse trecho com `prototype_patch_frame` (frameId `{frame}`, focus `{selector}`). Use `prototype_put_frame` apenas se precisar reescrever o frame inteiro.",
-      "canvas": "{'@'}{agent} no protótipo {link}: {prompt}\n\nUse `prototype_read_layers` para localizar o frame. Crie telas novas com `prototype_put_frame` e ajuste as existentes com `prototype_patch_frame`, sempre informando `focus`."
+      "element": "{'@'}{agent} no protótipo {link}, em {targets}: {prompt}\n\nAltere só esses trechos com `prototype_patch_frame`, informando o frameId e o `focus` de cada elemento. Use `prototype_put_frame` apenas se precisar reescrever um frame inteiro.",
+      "canvas": "{'@'}{agent} no protótipo {link}: {prompt}\n\nUse `prototype_read_layers` para localizar o frame. Crie telas novas com `prototype_put_frame` e ajuste as existentes com `prototype_patch_frame`, sempre informando `focus`.",
+      "bar": "No protótipo {link}: {prompt}\n\nAntes de mexer, leia o frame de design (`frame-design`) e as telas existentes com `prototype_read_layers` e siga o mesmo padrão visual, reutilizando as variáveis `--p-*` e os componentes dele. Altere com `prototype_patch_frame` informando `focus`; telas novas entram com `prototype_put_frame`.",
+      "newFrame": "Crie uma tela {device} ({width}×{height}) para "
     },
-    "gotoMissing": "O frame {target} não existe neste protótipo."
+    "gotoMissing": "O frame {target} não existe neste protótipo.",
+    "barPlaceholder": "Pedir a {agent} uma alteração no protótipo…",
+    "card": {
+      "title": "Implementar {prototype}",
+      "description": "Implementar a interface do protótipo {link}: todas as telas, a navegação entre elas e os tokens visuais.",
+      "screenTitle": "Implementar a tela {screen} de {prototype}",
+      "screenDescription": "Implementar a tela {screen} conforme o protótipo {link}, incluindo as interações e a navegação dela."
+    },
+    "toolSelect": "Selecionar (Shift/Ctrl soma à seleção)",
+    "selectedCount": "{count} elementos",
+    "fitView": "Ajustar à tela"
   },
   "workspaceTree": {
     "toggleLabel": "Painel do projeto",
