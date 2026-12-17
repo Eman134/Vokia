@@ -186,7 +186,9 @@
       "openExternal": "Abrir no sistema",
       "expand": "Expandir pasta",
       "collapse": "Recolher pasta",
-      "refreshDir": "Atualizar pasta"
+      "refreshDir": "Atualizar pasta",
+      "delete": "Excluir arquivo",
+      "deleteConfirm": "Excluir {name}? Não dá para desfazer."
     },
     "selection": {
       "sendToWork": "Enviar trecho para o Work",
@@ -4328,10 +4330,10 @@
       "tagsLabel": "Etiquetas",
       "groupLabel": "Grupo",
       "tagsPlaceholder": "separe com vírgula (opcional)",
-      "bodyLabel": "Corpo",
-      "bodyModeLabel": "Modo do corpo",
       "requestLabel": "Pedido",
       "requestPlaceholder": "Ex.: Uma tela de login com e-mail, senha e botão \"Entrar\", em tons escuros",
+      "bodyLabel": "Corpo",
+      "bodyModeLabel": "Modo do corpo",
       "previewEmpty": "Nada para mostrar ainda.",
       "conflictMessage": "Este artefato foi alterado por outra pessoa ou agente depois que você abriu a edição. Recarregue para ver a versão atual.",
       "reload": "Recarregar",

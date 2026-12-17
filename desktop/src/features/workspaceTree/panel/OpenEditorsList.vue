@@ -7,12 +7,13 @@ import { useArtifacts } from '../../artifacts/useArtifacts'
 import { fileIconSpec, splitFileName } from '../filePresentation'
 import { isArtifactTabKey, parseArtifactTabId } from '../store/panelTabs'
 import { useWorkspaceTree } from '../useWorkspaceTree'
-import { isListNavKey, OPEN_TREE_CONTEXT_MENU, STATUS_BADGE } from './treePanelShared'
+import { isListNavKey, OPEN_ARTIFACT_CONTEXT_MENU, OPEN_TREE_CONTEXT_MENU, STATUS_BADGE } from './treePanelShared'
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
 const artifacts = useArtifacts()
 const openContextMenu = inject(OPEN_TREE_CONTEXT_MENU)
+const openArtifactContextMenu = inject(OPEN_ARTIFACT_CONTEXT_MENU)
 const list = ref<HTMLElement>()
 
 const artifactById = computed(() => new Map(artifacts.documents.map((item) => [item.id, item])))
@@ -21,6 +22,12 @@ const isShown = (path: string) => path === tree.activeFilePath && tree.editorLay
 function artifactOf(key: string) {
   const id = parseArtifactTabId(key)
   return id ? artifactById.value.get(id) ?? null : null
+}
+
+function openMenu(event: MouseEvent, path: string): void {
+  const artifact = artifactOf(path)
+  if (artifact) openArtifactContextMenu?.(event, artifact)
+  else openContextMenu?.(event, { path, isDir: false })
 }
 
 function startItemDrag(key: string, event: PointerEvent): void {
@@ -65,7 +72,7 @@ function onKeydown(event: KeyboardEvent, path: string): void {
         :aria-selected="isShown(path)"
         class="group flex items-center justify-between gap-1 rounded-sm px-1.5 py-1 text-caption transition-colors"
         :class="isShown(path) ? 'bg-accent-soft font-medium text-ink' : 'text-muted hover:bg-hover hover:text-ink'"
-        @contextmenu.prevent="openContextMenu?.($event, { path, isDir: false })"
+        @contextmenu.prevent="openMenu($event, path)"
       >
         <button
           type="button"

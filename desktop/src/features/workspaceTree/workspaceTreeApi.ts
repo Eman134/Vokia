@@ -101,6 +101,14 @@ export function openWorkspaceFileExternal(args: {
   return invoke<void>('open_workspace_file', { args })
 }
 
+export function deleteWorkspaceFile(args: {
+  projectId: number
+  rootPath?: string | null
+  relativePath: string
+}): Promise<void> {
+  return invoke<void>('delete_workspace_file', { args })
+}
+
 export function revealWorkspaceFile(args: {
   projectId: number
   rootPath?: string | null

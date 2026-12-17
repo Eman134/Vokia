@@ -16,7 +16,7 @@ import { useOpenFiles } from './store/useOpenFiles'
 import { usePanelLayout } from './store/usePanelLayout'
 import { useTreeDirectories } from './store/useTreeDirectories'
 import { absolutePathIn, workspaceTarget } from './store/workspaceContext'
-import { openWorkspaceFileExternal, revealWorkspaceFile } from './workspaceTreeApi'
+import { deleteWorkspaceFile, openWorkspaceFileExternal, revealWorkspaceFile } from './workspaceTreeApi'
 import { buildWorktreeOptions, resolveActiveWorktree, type WorkspaceScopeSelection, type WorkspaceWorktreeOption } from './worktreeScope'
 
 export type { WorkspaceEditorLayout } from './store/useEditorLayout'
@@ -95,7 +95,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
       navigation.restoreSavedPageFromEditor()
     }
   })
-  const absolutePathOf = (relativePath: string) => absolutePathIn(activeRoot.value, relativePath)
+  const absolutePathOf = (relativePath: string, rootPath?: string | null) => absolutePathIn(rootPath || activeRoot.value, relativePath)
   const drag = useFileDrag(absolutePathOf)
 
   function selectProjectScope(): void {
@@ -158,14 +158,33 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     return activeFile.save(content, git.refreshGitStatus)
   }
 
-  async function revealPath(relativePath: string): Promise<void> {
+  // `rootPath` leva a ação a outra raiz (worktree) que não a da árvore, como na tela de Diff & review.
+  function targetIn(rootPath?: string | null) {
     const target = workspaceTarget(context)
+    return target && rootPath ? { ...target, rootPath } : target
+  }
+
+  async function revealPath(relativePath: string, rootPath?: string | null): Promise<void> {
+    const target = targetIn(rootPath)
     if (target && relativePath) await revealWorkspaceFile({ ...target, relativePath })
   }
 
-  async function openExternalPath(relativePath: string): Promise<void> {
-    const target = workspaceTarget(context)
+  async function openExternalPath(relativePath: string, rootPath?: string | null): Promise<void> {
+    const target = targetIn(rootPath)
     if (target && relativePath) await openWorkspaceFileExternal({ ...target, relativePath })
+  }
+
+  async function deleteFile(relativePath: string, rootPath?: string | null): Promise<void> {
+    const target = targetIn(rootPath)
+    if (!target || !relativePath) return
+    try {
+      await deleteWorkspaceFile({ ...target, relativePath })
+    } catch (cause) {
+      feed.notify(String(cause))
+      return
+    }
+    if (!rootPath || rootPath === activeRoot.value) await tabs.closeOpenFile(relativePath)
+    await refreshAll()
   }
 
   watch(projectId, () => (scopeSelection.value = { kind: 'auto' }))
@@ -299,6 +318,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     absolutePathOf,
     revealPath,
     openExternalPath,
+    deleteFile,
     setEditorLayout: tabs.setEditorLayout,
     setEditorWidthPct: editor.setEditorWidthPct,
     setFileDirty: tabs.setFileDirty,

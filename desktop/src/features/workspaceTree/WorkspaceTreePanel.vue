@@ -6,10 +6,11 @@ import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import ChangedFilesList from './panel/ChangedFilesList.vue'
 import FileDragGhost from './panel/FileDragGhost.vue'
 import OpenEditorsList from './panel/OpenEditorsList.vue'
+import PanelArtifactMenu from './panel/PanelArtifactMenu.vue'
 import PanelArtifactsList from './panel/PanelArtifactsList.vue'
 import TreeContextMenu from './panel/TreeContextMenu.vue'
 import TreePanelHeader from './panel/TreePanelHeader.vue'
-import { OPEN_TREE_CONTEXT_MENU, TREE_LIST_CONTAINER } from './panel/treePanelShared'
+import { OPEN_ARTIFACT_CONTEXT_MENU, OPEN_TREE_CONTEXT_MENU, TREE_LIST_CONTAINER } from './panel/treePanelShared'
 import { usePanelResize } from './panel/usePanelResize'
 import { usePopupDismiss } from './panel/usePopupDismiss'
 import WorkspaceScopeSelector from './panel/WorkspaceScopeSelector.vue'
@@ -25,11 +26,13 @@ const tree = useWorkspaceTree()
 const panel = ref<HTMLElement>()
 const treeContainer = ref<HTMLElement>()
 const contextMenu = ref<InstanceType<typeof TreeContextMenu>>()
+const artifactMenu = ref<InstanceType<typeof PanelArtifactMenu>>()
 const { startResize } = usePanelResize()
 usePopupDismiss(panel)
 
 provide(TREE_LIST_CONTAINER, treeContainer)
 provide(OPEN_TREE_CONTEXT_MENU, (event, target) => void contextMenu.value?.openAt(event, target))
+provide(OPEN_ARTIFACT_CONTEXT_MENU, (event, document) => artifactMenu.value?.openAt(event, document))
 
 const rootEntries = computed(() => {
   const list = tree.childrenByDir[''] ?? []
@@ -106,6 +109,7 @@ function onFilterKeydown(event: KeyboardEvent): void {
     </div>
 
     <TreeContextMenu ref="contextMenu" />
+    <PanelArtifactMenu ref="artifactMenu" />
     <FileDragGhost />
   </aside>
 </template>

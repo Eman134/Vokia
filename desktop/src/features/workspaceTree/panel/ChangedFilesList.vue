@@ -5,7 +5,7 @@ import { moveFocusInContainer } from '../../../ui/keyboardNav'
 import UiIcon from '../../../ui/UiIcon.vue'
 import { fileIconSpec, splitChangedFilePath } from '../filePresentation'
 import { useWorkspaceTree } from '../useWorkspaceTree'
-import { isListNavKey, OPEN_TREE_CONTEXT_MENU, STATUS_BADGE, TREE_LIST_CONTAINER } from './treePanelShared'
+import { DELETED_FILE_HIDDEN_ACTIONS, isListNavKey, OPEN_TREE_CONTEXT_MENU, STATUS_BADGE, TREE_LIST_CONTAINER } from './treePanelShared'
 
 const ROW_CLASSES =
   'flex h-6.5 w-full cursor-pointer items-center justify-between gap-2 px-3 text-left text-caption transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-ink-pen'
@@ -43,7 +43,7 @@ function onKeydown(event: KeyboardEvent): void {
     @click="tree.consumeSuppressedClick() || tree.openFromTree(entry.path)"
     @pointerdown="tree.startFileDrag(entry.path, $event)"
     @keydown="onKeydown"
-    @contextmenu.prevent="openContextMenu?.($event, { path: entry.path, isDir: false })"
+    @contextmenu.prevent="openContextMenu?.($event, { path: entry.path, isDir: false, hide: entry.status === 'deleted' ? DELETED_FILE_HIDDEN_ACTIONS : undefined })"
   >
     <span class="flex min-w-0 flex-1 items-center gap-1.5" :class="STATUS_BADGE[entry.status].className">
       <UiIcon :path="fileIconSpec(entry.path).path" :size="13" :class="['shrink-0', fileIconSpec(entry.path).colorClass]" />

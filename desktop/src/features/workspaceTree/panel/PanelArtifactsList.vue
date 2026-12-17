@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, inject, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import { isTemporaryArtifactPath } from '../../artifacts/preview/artifactMedia'
@@ -7,11 +7,13 @@ import { useArtifacts } from '../../artifacts/useArtifacts'
 import { useProjects } from '../../projects/useProjects'
 import { artifactTabKey } from '../store/panelTabs'
 import { useWorkspaceTree } from '../useWorkspaceTree'
+import { OPEN_ARTIFACT_CONTEXT_MENU } from './treePanelShared'
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
 const artifacts = useArtifacts()
 const projects = useProjects()
+const openContextMenu = inject(OPEN_ARTIFACT_CONTEXT_MENU)
 
 const visibleArtifacts = computed(() => {
   const query = tree.filterQuery.trim().toLowerCase()
@@ -58,6 +60,7 @@ onMounted(() => {
       :title="item.title"
       @click="tree.consumeSuppressedClick() || tree.openArtifact(item.id, { compact: item.kind === 'prototipo' })"
       @pointerdown="tree.startArtifactDrag(item.id, item.title, $event)"
+      @contextmenu.prevent="openContextMenu?.($event, item)"
     >
       <span :class="item.kind === 'prototipo' ? 'text-accent' : 'text-muted'" aria-hidden="true">
         {{ item.kind === 'prototipo' ? '◈' : '▤' }}

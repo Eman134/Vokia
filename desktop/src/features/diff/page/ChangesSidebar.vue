@@ -6,19 +6,33 @@ import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiButton from '../../../ui/UiButton.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
 import { splitChangedFilePath } from '../../workspaceTree/filePresentation'
+import TreeContextMenu from '../../workspaceTree/panel/TreeContextMenu.vue'
+import type { TreeMenuAction } from '../../workspaceTree/panel/treeMenuActions'
+import { DELETED_FILE_HIDDEN_ACTIONS } from '../../workspaceTree/panel/treePanelShared'
+import { useWorkspaceTree } from '../../workspaceTree/useWorkspaceTree'
+import type { WorkspaceGitEntry } from '../../workspaceTree/workspaceTreeApi'
 import { DIFF_STATUS_BADGE, FIELD_CLASSES, IDLE_ROW_CLASSES, SELECTED_ROW_CLASSES } from './diffStyle'
 import type { DiffPageState } from './useDiffPage'
 import { useFileListArrowKeys } from './useFileListArrowKeys'
 
 // Sem branch conhecida o commit vai para o HEAD destacado; é nome do git, não texto traduzível.
 const DETACHED_BRANCH = 'HEAD'
+// Aqui o arquivo é escolhido na própria lista: abrir no painel e abas do editor não se aplicam.
+const DIFF_HIDDEN_ACTIONS: readonly TreeMenuAction[] = ['open', 'openFull', 'pinTab', 'closeTab']
 
 const props = defineProps<{ page: DiffPageState }>()
 const { t } = useI18n()
-const { changes, git } = props.page
+const { changes, git, scope } = props.page
+const tree = useWorkspaceTree()
 const listRoot = ref<HTMLElement>()
+const fileMenu = ref<InstanceType<typeof TreeContextMenu>>()
 const entryPaths = computed(() => changes.entries.value.map((entry) => entry.path))
 const { onKeydown } = useFileListArrowKeys(listRoot, () => entryPaths.value, () => changes.selectedPath.value, (path) => void changes.selectFile(path))
+
+function openFileMenu(event: MouseEvent, entry: WorkspaceGitEntry): void {
+  const hide = entry.status === 'deleted' ? [...DIFF_HIDDEN_ACTIONS, ...DELETED_FILE_HIDDEN_ACTIONS] : DIFF_HIDDEN_ACTIONS
+  void fileMenu.value?.openAt(event, { path: entry.path, isDir: false, rootPath: scope.activeRootPath.value ?? tree.projectRoot, hide })
+}
 
 function commit(): void {
   void git.commit([...changes.selectedForCommit.value])
@@ -38,6 +52,7 @@ function commit(): void {
       v-for="entry in changes.entries.value"
       :key="entry.path"
       :class="['flex w-full items-center gap-1.5 rounded-sm px-2 py-1 text-left text-small transition-colors', entry.path === changes.selectedPath.value ? SELECTED_ROW_CLASSES : IDLE_ROW_CLASSES]"
+      @contextmenu.prevent="openFileMenu($event, entry)"
     >
       <input type="checkbox" :checked="changes.selectedForCommit.value.has(entry.path)" class="shrink-0 accent-accent" @change="changes.toggleFile(entry.path)" />
       <button type="button" data-file-row :class="['flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-0.5 text-left', INK_FOCUS_CLASSES]" @click="changes.selectFile(entry.path)">
@@ -54,6 +69,8 @@ function commit(): void {
       </button>
     </div>
   </div>
+
+  <TreeContextMenu ref="fileMenu" @deleted="page.refreshAll" />
 
   <div class="flex flex-col gap-2 border-t border-line bg-surface-2/50 p-2.5" data-testid="diff-commit-box">
     <input

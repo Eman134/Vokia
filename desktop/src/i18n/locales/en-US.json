@@ -186,7 +186,9 @@
       "openExternal": "Open in system app",
       "expand": "Expand folder",
       "collapse": "Collapse folder",
-      "refreshDir": "Refresh folder"
+      "refreshDir": "Refresh folder",
+      "delete": "Delete file",
+      "deleteConfirm": "Delete {name}? This cannot be undone."
     },
     "selection": {
       "sendToWork": "Send snippet to Work",
@@ -4328,10 +4330,10 @@
       "tagsLabel": "Tags",
       "groupLabel": "Group",
       "tagsPlaceholder": "comma-separated (optional)",
-      "bodyLabel": "Body",
-      "bodyModeLabel": "Body mode",
       "requestLabel": "Request",
       "requestPlaceholder": "e.g. A login screen with email, password and a \"Sign in\" button, in dark tones",
+      "bodyLabel": "Body",
+      "bodyModeLabel": "Body mode",
       "previewEmpty": "Nothing to show yet.",
       "conflictMessage": "This artifact was modified by someone else or an agent after you opened it. Reload to see the current version.",
       "reload": "Reload",
