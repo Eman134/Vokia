@@ -138,6 +138,7 @@ pub(crate) fn run() {
             commands::artifacts::pick_artifact_file,
             commands::artifacts::open_artifact_file,
             commands::artifacts::reveal_artifact_file,
+            commands::artifacts::persist_artifact_file,
             commands::artifacts::set_artifact_criterion,
             commands::artifacts::list_artifact_groups,
             commands::artifacts::create_artifact_group,

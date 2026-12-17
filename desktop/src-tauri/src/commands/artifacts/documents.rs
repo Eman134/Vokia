@@ -88,6 +88,9 @@ pub(crate) fn create_artifact_exec(
     let document = db
         .create_artifact_document(args.project_id, args.document)
         .map_err(|error| error.to_string())?;
+    if let Some(ref file_path) = document.file_path {
+        let _ = app.asset_protocol_scope().allow_file(std::path::Path::new(file_path));
+    }
     notify_artifacts_changed(app, args.project_id);
     Ok(document)
 }
@@ -102,6 +105,9 @@ pub(crate) fn update_artifact_exec(
     let document = db
         .update_artifact_document(args.project_id, &args.id, args.patch)
         .map_err(|error| error.to_string())?;
+    if let Some(ref file_path) = document.file_path {
+        let _ = app.asset_protocol_scope().allow_file(std::path::Path::new(file_path));
+    }
     notify_artifacts_changed(app, args.project_id);
     Ok(document)
 }

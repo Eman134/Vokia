@@ -11,14 +11,14 @@ import { useProjects } from '../projects/useProjects'
 import { agentName } from '../team/agents'
 import MarkdownText from '../team/MarkdownText.vue'
 import AudioTranscriptPanel from '../transcription/AudioTranscriptPanel.vue'
-import { openArtifactFile, revealArtifactFile, type ArtifactDocument } from './artifactApi'
+import { openArtifactFile, persistArtifactFile, revealArtifactFile, type ArtifactDocument } from './artifactApi'
 import { WRAP_CLASSES } from './artifactCardClasses'
 import ArtifactDocumentOptionsMenu from './document/ArtifactDocumentOptionsMenu.vue'
 import ArtifactDocumentTabs from './document/ArtifactDocumentTabs.vue'
 import ArtifactFormatToolbar from './document/ArtifactFormatToolbar.vue'
 import ArtifactVersionsPanel from './document/ArtifactVersionsPanel.vue'
 import { useArtifactDocumentState } from './document/useArtifactDocumentState'
-import { fileNameOf, fileUrlOf, mediaKindOf } from './preview/artifactMedia'
+import { fileNameOf, fileUrlOf, isTemporaryArtifactPath, mediaKindOf } from './preview/artifactMedia'
 import { useArtifacts } from './useArtifacts'
 import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
 
@@ -53,6 +53,23 @@ const currentGroupName = computed(() => {
 const fileKind = computed(() => mediaKindOf(props.document.filePath))
 const fileUrl = computed(() => fileUrlOf(props.document.filePath))
 const fileName = computed(() => fileNameOf(props.document.filePath))
+const isTempFile = computed(() => isTemporaryArtifactPath(props.document.filePath))
+const persistingFile = ref(false)
+
+async function persistFile(): Promise<void> {
+  const projectId = projects.selected?.id
+  if (!projectId || persistingFile.value) return
+  persistingFile.value = true
+  try {
+    await persistArtifactFile(projectId, props.document.id)
+    await artifacts.load(projectId)
+    await artifacts.reloadCurrent()
+  } catch (error) {
+    feed.notify(error instanceof Error ? error.message : String(error))
+  } finally {
+    persistingFile.value = false
+  }
+}
 
 async function changeGroup(event: Event): Promise<void> {
   const value = (event.target as HTMLSelectElement).value
@@ -230,10 +247,29 @@ async function remove(): Promise<void> {
     <section v-if="document.filePath" :aria-label="t('artifacts.document.referencedFileAria')" class="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface-2 p-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0 flex-1">
-          <p class="truncate text-control font-medium text-ink" :title="fileName">{{ fileName }}</p>
+          <div class="flex items-center gap-1.5">
+            <p class="truncate text-control font-medium text-ink" :title="fileName">{{ fileName }}</p>
+            <span
+              v-if="isTempFile"
+              class="shrink-0 rounded-full bg-warn-soft px-1.5 py-0.5 text-tiny font-medium text-warn-text"
+              data-testid="artifact-temp-badge"
+            >
+              {{ t('artifacts.cardPreview.temporary') }}
+            </span>
+          </div>
           <p class="truncate font-mono text-tiny text-muted" :title="document.filePath">{{ document.filePath }}</p>
         </div>
         <div class="flex shrink-0 flex-wrap gap-2">
+          <UiButton
+            v-if="isTempFile"
+            variant="primary"
+            size="sm"
+            :disabled="persistingFile"
+            data-testid="artifact-persist-file"
+            @press="persistFile"
+          >
+            {{ persistingFile ? t('artifacts.cardPreview.saving') : t('artifacts.cardPreview.saveToArtifacts') }}
+          </UiButton>
           <UiButton variant="quiet" size="sm" @press="openFile">{{ t('artifacts.document.openFile') }}</UiButton>
           <UiButton variant="quiet" size="sm" @press="revealFile">{{ t('artifacts.document.revealFile') }}</UiButton>
         </div>

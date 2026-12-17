@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../../shell/useNavigation'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiIcon from '../../../ui/UiIcon.vue'
-import { fileUrlOf, mediaKindOf } from '../../artifacts/preview/artifactMedia'
+import { persistArtifactFile } from '../../artifacts/artifactApi'
+import { fileUrlOf, isTemporaryArtifactPath, mediaKindOf } from '../../artifacts/preview/artifactMedia'
+import { useArtifacts } from '../../artifacts/useArtifacts'
 import { attachmentIconPath } from '../../attachments/attachmentBlock'
+import { useProjects } from '../../projects/useProjects'
+import { useFeed } from '../useFeed'
 import type { EntityCardPayload, EntityCardType } from './entityCardBlock'
 
 const props = defineProps<{ card: EntityCardPayload }>()
@@ -27,13 +31,26 @@ const CARD_BASE =
 
 const { t } = useI18n()
 const navigation = useNavigation()
+const artifactsStore = useArtifacts()
+const projects = useProjects()
+const feed = useFeed()
+const persisting = ref(false)
+const persistedPath = ref<string | null>(null)
 
 const isRichPreview = computed(() => props.card.type === 'artifact')
-const fileKind = computed(() => mediaKindOf(props.card.filePath ?? undefined))
-const fileUrl = computed(() => fileUrlOf(props.card.filePath ?? undefined))
+const targetId = computed(() => props.card.targetId || props.card.id)
+const liveArtifact = computed(() =>
+  props.card.type === 'artifact'
+    ? artifactsStore.documents.find((doc) => doc.id === targetId.value) ?? null
+    : null,
+)
+const effectiveFilePath = computed(() => persistedPath.value ?? liveArtifact.value?.filePath ?? props.card.filePath)
+const isTempArtifact = computed(() => props.card.type === 'artifact' && isTemporaryArtifactPath(effectiveFilePath.value))
+const fileKind = computed(() => mediaKindOf(effectiveFilePath.value ?? undefined))
+const fileUrl = computed(() => fileUrlOf(effectiveFilePath.value ?? undefined))
 const iconPath = computed(() =>
-  props.card.type === 'artifact' && props.card.filePath
-    ? attachmentIconPath(props.card.filePath)
+  props.card.type === 'artifact' && effectiveFilePath.value
+    ? attachmentIconPath(effectiveFilePath.value)
     : ICONS[props.card.type],
 )
 
@@ -93,17 +110,41 @@ function openEntity(): void {
       break
   }
 }
+async function saveTempArtifact(): Promise<void> {
+  const projectId = projects.selected?.id
+  if (!projectId || persisting.value) return
+  persisting.value = true
+  try {
+    const updated = await persistArtifactFile(projectId, targetId.value)
+    if (updated.filePath) persistedPath.value = updated.filePath
+    await artifactsStore.load(projectId)
+  } catch (error) {
+    feed.notify(error instanceof Error ? error.message : String(error))
+  } finally {
+    persisting.value = false
+  }
+}
+
+function onCardKeydown(event: KeyboardEvent): void {
+  if (event.target !== event.currentTarget) return
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    openEntity()
+  }
+}
 </script>
 
 <template>
-  <button
-    type="button"
+  <div
+    role="button"
+    tabindex="0"
     :class="[CARD_BASE, isRichPreview ? 'w-68' : 'w-72']"
     :aria-label="t('entityCard.openAria', { type: typeLabel, title: card.title })"
     data-testid="entity-message-card"
     :data-entity-type="card.type"
     :data-entity-id="card.id"
     @click="openEntity"
+    @keydown="onCardKeydown"
   >
     <div v-if="isRichPreview" class="relative flex h-34 w-full justify-center overflow-hidden bg-paper px-3.5 pt-3">
       <div class="flex w-full flex-col gap-1.5 rounded-t-sm border border-b-0 border-line bg-surface px-3 py-2.5">
@@ -165,8 +206,25 @@ function openEntity(): void {
               · {{ t('artifacts.cardPreview.tabsCount', { count: card.tabCount }) }}
             </template>
           </span>
+          <div v-if="isTempArtifact" class="flex items-center gap-1">
+            <span
+              class="inline-flex items-center rounded-full bg-warn-soft px-1.5 py-0.5 text-tiny font-medium text-warn-text"
+              data-testid="entity-temp-badge"
+            >
+              {{ t('artifacts.cardPreview.temporary') }}
+            </span>
+            <button
+              type="button"
+              :disabled="persisting"
+              class="cursor-pointer rounded-full border border-accent/40 bg-accent-soft px-1.5 py-0.5 text-tiny font-medium text-accent transition-colors hover:bg-accent hover:text-accent-ink disabled:opacity-50"
+              data-testid="entity-save-artifact"
+              @click.stop="saveTempArtifact"
+            >
+              {{ persisting ? t('artifacts.cardPreview.saving') : t('common.save') }}
+            </button>
+          </div>
           <span
-            v-if="card.saved !== false"
+            v-else-if="card.saved !== false"
             class="inline-flex items-center gap-1 rounded-full bg-ok-soft px-1.5 py-0.5 text-tiny font-medium text-ok"
             data-testid="entity-saved-badge"
           >
@@ -176,5 +234,5 @@ function openEntity(): void {
         </div>
       </div>
     </div>
-  </button>
+  </div>
 </template>

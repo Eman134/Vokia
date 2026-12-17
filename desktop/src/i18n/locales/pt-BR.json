@@ -4156,6 +4156,9 @@
     "cardPreview": {
       "openAria": "Abrir artefato {title}",
       "savedInArtifacts": "Salvo em Artefatos",
+      "temporary": "Temporário",
+      "saveToArtifacts": "Salvar em Artefatos",
+      "saving": "Salvando…",
       "tabsCount": "{count} abas"
     },
     "document": {

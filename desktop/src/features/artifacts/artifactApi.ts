@@ -284,6 +284,10 @@ export function revealArtifactFile(projectId: number, id: string): Promise<void>
   return invoke<void>(REVEAL_ARTIFACT_FILE_COMMAND, { projectId, id })
 }
 
+export function persistArtifactFile(projectId: number, id: string): Promise<ArtifactDocument> {
+  return invoke<ArtifactDocument>('persist_artifact_file', { projectId, id })
+}
+
 export function fetchArtifactVersions(projectId: number, id: string): Promise<ArtifactVersion[]> {
   return invoke<ArtifactVersion[]>(LIST_ARTIFACT_VERSIONS_COMMAND, { projectId, id })
 }

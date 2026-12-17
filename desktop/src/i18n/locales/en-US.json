@@ -4156,6 +4156,9 @@
     "cardPreview": {
       "openAria": "Open artifact {title}",
       "savedInArtifacts": "Saved in Artifacts",
+      "temporary": "Temporary",
+      "saveToArtifacts": "Save to Artifacts",
+      "saving": "Saving…",
       "tabsCount": "{count} tabs"
     },
     "document": {

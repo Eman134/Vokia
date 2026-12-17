@@ -30,3 +30,9 @@ export function fileNameOf(filePath: string | undefined | null): string {
   const raw = filePath ?? ''
   return raw.split(/[\\/]/).filter(Boolean).pop() ?? raw
 }
+
+export function isTemporaryArtifactPath(filePath: string | undefined | null): boolean {
+  if (!filePath) return false
+  const normalized = filePath.replace(/\\/g, '/').toLowerCase()
+  return normalized.includes('/temp/') || normalized.startsWith('/tmp/') || normalized.includes('/tmp/')
+}

@@ -128,6 +128,8 @@ fn register_asset_protocol_scopes(
 ) {
     let scope = app.asset_protocol_scope();
     let _ = scope.allow_directory(data_dir.join("attachments"), true);
+    let _ = scope.allow_directory(data_dir.join("temp"), true);
+    let _ = scope.allow_directory(data_dir.join("artifacts"), true);
     let Ok(projects) = db.list_projects() else {
         return;
     };
