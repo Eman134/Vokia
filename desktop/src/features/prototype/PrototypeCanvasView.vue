@@ -215,7 +215,7 @@ onBeforeUnmount(() => {
   <div class="relative flex h-full min-h-0 flex-1 overflow-hidden">
     <div
       data-testid="prototype-canvas-view"
-      class="relative flex h-full min-h-0 flex-1 overflow-auto bg-paper select-none"
+      class="relative flex h-full min-h-0 flex-1 overflow-hidden bg-paper select-none"
       :class="[editor.tool === 'pan' ? 'cursor-grab active:cursor-grabbing' : '', dropping ? 'outline-2 -outline-offset-4 outline-accent outline-dashed' : '']"
       :style="DOT_GRID_STYLE"
       @contextmenu="selection.selectCanvas"

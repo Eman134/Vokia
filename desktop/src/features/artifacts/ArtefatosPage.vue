@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft } from 'lucide-vue-next'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PAGE_LABELS } from '../../shell/railNav'
 import { useNavigation } from '../../shell/useNavigation'
@@ -36,6 +36,9 @@ import PlanImportDialog from './PlanImportDialog.vue'
 import { useArtifacts } from './useArtifacts'
 
 const PAGE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden ${PAGE_INSET_CLASSES}`
+// O canvas do protótipo já tem pan e zoom: ocupa a página inteira, sem margem, cabeçalho nem rolagem própria.
+const FULL_BLEED_PAGE_CLASSES = 'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
+const FLOATING_BACK_CLASSES = 'absolute right-4 top-3 z-20'
 const ARCHIVED_SECTION = 'archived'
 
 const { t } = useI18n()
@@ -49,6 +52,7 @@ const browse = useArtifactBrowse({ catalog, inTab, groupFilter })
 const { view, showArchived, groups, archivedEntries, filtering, showGroupTitles, stateOptions, stateModel } = browse
 const opened = useOpenedArtifact(plans, groupFilter)
 const { openedPlan, openedDocument, viewingDocument } = opened
+const fullBleedPrototype = computed(() => viewingDocument.value && openedDocument.value?.kind === 'prototipo')
 const editor = ref<{ document?: ArtifactDocument } | null>(null)
 const importing = ref(false)
 const actions = useArtifactContextActions({
@@ -95,8 +99,18 @@ function saved(document: ArtifactDocument): void {
 </script>
 
 <template>
-  <section :class="PAGE_CLASSES">
-    <UiPageHeader :title="PAGE_LABELS.canvas" class="shrink-0">
+  <section :class="fullBleedPrototype ? FULL_BLEED_PAGE_CLASSES : PAGE_CLASSES">
+    <button
+      v-if="fullBleedPrototype"
+      type="button"
+      :class="[TOOLBAR_BUTTON_CLASSES, FLOATING_BACK_CLASSES]"
+      data-testid="artifacts-back"
+      @click="goBack"
+    >
+      <UiIcon :icon="ArrowLeft" :size="14" class="shrink-0 text-muted" />
+      <span>{{ t('common.back') }}</span>
+    </button>
+    <UiPageHeader v-else :title="PAGE_LABELS.canvas" class="shrink-0">
       <template #actions>
         <button
           v-if="openedPlan || viewingDocument"
@@ -115,13 +129,13 @@ function saved(document: ArtifactDocument): void {
       </template>
     </UiPageHeader>
 
-    <div class="flex min-h-0 flex-1 flex-col gap-4.5 overflow-y-auto">
+    <div :class="fullBleedPrototype ? 'flex min-h-0 flex-1' : 'flex min-h-0 flex-1 flex-col gap-4.5 overflow-y-auto'">
       <template v-if="openedPlan">
         <PlanArtifact :key="openedPlan.item.id" :item="openedPlan.item" :proposal="openedPlan.proposal" :state="openedPlan.state" :stages="openedPlan.stages" @removed="opened.back" />
       </template>
 
       <template v-else-if="viewingDocument">
-        <div v-if="openedDocument && openedDocument.kind === 'prototipo'" class="flex min-h-[540px] flex-1 overflow-hidden rounded-md border border-line">
+        <div v-if="fullBleedPrototype && openedDocument" class="flex min-h-0 flex-1 overflow-hidden">
           <PrototypeCanvasView :document="openedDocument" placement="main" @updated="artifacts.replaceCurrent" />
         </div>
         <ArtifactDocumentView
