@@ -6,7 +6,7 @@ use super::maestro::{
 };
 use super::role::{
     ADMIN_TOOLS_RULE, COORDINATION_RULE, COORDINATION_RULE_VOKIA_CLI, ROLE_INSTRUCTIONS_LABEL,
-    ROLE_SOURCE_RULE, TOOLS_RULE, TOOLS_RULE_VOKIA_CLI,
+    DELIVERABLE_LOCATION_RULE, ROLE_SOURCE_RULE, TOOLS_RULE, TOOLS_RULE_VOKIA_CLI,
 };
 use super::step::describe_variable;
 use super::*;
@@ -675,6 +675,27 @@ fn card_da_troca_vai_na_abertura_e_na_recuperacao_mas_nao_no_seguimento() {
         Locale::EnUs,
     );
     assert!(!without.opening.contains("card:"));
+}
+
+#[test]
+fn regra_de_onde_criar_entregavel_vale_em_todos_os_modos_e_escopos() {
+    with_test_context(|_, profile| {
+        for mode in [
+            ToolPromptMode::Mcp,
+            ToolPromptMode::VokiaCli,
+            ToolPromptMode::None,
+        ] {
+            for scope in [ToolScope::Coordinator, ToolScope::Worker] {
+                let prompt = role(
+                    profile, None, "Roster.", None, "Contexto.", mode, scope, None, Locale::EnUs,
+                );
+                assert!(
+                    prompt.contains(DELIVERABLE_LOCATION_RULE.get(Locale::EnUs)),
+                    "{prompt}"
+                );
+            }
+        }
+    });
 }
 
 #[test]

@@ -12,6 +12,8 @@ use crate::roles::Role;
 
 pub(super) const ROLE_SOURCE_RULE: TextKey = TextKey("prompts.roleSourceRule");
 
+pub(super) const DELIVERABLE_LOCATION_RULE: TextKey = TextKey("prompts.deliverableLocationRule");
+
 pub(super) const EXTRA_INSTRUCTIONS_LABEL: TextKey = TextKey("prompts.extraInstructionsLabel");
 
 pub(super) const AGENT_INSTRUCTIONS_LABEL: TextKey = TextKey("prompts.agentInstructionsLabel");
@@ -164,9 +166,10 @@ pub(in crate::orchestrator) fn role(
         &[("name", &profile.name), ("role", &profile.role)],
     );
     format!(
-        "{identity}\n{}\n{global_section}{role_section}{roster} {tools_rules} {layer_sections}{extra}{} {} {project_context}",
+        "{identity}\n{}\n{global_section}{role_section}{roster} {tools_rules} {layer_sections}{extra}{} {} {} {project_context}",
         GROUNDING_RULE.get(locale),
         project_rule(locale),
+        DELIVERABLE_LOCATION_RULE.get(locale),
         INSTRUCTION_FILES_RULE.get(locale),
     )
 }
