@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PAGE_LABELS } from '../../shell/railNav'
+import { useNavigation } from '../../shell/useNavigation'
 import { DOT_GRID_CLASSES } from '../../ui/dotGrid'
 import { TOOLBAR_BUTTON_CLASSES } from '../../ui/handDrawn'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
@@ -20,7 +21,7 @@ import PrototypeCanvasView from '../prototype/PrototypeCanvasView.vue'
 import ArtifactEditorDialog from './ArtifactEditorDialog.vue'
 import type { ArtifactGroupId } from './artifactBrowse'
 import { groupLabel, kindTabLabel } from './artifactsCopy'
-import { documentKindOf } from './page/documentSection'
+import { documentKindOf, FILES_SECTION } from './page/documentSection'
 import ArtifactGroupSection from './page/ArtifactGroupSection.vue'
 import ArtifactGroupsBar from './page/ArtifactGroupsBar.vue'
 import { ALL_GROUPS_FILTER } from './page/artifactGroupFilter'
@@ -40,6 +41,7 @@ const ARCHIVED_SECTION = 'archived'
 const { t } = useI18n()
 const artifacts = useArtifacts()
 const projects = useProjects()
+const navigation = useNavigation()
 const { kindLabelOf } = useEntryPresentation()
 const groupFilter = ref<string>(ALL_GROUPS_FILTER)
 const { filter, filterOptions, plans, documents, total, catalog, inTab } = useArtifactCatalog()
@@ -57,7 +59,15 @@ const actions = useArtifactContextActions({
   edit: (document) => (editor.value = { document }),
 })
 
+// Aberto a partir de outra página (ex.: preview na conversa), o Back devolve para ela em vez de cair na lista.
+function goBack(): void {
+  const origin = navigation.takeArtifactReturnPage()
+  opened.back()
+  if (origin !== null) navigation.goTo(origin)
+}
+
 function sectionLabel(id: string): string {
+  if (id === FILES_SECTION) return t('artifacts.filesSection')
   const kind = documentKindOf(id)
   if (kind === null) return groupLabel(id as ArtifactGroupId)
   return kindTabLabel(kind, artifacts.kinds.find((info) => info.kind === kind)?.label ?? kind)
@@ -93,7 +103,7 @@ function saved(document: ArtifactDocument): void {
           type="button"
           :class="TOOLBAR_BUTTON_CLASSES"
           :data-testid="viewingDocument ? 'artifacts-back' : 'artifacts-plan-back'"
-          @click="opened.back"
+          @click="goBack"
         >
           <UiIcon :icon="ArrowLeft" :size="14" class="shrink-0 text-muted" />
           <span>{{ t('common.back') }}</span>
@@ -120,7 +130,7 @@ function saved(document: ArtifactDocument): void {
           :kind-label="kindLabelOf(openedDocument.kind)"
           @edit="openEdit"
           @removed="opened.back"
-          @back="opened.back"
+          @back="goBack"
           @open-document="opened.openDocument"
         />
         <p v-else-if="artifacts.opening" class="text-small text-muted">{{ t('artifacts.opening') }}</p>

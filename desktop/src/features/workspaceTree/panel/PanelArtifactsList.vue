@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import { isTemporaryArtifactPath } from '../../artifacts/preview/artifactMedia'
 import { useArtifacts } from '../../artifacts/useArtifacts'
 import { useProjects } from '../../projects/useProjects'
 import { artifactTabKey } from '../store/panelTabs'
@@ -15,7 +16,7 @@ const projects = useProjects()
 const visibleArtifacts = computed(() => {
   const query = tree.filterQuery.trim().toLowerCase()
   return artifacts.documents
-    .filter((item) => !item.archivedAt)
+    .filter((item) => !item.archivedAt && !isTemporaryArtifactPath(item.filePath))
     .filter((item) => !query || item.title.toLowerCase().includes(query) || item.kind.toLowerCase().includes(query))
 })
 

@@ -3,7 +3,7 @@ import { useProjects } from '../../projects/useProjects'
 import { ALL_STATES, groupEntries, type ArtifactGroup, matchesQuery, matchesState, type StateFilter } from '../artifactBrowse'
 import { stateFilterOptions } from '../artifactsCopy'
 import { DEFAULT_VIEW, readView, writeView, type ArtifactsView } from '../artifactsView'
-import { documentSectionId } from './documentSection'
+import { documentSectionId, FILES_SECTION, isFileDocument } from './documentSection'
 import { ALL_GROUPS_FILTER, inGroupFilter } from './artifactGroupFilter'
 import type { CatalogEntry } from './catalogEntry'
 
@@ -20,12 +20,12 @@ interface BrowseSource {
 function splitDocumentsByKind(groups: ArtifactGroup<CatalogEntry>[]): ArtifactGroup<CatalogEntry>[] {
   return groups.flatMap((group) => {
     if (group.id !== DOCUMENTS_GROUP) return [group]
-    const byKind = new Map<string, CatalogEntry[]>()
+    const byKind = new Map<ArtifactGroup<CatalogEntry>['id'], CatalogEntry[]>()
     for (const entry of group.entries) {
-      const kind = entry.document?.kind ?? DOCUMENTS_GROUP
-      byKind.set(kind, [...(byKind.get(kind) ?? []), entry])
+      const key = entry.document && isFileDocument(entry.document) ? FILES_SECTION : documentSectionId(entry.document?.kind ?? DOCUMENTS_GROUP)
+      byKind.set(key, [...(byKind.get(key) ?? []), entry])
     }
-    return [...byKind].map(([kind, entries]) => ({ id: documentSectionId(kind), entries }))
+    return [...byKind].map(([key, entries]) => ({ id: key, entries }))
   })
 }
 

@@ -17,6 +17,8 @@ export interface PendingMessageTarget {
   itemId?: string | null
 }
 
+const ARTIFACTS_PAGE: AppPage = 'canvas'
+
 export const useNavigation = defineStore('navigation', () => {
   const profile = useUserProfile()
   // Perfil incompleto abre o onboarding antes do resto do app; main.ts carrega o perfil antes de montar.
@@ -26,6 +28,8 @@ export const useNavigation = defineStore('navigation', () => {
   const pendingArtifactPlanId = ref<string | null>(null)
   const pendingArtifactDocumentId = ref<string | null>(null)
   const pendingArtifactGroupId = ref<string | null>(null)
+  // Página de onde um artefato foi aberto (ex.: a conversa), para o Back da página Work voltar a ela.
+  const artifactReturnPage = ref<AppPage | null>(null)
   const pendingSettingsSection = ref<string | null>(null)
   const pendingCardId = ref<string | null>(null)
   const pendingMessageTarget = ref<PendingMessageTarget | null>(null)
@@ -69,6 +73,7 @@ export const useNavigation = defineStore('navigation', () => {
       savedPageBeforeEditor.value = null
       workspaceTree.setEditorLayout('collapsed')
     }
+    if (target !== ARTIFACTS_PAGE) artifactReturnPage.value = null
     const selected = projects.selected
     if (selected && isProjectPage(target)) {
       lastPageByProject.set(selected.id, target)
@@ -83,9 +88,20 @@ export const useNavigation = defineStore('navigation', () => {
     goTo(rememberedPage(project.id))
   }
 
+  function goToArtifacts(): void {
+    if (page.value !== ARTIFACTS_PAGE) artifactReturnPage.value = page.value
+    goTo(ARTIFACTS_PAGE)
+  }
+
+  function takeArtifactReturnPage(): AppPage | null {
+    const origin = artifactReturnPage.value
+    artifactReturnPage.value = null
+    return origin
+  }
+
   function openPlanArtifact(itemId: string): void {
     pendingArtifactPlanId.value = itemId
-    goTo('canvas')
+    goToArtifacts()
   }
 
   function takePendingPlanId(): string | null {
@@ -96,7 +112,7 @@ export const useNavigation = defineStore('navigation', () => {
 
   function openArtifactDocument(artifactId: string): void {
     pendingArtifactDocumentId.value = artifactId
-    goTo('canvas')
+    goToArtifacts()
   }
 
   function takePendingArtifactDocumentId(): string | null {
@@ -107,7 +123,7 @@ export const useNavigation = defineStore('navigation', () => {
 
   function openArtifactGroup(groupId: string): void {
     pendingArtifactGroupId.value = groupId
-    goTo('canvas')
+    goToArtifacts()
   }
 
   function takePendingArtifactGroupId(): string | null {
@@ -191,6 +207,7 @@ export const useNavigation = defineStore('navigation', () => {
     takePendingArtifactDocumentId,
     openArtifactGroup,
     takePendingArtifactGroupId,
+    takeArtifactReturnPage,
     openSettingsSection,
     takePendingSettingsSection,
     openCard,

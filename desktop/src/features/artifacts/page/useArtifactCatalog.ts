@@ -5,12 +5,15 @@ import { useBacklog } from '../../backlog/useBacklog'
 import { useItemPlan } from '../../backlog/useItemPlan'
 import { planArtifactId } from '../artifactApi'
 import { kindTabLabel } from '../artifactsCopy'
+import { isTemporaryArtifactPath } from '../preview/artifactMedia'
 import { stagesOf } from '../planProgress'
 import { useArtifacts } from '../useArtifacts'
+import { isFileDocument } from './documentSection'
 import { DOCUMENT_SOURCE, PLAN_SOURCE, type CatalogEntry, type PlanView } from './catalogEntry'
 
 export const ALL_FILTER = 'todos'
 const PLANS_FILTER = 'planos'
+export const FILES_FILTER = 'arquivos'
 const GENERATING_STATE = 'gerando'
 const EMPTY_PROPOSAL = parseProposal('')
 
@@ -30,7 +33,8 @@ export function useArtifactCatalog() {
       return proposal || state === GENERATING_STATE ? [{ item, proposal: proposal ?? EMPTY_PROPOSAL, state, stages: stagesOf(backlog.items, item.id) }] : []
     }),
   )
-  const documents = computed(() => [...artifacts.documents].sort((a, b) => b.updatedAt - a.updatedAt))
+  // Arquivo temporário (worktree, /tmp) só entra na página depois de salvo.
+  const documents = computed(() => artifacts.documents.filter((document) => !isTemporaryArtifactPath(document.filePath)).sort((a, b) => b.updatedAt - a.updatedAt))
   const total = computed(() => plans.value.length + documents.value.length)
 
   const filterOptions = computed(() => {
@@ -38,8 +42,10 @@ export function useArtifactCatalog() {
       { value: ALL_FILTER, label: `${t('artifacts.all')} ${total.value}` },
       { value: PLANS_FILTER, label: `${t('artifacts.plans')} ${plans.value.length}` },
     ]
+    const fileCount = documents.value.filter(isFileDocument).length
+    if (fileCount > 0) options.push({ value: FILES_FILTER, label: `${t('artifacts.filesSection')} ${fileCount}` })
     for (const info of artifacts.kinds) {
-      const count = documents.value.filter((document) => document.kind === info.kind).length
+      const count = documents.value.filter((document) => document.kind === info.kind && !isFileDocument(document)).length
       if (count > 0) options.push({ value: info.kind, label: `${kindTabLabel(info.kind, info.label)} ${count}` })
     }
     return options
@@ -75,7 +81,8 @@ export function useArtifactCatalog() {
   function inTab(entry: CatalogEntry): boolean {
     if (filter.value === ALL_FILTER) return true
     if (filter.value === PLANS_FILTER) return entry.plan !== undefined
-    return entry.document?.kind === filter.value
+    if (filter.value === FILES_FILTER) return entry.document !== undefined && isFileDocument(entry.document)
+    return entry.document?.kind === filter.value && !isFileDocument(entry.document)
   }
 
   return { filter, filterOptions, plans, documents, total, catalog, inTab }
