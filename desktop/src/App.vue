@@ -81,6 +81,8 @@ const showEditorPane = computed(
     (workspaceTree.editorLayout === 'split' || workspaceTree.editorLayout === 'full'),
 )
 const isEditorFull = computed(() => showEditorPane.value && workspaceTree.editorLayout === 'full')
+// O editor em tela cheia cobre o workspace de terminais: a barra de ação volta a ficar disponível sobre ele.
+const terminalsVisible = computed(() => terminalsTabActive.value && !isEditorFull.value)
 
 const AUTO_FULL_LEFT_MIN_PX = 240
 const AUTO_FULL_EDITOR_PCT = 78
@@ -293,7 +295,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
     </div>
     <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && !workspaceTree.pinned && !workspaceTree.compact" />
     <WorkspaceTreeEdgeTab v-if="shellLayout.showFilesEdgeTab" />
-    <ActionBar v-if="shellLayout.showActionBar && !terminalsTabActive" @compose="backlog.startRequest()" />
+    <ActionBar v-if="shellLayout.showActionBar && !terminalsVisible" @compose="backlog.startRequest()" />
   </div>
   <SplashScreen v-else />
   <AppOverlays />
