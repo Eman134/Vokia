@@ -49,6 +49,7 @@ Revisado no código em 2026-12-10 (v0.29.2). Os requisitos concluídos (001–00
 | 060 | Limite de trabalho visível na coluna | Pendente; depende de 049. | [060](backlog/060.md) |
 | 061 | Painel lateral no lugar do modal do card | Pendente. | [061](backlog/061.md) |
 | 074 | Atalhos de teclado | Pendente no quadro (hoje só Esc). | [074](backlog/074.md) |
+| 155 | Work global com threads agrupadas por projeto | Torna a lista do Work global, agrupada por projeto com "Precisa de você" e selos, mantendo cada conversa presa a um projeto. | [155](backlog/155.md) |
 
 ## I · Contexto e memória
 
