@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiButton from '../../../ui/UiButton.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
+import { splitChangedFilePath } from '../../workspaceTree/filePresentation'
 import { DIFF_STATUS_BADGE, FIELD_CLASSES, IDLE_ROW_CLASSES, SELECTED_ROW_CLASSES } from './diffStyle'
 import type { DiffPageState } from './useDiffPage'
 
@@ -38,7 +39,13 @@ function commit(): void {
         <span class="grid size-5 shrink-0 place-items-center rounded-sm font-mono text-tiny font-semibold" :class="DIFF_STATUS_BADGE[entry.status].cls">
           {{ DIFF_STATUS_BADGE[entry.status].code }}
         </span>
-        <span class="min-w-0 flex-1 truncate font-mono text-small">{{ entry.path }}</span>
+        <span class="flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden" :title="entry.path">
+          <span class="flex min-w-0 max-w-full shrink-0 items-baseline font-mono text-small">
+            <span class="min-w-0 truncate">{{ splitChangedFilePath(entry.path).stem }}</span>
+            <span class="shrink-0">{{ splitChangedFilePath(entry.path).ext }}</span>
+          </span>
+          <span class="min-w-0 truncate text-tiny text-muted">{{ splitChangedFilePath(entry.path).dir }}</span>
+        </span>
       </button>
     </div>
   </div>
