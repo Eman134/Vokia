@@ -27,7 +27,6 @@ export function decisionMatchesScreen(
   hasLiveRunCard: boolean,
 ): boolean {
   if (screen.kind === 'logs') return false
-  if (card.kind === CONSENT_KIND) return true
   if (card.itemId !== null) {
     if (screen.kind !== 'thread' || !activeRootId || hasLiveRunCard) return false
     return card.itemId === activeRootId || card.itemId.startsWith(`${PLAN_ITEM_PREFIX}${activeRootId}.`)
@@ -54,8 +53,7 @@ export function useScreenInbox(active: ActiveThread, runCards: ThreadRunCards) {
     return decisionMatchesScreen(card, feed.screen, active.rootId.value, Boolean(runCards.live.value))
   }
 
-  // Consentimento para serviço externo também aparece no fio da conversa, onde o agente pediu.
-  const consents = computed(() => decisions.cards.filter((card) => card.kind === CONSENT_KIND))
+  // Consentimento é desenhado pela linha do tempo, com o mesmo escopo de qualquer mensagem.
   const decisionCards = computed(() => decisions.cards.filter((card) => card.kind !== CONSENT_KIND && matchesScreen(card)))
   const resolvedDecisions = computed(() => decisions.resolved.filter((entry) => entry.card && matchesScreen(entry.card)))
   const permissions = computed(() => feed.permissions.filter((permission) => isOriginInScreen(permission.channelId, feed.screen)))
@@ -74,7 +72,7 @@ export function useScreenInbox(active: ActiveThread, runCards: ThreadRunCards) {
       (permissions.value.length > 0 || memorySuggestions.value.length > 0),
   )
 
-  return { consents, decisionCards, resolvedDecisions, permissions, memorySuggestions, hasCards }
+  return { decisionCards, resolvedDecisions, permissions, memorySuggestions, hasCards }
 }
 
 function suggestionFits(item: { sourceAgent?: string | null; sourceCardId?: string | null }, screen: ConversationScreen): boolean {
