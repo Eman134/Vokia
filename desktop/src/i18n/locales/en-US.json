@@ -1081,6 +1081,8 @@
     },
     "message": {
       "turnIntoRequest": "Turn into request",
+      "expandDelegation": "Expand delegation",
+      "collapseDelegation": "Collapse delegation",
       "turnsCount": "{count} turn | {count} turns",
       "badgeTriage": "Triage",
       "badgeStep": "Step",

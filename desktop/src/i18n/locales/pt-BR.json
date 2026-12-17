@@ -1081,6 +1081,8 @@
     },
     "message": {
       "turnIntoRequest": "Virar pedido",
+      "expandDelegation": "Expandir delegação",
+      "collapseDelegation": "Recolher delegação",
       "turnsCount": "{count} turno | {count} turnos",
       "badgeTriage": "Triagem",
       "badgeStep": "Etapa",
