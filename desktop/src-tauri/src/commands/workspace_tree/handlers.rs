@@ -2,7 +2,7 @@ use tauri::AppHandle;
 
 use super::file_content::WorkspaceFileContent;
 use super::file_ops::{
-    open_workspace_file_exec, reveal_workspace_file_exec, write_workspace_file_exec, WriteWorkspaceFileArgs,
+    delete_workspace_file_exec, open_workspace_file_exec, reveal_workspace_file_exec, write_workspace_file_exec, WriteWorkspaceFileArgs,
 };
 use super::file_read::{read_workspace_file_exec, ReadWorkspaceFileArgs};
 use super::listing::{list_workspace_dir_exec, ListWorkspaceDirArgs, WorkspaceDirEntry};
@@ -39,6 +39,14 @@ pub fn write_workspace_file(
     args: WriteWorkspaceFileArgs,
 ) -> Result<(), String> {
     write_workspace_file_exec(&app, args)
+}
+
+#[tauri::command]
+pub fn delete_workspace_file(
+    app: AppHandle,
+    args: ReadWorkspaceFileArgs,
+) -> Result<(), String> {
+    delete_workspace_file_exec(&app, args)
 }
 
 #[tauri::command]

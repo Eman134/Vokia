@@ -12,7 +12,7 @@ mod repo;
 mod search;
 mod status;
 
-pub(crate) use file_ops::{write_workspace_file_exec, WORKSPACE_TREE_CHANGED_EVENT};
+pub(crate) use file_ops::{delete_workspace_file_exec, write_workspace_file_exec, WORKSPACE_TREE_CHANGED_EVENT};
 pub(crate) use file_read::read_workspace_file_exec;
 pub use handlers::*;
 pub use history::*;

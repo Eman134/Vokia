@@ -1036,6 +1036,10 @@
         "description": "Grava um arquivo de texto do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional), relativePath, content.",
         "whenToUse": "Para salvar uma edição em um arquivo do projeto."
       },
+      "delete_workspace_file": {
+        "description": "Exclui permanentemente um arquivo do projeto ou de um de seus worktrees (não pastas). Parâmetros: projectId, rootPath (opcional), relativePath.",
+        "whenToUse": "Para excluir um arquivo do projeto; o usuário confirma antes."
+      },
       "open_workspace_file": {
         "description": "Abre um arquivo do projeto no programa padrão do sistema."
       },
@@ -1744,6 +1748,7 @@
     "workspaceTree": {
       "noLocalFolder": "Projeto sem pasta local configurada.",
       "folderOutsideProject": "Pasta fora do escopo do projeto selecionado.",
+      "notAFile": "Só é possível excluir arquivos.",
       "outsideRoot": "Caminho fora da raiz do workspace.",
       "invalidGitRef": "Referência git inválida.",
       "gitNotFound": "Git não encontrado no PATH.",

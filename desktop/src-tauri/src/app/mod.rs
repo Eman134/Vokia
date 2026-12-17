@@ -310,6 +310,7 @@ pub(crate) fn run() {
             commands::workspace_tree::write_workspace_file,
             commands::workspace_tree::open_workspace_file,
             commands::workspace_tree::reveal_workspace_file,
+            commands::workspace_tree::delete_workspace_file,
             commands::workspace_tree::git_repo_summary,
             commands::workspace_tree::git_commit_files,
             commands::workspace_tree::git_undo_last_commit,

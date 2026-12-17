@@ -1036,6 +1036,10 @@
         "description": "Writes a text file of the project or of one of its worktrees. Parameters: projectId, rootPath (optional), relativePath, content.",
         "whenToUse": "To save an edit to a project file."
       },
+      "delete_workspace_file": {
+        "description": "Permanently deletes a file of the project or of one of its worktrees (not folders). Parameters: projectId, rootPath (optional), relativePath.",
+        "whenToUse": "To delete a project file; the user confirms first."
+      },
       "open_workspace_file": {
         "description": "Opens a project file in the system's default program."
       },
@@ -1744,6 +1748,7 @@
     "workspaceTree": {
       "noLocalFolder": "Project has no local folder configured.",
       "folderOutsideProject": "Folder is outside the selected project scope.",
+      "notAFile": "Only files can be deleted.",
       "outsideRoot": "Path outside the workspace root.",
       "invalidGitRef": "Invalid git reference.",
       "gitNotFound": "Git was not found in PATH.",

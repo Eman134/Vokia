@@ -387,3 +387,38 @@ fn agent_roster_commands_require_confirmation_unless_bypass_mode() {
         "em modo Bypass o comando ConfirmByUser deve executar imediatamente"
     );
 }
+
+#[test]
+fn delete_workspace_file_asks_agents_and_deletes_only_files_inside_the_project() {
+    let dir = temp_dir("delete-file");
+    let app = build_app(&dir);
+    let handle = app.handle();
+    let db_state = handle.state::<DbState>();
+    let db = db_state.require().unwrap();
+    let project_dir = temp_dir("delete-file-project");
+    fs::write(project_dir.join("sobra.txt"), "x").unwrap();
+    fs::write(project_dir.join("agente.txt"), "x").unwrap();
+    fs::create_dir_all(project_dir.join("pasta")).unwrap();
+    let project_id = create_project(db, "Delta", project_dir.to_str().unwrap());
+    let call = |agent: Option<&Agent>, path: &str| {
+        tauri::async_runtime::block_on(dispatch_for_project(
+            handle,
+            agent,
+            Some(project_id),
+            "delete_workspace_file",
+            json!({ "projectId": project_id, "relativePath": path }),
+        ))
+        .expect("delete_workspace_file registrado")
+    };
+
+    let pending = call(Some(&Agent::argo()), "agente.txt").expect("agente abre decisão");
+    assert_eq!(pending["status"], "awaiting_user_confirmation");
+    assert!(project_dir.join("agente.txt").exists(), "agente não apaga sem aprovação");
+
+    call(None, "sobra.txt").expect("usuário apaga direto");
+    assert!(!project_dir.join("sobra.txt").exists());
+
+    assert!(call(None, "pasta").is_err(), "pastas não são apagadas");
+    assert!(call(None, "../fora.txt").is_err(), "caminho fora da raiz é recusado");
+    assert!(project_dir.join("pasta").exists());
+}

@@ -187,6 +187,7 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
             | "workspace_git_status"
             | "read_workspace_file"
             | "write_workspace_file"
+            | "delete_workspace_file"
             | "set_agent_paused"
             | "stop_agent_turn"
             | "request_target"

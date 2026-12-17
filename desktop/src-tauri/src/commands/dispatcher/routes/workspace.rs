@@ -21,6 +21,9 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "write_workspace_file" => {
             json_result(workspace_tree::write_workspace_file_exec(app, parse_args(arguments)?))
         }
+        "delete_workspace_file" => {
+            json_result(workspace_tree::delete_workspace_file_exec(app, parse_args(arguments)?))
+        }
         _ => Err(DispatchError::UnknownCommand(name.to_string())),
     }
 }
