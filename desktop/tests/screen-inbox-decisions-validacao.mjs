@@ -35,8 +35,14 @@ const cases = [
     assert.equal(decisionMatchesScreen(threadCard, { kind: 'thread', itemId: 'T1' }, 'T1', true), false)
     assert.equal(decisionMatchesScreen(threadCard, { kind: 'channel', channel: 'geral' }, null, false), false)
   }],
-  ['consentimento aparece em qualquer conversa, exceto logs', () => {
-    assert.equal(decisionMatchesScreen(consentCard, { kind: 'channel', channel: 'geral' }, null, false), true)
+  ['consentimento segue o escopo de qualquer mensagem e nunca vaza para outro canal', () => {
+    const channelConsent = { ...consentCard, channelId: 3 }
+    assert.equal(decisionMatchesScreen(channelConsent, { kind: 'channel', channel: 3 }, null, false), true)
+    assert.equal(decisionMatchesScreen(channelConsent, { kind: 'channel', channel: 7 }, null, false), false)
+    assert.equal(decisionMatchesScreen(channelConsent, { kind: 'channel', channel: 'geral' }, null, false), false)
+    assert.equal(decisionMatchesScreen(consentCard, { kind: 'channel', channel: 'geral' }, null, false), false)
+    assert.equal(decisionMatchesScreen(consentCard, { kind: 'all' }, null, false), true)
+    assert.equal(decisionMatchesScreen(consentCard, { kind: 'agent', agent: 'ember' }, null, false), true)
     assert.equal(decisionMatchesScreen(consentCard, { kind: 'logs' }, null, false), false)
     assert.equal(decisionMatchesScreen(generalCard, { kind: 'logs' }, null, false), false)
   }],
