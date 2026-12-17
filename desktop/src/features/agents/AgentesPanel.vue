@@ -103,11 +103,9 @@ async function removeSelected(): Promise<void> {
       :subpanel="activeSubpanel"
       :saving="editing.saving.value"
       :removing="editing.removing.value"
-      :failure="editing.failure.value"
       @back="closeSubpanel()"
       @patch="editing.patch($event)"
       @remove="removeSelected()"
-      @clear-failure="editing.failure.value = null"
     />
 
     <ProviderModelPickerModal

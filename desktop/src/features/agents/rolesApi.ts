@@ -19,6 +19,7 @@ export interface RoleDraft {
 }
 
 export interface RoleEdit {
+  name?: string
   description: string
   instructions: string
 }

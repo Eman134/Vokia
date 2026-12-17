@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import UiButton from '../../ui/UiButton.vue'
-import UiNotice from '../../ui/UiNotice.vue'
+import { useErrorBalloon } from '../balloon/useErrorBalloon'
 import type { AgentProfile } from '../team/teamApi'
 import { useRoster } from '../team/useRoster'
 import {
@@ -19,8 +19,8 @@ const props = defineProps<{ agent: AgentProfile }>()
 
 const roster = useRoster()
 const draft = ref(props.agent.extraInstructions)
+const { reportError } = useErrorBalloon()
 const saving = ref(false)
-const failure = ref<string | null>(null)
 
 const length = computed(() => draft.value.trim().length)
 const changed = computed(() => draft.value.trim() !== props.agent.extraInstructions)
@@ -39,11 +39,10 @@ watch(
 async function save(): Promise<void> {
   if (!canSave.value) return
   saving.value = true
-  failure.value = null
   try {
     await roster.setInstructions(props.agent.id, draft.value)
   } catch (error) {
-    failure.value = String(error)
+    reportError(error)
   } finally {
     saving.value = false
   }
@@ -66,7 +65,6 @@ async function save(): Promise<void> {
     <p class="text-caption text-muted" data-testid="extra-instructions-count">
       {{ length }}/{{ EXTRA_INSTRUCTIONS_MAX_CHARS }}
     </p>
-    <UiNotice v-if="failure !== null" :text="failure" @close="failure = null" />
     <div class="flex justify-end">
       <UiButton variant="primary" size="sm" :disabled="!canSave" @press="save()">
         {{ EXTRA_INSTRUCTIONS_SAVE_LABEL }}

@@ -3,7 +3,6 @@ import { computed, nextTick, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
-import UiNotice from '../../ui/UiNotice.vue'
 import { trapFocus } from '../backlog/dialogFocus'
 import { renderAvatarArt, resolveAvatarProfile } from '../identities/avatarProfiles'
 import { useAvatarProfiles } from '../identities/useAvatarProfiles'
@@ -56,13 +55,6 @@ async function submit(): Promise<void> {
     emit('close')
     return
   }
-  if (form.failure.value === null) return
-  await nextTick()
-  focusName()
-}
-
-async function dismissFailure(): Promise<void> {
-  form.failure.value = null
   await nextTick()
   focusName()
 }
@@ -121,7 +113,6 @@ onMounted(focusName)
       </div>
 
       <footer class="flex shrink-0 flex-col gap-3 border-t border-line px-6 py-4">
-        <UiNotice v-if="form.failure.value !== null && !form.commandError.value" :text="form.failure.value" @close="dismissFailure()" />
         <div class="flex justify-end gap-2">
           <UiButton variant="quiet" size="lg" @press="close()">{{ CANCEL_LABEL }}</UiButton>
           <UiButton variant="primary" size="lg" :disabled="!form.canSave.value" @press="submit()">{{ agent ? SAVE_LABEL : CREATE_LABEL }}</UiButton>

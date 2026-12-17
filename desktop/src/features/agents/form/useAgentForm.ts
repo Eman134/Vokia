@@ -1,12 +1,19 @@
 import { computed, ref, watch } from 'vue'
+import { useErrorBalloon } from '../../balloon/useErrorBalloon'
 import { AVATAR_PROFILES } from '../../identities/avatarProfiles'
 import type { AgentDraft, AgentProfile, LlmTarget, ModelTier } from '../../team/teamApi'
 import { useRoster } from '../../team/useRoster'
+import { useRoles } from '../useRoles'
 import { useAgentModelChoice } from './useAgentModelChoice'
 
 const DEFAULT_TIER: ModelTier = 'intermediate'
 // O backend recusa o comando com mensagens que citam o comando ou a flag, em qualquer dos idiomas.
 const COMMAND_ERROR_MARKERS = ['comando', 'command', 'flag']
+
+function isCommandError(text: string): boolean {
+  const lowered = text.toLowerCase()
+  return COMMAND_ERROR_MARKERS.some((marker) => lowered.includes(marker))
+}
 
 function firstFreeAvatar(usedAvatars: ReadonlySet<string>): string {
   return (AVATAR_PROFILES.find((profile) => !usedAvatars.has(profile.id)) ?? AVATAR_PROFILES[0]).id
@@ -15,16 +22,21 @@ function firstFreeAvatar(usedAvatars: ReadonlySet<string>): string {
 // Estado e gravação do diálogo de agente: identidade, modelo (via useAgentModelChoice) e provedor reserva.
 export function useAgentForm(agent: AgentProfile | undefined) {
   const roster = useRoster()
+  const roles = useRoles()
+  const { reportError } = useErrorBalloon()
   const choice = useAgentModelChoice(agent)
 
   const name = ref(agent?.name ?? '')
-  const role = ref(agent?.role ?? '')
+  // O agente aponta para o papel pelo id; o nome é só o que se mostra.
+  const roleId = ref(agent?.roleId ?? roles.roles.find((candidate) => candidate.name === agent?.role)?.id ?? '')
+  const role = computed(() => roles.roles.find((candidate) => candidate.id === roleId.value)?.name ?? agent?.role ?? '')
   const title = ref(agent?.title ?? '')
   const description = ref(agent?.description ?? '')
   const avatar = ref(agent?.avatar ?? firstFreeAvatar(new Set(roster.agents.map((candidate) => candidate.avatar))))
   const fallbackCli = ref(agent?.fallback[0]?.cli ?? '')
   const fallbackTier = ref<ModelTier>(agent?.fallback[0]?.modelTier ?? DEFAULT_TIER)
   const submitting = ref(false)
+  // Erro de comando recusado pelo backend: o único que fica junto do campo.
   const failure = ref<string | null>(null)
 
   // O próprio agente em edição mantém o avatar dele; os demais aparecem como em uso.
@@ -32,10 +44,7 @@ export function useAgentForm(agent: AgentProfile | undefined) {
     Object.fromEntries(roster.agents.filter((candidate) => candidate.id !== agent?.id).map((candidate) => [candidate.avatar, candidate.name])),
   )
 
-  const commandError = computed(() => {
-    const text = failure.value?.toLowerCase()
-    return text && COMMAND_ERROR_MARKERS.some((marker) => text.includes(marker)) ? failure.value! : undefined
-  })
+  const commandError = computed(() => failure.value ?? undefined)
 
   watch(choice.command, () => {
     if (commandError.value) failure.value = null
@@ -45,7 +54,7 @@ export function useAgentForm(agent: AgentProfile | undefined) {
   const canSave = computed(() => {
     if (submitting.value) return false
     if (choice.isBuiltin) return hasModel.value
-    return name.value.trim() !== '' && role.value !== '' && hasModel.value
+    return name.value.trim() !== '' && roleId.value !== '' && hasModel.value
   })
 
   function fallbackList(): LlmTarget[] {
@@ -60,6 +69,7 @@ export function useAgentForm(agent: AgentProfile | undefined) {
     return {
       name: name.value,
       role: role.value,
+      roleId: roleId.value || null,
       avatar: avatar.value,
       cli: choice.cli.value,
       model: choice.effectiveModel.value,
@@ -100,7 +110,10 @@ export function useAgentForm(agent: AgentProfile | undefined) {
     try {
       return await persist()
     } catch (cause) {
-      failure.value = String(cause)
+      const text = String(cause)
+      // Só o erro do comando fica junto do campo; as demais falhas saem no balão.
+      if (isCommandError(text)) failure.value = text
+      else reportError(text)
       return null
     } finally {
       submitting.value = false
@@ -116,6 +129,7 @@ export function useAgentForm(agent: AgentProfile | undefined) {
     choice,
     name,
     role,
+    roleId,
     title,
     description,
     avatar,
@@ -123,7 +137,6 @@ export function useAgentForm(agent: AgentProfile | undefined) {
     fallbackCli,
     fallbackTier,
     submitting,
-    failure,
     commandError,
     canSave,
     save,

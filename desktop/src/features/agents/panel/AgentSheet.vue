@@ -3,7 +3,6 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../../shell/useNavigation'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
-import UiNotice from '../../../ui/UiNotice.vue'
 import UiSelect from '../../../ui/UiSelect.vue'
 import UiSwitch from '../../../ui/UiSwitch.vue'
 import { useLearningSuggestions } from '../../memory/useLearningSuggestions'
@@ -74,8 +73,6 @@ function fromAdvanced(action: () => void): void {
 <template>
   <aside class="flex w-full min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-4">
     <AgentIdentityForm :agent="agent" :editing="editing" @edit-avatar="emit('subpanel', 'avatar', $event)" />
-
-    <UiNotice v-if="editing.failure.value !== null" :text="editing.failure.value" @close="editing.failure.value = null" />
 
     <section class="flex flex-col gap-2">
       <div class="flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2/60 px-3 py-2">

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
-import UiNotice from '../../ui/UiNotice.vue'
 import UiPageHeader from '../../ui/UiPageHeader.vue'
 import UiSegmented from '../../ui/UiSegmented.vue'
 import { PAGE_LABELS } from '../../shell/railNav'
+import { useErrorBalloon } from '../balloon/useErrorBalloon'
 import { useRoster } from '../team/useRoster'
 import MapaPage from '../teammap/MapaPage.vue'
 import AgentesPanel from './AgentesPanel.vue'
@@ -24,13 +24,13 @@ const TABS = computed((): readonly { label: string; value: AgentesTab }[] => [
 const roster = useRoster()
 const roles = useRoles()
 const tab = ref<AgentesTab>('agentes')
-const loadError = ref<string | null>(null)
+const { reportError } = useErrorBalloon()
 
 async function loadAll(): Promise<void> {
   try {
     await Promise.all([roster.load(), roles.load()])
   } catch (error) {
-    loadError.value = String(error)
+    reportError(error)
   }
 }
 
@@ -43,7 +43,6 @@ onMounted(loadAll)
     <div class="flex shrink-0 items-center">
       <UiSegmented v-model="tab" :options="TABS" :label="AGENTS_COPY.pageTitle" wrap />
     </div>
-    <UiNotice v-if="loadError !== null" :text="loadError" @close="loadError = null" />
     <AgentesPanel v-if="tab === 'agentes'" class="min-h-0 flex-1" />
     <PapeisPanel v-else-if="tab === 'papeis'" class="min-h-0 flex-1" />
     <MapaPage v-else embedded class="min-h-0 flex-1" />

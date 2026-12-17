@@ -2,7 +2,6 @@
 import { nextTick, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
-import UiNotice from '../../ui/UiNotice.vue'
 import { trapFocus } from '../backlog/dialogFocus'
 import type { AgentProfile } from '../team/teamApi'
 import { SUBPANEL_VIEWS } from './subpanel/subpanelRegistry'
@@ -15,9 +14,8 @@ defineProps<{
   subpanel: AgentSubpanelId
   saving: boolean
   removing: boolean
-  failure: string | null
 }>()
-const emit = defineEmits<{ back: []; patch: [changes: AgentPatch]; remove: []; clearFailure: [] }>()
+const emit = defineEmits<{ back: []; patch: [changes: AgentPatch]; remove: [] }>()
 
 const { t } = useI18n()
 const dialogRef = ref<HTMLElement>()
@@ -51,7 +49,6 @@ onMounted(() => {
           <UiCloseButton ref="closeButtonRef" data-testid="agent-subpanel-close" @press="emit('back')" />
         </header>
         <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
-          <UiNotice v-if="failure !== null" :text="failure" @close="emit('clearFailure')" />
           <component
             :is="SUBPANEL_VIEWS[subpanel].component"
             v-bind="SUBPANEL_VIEWS[subpanel].props"

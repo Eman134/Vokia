@@ -113,6 +113,7 @@ export interface AgentProfile {
   id: Agent
   name: string
   role: string
+  roleId?: string | null
   avatar: string
   cli: string
   model: string
@@ -160,6 +161,7 @@ export interface TeamListing {
 export interface AgentDraft {
   name: string
   role: string
+  roleId?: string | null
   avatar: string
   cli: string
   model: string

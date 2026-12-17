@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
-import UiNotice from '../../ui/UiNotice.vue'
+import { useErrorBalloon } from '../balloon/useErrorBalloon'
 import { HAND_SELECTED_CLASSES } from '../../ui/handDrawn'
 import {
   DELETE_CONFIRM_LABEL,
@@ -35,7 +35,7 @@ const { t } = useI18n()
 const roles = useRoles()
 const selectedId = ref<string | null>(null)
 const dialog = ref<{ role?: Role } | null>(null)
-const failure = ref<string | null>(null)
+const { reportError } = useErrorBalloon()
 const removing = ref(false)
 const instructionsExpanded = ref(false)
 
@@ -62,12 +62,11 @@ async function removeSelected(): Promise<void> {
   const role = selected.value
   if (!role || removing.value) return
   removing.value = true
-  failure.value = null
   try {
     await roles.remove(role.id)
     selectedId.value = null
   } catch (error) {
-    failure.value = String(error)
+    reportError(error)
   } finally {
     removing.value = false
   }
@@ -135,7 +134,6 @@ async function removeSelected(): Promise<void> {
         {{ t(instructionsExpanded ? 'team.message.collapse' : 'team.message.expand') }}
       </button>
 
-      <UiNotice v-if="failure !== null" :text="failure" @close="failure = null" />
     </aside>
 
     <RoleDialog v-if="dialog" :role="dialog.role" @saved="onSaved" @close="dialog = null" />

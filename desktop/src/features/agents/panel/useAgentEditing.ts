@@ -1,4 +1,5 @@
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { useErrorBalloon } from '../../balloon/useErrorBalloon'
 import type { ModelSelectionPayload } from '../../providers/ProviderModelPickerModal.vue'
 import type { AgentDraft, AgentProfile } from '../../team/teamApi'
 import { useRoster } from '../../team/useRoster'
@@ -8,12 +9,12 @@ const IDENTITY_SAVE_DELAY_MS = 450
 const SAVED_FLASH_MS = 1500
 
 // Edição do agente selecionado: rascunho da identidade com gravação adiada, e cada ajuste com o mesmo estado de
-// gravação e erro, para a ficha e os subpainéis mostrarem um só aviso.
+// gravação; a falha de qualquer ajuste sai no balão acima da ActionBar.
 export function useAgentEditing(selected: Ref<AgentProfile | null>) {
   const roster = useRoster()
+  const { reportError } = useErrorBalloon()
   const saving = ref(false)
   const removing = ref(false)
-  const failure = ref<string | null>(null)
   const identitySaved = ref(false)
   const draft = ref({ name: '', title: '', description: '' })
   let identityTimer: ReturnType<typeof setTimeout> | null = null
@@ -27,7 +28,6 @@ export function useAgentEditing(selected: Ref<AgentProfile | null>) {
     selected,
     (agent, previous) => {
       if (agent?.id !== previous?.id) {
-        failure.value = null
         cancelIdentitySave()
       }
       draft.value = { name: agent?.name ?? '', title: agent?.title ?? '', description: agent?.description ?? '' }
@@ -37,12 +37,11 @@ export function useAgentEditing(selected: Ref<AgentProfile | null>) {
 
   async function run(task: () => Promise<unknown>, busy = saving): Promise<boolean> {
     busy.value = true
-    failure.value = null
     try {
       await task()
       return true
     } catch (error) {
-      failure.value = String(error)
+      reportError(error)
       return false
     } finally {
       busy.value = false
@@ -125,7 +124,7 @@ export function useAgentEditing(selected: Ref<AgentProfile | null>) {
 
   onBeforeUnmount(cancelIdentitySave)
 
-  return { saving, removing, failure, identitySaved, draft, scheduleIdentitySave, patch, setFollowPrimary, selectModel, remove }
+  return { saving, removing, identitySaved, draft, scheduleIdentitySave, patch, setFollowPrimary, selectModel, remove }
 }
 
 export type AgentEditing = ReturnType<typeof useAgentEditing>

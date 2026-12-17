@@ -20,11 +20,7 @@ const form = props.form
 const avatarLabelId = `${props.idPrefix}-avatar`
 
 const roleOptions = computed(() => {
-  const options = roles.roles.map((candidate) => ({ label: candidate.name, value: candidate.name }))
-  // Papel de agente antigo que ainda não está no cadastro continua visível para não ser perdido ao salvar.
-  const current = form.role.value
-  if (current !== '' && !options.some((option) => option.value === current)) options.push({ label: current, value: current })
-  return options
+  return roles.roles.map((candidate) => ({ label: candidate.name, value: candidate.id }))
 })
 </script>
 
@@ -37,7 +33,7 @@ const roleOptions = computed(() => {
         <UiField v-model="form.name.value" :label="NAME_LABEL" />
         <label class="flex flex-col gap-1.5">
           <span :class="LABEL_CLASSES">{{ ROLE_LABEL }}</span>
-          <UiSelect v-model="form.role.value" :options="roleOptions" :label="ROLE_LABEL" :placeholder="t('agents.form.rolePlaceholder')" />
+          <UiSelect v-model="form.roleId.value" :options="roleOptions" :label="ROLE_LABEL" :placeholder="t('agents.form.rolePlaceholder')" />
         </label>
       </div>
       <p v-if="roleOptions.length === 0" class="text-caption text-muted">{{ NO_ROLES_HINT }}</p>

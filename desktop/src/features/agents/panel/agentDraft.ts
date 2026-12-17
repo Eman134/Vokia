@@ -4,6 +4,7 @@ export function buildDraft(agent: AgentProfile, changes: Partial<AgentDraft> = {
   return {
     name: agent.name,
     role: agent.role,
+    roleId: agent.roleId ?? null,
     avatar: agent.avatar,
     cli: agent.cli,
     model: agent.model,
