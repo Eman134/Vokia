@@ -5,6 +5,7 @@ import { useNavigation } from '../../../shell/useNavigation'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiIcon from '../../../ui/UiIcon.vue'
 import { persistArtifactFile } from '../../artifacts/artifactApi'
+import { useArtifactPresence } from '../../artifacts/useArtifactPresence'
 import { fileUrlOf, isTemporaryArtifactPath, mediaKindOf } from '../../artifacts/preview/artifactMedia'
 import { useArtifacts } from '../../artifacts/useArtifacts'
 import { attachmentIconPath } from '../../attachments/attachmentBlock'
@@ -36,12 +37,14 @@ const navigation = useNavigation()
 const artifactsStore = useArtifacts()
 const projects = useProjects()
 const feed = useFeed()
+const presence = useArtifactPresence()
 const persisting = ref(false)
 const persistedPath = ref<string | null>(null)
 
 const isPrototype = computed(() => props.card.type === 'artifact' && props.card.kind === PROTOTYPE_KIND)
 const isRichPreview = computed(() => props.card.type === 'artifact')
 const targetId = computed(() => props.card.targetId || props.card.id)
+const removed = computed(() => props.card.type === 'artifact' && presence.isRemoved(targetId.value))
 const liveArtifact = computed(() =>
   props.card.type === 'artifact'
     ? artifactsStore.documents.find((doc) => doc.id === targetId.value) ?? null
@@ -82,6 +85,7 @@ const badgeText = computed(() => {
 })
 
 function openEntity(): void {
+  if (removed.value) return
   const target = props.card.targetId || props.card.id
   switch (props.card.type) {
     case 'artifact':
@@ -141,7 +145,8 @@ function onCardKeydown(event: KeyboardEvent): void {
   <div
     role="button"
     tabindex="0"
-    :class="[CARD_BASE, isRichPreview ? 'w-68' : 'w-72']"
+    :class="[CARD_BASE, isRichPreview ? 'w-68' : 'w-72', removed && 'opacity-70']"
+    :data-removed="removed || undefined"
     :aria-label="t('entityCard.openAria', { type: typeLabel, title: card.title })"
     data-testid="entity-message-card"
     :data-entity-type="card.type"
@@ -207,7 +212,7 @@ function onCardKeydown(event: KeyboardEvent): void {
     >
       <UiIcon :path="iconPath" class="mt-0.5 size-4 shrink-0 text-muted" />
       <div class="flex min-w-0 flex-1 flex-col gap-1">
-        <span class="line-clamp-2 text-label font-semibold leading-snug text-ink">
+        <span :class="['line-clamp-2 text-label font-semibold leading-snug text-ink', removed && 'line-through']">
           {{ card.title }}
         </span>
         <p v-if="!isRichPreview && (card.subtitle || card.excerpt)" class="line-clamp-2 text-tiny leading-snug text-muted">
@@ -229,7 +234,14 @@ function onCardKeydown(event: KeyboardEvent): void {
               · {{ t('artifacts.cardPreview.tabsCount', { count: card.tabCount }) }}
             </template>
           </span>
-          <div v-if="isTempArtifact" class="flex items-center gap-1">
+          <span
+            v-if="removed"
+            class="inline-flex items-center rounded-full bg-surface-2 px-1.5 py-0.5 text-tiny font-medium text-muted"
+            data-testid="entity-removed-badge"
+          >
+            {{ t('artifacts.cardPreview.removed') }}
+          </span>
+          <div v-else-if="isTempArtifact" class="flex items-center gap-1">
             <span
               class="inline-flex items-center rounded-full bg-warn-soft px-1.5 py-0.5 text-tiny font-medium text-warn-text"
               data-testid="entity-temp-badge"

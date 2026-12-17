@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useNavigation } from '../../shell/useNavigation'
 import { openArtifactFile } from '../artifacts/artifactApi'
 import { useArtifacts } from '../artifacts/useArtifacts'
 import { useProjects } from '../projects/useProjects'
 import { renderMarkdown } from './markdown'
 import { useMarkdownMentions } from './useMarkdownMentions'
+import { useRemovedArtifactMarks } from './useRemovedArtifactMarks'
 import { useRequests } from './useRequests'
 import { useBacklog } from '../backlog/useBacklog'
 
@@ -14,6 +15,7 @@ const TASK_MENTION_SELECTOR = '[data-task-mention]'
 const ARTIFACT_MENTION_SELECTOR = '[data-artifact-id]'
 const ARTIFACT_GROUP_MENTION_SELECTOR = '[data-artifact-group-id]'
 const CHECK_INDEX_ATTRIBUTE = 'checkIndex'
+const REMOVED_ATTRIBUTE = 'removed'
 
 const props = defineProps<{ text: string; tasks?: boolean; agentMentions?: boolean }>()
 const emit = defineEmits<{ toggle: [index: number, done: boolean] }>()
@@ -60,7 +62,7 @@ function insertMention(event: MouseEvent): void {
   const artifactElement = target?.closest<HTMLElement>(ARTIFACT_MENTION_SELECTOR)
   const artifactId = artifactElement?.dataset.artifactId
   if (artifactId) {
-    void openArtifactTarget(artifactId)
+    if (artifactElement?.dataset[REMOVED_ATTRIBUTE] !== 'true') void openArtifactTarget(artifactId)
     return
   }
   const taskElement = target?.closest<HTMLElement>(TASK_MENTION_SELECTOR)
@@ -90,10 +92,13 @@ const html = computed(() =>
     artifactGroupMentions: mentions.artifactGroupMentions,
   }),
 )
+const root = ref<HTMLElement>()
+useRemovedArtifactMarks(root, html)
 </script>
 
 <template>
   <div
+    ref="root"
     class="wrap-break-word flex flex-col gap-2 text-control text-ink [&_a]:text-accent [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-line [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_code]:rounded-sm [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-small [&_del]:text-muted [&_em]:italic [&_h3]:font-semibold [&_h4]:font-semibold [&_h5]:font-semibold [&_h6]:font-semibold [&_hr]:border-line [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:border [&_pre]:border-line [&_pre]:bg-surface [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_strong]:font-semibold [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-line [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_th]:border [&_th]:border-line [&_th]:bg-surface-2 [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-semibold [&_ul]:list-disc [&_ul]:pl-5"
     @click="insertMention"
     @change="toggleTask"
