@@ -1,7 +1,21 @@
+export const PROTOTYPE_FONTS = ['system', 'serif', 'mono', 'rounded'] as const
+export type PrototypeFont = (typeof PROTOTYPE_FONTS)[number]
+
 export interface PrototypeTokens {
   radius: number
   gap: number
   theme: 'light' | 'dark'
+  font: PrototypeFont
+}
+
+export interface PrototypeComment {
+  id: string
+  frameId: string
+  selector: string
+  text: string
+  author: string
+  createdAt: number
+  resolved: boolean
 }
 
 export type PrototypeDevice = 'desktop' | 'laptop' | 'tablet' | 'mobile' | 'custom'
@@ -37,6 +51,15 @@ export interface PrototypeDocument {
   schemaVersion: number
   tokens: PrototypeTokens
   frames: PrototypeFrame[]
+  comments: PrototypeComment[]
+  // Nome -> data URI; o HTML usa `asset:<nome>`.
+  assets: Record<string, string>
+}
+
+export const DEFAULT_TOKENS: PrototypeTokens = { radius: 10, gap: 14, theme: 'light', font: 'system' }
+
+function fontOf(value: unknown): PrototypeFont {
+  return PROTOTYPE_FONTS.find((font) => font === value) ?? DEFAULT_TOKENS.font
 }
 
 export function defaultHtmlTemplate(title = 'New Screen'): string {
@@ -48,7 +71,7 @@ export function defaultHtmlTemplate(title = 'New Screen'): string {
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      font-family: var(--p-font);
       background: var(--p-bg, #ffffff);
       color: var(--p-ink, #18181b);
       padding: 32px;
@@ -100,7 +123,9 @@ export function defaultHtmlTemplate(title = 'New Screen'): string {
 export function defaultPrototypeDocument(): PrototypeDocument {
   return {
     schemaVersion: 2,
-    tokens: { radius: 10, gap: 14, theme: 'light' },
+    tokens: { ...DEFAULT_TOKENS },
+    comments: [],
+    assets: {},
     frames: [
       {
         id: 'frame-main',
@@ -140,11 +165,14 @@ export function parsePrototypeBody(body: string | undefined | null, title = 'Mai
     return {
       schemaVersion: parsed.schemaVersion ?? 2,
       tokens: {
-        radius: parsed.tokens?.radius ?? 10,
-        gap: parsed.tokens?.gap ?? 14,
+        radius: parsed.tokens?.radius ?? DEFAULT_TOKENS.radius,
+        gap: parsed.tokens?.gap ?? DEFAULT_TOKENS.gap,
         theme: parsed.tokens?.theme === 'dark' ? 'dark' : 'light',
+        font: fontOf(parsed.tokens?.font),
       },
       frames,
+      comments: Array.isArray(parsed.comments) ? parsed.comments : [],
+      assets: parsed.assets && typeof parsed.assets === 'object' ? parsed.assets : {},
     }
   } catch {
     return body.trimStart().startsWith('<') ? documentFromRawHtml(body, title) : defaultPrototypeDocument()

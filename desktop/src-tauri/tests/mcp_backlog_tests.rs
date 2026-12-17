@@ -19,7 +19,7 @@ const NO_CARDS: &str = "Nenhum card.";
 
 pub(super) struct World {
     pub(super) app: tauri::App,
-    dir: PathBuf,
+    pub(super) dir: PathBuf,
     pub(super) server: McpServer,
     pub(super) port: u16,
 }

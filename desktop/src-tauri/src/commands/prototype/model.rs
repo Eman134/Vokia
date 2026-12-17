@@ -1,0 +1,217 @@
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use tauri::AppHandle;
+
+use crate::db::{normalize_prototype_body, ArtifactDocument, ArtifactDocumentPatch, Db, KIND_PROTOTYPE};
+use crate::events::VokiaEvent;
+use crate::i18n::{format, Locale};
+use crate::orchestrator::emit;
+
+use crate::commands::artifacts::notify_artifacts_changed;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrototypeTokens {
+    #[serde(default = "default_radius")]
+    pub radius: i32,
+    #[serde(default = "default_gap")]
+    pub gap: i32,
+    #[serde(default = "default_theme")]
+    pub theme: String,
+    #[serde(default = "default_font")]
+    pub font: String,
+}
+
+fn default_radius() -> i32 {
+    10
+}
+fn default_gap() -> i32 {
+    14
+}
+fn default_theme() -> String {
+    "light".to_string()
+}
+fn default_font() -> String {
+    "system".to_string()
+}
+
+impl Default for PrototypeTokens {
+    fn default() -> Self {
+        Self {
+            radius: default_radius(),
+            gap: default_gap(),
+            theme: default_theme(),
+            font: default_font(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrototypeNode {
+    #[serde(default = "default_node_type", rename = "type")]
+    pub node_type: String,
+    pub tag: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub style: BTreeMap<String, String>,
+    #[serde(default)]
+    pub children: Vec<String>,
+}
+
+fn default_node_type() -> String {
+    "element".to_string()
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrototypeFrame {
+    pub id: String,
+    pub title: String,
+    #[serde(default = "default_width")]
+    pub width: i32,
+    #[serde(default = "default_height")]
+    pub height: i32,
+    #[serde(default)]
+    pub x: i32,
+    #[serde(default)]
+    pub y: i32,
+    #[serde(default = "default_revision")]
+    pub revision: i64,
+    #[serde(default)]
+    pub root_ids: Vec<String>,
+    #[serde(default)]
+    pub nodes: BTreeMap<String, PrototypeNode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub html: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<String>,
+}
+
+pub(super) fn default_width() -> i32 {
+    460
+}
+pub(super) fn default_height() -> i32 {
+    360
+}
+fn default_revision() -> i64 {
+    1
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrototypeComment {
+    pub id: String,
+    pub frame_id: String,
+    #[serde(default)]
+    pub selector: String,
+    pub text: String,
+    #[serde(default)]
+    pub author: String,
+    pub created_at: i64,
+    #[serde(default)]
+    pub resolved: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrototypeDocument {
+    #[serde(default = "default_schema_version")]
+    pub schema_version: i32,
+    #[serde(default)]
+    pub tokens: PrototypeTokens,
+    #[serde(default)]
+    pub frames: Vec<PrototypeFrame>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub comments: Vec<PrototypeComment>,
+    // Nome -> data URI; o HTML referencia como `asset:<nome>`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub assets: BTreeMap<String, String>,
+}
+
+fn default_schema_version() -> i32 {
+    1
+}
+
+impl PrototypeDocument {
+    pub(super) fn frame_mut(&mut self, locale: Locale, frame_id: &str) -> Result<&mut PrototypeFrame, String> {
+        self.frames
+            .iter_mut()
+            .find(|frame| frame.id == frame_id)
+            .ok_or_else(|| format(locale, "prototype.errors.frameNotFound", &[("frameId", frame_id)]))
+    }
+
+    pub(super) fn frame_ids(&self) -> Vec<String> {
+        self.frames.iter().map(|frame| frame.id.clone()).collect()
+    }
+}
+
+pub(super) fn load_prototype(
+    db: &Db,
+    locale: Locale,
+    project_id: i64,
+    id: &str,
+) -> Result<(ArtifactDocument, PrototypeDocument), String> {
+    let artifact = db.get_artifact(project_id, id).map_err(|e| e.to_string())?;
+    let crate::db::ArtifactDetail::Document(doc) = artifact else {
+        return Err(format(locale, "prototype.errors.notPrototype", &[("id", id)]));
+    };
+    if doc.kind != KIND_PROTOTYPE {
+        return Err(format(locale, "prototype.errors.wrongKind", &[("id", id), ("kind", &doc.kind)]));
+    }
+    let proto: PrototypeDocument = serde_json::from_str(&normalize_prototype_body(&doc.title, &doc.body))
+        .map_err(|err| format(locale, "prototype.errors.invalidJson", &[("id", id), ("error", &err.to_string())]))?;
+    Ok((doc, proto))
+}
+
+// Uma gravação de protótipo: quem escreveu e onde, para a tela mostrar o cursor do agente ao vivo.
+pub(super) struct PrototypeWrite<'a> {
+    pub project_id: i64,
+    pub id: &'a str,
+    pub frame_id: Option<&'a str>,
+    pub author: Option<&'a str>,
+    pub focus: Option<&'a str>,
+}
+
+impl<'a> PrototypeWrite<'a> {
+    pub(super) fn new(project_id: i64, id: &'a str) -> Self {
+        Self { project_id, id, frame_id: None, author: None, focus: None }
+    }
+}
+
+pub(super) fn save_prototype(
+    app: &AppHandle,
+    db: &Db,
+    write: PrototypeWrite<'_>,
+    proto: &PrototypeDocument,
+) -> Result<ArtifactDocument, String> {
+    let body = serde_json::to_string(proto).map_err(|e| e.to_string())?;
+    let updated = db
+        .update_artifact_document(write.project_id, write.id, ArtifactDocumentPatch { body: Some(body), ..Default::default() })
+        .map_err(|e| e.to_string())?;
+    announce_change(app, &write, proto);
+    Ok(updated)
+}
+
+pub(super) fn announce_change(app: &AppHandle, write: &PrototypeWrite<'_>, proto: &PrototypeDocument) {
+    let revision = write
+        .frame_id
+        .and_then(|fid| proto.frames.iter().find(|frame| frame.id == fid))
+        .map(|frame| frame.revision);
+    let _ = emit(
+        app,
+        VokiaEvent::PrototypeChanged {
+            project_id: write.project_id,
+            id: write.id.to_string(),
+            frame_id: write.frame_id.map(str::to_string),
+            revision,
+            author: write.author.map(str::to_string),
+            focus: write.focus.map(str::to_string),
+        },
+    );
+    notify_artifacts_changed(app, write.project_id);
+}

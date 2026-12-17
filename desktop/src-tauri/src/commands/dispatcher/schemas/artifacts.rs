@@ -217,6 +217,8 @@ pub(in crate::commands::dispatcher) fn schema_prototype_put_frame(_locale: Local
             "y": { "type": "integer" },
             "html": { "type": "string", "description": "Full HTML/CSS/JS document for this frame (rendered in sandboxed iframe)." },
             "device": { "type": "string", "enum": ["desktop", "laptop", "tablet", "mobile", "custom"] },
+            "focus": { "type": "string" },
+            "author": { "type": "string" },
         }),
         &["projectId", "id", "frameId", "title"],
     )
@@ -228,6 +230,96 @@ pub(in crate::commands::dispatcher) fn schema_prototype_delete_frame(_locale: Lo
             "projectId": { "type": "integer" },
             "id": { "type": "string" },
             "frameId": { "type": "string" },
+        }),
+        &["projectId", "id", "frameId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_prototype_patch_frame(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "frameId": { "type": "string" },
+            "operations": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "op": { "type": "string", "enum": ["replace", "insert_before", "insert_after", "remove", "append"] },
+                        "find": { "type": "string" },
+                        "html": { "type": "string" },
+                        "all": { "type": "boolean" },
+                    },
+                    "required": ["op"],
+                },
+            },
+            "focus": { "type": "string" },
+            "author": { "type": "string" },
+        }),
+        &["projectId", "id", "frameId", "operations"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_prototype_undo_turn(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "agent": { "type": "string" },
+        }),
+        &["projectId", "id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_prototype_comment(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "action": { "type": "string", "enum": ["add", "resolve", "reopen", "delete"] },
+            "frameId": { "type": "string" },
+            "selector": { "type": "string" },
+            "text": { "type": "string" },
+            "commentId": { "type": "string" },
+            "author": { "type": "string" },
+        }),
+        &["projectId", "id", "action"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_prototype_put_asset(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "name": { "type": "string" },
+            "path": { "type": "string" },
+            "dataUri": { "type": "string" },
+            "remove": { "type": "boolean" },
+        }),
+        &["projectId", "id", "name"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_prototype_export(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "dir": { "type": "string" },
+        }),
+        &["projectId", "id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_prototype_inspect_frame(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "frameId": { "type": "string" },
+            "screenshot": { "type": "boolean" },
         }),
         &["projectId", "id", "frameId"],
     )

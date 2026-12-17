@@ -89,7 +89,51 @@
     "openInMainNotice": "A prototype is open in the main tab. Only one prototype is shown at a time, so this panel stays collapsed.",
     "openInMain": "Open in main tab",
     "createCard": "Create card",
-    "cardTitle": "Implement {target}"
+    "cardTitle": "Implement {target}",
+    "tokenFont": "Font",
+    "fonts": {
+      "system": "System",
+      "serif": "Serif",
+      "mono": "Monospace",
+      "rounded": "Rounded"
+    },
+    "copyOf": "{title} (copy)",
+    "tokensVersion": "Tokens",
+    "exported": "Exported to {dir} ({count} files).",
+    "assetRejected": "{name} can’t become an asset: use PNG, JPG, GIF, WebP, SVG or WOFF up to 1.5 MB.",
+    "assetAdded": "Asset added. Use {ref} in the HTML.",
+    "assetCopied": "{ref} copied.",
+    "agentEditing": "{agent} editing",
+    "you": "You",
+    "commentPin": "Comment: {text}",
+    "resolveComment": "Resolve",
+    "layersTitle": "Layers",
+    "layersFrame": "Frame",
+    "layersEmpty": "No elements in this frame.",
+    "assetsTitle": "Assets",
+    "copyAssetRef": "Copy reference",
+    "assetUpload": "Upload image or font",
+    "assetHint": "Drop files onto the canvas or upload them here.",
+    "history": {
+      "title": "History",
+      "undo": "Undo",
+      "undone": "Undid {agent}’s turn.",
+      "undoTurn": "Undo {agent}’s turn",
+      "untitled": "Unlabeled version",
+      "compare": "Compare",
+      "restore": "Restore",
+      "empty": "No saved versions yet.",
+      "before": "Before"
+    },
+    "export": "Export",
+    "commentPlaceholder": "Comment on {layer}",
+    "addComment": "Comment",
+    "menuComment": "Comment",
+    "request": {
+      "element": "{'@'}{agent} in prototype {link} (frame `{frame}`, element `{selector}` <{tag}>{text}): {prompt}\n\nChange only that part with `prototype_patch_frame` (frameId `{frame}`, focus `{selector}`). Use `prototype_put_frame` only to rewrite the whole frame.",
+      "canvas": "{'@'}{agent} in prototype {link}: {prompt}\n\nUse `prototype_read_layers` to find the frame. Create new screens with `prototype_put_frame` and adjust existing ones with `prototype_patch_frame`, always passing `focus`."
+    },
+    "gotoMissing": "Frame {target} does not exist in this prototype."
   },
   "workspaceTree": {
     "toggleLabel": "Project panel",

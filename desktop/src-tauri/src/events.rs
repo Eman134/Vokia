@@ -457,6 +457,32 @@ pub enum VokiaEvent {
     ArtifactsChanged {
         project_id: i64,
     },
+    #[serde(rename_all = "camelCase")]
+    PrototypeChanged {
+        project_id: i64,
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        frame_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        revision: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        author: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        focus: Option<String>,
+    },
+    #[serde(rename_all = "camelCase")]
+    PrototypeInspectRequested {
+        project_id: i64,
+        request_id: String,
+        id: String,
+        frame_id: String,
+        html: String,
+        tokens: serde_json::Value,
+        assets: serde_json::Value,
+        width: i32,
+        height: i32,
+        screenshot: bool,
+    },
     OrchestrationChanged,
     ProjectsChanged,
     #[serde(rename_all = "camelCase")]

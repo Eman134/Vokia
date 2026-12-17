@@ -482,12 +482,40 @@
         "whenToUse": "To update the exact layer selected by the user on the canvas without rewriting the entire prototype."
       },
       "prototype_put_frame": {
-        "description": "Creates or updates a frame in a prototype artifact. Parameters: projectId, id, frameId, title, optional html (full HTML/CSS/JS document of the screen), device, width/height/x/y.",
-        "whenToUse": "To add a new screen (Desktop, Mobile) or adjust dimensions of an existing frame."
+        "description": "Creates or updates a frame (one screen) in a prototype artifact. Parameters: projectId, id, frameId, title, optional html (full HTML/CSS/JS document of the screen), device, width/height/x/y, focus (CSS selector you are working on, shown live as your cursor). Returns the artifact plus frameId, revision and lint warnings (unclosed tags, missing alt, external resources, broken data-go-to).",
+        "whenToUse": "To start a screen: send a small working skeleton first, then grow it with prototype_patch_frame. Size the work to the request: a simple ask is one frame; a flow is several frames linked with data-go-to=\"<frameId>\". Make it interactive (hover, active, empty and error states, tabs, modals, forms) with inline CSS/JS and the --p-* token variables. Reference images uploaded with prototype_put_asset as asset:<name>."
       },
       "prototype_delete_frame": {
         "description": "Removes a frame from a prototype artifact. Parameters: projectId, id, frameId. Returns the updated artifact.",
         "whenToUse": "To discard a screen (Desktop, Mobile) that is no longer needed in the prototype."
+      },
+      "prototype_patch_frame": {
+        "description": "Applies incremental, atomic text edits to a frame's HTML without resending it. Parameters: projectId, id, frameId, operations [{op: replace|insert_before|insert_after|remove|append, find (exact unique snippet; all=true for every match), html}], optional focus (CSS selector you are touching). Each call is a new revision shown live on the canvas. Returns {revision, bytes, warnings}; nothing is saved if an anchor is missing or ambiguous.",
+        "whenToUse": "To build a screen section by section (append) and to refine details (replace). Prefer it over resending the whole HTML; fix the reported warnings in the next patch."
+      },
+      "prototype_undo_turn": {
+        "description": "Restores the prototype to how it was before the latest turn of an agent (all its writes in that turn). Parameters: projectId, id, optional agent (defaults to the caller). Returns the restored version id and label.",
+        "whenToUse": "When the user asks to revert what an agent just did to the prototype."
+      },
+      "prototype_comment": {
+        "description": "Adds, resolves, reopens or deletes a comment pinned to an element of a frame. Parameters: projectId, id, action (add|resolve|reopen|delete), frameId and text (add), optional selector, commentId (other actions). Returns the comments list. Open comments also appear in prototype_read_layers.",
+        "whenToUse": "To answer or close the user's review notes on the prototype, or to leave a note on an element."
+      },
+      "prototype_put_asset": {
+        "description": "Uploads or removes an image/font asset of a prototype. Parameters: projectId, id, name ([A-Za-z0-9._-]), path (file in the project) or dataUri, optional remove. Use it in HTML as asset:<name>. Returns the asset names.",
+        "whenToUse": "To use a real image, logo or font in the prototype instead of placeholders."
+      },
+      "prototype_export": {
+        "description": "Exports every frame as a standalone HTML file (tokens and assets inlined, data-go-to navigation working) plus an index.html. Parameters: projectId, id, optional dir (relative to the project, default prototypes/<id>). Returns {dir, files}.",
+        "whenToUse": "To hand the prototype off for implementation or to open it outside Vokia."
+      },
+      "prototype_inspect_frame": {
+        "description": "Renders a frame in the open Vokia window and reports runtime errors, console errors, layout problems (overflow, elements off screen, tiny text, overlapping) and optionally a PNG screenshot path. Parameters: projectId, id, frameId, optional screenshot. Needs the app window open.",
+        "whenToUse": "After writing a frame, to verify it works and looks right before telling the user it is done."
+      },
+      "prototype_submit_inspection": {
+        "description": "Internal: the window answers a prototype inspection request.",
+        "whenToUse": ""
       },
       "update_item_plan": {
         "description": "Rewrites the text of a proposed or accepted plan (#plano-pronto, #lote, #roteiro... protocol). Parameters: projectId, itemId, proposal, and optional expectedUpdatedAt. Preserves already-checked criteria and, on accepted plans, updates, creates, or archives stages. Returns the plan.",
@@ -822,7 +850,7 @@
         "whenToUse": "To read saved settings before changing any (including automatic turn continuation)."
       },
       "set_setting": {
-        "description": "Saves a setting by key and value. Supported keys include active_llm, auto_pause_on_limit, permission_grant, continuationEnabled (\"true\"|\"false\", default \"true\"), and continuationMaxCount (integer 0..50, default \"5\").",
+        "description": "Saves a setting by key and value. Supported keys include active_llm, auto_pause_on_limit, permission_grant, provider_auto_update (\"true\"|\"false\", default \"true\"), continuationEnabled (\"true\"|\"false\", default \"true\"), and continuationMaxCount (integer 0..50, default \"5\").",
         "whenToUse": "To save a setting by key and value; accepts continuationEnabled and continuationMaxCount for the automatic continuation engine."
       },
       "get_plan_usage": {
@@ -1167,6 +1195,7 @@
     "globalInstructionsLabel": "User global instructions",
     "roleInstructionsLabel": "Role instructions",
     "roleSourceRule": "Follow only this prompt's instructions (don't look for roles in the repo or invent paths). If unsure whether a request targets the Vokia project (code) or the Vokia app (runtime), open a question via request_decision before acting. If a rule is missing, say so and check role_list.",
+    "deliverableLocationRule": "When creating a prototype, mockup, screen, HTML page or visual document, decide where it lives: a Vokia artifact (opened in the app, via the artifact tools) or a file directly in the project. Before creating an artifact, and whenever the request does not make clear which of the two the user wants, ask via a decision (choice with both options) and create only after the answer. If the request already says where (for example, in the project or as an artifact), proceed without asking.",
     "layerInstructionsLabel": "Layer instructions",
     "agentInstructionsLabel": "Agent instructions",
     "extraInstructionsLabel": "Extra instructions",
@@ -1831,7 +1860,7 @@
     "noAutoUpdateCommand": "No automatic update command configured for {label}.",
     "updateTimedOut": "Update for {label} timed out after {seconds}s.",
     "commandExecFailed": "Failed to execute '{command}': {error}",
-    "commandFailed": "Command '{command}' failed."
+    "manualUpdateRequired": "The automatic update of {label} failed and was turned off. Run '{command}' in a terminal; once updated, update notices resume as normal."
   },
   "agents": {
     "invalidName": "Invalid name: use {min} to {max} letters or digits, starting with a letter, without spaces, @, or :.",
@@ -2324,5 +2353,46 @@
   },
   "history": {
     "taskResult": "[task result] {objective}"
+  },
+  "prototype": {
+    "errors": {
+      "notPrototype": "Artifact '{id}' is not a prototype.",
+      "wrongKind": "Artifact '{id}' is of kind '{kind}', expected 'prototipo'.",
+      "invalidJson": "Prototype '{id}' has invalid JSON: {error}",
+      "frameNotFound": "Frame '{frameId}' not found.",
+      "layerNotFound": "Layer '{layerId}' not found.",
+      "frameTooLarge": "Frame '{frameId}' has {bytes} bytes of HTML, above the {limit} limit. Split it into more frames.",
+      "tooManyFrames": "A prototype holds at most {limit} frames. Reuse or delete frames.",
+      "findNotFound": "Snippet not found in the frame HTML: {find}",
+      "findAmbiguous": "Snippet appears {count} times; include more context or pass all=true: {find}",
+      "opMissingField": "Operation '{op}' requires '{field}'.",
+      "unknownOp": "Unknown prototype operation: '{op}'.",
+      "commentNotFound": "Comment '{id}' not found.",
+      "noTurnToUndo": "No saved turn of '{agent}' to undo in this prototype.",
+      "assetInvalid": "Invalid asset '{name}': use letters, digits, '.', '-' or '_' and a png, jpg, gif, webp, svg, woff or woff2 file.",
+      "assetRead": "Could not read {path}: {error}",
+      "assetTooLarge": "Asset '{name}' is above the {limit} bytes limit.",
+      "assetsTotalTooLarge": "Prototype assets are above the {limit} bytes total.",
+      "exportFailed": "Could not export to {path}: {error}",
+      "inspectNeedsWindow": "Inspecting needs the Vokia window open. Ask the user to open Vokia and retry.",
+      "inspectTimeout": "The window did not answer the inspection within {seconds}s. Ask the user to keep Vokia open and retry."
+    },
+    "lint": {
+      "unclosed": "Unclosed tags: {tags}.",
+      "strayClose": "Closing tags without an opening one: {tags}.",
+      "imgAlt": "{count} <img> without alt.",
+      "externalResource": "External resource may not load in the sandbox or offline: {url}. Inline it or use prototype_put_asset.",
+      "missingGoTo": "data-go-to points to a frame that does not exist: {target}.",
+      "nearLimit": "HTML is {bytes} bytes, close to the {limit} limit; consider splitting into frames."
+    },
+    "history": {
+      "beforeTurn": "Before {agent}'s turn",
+      "beforeUserEdit": "Before your edit",
+      "beforeUndo": "Before undoing {agent}'s turn"
+    },
+    "tree": {
+      "comment": "Comment {id} on #{frameId} {selector} by {author}: {text}",
+      "assets": "Assets: {names}"
+    }
   }
 }

@@ -1,4 +1,6 @@
-use serde_json::Value;
+use serde_json::{json, Value};
+
+use crate::events::Agent;
 
 use crate::commands::{artifact_versions, artifacts, prototype};
 
@@ -7,7 +9,7 @@ use super::super::dispatch::{DispatchError};
 use super::super::response::{json_ok, json_result, parse_args};
 
 pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
-    let CommandCall { app, caller: _, bound_project_id: _, name, arguments } = call;
+    let CommandCall { app, caller, bound_project_id: _, name, arguments } = call;
     match name {
         "list_artifact_kinds" => json_ok(artifacts::list_artifact_kinds_exec()),
         "list_artifacts" => json_result(artifacts::list_artifacts_exec(app, parse_args(arguments)?)),
@@ -59,14 +61,49 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
             json_result(prototype::prototype_find_layers_exec(app, parse_args(arguments)?))
         }
         "prototype_edit_layers" => {
-            json_result(prototype::prototype_edit_layers_exec(app, parse_args(arguments)?))
+            json_result(prototype::prototype_edit_layers_exec(app, parse_args(with_author(arguments, caller))?))
         }
         "prototype_put_frame" => {
-            json_result(prototype::prototype_put_frame_exec(app, parse_args(arguments)?))
+            json_result(prototype::prototype_put_frame_exec(app, parse_args(with_author(arguments, caller))?))
+        }
+        "prototype_patch_frame" => {
+            json_result(prototype::prototype_patch_frame_exec(app, parse_args(with_author(arguments, caller))?))
+        }
+        "prototype_undo_turn" => {
+            json_result(prototype::prototype_undo_turn_exec(app, parse_args(with_agent(arguments, caller))?))
+        }
+        "prototype_comment" => {
+            json_result(prototype::prototype_comment_exec(app, parse_args(with_author(arguments, caller))?))
+        }
+        "prototype_put_asset" => {
+            json_result(prototype::prototype_put_asset_exec(app, parse_args(arguments)?))
+        }
+        "prototype_export" => json_result(prototype::prototype_export_exec(app, parse_args(arguments)?)),
+        "prototype_inspect_frame" => {
+            json_result(prototype::prototype_inspect_frame_exec(app, parse_args(arguments)?).await)
+        }
+        "prototype_submit_inspection" => {
+            json_result(prototype::prototype_submit_inspection_exec(app, parse_args(arguments)?))
         }
         "prototype_delete_frame" => {
             json_result(prototype::prototype_delete_frame_exec(app, parse_args(arguments)?))
         }
         _ => Err(DispatchError::UnknownCommand(name.to_string())),
     }
+}
+
+// O agente que chama assina a gravação: é ele que a tela mostra como cursor e que "desfazer turno" reverte.
+fn with_caller_field(mut arguments: Value, caller: Option<&Agent>, field: &str) -> Value {
+    if let (Some(agent), Some(obj)) = (caller, arguments.as_object_mut()) {
+        obj.entry(field.to_string()).or_insert_with(|| json!(agent.as_str()));
+    }
+    arguments
+}
+
+fn with_author(arguments: Value, caller: Option<&Agent>) -> Value {
+    with_caller_field(arguments, caller, "author")
+}
+
+fn with_agent(arguments: Value, caller: Option<&Agent>) -> Value {
+    with_caller_field(arguments, caller, "agent")
 }

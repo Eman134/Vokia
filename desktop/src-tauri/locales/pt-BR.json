@@ -482,12 +482,40 @@
         "whenToUse": "Para alterar exatamente a camada indicada pelo usuário no canvas sem reescrever o protótipo inteiro."
       },
       "prototype_put_frame": {
-        "description": "Cria ou atualiza um frame em um artefato protótipo. Parâmetros: projectId, id, frameId, title, html opcional (documento HTML/CSS/JS completo da tela), device, width/height/x/y.",
-        "whenToUse": "Para adicionar uma nova tela (Desktop, Mobile) ou ajustar dimensões de um frame existente."
+        "description": "Cria ou atualiza um frame (uma tela) de um artefato protótipo. Parâmetros: projectId, id, frameId, title, html opcional (documento HTML/CSS/JS completo da tela), device, width/height/x/y, focus (seletor CSS em que você está trabalhando, mostrado ao vivo como seu cursor). Devolve o artefato mais frameId, revision e avisos de lint (tags abertas, alt ausente, recursos externos, data-go-to quebrado).",
+        "whenToUse": "Para começar uma tela: envie primeiro um esqueleto pequeno que funcione e depois faça crescer com prototype_patch_frame. Dimensione pelo pedido: pedido simples é um frame; um fluxo são vários frames ligados com data-go-to=\"<frameId>\". Deixe interativo (hover, ativo, vazio e erro, abas, modais, formulários) com CSS/JS inline e as variáveis de token --p-*. Referencie imagens enviadas com prototype_put_asset como asset:<nome>."
       },
       "prototype_delete_frame": {
         "description": "Remove um frame de um artefato protótipo. Parâmetros: projectId, id, frameId. Devolve o artefato atualizado.",
         "whenToUse": "Para descartar uma tela (Desktop, Mobile) que não é mais necessária no protótipo."
+      },
+      "prototype_patch_frame": {
+        "description": "Aplica edições de texto incrementais e atômicas no HTML de um frame, sem reenviá-lo. Parâmetros: projectId, id, frameId, operations [{op: replace|insert_before|insert_after|remove|append, find (trecho exato e único; all=true para todas as ocorrências), html}], focus opcional (seletor CSS que você está mexendo). Cada chamada é uma nova revisão exibida ao vivo no canvas. Devolve {revision, bytes, warnings}; nada é salvo se uma âncora faltar ou for ambígua.",
+        "whenToUse": "Para construir a tela seção por seção (append) e refinar detalhes (replace). Prefira isso a reenviar o HTML inteiro; corrija os avisos devolvidos no próximo patch."
+      },
+      "prototype_undo_turn": {
+        "description": "Restaura o protótipo como estava antes do último turno de um agente (todas as gravações dele naquele turno). Parâmetros: projectId, id, agent opcional (padrão: quem chama). Devolve o id e o rótulo da versão restaurada.",
+        "whenToUse": "Quando o usuário pedir para desfazer o que um agente acabou de fazer no protótipo."
+      },
+      "prototype_comment": {
+        "description": "Adiciona, resolve, reabre ou exclui um comentário preso a um elemento de um frame. Parâmetros: projectId, id, action (add|resolve|reopen|delete), frameId e text (add), selector opcional, commentId (demais ações). Devolve a lista de comentários. Comentários abertos também aparecem em prototype_read_layers.",
+        "whenToUse": "Para responder ou fechar as notas de revisão do usuário no protótipo, ou deixar uma nota num elemento."
+      },
+      "prototype_put_asset": {
+        "description": "Envia ou remove um asset de imagem/fonte do protótipo. Parâmetros: projectId, id, name ([A-Za-z0-9._-]), path (arquivo no projeto) ou dataUri, remove opcional. Use no HTML como asset:<nome>. Devolve os nomes dos assets.",
+        "whenToUse": "Para usar imagem, logo ou fonte real no protótipo em vez de placeholders."
+      },
+      "prototype_export": {
+        "description": "Exporta cada frame como um HTML independente (tokens e assets embutidos, navegação data-go-to funcionando) e um index.html. Parâmetros: projectId, id, dir opcional (relativo ao projeto, padrão prototypes/<id>). Devolve {dir, files}.",
+        "whenToUse": "Para entregar o protótipo para implementação ou abri-lo fora do Vokia."
+      },
+      "prototype_inspect_frame": {
+        "description": "Renderiza um frame na janela aberta do Vokia e relata erros de execução, erros do console, problemas de layout (estouro, elementos fora da tela, texto minúsculo, sobreposição) e, se pedido, o caminho de um PNG da tela. Parâmetros: projectId, id, frameId, screenshot opcional. Exige a janela do app aberta.",
+        "whenToUse": "Depois de escrever um frame, para conferir se funciona e está bem antes de dizer ao usuário que terminou."
+      },
+      "prototype_submit_inspection": {
+        "description": "Interno: a janela responde a um pedido de inspeção de protótipo.",
+        "whenToUse": ""
       },
       "update_item_plan": {
         "description": "Reescreve o texto de um plano proposto ou aceito (protocolo #plano-pronto, #lote, #roteiro...). Parâmetros: projectId, itemId, proposal e expectedUpdatedAt opcional. Mantém os critérios já marcados e, no plano aceito, atualiza, cria ou arquiva as etapas. Devolve o plano.",
@@ -822,7 +850,7 @@
         "whenToUse": "Para ler as configurações gravadas antes de alterar alguma (incluindo continuação automática de turnos)."
       },
       "set_setting": {
-        "description": "Grava uma configuração por chave e valor. Chaves suportadas incluem active_llm, auto_pause_on_limit, permission_grant, continuationEnabled (\"true\"|\"false\", padrão \"true\") e continuationMaxCount (inteiro 0..50, padrão \"5\").",
+        "description": "Grava uma configuração por chave e valor. Chaves suportadas incluem active_llm, auto_pause_on_limit, permission_grant, provider_auto_update (\"true\"|\"false\", padrão \"true\"), continuationEnabled (\"true\"|\"false\", padrão \"true\") e continuationMaxCount (inteiro 0..50, padrão \"5\").",
         "whenToUse": "Para gravar uma configuração por chave e valor; aceita continuationEnabled e continuationMaxCount para o motor de continuação automática."
       },
       "get_plan_usage": {
@@ -1167,6 +1195,7 @@
     "globalInstructionsLabel": "Instruções globais do usuário",
     "roleInstructionsLabel": "Instruções do papel",
     "roleSourceRule": "Siga apenas as instruções deste prompt (não procure papéis no repositório nem invente caminhos). Na dúvida se o pedido é no projeto Vokia (código) ou no programa Vokia (app), abra uma pergunta via request_decision antes de agir. Se faltar uma regra, informe e confira role_list.",
+    "deliverableLocationRule": "Ao criar um protótipo, mockup, tela, página HTML ou documento visual, decida onde ele vive: artefato do Vokia (aberto no app, via ferramentas de artefato) ou arquivo direto no projeto. Antes de criar um artefato, e sempre que o pedido não deixar claro qual dos dois o usuário quer, pergunte via decisão (escolha com as duas opções) e só crie depois da resposta. Se o pedido já disser onde (por exemplo, no projeto ou como artefato), siga sem perguntar.",
     "layerInstructionsLabel": "Instruções da camada",
     "agentInstructionsLabel": "Instruções do agente",
     "extraInstructionsLabel": "Instruções extras",
@@ -1831,7 +1860,7 @@
     "noAutoUpdateCommand": "Não há comando de atualização automático configurado para {label}.",
     "updateTimedOut": "Atualização de {label} excedeu o tempo limite de {seconds}s.",
     "commandExecFailed": "Falha ao executar '{command}': {error}",
-    "commandFailed": "Comando '{command}' falhou."
+    "manualUpdateRequired": "A atualização automática de {label} falhou e foi desativada. Rode '{command}' em um terminal; depois de atualizar, o aviso volta ao normal."
   },
   "agents": {
     "invalidName": "Nome inválido: use de {min} a {max} letras ou dígitos, começando por letra, sem espaço, @ ou :.",
@@ -2324,5 +2353,46 @@
   },
   "history": {
     "taskResult": "[resultado da tarefa] {objective}"
+  },
+  "prototype": {
+    "errors": {
+      "notPrototype": "O artefato '{id}' não é um protótipo.",
+      "wrongKind": "O artefato '{id}' é do tipo '{kind}', esperado 'prototipo'.",
+      "invalidJson": "O protótipo '{id}' tem JSON inválido: {error}",
+      "frameNotFound": "Frame '{frameId}' não encontrado.",
+      "layerNotFound": "Camada '{layerId}' não encontrada.",
+      "frameTooLarge": "O frame '{frameId}' tem {bytes} bytes de HTML, acima do limite de {limit}. Divida em mais frames.",
+      "tooManyFrames": "Um protótipo comporta no máximo {limit} frames. Reaproveite ou exclua frames.",
+      "findNotFound": "Trecho não encontrado no HTML do frame: {find}",
+      "findAmbiguous": "O trecho aparece {count} vezes; inclua mais contexto ou passe all=true: {find}",
+      "opMissingField": "A operação '{op}' exige '{field}'.",
+      "unknownOp": "Operação de protótipo desconhecida: '{op}'.",
+      "commentNotFound": "Comentário '{id}' não encontrado.",
+      "noTurnToUndo": "Não há turno salvo de '{agent}' para desfazer neste protótipo.",
+      "assetInvalid": "Asset '{name}' inválido: use letras, dígitos, '.', '-' ou '_' e um arquivo png, jpg, gif, webp, svg, woff ou woff2.",
+      "assetRead": "Não foi possível ler {path}: {error}",
+      "assetTooLarge": "O asset '{name}' passa do limite de {limit} bytes.",
+      "assetsTotalTooLarge": "Os assets do protótipo passam do total de {limit} bytes.",
+      "exportFailed": "Não foi possível exportar para {path}: {error}",
+      "inspectNeedsWindow": "A inspeção precisa da janela do Vokia aberta. Peça ao usuário para abrir o Vokia e tente de novo.",
+      "inspectTimeout": "A janela não respondeu à inspeção em {seconds}s. Peça ao usuário para manter o Vokia aberto e tente de novo."
+    },
+    "lint": {
+      "unclosed": "Tags não fechadas: {tags}.",
+      "strayClose": "Tags de fechamento sem abertura: {tags}.",
+      "imgAlt": "{count} <img> sem alt.",
+      "externalResource": "Recurso externo pode não carregar no sandbox ou offline: {url}. Embuta ou use prototype_put_asset.",
+      "missingGoTo": "data-go-to aponta para um frame que não existe: {target}.",
+      "nearLimit": "O HTML tem {bytes} bytes, perto do limite de {limit}; considere dividir em frames."
+    },
+    "history": {
+      "beforeTurn": "Antes do turno de {agent}",
+      "beforeUserEdit": "Antes da sua edição",
+      "beforeUndo": "Antes de desfazer o turno de {agent}"
+    },
+    "tree": {
+      "comment": "Comentário {id} em #{frameId} {selector} por {author}: {text}",
+      "assets": "Assets: {names}"
+    }
   }
 }

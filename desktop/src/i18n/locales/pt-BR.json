@@ -89,7 +89,51 @@
     "openInMainNotice": "Há um protótipo aberto na aba principal. Só um protótipo é exibido por vez, então este painel fica recolhido.",
     "openInMain": "Abrir na aba principal",
     "createCard": "Criar card",
-    "cardTitle": "Implementar {target}"
+    "cardTitle": "Implementar {target}",
+    "tokenFont": "Fonte",
+    "fonts": {
+      "system": "Sistema",
+      "serif": "Serifada",
+      "mono": "Monoespaçada",
+      "rounded": "Arredondada"
+    },
+    "copyOf": "{title} (cópia)",
+    "tokensVersion": "Tokens",
+    "exported": "Exportado em {dir} ({count} arquivos).",
+    "assetRejected": "{name} não pode virar asset: use PNG, JPG, GIF, WebP, SVG ou WOFF de até 1,5 MB.",
+    "assetAdded": "Asset adicionado. Use {ref} no HTML.",
+    "assetCopied": "{ref} copiado.",
+    "agentEditing": "{agent} editando",
+    "you": "Você",
+    "commentPin": "Comentário: {text}",
+    "resolveComment": "Resolver",
+    "layersTitle": "Camadas",
+    "layersFrame": "Frame",
+    "layersEmpty": "Nenhum elemento neste frame.",
+    "assetsTitle": "Assets",
+    "copyAssetRef": "Copiar referência",
+    "assetUpload": "Enviar imagem ou fonte",
+    "assetHint": "Arraste arquivos para o canvas ou envie aqui.",
+    "history": {
+      "title": "Histórico",
+      "undo": "Desfazer",
+      "undone": "Turno de {agent} desfeito.",
+      "undoTurn": "Desfazer o turno de {agent}",
+      "untitled": "Versão sem rótulo",
+      "compare": "Comparar",
+      "restore": "Restaurar",
+      "empty": "Nenhuma versão salva ainda.",
+      "before": "Antes"
+    },
+    "export": "Exportar",
+    "commentPlaceholder": "Comentário sobre {layer}",
+    "addComment": "Comentar",
+    "menuComment": "Comentar",
+    "request": {
+      "element": "{'@'}{agent} no protótipo {link} (frame `{frame}`, elemento `{selector}` <{tag}>{text}): {prompt}\n\nAltere só esse trecho com `prototype_patch_frame` (frameId `{frame}`, focus `{selector}`). Use `prototype_put_frame` apenas se precisar reescrever o frame inteiro.",
+      "canvas": "{'@'}{agent} no protótipo {link}: {prompt}\n\nUse `prototype_read_layers` para localizar o frame. Crie telas novas com `prototype_put_frame` e ajuste as existentes com `prototype_patch_frame`, sempre informando `focus`."
+    },
+    "gotoMissing": "O frame {target} não existe neste protótipo."
   },
   "workspaceTree": {
     "toggleLabel": "Painel do projeto",

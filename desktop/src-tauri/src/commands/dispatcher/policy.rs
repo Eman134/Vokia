@@ -122,6 +122,7 @@ pub(super) const fn default_policy_for(name: &str) -> CommandPolicy {
         "list_artifact_versions",
         "prototype_read_layers",
         "prototype_find_layers",
+        "prototype_inspect_frame",
         "read_attachment_preview",
         "list_agents",
         "get_agent_sections",
@@ -258,6 +259,12 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
             | "prototype_edit_layers"
             | "prototype_put_frame"
             | "prototype_delete_frame"
+            | "prototype_patch_frame"
+            | "prototype_undo_turn"
+            | "prototype_comment"
+            | "prototype_put_asset"
+            | "prototype_export"
+            | "prototype_inspect_frame"
             | "list_project_files"
             | "update_item_plan"
             | "import_plan"

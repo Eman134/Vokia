@@ -5,7 +5,15 @@ export type * from './eventTypes/orchestrationTypes'
 export type * from './eventTypes/permissionTypes'
 export type * from './eventTypes/usageTypes'
 import type { VokiaAgentActivity, VokiaAgentChildren, VokiaAgentNamed, VokiaAgentPausesChanged, VokiaAgentState, VokiaTurnContinuation, VokiaTurnPlanUpdated } from './eventTypes/agentTypes'
-import type { VokiaArtifactsChanged, VokiaBacklogChanged, VokiaLearningSuggestionsChanged, VokiaOrchestrationChanged, VokiaProjectsChanged } from './eventTypes/changeTypes'
+import type {
+  VokiaArtifactsChanged,
+  VokiaBacklogChanged,
+  VokiaLearningSuggestionsChanged,
+  VokiaOrchestrationChanged,
+  VokiaProjectsChanged,
+  VokiaPrototypeChanged,
+  VokiaPrototypeInspectRequested,
+} from './eventTypes/changeTypes'
 import type { VokiaError, VokiaMessage } from './eventTypes/messageTypes'
 import type { VokiaBatchProgress, VokiaConsoleLine, VokiaContextCompacted, VokiaDecision, VokiaDecisionResolved, VokiaEconomyLevelChanged, VokiaGoalState, VokiaRequestSettled, VokiaStepRouted, VokiaTaskCardUpdated, VokiaTaskResult, VokiaTaskStage } from './eventTypes/orchestrationTypes'
 import type { VokiaExecutionModeChanged, VokiaPermission, VokiaPermissionByRule, VokiaPermissionClosed } from './eventTypes/permissionTypes'
@@ -41,6 +49,8 @@ export type VokiaEvent =
   | VokiaGoalState
   | VokiaBacklogChanged
   | VokiaArtifactsChanged
+  | VokiaPrototypeChanged
+  | VokiaPrototypeInspectRequested
   | VokiaOrchestrationChanged
   | VokiaProjectsChanged
   | VokiaAgentNamed

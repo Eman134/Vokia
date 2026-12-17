@@ -156,6 +156,10 @@ mod btw_tests;
 mod inbox_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_prototype_tests.rs"]
+mod prototype_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_command_confirmation_tests.rs"]
 mod command_confirmation_tests;
 

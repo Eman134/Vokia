@@ -25,7 +25,7 @@ pub(crate) fn notify_artifacts_changed(app: &AppHandle, project_id: i64) {
 }
 
 // Caminho relativo parte da pasta do projeto; sem pasta cadastrada, fica como veio.
-pub(super) fn absolutize_in_project(db: &Db, project_id: i64, path: &Path) -> PathBuf {
+pub(crate) fn absolutize_in_project(db: &Db, project_id: i64, path: &Path) -> PathBuf {
     if path.is_absolute() {
         return path.to_path_buf();
     }

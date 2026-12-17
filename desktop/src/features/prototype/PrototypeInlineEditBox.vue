@@ -5,7 +5,8 @@ import AgentPicker from '../agents/AgentPicker.vue'
 import type { Agent } from '../team/events'
 import UiButton from '../../ui/UiButton.vue'
 
-const props = defineProps<{ x: number; y: number; layerId: string }>()
+// "comment" fixa uma nota no elemento; "agent" pede a alteração a um agente.
+const props = defineProps<{ x: number; y: number; layerId: string; mode: 'agent' | 'comment' }>()
 const assignee = defineModel<Agent | null>('assignee', { default: null })
 
 const emit = defineEmits<{
@@ -20,7 +21,7 @@ const pickerOpen = ref(false)
 
 function send(): void {
   const text = promptText.value.trim()
-  if (!text || !assignee.value) return
+  if (!text || (props.mode === 'agent' && !assignee.value)) return
   emit('submit', text)
   promptText.value = ''
 }
@@ -52,11 +53,12 @@ onMounted(() => inputRef.value?.focus())
       v-model="promptText"
       type="text"
       data-testid="prototype-inline-input"
-      :placeholder="t('prototype.editPlaceholder', { layer: `#${layerId}` })"
+      :placeholder="t(mode === 'comment' ? 'prototype.commentPlaceholder' : 'prototype.editPlaceholder', { layer: `#${layerId}` })"
       class="h-8 min-w-0 flex-1 bg-transparent px-2 text-caption text-ink placeholder:text-faint focus:outline-none"
       @keydown="onKeydown"
     />
     <AgentPicker
+      v-if="mode === 'agent'"
       v-model="assignee"
       v-model:open="pickerOpen"
       trigger-variant="compact"
@@ -65,8 +67,8 @@ onMounted(() => inputRef.value?.focus())
       :label="t('prototype.assigneeLabel')"
       test-id="prototype-inline-assignee"
     />
-    <UiButton variant="primary" size="sm" :disabled="!promptText.trim() || !assignee" data-testid="prototype-inline-send" @press="send">
-      {{ t('prototype.sendEdit') }}
+    <UiButton variant="primary" size="sm" :disabled="!promptText.trim() || (mode === 'agent' && !assignee)" data-testid="prototype-inline-send" @press="send">
+      {{ t(mode === 'comment' ? 'prototype.addComment' : 'prototype.sendEdit') }}
     </UiButton>
   </div>
 </template>

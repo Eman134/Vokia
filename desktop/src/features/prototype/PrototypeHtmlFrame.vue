@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { Code2, Copy, Files, Trash2 } from 'lucide-vue-next'
+import { CircleAlert, Code2, Copy, Files, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIcon from '../../ui/UiIcon.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
-import { buildPrototypeSrcdoc, tokenCssBlock, type HtmlElementSelection } from './prototypeHtmlBridge'
+import { requestFrame } from './frameChannel'
+import { buildPrototypeSrcdoc, inlineAssets, scriptsOf, tokenCssBlock, type HtmlElementSelection } from './prototypeHtmlBridge'
 import { DEVICE_PRESETS, type PrototypeDevice, type PrototypeFrame, type PrototypeTokens } from './prototypeTypes'
 
 const props = defineProps<{
   frame: PrototypeFrame
   tokens: PrototypeTokens
+  assets: Record<string, string>
   panMode: boolean
   highlighted: boolean
   codeOpen: boolean
@@ -19,6 +21,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [payload: { selection: HtmlElementSelection; iframeRect: DOMRect }]
   pan: [payload: { dx: number; dy: number }]
+  goto: [target: string]
   resize: [payload: { frameId: string; device: PrototypeDevice; width: number; height: number }]
   toggleCode: [frameId: string]
   copyHtml: [frameId: string]
@@ -28,10 +31,22 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const iframeRef = ref<HTMLIFrameElement>()
+const runtimeErrors = ref<string[]>([])
 
-const srcdoc = computed(() => buildPrototypeSrcdoc(props.frame.id, props.frame.html ?? '', props.tokens))
+const html = computed(() => inlineAssets(props.frame.html ?? '', props.assets))
+const srcdoc = ref(buildPrototypeSrcdoc(props.frame.id, html.value, props.tokens))
+let loadedScripts = scriptsOf(html.value)
 
-// O modo segue por postMessage: reconstruir o srcdoc recarregaria o frame.
+// Revisão nova entra no DOM vivo (sem piscar nem perder estado); só scripts novos exigem recarregar o frame.
+watch(html, async (next) => {
+  const scripts = scriptsOf(next)
+  if (scripts !== loadedScripts || !(await requestFrame(iframeRef.value, 'html', { html: next }))) {
+    loadedScripts = scripts
+    runtimeErrors.value = []
+    srcdoc.value = buildPrototypeSrcdoc(props.frame.id, next, props.tokens)
+  }
+})
+
 function postMode(): void {
   iframeRef.value?.contentWindow?.postMessage({ type: 'vokia-proto-mode', pan: props.panMode }, '*')
 }
@@ -43,37 +58,44 @@ watch(
     if (!on) iframeRef.value?.contentWindow?.postMessage({ type: 'vokia-proto-clear-selection' }, '*')
   },
 )
-
 watch(
   () => props.tokens,
-  (tokens) => {
-    iframeRef.value?.contentWindow?.postMessage(
-      { type: 'vokia-proto-tokens', css: tokenCssBlock(tokens) },
-      '*',
-    )
-  },
+  (tokens) => iframeRef.value?.contentWindow?.postMessage({ type: 'vokia-proto-tokens', css: tokenCssBlock(tokens) }, '*'),
   { deep: true },
 )
 
-function onMessage(event: MessageEvent): void {
-  const data = event.data
-  if (!data || typeof data !== 'object' || event.source !== iframeRef.value?.contentWindow) return
-  if (data.type === 'vokia-proto-pan') return emit('pan', { dx: Number(data.dx) || 0, dy: Number(data.dy) || 0 })
-  if (data.type !== 'vokia-proto-select' || data.frameId !== props.frame.id) return
+function selectionOf(data: Record<string, unknown>): HtmlElementSelection {
+  return {
+    frameId: props.frame.id,
+    selector: String(data.selector ?? ''),
+    path: String(data.path ?? ''),
+    tag: String(data.tag ?? 'div'),
+    text: String(data.text ?? ''),
+    outerHtml: String(data.outerHtml ?? ''),
+    rect: (data.rect as HtmlElementSelection['rect']) ?? { left: 0, top: 0, width: 0, height: 0 },
+    pointer: (data.pointer as HtmlElementSelection['pointer']) ?? { x: 0, y: 0 },
+  }
+}
+
+type SelectPayload = { selection: HtmlElementSelection; iframeRect: DOMRect }
+
+function payloadOf(data: Record<string, unknown>): SelectPayload | null {
   const iframe = iframeRef.value
-  if (!iframe) return
-  emit('select', {
-    selection: {
-      frameId: data.frameId,
-      selector: String(data.selector ?? ''),
-      tag: String(data.tag ?? 'div'),
-      text: String(data.text ?? ''),
-      outerHtml: String(data.outerHtml ?? ''),
-      rect: data.rect ?? { left: 0, top: 0, width: 0, height: 0 },
-      pointer: data.pointer ?? { x: 0, y: 0 },
-    },
-    iframeRect: iframe.getBoundingClientRect(),
-  })
+  return iframe ? { selection: selectionOf(data), iframeRect: iframe.getBoundingClientRect() } : null
+}
+
+function emitSelection(data: Record<string, unknown>): void {
+  const payload = payloadOf(data)
+  if (payload) emit('select', payload)
+}
+
+function onMessage(event: MessageEvent): void {
+  const data = event.data as Record<string, unknown> | null
+  if (!data || typeof data !== 'object' || event.source !== iframeRef.value?.contentWindow) return
+  if (data.type === 'vokia-proto-pan') emit('pan', { dx: Number(data.dx) || 0, dy: Number(data.dy) || 0 })
+  else if (data.type === 'vokia-proto-select') emitSelection(data)
+  else if (data.type === 'vokia-proto-goto' && typeof data.target === 'string') emit('goto', data.target)
+  else if (data.type === 'vokia-proto-runtime') runtimeErrors.value = [...runtimeErrors.value, String(data.message ?? '')]
 }
 
 function onDeviceChange(event: Event): void {
@@ -83,8 +105,17 @@ function onDeviceChange(event: Event): void {
   emit('resize', { frameId: props.frame.id, device: preset.id, width: preset.width, height: preset.height })
 }
 
+async function selectBySelector(selector: string): Promise<SelectPayload | null> {
+  const data = await requestFrame<Record<string, unknown>>(iframeRef.value, 'select', { selector })
+  return data ? payloadOf(data) : null
+}
+
+const loadOutline = <T,>() => requestFrame<T>(iframeRef.value, 'outline')
+
 onMounted(() => window.addEventListener('message', onMessage))
 onUnmounted(() => window.removeEventListener('message', onMessage))
+
+defineExpose({ selectBySelector, loadOutline })
 </script>
 
 <template>
@@ -92,6 +123,15 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
     <div data-no-pan class="flex items-center justify-between gap-2 px-0.5 text-[11.5px] font-medium text-muted">
       <div class="flex min-w-0 items-center gap-2">
         <span class="truncate font-semibold text-ink">{{ frame.title }}</span>
+        <span
+          v-if="runtimeErrors.length"
+          class="inline-flex items-center gap-1 rounded-sm bg-danger/10 px-1.5 py-0.5 font-mono text-[10.5px] text-danger"
+          :title="runtimeErrors.join('\n')"
+          data-testid="prototype-frame-errors"
+        >
+          <UiIcon :icon="CircleAlert" :size="11" />
+          {{ runtimeErrors.length }}
+        </span>
         <select
           :value="frame.device ?? 'custom'"
           class="cursor-pointer rounded-sm border border-line bg-surface px-1.5 py-0.5 font-mono text-[10.5px] text-muted outline-none hover:text-ink"

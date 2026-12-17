@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { Minus, Play, Plus, SlidersHorizontal } from 'lucide-vue-next'
+import { Code2, Download, History, Layers, Minus, Play, Plus, SlidersHorizontal, SquarePlus } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiIcon from '../../ui/UiIcon.vue'
 import { usePopoverMenu } from '../../ui/usePopoverMenu'
 import { DEVICE_PRESETS } from './prototypeTypes'
-import { usePrototypeEditor, ZOOM_STEP, type PrototypeTool } from './usePrototypeEditor'
+import { usePrototypeEditor, ZOOM_STEP, type PrototypePanel, type PrototypeTool } from './usePrototypeEditor'
 
 const ICON_BUTTON_CLASSES = 'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full transition-colors'
 const TEXT_BUTTON_CLASSES = 'h-7 shrink-0 cursor-pointer rounded-full px-2.5 text-tiny font-medium text-muted transition-colors hover:bg-hover hover:text-ink'
@@ -24,6 +24,15 @@ const addMenu = usePopoverMenu(menuRoot, menuTrigger)
 const TOOLS: ReadonlyArray<{ id: PrototypeTool; titleKey: string; testId?: string }> = [
   { id: 'interact', titleKey: 'prototype.toolInteract', testId: 'prototype-tool-interact' },
   { id: 'pan', titleKey: 'prototype.toolPan' },
+]
+const PANELS: ReadonlyArray<{ id: PrototypePanel; titleKey: string; icon: typeof Layers }> = [
+  { id: 'layers', titleKey: 'prototype.layersTitle', icon: Layers },
+  { id: 'history', titleKey: 'prototype.history.title', icon: History },
+]
+const ACTIONS: ReadonlyArray<{ id: 'copyHtml' | 'createCard' | 'exportHtml'; titleKey: string; icon: typeof Layers; testId: string }> = [
+  { id: 'copyHtml', titleKey: 'prototype.copyHtml', icon: Code2, testId: 'prototype-copy-html' },
+  { id: 'createCard', titleKey: 'prototype.createCard', icon: SquarePlus, testId: 'prototype-create-card' },
+  { id: 'exportHtml', titleKey: 'prototype.export', icon: Download, testId: 'prototype-export' },
 ]
 const PAN_ICON_PATH = 'M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8l-2-2a2 2 0 0 0-2.8 2.8L7 21h9a6 6 0 0 0 6-6v-5a2 2 0 1 0-4 0'
 
@@ -112,10 +121,33 @@ function addFrame(preset: (typeof DEVICE_PRESETS)[number]): void {
     >
       <UiIcon :icon="SlidersHorizontal" :size="13.5" />
     </button>
+    <button
+      v-for="item in PANELS"
+      :key="item.id"
+      type="button"
+      :class="[ICON_BUTTON_CLASSES, toggleClasses(editor.panel === item.id), INK_FOCUS_CLASSES]"
+      :title="t(item.titleKey)"
+      :aria-label="t(item.titleKey)"
+      :aria-pressed="editor.panel === item.id"
+      :data-testid="`prototype-panel-${item.id}`"
+      @click="editor.togglePanel(item.id)"
+    >
+      <UiIcon :icon="item.icon" :size="13.5" />
+    </button>
 
     <span :class="SEPARATOR_CLASSES" aria-hidden="true" />
 
-    <button type="button" :class="[TEXT_BUTTON_CLASSES, INK_FOCUS_CLASSES]" @click="editor.actions?.copyHtml()">{{ t('prototype.copyHtml') }}</button>
-    <button type="button" :class="[TEXT_BUTTON_CLASSES, INK_FOCUS_CLASSES]" @click="editor.actions?.createCard()">{{ t('prototype.createCard') }}</button>
+    <button
+      v-for="item in ACTIONS"
+      :key="item.id"
+      type="button"
+      :class="[ICON_BUTTON_CLASSES, IDLE_CLASSES, INK_FOCUS_CLASSES]"
+      :title="t(item.titleKey)"
+      :aria-label="t(item.titleKey)"
+      :data-testid="item.testId"
+      @click="editor.actions?.[item.id]()"
+    >
+      <UiIcon :icon="item.icon" :size="13.5" />
+    </button>
   </div>
 </template>

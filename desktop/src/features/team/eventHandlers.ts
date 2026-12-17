@@ -1,5 +1,6 @@
 import { registerAgentActivityEvents } from '../teammap/useAgentActivity'
 import { registerArtifactEvents } from '../artifacts/useArtifacts'
+import { registerPrototypeEvents } from '../prototype/prototypeEvents'
 import { registerBacklogEvents } from '../backlog/useBacklog'
 import { registerConsoleEvents } from '../console/useConsole'
 import { registerDecisionEvents } from '../decisions/useDecisions'
@@ -25,6 +26,7 @@ export function registerEventHandlers(): void {
   registerAgentControlEvents()
   registerActiveLlmEvents()
   registerArtifactEvents()
+  registerPrototypeEvents()
   registerBacklogEvents()
   registerConsoleEvents()
   registerDecisionEvents()

@@ -142,11 +142,11 @@ fn build_update_plan(
     }
 
     let npm_pkg = npm_package_for_provider(&provider.id);
-    let prefer_native = matches!(provider.id.as_str(), "claude" | "opencode" | "antigravity");
+    let prefer_native = matches!(provider.id.as_str(), "claude" | "codex" | "opencode" | "antigravity");
 
     if prefer_native && !path_looks_like_npm(exec) {
         let (subcmd, program) = match provider.id.as_str() {
-            "claude" => ("update", executable_path.unwrap_or(&provider.default_command)),
+            "claude" | "codex" => ("update", executable_path.unwrap_or(&provider.default_command)),
             "opencode" => ("upgrade", executable_path.unwrap_or(&provider.default_command)),
             "antigravity" => ("update", executable_path.unwrap_or(&provider.default_command)),
             _ => unreachable!(),
@@ -156,24 +156,6 @@ fn build_update_plan(
             args: vec![subcmd.to_string()],
             display_command: format!("{} {subcmd}", provider.default_command),
         });
-    }
-
-    if provider.id == "codex" && !path_looks_like_npm(exec) {
-        let lower = exec.to_ascii_lowercase().replace('\\', "/");
-        if cfg!(target_os = "windows") && lower.contains("openai/codex") {
-            let args = vec![
-                "upgrade".to_string(),
-                "--id".to_string(),
-                "OpenAI.Codex".to_string(),
-                "--accept-source-agreements".to_string(),
-                "--accept-package-agreements".to_string(),
-            ];
-            return Some(UpdatePlan {
-                program: "winget".to_string(),
-                args,
-                display_command: "winget upgrade --id OpenAI.Codex".to_string(),
-            });
-        }
     }
 
     if let Some(pkg) = npm_pkg {
@@ -518,5 +500,8 @@ mod tests {
         let codex = reg.get("codex").unwrap();
         let npm_codex = build_update_plan(&codex, Some("/usr/local/lib/node_modules/@openai/codex/bin/codex.js")).unwrap();
         assert_eq!(npm_codex.display_command, "npm install -g @openai/codex@latest");
+
+        let native_codex = build_update_plan(&codex, Some("C:\\Users\\me\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin\\codex.exe")).unwrap();
+        assert_eq!(native_codex.display_command, "codex update");
     }
 }

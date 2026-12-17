@@ -156,6 +156,11 @@ pub(crate) fn run() {
             commands::prototype::prototype_edit_layers,
             commands::prototype::prototype_put_frame,
             commands::prototype::prototype_delete_frame,
+            commands::prototype::prototype_comment,
+            commands::prototype::prototype_put_asset,
+            commands::prototype::prototype_export,
+            commands::prototype::prototype_undo_turn,
+            commands::prototype::prototype_submit_inspection,
             // attachments
             commands::attachments::pick_attachment_files,
             commands::attachments::save_attachment_files,

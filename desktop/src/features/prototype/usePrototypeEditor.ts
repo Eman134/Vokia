@@ -1,11 +1,13 @@
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
+import type { ArtifactVersion } from '../artifacts/artifactApi'
 import type { DEVICE_PRESETS } from './prototypeTypes'
 
 export type PrototypeTool = 'interact' | 'pan'
 export type DevicePreset = (typeof DEVICE_PRESETS)[number]
 
 export type PrototypePlacement = 'main' | 'panel'
+export type PrototypePanel = 'layers' | 'history'
 
 export interface PrototypeEditorActions {
   addFrame: (preset: DevicePreset) => void
@@ -13,6 +15,7 @@ export interface PrototypeEditorActions {
   createCard: () => void
   resetCamera: () => void
   closeEditBox: () => void
+  exportHtml: () => void
 }
 
 export const ZOOM_MIN = 0.25
@@ -34,6 +37,9 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
   const attachedPlacement = ref<PrototypePlacement | null>(null)
   const documentId = ref<string | null>(null)
   const actions = shallowRef<PrototypeEditorActions | null>(null)
+  const panel = ref<PrototypePanel | null>(null)
+  // Versão aberta para comparar lado a lado com o estado atual.
+  const comparing = shallowRef<ArtifactVersion | null>(null)
 
   const active = computed(() => actions.value !== null)
   // A aba principal manda: com um protótipo nela, o painel não abre nenhum.
@@ -54,6 +60,12 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     documentId.value = null
     actions.value = null
     showSliders.value = false
+    panel.value = null
+    comparing.value = null
+  }
+
+  function togglePanel(next: PrototypePanel): void {
+    panel.value = panel.value === next ? null : next
   }
 
   function setTool(next: PrototypeTool): void {
@@ -65,5 +77,5 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     zoom.value = clampZoom(zoom.value + delta)
   }
 
-  return { tool, zoom, showSliders, active, mainDocumentId, actions, attach, detach, setTool, zoomBy }
+  return { tool, zoom, showSliders, panel, comparing, active, mainDocumentId, actions, attach, detach, setTool, zoomBy, togglePanel }
 })
