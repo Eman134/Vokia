@@ -237,6 +237,14 @@
         "description": "Remove uma regra de permissão de um projeto.",
         "whenToUse": "Para remover uma regra de permissão gravada; precisa da ferramenta e do comando exatos."
       },
+      "ack_inbox_item": {
+        "description": "Marca um item da caixa de entrada (card em revisão ou erro) como OK para ele deixar de aparecer.",
+        "whenToUse": "Parâmetros: projectId, kind ('review' com o id do card em reference, ou 'error' com o horário da mensagem em reference e o texto em detail). Erros lidos são apagados após 7 dias; a marca de um card termina quando ele sai de In review."
+      },
+      "list_inbox_acks": {
+        "description": "Lista os itens da caixa de entrada já marcados como OK, apagando antes os vencidos.",
+        "whenToUse": "projectId opcional (omita para todos os projetos). Devolve projectId, kind, reference, detail e ackedAt."
+      },
       "list_channels": {
         "description": "Lista os canais de um projeto.",
         "whenToUse": "Para ver os canais de um projeto e seus membros."

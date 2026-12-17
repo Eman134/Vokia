@@ -79,6 +79,10 @@ pub struct PrototypeFrame {
     pub root_ids: Vec<String>,
     #[serde(default)]
     pub nodes: BTreeMap<String, PrototypeNode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub html: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<String>,
 }
 
 fn default_width() -> i32 {
@@ -197,6 +201,18 @@ pub(crate) struct PrototypePutFrameArgs {
     pub x: Option<i32>,
     #[serde(default)]
     pub y: Option<i32>,
+    #[serde(default)]
+    pub html: Option<String>,
+    #[serde(default)]
+    pub device: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PrototypeDeleteFrameArgs {
+    pub project_id: i64,
+    pub id: String,
+    pub frame_id: String,
 }
 
 fn load_prototype(db: &Db, project_id: i64, id: &str) -> Result<(ArtifactDocument, PrototypeDocument), String> {
@@ -427,6 +443,12 @@ pub(crate) fn prototype_put_frame_exec(
         if let Some(y) = args.y {
             frame.y = y;
         }
+        if let Some(html) = args.html {
+            frame.html = Some(html);
+        }
+        if let Some(device) = args.device {
+            frame.device = Some(device);
+        }
         frame.revision += 1;
     } else {
         proto.frames.push(PrototypeFrame {
@@ -439,6 +461,8 @@ pub(crate) fn prototype_put_frame_exec(
             revision: 1,
             root_ids: Vec::new(),
             nodes: BTreeMap::new(),
+            html: args.html,
+            device: args.device,
         });
     }
     let body = serde_json::to_string(&proto).map_err(|e| e.to_string())?;
@@ -495,6 +519,29 @@ pub fn prototype_edit_layers(
     )
 }
 
+pub(crate) fn prototype_delete_frame_exec(
+    app: &AppHandle,
+    args: PrototypeDeleteFrameArgs,
+) -> Result<ArtifactDocument, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|e| e.to_string())?;
+    let (_doc, mut proto) = load_prototype(db, args.project_id, &args.id)?;
+    proto.frames.retain(|f| f.id != args.frame_id);
+    let body = serde_json::to_string(&proto).map_err(|e| e.to_string())?;
+    let updated = db
+        .update_artifact_document(
+            args.project_id,
+            &args.id,
+            ArtifactDocumentPatch {
+                body: Some(body),
+                ..Default::default()
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    notify_artifacts_changed(app, args.project_id);
+    Ok(updated)
+}
+
 #[tauri::command]
 pub fn prototype_put_frame(
     app: AppHandle,
@@ -506,9 +553,21 @@ pub fn prototype_put_frame(
     height: Option<i32>,
     x: Option<i32>,
     y: Option<i32>,
+    html: Option<String>,
+    device: Option<String>,
 ) -> Result<ArtifactDocument, String> {
     prototype_put_frame_exec(
         &app,
-        PrototypePutFrameArgs { project_id, id, frame_id, title, width, height, x, y },
+        PrototypePutFrameArgs { project_id, id, frame_id, title, width, height, x, y, html, device },
     )
+}
+
+#[tauri::command]
+pub fn prototype_delete_frame(
+    app: AppHandle,
+    project_id: i64,
+    id: String,
+    frame_id: String,
+) -> Result<ArtifactDocument, String> {
+    prototype_delete_frame_exec(&app, PrototypeDeleteFrameArgs { project_id, id, frame_id })
 }

@@ -70,6 +70,8 @@ pub(crate) fn run() {
             commands::routing::get_routing_table,
             commands::routing::set_routing_table,
             commands::routing::set_step_model,
+            commands::inbox::ack_inbox_item,
+            commands::inbox::list_inbox_acks,
             // channels
             commands::channels::list_channels,
             commands::channels::create_channel,
@@ -153,6 +155,7 @@ pub(crate) fn run() {
             commands::prototype::prototype_find_layers,
             commands::prototype::prototype_edit_layers,
             commands::prototype::prototype_put_frame,
+            commands::prototype::prototype_delete_frame,
             // attachments
             commands::attachments::pick_attachment_files,
             commands::attachments::save_attachment_files,

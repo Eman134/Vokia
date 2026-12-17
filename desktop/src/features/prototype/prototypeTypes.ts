@@ -13,6 +13,23 @@ export interface PrototypeNode {
   children?: string[]
 }
 
+export type PrototypeDevice = 'desktop' | 'laptop' | 'tablet' | 'mobile' | 'custom'
+
+export interface DevicePreset {
+  id: PrototypeDevice
+  label: string
+  width: number
+  height: number
+}
+
+export const DEVICE_PRESETS: readonly DevicePreset[] = [
+  { id: 'desktop', label: 'Desktop', width: 1280, height: 800 },
+  { id: 'laptop', label: 'Laptop', width: 1024, height: 720 },
+  { id: 'tablet', label: 'Tablet', width: 768, height: 1024 },
+  { id: 'mobile', label: 'Mobile', width: 390, height: 844 },
+  { id: 'custom', label: 'Card', width: 480, height: 360 },
+]
+
 export interface PrototypeFrame {
   id: string
   title: string
@@ -23,6 +40,8 @@ export interface PrototypeFrame {
   revision: number
   rootIds: string[]
   nodes: Record<string, PrototypeNode>
+  html?: string
+  device?: PrototypeDevice
 }
 
 export interface PrototypeDocument {
@@ -53,61 +72,81 @@ export function sanitizePrototypeStyle(style?: Record<string, string>): Record<s
   return clean
 }
 
+export function defaultHtmlTemplate(title = 'New Screen'): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      background: var(--p-bg, #ffffff);
+      color: var(--p-ink, #18181b);
+      padding: 32px;
+      line-height: 1.5;
+    }
+    .shell {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: var(--p-gap, 16px);
+    }
+    .card {
+      background: var(--p-surface, #f8f7f4);
+      border: 1px solid var(--p-line, #e4e2dc);
+      border-radius: var(--p-radius, 12px);
+      padding: 24px;
+    }
+    h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }
+    p { font-size: 14px; color: var(--p-muted, #64646f); }
+    .actions { display: flex; gap: 10px; margin-top: 16px; }
+    button {
+      border: 0;
+      border-radius: var(--p-radius, 10px);
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .primary { background: var(--p-accent, #c94a1d); color: #fff; }
+    .secondary { background: transparent; border: 1px solid var(--p-line, #e4e2dc); color: var(--p-ink, #18181b); }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="card">
+      <h1>${title}</h1>
+      <p>Use Inspect mode to click any element and ask an agent to refine it, or open Code to edit HTML/CSS/JS live.</p>
+      <div class="actions">
+        <button class="primary" onclick="this.textContent='Clicked!'">Primary action</button>
+        <button class="secondary">Secondary</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>`
+}
+
 export function defaultPrototypeDocument(): PrototypeDocument {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     tokens: { radius: 10, gap: 14, theme: 'light' },
     frames: [
       {
         id: 'frame-main',
-        title: 'Tela Principal',
-        width: 460,
-        height: 360,
+        title: 'Main Screen',
+        width: 1024,
+        height: 640,
         x: 0,
         y: 0,
         revision: 1,
-        rootIds: ['hero-box', 'cta-primary'],
-        nodes: {
-          'hero-box': {
-            type: 'element',
-            tag: 'section',
-            name: 'Cabeçalho',
-            style: {
-              padding: '16px',
-              background: 'var(--p-surface)',
-              border: '1px solid var(--p-line)',
-            },
-            children: ['hero-title', 'hero-desc'],
-          },
-          'hero-title': {
-            type: 'element',
-            tag: 'h2',
-            name: 'Título',
-            text: 'Novo protótipo',
-            style: { fontSize: '18px', fontWeight: '700' },
-          },
-          'hero-desc': {
-            type: 'element',
-            tag: 'p',
-            name: 'Descrição',
-            text: 'Clique em qualquer elemento para pedir um ajuste direto ao agente responsável.',
-            style: { fontSize: '12.5px', color: 'var(--p-muted)', marginTop: '4px' },
-          },
-          'cta-primary': {
-            type: 'element',
-            tag: 'button',
-            name: 'Botão Principal',
-            text: 'Ação principal',
-            style: {
-              width: '100%',
-              padding: '10px 14px',
-              background: 'var(--p-accent)',
-              color: '#ffffff',
-              fontWeight: '600',
-              border: 'none',
-            },
-          },
-        },
+        rootIds: [],
+        nodes: {},
+        device: 'laptop',
+        html: defaultHtmlTemplate('Main Screen'),
       },
     ],
   }

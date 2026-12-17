@@ -215,7 +215,20 @@ pub(in crate::commands::dispatcher) fn schema_prototype_put_frame(_locale: Local
             "height": { "type": "integer" },
             "x": { "type": "integer" },
             "y": { "type": "integer" },
+            "html": { "type": "string", "description": "Full HTML/CSS/JS document for this frame (rendered in sandboxed iframe)." },
+            "device": { "type": "string", "enum": ["desktop", "laptop", "tablet", "mobile", "custom"] },
         }),
         &["projectId", "id", "frameId", "title"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_prototype_delete_frame(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "frameId": { "type": "string" },
+        }),
+        &["projectId", "id", "frameId"],
     )
 }

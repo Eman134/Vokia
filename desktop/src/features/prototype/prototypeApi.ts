@@ -44,11 +44,32 @@ export function editPrototypeLayers(
 export function putPrototypeFrame(
   projectId: number,
   id: string,
-  frame: { frameId: string; title: string; width?: number; height?: number; x?: number; y?: number },
+  frame: {
+    frameId: string
+    title: string
+    width?: number
+    height?: number
+    x?: number
+    y?: number
+    html?: string
+    device?: string
+  },
 ): Promise<ArtifactDocument> {
   return invoke<ArtifactDocument>('prototype_put_frame', {
     projectId,
     id,
     ...frame,
+  })
+}
+
+export function deletePrototypeFrame(
+  projectId: number,
+  id: string,
+  frameId: string,
+): Promise<ArtifactDocument> {
+  return invoke<ArtifactDocument>('prototype_delete_frame', {
+    projectId,
+    id,
+    frameId,
   })
 }

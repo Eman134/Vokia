@@ -237,6 +237,14 @@
         "description": "Removes a permission rule from a project.",
         "whenToUse": "To delete a saved permission rule; requires the exact tool and command."
       },
+      "ack_inbox_item": {
+        "description": "Marks an inbox item (card in review or error) as OK so it stops showing in the inbox.",
+        "whenToUse": "Params: projectId, kind ('review' with the card id in reference, or 'error' with the message time in reference and its text in detail). Read errors are purged after 7 days; a review mark ends when the card leaves In review."
+      },
+      "list_inbox_acks": {
+        "description": "Lists the inbox items already marked OK, purging expired ones first.",
+        "whenToUse": "Optional projectId (omit for all projects). Returns projectId, kind, reference, detail and ackedAt."
+      },
       "list_channels": {
         "description": "Lists a project's channels.",
         "whenToUse": "To inspect a project's channels and their members."

@@ -12,6 +12,7 @@ mod channels;
 mod connection;
 mod decisions;
 mod error;
+mod inbox_acks;
 pub mod history;
 pub mod learning;
 mod messages;
@@ -54,6 +55,7 @@ pub use backlog::{
 };
 pub use sprints::{NewSprint, Sprint, SprintPatch};
 pub use decisions::{NewDecision, StoredDecision};
+pub use inbox_acks::{InboxAck, InboxKind};
 pub use task_executions::{TaskExecution, OUTCOME_DONE, OUTCOME_FAILED};
 #[cfg(test)]
 pub use backlog::{MicroTask, ScriptBlock};
