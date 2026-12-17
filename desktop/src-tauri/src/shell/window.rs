@@ -1,6 +1,7 @@
 use tauri::{AppHandle, Emitter, Manager, Window, WindowEvent};
 
 use super::attention::{clear_window_flash, refresh_window_attention_visuals};
+use crate::i18n::{self, Locale};
 
 pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
 pub(crate) const CLOSE_REQUESTED_EVENT: &str = "app:close-requested";
@@ -94,6 +95,6 @@ pub(crate) fn handle_main_window_event(window: &Window, event: &WindowEvent) {
 
 pub(crate) fn report_window_error(result: tauri::Result<()>) {
     if let Err(error) = result {
-        eprintln!("Não foi possível atualizar a janela da Vokia: {error}");
+        eprintln!("{}", i18n::format(Locale::default(), "shell.windowUpdateFailed", &[("detail", &error.to_string())]));
     }
 }

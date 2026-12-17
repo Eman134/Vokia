@@ -1835,6 +1835,9 @@
     "noFreeAvatar": "no free avatar available for {name}",
     "invalidId": "invalid id {id}",
     "duplicateId": "duplicate id {id}",
+    "quarantined": "{detail} The file was moved to {quarantine} and the starting roster was restored.",
+    "legacyIdSkipped": "Agent {old} was skipped: the current roster id {new} is already in use.",
+    "avatarReassigned": "Avatar {avatar} of {name} was already used by another agent; {name} now uses {free}.",
     "catalog": {
       "ember": {
         "role": "General orchestrator",
@@ -1858,6 +1861,9 @@
     }
   },
   "shell": {
+    "startupStepFailed": "{step} failed during startup: {detail}",
+    "trayIconFailed": "Could not create the tray icon: {detail}",
+    "windowUpdateFailed": "Could not update the Vokia window: {detail}",
     "trayOpen": "Open Vokia",
     "trayQuit": "Quit"
   },

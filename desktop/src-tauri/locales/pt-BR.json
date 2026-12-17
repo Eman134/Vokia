@@ -1835,6 +1835,9 @@
     "noFreeAvatar": "não há avatar livre para {name}",
     "invalidId": "id {id} inválido",
     "duplicateId": "id {id} duplicado",
+    "quarantined": "{detail} O arquivo foi movido para {quarantine} e o elenco inicial foi restaurado.",
+    "legacyIdSkipped": "O agente {old} foi omitido: o id {new} do elenco atual já está em uso.",
+    "avatarReassigned": "O avatar {avatar} de {name} já era usado por outro agente; {name} passa a usar {free}.",
     "catalog": {
       "ember": {
         "role": "Orquestrador geral",
@@ -1858,6 +1861,9 @@
     }
   },
   "shell": {
+    "startupStepFailed": "Falha em {step} durante a abertura: {detail}",
+    "trayIconFailed": "Não foi possível criar o ícone da bandeja: {detail}",
+    "windowUpdateFailed": "Não foi possível atualizar a janela da Vokia: {detail}",
     "trayOpen": "Abrir Vokia",
     "trayQuit": "Sair"
   },
