@@ -485,6 +485,10 @@
         "description": "Cria ou atualiza um frame em um artefato protótipo. Parâmetros: projectId, id, frameId, title, width/height/x/y opcionais.",
         "whenToUse": "Para adicionar uma nova tela (Desktop, Mobile) ou ajustar dimensões de um frame existente."
       },
+      "prototype_delete_frame": {
+        "description": "Remove um frame de um artefato protótipo. Parâmetros: projectId, id, frameId. Devolve o artefato atualizado.",
+        "whenToUse": "Para descartar uma tela (Desktop, Mobile) que não é mais necessária no protótipo."
+      },
       "update_item_plan": {
         "description": "Reescreve o texto de um plano proposto ou aceito (protocolo #plano-pronto, #lote, #roteiro...). Parâmetros: projectId, itemId, proposal e expectedUpdatedAt opcional. Mantém os critérios já marcados e, no plano aceito, atualiza, cria ou arquiva as etapas. Devolve o plano.",
         "whenToUse": "Para corrigir um plano sem refazê-lo: leia antes com get_artifact (id plano-<card>), envie o texto completo e o updatedAt lido em expectedUpdatedAt. Recusa remover etapa já iniciada."

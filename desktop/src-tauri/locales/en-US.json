@@ -485,6 +485,10 @@
         "description": "Creates or updates a frame in a prototype artifact. Parameters: projectId, id, frameId, title, optional width/height/x/y.",
         "whenToUse": "To add a new screen (Desktop, Mobile) or adjust dimensions of an existing frame."
       },
+      "prototype_delete_frame": {
+        "description": "Removes a frame from a prototype artifact. Parameters: projectId, id, frameId. Returns the updated artifact.",
+        "whenToUse": "To discard a screen (Desktop, Mobile) that is no longer needed in the prototype."
+      },
       "update_item_plan": {
         "description": "Rewrites the text of a proposed or accepted plan (#plano-pronto, #lote, #roteiro... protocol). Parameters: projectId, itemId, proposal, and optional expectedUpdatedAt. Preserves already-checked criteria and, on accepted plans, updates, creates, or archives stages. Returns the plan.",
         "whenToUse": "To revise a plan without starting over: read it first with get_artifact (id plano-<card>), send the full text and the read updatedAt as expectedUpdatedAt. Refuses removing stages already started."
