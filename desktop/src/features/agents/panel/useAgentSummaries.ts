@@ -30,10 +30,15 @@ export function useAgentSummaries(selected: Ref<AgentProfile | null>) {
     activeLlm.fallback.enabled ? activeLlm.fallback.chain.map((item) => providerLabelOf(item.cli)) : [],
   )
 
+  // Quem segue o provedor global usa o dele, não o cli/model guardados no perfil.
+  const resolvedLlm = computed(() =>
+    selected.value ? resolveAgentLlm(selected.value, { presets: roster.presets, activeLlm: activeLlm.active }) : null,
+  )
+
   const model = computed(() => {
     const agent = selected.value
-    if (!agent) return ''
-    const resolved = resolveAgentLlm(agent, { presets: roster.presets, activeLlm: activeLlm.active })
+    const resolved = resolvedLlm.value
+    if (!agent || !resolved) return ''
     const effort = normalizeReasoningEffort(agent.reasoningEffort)
     const effortText = effort ? ` · ${EFFORT_LABELS[effort]}` : ''
     const prefix = agent.followDefaultLlm ? t('agents.panel.globalDefaultPrefix') : ''
@@ -90,6 +95,7 @@ export function useAgentSummaries(selected: Ref<AgentProfile | null>) {
     primaryProvider,
     backupProviders,
     model,
+    resolvedLlm,
     backup,
     chatColor,
     notification,
