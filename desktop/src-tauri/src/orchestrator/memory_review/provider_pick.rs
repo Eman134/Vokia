@@ -43,12 +43,14 @@ pub fn is_provider_at_or_above_warn_threshold(
 }
 
 /// Dynamically selects any enabled, available provider in `ModelTier::Basic` that is below 75% usage
-/// and not paused. Never hardcodes Claude as mandatory.
+/// and not paused. Never hardcodes Claude as mandatory. `is_cooling(provider, model)` leaves out pairs
+/// the CLI already refused as unavailable.
 pub fn select_basic_provider_candidate(
     providers: &ProviderRegistry,
     usage: &UsageEngine,
     global_active: Option<&LlmTarget>,
     now_ms: u64,
+    mut is_cooling: impl FnMut(&str, &str) -> bool,
 ) -> ProviderSelectionResult {
     let all = providers.list().unwrap_or_default();
     let enabled: Vec<ProviderConfig> = all.into_iter().filter(|p| p.enabled).collect();
@@ -73,7 +75,9 @@ pub fn select_basic_provider_candidate(
         if model.trim().is_empty() {
             continue;
         }
-        if is_provider_at_or_above_warn_threshold(usage, &provider.id, Some(&model), now_ms) {
+        if is_cooling(&provider.id, &model)
+            || is_provider_at_or_above_warn_threshold(usage, &provider.id, Some(&model), now_ms)
+        {
             continue;
         }
         return ProviderSelectionResult::Selected(BasicProviderCandidate { provider, model });

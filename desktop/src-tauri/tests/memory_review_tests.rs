@@ -310,7 +310,7 @@ fn criterio_3_respeita_limiar_75_porcento_e_escolhe_provedor_basic_dinamicamente
     });
 
     // Não hardcoda Claude: pula claude (80%) e codex (75%) e seleciona opencode em ModelTier::Basic!
-    let selected = select_basic_provider_candidate(&registry, &usage, None, now_ms);
+    let selected = select_basic_provider_candidate(&registry, &usage, None, now_ms, |_, _| false);
     match selected {
         ProviderSelectionResult::Selected(cand) => {
             assert_eq!(cand.provider.id, "opencode");
@@ -318,6 +318,12 @@ fn criterio_3_respeita_limiar_75_porcento_e_escolhe_provedor_basic_dinamicamente
         }
         other => panic!("esperava Selected(opencode), obteve {other:?}"),
     }
+
+    // Modelo já recusado pela CLI (em cooldown) fica de fora da escolha, mesmo com o provedor livre.
+    let refused = select_basic_provider_candidate(&registry, &usage, None, now_ms, |cli, model| {
+        cli == "opencode" && model == "gemini-2.5-flash"
+    });
+    assert_eq!(refused, ProviderSelectionResult::PostponedUsageLimit);
 
     // Se opencode também subir para 80%, adia silenciosamente sem marcar erro
     usage.record_provider_usage(ProviderPlanUsage {
@@ -332,7 +338,7 @@ fn criterio_3_respeita_limiar_75_porcento_e_escolhe_provedor_basic_dinamicamente
         updated_at_ms: now_ms,
         read_failed: false,
     });
-    let postponed = select_basic_provider_candidate(&registry, &usage, None, now_ms);
+    let postponed = select_basic_provider_candidate(&registry, &usage, None, now_ms, |_, _| false);
     assert_eq!(postponed, ProviderSelectionResult::PostponedUsageLimit);
 
     let _ = fs::remove_dir_all(&dir);

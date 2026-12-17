@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU32;
+use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
 
@@ -28,6 +29,9 @@ use super::super::emit::{emit, emit_feed_note, now_millis};
 use super::super::error::FlowError;
 use super::super::fallback::{load_global_active_llm, resolve_program_for};
 use super::trigger::{PreCapturedSnapshot, ReviewOutcome, ReviewTrigger};
+
+// O modelo básico recusado pela conta não volta a ser tentado tão cedo: a recusa é de plano, não passageira.
+const UNAVAILABLE_MODEL_COOLDOWN: Duration = Duration::from_secs(6 * 60 * 60);
 
 pub async fn run_memory_review_for_project(
     app: &AppHandle,
@@ -100,7 +104,10 @@ pub async fn run_memory_review_for_project(
 fn pick_candidate(app: &AppHandle, app_state: &AppState) -> Result<BasicProviderCandidate, ReviewOutcome> {
     let providers = app.state::<ProviderRegistry>();
     let global_active = load_global_active_llm(app);
-    match select_basic_provider_candidate(&providers, &app_state.usage, global_active.as_ref(), crate::usage::now_millis()) {
+    let is_cooling = |cli: &str, model: &str| {
+        app_state.cooldowns.lock().unwrap_or_else(|e| e.into_inner()).is_cooling(cli, model)
+    };
+    match select_basic_provider_candidate(&providers, &app_state.usage, global_active.as_ref(), crate::usage::now_millis(), is_cooling) {
         ProviderSelectionResult::Selected(candidate) => Ok(candidate),
         ProviderSelectionResult::PostponedUsageLimit => Err(ReviewOutcome::skipped("postponed_usage_limit")),
         ProviderSelectionResult::NoEnabledProvider => Err(ReviewOutcome::skipped("postponed_no_provider")),
@@ -116,6 +123,12 @@ async fn request_review(
 ) -> Result<ParsedReviewOutput, ReviewOutcome> {
     let reply = match execute_toolless_basic_review(app, app_state, candidate, prompt).await {
         Ok(reply) => reply,
+        Err(err) if err.is_model_unavailable() => {
+            eprintln!("[memory_review] modelo indisponível, ignorado por um tempo: {err}");
+            let mut cooldowns = app_state.cooldowns.lock().unwrap_or_else(|e| e.into_inner());
+            cooldowns.mark(&candidate.provider.id, &candidate.model, UNAVAILABLE_MODEL_COOLDOWN);
+            return Err(ReviewOutcome::skipped("postponed_model_unavailable"));
+        }
         Err(err) => {
             eprintln!("[memory_review] execução discreta falhou: {err}");
             let agent_tag = agent.map(|a| format!(" [agent:{a}]")).unwrap_or_default();
