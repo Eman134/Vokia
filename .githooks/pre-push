@@ -1,5 +1,5 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
 if [ "${VOKIA_SKIP_PREPUSH:-0}" = "1" ]; then
   exit 0
@@ -31,11 +31,15 @@ fi
 
 if [ "$HAS_FRONTEND" = true ]; then
   echo "[pre-push] Validando frontend (typecheck + testes em paralelo)..."
+  NPM_CMD="npm"
+  if [ -n "${WINDIR:-}" ] && [ -f "$(dirname "$(command -v npm)")/npm.cmd" ]; then
+    NPM_CMD="npm.cmd"
+  fi
   (
     cd "$ROOT/desktop"
-    npm run typecheck &
+    "$NPM_CMD" run typecheck &
     PID_TSC=$!
-    npm test &
+    "$NPM_CMD" test &
     PID_TEST=$!
     STATUS=0
     wait "$PID_TSC" || STATUS=1
