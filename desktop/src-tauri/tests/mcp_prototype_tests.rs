@@ -207,5 +207,8 @@ fn prototipo_nasce_com_frame_de_design_que_vale_para_todas_as_telas() {
     ok(&world, &argo, "prototype_export", json!({ "id": id, "dir": dir.display().to_string() }));
     let main = std::fs::read_to_string(dir.join("frame-main.html")).expect("tela exportada");
     assert!(main.contains("--p-accent: #123456"), "a tela exportada usa as variáveis do frame de design");
+    // Os tokens de partida não podem vencer a paleta que a própria tela declara em :root (tela escura virava clara).
+    let base = main.find(":where(:root)").expect("tokens de partida com especificidade zero");
+    assert!(base < main.find("--p-accent: #123456").unwrap(), "o bloco do frame de design vem depois dos tokens");
 
 }

@@ -45,7 +45,7 @@ fn token_css(tokens: &PrototypeTokens) -> String {
     let dark = tokens.theme == "dark";
     let pick = |dark_value: &str, light_value: &str| if dark { dark_value.to_string() } else { light_value.to_string() };
     format!(
-        ":root {{ color-scheme: {}; --p-radius: {}px; --p-gap: {}px; --p-font: {}; --p-bg: {}; --p-surface: {}; --p-ink: {}; --p-muted: {}; --p-line: {}; --p-accent: {}; }}",
+        ":where(:root) {{ color-scheme: {}; --p-radius: {}px; --p-gap: {}px; --p-font: {}; --p-bg: {}; --p-surface: {}; --p-ink: {}; --p-muted: {}; --p-line: {}; --p-accent: {}; }}",
         pick("dark", "light"),
         tokens.radius,
         tokens.gap,

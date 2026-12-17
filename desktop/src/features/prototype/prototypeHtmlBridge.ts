@@ -35,9 +35,11 @@ const HEAD_CLOSE_RE = /<\/head>/i
 const SCRIPT_RE = /<script\b[^>]*>([\s\S]*?)<\/script>/gi
 const DESIGN_TOKENS_RE = /<style data-design-tokens>([\s\S]*?)<\/style>/i
 
+// `:where` zera a especificidade: o :root do próprio frame vence estes valores de partida, e só o bloco do
+// frame de design (que vem depois e tem especificidade normal) vale sobre as telas.
 function tokenCssBlock(tokens: PrototypeTokens): string {
   const dark = tokens.theme === 'dark'
-  return `:root {
+  return `:where(:root) {
   color-scheme: ${dark ? 'dark' : 'light'};
   --p-radius: ${tokens.radius}px;
   --p-gap: ${tokens.gap}px;
