@@ -820,6 +820,7 @@
     "subthreads": "Subthreads:",
     "taskProgressTitle": "Task progress",
     "composer": {
+      "artifactToken": "Artifact",
       "fallbackPlaceholder": "Message the team",
       "threadCompletedPlaceholder": "Thread completed. Reopen the card to send new messages.",
       "fieldLabel": "Quick message",
@@ -4234,6 +4235,8 @@
       "share": "Share",
       "conversation": "Conversation",
       "moreOptions": "More artifact options",
+      "requestChange": "Ask for a change",
+      "requestChangeDraft": "Change the artifact {link}: ",
       "editTabContent": "Edit tab",
       "copiedLinkNotice": "Artifact reference copied.",
       "duplicatedNotice": "Artifact duplicated: {title}",

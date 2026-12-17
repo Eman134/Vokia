@@ -820,6 +820,7 @@
     "subthreads": "Subthreads:",
     "taskProgressTitle": "Progresso da task",
     "composer": {
+      "artifactToken": "Artefato",
       "fallbackPlaceholder": "Mensagem para o time",
       "threadCompletedPlaceholder": "Thread concluída. Reabra o card para enviar novas mensagens.",
       "fieldLabel": "Mensagem rápida",
@@ -4234,6 +4235,8 @@
       "share": "Compartilhar",
       "conversation": "Conversa",
       "moreOptions": "Mais opções do artefato",
+      "requestChange": "Pedir alteração",
+      "requestChangeDraft": "Altere o artefato {link}: ",
       "editTabContent": "Editar aba",
       "copiedLinkNotice": "Referência do artefato copiada.",
       "duplicatedNotice": "Artefato duplicado: {title}",

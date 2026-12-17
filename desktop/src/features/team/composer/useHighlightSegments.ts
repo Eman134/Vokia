@@ -1,5 +1,6 @@
 import { computed, type Ref } from 'vue'
 import { findAgentMentions } from '../agentMentions'
+import { findArtifactTokens } from '../artifactToken'
 import { composerHighlightSegments, findAttachmentMentions, findFileMentions, findTaskMentions } from '../composerMentions'
 import { useRoster } from '../useRoster'
 import { useBacklog } from '../../backlog/useBacklog'
@@ -16,6 +17,7 @@ export function useHighlightSegments(draft: Ref<string>, attachments: ComposerAt
       findTaskMentions(draft.value, backlog.items),
       findAttachmentMentions(draft.value, attachments.attachments.value),
       findFileMentions(draft.value),
+      findArtifactTokens(draft.value),
     ),
   )
 }

@@ -1,6 +1,7 @@
 import { normalizeName, useRoster } from './useRoster'
 import type { Agent } from './events'
 import { escapeRegExp } from './agentMentions'
+import type { ArtifactTokenSpan } from './artifactToken'
 import type { BacklogItem } from '../backlog/backlogTypes'
 import type { Attachment } from '../attachments/attachmentsApi'
 
@@ -154,6 +155,7 @@ export type HighlightSegment =
   | { kind: 'task'; text: string; itemId: string }
   | { kind: 'attachment'; text: string; attachmentId: string; name: string }
   | { kind: 'file'; text: string; label: string; path: string }
+  | { kind: 'artifact'; text: string; artifactId: string }
 
 export function findFileMentions(text: string): FileMentionSpan[] {
   const spans: FileMentionSpan[] = []
@@ -211,12 +213,14 @@ export function composerHighlightSegments(
   taskSpans: readonly TaskMentionSpan[],
   attachmentSpans: readonly AttachmentMentionSpan[] = [],
   fileSpans: readonly FileMentionSpan[] = [],
+  artifactSpans: readonly ArtifactTokenSpan[] = [],
 ): HighlightSegment[] {
   type Combined =
     | { kind: 'agent'; start: number; end: number; agent: Agent }
     | { kind: 'task'; start: number; end: number; itemId: string }
     | { kind: 'attachment'; start: number; end: number; attachmentId: string; name: string }
     | { kind: 'file'; start: number; end: number; label: string; path: string }
+    | { kind: 'artifact'; start: number; end: number; artifactId: string }
 
   const combined: Combined[] = [
     ...agentSpans.map((span) => ({ kind: 'agent' as const, start: span.start, end: span.end, agent: span.agent })),
@@ -235,6 +239,7 @@ export function composerHighlightSegments(
       label: span.label,
       path: span.path,
     })),
+    ...artifactSpans.map((span) => ({ kind: 'artifact' as const, start: span.start, end: span.end, artifactId: span.artifactId })),
   ].sort((a, b) => a.start - b.start)
 
   const segments: HighlightSegment[] = []
@@ -248,6 +253,8 @@ export function composerHighlightSegments(
       segments.push({ kind: 'agent', text: text.slice(span.start, span.end), agent: span.agent })
     } else if (span.kind === 'task') {
       segments.push({ kind: 'task', text: text.slice(span.start, span.end), itemId: span.itemId })
+    } else if (span.kind === 'artifact') {
+      segments.push({ kind: 'artifact', text: text.slice(span.start, span.end), artifactId: span.artifactId })
     } else if (span.kind === 'file') {
       segments.push({
         kind: 'file',

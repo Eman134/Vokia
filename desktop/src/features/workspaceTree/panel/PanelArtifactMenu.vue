@@ -4,7 +4,7 @@ import type { ArtifactDocument, ArtifactSummary } from '../../artifacts/artifact
 import ArtifactContextMenu from '../../artifacts/ArtifactContextMenu.vue'
 import ArtifactEditorDialog from '../../artifacts/ArtifactEditorDialog.vue'
 import { DOCUMENT_SOURCE, type CatalogEntry } from '../../artifacts/page/catalogEntry'
-import { isImageArtifact } from '../../artifacts/preview/artifactMedia'
+import { isTextArtifact } from '../../artifacts/artifactEditing'
 import { useArtifactContextActions } from '../../artifacts/page/useArtifactContextActions'
 import { artifactTabKey } from '../store/panelTabs'
 import { useWorkspaceTree } from '../useWorkspaceTree'
@@ -40,7 +40,7 @@ defineExpose({ openAt: (event: MouseEvent, document: ArtifactSummary) => actions
     v-if="actions.menu.value"
     :x="actions.menu.value.x"
     :y="actions.menu.value.y"
-    :can-edit="Boolean(actions.menu.value.entry.document) && !isImageArtifact(actions.menu.value.entry.document?.filePath)"
+    :can-edit="isTextArtifact(actions.menu.value.entry.document)"
     :archived="Boolean(actions.menu.value.entry.archivedAt)"
     @close="actions.close"
     @open="actions.open"

@@ -23,6 +23,7 @@ const FILE_MENTION_CLASSES = 'rounded-sm bg-accent-soft/50 text-accent underline
     <span v-if="segment.kind === 'text'" class="text-ink">{{ segment.text }}</span>
     <span v-else-if="segment.kind === 'task'" :data-task-mention="segment.itemId" class="font-mono text-accent">{{ segment.text }}</span>
     <span v-else-if="segment.kind === 'file'" :data-file-mention="segment.path" :class="FILE_MENTION_CLASSES">{{ segment.text }}</span>
+    <span v-else-if="segment.kind === 'artifact'" :data-artifact-mention="segment.artifactId" :class="FILE_MENTION_CLASSES">{{ segment.text }}</span>
     <InlineAttachmentChip
       v-else-if="segment.kind === 'attachment'"
       :attachment-id="segment.attachmentId"

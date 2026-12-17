@@ -18,7 +18,9 @@ import ArtifactDocumentTabs from './document/ArtifactDocumentTabs.vue'
 import ArtifactFormatToolbar from './document/ArtifactFormatToolbar.vue'
 import ArtifactVersionsPanel from './document/ArtifactVersionsPanel.vue'
 import { useArtifactDocumentState } from './document/useArtifactDocumentState'
-import { fileNameOf, fileUrlOf, isImageArtifact, isTemporaryArtifactPath, mediaKindOf } from './preview/artifactMedia'
+import { isTextArtifact } from './artifactEditing'
+import { fileNameOf, fileUrlOf, isTemporaryArtifactPath, mediaKindOf } from './preview/artifactMedia'
+import { useArtifactChangeRequest } from './useArtifactChangeRequest'
 import { useArtifacts } from './useArtifacts'
 import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
 
@@ -51,7 +53,8 @@ const currentGroupName = computed(() => {
 })
 
 const fileKind = computed(() => mediaKindOf(props.document.filePath))
-const editable = computed(() => !isImageArtifact(props.document.filePath))
+const editable = computed(() => isTextArtifact(props.document))
+const { requestChange } = useArtifactChangeRequest()
 const fileUrl = computed(() => fileUrlOf(props.document.filePath))
 const fileName = computed(() => fileNameOf(props.document.filePath))
 const isTempFile = computed(() => isTemporaryArtifactPath(props.document.filePath))
@@ -181,6 +184,9 @@ async function remove(): Promise<void> {
           </UiButton>
           <UiButton v-if="editable" variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-edit" @press="emit('edit')">
             {{ t('common.edit') }}
+          </UiButton>
+          <UiButton v-else variant="quiet" size="sm" data-testid="artifact-request-change" @press="requestChange(document)">
+            {{ t('artifacts.document.requestChange') }}
           </UiButton>
           <ArtifactDocumentOptionsMenu
             :busy="artifacts.saving"

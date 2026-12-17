@@ -1,5 +1,6 @@
 import { computed, ref, useId, watch, type Ref } from 'vue'
 import { planArtifactId, type ArtifactGroup } from '../../artifacts/artifactApi'
+import { artifactToken } from '../artifactToken'
 import { useArtifacts } from '../../artifacts/useArtifacts'
 import { useBacklog } from '../../backlog/useBacklog'
 import type { BacklogItem } from '../../backlog/backlogTypes'
@@ -239,7 +240,7 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
     if (item.kind === 'task') {
       token = `#${item.task.publicId ?? item.task.id} `
     } else if (item.kind === 'artifact') {
-      token = `[${item.artifact.title}](artifact:${item.artifact.id}) `
+      token = `${artifactToken(item.artifact.id)} `
     } else if (item.kind === 'artifactGroup') {
       token = `[${item.group.name}](artifact-group:${item.group.id}) `
     } else {

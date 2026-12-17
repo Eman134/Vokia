@@ -32,6 +32,8 @@ import { useChannels } from '../../channels/useChannels'
 import { useComposerAttachments } from '../../attachments/useComposerAttachments'
 import { useProviders } from '../../providers/useProviders'
 import type { DeliveryMode } from './deliveryMode'
+import { useArtifacts } from '../../artifacts/useArtifacts'
+import { expandArtifactTokens } from '../artifactToken'
 import { prototypeBarRoute } from '../../prototype/prototypeAgentRequest'
 import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
 
@@ -49,6 +51,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
   const deliveryMode = ref<DeliveryMode>('auto')
   const composerAttachments = useComposerAttachments()
   const projects = useProjects()
+  const artifacts = useArtifacts()
 
   const draftKey = computed(() =>
     composerDraftKey(scope, projects.selected?.id, feed.screen),
@@ -72,7 +75,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
 
   async function submit(): Promise<void> {
     if (isThreadDone.value) return
-    const text = draft.value.trim()
+    const text = expandArtifactTokens(draft.value.trim(), (id) => artifacts.documents.find((document) => document.id === id)?.title ?? null)
     if ((text === '' && composerAttachments.attachments.value.length === 0) || connection.checking || composerAttachments.saving.value) {
       return
     }
