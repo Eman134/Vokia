@@ -1106,6 +1106,34 @@ fn worker_alcanca_comandos_de_prototipo_por_app_command_call_sem_os_administrati
     assert!(listed(&argo).iter().any(|domain| domain == "agents"));
 }
 
+// Falha coberta: artefato criado por comando do app (app_command_call, commands/call) ficava só como link no texto,
+// sem o cartão com miniatura que a tool `artifact` já mandava para a conversa.
+#[test]
+fn artefato_criado_por_comando_do_app_manda_o_cartao_para_a_conversa() {
+    let world = world();
+    let project = world.project("command_card");
+    let flint = world.agent_with_scope("flint", "Flint", project, ToolScope::Worker);
+    let argo = world.agent("argo", "Argo", project);
+    let new_prototype = |title: &str| json!({ "kind": "prototipo", "title": title, "body": "<!DOCTYPE html><html><body><h1>Oi</h1></body></html>" });
+    let card_of = |who: &Caller, title: &str| {
+        who.slot.lock().confirmations.iter().find(|marker| marker.starts_with("<!-- vokia:card:") && marker.contains(title)).cloned()
+    };
+
+    let via_tool = world.call(&flint, "app_command_call", json!({ "name": "create_artifact", "arguments": new_prototype("Landing") }));
+    assert!(!via_tool.is_error, "{}", via_tool.text);
+    let card = card_of(&flint, "Landing").expect("cartão do protótipo criado por app_command_call");
+    assert!(card.contains("\"kind\":\"prototipo\""), "{card}");
+    assert!(card.contains("\"type\":\"artifact\""), "{card}");
+
+    let via_commands = world.command(&argo, "create_artifact", new_prototype("Painel"));
+    assert!(!via_commands.is_error, "{}", via_commands.text);
+    assert!(card_of(&argo, "Painel").is_some(), "cartão ausente em commands/call");
+
+    let read = world.command(&argo, "list_artifacts", json!({}));
+    assert!(!read.is_error, "{}", read.text);
+    assert_eq!(argo.slot.lock().confirmations.len(), 1, "só a criação gera cartão");
+}
+
 #[test]
 fn worker_lista_so_as_ferramentas_de_trabalho_e_coordenador_lista_todas() {
     let world = world();

@@ -18,17 +18,25 @@ pub(crate) fn entity_card_marker(payload: Value) -> String {
 }
 
 pub(crate) fn artifact_entity_card(document: &ArtifactDocument) -> String {
-    entity_card_marker(json!({
+    let value = serde_json::to_value(document).unwrap_or(Value::Null);
+    artifact_entity_card_from_json(&value).unwrap_or_default()
+}
+
+// Aceita o documento já serializado (camelCase), como volta dos comandos do dispatcher.
+pub(crate) fn artifact_entity_card_from_json(document: &Value) -> Option<String> {
+    let text = |field: &str| document.get(field).and_then(Value::as_str);
+    let tab_count = document.get("tabs").and_then(Value::as_array).map_or(0, Vec::len);
+    Some(entity_card_marker(json!({
         "type": "artifact",
-        "id": document.id,
-        "kind": document.kind,
-        "title": document.title,
-        "subtitle": document.summary,
-        "excerpt": compact_excerpt(&document.body),
-        "filePath": document.file_path,
-        "tabCount": document.tabs.len(),
+        "id": text("id")?,
+        "kind": text("kind"),
+        "title": text("title")?,
+        "subtitle": text("summary"),
+        "excerpt": compact_excerpt(text("body").unwrap_or_default()),
+        "filePath": text("filePath"),
+        "tabCount": tab_count,
         "saved": true,
-    }))
+    })))
 }
 
 pub(crate) fn plan_entity_card(item_id: &str, state: &str, proposal: &str) -> String {

@@ -4,11 +4,13 @@ use serde_json::{json, Value};
 use tauri::AppHandle;
 
 use crate::commands::dispatcher;
+use crate::commands::entity_card::artifact_entity_card_from_json;
 
 use super::registry::{Binding, ToolRegistry};
 use super::tools;
 use super::SERVER_NAME;
 
+const CREATE_ARTIFACT_COMMAND: &str = "create_artifact";
 const JSONRPC_VERSION: &str = "2.0";
 const LATEST_PROTOCOL_VERSION: &str = "2025-06-18";
 const SUPPORTED_PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -121,15 +123,7 @@ async fn call_tool(
     if let Some(result) = tools::call(app, binding, name, arguments) {
         return success(id, result);
     }
-    match dispatcher::dispatch_for_project(
-        app,
-        Some(&binding.agent),
-        Some(binding.project_id),
-        name,
-        arguments.clone(),
-    )
-    .await
-    {
+    match dispatch_as_agent(app, binding, name, arguments.clone()).await {
         Some(outcome) => success(id, command_reply(outcome)),
         None => failure(
             id,
@@ -137,6 +131,30 @@ async fn call_tool(
             &format!("ferramenta desconhecida: {name}"),
         ),
     }
+}
+
+// Artefato criado por comando do app aparece na conversa como cartão, igual ao da tool `artifact`.
+async fn dispatch_as_agent(
+    app: &AppHandle,
+    binding: &Binding,
+    name: &str,
+    arguments: Value,
+) -> Option<Result<Value, String>> {
+    let outcome = dispatcher::dispatch_for_project(
+        app,
+        Some(&binding.agent),
+        Some(binding.project_id),
+        name,
+        arguments,
+    )
+    .await?;
+    let canonical = name.strip_prefix(dispatcher::APP_PREFIX).unwrap_or(name);
+    if canonical == CREATE_ARTIFACT_COMMAND {
+        if let Some(marker) = outcome.as_ref().ok().and_then(artifact_entity_card_from_json) {
+            binding.slot.lock().confirmations.push(marker);
+        }
+    }
+    Some(outcome)
 }
 
 async fn call_meta_app_command(
@@ -169,15 +187,7 @@ async fn call_meta_app_command(
             return success(id, command_reply(Err(denied)));
         }
     }
-    match dispatcher::dispatch_for_project(
-        app,
-        Some(&binding.agent),
-        Some(binding.project_id),
-        target_name,
-        target_args,
-    )
-    .await
-    {
+    match dispatch_as_agent(app, binding, target_name, target_args).await {
         Some(outcome) => success(id, command_reply(outcome)),
         None => success(
             id,
@@ -198,15 +208,7 @@ async fn call_app_command(
     let Some(app) = app else {
         return failure(id, INVALID_PARAMS, &format!("comando desconhecido: {name}"));
     };
-    match dispatcher::dispatch_for_project(
-        app,
-        Some(&binding.agent),
-        Some(binding.project_id),
-        name,
-        arguments.clone(),
-    )
-    .await
-    {
+    match dispatch_as_agent(app, binding, name, arguments.clone()).await {
         Some(outcome) => success(id, command_reply(outcome)),
         None => failure(id, INVALID_PARAMS, &format!("comando desconhecido: {name}")),
     }
