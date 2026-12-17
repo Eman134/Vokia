@@ -855,7 +855,7 @@
       "closeAria": "Close /btw window",
       "closeTitle": "Close (Esc)",
       "noAnswer": "No answer.",
-      "targetHint": "/btw question to {agent} · use @agent at the start to pick another"
+      "targetHint": "/btw question to {agent} · use {'@'}agent at the start to pick another"
     },
     "promptEditor": {
       "dialogAria": "Prompt editor",
@@ -991,7 +991,7 @@
       "openNowTab": "Open Happening now tab"
     },
     "commands": {
-      "btwMissingArg": "Write your question after /btw (e.g., /btw @agent your question).",
+      "btwMissingArg": "Write your question after /btw (e.g., /btw {'@'}agent your question).",
       "selectProjectFirst": "Select a project before running this command.",
       "noItemFound": "No item found in {column}.",
       "noItemFoundFor": "No item found in {column} for \"{query}\".",
@@ -1205,7 +1205,7 @@
     },
     "slashCommands": {
       "btw": {
-        "description": "[@agent] <question> · quick question without interrupting or queuing"
+        "description": "[{'@'}agent] <question> · quick question without interrupting or queuing"
       },
       "plano": {
         "description": "break the request into batches",
@@ -4901,7 +4901,7 @@
       "importRead": "Read JSON",
       "importError": "JSON not accepted: {error}",
       "quickFillLabel": "Quick fill (paste a command or URL)",
-      "quickFillPlaceholder": "npx -y @modelcontextprotocol/server-postgres ... or https://...",
+      "quickFillPlaceholder": "npx -y {'@'}modelcontextprotocol/server-postgres ... or https://...",
       "quickFillApply": "Fill",
       "name": "Name",
       "transport": "Server type",
