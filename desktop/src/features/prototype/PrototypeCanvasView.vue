@@ -113,6 +113,25 @@ function onSelectHtmlElement(payload: { selection: HtmlElementSelection; iframeR
   }
 }
 
+function onViewportClick(event: MouseEvent): void {
+  if (editBoxPos.value !== null || addMenuOpen.value) {
+    closeEditBox()
+    return
+  }
+  if (tool.value !== 'select') return
+  const stage = stageRef.value
+  if (!stage) return
+  const stageRect = stage.getBoundingClientRect()
+  selectedFrameId.value = null
+  selectedHtmlContext.value = null
+  selectedLayerId.value = 'canvas'
+  selectedTag.value = 'canvas'
+  editBoxPos.value = {
+    x: Math.max(20, (event.clientX - stageRect.left) / zoomScale.value),
+    y: Math.max(20, (event.clientY - stageRect.top) / zoomScale.value),
+  }
+}
+
 function closeEditBox(): void {
   selectedLayerId.value = null
   selectedHtmlContext.value = null
@@ -279,9 +298,12 @@ async function saveCodeDrawer(): Promise<void> {
 }
 
 function onSubmitInlineEdit(payload: { assignee: string; prompt: string }): void {
-  if (!selectedFrameId.value || !selectedHtmlContext.value) return
+  if (!selectedLayerId.value) return
   const htmlCtx = selectedHtmlContext.value
-  const text = `@${payload.assignee} no protótipo [${props.document.title}](artifact://${props.document.id}) (frame \`${selectedFrameId.value}\`, elemento \`${htmlCtx.selector}\` <${htmlCtx.tag}>${htmlCtx.text ? ` "${htmlCtx.text}"` : ''}): ${payload.prompt}\n\nAtualize o HTML completo do frame usando \`prototype_put_frame\` (parâmetro \`html\`).`
+  const text =
+    selectedFrameId.value && htmlCtx
+      ? `@${payload.assignee} no protótipo [${props.document.title}](artifact://${props.document.id}) (frame \`${selectedFrameId.value}\`, elemento \`${htmlCtx.selector}\` <${htmlCtx.tag}>${htmlCtx.text ? ` "${htmlCtx.text}"` : ''}): ${payload.prompt}\n\nAtualize o HTML completo do frame usando \`prototype_put_frame\` (parâmetro \`html\`).`
+      : `@${payload.assignee} no protótipo [${props.document.title}](artifact://${props.document.id}): ${payload.prompt}\n\nUse \`prototype_read_layers\` / \`prototype_find_layers\` para localizar o frame alvo e \`prototype_put_frame\` (parâmetro \`html\`) para criar ou atualizar o HTML.`
   const key = composerDraftKey('conversation', projects.selected?.id ?? null, feed.screen)
   drafts.setText(key, text)
   feed.notify(t('prototype.sentToAssignee', { agent: payload.assignee, layer: selectedLayerId.value }))
@@ -321,7 +343,7 @@ function createBacklogCard(): void {
       class="relative flex h-full min-h-0 flex-1 overflow-auto bg-paper select-none"
       :class="tool === 'pan' ? 'cursor-grab active:cursor-grabbing' : ''"
       style="background-image: radial-gradient(var(--color-dot) 1.2px, transparent 1.2px); background-size: 20px 20px;"
-      @click="closeEditBox"
+      @click="onViewportClick"
       @pointerdown="onViewportPointerDown"
       @wheel="onViewportWheel"
     >
