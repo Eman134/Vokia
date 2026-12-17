@@ -118,6 +118,7 @@
       "element": "{'@'}{agent} in prototype {link}, at {targets}: {prompt}\n\nChange only those parts with `prototype_patch_frame`, passing each element's frameId and `focus`. Use `prototype_put_frame` only to rewrite a whole frame.",
       "canvas": "{'@'}{agent} in prototype {link}: {prompt}\n\nUse `prototype_read_layers` to find the frame. Create new screens with `prototype_put_frame` and adjust existing ones with `prototype_patch_frame`, always passing `focus`.",
       "bar": "In prototype {link}: {prompt}\n\nBefore changing anything, read the design frame (`frame-design`) and the existing screens with `prototype_read_layers` and follow the same visual pattern, reusing its `--p-*` variables and components. Change it with `prototype_patch_frame`, passing `focus`; new screens go in with `prototype_put_frame`.",
+      "create": "New prototype: {prompt}\n\nPlan the flow before drawing: screens, states, modals and links. Replace the sample `frame-main` with the entry screen.",
       "newFrame": "Create a {device} screen ({width}×{height}) for "
     },
     "gotoMissing": "Frame {target} does not exist in this prototype.",

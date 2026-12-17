@@ -118,6 +118,7 @@
       "element": "{'@'}{agent} no protótipo {link}, em {targets}: {prompt}\n\nAltere só esses trechos com `prototype_patch_frame`, informando o frameId e o `focus` de cada elemento. Use `prototype_put_frame` apenas se precisar reescrever um frame inteiro.",
       "canvas": "{'@'}{agent} no protótipo {link}: {prompt}\n\nUse `prototype_read_layers` para localizar o frame. Crie telas novas com `prototype_put_frame` e ajuste as existentes com `prototype_patch_frame`, sempre informando `focus`.",
       "bar": "No protótipo {link}: {prompt}\n\nAntes de mexer, leia o frame de design (`frame-design`) e as telas existentes com `prototype_read_layers` e siga o mesmo padrão visual, reutilizando as variáveis `--p-*` e os componentes dele. Altere com `prototype_patch_frame` informando `focus`; telas novas entram com `prototype_put_frame`.",
+      "create": "Novo protótipo: {prompt}\n\nPlaneje o fluxo antes de desenhar: telas, estados, modais e ligações. Troque a tela de exemplo `frame-main` pela tela de entrada.",
       "newFrame": "Crie uma tela {device} ({width}×{height}) para "
     },
     "gotoMissing": "O frame {target} não existe neste protótipo.",

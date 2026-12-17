@@ -14,6 +14,8 @@ import UiIcon from '../../ui/UiIcon.vue'
 import UiPageHeader from '../../ui/UiPageHeader.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import { useProjects } from '../projects/useProjects'
+import { composerDraftKey, useConversationDrafts } from '../team/useConversationDrafts'
+import { useFeed } from '../team/useFeed'
 import type { ArtifactDocument } from './artifactApi'
 import ArtifactContextMenu from './ArtifactContextMenu.vue'
 import ArtifactDocumentView from './ArtifactDocumentView.vue'
@@ -35,6 +37,7 @@ import PlanArtifact from './PlanArtifact.vue'
 import PlanImportDialog from './PlanImportDialog.vue'
 import { useArtifacts } from './useArtifacts'
 
+const PROTOTYPE_KIND = 'prototipo'
 const PAGE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden ${PAGE_INSET_CLASSES}`
 // O canvas do protótipo já tem pan e zoom: ocupa a página inteira, sem margem, cabeçalho nem rolagem própria.
 const FULL_BLEED_PAGE_CLASSES = 'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
@@ -45,6 +48,8 @@ const { t } = useI18n()
 const artifacts = useArtifacts()
 const projects = useProjects()
 const navigation = useNavigation()
+const drafts = useConversationDrafts()
+const feed = useFeed()
 const { kindLabelOf } = useEntryPresentation()
 const groupFilter = ref<string>(ALL_GROUPS_FILTER)
 const { filter, filterOptions, plans, documents, total, catalog, inTab } = useArtifactCatalog()
@@ -94,7 +99,12 @@ function openEdit(): void {
 function saved(document: ArtifactDocument): void {
   const created = editor.value?.document === undefined
   editor.value = null
-  if (created) opened.openDocument(document.id)
+  if (!created) return
+  opened.openDocument(document.id)
+  // O pedido digitado na criação segue para o agente pela barra, que já roteia ao agente do protótipo.
+  if (document.kind === PROTOTYPE_KIND && document.summary) {
+    drafts.prefill(composerDraftKey('bar', projects.selected?.id ?? null, feed.screen), t('prototype.request.create', { prompt: document.summary }))
+  }
 }
 </script>
 
