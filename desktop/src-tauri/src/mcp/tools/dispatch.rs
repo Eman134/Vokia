@@ -124,7 +124,7 @@ pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -
             to_json(locale, &res)
         }),
         APP_COMMANDS_LIST => {
-            parse(locale, name, arguments).and_then(|args| app_commands_list(app, args))
+            parse(locale, name, arguments).and_then(|args| app_commands_list(app, binding, args))
         }
         _ => return None,
     };

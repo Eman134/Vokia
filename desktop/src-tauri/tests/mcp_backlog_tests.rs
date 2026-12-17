@@ -1069,6 +1069,43 @@ include!("artifact_commands_tests.rs");
 
 include!("resume_flow_tests.rs");
 
+// Falhas cobertas: worker sem caminho para os comandos de protótipo (o agente desiste da tarefa), worker alcançando
+// comandos administrativos por app_command_call, e a listagem do worker vazando domínios administrativos.
+#[test]
+fn worker_alcanca_comandos_de_prototipo_por_app_command_call_sem_os_administrativos() {
+    let world = world();
+    let project = world.project("worker_commands");
+    let flint = world.agent_with_scope("flint", "Flint", project, ToolScope::Worker);
+    let argo = world.agent("argo", "Argo", project);
+    let run = |who: &Caller, name: &str, arguments: Value| {
+        world.call(who, "app_command_call", json!({ "name": name, "arguments": arguments }))
+    };
+
+    let created = run(&flint, "create_artifact", json!({ "kind": "prototipo", "title": "Landing", "body": "<!DOCTYPE html><html><body><h1>Oi</h1></body></html>" }));
+    assert!(!created.is_error, "{}", created.text);
+    let id = serde_json::from_str::<Value>(&created.text).expect("artefato")["id"].as_str().expect("id").to_string();
+    let put = run(&flint, "prototype_put_frame", json!({ "id": id, "frameId": "frame-mobile", "title": "Mobile", "html": "<!DOCTYPE html><html><body><p>m</p></body></html>" }));
+    assert!(!put.is_error, "{}", put.text);
+    let read = run(&flint, "prototype_read_layers", json!({ "id": id }));
+    assert!(!read.is_error, "{}", read.text);
+
+    let denied = run(&flint, "list_agents", json!({}));
+    assert!(denied.is_error, "worker não deveria executar comando administrativo");
+    assert!(denied.text.contains("list_agents") && denied.text.contains("artifacts"), "{}", denied.text);
+    assert!(!run(&argo, "list_agents", json!({})).is_error, "coordenador perdeu o comando administrativo");
+
+    let listed = |who: &Caller| -> Vec<String> {
+        let outcome = world.call(who, "app_commands_list", json!({}));
+        assert!(!outcome.is_error, "{}", outcome.text);
+        let commands: Vec<Value> = serde_json::from_str(&outcome.text).expect("lista de comandos");
+        commands.iter().filter_map(|command| command["domain"].as_str().map(str::to_string)).collect()
+    };
+    let worker_domains = listed(&flint);
+    assert!(worker_domains.iter().any(|domain| domain == "artifacts"));
+    assert!(worker_domains.iter().all(|domain| ["artifacts", "attachments", "search"].contains(&domain.as_str())), "{worker_domains:?}");
+    assert!(listed(&argo).iter().any(|domain| domain == "agents"));
+}
+
 #[test]
 fn worker_lista_so_as_ferramentas_de_trabalho_e_coordenador_lista_todas() {
     let world = world();
@@ -1088,8 +1125,6 @@ fn worker_lista_so_as_ferramentas_de_trabalho_e_coordenador_lista_todas() {
     let coordinator = names_for(&world.agent("argo", "Argo", project));
 
     for admin in [
-        "app_commands_list",
-        "app_command_call",
         "get_orchestration",
         "list_agents",
         "list_movements",
@@ -1100,10 +1135,13 @@ fn worker_lista_so_as_ferramentas_de_trabalho_e_coordenador_lista_todas() {
         assert!(!worker.iter().any(|name| name == admin), "worker não deveria ver {admin}");
         assert!(coordinator.iter().any(|name| name == admin), "coordenador perdeu {admin}");
     }
-    for work in ["read_card", "delegate", "set_variable", "artifact_set_criterion", "request_decision", "save_item_plan"] {
+    for work in [
+        "read_card", "delegate", "set_variable", "artifact_set_criterion", "request_decision", "save_item_plan",
+        "app_commands_list", "app_command_call",
+    ] {
         assert!(worker.iter().any(|name| name == work), "worker perdeu {work}");
     }
-    assert_eq!(worker.len(), 22);
+    assert_eq!(worker.len(), 24);
     assert_eq!(coordinator.len(), 30);
 }
 

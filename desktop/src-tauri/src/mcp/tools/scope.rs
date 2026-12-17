@@ -1,4 +1,4 @@
-use super::names::{COORDINATION_TOOLS, SHELL};
+use super::names::{COORDINATION_TOOLS, SHELL, WORKER_COMMAND_DOMAINS};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToolScope {
@@ -9,6 +9,10 @@ pub enum ToolScope {
 impl ToolScope {
     pub fn allows(self, name: &str) -> bool {
         self == ToolScope::Coordinator || !COORDINATION_TOOLS.contains(&name)
+    }
+
+    pub fn allows_command_domain(self, domain: &str) -> bool {
+        self == ToolScope::Coordinator || WORKER_COMMAND_DOMAINS.contains(&domain)
     }
 }
 

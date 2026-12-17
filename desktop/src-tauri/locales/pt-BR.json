@@ -1,6 +1,7 @@
 {
   "dispatcher": {
     "errors": {
+      "workerCommandDenied": "O comando '{command}' é administrativo e só o coordenador o executa. Seu escopo de comandos: {domains}.",
       "uiOnly": "Comando exclusivo da interface gráfica (não disponível via MCP/CLI).",
       "confirmPending": "Aguardando confirmação do usuário no cartão de decisão. Não repita a chamada: quando o usuário responder, o resultado chega a você numa nova mensagem e você continua a partir dali.",
       "crossProject": "Acesso negado: o comando '{command}' só pode operar no projeto vinculado ({bound}), não em {pid}.",
@@ -1196,6 +1197,7 @@
     "roleInstructionsLabel": "Instruções do papel",
     "roleSourceRule": "Siga apenas as instruções deste prompt (não procure papéis no repositório nem invente caminhos). Na dúvida se o pedido é no projeto Vokia (código) ou no programa Vokia (app), abra uma pergunta via request_decision antes de agir. Se faltar uma regra, informe e confira role_list.",
     "deliverableLocationRule": "Ao criar um protótipo, mockup, tela, página HTML ou documento visual, decida onde ele vive: artefato do Vokia (aberto no app, via ferramentas de artefato) ou arquivo direto no projeto. Antes de criar um artefato, e sempre que o pedido não deixar claro qual dos dois o usuário quer, pergunte via decisão (escolha com as duas opções) e só crie depois da resposta. Se o pedido já disser onde (por exemplo, no projeto ou como artefato), siga sem perguntar.",
+    "prototypeCommandsRule": "Protótipos (kind \"prototipo\") se montam por app_command_call (domain artifacts): crie o artefato com create_artifact e preencha as telas com prototype_put_frame, conferindo com prototype_read_layers. Na dúvida sobre o que criar ou onde, abra request_decision antes.",
     "layerInstructionsLabel": "Instruções da camada",
     "agentInstructionsLabel": "Instruções do agente",
     "extraInstructionsLabel": "Instruções extras",
@@ -1339,10 +1341,10 @@
       "description": "Roda comandos bash na pasta do projeto, em paralelo. Fora da allowlist pede autorização. Devolve exit, stdout e stderr."
     },
     "app_commands_list": {
-      "description": "Lista os comandos administrativos do Vokia (papéis, agentes, orquestração, provedores, canais, projetos, configurações) com o schema de cada um."
+      "description": "Lista os comandos do Vokia e seus schemas (administração; workers: só artifacts, attachments e search)."
     },
     "app_command_call": {
-      "description": "Executa um comando administrativo do Vokia pelo nome, com os argumentos do schema listado por app_commands_list."
+      "description": "Executa um comando do Vokia pelo nome, com os argumentos do schema de app_commands_list. Protótipos: prototype_put_frame, prototype_read_layers."
     }
   },
   "mcpResults": {

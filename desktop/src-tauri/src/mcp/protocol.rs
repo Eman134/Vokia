@@ -157,6 +157,18 @@ async fn call_meta_app_command(
         .filter(|value| !value.is_null())
         .cloned()
         .unwrap_or_else(|| json!({}));
+    let canonical = target_name.strip_prefix(dispatcher::APP_PREFIX).unwrap_or(target_name);
+    if let Some(domain) = dispatcher::command_domain(canonical) {
+        if !binding.scope.allows_command_domain(domain) {
+            let locale = crate::i18n::locale_from_app(app);
+            let denied = crate::i18n::format(
+                locale,
+                "dispatcher.errors.workerCommandDenied",
+                &[("command", canonical), ("domains", &tools::WORKER_COMMAND_DOMAINS.join(", "))],
+            );
+            return success(id, command_reply(Err(denied)));
+        }
+    }
     match dispatcher::dispatch_for_project(
         app,
         Some(&binding.agent),

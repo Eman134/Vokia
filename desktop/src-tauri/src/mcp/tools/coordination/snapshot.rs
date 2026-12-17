@@ -63,11 +63,17 @@ pub(in crate::mcp::tools) fn list_movements(app: &AppHandle, binding: &Binding) 
 
 pub(in crate::mcp::tools) fn app_commands_list(
     app: &AppHandle,
+    binding: &Binding,
     args: CommandsListArgs,
 ) -> ToolText {
     let locale = crate::i18n::locale_from_app(app);
-    to_json(
-        locale,
-        &list_commands_for_locale(args.domain.as_deref(), crate::i18n::locale_from_app(app)),
-    )
+    let commands: Vec<_> = list_commands_for_locale(args.domain.as_deref(), locale)
+        .into_iter()
+        .filter(|command| {
+            command["domain"]
+                .as_str()
+                .is_some_and(|domain| binding.scope.allows_command_domain(domain))
+        })
+        .collect();
+    to_json(locale, &commands)
 }

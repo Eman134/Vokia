@@ -6,7 +6,7 @@ use super::maestro::{
 };
 use super::role::{
     ADMIN_TOOLS_RULE, COORDINATION_RULE, COORDINATION_RULE_VOKIA_CLI, ROLE_INSTRUCTIONS_LABEL,
-    DELIVERABLE_LOCATION_RULE, ROLE_SOURCE_RULE, TOOLS_RULE, TOOLS_RULE_VOKIA_CLI,
+    DELIVERABLE_LOCATION_RULE, PROTOTYPE_COMMANDS_RULE, ROLE_SOURCE_RULE, TOOLS_RULE, TOOLS_RULE_VOKIA_CLI,
 };
 use super::step::describe_variable;
 use super::*;
@@ -460,8 +460,8 @@ fn worker_nao_ve_orientacao_de_ferramentas_que_nao_recebe() {
             None,
             Locale::EnUs,
         );
-        assert!(!worker.contains("app_commands_list"), "{worker}");
-        assert!(!worker.contains("app_command_call"), "{worker}");
+        assert!(!worker.contains(ADMIN_TOOLS_RULE.get(Locale::EnUs)), "{worker}");
+        assert!(worker.contains(PROTOTYPE_COMMANDS_RULE.get(Locale::EnUs)), "{worker}");
         assert!(worker.contains("delegate"));
         assert!(worker.contains(TOOLS_RULE.get(Locale::EnUs)));
         assert!(

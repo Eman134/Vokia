@@ -14,6 +14,8 @@ pub(super) const ROLE_SOURCE_RULE: TextKey = TextKey("prompts.roleSourceRule");
 
 pub(super) const DELIVERABLE_LOCATION_RULE: TextKey = TextKey("prompts.deliverableLocationRule");
 
+pub(super) const PROTOTYPE_COMMANDS_RULE: TextKey = TextKey("prompts.prototypeCommandsRule");
+
 pub(super) const EXTRA_INSTRUCTIONS_LABEL: TextKey = TextKey("prompts.extraInstructionsLabel");
 
 pub(super) const AGENT_INSTRUCTIONS_LABEL: TextKey = TextKey("prompts.agentInstructionsLabel");
@@ -120,18 +122,20 @@ pub(in crate::orchestrator) fn role(
         // Quem executa uma etapa não monta plano nem coordena: essas regras só pesam no prompt de quem distribui trabalho.
         ToolPromptMode::Mcp => match scope {
             ToolScope::Coordinator => format!(
-                "{} {} {} {plan_hint} {} {} {role_source}",
+                "{} {} {} {plan_hint} {} {} {} {role_source}",
                 delegation_rule(DELEGATION_TOOL_RULE),
                 COORDINATION_RULE.get(locale),
                 STAGE_REPORT_RULE.get(locale),
                 TOOLS_RULE.get(locale),
                 ADMIN_TOOLS_RULE.get(locale),
+                PROTOTYPE_COMMANDS_RULE.get(locale),
             ),
             ToolScope::Worker => format!(
-                "{} {} {} {role_source}",
+                "{} {} {} {} {role_source}",
                 delegation_rule(DELEGATION_TOOL_RULE),
                 STAGE_REPORT_RULE.get(locale),
                 TOOLS_RULE.get(locale),
+                PROTOTYPE_COMMANDS_RULE.get(locale),
             ),
         },
         ToolPromptMode::VokiaCli => match scope {

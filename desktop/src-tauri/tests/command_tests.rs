@@ -362,15 +362,13 @@ fn command_domain_cobre_todos_os_commands_e_retorna_none_para_desconhecido() {
     assert_eq!(command_domain(""), None);
 }
 
-const COORDINATION_TOOLS: [&str; 8] = [
+const COORDINATION_TOOLS: [&str; 6] = [
     "mcp__vokia__backlog_archive_item",
     "mcp__vokia__backlog_restore_item",
     "mcp__vokia__backlog_delete_item",
     "mcp__vokia__get_orchestration",
     "mcp__vokia__list_agents",
     "mcp__vokia__list_movements",
-    "mcp__vokia__app_commands_list",
-    "mcp__vokia__app_command_call",
 ];
 
 #[test]

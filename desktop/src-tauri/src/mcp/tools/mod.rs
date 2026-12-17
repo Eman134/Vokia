@@ -23,7 +23,7 @@ pub(crate) use definitions::is_tool;
 pub use dispatch::call;
 use dispatch::result;
 use names::*;
-pub(super) use names::{APP_COMMAND_CALL, SHELL};
+pub(super) use names::{APP_COMMAND_CALL, SHELL, WORKER_COMMAND_DOMAINS};
 use schema::parse;
 pub(crate) use scope::visible;
 pub use scope::ToolScope;

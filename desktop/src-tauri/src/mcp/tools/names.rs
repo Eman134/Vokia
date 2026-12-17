@@ -95,16 +95,18 @@ pub(super) const COMMAND_DOMAINS: [&str; 12] = [
 
 // Administração do Vokia e manutenção do mapa ficam com quem coordena: cada definição a menos sai do contexto
 // de toda chamada à API dos demais agentes.
-pub(super) const COORDINATION_TOOLS: [&str; 8] = [
+pub(super) const COORDINATION_TOOLS: [&str; 6] = [
     BACKLOG_ARCHIVE_ITEM,
     BACKLOG_RESTORE_ITEM,
     BACKLOG_DELETE_ITEM,
     GET_ORCHESTRATION,
     LIST_AGENTS,
     LIST_MOVEMENTS,
-    APP_COMMANDS_LIST,
-    APP_COMMAND_CALL,
 ];
+
+// Comandos do app que quem executa uma etapa alcança por app_command_call: conteúdo do projeto (protótipos
+// e documentos, anexos, busca), sem administração do Vokia. Ações destrutivas seguem pedindo decisão ao usuário.
+pub(in crate::mcp) const WORKER_COMMAND_DOMAINS: [&str; 3] = ["artifacts", "attachments", "search"];
 
 pub(super) const OP_SET: &str = "set";
 
