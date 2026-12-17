@@ -70,7 +70,7 @@ const lightboxArtifact = ref<LinkedArtifact | null>(null)
 const hasVisibleElements = computed(
   () =>
     feed.timeline.length > 0 ||
-    inbox.permissions.value.length > 0 ||
+    inbox.hasCards.value ||
     pending.liveRuns.value.length > 0 ||
     pending.quietGroups.value.length > 0 ||
     (feed.screen.kind === 'triage' && backlog.triagingIds.size > 0) ||

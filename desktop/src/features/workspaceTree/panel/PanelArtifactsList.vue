@@ -2,10 +2,8 @@
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
-import { createArtifact } from '../../artifacts/artifactApi'
 import { useArtifacts } from '../../artifacts/useArtifacts'
 import { useProjects } from '../../projects/useProjects'
-import { defaultPrototypeBody } from '../../prototype/prototypeTypes'
 import { artifactTabKey } from '../store/panelTabs'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 
@@ -32,19 +30,6 @@ function kindShortLabel(kind: string): string {
   return 'Doc'
 }
 
-async function createQuickPrototype(): Promise<void> {
-  const projectId = projects.selected?.id
-  if (!projectId) return
-  const doc = await createArtifact(projectId, {
-    kind: 'prototipo',
-    title: t('prototype.defaultTitle'),
-    summary: t('prototype.defaultSummary'),
-    body: defaultPrototypeBody(),
-  })
-  await artifacts.load(projectId)
-  await tree.openArtifact(doc.id, { compact: true })
-}
-
 onMounted(() => {
   const projectId = projects.selected?.id
   if (projectId && artifacts.documents.length === 0) void artifacts.load(projectId)
@@ -53,19 +38,6 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-1 px-2">
-    <button
-      type="button"
-      data-testid="panel-new-prototype"
-      :class="[
-        'mb-1 flex h-7 w-full cursor-pointer items-center justify-center gap-1.5 rounded-sm border border-dashed border-line bg-paper text-caption font-medium text-accent transition-colors hover:border-accent hover:bg-accent-soft',
-        INK_FOCUS_CLASSES,
-      ]"
-      @click="createQuickPrototype"
-    >
-      <span>◈</span>
-      <span>{{ t('prototype.newButton') }}</span>
-    </button>
-
     <p v-if="visibleArtifacts.length === 0" class="px-2 py-4 text-center text-caption text-muted">
       {{ t('workspaceTree.emptyArtifacts') }}
     </p>

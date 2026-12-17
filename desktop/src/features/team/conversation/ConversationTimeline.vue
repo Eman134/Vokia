@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import ArtifactMiniPreview from '../../artifacts/preview/ArtifactMiniPreview.vue'
+import DecisionCard from '../../decisions/DecisionCard.vue'
+import { useDecisions } from '../../decisions/useDecisions'
 import { useProjects } from '../../projects/useProjects'
 import { agentName } from '../agents'
 import AutoPermissionGroup from '../AutoPermissionGroup.vue'
@@ -20,6 +22,19 @@ const emit = defineEmits<{ openArtifact: [artifact: LinkedArtifact] }>()
 const { t } = useI18n()
 const feed = useFeed()
 const projects = useProjects()
+const decisions = useDecisions()
+
+function decisionCardOf(decisionId: number) {
+  return (
+    decisions.cards.find((card) => card.decisionId === decisionId) ??
+    decisions.resolved.find((entry) => entry.decisionId === decisionId)?.card ??
+    null
+  )
+}
+
+function resolvedDecisionOf(decisionId: number) {
+  return decisions.resolved.find((entry) => entry.decisionId === decisionId)
+}
 </script>
 
 <template>
@@ -65,7 +80,13 @@ const projects = useProjects()
         </div>
       </div>
       <AutoPermissionGroup v-else-if="item.type === 'permissions'" :agent="item.agent" :results="item.results" />
-      <div v-else :data-message-key="messageKeyOf(item.entry)" :class="highlightedKey === messageKeyOf(item.entry) && HIGHLIGHT_MESSAGE_CLASSES">
+      <DecisionCard
+        v-else-if="item.type === 'decision' && decisionCardOf(item.decisionId)"
+        :card="decisionCardOf(item.decisionId)!"
+        :resolved="resolvedDecisionOf(item.decisionId)"
+        as-message
+      />
+      <div v-else-if="item.type === 'entry'" :data-message-key="messageKeyOf(item.entry)" :class="highlightedKey === messageKeyOf(item.entry) && HIGHLIGHT_MESSAGE_CLASSES">
         <MessageEntry :entry="item.entry" />
       </div>
     </li>

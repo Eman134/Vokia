@@ -64,7 +64,14 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     }
     return true
   })
-  const git = useGitStatus(context)
+  const otherScopeRoots = computed(() => {
+    const roots = new Set<string>()
+    if (projectRoot.value) roots.add(projectRoot.value)
+    for (const option of worktreeOptions.value) roots.add(option.path)
+    roots.delete(activeRoot.value)
+    return [...roots]
+  })
+  const git = useGitStatus(context, otherScopeRoots)
   const activeFile = useActiveFile(context)
   const editor = useEditorLayout()
   const tabs = useOpenFiles(activeFile, editor)
@@ -230,6 +237,8 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     gitStatusByPath: git.gitStatusByPath,
     changedFolders: git.changedFolders,
     changedCount: git.changedCount,
+    rootsWithDiffs: git.rootsWithDiffs,
+    hasAnyDiffs: git.hasAnyDiffs,
     activeFilePath: activeFile.activeFilePath,
     draggingFilePath: drag.draggingFilePath,
     dragPointer: drag.dragPointer,

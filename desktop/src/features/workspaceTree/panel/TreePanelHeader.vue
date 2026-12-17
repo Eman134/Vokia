@@ -21,6 +21,7 @@ const tree = useWorkspaceTree()
       <button
         v-if="tree.panelCategory === 'arquivos'"
         type="button"
+        class="relative"
         :class="[ICON_BTN_CLASSES, tree.onlyChanged ? ICON_BTN_ACTIVE_CLASSES : '']"
         :title="t('workspaceTree.onlyChanged')"
         :aria-label="t('workspaceTree.onlyChanged')"
@@ -33,6 +34,12 @@ const tree = useWorkspaceTree()
           <circle cx="11" cy="12" r="1.5" />
           <path d="M5 5.5v7M11 10.5V6a2 2 0 0 0-2-2H7" />
         </svg>
+        <span
+          v-if="tree.changedCount > 0"
+          class="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-danger"
+          data-testid="workspace-tree-diff-dot"
+          aria-hidden="true"
+        />
       </button>
 
       <button

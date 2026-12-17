@@ -65,6 +65,12 @@ export interface VokiaDecision {
   channelId?: number
 }
 
+export interface VokiaDecisionResolved {
+  type: 'decision-resolved'
+  id: number
+  answer?: string
+}
+
 export interface VokiaRequestSettled {
   type: 'request-settled'
   runId: number

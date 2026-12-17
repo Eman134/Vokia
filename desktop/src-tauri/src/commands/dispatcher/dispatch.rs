@@ -78,12 +78,15 @@ pub async fn dispatch_for_project(
             let project_id = bound_project_id
                 .or_else(|| arguments.get("projectId").and_then(Value::as_i64))
                 .unwrap_or(0);
-            let is_bypass = app.state::<AppState>().permissions.mode(project_id)
-                == crate::permissions::ExecutionMode::Bypass;
-            if !is_bypass {
+            let state = app.state::<AppState>();
+            let is_bypass =
+                state.permissions.mode(project_id) == crate::permissions::ExecutionMode::Bypass;
+            let has_approved_retry =
+                !is_bypass && command_consent::consume_approved_retry(&state, project_id, canonical, &arguments);
+            if !is_bypass && !has_approved_retry {
                 let outcome = command_consent::request_confirmation(
                     app,
-                    &app.state::<AppState>(),
+                    &state,
                     agent,
                     project_id,
                     canonical,
@@ -100,6 +103,11 @@ pub async fn dispatch_for_project(
                 .map_err(|error| error.to_string());
                 return Some(outcome);
             }
+            let result = run(app, caller, bound_project_id, canonical, arguments.clone()).await;
+            if has_approved_retry && result.is_err() {
+                command_consent::grant_approved_retry(&state, project_id, canonical, &arguments);
+            }
+            return Some(result);
         }
     }
     Some(run(app, caller, bound_project_id, canonical, arguments).await)

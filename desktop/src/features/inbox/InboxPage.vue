@@ -61,6 +61,10 @@ const blockingErrors = computed(() => {
     .reverse()
 })
 
+function isTopLevelReviewItem(item: BacklogItem): boolean {
+  return item.column === 'In review' && !item.parent
+}
+
 async function loadCrossProjectReviews(): Promise<void> {
   if (!allProjects.value) {
     const active = projects.selected
@@ -71,7 +75,7 @@ async function loadCrossProjectReviews(): Promise<void> {
     try {
       const snap = await fetchBacklog(active.id)
       reviewCards.value = snap.items
-        .filter((item) => item.column === 'In review')
+        .filter(isTopLevelReviewItem)
         .map((item) => ({ projectId: active.id, projectName: active.name, item }))
     } catch {
       reviewCards.value = []
@@ -83,7 +87,7 @@ async function loadCrossProjectReviews(): Promise<void> {
       try {
         const snap = await fetchBacklog(proj.id)
         return snap.items
-          .filter((item) => item.column === 'In review')
+          .filter(isTopLevelReviewItem)
           .map((item) => ({ projectId: proj.id, projectName: proj.name, item }))
       } catch {
         return []

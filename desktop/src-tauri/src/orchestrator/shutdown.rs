@@ -20,6 +20,9 @@ pub fn graceful_shutdown(app: &AppHandle, state: &AppState) -> ShutdownReport {
     if let Ok(mut pending) = state.pending_command_confirmations.lock() {
         pending.clear();
     }
+    if let Ok(mut retries) = state.approved_command_retries.lock() {
+        retries.clear();
+    }
     let pending_decisions = state
         .decisions
         .lock()

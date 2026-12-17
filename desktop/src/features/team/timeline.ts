@@ -29,11 +29,13 @@ export type TimelineItem =
   | { type: 'permissions'; key: string; agent: Agent; results: FeedPermissionResult[] }
   | { type: 'task-run'; key: string; executionId: number }
   | { type: 'artifact'; key: string; artifact: LinkedArtifact }
+  | { type: 'decision'; key: string; decisionId: number }
 
-// Item que não vem do feed (card de execução, artefato gerado): entra na linha do tempo pela hora dele.
+// Item que não vem do feed (card de execução, artefato gerado, decisão): entra na linha do tempo pela hora dele.
 export type TimelineExtra =
   | { time: number; item: { type: 'task-run'; key: string; executionId: number } }
   | { time: number; item: { type: 'artifact'; key: string; artifact: LinkedArtifact } }
+  | { time: number; item: { type: 'decision'; key: string; decisionId: number } }
 
 export interface ExecutionWindow {
   id: number
@@ -337,7 +339,12 @@ export function buildTimeline(
   const occurrence = new Map<string, number>()
   let nextExtra = 0
   const flushExtrasUntil = (time: number) => {
-    while (nextExtra < extras.length && extras[nextExtra]!.time <= time) {
+    while (
+      nextExtra < extras.length &&
+      (extras[nextExtra]!.item.type === 'decision'
+        ? extras[nextExtra]!.time < time
+        : extras[nextExtra]!.time <= time)
+    ) {
       items.push(extras[nextExtra]!.item)
       nextExtra += 1
     }

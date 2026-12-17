@@ -367,6 +367,12 @@ pub enum VokiaEvent {
         channel_id: Option<i64>,
     },
     #[serde(rename_all = "camelCase")]
+    DecisionResolved {
+        id: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        answer: Option<String>,
+    },
+    #[serde(rename_all = "camelCase")]
     PlanUsage {
         five_hour: UsageWindow,
         seven_day: UsageWindow,
