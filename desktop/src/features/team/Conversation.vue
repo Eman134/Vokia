@@ -37,9 +37,9 @@ import { useFeed } from './useFeed'
 import { useLogs } from './useLogs'
 import { useQueueItems } from './useQueueItems'
 
-const PANEL_CLASSES = 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-paper min-h-[20rem] md:min-h-0 lg:flex-[1_1_420px]'
+const PANEL_CLASSES = 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-paper min-h-[20rem] @2xl/page:min-h-0 @3xl/page:flex-[1_1_420px]'
 // overflow-anchor desligado: useVirtualTimeline já compensa o scroll e o ancoramento do navegador duplicaria o ajuste.
-const BODY_CLASSES = `[overflow-anchor:none] flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-1.5 sm:px-3 md:px-4 md:py-2 ${HIDDEN_SCROLLBAR_CLASSES}`
+const BODY_CLASSES = `[overflow-anchor:none] flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-1.5 @lg/page:px-3 @2xl/page:px-4 @2xl/page:py-2 ${HIDDEN_SCROLLBAR_CLASSES}`
 const JUMP_TO_END_ICON = 'M8 3.5v9M4 8.5L8 12.5 12 8.5'
 const JUMP_TO_END_BUTTON_CLASSES = `absolute bottom-4 right-5 z-20 inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-ink shadow-paper transition-colors hover:border-graphite hover:bg-surface-2 ${INK_FOCUS_CLASSES}`
 const LOAD_OLDER_BUTTON_CLASSES = `cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-small font-medium text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none ${INK_FOCUS_CLASSES}`

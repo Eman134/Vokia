@@ -1,3 +1,4 @@
+pub(crate) mod agent_sections;
 pub(crate) mod agents;
 pub(crate) mod artifact_versions;
 pub(crate) mod artifacts;

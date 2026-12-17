@@ -30,11 +30,16 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   const showHidden = ref(false)
   const filterQuery = ref('')
   const scopeSelection = ref<WorkspaceScopeSelection>({ kind: 'auto' })
+  const missingWorktrees = ref<Set<string>>(new Set())
 
   const projectId = computed(() => projects.selected?.id ?? null)
   const projectName = computed(() => projects.selected?.name ?? '')
   const projectRoot = computed(() => projects.selected?.path?.trim() ?? '')
-  const worktreeOptions = computed<WorkspaceWorktreeOption[]>(() => buildWorktreeOptions(backlog.items, projectRoot.value, feed.screen))
+  const worktreeOptions = computed<WorkspaceWorktreeOption[]>(() =>
+    buildWorktreeOptions(backlog.items, projectRoot.value, feed.screen).filter(
+      (option) => !missingWorktrees.value.has(option.path),
+    ),
+  )
   const activeWorktree = computed(() => resolveActiveWorktree(worktreeOptions.value, scopeSelection.value))
   const hasWorktrees = computed(() => worktreeOptions.value.length > 0)
   const usingWorktree = computed(() => activeWorktree.value !== null)
@@ -43,9 +48,22 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   const available = computed(() => projectId.value !== null && activeRoot.value.length > 0)
   const context = { projectId, activeRoot }
 
+  watch(projectId, () => {
+    missingWorktrees.value = new Set()
+  })
+
   const panel = usePanelLayout(available)
   const visible = computed(() => available.value && (panel.open.value || panel.pinned.value))
-  const directories = useTreeDirectories(context, showHidden)
+  const directories = useTreeDirectories(context, showHidden, (missingRoot) => {
+    if (!usingWorktree.value || missingRoot !== activeRoot.value) return false
+    const next = new Set(missingWorktrees.value)
+    next.add(missingRoot)
+    missingWorktrees.value = next
+    if (scopeSelection.value.kind === 'worktree') {
+      scopeSelection.value = { kind: 'auto' }
+    }
+    return true
+  })
   const git = useGitStatus(context)
   const activeFile = useActiveFile(context)
   const editor = useEditorLayout()

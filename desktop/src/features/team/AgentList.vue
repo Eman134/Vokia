@@ -51,9 +51,9 @@ const THREAD_CATEGORY_COLOR: Record<ThreadCategoryKey, string> = {
   done: 'text-ok',
 }
 const PANEL_BASE_CLASSES =
-  'relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden border-r border-line px-2 py-2 max-md:max-h-[42vh] md:max-w-[calc(100%-16rem)]'
-const PANEL_DEFAULT_WIDTH_CLASSES = 'md:w-48 lg:w-56 xl:w-64'
-const PANEL_CUSTOM_WIDTH_CLASSES = 'md:w-[var(--sidebar-width)]'
+  'relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden border-r border-line px-2 py-2 @max-2xl/page:max-h-[42vh] @max-2xl/page:border-r-0 @max-2xl/page:border-b @2xl/page:max-w-[calc(100%-16rem)]'
+const PANEL_DEFAULT_WIDTH_CLASSES = '@2xl/page:w-48 @4xl/page:w-56 @5xl/page:w-64'
+const PANEL_CUSTOM_WIDTH_CLASSES = '@2xl/page:w-[var(--sidebar-width)]'
 const QUEUE_BADGE_CLASSES =
   'absolute right-1.5 top-1 grid min-w-4 place-items-center rounded-full bg-accent-soft px-1 text-tiny font-semibold text-accent'
 const CARD_CLASSES = `flex w-full cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 pr-7 text-left ${INK_FOCUS_CLASSES}`
@@ -249,7 +249,7 @@ function closeChannelDialog(): void {
   >
     <button
       type="button"
-      class="mb-2 flex w-full items-center justify-between text-small font-semibold text-muted md:hidden"
+      class="mb-2 flex w-full items-center justify-between text-small font-semibold text-muted @2xl/page:hidden"
       :aria-expanded="!stripCollapsed"
       @click="toggleStrip"
     >
@@ -264,7 +264,7 @@ function closeChannelDialog(): void {
       :aria-valuemax="MAX_SIDEBAR_WIDTH"
       :aria-valuenow="customWidth ?? undefined"
       tabindex="0"
-      class="group absolute inset-y-0 right-0 z-10 flex w-2 cursor-col-resize touch-none select-none justify-end outline-none max-md:hidden focus-visible:bg-accent/15"
+      class="group absolute inset-y-0 right-0 z-10 flex w-2 cursor-col-resize touch-none select-none justify-end outline-none @max-2xl/page:hidden focus-visible:bg-accent/15"
       @pointerdown="startResize"
       @dblclick="resetWidth"
       @keydown="onResizeKeyDown"
@@ -274,7 +274,7 @@ function closeChannelDialog(): void {
         :class="isResizing ? 'bg-accent' : 'bg-transparent group-hover:bg-accent/60 group-focus-visible:bg-accent'"
       />
     </div>
-    <div :class="['flex min-h-0 flex-1 flex-col', stripCollapsed && 'max-md:hidden']">
+    <div :class="['flex min-h-0 flex-1 flex-col', stripCollapsed && '@max-2xl/page:hidden']">
       <div
         role="tablist"
         :aria-label="t('team.sidebar.switchTabsAria')"

@@ -38,7 +38,7 @@ const { graph, loading, error, showAll, selectedNodeId, kindFilter, staleEvidenc
     <UiEmpty v-else-if="!hasNodes && !loading" class="px-4.5 pb-6" :title="t('memory.sample.graphEmptyTitle')" :text="t('memory.graphPanel.emptyText')" />
 
     <template v-else-if="hasNodes">
-      <div class="flex min-h-0 flex-1 flex-col border-t border-line lg:flex-row">
+      <div class="flex min-h-0 flex-1 flex-col border-t border-line @3xl/page:flex-row">
         <ContextGraphCanvas
           ref="canvas"
           v-model:selected-node-id="selectedNodeId"

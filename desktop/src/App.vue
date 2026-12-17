@@ -243,7 +243,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <AppTopBar v-if="showTopBar" />
         <div ref="editorAreaRef" class="relative flex min-h-0 min-w-0 flex-1">
-          <div v-show="!isEditorFull && !terminalsTabActive" class="flex min-h-0 min-w-0 flex-1">
+          <div v-show="!isEditorFull && !terminalsTabActive" class="@container/page flex min-h-0 min-w-0 flex-1">
             <template v-if="pageViews">
               <component :is="view" v-for="(view, index) in pageViews" :key="index" />
             </template>

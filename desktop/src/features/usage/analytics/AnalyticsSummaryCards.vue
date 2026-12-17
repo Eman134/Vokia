@@ -16,7 +16,7 @@ const integer = useIntegerFormat()
 </script>
 
 <template>
-  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+  <div class="grid grid-cols-1 gap-3 @lg/page:grid-cols-2 @4xl/page:grid-cols-4">
     <article :class="CARD_CLASSES">
       <p class="text-caption text-muted">{{ t('usage.analytics.totalTokens') }}</p>
       <p :class="VALUE_CLASSES" class="text-ink">{{ formatTokenCount(data.totals.totalTokens) }}</p>

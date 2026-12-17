@@ -53,6 +53,21 @@ pub(crate) fn inject_vokia_cli_env(command: &mut Command, session: &McpSession, 
     );
 }
 
+/// Injeta `VOKIA_URL`, `VOKIA_TOKEN`, `VOKIA_LOCALE` e, se o binário existir, `VOKIA_CLI` + `PATH`
+/// sempre que houver uma sessão MCP ativa, permitindo uso de `vokia-cli` também em provedores MCP.
+pub(crate) fn inject_optional_vokia_env(command: &mut Command, mcp: Option<&McpSession>) {
+    let Some(session) = mcp else {
+        return;
+    };
+    if let Some(cli_path) = resolve_vokia_cli_path() {
+        inject_vokia_cli_env(command, session, &cli_path);
+    } else {
+        command.env("VOKIA_URL", session.url());
+        command.env("VOKIA_LOCALE", session.locale().tag());
+        command.env("VOKIA_TOKEN", session.token());
+    }
+}
+
 pub(crate) fn inject_vokia_cli_env_parts(
     command: &mut Command,
     url: &str,

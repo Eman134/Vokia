@@ -25,7 +25,8 @@ pub(super) use cli_process::run_cli_process;
 pub(in crate::orchestrator) use provider::ProviderAdapter;
 pub(crate) use runtime_pool::{test_persistent_provider, AdapterRuntimePool};
 pub(crate) use vokia_cli::{
-    inject_vokia_cli_env, inject_vokia_cli_env_parts, resolve_vokia_cli_path,
+    inject_optional_vokia_env, inject_vokia_cli_env, inject_vokia_cli_env_parts,
+    resolve_vokia_cli_path,
 };
 
 #[cfg(test)]

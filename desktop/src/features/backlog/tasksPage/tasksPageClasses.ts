@@ -5,7 +5,7 @@ import { PAGE_INSET_CLASSES } from '../../../ui/pageLayout'
 export const PAGE_CLASSES = `@container flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto @[40rem]:gap-3 @[40rem]:overflow-hidden ${PAGE_INSET_CLASSES} @[40rem]:pb-0`
 export const FILTER_ROW_CLASSES = 'flex flex-wrap items-center justify-between gap-2'
 export const SEARCH_INPUT_CLASSES =
-  'h-8 w-full min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-muted focus:border-ink focus:outline-none sm:max-w-xs'
+  'h-8 w-full min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-muted focus:border-ink focus:outline-none @lg/page:max-w-xs'
 export const FILTER_SELECT_CLASSES =
   'h-8 w-full cursor-pointer rounded-md border border-line bg-surface px-2 text-caption text-ink focus:border-ink focus:outline-none'
 export const CLEAR_BUTTON_CLASSES = 'cursor-pointer rounded-md border border-line bg-surface-2 text-caption text-muted hover:text-ink'

@@ -26,7 +26,7 @@ const dailyRows = computed(() => [...props.data.daily].reverse().map((row) => da
 </script>
 
 <template>
-  <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+  <div class="grid grid-cols-1 gap-4 @4xl/page:grid-cols-2">
     <section :class="SECTION_CARD_CLASSES">
       <h2 :class="SECTION_TITLE_CLASSES">{{ t('usage.analytics.byAgentTitle') }}</h2>
       <UiTable :columns="agentColumns(t)" :rows="agentRows" :min-width="NARROW_TABLE_MIN_WIDTH">

@@ -1,3 +1,5 @@
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import {
@@ -5,6 +7,7 @@ import {
   makeSectionId,
   normalizeSectionName,
   readStoredSections,
+  sanitizeSectionsState,
   writeStoredSections,
   type AgentSection,
   type AgentSectionsState,
@@ -17,10 +20,37 @@ export const useAgentSections = defineStore('agentSections', () => {
   const assignments = computed<Readonly<Record<string, string>>>(() => state.value.assignments)
   const hasSections = computed(() => state.value.sections.length > 0)
 
-  function commit(next: AgentSectionsState): void {
+  function applyLocal(next: AgentSectionsState): void {
     state.value = next
     writeStoredSections(next)
   }
+
+  function commit(next: AgentSectionsState): void {
+    applyLocal(next)
+    void invoke<AgentSectionsState>('save_agent_sections', { state: next }).catch((error) => {
+      console.warn('[agentSections] failed to sync to backend:', error)
+    })
+  }
+
+  async function syncFromBackend(): Promise<void> {
+    try {
+      const remote = sanitizeSectionsState(await invoke<AgentSectionsState>('get_agent_sections'))
+      const remoteEmpty = remote.sections.length === 0 && Object.keys(remote.assignments).length === 0 && !remote.defaultSeeded
+      const localHasData = state.value.sections.length > 0 || Object.keys(state.value.assignments).length > 0
+      if (remoteEmpty && localHasData) {
+        await invoke<AgentSectionsState>('save_agent_sections', { state: state.value })
+        return
+      }
+      applyLocal(remote)
+    } catch {
+      // Ignora em ambiente sem Tauri (ex.: testes unitários).
+    }
+  }
+
+  void syncFromBackend()
+  void listen<AgentSectionsState>('agent-sections-changed', (event) => {
+    applyLocal(sanitizeSectionsState(event.payload))
+  }).catch(() => {})
 
   function createSection(rawName: string): AgentSection | null {
     const name = normalizeSectionName(rawName)

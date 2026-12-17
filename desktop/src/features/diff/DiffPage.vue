@@ -31,7 +31,7 @@ const { error, changes } = page
     <div v-else-if="!changes.isGitRepo.value" class="flex flex-1 items-center justify-center">
       <UiEmpty :title="t('diffPage.notGitRepo')" />
     </div>
-    <div v-else class="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[310px_minmax(0,1fr)]">
+    <div v-else class="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-4 @3xl/page:grid-cols-[290px_minmax(0,1fr)] @3xl/page:grid-rows-1 @5xl/page:grid-cols-[320px_minmax(0,1fr)]">
       <DiffSidebar :page="page" />
       <DiffLinesPane :page="page" />
     </div>

@@ -9,8 +9,23 @@ function withItem(set: Set<string>, item: string, present: boolean): Set<string>
   return next
 }
 
+function isMissingRootError(error: unknown): boolean {
+  const message = String(error).toLowerCase()
+  return (
+    message.includes('os error 2') ||
+    message.includes('enoent') ||
+    message.includes('no such file') ||
+    message.includes('cannot find') ||
+    message.includes('não pode encontrar')
+  )
+}
+
 // Pastas carregadas sob demanda: só as expandidas são lidas, e o recarregamento repete exatamente essas.
-export function useTreeDirectories(context: WorkspaceContext, showHidden: Ref<boolean>) {
+export function useTreeDirectories(
+  context: WorkspaceContext,
+  showHidden: Ref<boolean>,
+  onRootMissing?: (rootPath: string) => boolean,
+) {
   const childrenByDir = ref<Record<string, WorkspaceDirEntry[]>>({})
   const expandedDirs = ref<Set<string>>(new Set())
   const loadingDirs = ref<Set<string>>(new Set())
@@ -25,6 +40,10 @@ export function useTreeDirectories(context: WorkspaceContext, showHidden: Ref<bo
       childrenByDir.value = { ...childrenByDir.value, [relativePath]: entries }
       dirError.value = null
     } catch (error) {
+      if (relativePath === '' && isMissingRootError(error) && onRootMissing?.(target.rootPath)) {
+        dirError.value = null
+        return
+      }
       dirError.value = String(error)
     } finally {
       loadingDirs.value = withItem(loadingDirs.value, relativePath, false)

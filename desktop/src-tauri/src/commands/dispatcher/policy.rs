@@ -123,6 +123,7 @@ pub(super) const fn default_policy_for(name: &str) -> CommandPolicy {
         "prototype_find_layers",
         "read_attachment_preview",
         "list_agents",
+        "get_agent_sections",
         "available_providers",
         "list_temporary_overrides",
         "role_list",

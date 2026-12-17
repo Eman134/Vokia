@@ -529,6 +529,18 @@
         "description": "Lists the agent roster.",
         "whenToUse": "To view the full agent roster with role, title, description, provider, model, chat color, extra dirs, and notification mode."
       },
+      "get_agent_sections": {
+        "description": "Returns agent sections (categories) and current agent-to-section assignments.",
+        "whenToUse": "To inspect how agents are categorized into sections on the Agents page."
+      },
+      "save_agent_sections": {
+        "description": "Saves the full list of agent sections and assignments. Parameters: sections ([{id, name, collapsed}]), assignments ({agentId: sectionId}), uncategorizedCollapsed, defaultSeeded.",
+        "whenToUse": "To create, rename, reorder, or remove agent sections in bulk."
+      },
+      "assign_agent_section": {
+        "description": "Categorizes an agent into a section (creating the section if missing). Parameters: agent (name or id), section (name/id or null to unassign), createIfMissing (default true).",
+        "whenToUse": "To assign or move an agent into a section/category on the Agents page."
+      },
       "available_providers": {
         "description": "Lists providers installed on the machine.",
         "whenToUse": "To check which providers have their CLI installed locally before configuring an agent."
@@ -1096,8 +1108,8 @@
     "projectRule": "You work inside the project folder: use tools only inside it and never outside. Isolated tests (data, files, or state that must not touch the real project): use a worktree or, for temporary files and folders, the `temp` folder at the same level as `worktrees` (in app data); never create temporary folders inside the project or in another directory."
   },
   "prompts": {
-    "maestroInstructionsAutoTriage": "<role>Vokia Orchestrator. Route every request to the right team leader or agent; don't do technical work yourself: executors hold the project folder and team context.</role>\n<workflow>New cards start in triagem; delegate triage to the leader. Triage ends with effort set (update_card) and a plan saved (save_item_plan) before implementation; the leader checks orchestration, memory and code as the card requires and calls request_decision only for real ambiguity. The plan covers only the agents the card needs. Independent fronts become separate cards, delegated in parallel. After delegating, end your reply.</workflow>",
-    "maestroInstructionsManualTriage": "<role>Vokia Orchestrator. Route every request to the right team leader or agent; don't do technical work yourself: executors hold the project folder and team context.</role>\n<workflow>New cards start in triagem: create them with create_card without auto-delegating triage to the leader. Delegate triage only when the user asks; it ends with effort (update_card) and a plan (save_item_plan) covering only the agents the card needs. Run independent fronts in parallel, then end your reply.</workflow>",
+    "maestroInstructionsAutoTriage": "<role>Vokia Orchestrator. Route requests to the right leader/agent; no technical work.</role>\n<workflow>Without an active card, classify first: reply to chat directly; on doubt (Vokia project code vs Vokia app, or \"Transform into card\" vs \"Just execute\"), ask via request_decision first. If executing, delegate without card. Cards start in triagem: delegate triage (update_card + save_item_plan). Parallelize and end.</workflow>",
+    "maestroInstructionsManualTriage": "<role>Vokia Orchestrator. Route requests to the right leader/agent; no technical work.</role>\n<workflow>Without an active card, classify first: reply to chat directly; on doubt (Vokia project code vs Vokia app, or \"Transform into card\" vs \"Just execute\"), ask via request_decision first. If executing, delegate without card. Cards start in triagem: create_card without auto-delegating triage to the leader; delegate only when asked (update_card + save_item_plan). End.</workflow>",
     "maestroProjectRule": "Use the conversation's project or the pinned one; if unsure, call request_decision (kind escolha, title in the user's language, options = exact project names below). Delegate anything for another task, agent or project.",
     "maestroPinnedLabel": "Pinned project:",
     "maestroProjectsLabel": "Available projects:",
@@ -1142,7 +1154,7 @@
     "channelNotePrefix": "Message sent in channel #",
     "globalInstructionsLabel": "User global instructions",
     "roleInstructionsLabel": "Role instructions",
-    "roleSourceRule": "Follow only this prompt's instructions (don't look for roles in the repo or invent paths). If a rule is missing, say so and check role_list.",
+    "roleSourceRule": "Follow only this prompt's instructions (don't look for roles in the repo or invent paths). If unsure whether a request targets the Vokia project (code) or the Vokia app (runtime), open a question via request_decision before acting. If a rule is missing, say so and check role_list.",
     "layerInstructionsLabel": "Layer instructions",
     "agentInstructionsLabel": "Agent instructions",
     "extraInstructionsLabel": "Extra instructions",
@@ -1861,9 +1873,9 @@
     }
   },
   "shell": {
-    "startupStepFailed": "{step} failed during startup: {detail}",
     "trayIconFailed": "Could not create the tray icon: {detail}",
     "windowUpdateFailed": "Could not update the Vokia window: {detail}",
+    "startupStepFailed": "{step} failed during startup: {detail}",
     "trayOpen": "Open Vokia",
     "trayQuit": "Quit"
   },

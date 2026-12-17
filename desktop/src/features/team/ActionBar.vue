@@ -50,7 +50,7 @@ const ULTRA_EXPANDED_WIDTH_CLASS = 'w-full max-w-3xl'
 const NARROW_GAP_CLASS = 'max-sm:gap-1.5'
 // Abaixo de sm a coluna do trilho deixaria a pílula estreita demais para os controles: ela passa a ocupar a janela com 16 px de margem.
 const NARROW_WRAP_CLASS = 'max-sm:left-4 max-sm:right-4'
-const CONVERSATION_EXPANDED_WIDTH_CLASS = 'w-fit max-w-[calc(100vw-2rem)]'
+const CONVERSATION_EXPANDED_WIDTH_CLASS = 'w-fit max-w-full'
 const CONTENT_WIDTH_CLASS = 'w-fit max-w-full'
 
 const emit = defineEmits<{
@@ -422,7 +422,7 @@ function onPointerLeave(): void {
         />
         <div
           v-else-if="expanded && !flow.active && !inlinePermission"
-          class="flex min-w-0 items-center gap-1"
+          class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden"
           data-testid="action-bar-conversation-tools"
         >
           <span class="mx-0.5 h-4 w-px shrink-0 bg-line" aria-hidden="true" />
@@ -441,11 +441,12 @@ function onPointerLeave(): void {
           </button>
           <template v-if="quickThreads.length > 0">
             <span class="mx-0.5 h-4 w-px shrink-0 bg-line max-md:hidden" aria-hidden="true" />
-            <button
-              v-for="thread in quickThreads"
-              :key="thread.itemId"
-              type="button"
-              class="hidden h-7 max-w-36 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-tiny font-medium transition-colors md:inline-flex"
+            <div class="hidden min-w-0 items-center gap-1 overflow-hidden md:flex">
+              <button
+                v-for="thread in quickThreads"
+                :key="thread.itemId"
+                type="button"
+                class="inline-flex h-7 min-w-14 max-w-36 shrink cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-tiny font-medium transition-colors"
               :class="
                 feed.screen.kind === 'thread' && feed.screen.itemId === thread.itemId
                   ? 'border-ink/25 bg-surface-2 text-ink shadow-seg'
@@ -467,8 +468,9 @@ function onPointerLeave(): void {
                 "
                 aria-hidden="true"
               />
-              <span class="truncate">{{ thread.title }}</span>
-            </button>
+                <span class="truncate">{{ thread.title }}</span>
+              </button>
+            </div>
           </template>
           <span class="mx-0.5 h-4 w-px shrink-0 bg-line" aria-hidden="true" />
           <button

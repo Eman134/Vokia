@@ -22,13 +22,13 @@ import { useRoles } from './useRoles'
 
 const LIST_CLASSES = 'flex w-full min-w-0 flex-col gap-2.5 rounded-md bg-surface p-4'
 const FICHA_CLASSES =
-  'flex w-full min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-4 lg:sticky lg:top-0'
+  'flex w-full min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-4 @3xl/page:sticky @3xl/page:top-0'
 const ROW_BASE_CLASSES = 'flex cursor-pointer flex-col gap-0.5 rounded-md border-[1.5px] px-3 py-2 text-left'
 const ROW_ACTIVE_CLASSES = HAND_SELECTED_CLASSES
 const ROW_INACTIVE_CLASSES = 'border-transparent hover:bg-hover'
 const NAME_CLASSES = 'truncate text-control font-semibold text-ink'
 const COLUMNS_CLASSES =
-  'grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-4 overflow-y-auto pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,460px)]'
+  'grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-4 overflow-y-auto pb-16 @3xl/page:grid-cols-[minmax(0,1fr)_minmax(0,360px)] @5xl/page:grid-cols-[minmax(0,1fr)_minmax(0,440px)]'
 const BODY_CLASSES = 'whitespace-pre-wrap text-body leading-relaxed text-ink'
 
 const { t } = useI18n()

@@ -57,7 +57,7 @@ const overrides = useTemporaryOverrides()
       </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+    <div class="grid grid-cols-1 gap-2 @sm/page:grid-cols-2">
       <label class="flex flex-col gap-0.5">
         <span :class="LABEL_CLASSES">{{ t('agents.panel.nameLabel') }}</span>
         <input v-model="editing.draft.value.name" type="text" :class="IDENTITY_INPUT_CLASSES" :disabled="agent.builtin" @input="editing.scheduleIdentitySave()" />

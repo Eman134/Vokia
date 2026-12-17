@@ -22,7 +22,7 @@ const kindLabel = useKindLabels()
 </script>
 
 <template>
-  <aside class="flex w-full flex-col gap-3 border-t border-line bg-surface p-4 lg:w-80 lg:border-t-0 lg:border-l" data-testid="context-graph-node-details">
+  <aside class="flex w-full flex-col gap-3 border-t border-line bg-surface p-4 @3xl/page:w-80 @3xl/page:border-t-0 @3xl/page:border-l" data-testid="context-graph-node-details">
     <div class="flex items-start justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="inline-flex items-center gap-1 rounded-sm border border-ink/20 px-1.5 py-0.5 text-tiny font-semibold text-mark-ink" :style="{ backgroundColor: nodeColor(node) }">
