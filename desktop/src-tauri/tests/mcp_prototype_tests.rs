@@ -212,3 +212,37 @@ fn prototipo_nasce_com_frame_de_design_que_vale_para_todas_as_telas() {
     assert!(base < main.find("--p-accent: #123456").unwrap(), "o bloco do frame de design vem depois dos tokens");
 
 }
+
+fn flow_warnings(world: &World, who: &Caller, id: &str) -> Vec<String> {
+    let read = ok(world, who, "prototype_read_layers", json!({ "id": id }));
+    read["flowWarnings"].as_array().expect("flowWarnings").iter().map(|item| item.as_str().unwrap_or_default().to_string()).collect()
+}
+
+#[test]
+fn auditoria_de_fluxo_aponta_tela_solta_sem_saida_e_ancora_morta_e_fica_limpa_quando_ligado() {
+    let world = world();
+    let project = world.project("proto_flow");
+    let argo = world.leader(project);
+    let id = prototype(&world, &argo);
+    assert!(flow_warnings(&world, &argo, &id).is_empty(), "uma tela só não tem fluxo a auditar");
+
+    let put = ok(&world, &argo, "prototype_put_frame", json!({
+        "id": id, "frameId": "tela-2", "title": "Detalhe",
+        "html": "<!DOCTYPE html><html><body><a href=\"#\">Voltar</a><a href=\"https://x.test/a\">Ajuda</a></body></html>"
+    }));
+    let warnings = put["warnings"].to_string();
+    assert!(warnings.contains("data-go-to") && warnings.contains('1'), "âncora com href=\"#\" deveria avisar uma vez: {warnings}");
+
+    let flow = flow_warnings(&world, &argo, &id).join("\n");
+    assert!(flow.contains("#tela-2"), "tela que ninguém alcança deveria ser apontada: {flow}");
+    assert!(flow.contains("#frame-main") && flow.contains("#tela-2"), "telas sem saída deveriam ser listadas: {flow}");
+    assert!(!flow.contains("frame-design"), "o frame de design não é tela: {flow}");
+
+    ok(&world, &argo, "prototype_patch_frame", json!({
+        "id": id, "frameId": "frame-main", "operations": [{ "op": "append", "html": "<a data-go-to=\"tela-2\">Abrir</a>" }]
+    }));
+    ok(&world, &argo, "prototype_patch_frame", json!({
+        "id": id, "frameId": "tela-2", "operations": [{ "op": "replace", "find": "<a href=\"#\">Voltar</a>", "html": "<a data-go-to=\"frame-main\">Voltar</a>" }]
+    }));
+    assert!(flow_warnings(&world, &argo, &id).is_empty(), "fluxo ligado nos dois sentidos fica limpo");
+}

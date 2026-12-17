@@ -3,7 +3,7 @@ use crate::i18n::{format, Locale};
 pub(super) const MAX_FRAMES: usize = 24;
 pub(super) const MAX_FRAME_HTML_BYTES: usize = 256 * 1024;
 const NEAR_LIMIT_BYTES: usize = MAX_FRAME_HTML_BYTES * 4 / 5;
-const MAX_REPORTED_TAGS: usize = 6;
+pub(super) const MAX_REPORTED_TAGS: usize = 6;
 
 const VOID_TAGS: &[&str] = &[
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
@@ -14,15 +14,15 @@ const AUTO_CLOSED_TAGS: &[&str] = &[
 ];
 const RAW_TEXT_TAGS: &[&str] = &["script", "style", "textarea", "title"];
 
-struct Tag {
-    name: String,
-    closing: bool,
+pub(super) struct Tag {
+    pub(super) name: String,
+    pub(super) closing: bool,
     self_closing: bool,
-    attrs: String,
+    pub(super) attrs: String,
 }
 
 // Varre tags sem montar árvore: basta para apontar o que ficou aberto num HTML escrito em partes.
-fn scan_tags(html: &str) -> Vec<Tag> {
+pub(super) fn scan_tags(html: &str) -> Vec<Tag> {
     let lower = html.to_ascii_lowercase();
     let bytes = lower.as_bytes();
     let mut tags = Vec::new();
@@ -82,7 +82,7 @@ fn unclosed_tags(tags: &[Tag]) -> (Vec<String>, Vec<String>) {
     (open, stray)
 }
 
-fn attr_value<'a>(attrs: &'a str, name: &str) -> Option<&'a str> {
+pub(super) fn attr_value<'a>(attrs: &'a str, name: &str) -> Option<&'a str> {
     let lower = attrs.to_ascii_lowercase();
     let pos = lower.find(&format!("{name}="))?;
     let rest = &attrs[pos + name.len() + 1..];
@@ -125,6 +125,14 @@ pub(super) fn lint_frame_html(locale: Locale, html: &str, frame_ids: &[String]) 
                 warnings.push(format(locale, "prototype.lint.missingGoTo", &[("target", target)]));
             }
         }
+    }
+    let dead_anchors = tags
+        .iter()
+        .filter(|tag| !tag.closing && tag.name == "a" && attr_value(&tag.attrs, "data-go-to").is_none())
+        .filter(|tag| attr_value(&tag.attrs, "href").is_none_or(|href| matches!(href.trim(), "" | "#")))
+        .count();
+    if dead_anchors > 0 {
+        warnings.push(format(locale, "prototype.lint.deadAnchor", &[("count", &dead_anchors.to_string())]));
     }
     if html.len() > NEAR_LIMIT_BYTES {
         warnings.push(format(locale, "prototype.lint.nearLimit", &[("bytes", &html.len().to_string()), ("limit", &MAX_FRAME_HTML_BYTES.to_string())]));

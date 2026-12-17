@@ -4,6 +4,7 @@ use tauri::{AppHandle, Manager};
 use crate::db::DbState;
 use crate::i18n::{format, locale_from_app, Locale};
 
+use super::flow::flow_warnings;
 use super::model::{load_prototype, PrototypeDocument, PrototypeFrame};
 
 #[derive(Deserialize)]
@@ -22,6 +23,7 @@ pub struct PrototypeReadResult {
     pub title: String,
     pub updated_at: i64,
     pub tree: String,
+    pub flow_warnings: Vec<String>,
     pub document: PrototypeDocument,
 }
 
@@ -155,6 +157,7 @@ pub(crate) fn prototype_read_layers_exec(
     let locale = locale_from_app(app);
     let (doc, mut proto) = load_prototype(db, locale, args.project_id, &args.id)?;
     let tree = build_tree_summary(locale, &proto, args.frame_id.as_deref());
+    let flow_warnings = flow_warnings(locale, &proto);
     // Sem frameId, omite o HTML completo para economizar tokens; com frameId, devolve só o HTML do frame alvo.
     for data in proto.assets.values_mut() {
         data.clear();
@@ -170,6 +173,7 @@ pub(crate) fn prototype_read_layers_exec(
         title: doc.title,
         updated_at: doc.updated_at,
         tree,
+        flow_warnings,
         document: proto,
     })
 }

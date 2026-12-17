@@ -472,7 +472,7 @@
       },
       "prototype_read_layers": {
         "description": "Lê a árvore de frames e camadas de um artefato protótipo com seus IDs estáveis. Parâmetros: projectId, id, frameId opcional.",
-        "whenToUse": "Para inspecionar os IDs de camadas (#layerId) de um protótipo antes de aplicar edições pontuais."
+        "whenToUse": "Para inspecionar os IDs de camada (#layerId) antes de editar e conferir o fluxo: flowWarnings lista telas inalcançáveis a partir da entrada e telas sem saída."
       },
       "prototype_find_layers": {
         "description": "Busca camadas em um artefato protótipo por texto, nome ou tag. Parâmetros: projectId, id, frameId/text/name/tag opcionais.",
@@ -484,7 +484,7 @@
       },
       "prototype_put_frame": {
         "description": "Cria ou atualiza um frame (uma tela) de um artefato protótipo. Parâmetros: projectId, id, frameId, title, html opcional (documento HTML/CSS/JS completo da tela), device, width/height/x/y, focus (seletor CSS em que você está trabalhando, mostrado ao vivo como seu cursor). Devolve o artefato mais frameId, revision e avisos de lint (tags abertas, alt ausente, recursos externos, data-go-to quebrado).",
-        "whenToUse": "Para começar uma tela: envie primeiro um esqueleto pequeno que funcione e depois faça crescer com prototype_patch_frame. Dimensione pelo pedido: pedido simples é um frame; um fluxo são vários frames ligados com data-go-to=\"<frameId>\". Deixe interativo (hover, ativo, vazio e erro, abas, modais, formulários) com CSS/JS inline e as variáveis de token --p-*. Referencie imagens enviadas com prototype_put_asset como asset:<nome>. Antes de criar ou alterar uma tela, leia o frame de design (prototype_read_layers com frameId=frame-design) e as telas existentes: reutilize as variáveis --p-* e as classes de componente (.btn, .input, .card) dele e siga o mesmo padrão visual. Mudança de identidade visual (cor, fonte, raio) se faz no frame de design, que vale para todas as telas."
+        "whenToUse": "Para começar uma tela: envie primeiro um esqueleto pequeno que funcione e depois faça crescer com prototype_patch_frame. Um pedido simples ainda vira um fluxo: planeje as telas e ligações antes (ordem na regra de protótipos). Deixe interativo (hover, ativo, vazio e erro, abas, modais, formulários) com CSS/JS inline e as variáveis de token --p-*. Referencie imagens enviadas com prototype_put_asset como asset:<nome>. Antes de criar ou alterar uma tela, leia o frame-design e as telas existentes (prototype_read_layers) e siga o mesmo padrão: variáveis --p-* e classes .btn, .input, .card. Identidade visual (cor, fonte, raio) se muda no frame de design."
       },
       "prototype_delete_frame": {
         "description": "Remove um frame de um artefato protótipo. Parâmetros: projectId, id, frameId. Devolve o artefato atualizado.",
@@ -492,7 +492,7 @@
       },
       "prototype_patch_frame": {
         "description": "Aplica edições de texto incrementais e atômicas no HTML de um frame, sem reenviá-lo. Parâmetros: projectId, id, frameId, operations [{op: replace|insert_before|insert_after|remove|append, find (trecho exato e único; all=true para todas as ocorrências), html}], focus opcional (seletor CSS que você está mexendo). Cada chamada é uma nova revisão exibida ao vivo no canvas. Devolve {revision, bytes, warnings}; nada é salvo se uma âncora faltar ou for ambígua.",
-        "whenToUse": "Para construir a tela seção por seção (append) e refinar detalhes (replace). Prefira isso a reenviar o HTML inteiro; corrija os avisos devolvidos no próximo patch. Antes de criar ou alterar uma tela, leia o frame de design (prototype_read_layers com frameId=frame-design) e as telas existentes: reutilize as variáveis --p-* e as classes de componente (.btn, .input, .card) dele e siga o mesmo padrão visual. Mudança de identidade visual (cor, fonte, raio) se faz no frame de design, que vale para todas as telas."
+        "whenToUse": "Para construir a tela seção por seção (append) e refinar detalhes (replace). Prefira isso a reenviar o HTML inteiro; corrija os avisos devolvidos no próximo patch. Siga o padrão do frame-design e das telas existentes."
       },
       "prototype_undo_turn": {
         "description": "Restaura o protótipo como estava antes do último turno de um agente (todas as gravações dele naquele turno). Parâmetros: projectId, id, agent opcional (padrão: quem chama). Devolve o id e o rótulo da versão restaurada.",
@@ -1203,7 +1203,7 @@
     "deliverableLocationRule": "Ao criar um protótipo, mockup, tela, página HTML ou documento visual, decida onde ele vive: artefato do Vokia (aberto no app, via ferramentas de artefato) ou arquivo direto no projeto. Antes de criar um artefato, e sempre que o pedido não deixar claro qual dos dois o usuário quer, pergunte via decisão (escolha com as duas opções) e só crie depois da resposta. Se o pedido já disser onde (por exemplo, no projeto ou como artefato), siga sem perguntar.",
     "publicNamesRule": "Ao escrever para o usuário (respostas, resumos, relatórios), refira-se a projetos, agentes, canais e cards pelo nome público (o nome exibido, como em \"projeto Ccicj\"), nunca pelo identificador interno como projectId, itemId ou ids numéricos. Esses ids servem só para chamar ferramentas.",
     "currentCardPointer": "Card atual desta conversa: {card}. Esta sessão pode ter trabalhado em outro card antes: os pedidos seguintes valem para este card, não para o anterior. Cards ou artefatos só mencionados não o substituem.",
-    "prototypeCommandsRule": "Protótipos (kind \"prototipo\") se montam por app_command_call (domain artifacts): crie o artefato com create_artifact e preencha as telas com prototype_put_frame, conferindo com prototype_read_layers. Na dúvida sobre o que criar ou onde, abra request_decision antes.",
+    "prototypeCommandsRule": "Protótipos (kind \"prototipo\") se montam por app_command_call (domain artifacts); crie o artefato com create_artifact. Siga a ordem: 1) planeje antes de desenhar: telas, estados (vazio, erro, carregando), modais, a tela de entrada e as ligações entre elas; 2) ajuste o frame de design (frame-design); 3) troque o frame-main de exemplo pela tela de entrada e crie um frame por tela, estado ou modal com prototype_put_frame, ligados por data-go-to=\"<frameId>\"; 4) nada solto: todo botão e link tem destino, toda tela é alcançável a partir da entrada e tem caminho de volta; 5) confira com prototype_read_layers (flowWarnings) e com os avisos de cada gravação. Na dúvida sobre o que criar ou onde, abra request_decision antes.",
     "layerInstructionsLabel": "Instruções da camada",
     "agentInstructionsLabel": "Instruções do agente",
     "extraInstructionsLabel": "Instruções extras",
@@ -2392,7 +2392,12 @@
       "imgAlt": "{count} <img> sem alt.",
       "externalResource": "Recurso externo pode não carregar no sandbox ou offline: {url}. Embuta ou use prototype_put_asset.",
       "missingGoTo": "data-go-to aponta para um frame que não existe: {target}.",
+      "deadAnchor": "<a> sem destino: {count}. Use data-go-to=\"<frameId>\" ou um href real, nunca href=\"#\".",
       "nearLimit": "O HTML tem {bytes} bytes, perto do limite de {limit}; considere dividir em frames."
+    },
+    "flow": {
+      "unreachable": "Telas que ninguém alcança a partir da entrada {entry}: {frames}. Ligue-as com data-go-to ou apague.",
+      "deadEnd": "Telas sem nenhum data-go-to de saída (sem caminho para seguir ou voltar): {frames}."
     },
     "history": {
       "beforeTurn": "Antes do turno de {agent}",
