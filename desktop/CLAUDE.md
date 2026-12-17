@@ -49,6 +49,13 @@ Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre co
 - **Frontend (`src/`)**: use `useI18n()` / `i18n.global.t()` com chaves em `src/i18n/locales/pt-BR.json` e `en-US.json`.
 - **Backend (`src-tauri/`)**: use `crate::i18n` (`locale_from_app` / `locale_from_db` com `i18n::text`, `i18n::format` e `i18n::command_field`) e armazene os textos localizados em arquivos externos por idioma em `src-tauri/locales/pt-BR.json` e `src-tauri/locales/en-US.json` — não deixe textos localizados hardcoded no código Rust. Em `mcp/tools/`, respeite o teto em bytes de `tools/list` emitindo apenas o idioma ativo; ao localizar erros do dispatcher, mantenha `CommandError::classify_message` (`src-tauri/src/commands/error.rs`) compatível com ambos os idiomas.
 
+## Mensagens respeitam o escopo do canal
+
+- Tudo que aparece na conversa (decisão, consentimento, permissão, cartão de execução, sugestão, nota do sistema) é uma mensagem e segue a mesma regra de qualquer outra: aparece só na tela em que foi enviada (canal, thread do card, chat direto do agente ou cópia), e na visão `all`.
+- Nenhum tipo de item tem exceção que o faça aparecer em todos os canais. Ao criar ou alterar um item da linha do tempo, ele carrega `channelId`/`itemId`/agente de origem e passa por `decisionMatchesScreen` (`src/features/team/conversation/useScreenInbox.ts`) ou pelo filtro equivalente da tela.
+- Sem origem conhecida, o item vale só para `all` e para o chat do agente dono; nunca para todos os canais.
+- Toda implementação nova de mensagem valida no navegador, em pelo menos dois canais, que ela não vaza para o canal errado.
+
 ## Frontend (Vue 3 + Vite + Tailwind v4)
 
 - Use os tokens de `src/styles/tokens.css` (`text-ink`, `text-muted`, `bg-surface`, `border-line`, `accent`, `ok`...). Eles usam `light-dark()` e já servem os temas claro e escuro. Não escreva cores fixas.
