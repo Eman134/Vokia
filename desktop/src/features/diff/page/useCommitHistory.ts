@@ -31,7 +31,7 @@ export function useCommitHistory(scope: DiffScope, viewer: DiffViewer) {
     if (selectedSha.value) void selectCommit(selectedSha.value, path)
   }
 
-  async function load(): Promise<void> {
+  async function load(showSelection = true): Promise<void> {
     const project = projects.selected
     if (!project) {
       commits.value = []
@@ -40,7 +40,7 @@ export function useCommitHistory(scope: DiffScope, viewer: DiffViewer) {
     loading.value = true
     try {
       commits.value = await fetchGitCommitHistory({ projectId: project.id, rootPath: scope.activeRootPath.value, limit: HISTORY_LIMIT })
-      if (commits.value.length > 0 && !selectedSha.value) await selectCommit(commits.value[0].sha)
+      if (showSelection && commits.value.length > 0 && !selectedSha.value) await selectCommit(commits.value[0].sha)
     } catch {
       // Histórico indisponível (repositório sem commits, por exemplo) deixa a aba vazia.
       commits.value = []

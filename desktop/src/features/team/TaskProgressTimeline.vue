@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiTooltip from '../../ui/UiTooltip.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { useNavigation } from '../../shell/useNavigation'
+import { usePopoverMenu } from '../../ui/usePopoverMenu'
 import type { TaskCardSnapshot } from './taskCard/taskCardApi'
 import { ENDED_PHASES } from './taskCard/taskCardApi'
 import { stageProgress, type StageProgress } from './taskCard/taskRunView'
@@ -18,6 +20,8 @@ interface TimelineStep {
   id: string
   title: string
   progress: StageProgress
+  agent?: string
+  isCriteria?: boolean
 }
 
 const props = defineProps<{
@@ -28,6 +32,11 @@ const { t } = useI18n()
 const backlog = useBacklog()
 const itemPlan = useItemPlan()
 const turnPlans = useTurnPlans()
+const navigation = useNavigation()
+
+const root = ref<HTMLElement>()
+const trigger = ref<HTMLElement>()
+const detailsMenu = usePopoverMenu(root, trigger)
 
 const FULL_RAIL_PERCENT = 100
 const DOT_CLASSES: Record<StageProgress, string> = {
@@ -46,21 +55,40 @@ const progressLabels = computed((): Record<StageProgress, string> => ({
   pending: t('team.turnPlan.stepPending'),
 }))
 
+const itemId = computed(() => props.card.execution.itemId)
+const cardItem = computed(() => backlog.items.find((entry) => entry.id === itemId.value) ?? null)
+const criteria = computed(() => cardItem.value?.criteria ?? [])
+const criteriaDone = computed(() => criteria.value.filter((c) => c.done).length)
+
 const timelineSteps = computed<TimelineStep[]>(() => {
+  const live = !ENDED_PHASES.has(props.card.phase)
+
   if (props.card.stages.length > 0) {
-    return props.card.stages.map((stage) => ({
+    const mapped: TimelineStep[] = props.card.stages.map((stage) => ({
       id: stage.id,
       title: stage.title,
       progress: stageProgress(stage),
     }))
+    if (live && !mapped.some((s) => s.progress === 'running' || s.progress === 'waiting')) {
+      const firstOpen = mapped.find((s) => s.progress === 'pending')
+      if (firstOpen) firstOpen.progress = 'running'
+    }
+    if (criteria.value.length > 0) {
+      const allDone = criteriaDone.value === criteria.value.length
+      const anyDone = criteriaDone.value > 0
+      mapped.push({
+        id: '__criteria__',
+        title: t('decisions.criteriaCount', { done: criteriaDone.value, total: criteria.value.length }),
+        progress: allDone ? 'done' : anyDone || live ? 'running' : 'pending',
+        isCriteria: true,
+      })
+    }
+    return mapped
   }
-
-  const itemId = props.card.execution.itemId
-  const live = !ENDED_PHASES.has(props.card.phase)
 
   // Fallback 1: live TurnPlan emitted by an active agent working on this card
   for (const activeAgent of props.card.active) {
-    const planEntry = turnPlans.livePlanOf(activeAgent.agent, itemId)
+    const planEntry = turnPlans.livePlanOf(activeAgent.agent, itemId.value)
     if (planEntry && planEntry.plan.steps.length > 0) {
       return planEntry.plan.steps.map((step) => ({
         id: step.id,
@@ -75,14 +103,14 @@ const timelineSteps = computed<TimelineStep[]>(() => {
     }
   }
 
-  const item = backlog.items.find((entry) => entry.id === itemId)
+  const item = cardItem.value
   if (!item) return []
 
   // Fallback 2: PlanBreakdown micro-tasks
-  const plan = itemPlan.planOf(itemId)
+  const plan = itemPlan.planOf(itemId.value)
   if (plan.proposal) {
     const parsed = parseProposal(plan.proposal)
-    const breakdown = breakdownOf(item, parsed, stagesOf(backlog.items, itemId))
+    const breakdown = breakdownOf(item, parsed, stagesOf(backlog.items, itemId.value))
     if (breakdown.steps.length > 0) {
       return breakdown.steps.map((step) => ({
         id: step.id,
@@ -104,7 +132,7 @@ const timelineSteps = computed<TimelineStep[]>(() => {
     let firstOpenSeen = false
     return item.criteria.map((criterion) => {
       if (criterion.done) {
-        return { id: criterion.id, title: criterion.text, progress: 'done' as const }
+        return { id: criterion.id, title: criterion.text, progress: 'done' as const, isCriteria: true }
       }
       const isCurrent = live && !firstOpenSeen
       firstOpenSeen = true
@@ -112,6 +140,7 @@ const timelineSteps = computed<TimelineStep[]>(() => {
         id: criterion.id,
         title: criterion.text,
         progress: isCurrent ? ('running' as const) : ('pending' as const),
+        isCriteria: true,
       }
     })
   }
@@ -124,14 +153,29 @@ const finishedCount = computed(
   () => timelineSteps.value.filter((step) => step.progress === 'done' || step.progress === 'review').length,
 )
 const isCompleted = computed(() => totalCount.value > 0 && finishedCount.value === totalCount.value)
-const statusLabel = computed(() =>
-  isCompleted.value ? t('team.turnPlan.statusCompleted') : t('team.turnPlan.statusActive'),
+const hasWaiting = computed(
+  () => props.card.phase === 'pausando' || timelineSteps.value.some((step) => step.progress === 'waiting'),
+)
+const hasRunning = computed(
+  () => !ENDED_PHASES.has(props.card.phase) || timelineSteps.value.some((step) => step.progress === 'running'),
+)
+const statusLabel = computed(() => {
+  if (isCompleted.value) return t('team.turnPlan.statusCompleted')
+  if (hasWaiting.value) return t('taskCard.stageWaiting')
+  if (hasRunning.value) return t('team.turnPlan.statusActive')
+  return t('team.turnPlan.stepPending')
+})
+
+const activeStep = computed(
+  () =>
+    timelineSteps.value.find((step) => step.progress === 'running' || step.progress === 'waiting') ??
+    timelineSteps.value.find((step) => step.progress === 'pending') ??
+    null,
 )
 
 const railFillPercent = computed(() => {
-  const current = timelineSteps.value.find((step) => step.progress === 'running' || step.progress === 'waiting')
-    ?? timelineSteps.value.find((step) => step.progress === 'pending')
-  if (current === undefined) return FULL_RAIL_PERCENT
+  const current = activeStep.value
+  if (current === null) return FULL_RAIL_PERCENT
   const lastIndex = totalCount.value - 1
   if (lastIndex <= 0) return 0
   return Math.round((timelineSteps.value.indexOf(current) / lastIndex) * FULL_RAIL_PERCENT)
@@ -148,16 +192,84 @@ function isActive(step: TimelineStep): boolean {
 function isStepFinished(step: TimelineStep): boolean {
   return step.progress === 'done' || step.progress === 'review'
 }
+
+function toggleCriterion(criterionId: string): void {
+  backlog.toggleCriterion(itemId.value, criterionId)
+}
+
+function openCardModal(): void {
+  detailsMenu.close()
+  navigation.openCard(itemId.value)
+}
 </script>
 
 <template>
-  <section
-    v-if="totalCount > 0"
-    class="flex min-w-0 items-center justify-between gap-3 rounded-md border border-line bg-surface-2/60 px-3 py-1.5"
-    :aria-label="t('team.taskProgressTitle')"
-    :data-plan-status="isCompleted ? 'completed' : 'active'"
-    data-testid="task-progress-timeline"
-  >
+  <div v-if="totalCount > 0" ref="root" class="relative min-w-0" @keydown.esc="detailsMenu.onEscape">
+    <div
+      v-if="detailsMenu.open.value"
+      class="absolute right-0 bottom-full left-0 z-30 mb-1.5 flex max-h-72 flex-col gap-2.5 overflow-y-auto rounded-md border border-line bg-surface p-3 shadow-paper"
+      data-testid="task-progress-popover"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-caption font-semibold text-ink">{{ t('team.taskProgressTitle') }}</span>
+        <button
+          type="button"
+          class="cursor-pointer text-tiny font-medium text-accent hover:underline"
+          :class="INK_FOCUS_CLASSES"
+          @click="openCardModal"
+        >
+          {{ t('taskCard.openCard') }}
+        </button>
+      </div>
+
+      <ul v-if="timelineSteps.some((s) => !s.isCriteria)" class="flex flex-col gap-1">
+        <li
+          v-for="step in timelineSteps.filter((s) => !s.isCriteria)"
+          :key="step.id"
+          class="flex items-center gap-2 rounded-sm px-1.5 py-1 text-caption"
+          :class="isActive(step) ? 'bg-accent-soft/50 text-ink font-medium' : 'text-ink'"
+        >
+          <span
+            class="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border"
+            :class="DOT_CLASSES[step.progress]"
+          >
+            <svg v-if="isStepFinished(step)" class="size-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path d="M2.5 6.2 5 8.7 9.5 3.5" />
+            </svg>
+            <span v-else-if="isActive(step)" class="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+          </span>
+          <span class="min-w-0 flex-1 truncate">{{ step.title }}</span>
+        </li>
+      </ul>
+
+      <div v-if="criteria.length > 0" class="flex flex-col gap-1 border-t border-line/60 pt-2">
+        <span class="text-tiny font-semibold text-muted">
+          {{ t('decisions.criteriaCount', { done: criteriaDone, total: criteria.length }) }}
+        </span>
+        <label
+          v-for="criterion in criteria"
+          :key="criterion.id"
+          class="flex cursor-pointer items-start gap-2 rounded-sm px-1.5 py-1 text-caption hover:bg-hover"
+        >
+          <input
+            type="checkbox"
+            :checked="criterion.done"
+            class="mt-0.5 size-3.5 shrink-0 accent-accent"
+            @change="toggleCriterion(criterion.id)"
+          />
+          <span class="min-w-0 flex-1 wrap-break-word" :class="criterion.done ? 'line-through text-muted' : 'text-ink'">
+            {{ criterion.text }}
+          </span>
+        </label>
+      </div>
+    </div>
+
+    <section
+      class="flex min-w-0 items-center justify-between gap-2.5 rounded-md border border-line bg-surface-2/60 px-3 py-1.5"
+      :aria-label="t('team.taskProgressTitle')"
+      :data-plan-status="isCompleted ? 'completed' : 'active'"
+      data-testid="task-progress-timeline"
+    >
     <div
       class="relative inline-flex shrink-0 items-center justify-center gap-1.5 px-0.5 pt-0.5 pb-1 text-center text-tiny font-semibold tracking-tight select-none"
       :class="isCompleted ? 'text-ok' : 'text-ink'"
@@ -230,6 +342,7 @@ function isStepFinished(step: TimelineStep): boolean {
             :class="[INK_FOCUS_CLASSES, DOT_CLASSES[stage.progress]]"
             data-testid="task-progress-dot"
             :data-stage-progress="stage.progress"
+            @click="detailsMenu.toggle()"
           >
             <span
               v-if="isActive(stage)"
@@ -259,11 +372,29 @@ function isStepFinished(step: TimelineStep): boolean {
       </div>
     </div>
 
-    <span
-      class="shrink-0 text-tiny font-medium tabular-nums text-muted"
-      data-testid="task-progress-count"
-    >
-      {{ finishedCount }}/{{ totalCount }}
-    </span>
+    <div class="flex shrink-0 items-center gap-2">
+      <span
+        v-if="activeStep"
+        class="hidden max-w-44 truncate text-tiny text-muted sm:inline"
+        :title="activeStep.title"
+      >
+        {{ activeStep.title }}
+      </span>
+      <button
+        ref="trigger"
+        type="button"
+        class="inline-flex cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium tabular-nums text-muted transition-colors hover:bg-hover hover:text-ink"
+        :class="INK_FOCUS_CLASSES"
+        data-testid="task-progress-count"
+        @click="detailsMenu.toggle()"
+      >
+        <span>{{ finishedCount }}/{{ totalCount }}</span>
+        <span v-if="criteria.length > 0 && props.card.stages.length > 0" class="text-faint">·</span>
+        <span v-if="criteria.length > 0 && props.card.stages.length > 0">
+          {{ t('decisions.criteriaCount', { done: criteriaDone, total: criteria.length }) }}
+        </span>
+      </button>
+    </div>
   </section>
+  </div>
 </template>
