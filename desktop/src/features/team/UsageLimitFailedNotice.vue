@@ -24,7 +24,7 @@ const roster = useRoster()
 const usage = useUsage()
 const usageLimit = useUsageLimit()
 
-const alternativeTarget = ref<MigrationTarget | undefined>(undefined)
+const alternativeTargets = ref<MigrationTarget[]>([])
 const busy = ref(false)
 const handled = ref(false)
 const actionError = ref<string | null>(null)
@@ -36,12 +36,8 @@ const resetHint = computed(() => {
   return t('team.usageLimit.resetHint', { when: resetCountdownLabel(props.entry.resetsAt, usage.now) })
 })
 
-const migrateLabel = computed(() =>
-  alternativeTarget.value ? t('team.usageLimit.continueWith', { label: alternativeTarget.value.preset.label }) : '',
-)
-
 onMounted(async () => {
-  alternativeTarget.value = await usageLimit.alternativeProviderFor(props.entry.agent)
+  alternativeTargets.value = await usageLimit.alternativeProvidersFor(props.entry.agent)
 })
 
 function findRetryMessage(): VokiaMessage | undefined {
@@ -70,10 +66,9 @@ async function retryRequest(): Promise<void> {
   })
 }
 
-async function onContinueWithAlternative(): Promise<void> {
-  const target = alternativeTarget.value
+async function onContinueWithAlternative(target: MigrationTarget): Promise<void> {
   const profile = roster.profileOf(props.entry.agent)
-  if (!target || !profile || busy.value) {
+  if (!profile || busy.value) {
     return
   }
   busy.value = true
@@ -125,14 +120,15 @@ async function onRetry(): Promise<void> {
     </div>
     <div v-if="!handled" class="flex flex-wrap items-center gap-2 pl-6">
       <UiButton
-        v-if="alternativeTarget"
-        variant="primary"
+        v-for="(target, index) in alternativeTargets"
+        :key="target.preset.id"
+        :variant="index === 0 ? 'primary' : 'quiet'"
         size="sm"
         :disabled="busy"
         data-testid="usage-limit-failed-migrate"
-        @press="onContinueWithAlternative"
+        @press="onContinueWithAlternative(target)"
       >
-        {{ migrateLabel }}
+        {{ t('team.usageLimit.continueWith', { label: target.preset.label }) }}
       </UiButton>
       <UiButton
         variant="quiet"

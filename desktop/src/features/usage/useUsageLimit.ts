@@ -10,14 +10,17 @@ import type {
   VokiaUsageLimit,
 } from '../team/events'
 import { availableProviders, resumeInterruptedRun, type AgentProfile } from '../team/teamApi'
+import { DEFAULT_RECIPIENT } from '../team/agents'
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
 import { useActiveLlm } from '../providers/useActiveLlm'
 import { useProviders } from '../providers/useProviders'
-import { pickMigrationTarget, type MigrationTarget } from './migrationTarget'
+import { pickMigrationTargets, type MigrationTarget } from './migrationTarget'
 import { useUsage } from './useUsage'
 import { MS_PER_SECOND, resetCountdownLabel } from './usagePlans'
 import { USAGE_LIMIT_SENTINEL } from './usageLimitSentinel'
+
+const ORCHESTRATOR_AGENT = DEFAULT_RECIPIENT
 
 export const useUsageLimit = defineStore('usageLimit', () => {
   const usage = useUsage()
@@ -38,16 +41,17 @@ export const useUsageLimit = defineStore('usageLimit', () => {
     }
   }
 
-  async function migrationTargetFor(profile: AgentProfile): Promise<MigrationTarget | undefined> {
+  async function migrationTargetsFor(profile: AgentProfile): Promise<MigrationTarget[]> {
     const activeLlm = useActiveLlm()
     const installed = await availableProviders().catch(() => [] as string[])
-    return pickMigrationTarget({
+    return pickMigrationTargets({
       currentCli: profile.cli,
       installed,
       presets: roster.presets,
       profileFallback: profile.fallback,
       globalChain: activeLlm.fallback.enabled ? activeLlm.fallback.chain : [],
       agentTier: profile.modelTier ?? null,
+      needsTools: profile.id === ORCHESTRATOR_AGENT,
     })
   }
 
@@ -68,12 +72,9 @@ export const useUsageLimit = defineStore('usageLimit', () => {
     })
   }
 
-  async function alternativeProviderFor(agent: string): Promise<MigrationTarget | undefined> {
+  async function alternativeProvidersFor(agent: string): Promise<MigrationTarget[]> {
     const profile = roster.profileOf(agent)
-    if (profile === undefined || profile.builtin) {
-      return undefined
-    }
-    return migrationTargetFor(profile)
+    return profile === undefined ? [] : migrationTargetsFor(profile)
   }
 
   async function migrateAndContinue(
@@ -97,22 +98,8 @@ export const useUsageLimit = defineStore('usageLimit', () => {
     const balloonId = `limit-exhausted:${event.agent}`
     const profile = roster.profileOf(event.agent)
     const when = event.resetsAt > 0 ? resetCountdownLabel(event.resetsAt, usage.now) : null
-    if (profile === undefined || profile.builtin) {
-      if (when !== null) {
-        enqueueOrReplace({
-          id: balloonId,
-          kind: 'limit',
-          source: 'uso do plano',
-          title: t('usage.limit.exhaustedTitle'),
-          text: t('usage.limit.resetsWhen', { when }),
-          mascot: 'pausado',
-          actions: [{ id: 'wait', label: t('usage.notice.wait'), primary: true }],
-        })
-      }
-      return
-    }
-    const target = await migrationTargetFor(profile)
-    if (target === undefined) {
+    const targets = profile === undefined ? [] : await migrationTargetsFor(profile)
+    if (profile === undefined || targets.length === 0) {
       if (when !== null) {
         enqueueOrReplace({
           id: balloonId,
@@ -128,17 +115,8 @@ export const useUsageLimit = defineStore('usageLimit', () => {
     }
     const text =
       when !== null
-        ? t('usage.limit.migratePromptWithWhen', {
-            when,
-            agent: profile.name,
-            provider: target.preset.label,
-            model: target.model,
-          })
-        : t('usage.limit.migratePrompt', {
-            agent: profile.name,
-            provider: target.preset.label,
-            model: target.model,
-          })
+        ? t('usage.limit.migratePromptWithWhen', { when, agent: profile.name })
+        : t('usage.limit.migratePrompt', { agent: profile.name })
     enqueueOrReplace({
       id: balloonId,
       kind: 'limit',
@@ -147,12 +125,12 @@ export const useUsageLimit = defineStore('usageLimit', () => {
       text,
       mascot: 'pausado',
       actions: [
-        {
-          id: 'migrate',
+        ...targets.map((target, index) => ({
+          id: `migrate:${target.preset.id}`,
           label: t('usage.limit.continuingWith', { label: target.preset.label }),
-          primary: true,
+          primary: index === 0,
           run: () => migrateAndContinue(profile, target, event.runId, event.resetsAt),
-        },
+        })),
         { id: 'wait', label: t('usage.notice.wait') },
       ],
     })
@@ -272,7 +250,7 @@ export const useUsageLimit = defineStore('usageLimit', () => {
     suggestFromLimitMessage,
     suggestModelUnavailable,
     notifyProviderDisabled,
-    alternativeProviderFor,
+    alternativeProvidersFor,
     migrateToProvider,
     resume,
   }

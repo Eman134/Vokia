@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 const require = createRequire(import.meta.url)
 const jiti = require('jiti')(import.meta.url)
-const { pickMigrationTarget } = jiti('../src/features/usage/migrationTarget.ts')
+const { pickMigrationTargets } = jiti('../src/features/usage/migrationTarget.ts')
 
 const preset = (id, overrides = {}) => ({
   id,
@@ -17,19 +17,34 @@ const preset = (id, overrides = {}) => ({
 const PRESETS = [preset('claude'), preset('codex'), preset('gemini'), preset('opencode', { enabled: false })]
 const ALL_INSTALLED = ['claude', 'codex', 'gemini', 'opencode']
 
-const pick = (overrides) =>
-  pickMigrationTarget({
+const pickAll = (overrides) =>
+  pickMigrationTargets({
     currentCli: 'claude',
     installed: ALL_INSTALLED,
     presets: PRESETS,
     profileFallback: [],
     globalChain: [],
     agentTier: null,
+    needsTools: false,
     ...overrides,
   })
+const pick = (overrides) => pickAll(overrides)[0]
 
-test('sem reserva configurada não sugere nenhum provedor fixo', () => {
-  assert.equal(pick({}), undefined)
+test('sem reserva configurada oferece os outros provedores instalados e ativos', () => {
+  assert.deepEqual(pickAll({}).map((target) => target.preset.id), ['codex', 'gemini'])
+})
+
+test('a reserva configurada vem antes e não repete nas demais opções', () => {
+  assert.deepEqual(pickAll({ globalChain: [{ cli: 'gemini' }] }).map((target) => target.preset.id), ['gemini', 'codex'])
+})
+
+test('sem nenhum outro provedor utilizável não há opção', () => {
+  assert.deepEqual(pickAll({ installed: ['claude'] }), [])
+})
+
+test('agente que exige ferramentas só recebe provedores com ferramentas', () => {
+  const presets = [preset('claude'), preset('codex', { toolTransport: 'none' }), preset('gemini', { toolTransport: 'mcp-native' })]
+  assert.deepEqual(pickAll({ presets, needsTools: true }).map((target) => target.preset.id), ['gemini'])
 })
 
 test('a reserva do agente vem antes da global', () => {
@@ -47,7 +62,7 @@ test('pula o provedor atual, os não instalados e os desativados', () => {
     installed: ['claude', 'opencode', 'codex'],
   })
   assert.equal(target.preset.id, 'codex')
-  assert.equal(pick({ profileFallback: [{ cli: 'claude' }, { cli: 'opencode' }] }), undefined)
+  assert.equal(pick({ profileFallback: [{ cli: 'claude' }, { cli: 'opencode' }], installed: ['claude', 'opencode'] }), undefined)
 })
 
 test('respeita o modelo escolhido na reserva', () => {
