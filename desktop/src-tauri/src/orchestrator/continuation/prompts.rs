@@ -66,6 +66,10 @@ pub(super) fn leader_criteria_prompt(locale: Locale, pending_items: &[String]) -
     framed(locale, "leaderIntro", item_lines(pending_items), "leaderOutro")
 }
 
+pub(super) fn plan_save_prompt(locale: Locale) -> String {
+    text(locale, "planSave")
+}
+
 pub(super) fn recovery_prompt(
     locale: Locale,
     trigger: ContinuationTrigger,

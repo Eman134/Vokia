@@ -151,6 +151,30 @@ fn save_item_plan_recusa_entrada_invalida_e_nao_grava_plano() {
 }
 
 #[test]
+fn save_item_plan_com_estado_de_coluna_responde_com_os_estados_aceitos_e_o_schema_os_publica() {
+    let world = world();
+    let project = world.project("a");
+    let argo = world.leader(project);
+    let card = world.create(&argo, "Login");
+
+    for wrong_state in ["Ready", "triagem"] {
+        let outcome = world.call(
+            &argo,
+            "save_item_plan",
+            json!({ "item_id": card, "state": wrong_state, "proposal": "#plano-pronto" }),
+        );
+        assert!(outcome.is_error, "{wrong_state}");
+        for accepted in ["vazio", "proposto", "vinculado"] {
+            assert!(outcome.text.contains(accepted), "{wrong_state}: {}", outcome.text);
+        }
+    }
+
+    let published = definitions(crate::i18n::Locale::PtBr);
+    let schema = published.iter().find(|tool| tool["name"] == "save_item_plan").expect("save_item_plan");
+    assert_eq!(schema["inputSchema"]["properties"]["state"]["enum"], json!(["vazio", "proposto", "vinculado"]));
+}
+
+#[test]
 fn save_item_plan_sem_campo_obrigatorio_volta_como_argumentos_invalidos() {
     let world = world();
     let project = world.project("a");

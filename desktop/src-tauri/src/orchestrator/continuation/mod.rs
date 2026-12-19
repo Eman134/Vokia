@@ -17,6 +17,7 @@ pub const DEFAULT_CONTINUATION_MAX_COUNT: u32 = 5;
 pub const MAX_CONTINUATION_MAX_COUNT: u32 = 50;
 pub const MAX_NEXT_STEP_NUDGES: u32 = 2;
 pub const MAX_FINISH_CHECK_NUDGES: u32 = 3;
+pub const MAX_PLAN_SAVE_NUDGES: u32 = 2;
 pub const MAX_RECOVERY_NUDGES: u32 = 1;
 pub const NEXT_STEP_MAX_CHARS: usize = 400;
 

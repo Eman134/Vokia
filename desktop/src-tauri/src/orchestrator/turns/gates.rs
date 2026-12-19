@@ -101,6 +101,19 @@ pub(super) fn card_continuation_gates(exchange: &Exchange<'_>, visible: &str) ->
     (plan_ready_in_reply || unapproved_plan, blocked_column)
 }
 
+// Resposta que apresenta #plano-pronto sem que o plano esteja gravado no card: o agente narrou o que não fez.
+pub(super) fn plan_claimed_but_unsaved(exchange: &Exchange<'_>, visible: &str) -> bool {
+    let Some(item_id) = exchange.item_id else {
+        return false;
+    };
+    let db_state = exchange.app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return false;
+    };
+    crate::plan_proposal::contains_plan_ready(visible)
+        && db.has_saved_plan(exchange.key.project_id, item_id).is_ok_and(|saved| !saved)
+}
+
 pub(super) fn has_open_plan_criteria(exchange: &Exchange<'_>) -> bool {
     if let (Some(item_id), Some(db)) = (exchange.item_id, exchange.app.state::<DbState>().db()) {
         if let Ok(criteria) = db.plan_criteria(exchange.key.project_id, item_id) {

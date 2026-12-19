@@ -214,6 +214,19 @@ impl Db {
         Ok(plan.state == LINKED_PLAN && previous.as_deref() != Some(LINKED_PLAN))
     }
 
+    pub fn has_saved_plan(&self, project_id: i64, item_id: &str) -> Result<bool, DbError> {
+        let conn = self.conn()?;
+        ensure_project(&conn, project_id)?;
+        let state: Option<String> = conn
+            .query_row(
+                "SELECT state FROM item_plans WHERE project_id = ?1 AND item_id = ?2",
+                params![project_id, item_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(state.is_some_and(|state| state == PROPOSED_PLAN || state == LINKED_PLAN))
+    }
+
     pub fn plan_proposal_text(&self, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {
         let conn = self.conn()?;
         ensure_project(&conn, project_id)?;

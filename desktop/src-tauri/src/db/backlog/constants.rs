@@ -14,6 +14,7 @@ pub(super) const MICRO_TASK_STATUSES: &[&str] = &["proposta", "ready", "em andam
 pub(super) const EMPTY_PLAN: &str = "vazio";
 pub(super) const PROPOSED_PLAN: &str = "proposto";
 pub(super) const LINKED_PLAN: &str = "vinculado";
+pub const PLAN_STATES: &[&str] = &[EMPTY_PLAN, PROPOSED_PLAN, LINKED_PLAN];
 pub(super) const PROPOSAL_REQUIRED: &str = "A proposta do plano não pode ser vazia.";
 pub(super) const LINKED_PLAN_REQUIRED: &str = "O plano vinculado precisa de id e nome.";
 pub(super) const ROTEIRO_REFUSED_NOTE: &str = "Plano vinculado sem criar as etapas";

@@ -60,7 +60,7 @@ export interface VokiaTurnPlanUpdated {
   plan: TurnPlan
 }
 
-export type ContinuationTrigger = 'plan' | 'next_step' | 'finish_check' | 'compaction' | 'provider_exit'
+export type ContinuationTrigger = 'plan' | 'next_step' | 'finish_check' | 'plan_save' | 'compaction' | 'provider_exit'
 
 export interface VokiaTurnContinuation {
   type: 'turn-continuation'

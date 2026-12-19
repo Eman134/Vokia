@@ -61,7 +61,7 @@ pub(super) fn save_item_plan(app: &AppHandle, binding: &Binding, args: SavePlanA
             &args.plan,
         );
     }
-    let message = format!("Plano do card {} gravado.", args.item_id);
+    let message = i18n::format(locale, "mcpBacklog.planSaved", &[("id", &args.item_id)]);
     let card_marker = plan_entity_card(
         &args.item_id,
         &args.plan.state,

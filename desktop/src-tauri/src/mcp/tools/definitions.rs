@@ -14,6 +14,7 @@ use crate::db::AGENT_FORBIDDEN_COLUMNS;
 use crate::db::ARTIFACT_KINDS;
 use crate::db::BACKLOG_LABEL_MAX_CHARS;
 use crate::db::BOARD_COLUMNS;
+use crate::db::PLAN_STATES;
 use crate::db::REQUEST_KIND_VALUES;
 use crate::db::WHEN_EVENT_VALUES;
 use crate::events::DecisionKind;
@@ -229,7 +230,7 @@ pub(super) fn artifact_tools(locale: Locale) -> Vec<Value> {
             SAVE_ITEM_PLAN,
             json!({
                 "item_id": { "type": "string" },
-                "state": { "type": "string" },
+                "state": { "type": "string", "enum": PLAN_STATES },
                 "public_id": { "type": "string", "description": param(locale, SAVE_ITEM_PLAN, "public_id") },
                 "proposal": { "type": "string", "description": param(locale, SAVE_ITEM_PLAN, "proposal") },
                 "plan": {

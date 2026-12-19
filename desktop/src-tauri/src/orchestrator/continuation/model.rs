@@ -40,6 +40,7 @@ pub enum ContinuationTrigger {
     Plan,
     NextStep,
     FinishCheck,
+    PlanSave,
     Compaction,
     ProviderExit,
 }
@@ -50,6 +51,7 @@ impl ContinuationTrigger {
             Self::Plan => "orchestrator.continuation.triggers.plan",
             Self::NextStep => "orchestrator.continuation.triggers.nextStep",
             Self::FinishCheck => "orchestrator.continuation.triggers.finishCheck",
+            Self::PlanSave => "orchestrator.continuation.triggers.planSave",
             Self::Compaction => "orchestrator.continuation.triggers.compaction",
             Self::ProviderExit => "orchestrator.continuation.triggers.providerExit",
         };
@@ -70,6 +72,7 @@ pub enum ContinuationStopReason {
     MaxCountReached,
     NextStepCapReached,
     FinishCheckCapReached,
+    PlanSaveCapReached,
     RecoveryCapReached,
 }
 
@@ -115,6 +118,7 @@ pub struct TurnEndInput {
     pub is_leader: bool,
     pub has_pending_plan_criteria: bool,
     pub awaiting_plan_approval: bool,
+    pub plan_unsaved: bool,
     pub blocked_by_card_column: bool,
     pub compaction_failed: bool,
     pub provider_exited_abruptly: bool,

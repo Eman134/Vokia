@@ -235,6 +235,7 @@ impl<'a, 's> TurnLoop<'a, 's> {
             is_leader: false,
             has_pending_plan_criteria: false,
             awaiting_plan_approval: false,
+            plan_unsaved: false,
             blocked_by_card_column: false,
             compaction_failed: failure == TurnFailureKind::Compaction,
             provider_exited_abruptly: failure == TurnFailureKind::ProviderExit,

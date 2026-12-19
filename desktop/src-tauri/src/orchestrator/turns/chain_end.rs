@@ -4,7 +4,7 @@ use crate::orchestration::policy;
 use crate::task::TaskOutcome;
 
 use super::decisions::raise_decision;
-use super::gates::{card_continuation_gates, has_open_plan_criteria, has_pending_decision_for, is_turn_leader, load_pending_verification_items, speaker_usage_limit_paused};
+use super::gates::{card_continuation_gates, has_open_plan_criteria, has_pending_decision_for, is_turn_leader, load_pending_verification_items, plan_claimed_but_unsaved, speaker_usage_limit_paused};
 use super::super::continuation::{is_approval_wait, is_waiting_for_human, TurnEndInput};
 use super::super::emit::emit_state;
 use super::super::error::FlowError;
@@ -62,6 +62,7 @@ impl TurnLoop<'_, '_> {
             is_leader: is_turn_leader(exchange, speaker),
             has_pending_plan_criteria: has_open_plan_criteria(exchange),
             awaiting_plan_approval,
+            plan_unsaved: plan_claimed_but_unsaved(exchange, visible),
             blocked_by_card_column,
             compaction_failed: false,
             provider_exited_abruptly: false,

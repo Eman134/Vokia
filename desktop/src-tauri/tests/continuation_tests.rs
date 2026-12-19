@@ -831,3 +831,38 @@ fn continuacao_em_ingles_gera_marcador_e_prompt_de_retomada_no_idioma_do_usuario
     assert!(prompt.contains("$ cargo build (exit 0)"), "{prompt}");
     assert!(!prompt.contains("Retomada") && !prompt.contains("andamento"), "{prompt}");
 }
+
+#[test]
+fn plano_apresentado_sem_estar_gravado_no_card_cobra_o_save_item_plan_ate_o_teto() {
+    let mut engine = PlanContinuation::default();
+    let input = TurnEndInput {
+        reply_text: "#plano-pronto\n#estimativa ~45min".to_string(),
+        plan_unsaved: true,
+        awaiting_plan_approval: true,
+        ..Default::default()
+    };
+
+    for attempt in 1..=2 {
+        match engine.consider(&input) {
+            ContinuationDecision::Continue { trigger, attempt: got, prompt, .. } => {
+                assert_eq!(trigger, ContinuationTrigger::PlanSave);
+                assert_eq!(got, attempt);
+                assert!(prompt.contains("save_item_plan"), "{prompt}");
+            }
+            other => panic!("esperava Continue(PlanSave #{attempt}), recebeu {other:?}"),
+        }
+    }
+    assert_eq!(
+        engine.consider(&input),
+        ContinuationDecision::Stopped {
+            reason: ContinuationStopReason::PlanSaveCapReached,
+            trigger: Some(ContinuationTrigger::PlanSave),
+        }
+    );
+
+    let saved = TurnEndInput { plan_unsaved: false, ..input };
+    assert_eq!(
+        PlanContinuation::default().consider(&saved),
+        ContinuationDecision::Stopped { reason: ContinuationStopReason::PendingPlanApproval, trigger: None }
+    );
+}

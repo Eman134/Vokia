@@ -12,7 +12,7 @@ mod board;
 mod lifecycle;
 mod archive;
 
-pub use constants::{BACKLOG_LABEL_MAX_CHARS, BOARD_COLUMNS, AGENT_FORBIDDEN_COLUMNS};
+pub use constants::{BACKLOG_LABEL_MAX_CHARS, BOARD_COLUMNS, AGENT_FORBIDDEN_COLUMNS, PLAN_STATES};
 pub use model::{Activity, Link, GitRefLinkInput, BacklogItem, ItemPlanInput, BacklogSnapshot, NewCard, AgentActor, CardResponsible, CardOperation, CardOutcome, CardResult};
 #[cfg(test)]
 pub use model::{Children, LinkedPlan, MicroTask, ScriptBlock};

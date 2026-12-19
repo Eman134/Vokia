@@ -5,9 +5,9 @@ use super::detection::{detect_next_step_announcement, is_waiting_for_human};
 use super::model::{ContinuationConfig, ContinuationDecision, ContinuationStopReason, ContinuationTrigger, TurnEndInput};
 use super::prompts::{
     finish_check_prompt, format_continuation_marker, leader_criteria_prompt, next_step_prompt, plan_prompt,
-    recovery_prompt,
+    plan_save_prompt, recovery_prompt,
 };
-use super::{MAX_FINISH_CHECK_NUDGES, MAX_NEXT_STEP_NUDGES, MAX_RECOVERY_NUDGES};
+use super::{MAX_FINISH_CHECK_NUDGES, MAX_NEXT_STEP_NUDGES, MAX_PLAN_SAVE_NUDGES, MAX_RECOVERY_NUDGES};
 
 // Motor anti-abandono: ao fim de cada turno decide se insiste sozinho antes de devolver o controle.
 // Ordem dos gatilhos: retomada de queda, plano aberto, próximo passo anunciado, verificação pendente.
@@ -19,6 +19,7 @@ pub struct PlanContinuation {
     plan_count: u32,
     next_step_count: u32,
     finish_check_count: u32,
+    plan_save_count: u32,
     recovery_count: u32,
     last_plan_signature: Option<String>,
     cancelled: bool,
@@ -39,6 +40,7 @@ impl PlanContinuation {
             plan_count: 0,
             next_step_count: 0,
             finish_check_count: 0,
+            plan_save_count: 0,
             recovery_count: 0,
             last_plan_signature: None,
             cancelled: false,
@@ -91,6 +93,9 @@ impl PlanContinuation {
         }
         if input.compaction_failed || input.provider_exited_abruptly {
             return self.recover(input);
+        }
+        if input.plan_unsaved {
+            return self.unsaved_plan();
         }
         // Plano aguardando aprovação ou card fora das colunas de execução: nada de implementar ou verificar.
         if input.awaiting_plan_approval || crate::plan_proposal::contains_plan_ready(&input.reply_text) {
@@ -154,6 +159,18 @@ impl PlanContinuation {
         self.recovery_count += 1;
         let open_steps = input.turn_plan.as_ref().map(TurnPlan::open_steps).unwrap_or_default();
         let prompt = recovery_prompt(self.locale, trigger, &input.work_steps_blocks, &open_steps);
+        self.proceed(trigger, prompt)
+    }
+
+    // #plano-pronto na resposta sem plano gravado no card: cobra o save_item_plan antes de entregar o plano.
+    fn unsaved_plan(&mut self) -> ContinuationDecision {
+        let trigger = ContinuationTrigger::PlanSave;
+        let cap = ContinuationStopReason::PlanSaveCapReached;
+        if let Some(stop) = self.capped(trigger, self.plan_save_count, MAX_PLAN_SAVE_NUDGES, cap) {
+            return stop;
+        }
+        self.plan_save_count += 1;
+        let prompt = plan_save_prompt(self.locale);
         self.proceed(trigger, prompt)
     }
 

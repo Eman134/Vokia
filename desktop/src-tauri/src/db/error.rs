@@ -5,7 +5,7 @@ use rusqlite::ErrorCode;
 use serde::Serialize;
 
 use super::artifact_kinds::ARTIFACT_KINDS;
-use super::backlog::BACKLOG_LABEL_MAX_CHARS;
+use super::backlog::{BACKLOG_LABEL_MAX_CHARS, PLAN_STATES};
 use super::orchestration::FlowProblem;
 use crate::i18n::{self, Locale};
 
@@ -278,7 +278,10 @@ impl DbError {
             DbError::InvalidPlanState(value) => i18n::format(
                 locale,
                 "dbError.invalidPlanState",
-                &[("value", &format!("{value:?}"))],
+                &[
+                    ("value", &format!("{value:?}")),
+                    ("accepted", &PLAN_STATES.join(", ")),
+                ],
             ),
             DbError::InvalidPlanAgent(value) => i18n::format(
                 locale,
