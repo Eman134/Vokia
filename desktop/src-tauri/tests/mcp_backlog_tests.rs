@@ -1094,16 +1094,21 @@ fn worker_alcanca_comandos_de_prototipo_por_app_command_call_sem_os_administrati
     assert!(denied.text.contains("list_agents") && denied.text.contains("artifacts"), "{}", denied.text);
     assert!(!run(&argo, "list_agents", json!({})).is_error, "coordenador perdeu o comando administrativo");
 
+    let map = run(&flint, "get_orchestration", json!({}));
+    assert!(!map.is_error, "quem planeja precisa do mapa do time: {}", map.text);
+    assert!(map.text.contains("teams"), "{}", map.text);
+
     let listed = |who: &Caller| -> Vec<String> {
         let outcome = world.call(who, "app_commands_list", json!({}));
         assert!(!outcome.is_error, "{}", outcome.text);
         let commands: Vec<Value> = serde_json::from_str(&outcome.text).expect("lista de comandos");
-        commands.iter().filter_map(|command| command["domain"].as_str().map(str::to_string)).collect()
+        commands.iter().filter_map(|command| command["name"].as_str().map(str::to_string)).collect()
     };
-    let worker_domains = listed(&flint);
-    assert!(worker_domains.iter().any(|domain| domain == "artifacts"));
-    assert!(worker_domains.iter().all(|domain| ["artifacts", "attachments", "search"].contains(&domain.as_str())), "{worker_domains:?}");
-    assert!(listed(&argo).iter().any(|domain| domain == "agents"));
+    let worker_commands = listed(&flint);
+    assert!(worker_commands.iter().any(|name| name == "create_artifact"));
+    assert!(worker_commands.iter().any(|name| name == "get_orchestration"), "{worker_commands:?}");
+    assert!(!worker_commands.iter().any(|name| name == "list_agents"), "{worker_commands:?}");
+    assert!(listed(&argo).iter().any(|name| name == "list_agents"));
 }
 
 // Falha coberta: artefato criado por comando do app (app_command_call, commands/call) ficava só como link no texto,

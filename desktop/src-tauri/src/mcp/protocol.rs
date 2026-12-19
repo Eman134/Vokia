@@ -177,7 +177,7 @@ async fn call_meta_app_command(
         .unwrap_or_else(|| json!({}));
     let canonical = target_name.strip_prefix(dispatcher::APP_PREFIX).unwrap_or(target_name);
     if let Some(domain) = dispatcher::command_domain(canonical) {
-        if !binding.scope.allows_command_domain(domain) {
+        if !binding.scope.allows_command(domain, canonical) {
             let locale = crate::i18n::locale_from_app(app);
             let denied = crate::i18n::format(
                 locale,
