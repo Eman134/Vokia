@@ -38,6 +38,11 @@ export function isListNavKey(key: string): boolean {
   return LIST_NAV_KEYS.has(key)
 }
 
+// Listas de arquivos abrem o item que recebeu o foco pelas setas, como a lista da tela de Diff & review.
+export function focusedNavPath(): string | undefined {
+  return (document.activeElement as HTMLElement | null)?.dataset.navPath
+}
+
 export const ICON_BTN_CLASSES = `inline-flex size-6.5 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`
 export const ICON_BTN_ACTIVE_CLASSES = 'bg-accent-soft text-accent'
 export const ICON_STROKE = { fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const

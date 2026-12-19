@@ -7,7 +7,7 @@ import { useArtifacts } from '../../artifacts/useArtifacts'
 import { fileIconSpec, splitFileName } from '../filePresentation'
 import { isArtifactTabKey, parseArtifactTabId } from '../store/panelTabs'
 import { useWorkspaceTree } from '../useWorkspaceTree'
-import { isListNavKey, OPEN_ARTIFACT_CONTEXT_MENU, OPEN_TREE_CONTEXT_MENU, STATUS_BADGE } from './treePanelShared'
+import { focusedNavPath, isListNavKey, OPEN_ARTIFACT_CONTEXT_MENU, OPEN_TREE_CONTEXT_MENU, STATUS_BADGE } from './treePanelShared'
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
@@ -41,7 +41,10 @@ function startItemDrag(key: string, event: PointerEvent): void {
 
 function onKeydown(event: KeyboardEvent, path: string): void {
   if (isListNavKey(event.key)) {
-    if (moveFocusInContainer(list.value, '[data-open-editor-item]', event.key, event.currentTarget as HTMLElement, { wrap: false })) event.preventDefault()
+    if (!moveFocusInContainer(list.value, '[data-open-editor-item]', event.key, event.currentTarget as HTMLElement, { wrap: false })) return
+    event.preventDefault()
+    const focused = focusedNavPath()
+    if (focused) void tree.openFromTree(focused)
     return
   }
   if (event.key !== 'Delete') return
@@ -77,6 +80,7 @@ function onKeydown(event: KeyboardEvent, path: string): void {
         <button
           type="button"
           data-open-editor-item
+          :data-nav-path="path"
           class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ink-pen"
           :title="artifactOf(path)?.title ?? path"
           @click="tree.consumeSuppressedClick() || tree.openFromTree(path)"

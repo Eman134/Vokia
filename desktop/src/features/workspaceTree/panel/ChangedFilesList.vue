@@ -5,7 +5,7 @@ import { moveFocusInContainer } from '../../../ui/keyboardNav'
 import UiIcon from '../../../ui/UiIcon.vue'
 import { fileIconSpec, splitChangedFilePath } from '../filePresentation'
 import { useWorkspaceTree } from '../useWorkspaceTree'
-import { DELETED_FILE_HIDDEN_ACTIONS, isListNavKey, OPEN_TREE_CONTEXT_MENU, STATUS_BADGE, TREE_LIST_CONTAINER } from './treePanelShared'
+import { DELETED_FILE_HIDDEN_ACTIONS, focusedNavPath, isListNavKey, OPEN_TREE_CONTEXT_MENU, STATUS_BADGE, TREE_LIST_CONTAINER } from './treePanelShared'
 
 const ROW_CLASSES =
   'flex h-6.5 w-full cursor-pointer items-center justify-between gap-2 px-3 text-left text-caption transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-ink-pen'
@@ -23,7 +23,10 @@ const rows = computed(() => {
 
 function onKeydown(event: KeyboardEvent): void {
   if (!isListNavKey(event.key)) return
-  if (moveFocusInContainer(container?.value, '[data-changed-nav-item]', event.key, event.currentTarget as HTMLElement, { wrap: false })) event.preventDefault()
+  if (!moveFocusInContainer(container?.value, '[data-changed-nav-item]', event.key, event.currentTarget as HTMLElement, { wrap: false })) return
+  event.preventDefault()
+  const path = focusedNavPath()
+  if (path) void tree.openFromTree(path)
 }
 </script>
 
@@ -37,6 +40,7 @@ function onKeydown(event: KeyboardEvent): void {
     role="option"
     :aria-selected="tree.activeFilePath === entry.path"
     data-changed-nav-item
+    :data-nav-path="entry.path"
     :class="[ROW_CLASSES, tree.activeFilePath === entry.path ? 'bg-accent-soft text-ink font-medium' : 'text-ink']"
     :title="entry.path"
     :data-testid="`tree-changed-${entry.path}`"
