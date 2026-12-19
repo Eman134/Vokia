@@ -112,3 +112,17 @@ fn extract_usage_from_result_estima_custo_para_gemini_4_hydrogen_com_cached_read
         usage.cost_usd
     );
 }
+
+#[test]
+fn aviso_de_cota_entregue_como_texto_do_agente_conta_como_limite() {
+    use crate::claude::is_limit_notice_reply;
+
+    let patterns = vec!["quota".to_string(), "429".to_string()];
+    let notice = "⚠ Individual quota reached. Please upgrade your subscription to increase your limits.";
+    assert!(is_limit_notice_reply(notice, &patterns));
+    assert!(is_limit_notice_reply(notice, &[]));
+    assert!(!is_limit_notice_reply("", &patterns));
+    assert!(!is_limit_notice_reply("Triagem concluída, plano salvo.", &patterns));
+    let long_answer = format!("Explicação sobre quota de API. {}", "detalhe ".repeat(100));
+    assert!(!is_limit_notice_reply(&long_answer, &patterns));
+}

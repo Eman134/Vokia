@@ -23,7 +23,7 @@ pub use command::{
 pub(crate) use connectivity::is_reachable;
 pub use console::{ConsoleKind, ConsoleLine};
 pub use control::{PermissionRequest, PermissionVerdict};
-pub use error::{classify_provider_error, ClaudeError};
+pub use error::{classify_provider_error, is_limit_notice_reply, ClaudeError};
 pub use live_session::LiveSession;
 pub(crate) use output::cli_message;
 pub use stream::{LimitName, LimitWindow, RateLimits, Reply, TurnUsage, UsageLimit};

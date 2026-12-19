@@ -180,9 +180,25 @@ pub fn classify_provider_error(
     None
 }
 
+// Resposta curta e sem ação que só repete o aviso de cota: o provedor entregou o erro como texto do agente.
+const LIMIT_NOTICE_MAX_CHARS: usize = 400;
+
+pub fn is_limit_notice_reply(text: &str, limit_patterns: &[String]) -> bool {
+    let trimmed = text.trim();
+    if trimmed.is_empty() || trimmed.chars().count() > LIMIT_NOTICE_MAX_CHARS {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    is_limit_message(trimmed)
+        || limit_patterns
+            .iter()
+            .any(|pattern| !pattern.is_empty() && lower.contains(&pattern.to_ascii_lowercase()))
+}
+
 fn is_limit_message(text: &str) -> bool {
     let lower = text.to_ascii_lowercase();
-    lower.contains("usage_limit_reached")
+    lower.contains("quota reached")
+        || lower.contains("usage_limit_reached")
         || lower.contains("hit your limit")
         || lower.contains("out of extra usage")
         || lower.contains("rate_limit_error")

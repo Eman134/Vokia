@@ -3,7 +3,7 @@ use std::time::Duration;
 use serde_json::{json, Value as Json};
 
 use crate::claude::{
-    classify_provider_error, timeout_for, Access, ClaudeError, Reply, ToolStatus, TurnActivity,
+    classify_provider_error, is_limit_notice_reply, timeout_for, Access, ClaudeError, Reply, ToolStatus, TurnActivity,
     TurnUsage,
 };
 use crate::mcp::RelaySessionGuard;
@@ -132,6 +132,14 @@ pub(super) async fn execute_single_prompt(
         handle.remember_work_steps(formatted.block);
     }
     let text = final_text(&collector.text, &result);
+    let only_notice = collector.activity.tools.is_empty()
+        && handle
+            .provider
+            .as_ref()
+            .is_some_and(|provider| is_limit_notice_reply(&text, &provider.rate_limit_patterns));
+    if only_notice {
+        return Err(PromptFailure::Error(ClaudeError::LimitExhausted));
+    }
     let mut activity = collector.activity;
     activity.current_step_label = None;
     Ok(Reply {
