@@ -126,6 +126,9 @@ mod update_card_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_duplicate_card_tests.rs"]
 mod duplicate_card_tests;
+#[cfg(test)]
+#[path = "../../tests/mcp_multicard_routing_tests.rs"]
+mod multicard_routing_tests;
 
 #[cfg(test)]
 #[path = "../../tests/mcp_stage_parity_tests.rs"]
