@@ -6,7 +6,7 @@ import { onEvent } from '../team/eventRegistry'
 import { useQueueCard } from '../team/useQueueCard'
 import { useRequests, type SentRequestInfo } from '../team/useRequests'
 import type { BalloonItem } from './balloonTypes'
-import { afterAgentState, afterMessage, type TrackedRequest } from './requestProgress'
+import { afterAgentState, afterMessage, instanceFor, type TrackedRequest } from './requestProgress'
 import { useBalloons } from './useBalloons'
 
 const SENT_MEMORY_LIMIT = 20
@@ -37,7 +37,7 @@ export const useRequestNotices = defineStore('requestNotices', () => {
 
   function titleOf(info: SentInfo): string {
     const key = { sending: 'sentTitle', working: 'sentTitle', answered: 'answeredTitle', failed: 'failedTitle' }[info.progress.phase]
-    const title = t(`balloon.request.${key}`, { agent: agentName(info.to) })
+    const title = t(`balloon.request.${key}`, { agent: agentName(info.progress.instance ?? info.to) })
     const card = queueCard.cardOf(info.itemId)
     return card ? `${title} · ${card.label}` : title
   }
@@ -109,7 +109,9 @@ export const useRequestNotices = defineStore('requestNotices', () => {
   onEvent('agent-state', (event) =>
     trackedWhere((info) => {
       const phase = afterAgentState(info.progress, event)
-      return phase === info.progress.phase ? null : { ...info, progress: { ...info.progress, phase } }
+      const instance = instanceFor(info.progress, event)
+      if (phase === info.progress.phase && instance === info.progress.instance) return null
+      return { ...info, progress: { ...info.progress, phase, instance } }
     }),
   )
   onEvent('message', (message) =>

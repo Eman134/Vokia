@@ -10,6 +10,8 @@ export interface TrackedRequest {
   channelId?: number
   itemId?: string
   phase: RequestPhase
+  // Instância que de fato atende o pedido (ex.: a réplica "Davi 2"); só se conhece quando ela muda de estado.
+  instance?: Agent
   reply?: string
 }
 
@@ -34,6 +36,11 @@ export function summarizeReply(text: string): string {
   const flat = text.replace(/```[\s\S]*?```/g, ' ').replace(/\s+/g, ' ').trim()
   if (flat.length <= SUMMARY_MAX_CHARS) return flat
   return `${flat.slice(0, SUMMARY_MAX_CHARS - 1).trimEnd()}${ELLIPSIS}`
+}
+
+export function instanceFor(request: TrackedRequest, event: VokiaAgentState): Agent | undefined {
+  if (!isAgentOrReplica(event.agent, request.to) || !inScope(request, event)) return request.instance
+  return event.agent
 }
 
 export function afterAgentState(request: TrackedRequest, event: VokiaAgentState): RequestPhase {

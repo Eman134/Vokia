@@ -6,7 +6,7 @@ import { createJiti } from 'jiti'
 const jiti = createJiti(import.meta.url)
 const { createPinia, setActivePinia } = jiti('pinia')
 const { nextTick } = jiti('vue')
-const { afterAgentState, afterMessage, summarizeReply } = jiti('../src/features/balloon/requestProgress.ts')
+const { afterAgentState, afterMessage, instanceFor, summarizeReply } = jiti('../src/features/balloon/requestProgress.ts')
 const { useBalloons } = jiti('../src/features/balloon/useBalloons.ts')
 const { REQUEST_TIMEOUT_MS } = jiti('../src/features/balloon/balloonTypes.ts')
 
@@ -54,6 +54,13 @@ await test('Enviando vira Trabalhando quando o agente do pedido começa a pensar
   assert.equal(afterAgentState(request(), state({ state: 'waiting' })), 'working')
   assert.equal(afterAgentState(request(), state({ state: 'sending' })), 'sending')
   assert.equal(afterAgentState(request(), state({ state: 'idle' })), 'sending')
+})
+
+await test('o pedido guarda a instância que o atende, inclusive a réplica', () => {
+  assert.equal(instanceFor(request(), state({ agent: 'ember-2' })), 'ember-2')
+  assert.equal(instanceFor(request({ instance: 'ember-2' }), state({ agent: 'argo' })), 'ember-2')
+  assert.equal(instanceFor(request(), state({ agent: 'argo' })), undefined)
+  assert.equal(instanceFor(request({ itemId: 'T1' }), state({ agent: 'ember-2', itemId: 'T2' })), undefined)
 })
 
 await test('estado de outro agente ou de outro projeto não move o pedido', () => {
