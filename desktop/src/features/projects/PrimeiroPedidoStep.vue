@@ -26,6 +26,7 @@ const {
   linkedRepo,
 } = storeToRefs(wizard)
 
+const hasRequest = computed(() => firstRequest.value.trim() !== '')
 const resolvedColor = computed(() => resolveProjectColor(color.value))
 const displayPath = computed(() =>
   originKind.value === 'folder' ? path.value : repo.value,
@@ -92,23 +93,13 @@ const permissionLabel = computed(() => {
         {{ t('common.back') }}
       </UiButton>
       <UiButton
-        v-if="firstRequest.trim()"
-        variant="approve"
-        size="lg"
-        :disabled="busy"
-        data-testid="step-create-and-send"
-        @press="wizard.create(true)"
-      >
-        {{ t('projects.wizard.createAndSend') }}
-      </UiButton>
-      <UiButton
         variant="primary"
         size="lg"
         :disabled="busy"
-        data-testid="step-create"
-        @press="wizard.create(false)"
+        :data-testid="hasRequest ? 'step-create-and-send' : 'step-create'"
+        @press="wizard.create(hasRequest)"
       >
-        {{ t('projects.wizard.finish') }}
+        {{ hasRequest ? t('projects.wizard.createAndSend') : t('projects.wizard.finish') }}
       </UiButton>
     </div>
   </div>
