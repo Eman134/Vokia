@@ -15,14 +15,27 @@ import type { ConversationScroll } from './useConversationScroll'
 import type { ThreadRunCards } from './useThreadRunCards'
 
 const HIGHLIGHT_MESSAGE_CLASSES = 'rounded-md bg-accent-soft/70 ring-1 ring-accent transition-colors'
+const SEARCH_MATCH_CLASSES = 'rounded-md bg-accent-soft/30 transition-colors'
 
-defineProps<{ scroll: ConversationScroll; runCards: ThreadRunCards; highlightedKey: string | null }>()
+const props = defineProps<{
+  scroll: ConversationScroll
+  runCards: ThreadRunCards
+  highlightedKey: string | null
+  searchMatches: ReadonlySet<string>
+  searchCurrentKey: string | null
+}>()
 const emit = defineEmits<{ openArtifact: [artifact: LinkedArtifact] }>()
 
 const { t } = useI18n()
 const feed = useFeed()
 const projects = useProjects()
 const decisions = useDecisions()
+
+function messageClasses(key: string | undefined): string | false {
+  if (key === undefined) return false
+  if (props.highlightedKey === key || props.searchCurrentKey === key) return HIGHLIGHT_MESSAGE_CLASSES
+  return props.searchMatches.has(key) && SEARCH_MATCH_CLASSES
+}
 
 function decisionCardOf(decisionId: number) {
   return (
@@ -74,7 +87,7 @@ function resolvedDecisionOf(decisionId: number) {
           v-for="(message, index) in item.messages"
           :key="index"
           :data-message-key="messageKeyOf(message)"
-          :class="highlightedKey === messageKeyOf(message) && HIGHLIGHT_MESSAGE_CLASSES"
+          :class="messageClasses(messageKeyOf(message))"
         >
           <MessageEntry :entry="message" />
         </div>
@@ -86,7 +99,7 @@ function resolvedDecisionOf(decisionId: number) {
         :resolved="resolvedDecisionOf(item.decisionId)"
         as-message
       />
-      <div v-else-if="item.type === 'entry'" :data-message-key="messageKeyOf(item.entry)" :class="highlightedKey === messageKeyOf(item.entry) && HIGHLIGHT_MESSAGE_CLASSES">
+      <div v-else-if="item.type === 'entry'" :data-message-key="messageKeyOf(item.entry)" :class="messageClasses(messageKeyOf(item.entry))">
         <MessageEntry :entry="item.entry" />
       </div>
     </li>

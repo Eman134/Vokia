@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -11,6 +11,7 @@ import { useBacklog } from '../backlog/useBacklog'
 import VokiaMascot from '../brand/VokiaMascot.vue'
 import { useProjects } from '../projects/useProjects'
 import ConversationBanners from './conversation/ConversationBanners.vue'
+import ConversationSearchBar from './conversation/ConversationSearchBar.vue'
 import ConversationHeader from './conversation/ConversationHeader.vue'
 import ConversationTimeline from './conversation/ConversationTimeline.vue'
 import EmptyFeedGuide from './conversation/EmptyFeedGuide.vue'
@@ -24,6 +25,7 @@ import { useMessageFocus } from './conversation/useMessageFocus'
 import { usePendingActivity } from './conversation/usePendingActivity'
 import { useScreenInbox } from './conversation/useScreenInbox'
 import { useScreenTitle } from './conversation/useScreenTitle'
+import { useThreadSearch } from './conversation/useThreadSearch'
 import { useThreadRunCards } from './conversation/useThreadRunCards'
 import ConversationComposer from './ConversationComposer.vue'
 import LogsChannelPanel, { type LogFilter } from './LogsChannelPanel.vue'
@@ -59,7 +61,9 @@ const inbox = useScreenInbox(active, runCards)
 const pending = usePendingActivity(active, title)
 const scroll = useConversationScroll()
 const { scroller, followingEnd } = scroll
-const { highlightedKey } = useMessageFocus(scroll)
+const { highlightedKey, scrollTo: scrollToMessage } = useMessageFocus(scroll)
+const threadSearch = useThreadSearch(scroll, scrollToMessage)
+const searchBar = ref<InstanceType<typeof ConversationSearchBar> | null>(null)
 useFollowTriggers(scroll, inbox, pending, active)
 
 const logsFilter = ref<LogFilter>('all')
@@ -76,6 +80,17 @@ const hasVisibleElements = computed(
     (feed.screen.kind === 'triage' && backlog.triagingIds.size > 0) ||
     (feed.screen.kind === 'logs' && logs.items.length > 0),
 )
+function onSearchShortcut(event: KeyboardEvent): void {
+  if (event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'f') return
+  if (feed.screen.kind === 'logs' || feed.screen.kind === 'triage') return
+  event.preventDefault()
+  if (threadSearch.open.value) searchBar.value?.focusInput()
+  else threadSearch.show()
+}
+
+onMounted(() => window.addEventListener('keydown', onSearchShortcut))
+onBeforeUnmount(() => window.removeEventListener('keydown', onSearchShortcut))
+
 const showsComposer = computed(() => projects.selected !== null && feed.screen.kind !== 'triage' && feed.screen.kind !== 'logs')
 </script>
 
@@ -96,6 +111,7 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
       :sub-item-id="feed.screen.subItemId"
     />
     <LogsFilterBar v-if="feed.screen.kind === 'logs' && logs.items.length > 0" v-model="logsFilter" />
+    <ConversationSearchBar v-if="threadSearch.open.value" ref="searchBar" :search="threadSearch" />
     <div class="relative flex min-h-0 flex-1 flex-col">
       <section ref="scroller" :class="BODY_CLASSES" @scroll="scroll.onScroll">
         <TaskRunMini v-if="runCards.live.value" :card="runCards.live.value" :target="runCards.liveElement.value" :root="scroller ?? null" />
@@ -122,6 +138,8 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
           :scroll="scroll"
           :run-cards="runCards"
           :highlighted-key="highlightedKey"
+          :search-matches="threadSearch.matchSet.value"
+          :search-current-key="threadSearch.currentKey.value"
           @open-artifact="lightboxArtifact = $event"
         />
         <ScreenInboxCards :inbox="inbox" />

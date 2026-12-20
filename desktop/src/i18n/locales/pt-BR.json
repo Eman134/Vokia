@@ -800,6 +800,16 @@
       "analyzeProjectTitle": "Analisar o projeto",
       "analyzeProjectPrompt": "Analise a estrutura atual deste projeto e sugira próximos passos."
     },
+    "search": {
+      "label": "Buscar nesta conversa",
+      "placeholder": "Buscar nesta conversa",
+      "position": "{current} de {total}",
+      "none": "Nada",
+      "previous": "Resultado anterior",
+      "next": "Próximo resultado",
+      "searchOlder": "Buscar em mais antigas",
+      "searchingOlder": "Buscando…"
+    },
     "loadOlderMessages": "Carregar mensagens anteriores",
     "jumpToLatest": "Ir para mais recentes",
     "loadingOlderMessages": "Carregando anteriores...",

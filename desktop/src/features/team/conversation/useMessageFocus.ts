@@ -75,5 +75,5 @@ export function useMessageFocus(scroll: ConversationScroll) {
     if (highlightTimer !== null) clearTimeout(highlightTimer)
   })
 
-  return { highlightedKey }
+  return { highlightedKey, scrollTo }
 }
