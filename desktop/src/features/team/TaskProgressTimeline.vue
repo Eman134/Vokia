@@ -73,16 +73,6 @@ const timelineSteps = computed<TimelineStep[]>(() => {
       const firstOpen = mapped.find((s) => s.progress === 'pending')
       if (firstOpen) firstOpen.progress = 'running'
     }
-    if (criteria.value.length > 0) {
-      const allDone = criteriaDone.value === criteria.value.length
-      const anyDone = criteriaDone.value > 0
-      mapped.push({
-        id: '__criteria__',
-        title: t('decisions.criteriaCount', { done: criteriaDone.value, total: criteria.value.length }),
-        progress: allDone ? 'done' : anyDone || live ? 'running' : 'pending',
-        isCriteria: true,
-      })
-    }
     return mapped
   }
 
@@ -207,7 +197,7 @@ function openCardModal(): void {
   <div v-if="totalCount > 0" ref="root" class="relative min-w-0" @keydown.esc="detailsMenu.onEscape">
     <div
       v-if="detailsMenu.open.value"
-      class="absolute right-0 bottom-full left-0 z-30 mb-1.5 flex max-h-72 flex-col gap-2.5 overflow-y-auto rounded-md border border-line bg-surface p-3 shadow-paper"
+      class="absolute right-0 bottom-full left-0 z-30 mb-1.5 flex max-h-[min(80vh,44rem)] flex-col gap-2.5 overflow-y-auto rounded-md border border-line bg-surface p-3 shadow-paper [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       data-testid="task-progress-popover"
     >
       <div class="flex items-center justify-between gap-2">

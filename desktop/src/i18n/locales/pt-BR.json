@@ -5065,6 +5065,7 @@
   },
   "taskCard": {
     "aria": "Execução da task {title}",
+    "openCard": "Abrir card",
     "loadError": "Não deu para carregar o andamento da task: {error}",
     "actionError": "A ação na task falhou: {error}",
     "phase": {

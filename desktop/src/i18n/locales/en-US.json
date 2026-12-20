@@ -5065,6 +5065,7 @@
   },
   "taskCard": {
     "aria": "Run of task {title}",
+    "openCard": "Open card",
     "loadError": "Couldn't load task progress: {error}",
     "actionError": "The task action failed: {error}",
     "phase": {
