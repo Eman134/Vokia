@@ -4206,6 +4206,8 @@
       "plano": "Plano"
     },
     "openArtifactAria": "Abrir artefato {title}",
+    "prototypePreview": "Prévia do protótipo {title}",
+    "prototypeNoPreview": "Sem prévia disponível",
     "openRowAria": "Abrir {kind} {title}",
     "checkedItems": "{done} de {total} itens marcados",
     "updatedNow": "atualizado agora",

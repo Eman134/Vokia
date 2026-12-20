@@ -4206,6 +4206,8 @@
       "plano": "Plan"
     },
     "openArtifactAria": "Open artifact {title}",
+    "prototypePreview": "Preview of prototype {title}",
+    "prototypeNoPreview": "No preview available",
     "openRowAria": "Open {kind} {title}",
     "checkedItems": "{done} of {total} items checked",
     "updatedNow": "updated just now",
