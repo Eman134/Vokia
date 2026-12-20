@@ -16,6 +16,15 @@ interface TabEntry {
 }
 
 const TOGGLE_KEY_CODE = 'KeyJ'
+const PANEL_BASE_CLASSES =
+  'pointer-events-auto absolute bottom-full w-96 rounded-md border border-line bg-surface p-3 shadow-paper'
+// No ícone, o painel nasce da borda esquerda do botão e abre para a direita; compacto, centraliza sobre a barra.
+const PLACEMENT_CLASSES = {
+  icon: 'left-0 z-50 mb-2 max-w-[calc(100vw-2rem)]',
+  center: 'left-1/2 mb-3 max-w-full -translate-x-1/2',
+} as const
+
+withDefaults(defineProps<{ placement?: keyof typeof PLACEMENT_CLASSES }>(), { placement: 'center' })
 
 const { t } = useI18n()
 const decisions = useDecisions()
@@ -44,7 +53,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
     v-if="decisions.open"
     :aria-label="t('decisions.panelTitle')"
     data-testid="decision-panel"
-    class="pointer-events-auto absolute bottom-full mb-3 w-96 max-w-full rounded-md border border-line bg-surface p-3 shadow-paper"
+    :class="[PANEL_BASE_CLASSES, PLACEMENT_CLASSES[placement]]"
   >
     <div class="mb-2 flex items-center justify-between gap-2">
       <div role="tablist" class="flex gap-3">

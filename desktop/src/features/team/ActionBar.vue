@@ -93,7 +93,6 @@ const interacting = computed(
     focusWithin.value ||
     menuOpen.value ||
     queueOpen.value ||
-    memoryOpen.value ||
     modeOpen.value ||
     agentPickerOpen.value ||
     promptModalOpen.value ||
@@ -118,6 +117,8 @@ const quickThreads = computed(() => {
     .slice(0, 3)
 })
 const expanded = computed(() => flow.active || pillExpanded.value)
+// O botão de decisões só existe fora do fluxo; sem ele, ou na barra compacta, o painel centraliza.
+const panelAnchoredToIcon = computed(() => expanded.value && !flow.active)
 const canAsk = computed(() => flow.flow !== 'onboarding')
 const ultraExpanded = computed(
   () =>
@@ -179,6 +180,17 @@ watch(pillExpanded, (active) => {
   }
 })
 
+watch([expanded, memoryOpen], ([isExpanded, isOpen]) => {
+  if (!isExpanded && isOpen) memoryOpen.value = false
+})
+
+watch(
+  () => decisions.open,
+  (open) => {
+    if (open) queueOpen.value = false
+  },
+)
+
 watch(menuOpen, (open) => {
   if (open) {
     queueOpen.value = false
@@ -190,6 +202,7 @@ watch(menuOpen, (open) => {
 
 watch(queueOpen, (open) => {
   if (open) {
+    decisions.setOpen(false)
     memoryOpen.value = false
     modeOpen.value = false
     agentPickerOpen.value = false
@@ -287,7 +300,7 @@ function onPointerLeave(): void {
   <div v-if="connection.online" :class="[BAR_WRAP_CLASSES, NARROW_WRAP_CLASS, STACK_CLASS]">
     <BtwWindow />
     <Balloon />
-    <PanelShell />
+    <PanelShell v-if="!panelAnchoredToIcon" />
     <SubActionsBar />
     <motion.form
       ref="pillRef"

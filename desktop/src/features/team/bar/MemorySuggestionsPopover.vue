@@ -35,7 +35,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div class="absolute bottom-full left-0 z-50 pb-2">
+  <div class="absolute bottom-full right-0 z-50 pb-2">
     <div
       class="w-88 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface p-2 shadow-paper"
       role="dialog"
