@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
+import { CODE_DRAWER_WIDTH_REM } from './prototypeLayout'
 import { defaultHtmlTemplate, type PrototypeFrame } from './prototypeTypes'
 
 const props = defineProps<{ frame: PrototypeFrame; saving: boolean }>()
@@ -22,7 +23,7 @@ watch(
 </script>
 
 <template>
-  <aside class="flex w-96 shrink-0 flex-col border-l border-line bg-surface" data-testid="prototype-code-drawer" @keydown.escape.stop="emit('close')">
+  <aside class="flex shrink-0 flex-col border-l border-line bg-surface" :style="{ width: `${CODE_DRAWER_WIDTH_REM}rem` }" data-testid="prototype-code-drawer" @keydown.escape.stop="emit('close')">
     <div class="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
       <span class="text-caption font-semibold text-ink">{{ t('prototype.codeDrawerTitle') }}</span>
       <div class="flex items-center gap-1.5">

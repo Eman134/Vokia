@@ -88,9 +88,25 @@ async function checkLiveRevision(loginId) {
   const srcdocAfter = await evaluate(`${FRAME_IFRAME(loginId)}.srcdoc`)
   check('a revisão nova entra no DOM vivo sem recarregar o frame', outlined && srcdocAfter === srcdocBefore, { outlined })
   await screenshot('prototipo-cursor-camadas')
+  await checkLayerInteractions()
   await press('prototype-panel-layers')
   const gone = await waitUntil(async () => !(await exists(TESTID('prototype-agent-cursor'))), 15000)
   check('o cursor some depois que o agente para de escrever', gone)
+}
+
+// Voltar sai de baixo do painel aberto; clicar numa layer vai ao elemento e abre o mesmo menu do botão direito.
+async function checkLayerInteractions() {
+  const clear = await evaluate(`${TESTID('artifacts-back')}.getBoundingClientRect().right <= ${TESTID('prototype-layers-panel')}.getBoundingClientRect().left`)
+  check('o botão Voltar fica à esquerda do painel de layers aberto', clear)
+  await evaluate(`[...${TESTID('prototype-layers-panel')}.querySelectorAll('button[title]')].find((row) => row.innerText.includes('Olá de novo')).click()`)
+  const menu = await waitUntil(() => exists(TESTID('prototype-context-menu')), LOAD_TIMEOUT_MS)
+  check('clicar numa layer abre o menu de opções do elemento', menu)
+  await screenshot('prototipo-layer-menu')
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await waitUntil(async () => !(await exists(TESTID('prototype-context-menu'))), LOAD_TIMEOUT_MS)
+  // Clicar na layer centraliza o elemento e tira os outros frames do lugar que os checks seguintes esperam.
+  await evaluate(`${EDITOR}.actions.fitView()`)
+  await sleep(SETTLE_MS)
 }
 
 async function checkComment(loginId) {

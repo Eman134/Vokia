@@ -250,6 +250,10 @@
         "description": "Lista as regras de permissão de um projeto.",
         "whenToUse": "Para ver as regras de permissão já gravadas em um projeto."
       },
+      "list_permission_results": {
+        "description": "Lista o histórico de pedidos de permissão que o usuário já respondeu (permitido, negado ou expirado; até 200): [{ agent, detail, outcome, time }]. O projeto é o do agente.",
+        "whenToUse": "Para saber o que o usuário já permitiu ou negou nesta conversa."
+      },
       "delete_permission_rule": {
         "description": "Remove uma regra de permissão de um projeto.",
         "whenToUse": "Para remover uma regra de permissão gravada; precisa da ferramenta e do comando exatos."
@@ -334,9 +338,9 @@
         "description": "Liga ou desliga o ponto de revisão de uma etapa de plano (id plano-<card>.<n>): ao concluir, a etapa espera o usuário aprovar (\"Aprovar\") ou pedir ajuste (\"Ajustar: <motivo>\") via answer_decision antes de liberar as próximas. Parâmetros: projectId, stageId, enabled. Devolve o card da etapa.",
         "whenToUse": "Para o usuário revisar um entregável intermediário (roteiro, layout) antes de o plano seguir."
       },
-      "list_answered_consents": {
-        "description": "Lista o histórico de consentimentos já respondidos pelo usuário (mais recentes, até 200): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId, createdAt, resolvedAt, answer }]. Parâmetro opcional: projectId.",
-        "whenToUse": "Para saber o que o usuário já autorizou ou negou antes de pedir de novo."
+      "list_answered_decisions": {
+        "description": "Lista o histórico de decisões (perguntas, escolhas, planos, revisões, consentimentos...) já respondidas pelo usuário (mais recentes, até 200): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId, createdAt, resolvedAt, answer }]. Parâmetro opcional: projectId.",
+        "whenToUse": "Para saber o que o usuário já decidiu antes de pedir de novo."
       },
       "list_pending_decisions": {
         "description": "Lista as decisões pendentes pedidas ao usuário (sobrevivem ao reinício do app): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId }]. Parâmetro opcional: projectId. Responda com answer_decision.",

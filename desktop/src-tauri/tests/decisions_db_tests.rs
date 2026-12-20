@@ -2,7 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use crate::db::{Db, NewDecision, NewProject};
+use crate::db::{ClearConversationScope, Db, NewDecision, NewProject};
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
@@ -156,4 +156,96 @@ fn rodada_de_perguntas_aberta_volta_com_multi_e_recomendada_ao_reabrir() {
     let pending = dir.open().open_decisions().unwrap();
     assert_eq!(pending.len(), 1);
     assert_eq!(pending[0].questions, questions);
+}
+
+fn decide_at(db: &Db, project_id: i64, agent: &str, kind: &str, item_id: Option<&str>, channel_id: Option<i64>) -> i64 {
+    db.insert_decision(&NewDecision {
+        project_id,
+        item_id,
+        agent,
+        kind,
+        title: "Pergunta",
+        detail: "",
+        options: &[],
+        questions: &[],
+        request: "",
+        channel_id,
+        created_at: 10,
+    })
+    .expect("a decisão deveria ser gravada")
+}
+
+fn answered_ids(db: &Db, project_id: i64) -> Vec<i64> {
+    db.answered_decisions(Some(project_id), 100).unwrap().iter().map(|decision| decision.id).collect()
+}
+
+fn scope(kind: &str) -> ClearConversationScope {
+    ClearConversationScope { kind: Some(kind.to_string()), ..Default::default() }
+}
+
+#[test]
+fn historico_traz_so_o_respondido_de_qualquer_tipo_e_do_projeto_pedido() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let project_id = project(&db);
+    let other_project = db
+        .insert_project(&NewProject {
+            name: "outro",
+            symbol: "folder",
+            description: "",
+            path: "C:/projetos/outro",
+            origin_kind: "folder",
+            origin_repo: None,
+        })
+        .expect("o outro projeto deveria ser criado")
+        .id;
+    let choice = decide_at(&db, project_id, "argo", "escolha", None, Some(0));
+    let plan = decide_at(&db, project_id, "argo", "plano", Some("1"), None);
+    let open = decide_at(&db, project_id, "argo", "pergunta", None, None);
+    let dismissed = decide_at(&db, project_id, "argo", "pergunta", None, None);
+    let elsewhere = decide_at(&db, other_project, "argo", "escolha", None, None);
+    db.resolve_decision(choice, Some("A"), 20).unwrap();
+    db.resolve_decision(plan, Some("Aprovar"), 21).unwrap();
+    db.resolve_decision(dismissed, None, 22).unwrap();
+    db.resolve_decision(elsewhere, Some("B"), 23).unwrap();
+
+    assert_eq!(answered_ids(&db, project_id), vec![choice, plan]);
+    assert!(!answered_ids(&db, project_id).contains(&open));
+    assert_eq!(db.answered_decisions(None, 100).unwrap().len(), 3, "sem projeto traz de todos");
+    assert_eq!(db.answered_decisions(Some(project_id), 1).unwrap()[0].id, plan, "o limite fica com os mais recentes");
+}
+
+#[test]
+fn limpar_a_conversa_apaga_so_o_respondido_que_a_tela_mostrava() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let project_id = project(&db);
+    let in_thread = decide_at(&db, project_id, "argo", "revisao", Some("1"), None);
+    let plan_item = decide_at(&db, project_id, "argo", "revisao", Some("plano-1.2"), None);
+    let other_thread = decide_at(&db, project_id, "argo", "revisao", Some("10"), None);
+    let other_plan_item = decide_at(&db, project_id, "argo", "revisao", Some("plano-10.1"), None);
+    let general = decide_at(&db, project_id, "argo", "escolha", None, Some(0));
+    let channel = decide_at(&db, project_id, "argo", "escolha", None, Some(7));
+    let direct = decide_at(&db, project_id, "argo", "escolha", None, None);
+    let still_open = decide_at(&db, project_id, "argo", "escolha", Some("1"), None);
+    for id in [in_thread, plan_item, other_thread, other_plan_item, general, channel, direct] {
+        db.resolve_decision(id, Some("ok"), 20).unwrap();
+    }
+
+    let thread = ClearConversationScope { item_id: Some("1".to_string()), ..scope("thread") };
+    db.clear_messages_scoped(project_id, Some(&thread)).unwrap();
+    assert_eq!(answered_ids(&db, project_id), vec![other_thread, other_plan_item, general, channel, direct]);
+
+    db.clear_messages_scoped(project_id, Some(&scope("general"))).unwrap();
+    let channel_scope = ClearConversationScope { channel_id: Some(7), ..scope("channel") };
+    db.clear_messages_scoped(project_id, Some(&channel_scope)).unwrap();
+    assert_eq!(answered_ids(&db, project_id), vec![other_thread, other_plan_item, direct]);
+
+    let agent = ClearConversationScope { agent: Some("argo".to_string()), ..scope("agent") };
+    db.clear_messages_scoped(project_id, Some(&agent)).unwrap();
+    assert_eq!(answered_ids(&db, project_id), vec![other_thread, other_plan_item]);
+
+    db.clear_messages_scoped(project_id, None).unwrap();
+    assert!(answered_ids(&db, project_id).is_empty());
+    assert_eq!(db.open_decisions().unwrap().iter().map(|d| d.id).collect::<Vec<_>>(), vec![still_open]);
 }

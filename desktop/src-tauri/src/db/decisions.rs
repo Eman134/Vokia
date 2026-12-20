@@ -113,19 +113,19 @@ impl Db {
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
-    // Consentimento respondido fica no histórico da conversa; dispensado ou fechado sem resposta (answer nulo) não.
-    pub fn answered_consents(&self, project_id: Option<i64>, limit: i64) -> Result<Vec<StoredDecision>, DbError> {
+    // Decisão respondida fica no histórico da conversa; dispensada ou fechada sem resposta (answer nulo) não.
+    pub fn answered_decisions(&self, project_id: Option<i64>, limit: i64) -> Result<Vec<StoredDecision>, DbError> {
         let conn = self.conn()?;
         let mut statement = conn.prepare(&format!(
             "SELECT {DECISION_COLUMNS} FROM ( \
                  SELECT {DECISION_COLUMNS} FROM decisions \
-                 WHERE kind = ?1 AND resolved_at IS NOT NULL AND answer IS NOT NULL \
-                   AND (?2 IS NULL OR project_id = ?2) \
-                 ORDER BY id DESC LIMIT ?3 \
+                 WHERE resolved_at IS NOT NULL AND answer IS NOT NULL \
+                   AND (?1 IS NULL OR project_id = ?1) \
+                 ORDER BY id DESC LIMIT ?2 \
              ) ORDER BY id"
         ))?;
         let rows = statement.query_map(
-            params![crate::events::DecisionKind::Consentimento.as_str(), project_id, limit],
+            params![project_id, limit],
             decision_from_row,
         )?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

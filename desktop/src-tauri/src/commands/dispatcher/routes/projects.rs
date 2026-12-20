@@ -51,6 +51,10 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
             app,
             parse_args(arguments)?,
         )),
+        "list_permission_results" => json_result(projects::list_permission_results_exec(
+            app,
+            parse_args(arguments)?,
+        )),
         "delete_permission_rule" => json_result(projects::delete_permission_rule_exec(
             app,
             parse_args(arguments)?,

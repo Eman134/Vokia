@@ -187,6 +187,16 @@ pub enum PermissionOutcome {
     Expired,
 }
 
+impl PermissionOutcome {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PermissionOutcome::Allowed => "allowed",
+            PermissionOutcome::Denied => "denied",
+            PermissionOutcome::Expired => "expired",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum GoalState {

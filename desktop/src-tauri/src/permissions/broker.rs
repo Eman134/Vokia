@@ -209,6 +209,8 @@ impl PermissionBroker {
         crate::shell::sync_user_attention(app, false);
         if let Some(db) = db {
             record_answer(app, db, project_id, &request.tool, &target, root.as_deref(), answer.as_ref());
+            // Falha ao gravar o histórico não muda a resposta já dada ao agente.
+            let _ = db.record_permission_result(project_id, agent.as_str(), &command, outcome.as_str(), now_millis().unwrap_or(now));
         }
         // Sem este aviso o balão ficaria aberto depois de negado por tempo.
         let _ = app.emit(

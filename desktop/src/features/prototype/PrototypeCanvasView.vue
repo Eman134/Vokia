@@ -17,7 +17,7 @@ import PrototypeHtmlFrame from './PrototypeHtmlFrame.vue'
 import PrototypeInlineEditBox from './PrototypeInlineEditBox.vue'
 import PrototypeLayersPanel, { type OutlineNode } from './PrototypeLayersPanel.vue'
 import PrototypeStageOverlays from './PrototypeStageOverlays.vue'
-import { STAGE_PADDING, stageSize } from './prototypeLayout'
+import { CODE_DRAWER_WIDTH_REM, SIDE_PANEL_WIDTH_REM, STAGE_PADDING, stageSize } from './prototypeLayout'
 import { prototypeThemeCss } from './prototypeHtmlBridge'
 import { parsePrototypeBody } from './prototypeTypes'
 import { useCanvasCamera } from './useCanvasCamera'
@@ -163,9 +163,27 @@ function goToFrame(target: string): void {
   flashTimer = setTimeout(() => (flashFrameId.value = null), GOTO_FLASH_MS)
 }
 
+let hoveredLayerFrameId: string | null = null
+
+// Pré-seleciona no protótipo o elemento sob o mouse na lista de layers (mesmo contorno do hover direto).
+function hoverLayer(target: { frameId: string; path: string } | null): void {
+  if (hoveredLayerFrameId && hoveredLayerFrameId !== target?.frameId) frameRefs.get(hoveredLayerFrameId)?.hoverBySelector(null)
+  hoveredLayerFrameId = target?.frameId ?? null
+  if (target) frameRefs.get(target.frameId)?.hoverBySelector(target.path)
+}
+
+// Clicar numa layer equivale ao botão direito no elemento: centraliza na tela e abre o menu dele.
 async function pickLayer(target: { frameId: string; path: string }): Promise<void> {
-  const payload = await frameRefs.get(target.frameId)?.selectBySelector(target.path)
-  if (payload) selection.selectElement(payload)
+  const payload = await frameRefs.get(target.frameId)?.selectBySelector(target.path, true)
+  if (!payload) return
+  const viewport = stageRef.value?.parentElement?.getBoundingClientRect()
+  if (!viewport) return selection.selectElement(payload)
+  const { iframeRect, selection: picked } = payload
+  const scale = camera.zoomScale.value
+  const dx = viewport.left + viewport.width / 2 - (iframeRect.left + (picked.rect.left + picked.rect.width / 2) * scale)
+  const dy = viewport.top + viewport.height / 2 - (iframeRect.top + (picked.rect.top + picked.rect.height / 2) * scale)
+  camera.panBy(dx, dy)
+  selection.selectElement({ ...payload, iframeRect: new DOMRect(iframeRect.left + dx, iframeRect.top + dy, iframeRect.width, iframeRect.height) })
 }
 
 async function loadOutline(frameId: string): Promise<OutlineNode | null> {
@@ -185,6 +203,12 @@ function removeFrame(frameId: string): void {
   if (codeFrameId.value === frameId) codeFrameId.value = null
   void actions.removeFrame(frameId)
 }
+
+const sidePanelRem = computed(() => {
+  if (codeFrame.value) return CODE_DRAWER_WIDTH_REM
+  return editor.panel === 'layers' || editor.panel === 'history' ? SIDE_PANEL_WIDTH_REM : 0
+})
+watch(sidePanelRem, (rem) => (editor.sidePanelRem = rem), { immediate: true })
 
 const editorId = Symbol('prototype-canvas')
 function attachEditor(): void {
@@ -314,6 +338,7 @@ onBeforeUnmount(() => {
       :active-frame-id="selection.frameId.value"
       :load-outline="loadOutline"
       @pick="pickLayer"
+      @hover="hoverLayer"
       @upload="actions.uploadAsset"
       @remove-asset="actions.removeAsset"
       @copied="showStatus(t('prototype.assetCopied', { ref: $event }))"

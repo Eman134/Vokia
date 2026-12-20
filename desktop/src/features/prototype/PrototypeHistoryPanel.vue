@@ -8,6 +8,7 @@ import { fetchArtifactVersions, restoreArtifactVersion, type ArtifactDocument, t
 import { useProjects } from '../projects/useProjects'
 import { useRoster } from '../team/useRoster'
 import { undoPrototypeTurn } from './prototypeApi'
+import { SIDE_PANEL_WIDTH_REM } from './prototypeLayout'
 import { usePrototypeEditor } from './usePrototypeEditor'
 
 const props = defineProps<{ document: ArtifactDocument }>()
@@ -71,7 +72,7 @@ watch(() => [props.document.id, props.document.updatedAt], () => void load(), { 
 </script>
 
 <template>
-  <aside class="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-line bg-surface" data-testid="prototype-history-panel" @keydown.escape.stop="emit('close')">
+  <aside class="flex shrink-0 flex-col overflow-y-auto border-l border-line bg-surface" :style="{ width: `${SIDE_PANEL_WIDTH_REM}rem` }" data-testid="prototype-history-panel" @keydown.escape.stop="emit('close')">
     <div class="flex items-center justify-between border-b border-line px-3 py-2">
       <span class="text-caption font-semibold text-ink">{{ t('prototype.history.title') }}</span>
       <button type="button" :class="ACTION_CLASSES" :aria-label="t('common.close')" @click="emit('close')">×</button>

@@ -255,12 +255,32 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
     } catch (e) { done({ error: String(e && e.message || e) }); }
   }
 
+  // Com "focus" age como o botão direito no elemento: rola até ele e pede o menu no centro dele.
+  function selectByRequest(p) {
+    var target = find(p.selector);
+    if (!target) return null;
+    if (p.focus) target.scrollIntoView({ block: 'center', inline: 'center' });
+    var msg = select(target, null, false);
+    if (p.focus) {
+      msg.pointer = { x: msg.rect.left + msg.rect.width / 2, y: msg.rect.top + msg.rect.height / 2 };
+      msg.menu = true;
+    }
+    return msg;
+  }
+
+  // Pré-seleção vinda da lista de layers: mesmo contorno do mouse sobre o elemento. Seletor vazio limpa.
+  function hoverBySelector(selector) {
+    if (hovered) hovered.classList.remove('__vokia_hover__');
+    hovered = find(selector);
+    if (hovered) hovered.classList.add('__vokia_hover__');
+  }
+
   function reply(token, data) { post({ type: 'vokia-proto-reply', token: token, data: data }); }
 
   function handleRequest(msg) {
     var p = msg.payload || {};
     if (msg.action === 'locate') { var el = find(p.selector); return reply(msg.token, el ? { rect: rectOf(el) } : null); }
-    if (msg.action === 'select') { var target = find(p.selector); return reply(msg.token, target ? select(target, null, false) : null); }
+    if (msg.action === 'select') return reply(msg.token, selectByRequest(p));
     if (msg.action === 'outline') return reply(msg.token, document.body ? outline(document.body, 0) : null);
     if (msg.action === 'html') {
       endAssembly();
@@ -344,6 +364,7 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
       var el = document.getElementById('__vokia_proto_tokens__');
       if (el) el.textContent = msg.css;
     } else if (msg.type === 'vokia-proto-clear-selection') clearSelection();
+    else if (msg.type === 'vokia-proto-hover') hoverBySelector(msg.selector);
     else if (msg.type === 'vokia-proto-request') handleRequest(msg);
   });
   post({ type: 'vokia-proto-ready', errors: errors.length });

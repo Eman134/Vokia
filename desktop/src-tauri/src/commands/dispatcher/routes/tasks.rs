@@ -19,8 +19,8 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "list_pending_decisions" => {
             json_result(task_card::list_pending_decisions_exec(app, parse_args(arguments)?))
         }
-        "list_answered_consents" => {
-            json_result(task_card::list_answered_consents_exec(app, parse_args(arguments)?))
+        "list_answered_decisions" => {
+            json_result(task_card::list_answered_decisions_exec(app, parse_args(arguments)?))
         }
         "list_item_artifacts" => json_result(task_card::list_item_artifacts_exec(app, parse_args(arguments)?)),
         _ => Err(DispatchError::UnknownCommand(name.to_string())),

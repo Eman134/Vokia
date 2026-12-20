@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PAGE_LABELS } from '../../shell/railNav'
 import { useNavigation } from '../../shell/useNavigation'
+import { usePrototypeEditor } from '../prototype/usePrototypeEditor'
 import { DOT_GRID_CLASSES } from '../../ui/dotGrid'
 import { TOOLBAR_BUTTON_CLASSES } from '../../ui/handDrawn'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
@@ -42,13 +43,15 @@ const PROTOTYPE_KIND = 'prototipo'
 const PAGE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden ${PAGE_INSET_CLASSES}`
 // O canvas do protótipo já tem pan e zoom: ocupa a página inteira, sem margem, cabeçalho nem rolagem própria.
 const FULL_BLEED_PAGE_CLASSES = 'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
-const FLOATING_BACK_CLASSES = 'absolute right-4 top-3 z-20'
+const FLOATING_BACK_CLASSES = 'absolute top-3 z-20'
+const FLOATING_BACK_MARGIN_REM = 1
 const ARCHIVED_SECTION = 'archived'
 
 const { t } = useI18n()
 const artifacts = useArtifacts()
 const projects = useProjects()
 const navigation = useNavigation()
+const prototypeEditor = usePrototypeEditor()
 const drafts = useConversationDrafts()
 const feed = useFeed()
 const { kindLabelOf } = useEntryPresentation()
@@ -115,6 +118,7 @@ function saved(document: ArtifactDocument): void {
       v-if="fullBleedPrototype"
       type="button"
       :class="[TOOLBAR_BUTTON_CLASSES, FLOATING_BACK_CLASSES]"
+      :style="{ right: `${FLOATING_BACK_MARGIN_REM + prototypeEditor.sidePanelRem}rem` }"
       data-testid="artifacts-back"
       @click="goBack"
     >

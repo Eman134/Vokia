@@ -23,6 +23,7 @@ const PROJECT_CHILD_TABLES: &[&str] = &[
     "permission_approvals",
     "permission_denials",
     "permission_rules",
+    "permission_results",
     "agent_sessions",
     "agent_card_sessions",
     "channels",

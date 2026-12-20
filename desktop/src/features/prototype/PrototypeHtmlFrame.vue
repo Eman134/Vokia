@@ -179,9 +179,13 @@ function onHeaderPointerDown(event: PointerEvent): void {
   emit('dragStart', event)
 }
 
-async function selectBySelector(selector: string): Promise<FrameSelectEvent | null> {
-  const data = await requestFrame<Record<string, unknown>>(iframeRef.value, 'select', { selector })
+async function selectBySelector(selector: string, focus = false): Promise<FrameSelectEvent | null> {
+  const data = await requestFrame<Record<string, unknown>>(iframeRef.value, 'select', { selector, focus })
   return data ? payloadOf(data) : null
+}
+
+function hoverBySelector(selector: string | null): void {
+  iframeRef.value?.contentWindow?.postMessage({ type: 'vokia-proto-hover', selector: selector ?? '' }, '*')
 }
 
 const loadOutline = <T,>() => requestFrame<T>(iframeRef.value, 'outline')
@@ -196,7 +200,7 @@ onUnmounted(() => {
   window.removeEventListener('keydown', onWindowKeydown)
 })
 
-defineExpose({ selectBySelector, loadOutline, replayAssembly })
+defineExpose({ selectBySelector, hoverBySelector, loadOutline, replayAssembly })
 </script>
 
 <template>

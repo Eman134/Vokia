@@ -2,7 +2,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
 use super::shared::{stop_project_work, ProjectIdArgs};
-use crate::db::{DbError, DbState, PermissionRule};
+use crate::db::{DbError, DbState, PermissionResult, PermissionRule};
 use crate::orchestrator;
 use crate::permissions::PermissionLevel;
 use crate::state::AppState;
@@ -21,6 +21,8 @@ pub(crate) struct DeletePermissionRuleArgs {
     pub tool: String,
     pub command: String,
 }
+
+const PERMISSION_RESULTS_LIMIT: i64 = 200;
 
 pub(crate) async fn set_permission_level_exec(
     app: &AppHandle,
@@ -49,6 +51,16 @@ pub(crate) fn list_permission_rules_exec(
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
     db.list_permission_rules(args.project_id)
+        .map_err(|error| error.to_string())
+}
+
+pub(crate) fn list_permission_results_exec(
+    app: &AppHandle,
+    args: ProjectIdArgs,
+) -> Result<Vec<PermissionResult>, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    db.permission_results(args.project_id, PERMISSION_RESULTS_LIMIT)
         .map_err(|error| error.to_string())
 }
 
@@ -94,4 +106,12 @@ pub fn delete_permission_rule(
             command,
         },
     )
+}
+
+#[tauri::command]
+pub fn list_permission_results(
+    app: AppHandle,
+    project_id: i64,
+) -> Result<Vec<PermissionResult>, String> {
+    list_permission_results_exec(&app, ProjectIdArgs { project_id })
 }

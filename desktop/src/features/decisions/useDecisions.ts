@@ -6,7 +6,7 @@ import { useBalloons } from '../balloon/useBalloons'
 import { useProjects } from '../projects/useProjects'
 import type { Agent, DecisionQuestion, VokiaDecision, VokiaDecisionResolved } from '../team/events'
 import { answerDecision, dismissDecision } from '../team/teamApi'
-import { listAnsweredConsents, listPendingDecisions, type AnsweredConsent } from '../team/taskCard/taskCardApi'
+import { listAnsweredDecisions, listPendingDecisions, type AnsweredDecision } from '../team/taskCard/taskCardApi'
 import { useFeed } from '../team/useFeed'
 import { useLogs } from '../team/useLogs'
 import { UNDO_WINDOW_MS, type CardKind } from './decisionCopy'
@@ -85,27 +85,27 @@ export const useDecisions = defineStore('decisions', () => {
     }
   }
 
-  function toAnsweredEntry(consent: AnsweredConsent): ResolvedEntry {
+  function toAnsweredEntry(decision: AnsweredDecision): ResolvedEntry {
     return {
-      key: `decisao-${consent.id}`,
-      message: consent.answer,
-      decisionId: consent.id,
+      key: `decisao-${decision.id}`,
+      message: decision.answer,
+      decisionId: decision.id,
       sent: true,
-      answer: consent.answer,
+      answer: decision.answer,
       inPanel: false,
       card: {
-        key: `decisao-${consent.id}`,
-        kind: 'consentimento',
-        agent: consent.agent,
-        title: consent.title,
-        detail: consent.detail,
-        options: consent.options,
-        questions: [],
-        decisionId: consent.id,
+        key: `decisao-${decision.id}`,
+        kind: decision.kind,
+        agent: decision.agent,
+        title: decision.title,
+        detail: decision.detail,
+        options: decision.options,
+        questions: decision.questions,
+        decisionId: decision.id,
         permissionId: null,
-        itemId: consent.itemId,
-        channelId: consent.channelId,
-        projectId: consent.projectId,
+        itemId: decision.itemId,
+        channelId: decision.channelId,
+        projectId: decision.projectId,
       },
     }
   }
@@ -147,21 +147,21 @@ export const useDecisions = defineStore('decisions', () => {
     }
   }
 
-  // Consentimento respondido é histórico da conversa: volta do banco com o horário original.
-  function restoreAnsweredConsents(consents: AnsweredConsent[]): void {
+  // Decisão respondida é histórico da conversa: volta do banco com o horário original.
+  function restoreAnsweredDecisions(answered: AnsweredDecision[]): void {
     const known = new Set(resolved.value.map((entry) => entry.decisionId))
-    for (const consent of consents) {
-      if (known.has(consent.id)) continue
-      createdAt.value[consent.id] = consent.createdAt
-      resolved.value.push(toAnsweredEntry(consent))
+    for (const decision of answered) {
+      if (known.has(decision.id)) continue
+      createdAt.value[decision.id] = decision.createdAt
+      resolved.value.push(toAnsweredEntry(decision))
     }
   }
 
   // Decisões gravadas antes de o app fechar voltam sem balão: o usuário já foi avisado quando foram pedidas.
   async function restore(): Promise<void> {
     try {
-      const [stored, consents] = await Promise.all([listPendingDecisions(), listAnsweredConsents()])
-      restoreAnsweredConsents(consents)
+      const [stored, answered] = await Promise.all([listPendingDecisions(), listAnsweredDecisions()])
+      restoreAnsweredDecisions(answered)
       const fallbackTime = Date.now()
       for (const decision of stored) {
         if (createdAt.value[decision.id] === undefined) {
@@ -271,6 +271,11 @@ export const useDecisions = defineStore('decisions', () => {
     resolved.value.push({ key: `permissao-${id}`, message, decisionId: null, sent: true, answer: message })
   }
 
+  // Limpar a conversa apaga o histórico respondido que ela mostrava; decisão aberta continua pendente.
+  function forgetResolved(matches: (card: PanelCard) => boolean): void {
+    resolved.value = resolved.value.filter((entry) => !(entry.sent && entry.card !== undefined && matches(entry.card)))
+  }
+
   function setOpen(next: boolean): void {
     open.value = next
     balloons.setPanelOpen(next)
@@ -312,7 +317,7 @@ export const useDecisions = defineStore('decisions', () => {
     logs.markRead(`decision:${event.id}`)
   }
 
-  return { pending, resolved, createdAt, answerLog, answerLogTotal, cards, pendingCount, open, apply, resolveExternal, restore, answer, dismiss, flush, undo, answerPermission, setOpen, toggle, stop }
+  return { pending, resolved, createdAt, answerLog, answerLogTotal, cards, pendingCount, open, apply, resolveExternal, restore, answer, dismiss, flush, undo, answerPermission, forgetResolved, setOpen, toggle, stop }
 })
 
 export function registerDecisionEvents(): void {

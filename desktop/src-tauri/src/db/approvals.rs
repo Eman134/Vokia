@@ -1,4 +1,5 @@
 use rusqlite::params;
+use serde::Serialize;
 
 use super::connection::Db;
 use super::error::DbError;
@@ -9,7 +10,52 @@ pub struct ApprovalHistory {
     pub last_denied_at: Option<u64>,
 }
 
+// Mesmo formato do resultado de permissão que a conversa desenha (sem o `type`, que o frontend acrescenta).
+#[derive(Clone, Debug, Serialize)]
+pub struct PermissionResult {
+    pub agent: String,
+    pub detail: String,
+    pub outcome: String,
+    pub time: i64,
+}
+
 impl Db {
+    pub fn record_permission_result(
+        &self,
+        project_id: i64,
+        agent: &str,
+        detail: &str,
+        outcome: &str,
+        time: u64,
+    ) -> Result<(), DbError> {
+        let conn = self.conn()?;
+        conn.execute(
+            "INSERT INTO permission_results(project_id, agent, detail, outcome, created_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![project_id, agent, detail, outcome, time as i64],
+        )?;
+        Ok(())
+    }
+
+    pub fn permission_results(&self, project_id: i64, limit: i64) -> Result<Vec<PermissionResult>, DbError> {
+        let conn = self.conn()?;
+        let mut statement = conn.prepare(
+            "SELECT agent, detail, outcome, created_at FROM ( \
+                 SELECT id, agent, detail, outcome, created_at FROM permission_results \
+                 WHERE project_id = ?1 ORDER BY id DESC LIMIT ?2 \
+             ) ORDER BY id",
+        )?;
+        let rows = statement.query_map(params![project_id, limit], |row| {
+            Ok(PermissionResult {
+                agent: row.get(0)?,
+                detail: row.get(1)?,
+                outcome: row.get(2)?,
+                time: row.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
     pub fn approval_history(
         &self,
         project_id: i64,

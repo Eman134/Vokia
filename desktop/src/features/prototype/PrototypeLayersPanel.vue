@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Copy, Trash2, Upload } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiIcon from '../../ui/UiIcon.vue'
+import { SIDE_PANEL_WIDTH_REM } from './prototypeLayout'
 import type { PrototypeDocument } from './prototypeTypes'
 
 export interface OutlineNode {
@@ -21,6 +22,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   pick: [target: { frameId: string; path: string }]
+  hover: [target: { frameId: string; path: string } | null]
   upload: [file: File]
   removeAsset: [name: string]
   copied: [reference: string]
@@ -55,6 +57,12 @@ watch(() => props.activeFrameId, (next) => {
 })
 watch([frameId, () => props.proto], () => void load(), { immediate: true })
 
+function hover(path: string | null): void {
+  emit('hover', frameId.value && path !== null ? { frameId: frameId.value, path } : null)
+}
+
+onBeforeUnmount(() => hover(null))
+
 function onFiles(event: Event): void {
   const input = event.target as HTMLInputElement
   for (const file of Array.from(input.files ?? [])) emit('upload', file)
@@ -69,7 +77,7 @@ async function copyReference(name: string): Promise<void> {
 </script>
 
 <template>
-  <aside class="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-line bg-surface" data-testid="prototype-layers-panel" @keydown.escape.stop="emit('close')">
+  <aside class="flex shrink-0 flex-col overflow-y-auto border-l border-line bg-surface" :style="{ width: `${SIDE_PANEL_WIDTH_REM}rem` }" data-testid="prototype-layers-panel" @keydown.escape.stop="emit('close')">
     <div class="flex items-center justify-between border-b border-line px-3 py-2">
       <span class="text-caption font-semibold text-ink">{{ t('prototype.layersTitle') }}</span>
       <button type="button" :class="ICON_BUTTON" :aria-label="t('common.close')" @click="emit('close')">×</button>
@@ -88,6 +96,10 @@ async function copyReference(name: string): Promise<void> {
         :style="{ paddingLeft: `${BASE_INDENT_PX + row.depth * INDENT_PX}px` }"
         :title="row.node.path"
         @click="frameId && emit('pick', { frameId, path: row.node.path })"
+        @mouseenter="hover(row.node.path)"
+        @mouseleave="hover(null)"
+        @focus="hover(row.node.path)"
+        @blur="hover(null)"
       >
         <span class="shrink-0 font-mono text-tiny text-accent">{{ row.node.tag }}</span>
         <span class="truncate text-muted">{{ row.node.text || row.node.selector }}</span>

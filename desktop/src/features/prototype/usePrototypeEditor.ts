@@ -46,6 +46,8 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
   const assignee = ref<Agent | null>(null)
   const actions = shallowRef<PrototypeEditorActions | null>(null)
   const panel = ref<PrototypePanel | null>(null)
+  // Largura do painel aberto à direita do canvas (0 sem painel); a página afasta o botão Voltar por ela.
+  const sidePanelRem = ref(0)
   // Versão aberta para comparar lado a lado com o estado atual.
   const comparing = shallowRef<ArtifactVersion | null>(null)
 
@@ -78,6 +80,7 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     assignee.value = null
     actions.value = null
     panel.value = null
+    sidePanelRem.value = 0
     comparing.value = null
   }
 
@@ -98,6 +101,7 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     tool,
     zoom,
     panel,
+    sidePanelRem,
     comparing,
     assignee,
     active,

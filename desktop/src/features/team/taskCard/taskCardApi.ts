@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { Agent, AgentState, DecisionKind, VokiaDecision } from '../events'
+import type { Agent, AgentState, DecisionKind, DecisionQuestion, VokiaDecision } from '../events'
 import type { BacklogColumn, BacklogItem } from '../../backlog/backlogTypes'
 
 const GET_TASK_CARD_COMMAND = 'get_task_card'
@@ -8,7 +8,7 @@ const PAUSE_TASK_RUN_COMMAND = 'pause_task_run'
 const RESUME_TASK_RUN_COMMAND = 'resume_task_run'
 const SET_STAGE_REVIEW_GATE_COMMAND = 'set_stage_review_gate'
 const LIST_PENDING_DECISIONS_COMMAND = 'list_pending_decisions'
-const LIST_ANSWERED_CONSENTS_COMMAND = 'list_answered_consents'
+const LIST_ANSWERED_DECISIONS_COMMAND = 'list_answered_decisions'
 
 export type TaskPhase =
   | 'fila'
@@ -119,12 +119,14 @@ export function setStageReviewGate(projectId: number, stageId: string, enabled: 
   return invoke<BacklogItem>(SET_STAGE_REVIEW_GATE_COMMAND, { projectId, stageId, enabled })
 }
 
-export interface AnsweredConsent {
+export interface AnsweredDecision {
   id: number
   agent: Agent
+  kind: DecisionKind
   title: string
   detail: string
   options: string[]
+  questions: DecisionQuestion[]
   projectId: number
   itemId: string | null
   channelId: number | null
@@ -132,8 +134,8 @@ export interface AnsweredConsent {
   answer: string
 }
 
-export function listAnsweredConsents(projectId?: number): Promise<AnsweredConsent[]> {
-  return invoke<AnsweredConsent[]>(LIST_ANSWERED_CONSENTS_COMMAND, { projectId: projectId ?? null })
+export function listAnsweredDecisions(projectId?: number): Promise<AnsweredDecision[]> {
+  return invoke<AnsweredDecision[]>(LIST_ANSWERED_DECISIONS_COMMAND, { projectId: projectId ?? null })
 }
 
 export function listPendingDecisions(projectId?: number): Promise<VokiaDecision[]> {

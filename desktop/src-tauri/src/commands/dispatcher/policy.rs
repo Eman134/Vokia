@@ -107,6 +107,8 @@ pub(super) const fn default_policy_for(name: &str) -> CommandPolicy {
         "load_history_page",
         "load_thread_summaries",
         "list_permission_rules",
+        "list_permission_results",
+        "list_answered_decisions",
         "list_channels",
         "list_inbox_acks",
         "list_backlog",
@@ -202,6 +204,8 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
             | "load_history_page"
             | "load_thread_summaries"
             | "list_permission_rules"
+            | "list_permission_results"
+            | "list_answered_decisions"
             | "get_execution_mode"
             | "set_step_model"
             | "list_channels"

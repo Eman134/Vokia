@@ -11,7 +11,7 @@ use super::*;
 use crate::agents::Agent;
 use crate::commands::dispatcher::dispatch;
 use crate::projects::worktree::project_worktrees_dir;
-use crate::db::{DbState, NewProject};
+use crate::db::{ClearConversationScope, DbState, NewProject};
 use crate::mcp::support::build_app;
 use crate::state::AppState;
 
@@ -597,4 +597,38 @@ fn modo_de_execucao_vale_so_para_o_projeto_em_que_foi_definido() {
     let broker = &world.app.state::<AppState>().permissions;
 
     assert_eq!(broker.mode(world.project_id + 1), ExecutionMode::Auto);
+}
+
+fn permission_results(world: &World) -> Vec<Value> {
+    let results = tauri::async_runtime::block_on(dispatch(
+        world.app.handle(),
+        None,
+        "list_permission_results",
+        json!({ "projectId": world.project_id }),
+    ))
+    .expect("list_permission_results reconhecido")
+    .expect("o histórico deveria listar");
+    results.as_array().expect("lista").clone()
+}
+
+#[test]
+fn resposta_do_usuario_a_permissao_fica_no_historico_ate_limpar_a_conversa() {
+    let world = world();
+    set_mode(&world, ExecutionMode::Manual);
+
+    world.bash(false, "cd /a", ALLOW_ONCE);
+    world.bash(false, "rm -rf b", Reply::Deny);
+
+    let results = permission_results(&world);
+    let outcomes: Vec<&str> = results.iter().map(|result| result["outcome"].as_str().unwrap()).collect();
+    assert_eq!(outcomes, vec!["allowed", "denied"]);
+    assert!(results[0]["detail"].as_str().unwrap().contains("cd /a"));
+    assert_eq!(results[0]["agent"], Agent::ember().as_str());
+
+    let other_agent = ClearConversationScope { agent: Some("outro".to_string()), kind: Some("agent".to_string()), ..Default::default() };
+    world.db().clear_messages_scoped(world.project_id, Some(&other_agent)).unwrap();
+    assert_eq!(permission_results(&world).len(), 2, "limpar a conversa de outro agente não apaga estes");
+
+    world.db().clear_messages_scoped(world.project_id, None).unwrap();
+    assert!(permission_results(&world).is_empty());
 }

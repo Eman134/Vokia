@@ -6,15 +6,17 @@ import { agentName } from './agents'
 import type { ConversationScreen, FeedEntry } from './timeline'
 import { GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import { useAgentControl } from '../panel/useAgentControl'
-import { clearConversation, fetchDbProblem, loadThreadSummaries, type ClearConversationScope, type ThreadSummary } from '../projects/projectsApi'
+import { clearConversation, fetchDbProblem, listPermissionResults, loadThreadSummaries, type ClearConversationScope, type ThreadSummary } from '../projects/projectsApi'
 import { useProjects } from '../projects/useProjects'
 import { pauseNotice } from '../panel/nowCopy'
 import { useConsole } from '../console/useConsole'
+import { useDecisions } from '../decisions/useDecisions'
 import { useBacklog } from '../backlog/useBacklog'
 import { useRequests } from './useRequests'
 import { useTurnPlans } from './useTurnPlans'
 import { registerFeedEvents } from './feed/feedEvents'
-import { clearScopeFor } from './feed/historyScope'
+import { clearScopeFor, mergeHistoryPage } from './feed/historyScope'
+import { decisionMatchesScreen } from './conversation/useScreenInbox'
 import { useAgentPresence } from './feed/useAgentPresence'
 import { useAgentStateMaps } from './feed/useAgentStateMaps'
 import { useFeedHistory } from './feed/useFeedHistory'
@@ -75,11 +77,18 @@ export const useFeed = defineStore('feed', () => {
   }
 
   async function loadProjectHistory(projectId: number): Promise<void> {
-    const [summaries] = await Promise.all([
+    const [summaries, permissionResults] = await Promise.all([
       loadThreadSummaries(projectId).catch(() => [] as ThreadSummary[]),
+      listPermissionResults(projectId).catch(() => []),
       history.ensureLoaded(screen.value),
     ])
-    if (projects.selected?.id === projectId) threadSummaries.value = summaries
+    if (projects.selected?.id !== projectId) return
+    threadSummaries.value = summaries
+    const restored = mergeHistoryPage(
+      feed.value,
+      permissionResults.map((result) => ({ type: 'permission-result' as const, ...result })),
+    )
+    if (restored !== null) feed.value = restored
   }
 
   async function restoreHistory(): Promise<void> {
@@ -101,6 +110,17 @@ export const useFeed = defineStore('feed', () => {
     }
   }
 
+  function forgetClearedDecisions(projectId: number, current: ConversationScreen, scope: ClearConversationScope): void {
+    const triageIds = new Set(scope.kind === 'triage' ? (scope.itemIds ?? []) : [])
+    const activeRootId = current.kind === 'thread' ? current.itemId : undefined
+    useDecisions().forgetResolved((card) => {
+      if (card.projectId !== projectId) return false
+      if (scope.kind === 'all') return true
+      if (scope.kind === 'triage') return card.itemId !== null && triageIds.has(card.itemId)
+      return decisionMatchesScreen(card, current, activeRootId, false)
+    })
+  }
+
   function forgetClearedThreads(scope: ClearConversationScope): void {
     const cleared = new Set(scope.kind === 'thread' && scope.itemId ? [scope.itemId] : scope.kind === 'triage' ? (scope.itemIds ?? []) : [])
     if (cleared.size > 0) threadSummaries.value = threadSummaries.value.filter((summary) => !cleared.has(summary.itemId))
@@ -113,6 +133,7 @@ export const useFeed = defineStore('feed', () => {
     const scope = clearScopeFor(current, current.kind === 'triage' ? useBacklog().triagingIds : new Set())
     await clearConversation(project.id, scope)
     history.reset()
+    forgetClearedDecisions(project.id, current, scope)
     if (scope.kind === 'all') {
       feed.value = []
       threadSummaries.value = []

@@ -32,6 +32,15 @@ pub(super) const PERMISSION_SCHEMA: &str = "
         created_at INTEGER NOT NULL,
         PRIMARY KEY (project_id, tool, command)
     );
+    CREATE TABLE IF NOT EXISTS permission_results (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL REFERENCES projects(id),
+        agent TEXT NOT NULL,
+        detail TEXT NOT NULL,
+        outcome TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS permission_results_by_project ON permission_results(project_id, id);
 ";
 
 // Plano como artefato: um por item (índice único) e critérios que os agentes marcam por MCP.

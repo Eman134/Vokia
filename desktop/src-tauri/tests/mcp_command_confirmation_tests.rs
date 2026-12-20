@@ -219,8 +219,8 @@ fn comando_que_apaga_o_proprio_projeto_conclui_sem_tentar_retomar() {
     );
 }
 
-fn answered_consents(world: &World, who: &Caller, arguments: Value) -> Vec<Value> {
-    let outcome = world.command(who, "list_answered_consents", arguments);
+fn answered_decisions(world: &World, who: &Caller, arguments: Value) -> Vec<Value> {
+    let outcome = world.command(who, "list_answered_decisions", arguments);
     assert!(!outcome.is_error, "{}", outcome.text);
     serde_json::from_str(&outcome.text).expect("JSON")
 }
@@ -233,7 +233,7 @@ fn consentimento_respondido_fica_no_historico_e_o_pendente_nao() {
     let approved = request_confirmation(&world, &ember, "create_project", create_project_args(&sandbox.folder("a")));
 
     assert!(
-        answered_consents(&world, &ember, json!({})).is_empty(),
+        answered_decisions(&world, &ember, json!({})).is_empty(),
         "consentimento ainda aberto não é histórico"
     );
 
@@ -242,7 +242,7 @@ fn consentimento_respondido_fica_no_historico_e_o_pendente_nao() {
     answer(&world, denied, COMMAND_CONFIRM_DENY);
     request_confirmation(&world, &ember, "delete_project", json!({ "id": project }));
 
-    let history = answered_consents(&world, &ember, json!({ "projectId": project }));
+    let history = answered_decisions(&world, &ember, json!({ "projectId": project }));
     let answers: Vec<(u64, &str)> = history
         .iter()
         .map(|entry| (entry["id"].as_u64().unwrap(), entry["answer"].as_str().unwrap()))

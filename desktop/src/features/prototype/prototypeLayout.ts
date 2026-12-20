@@ -37,3 +37,6 @@ export function stageSize(frames: readonly PrototypeFrame[], positions: Map<stri
 }
 
 export const STAGE_PADDING = STAGE_PADDING_PX
+// Largura dos painéis à direita do canvas; o botão Voltar da página se afasta por essa largura para não ficar sobre eles.
+export const SIDE_PANEL_WIDTH_REM = 18
+export const CODE_DRAWER_WIDTH_REM = 24

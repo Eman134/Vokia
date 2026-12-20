@@ -250,6 +250,10 @@
         "description": "Lists a project's permission rules.",
         "whenToUse": "To view permission rules already saved in a project."
       },
+      "list_permission_results": {
+        "description": "Lists the history of permission requests the user already answered (allowed, denied or expired; up to 200): [{ agent, detail, outcome, time }]. The project is the agent's own.",
+        "whenToUse": "To see what the user already allowed or denied in this conversation."
+      },
       "delete_permission_rule": {
         "description": "Removes a permission rule from a project.",
         "whenToUse": "To delete a saved permission rule; requires the exact tool and command."
@@ -334,9 +338,9 @@
         "description": "Toggles the review gate on a plan stage (id plano-<card>.<n>): upon completion, the stage waits for the user to approve (\"Aprovar\") or request changes (\"Ajustar: <motivo>\") via answer_decision before unlocking subsequent stages. Parameters: projectId, stageId, enabled. Returns the stage card.",
         "whenToUse": "To let the user review an intermediate deliverable (script, layout) before the plan proceeds."
       },
-      "list_answered_consents": {
-        "description": "Lists the history of consents the user already answered (most recent, up to 200): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId, createdAt, resolvedAt, answer }]. Optional parameter: projectId.",
-        "whenToUse": "To see what the user already allowed or denied before asking again."
+      "list_answered_decisions": {
+        "description": "Lists the history of decisions (questions, choices, plans, reviews, consents...) the user already answered (most recent, up to 200): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId, createdAt, resolvedAt, answer }]. Optional parameter: projectId.",
+        "whenToUse": "To see what the user already decided before asking again."
       },
       "list_pending_decisions": {
         "description": "Lists pending decisions requested from the user (survives app restarts): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId }]. Optional parameter: projectId. Reply using answer_decision.",

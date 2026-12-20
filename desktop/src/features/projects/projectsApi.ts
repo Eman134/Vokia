@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { VokiaMessage } from '../team/events'
+import type { FeedPermissionResult, VokiaMessage } from '../team/events'
 
 const DB_PROBLEM_COMMAND = 'db_problem'
 const LIST_PROJECTS_COMMAND = 'list_projects'
@@ -17,6 +17,7 @@ const CLEAR_CONVERSATION_COMMAND = 'clear_conversation'
 const PIN_PROJECT_COMMAND = 'pin_project'
 const SET_PERMISSION_LEVEL_COMMAND = 'set_permission_level'
 const LIST_PERMISSION_RULES_COMMAND = 'list_permission_rules'
+const LIST_PERMISSION_RESULTS_COMMAND = 'list_permission_results'
 const DELETE_PERMISSION_RULE_COMMAND = 'delete_permission_rule'
 
 export type OriginKind = 'folder' | 'github'
@@ -224,6 +225,10 @@ export interface PermissionRule {
 
 export function listPermissionRules(projectId: number): Promise<PermissionRule[]> {
   return invoke<PermissionRule[]>(LIST_PERMISSION_RULES_COMMAND, { projectId })
+}
+
+export function listPermissionResults(projectId: number): Promise<Omit<FeedPermissionResult, 'type'>[]> {
+  return invoke<Omit<FeedPermissionResult, 'type'>[]>(LIST_PERMISSION_RESULTS_COMMAND, { projectId })
 }
 
 export function deletePermissionRule(projectId: number, rule: PermissionRule): Promise<void> {

@@ -1,5 +1,6 @@
 mod agent_removal;
 mod agent_sessions;
+mod answered_history;
 mod approvals;
 mod artifact_documents;
 mod artifact_groups;
@@ -37,7 +38,7 @@ pub mod usage_pricing;
 mod work_steps;
 
 pub use agent_sessions::AgentPause;
-pub use approvals::ApprovalHistory;
+pub use approvals::{ApprovalHistory, PermissionResult};
 pub use card_settings::ProjectCardSettings;
 pub use artifacts::{Artifact, ArtifactCriterion};
 pub(crate) use artifacts::artifact_id;

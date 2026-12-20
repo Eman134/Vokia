@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::claude::{TurnActivity, TurnUsage};
 use crate::events::{Agent, RequestProposal, Speaker, VokiaEvent};
 
+use super::answered_history::clear_answered_history;
 use super::connection::Db;
 use super::error::DbError;
 
@@ -146,7 +147,7 @@ impl Db {
                         params![project_id, item_id],
                     )?;
                     tx.execute(
-                        "DELETE FROM turn_work_steps WHERE project_id = ?1 AND item_id = ?2",
+                        "DELETE FROM turn_work_steps WHERE project_id = ?1 AND card_id = ?2",
                         params![project_id, item_id],
                     )?;
                 }
@@ -159,7 +160,7 @@ impl Db {
                             params![project_id, item_id],
                         )?;
                         tx.execute(
-                            "DELETE FROM turn_work_steps WHERE project_id = ?1 AND item_id = ?2",
+                            "DELETE FROM turn_work_steps WHERE project_id = ?1 AND card_id = ?2",
                             params![project_id, item_id],
                         )?;
                     }
@@ -181,6 +182,7 @@ impl Db {
                 )?;
             }
         }
+        clear_answered_history(&tx, project_id, scope)?;
         tx.commit()?;
         Ok(())
     }
