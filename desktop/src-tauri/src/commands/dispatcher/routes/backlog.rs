@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::commands::{backlog, card_workspace, sprints};
+use crate::commands::{backlog, card_workspace, issue_sync, sprints};
 
 use super::CommandCall;
 use super::super::dispatch::{DispatchError};
@@ -69,6 +69,23 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
             app,
             parse_args(arguments)?,
         )),
+        "list_tracker_issues" => json_result(
+            issue_sync::list_tracker_issues_exec(app, parse_args(arguments)?).await,
+        ),
+        "import_tracker_issues" => json_result(issue_sync::import_tracker_issues_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "get_project_card_settings" => json_result(
+            issue_sync::get_project_card_settings_exec(app, parse_args(arguments)?).await,
+        ),
+        "set_project_card_settings" => json_result(issue_sync::set_project_card_settings_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "prepare_item_workspace" => json_result(
+            issue_sync::prepare_item_workspace_exec(app, parse_args(arguments)?).await,
+        ),
         "set_backlog_responsible" => json_result(backlog::set_backlog_responsible_exec(
             app,
             parse_args(arguments)?,

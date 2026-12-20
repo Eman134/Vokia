@@ -96,6 +96,10 @@ mod advisor_tests;
 mod card_workspace_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_issue_sync_tests.rs"]
+mod issue_sync_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_decision_tests.rs"]
 mod decision_tests;
 

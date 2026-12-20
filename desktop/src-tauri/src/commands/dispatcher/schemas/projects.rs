@@ -140,6 +140,81 @@ pub(in crate::commands::dispatcher) fn schema_fetch_github_item(_locale: Locale)
     )
 }
 
+pub(in crate::commands::dispatcher) fn schema_list_tracker_issues(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "provider": { "type": "string", "enum": ["github", "linear"] },
+            "search": { "type": "string" },
+            "limit": { "type": "integer" },
+        }),
+        &["projectId", "provider"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_import_tracker_issues(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "issues": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "provider": { "type": "string", "enum": ["github", "linear"] },
+                        "key": { "type": "string" },
+                        "title": { "type": "string" },
+                        "url": { "type": "string" },
+                        "body": { "type": "string" },
+                    },
+                    "required": ["provider", "key", "title", "url"],
+                },
+            },
+        }),
+        &["projectId", "issues"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_set_project_card_settings(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "defaultWorkspaceMode": { "type": ["string", "null"], "enum": ["worktree", "local", null] },
+            "defaultBaseRef": { "type": ["string", "null"] },
+            "closeIssuesOnDone": { "type": "boolean" },
+            "linearTeamKey": { "type": ["string", "null"] },
+        }),
+        &["projectId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_prepare_item_workspace(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "workspace": {
+                "type": "object",
+                "properties": {
+                    "mode": { "type": "string", "enum": ["auto", "worktree", "local"] },
+                    "baseRef": { "type": "string" },
+                    "branch": { "type": "string" },
+                    "useExistingBranch": { "type": "boolean" },
+                    "pullRequest": { "type": "integer" },
+                    "copyFrom": {
+                        "type": "object",
+                        "properties": {
+                            "itemId": { "type": "string" },
+                            "includeChanges": { "type": "boolean" },
+                        },
+                    },
+                },
+            },
+        }),
+        &["projectId", "itemId", "workspace"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_list_git_refs(_locale: Locale) -> Value {
     obj_schema(
         json!({

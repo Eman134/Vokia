@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use crate::db::{BacklogItem, DbState, Project};
+use crate::db::{BacklogItem, DbState, Project, ProjectCardSettings};
 use crate::i18n::{self, locale_from_app, Locale};
 use crate::orchestration::worktree_policy::{WORKSPACE_LOCAL, WORKSPACE_WORKTREE};
 use crate::projects::github_items::{self, GithubItem, GithubItemKind};
@@ -161,6 +161,18 @@ fn copy_source(
     })
 }
 
+// A base padrão do projeto só entra quando o pedido não escolheu de onde partir.
+fn starts_from_project_default(input: &CardWorkspaceInput) -> bool {
+    let base_missing = input.base_ref.as_deref().is_none_or(|base| base.trim().is_empty());
+    base_missing && !input.use_existing_branch && input.pull_request.is_none() && input.copy_from.is_none()
+}
+
+fn card_settings(app: &AppHandle, project_id: i64) -> Result<ProjectCardSettings, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    db.card_settings(project_id).map_err(|error| error.to_string())
+}
+
 // Chamado logo depois de criar o card: grava a escolha e, no modo worktree, já prepara a pasta e a branch.
 pub(crate) async fn apply(
     app: &AppHandle,
@@ -180,9 +192,14 @@ pub(crate) async fn apply(
             .as_ref()
             .map(|copy_from| copy_source(app, &project, copy_from, locale))
             .transpose()?;
+        let base_ref = if starts_from_project_default(&input) {
+            card_settings(app, project_id)?.default_base_ref
+        } else {
+            input.base_ref
+        };
         let request = WorktreeRequest {
             branch: input.branch,
-            base_ref: input.base_ref,
+            base_ref,
             pull_request: input.pull_request,
             existing_branch: input.use_existing_branch,
             copy_from,

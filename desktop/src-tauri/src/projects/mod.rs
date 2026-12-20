@@ -2,6 +2,8 @@ mod error;
 mod folder;
 mod github;
 pub(crate) mod github_items;
+pub(crate) mod issue_tracker;
+pub(crate) mod linear;
 mod manage;
 mod process;
 mod tree;

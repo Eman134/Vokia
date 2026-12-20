@@ -45,16 +45,19 @@ pub async fn ensure(
         item_id,
         setup_command,
         &WorktreeAccelerate::default(),
+        None,
     )
     .await
 }
 
+// base_ref: de onde a branch do card nasce quando o worktree ainda não existe; None parte da branch atual.
 pub async fn ensure_with_options(
     project_dir: &Path,
     worktrees_root: &Path,
     item_id: &str,
     setup_command: Option<&str>,
     accelerate: &WorktreeAccelerate,
+    base_ref: Option<&str>,
 ) -> Result<Worktree, WorktreeError> {
     let name = safe_name(item_id);
     let path = worktrees_root.join(&name);
@@ -70,7 +73,10 @@ pub async fn ensure_with_options(
         project_dir,
         worktrees_root,
         item_id,
-        &WorktreeRequest::default(),
+        &WorktreeRequest {
+            base_ref: base_ref.map(str::to_string),
+            ..WorktreeRequest::default()
+        },
         setup_command,
         accelerate,
     )

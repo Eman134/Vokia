@@ -13,14 +13,14 @@ const GH_TIMEOUT: Duration = Duration::from_secs(30);
 const DEFAULT_LIST_LIMIT: u32 = 30;
 const MAX_LIST_LIMIT: u32 = 100;
 const BRANCH_SLUG_MAX_CHARS: usize = 40;
+const OPEN_STATE: &str = "OPEN";
 const NOT_AUTHENTICATED_MARKER: &str = "gh auth login";
 const NOT_FOUND_MARKERS: [&str; 3] = [
     "Could not resolve to",
     "HTTP 404",
     "no pull requests found",
 ];
-const ISSUE_FIELDS: &str = "number,title,url,state,labels,author";
-const ISSUE_DETAIL_FIELDS: &str = "number,title,url,state,labels,author,body";
+const ISSUE_FIELDS: &str = "number,title,url,state,labels,author,body";
 const PULL_FIELDS: &str = "number,title,url,state,labels,author,headRefName,isDraft";
 const PULL_DETAIL_FIELDS: &str = "number,title,url,state,labels,author,headRefName,isDraft,body";
 
@@ -41,8 +41,7 @@ impl GithubItemKind {
 
     fn fields(self, detail: bool) -> &'static str {
         match (self, detail) {
-            (GithubItemKind::Issue, false) => ISSUE_FIELDS,
-            (GithubItemKind::Issue, true) => ISSUE_DETAIL_FIELDS,
+            (GithubItemKind::Issue, _) => ISSUE_FIELDS,
             (GithubItemKind::Pr, false) => PULL_FIELDS,
             (GithubItemKind::Pr, true) => PULL_DETAIL_FIELDS,
         }
@@ -81,6 +80,11 @@ struct GhItem {
     head_ref_name: Option<String>,
     #[serde(default)]
     is_draft: bool,
+}
+
+#[derive(Deserialize)]
+struct GhIssueState {
+    state: String,
 }
 
 #[derive(Deserialize)]
@@ -218,6 +222,23 @@ pub async fn fetch_github_item(
         }
     }
     Err(last)
+}
+
+// false quando a issue já estava fechada (por exemplo, pelo merge do PR): nada é comentado nem alterado.
+pub async fn close_issue_with_comment(
+    project_dir: &Path,
+    issue_url: &str,
+    comment: &str,
+) -> Result<bool, GithubItemError> {
+    let gh = locate_gh()?;
+    let view = gh_json(&gh, project_dir, &["issue", "view", issue_url, "--json", "state"], issue_url).await?;
+    let current: GhIssueState = parse_gh(&view)?;
+    if current.state != OPEN_STATE {
+        return Ok(false);
+    }
+    gh_json(&gh, project_dir, &["issue", "comment", issue_url, "--body", comment], issue_url).await?;
+    gh_json(&gh, project_dir, &["issue", "close", issue_url], issue_url).await?;
+    Ok(true)
 }
 
 // Branch de PR é a do próprio PR; de issue, vokia/<número>-<título> para o card nascer com nome legível.

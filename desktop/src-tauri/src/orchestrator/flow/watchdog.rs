@@ -240,6 +240,7 @@ fn spawn_stage_request_inner(
 // Card que foi para Done: limpa o worktree e a branch dele em segundo plano. Falha ou motivo de manter viram
 // registro na atividade do card; a conclusão do card não espera nem depende disso.
 pub(crate) fn schedule_done_cleanup(app: &AppHandle, project_id: i64, item_id: &str) {
+    crate::commands::issue_sync::schedule_issue_close(app, project_id, item_id);
     memory_review::schedule_memory_review(
         app,
         project_id,

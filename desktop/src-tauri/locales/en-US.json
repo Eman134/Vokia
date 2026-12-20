@@ -1014,6 +1014,26 @@
         "description": "Reads a GitHub issue or PR via gh. Parameters: projectId, reference (number, #number or issue/PR link). Returns {kind, number, title, body, url, state, labels, author, headBranch, isDraft, suggestedBranch}.",
         "whenToUse": "To bring an issue's or PR's title, description and suggested branch into a new card."
       },
+      "list_tracker_issues": {
+        "description": "Lists open issues from the project's GitHub (via gh) or Linear (key in LINEAR_API_KEY). Parameters: projectId, provider (github|linear), search (optional), limit (optional, GitHub only). Returns [{provider, key, title, url, state, labels, author, body, cardId}]; cardId is set when the issue already became a card.",
+        "whenToUse": "To see what is open in the tracker before importing it into the backlog."
+      },
+      "import_tracker_issues": {
+        "description": "Creates one card per issue, with the issue link on the card. Parameters: projectId, issues (items returned by list_tracker_issues: provider, key, title, url, body). An issue already imported is skipped. Returns {created:[{key,itemId}], skipped:[key], failed:[{key,error}]}.",
+        "whenToUse": "To bring chosen GitHub or Linear issues into the backlog."
+      },
+      "get_project_card_settings": {
+        "description": "Reads the project's card base settings. Parameters: projectId. Returns {defaultWorkspaceMode (worktree|local|null), defaultBaseRef, closeIssuesOnDone, linearTeamKey, githubRepo, ghInstalled, linearKeyConfigured, linearKeyEnv}.",
+        "whenToUse": "To know where cards run by default and whether issues are closed on completion."
+      },
+      "set_project_card_settings": {
+        "description": "Saves the project's card base settings. Parameters: projectId, defaultWorkspaceMode (worktree|local; omitted follows the map policy), defaultBaseRef (branch worktrees start from), closeIssuesOnDone (bool), linearTeamKey (e.g. ENG). Returns the saved settings.",
+        "whenToUse": "To set the default card workspace and the issue integration."
+      },
+      "prepare_item_workspace": {
+        "description": "Prepares the environment of a card that has no worktree yet. Parameters: projectId, itemId, workspace {mode, baseRef, branch, useExistingBranch, pullRequest, copyFrom}, as in create_backlog_item. Returns the updated card.",
+        "whenToUse": "To choose branch and worktree for an already created card."
+      },
       "set_item_workspace_mode": {
         "description": "Sets where the card runs. Parameters: projectId, itemId, mode (auto follows the map's worktree policy; worktree always uses a worktree; local always uses the project folder).",
         "whenToUse": "To pin whether a card runs in its own worktree or in the project folder."
@@ -1439,6 +1459,7 @@
       "setupFailed": "The setup command failed in {path}; the worktree was kept.\n{output}",
       "setupTimedOut": "The setup command exceeded {seconds} s in {path}; the worktree was kept.",
       "uncommittedChanges": "{path} has uncommitted changes; the worktree was kept.",
+      "alreadyHasWorkspace": "Card {item} already has a worktree; its branch cannot change.",
       "sourceWithoutWorktree": "Card {item} has no worktree to copy from."
     },
     "activity": {
@@ -1453,6 +1474,22 @@
       "removed": "Cleaned up the worktree and branch of {item}: they were merged into main with no changes.",
       "kept": "Kept the worktree of {item}: {reason}.",
       "failed": "Could not clean up the worktree of {item}: {error}."
+    }
+  },
+  "issueSync": {
+    "closeComment": "Completed in Vokia (card {id}: {title}).",
+    "errors": {
+      "invalidIssue": "Issue {issue} has no GitHub or Linear link.",
+      "linearMissingKey": "Set the {env} environment variable to your Linear API key and reopen Vokia.",
+      "linearHttp": "Could not reach Linear: {detail}",
+      "linearApi": "Linear rejected the request: {detail}",
+      "linearNotFound": "Issue {issue} does not exist in Linear.",
+      "linearNoCompletedState": "The team of issue {issue} has no completed state in Linear."
+    },
+    "activity": {
+      "closed": "Issue {issue} commented and closed ({url}).",
+      "alreadyClosed": "Issue {issue} was already closed; nothing changed.",
+      "closeFailed": "Could not close issue {issue}: {error}"
     }
   },
   "planning": {
@@ -1649,6 +1686,7 @@
       "bodyPlan": "## Plan",
       "bodyContext": "## Context",
       "bodyCard": "Card: `{id}`",
+      "bodyIssues": "Issues this PR closes:",
       "prLabel": "PR #{id}",
       "openedNote": "PR opened: {url}",
       "mergedNote": "PR #{number} merged; card completed.",

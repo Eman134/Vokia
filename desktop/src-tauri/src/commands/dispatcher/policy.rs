@@ -113,6 +113,8 @@ pub(super) const fn default_policy_for(name: &str) -> CommandPolicy {
         "card_workspace_options",
         "list_github_items",
         "fetch_github_item",
+        "list_tracker_issues",
+        "get_project_card_settings",
         "list_archived_backlog_items",
         "list_sprints",
         "list_artifact_kinds",
@@ -227,6 +229,11 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
             | "card_workspace_options"
             | "list_github_items"
             | "fetch_github_item"
+            | "list_tracker_issues"
+            | "import_tracker_issues"
+            | "get_project_card_settings"
+            | "set_project_card_settings"
+            | "prepare_item_workspace"
             | "set_item_workspace_mode"
             | "set_backlog_responsible"
             | "archive_backlog_item"

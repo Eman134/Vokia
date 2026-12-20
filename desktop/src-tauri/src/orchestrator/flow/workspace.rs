@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
 use crate::attachments;
-use crate::db::{Db, DbError, DbState, OrchestrationSnapshot};
+use crate::db::{Db, DbError, DbState, OrchestrationSnapshot, ProjectCardSettings};
 use crate::orchestration::worktree_policy::{leader_limit, policy_for_card, should_use};
 use crate::projects::worktree;
 use crate::state::{AppState, RequestContext};
@@ -50,14 +50,31 @@ fn resolve_for_item(
     resolve_worktree_context(db, &flow, project_id, item_id, root, is_parallel, batch_id)
 }
 
+// Sem configuração, o projeto segue a política do mapa; com ela, o padrão do projeto vale para todo card sem escolha própria.
+fn project_card_settings(app: &AppHandle, project_id: i64) -> ProjectCardSettings {
+    app.state::<DbState>()
+        .db()
+        .and_then(|db| db.card_settings(project_id).ok())
+        .unwrap_or_default()
+}
+
 // O modo Econômico pode trocar a política de worktree do mapa enquanto estiver ativo.
-fn wants_worktree(app: &AppHandle, snapshot: &OrchestrationSnapshot, resolved: &ResolvedWorktree) -> bool {
+fn wants_worktree(
+    app: &AppHandle,
+    snapshot: &OrchestrationSnapshot,
+    resolved: &ResolvedWorktree,
+    card_settings: &ProjectCardSettings,
+) -> bool {
     let policy = app
         .state::<AppState>()
         .economy
         .worktree_policy(&snapshot.settings.worktree_policy);
+    let mode = resolved
+        .workspace_mode
+        .as_deref()
+        .or(card_settings.default_workspace_mode.as_deref());
     should_use(
-        policy_for_card(resolved.workspace_mode.as_deref(), &policy),
+        policy_for_card(mode, &policy),
         &resolved.context,
         Some(&resolved.target_item_id),
     )
@@ -81,7 +98,8 @@ pub(super) fn worktree_wait(
     };
     let root = worktrees_root(app, project_id)?;
     let resolved = resolve_for_item(state, Some(db), project_id, item_id, &root, context.parallel, context.batch)?;
-    if resolved.target_card.is_none() || !wants_worktree(app, &snapshot, &resolved) {
+    let card_settings = project_card_settings(app, project_id);
+    if resolved.target_card.is_none() || !wants_worktree(app, &snapshot, &resolved, &card_settings) {
         return Ok(None);
     }
     let project = load_project(app, project_id)?;
@@ -144,7 +162,8 @@ pub(super) async fn working_dir(
     let db_state = app.state::<DbState>();
     let db = db_state.db();
     let resolved = resolve_for_item(state, db, project_id, item, &root, is_parallel, batch_id)?;
-    if !wants_worktree(app, snapshot, &resolved) {
+    let card_settings = project_card_settings(app, project_id);
+    if !wants_worktree(app, snapshot, &resolved, &card_settings) {
         return Ok(project_dir.to_path_buf());
     }
     if !worktree::can_branch(project_dir).await {
@@ -165,6 +184,7 @@ pub(super) async fn working_dir(
         &resolved.target_item_id,
         project.setup_command.as_deref(),
         &accelerate,
+        card_settings.default_base_ref.as_deref(),
     )
     .await
     .map_err(|error| {

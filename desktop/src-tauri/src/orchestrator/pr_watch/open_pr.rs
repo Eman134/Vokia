@@ -5,6 +5,7 @@ use super::model::PrStatusReport;
 use crate::db::{BacklogItem, DbState, GitRefLinkInput};
 use crate::i18n::{self, locale_from_app, Locale};
 use crate::orchestrator::emit::emit_backlog_changed;
+use crate::projects::issue_tracker::IssueRef;
 
 fn pr_body(locale: Locale, item: &BacklogItem) -> String {
     let mut body = String::new();
@@ -19,6 +20,19 @@ fn pr_body(locale: Locale, item: &BacklogItem) -> String {
         if let Some(text) = text.map(str::trim).filter(|t| !t.is_empty()) {
             body.push_str(&format!("{}\n{text}\n\n", i18n::text(locale, heading_key)));
         }
+    }
+    let closing: Vec<String> = item
+        .links
+        .iter()
+        .filter_map(IssueRef::from_link)
+        .map(|issue| issue.pr_closing_line())
+        .collect();
+    if !closing.is_empty() {
+        body.push_str(&format!(
+            "{}\n{}\n\n",
+            i18n::text(locale, "orchestrator.prWatch.bodyIssues"),
+            closing.join("\n")
+        ));
     }
     body.push_str(&i18n::format(
         locale,

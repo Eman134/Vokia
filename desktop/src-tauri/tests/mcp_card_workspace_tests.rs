@@ -13,11 +13,11 @@ use crate::projects::worktree::project_worktrees_dir;
 
 static NEXT_REPO: AtomicU32 = AtomicU32::new(0);
 static WORKTREES_LOCK: Mutex<()> = Mutex::new(());
-const MAIN_BRANCH: &str = "main";
-const SHARED_FILE: &str = "shared.txt";
+pub(super) const MAIN_BRANCH: &str = "main";
+pub(super) const SHARED_FILE: &str = "shared.txt";
 
-struct Repo {
-    path: PathBuf,
+pub(super) struct Repo {
+    pub(super) path: PathBuf,
 }
 
 impl Drop for Repo {
@@ -28,11 +28,11 @@ impl Drop for Repo {
 
 // Cada teste tem banco próprio, então todos caem no projeto 1 e no card T1: a pasta de worktrees é a mesma.
 // A trava serializa os cenários e cada um começa e termina com essa pasta vazia.
-struct Scenario {
-    world: World,
-    repo: Repo,
-    project_id: i64,
-    leader: Caller,
+pub(super) struct Scenario {
+    pub(super) world: World,
+    pub(super) repo: Repo,
+    pub(super) project_id: i64,
+    pub(super) leader: Caller,
     _serial: MutexGuard<'static, ()>,
 }
 
@@ -42,7 +42,7 @@ impl Drop for Scenario {
     }
 }
 
-fn git_in(dir: &Path, args: &[&str]) -> String {
+pub(super) fn git_in(dir: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .args(args)
         .current_dir(dir)
@@ -56,7 +56,7 @@ fn git_in(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_string()
 }
 
-fn commit(dir: &Path, message: &str) {
+pub(super) fn commit(dir: &Path, message: &str) {
     git_in(dir, &["add", "."]);
     git_in(
         dir,
@@ -74,7 +74,7 @@ fn commit(dir: &Path, message: &str) {
     );
 }
 
-fn scenario() -> Scenario {
+pub(super) fn scenario() -> Scenario {
     let serial = WORKTREES_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let path = std::env::temp_dir().join(format!(
         "vokia-card-workspace-{}-{}",
@@ -113,7 +113,7 @@ fn scenario() -> Scenario {
 }
 
 impl Scenario {
-    fn call(&self, name: &str, arguments: Value) -> Result<Value, String> {
+    pub(super) fn call(&self, name: &str, arguments: Value) -> Result<Value, String> {
         let outcome = self.world.command(&self.leader, name, arguments);
         if outcome.is_error {
             return Err(outcome.text);
@@ -121,7 +121,7 @@ impl Scenario {
         Ok(serde_json::from_str(&outcome.text).unwrap_or(Value::Null))
     }
 
-    fn create(&self, title: &str, workspace: Value) -> Result<Value, String> {
+    pub(super) fn create(&self, title: &str, workspace: Value) -> Result<Value, String> {
         self.call(
             "create_backlog_item",
             json!({
@@ -132,7 +132,7 @@ impl Scenario {
         )
     }
 
-    fn card_titles(&self) -> Vec<String> {
+    pub(super) fn card_titles(&self) -> Vec<String> {
         let backlog = self
             .call("list_backlog", json!({ "projectId": self.project_id }))
             .expect("backlog");
