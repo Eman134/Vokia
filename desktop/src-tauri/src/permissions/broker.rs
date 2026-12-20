@@ -192,7 +192,7 @@ impl PermissionBroker {
             approved_before: history.approved,
             suggest_always: suggests_always(&history, now),
             root_command: root.clone(),
-            channel_id: crate::orchestrator::agent_channel(app, project_id, &agent),
+            channel_id: crate::orchestrator::agent_channel(app, project_id, &agent, item_id),
         };
         if app.emit(EVENT_NAME, event).is_err() {
             self.forget(&request.id);
@@ -491,14 +491,14 @@ fn emit_agent_state(
     project_id: i64,
     item_id: Option<&str>,
 ) {
-    crate::orchestrator::record_agent_state(app, project_id, agent, state);
+    crate::orchestrator::record_agent_state(app, project_id, agent, state, item_id);
     let _ = app.emit(
         EVENT_NAME,
         VokiaEvent::AgentState {
             agent: agent.clone(),
             state,
             project_id: Some(project_id),
-            channel_id: crate::orchestrator::agent_channel(app, project_id, agent),
+            channel_id: crate::orchestrator::agent_channel(app, project_id, agent, item_id),
             item_id: item_id.map(str::to_string),
         },
     );

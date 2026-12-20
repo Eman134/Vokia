@@ -164,10 +164,6 @@ fn announce_connector_card(
         .lock()
         .ok()
         .map(|flow| {
-            let channel = flow
-                .agent_channels
-                .get(&(project_id, agent.clone()))
-                .copied();
             let item = flow
                 .running
                 .get(&SessionKey {
@@ -175,7 +171,7 @@ fn announce_connector_card(
                     agent: agent.clone(),
                 })
                 .cloned();
-            (channel, item)
+            (flow.agent_channel_of(project_id, &agent, item.as_deref()), item)
         })
         .unwrap_or((None, None));
     let body = format!("<!-- vokia:connector:{card} -->");

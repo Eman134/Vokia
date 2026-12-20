@@ -78,7 +78,7 @@ async fn exchange_turns(
         reply_to,
         user_authored,
     } = request;
-    set_agent_channel(app, key.project_id, &key.agent, channel_id);
+    set_agent_channel(app, key.project_id, &key.agent, item_id, channel_id);
     emit_state(app, key.project_id, key.agent.clone(), AgentState::Sending, item_id)?;
     let channel = find_channel(app, key.project_id, channel_id, team);
     let channel_id = channel.as_ref().map(|found| found.id);

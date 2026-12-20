@@ -191,7 +191,7 @@ impl<'a, 's> TurnLoop<'a, 's> {
         })?
         .with_note(super::super::plan_approval::mode_note(exchange.app, project_id, tool_mode, self.locale))
         .with_current_card(exchange.current_card_pointer().as_deref());
-        super::super::emit::set_agent_channel(exchange.app, project_id, &self.turn.speaker, exchange.channel_id);
+        super::super::emit::set_agent_channel(exchange.app, project_id, &self.turn.speaker, exchange.item_id, exchange.channel_id);
         Ok(prompts)
     }
 

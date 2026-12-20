@@ -237,8 +237,9 @@ pub struct FlowQueue {
     pub active_delegations: HashMap<(i64, Agent, Option<String>), ActiveDelegation>,
     // Último estado emitido por (projeto, agente), para reconciliar agentes presos em Waiting.
     pub agent_states: HashMap<(i64, Agent), AgentState>,
-    // Canal do turno em andamento de cada agente: estado, decisões e permissões saem nele, não só na tela do agente.
-    pub agent_channels: HashMap<(i64, Agent), i64>,
+    // Canal do turno em andamento de cada agente e card: estado, decisões e permissões saem nele, não só na tela do agente.
+    // O card entra na chave porque ramos paralelos de cards diferentes rodam na mesma instância.
+    pub agent_channels: HashMap<(i64, Agent, Option<String>), i64>,
     // Agentes em turn.requesters aguardando resposta em um run_turns ativo, indexados pela chave do fluxo.
     pub turn_waiters: HashMap<SessionKey, Vec<Agent>>,
     // Wakeups do líder adiados (ocupado, pausado ou com decisão aberta), em ordem de chegada: nenhum substitui outro.
@@ -258,6 +259,31 @@ pub struct HeldRequest {
 }
 
 impl FlowQueue {
+    // Canal do turno do card; sem card, o canal do agente só vale quando é o único registrado (vários cards = ambíguo).
+    pub fn agent_channel_of(&self, project_id: i64, agent: &Agent, item_id: Option<&str>) -> Option<i64> {
+        let exact = (project_id, agent.clone(), item_id.map(str::to_string));
+        if let Some(channel) = self.agent_channels.get(&exact) {
+            return Some(*channel);
+        }
+        if item_id.is_some() {
+            return None;
+        }
+        let mut own = self
+            .agent_channels
+            .iter()
+            .filter(|((project, owner, _), _)| *project == project_id && owner == agent)
+            .map(|(_, channel)| *channel);
+        let only = own.next()?;
+        own.next().is_none().then_some(only)
+    }
+
+    // Sem card esquece todos os canais do agente; com card, só o dele.
+    pub fn forget_agent_channels(&mut self, project_id: i64, agent: &Agent, item_id: Option<&str>) {
+        self.agent_channels.retain(|(project, owner, item), _| {
+            !(*project == project_id && owner == agent && item_id.is_none_or(|wanted| item.as_deref() == Some(wanted)))
+        });
+    }
+
     pub fn enqueue_waiting(&mut self, project_id: i64, waiting: WaitingDelegation) {
         self.waiting.entry(project_id).or_default().push_back(waiting);
     }

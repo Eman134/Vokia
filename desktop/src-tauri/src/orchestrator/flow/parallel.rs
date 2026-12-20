@@ -58,7 +58,7 @@ pub(super) async fn run_parallel_item(
             name: instances::display_name(team, &key.agent),
         },
     )?;
-    set_agent_channel(app, key.project_id, &key.agent, channel_id);
+    set_agent_channel(app, key.project_id, &key.agent, item_id, channel_id);
     emit_state(app, key.project_id, key.agent.clone(), AgentState::Sending, item_id)?;
     if let Some(id) = batch {
         with_batch(state, id, |open| open.started.push(key.agent.clone()));

@@ -58,7 +58,7 @@ impl StepRunner<'_> {
                 .provider
                 .resolve_effort_args(&candidate.model, candidate.reasoning_effort.as_deref()),
         );
-        super::super::emit::set_agent_channel(app, self.project_id(), agent, exchange.channel_id);
+        super::super::emit::set_agent_channel(app, self.project_id(), agent, exchange.item_id, exchange.channel_id);
         Ok(Some(AgentCall {
             adapter,
             program,

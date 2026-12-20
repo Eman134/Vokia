@@ -197,7 +197,7 @@ async fn stop_single_agent_turn(
         .lock()
         .map(|mut flow| {
             let item = flow.running.remove(&key);
-            let channel = flow.agent_channels.get(&(project_id, agent.clone())).copied();
+            let channel = flow.agent_channel_of(project_id, agent, item.as_deref());
             (item, channel)
         })
         .unwrap_or_default();

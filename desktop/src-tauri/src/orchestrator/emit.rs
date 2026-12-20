@@ -230,21 +230,24 @@ pub(crate) fn emit_artifacts_changed(app: &AppHandle, project_id: i64) -> Result
     emit(app, VokiaEvent::ArtifactsChanged { project_id })
 }
 
-pub(crate) fn set_agent_channel(app: &AppHandle, project_id: i64, agent: &Agent, channel_id: Option<i64>) {
+pub(crate) fn set_agent_channel(app: &AppHandle, project_id: i64, agent: &Agent, item_id: Option<&str>, channel_id: Option<i64>) {
     if let Some(app_state) = app.try_state::<AppState>() {
         if let Ok(mut flow) = app_state.flow.lock() {
+            let key = (project_id, agent.clone(), item_id.map(str::to_string));
             match channel_id {
-                Some(channel) => flow.agent_channels.insert((project_id, agent.clone()), channel),
-                None => flow.agent_channels.remove(&(project_id, agent.clone())),
+                Some(channel) => flow.agent_channels.insert(key, channel),
+                None => flow.agent_channels.remove(&key),
             };
         }
     }
 }
 
-pub(crate) fn agent_channel(app: &AppHandle, project_id: i64, agent: &Agent) -> Option<i64> {
+// Sem card (permissão pedida fora de um turno de card), vale o único canal registrado do agente, se houver só um:
+// com vários cards em paralelo a ambiguidade vira "sem canal" em vez de apontar para o card errado.
+pub(crate) fn agent_channel(app: &AppHandle, project_id: i64, agent: &Agent, item_id: Option<&str>) -> Option<i64> {
     let app_state = app.try_state::<AppState>()?;
     let flow = app_state.flow.lock().ok()?;
-    flow.agent_channels.get(&(project_id, agent.clone())).copied()
+    flow.agent_channel_of(project_id, agent, item_id)
 }
 
 pub(crate) fn record_agent_state(
@@ -252,12 +255,13 @@ pub(crate) fn record_agent_state(
     project_id: i64,
     agent: &Agent,
     state: AgentState,
+    item_id: Option<&str>,
 ) {
     if let Some(app_state) = app.try_state::<AppState>() {
         if let Ok(mut flow) = app_state.flow.lock() {
             if state == AgentState::Idle {
                 flow.agent_states.remove(&(project_id, agent.clone()));
-                flow.agent_channels.remove(&(project_id, agent.clone()));
+                flow.forget_agent_channels(project_id, agent, item_id);
             } else {
                 flow.agent_states
                     .insert((project_id, agent.clone()), state);
@@ -313,8 +317,8 @@ pub(super) fn emit_state(
     state: AgentState,
     item_id: Option<&str>,
 ) -> Result<(), FlowError> {
-    let channel_id = agent_channel(app, project_id, &agent);
-    record_agent_state(app, project_id, &agent, state);
+    let channel_id = agent_channel(app, project_id, &agent, item_id);
+    record_agent_state(app, project_id, &agent, state, item_id);
     if matches!(state, AgentState::Sending | AgentState::Thinking) {
         mark_delegations_activated(app, project_id, &agent)?;
     }

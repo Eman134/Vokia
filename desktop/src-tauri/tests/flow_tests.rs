@@ -716,6 +716,27 @@ mod parallel_improvements {
     }
 
     #[test]
+    fn canal_do_turno_e_guardado_por_card_e_nao_vaza_entre_cards_do_mesmo_agente() {
+        let (app, dir) = setup();
+        let state = app.state::<AppState>();
+        let lumen = agent("lumen");
+        crate::orchestrator::emit::set_agent_channel(app.handle(), 1, &lumen, Some("A"), Some(10));
+        crate::orchestrator::emit::set_agent_channel(app.handle(), 1, &lumen, Some("B"), Some(20));
+        let channel = |item: Option<&str>| crate::orchestrator::emit::agent_channel(app.handle(), 1, &lumen, item);
+
+        assert_eq!(channel(Some("A")), Some(10));
+        assert_eq!(channel(Some("B")), Some(20));
+        assert_eq!(channel(Some("C")), None, "card sem turno não herda o canal de outro");
+        assert_eq!(channel(None), None, "sem card e com dois cards em paralelo o canal é ambíguo");
+
+        state.flow.lock().unwrap().forget_agent_channels(1, &lumen, Some("A"));
+        assert_eq!(channel(Some("A")), None);
+        assert_eq!(channel(Some("B")), Some(20), "terminar um card não apaga o canal do outro");
+        assert_eq!(channel(None), Some(20), "com um só canal registrado o agente sem card o usa");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn replica_nao_rouba_pedido_de_card_que_o_base_executa_mas_leva_o_de_outro_card() {
         let (app, dir) = setup();
         let state = app.state::<AppState>();

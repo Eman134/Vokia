@@ -40,7 +40,7 @@ pub(in crate::orchestrator) fn open_decision_returning_id(
     request: &str,
     decision: SlotDecision,
 ) -> Result<u64, FlowError> {
-    let channel_id = super::super::emit::agent_channel(app, project_id, agent);
+    let channel_id = super::super::emit::agent_channel(app, project_id, agent, item_id);
     let pending = PendingDecision {
         agent: agent.clone(),
         project_id,
@@ -110,10 +110,10 @@ pub(super) fn raise_decision(
         flow.turn_waiters.remove(key);
     }
     for requester in &turn.requesters {
-        super::super::emit::set_agent_channel(app, project_id, requester, scope.channel_id);
+        super::super::emit::set_agent_channel(app, project_id, requester, *item_id, scope.channel_id);
         emit_state(app, project_id, requester.clone(), AgentState::Idle, *item_id)?;
     }
-    super::super::emit::set_agent_channel(app, project_id, &agent, scope.channel_id);
+    super::super::emit::set_agent_channel(app, project_id, &agent, *item_id, scope.channel_id);
     emit_state(app, project_id, agent, AgentState::Waiting, *item_id)?;
     Ok(TaskOutcome::Finished)
 }
