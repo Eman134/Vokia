@@ -1932,12 +1932,20 @@
       "empty": "No open issues.",
       "needsGithub": "This project has no GitHub remote.",
       "needsGh": "Install the GitHub CLI (gh) and run gh auth login to list issues.",
-      "needsLinearKey": "Set the {env} environment variable to your Linear API key and reopen Vokia.",
       "imported": "already card {card}",
       "report": "{created} imported, {skipped} already existed, {failed} failed.",
       "selectAll": "Select all",
       "submit": "Import {count} issue(s)",
       "importing": "Importing…"
+    },
+    "linearKey": {
+      "configured": "Linear API key saved.",
+      "missing": "Linear needs an API key. Paste it below to connect.",
+      "label": "Linear API key",
+      "placeholder": "lin_api_…",
+      "save": "Save key",
+      "remove": "Remove key",
+      "where": "Create one in Linear under Settings › Security & access › Personal API keys. It is stored encrypted on this computer. The {env} environment variable also works."
     },
     "archived": {
       "title": "Archived cards",
@@ -2146,8 +2154,6 @@
       "closeHint": "Comments on and closes the issue linked to the card when it moves to Done.",
       "linearTeamLabel": "Linear team",
       "linearTeamHint": "Team key (e.g. ENG) to list only its issues. Empty lists all.",
-      "linearKeyOk": "Linear key found in {env}.",
-      "linearKeyMissing": "To use Linear, set {env} to your API key and reopen Vokia.",
       "githubMissing": "No GitHub remote: importing GitHub issues is unavailable.",
       "save": "Save card base",
       "saving": "Saving…",
@@ -2334,7 +2340,9 @@
       "labelOriginal": "Original",
       "expiresPrefix": "Expires {when}",
       "restoring": "Restoring...",
-      "restoreOriginal": "Restore original"
+      "restoreOriginal": "Restore original",
+      "noFallbackTitle": "No fallback available",
+      "noFallbackAria": "All configured providers have reached their usage limits"
     },
     "picker": {
       "defaultLabel": "Select agent",

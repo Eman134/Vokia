@@ -105,6 +105,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     exposed("backlog", "get_project_card_settings", schema_project_id),
     exposed("backlog", "set_project_card_settings", schema_set_project_card_settings),
     exposed("backlog", "prepare_item_workspace", schema_prepare_item_workspace),
+    ui_only("backlog", "save_linear_api_key"),
     exposed("backlog", "set_backlog_responsible", empty_object_schema),
     exposed("backlog", "archive_backlog_item", empty_object_schema),
     exposed("backlog", "duplicate_backlog_item", schema_backlog_item),

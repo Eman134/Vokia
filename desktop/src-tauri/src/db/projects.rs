@@ -8,7 +8,7 @@ use super::error::DbError;
 
 const PROJECT_COLUMNS: &str =
     "id, name, path, selected, created_at, symbol, description, origin_kind, origin_repo, pinned, \
-     (SELECT MAX(created_at) FROM messages WHERE project_id = projects.id), permission_level, color, setup_command, teardown_command, \
+     (SELECT MAX(created_at) FROM messages WHERE project_id = projects.id AND from_agent = 'user'), permission_level, color, setup_command, teardown_command, \
      worktree_copy_paths, worktree_cache_node, worktree_cache_rust, verification_commands, verification_max_attempts";
 
 // Critérios antes de artefatos, e os dois com item_plans antes de backlog_items: as chaves estrangeiras apontam nessa ordem.

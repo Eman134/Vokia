@@ -4,8 +4,10 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::i18n::{self, Locale};
+use crate::provider_env::global_provider_env_map;
 
 pub const API_KEY_ENV: &str = "LINEAR_API_KEY";
+pub const KEY_VAULT_OWNER: &str = "issue-sync:linear";
 const API_URL_ENV: &str = "VOKIA_LINEAR_API_URL";
 const DEFAULT_API_URL: &str = "https://api.linear.app/graphql";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -98,11 +100,13 @@ pub fn api_key_configured() -> bool {
     api_key().is_some()
 }
 
+// A variável de ambiente tem precedência; sem ela vale a chave guardada no cofre do Vokia.
 fn api_key() -> Option<String> {
+    let usable = |key: String| Some(key.trim().to_string()).filter(|key| !key.is_empty());
     std::env::var(API_KEY_ENV)
         .ok()
-        .map(|key| key.trim().to_string())
-        .filter(|key| !key.is_empty())
+        .and_then(usable)
+        .or_else(|| global_provider_env_map(KEY_VAULT_OWNER).remove(API_KEY_ENV).and_then(usable))
 }
 
 async fn graphql(query: &str, variables: Value) -> Result<Value, LinearError> {

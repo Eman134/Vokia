@@ -1046,6 +1046,10 @@
         "description": "Grava a base dos cards do projeto. Parâmetros: projectId, defaultWorkspaceMode (worktree|local; omitido segue a política do mapa), defaultBaseRef (branch de onde nascem os worktrees), closeIssuesOnDone (bool), linearTeamKey (ex.: ENG). Devolve as configurações gravadas.",
         "whenToUse": "Para definir o workspace padrão dos cards e a integração com issues."
       },
+      "save_linear_api_key": {
+        "description": "Guarda a chave de API do Linear no cofre do Vokia (só pela interface); chave vazia remove.",
+        "whenToUse": ""
+      },
       "prepare_item_workspace": {
         "description": "Prepara o ambiente de um card que ainda não tem worktree. Parâmetros: projectId, itemId, workspace {mode, baseRef, branch, useExistingBranch, pullRequest, copyFrom}, como em create_backlog_item. Devolve o card atualizado.",
         "whenToUse": "Para escolher branch e worktree de um card já criado."
@@ -1497,7 +1501,7 @@
     "closeComment": "Concluído no Vokia (card {id}: {title}).",
     "errors": {
       "invalidIssue": "A issue {issue} não tem link do GitHub ou do Linear.",
-      "linearMissingKey": "Defina a variável de ambiente {env} com a chave de API do Linear e reabra o Vokia.",
+      "linearMissingKey": "Nenhuma chave de API do Linear configurada. Cole-a no diálogo de importar issues ou nas configurações do projeto (ou defina a variável de ambiente {env}).",
       "linearHttp": "Não foi possível falar com o Linear: {detail}",
       "linearApi": "O Linear recusou o pedido: {detail}",
       "linearNotFound": "A issue {issue} não existe no Linear.",

@@ -49,9 +49,19 @@ export const useProjects = defineStore('projects', () => {
     await load()
   }
 
-  return { projects, loaded, selected, pinned, load, select, update, remove, pin, setPermission }
+  function touchActivity(id: number, time: number): void {
+    const project = projects.value.find((candidate) => candidate.id === id)
+    if (project && time > (project.lastActivityAt ?? 0)) project.lastActivityAt = time
+  }
+
+  return { projects, loaded, selected, pinned, load, select, update, remove, pin, setPermission, touchActivity }
 })
 
 export function registerProjectEvents(): void {
   onEvent('projects-changed', () => void useProjects().load())
+  onEvent('message', (event) => {
+    if (event.from === 'user' && event.projectId !== null) {
+      useProjects().touchActivity(event.projectId, event.time)
+    }
+  })
 }

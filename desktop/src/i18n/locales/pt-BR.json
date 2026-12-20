@@ -1932,12 +1932,20 @@
       "empty": "Nenhuma issue aberta.",
       "needsGithub": "Este projeto não tem remoto no GitHub.",
       "needsGh": "Instale o GitHub CLI (gh) e rode gh auth login para listar as issues.",
-      "needsLinearKey": "Defina a variável de ambiente {env} com a chave de API do Linear e reabra o Vokia.",
       "imported": "já no card {card}",
       "report": "{created} importada(s), {skipped} já existente(s), {failed} com erro.",
       "selectAll": "Selecionar todas",
       "submit": "Importar {count} issue(s)",
       "importing": "Importando…"
+    },
+    "linearKey": {
+      "configured": "Chave de API do Linear salva.",
+      "missing": "O Linear precisa de uma chave de API. Cole-a abaixo para conectar.",
+      "label": "Chave de API do Linear",
+      "placeholder": "lin_api_…",
+      "save": "Salvar chave",
+      "remove": "Remover chave",
+      "where": "Crie uma no Linear em Settings › Security & access › Personal API keys. Ela fica guardada criptografada neste computador. A variável de ambiente {env} também funciona."
     },
     "archived": {
       "title": "Cards arquivados",
@@ -2146,8 +2154,6 @@
       "closeHint": "Comenta e fecha a issue ligada ao card quando ele vai para Done.",
       "linearTeamLabel": "Time do Linear",
       "linearTeamHint": "Chave do time (ex.: ENG) para listar só as issues dele. Vazio lista todas.",
-      "linearKeyOk": "Chave do Linear encontrada em {env}.",
-      "linearKeyMissing": "Para usar o Linear, defina {env} com a chave de API e reabra o Vokia.",
       "githubMissing": "Sem remoto no GitHub: a importação de issues do GitHub fica indisponível.",
       "save": "Salvar base dos cards",
       "saving": "Salvando…",
@@ -2334,7 +2340,9 @@
       "labelOriginal": "Original",
       "expiresPrefix": "Expira {when}",
       "restoring": "Restaurando...",
-      "restoreOriginal": "Restaurar original"
+      "restoreOriginal": "Restaurar original",
+      "noFallbackTitle": "Sem fallback disponível",
+      "noFallbackAria": "Todos os provedores configurados atingiram o limite de uso"
     },
     "picker": {
       "defaultLabel": "Selecionar agente",

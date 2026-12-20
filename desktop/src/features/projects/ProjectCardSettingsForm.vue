@@ -5,6 +5,7 @@ import UiButton from '../../ui/UiButton.vue'
 import UiField from '../../ui/UiField.vue'
 import UiSegmented from '../../ui/UiSegmented.vue'
 import type { WorkspaceMode } from '../backlog/backlogTypes'
+import LinearKeyField from '../backlog/LinearKeyField.vue'
 import {
   getProjectCardSettings,
   setProjectCardSettings,
@@ -63,6 +64,16 @@ async function save(): Promise<void> {
   }
 }
 
+async function reloadView(): Promise<void> {
+  try {
+    const fresh = await getProjectCardSettings(props.projectId)
+    if (view.value) view.value = { ...view.value, linearKeyConfigured: fresh.linearKeyConfigured }
+    else fill(fresh)
+  } catch (failure) {
+    error.value = messageOf(failure)
+  }
+}
+
 onMounted(async () => {
   try {
     fill(await getProjectCardSettings(props.projectId))
@@ -110,13 +121,12 @@ onMounted(async () => {
       :description="t('projects.cardSettings.linearTeamHint')"
       data-testid="card-settings-linear-team"
     />
-    <p v-if="view" :class="HINT_CLASSES" data-testid="card-settings-linear-status">
-      {{
-        t(view.linearKeyConfigured ? 'projects.cardSettings.linearKeyOk' : 'projects.cardSettings.linearKeyMissing', {
-          env: view.linearKeyEnv,
-        })
-      }}
-    </p>
+    <LinearKeyField
+      v-if="view"
+      :configured="view.linearKeyConfigured"
+      :env="view.linearKeyEnv"
+      @changed="reloadView"
+    />
     <p v-if="view && !view.githubRepo" :class="HINT_CLASSES">{{ t('projects.cardSettings.githubMissing') }}</p>
 
     <p v-if="error" class="text-tiny text-danger" role="alert">{{ error }}</p>

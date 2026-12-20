@@ -6,6 +6,7 @@ import AgentProjectIcons from './AgentProjectIcons.vue'
 import AgentPicker from '../agents/AgentPicker.vue'
 import { PORTRAIT_SIZES } from './portraitArt'
 import { categorizeThreads, type ThreadCategoryKey } from './threadStatus'
+import { sortByActivity } from './agentActivityOrder'
 import { useRoster } from './useRoster'
 import { useConnection } from './useConnection'
 import { useFeed } from './useFeed'
@@ -168,6 +169,12 @@ watch(
     else if (kind === 'channel' || kind === 'thread' || kind === 'triage') sidebarTab.value = 'canais'
   },
 )
+const orderedAgents = computed(() => sortByActivity(roster.agents, feed.feed))
+const agentTabUnread = computed<UnreadState>(() =>
+  roster.agents.some((agent) => indicatorOf({ kind: 'agent', agent: agent.id }, isShown(agent.id)) !== 'read')
+    ? 'unread'
+    : 'read',
+)
 const threadCategories = computed(() => categorizeThreads(threads.threads))
 const categoryOpenOverrides = ref<Partial<Record<ThreadCategoryKey, boolean>>>({})
 const showArchivedChannels = ref(false)
@@ -295,12 +302,13 @@ function closeChannelDialog(): void {
           type="button"
           role="tab"
           :aria-selected="sidebarTab === 'agentes'"
-          class="min-w-0 cursor-pointer truncate rounded-sm px-2 py-1 text-tiny font-semibold transition-colors"
+          class="flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-2 py-1 text-tiny font-semibold transition-colors"
           :class="sidebarTab === 'agentes' ? 'bg-surface text-ink shadow-seg' : 'text-muted hover:text-ink'"
           data-testid="sidebar-tab-agentes"
           @click="sidebarTab = 'agentes'"
         >
-          {{ t('team.sidebar.tabAgentsCount', { count: roster.agents.length }) }}
+          <span class="truncate">{{ t('team.sidebar.tabAgentsCount', { count: roster.agents.length }) }}</span>
+          <UnreadDot :state="agentTabUnread" />
         </button>
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto pr-1">
@@ -469,7 +477,7 @@ function closeChannelDialog(): void {
         </AgentPicker>
       </div>
       <ul class="flex flex-col gap-0.5">
-        <li v-for="agent in roster.agents" :key="agent.id">
+        <li v-for="agent in orderedAgents" :key="agent.id">
           <div class="relative">
             <button
               type="button"
@@ -486,6 +494,7 @@ function closeChannelDialog(): void {
                 <span class="flex min-w-0 items-center gap-1.5 text-label font-semibold">
                   <span class="truncate">{{ agent.name }}</span>
                   <AgentProjectIcons :agent="agent.id" />
+                  <UnreadDot :state="indicatorOf({ kind: 'agent', agent: agent.id }, isShown(agent.id))" />
                   <span v-if="agentCopies.copiesOf(agent.id).length" class="ml-auto shrink-0 whitespace-nowrap text-tiny font-normal text-muted">
                     {{ copiesLabel(agentCopies.copiesOf(agent.id).length) }}
                   </span>

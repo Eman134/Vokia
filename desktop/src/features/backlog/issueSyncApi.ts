@@ -6,6 +6,8 @@ const IMPORT_TRACKER_ISSUES_COMMAND = 'import_tracker_issues'
 const GET_CARD_SETTINGS_COMMAND = 'get_project_card_settings'
 const SET_CARD_SETTINGS_COMMAND = 'set_project_card_settings'
 
+const SAVE_LINEAR_KEY_COMMAND = 'save_linear_api_key'
+
 export type IssueProvider = 'github' | 'linear'
 
 export interface TrackerIssue {
@@ -53,6 +55,10 @@ export function importTrackerIssues(projectId: number, issues: TrackerIssue[]): 
 
 export function getProjectCardSettings(projectId: number): Promise<ProjectCardSettingsView> {
   return invoke<ProjectCardSettingsView>(GET_CARD_SETTINGS_COMMAND, { projectId })
+}
+
+export function saveLinearApiKey(apiKey: string): Promise<boolean> {
+  return invoke<boolean>(SAVE_LINEAR_KEY_COMMAND, { apiKey })
 }
 
 export function setProjectCardSettings(projectId: number, settings: ProjectCardSettings): Promise<ProjectCardSettings> {

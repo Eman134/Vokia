@@ -9,6 +9,7 @@ import UiSkeleton from '../../ui/UiSkeleton.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useProjects } from '../projects/useProjects'
 import type { IssueProvider } from './issueSyncApi'
+import LinearKeyField from './LinearKeyField.vue'
 import { issueSelectionKey, useIssueImport } from './useIssueImport'
 import { useBacklog } from './useBacklog'
 
@@ -112,8 +113,14 @@ onBeforeUnmount(() => {
 
         <div class="min-h-40 flex-1 overflow-y-auto pr-1">
           <p v-if="importer.error.value" class="text-tiny text-danger" role="alert">{{ importer.error.value }}</p>
+          <LinearKeyField
+            v-else-if="importer.unavailable.value === 'needsLinearKey'"
+            :configured="false"
+            :env="importer.status.value?.linearKeyEnv ?? ''"
+            @changed="importer.open()"
+          />
           <p v-else-if="importer.unavailable.value" class="text-caption text-muted" data-testid="import-issues-unavailable">
-            {{ t(`backlog.import.${importer.unavailable.value}`, { env: importer.status.value?.linearKeyEnv ?? '' }) }}
+            {{ t(`backlog.import.${importer.unavailable.value}`) }}
           </p>
           <UiSkeleton v-else-if="importer.loading.value" class="h-24 w-full" />
           <UiEmpty v-else-if="importer.entries.value.length === 0" :title="t('backlog.import.empty')" />

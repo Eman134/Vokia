@@ -83,13 +83,10 @@ watch(
 const itemSize = computed(() => [ITEM, expanded.value && ITEM_EXPANDED_PAD])
 const hasSingleProject = computed(() => projectsStore.projects.length === 1)
 const visibleRailProjects = computed(() => {
-  const all = projectsStore.projects
-  const selectedId = projectsStore.selected?.id ?? null
-  return [...all].sort((a, b) => {
-    if (a.id === selectedId) return -1
-    if (b.id === selectedId) return 1
+  return [...projectsStore.projects].sort((a, b) => {
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
-    return b.id - a.id
+    const activityDiff = (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0)
+    return activityDiff !== 0 ? activityDiff : b.id - a.id
   })
 })
 const pinBusyId = ref<number | null>(null)

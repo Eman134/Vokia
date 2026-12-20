@@ -9,7 +9,9 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use super::card_workspace_tests::{commit, git_in, scenario, Scenario, SHARED_FILE};
-use crate::commands::issue_sync::schedule_issue_close;
+use crate::commands::issue_sync::{save_linear_api_key_exec, schedule_issue_close, SaveLinearApiKeyArgs};
+use crate::provider_env::ProviderEnvRegistry;
+use tauri::Manager;
 
 const GITHUB_ISSUE_URL: &str = "https://github.com/acme/app/issues/12";
 const LINEAR_ISSUE_URL: &str = "https://linear.app/acme/issue/ENG-7/corrigir-cadastro";
@@ -373,6 +375,44 @@ fn issues_do_linear_sao_listadas_com_o_time_e_concluidas_no_primeiro_estado_de_c
     let bodies = linear.bodies().join("\n");
     assert!(bodies.contains("commentCreate"), "{bodies}");
     assert!(bodies.contains("\"stateId\":\"state-done\""), "menor posição entre os completed: {bodies}");
+}
+
+#[test]
+fn chave_do_linear_guardada_no_cofre_libera_a_listagem_sem_variavel_de_ambiente() {
+    let scenario = scenario();
+    scenario.world.app.manage(ProviderEnvRegistry::in_memory());
+    let linear = FakeLinear::start();
+    std::env::remove_var("LINEAR_API_KEY");
+    let status = |scenario: &Scenario| {
+        scenario
+            .call("get_project_card_settings", json!({ "projectId": scenario.project_id }))
+            .expect("leitura")["linearKeyConfigured"]
+            .clone()
+    };
+    assert_eq!(status(&scenario), json!(false));
+
+    let handle = scenario.world.app.handle();
+    let saved = save_linear_api_key_exec(handle, SaveLinearApiKeyArgs { api_key: "  lin_api_cofre ".into() });
+    assert_eq!(saved, Ok(true));
+    assert_eq!(status(&scenario), json!(true));
+    let listed = scenario
+        .call("list_tracker_issues", json!({ "projectId": scenario.project_id, "provider": "linear" }))
+        .expect("listagem com a chave do cofre");
+    assert_eq!(listed[0]["key"], "ENG-7");
+    assert!(!linear.bodies().is_empty());
+
+    let removed = save_linear_api_key_exec(handle, SaveLinearApiKeyArgs { api_key: " ".into() });
+    assert_eq!(removed, Ok(false));
+    assert_eq!(status(&scenario), json!(false));
+}
+
+#[test]
+fn salvar_chave_do_linear_e_exclusivo_da_interface() {
+    let scenario = scenario();
+    let error = scenario
+        .call("save_linear_api_key", json!({ "apiKey": "lin_api_agente" }))
+        .expect_err("comando só da interface");
+    assert!(!error.is_empty());
 }
 
 #[test]

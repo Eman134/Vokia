@@ -11,7 +11,13 @@ export function threadUnreadKey(itemId: string): UnreadKey {
   return `${THREAD_KEY_PREFIX}${itemId}`
 }
 
-// Só canais, #triagem e threads têm indicador; telas de agente e "Todos" ficam de fora.
+const AGENT_KEY_PREFIX = 'agent:'
+
+export function agentUnreadKey(agent: Agent): UnreadKey {
+  return `${AGENT_KEY_PREFIX}${agent}`
+}
+
+// Canais, #triagem, threads e chat direto com agente têm indicador; "Todos" e cópias ficam de fora.
 export function unreadKeyOf(screen: ConversationScreen): UnreadKey | null {
   switch (screen.kind) {
     case 'channel':
@@ -22,8 +28,9 @@ export function unreadKeyOf(screen: ConversationScreen): UnreadKey | null {
       return LOGS_CHANNEL_NAME
     case 'thread':
       return threadUnreadKey(screen.itemId)
-    case 'all':
     case 'agent':
+      return agentUnreadKey(screen.agent)
+    case 'all':
     case 'copy':
       return null
   }

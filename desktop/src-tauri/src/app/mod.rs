@@ -117,6 +117,7 @@ pub(crate) fn run() {
             commands::issue_sync::get_project_card_settings,
             commands::issue_sync::set_project_card_settings,
             commands::issue_sync::prepare_item_workspace,
+            commands::issue_sync::save_linear_api_key,
             commands::backlog::set_backlog_responsible,
             commands::backlog::archive_backlog_item,
             commands::backlog::duplicate_backlog_item,

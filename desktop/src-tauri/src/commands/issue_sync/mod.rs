@@ -1,10 +1,12 @@
 mod close;
 mod import;
+mod linear_key;
 mod settings;
 mod workspace;
 
 pub(crate) use close::schedule_issue_close;
 pub(crate) use import::*;
+pub(crate) use linear_key::*;
 pub(crate) use settings::*;
 pub(crate) use workspace::*;
 

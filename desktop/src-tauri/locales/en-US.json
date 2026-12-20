@@ -1050,6 +1050,10 @@
         "description": "Prepares the environment of a card that has no worktree yet. Parameters: projectId, itemId, workspace {mode, baseRef, branch, useExistingBranch, pullRequest, copyFrom}, as in create_backlog_item. Returns the updated card.",
         "whenToUse": "To choose branch and worktree for an already created card."
       },
+      "save_linear_api_key": {
+        "description": "Saves the Linear API key in the Vokia vault (UI-only); an empty key removes it.",
+        "whenToUse": ""
+      },
       "set_item_workspace_mode": {
         "description": "Sets where the card runs. Parameters: projectId, itemId, mode (auto follows the map's worktree policy; worktree always uses a worktree; local always uses the project folder).",
         "whenToUse": "To pin whether a card runs in its own worktree or in the project folder."
@@ -1497,7 +1501,7 @@
     "closeComment": "Completed in Vokia (card {id}: {title}).",
     "errors": {
       "invalidIssue": "Issue {issue} has no GitHub or Linear link.",
-      "linearMissingKey": "Set the {env} environment variable to your Linear API key and reopen Vokia.",
+      "linearMissingKey": "No Linear API key configured. Paste it in the Import issues dialog or in the project settings (or set the {env} environment variable).",
       "linearHttp": "Could not reach Linear: {detail}",
       "linearApi": "Linear rejected the request: {detail}",
       "linearNotFound": "Issue {issue} does not exist in Linear.",

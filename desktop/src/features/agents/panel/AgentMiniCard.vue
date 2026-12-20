@@ -4,9 +4,11 @@ import { useI18n } from 'vue-i18n'
 import UiSketchBox from '../../../ui/UiSketchBox.vue'
 import { hashSeed } from '../../orchestration/flowGraph'
 import { useTemporaryOverrides } from '../../providers/useTemporaryOverrides'
+import { useUsage } from '../../usage/useUsage'
 import AgentPortrait from '../../team/AgentPortrait.vue'
 import type { AgentProfile } from '../../team/teamApi'
 import { findChatColor } from '../agentChatColors'
+import NoFallbackBadge from '../NoFallbackBadge.vue'
 import TemporaryOverrideBadge from '../TemporaryOverrideBadge.vue'
 import { FRAME_CLASSES } from './agentPanelClasses'
 
@@ -18,6 +20,7 @@ const props = defineProps<{ agent: AgentProfile; plain?: boolean }>()
 
 const { t } = useI18n()
 const overrides = useTemporaryOverrides()
+const usage = useUsage()
 const color = computed(() => findChatColor(props.agent.chatColor))
 const override = computed(() => (props.plain ? null : overrides.byAgent(props.agent.id)))
 </script>
@@ -31,8 +34,9 @@ const override = computed(() => (props.plain ? null : overrides.byAgent(props.ag
     <span v-else class="flex min-w-0 items-center gap-1">
       <b :class="NAME_CLASSES">{{ agent.name }}</b>
       <span v-if="color" class="size-2 shrink-0 rounded-full border border-project-line" :class="color.swatchClass" aria-hidden="true" />
+      <NoFallbackBadge v-if="usage.allProvidersLimited" />
       <TemporaryOverrideBadge
-        v-if="override"
+        v-else-if="override"
         :override="override"
         :restoring="Boolean(overrides.restoring[agent.id])"
         @restore="overrides.restore(agent.id)"

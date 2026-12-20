@@ -4,6 +4,7 @@ import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
 import { useProviders } from '../providers/useProviders'
 import { useActiveLlm } from '../providers/useActiveLlm'
+import { providerQuotaSummary } from '../providers/catalog/usageLimits'
 import type {
   PlanUsageSnapshot,
   ProviderPlanUsage,
@@ -84,6 +85,15 @@ export const useUsage = defineStore('usage', () => {
       .filter((entry) => !disabledProviderIds.value.has(entry.providerId))
       .sort((a, b) => a.providerId.localeCompare(b.providerId)),
   )
+
+  // Sem nenhum provedor ativo com limite livre não há para onde o fallback desviar.
+  const allProvidersLimited = computed(() => {
+    const enabled = providersStore.providers.filter((entry) => entry.enabled)
+    if (enabled.length === 0) return false
+    return enabled.every(
+      (entry) => providerQuotaSummary(entry.id, providers.value[entry.id], activeLimits.value, now.value)?.limitedUntilLabel != null,
+    )
+  })
 
   const latestUpdatedAtMs = computed<number | null>(() => {
     let latest: number | null = null
@@ -301,6 +311,7 @@ export const useUsage = defineStore('usage', () => {
     providers,
     activeLimits,
     providerList,
+    allProvidersLimited,
     latestUpdatedAtMs,
     mostCritical,
     thresholdsByProvider,
