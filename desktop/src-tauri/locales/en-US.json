@@ -1395,7 +1395,7 @@
       }
     },
     "report_problem": {
-      "description": "Reports to the user an environment problem that blocks or hinders the work (missing file, failing credential, a tool that fails or comes back empty for no reason, contradictory instructions). It doesn't wait: continue if you can."
+      "description": "Reports to the user an environment problem that blocks or hinders the work (missing file, failing credential, a tool that fails or comes back empty for no reason, contradictory instructions). Opens a decision for the user: end your reply and wait."
     },
     "firecrawl": {
       "description": "Reads inside Vokia: firecrawl_scrape {url}, firecrawl_parse {filePath} (PDF/Office). firecrawl_search {query} uses the cloud and asks for consent."
@@ -1448,6 +1448,10 @@
     "problemEmpty": "Describe the problem in problem.",
     "problemNotice": "{agent} reported a problem: {problem}",
     "problemActivity": "Problem reported by {agent}: {problem}",
+    "problemDecisionOpened": "Problem recorded and a decision was opened for the user. End your reply now and wait for their choice.",
+    "problemDecisionTitle": "{agent} reported a problem",
+    "problemOptionSolve": "Solve it yourself",
+    "problemOptionContinue": "Continue with the current team",
     "questionsNeedPergunta": "Question rounds (questions) use kind pergunta.",
     "questionsTooMany": "A round accepts at most {max} questions.",
     "questionEmptyTitle": "Question {n} has no title.",

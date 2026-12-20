@@ -1395,7 +1395,7 @@
       }
     },
     "report_problem": {
-      "description": "Relata ao usuário um problema do ambiente que impede ou atrapalha o trabalho (arquivo ausente, credencial falhando, ferramenta que falha ou volta vazia sem motivo, instrução contraditória). Não espera resposta: continue se puder."
+      "description": "Relata ao usuário um problema do ambiente que impede ou atrapalha o trabalho (arquivo ausente, credencial falhando, ferramenta que falha ou volta vazia sem motivo, instrução contraditória). Abre uma decisão para o usuário: encerre a resposta e aguarde."
     },
     "firecrawl": {
       "description": "Lê no Vokia: firecrawl_scrape {url}, firecrawl_parse {filePath} (PDF/Office). firecrawl_search {query} usa a nuvem e pede consentimento."
@@ -1448,6 +1448,10 @@
     "problemEmpty": "Descreva o problema em problem.",
     "problemNotice": "{agent} relatou um problema: {problem}",
     "problemActivity": "Problema relatado por {agent}: {problem}",
+    "problemDecisionOpened": "Problema registrado e uma decisão foi aberta para o usuário. Encerre sua resposta agora e aguarde a escolha dele.",
+    "problemDecisionTitle": "{agent} relatou um problema",
+    "problemOptionSolve": "Resolver sozinho",
+    "problemOptionContinue": "Seguir com a equipe atual",
     "questionsNeedPergunta": "Rodadas de perguntas (questions) usam kind pergunta.",
     "questionsTooMany": "Uma rodada aceita até {max} perguntas.",
     "questionEmptyTitle": "A pergunta {n} está sem título.",

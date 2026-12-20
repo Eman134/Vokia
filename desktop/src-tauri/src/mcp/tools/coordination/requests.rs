@@ -6,9 +6,13 @@ use super::super::ToolText;
 use super::super::DECISION_ALREADY_REGISTERED;
 use super::super::DECISION_REGISTERED;
 use super::super::PROBLEM_ACTIVITY;
+use super::super::PROBLEM_DECISION_OPENED;
+use super::super::PROBLEM_DECISION_TITLE;
 use super::super::PROBLEM_EMPTY;
 use super::super::PROBLEM_EVENT;
 use super::super::PROBLEM_NOTICE;
+use super::super::PROBLEM_OPTION_CONTINUE;
+use super::super::PROBLEM_OPTION_SOLVE;
 use super::super::PROBLEM_RECORDED;
 use super::super::PROPOSAL_ALREADY_REGISTERED;
 use super::super::PROPOSAL_EMPTY_TITLE;
@@ -120,6 +124,9 @@ pub(in crate::mcp::tools) fn report_problem(
         crate::orchestrator::emit_backlog_changed(app, binding.project_id)
             .map_err(|_| SYSTEM_FAILURE.get(locale).to_string())?;
     }
+    if open_problem_decision(binding, locale, agent, problem)? {
+        return Ok(PROBLEM_DECISION_OPENED.get(locale).to_string());
+    }
     let message = format(
         locale,
         PROBLEM_NOTICE,
@@ -128,6 +135,27 @@ pub(in crate::mcp::tools) fn report_problem(
     crate::orchestrator::emit(app, VokiaEvent::Error { message })
         .map_err(|_| SYSTEM_FAILURE.get(locale).to_string())?;
     Ok(PROBLEM_RECORDED.get(locale).to_string())
+}
+
+// O relato vira uma decisão no lugar do aviso efêmero. Com outra decisão já pendente no slot
+// devolve false e o chamador cai no aviso, para o problema nunca ficar sem ser visto.
+fn open_problem_decision(
+    binding: &Binding,
+    locale: Locale,
+    agent: &str,
+    problem: &str,
+) -> Result<bool, String> {
+    let mut slot = binding.slot.lock();
+    if slot.decision.is_some() {
+        return Ok(false);
+    }
+    let title = format(locale, PROBLEM_DECISION_TITLE, &[("agent", agent)]);
+    let options = [
+        PROBLEM_OPTION_SOLVE.get(locale),
+        PROBLEM_OPTION_CONTINUE.get(locale),
+    ];
+    slot.decision = Some(SlotDecision::validated("escolha", &title, problem, options)?);
+    Ok(true)
 }
 
 pub(in crate::mcp::tools) fn post_channel_message(

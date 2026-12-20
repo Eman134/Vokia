@@ -72,6 +72,14 @@ pub(super) const PROBLEM_NOTICE: &str = "mcpResults.problemNotice";
 
 pub(super) const PROBLEM_ACTIVITY: &str = "mcpResults.problemActivity";
 
+pub(super) const PROBLEM_DECISION_OPENED: TextKey = TextKey("mcpResults.problemDecisionOpened");
+
+pub(super) const PROBLEM_DECISION_TITLE: &str = "mcpResults.problemDecisionTitle";
+
+pub(super) const PROBLEM_OPTION_SOLVE: TextKey = TextKey("mcpResults.problemOptionSolve");
+
+pub(super) const PROBLEM_OPTION_CONTINUE: TextKey = TextKey("mcpResults.problemOptionContinue");
+
 pub(super) const DECISION_REGISTERED: TextKey = TextKey("mcpResults.decisionRegistered");
 
 pub(super) const DECISION_ALREADY_REGISTERED: TextKey =

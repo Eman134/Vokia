@@ -4463,6 +4463,8 @@
       "estimate": "Estimate: {estimate}",
       "retry": "Try again",
       "stagesTitle": "Stages",
+      "overviewTab": "Overview",
+      "tabsAria": "Plan sections",
       "criteriaTitle": "Plan criteria",
       "cardCriteriaTitle": "Card criteria",
       "risksTitle": "Risks"

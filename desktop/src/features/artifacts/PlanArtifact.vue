@@ -32,6 +32,8 @@ import { planFileName, planToMarkdown } from './planMarkdown'
 import { planChip, planProgress } from './planProgress'
 import PlanRichText from './PlanRichText.vue'
 import PlanStageBlock from './PlanStageBlock.vue'
+import PlanTabBar from './PlanTabBar.vue'
+import { OVERVIEW_TAB, activeStageIndex, planTabs } from './planTabs'
 import { useArtifacts } from './useArtifacts'
 import { useOpenCard } from './useOpenCard'
 
@@ -59,17 +61,18 @@ const artifact = ref<PlanArtifactDetail | null>(null)
 const loadError = ref<string | null>(null)
 const notice = ref<string | null>(null)
 const downloading = ref(false)
-// undefined: lendo; número: editando com o foco nessa etapa; null: editando a partir do resumo.
-const editingFrom = ref<number | null | undefined>(undefined)
+const editing = ref(false)
+const activeTab = ref(OVERVIEW_TAB)
 let loadSeq = 0
 
-const editing = computed(() => editingFrom.value !== undefined)
 const canEdit = computed(() => artifact.value !== null && props.state !== GENERATING_STATE)
 const progress = computed(() => planProgress(props.stages))
 const chip = computed(() => planChip(props.state, props.item.column))
 const loading = computed(() => artifact.value === null && loadError.value === null && props.state !== GENERATING_STATE)
 const stageFlow = useStageFlow()
 const stageViews = computed(() => planStages(props.item, props.proposal, props.stages, stageFlow.value))
+const tabs = computed(() => planTabs(stageViews.value, t('artifacts.plan.overviewTab')))
+const activeStage = computed(() => stageViews.value[activeStageIndex(activeTab.value)])
 const estimate = computed(() => props.proposal.estimate || props.item.estimate || '')
 const metaLine = computed(() =>
   [
@@ -98,6 +101,10 @@ async function load(): Promise<void> {
     if (seq === loadSeq) loadError.value = messageOf(error)
   }
 }
+
+watch(tabs, (current) => {
+  if (!current.some((tab) => tab.id === activeTab.value)) activeTab.value = OVERVIEW_TAB
+})
 
 onMounted(load)
 // set_artifact_criterion e update_item_plan avisam por backlog-changed, que troca a lista inteira de itens.
@@ -154,7 +161,7 @@ async function remove(): Promise<void> {
 
 function saved(fresh: PlanArtifactDetail): void {
   artifact.value = fresh
-  editingFrom.value = undefined
+  editing.value = false
 }
 </script>
 
@@ -175,7 +182,7 @@ function saved(fresh: PlanArtifactDetail): void {
             :disabled="!artifact || downloading"
             @press="download"
           >{{ t('artifacts.plan.download') }}</UiButton>
-          <UiButton variant="quiet" size="sm" data-testid="plan-edit" :disabled="!canEdit || editing" @press="editingFrom = null">
+          <UiButton variant="quiet" size="sm" data-testid="plan-edit" :disabled="!canEdit || editing" @press="editing = true">
             {{ t('artifacts.plan.edit') }}
           </UiButton>
           <UiConfirm
@@ -216,67 +223,64 @@ function saved(fresh: PlanArtifactDetail): void {
       :item="item"
       :artifact="artifact"
       :stages="stages"
-      :focus-index="editingFrom ?? undefined"
-      @close="editingFrom = undefined"
+      v-model:active-tab="activeTab"
+      @close="editing = false"
       @saved="saved"
     />
 
     <template v-else>
-      <MarkdownText v-if="proposal.summary" :text="proposal.summary" data-testid="plan-summary" />
+      <PlanTabBar v-if="stageViews.length" v-model:active="activeTab" :tabs="tabs" :ariaLabel="t('artifacts.plan.tabsAria')" />
 
-      <section v-if="stageViews.length" :aria-label="t('artifacts.plan.stagesTitle')" :class="MD_SECTION_CLASSES">
-        <div class="flex items-center gap-2.5">
-          <h4 :class="SECTION_HEADING_CLASSES">{{ t('artifacts.plan.stagesTitle') }}</h4>
-          <span class="rounded-full border border-line bg-surface-2 px-2 py-0.5 font-mono text-meta text-muted">{{ stageViews.length }}</span>
-        </div>
-        <div class="flex min-w-0 flex-col gap-4">
-          <PlanStageBlock
-            v-for="(stage, index) in stageViews"
-            :key="stage.key"
-            :stage="stage"
-            :editable="canEdit && stage.fromPlan"
-            @edit="editingFrom = index"
-          />
-        </div>
-      </section>
+      <PlanStageBlock
+        v-if="activeStage"
+        :key="activeStage.key"
+        :stage="activeStage"
+        :editable="canEdit && activeStage.fromPlan"
+        role="tabpanel"
+        @edit="editing = true"
+      />
 
-      <section
-        v-if="artifact?.criteria.length || item.criteria?.length"
-        :aria-label="t('artifacts.plan.criteriaTitle')"
-        :class="MD_SECTION_CLASSES"
-      >
-        <h4 :class="SECTION_HEADING_CLASSES">{{ t('artifacts.plan.criteriaTitle') }}</h4>
-        <ul v-if="artifact?.criteria.length" class="flex flex-col gap-2 rounded-sm border border-line/80 bg-paper/60 p-3.5" data-testid="plan-criteria">
-          <li v-for="criterion in artifact.criteria" :key="criterion.id">
-            <UiCheckbox :checked="criterion.done" @change="toggleCriterion(criterion)">{{ criterion.text }}</UiCheckbox>
-          </li>
-        </ul>
-        <template v-if="item.criteria?.length">
-          <p class="text-small font-semibold text-muted">{{ t('artifacts.plan.cardCriteriaTitle') }}</p>
-          <ul class="flex flex-col gap-2 rounded-sm border border-line/80 bg-paper/60 p-3.5" data-testid="plan-card-criteria">
-            <li v-for="criterion in item.criteria" :key="criterion.id">
-              <UiCheckbox :checked="criterion.done" @change="backlog.toggleCriterion(item.id, criterion.id)">{{ criterion.text }}</UiCheckbox>
+      <template v-else>
+        <MarkdownText v-if="proposal.summary" :text="proposal.summary" data-testid="plan-summary" />
+
+        <section
+          v-if="artifact?.criteria.length || item.criteria?.length"
+          :aria-label="t('artifacts.plan.criteriaTitle')"
+          :class="MD_SECTION_CLASSES"
+        >
+          <h4 :class="SECTION_HEADING_CLASSES">{{ t('artifacts.plan.criteriaTitle') }}</h4>
+          <ul v-if="artifact?.criteria.length" class="flex flex-col gap-2 rounded-sm border border-line/80 bg-paper/60 p-3.5" data-testid="plan-criteria">
+            <li v-for="criterion in artifact.criteria" :key="criterion.id">
+              <UiCheckbox :checked="criterion.done" @change="toggleCriterion(criterion)">{{ criterion.text }}</UiCheckbox>
             </li>
           </ul>
-        </template>
-      </section>
+          <template v-if="item.criteria?.length">
+            <p class="text-small font-semibold text-muted">{{ t('artifacts.plan.cardCriteriaTitle') }}</p>
+            <ul class="flex flex-col gap-2 rounded-sm border border-line/80 bg-paper/60 p-3.5" data-testid="plan-card-criteria">
+              <li v-for="criterion in item.criteria" :key="criterion.id">
+                <UiCheckbox :checked="criterion.done" @change="backlog.toggleCriterion(item.id, criterion.id)">{{ criterion.text }}</UiCheckbox>
+              </li>
+            </ul>
+          </template>
+        </section>
 
-      <section v-if="proposal.risk" :aria-label="t('artifacts.plan.risksTitle')" :class="MD_SECTION_CLASSES">
-        <h4 :class="SECTION_HEADING_CLASSES">{{ t('artifacts.plan.risksTitle') }}</h4>
-        <div class="rounded-sm border-l-2 border-warn bg-warn-soft/45 px-3.5 py-2.5">
-          <PlanRichText :text="proposal.risk" />
-        </div>
-      </section>
+        <section v-if="proposal.risk" :aria-label="t('artifacts.plan.risksTitle')" :class="MD_SECTION_CLASSES">
+          <h4 :class="SECTION_HEADING_CLASSES">{{ t('artifacts.plan.risksTitle') }}</h4>
+          <div class="rounded-sm border-l-2 border-warn bg-warn-soft/45 px-3.5 py-2.5">
+            <PlanRichText :text="proposal.risk" />
+          </div>
+        </section>
 
-      <p v-if="proposal.tags.length" class="flex min-w-0 flex-wrap gap-2 border-t border-line pt-4 font-mono text-meta text-muted" data-testid="plan-tags">
-        <span
-          v-for="tag in proposal.tags"
-          :key="tag"
-          class="rounded-full border border-line bg-surface-2 px-2.5 py-0.5"
-        >
-          <span aria-hidden="true" class="text-faint">{{ TAG_MARK }}</span>{{ tagLabel(tag) }}
-        </span>
-      </p>
+        <p v-if="proposal.tags.length" class="flex min-w-0 flex-wrap gap-2 border-t border-line pt-4 font-mono text-meta text-muted" data-testid="plan-tags">
+          <span
+            v-for="tag in proposal.tags"
+            :key="tag"
+            class="rounded-full border border-line bg-surface-2 px-2.5 py-0.5"
+          >
+            <span aria-hidden="true" class="text-faint">{{ TAG_MARK }}</span>{{ tagLabel(tag) }}
+          </span>
+        </p>
+      </template>
     </template>
   </article>
 </template>

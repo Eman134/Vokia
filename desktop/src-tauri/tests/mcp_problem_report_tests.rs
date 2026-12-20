@@ -9,9 +9,11 @@ use super::*;
 use crate::events::EVENT_NAME;
 
 const RECORDED_PT: &str =
-    "Problema registrado e mostrado ao usuário. Continue se puder; se não, termine dizendo o bloqueio.";
+    "Problema registrado e uma decisão foi aberta para o usuário. Encerre sua resposta agora e aguarde a escolha dele.";
 const RECORDED_EN: &str =
-    "Problem recorded and shown to the user. Continue if you can; otherwise end your reply stating the blocker.";
+    "Problem recorded and a decision was opened for the user. End your reply now and wait for their choice.";
+const SHOWN_PT: &str =
+    "Problema registrado e mostrado ao usuário. Continue se puder; se não, termine dizendo o bloqueio.";
 const PROBLEM: &str = "O arquivo .env.example citado no card não existe no repositório";
 
 fn with_language(world: &World, language: &str) {
@@ -54,7 +56,7 @@ fn tools_list(world: &World, who: &backlog_tests::Caller) -> Vec<Value> {
 }
 
 #[test]
-fn relato_com_card_fica_no_historico_no_card_e_avisa_o_usuario() {
+fn relato_com_card_fica_no_historico_no_card_e_abre_decisao_para_o_usuario() {
     let world = world();
     with_language(&world, "pt-BR");
     let project = world.project("a");
@@ -82,13 +84,42 @@ fn relato_com_card_fica_no_historico_no_card_e_avisa_o_usuario() {
     assert!(read.text.contains(&format!("Problema relatado por Argo: {PROBLEM}")), "{}", read.text);
 
     let seen = events.lock().unwrap().clone();
+    assert!(seen.iter().all(|event| event["type"] != "error"), "{seen:?}");
+    assert!(
+        seen.iter().any(|event| event["type"] == "backlog-changed"),
+        "{seen:?}"
+    );
+    let decision = argo.slot.lock().decision.clone().expect("decisão aberta");
+    assert_eq!(decision.kind, crate::events::DecisionKind::Escolha);
+    assert_eq!(decision.title, "Argo relatou um problema");
+    assert_eq!(decision.detail, PROBLEM);
+    assert_eq!(decision.options, ["Resolver sozinho", "Seguir com a equipe atual"]);
+}
+
+#[test]
+fn relato_com_decisao_pendente_cai_no_aviso_sem_perder_a_decisao() {
+    let world = world();
+    with_language(&world, "pt-BR");
+    let project = world.project("a");
+    let argo = world.leader(project);
+    let pending = world.call(
+        &argo,
+        "request_decision",
+        json!({ "kind": "aprovacao", "title": "Posso seguir?" }),
+    );
+    assert!(!pending.is_error, "{}", pending.text);
+    let events = listen_events(&world);
+
+    let outcome = world.call(&argo, "report_problem", json!({ "problem": PROBLEM }));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+
+    assert!(!outcome.is_error, "{}", outcome.text);
+    assert_eq!(outcome.text, SHOWN_PT);
+    assert_eq!(argo.slot.lock().decision.clone().expect("pendente").title, "Posso seguir?");
+    let seen = events.lock().unwrap().clone();
     assert!(
         seen.iter().any(|event| event["type"] == "error"
             && event["message"] == json!(format!("Argo relatou um problema: {PROBLEM}"))),
-        "{seen:?}"
-    );
-    assert!(
-        seen.iter().any(|event| event["type"] == "backlog-changed"),
         "{seen:?}"
     );
 }

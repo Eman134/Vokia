@@ -4463,6 +4463,8 @@
       "estimate": "Estimativa: {estimate}",
       "retry": "Tentar de novo",
       "stagesTitle": "Etapas",
+      "overviewTab": "Visão geral",
+      "tabsAria": "Seções do plano",
       "criteriaTitle": "Critérios do plano",
       "cardCriteriaTitle": "Critérios do card",
       "risksTitle": "Riscos"
