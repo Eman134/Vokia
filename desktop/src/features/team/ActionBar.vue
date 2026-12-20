@@ -106,8 +106,10 @@ const inlinePermission = computed(() =>
     hasContent: activeDraft.value,
   }),
 )
-const pillExpanded = computed(() => interacting.value || inlinePermission.value)
 const prefs = useAppPreferences()
+// Sempre aberta vale para a pílula inteira: largura, campo de texto e controles, sem passar pelo modo compacto.
+const composerOpen = computed(() => prefs.actionBarMode === 'always-open' || interacting.value)
+const pillExpanded = computed(() => composerOpen.value || inlinePermission.value)
 const threadsStore = useThreads()
 const quickThreads = computed(() => {
   const priority = (status: string) => (status === 'needs-you' ? 0 : status === 'working' ? 1 : 2)
@@ -115,7 +117,7 @@ const quickThreads = computed(() => {
     .sort((a, b) => priority(a.status) - priority(b.status) || b.lastActivity - a.lastActivity)
     .slice(0, 3)
 })
-const expanded = computed(() => prefs.actionBarMode === 'always-open' || flow.active || pillExpanded.value)
+const expanded = computed(() => flow.active || pillExpanded.value)
 const canAsk = computed(() => flow.flow !== 'onboarding')
 const ultraExpanded = computed(
   () =>
@@ -314,7 +316,7 @@ function onPointerLeave(): void {
           v-model:agent-picker-open="agentPickerOpen"
           v-model:handoff="fieldHandoff"
           :can-ask="canAsk"
-          :interacting="interacting"
+          :interacting="composerOpen"
           :inline-permission="inlinePermission"
           :rail-page="railPage"
           :pill="pillElement"
@@ -415,7 +417,7 @@ function onPointerLeave(): void {
           v-model:agent-picker-open="agentPickerOpen"
           v-model:handoff="fieldHandoff"
           :can-ask="canAsk"
-          :interacting="interacting"
+          :interacting="composerOpen"
           :inline-permission="inlinePermission"
           :rail-page="railPage"
           :pill="pillElement"

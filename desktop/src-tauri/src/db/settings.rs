@@ -63,6 +63,14 @@ const PERMISSION_GRANT_VALUES: &[&str] = &[GRANT_SESSION, GRANT_ONCE];
 const AUTO_TRIAGE_VALUES: &[&str] = &["true", "false"];
 const SETTING_PROVIDER_AUTO_UPDATE: &str = "provider_auto_update";
 const SETTING_PROVIDER_AUTO_UPDATE_BLOCKED: &str = "provider_auto_update_blocked";
+// Espelham as chaves de src/features/settings/useAppPreferences.ts.
+const SETTING_ACTIONBAR_MODE: &str = "actionbar_mode";
+const ACTIONBAR_MODE_VALUES: &[&str] = &["auto", "always-open"];
+const SETTING_ACTIONBAR_SHOW_FLAME: &str = "actionbar_show_flame";
+const SETTING_ACTIONBAR_SHOW_STEPS: &str = "actionbar_show_steps";
+const SETTING_BALLOON_DURATION_SEC: &str = "balloon_duration_sec";
+const BALLOON_DURATION_MIN_SEC: u32 = 3;
+const BALLOON_DURATION_MAX_SEC: u32 = 60;
 const SETTING_AVATAR_PROFILES: &str = "avatar_profiles";
 const SETTING_USER_NAME: &str = "user_name";
 const SETTING_USER_AVATAR: &str = "user_avatar";
@@ -148,6 +156,16 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     (SETTING_ECONOMY_ENGAGED_BY_AUTO, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_MOMENTS_CONFIG, SettingRule::Json),
     (SETTING_GUIDED_TOUR_STATE, SettingRule::Json),
+    (SETTING_ACTIONBAR_MODE, SettingRule::OneOf(ACTIONBAR_MODE_VALUES)),
+    (SETTING_ACTIONBAR_SHOW_FLAME, SettingRule::OneOf(BOOL_VALUES)),
+    (SETTING_ACTIONBAR_SHOW_STEPS, SettingRule::OneOf(BOOL_VALUES)),
+    (
+        SETTING_BALLOON_DURATION_SEC,
+        SettingRule::Uint {
+            min: BALLOON_DURATION_MIN_SEC,
+            max: BALLOON_DURATION_MAX_SEC,
+        },
+    ),
 ];
 
 // Só entram aqui as configurações que o backend precisa resolver; o tema tem o padrão no front.
@@ -319,6 +337,18 @@ fn is_valid_setting(key: &str, value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{is_valid_setting, SETTING_DEFAULTS};
+
+    #[test]
+    fn preferencias_da_barra_de_acao_sao_aceitas_e_validadas() {
+        assert!(is_valid_setting("actionbar_mode", "always-open"));
+        assert!(is_valid_setting("actionbar_mode", "auto"));
+        assert!(!is_valid_setting("actionbar_mode", "sempre"));
+        assert!(is_valid_setting("actionbar_show_flame", "false"));
+        assert!(is_valid_setting("actionbar_show_steps", "true"));
+        assert!(is_valid_setting("balloon_duration_sec", "8"));
+        assert!(!is_valid_setting("balloon_duration_sec", "2"));
+        assert!(!is_valid_setting("balloon_duration_sec", "61"));
+    }
 
     #[test]
     fn atualizacao_automatica_de_provedores_vale_por_padrao_e_valida_os_valores() {
