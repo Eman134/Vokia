@@ -25,7 +25,7 @@ pub use stdio_relay::{
 };
 pub use tools::ToolScope;
 pub(crate) use tools::MAX_DELEGATIONS_PER_REPLY;
-pub use slot::{Delegation, DelegationIntent, ExchangeOutcome, ExchangeSlot, SlotDecision};
+pub use slot::{Delegation, DelegationIntent, ExchangeOutcome, ExchangeSlot, SlotDecision, MAX_QUESTIONS_PER_ROUND};
 
 pub const SERVER_NAME: &str = "vokia";
 pub const CONFIG_DIR: &str = "mcp";

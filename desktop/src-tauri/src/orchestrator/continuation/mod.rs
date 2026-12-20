@@ -2,10 +2,12 @@ mod detection;
 mod engine;
 mod model;
 mod prompts;
+mod questions;
 mod registry;
 mod signals;
 
 pub use detection::{is_approval_wait, is_waiting_for_human};
+pub use questions::{plain_line, question_count, reply_questions};
 pub use engine::PlanContinuation;
 pub use model::{load_continuation_config, ContinuationDecision, ContinuationTrigger, TurnEndInput, TurnFailureKind};
 pub(in crate::orchestrator) use registry::ContinuationGuard;

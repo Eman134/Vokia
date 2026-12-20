@@ -103,6 +103,10 @@ impl TurnLoop<'_, '_> {
             );
         }
         let raised = decision.or(text_decision);
+        let delegated = !delegations.is_empty() || text_delegation.is_some();
+        if raised.is_none() {
+            rejected.extend(self.question_round_refusal(&visible, with_tools, delegated));
+        }
         // Decisão, proposta de card e ferramenta que escreve ou executa são trabalho, mesmo num pedido que parecia conversa.
         let worked = activity.as_ref().is_some_and(|activity| {
             activity.tools.iter().any(|tool| {

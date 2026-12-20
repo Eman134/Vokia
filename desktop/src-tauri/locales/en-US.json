@@ -1345,7 +1345,7 @@
       "description": "Deletes a backlog card for good. It won't delete a card in progress or one with a plan."
     },
     "request_decision": {
-      "description": "Asks the user for a decision (title: short question; detail: brief context; plans go in save_item_plan). Then end your reply."
+      "description": "Asks for a decision: short title (≤120), brief detail (≤600; context in your text), each question as an item of questions. Plans: save_item_plan. Then end your reply."
     },
     "propose_request": {
       "description": "Flags that this reply deserves to become a backlog request; the user decides with a button. It doesn't wait: continue and write your reply normally."
@@ -1423,6 +1423,8 @@
     "nonIntegerValue": "The numeric value must be an integer.",
     "unsupportedValue": "The value must be a text or an integer.",
     "decisionRegistered": "Decision registered. Finish the reply now.",
+    "decisionTooLong": "Decision too long: title up to {title} and detail up to {detail} characters. Keep the context in your reply text and call request_decision again with just the question.",
+    "decisionQuestionsInText": "The title/detail holds several questions. Call request_decision again with kind pergunta, a short title and each question as an item of questions (with options when there are any).",
     "decisionAlreadyRegistered": "A decision is already registered in this reply. Finish the reply now.",
     "proposalRegistered": "Proposal registered. Write the reply normally.",
     "proposalAlreadyRegistered": "A request has already been proposed in this reply.",
@@ -1600,8 +1602,13 @@
       "title": "Use the Firecrawl cloud?",
       "detail": "The agent needs the Firecrawl cloud: to search the web, crawl sites or read what Vokia cannot read on its own (pages that need JavaScript, sites that block bots, scanned PDFs). Searches, URLs and those files go to Firecrawl servers (free keyless plan when there is no key). Regular pages and documents are still read inside Vokia. Once enabled, Firecrawl is given to every agent; change it in Settings › Search."
     },
+    "humanWait": {
+      "approvalTitle": "Approval pending",
+      "questionTitle": "Decision pending"
+    },
     "turnReply": {
-      "invalidVerdictFormat": "Your reply was out of the expected format. Provide the verdict in the requested format."
+      "invalidVerdictFormat": "Your reply was out of the expected format. Provide the verdict in the requested format.",
+      "questionRound": "you asked several questions in the text without opening a decision. Keep the summary in the text and call request_decision with kind pergunta, a short title and each question as an item of questions (with options when there are any)"
     },
     "commandConsent": {
       "delete_backlog_item": {

@@ -43,7 +43,8 @@ pub(in crate::mcp::tools) fn request_decision(
         args.detail.as_deref().unwrap_or_default(),
         args.options.iter().flatten().map(String::as_str),
     )?
-    .with_questions(args.questions, locale_from_app(app))?;
+    .with_questions(args.questions, locale)?
+    .concise(locale)?;
     let mut slot = binding.slot.lock();
     if slot.decision.is_some() {
         return Err(DECISION_ALREADY_REGISTERED.get(locale).to_string());

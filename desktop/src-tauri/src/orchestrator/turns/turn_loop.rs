@@ -84,6 +84,7 @@ pub(super) struct TurnLoop<'a, 's> {
     // Um lote é a entrega de trabalho até o próximo fim de cadeia; só ele exige revisão, e cada lote novo volta a exigi-la.
     pub(super) lote_open: bool,
     pub(super) rejections: u32,
+    pub(super) question_round_asked: bool,
 }
 
 impl<'a, 's> TurnLoop<'a, 's> {
@@ -111,6 +112,7 @@ impl<'a, 's> TurnLoop<'a, 's> {
             chain_verified: false,
             lote_open: false,
             rejections: 0,
+            question_round_asked: false,
         }
     }
 

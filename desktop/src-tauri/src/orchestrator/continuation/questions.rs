@@ -1,0 +1,98 @@
+const FENCE: &str = "```";
+const MARKUP: [&str; 3] = ["**", "__", "`"];
+const BULLETS: [&str; 3] = ["- ", "* ", "+ "];
+const ORDINAL_ENDS: [&str; 2] = [". ", ") "];
+const LABEL_MAX_CHARS: usize = 40;
+// Pergunta curta ("Você aprova?") não se sustenta sozinha: leva junto a frase anterior.
+const SHORT_QUESTION_CHARS: usize = 40;
+
+// Perguntas que a resposta faz ao usuário, uma por linha, sem markdown e com o rótulo da linha ("Meta: ...").
+// Só conta frase terminada em "?": interrogação dentro de URL, código ou bloco cercado não é pergunta.
+pub fn reply_questions(text: &str) -> Vec<String> {
+    prose_lines(text).iter().filter_map(|line| question_of(line)).collect()
+}
+
+// Frases interrogativas no texto todo, mesmo várias na mesma linha.
+pub fn question_count(text: &str) -> usize {
+    prose_lines(text)
+        .iter()
+        .map(|line| sentences(line).iter().filter(|sentence| sentence.ends_with('?')).count())
+        .sum()
+}
+
+fn prose_lines(text: &str) -> Vec<String> {
+    let mut in_fence = false;
+    let mut lines = Vec::new();
+    for line in text.lines() {
+        if line.trim_start().starts_with(FENCE) {
+            in_fence = !in_fence;
+        } else if !in_fence {
+            lines.push(plain_line(line));
+        }
+    }
+    lines
+}
+
+// Linha sem marcador de título, citação ou lista e sem ênfase nem código inline.
+pub fn plain_line(line: &str) -> String {
+    let text = line.trim().trim_start_matches(['#', '>']).trim_start();
+    let mut plain = strip_list_marker(text).to_string();
+    for mark in MARKUP {
+        plain = plain.replace(mark, "");
+    }
+    plain.trim().to_string()
+}
+
+fn strip_list_marker(text: &str) -> &str {
+    if let Some(rest) = BULLETS.iter().find_map(|bullet| text.strip_prefix(bullet)) {
+        return rest.trim_start();
+    }
+    let digits = text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    if digits == 0 {
+        return text;
+    }
+    ORDINAL_ENDS
+        .iter()
+        .find_map(|end| text[digits..].strip_prefix(end))
+        .map_or(text, str::trim_start)
+}
+
+fn question_of(text: &str) -> Option<String> {
+    let (label, body) = split_label(text);
+    let parts = sentences(body);
+    let first = parts.iter().position(|sentence| sentence.ends_with('?'))?;
+    let last = parts.iter().rposition(|sentence| sentence.ends_with('?'))?;
+    let start = if first > 0 && parts[first].chars().count() < SHORT_QUESTION_CHARS { first - 1 } else { first };
+    let question = parts[start..=last].join(" ");
+    Some(match label {
+        Some(label) => format!("{label}: {question}"),
+        None => question,
+    })
+}
+
+fn split_label(text: &str) -> (Option<&str>, &str) {
+    match text.split_once(": ") {
+        Some((head, rest)) if head.chars().count() <= LABEL_MAX_CHARS && !head.contains('?') && !rest.trim().is_empty() => {
+            (Some(head.trim()), rest.trim())
+        }
+        _ => (None, text),
+    }
+}
+
+// Fim de frase é pontuação seguida de espaço ou do fim da linha; "package.json" e "?client_id=" não cortam.
+fn sentences(text: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut start = 0;
+    let mut chars = text.char_indices().peekable();
+    while let Some((index, ch)) = chars.next() {
+        let ends = matches!(ch, '.' | '?' | '!') && chars.peek().is_none_or(|(_, next)| next.is_whitespace());
+        if ends {
+            let end = index + ch.len_utf8();
+            parts.push(text[start..end].trim());
+            start = end;
+        }
+    }
+    parts.push(text[start..].trim());
+    parts.retain(|part| !part.is_empty());
+    parts
+}

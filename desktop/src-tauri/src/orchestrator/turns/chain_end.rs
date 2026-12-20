@@ -4,8 +4,9 @@ use crate::orchestration::policy;
 use crate::task::TaskOutcome;
 
 use super::decisions::raise_decision;
+use super::human_wait::human_wait_decision;
 use super::gates::{card_continuation_gates, has_open_plan_criteria, has_pending_decision_for, is_turn_leader, load_pending_verification_items, plan_claimed_but_unsaved, speaker_usage_limit_paused};
-use super::super::continuation::{is_approval_wait, is_waiting_for_human, TurnEndInput};
+use super::super::continuation::{is_waiting_for_human, TurnEndInput};
 use super::super::emit::emit_state;
 use super::super::error::FlowError;
 use super::super::flow::mark_flow_end;
@@ -13,8 +14,6 @@ use super::super::goal::Trigger;
 use super::turn::Attachments;
 use super::turn_loop::TurnLoop;
 use super::turn_reply::TurnEndFacts;
-
-const HUMAN_WAIT_TITLE_MAX_CHARS: usize = 90;
 
 impl TurnLoop<'_, '_> {
     pub(super) async fn end_chain(
@@ -103,42 +102,6 @@ impl TurnLoop<'_, '_> {
         let waits = !has_pending_decision_for(self.exchange.state, self.project_id(), &self.turn.speaker)
             && !crate::plan_proposal::contains_plan_ready(visible)
             && is_waiting_for_human(visible);
-        if !waits {
-            return None;
-        }
-        let is_approval = is_approval_wait(visible);
-        let kind = if is_approval {
-            DecisionKind::Aprovacao
-        } else {
-            DecisionKind::Pergunta
-        };
-        let title = visible
-            .lines()
-            .map(str::trim)
-            .find(|line| !line.is_empty())
-            .map(clip_title)
-            .unwrap_or_else(|| {
-                if is_approval {
-                    "Aprovação pendente".to_string()
-                } else {
-                    "Decisão pendente".to_string()
-                }
-            });
-        Some(SlotDecision {
-            kind,
-            title,
-            detail: visible.to_string(),
-            options: Vec::new(),
-            questions: Vec::new(),
-        })
-    }
-}
-
-fn clip_title(line: &str) -> String {
-    let chars: Vec<char> = line.chars().collect();
-    if chars.len() > HUMAN_WAIT_TITLE_MAX_CHARS {
-        format!("{}…", chars[..HUMAN_WAIT_TITLE_MAX_CHARS - 1].iter().collect::<String>())
-    } else {
-        line.to_string()
+        waits.then(|| human_wait_decision(visible, self.locale))
     }
 }

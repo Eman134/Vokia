@@ -13,6 +13,7 @@ mod passages;
 mod turn;
 mod telemetry;
 mod gates;
+mod human_wait;
 
 pub(super) use exchange::Exchange;
 pub(super) use turn_loop::run_turns;

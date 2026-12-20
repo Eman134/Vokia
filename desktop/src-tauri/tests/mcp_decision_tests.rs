@@ -225,3 +225,37 @@ fn worker_lista_e_registra_request_decision() {
     assert_eq!(outcome.text, REGISTERED);
     assert_eq!(collected.decision.map(|d| d.title), Some("Qual estilo?".to_string()));
 }
+
+// Falhas cobertas: decisão com a triagem inteira no detail, várias perguntas num texto só em vez de itens de
+// questions, recusa sem dizer o formato (o agente não sabe como refazer) e a recusa barrando a rodada no formato certo.
+#[test]
+fn request_decision_recusa_decisao_longa_ou_com_perguntas_no_texto_e_aceita_a_rodada() {
+    let world = world();
+    let project = world.project("a");
+    let argo = world.agent("argo", "Argo", project);
+    argo.slot.begin(None, None, None);
+
+    let long = world.call(&argo, "request_decision", json!({ "kind": "pergunta", "title": "Triagem T1", "detail": "Inventário. ".repeat(80) }));
+    assert!(long.is_error, "detail longo deveria ser recusado");
+    assert!(long.text.contains("600") && long.text.contains("request_decision"), "a recusa explica o limite: {}", long.text);
+
+    let mixed = world.call(&argo, "request_decision", json!({
+        "kind": "pergunta", "title": "Triagem T1",
+        "detail": "Documentação: atualizo junto do lote 4? Meta: quer fixar um percentual?"
+    }));
+    assert!(mixed.is_error, "perguntas no detail deveriam ir para questions");
+    assert!(mixed.text.contains("questions"), "a recusa aponta questions: {}", mixed.text);
+    assert!(argo.slot.lock().decision.is_none(), "nada é gravado antes do formato certo");
+
+    let round = world.call(&argo, "request_decision", json!({
+        "kind": "pergunta", "title": "Triagem T1", "detail": "Plano gravado no card.",
+        "questions": [
+            { "title": "Atualizo a documentação junto do lote 4?", "options": ["Sim", "Não"] },
+            { "title": "Quer fixar um percentual de redução?" }
+        ]
+    }));
+    assert!(!round.is_error, "{}", round.text);
+    let collected = argo.slot.end().decision.expect("rodada registrada");
+    assert_eq!(collected.questions.len(), 2);
+    assert_eq!(collected.title, "Triagem T1");
+}

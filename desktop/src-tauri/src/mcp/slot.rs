@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use crate::agents::Agent;
 use crate::events::{DecisionKind, DecisionQuestion, RequestProposal};
 use crate::i18n::{format, text, Locale};
+use crate::orchestrator::continuation::question_count;
 use crate::orchestrator::plan_approval::PLAN_OPTIONS;
 use crate::task::Change;
 
@@ -10,7 +11,9 @@ use super::tools::decision_kind_names;
 
 const DECISION_EMPTY_TITLE: &str = "O título da decisão não pode ser vazio.";
 const DECISION_CHOICE_WITHOUT_OPTIONS: &str = "Uma decisão do tipo escolha precisa de opções.";
-const MAX_QUESTIONS_PER_ROUND: usize = 8;
+pub const MAX_QUESTIONS_PER_ROUND: usize = 8;
+const DECISION_TITLE_MAX_CHARS: usize = 120;
+const DECISION_DETAIL_MAX_CHARS: usize = 600;
 const MIN_MULTI_OPTIONS: usize = 2;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,6 +92,25 @@ impl SlotDecision {
             .enumerate()
             .map(|(index, question)| validated_question(index + 1, question, locale))
             .collect::<Result<_, _>>()?;
+        Ok(self)
+    }
+
+    // Formato que o agente segue ao pedir decisão: título curto, contexto breve e cada pergunta num item de
+    // `questions`. A recusa explica o formato, e o agente refaz a chamada na mesma resposta.
+    pub fn concise(self, locale: Locale) -> Result<SlotDecision, String> {
+        let too_long = self.title.chars().count() > DECISION_TITLE_MAX_CHARS
+            || self.detail.chars().count() > DECISION_DETAIL_MAX_CHARS;
+        if too_long {
+            return Err(format(
+                locale,
+                "mcpResults.decisionTooLong",
+                &[("title", &DECISION_TITLE_MAX_CHARS.to_string()), ("detail", &DECISION_DETAIL_MAX_CHARS.to_string())],
+            ));
+        }
+        let asked_in_text = question_count(&format!("{}\n{}", self.title, self.detail));
+        if self.questions.is_empty() && asked_in_text > 1 {
+            return Err(text(locale, "mcpResults.decisionQuestionsInText").to_string());
+        }
         Ok(self)
     }
 }

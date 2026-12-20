@@ -1345,7 +1345,7 @@
       "description": "Remove um card do backlog de vez. Não remove card em andamento nem card com plano."
     },
     "request_decision": {
-      "description": "Pede uma decisão ao usuário (title: pergunta curta; detail: contexto breve; planos vão em save_item_plan). Depois, termine a resposta."
+      "description": "Pede uma decisão: title curto (≤120), detail breve (≤600; contexto no texto), cada pergunta num item de questions. Planos: save_item_plan. Depois, termine."
     },
     "propose_request": {
       "description": "Indica que esta resposta merece virar um pedido no backlog; o usuário decide com um botão. Não espera resposta: continue e escreva o texto normalmente."
@@ -1423,6 +1423,8 @@
     "nonIntegerValue": "O valor numérico precisa ser um inteiro.",
     "unsupportedValue": "O valor precisa ser um texto ou um número inteiro.",
     "decisionRegistered": "Decisão registrada. Termine a resposta agora.",
+    "decisionTooLong": "Decisão longa demais: title até {title} e detail até {detail} caracteres. Deixe o contexto no texto da resposta e chame request_decision de novo só com a pergunta.",
+    "decisionQuestionsInText": "Há várias perguntas no title/detail. Chame request_decision de novo com kind pergunta, um title curto e cada pergunta num item de questions (com options quando houver).",
     "decisionAlreadyRegistered": "Já há uma decisão registrada nesta resposta. Termine a resposta agora.",
     "proposalRegistered": "Proposta registrada. Escreva a resposta normalmente.",
     "proposalAlreadyRegistered": "Já há um pedido proposto nesta resposta.",
@@ -1600,8 +1602,13 @@
       "title": "Usar a nuvem da Firecrawl?",
       "detail": "O agente precisa da nuvem da Firecrawl: para buscar na web, rastrear sites ou ler o que o Vokia não lê sozinho (página que exige JavaScript, site que bloqueia robôs, PDF escaneado). Buscas, URLs e esses arquivos vão para os servidores da Firecrawl (plano gratuito sem cadastro se não houver chave). Páginas e documentos comuns continuam sendo lidos no próprio Vokia. Ativada, a Firecrawl passa a ser entregue a todos os agentes; mude em Configurações › Pesquisa."
     },
+    "humanWait": {
+      "approvalTitle": "Aprovação pendente",
+      "questionTitle": "Decisão pendente"
+    },
     "turnReply": {
-      "invalidVerdictFormat": "Sua resposta estava fora do formato esperado. Informe o veredito no formato solicitado."
+      "invalidVerdictFormat": "Sua resposta estava fora do formato esperado. Informe o veredito no formato solicitado.",
+      "questionRound": "você fez várias perguntas no texto sem abrir decisão. Mantenha o resumo no texto e chame request_decision com kind pergunta, um title curto e cada pergunta num item de questions (com options quando houver)"
     },
     "commandConsent": {
       "delete_backlog_item": {

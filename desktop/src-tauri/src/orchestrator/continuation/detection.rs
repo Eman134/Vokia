@@ -1,3 +1,4 @@
+use super::questions::reply_questions;
 use super::NEXT_STEP_MAX_CHARS;
 
 // Resposta curta, em pt ou en, que anuncia trabalho sem tê-lo feito; perguntas reais e pedidos de aprovação não contam.
@@ -43,10 +44,7 @@ pub fn is_waiting_for_human(text: &str) -> bool {
     if contains_approval_wait(&normalized) || is_choice_prompt(&normalized) {
         return true;
     }
-    if trimmed.contains('?') && !is_trivial_continue_question(&normalized) {
-        return true;
-    }
-    false
+    !reply_questions(trimmed).is_empty() && !is_trivial_continue_question(&normalized)
 }
 
 pub fn is_approval_wait(text: &str) -> bool {
