@@ -195,6 +195,17 @@ impl<'a> StepRunner<'a> {
         }
     }
 
+    // Turnos seguintes ao fallback já começam no substituto: sem falha na tentativa, só o desvio registrado o denuncia.
+    fn runs_on_temporary_override(&self, candidate: &ResolvedCandidate) -> bool {
+        self.exchange
+            .state
+            .temporary_overrides
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(self.agent)
+            .is_some_and(|active| active.cli == candidate.cli && active.model == candidate.model)
+    }
+
     fn complete(
         &self,
         held: &mut Held,
@@ -233,7 +244,7 @@ impl<'a> StepRunner<'a> {
             .unwrap_or_default();
         let mut usage = reply.usage.unwrap_or_default();
         usage.provider = Some(candidate.cli.clone());
-        if failover.reason.is_some() || run.idx > 0 {
+        if failover.reason.is_some() || run.idx > 0 || self.runs_on_temporary_override(candidate) {
             usage.is_fallback = Some(true);
         }
         if usage.model.as_deref().is_none_or(|m| m.trim().is_empty()) {

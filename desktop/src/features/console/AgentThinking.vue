@@ -12,6 +12,8 @@ import TurnPlanCard from '../team/TurnPlanCard.vue'
 import { useBacklog } from '../backlog/useBacklog'
 import { useRoster } from '../team/useRoster'
 import { useTurnPlans } from '../team/useTurnPlans'
+import TemporaryOverrideBadge from '../agents/TemporaryOverrideBadge.vue'
+import { useTemporaryOverrides } from '../providers/useTemporaryOverrides'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiIcon from '../../ui/UiIcon.vue'
 import { useProjects } from '../projects/useProjects'
@@ -40,6 +42,8 @@ const roster = useRoster()
 const turnPlans = useTurnPlans()
 const projects = useProjects()
 const feed = useFeed()
+const overrides = useTemporaryOverrides()
+const override = computed(() => overrides.byAgent(props.agent.id))
 const stopping = ref(false)
 const now = ref(Date.now())
 
@@ -147,7 +151,13 @@ const label = computed(() => {
       <span class="font-semibold text-ink" :title="agent.name">{{ agent.name }}</span>
       <span v-if="agent.title || agent.role" class="text-small text-muted">{{ agent.title || agent.role }}</span>
       <time v-if="since !== undefined" class="text-small tabular-nums text-muted">{{ timeFormat.format(since) }}</time>
-      <span v-if="agent.model" class="text-small text-muted">· {{ agent.model }}</span>
+      <span v-if="override?.model || agent.model" class="text-small text-muted">· {{ override?.model || agent.model }}</span>
+      <TemporaryOverrideBadge
+        v-if="override"
+        :override="override"
+        :restoring="Boolean(overrides.restoring[agent.id])"
+        @restore="overrides.restore(agent.id)"
+      />
       <button
         type="button"
         class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium text-danger opacity-0 transition-opacity duration-150 hover:bg-danger-soft focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40 motion-reduce:transition-none"
