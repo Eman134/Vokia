@@ -21,6 +21,7 @@ const emit = defineEmits<{
   graph: []
   confirm: [kind: TaskConfirmKind]
   openConversations: []
+  duplicate: []
   close: []
   keepFocus: []
 }>()
@@ -95,6 +96,7 @@ const canDiscardPlan = computed(() => Boolean(props.item.plan) || task.hasPlan.v
             :can-discard-plan="canDiscardPlan"
             @confirm="emit('confirm', $event)"
             @open-conversations="emit('openConversations')"
+            @duplicate="emit('duplicate')"
           />
 
           <UiCloseButton @press="emit('close')" />

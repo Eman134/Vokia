@@ -237,6 +237,7 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
             | "create_sprint"
             | "update_sprint"
             | "close_sprint"
+            | "duplicate_backlog_item"
             | "delete_sprint"
             | "set_item_sprint"
             | "list_artifacts"

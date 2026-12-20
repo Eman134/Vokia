@@ -1742,6 +1742,8 @@
       "archiveConfirm": "Archive",
       "deleteLabel": "Delete card",
       "deleteMessage": "Permanently deletes the card. Cannot be undone.",
+      "duplicateLabel": "Duplicate card",
+      "duplicated": "Copy created in Backlog: {title}.",
       "deleteCascadeMessage": "This item has a linked plan. Deleting anyway will remove the item, plan, and child stages.",
       "deleteConfirm": "Delete",
       "deleteCascadeConfirm": "Delete anyway",

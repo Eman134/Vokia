@@ -8,7 +8,7 @@ import type { TaskConfirmKind } from './useTaskConfirm'
 import { usePopoverMenu } from '../../../ui/usePopoverMenu'
 
 const props = defineProps<{ identifier: string; canDiscardPlan: boolean }>()
-const emit = defineEmits<{ confirm: [kind: TaskConfirmKind]; openConversations: [] }>()
+const emit = defineEmits<{ confirm: [kind: TaskConfirmKind]; openConversations: []; duplicate: [] }>()
 
 const { t } = useI18n()
 const feed = useFeed()
@@ -29,6 +29,11 @@ async function copyIdentifier(): Promise<void> {
 function confirm(kind: TaskConfirmKind): void {
   menu.close()
   emit('confirm', kind)
+}
+
+function duplicate(): void {
+  menu.close()
+  emit('duplicate')
 }
 
 function openConversations(): void {
@@ -62,6 +67,9 @@ function openConversations(): void {
       </button>
       <button type="button" role="menuitem" :class="MENU_ITEM_CLASSES" @click="openConversations()">
         {{ CONVERSATIONS_LABEL }}
+      </button>
+      <button type="button" role="menuitem" data-testid="task-duplicate" :class="MENU_ITEM_CLASSES" @click="duplicate()">
+        {{ t('backlog.modal.duplicateLabel') }}
       </button>
       <button v-if="canDiscardPlan" type="button" role="menuitem" :class="MENU_ITEM_CLASSES" @click="confirm('discard-plan')">
         {{ t('backlog.modal.discardPlanLabel') }}

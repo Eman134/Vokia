@@ -119,6 +119,7 @@ pub(crate) fn run() {
             commands::backlog::delete_backlog_item,
             // sprints
             commands::sprints::list_sprints,
+            commands::backlog::duplicate_backlog_item,
             commands::sprints::create_sprint,
             commands::sprints::update_sprint,
             commands::sprints::close_sprint,

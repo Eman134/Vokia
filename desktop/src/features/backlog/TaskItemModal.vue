@@ -95,6 +95,13 @@ function openBtwThread(): void {
   openThread()
 }
 
+function duplicateItem(): void {
+  if (!item.value) return
+  const id = item.value.id
+  closeModal()
+  backlog.duplicate(id)
+}
+
 function openConversations(): void {
   closeModal()
   navigation.goTo('conversas')
@@ -168,6 +175,7 @@ watch(
           @graph="graphModalOpen = true"
           @confirm="confirm.open"
           @open-conversations="openConversations"
+          @duplicate="duplicateItem"
           @close="closeModal()"
           @keep-focus="focusDialog"
         />

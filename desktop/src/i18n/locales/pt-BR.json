@@ -1742,6 +1742,8 @@
       "archiveConfirm": "Arquivar",
       "deleteLabel": "Remover card",
       "deleteMessage": "Remove o card definitivamente. Não dá para desfazer.",
+      "duplicateLabel": "Duplicar card",
+      "duplicated": "Cópia criada no Backlog: {title}.",
       "deleteCascadeMessage": "Este item tem um plano vinculado. Remover mesmo assim apagará o item, o plano e as etapas filhas.",
       "deleteConfirm": "Remover",
       "deleteCascadeConfirm": "Remover mesmo assim",

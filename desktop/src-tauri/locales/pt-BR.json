@@ -366,6 +366,10 @@
         "description": "Arquiva um item do backlog.",
         "whenToUse": "Para arquivar um card que saiu de uso sem apagá-lo."
       },
+      "duplicate_backlog_item": {
+        "description": "Duplica um card do backlog e devolve a cópia. Parâmetros: projectId, itemId.",
+        "whenToUse": "Para criar um card novo a partir de outro: copia título (com sufixo de cópia), descrição, etiquetas, critérios desmarcados, esforço e o plano como proposto; não copia execução, worktree, conversa, refs de git nem sprint. A cópia nasce em Backlog."
+      },
       "restore_backlog_item": {
         "description": "Restaura um item arquivado do backlog.",
         "whenToUse": "Para trazer de volta um card arquivado."
@@ -1710,7 +1714,8 @@
       "restoreWhileBusy": "Não é possível restaurar enquanto um agente trabalha neste worktree ({agent})"
     },
     "backlog": {
-      "createdCardMissing": "O banco não devolveu o card criado."
+      "createdCardMissing": "O banco não devolveu o card criado.",
+      "copySuffix": "cópia"
     },
     "channels": {
       "unknownAgent": "Agente desconhecido: {id}.",

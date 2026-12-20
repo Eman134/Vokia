@@ -366,6 +366,10 @@
         "description": "Archives a backlog item.",
         "whenToUse": "To archive an unused card without deleting it."
       },
+      "duplicate_backlog_item": {
+        "description": "Duplicates a backlog card and returns the copy. Parameters: projectId, itemId.",
+        "whenToUse": "To create a new card from another one: copies the title (with a copy suffix), description, labels, unchecked criteria, effort and the plan as a proposal; it does not copy execution, worktree, conversation, git refs or sprint. The copy starts in Backlog."
+      },
       "restore_backlog_item": {
         "description": "Restores an archived backlog item.",
         "whenToUse": "To bring back an archived card."
@@ -1710,7 +1714,8 @@
       "restoreWhileBusy": "Cannot restore while an agent is working in this worktree ({agent})"
     },
     "backlog": {
-      "createdCardMissing": "Database did not return the created card."
+      "createdCardMissing": "Database did not return the created card.",
+      "copySuffix": "copy"
     },
     "channels": {
       "unknownAgent": "Unknown agent: {id}.",

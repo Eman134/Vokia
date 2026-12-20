@@ -4,6 +4,7 @@ import {
   archiveBacklogItem,
   deleteBacklogItem,
   moveBacklogItem,
+  duplicateBacklogItem,
   reorderBacklogColumn,
   saveBacklogItem,
   saveItemPlan,
@@ -53,6 +54,15 @@ export function createItemEdits(state: BacklogState, sync: BacklogSync) {
   }
 
   function remove(id: string, cascade = false): void {
+  // A cópia chega pelo evento backlog-changed que o backend emite; a tela não a inventa antes.
+  function duplicate(id: string): void {
+    if (!state.editable(id)) return
+    sync.enqueue(id, async (projectId) => {
+      const copy = await duplicateBacklogItem(projectId, id)
+      useFeed().notify(i18n.global.t('backlog.modal.duplicated', { title: copy.title }))
+    })
+  }
+
     dropAndWrite(id, (projectId) => deleteBacklogItem(projectId, id, cascade))
   }
 
@@ -185,6 +195,7 @@ export function createItemEdits(state: BacklogState, sync: BacklogSync) {
     savePlan,
     archive,
     remove,
+    duplicate,
     moveTo,
     reorderColumn,
     addActivity,

@@ -161,6 +161,20 @@ pub(crate) fn archive_backlog_item_exec(
     Ok(())
 }
 
+pub(crate) fn duplicate_backlog_item_exec(
+    app: &AppHandle,
+    args: BacklogItemArgs,
+) -> Result<BacklogItem, String> {
+    let suffix = i18n::text(locale_from_app(app), "commands.backlog.copySuffix");
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    let copy = db
+        .duplicate_backlog_item(args.project_id, &args.item_id, suffix)
+        .map_err(|error| error.to_string())?;
+    notify_backlog_changed(app, args.project_id);
+    Ok(copy)
+}
+
 pub(crate) fn restore_backlog_item_exec(
     app: &AppHandle,
     args: BacklogItemArgs,
@@ -283,6 +297,21 @@ pub fn archive_backlog_item(
     item_id: String,
 ) -> Result<(), String> {
     archive_backlog_item_exec(
+        &app,
+        BacklogItemArgs {
+            project_id,
+            item_id,
+        },
+    )
+}
+
+#[tauri::command]
+pub fn duplicate_backlog_item(
+    app: AppHandle,
+    project_id: i64,
+    item_id: String,
+) -> Result<BacklogItem, String> {
+    duplicate_backlog_item_exec(
         &app,
         BacklogItemArgs {
             project_id,

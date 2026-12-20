@@ -103,6 +103,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     confirm_by_user("backlog", "delete_backlog_item", empty_object_schema),
     exposed("backlog", "list_sprints", schema_project_id),
     exposed("backlog", "create_sprint", schema_create_sprint),
+    exposed("backlog", "duplicate_backlog_item", schema_backlog_item),
     exposed("backlog", "update_sprint", schema_update_sprint),
     exposed("backlog", "close_sprint", schema_close_sprint),
     confirm_by_user("backlog", "delete_sprint", schema_delete_sprint),
