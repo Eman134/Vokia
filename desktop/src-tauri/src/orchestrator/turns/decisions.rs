@@ -90,9 +90,9 @@ pub(super) fn raise_decision(
     let scope = exchange.scope();
     let project_id = key.project_id;
     let agent = turn.speaker.clone();
-    if !visible.is_empty() {
-        say(exchange, transcript, &agent, Speaker::User, &visible, *item_id, attachments)?;
-    }
+    // A pergunta sempre fica na conversa: sem texto visível, o título e o detalhe da decisão o substituem.
+    let recorded = if visible.is_empty() { decision_text(&decision) } else { visible };
+    say(exchange, transcript, &agent, Speaker::User, &recorded, *item_id, attachments)?;
     open_decision(
         app,
         state,
@@ -135,4 +135,12 @@ pub(super) fn escalate_limit(
         questions: Vec::new(),
     };
     raise_decision(exchange, transcript, turn, decision, visible, attachments)
+}
+
+fn decision_text(decision: &SlotDecision) -> String {
+    if decision.detail.trim().is_empty() {
+        decision.title.clone()
+    } else {
+        format!("{}\n\n{}", decision.title, decision.detail)
+    }
 }

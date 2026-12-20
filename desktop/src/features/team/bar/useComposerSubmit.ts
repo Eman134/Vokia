@@ -34,6 +34,7 @@ import { useProviders } from '../../providers/useProviders'
 import type { DeliveryMode } from './deliveryMode'
 import { useArtifacts } from '../../artifacts/useArtifacts'
 import { expandArtifactTokens } from '../artifactToken'
+import { GENERAL_CHANNEL_ID } from '../../channels/channelRouting'
 import { prototypeBarRoute } from '../../prototype/prototypeAgentRequest'
 import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
 
@@ -244,7 +245,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     const expandedCommand = expandCommand(text)
     const prototypeRoute =
       scope === 'bar' && !expandedCommand ? prototypeBarRoute(usePrototypeEditor().barTarget, mention, text) : null
-    const { to, channelId, itemId } = prototypeRoute ? { to: prototypeRoute.to, channelId: null, itemId: null } : destination
+    const { to, channelId, itemId } = prototypeRoute ? { to: prototypeRoute.to, channelId: GENERAL_CHANNEL_ID, itemId: null } : destination
     const pending = draft.value
     const pendingQuote = requests.pendingQuote
     // O watch do rascunho esvazia as menções confirmadas; guardá-las antes permite restaurá-las na falha.
