@@ -1381,6 +1381,11 @@
     "workspace": {
       "heading": "Workspace",
       "loading": "Reading the repository…",
+      "prepareButton": "Prepare worktree",
+      "prepareTitle": "Prepare the card environment",
+      "prepareConfirm": "Prepare",
+      "preparing": "Preparing…",
+      "projectDefault": "Project default: {mode}",
       "modeLabel": "Runs in",
       "modeAuto": "Automatic",
       "modeWorktree": "New worktree",
@@ -1882,6 +1887,7 @@
       "filterInteractionsAria": "Filter by interactions",
       "clearFilters": "Clear filters",
       "archivedButton": "Archived",
+      "importButton": "Import issues",
       "clear": "Clear",
       "countOf": "{visible} of {total}",
       "columnsAria": "Backlog columns",
@@ -1895,6 +1901,24 @@
       "doneGroupToday": "Today",
       "doneGroupWeek": "This week",
       "doneGroupOlder": "Earlier ({count})"
+    },
+    "import": {
+      "title": "Import issues",
+      "hint": "Pick the open issues that become cards. The card keeps the issue link, the PR mentions the issue and, if the project allows it, finishing the card closes the issue.",
+      "providerLabel": "Issue source",
+      "providerGithub": "GitHub",
+      "providerLinear": "Linear",
+      "searchPlaceholder": "Search by text",
+      "search": "Search",
+      "empty": "No open issues.",
+      "needsGithub": "This project has no GitHub remote.",
+      "needsGh": "Install the GitHub CLI (gh) and run gh auth login to list issues.",
+      "needsLinearKey": "Set the {env} environment variable to your Linear API key and reopen Vokia.",
+      "imported": "already card {card}",
+      "report": "{created} imported, {skipped} already existed, {failed} failed.",
+      "selectAll": "Select all",
+      "submit": "Import {count} issue(s)",
+      "importing": "Importing…"
     },
     "archived": {
       "title": "Archived cards",
@@ -2089,6 +2113,27 @@
       "key": "Key",
       "box": "Box"
     },
+    "cardSettings": {
+      "heading": "Card base",
+      "hint": "Where agents work by default and how issues follow the card.",
+      "modeLabel": "Default environment",
+      "modeAuto": "Map policy",
+      "modeWorktree": "Own worktree",
+      "modeLocal": "Project folder",
+      "baseLabel": "Base branch for worktrees",
+      "basePlaceholder": "main, develop, origin/main…",
+      "baseHint": "Worktrees start from this branch when the card picks none. Empty starts from the current branch.",
+      "closeLabel": "Close the issue when the card is done",
+      "closeHint": "Comments on and closes the issue linked to the card when it moves to Done.",
+      "linearTeamLabel": "Linear team",
+      "linearTeamHint": "Team key (e.g. ENG) to list only its issues. Empty lists all.",
+      "linearKeyOk": "Linear key found in {env}.",
+      "linearKeyMissing": "To use Linear, set {env} to your API key and reopen Vokia.",
+      "githubMissing": "No GitHub remote: importing GitHub issues is unavailable.",
+      "save": "Save card base",
+      "saving": "Saving…",
+      "saved": "Saved."
+    },
     "edit": {
       "iconLabel": "Project icon",
       "title": "Edit project",
@@ -2114,6 +2159,7 @@
       "tabs": {
         "general": "General",
         "appearance": "Appearance",
+        "cards": "Cards",
         "automation": "Automation",
         "permissions": "Permissions"
       },

@@ -9,19 +9,20 @@ import UiHandLine from '../../ui/UiHandLine.vue'
 import { HAND_MARK_CLASSES, HAND_SELECTED_CLASSES, INK_FOCUS_CLASSES, handReveal } from '../../ui/handDrawn'
 import { trapFocus } from '../backlog/dialogFocus'
 import ProjectAvatarPicker from './ProjectAvatarPicker.vue'
+import ProjectCardSettingsForm from './ProjectCardSettingsForm.vue'
 import ProjectIcon from './ProjectIcon.vue'
 import ProjectPermissionRules from './ProjectPermissionRules.vue'
 import { projectColorOf, resolveProjectColor } from './projectColors'
 import { SETUP_COMMAND_MAX_CHARS, type PermissionLevel, type Project, type ProjectEdit } from './projectsApi'
 
-type EditTab = 'general' | 'appearance' | 'automation' | 'permissions'
+type EditTab = 'general' | 'appearance' | 'cards' | 'automation' | 'permissions'
 
 const props = defineProps<{ project: Project }>()
 const emit = defineEmits<{ save: [input: ProjectEdit, level: PermissionLevel]; cancel: []; remove: [] }>()
 
 const { t } = useI18n()
 
-const TABS: readonly EditTab[] = ['general', 'appearance', 'automation', 'permissions']
+const TABS: readonly EditTab[] = ['general', 'appearance', 'cards', 'automation', 'permissions']
 const PERMISSION_LEVELS: readonly PermissionLevel[] = ['liberado', 'edicao', 'leitura']
 const NEXT_KEYS = ['ArrowRight', 'ArrowDown']
 const PREVIOUS_KEYS = ['ArrowLeft', 'ArrowUp']
@@ -81,6 +82,7 @@ const automationInvalid = computed(() => Boolean(setupCommandError.value || tear
 const tabLabels = computed<Record<EditTab, string>>(() => ({
   general: t('projects.edit.tabs.general'),
   appearance: t('projects.edit.tabs.appearance'),
+  cards: t('projects.edit.tabs.cards'),
   automation: t('projects.edit.tabs.automation'),
   permissions: t('projects.edit.tabs.permissions'),
 }))
@@ -236,6 +238,8 @@ onMounted(() => dialog.value?.querySelector<HTMLElement>(NAME_FIELD_SELECTOR)?.f
             <p class="text-caption text-muted">{{ t('projects.avatar.triggerHint') }}</p>
           </div>
         </template>
+
+        <ProjectCardSettingsForm v-else-if="activeTab === 'cards'" :project-id="project.id" />
 
         <template v-else-if="activeTab === 'automation'">
           <p class="text-pretty text-caption text-muted">{{ t('projects.edit.automationIntro') }}</p>

@@ -10,7 +10,7 @@ import { CLEAR_BUTTON_CLASSES, FILTER_ROW_CLASSES, SEARCH_INPUT_CLASSES, STROKE_
 import type { BoardFilters } from './useBoardFilters'
 
 defineProps<{ filters: BoardFilters }>()
-const emit = defineEmits<{ openArchived: []; openSprints: [] }>()
+const emit = defineEmits<{ openArchived: []; openSprints: []; openImport: [] }>()
 
 const { t } = useI18n()
 const backlog = useBacklog()
@@ -48,6 +48,22 @@ defineExpose({ focusSearch: () => searchInput.value?.focus() })
     </div>
 
     <div class="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
+      <button
+        type="button"
+        :disabled="!projects.selected"
+        :class="TOOLBAR_BUTTON_CLASSES"
+        :title="t('backlog.page.importButton')"
+        :aria-label="t('backlog.page.importButton')"
+        data-testid="open-import-issues"
+        @click="emit('openImport')"
+      >
+        <svg width="15" height="15" viewBox="0 0 16 16" stroke-width="1.6" class="shrink-0 text-muted" v-bind="STROKE_ICON_ATTRS">
+          <path d="M8 2v8" />
+          <path d="m4.8 7.2 3.2 3.2 3.2-3.2" />
+          <path d="M2.5 11.5v1.2c0 .5.4.9.9.9h9.2c.5 0 .9-.4.9-.9v-1.2" />
+        </svg>
+        <span class="@max-[34rem]:hidden">{{ t('backlog.page.importButton') }}</span>
+      </button>
       <button
         type="button"
         :disabled="!projects.selected"

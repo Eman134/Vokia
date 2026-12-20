@@ -9,6 +9,7 @@ import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
 import ArchivedItemsModal from './ArchivedItemsModal.vue'
 import { DEFAULT_COLUMN, type BacklogColumn, type TaskCardAction } from './backlogTypes'
 import BatchTriageBar from './BatchTriageBar.vue'
+import ImportIssuesDialog from './ImportIssuesDialog.vue'
 import SprintManagerModal from './SprintManagerModal.vue'
 import { COLUMN_META } from './tasksPageCopy'
 import BoardColumn from './tasksPage/BoardColumn.vue'
@@ -58,6 +59,7 @@ const batchBar = ref<InstanceType<typeof BatchTriageBar> | null>(null)
 const dismissedError = ref(false)
 const sprintManagerOpen = ref(false)
 const archivedModalOpen = ref(false)
+const importModalOpen = ref(false)
 const columnSort = ref(defaultColumnSort())
 
 const filters = useBoardFilters()
@@ -145,6 +147,7 @@ watch(
     filters.clear()
     sprintManagerOpen.value = false
     archivedModalOpen.value = false
+    importModalOpen.value = false
     dismissedError.value = false
     selection.clear()
     drag.cancel()
@@ -154,7 +157,7 @@ watch(
 
 <template>
   <section :class="PAGE_CLASSES">
-    <BoardToolbar ref="toolbar" :filters="filters" @open-archived="archivedModalOpen = true" @open-sprints="sprintManagerOpen = true" />
+    <BoardToolbar ref="toolbar" :filters="filters" @open-archived="archivedModalOpen = true" @open-sprints="sprintManagerOpen = true" @open-import="importModalOpen = true" />
     <SprintProgressStrip :sprint-filter="filters.sprint.value" />
     <UiNotice
       v-if="backlog.loadError && !dismissedError"
@@ -231,6 +234,7 @@ watch(
     <DragPreview :drag="drag" />
     <SprintManagerModal :open="sprintManagerOpen" @close="sprintManagerOpen = false" />
     <ArchivedItemsModal :open="archivedModalOpen" @close="archivedModalOpen = false" />
+    <ImportIssuesDialog :open="importModalOpen" @close="importModalOpen = false" />
     <BoardShortcutsDialog v-if="shortcuts.helpOpen.value" @close="shortcuts.helpOpen.value = false" />
   </section>
 </template>

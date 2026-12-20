@@ -1,10 +1,11 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { WorkspaceMode } from './backlogTypes'
+import type { BacklogItem, WorkspaceMode } from './backlogTypes'
 
 const CARD_WORKSPACE_OPTIONS_COMMAND = 'card_workspace_options'
 const LIST_GITHUB_ITEMS_COMMAND = 'list_github_items'
 const FETCH_GITHUB_ITEM_COMMAND = 'fetch_github_item'
 const SET_ITEM_WORKSPACE_MODE_COMMAND = 'set_item_workspace_mode'
+const PREPARE_ITEM_WORKSPACE_COMMAND = 'prepare_item_workspace'
 
 export type GithubItemKind = 'issue' | 'pr'
 
@@ -79,4 +80,8 @@ export function fetchGithubItem(projectId: number, reference: string): Promise<G
 
 export function setItemWorkspaceMode(projectId: number, itemId: string, mode: WorkspaceMode): Promise<void> {
   return invoke<void>(SET_ITEM_WORKSPACE_MODE_COMMAND, { projectId, itemId, mode })
+}
+
+export function prepareItemWorkspace(projectId: number, itemId: string, workspace: CardWorkspaceInput): Promise<BacklogItem> {
+  return invoke<BacklogItem>(PREPARE_ITEM_WORKSPACE_COMMAND, { projectId, itemId, workspace })
 }

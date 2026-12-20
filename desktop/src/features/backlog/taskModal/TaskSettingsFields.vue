@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AgentPicker from '../../agents/AgentPicker.vue'
 import type { Agent } from '../../team/events'
@@ -14,6 +14,7 @@ import {
 import { FIBONACCI_EFFORT_META } from '../effort'
 import { useBacklog } from '../useBacklog'
 import { useTriage } from '../useTriage'
+import CardWorkspaceDialog from './CardWorkspaceDialog.vue'
 import { SELECT_CLASSES } from './taskModalClasses'
 import { useAgentTaskLoad } from './useAgentTaskLoad'
 import { useTaskItem } from './useTaskItem'
@@ -30,6 +31,7 @@ const roster = useRoster()
 const triage = useTriage()
 const agentLoad = useAgentTaskLoad()
 const task = useTaskItem(() => props.item)
+const workspaceDialogOpen = ref(false)
 
 const ownerPlaceholder = computed(() => {
   if (!isUnassigned(props.item)) return roster.nameOf(props.item.who)
@@ -133,6 +135,16 @@ function changeEffort(event: Event): void {
     >
       {{ t('backlog.modal.workspaceBranch', { branch: item.branch }) }}
     </p>
+    <button
+      v-if="!item.worktreePath && !task.isActiveRun.value"
+      type="button"
+      class="w-fit cursor-pointer text-tiny text-muted underline decoration-dotted underline-offset-2 hover:text-ink"
+      data-testid="task-workspace-prepare"
+      @click="workspaceDialogOpen = true"
+    >
+      {{ t('backlog.workspace.prepareButton') }}
+    </button>
+    <CardWorkspaceDialog v-if="workspaceDialogOpen" :item-id="item.id" @close="workspaceDialogOpen = false" />
   </dd>
   <dt class="text-muted">{{ t('backlog.modal.sprintLabel') }}</dt>
   <dd class="min-w-0">

@@ -1,4 +1,5 @@
 import type { BacklogLink, WorkspaceMode } from './backlogTypes'
+import type { ProjectCardSettings } from './issueSyncApi'
 import type { CardWorkspaceInput, CardWorkspaceOptions, GithubItem, WorktreeEntry } from './cardWorkspaceApi'
 
 export type WorkspaceStart = 'ref' | 'worktree'
@@ -14,11 +15,15 @@ export interface WorkspaceForm {
   branch: string
 }
 
-export function emptyWorkspaceForm(options: CardWorkspaceOptions | null): WorkspaceForm {
+// O padrão do projeto pré-preenche o formulário; o usuário ainda pode trocar tudo no card.
+export function emptyWorkspaceForm(
+  options: CardWorkspaceOptions | null,
+  defaults: ProjectCardSettings | null = null,
+): WorkspaceForm {
   return {
-    mode: 'auto',
+    mode: defaults?.defaultWorkspaceMode ?? 'auto',
     start: 'ref',
-    baseRef: options?.currentBranch ?? '',
+    baseRef: defaults?.defaultBaseRef ?? options?.currentBranch ?? '',
     copyFromPath: options?.worktrees.find((entry) => entry.isMain)?.path ?? '',
     includeChanges: true,
     branchChoice: 'new',

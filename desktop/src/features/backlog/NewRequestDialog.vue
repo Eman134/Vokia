@@ -11,6 +11,7 @@ import { trapFocus } from './dialogFocus'
 import { useBacklog } from './useBacklog'
 import RequestSourcePicker from './RequestSourcePicker.vue'
 import RequestWorkspaceFields from './RequestWorkspaceFields.vue'
+import { getProjectCardSettings } from './issueSyncApi'
 import {
   fetchCardWorkspaceOptions,
   getCachedCardWorkspaceOptions,
@@ -90,11 +91,14 @@ async function loadWorkspaceOptions(projectId: number): Promise<void> {
   }
   optionsError.value = null
   try {
-    const options = await fetchCardWorkspaceOptions(projectId)
+    const [options, settings] = await Promise.all([
+      fetchCardWorkspaceOptions(projectId),
+      getProjectCardSettings(projectId).catch(() => null),
+    ])
     if (seq !== optionsSeq) return
     workspaceOptions.value = options
-    if (!cached) {
-      workspace.value = emptyWorkspaceForm(options)
+    if (!cached || settings) {
+      workspace.value = { ...emptyWorkspaceForm(options, settings), branch: workspace.value.branch }
     }
   } catch (error) {
     if (seq !== optionsSeq || cached) return
