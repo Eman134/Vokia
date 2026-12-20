@@ -68,6 +68,7 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     ));
     // Depois do MCP e das decisões: os pedidos reapresentados podem abrir turnos. Falha aqui não impede a abertura.
     tolerate("restore_pending", crate::orchestrator::restore_pending(app.handle()));
+    crate::orchestrator::spawn_pending_autosave(app.handle().clone());
     crate::orchestrator::spawn_idle_reaper(app.handle().clone());
     crate::orchestrator::spawn_dead_worktree_sweeper(app.handle().clone());
     crate::orchestrator::pr_watch::spawn_watcher(app.handle().clone());

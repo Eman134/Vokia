@@ -36,7 +36,7 @@ pub use lifecycle::report_failure;
 pub(crate) use lifecycle::forget_project;
 pub(in crate::orchestrator) use lifecycle::{load_orchestration, stop_with_error};
 pub(crate) use metrics::{active_instances, all_active_instances, has_flow, queue_metrics, QueueMetricsSnapshot};
-pub(crate) use persist::{restore_pending, save_pending};
+pub(crate) use persist::{autosave_pending, restore_pending, save_pending, spawn_pending_autosave};
 pub(crate) use restore::restore_flow_queue;
 pub(crate) use stop::{stop_agent_turn, stop_task_flow};
 pub(in crate::orchestrator) use waiting::drain_all_waiting;

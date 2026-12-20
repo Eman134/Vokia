@@ -71,7 +71,7 @@ pub(crate) use memory_review::{
 pub use runs::resume_run;
 pub(crate) use runs::emit_agent_pauses_changed;
 pub(crate) use flow::{
-    active_instances, all_active_instances, forget_project, has_flow, release_held, restore_pending,
+    active_instances, all_active_instances, forget_project, has_flow, release_held, restore_pending, spawn_pending_autosave,
     save_pending,
     queue_metrics, restore_flow_queue, stop_agent_turn, stop_task_flow, QueueMetricsSnapshot,
 };

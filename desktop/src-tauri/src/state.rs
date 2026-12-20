@@ -247,7 +247,7 @@ pub struct FlowQueue {
     pub held_requests: Vec<HeldRequest>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HeldRequest {
     pub project_id: i64,

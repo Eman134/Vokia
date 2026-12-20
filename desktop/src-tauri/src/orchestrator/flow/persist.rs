@@ -1,5 +1,5 @@
 use std::collections::BTreeSet;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
@@ -14,6 +14,7 @@ use super::super::task_card::{self, PausedRequest};
 use super::release_held;
 
 const EMPTY_SNAPSHOT: &str = "{}";
+const AUTOSAVE_INTERVAL: Duration = Duration::from_secs(5);
 
 // Esperas, avisos adiados e pedidos segurados vivem só em memória: no fechamento do app vão para o banco e voltam na
 // abertura, para nenhum trabalho combinado entre agentes sumir com o reinício.
@@ -62,44 +63,84 @@ impl PendingOrchestration {
     }
 }
 
-// Chamado no encerramento: tira da memória o que ainda espera e grava de uma vez.
-pub(crate) fn save_pending(app: &AppHandle, state: &AppState) -> Result<(), DbError> {
+// Cópia do que ainda espera em memória, sem tirar nada de lá.
+fn snapshot(state: &AppState) -> PendingOrchestration {
     let mut pending = PendingOrchestration {
         paused_requests: task_card::paused_requests(state),
         ..PendingOrchestration::default()
     };
-    if let Ok(mut flow) = state.flow.lock() {
-        for (project_id, queue) in flow.waiting.drain() {
-            pending.waiting.extend(queue.into_iter().map(|entry| SavedWaiting {
-                project_id,
-                base: entry.base,
-                text: entry.text,
-                context: entry.context,
+    if let Ok(flow) = state.flow.lock() {
+        for (project_id, queue) in &flow.waiting {
+            pending.waiting.extend(queue.iter().map(|entry| SavedWaiting {
+                project_id: *project_id,
+                base: entry.base.clone(),
+                text: entry.text.clone(),
+                context: entry.context.clone(),
                 reason: entry.reason,
             }));
         }
-        for ((project_id, leader_base), wakes) in flow.deferred_wakes.drain() {
-            pending.deferred_wakes.extend(wakes.into_iter().map(|wake| SavedWake {
-                project_id,
+        for ((project_id, leader_base), wakes) in &flow.deferred_wakes {
+            pending.deferred_wakes.extend(wakes.iter().map(|wake| SavedWake {
+                project_id: *project_id,
                 leader_base: leader_base.clone(),
-                wake,
+                wake: wake.clone(),
             }));
         }
-        pending.held_requests = std::mem::take(&mut flow.held_requests);
+        pending.held_requests = flow.held_requests.clone();
     }
-    let db_state = app.state::<DbState>();
-    let Some(db) = db_state.db() else {
-        return Ok(());
-    };
+    pending
+}
+
+fn write_snapshot(app: &AppHandle, pending: &PendingOrchestration) -> Result<String, DbError> {
     let json = if pending.is_empty() {
         EMPTY_SNAPSHOT.to_string()
     } else {
-        serde_json::to_string(&pending).map_err(|error| DbError::InvalidSetting(
+        serde_json::to_string(pending).map_err(|error| DbError::InvalidSetting(
             SETTING_PENDING_ORCHESTRATION.to_string(),
             error.to_string(),
         ))?
     };
-    db.save_setting(SETTING_PENDING_ORCHESTRATION, &json)
+    let db_state = app.state::<DbState>();
+    if let Some(db) = db_state.db() {
+        db.save_setting(SETTING_PENDING_ORCHESTRATION, &json)?;
+    }
+    Ok(json)
+}
+
+// Chamado no encerramento: grava de uma vez e tira da memória o que ainda espera.
+pub(crate) fn save_pending(app: &AppHandle, state: &AppState) -> Result<(), DbError> {
+    write_snapshot(app, &snapshot(state))?;
+    if let Ok(mut flow) = state.flow.lock() {
+        flow.waiting.clear();
+        flow.deferred_wakes.clear();
+        flow.held_requests.clear();
+    }
+    Ok(())
+}
+
+// Queda, kill do processo ou atualização não passam pelo encerramento: sem gravação periódica, as esperas somem.
+pub(crate) fn spawn_pending_autosave(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let mut ticker = tokio::time::interval(AUTOSAVE_INTERVAL);
+        let mut last_saved = EMPTY_SNAPSHOT.to_string();
+        loop {
+            ticker.tick().await;
+            autosave_pending(&app, &mut last_saved);
+        }
+    });
+}
+
+// Só grava quando o conteúdo mudou desde a última gravação.
+pub(crate) fn autosave_pending(app: &AppHandle, last_saved: &mut String) {
+    let pending = snapshot(&app.state::<AppState>());
+    let current = serde_json::to_string(&pending).unwrap_or_default();
+    let unchanged = if pending.is_empty() { last_saved == EMPTY_SNAPSHOT } else { *last_saved == current };
+    if unchanged {
+        return;
+    }
+    if let Ok(saved) = write_snapshot(app, &pending) {
+        *last_saved = saved;
+    }
 }
 
 // Chamado na abertura, depois das decisões restauradas: devolve tudo à memória e reapresenta o que já pode seguir.

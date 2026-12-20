@@ -2227,6 +2227,17 @@ mod orchestration_continuity {
             });
         }
 
+        // Sem encerramento limpo (queda, kill, atualização): só a gravação periódica leva as esperas ao banco.
+        let mut last_saved = "{}".to_string();
+        autosave_pending(world.app.handle(), &mut last_saved);
+        let saved = world.db().load_settings().unwrap().get(crate::db::SETTING_PENDING_ORCHESTRATION).cloned().unwrap_or_default();
+        assert!(saved.contains("etapa 2") && saved.contains("revise") && saved.contains("ramo voltou"), "{saved}");
+        {
+            let state = world.state();
+            let flow = state.flow.lock().unwrap();
+            assert_eq!(flow.held_requests.len(), 1, "a gravação periódica não tira nada da memória");
+        }
+
         save_pending(world.app.handle(), &world.state()).expect("snapshot gravado");
         {
             let state = world.state();
