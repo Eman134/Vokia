@@ -15,7 +15,9 @@ use crate::session_key::SessionKey;
 use crate::state::AppState;
 
 use super::dedup::stale_evidence_first;
+use super::cleanup::propose_stale_memory_cleanup;
 use super::guard::{now_millis_i64, try_acquire_review_guard};
+use crate::commands::learning::emit_learning_changed;
 use super::parse::{parse_review_response, ParsedReviewOutput};
 use super::persist::{persist_review_output, ReviewProvenance, ReviewTarget};
 use super::prompt::build_review_prompt;
@@ -47,6 +49,10 @@ pub async fn run_memory_review_for_project(
     if mode == LEARNING_MODE_OFF {
         return Ok(ReviewOutcome::skipped("skipped_off"));
     }
+    let now_ms = now_millis_i64();
+    if propose_stale_memory_cleanup(db, project_id, now_ms).is_ok_and(|created| created > 0) {
+        emit_learning_changed(app, project_id);
+    }
     let app_state = app.state::<AppState>();
     let Some(_guard) = try_acquire_review_guard(&app_state.memory_review_active) else {
         return Ok(ReviewOutcome::skipped("skipped_busy"));
@@ -64,13 +70,12 @@ pub async fn run_memory_review_for_project(
     let app_data_dir = app.path().app_data_dir().ok();
     let memories = stale_evidence_first(db, project_id, db.list_project_memories(project_id).unwrap_or_default());
     let local_skills = list_local_skills(project_path.as_deref(), app_data_dir.as_deref());
-    let prompt = build_review_prompt(&memories, &snap.messages, &snap.work_steps, &local_skills, card_id, agent);
+    let prompt = build_review_prompt(crate::i18n::locale_from_db(db), &memories, &snap.messages, &snap.work_steps, &local_skills, card_id, agent);
     let parsed = match request_review(app, &app_state, &candidate, &prompt, agent).await {
         Ok(parsed) => parsed,
         Err(skipped) => return Ok(skipped),
     };
 
-    let now_ms = now_millis_i64();
     let (created_suggestions, auto_applied) = persist_review_output(
         ReviewTarget {
             db,

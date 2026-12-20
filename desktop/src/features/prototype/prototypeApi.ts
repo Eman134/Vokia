@@ -56,6 +56,16 @@ export function exportPrototype(projectId: number, id: string, dir: string): Pro
   return invoke<{ dir: string; files: string[] }>('prototype_export', { projectId, id, dir })
 }
 
+export interface PrototypeTurn {
+  versionId: number
+  prompt: string | null
+  response: string | null
+}
+
+export function listPrototypeTurns(projectId: number, id: string): Promise<PrototypeTurn[]> {
+  return invoke<PrototypeTurn[]>('prototype_turns', { projectId, id })
+}
+
 export function undoPrototypeTurn(projectId: number, id: string, agent: string): Promise<{ restoredVersionId: number; label: string }> {
   return invoke<{ restoredVersionId: number; label: string }>('prototype_undo_turn', { projectId, id, agent })
 }

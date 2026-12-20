@@ -56,10 +56,16 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
     suggestions.value.filter((item) => item.status === 'pending'),
   )
   const pendingCount = computed(() => pendingSuggestions.value.length)
-  const pendingMemorySuggestions = computed(() =>
+  const filteredMemorySuggestions = computed(() =>
     pendingSuggestions.value.filter(
       (item) => item.kind === 'memory' && matchesFilters(item.content, item.sourceAgent, item.category),
     ),
+  )
+  const pendingMemorySuggestions = computed(() =>
+    filteredMemorySuggestions.value.filter((item) => item.operation !== 'forget'),
+  )
+  const pendingCleanupSuggestions = computed(() =>
+    filteredMemorySuggestions.value.filter((item) => item.operation === 'forget'),
   )
   const visibleMemories = computed(() =>
     memories.value.filter((mem) => matchesFilters(mem.fact, mem.author, mem.category)),
@@ -136,6 +142,13 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
       busyIds.value = doneBusy
     }
   }
+
+  async function resolveAll(ids: readonly string[], action: (id: string) => Promise<boolean>): Promise<void> {
+    for (const id of ids) await action(id)
+  }
+
+  const applyAll = (ids: readonly string[]): Promise<void> => resolveAll(ids, (id) => apply(id))
+  const dismissAll = (ids: readonly string[]): Promise<void> => resolveAll(ids, dismiss)
 
   async function addMemory(fact: string, category?: MemoryCategory): Promise<boolean> {
     const projectId = activeProjectId.value
@@ -235,6 +248,9 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
     adding,
     visibleMemories,
     pendingMemorySuggestions,
+    pendingCleanupSuggestions,
+    applyAll,
+    dismissAll,
     setAgentFilter,
     clearFilters,
     pendingSuggestions,

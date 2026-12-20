@@ -1,5 +1,6 @@
 use rusqlite::{params, OptionalExtension};
 
+use super::usage::{memory_node_id, ContextUsage};
 use super::category::{category_or_infer, MemoryCategory};
 use super::model::{MemoryOriginType, NewProjectMemory, ProjectMemory};
 use super::super::connection::Db;
@@ -49,6 +50,7 @@ pub(super) fn decode_memory_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Pro
         id: row.get(0)?,
         project_id: row.get(1)?,
         category: category_or_infer(category_raw.as_deref(), &source, &fact),
+        usage: ContextUsage::default(),
         fact,
         source,
         origin_type: MemoryOriginType::parse(&origin_raw),
@@ -66,17 +68,23 @@ pub(super) fn decode_memory_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Pro
 impl Db {
 
     pub fn list_project_memories(&self, project_id: i64) -> Result<Vec<ProjectMemory>, DbError> {
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(
-            "SELECT id, project_id, fact, source, origin_type, pinned, author, \
-                    valid_from, valid_until, superseded_by, wing, room, created_at, updated_at, category \
-             FROM project_memories \
-             WHERE project_id = ?1 \
-             ORDER BY (valid_until IS NOT NULL) ASC, pinned DESC, updated_at DESC, id ASC",
-        )?;
-        let rows = stmt.query_map([project_id], decode_memory_row)?;
-        rows.collect::<rusqlite::Result<Vec<_>>>()
-            .map_err(DbError::from)
+        let mut memories = {
+            let conn = self.conn()?;
+            let mut stmt = conn.prepare(
+                "SELECT id, project_id, fact, source, origin_type, pinned, author, \
+                        valid_from, valid_until, superseded_by, wing, room, created_at, updated_at, category \
+                 FROM project_memories \
+                 WHERE project_id = ?1 \
+                 ORDER BY (valid_until IS NOT NULL) ASC, pinned DESC, updated_at DESC, id ASC",
+            )?;
+            let rows = stmt.query_map([project_id], decode_memory_row)?;
+            rows.collect::<rusqlite::Result<Vec<_>>>().map_err(DbError::from)?
+        };
+        let usage = self.context_usage(project_id)?;
+        for memory in &mut memories {
+            memory.usage = usage.get(&memory_node_id(&memory.id)).copied().unwrap_or_default();
+        }
+        Ok(memories)
     }
 
     pub fn get_project_memory(

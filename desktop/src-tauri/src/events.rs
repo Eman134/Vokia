@@ -8,7 +8,7 @@ use crate::permissions::ExecutionMode;
 pub use crate::agents::Agent;
 
 pub const EVENT_NAME: &str = "vokia://event";
-const USER_SPEAKER: &str = "user";
+pub(crate) const USER_SPEAKER: &str = "user";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Speaker {

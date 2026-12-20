@@ -185,6 +185,7 @@ pub(crate) fn save_project_memory_exec(
         wing: Some(wing),
         room: Some(room),
         category,
+        usage: Default::default(),
         created_at: now_ms,
         updated_at: now_ms,
     })

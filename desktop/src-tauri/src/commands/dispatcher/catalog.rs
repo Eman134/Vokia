@@ -144,6 +144,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     exposed("artifacts", "prototype_delete_frame", schema_prototype_delete_frame),
     exposed("artifacts", "prototype_patch_frame", schema_prototype_patch_frame),
     exposed("artifacts", "prototype_undo_turn", schema_prototype_undo_turn),
+    exposed("artifacts", "prototype_turns", schema_prototype_turns),
     exposed("artifacts", "prototype_comment", schema_prototype_comment),
     exposed("artifacts", "prototype_put_asset", schema_prototype_put_asset),
     exposed("artifacts", "prototype_export", schema_prototype_export),

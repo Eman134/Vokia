@@ -5,6 +5,7 @@ use std::path::Path;
 use super::limits::{IDLE_MIN_NEW_TURNS, IDLE_REVIEW_SECS, MAX_WORK_STEPS};
 use super::parse::{ParsedMemoryOp, ParsedReviewOutput, ParsedSkillSuggestion, parse_review_response};
 use super::persist::{persist_review_output, ReviewProvenance, ReviewTarget};
+use super::cleanup::propose_stale_memory_cleanup;
 use super::prompt::{build_review_prompt, prioritize_work_steps};
 use super::provider_pick::{ProviderSelectionResult, select_basic_provider_candidate};
 use super::scheduling::capture_review_snapshot;
@@ -15,6 +16,7 @@ use crate::db::{
     LEARNING_MODE_OFF, SETTING_LEARNING_MODE, SETTING_LEARNING_TURN_CADENCE,
 };
 use crate::events::Speaker;
+use crate::i18n::Locale;
 use crate::providers::ProviderRegistry;
 use crate::usage::model::{ProviderPlanUsage, UsageWindow, FIVE_HOUR_MINS};
 use crate::usage::UsageEngine;
@@ -77,6 +79,7 @@ fn criterio_1_prioriza_work_steps_falha_sucesso_redige_segredos_e_gera_sugestao_
     );
 
     let prompt = build_review_prompt(
+        Locale::PtBr,
         &[],
         &[ReviewMessageEntry {
             id: 1,
@@ -639,7 +642,7 @@ fn revisao_descarta_copia_de_plano_e_orienta_referencia_no_prompt() {
     let dir = temp_dir("plan-copy");
     let (db, project_id, proj_dir) = setup_db_with_project(&dir);
 
-    let prompt = build_review_prompt(&[], &[], &[], &[], Some("T9"), Some("argo"));
+    let prompt = build_review_prompt(Locale::PtBr, &[], &[], &[], &[], Some("T9"), Some("argo"));
     assert!(prompt.contains("get_artifact"), "{prompt}");
 
     let output = ParsedReviewOutput {
@@ -724,3 +727,58 @@ fn aplicar_sugestao_antiga_que_copia_plano_e_recusado() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn prompt_da_revisao_segue_o_idioma_e_pede_categoria_sem_cadastro_do_projeto() {
+    let pt = build_review_prompt(Locale::PtBr, &[], &[], &[], &[], None, None);
+    let en = build_review_prompt(Locale::EnUs, &[], &[], &[], &[], None, None);
+    assert!(pt.contains("revisor assíncrono") && pt.contains("(nenhuma memória registrada)"), "{pt}");
+    assert!(en.contains("asynchronous learning reviewer") && en.contains("(no memories registered)"), "{en}");
+    for prompt in [&pt, &en] {
+        assert!(prompt.contains("\"category\":\"decision\"|\"architecture\""), "{prompt}");
+        assert!(prompt.contains("card_id: none, agent: none"), "{prompt}");
+        assert!(prompt.contains("{\"memories\":[],\"skill\":null}"), "{prompt}");
+    }
+}
+
+#[test]
+fn memoria_velha_enviada_varias_vezes_vira_uma_proposta_de_limpeza_sem_duplicar() {
+    let dir = temp_dir("cleanup");
+    let (db, project_id, _proj_dir) = setup_db_with_project(&dir);
+    for (id, fact, origin, pinned) in [
+        ("mem-old", "Fluxo antigo de login usa cookie de sessão no servidor.", MemoryOriginType::Review, false),
+        ("mem-pinned", "Nunca instalar dependência sem aprovação.", MemoryOriginType::Manual, true),
+    ] {
+        db.insert_project_memory(&NewProjectMemory {
+            id,
+            project_id,
+            fact,
+            source: "review",
+            origin_type: origin,
+            pinned,
+            author: None,
+            category: None,
+            now_ms: 1000,
+        })
+        .unwrap();
+    }
+    for _ in 0..4 {
+        crate::commands::learning::build_compact_memory_context(&db, project_id, None, None, 2200);
+    }
+    let now_ms = 1000 + 60 * 86_400_000;
+    assert_eq!(propose_stale_memory_cleanup(&db, project_id, now_ms).unwrap(), 0, "abaixo do mínimo de envios");
+
+    crate::commands::learning::build_compact_memory_context(&db, project_id, None, None, 2200);
+    let usage = db.context_usage(project_id).unwrap();
+    assert_eq!(usage["memory:mem-old"].sent_count, 5);
+
+    assert_eq!(propose_stale_memory_cleanup(&db, project_id, now_ms).unwrap(), 1);
+    assert_eq!(propose_stale_memory_cleanup(&db, project_id, now_ms).unwrap(), 0, "não repete proposta pendente");
+    let pending = db.list_learning_suggestions(Some(project_id), Some(SuggestionStatus::Pending)).unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].target_memory_id.as_deref(), Some("mem-old"));
+    assert!(pending[0].rationale.contains('5'), "{}", pending[0].rationale);
+    let listed = db.list_project_memories(project_id).unwrap();
+    assert_eq!(listed.iter().find(|m| m.id == "mem-old").unwrap().usage.sent_count, 5);
+}
+

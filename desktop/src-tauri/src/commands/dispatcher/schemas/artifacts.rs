@@ -272,6 +272,16 @@ pub(in crate::commands::dispatcher) fn schema_prototype_undo_turn(_locale: Local
     )
 }
 
+pub(in crate::commands::dispatcher) fn schema_prototype_turns(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+        }),
+        &["projectId", "id"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_prototype_comment(_locale: Locale) -> Value {
     obj_schema(
         json!({

@@ -21,7 +21,7 @@ type MemoryTab = 'memories' | 'suggestions'
 const activeTab = ref<MemoryTab>('memories')
 const tabOptions = computed((): readonly { label: string; value: MemoryTab }[] => [
   { label: t('memory.tabs.memories', { count: learningStore.memories.length }), value: 'memories' },
-  { label: t('memory.tabs.suggestions', { count: learningStore.pendingMemorySuggestions.length }), value: 'suggestions' },
+  { label: t('memory.tabs.suggestions', { count: learningStore.pendingMemorySuggestions.length + learningStore.pendingCleanupSuggestions.length }), value: 'suggestions' },
 ])
 
 const hasActiveFilters = computed(
@@ -32,7 +32,7 @@ onMounted(async () => {
   if (roster.agents.length === 0) void roster.load()
   void learningStore.bindEvents()
   await learningStore.load(projects.selected?.id)
-  if (learningStore.pendingMemorySuggestions.length > 0) activeTab.value = 'suggestions'
+  if (learningStore.pendingMemorySuggestions.length + learningStore.pendingCleanupSuggestions.length > 0) activeTab.value = 'suggestions'
 })
 
 const PAGE_CLASSES = `flex h-full min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto @3xl/page:overflow-hidden ${PAGE_INSET_CLASSES}`

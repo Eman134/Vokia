@@ -1,5 +1,5 @@
 use crate::db::{
-    Db, ProjectMemory,
+    memory_node_id, Db, ProjectMemory,
 };
 
 use super::context_graph::build_context_graph;
@@ -17,11 +17,16 @@ pub(super) const COMPACTED_NOTE: &str = "[contexto compactado: %d linhas resumid
 pub(super) struct ContextLine {
     pub(super) priority: u8,
     pub(super) text: String,
+    pub(super) memory_id: Option<String>,
 }
 
 impl ContextLine {
     pub(super) fn new(priority: u8, text: String) -> Self {
-        Self { priority, text }
+        Self { priority, text, memory_id: None }
+    }
+
+    pub(super) fn memory(priority: u8, text: String, memory_id: &str) -> Self {
+        Self { priority, text, memory_id: Some(memory_id.to_string()) }
     }
 }
 
@@ -30,7 +35,12 @@ pub(super) fn context_chars(lines: &[ContextLine]) -> usize {
 }
 
 // Estouro de orçamento nunca corta o fim: as linhas menos importantes encurtam primeiro, depois saem (com contagem), e o essencial fica.
-pub(super) fn fit_context_lines(mut lines: Vec<ContextLine>, max_chars: usize) -> String {
+pub(super) struct FittedContext {
+    pub(super) text: String,
+    pub(super) memory_ids: Vec<String>,
+}
+
+pub(super) fn fit_context_lines(mut lines: Vec<ContextLine>, max_chars: usize) -> FittedContext {
     let mut compacted = 0usize;
     let lowest = lines.iter().map(|line| line.priority).max().unwrap_or(ESSENTIAL_PRIORITY);
     for priority in (ESSENTIAL_PRIORITY + 1..=lowest).rev() {
@@ -53,18 +63,22 @@ pub(super) fn fit_context_lines(mut lines: Vec<ContextLine>, max_chars: usize) -
         lines.remove(index);
         compacted += 1;
     }
+    let mut memory_ids: Vec<String> = lines.iter().filter_map(|line| line.memory_id.clone()).collect();
+    memory_ids.sort();
+    memory_ids.dedup();
     let mut texts: Vec<String> = lines.into_iter().map(|line| line.text).collect();
     if compacted > 0 {
         let note = COMPACTED_NOTE.replace("%d", &compacted.to_string());
         texts.insert(texts.len().saturating_sub(1), note);
     }
     let joined = texts.join("\n");
-    if joined.chars().count() <= max_chars {
+    let text = if joined.chars().count() <= max_chars {
         joined
     } else {
         let clipped: String = joined.chars().take(max_chars.saturating_sub(1)).collect();
         format!("{clipped}…")
-    }
+    };
+    FittedContext { text, memory_ids }
 }
 
 pub(crate) fn build_compact_memory_context(
@@ -98,7 +112,7 @@ pub(crate) fn build_compact_memory_context(
             .take(3)
             .collect();
         for mem in card_mems {
-            lines.push(ContextLine::new(0, format!("- [contexto triagem] {}", mem.fact.trim())));
+            lines.push(ContextLine::memory(0, format!("- [contexto triagem] {}", mem.fact.trim()), &mem.id));
         }
     }
     let mut prioritized: Vec<&ProjectMemory> = memories
@@ -130,7 +144,7 @@ pub(crate) fn build_compact_memory_context(
                 (Some(w), Some(r)) => format!("{w}/{r}"),
                 _ => mem.source.clone(),
             };
-            lines.push(ContextLine::new(1, format!("- [{palace}] {}", mem.fact.trim())));
+            lines.push(ContextLine::memory(1, format!("- [{palace}] {}", mem.fact.trim()), &mem.id));
         }
     }
     if let Some(graph) = &graph {
@@ -179,5 +193,8 @@ pub(crate) fn build_compact_memory_context(
         }
     }
     lines.push(ContextLine::new(0, "[ferramentas] Antes de implementar ou decidir, chame memory_graph_query(query=\"palavra-chave ou item-XX\") para puxar decisões e arquivos ligados; ao concluir/decidir algo durável, salve com memory_graph_save(fact, category=\"decisao|macro|mapa-arquivos\", keywords=[...], files=[...], card_id).".to_string()));
-    fit_context_lines(lines, max_chars)
+    let fitted = fit_context_lines(lines, max_chars);
+    let node_ids: Vec<String> = fitted.memory_ids.iter().map(|id| memory_node_id(id)).collect();
+    let _ = db.record_context_usage(project_id, &node_ids, chrono::Utc::now().timestamp_millis());
+    fitted.text
 }

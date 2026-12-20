@@ -72,6 +72,7 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "prototype_undo_turn" => {
             json_result(prototype::prototype_undo_turn_exec(app, parse_args(with_agent(arguments, caller))?))
         }
+        "prototype_turns" => json_result(prototype::prototype_turns_exec(app, parse_args(arguments)?)),
         "prototype_comment" => {
             json_result(prototype::prototype_comment_exec(app, parse_args(with_author(arguments, caller))?))
         }

@@ -15,13 +15,19 @@ const CHIP_BASE_CLASSES = 'cursor-pointer rounded-full border px-2.5 py-1 text-t
 const CHIP_ACTIVE_CLASSES = 'border-ink bg-ink text-bg'
 const CHIP_IDLE_CLASSES = 'border-line bg-surface text-muted hover:text-ink'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const store = useLearningSuggestions()
 
 const hasMemories = computed(() => store.memories.length > 0)
 
 function authorLabel(mem: ProjectMemory): string {
   return mem.author ?? (mem.originType === 'manual' ? t('memory.list.yourPreference') : t('memory.list.teamAuthor'))
+}
+
+function usageTitle(mem: ProjectMemory): string {
+  return mem.usage.lastSentAt === undefined
+    ? t('memory.list.neverSent')
+    : t('memory.list.lastSent', { date: new Date(mem.usage.lastSentAt).toLocaleString(locale.value) })
 }
 
 function originLabel(mem: ProjectMemory): string {
@@ -67,6 +73,7 @@ function originLabel(mem: ProjectMemory): string {
           <template #meta>
             <MemoryCategoryBadge :category="mem.category" />
             <span v-if="mem.pinned" class="text-tiny text-muted">{{ t('memory.list.chipPinned') }}</span>
+            <span class="ml-auto text-tiny text-muted" :title="usageTitle(mem)">{{ t('memory.list.sentCount', { count: mem.usage.sentCount }, mem.usage.sentCount) }}</span>
           </template>
         </UiMemoryCard>
       </li>

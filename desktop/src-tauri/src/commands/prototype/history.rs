@@ -3,6 +3,7 @@ use crate::i18n::{format, text, Locale};
 use crate::orchestrator::now_millis;
 
 pub(super) const USER_WRITER: &str = "user";
+pub(super) const UNDO_WRITER: &str = "undo";
 // Gravações seguidas do mesmo autor dentro desta janela são um turno só: um snapshot "antes" por turno.
 const TURN_WINDOW_MS: i64 = 15 * 60 * 1000;
 

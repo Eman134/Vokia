@@ -302,6 +302,19 @@ pub(super) fn migrate_v37_project_card_settings(tx: &Transaction) -> rusqlite::R
     tx.execute_batch(PROJECT_CARD_SETTINGS_SCHEMA)
 }
 
+pub(super) fn migrate_v40_context_usage(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS context_usage (
+            project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            node_id TEXT NOT NULL,
+            sent_count INTEGER NOT NULL DEFAULT 0,
+            first_sent_at INTEGER NOT NULL,
+            last_sent_at INTEGER NOT NULL,
+            PRIMARY KEY (project_id, node_id)
+        );",
+    )
+}
+
 pub(super) fn migrate_v39_memory_category(tx: &Transaction) -> rusqlite::Result<()> {
     ensure_column(tx, "project_memories", "category", "TEXT")?;
     ensure_column(tx, "learning_suggestions", "category", "TEXT")

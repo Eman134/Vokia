@@ -7,7 +7,9 @@ import UiButton from '../../ui/UiButton.vue'
 import { fetchArtifactVersions, restoreArtifactVersion, type ArtifactDocument, type ArtifactVersion } from '../artifacts/artifactApi'
 import { useProjects } from '../projects/useProjects'
 import { useRoster } from '../team/useRoster'
-import { undoPrototypeTurn } from './prototypeApi'
+import { listPrototypeTurns, undoPrototypeTurn, type PrototypeTurn } from './prototypeApi'
+import { diffPrototypeBodies, summarizeChanges, type PrototypeChanges } from './prototypeChanges'
+import PrototypeHistoryDetails from './PrototypeHistoryDetails.vue'
 import { SIDE_PANEL_WIDTH_REM } from './prototypeLayout'
 import { usePrototypeEditor } from './usePrototypeEditor'
 
@@ -22,12 +24,27 @@ const projects = useProjects()
 const roster = useRoster()
 const editor = usePrototypeEditor()
 const versions = ref<ArtifactVersion[]>([])
+const turns = ref(new Map<number, PrototypeTurn>())
+const expanded = ref<number | null>(null)
 const busy = ref(false)
 
 const lastAgentTurn = computed(() => {
   const latest = versions.value[0]
   return latest?.author && !PASSIVE_AUTHORS.has(latest.author) ? latest.author : null
 })
+
+// A versão guarda o estado de antes de uma gravação; o que mudou é a diferença até a versão seguinte (ou o documento atual).
+const changesByVersion = computed(() => {
+  const result = new Map<number, PrototypeChanges>()
+  versions.value.forEach((version, index) => {
+    const after = index === 0 ? props.document : versions.value[index - 1]!
+    result.set(version.id, diffPrototypeBodies(version, after))
+  })
+  return result
+})
+
+const titleOf = (version: ArtifactVersion): string =>
+  summarizeChanges(changesByVersion.value.get(version.id)!, t) || version.label || t('prototype.history.untitled')
 
 const authorName = (author?: string) => (!author || author === 'user' ? t('prototype.you') : author === 'undo' ? t('prototype.history.undo') : roster.nameOf(author))
 const timeOf = (ms: number) => new Date(ms).toLocaleString(currentLocale(), { dateStyle: 'short', timeStyle: 'short' })
@@ -36,7 +53,12 @@ async function load(): Promise<void> {
   const projectId = projects.selected?.id
   if (!projectId) return
   try {
-    versions.value = await fetchArtifactVersions(projectId, props.document.id)
+    const [loaded, loadedTurns] = await Promise.all([
+      fetchArtifactVersions(projectId, props.document.id),
+      listPrototypeTurns(projectId, props.document.id),
+    ])
+    versions.value = loaded
+    turns.value = new Map(loadedTurns.map((turn) => [turn.versionId, turn]))
   } catch (error) {
     emit('status', String(error), true)
   }
@@ -84,14 +106,18 @@ watch(() => [props.document.id, props.document.updatedAt], () => void load(), { 
     </div>
     <ol class="flex flex-col py-1">
       <li v-for="version in versions" :key="version.id" class="flex flex-col gap-0.5 px-3 py-2 hover:bg-hover" :class="editor.comparing?.id === version.id ? 'bg-accent-soft' : ''">
-        <span class="truncate text-caption text-ink">{{ version.label || t('prototype.history.untitled') }}</span>
+        <span class="line-clamp-2 text-caption text-ink" :title="titleOf(version)">{{ titleOf(version) }}</span>
         <span class="text-tiny text-muted">{{ authorName(version.author) }} · {{ timeOf(version.createdAt) }}</span>
         <div class="flex gap-1 pt-0.5">
           <button type="button" :class="ACTION_CLASSES" :aria-pressed="editor.comparing?.id === version.id" @click="editor.comparing = editor.comparing?.id === version.id ? null : version">
             {{ t('prototype.history.compare') }}
           </button>
           <button type="button" :class="ACTION_CLASSES" :disabled="busy" @click="restore(version)">{{ t('prototype.history.restore') }}</button>
+          <button type="button" :class="ACTION_CLASSES" :aria-expanded="expanded === version.id" data-testid="prototype-history-details-toggle" @click="expanded = expanded === version.id ? null : version.id">
+            {{ expanded === version.id ? t('prototype.history.hideDetails') : t('prototype.history.details') }}
+          </button>
         </div>
+        <PrototypeHistoryDetails v-if="expanded === version.id" :label="version.label" :changes="changesByVersion.get(version.id)!" :turn="turns.get(version.id) ?? null" />
       </li>
       <li v-if="versions.length === 0" class="px-3 py-2 text-tiny text-muted">{{ t('prototype.history.empty') }}</li>
     </ol>

@@ -62,17 +62,24 @@ export function useScreenInbox(active: ActiveThread, runCards: ThreadRunCards) {
     const screen = feed.screen
     if (screen.kind === 'logs' || projects.selected === null) return []
     return learning.pendingSuggestions.filter(
-      (item) => !learning.snoozedIds.has(item.id) && suggestionFits(item, screen),
+      (item) => item.operation !== 'forget' && !learning.snoozedIds.has(item.id) && suggestionFits(item, screen),
     )
   })
+
+  // Limpeza vale para o projeto inteiro, sem canal de origem: aparece só na visão geral.
+  const cleanupSuggestions = computed(() =>
+    feed.screen.kind === 'all' && projects.selected !== null
+      ? learning.pendingSuggestions.filter((item) => item.operation === 'forget' && !learning.snoozedIds.has(item.id))
+      : [],
+  )
 
   const hasCards = computed(
     () =>
       feed.screen.kind !== 'logs' &&
-      (permissions.value.length > 0 || memorySuggestions.value.length > 0),
+      (permissions.value.length > 0 || memorySuggestions.value.length > 0 || cleanupSuggestions.value.length > 0),
   )
 
-  return { decisionCards, resolvedDecisions, permissions, memorySuggestions, hasCards }
+  return { decisionCards, resolvedDecisions, permissions, memorySuggestions, cleanupSuggestions, hasCards }
 }
 
 function suggestionFits(item: { sourceAgent?: string | null; sourceCardId?: string | null }, screen: ConversationScreen): boolean {

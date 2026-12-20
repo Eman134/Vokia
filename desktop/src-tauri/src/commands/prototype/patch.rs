@@ -4,12 +4,11 @@ use tauri::{AppHandle, Manager};
 use crate::db::DbState;
 use crate::i18n::{format, locale_from_app, Locale};
 
-use super::history::snapshot_before_write;
+use super::history::{snapshot_before_write, UNDO_WRITER};
 use super::lint::{ensure_frame_size, lint_frame_html};
 use super::model::{announce_change, load_prototype, save_prototype, PrototypeWrite};
 
 const BODY_CLOSE: &str = "</body>";
-const UNDO_WRITER: &str = "undo";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

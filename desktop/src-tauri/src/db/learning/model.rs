@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::category::MemoryCategory;
+use super::usage::ContextUsage;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -57,6 +58,8 @@ pub struct ProjectMemory {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room: Option<String>,
     pub category: MemoryCategory,
+    #[serde(default)]
+    pub usage: ContextUsage,
     pub created_at: i64,
     pub updated_at: i64,
 }

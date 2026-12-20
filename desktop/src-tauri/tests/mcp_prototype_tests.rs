@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use tauri::Listener;
 
 use super::backlog_tests::{world, Caller, World};
-use crate::events::EVENT_NAME;
+use crate::events::{Speaker, EVENT_NAME};
 
 const SKELETON: &str = "<!DOCTYPE html><html><head><style>.hero{padding:8px}</style></head><body><main><h1 class=\"hero\">Antes</h1><p>Um</p><p>Um</p></main></body></html>";
 const PNG_1X1: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -245,4 +245,40 @@ fn auditoria_de_fluxo_aponta_tela_solta_sem_saida_e_ancora_morta_e_fica_limpa_qu
         "id": id, "frameId": "tela-2", "operations": [{ "op": "replace", "find": "<a href=\"#\">Voltar</a>", "html": "<a data-go-to=\"frame-main\">Voltar</a>" }]
     }));
     assert!(flow_warnings(&world, &argo, &id).is_empty(), "fluxo ligado nos dois sentidos fica limpo");
+}
+
+fn say(world: &World, project: i64, from: &str, to: &str, text: &str, time: u64) {
+    let speaker = |id: &str| Speaker::parse(id).expect("remetente");
+    world
+        .db()
+        .insert_message(project, speaker(from), speaker(to), text, time, None, None, None, None, None)
+        .expect("mensagem gravada");
+}
+
+// Falhas cobertas: o painel de histórico sem o pedido/resposta do turno, turno de outro agente ou fala posterior
+// aparecendo no lugar, e edição do usuário ganhando uma conversa que ela não teve.
+#[test]
+fn historico_do_prototipo_mostra_pedido_e_resposta_do_turno_do_agente() {
+    let world = world();
+    let project = world.project("proto_turns");
+    let argo = world.leader(project);
+    let id = prototype(&world, &argo);
+    let now = crate::orchestrator::now_millis().unwrap();
+
+    say(&world, project, "user", "argo", "Aumente o título", now - 5_000);
+    say(&world, project, "user", "argo", "Deixe o título azul", now - 1_000);
+    ok(&world, &argo, "prototype_patch_frame", json!({
+        "id": id, "frameId": "frame-main",
+        "operations": [{ "op": "replace", "find": "Antes", "html": "Depois" }]
+    }));
+    say(&world, project, "argo", "user", "Título agora azul e maior", now + 60_000);
+    say(&world, project, "argo", "user", "Outra conversa depois", now + 120_000);
+
+    let turns = ok(&world, &argo, "prototype_turns", json!({ "id": id }));
+    let turns = turns.as_array().expect("lista");
+    assert_eq!(turns.len(), 1, "só o snapshot do turno do agente tem conversa: {turns:?}");
+    assert_eq!(turns[0]["prompt"], "Deixe o título azul", "o pedido é o último antes da gravação");
+    assert_eq!(turns[0]["response"], "Título agora azul e maior", "a resposta é a primeira depois dela");
+    let version = world.db().list_artifact_versions(project, &id).unwrap().into_iter().find(|v| v.author.as_deref() == Some("argo")).unwrap();
+    assert_eq!(turns[0]["versionId"], version.id);
 }

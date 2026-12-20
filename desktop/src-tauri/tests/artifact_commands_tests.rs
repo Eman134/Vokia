@@ -15,8 +15,8 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
 
     assert_eq!(
         artifact_cmds.len(),
-        30,
-        "devem existir 30 comandos no domínio artifacts"
+        31,
+        "devem existir 31 comandos no domínio artifacts"
     );
     for expected in [
         "update_item_plan",
@@ -32,6 +32,7 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
         "prototype_delete_frame",
         "prototype_patch_frame",
         "prototype_undo_turn",
+        "prototype_turns",
         "prototype_comment",
         "prototype_put_asset",
         "prototype_export",

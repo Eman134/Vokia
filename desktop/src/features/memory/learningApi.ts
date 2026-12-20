@@ -31,6 +31,11 @@ export interface LearningSuggestion {
   resolvedAt?: number
 }
 
+export interface ContextUsage {
+  sentCount: number
+  lastSentAt?: number
+}
+
 export interface ProjectMemory {
   id: string
   projectId: number
@@ -45,6 +50,7 @@ export interface ProjectMemory {
   wing?: string
   room?: string
   category: MemoryCategory
+  usage: ContextUsage
   createdAt: number
   updatedAt: number
 }

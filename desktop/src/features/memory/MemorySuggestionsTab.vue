@@ -5,6 +5,7 @@ import UiButton from '../../ui/UiButton.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import { useProjects } from '../projects/useProjects'
 import MemoryCategoryBadge from './MemoryCategoryBadge.vue'
+import MemoryCleanupGroup from './MemoryCleanupGroup.vue'
 import { useLearningSuggestions } from './useLearningSuggestions'
 
 const { t } = useI18n()
@@ -13,6 +14,10 @@ const projects = useProjects()
 const projectId = computed(() => projects.selected?.id)
 
 const OPERATION_KEYS = { add: 'opAdd', update: 'opUpdate', forget: 'opForget', create: 'opCreate' } as const
+
+const hasSuggestions = computed(
+  () => store.pendingMemorySuggestions.length > 0 || store.pendingCleanupSuggestions.length > 0,
+)
 
 function isBusy(id: string): boolean {
   return store.busyIds.has(id)
@@ -37,8 +42,9 @@ function isBusy(id: string): boolean {
     <p v-if="store.error" role="alert" class="px-3.5 pt-3 text-small text-danger">{{ store.error }}</p>
 
     <ul class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 py-3">
-      <UiSkeleton v-if="store.loading && store.pendingMemorySuggestions.length === 0" type="list-item-two-line" :count="2" />
-      <li v-else-if="store.pendingMemorySuggestions.length === 0" class="py-6 text-center text-caption text-muted">
+      <MemoryCleanupGroup v-if="store.pendingCleanupSuggestions.length > 0" :suggestions="store.pendingCleanupSuggestions" />
+      <UiSkeleton v-if="store.loading && !hasSuggestions" type="list-item-two-line" :count="2" />
+      <li v-else-if="!hasSuggestions" class="py-6 text-center text-caption text-muted">
         {{ t('memory.suggestions.empty') }}
       </li>
       <li

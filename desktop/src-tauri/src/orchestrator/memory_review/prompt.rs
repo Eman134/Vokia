@@ -2,6 +2,8 @@ use crate::db::{
     ProjectMemory, ReviewMessageEntry,
 };
 
+use crate::i18n::{self, Locale};
+
 use super::limits::{MAX_MEMORIES_CHARS, MAX_MESSAGES_CHARS, MAX_WORK_STEPS};
 use super::redaction::{redact_secrets, truncate_chars, truncate_tail_chars};
 use super::skills::LocalSkillSummary;
@@ -39,6 +41,7 @@ pub fn prioritize_work_steps(blocks: &[String], max_steps: usize) -> Vec<String>
 }
 
 pub fn build_review_prompt(
+    locale: Locale,
     memories: &[ProjectMemory],
     messages: &[ReviewMessageEntry],
     work_steps: &[String],
@@ -46,39 +49,24 @@ pub fn build_review_prompt(
     card_id: Option<&str>,
     agent: Option<&str>,
 ) -> String {
-    let mem_section = memories_section(memories);
-    let msg_section = messages_section(messages);
-    let steps_section = work_steps_section(work_steps);
-    let skills_section = skills_section(skills);
-    let context_meta = format!(
-        "card_id: {}, agent: {}",
-        card_id.unwrap_or("none"),
-        agent.unwrap_or("none")
-    );
-
-    format!(
-        "Você é o revisor assíncrono de aprendizado do Vokia. Analise o contexto abaixo e retorne APENAS JSON estrito (sem texto fora do JSON).\n\
-         Regras:\n\
-         1. \"memories\": lista com NO MÁXIMO 3 operações {{\"op\":\"add\"|\"update\"|\"forget\", \"id\":\"opcional para update/forget\", \"fact\":\"texto curto e durável\", \"rationale\":\"motivo\"}}. \
-            Proponha APENAS o que for REALMENTE relevante e durável para futuras tarefas (decisões arquiteturais, convenções estáveis do projeto, regras de domínio ou armadilhas recorrentes). \
-            Classifique cada fato em \"category\": decision (decisão tomada e o porquê), architecture (estrutura/fluxo do sistema), convention (padrão a seguir), domain (regra de negócio), pitfall (armadilha recorrente), preference (preferência do usuário). \
-            NUNCA proponha cadastro ou localização do projeto (nome, pasta, repositório, branch), estado transitório (o que está em andamento, o que acabou de ser criado), caminhos absolutos da máquina, erros pontuais, travas temporárias de ambiente/worktree, fatos óbvios ou qualquer fato que já esteja coberto pelas memórias existentes. \
-            NUNCA proponha update ou forget para memórias marcadas como (manual/pinned), e só proponha forget quando uma memória estiver claramente contradita pelo código atual. \
-            Sobre planos ou artefatos, o fato só referencia o original (id plano-<card> ou id do artefato, com o título) e orienta a lê-lo com get_artifact(id=...); NUNCA copie o conteúdo (#plano-pronto, #lote, etapas, corpo do artefato).\n\
-         2. \"skill\": null OU no máximo 1 objeto {{\"op\":\"create\"|\"update\", \"slug\":\"kebab-case\", \"title\":\"nome\", \"description\":\"descrição\", \"content\":\"conteúdo completo de SKILL.md com frontmatter YAML (name, description)\", \"rationale\":\"motivo\", \"category\":\"decision\"|\"architecture\"|\"convention\"|\"domain\"|\"pitfall\"|\"preference\"}} APENAS quando houver sinal técnico claro (correção recorrente de procedimento, armadilha não óbvia que funcionou, ou skill local incorreta). Nunca crie skill para erros pontuais de ambiente.\n\
-         3. Na dúvida ou se não houver aprendizado novo e relevante, retorne {{\"memories\":[],\"skill\":null}}.\n\n\
-         Contexto: {context_meta}\n\n\
-         === Memórias existentes (<= 12.000 chars) ===\n{mem_section}\n\n\
-         === Skills locais ===\n{skills_section}\n\n\
-         === Work steps (<= 80, falha->sucesso priorizados) ===\n{steps_section}\n\n\
-         === Mensagens recentes (<= 24.000 chars) ===\n{msg_section}\n"
+    let context = format!("card_id: {}, agent: {}", card_id.unwrap_or("none"), agent.unwrap_or("none"));
+    i18n::format(
+        locale,
+        "memoryReview.prompt.body",
+        &[
+            ("context", &context),
+            ("memories", &memories_section(locale, memories)),
+            ("skills", &skills_section(locale, skills)),
+            ("workSteps", &work_steps_section(locale, work_steps)),
+            ("messages", &messages_section(locale, messages)),
+        ],
     )
 }
 
-fn memories_section(memories: &[ProjectMemory]) -> String {
+fn memories_section(locale: Locale, memories: &[ProjectMemory]) -> String {
     let mut buf = String::new();
     for mem in memories {
-        let tag = if mem.is_protected() { "manual/pinned" } else { mem.origin_type.as_str() };
+        let tag = if mem.is_protected() { i18n::text(locale, "memoryReview.prompt.manualPinnedTag") } else { mem.origin_type.as_str() };
         let line = format!("- [{}] ({}) {}\n", mem.id, tag, redact_secrets(&mem.fact));
         if buf.chars().count() + line.chars().count() > MAX_MEMORIES_CHARS {
             break;
@@ -86,43 +74,43 @@ fn memories_section(memories: &[ProjectMemory]) -> String {
         buf.push_str(&line);
     }
     if buf.is_empty() {
-        "(nenhuma memória registrada)".to_string()
+        i18n::text(locale, "memoryReview.prompt.noMemories").to_string()
     } else {
         truncate_chars(&buf, MAX_MEMORIES_CHARS)
     }
 }
 
 // Mensagens mais recentes valem mais: o corte descarta o começo.
-fn messages_section(messages: &[ReviewMessageEntry]) -> String {
+fn messages_section(locale: Locale, messages: &[ReviewMessageEntry]) -> String {
     let mut buf = String::new();
     for msg in messages {
         let card_tag = msg
             .item_id
             .as_deref()
             .filter(|s| !s.is_empty())
-            .map(|c| format!(" (card: {c})"))
+            .map(|c| i18n::format(locale, "memoryReview.prompt.cardTag", &[("card", c)]))
             .unwrap_or_default();
         buf.push_str(&format!("[{} -> {}{}] {}\n", msg.from_agent, msg.to_agent, card_tag, redact_secrets(&msg.text)));
     }
     if buf.is_empty() {
-        "(nenhuma mensagem recente)".to_string()
+        i18n::text(locale, "memoryReview.prompt.noMessages").to_string()
     } else {
         truncate_tail_chars(&buf, MAX_MESSAGES_CHARS)
     }
 }
 
-fn work_steps_section(work_steps: &[String]) -> String {
+fn work_steps_section(locale: Locale, work_steps: &[String]) -> String {
     let selected = prioritize_work_steps(work_steps, MAX_WORK_STEPS);
     if selected.is_empty() {
-        "(nenhum work step recente)".to_string()
+        i18n::text(locale, "memoryReview.prompt.noWorkSteps").to_string()
     } else {
         selected.join("\n")
     }
 }
 
-fn skills_section(skills: &[LocalSkillSummary]) -> String {
+fn skills_section(locale: Locale, skills: &[LocalSkillSummary]) -> String {
     if skills.is_empty() {
-        return "(nenhuma skill local instalada)".to_string();
+        return i18n::text(locale, "memoryReview.prompt.noSkills").to_string();
     }
     skills
         .iter()

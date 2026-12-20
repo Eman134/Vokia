@@ -526,6 +526,10 @@
         "description": "Restores the prototype to how it was before the latest turn of an agent (all its writes in that turn). Parameters: projectId, id, optional agent (defaults to the caller). Returns the restored version id and label.",
         "whenToUse": "When the user asks to revert what an agent just did to the prototype."
       },
+      "prototype_turns": {
+        "description": "Lists, for each version saved before an agent's turn, the request and the reply of that turn. Parameters: projectId, id. Returns [{ versionId, prompt, response }] (texts up to 6000 characters).",
+        "whenToUse": "To see what the agent received and answered in each turn that changed the prototype, as in the history panel."
+      },
       "prototype_comment": {
         "description": "Adds, resolves, reopens or deletes a comment pinned to an element of a frame. Parameters: projectId, id, action (add|resolve|reopen|delete), frameId and text (add), optional selector, commentId (other actions). Returns the comments list. Open comments also appear in prototype_read_layers.",
         "whenToUse": "To answer or close the user's review notes on the prototype, or to leave a note on an element."
@@ -967,11 +971,11 @@
         "whenToUse": "To reject a memory or skill suggestion."
       },
       "list_project_memories": {
-        "description": "Lists recorded memories for a project, including source (manual/pinned/review/auto). Parameter: projectId.",
+        "description": "Lists recorded memories for a project, including source (manual/pinned/review/auto), category and usage (sentCount: how many times it was sent to agents as context; lastSentAt). Parameter: projectId.",
         "whenToUse": "To query persisted project memories."
       },
       "save_project_memory": {
-        "description": "Saves a pinned manual memory in the current project. Parameters: projectId, fact, source (optional).",
+        "description": "Saves a pinned manual memory in the current project. Parameters: projectId, fact, source (optional), category (optional: decision, architecture, convention, domain, pitfall, preference; inferred if omitted). Returns the memory with its category.",
         "whenToUse": "To record a permanent fact in project memory via /lembrar or an agent."
       },
       "get_context_graph": {
@@ -1938,6 +1942,19 @@
     }
   },
   "memoryReview": {
+    "cleanup": {
+      "rationaleEvidence": "Sent to agents {count} times, but the files backing it changed or are gone; it may be outdated.",
+      "rationaleAge": "Sent to agents {count} times and not updated for {days} days; it may be outdated."
+    },
+    "prompt": {
+      "body": "You are Vokia's asynchronous learning reviewer. Analyze the context below and return ONLY strict JSON (no text outside the JSON).\nRules:\n1. \"memories\": list with AT MOST 3 operations {\"op\":\"add\"|\"update\"|\"forget\", \"id\":\"optional for update/forget\", \"fact\":\"short, durable text\", \"rationale\":\"reason\", \"category\":\"decision\"|\"architecture\"|\"convention\"|\"domain\"|\"pitfall\"|\"preference\"}. Propose ONLY what is TRULY relevant and durable for future tasks (architectural decisions, stable project conventions, domain rules or recurring pitfalls). Classify each fact in \"category\": decision (a decision made and why), architecture (system structure/flow), convention (a pattern to follow), domain (business rule), pitfall (recurring trap), preference (user preference). NEVER propose project registration or location (name, folder, repository, branch), transient state (what is in progress, what was just created), absolute paths on the machine, one-off errors, temporary environment/worktree locks, obvious facts or any fact already covered by the existing memories. NEVER propose update or forget for memories marked (manual/pinned), and only propose forget when a memory is clearly contradicted by the current code. For plans or artifacts, the fact only references the original (id plano-<card> or the artifact id, with its title) and tells the reader to read it with get_artifact(id=...); NEVER copy the content (#plano-pronto, #lote, steps, artifact body).\n2. \"skill\": null OR at most 1 object {\"op\":\"create\"|\"update\", \"slug\":\"kebab-case\", \"title\":\"name\", \"description\":\"description\", \"content\":\"full SKILL.md content with YAML frontmatter (name, description)\", \"rationale\":\"reason\"} ONLY when there is a clear technical signal (recurring procedure fix, a non-obvious trap that worked, or an incorrect local skill). Never create a skill for one-off environment errors.\n3. When in doubt, or if there is no new and relevant learning, return {\"memories\":[],\"skill\":null}.\n\nContext: {context}\n\n=== Existing memories (<= 12,000 chars) ===\n{memories}\n\n=== Local skills ===\n{skills}\n\n=== Work steps (<= 80, failure->success prioritized) ===\n{workSteps}\n\n=== Recent messages (<= 24,000 chars) ===\n{messages}\n",
+      "noMemories": "(no memories registered)",
+      "noMessages": "(no recent messages)",
+      "noWorkSteps": "(no recent work steps)",
+      "noSkills": "(no local skills installed)",
+      "manualPinnedTag": "manual/pinned",
+      "cardTag": " (card: {card})"
+    },
     "suggestionTitleAdd": "New suggested memory",
     "suggestionTitleUpdate": "Memory update",
     "suggestionTitleForget": "Remove obsolete memory",

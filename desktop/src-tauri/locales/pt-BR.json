@@ -526,6 +526,10 @@
         "description": "Restaura o protótipo como estava antes do último turno de um agente (todas as gravações dele naquele turno). Parâmetros: projectId, id, agent opcional (padrão: quem chama). Devolve o id e o rótulo da versão restaurada.",
         "whenToUse": "Quando o usuário pedir para desfazer o que um agente acabou de fazer no protótipo."
       },
+      "prototype_turns": {
+        "description": "Lista, por versão guardada antes do turno de um agente, o pedido e a resposta daquele turno. Parâmetros: projectId, id. Devolve [{ versionId, prompt, response }] (textos até 6000 caracteres).",
+        "whenToUse": "Para ver o que o agente recebeu e respondeu em cada turno que alterou o protótipo, como no painel de histórico."
+      },
       "prototype_comment": {
         "description": "Adiciona, resolve, reabre ou exclui um comentário preso a um elemento de um frame. Parâmetros: projectId, id, action (add|resolve|reopen|delete), frameId e text (add), selector opcional, commentId (demais ações). Devolve a lista de comentários. Comentários abertos também aparecem em prototype_read_layers.",
         "whenToUse": "Para responder ou fechar as notas de revisão do usuário no protótipo, ou deixar uma nota num elemento."
@@ -967,11 +971,11 @@
         "whenToUse": "Para rejeitar uma sugestão de memória ou skill."
       },
       "list_project_memories": {
-        "description": "Lista as memórias registradas de um projeto, incluindo origem (manual/pinned/review/auto). Parâmetro: projectId.",
+        "description": "Lista as memórias registradas de um projeto, incluindo origem (manual/pinned/review/auto), category e usage (sentCount: quantas vezes foi enviada a agentes como contexto; lastSentAt). Parâmetro: projectId.",
         "whenToUse": "Para consultar memórias persistidas do projeto."
       },
       "save_project_memory": {
-        "description": "Salva uma memória manual fixada no projeto atual. Parâmetros: projectId, fact, source (opcional).",
+        "description": "Salva uma memória manual fixada no projeto atual. Parâmetros: projectId, fact, source (opcional), category (opcional: decision, architecture, convention, domain, pitfall, preference; inferida se omitida). Devolve a memória com category.",
         "whenToUse": "Para registrar um fato permanente na memória do projeto via comando /lembrar ou agente."
       },
       "get_context_graph": {
@@ -1938,6 +1942,19 @@
     }
   },
   "memoryReview": {
+    "cleanup": {
+      "rationaleEvidence": "Enviada a agentes {count} vezes, mas os arquivos que a sustentam mudaram ou sumiram; pode estar defasada.",
+      "rationaleAge": "Enviada a agentes {count} vezes e sem atualização há {days} dias; pode estar defasada."
+    },
+    "prompt": {
+      "body": "Você é o revisor assíncrono de aprendizado do Vokia. Analise o contexto abaixo e retorne APENAS JSON estrito (sem texto fora do JSON).\nRegras:\n1. \"memories\": lista com NO MÁXIMO 3 operações {\"op\":\"add\"|\"update\"|\"forget\", \"id\":\"opcional para update/forget\", \"fact\":\"texto curto e durável\", \"rationale\":\"motivo\", \"category\":\"decision\"|\"architecture\"|\"convention\"|\"domain\"|\"pitfall\"|\"preference\"}. Proponha APENAS o que for REALMENTE relevante e durável para futuras tarefas (decisões arquiteturais, convenções estáveis do projeto, regras de domínio ou armadilhas recorrentes). Classifique cada fato em \"category\": decision (decisão tomada e o porquê), architecture (estrutura/fluxo do sistema), convention (padrão a seguir), domain (regra de negócio), pitfall (armadilha recorrente), preference (preferência do usuário). NUNCA proponha cadastro ou localização do projeto (nome, pasta, repositório, branch), estado transitório (o que está em andamento, o que acabou de ser criado), caminhos absolutos da máquina, erros pontuais, travas temporárias de ambiente/worktree, fatos óbvios ou qualquer fato que já esteja coberto pelas memórias existentes. NUNCA proponha update ou forget para memórias marcadas como (manual/pinned), e só proponha forget quando uma memória estiver claramente contradita pelo código atual. Sobre planos ou artefatos, o fato só referencia o original (id plano-<card> ou id do artefato, com o título) e orienta a lê-lo com get_artifact(id=...); NUNCA copie o conteúdo (#plano-pronto, #lote, etapas, corpo do artefato).\n2. \"skill\": null OU no máximo 1 objeto {\"op\":\"create\"|\"update\", \"slug\":\"kebab-case\", \"title\":\"nome\", \"description\":\"descrição\", \"content\":\"conteúdo completo de SKILL.md com frontmatter YAML (name, description)\", \"rationale\":\"motivo\"} APENAS quando houver sinal técnico claro (correção recorrente de procedimento, armadilha não óbvia que funcionou, ou skill local incorreta). Nunca crie skill para erros pontuais de ambiente.\n3. Na dúvida ou se não houver aprendizado novo e relevante, retorne {\"memories\":[],\"skill\":null}.\n\nContexto: {context}\n\n=== Memórias existentes (<= 12.000 chars) ===\n{memories}\n\n=== Skills locais ===\n{skills}\n\n=== Work steps (<= 80, falha->sucesso priorizados) ===\n{workSteps}\n\n=== Mensagens recentes (<= 24.000 chars) ===\n{messages}\n",
+      "noMemories": "(nenhuma memória registrada)",
+      "noMessages": "(nenhuma mensagem recente)",
+      "noWorkSteps": "(nenhum work step recente)",
+      "noSkills": "(nenhuma skill local instalada)",
+      "manualPinnedTag": "manual/pinned",
+      "cardTag": " (card: {card})"
+    },
     "suggestionTitleAdd": "Nova memória sugerida",
     "suggestionTitleUpdate": "Atualização de memória",
     "suggestionTitleForget": "Remover memória obsoleta",

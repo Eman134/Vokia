@@ -249,6 +249,8 @@ pub(crate) fn memory_graph_query_exec(
         effective_limit,
         args.intent,
     )?;
+    let node_ids: Vec<String> = result.nodes.iter().map(|node| node.id.clone()).collect();
+    let _ = db.record_context_usage(args.project_id, &node_ids, chrono::Utc::now().timestamp_millis());
     let should_compact = match detail.as_str() {
         "minimal" => true,
         "detailed" => false,
