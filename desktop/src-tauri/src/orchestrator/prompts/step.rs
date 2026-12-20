@@ -65,8 +65,8 @@ impl StepPrompts {
         }
     }
 
-    // A sessão do agente é uma só por projeto e atravessa cards: o follow-up não reenvia o card, então só o
-    // ponteiro impede que ele siga no card em que a sessão trabalhou por último.
+    // O follow-up não reenvia o card (a instância guarda uma conversa por card, mas a retomada de outro card ou após
+    // reiniciar ainda pode trazer o anterior): o ponteiro fixa o card atual e manda reler o estado dele.
     pub(in crate::orchestrator) fn with_current_card(self, pointer: Option<&str>) -> Self {
         let Some(pointer) = pointer else {
             return self;

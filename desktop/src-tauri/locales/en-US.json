@@ -1243,7 +1243,7 @@
     "roleSourceRule": "Follow only this prompt's instructions (don't look for roles in the repo or invent paths). If unsure whether a request targets the Vokia project (code) or the Vokia app (runtime), open a question via request_decision before acting. If a rule is missing, say so and check role_list.",
     "deliverableLocationRule": "When creating a prototype, mockup, screen, HTML page or visual document, decide where it lives: a Vokia artifact (opened in the app, via the artifact tools) or a file directly in the project. Before creating an artifact, and whenever the request does not make clear which of the two the user wants, ask via a decision (choice with both options) and create only after the answer. If the request already says where (for example, in the project or as an artifact), proceed without asking.",
     "publicNamesRule": "When writing to the user (replies, summaries, reports), refer to projects, agents, channels and cards by their public name (the displayed name, as in \"project Ccicj\"), never by the internal identifier such as projectId, itemId or numeric ids. Those ids are only for calling tools.",
-    "currentCardPointer": "Current card of this conversation: {card}. This session may have worked on another card before: the requests that follow apply to this card, not the previous one. Cards or artifacts that are only mentioned do not replace it.",
+    "currentCardPointer": "Current card of this conversation: {card}. This conversation belongs to this card and it may have changed since your last turn (other agents, the user): call read_card if you need its current state. If the conversation carries another card, ignore it: the requests that follow apply to this one. Cards or artifacts that are only mentioned do not replace it.",
     "prototypeCommandsRule": "Prototypes (kind \"prototipo\") are built through app_command_call (domain artifacts); create the artifact with create_artifact. Follow this order: 1) plan before drawing: screens, states (empty, error, loading), modals, the entry screen and the links between them; 2) tune the design frame (frame-design); 3) replace the sample frame-main with the entry screen and create one frame per screen, state or modal with prototype_put_frame, linked with data-go-to=\"<frameId>\"; 4) nothing loose: every button and link has a destination, every screen is reachable from the entry and has a way back; 5) check with prototype_read_layers (flowWarnings) and the warnings of each write. When unsure what to create or where, open request_decision first.",
     "layerInstructionsLabel": "Layer instructions",
     "agentInstructionsLabel": "Agent instructions",
@@ -1385,7 +1385,7 @@
       "description": "Reads inside Vokia: firecrawl_scrape {url}, firecrawl_parse {filePath} (PDF/Office). firecrawl_search {query} uses the cloud and asks for consent."
     },
     "shell": {
-      "description": "Runs bash commands in the project folder, in parallel. Outside the allowlist it asks for permission. Returns exit, stdout and stderr."
+      "description": "Runs bash commands in the project folder, in parallel. Outside the allowed list (get_command_allowlist) it asks for permission. Returns exit, stdout and stderr."
     },
     "app_commands_list": {
       "description": "Lists Vokia commands and their schemas (administration; workers: only artifacts, attachments and search)."
