@@ -115,6 +115,23 @@ impl AgentSession {
         Ok(None)
     }
 
+    // A conversa do card que sai fica guardada e a do card que entra, se a instância já a teve, é retomada:
+    // alternar entre cards na mesma instância não apaga o contexto de nenhum deles.
+    fn switch_card(&mut self, store: &SessionStore<'_>, from: Option<&str>, to: Option<&str>) -> Result<(), FlowError> {
+        if let (Some(from), Some(session_id)) = (from, self.session_id.take()) {
+            store.stash(from, &session_id)?;
+        }
+        store.clear()?;
+        self.session_id = match to {
+            Some(item) => store.take_stashed(item)?,
+            None => None,
+        };
+        if let Some(session_id) = &self.session_id {
+            store.save(session_id)?;
+        }
+        Ok(())
+    }
+
     pub(super) async fn first_attempt(
         &mut self,
         store: &SessionStore<'_>,
@@ -126,8 +143,7 @@ impl AgentSession {
             if known != *place {
                 self.close_live().await;
                 if known.item_id != place.item_id {
-                    self.session_id = None;
-                    store.clear()?;
+                    self.switch_card(store, known.item_id.as_deref(), place.item_id.as_deref())?;
                 }
             }
         }

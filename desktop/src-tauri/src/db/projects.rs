@@ -24,6 +24,7 @@ const PROJECT_CHILD_TABLES: &[&str] = &[
     "permission_denials",
     "permission_rules",
     "agent_sessions",
+    "agent_card_sessions",
     "channels",
     "queued_requests",
     "flow_queue",

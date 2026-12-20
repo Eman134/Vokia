@@ -240,6 +240,18 @@ pub(super) const PROJECT_CARD_SETTINGS_SCHEMA: &str = "
     );
 ";
 
+// Sessões de CLI de cards que a instância deixou para atender outro: ao voltar ao card, retoma a conversa dele.
+pub(super) const AGENT_CARD_SESSIONS_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS agent_card_sessions (
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        agent TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (project_id, agent, item_id)
+    );
+";
+
 pub(super) const INBOX_ACKS_SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS inbox_acks (
         project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,

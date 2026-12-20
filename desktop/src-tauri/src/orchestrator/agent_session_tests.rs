@@ -275,3 +275,37 @@ fn handoff_historico_nao_perde_mensagens_e_purga_saida_de_terminal_grande() {
     drop(app);
     let _ = std::fs::remove_dir_all(&data_dir);
 }
+
+#[test]
+fn alternar_entre_cards_na_mesma_instancia_retoma_a_conversa_de_cada_um() {
+    let data_dir = std::env::temp_dir().join(format!("vokia-card-switch-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    std::fs::create_dir_all(&data_dir).unwrap();
+    let app = support::build_app(&data_dir);
+    let project_id = app.state::<DbState>().db().expect("banco").insert_project(&NewProject {
+        name: "troca", symbol: "folder", description: "", path: "C:/test/project", origin_kind: "folder", origin_repo: None,
+    }).expect("projeto").id;
+    let store = SessionStore { app: app.handle(), key: SessionKey { project_id, agent: Agent::from_stored("lumen").expect("agente") } };
+    let provider_key = ("claude".to_string(), "model-a".to_string());
+    let place = |item: &str| Place { dir: PathBuf::from("C:/test/project"), item_id: Some(item.to_string()) };
+    let mut session = AgentSession::default();
+    let first_place = place("A");
+    store.save("sessao-A").unwrap();
+    session.session_id = Some("sessao-A".to_string());
+    support::run(session.first_attempt(&store, &first_place, &provider_key)).unwrap();
+
+    support::run(session.first_attempt(&store, &place("B"), &provider_key)).unwrap();
+    assert_eq!(session.session_id, None, "card novo não herda a conversa do anterior");
+    assert_eq!(store.load().unwrap(), None);
+    store.save("sessao-B").unwrap();
+    session.session_id = Some("sessao-B".to_string());
+
+    support::run(session.first_attempt(&store, &place("A"), &provider_key)).unwrap();
+    assert_eq!(session.session_id.as_deref(), Some("sessao-A"), "voltar ao card A retoma a conversa dele");
+    assert_eq!(store.load().unwrap().as_deref(), Some("sessao-A"));
+
+    support::run(session.first_attempt(&store, &place("B"), &provider_key)).unwrap();
+    assert_eq!(session.session_id.as_deref(), Some("sessao-B"));
+    drop(store);
+    drop(app);
+    let _ = std::fs::remove_dir_all(&data_dir);
+}

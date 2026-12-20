@@ -31,6 +31,18 @@ impl SessionStore<'_> {
         self.write(|db| db.save_agent_session(&self.key, session_id))
     }
 
+    pub(in crate::orchestrator) fn stash(&self, item_id: &str, session_id: &str) -> Result<(), FlowError> {
+        self.write(|db| db.stash_card_session(&self.key, item_id, session_id))
+    }
+
+    pub(in crate::orchestrator) fn take_stashed(&self, item_id: &str) -> Result<Option<String>, FlowError> {
+        let state = self.app.state::<DbState>();
+        let Some(db) = state.db() else {
+            return Ok(None);
+        };
+        db.take_card_session(&self.key, item_id).map_err(FlowError::SessionStore)
+    }
+
     pub(in crate::orchestrator) fn clear(&self) -> Result<(), FlowError> {
         self.write(|db| db.clear_agent_session(&self.key))
     }

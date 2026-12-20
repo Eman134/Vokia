@@ -8,7 +8,7 @@ use super::learning_schema::LEARNING_SCHEMA;
 use super::legacy_agents::legacy_agent_sql;
 use super::plan_artifacts::{migrate_artifact_documents, migrate_micro_tasks, migrate_plan_artifacts};
 use super::search_fts::migrate_search_fts;
-use super::table_schemas::{ARTIFACTS_SCHEMA, ARTIFACT_DOCUMENTS_SCHEMA, ATTACHMENTS_SCHEMA, DECISIONS_SCHEMA, INBOX_ACKS_SCHEMA, PERMISSION_SCHEMA, PROJECT_CARD_SETTINGS_SCHEMA, QUEUED_REQUESTS_SCHEMA, RUNS_SCHEMA, SPRINTS_SCHEMA, TASK_EXECUTIONS_SCHEMA, TURN_WORK_STEPS_SCHEMA, USAGE_RECORDS_SCHEMA};
+use super::table_schemas::{AGENT_CARD_SESSIONS_SCHEMA, ARTIFACTS_SCHEMA, ARTIFACT_DOCUMENTS_SCHEMA, ATTACHMENTS_SCHEMA, DECISIONS_SCHEMA, INBOX_ACKS_SCHEMA, PERMISSION_SCHEMA, PROJECT_CARD_SETTINGS_SCHEMA, QUEUED_REQUESTS_SCHEMA, RUNS_SCHEMA, SPRINTS_SCHEMA, TASK_EXECUTIONS_SCHEMA, TURN_WORK_STEPS_SCHEMA, USAGE_RECORDS_SCHEMA};
 
 // Tabelas e colunas que bancos anteriores à v20 criavam a cada abertura, agora reunidas numa migração.
 const POST_BASELINE_TABLES: &[&str] = &[
@@ -300,4 +300,8 @@ pub(super) fn migrate_v36_inbox_acks(tx: &Transaction) -> rusqlite::Result<()> {
 
 pub(super) fn migrate_v37_project_card_settings(tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute_batch(PROJECT_CARD_SETTINGS_SCHEMA)
+}
+
+pub(super) fn migrate_v38_agent_card_sessions(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(AGENT_CARD_SESSIONS_SCHEMA)
 }

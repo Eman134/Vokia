@@ -10,6 +10,8 @@ use crate::session_key::SessionKey;
 use super::connection::Db;
 use super::error::DbError;
 
+const CARD_SESSIONS_PER_AGENT: i64 = 2;
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentPause {
@@ -45,7 +47,9 @@ impl Db {
     // Ids de sessão de CLI em uso pelos agentes: o rastreio dos terminais do workspace não pode adotá-los.
     pub fn agent_cli_session_ids(&self) -> Result<HashSet<String>, DbError> {
         let conn = self.conn()?;
-        let mut statement = conn.prepare("SELECT session_id FROM agent_sessions")?;
+        let mut statement = conn.prepare(
+            "SELECT session_id FROM agent_sessions UNION SELECT session_id FROM agent_card_sessions",
+        )?;
         let stored = statement
             .query_map([], |row| row.get::<_, String>(0))?
             .collect::<Result<Vec<_>, _>>()?;
@@ -53,6 +57,46 @@ impl Db {
             .iter()
             .filter_map(|value| cli_session_id_of(value))
             .collect())
+    }
+
+    // Guarda a sessão do card que a instância deixou; só as mais recentes ficam, para não acumular processos retomáveis.
+    pub fn stash_card_session(&self, key: &SessionKey, item_id: &str, session_id: &str) -> Result<(), DbError> {
+        let mut conn = self.conn()?;
+        let tx = conn.transaction()?;
+        tx.execute(
+            "INSERT INTO agent_card_sessions(project_id, agent, item_id, session_id, updated_at) \
+             VALUES (?1, ?2, ?3, ?4, CAST(unixepoch('subsec') * 1000 AS INTEGER)) \
+             ON CONFLICT(project_id, agent, item_id) DO UPDATE SET \
+             session_id = excluded.session_id, updated_at = excluded.updated_at",
+            params![key.project_id, key.agent.as_str(), item_id, session_id],
+        )?;
+        tx.execute(
+            "DELETE FROM agent_card_sessions WHERE project_id = ?1 AND agent = ?2 AND item_id NOT IN \
+             (SELECT item_id FROM agent_card_sessions WHERE project_id = ?1 AND agent = ?2 \
+              ORDER BY updated_at DESC, item_id LIMIT ?3)",
+            params![key.project_id, key.agent.as_str(), CARD_SESSIONS_PER_AGENT],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    // Devolve a sessão guardada do card e a remove: ela volta a ser a sessão ativa da instância.
+    pub fn take_card_session(&self, key: &SessionKey, item_id: &str) -> Result<Option<String>, DbError> {
+        let mut conn = self.conn()?;
+        let tx = conn.transaction()?;
+        let session_id = tx
+            .query_row(
+                "SELECT session_id FROM agent_card_sessions WHERE project_id = ?1 AND agent = ?2 AND item_id = ?3",
+                params![key.project_id, key.agent.as_str(), item_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        tx.execute(
+            "DELETE FROM agent_card_sessions WHERE project_id = ?1 AND agent = ?2 AND item_id = ?3",
+            params![key.project_id, key.agent.as_str(), item_id],
+        )?;
+        tx.commit()?;
+        Ok(session_id)
     }
 
     pub fn clear_agent_session(&self, key: &SessionKey) -> Result<(), DbError> {
@@ -68,11 +112,12 @@ impl Db {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
         let stored: Vec<String> = tx
-            .prepare("SELECT DISTINCT agent FROM agent_sessions")?
+            .prepare("SELECT agent FROM agent_sessions UNION SELECT agent FROM agent_card_sessions")?
             .query_map([], |row| row.get(0))?
             .collect::<Result<_, _>>()?;
         for id in stored.iter().filter(|id| is_agent_or_replica(id, agent)) {
             tx.execute("DELETE FROM agent_sessions WHERE agent = ?1", params![id])?;
+            tx.execute("DELETE FROM agent_card_sessions WHERE agent = ?1", params![id])?;
         }
         tx.commit()?;
         Ok(())

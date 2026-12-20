@@ -116,6 +116,10 @@ impl Db {
                         params![project_id, agent],
                     )?;
                     tx.execute(
+                        "DELETE FROM agent_card_sessions WHERE project_id = ?1 AND agent = ?2",
+                        params![project_id, agent],
+                    )?;
+                    tx.execute(
                         "DELETE FROM turn_work_steps WHERE project_id = ?1 AND agent = ?2",
                         params![project_id, agent],
                     )?;
@@ -165,6 +169,10 @@ impl Db {
                 tx.execute("DELETE FROM messages WHERE project_id = ?1", [project_id])?;
                 tx.execute(
                     "DELETE FROM agent_sessions WHERE project_id = ?1",
+                    [project_id],
+                )?;
+                tx.execute(
+                    "DELETE FROM agent_card_sessions WHERE project_id = ?1",
                     [project_id],
                 )?;
                 tx.execute(
