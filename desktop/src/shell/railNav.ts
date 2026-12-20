@@ -196,6 +196,12 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
 
 export const VISIBLE_PROJECT_TOOLS: readonly RailItem[] = PROJECT_TOOLS.filter((item) => !item.hidden)
 
+const GIT_ONLY_PAGES: ReadonlySet<AppPage> = new Set(['diff'])
+
+export function projectToolsFor(hasGit: boolean): readonly RailItem[] {
+  return hasGit ? VISIBLE_PROJECT_TOOLS : VISIBLE_PROJECT_TOOLS.filter((item) => !GIT_ONLY_PAGES.has(item.page))
+}
+
 const PROJECT_PAGES: ReadonlySet<AppPage> = new Set(PROJECT_TOOLS.map((item) => item.page))
 
 export function isProjectPage(page: AppPage): boolean {

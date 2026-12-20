@@ -75,6 +75,10 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     return [...roots]
   })
   const git = useGitStatus(context, otherScopeRoots)
+  const hasGit = computed(() => available.value && git.isGitRepo.value)
+  watch(hasGit, (ready) => {
+    if (!ready) onlyChanged.value = false
+  })
   const activeFile = useActiveFile(context)
   const editor = useEditorLayout()
   const tabs = useOpenFiles(activeFile, editor)
@@ -275,6 +279,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     contextLabel,
     branch: git.branch,
     isGitRepo: git.isGitRepo,
+    hasGit,
     childrenByDir: directories.childrenByDir,
     expandedDirs: directories.expandedDirs,
     loadingDirs: directories.loadingDirs,

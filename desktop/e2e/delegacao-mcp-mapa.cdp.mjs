@@ -6,13 +6,13 @@
 import { join } from 'node:path'
 import { createCdp, sleep } from './cdp-comum.mjs'
 import { createKit } from './apoio-fases.mjs'
-import { createApoio } from './orq-aceite-comum.mjs'
+import { createApoio, DELEGATE_BRIEF } from './orq-aceite-comum.mjs'
 
 const [COMMAND, PHASE] = process.argv.slice(2)
 const IDENTIFIER = 'com.vokia.desktop.e2eorq9'
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-delegacao-mcp-mapa'
 const SETTLE_MS = 1500
-const TOOL_OK = 'Delegação registrada. Termine a resposta agora.'
+const TOOL_OK = 'Delegação registrada.'
 
 const kit = createKit({
   identifier: IDENTIFIER,
@@ -36,29 +36,29 @@ async function run() {
   const [leaderName, targetName, reviewerName] = [nameOf(leader), nameOf(target), nameOf(reviewer)]
   check('preparo: mapa ligado com Liderança → Implementação e um revisor sem seta de entrada', Boolean(leaderName && targetName && reviewerName), { leaderName, targetName, reviewerName })
 
-  const allowed = await apoio.sendAndWait(projectId, leader, tool('delegate', { agent: targetName, request: 'responda feito' }))
+  const allowed = await apoio.sendAndWait(projectId, leader, tool('delegate', { agent: targetName, task: 'responda feito', ...DELEGATE_BRIEF }))
   await sleep(SETTLE_MS)
-  const leaderCall = apoio.agentCalls().find((call) => call.role.startsWith(`You are ${leaderName},`) && call.reply?.includes('delegate'))
+  const leaderCall = apoio.agentCalls().find((call) => apoio.isAgent(call, leaderName) && call.reply?.includes('delegate'))
   check('destino permitido: a ferramenta responde "Delegação registrada" ao líder', allowed.idle && leaderCall?.reply?.includes(TOOL_OK), leaderCall?.reply)
-  const delivered = apoio.agentCalls().filter((call) => call.role.startsWith(`You are ${targetName},`) && call.message.includes('responda feito'))
+  const delivered = apoio.agentCalls().filter((call) => apoio.isAgent(call, targetName) && call.message.includes('responda feito'))
   check('destino permitido: o agente da camada Implementação recebeu o pedido', delivered.length >= 1, apoio.agentCalls().map((call) => call.role.slice(0, 14)))
-  const moves = await apoio.ok('list_movements', { projectId })
+  const moves = await apoio.movements(projectId, leader)
   const first = moves.at(-1)
   check('destino permitido: a passagem líder → implementador foi registrada com camadas e ação do mapa', moves.length === 1 && first.fromAgent === leader && first.toAgent === target && first.fromLayer === 'lideranca' && first.toLayer === 'implementacao' && first.action === 'delegar', moves)
 
   const callsBefore = apoio.agentCalls().length
-  const refused = await apoio.sendAndWait(projectId, leader, tool('delegate', { agent: reviewerName, request: 'revise já' }))
+  const refused = await apoio.sendAndWait(projectId, leader, tool('delegate', { agent: reviewerName, task: 'revise já', ...DELEGATE_BRIEF }))
   await sleep(SETTLE_MS)
   const newCalls = apoio.agentCalls().slice(callsBefore)
-  const refusal = newCalls.find((call) => call.role.startsWith(`You are ${leaderName},`))?.reply ?? ''
+  const refusal = newCalls.find((call) => apoio.isAgent(call, leaderName))?.reply ?? ''
   const listed = refusal.split('Destinos permitidos:')[1] ?? ''
-  check('destino sem regra: a ferramenta recusa com a frase do mapa e a camada de origem', refused.idle && refusal.includes(`${reviewerName} não é um destino permitido para a camada Liderança.`), refusal)
+  check('destino sem regra: a ferramenta recusa com a frase do mapa e o agente de origem', refused.idle && refusal.includes(`${reviewerName} não é um destino permitido para ${leaderName}.`), refusal)
   check('destino sem regra: a recusa lista os destinos permitidos (o implementador) e não o revisor', listed.includes(targetName) && !listed.includes(reviewerName), listed)
-  check('destino sem regra: o revisor nunca foi chamado e nenhuma passagem nova foi registrada', newCalls.every((call) => !call.role.startsWith(`You are ${reviewerName},`)) && (await apoio.ok('list_movements', { projectId })).length === 1, newCalls.map((call) => call.role.slice(0, 14)))
+  check('destino sem regra: o revisor nunca foi chamado e nenhuma passagem nova foi registrada', newCalls.every((call) => !apoio.isAgent(call, reviewerName)) && (await apoio.movements(projectId, leader)).length === 1, newCalls.map((call) => call.role.slice(0, 14)))
 
-  const wrongEvent = await apoio.sendAndWait(projectId, leader, tool('delegate', { agent: targetName, request: 'corrija', event: 'testes_falharam' }))
+  const wrongEvent = await apoio.sendAndWait(projectId, leader, tool('delegate', { agent: targetName, task: 'corrija', ...DELEGATE_BRIEF, event: 'testes_falharam' }))
   await sleep(SETTLE_MS)
-  const eventReply = apoio.agentCalls().findLast((call) => call.role.startsWith(`You are ${leaderName},`))?.reply ?? ''
+  const eventReply = apoio.agentCalls().findLast((call) => apoio.isAgent(call, leaderName))?.reply ?? ''
   check('evento fora do par: a ferramenta recusa citando o evento e o par', wrongEvent.idle && eventReply.includes(`O evento testes_falharam não é permitido de ${leaderName} para ${targetName}.`), eventReply)
 }
 

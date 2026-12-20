@@ -7,7 +7,7 @@
 // réplica não visível na lista da tela, instâncias que não se sobrepõem no tempo.
 import { createCdp, sleep, waitUntil } from './cdp-comum.mjs'
 import { createKit } from './apoio-fases.mjs'
-import { createApoio, STEP_TIMEOUT_MS } from './orq-aceite-comum.mjs'
+import { createApoio, DELEGATE_BRIEF, STEP_TIMEOUT_MS } from './orq-aceite-comum.mjs'
 import { STORE } from './store-acessor.mjs'
 
 const [COMMAND, PHASE] = process.argv.slice(2)
@@ -19,7 +19,11 @@ const SETTLE_MS = 1500
 const IDLE_STATE = 'idle'
 const COPIES_TIMEOUT_MS = 5000
 const NAVIGATION_TIMEOUT_MS = 15000
-const CONVERSATIONS_TITLE = 'Conversas'
+const WORK_ITEM_TITLES = ['Trabalho A', 'Trabalho B']
+// A linha do agente ocupado mostra "enviando" e depois "pensando"; o teste pode amostrar qualquer um dos dois.
+const BUSY_ROW_RE = /pensando|enviando/
+const AGENTS_TAB_LABEL = 'Agentes'
+const CONVERSATIONS_PAGE = 'conversas'
 
 const kit = createKit({
   identifier: IDENTIFIER,
@@ -48,15 +52,19 @@ async function run() {
   const replica = `${base}-2`
   const baseName = nameOf(base)
   const rows = await apoio.ok('get_orchestration', { projectId })
-  check('preparo: max_instances = 2 gravado para o agente base e a seta é de execução paralela', rows.placements.find((p) => p.agentId === base)?.maxInstances === 2 && rows.rules[0]?.execMode === 'paralelo', rows.placements)
+  check('preparo: max_instances = 2 gravado para o agente base e a seta é de execução paralela', rows.placements.find((p) => p.agentId === base)?.maxInstances === 2 && rows.edges.find((edge) => edge.fromNode === leader && edge.toNode === base)?.syncMode === 'assincrona', rows.placements)
 
   const onConversations = await waitUntil(async () => {
     await evaluate(`${STORE('projects')}.load()`)
     await evaluate(`${STORE('navigation')}.goTo('conversas')`)
-    return (await evaluate(`document.querySelector('h1')?.innerText`)) === CONVERSATIONS_TITLE ? true : null
+    return (await evaluate(`${STORE('navigation')}.page`)) === CONVERSATIONS_PAGE ? true : null
   }, NAVIGATION_TIMEOUT_MS)
-  check('a tela de Conversas (lista de agentes) está aberta durante o teste', onConversations === true, await evaluate(`document.querySelector('h1')?.innerText`))
-  const request = `ferramentas ${JSON.stringify([['delegate', { agent: baseName, request: WORK_REQUEST }], ['delegate', { agent: baseName, request: WORK_REQUEST }]])}`
+  // A lista de agentes (com as cópias) fica na aba Agentes da barra lateral; a aba Canais abre primeiro.
+  await evaluate(`[...document.querySelectorAll('aside [role=tab]')].find((tab) => tab.innerText.startsWith(${JSON.stringify(AGENTS_TAB_LABEL)}))?.click()`)
+  check('a tela de Conversas (lista de agentes) está aberta durante o teste', onConversations === true, await evaluate(`${STORE('navigation')}.page`))
+  // Duas delegações ao mesmo agente só são duas se tiverem itens diferentes: o mesmo tipo e item na resposta vira uma só.
+  const items = await Promise.all(WORK_ITEM_TITLES.map((title) => apoio.ok('create_backlog_item', { projectId, request: { title, description: null, origin: 'usuario', links: [] } })))
+  const request = `ferramentas ${JSON.stringify([...items.map((item) => ['delegate', { agent: baseName, task: WORK_REQUEST, item_id: item.id, ...DELEGATE_BRIEF }])])}`
   const trail = []
   const sent = invoke('send_request', { text: request, to: leader, projectId, runId: null, itemId: null })
   const together = await waitUntil(async () => {
@@ -71,12 +79,12 @@ async function run() {
     return sample.copies.length === 1 && sample.baseRow !== null ? sample : null
   }, COPIES_TIMEOUT_MS)
   const diagnosis = withCopies ?? { trail: trail.slice(0, 12), sample: await evaluate(snapshotJs(base, replica, `${baseName} 2`, baseName)), backendCopies: (await invoke('list_agent_copies', { projectId })).ok, store: await evaluate(`${STORE('agentCopies')}?.copies ?? null`), h1: await evaluate(`document.querySelector('h1')?.innerText ?? null`), nav: await evaluate(`${STORE('navigation')}.current ?? Object.keys(${STORE('navigation')}.$state)`), aside: await evaluate(`document.querySelector('aside')?.innerText.slice(0, 300) ?? null`), stores: await evaluate(`[...document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.keys()]`), lists: await evaluate(`[...document.querySelectorAll('ul')].map((ul) => ul.getAttribute('aria-label'))`) }
-  check('na tela, a linha do agente base mostra "1 cópia" e a lista "Cópias de <base>" traz a Cópia 2 enquanto as duas trabalham', withCopies !== null && withCopies.baseRow.includes('1 cópia') && withCopies.baseRow.includes('pensando') && withCopies.copies[0].startsWith('Cópia 2'), diagnosis)
+  check('na tela, a linha do agente base mostra "1 cópia" e a lista "Cópias de <base>" traz a cópia "<base> 2" enquanto as duas trabalham', withCopies !== null && withCopies.baseRow.includes('1 cópia') && BUSY_ROW_RE.test(withCopies.baseRow) && withCopies.copies[0].startsWith(`${baseName} 2`), diagnosis)
   await sent
   await waitUntil(async () => ((await evaluate(`Object.values(${STORE('team')}.states).every((state) => state === '${IDLE_STATE}')`)) ? true : null), STEP_TIMEOUT_MS)
   await sleep(SETTLE_MS)
 
-  const calls = apoio.agentCalls().filter((call) => call.role.startsWith(`You are ${baseName},`) && call.message.includes(WORK_REQUEST))
+  const calls = apoio.agentCalls().filter((call) => apoio.isAgent(call, baseName) && call.message.includes(WORK_REQUEST))
   const pids = [...new Set(calls.map((call) => call.pid))]
   check('duas sessões distintas (dois processos) atenderam as duas delegações', pids.length === 2, calls.map((call) => [call.pid, call.session_id]))
   const [first, second] = pids.map((pid) => calls.find((call) => call.pid === pid))

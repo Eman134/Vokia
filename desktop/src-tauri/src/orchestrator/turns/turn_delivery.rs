@@ -1,5 +1,6 @@
 use crate::agents::Agent;
 use crate::events::{AgentState, GoalState, Speaker};
+use crate::mcp::SlotDecision;
 use crate::orchestration::policy;
 use crate::orchestration::snapshot::{placement_of, ACTION_CONSULT};
 use crate::state::{Batch, RequestContext};
@@ -24,10 +25,7 @@ use super::turn_routing::Routed;
 impl TurnLoop<'_, '_> {
     pub(super) async fn handle_reply(&mut self, mut read: ReadTurn) -> Result<Option<TaskOutcome>, FlowError> {
         if let Some(decision) = read.raised.take() {
-            let shown = Some(read.visible.clone()).filter(|shown| !shown.is_empty());
-            let shown = with_confirmations(shown, &read.confirmations).unwrap_or_default();
-            let attachments = read.attachments.take();
-            return raise_decision(self.exchange, self.transcript, &self.turn, decision, shown, attachments).map(Some);
+            return self.raise_with_delegations(decision, read).await;
         }
         let routed = self.route(&mut read)?;
         if !read.rejected.is_empty() {
@@ -35,6 +33,32 @@ impl TurnLoop<'_, '_> {
         }
         self.rejections = 0;
         self.deliver(read, routed).await
+    }
+
+    // Pergunta e delegação no mesmo turno valem as duas: a delegação segue como pedido comum (mesma política do
+    // mapa) e só a decisão espera o usuário. Recusa da delegação volta ao agente em vez de sumir com ela.
+    async fn raise_with_delegations(&mut self, decision: SlotDecision, mut read: ReadTurn) -> Result<Option<TaskOutcome>, FlowError> {
+        let routed = self.route(&mut read)?;
+        if !read.rejected.is_empty() {
+            return self.reject(&mut read).await;
+        }
+        self.rejections = 0;
+        let Routed { notices, serial, mut parallel, escalation } = routed;
+        parallel.extend(serial);
+        self.send_notices(notices, &read.attachments)?;
+        if !parallel.is_empty() {
+            self.counters.promote();
+            let line_item = self.exchange.item_id.map(str::to_string);
+            self.fan_out(parallel, line_item.as_deref(), false, None, &mut read.attachments)?;
+        }
+        if let Some(motive) = escalation {
+            let attachments = read.attachments.take();
+            return escalate_limit(self.exchange, self.transcript, &self.turn, motive, read.visible, attachments).map(Some);
+        }
+        let shown = Some(read.visible.clone()).filter(|shown| !shown.is_empty());
+        let shown = with_confirmations(shown, &read.confirmations).unwrap_or_default();
+        let attachments = read.attachments.take();
+        raise_decision(self.exchange, self.transcript, &self.turn, decision, shown, attachments).map(Some)
     }
 
     async fn deliver(&mut self, read: ReadTurn, routed: Routed) -> Result<Option<TaskOutcome>, FlowError> {

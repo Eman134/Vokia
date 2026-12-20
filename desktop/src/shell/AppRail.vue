@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import {
   PAGE_LABELS,
   PROJECT_LIST_PAGE,
-  VISIBLE_PROJECT_TOOLS,
+  projectToolsFor,
   RAIL_COLLAPSED_WIDTH,
   RAIL_EXPANDED_WIDTH,
   VISIBLE_WORKSPACE_ITEMS,
@@ -397,7 +397,7 @@ function toggleProject(project: Project) {
           <div class="flex min-h-0 flex-col gap-0.5 overflow-hidden">
             <div class="mx-2 my-0.5 h-px bg-line/60" aria-hidden="true" />
             <button
-              v-for="item in VISIBLE_PROJECT_TOOLS"
+              v-for="item in projectToolsFor(project.id === projectsStore.selected?.id && workspaceTree.hasGit)"
               :key="item.page"
               type="button"
               :class="[itemSize, isActiveSubpage(project.name, item.page) ? ITEM_ON : ITEM_OFF]"

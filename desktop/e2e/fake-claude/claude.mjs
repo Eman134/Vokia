@@ -40,6 +40,8 @@ const ENV_SEEN = {
 const SESSIONS_DIR = join(FAKE_DIR ?? '', 'sessoes')
 const SESSIONS_LOG_PATH = join(FAKE_DIR ?? '', 'fake-sessions.jsonl')
 const RESUME_FAILURES_PATH = join(FAKE_DIR ?? '', 'resume-failures.count')
+// Delegação com brief: o pedido do ajudante vai na primeira linha do bloco <tarefa>.
+const TASK_BLOCK_RE = /<tarefa[^>]*>\n(.*)\n/
 const INSTRUCTION_RE = /^(?:instruction|request): (.*)$/m
 const USER_REQUEST_PREFIX = 'Pedido do usuário: '
 const REQUEST_LINE_RE = /^(?:goal|instruction|request): (.*)$/gm
@@ -457,7 +459,7 @@ async function saveToolsList() {
 }
 
 async function sessionReply(session, message, nextLine, state) {
-  const request = (INSTRUCTION_RE.exec(message)?.[1] ?? message).replace(USER_REQUEST_PREFIX, '')
+  const request = (TASK_BLOCK_RE.exec(message)?.[1] ?? INSTRUCTION_RE.exec(message)?.[1] ?? message).replace(USER_REQUEST_PREFIX, '')
   const data = JSON.parse(readFileSync(sessionFile(session), 'utf8'))
   const remember = REMEMBER_RE.exec(request)
   if (remember !== null) {

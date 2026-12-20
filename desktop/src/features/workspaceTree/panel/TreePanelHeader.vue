@@ -19,7 +19,7 @@ const tree = useWorkspaceTree()
 
     <div class="flex shrink-0 items-center gap-0.5">
       <button
-        v-if="tree.panelCategory === 'arquivos'"
+        v-if="tree.panelCategory === 'arquivos' && tree.hasGit"
         type="button"
         class="relative"
         :class="[ICON_BTN_CLASSES, tree.onlyChanged ? ICON_BTN_ACTIVE_CLASSES : '']"
