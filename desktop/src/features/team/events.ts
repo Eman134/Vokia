@@ -17,7 +17,7 @@ import type {
 import type { VokiaError, VokiaMessage } from './eventTypes/messageTypes'
 import type { VokiaBatchProgress, VokiaConsoleLine, VokiaContextCompacted, VokiaDecision, VokiaDecisionResolved, VokiaEconomyLevelChanged, VokiaGoalState, VokiaRequestSettled, VokiaStepRouted, VokiaTaskCardUpdated, VokiaTaskResult, VokiaTaskStage } from './eventTypes/orchestrationTypes'
 import type { VokiaExecutionModeChanged, VokiaPermission, VokiaPermissionByRule, VokiaPermissionClosed } from './eventTypes/permissionTypes'
-import type { VokiaModelUnavailable, VokiaPlanUsage, VokiaProviderDisabled, VokiaProviderUsageUpdated, VokiaProvidersChanged, VokiaTemporaryOverridesChanged, VokiaUsageLimit, VokiaUsageLimitFailed } from './eventTypes/usageTypes'
+import type { VokiaModelUnavailable, VokiaPlanUsage, VokiaAgentRunningOn, VokiaProviderDisabled, VokiaProviderUsageUpdated, VokiaProvidersChanged, VokiaTemporaryOverridesChanged, VokiaUsageLimit, VokiaUsageLimitFailed } from './eventTypes/usageTypes'
 
 export const VOKIA_EVENT = 'vokia://event'
 
@@ -58,6 +58,7 @@ export type VokiaEvent =
   | VokiaTaskStage
   | VokiaTaskCardUpdated
   | VokiaTemporaryOverridesChanged
+  | VokiaAgentRunningOn
   | VokiaModelUnavailable
   | VokiaProviderDisabled
   | VokiaProvidersChanged

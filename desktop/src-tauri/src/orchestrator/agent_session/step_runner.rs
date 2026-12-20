@@ -184,6 +184,15 @@ impl<'a> StepRunner<'a> {
             &current_provider,
         );
         let run = CandidateRun { candidate, idx, has_backup, current_provider, previous_provider };
+        let _ = emit(
+            self.exchange.app,
+            VokiaEvent::AgentRunningOn {
+                project_id: self.project_id(),
+                agent: self.agent.clone(),
+                cli: candidate.cli.clone(),
+                model: candidate.model.clone(),
+            },
+        );
         let handoff = self
             .prepare_session(&mut held, &mut call, &run, failover.reason, stored_session.is_some())
             .await?;

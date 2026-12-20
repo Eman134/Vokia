@@ -504,6 +504,14 @@ pub enum VokiaEvent {
         agent: Agent,
         name: String,
     },
+    // Provedor e modelo do candidato que de fato começa o turno: o perfil do agente não diz isso quando há fallback.
+    #[serde(rename_all = "camelCase")]
+    AgentRunningOn {
+        project_id: i64,
+        agent: Agent,
+        cli: String,
+        model: String,
+    },
     #[serde(rename_all = "camelCase")]
     TemporaryOverridesChanged {
         overrides: Vec<TemporaryOverride>,

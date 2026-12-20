@@ -245,7 +245,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     const expandedCommand = expandCommand(text)
     const prototypeRoute =
       scope === 'bar' && !expandedCommand ? prototypeBarRoute(usePrototypeEditor().barTarget, mention, text) : null
-    const { to, channelId, itemId } = prototypeRoute ? { to: prototypeRoute.to, channelId: GENERAL_CHANNEL_ID, itemId: null } : destination
+    const { to, channelId, itemId } = prototypeRoute ? { to: prototypeRoute.to, channelId: destination.channelId ?? GENERAL_CHANNEL_ID, itemId: null } : destination
     const pending = draft.value
     const pendingQuote = requests.pendingQuote
     // O watch do rascunho esvazia as menções confirmadas; guardá-las antes permite restaurá-las na falha.

@@ -123,6 +123,14 @@ export interface TemporaryOverride {
   expiresAt?: number | null
 }
 
+export interface VokiaAgentRunningOn {
+  type: 'agent-running-on'
+  projectId: number
+  agent: Agent
+  cli: string
+  model: string
+}
+
 export interface VokiaTemporaryOverridesChanged {
   type: 'temporary-overrides-changed'
   overrides: TemporaryOverride[]

@@ -13,6 +13,7 @@ import { useBacklog } from '../backlog/useBacklog'
 import { useRoster } from '../team/useRoster'
 import { useTurnPlans } from '../team/useTurnPlans'
 import TemporaryOverrideBadge from '../agents/TemporaryOverrideBadge.vue'
+import { useAgentRunningOn } from '../providers/useAgentRunningOn'
 import { useTemporaryOverrides } from '../providers/useTemporaryOverrides'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiIcon from '../../ui/UiIcon.vue'
@@ -44,6 +45,8 @@ const projects = useProjects()
 const feed = useFeed()
 const overrides = useTemporaryOverrides()
 const override = computed(() => overrides.byAgent(props.agent.id))
+const runningOn = useAgentRunningOn()
+const shownModel = computed(() => runningOn.of(props.agent.id)?.model || override.value?.model || props.agent.model)
 const stopping = ref(false)
 const now = ref(Date.now())
 
@@ -151,7 +154,7 @@ const label = computed(() => {
       <span class="font-semibold text-ink" :title="agent.name">{{ agent.name }}</span>
       <span v-if="agent.title || agent.role" class="text-small text-muted">{{ agent.title || agent.role }}</span>
       <time v-if="since !== undefined" class="text-small tabular-nums text-muted">{{ timeFormat.format(since) }}</time>
-      <span v-if="override?.model || agent.model" class="text-small text-muted">· {{ override?.model || agent.model }}</span>
+      <span v-if="shownModel" class="text-small text-muted">· {{ shownModel }}</span>
       <TemporaryOverrideBadge
         v-if="override"
         :override="override"

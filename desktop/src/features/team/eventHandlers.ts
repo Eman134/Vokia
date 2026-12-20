@@ -12,6 +12,7 @@ import { registerOrchestrationEvents } from '../orchestration/useOrchestration'
 import { registerAgentControlEvents } from '../panel/useAgentControl'
 import { registerActiveLlmEvents } from '../providers/useActiveLlm'
 import { registerProviderEvents } from '../providers/useProviders'
+import { registerAgentRunningOnEvents } from '../providers/useAgentRunningOn'
 import { registerTemporaryOverrideEvents } from '../providers/useTemporaryOverrides'
 import { registerEconomyEvents } from '../usage/useEconomy'
 import { registerUsageEvents } from '../usage/useUsage'
@@ -40,6 +41,7 @@ export function registerEventHandlers(): void {
   registerStepRouteEvents()
   registerTaskCardEvents()
   registerTemporaryOverrideEvents()
+  registerAgentRunningOnEvents()
   registerTurnPlanEvents()
   registerUsageEvents()
   registerUsageLimitEvents()
