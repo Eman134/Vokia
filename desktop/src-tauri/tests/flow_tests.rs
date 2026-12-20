@@ -697,6 +697,81 @@ mod parallel_improvements {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    fn queue_on(state: &AppState, agent: &Agent, items: &[&str]) {
+        let mut flow = state.flow.lock().unwrap();
+        let queue = flow
+            .pending
+            .entry(SessionKey { project_id: 1, agent: agent.clone() })
+            .or_default();
+        for item in items {
+            let context = RequestContext::new(None, Some((*item).to_string()), None);
+            queue.push_back(crate::state::QueuedJob::new(None, format!("pedido-{item}"), context));
+        }
+    }
+
+    fn run_card(state: &AppState, agent: &Agent, item: &str) {
+        let mut flow = state.flow.lock().unwrap();
+        flow.pending.entry(SessionKey { project_id: 1, agent: agent.clone() }).or_default();
+        flow.running.insert(SessionKey { project_id: 1, agent: agent.clone() }, item.to_string());
+    }
+
+    #[test]
+    fn replica_nao_rouba_pedido_de_card_que_o_base_executa_mas_leva_o_de_outro_card() {
+        let (app, dir) = setup();
+        let state = app.state::<AppState>();
+        let lumen = agent("lumen");
+        let lumen_2 = replica_id(&lumen, 2);
+        run_card(&state, &lumen, "A");
+        queue_on(&state, &lumen, &["A", "B", "A"]);
+        queue_on(&state, &lumen_2, &[]);
+
+        let stolen = next_job(&state, SessionKey { project_id: 1, agent: lumen_2 })
+            .expect("next_job")
+            .expect("o pedido do card B deveria sair do fim da fila");
+        assert_eq!(stolen.text, "pedido-B");
+        let flow = state.flow.lock().unwrap();
+        let left: Vec<_> = flow.pending[&SessionKey { project_id: 1, agent: lumen }].iter().map(|job| job.text.as_str()).collect();
+        assert_eq!(left, ["pedido-A", "pedido-A"], "os pedidos do card A seguem em ordem com o dono");
+        drop(flow);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn replica_ociosa_nao_leva_nada_quando_so_ha_pedidos_do_card_do_dono() {
+        let (app, dir) = setup();
+        let state = app.state::<AppState>();
+        let lumen = agent("lumen");
+        let lumen_2 = replica_id(&lumen, 2);
+        run_card(&state, &lumen, "A");
+        queue_on(&state, &lumen, &["A", "A"]);
+        queue_on(&state, &lumen_2, &[]);
+
+        let none = next_job(&state, SessionKey { project_id: 1, agent: lumen_2.clone() }).expect("next_job");
+        assert!(none.is_none());
+        let flow = state.flow.lock().unwrap();
+        assert!(!flow.pending.contains_key(&SessionKey { project_id: 1, agent: lumen_2 }), "réplica sem trabalho encerra a sessão");
+        assert_eq!(flow.pending[&SessionKey { project_id: 1, agent: lumen }].len(), 2);
+        drop(flow);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn dono_do_card_continua_pegando_seus_pedidos_do_inicio_da_fila_do_base() {
+        let (app, dir) = setup();
+        let state = app.state::<AppState>();
+        let lumen = agent("lumen");
+        let lumen_2 = replica_id(&lumen, 2);
+        run_card(&state, &lumen_2, "A");
+        queue_on(&state, &lumen, &["A", "B"]);
+        queue_on(&state, &lumen_2, &[]);
+
+        let taken = next_job(&state, SessionKey { project_id: 1, agent: lumen_2 })
+            .expect("next_job")
+            .expect("o dono pega o próprio card");
+        assert_eq!(taken.text, "pedido-A");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn agente_em_waiting_nao_consome_vaga_de_max_parallel() {
         let (app, dir) = setup();

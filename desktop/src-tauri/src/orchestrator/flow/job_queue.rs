@@ -6,7 +6,7 @@ use crate::agents::{replica_of, Agent};
 use crate::db::{Db, DbState};
 use crate::i18n::Locale;
 use crate::session_key::SessionKey;
-use crate::state::{AppState, QueuedJob, RequestContext};
+use crate::state::{AppState, FlowQueue, QueuedJob, RequestContext};
 
 use super::super::error::FlowError;
 
@@ -84,6 +84,36 @@ fn take_next_turn(deque: &mut VecDeque<QueuedJob>, out: &mut Vec<QueuedJob>) {
     }
 }
 
+// Card que outra instância já executa fica na fila do dono: roubar o pedido abriria uma segunda sessão do mesmo card
+// em outro worktree e sem o contexto dele.
+fn card_runs_elsewhere(flow: &FlowQueue, thief: &SessionKey, item_id: Option<&str>) -> bool {
+    let Some(item_id) = item_id else {
+        return false;
+    };
+    flow.running
+        .iter()
+        .any(|(key, running)| key != thief && key.project_id == thief.project_id && running == item_id)
+}
+
+// A réplica ociosa leva o primeiro pedido da fila do base que não seja de card já executado por outra instância;
+// os pedidos do card ocupado seguem em ordem na fila do dono.
+fn steal_from_base(flow: &mut FlowQueue, thief: &SessionKey, base: &SessionKey, out: &mut Vec<QueuedJob>) {
+    let Some(index) = flow.pending.get(base).and_then(|deque| {
+        deque
+            .iter()
+            .position(|job| !card_runs_elsewhere(flow, thief, job.context.item_id.as_deref()))
+    }) else {
+        return;
+    };
+    if index == 0 {
+        if let Some(deque) = flow.pending.get_mut(base) {
+            take_next_turn(deque, out);
+        }
+    } else if let Some(job) = flow.pending.get_mut(base).and_then(|deque| deque.remove(index)) {
+        out.push(job);
+    }
+}
+
 // Fila vazia encerra a sessão: a chave sai de pending/running e as delegações dela deixam de valer.
 pub(super) fn drain_next_jobs_with_db(
     db: Option<&Db>,
@@ -102,8 +132,8 @@ pub(super) fn drain_next_jobs_with_db(
                 project_id: key.project_id,
                 agent,
             });
-        if let Some(deque) = base_key.and_then(|base_key| flow.pending.get_mut(&base_key)) {
-            take_next_turn(deque, &mut drained);
+        if let Some(base_key) = base_key {
+            steal_from_base(&mut flow, &key, &base_key, &mut drained);
         }
     }
     if drained.is_empty() {
