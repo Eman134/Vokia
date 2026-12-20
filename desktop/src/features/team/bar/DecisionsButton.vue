@@ -9,6 +9,7 @@ import PanelShell from '../../panel/PanelShell.vue'
 import UiButton from '../../../ui/UiButton.vue'
 
 const props = defineProps<{ expanded: boolean }>()
+const emit = defineEmits<{ crowded: [crowded: boolean] }>()
 
 const statusStore = useTeamStatus()
 const decisions = useDecisions()
@@ -66,6 +67,6 @@ const showDecisionsButton = computed(
         <path d="M2.5 3.5h11v6h-3l-1 2h-3l-1-2h-3z" />
       </svg>
     </UiButton>
-    <PanelShell v-if="expanded" placement="icon" />
+    <PanelShell v-if="expanded" placement="icon" @shifted="emit('crowded', $event)" />
   </div>
 </template>

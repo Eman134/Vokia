@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import NowPanel from './NowPanel.vue'
 import { useFeed } from '../team/useFeed'
@@ -8,6 +8,7 @@ import { useDecisions } from '../decisions/useDecisions'
 import { usePanelTab, type PanelTab } from './usePanelTab'
 
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { useViewportClamp } from '../../ui/useViewportClamp'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 interface TabEntry {
   id: PanelTab
@@ -25,11 +26,16 @@ const PLACEMENT_CLASSES = {
 } as const
 
 withDefaults(defineProps<{ placement?: keyof typeof PLACEMENT_CLASSES }>(), { placement: 'center' })
+// Recuou para a esquerda para caber na janela: passa a cobrir o que abre à esquerda do ícone.
+const emit = defineEmits<{ shifted: [shifted: boolean] }>()
 
 const { t } = useI18n()
 const decisions = useDecisions()
 const feed = useFeed()
 const panelTab = usePanelTab()
+const panel = ref<HTMLElement>()
+const clamp = useViewportClamp(panel)
+watch(() => clamp.shift.value < 0, (shifted) => emit('shifted', shifted))
 const tabs = computed<TabEntry[]>(() => [
   { id: 'decisoes', label: t('decisions.panelTitle'), count: decisions.pendingCount },
   { id: 'agora', label: t('panel.nowTab'), count: feed.activeAgents.length },
@@ -51,9 +57,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <section
     v-if="decisions.open"
+    ref="panel"
     :aria-label="t('decisions.panelTitle')"
     data-testid="decision-panel"
     :class="[PANEL_BASE_CLASSES, PLACEMENT_CLASSES[placement]]"
+    :style="clamp.style.value"
   >
     <div class="mb-2 flex items-center justify-between gap-2">
       <div role="tablist" class="flex gap-3">

@@ -39,6 +39,7 @@ import { useLearningSuggestions } from '../memory/useLearningSuggestions'
 import { useComposerSubmit } from './bar/useComposerSubmit'
 import { hasComposerContent, showsInlinePermission } from './bar/inlinePermission'
 import { usePageActions } from './bar/usePageActions'
+import { useBarPopovers } from './bar/useBarPopovers'
 import { listenFileDrops } from '../attachments/attachmentsApi'
 import SubActionsBar from './bar/SubActionsBar.vue'
 
@@ -73,11 +74,7 @@ const collapsing = ref(false)
 let collapseTimer: ReturnType<typeof setTimeout> | undefined
 let hoverLingerTimer: ReturnType<typeof setTimeout> | undefined
 const focusWithin = ref(false)
-const queueOpen = ref(false)
-const memoryOpen = ref(false)
-const menuOpen = ref(false)
-const modeOpen = ref(false)
-const agentPickerOpen = ref(false)
+const { queueOpen, memoryOpen, menuOpen, modeOpen, agentPickerOpen, decisionsCrowded } = useBarPopovers()
 const fieldHandoff = ref<FieldSelection | null>(null)
 const promptModalOpen = ref(false)
 const dictating = ref(false)
@@ -171,65 +168,16 @@ const pillWidthClass = computed(() => {
   return flow.active ? CONTENT_WIDTH_CLASS : COMPACT_WIDTH_CLASS
 })
 
+watch([expanded, memoryOpen], ([isExpanded, isOpen]) => {
+  if (!isExpanded && isOpen) memoryOpen.value = false
+})
+
 // Sem isto o rótulo é cortado com "…" nos quadros em que a pílula já está mais estreita que o texto.
 watch(pillExpanded, (active) => {
   clearTimeout(collapseTimer)
   collapsing.value = !active
   if (!active) {
     collapseTimer = setTimeout(() => (collapsing.value = false), COLLAPSE_MS)
-  }
-})
-
-watch([expanded, memoryOpen], ([isExpanded, isOpen]) => {
-  if (!isExpanded && isOpen) memoryOpen.value = false
-})
-
-watch(
-  () => decisions.open,
-  (open) => {
-    if (open) queueOpen.value = false
-  },
-)
-
-watch(menuOpen, (open) => {
-  if (open) {
-    queueOpen.value = false
-    memoryOpen.value = false
-    modeOpen.value = false
-    agentPickerOpen.value = false
-  }
-})
-
-watch(queueOpen, (open) => {
-  if (open) {
-    decisions.setOpen(false)
-    memoryOpen.value = false
-    modeOpen.value = false
-    agentPickerOpen.value = false
-  }
-})
-
-watch(memoryOpen, (open) => {
-  if (open) {
-    queueOpen.value = false
-    modeOpen.value = false
-    agentPickerOpen.value = false
-  }
-})
-
-watch(modeOpen, (open) => {
-  if (open) {
-    queueOpen.value = false
-    memoryOpen.value = false
-    agentPickerOpen.value = false
-  }
-})
-
-watch(agentPickerOpen, (open) => {
-  if (open) {
-    queueOpen.value = false
-    memoryOpen.value = false
-    modeOpen.value = false
   }
 })
 
@@ -374,7 +322,7 @@ function onPointerLeave(): void {
           </div>
           <div class="flex shrink-0 items-center gap-1">
             <MemorySuggestionsButton v-model:open="memoryOpen" />
-            <DecisionsButton :expanded="expanded" />
+            <DecisionsButton :expanded="expanded" @crowded="decisionsCrowded = $event" />
             <QueueButton v-model:open="queueOpen" />
             <button
               type="submit"
@@ -502,7 +450,7 @@ function onPointerLeave(): void {
           </button>
         </div>
         <MemorySuggestionsButton v-model:open="memoryOpen" />
-        <DecisionsButton :expanded="expanded" />
+        <DecisionsButton :expanded="expanded" @crowded="decisionsCrowded = $event" />
         <QueueButton v-model:open="queueOpen" />
       </template>
     </motion.form>
