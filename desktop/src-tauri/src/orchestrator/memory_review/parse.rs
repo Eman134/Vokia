@@ -12,6 +12,8 @@ pub struct ParsedMemoryOp {
     pub fact: Option<String>,
     #[serde(default)]
     pub rationale: Option<String>,
+    #[serde(default)]
+    pub category: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

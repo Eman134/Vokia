@@ -4,8 +4,8 @@ use std::path::Path;
 
 use crate::commands::learning::copied_source_refusal;
 use crate::db::{
-    Db, LearningSuggestion, MemoryOriginType, NewLearningSuggestion, NewProjectMemory,
-    ProjectMemory, SkillScope, SuggestionKind, SuggestionOperation,
+    category_or_infer, Db, LearningSuggestion, MemoryOriginType, NewLearningSuggestion, NewProjectMemory,
+    MemoryCategory, ProjectMemory, SkillScope, SuggestionKind, SuggestionOperation,
     SuggestionStatus, LEARNING_MODE_AUTO, LEARNING_MODE_OFF,
 };
 use crate::i18n::{self, Locale};
@@ -43,6 +43,7 @@ struct SuggestionDraft<'a> {
     content: &'a str,
     previous_content: Option<&'a str>,
     rationale: &'a str,
+    category: Option<MemoryCategory>,
 }
 
 struct AcceptedMemoryOp<'a> {
@@ -50,6 +51,7 @@ struct AcceptedMemoryOp<'a> {
     target_id: Option<&'a str>,
     fact: String,
     previous_fact: Option<String>,
+    category: MemoryCategory,
 }
 
 // Persiste a revisão conforme o modo (`ask` sugere, `auto` aplica), sem nunca tocar em memória manual ou fixada.
@@ -129,6 +131,7 @@ impl<'a> ReviewPersister<'a> {
             content: &accepted.fact,
             previous_content: accepted.previous_fact.as_deref(),
             rationale: mem_op.rationale.as_deref().unwrap_or(""),
+            category: Some(accepted.category),
         };
         if !self.is_auto {
             return self.record(draft, SuggestionStatus::Pending);
@@ -176,6 +179,7 @@ impl<'a> ReviewPersister<'a> {
             target_id,
             fact: fact.to_string(),
             previous_fact: previous_fact.map(str::to_string),
+            category: category_or_infer(mem_op.category.as_deref(), "", fact),
         })
     }
 
@@ -214,6 +218,7 @@ impl<'a> ReviewPersister<'a> {
                     origin_type: MemoryOriginType::Auto,
                     pinned: false,
                     author: self.provenance.source_agent,
+                    category: Some(accepted.category),
                     now_ms,
                 })
                 .is_ok(),
@@ -254,6 +259,7 @@ impl<'a> ReviewPersister<'a> {
             content: &valid_md,
             previous_content: existing_md.as_deref(),
             rationale: skill.rationale.as_deref().unwrap_or(""),
+            category: None,
         };
         if !self.is_auto {
             return self.record(draft, SuggestionStatus::Pending);
@@ -282,6 +288,7 @@ impl<'a> ReviewPersister<'a> {
                 content: draft.content,
                 previous_content: draft.previous_content,
                 rationale: draft.rationale,
+                category: draft.category,
                 source_agent,
                 source_card_id,
                 provider_id,

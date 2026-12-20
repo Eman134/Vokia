@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use super::category::MemoryCategory;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MemoryOriginType {
@@ -54,6 +56,7 @@ pub struct ProjectMemory {
     pub wing: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room: Option<String>,
+    pub category: MemoryCategory,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -77,6 +80,7 @@ pub struct NewProjectMemory<'a> {
     pub origin_type: MemoryOriginType,
     pub pinned: bool,
     pub author: Option<&'a str>,
+    pub category: Option<MemoryCategory>,
     pub now_ms: i64,
 }
 
@@ -204,6 +208,8 @@ pub struct LearningSuggestion {
     pub previous_content: Option<String>,
     pub rationale: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<MemoryCategory>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_agent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_card_id: Option<String>,
@@ -231,6 +237,7 @@ pub struct NewLearningSuggestion<'a> {
     pub content: &'a str,
     pub previous_content: Option<&'a str>,
     pub rationale: &'a str,
+    pub category: Option<MemoryCategory>,
     pub source_agent: Option<&'a str>,
     pub source_card_id: Option<&'a str>,
     pub provider_id: Option<&'a str>,

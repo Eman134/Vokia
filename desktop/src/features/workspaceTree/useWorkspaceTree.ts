@@ -113,10 +113,27 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     if (target) selectWorktreeScope(target.path)
   }
 
-  async function refreshAll(): Promise<void> {
-    if (!available.value) return
+  async function runRefresh(): Promise<void> {
     await Promise.all([git.refreshGitStatus(), ...directories.loadedDirs().map((dir) => directories.loadDir(dir))])
     if (activeFile.activeFilePath.value) await activeFile.reload(true)
+  }
+
+  // Poll, eventos do app e ações disparam refresh em rajada; cada um custa vários processos git. Um roda por vez
+  // e, enquanto roda, os pedidos novos viram uma única rodada seguinte, que ainda enxerga o que mudou depois do início.
+  let refreshInFlight: Promise<void> | null = null
+  let refreshTrailing: Promise<void> | null = null
+
+  function refreshAll(): Promise<void> {
+    if (!available.value) return Promise.resolve()
+    if (!refreshInFlight) {
+      refreshInFlight = runRefresh().finally(() => (refreshInFlight = null))
+      return refreshInFlight
+    }
+    refreshTrailing ??= refreshInFlight.then(() => {
+      refreshTrailing = null
+      return refreshAll()
+    })
+    return refreshTrailing
   }
 
   let refreshTimer: ReturnType<typeof setTimeout> | null = null

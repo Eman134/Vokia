@@ -1,5 +1,6 @@
 use rusqlite::{params, OptionalExtension};
 
+use super::category::{category_or_infer, MemoryCategory};
 use super::model::{MemoryOriginType, NewProjectMemory, ProjectMemory};
 use super::super::connection::Db;
 use super::super::error::DbError;
@@ -41,11 +42,15 @@ pub fn infer_wing_and_room(source: &str, fact: &str) -> (String, String) {
 pub(super) fn decode_memory_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ProjectMemory> {
     let origin_raw: String = row.get(4)?;
     let pinned_int: i64 = row.get(5)?;
+    let fact: String = row.get(2)?;
+    let source: String = row.get(3)?;
+    let category_raw: Option<String> = row.get(14)?;
     Ok(ProjectMemory {
         id: row.get(0)?,
         project_id: row.get(1)?,
-        fact: row.get(2)?,
-        source: row.get(3)?,
+        category: category_or_infer(category_raw.as_deref(), &source, &fact),
+        fact,
+        source,
         origin_type: MemoryOriginType::parse(&origin_raw),
         pinned: pinned_int != 0,
         author: row.get(6)?,
@@ -64,7 +69,7 @@ impl Db {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
             "SELECT id, project_id, fact, source, origin_type, pinned, author, \
-                    valid_from, valid_until, superseded_by, wing, room, created_at, updated_at \
+                    valid_from, valid_until, superseded_by, wing, room, created_at, updated_at, category \
              FROM project_memories \
              WHERE project_id = ?1 \
              ORDER BY (valid_until IS NOT NULL) ASC, pinned DESC, updated_at DESC, id ASC",
@@ -82,7 +87,7 @@ impl Db {
         let conn = self.conn()?;
         conn.query_row(
             "SELECT id, project_id, fact, source, origin_type, pinned, author, \
-                    valid_from, valid_until, superseded_by, wing, room, created_at, updated_at \
+                    valid_from, valid_until, superseded_by, wing, room, created_at, updated_at, category \
              FROM project_memories \
              WHERE project_id = ?1 AND id = ?2",
             params![project_id, memory_id],
@@ -94,12 +99,13 @@ impl Db {
 
     pub fn insert_project_memory(&self, mem: &NewProjectMemory<'_>) -> Result<(), DbError> {
         let (wing, room) = infer_wing_and_room(mem.source, mem.fact);
+        let category = mem.category.unwrap_or_else(|| MemoryCategory::infer(mem.source, mem.fact));
         let conn = self.conn()?;
         let inserted = conn.execute(
             "INSERT INTO project_memories \
                 (id, project_id, fact, source, origin_type, pinned, author, \
-                 valid_from, valid_until, superseded_by, wing, room, created_at, updated_at) \
-             SELECT ?1, id, ?3, ?4, ?5, ?6, ?7, ?8, NULL, NULL, ?9, ?10, ?8, ?8 FROM projects WHERE id = ?2",
+                 valid_from, valid_until, superseded_by, wing, room, created_at, updated_at, category) \
+             SELECT ?1, id, ?3, ?4, ?5, ?6, ?7, ?8, NULL, NULL, ?9, ?10, ?8, ?8, ?11 FROM projects WHERE id = ?2",
             params![
                 mem.id,
                 mem.project_id,
@@ -111,6 +117,7 @@ impl Db {
                 mem.now_ms,
                 wing,
                 room,
+                category.as_str(),
             ],
         )?;
         if inserted == 0 {

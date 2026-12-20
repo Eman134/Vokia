@@ -110,4 +110,6 @@ pub struct SaveProjectMemoryArgs {
     pub fact: String,
     #[serde(default)]
     pub source: Option<String>,
+    #[serde(default)]
+    pub category: Option<String>,
 }

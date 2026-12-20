@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::process::Output;
 use std::time::Duration;
 
@@ -11,6 +12,8 @@ use crate::i18n::{self, Locale};
 // Sem teto, um pull/push que espera credencial ou editor deixa a página girando para sempre.
 const GIT_COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
 
+static GIT_BINARY: OnceLock<PathBuf> = OnceLock::new();
+
 pub(super) struct GitRepo {
     git: PathBuf,
     root: String,
@@ -19,7 +22,7 @@ pub(super) struct GitRepo {
 
 impl GitRepo {
     pub(super) fn locate(root: &Path, locale: Locale) -> Option<Self> {
-        let git = which::which("git").ok()?;
+        let git = git_binary()?;
         Some(Self { git, root: root.to_string_lossy().into_owned(), locale })
     }
 
@@ -27,10 +30,11 @@ impl GitRepo {
         self.locale
     }
 
+    // Leituras (status, diff, log) não regravam o índice: sem isso cada consulta reescreve o índice e disputa o lock com as demais.
     // Sem tty o git não consegue perguntar nada: falha na hora em vez de esperar. O helper de credenciais (GUI) segue funcionando.
     pub(super) fn command(&self, args: &[&str]) -> Command {
         let mut command = base_command(&self.git);
-        command.args(["-C", &self.root]).args(args).env("GIT_TERMINAL_PROMPT", "0").kill_on_drop(true);
+        command.args(["-C", &self.root]).args(args).env("GIT_TERMINAL_PROMPT", "0").env("GIT_OPTIONAL_LOCKS", "0").kill_on_drop(true);
         command
     }
 
@@ -79,6 +83,15 @@ impl GitRepo {
                 i18n::format(self.locale, "commands.workspaceTree.gitCommandFailed", &[("command", command)])
             })
     }
+}
+
+// A busca no PATH custa um processo-inteiro de syscalls no Windows e rodava a cada comando; só o sucesso é guardado.
+fn git_binary() -> Option<PathBuf> {
+    if let Some(found) = GIT_BINARY.get() {
+        return Some(found.clone());
+    }
+    let found = which::which("git").ok()?;
+    Some(GIT_BINARY.get_or_init(|| found).clone())
 }
 
 pub(super) fn trimmed_text(bytes: &[u8]) -> String {

@@ -55,7 +55,7 @@ impl Db {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
             "SELECT m.id, m.project_id, m.fact, m.source, m.origin_type, m.pinned, m.author, \
-                    m.valid_from, m.valid_until, m.superseded_by, m.wing, m.room, m.created_at, m.updated_at, \
+                    m.valid_from, m.valid_until, m.superseded_by, m.wing, m.room, m.created_at, m.updated_at, m.category, \
                     -bm25(search_memories_fts, 8.0, 3.0) \
              FROM search_memories_fts f \
              JOIN project_memories m ON m.rowid = f.rowid \
@@ -65,7 +65,7 @@ impl Db {
         let mut by_id: HashMap<String, (f64, ProjectMemory)> = HashMap::new();
         for term in terms {
             let rows = stmt.query_map(params![term, project_id], |row| {
-                Ok((row.get::<_, f64>(14)?, decode_memory_row(row)?))
+                Ok((row.get::<_, f64>(15)?, decode_memory_row(row)?))
             })?;
             for row in rows {
                 let (bm25, mem) = row?;

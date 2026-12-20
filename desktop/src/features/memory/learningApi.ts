@@ -4,6 +4,8 @@ export type SuggestionKind = 'memory' | 'skill'
 export type SuggestionOperation = 'add' | 'update' | 'forget' | 'create'
 export type SuggestionStatus = 'pending' | 'applied' | 'dismissed'
 export type SkillScope = 'project' | 'global'
+export const MEMORY_CATEGORIES = ['decision', 'architecture', 'convention', 'domain', 'pitfall', 'preference'] as const
+export type MemoryCategory = (typeof MEMORY_CATEGORIES)[number]
 export type MemoryOriginType = 'manual' | 'pinned' | 'review' | 'auto'
 
 export interface LearningSuggestion {
@@ -19,6 +21,7 @@ export interface LearningSuggestion {
   content: string
   previousContent?: string
   rationale: string
+  category?: MemoryCategory
   sourceAgent?: string
   sourceCardId?: string
   providerId?: string
@@ -41,6 +44,7 @@ export interface ProjectMemory {
   supersededBy?: string
   wing?: string
   room?: string
+  category: MemoryCategory
   createdAt: number
   updatedAt: number
 }
@@ -143,6 +147,8 @@ export function staleEvidenceByNode(
   return byNode
 }
 
+const MANUAL_MEMORY_SOURCE = 'manual'
+
 export function listLearningSuggestions(
   projectId?: number,
   status?: SuggestionStatus,
@@ -179,9 +185,13 @@ export function listProjectMemories(projectId: number): Promise<ProjectMemory[]>
   })
 }
 
-export function saveProjectMemory(projectId: number, fact: string): Promise<ProjectMemory> {
+export function saveProjectMemory(
+  projectId: number,
+  fact: string,
+  category?: MemoryCategory,
+): Promise<ProjectMemory> {
   return invoke<ProjectMemory>('save_project_memory', {
-    args: { projectId, fact },
+    args: { projectId, fact, source: MANUAL_MEMORY_SOURCE, category },
   })
 }
 

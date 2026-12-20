@@ -105,6 +105,7 @@ pub(super) fn is_relevant_memory_fact(fact_text: &str) -> bool {
         "permission denied",
         "mklink",
         "worktree bloquead",
+        ":\\users\\",
     ];
     !NOISE_PATTERNS.iter().any(|p| lower.contains(p))
 }

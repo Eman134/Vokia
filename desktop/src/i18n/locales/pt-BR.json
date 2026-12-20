@@ -2729,7 +2729,6 @@
     "filterByAgentAria": "Filtrar por agente",
     "all": "Todos",
     "clearFilters": "Limpar filtros",
-    "suggestionsTitle": "Memória › Sugestões",
     "memoryAria": "Memória",
     "graphAria": "Grafo do código",
     "sample": {
@@ -2815,30 +2814,20 @@
       "momentMultiTitle": "{count} novas sugestões de aprendizado",
       "momentText": "Revise e aprove memórias ou skills sugeridas em 1 clique.",
       "momentAction": "Guardar na memória",
-      "momentConfirm": "Aberto em Memória"
+      "momentConfirm": "Aberto em Memória",
+      "hint": "Só decisões e fatos com chance de importar depois são sugeridos.",
+      "addError": "Não foi possível adicionar a memória: {error}"
     },
     "list": {
       "filterAll": "Todas",
-      "filterMacro": "Visão macro",
-      "filterFileMap": "Mapa de arquivos",
-      "filterByAgent": "Por agente",
-      "filterDecisions": "Decisões",
-      "filterArtifacts": "Artefatos",
-      "filterReturns": "Devoluções",
-      "filterPreferences": "Preferências",
-      "chipReturn": "devolução",
-      "chipArtifact": "artefato",
       "chipPinned": "fixada",
-      "chipManual": "manual",
       "yourPreference": "sua preferência",
       "teamAuthor": "Time",
       "preferenceUsage": "sua preferência · vale para todos os agentes",
-      "toConfirmCount": "{count} para confirmar",
-      "filterOriginAria": "Filtrar memórias por origem",
-      "suggestedBy": "{author} sugeriu · espera você confirmar",
-      "discard": "Descartar",
-      "save": "Guardar",
-      "saving": "Guardando..."
+      "saving": "Guardando...",
+      "filterCategoryAria": "Filtrar memórias por tipo",
+      "empty": "Nenhuma memória registrada ainda. Adicione uma acima ou aprove uma sugestão.",
+      "noMatches": "Nenhuma memória corresponde aos filtros."
     },
     "graphScan": {
       "started": "Mapeando grafo de memória de \"{name}\" (varredura somente leitura)...",
@@ -2850,6 +2839,26 @@
       "showAll": "Mostrar tudo",
       "compact": "Compactar",
       "members": "{count} nós neste grupo"
+    },
+    "tabs": {
+      "aria": "Visão da memória",
+      "memories": "Registradas ({count})",
+      "suggestions": "Sugestões ({count})"
+    },
+    "composer": {
+      "placeholder": "Peça para lembrar algo sobre o projeto: uma decisão, convenção, armadilha…",
+      "aria": "Nova memória",
+      "categoryAria": "Tipo da memória",
+      "autoCategory": "Tipo: detectar automaticamente",
+      "add": "Adicionar à memória"
+    },
+    "categories": {
+      "decision": "Decisão",
+      "architecture": "Arquitetura",
+      "convention": "Convenção",
+      "domain": "Domínio",
+      "pitfall": "Armadilha",
+      "preference": "Preferência"
     }
   },
   "decisions": {

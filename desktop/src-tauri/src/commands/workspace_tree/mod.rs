@@ -24,6 +24,8 @@ pub use repo::*;
 pub(crate) use status::workspace_git_status_exec;
 
 #[cfg(test)]
+mod file_diff_tests;
+#[cfg(test)]
 mod git_sync_tests;
 #[cfg(test)]
 mod tests;

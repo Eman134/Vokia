@@ -2729,7 +2729,6 @@
     "filterByAgentAria": "Filter by agent",
     "all": "All",
     "clearFilters": "Clear filters",
-    "suggestionsTitle": "Memory › Suggestions",
     "memoryAria": "Memory",
     "graphAria": "Code graph",
     "sample": {
@@ -2815,30 +2814,20 @@
       "momentMultiTitle": "{count} new learning suggestions",
       "momentText": "Review and approve suggested memories or skills in 1 click.",
       "momentAction": "Save to memory",
-      "momentConfirm": "Opened in Memory"
+      "momentConfirm": "Opened in Memory",
+      "hint": "Only decisions and facts likely to matter later are suggested.",
+      "addError": "Could not add memory: {error}"
     },
     "list": {
       "filterAll": "All",
-      "filterMacro": "Macro view",
-      "filterFileMap": "File map",
-      "filterByAgent": "By agent",
-      "filterDecisions": "Decisions",
-      "filterArtifacts": "Artifacts",
-      "filterReturns": "Returns",
-      "filterPreferences": "Preferences",
-      "chipReturn": "return",
-      "chipArtifact": "artifact",
       "chipPinned": "pinned",
-      "chipManual": "manual",
       "yourPreference": "your preference",
       "teamAuthor": "Team",
       "preferenceUsage": "your preference · applies to all agents",
-      "toConfirmCount": "{count} to confirm",
-      "filterOriginAria": "Filter memories by origin",
-      "suggestedBy": "{author} suggested · waiting for you to confirm",
-      "discard": "Discard",
-      "save": "Save",
-      "saving": "Saving..."
+      "saving": "Saving...",
+      "filterCategoryAria": "Filter memories by type",
+      "empty": "No memories registered yet. Add one above or approve a suggestion.",
+      "noMatches": "No memories match the current filters."
     },
     "graphScan": {
       "started": "Mapping memory graph for \"{name}\" (read-only scan)...",
@@ -2850,6 +2839,26 @@
       "showAll": "Show all",
       "compact": "Compact",
       "members": "{count} nodes in this group"
+    },
+    "tabs": {
+      "aria": "Memory view",
+      "memories": "Registered ({count})",
+      "suggestions": "Suggestions ({count})"
+    },
+    "composer": {
+      "placeholder": "Ask to remember something about this project: a decision, a convention, a pitfall…",
+      "aria": "New memory",
+      "categoryAria": "Memory type",
+      "autoCategory": "Type: auto-detect",
+      "add": "Add to memory"
+    },
+    "categories": {
+      "decision": "Decision",
+      "architecture": "Architecture",
+      "convention": "Convention",
+      "domain": "Domain",
+      "pitfall": "Pitfall",
+      "preference": "Preference"
     }
   },
   "decisions": {

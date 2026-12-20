@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
 use crate::db::{
-    DbState,
+    category_or_infer, DbState,
     LearningSuggestion, MemoryOriginType, NewProjectMemory, ProjectMemory, SkillScope,
     SuggestionStatus,
 };
@@ -156,6 +156,7 @@ pub(crate) fn save_project_memory_exec(
     let now_ms = now_millis_i64();
     let id = next_memory_id("mem-manual", now_ms);
     let source = args.source.as_deref().unwrap_or("comando /lembrar");
+    let category = category_or_infer(args.category.as_deref(), source, fact);
     db.insert_project_memory(&NewProjectMemory {
         id: &id,
         project_id: args.project_id,
@@ -164,6 +165,7 @@ pub(crate) fn save_project_memory_exec(
         origin_type: MemoryOriginType::Manual,
         pinned: true,
         author: Some("você"),
+        category: Some(category),
         now_ms,
     })
     .map_err(|e| e.to_string())?;
@@ -182,6 +184,7 @@ pub(crate) fn save_project_memory_exec(
         superseded_by: None,
         wing: Some(wing),
         room: Some(room),
+        category,
         created_at: now_ms,
         updated_at: now_ms,
     })

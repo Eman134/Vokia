@@ -302,6 +302,11 @@ pub(super) fn migrate_v37_project_card_settings(tx: &Transaction) -> rusqlite::R
     tx.execute_batch(PROJECT_CARD_SETTINGS_SCHEMA)
 }
 
+pub(super) fn migrate_v39_memory_category(tx: &Transaction) -> rusqlite::Result<()> {
+    ensure_column(tx, "project_memories", "category", "TEXT")?;
+    ensure_column(tx, "learning_suggestions", "category", "TEXT")
+}
+
 pub(super) fn migrate_v38_agent_card_sessions(tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute_batch(AGENT_CARD_SESSIONS_SCHEMA)
 }

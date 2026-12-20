@@ -28,6 +28,7 @@ const quickSummary = computed(() => {
 
 <template>
   <article class="flex min-w-0 flex-col gap-1.5 rounded-md border border-line bg-surface px-3 py-2">
+    <div v-if="$slots.meta" class="flex flex-wrap items-center gap-1.5"><slot name="meta" /></div>
     <button
       type="button"
       class="w-full cursor-pointer text-left"
@@ -36,8 +37,8 @@ const quickSummary = computed(() => {
       :title="expanded ? t('ui.collapseMemory') : t('ui.expandMemory')"
       @click="expanded = !expanded"
     >
-      <MarkdownText v-if="expanded" :text="fact" class="text-caption text-ink" />
-      <p v-else class="line-clamp-2 text-caption text-ink">{{ quickSummary }}</p>
+      <MarkdownText v-if="expanded" :text="fact" class="text-caption text-ink [overflow-wrap:anywhere]" />
+      <p v-else class="line-clamp-3 text-caption text-ink [overflow-wrap:anywhere]">{{ quickSummary }}</p>
     </button>
     <footer class="flex items-center justify-between gap-2">
       <span class="min-w-0 truncate text-tiny text-muted" :title="`${author} · ${usage}`">

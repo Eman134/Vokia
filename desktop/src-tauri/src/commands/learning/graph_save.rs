@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use tauri::{AppHandle, Manager};
 
 use crate::db::{
-    artifact_id, ArtifactDetail, ArtifactDocument, Db, DbState, MemoryOriginType, NewProjectMemory, ProjectMemory, KIND_PLAN,
+    artifact_id, ArtifactDetail, ArtifactDocument, Db, DbState, MemoryCategory, MemoryOriginType, NewProjectMemory, ProjectMemory, KIND_PLAN,
 };
 use crate::i18n::{self, Locale};
 use crate::plan_proposal::{contains_plan_lot, contains_plan_ready};
@@ -309,6 +309,7 @@ pub(super) fn insert_memory_graph_fact(
         origin_type: MemoryOriginType::Auto,
         pinned,
         author: args.author.as_deref(),
+        category: MemoryCategory::parse(&source),
         now_ms,
     })
     .map_err(|e| e.to_string())?;

@@ -13,7 +13,9 @@ import {
   listLearningSuggestions,
   listProjectMemories,
   runMemoryReview,
+  saveProjectMemory,
   type LearningSuggestion,
+  type MemoryCategory,
   type ProjectMemory,
   type ReviewOutcome,
   type SkillScope,
@@ -30,6 +32,8 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
   const activeProjectId = ref<number | undefined>(undefined)
   const agentFilter = ref<string | null>(null)
   const searchQuery = ref('')
+  const categoryFilter = ref<MemoryCategory | null>(null)
+  const adding = ref(false)
   let unlisten: UnlistenFn | null = null
 
   function setAgentFilter(agentId: string | null): void {
@@ -45,18 +49,34 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
   function clearFilters(): void {
     agentFilter.value = null
     searchQuery.value = ''
+    categoryFilter.value = null
   }
 
   const pendingSuggestions = computed(() =>
     suggestions.value.filter((item) => item.status === 'pending'),
   )
   const pendingCount = computed(() => pendingSuggestions.value.length)
+  const pendingMemorySuggestions = computed(() =>
+    pendingSuggestions.value.filter(
+      (item) => item.kind === 'memory' && matchesFilters(item.content, item.sourceAgent, item.category),
+    ),
+  )
+  const visibleMemories = computed(() =>
+    memories.value.filter((mem) => matchesFilters(mem.fact, mem.author, mem.category)),
+  )
   const pendingMemoryCount = computed(
     () => pendingSuggestions.value.filter((item) => item.kind === 'memory').length,
   )
   const pendingSkillCount = computed(
     () => pendingSuggestions.value.filter((item) => item.kind === 'skill').length,
   )
+
+  function matchesFilters(text: string, agent: string | undefined, category: MemoryCategory | undefined): boolean {
+    if (agentFilter.value !== null && agent !== agentFilter.value) return false
+    if (categoryFilter.value !== null && category !== categoryFilter.value) return false
+    const query = searchQuery.value.trim().toLowerCase()
+    return query === '' || text.toLowerCase().includes(query)
+  }
 
   async function load(projectId?: number): Promise<void> {
     activeProjectId.value = projectId
@@ -114,6 +134,23 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
       const doneBusy = new Set(busyIds.value)
       doneBusy.delete(id)
       busyIds.value = doneBusy
+    }
+  }
+
+  async function addMemory(fact: string, category?: MemoryCategory): Promise<boolean> {
+    const projectId = activeProjectId.value
+    if (projectId === undefined) return false
+    adding.value = true
+    error.value = null
+    try {
+      await saveProjectMemory(projectId, fact, category)
+      memories.value = await listProjectMemories(projectId)
+      return true
+    } catch (err) {
+      error.value = t('memory.suggestions.addError', { error: String(err) })
+      return false
+    } finally {
+      adding.value = false
     }
   }
 
@@ -194,6 +231,10 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
     snooze,
     agentFilter,
     searchQuery,
+    categoryFilter,
+    adding,
+    visibleMemories,
+    pendingMemorySuggestions,
     setAgentFilter,
     clearFilters,
     pendingSuggestions,
@@ -204,6 +245,7 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
     apply,
     dismiss,
     forgetMemory,
+    addMemory,
     triggerReview,
     bindEvents,
   }

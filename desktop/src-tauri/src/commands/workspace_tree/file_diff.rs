@@ -8,15 +8,17 @@ pub(super) async fn read_file_diff(root: &WorkspaceRoot, relative_path: &str, co
     let Some(git) = root.git() else {
         return (None, Vec::new());
     };
-    let file_status = git
-        .stdout(&["status", "--porcelain=v1", "-z", "--", relative_path])
-        .await
+    // Status e diff são independentes: rodam juntos para o arquivo abrir com o custo do mais lento, não da soma.
+    let status_args = ["status", "--porcelain=v1", "-z", "--", relative_path];
+    let diff_args = ["diff", "--no-color", "-U3", "HEAD", "--", relative_path];
+    let (status_out, head_diff) = tokio::join!(git.stdout(&status_args), git.stdout(&diff_args));
+    let file_status = status_out
         .and_then(|out| parse_porcelain_z(out.as_bytes()).into_iter().next())
         .map(|entry| entry.status);
     if file_status.as_deref() == Some(UNTRACKED) {
         return (file_status, WorkspaceDiffLine::whole_file_added(content));
     }
-    let raw_diff = match git.stdout(&["diff", "--no-color", "-U3", "HEAD", "--", relative_path]).await {
+    let raw_diff = match head_diff {
         Some(raw) => raw,
         None => git.stdout(&["diff", "--no-color", "-U3", "--", relative_path]).await.unwrap_or_default(),
     };

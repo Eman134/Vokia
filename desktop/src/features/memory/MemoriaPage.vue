@@ -1,31 +1,44 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
 import UiPageHeader from '../../ui/UiPageHeader.vue'
+import UiSegmented from '../../ui/UiSegmented.vue'
+import { useProjects } from '../projects/useProjects'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import { useRoster } from '../team/useRoster'
 import ContextGraphPanel from './ContextGraphPanel.vue'
 import MemoryList from './MemoryList.vue'
-import LearningSuggestionsPanel from './LearningSuggestionsPanel.vue'
+import MemorySuggestionsTab from './MemorySuggestionsTab.vue'
 import { useLearningSuggestions } from './useLearningSuggestions'
 
 const { t } = useI18n()
 const learningStore = useLearningSuggestions()
 const roster = useRoster()
+const projects = useProjects()
+
+type MemoryTab = 'memories' | 'suggestions'
+const activeTab = ref<MemoryTab>('memories')
+const tabOptions = computed((): readonly { label: string; value: MemoryTab }[] => [
+  { label: t('memory.tabs.memories', { count: learningStore.memories.length }), value: 'memories' },
+  { label: t('memory.tabs.suggestions', { count: learningStore.pendingMemorySuggestions.length }), value: 'suggestions' },
+])
 
 const hasActiveFilters = computed(
   () => learningStore.agentFilter !== null || learningStore.searchQuery.trim() !== '',
 )
 
-onMounted(() => {
+onMounted(async () => {
   if (roster.agents.length === 0) void roster.load()
+  void learningStore.bindEvents()
+  await learningStore.load(projects.selected?.id)
+  if (learningStore.pendingMemorySuggestions.length > 0) activeTab.value = 'suggestions'
 })
 
 const PAGE_CLASSES = `flex h-full min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto @3xl/page:overflow-hidden ${PAGE_INSET_CLASSES}`
 const SECTIONS_CLASSES = 'flex min-h-0 flex-1 flex-col gap-4 @3xl/page:flex-row'
 const SECTION_CLASSES = 'flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-line bg-surface'
-const MEMORY_SECTION_CLASSES = `${SECTION_CLASSES} max-h-[420px] w-full shrink-0 @3xl/page:h-full @3xl/page:max-h-none @3xl/page:w-[300px] @5xl/page:w-[340px]`
+const MEMORY_SECTION_CLASSES = `${SECTION_CLASSES} max-h-[560px] w-full shrink-0 @3xl/page:h-full @3xl/page:max-h-none @3xl/page:w-[380px] @5xl/page:w-[420px]`
 const GRAPH_SECTION_CLASSES = `${SECTION_CLASSES} min-h-[420px] flex-1 @3xl/page:h-full`
 </script>
 
@@ -81,10 +94,13 @@ const GRAPH_SECTION_CLASSES = `${SECTION_CLASSES} min-h-[420px] flex-1 @3xl/page
       </button>
     </div>
 
-    <LearningSuggestionsPanel :title="t('memory.suggestionsTitle')" />
     <div :class="SECTIONS_CLASSES">
       <section :aria-label="t('memory.memoryAria')" :class="MEMORY_SECTION_CLASSES">
-        <MemoryList />
+        <div class="shrink-0 border-b border-line px-3.5 py-3">
+          <UiSegmented v-model="activeTab" :options="tabOptions" :label="t('memory.tabs.aria')" class="w-full" />
+        </div>
+        <MemoryList v-if="activeTab === 'memories'" />
+        <MemorySuggestionsTab v-else />
       </section>
       <section :aria-label="t('memory.graphAria')" :class="GRAPH_SECTION_CLASSES">
         <ContextGraphPanel />

@@ -66,6 +66,7 @@ fn apply_memory_suggestion(db: &Db, locale: Locale, suggestion: &LearningSuggest
                 origin_type: MemoryOriginType::Review,
                 pinned: false,
                 author: suggestion.source_agent.as_deref(),
+                category: suggestion.category,
                 now_ms,
             })
             .map_err(|e| e.to_string())?;

@@ -155,6 +155,7 @@ fn criterio_2_preserva_memorias_manuais_e_fixadas_contra_update_e_forget() {
         origin_type: MemoryOriginType::Manual,
         pinned: true,
         author: Some("user"),
+        category: None,
         now_ms: 1000,
     })
     .expect("inserir memória manual");
@@ -167,6 +168,7 @@ fn criterio_2_preserva_memorias_manuais_e_fixadas_contra_update_e_forget() {
         origin_type: MemoryOriginType::Auto,
         pinned: false,
         author: Some("nina"),
+        category: None,
         now_ms: 1000,
     })
     .expect("inserir memória automática");
@@ -178,18 +180,21 @@ fn criterio_2_preserva_memorias_manuais_e_fixadas_contra_update_e_forget() {
                 id: Some("mem-manual-1".to_string()),
                 fact: Some("Pode instalar dependências livremente.".to_string()),
                 rationale: Some("Tentativa indevida".to_string()),
+                category: None,
             },
             ParsedMemoryOp {
                 op: "forget".to_string(),
                 id: Some("mem-manual-1".to_string()),
                 fact: None,
                 rationale: Some("Tentativa de remoção".to_string()),
+                category: None,
             },
             ParsedMemoryOp {
                 op: "update".to_string(),
                 id: Some("mem-auto-1".to_string()),
                 fact: Some("Fato automático atualizado.".to_string()),
                 rationale: Some("Atualização válida".to_string()),
+                category: None,
             },
         ],
         skill: None,
@@ -412,6 +417,7 @@ fn criterio_4_apply_e_dismiss_learning_suggestion_grava_skill_md_valido() {
             id: None,
             fact: Some("Fato descartável".to_string()),
             rationale: None,
+            category: None,
         }],
         skill: None,
     };
@@ -469,6 +475,7 @@ fn criterio_5_modo_desligado_nao_persiste_e_cadencia_idle_clear_funcionam() {
             id: None,
             fact: Some("Não deve ser salvo quando off".to_string()),
             rationale: None,
+            category: None,
         }],
         skill: None,
     };
@@ -569,6 +576,7 @@ fn graph_precheck_descarta_memoria_duplicada_ou_ruido() {
         origin_type: MemoryOriginType::Manual,
         pinned: false,
         author: None,
+        category: None,
         now_ms: 1000,
     })
     .unwrap();
@@ -581,6 +589,7 @@ fn graph_precheck_descarta_memoria_duplicada_ou_ruido() {
                 id: None,
                 fact: Some("Executar cargo check --bins antes de abrir pull request no Vokia".to_string()),
                 rationale: Some("duplicada".to_string()),
+                category: None,
             },
             // Ruído de ambiente -> deve ser ignorada
             ParsedMemoryOp {
@@ -588,6 +597,7 @@ fn graph_precheck_descarta_memoria_duplicada_ou_ruido() {
                 id: None,
                 fact: Some("Erro permission denied ao remover pasta temporária".to_string()),
                 rationale: Some("ruído".to_string()),
+                category: None,
             },
             // Fato novo e relevante -> deve ser proposto
             ParsedMemoryOp {
@@ -595,6 +605,7 @@ fn graph_precheck_descarta_memoria_duplicada_ou_ruido() {
                 id: None,
                 fact: Some("Todos os comandos Tauri expostos precisam constar em commands/dispatcher/mod.rs".to_string()),
                 rationale: Some("regra arquitetural".to_string()),
+                category: None,
             },
         ],
         skill: None,
@@ -638,12 +649,14 @@ fn revisao_descarta_copia_de_plano_e_orienta_referencia_no_prompt() {
                 id: None,
                 fact: Some("Triagem T9: #plano-pronto #estimativa ~45min #lote 1|Módulo de spawn silencioso|Sem janela de console|Criar módulo".to_string()),
                 rationale: Some("plano aprovado".to_string()),
+                category: None,
             },
             ParsedMemoryOp {
                 op: "add".to_string(),
                 id: None,
                 fact: Some("Spawn de processos no Windows passa pelo módulo silencioso; detalhes no plano plano-T9 (leia com get_artifact).".to_string()),
                 rationale: Some("referência".to_string()),
+                category: None,
             },
         ],
         skill: None,
@@ -698,6 +711,7 @@ fn aplicar_sugestao_antiga_que_copia_plano_e_recusado() {
         source_card_id: Some("item-71"),
         provider_id: None,
         model: None,
+        category: None,
         now_ms: 1000,
     })
     .unwrap();

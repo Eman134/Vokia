@@ -380,3 +380,37 @@ fn dispatcher_salva_relacao_tipada_em_camel_case() {
     let result = dispatcher_query(&world, &argo, json!({ "projectId": project, "query": "flush sincronização" }));
     assert_eq!(evidence_status(&result, &id).as_deref(), Some("current"));
 }
+
+fn dispatcher_call(world: &World, who: &Caller, name: &str, arguments: Value) -> Value {
+    let outcome = world.call(who, "app_command_call", json!({ "name": name, "arguments": arguments }));
+    assert!(!outcome.is_error, "{}", outcome.text);
+    serde_json::from_str(&outcome.text).expect("resultado do dispatcher em JSON")
+}
+
+#[test]
+fn dispatcher_salva_memoria_com_categoria_explicita_ou_inferida_e_lista_com_categoria() {
+    let world = world();
+    let repo = Repo::new();
+    let project = project_on_disk(&world, &repo);
+    let argo = world.agent("argo", "Argo", project);
+
+    let explicit = dispatcher_call(
+        &world,
+        &argo,
+        "save_project_memory",
+        json!({ "projectId": project, "fact": "Usamos SQLite local por simplicidade de distribuição", "category": "pitfall" }),
+    );
+    assert_eq!(explicit["category"], "pitfall");
+
+    let inferred = dispatcher_call(
+        &world,
+        &argo,
+        "save_project_memory",
+        json!({ "projectId": project, "fact": "Decidimos manter o grafo compacto por padrão" }),
+    );
+    assert_eq!(inferred["category"], "decision");
+
+    let listed = dispatcher_call(&world, &argo, "list_project_memories", json!({ "projectId": project }));
+    let categories: Vec<&str> = listed.as_array().unwrap().iter().filter_map(|m| m["category"].as_str()).collect();
+    assert!(categories.contains(&"pitfall") && categories.contains(&"decision"), "{categories:?}");
+}

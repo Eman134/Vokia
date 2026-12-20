@@ -1,5 +1,6 @@
 use rusqlite::{params, OptionalExtension};
 
+use super::category::MemoryCategory;
 use super::model::{LearningSuggestion, NewLearningSuggestion, SkillScope, SuggestionKind, SuggestionOperation, SuggestionStatus};
 use super::super::connection::Db;
 use super::super::error::DbError;
@@ -29,6 +30,7 @@ pub(super) fn decode_suggestion_row(row: &rusqlite::Row<'_>) -> rusqlite::Result
         created_at: row.get(16)?,
         updated_at: row.get(17)?,
         resolved_at: row.get(18)?,
+        category: row.get::<_, Option<String>>(19)?.as_deref().and_then(MemoryCategory::parse),
     })
 }
 impl Db {
@@ -42,8 +44,8 @@ impl Db {
             "INSERT INTO learning_suggestions \
                 (id, project_id, kind, operation, status, target_memory_id, skill_slug, skill_scope, \
                  title, content, previous_content, rationale, source_agent, source_card_id, \
-                 provider_id, model, created_at, updated_at, resolved_at) \
-             SELECT ?1, id, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?17, ?18 \
+                 provider_id, model, created_at, updated_at, resolved_at, category) \
+             SELECT ?1, id, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?17, ?18, ?19 \
              FROM projects WHERE id = ?2",
             params![
                 suggestion.id,
@@ -68,6 +70,7 @@ impl Db {
                 } else {
                     Some(suggestion.now_ms)
                 },
+                suggestion.category.map(MemoryCategory::as_str),
             ],
         )?;
         if inserted == 0 {
@@ -86,7 +89,7 @@ impl Db {
         let mut stmt = conn.prepare(
             "SELECT id, project_id, kind, operation, status, target_memory_id, skill_slug, skill_scope, \
                     title, content, previous_content, rationale, source_agent, source_card_id, \
-                    provider_id, model, created_at, updated_at, resolved_at \
+                    provider_id, model, created_at, updated_at, resolved_at, category \
              FROM learning_suggestions \
              WHERE (?1 IS NULL OR project_id = ?1) \
                AND (?2 IS NULL OR status = ?2) \
@@ -102,7 +105,7 @@ impl Db {
         conn.query_row(
             "SELECT id, project_id, kind, operation, status, target_memory_id, skill_slug, skill_scope, \
                     title, content, previous_content, rationale, source_agent, source_card_id, \
-                    provider_id, model, created_at, updated_at, resolved_at \
+                    provider_id, model, created_at, updated_at, resolved_at, category \
              FROM learning_suggestions \
              WHERE id = ?1",
             [id],
