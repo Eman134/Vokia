@@ -53,7 +53,9 @@ const THREAD_CATEGORY_COLOR: Record<ThreadCategoryKey, string> = {
 }
 const PANEL_BASE_CLASSES =
   'relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden border-r border-line px-2 py-2 @max-2xl/page:max-h-[42vh] @max-2xl/page:border-r-0 @max-2xl/page:border-b @2xl/page:max-w-[calc(100%-16rem)]'
-const PANEL_DEFAULT_WIDTH_CLASSES = '@2xl/page:w-48 @4xl/page:w-56 @5xl/page:w-64'
+// Sem largura escolhida, nasce no mínimo de arrasto (10rem) nas telas menores e cresce junto com a página até o
+// padrão de 16rem, em vez de pular de degrau em degrau e roubar espaço da conversa em janela estreita.
+const PANEL_DEFAULT_WIDTH_CLASSES = '@2xl/page:w-[clamp(10rem,22cqw,16rem)]'
 const PANEL_CUSTOM_WIDTH_CLASSES = '@2xl/page:w-[var(--sidebar-width)]'
 const QUEUE_BADGE_CLASSES =
   'absolute right-1.5 top-1 grid min-w-4 place-items-center rounded-full bg-accent-soft px-1 text-tiny font-semibold text-accent'
