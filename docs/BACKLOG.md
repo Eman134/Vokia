@@ -50,7 +50,7 @@ Revisado no código em 2026-12-19 (v0.40.2). Os requisitos concluídos (001–00
 
 | ID | Nome | Situação | Documento |
 | --- | --- | --- | --- |
-| 102 | Compactação dinâmica em camadas e orçamento de tokens | Parcial: pacote de passagem de 32 KB, etapas compactas e `history_read`; faltam resumos em árvore, purga de saídas longas e métrica de economia. | [102](backlog/102.md) |
+| 102 | Compactação dinâmica em camadas e orçamento de tokens | Parcial: pacote de passagem com resumos em árvore (histórico antigo funde por pares, sem perder mensagens), orçamento automático pela janela do modelo (16–48 mil caracteres), purga de saídas longas e `history_read`; falta a métrica de economia nas Estatísticas. | [102](backlog/102.md) |
 | 103 | Projeções determinísticas e contratos fail-closed | Parcial: contrato fail-closed no `memory_graph_save` e log de eventos de memória; faltam a projeção purificada e o log de recusas. | [103](backlog/103.md) |
 
 ## J · Ideias e evolução
@@ -83,8 +83,8 @@ Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produt
 | ID | Nome | O que faz | Documento |
 | --- | --- | --- | --- |
 | 121 | Renderização rica no chat | Mostra fórmulas, diagramas, HTML e colagens grandes de forma legível, offline. | [121](backlog/121.md) |
-| 122 | Estado Enviando e feedback fora de Conversas | Mostra que o pedido saiu e o que está acontecendo com ele, em qualquer tela. | [122](backlog/122.md) |
-| 123 | Rolagem virtual e busca na conversa | Parcial: rolagem virtual pronta (`useVirtualTimeline`); falta a busca `Ctrl+F` na thread. | [123](backlog/123.md) |
+| 122 | Estado Enviando e feedback fora de Conversas | Entregue: o balão do pedido da barra fica fixo e acompanha Enviando → Trabalhando → resposta resumida (ou falha) com "Ver conversa"; fora da página Conversas. | [122](backlog/122.md) |
+| 123 | Rolagem virtual e busca na conversa | Entregue: rolagem virtual e busca `Ctrl+F` na conversa aberta (sem caixa/acento, contagem, Enter/Shift+Enter, carrega histórico antigo sob demanda). | [123](backlog/123.md) |
 | 124 | Bash com ! no composer | Roda um comando direto pelo composer, com o resultado visível para o usuário e para o agente. | [124](backlog/124.md) |
 | 125 | Menu nas threads | Dá ações às threads de card na barra lateral das Conversas. | [125](backlog/125.md) |
 
@@ -114,7 +114,7 @@ Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produt
 | 136 | Skills dentro de Agentes | Pendente: a página Skills ainda usa `skillsSample.ts` (exemplos). | [136](backlog/136.md) |
 | 137 | Skills do Vokia | Ensina os agentes a usar o Vokia por skills versionadas, em vez de prompts fixos longos. | [137](backlog/137.md) |
 | 138 | Regras globais dos provedores | Aproveita as regras que o usuário já mantém nas CLIs. | [138](backlog/138.md) |
-| 139 | Allowlist de comandos configurável | Tira a `BASH_ALLOWLIST` fixa do código. | [139](backlog/139.md) |
+| 139 | Allowlist de comandos configurável | Entregue: lista editável em Configurações › Permissões (adicionar, remover, restaurar), regras por projeto e leitura por `get_command_allowlist` (MCP/CLI); só o usuário altera. | [139](backlog/139.md) |
 | 140 | Modo computador | Permite que agentes trabalhem fora da pasta do projeto quando o usuário autoriza. | [140](backlog/140.md) |
 
 ### Etapa 7 · Integrações
