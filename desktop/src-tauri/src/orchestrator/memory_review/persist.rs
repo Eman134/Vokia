@@ -12,6 +12,7 @@ use crate::i18n::{self, Locale};
 
 use super::dedup::{MAX_MEMORY_OPS_PER_REVIEW, fact_exists_in_memory_graph, is_relevant_memory_fact, is_semantically_duplicate_fact};
 use super::guard::next_id;
+use super::instructions::InstructionFiles;
 use super::parse::{ParsedMemoryOp, ParsedReviewOutput, ParsedSkillSuggestion};
 use super::skills::{ensure_valid_skill_markdown, skill_file_path, write_skill_file};
 
@@ -82,6 +83,7 @@ struct ReviewPersister<'a> {
     provenance: ReviewProvenance<'a>,
     is_auto: bool,
     existing_memories: Vec<ProjectMemory>,
+    instructions: InstructionFiles,
     pending_suggestions: Vec<LearningSuggestion>,
     seen_targets: HashSet<String>,
     accepted_facts: Vec<String>,
@@ -99,6 +101,7 @@ impl<'a> ReviewPersister<'a> {
             .unwrap_or_default();
         let seen_targets = pending_suggestions.iter().filter_map(|s| s.target_memory_id.clone()).collect();
         Ok(Self {
+            instructions: InstructionFiles::load(target.project_path),
             target,
             provenance,
             is_auto,
@@ -167,7 +170,8 @@ impl<'a> ReviewPersister<'a> {
             return None;
         }
         if operation != SuggestionOperation::Forget
-            && copied_source_refusal(self.target.db, self.target.project_id, fact, self.provenance.source_card_id).is_some()
+            && (self.instructions.cover(fact)
+                || copied_source_refusal(self.target.db, self.target.project_id, fact, self.provenance.source_card_id).is_some())
         {
             return None;
         }

@@ -10,6 +10,7 @@ mod parse;
 mod skills;
 mod cleanup;
 mod dedup;
+mod instructions;
 mod persist;
 mod suggestions;
 mod scheduling;

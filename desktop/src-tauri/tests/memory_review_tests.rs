@@ -738,6 +738,7 @@ fn prompt_da_revisao_segue_o_idioma_e_pede_categoria_sem_cadastro_do_projeto() {
         assert!(prompt.contains("\"category\":\"decision\"|\"architecture\""), "{prompt}");
         assert!(prompt.contains("card_id: none, agent: none"), "{prompt}");
         assert!(prompt.contains("{\"memories\":[],\"skill\":null}"), "{prompt}");
+        assert!(prompt.contains("(CLAUDE.md, AGENTS.md, README)") && prompt.contains("Vokia"), "{prompt}");
     }
 }
 
@@ -782,3 +783,64 @@ fn memoria_velha_enviada_varias_vezes_vira_uma_proposta_de_limpeza_sem_duplicar(
     assert_eq!(listed.iter().find(|m| m.id == "mem-old").unwrap().usage.sent_count, 5);
 }
 
+fn add_op(fact: &str) -> ParsedMemoryOp {
+    ParsedMemoryOp { op: "add".to_string(), id: None, fact: Some(fact.to_string()), rationale: None, category: None }
+}
+
+// O arquivo de instrução já vai em toda sessão: repetir a regra como memória só gasta contexto e fica velha quando ele
+// muda. Falhas cobertas: paráfrase de um item do CLAUDE.md, cópia do AGENTS.md, update que reescreve uma memória numa
+// cópia, e o falso positivo de descartar um fato novo só por citar os mesmos arquivos.
+#[test]
+fn revisao_descarta_fato_que_repete_os_arquivos_de_instrucao_do_projeto() {
+    let dir = temp_dir("instruction-files");
+    let (db, project_id, proj_dir) = setup_db_with_project(&dir);
+    fs::write(
+        proj_dir.join("CLAUDE.md"),
+        "# Diretrizes\n\n## Arquitetura\n\n- `src-tauri/src/mcp/`: mantenha `tools/list` enxuto. Os agentes da orquestração pagam esses tokens a cada sessão. Funcionalidade que não precise estar sempre à vista entra por `commands/list` e `commands/call`, não como tool nova. O payload tem teto em bytes (`TOOLS_LIST_COORDINATOR_MAX_BYTES`/`TOOLS_LIST_WORKER_MAX_BYTES` em `mcp/tools/mod.rs`).\n- Conventional commits objetivos.\n",
+    )
+    .unwrap();
+    fs::write(proj_dir.join("AGENTS.md"), "Rode a migração do Prisma com `bunx prisma migrate dev` antes dos testes de integração.\n").unwrap();
+    db.insert_project_memory(&NewProjectMemory {
+        id: "mem-auto-1",
+        project_id,
+        fact: "Pedidos acima de R$ 5.000 exigem aprovação do financeiro antes do faturamento.",
+        source: "auto-review",
+        origin_type: MemoryOriginType::Auto,
+        pinned: false,
+        author: None,
+        category: None,
+        now_ms: 1000,
+    })
+    .unwrap();
+
+    let output = ParsedReviewOutput {
+        memories: vec![
+            add_op("Vokia: `commands/list` e `commands/call` (MCP) são o caminho para funcionalidade fora de `tools/list`; tools novas aumentam o payload pago a cada sessão. Teto em bytes em `TOOLS_LIST_*_MAX_BYTES` (mcp/tools/mod.rs)."),
+            add_op("Antes dos testes de integração, rode `bunx prisma migrate dev` para aplicar a migração do Prisma."),
+            ParsedMemoryOp {
+                op: "update".to_string(),
+                id: Some("mem-auto-1".to_string()),
+                fact: Some("Mantenha tools/list enxuto: funcionalidade fora dele entra por commands/list e commands/call.".to_string()),
+                rationale: None,
+                category: None,
+            },
+        ],
+        skill: None,
+    };
+    let created = persist_ask(&db, project_id, &proj_dir, &dir, &output);
+    assert_eq!(created, 0, "nenhuma repetição do CLAUDE.md/AGENTS.md vira sugestão");
+
+    let fresh = ParsedReviewOutput {
+        memories: vec![add_op("O usuário decidiu manter o CLAUDE.md fora do pacote publicado; a cópia do cliente sai do README.")],
+        skill: None,
+    };
+    assert_eq!(persist_ask(&db, project_id, &proj_dir, &dir, &fresh), 1, "fato novo continua sugerido");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn persist_ask(db: &Db, project_id: i64, proj_dir: &Path, dir: &Path, output: &ParsedReviewOutput) -> usize {
+    let target = ReviewTarget { db, project_id, project_path: Some(proj_dir), app_data_dir: Some(dir) };
+    let provenance = ReviewProvenance { source_agent: None, source_card_id: None, provider_id: None, model: None, now_ms: 2000 };
+    persist_review_output(target, LEARNING_MODE_ASK, output, provenance).unwrap().0
+}
