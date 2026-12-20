@@ -55,12 +55,12 @@ pub(crate) fn build_command_with_resume(
     if let Some(conv_id) = resume_conversation.map(str::trim).filter(|s| !s.is_empty()) {
         command.args(["--conversation", conv_id]);
     }
+    command.current_dir(access.working_dir());
     match access {
         Access::TextOnly => {
             command.args(["--sandbox", "--mode", "plan"]);
         }
         Access::Project(project) => {
-            command.current_dir(project.dir);
             command.arg("--add-dir").arg(project.dir);
             command.arg("--add-dir").arg(project.attachments);
             for extra_dir in project.extra_dirs {

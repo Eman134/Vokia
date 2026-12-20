@@ -55,9 +55,9 @@ pub(crate) fn build_command_with_resume(
                     .to_string(),
             ));
         }
-        command.current_dir(project.dir);
         command.arg("--dir").arg(project.dir);
     }
+    command.current_dir(access.working_dir());
     Ok(command)
 }
 

@@ -33,13 +33,13 @@ pub(crate) fn build_command(
     let spec = provider.generic.as_ref().cloned().unwrap_or_default();
     let mut command = base_command_for_provider(program, &provider.id);
     command.kill_on_drop(true);
+    command.current_dir(access.working_dir());
     command.args(user_args);
 
     let prompt = format!("{role}\n\n{message}");
     let (dir_str, attachments_str, sandbox_key) = match access {
         Access::TextOnly => ("", "", "text-only"),
         Access::Project(project) => {
-            command.current_dir(project.dir);
             (
                 project.dir.to_str().unwrap_or(""),
                 project.attachments.to_str().unwrap_or(""),

@@ -569,3 +569,17 @@ fn agent_command_omite_append_system_prompt_quando_papel_vazio() {
         .collect();
     assert!(!args.iter().any(|a| a == APPEND_FLAG), "{args:?}");
 }
+
+// Pergunta em texto (revisão de memória, títulos) herdava a pasta do app e o CLAUDE.md dela: o revisor propôs
+// como memória de outro projeto uma regra do repositório onde o app roda.
+#[test]
+fn em_text_only_a_cli_roda_fora_da_pasta_do_app_e_sem_setting_sources() {
+    let command = agent_command(Path::new("claude"), &[], &["-p", "oi"], "papel", "haiku", Access::TextOnly, None);
+    let args = args_of(Access::TextOnly, None);
+
+    let dir = command.as_std().get_current_dir().expect("text-only precisa de pasta própria");
+    assert_ne!(dir, std::env::current_dir().expect("pasta do processo"));
+    assert!(dir.is_dir(), "a pasta neutra precisa existir: {}", dir.display());
+    let flag = args.iter().position(|arg| arg == "--setting-sources").expect("--setting-sources");
+    assert_eq!(args[flag + 1], "");
+}

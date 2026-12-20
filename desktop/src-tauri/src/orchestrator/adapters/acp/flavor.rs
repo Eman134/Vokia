@@ -360,9 +360,7 @@ fn base_acp_command(program: &Path, user_args: &[String], access: Access<'_>) ->
     let mut command = base_command(program);
     command.kill_on_drop(true);
     command.args(user_args);
-    if let Access::Project(project) = access {
-        command.current_dir(project.dir);
-    }
+    command.current_dir(access.working_dir());
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

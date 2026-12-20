@@ -1,5 +1,6 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use tokio::process::Command;
@@ -61,6 +62,31 @@ pub struct ProjectAccess<'a> {
     pub level: PermissionLevel,
     // Sem as ferramentas nativas da CLI o agente só age pelo MCP do Vokia.
     pub builtin_tools: bool,
+}
+
+const TEXT_ONLY_DIR_NAME: &str = "vokia-text-only";
+
+impl Access<'_> {
+    // Toda CLI lê CLAUDE.md/AGENTS.md (e memória) da pasta em que roda: em modo texto, a herdada do app entraria no
+    // pedido como se fosse contexto dele. Por isso uma pasta vazia e própria, nunca a do processo.
+    pub fn working_dir(&self) -> &Path {
+        match self {
+            Access::TextOnly => text_only_dir(),
+            Access::Project(project) => project.dir,
+        }
+    }
+}
+
+fn text_only_dir() -> &'static Path {
+    static DIR: OnceLock<PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let dir = std::env::temp_dir().join(TEXT_ONLY_DIR_NAME);
+        if let Err(error) = std::fs::create_dir_all(&dir) {
+            eprintln!("Não foi possível criar {}: {error}", dir.display());
+            return std::env::temp_dir();
+        }
+        dir
+    })
 }
 
 pub(crate) fn timeout_for(access: Access<'_>) -> Duration {
@@ -224,6 +250,7 @@ pub(crate) fn agent_command(
     command.env(TOOL_SEARCH_ENV, TOOL_SEARCH_OFF);
     // Argumentos do usuário e mensagem de `-p` vêm antes das opções variádicas
     // (`--tools`, `--allowedTools`), que os engoliriam; `--append-system-prompt` fica por último.
+    command.current_dir(access.working_dir());
     command.args(user_args);
     command.args(leading);
     command.args([
@@ -235,10 +262,11 @@ pub(crate) fn agent_command(
     ]);
     match access {
         Access::TextOnly => {
-            command.args(["--tools", NO_BUILTIN_TOOLS, "--max-turns", TEXT_ONLY_MAX_TURNS]);
+            command
+                .args(["--setting-sources", NO_SETTING_SOURCES])
+                .args(["--tools", NO_BUILTIN_TOOLS, "--max-turns", TEXT_ONLY_MAX_TURNS]);
         }
         Access::Project(project) => {
-            command.current_dir(project.dir);
             command
                 .arg("--add-dir")
                 .arg(project.dir)

@@ -2111,3 +2111,35 @@ fn resolve_program_for_reports_errors_in_the_requested_locale() {
     let missing = resolve_program_for(Locale::EnUs, &agent, "vokia-no-such-cli-xyz --flag").unwrap_err().to_string();
     assert!(missing.contains("not found (command: vokia-no-such-cli-xyz --flag)"), "{missing}");
 }
+
+// Sem pasta própria, a CLI em modo texto lê o AGENTS.md/CLAUDE.md da pasta onde o app roda como se fosse do pedido.
+#[test]
+fn em_text_only_nenhuma_cli_herda_a_pasta_do_app() {
+    let mut provider = crate::providers::initial_providers()[0].clone();
+    provider.generic = Some(crate::providers::GenericCliSpec {
+        prompt_args: vec!["-p".to_string(), "{prompt}".to_string()],
+        prompt_via_stdin: false,
+        model_flag: None,
+        dir_flag: Some("--cwd".to_string()),
+        json_output_args: vec![],
+        text_json_paths: vec!["text".to_string()],
+        error_json_paths: vec![],
+        model_json_path: None,
+        input_tokens_json_path: None,
+        output_tokens_json_path: None,
+        cost_usd_json_path: None,
+        sandbox_args: std::collections::BTreeMap::new(),
+    });
+    let program = Path::new("cli");
+    let commands = [
+        ("codex", codex::build_command(program, &[], "m", Access::TextOnly, None)),
+        ("opencode", opencode::build_command(program, &[], "", "m", Access::TextOnly, "oi").expect("opencode")),
+        ("antigravity", antigravity::build_command(program, &[], "", "m", Access::TextOnly, "oi")),
+        ("generic", generic::build_command(program, &[], "", "m", Access::TextOnly, "oi", &provider).expect("generic").0),
+    ];
+    let app_dir = std::env::current_dir().expect("pasta do processo");
+    for (name, command) in commands {
+        let dir = command.as_std().get_current_dir();
+        assert!(dir.is_some_and(|dir| dir != app_dir && dir.is_dir()), "{name} em text-only: {dir:?}");
+    }
+}

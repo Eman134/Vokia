@@ -26,12 +26,12 @@ pub(crate) fn build_command(
     command.args(user_args);
     command.args(["exec", "--json", "--skip-git-repo-check"]);
     command.args(["-m", model]);
+    command.current_dir(access.working_dir());
     match access {
         Access::TextOnly => {
             command.args(["-s", "read-only"]);
         }
         Access::Project(project) => {
-            command.current_dir(project.dir);
             command.arg("-C").arg(project.dir);
             command.arg("--add-dir").arg(project.attachments);
             for extra_dir in project.extra_dirs {
