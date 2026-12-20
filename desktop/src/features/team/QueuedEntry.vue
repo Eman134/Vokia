@@ -4,7 +4,9 @@ import { useI18n } from 'vue-i18n'
 import { agentName, DEFAULT_RECIPIENT } from './agents'
 import AgentPortrait from './AgentPortrait.vue'
 import { PORTRAIT_SIZES } from './portraitArt'
+import { useFeed } from './useFeed'
 import { useRequests, type QueuedRequest } from './useRequests'
+import QueueCardLink from './QueueCardLink.vue'
 import QueueItemEditor from './QueueItemEditor.vue'
 import UiButton from '../../ui/UiButton.vue'
 import { USER_BUBBLE_CLASSES } from '../../ui/handDrawn'
@@ -20,6 +22,10 @@ const requests = useRequests()
 const userProfile = useUserProfile()
 // A instância resolvida (ex.: a réplica que executa o card) diz quem de fato vai receber.
 const recipient = computed(() => props.request.target ?? props.request.to)
+const feed = useFeed()
+// Na thread do próprio card o vínculo é óbvio; nas demais telas o link diz de qual card é o pedido.
+const showsCard = computed(() => props.request.itemId !== undefined && !(feed.screen.kind === 'thread' && feed.screen.itemId === props.request.itemId))
+const position = computed(() => requests.projectQueue.filter((queued) => (queued.target ?? queued.to) === recipient.value).findIndex((queued) => queued.id === props.request.id) + 1)
 </script>
 
 <template>
@@ -31,7 +37,9 @@ const recipient = computed(() => props.request.target ?? props.request.to)
           <AgentPortrait :who="recipient" :size="PORTRAIT_SIZES.mention" />
           {{ t('team.queue.to', { name: agentName(recipient) }) }}
         </span>
+        <span v-if="position > 0" class="tabular-nums" data-testid="queued-position">{{ t('team.queue.position', { position, name: agentName(recipient) }) }}</span>
       </span>
+      <QueueCardLink v-if="showsCard && request.itemId" :item-id="request.itemId" />
       <QueueItemEditor v-if="request.editing" :request="request" class="w-full" />
       <template v-else>
         <p

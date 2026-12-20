@@ -3,6 +3,7 @@ import { t } from '../../i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import { agentName } from '../team/agents'
 import { onEvent } from '../team/eventRegistry'
+import { useQueueCard } from '../team/useQueueCard'
 import { useRequests, type SentRequestInfo } from '../team/useRequests'
 import type { BalloonItem } from './balloonTypes'
 import { afterAgentState, afterMessage, type TrackedRequest } from './requestProgress'
@@ -22,6 +23,7 @@ export const useRequestNotices = defineStore('requestNotices', () => {
   const balloons = useBalloons()
   const requests = useRequests()
   const navigation = useNavigation()
+  const queueCard = useQueueCard()
   const sent = new Map<number, SentInfo>()
 
   function sentText(info: SentInfo): string {
@@ -35,7 +37,9 @@ export const useRequestNotices = defineStore('requestNotices', () => {
 
   function titleOf(info: SentInfo): string {
     const key = { sending: 'sentTitle', working: 'sentTitle', answered: 'answeredTitle', failed: 'failedTitle' }[info.progress.phase]
-    return t(`balloon.request.${key}`, { agent: agentName(info.to) })
+    const title = t(`balloon.request.${key}`, { agent: agentName(info.to) })
+    const card = queueCard.cardOf(info.itemId)
+    return card ? `${title} · ${card.label}` : title
   }
 
   function buildSentBalloon(info: SentInfo, text: string): BalloonItem {

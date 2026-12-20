@@ -28,6 +28,7 @@ import {
   RESUME_LABEL,
   YOU_LABEL,
 } from './nowCopy'
+import QueueCardLink from '../team/QueueCardLink.vue'
 import { useAgentActivity } from './useAgentActivity'
 import { useAgentControl } from './useAgentControl'
 
@@ -114,6 +115,7 @@ async function submit(): Promise<void> {
         <li v-for="(request, index) in queue" :key="request.id" class="flex gap-2 text-label" data-testid="agent-now-queued">
           <span class="shrink-0 text-faint">{{ index + 1 }}</span>
           <span class="wrap-break-word min-w-0 text-ink">{{ request.text }}</span>
+          <QueueCardLink v-if="request.itemId" :item-id="request.itemId" class="shrink" />
           <span class="shrink-0 text-muted">{{ YOU_LABEL }}</span>
         </li>
       </ol>

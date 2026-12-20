@@ -895,6 +895,8 @@
     "queue": {
       "pendingLabel": "Mensagens pendentes",
       "pendingTag": "Pendente",
+      "position": "{position}º na fila de {name}",
+      "openCard": "Abrir o card {card}",
       "to": "Para {name}",
       "sendNow": "Enviar agora",
       "sendNowHint": "Entrega já a {name}: corrige o turno em andamento ou entra como o próximo pedido",
