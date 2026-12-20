@@ -8,6 +8,7 @@ pub(crate) mod backlog;
 pub(crate) mod blocking;
 pub(crate) mod card_workspace;
 pub(crate) mod channels;
+pub(crate) mod command_allowlist;
 pub(crate) mod command_search;
 pub(crate) mod delivery;
 pub(crate) mod advisor;

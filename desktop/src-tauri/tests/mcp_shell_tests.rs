@@ -332,3 +332,99 @@ fn comparativo_de_tempo_com_um_bash_por_comando() {
     println!("tool shell, 1 lote com os 12:     {batch:?}");
     println!("pipe órfão (sleep 20 & echo):     {orphan:?}");
 }
+
+fn manual_mode(world: &World, project: i64) {
+    world
+        .app
+        .state::<AppState>()
+        .permissions
+        .set_mode(world.app.handle(), project, ExecutionMode::Manual)
+        .expect("modo manual");
+}
+
+fn save_allowlist(world: &World, patterns: &[&str]) -> Result<(), String> {
+    let patterns = patterns.iter().map(|pattern| (*pattern).to_string()).collect();
+    crate::commands::command_allowlist::set_command_allowlist_exec(
+        world.app.handle(),
+        crate::commands::command_allowlist::SetCommandAllowlistArgs { patterns },
+    )
+    .map(|_| ())
+}
+
+#[test]
+fn agente_le_a_allowlist_padrao_pelo_catalogo_e_nao_consegue_altera_la() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("allowlist-read");
+    let dev = shell_agent(&world, project, &repo.0);
+
+    let read = world.command(&dev, "get_command_allowlist", json!({}));
+    assert!(!read.is_error, "{}", read.text);
+    let view: Value = serde_json::from_str(&read.text).expect("json");
+    assert_eq!(view["customized"], false);
+    assert!(view["patterns"].as_array().unwrap().contains(&json!("git status *")));
+    assert_eq!(view["patterns"], view["defaults"]);
+
+    for name in ["set_command_allowlist", "reset_command_allowlist", "add_project_command_rule"] {
+        let denied = world.command(&dev, name, json!({ "patterns": ["rm *"], "projectId": project, "command": "rm *" }));
+        assert!(denied.is_error, "{name}: {}", denied.text);
+    }
+    let after = world.command(&dev, "get_command_allowlist", json!({}));
+    assert_eq!(serde_json::from_str::<Value>(&after.text).unwrap()["customized"], false);
+}
+
+#[test]
+fn lista_do_usuario_decide_o_que_roda_sem_pedir_e_restaurar_volta_ao_padrao() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("allowlist-custom");
+    manual_mode(&world, project);
+    let dev = shell_agent(&world, project, &repo.0);
+
+    save_allowlist(&world, &["echo *"]).expect("lista válida");
+    let view: Value = serde_json::from_str(&world.command(&dev, "get_command_allowlist", json!({})).text).unwrap();
+    assert_eq!(view["customized"], true);
+    assert_eq!(view["patterns"], json!(["echo *"]));
+    let ran = world.call(&dev, SHELL, json!({ "commands": ["echo liberado-pelo-usuario"] }));
+    assert!(!ran.is_error, "{}", ran.text);
+    assert!(ran.text.contains("liberado-pelo-usuario"), "{}", ran.text);
+
+    crate::commands::command_allowlist::reset_command_allowlist_exec(world.app.handle()).expect("restaurar");
+    let view: Value = serde_json::from_str(&world.command(&dev, "get_command_allowlist", json!({})).text).unwrap();
+    assert_eq!(view["customized"], false);
+    assert_eq!(view["patterns"], view["defaults"]);
+    let ran = world.call(&dev, SHELL, json!({ "commands": ["git status --short"] }));
+    assert!(!ran.is_error, "{}", ran.text);
+}
+
+#[test]
+fn entrada_invalida_recusa_a_lista_inteira_e_mantem_a_anterior() {
+    let world = world();
+    save_allowlist(&world, &["make *"]).expect("lista válida");
+    for entry in ["*", "git status; rm -rf x", "cargo test | tee x", "FOO=1 cargo test *"] {
+        assert!(save_allowlist(&world, &["make *", entry]).is_err(), "{entry}");
+    }
+    let view = crate::commands::command_allowlist::get_command_allowlist_exec(world.app.handle()).unwrap();
+    assert_eq!(view.patterns, vec!["make *".to_string()]);
+}
+
+#[test]
+fn regra_manual_do_projeto_libera_o_comando_so_nesse_projeto() {
+    let world = world();
+    let repo = repo();
+    let one = world.project("rule-one");
+    let two = world.project("rule-two");
+    let rule = |project, command: &str| {
+        crate::commands::command_allowlist::add_project_command_rule_exec(
+            world.app.handle(),
+            crate::commands::command_allowlist::AddProjectCommandRuleArgs { project_id: project, command: command.to_string() },
+        )
+    };
+    rule(one, "echo *").expect("regra de raiz");
+    assert!(rule(one, "cargo test *").is_err(), "regra deve ser exata ou de raiz");
+    assert!(rule(one, "a; b").is_err());
+    let db = world.db();
+    assert!(db.has_permission_rule(one, "Bash", "echo *").unwrap());
+    assert!(!db.has_permission_rule(two, "Bash", "echo *").unwrap());
+    drop(repo);
+}

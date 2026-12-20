@@ -100,6 +100,7 @@ pub(super) const fn default_policy_for(name: &str) -> CommandPolicy {
         "ask_advisor",
         "get_routing_table",
         "get_execution_mode",
+        "get_command_allowlist",
         "inspect_folder",
         "inspect_github_repo",
         "load_history",

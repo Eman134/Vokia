@@ -7,7 +7,6 @@ use tauri::{AppHandle, Manager};
 
 use crate::claude::{PermissionRequest, PermissionVerdict};
 use crate::i18n::{self, locale_from_app, Locale};
-use crate::permissions::shell_policy::allowlisted;
 use crate::permissions::PermissionGate;
 use crate::shell_runner::{self, CommandOutcome, Ending, RunError, DEFAULT_TIMEOUT, MAX_TIMEOUT};
 use crate::state::AppState;
@@ -164,7 +163,7 @@ async fn authorize(
     shell: &ShellAccess,
     command: &str,
 ) -> PermissionVerdict {
-    if allowlisted(command) {
+    if crate::commands::command_allowlist::load_command_allowlist(app).allows(command) {
         return PermissionVerdict::Allow;
     }
     let Ok(id) = random_hex(REQUEST_ID_BYTES) else {

@@ -2,6 +2,7 @@
 import { ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../../ui/UiButton.vue'
+import CommandAllowlistEditor from '../../permissions/CommandAllowlistEditor.vue'
 import RoutingTableEditor from '../../routing/RoutingTableEditor.vue'
 import EconomyConfigEditor from '../../usage/EconomyConfigEditor.vue'
 import type { SettingsItem } from '../configuracoesSample'
@@ -9,7 +10,7 @@ import SettingLabel from './SettingLabel.vue'
 import { ROW_CLASSES } from './settingRowClasses'
 
 const PANEL_BODY_CLASSES = 'mb-3 rounded-md bg-surface-2/60 p-4'
-const PANEL_EDITORS = { 'routing-table': RoutingTableEditor, 'economy-config': EconomyConfigEditor }
+const PANEL_EDITORS = { 'routing-table': RoutingTableEditor, 'economy-config': EconomyConfigEditor, 'command-allowlist': CommandAllowlistEditor }
 
 defineProps<{ item: Extract<SettingsItem, { kind: 'panel' }> }>()
 

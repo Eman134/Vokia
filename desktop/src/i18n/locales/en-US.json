@@ -587,6 +587,8 @@
         "commandsGroup": "Commands",
         "commandApproval": "Command approval",
         "commandApprovalHint": "applies for the agent session or just once",
+        "allowlist": "Commands allowed without asking",
+        "allowlistHint": "what agents run in the shell at the Liberado level without asking for approval",
         "alwaysAllowed": "Always allowed",
         "alwaysBlocked": "Always blocked",
         "note": "Each agent can have its own rules in Agents › Permissions. Approvals arrive in the action bar as decisions."
@@ -2182,6 +2184,9 @@
     "permissionRules": {
       "label": "Always allowed permissions",
       "emptyText": "No saved rules yet.",
+      "addLabel": "Allow a command in this project",
+      "addPlaceholder": "make *",
+      "add": "Allow",
       "removeLabel": "Remove",
       "removeMessage": "The command will ask for permission again in this project.",
       "removeConfirm": "Remove permission",
@@ -4114,6 +4119,19 @@
     }
   },
   "permissions": {
+    "allowlist": {
+      "description": "Exact commands or a prefix ending in * (cargo test *). Chaining, redirection and expansion always ask for approval. Each project can also allow commands in Projects › Permissions.",
+      "empty": "No command allowed: every shell command asks for approval.",
+      "remove": "Remove",
+      "removeMessage": "This command will ask for approval again.",
+      "removeConfirm": "Remove command",
+      "addLabel": "New allowed command",
+      "addPlaceholder": "cargo test *",
+      "add": "Add",
+      "restore": "Restore defaults",
+      "restoreMessage": "The list goes back to the one shipped with Vokia and your changes are lost.",
+      "restoreConfirm": "Restore"
+    },
     "bypass": {
       "title": "Enable full bypass?",
       "text": "With full bypass, agents in this project have permission requests approved automatically without asking. Nothing requires your confirmation, not even deleting files or force-pushing outside the project. Only use this in projects where you trust the agents; the mode resets to manual when closing the app.",

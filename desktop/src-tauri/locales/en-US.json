@@ -106,6 +106,22 @@
         "description": "Opens the system folder picker.",
         "whenToUse": ""
       },
+      "get_command_allowlist": {
+        "description": "Returns the list of commands the agents' shell runs without asking for approval: patterns (current), defaults (Vokia default) and customized. No parameters. Only the user changes the list.",
+        "whenToUse": "To know before running a command whether it needs approval or runs directly."
+      },
+      "set_command_allowlist": {
+        "description": "Replaces the list of commands allowed without approval (UI only).",
+        "whenToUse": ""
+      },
+      "reset_command_allowlist": {
+        "description": "Restores the allowed command list to the Vokia default (UI only).",
+        "whenToUse": ""
+      },
+      "add_project_command_rule": {
+        "description": "Allows a command or command root (cargo *) in a project (UI only).",
+        "whenToUse": ""
+      },
       "set_execution_mode": {
         "description": "Sets a project's execution mode: manual, planejamento, auto, or bypass (UI-only).",
         "whenToUse": ""
@@ -1754,6 +1770,13 @@
     "delivery": {
       "restoreWhileBusy": "Cannot restore while an agent is working in this worktree ({agent})"
     },
+      "allowlist": {
+        "tooMany": "The list has more than 200 commands.",
+        "tooLong": "Each command can have at most 120 characters.",
+        "noCommand": "Enter the command before the * wildcard.",
+        "shellSyntax": "The command cannot have chaining, redirection, expansion, a wildcard in the middle or an environment variable. Use only the prefix, like cargo test *.",
+        "projectRoot": "A project rule applies to the exact command or to the command root, like cargo *."
+      },
     "backlog": {
       "createdCardMissing": "Database did not return the created card.",
       "copySuffix": "copy"

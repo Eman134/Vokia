@@ -31,7 +31,7 @@ export type SettingsControl =
   | { kind: 'actions'; readonly actions: readonly SettingsAction[] }
   | { kind: 'erase-data' }
 
-export type SettingsPanelEditor = 'routing-table' | 'economy-config'
+export type SettingsPanelEditor = 'routing-table' | 'economy-config' | 'command-allowlist'
 
 export type SettingsItem =
   | { kind: 'group'; readonly label: string; readonly hint?: string }

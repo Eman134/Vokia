@@ -23,6 +23,7 @@ export const PERMISSIONS_SECTION = section(SECTION_IDS.permissions, `${PERMISSIO
   row(`${PERMISSIONS}.executionModeRow`, { kind: 'execution-mode' }, `${PERMISSIONS}.executionModeHint`),
   group(`${PERMISSIONS}.commandsGroup`),
   row(`${PERMISSIONS}.commandApproval`, { kind: 'permission-grant' }, `${PERMISSIONS}.commandApprovalHint`),
+  panel(`${PERMISSIONS}.allowlist`, `${PERMISSIONS}.allowlistHint`, 'command-allowlist'),
   note(`${PERMISSIONS}.note`),
 ])
 

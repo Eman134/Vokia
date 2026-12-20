@@ -587,6 +587,8 @@
         "commandsGroup": "Comandos",
         "commandApproval": "Aprovação de comando",
         "commandApprovalHint": "vale pela sessão do agente ou só para aquela vez",
+        "allowlist": "Comandos liberados sem perguntar",
+        "allowlistHint": "o que os agentes rodam no shell do nível Liberado sem pedir autorização",
         "alwaysAllowed": "Sempre permitidos",
         "alwaysBlocked": "Sempre bloqueados",
         "note": "Cada agente pode ter regras próprias em Agentes › Permissões. As aprovações chegam na barra de ação como decisões."
@@ -2182,6 +2184,9 @@
     "permissionRules": {
       "label": "Permissões sempre permitidas",
       "emptyText": "Nenhuma regra salva ainda.",
+      "addLabel": "Liberar comando neste projeto",
+      "addPlaceholder": "make *",
+      "add": "Liberar",
       "removeLabel": "Remover",
       "removeMessage": "O comando volta a pedir permissão neste projeto.",
       "removeConfirm": "Remover permissão",
@@ -4114,6 +4119,19 @@
     }
   },
   "permissions": {
+    "allowlist": {
+      "description": "Comandos exatos ou com prefixo e * no fim (cargo test *). Encadeamento, redirecionamento e expansão sempre pedem autorização. Cada projeto também pode liberar comandos em Projetos › Permissões.",
+      "empty": "Nenhum comando liberado: todo comando do shell pede autorização.",
+      "remove": "Remover",
+      "removeMessage": "Esse comando volta a pedir autorização.",
+      "removeConfirm": "Remover comando",
+      "addLabel": "Novo comando liberado",
+      "addPlaceholder": "cargo test *",
+      "add": "Adicionar",
+      "restore": "Restaurar padrão",
+      "restoreMessage": "A lista volta à que acompanha o Vokia e perde as suas mudanças.",
+      "restoreConfirm": "Restaurar"
+    },
     "bypass": {
       "title": "Ligar o bypass total?",
       "text": "Com o bypass total, os agentes deste projeto passam a ter os pedidos de permissão aprovados automaticamente, sem perguntar. Nada pede a sua confirmação, nem apagar nem push forçado fora do projeto. Use só em projetos em que você confia nos agentes; o modo volta a manual ao fechar o app.",

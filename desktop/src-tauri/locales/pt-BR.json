@@ -106,6 +106,22 @@
         "description": "Abre o seletor de pasta do sistema.",
         "whenToUse": ""
       },
+      "get_command_allowlist": {
+        "description": "Devolve a lista de comandos que o shell dos agentes roda sem pedir autorização: patterns (atual), defaults (padrão do Vokia) e customized. Sem parâmetros. Só o usuário altera a lista.",
+        "whenToUse": "Para saber antes de rodar um comando se ele precisa de autorização ou entra direto."
+      },
+      "set_command_allowlist": {
+        "description": "Substitui a lista de comandos liberados sem autorização (só a interface).",
+        "whenToUse": ""
+      },
+      "reset_command_allowlist": {
+        "description": "Restaura a lista de comandos liberados ao padrão do Vokia (só a interface).",
+        "whenToUse": ""
+      },
+      "add_project_command_rule": {
+        "description": "Libera um comando ou raiz de comando (cargo *) em um projeto (só a interface).",
+        "whenToUse": ""
+      },
       "set_execution_mode": {
         "description": "Define o modo de execução de um projeto: manual, planejamento, auto ou bypass (só a interface).",
         "whenToUse": ""
@@ -1754,6 +1770,13 @@
     "delivery": {
       "restoreWhileBusy": "Não é possível restaurar enquanto um agente trabalha neste worktree ({agent})"
     },
+      "allowlist": {
+        "tooMany": "A lista passa de 200 comandos.",
+        "tooLong": "Cada comando pode ter no máximo 120 caracteres.",
+        "noCommand": "Informe o comando antes do curinga *.",
+        "shellSyntax": "O comando não pode ter encadeamento, redirecionamento, expansão, curinga no meio nem variável de ambiente. Use só o prefixo, como cargo test *.",
+        "projectRoot": "A regra do projeto vale para o comando exato ou para a raiz do comando, como cargo *."
+      },
     "backlog": {
       "createdCardMissing": "O banco não devolveu o card criado.",
       "copySuffix": "cópia"

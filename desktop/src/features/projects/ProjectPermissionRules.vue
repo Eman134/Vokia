@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UiButton from '../../ui/UiButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
+import UiField from '../../ui/UiField.vue'
+import { addProjectCommandRule } from '../permissions/commandAllowlistApi'
 import { deletePermissionRule, listPermissionRules, type PermissionRule } from './projectsApi'
 
 const props = defineProps<{ projectId: number }>()
@@ -12,6 +15,7 @@ const RULE_CLASSES = 'flex items-center gap-2 rounded-md border border-line bg-s
 const titleId = useId()
 const rules = ref<PermissionRule[]>([])
 const error = ref<string | null>(null)
+const draft = ref('')
 
 function formatLastUsed(rule: PermissionRule): string {
   const ts = rule.lastUsedAt ?? rule.createdAt
@@ -46,6 +50,19 @@ async function remove(rule: PermissionRule): Promise<void> {
   }
 }
 
+async function add(): Promise<void> {
+  const command = draft.value.trim()
+  if (command === '') return
+  try {
+    await addProjectCommandRule(props.projectId, command)
+    draft.value = ''
+    error.value = null
+    await load()
+  } catch (cause) {
+    error.value = String(cause)
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -58,6 +75,12 @@ onMounted(load)
       </h3>
       <p class="text-meta text-muted">{{ t('projects.permissionRules.subtitle') }}</p>
     </div>
+    <form class="flex items-end gap-2" @submit.prevent="add">
+      <div class="min-w-0 flex-1">
+        <UiField v-model="draft" mono :label="t('projects.permissionRules.addLabel')" :placeholder="t('projects.permissionRules.addPlaceholder')" />
+      </div>
+      <UiButton variant="quiet" size="lg" :disabled="draft.trim() === ''" @press="add">{{ t('projects.permissionRules.add') }}</UiButton>
+    </form>
     <p v-if="error" role="alert" class="text-caption text-danger">{{ error }}</p>
     <p
       v-if="rules.length === 0"

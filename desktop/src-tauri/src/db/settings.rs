@@ -16,6 +16,7 @@ pub const SETTING_ACTIVE_LLM: &str = "active_llm";
 pub const SETTING_PENDING_ORCHESTRATION: &str = "pending_orchestration";
 pub const SETTING_LLM_FALLBACK: &str = "llm_fallback";
 pub const SETTING_WEB_SEARCH: &str = "web_search";
+pub const SETTING_COMMAND_ALLOWLIST: &str = "command_allowlist";
 pub const SETTING_FIRECRAWL: &str = "firecrawl";
 pub const SETTING_WHISPER_CONFIG: &str = "whisper_config";
 pub const SETTING_AUTO_PAUSE_ON_LIMIT: &str = "auto_pause_on_limit";
@@ -112,6 +113,7 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     (SETTING_PENDING_ORCHESTRATION, SettingRule::Json),
     (SETTING_LLM_FALLBACK, SettingRule::Json),
     (SETTING_WEB_SEARCH, SettingRule::Json),
+    (SETTING_COMMAND_ALLOWLIST, SettingRule::Json),
     (SETTING_FIRECRAWL, SettingRule::Json),
     (SETTING_WHISPER_CONFIG, SettingRule::Json),
     (SETTING_AUTO_PAUSE_ON_LIMIT, SettingRule::OneOf(BOOL_VALUES)),
@@ -205,6 +207,13 @@ impl Db {
                 .or_insert_with(|| (*value).to_string());
         }
         Ok(settings)
+    }
+
+    // Voltar ao padrão: sem linha, `load_settings` não devolve a chave e quem lê usa o padrão atual do produto.
+    pub fn delete_setting(&self, key: &str) -> Result<(), DbError> {
+        let conn = self.conn()?;
+        conn.execute("DELETE FROM settings WHERE key = ?1", params![key])?;
+        Ok(())
     }
 
     pub fn save_setting(&self, key: &str, value: &str) -> Result<(), DbError> {
