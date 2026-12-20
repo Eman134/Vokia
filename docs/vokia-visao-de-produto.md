@@ -489,19 +489,15 @@ Visão que continua valendo, com o requisito em `docs/backlog/` quando existe:
 | Barra fora do app: bandeja completa, widget na barra de tarefas, lateral da tela | Bandeja só com Abrir/Sair ([018](backlog/018.md), [019](backlog/019.md), [020](backlog/020.md)) |
 | Telas de sistema (vazio sem features, CLI ausente) | Splash e atualização existem ([033](backlog/033.md)) |
 | `@todos` e reações nas mensagens | [034](backlog/034.md) |
-| Checkpoint por turno e desfazer | [037](backlog/037.md) |
-| Página **Diff e revisão** com comentário na linha | [038](backlog/038.md) |
-| Abrir PR e vigiar CI pelo card | [039](backlog/039.md) |
 | Linha do tempo de eventos da orquestração (a tabela já existe) | [041](backlog/041.md) |
 | Dependência entre cards | [043](backlog/043.md) |
-| Tamanho do diff, PR e CI no card (as refs já existem) | [044](backlog/044.md) |
 | Comparar agentes na mesma tarefa | [046](backlog/046.md) |
 | Automações e gatilhos | [047](backlog/047.md) |
 | Issues do GitHub e do Linear | [048](backlog/048.md) |
 | Limite de trabalho em andamento e tempo de ciclo | [049](backlog/049.md), [060](backlog/060.md) |
 | Separar decisão e efeito na orquestração | [050](backlog/050.md) |
 | Acesso remoto e celular | [051](backlog/051.md) |
-| Card com conteúdo por coluna, visão em lista, painel lateral, atalhos do quadro | [057](backlog/057.md), [059](backlog/059.md), [061](backlog/061.md), [074](backlog/074.md) |
+| Card com conteúdo por coluna, visão em lista, painel lateral | [057](backlog/057.md), [059](backlog/059.md), [061](backlog/061.md) |
 | Compactação de contexto em camadas e projeção purificada | Parcial ([102](backlog/102.md), [103](backlog/103.md)) |
 | Benchmark de orquestração | [112](backlog/112.md) (adiado) |
 | Replay de feature entregue | Sem requisito |

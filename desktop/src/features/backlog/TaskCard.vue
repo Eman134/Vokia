@@ -6,7 +6,6 @@ import { cachedCardGitStatus, loadCardGitStatus } from './cardDeliveryApi'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiBadge from '../../ui/UiBadge.vue'
 import UiSketchBox from '../../ui/UiSketchBox.vue'
-import UiMarker from '../../ui/UiMarker.vue'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import { useRoster } from '../team/useRoster'
 import { formatItemUsage } from '../team/itemUsage'
@@ -124,7 +123,6 @@ const fullClosedAt = computed(() => formatFullClosedAt(closedAtMs.value))
 const chip = computed(
   () => COLUMN_CHIP[props.column] ?? { label: STATE_CHIP[props.state], status: STATE_BADGE[props.state] },
 )
-const isFeature = computed(() => props.item.type === 'feature')
 const isAutoClosed = computed(() => props.column === DONE_COLUMN && props.item.closedBy === CLOSED_BY_AUTOMATIC)
 const ownerName = computed(() => (isUnassigned(props.item) ? UNASSIGNED_TEXT : (roster.profileOf(props.item.who)?.name ?? props.item.who)))
 
@@ -233,7 +231,6 @@ function onCardClick(event: MouseEvent): void {
       <span class="size-2 shrink-0 rounded-full" :class="BADGE_DOT[chip.status]" :title="chip.label" aria-hidden="true" />
       <span class="sr-only">{{ chip.label }}:</span>
       <span :class="ID_CLASSES" data-testid="card-id">{{ displayId }}</span>
-      <UiMarker v-if="isFeature" tone="blue" class="text-tiny font-semibold">feature</UiMarker>
       <span
         v-if="!isCompact && sprintName"
         class="max-w-[120px] truncate rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny text-muted"

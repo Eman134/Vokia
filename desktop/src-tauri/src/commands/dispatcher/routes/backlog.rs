@@ -95,6 +95,10 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
             app,
             parse_args(arguments)?,
         )),
+        "duplicate_backlog_item" => json_result(backlog::duplicate_backlog_item_exec(
+            app,
+            parse_args(arguments)?,
+        )),
         "restore_backlog_item" => json_result(backlog::restore_backlog_item_exec(
             app,
             parse_args(arguments)?,
@@ -112,10 +116,6 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "update_sprint" => json_result(sprints::update_sprint_exec(app, parse_args(arguments)?)),
         "close_sprint" => json_result(sprints::close_sprint_exec(app, parse_args(arguments)?)),
         "delete_sprint" => json_result(sprints::delete_sprint_exec(app, parse_args(arguments)?)),
-        "duplicate_backlog_item" => json_result(backlog::duplicate_backlog_item_exec(
-            app,
-            parse_args(arguments)?,
-        )),
         "set_item_sprint" => json_result(sprints::set_item_sprint_exec(
             app,
             parse_args(arguments)?,

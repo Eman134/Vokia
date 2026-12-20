@@ -664,13 +664,13 @@ Enquanto cada concorrente foca em uma fatia do fluxo (multiplexação em termina
 
 | Proposta | Referência de mercado | Encaixe no Vokia / Backlog |
 |---|---|---|
-| **Diff unificado + comentário inline + Merge/PR em 1 clique** | Conductor, Paseo, Vibe Kanban, Paradev | Já mapeado em [038](backlog/038.md), [039](backlog/039.md) e [044](backlog/044.md) — prioridade máxima para fechar o ciclo sem sair do app. |
-| **Checkpoints e Rewind por turno** | T3 Code, Synara | Já mapeado em [037](backlog/037.md) — snapshot Git automático antes de cada turno para desfazer em 1 clique. |
-| **Verification Gate determinístico pré-revisão** | Fluxos CI-first / agentic loops | **[147](backlog/147.md)**: rodar `typecheck`, testes e lint na worktree antes de mover para Revisão, devolvendo falhas ao agente até N tentativas. |
+| **Diff unificado + comentário inline + Merge/PR em 1 clique** | Conductor, Paseo, Vibe Kanban, Paradev | Já mapeado em 038 (concluído), 039 (concluído) e 044 (concluído) — prioridade máxima para fechar o ciclo sem sair do app. |
+| **Checkpoints e Rewind por turno** | T3 Code, Synara | Já mapeado em 037 (concluído) — snapshot Git automático antes de cada turno para desfazer em 1 clique. |
+| **Verification Gate determinístico pré-revisão** | Fluxos CI-first / agentic loops | **147 (concluído)**: rodar `typecheck`, testes e lint na worktree antes de mover para Revisão, devolvendo falhas ao agente até N tentativas. |
 | **Fast Path / Quick Run (`Ctrl+K`)** | Conductor, cmux | **[148](backlog/148.md)**: disparo direto em worktree descartável sem triagem/breakdown, com opção de promover para card depois. |
-| **Aceleração de worktree (`.env` + cache de dependências)** | Paradev, Orca | **[149](backlog/149.md)**: copiar `.env*` e compartilhar `CARGO_TARGET_DIR` / `node_modules` entre worktrees. |
+| **Aceleração de worktree (`.env` + cache de dependências)** | Paradev, Orca | **149 (concluído)**: copiar `.env*` e compartilhar `CARGO_TARGET_DIR` / `node_modules` entre worktrees. |
 | **Preview web integrado + console do dev server** | Paseo | **[150](backlog/150.md)**: aproveitar o pool de portas (`4100–4999`) de `worktree.rs` para subir dev server por worktree com logs separados e webview no card. |
-| **Inbox unificada cross-project** | Orca ("Needs you"), Synara | **[151](backlog/151.md)**: fila única para 3–4 projetos paralelos reunindo decisões, revisões prontas e falhas bloqueantes. |
+| **Inbox unificada cross-project** | Orca ("Needs you"), Synara | **151 (concluído)**: fila única para 3–4 projetos paralelos reunindo decisões, revisões prontas e falhas bloqueantes. |
 | **Orçamento e handoff de modelo por card** | OpenCode, multi-model routing | **[152](backlog/152.md)**: custo/tokens acumulados por card, teto com pausa e escalação manual de modelo preservando contexto. |
 | **Edição interativa do `TurnPlan` ao vivo** | T3 Code (Steers), developer-in-the-loop | **[153](backlog/153.md)**: editar, reordenar ou remover passos pendentes de `TurnPlanCard` com envio automático de steer. |
 

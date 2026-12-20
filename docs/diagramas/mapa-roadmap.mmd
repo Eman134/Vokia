@@ -1,16 +1,6 @@
 flowchart LR
-    subgraph Onda1["Onda 1 · Ciclo de Entrega & Qualidade"]
-        I037["037 Checkpoint por turno"] --> I038["038 Diff + Comentário"]
-        I147["147 Verification Gate"] --> I038
-        I038 --> I039["039 PR e CI"]
-        I039 --> I044["044 Estado Git no card"]
-        I149["149 Aceleração Worktree"]
-        I040["040 Notificações SO"]
-    end
-
     subgraph Onda2["Onda 2 · Agilidade & Multi-Projeto"]
-        I148["148 Fast Path Ctrl+K"] --> I010["010 Triagem inteligente"]
-        I151["151 Inbox Cross-Project"]
+        I148["148 Quick Run (parcial)"] --> I010["010 Triagem inteligente"]
         I152["152 Orçamento & Handoff"]
         I153["153 Edição TurnPlan"]
     end
@@ -29,6 +19,4 @@ flowchart LR
         I048["048 GitHub/Linear Issues"]
     end
 
-    Onda1 --> Onda2
-    Onda1 --> Onda3
     Onda2 --> Onda4

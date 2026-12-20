@@ -1,29 +1,19 @@
 # Roadmap de Desenvolvimento · Vokia
 
-> **Atualizado em:** 2026-12-10 (`v0.29.2`) · **Mapa visual:** [mapa-roadmap.mmd](diagramas/mapa-roadmap.mmd)  
+> **Atualizado em:** 2026-12-19 (`v0.40.2`) · **Mapa visual:** [mapa-roadmap.mmd](diagramas/mapa-roadmap.mmd)  
 > Guia compacto de execução ordenado por impacto e dependências. Especificações detalhadas em [BACKLOG.md](BACKLOG.md) e estado atual do produto em [vokia-visao-de-produto.md](vokia-visao-de-produto.md).
 
 ---
 
-## Base concluída (`v0.29.2`)
+## Base concluída (`v0.40.2`)
 
-As fases fundacionais (**S1–S13**), o ciclo inicial de correções (`104`–`108`), Explorer de arquivos (`132`), Plano vivo (`133`), Encerramento seguro (`141`) e **Terminal ao vivo na mensagem** (`AgentLiveTerminalCard` + ACP `terminal/*` + Codex `outputDelta`) já estão entregues no código.
+As fases fundacionais (**S1–S13**), o ciclo inicial de correções (`104`–`108`), Explorer de arquivos (`132`), Plano vivo (`133`), Encerramento seguro (`141`), **Terminal ao vivo na mensagem** e toda a **Onda 1** (`040`, `149`, `037`, `147`, `038`, `039`, `044`), além de Inbox unificada (`151`) e atalhos do quadro (`074`) (`AgentLiveTerminalCard` + ACP `terminal/*` + Codex `outputDelta`) já estão entregues no código.
 
 ---
 
-## Onda 1 · Ciclo de Entrega & Qualidade *(prioridade máxima)*
+## Onda 1 · Ciclo de Entrega & Qualidade *(concluída)*
 
-Fechar o caminho "do pedido ao merge" com segurança determinística sem sair do app:
-
-| Ordem | ID | Item | Dependência |
-|---|---|---|---|
-| 1 | [040](backlog/040.md) | Notificação nativa do SO para decisões, revisão e CI | — |
-| 2 | [149](backlog/149.md) | Aceleração de worktree (sync de `.env` e cache de dependências) | — |
-| 3 | [037](backlog/037.md) | Checkpoint Git por turno e desfazer na conversa | — |
-| 4 | [147](backlog/147.md) | Verification Gate determinístico pré-revisão (`typecheck`/`test`/`lint`) | — |
-| 5 | [038](backlog/038.md) | Diff unificado do card com comentário inline voltando ao agente | 037, 147 |
-| 6 | [039](backlog/039.md) | Abrir PR pelo card e vigiar CI devolvendo falhas ao agente | 038 |
-| 7 | [044](backlog/044.md) | Estado do Git no card (tamanho do diff, PR, CI) | 039 |
+Notificação nativa, aceleração de worktree, checkpoint por turno, Verification Gate, diff com comentário na linha, PR com vigilância de CI e estado do Git no card estão no produto. Os requisitos saíram de `backlog/`.
 
 ---
 
@@ -31,12 +21,10 @@ Fechar o caminho "do pedido ao merge" com segurança determinística sem sair do
 
 | ID | Item | Foco |
 |---|---|---|
-| [148](backlog/148.md) | Fast Path / Quick Run (`Ctrl+K`) | Execução rápida em worktree descartável sem triagem formal |
+| [148](backlog/148.md) | Fast Path / Quick Run *(parcial)* | Falta `vokia-cli quick-run` e comando no dispatcher |
 | [010](backlog/010.md) | Triagem inteligente (agente único × time/auto) | Roteamento proporcional ao escopo com anti-ruído |
-| [151](backlog/151.md) | Inbox unificada cross-project ("Precisa de você agora") | Fila global de decisões, revisões e bloqueios |
-| [152](backlog/152.md) | Orçamento de custo/tokens e handoff de modelo por card | Teto por card + escalação de modelo no meio do card |
+| [152](backlog/152.md) | Orçamento de custo/tokens e handoff de modelo por card *(parcial)* | Falta pausar ao estourar o teto e o handoff na troca de modelo |
 | [153](backlog/153.md) | Edição interativa do plano vivo (`TurnPlan`) | Ajustar passos pendentes em tempo real via steer |
-| [074](backlog/074.md) | Atalhos de teclado globais e no quadro | Navegação keyboard-first |
 
 ---
 

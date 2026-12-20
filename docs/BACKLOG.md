@@ -92,7 +92,7 @@ Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produt
 
 | ID | Nome | O que faz | Documento |
 | --- | --- | --- | --- |
-| 126 | Duplicar card | Cria um card novo a partir de outro. | [126](backlog/126.md) |
+| 126 | Duplicar card | Parcial: comando, MCP/CLI e ação no modal prontos; falta o menu de ações no card do quadro. | [126](backlog/126.md) |
 | 127 | Editar com IA | Reescreve partes do card com IA como sugestão aceitável. | [127](backlog/127.md) |
 | 128 | Card e artefato independentes | Remover um card não remove o plano ligado, e vice-versa, salvo se o usuário pedir. | [128](backlog/128.md) |
 | 129 | Worktree só quando preciso | Evita criar worktree quando não há concorrência no projeto. | [129](backlog/129.md) |

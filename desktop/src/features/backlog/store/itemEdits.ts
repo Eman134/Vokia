@@ -1,10 +1,11 @@
-import { currentLocale } from '../../../i18n'
+import { currentLocale, i18n } from '../../../i18n'
 import { useMoments } from '../../balloon/useMoments'
+import { useFeed } from '../../team/useFeed'
 import {
   archiveBacklogItem,
   deleteBacklogItem,
-  moveBacklogItem,
   duplicateBacklogItem,
+  moveBacklogItem,
   reorderBacklogColumn,
   saveBacklogItem,
   saveItemPlan,
@@ -53,7 +54,6 @@ export function createItemEdits(state: BacklogState, sync: BacklogSync) {
     dropAndWrite(id, (projectId) => archiveBacklogItem(projectId, id))
   }
 
-  function remove(id: string, cascade = false): void {
   // A cópia chega pelo evento backlog-changed que o backend emite; a tela não a inventa antes.
   function duplicate(id: string): void {
     if (!state.editable(id)) return
@@ -63,6 +63,7 @@ export function createItemEdits(state: BacklogState, sync: BacklogSync) {
     })
   }
 
+  function remove(id: string, cascade = false): void {
     dropAndWrite(id, (projectId) => deleteBacklogItem(projectId, id, cascade))
   }
 
@@ -194,8 +195,8 @@ export function createItemEdits(state: BacklogState, sync: BacklogSync) {
   return {
     savePlan,
     archive,
-    remove,
     duplicate,
+    remove,
     moveTo,
     reorderColumn,
     addActivity,
