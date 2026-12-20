@@ -1,7 +1,7 @@
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useErrorBalloon } from '../../balloon/useErrorBalloon'
 import type { ModelSelectionPayload } from '../../providers/ProviderModelPickerModal.vue'
-import type { AgentDraft, AgentProfile } from '../../team/teamApi'
+import type { AgentDraft, AgentProfile, ModelTier } from '../../team/teamApi'
 import { useRoster } from '../../team/useRoster'
 import { buildDraft } from './agentDraft'
 
@@ -93,6 +93,23 @@ export function useAgentEditing(selected: Ref<AgentProfile | null>) {
     )
   }
 
+  // Quem segue o provedor principal escolhe só o nível; o modelo sai da tabela de níveis do provedor ativo.
+  async function setFollowTier(tier: ModelTier | null): Promise<void> {
+    const agent = selected.value
+    if (!agent) return
+    if (!agent.builtin) return patch({ modelTier: tier, model: tier ? '' : agent.model })
+    await run(() =>
+      roster.updateBuiltin(agent.id, {
+        cli: agent.cli,
+        modelTier: tier,
+        model: tier ? null : agent.model,
+        reasoningEffort: agent.reasoningEffort ?? null,
+        fallback: agent.fallback,
+        followDefaultLlm: true,
+      }),
+    )
+  }
+
   async function selectModel(payload: ModelSelectionPayload): Promise<void> {
     const agent = selected.value
     if (!agent) return
@@ -124,7 +141,7 @@ export function useAgentEditing(selected: Ref<AgentProfile | null>) {
 
   onBeforeUnmount(cancelIdentitySave)
 
-  return { saving, removing, identitySaved, draft, scheduleIdentitySave, patch, setFollowPrimary, selectModel, remove }
+  return { saving, removing, identitySaved, draft, scheduleIdentitySave, patch, setFollowPrimary, setFollowTier, selectModel, remove }
 }
 
 export type AgentEditing = ReturnType<typeof useAgentEditing>

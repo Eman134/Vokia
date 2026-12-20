@@ -5,7 +5,7 @@ use crate::i18n::{self, locale_from_app};
 
 use super::access::WorkspaceRoot;
 use super::git_parse::clean_git_ref;
-use super::git_repo::trimmed_text;
+use super::git_sync::run_sync_action;
 
 const LAST_COMMIT_FORMAT: &str = "--format=%H%x1f%h%x1f%at%x1f%s";
 pub(super) const FIELD_SEPARATOR: char = '\x1f';
@@ -86,11 +86,7 @@ pub async fn git_repo_summary(app: AppHandle, args: GitRootArgs) -> Result<GitRe
         return Ok(GitRepoSummary::default());
     };
     let branch = git.trimmed(&["rev-parse", "--abbrev-ref", "HEAD"]).await;
-    let remote = git
-        .stdout(&["remote"])
-        .await
-        .and_then(|text| text.lines().next().map(|line| line.trim().to_string()))
-        .filter(|remote| !remote.is_empty());
+    let remote = git.primary_remote().await;
     let (behind, ahead) = git
         .stdout(&["rev-list", "--left-right", "--count", "@{upstream}...HEAD"])
         .await
@@ -149,22 +145,7 @@ pub async fn git_undo_last_commit(app: AppHandle, args: GitRootArgs) -> Result<(
 
 #[tauri::command]
 pub async fn git_sync_action(app: AppHandle, args: GitSyncActionArgs) -> Result<String, String> {
-    let root = WorkspaceRoot::authorize(&app, args.project_id, args.root_path.as_deref())?;
-    let subcommand: &[&str] = match args.action.as_str() {
-        "fetch" => &["fetch", "--prune"],
-        "pull" => &["pull", "--ff-only"],
-        "push" => &["push"],
-        other => {
-            return Err(i18n::format(
-                root.locale,
-                "commands.workspaceTree.unsupportedSyncAction",
-                &[("action", other)],
-            ));
-        }
-    };
-    let out = root.require_git()?.run_checked(subcommand).await?;
-    let stdout = trimmed_text(&out.stdout);
-    Ok(if stdout.is_empty() { trimmed_text(&out.stderr) } else { stdout })
+    run_sync_action(&app, args).await
 }
 
 #[tauri::command]

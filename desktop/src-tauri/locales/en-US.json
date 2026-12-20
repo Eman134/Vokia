@@ -1832,9 +1832,23 @@
       "invalidGitRef": "Invalid git reference.",
       "gitNotFound": "Git was not found in PATH.",
       "gitCommandFailed": "git {command} failed.",
+      "gitCommandTimedOut": "git {command} timed out. It may be waiting for credentials; sign in from a terminal and try again.",
       "commitSummaryRequired": "Commit summary is required.",
       "commitPathsRequired": "Select at least one file to commit.",
       "unsupportedSyncAction": "Unsupported git sync action: {action}.",
+      "sync": {
+        "protectedBranch": "The remote rejected the push because this branch is protected. Push to another branch and open a pull request.",
+        "authentication": "Authentication failed. Sign in to the remote (Git Credential Manager, SSH key or token) and try again.",
+        "repositoryNotFound": "Remote repository not found, or your account has no access to it.",
+        "rejected": "The remote has commits you don't have locally. Pull first, then push again.",
+        "diverged": "Local and remote branches have diverged, so the pull can't fast-forward. Merge or rebase the branch in a terminal.",
+        "localChanges": "Your local changes would be overwritten by the pull. Commit or stash them first.",
+        "noUpstream": "This branch is not published yet. Push it first to create the remote branch.",
+        "noRemote": "This repository has no remote configured.",
+        "detachedHead": "You are not on a branch (detached HEAD). Switch to a branch first.",
+        "network": "Could not reach the remote. Check your connection and try again.",
+        "failed": "git {action} failed."
+      },
       "branchRequired": "Branch is required.",
       "commitShaRequired": "Commit SHA is required."
     }

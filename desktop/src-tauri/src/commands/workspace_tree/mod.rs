@@ -5,6 +5,9 @@ mod file_ops;
 mod file_read;
 mod git_parse;
 mod git_repo;
+mod git_sync;
+mod git_sync_failure;
+mod git_sync_progress;
 mod handlers;
 mod history;
 mod listing;
@@ -20,5 +23,7 @@ pub(crate) use listing::list_workspace_dir_exec;
 pub use repo::*;
 pub(crate) use status::workspace_git_status_exec;
 
+#[cfg(test)]
+mod git_sync_tests;
 #[cfg(test)]
 mod tests;

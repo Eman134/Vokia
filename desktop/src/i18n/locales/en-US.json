@@ -313,6 +313,27 @@
     "fetchOrigin": "Fetch",
     "pullOrigin": "Pull",
     "pushOrigin": "Push",
+    "sync": {
+      "running": {
+        "fetch": "Fetching {remote}…",
+        "pull": "Pulling from {remote}…",
+        "push": "Pushing to {remote}…"
+      },
+      "stage": {
+        "connecting": "Connecting",
+        "counting": "Counting objects",
+        "compressing": "Compressing objects",
+        "writing": "Sending objects",
+        "receiving": "Receiving objects",
+        "resolving": "Resolving deltas",
+        "remote": "Remote is processing"
+      },
+      "done": {
+        "fetch": "Fetched",
+        "pull": "Pulled",
+        "push": "Pushed"
+      }
+    },
     "loadingHistory": "Loading history...",
     "noCommits": "No commits found.",
     "commitFilesHeading": "Commit files ({count})"
@@ -2482,6 +2503,8 @@
       "addDirectoryPlaceholder": "C:\\extra\\path",
       "followGlobalLlm": "Follow the primary provider",
       "followGlobalLlmHint": "Switches along when you change the primary provider.",
+      "followTierLabel": "Model level",
+      "followTierPrimary": "Same as the primary provider",
       "queueOrSteerTitle": "When busy: queue or steer",
       "queueOrSteerHint": "Requests sent during an active turn are queued by default; you can send an immediate correction (steer) in the composer bar.",
       "dangerZone": "Danger zone",

@@ -313,6 +313,27 @@
     "fetchOrigin": "Fetch",
     "pullOrigin": "Pull",
     "pushOrigin": "Push",
+    "sync": {
+      "running": {
+        "fetch": "Buscando de {remote}…",
+        "pull": "Puxando de {remote}…",
+        "push": "Enviando para {remote}…"
+      },
+      "stage": {
+        "connecting": "Conectando",
+        "counting": "Contando objetos",
+        "compressing": "Compactando objetos",
+        "writing": "Enviando objetos",
+        "receiving": "Recebendo objetos",
+        "resolving": "Resolvendo deltas",
+        "remote": "Remoto processando"
+      },
+      "done": {
+        "fetch": "Busca concluída",
+        "pull": "Pull concluído",
+        "push": "Push concluído"
+      }
+    },
     "loadingHistory": "Carregando histórico...",
     "noCommits": "Nenhum commit encontrado.",
     "commitFilesHeading": "Arquivos do commit ({count})"
@@ -2482,6 +2503,8 @@
       "addDirectoryPlaceholder": "C:\\caminho\\adicional",
       "followGlobalLlm": "Seguir o provedor principal",
       "followGlobalLlmHint": "Troca junto quando você muda o provedor principal.",
+      "followTierLabel": "Nível do modelo",
+      "followTierPrimary": "Igual ao provedor principal",
       "queueOrSteerTitle": "Quando ocupado: enfileirar (queue) ou corrigir (steer)",
       "queueOrSteerHint": "Pedidos enviados durante um turno ativo entram na fila por padrão; você pode enviar correção imediata (steer) na barra do compositor.",
       "dangerZone": "Zona de exclusão",

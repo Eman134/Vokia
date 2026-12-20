@@ -4,9 +4,11 @@ import {
   checkoutGitBranch,
   commitGitFiles,
   fetchGitRepoSummary,
+  listenGitSyncProgress,
   syncGitAction,
   undoLastGitCommit,
   type GitRepoSummary,
+  type GitSyncProgress,
 } from '../../workspaceTree/workspaceTreeApi'
 import { causeMessage } from './diffStyle'
 import type { DiffScope } from './useDiffScope'
@@ -28,10 +30,11 @@ export function useGitActions({ scope, error, refreshAll }: GitActionsArgs) {
   const committing = ref(false)
   const syncing = ref(false)
   const syncAction = ref<SyncAction | null>(null)
-  const syncNotice = ref<string | null>(null)
+  const syncNotice = ref<SyncAction | null>(null)
+  const syncProgress = ref<GitSyncProgress | null>(null)
   let noticeTimer: ReturnType<typeof setTimeout> | null = null
 
-  function showSyncNotice(message: string): void {
+  function showSyncNotice(message: SyncAction): void {
     if (noticeTimer !== null) clearTimeout(noticeTimer)
     syncNotice.value = message
     noticeTimer = setTimeout(() => {
@@ -87,18 +90,25 @@ export function useGitActions({ scope, error, refreshAll }: GitActionsArgs) {
     return run(committing, (projectId, rootPath) => undoLastGitCommit({ projectId, rootPath }))
   }
 
+  function isOwnProgress(progress: GitSyncProgress): boolean {
+    return progress.projectId === projects.selected?.id && (progress.rootPath ?? null) === (scope.activeRootPath.value ?? null)
+  }
+
   async function sync(action: SyncAction): Promise<boolean> {
     syncAction.value = action
     syncNotice.value = null
+    syncProgress.value = null
+    const unlisten = await listenGitSyncProgress((progress) => {
+      if (progress.action === action && isOwnProgress(progress)) syncProgress.value = progress
+    }).catch(() => null)
     try {
-      const result = await run(syncing, async (projectId, rootPath) => {
-        const output = await syncGitAction({ projectId, rootPath, action })
-        return output
-      })
+      const result = await run(syncing, (projectId, rootPath) => syncGitAction({ projectId, rootPath, action }))
       if (result) showSyncNotice(action)
       return result
     } finally {
+      unlisten?.()
       syncAction.value = null
+      syncProgress.value = null
     }
   }
 
@@ -107,7 +117,7 @@ export function useGitActions({ scope, error, refreshAll }: GitActionsArgs) {
     return run(null, (projectId, rootPath) => checkoutGitBranch({ projectId, rootPath, branch }))
   }
 
-  return { summary, commitSummary, commitDescription, committing, syncing, syncAction, syncNotice, loadSummary, commit, undoLastCommit, sync, switchBranch }
+  return { summary, commitSummary, commitDescription, committing, syncing, syncAction, syncNotice, syncProgress, loadSummary, commit, undoLastCommit, sync, switchBranch }
 }
 
 export type GitActions = ReturnType<typeof useGitActions>

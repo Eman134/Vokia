@@ -1832,9 +1832,23 @@
       "invalidGitRef": "Referência git inválida.",
       "gitNotFound": "Git não encontrado no PATH.",
       "gitCommandFailed": "Falha ao executar git {command}.",
+      "gitCommandTimedOut": "git {command} excedeu o tempo limite. Pode estar aguardando credenciais; entre pelo terminal e tente de novo.",
       "commitSummaryRequired": "Informe o resumo do commit.",
       "commitPathsRequired": "Selecione ao menos um arquivo para o commit.",
       "unsupportedSyncAction": "Ação de sincronização git não suportada: {action}.",
+      "sync": {
+        "protectedBranch": "O remoto recusou o push porque esta branch é protegida. Envie para outra branch e abra um pull request.",
+        "authentication": "Falha de autenticação. Entre no remoto (Git Credential Manager, chave SSH ou token) e tente de novo.",
+        "repositoryNotFound": "Repositório remoto não encontrado, ou sua conta não tem acesso a ele.",
+        "rejected": "O remoto tem commits que você não tem localmente. Faça pull primeiro e depois o push de novo.",
+        "diverged": "As branches local e remota divergiram, então o pull não consegue avançar direto. Faça merge ou rebase da branch em um terminal.",
+        "localChanges": "Suas alterações locais seriam sobrescritas pelo pull. Faça commit ou stash antes.",
+        "noUpstream": "Esta branch ainda não foi publicada. Faça push primeiro para criar a branch no remoto.",
+        "noRemote": "Este repositório não tem remoto configurado.",
+        "detachedHead": "Você não está em uma branch (HEAD solto). Troque para uma branch primeiro.",
+        "network": "Não foi possível alcançar o remoto. Verifique a conexão e tente de novo.",
+        "failed": "Falha ao executar git {action}."
+      },
       "branchRequired": "Informe a branch.",
       "commitShaRequired": "Informe o SHA do commit."
     }

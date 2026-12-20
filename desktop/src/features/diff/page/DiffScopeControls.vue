@@ -5,6 +5,7 @@ import UiButton from '../../../ui/UiButton.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
 import type { CardWorkspaceOptions } from '../../backlog/cardWorkspaceApi'
 import { PICKER_LABEL_CLASSES } from './diffStyle'
+import GitSyncStatus from './GitSyncStatus.vue'
 import type { DiffPageState } from './useDiffPage'
 
 const SELECT_CLASSES = 'bg-transparent font-mono text-small text-ink outline-none'
@@ -77,7 +78,7 @@ function worktreeLabel(wt: CardWorkspaceOptions['worktrees'][number]): string {
       {{ t('diffPage.pushOrigin') }}
       <span v-if="git.summary.value.ahead > 0" class="rounded-full bg-accent-soft px-1.5 text-tiny text-accent tabular-nums">{{ git.summary.value.ahead }}</span>
     </UiButton>
-    <span v-if="git.syncNotice.value" class="px-1 text-tiny font-medium text-ok" data-testid="diff-sync-notice">✓</span>
+    <GitSyncStatus :page="page" />
   </div>
 
   <UiButton variant="quiet" size="sm" :disabled="changes.loading.value" @press="page.refreshAll">

@@ -1,8 +1,15 @@
 use std::path::{Path, PathBuf};
 use std::process::Output;
+use std::time::Duration;
+
+use tokio::process::Command;
+use tokio::time::timeout;
 
 use crate::claude::base_command;
 use crate::i18n::{self, Locale};
+
+// Sem teto, um pull/push que espera credencial ou editor deixa a página girando para sempre.
+const GIT_COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
 
 pub(super) struct GitRepo {
     git: PathBuf,
@@ -16,13 +23,34 @@ impl GitRepo {
         Some(Self { git, root: root.to_string_lossy().into_owned(), locale })
     }
 
+    pub(super) fn locale(&self) -> Locale {
+        self.locale
+    }
+
+    // Sem tty o git não consegue perguntar nada: falha na hora em vez de esperar. O helper de credenciais (GUI) segue funcionando.
+    pub(super) fn command(&self, args: &[&str]) -> Command {
+        let mut command = base_command(&self.git);
+        command.args(["-C", &self.root]).args(args).env("GIT_TERMINAL_PROMPT", "0").kill_on_drop(true);
+        command
+    }
+
     pub(super) async fn output(&self, args: &[&str]) -> Result<Output, String> {
-        base_command(&self.git)
-            .args(["-C", &self.root])
-            .args(args)
-            .output()
+        timeout(GIT_COMMAND_TIMEOUT, self.command(args).output())
             .await
+            .map_err(|_| self.timed_out(args.first().copied().unwrap_or_default()))?
             .map_err(|error| error.to_string())
+    }
+
+    pub(super) fn timed_out(&self, command: &str) -> String {
+        i18n::format(self.locale, "commands.workspaceTree.gitCommandTimedOut", &[("command", command)])
+    }
+
+    pub(super) async fn primary_remote(&self) -> Option<String> {
+        self.stdout(&["remote"]).await.and_then(|text| text.lines().next().map(|line| line.trim().to_string())).filter(|remote| !remote.is_empty())
+    }
+
+    pub(super) async fn has_upstream(&self) -> bool {
+        self.trimmed(&["rev-parse", "--abbrev-ref", "@{upstream}"]).await.is_some()
     }
 
     pub(super) async fn stdout(&self, args: &[&str]) -> Option<String> {

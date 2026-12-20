@@ -6,8 +6,9 @@ import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiSelect from '../../../ui/UiSelect.vue'
 import UiSwitch from '../../../ui/UiSwitch.vue'
 import { useLearningSuggestions } from '../../memory/useLearningSuggestions'
-import type { AgentProfile } from '../../team/teamApi'
+import type { AgentProfile, ModelTier } from '../../team/teamApi'
 import { useUsageAnalytics } from '../../usage/useUsageAnalytics'
+import { EFFORT_LEVEL_OPTIONS } from '../agentFormCopy'
 import AgentSettingsRow from '../AgentSettingsRow.vue'
 import type { AgentSubpanelId } from '../AgentSettingsSubpanel.vue'
 import { useAgentSections } from '../useAgentSections'
@@ -18,6 +19,7 @@ import type { AgentEditing } from './useAgentEditing'
 import type { AgentSummaries } from './useAgentSummaries'
 
 const UNASSIGNED_SECTION_VALUE = ''
+const PRIMARY_TIER_VALUE = ''
 const MORE_OPTIONS_BASE_COUNT = 4
 const GLYPHS = { expanded: '▾', collapsed: '▸', open: '›' } as const
 
@@ -54,6 +56,16 @@ const agentSection = computed<string>({
   set: (value) => sections.assignAgent(props.agent.id, value === UNASSIGNED_SECTION_VALUE ? null : value),
 })
 
+const followTierOptions = computed(() => [
+  { label: t('agents.subpanel.followTierPrimary'), value: PRIMARY_TIER_VALUE },
+  ...EFFORT_LEVEL_OPTIONS,
+])
+
+const followTier = computed<string>({
+  get: () => props.agent.modelTier ?? PRIMARY_TIER_VALUE,
+  set: (value) => void props.editing.setFollowTier(value === PRIMARY_TIER_VALUE ? null : (value as ModelTier)),
+})
+
 function openUsage(): void {
   void usageAnalytics.setAgentFilter(props.agent.id)
   navigation.goTo('estatisticas')
@@ -86,6 +98,16 @@ function fromAdvanced(action: () => void): void {
           :disabled="editing.saving.value"
           data-testid="agent-follow-global"
           @update:model-value="editing.setFollowPrimary"
+        />
+      </div>
+      <div v-if="agent.followDefaultLlm" class="flex flex-col gap-0.5 rounded-md border border-line bg-surface px-3 py-2">
+        <span class="text-small font-medium text-muted">{{ t('agents.subpanel.followTierLabel') }}</span>
+        <UiSelect
+          v-model="followTier"
+          :options="followTierOptions"
+          :label="t('agents.subpanel.followTierLabel')"
+          :disabled="editing.saving.value"
+          data-testid="agent-follow-tier-select"
         />
       </div>
       <div :class="SECTION_CARD_CLASSES">

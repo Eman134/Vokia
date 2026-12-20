@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 
 export type WorkspaceGitFileStatus = 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked'
 
@@ -177,6 +178,21 @@ export function syncGitAction(args: {
   action: 'fetch' | 'pull' | 'push'
 }): Promise<string> {
   return invoke<string>('git_sync_action', { args })
+}
+
+export type GitSyncStage = 'connecting' | 'counting' | 'compressing' | 'writing' | 'receiving' | 'resolving' | 'remote'
+
+export interface GitSyncProgress {
+  projectId: number
+  rootPath: string | null
+  action: 'fetch' | 'pull' | 'push'
+  stage: GitSyncStage
+  percent: number | null
+  remote: string | null
+}
+
+export function listenGitSyncProgress(handler: (progress: GitSyncProgress) => void): Promise<UnlistenFn> {
+  return listen<GitSyncProgress>('git:sync-progress', (event) => handler(event.payload))
 }
 
 export function checkoutGitBranch(args: {
