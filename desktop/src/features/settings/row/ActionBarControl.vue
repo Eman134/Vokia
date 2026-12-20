@@ -6,7 +6,7 @@ import UiSwitch from '../../../ui/UiSwitch.vue'
 import { useAppPreferences, type ActionBarMode } from '../useAppPreferences'
 import { INPUT_CLASSES } from './settingRowClasses'
 
-export type ActionBarControlKind = 'actionbar-mode' | 'actionbar-show-flame' | 'actionbar-show-steps' | 'balloon-duration'
+export type ActionBarControlKind = 'actionbar-mode' | 'actionbar-show-flame' | 'actionbar-show-steps' | 'balloon-duration' | 'prototype-assemble'
 
 const MIN_BALLOON_SECONDS = 3
 const MAX_BALLOON_SECONDS = 60
@@ -36,6 +36,7 @@ onMounted(() => {
   />
   <UiSwitch v-else-if="kind === 'actionbar-show-flame'" :model-value="prefs.actionBarShowFlame" :label="label" @update:model-value="void prefs.setActionBarShowFlame($event)" />
   <UiSwitch v-else-if="kind === 'actionbar-show-steps'" :model-value="prefs.actionBarShowSteps" :label="label" @update:model-value="void prefs.setActionBarShowSteps($event)" />
+  <UiSwitch v-else-if="kind === 'prototype-assemble'" :model-value="prefs.prototypeAssembleAnimation" :label="label" @update:model-value="void prefs.setPrototypeAssembleAnimation($event)" />
   <div v-else class="flex items-center gap-2">
     <input
       type="number"

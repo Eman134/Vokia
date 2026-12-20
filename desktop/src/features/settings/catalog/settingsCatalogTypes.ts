@@ -10,6 +10,7 @@ export type SettingsControl =
   | { kind: 'actionbar-show-flame' }
   | { kind: 'actionbar-show-steps' }
   | { kind: 'balloon-duration' }
+  | { kind: 'prototype-assemble' }
   | { kind: 'permission-grant' }
   | { kind: 'execution-mode' }
   | { kind: 'auto-pause-on-limit' }

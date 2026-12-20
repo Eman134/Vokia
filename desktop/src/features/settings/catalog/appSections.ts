@@ -14,6 +14,7 @@ export const GENERAL_SECTION = section(SECTION_IDS.general, `${GENERAL}.descript
   row(`${GENERAL}.theme`, { kind: 'theme' }),
   row(`${GENERAL}.railMode`, { kind: 'rail-mode' }, `${GENERAL}.railModeHint`),
   row(`${GENERAL}.language`, { kind: 'app-language' }),
+  row(`${GENERAL}.prototypeAssemble`, { kind: 'prototype-assemble' }, `${GENERAL}.prototypeAssembleHint`),
   row(
     `${GENERAL}.shortcuts`,
     {

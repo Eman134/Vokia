@@ -519,6 +519,8 @@
         "railExpanded": "Expanded",
         "railCollapsed": "Collapsed",
         "language": "Language",
+        "prototypeAssemble": "Animated prototype assembly",
+        "prototypeAssembleHint": "shows the agent building each screen piece by piece when it writes a revision",
         "density": "Density",
         "densityHint": "compact shows more cards on the kanban and map",
         "densityComfortable": "Comfortable",

@@ -519,6 +519,8 @@
         "railExpanded": "Expandido",
         "railCollapsed": "Recolhido",
         "language": "Idioma",
+        "prototypeAssemble": "Montagem animada do protótipo",
+        "prototypeAssembleHint": "mostra o agente montando cada tela, peça por peça, quando grava uma revisão",
         "density": "Densidade",
         "densityHint": "compacta mostra mais cards no kanban e no mapa",
         "densityComfortable": "Confortável",

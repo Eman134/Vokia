@@ -20,7 +20,7 @@ import { isChoiceSetting } from './persistedSettings'
 import SettingActionsControl from './SettingActionsControl.vue'
 import StaticSettingControl, { type StaticControl } from './StaticSettingControl.vue'
 
-const ACTION_BAR_KINDS: readonly string[] = ['actionbar-mode', 'actionbar-show-flame', 'actionbar-show-steps', 'balloon-duration'] satisfies ActionBarControlKind[]
+const ACTION_BAR_KINDS: readonly string[] = ['actionbar-mode', 'actionbar-show-flame', 'actionbar-show-steps', 'balloon-duration', 'prototype-assemble'] satisfies ActionBarControlKind[]
 const STATIC_KINDS: readonly string[] = ['code', 'keys'] satisfies StaticControl['kind'][]
 
 const props = defineProps<{ control: SettingsControl; label: string }>()
