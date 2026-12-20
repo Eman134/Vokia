@@ -1,13 +1,16 @@
 mod block;
+mod budget;
 mod collector;
 mod handoff;
+mod history_tree;
 mod redact;
 mod sections;
 mod step;
 mod text;
 
 pub use collector::WorkStepCollector;
-pub use handoff::{build_handoff_packet, HandoffInput, HandoffMessage};
+pub use budget::HandoffBudgets;
+pub use handoff::{build_handoff_packet, build_handoff_packet_with, HandoffInput, HandoffMessage};
 pub use text::preserve_head_and_tail;
 #[cfg(test)]
 pub use step::WorkStep;

@@ -1,6 +1,6 @@
 use super::step::{FileChange, FileChangeKind};
 use super::{
-    build_handoff_packet, HandoffInput, HandoffMessage, WorkStepCollector, HANDOFF_CONTINUITY_BUDGET,
+    build_handoff_packet, build_handoff_packet_with, HandoffBudgets, HandoffInput, HandoffMessage, WorkStepCollector, HANDOFF_CONTINUITY_BUDGET,
     HANDOFF_MAX_CHARS, HANDOFF_OLDER_BUDGET, HANDOFF_RECENT_BUDGET, HANDOFF_WORK_STEPS_BUDGET, MAX_STEP_CHARS,
     MAX_TURN_WORK_STEPS_CHARS, WORK_STEPS_CLOSE, WORK_STEPS_OPEN,
 };
@@ -541,4 +541,116 @@ fn bloco_salvo_em_portugues_recompactado_no_handoff_em_ingles_preserva_a_contage
     let kept = packet.text.lines().filter(|line| line.starts_with("$ cargo test")).count();
     assert_eq!(omitted + kept, TOTAL_STEPS, "{}", packet.text);
     assert!(packet.text.contains("modulo_59"), "o passo mais recente precisa sobreviver: {}", packet.text);
+}
+
+fn history(count: usize) -> Vec<HandoffMessage> {
+    (1..=count)
+        .map(|i| HandoffMessage {
+            author: if i % 2 == 0 { "argo".into() } else { "flint".into() },
+            text: format!("Marco #{i}: {}", "decisao tomada com varios detalhes de contexto ".repeat(8)),
+        })
+        .collect()
+}
+
+fn node_counts(older_section: &str) -> usize {
+    older_section
+        .lines()
+        .skip(1)
+        .map(|line| match line.strip_prefix("- [").and_then(|rest| rest.split_once(" mensagens")) {
+            Some((count, _)) => count.parse::<usize>().expect("contagem do nó"),
+            None => 1,
+        })
+        .sum()
+}
+
+#[test]
+fn historico_longo_vira_arvore_de_resumos_dentro_do_orcamento_sem_perder_mensagens() {
+    let packet = build_handoff_packet(&HandoffInput {
+        older_messages: history(60),
+        recent_messages: vec![HandoffMessage { author: "user".into(), text: "Pedido atual".into() }],
+        ..Default::default()
+    });
+
+    assert!(packet.older_chars <= HANDOFF_OLDER_BUDGET, "camada antiga estourou: {}", packet.older_chars);
+    assert!(packet.total_chars <= HANDOFF_MAX_CHARS);
+    assert!(packet.text.contains("Marco #1:"), "o começo do histórico some");
+    assert!(packet.text.contains("Marco #60:"), "a mensagem antiga mais próxima do presente some");
+    let older = packet.text.split("excertos_anteriores:").nth(1).unwrap().split("\n\n").next().unwrap();
+    assert_eq!(node_counts(&format!("x\n{}", older.trim_start_matches('\n'))), 60, "toda mensagem deve estar em algum nó");
+    assert!(packet.text.contains("mensagens ·"), "o histórico distante deveria estar fundido");
+}
+
+#[test]
+fn historico_curto_entra_inteiro_sem_fundir_nada() {
+    let packet = build_handoff_packet(&HandoffInput { older_messages: history(3), ..Default::default() });
+
+    assert!(!packet.text.contains("mensagens ·"));
+    for marker in ["Marco #1:", "Marco #2:", "Marco #3:"] {
+        assert!(packet.text.contains(marker), "{marker} deveria entrar como está");
+    }
+}
+
+#[test]
+fn a_fusao_do_historico_come_primeiro_o_que_esta_mais_longe_do_presente() {
+    let packet = build_handoff_packet(&HandoffInput { older_messages: history(40), ..Default::default() });
+    let older = packet.text.split("excertos_anteriores:").nth(1).unwrap();
+    let lines: Vec<&str> = older.lines().skip(1).take_while(|line| line.starts_with("- ")).collect();
+
+    assert!(lines.first().unwrap().starts_with("- ["), "o nó mais antigo deveria ser um resumo");
+    assert!(!lines.last().unwrap().starts_with("- ["), "a mensagem mais recente da camada deveria seguir inteira");
+}
+
+#[test]
+fn segredo_e_redigido_nos_resumos_do_historico_antigo() {
+    let mut messages = history(40);
+    messages[0].text = "Configurei API_KEY=very_secret_tree_key_987 no ambiente".into();
+    let packet = build_handoff_packet(&HandoffInput { older_messages: messages, ..Default::default() });
+
+    assert!(!packet.text.contains("very_secret_tree_key_987"));
+}
+
+#[test]
+fn historico_em_ingles_usa_o_rotulo_do_idioma() {
+    let packet = build_handoff_packet(&HandoffInput {
+        locale: Locale::EnUs,
+        older_messages: history(60),
+        ..Default::default()
+    });
+
+    assert!(packet.text.contains("earlier_excerpts:"));
+    assert!(packet.text.contains("messages ·"));
+    assert!(!packet.text.contains("mensagens ·"));
+}
+
+#[test]
+fn orcamento_acompanha_a_janela_do_modelo_dentro_de_piso_e_teto() {
+    let default = HandoffBudgets::default();
+    assert_eq!(HandoffBudgets::for_window(None), default);
+    assert_eq!(HandoffBudgets::for_window(Some(0)), default);
+
+    let small = HandoffBudgets::for_window(Some(8_000));
+    let large = HandoffBudgets::for_window(Some(2_000_000));
+    assert_eq!(small.max, 16_000);
+    assert_eq!(large.max, 48_000);
+    for budgets in [small, large, HandoffBudgets::for_window(Some(200_000))] {
+        assert_eq!(budgets.recent + budgets.older + budgets.work_steps + budgets.continuity, budgets.max);
+    }
+}
+
+#[test]
+fn pacote_de_janela_pequena_respeita_o_teto_menor_e_o_de_janela_grande_carrega_mais_recente() {
+    let input = HandoffInput {
+        older_messages: history(60),
+        recent_messages: (0..40)
+            .map(|i| HandoffMessage { author: "argo".into(), text: format!("recente {i}: {}", "texto longo ".repeat(120)) })
+            .collect(),
+        ..Default::default()
+    };
+
+    let small = build_handoff_packet_with(&input, HandoffBudgets::for_window(Some(8_000)));
+    let large = build_handoff_packet_with(&input, HandoffBudgets::for_window(Some(2_000_000)));
+
+    assert!(small.total_chars <= 16_000, "janela pequena passou do teto: {}", small.total_chars);
+    assert!(large.total_chars <= 48_000);
+    assert!(large.recent_chars > small.recent_chars);
 }

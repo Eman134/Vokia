@@ -9,9 +9,13 @@ use crate::events::{Speaker, VokiaEvent};
 use super::super::fallback::OverrideReason;
 use super::super::prompts::StepPrompts;
 use super::super::turns::Exchange;
-use super::super::work_steps::{build_handoff_packet, HandoffInput, HandoffMessage};
+use super::super::work_steps::{build_handoff_packet_with, HandoffBudgets, HandoffInput, HandoffMessage};
 
 pub(super) const HANDOFF_WORK_STEPS_LIMIT: usize = 20;
+// As últimas mensagens seguem inteiras (até o teto por mensagem); as anteriores viram a árvore de resumos.
+const RECENT_MESSAGE_COUNT: usize = 8;
+const RECENT_MESSAGE_CHARS: usize = 1_500;
+const FALLBACK_CONVERSATION_LINES: usize = 20;
 
 pub(super) fn detect_previous_provider(
     failed_from: Option<&(String, String)>,
@@ -75,6 +79,7 @@ pub(super) fn build_handoff_prompts(
     previous_provider: Option<&(String, String)>,
     current_provider: &(String, String),
     reason: Option<&str>,
+    context_window: Option<u64>,
 ) -> StepPrompts {
     let db_state = exchange.app.state::<DbState>();
     let db = db_state.db();
@@ -101,25 +106,25 @@ pub(super) fn build_handoff_prompts(
     );
     if all_messages.is_empty() {
         if let Ok(lines) = super::super::turns::with_cache(exchange.state, project_id, |cache| {
-            Ok(cache.recent_conversation(20))
+            Ok(cache.recent_conversation(FALLBACK_CONVERSATION_LINES))
         }) {
             all_messages = lines
                 .into_iter()
                 .map(|line| HandoffMessage {
                     author: String::new(),
-                    text: compact_context_text(&line, 320),
+                    text: compact_context_text(&line, RECENT_MESSAGE_CHARS),
                 })
                 .collect();
         }
     }
-    let split_at = all_messages.len().saturating_sub(8);
+    let split_at = all_messages.len().saturating_sub(RECENT_MESSAGE_COUNT);
     let older_messages = all_messages[..split_at].to_vec();
     let recent_messages = all_messages[split_at..].to_vec();
 
     let open_plan_steps = load_open_plan_steps(db, project_id, exchange.item_id);
     let card_summary = exchange.card_context();
 
-    let packet = build_handoff_packet(&HandoffInput {
+    let packet = build_handoff_packet_with(&HandoffInput {
         locale: crate::i18n::locale_from_app(exchange.app),
         from_provider: previous_provider.map(format_provider_label),
         to_provider: Some(format_provider_label(current_provider)),
@@ -134,7 +139,7 @@ pub(super) fn build_handoff_prompts(
         older_messages,
         work_steps_blocks,
         history_pointers: Vec::new(),
-    });
+    }, HandoffBudgets::for_window(context_window));
 
     let memory_context = db
         .map(|d| {
@@ -235,7 +240,7 @@ pub(super) fn load_handoff_messages(
         return Vec::new();
     };
     let agent_speaker = Speaker::from(agent.clone());
-    let mut collected: Vec<HandoffMessage> = events
+    let collected: Vec<HandoffMessage> = events
         .into_iter()
         .filter_map(|event| match event {
             VokiaEvent::Message {
@@ -260,7 +265,7 @@ pub(super) fn load_handoff_messages(
                 if !matches_scope {
                     return None;
                 }
-                let compacted = compact_context_text(&text, 320);
+                let compacted = compact_context_text(&text, RECENT_MESSAGE_CHARS);
                 (!compacted.is_empty()).then(|| HandoffMessage {
                     author: from.as_str().to_string(),
                     text: compacted,
@@ -269,9 +274,6 @@ pub(super) fn load_handoff_messages(
             _ => None,
         })
         .collect();
-    if collected.len() > 16 {
-        collected.drain(..collected.len() - 16);
-    }
     collected
 }
 

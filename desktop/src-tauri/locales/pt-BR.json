@@ -1632,6 +1632,8 @@
       "historyHint": "historico: Use history_search ou history_read (includeWorkSteps=true, workStepsOffset) para consultar turnos anteriores.",
       "historyPointer": "historico: {text}",
       "olderHeader": "excertos_anteriores:",
+      "treeNode": "- [{count} mensagens · {authors}] {text}",
+      "treeNodeNoAuthor": "- [{count} mensagens] {text}",
       "recentHeader": "mensagens_recentes:",
       "lostAcpSession": "sessão ACP anterior ({sessionId}) perdida ou expirada",
       "reasons": {

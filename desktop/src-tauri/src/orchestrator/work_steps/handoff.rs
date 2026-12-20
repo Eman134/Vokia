@@ -1,11 +1,9 @@
 use crate::i18n::Locale;
 
-use super::sections::{continuity_section, older_section, recent_section, work_steps_section};
+use super::budget::HandoffBudgets;
+use super::history_tree::history_tree_section;
+use super::sections::{continuity_section, recent_section, work_steps_section};
 use super::text::{char_len, truncate_chars};
-use super::{
-    HANDOFF_CONTINUITY_BUDGET, HANDOFF_MAX_CHARS, HANDOFF_OLDER_BUDGET, HANDOFF_RECENT_BUDGET,
-    HANDOFF_WORK_STEPS_BUDGET,
-};
 
 const WRAPPER_OPEN: &str = "[handoff]\n";
 const WRAPPER_CLOSE: &str = "\n[end handoff]";
@@ -43,14 +41,20 @@ pub struct HandoffPacket {
     pub continuity_chars: usize,
 }
 
-// Pacote determinístico com teto de 32.000 chars e orçamentos reservados (24k recentes, 4k antigos,
-// 2k [work steps], 2k continuidade/plano/ponteiros). Sobra de um bloco reservado vira mais texto recente.
 pub fn build_handoff_packet(input: &HandoffInput) -> HandoffPacket {
+    build_handoff_packet_with(input, HandoffBudgets::default())
+}
+
+// Pacote determinístico em camadas: continuidade, histórico antigo em árvore de resumos, etapas de trabalho e
+// mensagens recentes. O teto e as fatias vêm de `budgets` (padrão 32.000 chars: 24k recentes, 4k antigos, 2k
+// etapas, 2k continuidade). Sobra de um bloco reservado vira mais texto recente.
+pub fn build_handoff_packet_with(input: &HandoffInput, budgets: HandoffBudgets) -> HandoffPacket {
     let wrapper_overhead = char_len(WRAPPER_OPEN) + char_len(WRAPPER_CLOSE);
     let budget = MessageBudget {
-        continuity: continuity_section(input, HANDOFF_CONTINUITY_BUDGET),
-        work_steps: work_steps_section(input.locale, &input.work_steps_blocks, HANDOFF_WORK_STEPS_BUDGET),
-        max_body: HANDOFF_MAX_CHARS.saturating_sub(wrapper_overhead),
+        continuity: continuity_section(input, budgets.continuity),
+        work_steps: work_steps_section(input.locale, &input.work_steps_blocks, budgets.work_steps),
+        max_body: budgets.max.saturating_sub(wrapper_overhead),
+        budgets,
     };
     let (older, recent) = budget.messages(input);
     let sections = [&budget.continuity, &older, &budget.work_steps, &recent];
@@ -60,7 +64,7 @@ pub fn build_handoff_packet(input: &HandoffInput) -> HandoffPacket {
     } else {
         format!("{WRAPPER_OPEN}{body}{WRAPPER_CLOSE}")
     };
-    if char_len(&text) > HANDOFF_MAX_CHARS {
+    if char_len(&text) > budgets.max {
         text = format!("{WRAPPER_OPEN}{}{WRAPPER_CLOSE}", truncate_chars(&body, budget.max_body));
     }
     HandoffPacket {
@@ -77,6 +81,7 @@ struct MessageBudget {
     continuity: String,
     work_steps: String,
     max_body: usize,
+    budgets: HandoffBudgets,
 }
 
 impl MessageBudget {
@@ -85,7 +90,7 @@ impl MessageBudget {
         let locale = input.locale;
         let recent = &input.recent_messages;
         if !input.older_messages.is_empty() {
-            let older = older_section(locale, &input.older_messages, HANDOFF_OLDER_BUDGET);
+            let older = history_tree_section(locale, &input.older_messages, self.budgets.older);
             let (recent_text, _) = recent_section(locale, recent, self.recent_budget(Some(&older), !recent.is_empty()));
             return (older, recent_text);
         }
@@ -93,7 +98,7 @@ impl MessageBudget {
         if overflow == 0 {
             return (String::new(), primary);
         }
-        let older = older_section(locale, &recent[..overflow], HANDOFF_OLDER_BUDGET);
+        let older = history_tree_section(locale, &recent[..overflow], self.budgets.older);
         let (recent_text, _) = recent_section(locale, &recent[overflow..], self.recent_budget(Some(&older), true));
         (older, recent_text)
     }
@@ -102,12 +107,12 @@ impl MessageBudget {
         let continuity_chars = char_len(&self.continuity);
         let work_steps_chars = char_len(&self.work_steps);
         let older_chars = older.map_or(0, char_len);
-        let unused = HANDOFF_CONTINUITY_BUDGET.saturating_sub(continuity_chars)
-            + HANDOFF_WORK_STEPS_BUDGET.saturating_sub(work_steps_chars)
-            + older.map_or(0, |_| HANDOFF_OLDER_BUDGET.saturating_sub(older_chars));
+        let unused = self.budgets.continuity.saturating_sub(continuity_chars)
+            + self.budgets.work_steps.saturating_sub(work_steps_chars)
+            + older.map_or(0, |_| self.budgets.older.saturating_sub(older_chars));
         let present = [!self.continuity.is_empty(), older_chars > 0, !self.work_steps.is_empty(), has_recent];
         let separators = present.iter().filter(|p| **p).count().saturating_sub(1) * char_len(SECTION_SEP);
-        (HANDOFF_RECENT_BUDGET + unused)
+        (self.budgets.recent + unused)
             .min(self.max_body.saturating_sub(continuity_chars + work_steps_chars + older_chars + separators))
     }
 }

@@ -4,12 +4,12 @@ use crate::agents::Agent;
 use crate::db::DbState;
 use crate::session_key::SessionKey;
 use super::super::fallback::OverrideReason;
-use super::handoff::{detect_previous_provider, record_provider_switch_card_activity};
+use super::handoff::{detect_previous_provider, load_handoff_messages, record_provider_switch_card_activity};
 use super::provider_session::{decode_provider_session, encode_provider_session};
 use super::session::AgentSession;
 use super::session_store::{Attempt, Place, SessionStore};
 use super::tool_access::tool_scope;
-use crate::db::NewProject;
+use crate::db::{NewCard, NewProject};
 use crate::mcp::support;
 
 #[test]
@@ -204,6 +204,73 @@ fn record_provider_switch_registra_origem_e_destino_na_atividade_do_card() {
         "atividade inesperada: {}",
         last.text
     );
+
+    drop(app);
+    let _ = std::fs::remove_dir_all(&data_dir);
+}
+
+#[test]
+fn handoff_historico_nao_perde_mensagens_e_purga_saida_de_terminal_grande() {
+    let data_dir = std::env::temp_dir().join(format!(
+        "vokia-handoff-history-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+    ));
+    std::fs::create_dir_all(&data_dir).unwrap();
+    let app = support::build_app(&data_dir);
+    let db_state = app.state::<DbState>();
+    let db = db_state.db().expect("banco de teste");
+    let project = db
+        .insert_project(&NewProject {
+            name: "handoff-historico",
+            symbol: "folder",
+            description: "",
+            path: "C:/test/handoff-historico",
+            origin_kind: "folder",
+            origin_repo: None,
+        })
+        .expect("projeto");
+    let card = db
+        .create_card(
+            project.id,
+            &crate::db::NewCard {
+                title: "Historico longo".into(),
+                description: None,
+                origin: "usuario".into(),
+                links: Vec::new(),
+            },
+        )
+        .expect("card");
+    let cargo_output = format!(
+        "```\n{}error[E0425]: cannot find value `fatal_marker` in this scope\n{}test result: FAILED. 41 passed; 1 failed\n```",
+        "   Compiling crate-ruidosa v0.1.0\n".repeat(300),
+        "linha de log irrelevante numero 1234567890\n".repeat(300),
+    );
+    assert!(cargo_output.len() > 4_096);
+    for index in 0..30u64 {
+        let text = if index == 5 { cargo_output.clone() } else { format!("Mensagem {index} do historico") };
+        db.insert_message(
+            project.id,
+            crate::events::Speaker::from(Agent::argo()),
+            crate::events::Speaker::User,
+            &text,
+            index,
+            None,
+            Some(&card.id),
+            None,
+            None,
+            None,
+        )
+        .expect("mensagem");
+    }
+
+    let messages = load_handoff_messages(Some(db), project.id, &Agent::argo(), Some(&card.id), None);
+
+    assert_eq!(messages.len(), 30, "nenhuma mensagem do card pode ser descartada antes da árvore de resumos");
+    let terminal = &messages[5].text;
+    assert!(terminal.chars().count() <= 1_500, "saída de terminal voltou inteira: {} chars", terminal.chars().count());
+    assert!(terminal.matches("linha de log irrelevante").count() < 20, "as 300 linhas de log deveriam ter virado início e fim: {terminal}");
+    assert!(terminal.contains("fatal_marker") || terminal.contains("FAILED"), "o erro precisa sobreviver: {terminal}");
 
     drop(app);
     let _ = std::fs::remove_dir_all(&data_dir);

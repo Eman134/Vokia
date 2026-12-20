@@ -11,14 +11,13 @@ const CARD_MAX_CHARS: usize = 360;
 const REQUEST_MAX_CHARS: usize = 360;
 const HISTORY_POINTER_MAX_CHARS: usize = 200;
 const MAX_OPEN_PLAN_STEPS: usize = 10;
-const DEFAULT_OLDER_EXCERPT_CHARS: usize = 480;
 // Abaixo disso a seção só teria o cabeçalho e um fiapo de mensagem.
 const MIN_SECTION_BODY_CHARS: usize = 16;
 const MIN_ENTRY_TEXT_CHARS: usize = 8;
 // Mensagem recente grande ainda entra cortada no meio se sobrar pelo menos isto.
 const MIN_RECENT_PARTIAL_CHARS: usize = 240;
 
-fn clean(text: &str) -> String {
+pub(super) fn clean(text: &str) -> String {
     collapse_whitespace(&redact_work_step_text(text))
 }
 
@@ -107,52 +106,19 @@ pub(super) fn work_steps_section(locale: Locale, blocks: &[String], budget: usiz
     chosen_rev.join("\n")
 }
 
-fn entry_prefix(author: &str) -> String {
+pub(super) fn entry_prefix(author: &str) -> String {
     let author = clean(author);
     if author.is_empty() { "- ".to_string() } else { format!("- {author}: ") }
 }
 
-fn with_header(locale: Locale, key: &str, entries_rev: Vec<String>) -> String {
+pub(super) fn with_header(locale: Locale, key: &str, entries_rev: Vec<String>) -> String {
     let entries: Vec<String> = entries_rev.into_iter().rev().collect();
     format!("{}\n{}", i18n::text(locale, key), entries.join("\n"))
 }
 
-fn body_budget(locale: Locale, key: &str, budget: usize) -> Option<usize> {
+pub(super) fn body_budget(locale: Locale, key: &str, budget: usize) -> Option<usize> {
     let header_len = char_len(i18n::text(locale, key)) + 1;
     (budget > header_len + MIN_SECTION_BODY_CHARS).then(|| budget - header_len)
-}
-
-pub(super) fn older_section(locale: Locale, messages: &[HandoffMessage], budget: usize) -> String {
-    const KEY: &str = "orchestrator.handoff.olderHeader";
-    let Some(body_budget) = body_budget(locale, KEY, budget).filter(|_| !messages.is_empty()) else {
-        return String::new();
-    };
-    let mut chosen_rev: Vec<String> = Vec::new();
-    let mut used = 0usize;
-    for msg in messages.iter().rev() {
-        let text = clean(&msg.text);
-        if text.is_empty() {
-            continue;
-        }
-        let prefix = entry_prefix(&msg.author);
-        let sep = usize::from(!chosen_rev.is_empty());
-        let remaining = body_budget.saturating_sub(used + sep);
-        if remaining <= char_len(&prefix) + MIN_ENTRY_TEXT_CHARS {
-            break;
-        }
-        let max_text = remaining.saturating_sub(char_len(&prefix)).min(DEFAULT_OLDER_EXCERPT_CHARS);
-        let entry = format!("{prefix}{}", preserve_head_and_tail(locale, &text, max_text));
-        let entry_len = char_len(&entry);
-        if used + sep + entry_len > body_budget {
-            break;
-        }
-        used += sep + entry_len;
-        chosen_rev.push(entry);
-    }
-    if chosen_rev.is_empty() {
-        return String::new();
-    }
-    with_header(locale, KEY, chosen_rev)
 }
 
 // Devolve a seção e quantas mensagens mais antigas ficaram de fora.

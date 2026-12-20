@@ -68,6 +68,7 @@ impl StepRunner<'_> {
             run.previous_provider.as_ref(),
             &run.current_provider,
             Some(&label),
+            held.guard.context.window,
         );
         if rotating && !provider_switched {
             emit(

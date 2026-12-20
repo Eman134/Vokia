@@ -1632,6 +1632,8 @@
       "historyHint": "history: Use history_search or history_read (includeWorkSteps=true, workStepsOffset) to look up earlier turns.",
       "historyPointer": "history: {text}",
       "olderHeader": "earlier_excerpts:",
+      "treeNode": "- [{count} messages · {authors}] {text}",
+      "treeNodeNoAuthor": "- [{count} messages] {text}",
       "recentHeader": "recent_messages:",
       "lostAcpSession": "previous ACP session ({sessionId}) lost or expired",
       "reasons": {
