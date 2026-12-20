@@ -52,6 +52,8 @@ pub(super) const TOOLS_RULE: TextKey = TextKey("prompts.toolsRule");
 
 pub(super) const DECISION_RULE: TextKey = TextKey("prompts.decisionRule");
 
+pub(super) const DECISION_FALLBACK_RULE: TextKey = TextKey("prompts.decisionFallbackRule");
+
 pub(super) const CARD_RULE: TextKey = TextKey("prompts.cardRule");
 
 pub(super) const DELEGATION_RULE: TextKey = TextKey("prompts.delegationRule");
@@ -124,19 +126,21 @@ pub(in crate::orchestrator) fn role(
         // Quem executa uma etapa não monta plano nem coordena: essas regras só pesam no prompt de quem distribui trabalho.
         ToolPromptMode::Mcp => match scope {
             ToolScope::Coordinator => format!(
-                "{} {} {} {plan_hint} {} {} {} {role_source}",
+                "{} {} {} {plan_hint} {} {} {} {} {role_source}",
                 delegation_rule(DELEGATION_TOOL_RULE),
                 COORDINATION_RULE.get(locale),
                 STAGE_REPORT_RULE.get(locale),
                 TOOLS_RULE.get(locale),
+                DECISION_FALLBACK_RULE.get(locale),
                 ADMIN_TOOLS_RULE.get(locale),
                 PROTOTYPE_COMMANDS_RULE.get(locale),
             ),
             ToolScope::Worker => format!(
-                "{} {} {} {} {role_source}",
+                "{} {} {} {} {} {role_source}",
                 delegation_rule(DELEGATION_TOOL_RULE),
                 STAGE_REPORT_RULE.get(locale),
                 TOOLS_RULE.get(locale),
+                DECISION_FALLBACK_RULE.get(locale),
                 PROTOTYPE_COMMANDS_RULE.get(locale),
             ),
         },

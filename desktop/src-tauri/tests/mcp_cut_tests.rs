@@ -103,9 +103,11 @@ fn papel_ensina_a_sintaxe_de_texto_so_sem_mcp() {
         let with = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::Mcp, crate::mcp::ToolScope::Coordinator, None, Locale::EnUs);
         let without = role(profile, None, &team.roster_line(), None, "contexto", crate::orchestrator::prompts::ToolPromptMode::None, crate::mcp::ToolScope::Coordinator, None, Locale::EnUs);
 
-        for marker in OLD_MARKERS {
+        // `#decisao` fica só como saída de emergência quando request_decision não aparece nas ferramentas.
+        for marker in OLD_MARKERS.iter().filter(|marker| **marker != "#decisao") {
             assert!(!with.contains(marker), "com MCP {marker}: {with}");
         }
+        assert!(with.contains("If request_decision is missing from your tools"), "{with}");
         for marker in ["#card", "#decisao", "@<Name>"] {
             assert!(without.contains(marker), "sem MCP {marker}: {without}");
         }

@@ -203,3 +203,25 @@ fn absorb_junta_confirmacoes_e_fica_com_a_decisao_mais_recente() {
     });
     assert_eq!(collected.decision, Some(second));
 }
+
+#[test]
+fn worker_lista_e_registra_request_decision() {
+    let world = world();
+    let project = world.project("a");
+    let lumen = world.agent_with_scope("lumen", "Lumen", project, ToolScope::Worker);
+    let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
+
+    let reply = run(send(world.port, &Request::post(world.port, &lumen.token, body)));
+    let tools = reply.json()["result"]["tools"].clone();
+    assert!(
+        tools.as_array().is_some_and(|list| list.iter().any(|tool| tool["name"] == "request_decision")),
+        "worker sem request_decision: {tools}"
+    );
+
+    lumen.slot.begin(None, None, None);
+    let outcome = world.call(&lumen, "request_decision", decision("pergunta", "Qual estilo?", json!([])));
+    let collected = lumen.slot.end();
+
+    assert_eq!(outcome.text, REGISTERED);
+    assert_eq!(collected.decision.map(|d| d.title), Some("Qual estilo?".to_string()));
+}

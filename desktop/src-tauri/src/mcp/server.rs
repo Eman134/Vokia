@@ -179,6 +179,7 @@ impl McpServer {
         let file_name = random_hex(CONFIG_NAME_BYTES).map_err(McpError::Randomness)?;
         let slot = binding.slot.clone();
         let allowed_tools = self.tool_names(binding.scope, binding.shell.is_some());
+        eprintln!("mcp: sessão aberta (escopo {:?}, {} ferramentas)", binding.scope, allowed_tools.len());
         let token = self
             .shared
             .sessions
