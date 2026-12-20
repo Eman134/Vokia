@@ -27,6 +27,7 @@ const PROJECT_CHILD_TABLES: &[&str] = &[
     "channels",
     "queued_requests",
     "flow_queue",
+    "project_card_settings",
 ];
 
 pub const ORIGIN_FOLDER: &str = "folder";

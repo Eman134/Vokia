@@ -230,6 +230,16 @@ pub(super) const TURN_WORK_STEPS_SCHEMA: &str = "
         WHERE card_id IS NOT NULL;
 ";
 
+pub(super) const PROJECT_CARD_SETTINGS_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS project_card_settings (
+        project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+        default_workspace_mode TEXT CHECK (default_workspace_mode IN ('worktree', 'local')),
+        default_base_ref TEXT,
+        close_issues_on_done INTEGER NOT NULL DEFAULT 0,
+        linear_team_key TEXT
+    );
+";
+
 pub(super) const INBOX_ACKS_SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS inbox_acks (
         project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,

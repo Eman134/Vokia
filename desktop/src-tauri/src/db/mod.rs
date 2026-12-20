@@ -8,6 +8,7 @@ mod artifact_versions;
 mod artifacts;
 mod attachments;
 mod backlog;
+mod card_settings;
 mod channels;
 mod connection;
 mod decisions;
@@ -37,6 +38,7 @@ mod work_steps;
 
 pub use agent_sessions::AgentPause;
 pub use approvals::ApprovalHistory;
+pub use card_settings::ProjectCardSettings;
 pub use artifacts::{Artifact, ArtifactCriterion};
 pub(crate) use artifacts::artifact_id;
 pub(crate) use backlog::{parse_activity_timestamp_ms, plan_stage_number};
