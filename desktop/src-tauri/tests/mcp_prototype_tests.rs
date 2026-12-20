@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use tauri::Listener;
 
 use super::backlog_tests::{world, Caller, World};
-use crate::events::{Speaker, EVENT_NAME};
+use crate::events::EVENT_NAME;
 
 const SKELETON: &str = "<!DOCTYPE html><html><head><style>.hero{padding:8px}</style></head><body><main><h1 class=\"hero\">Antes</h1><p>Um</p><p>Um</p></main></body></html>";
 const PNG_1X1: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -247,38 +247,52 @@ fn auditoria_de_fluxo_aponta_tela_solta_sem_saida_e_ancora_morta_e_fica_limpa_qu
     assert!(flow_warnings(&world, &argo, &id).is_empty(), "fluxo ligado nos dois sentidos fica limpo");
 }
 
-fn say(world: &World, project: i64, from: &str, to: &str, text: &str, time: u64) {
-    let speaker = |id: &str| Speaker::parse(id).expect("remetente");
-    world
-        .db()
-        .insert_message(project, speaker(from), speaker(to), text, time, None, None, None, None, None)
-        .expect("mensagem gravada");
+fn patch(world: &World, who: &Caller, id: &str, find: &str, html: &str, author: Option<&str>) {
+    let mut arguments = json!({
+        "id": id, "frameId": "frame-main",
+        "operations": [{ "op": "replace", "find": find, "html": html }]
+    });
+    if let Some(author) = author {
+        arguments["author"] = json!(author);
+    }
+    ok(world, who, "prototype_patch_frame", arguments);
 }
 
-// Falhas cobertas: o painel de histórico sem o pedido/resposta do turno, turno de outro agente ou fala posterior
-// aparecendo no lugar, e edição do usuário ganhando uma conversa que ela não teve.
+fn snapshots_of(world: &World, project: i64, id: &str, author: &str) -> Vec<i64> {
+    let versions = world.db().list_artifact_versions(project, id).unwrap();
+    versions.into_iter().filter(|v| v.author.as_deref() == Some(author)).map(|v| v.id).collect()
+}
+
+// Falhas cobertas: o histórico sem o pedido/resposta do turno, dois turnos seguidos do mesmo agente fundidos num
+// snapshot só (a janela de tempo engolia o segundo), o turno de outro agente ou um turno posterior sobrescrevendo a
+// conversa de um snapshot já fechado, e a edição do usuário ganhando uma conversa que ela não teve.
 #[test]
-fn historico_do_prototipo_mostra_pedido_e_resposta_do_turno_do_agente() {
+fn historico_do_prototipo_mostra_a_conversa_de_cada_turno_do_agente() {
     let world = world();
     let project = world.project("proto_turns");
     let argo = world.leader(project);
     let id = prototype(&world, &argo);
-    let now = crate::orchestrator::now_millis().unwrap();
+    let db = world.db();
+    let turn_start = || crate::orchestrator::now_millis().unwrap() as i64 - 1_000;
 
-    say(&world, project, "user", "argo", "Aumente o título", now - 5_000);
-    say(&world, project, "user", "argo", "Deixe o título azul", now - 1_000);
-    ok(&world, &argo, "prototype_patch_frame", json!({
-        "id": id, "frameId": "frame-main",
-        "operations": [{ "op": "replace", "find": "Antes", "html": "Depois" }]
-    }));
-    say(&world, project, "argo", "user", "Título agora azul e maior", now + 60_000);
-    say(&world, project, "argo", "user", "Outra conversa depois", now + 120_000);
+    let first_start = turn_start();
+    patch(&world, &argo, &id, "Antes", "Depois", None);
+    db.attach_turn_to_artifact_versions(project, "vexa", first_start, "pedido da vexa", "resposta da vexa").unwrap();
+    db.attach_turn_to_artifact_versions(project, "argo", first_start, "Deixe o título azul", "Título agora azul").unwrap();
+
+    let second_start = turn_start();
+    patch(&world, &argo, &id, "Depois", "Final", None);
+    db.attach_turn_to_artifact_versions(project, "argo", second_start, "Aumente o título", "Título maior").unwrap();
+    patch(&world, &argo, &id, "Um</p><p>Um", "Um</p><p>Dois", Some("user"));
+
+    let argo_snapshots = snapshots_of(&world, project, &id, "argo");
+    assert_eq!(argo_snapshots.len(), 2, "cada turno encerrado do agente abre o próprio snapshot: {argo_snapshots:?}");
+    assert_eq!(snapshots_of(&world, project, &id, "user").len(), 1, "a edição do usuário também guarda o estado anterior");
 
     let turns = ok(&world, &argo, "prototype_turns", json!({ "id": id }));
-    let turns = turns.as_array().expect("lista");
-    assert_eq!(turns.len(), 1, "só o snapshot do turno do agente tem conversa: {turns:?}");
-    assert_eq!(turns[0]["prompt"], "Deixe o título azul", "o pedido é o último antes da gravação");
-    assert_eq!(turns[0]["response"], "Título agora azul e maior", "a resposta é a primeira depois dela");
-    let version = world.db().list_artifact_versions(project, &id).unwrap().into_iter().find(|v| v.author.as_deref() == Some("argo")).unwrap();
-    assert_eq!(turns[0]["versionId"], version.id);
+    let by_version = |version: i64| turns.as_array().unwrap().iter().find(|turn| turn["versionId"] == version).cloned();
+    assert_eq!(turns.as_array().unwrap().len(), 2, "só os snapshots de turno de agente têm conversa: {turns}");
+    let (second, first) = (by_version(argo_snapshots[0]).unwrap(), by_version(argo_snapshots[1]).unwrap());
+    assert_eq!((first["prompt"].as_str(), first["response"].as_str()), (Some("Deixe o título azul"), Some("Título agora azul")));
+    assert_eq!((second["prompt"].as_str(), second["response"].as_str()), (Some("Aumente o título"), Some("Título maior")));
 }

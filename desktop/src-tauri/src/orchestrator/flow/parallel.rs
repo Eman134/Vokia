@@ -22,7 +22,9 @@ use super::super::project_context::{load_project, project_context, project_dir_o
 use super::super::prompts::{StepPrompts, ToolPromptMode};
 use super::super::session_pool::ExchangeSessions;
 use super::super::text_fallback::{read_reply, TextContext, TextReply};
-use super::super::turns::{open_decision, record_turn_usage, record_turn_work_steps, with_cache, Exchange};
+use super::super::turns::{
+    open_decision, record_turn_artifact_exchange, record_turn_usage, record_turn_work_steps, with_cache, Exchange,
+};
 use super::super::validation;
 use super::batch::{announce_batch, base_agent, batch_task, mark_flow_end, with_batch};
 use super::exchange::report_step_error;
@@ -172,6 +174,7 @@ async fn answer_once(
     let agent = exchange.key.agent.clone();
     let project_id = exchange.key.project_id;
     let tool_mode = tool_mode_for(exchange, &agent);
+    let started = Instant::now();
     let StepReply {
         text: reply_text,
         outcome,
@@ -200,6 +203,7 @@ async fn answer_once(
         },
         &reply_text,
     )?;
+    record_turn_artifact_exchange(exchange, &agent, started, exchange.request, &visible);
     let base = base_agent(&agent);
     if cards.changed {
         emit_backlog_changed(exchange.app, project_id)?;

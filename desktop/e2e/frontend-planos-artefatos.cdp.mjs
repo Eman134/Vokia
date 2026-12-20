@@ -124,26 +124,55 @@ const listCount = await evaluate(ARTIFACT_COUNT)
 await clickElement(OPEN_PLAN(ITEM_TITLE))
 await sleep(SETTLE_MS)
 const ARTICLE = `document.querySelector('article[aria-label="Plano de ${ITEM_TITLE}"]')`
-const STAGES = `[...${ARTICLE}.querySelectorAll('[data-testid=plan-stage]')]`
-const readArtifact = () => evaluate(`(() => {
-  const a = ${ARTICLE}
-  if (!a) return null
+const PARENT_ARTICLE = `document.querySelector('article[aria-label="Plano de ${PARENT_TITLE}"]')`
+// Cada etapa tem a sua aba: a primeira é a visão geral e só a etapa da aba ativa fica na tela.
+const PLAN_TAB = (article, index) => `${article}?.querySelectorAll('[data-testid=plan-tabs] [role=tab]')[${index}]`
+const STAGE = (article) => `${article}?.querySelector('[data-testid=plan-stage]')`
+const readStage = (article) => evaluate(`(() => {
+  const stages = ${article}?.querySelectorAll('[data-testid=plan-stage]') ?? []
+  const stage = stages[0]
+  if (!stage) return null
   return {
-    title: a.querySelector('h3')?.textContent.trim(),
-    text: a.innerText.replace(/\\s+/g, ' '),
-    stages: ${STAGES}.map((stage) => ({
-      text: stage.innerText.replace(/\\s+/g, ' '),
-      who: stage.querySelector('[data-testid=plan-stage-who]')?.textContent.trim(),
-      brief: stage.querySelector('[data-testid=plan-stage-brief]')?.innerText.replace(/\\s+/g, ' '),
-    })),
-    criteria: a.querySelectorAll('[data-testid=plan-criteria] input[type=checkbox]').length,
-    count: ${JSON.stringify(listCount)},
+    shown: stages.length,
+    text: stage.innerText.replace(/\\s+/g, ' '),
+    who: stage.querySelector('[data-testid=plan-stage-who]')?.textContent.trim(),
+    brief: stage.querySelector('[data-testid=plan-stage-brief]')?.innerText.replace(/\\s+/g, ' '),
   }
 })()`)
+const openPlanTab = async (article, index) => {
+  await clickElement(PLAN_TAB(article, index))
+  await sleep(200)
+}
+async function readStages(article) {
+  const tabCount = await evaluate(`${article}?.querySelectorAll('[data-testid=plan-tabs] [role=tab]').length ?? 0`)
+  const stages = []
+  for (let index = 1; index < tabCount; index += 1) {
+    await openPlanTab(article, index)
+    stages.push(await readStage(article))
+  }
+  await openPlanTab(article, 0)
+  return stages
+}
+const readArtifact = async () => {
+  const overview = await evaluate(`(() => {
+    const a = ${ARTICLE}
+    if (!a) return null
+    return {
+      title: a.querySelector('h3')?.textContent.trim(),
+      text: a.innerText.replace(/\\s+/g, ' '),
+      tabs: [...a.querySelectorAll('[data-testid=plan-tabs] [role=tab]')].map((tab) => tab.innerText.replace(/\\s+/g, ' ').trim()),
+      stagesOnOverview: a.querySelectorAll('[data-testid=plan-stage]').length,
+      criteria: a.querySelectorAll('[data-testid=plan-criteria] input[type=checkbox]').length,
+      count: ${JSON.stringify(listCount)},
+    }
+  })()`)
+  return overview && { ...overview, stages: await readStages(ARTICLE) }
+}
 const artifact = await readArtifact()
 info('artefato de plano', artifact)
 check('(d) artefato de plano com cabeçalho (título do item) e resumo', artifact !== null && artifact.title.endsWith(ITEM_TITLE) && artifact.text.includes(SUMMARY), artifact)
-check('(d) etapas na ordem do plano', artifact !== null && artifact.stages.length === 2 && artifact.stages[0].text.includes('Gerar o PDF') && artifact.stages[1].text.includes('Testar a exportação'), artifact?.stages)
+check('(d) abas: visão geral seguida de uma aba por etapa, na ordem do plano', artifact !== null && artifact.tabs.length === 3 && artifact.tabs[1].includes('Gerar o PDF') && artifact.tabs[2].includes('Testar a exportação'), artifact?.tabs)
+check('(d) a visão geral não repete as etapas e cada aba mostra só a sua etapa', artifact !== null && artifact.stagesOnOverview === 0 && artifact.stages.length === 2 && artifact.stages.every((stage) => stage?.shown === 1) && artifact.stages[0].text.includes('Gerar o PDF') && artifact.stages[1].text.includes('Testar a exportação'), artifact?.stages)
 const first = artifact?.stages[0]
 check('(d) etapa mostra quem assume e o 4W que vai na delegação', first !== undefined && /vexa/i.test(first.who ?? '') && first.brief.includes('O quê Gerador de PDF pronto') && first.brief.includes(`Por quê ${STAGE_WHY}`) && first.brief.includes('Onde src/pdf.ts src/Report.vue') && first.brief.includes('Quando no início'), first)
 check('(d) etapa mostra a tarefa, os passos, o pronto quando e os limites', first !== undefined && ['Tarefa', 'Criar o gerador', 'Passos', 'Montar o layout', 'Pronto quando', 'PDF abre sem erro', 'Limites', 'Não mudar o relatório em tela'].every((part) => first.text.includes(part)), first?.text)
@@ -159,6 +188,13 @@ await sleep(200)
 const unmarked = await evaluate(`${checkbox(0)}.checked`)
 check('(d) critérios do plano marcáveis (marca e desmarca com clique real)', artifact?.criteria === 2 && initial === false && marked === true && unmarked === false, { criteria: artifact?.criteria, initial, marked, unmarked })
 await screenshot('d-artefato-plano-leitura-1280')
+await evaluate(`${PLAN_TAB(ARTICLE, 0)}.focus()`)
+await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 })
+await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 })
+await sleep(200)
+const byKeyboard = await evaluate(`({ selected: ${PLAN_TAB(ARTICLE, 1)}.getAttribute('aria-selected'), focused: document.activeElement === ${PLAN_TAB(ARTICLE, 1)}, stage: ${STAGE(ARTICLE)}?.innerText.includes('Gerar o PDF') })`)
+check('(d) seta para a direita leva o foco e a seleção à aba da etapa seguinte', byKeyboard.selected === 'true' && byKeyboard.focused && byKeyboard.stage, byKeyboard)
+await screenshot('d-artefato-plano-aba-etapa-1280')
 
 // (h) editar o Por quê da etapa 1 pela página: edição inline, sem modal, e o plano gravado mantém modelo e apos.
 // O cartão de onboarding fica sobre a barra de salvar no canto direito: pular antes de clicar de verdade.
@@ -167,13 +203,14 @@ if (await evaluate(`Boolean(${SKIP_ONBOARDING})`)) {
   await clickElement(SKIP_ONBOARDING)
   await sleep(300)
 }
-await clickElement(`${STAGES}[0].querySelector('[data-testid=plan-stage-edit]')`)
+await openPlanTab(ARTICLE, 1)
+await clickElement(`${STAGE(ARTICLE)}.querySelector('[data-testid=plan-stage-edit]')`)
 await sleep(300)
 const editor = await evaluate(`(() => {
   const form = document.querySelector('[data-testid=plan-editor]')
   return { open: Boolean(form), modal: Boolean(document.querySelector('[role=dialog][aria-modal=true]')), focused: document.activeElement?.dataset.testid, firstTitle: form?.querySelector('[data-testid=plan-editor-stage-title]')?.value }
 })()`)
-check('(h) editar etapa abre a edição no próprio documento, com o foco no título da etapa', editor.open && !editor.modal && editor.focused === 'plan-editor-stage-title' && editor.firstTitle === 'Gerar o PDF', editor)
+check('(h) editar etapa abre a edição no próprio documento, na aba da etapa e com o foco no título dela', editor.open && !editor.modal && editor.focused === 'plan-editor-stage-title' && editor.firstTitle === 'Gerar o PDF', editor)
 const WHY_FIELD = `document.querySelectorAll('[data-testid=plan-editor] [data-testid=plan-editor-why]')[0]`
 await evaluate(`(() => { const el = ${WHY_FIELD}; el.focus(); el.select(); })()`)
 await cdp.send('Input.insertText', { text: EDITED_WHY })
@@ -189,13 +226,13 @@ await clickElement(buttonByLabel('Voltar'))
 await sleep(SETTLE_MS)
 await clickElement(OPEN_PLAN(PARENT_TITLE))
 await sleep(SETTLE_MS)
-const progress = await evaluate(`(() => {
-  const a = document.querySelector('article[aria-label="Plano de ${PARENT_TITLE}"]')
+const parentHeader = await evaluate(`(() => {
+  const a = ${PARENT_ARTICLE}
   if (!a) return null
   const bar = a.querySelector('[role=progressbar]')
-  const stages = [...a.querySelectorAll('[data-testid=plan-stage]')].map((stage) => stage.innerText.replace(/\\s+/g, ' '))
-  return { text: a.innerText.replace(/\\s+/g, ' '), bar: bar ? { now: bar.getAttribute('aria-valuenow'), style: bar.getAttribute('style') } : null, stages }
+  return { text: a.innerText.replace(/\\s+/g, ' '), bar: bar ? { now: bar.getAttribute('aria-valuenow'), style: bar.getAttribute('style') } : null }
 })()`)
+const progress = parentHeader && { ...parentHeader, stages: (await readStages(PARENT_ARTICLE)).map((stage) => stage?.text ?? '') }
 check('(d) progresso total: "1 de 2 etapas feitas" e 50%', progress !== null && progress.text.includes(`${CHILDREN_DONE} de ${CHILD_TITLES.length} etapas feitas`) && progress.text.includes(`${PROGRESS_PERCENT}%`), progress?.text)
 check('(d) barra de progresso total em 50%', progress?.bar !== null && String(progress?.bar?.now ?? progress?.bar?.style).includes(String(PROGRESS_PERCENT)), progress?.bar)
 check('(d) cards filhos fora do protocolo também aparecem como etapas, com o seu andamento', progress !== null && CHILD_TITLES.every((title) => progress.stages.some((stage) => stage.includes(title))) && progress.stages.some((stage) => stage.includes('Ler o arquivo') && /concluído/i.test(stage)) && progress.stages.some((stage) => stage.includes('Validar as colunas') && /pendente/i.test(stage)) && !progress.stages.some((stage) => /\bvoce\b/.test(stage)), progress?.stages)

@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use tauri::Manager;
 
 use crate::agents::Agent;
@@ -90,6 +92,27 @@ pub(in crate::orchestrator) fn record_turn_work_steps(
                 speaker.as_str(),
                 &formatted.block,
             );
+        }
+    }
+}
+
+// O histórico do protótipo mostra a conversa real do turno em que o agente gravou nele, sem adivinhar pelo horário.
+pub(in crate::orchestrator) fn record_turn_artifact_exchange(
+    exchange: &Exchange<'_>,
+    speaker: &Agent,
+    started: Instant,
+    prompt: &str,
+    response: &str,
+) {
+    let Ok(now) = now_millis() else {
+        return;
+    };
+    let since_ms = now as i64 - started.elapsed().as_millis() as i64;
+    if let Some(db) = exchange.app.state::<DbState>().db() {
+        if let Err(error) =
+            db.attach_turn_to_artifact_versions(exchange.key.project_id, speaker.as_str(), since_ms, prompt, response)
+        {
+            eprintln!("[artifact_history] conversa do turno de {speaker} não vinculada: {error}");
         }
     }
 }

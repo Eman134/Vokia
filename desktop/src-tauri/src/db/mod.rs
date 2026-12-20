@@ -33,7 +33,6 @@ pub mod search;
 mod settings;
 mod sprints;
 mod task_executions;
-mod turn_exchange;
 pub mod usage_analytics;
 pub mod usage_pricing;
 mod work_steps;
@@ -89,7 +88,7 @@ pub use pty_workspace::{
 pub use queued_requests::{PersistedFlowJob, QueuedRequestRecord};
 pub use runs::{InterruptedRun, RunHandoff, RunMessage, RunProgress};
 pub use learning::{
-    category_or_infer, memory_node_id, ContextUsage, MemoryCategory, LearningSuggestion, MemoryEdge, MemoryEvidence, MemoryOriginType, NewLearningSuggestion,
+    category_or_infer, memory_node_id, MemoryCategory, LearningSuggestion, MemoryEdge, MemoryEvidence, MemoryOriginType, NewLearningSuggestion,
     NewProjectMemory, ProjectMemory,
     ReviewMessageEntry, SkillScope, SuggestionKind, SuggestionOperation, SuggestionStatus,
 };

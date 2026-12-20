@@ -8,6 +8,9 @@ use super::error::DbError;
 
 const NOW_MS: &str = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
 const VERSION_LABEL_MAX_CHARS: usize = 120;
+const TURN_TEXT_MAX_CHARS: usize = 6000;
+const VERSION_COLUMNS: &str =
+    "id, artifact_id, label, title, summary, body, tabs, author, created_at, turn_prompt, turn_response";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,6 +25,21 @@ pub struct ArtifactVersion {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
     pub created_at: i64,
+    // Pedido e resposta do turno do agente que gravou depois deste snapshot; nulos até o turno terminar.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn_prompt: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn_response: Option<String>,
+}
+
+impl ArtifactVersion {
+    pub fn has_turn(&self) -> bool {
+        self.turn_prompt.is_some()
+    }
+}
+
+fn clipped(text: &str) -> String {
+    text.chars().take(TURN_TEXT_MAX_CHARS).collect()
 }
 
 fn version_from_row(row: &Row<'_>) -> rusqlite::Result<ArtifactVersion> {
@@ -35,6 +53,8 @@ fn version_from_row(row: &Row<'_>) -> rusqlite::Result<ArtifactVersion> {
         tabs: parse_tabs_json(row.get("tabs").ok()),
         author: row.get("author")?,
         created_at: row.get("created_at")?,
+        turn_prompt: row.get("turn_prompt")?,
+        turn_response: row.get("turn_response")?,
     })
 }
 
@@ -46,12 +66,12 @@ impl Db {
     ) -> Result<Vec<ArtifactVersion>, DbError> {
         let conn = self.conn()?;
         ensure_project(&conn, project_id)?;
-        let mut stmt = conn.prepare(
-            "SELECT id, artifact_id, label, title, summary, body, tabs, author, created_at
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {VERSION_COLUMNS}
              FROM artifact_versions
              WHERE project_id = ?1 AND artifact_id = ?2
-             ORDER BY created_at DESC, id DESC",
-        )?;
+             ORDER BY created_at DESC, id DESC"
+        ))?;
         let rows = stmt
             .query_map(params![project_id, artifact_id], version_from_row)?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -97,13 +117,30 @@ impl Db {
         )?;
         let version_id = tx.last_insert_rowid();
         let version = tx.query_row(
-            "SELECT id, artifact_id, label, title, summary, body, tabs, author, created_at
-             FROM artifact_versions WHERE id = ?1",
+            &format!("SELECT {VERSION_COLUMNS} FROM artifact_versions WHERE id = ?1"),
             params![version_id],
             version_from_row,
         )?;
         tx.commit()?;
         Ok(version)
+    }
+
+    // Os snapshots que o agente abriu desde o início do turno, e que ainda não têm conversa, ficam com a deste turno.
+    pub fn attach_turn_to_artifact_versions(
+        &self,
+        project_id: i64,
+        author: &str,
+        since_ms: i64,
+        prompt: &str,
+        response: &str,
+    ) -> Result<usize, DbError> {
+        let conn = self.conn()?;
+        let updated = conn.execute(
+            "UPDATE artifact_versions SET turn_prompt = ?4, turn_response = ?5
+             WHERE project_id = ?1 AND author = ?2 AND created_at >= ?3 AND turn_prompt IS NULL",
+            params![project_id, author, since_ms, clipped(prompt), clipped(response)],
+        )?;
+        Ok(updated)
     }
 
     pub fn restore_artifact_version(
@@ -117,9 +154,10 @@ impl Db {
         ensure_project(&tx, project_id)?;
         let version = tx
             .query_row(
-                "SELECT id, artifact_id, label, title, summary, body, tabs, author, created_at
-                 FROM artifact_versions
-                 WHERE project_id = ?1 AND artifact_id = ?2 AND id = ?3",
+                &format!(
+                    "SELECT {VERSION_COLUMNS} FROM artifact_versions
+                     WHERE project_id = ?1 AND artifact_id = ?2 AND id = ?3"
+                ),
                 params![project_id, artifact_id, version_id],
                 version_from_row,
             )

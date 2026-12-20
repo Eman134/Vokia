@@ -19,7 +19,7 @@ pub(super) use turn_loop::run_turns;
 pub(super) use decisions::{open_decision, open_decision_returning_id};
 pub(super) use passages::{briefed_text_delegation, count_passage, edge_passages, record_passage};
 pub(super) use turn::first_speaker;
-pub(super) use telemetry::{record_turn_usage, record_turn_work_steps};
+pub(super) use telemetry::{record_turn_artifact_exchange, record_turn_usage, record_turn_work_steps};
 pub(crate) use gates::with_cache;
 
 pub(super) const NO_CONVERSATION: usize = 0;

@@ -7,7 +7,7 @@ mod search;
 mod suggestions;
 mod usage;
 
-pub use usage::{memory_node_id, ContextUsage};
+pub use usage::memory_node_id;
 pub use category::{category_or_infer, MemoryCategory};
 pub use memories::infer_wing_and_room;
 pub use model::{

@@ -315,6 +315,12 @@ pub(super) fn migrate_v40_context_usage(tx: &Transaction) -> rusqlite::Result<()
     )
 }
 
+// A versão gravada antes do turno de um agente guarda o pedido e a resposta desse turno.
+pub(super) fn migrate_v41_artifact_version_turns(tx: &Transaction) -> rusqlite::Result<()> {
+    ensure_column(tx, "artifact_versions", "turn_prompt", "TEXT")?;
+    ensure_column(tx, "artifact_versions", "turn_response", "TEXT")
+}
+
 pub(super) fn migrate_v39_memory_category(tx: &Transaction) -> rusqlite::Result<()> {
     ensure_column(tx, "project_memories", "category", "TEXT")?;
     ensure_column(tx, "learning_suggestions", "category", "TEXT")

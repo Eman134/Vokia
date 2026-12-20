@@ -12,7 +12,7 @@ use super::super::continuation::{executed_action_tool, has_verification_evidence
 use super::super::error::FlowError;
 use super::super::text_fallback::{read_reply, AppliedCards, TextContext, TextReply};
 use super::super::turn_plan::TurnPlan;
-use super::telemetry::{record_turn_usage, record_turn_work_steps};
+use super::telemetry::{record_turn_artifact_exchange, record_turn_usage, record_turn_work_steps};
 use super::turn::Attachments;
 use super::turn_loop::TurnLoop;
 
@@ -95,6 +95,7 @@ impl TurnLoop<'_, '_> {
             },
             &reply,
         )?;
+        record_turn_artifact_exchange(exchange, &speaker, started, &self.turn.received, &visible);
         if missing_judgment && text_decision.is_none() {
             rejected.push(
                 crate::i18n::text(self.locale, "orchestrator.turnReply.invalidVerdictFormat")
