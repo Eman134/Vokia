@@ -84,19 +84,6 @@ pub(crate) struct CardUsageArgs {
     pub item_id: String,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct SetCardBudgetAndModelArgs {
-    pub project_id: i64,
-    pub item_id: String,
-    #[serde(default)]
-    pub budget_usd: Option<f64>,
-    #[serde(default)]
-    pub preferred_provider: Option<String>,
-    #[serde(default)]
-    pub preferred_model: Option<String>,
-}
-
 #[tauri::command]
 pub fn get_card_usage_summary(
     app: AppHandle,
@@ -106,21 +93,4 @@ pub fn get_card_usage_summary(
     let db = state.require().map_err(|error| error.to_string())?;
     db.get_card_usage_summary(args.project_id, &args.item_id)
         .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-pub fn set_card_budget_and_model(
-    app: AppHandle,
-    args: SetCardBudgetAndModelArgs,
-) -> Result<(), String> {
-    let state = app.state::<DbState>();
-    let db = state.require().map_err(|error| error.to_string())?;
-    db.set_card_budget_and_model(
-        args.project_id,
-        &args.item_id,
-        args.budget_usd,
-        args.preferred_provider.as_deref(),
-        args.preferred_model.as_deref(),
-    )
-    .map_err(|error| error.to_string())
 }

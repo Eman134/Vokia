@@ -9,7 +9,7 @@ import { useRoster } from '../../team/useRoster'
 import { effectiveLastActivityAt, openQuestionsCount } from '../backlogFilters'
 import { ORIGIN_LABEL } from '../backlogLabels'
 import type { BacklogItem } from '../backlogTypes'
-import CardBudgetPanel from './CardBudgetPanel.vue'
+import CardTokensPanel from './CardTokensPanel.vue'
 import TaskSettingsFields from './TaskSettingsFields.vue'
 import { SECTION_HEADING_CLASSES } from './taskModalClasses'
 import { useCardUsageSummary } from './useCardUsageSummary'
@@ -97,12 +97,7 @@ function agentUsageLabel(entry: AgentItemUsage): string {
       <span aria-hidden="true">{{ showMore ? '▾' : '▸' }}</span>
       <span>{{ showMore ? t('backlog.modal.lessDetails') : t('backlog.modal.moreDetails') }}</span>
     </button>
-    <CardBudgetPanel
-      v-if="showMore && cardUsage.summary.value"
-      :item-id="item.id"
-      :summary="cardUsage.summary.value"
-      @saved="cardUsage.reload()"
-    />
+    <CardTokensPanel v-if="showMore && cardUsage.summary.value" :summary="cardUsage.summary.value" />
     <div v-if="showMore && usageByAgent.length > 0" class="mt-2 flex flex-col gap-1.5 border-t border-line/60 pt-2" data-testid="task-time-by-agent">
       <span class="text-tiny font-semibold text-muted">{{ t('backlog.modal.timeByAgent') }}</span>
       <ul class="flex flex-col gap-1">

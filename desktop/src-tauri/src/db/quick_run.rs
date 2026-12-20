@@ -40,9 +40,6 @@ pub struct CardUsageSummary {
     pub cost_usd: f64,
     pub duration_ms: i64,
     pub turns: i64,
-    pub budget_usd: Option<f64>,
-    pub preferred_provider: Option<String>,
-    pub preferred_model: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -221,19 +218,6 @@ impl Db {
                 ))
             },
         )?;
-        let (budget_usd, preferred_provider, preferred_model): (
-            Option<f64>,
-            Option<String>,
-            Option<String>,
-        ) = conn
-            .query_row(
-                "SELECT budget_usd, preferred_provider, preferred_model
-                 FROM backlog_items WHERE project_id = ?1 AND id = ?2",
-                params![project_id, item_id],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-            )
-            .optional()?
-            .unwrap_or((None, None, None));
         Ok(CardUsageSummary {
             input_tokens,
             output_tokens,
@@ -241,33 +225,6 @@ impl Db {
             cost_usd,
             duration_ms,
             turns,
-            budget_usd,
-            preferred_provider,
-            preferred_model,
         })
-    }
-
-    pub fn set_card_budget_and_model(
-        &self,
-        project_id: i64,
-        item_id: &str,
-        budget_usd: Option<f64>,
-        preferred_provider: Option<&str>,
-        preferred_model: Option<&str>,
-    ) -> Result<(), DbError> {
-        let conn = self.conn()?;
-        conn.execute(
-            "UPDATE backlog_items
-             SET budget_usd = ?3, preferred_provider = ?4, preferred_model = ?5
-             WHERE project_id = ?1 AND id = ?2",
-            params![
-                project_id,
-                item_id,
-                budget_usd,
-                preferred_provider,
-                preferred_model,
-            ],
-        )?;
-        Ok(())
     }
 }

@@ -9,6 +9,4 @@ export const MENU_ITEM_CLASSES = `${MENU_ITEM_BASE} text-ink hover:bg-hover`
 export const MENU_ITEM_DANGER_CLASSES = `${MENU_ITEM_BASE} text-danger hover:bg-danger/10`
 export const SELECT_CLASSES =
   'h-7 w-full cursor-pointer rounded-sm border border-line bg-surface px-2 text-caption text-ink focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:opacity-60'
-export const SMALL_INPUT_CLASSES =
-  'h-7 rounded-sm border border-line bg-surface px-2 text-caption text-ink outline-none focus:border-accent'
 export const SECTION_HEADING_CLASSES = 'text-label font-semibold text-ink'

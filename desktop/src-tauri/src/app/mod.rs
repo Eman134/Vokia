@@ -261,7 +261,6 @@ pub(crate) fn run() {
             // analytics
             commands::usage_analytics::get_usage_analytics,
             commands::usage_analytics::get_card_usage_summary,
-            commands::usage_analytics::set_card_budget_and_model,
             // search
             commands::search::global_search,
             commands::command_search::command_search,
