@@ -83,6 +83,9 @@ export const useBalloons = defineStore('balloons', () => {
     if (panelOpen.value || hoveredIds.has(item.id) || confirmations.value[item.id] !== undefined) {
       return
     }
+    if (item.sticky) {
+      return
+    }
     const timeoutMs =
       item.kind === 'moment' ? useAppPreferences().balloonDurationSec * 1000 : KIND_TIMEOUT_MS[item.kind]
     if (timeoutMs === undefined) {
@@ -206,7 +209,7 @@ export const useBalloons = defineStore('balloons', () => {
       // Popups temporários (alert, moment, request) são descartados ao abrir o painel e não voltam depois.
       const remaining: BalloonItem[] = []
       for (const candidate of items.value) {
-        if (candidate.kind === 'alert' || candidate.kind === 'moment' || candidate.kind === 'request') {
+        if (!candidate.sticky && (candidate.kind === 'alert' || candidate.kind === 'moment' || candidate.kind === 'request')) {
           hoveredIds.delete(candidate.id)
           removeConfirmation(candidate.id)
         } else {

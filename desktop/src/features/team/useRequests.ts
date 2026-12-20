@@ -42,6 +42,16 @@ export interface QueuedRequest {
   onSettled?: (result: RunResult) => void
 }
 
+export interface SentRequestInfo {
+  id: number
+  to: Agent
+  projectId: number
+  channelId?: number
+  itemId?: string
+  ahead: number | null
+  dispatched: boolean
+}
+
 export type QueueMove = 'up' | 'down'
 
 // Rede de segurança: o estado ocioso do agente pode chegar antes de o backend liberar a fila da instância.
@@ -436,12 +446,7 @@ export const useRequests = defineStore('requests', () => {
       onQueued?: (id: number) => void
       onRejected?: () => void
       onSettled?: (result: RunResult) => void
-      onEnqueued?: (info: {
-        id: number
-        to: Agent
-        ahead: number | null
-        dispatched: boolean
-      }) => void
+      onEnqueued?: (info: SentRequestInfo) => void
     },
   ): Promise<boolean> {
     const attachments = options?.attachments ?? []
@@ -485,6 +490,9 @@ export const useRequests = defineStore('requests', () => {
       options?.onEnqueued?.({
         id: immediateId,
         to: recipient,
+        projectId,
+        channelId,
+        itemId,
         ahead: 0,
         dispatched: true,
       })
@@ -529,6 +537,9 @@ export const useRequests = defineStore('requests', () => {
     options?.onEnqueued?.({
       id,
       to: recipient,
+      projectId,
+      channelId,
+      itemId,
       ahead,
       // A drenagem confere a instância de forma assíncrona: sem ninguém à frente, o pedido sai em seguida.
       dispatched: ahead === 0,

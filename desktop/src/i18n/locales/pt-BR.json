@@ -4676,11 +4676,14 @@
       }
     },
     "request": {
-      "started": "Já começou. Você vê o andamento nas Conversas.",
       "backendQueued": "Entrou na fila de {agent}, em {position}º. Já foi enviado e não dá para desfazer. Você vê o andamento nas Conversas.",
       "paused": "Pausado para {agent}: o pedido sai da fila quando você retomar.",
       "queued": "Entrou na fila, em {position}º. Você vê o andamento nas Conversas.",
       "sentTitle": "Mandado para {agent}",
+      "sending": "Enviando…",
+      "working": "{agent} está trabalhando no pedido.",
+      "answeredTitle": "{agent} respondeu",
+      "failedTitle": "{agent} não conseguiu responder",
       "viewConversation": "Ver conversa",
       "alreadyStarted": "Já começou, não dá para desfazer",
       "undone": "Pedido retirado da fila"

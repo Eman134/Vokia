@@ -4676,11 +4676,14 @@
       }
     },
     "request": {
-      "started": "Already started. You can follow progress in Conversations.",
       "backendQueued": "Joined {agent}'s queue at #{position}. Already sent and cannot be undone. You can follow progress in Conversations.",
       "paused": "Paused for {agent}: the request leaves the queue when you resume.",
       "queued": "Queued at #{position}. You can follow progress in Conversations.",
       "sentTitle": "Sent to {agent}",
+      "sending": "Sending…",
+      "working": "{agent} is working on the request.",
+      "answeredTitle": "{agent} replied",
+      "failedTitle": "{agent} could not reply",
       "viewConversation": "View conversation",
       "alreadyStarted": "Already started, cannot undo",
       "undone": "Request removed from queue"

@@ -23,6 +23,8 @@ export interface BalloonItem {
   mascot?: MascotLook
   // Quantas notificações de conversa este balão agrupa; ausente = 1.
   count?: number
+  // Fica na tela até o usuário dispensar: nem o tempo nem o painel o tiram.
+  sticky?: boolean
   actions: BalloonAction[]
 }
 
