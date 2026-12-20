@@ -26,6 +26,7 @@ import { usePrototypeAssignee } from './usePrototypeAssignee'
 import { usePrototypeEditor, type DevicePreset, type PrototypePlacement } from './usePrototypeEditor'
 import { usePrototypeFrameActions } from './usePrototypeFrameActions'
 import { usePrototypeFrameDrag } from './usePrototypeFrameDrag'
+import { useAppPreferences } from '../settings/useAppPreferences'
 import { usePrototypeOverlays } from './usePrototypeOverlays'
 import { usePrototypeSelection } from './usePrototypeSelection'
 
@@ -45,6 +46,7 @@ const drafts = useConversationDrafts()
 const backlog = useBacklog()
 const navigation = useNavigation()
 const editor = usePrototypeEditor()
+const prefs = useAppPreferences()
 
 const documentRef = toRef(props, 'document')
 const stageRef = ref<HTMLElement>()
@@ -247,6 +249,8 @@ onBeforeUnmount(() => {
             <PrototypeHtmlFrame
               :ref="(handle) => setFrameRef(frame.id, handle)"
               :frame="frame"
+              :document-id="document.id"
+              :animate="prefs.prototypeAssembleAnimation"
               :theme-css="themeCss"
               :assets="proto.assets"
               :tool="editor.tool"
@@ -265,6 +269,7 @@ onBeforeUnmount(() => {
               @copy-html="actions.copyFrameHtml"
               @duplicate="actions.duplicateFrame"
               @delete="removeFrame"
+              @assembly="overlays.moveAssemblyCursor($event.frameId, $event.author, $event.rect)"
             />
           </div>
         </div>
@@ -273,6 +278,7 @@ onBeforeUnmount(() => {
           :cursors="overlays.cursors.value"
           :pins="overlays.pins.value"
           :links="overlays.links.value"
+          :assembly="overlays.assembly.value"
           @resolve="actions.changeComment({ action: 'resolve', commentId: $event })"
           @remove="actions.changeComment({ action: 'delete', commentId: $event })"
         />

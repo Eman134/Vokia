@@ -6,6 +6,13 @@ import type { VokiaPrototypeChanged } from '../team/eventTypes/changeTypes'
 const CURSOR_TTL_MS = 8000
 // Gravações da própria tela ou do "desfazer" não são de um agente trabalhando.
 const PASSIVE_AUTHORS = new Set(['user', 'undo'])
+// A revisão chega por evento antes do documento novo: a montagem animada vale se o HTML mudar logo depois.
+const PENDING_ASSEMBLY_TTL_MS = 20000
+
+export interface PendingAssembly {
+  author: string
+  at: number
+}
 
 export interface AgentCursor {
   author: string
@@ -18,6 +25,10 @@ export interface AgentCursor {
 export const usePrototypeLive = defineStore('prototypeLive', () => {
   const cursors = ref<Record<string, AgentCursor[]>>({})
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
+  const pendingAssemblies = new Map<string, PendingAssembly>()
+  const lastAuthors = new Map<string, string>()
+
+  const assemblyKey = (id: string, frameId: string | null): string => `${id}\u0000${frameId ?? ''}`
 
   function expire(id: string, author: string): void {
     cursors.value = { ...cursors.value, [id]: (cursors.value[id] ?? []).filter((cursor) => cursor.author !== author) }
@@ -27,6 +38,8 @@ export const usePrototypeLive = defineStore('prototypeLive', () => {
   function onChanged(event: VokiaPrototypeChanged): void {
     const author = event.author
     if (!author || PASSIVE_AUTHORS.has(author)) return
+    pendingAssemblies.set(assemblyKey(event.id, event.frameId ?? null), { author, at: Date.now() })
+    lastAuthors.set(event.id, author)
     const cursor: AgentCursor = { author, frameId: event.frameId ?? null, focus: event.focus ?? null, revision: event.revision ?? null, at: Date.now() }
     const others = (cursors.value[event.id] ?? []).filter((entry) => entry.author !== author)
     cursors.value = { ...cursors.value, [event.id]: [...others, cursor] }
@@ -40,5 +53,20 @@ export const usePrototypeLive = defineStore('prototypeLive', () => {
     return cursors.value[id] ?? []
   }
 
-  return { cursors, onChanged, cursorsOf }
+  // Consome a revisão de agente que ainda não foi encenada neste frame (a gravação sem frame vale para o primeiro que mudar).
+  function takeAssembly(id: string, frameId: string): PendingAssembly | null {
+    for (const key of [assemblyKey(id, frameId), assemblyKey(id, null)]) {
+      const entry = pendingAssemblies.get(key)
+      if (!entry) continue
+      pendingAssemblies.delete(key)
+      if (Date.now() - entry.at <= PENDING_ASSEMBLY_TTL_MS) return entry
+    }
+    return null
+  }
+
+  function lastAuthorOf(id: string): string | null {
+    return lastAuthors.get(id) ?? null
+  }
+
+  return { cursors, onChanged, cursorsOf, takeAssembly, lastAuthorOf }
 })

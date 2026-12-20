@@ -4,9 +4,9 @@ import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import { useRoster } from '../team/useRoster'
-import type { FlowLink, PlacedCursor, PlacedPin } from './usePrototypeOverlays'
+import type { FlowLink, PlacedAssembly, PlacedCursor, PlacedPin } from './usePrototypeOverlays'
 
-const props = defineProps<{ cursors: PlacedCursor[]; pins: PlacedPin[]; links: FlowLink[] }>()
+const props = defineProps<{ cursors: PlacedCursor[]; pins: PlacedPin[]; links: FlowLink[]; assembly: PlacedAssembly | null }>()
 const emit = defineEmits<{ resolve: [commentId: string]; remove: [commentId: string] }>()
 
 const ARROW_BEND_PX = 60
@@ -52,6 +52,23 @@ const pinOf = computed(() => props.pins.find((pin) => pin.comment.id === openPin
     <span class="absolute top-full left-0 mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent py-0.5 pr-2.5 pl-0.5 text-tiny font-semibold whitespace-nowrap text-accent-ink shadow-paper">
       <AgentPortrait :who="placed.cursor.author" :size="18" />
       {{ t('prototype.agentEditing', { agent: nameOf(placed.cursor.author) }) }}
+    </span>
+  </div>
+
+  <div
+    v-if="assembly"
+    class="pointer-events-none absolute z-20 rounded-sm outline-2 outline-offset-2 outline-accent/70 transition-all duration-300 ease-out motion-reduce:transition-none"
+    :style="{ left: `${assembly.rect.x}px`, top: `${assembly.rect.y}px`, width: `${assembly.rect.width}px`, height: `${assembly.rect.height}px` }"
+    data-testid="prototype-assembly-cursor"
+  >
+    <span class="absolute right-0 bottom-0 flex translate-x-1/2 translate-y-1/2 flex-col items-start gap-1">
+      <svg class="size-5 -translate-x-1 -translate-y-1 text-accent" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path d="M3 2l13 7-5.5 1.7L8 16z" stroke="white" stroke-width="1.2" stroke-linejoin="round" />
+      </svg>
+      <span v-if="assembly.author" class="inline-flex items-center gap-1.5 rounded-full bg-accent py-0.5 pr-2.5 pl-0.5 text-tiny font-semibold whitespace-nowrap text-accent-ink shadow-paper">
+        <AgentPortrait :who="assembly.author" :size="18" />
+        {{ t('prototype.agentAssembling', { agent: nameOf(assembly.author) }) }}
+      </span>
     </span>
   </div>
 

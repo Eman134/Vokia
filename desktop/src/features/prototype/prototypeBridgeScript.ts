@@ -140,6 +140,69 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
     morphChildren(document.body, next.body);
   }
 
+  // Montagem animada: o HTML final já está no DOM; as peças folha ficam escondidas e o host as revela uma a uma.
+  var MAX_PIECES = 60;
+  var LEAF_TAGS = { IMG: 1, BUTTON: 1, A: 1, INPUT: 1, SELECT: 1, TEXTAREA: 1, SVG: 1, VIDEO: 1, CANVAS: 1, H1: 1, H2: 1, H3: 1, H4: 1, P: 1, LI: 1, LABEL: 1 };
+  var SKIP_TAGS = { SCRIPT: 1, STYLE: 1, LINK: 1, META: 1, TEMPLATE: 1, NOSCRIPT: 1 };
+  var assembly = null;
+
+  function contentChildren(el) {
+    return Array.prototype.filter.call(el.children, function(c){ return !SKIP_TAGS[c.tagName] && !c.hasAttribute('data-vokia-bridge'); });
+  }
+
+  function assemblyRoot() {
+    var root = document.body;
+    var kids = contentChildren(root);
+    while (kids.length === 1 && contentChildren(kids[0]).length > 0) { root = kids[0]; kids = contentChildren(root); }
+    return root;
+  }
+
+  function collectPieces() {
+    var pieces = [];
+    var sections = contentChildren(assemblyRoot());
+    function walk(el, section) {
+      if (pieces.length >= MAX_PIECES) return;
+      var r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var kids = contentChildren(el);
+      if (LEAF_TAGS[el.tagName.toUpperCase()] || kids.length === 0) { pieces.push({ el: el, section: section }); return; }
+      kids.forEach(function(k){ walk(k, section); });
+    }
+    sections.forEach(function(el, index){ walk(el, index); });
+    return pieces;
+  }
+
+  function startAssembly() {
+    endAssembly();
+    var pieces = collectPieces();
+    pieces.forEach(function(piece, index) {
+      piece.el.style.setProperty('--vk-dx', (index % 2 ? 26 : -26) + 'px');
+      piece.el.style.setProperty('--vk-rot', (index % 3 === 0 ? -2 : index % 3 === 1 ? 1.6 : -0.8) + 'deg');
+      piece.el.classList.add('__vokia_piece__', '__vokia_hidden__');
+    });
+    assembly = pieces;
+    return pieces.map(function(piece){ return { section: piece.section }; });
+  }
+
+  function revealPiece(index) {
+    var piece = assembly && assembly[index];
+    if (!piece) return null;
+    piece.el.classList.remove('__vokia_hidden__');
+    return rectOf(piece.el);
+  }
+
+  function endAssembly() {
+    if (!assembly) return;
+    assembly.forEach(function(piece) {
+      piece.el.classList.remove('__vokia_hidden__', '__vokia_piece__');
+      piece.el.style.removeProperty('--vk-dx');
+      piece.el.style.removeProperty('--vk-rot');
+      if (!piece.el.getAttribute('style')) piece.el.removeAttribute('style');
+      if (!piece.el.getAttribute('class')) piece.el.removeAttribute('class');
+    });
+    assembly = null;
+  }
+
   function intersects(a, b) {
     var x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
     var y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
@@ -199,8 +262,15 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
     if (msg.action === 'locate') { var el = find(p.selector); return reply(msg.token, el ? { rect: rectOf(el) } : null); }
     if (msg.action === 'select') { var target = find(p.selector); return reply(msg.token, target ? select(target, null, false) : null); }
     if (msg.action === 'outline') return reply(msg.token, document.body ? outline(document.body, 0) : null);
-    if (msg.action === 'html') { morph(String(p.html || '')); return reply(msg.token, true); }
+    if (msg.action === 'html') {
+      endAssembly();
+      morph(String(p.html || ''));
+      return reply(msg.token, p.assemble ? { pieces: startAssembly() } : true);
+    }
+    if (msg.action === 'reveal') return reply(msg.token, { rect: revealPiece(Number(p.index)) });
+    if (msg.action === 'assemble-end') { endAssembly(); return reply(msg.token, true); }
     if (msg.action === 'inspect') {
+      endAssembly();
       var report = { errors: errors.slice(), layout: layoutReport() };
       if (!p.screenshot) return reply(msg.token, report);
       return screenshot(function(shot) {

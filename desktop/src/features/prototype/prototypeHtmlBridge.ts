@@ -74,6 +74,8 @@ export function buildPrototypeSrcdoc(frameId: string, rawHtml: string, themeCss:
   .__vokia_selected__ { outline: 2px solid #c94a1d !important; outline-offset: 2px !important; }
   .__vokia_hover__:not(.__vokia_selected__) { outline: 1px dashed #c94a1d !important; outline-offset: 1px !important; }
   .__vokia_panning__, .__vokia_panning__ * { cursor: grab !important; user-select: none !important; }
+  .__vokia_piece__ { transition: opacity .38s ease, transform .55s cubic-bezier(.2,.9,.3,1.25) !important; }
+  .__vokia_hidden__ { opacity: 0 !important; transform: translate(var(--vk-dx, 0px), 18px) rotate(var(--vk-rot, -1.5deg)) scale(.94) !important; }
 </style>`
   const script = bridgeScript(frameId, mode).replace('<script>', '<script data-vokia-bridge>')
   const trimmed = rawHtml.trim()

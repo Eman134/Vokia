@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { CircleAlert, Code2, Copy, Files, Trash2 } from 'lucide-vue-next'
+import { CircleAlert, Code2, Copy, Files, Play, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIcon from '../../ui/UiIcon.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { requestFrame } from './frameChannel'
+import { assembleDelays, type AssemblePiece } from './prototypeAssemble'
 import { buildPrototypeSrcdoc, inlineAssets, scriptsOf, type FrameSelectEvent, type HtmlElementSelection } from './prototypeHtmlBridge'
 import { DEVICE_PRESETS, type PrototypeDevice, type PrototypeFrame } from './prototypeTypes'
 import type { PrototypeTool } from './usePrototypeEditor'
+import { usePrototypeLive } from './usePrototypeLive'
 
 const props = defineProps<{
   frame: PrototypeFrame
+  documentId: string
+  animate: boolean
   themeCss: string
   assets: Record<string, string>
   tool: PrototypeTool
@@ -32,25 +36,75 @@ const emit = defineEmits<{
   copyHtml: [frameId: string]
   duplicate: [frameId: string]
   delete: [frameId: string]
+  assembly: [payload: { frameId: string; author: string | null; rect: { left: number; top: number; width: number; height: number } | null }]
 }>()
 
 const { t } = useI18n()
 const iframeRef = ref<HTMLIFrameElement>()
 const runtimeErrors = ref<string[]>([])
+const assembling = ref(false)
+const live = usePrototypeLive()
+let assemblyRun = 0
 
 const html = computed(() => inlineAssets(props.frame.html ?? '', props.assets))
 const srcdoc = ref(buildPrototypeSrcdoc(props.frame.id, html.value, props.themeCss))
 let loadedScripts = scriptsOf(html.value)
 
 // Revisão nova entra no DOM vivo (sem piscar nem perder estado); só scripts novos exigem recarregar o frame.
+// Revisão de agente entra montada peça a peça quando a animação está ligada.
 watch(html, async (next) => {
   const scripts = scriptsOf(next)
-  if (scripts !== loadedScripts || !(await requestFrame(iframeRef.value, 'html', { html: next }))) {
+  assemblyRun += 1
+  assembling.value = false
+  const staged = props.animate && !prefersReducedMotion() && live.takeAssembly(props.documentId, props.frame.id)
+  const applied = scripts === loadedScripts ? await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', { html: next, assemble: Boolean(staged) }) : null
+  if (!applied) {
     loadedScripts = scripts
     runtimeErrors.value = []
     srcdoc.value = buildPrototypeSrcdoc(props.frame.id, next, props.themeCss)
+    return
   }
+  if (typeof applied === 'object' && staged) void playAssembly(applied.pieces, staged.author)
 })
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+const ASSEMBLY_SETTLE_MS = 700
+
+async function playAssembly(pieces: AssemblePiece[], author: string | null): Promise<void> {
+  const run = ++assemblyRun
+  assembling.value = true
+  const delays = assembleDelays(pieces)
+  for (let index = 0; index < pieces.length; index += 1) {
+    await sleep(delays[index]!)
+    if (run !== assemblyRun) return
+    const revealed = await requestFrame<{ rect: { left: number; top: number; width: number; height: number } | null }>(iframeRef.value, 'reveal', { index })
+    if (run !== assemblyRun) return
+    emit('assembly', { frameId: props.frame.id, author, rect: revealed?.rect ?? null })
+  }
+  await sleep(ASSEMBLY_SETTLE_MS)
+  if (run === assemblyRun) await finishAssembly()
+}
+
+async function finishAssembly(): Promise<void> {
+  assemblyRun += 1
+  assembling.value = false
+  emit('assembly', { frameId: props.frame.id, author: null, rect: null })
+  await requestFrame(iframeRef.value, 'assemble-end')
+}
+
+async function replayAssembly(): Promise<void> {
+  if (assembling.value) return
+  const applied = await requestFrame<{ pieces: AssemblePiece[] }>(iframeRef.value, 'html', { html: html.value, assemble: true })
+  if (applied && typeof applied === 'object') void playAssembly(applied.pieces, live.lastAuthorOf(props.documentId))
+}
+
+function onWindowKeydown(event: KeyboardEvent): void {
+  if (assembling.value && event.key === 'Escape') void finishAssembly()
+}
 
 function postMode(): void {
   iframeRef.value?.contentWindow?.postMessage({ type: 'vokia-proto-mode', tool: props.tool }, '*')
@@ -132,10 +186,17 @@ async function selectBySelector(selector: string): Promise<FrameSelectEvent | nu
 
 const loadOutline = <T,>() => requestFrame<T>(iframeRef.value, 'outline')
 
-onMounted(() => window.addEventListener('message', onMessage))
-onUnmounted(() => window.removeEventListener('message', onMessage))
+onMounted(() => {
+  window.addEventListener('message', onMessage)
+  window.addEventListener('keydown', onWindowKeydown)
+})
+onUnmounted(() => {
+  assemblyRun += 1
+  window.removeEventListener('message', onMessage)
+  window.removeEventListener('keydown', onWindowKeydown)
+})
 
-defineExpose({ selectBySelector, loadOutline })
+defineExpose({ selectBySelector, loadOutline, replayAssembly })
 </script>
 
 <template>
@@ -182,6 +243,18 @@ defineExpose({ selectBySelector, loadOutline })
         </button>
         <button
           type="button"
+          class="grid size-6 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          :class="INK_FOCUS_CLASSES"
+          :title="t('prototype.replayAssembly')"
+          :aria-label="t('prototype.replayAssembly')"
+          :disabled="assembling"
+          data-testid="prototype-frame-replay"
+          @click="replayAssembly"
+        >
+          <UiIcon :icon="Play" :size="12.5" />
+        </button>
+        <button
+          type="button"
           class="grid size-6 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"
           :class="INK_FOCUS_CLASSES"
           :title="t('prototype.copyHtml')"
@@ -216,7 +289,7 @@ defineExpose({ selectBySelector, loadOutline })
 
     <div
       data-proto-frame
-      class="overflow-hidden rounded-md border border-line bg-surface shadow-bar"
+      class="relative overflow-hidden rounded-md border border-line bg-surface shadow-bar"
       :style="{ width: `${frame.width}px`, height: `${frame.height}px` }"
     >
       <iframe
@@ -226,7 +299,15 @@ defineExpose({ selectBySelector, loadOutline })
         @load="postMode"
         sandbox="allow-scripts allow-forms allow-popups"
         class="h-full w-full border-0 bg-white"
-        :class="dragging ? 'pointer-events-none' : ''"
+        :class="dragging || assembling ? 'pointer-events-none' : ''"
+      />
+      <button
+        v-if="assembling"
+        type="button"
+        class="absolute inset-0 z-10 cursor-pointer"
+        :aria-label="t('prototype.skipAssembly')"
+        data-testid="prototype-assembly-skip"
+        @click.stop="finishAssembly"
       />
     </div>
   </div>

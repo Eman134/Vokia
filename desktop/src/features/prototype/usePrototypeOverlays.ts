@@ -15,6 +15,11 @@ export interface PlacedCursor {
   rect: StageRect
 }
 
+export interface PlacedAssembly {
+  author: string | null
+  rect: StageRect
+}
+
 export interface PlacedPin {
   comment: PrototypeComment
   rect: StageRect
@@ -51,6 +56,7 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
   const cursors = ref<PlacedCursor[]>([])
   const pins = ref<PlacedPin[]>([])
   const links = ref<FlowLink[]>([])
+  const assembly = ref<PlacedAssembly | null>(null)
   let timer: ReturnType<typeof setTimeout> | null = null
   // Painel de comparação, frames novos e redimensionamentos mudam onde cada frame está dentro do palco.
   const resizeObserver = new ResizeObserver(() => refresh())
@@ -78,6 +84,12 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
     const found = await requestFrame<{ rect: StageRect & { left: number; top: number } }>(box.querySelector('iframe'), 'locate', { selector })
     if (!found) return frame
     return { x: frame.x + found.rect.left, y: frame.y + found.rect.top, width: found.rect.width, height: found.rect.height }
+  }
+
+  // Posição do cursor durante a montagem animada: a peça medida no iframe, em coordenadas do palco.
+  function moveAssemblyCursor(frameId: string, author: string | null, rect: { left: number; top: number; width: number; height: number } | null): void {
+    const frame = frameRect(frameId)
+    assembly.value = rect && frame ? { author, rect: { x: frame.x + rect.left, y: frame.y + rect.top, width: rect.width, height: rect.height } } : null
   }
 
   async function placeCursors(): Promise<void> {
@@ -130,5 +142,5 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
     if (timer !== null) clearTimeout(timer)
   })
 
-  return { cursors, pins, links, frameRect, refresh }
+  return { cursors, pins, links, assembly, moveAssemblyCursor, frameRect, refresh }
 }
