@@ -144,3 +144,60 @@ pub(in crate::commands::dispatcher) fn schema_get_usage_analytics(locale: Locale
         &[],
     )
 }
+
+pub(in crate::commands::dispatcher) fn schema_start_provider_login(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "string" },
+            "flowId": { "type": ["string", "null"] },
+            "apiKey": { "type": ["string", "null"] },
+        }),
+        &["id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_submit_provider_login_code(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "string" },
+            "code": { "type": "string" },
+        }),
+        &["id", "code"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_set_provider_env(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "string" },
+            "key": { "type": "string" },
+            "value": { "type": "string" },
+            "sensitive": { "type": "boolean" },
+        }),
+        &["id", "key", "value"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_delete_provider_env(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "string" },
+            "key": { "type": "string" },
+        }),
+        &["id", "key"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_transcribe_audio(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "audioBase64": { "type": ["string", "null"] },
+            "filePath": { "type": ["string", "null"] },
+            "attachmentId": { "type": ["string", "null"] },
+            "hintExt": { "type": ["string", "null"] },
+            "model": { "type": ["string", "null"] },
+            "language": { "type": ["string", "null"] },
+        }),
+        &[],
+    )
+}

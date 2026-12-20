@@ -24,7 +24,7 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
             json_project_result(projects::create_project_exec(app, parse_args(arguments)?).await)
         }
         "update_project" => {
-            json_project_result(projects::update_project_exec(app, parse_args(arguments)?))
+            json_project_result(projects::patch_project_exec(app, parse_args(arguments)?))
         }
         "delete_project" => {
             json_project_result(projects::delete_project_exec(app, parse_args(arguments)?).await)

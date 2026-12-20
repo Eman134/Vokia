@@ -64,6 +64,7 @@ export function useFeedTimeline(feed: Ref<FeedEntry[]>, screen: Ref<Conversation
       seen.add(decisionId)
       extras.push({
         time: decisions.createdAt[decisionId] ?? 0,
+        agent: card.agent,
         item: { type: 'decision', key: `decisao-${decisionId}`, decisionId },
       })
     }

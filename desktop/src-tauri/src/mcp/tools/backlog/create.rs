@@ -94,14 +94,24 @@ pub(super) fn ember_card_responsible(
     };
     let requested = requested.map(str::trim).filter(|team| !team.is_empty());
     let Some(requested) = requested else {
-        if context.leaders().is_empty() {
-            return Ok(None);
-        }
-        return Err(format(
-            locale,
-            "teamRequired",
-            &[("leaders", &leaders_or_none(locale, &context))],
-        ));
+        let leaders = context.leaders();
+        return match leaders.len() {
+            0 => Ok(None),
+            // Quando só há um time com líder disponível, usa ele automaticamente em vez de falhar em lote.
+            1 => {
+                let entry = leaders.into_iter().next().unwrap();
+                Ok(Some(CardResponsible {
+                    leader_name: context.team.name_of(&entry.leader).to_string(),
+                    team_name: entry.team_name,
+                    leader: entry.leader,
+                }))
+            }
+            _ => Err(format(
+                locale,
+                "teamRequired",
+                &[("leaders", &leaders_text(locale, &leaders, &context.team))],
+            )),
+        };
     };
     let Some(orch_team) = find_team(&context.snapshot, requested) else {
         let teams: Vec<String> = context

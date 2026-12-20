@@ -115,11 +115,8 @@ pub(crate) async fn apply_answer(
         return Ok(None);
     };
     let outcome = if answer.trim() == COMMAND_CONFIRM_ALLOW {
-        let retry_key = (
-            entry.project_id,
-            entry.command.clone(),
-            raw_target_key(&entry.arguments),
-        );
+        // Salva o consentimento para a sessão (mesmo projeto, comando e alvo) para não repetir o card ao tentar novamente.
+        grant_session_approval(state, entry.project_id, &entry.command, &entry.arguments);
         match Box::pin(crate::commands::dispatcher::run_approved(
             app,
             entry.project_id,
@@ -129,13 +126,7 @@ pub(crate) async fn apply_answer(
         .await
         {
             Ok(result) => ConfirmationOutcome::Executed(result),
-            Err(error) => {
-                // O usuário já aprovou esta ação: se falhou por validação/erro transitório, permite tentar de novo sem reenviar card.
-                if let Ok(mut retries) = state.approved_command_retries.lock() {
-                    retries.insert(retry_key);
-                }
-                ConfirmationOutcome::Failed(error)
-            }
+            Err(error) => ConfirmationOutcome::Failed(error),
         }
     } else {
         ConfirmationOutcome::Denied
@@ -175,7 +166,7 @@ const AGENT_TARGET_COMMANDS: &[&str] = &[
     "update_builtin_llm",
 ];
 
-pub(crate) fn consume_approved_retry(
+pub(crate) fn has_session_approval(
     state: &AppState,
     project_id: i64,
     command: &str,
@@ -185,11 +176,11 @@ pub(crate) fn consume_approved_retry(
     state
         .approved_command_retries
         .lock()
-        .map(|mut retries| retries.remove(&key))
+        .map(|retries| retries.contains(&key))
         .unwrap_or(false)
 }
 
-pub(crate) fn grant_approved_retry(
+pub(crate) fn grant_session_approval(
     state: &AppState,
     project_id: i64,
     command: &str,
@@ -201,18 +192,58 @@ pub(crate) fn grant_approved_retry(
     }
 }
 
-fn raw_target_key(arguments: &Value) -> Option<String> {
-    for key in ["itemId", "id", "agent", "channelId", "scope"] {
-        if let Some(value) = arguments.get(key) {
-            if let Some(text) = value.as_str().map(str::trim).filter(|s| !s.is_empty()) {
-                return Some(text.to_string());
-            }
-            if let Some(num) = value.as_i64() {
-                return Some(num.to_string());
+fn value_as_target_string(value: &Value) -> Option<String> {
+    if let Some(text) = value.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+        return Some(text.to_string());
+    }
+    if let Some(num) = value.as_i64() {
+        return Some(num.to_string());
+    }
+    None
+}
+
+fn extract_target_value(arguments: &Value, keys: &[&str]) -> Option<String> {
+    for key in keys {
+        if let Some(found) = arguments.get(*key).and_then(value_as_target_string) {
+            return Some(found);
+        }
+    }
+    for container in ["input", "draft"] {
+        let Some(nested) = arguments.get(container) else {
+            continue;
+        };
+        for key in keys {
+            if let Some(found) = nested.get(*key).and_then(value_as_target_string) {
+                return Some(found);
             }
         }
     }
     None
+}
+
+fn extract_origin_target(arguments: &Value) -> Option<String> {
+    let origin = arguments
+        .get("input")
+        .or_else(|| arguments.get("draft"))
+        .and_then(|v| v.get("origin"))
+        .or_else(|| arguments.get("origin"))?;
+    origin
+        .get("path")
+        .or_else(|| origin.get("repo"))
+        .and_then(value_as_target_string)
+}
+
+fn raw_target_key(arguments: &Value) -> Option<String> {
+    extract_target_value(arguments, &["itemId", "id", "agent", "channelId", "scope"]).or_else(|| {
+        let name = extract_target_value(arguments, &["name"]);
+        let origin = extract_origin_target(arguments);
+        match (name, origin) {
+            (Some(n), Some(o)) => Some(format!("{n}:{o}")),
+            (Some(n), None) => Some(n),
+            (None, Some(o)) => Some(o),
+            (None, None) => None,
+        }
+    })
 }
 
 fn resolve_agent_display_name(app: &AppHandle, raw_id: &str) -> Option<String> {
@@ -226,51 +257,18 @@ fn resolve_agent_display_name(app: &AppHandle, raw_id: &str) -> Option<String> {
 
 fn target_summary(app: &AppHandle, command: &str, arguments: &Value) -> Option<String> {
     if AGENT_TARGET_COMMANDS.contains(&command) {
-        for key in ["id", "agent"] {
-            if let Some(raw) = arguments
-                .get(key)
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-            {
-                if let Some(name) = resolve_agent_display_name(app, raw) {
-                    return Some(name);
-                }
+        if let Some(raw) = extract_target_value(arguments, &["id", "agent"]) {
+            if let Some(name) = resolve_agent_display_name(app, &raw) {
+                return Some(name);
             }
         }
     }
-    if let Some(raw_agent) = arguments
-        .get("agent")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        if let Some(name) = resolve_agent_display_name(app, raw_agent) {
+    if let Some(raw_agent) = extract_target_value(arguments, &["agent"]) {
+        if let Some(name) = resolve_agent_display_name(app, &raw_agent) {
             return Some(name);
         }
     }
-    for key in ["itemId", "id", "agent", "channelId", "scope"] {
-        if let Some(value) = arguments.get(key) {
-            if let Some(text) = value.as_str() {
-                if !text.trim().is_empty() {
-                    return Some(text.trim().to_string());
-                }
-            } else if let Some(num) = value.as_i64() {
-                return Some(num.to_string());
-            }
-        }
-    }
-    if let Some(name) = ["draft", "input"]
-        .iter()
-        .find_map(|key| arguments.get(*key))
-        .and_then(|named| named.get("name"))
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
-    {
-        return Some(name.to_string());
-    }
-    None
+    raw_target_key(arguments)
 }
 
 fn confirmation_copy(
@@ -310,5 +308,41 @@ fn confirmation_copy(
                 &[("command", command), ("target", &target_suffix)],
             ),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn target_key_matches_flat_and_nested_input_shapes() {
+        let flat = json!({ "id": 7, "description": "nis3" });
+        let nested = json!({ "input": { "id": 7, "description": "nis3" } });
+        let draft = json!({ "draft": { "name": "nis3" } });
+        let other = json!({ "input": { "id": 8, "description": "other" } });
+
+        assert_eq!(raw_target_key(&flat), Some("7".to_string()));
+        assert_eq!(raw_target_key(&nested), Some("7".to_string()));
+        assert_eq!(raw_target_key(&draft), Some("nis3".to_string()));
+        assert_ne!(raw_target_key(&nested), raw_target_key(&other));
+    }
+
+    #[test]
+    fn session_approval_persists_across_retries_and_scopes_to_target() {
+        let state = AppState::default();
+        let flat = json!({ "id": 7, "description": "nis3" });
+        let nested = json!({ "input": { "id": 7, "description": "nis3" } });
+        let other_target = json!({ "input": { "id": 8, "description": "other" } });
+
+        assert!(!has_session_approval(&state, 7, "update_project", &flat));
+        grant_session_approval(&state, 7, "update_project", &flat);
+
+        assert!(has_session_approval(&state, 7, "update_project", &nested));
+        // Não deve ser consumido na primeira chamada: continua válido na sessão.
+        assert!(has_session_approval(&state, 7, "update_project", &nested));
+        assert!(!has_session_approval(&state, 7, "update_project", &other_target));
+        assert!(!has_session_approval(&state, 7, "delete_project", &nested));
     }
 }

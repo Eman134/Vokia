@@ -35,7 +35,7 @@ export type TimelineItem =
 export type TimelineExtra =
   | { time: number; item: { type: 'task-run'; key: string; executionId: number } }
   | { time: number; item: { type: 'artifact'; key: string; artifact: LinkedArtifact } }
-  | { time: number; item: { type: 'decision'; key: string; decisionId: number } }
+  | { time: number; item: { type: 'decision'; key: string; decisionId: number }; agent?: Agent }
 
 export interface ExecutionWindow {
   id: number
@@ -338,22 +338,34 @@ export function buildTimeline(
   const items: TimelineItem[] = []
   const occurrence = new Map<string, number>()
   let nextExtra = 0
-  const flushExtrasUntil = (time: number) => {
-    while (
-      nextExtra < extras.length &&
-      (extras[nextExtra]!.item.type === 'decision'
-        ? extras[nextExtra]!.time < time
-        : extras[nextExtra]!.time <= time)
-    ) {
-      items.push(extras[nextExtra]!.item)
+  const flushExtrasUntil = (time: number, entry?: FeedEntry): TimelineItem[] => {
+    const afterEntry: TimelineItem[] = []
+    while (nextExtra < extras.length) {
+      const extra = extras[nextExtra]!
+      const isDecision = extra.item.type === 'decision'
+      const due = isDecision ? extra.time < time : extra.time <= time
+      if (!due) break
+      if (
+        extra.item.type === 'decision' &&
+        'agent' in extra &&
+        extra.agent !== undefined &&
+        entry?.type === 'message' &&
+        entry.to === 'user' &&
+        entry.from === extra.agent
+      ) {
+        afterEntry.push(extra.item)
+      } else {
+        items.push(extra.item)
+      }
       nextExtra += 1
     }
+    return afterEntry
   }
   feed.forEach((entry) => {
     // Erros vão para o canal #logs e popup da Actionbar, não para a conversa comum.
     if (entry.type === 'error' && !includeErrors) return
     const time = entryTime(entry)
-    if (time !== undefined) flushExtrasUntil(time)
+    const afterEntry = time !== undefined ? flushExtrasUntil(time, entry) : []
     const last = items.at(-1)
     if (entry.type === 'permission-result' && isAutomaticPermission(entry)) {
       if (last?.type === 'permissions' && last.agent === entry.agent) {
@@ -368,6 +380,7 @@ export function buildTimeline(
     } else {
       items.push({ type: 'group', key: stableEntryKey(entry, occurrence), messages: [entry] })
     }
+    if (afterEntry.length > 0) items.push(...afterEntry)
   })
   flushExtrasUntil(Number.POSITIVE_INFINITY)
   return items

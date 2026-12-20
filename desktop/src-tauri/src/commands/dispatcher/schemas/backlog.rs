@@ -187,3 +187,150 @@ pub(in crate::commands::dispatcher) fn schema_stage_review_gate(_locale: Locale)
         &["projectId", "stageId", "enabled"],
     )
 }
+
+pub(in crate::commands::dispatcher) fn schema_move_backlog_item(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "column": { "type": "string" },
+        }),
+        &["projectId", "id", "column"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_reorder_backlog_column(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "column": { "type": "string" },
+            "itemIds": { "type": "array", "items": { "type": "string" } },
+        }),
+        &["projectId", "column", "itemIds"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_set_item_priority(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "priority": { "type": "string" },
+        }),
+        &["projectId", "itemId", "priority"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_set_item_effort(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "effort": { "type": ["integer", "null"] },
+        }),
+        &["projectId", "itemId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_set_item_execution_style(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "executionStyle": { "type": ["string", "null"] },
+        }),
+        &["projectId", "itemId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_backlog_label(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "label": { "type": "string" },
+        }),
+        &["projectId", "itemId", "label"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_set_backlog_responsible(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "agent": { "type": "string" },
+        }),
+        &["projectId", "itemId", "agent"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_return_task(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "motive": { "type": "string" },
+        }),
+        &["projectId", "itemId", "motive"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_create_request_from_proposal(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "agent": { "type": "string" },
+            "title": { "type": "string" },
+            "detail": { "type": ["string", "null"] },
+        }),
+        &["projectId", "agent", "title"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_create_turn_checkpoint(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "cardId": { "type": "string" },
+            "turn": { "type": "integer" },
+            "label": { "type": "string" },
+        }),
+        &["projectId", "cardId", "turn"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_checkpoint_ref(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "refName": { "type": "string" },
+            "cardId": { "type": ["string", "null"] },
+        }),
+        &["projectId", "refName"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_diff_turn_checkpoints(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "fromRef": { "type": "string" },
+            "toRef": { "type": ["string", "null"] },
+            "cardId": { "type": ["string", "null"] },
+        }),
+        &["projectId", "fromRef"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_return_card_with_comments(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "comments": { "type": "array", "items": { "type": "object" } },
+            "summary": { "type": ["string", "null"] },
+        }),
+        &["projectId", "itemId"],
+    )
+}

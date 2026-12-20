@@ -48,6 +48,26 @@ function decisionCardOf(decisionId: number) {
 function resolvedDecisionOf(decisionId: number) {
   return decisions.resolved.find((entry) => entry.decisionId === decisionId)
 }
+
+function precedingAgentMessage(index: number, decisionId: number) {
+  const card = decisionCardOf(decisionId)
+  if (!card) return null
+  const list = props.scroll.virtual.visibleItems.value
+  for (let i = index - 1; i >= 0; i -= 1) {
+    const prev = list[i]
+    if (!prev) break
+    if (prev.type === 'decision') {
+      const prevCard = decisionCardOf(prev.decisionId)
+      if (prevCard?.agent === card.agent) continue
+      return null
+    }
+    if (prev.type === 'entry' && prev.entry.type === 'message' && prev.entry.to === 'user' && prev.entry.from === card.agent) {
+      return prev.entry
+    }
+    return null
+  }
+  return null
+}
 </script>
 
 <template>
@@ -56,7 +76,7 @@ function resolvedDecisionOf(decisionId: number) {
     class="flex w-full min-w-0 flex-col gap-1.5"
     :style="{ paddingTop: `${scroll.virtual.virtualWindow.value.paddingTop}px`, paddingBottom: `${scroll.virtual.virtualWindow.value.paddingBottom}px` }"
   >
-    <li v-for="item in scroll.virtual.visibleItems.value" :key="item.key" :ref="(element) => scroll.virtual.observeItem(item.key, element)">
+    <li v-for="(item, itemIndex) in scroll.virtual.visibleItems.value" :key="item.key" :ref="(element) => scroll.virtual.observeItem(item.key, element)">
       <template v-if="item.type === 'task-run'">
         <div
           v-if="runCards.byId.value.get(item.executionId) && projects.selected"
@@ -97,6 +117,8 @@ function resolvedDecisionOf(decisionId: number) {
         v-else-if="item.type === 'decision' && decisionCardOf(item.decisionId)"
         :card="decisionCardOf(item.decisionId)!"
         :resolved="resolvedDecisionOf(item.decisionId)"
+        :attached="precedingAgentMessage(itemIndex, item.decisionId) !== null"
+        :previous-text="precedingAgentMessage(itemIndex, item.decisionId)?.text"
         as-message
       />
       <div v-else-if="item.type === 'entry'" :data-message-key="messageKeyOf(item.entry)" :class="messageClasses(messageKeyOf(item.entry))">

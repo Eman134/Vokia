@@ -91,6 +91,48 @@ test('extras depois da última mensagem ainda aparecem e as chaves não se repet
   assert.equal(new Set(items.map((item) => item.key)).size, items.length)
 })
 
+const decisionExtra = (decisionId, agent, time) => ({
+  time,
+  agent,
+  item: { type: 'decision', key: `decisao-${decisionId}`, decisionId },
+})
+
+test('decisão/consent criada durante o turno do agente aparece depois da mensagem dele ao usuário', () => {
+  const m1 = message('ember', 'user', 'Aguarda confirmação no card nº 31', 10 * MINUTE + 15_000)
+  const r1 = result(10 * MINUTE + 16_000)
+  const m2 = message('ember', 'user', 'Reenviei (decisão nº 32)', 11 * MINUTE + 15_000)
+  const r2 = result(11 * MINUTE + 16_000)
+  const extras = [
+    decisionExtra(31, 'ember', 10 * MINUTE + 10_000),
+    decisionExtra(32, 'ember', 11 * MINUTE + 10_000),
+  ]
+  const items = buildTimeline([m1, r1, m2, r2], false, extras)
+  assert.deepEqual(
+    items.map((item) => (item.type === 'decision' ? `decision:${item.decisionId}` : item.entry.type)),
+    ['message', 'decision:31', 'task-result', 'message', 'decision:32', 'task-result'],
+  )
+})
+
+test('decisão sem mensagem do agente antes da fala do usuário permanece antes da fala do usuário', () => {
+  const ask = message('user', 'ember', 'Nova pergunta', 10 * MINUTE + 20_000)
+  const extras = [decisionExtra(40, 'ember', 10 * MINUTE + 10_000)]
+  const items = buildTimeline([ask], false, extras)
+  assert.deepEqual(
+    items.map((item) => item.type),
+    ['decision', 'entry'],
+  )
+})
+
+test('decisão ainda aberta sem mensagem final do agente aparece ao final da linha do tempo', () => {
+  const ask = message('user', 'ember', 'Atualiza o projeto', 10 * MINUTE)
+  const extras = [decisionExtra(50, 'ember', 10 * MINUTE + 5_000)]
+  const items = buildTimeline([ask], false, extras)
+  assert.deepEqual(
+    items.map((item) => item.type),
+    ['entry', 'decision'],
+  )
+})
+
 const failed = results.filter((r) => !r.passed)
 console.log(`\n=== Resumo: ${results.length - failed.length}/${results.length} passaram ===`)
 if (failed.length > 0) {

@@ -200,7 +200,7 @@ impl Db {
         name: &str,
         symbol: &str,
         description: &str,
-        color: &str,
+        color: Option<&str>,
         setup_command: Option<&str>,
         teardown_command: Option<&str>,
         worktree_copy_paths: Option<&str>,

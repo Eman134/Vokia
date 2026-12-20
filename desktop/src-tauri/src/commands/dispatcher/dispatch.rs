@@ -81,9 +81,9 @@ pub async fn dispatch_for_project(
             let state = app.state::<AppState>();
             let is_bypass =
                 state.permissions.mode(project_id) == crate::permissions::ExecutionMode::Bypass;
-            let has_approved_retry =
-                !is_bypass && command_consent::consume_approved_retry(&state, project_id, canonical, &arguments);
-            if !is_bypass && !has_approved_retry {
+            let has_session_approval =
+                !is_bypass && command_consent::has_session_approval(&state, project_id, canonical, &arguments);
+            if !is_bypass && !has_session_approval {
                 let outcome = command_consent::request_confirmation(
                     app,
                     &state,
@@ -103,11 +103,7 @@ pub async fn dispatch_for_project(
                 .map_err(|error| error.to_string());
                 return Some(outcome);
             }
-            let result = run(app, caller, bound_project_id, canonical, arguments.clone()).await;
-            if has_approved_retry && result.is_err() {
-                command_consent::grant_approved_retry(&state, project_id, canonical, &arguments);
-            }
-            return Some(result);
+            return Some(run(app, caller, bound_project_id, canonical, arguments).await);
         }
     }
     Some(run(app, caller, bound_project_id, canonical, arguments).await)
@@ -176,7 +172,27 @@ pub(super) async fn run(
     let locale = locale_from_app(app);
     run_inner(app, caller, bound_project_id, name, arguments)
         .await
-        .map_err(|error| error.localized(locale))
+        .map_err(|error| attach_schema_context(error.localized(locale), name, locale))
+}
+
+fn attach_schema_context(message: String, name: &str, locale: Locale) -> String {
+    let Some(cmd) = COMMANDS.iter().find(|cmd| cmd.name == name) else {
+        return message;
+    };
+    let schema = (cmd.schema)(locale);
+    let has_props = schema
+        .get("properties")
+        .and_then(Value::as_object)
+        .is_some_and(|props| !props.is_empty());
+    if !has_props {
+        return message;
+    }
+    let schema_json = serde_json::to_string_pretty(&schema).unwrap_or_else(|_| schema.to_string());
+    let header = match locale {
+        Locale::PtBr => format!("Schema esperado para `{name}` (envie apenas os campos necessários):"),
+        Locale::EnUs => format!("Expected schema for `{name}` (send only the fields you need):"),
+    };
+    format!("{message}\n\n{header}\n{schema_json}")
 }
 
 pub(super) async fn run_inner(
