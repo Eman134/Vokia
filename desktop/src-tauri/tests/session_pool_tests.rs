@@ -708,3 +708,20 @@ fn parar_turno_de_provedor_sem_interrupcao_nativa_encerra_o_processo_e_marca_a_p
     });
 }
 
+
+#[test]
+fn limite_por_projeto_conta_so_as_sessoes_vivas_do_proprio_projeto() {
+    let pool = SessionPool::default();
+    let key = |project_id: i64, n: u32| SessionKey { project_id, agent: replica_id(&base_agent(), n) };
+    for n in 1..=3 {
+        pool.slot(key(1, n)).pid.store(100 + n, Ordering::SeqCst);
+    }
+    pool.slot(key(2, 1)).pid.store(200, Ordering::SeqCst);
+    pool.slot(key(2, 2));
+    let requester = pool.slot(key(1, 9));
+
+    assert_eq!(pool.live_slots(&requester, |k| k.project_id == 1).len(), 3);
+    assert_eq!(pool.live_slots(&requester, |k| k.project_id == 2).len(), 1, "sessão sem processo não conta");
+    assert_eq!(pool.live_slots(&requester, |_| true).len(), 4);
+    assert!(MAX_LIVE_SESSIONS_PER_PROJECT < MAX_LIVE_SESSIONS);
+}

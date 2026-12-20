@@ -25,7 +25,7 @@ use super::flow::{load_orchestration, profile_of};
 use super::project_context::{
     load_project, project_context, project_context_without_tree, project_dir, scan_structure,
 };
-use super::session_policy::{degrades_to_fresh, MAX_LIVE_SESSIONS, SESSION_REAP_INTERVAL_SECS};
+use super::session_policy::{degrades_to_fresh, MAX_LIVE_SESSIONS, MAX_LIVE_SESSIONS_PER_PROJECT, SESSION_REAP_INTERVAL_SECS};
 
 pub(super) const NO_PID: u32 = 0;
 const PRELOAD_DEBOUNCE: Duration = Duration::from_millis(300);
@@ -209,15 +209,24 @@ impl SessionPool {
         }
     }
 
-    // Abre espaço para um novo processo fechando a sessão ociosa menos recente; sessões em uso (lock tomado) ficam.
-    pub(super) async fn make_room(&self, requester: &Arc<SessionSlot>) {
+    // Abre espaço para um novo processo fechando a sessão ociosa menos recente, primeiro no projeto e depois no app;
+    // sessões em uso (lock tomado) ficam.
+    pub(super) async fn make_room(&self, requester: &Arc<SessionSlot>, project_id: i64) {
+        self.free_room(requester, |key| key.project_id == project_id, MAX_LIVE_SESSIONS_PER_PROJECT).await;
+        self.free_room(requester, |_| true, MAX_LIVE_SESSIONS).await;
+    }
+
+    fn live_slots(&self, requester: &Arc<SessionSlot>, belongs: impl Fn(&SessionKey) -> bool) -> Vec<Arc<SessionSlot>> {
+        self.matching(belongs)
+            .into_iter()
+            .filter(|slot| !Arc::ptr_eq(slot, requester) && slot.is_live())
+            .collect()
+    }
+
+    async fn free_room(&self, requester: &Arc<SessionSlot>, belongs: impl Fn(&SessionKey) -> bool + Copy, limit: usize) {
         loop {
-            let live: Vec<Arc<SessionSlot>> = self
-                .matching(|_| true)
-                .into_iter()
-                .filter(|slot| !Arc::ptr_eq(slot, requester) && slot.is_live())
-                .collect();
-            if live.len() < MAX_LIVE_SESSIONS {
+            let live = self.live_slots(requester, belongs);
+            if live.len() < limit {
                 return;
             }
             let mut oldest: Option<OwnedMutexGuard<AgentSession>> = None;

@@ -43,7 +43,7 @@ impl StepRunner<'_> {
             held.guard.degrade().await;
         }
         if held.guard.live.is_none() {
-            self.exchange.state.sessions.make_room(&held.slot).await;
+            self.exchange.state.sessions.make_room(&held.slot, self.exchange.key.project_id).await;
         }
         if !self.grant_per_session {
             held.guard.forget_grants();
