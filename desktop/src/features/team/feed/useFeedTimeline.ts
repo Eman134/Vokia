@@ -71,7 +71,10 @@ export function useFeedTimeline(feed: Ref<FeedEntry[]>, screen: Ref<Conversation
       pushDecision(card.decisionId, card)
     }
     for (const entry of decisions.resolved) {
-      if (entry.card) pushDecision(entry.decisionId, entry.card)
+      const { card } = entry
+      if (!card) continue
+      if (card.projectId !== null && card.projectId !== projects.selected?.id) continue
+      pushDecision(entry.decisionId, card)
     }
     return extras
   }

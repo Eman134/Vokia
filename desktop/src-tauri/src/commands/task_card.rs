@@ -1,11 +1,13 @@
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
-use crate::db::{BacklogItem, DbState, LinkedArtifact, TaskExecution};
+use crate::db::{BacklogItem, DbState, LinkedArtifact, StoredDecision, TaskExecution};
 use crate::events::VokiaEvent;
 use crate::orchestrator::{decision_store, emit_backlog_changed, task_card};
 use crate::orchestrator::task_card::TaskCardSnapshot;
 use crate::state::AppState;
+
+const ANSWERED_CONSENTS_LIMIT: i64 = 200;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -93,6 +95,13 @@ pub(crate) fn list_pending_decisions_exec(app: &AppHandle, args: PendingDecision
     decision_store::pending_events(&app.state::<AppState>(), args.project_id).map_err(|error| error.to_string())
 }
 
+pub(crate) fn list_answered_consents_exec(app: &AppHandle, args: PendingDecisionsArgs) -> Result<Vec<StoredDecision>, String> {
+    let db_state = app.state::<DbState>();
+    let db = db_state.require().map_err(|error| error.to_string())?;
+    db.answered_consents(args.project_id, ANSWERED_CONSENTS_LIMIT)
+        .map_err(|error| error.to_string())
+}
+
 pub(crate) fn list_item_artifacts_exec(app: &AppHandle, args: TaskCardArgs) -> Result<Vec<LinkedArtifact>, String> {
     let db_state = app.state::<DbState>();
     let db = db_state.require().map_err(|error| error.to_string())?;
@@ -139,6 +148,11 @@ pub fn set_stage_review_gate(
 #[tauri::command]
 pub fn list_pending_decisions(app: AppHandle, project_id: Option<i64>) -> Result<Vec<VokiaEvent>, String> {
     list_pending_decisions_exec(&app, PendingDecisionsArgs { project_id })
+}
+
+#[tauri::command]
+pub fn list_answered_consents(app: AppHandle, project_id: Option<i64>) -> Result<Vec<StoredDecision>, String> {
+    list_answered_consents_exec(&app, PendingDecisionsArgs { project_id })
 }
 
 #[tauri::command]

@@ -334,6 +334,10 @@
         "description": "Toggles the review gate on a plan stage (id plano-<card>.<n>): upon completion, the stage waits for the user to approve (\"Aprovar\") or request changes (\"Ajustar: <motivo>\") via answer_decision before unlocking subsequent stages. Parameters: projectId, stageId, enabled. Returns the stage card.",
         "whenToUse": "To let the user review an intermediate deliverable (script, layout) before the plan proceeds."
       },
+      "list_answered_consents": {
+        "description": "Lists the history of consents the user already answered (most recent, up to 200): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId, createdAt, resolvedAt, answer }]. Optional parameter: projectId.",
+        "whenToUse": "To see what the user already allowed or denied before asking again."
+      },
       "list_pending_decisions": {
         "description": "Lists pending decisions requested from the user (survives app restarts): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId }]. Optional parameter: projectId. Reply using answer_decision.",
         "whenToUse": "To see what is waiting for the user before replying with answer_decision."
@@ -1532,7 +1536,7 @@
     "answerSkipped": "(no answer)"
   },
   "orchestrator": {
-    "noProvider": "{agent} has no provider to run on: choose a provider for the agent or a default LLM in Settings › Providers.",
+    "noProvider": "{agent} has no provider available: all are disabled, at their usage limit or cooling down. Enable one, or wait for a limit to reset, in Settings › Providers.",
     "interruptedByUser": "interrupted by the user",
     "cardStoppedActivity": "Execution stopped by the user.",
     "stoppedNote": "Stopped",

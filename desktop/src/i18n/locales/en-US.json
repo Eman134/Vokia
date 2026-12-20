@@ -2341,8 +2341,9 @@
       "expiresPrefix": "Expires {when}",
       "restoring": "Restoring...",
       "restoreOriginal": "Restore original",
-      "noFallbackTitle": "No fallback available",
-      "noFallbackAria": "All configured providers have reached their usage limits"
+      "noFallbackLabel": "Blocked",
+      "noFallbackTitle": "Blocked: every enabled provider is at its usage limit. The agent can't run until a limit resets.",
+      "noFallbackAria": "Blocked: all enabled providers have reached their usage limits"
     },
     "picker": {
       "defaultLabel": "Select agent",

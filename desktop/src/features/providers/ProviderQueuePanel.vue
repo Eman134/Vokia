@@ -56,15 +56,21 @@ const COOLDOWN_OPTIONS = computed(() =>
 )
 
 // Sem principal salvo, o primeiro instalado ocupa a posição 1 até o usuário mexer na fila.
+const enabledProviders = computed(() =>
+  providersStore.providers.filter((provider) => provider.enabled !== false),
+)
+
+// Provedor desativado não entra na fila nem pode ser adicionado a ela.
 const queue = computed<string[]>(() => {
+  const enabledIds = new Set(enabledProviders.value.map((provider) => provider.id))
   const primary =
-    activeLlm.active.cli || providersStore.providers.find((provider) => provider.installed)?.id || ''
-  const ordered = [primary, ...activeLlm.fallback.chain.map((item) => item.cli)].filter(Boolean)
+    activeLlm.active.cli || enabledProviders.value.find((provider) => provider.installed)?.id || ''
+  const ordered = [primary, ...activeLlm.fallback.chain.map((item) => item.cli)].filter((cli) => enabledIds.has(cli))
   return [...new Set(ordered)]
 })
 
 const outsideQueue = computed(() =>
-  providersStore.providers.filter((provider) => !queue.value.includes(provider.id)),
+  enabledProviders.value.filter((provider) => !queue.value.includes(provider.id)),
 )
 
 const cooldown = computed({

@@ -108,17 +108,18 @@ async function onLoggedOut(message: string): Promise<void> {
           :data-testid="`connect-provider-${provider.id}`"
           :variant="diagnosticState === 'installed_signed_out' ? 'primary' : 'quiet'"
           size="sm"
+          :disabled="!isEnabled"
           @press="login.toggle"
         >
           {{ diagnosticState === 'connected' ? t('providers.card.reconnect') : t('providers.connect') }}
         </UiButton>
-        <UiButton variant="quiet" size="sm" :disabled="store.checkingStatus[provider.id]" @press="checkStatus">
+        <UiButton variant="quiet" size="sm" :disabled="!isEnabled || store.checkingStatus[provider.id]" @press="checkStatus">
           {{ store.checkingStatus[provider.id] ? t('providers.checking') : t('providers.card.check') }}
         </UiButton>
-        <UiButton variant="quiet" size="sm" :disabled="testing || !provider.installed" @press="runTest">
+        <UiButton variant="quiet" size="sm" :disabled="!isEnabled || testing || !provider.installed" @press="runTest">
           {{ testing ? t('providers.testing') : t('settings.sections.agents.test') }}
         </UiButton>
-        <UiButton variant="quiet" size="sm" @press="store.openSetup(provider.id)">{{ t('common.edit') }}</UiButton>
+        <UiButton variant="quiet" size="sm" :disabled="!isEnabled" @press="store.openSetup(provider.id)">{{ t('common.edit') }}</UiButton>
       </div>
     </div>
 

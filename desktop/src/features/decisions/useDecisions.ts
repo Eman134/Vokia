@@ -6,7 +6,7 @@ import { useBalloons } from '../balloon/useBalloons'
 import { useProjects } from '../projects/useProjects'
 import type { Agent, DecisionQuestion, VokiaDecision, VokiaDecisionResolved } from '../team/events'
 import { answerDecision, dismissDecision } from '../team/teamApi'
-import { listPendingDecisions } from '../team/taskCard/taskCardApi'
+import { listAnsweredConsents, listPendingDecisions, type AnsweredConsent } from '../team/taskCard/taskCardApi'
 import { useFeed } from '../team/useFeed'
 import { useLogs } from '../team/useLogs'
 import { UNDO_WINDOW_MS, type CardKind } from './decisionCopy'
@@ -23,6 +23,7 @@ export interface PanelCard {
   permissionId: string | null
   itemId: string | null
   channelId: number | null
+  projectId: number | null
 }
 
 export interface ResolvedEntry {
@@ -80,6 +81,32 @@ export const useDecisions = defineStore('decisions', () => {
       permissionId: null,
       itemId: decision.itemId ?? null,
       channelId: decision.channelId ?? null,
+      projectId: decision.projectId,
+    }
+  }
+
+  function toAnsweredEntry(consent: AnsweredConsent): ResolvedEntry {
+    return {
+      key: `decisao-${consent.id}`,
+      message: consent.answer,
+      decisionId: consent.id,
+      sent: true,
+      answer: consent.answer,
+      inPanel: false,
+      card: {
+        key: `decisao-${consent.id}`,
+        kind: 'consentimento',
+        agent: consent.agent,
+        title: consent.title,
+        detail: consent.detail,
+        options: consent.options,
+        questions: [],
+        decisionId: consent.id,
+        permissionId: null,
+        itemId: consent.itemId,
+        channelId: consent.channelId,
+        projectId: consent.projectId,
+      },
     }
   }
 
@@ -96,6 +123,7 @@ export const useDecisions = defineStore('decisions', () => {
       permissionId: permission.id,
       itemId: null,
       channelId: null,
+      projectId: null,
     })),
     ...pending.value
       .filter((decision) => belongsToSelectedProject(decision.projectId))
@@ -119,10 +147,21 @@ export const useDecisions = defineStore('decisions', () => {
     }
   }
 
+  // Consentimento respondido é histórico da conversa: volta do banco com o horário original.
+  function restoreAnsweredConsents(consents: AnsweredConsent[]): void {
+    const known = new Set(resolved.value.map((entry) => entry.decisionId))
+    for (const consent of consents) {
+      if (known.has(consent.id)) continue
+      createdAt.value[consent.id] = consent.createdAt
+      resolved.value.push(toAnsweredEntry(consent))
+    }
+  }
+
   // Decisões gravadas antes de o app fechar voltam sem balão: o usuário já foi avisado quando foram pedidas.
   async function restore(): Promise<void> {
     try {
-      const stored = await listPendingDecisions()
+      const [stored, consents] = await Promise.all([listPendingDecisions(), listAnsweredConsents()])
+      restoreAnsweredConsents(consents)
       const fallbackTime = Date.now()
       for (const decision of stored) {
         if (createdAt.value[decision.id] === undefined) {

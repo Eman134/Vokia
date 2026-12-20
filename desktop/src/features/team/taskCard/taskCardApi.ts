@@ -8,6 +8,7 @@ const PAUSE_TASK_RUN_COMMAND = 'pause_task_run'
 const RESUME_TASK_RUN_COMMAND = 'resume_task_run'
 const SET_STAGE_REVIEW_GATE_COMMAND = 'set_stage_review_gate'
 const LIST_PENDING_DECISIONS_COMMAND = 'list_pending_decisions'
+const LIST_ANSWERED_CONSENTS_COMMAND = 'list_answered_consents'
 
 export type TaskPhase =
   | 'fila'
@@ -116,6 +117,23 @@ export function resumeTaskRun(projectId: number, itemId: string): Promise<TaskEx
 
 export function setStageReviewGate(projectId: number, stageId: string, enabled: boolean): Promise<BacklogItem> {
   return invoke<BacklogItem>(SET_STAGE_REVIEW_GATE_COMMAND, { projectId, stageId, enabled })
+}
+
+export interface AnsweredConsent {
+  id: number
+  agent: Agent
+  title: string
+  detail: string
+  options: string[]
+  projectId: number
+  itemId: string | null
+  channelId: number | null
+  createdAt: number
+  answer: string
+}
+
+export function listAnsweredConsents(projectId?: number): Promise<AnsweredConsent[]> {
+  return invoke<AnsweredConsent[]>(LIST_ANSWERED_CONSENTS_COMMAND, { projectId: projectId ?? null })
 }
 
 export function listPendingDecisions(projectId?: number): Promise<VokiaDecision[]> {

@@ -96,6 +96,7 @@ pub(crate) fn run() {
             commands::task_card::resume_task_run,
             commands::task_card::set_stage_review_gate,
             commands::task_card::list_pending_decisions,
+            commands::task_card::list_answered_consents,
             commands::task_card::list_item_artifacts,
             commands::backlog::save_item_plan,
             commands::backlog::add_backlog_label,

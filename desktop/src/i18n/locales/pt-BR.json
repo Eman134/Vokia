@@ -2341,8 +2341,9 @@
       "expiresPrefix": "Expira {when}",
       "restoring": "Restaurando...",
       "restoreOriginal": "Restaurar original",
-      "noFallbackTitle": "Sem fallback disponível",
-      "noFallbackAria": "Todos os provedores configurados atingiram o limite de uso"
+      "noFallbackLabel": "Bloqueado",
+      "noFallbackTitle": "Bloqueado: todos os provedores ativos atingiram o limite de uso. O agente só roda quando um limite renovar.",
+      "noFallbackAria": "Bloqueado: todos os provedores ativos atingiram o limite de uso"
     },
     "picker": {
       "defaultLabel": "Selecionar agente",

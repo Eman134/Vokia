@@ -334,6 +334,10 @@
         "description": "Liga ou desliga o ponto de revisão de uma etapa de plano (id plano-<card>.<n>): ao concluir, a etapa espera o usuário aprovar (\"Aprovar\") ou pedir ajuste (\"Ajustar: <motivo>\") via answer_decision antes de liberar as próximas. Parâmetros: projectId, stageId, enabled. Devolve o card da etapa.",
         "whenToUse": "Para o usuário revisar um entregável intermediário (roteiro, layout) antes de o plano seguir."
       },
+      "list_answered_consents": {
+        "description": "Lista o histórico de consentimentos já respondidos pelo usuário (mais recentes, até 200): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId, createdAt, resolvedAt, answer }]. Parâmetro opcional: projectId.",
+        "whenToUse": "Para saber o que o usuário já autorizou ou negou antes de pedir de novo."
+      },
       "list_pending_decisions": {
         "description": "Lista as decisões pendentes pedidas ao usuário (sobrevivem ao reinício do app): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId }]. Parâmetro opcional: projectId. Responda com answer_decision.",
         "whenToUse": "Para saber o que está esperando o usuário antes de responder com answer_decision."
@@ -1532,7 +1536,7 @@
     "answerSkipped": "(sem resposta)"
   },
   "orchestrator": {
-    "noProvider": "{agent} não tem provedor para rodar: escolha um provedor para o agente ou um LLM padrão em Configurações › Provedores.",
+    "noProvider": "{agent} não tem provedor disponível: todos estão desativados, no limite de uso ou em espera. Ative um, ou aguarde o limite renovar, em Configurações › Provedores.",
     "interruptedByUser": "interrompido pelo usuário",
     "cardStoppedActivity": "Execução interrompida pelo usuário.",
     "stoppedNote": "Parado",

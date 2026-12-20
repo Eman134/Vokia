@@ -6,6 +6,8 @@ import { hashSeed } from '../../orchestration/flowGraph'
 import { useTemporaryOverrides } from '../../providers/useTemporaryOverrides'
 import AgentPortrait from '../../team/AgentPortrait.vue'
 import type { AgentProfile } from '../../team/teamApi'
+import { useUsage } from '../../usage/useUsage'
+import NoFallbackBadge from '../NoFallbackBadge.vue'
 import TemporaryOverrideBadge from '../TemporaryOverrideBadge.vue'
 import { FRAME_CLASSES, IDENTITY_INPUT_CLASSES } from './agentPanelClasses'
 import type { AgentEditing } from './useAgentEditing'
@@ -21,6 +23,7 @@ const emit = defineEmits<{ editAvatar: [event: MouseEvent] }>()
 
 const { t } = useI18n()
 const overrides = useTemporaryOverrides()
+const usage = useUsage()
 </script>
 
 <template>
@@ -45,8 +48,9 @@ const overrides = useTemporaryOverrides()
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-caption font-medium text-muted">{{ agent.role }}</span>
+          <NoFallbackBadge v-if="usage.allProvidersLimited" />
           <TemporaryOverrideBadge
-            v-if="overrides.byAgent(agent.id)"
+            v-else-if="overrides.byAgent(agent.id)"
             :override="overrides.byAgent(agent.id)!"
             :restoring="Boolean(overrides.restoring[agent.id])"
             @restore="overrides.restore(agent.id)"

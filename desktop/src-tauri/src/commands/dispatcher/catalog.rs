@@ -87,6 +87,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     exposed("tasks", "resume_task_run", schema_task_run),
     exposed("tasks", "set_stage_review_gate", schema_stage_review_gate),
     exposed("tasks", "list_pending_decisions", schema_optional_project_id),
+    exposed("tasks", "list_answered_consents", schema_optional_project_id),
     exposed("tasks", "list_item_artifacts", schema_task_card),
     exposed("backlog", "return_task", empty_object_schema),
     exposed("backlog", "stop_task_run", empty_object_schema),

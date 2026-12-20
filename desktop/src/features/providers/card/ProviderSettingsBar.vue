@@ -40,10 +40,10 @@ async function logout(): Promise<void> {
       <span class="text-small text-muted">{{ enabled ? t('providers.card.active') : t('providers.card.disabled') }}</span>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <UiButton :data-testid="`toggle-env-${provider.id}`" variant="quiet" size="sm" @press="emit('toggleEnv')">
+      <UiButton :data-testid="`toggle-env-${provider.id}`" variant="quiet" size="sm" :disabled="!enabled" @press="emit('toggleEnv')">
         {{ envExpanded ? t('providers.card.hideEnv') : t('providers.card.env') }}
       </UiButton>
-      <UiButton v-if="provider.logout && connected" :data-testid="`logout-provider-${provider.id}`" variant="danger" size="sm" @press="confirming = true">
+      <UiButton v-if="provider.logout && connected" :data-testid="`logout-provider-${provider.id}`" variant="danger" size="sm" :disabled="!enabled" @press="confirming = true">
         {{ t('providers.card.disconnect') }}
       </UiButton>
     </div>

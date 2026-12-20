@@ -47,10 +47,13 @@ export function resolveProject(
   selectedId: number | null,
 ): Resolution {
   const cited = citedProjects(text, projects)
-  if (cited.length > 1) {
+  // Citar outro projeto de passagem ("preencha no vokia") não tira o pedido do projeto aberto; o agente resolve o alvo.
+  const citedSelected = cited.find((project) => project.id === selectedId)
+  if (cited.length > 1 && citedSelected === undefined) {
     return { kind: 'ask' }
   }
-  const [citedProject] = cited
+  const [firstCited] = cited
+  const citedProject = citedSelected ?? firstCited
   if (projects.length === 0) {
     return { kind: 'no-project' }
   }
