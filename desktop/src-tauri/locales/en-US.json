@@ -1080,6 +1080,10 @@
         "description": "Lists a folder of the project or of one of its worktrees. Parameters: projectId, rootPath (optional; project folder or a project worktree), relativePath (optional, defaults to the root), showHidden (optional). Returns [{name, relativePath, isDir}].",
         "whenToUse": "To browse the files of the project or of a worktree."
       },
+      "search_workspace_files": {
+        "description": "Compact text search in the names and contents of the project's files or of one of its worktrees. Parameters: projectId, rootPath (optional), query, maxResults (optional, default 60, cap 100). Returns {matches [\"path\" | \"path:line: snippet\"], truncated, scanLimitReached, scannedFiles, skippedFiles}. truncated: more results than returned; scanLimitReached: the 4000-file scan limit stopped the search; skippedFiles: binary, non-UTF-8 or >512 KB files whose content was not searched.",
+        "whenToUse": "To locate a function, symbol or caller before reading whole files; then read only the needed lines."
+      },
       "workspace_git_status": {
         "description": "Git status of the project folder or of one of its worktrees. Parameters: projectId, rootPath (optional). Returns {isGitRepo, branch, entries [{path, status}]}.",
         "whenToUse": "To see the current branch and changed files before reading or editing."
@@ -1142,6 +1146,8 @@
       "globalSearchProjectId": "Filter results to a specific project",
       "globalSearchKinds": "Entity kinds to include in the search",
       "globalSearchLimit": "Result limit per group (default 20)",
+      "workspaceSearchQuery": "Text to look for (case-insensitive) in file names and file contents",
+      "workspaceSearchMaxResults": "Maximum results (default 60, hard cap 100)",
       "paginationCursor": "Pagination cursor returned in nextCursor",
       "optionalOffset": "Optional offset when cursor is not provided",
       "commandSearchQuery": "Query by command name or keywords (e.g. \"create artifact\")",
@@ -1345,7 +1351,7 @@
       "description": "Deletes a backlog card for good. It won't delete a card in progress or one with a plan."
     },
     "request_decision": {
-      "description": "Asks for a decision: short title (≤120), brief detail (≤600; context in your text), each choice in questions with {title, options, multi?, recommended?} (clickable buttons instead of plain-text lists). Plans: save_item_plan. Then end your reply."
+      "description": "Asks for a decision (title ≤120, detail ≤600, questions: [{title, options, multi?, recommended?}]). Plans: save_item_plan."
     },
     "propose_request": {
       "description": "Flags that this reply deserves to become a backlog request; the user decides with a button. It doesn't wait: continue and write your reply normally."
@@ -1357,7 +1363,7 @@
       "description": "Lists the task variables you can see, with type, scope and value."
     },
     "set_variable": {
-      "description": "Writes a task variable. Task variables are shared by default: every agent reads and changes them. Use share false only for a personal draft visible just to you; share only applies when creating the variable. op set replaces the value; op append adds an item to a list."
+      "description": "Writes a task variable (shared by default; share:false only for a private draft on create). op: set | append."
     },
     "get_orchestration": {
       "description": "Reads Vokia's teams, layers and handoff rules, with each agent's position."

@@ -21,6 +21,7 @@ pub use handlers::*;
 pub use history::*;
 pub(crate) use listing::list_workspace_dir_exec;
 pub use repo::*;
+pub(crate) use search::search_code_exec;
 pub(crate) use status::workspace_git_status_exec;
 
 #[cfg(test)]

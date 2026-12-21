@@ -237,6 +237,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     ui_only("window", "hide_main_window"),
     ui_only("window", "quit_app"),
     exposed("workspace", "list_workspace_dir", empty_object_schema),
+    exposed("workspace", "search_workspace_files", schema_search_workspace_files),
     exposed("workspace", "workspace_git_status", empty_object_schema),
     exposed("workspace", "read_workspace_file", schema_workspace_file_path),
     exposed("workspace", "write_workspace_file", schema_write_workspace_file),

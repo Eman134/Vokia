@@ -202,6 +202,7 @@ impl TurnLoop<'_, '_> {
                 &agent,
                 &request,
                 exchange.run_id,
+                notice_item,
                 exchange.channel_id,
             )?;
         }

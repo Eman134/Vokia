@@ -108,6 +108,10 @@ mod decision_tests;
 mod firecrawl_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_code_search_tests.rs"]
+mod code_search_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_proposal_tests.rs"]
 mod proposal_tests;
 

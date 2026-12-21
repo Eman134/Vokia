@@ -12,6 +12,9 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "list_workspace_dir" => {
             json_result(workspace_tree::list_workspace_dir_exec(app, parse_args(arguments)?))
         }
+        "search_workspace_files" => {
+            json_result(workspace_tree::search_code_exec(app, parse_args(arguments)?).await)
+        }
         "workspace_git_status" => json_result(
             workspace_tree::workspace_git_status_exec(app, parse_args(arguments)?).await,
         ),

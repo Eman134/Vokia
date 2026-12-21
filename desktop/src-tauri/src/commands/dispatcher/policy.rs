@@ -174,6 +174,7 @@ pub(super) const fn default_policy_for(name: &str) -> CommandPolicy {
         "list_project_memories",
         "get_context_graph",
         "memory_graph_query",
+        "search_workspace_files",
     ];
     let mut i = 0;
     while i < READ_COMMANDS.len() {
@@ -191,6 +192,7 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
         "send_request"
             | "list_workspace_dir"
             | "workspace_git_status"
+            | "search_workspace_files"
             | "read_workspace_file"
             | "write_workspace_file"
             | "delete_workspace_file"

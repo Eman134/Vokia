@@ -1080,6 +1080,10 @@
         "description": "Lista uma pasta do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional; pasta do projeto ou worktree do projeto), relativePath (opcional, padrão a raiz), showHidden (opcional). Devolve [{name, relativePath, isDir}].",
         "whenToUse": "Para navegar pelos arquivos do projeto ou de um worktree."
       },
+      "search_workspace_files": {
+        "description": "Busca textual compacta no nome e no conteúdo dos arquivos do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional), query, maxResults (opcional, padrão 60, teto 100). Devolve {matches [\"caminho\" | \"caminho:linha: trecho\"], truncated, scanLimitReached, scannedFiles, skippedFiles}. truncated: há mais resultados que os devolvidos; scanLimitReached: o limite de 4000 arquivos varridos interrompeu a busca; skippedFiles: arquivos binários, não UTF-8 ou acima de 512 KB cujo conteúdo não foi pesquisado.",
+        "whenToUse": "Para localizar função, símbolo ou chamador antes de ler arquivos inteiros; depois leia só as linhas necessárias."
+      },
       "workspace_git_status": {
         "description": "Status git da pasta do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional). Devolve {isGitRepo, branch, entries [{path, status}]}.",
         "whenToUse": "Para ver a branch atual e os arquivos alterados antes de ler ou editar."
@@ -1142,6 +1146,8 @@
       "globalSearchProjectId": "Filtrar resultados para um projeto específico",
       "globalSearchKinds": "Tipos de entidade a incluir na busca",
       "globalSearchLimit": "Limite de resultados por grupo (padrão 20)",
+      "workspaceSearchQuery": "Texto a procurar (sem diferenciar maiúsculas) no nome e no conteúdo dos arquivos",
+      "workspaceSearchMaxResults": "Máximo de resultados (padrão 60, teto 100)",
       "paginationCursor": "Cursor de paginação devolvido em nextCursor",
       "optionalOffset": "Deslocamento opcional quando cursor não é informado",
       "commandSearchQuery": "Consulta por nome ou palavras-chave do comando (ex.: \"create artifact\")",
@@ -1345,7 +1351,7 @@
       "description": "Remove um card do backlog de vez. Não remove card em andamento nem card com plano."
     },
     "request_decision": {
-      "description": "Pede uma decisão: title curto (≤120), detail breve (≤600; contexto no texto), cada escolha em questions com {title, options, multi?, recommended?} (botões clicáveis em vez de lista em texto). Planos: save_item_plan. Depois, termine."
+      "description": "Pede decisão (title ≤120, detail ≤600, questions: [{title, options, multi?, recommended?}]). Planos: save_item_plan."
     },
     "propose_request": {
       "description": "Indica que esta resposta merece virar um pedido no backlog; o usuário decide com um botão. Não espera resposta: continue e escreva o texto normalmente."
@@ -1357,7 +1363,7 @@
       "description": "Lista as variáveis da tarefa que você pode ver, com tipo, escopo e valor."
     },
     "set_variable": {
-      "description": "Grava uma variável da tarefa. Variáveis da tarefa são compartilhadas por padrão: todos os agentes leem e alteram. Use share false só para rascunho pessoal, visível apenas a você; share só vale ao criar a variável. op set troca o valor; op append acrescenta um item a uma lista."
+      "description": "Grava variável da tarefa (compartilhada por padrão; share:false só para rascunho privado ao criar). op: set | append."
     },
     "get_orchestration": {
       "description": "Lê os times, as camadas e as regras de passagem do Vokia, com a posição de cada agente."

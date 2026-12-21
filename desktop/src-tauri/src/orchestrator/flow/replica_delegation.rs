@@ -76,6 +76,7 @@ impl ReplicaDelegations<'_, '_> {
             &delegation.agent,
             &delegation.request,
             exchange.run_id,
+            delegation.intent.item_id.as_deref().or(exchange.item_id),
             exchange.channel_id,
         )
     }

@@ -46,13 +46,67 @@ pub(crate) struct WorkspaceSearchMatch {
     pub snippet: Option<String>,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WorkspaceSearchReport {
+    pub matches: Vec<String>,
+    pub truncated: bool,
+    pub scan_limit_reached: bool,
+    pub scanned_files: usize,
+    pub skipped_files: usize,
+}
+
+impl WorkspaceSearchMatch {
+    fn compact(&self) -> String {
+        match (self.line_number, &self.snippet) {
+            (Some(line), Some(snippet)) => format!("{}:{line}: {snippet}", self.relative_path),
+            _ => self.relative_path.clone(),
+        }
+    }
+}
+
+#[derive(Default)]
+struct SearchStats {
+    truncated: bool,
+    scan_limit_reached: bool,
+    scanned_files: usize,
+    skipped_files: usize,
+}
+
+#[derive(PartialEq, Eq)]
+enum ContentScan {
+    Searched,
+    Skipped,
+}
+
 pub(crate) async fn search_workspace_files_exec(
     app: &AppHandle,
     args: SearchWorkspaceFilesArgs,
 ) -> Result<Vec<WorkspaceSearchMatch>, String> {
+    Ok(run_search(app, args).await?.0)
+}
+
+pub(crate) async fn search_code_exec(
+    app: &AppHandle,
+    args: SearchWorkspaceFilesArgs,
+) -> Result<WorkspaceSearchReport, String> {
+    let (matches, stats) = run_search(app, args).await?;
+    Ok(WorkspaceSearchReport {
+        matches: matches.iter().map(WorkspaceSearchMatch::compact).collect(),
+        truncated: stats.truncated,
+        scan_limit_reached: stats.scan_limit_reached,
+        scanned_files: stats.scanned_files,
+        skipped_files: stats.skipped_files,
+    })
+}
+
+async fn run_search(
+    app: &AppHandle,
+    args: SearchWorkspaceFilesArgs,
+) -> Result<(Vec<WorkspaceSearchMatch>, SearchStats), String> {
     let query = args.query.trim().to_string();
     if query.is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), SearchStats::default()));
     }
     let root = WorkspaceRoot::authorize(app, args.project_id, args.root_path.as_deref())?;
     let max_results = args
@@ -69,17 +123,21 @@ fn search_in_root(
     root: &WorkspaceRoot,
     query: &str,
     max_results: usize,
-) -> Result<Vec<WorkspaceSearchMatch>, String> {
+) -> Result<(Vec<WorkspaceSearchMatch>, SearchStats), String> {
     let needle = query.to_lowercase();
     let mut name_matches = Vec::new();
     let mut content_matches = Vec::new();
     let mut stack = vec![root.path.clone()];
     let mut scanned_files = 0usize;
+    let mut stats = SearchStats::default();
 
     while let Some(dir) = stack.pop() {
-        if scanned_files >= MAX_SCANNED_FILES
-            || name_matches.len() + content_matches.len() >= max_results * 2
-        {
+        if scanned_files >= MAX_SCANNED_FILES {
+            stats.scan_limit_reached = true;
+            break;
+        }
+        if name_matches.len() + content_matches.len() >= max_results * 2 {
+            stats.truncated = true;
             break;
         }
         let Ok(read_dir) = fs::read_dir(&dir) else {
@@ -109,6 +167,8 @@ fn search_in_root(
             }
             scanned_files += 1;
             if scanned_files > MAX_SCANNED_FILES {
+                scanned_files = MAX_SCANNED_FILES;
+                stats.scan_limit_reached = true;
                 break;
             }
             let Ok(relative_path) = root.relative_of(&entry_path) else {
@@ -116,6 +176,9 @@ fn search_in_root(
             };
 
             let name_hit = relative_path.to_lowercase().contains(&needle);
+            if name_hit && name_matches.len() >= max_results {
+                stats.truncated = true;
+            }
             if name_hit && name_matches.len() < max_results {
                 name_matches.push(WorkspaceSearchMatch {
                     relative_path: relative_path.clone(),
@@ -127,9 +190,10 @@ fn search_in_root(
             }
 
             if content_matches.len() >= max_results {
+                stats.truncated = true;
                 continue;
             }
-            search_file_content(
+            let outcome = search_file_content(
                 &entry_path,
                 &relative_path,
                 &file_name,
@@ -137,17 +201,22 @@ fn search_in_root(
                 max_results,
                 &mut content_matches,
             );
+            if outcome == ContentScan::Skipped {
+                stats.skipped_files += 1;
+            }
         }
     }
 
     let mut results = name_matches;
     for item in content_matches {
         if results.len() >= max_results {
+            stats.truncated = true;
             break;
         }
         results.push(item);
     }
-    Ok(results)
+    stats.scanned_files = scanned_files;
+    Ok((results, stats))
 }
 
 fn search_file_content(
@@ -157,22 +226,25 @@ fn search_file_content(
     needle: &str,
     max_results: usize,
     out: &mut Vec<WorkspaceSearchMatch>,
-) {
+) -> ContentScan {
     let Ok(meta) = fs::metadata(path) else {
-        return;
+        return ContentScan::Skipped;
     };
-    if meta.len() == 0 || meta.len() > MAX_FILE_BYTES {
-        return;
+    if meta.len() == 0 {
+        return ContentScan::Searched;
+    }
+    if meta.len() > MAX_FILE_BYTES {
+        return ContentScan::Skipped;
     }
     let Ok(bytes) = fs::read(path) else {
-        return;
+        return ContentScan::Skipped;
     };
     let sample_len = bytes.len().min(1024);
     if bytes[..sample_len].contains(&0) {
-        return;
+        return ContentScan::Skipped;
     }
     let Ok(text) = std::str::from_utf8(&bytes) else {
-        return;
+        return ContentScan::Skipped;
     };
 
     let mut file_hits = 0usize;
@@ -191,6 +263,7 @@ fn search_file_content(
             }
         }
     }
+    ContentScan::Searched
 }
 
 fn build_snippet(line: &str) -> String {
