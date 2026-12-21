@@ -351,7 +351,8 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
         post(select(targetOf(e), { x: e.clientX, y: e.clientY }, e.shiftKey || e.ctrlKey || e.metaKey));
         return;
       }
-      var link = e.target && e.target.closest ? e.target.closest('[data-go-to]') : null;
+      var node = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
+      var link = node && node.closest ? node.closest('[data-go-to]') : null;
       if (link) { e.preventDefault(); post({ type: 'vokia-proto-goto', target: link.getAttribute('data-go-to') }); }
     }, true);
   }

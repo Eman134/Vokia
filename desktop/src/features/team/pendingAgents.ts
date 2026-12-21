@@ -76,14 +76,10 @@ export function isAgentInScreen(
         return false
       }
       const origin = context.agentChannels?.[agentId]
-      if (origin !== undefined) {
-        return origin === (screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel)
+      if (origin === undefined) {
+        return false
       }
-      if (screen.channel === GENERAL_CHANNEL_NAME) {
-        return true
-      }
-      const channel = context.channels.find((item) => item.id === screen.channel)
-      return channel?.members.includes(agentId) ?? false
+      return origin === (screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel)
     }
     case 'thread': {
       const targetItem = screen.subItemId ?? screen.itemId

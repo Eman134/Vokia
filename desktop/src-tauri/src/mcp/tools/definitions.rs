@@ -167,9 +167,16 @@ pub(super) fn coordination_tools(locale: Locale) -> Vec<Value> {
                 "options": { "type": "array", "items": { "type": "string" } },
                 "questions": {
                     "type": "array",
+                    "description": "Each open choice as a clickable question card (prefer options instead of plain-text lists).",
                     "items": {
                         "type": "object",
-                        "properties": { "title": { "type": "string" } },
+                        "properties": {
+                            "title": { "type": "string" },
+                            "options": { "type": "array", "items": { "type": "string" } },
+                            "multi": { "type": "boolean" },
+                            "recommended": { "type": "string" },
+                        },
+                        "required": ["title"],
                     },
                 },
             }),

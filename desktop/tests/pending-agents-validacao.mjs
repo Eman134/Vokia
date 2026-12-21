@@ -80,18 +80,34 @@ test('filterPendingAgentsForScreen respeita escopo all e agent', () => {
   )
 })
 
-test('filterPendingAgentsForScreen respeita canal #geral e canais específicos', () => {
+test('filterPendingAgentsForScreen respeita canal #geral e canais específicos sem vazar agentes sem canal', () => {
   const pending = [ROSTER[1], ROSTER[2], ROSTER[3]]
+  // Sem channelId de origem, o agente não vaza para #geral nem para outros canais.
   assert.deepEqual(
-    filterPendingAgentsForScreen(pending, { kind: 'channel', channel: 'geral' }, { channels: CHANNELS }).map((a) => a.id),
-    ['kairo', 'vexa', 'sentry'],
+    filterPendingAgentsForScreen(pending, { kind: 'channel', channel: 'geral' }, { channels: CHANNELS }),
+    [],
   )
   assert.deepEqual(
-    filterPendingAgentsForScreen(pending, { kind: 'channel', channel: 1 }, { channels: CHANNELS }).map((a) => a.id),
+    filterPendingAgentsForScreen(pending, { kind: 'channel', channel: 1 }, { channels: CHANNELS }),
+    [],
+  )
+  // Com channelId explícito, aparece apenas no canal correspondente.
+  const agentChannels = { kairo: 1, vexa: 0 }
+  assert.deepEqual(
+    filterPendingAgentsForScreen(pending, { kind: 'channel', channel: 'geral' }, { channels: CHANNELS, agentChannels }).map((a) => a.id),
+    ['vexa'],
+  )
+  assert.deepEqual(
+    filterPendingAgentsForScreen(pending, { kind: 'channel', channel: 1 }, { channels: CHANNELS, agentChannels }).map((a) => a.id),
     ['kairo'],
   )
   assert.deepEqual(
-    filterPendingAgentsForScreen(pending, { kind: 'channel', channel: 999 }, { channels: CHANNELS }),
+    filterPendingAgentsForScreen(pending, { kind: 'channel', channel: 999 }, { channels: CHANNELS, agentChannels }),
+    [],
+  )
+  // Se estiver trabalhando em um card (itemId), não aparece em canal mesmo com channelId.
+  assert.deepEqual(
+    filterPendingAgentsForScreen(pending, { kind: 'channel', channel: 'geral' }, { channels: CHANNELS, agentChannels, agentItems: { vexa: 'T1' } }),
     [],
   )
 })

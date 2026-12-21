@@ -149,7 +149,8 @@ function emitSelection(data: Record<string, unknown>): void {
 function onMessage(event: MessageEvent): void {
   const data = event.data as Record<string, unknown> | null
   if (!data || typeof data !== 'object' || event.source !== iframeRef.value?.contentWindow) return
-  if (data.type === 'vokia-proto-pan') emit('pan', { dx: Number(data.dx) || 0, dy: Number(data.dy) || 0 })
+  if (data.type === 'vokia-proto-ready') postMode()
+  else if (data.type === 'vokia-proto-pan') emit('pan', { dx: Number(data.dx) || 0, dy: Number(data.dy) || 0 })
   else if (data.type === 'vokia-proto-zoom') emitZoom(data)
   else if (data.type === 'vokia-proto-select') emitSelection(data)
   else if (data.type === 'vokia-proto-deselect') emit('deselect', { frameId: props.frame.id, path: String(data.path ?? '') })

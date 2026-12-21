@@ -6,7 +6,7 @@ import UiChip from '../../ui/UiChip.vue'
 import UiSelect from '../../ui/UiSelect.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useRoster } from '../team/useRoster'
-import { FIELD_LABEL_CLASSES, MD_MARK_CLASSES } from './planClasses'
+import { FIELD_LABEL_CLASSES } from './planClasses'
 import type { StageDraft } from './planStageDraft'
 
 export interface EarlierStage {
@@ -15,7 +15,6 @@ export interface EarlierStage {
   title: string
 }
 
-const HEADING_MARK = '###'
 const CONTROL_CLASSES = `w-full min-w-0 rounded-md border border-line bg-surface px-2.5 py-1.5 text-small text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
 // O campo cresce com o texto: o prompt da etapa fica inteiro à vista, como no documento.
 const TEXTAREA_CLASSES = `${CONTROL_CLASSES} field-sizing-content min-h-9 resize-none`
@@ -41,13 +40,15 @@ const whoOptions = computed(() => {
     ...roster.agents.map((agent) => ({ value: agent.id, label: agent.name })),
   ]
   const who = draft.value.who.trim()
-  return who === '' || options.some((option) => option.value === who) ? options : [...options, { value: who, label: who }]
+  if (who === '' || options.some((option) => option.value === who)) return options
+  const resolved = roster.profileOf(who)
+  if (resolved) return [...options, { value: who, label: resolved.name }]
+  return [...options, { value: who, label: roster.nameOf(who) }]
 })
 
-const textFields = computed(() => [
+const briefTextFields = computed(() => [
   { key: 'what', label: t('artifacts.planStage.what'), hint: t('artifacts.planStage.whatHint') },
   { key: 'why', label: t('artifacts.planStage.why'), hint: t('artifacts.planStage.whyHint') },
-  { key: 'where', label: t('artifacts.planStage.where'), hint: t('artifacts.planStage.whereHint') },
 ] as const)
 
 const listFields = computed(() => [
@@ -75,7 +76,12 @@ function toggleDependency(key: string): void {
     :class="['flex min-w-0 flex-col gap-2.5 border-t pt-4', refused ? 'border-danger' : 'border-line']"
   >
     <div class="flex min-w-0 items-center gap-2">
-      <span aria-hidden="true" :class="MD_MARK_CLASSES">{{ HEADING_MARK }} {{ index + 1 }}.</span>
+      <span
+        aria-hidden="true"
+        class="inline-flex size-6 shrink-0 items-center justify-center rounded-sm border border-line bg-surface font-mono text-caption font-semibold text-ink"
+      >
+        {{ index + 1 }}
+      </span>
       <input
         v-model="draft.title"
         data-testid="plan-editor-stage-title"
@@ -106,7 +112,7 @@ function toggleDependency(key: string): void {
       <UiSelect v-model="draft.who" class="sm:max-w-64" :options="whoOptions" :label="t('artifacts.planStage.who')" data-testid="plan-editor-who" />
     </div>
 
-    <label v-for="field in textFields" :key="field.key" :class="ROW_CLASSES">
+    <label v-for="field in briefTextFields" :key="field.key" :class="ROW_CLASSES">
       <span :class="ROW_LABEL_CLASSES">{{ field.label }}</span>
       <textarea v-model="draft[field.key]" rows="1" :placeholder="field.hint" :class="TEXTAREA_CLASSES" :data-testid="`plan-editor-${field.key}`" />
     </label>
@@ -126,6 +132,11 @@ function toggleDependency(key: string): void {
         />
       </div>
     </div>
+
+    <label :class="ROW_CLASSES">
+      <span :class="ROW_LABEL_CLASSES">{{ t('artifacts.planStage.where') }}</span>
+      <textarea v-model="draft.where" rows="1" :placeholder="t('artifacts.planStage.whereHint')" :class="TEXTAREA_CLASSES" data-testid="plan-editor-where" />
+    </label>
 
     <label v-for="field in listFields" :key="field.key" :class="ROW_CLASSES">
       <span :class="ROW_LABEL_CLASSES">{{ field.label }}</span>

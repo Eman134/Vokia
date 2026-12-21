@@ -208,6 +208,9 @@ pub(crate) fn prototype_put_frame_exec(app: &AppHandle, args: PrototypePutFrameA
     let db = state.require().map_err(|e| e.to_string())?;
     let (_doc, mut proto) = load_prototype(db, locale, args.project_id, &args.id)?;
     if let Some(html) = &args.html {
+        if !crate::db::looks_like_html(html) {
+            return Err("Um frame de protótipo deve conter HTML/CSS/JS visual, não texto ou Markdown. Para inventário/documentação, use um artefato 'documento'.".to_string());
+        }
         ensure_frame_size(locale, &args.frame_id, html)?;
     }
     let frame_count = proto.frames.len();

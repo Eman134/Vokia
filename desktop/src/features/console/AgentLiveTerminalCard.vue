@@ -6,6 +6,8 @@ import type { ToolActivity } from '../team/events'
 const props = defineProps<{ tools: readonly ToolActivity[] }>()
 
 const COPY_FEEDBACK_MS = 1600
+const SHOW_AFTER_MS = 60_000
+const TICK_MS = 1000
 const ACTION_BUTTON_CLASSES =
   'shrink-0 cursor-pointer rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-40'
 
@@ -14,7 +16,10 @@ const expanded = ref(false)
 const copied = ref(false)
 const outputEl = ref<HTMLElement | null>(null)
 const stickToBottom = ref(true)
+const now = ref(Date.now())
+const startedAtByCallId = new Map<string, number>()
 let copyTimer: number | undefined
+let tickTimer: number | undefined
 
 const activeCommand = computed<ToolActivity | undefined>(() => {
   const commands = props.tools.filter((tool) => tool.category === 'command')
@@ -33,6 +38,42 @@ const outputText = computed(() => activeCommand.value?.result?.trimEnd() ?? '')
 const isRunning = computed(() => activeCommand.value?.status === 'running')
 const isFailed = computed(() => activeCommand.value?.status === 'failed')
 const exitCode = computed(() => activeCommand.value?.exitCode)
+
+const shouldShow = computed(() => {
+  const cmd = activeCommand.value
+  if (!cmd) return false
+  if (cmd.status === 'running') {
+    const startedAt = startedAtByCallId.get(cmd.callId)
+    return startedAt !== undefined && now.value - startedAt > SHOW_AFTER_MS
+  }
+  return cmd.durationMs !== undefined && cmd.durationMs > SHOW_AFTER_MS
+})
+
+function syncTimer(running: boolean): void {
+  if (running && tickTimer === undefined) {
+    tickTimer = window.setInterval(() => {
+      now.value = Date.now()
+    }, TICK_MS)
+  } else if (!running && tickTimer !== undefined) {
+    window.clearInterval(tickTimer)
+    tickTimer = undefined
+  }
+}
+
+watch(
+  activeCommand,
+  (cmd, prev) => {
+    if (cmd && cmd.status === 'running' && !startedAtByCallId.has(cmd.callId)) {
+      startedAtByCallId.set(cmd.callId, Date.now())
+      now.value = Date.now()
+    }
+    if (cmd?.callId !== prev?.callId) {
+      expanded.value = false
+    }
+    syncTimer(cmd?.status === 'running')
+  },
+  { immediate: true },
+)
 
 function onScroll(): void {
   const el = outputEl.value
@@ -67,12 +108,15 @@ watch(
   { flush: 'post' },
 )
 
-onUnmounted(() => window.clearTimeout(copyTimer))
+onUnmounted(() => {
+  window.clearTimeout(copyTimer)
+  if (tickTimer !== undefined) window.clearInterval(tickTimer)
+})
 </script>
 
 <template>
   <div
-    v-if="activeCommand"
+    v-if="shouldShow"
     class="mt-0.5 flex min-w-0 flex-col gap-1.5 rounded-md border border-line bg-surface-2/60 px-2.5 py-2"
     role="region"
     :aria-label="t('team.liveTerminal.aria')"

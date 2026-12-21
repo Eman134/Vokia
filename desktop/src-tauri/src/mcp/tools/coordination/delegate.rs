@@ -92,7 +92,8 @@ pub(in crate::mcp::tools) fn delegate(
         .map(str::trim)
         .filter(|item| !item.is_empty())
         .map(str::to_string)
-        .or_else(|| binding.slot.lock().item_id.clone());
+        .or_else(|| binding.slot.lock().item_id.clone())
+        .or_else(|| infer_unique_card_id(app, binding.project_id, &brief));
     if item_id.is_some() && !notify {
         // O provedor efetivo pode vir do LLM padrão escolhido pelo usuário, não só do perfil do agente.
         let provider = crate::orchestrator::fallback::effective_provider_for(
@@ -204,6 +205,43 @@ pub(super) fn is_solo_card(app: &AppHandle, project_id: i64, item_id: Option<&st
         .flatten()
         .as_deref()
         == Some("solo")
+}
+
+// Quando o agente esquece `item_id` no `delegate`, mas o briefing cita um único card existente (ex.: "T1" ou "plano-T1"),
+// vincula automaticamente a delegação a esse card para que mensagens e estados fiquem na thread correta.
+fn infer_unique_card_id(app: &AppHandle, project_id: i64, brief: &BriefFields) -> Option<String> {
+    let state = app.state::<DbState>();
+    let db = state.require().ok()?;
+    let snapshot = db.list_backlog(project_id).ok()?;
+    if snapshot.items.is_empty() {
+        return None;
+    }
+    let haystack = format!(
+        "{} {} {}",
+        brief.what.as_deref().unwrap_or(""),
+        brief.why.as_deref().unwrap_or(""),
+        brief.task
+    );
+    let tokens: std::collections::HashSet<&str> = haystack
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .filter(|tok| !tok.is_empty())
+        .map(|tok| tok.strip_prefix("plano-").unwrap_or(tok))
+        .collect();
+    let mut matched: Option<String> = None;
+    for item in snapshot.items {
+        let hit = tokens.contains(item.id.as_str())
+            || item
+                .public_id
+                .as_deref()
+                .is_some_and(|pub_id| tokens.contains(pub_id));
+        if hit {
+            if matched.is_some() {
+                return None;
+            }
+            matched = Some(item.id);
+        }
+    }
+    matched
 }
 
 // Substituir não ocupa vaga nova; o teto é só de pedidos de trabalho, para um aviso não tomar a vaga de uma delegação.

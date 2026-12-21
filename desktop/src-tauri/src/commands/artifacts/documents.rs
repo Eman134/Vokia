@@ -83,6 +83,11 @@ pub(crate) fn create_artifact_exec(
 ) -> Result<ArtifactDocument, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
+    if args.document.kind == crate::db::KIND_PROTOTYPE {
+        if let Some(ref body) = args.document.body {
+            crate::db::ensure_prototype_body_is_visual(body).map_err(str::to_string)?;
+        }
+    }
     args.document.file_path =
         resolve_project_file_path(db, args.project_id, args.document.file_path);
     let document = db
@@ -101,6 +106,15 @@ pub(crate) fn update_artifact_exec(
 ) -> Result<ArtifactDocument, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
+    if let Some(ref body) = args.patch.body {
+        if let Ok(crate::db::ArtifactDetail::Document(existing)) =
+            db.get_artifact(args.project_id, &args.id)
+        {
+            if existing.kind == crate::db::KIND_PROTOTYPE {
+                crate::db::ensure_prototype_body_is_visual(body).map_err(str::to_string)?;
+            }
+        }
+    }
     args.patch.file_path = resolve_project_file_path(db, args.project_id, args.patch.file_path);
     let document = db
         .update_artifact_document(args.project_id, &args.id, args.patch)
