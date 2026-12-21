@@ -12,6 +12,10 @@ export interface AgentRequestTarget {
   prompt: string
 }
 
+function artifactLink(documentId: string, title: string): string {
+  return `[${title}](artifact://${documentId})`
+}
+
 function describeElement(element: HtmlElementSelection): string {
   const text = element.text ? ` "${element.text}"` : ''
   return `\`${element.frameId}\` › \`${element.path || element.selector}\` <${element.tag}>${text}`
@@ -19,7 +23,7 @@ function describeElement(element: HtmlElementSelection): string {
 
 // Mensagem que vai para o compositor: aponta o artefato, os frames e os elementos, e orienta o agente a editar por patch.
 export function agentRequestMessage(t: ComposerTranslation, target: AgentRequestTarget): string {
-  const link = `[${target.documentTitle}](artifact://${target.documentId})`
+  const link = artifactLink(target.documentId, target.documentTitle)
   if (target.elements.length > 0) {
     const targets = target.elements.map(describeElement).join('; ')
     return t('prototype.request.element', { agent: target.agentName, link, targets, prompt: target.prompt })
@@ -36,15 +40,25 @@ export interface PrototypeBarRoute {
 export function prototypeBarRoute(target: PrototypeBarTarget | null, mention: Agent | null, body: string): PrototypeBarRoute | null {
   const to = mention ?? target?.assignee ?? null
   if (!target || !to) return null
-  const link = `[${target.title}](artifact://${target.documentId})`
+  const link = artifactLink(target.documentId, target.title)
   return { to, body: globalT('prototype.request.bar', { link, prompt: body }) }
+}
+
+export function prototypeCallRequest(
+  target: { documentId: string; title: string },
+  intent: 'direct' | 'balanced' | 'careful',
+  speech: string,
+): string {
+  const link = artifactLink(target.documentId, target.title)
+  const guidance = globalT(`prototype.request.callGuidance.${intent}`)
+  return globalT('prototype.request.call', { link, guidance, prompt: speech })
 }
 
 export function prototypeCardRequest(
   t: ComposerTranslation,
   target: { documentId: string; documentTitle: string; screen: string | null },
 ): { title: string; description: string } {
-  const link = `[${target.documentTitle}](artifact://${target.documentId})`
+  const link = artifactLink(target.documentId, target.documentTitle)
   if (target.screen) {
     return {
       title: t('prototype.card.screenTitle', { screen: target.screen, prototype: target.documentTitle }),

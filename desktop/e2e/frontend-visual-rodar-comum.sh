@@ -1,6 +1,6 @@
 #!/bin/bash
 # Driver dos E2E visuais por CDP. Não é chamado direto: veja frontend-planos-artefatos-rodar.sh e fluxo-orquestracao-visual-rodar.sh.
-# Variáveis exigidas: E2E_NAME, E2E_SCRIPT, IDENTIFIER, VITE_PORT, CDP_PORT.
+# Variáveis exigidas: E2E_NAME, E2E_SCRIPT, IDENTIFIER, VITE_PORT, CDP_PORT. Opcional: E2E_BROWSER_ARGS (flags extras do WebView).
 # Sobe o app Tauri real com identificador isolado (outro app_data_dir e outro mutex), roda o roteiro e encerra só a árvore que subiu.
 set -u
 cd "$(dirname "$0")/.." || exit 9
@@ -25,7 +25,7 @@ DATA_DIR="${APPDATA}/${IDENTIFIER}"
 case "$DATA_DIR" in *"$IDENTIFIER") rm -rf "$DATA_DIR" ;; *) echo "IDENTIFICADOR_INVALIDO" | tee -a "$LOG"; exit 9 ;; esac
 
 TAURI_CONFIG="{\"identifier\":\"$IDENTIFIER\",\"build\":{\"beforeDevCommand\":\"npx vite --port $VITE_PORT --strictPort\",\"devUrl\":\"http://localhost:$VITE_PORT\"}}"
-WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=$CDP_PORT" \
+WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=$CDP_PORT ${E2E_BROWSER_ARGS:-}" \
   npx tauri dev --no-watch --config src-tauri/tauri.dev.conf.json --config "$TAURI_CONFIG" > "$OUT/tauri.log" 2>&1 &
 APP_PID=$!
 

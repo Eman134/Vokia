@@ -29,6 +29,7 @@ import type { DeliveryMode } from './deliveryMode'
 import DeliveryModeToggle from './DeliveryModeToggle.vue'
 import ExpandEditorButton from './ExpandEditorButton.vue'
 import { useBarPlaceholder } from './useBarPlaceholder'
+import StartVoiceCallButton from './voiceCall/StartVoiceCallButton.vue'
 import { useComposerMenus } from './useComposerMenus'
 
 const props = defineProps<{
@@ -122,7 +123,11 @@ watch(
 )
 // O campo é desmontado offline; sem o false final o pai ficaria com o menu aberto sem menu visível.
 watch(menuOpen, (open) => emit('menu-open', open), { immediate: true })
-onUnmounted(() => emit('menu-open', false))
+// A chamada de voz desmonta o campo no meio de um ditado: sem o false a barra ficaria presa aberta.
+onUnmounted(() => {
+  emit('menu-open', false)
+  emit('dictating', false)
+})
 
 watch(draft, (text) => {
   const present = new Set(mentionSpans(text, confirmed.value).map((span) => span.agent))
@@ -289,6 +294,7 @@ defineExpose({ isFocused, selectRecipient: recipientPicker.select })
       @setup-complete="void voice.toggleMicrophone()"
       @dismiss-setup="voice.voice.needsSetup.value = false"
     />
+    <StartVoiceCallButton :disabled="locked" />
     <ExpandEditorButton v-if="ultraExpanded" data-testid="composer-expand-modal" @press="emit('open-modal')" />
     <DeliveryModeToggle v-if="showDeliveryToggle" v-model="deliveryMode" :recipient="recipient" />
   </div>

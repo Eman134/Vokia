@@ -42,6 +42,8 @@ import { usePageActions } from './bar/usePageActions'
 import { useBarPopovers } from './bar/useBarPopovers'
 import { listenFileDrops } from '../attachments/attachmentsApi'
 import SubActionsBar from './bar/SubActionsBar.vue'
+import { useVoiceCallStore } from './bar/voiceCall/useVoiceCallStore'
+import VoiceCallIsland from './bar/voiceCall/VoiceCallIsland.vue'
 
 const COMPACT_WIDTH_CLASS = 'w-fit max-w-[min(32rem,100%)]'
 const COLLAPSE_MS = BAR_COLLAPSE_TOTAL_MS
@@ -78,6 +80,7 @@ const { queueOpen, memoryOpen, menuOpen, modeOpen, agentPickerOpen, decisionsCro
 const fieldHandoff = ref<FieldSelection | null>(null)
 const promptModalOpen = ref(false)
 const dictating = ref(false)
+const voiceCall = useVoiceCallStore()
 const { railPage } = usePageActions((size) => emit('compose', size))
 
 const isConversationPage = computed(() => railPage.value === 'conversas')
@@ -93,7 +96,8 @@ const interacting = computed(
     modeOpen.value ||
     agentPickerOpen.value ||
     promptModalOpen.value ||
-    dictating.value,
+    dictating.value ||
+    voiceCall.target !== null,
 )
 const inlinePermission = computed(() =>
   showsInlinePermission({
@@ -120,6 +124,7 @@ const canAsk = computed(() => flow.flow !== 'onboarding')
 const ultraExpanded = computed(
   () =>
     !isConversationPage.value &&
+    !voiceCall.target &&
     !promptModalOpen.value &&
     canAsk.value &&
     expanded.value &&
@@ -153,9 +158,13 @@ const layoutKey = computed(() =>
     feed.activeAgents.length,
     attachments.attachments.value.length,
     attachments.saving.value,
+    voiceCall.target !== null,
   ].join('|'),
 )
 const pillWidthClass = computed(() => {
+  if (voiceCall.target) {
+    return EXPANDED_WIDTH_CLASS
+  }
   if (ultraExpanded.value) {
     return ULTRA_EXPANDED_WIDTH_CLASS
   }
@@ -268,7 +277,11 @@ function onPointerLeave(): void {
         aria-hidden="true"
         data-testid="action-bar-safe-hover-zone"
       />
-      <template v-if="ultraExpanded">
+      <template v-if="voiceCall.target">
+        <VoiceCallIsland :target="voiceCall.target" />
+        <DecisionsButton :expanded="expanded" @crowded="decisionsCrowded = $event" />
+      </template>
+      <template v-else-if="ultraExpanded">
         <ComposerField
           v-if="!isConversationPage"
           v-model:draft="draft"

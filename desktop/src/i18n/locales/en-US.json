@@ -140,6 +140,12 @@
       "canvas": "{'@'}{agent} in prototype {link}: {prompt}\n\nUse `prototype_read_layers` to find the frame. Create new screens with `prototype_put_frame` and adjust existing ones with `prototype_patch_frame`, always passing `focus`.",
       "bar": "In prototype {link}: {prompt}\n\nBefore changing anything, read the design frame (`frame-design`) and the existing screens with `prototype_read_layers` and follow the same visual pattern, reusing its `--p-*` variables and components. Change it with `prototype_patch_frame`, passing `focus`; new screens go in with `prototype_put_frame`.",
       "create": "New prototype: {prompt}\n\nPlan the flow before drawing: screens, states, modals and links. Replace the sample `frame-main` with the entry screen.",
+      "call": "Voice call on prototype {link}. Transcribed speech from the user: {prompt}\n\n{guidance}\n\nThe transcript may contain mistakes. Before editing, read the design frame (`frame-design`) and the screens with `prototype_read_layers`, change them with `prototype_patch_frame` setting `focus`, and reply in one short sentence.",
+      "callGuidance": {
+        "direct": "Make the smallest change that satisfies the speech right away. Ask, in one line, only if you cannot tell what to change.",
+        "balanced": "If the speech is ambiguous, ask in one line instead of editing.",
+        "careful": "Make sure you understood the whole request: if in any doubt, ask in one line before editing."
+      },
       "newFrame": "Create a {device} screen ({width}×{height}) for "
     },
     "gotoMissing": "Frame {target} does not exist in this prototype.",
@@ -5248,6 +5254,26 @@
       "maximize": "Maximize pane",
       "restore": "Restore split",
       "close": "Close terminal"
+    }
+  },
+  "voiceCall": {
+    "start": "Start voice call",
+    "noAgent": "This prototype has no agent yet: send a first request before calling",
+    "stop": "End call",
+    "finishing": "Finishing…",
+    "listening": "Go ahead",
+    "working": "{agent} is working…",
+    "retry": "Not sent. Say something to try again.",
+    "modeLabel": "Intent mode: {mode}",
+    "modes": {
+      "direct": "Direct",
+      "balanced": "Balanced",
+      "careful": "Careful"
+    },
+    "modeHints": {
+      "direct": "Each segment becomes a request",
+      "balanced": "Joins sentences and sends on a pause",
+      "careful": "Waits for a long pause"
     }
   },
   "transcription": {

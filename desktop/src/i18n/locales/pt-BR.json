@@ -140,6 +140,12 @@
       "canvas": "{'@'}{agent} no protótipo {link}: {prompt}\n\nUse `prototype_read_layers` para localizar o frame. Crie telas novas com `prototype_put_frame` e ajuste as existentes com `prototype_patch_frame`, sempre informando `focus`.",
       "bar": "No protótipo {link}: {prompt}\n\nAntes de mexer, leia o frame de design (`frame-design`) e as telas existentes com `prototype_read_layers` e siga o mesmo padrão visual, reutilizando as variáveis `--p-*` e os componentes dele. Altere com `prototype_patch_frame` informando `focus`; telas novas entram com `prototype_put_frame`.",
       "create": "Novo protótipo: {prompt}\n\nPlaneje o fluxo antes de desenhar: telas, estados, modais e ligações. Troque a tela de exemplo `frame-main` pela tela de entrada.",
+      "call": "Chamada de voz no protótipo {link}. Fala transcrita do usuário: {prompt}\n\n{guidance}\n\nA transcrição pode ter erros. Antes de mexer, leia o frame de design (`frame-design`) e as telas com `prototype_read_layers`, altere com `prototype_patch_frame` informando `focus` e responda em uma frase curta.",
+      "callGuidance": {
+        "direct": "Faça na hora a menor alteração que atenda à fala. Só pergunte, em uma linha, se não der para saber o que mudar.",
+        "balanced": "Se a fala for ambígua, pergunte em uma linha em vez de editar.",
+        "careful": "Confirme que entendeu o pedido inteiro: havendo qualquer dúvida, pergunte em uma linha antes de editar."
+      },
       "newFrame": "Crie uma tela {device} ({width}×{height}) para "
     },
     "gotoMissing": "O frame {target} não existe neste protótipo.",
@@ -5248,6 +5254,26 @@
       "maximize": "Maximizar painel",
       "restore": "Restaurar divisão",
       "close": "Encerrar terminal"
+    }
+  },
+  "voiceCall": {
+    "start": "Iniciar chamada de voz",
+    "noAgent": "Este protótipo ainda não tem um agente: faça um primeiro pedido antes da chamada",
+    "stop": "Encerrar chamada",
+    "finishing": "Finalizando…",
+    "listening": "Pode falar",
+    "working": "{agent} está trabalhando…",
+    "retry": "Não enviado. Fale algo para tentar de novo.",
+    "modeLabel": "Modo de intenção: {mode}",
+    "modes": {
+      "direct": "Direto",
+      "balanced": "Equilibrado",
+      "careful": "Cuidadoso"
+    },
+    "modeHints": {
+      "direct": "Cada trecho vira um pedido",
+      "balanced": "Junta as frases e envia numa pausa",
+      "careful": "Espera uma pausa longa"
     }
   },
   "transcription": {
