@@ -22,7 +22,7 @@ const emit = defineEmits<{
       @click.self="emit('close')"
       @keydown.esc="emit('close')"
     >
-      <div class="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-paper">
+      <div class="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
         <header class="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
           <h3 class="text-body font-semibold text-ink">{{ title }}</h3>
           <UiCloseButton @click="emit('close')" />
