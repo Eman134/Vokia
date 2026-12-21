@@ -21,10 +21,15 @@ import {
   type PermissionLevel,
   type ProjectErrorCode,
 } from './projectsApi'
+import {
+  applyImportBundle,
+  cloneFromProject,
+} from '../portability/portabilityApi'
 import { useProjects } from './useProjects'
 
 export type WizardStep = 1 | 2 | 3
 export type ProjectPlaybook = 'general' | 'dev' | 'research' | 'ops'
+export type TeamSetupMode = 'preset' | 'copy' | 'import'
 export type ErrorField = 'path' | 'repo' | 'parentDir' | 'branch' | 'symbol' | 'general'
 
 export interface WizardError {
@@ -77,6 +82,9 @@ export const useNovoProjeto = defineStore('newProject', () => {
   const description = ref('')
   const permissionLevel = ref<PermissionLevel>('edicao')
   const playbook = ref<ProjectPlaybook>('general')
+  const teamSetupMode = ref<TeamSetupMode>('preset')
+  const copySourceProjectId = ref<number | null>(null)
+  const importBundleJson = ref('')
   const setupCommand = ref('')
   const verificationCommands = ref('')
   const autoScanGraph = ref(true)
@@ -187,6 +195,9 @@ export const useNovoProjeto = defineStore('newProject', () => {
     color.value = DEFAULT_PROJECT_COLOR
     description.value = ''
     permissionLevel.value = 'edicao'
+    teamSetupMode.value = 'preset'
+    copySourceProjectId.value = null
+    importBundleJson.value = ''
     setupCommand.value = ''
     verificationCommands.value = ''
     autoScanGraph.value = true
@@ -253,6 +264,11 @@ export const useNovoProjeto = defineStore('newProject', () => {
       if (chosenPermission !== created.permissionLevel) {
         await projects.setPermission(created.id, chosenPermission)
       }
+      if (teamSetupMode.value === 'copy' && copySourceProjectId.value !== null) {
+        await cloneFromProject(copySourceProjectId.value, created.id, 'all', [])
+      } else if (teamSetupMode.value === 'import' && importBundleJson.value.trim() !== '') {
+        await applyImportBundle(created.id, importBundleJson.value, 'clone')
+      }
       await projects.select(created.id)
       reset()
       if (scanAfter) {
@@ -276,7 +292,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
 
   return {
     step, originKind, path, repo, mode, parentDir, branch, linkedRepo, name, symbol, color, description,
-    permissionLevel, playbook, setupCommand, verificationCommands, autoScanGraph, firstRequest, firstRequestAgent, busy, error,
+    permissionLevel, playbook, teamSetupMode, copySourceProjectId, importBundleJson, setupCommand, verificationCommands, autoScanGraph, firstRequest, firstRequestAgent, busy, error,
     choosePath, chooseParent, inspect, setName, setSymbol, selectPlaybook, next, back, goBackTo, create, reset,
   }
 })

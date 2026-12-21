@@ -17,6 +17,7 @@ import { i18n } from '../i18n'
 
 export type RailPage =
   | 'inbox'
+  | 'work-hub'
   | 'projetos'
   | 'agentes'
   | 'estatisticas'
@@ -42,6 +43,9 @@ export interface RailItem {
 export const PAGE_LABELS: Record<AppPage, string> = {
   get inbox() {
     return i18n.global.t('nav.inbox')
+  },
+  get 'work-hub'() {
+    return i18n.global.t('nav.conversas')
   },
   get projetos() {
     return i18n.global.t('nav.projetos')
@@ -104,20 +108,20 @@ export const WORKSPACE_ITEMS: readonly RailItem[] = [
     icon: Inbox,
   },
   {
+    page: 'work-hub',
+    get label() {
+      return PAGE_LABELS['work-hub']
+    },
+    path: 'M2.3 3.9 Q8 2.9 13.6 3.8 Q14.1 8 13.5 12.1 Q8 13 2.4 12.1 Q1.9 8 2.3 3.9 M8.8 5.1 L6.4 8.1 L8.3 8.1 L7.2 10.9 L9.9 7.6 L8 7.6 Z',
+    icon: MessagesSquare,
+  },
+  {
     page: 'projetos',
     get label() {
       return PAGE_LABELS.projetos
     },
     path: 'M2.3 2.7 Q4.6 2.2 6.8 2.8 Q7.1 4.9 6.7 6.9 Q4.5 7.3 2.4 6.8 Q2.1 4.8 2.3 2.7 M9.1 2.5 Q11.4 2.1 13.6 2.7 Q13.9 4.8 13.5 6.8 Q11.3 7.2 9.2 6.7 Q8.9 4.7 9.1 2.5 M2.4 9.5 Q4.7 9.1 6.8 9.6 Q7 11.6 6.6 13.4 Q4.5 13.8 2.5 13.3 Q2.1 11.4 2.4 9.5 M9.2 9.4 Q11.4 9 13.5 9.6 Q13.8 11.5 13.4 13.3 Q11.3 13.7 9.3 13.2 Q8.9 11.3 9.2 9.4',
     icon: FolderKanban,
-  },
-  {
-    page: 'agentes',
-    get label() {
-      return PAGE_LABELS.agentes
-    },
-    path: 'M6 7.4 C4.4 7.4 3.4 6.3 3.5 4.8 C3.6 3.3 4.6 2.3 6 2.3 C7.4 2.3 8.4 3.4 8.3 4.9 C8.2 6.4 7.3 7.4 6 7.4 M1.8 13.8 C1.9 11.1 3.7 9.7 6 9.8 C8.3 9.9 10 11.2 10.1 13.7 M10.9 3.1 C12.4 3.3 13.1 4.3 13 5.5 C12.9 6.6 12.1 7.2 11 7.3 M12.1 9.9 C13.5 10.5 14.3 11.8 14.3 13.7',
-    icon: Users,
   },
   {
     page: 'estatisticas',
@@ -166,6 +170,14 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
     },
     path: 'M2.3 3.9 Q8 2.9 13.6 3.8 Q14.1 8 13.5 12.1 Q8 13 2.4 12.1 Q1.9 8 2.3 3.9 M8.8 5.1 L6.4 8.1 L8.3 8.1 L7.2 10.9 L9.9 7.6 L8 7.6 Z',
     icon: MessagesSquare,
+  },
+  {
+    page: 'agentes',
+    get label() {
+      return PAGE_LABELS.agentes
+    },
+    path: 'M6 7.4 C4.4 7.4 3.4 6.3 3.5 4.8 C3.6 3.3 4.6 2.3 6 2.3 C7.4 2.3 8.4 3.4 8.3 4.9 C8.2 6.4 7.3 7.4 6 7.4 M1.8 13.8 C1.9 11.1 3.7 9.7 6 9.8 C8.3 9.9 10 11.2 10.1 13.7 M10.9 3.1 C12.4 3.3 13.1 4.3 13 5.5 C12.9 6.6 12.1 7.2 11 7.3 M12.1 9.9 C13.5 10.5 14.3 11.8 14.3 13.7',
+    icon: Users,
   },
   {
     page: 'canvas',

@@ -79,6 +79,23 @@ pub(crate) fn run() {
             commands::channels::update_channel,
             commands::channels::delete_channel,
             commands::channels::archive_channel,
+            // portability (roles/agents/flows per project + clone + export/import)
+            commands::portability::list_projects_catalog_summary,
+            commands::portability::export_role_bundle,
+            commands::portability::export_agent_bundle,
+            commands::portability::export_flow_bundle,
+            commands::portability::preview_import_bundle,
+            commands::portability::apply_import_bundle,
+            commands::portability::clone_from_project,
+            // global work hub & ephemeral rooms
+            commands::work_hub::list_global_active_threads,
+            commands::ephemeral::list_ephemeral_rooms,
+            commands::ephemeral::create_ephemeral_room,
+            commands::ephemeral::update_ephemeral_room_project,
+            commands::ephemeral::list_ephemeral_messages,
+            commands::ephemeral::append_ephemeral_message,
+            commands::ephemeral::discard_ephemeral_room,
+            commands::ephemeral::promote_ephemeral_room,
             // backlog
             commands::backlog::list_backlog,
             commands::backlog::save_backlog_item,

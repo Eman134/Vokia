@@ -14,6 +14,7 @@ mod channels;
 mod connection;
 mod decisions;
 mod error;
+mod ephemeral;
 mod inbox_acks;
 pub mod history;
 pub mod learning;
@@ -22,6 +23,9 @@ mod migrations;
 mod orch_events;
 mod orchestration;
 mod permission_rules;
+mod portability;
+mod project_agents;
+mod project_roles;
 mod projects;
 mod prototype_body;
 mod prototype_design;
@@ -67,6 +71,13 @@ pub use task_executions::{TaskExecution, OUTCOME_DONE, OUTCOME_FAILED};
 #[cfg(test)]
 pub use backlog::{MicroTask, ScriptBlock};
 pub use channels::Channel;
+pub use ephemeral::{
+    EphemeralMember, EphemeralMessage, EphemeralRoom, NewEphemeralRoom, PromoteEphemeralResult,
+};
+pub use portability::{
+    AgentCatalogItem, FlowCatalogItem, ImportPreview, ImportResult, ProjectCatalogSummary,
+    RoleCatalogItem,
+};
 pub use connection::{Db, DbState};
 pub use error::{DbError, DbProblem};
 pub use orchestration::{

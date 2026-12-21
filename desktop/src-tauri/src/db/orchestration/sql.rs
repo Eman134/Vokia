@@ -1,9 +1,9 @@
 
 pub(in crate::db) const INSERT_EDGE_SQL: &str =
-    "INSERT INTO orch_flow_edges (team_id, from_node, to_node, link, \
+    "INSERT INTO orch_flow_edges (project_id, team_id, from_node, to_node, link, \
     sync_mode, when_event, is_default, action, kind, turn_limit, curve, instructions, position) \
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, \
-        (SELECT COALESCE(MAX(position) + 1, 0) FROM orch_flow_edges WHERE team_id = ?1))";
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, \
+        (SELECT COALESCE(MAX(position) + 1, 0) FROM orch_flow_edges WHERE project_id = ?1 AND team_id = ?2))";
 
 pub(super) const SETTINGS_COLUMNS: &str = "enforcement, leader_agent, step_mode, human_gate, max_parallel, \
     pair_turn_limit, task_turn_limit, worktree_policy";

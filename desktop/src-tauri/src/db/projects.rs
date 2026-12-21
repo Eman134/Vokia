@@ -30,6 +30,14 @@ const PROJECT_CHILD_TABLES: &[&str] = &[
     "queued_requests",
     "flow_queue",
     "project_card_settings",
+    "orch_flow_edges",
+    "orch_flow_gateways",
+    "orch_placements",
+    "orch_teams",
+    "orch_layers",
+    "orch_settings",
+    "project_agents",
+    "project_roles",
 ];
 
 pub const ORIGIN_FOLDER: &str = "folder";

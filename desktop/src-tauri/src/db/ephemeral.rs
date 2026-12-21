@@ -1,0 +1,430 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use rusqlite::{params, OptionalExtension, Row};
+use serde::{Deserialize, Serialize};
+
+use super::connection::Db;
+use super::error::DbError;
+use super::orchestration::ensure_project;
+
+static EPH_SEQ: AtomicU64 = AtomicU64::new(1);
+
+fn next_ephemeral_id() -> String {
+    let now = chrono::Utc::now().timestamp_millis();
+    let seq = EPH_SEQ.fetch_add(1, Ordering::Relaxed);
+    format!("eph-{now:x}-{seq}")
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EphemeralMember {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<i64>,
+    pub agent_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EphemeralRoom {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub project_id: Option<i64>,
+    pub members: Vec<EphemeralMember>,
+    pub instructions: String,
+    pub auto_cleanup_hours: Option<i64>,
+    pub created_at: i64,
+    pub last_activity_at: i64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EphemeralMessage {
+    pub id: i64,
+    pub room_id: String,
+    pub from_agent: String,
+    pub to_agent: String,
+    pub text: String,
+    pub activity: Option<String>,
+    pub usage: Option<String>,
+    pub created_at: i64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewEphemeralRoom {
+    pub kind: String,
+    pub title: String,
+    #[serde(default)]
+    pub project_id: Option<i64>,
+    #[serde(default)]
+    pub members: Vec<EphemeralMember>,
+    #[serde(default)]
+    pub instructions: String,
+    #[serde(default)]
+    pub auto_cleanup_hours: Option<i64>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PromoteEphemeralResult {
+    pub project_id: i64,
+    pub mode: String,
+    pub channel_id: Option<i64>,
+    pub item_id: Option<String>,
+}
+
+fn room_from_row(row: &Row<'_>) -> rusqlite::Result<EphemeralRoom> {
+    let members_raw: String = row.get(4)?;
+    let members: Vec<EphemeralMember> = serde_json::from_str(&members_raw).unwrap_or_default();
+    Ok(EphemeralRoom {
+        id: row.get(0)?,
+        kind: row.get(1)?,
+        title: row.get(2)?,
+        project_id: row.get(3)?,
+        members,
+        instructions: row.get(5)?,
+        auto_cleanup_hours: row.get(6)?,
+        created_at: row.get(7)?,
+        last_activity_at: row.get(8)?,
+    })
+}
+
+fn message_from_row(row: &Row<'_>) -> rusqlite::Result<EphemeralMessage> {
+    Ok(EphemeralMessage {
+        id: row.get(0)?,
+        room_id: row.get(1)?,
+        from_agent: row.get(2)?,
+        to_agent: row.get(3)?,
+        text: row.get(4)?,
+        activity: row.get(5)?,
+        usage: row.get(6)?,
+        created_at: row.get(7)?,
+    })
+}
+
+impl Db {
+    pub fn list_ephemeral_rooms(&self) -> Result<Vec<EphemeralRoom>, DbError> {
+        let conn = self.conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT id, kind, title, project_id, members, instructions, auto_cleanup_hours, \
+             created_at, last_activity_at FROM ephemeral_rooms ORDER BY last_activity_at DESC, created_at DESC",
+        )?;
+        let rows = stmt.query_map([], room_from_row)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn read_ephemeral_room(&self, room_id: &str) -> Result<Option<EphemeralRoom>, DbError> {
+        let conn = self.conn()?;
+        Ok(conn
+            .query_row(
+                "SELECT id, kind, title, project_id, members, instructions, auto_cleanup_hours, \
+                 created_at, last_activity_at FROM ephemeral_rooms WHERE id = ?1",
+                [room_id],
+                room_from_row,
+            )
+            .optional()?)
+    }
+
+    pub fn create_ephemeral_room(&self, draft: &NewEphemeralRoom) -> Result<EphemeralRoom, DbError> {
+        let kind = if draft.kind == "channel" { "channel" } else { "chat" };
+        let title = draft.title.trim();
+        let final_title = if title.is_empty() {
+            if kind == "channel" { "Temp channel" } else { "Temp chat" }
+        } else {
+            title
+        };
+        let conn = self.conn()?;
+        if let Some(pid) = draft.project_id {
+            ensure_project(&conn, pid)?;
+        }
+        let id = next_ephemeral_id();
+        let members_json = serde_json::to_string(&draft.members).unwrap_or_else(|_| "[]".into());
+        conn.execute(
+            "INSERT INTO ephemeral_rooms (id, kind, title, project_id, members, instructions, auto_cleanup_hours) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                id,
+                kind,
+                final_title,
+                draft.project_id,
+                members_json,
+                draft.instructions.trim(),
+                draft.auto_cleanup_hours,
+            ],
+        )?;
+        self.read_ephemeral_room(&id)?
+            .ok_or_else(|| DbError::Unavailable(format!("ephemeral room {id} missing after insert")))
+    }
+
+    pub fn update_ephemeral_room_project(
+        &self,
+        room_id: &str,
+        project_id: Option<i64>,
+    ) -> Result<EphemeralRoom, DbError> {
+        let conn = self.conn()?;
+        if let Some(pid) = project_id {
+            ensure_project(&conn, pid)?;
+        }
+        let changed = conn.execute(
+            "UPDATE ephemeral_rooms SET project_id = ?2, \
+             last_activity_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) WHERE id = ?1",
+            params![room_id, project_id],
+        )?;
+        if changed == 0 {
+            return Err(DbError::Unavailable(format!("Sala temporária {room_id} não encontrada.")));
+        }
+        self.read_ephemeral_room(room_id)?
+            .ok_or_else(|| DbError::Unavailable(format!("Sala temporária {room_id} não encontrada.")))
+    }
+
+    pub fn append_ephemeral_message(
+        &self,
+        room_id: &str,
+        from_agent: &str,
+        to_agent: &str,
+        text: &str,
+        activity: Option<&str>,
+        usage: Option<&str>,
+    ) -> Result<EphemeralMessage, DbError> {
+        let mut conn = self.conn()?;
+        let tx = conn.transaction()?;
+        tx.execute(
+            "INSERT INTO ephemeral_messages (room_id, from_agent, to_agent, text, activity, usage) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![room_id, from_agent, to_agent, text, activity, usage],
+        )?;
+        let msg_id = tx.last_insert_rowid();
+        tx.execute(
+            "UPDATE ephemeral_rooms SET last_activity_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) \
+             WHERE id = ?1",
+            [room_id],
+        )?;
+        let message = tx.query_row(
+            "SELECT id, room_id, from_agent, to_agent, text, activity, usage, created_at \
+             FROM ephemeral_messages WHERE id = ?1",
+            [msg_id],
+            message_from_row,
+        )?;
+        tx.commit()?;
+        Ok(message)
+    }
+
+    pub fn list_ephemeral_messages(
+        &self,
+        room_id: &str,
+        limit: i64,
+    ) -> Result<Vec<EphemeralMessage>, DbError> {
+        let conn = self.conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT id, room_id, from_agent, to_agent, text, activity, usage, created_at \
+             FROM ephemeral_messages WHERE room_id = ?1 ORDER BY id ASC LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![room_id, limit.max(1).min(500)], message_from_row)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn discard_ephemeral_room(&self, room_id: &str) -> Result<bool, DbError> {
+        let conn = self.conn()?;
+        let deleted = conn.execute("DELETE FROM ephemeral_rooms WHERE id = ?1", [room_id])?;
+        Ok(deleted > 0)
+    }
+
+    pub fn cleanup_expired_ephemeral_rooms(&self, now_ms: i64) -> Result<Vec<String>, DbError> {
+        let mut conn = self.conn()?;
+        let tx = conn.transaction()?;
+        let expired: Vec<String> = tx
+            .prepare(
+                "SELECT id FROM ephemeral_rooms \
+                 WHERE auto_cleanup_hours IS NOT NULL \
+                   AND (?1 - last_activity_at) >= (auto_cleanup_hours * 3600000)",
+            )?
+            .query_map([now_ms], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        for id in &expired {
+            tx.execute("DELETE FROM ephemeral_rooms WHERE id = ?1", [id])?;
+        }
+        tx.commit()?;
+        Ok(expired)
+    }
+
+    pub fn promote_ephemeral_room(
+        &self,
+        room_id: &str,
+        target_project_id: i64,
+        mode: &str,
+        name: &str,
+    ) -> Result<PromoteEphemeralResult, DbError> {
+        let mut conn = self.conn()?;
+        let tx = conn.transaction()?;
+        ensure_project(&tx, target_project_id)?;
+        let room = tx
+            .query_row(
+                "SELECT id, kind, title, project_id, members, instructions, auto_cleanup_hours, \
+                 created_at, last_activity_at FROM ephemeral_rooms WHERE id = ?1",
+                [room_id],
+                room_from_row,
+            )
+            .optional()?
+            .ok_or_else(|| DbError::Unavailable(format!("Sala temporária {room_id} não encontrada.")))?;
+
+        let messages: Vec<EphemeralMessage> = tx
+            .prepare(
+                "SELECT id, room_id, from_agent, to_agent, text, activity, usage, created_at \
+                 FROM ephemeral_messages WHERE room_id = ?1 ORDER BY id ASC",
+            )?
+            .query_map([room_id], message_from_row)?
+            .collect::<Result<_, _>>()?;
+
+        let clean_name = name.trim();
+        let effective_name = if clean_name.is_empty() {
+            room.title.as_str()
+        } else {
+            clean_name
+        };
+
+        let result = if mode == "task" || mode == "task_thread" {
+            let item_id = format!("T-EPH-{}", &room.id[4..room.id.len().min(10)].to_uppercase());
+            let who = room
+                .members
+                .first()
+                .map(|m| m.agent_id.as_str())
+                .unwrap_or("argo");
+            let description = messages
+                .first()
+                .map(|m| m.text.as_str())
+                .unwrap_or("");
+            tx.execute(
+                "INSERT INTO backlog_items (project_id, id, title, \"type\", state, who, \"by\", \
+                 description, \"column\", position, origin) \
+                 VALUES (?1, ?2, ?3, 'task', 'vazio', ?4, 'voce', ?5, 'Backlog', \
+                 (SELECT COALESCE(MAX(position), 0) + 1 FROM backlog_items WHERE project_id = ?1), 'usuario')",
+                params![target_project_id, item_id, effective_name, who, description],
+            )?;
+            for msg in &messages {
+                tx.execute(
+                    "INSERT INTO messages (project_id, from_agent, to_agent, text, created_at, item_id, activity, usage) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        target_project_id,
+                        msg.from_agent,
+                        msg.to_agent,
+                        msg.text,
+                        msg.created_at,
+                        item_id,
+                        msg.activity,
+                        msg.usage
+                    ],
+                )?;
+            }
+            PromoteEphemeralResult {
+                project_id: target_project_id,
+                mode: "task".to_string(),
+                channel_id: None,
+                item_id: Some(item_id),
+            }
+        } else {
+            let mut slug = String::new();
+            let mut prev_hyphen = true;
+            for ch in effective_name.chars() {
+                let lower = ch.to_ascii_lowercase();
+                if lower.is_ascii_alphanumeric() {
+                    slug.push(lower);
+                    prev_hyphen = false;
+                } else if !prev_hyphen {
+                    slug.push('-');
+                    prev_hyphen = true;
+                }
+            }
+            while slug.ends_with('-') {
+                slug.pop();
+            }
+            if slug.chars().count() < 2 {
+                slug = "temp-channel".to_string();
+            }
+            if slug.chars().count() > 32 {
+                slug = slug.chars().take(32).collect();
+            }
+            let mut final_slug = slug.clone();
+            for n in 2..=99 {
+                let taken: i64 = tx.query_row(
+                    "SELECT COUNT(1) FROM channels WHERE project_id = ?1 AND name = ?2",
+                    params![target_project_id, final_slug],
+                    |r| r.get(0),
+                )?;
+                if taken == 0 {
+                    break;
+                }
+                final_slug = format!("{}-{n}", slug.chars().take(28).collect::<String>());
+            }
+            let member_ids: Vec<String> = room.members.iter().map(|m| m.agent_id.clone()).collect();
+            let members_json = serde_json::to_string(&member_ids).unwrap_or_else(|_| "[]".into());
+            tx.execute(
+                "INSERT INTO channels (project_id, name, members, instructions) VALUES (?1, ?2, ?3, ?4)",
+                params![target_project_id, final_slug, members_json, room.instructions],
+            )?;
+            let channel_id = tx.last_insert_rowid();
+            for msg in &messages {
+                tx.execute(
+                    "INSERT INTO messages (project_id, from_agent, to_agent, text, created_at, channel_id, activity, usage) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        target_project_id,
+                        msg.from_agent,
+                        msg.to_agent,
+                        msg.text,
+                        msg.created_at,
+                        channel_id,
+                        msg.activity,
+                        msg.usage
+                    ],
+                )?;
+            }
+            PromoteEphemeralResult {
+                project_id: target_project_id,
+                mode: "channel".to_string(),
+                channel_id: Some(channel_id),
+                item_id: None,
+            }
+        };
+
+        tx.execute("DELETE FROM ephemeral_rooms WHERE id = ?1", [room_id])?;
+        tx.commit()?;
+        Ok(result)
+    }
+
+    pub fn ephemeral_session_id(
+        &self,
+        room_id: &str,
+        agent: &str,
+    ) -> Result<Option<String>, DbError> {
+        let conn = self.conn()?;
+        Ok(conn
+            .query_row(
+                "SELECT session_id FROM ephemeral_sessions WHERE room_id = ?1 AND agent = ?2",
+                params![room_id, agent],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    pub fn save_ephemeral_session_id(
+        &self,
+        room_id: &str,
+        agent: &str,
+        session_id: &str,
+    ) -> Result<(), DbError> {
+        let conn = self.conn()?;
+        conn.execute(
+            "INSERT INTO ephemeral_sessions (room_id, agent, session_id) VALUES (?1, ?2, ?3) \
+             ON CONFLICT (room_id, agent) DO UPDATE SET session_id = excluded.session_id, \
+             updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER)",
+            params![room_id, agent, session_id],
+        )?;
+        Ok(())
+    }
+}

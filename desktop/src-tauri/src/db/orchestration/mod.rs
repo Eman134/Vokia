@@ -20,7 +20,8 @@ pub(crate) use constants::{FLOW_START, FLOW_END, LINK_FLOW, LINK_COMMUNICATION, 
 pub use model::{OrchestrationSettings, RoutingOutcome, Layer, Team, Placement, FlowEdge, FlowGateway, Handoff, TaskStage, OrchestrationSnapshot};
 pub use drafts::{LayerDraft, TeamDraft, PlacementDraft, FlowEdgeDraft, TeamFlowDraft, FlowProblem, HandoffDraft, OrchestrationSeed};
 pub(super) use sql::INSERT_EDGE_SQL;
-pub(super) use queries::read_snapshot;
+pub(in crate::db) use queries::{ensure_project, read_snapshot};
+pub(in crate::db) use queries::read_snapshot_for_project;
 pub(super) use stages::{transition_stage, write_stage_state, reopen_finished_stage, forget_stage};
 
 #[cfg(test)]

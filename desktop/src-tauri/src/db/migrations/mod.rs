@@ -13,6 +13,7 @@ mod search_sql;
 mod search_fts;
 mod runner;
 mod versions;
+mod project_scope_and_ephemeral;
 
 pub(super) use backfills::recover_interrupted_runs;
 pub(super) use runner::migrate;

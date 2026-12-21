@@ -1,6 +1,7 @@
 import type { Component } from 'vue'
 import ConversasPage from '../features/team/ConversasPage.vue'
 import InboxPage from '../features/inbox/InboxPage.vue'
+import GlobalWorkPage from '../features/workHub/GlobalWorkPage.vue'
 import AgentesPage from '../features/agents/AgentesPage.vue'
 import SkillsPage from '../features/skills/SkillsPage.vue'
 import ArtefatosPage from '../features/artifacts/ArtefatosPage.vue'
@@ -17,6 +18,7 @@ import type { AppPage } from './railNav'
 
 export const PAGE_VIEWS: Partial<Record<AppPage, readonly Component[]>> = {
   inbox: [InboxPage],
+  'work-hub': [GlobalWorkPage],
   conversas: [ConversasPage],
   agentes: [AgentesPage],
   estatisticas: [EstatisticasPage],

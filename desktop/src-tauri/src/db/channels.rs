@@ -115,10 +115,11 @@ fn ensure_team_channels(conn: &rusqlite::Connection, project_id: i64) -> Result<
         return Ok(());
     }
     let mut team_stmt = conn.prepare(
-        "SELECT id, name, leader_agent, instructions FROM orch_teams ORDER BY position, id",
+        "SELECT id, name, leader_agent, instructions FROM orch_teams \
+         WHERE project_id = ?1 ORDER BY position, id",
     )?;
     let teams: Vec<(String, String, Option<String>, String)> = team_stmt
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+        .query_map([project_id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
         .collect::<Result<_, _>>()?;
     for (team_id, team_name, leader_agent, instructions) in teams {
         let already_exists: i64 = conn.query_row(
@@ -130,10 +131,10 @@ fn ensure_team_channels(conn: &rusqlite::Connection, project_id: i64) -> Result<
             continue;
         }
         let mut members_stmt = conn.prepare(
-            "SELECT agent_id FROM orch_placements WHERE team_id = ?1 ORDER BY agent_id",
+            "SELECT agent_id FROM orch_placements WHERE project_id = ?1 AND team_id = ?2 ORDER BY agent_id",
         )?;
         let mut members: Vec<String> = members_stmt
-            .query_map([&team_id], |row| row.get(0))?
+            .query_map(params![project_id, &team_id], |row| row.get(0))?
             .collect::<Result<_, _>>()?;
         if let Some(leader) = leader_agent {
             if !leader.trim().is_empty() && !members.contains(&leader) {

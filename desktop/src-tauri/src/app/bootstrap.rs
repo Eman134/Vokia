@@ -72,6 +72,7 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     crate::orchestrator::spawn_idle_reaper(app.handle().clone());
     crate::orchestrator::spawn_dead_worktree_sweeper(app.handle().clone());
     crate::orchestrator::pr_watch::spawn_watcher(app.handle().clone());
+    spawn_ephemeral_cleanup(app.handle().clone());
     crate::pty::manager::spawn_session_tracker(app.handle().clone());
     tolerate("setup_tray", shell::setup_tray(app));
     shell::sync_user_attention(app.handle(), false);
@@ -96,6 +97,17 @@ fn restore_persisted_state(app: &App) {
     let Some(db) = db_state.db() else {
         return;
     };
+    if let Ok(projects) = db.list_projects() {
+        let legacy_roles = app
+            .state::<roles::RoleRegistry>()
+            .list()
+            .unwrap_or_default();
+        let legacy_agents = team.profiles().to_vec();
+        for project in projects {
+            let _ = db.seed_project_roles_if_empty(project.id, &legacy_roles);
+            let _ = db.seed_project_agents_if_empty(project.id, &legacy_agents);
+        }
+    }
     tolerate("fill_missing_leaders", orchestration::seed::fill_missing_leaders(db, &team));
     if let (Ok(threshold), Some(state)) = (db.usage_pause_threshold(), app.try_state::<crate::state::AppState>()) {
         state.usage.set_pause_threshold(threshold);
@@ -165,4 +177,26 @@ fn register_asset_protocol_scopes(
             }
         }
     }
+}
+
+fn spawn_ephemeral_cleanup(app: tauri::AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let interval = std::time::Duration::from_secs(30 * 60);
+        loop {
+            if let (Some(db_state), Ok(data_dir)) = (
+                app.try_state::<DbState>(),
+                app.path().app_data_dir(),
+            ) {
+                if let Some(db) = db_state.db() {
+                    let now_ms = chrono::Utc::now().timestamp_millis();
+                    if let Ok(expired) = db.cleanup_expired_ephemeral_rooms(now_ms) {
+                        for room_id in expired {
+                            let _ = std::fs::remove_dir_all(data_dir.join("ephemeral").join(room_id));
+                        }
+                    }
+                }
+            }
+            tokio::time::sleep(interval).await;
+        }
+    });
 }

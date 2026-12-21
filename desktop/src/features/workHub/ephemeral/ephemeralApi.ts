@@ -1,0 +1,111 @@
+import { invoke } from '@tauri-apps/api/core'
+
+export interface EphemeralMember {
+  projectId?: number | null
+  agentId: string
+  agentName?: string | null
+  avatar?: string | null
+}
+
+export interface EphemeralRoom {
+  id: string
+  kind: 'chat' | 'channel'
+  title: string
+  projectId: number | null
+  members: EphemeralMember[]
+  instructions: string
+  autoCleanupHours: number | null
+  createdAt: number
+  lastActivityAt: number
+}
+
+export interface EphemeralMessage {
+  id: number
+  roomId: string
+  fromAgent: string
+  toAgent: string
+  text: string
+  activity: string | null
+  usage: string | null
+  createdAt: number
+}
+
+export interface NewEphemeralRoom {
+  kind: 'chat' | 'channel'
+  title: string
+  projectId?: number | null
+  members: EphemeralMember[]
+  instructions?: string
+  autoCleanupHours?: number | null
+}
+
+export interface PromoteEphemeralResult {
+  projectId: number
+  mode: string
+  channelId: number | null
+  itemId: string | null
+}
+
+export interface GlobalActiveThread {
+  projectId: number
+  projectName: string
+  projectColor: string | null
+  projectSymbol: string
+  itemId: string
+  publicId: string | null
+  title: string
+  column: string
+  statusGroup: 'in-progress' | 'in-review' | 'ready' | 'recent'
+  activeAgent: string
+  lastMessagePreview: string
+  lastActivityAt: number
+  messageCount: number
+}
+
+export function listGlobalActiveThreads(): Promise<GlobalActiveThread[]> {
+  return invoke('list_global_active_threads')
+}
+
+export function listEphemeralRooms(): Promise<EphemeralRoom[]> {
+  return invoke('list_ephemeral_rooms')
+}
+
+export function createEphemeralRoom(draft: NewEphemeralRoom): Promise<EphemeralRoom> {
+  return invoke('create_ephemeral_room', { draft })
+}
+
+export function updateEphemeralRoomProject(
+  roomId: string,
+  projectId: number | null,
+): Promise<EphemeralRoom> {
+  return invoke('update_ephemeral_room_project', { roomId, projectId })
+}
+
+export function listEphemeralMessages(
+  roomId: string,
+  limit = 200,
+): Promise<EphemeralMessage[]> {
+  return invoke('list_ephemeral_messages', { roomId, limit })
+}
+
+export function appendEphemeralMessage(
+  roomId: string,
+  fromAgent: string,
+  toAgent: string,
+  text: string,
+): Promise<EphemeralMessage> {
+  return invoke('append_ephemeral_message', { roomId, fromAgent, toAgent, text })
+}
+
+export function discardEphemeralRoom(roomId: string): Promise<boolean> {
+  return invoke('discard_ephemeral_room', { roomId })
+}
+
+export function promoteEphemeralRoom(
+  roomId: string,
+  targetProjectId: number,
+  mode: 'channel' | 'task',
+  name: string,
+): Promise<PromoteEphemeralResult> {
+  return invoke('promote_ephemeral_room', { roomId, targetProjectId, mode, name })
+}
