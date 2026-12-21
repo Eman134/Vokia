@@ -364,3 +364,57 @@ pub(super) fn migrate_v39_memory_category(tx: &Transaction) -> rusqlite::Result<
 pub(super) fn migrate_v38_agent_card_sessions(tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute_batch(AGENT_CARD_SESSIONS_SCHEMA)
 }
+
+// Reconcilia etapas de plano cujo critério já está marcado (done = 1) mas que foram rebaixadas para
+// Backlog/Ready pelo antigo clear_child_review_gates, restaurando children_done e coluna do pai.
+pub(super) fn migrate_v43_reconcile_done_plan_stages(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "UPDATE backlog_items
+         SET \"column\" = 'In review'
+         WHERE archived_at IS NULL
+           AND parent IS NOT NULL
+           AND \"column\" IN ('Backlog', 'Ready')
+           AND EXISTS (
+               SELECT 1
+               FROM artifact_criteria c
+               WHERE c.project_id = backlog_items.project_id
+                 AND c.done = 1
+                 AND c.id LIKE 'c%'
+                 AND c.artifact_id = 'plano-' || backlog_items.parent
+                 AND backlog_items.id = c.artifact_id || '.' || substr(c.id, 2)
+           );
+
+         UPDATE backlog_items
+         SET children_total = (
+                 SELECT NULLIF(COUNT(*), 0)
+                 FROM backlog_items AS child
+                 WHERE child.project_id = backlog_items.project_id
+                   AND child.parent = backlog_items.id
+                   AND child.archived_at IS NULL
+             ),
+             children_done = (
+                 SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE SUM(child.\"column\" IN ('Done', 'In review')) END
+                 FROM backlog_items AS child
+                 WHERE child.project_id = backlog_items.project_id
+                   AND child.parent = backlog_items.id
+                   AND child.archived_at IS NULL
+             )
+         WHERE archived_at IS NULL
+           AND EXISTS (
+               SELECT 1
+               FROM backlog_items AS child
+               WHERE child.project_id = backlog_items.project_id
+                 AND child.parent = backlog_items.id
+                 AND child.archived_at IS NULL
+           );
+
+         UPDATE backlog_items
+         SET \"column\" = 'In review'
+         WHERE archived_at IS NULL
+           AND parent IS NULL
+           AND \"column\" = 'In progress'
+           AND children_total IS NOT NULL
+           AND children_total > 0
+           AND children_done = children_total;",
+    )
+}

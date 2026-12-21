@@ -1045,3 +1045,69 @@ fn etapas_sem_agente_alocam_o_lider_ao_iniciar_plano_ou_execucao() {
 
     assert_eq!(item(&db, project_id, &format!("{plan_id}.1")).who, "argo");
 }
+
+#[test]
+fn start_card_e_advance_card_nao_rebaixam_etapas_concluidas_nem_desincronizam_criterios() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let project_id = project(&db, "a");
+    let item_id = card(&db, project_id, "Login");
+    let plan_id = format!("plano-{item_id}");
+    db.save_item_plan(project_id, &item_id, &linked(&item_id, &item_id, Some(PROPOSAL)))
+        .unwrap();
+
+    db.set_artifact_criterion(project_id, &plan_id, "c1", true).unwrap();
+    db.set_artifact_criterion(project_id, &plan_id, "c2", true).unwrap();
+    assert_eq!(item(&db, project_id, &item_id).column.as_deref(), Some("In review"));
+    assert_eq!(progress(&db, project_id, &item_id), Some((2, 2)));
+
+    // Nova mensagem/notificação na thread chama start_card: card em In review não volta para In progress
+    // e as etapas concluídas não voltam para Ready.
+    db.start_card(project_id, &item_id).unwrap();
+    assert_eq!(item(&db, project_id, &item_id).column.as_deref(), Some("In review"));
+    assert_eq!(item(&db, project_id, &format!("{plan_id}.1")).column.as_deref(), Some("In review"));
+    assert_eq!(item(&db, project_id, &format!("{plan_id}.2")).column.as_deref(), Some("In review"));
+    assert_eq!(progress(&db, project_id, &item_id), Some((2, 2)));
+
+    // Mesmo quando o pai volta explicitamente para In progress, as etapas concluídas permanecem consistentes com os critérios.
+    db.advance_card(project_id, &item_id, "In progress").unwrap();
+    assert_eq!(item(&db, project_id, &item_id).column.as_deref(), Some("In progress"));
+    assert_eq!(item(&db, project_id, &format!("{plan_id}.1")).column.as_deref(), Some("In review"));
+    assert_eq!(item(&db, project_id, &format!("{plan_id}.2")).column.as_deref(), Some("In review"));
+    assert_eq!(progress(&db, project_id, &item_id), Some((2, 2)));
+}
+
+#[test]
+fn migracao_v43_reconcilia_etapas_em_ready_com_criterio_marcado() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let project_id = project(&db, "a");
+    let item_id = card(&db, project_id, "Busca");
+    let plan_id = format!("plano-{item_id}");
+    db.save_item_plan(project_id, &item_id, &linked(&item_id, &item_id, Some(PROPOSAL)))
+        .unwrap();
+    db.set_artifact_criterion(project_id, &plan_id, "c1", true).unwrap();
+    db.set_artifact_criterion(project_id, &plan_id, "c2", true).unwrap();
+
+    // Simula o estado inconsistente deixado pelo bug antigo (critérios done=1, etapas em Ready, pai In progress e children_done=0).
+    let raw = dir.raw();
+    raw.execute(
+        "UPDATE backlog_items SET \"column\" = 'Ready' WHERE project_id = ?1 AND parent = ?2",
+        rusqlite::params![project_id, item_id],
+    )
+    .unwrap();
+    raw.execute(
+        "UPDATE backlog_items SET \"column\" = 'In progress', children_done = 0 WHERE project_id = ?1 AND id = ?2",
+        rusqlite::params![project_id, item_id],
+    )
+    .unwrap();
+    raw.execute("DELETE FROM schema_version WHERE version >= 43", []).unwrap();
+    drop(raw);
+    drop(db);
+
+    let reopened = dir.open();
+    assert_eq!(item(&reopened, project_id, &format!("{plan_id}.1")).column.as_deref(), Some("In review"));
+    assert_eq!(item(&reopened, project_id, &format!("{plan_id}.2")).column.as_deref(), Some("In review"));
+    assert_eq!(progress(&reopened, project_id, &item_id), Some((2, 2)));
+    assert_eq!(item(&reopened, project_id, &item_id).column.as_deref(), Some("In review"));
+}

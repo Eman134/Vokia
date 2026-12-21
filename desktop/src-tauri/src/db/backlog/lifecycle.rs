@@ -14,21 +14,22 @@ use super::super::error::DbError;
 impl Db {
 
     pub(super) fn clear_child_review_gates(
-    tx: &rusqlite::Transaction<'_>,
-    project_id: i64,
-    parent_id: &str,
-) -> Result<(), DbError> {
-    tx.execute(
-        "UPDATE backlog_items
-         SET \"column\" = CASE WHEN \"column\" = ?3 THEN 'Ready' ELSE \"column\" END,
-             review_gate = 0
-         WHERE project_id = ?1 AND parent = ?2 AND (\"column\" = ?3 OR review_gate != 0)",
-        params![project_id, parent_id, IN_REVIEW_COLUMN],
-    )?;
-    Ok(())
-}
+        tx: &rusqlite::Transaction<'_>,
+        project_id: i64,
+        parent_id: &str,
+    ) -> Result<(), DbError> {
+        // Limpa apenas a flag de review_gate: nunca rebaixa etapas concluídas ('In review') de volta para 'Ready',
+        // pois 'In review' é a coluna de conclusão de micro-tasks sincronizada com artifact_criteria.
+        tx.execute(
+            "UPDATE backlog_items
+             SET review_gate = 0
+             WHERE project_id = ?1 AND parent = ?2 AND review_gate != 0",
+            params![project_id, parent_id],
+        )?;
+        Ok(())
+    }
 
-// Card passa para In progress ou In review por ação do app (fim do fluxo, devolução); Done só por close_card.
+    // Card passa para In progress ou In review por ação do app (fim do fluxo, devolução); Done só por close_card.
     pub fn advance_card(&self, project_id: i64, id: &str, column: &str) -> Result<(), DbError> {
         if column != IN_PROGRESS_COLUMN && column != IN_REVIEW_COLUMN {
             return Err(DbError::ColumnNotMovable(column.to_string()));
@@ -46,19 +47,16 @@ impl Db {
         if changed == 0 {
             return Err(DbError::BacklogItemNotFound(id.to_string()));
         }
-        if column == IN_PROGRESS_COLUMN {
-            Self::clear_child_review_gates(&tx, project_id, id)?;
-        }
         refresh_parent_of(&tx, project_id, id)?;
         tx.commit()?;
         Ok(())
     }
 
     // Início da execução de um card ou etapa: vai para In progress, aprova plano proposto se houver e troca as etiquetas.
-    // Repetir não grava nada; card concluído fica como está.
+    // Repetir não grava nada; card em revisão ou concluído não volta para In progress por start_card (só por reopen_card/devolução).
     pub fn start_card(&self, project_id: i64, id: &str) -> Result<(), DbError> {
         let item = self.read_card(project_id, id)?;
-        if item.column.as_deref() == Some(DONE_COLUMN) {
+        if matches!(item.column.as_deref(), Some(DONE_COLUMN | IN_REVIEW_COLUMN)) {
             return Ok(());
         }
         let _ = self.approve_proposed_plan(project_id, id);
