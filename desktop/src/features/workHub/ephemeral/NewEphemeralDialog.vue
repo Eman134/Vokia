@@ -7,9 +7,11 @@ import { useProjects } from '../../projects/useProjects'
 import type { EphemeralMember, EphemeralRoom } from './ephemeralApi'
 import { useEphemeral } from './useEphemeral'
 
+export type EphemeralCreateMode = 'chat' | 'channel' | 'thread'
+
 const props = defineProps<{
   open: boolean
-  kind: 'chat' | 'channel'
+  mode: EphemeralCreateMode
 }>()
 
 const emit = defineEmits<{
@@ -17,11 +19,20 @@ const emit = defineEmits<{
   created: [room: EphemeralRoom]
 }>()
 
+const PROVIDER_OPTIONS = [
+  { id: 'claude', label: 'Claude Code', models: ['sonnet', 'opus', 'haiku'] },
+  { id: 'codex', label: 'Codex CLI', models: ['gpt-5', 'gpt-5-codex', 'o3'] },
+  { id: 'gemini', label: 'Gemini CLI', models: ['gemini-2.5-pro', 'gemini-2.5-flash'] },
+  { id: 'opencode', label: 'OpenCode', models: [] },
+] as const
+
 const projects = useProjects()
 const ephemeral = useEphemeral()
 
 const title = ref('')
 const projectId = ref<number | null>(null)
+const providerId = ref<string>('claude')
+const model = ref<string>('')
 const instructions = ref('')
 const autoCleanupHours = ref<number | null>(24)
 const catalogs = ref<ProjectCatalogSummary[]>([])
@@ -29,8 +40,19 @@ const selectedMembers = ref<EphemeralMember[]>([])
 const busy = ref(false)
 const error = ref<string | null>(null)
 
-const modalTitle = computed(() =>
-  props.kind === 'channel' ? 'Novo canal temporário' : 'Novo chat temporário',
+const isTemporary = computed(() => props.mode !== 'thread')
+const roomKind = computed<'chat' | 'channel'>(() =>
+  props.mode === 'channel' ? 'channel' : 'chat',
+)
+
+const modalTitle = computed(() => {
+  if (props.mode === 'thread') return 'Nova thread livre (sem card)'
+  if (props.mode === 'channel') return 'Novo canal temporário'
+  return 'Novo chat rápido temporário'
+})
+
+const activeProvider = computed(
+  () => PROVIDER_OPTIONS.find((p) => p.id === providerId.value) ?? PROVIDER_OPTIONS[0],
 )
 
 watch(
@@ -38,9 +60,11 @@ watch(
   async (isOpen) => {
     if (!isOpen) return
     title.value = ''
-    projectId.value = null
+    projectId.value = props.mode === 'thread' ? (projects.selected?.id ?? null) : null
+    providerId.value = 'claude'
+    model.value = ''
     instructions.value = ''
-    autoCleanupHours.value = 24
+    autoCleanupHours.value = props.mode === 'thread' ? null : 24
     selectedMembers.value = []
     error.value = null
     try {
@@ -56,7 +80,7 @@ function isSelected(pId: number, agentId: string): boolean {
 }
 
 function toggleMember(pId: number, agentId: string, agentName: string, avatar: string): void {
-  if (props.kind === 'chat') {
+  if (roomKind.value === 'chat') {
     selectedMembers.value = isSelected(pId, agentId)
       ? []
       : [{ projectId: pId, agentId, agentName, avatar }]
@@ -81,17 +105,22 @@ async function submit(): Promise<void> {
   try {
     const defaultTitle =
       selectedMembers.value.length === 1
-        ? `Chat · ${selectedMembers.value[0].agentName ?? selectedMembers.value[0].agentId}`
-        : props.kind === 'channel'
-          ? 'Canal temporário'
-          : 'Chat temporário'
+        ? `${props.mode === 'thread' ? 'Thread' : 'Chat'} · ${selectedMembers.value[0].agentName ?? selectedMembers.value[0].agentId}`
+        : props.mode === 'thread'
+          ? 'Nova thread'
+          : props.mode === 'channel'
+            ? 'Canal temporário'
+            : 'Chat rápido'
     const room = await ephemeral.create({
-      kind: props.kind,
+      kind: roomKind.value,
       title: title.value.trim() || defaultTitle,
       projectId: projectId.value,
       members: selectedMembers.value,
       instructions: instructions.value.trim(),
-      autoCleanupHours: autoCleanupHours.value,
+      autoCleanupHours: isTemporary.value ? autoCleanupHours.value : null,
+      isTemporary: isTemporary.value,
+      providerId: providerId.value || null,
+      model: model.value.trim() || null,
     })
     emit('created', room)
     emit('close')
@@ -111,9 +140,37 @@ async function submit(): Promise<void> {
         <input
           v-model="title"
           type="text"
-          :placeholder="kind === 'channel' ? 'Ex: Brainstorm de arquitetura' : 'Ex: Dúvida rápida'"
+          :placeholder="mode === 'thread' ? 'Ex: Investigar performance da busca' : 'Ex: Debug rápido / brainstorm'"
           class="w-full rounded-md border border-line bg-surface-2 px-2.5 py-2 text-caption text-ink outline-none focus:border-accent"
         />
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-caption font-medium text-ink">Provider / CLI</label>
+          <select
+            v-model="providerId"
+            class="w-full rounded-md border border-line bg-surface-2 px-2.5 py-2 text-caption text-ink outline-none focus:border-accent"
+          >
+            <option v-for="p in PROVIDER_OPTIONS" :key="p.id" :value="p.id">
+              {{ p.label }}
+            </option>
+          </select>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label class="text-caption font-medium text-ink">Modelo (opcional)</label>
+          <input
+            v-model="model"
+            type="text"
+            list="ephemeral-model-presets"
+            placeholder="Padrão do CLI"
+            class="w-full rounded-md border border-line bg-surface-2 px-2.5 py-2 text-caption text-ink outline-none focus:border-accent"
+          />
+          <datalist id="ephemeral-model-presets">
+            <option v-for="m in activeProvider.models" :key="m" :value="m" />
+          </datalist>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -123,14 +180,14 @@ async function submit(): Promise<void> {
             v-model="projectId"
             class="w-full rounded-md border border-line bg-surface-2 px-2.5 py-2 text-caption text-ink outline-none focus:border-accent"
           >
-            <option :value="null">Nenhum (isolado)</option>
+            <option :value="null">Nenhum (diretório isolado)</option>
             <option v-for="proj in projects.projects" :key="proj.id" :value="proj.id">
               {{ proj.name }}
             </option>
           </select>
         </div>
 
-        <div class="flex flex-col gap-1.5">
+        <div v-if="isTemporary" class="flex flex-col gap-1.5">
           <label class="text-caption font-medium text-ink">Auto-limpeza</label>
           <select
             v-model="autoCleanupHours"
@@ -146,9 +203,9 @@ async function submit(): Promise<void> {
 
       <div class="flex flex-col gap-2">
         <label class="text-caption font-medium text-ink">
-          {{ kind === 'channel' ? 'Agentes participantes (opcional)' : 'Agente (opcional)' }}
+          {{ mode === 'channel' ? 'Agentes participantes (opcional)' : 'Agente (opcional — ou use direto o modelo acima)' }}
         </label>
-        <div class="flex max-h-48 flex-col gap-2 overflow-y-auto rounded-md border border-line bg-surface-2/40 p-2">
+        <div class="flex max-h-40 flex-col gap-2 overflow-y-auto rounded-md border border-line bg-surface-2/40 p-2">
           <div v-for="catalog in catalogs" :key="catalog.projectId" class="flex flex-col gap-1">
             <span class="px-1 text-tiny font-semibold uppercase tracking-wide text-muted">
               {{ catalog.projectName }}
@@ -171,7 +228,7 @@ async function submit(): Promise<void> {
             </div>
           </div>
           <p v-if="catalogs.length === 0" class="py-2 text-center text-tiny text-muted">
-            Sem agentes específicos — iniciará com assistente padrão.
+            Sem agentes — usará diretamente {{ activeProvider.label }}.
           </p>
         </div>
       </div>
@@ -181,7 +238,7 @@ async function submit(): Promise<void> {
         <textarea
           v-model="instructions"
           rows="2"
-          placeholder="Objetivo ou restrições para esta sessão temporária..."
+          placeholder="Contexto ou restrições livres..."
           class="w-full rounded-md border border-line bg-surface-2 p-2.5 text-caption text-ink outline-none focus:border-accent"
         />
       </div>
@@ -193,7 +250,7 @@ async function submit(): Promise<void> {
       <div class="flex items-center justify-end gap-2 pt-1">
         <UiButton variant="quiet" size="sm" @press="emit('close')">Cancelar</UiButton>
         <UiButton variant="primary" size="sm" :disabled="busy" @press="submit">
-          {{ busy ? 'Criando...' : kind === 'channel' ? 'Criar canal' : 'Iniciar chat' }}
+          {{ busy ? 'Criando...' : mode === 'thread' ? 'Criar thread' : mode === 'channel' ? 'Criar canal' : 'Iniciar chat' }}
         </UiButton>
       </div>
     </div>

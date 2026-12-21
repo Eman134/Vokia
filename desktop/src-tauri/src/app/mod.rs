@@ -91,9 +91,12 @@ pub(crate) fn run() {
             commands::work_hub::list_global_active_threads,
             commands::ephemeral::list_ephemeral_rooms,
             commands::ephemeral::create_ephemeral_room,
+            commands::ephemeral::save_ephemeral_room,
+            commands::ephemeral::update_ephemeral_room_model,
             commands::ephemeral::update_ephemeral_room_project,
             commands::ephemeral::list_ephemeral_messages,
             commands::ephemeral::append_ephemeral_message,
+            commands::ephemeral::send_ephemeral_turn,
             commands::ephemeral::discard_ephemeral_room,
             commands::ephemeral::promote_ephemeral_room,
             // backlog

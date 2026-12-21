@@ -8,7 +8,7 @@ import UiPageHeader from '../../ui/UiPageHeader.vue'
 import { useProjects } from '../projects/useProjects'
 import { useFeed } from '../team/useFeed'
 import EphemeralConversation from './ephemeral/EphemeralConversation.vue'
-import NewEphemeralDialog from './ephemeral/NewEphemeralDialog.vue'
+import NewEphemeralDialog, { type EphemeralCreateMode } from './ephemeral/NewEphemeralDialog.vue'
 import PromoteEphemeralDialog from './ephemeral/PromoteEphemeralDialog.vue'
 import {
   listGlobalActiveThreads,
@@ -29,7 +29,7 @@ const selectedThread = ref<GlobalActiveThread | null>(null)
 const selectedEphemeralId = ref<string | null>(null)
 const projectFilterId = ref<number | null>(null)
 const newDialogOpen = ref(false)
-const newDialogKind = ref<'chat' | 'channel'>('chat')
+const newDialogMode = ref<EphemeralCreateMode>('chat')
 const promoteTarget = ref<EphemeralRoom | null>(null)
 
 const selectedThreadKey = computed(() =>
@@ -64,8 +64,8 @@ function onSelectEphemeral(room: EphemeralRoom): void {
   selectedEphemeralId.value = room.id
 }
 
-function openNewEphemeral(kind: 'chat' | 'channel'): void {
-  newDialogKind.value = kind
+function openNewRoom(mode: EphemeralCreateMode): void {
+  newDialogMode.value = mode
   newDialogOpen.value = true
 }
 
@@ -116,7 +116,7 @@ async function onPromoted(result: PromoteEphemeralResult): Promise<void> {
         :project-filter-id="projectFilterId"
         @select-thread="onSelectThread"
         @select-ephemeral="onSelectEphemeral"
-        @new-ephemeral="openNewEphemeral"
+        @new-room="openNewRoom"
         @update:project-filter-id="projectFilterId = $event"
       />
 
@@ -171,12 +171,12 @@ async function onPromoted(result: PromoteEphemeralResult): Promise<void> {
         <MessagesSquare class="size-9 text-faint" />
         <p class="text-body font-medium text-ink">Selecione uma thread ou inicie uma conversa temporária</p>
         <div class="flex items-center gap-2">
-          <UiButton variant="quiet" size="sm" @press="openNewEphemeral('chat')">
+          <UiButton variant="quiet" size="sm" @press="openNewRoom('chat')">
             <MessageSquareDashed class="size-3.5" />
-            <span>Novo chat temporário</span>
+            <span>Chat temporário</span>
           </UiButton>
-          <UiButton variant="primary" size="sm" @press="openNewEphemeral('channel')">
-            <span>Novo canal temporário</span>
+          <UiButton variant="primary" size="sm" @press="openNewRoom('thread')">
+            <span>Nova thread livre</span>
           </UiButton>
         </div>
       </section>
@@ -184,7 +184,7 @@ async function onPromoted(result: PromoteEphemeralResult): Promise<void> {
 
     <NewEphemeralDialog
       :open="newDialogOpen"
-      :kind="newDialogKind"
+      :mode="newDialogMode"
       @close="newDialogOpen = false"
       @created="onEphemeralCreated"
     />

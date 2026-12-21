@@ -239,3 +239,9 @@ pub(super) fn migrate_v45_ephemeral_work(tx: &Transaction) -> rusqlite::Result<(
         );",
     )
 }
+
+pub(super) fn migrate_v46_ephemeral_provider_and_saved(tx: &Transaction) -> rusqlite::Result<()> {
+    super::columns::ensure_column(tx, "ephemeral_rooms", "is_temporary", "INTEGER NOT NULL DEFAULT 1")?;
+    super::columns::ensure_column(tx, "ephemeral_rooms", "provider_id", "TEXT")?;
+    super::columns::ensure_column(tx, "ephemeral_rooms", "model", "TEXT")
+}

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Hash, MessageSquareDashed, Plus, Search } from 'lucide-vue-next'
+import { Hash, MessageSquare, MessageSquareDashed, Plus, Search } from 'lucide-vue-next'
+import type { EphemeralCreateMode } from './ephemeral/NewEphemeralDialog.vue'
 import type { EphemeralRoom, GlobalActiveThread } from './ephemeral/ephemeralApi'
 
 const props = defineProps<{
@@ -14,11 +15,18 @@ const props = defineProps<{
 const emit = defineEmits<{
   selectThread: [thread: GlobalActiveThread]
   selectEphemeral: [room: EphemeralRoom]
-  newEphemeral: [kind: 'chat' | 'channel']
+  newRoom: [mode: EphemeralCreateMode]
   'update:projectFilterId': [projectId: number | null]
 }>()
 
 const search = ref('')
+
+const temporaryRooms = computed(() =>
+  props.ephemeralRooms.filter((r) => r.isTemporary),
+)
+const savedFreeThreads = computed(() =>
+  props.ephemeralRooms.filter((r) => !r.isTemporary),
+)
 
 const projectOptions = computed(() => {
   const map = new Map<number, { id: number; name: string; color: string | null }>()
@@ -81,9 +89,9 @@ function threadKey(t: GlobalActiveThread): string {
         <div class="flex items-center gap-1">
           <button
             type="button"
-            title="Novo chat temporário"
+            title="Novo chat rápido temporário"
             class="inline-flex cursor-pointer items-center gap-0.5 rounded px-1.5 py-0.5 text-tiny text-muted hover:bg-hover hover:text-ink"
-            @click="emit('newEphemeral', 'chat')"
+            @click="emit('newRoom', 'chat')"
           >
             <Plus class="size-3" />
             <span>Chat</span>
@@ -92,7 +100,7 @@ function threadKey(t: GlobalActiveThread): string {
             type="button"
             title="Novo canal temporário"
             class="inline-flex cursor-pointer items-center gap-0.5 rounded px-1.5 py-0.5 text-tiny text-muted hover:bg-hover hover:text-ink"
-            @click="emit('newEphemeral', 'channel')"
+            @click="emit('newRoom', 'channel')"
           >
             <Plus class="size-3" />
             <span>Canal</span>
@@ -101,7 +109,7 @@ function threadKey(t: GlobalActiveThread): string {
       </div>
 
       <button
-        v-for="room in ephemeralRooms"
+        v-for="room in temporaryRooms"
         :key="room.id"
         type="button"
         :class="[
@@ -115,10 +123,46 @@ function threadKey(t: GlobalActiveThread): string {
         <Hash v-if="room.kind === 'channel'" class="size-3.5 shrink-0" />
         <MessageSquareDashed v-else class="size-3.5 shrink-0" />
         <span class="min-w-0 flex-1 truncate text-caption font-medium text-ink">{{ room.title }}</span>
+        <span v-if="room.providerId" class="shrink-0 font-mono text-tiny text-faint">{{ room.providerId }}</span>
       </button>
 
-      <p v-if="ephemeralRooms.length === 0" class="px-2 py-1 text-tiny text-faint">
-        Nenhuma conversa temporária ativa.
+      <p v-if="temporaryRooms.length === 0" class="px-2 py-1 text-tiny text-faint">
+        Nenhum chat temporário ativo.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <div class="flex items-center justify-between px-1">
+        <span class="text-tiny font-semibold uppercase tracking-wide text-muted">Threads livres</span>
+        <button
+          type="button"
+          title="Nova thread livre (sem card)"
+          class="inline-flex cursor-pointer items-center gap-0.5 rounded px-1.5 py-0.5 text-tiny text-muted hover:bg-hover hover:text-ink"
+          @click="emit('newRoom', 'thread')"
+        >
+          <Plus class="size-3" />
+          <span>Nova thread</span>
+        </button>
+      </div>
+
+      <button
+        v-for="room in savedFreeThreads"
+        :key="room.id"
+        type="button"
+        :class="[
+          'flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-left transition-colors',
+          selectedEphemeralId === room.id
+            ? 'border-accent bg-accent-soft/70 text-ink'
+            : 'border-transparent hover:border-line hover:bg-hover/70',
+        ]"
+        @click="emit('selectEphemeral', room)"
+      >
+        <MessageSquare class="size-3.5 shrink-0 text-accent" />
+        <span class="min-w-0 flex-1 truncate text-caption font-medium text-ink">{{ room.title }}</span>
+      </button>
+
+      <p v-if="savedFreeThreads.length === 0" class="px-2 py-1 text-tiny text-faint">
+        Nenhuma thread livre salva ainda.
       </p>
     </div>
 
@@ -180,7 +224,7 @@ function threadKey(t: GlobalActiveThread): string {
       </div>
 
       <p v-if="groups.length === 0" class="px-2 py-4 text-center text-caption text-muted">
-        Nenhuma thread ativa encontrada.
+        Nenhuma thread de card ativa encontrada.
       </p>
     </div>
   </aside>

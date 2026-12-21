@@ -2,6 +2,7 @@ use rusqlite::{Connection, Transaction};
 
 use super::project_scope_and_ephemeral::{
     migrate_v44_project_scoped_agents_flows, migrate_v45_ephemeral_work,
+    migrate_v46_ephemeral_provider_and_saved,
 };
 use super::versions::{migrate_v20_consolidate_post_baseline, migrate_v21_message_pagination_indexes, migrate_v22_orch_events, migrate_v23_pty_workspace, migrate_v24_backlog_execution_style, migrate_v25_artifact_groups, migrate_v26_backlog_workspace_mode, migrate_v27_channel_instructions, migrate_v28_channel_team_and_archive, migrate_v29_artifact_archived_at, migrate_v30_decision_questions, migrate_v31_project_worktree_and_gate, migrate_v32_criterion_blocked, migrate_v33_quick_runs_and_card_budget, migrate_v34_artifact_tabs_and_versions, migrate_v35_prototype_artifact_kind, migrate_v36_inbox_acks, migrate_v37_project_card_settings, migrate_v38_agent_card_sessions, migrate_v39_memory_category, migrate_v40_context_usage, migrate_v41_artifact_version_turns, migrate_v42_unlimited_prototype_body, migrate_v43_reconcile_done_plan_stages, migrate_v44_memory_evidence};
 
@@ -40,6 +41,7 @@ pub(super) const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (44, migrate_v44_memory_evidence),
     (45, migrate_v44_project_scoped_agents_flows),
     (46, migrate_v45_ephemeral_work),
+    (47, migrate_v46_ephemeral_provider_and_saved),
 ];
 
 pub(in crate::db) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

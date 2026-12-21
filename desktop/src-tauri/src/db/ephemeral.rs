@@ -15,6 +15,9 @@ fn next_ephemeral_id() -> String {
     format!("eph-{now:x}-{seq}")
 }
 
+const ROOM_COLUMNS: &str = "id, kind, title, project_id, members, instructions, \
+    auto_cleanup_hours, created_at, last_activity_at, is_temporary, provider_id, model";
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EphemeralMember {
@@ -39,6 +42,9 @@ pub struct EphemeralRoom {
     pub auto_cleanup_hours: Option<i64>,
     pub created_at: i64,
     pub last_activity_at: i64,
+    pub is_temporary: bool,
+    pub provider_id: Option<String>,
+    pub model: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -67,6 +73,16 @@ pub struct NewEphemeralRoom {
     pub instructions: String,
     #[serde(default)]
     pub auto_cleanup_hours: Option<i64>,
+    #[serde(default = "default_true")]
+    pub is_temporary: bool,
+    #[serde(default)]
+    pub provider_id: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -81,6 +97,7 @@ pub struct PromoteEphemeralResult {
 fn room_from_row(row: &Row<'_>) -> rusqlite::Result<EphemeralRoom> {
     let members_raw: String = row.get(4)?;
     let members: Vec<EphemeralMember> = serde_json::from_str(&members_raw).unwrap_or_default();
+    let is_temp_int: i64 = row.get(9)?;
     Ok(EphemeralRoom {
         id: row.get(0)?,
         kind: row.get(1)?,
@@ -91,6 +108,9 @@ fn room_from_row(row: &Row<'_>) -> rusqlite::Result<EphemeralRoom> {
         auto_cleanup_hours: row.get(6)?,
         created_at: row.get(7)?,
         last_activity_at: row.get(8)?,
+        is_temporary: is_temp_int != 0,
+        provider_id: row.get(10)?,
+        model: row.get(11)?,
     })
 }
 
@@ -110,10 +130,9 @@ fn message_from_row(row: &Row<'_>) -> rusqlite::Result<EphemeralMessage> {
 impl Db {
     pub fn list_ephemeral_rooms(&self) -> Result<Vec<EphemeralRoom>, DbError> {
         let conn = self.conn()?;
-        let mut stmt = conn.prepare(
-            "SELECT id, kind, title, project_id, members, instructions, auto_cleanup_hours, \
-             created_at, last_activity_at FROM ephemeral_rooms ORDER BY last_activity_at DESC, created_at DESC",
-        )?;
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {ROOM_COLUMNS} FROM ephemeral_rooms ORDER BY last_activity_at DESC, created_at DESC"
+        ))?;
         let rows = stmt.query_map([], room_from_row)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -122,8 +141,7 @@ impl Db {
         let conn = self.conn()?;
         Ok(conn
             .query_row(
-                "SELECT id, kind, title, project_id, members, instructions, auto_cleanup_hours, \
-                 created_at, last_activity_at FROM ephemeral_rooms WHERE id = ?1",
+                &format!("SELECT {ROOM_COLUMNS} FROM ephemeral_rooms WHERE id = ?1"),
                 [room_id],
                 room_from_row,
             )
@@ -131,10 +149,19 @@ impl Db {
     }
 
     pub fn create_ephemeral_room(&self, draft: &NewEphemeralRoom) -> Result<EphemeralRoom, DbError> {
-        let kind = if draft.kind == "channel" { "channel" } else { "chat" };
+        let kind = match draft.kind.as_str() {
+            "channel" => "channel",
+            _ => "chat",
+        };
         let title = draft.title.trim();
         let final_title = if title.is_empty() {
-            if kind == "channel" { "Temp channel" } else { "Temp chat" }
+            if !draft.is_temporary {
+                "Nova thread"
+            } else if kind == "channel" {
+                "Temp channel"
+            } else {
+                "Temp chat"
+            }
         } else {
             title
         };
@@ -144,9 +171,15 @@ impl Db {
         }
         let id = next_ephemeral_id();
         let members_json = serde_json::to_string(&draft.members).unwrap_or_else(|_| "[]".into());
+        let cleanup = if draft.is_temporary {
+            draft.auto_cleanup_hours
+        } else {
+            None
+        };
         conn.execute(
-            "INSERT INTO ephemeral_rooms (id, kind, title, project_id, members, instructions, auto_cleanup_hours) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT INTO ephemeral_rooms \
+             (id, kind, title, project_id, members, instructions, auto_cleanup_hours, is_temporary, provider_id, model) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 id,
                 kind,
@@ -154,11 +187,51 @@ impl Db {
                 draft.project_id,
                 members_json,
                 draft.instructions.trim(),
-                draft.auto_cleanup_hours,
+                cleanup,
+                i64::from(draft.is_temporary),
+                draft.provider_id.as_deref().filter(|s| !s.trim().is_empty()),
+                draft.model.as_deref().filter(|s| !s.trim().is_empty()),
             ],
         )?;
         self.read_ephemeral_room(&id)?
             .ok_or_else(|| DbError::Unavailable(format!("ephemeral room {id} missing after insert")))
+    }
+
+    pub fn save_ephemeral_room(&self, room_id: &str) -> Result<EphemeralRoom, DbError> {
+        let conn = self.conn()?;
+        let changed = conn.execute(
+            "UPDATE ephemeral_rooms SET is_temporary = 0, auto_cleanup_hours = NULL, \
+             last_activity_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) WHERE id = ?1",
+            [room_id],
+        )?;
+        if changed == 0 {
+            return Err(DbError::Unavailable(format!("Sala {room_id} não encontrada.")));
+        }
+        self.read_ephemeral_room(room_id)?
+            .ok_or_else(|| DbError::Unavailable(format!("Sala {room_id} não encontrada.")))
+    }
+
+    pub fn update_ephemeral_room_model(
+        &self,
+        room_id: &str,
+        provider_id: Option<&str>,
+        model: Option<&str>,
+    ) -> Result<EphemeralRoom, DbError> {
+        let conn = self.conn()?;
+        let changed = conn.execute(
+            "UPDATE ephemeral_rooms SET provider_id = ?2, model = ?3, \
+             last_activity_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) WHERE id = ?1",
+            params![
+                room_id,
+                provider_id.filter(|s| !s.trim().is_empty()),
+                model.filter(|s| !s.trim().is_empty()),
+            ],
+        )?;
+        if changed == 0 {
+            return Err(DbError::Unavailable(format!("Sala {room_id} não encontrada.")));
+        }
+        self.read_ephemeral_room(room_id)?
+            .ok_or_else(|| DbError::Unavailable(format!("Sala {room_id} não encontrada.")))
     }
 
     pub fn update_ephemeral_room_project(
@@ -240,7 +313,8 @@ impl Db {
         let expired: Vec<String> = tx
             .prepare(
                 "SELECT id FROM ephemeral_rooms \
-                 WHERE auto_cleanup_hours IS NOT NULL \
+                 WHERE is_temporary = 1 \
+                   AND auto_cleanup_hours IS NOT NULL \
                    AND (?1 - last_activity_at) >= (auto_cleanup_hours * 3600000)",
             )?
             .query_map([now_ms], |row| row.get(0))?
@@ -264,13 +338,12 @@ impl Db {
         ensure_project(&tx, target_project_id)?;
         let room = tx
             .query_row(
-                "SELECT id, kind, title, project_id, members, instructions, auto_cleanup_hours, \
-                 created_at, last_activity_at FROM ephemeral_rooms WHERE id = ?1",
+                &format!("SELECT {ROOM_COLUMNS} FROM ephemeral_rooms WHERE id = ?1"),
                 [room_id],
                 room_from_row,
             )
             .optional()?
-            .ok_or_else(|| DbError::Unavailable(format!("Sala temporária {room_id} não encontrada.")))?;
+            .ok_or_else(|| DbError::Unavailable(format!("Sala {room_id} não encontrada.")))?;
 
         let messages: Vec<EphemeralMessage> = tx
             .prepare(

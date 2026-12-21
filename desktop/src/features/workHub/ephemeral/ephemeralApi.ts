@@ -17,6 +17,9 @@ export interface EphemeralRoom {
   autoCleanupHours: number | null
   createdAt: number
   lastActivityAt: number
+  isTemporary: boolean
+  providerId: string | null
+  model: string | null
 }
 
 export interface EphemeralMessage {
@@ -30,6 +33,12 @@ export interface EphemeralMessage {
   createdAt: number
 }
 
+export interface EphemeralTurnResult {
+  userMessage: EphemeralMessage
+  assistantMessage: EphemeralMessage | null
+  error: string | null
+}
+
 export interface NewEphemeralRoom {
   kind: 'chat' | 'channel'
   title: string
@@ -37,6 +46,9 @@ export interface NewEphemeralRoom {
   members: EphemeralMember[]
   instructions?: string
   autoCleanupHours?: number | null
+  isTemporary?: boolean
+  providerId?: string | null
+  model?: string | null
 }
 
 export interface PromoteEphemeralResult {
@@ -74,6 +86,18 @@ export function createEphemeralRoom(draft: NewEphemeralRoom): Promise<EphemeralR
   return invoke('create_ephemeral_room', { draft })
 }
 
+export function saveEphemeralRoom(roomId: string): Promise<EphemeralRoom> {
+  return invoke('save_ephemeral_room', { roomId })
+}
+
+export function updateEphemeralRoomModel(
+  roomId: string,
+  providerId: string | null,
+  model: string | null,
+): Promise<EphemeralRoom> {
+  return invoke('update_ephemeral_room_model', { roomId, providerId, model })
+}
+
 export function updateEphemeralRoomProject(
   roomId: string,
   projectId: number | null,
@@ -88,13 +112,11 @@ export function listEphemeralMessages(
   return invoke('list_ephemeral_messages', { roomId, limit })
 }
 
-export function appendEphemeralMessage(
+export function sendEphemeralTurn(
   roomId: string,
-  fromAgent: string,
-  toAgent: string,
   text: string,
-): Promise<EphemeralMessage> {
-  return invoke('append_ephemeral_message', { roomId, fromAgent, toAgent, text })
+): Promise<EphemeralTurnResult> {
+  return invoke('send_ephemeral_turn', { roomId, text })
 }
 
 export function discardEphemeralRoom(roomId: string): Promise<boolean> {

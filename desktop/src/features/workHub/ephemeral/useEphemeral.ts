@@ -1,15 +1,18 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import {
-  appendEphemeralMessage,
   createEphemeralRoom,
   discardEphemeralRoom,
   listEphemeralMessages,
   listEphemeralRooms,
   promoteEphemeralRoom,
+  saveEphemeralRoom,
+  sendEphemeralTurn,
+  updateEphemeralRoomModel,
   updateEphemeralRoomProject,
   type EphemeralMessage,
   type EphemeralRoom,
+  type EphemeralTurnResult,
   type NewEphemeralRoom,
   type PromoteEphemeralResult,
 } from './ephemeralApi'
@@ -41,24 +44,40 @@ export const useEphemeral = defineStore('ephemeral', () => {
     return room
   }
 
+  async function saveAsThread(roomId: string): Promise<EphemeralRoom> {
+    const updated = await saveEphemeralRoom(roomId)
+    rooms.value = rooms.value.map((r) => (r.id === roomId ? updated : r))
+    return updated
+  }
+
+  async function setModel(
+    roomId: string,
+    providerId: string | null,
+    model: string | null,
+  ): Promise<EphemeralRoom> {
+    const updated = await updateEphemeralRoomModel(roomId, providerId, model)
+    rooms.value = rooms.value.map((r) => (r.id === roomId ? updated : r))
+    return updated
+  }
+
   async function setProject(roomId: string, projectId: number | null): Promise<EphemeralRoom> {
     const updated = await updateEphemeralRoomProject(roomId, projectId)
     rooms.value = rooms.value.map((r) => (r.id === roomId ? updated : r))
     return updated
   }
 
-  async function sendMessage(
-    roomId: string,
-    text: string,
-    toAgent = 'assistant',
-  ): Promise<EphemeralMessage> {
-    const msg = await appendEphemeralMessage(roomId, 'user', toAgent, text)
+  async function sendTurn(roomId: string, text: string): Promise<EphemeralTurnResult> {
+    const result = await sendEphemeralTurn(roomId, text)
     const current = messagesByRoom.value[roomId] ?? []
-    messagesByRoom.value = { ...messagesByRoom.value, [roomId]: [...current, msg] }
+    const appended = result.assistantMessage
+      ? [result.userMessage, result.assistantMessage]
+      : [result.userMessage]
+    messagesByRoom.value = { ...messagesByRoom.value, [roomId]: [...current, ...appended] }
+    const lastTs = result.assistantMessage?.createdAt ?? result.userMessage.createdAt
     rooms.value = rooms.value.map((r) =>
-      r.id === roomId ? { ...r, lastActivityAt: msg.createdAt } : r,
+      r.id === roomId ? { ...r, lastActivityAt: lastTs } : r,
     )
-    return msg
+    return result
   }
 
   async function discard(roomId: string): Promise<void> {
@@ -90,8 +109,10 @@ export const useEphemeral = defineStore('ephemeral', () => {
     loadRooms,
     loadMessages,
     create,
+    saveAsThread,
+    setModel,
     setProject,
-    sendMessage,
+    sendTurn,
     discard,
     promote,
   }
