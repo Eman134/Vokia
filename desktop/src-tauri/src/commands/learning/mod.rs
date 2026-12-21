@@ -113,8 +113,10 @@ pub fn memory_graph_save(
 pub async fn scan_project_graph(
     app: AppHandle,
     project_id: i64,
+    max_files: Option<usize>,
+    max_entries: Option<usize>,
 ) -> Result<crate::orchestrator::repo_scan::ScanProjectGraphOutcome, String> {
-    crate::orchestrator::repo_scan::scan_project_graph_for_project(&app, project_id).await
+    crate::orchestrator::repo_scan::scan_project_graph_for_project(&app, project_id, max_files, max_entries).await
 }
 
 #[cfg(test)]

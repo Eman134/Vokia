@@ -2861,8 +2861,7 @@
       "forgetAll": "Esquecer todas ({count})"
     },
     "graphScan": {
-      "started": "Mapeando grafo de memória de \"{name}\" (varredura somente leitura)...",
-      "completed": "Mapeamento de \"{name}\" concluído por {agent}: {memories} memórias criadas e {files} arquivos vinculados ao grafo de memória."
+      "started": "Mapeando grafo de memória de \"{name}\" (varredura somente leitura)..."
     },
     "graphCompaction": {
       "summary": "Grafo compactado: {before} nós viraram {after}. Só os nós longe do foco foram agrupados.",

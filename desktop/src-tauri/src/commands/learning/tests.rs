@@ -309,6 +309,8 @@ fn e2e_full_card_triage_plan_and_memory_graph_flow() {
     assert!(compact.contains("[núcleo]"));
     assert!(compact.contains("[palavras-chave]"));
     assert!(compact.contains("memory_graph_query"));
+    assert!(compact.contains("find_symbol"));
+    assert!(compact.contains("search_workspace_files"));
 }
 
 #[test]

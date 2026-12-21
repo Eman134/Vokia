@@ -83,6 +83,7 @@ pub(super) const fn str_eq(a: &str, b: &str) -> bool {
 
 pub(super) const fn default_policy_for(name: &str) -> CommandPolicy {
     const READ_COMMANDS: &[&str] = &[
+        "find_symbol",
         "list_agent_pauses",
         "list_interrupted_runs",
         "request_target",
@@ -194,6 +195,7 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
             | "workspace_git_status"
             | "search_workspace_files"
             | "read_workspace_file"
+            | "find_symbol"
             | "write_workspace_file"
             | "delete_workspace_file"
             | "set_agent_paused"

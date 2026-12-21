@@ -1092,6 +1092,10 @@
         "description": "Reads a file of the project or of one of its worktrees. Parameters: projectId, rootPath (optional), relativePath. Returns content, preview, flags (binary, large, compacted), git status and diff lines.",
         "whenToUse": "To read a project file along with its diff against git."
       },
+      "find_symbol": {
+        "description": "Local symbol index (Rust, TS/JS/Vue, Python, Go), refreshed only for changed files. Parameters: projectId, symbol (exact name, case-sensitive), rootPath (optional), maxResults (optional, 1 to 100, default 30, applies to each list), maxFiles (optional, 1 to 20000, default 4000). Returns {symbol, definitions [{relativePath, lineNumber, kind, snippet}], callers [{relativePath, lineNumber, kind: null, snippet}], callersMatch: \"textual\", truncated, scanLimitReached, skippedFiles, indexedFiles, reindexedFiles}. Stable order by path and line. callers are occurrences of the name on other lines, with no semantic resolution (may include homonyms). truncated: a list exceeded the cap; scanLimitReached: stopped at maxFiles; skippedFiles: source files that were large, binary or unreadable.",
+        "whenToUse": "To find where a function, type or constant is defined and who uses it, without scanning the repository or reading whole files."
+      },
       "write_workspace_file": {
         "description": "Writes a text file of the project or of one of its worktrees. Parameters: projectId, rootPath (optional), relativePath, content.",
         "whenToUse": "To save an edit to a project file."
@@ -1856,6 +1860,11 @@
       "outsideRoot": "Path outside the workspace root.",
       "invalidGitRef": "Invalid git reference.",
       "gitNotFound": "Git was not found in PATH.",
+      "symbolMapFact": "Symbol map of {dir}: {files} file(s) with definitions. Main ones: {symbols}.",
+      "symbolMapEmpty": "No symbols found in the project (Rust, TS/JS/Vue, Python or Go).",
+      "symbolMapSummary": "Symbol map of {name}: {memories} memories and {files} files linked to the graph.",
+      "symbolMapEntryCap": " Entry limit of {max} reached; the smallest directories were left out.",
+      "symbolMapScanCap": " The scan stopped at the file limit; part of the project was not indexed.",
       "gitCommandFailed": "git {command} failed.",
       "gitCommandTimedOut": "git {command} timed out. It may be waiting for credentials; sign in from a terminal and try again.",
       "commitSummaryRequired": "Commit summary is required.",
@@ -2386,7 +2395,8 @@
       "readFailed": "Internal failure reading history: {error}"
     },
     "learning": {
-      "rememberFactRequired": "Provide the fact to save after /remember."
+      "rememberFactRequired": "Provide the fact to save after /remember.",
+      "contextTools": "[tools] To find code, call app_command_call with find_symbol {projectId, symbol} (definitions and callers) or search_workspace_files {projectId, query} (text) (optional rootPath: your worktree) and read only the snippets they point to, not whole files. Before implementing or deciding, call memory_graph_query(query=\"keyword or item-XX\"); when you finish something durable, save it with memory_graph_save(fact, category=\"decisao|macro|mapa-arquivos\", keywords=[...], files=[...], card_id)."
     }
   },
   "readerExt": {

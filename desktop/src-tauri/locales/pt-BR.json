@@ -1092,6 +1092,10 @@
         "description": "Lê um arquivo do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional), relativePath. Devolve conteúdo, prévia, indicadores (binário, grande, compactado), status git e linhas de diff.",
         "whenToUse": "Para ler um arquivo do projeto com seu diff em relação ao git."
       },
+      "find_symbol": {
+        "description": "Índice local de símbolos (Rust, TS/JS/Vue, Python, Go), atualizado só nos arquivos alterados. Parâmetros: projectId, symbol (nome exato, diferencia maiúsculas), rootPath (opcional), maxResults (opcional, 1 a 100, padrão 30, vale para cada lista), maxFiles (opcional, 1 a 20000, padrão 4000). Devolve {symbol, definitions [{relativePath, lineNumber, kind, snippet}], callers [{relativePath, lineNumber, kind: null, snippet}], callersMatch: \"textual\", truncated, scanLimitReached, skippedFiles, indexedFiles, reindexedFiles}. Ordem estável por caminho e linha. callers são ocorrências do nome em outras linhas, sem resolução semântica (podem incluir homônimos). truncated: alguma lista passou do teto; scanLimitReached: parou em maxFiles; skippedFiles: arquivos de código grandes, binários ou ilegíveis.",
+        "whenToUse": "Para achar onde uma função, tipo ou constante é definida e quem a usa, sem varrer o repositório nem ler arquivos inteiros."
+      },
       "write_workspace_file": {
         "description": "Grava um arquivo de texto do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional), relativePath, content.",
         "whenToUse": "Para salvar uma edição em um arquivo do projeto."
@@ -1856,6 +1860,11 @@
       "outsideRoot": "Caminho fora da raiz do workspace.",
       "invalidGitRef": "Referência git inválida.",
       "gitNotFound": "Git não encontrado no PATH.",
+      "symbolMapFact": "Mapa de símbolos de {dir}: {files} arquivo(s) com definições. Principais: {symbols}.",
+      "symbolMapEmpty": "Nenhum símbolo encontrado no projeto (Rust, TS/JS/Vue, Python ou Go).",
+      "symbolMapSummary": "Mapa de símbolos de {name}: {memories} memórias e {files} arquivos ligados ao grafo.",
+      "symbolMapEntryCap": " Limite de {max} entradas atingido; os menores diretórios ficaram de fora.",
+      "symbolMapScanCap": " A varredura parou no limite de arquivos; parte do projeto não foi indexada.",
       "gitCommandFailed": "Falha ao executar git {command}.",
       "gitCommandTimedOut": "git {command} excedeu o tempo limite. Pode estar aguardando credenciais; entre pelo terminal e tente de novo.",
       "commitSummaryRequired": "Informe o resumo do commit.",
@@ -2386,7 +2395,8 @@
       "readFailed": "Falha interna ao ler histórico: {error}"
     },
     "learning": {
-      "rememberFactRequired": "Informe o fato a salvar após /lembrar."
+      "rememberFactRequired": "Informe o fato a salvar após /lembrar.",
+      "contextTools": "[ferramentas] Para achar código, chame app_command_call com find_symbol {projectId, symbol} (definições e chamadores) ou search_workspace_files {projectId, query} (texto) (rootPath opcional: seu worktree) e leia só os trechos apontados, não arquivos inteiros. Antes de implementar ou decidir, chame memory_graph_query(query=\"palavra-chave ou item-XX\"); ao concluir algo durável, salve com memory_graph_save(fact, category=\"decisao|macro|mapa-arquivos\", keywords=[...], files=[...], card_id)."
     }
   },
   "readerExt": {

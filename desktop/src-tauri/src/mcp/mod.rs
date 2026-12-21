@@ -181,3 +181,7 @@ mod command_confirmation_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_planning_tests.rs"]
 mod planning_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_search_workspace_tests.rs"]
+mod search_workspace_tests;

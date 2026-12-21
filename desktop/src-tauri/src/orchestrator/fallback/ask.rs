@@ -23,7 +23,6 @@ use crate::providers::ProviderProtocol;
 use crate::providers::ProviderRegistry;
 use crate::state::AppState;
 use std::collections::HashSet;
-use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU32;
 use tauri::AppHandle;
@@ -130,29 +129,6 @@ pub(crate) async fn ask_with_fallback(
         role,
         Access::TextOnly,
         0,
-    )
-    .await
-}
-
-pub(crate) async fn ask_project_readonly_with_fallback(
-    app: &AppHandle,
-    state: &AppState,
-    agent: &Agent,
-    profile: &AgentProfile,
-    project_id: i64,
-    project_dir: &Path,
-    message: &str,
-    role: &str,
-) -> Result<Reply, FlowError> {
-    let access = Access::Project(crate::claude::ProjectAccess {
-        dir: project_dir,
-        attachments: project_dir,
-        extra_dirs: &[],
-        level: crate::permissions::PermissionLevel::Leitura,
-        builtin_tools: true,
-    });
-    ask_with_fallback_in_access(
-        app, state, agent, profile, message, role, access, project_id,
     )
     .await
 }

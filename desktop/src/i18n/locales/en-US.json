@@ -2861,8 +2861,7 @@
       "forgetAll": "Forget all ({count})"
     },
     "graphScan": {
-      "started": "Mapping memory graph for \"{name}\" (read-only scan)...",
-      "completed": "Mapping of \"{name}\" completed by {agent}: {memories} memories created and {files} files linked to the memory graph."
+      "started": "Mapping memory graph for \"{name}\" (read-only scan)..."
     },
     "graphCompaction": {
       "summary": "Graph compacted: {before} nodes became {after}. Only nodes far from the focus were grouped.",

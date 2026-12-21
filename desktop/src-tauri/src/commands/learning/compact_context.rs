@@ -2,6 +2,8 @@ use crate::db::{
     memory_node_id, Db, ProjectMemory,
 };
 
+use crate::i18n;
+
 use super::context_graph::build_context_graph;
 use super::graph_model::ContextGraphNode;
 
@@ -192,7 +194,8 @@ pub(crate) fn build_compact_memory_context(
             lines.push(ContextLine::new(3, format!("- [{}] {}", opt.kind, opt.message)));
         }
     }
-    lines.push(ContextLine::new(0, "[ferramentas] Antes de implementar ou decidir, chame memory_graph_query(query=\"palavra-chave ou item-XX\") para puxar decisões e arquivos ligados; ao concluir/decidir algo durável, salve com memory_graph_save(fact, category=\"decisao|macro|mapa-arquivos\", keywords=[...], files=[...], card_id).".to_string()));
+    let tools = i18n::text(i18n::locale_from_db(db), "commandsExt.learning.contextTools");
+    lines.push(ContextLine::new(0, tools.to_string()));
     let fitted = fit_context_lines(lines, max_chars);
     let node_ids: Vec<String> = fitted.memory_ids.iter().map(|id| memory_node_id(id)).collect();
     let _ = db.record_context_usage(project_id, &node_ids, chrono::Utc::now().timestamp_millis());

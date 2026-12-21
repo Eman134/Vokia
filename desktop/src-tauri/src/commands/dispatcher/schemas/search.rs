@@ -60,6 +60,19 @@ pub(in crate::commands::dispatcher) fn schema_search_workspace_files(locale: Loc
     )
 }
 
+pub(in crate::commands::dispatcher) fn schema_find_symbol(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "rootPath": { "type": ["string", "null"] },
+            "symbol": { "type": "string" },
+            "maxResults": { "type": ["integer", "null"] },
+            "maxFiles": { "type": ["integer", "null"] },
+        }),
+        &["projectId", "symbol"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_global_search(locale: Locale) -> Value {
     obj_schema(
         json!({

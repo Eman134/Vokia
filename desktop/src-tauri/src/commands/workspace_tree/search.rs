@@ -5,21 +5,8 @@ use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
 use super::access::WorkspaceRoot;
+use super::walk::{collect_files, DEFAULT_MAX_FILES, MAX_FILE_BYTES};
 
-const EXCLUDED_DIRS: [&str; 10] = [
-    ".git",
-    "node_modules",
-    "target",
-    "dist",
-    "build",
-    ".maestri",
-    ".vokia",
-    ".venv",
-    "__pycache__",
-    ".next",
-];
-const MAX_FILE_BYTES: u64 = 512 * 1024;
-const MAX_SCANNED_FILES: usize = 4_000;
 const MAX_MATCHES_PER_FILE: usize = 3;
 const DEFAULT_MAX_RESULTS: usize = 60;
 const HARD_MAX_RESULTS: usize = 100;
@@ -76,6 +63,7 @@ struct SearchStats {
 #[derive(PartialEq, Eq)]
 enum ContentScan {
     Searched,
+    Capped,
     Skipped,
 }
 
@@ -127,83 +115,53 @@ fn search_in_root(
     let needle = query.to_lowercase();
     let mut name_matches = Vec::new();
     let mut content_matches = Vec::new();
-    let mut stack = vec![root.path.clone()];
-    let mut scanned_files = 0usize;
     let mut stats = SearchStats::default();
+    let listing = collect_files(&root.path, DEFAULT_MAX_FILES);
+    stats.scan_limit_reached = listing.limit_reached;
 
-    while let Some(dir) = stack.pop() {
-        if scanned_files >= MAX_SCANNED_FILES {
-            stats.scan_limit_reached = true;
-            break;
-        }
+    for entry_path in listing.files {
         if name_matches.len() + content_matches.len() >= max_results * 2 {
             stats.truncated = true;
             break;
         }
-        let Ok(read_dir) = fs::read_dir(&dir) else {
+        stats.scanned_files += 1;
+        let Ok(relative_path) = root.relative_of(&entry_path) else {
             continue;
         };
-        let mut entries: Vec<_> = read_dir.flatten().collect();
-        entries.sort_by_key(|entry| entry.file_name());
+        let file_name = entry_path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
 
-        for entry in entries {
-            let file_name = entry.file_name().to_string_lossy().into_owned();
-            let Ok(file_type) = entry.file_type() else {
-                continue;
-            };
-            let entry_path = entry.path();
-            if file_type.is_symlink() {
-                continue;
-            }
-            if file_type.is_dir() {
-                if EXCLUDED_DIRS.contains(&file_name.as_str()) {
-                    continue;
-                }
-                stack.push(entry_path);
-                continue;
-            }
-            if !file_type.is_file() {
-                continue;
-            }
-            scanned_files += 1;
-            if scanned_files > MAX_SCANNED_FILES {
-                scanned_files = MAX_SCANNED_FILES;
-                stats.scan_limit_reached = true;
-                break;
-            }
-            let Ok(relative_path) = root.relative_of(&entry_path) else {
-                continue;
-            };
+        let name_hit = relative_path.to_lowercase().contains(&needle);
+        if name_hit && name_matches.len() >= max_results {
+            stats.truncated = true;
+        }
+        if name_hit && name_matches.len() < max_results {
+            name_matches.push(WorkspaceSearchMatch {
+                relative_path: relative_path.clone(),
+                name: file_name.clone(),
+                match_kind: "filename",
+                line_number: None,
+                snippet: None,
+            });
+        }
 
-            let name_hit = relative_path.to_lowercase().contains(&needle);
-            if name_hit && name_matches.len() >= max_results {
-                stats.truncated = true;
-            }
-            if name_hit && name_matches.len() < max_results {
-                name_matches.push(WorkspaceSearchMatch {
-                    relative_path: relative_path.clone(),
-                    name: file_name.clone(),
-                    match_kind: "filename",
-                    line_number: None,
-                    snippet: None,
-                });
-            }
-
-            if content_matches.len() >= max_results {
-                stats.truncated = true;
-                continue;
-            }
-            let outcome = search_file_content(
-                &entry_path,
-                &relative_path,
-                &file_name,
-                &needle,
-                max_results,
-                &mut content_matches,
-            );
-            if outcome == ContentScan::Skipped {
-                stats.skipped_files += 1;
-            }
+        if content_matches.len() >= max_results {
+            stats.truncated = true;
+            continue;
+        }
+        match search_file_content(
+            &entry_path,
+            &relative_path,
+            &file_name,
+            &needle,
+            max_results,
+            &mut content_matches,
+        ) {
+            ContentScan::Searched => {}
+            ContentScan::Capped => stats.truncated = true,
+            ContentScan::Skipped => stats.skipped_files += 1,
         }
     }
 
@@ -215,7 +173,6 @@ fn search_in_root(
         }
         results.push(item);
     }
-    stats.scanned_files = scanned_files;
     Ok((results, stats))
 }
 
@@ -249,24 +206,25 @@ fn search_file_content(
 
     let mut file_hits = 0usize;
     for (idx, line) in text.lines().enumerate() {
-        if line.to_lowercase().contains(needle) {
-            out.push(WorkspaceSearchMatch {
-                relative_path: relative_path.to_string(),
-                name: file_name.to_string(),
-                match_kind: "content",
-                line_number: Some(idx + 1),
-                snippet: Some(build_snippet(line)),
-            });
-            file_hits += 1;
-            if file_hits >= MAX_MATCHES_PER_FILE || out.len() >= max_results {
-                break;
-            }
+        if !line.to_lowercase().contains(needle) {
+            continue;
         }
+        if file_hits >= MAX_MATCHES_PER_FILE || out.len() >= max_results {
+            return ContentScan::Capped;
+        }
+        out.push(WorkspaceSearchMatch {
+            relative_path: relative_path.to_string(),
+            name: file_name.to_string(),
+            match_kind: "content",
+            line_number: Some(idx + 1),
+            snippet: Some(build_snippet(line)),
+        });
+        file_hits += 1;
     }
     ContentScan::Searched
 }
 
-fn build_snippet(line: &str) -> String {
+pub(super) fn build_snippet(line: &str) -> String {
     let trimmed = line.trim();
     if trimmed.chars().count() <= MAX_SNIPPET_CHARS {
         return trimmed.to_string();

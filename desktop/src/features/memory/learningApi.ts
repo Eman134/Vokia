@@ -251,9 +251,10 @@ export function memoryGraphSave(args: {
 export interface ScanProjectGraphOutcome {
   status: string
   projectId: number
-  agent: string
   createdMemories: number
   linkedFiles: number
+  truncated: boolean
+  scanLimitReached: boolean
   summary: string
 }
 
