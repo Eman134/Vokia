@@ -178,13 +178,33 @@ pub fn run<T>(scenario: impl std::future::Future<Output = T>) -> T {
 
 pub const TEST_APP_IDENTIFIER: &str = "com.vokia.desktop.cargo-test";
 
+// app_data_dir() deriva do identificador: um identificador por pasta de dados isola artifacts/ entre mundos de teste.
+pub fn test_identifier(data_dir: &std::path::Path) -> String {
+    let scope: String = data_dir
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("data")
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' })
+        .collect();
+    format!("{TEST_APP_IDENTIFIER}.{scope}")
+}
+
+// Remove a pasta de dados do app de teste; sem isto cada execução deixaria uma pasta em %APPDATA%.
+pub fn remove_app_data(app: &tauri::App) {
+    use tauri::Manager;
+    if let Ok(dir) = app.path().app_data_dir() {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
 // App Tauri real (runtime Wry, sem janelas) só para o servidor MCP ter AppHandle, banco e eventos.
 pub fn build_app(data_dir: &std::path::Path) -> tauri::App {
     use tauri::Manager;
     let mut context = tauri::generate_context!();
     context.config_mut().app.windows.clear();
-    // app_data_dir() derivado do identificador: sem isto, worktrees de teste cairiam nos dados reais do app.
-    context.config_mut().identifier = TEST_APP_IDENTIFIER.to_string();
+    // Sem identificador de teste, worktrees de teste cairiam nos dados reais do app.
+    context.config_mut().identifier = test_identifier(data_dir);
     // Decisões abertas pelo app passam pelo plugin de notificação; sem ele, `state()` entra em pânico.
     let app = tauri::Builder::default()
         .any_thread()

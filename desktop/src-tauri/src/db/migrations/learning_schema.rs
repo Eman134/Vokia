@@ -1,4 +1,16 @@
 
+// Separada de LEARNING_SCHEMA, que só roda na v20: bancos já além dela nunca receberiam a tabela.
+pub(super) const MEMORY_EVIDENCE_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS memory_evidence (
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        memory_id TEXT NOT NULL,
+        path TEXT NOT NULL,
+        content_hash TEXT NOT NULL,
+        recorded_at INTEGER NOT NULL,
+        PRIMARY KEY (project_id, memory_id, path)
+    );
+";
+
 // Memórias duráveis do projeto e fila de sugestões de aprendizado (098, 100, 103).
 pub(super) const LEARNING_SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS project_memories (
@@ -35,15 +47,6 @@ pub(super) const LEARNING_SCHEMA: &str = "
     );
     CREATE INDEX IF NOT EXISTS memory_edges_by_project
         ON memory_edges(project_id, source_node);
-
-    CREATE TABLE IF NOT EXISTS memory_evidence (
-        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-        memory_id TEXT NOT NULL,
-        path TEXT NOT NULL,
-        content_hash TEXT NOT NULL,
-        recorded_at INTEGER NOT NULL,
-        PRIMARY KEY (project_id, memory_id, path)
-    );
 
     CREATE TABLE IF NOT EXISTS orchestration_events (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

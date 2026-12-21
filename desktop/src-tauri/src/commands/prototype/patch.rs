@@ -6,7 +6,7 @@ use crate::i18n::{format, locale_from_app, Locale};
 
 use super::history::{snapshot_before_write, UNDO_WRITER};
 use super::lint::{ensure_frame_size, lint_frame_html};
-use super::model::{announce_change, load_prototype, save_prototype, PrototypeWrite};
+use super::model::{load_prototype, prototype_from_body, save_prototype, PrototypeWrite};
 
 const BODY_CLOSE: &str = "</body>";
 
@@ -170,9 +170,9 @@ pub(crate) fn prototype_undo_turn_exec(app: &AppHandle, args: PrototypeUndoTurnA
         .ok_or_else(|| format(locale, "prototype.errors.noTurnToUndo", &[("agent", &agent)]))?;
     let label = format(locale, "prototype.history.beforeUndo", &[("agent", &agent)]);
     db.save_artifact_version(args.project_id, &args.id, Some(&label), Some(UNDO_WRITER)).map_err(|e| e.to_string())?;
-    db.restore_artifact_version(args.project_id, &args.id, target.id).map_err(|e| e.to_string())?;
-    let (_doc, proto) = load_prototype(db, locale, args.project_id, &args.id)?;
+    let restored = db.restore_artifact_version(args.project_id, &args.id, target.id).map_err(|e| e.to_string())?;
+    let proto = prototype_from_body(locale, &args.id, &restored)?;
     let write = PrototypeWrite { author: Some(UNDO_WRITER), ..PrototypeWrite::new(args.project_id, &args.id) };
-    announce_change(app, &write, &proto);
+    save_prototype(app, db, write, &proto)?;
     Ok(PrototypeUndoResult { id: args.id, restored_version_id: target.id, label: target.label })
 }

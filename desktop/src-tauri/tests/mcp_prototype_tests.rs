@@ -7,6 +7,8 @@ use super::backlog_tests::{world, Caller, World};
 use crate::events::EVENT_NAME;
 
 const SKELETON: &str = "<!DOCTYPE html><html><head><style>.hero{padding:8px}</style></head><body><main><h1 class=\"hero\">Antes</h1><p>Um</p><p>Um</p></main></body></html>";
+// Espelha FRAME_GAP de commands/prototype/model.rs (compartilhado com o frontend); o teste não importa a produção.
+const FRAME_GAP_PX: i64 = 96;
 const PNG_1X1: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 // Falhas cobertas: âncora ambígua editando o lugar errado, patch parcial gravado quando uma âncora falta, revisão que
@@ -178,8 +180,8 @@ fn frame_novo_sem_posicao_entra_a_direita_e_posicao_explicita_vale() {
     let placed = ok(&world, &argo, "prototype_put_frame", json!({ "id": id, "frameId": "frame-b", "title": "B", "width": 300, "html": SKELETON }));
     let body: Value = serde_json::from_str(placed["body"].as_str().expect("body")).expect("corpo JSON");
     let others = body["frames"].as_array().expect("frames").iter().filter(|f| f["id"] != json!("frame-b"));
-    let right_edge = others.map(|f| f["x"].as_i64().unwrap() + f["width"].as_i64().unwrap() + 40).max().unwrap();
-    assert_eq!(frame_of(&placed, "frame-b")["x"], json!(right_edge), "entra 40px à direita do frame mais à direita");
+    let right_edge = others.map(|f| f["x"].as_i64().unwrap() + f["width"].as_i64().unwrap() + FRAME_GAP_PX).max().unwrap();
+    assert_eq!(frame_of(&placed, "frame-b")["x"], json!(right_edge), "entra FRAME_GAP_PX à direita do frame mais à direita");
 
     let moved = ok(&world, &argo, "prototype_put_frame", json!({ "id": id, "frameId": "frame-b", "title": "B", "x": 120, "y": 600 }));
     let frame = frame_of(&moved, "frame-b");

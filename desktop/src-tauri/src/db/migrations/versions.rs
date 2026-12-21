@@ -4,7 +4,7 @@ use super::backfills::{backfill_agent_message_channels, backfill_done_closed_at}
 use super::columns::{HAS_COLUMN, ensure_column, ensure_columns};
 use super::flow_migration::migrate_flow;
 use super::global_orchestration::make_orchestration_global;
-use super::learning_schema::LEARNING_SCHEMA;
+use super::learning_schema::{LEARNING_SCHEMA, MEMORY_EVIDENCE_SCHEMA};
 use super::legacy_agents::legacy_agent_sql;
 use super::plan_artifacts::{migrate_artifact_documents, migrate_micro_tasks, migrate_plan_artifacts};
 use super::search_fts::migrate_search_fts;
@@ -417,4 +417,8 @@ pub(super) fn migrate_v43_reconcile_done_plan_stages(tx: &Transaction) -> rusqli
            AND children_total > 0
            AND children_done = children_total;",
     )
+}
+
+pub(super) fn migrate_v44_memory_evidence(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(MEMORY_EVIDENCE_SCHEMA)
 }

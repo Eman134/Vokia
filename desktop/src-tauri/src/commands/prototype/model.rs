@@ -219,9 +219,15 @@ pub(super) fn load_prototype(
             return Ok((doc, from_disk));
         }
     }
-    let proto: PrototypeDocument = serde_json::from_str(&normalize_prototype_body(&doc.title, &doc.body))
-        .map_err(|err| format(locale, "prototype.errors.invalidJson", &[("id", id), ("error", &err.to_string())]))?;
+    let proto = prototype_from_body(locale, id, &doc)?;
     Ok((doc, proto))
+}
+
+// Os frames vivem nos arquivos do manifesto; o corpo do documento é a cópia usada quando eles não existem
+// e a fonte do que um restauro de versão devolve.
+pub(super) fn prototype_from_body(locale: Locale, id: &str, doc: &ArtifactDocument) -> Result<PrototypeDocument, String> {
+    serde_json::from_str(&normalize_prototype_body(&doc.title, &doc.body))
+        .map_err(|err| format(locale, "prototype.errors.invalidJson", &[("id", id), ("error", &err.to_string())]))
 }
 
 // Uma gravação de protótipo: quem escreveu e onde, para a tela mostrar o cursor do agente ao vivo.

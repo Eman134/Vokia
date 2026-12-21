@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::{Db, DbState};
-use crate::db::{HistoryScope, NewProject, ORIGIN_FOLDER};
+use crate::db::{HistoryScope, MemoryEvidence, NewProject, ORIGIN_FOLDER};
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
@@ -67,7 +67,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
             .unwrap()
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 43);
+        assert_eq!(version, 44);
 
         let project = db
             .insert_project(&NewProject {
@@ -300,4 +300,40 @@ fn pty_workspace_persists_sessions_state_and_erases_cleanly() {
     let after_erase = db2.load_pty_workspace().unwrap();
     assert!(after_erase.sessions.is_empty());
     assert!(!after_erase.state.workspace_open);
+}
+
+#[test]
+fn migrated_database_without_memory_evidence_records_file_evidence_after_reopen() {
+    let dir = temp_dir("evidence");
+    let project_id = {
+        let db = Db::open(&dir).expect("abrir banco 1");
+        let project = db
+            .insert_project(&NewProject {
+                name: "EvidenceProj",
+                symbol: "E",
+                description: "",
+                path: "/tmp/evidence",
+                origin_kind: ORIGIN_FOLDER,
+                origin_repo: None,
+            })
+            .unwrap();
+        db.conn()
+            .unwrap()
+            .execute_batch("DROP TABLE memory_evidence; DELETE FROM schema_version WHERE version >= 44;")
+            .unwrap();
+        project.id
+    };
+
+    let db = Db::open(&dir).expect("reabrir banco");
+    let evidence = MemoryEvidence {
+        memory_id: "memoria".to_string(),
+        path: "src/lib.rs".to_string(),
+        content_hash: "hash".to_string(),
+    };
+    db.record_memory_evidence(project_id, &evidence, 1)
+        .expect("gravar evidência");
+
+    let stored = db.list_memory_evidence(project_id).unwrap();
+    assert_eq!(stored.len(), 1);
+    assert_eq!(stored[0].path, evidence.path);
 }

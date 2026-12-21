@@ -26,6 +26,7 @@ pub(super) struct World {
 
 impl Drop for World {
     fn drop(&mut self) {
+        super::support::remove_app_data(&self.app);
         let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
