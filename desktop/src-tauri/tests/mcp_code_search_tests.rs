@@ -1,4 +1,5 @@
 use std::fs;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use serde_json::{json, Value};
 
@@ -10,9 +11,14 @@ const NEEDLE: &str = "resolve_widget";
 const FILES_WITH_NEEDLE: usize = 4;
 const SMALL_LIMIT: usize = 2;
 const OVERSIZED_FILE_BYTES: usize = 600 * 1024;
+static NEXT_PROJECT: AtomicU32 = AtomicU32::new(0);
 
 fn project_with_sources(world: &World) -> i64 {
-    let dir = std::env::temp_dir().join(format!("vokia-code-search-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "vokia-code-search-{}-{}",
+        std::process::id(),
+        NEXT_PROJECT.fetch_add(1, Ordering::SeqCst)
+    ));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("src")).expect("pasta de fontes");
     for index in 0..FILES_WITH_NEEDLE {
