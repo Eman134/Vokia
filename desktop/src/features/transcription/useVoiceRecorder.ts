@@ -12,6 +12,7 @@ import {
   TARGET_SAMPLE_RATE,
   uint8ArrayToBase64,
 } from './wavEncoder'
+import { PcmWindow } from './pcmWindow'
 
 export type VoiceRecorderState = 'idle' | 'recording' | 'transcribing'
 
@@ -48,23 +49,16 @@ const SPEECH_RMS_THRESHOLD = 0.0025
 const MIN_FINAL_SAMPLES = Math.floor(TARGET_SAMPLE_RATE * 0.2)
 const SCRIPT_BUFFER_SIZE = 4096
 
-function mergeFloatChunks(chunks: Float32Array[]): Float32Array {
-  let total = 0
-  for (const c of chunks) total += c.length
-  const out = new Float32Array(total)
-  let offset = 0
-  for (const c of chunks) {
-    out.set(c, offset)
-    offset += c.length
-  }
-  return out
-}
-
 function splitWords(text: string): string[] {
   return text.trim().split(/\s+/).filter(Boolean)
 }
 
-export function useVoiceRecorder() {
+export interface VoiceRecorderOptions {
+  // Recebe cada trecho confirmado numa pausa; liga a segmentação mesmo sem prévia ao vivo.
+  onSegment?: (text: string) => void
+}
+
+export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
   const { t } = useI18n()
 
   const state = ref<VoiceRecorderState>('idle')
@@ -92,13 +86,11 @@ export function useVoiceRecorder() {
   let elapsedTimer: ReturnType<typeof setInterval> | null = null
   let streamTimer: ReturnType<typeof setInterval> | null = null
 
-  let pcmChunks: Float32Array[] = []
-  let pcmSampleCount = 0
-  let speechDetectedInWindow = false
-  let lastSpeechAt = 0
+  const window16k = new PcmWindow()
   let inFlightChunk = false
   let livePreviewEnabled = true
-  let sessionCancelled = false
+  // Identifica a gravação: a resposta de uma transcrição antiga não entra na nova.
+  let session = 0
 
   function allocWords(words: string[], committed: boolean, reuseFrom?: LiveDictationWord[]): LiveDictationWord[] {
     return words.map((text, idx) => {
@@ -113,10 +105,7 @@ export function useVoiceRecorder() {
   function resetLiveState(): void {
     committedWords.value = []
     partialWords.value = []
-    pcmChunks = []
-    pcmSampleCount = 0
-    speechDetectedInWindow = false
-    lastSpeechAt = 0
+    window16k.clear()
     inFlightChunk = false
     audioLevel.value = 0
     elapsedSeconds.value = 0
@@ -161,50 +150,51 @@ export function useVoiceRecorder() {
   }
 
   function commitCurrentPartial(): void {
-    if (partialWords.value.length > 0) {
-      committedWords.value = [
-        ...committedWords.value,
-        ...partialWords.value.map((w) => ({ ...w, committed: true })),
-      ]
-      partialWords.value = []
-    }
-    pcmChunks = []
-    pcmSampleCount = 0
-    speechDetectedInWindow = false
+    if (partialWords.value.length === 0) return
+    const segment = partialWords.value.map((w) => w.text).join(' ')
+    committedWords.value = [
+      ...committedWords.value,
+      ...partialWords.value.map((w) => ({ ...w, committed: true })),
+    ]
+    partialWords.value = []
+    options.onSegment?.(segment)
   }
 
   async function pollLiveChunk(): Promise<void> {
     if (
       state.value !== 'recording' ||
-      !livePreviewEnabled ||
       inFlightChunk ||
-      !speechDetectedInWindow ||
-      pcmSampleCount < MIN_CHUNK_SAMPLES
+      !window16k.hasSpeech ||
+      window16k.length < MIN_CHUNK_SAMPLES
     ) {
       return
     }
 
-    inFlightChunk = true
-    const snapshot = mergeFloatChunks(pcmChunks)
-    const now = Date.now()
+    const takenAt = Date.now()
     const shouldCommit =
-      pcmSampleCount >= MAX_WINDOW_SAMPLES ||
-      (lastSpeechAt > 0 && now - lastSpeechAt >= PAUSE_COMMIT_MS)
+      window16k.length >= MAX_WINDOW_SAMPLES || takenAt - window16k.lastSpeechAt >= PAUSE_COMMIT_MS
+    if (!shouldCommit && !livePreviewEnabled) return
 
+    inFlightChunk = true
+    const snapshot = window16k.snapshot()
+    const owner = session
     try {
       const text = await transcribeWindow(snapshot)
-      if (sessionCancelled || state.value !== 'recording') return
+      if (owner !== session || state.value !== 'recording') return
+      error.value = null
       const tokens = splitWords(text)
       if (tokens.length > 0) {
         partialWords.value = allocWords(tokens, false, partialWords.value)
       }
       if (shouldCommit) {
+        window16k.drop(snapshot.length, takenAt)
         commitCurrentPartial()
       }
-    } catch {
-      // Erros transitórios de chunk não interrompem a gravação; a passada final trata.
+    } catch (err) {
+      // Falha de um trecho não interrompe a gravação: o áudio fica na janela e a próxima passada tenta de novo.
+      if (owner === session) error.value = err instanceof Error ? err.message : t('transcription.errors.transcribeFailed')
     } finally {
-      inFlightChunk = false
+      if (owner === session) inFlightChunk = false
     }
   }
 
@@ -212,7 +202,7 @@ export function useVoiceRecorder() {
     if (state.value !== 'idle') return false
     error.value = null
     needsSetup.value = false
-    sessionCancelled = false
+    const owner = ++session
     resetLiveState()
 
     let status: WhisperStatus
@@ -255,6 +245,12 @@ export function useVoiceRecorder() {
       return false
     }
 
+    // Cancelado enquanto o sistema pedia o microfone: solta a captura que acabou de chegar.
+    if (owner !== session) {
+      teardownAudio()
+      return false
+    }
+
     try {
       audioCtx = new AudioContext()
       if (audioCtx.state === 'suspended') {
@@ -269,13 +265,7 @@ export function useVoiceRecorder() {
         const input = event.inputBuffer.getChannelData(0)
         const rms = computeRms(input)
         audioLevel.value = Math.min(1, rms * 10)
-        if (rms >= SPEECH_RMS_THRESHOLD) {
-          speechDetectedInWindow = true
-          lastSpeechAt = Date.now()
-        }
-        const downsampled = downsampleTo16k(input, inputRate)
-        pcmChunks.push(downsampled)
-        pcmSampleCount += downsampled.length
+        window16k.append(downsampleTo16k(input, inputRate), rms >= SPEECH_RMS_THRESHOLD, Date.now())
       }
 
       sourceNode.connect(processorNode)
@@ -287,7 +277,7 @@ export function useVoiceRecorder() {
         elapsedSeconds.value = Math.floor((Date.now() - startedAt) / 1000)
       }, 250)
 
-      if (livePreviewEnabled) {
+      if (livePreviewEnabled || options.onSegment) {
         streamTimer = setInterval(() => {
           void pollLiveChunk()
         }, STREAM_INTERVAL_MS)
@@ -303,8 +293,9 @@ export function useVoiceRecorder() {
   async function stop(): Promise<string> {
     if (state.value !== 'recording') return ''
 
+    // Só silêncio não vai ao Whisper, que inventa frases nele.
     const remainingSamples =
-      pcmSampleCount >= MIN_FINAL_SAMPLES ? mergeFloatChunks(pcmChunks) : null
+      window16k.hasSpeech && window16k.length >= MIN_FINAL_SAMPLES ? window16k.snapshot() : null
 
     teardownAudio()
     state.value = 'transcribing'
@@ -329,14 +320,14 @@ export function useVoiceRecorder() {
   }
 
   function cancel(): void {
-    sessionCancelled = true
+    session++
     teardownAudio()
     state.value = 'idle'
     resetLiveState()
   }
 
   onUnmounted(() => {
-    sessionCancelled = true
+    session++
     teardownAudio()
   })
 
@@ -348,6 +339,8 @@ export function useVoiceRecorder() {
     needsSetup,
     liveWords,
     liveText,
+    hasPendingSpeech: () => window16k.hasSpeech,
+    lastSpeechAt: () => window16k.lastSpeechAt,
     start,
     stop,
     cancel,
