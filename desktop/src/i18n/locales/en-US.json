@@ -152,7 +152,9 @@
     },
     "toolSelect": "Select (Shift/Ctrl adds to the selection)",
     "selectedCount": "{count} elements",
-    "fitView": "Fit to screen"
+    "fitView": "Fit to screen",
+    "autoArrange": "Auto-arrange screens",
+    "autoArranged": "Screens rearranged with spacing"
   },
   "workspaceTree": {
     "toggleLabel": "Project panel",

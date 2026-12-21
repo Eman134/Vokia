@@ -17,7 +17,7 @@ import PrototypeHtmlFrame from './PrototypeHtmlFrame.vue'
 import PrototypeInlineEditBox from './PrototypeInlineEditBox.vue'
 import PrototypeLayersPanel, { type OutlineNode } from './PrototypeLayersPanel.vue'
 import PrototypeStageOverlays from './PrototypeStageOverlays.vue'
-import { CODE_DRAWER_WIDTH_REM, SIDE_PANEL_WIDTH_REM, STAGE_PADDING, stageSize } from './prototypeLayout'
+import { autoLayoutFrames, CODE_DRAWER_WIDTH_REM, SIDE_PANEL_WIDTH_REM, STAGE_PADDING, stageSize } from './prototypeLayout'
 import { prototypeThemeCss } from './prototypeHtmlBridge'
 import { parsePrototypeBody } from './prototypeTypes'
 import { useCanvasCamera } from './useCanvasCamera'
@@ -146,6 +146,13 @@ function fitView(): void {
   camera.fitView(stageBox.value)
 }
 
+async function autoArrange(): Promise<void> {
+  const layout = autoLayoutFrames(proto.value.frames)
+  const moved = await actions.arrangeFrames(layout)
+  if (moved > 0) showStatus(t('prototype.autoArranged'))
+  fitWhenLaidOut()
+}
+
 // Espera o layout do canvas assentar para medir a área visível.
 function fitWhenLaidOut(): void {
   void nextTick(() => requestAnimationFrame(fitView))
@@ -218,6 +225,7 @@ function attachEditor(): void {
       requestFrame,
       createCard: createBacklogCard,
       fitView,
+      autoArrange: () => void autoArrange(),
       closeEditBox: selection.clear,
       exportHtml: () => void actions.exportHtml(),
     },

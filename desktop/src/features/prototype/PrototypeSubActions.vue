@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Download, History, Layers, Minus, MousePointer2, Play, Plus, SquarePlus } from 'lucide-vue-next'
+import { Download, History, LayoutGrid, Layers, Minus, MousePointer2, Play, Plus, SquarePlus } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -88,6 +88,16 @@ function requestFrame(preset: (typeof DEVICE_PRESETS)[number]): void {
       </button>
       <button type="button" :class="[ICON_BUTTON_CLASSES, IDLE_CLASSES, INK_FOCUS_CLASSES]" :title="t('prototype.zoomIn')" :aria-label="t('prototype.zoomIn')" @click="editor.zoomBy(ZOOM_STEP)">
         <UiIcon :icon="Plus" :size="13" />
+      </button>
+      <button
+        type="button"
+        :class="[ICON_BUTTON_CLASSES, IDLE_CLASSES, INK_FOCUS_CLASSES]"
+        :title="t('prototype.autoArrange')"
+        :aria-label="t('prototype.autoArrange')"
+        data-testid="prototype-auto-arrange"
+        @click="editor.actions?.autoArrange()"
+      >
+        <UiIcon :icon="LayoutGrid" :size="13" />
       </button>
     </div>
 

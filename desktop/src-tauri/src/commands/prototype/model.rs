@@ -137,13 +137,53 @@ fn default_schema_version() -> i32 {
     1
 }
 
-// Espaço entre frames vizinhos no canvas; o frontend usa o mesmo valor para posicionar frames antigos.
-pub(super) const FRAME_GAP: i32 = 40;
+// Espaço entre frames vizinhos no canvas; o frontend usa o mesmo valor para posicionar e auto-organizar telas.
+pub(super) const FRAME_GAP: i32 = 96;
+pub(super) const FRAME_GAP_Y: i32 = 88;
+pub(super) const FRAME_HEADER_HEIGHT: i32 = 38;
+const MAX_ROW_WIDTH: i32 = 2400;
+
+fn frames_overlap(ax: i32, ay: i32, aw: i32, ah: i32, other: &PrototypeFrame) -> bool {
+    let a_bottom = ay + ah + FRAME_HEADER_HEIGHT;
+    let b_bottom = other.y + other.height + FRAME_HEADER_HEIGHT;
+    ax < other.x + other.width + FRAME_GAP / 2
+        && ax + aw + FRAME_GAP / 2 > other.x
+        && ay < b_bottom
+        && a_bottom > other.y
+}
 
 impl PrototypeDocument {
-    // Frame novo sem posição entra à direita do último, em vez de cair por cima do primeiro em (0, 0).
-    pub(super) fn next_free_x(&self) -> i32 {
-        self.frames.iter().map(|f| f.x + f.width + FRAME_GAP).max().unwrap_or(0)
+    // Frame novo sem posição entra na linha atual até MAX_ROW_WIDTH, ou abre nova linha abaixo sem sobrepor ninguém.
+    pub(super) fn next_free_position(&self, width: i32, height: i32) -> (i32, i32) {
+        if self.frames.is_empty() {
+            return (0, 0);
+        }
+        let max_bottom = self
+            .frames
+            .iter()
+            .map(|f| f.y + f.height + FRAME_HEADER_HEIGHT)
+            .max()
+            .unwrap_or(0);
+        let row_y = self.frames.iter().map(|f| f.y).max().unwrap_or(0);
+        let row_next_x = self
+            .frames
+            .iter()
+            .filter(|f| (f.y - row_y).abs() <= FRAME_HEADER_HEIGHT)
+            .map(|f| f.x + f.width + FRAME_GAP)
+            .max()
+            .unwrap_or(0);
+        let (x, mut y) = if row_next_x + width <= MAX_ROW_WIDTH {
+            (row_next_x, row_y)
+        } else {
+            (0, max_bottom + FRAME_GAP_Y)
+        };
+        for _ in 0..=self.frames.len() {
+            let Some(blocker) = self.frames.iter().find(|f| frames_overlap(x, y, width, height, f)) else {
+                break;
+            };
+            y = blocker.y + blocker.height + FRAME_HEADER_HEIGHT + FRAME_GAP_Y;
+        }
+        (x, y)
     }
 
     pub(super) fn frame_mut(&mut self, locale: Locale, frame_id: &str) -> Result<&mut PrototypeFrame, String> {

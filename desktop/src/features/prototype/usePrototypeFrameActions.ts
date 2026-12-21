@@ -74,6 +74,17 @@ export function usePrototypeFrameActions(ctx: FrameActionsContext) {
     return writeFrame({ frameId: frame.id, title: frame.title, x: position.x, y: position.y })
   }
 
+  async function arrangeFrames(positions: Map<string, { x: number; y: number }>): Promise<number> {
+    let moved = 0
+    for (const frame of ctx.proto.value.frames) {
+      const next = positions.get(frame.id)
+      if (!next || (frame.x === next.x && frame.y === next.y)) continue
+      await writeFrame({ frameId: frame.id, title: frame.title, x: next.x, y: next.y })
+      moved += 1
+    }
+    return moved
+  }
+
   function duplicateFrame(frameId: string): Promise<void> {
     const frame = frameOf(frameId)
     if (!frame) return Promise.resolve()
@@ -143,6 +154,7 @@ export function usePrototypeFrameActions(ctx: FrameActionsContext) {
     savingCode,
     resizeFrame,
     moveFrame,
+    arrangeFrames,
     duplicateFrame,
     removeFrame,
     saveCode,

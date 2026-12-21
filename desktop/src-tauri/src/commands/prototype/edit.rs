@@ -185,14 +185,14 @@ fn apply_frame_fields(frame: &mut PrototypeFrame, args: &PrototypePutFrameArgs) 
 }
 
 impl PrototypeFrame {
-    fn from_put(args: &PrototypePutFrameArgs, next_x: i32) -> Self {
+    fn from_put(args: &PrototypePutFrameArgs, fallback_pos: (i32, i32)) -> Self {
         Self {
             id: args.frame_id.clone(),
             title: args.title.clone(),
             width: args.width.unwrap_or_else(default_width),
             height: args.height.unwrap_or_else(default_height),
-            x: args.x.unwrap_or(next_x),
-            y: args.y.unwrap_or(0),
+            x: args.x.unwrap_or(fallback_pos.0),
+            y: args.y.unwrap_or(fallback_pos.1),
             revision: 1,
             root_ids: Vec::new(),
             nodes: BTreeMap::new(),
@@ -217,8 +217,10 @@ pub(crate) fn prototype_put_frame_exec(app: &AppHandle, args: PrototypePutFrameA
             return Err(format(locale, "prototype.errors.tooManyFrames", &[("limit", &MAX_FRAMES.to_string())]));
         }
         None => {
-            let next_x = proto.next_free_x();
-            proto.frames.push(PrototypeFrame::from_put(&args, next_x));
+            let width = args.width.unwrap_or_else(default_width);
+            let height = args.height.unwrap_or_else(default_height);
+            let fallback_pos = proto.next_free_position(width, height);
+            proto.frames.push(PrototypeFrame::from_put(&args, fallback_pos));
         }
     }
     let frame_ids = proto.frame_ids();

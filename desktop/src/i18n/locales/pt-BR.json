@@ -152,7 +152,9 @@
     },
     "toolSelect": "Selecionar (Shift/Ctrl soma à seleção)",
     "selectedCount": "{count} elementos",
-    "fitView": "Ajustar à tela"
+    "fitView": "Ajustar à tela",
+    "autoArrange": "Auto-organizar telas",
+    "autoArranged": "Telas reorganizadas com espaçamento"
   },
   "workspaceTree": {
     "toggleLabel": "Painel do projeto",

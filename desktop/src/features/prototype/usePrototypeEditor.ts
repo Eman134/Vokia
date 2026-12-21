@@ -14,6 +14,7 @@ export interface PrototypeEditorActions {
   requestFrame: (preset: DevicePreset) => void
   createCard: () => void
   fitView: () => void
+  autoArrange: () => void
   closeEditBox: () => void
   exportHtml: () => void
 }
