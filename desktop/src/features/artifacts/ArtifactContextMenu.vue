@@ -6,6 +6,7 @@ const props = defineProps<{
   x: number
   y: number
   canEdit: boolean
+  canRename?: boolean
   archived: boolean
 }>()
 
@@ -13,6 +14,7 @@ const emit = defineEmits<{
   close: []
   open: []
   copyMention: []
+  rename: []
   edit: []
   export: []
   archive: []
@@ -85,6 +87,20 @@ onUnmounted(() => {
           <path d="M10.75 8v1.25a1.75 1.75 0 0 0 3.5 0V8a6.25 6.25 0 1 0-2.5 5" />
         </svg>
         <span>{{ t('artifacts.contextMenu.copyMention') }}</span>
+      </button>
+
+      <button
+        v-if="canRename"
+        type="button"
+        role="menuitem"
+        class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-caption text-ink transition hover:bg-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
+        @click="emit('rename')"
+      >
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-muted" aria-hidden="true">
+          <path d="M2.5 12.5h11" />
+          <path d="M10.5 2.5a1.5 1.5 0 0 1 2 2L6 11l-2.5.5.5-2.5Z" />
+        </svg>
+        <span>{{ t('artifacts.contextMenu.rename') }}</span>
       </button>
 
       <button

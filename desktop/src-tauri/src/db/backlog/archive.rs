@@ -142,6 +142,10 @@ impl Db {
             params![project_id, plan_id, item_id],
         )?;
         delete_artifact(&tx, project_id, &item_id)?;
+        tx.execute(
+            "UPDATE backlog_items SET plan = NULL, plan_note = NULL WHERE project_id = ?1 AND id = ?2",
+            params![project_id, item_id],
+        )?;
         refresh_children(&tx, project_id, &item_id)?;
         tx.commit()?;
         Ok(())

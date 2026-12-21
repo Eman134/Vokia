@@ -129,13 +129,17 @@ pub(crate) fn update_artifact_exec(
 pub(crate) fn delete_artifact_exec(app: &AppHandle, args: ArtifactRefArgs) -> Result<(), String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    let deleted = if args.id.starts_with(PLAN_ID_PREFIX) {
+    let is_plan = args.id.starts_with(PLAN_ID_PREFIX);
+    let deleted = if is_plan {
         db.delete_plan_cascade(args.project_id, &args.id)
     } else {
         db.delete_artifact_document(args.project_id, &args.id)
     };
     deleted.map_err(|error| error.to_string())?;
     notify_artifacts_changed(app, args.project_id);
+    if is_plan {
+        let _ = crate::orchestrator::emit_backlog_changed(app, args.project_id);
+    }
     Ok(())
 }
 
