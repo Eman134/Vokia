@@ -171,6 +171,29 @@ pub(super) fn category_of(name: &str, input: &Value) -> ToolCategory {
     }
 }
 
+pub(super) fn shell_target(input: &Value) -> Option<String> {
+    if let Some(commands) = input.get("commands").and_then(Value::as_array) {
+        let non_empty: Vec<String> = commands
+            .iter()
+            .filter_map(Value::as_str)
+            .map(|cmd| cmd.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|cmd| !cmd.is_empty())
+            .collect();
+        if let Some(first) = non_empty.first() {
+            return Some(if non_empty.len() > 1 {
+                format!("{first} (+{})", non_empty.len() - 1)
+            } else {
+                first.clone()
+            });
+        }
+    }
+    input
+        .get("command")
+        .and_then(Value::as_str)
+        .map(|cmd| cmd.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|cmd| !cmd.is_empty())
+}
+
 pub(super) fn target_of<'a>(name: &str, input: &'a Value) -> Cow<'a, str> {
     if let Some((command, args)) = app_command(name, input) {
         if command == "web_search" {
@@ -179,6 +202,12 @@ pub(super) fn target_of<'a>(name: &str, input: &'a Value) -> Cow<'a, str> {
             }
         }
         return Cow::Owned(command);
+    }
+    if name
+        .strip_prefix(VOKIA_TOOL_PREFIX)
+        .is_some_and(|bare| bare.eq_ignore_ascii_case("shell"))
+    {
+        return Cow::Owned(shell_target(input).unwrap_or_default());
     }
     let field = match name.to_ascii_lowercase().as_str() {
         "read" | "edit" | "multiedit" | "write" => "file_path",

@@ -39,10 +39,52 @@ function targetText(tool: ToolActivity): string | undefined {
   return tool.target || undefined
 }
 
+const VOKIA_SHELL_COMMAND = 'shell'
+const SHELL_COMMANDS_ARRAY_RE = /commands=\[([\s\S]*?)\]/
+const SHELL_COMMAND_ITEM_RE = /"((?:\\.|[^"\\])*)"/g
+const SHELL_SINGLE_COMMAND_RE = /\bcommand=([^\n]+)/
+
+function unescapeJsonString(value: string): string {
+  return value.replace(/\\"/g, '"').replace(/\\\\/g, '\\')
+}
+
+// Recupera o comando executado pela tool `shell` do Vokia a partir de `target` ou do resumo `args` já salvo.
+function shellCommandOf(tool: ToolActivity): string | undefined {
+  const target = tool.target.trim()
+  if (target) return target
+  const args = tool.args?.trim()
+  if (!args) return undefined
+  const batch = SHELL_COMMANDS_ARRAY_RE.exec(args)
+  if (batch) {
+    const items = Array.from(batch[1].matchAll(SHELL_COMMAND_ITEM_RE), (match) => unescapeJsonString(match[1]).trim()).filter(Boolean)
+    if (items.length > 0) {
+      return items.length > 1 ? `${items[0]} (+${items.length - 1})` : items[0]
+    }
+  }
+  const single = SHELL_SINGLE_COMMAND_RE.exec(args)?.[1]?.trim()
+  return single || undefined
+}
+
+function vokiaShellRow(tool: ToolActivity, fn: string, phase: ToolPhase, failed: boolean): ActivityRowModel {
+  const command = shellCommandOf(tool)
+  return {
+    id: tool.callId,
+    icon: 'command',
+    verb: t(`activity.mcp.vokiaShell.${phase}`),
+    chip: command ? undefined : plainChip(fn, tool.name),
+    command,
+    groupKey: command ? `vokia-shell:${command}` : undefined,
+    failed,
+  }
+}
+
 function vokiaToolRow(tool: ToolActivity, fn: string, command: string, phase: ToolPhase, failed: boolean): ActivityRowModel {
   const base = { id: tool.callId, failed }
   if (command === DELEGATE_COMMAND) {
     return { ...base, icon: 'agent', verb: t(`activity.mcp.vokiaDelegate.${phase}`), chip: tool.target ? plainChip(tool.target) : undefined }
+  }
+  if (command === VOKIA_SHELL_COMMAND) {
+    return vokiaShellRow(tool, fn, phase, failed)
   }
   if (CRITERION_COMMANDS.has(command)) {
     return { ...base, icon: 'check', verb: t(`activity.vokiaCommands.set_criterion.${phase}`), text: targetText(tool) }
@@ -53,7 +95,9 @@ function vokiaToolRow(tool: ToolActivity, fn: string, command: string, phase: To
     const chip = tool.target ? plainChip(tool.target) : defaultChip ? plainChip(defaultChip, tool.name) : undefined
     return { ...base, icon: spec.icon, verb: vokiaCommandVerb(command, tool.status), chip }
   }
-  return { ...base, icon: ROW_ICON.app, verb: t(`activity.mcp.vokiaTool.${phase}`), chip: plainChip(fn, tool.target || tool.name), text: targetText(tool) }
+  const detail = tool.target || tool.args || undefined
+  const title = detail ? `${tool.name} · ${detail}` : tool.name
+  return { ...base, icon: ROW_ICON.app, verb: t(`activity.mcp.vokiaTool.${phase}`), chip: plainChip(fn, title), meta: tool.args ? undefined : targetText(tool) }
 }
 
 // Devolve null quando a ferramenta não é MCP: a linha então segue o caminho comum.

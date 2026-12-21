@@ -3437,6 +3437,11 @@
         "done": "Delegated via MCP",
         "failed": "Tried to delegate via MCP"
       },
+      "vokiaShell": {
+        "running": "Running via Vokia shell",
+        "done": "Ran via Vokia shell",
+        "failed": "Vokia shell failed"
+      },
       "vokiaTool": {
         "running": "Using Vokia tool",
         "done": "Used Vokia tool",
