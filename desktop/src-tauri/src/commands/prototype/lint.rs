@@ -1,8 +1,4 @@
 use crate::i18n::{format, Locale};
-
-pub(super) const MAX_FRAMES: usize = 24;
-pub(super) const MAX_FRAME_HTML_BYTES: usize = 256 * 1024;
-const NEAR_LIMIT_BYTES: usize = MAX_FRAME_HTML_BYTES * 4 / 5;
 pub(super) const MAX_REPORTED_TAGS: usize = 6;
 
 const VOID_TAGS: &[&str] = &[
@@ -121,7 +117,13 @@ pub(super) fn lint_frame_html(locale: Locale, html: &str, frame_ids: &[String]) 
     }
     for tag in tags.iter().filter(|tag| !tag.closing) {
         if let Some(target) = attr_value(&tag.attrs, "data-go-to") {
-            if !frame_ids.iter().any(|id| id == target) {
+            if target == "frame-design" {
+                let msg = match locale {
+                    Locale::PtBr => "Evite link `data-go-to=\"frame-design\"`: o frame-design é exclusivo do Design System, não uma tela navegável do app.".to_string(),
+                    Locale::EnUs => "Avoid `data-go-to=\"frame-design\"`: frame-design is strictly for the Design System, not a navigable app screen.".to_string(),
+                };
+                warnings.push(msg);
+            } else if !frame_ids.iter().any(|id| id == target) {
                 warnings.push(format(locale, "prototype.lint.missingGoTo", &[("target", target)]));
             }
         }
@@ -134,19 +136,9 @@ pub(super) fn lint_frame_html(locale: Locale, html: &str, frame_ids: &[String]) 
     if dead_anchors > 0 {
         warnings.push(format(locale, "prototype.lint.deadAnchor", &[("count", &dead_anchors.to_string())]));
     }
-    if html.len() > NEAR_LIMIT_BYTES {
-        warnings.push(format(locale, "prototype.lint.nearLimit", &[("bytes", &html.len().to_string()), ("limit", &MAX_FRAME_HTML_BYTES.to_string())]));
-    }
     warnings
 }
 
-pub(super) fn ensure_frame_size(locale: Locale, frame_id: &str, html: &str) -> Result<(), String> {
-    if html.len() > MAX_FRAME_HTML_BYTES {
-        return Err(format(
-            locale,
-            "prototype.errors.frameTooLarge",
-            &[("frameId", frame_id), ("bytes", &html.len().to_string()), ("limit", &MAX_FRAME_HTML_BYTES.to_string())],
-        ));
-    }
+pub(super) fn ensure_frame_size(_locale: Locale, _frame_id: &str, _html: &str) -> Result<(), String> {
     Ok(())
 }

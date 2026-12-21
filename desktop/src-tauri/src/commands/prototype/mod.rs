@@ -9,6 +9,7 @@ mod layers;
 mod lint;
 mod model;
 mod patch;
+mod storage;
 mod turns;
 mod tauri_commands;
 

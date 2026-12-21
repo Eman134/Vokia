@@ -54,6 +54,8 @@ export interface PrototypeDocument {
   comments: PrototypeComment[]
   // Nome -> data URI; o HTML usa `asset:<nome>`.
   assets: Record<string, string>
+  // Nome -> HTML reutilizável; gravado em components/<Nome>.html e expandido via <v-component name="...">.
+  components: Record<string, string>
 }
 
 // Frame com as variáveis --p-* e os componentes base; o backend o cria em todo protótipo novo.
@@ -129,6 +131,7 @@ export function defaultPrototypeDocument(): PrototypeDocument {
     tokens: { ...DEFAULT_TOKENS },
     comments: [],
     assets: {},
+    components: {},
     frames: [
       {
         id: 'frame-main',
@@ -176,6 +179,7 @@ export function parsePrototypeBody(body: string | undefined | null, title = 'Mai
       frames,
       comments: Array.isArray(parsed.comments) ? parsed.comments : [],
       assets: parsed.assets && typeof parsed.assets === 'object' ? parsed.assets : {},
+      components: parsed.components && typeof parsed.components === 'object' ? parsed.components : {},
     }
   } catch {
     return body.trimStart().startsWith('<') ? documentFromRawHtml(body, title) : defaultPrototypeDocument()

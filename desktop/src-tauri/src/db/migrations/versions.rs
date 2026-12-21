@@ -321,6 +321,41 @@ pub(super) fn migrate_v41_artifact_version_turns(tx: &Transaction) -> rusqlite::
     ensure_column(tx, "artifact_versions", "turn_response", "TEXT")
 }
 
+// Remove o limite de 100.000 caracteres especificamente para protótipos (frames HTML/SVG/imagens).
+pub(super) fn migrate_v42_unlimited_prototype_body(tx: &Transaction) -> rusqlite::Result<()> {
+    let sql: String = tx.query_row(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'artifact_documents'",
+        [],
+        |row| row.get(0),
+    )?;
+    if sql.contains("kind = 'prototipo' OR length(body)") {
+        return Ok(());
+    }
+    tx.execute_batch("ALTER TABLE artifact_documents RENAME TO artifact_documents_v42_legacy;")?;
+    tx.execute_batch(ARTIFACT_DOCUMENTS_SCHEMA)?;
+    ensure_column(tx, "artifact_documents", "file_path", "TEXT")?;
+    ensure_column(tx, "artifact_documents", "item_id", "TEXT")?;
+    ensure_column(tx, "artifact_documents", "execution_id", "INTEGER")?;
+    ensure_column(tx, "artifact_documents", "group_id", "TEXT")?;
+    ensure_column(tx, "artifact_documents", "archived_at", "INTEGER")?;
+    ensure_column(tx, "artifact_documents", "tabs", "TEXT NOT NULL DEFAULT '[]'")?;
+    tx.execute_batch(
+        "INSERT INTO artifact_documents
+         (project_id, id, kind, seq, title, summary, body, file_path, tags, tabs, author, item_id, execution_id, group_id, archived_at, created_at, updated_at)
+         SELECT project_id, id, kind, seq, title, summary, body, file_path, tags, tabs, author, item_id, execution_id, group_id, archived_at, created_at, updated_at
+         FROM artifact_documents_v42_legacy;
+         DROP TABLE artifact_documents_v42_legacy;
+         CREATE INDEX IF NOT EXISTS artifact_documents_by_item ON artifact_documents(project_id, item_id);
+         DROP TABLE IF EXISTS search_artifacts_fts;",
+    )?;
+    super::search_fts::ensure_fts_index(
+        tx,
+        "search_artifacts_fts",
+        super::search_sql::SEARCH_ARTIFACTS_FTS_SQL,
+        super::search_sql::SEARCH_ARTIFACTS_BACKFILL_SQL,
+    )
+}
+
 pub(super) fn migrate_v39_memory_category(tx: &Transaction) -> rusqlite::Result<()> {
     ensure_column(tx, "project_memories", "category", "TEXT")?;
     ensure_column(tx, "learning_suggestions", "category", "TEXT")

@@ -59,6 +59,26 @@ export function prototypeThemeCss(proto: Pick<PrototypeDocument, 'tokens' | 'fra
   return `${tokenCssBlock(proto.tokens)}\n${DESIGN_TOKENS_RE.exec(design)?.[1]?.trim() ?? ''}`
 }
 
+const COMPONENT_TAG_RE = /<v-component\b([^>]*?)(?:\/>|>([\s\S]*?)<\/v-component>)/gi
+const ATTR_RE = /([a-zA-Z0-9_-]+)\s*=\s*"([^"]*)"/g
+
+// Expande <v-component name="TabBar" active="home">slot</v-component> com {{prop}} e {{slot}}.
+export function expandPrototypeComponents(html: string, components: Record<string, string> = {}, depth = 0): string {
+  if (depth > 4 || Object.keys(components).length === 0 || !html.includes('<v-component')) return html
+  return html.replace(COMPONENT_TAG_RE, (raw, attrsText: string, slot: string | undefined) => {
+    const props: Record<string, string> = {}
+    for (const match of attrsText.matchAll(ATTR_RE)) {
+      props[match[1]!] = match[2]!
+    }
+    const name = props.name
+    const template = name ? components[name] : undefined
+    if (!template) return raw
+    let rendered = template.replace(/\{\{\s*slot\s*\}\}/g, slot ?? '')
+    rendered = rendered.replace(/\{\{\s*([a-zA-Z0-9_-]+)\s*\}\}/g, (_, key: string) => props[key] ?? '')
+    return expandPrototypeComponents(rendered, components, depth + 1)
+  })
+}
+
 export function inlineAssets(html: string, assets: Record<string, string>): string {
   return Object.entries(assets).reduce((acc, [name, data]) => acc.split(`${ASSET_PREFIX}${name}`).join(data), html)
 }

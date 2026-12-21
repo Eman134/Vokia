@@ -131,6 +131,9 @@ pub struct PrototypeDocument {
     // Nome -> data URI; o HTML referencia como `asset:<nome>`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub assets: BTreeMap<String, String>,
+    // Nome -> HTML do componente reutilizável; gravado em components/<Nome>.html e expandido no render.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub components: BTreeMap<String, String>,
 }
 
 fn default_schema_version() -> i32 {
@@ -211,6 +214,11 @@ pub(super) fn load_prototype(
     if doc.kind != KIND_PROTOTYPE {
         return Err(format(locale, "prototype.errors.wrongKind", &[("id", id), ("kind", &doc.kind)]));
     }
+    if let Some(ref file_path) = doc.file_path {
+        if let Some(from_disk) = super::storage::read_prototype_files(std::path::Path::new(file_path)) {
+            return Ok((doc, from_disk));
+        }
+    }
     let proto: PrototypeDocument = serde_json::from_str(&normalize_prototype_body(&doc.title, &doc.body))
         .map_err(|err| format(locale, "prototype.errors.invalidJson", &[("id", id), ("error", &err.to_string())]))?;
     Ok((doc, proto))
@@ -237,9 +245,19 @@ pub(super) fn save_prototype(
     write: PrototypeWrite<'_>,
     proto: &PrototypeDocument,
 ) -> Result<ArtifactDocument, String> {
+    let manifest_path = super::storage::write_prototype_files(app, write.project_id, write.id, proto)?;
+    let manifest_str = manifest_path.to_string_lossy().into_owned();
     let body = serde_json::to_string(proto).map_err(|e| e.to_string())?;
     let updated = db
-        .update_artifact_document(write.project_id, write.id, ArtifactDocumentPatch { body: Some(body), ..Default::default() })
+        .update_artifact_document(
+            write.project_id,
+            write.id,
+            ArtifactDocumentPatch {
+                body: Some(body),
+                file_path: Some(manifest_str),
+                ..Default::default()
+            },
+        )
         .map_err(|e| e.to_string())?;
     announce_change(app, &write, proto);
     Ok(updated)

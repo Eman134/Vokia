@@ -46,7 +46,7 @@ function linksOf(proto: PrototypeDocument): { from: string; to: string }[] {
   const ids = new Set(proto.frames.map((frame) => frame.id))
   return proto.frames.flatMap((frame) => {
     const targets = new Set(Array.from((frame.html ?? '').matchAll(GO_TO_RE), (match) => match[1]!))
-    return [...targets].filter((target) => target !== frame.id && ids.has(target)).map((to) => ({ from: frame.id, to }))
+    return [...targets].filter((target) => target !== frame.id && target !== 'frame-design' && ids.has(target)).map((to) => ({ from: frame.id, to }))
   })
 }
 

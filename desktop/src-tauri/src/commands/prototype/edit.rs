@@ -7,7 +7,7 @@ use crate::db::{ArtifactDocument, DbState};
 use crate::i18n::{format, locale_from_app, Locale};
 
 use super::history::snapshot_before_write;
-use super::lint::{ensure_frame_size, lint_frame_html, MAX_FRAMES};
+use super::lint::{ensure_frame_size, lint_frame_html};
 use super::model::{
     default_height, default_width, load_prototype, save_prototype, PrototypeDocument, PrototypeFrame, PrototypeNode,
     PrototypeTokens, PrototypeWrite,
@@ -213,12 +213,8 @@ pub(crate) fn prototype_put_frame_exec(app: &AppHandle, args: PrototypePutFrameA
         }
         ensure_frame_size(locale, &args.frame_id, html)?;
     }
-    let frame_count = proto.frames.len();
     match proto.frames.iter_mut().find(|f| f.id == args.frame_id) {
         Some(frame) => apply_frame_fields(frame, &args),
-        None if frame_count >= MAX_FRAMES => {
-            return Err(format(locale, "prototype.errors.tooManyFrames", &[("limit", &MAX_FRAMES.to_string())]));
-        }
         None => {
             let width = args.width.unwrap_or_else(default_width);
             let height = args.height.unwrap_or_else(default_height);

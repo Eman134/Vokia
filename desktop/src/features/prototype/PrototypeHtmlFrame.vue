@@ -6,7 +6,7 @@ import UiIcon from '../../ui/UiIcon.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { requestFrame } from './frameChannel'
 import { assembleDelays, type AssemblePiece } from './prototypeAssemble'
-import { buildPrototypeSrcdoc, inlineAssets, scriptsOf, type FrameSelectEvent, type HtmlElementSelection } from './prototypeHtmlBridge'
+import { buildPrototypeSrcdoc, expandPrototypeComponents, inlineAssets, scriptsOf, type FrameSelectEvent, type HtmlElementSelection } from './prototypeHtmlBridge'
 import { DEVICE_PRESETS, type PrototypeDevice, type PrototypeFrame } from './prototypeTypes'
 import type { PrototypeTool } from './usePrototypeEditor'
 import { usePrototypeLive } from './usePrototypeLive'
@@ -17,6 +17,7 @@ const props = defineProps<{
   animate: boolean
   themeCss: string
   assets: Record<string, string>
+  components?: Record<string, string>
   tool: PrototypeTool
   highlighted: boolean
   dragging: boolean
@@ -46,7 +47,7 @@ const assembling = ref(false)
 const live = usePrototypeLive()
 let assemblyRun = 0
 
-const html = computed(() => inlineAssets(props.frame.html ?? '', props.assets))
+const html = computed(() => inlineAssets(expandPrototypeComponents(props.frame.html ?? '', props.components), props.assets))
 const srcdoc = ref(buildPrototypeSrcdoc(props.frame.id, html.value, props.themeCss))
 let loadedScripts = scriptsOf(html.value)
 

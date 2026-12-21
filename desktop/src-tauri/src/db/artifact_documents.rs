@@ -166,7 +166,9 @@ impl Db {
             return Err(DbError::MissingArtifactFilePath);
         }
         check_length("resumo", &summary, SUMMARY_MAX_CHARS)?;
-        check_length("corpo", &body, BODY_MAX_CHARS)?;
+        if kind.kind != KIND_PROTOTYPE {
+            check_length("corpo", &body, BODY_MAX_CHARS)?;
+        }
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
         ensure_project(&tx, project_id)?;
@@ -259,7 +261,9 @@ impl Db {
             None => current.group_id,
         };
         check_length("resumo", &summary, SUMMARY_MAX_CHARS)?;
-        check_length("corpo", &body, BODY_MAX_CHARS)?;
+        if current.kind != KIND_PROTOTYPE {
+            check_length("corpo", &body, BODY_MAX_CHARS)?;
+        }
         tx.execute(
             &format!(
                 "UPDATE artifact_documents SET title = ?3, summary = ?4, body = ?5, file_path = ?6, tags = ?7, tabs = ?8, group_id = ?9, \

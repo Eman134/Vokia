@@ -86,7 +86,7 @@ pub(super) const ARTIFACT_DOCUMENTS_SCHEMA: &str = "
         seq INTEGER NOT NULL,
         title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 200),
         summary TEXT NOT NULL DEFAULT '' CHECK (length(summary) <= 500),
-        body TEXT NOT NULL DEFAULT '' CHECK (length(body) <= 100000),
+        body TEXT NOT NULL DEFAULT '' CHECK (kind = 'prototipo' OR length(body) <= 100000),
         file_path TEXT,
         tags TEXT NOT NULL DEFAULT '[]',
         author TEXT,

@@ -285,6 +285,7 @@ onBeforeUnmount(() => {
               :animate="prefs.prototypeAssembleAnimation"
               :theme-css="themeCss"
               :assets="proto.assets"
+              :components="proto.components"
               :tool="editor.tool"
               :highlighted="selection.frameIds.value.has(frame.id)"
               :dragging="drag.dragging.value !== null"
@@ -309,7 +310,7 @@ onBeforeUnmount(() => {
         <PrototypeStageOverlays
           :cursors="overlays.cursors.value"
           :pins="overlays.pins.value"
-          :links="overlays.links.value"
+          :links="editor.tool === 'interact' ? [] : overlays.links.value"
           :assembly="overlays.assembly.value"
           @resolve="actions.changeComment({ action: 'resolve', commentId: $event })"
           @remove="actions.changeComment({ action: 'delete', commentId: $event })"
