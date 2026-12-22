@@ -1,6 +1,7 @@
 use tauri::{AppHandle, Emitter, Manager, Window, WindowEvent};
 
 use super::attention::{clear_window_flash, refresh_window_attention_visuals};
+use super::tray::sync_tray_visibility;
 use crate::i18n::{self, Locale};
 
 pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
@@ -13,6 +14,7 @@ pub(crate) fn show_main_window(app: &AppHandle) -> tauri::Result<()> {
         window.unminimize()?;
         window.set_focus()?;
         refresh_window_attention_visuals(app);
+        sync_tray_visibility(app)?;
     }
     Ok(())
 }
@@ -20,6 +22,7 @@ pub(crate) fn show_main_window(app: &AppHandle) -> tauri::Result<()> {
 pub(crate) fn hide_main_window(app: &AppHandle) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
         window.hide()?;
+        sync_tray_visibility(app)?;
     }
     Ok(())
 }
@@ -79,11 +82,14 @@ pub(crate) fn handle_main_window_event(window: &Window, event: &WindowEvent) {
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
             if window.emit(CLOSE_REQUESTED_EVENT, ()).is_err() {
-                report_window_error(window.hide());
+                report_window_error(hide_main_window(window.app_handle()));
             }
         }
+        // Minimizar e restaurar só chegam como redimensionamento.
+        WindowEvent::Resized(_) => report_window_error(sync_tray_visibility(window.app_handle())),
         WindowEvent::Focused(true) => {
             clear_window_flash(window);
+            report_window_error(sync_tray_visibility(window.app_handle()));
             let _ = window.emit(
                 crate::commands::workspace_tree::WORKSPACE_TREE_CHANGED_EVENT,
                 (),

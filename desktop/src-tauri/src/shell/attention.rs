@@ -75,6 +75,10 @@ pub(crate) fn refresh_window_attention_visuals(app: &AppHandle) {
     apply_window_overlay(app, active);
 }
 
+pub(super) fn refresh_tray_badge(app: &AppHandle) {
+    apply_tray_badge(app, needs_user_action(app));
+}
+
 pub(crate) fn clear_window_flash(window: &Window) {
     let _ = window.request_user_attention(None);
 }
