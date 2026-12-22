@@ -7,7 +7,7 @@ export function readStoredBoolean(key: string): boolean {
   }
 }
 
-export function readStoredNumber(key: string, fallback: number, min: number, max: number): number {
+export function readStoredNumber<T>(key: string, fallback: T, min: number, max: number): number | T {
   try {
     const raw = Number(localStorage.getItem(key))
     if (Number.isFinite(raw) && raw >= min && raw <= max) return raw
@@ -15,6 +15,14 @@ export function readStoredNumber(key: string, fallback: number, min: number, max
     // Sem acesso ao localStorage.
   }
   return fallback
+}
+
+export function removeStored(key: string): void {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // Ignora erro de armazenamento.
+  }
 }
 
 export function writeStored(key: string, value: string): void {

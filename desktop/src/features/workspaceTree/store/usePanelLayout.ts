@@ -1,12 +1,19 @@
 import { ref, type ComputedRef } from 'vue'
-import { readStoredBoolean, readStoredNumber, writeStored } from './storedPreference'
+import { readStoredBoolean, readStoredNumber, removeStored, writeStored } from './storedPreference'
 
 const PINNED_KEY = 'vokia.workspaceTree.pinned'
-const WIDTH_KEY = 'vokia.workspaceTree.width'
+const MANUAL_WIDTH_KEY = 'vokia.workspaceTree.manualWidth'
 const COMPACT_KEY = 'vokia.workspaceTree.compact'
-const DEFAULT_WIDTH = 276
 const MIN_WIDTH = 220
-const MAX_WIDTH = 480
+const AUTO_MAX_WIDTH = 320
+const MANUAL_MAX_WIDTH = 480
+
+// Sem largura manual, o painel acompanha o maior nome visível e recorta o que passar do limite.
+export const AUTO_WIDTH_STYLE = {
+  width: 'max-content',
+  minWidth: `${MIN_WIDTH}px`,
+  maxWidth: `min(${AUTO_MAX_WIDTH}px, 45vw)`,
+}
 
 // Fixado, o painel fica ao lado do conteúdo; solto, ele abre como popup e fecha ao perder o foco.
 // Em modo compacto, exibe apenas uma barrinha lateral (~46px) para preservar espaço ao visualizar artefatos.
@@ -14,7 +21,7 @@ export function usePanelLayout(available: ComputedRef<boolean>) {
   const pinned = ref(readStoredBoolean(PINNED_KEY))
   const open = ref(pinned.value)
   const compact = ref(readStoredBoolean(COMPACT_KEY))
-  const width = ref(readStoredNumber(WIDTH_KEY, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH))
+  const width = ref(readStoredNumber(MANUAL_WIDTH_KEY, null, MIN_WIDTH, MANUAL_MAX_WIDTH))
 
   function setPinned(next: boolean): void {
     pinned.value = next
@@ -29,8 +36,13 @@ export function usePanelLayout(available: ComputedRef<boolean>) {
   }
 
   function setWidth(next: number): void {
-    width.value = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(next)))
-    writeStored(WIDTH_KEY, String(width.value))
+    width.value = Math.max(MIN_WIDTH, Math.min(MANUAL_MAX_WIDTH, Math.round(next)))
+    writeStored(MANUAL_WIDTH_KEY, String(width.value))
+  }
+
+  function resetWidth(): void {
+    width.value = null
+    removeStored(MANUAL_WIDTH_KEY)
   }
 
   function toggleOpen(): void {
@@ -62,5 +74,5 @@ export function usePanelLayout(available: ComputedRef<boolean>) {
     if (!pinned.value && !compact.value) open.value = false
   }
 
-  return { pinned, open, compact, width, setPinned, setCompact, setWidth, toggleOpen, collapseToEdge, closePopup }
+  return { pinned, open, compact, width, setPinned, setCompact, setWidth, resetWidth, toggleOpen, collapseToEdge, closePopup }
 }

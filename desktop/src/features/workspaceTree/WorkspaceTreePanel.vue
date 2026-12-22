@@ -13,6 +13,7 @@ import { OPEN_ARTIFACT_CONTEXT_MENU, OPEN_TREE_CONTEXT_MENU, TREE_LIST_CONTAINER
 import { usePanelResize } from './panel/usePanelResize'
 import { usePopupDismiss } from './panel/usePopupDismiss'
 import WorkspaceSearchResults from './panel/WorkspaceSearchResults.vue'
+import { AUTO_WIDTH_STYLE } from './store/usePanelLayout'
 import { useWorkspaceTree } from './useWorkspaceTree'
 import WorkspaceTreeNode from './WorkspaceTreeNode.vue'
 
@@ -32,6 +33,8 @@ provide(TREE_LIST_CONTAINER, treeContainer)
 provide(OPEN_TREE_CONTEXT_MENU, (event, target) => void contextMenu.value?.openAt(event, target))
 provide(OPEN_ARTIFACT_CONTEXT_MENU, (event, document) => artifactMenu.value?.openAt(event, document))
 
+const widthStyle = computed(() => (tree.width === null ? AUTO_WIDTH_STYLE : { width: `${tree.width}px` }))
+
 const rootEntries = computed(() => {
   const list = tree.childrenByDir[''] ?? []
   const query = tree.filterQuery.trim().toLowerCase()
@@ -46,10 +49,11 @@ function onFilterKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <aside v-if="tree.visible" ref="panel" data-testid="workspace-tree-panel" :style="{ width: `${tree.width}px` }" :class="tree.pinned ? PINNED_CLASSES : POPUP_CLASSES">
-    <div v-if="tree.pinned" class="absolute top-0 bottom-0 left-0 z-10 w-1 cursor-col-resize hover:bg-accent/40" aria-hidden="true" @pointerdown="startResize" />
+  <aside v-if="tree.visible" ref="panel" data-testid="workspace-tree-panel" :style="widthStyle" :class="tree.pinned ? PINNED_CLASSES : POPUP_CLASSES">
+    <div v-if="tree.pinned" class="absolute top-0 bottom-0 left-0 z-10 w-1 cursor-col-resize hover:bg-accent/40" aria-hidden="true" @pointerdown="startResize" @dblclick="tree.resetWidth" />
 
-    <TreePanelHeader />
+    <!-- `w-0 min-w-full`: cabeçalho e trechos de busca não ditam a largura automática. -->
+    <TreePanelHeader class="w-0 min-w-full" />
 
     <div class="border-b border-line px-2 py-1.5">
       <input
@@ -73,7 +77,9 @@ function onFilterKeydown(event: KeyboardEvent): void {
     >
       <p v-if="tree.dirError" class="px-3 py-2 text-caption text-danger">{{ tree.dirError }}</p>
       <ChangedFilesList v-else-if="tree.onlyChanged" />
-      <WorkspaceSearchResults v-else-if="tree.filterQuery.trim().length >= 2" :query="tree.filterQuery" />
+      <div v-else-if="tree.filterQuery.trim().length >= 2" class="w-0 min-w-full">
+        <WorkspaceSearchResults :query="tree.filterQuery" />
+      </div>
       <template v-else>
         <p v-if="rootEntries.length === 0" class="px-3 py-4 text-center text-caption text-muted">{{ t('workspaceTree.emptyDir') }}</p>
         <WorkspaceTreeNode v-for="entry in rootEntries" v-else :key="entry.relativePath" :entry="entry" :depth="0" :filter="tree.filterQuery" />

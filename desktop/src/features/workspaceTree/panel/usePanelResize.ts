@@ -10,7 +10,8 @@ export function usePanelResize() {
     if (!tree.pinned) return
     event.preventDefault()
     const startX = event.clientX
-    const startWidth = tree.width
+    // No modo automático não há largura guardada: parte da que está na tela.
+    const startWidth = (event.currentTarget as HTMLElement).parentElement!.offsetWidth
     const onMove = (move: PointerEvent) => tree.setWidth(startWidth + startX - move.clientX)
     stop = () => {
       window.removeEventListener('pointermove', onMove)

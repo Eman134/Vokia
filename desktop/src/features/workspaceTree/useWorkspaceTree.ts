@@ -311,6 +311,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     setPinned: panel.setPinned,
     setCompact: panel.setCompact,
     setWidth: panel.setWidth,
+    resetWidth: panel.resetWidth,
     toggleOpen: panel.toggleOpen,
     collapseToEdge: panel.collapseToEdge,
     closePopup: panel.closePopup,

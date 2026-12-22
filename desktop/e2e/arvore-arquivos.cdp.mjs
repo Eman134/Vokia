@@ -198,7 +198,7 @@ async function checkFileDrag() {
 }
 
 async function checkResize() {
-  const before = await evaluate(`${TREE_JS}.width`)
+  const before = await evaluate(`${PANEL}.offsetWidth`)
   const handle = await evaluate(`(() => { const b = ${PANEL}.getBoundingClientRect(); return { x: b.left + 1, y: b.top + b.height / 2 } })()`)
   await mouse('mousePressed', handle, 'left', 1)
   await mouse('mouseMoved', { x: handle.x - RESIZE_DELTA_PX, y: handle.y }, 'left', 1)
@@ -206,7 +206,7 @@ async function checkResize() {
   await sleep(SETTLE_MS)
   const after = await evaluate(`${TREE_JS}.width`)
   check('arrastar a borda fixada alarga o painel', after - before === RESIZE_DELTA_PX, { before, after })
-  await evaluate(`${TREE_JS}.setWidth(${before})`)
+  await evaluate(`${TREE_JS}.resetWidth()`)
 }
 
 async function checkPopupDismiss() {
