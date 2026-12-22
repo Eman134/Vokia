@@ -49,7 +49,7 @@ const conversation = useConversationLabel(overlayPageActive)
 <template>
   <header
     data-tauri-drag-region
-    class="relative z-46 flex h-9 min-h-9 shrink-0 select-none items-center justify-between gap-2 border-b border-line bg-paper pl-3 pr-1.5 md:pl-4"
+    class="relative z-46 flex h-9 min-h-9 shrink-0 select-none items-center justify-between gap-2 border-b border-line bg-paper pl-3 pr-0 md:pl-4"
     data-testid="app-top-bar"
     :aria-label="t('app.topBar.aria')"
   >
@@ -101,7 +101,7 @@ const conversation = useConversationLabel(overlayPageActive)
         {{ terminalsActive ? t('terminal.workspace.title') : pageLabel }}
       </h1>
     </div>
-    <div class="flex shrink-0 items-center gap-0.5">
+    <div class="flex h-full shrink-0 items-center gap-0.5">
       <TerminalWorkspaceActions v-if="terminalsActive" />
       <AwakeMenu />
       <ProjectToolButtons />

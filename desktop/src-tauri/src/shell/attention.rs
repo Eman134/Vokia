@@ -26,7 +26,7 @@ fn needs_user_action(app: &AppHandle) -> bool {
         .decisions
         .lock()
         .is_ok_and(|decisions| !decisions.is_empty());
-    has_decisions || state.permissions.has_any_pending()
+    has_decisions || state.permissions.pending_count() > 0
 }
 
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]

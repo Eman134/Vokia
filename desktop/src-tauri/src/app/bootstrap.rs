@@ -118,30 +118,9 @@ fn restore_persisted_state(app: &App) {
 }
 
 fn restore_awake_from_settings(db: &crate::db::Db, app: &tauri::AppHandle) {
-    let Ok(settings) = db.load_settings() else {
-        return;
-    };
-    let Some(raw) = settings.get("awake_config") else {
-        return;
-    };
-    let Ok(parsed) = serde_json::from_str::<serde_json::Value>(raw) else {
-        return;
-    };
-    let mode = parsed.get("mode").and_then(|v| v.as_str()).unwrap_or("");
-    let should_activate = match mode {
-        "full" => true,
-        "timed" => {
-            let now_ms = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_millis() as f64)
-                .unwrap_or(0.0);
-            parsed
-                .get("expiresAt")
-                .and_then(|v| v.as_f64())
-                .is_some_and(|exp| exp > now_ms)
-        }
-        _ => false,
-    };
+    let mode = crate::awake::AwakeConfig::load(db).mode;
+    // O modo "tasks" depende de haver tarefas, o que só o frontend sabe.
+    let should_activate = matches!(mode.as_str(), "full" | "timed");
     if should_activate {
         if let Some(state) = app.try_state::<crate::state::AppState>() {
             let _ = state.awake.set_active(true);

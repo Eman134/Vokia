@@ -57,34 +57,34 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="ml-1 flex h-full shrink-0 items-center" aria-label="Controles da janela">
+  <div class="ml-1 flex h-full shrink-0 items-stretch" aria-label="Controles da janela">
     <button
       type="button"
       title="Minimizar"
       aria-label="Minimizar"
-      class="inline-flex h-7 w-9 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink"
+      class="inline-flex h-full w-11 cursor-pointer items-center justify-center rounded-none text-muted transition-colors duration-100 hover:bg-hover hover:text-ink"
       @click="minimize"
     >
-      <Minus class="size-3.5" />
+      <Minus class="size-3.5" :stroke-width="1.5" />
     </button>
     <button
       type="button"
       :title="isMaximized ? 'Restaurar' : 'Maximizar'"
       :aria-label="isMaximized ? 'Restaurar' : 'Maximizar'"
-      class="inline-flex h-7 w-9 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink"
+      class="inline-flex h-full w-11 cursor-pointer items-center justify-center rounded-none text-muted transition-colors duration-100 hover:bg-hover hover:text-ink"
       @click="toggleMaximize"
     >
-      <Copy v-if="isMaximized" class="size-3" />
-      <Square v-else class="size-3" />
+      <Copy v-if="isMaximized" class="size-3" :stroke-width="1.5" />
+      <Square v-else class="size-3" :stroke-width="1.5" />
     </button>
     <button
       type="button"
       title="Fechar"
       aria-label="Fechar"
-      class="inline-flex h-7 w-9 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:bg-danger hover:text-white"
+      class="group inline-flex h-full w-11 cursor-pointer items-center justify-center rounded-none text-muted transition-colors duration-100 hover:bg-[#c42b1c] hover:text-[#ffffff]!"
       @click="closeWindow"
     >
-      <X class="size-3.5" />
+      <X class="size-3.5 transition-colors duration-100 group-hover:text-[#ffffff]" :stroke-width="1.6" />
     </button>
   </div>
 </template>

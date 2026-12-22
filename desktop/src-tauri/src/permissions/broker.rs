@@ -269,10 +269,8 @@ impl PermissionBroker {
         })
     }
 
-    pub fn has_any_pending(&self) -> bool {
-        self.pending
-            .lock()
-            .is_ok_and(|pending| !pending.is_empty())
+    pub fn pending_count(&self) -> usize {
+        self.pending.lock().map_or(0, |pending| pending.len())
     }
 
     fn register(

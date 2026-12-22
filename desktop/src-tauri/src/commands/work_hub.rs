@@ -1,7 +1,7 @@
 use serde::Serialize;
 use tauri::State;
 
-use crate::db::DbState;
+use crate::db::{Db, DbState};
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,7 +25,10 @@ pub struct GlobalActiveThread {
 pub fn list_global_active_threads(
     db: State<'_, DbState>,
 ) -> Result<Vec<GlobalActiveThread>, String> {
-    let db = db.require().map_err(|e| e.to_string())?;
+    global_active_threads(db.require().map_err(|e| e.to_string())?)
+}
+
+pub(crate) fn global_active_threads(db: &Db) -> Result<Vec<GlobalActiveThread>, String> {
     let projects = db.list_projects().map_err(|e| e.to_string())?;
     let mut threads = Vec::new();
 

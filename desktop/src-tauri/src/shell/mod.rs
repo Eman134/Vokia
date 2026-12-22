@@ -1,6 +1,8 @@
 mod attention;
 mod notify;
 mod tray;
+mod tray_action;
+mod tray_menu;
 mod window;
 
 pub(crate) use attention::sync_user_attention;
