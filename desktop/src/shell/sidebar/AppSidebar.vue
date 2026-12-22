@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { FolderPlus, Inbox, Search } from 'lucide-vue-next'
+import VokiaBrand from '../../features/brand/VokiaBrand.vue'
 import { useDecisions } from '../../features/decisions/useDecisions'
 import { useGlobalSearch } from '../../features/search/useGlobalSearch'
 import { useFeed } from '../../features/team/useFeed'
@@ -61,6 +62,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
     :style="{ width: `${SIDEBAR_WIDTH}px` }"
     :class="['z-48 flex h-full shrink-0 flex-col border-r border-line bg-paper outline-none', visibility.narrow ? 'fixed inset-y-0 left-0 shadow-paper' : 'relative']"
   >
+    <!-- Mesma altura da barra do topo: a marca ocupa o canto superior esquerdo da janela. -->
+    <div data-tauri-drag-region class="flex h-9 shrink-0 items-center border-b border-line px-3.5" data-testid="sidebar-brand">
+      <VokiaBrand />
+    </div>
     <header class="relative flex h-11 shrink-0 items-center gap-0.5 pr-1.5 pl-2">
       <ProjectSwitcher />
       <button type="button" data-testid="rail-global-search" :class="ICON_BUTTON_CLASSES" :aria-label="t('nav.search')" :title="`${t('nav.search')} (${SEARCH_SHORTCUT})`" @click="search.toggle()">

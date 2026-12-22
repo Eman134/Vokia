@@ -5404,5 +5404,15 @@
     "attachments": {
       "transcribe": "Transcrever"
     }
+  },
+  "windowControls": {
+    "group": "Controles da janela",
+    "minimize": "Minimizar",
+    "maximize": "Maximizar",
+    "restore": "Restaurar",
+    "close": "Fechar"
+  },
+  "splash": {
+    "starting": "Iniciando o Vokia…"
   }
 }

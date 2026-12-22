@@ -53,10 +53,13 @@ async function checkOnboardingWindowControls() {
   const expected = ['topbar-view-settings', 'Minimizar', 'Fechar']
   check('o onboarding mostra a topbar e os botões da janela', (await evaluate(`${STORE_JS('navigation')}.page`)) === 'onboarding' && expected.every((id) => shown.includes(id)), shown)
   check('no onboarding a topbar não oferece troca de página', (await evaluate(`${BY_TESTID('app-top-bar')}.querySelector('nav')`)) === null)
+  check('o onboarding mostra a marca no canto superior esquerdo', await visible('vokia-brand'))
   await screenshot('panel-onboarding')
 }
 
 async function checkLauncher() {
+  const corner = await evaluate(`(() => { const brand = ${BY_TESTID('vokia-brand')}.getBoundingClientRect(); const picker = ${BY_TESTID('sidebar-inbox')}.getBoundingClientRect(); return { left: brand.left, top: brand.top, bottom: brand.bottom, pickerTop: picker.top, brands: document.querySelectorAll('[data-testid="vokia-brand"]').length } })()`)
+  check('a marca fica no canto e a seleção de projeto e os ícones ficam abaixo dela', corner.brands === 1 && corner.left < 40 && corner.top < 36 && corner.pickerTop >= corner.bottom, corner)
   await click('topbar-panel-button')
   check('o botão do panel mostra as opções do que ver', await visible('panel-launcher'))
   check('Files vem sugerido e com o foco', (await evaluate(`document.activeElement?.dataset?.testid`)) === 'panel-launcher-files')
