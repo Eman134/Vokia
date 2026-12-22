@@ -195,8 +195,8 @@ fn tools_list_publica_as_descricoes_no_idioma_do_app() {
             .unwrap_or_else(|| panic!("{name} fora do tools/list"))
             .to_string()
     };
-    assert!(description(&english, "delegate").starts_with("Delegates to another agent (up to 5 per reply"));
-    assert!(description(&portuguese, "delegate").starts_with("Delega a outro agente (até 5 por resposta"));
+    assert!(description(&english, "delegate").starts_with("Delegates to agent (≤5/reply"));
+    assert!(description(&portuguese, "delegate").starts_with("Delega a agente (≤5/resposta"));
     let english_plan = description(&english, "save_item_plan");
     let portuguese_plan = description(&portuguese, "save_item_plan");
     assert!(english_plan.contains(crate::plan_proposal::plan_protocol_hint(crate::i18n::Locale::EnUs)));
@@ -206,7 +206,7 @@ fn tools_list_publica_as_descricoes_no_idioma_do_app() {
         .find(|tool| tool["name"] == "update_card")
         .map(|tool| tool["inputSchema"]["properties"]["effort"]["description"].clone())
         .expect("update_card");
-    assert_eq!(effort, "Fibonacci effort (1, 2, 3, 5, 8 or 13).");
+    assert_eq!(effort, "Fibonacci: 1|2|3|5|8|13.");
     let names = |tools: &[Value]| -> Vec<String> {
         tools.iter().map(|tool| tool["name"].as_str().unwrap().to_string()).collect()
     };

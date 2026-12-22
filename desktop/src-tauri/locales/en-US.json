@@ -1306,118 +1306,118 @@
   },
   "mcpTools": {
     "list_backlog": {
-      "description": "Lists the project's backlog cards (up to 50, most recent first)."
+      "description": "Lists up to 50 backlog cards."
     },
     "read_card": {
-      "description": "Reads a backlog card: column, owner, origin, description and recent activity."
+      "description": "Reads a card (column, owner, description, activity)."
     },
     "create_card": {
-      "description": "Creates a backlog card, already in triagem. The title can't repeat another card's title.",
+      "description": "Creates a card in triage (unique title).",
       "params": {
-        "team": "Id or name of the responsible team; only Ember uses it, and the team's available leader becomes the card owner."
+        "team": "Team id/name (Ember only)."
       }
     },
     "move_card": {
-      "description": "Moves one of your cards, or the current conversation's card, to another column."
+      "description": "Moves a card to another column."
     },
     "update_card": {
-      "description": "Edits a card's title/description/effort/execution style, marks completed stages (completed_stage_ids) and returns the next pending stage.",
+      "description": "Edits card, effort, style, or completed_stage_ids.",
       "params": {
-        "effort": "Fibonacci effort (1, 2, 3, 5, 8 or 13)."
+        "effort": "Fibonacci: 1|2|3|5|8|13."
       }
     },
     "backlog_add_label": {
-      "description": "Adds a label to a backlog card; it can't repeat a label the card already has, case-insensitively."
+      "description": "Adds a label to a card."
     },
     "backlog_remove_label": {
-      "description": "Removes a label from a backlog card."
+      "description": "Removes a label from a card."
     },
     "backlog_set_responsible": {
-      "description": "Sets or changes the agent responsible for a backlog card (optionally a short public_id and execution_style team|solo).",
+      "description": "Sets card owner, public_id, or execution_style.",
       "params": {
-        "public_id": "Short card code (e.g. FIL01, ANIM01)."
+        "public_id": "e.g. FIL01."
       }
     },
     "submit_for_review": {
-      "description": "Sends the card to In review and opens the final validation popup for the user to close or return the task. Call it only when all implementation and validation are done.",
+      "description": "Moves card to In review for final validation.",
       "params": {
-        "item_id": "Card ID (optional inside a card turn).",
-        "note": "Short summary of what was delivered/validated."
+        "item_id": "Card ID (optional in turn).",
+        "note": "Short summary."
       }
     },
     "backlog_archive_item": {
-      "description": "Archives a backlog card: it leaves the board and listings but can be restored."
+      "description": "Archives a card."
     },
     "backlog_restore_item": {
-      "description": "Restores an archived backlog card."
+      "description": "Restores an archived card."
     },
     "backlog_delete_item": {
-      "description": "Deletes a backlog card for good. It won't delete a card in progress or one with a plan."
+      "description": "Deletes card with no plan/run."
     },
     "request_decision": {
-      "description": "Asks for a decision (title ≤120, detail ≤600, questions: [{title, options, multi?, recommended?}]). Plans: save_item_plan."
+      "description": "Asks decision (title≤120, detail≤600, questions?). Plans: save_item_plan."
     },
     "propose_request": {
-      "description": "Flags that this reply deserves to become a backlog request; the user decides with a button. It doesn't wait: continue and write your reply normally."
+      "description": "Flags reply as backlog proposal (non-blocking)."
     },
     "delegate": {
-      "description": "Delegates to another agent (up to {max} per reply; without notify:true, give agent, task, what, why, done and returns; with notify:true, only agent and task). Don't paraphrase the user's request: the card carries it verbatim."
+      "description": "Delegates to agent (≤{max}/reply; without notify:true needs task/what/why/done/returns; with notify:true only agent+task)."
     },
     "get_variables": {
-      "description": "Lists the task variables you can see, with type, scope and value."
+      "description": "Lists visible task variables."
     },
     "set_variable": {
-      "description": "Writes a task variable (shared by default; share:false only for a private draft on create). op: set | append."
+      "description": "Writes variable (op: set|append, share:false private)."
     },
     "get_orchestration": {
-      "description": "Reads Vokia's teams, layers and handoff rules, with each agent's position."
+      "description": "Reads teams, layers, and flow rules."
     },
     "list_agents": {
-      "description": "Lists the roster's agents, with name, role and instructions."
+      "description": "Lists project agents."
     },
     "save_item_plan": {
-      "description": "Saves a backlog card's plan. Empty state clears the plan; proposto requires proposal; vinculado requires plan with id (short public ID), name (very short title) and meta (LLM execution estimate in minutes, e.g. '~5min', '~15min'). Set public_id during triage. {planHint}",
+      "description": "Saves plan (vazio|proposto|vinculado). vinculado needs plan{id,name,meta}. {planHint}",
       "params": {
-        "public_id": "Short public card identifier (e.g. FIL01, ANIM01).",
-        "proposal": "Plan text in the #plano-pronto format."
+        "public_id": "e.g. FIL01.",
+        "proposal": "#plano-pronto format."
       }
     },
     "artifact_set_criterion": {
-      "description": "Checks or unchecks a criterion of a card's plan. artifact_id is plano-<card id>; criterion_id is c<n>, where n is the plan stage number."
+      "description": "Checks criterion c<n> on plano-<card>."
     },
     "artifact": {
-      "description": "Manages project artifacts (documents, specs, checklists, decisions, architectures and local files such as video, image, audio or PDF). op options: list, read, create, update, check."
+      "description": "Project artifacts. op: list|read|create|update|check."
     },
     "list_movements": {
-      "description": "Lists recent work handoffs between the project's agents."
+      "description": "Lists recent agent handoffs."
     },
     "post_channel_message": {
-      "description": "Posts a message in a project channel you are a member of."
+      "description": "Posts to a member channel."
     },
     "memory_graph_query": {
-      "description": "Queries the memory graph (decisions, memories, files and cards up to 2 hops) by keywords or task ID (e.g. item-123); useful before planning or broad searches. intent narrows the relations followed."
+      "description": "Queries memory graph (2 hops) by query/task."
     },
     "memory_graph_save": {
-      "description": "Saves an architectural decision, big-picture view or file map in the graph (keywords, files, task; relations.to: memory:|file:|card:|keyword:<id>). Plan/artifact: only id and title, without copying the content.",
+      "description": "Saves decision/map to graph (relations.to: memory:|file:|card:|keyword:<id>).",
       "params": {
-        "category": "decisao | macro | mapa-arquivos | padrao",
-        "keywords": "Domain keywords to connect in the graph."
+        "category": "decisao|macro|mapa-arquivos|padrao",
+        "keywords": "Keywords."
       }
     },
     "report_problem": {
-      "description": "Reports to the user an environment problem that blocks or hinders the work (missing file, failing credential, a tool that fails or comes back empty for no reason, contradictory instructions). Opens a decision for the user: end your reply and wait."
+      "description": "Reports blocking env issue and awaits user."
     },
     "firecrawl": {
-      "description": "Reads inside Vokia: firecrawl_scrape {url}, firecrawl_parse {filePath} (PDF/Office). firecrawl_search {query} uses the cloud and asks for consent."
+      "description": "firecrawl_scrape{url}, firecrawl_parse{filePath}, firecrawl_search{query}."
     },
     "shell": {
-      "description": "Runs bash commands in the project folder, in parallel. Outside the allowed list (get_command_allowlist) it asks for permission. Returns exit, stdout and stderr."
+      "description": "Runs bash commands in project folder."
     },
     "app_commands_list": {
-      "description": "Lists Vokia commands and their schemas (administration; workers: only artifacts, attachments and search)."
+      "description": "Lists app commands/schemas (worker: artifacts/attachments/search)."
     },
     "app_command_call": {
-      "description": "Runs a Vokia command by name, with the arguments from the schema of app_commands_list. Prototypes: prototype_put_frame, prototype_read_layers."
+      "description": "Calls command from app_commands_list."
     }
   },
   "mcpResults": {

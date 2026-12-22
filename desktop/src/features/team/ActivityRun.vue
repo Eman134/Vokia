@@ -73,18 +73,32 @@ const thinkingSummary = computed(() =>
     <template v-else-if="rows.length > 0">
       <button
         type="button"
-        class="flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 text-left hover:text-ink" :class="INK_FOCUS_CLASSES"
+        class="flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1.5 text-left transition-colors duration-150 hover:text-ink motion-reduce:transition-none"
+        :class="INK_FOCUS_CLASSES"
         :aria-expanded="open"
         :aria-controls="listId"
         data-testid="activity-toggle"
         @click="open = !open"
       >
-        <span class="wrap-break-word min-w-0" data-testid="activity-sentence">{{ sentence }}</span>
-        <span aria-hidden="true">{{ open ? '▾' : '▸' }}</span>
+        <span class="wrap-break-word min-w-0 tabular-nums" data-testid="activity-sentence">{{ sentence }}</span>
+        <span
+          class="inline-block text-tiny transition-transform duration-150 motion-reduce:transition-none"
+          :class="open && 'rotate-90'"
+          aria-hidden="true"
+        >▸</span>
       </button>
-      <ul v-show="open" :id="listId" class="flex min-w-0 flex-col gap-1 pl-4">
-        <ActivityRow v-for="row in rows" :key="row.id" :row="row" />
-      </ul>
+      <Transition
+        enter-active-class="transition-all duration-200 ease-out motion-reduce:transition-none"
+        enter-from-class="opacity-0 -translate-y-0.5"
+        enter-to-class="opacity-100 translate-y-0"
+        leave-active-class="transition-all duration-150 ease-in motion-reduce:transition-none"
+        leave-from-class="opacity-100 translate-y-0"
+        leave-to-class="opacity-0 -translate-y-0.5"
+      >
+        <ul v-show="open" :id="listId" class="flex min-w-0 flex-col gap-1 pl-4">
+          <ActivityRow v-for="row in rows" :key="row.id" :row="row" />
+        </ul>
+      </Transition>
     </template>
   </div>
 </template>

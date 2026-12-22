@@ -14,10 +14,10 @@ use serde_json::Value;
 // protótipo (`prototype_put_frame`...), restritos aos domínios de WORKER_COMMAND_DOMAINS.
 // O teto vale para o idioma mais longo (pt-BR: ~13.9 KB Coordinator / ~12.5 KB Worker).
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 14_000;
+pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 11_500;
 
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 12_700;
+pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 10_200;
 
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn definitions_for_scope(scope: ToolScope, locale: Locale) -> Vec<Value> {
