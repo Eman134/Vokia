@@ -341,3 +341,19 @@ fn troca_de_branch_pede_confirmacao_ao_agente_e_recusa_com_agente_trabalhando() 
     checkout().expect("troca liberada");
     assert_eq!(branch(), "outra");
 }
+
+// Sem separador, o git trata um nome que não é branch como caminho e descarta as alterações do arquivo.
+#[test]
+fn troca_de_branch_com_nome_de_arquivo_nao_descarta_alteracoes() {
+    let world = world();
+    let repo = Repo::new();
+    let project = repo.project(&world);
+    repo.write("a.txt", "trabalho não salvo\n");
+    let arguments = json!({ "projectId": project, "branch": "a.txt" });
+
+    let outcome = tauri::async_runtime::block_on(dispatch(world.app.handle(), None, "git_checkout_branch", arguments))
+        .expect("comando registrado");
+
+    assert!(outcome.is_err());
+    assert_eq!(fs::read_to_string(repo.root.join("a.txt")).unwrap(), "trabalho não salvo\n");
+}

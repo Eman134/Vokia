@@ -162,7 +162,8 @@ pub(crate) async fn git_checkout_branch_exec(app: &AppHandle, args: GitCheckoutB
     }
     let branch = clean_git_ref(root.locale, Some(&args.branch))?
         .ok_or_else(|| i18n::text(root.locale, "commands.workspaceTree.branchRequired").to_string())?;
-    root.require_git()?.run_checked(&["checkout", branch]).await?;
+    // O separador obriga o git a ler o nome como revisão: sem ele, um nome de arquivo descartaria as alterações.
+    root.require_git()?.run_checked(&["checkout", branch, "--"]).await?;
     Ok(())
 }
 
