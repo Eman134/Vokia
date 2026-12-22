@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../../ui/UiButton.vue'
 import UiCloseButton from '../../../ui/UiCloseButton.vue'
-import { useNavigation } from '../../../shell/useNavigation'
+import { useOpenTarget } from '../../sidePanel/useOpenTarget'
 import { trapFocus } from '../../backlog/dialogFocus'
 import { useProjects } from '../../projects/useProjects'
 import MarkdownText from '../../team/MarkdownText.vue'
@@ -16,7 +16,7 @@ const props = defineProps<{ artifact: LinkedArtifact | null }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const projects = useProjects()
-const navigation = useNavigation()
+const openTarget = useOpenTarget()
 
 // Mesma camada do UiImageViewer: o lightbox pode abrir de dentro de modais (z-50).
 const OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4'
@@ -84,7 +84,7 @@ function viewInArtifacts(): void {
   if (!props.artifact) return
   const id = props.artifact.id
   close()
-  navigation.openArtifactDocument(id)
+  openTarget.artifact(id)
 }
 </script>
 

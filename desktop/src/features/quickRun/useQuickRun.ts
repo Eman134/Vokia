@@ -12,6 +12,7 @@ import {
 import { useProjects } from '../projects/useProjects'
 import { useFeed } from '../team/useFeed'
 import { useNavigation } from '../../shell/useNavigation'
+import { useOpenTarget } from '../sidePanel/useOpenTarget'
 
 export const useQuickRun = defineStore('quick-run', () => {
   const isOpen = ref(false)
@@ -23,6 +24,7 @@ export const useQuickRun = defineStore('quick-run', () => {
   const projects = useProjects()
   const feed = useFeed()
   const navigation = useNavigation()
+  const openTarget = useOpenTarget()
 
   function open(prompt = ''): void {
     initialPrompt.value = prompt
@@ -113,12 +115,9 @@ export const useQuickRun = defineStore('quick-run', () => {
     }
   }
 
-  function openDiff(run: QuickRunRecord): void {
+  function openDiff(run: QuickRunRecord, event?: MouseEvent): void {
     isOpen.value = false
-    navigation.openDiff({
-      rootPath: run.worktreePath,
-      baseRef: run.baseRef,
-    })
+    openTarget.diff({ rootPath: run.worktreePath, baseRef: run.baseRef }, event)
   }
 
   return {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useNavigation } from '../../shell/useNavigation'
+import { useOpenTarget } from '../sidePanel/useOpenTarget'
 import { openArtifactFile } from '../artifacts/artifactApi'
 import { useArtifacts } from '../artifacts/useArtifacts'
 import { useProjects } from '../projects/useProjects'
@@ -24,6 +25,7 @@ const props = defineProps<{ text: string; tasks?: boolean; agentMentions?: boole
 const emit = defineEmits<{ toggle: [index: number, done: boolean] }>()
 
 const navigation = useNavigation()
+const openTarget = useOpenTarget()
 const projects = useProjects()
 const artifacts = useArtifacts()
 const mentions = useMarkdownMentions()
@@ -35,7 +37,7 @@ const roster = useRoster()
 
 const FILE_ARTIFACT_KINDS = new Set(['file', 'arquivo'])
 
-async function openArtifactTarget(artifactId: string): Promise<void> {
+async function openArtifactTarget(artifactId: string, event: MouseEvent): Promise<void> {
   if (artifactId.startsWith('plano-')) {
     navigation.openPlanArtifact(artifactId.slice('plano-'.length))
     return
@@ -54,7 +56,7 @@ async function openArtifactTarget(artifactId: string): Promise<void> {
       // Fallback para a aba de Artefatos caso o arquivo físico não possa ser aberto.
     }
   }
-  navigation.openArtifactDocument(artifactId)
+  openTarget.artifact(artifactId, event)
 }
 
 function insertMention(event: MouseEvent): void {
@@ -68,7 +70,7 @@ function insertMention(event: MouseEvent): void {
   const artifactElement = target?.closest<HTMLElement>(ARTIFACT_MENTION_SELECTOR)
   const artifactId = artifactElement?.dataset.artifactId
   if (artifactId) {
-    if (artifactElement?.dataset[REMOVED_ATTRIBUTE] !== 'true') void openArtifactTarget(artifactId)
+    if (artifactElement?.dataset[REMOVED_ATTRIBUTE] !== 'true') void openArtifactTarget(artifactId, event)
     return
   }
   const taskElement = target?.closest<HTMLElement>(TASK_MENTION_SELECTOR)

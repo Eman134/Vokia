@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../../shell/useNavigation'
+import { useOpenTarget } from '../../sidePanel/useOpenTarget'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiIcon from '../../../ui/UiIcon.vue'
 import { persistArtifactFile } from '../../artifacts/artifactApi'
@@ -34,6 +35,7 @@ const CARD_BASE =
 
 const { t } = useI18n()
 const navigation = useNavigation()
+const openTarget = useOpenTarget()
 const artifactsStore = useArtifacts()
 const projects = useProjects()
 const feed = useFeed()
@@ -84,12 +86,12 @@ const badgeText = computed(() => {
   return t(`entityCard.savedBadge.${props.card.type}`)
 })
 
-function openEntity(): void {
+function openEntity(event?: MouseEvent): void {
   if (removed.value) return
   const target = props.card.targetId || props.card.id
   switch (props.card.type) {
     case 'artifact':
-      navigation.openArtifactDocument(target)
+      openTarget.artifact(target, event)
       break
     case 'plan':
       navigation.openPlanArtifact(target)
