@@ -2,9 +2,6 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MoreHorizontal } from 'lucide-vue-next'
-import { projectColorOf } from '../../features/projects/projectColors'
-import ProjectIcon from '../../features/projects/ProjectIcon.vue'
-import { useProjects } from '../../features/projects/useProjects'
 import { agentName } from '../../features/team/agents'
 import { relativeTime } from '../../features/workHub/sidebar/relativeTime'
 import { STATUS_LOOKS } from '../../features/workHub/sidebar/threadStatuses'
@@ -23,16 +20,12 @@ export interface EntryMenuRequest {
   opener: HTMLElement | null
 }
 
-const props = defineProps<{ entry: SidebarEntry; now: number; showProject?: boolean; menuOpen?: boolean }>()
+const props = defineProps<{ entry: SidebarEntry; now: number; menuOpen?: boolean }>()
 const emit = defineEmits<{ open: []; menu: [request: EntryMenuRequest] }>()
 
 const { t } = useI18n()
-const projects = useProjects()
 const moreButton = ref<HTMLElement>()
 
-const project = computed(() =>
-  props.showProject ? (projects.projects.find((candidate) => candidate.id === props.entry.projectId) ?? null) : null,
-)
 const look = computed(() => STATUS_LOOKS[props.entry.status])
 const actionsLabel = computed(() => t('team.threads.actionsAria', { title: props.entry.title }))
 const hint = computed(() => {
@@ -64,7 +57,6 @@ function onMoreClick(): void {
       :title="hint"
       @click="emit('open')"
     >
-      <ProjectIcon v-if="project" :icon="project.symbol" :color="projectColorOf(project)" class="size-3 shrink-0" />
       <span class="min-w-0 flex-1 truncate">{{ entry.title }}</span>
       <span v-if="entry.needsYou" role="img" :class="NEEDS_YOU_DOT_CLASSES" :aria-label="t('sidebar.needsYou')" :title="t('sidebar.needsYou')" />
       <span v-else-if="entry.unread" role="img" :class="UNREAD_DOT_CLASSES" :aria-label="t('sidebar.unread')" :title="t('sidebar.unread')" />
