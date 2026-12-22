@@ -382,3 +382,30 @@ fn migracao_apaga_os_chats_diretos_e_mantem_canal_card_e_conversa_entre_agentes(
         .unwrap();
     assert_eq!(kept, vec!["no geral", "no card", "entre agentes"]);
 }
+
+#[test]
+fn migracao_cria_o_registro_de_permissoes_em_banco_que_nasceu_sem_ele() {
+    let dir = temp_dir("permission-results");
+    let project_id = {
+        let db = Db::open(&dir).expect("abrir banco 1");
+        let project = db
+            .insert_project(&NewProject {
+                name: "Permissoes",
+                symbol: "P",
+                description: "",
+                path: "/tmp/permissoes",
+                origin_kind: ORIGIN_FOLDER,
+                origin_repo: None,
+            })
+            .unwrap();
+        db.conn()
+            .unwrap()
+            .execute_batch("DROP TABLE permission_results; DELETE FROM schema_version WHERE version >= 48;")
+            .unwrap();
+        project.id
+    };
+
+    let db = Db::open(&dir).expect("reabrir banco");
+
+    assert!(db.permission_results(project_id, 10).expect("ler permissões").is_empty());
+}

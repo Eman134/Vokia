@@ -2,6 +2,7 @@
 import { SELECTED_CHOICE_CLASSES } from '../../ui/handDrawn'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useAnchoredPopover } from '../../ui/useAnchoredPopover'
 import ProjectIcon from './ProjectIcon.vue'
 import { isHexColor, PROJECT_COLOR_KEYS, PROJECT_COLORS, projectColorCss, resolveProjectColor } from './projectColors'
 import {
@@ -37,6 +38,8 @@ const triggerRef = ref<HTMLButtonElement | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const hexInputRef = ref<HTMLInputElement | null>(null)
 const uploadError = ref<string | null>(null)
+const popoverRef = ref<HTMLElement | null>(null)
+const { style: popoverStyle } = useAnchoredPopover(triggerRef, popoverRef, () => props.align)
 
 const resolvedColor = computed(() => resolveProjectColor(props.color))
 const hasCustomImage = computed(() => isCustomProjectImage(props.symbol))
@@ -72,29 +75,24 @@ function closePopover() {
   void nextTick(() => triggerRef.value?.focus())
 }
 
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && open.value) {
-    event.stopPropagation()
-    closePopover()
-  }
+// O modal também fecha no Escape: com o seletor aberto, só o seletor fecha.
+function handleEscape(event: KeyboardEvent) {
+  if (!open.value) return
+  event.stopPropagation()
+  closePopover()
 }
 
 function handleOutsideClick(event: MouseEvent) {
-  if (open.value && rootRef.value && !rootRef.value.contains(event.target as Node)) {
+  const target = event.target as Node
+  if (open.value && !rootRef.value?.contains(target) && !popoverRef.value?.contains(target)) {
     open.value = false
     uploadError.value = null
   }
 }
 
-onMounted(() => {
-  window.addEventListener('keydown', handleKeydown)
-  window.addEventListener('mousedown', handleOutsideClick)
-})
+onMounted(() => window.addEventListener('mousedown', handleOutsideClick))
 
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeydown)
-  window.removeEventListener('mousedown', handleOutsideClick)
-})
+onUnmounted(() => window.removeEventListener('mousedown', handleOutsideClick))
 
 function selectIcon(key: string) {
   emit('update:symbol', key)
@@ -150,7 +148,7 @@ function clearCustomImage() {
 </script>
 
 <template>
-  <div ref="rootRef" class="relative inline-flex shrink-0">
+  <div ref="rootRef" class="relative inline-flex shrink-0" @keydown.esc="handleEscape">
     <button
       ref="triggerRef"
       type="button"
@@ -170,15 +168,16 @@ function clearCustomImage() {
       />
     </button>
 
+    <Teleport to="body">
     <div
       v-if="open"
+      ref="popoverRef"
       role="dialog"
       :aria-label="t('projects.avatar.popoverLabel')"
-      :class="[
-        'absolute top-full z-40 mt-2 w-72 rounded-md border border-line bg-surface p-3 shadow-paper',
-        align === 'right' ? 'right-0' : 'left-0',
-      ]"
+      class="fixed z-[60] w-72 overflow-y-auto rounded-md border border-line bg-surface p-3 shadow-paper"
+      :style="popoverStyle"
       data-testid="project-avatar-popover"
+      @keydown.esc="handleEscape"
     >
       <div class="mb-2.5">
         <p class="mb-1.5 text-tiny font-medium uppercase tracking-wide text-muted">
@@ -269,5 +268,6 @@ function clearCustomImage() {
         <p v-if="uploadError" class="mt-1 text-tiny text-danger">{{ uploadError }}</p>
       </div>
     </div>
+    </Teleport>
   </div>
 </template>

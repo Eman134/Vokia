@@ -1,6 +1,7 @@
 use rusqlite::{Connection, Transaction};
 
 use super::super::backlog::{parse_activity_timestamp_ms, Activity};
+use super::table_schemas::PERMISSION_SCHEMA;
 
 // Antes de o fluxo gravar o canal em toda mensagem, a tela deduzia o canal de uma mensagem entre agentes pelos membros
 // (o menor canal que tem os dois; empate, o de menor id). A dedução vira dado uma única vez, junto com a coluna item_id.
@@ -104,6 +105,8 @@ pub(super) fn migrate_v48_drop_direct_chats(tx: &Transaction) -> rusqlite::Resul
 }
 
 pub(super) fn migrate_v49_scope_permission_results(tx: &Transaction) -> rusqlite::Result<()> {
+    // permission_results entrou no schema depois da v20: bancos que já tinham passado dela não têm a tabela.
+    tx.execute_batch(PERMISSION_SCHEMA)?;
     let scoped: bool = tx.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_table_info('permission_results') WHERE name = 'channel_id')",
         [],
