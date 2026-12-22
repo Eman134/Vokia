@@ -1,3 +1,4 @@
+use crate::db::anchored_channel;
 use std::collections::{HashMap, HashSet, VecDeque};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::AtomicBool;
@@ -116,8 +117,8 @@ impl RequestContext {
             .filter(|id| !id.is_empty());
         Self {
             run_id,
+            channel_id: anchored_channel(channel_id, item_id.as_deref()),
             item_id,
-            channel_id,
             parallel: false,
             batch: None,
             attachments: Vec::new(),
@@ -237,7 +238,7 @@ pub struct FlowQueue {
     pub active_delegations: HashMap<(i64, Agent, Option<String>), ActiveDelegation>,
     // Último estado emitido por (projeto, agente), para reconciliar agentes presos em Waiting.
     pub agent_states: HashMap<(i64, Agent), AgentState>,
-    // Canal do turno em andamento de cada agente e card: estado, decisões e permissões saem nele, não só na tela do agente.
+    // Canal do turno em andamento de cada agente e card: estado, decisões e permissões saem nele.
     // O card entra na chave porque ramos paralelos de cards diferentes rodam na mesma instância.
     pub agent_channels: HashMap<(i64, Agent, Option<String>), i64>,
     // Agentes em turn.requesters aguardando resposta em um run_turns ativo, indexados pela chave do fluxo.

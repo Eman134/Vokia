@@ -108,19 +108,6 @@ test('buildWorktreeOptions prioritizes subItemId when viewing a subthread', () =
   assert.equal(options[0]?.isCurrentThread, true)
 })
 
-test('screenThreadContext supports copy screens linked to an item', () => {
-  assert.deepEqual(
-    screenThreadContext({
-      kind: 'copy',
-      copyId: 'dev-1',
-      baseAgent: 'dev',
-      number: 1,
-      itemId: 'item-4',
-    }),
-    { itemId: 'item-4', parentId: null },
-  )
-})
-
 test('resolveActiveWorktree handles auto, explicit project, explicit worktree, and removed fallback', () => {
   const options = buildWorktreeOptions(ITEMS, PROJECT_ROOT, {
     kind: 'thread',

@@ -235,8 +235,8 @@
         "whenToUse": "To read a project's event history when rebuilding context."
       },
       "load_history_page": {
-        "description": "Loads a page of a project's history filtered by scope (all|general|channel|thread|agent) with cursor beforeId and limit.",
-        "whenToUse": "To paginate older messages in a channel, thread, or DM without losing messages beyond the global cap."
+        "description": "Loads a page of a project's history filtered by scope (all|general|channel|thread) with cursor beforeId and limit.",
+        "whenToUse": "To paginate older messages in a channel or thread without losing messages beyond the global cap."
       },
       "load_thread_summaries": {
         "description": "Returns the activity summary for a project's threads (itemId, lastActivity, messageCount, exchangeCount, participants). Parameter: projectId.",
@@ -2370,7 +2370,7 @@
     "projects": {
       "channelIdRequired": "channelId is required for scopeKind 'channel'.",
       "itemIdRequired": "itemId is required for scopeKind 'thread'.",
-      "agentRequired": "agent is required for scopeKind 'agent'.",
+      "unknownScope": "Unknown conversation scope: '{scope}'.",
       "loadHistoryFailed": "Internal failure loading history: {error}",
       "paginateHistoryFailed": "Internal failure paginating history: {error}",
       "summarizeThreadsFailed": "Internal failure summarizing threads: {error}"

@@ -5,7 +5,6 @@ import { GENERAL_CHANNEL_NAME } from '../../features/channels/channelRouting'
 import { useChannels } from '../../features/channels/useChannels'
 import type { ConversationScreen } from '../../features/team/timeline'
 import { useFeed } from '../../features/team/useFeed'
-import { useRoster } from '../../features/team/useRoster'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiIcon from '../../ui/UiIcon.vue'
 import { CHEVRON_CLASSES, CHEVRON_SIZE, MENU_DIVIDER_CLASSES, MENU_HEADING_CLASSES, MENU_PANEL_CLASSES } from './topBarClasses'
@@ -23,7 +22,6 @@ const TRIGGER_CLASSES =
 const { t } = useI18n()
 const feed = useFeed()
 const channels = useChannels()
-const roster = useRoster()
 const menu = useTopBarPopover()
 
 function isChannel(channel: number | typeof GENERAL_CHANNEL_NAME): boolean {
@@ -72,18 +70,6 @@ function show(screen: ConversationScreen): void {
         >
           <span v-if="shortThreadId(thread)" class="shrink-0 font-mono text-tiny font-semibold text-faint">{{ shortThreadId(thread) }}</span>
           <span class="min-w-0 flex-1 truncate">{{ thread.title }}</span>
-        </TopBarMenuItem>
-      </template>
-      <template v-if="roster.agents.length > 0">
-        <div :class="MENU_DIVIDER_CLASSES" aria-hidden="true" />
-        <p :class="MENU_HEADING_CLASSES">{{ t('team.sidebar.agents') }}</p>
-        <TopBarMenuItem
-          v-for="agent in roster.agents"
-          :key="agent.id"
-          :active="feed.screen.kind === 'agent' && feed.screen.agent === agent.id"
-          @select="show({ kind: 'agent', agent: agent.id })"
-        >
-          <span class="min-w-0 flex-1 truncate">@{{ agent.name }}</span>
         </TopBarMenuItem>
       </template>
     </div>

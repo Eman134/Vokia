@@ -285,9 +285,9 @@ pub(in crate::commands::dispatcher) fn schema_clear_conversation(_locale: Locale
             "scope": {
                 "type": ["object", "null"],
                 "properties": {
-                    "kind": { "type": "string", "enum": ["all", "channel", "agent", "thread"] },
+                    "kind": { "type": "string", "enum": ["all", "general", "channel", "thread", "triage"] },
                     "channelId": { "type": ["integer", "null"] },
-                    "agent": { "type": ["string", "null"] },
+                    "itemIds": { "type": "array", "items": { "type": "string" } },
                     "itemId": { "type": ["string", "null"] },
                 },
             },

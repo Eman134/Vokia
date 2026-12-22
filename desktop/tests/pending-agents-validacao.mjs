@@ -64,19 +64,11 @@ test('isPendingState e selectPendingAgents filtram apenas thinking e sending', (
   )
 })
 
-test('filterPendingAgentsForScreen respeita escopo all e agent', () => {
+test('filterPendingAgentsForScreen respeita escopo all', () => {
   const pending = [ROSTER[1], ROSTER[2]]
   assert.deepEqual(
     filterPendingAgentsForScreen(pending, { kind: 'all' }, { channels: CHANNELS }).map((a) => a.id),
     ['kairo', 'vexa'],
-  )
-  assert.deepEqual(
-    filterPendingAgentsForScreen(pending, { kind: 'agent', agent: 'vexa' }, { channels: CHANNELS }).map((a) => a.id),
-    ['vexa'],
-  )
-  assert.deepEqual(
-    filterPendingAgentsForScreen(pending, { kind: 'agent', agent: 'sentry' }, { channels: CHANNELS }),
-    [],
   )
 })
 

@@ -6,14 +6,11 @@ import {
   filterPendingAgentsForScreen,
   formatPendingStatusLabel,
   groupPendingAgentsByState,
-  isPendingState,
   type PendingAgentEntry,
 } from '../pendingAgents'
 import type { AgentProfile } from '../teamApi'
 import { useFeed } from '../useFeed'
-import { useRoster } from '../useRoster'
 import type { ActiveThread } from './useActiveThread'
-import type { ScreenTitle } from './useScreenTitle'
 
 export interface LiveRun {
   entry: PendingAgentEntry
@@ -21,23 +18,13 @@ export interface LiveRun {
 }
 
 // Agentes trabalhando na conversa aberta: os com atividade ao vivo ganham bloco próprio; os demais, grupos por estado.
-export function usePendingActivity(active: ActiveThread, title: ScreenTitle) {
+export function usePendingActivity(active: ActiveThread) {
   const feed = useFeed()
-  const roster = useRoster()
   const channels = useChannels()
   const backlog = useBacklog()
 
-  // A cópia de um agente não está no elenco: aparece com o perfil do agente base, nome e papel da cópia.
-  function copyAsAgent(copyId: string, baseAgent: string): AgentProfile {
-    const base = roster.profileOf(baseAgent)
-    const identity = { id: copyId, name: title.label.value, role: title.role.value }
-    if (base) return { ...base, ...identity }
-    return { ...identity, avatar: baseAgent, cli: '', model: '', command: '', builtin: false, extraInstructions: '', followDefaultLlm: true, fallback: [] }
-  }
-
   const agents = computed<AgentProfile[]>(() => {
     const screen = feed.screen
-    if (screen.kind === 'copy') return isPendingState(feed.stateOf(screen.copyId)) ? [copyAsAgent(screen.copyId, screen.baseAgent)] : []
     return filterPendingAgentsForScreen(feed.pendingAgents, screen, {
       channels: channels.allChannels,
       thread: active.thread.value,

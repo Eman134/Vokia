@@ -121,8 +121,8 @@ export const useDecisions = defineStore('decisions', () => {
       questions: [],
       decisionId: null,
       permissionId: permission.id,
-      itemId: null,
-      channelId: null,
+      itemId: permission.itemId ?? null,
+      channelId: permission.channelId ?? null,
       projectId: null,
     })),
     ...pending.value

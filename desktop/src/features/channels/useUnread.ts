@@ -9,7 +9,7 @@ import { useFeed } from '../team/useFeed'
 import { useThreads } from '../team/useThreads'
 import { useNavigation } from '../../shell/useNavigation'
 import { channelOf, GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME, TRIAGE_CHANNEL_NAME } from './channelRouting'
-import { agentUnreadKey, pendingDecisionKeys, threadUnreadKey, unreadKeyOf, type UnreadKey, type UnreadState } from './unread'
+import { pendingDecisionKeys, threadUnreadKey, unreadKeyOf, type UnreadKey, type UnreadState } from './unread'
 import { useChannels } from './useChannels'
 
 const STORAGE_KEY_PREFIX = 'vokia.unread.'
@@ -100,8 +100,6 @@ export const useUnread = defineStore('unread', () => {
         recordLatest(GENERAL_CHANNEL_NAME, entry.time)
       } else if (channel !== null) {
         recordLatest(String(channel), entry.time)
-      } else if (entry.type === 'message' && entry.to === 'user' && entry.from !== 'user') {
-        recordLatest(agentUnreadKey(entry.from), entry.time)
       }
     }
     return latest

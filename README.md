@@ -257,7 +257,7 @@ At the center is **how work flows**: your request goes to **Ember**, the only bu
 
 | Part | What it covers |
 | --- | --- |
-| **01 · Trigger** — what wakes it | A request in the action bar, an `@mention` or a direct chat · **Ember** routing it to the right leader · a card in triage or a stage freed by its dependencies · a teammate's `delegate` call · the watchdog resuming stalled stages |
+| **01 · Trigger** — what wakes it | A request in the action bar, or an `@mention` in a channel or thread · **Ember** routing it to the right leader · a card in triage or a stage freed by its dependencies · a teammate's `delegate` call · the watchdog resuming stalled stages |
 | **02 · Model** — how it thinks | **Claude Code**, **Codex** (persistent app-server), **OpenCode** and **Gemini / Antigravity** (ACP) on your own subscription · Basic / Intermediate / Advanced tier and reasoning effort · fallback to the next provider on limits, with a 32 KB handoff |
 | **03 · Context** — what it knows | Identity and instructions layered by team · the card's plan, stages and acceptance criteria · the bi-temporal memory graph · team, layers and flow · root `CLAUDE.md` / `AGENTS.md` and past threads |
 | **04 · Guardrails** — what it may do | Planning / Manual / Auto / Bypass execution modes · risky commands wait for your decision · its own worktree, branch `vokia/<id>` and port · coordination tools for leaders only · quotas (warn at 75%, pause at 90%) |

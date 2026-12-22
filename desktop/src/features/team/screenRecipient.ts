@@ -16,13 +16,6 @@ export function triageScreenPlaceholder(): string {
 }
 
 // A tela aberta fica velha fora de Conversas; por isso o destino e o texto só valem nela.
-export function screenAgent(page: AppPage | null, screen: ConversationScreen): Agent | null {
-  if (page !== CONVERSATIONS_PAGE) return null
-  if (screen.kind === 'agent') return screen.agent
-  if (screen.kind === 'copy') return screen.copyId
-  return null
-}
-
 export interface ScreenDestination {
   to: Agent | null
   channelId: number | null
@@ -78,14 +71,13 @@ export function screenDestination(
   const channel = screenChannel(page, screen, channels)
   if (channel !== null) {
     if (mention !== null) {
-      return { to: mention, channelId: channel.members.includes(mention) ? channel.id : null }
+      return { to: mention, channelId: channel.id }
     }
     const to = channelRecipient(channel, rosterOrder)
     return to === null ? { to: null, channelId: null } : { to, channelId: channel.id }
   }
-  const to = mention ?? screenAgent(page, screen)
-  // Sem agente na tela (ActionBar fora de Conversas, tela Todos): o Ember atende em #geral e delega ao destino certo.
-  return to === null ? { to: DEFAULT_RECIPIENT, channelId: GENERAL_CHANNEL_ID } : { to, channelId: null }
+  // Fora de um canal ou thread (ActionBar fora de Conversas, tela Todos) o pedido vai para #geral.
+  return { to: mention ?? DEFAULT_RECIPIENT, channelId: GENERAL_CHANNEL_ID }
 }
 
 export function screenPlaceholder(
@@ -109,8 +101,6 @@ export function screenPlaceholder(
     return threadTitle ? t('team.screen.threadTitle', { title: threadTitle }) : t('team.screen.thread')
   }
   if (screen.kind === 'logs') return t('team.screen.logsReadOnly')
-  if (screen.kind === 'agent') return t('team.screen.agent', { agent: nameOf(screen.agent) })
-  if (screen.kind === 'copy') return t('team.screen.copy', { agent: nameOf(screen.baseAgent), number: screen.number })
   const channel = screenChannel(page, screen, channels)
   if (channel !== null) {
     const to = channelRecipient(channel, rosterOrder)

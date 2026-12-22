@@ -797,7 +797,7 @@ fn channels_of(world: &super::backlog_tests::World, project: i64, scope: crate::
 }
 
 #[test]
-fn post_channel_message_no_geral_grava_no_canal_geral_e_nao_na_conversa_do_agente() {
+fn post_channel_message_no_geral_grava_no_canal_geral() {
     let world = world();
     let project = world.project("a");
     let lumen = world.agent("lumen", "Lumen", project);
@@ -807,8 +807,6 @@ fn post_channel_message_no_geral_grava_no_canal_geral_e_nao_na_conversa_do_agent
 
     let general = channels_of(&world, project, crate::db::HistoryScope::General);
     assert_eq!(general, vec![("Oi!".to_string(), Some(0))], "o #geral é o canal 0");
-    let direct = channels_of(&world, project, crate::db::HistoryScope::Agent("lumen".to_string()));
-    assert!(direct.is_empty(), "a mensagem não pode cair na conversa direta: {direct:?}");
 }
 
 #[test]

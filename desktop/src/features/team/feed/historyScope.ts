@@ -17,10 +17,6 @@ export function historyScopeFor(target: ConversationScreen): HistoryScope | null
       const id = target.subItemId ?? target.itemId
       return { key: `thread:${id}`, scopeKind: 'thread', itemId: id }
     }
-    case 'agent':
-      return { key: `agent:${target.agent}`, scopeKind: 'agent', agent: target.agent }
-    case 'copy':
-      return { key: `agent:${target.copyId}`, scopeKind: 'agent', agent: target.copyId }
     default:
       return null
   }
@@ -29,10 +25,6 @@ export function historyScopeFor(target: ConversationScreen): HistoryScope | null
 // O que "limpar conversa" apaga no banco a partir da tela aberta; logs limpam tudo.
 export function clearScopeFor(target: ConversationScreen, triagingIds: ReadonlySet<string>): ClearConversationScope {
   switch (target.kind) {
-    case 'agent':
-      return { kind: 'agent', agent: target.agent }
-    case 'copy':
-      return { kind: 'copy', agent: target.copyId }
     case 'channel':
       return target.channel === GENERAL_CHANNEL_NAME ? { kind: 'general' } : { kind: 'channel', channelId: target.channel }
     case 'thread':

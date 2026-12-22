@@ -4,10 +4,13 @@ use tauri::{AppHandle, Manager};
 use super::shared::stop_project_work;
 use crate::commands::attachments;
 use crate::db::{ClearConversationScope, DbError, DbState};
+use crate::i18n::{self, locale_from_app};
 use crate::orchestrator;
 use crate::state::AppState;
 
 const SCOPE_ALL: &str = "all";
+// Um tipo desconhecido apagaria o projeto inteiro no banco: só estes passam.
+const CLEAR_SCOPE_KINDS: [&str; 5] = [SCOPE_ALL, "general", "channel", "thread", "triage"];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,6 +30,11 @@ pub(crate) async fn clear_conversation_exec(
     app: &AppHandle,
     args: ClearConversationArgs,
 ) -> Result<(), String> {
+    if let Some(kind) = args.scope.as_ref().and_then(|s| s.kind.as_deref()) {
+        if !CLEAR_SCOPE_KINDS.contains(&kind) {
+            return Err(i18n::format(locale_from_app(app), "commandsExt.projects.unknownScope", &[("scope", kind)]));
+        }
+    }
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
     let app_state = app.state::<AppState>();

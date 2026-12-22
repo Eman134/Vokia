@@ -17,22 +17,19 @@ pub struct PermissionResult {
     pub detail: String,
     pub outcome: String,
     pub time: i64,
+    #[serde(rename = "channelId", skip_serializing_if = "Option::is_none")]
+    pub channel_id: Option<i64>,
+    #[serde(rename = "itemId", skip_serializing_if = "Option::is_none")]
+    pub item_id: Option<String>,
 }
 
 impl Db {
-    pub fn record_permission_result(
-        &self,
-        project_id: i64,
-        agent: &str,
-        detail: &str,
-        outcome: &str,
-        time: u64,
-    ) -> Result<(), DbError> {
+    pub fn record_permission_result(&self, project_id: i64, result: &PermissionResult) -> Result<(), DbError> {
         let conn = self.conn()?;
         conn.execute(
-            "INSERT INTO permission_results(project_id, agent, detail, outcome, created_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![project_id, agent, detail, outcome, time as i64],
+            "INSERT INTO permission_results(project_id, agent, detail, outcome, created_at, channel_id, item_id) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![project_id, result.agent, result.detail, result.outcome, result.time, result.channel_id, result.item_id],
         )?;
         Ok(())
     }
@@ -40,8 +37,8 @@ impl Db {
     pub fn permission_results(&self, project_id: i64, limit: i64) -> Result<Vec<PermissionResult>, DbError> {
         let conn = self.conn()?;
         let mut statement = conn.prepare(
-            "SELECT agent, detail, outcome, created_at FROM ( \
-                 SELECT id, agent, detail, outcome, created_at FROM permission_results \
+            "SELECT agent, detail, outcome, created_at, channel_id, item_id FROM ( \
+                 SELECT id, agent, detail, outcome, created_at, channel_id, item_id FROM permission_results \
                  WHERE project_id = ?1 ORDER BY id DESC LIMIT ?2 \
              ) ORDER BY id",
         )?;
@@ -51,6 +48,8 @@ impl Db {
                 detail: row.get(1)?,
                 outcome: row.get(2)?,
                 time: row.get(3)?,
+                channel_id: row.get(4)?,
+                item_id: row.get(5)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

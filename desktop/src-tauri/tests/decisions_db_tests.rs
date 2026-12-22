@@ -239,11 +239,7 @@ fn limpar_a_conversa_apaga_so_o_respondido_que_a_tela_mostrava() {
     db.clear_messages_scoped(project_id, Some(&scope("general"))).unwrap();
     let channel_scope = ClearConversationScope { channel_id: Some(7), ..scope("channel") };
     db.clear_messages_scoped(project_id, Some(&channel_scope)).unwrap();
-    assert_eq!(answered_ids(&db, project_id), vec![other_thread, other_plan_item, direct]);
-
-    let agent = ClearConversationScope { agent: Some("argo".to_string()), ..scope("agent") };
-    db.clear_messages_scoped(project_id, Some(&agent)).unwrap();
-    assert_eq!(answered_ids(&db, project_id), vec![other_thread, other_plan_item]);
+    assert_eq!(answered_ids(&db, project_id), vec![other_thread, other_plan_item], "sem canal nem card é do #geral");
 
     db.clear_messages_scoped(project_id, None).unwrap();
     assert!(answered_ids(&db, project_id).is_empty());

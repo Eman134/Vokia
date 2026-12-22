@@ -1426,6 +1426,20 @@ fn comandos_de_projeto_listam_arquivos_ranqueados_sem_pastas_ignoradas_e_validam
 }
 
 #[test]
+fn escopo_de_chat_direto_deixou_de_existir_no_historico() {
+    let world = world();
+    let project = world.project("a");
+    let argo = world.agent("argo", "Argo", project);
+    let locale = crate::i18n::locale_from_app(world.app.handle());
+
+    let history = world.command(&argo, "load_history_page", json!({ "projectId": project, "scopeKind": "agent", "agent": "argo" }));
+
+    assert!(history.is_error);
+    let expected = crate::i18n::format(locale, "commandsExt.projects.unknownScope", &[("scope", "agent")]);
+    assert!(history.text.contains(&expected), "{}", history.text);
+}
+
+#[test]
 fn web_search_pelo_commands_call_rejeita_consulta_vazia_com_erro_localizado() {
     let world = world();
     let project = world.project("a");

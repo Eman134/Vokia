@@ -67,7 +67,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
             .unwrap()
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 47);
+        assert_eq!(version, 49);
 
         let project = db
             .insert_project(&NewProject {
@@ -336,4 +336,50 @@ fn migrated_database_without_memory_evidence_records_file_evidence_after_reopen(
     let stored = db.list_memory_evidence(project_id).unwrap();
     assert_eq!(stored.len(), 1);
     assert_eq!(stored[0].path, evidence.path);
+}
+
+#[test]
+fn migracao_apaga_os_chats_diretos_e_mantem_canal_card_e_conversa_entre_agentes() {
+    let dir = temp_dir("direct-chats");
+    let project_id = {
+        let db = Db::open(&dir).expect("abrir banco 1");
+        let project = db
+            .insert_project(&NewProject {
+                name: "Diretos",
+                symbol: "D",
+                description: "",
+                path: "/tmp/diretos",
+                origin_kind: ORIGIN_FOLDER,
+                origin_repo: None,
+            })
+            .unwrap();
+        let conn = db.conn().unwrap();
+        for (from, to, text, channel, item) in [
+            ("user", "ember", "direto ida", None, None),
+            ("ember", "user", "direto volta", None, None),
+            ("ember", "user", "no geral", Some(0_i32), None::<&str>),
+            ("user", "ember", "no card", None, Some("item-1")),
+            ("ember", "argo", "entre agentes", None, None),
+        ] {
+            conn.execute(
+                "INSERT INTO messages(project_id, from_agent, to_agent, text, created_at, channel_id, item_id) \
+                 VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6)",
+                rusqlite::params![project.id, from, to, text, channel.map(i64::from), item],
+            )
+            .unwrap();
+        }
+        conn.execute("DELETE FROM schema_version WHERE version >= 48", []).unwrap();
+        project.id
+    };
+
+    let db = Db::open(&dir).expect("reabrir banco");
+
+    let conn = db.conn().unwrap();
+    let mut statement = conn.prepare("SELECT text FROM messages WHERE project_id = ?1 ORDER BY id").unwrap();
+    let kept: Vec<String> = statement
+        .query_map([project_id], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(kept, vec!["no geral", "no card", "entre agentes"]);
 }

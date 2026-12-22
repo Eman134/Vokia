@@ -327,6 +327,17 @@ mod dispatch {
     }
 
     #[test]
+    fn pedido_sem_canal_nem_card_roda_no_geral() {
+        use crate::state::RequestContext;
+        let channel = |item: Option<&str>, channel_id| RequestContext::new(None, item.map(str::to_string), channel_id).channel_id;
+
+        assert_eq!(channel(None, None), Some(0));
+        assert_eq!(channel(Some("  "), None), Some(0), "card em branco é o mesmo que nenhum");
+        assert_eq!(channel(Some("PP-1"), None), None);
+        assert_eq!(channel(None, Some(4)), Some(4));
+    }
+
+    #[test]
     fn mensagem_entre_agentes_de_um_fluxo_de_canal_leva_canal_e_task() {
         use crate::orchestrator::emit::{emit_message, MessageScope};
         let setup = setup();
@@ -361,7 +372,7 @@ mod dispatch {
     }
 
     #[test]
-    fn mensagem_de_fluxo_sem_canal_nem_task_continua_sem_os_dois() {
+    fn mensagem_de_fluxo_sem_canal_nem_task_vai_para_o_geral() {
         use crate::orchestrator::emit::{emit_message, MessageScope};
         let setup = setup();
         let project_id = history_project(&setup, "proj-escopo-vazio");
@@ -380,8 +391,8 @@ mod dispatch {
         .expect("deve emitir e gravar");
 
         match history_of(&setup, project_id).as_slice() {
-            [crate::events::VokiaEvent::Message { channel_id: None, item_id: None, .. }] => {}
-            other => panic!("esperava mensagem sem canal e sem task, veio {other:?}"),
+            [crate::events::VokiaEvent::Message { channel_id: Some(0), item_id: None, .. }] => {}
+            other => panic!("esperava mensagem no #geral e sem task, veio {other:?}"),
         }
     }
 }

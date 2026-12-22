@@ -67,9 +67,9 @@ Ao adicionar, remover ou editar um comando, uma tool MCP ou um campo de argument
 
 ## Mensagens respeitam o escopo do canal
 
-- Tudo que aparece na conversa (decisão, consentimento, permissão, cartão de execução, sugestão, nota do sistema) é uma mensagem e segue a mesma regra de qualquer outra: aparece só na tela em que foi enviada (canal, thread do card, chat direto do agente ou cópia), e na visão `all`.
-- Nenhum tipo de item tem exceção que o faça aparecer em todos os canais. Ao criar ou alterar um item da linha do tempo, ele carrega `channelId`/`itemId`/agente de origem e passa por `decisionMatchesScreen` (`src/features/team/conversation/useScreenInbox.ts`) ou pelo filtro equivalente da tela.
-- Sem origem conhecida, o item vale só para `all` e para o chat do agente dono; nunca para todos os canais.
+- Tudo que aparece na conversa (decisão, consentimento, permissão, cartão de execução, sugestão, nota do sistema) é uma mensagem e segue a mesma regra de qualquer outra: aparece só na tela em que foi enviada (canal ou thread do card), e na visão `all`. Não existe chat direto com agente nem tela por cópia: toda mensagem tem `channelId` ou `itemId`.
+- Nenhum tipo de item tem exceção que o faça aparecer em todos os canais. Ao criar ou alterar um item da linha do tempo, ele carrega `channelId`/`itemId` de origem e passa por `decisionMatchesScreen` (`src/features/team/conversation/useScreenInbox.ts`) ou pelo filtro equivalente da tela.
+- Sem origem conhecida, o item pertence ao #geral (`anchored_channel` no backend); nunca a todos os canais.
 - Toda implementação nova de mensagem valida no navegador, em pelo menos dois canais, que ela não vaza para o canal errado.
 
 ## Frontend (Vue 3 + Vite + Tailwind v4)

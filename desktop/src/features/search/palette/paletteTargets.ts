@@ -4,7 +4,6 @@ import { useBacklog } from '../../backlog/useBacklog'
 import { useProjects } from '../../projects/useProjects'
 import { useProviders } from '../../providers/useProviders'
 import { useQuickRun } from '../../quickRun/useQuickRun'
-import { useFeed } from '../../team/useFeed'
 import type { PaletteItemTarget } from './paletteTypes'
 
 const PAGE_ACTION_PREFIX = 'page:'
@@ -20,7 +19,6 @@ export function usePaletteTargets() {
   const projects = useProjects()
   const backlog = useBacklog()
   const providers = useProviders()
-  const feed = useFeed()
 
   async function ensureProjectSelected(projectId: number): Promise<void> {
     if (projects.selected?.id !== projectId) await projects.select(projectId)
@@ -63,9 +61,7 @@ export function usePaletteTargets() {
         return
       }
       case 'agent':
-        if (projects.selected === null) return navigation.goTo('agentes')
-        feed.showScreen({ kind: 'agent', agent: target.agentId })
-        return navigation.goTo('conversas')
+        return navigation.goTo('agentes')
       case 'memory':
         return navigation.goTo('memoria')
       default:

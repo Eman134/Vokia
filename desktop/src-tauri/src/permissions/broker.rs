@@ -7,6 +7,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
+use crate::db::{anchored_channel, PermissionResult};
 use crate::claude::{PermissionRequest, PermissionVerdict};
 use crate::db::{root_command, ApprovalHistory, Db, DbError, DbState};
 use crate::events::{Agent, AgentState, PermissionOutcome, VokiaEvent, EVENT_NAME};
@@ -80,7 +81,7 @@ pub struct PermissionGate<'a> {
 impl PermissionGate<'_> {
     pub async fn decide(self, request: PermissionRequest) -> PermissionVerdict {
         if rule_allows(self.app, self.project_id, &request.tool, &target_of(&request)) {
-            announce_by_rule(self.app, self.agent.clone(), self.project_id, detail(&request), None);
+            self.announce_by_rule(detail(&request), None);
             return PermissionVerdict::Allow;
         }
         let mode = self.broker.mode(self.project_id);
@@ -132,8 +133,26 @@ impl PermissionGate<'_> {
         verdict
     }
 
+    // Aprovação automática: por regra salva (`mode` None) ou pelo modo de execução do projeto.
+    fn announce_by_rule(&self, detail: String, mode: Option<ExecutionMode>) {
+        let item_id = self.item_id.as_deref();
+        let channel_id = crate::orchestrator::agent_channel(self.app, self.project_id, &self.agent, item_id);
+        let _ = self.app.emit(
+            EVENT_NAME,
+            VokiaEvent::PermissionByRule {
+                agent: self.agent.clone(),
+                detail,
+                project_id: Some(self.project_id),
+                bypass: mode == Some(ExecutionMode::Bypass),
+                mode,
+                channel_id: anchored_channel(channel_id, item_id),
+                item_id: item_id.map(str::to_string),
+            },
+        );
+    }
+
     fn approve_by_mode(&self, request: &PermissionRequest, mode: ExecutionMode) -> PermissionVerdict {
-        announce_by_rule(self.app, self.agent.clone(), self.project_id, detail(request), Some(mode));
+        self.announce_by_rule(detail(request), Some(mode));
         PermissionVerdict::Allow
     }
 
@@ -193,6 +212,7 @@ impl PermissionBroker {
             suggest_always: suggests_always(&history, now),
             root_command: root.clone(),
             channel_id: crate::orchestrator::agent_channel(app, project_id, &agent, item_id),
+            item_id: item_id.map(str::to_string),
         };
         if app.emit(EVENT_NAME, event).is_err() {
             self.forget(&request.id);
@@ -210,7 +230,17 @@ impl PermissionBroker {
         if let Some(db) = db {
             record_answer(app, db, project_id, &request.tool, &target, root.as_deref(), answer.as_ref());
             // Falha ao gravar o histórico não muda a resposta já dada ao agente.
-            let _ = db.record_permission_result(project_id, agent.as_str(), &command, outcome.as_str(), now_millis().unwrap_or(now));
+            let _ = db.record_permission_result(
+                project_id,
+                &PermissionResult {
+                    agent: agent.as_str().to_string(),
+                    detail: command.clone(),
+                    outcome: outcome.as_str().to_string(),
+                    time: now_millis().unwrap_or(now) as i64,
+                    channel_id: anchored_channel(crate::orchestrator::agent_channel(app, project_id, &agent, item_id), item_id),
+                    item_id: item_id.map(str::to_string),
+                },
+            );
         }
         // Sem este aviso o balão ficaria aberto depois de negado por tempo.
         let _ = app.emit(
@@ -445,20 +475,6 @@ fn rule_allows(app: &AppHandle, project_id: i64, tool: &str, target: &str) -> bo
     db_state
         .db()
         .is_some_and(|db| db.has_permission_rule(project_id, tool, target).unwrap_or(false))
-}
-
-// Aprovação automática: por regra salva (`mode` None) ou pelo modo de execução do projeto.
-fn announce_by_rule(app: &AppHandle, agent: Agent, project_id: i64, detail: String, mode: Option<ExecutionMode>) {
-    let _ = app.emit(
-        EVENT_NAME,
-        VokiaEvent::PermissionByRule {
-            agent,
-            detail,
-            project_id: Some(project_id),
-            bypass: mode == Some(ExecutionMode::Bypass),
-            mode,
-        },
-    );
 }
 
 // Pasta do projeto, usada para saber se o pedido fica dentro dela. Falha de leitura vira None (pergunta).

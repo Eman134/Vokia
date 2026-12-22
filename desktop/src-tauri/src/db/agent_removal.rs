@@ -132,13 +132,14 @@ fn insert_feed_note(
 ) -> Result<(), DbError> {
     tx.execute(
         "INSERT INTO messages(project_id, from_agent, to_agent, text, created_at, channel_id, activity, request_proposal) \
-         VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL, NULL)",
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, NULL)",
         params![
             project_id,
             from.as_str(),
             Speaker::User.as_str(),
             text,
-            time as i64
+            time as i64,
+            super::messages::GENERAL_CHANNEL_ID
         ],
     )?;
     Ok(())

@@ -32,14 +32,9 @@ export function decisionMatchesScreen(
     return card.itemId === activeRootId || card.itemId.startsWith(`${PLAN_ITEM_PREFIX}${activeRootId}.`)
   }
   if (screen.kind === 'all') return true
-  if (card.channelId !== null) {
-    if (screen.kind !== 'channel') return false
-    const screenChannelId = screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel
-    return screenChannelId === card.channelId
-  }
-  if (screen.kind === 'agent') return card.agent === screen.agent
-  if (screen.kind === 'copy') return card.agent === screen.baseAgent
-  return false
+  if (screen.kind !== 'channel') return false
+  const screenChannelId = screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel
+  return screenChannelId === (card.channelId ?? GENERAL_CHANNEL_ID)
 }
 
 // Pedidos que esperam o usuário na conversa aberta: permissão, decisão, consentimento e sugestão de memória.
@@ -82,9 +77,7 @@ export function useScreenInbox(active: ActiveThread, runCards: ThreadRunCards) {
   return { decisionCards, resolvedDecisions, permissions, memorySuggestions, cleanupSuggestions, hasCards }
 }
 
-function suggestionFits(item: { sourceAgent?: string | null; sourceCardId?: string | null }, screen: ConversationScreen): boolean {
-  if (screen.kind === 'agent') return !item.sourceAgent || item.sourceAgent === screen.agent
-  if (screen.kind === 'copy') return !item.sourceAgent || item.sourceAgent === screen.baseAgent
+function suggestionFits(item: { sourceCardId?: string | null }, screen: ConversationScreen): boolean {
   if (screen.kind === 'thread') return !item.sourceCardId || item.sourceCardId === (screen.subItemId ?? screen.itemId)
   return true
 }

@@ -63,8 +63,6 @@ export function composerDraftKey(
   }
   const projectPart = projectId ?? 'none'
   switch (screen.kind) {
-    case 'agent':
-      return `conv:${projectPart}:agent:${screen.agent}`
     case 'channel':
       return `conv:${projectPart}:channel:${screen.channel}`
     case 'thread':

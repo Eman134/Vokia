@@ -20,8 +20,6 @@ pub(crate) struct LoadHistoryPageArgs {
     #[serde(default)]
     pub item_id: Option<String>,
     #[serde(default)]
-    pub agent: Option<String>,
-    #[serde(default)]
     pub before_id: Option<i64>,
     #[serde(default)]
     pub limit: Option<usize>,
@@ -45,10 +43,8 @@ fn history_scope(locale: Locale, args: &mut LoadHistoryPageArgs) -> Result<Histo
         Some("thread") => non_blank(args.item_id.take())
             .map(HistoryScope::Thread)
             .ok_or_else(|| required(locale, "commandsExt.projects.itemIdRequired")),
-        Some("agent") => non_blank(args.agent.take())
-            .map(HistoryScope::Agent)
-            .ok_or_else(|| required(locale, "commandsExt.projects.agentRequired")),
-        _ => Ok(HistoryScope::All),
+        None | Some("all") => Ok(HistoryScope::All),
+        Some(other) => Err(i18n::format(locale, "commandsExt.projects.unknownScope", &[("scope", other)])),
     }
 }
 
@@ -119,7 +115,6 @@ pub async fn load_history_page(
     scope_kind: Option<String>,
     channel_id: Option<i64>,
     item_id: Option<String>,
-    agent: Option<String>,
     before_id: Option<i64>,
     limit: Option<usize>,
 ) -> Result<HistoryPage, String> {
@@ -128,7 +123,6 @@ pub async fn load_history_page(
         scope_kind,
         channel_id,
         item_id,
-        agent,
         before_id,
         limit,
     };

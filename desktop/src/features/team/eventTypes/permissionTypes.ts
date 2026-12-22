@@ -15,6 +15,8 @@ export interface FeedPermissionResult {
   detail: string
   outcome: PermissionResultOutcome
   time: number
+  channelId?: number
+  itemId?: string
 }
 
 export interface VokiaPermission {
@@ -29,6 +31,7 @@ export interface VokiaPermission {
   suggestAlways: boolean
   rootCommand?: string | null
   channelId?: number
+  itemId?: string
 }
 
 export interface VokiaPermissionClosed {
@@ -45,6 +48,8 @@ export interface VokiaPermissionByRule {
   projectId: number | null
   /** Presente quando a aprovação veio do modo de execução do projeto, e não de uma regra salva. */
   mode?: AutoApprovalMode
+  channelId?: number
+  itemId?: string
 }
 
 export interface VokiaExecutionModeChanged {

@@ -105,7 +105,7 @@ pub(super) fn find_last_reset_marker_id(
     let mut stmt = conn.prepare(
         "SELECT id, text FROM messages \
          WHERE project_id = ?1 \
-           AND ((?2 IS NULL AND channel_id IS NULL) OR (?2 IS NOT NULL AND (channel_id IS NULL OR channel_id = ?2))) \
+           AND ((?2 IS NULL AND COALESCE(channel_id, 0) = 0) OR (?2 IS NOT NULL AND (channel_id IS NULL OR channel_id = ?2))) \
            AND ((?3 IS NULL AND item_id IS NULL) OR (?3 IS NOT NULL AND (item_id IS NULL OR item_id = ?3))) \
            AND (?4 IS NULL OR from_agent = ?4 OR to_agent = ?4 OR from_agent = 'system') \
            AND ( \

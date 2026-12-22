@@ -625,9 +625,16 @@ fn resposta_do_usuario_a_permissao_fica_no_historico_ate_limpar_a_conversa() {
     assert!(results[0]["detail"].as_str().unwrap().contains("cd /a"));
     assert_eq!(results[0]["agent"], Agent::ember().as_str());
 
-    let other_agent = ClearConversationScope { agent: Some("outro".to_string()), kind: Some("agent".to_string()), ..Default::default() };
-    world.db().clear_messages_scoped(world.project_id, Some(&other_agent)).unwrap();
-    assert_eq!(permission_results(&world).len(), 2, "limpar a conversa de outro agente não apaga estes");
+    assert!(results.iter().all(|result| result["channelId"] == 0), "sem card nem canal, o resultado é do #geral");
+    let other_channel = ClearConversationScope { kind: Some("channel".to_string()), channel_id: Some(7), ..Default::default() };
+    world.db().clear_messages_scoped(world.project_id, Some(&other_channel)).unwrap();
+    assert_eq!(permission_results(&world).len(), 2, "limpar outro canal não apaga estes");
+
+    let direct = json!({ "projectId": world.project_id, "scope": { "kind": "agent", "agent": "ember" } });
+    let refused = tauri::async_runtime::block_on(dispatch(world.app.handle(), None, "clear_conversation", direct))
+        .expect("clear_conversation reconhecido");
+    assert!(refused.is_err(), "escopo desconhecido não pode apagar o projeto inteiro");
+    assert_eq!(permission_results(&world).len(), 2);
 
     world.db().clear_messages_scoped(world.project_id, None).unwrap();
     assert!(permission_results(&world).is_empty());

@@ -9,10 +9,6 @@ export function useQueueItems() {
   const requests = useRequests()
   return computed(() => {
     const screen = feed.screen
-    if (screen.kind === 'agent') return requests.queuedFor(screen.agent)
-    if (screen.kind === 'copy') {
-      return requests.projectQueue.filter((request) => request.to === screen.copyId || request.target === screen.copyId)
-    }
     if (screen.kind === 'thread') return requests.projectQueue.filter((request) => request.itemId === screen.itemId)
     return requests.projectQueue
   })

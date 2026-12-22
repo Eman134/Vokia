@@ -7,7 +7,6 @@ import { useChannels } from '../../channels/useChannels'
 import { agentName } from '../agents'
 import { currentStage } from '../taskCard/taskRunView'
 import { useFeed } from '../useFeed'
-import { useRoster } from '../useRoster'
 import type { ActiveThread } from './useActiveThread'
 import type { ThreadRunCards } from './useThreadRunCards'
 
@@ -19,7 +18,6 @@ const SPECIAL_CHANNELS = new Set([GENERAL_CHANNEL_NAME, TRIAGE_CHANNEL_NAME, LOG
 export function useScreenTitle(active: ActiveThread, runCards: ThreadRunCards) {
   const { t } = useI18n()
   const feed = useFeed()
-  const roster = useRoster()
   const channels = useChannels()
   const backlog = useBacklog()
 
@@ -47,10 +45,6 @@ export function useScreenTitle(active: ActiveThread, runCards: ThreadRunCards) {
   const label = computed(() => {
     const screen = feed.screen
     switch (screen.kind) {
-      case 'agent':
-        return agentName(screen.agent)
-      case 'copy':
-        return `${agentName(screen.baseAgent)} ${screen.number}`
       case 'channel':
         return channelLabel(screen.channel)
       case 'thread':
@@ -67,11 +61,6 @@ export function useScreenTitle(active: ActiveThread, runCards: ThreadRunCards) {
   const role = computed(() => {
     const screen = feed.screen
     switch (screen.kind) {
-      case 'agent':
-        return roster.profileOf(screen.agent)?.role ?? ''
-      case 'copy':
-        if (!screen.itemId) return roster.profileOf(screen.baseAgent)?.role ?? ''
-        return screen.itemTitle ? `${screen.itemId}${ROLE_SEPARATOR}${screen.itemTitle}` : screen.itemId
       case 'thread': {
         const column = threadColumn.value ? COLUMN_LABEL[threadColumn.value] : ''
         return screen.agent ? `${column}${ROLE_SEPARATOR}${agentName(screen.agent)}` : column

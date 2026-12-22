@@ -307,6 +307,8 @@ pub enum VokiaEvent {
         root_command: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         channel_id: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        item_id: Option<String>,
     },
     #[serde(rename_all = "camelCase")]
     PermissionClosed {
@@ -325,6 +327,10 @@ pub enum VokiaEvent {
         // Modo de execução que aprovou o pedido; ausente quando foi uma regra salva.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mode: Option<ExecutionMode>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        channel_id: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        item_id: Option<String>,
     },
     // O contexto de um agente foi compactado (sessão rotacionada com pacote de passagem); tamanhos em tokens, o "depois" estimado.
     #[serde(rename_all = "camelCase")]

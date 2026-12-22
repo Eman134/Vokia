@@ -5,7 +5,7 @@ import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
 const { screenEntries } = jiti('../src/features/team/timeline.ts')
-const { latestIncomingTime, pendingDecisionKeys, unreadKeyOf, threadUnreadKey, agentUnreadKey } = jiti('../src/features/channels/unread.ts')
+const { latestIncomingTime, pendingDecisionKeys, unreadKeyOf, threadUnreadKey } = jiti('../src/features/channels/unread.ts')
 
 console.log('=== Iniciando Validação de Triagem e Não Lidas (item-126) ===\n')
 
@@ -28,7 +28,7 @@ const incoming = (screen, feed) => latestIncomingTime(screenEntries(feed, screen
 
 const FEED = [
   msg('ember', 'user', 10, { channelId: 0 }),
-  msg('ember', 'user', 15), // DM individual com Ember: não entra em #geral
+  msg('ember', 'user', 15),
   msg('kairo', 'vexa', 20, { channelId: 7 }),
   msg('axiom', 'sentry', 30, { itemId: 'item-1' }),
   msg('kairo', 'vexa', 40, { itemId: 'item-2' }),
@@ -44,18 +44,16 @@ test('screenEntries triage sem cards em triagem fica vazio', () => {
   assert.equal(screenEntries(FEED, { kind: 'triage' }, CHANNELS).length, 0)
 })
 
-test('chaves de tela: geral, canal criado, triagem, thread e chat direto do agente', () => {
+test('chaves de tela: geral, canal criado, triagem e thread', () => {
   assert.equal(unreadKeyOf({ kind: 'channel', channel: 'geral' }), 'geral')
   assert.equal(unreadKeyOf({ kind: 'channel', channel: 7 }), '7')
   assert.equal(unreadKeyOf({ kind: 'triage' }), 'triagem')
   assert.equal(unreadKeyOf({ kind: 'thread', itemId: 'item-2' }), threadUnreadKey('item-2'))
-  assert.equal(unreadKeyOf({ kind: 'agent', agent: 'kairo' }), agentUnreadKey('kairo'))
-  assert.notEqual(agentUnreadKey('kairo'), agentUnreadKey('ember'))
   assert.equal(unreadKeyOf({ kind: 'all' }), null)
 })
 
 test('mensagem não lida detectada em #geral, canal criado, thread e #triagem', () => {
-  assert.equal(incoming({ kind: 'channel', channel: 'geral' }, FEED), 10)
+  assert.equal(incoming({ kind: 'channel', channel: 'geral' }, FEED), 15)
   assert.equal(incoming({ kind: 'channel', channel: 7 }, FEED), 20)
   assert.equal(incoming({ kind: 'thread', itemId: 'item-2' }, FEED), 40)
   assert.equal(incoming({ kind: 'triage' }, FEED), 50)

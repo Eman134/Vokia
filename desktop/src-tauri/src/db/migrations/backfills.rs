@@ -94,3 +94,26 @@ pub(in crate::db) fn recover_interrupted_runs(conn: &Connection) -> rusqlite::Re
     )?;
     Ok(())
 }
+
+// Fim das conversas individuais: apaga as mensagens dos chats diretos (com o usuário, sem canal nem card).
+pub(super) fn migrate_v48_drop_direct_chats(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "DELETE FROM messages
+           WHERE channel_id IS NULL AND item_id IS NULL AND (from_agent = 'user' OR to_agent = 'user');",
+    )
+}
+
+pub(super) fn migrate_v49_scope_permission_results(tx: &Transaction) -> rusqlite::Result<()> {
+    let scoped: bool = tx.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('permission_results') WHERE name = 'channel_id')",
+        [],
+        |row| row.get(0),
+    )?;
+    if scoped {
+        return Ok(());
+    }
+    tx.execute_batch(
+        "ALTER TABLE permission_results ADD COLUMN channel_id INTEGER;
+         ALTER TABLE permission_results ADD COLUMN item_id TEXT;",
+    )
+}

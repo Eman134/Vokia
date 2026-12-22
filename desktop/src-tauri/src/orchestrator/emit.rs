@@ -4,7 +4,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::agents::Agent;
 use crate::claude::{LimitWindow, RateLimits, TurnActivity, TurnUsage};
-use crate::db::DbState;
+use crate::db::{anchored_channel, DbState};
 use crate::events::{AgentState, RequestProposal, Speaker, UsageWindow, VokiaEvent, EVENT_NAME};
 use crate::session_key::SessionKey;
 
@@ -110,7 +110,7 @@ pub(crate) fn emit_feed_note_scoped(
             text: text.to_string(),
             time,
             project_id: Some(project_id),
-            channel_id,
+            channel_id: anchored_channel(channel_id, item_id),
             item_id: item_id.map(str::to_string),
             activity: None,
             request_proposal: None,
@@ -134,6 +134,7 @@ pub(crate) fn emit_message(
     usage: Option<TurnUsage>,
 ) -> Result<(), FlowError> {
     let MessageScope { channel_id, item_id } = scope;
+    let channel_id = anchored_channel(channel_id, item_id);
     let time = now_millis()?;
     if let Some(db) = app.state::<DbState>().db() {
         db.insert_message(
@@ -176,6 +177,7 @@ pub(crate) fn emit_error_message(
     text: &str,
 ) -> Result<(), FlowError> {
     let MessageScope { channel_id, item_id } = scope;
+    let channel_id = anchored_channel(channel_id, item_id);
     let time = now_millis()?;
     if let Some(db) = app.state::<DbState>().db() {
         if let Some(item_id) = item_id {

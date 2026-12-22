@@ -59,18 +59,6 @@ export function isAgentInScreen(
   switch (screen.kind) {
     case 'all':
       return true
-    case 'agent':
-      return (
-        screen.agent === agentId &&
-        context.agentItems?.[agentId] === undefined &&
-        context.agentChannels?.[agentId] === undefined
-      )
-    case 'copy':
-      return (
-        screen.copyId === agentId &&
-        context.agentItems?.[agentId] === undefined &&
-        context.agentChannels?.[agentId] === undefined
-      )
     case 'channel': {
       if (context.agentItems?.[agentId] !== undefined) {
         return false

@@ -62,7 +62,7 @@ fn channel_of(event: &VokiaEvent) -> Option<i64> {
 }
 
 #[test]
-fn marca_de_canal_sobrevive_a_reabrir_o_banco_e_mensagem_sem_canal_continua_sem() {
+fn marca_de_canal_sobrevive_a_reabrir_o_banco_e_mensagem_sem_canal_fica_no_geral() {
     let dir = TempDir::new();
     let project_id = {
         let db = dir.open();
@@ -80,7 +80,7 @@ fn marca_de_canal_sobrevive_a_reabrir_o_banco_e_mensagem_sem_canal_continua_sem(
 
     assert_eq!(
         history.iter().map(channel_of).collect::<Vec<_>>(),
-        vec![Some(7), Some(7), None]
+        vec![Some(7), Some(7), Some(0)]
     );
 }
 
@@ -91,7 +91,7 @@ fn json_do_evento_traz_channel_id_so_com_canal_e_nunca_null() {
     let project_id = project(&db, "a");
     db.insert_message(project_id, Speaker::User, agent("lumen"), "com", 1, Some(3), None, None, None, None)
         .unwrap();
-    db.insert_message(project_id, Speaker::User, agent("lumen"), "sem", 2, None, None, None, None, None)
+    db.insert_message(project_id, Speaker::User, agent("lumen"), "no card", 2, None, Some("item-1"), None, None, None)
         .unwrap();
 
     let json: Vec<serde_json::Value> = db
@@ -104,7 +104,7 @@ fn json_do_evento_traz_channel_id_so_com_canal_e_nunca_null() {
     assert_eq!(json[0]["channelId"], serde_json::json!(3));
     assert!(
         json[1].as_object().unwrap().get("channelId").is_none(),
-        "sem canal o campo não pode sair, nem como null: {}",
+        "no card, sem canal, o campo não pode sair, nem como null: {}",
         json[1]
     );
 }
@@ -122,7 +122,7 @@ fn historico_de_um_projeto_nao_traz_a_marca_de_outro() {
 
     let history = db.load_history(second).unwrap();
 
-    assert_eq!(history.iter().map(channel_of).collect::<Vec<_>>(), vec![None]);
+    assert_eq!(history.iter().map(channel_of).collect::<Vec<_>>(), vec![Some(0)]);
 }
 
 #[test]
