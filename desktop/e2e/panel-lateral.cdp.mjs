@@ -43,6 +43,19 @@ async function pressEnter() {
   await sleep(SETTLE_MS)
 }
 
+// Banco novo abre no onboarding: a janela não tem moldura nativa, então os botões dela precisam estar ali.
+async function checkOnboardingWindowControls() {
+  // O carregamento também tem a barra: só depois que ele sai é que a tela é o onboarding.
+  await until(`!document.body.innerText.includes('Iniciando o Vokia')`)
+  await until(VISIBLE('app-top-bar'))
+  await sleep(SETTLE_MS * 2)
+  const shown = await evaluate(`[...${BY_TESTID('app-top-bar')}.querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => b.getAttribute('data-testid') ?? b.getAttribute('aria-label'))`)
+  const expected = ['topbar-view-settings', 'Minimizar', 'Fechar']
+  check('o onboarding mostra a topbar e os botões da janela', (await evaluate(`${STORE_JS('navigation')}.page`)) === 'onboarding' && expected.every((id) => shown.includes(id)), shown)
+  check('no onboarding a topbar não oferece troca de página', (await evaluate(`${BY_TESTID('app-top-bar')}.querySelector('nav')`)) === null)
+  await screenshot('panel-onboarding')
+}
+
 async function checkLauncher() {
   await click('topbar-panel-button')
   check('o botão do panel mostra as opções do que ver', await visible('panel-launcher'))
@@ -177,6 +190,7 @@ try {
   await sleep(SETTLE_MS)
   await evaluate(`${GLOBALS_JS}.$i18n.locale = 'pt-BR'`)
   await evaluate(`window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); window.addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)))`)
+  await checkOnboardingWindowControls()
   await selectFolderProject(evaluate, { name: 'Panel E2E', folder, storeJs: STORE_JS })
   await dismissCornerOverlays(evaluate)
   await checkLauncher()
