@@ -339,3 +339,27 @@ pub(in crate::commands::dispatcher) fn schema_workspace_file_path(_locale: Local
         &["projectId", "relativePath"],
     )
 }
+
+pub(in crate::commands::dispatcher) fn schema_workspace_git_status(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "rootPath": { "type": ["string", "null"] },
+            "baseRef": { "type": ["string", "null"] },
+            "targetRef": { "type": ["string", "null"] },
+            "includeTotals": { "type": "boolean" },
+        }),
+        &["projectId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_git_checkout_branch(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "rootPath": { "type": ["string", "null"] },
+            "branch": { "type": "string" },
+        }),
+        &["projectId", "branch"],
+    )
+}

@@ -1097,8 +1097,12 @@
         "whenToUse": "Para localizar função, símbolo ou chamador antes de ler arquivos inteiros; depois leia só as linhas necessárias."
       },
       "workspace_git_status": {
-        "description": "Status git da pasta do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional). Devolve {isGitRepo, branch, entries [{path, status}]}.",
+        "description": "Status git da pasta do projeto ou de um worktree dele. Parâmetros: projectId, rootPath, baseRef, targetRef e includeTotals (opcionais). Devolve {isGitRepo, branch, entries [{path, status}]} e, com includeTotals, totals {additions, deletions}.",
         "whenToUse": "Para ver a branch atual e os arquivos alterados antes de ler ou editar."
+      },
+      "git_checkout_branch": {
+        "description": "Troca a branch da pasta do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional), branch. Recusa se houver agente trabalhando no projeto.",
+        "whenToUse": "Quando o usuário pedir para mudar de branch; exige a confirmação dele."
       },
       "read_workspace_file": {
         "description": "Lê um arquivo do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional), relativePath. Devolve conteúdo, prévia, indicadores (binário, grande, compactado), status git e linhas de diff.",
@@ -1892,6 +1896,7 @@
         "network": "Não foi possível alcançar o remoto. Verifique a conexão e tente de novo.",
         "failed": "Falha ao executar git {action}."
       },
+      "checkoutAgentRunning": "Há um agente trabalhando neste projeto. Espere ou pare o trabalho antes de trocar de branch.",
       "branchRequired": "Informe a branch.",
       "commitShaRequired": "Informe o SHA do commit."
     }

@@ -195,6 +195,7 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
         "send_request"
             | "list_workspace_dir"
             | "workspace_git_status"
+            | "git_checkout_branch"
             | "search_workspace_files"
             | "read_workspace_file"
             | "find_symbol"

@@ -1097,8 +1097,12 @@
         "whenToUse": "To locate a function, symbol or caller before reading whole files; then read only the needed lines."
       },
       "workspace_git_status": {
-        "description": "Git status of the project folder or of one of its worktrees. Parameters: projectId, rootPath (optional). Returns {isGitRepo, branch, entries [{path, status}]}.",
+        "description": "Git status of the project folder or of one of its worktrees. Parameters: projectId, rootPath, baseRef, targetRef and includeTotals (optional). Returns {isGitRepo, branch, entries [{path, status}]} and, with includeTotals, totals {additions, deletions}.",
         "whenToUse": "To see the current branch and changed files before reading or editing."
+      },
+      "git_checkout_branch": {
+        "description": "Switches the branch of the project folder or of one of its worktrees. Parameters: projectId, rootPath (optional), branch. Refused while an agent is working in the project.",
+        "whenToUse": "When the user asks to change branches; requires their confirmation."
       },
       "read_workspace_file": {
         "description": "Reads a file of the project or of one of its worktrees. Parameters: projectId, rootPath (optional), relativePath. Returns content, preview, flags (binary, large, compacted), git status and diff lines.",
@@ -1892,6 +1896,7 @@
         "network": "Could not reach the remote. Check your connection and try again.",
         "failed": "git {action} failed."
       },
+      "checkoutAgentRunning": "An agent is working in this project. Wait or stop the work before switching branches.",
       "branchRequired": "Branch is required.",
       "commitShaRequired": "Commit SHA is required."
     }

@@ -15,6 +15,9 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "workspace_git_status" => json_result(
             workspace_tree::workspace_git_status_exec(app, parse_args(arguments)?).await,
         ),
+        "git_checkout_branch" => json_result(
+            workspace_tree::git_checkout_branch_exec(app, parse_args(arguments)?).await,
+        ),
         "read_workspace_file" => json_result(
             workspace_tree::read_workspace_file_exec(app, parse_args(arguments)?).await,
         ),
