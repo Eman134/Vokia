@@ -7,11 +7,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
 use super::command_builder::{resolve_provider_command_with_mode, PtySessionMode};
-use super::manager::{PtyManager, PtyWorkspaceStateUpdate};
+use super::manager::{PtyManager, PtySpawnRequest, PtyWorkspaceStateUpdate};
 use super::session_resume::{
     discover_session_id, new_uuid_v4, session_exists_on_disk, snapshot_existing_session_ids,
     PtySessionDriver,
 };
+use crate::i18n::Locale;
+use crate::provider_env::ProviderEnvRegistry;
 use crate::db::{DbState, PersistedPtySession, PersistedPtyWorkspaceState, LAYOUT_COLUMNS};
 use crate::mcp::support::build_app;
 use crate::orchestrator::graceful_shutdown;
@@ -262,4 +264,77 @@ fn multi_pane_same_cwd_disambiguates_and_skips_missing_sessions_before_resume() 
     // Garante que roots vazio de env não explode.
     let _ = CLAUDE_PTY_DRIVER.storage_roots(&BTreeMap::new());
     let _ = fs::remove_dir_all(&root);
+}
+
+/// Um `claude.exe` falso (cópia do `cmd.exe`) dá ao terminal um processo real, com PID, sem gastar tokens.
+#[cfg(windows)]
+#[test]
+fn terminal_keeps_its_own_claude_session_when_others_write_in_the_same_folder() {
+    let dir = temp_dir("own-session");
+    let config_dir = dir.join("claude-config");
+    let cwd = dir.join("project");
+    let project_dir = config_dir
+        .join("projects")
+        .join(encode_claude_project_dir(&cwd.to_string_lossy()));
+    fs::create_dir_all(&cwd).unwrap();
+    fs::create_dir_all(&project_dir).unwrap();
+    fs::create_dir_all(config_dir.join("sessions")).unwrap();
+    let fake_claude = dir.join("claude.exe");
+    fs::copy(std::env::var("ComSpec").unwrap(), &fake_claude).unwrap();
+
+    let provider_id = "claude-own-session";
+    let providers = ProviderRegistry::seeded();
+    providers
+        .save_provider(ProviderConfig {
+            id: provider_id.to_string(),
+            default_command: fake_claude.to_string_lossy().replace('\\', "/"),
+            ..providers.get("claude").unwrap()
+        })
+        .unwrap();
+    ProviderEnvRegistry::in_memory()
+        .set_var(Locale::PtBr, provider_id, "CLAUDE_CONFIG_DIR", &config_dir.to_string_lossy(), false)
+        .unwrap();
+
+    let app = build_app(&dir);
+    let handle = app.handle();
+    let state = handle.state::<AppState>();
+    let spawned = state
+        .pty
+        .spawn(
+            handle,
+            &providers,
+            PtySpawnRequest {
+                provider_id: provider_id.to_string(),
+                model: None,
+                effort: None,
+                cwd: Some(cwd.to_string_lossy().to_string()),
+                cols: None,
+                rows: None,
+                title: None,
+            },
+            None,
+        )
+        .unwrap();
+    let own_id = spawned.cli_session_id.clone().unwrap();
+    let tracked_id = || {
+        state.pty.refresh_session_ids(handle);
+        state.pty.list_raw(false)[0].cli_session_id.clone().unwrap()
+    };
+
+    let foreign_id = new_uuid_v4().unwrap();
+    fs::write(project_dir.join(format!("{foreign_id}.jsonl")), "{}\n").unwrap();
+    assert_eq!(tracked_id(), own_id, "sessão de outro processo foi adotada");
+
+    // O usuário troca de conversa dentro do próprio terminal (`/clear`, `/resume`).
+    let switched_id = new_uuid_v4().unwrap();
+    let pid = spawned.pid.unwrap();
+    fs::write(
+        config_dir.join("sessions").join(format!("{pid}.json")),
+        serde_json::json!({ "pid": pid, "sessionId": switched_id, "startedAt": now_ms() }).to_string(),
+    )
+    .unwrap();
+    assert_eq!(tracked_id(), switched_id, "troca de conversa no terminal não foi seguida");
+
+    state.pty.kill_all();
+    let _ = fs::remove_dir_all(&dir);
 }

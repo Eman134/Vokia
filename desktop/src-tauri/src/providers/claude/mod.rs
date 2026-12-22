@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use crate::providers::ProviderProtocol;
 use crate::pty::session_resume::{
     dirs_home, env_value, extract_flag_value, has_any_flag, is_safe_session_token, is_uuid_like,
-    modified_ms, push_unique, PtySessionDriver,
+    modified_ms, push_unique, PtySessionDriver, CLOCK_SKEW_GRACE_MS,
 };
 
 const APPEND_SYSTEM_PROMPT_FLAG: &str = "--append-system-prompt";
@@ -44,8 +44,18 @@ impl PtySessionDriver for ClaudePtyDriver {
         true
     }
 
-    fn rechecks_for_newer_session(&self) -> bool {
-        true
+    // O Claude Code grava `<config>/sessions/<pid>.json` e o atualiza no `/clear` e no `/resume`.
+    fn session_id_of_process(&self, roots: &[PathBuf], pid: u32, spawned_at_ms: u64) -> Option<String> {
+        roots.iter().find_map(|projects_dir| {
+            let path = projects_dir.parent()?.join("sessions").join(format!("{pid}.json"));
+            let entry: serde_json::Value = serde_json::from_str(&fs::read_to_string(path).ok()?).ok()?;
+            // PID reaproveitado pelo sistema: o arquivo de um processo anterior não vale.
+            if entry.get("startedAt")?.as_u64()? < spawned_at_ms.saturating_sub(CLOCK_SKEW_GRACE_MS) {
+                return None;
+            }
+            let id = entry.get("sessionId")?.as_str()?;
+            is_uuid_like(id).then(|| id.to_string())
+        })
     }
 
     fn apply_fresh_session_id(&self, args: &mut Vec<String>, session_id: &str) -> bool {

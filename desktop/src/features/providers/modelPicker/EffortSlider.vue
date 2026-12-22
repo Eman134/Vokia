@@ -165,7 +165,7 @@ function onKeydown(event: KeyboardEvent): void {
 
       <!-- Clean paper thumb without harsh outline -->
       <span
-        class="pointer-events-none absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full border border-ink/20 bg-surface shadow-sm transition-[left,transform,border-color] duration-150 ease-out"
+        class="pointer-events-none absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full border border-ink/20 bg-surface shadow-seg transition-[left,transform,border-color] duration-150 ease-out"
         :class="dragging ? 'scale-115 border-accent/60 shadow' : 'hover:scale-105'"
         :style="{ left: `calc(${ratio} * (100% - 14px))` }"
       />
@@ -224,7 +224,7 @@ function onKeydown(event: KeyboardEvent): void {
       />
 
       <span
-        class="pointer-events-none absolute top-1/2 size-5 -translate-y-1/2 rounded-full border border-ink/20 bg-surface shadow-sm transition-[left,transform,border-color] duration-150 ease-out"
+        class="pointer-events-none absolute top-1/2 size-5 -translate-y-1/2 rounded-full border border-ink/20 bg-surface shadow-seg transition-[left,transform,border-color] duration-150 ease-out"
         :class="dragging ? 'scale-110 border-accent/60 shadow' : ''"
         :style="{ left: `calc(${ratio} * (100% - 20px))` }"
       />

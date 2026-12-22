@@ -8,7 +8,7 @@ use rusqlite::{Connection, OpenFlags};
 use crate::providers::ProviderProtocol;
 
 const SQLITE_BUSY_TIMEOUT_MS: u64 = 100;
-const CLOCK_SKEW_GRACE_MS: u64 = 5_000;
+pub const CLOCK_SKEW_GRACE_MS: u64 = 5_000;
 
 /// Contrato polimórfico implementado por cada provedor em sua própria pasta.
 /// O núcleo `pty` depende apenas desta abstração (inversão de dependência).
@@ -29,8 +29,9 @@ pub trait PtySessionDriver: Send + Sync {
         false
     }
 
-    fn rechecks_for_newer_session(&self) -> bool {
-        false
+    /// Sessão que o processo `pid` tem aberta agora, para CLIs que publicam esse vínculo.
+    fn session_id_of_process(&self, _roots: &[PathBuf], _pid: u32, _spawned_at_ms: u64) -> Option<String> {
+        None
     }
 
     fn model_flag<'a>(&self, _custom_flag: Option<&'a str>) -> &'a str {

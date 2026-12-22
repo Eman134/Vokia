@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, PoisonError};
 
@@ -11,7 +12,7 @@ use crate::db::{
 use super::registry::PtyManager;
 use super::session::{PtySession, SESSION_TRACKER_INTERVAL, now_ms, with_app_db};
 use super::super::session_resume::{
-    discover_session_id, extract_resume_session_id_from_output, session_exists_on_disk,
+    discover_session_id, extract_resume_session_id_from_output, session_exists_on_disk, PtySessionDriver,
 };
 
 /// Atualiza periodicamente os IDs de sessão CLI dos terminais PTY abertos.
@@ -37,6 +38,17 @@ pub fn spawn_session_tracker(app: AppHandle) {
         }
     });
 }
+/// Id que o CLI imprime ao sair. Só vale com o processo encerrado: aberto, a tela pode citar outras sessões.
+fn exit_hint_id(
+    driver: &dyn PtySessionDriver,
+    roots: &[PathBuf],
+    cwd: &str,
+    session: &PtySession,
+) -> Option<String> {
+    extract_resume_session_id_from_output(driver, &session.replay_utf8())
+        .filter(|id| session_exists_on_disk(driver, roots, id, cwd))
+}
+
 impl PtyManager {
 
     pub fn has_live_trackable_sessions(&self) -> bool {
@@ -96,13 +108,14 @@ impl PtyManager {
         session: &Arc<PtySession>,
         claimed: &mut HashSet<String>,
     ) {
-        let (driver, roots, cwd, current_cli_id) = {
+        let (driver, roots, cwd, current_cli_id, pid) = {
             let meta = session.meta.lock().unwrap_or_else(PoisonError::into_inner);
             (
                 meta.session_driver,
                 meta.storage_roots.clone(),
                 meta.info.cwd.clone(),
                 meta.info.cli_session_id.clone(),
+                meta.info.pid,
             )
         };
         let Some(driver) = driver else {
@@ -116,22 +129,26 @@ impl PtyManager {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
-        let (spawned_at_ms, pre_existing) = match runtime {
-            Some(rt) => (rt.spawned_at_ms, rt.pre_existing_ids.clone()),
-            None => (0, HashSet::new()),
+        let (alive, spawned_at_ms, pre_existing) = match runtime {
+            Some(rt) => (rt.alive.load(Ordering::SeqCst), rt.spawned_at_ms, rt.pre_existing_ids.clone()),
+            None => (false, 0, HashSet::new()),
         };
 
-        let replay_text = session.replay_utf8();
-        if let Some(parsed_id) = extract_resume_session_id_from_output(driver, &replay_text) {
-            if current_cli_id.as_deref() != Some(parsed_id.as_str())
-                && session_exists_on_disk(driver, &roots, &parsed_id, &cwd)
-            {
-                self.commit_cli_session_id(app, session, &parsed_id, claimed);
+        if alive {
+            if let Some(owned) = pid.and_then(|pid| driver.session_id_of_process(&roots, pid, spawned_at_ms)) {
+                if current_cli_id.as_deref() != Some(owned.as_str()) {
+                    self.commit_cli_session_id(app, session, &owned, claimed);
+                }
+                return;
+            }
+        } else if let Some(hinted) = exit_hint_id(driver, &roots, &cwd, session) {
+            if current_cli_id.as_deref() != Some(hinted.as_str()) {
+                self.commit_cli_session_id(app, session, &hinted, claimed);
                 return;
             }
         }
 
-        if current_cli_id.is_none() || driver.rechecks_for_newer_session() {
+        if current_cli_id.is_none() {
             if let Some(found) = discover_session_id(
                 driver,
                 &roots,
@@ -140,9 +157,7 @@ impl PtyManager {
                 &pre_existing,
                 claimed,
             ) {
-                if current_cli_id.as_deref() != Some(found.as_str()) {
-                    self.commit_cli_session_id(app, session, &found, claimed);
-                }
+                self.commit_cli_session_id(app, session, &found, claimed);
             }
         }
     }
