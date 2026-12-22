@@ -4,6 +4,10 @@ use crate::i18n::{text, Locale};
 
 use super::common::obj_schema;
 
+pub(in crate::commands::dispatcher) fn schema_list_agents(_locale: Locale) -> Value {
+    obj_schema(json!({ "agent": { "type": "string" } }), &[])
+}
+
 pub(in crate::commands::dispatcher) fn schema_set_advisor_config(_locale: Locale) -> Value {
     obj_schema(
         json!({

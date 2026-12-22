@@ -403,7 +403,7 @@
         "whenToUse": "Para consultar os cards arquivados de um projeto; parâmetro projectId."
       },
       "delete_backlog_item": {
-        "description": "Exclui um item do backlog.",
+        "description": "Exclui um card. Parâmetros: projectId, itemId, cascade (opcional; true apaga também o plano e as etapas; padrão false mantém as etapas como cards soltos e o plano como documento). Sem retorno.",
         "whenToUse": "Para excluir um card definitivamente; ação destrutiva, exige confirmação do usuário."
       },
       "list_sprints": {
@@ -599,8 +599,8 @@
         "whenToUse": "Para carregar a miniatura de uma imagem anexada validando que o caminho pertence à pasta de anexos."
       },
       "list_agents": {
-        "description": "Lista o elenco de agentes.",
-        "whenToUse": "Para ver o elenco completo de agentes com papel, título, descrição, provedor, modelo, cor do chat, pastas extras e modo de notificação."
+        "description": "Elenco resumido (id, name, role, title, cli, model). Parâmetro opcional: agent (nome ou id), que devolve o perfil completo dele e o provedor.",
+        "whenToUse": "Só para administrar agentes; para passar trabalho, use o elenco do prompt e o responsável do card."
       },
       "get_agent_sections": {
         "description": "Retorna as seções (categorias) de agentes e as atribuições atuais.",
@@ -1244,15 +1244,15 @@
     "promptRulesNoVars": "Aja diretamente sem preâmbulos; execute chamadas de ferramentas independentes em paralelo. Se uma ferramenta falhar, não repita a mesma chamada pelo mesmo motivo: informe o bloqueio.",
     "promptRulesNoVarsMcp": "Aja diretamente sem preâmbulos; execute chamadas de ferramentas independentes em paralelo. Chame delegate (agent, what, why, task, done, returns) só quando outro agente do time for necessário.",
     "promptRulesNoVarsVokiaCli": "Aja diretamente sem preâmbulos. Para delegar a outro agente do time, execute `vokia-cli delegate --agent <name> --what <what> --why <why> --task <task> --done <done when> --returns <returns>`.",
-    "maestroVokiaCliCommands": "- list_backlog / read_card / create_card / move_card / update_card: leia e gerencie cards do backlog (para mover para qualquer coluna: `vokia-cli cmd move_backlog_item --json '{\"projectId\":<id>,\"id\":\"<card>\",\"column\":\"<Backlog|Ready|In progress|In review|Done>\"}'`)\n- save_item_plan / artifact_set_criterion: grave o plano (título curto, ID público curto e estimativa de tempo de LLM, ex.: '~15min') e marque critérios de um card\n- submit_for_review: envie um card concluído e validado para In review e abra a validação final\n- delegate: delegue a um líder de time (--agent --what --why --task --done --returns [--item-id])\n- request_decision / propose_request: peça uma decisão curta e direta ao usuário ou proponha um card (nunca cole planos em request_decision)\n- memory_graph_query / memory_graph_save: leia e salve padrões do projeto e comandos úteis do Vokia no grafo para evitar buscas repetidas\n- get_orchestration / list_agents: leia o mapa do time e o elenco (execute `vokia-cli tools` só para detalhes que não souber)",
+    "maestroVokiaCliCommands": "- list_backlog / read_card / create_card / move_card / update_card: leia e gerencie cards do backlog (para mover para qualquer coluna: `vokia-cli cmd move_backlog_item --json '{\"projectId\":<id>,\"id\":\"<card>\",\"column\":\"<Backlog|Ready|In progress|In review|Done>\"}'`)\n- save_item_plan / artifact_set_criterion: grave o plano (título curto, ID público curto e estimativa de tempo de LLM, ex.: '~15min') e marque critérios de um card\n- submit_for_review: envie um card concluído e validado para In review e abra a validação final\n- delegate: delegue a um líder de time (--agent --what --why --task --done --returns [--item-id])\n- request_decision / propose_request: peça uma decisão curta e direta ao usuário ou proponha um card (nunca cole planos em request_decision)\n- memory_graph_query / memory_graph_save: leia e salve padrões do projeto e comandos úteis do Vokia no grafo para evitar buscas repetidas\n- execute `vokia-cli tools` só para detalhes que não souber",
     "toolsRule": "Use as ferramentas do Vokia para ler e atualizar o backlog, pedir decisões ao usuário e gerenciar variáveis da tarefa. Salve arquivos gerados (PDF, MD, DOCX, CSV, HTML, imagem, vídeo, áudio etc.) como artefato do projeto via `artifact` (`op: \"create\"`, `kind: \"arquivo\"`, `title`, `file_path`, ou `kind: \"documento\"` para Markdown), a menos que o usuário tenha indicado uma pasta de destino: só artefatos aparecem para o usuário no projeto. Inclua o link `[Título](artifact:<id>)` na resposta final.",
     "adminToolsRule": "Prefira as ferramentas MCP diretas; app_commands_list (opcionalmente filtrado por domain) e app_command_call servem para comandos administrativos sem ferramenta direta. Consulte o schema antes e use memory_graph_query se precisar de contexto do projeto. Responda apenas ao pedido atual.",
     "delegationToolRule": "<delegation>Chame delegate (agent, what, why, task, done, returns; opcionais where, when, limits) quando faltar capacidade, houver @menção ou pedido explícito (citar o nome não é delegar). Cabem até {max} delegações com retorno por resposta; avisos com notify true não contam no limite e a resposta deles volta depois como pedido novo, fora da consolidação. Pedidos a agentes independentes vão em paralelo no mesmo turno. Não delegue para reconfirmar uma resposta. Não parafraseie o pedido do usuário: o card já o traz literalmente. Descreva o resultado esperado, não código ou números de linha. memory_graph_query evita repetir buscas amplas; memory_graph_save guarda fatos duráveis (cite planos e artefatos pelo id, sem copiá-los). Termine a resposta depois de concluir ou delegar.</delegation>",
-    "coordinationRule": "<coordination>Em triagem, a etapa termina com esforço Fibonacci (update_card) e plano (save_item_plan); chame request_decision só para ambiguidade real de produto ou requisito, não por lote ou etapa. Sempre que houver escolhas ou perguntas em aberto para o usuário (inclusive ao enviar para In review), abra request_decision (kind pergunta, questions com options clicáveis, multi e recommended) em vez de deixá-las soltas no texto. Quando uma etapa terminar ou relatar bloqueio (ex.: integração pendente de branch/worktree), marque-a com update_card: o retorno traz nextStage, e o plano diz quem é o dono. Delegue ou aja você mesmo em vez de perguntar ao usuário; consulte get_orchestration só se o dono não estiver claro. Com todas as etapas concluídas, chame submit_for_review.</coordination>",
+    "coordinationRule": "<coordination>Em triagem, a etapa termina com esforço Fibonacci (update_card) e plano (save_item_plan); chame request_decision só para ambiguidade real de produto ou requisito, não por lote ou etapa. Sempre que houver escolhas ou perguntas em aberto para o usuário (inclusive ao enviar para In review), abra request_decision (kind pergunta, questions com options clicáveis, multi e recommended) em vez de deixá-las soltas no texto. Quando uma etapa terminar ou relatar bloqueio (ex.: integração pendente de branch/worktree), marque-a com update_card: o retorno traz nextStage, e o plano diz quem é o dono. Delegue ou aja você mesmo em vez de perguntar ao usuário; sem dono indicado no plano, use o responsável do card. Com todas as etapas concluídas, chame submit_for_review.</coordination>",
     "promptRulesVokiaCli": "Aja diretamente. Variáveis: `vokia-cli set-variable --name <n> --op <set|append> --value <v>` (`--int`, `--share`) e `get-variables`.",
     "toolsRuleVokiaCli": "Prefira subcomandos dedicados do `vokia-cli` (`list-backlog`, `read-card`, `create-card`, `update-card`, `move-card`, `delegate`, `artifact`, `save-item-plan`, `set-criterion`, `submit-for-review`, `memory-graph-query`, `memory-graph-save`); `vokia-cli commands [--domain <dom>]` e `vokia-cli cmd <command> --json <obj>` servem para comandos administrativos sem subcomando. Responda apenas ao pedido atual, sem repetir turnos anteriores. Salve arquivos gerados (PDF, MD, DOCX, CSV, HTML, imagem, vídeo, áudio etc.) como artefato do projeto via `vokia-cli cmd create_artifact --json '{\"projectId\":<id>,\"kind\":\"arquivo\",\"title\":\"...\",\"filePath\":\"...\"}'` (ou `\"kind\":\"documento\"` para Markdown), a menos que o usuário tenha indicado uma pasta de destino: só artefatos aparecem para o usuário no projeto. Inclua `[Título](artifact:<id>)` na resposta final.",
     "delegationToolRuleVokiaCli": "<delegation>`vokia-cli delegate --agent <a> --what <what> --why <why> --task <task> --done <done when> --returns <returns>` (opcionais `--where`, `--when`, `--limits`, `--item-id <id>`) quando faltar capacidade, houver @menção ou pedido explícito (citar o nome não é delegar). Cabem até {max} delegações com retorno por resposta; pedidos independentes vão no mesmo turno. Não parafraseie o pedido do usuário: o card já o traz literalmente. Descreva o resultado esperado, não código ou números de linha. Termine a resposta depois de delegar.</delegation>",
-    "coordinationRuleVokiaCli": "<coordination>Em triagem, a etapa termina com esforço Fibonacci (`update_card`) e plano (`save_item_plan`); execute `vokia-cli request-decision` só para ambiguidade real de produto ou requisito, não por lote ou etapa. Quando uma etapa terminar ou relatar bloqueio (ex.: integração pendente de branch/worktree), marque-a com `update_card`: o retorno traz nextStage, e o plano diz quem é o dono. Delegue ou aja você mesmo em vez de perguntar ao usuário; consulte `get_orchestration` só se o dono não estiver claro. Tudo pronto: `vokia-cli cmd submit_for_review --json '{\"itemId\":\"<id>\"}'`.</coordination>",
+    "coordinationRuleVokiaCli": "<coordination>Em triagem, a etapa termina com esforço Fibonacci (`update_card`) e plano (`save_item_plan`); execute `vokia-cli request-decision` só para ambiguidade real de produto ou requisito, não por lote ou etapa. Quando uma etapa terminar ou relatar bloqueio (ex.: integração pendente de branch/worktree), marque-a com `update_card`: o retorno traz nextStage, e o plano diz quem é o dono. Delegue ou aja você mesmo em vez de perguntar ao usuário; sem dono indicado no plano, use o responsável do card. Tudo pronto: `vokia-cli cmd submit_for_review --json '{\"itemId\":\"<id>\"}'`.</coordination>",
     "stageReportRule": "Ao concluir a etapa, marque o critério via artifact_set_criterion (artifact_id, criterion_id, done true) e atualize set_variable.",
     "stageReportRuleVokiaCli": "Ao concluir a etapa, execute `vokia-cli set-criterion --artifact-id <id> --criterion-id <c> --done true` e `vokia-cli set-variable`.",
     "webSearchHintMcp": " Para pesquisar na web, chame `web_search` (query).",
@@ -1352,7 +1352,7 @@
       "description": "Restaura um card arquivado."
     },
     "backlog_delete_item": {
-      "description": "Exclui card sem plano/execução."
+      "description": "Exclui só o card; etapas e plano ficam."
     },
     "request_decision": {
       "description": "Pede decisão (title≤120, detail≤600, questions?). Planos: save_item_plan."
@@ -1368,12 +1368,6 @@
     },
     "set_variable": {
       "description": "Grava variável (op: set|append, share:false privado)."
-    },
-    "get_orchestration": {
-      "description": "Lê times, camadas e regras do fluxo."
-    },
-    "list_agents": {
-      "description": "Lista agentes do projeto."
     },
     "save_item_plan": {
       "description": "Grava plano (vazio|proposto|vinculado). vinculado exige plan{id,name,meta}. {planHint}",
@@ -1623,7 +1617,7 @@
     "commandConsent": {
       "delete_backlog_item": {
         "title": "Excluir card do backlog?",
-        "detail": "Um agente pediu para excluir definitivamente este card do backlog. Essa ação é irreversível.{target}"
+        "detail": "Um agente pediu para excluir definitivamente este card do backlog. Essa ação é irreversível. Com cascade, o plano e as etapas também são apagados.{target}"
       },
       "delete_artifact": {
         "title": "Excluir artefato ou plano?",
@@ -1721,7 +1715,7 @@
       "finishIntro": "Continuação automática: ainda há critérios ou verificações pendentes antes de concluir:",
       "finishOutro": "Execute a verificação necessária (ex.: testes, build ou checagem dos critérios acima) e reporte a evidência concreta antes de finalizar.",
       "leaderIntro": "Continuação automática: você é o líder e ainda há critérios do plano pendentes antes de concluir a task:",
-      "leaderOutro": "Consulte o plano/card e a orquestração (get_orchestration) para verificar a próxima etapa e quem é responsável (inclusive integração/merge de branches de lotes concluídos), delegue ou execute diretamente sem abrir request_decision para o usuário (a menos que haja ambiguidade real de requisito) e só finalize após concluir e verificar todos os critérios.",
+      "leaderOutro": "Consulte o plano/card para verificar a próxima etapa e quem é responsável (inclusive integração/merge de branches de lotes concluídos), delegue ou execute diretamente sem abrir request_decision para o usuário (a menos que haja ambiguidade real de requisito) e só finalize após concluir e verificar todos os critérios.",
       "recoveryCompaction": "Retomada automática após falha na compactação de contexto: continue a tarefa de onde parou sem refazer passos já concluídos.",
       "recoveryProviderExit": "Retomada automática após saída inesperada da CLI do provedor: continue a tarefa de onde parou sem refazer passos já concluídos.",
       "recoveryOpenSteps": "Etapas ainda abertas no plano:",
@@ -2226,7 +2220,6 @@
     "backlogItemArchived": "O item já está arquivado.",
     "backlogItemNotArchived": "O item não está arquivado.",
     "backlogDeleteInProgress": "Um item em andamento não pode ser removido.",
-    "backlogDeleteWithPlan": "O item tem plano; remova o plano antes de excluir o item.",
     "backlogItemData": "Os dados do item {id} do backlog são inválidos: {reason}",
     "messageActivityData": "A atividade da mensagem é inválida: {reason}",
     "messageProposalData": "O pedido proposto na mensagem é inválido: {reason}",

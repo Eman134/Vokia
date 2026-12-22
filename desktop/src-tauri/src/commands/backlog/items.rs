@@ -9,6 +9,7 @@ use crate::db::{
 use crate::i18n::{self, locale_from_app};
 use crate::orchestrator::{self, emit_backlog_changed};
 
+use super::super::artifacts::notify_artifacts_changed;
 use super::super::card_workspace::{self, CardWorkspaceInput};
 
 #[derive(Deserialize)]
@@ -46,6 +47,15 @@ pub(crate) struct CreateRequestFromProposalArgs {
 pub(crate) struct BacklogItemArgs {
     pub project_id: i64,
     pub item_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DeleteBacklogItemArgs {
+    pub project_id: i64,
+    pub item_id: String,
+    #[serde(default)]
+    pub cascade: bool,
 }
 
 #[derive(Deserialize)]
@@ -199,21 +209,14 @@ pub(crate) fn list_archived_backlog_items_exec(
 
 pub(crate) fn delete_backlog_item_exec(
     app: &AppHandle,
-    args: BacklogItemArgs,
-) -> Result<(), String> {
-    delete_backlog_item_with_cascade_exec(app, args, false)
-}
-
-pub(crate) fn delete_backlog_item_with_cascade_exec(
-    app: &AppHandle,
-    args: BacklogItemArgs,
-    cascade: bool,
+    args: DeleteBacklogItemArgs,
 ) -> Result<(), String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    db.delete_backlog_item_with_cascade(args.project_id, &args.item_id, cascade)
+    db.delete_backlog_item_with_cascade(args.project_id, &args.item_id, args.cascade)
         .map_err(|error| error.to_string())?;
     notify_backlog_changed(app, args.project_id);
+    notify_artifacts_changed(app, args.project_id);
     Ok(())
 }
 
@@ -350,13 +353,13 @@ pub fn delete_backlog_item(
     item_id: String,
     cascade: Option<bool>,
 ) -> Result<(), String> {
-    delete_backlog_item_with_cascade_exec(
+    delete_backlog_item_exec(
         &app,
-        BacklogItemArgs {
+        DeleteBacklogItemArgs {
             project_id,
             item_id,
+            cascade: cascade.unwrap_or(false),
         },
-        cascade.unwrap_or(false),
     )
 }
 

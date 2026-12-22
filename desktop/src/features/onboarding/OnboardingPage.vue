@@ -35,12 +35,6 @@ const STEPS: readonly OnboardingStep[] = [
 const SAVE_STEP_ID: StepId = 'foto'
 const LAST_INDEX = STEPS.length - 1
 
-const ROOT_CLASSES =
-  'relative flex min-w-0 flex-1 flex-col items-center overflow-y-auto bg-bg px-6 pt-10 pb-bar-clearance text-ink'
-const MARK_CLASSES = 'grid size-8 place-items-center text-ink'
-const WORDMARK_CLASSES = 'text-card-title font-bold'
-const MAIN_CLASSES = 'mt-14 flex w-[min(600px,100%)] flex-col items-center gap-7'
-const MARK_LOGO_SIZE = 20
 const ARROW_SIZE = 14
 const ARROW_PATH = 'M3 8h9M8.5 4.5 12 8l-3.5 3.5'
 
@@ -96,19 +90,28 @@ async function forward(): Promise<void> {
 </script>
 
 <template>
-  <div :class="ROOT_CLASSES">
-    <header class="flex w-full items-center gap-2.5 px-4">
-      <UiSketchBox bold>
-        <span :class="MARK_CLASSES" :style="{ '--logo-cut': 'var(--color-paper)' }">
-          <VokiaLogo variant="cheio" :size="MARK_LOGO_SIZE" />
-        </span>
-      </UiSketchBox>
-      <b :class="WORDMARK_CLASSES">Vokia</b>
-    </header>
-    <main :class="MAIN_CLASSES">
-      <UiStepDots :total="STEPS.length" :current="index" />
-      <component :is="current.view" />
-      <footer class="flex w-full items-center gap-2" :class="isFirst ? 'justify-center' : 'justify-between'">
+  <div class="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto bg-paper/75 px-4 py-8 text-ink">
+    <main class="flex w-[min(560px,100%)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
+      <header class="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
+        <div class="flex items-center gap-2">
+          <UiSketchBox bold>
+            <span class="grid size-6 place-items-center text-ink" :style="{ '--logo-cut': 'var(--color-paper)' }">
+              <VokiaLogo variant="cheio" :size="16" />
+            </span>
+          </UiSketchBox>
+          <b class="text-body font-semibold tracking-tight text-ink">Vokia</b>
+        </div>
+        <UiStepDots :total="STEPS.length" :current="index" />
+      </header>
+
+      <div class="flex flex-col items-center gap-6 px-6 py-6 sm:px-7">
+        <component :is="current.view" />
+      </div>
+
+      <footer
+        class="flex w-full items-center gap-2 border-t border-line bg-paper/40 px-5 py-3"
+        :class="isFirst ? 'justify-end' : 'justify-between'"
+      >
         <UiButton v-if="!isFirst" variant="quiet" size="lg" @press="back">{{ t('common.back') }}</UiButton>
         <UiButton variant="primary" size="lg" :disabled="forwardDisabled" @press="forward">
           {{ t(current.forwardLabelKey) }}

@@ -224,7 +224,7 @@ fn firecrawl_live_session_le_pagina_real_no_vokia_sem_consentimento() {
     for outcome in [&scraped, &from_cli] {
         assert!(!outcome.is_error, "{}", outcome.text);
         assert!(outcome.text.contains(SCRAPED_MARKER), "{}", outcome.text);
-        assert!(outcome.text.contains(r#""engine": "vokia""#), "{}", outcome.text);
+        assert!(outcome.text.contains(r#""engine":"vokia""#), "{}", outcome.text);
     }
     assert!(open_consents(&world).is_empty());
 }
@@ -444,7 +444,7 @@ fn scrape_le_a_pagina_no_vokia_sem_consentimento_e_sem_navegacao_scripts_ou_roda
 
     for outcome in [&scraped, &from_cli] {
         assert!(!outcome.is_error, "{}", outcome.text);
-        assert!(outcome.text.contains(r#""engine": "vokia""#), "{}", outcome.text);
+        assert!(outcome.text.contains(r#""engine":"vokia""#), "{}", outcome.text);
         assert!(outcome.text.contains("title: Como o Vokia lê a web"), "{}", outcome.text);
         assert!(outcome.text.contains(ARTICLE_MARKER), "{}", outcome.text);
         for noise in [NAV_MARKER, FOOTER_MARKER, SCRIPT_MARKER] {
@@ -542,7 +542,7 @@ fn parse_converte_word_excel_csv_e_html_do_projeto_no_vokia_sem_consentimento() 
         (&html, vec![ARTICLE_MARKER]),
     ] {
         assert!(!outcome.is_error, "{}", outcome.text);
-        assert!(outcome.text.contains(r#""engine": "vokia""#), "{}", outcome.text);
+        assert!(outcome.text.contains(r#""engine":"vokia""#), "{}", outcome.text);
         for marker in markers {
             assert!(outcome.text.contains(marker), "faltou {marker}: {}", outcome.text);
         }

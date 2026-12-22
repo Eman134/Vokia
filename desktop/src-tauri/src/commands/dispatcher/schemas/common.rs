@@ -36,6 +36,13 @@ pub(in crate::commands::dispatcher) fn schema_backlog_item(_locale: Locale) -> V
     )
 }
 
+pub(in crate::commands::dispatcher) fn schema_delete_backlog_item(_locale: Locale) -> Value {
+    obj_schema(
+        json!({ "projectId": { "type": "integer" }, "itemId": { "type": "string" }, "cascade": { "type": "boolean" } }),
+        &["projectId", "itemId"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_read_attachment_preview(_locale: Locale) -> Value {
     obj_schema(json!({ "path": { "type": "string" } }), &["path"])
 }

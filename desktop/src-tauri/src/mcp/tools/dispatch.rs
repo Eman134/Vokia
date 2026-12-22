@@ -6,14 +6,14 @@ use super::backlog::{
     submit_for_review, update_card,
 };
 use super::coordination::{
-    app_commands_list, delegate, get_orchestration, get_variables, list_agents, list_movements,
+    app_commands_list, delegate, get_variables, list_movements,
     post_channel_message, propose_request, report_problem, request_decision, set_variable,
 };
 use super::memory_args::{McpMemoryQueryArgs, McpMemorySaveArgs};
 use super::names::{
     APP_COMMANDS_LIST, ARTIFACT, ARTIFACT_SET_CRITERION, BACKLOG_ADD_LABEL, BACKLOG_ARCHIVE_ITEM,
     BACKLOG_DELETE_ITEM, BACKLOG_REMOVE_LABEL, BACKLOG_RESTORE_ITEM, BACKLOG_SET_RESPONSIBLE,
-    CREATE_CARD, DELEGATE, GET_ORCHESTRATION, GET_VARIABLES, LIST_AGENTS, LIST_BACKLOG,
+    CREATE_CARD, DELEGATE, GET_VARIABLES, LIST_BACKLOG,
     LIST_MOVEMENTS, MEMORY_GRAPH_QUERY, MEMORY_GRAPH_SAVE, MOVE_CARD, POST_CHANNEL_MESSAGE,
     PROPOSE_REQUEST, READ_CARD, REPORT_PROBLEM, REQUEST_DECISION, SAVE_ITEM_PLAN, SET_VARIABLE,
     SUBMIT_FOR_REVIEW, UPDATE_CARD,
@@ -71,8 +71,6 @@ pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -
         SET_VARIABLE => {
             parse(locale, name, arguments).and_then(|args| set_variable(app, binding, args))
         }
-        GET_ORCHESTRATION => get_orchestration(app),
-        LIST_AGENTS => list_agents(app),
         SAVE_ITEM_PLAN => {
             parse(locale, name, arguments).and_then(|args| save_item_plan(app, binding, args))
         }

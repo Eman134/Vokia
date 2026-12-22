@@ -192,13 +192,25 @@ async fn apply_decision_answer(
             match answered {
                 Some(answered) => {
                     let text = command_consent::resume_text(locale_from_app(app), &answered);
-                    resume_agent(app, state, decision, &text).await
+                    resume_agent(app, state, without_deleted_card(app, decision)?, &text).await
                 }
                 None => settled(Ok(())),
             }
         }
         DecisionRoute::Generic => answer_generic(app, state, id, decision, answer).await,
     }
+}
+
+// O comando aprovado pode ter apagado o card da decisão: retomar dentro dele falharia.
+fn without_deleted_card(app: &AppHandle, mut decision: PendingDecision) -> Result<PendingDecision, FlowError> {
+    let Some(item_id) = decision.item_id.as_deref() else {
+        return Ok(decision);
+    };
+    let db_state = app.state::<DbState>();
+    if let Err(DbError::BacklogItemNotFound(_)) = db_state.require()?.read_card(decision.project_id, item_id) {
+        decision.item_id = None;
+    }
+    Ok(decision)
 }
 
 async fn answer_generic(

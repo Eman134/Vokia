@@ -2,6 +2,7 @@ mod agent_removal;
 mod agent_sessions;
 mod answered_history;
 mod approvals;
+mod artifact_document_insert;
 mod artifact_documents;
 mod artifact_groups;
 mod artifact_kinds;

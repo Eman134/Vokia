@@ -163,8 +163,7 @@ fn inspecao_pede_a_janela_e_devolve_relatorio_com_screenshot_em_arquivo() {
 }
 
 fn frame_of(result: &Value, frame_id: &str) -> Value {
-    let body: Value = serde_json::from_str(result["body"].as_str().expect("body")).expect("corpo JSON");
-    body["frames"].as_array().expect("frames").iter().find(|f| f["id"] == json!(frame_id)).cloned().expect("frame")
+    result["frames"].as_array().expect("frames").iter().find(|f| f["id"] == json!(frame_id)).cloned().expect("frame")
 }
 
 // Falhas cobertas: frame novo sem posição caindo em (0, 0) por cima do primeiro, e posição explícita ignorada.
@@ -178,15 +177,17 @@ fn frame_novo_sem_posicao_entra_a_direita_e_posicao_explicita_vale() {
     assert_eq!(base["frameId"], json!("frame-main"));
 
     let placed = ok(&world, &argo, "prototype_put_frame", json!({ "id": id, "frameId": "frame-b", "title": "B", "width": 300, "html": SKELETON }));
-    let body: Value = serde_json::from_str(placed["body"].as_str().expect("body")).expect("corpo JSON");
-    let others = body["frames"].as_array().expect("frames").iter().filter(|f| f["id"] != json!("frame-b"));
+    assert!(placed.get("body").is_none(), "a escrita não devolve o documento: {placed}");
+    let others = placed["frames"].as_array().expect("frames").iter().filter(|f| f["id"] != json!("frame-b"));
     let right_edge = others.map(|f| f["x"].as_i64().unwrap() + f["width"].as_i64().unwrap() + FRAME_GAP_PX).max().unwrap();
     assert_eq!(frame_of(&placed, "frame-b")["x"], json!(right_edge), "entra FRAME_GAP_PX à direita do frame mais à direita");
 
     let moved = ok(&world, &argo, "prototype_put_frame", json!({ "id": id, "frameId": "frame-b", "title": "B", "x": 120, "y": 600 }));
     let frame = frame_of(&moved, "frame-b");
     assert_eq!((frame["x"].clone(), frame["y"].clone()), (json!(120), json!(600)));
-    assert!(frame["html"].as_str().unwrap_or_default().contains("Antes"), "mover não apaga o HTML");
+    assert!(frame.get("html").is_none(), "{moved}");
+    let read = ok(&world, &argo, "prototype_read_layers", json!({ "id": id, "frameId": "frame-b" }));
+    assert!(read.to_string().contains("Antes"), "mover não apaga o HTML");
 }
 
 // Falhas cobertas: protótipo nascendo sem frame de design, variáveis do design fora das telas exportadas e

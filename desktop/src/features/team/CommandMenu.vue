@@ -23,27 +23,56 @@ useMenuActiveScroll(containerRef, () => props.activeIndex, () => props.commands.
 
 <template>
   <div
-    ref="containerRef"
-    class="absolute bottom-full mb-2 max-h-72 w-75 overflow-y-auto rounded-md border border-line bg-surface p-1.25 shadow-paper"
+    class="absolute bottom-full z-40 mb-2 flex w-[25rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border-[1.5px] border-ink/85 bg-surface shadow-paper"
     :style="{ left: `${left}px` }"
   >
-    <ul v-if="commands.length > 0" :id="id" role="listbox" :aria-label="t('team.menus.commandsAria')" class="flex flex-col gap-px">
-      <li
-        v-for="(command, index) in commands"
-        :id="`${id}-${command.id}`"
-        :key="command.id"
-        role="option"
-        :aria-selected="index === activeIndex"
-        :aria-disabled="!command.enabled"
-        class="flex cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5"
-        :class="[index === activeIndex ? 'bg-accent-soft' : undefined, command.enabled ? undefined : 'opacity-40']"
-        @mousedown.prevent
-        @click="emit('choose', command)"
-      >
-        <span class="w-18.5 font-mono text-label text-ink">/{{ command.id }}</span>
-        <span class="text-label text-muted">{{ command.description }}</span>
-      </li>
-    </ul>
-    <p v-else class="px-2 py-1.5 text-caption text-muted">{{ t('team.menus.noCommands') }}</p>
+    <div class="flex items-center justify-between border-b border-line bg-paper/80 px-2.5 py-1.5">
+      <span class="flex items-center gap-1.5 text-[11px] font-semibold tracking-tight text-ink">
+        <span class="grid size-4 place-items-center rounded-sm border border-line bg-surface font-mono text-[10px] font-bold text-ink">/</span>
+        <span>{{ t('team.menus.commandsAria') }}</span>
+      </span>
+      <span class="font-mono text-[10px] text-faint tabular-nums">{{ commands.length }}</span>
+    </div>
+
+    <div ref="containerRef" class="max-h-68 overflow-y-auto p-1">
+      <ul v-if="commands.length > 0" :id="id" role="listbox" :aria-label="t('team.menus.commandsAria')" class="flex flex-col gap-0.5">
+        <li
+          v-for="(command, index) in commands"
+          :id="`${id}-${command.id}`"
+          :key="command.id"
+          role="option"
+          :aria-selected="index === activeIndex"
+          :aria-disabled="!command.enabled"
+          :class="[
+            'flex cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 transition-colors duration-100',
+            index === activeIndex
+              ? 'bg-surface-2 text-ink shadow-[inset_2px_0_0_var(--color-ink)]'
+              : 'text-ink hover:bg-hover/70',
+            command.enabled ? undefined : 'opacity-40',
+          ]"
+          @mousedown.prevent
+          @click="emit('choose', command)"
+        >
+          <span class="shrink-0 rounded-sm border border-line/80 bg-paper px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
+            /{{ command.id }}
+          </span>
+          <span class="min-w-0 flex-1 truncate text-meta text-muted">{{ command.description }}</span>
+          <kbd
+            v-if="index === activeIndex"
+            class="shrink-0 rounded-sm border border-line bg-surface px-1 py-0.5 font-mono text-[10px] leading-none text-muted"
+            aria-hidden="true"
+          >↵</kbd>
+        </li>
+      </ul>
+      <p v-else class="px-2.5 py-3 text-center text-caption text-muted">{{ t('team.menus.noCommands') }}</p>
+    </div>
+
+    <div class="flex items-center justify-between border-t border-line bg-paper/70 px-2.5 py-1 text-[10px] text-faint">
+      <span class="flex items-center gap-2">
+        <span class="inline-flex items-center gap-1"><kbd class="rounded-sm border border-line bg-surface px-1 font-mono leading-4 text-muted">↑↓</kbd> navegar</span>
+        <span class="inline-flex items-center gap-1"><kbd class="rounded-sm border border-line bg-surface px-1 font-mono leading-4 text-muted">↵</kbd> executar</span>
+      </span>
+      <span class="inline-flex items-center gap-1"><kbd class="rounded-sm border border-line bg-surface px-1 font-mono leading-4 text-muted">esc</kbd> fechar</span>
+    </div>
   </div>
 </template>

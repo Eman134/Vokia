@@ -127,6 +127,7 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
         </UiEmpty>
         <UiEmpty v-else-if="!hasVisibleElements" class="m-auto" :title="t('team.emptyScreenTitle', { label: title.label.value })">
           <template #mascot><VokiaMascot :look="MASCOT_LOOK" /></template>
+          <template #action><EmptyFeedGuide /></template>
         </UiEmpty>
         <div v-if="feed.currentHistoryHasMore && feed.screen.kind !== 'logs'" class="mb-2 flex justify-center">
           <button type="button" :disabled="feed.currentHistoryLoading" :class="LOAD_OLDER_BUTTON_CLASSES" @click="scroll.loadOlder">

@@ -16,8 +16,7 @@ const artifacts = useArtifacts()
 
 const artifactMap = computed(() => new Map(artifacts.documents.map((item) => [item.id, item])))
 
-function openExpandedOn(category: 'arquivos' | 'artefatos'): void {
-  tree.setPanelCategory(category)
+function openExpanded(): void {
   tree.setCompact(false)
   if (!tree.pinned) tree.setPinned(true)
 }
@@ -60,41 +59,15 @@ function tabGlyph(key: string): string {
 
     <button
       type="button"
-      :class="[BTN_CLASSES, tree.panelCategory === 'artefatos' ? ACTIVE_BTN_CLASSES : '']"
-      :title="t('workspaceTree.artifactsTab')"
-      :aria-label="t('workspaceTree.artifactsTab')"
-      data-testid="workspace-compact-artifacts"
-      @click="openExpandedOn('artefatos')"
-    >
-      <svg viewBox="0 0 24 24" class="size-4" v-bind="ICON_STROKE" aria-hidden="true">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-        <polyline points="14 2 14 8 20 8" />
-      </svg>
-      <span
-        v-if="artifacts.documents.length > 0"
-        class="absolute top-0.5 right-0.5 grid min-w-3.5 place-items-center rounded-full border border-line bg-surface-2 px-0.5 font-mono text-[8.5px] font-bold text-muted"
-      >
-        {{ artifacts.documents.length }}
-      </span>
-    </button>
-
-    <button
-      type="button"
-      :class="[BTN_CLASSES, tree.panelCategory === 'arquivos' ? ACTIVE_BTN_CLASSES : '']"
+      :class="BTN_CLASSES"
       :title="t('workspaceTree.filesTab')"
       :aria-label="t('workspaceTree.filesTab')"
       data-testid="workspace-compact-files"
-      @click="openExpandedOn('arquivos')"
+      @click="openExpanded"
     >
       <svg viewBox="0 0 24 24" class="size-4" v-bind="ICON_STROKE" aria-hidden="true">
         <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
       </svg>
-      <span
-        v-if="tree.changedCount > 0"
-        class="absolute top-0.5 right-0.5 grid min-w-3.5 place-items-center rounded-full border border-line bg-surface-2 px-0.5 font-mono text-[8.5px] font-bold text-warn"
-      >
-        {{ tree.changedCount }}
-      </span>
     </button>
 
     <template v-if="tree.openFiles.length > 0">

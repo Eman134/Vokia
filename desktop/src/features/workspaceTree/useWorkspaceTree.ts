@@ -165,13 +165,10 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     return useArtifacts().documents.some((document) => document.id === artifactId && document.kind === PROTOTYPE_KIND)
   }
 
-  async function openArtifact(artifactId: string, options?: { compact?: boolean }): Promise<void> {
+  async function openArtifact(artifactId: string, _options?: { compact?: boolean }): Promise<void> {
     if (redirectsToMainPrototype(artifactId)) return useNavigation().openArtifactDocument(artifactId)
     const key = artifactTabKey(artifactId)
     await tabs.selectOpenFile(key)
-    if (options?.compact !== false) {
-      panel.setCompact(true)
-    }
   }
 
   async function saveActiveFile(content: string): Promise<boolean> {
@@ -261,7 +258,6 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     open: panel.open,
     pinned: panel.pinned,
     compact: panel.compact,
-    panelCategory: panel.category,
     width: panel.width,
     onlyChanged,
     showHidden,
@@ -314,7 +310,6 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     fileError: activeFile.fileError,
     setPinned: panel.setPinned,
     setCompact: panel.setCompact,
-    setPanelCategory: panel.setCategory,
     setWidth: panel.setWidth,
     toggleOpen: panel.toggleOpen,
     collapseToEdge: panel.collapseToEdge,

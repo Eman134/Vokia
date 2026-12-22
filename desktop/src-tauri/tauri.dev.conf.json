@@ -9,7 +9,8 @@
         "width": 1200,
         "height": 891,
         "minWidth": 922,
-        "minHeight": 720
+        "minHeight": 720,
+        "decorations": false
       }
     ]
   },

@@ -90,12 +90,12 @@ export const PAGE_LABELS: Record<AppPage, string> = {
 
 export const DEFAULT_PAGE: AppPage = 'conversas'
 
-export const PROJECT_LIST_PAGE: AppPage = 'projetos'
+export const PROJECT_LIST_PAGE: AppPage = 'work-hub'
 
 export const BACKLOG_ICON_PATH = 'M2.8 3.6 Q3.5 3.1 4.4 3.6 M2.7 8 Q3.5 7.5 4.4 8 M2.8 12.4 Q3.5 11.9 4.4 12.4 M6.8 3.5 Q10 3.1 13.4 3.6 M6.8 8 Q10.2 7.6 13.3 8.1 M6.8 12.4 Q9.8 12 13.2 12.4'
 
-export const RAIL_COLLAPSED_WIDTH = 64
-export const RAIL_EXPANDED_WIDTH = 204
+export const RAIL_COLLAPSED_WIDTH = 56
+export const RAIL_EXPANDED_WIDTH = 196
 
 // Skills e Memória ficam fora do trilho até terem persistência completa; Diff entra como ferramenta de projeto.
 export const WORKSPACE_ITEMS: readonly RailItem[] = [
@@ -117,6 +117,7 @@ export const WORKSPACE_ITEMS: readonly RailItem[] = [
   },
   {
     page: 'projetos',
+    hidden: true,
     get label() {
       return PAGE_LABELS.projetos
     },

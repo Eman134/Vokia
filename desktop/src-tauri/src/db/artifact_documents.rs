@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use super::artifact_groups::normalize_group_ref;
 use super::artifact_kinds::{find_kind, KIND_PLAN};
+use super::artifact_document_insert::{insert_document, DocumentInsert};
 use super::artifacts::{json_list, json_text, read_plan_artifact, Artifact, ARTIFACT_ID_PREFIX};
 use super::backlog::ensure_project;
 use super::connection::Db;
@@ -173,34 +174,22 @@ impl Db {
         let tx = conn.transaction()?;
         ensure_project(&tx, project_id)?;
         let group_id = normalize_group_ref(&tx, project_id, new.group_id.as_deref())?;
-        let seq: i64 = tx.query_row(
-            "SELECT COALESCE(MAX(seq), 0) + 1 FROM artifact_documents WHERE project_id = ?1 AND kind = ?2",
-            params![project_id, kind.kind],
-            |row| row.get(0),
-        )?;
-        let id = format!("{}-{seq}", kind.kind);
         let tabs = new.tabs.unwrap_or_default();
         let tabs_json = serde_json::to_string(&tabs).unwrap_or_else(|_| "[]".to_string());
-        tx.execute(
-            &format!(
-                "INSERT INTO artifact_documents \
-                 (project_id, id, kind, seq, title, summary, body, file_path, tags, tabs, author, group_id, created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, {NOW_MS}, {NOW_MS})"
-            ),
-            params![
-                project_id,
-                id,
-                kind.kind,
-                seq,
-                title,
-                summary,
-                body,
-                file_path,
-                json_text(&new.tags)?,
-                tabs_json,
-                new.author,
-                group_id,
-            ],
+        let id = insert_document(
+            &tx,
+            project_id,
+            &DocumentInsert {
+                kind: kind.kind,
+                title: &title,
+                summary: &summary,
+                body: &body,
+                file_path: file_path.as_deref(),
+                tags: &new.tags,
+                tabs_json: Some(&tabs_json),
+                author: new.author.as_deref(),
+                group_id: group_id.as_deref(),
+            },
         )?;
         let document = read_document(&tx, project_id, &id)?
             .ok_or_else(|| DbError::ArtifactNotFound(id.clone()))?;

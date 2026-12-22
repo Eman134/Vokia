@@ -10,10 +10,18 @@ import {
   PROJECT_ICONS,
 } from './projectIcons'
 
-const props = defineProps<{
-  symbol: string
-  color: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    symbol: string
+    color: string
+    align?: 'left' | 'right'
+    size?: 'sm' | 'md'
+  }>(),
+  {
+    align: 'left',
+    size: 'md',
+  },
+)
 
 const emit = defineEmits<{
   'update:symbol': [value: string]
@@ -145,7 +153,8 @@ function clearCustomImage() {
     <button
       ref="triggerRef"
       type="button"
-      class="group relative grid size-10 cursor-pointer place-items-center overflow-hidden rounded-full border border-line transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      class="group relative grid cursor-pointer place-items-center overflow-hidden rounded-full border border-line transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      :class="size === 'sm' ? 'size-8' : 'size-10'"
       :style="triggerStyle"
       :title="t('projects.avatar.triggerHint')"
       :aria-label="t('projects.avatar.triggerHint')"
@@ -153,14 +162,21 @@ function clearCustomImage() {
       data-testid="project-avatar-trigger"
       @click="togglePopover"
     >
-      <ProjectIcon :icon="symbol" :color="resolvedColor" :class="hasCustomImage ? 'size-full' : 'size-5'" />
+      <ProjectIcon
+        :icon="symbol"
+        :color="resolvedColor"
+        :class="hasCustomImage ? 'size-full' : size === 'sm' ? 'size-4' : 'size-5'"
+      />
     </button>
 
     <div
       v-if="open"
       role="dialog"
       :aria-label="t('projects.avatar.popoverLabel')"
-      class="absolute top-full left-0 z-40 mt-2 w-72 rounded-md border border-line bg-surface p-3 shadow-bar"
+      :class="[
+        'absolute top-full z-40 mt-2 w-72 rounded-md border border-line bg-surface p-3 shadow-bar',
+        align === 'right' ? 'right-0' : 'left-0',
+      ]"
       data-testid="project-avatar-popover"
     >
       <div class="mb-2.5">

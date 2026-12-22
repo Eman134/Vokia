@@ -90,12 +90,36 @@ export function saveEphemeralRoom(roomId: string): Promise<EphemeralRoom> {
   return invoke('save_ephemeral_room', { roomId })
 }
 
+export function setEphemeralRoomTemporary(
+  roomId: string,
+  isTemporary: boolean,
+  autoCleanupHours: number | null = null,
+): Promise<EphemeralRoom> {
+  return invoke('set_ephemeral_room_temporary', { roomId, isTemporary, autoCleanupHours })
+}
+
 export function updateEphemeralRoomModel(
   roomId: string,
   providerId: string | null,
   model: string | null,
 ): Promise<EphemeralRoom> {
   return invoke('update_ephemeral_room_model', { roomId, providerId, model })
+}
+
+export function updateEphemeralRoomMembers(
+  roomId: string,
+  kind: 'chat' | 'channel',
+  members: EphemeralMember[],
+  providerId: string | null,
+  model: string | null,
+): Promise<EphemeralRoom> {
+  return invoke('update_ephemeral_room_members', {
+    roomId,
+    kind,
+    members,
+    providerId,
+    model,
+  })
 }
 
 export function updateEphemeralRoomProject(
@@ -112,15 +136,30 @@ export function listEphemeralMessages(
   return invoke('list_ephemeral_messages', { roomId, limit })
 }
 
+export interface EphemeralTurnOptions {
+  cwdOverride?: string | null
+  executionMode?: string | null
+}
+
 export function sendEphemeralTurn(
   roomId: string,
   text: string,
+  options?: EphemeralTurnOptions,
 ): Promise<EphemeralTurnResult> {
-  return invoke('send_ephemeral_turn', { roomId, text })
+  return invoke('send_ephemeral_turn', {
+    roomId,
+    text,
+    cwdOverride: options?.cwdOverride ?? null,
+    executionMode: options?.executionMode ?? null,
+  })
 }
 
 export function discardEphemeralRoom(roomId: string): Promise<boolean> {
   return invoke('discard_ephemeral_room', { roomId })
+}
+
+export function clearEphemeralMessages(roomId: string): Promise<void> {
+  return invoke('clear_ephemeral_messages', { roomId })
 }
 
 export function promoteEphemeralRoom(

@@ -53,6 +53,7 @@ export interface SettingsSectionData {
 // Os ids das seções são os nomes em pt-BR por histórico (preferências salvas e links internos usam esses valores).
 export const SECTION_IDS = {
   general: 'Geral',
+  projects: 'Projetos',
   actionBar: 'Barra de ação e avisos',
   updates: 'Atualizações',
   privacy: 'Privacidade e dados',

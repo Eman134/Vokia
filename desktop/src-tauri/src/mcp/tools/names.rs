@@ -34,7 +34,6 @@ pub(super) const SET_VARIABLE: &str = "set_variable";
 
 pub(super) const GET_ORCHESTRATION: &str = "get_orchestration";
 
-pub(super) const LIST_AGENTS: &str = "list_agents";
 
 pub(super) const SAVE_ITEM_PLAN: &str = "save_item_plan";
 
@@ -95,12 +94,10 @@ pub(super) const COMMAND_DOMAINS: [&str; 12] = [
 
 // Administração do Vokia e manutenção do mapa ficam com quem coordena: cada definição a menos sai do contexto
 // de toda chamada à API dos demais agentes.
-pub(super) const COORDINATION_TOOLS: [&str; 6] = [
+pub(super) const COORDINATION_TOOLS: [&str; 4] = [
     BACKLOG_ARCHIVE_ITEM,
     BACKLOG_RESTORE_ITEM,
     BACKLOG_DELETE_ITEM,
-    GET_ORCHESTRATION,
-    LIST_AGENTS,
     LIST_MOVEMENTS,
 ];
 

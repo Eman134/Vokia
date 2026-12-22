@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import ProviderIcon from '../ProviderIcon.vue'
 import type { ProviderRailItem } from '../providerModelCatalog'
 import { QUOTA_BAR_CLASSES, STATUS_DOT_CLASSES, STATUS_TEXT_CLASSES } from './modelPickerStyle'
 
@@ -35,11 +36,10 @@ const { t } = useI18n()
     >
       <div class="flex items-center gap-2">
         <span
-          class="inline-flex size-6 shrink-0 items-center justify-center rounded-sm font-mono text-tiny font-bold"
-          :class="selectedId === rail.id ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-ink'"
+          class="inline-flex size-6 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-ink"
           aria-hidden="true"
         >
-          {{ rail.badgeCode }}
+          <ProviderIcon :provider-id="rail.id" :label="rail.label" :size="15" />
         </span>
         <div class="flex min-w-0 flex-1 flex-col">
           <span class="flex items-center gap-1.5">

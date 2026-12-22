@@ -254,7 +254,7 @@ function cancelTriage(): void {
 }
 
 function deleteCard(): void {
-  if (createdId.value !== null) backlog.remove(createdId.value)
+  if (createdId.value !== null) backlog.remove(createdId.value, true)
   emit('close')
 }
 

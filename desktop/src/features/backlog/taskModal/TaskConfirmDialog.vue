@@ -10,7 +10,7 @@ const OVERLAY_CLASSES = 'fixed inset-0 z-60 flex items-center justify-center bg-
 const FRAME_CLASSES = 'relative w-100 max-w-full rounded-md border border-line bg-surface p-5 shadow-paper'
 
 defineProps<{ meta: TaskConfirmMeta }>()
-const emit = defineEmits<{ cancel: []; accept: [] }>()
+const emit = defineEmits<{ cancel: []; accept: [cascade: boolean] }>()
 
 const { t } = useI18n()
 const titleId = useId()
@@ -42,9 +42,10 @@ onMounted(() => cancelButton.value?.$el.focus())
         >
           <h3 :id="titleId" class="text-balance text-control font-bold text-ink">{{ meta.title }}</h3>
           <p class="text-pretty text-caption text-muted">{{ meta.message }}</p>
-          <div class="flex justify-end gap-2">
+          <div class="flex flex-wrap justify-end gap-2">
             <UiButton ref="cancelButton" variant="quiet" size="lg" @press="emit('cancel')">{{ t('common.cancel') }}</UiButton>
-            <UiButton :variant="meta.variant" size="lg" @press="emit('accept')">{{ meta.confirmLabel }}</UiButton>
+            <UiButton :variant="meta.variant" size="lg" @press="emit('accept', false)">{{ meta.confirmLabel }}</UiButton>
+            <UiButton v-if="meta.cascadeLabel" :variant="meta.variant" size="lg" @press="emit('accept', true)">{{ meta.cascadeLabel }}</UiButton>
           </div>
         </section>
       </div>

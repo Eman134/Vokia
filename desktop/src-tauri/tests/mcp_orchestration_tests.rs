@@ -4,9 +4,6 @@ use super::backlog_tests::world;
 use super::tools::definitions;
 use crate::db::HandoffDraft;
 
-const GET_ORCHESTRATION_DESCRIPTION: &str =
-    "Lê os times, as camadas e as regras de passagem do Vokia, com a posição de cada agente.";
-const LIST_AGENTS_DESCRIPTION: &str = "Lista os agentes do elenco, com nome, papel e instruções.";
 const SAVE_ITEM_PLAN_DESCRIPTION: &str = "Grava o plano de um card do backlog. state vazio limpa o plano; proposto exige proposal; vinculado exige plan com id (ID público curto), name (título bem resumido) e meta (estimativa para execução por LLM em minutos, ex: '~5min', '~15min').";
 const LIST_MOVEMENTS_DESCRIPTION: &str =
     "Lista as passagens de trabalho recentes entre agentes do projeto.";
@@ -28,9 +25,7 @@ fn json_of(text: &str) -> Value {
 }
 
 #[test]
-fn as_quatro_ferramentas_de_orquestracao_tem_descricao_em_portugues() {
-    assert!(!description_of("get_orchestration").is_empty());
-    assert!(!description_of("list_agents").is_empty());
+fn as_ferramentas_de_orquestracao_tem_descricao_em_portugues() {
     assert!(description_of("save_item_plan").contains("vazio|proposto|vinculado"));
     assert!(description_of("save_item_plan").contains(crate::plan_proposal::plan_protocol_hint(crate::i18n::Locale::PtBr)));
     assert!(!description_of("list_movements").is_empty());
@@ -81,6 +76,53 @@ fn list_agents_devolve_o_elenco_real_com_nome_e_papel() {
     assert_eq!(lumen["name"], "Lumen");
     assert_eq!(lumen["role"], "Desenvolvedor Frontend");
     assert!(agents.iter().any(|agent| agent["id"] == "argo"));
+    assert!(lumen.get("extraInstructions").is_none(), "o resumo não traz o perfil: {}", outcome.text);
+    assert!(listing.get("presets").is_none(), "{}", outcome.text);
+}
+
+// Falhas cobertas: sem como obter o perfil inteiro, quem edita um agente apagaria campos; nome e id divergentes.
+#[test]
+fn list_agents_com_agent_devolve_o_perfil_completo_e_os_provedores() {
+    let world = world();
+    let project = world.project("a");
+    let argo = world.leader(project);
+
+    for agent in ["Lumen", "lumen"] {
+        let outcome = world.call(&argo, "app_command_call", json!({ "name": "list_agents", "arguments": { "agent": agent } }));
+
+        assert!(!outcome.is_error, "{}", outcome.text);
+        let listing = json_of(&outcome.text);
+        let agents = listing["agents"].as_array().expect("agentes");
+        assert_eq!(agents.len(), 1, "{}", outcome.text);
+        assert!(agents[0].get("extraInstructions").is_some(), "{}", outcome.text);
+        let presets = listing["presets"].as_array().expect("provedor");
+        assert!(!presets.is_empty(), "{}", outcome.text);
+        assert!(presets.iter().all(|preset| preset.get("models").is_some() && preset.get("defaultCommand").is_none()), "{}", outcome.text);
+    }
+    let unknown = world.command(&argo, "list_agents", json!({ "agent": "ninguem" }));
+    assert!(unknown.is_error && unknown.text.contains("ninguem"), "{}", unknown.text);
+}
+
+#[test]
+fn get_orchestration_so_traz_as_etapas_do_projeto_da_sessao() {
+    let world = world();
+    let project = world.project("a");
+    let other = world.project("b");
+    let argo = world.leader(project);
+    let mine = world.create(&argo, "Login");
+    let theirs = world.create(&world.leader(other), "Cadastro");
+    world.db().set_task_flow_mode(project, &mine, "argo", "completo").expect("etapa");
+    world.db().set_task_flow_mode(other, &theirs, "argo", "completo").expect("etapa");
+
+    for outcome in [
+        world.call(&argo, "get_orchestration", json!({})),
+        world.command(&argo, "get_orchestration", json!({})),
+    ] {
+        let stages = json_of(&outcome.text)["taskStages"].as_array().expect("etapas").clone();
+        assert_eq!(stages.len(), 1, "{}", outcome.text);
+        assert_eq!(stages[0]["itemId"], json!(mine));
+        assert!(!outcome.text.contains('\n'), "JSON indentado custa tokens: {}", outcome.text);
+    }
 }
 
 #[test]

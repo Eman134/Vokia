@@ -89,20 +89,40 @@ async function checkPopupAndHeader() {
   const position = await evaluate(`getComputedStyle(${PANEL}).position`)
   check('solto, o painel abre como popup flutuante', position === 'fixed', position)
   await waitUntil(() => evaluate(`${TREE_JS}.changedCount === 2`), LOAD_TIMEOUT_MS)
-  const badge = await evaluate(`${PANEL}.querySelector('header')?.textContent.replace(/\\s+/g, ' ').trim() ?? null`)
-  check('o cabeçalho conta os dois arquivos alterados', /2/.test(badge ?? ''), badge)
+  const badge = await evaluate(`${BY_TESTID('workspace-tree-changed-count')}?.textContent.trim() ?? null`)
+  check('o botão de alterados conta os dois arquivos', badge === '2', badge)
   check('sem worktrees o escopo é só o selo do projeto', !(await exists(BY_TESTID('workspace-tree-switch-scope'))) && (await evaluate(`${PANEL}.textContent.includes(${T_JS}('workspaceTree.projectBadge'))`)))
   await screenshot('arvore-popup')
+}
+
+async function checkPinnedPlacement() {
+  await evaluate(`${TREE_JS}.setPinned(true)`)
+  await sleep(SETTLE_MS)
+  const layout = await evaluate(`(() => {
+    const box = (el) => el.getBoundingClientRect()
+    const bar = box(${BY_TESTID('app-top-bar')})
+    const panel = box(${PANEL})
+    const toggle = box(${BY_TESTID('workspace-tree-only-changed')})
+    const header = box(${PANEL}.querySelector('header'))
+    return { barBottom: bar.bottom, barRight: bar.right, width: innerWidth, panelTop: panel.top, toggleTop: toggle.top, headerBottom: header.bottom, tabs: ${PANEL}.querySelectorAll('[role=tab]').length }
+  })()`)
+  check('fixado, o painel fica abaixo da top bar', layout.panelTop >= layout.barBottom, layout)
+  check('a top bar vai até a borda direita, com os botões de janela fixos', Math.abs(layout.barRight - layout.width) < 1, layout)
+  check('o painel não tem abas e o botão de alterados fica junto do escopo', layout.tabs === 0 && layout.toggleTop >= layout.headerBottom, layout)
+  await screenshot('arvore-fixado')
+  await evaluate(`${TREE_JS}.setPinned(false)`)
 }
 
 async function checkFilterAndKeyboard() {
   await clickElement(BY_TESTID('workspace-tree-filter'))
   await typeText(FILTER_TEXT)
-  const visible = await evaluate(`[...${PANEL}.querySelectorAll('[data-tree-nav-item]')].map((n) => n.dataset.treePath)`)
-  check('o filtro esconde os arquivos que não casam e mantém as pastas', visible.includes(NOTES_FILE) && visible.includes(CODE_DIR) && !visible.includes(UNTRACKED_FILE), visible)
+  const RESULTS = `[...(${BY_TESTID('workspace-search-results')}?.querySelectorAll('[data-tree-nav-item]') ?? [])]`
+  await waitUntil(() => evaluate(`${RESULTS}.length > 0`), LOAD_TIMEOUT_MS)
+  const found = await evaluate(`${RESULTS}.map((n) => n.title)`)
+  check('o filtro troca a árvore pelos arquivos que casam', found.includes(NOTES_FILE) && !found.includes(UNTRACKED_FILE), found)
   await pressArrowDown()
-  const focused = await evaluate(`document.activeElement?.dataset?.treePath ?? null`)
-  check('seta para baixo no filtro leva o foco ao primeiro item da árvore', focused === visible[0], { focused, first: visible[0] })
+  const focused = await evaluate(`document.activeElement?.title ?? null`)
+  check('seta para baixo no filtro leva o foco ao primeiro resultado', focused === found[0], { focused, first: found[0] })
   await evaluate(`${TREE_JS}.filterQuery = ''`)
   await sleep(SETTLE_MS)
   await evaluate(`${NODE(CODE_DIR)}.focus()`)
@@ -157,10 +177,11 @@ async function checkChangedList() {
 
 async function checkDeleteClosesTab() {
   const before = await evaluate(`${OPEN_EDITOR_ITEMS}.map((b) => b.title)`)
-  await evaluate(`${OPEN_EDITOR_ITEMS}.find((b) => b.title === ${JSON.stringify(CODE_FILE)})?.focus()`)
+  // A navegação por setas na lista de alterados deixou o arquivo novo na aba de prévia, no lugar do modificado.
+  await evaluate(`${OPEN_EDITOR_ITEMS}.find((b) => b.title === ${JSON.stringify(UNTRACKED_FILE)})?.focus()`)
   await pressKey('Delete', 'Delete', 46)
   const after = await evaluate(`${OPEN_EDITOR_ITEMS}.map((b) => b.title)`)
-  check('Delete num editor aberto fecha a aba', before.includes(CODE_FILE) && !after.includes(CODE_FILE), { before, after })
+  check('Delete num editor aberto fecha a aba', before.includes(UNTRACKED_FILE) && !after.includes(UNTRACKED_FILE), { before, after })
 }
 
 async function checkFileDrag() {
@@ -224,6 +245,8 @@ try {
   await evaluate(`window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); window.addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)))`)
   await selectFolderProject(evaluate, { name: PROJECT_NAME, folder, storeJs: STORE_JS })
   await checkPopupAndHeader()
+  await checkPinnedPlacement()
+  await openPopup()
   await checkFilterAndKeyboard()
   await checkContextMenu()
   await checkOpenFromMenu()

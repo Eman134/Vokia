@@ -383,9 +383,6 @@ fn excluir_o_item_depois_de_desvincular_nao_deixa_artefato_orfao() {
     db.save_item_plan(project_id, &item_id, &linked(&item_id, &item_id, Some(SINGLE_LOT_PROPOSAL)))
         .unwrap();
 
-    let blocked = db.delete_backlog_item(project_id, &item_id).unwrap_err();
-    assert!(matches!(blocked, DbError::BacklogDeleteWithPlan), "{blocked:?}");
-
     db.save_item_plan(project_id, &item_id, &empty()).unwrap();
     db.delete_backlog_item(project_id, &item_id).unwrap();
 
@@ -901,11 +898,6 @@ fn excluir_o_item_com_cascade_remove_item_plano_e_etapas_filhas() {
     let item_id = card(&db, project_id, "Login");
     db.save_item_plan(project_id, &item_id, &linked(&item_id, &item_id, Some(SINGLE_LOT_PROPOSAL)))
         .unwrap();
-
-    let blocked = db
-        .delete_backlog_item_with_cascade(project_id, &item_id, false)
-        .unwrap_err();
-    assert!(matches!(blocked, DbError::BacklogDeleteWithPlan), "{blocked:?}");
 
     db.delete_backlog_item_with_cascade(project_id, &item_id, true)
         .unwrap();

@@ -11,6 +11,7 @@ mod rows;
 mod board;
 mod lifecycle;
 mod archive;
+mod removal;
 mod duplicate;
 
 pub use constants::{BACKLOG_LABEL_MAX_CHARS, BOARD_COLUMNS, AGENT_FORBIDDEN_COLUMNS, PLAN_STATES};

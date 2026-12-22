@@ -20,6 +20,7 @@ import SettingRow from './SettingRow.vue'
 import SettingsSection from './SettingsSection.vue'
 import WebSearchSettingsSection from './WebSearchSettingsSection.vue'
 import FirecrawlSettingsSection from './FirecrawlSettingsSection.vue'
+import ProjectsSettingsSection from './ProjectsSettingsSection.vue'
 import McpConnectionsSection from '../mcp/McpConnectionsSection.vue'
 import AdvisorConfigEditor from '../advisor/AdvisorConfigEditor.vue'
 import TranscriptionSettingsSection from './TranscriptionSettingsSection.vue'
@@ -29,6 +30,7 @@ import {
   ADVISOR_SECTION_TITLE,
   GENERAL_SECTION_TITLE,
   MCP_SECTION_TITLE,
+  PROJECTS_SECTION_TITLE,
   PROVIDERS_SECTION_TITLE,
   SEARCH_SECTION_TITLE,
   TRANSCRIPTION_SECTION_TITLE,
@@ -54,7 +56,7 @@ const ALL_NAV_SECTIONS = new Set<string>(SETTINGS_NAV_GROUPS.flatMap((group) => 
 const { t } = useI18n()
 const profile = useUserProfile()
 const draft = useProfileDraft()
-const CUSTOM_SECTIONS: readonly string[] = [SEARCH_SECTION_TITLE, PROVIDERS_SECTION_TITLE, MCP_SECTION_TITLE, ADVISOR_SECTION_TITLE, TRANSCRIPTION_SECTION_TITLE]
+const CUSTOM_SECTIONS: readonly string[] = [PROJECTS_SECTION_TITLE, SEARCH_SECTION_TITLE, PROVIDERS_SECTION_TITLE, MCP_SECTION_TITLE, ADVISOR_SECTION_TITLE, TRANSCRIPTION_SECTION_TITLE]
 const providersStore = useProviders()
 const navigation = useNavigation()
 const editing = ref(false)
@@ -151,7 +153,7 @@ async function save(): Promise<void> {
         </div>
       </nav>
 
-      <div :class="[COLUMN_CLASSES, activeSection === MCP_SECTION_TITLE ? COLUMN_WIDE_CLASSES : COLUMN_NARROW_CLASSES]">
+      <div :class="[COLUMN_CLASSES, activeSection === MCP_SECTION_TITLE || activeSection === PROJECTS_SECTION_TITLE ? COLUMN_WIDE_CLASSES : COLUMN_NARROW_CLASSES]">
         <section v-if="activeSection === GENERAL_SECTION_TITLE" :class="PROFILE_CLASSES" data-testid="profile-row" :aria-label="t('settings.yourProfile')">
           <div class="flex items-center gap-3">
             <UserAvatar :size="PROFILE_AVATAR_SIZE" />
@@ -197,6 +199,8 @@ async function save(): Promise<void> {
             {{ languageError }}
           </p>
         </section>
+
+        <ProjectsSettingsSection v-if="activeSection === PROJECTS_SECTION_TITLE" />
 
         <div v-if="activeSection === PROVIDERS_SECTION_TITLE" class="flex flex-col gap-4">
           <ProviderQueuePanel />

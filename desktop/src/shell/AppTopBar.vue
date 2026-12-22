@@ -16,6 +16,7 @@ import ProjectToolButtons from './topBar/ProjectToolButtons.vue'
 import TerminalWorkspaceActions from './topBar/TerminalWorkspaceActions.vue'
 import { useConversationLabel } from './topBar/useConversationLabel'
 import ViewSettingsMenu from './topBar/ViewSettingsMenu.vue'
+import WindowControls from './topBar/WindowControls.vue'
 import { useNavigation } from './useNavigation'
 import { useShellLayout } from './useShellLayout'
 
@@ -43,11 +44,12 @@ const conversation = useConversationLabel(overlayPageActive)
 
 <template>
   <header
-    class="relative z-46 flex h-10 min-h-10 shrink-0 select-none items-center justify-between gap-2 border-b border-line bg-paper px-3 md:px-4"
+    data-tauri-drag-region
+    class="relative z-46 flex h-9 min-h-9 shrink-0 select-none items-center justify-between gap-2 border-b border-line bg-paper pl-3 pr-1.5 md:pl-4"
     data-testid="app-top-bar"
     :aria-label="t('app.topBar.aria')"
   >
-    <div class="flex min-w-0 flex-1 items-center gap-1.5">
+    <div data-tauri-drag-region class="flex min-w-0 flex-1 items-center gap-1.5">
       <button
         v-if="!shellLayout.showRail"
         type="button"
@@ -95,11 +97,13 @@ const conversation = useConversationLabel(overlayPageActive)
         {{ terminalsActive ? t('terminal.workspace.title') : pageLabel }}
       </h1>
     </div>
-    <div class="flex shrink-0 items-center gap-1">
+    <div class="flex shrink-0 items-center gap-0.5">
       <TerminalWorkspaceActions v-if="terminalsActive" />
       <AwakeMenu />
       <ProjectToolButtons />
       <ViewSettingsMenu />
+      <span class="mx-1 h-4 w-px bg-line" aria-hidden="true" />
+      <WindowControls />
     </div>
   </header>
 </template>

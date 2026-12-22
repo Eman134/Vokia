@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import { formatClock } from './clock'
+import { getWhisperStatus } from './transcriptionApi'
 import type { VoiceRecorderState } from './useVoiceRecorder'
 import WhisperSetupPopover from './WhisperSetupPopover.vue'
 
@@ -24,6 +25,29 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const containerRef = ref<HTMLElement | null>(null)
+const isAvailable = ref(false)
+
+async function checkAvailability(): Promise<void> {
+  try {
+    const status = await getWhisperStatus()
+    isAvailable.value = status.ready || (status.binaryInstalled && status.models.some((m) => m.downloaded))
+  } catch {
+    isAvailable.value = false
+  }
+}
+
+onMounted(() => {
+  void checkAvailability()
+})
+
+const shouldShow = computed(
+  () => isAvailable.value || props.state !== 'idle' || props.needsSetup,
+)
+
+function onSetupComplete(): void {
+  void checkAvailability()
+  emit('setup-complete')
+}
 
 const formattedTime = computed(() => formatClock(props.elapsedSeconds))
 
@@ -35,7 +59,7 @@ const buttonLabel = computed(() => {
 </script>
 
 <template>
-  <div ref="containerRef" class="relative flex shrink-0 items-center">
+  <div v-if="shouldShow" ref="containerRef" class="relative flex shrink-0 items-center">
     <UiButton
       variant="quiet"
       size="sm"
@@ -87,7 +111,7 @@ const buttonLabel = computed(() => {
     <WhisperSetupPopover
       v-if="needsSetup"
       :anchor="containerRef"
-      @setup-complete="emit('setup-complete')"
+      @setup-complete="onSetupComplete"
       @dismiss="emit('dismiss-setup')"
     />
   </div>

@@ -63,7 +63,6 @@ function toggleFiles(): void {
       @click="toggleFiles"
     >
       <UiIcon :icon="FolderTree" :size="14" />
-      <span v-if="workspaceTree.changedCount > 0" :class="[BADGE_CLASSES, 'bg-warn/20 text-warn']">{{ workspaceTree.changedCount }}</span>
     </button>
   </UiTooltip>
 </template>

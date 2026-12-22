@@ -7,6 +7,7 @@ use super::model::{Activity, AgentActor, BacklogItem, CardDraft, CardOperation, 
 use super::rows::{enrich_item_metrics, ensure_project, read_item, read_single_event_stats, to_json};
 use super::sql::{INSERT_CARD_SQL, ITEM_COLUMNS};
 use super::super::connection::Db;
+use super::super::artifacts::artifact_id;
 use super::super::error::DbError;
 use super::super::history::fold_str;
 
@@ -110,9 +111,10 @@ pub(super) fn parse_priority(raw: &str) -> Result<Option<&'static str>, DbError>
 }
 
 pub(super) fn card_id_taken(conn: &Connection, project_id: i64, id: &str) -> Result<bool, DbError> {
+    // Etapas soltas de um card apagado seguram o id: um card novo colidiria com os ids delas.
     Ok(conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM backlog_items WHERE project_id = ?1 AND id = ?2)",
-        params![project_id, id],
+        "SELECT EXISTS(SELECT 1 FROM backlog_items WHERE project_id = ?1 AND (id = ?2 OR id LIKE ?3))",
+        params![project_id, id, format!("{}.%", artifact_id(id))],
         |row| row.get(0),
     )?)
 }

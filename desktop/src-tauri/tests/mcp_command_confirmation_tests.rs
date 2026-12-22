@@ -254,3 +254,32 @@ fn consentimento_respondido_fica_no_historico_e_o_pendente_nao() {
     );
     assert_eq!(history[0]["kind"], "consentimento");
 }
+
+#[test]
+fn delete_backlog_item_com_cascade_apaga_plano_e_etapas_apos_aprovacao() {
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (project, ember) = setup(&world, &sandbox);
+    let card = world
+        .db()
+        .create_card(
+            project,
+            &crate::db::NewCard {
+                title: "Card em cascata".to_string(),
+                description: None,
+                origin: "usuario".to_string(),
+                links: Vec::new(),
+            },
+        )
+        .unwrap();
+    let plan: crate::db::ItemPlanInput =
+        serde_json::from_value(json!({ "state": "proposto", "proposal": "Resumo\n#lote 1|Base|Meta\n- Tarefa" })).unwrap();
+    world.db().save_item_plan(project, &card.id, &plan).unwrap();
+
+    let arguments = json!({ "projectId": project, "itemId": card.id, "cascade": true });
+    let id = request_confirmation(&world, &ember, "delete_backlog_item", arguments);
+    answer(&world, id, COMMAND_CONFIRM_ALLOW);
+
+    assert!(world.db().list_backlog(project).unwrap().items.is_empty());
+    assert!(world.db().list_artifacts(project).unwrap().is_empty());
+}

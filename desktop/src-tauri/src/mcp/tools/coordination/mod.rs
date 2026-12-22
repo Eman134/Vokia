@@ -14,6 +14,6 @@ pub(super) use requests::{
     post_channel_message, propose_request, report_problem, request_decision,
 };
 pub(super) use snapshot::{
-    app_commands_list, get_orchestration, list_agents, list_movements, orchestration_snapshot,
+    app_commands_list, list_movements, orchestration_snapshot,
 };
 pub(super) use variables::{get_variables, set_variable};

@@ -53,7 +53,6 @@ pub enum DbError {
     BacklogItemArchived,
     BacklogItemNotArchived,
     BacklogDeleteInProgress,
-    BacklogDeleteWithPlan,
     BacklogItemData { item_id: String, reason: String },
     MessageActivityData(String),
     MessageProposalData(String),
@@ -155,7 +154,6 @@ impl DbError {
                 | DbError::BacklogItemArchived
                 | DbError::BacklogItemNotArchived
                 | DbError::BacklogDeleteInProgress
-                | DbError::BacklogDeleteWithPlan
                 | DbError::InvalidPlanState(_)
                 | DbError::InvalidPlanAgent(_)
                 | DbError::InvalidBacklogPlan(_)
@@ -323,7 +321,6 @@ impl DbError {
             DbError::BacklogItemArchived => i18n::text(locale, "dbError.backlogItemArchived").to_string(),
             DbError::BacklogItemNotArchived => i18n::text(locale, "dbError.backlogItemNotArchived").to_string(),
             DbError::BacklogDeleteInProgress => i18n::text(locale, "dbError.backlogDeleteInProgress").to_string(),
-            DbError::BacklogDeleteWithPlan => i18n::text(locale, "dbError.backlogDeleteWithPlan").to_string(),
             DbError::BacklogItemData { item_id, reason } => i18n::format(
                 locale,
                 "dbError.backlogItemData",

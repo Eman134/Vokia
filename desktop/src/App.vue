@@ -28,7 +28,6 @@ import AppOverlays from './shell/AppOverlays.vue'
 import WorkspaceEditorPane from './features/workspaceTree/WorkspaceEditorPane.vue'
 import WorkspaceTreeEdgeTab from './features/workspaceTree/WorkspaceTreeEdgeTab.vue'
 import WorkspaceTreePanel from './features/workspaceTree/WorkspaceTreePanel.vue'
-import PainelCompactBar from './features/workspaceTree/panel/PainelCompactBar.vue'
 import { useWorkspaceTree } from './features/workspaceTree/useWorkspaceTree'
 import UiEmpty from './ui/UiEmpty.vue'
 import { useI18n } from 'vue-i18n'
@@ -244,58 +243,70 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
     >
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <AppTopBar v-if="showTopBar" />
-        <div ref="editorAreaRef" class="relative flex min-h-0 min-w-0 flex-1">
-          <div v-show="!isEditorFull && !terminalsTabActive" class="@container/page flex min-h-0 min-w-0 flex-1">
-            <template v-if="pageViews">
-              <component :is="view" v-for="(view, index) in pageViews" :key="index" />
+        <div class="flex min-h-0 min-w-0 flex-1">
+          <div ref="editorAreaRef" class="relative flex min-h-0 min-w-0 flex-1">
+            <div v-show="!isEditorFull && !terminalsTabActive" class="@container/page flex min-h-0 min-w-0 flex-1">
+              <Transition
+                mode="out-in"
+                enter-active-class="transition-opacity duration-150 ease-out motion-reduce:transition-none"
+                enter-from-class="opacity-0"
+                enter-to-class="opacity-100"
+                leave-active-class="transition-opacity duration-100 ease-in motion-reduce:transition-none"
+                leave-from-class="opacity-100"
+                leave-to-class="opacity-0"
+              >
+                <div v-if="pageViews" :key="navigation.page" class="flex min-h-0 min-w-0 flex-1">
+                  <component :is="view" v-for="(view, index) in pageViews" :key="index" />
+                </div>
+                <UiEmpty
+                  v-else
+                  :key="`empty-${navigation.page}`"
+                  class="flex-1 justify-center"
+                  :title="PAGE_LABELS[navigation.page]"
+                  :text="t('app.unbuiltPage')"
+                />
+              </Transition>
+            </div>
+            <RealTerminalWorkspace :hidden-by-editor="isEditorFull" />
+            <template v-if="showEditorPane">
+              <div
+                v-if="workspaceTree.editorLayout === 'split' || workspaceTree.editorLayout === 'full'"
+                class="z-10 w-1.5 shrink-0 cursor-col-resize touch-none bg-line/60 transition-colors hover:bg-accent"
+                :class="isResizingEditor ? 'bg-accent' : ''"
+                aria-hidden="true"
+                @pointerdown="startEditorSplitResize"
+              />
+              <div
+                class="flex min-h-0 min-w-0 flex-col"
+                :class="isResizingEditor ? 'pointer-events-none select-none' : ''"
+                :style="
+                  workspaceTree.editorLayout === 'split'
+                    ? { width: `${workspaceTree.editorWidthPct}%` }
+                    : { flex: '1 1 0%' }
+                "
+              >
+                <WorkspaceEditorPane />
+              </div>
             </template>
-            <UiEmpty
-              v-else
-              class="flex-1 justify-center"
-              :title="PAGE_LABELS[navigation.page]"
-              :text="t('app.unbuiltPage')"
+            <div
+              v-if="editorResizePreview?.mode === 'expand'"
+              class="pointer-events-none absolute inset-0 z-30 border-2 border-dashed border-accent/70 bg-accent/15 transition-opacity"
+              aria-hidden="true"
+            />
+            <div
+              v-else-if="editorResizePreview?.mode === 'collapse'"
+              class="pointer-events-none absolute inset-y-0 right-0 z-30 border-l-2 border-dashed border-accent/70 bg-accent/15 transition-opacity"
+              :style="{ width: `${editorResizePreview.rightPx}px` }"
+              aria-hidden="true"
             />
           </div>
-          <RealTerminalWorkspace :hidden-by-editor="isEditorFull" />
-          <template v-if="showEditorPane">
-            <div
-              v-if="workspaceTree.editorLayout === 'split' || workspaceTree.editorLayout === 'full'"
-              class="z-10 w-1.5 shrink-0 cursor-col-resize touch-none bg-line/60 transition-colors hover:bg-accent"
-              :class="isResizingEditor ? 'bg-accent' : ''"
-              aria-hidden="true"
-              @pointerdown="startEditorSplitResize"
-            />
-            <div
-              class="flex min-h-0 min-w-0 flex-col"
-              :class="isResizingEditor ? 'pointer-events-none select-none' : ''"
-              :style="
-                workspaceTree.editorLayout === 'split'
-                  ? { width: `${workspaceTree.editorWidthPct}%` }
-                  : { flex: '1 1 0%' }
-              "
-            >
-              <WorkspaceEditorPane />
-            </div>
-          </template>
-          <div
-            v-if="editorResizePreview?.mode === 'expand'"
-            class="pointer-events-none absolute inset-0 z-30 border-2 border-dashed border-accent/70 bg-accent/15 transition-opacity"
-            aria-hidden="true"
-          />
-          <div
-            v-else-if="editorResizePreview?.mode === 'collapse'"
-            class="pointer-events-none absolute inset-y-0 right-0 z-30 border-l-2 border-dashed border-accent/70 bg-accent/15 transition-opacity"
-            :style="{ width: `${editorResizePreview.rightPx}px` }"
-            aria-hidden="true"
-          />
+          <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && workspaceTree.pinned" />
         </div>
       </div>
-      <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && workspaceTree.pinned && !workspaceTree.compact" />
-      <PainelCompactBar v-if="shellLayout.showFilesEdgeTab && workspaceTree.compact" />
     </div>
-    <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && !workspaceTree.pinned && !workspaceTree.compact" />
+    <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && !workspaceTree.pinned" />
     <WorkspaceTreeEdgeTab v-if="shellLayout.showFilesEdgeTab" />
-    <ActionBar v-if="shellLayout.showActionBar && !terminalsVisible" @compose="backlog.startRequest()" />
+    <ActionBar v-if="shellLayout.showActionBar && !terminalsVisible && navigation.page !== 'work-hub'" @compose="backlog.startRequest()" />
   </div>
   <SplashScreen v-else />
   <AppOverlays />

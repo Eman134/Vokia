@@ -12,6 +12,7 @@ export interface TaskConfirmMeta {
   message: string
   confirmLabel: string
   variant: 'primary' | 'danger'
+  cascadeLabel?: string
 }
 
 // Confirmação das ações destrutivas do card; devolve o foco a quem pediu a ação.
@@ -22,6 +23,12 @@ export function useTaskConfirm(task: TaskItemState, closeModal: () => void) {
   const runItem = useRunItem()
   const pending = ref<TaskConfirmKind | null>(null)
   let origin: HTMLElement | null = null
+
+  // Plano proposto não preenche item.plan; o registro do plano e as etapas também contam.
+  const hasPlanData = computed(() => {
+    const item = task.item.value
+    return Boolean(item && (task.hasPlan.value || item.plan || item.children?.total))
+  })
 
   function open(kind: TaskConfirmKind): void {
     origin = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -34,7 +41,7 @@ export function useTaskConfirm(task: TaskItemState, closeModal: () => void) {
     origin = null
   }
 
-  async function accept(): Promise<void> {
+  async function accept(cascade = false): Promise<void> {
     const kind = pending.value
     const current = task.item.value
     close()
@@ -45,14 +52,12 @@ export function useTaskConfirm(task: TaskItemState, closeModal: () => void) {
     }
     if (task.isPlanBusy.value) itemPlan.cancel(current.id)
     if (task.isActiveRun.value) await runItem.stop(current.id)
-    const cascade = Boolean(current.plan)
     closeModal()
     if (kind === 'archive') backlog.archive(current.id)
     else backlog.remove(current.id, cascade)
   }
 
   const meta = computed<TaskConfirmMeta | null>(() => {
-    const withPlan = Boolean(task.item.value?.plan)
     switch (pending.value) {
       case 'archive':
         return {
@@ -64,8 +69,9 @@ export function useTaskConfirm(task: TaskItemState, closeModal: () => void) {
       case 'delete':
         return {
           title: t('backlog.modal.deleteLabel'),
-          message: withPlan ? t('backlog.modal.deleteCascadeMessage') : t('backlog.modal.deleteMessage'),
-          confirmLabel: withPlan ? t('backlog.modal.deleteCascadeConfirm') : t('backlog.modal.deleteConfirm'),
+          message: hasPlanData.value ? t('backlog.modal.deletePlanMessage') : t('backlog.modal.deleteMessage'),
+          confirmLabel: hasPlanData.value ? t('backlog.modal.deleteCardOnly') : t('backlog.modal.deleteConfirm'),
+          cascadeLabel: hasPlanData.value ? t('backlog.modal.deleteCascade') : undefined,
           variant: 'danger',
         }
       case 'discard-plan':

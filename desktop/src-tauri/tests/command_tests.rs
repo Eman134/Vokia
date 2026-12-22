@@ -233,7 +233,7 @@ fn comando_base_e_de_agente_definem_no_proxy_para_o_loopback() {
     assert_eq!(no_proxy(&agent).as_deref(), Some("127.0.0.1,localhost"));
 }
 
-const VOKIA_TOOLS: [&str; 30] = [
+const VOKIA_TOOLS: [&str; 28] = [
     "mcp__vokia__list_backlog",
     "mcp__vokia__read_card",
     "mcp__vokia__create_card",
@@ -251,8 +251,6 @@ const VOKIA_TOOLS: [&str; 30] = [
     "mcp__vokia__delegate",
     "mcp__vokia__get_variables",
     "mcp__vokia__set_variable",
-    "mcp__vokia__get_orchestration",
-    "mcp__vokia__list_agents",
     "mcp__vokia__save_item_plan",
     "mcp__vokia__artifact_set_criterion",
     "mcp__vokia__artifact",
@@ -362,12 +360,10 @@ fn command_domain_cobre_todos_os_commands_e_retorna_none_para_desconhecido() {
     assert_eq!(command_domain(""), None);
 }
 
-const COORDINATION_TOOLS: [&str; 6] = [
+const COORDINATION_TOOLS: [&str; 4] = [
     "mcp__vokia__backlog_archive_item",
     "mcp__vokia__backlog_restore_item",
     "mcp__vokia__backlog_delete_item",
-    "mcp__vokia__get_orchestration",
-    "mcp__vokia__list_agents",
     "mcp__vokia__list_movements",
 ];
 

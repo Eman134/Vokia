@@ -8,6 +8,7 @@ import { useFeed } from '../features/team/useFeed'
 import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
 import { useWorkspaceTree } from '../features/workspaceTree/useWorkspaceTree'
 import { DEFAULT_PAGE, PROJECT_LIST_PAGE, isProjectPage, type AppPage } from './railNav'
+import { PROJECTS_SECTION_TITLE } from '../features/settings/configuracoesSample'
 
 export interface PendingMessageTarget {
   time: number
@@ -63,6 +64,10 @@ export const useNavigation = defineStore('navigation', () => {
   }
 
   function goTo(target: AppPage): void {
+    if (target === 'projetos') {
+      openSettingsSection(PROJECTS_SECTION_TITLE)
+      return
+    }
     const pty = usePtyTerminals()
     if (pty.workspaceOpen && !pty.docked) {
       pty.closeWorkspace()

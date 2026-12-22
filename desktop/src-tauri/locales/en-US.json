@@ -403,7 +403,7 @@
         "whenToUse": "To query a project's archived cards; parameter projectId."
       },
       "delete_backlog_item": {
-        "description": "Deletes a backlog item.",
+        "description": "Deletes a card. Params: projectId, itemId, cascade (optional; true also deletes the plan and stages; default false keeps stages as standalone cards and the plan as a document). Returns nothing.",
         "whenToUse": "To permanently delete a card; destructive action, requires user confirmation."
       },
       "list_sprints": {
@@ -599,8 +599,8 @@
         "whenToUse": "To load an attached image thumbnail while validating the path belongs to the attachments folder."
       },
       "list_agents": {
-        "description": "Lists the agent roster.",
-        "whenToUse": "To view the full agent roster with role, title, description, provider, model, chat color, extra dirs, and notification mode."
+        "description": "Short roster (id, name, role, title, cli, model). Optional parameter: agent (name or id), which returns its full profile and provider.",
+        "whenToUse": "Only to administer agents; to hand off work, use the roster in the prompt and the card's owner."
       },
       "get_agent_sections": {
         "description": "Returns agent sections (categories) and current agent-to-section assignments.",
@@ -1244,15 +1244,15 @@
     "promptRulesNoVars": "Act directly without preambles; run independent tool calls in parallel. If a tool fails, don't repeat the same call for the same reason: report the blocker.",
     "promptRulesNoVarsMcp": "Act directly without preambles; run independent tool calls in parallel. Call delegate (agent, what, why, task, done, returns) only when another team agent is needed.",
     "promptRulesNoVarsVokiaCli": "Act directly without preambles. To delegate to another team agent, run `vokia-cli delegate --agent <name> --what <what> --why <why> --task <task> --done <done when> --returns <returns>`.",
-    "maestroVokiaCliCommands": "- list_backlog / read_card / create_card / move_card / update_card: read and manage backlog cards (to move to any column: `vokia-cli cmd move_backlog_item --json '{\"projectId\":<id>,\"id\":\"<card>\",\"column\":\"<Backlog|Ready|In progress|In review|Done>\"}'`)\n- save_item_plan / artifact_set_criterion: save the plan (short title, short public ID and LLM time estimate, e.g. '~15min') and check off a card's criteria\n- submit_for_review: send a finished, validated card to In review and open the final validation\n- delegate: delegate to a team leader (--agent --what --why --task --done --returns [--item-id])\n- request_decision / propose_request: ask the user for a short, direct decision or propose a card (never paste plans into request_decision)\n- memory_graph_query / memory_graph_save: read and save project patterns and useful Vokia commands in the graph to avoid repeated searches\n- get_orchestration / list_agents: read the team map and roster (run `vokia-cli tools` only for details you don't know)",
+    "maestroVokiaCliCommands": "- list_backlog / read_card / create_card / move_card / update_card: read and manage backlog cards (to move to any column: `vokia-cli cmd move_backlog_item --json '{\"projectId\":<id>,\"id\":\"<card>\",\"column\":\"<Backlog|Ready|In progress|In review|Done>\"}'`)\n- save_item_plan / artifact_set_criterion: save the plan (short title, short public ID and LLM time estimate, e.g. '~15min') and check off a card's criteria\n- submit_for_review: send a finished, validated card to In review and open the final validation\n- delegate: delegate to a team leader (--agent --what --why --task --done --returns [--item-id])\n- request_decision / propose_request: ask the user for a short, direct decision or propose a card (never paste plans into request_decision)\n- memory_graph_query / memory_graph_save: read and save project patterns and useful Vokia commands in the graph to avoid repeated searches\n- run `vokia-cli tools` only for details you don't know",
     "toolsRule": "Use Vokia tools to read and update the backlog, request user decisions and manage task variables. Save generated files (PDF, MD, DOCX, CSV, HTML, image, video, audio, etc.) as a project artifact via `artifact` (`op: \"create\"`, `kind: \"arquivo\"`, `title`, `file_path`, or `kind: \"documento\"` for Markdown), unless the user specified a target folder: only artifacts show up for the user in the project. Include the link `[Title](artifact:<id>)` in your final reply.",
     "adminToolsRule": "Prefer the direct MCP tools; app_commands_list (optionally filtered by domain) and app_command_call are for admin commands without a direct tool. Check the schema first and use memory_graph_query if you need project context. Answer only the current request.",
     "delegationToolRule": "<delegation>Call delegate (agent, what, why, task, done, returns; optional where, when, limits) when you lack the capability, are @mentioned, or are explicitly asked (mentioning the name is not delegating). Up to {max} delegations with a return fit in one reply; notices with notify true don't count toward it, and their answer comes back later as a new request, outside consolidation. Requests to independent agents go in parallel in the same turn. Don't delegate to re-confirm an answer. Don't paraphrase the user's request: the card already carries it literally. Describe the expected result, not code or line numbers. memory_graph_query avoids repeating broad searches; memory_graph_save keeps durable facts (cite plans and artifacts by id, without copying them). End your reply once done or delegated.</delegation>",
-    "coordinationRule": "<coordination>In triagem, the stage ends with Fibonacci effort (update_card) and a plan (save_item_plan); call request_decision only for real product or requirement ambiguity, not per batch or stage. Whenever open choices or questions remain for the user (including when calling submit_for_review), open request_decision (kind pergunta, questions with clickable options, multi and recommended) instead of leaving them as plain text. When a stage finishes or reports a blocker (e.g., pending branch/worktree integration), mark it with update_card: the result carries nextStage, and the plan says who owns it. Delegate or act yourself instead of asking the user; check get_orchestration only if the owner isn't clear. With every stage done, call submit_for_review.</coordination>",
+    "coordinationRule": "<coordination>In triagem, the stage ends with Fibonacci effort (update_card) and a plan (save_item_plan); call request_decision only for real product or requirement ambiguity, not per batch or stage. Whenever open choices or questions remain for the user (including when calling submit_for_review), open request_decision (kind pergunta, questions with clickable options, multi and recommended) instead of leaving them as plain text. When a stage finishes or reports a blocker (e.g., pending branch/worktree integration), mark it with update_card: the result carries nextStage, and the plan says who owns it. Delegate or act yourself instead of asking the user; with no owner named in the plan, use the card's owner. With every stage done, call submit_for_review.</coordination>",
     "promptRulesVokiaCli": "Act directly. Variables: `vokia-cli set-variable --name <n> --op <set|append> --value <v>` (`--int`, `--share`) and `get-variables`.",
     "toolsRuleVokiaCli": "Prefer dedicated `vokia-cli` subcommands (`list-backlog`, `read-card`, `create-card`, `update-card`, `move-card`, `delegate`, `artifact`, `save-item-plan`, `set-criterion`, `submit-for-review`, `memory-graph-query`, `memory-graph-save`); `vokia-cli commands [--domain <dom>]` and `vokia-cli cmd <command> --json <obj>` are for admin commands without a subcommand. Answer only the current request, without repeating earlier turns. Save generated files (PDF, MD, DOCX, CSV, HTML, image, video, audio, etc.) as a project artifact via `vokia-cli cmd create_artifact --json '{\"projectId\":<id>,\"kind\":\"arquivo\",\"title\":\"...\",\"filePath\":\"...\"}'` (or `\"kind\":\"documento\"` for Markdown), unless the user specified a target folder: only artifacts show up for the user in the project. Include `[Title](artifact:<id>)` in your final reply.",
     "delegationToolRuleVokiaCli": "<delegation>`vokia-cli delegate --agent <a> --what <what> --why <why> --task <task> --done <done when> --returns <returns>` (optional `--where`, `--when`, `--limits`, `--item-id <id>`) when you lack the capability, are @mentioned, or are explicitly asked (mentioning the name is not delegating). Up to {max} delegations with a return fit in one reply; independent requests go in the same turn. Don't paraphrase the user's request: the card already carries it literally. Describe the expected result, not code or line numbers. End your reply after delegating.</delegation>",
-    "coordinationRuleVokiaCli": "<coordination>In triagem, the stage ends with Fibonacci effort (`update_card`) and a plan (`save_item_plan`); run `vokia-cli request-decision` only for real product or requirement ambiguity, not per batch or stage. When a stage finishes or reports a blocker (e.g., pending branch/worktree integration), mark it with `update_card`: the result carries nextStage, and the plan says who owns it. Delegate or act yourself instead of asking the user; check `get_orchestration` only if the owner isn't clear. All done: `vokia-cli cmd submit_for_review --json '{\"itemId\":\"<id>\"}'`.</coordination>",
+    "coordinationRuleVokiaCli": "<coordination>In triagem, the stage ends with Fibonacci effort (`update_card`) and a plan (`save_item_plan`); run `vokia-cli request-decision` only for real product or requirement ambiguity, not per batch or stage. When a stage finishes or reports a blocker (e.g., pending branch/worktree integration), mark it with `update_card`: the result carries nextStage, and the plan says who owns it. Delegate or act yourself instead of asking the user; with no owner named in the plan, use the card's owner. All done: `vokia-cli cmd submit_for_review --json '{\"itemId\":\"<id>\"}'`.</coordination>",
     "stageReportRule": "On stage completion, mark the criterion via artifact_set_criterion (artifact_id, criterion_id, done true) and update set_variable.",
     "stageReportRuleVokiaCli": "On stage completion, run `vokia-cli set-criterion --artifact-id <id> --criterion-id <c> --done true` and `vokia-cli set-variable`.",
     "webSearchHintMcp": " To search the web, call `web_search` (query).",
@@ -1352,7 +1352,7 @@
       "description": "Restores an archived card."
     },
     "backlog_delete_item": {
-      "description": "Deletes card with no plan/run."
+      "description": "Deletes only the card; stages and plan stay."
     },
     "request_decision": {
       "description": "Asks decision (title≤120, detail≤600, questions?). Plans: save_item_plan."
@@ -1368,12 +1368,6 @@
     },
     "set_variable": {
       "description": "Writes variable (op: set|append, share:false private)."
-    },
-    "get_orchestration": {
-      "description": "Reads teams, layers, and flow rules."
-    },
-    "list_agents": {
-      "description": "Lists project agents."
     },
     "save_item_plan": {
       "description": "Saves plan (vazio|proposto|vinculado). vinculado needs plan{id,name,meta}. {planHint}",
@@ -1623,7 +1617,7 @@
     "commandConsent": {
       "delete_backlog_item": {
         "title": "Delete backlog card?",
-        "detail": "An agent requested to permanently delete this backlog card. This action cannot be undone.{target}"
+        "detail": "An agent requested to permanently delete this backlog card. This action cannot be undone. With cascade, the plan and stages are deleted too.{target}"
       },
       "delete_artifact": {
         "title": "Delete artifact or plan?",
@@ -1721,7 +1715,7 @@
       "finishIntro": "Automatic continuation: there are still criteria or checks pending before finishing:",
       "finishOutro": "Run the required verification (e.g. tests, build, or checking the criteria above) and report concrete evidence before finishing.",
       "leaderIntro": "Automatic continuation: you are the leader and plan criteria are still pending before the task can be finished:",
-      "leaderOutro": "Check the plan/card and the orchestration (get_orchestration) to see the next step and who owns it (including integrating/merging branches of finished batches), delegate or do it directly without opening request_decision for the user (unless the requirement is genuinely ambiguous), and finish only after completing and verifying every criterion.",
+      "leaderOutro": "Check the plan/card to see the next step and who owns it (including integrating/merging branches of finished batches), delegate or do it directly without opening request_decision for the user (unless the requirement is genuinely ambiguous), and finish only after completing and verifying every criterion.",
       "recoveryCompaction": "Automatic resume after a context compaction failure: continue the task where it stopped without redoing completed steps.",
       "recoveryProviderExit": "Automatic resume after the provider CLI exited unexpectedly: continue the task where it stopped without redoing completed steps.",
       "recoveryOpenSteps": "Steps still open in the plan:",
@@ -2226,7 +2220,6 @@
     "backlogItemArchived": "Item is already archived.",
     "backlogItemNotArchived": "Item is not archived.",
     "backlogDeleteInProgress": "An item in progress cannot be deleted.",
-    "backlogDeleteWithPlan": "Item has a plan; remove the plan before deleting the item.",
     "backlogItemData": "Backlog item {id} data is invalid: {reason}",
     "messageActivityData": "Message activity is invalid: {reason}",
     "messageProposalData": "Proposed request in message is invalid: {reason}",

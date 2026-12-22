@@ -4,7 +4,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use crate::db::{
-    DbState, EphemeralMessage, EphemeralRoom, NewEphemeralRoom, PromoteEphemeralResult,
+    DbState, EphemeralMember, EphemeralMessage, EphemeralRoom, NewEphemeralRoom,
+    PromoteEphemeralResult,
 };
 use crate::providers::ProviderRegistry;
 
@@ -41,6 +42,18 @@ pub fn save_ephemeral_room(
 }
 
 #[tauri::command]
+pub fn set_ephemeral_room_temporary(
+    db: State<'_, DbState>,
+    room_id: String,
+    is_temporary: bool,
+    auto_cleanup_hours: Option<i64>,
+) -> Result<EphemeralRoom, String> {
+    let db = db.require().map_err(|e| e.to_string())?;
+    db.set_ephemeral_room_temporary(&room_id, is_temporary, auto_cleanup_hours)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn update_ephemeral_room_model(
     db: State<'_, DbState>,
     room_id: String,
@@ -50,6 +63,26 @@ pub fn update_ephemeral_room_model(
     let db = db.require().map_err(|e| e.to_string())?;
     db.update_ephemeral_room_model(&room_id, provider_id.as_deref(), model.as_deref())
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn update_ephemeral_room_members(
+    db: State<'_, DbState>,
+    room_id: String,
+    kind: String,
+    members: Vec<EphemeralMember>,
+    provider_id: Option<String>,
+    model: Option<String>,
+) -> Result<EphemeralRoom, String> {
+    let db = db.require().map_err(|e| e.to_string())?;
+    db.update_ephemeral_room_members(
+        &room_id,
+        &kind,
+        &members,
+        provider_id.as_deref(),
+        model.as_deref(),
+    )
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -94,6 +127,8 @@ pub async fn send_ephemeral_turn(
     providers: State<'_, ProviderRegistry>,
     room_id: String,
     text: String,
+    cwd_override: Option<String>,
+    execution_mode: Option<String>,
 ) -> Result<EphemeralTurnResult, String> {
     let clean_text = text.trim().to_string();
     if clean_text.is_empty() {
@@ -110,12 +145,21 @@ pub async fn send_ephemeral_turn(
             .list_ephemeral_messages(&room_id, 24)
             .unwrap_or_default();
 
-        let cwd = match room.project_id {
-            Some(pid) => db
-                .project(pid)
-                .map(|p| PathBuf::from(p.path))
-                .unwrap_or_else(|_| scratch_dir_for(&app, &room_id)),
-            None => scratch_dir_for(&app, &room_id),
+        let cwd = match cwd_override
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .filter(|p| p.is_dir())
+        {
+            Some(override_dir) => override_dir,
+            None => match room.project_id {
+                Some(pid) => db
+                    .project(pid)
+                    .map(|p| PathBuf::from(p.path))
+                    .unwrap_or_else(|_| scratch_dir_for(&app, &room_id)),
+                None => scratch_dir_for(&app, &room_id),
+            },
         };
 
         // Resolve provider/model from room first, then selected member's project agent profile, then default.
@@ -193,10 +237,16 @@ pub async fn send_ephemeral_turn(
     }
     prompt.push_str(&format!("Usuário: {clean_text}"));
 
+    let exec_mode = execution_mode.as_deref().unwrap_or("auto");
     let mut args = Vec::<String>::new();
     match provider_id.as_str() {
         "codex" => {
             args.push("exec".to_string());
+            if exec_mode == "bypass" {
+                args.push("--dangerously-bypass-approvals-and-sandbox".to_string());
+            } else if exec_mode == "auto" {
+                args.push("--full-auto".to_string());
+            }
             if let Some(m) = chosen_model.as_deref() {
                 args.push("--model".to_string());
                 args.push(m.to_string());
@@ -204,6 +254,12 @@ pub async fn send_ephemeral_turn(
             args.push(prompt);
         }
         "gemini" | "gemini-cli" => {
+            if exec_mode == "bypass" {
+                args.push("--yolo".to_string());
+            } else if exec_mode == "auto" {
+                args.push("--approval-mode".to_string());
+                args.push("auto_edit".to_string());
+            }
             if let Some(m) = chosen_model.as_deref() {
                 args.push("-m".to_string());
                 args.push(m.to_string());
@@ -221,6 +277,14 @@ pub async fn send_ephemeral_turn(
         }
         _ => {
             args.push("-p".to_string());
+            let perm_mode = match exec_mode {
+                "planejamento" => "plan",
+                "manual" => "default",
+                "bypass" => "bypassPermissions",
+                _ => "acceptEdits",
+            };
+            args.push("--permission-mode".to_string());
+            args.push(perm_mode.to_string());
             if let Some(m) = chosen_model.as_deref() {
                 args.push("--model".to_string());
                 args.push(m.to_string());
@@ -300,6 +364,16 @@ pub fn discard_ephemeral_room(
         let _ = std::fs::remove_dir_all(scratch_dir);
     }
     Ok(removed)
+}
+
+#[tauri::command]
+pub fn clear_ephemeral_messages(
+    db: State<'_, DbState>,
+    room_id: String,
+) -> Result<(), String> {
+    let db = db.require().map_err(|e| e.to_string())?;
+    db.clear_ephemeral_messages(&room_id)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

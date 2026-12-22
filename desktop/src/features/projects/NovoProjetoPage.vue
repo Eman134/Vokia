@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from 'vue'
+import { useNavigation } from '../../shell/useNavigation'
+import { PROJECT_LIST_PAGE } from '../../shell/railNav'
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 import { useFlow } from '../team/useFlow'
-import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
-import UiPageHeader from '../../ui/UiPageHeader.vue'
 import { getStepTitles } from './projetosCopy'
 import PrimeiroPedidoStep from './PrimeiroPedidoStep.vue'
 import ProjetoOrigemStep from './ProjetoOrigemStep.vue'
 import TimeStep from './TimeStep.vue'
 import { useNovoProjeto, type WizardStep } from './useNovoProjeto'
 
-const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col overflow-y-auto ${PAGE_INSET_CLASSES}`
-const CONTAINER_CLASSES = 'mx-auto flex w-full max-w-2xl flex-col gap-5 py-2'
-const FORM_CLASSES = 'flex w-full flex-col gap-5 rounded-md border border-line bg-surface p-5 shadow-paper sm:p-6'
-
+const navigation = useNavigation()
 const wizard = useNovoProjeto()
 const flow = useFlow()
 
@@ -29,36 +27,23 @@ onBeforeUnmount(() => flow.finish())
 
 const stepTitles = computed(() => getStepTitles())
 const index = computed(() => wizard.step - 1)
+
+function closeModal(): void {
+  navigation.goTo(PROJECT_LIST_PAGE)
+}
 </script>
 
 <template>
-  <section :class="PAGE_CLASSES">
-    <div :class="CONTAINER_CLASSES">
-      <div class="flex flex-col gap-3">
-        <UiPageHeader :title="stepTitles[index]" />
-        <nav aria-label="Etapas" class="flex items-center gap-2">
-          <button
-            v-for="(title, i) in stepTitles"
-            :key="i"
-            type="button"
-            :disabled="i + 1 >= wizard.step"
-            class="flex items-center gap-2 rounded-full px-2.5 py-1 text-caption transition-colors"
-            :class="[
-              i + 1 === wizard.step
-                ? 'bg-ink text-bg font-medium'
-                : i + 1 < wizard.step
-                  ? 'cursor-pointer bg-surface-2 text-ink hover:bg-accent-soft'
-                  : 'cursor-default text-muted',
-            ]"
-            @click="i + 1 < wizard.step && wizard.goBackTo((i + 1) as WizardStep)"
-          >
-            <span class="font-mono text-tiny">{{ i + 1 }}</span>
-            <span class="truncate">{{ title }}</span>
-          </button>
-        </nav>
-      </div>
+  <section class="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto bg-paper/70 px-4 py-6">
+    <div class="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
+      <header class="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
+        <h1 class="truncate text-body font-semibold text-ink">
+          {{ stepTitles[index] }}
+        </h1>
+        <UiCloseButton @click="closeModal" />
+      </header>
 
-      <div :class="FORM_CLASSES">
+      <div class="min-h-0 flex-1 overflow-y-auto p-5">
         <ProjetoOrigemStep v-if="wizard.step === 1" />
         <TimeStep v-else-if="wizard.step === 2" />
         <PrimeiroPedidoStep v-else />

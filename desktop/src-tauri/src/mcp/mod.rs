@@ -1,3 +1,4 @@
+mod agent_view;
 pub mod catalog;
 pub mod connections;
 mod external;

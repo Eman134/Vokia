@@ -9,6 +9,7 @@ export type { SettingsAction, SettingsActionId, SettingsControl, SettingsItem, S
 const t = (key: string) => i18n.global.t(key)
 
 export const GENERAL_SECTION_TITLE = SECTION_IDS.general
+export const PROJECTS_SECTION_TITLE = SECTION_IDS.projects
 export const PROVIDERS_SECTION_TITLE = SECTION_IDS.providers
 export const SEARCH_SECTION_TITLE = SECTION_IDS.search
 export const MCP_SECTION_TITLE = SECTION_IDS.mcp
@@ -40,7 +41,7 @@ function navGroup(labelKey: string, sections: readonly string[]): SettingsNavGro
 }
 
 export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = [
-  navGroup('settings.groups.app', [SECTION_IDS.general, SECTION_IDS.actionBar, SECTION_IDS.updates, SECTION_IDS.privacy]),
+  navGroup('settings.groups.app', [SECTION_IDS.general, SECTION_IDS.projects, SECTION_IDS.actionBar, SECTION_IDS.updates, SECTION_IDS.privacy]),
   navGroup('settings.groups.aiProviders', [SECTION_IDS.providers, SECTION_IDS.search, SECTION_IDS.mcp, SECTION_IDS.transcription]),
   navGroup('settings.groups.flowSecurity', [SECTION_IDS.execution, SECTION_IDS.permissions, SECTION_IDS.advisor, SECTION_IDS.memorySkills, SECTION_IDS.usageLimits]),
 ]

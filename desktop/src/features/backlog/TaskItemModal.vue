@@ -274,7 +274,7 @@ watch(
       @open-thread="openBtwThread"
     />
 
-    <TaskConfirmDialog v-if="confirm.meta.value" :meta="confirm.meta.value" @cancel="confirm.close()" @accept="confirm.accept()" />
+    <TaskConfirmDialog v-if="confirm.meta.value" :meta="confirm.meta.value" @cancel="confirm.close()" @accept="confirm.accept($event)" />
 
     <CardDiffModal
       v-if="diffModalOpen && projects.selected?.id"
