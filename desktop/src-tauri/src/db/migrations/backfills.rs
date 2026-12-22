@@ -1,3 +1,5 @@
+use super::columns::ensure_column;
+use super::table_schemas::PERMISSION_SCHEMA;
 use rusqlite::{Connection, Transaction};
 
 use super::super::backlog::{parse_activity_timestamp_ms, Activity};
@@ -104,6 +106,9 @@ pub(super) fn migrate_v48_drop_direct_chats(tx: &Transaction) -> rusqlite::Resul
 }
 
 pub(super) fn migrate_v49_scope_permission_results(tx: &Transaction) -> rusqlite::Result<()> {
+    // Bancos que já tinham passado da migração quando a tabela ou a coluna entrou nela nunca as criaram.
+    tx.execute_batch(PERMISSION_SCHEMA)?;
+    ensure_column(tx, "memory_edges", "confidence", "REAL NOT NULL DEFAULT 0.5")?;
     let scoped: bool = tx.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_table_info('permission_results') WHERE name = 'channel_id')",
         [],
@@ -116,4 +121,43 @@ pub(super) fn migrate_v49_scope_permission_results(tx: &Transaction) -> rusqlite
         "ALTER TABLE permission_results ADD COLUMN channel_id INTEGER;
          ALTER TABLE permission_results ADD COLUMN item_id TEXT;",
     )
+}
+
+// O que já existia na atualização entra como lido; sem isso todas as conversas antigas apareceriam como novidade.
+pub(super) fn migrate_v50_conversation_reads(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS conversation_reads (
+            project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL CHECK (kind IN ('channel','thread','room')),
+            reference TEXT NOT NULL,
+            last_read_at INTEGER NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS conversation_reads_key
+            ON conversation_reads(kind, COALESCE(project_id, 0), reference);
+        CREATE TRIGGER IF NOT EXISTS conversation_reads_room_deleted AFTER DELETE ON ephemeral_rooms BEGIN
+            DELETE FROM conversation_reads WHERE kind = 'room' AND reference = OLD.id;
+        END;
+        INSERT OR IGNORE INTO conversation_reads(project_id, kind, reference, last_read_at)
+            SELECT project_id, 'channel', CAST(COALESCE(channel_id, 0) AS TEXT), MAX(created_at)
+            FROM messages WHERE NULLIF(item_id, '') IS NULL GROUP BY project_id, COALESCE(channel_id, 0);
+        INSERT OR IGNORE INTO conversation_reads(project_id, kind, reference, last_read_at)
+            SELECT project_id, 'thread', item_id, MAX(created_at)
+            FROM messages WHERE NULLIF(item_id, '') IS NOT NULL GROUP BY project_id, item_id;
+        INSERT OR IGNORE INTO conversation_reads(project_id, kind, reference, last_read_at)
+            SELECT NULL, 'room', room_id, MAX(created_at) FROM ephemeral_messages GROUP BY room_id;",
+    )
+}
+
+// Excluir canal passou a apagar as mensagens dele; isto apaga o que as exclusões anteriores deixaram.
+pub(super) fn migrate_v51_purge_deleted_channels(tx: &Transaction) -> rusqlite::Result<()> {
+    for (table, extra) in [("messages", ""), ("permission_results", ""), ("decisions", "AND resolved_at IS NOT NULL")] {
+        tx.execute(
+            &format!(
+                "DELETE FROM {table} WHERE channel_id <> 0 AND NULLIF(item_id, '') IS NULL {extra} \
+                 AND NOT EXISTS (SELECT 1 FROM channels c WHERE c.id = {table}.channel_id AND c.project_id = {table}.project_id)"
+            ),
+            [],
+        )?;
+    }
+    Ok(())
 }

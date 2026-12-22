@@ -13,6 +13,7 @@ mod backlog;
 mod card_settings;
 mod channels;
 mod connection;
+mod conversation_reads;
 mod decisions;
 mod error;
 mod ephemeral;
@@ -80,6 +81,7 @@ pub use portability::{
     RoleCatalogItem,
 };
 pub use connection::{Db, DbState};
+pub use conversation_reads::{ConversationKind, UnreadConversation};
 pub use error::{DbError, DbProblem};
 pub use orchestration::{
     FlowEdge, FlowEdgeDraft, FlowGateway, FlowProblem,

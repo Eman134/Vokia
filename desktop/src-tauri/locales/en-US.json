@@ -266,6 +266,18 @@
         "description": "Lists the inbox items already marked OK, purging expired ones first.",
         "whenToUse": "Optional projectId (omit for all projects). Returns projectId, kind, reference, detail and ackedAt."
       },
+      "list_unread": {
+        "description": "Lists the conversations with agent messages the user has not read yet. Parameters: projectId (optional). Returns [{projectId, kind (channel|thread|room), reference, count, lastMessageAt}]; channel 0 is #general.",
+        "whenToUse": "To know which replies the user has not seen yet."
+      },
+      "mark_conversation_read": {
+        "description": "Marks a conversation as read by the user. Interface only.",
+        "whenToUse": "Never: only the interface knows what the user has read."
+      },
+      "list_global_active_threads": {
+        "description": "Lists card threads with status, last activity and agent. Parameters: projectId (optional). Returns [{projectId, projectName, itemId, publicId, title, column, statusGroup (in-progress|in-review|ready|backlog|done), activeAgent, lastActivityAt, messageCount}]; Backlog and Done cards are listed only when they have a conversation.",
+        "whenToUse": "To see what is under way without opening the board."
+      },
       "list_channels": {
         "description": "Lists a project's channels.",
         "whenToUse": "To inspect a project's channels and their members."
@@ -1846,6 +1858,9 @@
       "invalidBase64": "Invalid base64 audio: {error}",
       "attachmentNotFound": "Attachment not found.",
       "missingInput": "Provide `audioBase64`, `attachmentId`, or `filePath` to transcribe."
+    },
+    "unread": {
+      "projectRequired": "Provide the project of the conversation."
     },
     "workspaceTree": {
       "noLocalFolder": "Project has no local folder configured.",

@@ -266,6 +266,18 @@
         "description": "Lista os itens da caixa de entrada já marcados como OK, apagando antes os vencidos.",
         "whenToUse": "projectId opcional (omita para todos os projetos). Devolve projectId, kind, reference, detail e ackedAt."
       },
+      "list_unread": {
+        "description": "Lista as conversas com mensagens de agentes ainda não lidas pelo usuário. Parâmetros: projectId (opcional). Devolve [{projectId, kind (channel|thread|room), reference, count, lastMessageAt}]; channel 0 é o #geral.",
+        "whenToUse": "Para saber quais respostas o usuário ainda não viu."
+      },
+      "mark_conversation_read": {
+        "description": "Marca uma conversa como lida pelo usuário. Uso exclusivo da interface.",
+        "whenToUse": "Nunca: só a interface sabe o que o usuário leu."
+      },
+      "list_global_active_threads": {
+        "description": "Lista as threads de cards com status, última atividade e agente. Parâmetros: projectId (opcional). Devolve [{projectId, projectName, itemId, publicId, title, column, statusGroup (in-progress|in-review|ready|backlog|done), activeAgent, lastActivityAt, messageCount}]; card em Backlog ou Done só entra se tiver conversa.",
+        "whenToUse": "Para ver o que está em andamento sem abrir o quadro."
+      },
       "list_channels": {
         "description": "Lista os canais de um projeto.",
         "whenToUse": "Para ver os canais de um projeto e seus membros."
@@ -1846,6 +1858,9 @@
       "invalidBase64": "Áudio base64 inválido: {error}",
       "attachmentNotFound": "Anexo não encontrado.",
       "missingInput": "Informe `audioBase64`, `attachmentId` ou `filePath` para transcrever."
+    },
+    "unread": {
+      "projectRequired": "Informe o projeto da conversa."
     },
     "workspaceTree": {
       "noLocalFolder": "Projeto sem pasta local configurada.",

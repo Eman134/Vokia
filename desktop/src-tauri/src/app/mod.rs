@@ -73,6 +73,8 @@ pub(crate) fn run() {
             commands::routing::set_step_model,
             commands::inbox::ack_inbox_item,
             commands::inbox::list_inbox_acks,
+            commands::unread::list_unread,
+            commands::unread::mark_conversation_read,
             // channels
             commands::channels::list_channels,
             commands::channels::create_channel,

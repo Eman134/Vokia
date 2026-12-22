@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::commands::{projects};
+use crate::commands::{projects, work_hub};
 
 use super::CommandCall;
 use super::super::dispatch::{DispatchError};
@@ -13,6 +13,10 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "list_project_files" => {
             json_result(projects::list_project_files_exec(app, parse_args(arguments)?))
         }
+        "list_global_active_threads" => json_result(work_hub::list_global_active_threads_exec(
+            app,
+            parse_args(arguments)?,
+        )),
         "select_project" => json_result(projects::select_project_exec(app, parse_args(arguments)?)),
         "inspect_folder" => {
             json_project_result(projects::inspect_folder_exec(parse_args(arguments)?).await)

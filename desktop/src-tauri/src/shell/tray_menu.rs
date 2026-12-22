@@ -97,7 +97,7 @@ impl MenuContext<'_> {
     }
 
     fn recent_threads(&self, db: &Db) -> tauri::Result<Submenu<Wry>> {
-        let entries = global_active_threads(db)
+        let entries = global_active_threads(db, None)
             .unwrap_or_default()
             .into_iter()
             .filter(|thread| thread.message_count > 0)
