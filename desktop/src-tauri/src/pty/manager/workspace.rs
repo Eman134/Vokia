@@ -4,8 +4,7 @@ use std::sync::PoisonError;
 use tauri::AppHandle;
 
 use crate::db::{
-    PersistedPtyWorkspaceState, DEFAULT_DOCK_FRACTION,
-    LAYOUT_AUTO, LAYOUT_COLUMNS, MAX_DOCK_FRACTION, MIN_DOCK_FRACTION,
+    PersistedPtyWorkspaceState, LAYOUT_AUTO, LAYOUT_COLUMNS,
 };
 use crate::i18n::{self, locale_from_app};
 use crate::providers::ProviderRegistry;
@@ -116,13 +115,6 @@ impl PtyManager {
             }
             if let Some(dock) = patch.dock_mode {
                 current.dock_mode = dock;
-            }
-            if let Some(fraction) = patch.dock_fraction {
-                current.dock_fraction = if fraction.is_finite() {
-                    fraction.clamp(MIN_DOCK_FRACTION, MAX_DOCK_FRACTION)
-                } else {
-                    DEFAULT_DOCK_FRACTION
-                };
             }
             if let Some(layout) = patch.layout_mode {
                 current.layout_mode = if layout.trim().eq_ignore_ascii_case(LAYOUT_COLUMNS) {

@@ -228,7 +228,6 @@ fn pty_workspace_persists_sessions_state_and_erases_cleanly() {
         db.save_pty_workspace_state(&PersistedPtyWorkspaceState {
             workspace_open: true,
             dock_mode: true,
-            dock_fraction: 0.72,
             layout_mode: LAYOUT_COLUMNS.to_string(),
             focused_id: Some("pty-b".to_string()),
             zoomed_id: Some("pty-a".to_string()),

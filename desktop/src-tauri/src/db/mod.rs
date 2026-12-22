@@ -94,8 +94,8 @@ pub(crate) use orchestration::{
 pub use projects::{NewProject, Project, ORIGIN_FOLDER, ORIGIN_GITHUB};
 pub use quick_run::{CardUsageSummary, NewQuickRun, QuickRunRecord};
 pub use pty_workspace::{
-    PersistedPtySession, PersistedPtyWorkspaceState, DEFAULT_DOCK_FRACTION, LAYOUT_AUTO,
-    LAYOUT_COLUMNS, MAX_DOCK_FRACTION, MIN_DOCK_FRACTION,
+    PersistedPtySession, PersistedPtyWorkspaceState, LAYOUT_AUTO,
+    LAYOUT_COLUMNS,
 };
 pub use queued_requests::{PersistedFlowJob, QueuedRequestRecord};
 pub use runs::{InterruptedRun, RunHandoff, RunMessage, RunProgress};

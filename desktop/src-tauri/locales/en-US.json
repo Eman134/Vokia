@@ -1011,7 +1011,7 @@
         "whenToUse": "To resume a closed session inside its pane."
       },
       "pty_save_workspace_state": {
-        "description": "Persists terminal workspace visual state (workspaceOpen, dockMode, dockFraction, layoutMode, focusedId, zoomedId).",
+        "description": "Persists terminal workspace visual state (workspaceOpen, dockMode, layoutMode, focusedId, zoomedId).",
         "whenToUse": "To remember the terminal workspace layout and open state."
       },
       "pty_set_session_title": {

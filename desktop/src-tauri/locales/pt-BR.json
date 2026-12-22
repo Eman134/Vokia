@@ -1011,7 +1011,7 @@
         "whenToUse": "Para retomar uma sessão encerrada dentro do painel."
       },
       "pty_save_workspace_state": {
-        "description": "Persiste o estado visual do workspace de terminais (workspaceOpen, dockMode, dockFraction, layoutMode, focusedId, zoomedId).",
+        "description": "Persiste o estado visual do workspace de terminais (workspaceOpen, dockMode, layoutMode, focusedId, zoomedId).",
         "whenToUse": "Para lembrar o layout e estado de abertura do workspace de terminais."
       },
       "pty_set_session_title": {

@@ -87,7 +87,6 @@ fn load_workspace_reports_pending_sessions_and_persists_state_across_restart() {
                 PtyWorkspaceStateUpdate {
                     workspace_open: Some(true),
                     dock_mode: Some(true),
-                    dock_fraction: Some(0.65),
                     layout_mode: Some(LAYOUT_COLUMNS.to_string()),
                     focused_id: Some(Some(s2.to_string())),
                     zoomed_id: Some(None),
@@ -123,7 +122,6 @@ fn load_workspace_reports_pending_sessions_and_persists_state_across_restart() {
     );
     assert!(snapshot.state.workspace_open);
     assert!(snapshot.state.dock_mode);
-    assert!((snapshot.state.dock_fraction - 0.65).abs() < 0.001);
     assert_eq!(snapshot.state.layout_mode, LAYOUT_COLUMNS);
     assert_eq!(snapshot.state.focused_id.as_deref(), Some(s2));
 

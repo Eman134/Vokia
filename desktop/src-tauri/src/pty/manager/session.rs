@@ -102,8 +102,6 @@ pub struct PtyWorkspaceStateUpdate {
     #[serde(default)]
     pub dock_mode: Option<bool>,
     #[serde(default)]
-    pub dock_fraction: Option<f64>,
-    #[serde(default)]
     pub layout_mode: Option<String>,
     #[serde(default)]
     pub focused_id: Option<Option<String>>,
