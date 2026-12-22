@@ -37,6 +37,10 @@ pub(super) fn write_prototype_files(
 ) -> Result<PathBuf, String> {
     let dir = prototype_dir(app, project_id, id)?;
     let frames_dir = dir.join(FRAMES_DIR);
+    let components_dir = dir.join(COMPONENTS_DIR);
+    // Tela ou componente removido não pode voltar na próxima leitura.
+    remove_stale(&frames_dir)?;
+    remove_stale(&components_dir)?;
     fs::create_dir_all(&frames_dir).map_err(|e| e.to_string())?;
 
     let mut disk_proto = proto.clone();
@@ -47,13 +51,13 @@ pub(super) fn write_prototype_files(
     }
 
     if !disk_proto.components.is_empty() {
-        let components_dir = dir.join(COMPONENTS_DIR);
         fs::create_dir_all(&components_dir).map_err(|e| e.to_string())?;
-        for (name, html) in &disk_proto.components {
+        // O manifesto guarda o nome original: o do arquivo perde espaços e acentos, e a referência quebraria.
+        for (name, html) in &mut disk_proto.components {
             let file_name = format!("{}.html", safe_segment(name));
             fs::write(components_dir.join(file_name), html.as_bytes()).map_err(|e| e.to_string())?;
+            html.clear();
         }
-        disk_proto.components.clear();
     }
 
     let manifest_path = dir.join(MANIFEST_FILE);
@@ -78,23 +82,35 @@ pub(super) fn read_prototype_files(manifest_path: &Path) -> Option<PrototypeDocu
             }
         }
     }
-    let components_dir = dir.join(COMPONENTS_DIR);
-    if components_dir.is_dir() {
-        let mut components = BTreeMap::new();
-        if let Ok(entries) = fs::read_dir(components_dir) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                if path.extension().and_then(|e| e.to_str()) != Some("html") {
-                    continue;
-                }
-                if let (Some(stem), Ok(html)) = (path.file_stem().and_then(|s| s.to_str()), fs::read_to_string(&path)) {
-                    components.insert(stem.to_string(), html);
-                }
-            }
-        }
-        proto.components = components;
-    }
+    hydrate_components(&dir.join(COMPONENTS_DIR), &mut proto.components);
     Some(proto)
+}
+
+fn remove_stale(dir: &Path) -> Result<(), String> {
+    match fs::remove_dir_all(dir) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
+        _ => Ok(()),
+    }
+}
+
+fn hydrate_components(dir: &Path, components: &mut BTreeMap<String, String>) {
+    for (name, html) in components.iter_mut() {
+        if let Ok(stored) = fs::read_to_string(dir.join(format!("{}.html", safe_segment(name)))) {
+            *html = stored;
+        }
+    }
+    // Manifestos antigos não listam os componentes: os arquivos são a única fonte deles.
+    if !components.is_empty() {
+        return;
+    }
+    for path in fs::read_dir(dir).into_iter().flatten().flatten().map(|entry| entry.path()) {
+        if path.extension().and_then(|e| e.to_str()) != Some("html") {
+            continue;
+        }
+        if let (Some(stem), Ok(html)) = (path.file_stem().and_then(|s| s.to_str()), fs::read_to_string(&path)) {
+            components.insert(stem.to_string(), html);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -128,16 +144,16 @@ mod tests {
             }],
             comments: vec![],
             assets: BTreeMap::new(),
-            components: BTreeMap::new(),
+            components: BTreeMap::from([("Barra de Abas".to_string(), String::new())]),
         };
         let manifest_path = dir.join(MANIFEST_FILE);
         fs::write(&manifest_path, serde_json::to_string_pretty(&proto).unwrap()).unwrap();
         fs::write(frames_dir.join("frame-main.html"), "<html><body><v-component name=\"TabBar\"></v-component></body></html>").unwrap();
-        fs::write(components_dir.join("TabBar.html"), "<nav>TabBar</nav>").unwrap();
+        fs::write(components_dir.join("Barra_de_Abas.html"), "<nav>TabBar</nav>").unwrap();
 
         let loaded = read_prototype_files(&manifest_path).expect("deveria ler do disco");
         assert_eq!(loaded.frames[0].html.as_deref(), Some("<html><body><v-component name=\"TabBar\"></v-component></body></html>"));
-        assert_eq!(loaded.components.get("TabBar").map(String::as_str), Some("<nav>TabBar</nav>"));
+        assert_eq!(loaded.components.get("Barra de Abas").map(String::as_str), Some("<nav>TabBar</nav>"));
 
         let _ = fs::remove_dir_all(&dir);
     }

@@ -18,6 +18,7 @@ pub(crate) use comments::prototype_comment_exec;
 pub(crate) use edit::{prototype_delete_frame_exec, prototype_edit_layers_exec, prototype_put_frame_exec};
 pub(crate) use export::prototype_export_exec;
 pub(crate) use inspect::{prototype_inspect_frame_exec, prototype_submit_inspection_exec};
+pub(crate) use model::mirror_prototype_body;
 pub(crate) use layers::{prototype_find_layers_exec, prototype_read_layers_exec};
 pub(crate) use patch::{prototype_patch_frame_exec, prototype_undo_turn_exec};
 pub(crate) use turns::prototype_turns_exec;

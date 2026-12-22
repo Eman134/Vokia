@@ -5,7 +5,7 @@ use tauri::AppHandle;
 
 use crate::db::{normalize_prototype_body, ArtifactDocument, ArtifactDocumentPatch, Db, KIND_PROTOTYPE};
 use crate::events::VokiaEvent;
-use crate::i18n::{format, Locale};
+use crate::i18n::{format, locale_from_app, Locale};
 use crate::orchestrator::emit;
 
 use crate::commands::artifacts::notify_artifacts_changed;
@@ -243,6 +243,18 @@ impl<'a> PrototypeWrite<'a> {
     pub(super) fn new(project_id: i64, id: &'a str) -> Self {
         Self { project_id, id, frame_id: None, author: None, focus: None }
     }
+}
+
+// A leitura prefere os arquivos ao corpo: quem muda o corpo por outro caminho (restaurar, editar, duplicar)
+// precisa regravá-los, senão o protótipo continua mostrando o conteúdo antigo.
+pub(crate) fn mirror_prototype_body(app: &AppHandle, db: &Db, project_id: i64, doc: ArtifactDocument) -> Result<ArtifactDocument, String> {
+    if doc.kind != KIND_PROTOTYPE {
+        return Ok(doc);
+    }
+    let proto = prototype_from_body(locale_from_app(app), &doc.id, &doc)?;
+    let manifest_path = super::storage::write_prototype_files(app, project_id, &doc.id, &proto)?;
+    let patch = ArtifactDocumentPatch { file_path: Some(manifest_path.to_string_lossy().into_owned()), ..Default::default() };
+    db.update_artifact_document(project_id, &doc.id, patch).map_err(|e| e.to_string())
 }
 
 pub(super) fn save_prototype(

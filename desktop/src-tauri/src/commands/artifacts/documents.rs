@@ -7,6 +7,7 @@ use super::shared::{
     absolutize_in_project, notify_artifacts_changed, ArtifactRefArgs, ListArtifactsArgs,
 };
 use crate::commands::blocking::run_blocking;
+use crate::commands::prototype::mirror_prototype_body;
 use crate::db::{
     ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, ArtifactKind, ArtifactSummary, Db,
     DbState, NewArtifactDocument, ARTIFACT_KINDS,
@@ -116,9 +117,11 @@ pub(crate) fn update_artifact_exec(
         }
     }
     args.patch.file_path = resolve_project_file_path(db, args.project_id, args.patch.file_path);
+    let body_replaced = args.patch.body.is_some() && args.patch.file_path.is_none();
     let document = db
         .update_artifact_document(args.project_id, &args.id, args.patch)
         .map_err(|error| error.to_string())?;
+    let document = if body_replaced { mirror_prototype_body(app, db, args.project_id, document)? } else { document };
     if let Some(ref file_path) = document.file_path {
         let _ = app.asset_protocol_scope().allow_file(std::path::Path::new(file_path));
     }

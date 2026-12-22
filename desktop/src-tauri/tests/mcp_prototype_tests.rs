@@ -299,3 +299,26 @@ fn historico_do_prototipo_mostra_a_conversa_de_cada_turno_do_agente() {
     assert_eq!((first["prompt"].as_str(), first["response"].as_str()), (Some("Deixe o título azul"), Some("Título agora azul")));
     assert_eq!((second["prompt"].as_str(), second["response"].as_str()), (Some("Aumente o título"), Some("Título maior")));
 }
+
+// Os arquivos em disco vencem o banco na leitura: quem muda o corpo por fora do protótipo precisa regravá-los.
+#[test]
+fn restaurar_editar_e_duplicar_mudam_o_que_o_prototipo_mostra() {
+    let world = world();
+    let project = world.project("proto_mirror");
+    let argo = world.leader(project);
+    let id = prototype(&world, &argo);
+    patch(&world, &argo, &id, "Antes", "Depois", None);
+    let original = world.db().list_artifact_versions(project, &id).unwrap().last().unwrap().id;
+
+    let copy = ok(&world, &argo, "duplicate_artifact", json!({ "id": id }));
+    let copy_id = copy["id"].as_str().expect("id da cópia").to_string();
+    patch(&world, &argo, &id, "Depois", "Só no original", None);
+    assert!(frame_html(&world, &argo, &copy_id).contains("Depois"), "a cópia não acompanha o original");
+
+    ok(&world, &argo, "restore_artifact_version", json!({ "id": id, "versionId": original }));
+    assert_eq!(frame_html(&world, &argo, &id), SKELETON, "restaurar volta o que aparece");
+
+    let body = SKELETON.replace("Antes", "Editado pelo corpo");
+    ok(&world, &argo, "update_artifact", json!({ "id": id, "body": body }));
+    assert!(frame_html(&world, &argo, &id).contains("Editado pelo corpo"), "editar o corpo vale");
+}
