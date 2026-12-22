@@ -58,14 +58,22 @@ watch(html, async (next) => {
   assemblyRun += 1
   assembling.value = false
   const staged = props.animate && !prefersReducedMotion() && live.takeAssembly(props.documentId, props.frame.id)
-  const applied = scripts === loadedScripts ? await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', { html: next, assemble: Boolean(staged) }) : null
+  const applied = scripts === loadedScripts
+    ? await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', {
+        html: next,
+        assemble: Boolean(staged),
+        diffOnly: true,
+      })
+    : null
   if (!applied) {
     loadedScripts = scripts
     runtimeErrors.value = []
     srcdoc.value = buildPrototypeSrcdoc(props.frame.id, next, props.themeCss)
     return
   }
-  if (typeof applied === 'object' && staged) void playAssembly(applied.pieces, staged.author)
+  if (typeof applied === 'object' && staged && applied.pieces.length > 0) {
+    void playAssembly(applied.pieces, staged.author)
+  }
 })
 
 function prefersReducedMotion(): boolean {
@@ -148,6 +156,7 @@ async function startPendingAssemblyOnReady(): Promise<void> {
   const applied = await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', {
     html: html.value,
     assemble: true,
+    diffOnly: false,
   })
   if (applied && typeof applied === 'object') {
     void playAssembly(applied.pieces, staged.author)

@@ -96,6 +96,12 @@ export function buildPrototypeSrcdoc(frameId: string, rawHtml: string, themeCss:
   .__vokia_panning__, .__vokia_panning__ * { cursor: grab !important; user-select: none !important; }
   .__vokia_piece__ { transition: opacity .38s ease, transform .55s cubic-bezier(.2,.9,.3,1.25) !important; }
   .__vokia_hidden__ { opacity: 0 !important; transform: translate(var(--vk-dx, 0px), 18px) rotate(var(--vk-rot, -1.5deg)) scale(.94) !important; }
+  .__vokia_move__ { transition: transform .5s cubic-bezier(.22,1,.36,1) !important; will-change: transform; outline: 1.5px dashed rgba(201, 74, 29, 0.55) !important; outline-offset: 2px !important; background-color: rgba(201, 74, 29, 0.04) !important; }
+  .__vokia_move_origin__ { position: fixed !important; pointer-events: none !important; z-index: 2147483644 !important; border-radius: 6px !important; border: 1.5px dashed rgba(201, 74, 29, 0.35) !important; background: rgba(201, 74, 29, 0.03) !important; animation: __vokia_ghost_out__ .5s ease-out forwards !important; }
+  .__vokia_ghost__ { position: fixed !important; pointer-events: none !important; z-index: 2147483645 !important; border-radius: 6px !important; background: rgba(201, 74, 29, 0.08) !important; border: 1px dashed rgba(201, 74, 29, 0.45) !important; animation: __vokia_ghost_out__ .42s cubic-bezier(.4,0,.2,1) forwards !important; }
+  @keyframes __vokia_ghost_out__ { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.86) translateY(-6px); } }
+  .__vokia_particle__ { position: fixed !important; pointer-events: none !important; z-index: 2147483646 !important; width: 5px !important; height: 5px !important; border-radius: 9999px !important; background: var(--vk-pcolor, #c94a1d) !important; animation: __vokia_burst__ .56s cubic-bezier(.16,1,.3,1) forwards !important; }
+  @keyframes __vokia_burst__ { 0% { opacity: .95; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--vk-px, 0px), var(--vk-py, 0px)) scale(.15); } }
 </style>`
   const script = bridgeScript(frameId, mode).replace('<script>', '<script data-vokia-bridge>')
   const trimmed = rawHtml.trim()

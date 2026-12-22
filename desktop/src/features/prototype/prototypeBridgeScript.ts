@@ -172,9 +172,127 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
     return pieces;
   }
 
-  function startAssembly() {
+  function pieceSignature(el) {
+    var html = el.outerHTML || '';
+    return html.replace(/\s*__vokia_[a-z-]+__/g, '');
+  }
+
+  function spawnParticles(rect, color, count) {
+    if (!rect || !rect.width || !rect.height) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var n = count || 7;
+    var cx = rect.left + rect.width / 2;
+    var cy = rect.top + rect.height / 2;
+    var palette = color ? [color] : ['#c94a1d', '#f59e0b', '#e07a5f'];
+    for (var i = 0; i < n; i++) {
+      var dot = document.createElement('span');
+      dot.className = '__vokia_particle__';
+      dot.setAttribute('data-vokia-bridge', '');
+      var angle = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.45;
+      var dist = 16 + Math.random() * 24;
+      var rx = cx + (Math.random() - 0.5) * Math.min(rect.width * 0.65, 64);
+      var ry = cy + (Math.random() - 0.5) * Math.min(rect.height * 0.65, 42);
+      dot.style.left = rx + 'px';
+      dot.style.top = ry + 'px';
+      dot.style.setProperty('--vk-px', Math.round(Math.cos(angle) * dist) + 'px');
+      dot.style.setProperty('--vk-py', Math.round(Math.sin(angle) * dist - 6) + 'px');
+      dot.style.setProperty('--vk-pcolor', palette[i % palette.length]);
+      document.body.appendChild(dot);
+      (function(el) { setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 600); })(dot);
+    }
+  }
+
+  function spawnGhost(rect) {
+    if (!rect || !rect.width || !rect.height) return;
+    var ghost = document.createElement('div');
+    ghost.className = '__vokia_ghost__';
+    ghost.setAttribute('data-vokia-bridge', '');
+    ghost.style.left = rect.left + 'px';
+    ghost.style.top = rect.top + 'px';
+    ghost.style.width = rect.width + 'px';
+    ghost.style.height = rect.height + 'px';
+    document.body.appendChild(ghost);
+    setTimeout(function() { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); }, 450);
+    spawnParticles(rect, '#dc2626', 8);
+  }
+
+  function snapshotPieces() {
+    var map = {};
+    var counts = {};
+    var list = collectPieces();
+    list.forEach(function(piece) {
+      var sig = pieceSignature(piece.el);
+      var n = counts[sig] || 0;
+      counts[sig] = n + 1;
+      var r = piece.el.getBoundingClientRect();
+      map[sig + '::' + n] = { left: r.left, top: r.top, width: r.width, height: r.height };
+    });
+    return map;
+  }
+
+  function startAssembly(prevSnapshot) {
     endAssembly();
-    var pieces = collectPieces();
+    var allPieces = collectPieces();
+    var pieces = allPieces;
+    if (prevSnapshot) {
+      var seen = {};
+      var moved = [];
+      pieces = allPieces.filter(function(piece) {
+        var sig = pieceSignature(piece.el);
+        var n = seen[sig] || 0;
+        seen[sig] = n + 1;
+        var key = sig + '::' + n;
+        var oldRect = prevSnapshot[key];
+        if (!oldRect) return true;
+        var cur = piece.el.getBoundingClientRect();
+        var dx = oldRect.left - cur.left;
+        var dy = oldRect.top - cur.top;
+        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+          moved.push({ el: piece.el, dx: dx, dy: dy, oldRect: oldRect, newRect: cur });
+        }
+        return false;
+      });
+
+      // Animação de remoção + partículas para peças que deixaram de existir.
+      Object.keys(prevSnapshot).forEach(function(key) {
+        if (!seen[key.slice(0, key.lastIndexOf('::'))]) {
+          spawnGhost(prevSnapshot[key]);
+        } else {
+          var idx = key.lastIndexOf('::');
+          var base = key.slice(0, idx);
+          var occ = Number(key.slice(idx + 2));
+          if (occ >= (seen[base] || 0)) spawnGhost(prevSnapshot[key]);
+        }
+      });
+
+      // Animação FLIP + caixinha tracejada leve na origem para peças que mudaram de posição.
+      moved.forEach(function(item) {
+        var el = item.el;
+        var origin = document.createElement('div');
+        origin.className = '__vokia_move_origin__';
+        origin.setAttribute('data-vokia-bridge', '');
+        origin.style.left = item.oldRect.left + 'px';
+        origin.style.top = item.oldRect.top + 'px';
+        origin.style.width = item.oldRect.width + 'px';
+        origin.style.height = item.oldRect.height + 'px';
+        document.body.appendChild(origin);
+        setTimeout(function() { if (origin.parentNode) origin.parentNode.removeChild(origin); }, 520);
+
+        el.style.transition = 'none';
+        el.style.transform = 'translate(' + Math.round(item.dx) + 'px, ' + Math.round(item.dy) + 'px)';
+        void el.offsetWidth;
+        el.classList.add('__vokia_move__');
+        el.style.removeProperty('transition');
+        el.style.transform = 'translate(0, 0)';
+        setTimeout(function() {
+          el.classList.remove('__vokia_move__');
+          el.style.removeProperty('transform');
+          spawnParticles(item.newRect, null, 4);
+          if (!el.getAttribute('style')) el.removeAttribute('style');
+          if (!el.getAttribute('class')) el.removeAttribute('class');
+        }, 540);
+      });
+    }
     pieces.forEach(function(piece, index) {
       piece.el.style.setProperty('--vk-dx', (index % 2 ? 26 : -26) + 'px');
       piece.el.style.setProperty('--vk-rot', (index % 3 === 0 ? -2 : index % 3 === 1 ? 1.6 : -0.8) + 'deg');
@@ -188,7 +306,9 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
     var piece = assembly && assembly[index];
     if (!piece) return null;
     piece.el.classList.remove('__vokia_hidden__');
-    return rectOf(piece.el);
+    var r = rectOf(piece.el);
+    spawnParticles(r, null, 6);
+    return r;
   }
 
   function endAssembly() {
@@ -284,8 +404,9 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
     if (msg.action === 'outline') return reply(msg.token, document.body ? outline(document.body, 0) : null);
     if (msg.action === 'html') {
       endAssembly();
+      var prev = p.assemble && p.diffOnly ? snapshotPieces() : null;
       morph(String(p.html || ''));
-      return reply(msg.token, p.assemble ? { pieces: startAssembly() } : true);
+      return reply(msg.token, p.assemble ? { pieces: startAssembly(prev) } : true);
     }
     if (msg.action === 'reveal') return reply(msg.token, { rect: revealPiece(Number(p.index)) });
     if (msg.action === 'assemble-end') { endAssembly(); return reply(msg.token, true); }
