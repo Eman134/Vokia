@@ -19,7 +19,7 @@ const SECTION_LABEL_CLASSES = 'text-caption font-semibold text-ink'
 const NAME_FIELD_CLASSES =
   'flex h-10 items-center gap-1 rounded-md border border-line bg-surface-2 px-3 transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/30 motion-reduce:transition-none'
 const MEMBER_CLASSES =
-  'group flex cursor-pointer items-center gap-3 rounded-md border border-line bg-surface p-2 transition-colors duration-150 hover:bg-hover has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-accent motion-reduce:transition-none'
+  'group flex cursor-pointer items-center gap-3 rounded-md border border-line bg-surface p-2 transition-colors duration-150 hover:bg-hover has-[:checked]:border-ink-pen has-[:checked]:text-ink-pen has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-accent motion-reduce:transition-none'
 const CHECK_CLASSES =
   'grid size-5 shrink-0 place-items-center rounded-full border border-line text-transparent transition-colors duration-150 group-has-[:checked]:border-accent group-has-[:checked]:bg-accent group-has-[:checked]:text-accent-ink motion-reduce:transition-none'
 const ACTION_BASE_CLASSES =

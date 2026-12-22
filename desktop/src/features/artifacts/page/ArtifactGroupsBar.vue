@@ -1,24 +1,27 @@
 <script setup lang="ts">
+import { FolderPlus, Pencil, Trash2 } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../../ui/UiButton.vue'
+import UiIcon from '../../../ui/UiIcon.vue'
+import UiTooltip from '../../../ui/UiTooltip.vue'
 import { useProjects } from '../../projects/useProjects'
 import type { ArtifactSummary } from '../artifactApi'
 import { useArtifacts } from '../useArtifacts'
 import { ALL_GROUPS_FILTER, isCustomGroupFilter, UNGROUPED_FILTER } from './artifactGroupFilter'
 
-const CHIP_CLASSES = 'cursor-pointer rounded-full border px-2.5 py-0.5 text-small transition-colors'
-const CHIP_ACTIVE_CLASSES = 'border-accent bg-accent-soft text-accent font-medium'
-const CHIP_IDLE_CLASSES = 'border-line bg-surface text-muted hover:text-ink'
+const CHIP_CLASSES = 'inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-tiny font-medium transition-colors'
+const CHIP_ACTIVE_CLASSES = 'border-ink bg-ink text-paper'
+const CHIP_IDLE_CLASSES = 'border-line bg-surface text-muted hover:bg-surface-2 hover:text-ink'
 const NAME_INPUT_CLASSES = 'h-7 rounded-md border border-line bg-surface px-2 text-small text-ink'
 
 const props = defineProps<{ documents: readonly ArtifactSummary[] }>()
 const groupFilter = defineModel<string>({ required: true })
+const creating = defineModel<boolean>('creating', { default: false })
 
 const { t } = useI18n()
 const artifacts = useArtifacts()
 const projects = useProjects()
-const creating = ref(false)
 const newName = ref('')
 const renamingId = ref<string | null>(null)
 const renameName = ref('')
@@ -103,10 +106,18 @@ async function removeActive(): Promise<void> {
         <UiButton variant="quiet" size="sm" type="submit" :disabled="!renameName.trim() || artifacts.saving">{{ t('common.save') }}</UiButton>
         <UiButton variant="quiet" size="sm" @press="renamingId = null">{{ t('common.cancel') }}</UiButton>
       </form>
-      <template v-else>
-        <UiButton variant="quiet" size="sm" data-testid="artifact-group-rename" @press="startRename">{{ t('artifacts.groups.rename') }}</UiButton>
-        <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-group-delete" @press="removeActive">{{ t('artifacts.groups.delete') }}</UiButton>
-      </template>
+      <div v-else class="flex items-center gap-0.5">
+        <UiTooltip :text="t('artifacts.groups.rename')">
+          <UiButton variant="quiet" size="sm" class="px-1.5" :aria-label="t('artifacts.groups.rename')" data-testid="artifact-group-rename" @press="startRename">
+            <UiIcon :icon="Pencil" :size="12" />
+          </UiButton>
+        </UiTooltip>
+        <UiTooltip :text="t('artifacts.groups.delete')">
+          <UiButton variant="quiet" size="sm" class="px-1.5 text-danger" :aria-label="t('artifacts.groups.delete')" :disabled="artifacts.saving" data-testid="artifact-group-delete" @press="removeActive">
+            <UiIcon :icon="Trash2" :size="12" />
+          </UiButton>
+        </UiTooltip>
+      </div>
     </template>
 
     <form v-if="creating" class="flex items-center gap-1.5" @submit.prevent="submitCreate">
@@ -118,11 +129,13 @@ async function removeActive(): Promise<void> {
         data-testid="artifact-group-new-input"
         @keydown.esc.stop="cancelCreate"
       />
-      <UiButton variant="quiet" size="sm" type="submit" :disabled="!newName.trim() || artifacts.saving">{{ t('common.create') }}</UiButton>
+      <UiButton variant="primary" size="sm" type="submit" :disabled="!newName.trim() || artifacts.saving">{{ t('common.create') }}</UiButton>
       <UiButton variant="quiet" size="sm" @press="cancelCreate">{{ t('common.cancel') }}</UiButton>
     </form>
-    <UiButton v-else variant="quiet" size="sm" :disabled="!projects.selected || artifacts.saving" data-testid="artifact-group-new" @press="creating = true">
-      {{ t('artifacts.groups.new') }}
-    </UiButton>
+    <UiTooltip v-else :text="t('artifacts.groups.new')">
+      <UiButton variant="quiet" size="sm" class="px-1.5" :aria-label="t('artifacts.groups.new')" :disabled="!projects.selected || artifacts.saving" data-testid="artifact-group-new" @press="creating = true">
+        <UiIcon :icon="FolderPlus" :size="13" />
+      </UiButton>
+    </UiTooltip>
   </div>
 </template>

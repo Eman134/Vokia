@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SELECTED_CHOICE_CLASSES } from '../../ui/handDrawn'
 import { computed, ref, watch } from 'vue'
 import { AlertTriangle, CheckCircle2, FileJson, Upload } from 'lucide-vue-next'
 import UiButton from '../../ui/UiButton.vue'
@@ -193,7 +194,7 @@ async function confirmImport(): Promise<void> {
               :class="[
                 'cursor-pointer rounded-md border px-2.5 py-1.5 text-left transition-colors',
                 strategy === opt.value
-                  ? 'border-accent/60 bg-accent-soft/25 text-ink'
+                  ? SELECTED_CHOICE_CLASSES
                   : 'border-line bg-surface text-muted hover:border-ink/25 hover:bg-hover',
               ]"
               @click="strategy = opt.value"

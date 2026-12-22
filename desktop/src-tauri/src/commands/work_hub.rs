@@ -52,6 +52,7 @@ pub fn list_global_active_threads(
                 "In progress" => "in-progress",
                 "In review" => "in-review",
                 "Ready" => "ready",
+                "Done" if message_count > 0 => "done",
                 _ if message_count > 0 => "recent",
                 _ => continue,
             };

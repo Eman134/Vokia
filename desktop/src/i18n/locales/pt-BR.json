@@ -1,10 +1,22 @@
 {
   "workHub": {
+    "makePermanent": "Promover para permanente",
+    "roomSettings": "Configurações",
+    "turnIntoCard": "Transformar em card",
+    "turnIntoChannel": "Converter em canal",
+    "settingsProject": "Projeto",
+    "settingsExpiry": "Expiração por inatividade",
+    "convertProject": "Projeto de destino",
+    "convertCardName": "Título do card",
+    "convertChannelName": "Nome do canal",
+    "convertCardHint": "Cria um card no Backlog com o histórico desta thread e remove a thread.",
+    "convertChannelHint": "Cria um canal no projeto com o histórico desta thread e remove a thread.",
+    "converting": "Convertendo...",
+    "cleanup": {"permanent": "Permanente", "h1": "1h inativo", "h6": "6h inativo", "h24": "24h inativo", "d3": "3 dias inativo", "d7": "7 dias inativo"},
     "searchPlaceholder": "Buscar...",
     "newThread": "Nova thread",
     "newChannel": "Novo canal",
     "roomActionsAria": "Ações da thread",
-    "promote": "Promover",
     "discard": "Descartar",
     "tempBadge": "temp",
     "emptyActiveThreads": "Nenhuma thread ativa.",
@@ -328,6 +340,7 @@
     "cleanTree": "Nenhuma alteração pendente na árvore de trabalho.",
     "changedFiles": "Arquivos alterados ({count})",
     "clickLineHint": "Clique em uma linha para comentar",
+    "toggleWrap": "Alternar quebra de linha",
     "loadingDiff": "Carregando diff...",
     "noTextDiff": "Sem diff textual disponível para este arquivo.",
     "commentLine": "Comentar nesta linha",
@@ -734,7 +747,7 @@
         "routing": "Modelo por tipo de etapa",
         "routingHint": "pesquisa e etapas simples usam o modelo leve (ou um grátis do provedor); etapas grandes e devolvidas sobem de nível",
         "autoCompact": "Compactar contexto automaticamente",
-        "autoCompactHint": "ao passar dessa parte da janela de contexto, a sessão do agente recomeça com um pacote de passagem (plano, etapa atual, decisões, arquivos e mensagens recentes)",
+        "autoCompactHint": "ao passar dessa parte da janela de contexto, a sessão do agente recomeça com um pacote de passagem (plano, etapa atual, decisões, arquivos e mensagens recentes); ela também recomeça, independentemente do percentual, ao chegar a 150 mil tokens de contexto",
         "economyConfig": "Personalizar o modo econômico",
         "economyConfigHint": "o que o modo Econômico limita, sobre o time e o mapa que você montou; só vale enquanto ele estiver ligado",
         "groupLimits": "Limites e economia",
@@ -998,6 +1011,11 @@
       "charCount": "{count} caracteres · Ctrl+Enter para enviar"
     },
     "menus": {
+      "hintNavigate": "navegar",
+      "hintClose": "fechar",
+      "hintInsert": "inserir",
+      "hintRun": "executar",
+      "hintLink": "vincular",
       "commandsAria": "Comandos",
       "noCommands": "Nenhum comando",
       "agentsAria": "Agentes",
@@ -4294,6 +4312,7 @@
     }
   },
   "attachments": {
+    "inline": { "expand": "Ampliar {name}", "remove": "Remover {name}" },
     "pendingFromOtherProject": "Os anexos pendentes são de #{project}. Envie ou remova antes de anexar em outro projeto.",
     "maxPerMessage": "Máximo de {max} anexos por mensagem."
   },

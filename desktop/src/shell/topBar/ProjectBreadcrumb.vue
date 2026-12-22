@@ -7,7 +7,7 @@ import type { Project } from '../../features/projects/projectsApi'
 import { useProjects } from '../../features/projects/useProjects'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiIcon from '../../ui/UiIcon.vue'
-import { isProjectPage } from '../railNav'
+import { isWorkspaceUnifiedPage } from '../railNav'
 import { useNavigation } from '../useNavigation'
 import { CHEVRON_SIZE, MENU_PANEL_CLASSES } from './topBarClasses'
 import TopBarMenuItem from './TopBarMenuItem.vue'
@@ -26,7 +26,9 @@ const menu = useTopBarPopover()
 async function selectProject(projectId: number): Promise<void> {
   menu.open.value = false
   if (projects.selected?.id !== projectId) await projects.select(projectId)
-  if (!isProjectPage(navigation.page) || props.terminalsActive) navigation.goTo(navigation.rememberedPage(projectId))
+  if (!isWorkspaceUnifiedPage(navigation.page) && navigation.page !== 'conversas' || props.terminalsActive) {
+    navigation.goTo(navigation.rememberedPage(projectId))
+  }
 }
 </script>
 

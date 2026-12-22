@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { FileDiff, GitMerge, Layers, Trash2, X, Zap } from 'lucide-vue-next'
+import { FileDiff, GitMerge, Layers, Trash2, Zap } from 'lucide-vue-next'
 import { useQuickRun } from './useQuickRun'
 import { useProjects } from '../projects/useProjects'
 import { useRoster } from '../team/useRoster'
@@ -57,7 +58,7 @@ function openRunThread(quickId: string): void {
   <Teleport to="body">
     <div
       v-if="quickRun.isOpen"
-      class="fixed inset-0 z-50 flex items-start justify-center bg-overlay p-4 pt-16 backdrop-blur-xs"
+      class="fixed inset-0 z-50 flex items-start justify-center bg-overlay p-4 pt-16"
       role="dialog"
       aria-modal="true"
       data-testid="quick-run-dialog"
@@ -68,17 +69,9 @@ function openRunThread(quickId: string): void {
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <UiIcon :icon="Zap" :size="18" class="text-accent" />
-            <h2 class="text-card-title font-semibold text-ink">{{ t('quickRun.title') }}</h2>
+            <h2 class="text-control font-bold text-ink">{{ t('quickRun.title') }}</h2>
           </div>
-          <button
-            type="button"
-            :aria-label="t('common.close')"
-            :title="t('common.close')"
-            class="grid size-8 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
-            @click="quickRun.close()"
-          >
-            <UiIcon :icon="X" :size="16" />
-          </button>
+          <UiCloseButton @press="quickRun.close()" />
         </div>
 
         <p class="text-small text-muted">{{ t('quickRun.subtitle') }}</p>

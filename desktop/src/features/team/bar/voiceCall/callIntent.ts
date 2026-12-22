@@ -4,8 +4,8 @@ export type CallIntent = (typeof CALL_INTENTS)[number]
 // Silêncio exigido depois da última fala para o pedido sair; zero envia a cada trecho.
 export const INTENT_SILENCE_MS: Record<CallIntent, number> = {
   direct: 0,
-  balanced: 2000,
-  careful: 4500,
+  balanced: 700,
+  careful: 2000,
 }
 
 // Frases que o Whisper costuma inventar sobre ruído.

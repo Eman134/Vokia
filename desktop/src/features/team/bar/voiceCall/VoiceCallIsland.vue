@@ -53,12 +53,12 @@ const status = computed(() => {
 </script>
 
 <template>
-  <div ref="root" class="relative flex min-w-0 flex-1 items-center gap-2 pl-2" data-testid="voice-call-island">
+  <div ref="root" class="relative flex min-w-0 items-center gap-2 pl-1.5 pr-0.5" data-testid="voice-call-island">
     <span class="size-2 shrink-0 rounded-full bg-danger motion-safe:animate-pulse" aria-hidden="true" />
     <span class="shrink-0 font-mono text-meta tabular-nums text-ink">{{ formatClock(recorder.elapsedSeconds.value) }}</span>
     <VoiceWaveform :level="recorder.audioLevel.value" />
     <p
-      class="min-w-0 flex-1 truncate text-label"
+      class="min-w-0 max-w-52 flex-1 truncate text-label sm:max-w-64"
       :class="recorder.error.value || held ? 'text-danger' : 'text-muted'"
       :title="status"
       aria-live="polite"
@@ -69,7 +69,7 @@ const status = computed(() => {
     <CallIntentMenu v-model="call.intent" />
     <button
       type="button"
-      class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-danger/12 text-danger hover:bg-danger/18 disabled:cursor-not-allowed disabled:opacity-50"
+      class="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full bg-danger/12 text-danger transition-colors hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-50"
       :aria-label="t('voiceCall.stop')"
       :title="t('voiceCall.stop')"
       :disabled="finishing"

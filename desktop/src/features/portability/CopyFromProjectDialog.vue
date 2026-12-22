@@ -4,7 +4,7 @@ import { Check, ChevronDown, Copy, Folder, Search } from 'lucide-vue-next'
 import ProjectIcon from '../projects/ProjectIcon.vue'
 import { projectColorOf } from '../projects/projectColors'
 import { useProjects } from '../projects/useProjects'
-import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_CHOICE_CLASSES } from '../../ui/handDrawn'
 import UiButton from '../../ui/UiButton.vue'
 import UiModal from '../../ui/UiModal.vue'
 import UiNotice from '../../ui/UiNotice.vue'
@@ -233,7 +233,7 @@ async function confirmCopy(): Promise<void> {
             :class="[
               'flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 transition-colors',
               selectedIds.includes(item.id)
-                ? 'border-accent/50 bg-accent-soft/25'
+                ? SELECTED_CHOICE_CLASSES
                 : 'border-line bg-surface-2/50 hover:border-ink/25 hover:bg-hover',
             ]"
           >
@@ -280,7 +280,7 @@ async function confirmCopy(): Promise<void> {
         ref="menuRef"
         role="listbox"
         :style="menuStyle"
-        class="fixed z-70 flex flex-col overflow-hidden rounded-md border-[1.5px] border-ink/80 bg-surface shadow-paper"
+        class="fixed z-70 flex flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper"
       >
         <div
           v-if="otherProjects.length > 4"

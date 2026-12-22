@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BypassWarning from '../../permissions/BypassWarning.vue'
@@ -7,7 +8,7 @@ import { useExecutionMode } from '../../permissions/useExecutionMode'
 import { useModeChoice } from '../../permissions/useModeChoice'
 import { useProjects } from '../../projects/useProjects'
 import UiButton from '../../../ui/UiButton.vue'
-import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 
 const open = defineModel<boolean>('open', { required: true })
 
@@ -130,7 +131,7 @@ onUnmounted(() => {
             type="button"
             role="option"
             :aria-selected="option === mode"
-            :class="[OPTION_CLASSES, option === mode ? 'bg-hover' : 'hover:bg-hover']"
+            :class="[OPTION_CLASSES, option === mode ? SELECTED_ROW_CLASSES : 'hover:bg-surface-2']"
             :data-testid="`execution-mode-option-${option}`"
             @click="select(option)"
           >
@@ -146,6 +147,7 @@ onUnmounted(() => {
               <span class="text-caption font-semibold text-ink">{{ EXECUTION_MODE_INFO[option].label }}</span>
               <span class="text-small text-muted">{{ EXECUTION_MODE_INFO[option].description }}</span>
             </span>
+            <UiSelectionMark v-if="option === mode" />
           </button>
         </li>
       </ul>

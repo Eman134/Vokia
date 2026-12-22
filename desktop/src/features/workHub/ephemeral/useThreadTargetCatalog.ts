@@ -132,8 +132,10 @@ export function useThreadTargetCatalog() {
 
   const agents = computed<ThreadAgentOption[]>(() => {
     const out: ThreadAgentOption[] = []
+    let hasEmber = false
     for (const catalog of catalogs.value) {
       for (const agent of catalog.agents) {
+        if (agent.id === 'ember') hasEmber = true
         out.push({
           key: `agent:${catalog.projectId}:${agent.id}`,
           projectId: catalog.projectId,
@@ -147,6 +149,30 @@ export function useThreadTargetCatalog() {
           },
         })
       }
+    }
+    if (!hasEmber) {
+      out.unshift({
+        key: 'agent:global:ember',
+        projectId: 0,
+        projectName: 'Global',
+        agent: {
+          id: 'ember',
+          name: 'Ember',
+          role: 'Tech Lead',
+          avatar: 'ember',
+          cli: 'claude',
+          model: '',
+          effort: 'medium',
+          extraInstructions: '',
+          isBuiltin: true,
+        } as unknown as AgentCatalogItem,
+        member: {
+          projectId: null,
+          agentId: 'ember',
+          agentName: 'Ember',
+          avatar: 'ember',
+        },
+      })
     }
     return out
   })

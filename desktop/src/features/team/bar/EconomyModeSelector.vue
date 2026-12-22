@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ECONOMY_LEVELS, useEconomy } from '../../usage/useEconomy'
 import type { EconomyLevel } from '../../usage/economyApi'
 import UiButton from '../../../ui/UiButton.vue'
-import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 
 const { t } = useI18n()
 const OPTION_CLASSES = `flex w-full cursor-pointer items-start gap-2 rounded-md px-2.5 py-2 text-left ${INK_FOCUS_CLASSES}`
@@ -101,7 +102,7 @@ onUnmounted(() => {
             type="button"
             role="option"
             :aria-selected="level === store.level"
-            :class="[OPTION_CLASSES, level === store.level ? 'bg-hover' : 'hover:bg-hover']"
+            :class="[OPTION_CLASSES, level === store.level ? SELECTED_ROW_CLASSES : 'hover:bg-surface-2']"
             :data-testid="`economy-mode-option-${level}`"
             @click="select(level)"
           >
@@ -109,6 +110,7 @@ onUnmounted(() => {
               <span class="text-caption font-semibold text-ink">{{ t(`economy.level.${level}.label`) }}</span>
               <span class="text-small text-muted">{{ t(`economy.level.${level}.description`) }}</span>
             </span>
+            <UiSelectionMark v-if="level === store.level" />
           </button>
         </li>
       </ul>

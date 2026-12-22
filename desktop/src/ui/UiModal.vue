@@ -15,7 +15,7 @@ const emit = defineEmits<{
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-4 backdrop-blur-[1px]"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
       role="dialog"
       aria-modal="true"
       :aria-label="title"
@@ -24,7 +24,7 @@ const emit = defineEmits<{
     >
       <div class="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
         <header class="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-          <h3 class="text-body font-semibold text-ink">{{ title }}</h3>
+          <h3 class="text-control font-bold text-ink">{{ title }}</h3>
           <UiCloseButton @click="emit('close')" />
         </header>
         <div class="min-h-0 flex-1 overflow-y-auto p-4">

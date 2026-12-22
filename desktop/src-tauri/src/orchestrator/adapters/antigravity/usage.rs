@@ -72,6 +72,24 @@ impl TokenCounts {
         }
     }
 
+    pub(super) fn add(mut self, other: &Self) -> Self {
+        let sum = |a: Option<u64>, b: Option<u64>| a.into_iter().chain(b).reduce(u64::saturating_add);
+        self.input = sum(self.input, other.input);
+        self.output = sum(self.output, other.output);
+        self.cached_input = sum(self.cached_input, other.cached_input);
+        self.cache_write = sum(self.cache_write, other.cache_write);
+        self.thought = sum(self.thought, other.thought);
+        self
+    }
+
+    // Tudo que o modelo leu numa chamada, com ou sem cache.
+    pub(super) fn prompt_tokens(&self) -> u64 {
+        [self.input, self.cached_input, self.cache_write]
+            .into_iter()
+            .flatten()
+            .fold(0, u64::saturating_add)
+    }
+
     pub(super) fn any(&self) -> bool {
         [
             self.input,

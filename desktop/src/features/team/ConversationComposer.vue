@@ -78,6 +78,8 @@ const placeholder = computed(() =>
     ? t('team.composer.threadCompletedPlaceholder')
     : 'Pergunte qualquer coisa. @ arquivos, / comandos',
 )
+// O corretor do navegador sublinharia o rótulo dos chips.
+const hasChips = computed(() => composer.highlight.value.some((segment) => segment.kind !== 'text'))
 const canSend = computed(() => {
   const hasContent = draft.value.trim() !== '' || composer.attachments.attachments.value.length > 0
   return hasContent && !composer.locked.value && !composer.attachments.saving.value
@@ -205,6 +207,7 @@ const btwTargetHint = computed(() => {
             :aria-label="t('team.composer.fieldLabel')"
             :placeholder="voice.voice.liveWords.value.length > 0 ? '' : placeholder"
             :disabled="threadDone"
+            :spellcheck="!hasChips"
             :class="[expanded ? FIELD_EXPANDED_CLASSES : FIELD_CLASSES, 'disabled:cursor-not-allowed disabled:opacity-60']"
             data-testid="conversation-composer-field"
             @keydown="composer.onKeydown"

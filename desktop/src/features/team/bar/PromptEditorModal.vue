@@ -67,7 +67,7 @@ function onTextareaKeydown(event: KeyboardEvent): void {
         class="flex h-[82vh] w-[92vw] max-w-5xl flex-col gap-3 rounded-md border border-line bg-surface p-5 shadow-paper"
       >
         <header class="flex items-center justify-between gap-2">
-          <h2 class="text-control font-semibold text-ink">{{ t('team.promptEditor.title') }}</h2>
+          <h2 class="text-control font-bold text-ink">{{ t('team.promptEditor.title') }}</h2>
           <UiCloseButton @press="emit('close')" />
         </header>
 

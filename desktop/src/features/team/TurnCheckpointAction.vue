@@ -153,7 +153,7 @@ async function confirmRestore() {
 
     <div
       v-if="open"
-      class="absolute bottom-full left-0 z-30 mb-1.5 w-64 rounded-md border border-line bg-surface p-2.5 shadow-bar"
+      class="absolute bottom-full left-0 z-30 mb-1.5 w-64 rounded-md border border-line bg-surface p-2.5 shadow-paper"
       role="dialog"
       @click.stop
     >

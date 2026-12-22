@@ -309,3 +309,13 @@ fn alternar_entre_cards_na_mesma_instancia_retoma_a_conversa_de_cada_um() {
     drop(app);
     let _ = std::fs::remove_dir_all(&data_dir);
 }
+
+#[test]
+fn sessao_gira_pelo_tamanho_do_contexto_mesmo_sem_janela_informada() {
+    use crate::orchestrator::session_policy::{rotation_due, ContextLoad, SESSION_ROTATE_CONTEXT_TOKENS};
+
+    let load = |tokens| ContextLoad { tokens, window: None };
+
+    assert!(!rotation_due(1, &load(SESSION_ROTATE_CONTEXT_TOKENS - 1), None));
+    assert!(rotation_due(1, &load(SESSION_ROTATE_CONTEXT_TOKENS), None));
+}

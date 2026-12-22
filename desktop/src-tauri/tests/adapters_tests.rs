@@ -2143,3 +2143,29 @@ fn em_text_only_nenhuma_cli_herda_a_pasta_do_app() {
         assert!(dir.is_some_and(|dir| dir != app_dir && dir.is_dir()), "{name} em text-only: {dir:?}");
     }
 }
+
+// Saída real do agy 1.6.1 numa conversa retomada: o `result` acumula a conversa inteira, o passo traz só a chamada.
+#[test]
+fn antigravity_conversa_retomada_conta_so_o_turno_e_informa_o_tamanho_do_contexto() {
+    let stdout = r#"
+{"event":"init","conversation_id":"c1","init":{"model":"gemini-4-hydrogen-low"}}
+{"event":"step_update","step_update":{"conversation_id":"c1","step_index":7,"state":"ACTIVE","step_type":"agent_response","text_delta":"ok"}}
+{"event":"step_update","step_update":{"conversation_id":"c1","step_index":7,"state":"DONE","step_type":"agent_response","usage":{"input_tokens":2417,"output_tokens":14,"thinking_tokens":12,"cache_read_tokens":11975,"total_tokens":2431}}}
+{"event":"step_update","step_update":{"conversation_id":"c1","step_index":9,"state":"DONE","step_type":"agent_response","usage":{"input_tokens":2280,"output_tokens":22,"thinking_tokens":19,"cache_read_tokens":12351,"total_tokens":2302}}}
+{"event":"result","result":{"conversation_id":"c1","status":"SUCCESS","response":"ok","usage":{"input_tokens":18874,"output_tokens":64,"thinking_tokens":56,"cache_read_tokens":24328,"total_tokens":18938}}}
+"#;
+    let usage = antigravity::parse_stream_output(stdout.as_bytes()).unwrap().usage.expect("uso");
+
+    assert_eq!(usage.input_tokens, Some(2417 + 2280));
+    assert_eq!(usage.output_tokens, Some(14 + 22));
+    assert_eq!(usage.cached_input_tokens, Some(11975 + 12351));
+    assert_eq!(usage.context_tokens, Some(2280 + 12351), "o contexto é o da última chamada");
+}
+
+#[test]
+fn antigravity_sem_uso_por_passo_mantem_o_uso_do_resultado() {
+    let stdout = r#"{"event":"result","result":{"status":"SUCCESS","response":"ok","usage":{"input_tokens":100,"output_tokens":5}}}"#;
+    let usage = antigravity::parse_stream_output(stdout.as_bytes()).unwrap().usage.expect("uso");
+
+    assert_eq!((usage.input_tokens, usage.output_tokens, usage.context_tokens), (Some(100), Some(5), None));
+}

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
+import { SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -26,6 +28,7 @@ import TaskMentionMenu from '../../team/TaskMentionMenu.vue'
 import MicrophoneButton from '../../transcription/MicrophoneButton.vue'
 import { useVoiceRecorder } from '../../transcription/useVoiceRecorder'
 import type { EphemeralRoom } from './ephemeralApi'
+import { CLEANUP_OPTIONS, DEFAULT_CLEANUP_HOURS, isCleanupSelected } from './roomCleanup'
 import GitRefPicker, { type SelectedGitRef } from './GitRefPicker.vue'
 import RoomExecutionModePicker from './RoomExecutionModePicker.vue'
 import ThreadTargetPicker from './ThreadTargetPicker.vue'
@@ -42,15 +45,6 @@ const PROVIDERS = [
   { id: 'gemini', label: 'Gemini' },
   { id: 'opencode', label: 'OpenCode' },
 ] as const
-
-const CLEANUP_OPTIONS: readonly { hours: number | null; label: string; short: string }[] = [
-  { hours: null, label: 'Permanente', short: '' },
-  { hours: 1, label: '1h inativo', short: '1h' },
-  { hours: 6, label: '6h inativo', short: '6h' },
-  { hours: 24, label: '24h inativo', short: '24h' },
-  { hours: 72, label: '3 dias inativo', short: '3d' },
-  { hours: 168, label: '7 dias inativo', short: '7d' },
-]
 
 const { t } = useI18n()
 const projects = useProjects()
@@ -136,7 +130,7 @@ const providerLabel = computed(
 )
 const activeTtlShort = computed(() => {
   if (!props.room.isTemporary) return ''
-  const hours = props.room.autoCleanupHours ?? 24
+  const hours = props.room.autoCleanupHours ?? DEFAULT_CLEANUP_HOURS
   return CLEANUP_OPTIONS.find((o) => o.hours === hours)?.short || `${hours}h`
 })
 
@@ -392,13 +386,14 @@ function onKeydown(event: KeyboardEvent): void {
                     type="button"
                     :class="[
                       'flex cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left text-tiny transition-colors',
-                      (opt.hours === null && !room.isTemporary) || (room.isTemporary && (room.autoCleanupHours ?? 24) === opt.hours)
-                        ? 'bg-accent-soft text-ink font-medium'
+                      isCleanupSelected(room, opt.hours)
+                        ? SELECTED_ROW_CLASSES
                         : 'text-muted hover:bg-hover hover:text-ink',
                     ]"
                     @click="selectCleanup(opt.hours)"
                   >
-                    <span>{{ opt.label }}</span>
+                    <span>{{ t(opt.labelKey) }}</span>
+                    <UiSelectionMark v-if="isCleanupSelected(room, opt.hours)" />
                   </button>
                 </div>
               </div>
@@ -595,13 +590,14 @@ function onKeydown(event: KeyboardEvent): void {
                   type="button"
                   :class="[
                     'flex cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left text-tiny transition-colors',
-                    (opt.hours === null && !room.isTemporary) || (room.isTemporary && (room.autoCleanupHours ?? 24) === opt.hours)
-                      ? 'bg-accent-soft text-ink font-medium'
+                    isCleanupSelected(room, opt.hours)
+                      ? SELECTED_ROW_CLASSES
                       : 'text-muted hover:bg-hover hover:text-ink',
                   ]"
                   @click="selectCleanup(opt.hours)"
                 >
-                  <span>{{ opt.label }}</span>
+                  <span>{{ t(opt.labelKey) }}</span>
+                  <UiSelectionMark v-if="isCleanupSelected(room, opt.hours)" />
                 </button>
               </div>
             </div>

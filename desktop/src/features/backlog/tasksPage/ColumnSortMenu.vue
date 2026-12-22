@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
+import { SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePopoverMenu } from '../../../ui/usePopoverMenu'
@@ -48,11 +50,12 @@ function pick(value: ColumnSortKey): void {
         :key="option.value"
         type="button"
         role="menuitem"
-        class="cursor-pointer rounded-sm px-2.5 py-1.5 text-left text-caption transition-colors hover:bg-hover"
-        :class="sort === option.value ? 'bg-accent-soft font-semibold text-accent' : 'text-ink'"
+        class="cursor-pointer rounded-sm px-2.5 py-1.5 text-left text-caption transition-colors hover:bg-surface-2"
+        :class="sort === option.value ? SELECTED_ROW_CLASSES : 'text-ink'"
         @click="pick(option.value)"
       >
         {{ option.label }}
+        <UiSelectionMark v-if="sort === option.value" />
       </button>
     </div>
   </div>

@@ -136,15 +136,22 @@ export function framePositions(frames: readonly PrototypeFrame[]): Map<string, F
   return resolveOverlaps(frames, raw)
 }
 
-export function stageSize(frames: readonly PrototypeFrame[], positions: Map<string, FramePosition>): { width: number; height: number } {
-  let width = 0
-  let height = 0
-  for (const frame of frames) {
-    const position = positions.get(frame.id) ?? { x: frame.x, y: frame.y }
-    width = Math.max(width, position.x + frame.width)
-    height = Math.max(height, position.y + frame.height + FRAME_HEADER_PX)
-  }
-  return { width: width + STAGE_PADDING_PX * 2, height: height + STAGE_PADDING_PX + STAGE_BOTTOM_PADDING_PX }
+export interface StageBounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+// Caixa dos frames no palco, com as margens. Frames arrastados ou posicionados por agentes podem ter x/y negativos.
+export function stageBounds(frames: readonly PrototypeFrame[], positions: Map<string, FramePosition>): StageBounds {
+  const boxes = frames.map((frame) => ({ ...(positions.get(frame.id) ?? { x: frame.x, y: frame.y }), width: frame.width, height: frame.height }))
+  if (boxes.length === 0) return { x: 0, y: 0, width: 0, height: 0 }
+  const x = Math.min(...boxes.map((box) => box.x))
+  const y = Math.min(...boxes.map((box) => box.y))
+  const right = Math.max(...boxes.map((box) => box.x + box.width))
+  const bottom = Math.max(...boxes.map((box) => box.y + box.height + FRAME_HEADER_PX))
+  return { x, y, width: right - x + STAGE_PADDING_PX * 2, height: bottom - y + STAGE_PADDING_PX + STAGE_BOTTOM_PADDING_PX }
 }
 
 export const STAGE_PADDING = STAGE_PADDING_PX

@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
-const { autoLayoutFrames, framePositions, FRAME_GAP, FRAME_GAP_Y, FRAME_HEADER_PX } = jiti('../src/features/prototype/prototypeLayout.ts')
+const { autoLayoutFrames, framePositions, stageBounds, STAGE_PADDING, FRAME_GAP, FRAME_GAP_Y, FRAME_HEADER_PX } = jiti('../src/features/prototype/prototypeLayout.ts')
 const { DESIGN_FRAME_ID } = jiti('../src/features/prototype/prototypeTypes.ts')
 
 function makeFrame(id, { width = 390, height = 844, x = 0, y = 0, html = '' } = {}) {
@@ -76,4 +76,17 @@ test('framePositions organiza protótipos legados com todos os frames em (0, 0)'
 
   assertNoOverlaps(frames, positions)
   assert.equal(positions.get('legacy-2').x, 390 + FRAME_GAP)
+})
+
+test('stageBounds enquadra frames em coordenadas negativas ou longe da origem', () => {
+  const frames = [makeFrame('a', { x: -514, y: -438 }), makeFrame('b', { x: 1000, y: 200 })]
+  const bounds = stageBounds(frames, framePositions(frames))
+
+  assert.equal(bounds.x, -514)
+  assert.equal(bounds.y, -438)
+  assert.equal(bounds.width, 1000 + 390 + 514 + STAGE_PADDING * 2)
+  assert.ok(bounds.y + bounds.height >= 200 + 844 + FRAME_HEADER_PX + STAGE_PADDING)
+
+  const shifted = [makeFrame('a', { x: 3000, y: 1000 })]
+  assert.equal(stageBounds(shifted, framePositions(shifted)).x, 3000)
 })

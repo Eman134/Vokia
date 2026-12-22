@@ -1,7 +1,7 @@
 import { normalizeName, useRoster } from './useRoster'
 import type { Agent } from './events'
 import { escapeRegExp } from './agentMentions'
-import type { ArtifactTokenSpan } from './artifactToken'
+import { findArtifactTokens, findFileTokens, findGroupTokens, TOKEN_PREFIX_LENGTH } from './draftTokens'
 import type { BacklogItem } from '../backlog/backlogTypes'
 import type { Attachment } from '../attachments/attachmentsApi'
 
@@ -36,8 +36,8 @@ export interface AttachmentMentionSpan {
 export interface FileMentionSpan {
   start: number
   end: number
-  label: string
   path: string
+  token: boolean
 }
 
 export function findTrigger(text: string, caret: number, trigger: string): TriggerMatch | null {
@@ -154,31 +154,34 @@ export type HighlightSegment =
   | { kind: 'agent'; text: string; agent: Agent }
   | { kind: 'task'; text: string; itemId: string }
   | { kind: 'attachment'; text: string; attachmentId: string; name: string }
-  | { kind: 'file'; text: string; label: string; path: string }
+  | { kind: 'file'; text: string; path: string; token: boolean }
   | { kind: 'artifact'; text: string; artifactId: string }
+  | { kind: 'group'; text: string; groupId: string }
 
 export function findFileMentions(text: string): FileMentionSpan[] {
-  const spans: FileMentionSpan[] = []
-  const fileLinkRe = /\[([^\]]+)\]\(file:\/\/([^)]+)\)/g
-  for (const match of text.matchAll(fileLinkRe)) {
-    const start = match.index ?? 0
-    const label = match[1] ?? ''
-    const path = match[2] ?? ''
-    if (!label || !path) continue
-    spans.push({ start, end: start + match[0].length, label, path })
+  const spans: FileMentionSpan[] = findFileTokens(text).map(({ start, end, value }) => ({ start, end, path: value, token: true }))
+  const add = (start: number, length: number, path: string): void => {
+    const end = start + length
+    if (!spans.some((span) => start < span.end && end > span.start)) spans.push({ start, end, path, token: false })
   }
-  const backtickPathRe = /`([^`\r\n]+(?:\/|\\|\.[a-zA-Z0-9]{1,8}))`/g
-  for (const match of text.matchAll(backtickPathRe)) {
-    const start = match.index ?? 0
-    const end = start + match[0].length
-    if (spans.some((s) => start < s.end && end > s.start)) continue
+  for (const match of text.matchAll(/\[[^\]]+\]\(file:\/\/([^)]+)\)/g)) {
+    add(match.index, match[0].length, match[1] ?? '')
+  }
+  for (const match of text.matchAll(/`([^`\r\n]+(?:\/|\\|\.[a-zA-Z0-9]{1,8}))`/g)) {
     const path = match[1] ?? ''
-    if (!path || /\s{2,}/.test(path)) continue
-    const slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
-    const label = slash >= 0 ? path.slice(slash + 1) : path
-    spans.push({ start, end, label, path })
+    if (!/\s{2,}/.test(path)) add(match.index, match[0].length, path)
   }
   return spans.sort((a, b) => a.start - b.start)
+}
+
+// Backspace logo após um chip de arquivo, artefato ou grupo apaga o token inteiro, sem deixar sintaxe solta.
+export function tokenStartEndingAt(text: string, caret: number): number | null {
+  const tokens = [...findFileTokens(text), ...findArtifactTokens(text), ...findGroupTokens(text)]
+  return tokens.find((token) => token.end === caret)?.start ?? null
+}
+
+export function tokenLabel(text: string): string {
+  return text.slice(TOKEN_PREFIX_LENGTH, -1)
 }
 
 export function findAttachmentMentions(
@@ -207,69 +210,59 @@ export function findAttachmentMentions(
   return spans.sort((a, b) => a.start - b.start)
 }
 
-export function composerHighlightSegments(
-  text: string,
-  agentSpans: readonly MentionSpan[],
-  taskSpans: readonly TaskMentionSpan[],
-  attachmentSpans: readonly AttachmentMentionSpan[] = [],
-  fileSpans: readonly FileMentionSpan[] = [],
-  artifactSpans: readonly ArtifactTokenSpan[] = [],
-): HighlightSegment[] {
-  type Combined =
-    | { kind: 'agent'; start: number; end: number; agent: Agent }
-    | { kind: 'task'; start: number; end: number; itemId: string }
-    | { kind: 'attachment'; start: number; end: number; attachmentId: string; name: string }
-    | { kind: 'file'; start: number; end: number; label: string; path: string }
-    | { kind: 'artifact'; start: number; end: number; artifactId: string }
+type CombinedSpan = { start: number; end: number; segment: (text: string) => HighlightSegment }
 
-  const combined: Combined[] = [
-    ...agentSpans.map((span) => ({ kind: 'agent' as const, start: span.start, end: span.end, agent: span.agent })),
-    ...taskSpans.map((span) => ({ kind: 'task' as const, start: span.start, end: span.end, itemId: span.itemId })),
-    ...attachmentSpans.map((span) => ({
-      kind: 'attachment' as const,
-      start: span.start,
-      end: span.end,
-      attachmentId: span.attachmentId,
-      name: span.name,
-    })),
-    ...fileSpans.map((span) => ({
-      kind: 'file' as const,
-      start: span.start,
-      end: span.end,
-      label: span.label,
-      path: span.path,
-    })),
-    ...artifactSpans.map((span) => ({ kind: 'artifact' as const, start: span.start, end: span.end, artifactId: span.artifactId })),
-  ].sort((a, b) => a.start - b.start)
+export interface HighlightSpans {
+  agents?: readonly MentionSpan[]
+  tasks?: readonly TaskMentionSpan[]
+  attachments?: readonly AttachmentMentionSpan[]
+}
 
+function combinedSpans(text: string, spans: HighlightSpans): CombinedSpan[] {
+  const combined: CombinedSpan[] = [
+    ...(spans.agents ?? []).map(({ start, end, agent }) => ({
+      start,
+      end,
+      segment: (part: string): HighlightSegment => ({ kind: 'agent', text: part, agent }),
+    })),
+    ...(spans.tasks ?? []).map(({ start, end, itemId }) => ({
+      start,
+      end,
+      segment: (part: string): HighlightSegment => ({ kind: 'task', text: part, itemId }),
+    })),
+    ...(spans.attachments ?? []).map(({ start, end, attachmentId, name }) => ({
+      start,
+      end,
+      segment: (part: string): HighlightSegment => ({ kind: 'attachment', text: part, attachmentId, name }),
+    })),
+    ...findFileMentions(text).map(({ start, end, path, token }) => ({
+      start,
+      end,
+      segment: (part: string): HighlightSegment => ({ kind: 'file', text: part, path, token }),
+    })),
+    ...findArtifactTokens(text).map(({ start, end, value }) => ({
+      start,
+      end,
+      segment: (part: string): HighlightSegment => ({ kind: 'artifact', text: part, artifactId: value }),
+    })),
+    ...findGroupTokens(text).map(({ start, end, value }) => ({
+      start,
+      end,
+      segment: (part: string): HighlightSegment => ({ kind: 'group', text: part, groupId: value }),
+    })),
+  ]
+  return combined.sort((a, b) => a.start - b.start)
+}
+
+export function composerHighlightSegments(text: string, spans: HighlightSpans = {}): HighlightSegment[] {
   const segments: HighlightSegment[] = []
   let cursor = 0
-  for (const span of combined) {
+  for (const span of combinedSpans(text, spans)) {
     if (span.start < cursor) continue
     if (span.start > cursor) {
       segments.push({ kind: 'text', text: text.slice(cursor, span.start) })
     }
-    if (span.kind === 'agent') {
-      segments.push({ kind: 'agent', text: text.slice(span.start, span.end), agent: span.agent })
-    } else if (span.kind === 'task') {
-      segments.push({ kind: 'task', text: text.slice(span.start, span.end), itemId: span.itemId })
-    } else if (span.kind === 'artifact') {
-      segments.push({ kind: 'artifact', text: text.slice(span.start, span.end), artifactId: span.artifactId })
-    } else if (span.kind === 'file') {
-      segments.push({
-        kind: 'file',
-        text: text.slice(span.start, span.end),
-        label: span.label,
-        path: span.path,
-      })
-    } else {
-      segments.push({
-        kind: 'attachment',
-        text: text.slice(span.start, span.end),
-        attachmentId: span.attachmentId,
-        name: span.name,
-      })
-    }
+    segments.push(span.segment(text.slice(span.start, span.end)))
     cursor = span.end
   }
   if (cursor < text.length || segments.length === 0) {

@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../ui/UiSelectionMark.vue'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_CHOICE_CLASSES, SELECTED_ROW_CLASSES } from '../../ui/handDrawn'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
 import { useProjects } from '../projects/useProjects'
@@ -28,15 +29,14 @@ const FILTER_BAR_CLASSES =
   'flex items-center gap-1.5 overflow-x-auto border-b border-line bg-paper px-3.5 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 const CHIP_BASE_CLASSES =
   `inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-small transition-colors disabled:cursor-not-allowed ${INK_FOCUS_CLASSES}`
-const CHIP_ACTIVE_CLASSES = 'border-accent bg-accent-soft font-medium text-accent'
+const CHIP_ACTIVE_CLASSES = `${SELECTED_CHOICE_CLASSES} font-medium`
 const CHIP_IDLE_CLASSES = 'border-line bg-surface text-muted hover:bg-hover hover:text-ink'
 const LIST_CLASSES = 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2.5 py-2.5'
 const GROUP_HEADER_CLASSES =
   'flex items-center justify-between px-2 pb-1 text-tiny font-semibold uppercase tracking-wide text-muted'
 const ROW_BASE_CLASSES =
   `flex w-full cursor-pointer flex-col gap-0.5 rounded-md px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed ${INK_FOCUS_CLASSES}`
-const ROW_ACTIVE_CLASSES = 'bg-accent-soft text-ink'
-const ROW_IDLE_CLASSES = 'text-ink hover:bg-hover'
+const ROW_IDLE_CLASSES = 'text-ink hover:bg-surface-2'
 const BADGE_CLASSES =
   'inline-flex shrink-0 items-center rounded-sm bg-surface-2 px-1.5 py-0.5 text-tiny font-medium text-muted'
 const PROJECT_BADGE_CLASSES =
@@ -301,7 +301,7 @@ function canLoadMore(group: PaletteGroup): boolean {
                 :data-search-active="itemFlatIndex(groupIndex, indexInGroup) === activeIndex ? 'true' : undefined"
                 :class="[
                   ROW_BASE_CLASSES,
-                  itemFlatIndex(groupIndex, indexInGroup) === activeIndex ? ROW_ACTIVE_CLASSES : ROW_IDLE_CLASSES,
+                  itemFlatIndex(groupIndex, indexInGroup) === activeIndex ? SELECTED_ROW_CLASSES : ROW_IDLE_CLASSES,
                 ]"
                 @mouseenter="activeIndex = itemFlatIndex(groupIndex, indexInGroup)"
                 @click="selectItem(item)"
@@ -325,6 +325,7 @@ function canLoadMore(group: PaletteGroup): boolean {
                     <span v-else>{{ segment.text }}</span>
                   </template>
                 </p>
+                <UiSelectionMark v-if="itemFlatIndex(groupIndex, indexInGroup) === activeIndex" />
               </button>
 
               <button

@@ -3,7 +3,7 @@ import { Coffee } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AWAKE_PRESET_MINUTES, useAwake, type AwakeMode } from '../../features/awake/useAwake'
-import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_CHOICE_CLASSES } from '../../ui/handDrawn'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiTooltip from '../../ui/UiTooltip.vue'
 import { MENU_DIVIDER_CLASSES, MENU_HEADING_CLASSES, MENU_PANEL_CLASSES, TOOL_ACTIVE_CLASSES, TOOL_BUTTON_CLASSES, TOOL_IDLE_CLASSES } from './topBarClasses'
@@ -79,7 +79,7 @@ function applyCustomMinutes(): void {
           :class="[
             PRESET_CLASSES,
             awake.mode === 'timed' && awake.timedMinutes === minutes
-              ? 'border-accent bg-accent-soft font-semibold text-ink'
+              ? SELECTED_CHOICE_CLASSES
               : 'border-line bg-surface-2 text-muted hover:bg-hover hover:text-ink',
           ]"
           @click="choose('timed', minutes)"

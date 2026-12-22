@@ -160,7 +160,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
       <section class="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
         <header class="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
           <div class="min-w-0">
-            <h2 class="truncate text-section text-ink">{{ title }}</h2>
+            <h2 class="truncate text-control font-bold text-ink">{{ title }}</h2>
             <p v-if="metaSummary" class="truncate text-meta text-muted">{{ metaSummary }}</p>
           </div>
           <UiCloseButton @press="emit('close')" />

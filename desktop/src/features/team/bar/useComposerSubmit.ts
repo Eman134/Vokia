@@ -33,7 +33,7 @@ import { useComposerAttachments } from '../../attachments/useComposerAttachments
 import { useProviders } from '../../providers/useProviders'
 import type { DeliveryMode } from './deliveryMode'
 import { useArtifacts } from '../../artifacts/useArtifacts'
-import { expandArtifactTokens } from '../artifactToken'
+import { expandDraftTokens } from '../draftTokens'
 import { GENERAL_CHANNEL_ID } from '../../channels/channelRouting'
 import { prototypeBarRoute } from '../../prototype/prototypeAgentRequest'
 import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
@@ -76,7 +76,10 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
 
   async function submit(): Promise<void> {
     if (isThreadDone.value) return
-    const text = expandArtifactTokens(draft.value.trim(), (id) => artifacts.documents.find((document) => document.id === id)?.title ?? null)
+    const text = expandDraftTokens(draft.value.trim(), {
+      artifact: (id) => artifacts.documents.find((document) => document.id === id)?.title ?? null,
+      group: (id) => artifacts.groups.find((group) => group.id === id)?.name ?? null,
+    })
     if ((text === '' && composerAttachments.attachments.value.length === 0) || connection.checking || composerAttachments.saving.value) {
       return
     }

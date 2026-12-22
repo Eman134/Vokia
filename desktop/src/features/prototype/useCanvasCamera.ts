@@ -1,4 +1,5 @@
 import { computed, ref, type Ref } from 'vue'
+import type { StageBounds } from './prototypeLayout'
 import { clampZoom, usePrototypeEditor, ZOOM_MAX, ZOOM_MIN } from './usePrototypeEditor'
 
 const WHEEL_ZOOM_STEP = 0.1
@@ -74,14 +75,14 @@ export function useCanvasCamera(stage: Ref<HTMLElement | undefined>) {
   }
 
   // Enquadra o palco inteiro na área visível, centralizado.
-  function fitView(content: { width: number; height: number }): void {
+  function fitView(content: StageBounds): void {
     const viewport = stage.value?.parentElement
     if (!viewport || content.width <= 0 || content.height <= 0) return
     const { clientWidth, clientHeight } = viewport
     const fit = Math.min(clientWidth / content.width, clientHeight / content.height, FIT_MAX_ZOOM)
     editor.zoom = clampZoom(Math.floor(fit * 100) / 100)
-    panX.value = Math.max(0, (clientWidth - content.width * zoomScale.value) / 2)
-    panY.value = Math.max(0, (clientHeight - content.height * zoomScale.value) / 2)
+    panX.value = Math.max(0, (clientWidth - content.width * zoomScale.value) / 2) - content.x * zoomScale.value
+    panY.value = Math.max(0, (clientHeight - content.height * zoomScale.value) / 2) - content.y * zoomScale.value
   }
 
   // Leva um ponto do palco (coordenadas sem zoom) para o canto superior esquerdo visível.

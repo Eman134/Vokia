@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { focusElement, moveFocusInContainer } from '../../../ui/keyboardNav'
 import { usePopoverMenu } from '../../../ui/usePopoverMenu'
 import { useWorkspaceTree } from '../useWorkspaceTree'
@@ -11,8 +12,7 @@ import { ICON_STROKE, isListNavKey } from './treePanelShared'
 import { useScopeLabel } from './useScopeLabel'
 
 const OPTION_CLASSES = 'flex w-full cursor-pointer justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors'
-const SELECTED_OPTION_CLASSES = 'bg-accent-soft/60 text-ink'
-const IDLE_OPTION_CLASSES = 'hover:bg-hover'
+const IDLE_OPTION_CLASSES = 'hover:bg-surface-2'
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
@@ -110,7 +110,7 @@ function onListKeydown(event: KeyboardEvent): void {
         role="option"
         :aria-selected="!tree.usingWorktree"
         data-testid="workspace-tree-scope-project"
-        :class="[OPTION_CLASSES, 'items-center', !tree.usingWorktree ? SELECTED_OPTION_CLASSES : IDLE_OPTION_CLASSES]"
+        :class="[OPTION_CLASSES, 'items-center', !tree.usingWorktree ? SELECTED_ROW_CLASSES : IDLE_OPTION_CLASSES]"
         @click="chooseProject"
       >
         <span class="flex min-w-0 items-center gap-1.5">
@@ -119,6 +119,7 @@ function onListKeydown(event: KeyboardEvent): void {
           <span v-if="tree.rootsWithDiffs.has(tree.projectRoot)" class="size-1.5 shrink-0 rounded-full bg-danger" aria-hidden="true" />
         </span>
         <ScopeCheckIcon v-if="!tree.usingWorktree" />
+        <UiSelectionMark v-if="!tree.usingWorktree" />
       </button>
 
       <div class="my-1 border-t border-line" />
@@ -131,7 +132,7 @@ function onListKeydown(event: KeyboardEvent): void {
         role="option"
         :aria-selected="isActiveWorktree(option.path)"
         data-testid="workspace-tree-scope-option"
-        :class="[OPTION_CLASSES, 'items-start', isActiveWorktree(option.path) ? SELECTED_OPTION_CLASSES : IDLE_OPTION_CLASSES]"
+        :class="[OPTION_CLASSES, 'items-start', isActiveWorktree(option.path) ? SELECTED_ROW_CLASSES : IDLE_OPTION_CLASSES]"
         :title="`${option.title}\n${option.path}`"
         @click="chooseWorktree(option.path)"
       >
@@ -150,6 +151,7 @@ function onListKeydown(event: KeyboardEvent): void {
           <span class="truncate font-mono text-[11px] text-muted">{{ option.branch ?? worktreeFolderName(option.path) }}</span>
         </span>
         <ScopeCheckIcon v-if="isActiveWorktree(option.path)" class="mt-0.5" />
+        <UiSelectionMark v-if="isActiveWorktree(option.path)" />
       </button>
     </div>
   </div>

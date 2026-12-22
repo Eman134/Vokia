@@ -12,8 +12,8 @@ import NoFallbackBadge from '../NoFallbackBadge.vue'
 import TemporaryOverrideBadge from '../TemporaryOverrideBadge.vue'
 import { FRAME_CLASSES } from './agentPanelClasses'
 
-const PORTRAIT_SIZE = 28
-const NAME_CLASSES = 'truncate text-control font-semibold text-ink'
+const PORTRAIT_SIZE = 24
+const NAME_CLASSES = 'truncate text-label font-semibold text-ink'
 
 // Conteúdo do cartão de agente da lista. Na prévia de soltar e no fantasma do arrasto vai só o essencial (`plain`).
 const props = defineProps<{ agent: AgentProfile; plain?: boolean }>()

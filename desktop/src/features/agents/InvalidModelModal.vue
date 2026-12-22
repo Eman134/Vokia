@@ -139,7 +139,7 @@ async function applyModel(): Promise<void> {
     <div class="w-full max-w-md rounded-md border border-line bg-surface p-5 shadow-paper">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <h3 class="text-balance text-lead font-semibold text-ink">
+          <h3 class="text-balance text-control font-bold text-ink">
             {{ t('invalidModel.modalTitle') }}
           </h3>
           <p class="mt-1 text-pretty text-caption text-muted">

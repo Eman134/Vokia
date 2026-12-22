@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
         data-testid="card-workspace-dialog"
       >
         <header class="flex items-center justify-between gap-3">
-          <h2 class="text-card-title font-semibold text-ink">{{ t('backlog.workspace.prepareTitle') }}</h2>
+          <h2 class="text-control font-bold text-ink">{{ t('backlog.workspace.prepareTitle') }}</h2>
           <UiCloseButton @press="emit('close')" />
         </header>
         <p v-if="loading" class="text-tiny text-muted">{{ t('backlog.workspace.loading') }}</p>

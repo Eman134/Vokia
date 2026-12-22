@@ -155,7 +155,7 @@ function runAction(action: () => void) {
           <div
             v-if="menuOpen"
             role="menu"
-            class="absolute top-full right-0 z-30 mt-1 w-44 rounded-md border border-line bg-surface p-1 shadow-bar"
+            class="absolute top-full right-0 z-30 mt-1 w-44 rounded-md border border-line bg-surface p-1 shadow-paper"
           >
             <button
               type="button"

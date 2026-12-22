@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { ArrowLeft } from 'lucide-vue-next'
+import { ArrowLeft, FolderPlus, Upload } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PAGE_LABELS } from '../../shell/railNav'
 import { useNavigation } from '../../shell/useNavigation'
 import { usePrototypeEditor } from '../prototype/usePrototypeEditor'
 import { DOT_GRID_CLASSES } from '../../ui/dotGrid'
@@ -12,8 +11,8 @@ import UiButton from '../../ui/UiButton.vue'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiIcon from '../../ui/UiIcon.vue'
-import UiPageHeader from '../../ui/UiPageHeader.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
+import UiTooltip from '../../ui/UiTooltip.vue'
 import { useProjects } from '../projects/useProjects'
 import { composerDraftKey, useConversationDrafts } from '../team/useConversationDrafts'
 import { useFeed } from '../team/useFeed'
@@ -40,7 +39,7 @@ import { isTextArtifact } from './artifactEditing'
 import { useArtifacts } from './useArtifacts'
 
 const PROTOTYPE_KIND = 'prototipo'
-const PAGE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden ${PAGE_INSET_CLASSES}`
+const PAGE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden ${PAGE_INSET_CLASSES}`
 // O canvas do protótipo já tem pan e zoom: ocupa a página inteira, sem margem, cabeçalho nem rolagem própria.
 const FULL_BLEED_PAGE_CLASSES = 'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
 const FLOATING_BACK_CLASSES = 'absolute top-3 z-20'
@@ -56,12 +55,14 @@ const drafts = useConversationDrafts()
 const feed = useFeed()
 const { kindLabelOf } = useEntryPresentation()
 const groupFilter = ref<string>(ALL_GROUPS_FILTER)
+const creatingGroup = ref(false)
 const { filter, filterOptions, plans, documents, total, catalog, inTab } = useArtifactCatalog()
 const browse = useArtifactBrowse({ catalog, inTab, groupFilter })
 const { view, showArchived, groups, archivedEntries, filtering, showGroupTitles, stateOptions, stateModel } = browse
 const opened = useOpenedArtifact(plans, groupFilter)
 const { openedPlan, openedDocument, viewingDocument } = opened
 const fullBleedPrototype = computed(() => viewingDocument.value && openedDocument.value?.kind === 'prototipo')
+const showGroupsBar = computed(() => artifacts.groups.length > 0 || creatingGroup.value)
 const editor = ref<{ document?: ArtifactDocument } | null>(null)
 const importing = ref(false)
 const actions = useArtifactContextActions({
@@ -125,26 +126,19 @@ function saved(document: ArtifactDocument): void {
       <UiIcon :icon="ArrowLeft" :size="14" class="shrink-0 text-muted" />
       <span>{{ t('common.back') }}</span>
     </button>
-    <UiPageHeader v-else :title="PAGE_LABELS.canvas" class="shrink-0">
-      <template #actions>
-        <button
-          v-if="openedPlan || viewingDocument"
-          type="button"
-          :class="TOOLBAR_BUTTON_CLASSES"
-          :data-testid="viewingDocument ? 'artifacts-back' : 'artifacts-plan-back'"
-          @click="goBack"
-        >
-          <UiIcon :icon="ArrowLeft" :size="14" class="shrink-0 text-muted" />
-          <span>{{ t('common.back') }}</span>
-        </button>
-        <UiButton v-if="!opened.opened.value" variant="quiet" size="lg" data-testid="plan-import-open-dialog" :disabled="!projects.selected" @press="importing = true">
-          {{ t('artifacts.import.button') }}
-        </UiButton>
-        <UiCreateButton v-if="!opened.opened.value" :disabled="!projects.selected" data-testid="artifacts-new" @press="editor = {}">{{ t('artifacts.newArtifact') }}</UiCreateButton>
-      </template>
-    </UiPageHeader>
+    <div v-else-if="openedPlan || viewingDocument" class="flex shrink-0 items-center justify-between gap-2">
+      <button
+        type="button"
+        :class="TOOLBAR_BUTTON_CLASSES"
+        :data-testid="viewingDocument ? 'artifacts-back' : 'artifacts-plan-back'"
+        @click="goBack"
+      >
+        <UiIcon :icon="ArrowLeft" :size="14" class="shrink-0 text-muted" />
+        <span>{{ t('common.back') }}</span>
+      </button>
+    </div>
 
-    <div :class="fullBleedPrototype ? 'flex min-h-0 flex-1' : 'flex min-h-0 flex-1 flex-col gap-4.5 overflow-y-auto'">
+    <div :class="fullBleedPrototype ? 'flex min-h-0 flex-1' : 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto'">
       <template v-if="openedPlan">
         <PlanArtifact :key="openedPlan.item.id" :item="openedPlan.item" :proposal="openedPlan.proposal" :state="openedPlan.state" :stages="openedPlan.stages" @removed="opened.back" />
       </template>
@@ -166,8 +160,38 @@ function saved(document: ArtifactDocument): void {
       </template>
 
       <template v-else>
-      <ArtifactsToolbar v-model:filter="filter" v-model:state="stateModel" v-model:view="view" :filter-options="filterOptions" :state-options="stateOptions" />
-      <ArtifactGroupsBar v-model="groupFilter" :documents="documents" />
+      <ArtifactsToolbar v-model:filter="filter" v-model:state="stateModel" v-model:view="view" :filter-options="filterOptions" :state-options="stateOptions">
+        <template #actions>
+          <UiTooltip v-if="!showGroupsBar" :text="t('artifacts.groups.new')">
+            <UiButton
+              variant="quiet"
+              size="sm"
+              class="px-2"
+              :disabled="!projects.selected || artifacts.saving"
+              :aria-label="t('artifacts.groups.new')"
+              data-testid="artifact-group-new"
+              @press="creatingGroup = true"
+            >
+              <UiIcon :icon="FolderPlus" :size="14" />
+            </UiButton>
+          </UiTooltip>
+          <UiTooltip :text="t('artifacts.import.button')">
+            <UiButton
+              variant="quiet"
+              size="sm"
+              class="px-2"
+              data-testid="plan-import-open-dialog"
+              :aria-label="t('artifacts.import.button')"
+              :disabled="!projects.selected"
+              @press="importing = true"
+            >
+              <UiIcon :icon="Upload" :size="14" />
+            </UiButton>
+          </UiTooltip>
+          <UiCreateButton :disabled="!projects.selected" data-testid="artifacts-new" @press="editor = {}">{{ t('artifacts.newArtifact') }}</UiCreateButton>
+        </template>
+      </ArtifactsToolbar>
+      <ArtifactGroupsBar v-if="showGroupsBar" v-model="groupFilter" v-model:creating="creatingGroup" :documents="documents" />
 
       <div class="relative flex flex-1 flex-col">
         <div aria-hidden="true" :class="DOT_GRID_CLASSES" />

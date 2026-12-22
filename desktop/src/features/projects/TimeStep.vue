@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiField from '../../ui/UiField.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
-import { handReveal } from '../../ui/handDrawn'
+import { SELECTED_CHOICE_CLASSES, handReveal } from '../../ui/handDrawn'
 import {
   SEGMENTED_ACTIVE_CLASSES,
   SEGMENTED_GROUP_CLASSES,
@@ -73,7 +73,7 @@ const activeHint = computed(
           :class="[
             'flex cursor-pointer flex-col gap-0.5 rounded-md border p-3 text-left transition-colors',
             playbook === option.id
-              ? 'border-accent bg-accent-soft/70 text-ink'
+              ? SELECTED_CHOICE_CLASSES
               : 'border-line bg-surface-2 text-muted hover:bg-hover hover:text-ink',
           ]"
           @click="wizard.selectPlaybook(option.id)"
@@ -133,7 +133,7 @@ const activeHint = computed(
           :class="[
             'cursor-pointer rounded-md border p-2.5 text-left transition-colors',
             teamSetupMode === opt.id
-              ? 'border-accent bg-accent-soft/70 text-ink'
+              ? SELECTED_CHOICE_CLASSES
               : 'border-line bg-surface text-muted hover:bg-hover hover:text-ink',
           ]"
           @click="teamSetupMode = opt.id"

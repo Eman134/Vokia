@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SELECTED_CHOICE_CLASSES } from '../../../ui/handDrawn'
 import { ref, watch } from 'vue'
 import { ArrowUpRight } from 'lucide-vue-next'
 import UiButton from '../../../ui/UiButton.vue'
@@ -83,7 +84,7 @@ async function submit(): Promise<void> {
           :class="[
             'cursor-pointer rounded-md border px-3 py-2 text-left transition-colors',
             mode === 'channel'
-              ? 'border-accent bg-accent-soft/70 text-ink'
+              ? SELECTED_CHOICE_CLASSES
               : 'border-line bg-surface-2 text-muted hover:bg-hover',
           ]"
           @click="mode = 'channel'"
@@ -96,7 +97,7 @@ async function submit(): Promise<void> {
           :class="[
             'cursor-pointer rounded-md border px-3 py-2 text-left transition-colors',
             mode === 'task'
-              ? 'border-accent bg-accent-soft/70 text-ink'
+              ? SELECTED_CHOICE_CLASSES
               : 'border-line bg-surface-2 text-muted hover:bg-hover',
           ]"
           @click="mode = 'task'"

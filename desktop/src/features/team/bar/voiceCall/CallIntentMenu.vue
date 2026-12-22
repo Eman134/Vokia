@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../../../ui/UiSelectionMark.vue'
+import { SELECTED_ROW_CLASSES } from '../../../../ui/handDrawn'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePopoverMenu } from '../../../../ui/usePopoverMenu'
@@ -42,13 +44,14 @@ function choose(next: CallIntent): void {
         type="button"
         role="menuitemradio"
         :aria-checked="option === intent"
-        class="flex w-full cursor-pointer flex-col rounded-sm px-2 py-1.5 text-left hover:bg-hover"
-        :class="option === intent ? 'bg-surface-2' : ''"
+        class="flex w-full cursor-pointer flex-col rounded-sm px-2 py-1.5 text-left hover:bg-surface-2"
+        :class="option === intent ? SELECTED_ROW_CLASSES : ''"
         :data-testid="`voice-call-mode-${option}`"
         @click="choose(option)"
       >
         <span class="text-caption font-semibold text-ink">{{ t(`voiceCall.modes.${option}`) }}</span>
         <span class="text-tiny text-muted">{{ t(`voiceCall.modeHints.${option}`) }}</span>
+        <UiSelectionMark v-if="option === intent" />
       </button>
     </div>
   </div>

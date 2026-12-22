@@ -8,9 +8,9 @@ import { useRequests, type RunResult } from '../../useRequests'
 import { cleanSegment, INTENT_SILENCE_MS } from './callIntent'
 import { useVoiceCallStore, type VoiceCallTarget } from './useVoiceCallStore'
 
-const TICK_MS = 200
+const TICK_MS = 100
 // Ruído contínuo nunca vira silêncio: passado este prazo o que já foi ouvido sai assim mesmo.
-const MAX_HOLD_MS = 15_000
+const MAX_HOLD_MS = 5_000
 
 export function useVoiceCall(target: VoiceCallTarget) {
   const call = useVoiceCallStore()

@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { GitBranch, Search } from 'lucide-vue-next'
 import { fetchCardWorkspaceOptions, type CardWorkspaceOptions } from '../../backlog/cardWorkspaceApi'
-import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 
 export interface SelectedGitRef {
   label: string
@@ -197,14 +198,15 @@ onUnmounted(() => {
             :class="[
               'flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-caption transition-colors',
               isSelected(item)
-                ? 'bg-hover font-semibold text-ink'
-                : 'text-ink hover:bg-hover/70',
+                ? SELECTED_ROW_CLASSES
+                : 'text-ink hover:bg-surface-2',
               INK_FOCUS_CLASSES,
             ]"
             @click="select(item)"
           >
             <span class="min-w-0 flex-1 truncate font-mono">{{ item.label }}</span>
             <span class="shrink-0 text-tiny text-faint">{{ item.kind }}</span>
+            <UiSelectionMark v-if="isSelected(item)" />
           </button>
         </li>
         <li v-if="filteredRefs.length === 0" class="px-2 py-3 text-center text-tiny text-faint">

@@ -104,12 +104,12 @@ const installLabel = computed<string>(() => {
       <template v-if="updater.status === 'ready'">
         <div class="flex flex-col items-center gap-3 text-center">
           <VokiaMascot look="atualizacao-pronta" />
-          <h2 id="update-prompt-title" class="text-section text-ink">{{ updater.readyText }}</h2>
+          <h2 id="update-prompt-title" class="text-control font-bold text-ink">{{ updater.readyText }}</h2>
           <p class="text-caption text-muted">{{ t('updater.readyHint') }}</p>
         </div>
       </template>
       <template v-else>
-        <h2 id="update-prompt-title" class="text-section text-ink">{{ t('updater.newVersionAvailable') }}</h2>
+        <h2 id="update-prompt-title" class="text-control font-bold text-ink">{{ t('updater.newVersionAvailable') }}</h2>
         <p class="mt-1 text-caption text-muted">
           {{ t('updater.versionInstalled', { version: updater.version, current: updater.currentVersion }) }}
         </p>

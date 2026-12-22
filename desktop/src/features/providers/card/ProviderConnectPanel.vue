@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_CHOICE_CLASSES } from '../../../ui/handDrawn'
 import UiButton from '../../../ui/UiButton.vue'
 import { isAwaitingUser } from './providerCardStatus'
 import type { ProviderLogin } from './useProviderLogin'
@@ -25,7 +25,7 @@ const login = props.login
         v-for="flow in login.flows.value"
         :key="flow.id"
         type="button"
-        :class="[FLOW_CLASSES, INK_FOCUS_CLASSES, login.activeFlow.value?.id === flow.id ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface text-ink hover:bg-hover']"
+        :class="[FLOW_CLASSES, INK_FOCUS_CLASSES, login.activeFlow.value?.id === flow.id ? SELECTED_CHOICE_CLASSES : 'border-line bg-surface text-ink hover:bg-hover']"
         @click="login.selectedFlowId.value = flow.id"
       >
         {{ flow.label }}

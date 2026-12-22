@@ -3,6 +3,9 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AgentPortrait from './AgentPortrait.vue'
 import { PORTRAIT_SIZES } from './portraitArt'
+import { SELECTED_ROW_CLASSES } from '../../ui/handDrawn'
+import UiSelectionMark from '../../ui/UiSelectionMark.vue'
+import ComposerMenuFrame from './ComposerMenuFrame.vue'
 import { useMenuActiveScroll } from './bar/useMenuActiveScroll'
 import type { MentionMenuItem } from './bar/useComposerMenus'
 
@@ -42,18 +45,13 @@ function sectionHeader(index: number): string | null {
 </script>
 
 <template>
-  <div
-    class="absolute bottom-full z-40 mb-2 flex w-[23rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border-[1.5px] border-ink/85 bg-surface shadow-paper"
-    :style="{ left: `${left}px` }"
+  <ComposerMenuFrame
+    class="w-[23rem]" :style="{ left: `${left}px` }"
+    symbol="@"
+    :title="t('team.menus.mentionsAria')"
+    :count="items.length"
+    :action="t('team.menus.hintInsert')"
   >
-    <div class="flex items-center justify-between border-b border-line bg-paper/80 px-2.5 py-1.5">
-      <span class="flex items-center gap-1.5 text-[11px] font-semibold tracking-tight text-ink">
-        <span class="grid size-4 place-items-center rounded-sm border border-line bg-surface font-mono text-[10px] font-bold text-ink">@</span>
-        <span>{{ t('team.menus.mentionsAria') }}</span>
-      </span>
-      <span class="font-mono text-[10px] text-faint tabular-nums">{{ items.length }}</span>
-    </div>
-
     <div ref="containerRef" class="max-h-68 overflow-y-auto p-1">
       <ul v-if="items.length > 0" :id="id" role="listbox" :aria-label="t('team.menus.mentionsAria')" class="flex flex-col gap-0.5">
         <template v-for="(item, index) in items" :key="item.id">
@@ -73,9 +71,7 @@ function sectionHeader(index: number): string | null {
             :aria-selected="index === activeIndex"
             :class="[
               'flex cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 transition-colors duration-100',
-              index === activeIndex
-                ? 'bg-surface-2 text-ink shadow-[inset_2px_0_0_var(--color-ink)]'
-                : 'text-ink hover:bg-hover/70',
+              index === activeIndex ? SELECTED_ROW_CLASSES : 'text-ink hover:bg-surface-2',
             ]"
             @mousedown.prevent
             @click="emit('choose', item)"
@@ -115,7 +111,7 @@ function sectionHeader(index: number): string | null {
               <span class="shrink-0 rounded-sm border border-line bg-paper px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
                 {{ item.task.publicId ?? item.task.id }}
               </span>
-              <span class="min-w-0 flex-1 truncate text-label text-ink">{{ item.task.title }}</span>
+              <span class="min-w-0 flex-1 truncate text-label">{{ item.task.title }}</span>
             </template>
 
             <template v-else>
@@ -128,23 +124,11 @@ function sectionHeader(index: number): string | null {
               </span>
             </template>
 
-            <kbd
-              v-if="index === activeIndex"
-              class="shrink-0 rounded-sm border border-line bg-surface px-1 py-0.5 font-mono text-[10px] leading-none text-muted"
-              aria-hidden="true"
-            >↵</kbd>
+            <UiSelectionMark v-if="index === activeIndex" />
           </li>
         </template>
       </ul>
       <p v-else class="px-2.5 py-3 text-center text-caption text-muted">{{ t('team.menus.noMentions') }}</p>
     </div>
-
-    <div class="flex items-center justify-between border-t border-line bg-paper/70 px-2.5 py-1 text-[10px] text-faint">
-      <span class="flex items-center gap-2">
-        <span class="inline-flex items-center gap-1"><kbd class="rounded-sm border border-line bg-surface px-1 font-mono leading-4 text-muted">↑↓</kbd> navegar</span>
-        <span class="inline-flex items-center gap-1"><kbd class="rounded-sm border border-line bg-surface px-1 font-mono leading-4 text-muted">↵</kbd> inserir</span>
-      </span>
-      <span class="inline-flex items-center gap-1"><kbd class="rounded-sm border border-line bg-surface px-1 font-mono leading-4 text-muted">esc</kbd> fechar</span>
-    </div>
-  </div>
+  </ComposerMenuFrame>
 </template>

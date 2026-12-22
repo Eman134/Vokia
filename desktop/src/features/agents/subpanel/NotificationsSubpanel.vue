@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_CHOICE_CLASSES } from '../../../ui/handDrawn'
 import type { AgentNotificationMode } from '../../team/teamApi'
 import { NOTIFICATION_NOTE } from '../agentesCopy'
 import type { AgentPatch, SubpanelProps } from './subpanelTypes'
 
 const DEFAULT_MODE: AgentNotificationMode = 'default'
 const CHOICE_CLASSES = 'flex cursor-pointer flex-col gap-0.5 rounded-md border px-3.5 py-2.5 text-left disabled:cursor-not-allowed'
-const CHOICE_ACTIVE_CLASSES = 'border-accent bg-accent-soft'
+const CHOICE_ACTIVE_CLASSES = SELECTED_CHOICE_CLASSES
 const CHOICE_IDLE_CLASSES = 'border-line bg-surface hover:bg-surface-2'
 
 defineProps<SubpanelProps>()

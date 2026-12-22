@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { ChevronDown, ChevronRight, Info } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../../shell/useNavigation'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import UiIcon from '../../../ui/UiIcon.vue'
 import UiSelect from '../../../ui/UiSelect.vue'
 import UiSwitch from '../../../ui/UiSwitch.vue'
+import UiTooltip from '../../../ui/UiTooltip.vue'
 import { useLearningSuggestions } from '../../memory/useLearningSuggestions'
 import type { AgentProfile, ModelTier } from '../../team/teamApi'
 import { useUsageAnalytics } from '../../usage/useUsageAnalytics'
@@ -21,7 +24,6 @@ import type { AgentSummaries } from './useAgentSummaries'
 const UNASSIGNED_SECTION_VALUE = ''
 const PRIMARY_TIER_VALUE = ''
 const MORE_OPTIONS_BASE_COUNT = 4
-const GLYPHS = { expanded: '▾', collapsed: '▸', open: '›' } as const
 
 const props = defineProps<{ agent: AgentProfile; editing: AgentEditing; summaries: AgentSummaries }>()
 const emit = defineEmits<{ subpanel: [id: AgentSubpanelId, event: MouseEvent]; pickModel: [] }>()
@@ -83,14 +85,16 @@ function fromAdvanced(action: () => void): void {
 </script>
 
 <template>
-  <aside class="flex w-full min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-4">
+  <aside class="flex w-full min-w-0 flex-col gap-2.5 rounded-md border border-line bg-surface p-3.5 @3xl/page:sticky @3xl/page:top-0 @3xl/page:max-h-[calc(100vh-10rem)] @3xl/page:overflow-y-auto">
     <AgentIdentityForm :agent="agent" :editing="editing" @edit-avatar="emit('subpanel', 'avatar', $event)" />
 
-    <section class="flex flex-col gap-2">
-      <div class="flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2/60 px-3 py-2">
-        <div class="min-w-0">
-          <p class="text-caption font-medium text-ink">{{ t('agents.subpanel.followGlobalLlm') }}</p>
-          <p class="text-tiny text-muted">{{ t('agents.subpanel.followGlobalLlmHint') }}</p>
+    <section class="flex flex-col gap-2 border-t border-line/70 pt-2.5">
+      <div class="flex items-center justify-between gap-2 rounded-md border border-line bg-surface-2/50 px-3 py-2">
+        <div class="flex min-w-0 items-center gap-1.5">
+          <span class="truncate text-caption font-medium text-ink">{{ t('agents.subpanel.followGlobalLlm') }}</span>
+          <UiTooltip :text="t('agents.subpanel.followGlobalLlmHint')">
+            <UiIcon :icon="Info" :size="13" class="shrink-0 text-faint" />
+          </UiTooltip>
         </div>
         <UiSwitch
           :label="t('agents.subpanel.followGlobalLlm')"
@@ -100,8 +104,8 @@ function fromAdvanced(action: () => void): void {
           @update:model-value="editing.setFollowPrimary"
         />
       </div>
-      <div v-if="agent.followDefaultLlm" class="flex flex-col gap-0.5 rounded-md border border-line bg-surface px-3 py-2">
-        <span class="text-small font-medium text-muted">{{ t('agents.subpanel.followTierLabel') }}</span>
+      <div v-if="agent.followDefaultLlm" class="flex flex-col gap-1 rounded-md border border-line bg-surface px-3 py-2">
+        <span class="text-tiny font-medium text-muted">{{ t('agents.subpanel.followTierLabel') }}</span>
         <UiSelect
           v-model="followTier"
           :options="followTierOptions"
@@ -123,12 +127,12 @@ function fromAdvanced(action: () => void): void {
         @click="showMore = !showMore"
       >
         <span>{{ t('agents.panel.moreOptions', { count: moreOptionsCount }) }}</span>
-        <span aria-hidden="true">{{ showMore ? GLYPHS.expanded : GLYPHS.collapsed }}</span>
+        <UiIcon :icon="showMore ? ChevronDown : ChevronRight" :size="14" class="text-faint" />
       </button>
 
       <template v-if="showMore">
-        <div v-if="sections.hasSections" class="flex flex-col gap-0.5 rounded-md border border-line bg-surface px-3 py-2">
-          <span class="text-small font-medium text-muted">{{ t('agents.sections.fieldLabel') }}</span>
+        <div v-if="sections.hasSections" class="flex flex-col gap-1 rounded-md border border-line bg-surface px-3 py-2">
+          <span class="text-tiny font-medium text-muted">{{ t('agents.sections.fieldLabel') }}</span>
           <UiSelect v-model="agentSection" :options="sectionOptions" :label="t('agents.sections.fieldLabel')" data-testid="agent-section-select" />
         </div>
         <div :class="SECTION_CARD_CLASSES">
@@ -142,7 +146,7 @@ function fromAdvanced(action: () => void): void {
 
     <button
       type="button"
-      class="flex cursor-pointer items-center justify-between rounded-md border border-line bg-surface px-3.5 py-2.5 text-caption font-medium text-ink transition-colors hover:bg-surface-2"
+      class="flex cursor-pointer items-center justify-between rounded-md border border-line bg-surface px-3 py-2 text-caption font-medium text-ink transition-colors hover:bg-surface-2"
       :class="INK_FOCUS_CLASSES"
       aria-haspopup="dialog"
       :aria-expanded="showAdvanced"
@@ -150,7 +154,7 @@ function fromAdvanced(action: () => void): void {
       @click="showAdvanced = true"
     >
       <span>{{ t('agents.panel.advancedLabel') }}</span>
-      <span aria-hidden="true">{{ GLYPHS.open }}</span>
+      <UiIcon :icon="ChevronRight" :size="14" class="text-faint" />
     </button>
     <AgentAdvancedModal
       v-if="showAdvanced"

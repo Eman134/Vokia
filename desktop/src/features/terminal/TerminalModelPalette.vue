@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../ui/UiSelectionMark.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIcon from '../../ui/UiIcon.vue'
-import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../ui/handDrawn'
 import { useProjects } from '../projects/useProjects'
 import { useProviders } from '../providers/useProviders'
 import { computePalettePositionStyle } from './palettePosition'
@@ -193,7 +194,7 @@ onUnmounted(() => {
     ref="panelRef"
     role="dialog"
     :aria-label="t('terminal.palette.aria')"
-    class="fixed z-60 flex w-max min-w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-bar"
+    class="fixed z-60 flex w-max min-w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper"
     :style="panelStyle"
     data-testid="terminal-model-palette"
   >
@@ -226,7 +227,7 @@ onUnmounted(() => {
           :class="[
             'flex w-full cursor-pointer flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 rounded-sm px-2 py-1.5 text-left text-label transition-colors disabled:cursor-not-allowed disabled:opacity-50',
             INK_FOCUS_CLASSES,
-            flatIndex === selectedIndex ? 'bg-surface-2 text-ink' : 'text-ink hover:bg-surface-2',
+            flatIndex === selectedIndex ? SELECTED_ROW_CLASSES : 'text-ink hover:bg-surface-2',
           ]"
           @mouseenter="selectedIndex = flatIndex"
           @click="launch(option)"
@@ -235,6 +236,7 @@ onUnmounted(() => {
           <span class="min-w-0 max-w-full truncate font-mono text-tiny text-faint">
             {{ option.commandPreview }}
           </span>
+          <UiSelectionMark v-if="flatIndex === selectedIndex" />
         </button>
       </template>
     </div>

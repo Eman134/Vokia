@@ -1,6 +1,6 @@
 import { useI18n } from 'vue-i18n'
 import { useProjects } from '../projects/useProjects'
-import { artifactToken } from '../team/artifactToken'
+import { artifactToken } from '../team/draftTokens'
 import { composerDraftKey, useConversationDrafts } from '../team/useConversationDrafts'
 import { useFeed } from '../team/useFeed'
 

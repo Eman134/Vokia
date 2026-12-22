@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../ui/UiSelectionMark.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { Check, ChevronDown, Folder, Search } from 'lucide-vue-next'
-import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../ui/handDrawn'
 import { projectColorOf } from './projectColors'
 import ProjectIcon from './ProjectIcon.vue'
 import { useProjects } from './useProjects'
@@ -133,7 +134,7 @@ onUnmounted(() => {
             :class="[
               'flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-caption transition-colors',
               modelValue === null
-                ? 'bg-hover font-semibold text-ink'
+                ? SELECTED_ROW_CLASSES
                 : 'text-muted hover:bg-hover/70 hover:text-ink',
               INK_FOCUS_CLASSES,
             ]"
@@ -142,6 +143,7 @@ onUnmounted(() => {
             <Folder class="size-3.5 shrink-0 text-faint" />
             <span class="min-w-0 flex-1 truncate">Sem projeto</span>
             <Check v-if="modelValue === null" class="size-3.5 shrink-0 text-accent" />
+            <UiSelectionMark v-if="modelValue === null" />
           </button>
         </li>
 
@@ -153,7 +155,7 @@ onUnmounted(() => {
             :class="[
               'flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-caption transition-colors',
               modelValue === proj.id
-                ? 'bg-hover font-semibold text-ink'
+                ? SELECTED_ROW_CLASSES
                 : 'text-ink hover:bg-hover/70',
               INK_FOCUS_CLASSES,
             ]"
@@ -166,6 +168,7 @@ onUnmounted(() => {
             />
             <span class="min-w-0 flex-1 truncate">{{ proj.name }}</span>
             <Check v-if="modelValue === proj.id" class="size-3.5 shrink-0 text-accent" />
+            <UiSelectionMark v-if="modelValue === proj.id" />
           </button>
         </li>
 

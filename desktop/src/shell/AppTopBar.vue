@@ -7,7 +7,7 @@ import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
 import { useWorkspaceTree } from '../features/workspaceTree/useWorkspaceTree'
 import { INK_FOCUS_CLASSES } from '../ui/handDrawn'
 import UiIcon from '../ui/UiIcon.vue'
-import { isProjectPage, PAGE_LABELS, PROJECT_LIST_PAGE } from './railNav'
+import { isWorkspaceUnifiedPage, PAGE_LABELS, PROJECT_LIST_PAGE } from './railNav'
 import AwakeMenu from './topBar/AwakeMenu.vue'
 import ConversationBreadcrumb from './topBar/ConversationBreadcrumb.vue'
 import PageBreadcrumb from './topBar/PageBreadcrumb.vue'
@@ -33,7 +33,11 @@ const terminalsActive = computed(() => terminals.workspaceOpen && !terminals.doc
 const editorFullActive = computed(() => !terminalsActive.value && workspaceTree.isEditorPageActive)
 const overlayPageActive = computed(() => terminalsActive.value || editorFullActive.value)
 const activeProject = computed(() => projects.selected)
-const showProjectSegment = computed(() => activeProject.value !== null && (isProjectPage(navigation.page) || overlayPageActive.value))
+const showProjectSegment = computed(
+  () =>
+    activeProject.value !== null &&
+    (isWorkspaceUnifiedPage(navigation.page) || navigation.page === 'conversas' || overlayPageActive.value),
+)
 const pageLabel = computed(() => {
   if (terminalsActive.value) return t('nav.terminals')
   if (editorFullActive.value) return workspaceTree.activeFileName || t('workspaceTree.editorPageTitle')

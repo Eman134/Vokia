@@ -8,7 +8,7 @@ import { fetchArtifact } from './artifactApi'
 
 const props = defineProps<{ id: string; title: string; updatedAt: number }>()
 
-const PREVIEW_CLASSES = 'pointer-events-none relative h-44 w-full overflow-hidden rounded-sm border border-line bg-surface-2'
+const PREVIEW_CLASSES = 'pointer-events-none relative h-32 w-full overflow-hidden rounded-sm border border-line bg-surface-2'
 const MIN_SCALE = 0.05
 
 const { t } = useI18n()

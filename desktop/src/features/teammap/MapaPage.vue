@@ -15,17 +15,25 @@ import { useOrchestration } from '../orchestration/useOrchestration'
 
 const props = defineProps<{ embedded?: boolean }>()
 
-const PAGE_BASE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-5 ${PAGE_INSET_CLASSES}`
-const EMBEDDED_BASE_CLASSES = 'flex min-h-0 min-w-0 flex-1 flex-col gap-5'
+const PAGE_BASE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-4 ${PAGE_INSET_CLASSES}`
+const EMBEDDED_BASE_CLASSES = 'flex min-h-0 min-w-0 flex-1 flex-col gap-4'
 
 const orchestration = useOrchestration()
 const selectedTeamId = ref<string | null>(null)
+const teamsListRef = ref<InstanceType<typeof TeamsList>>()
 const selectedTeam = computed(
   () => orchestration.snapshot?.teams.find((team) => team.id === selectedTeamId.value) ?? null,
 )
+const hasSelectedTeam = computed(() => selectedTeam.value !== null)
 // Agentes posicionados em algum time: a atividade do mapa mostra todos eles.
 const placedAgents = computed(() => [...new Set((orchestration.snapshot?.placements ?? []).map((placement) => placement.agentId))])
 const confirmingLeave = ref(false)
+
+function openCreateFlow(): void {
+  teamsListRef.value?.openCreate()
+}
+
+defineExpose({ openCreateFlow, hasSelectedTeam })
 
 // Sair do time com o fluxo alterado e não salvo pede confirmação; descartar volta o desenho ao que está gravado.
 function backToTeams(): void {
@@ -58,7 +66,7 @@ function discardAndLeave(): void {
       <OrchestrationView :key="selectedTeam.id" :team-id="selectedTeam.id" />
     </template>
     <template v-else>
-      <TeamsList class="shrink-0" @open="selectedTeamId = $event" />
+      <TeamsList ref="teamsListRef" :hide-create-button="props.embedded" class="shrink-0" @open="selectedTeamId = $event" />
       <AgentActivityPanel class="shrink-0" :agents="placedAgents" />
     </template>
     <ModalPanel v-if="confirmingLeave" :title="VIEW_COPY.discardTitle" @close="confirmingLeave = false">

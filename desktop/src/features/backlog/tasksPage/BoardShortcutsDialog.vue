@@ -28,7 +28,7 @@ const { t } = useI18n()
     >
       <div class="w-full max-w-sm rounded-md border border-line bg-surface p-4 shadow-paper">
         <div class="mb-3 flex items-center justify-between">
-          <h3 class="text-body font-semibold text-ink">{{ t('backlog.modal.shortcutsTitle') }}</h3>
+          <h3 class="text-control font-bold text-ink">{{ t('backlog.modal.shortcutsTitle') }}</h3>
           <button type="button" class="cursor-pointer text-small text-muted hover:text-ink" @click="$emit('close')">
             {{ ESCAPE_KEY_LABEL }}
           </button>

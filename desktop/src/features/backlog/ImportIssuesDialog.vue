@@ -85,7 +85,7 @@ onBeforeUnmount(() => {
         data-testid="import-issues-dialog"
       >
         <header class="flex items-center justify-between gap-3">
-          <h2 class="text-balance text-card-title font-semibold text-ink">{{ t('backlog.import.title') }}</h2>
+          <h2 class="text-balance text-control font-bold text-ink">{{ t('backlog.import.title') }}</h2>
           <UiCloseButton @press="emit('close')" />
         </header>
         <p class="text-tiny text-muted">{{ t('backlog.import.hint') }}</p>

@@ -4,7 +4,7 @@ import { useProjects } from '../../projects/useProjects'
 import { fileBasename, fileIconSpec } from '../../workspaceTree/filePresentation'
 import { ARTIFACT_DROP_PREFIX } from '../../workspaceTree/store/useFileDrag'
 import { useWorkspaceTree } from '../../workspaceTree/useWorkspaceTree'
-import { artifactToken } from '../artifactToken'
+import { artifactToken, fileToken } from '../draftTokens'
 import type { ComposerAttachments } from '../composer/composerTypes'
 
 const VOKIA_FILE_MIME = 'application/x-vokia-file'
@@ -20,7 +20,7 @@ function toPosix(path: string): string {
   return path.replace(/\\/g, '/')
 }
 
-// Arquivo do projeto vira menção `[nome](file://caminho)`; arquivo de fora do app vira anexo.
+// Arquivo do projeto vira menção `[/ caminho]`; arquivo de fora do app vira anexo.
 export function useWorkspaceFileDrop({ attachments, disabled, insertText }: FileDropInput) {
   const workspaceTree = useWorkspaceTree()
   const projects = useProjects()
@@ -39,7 +39,7 @@ export function useWorkspaceFileDrop({ attachments, disabled, insertText }: File
 
   function insertFileMention(absolutePath: string, relativePath?: string): void {
     const relative = (relativePath && toPosix(relativePath)) || relativeToProject(absolutePath)
-    insertText(`[${fileBasename(relative)}](file://${relative})`)
+    insertText(fileToken(relative))
   }
 
   function isFileDrag(event: DragEvent): boolean {

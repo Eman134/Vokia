@@ -4,6 +4,7 @@
 import { t } from '../../i18n'
 import { fileUrlToPath } from '../attachments/attachmentBlock'
 import { findAgentMentions } from './agentMentions'
+import { CHIP_TONE_CLASSES, MESSAGE_CHIP_CLASSES } from './mentionChips'
 import { parseProposal, PLAN_READY_MARKER } from '../backlog/planProposal'
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -37,9 +38,9 @@ const LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+|file:\/\/[^\s)]+|
 const ANGLE_AUTOLINK = /&lt;(https?:\/\/[^\s<>]+)&gt;/g
 const BARE_URL = /(^|[\s(])(https?:\/\/[^\s<>\])"']+)/g
 const FILE_ICON_SVG =
-  '<svg viewBox="0 0 20 20" class="size-3.5 shrink-0 text-muted" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5h6.2l3.8 3.8v9.2a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z" /><path d="M11.5 3.5v3.8h4" /></svg>'
+  '<svg viewBox="0 0 20 20" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5h6.2l3.8 3.8v9.2a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z" /><path d="M11.5 3.5v3.8h4" /></svg>'
 const GROUP_ICON_SVG =
-  '<svg viewBox="0 0 20 20" class="size-3.5 shrink-0 text-muted" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3.4l1.6 1.5h6A1.5 1.5 0 0 1 17 8v6.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5Z" /></svg>'
+  '<svg viewBox="0 0 20 20" class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3.4l1.6 1.5h6A1.5 1.5 0 0 1 17 8v6.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5Z" /></svg>'
 const BOLD_ITALIC = /\*\*\*(?=\S)(.+?)(?<=\S)\*\*\*|___(?=\S)(.+?)(?<=\S)___/g
 const BOLD = /\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__/g
 const STRIKE = /~~(?=\S)(.+?)(?<=\S)~~/g
@@ -80,7 +81,7 @@ function highlightMentions(html: string, agents: readonly MentionAgent[]): strin
   let cursor = 0
   for (const { start, end, agent } of findAgentMentions(html, agents)) {
     const shown = html.slice(start, end).replace(/^@/, '')
-    out += `${html.slice(cursor, start)}<span data-mention="${agent.id}" class="inline-flex cursor-pointer items-center gap-0.5 align-bottom text-accent">${agent.icon}${shown}</span>`
+    out += `${html.slice(cursor, start)}<span data-mention="${agent.id}" class="${MESSAGE_CHIP_CLASSES} ${CHIP_TONE_CLASSES.agent} cursor-pointer">${agent.icon}${shown}</span>`
     cursor = end
   }
   return out + html.slice(cursor)
@@ -98,18 +99,18 @@ function highlightTaskMentions(html: string, tasks: readonly MentionTask[]): str
     if (!task) return full
     const title = escapeHtml(task.title)
     const shownId = escapeHtml(task.publicId ?? rawKey)
-    return `${prefix}<span data-task-mention="${escapeHtml(task.id)}" class="inline-flex cursor-pointer items-center rounded-sm bg-surface-2 px-1 font-mono text-small font-semibold text-accent hover:underline" title="${title}">#${shownId}</span>`
+    return `${prefix}<span data-task-mention="${escapeHtml(task.id)}" class="${MESSAGE_CHIP_CLASSES} ${CHIP_TONE_CLASSES.task} cursor-pointer hover:underline" title="${title}">#${shownId}</span>`
   })
 }
 
 function renderArtifactLink(escapedLabel: string, escapedArtifactId: string): string {
   const label = escapedLabel || escapedArtifactId
-  return `<button type="button" data-artifact-id="${escapedArtifactId}" class="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 align-baseline text-small font-medium text-accent hover:bg-hover hover:underline" title="${escapedArtifactId}">${FILE_ICON_SVG}<span class="truncate">${label}</span></button>`
+  return `<button type="button" data-artifact-id="${escapedArtifactId}" class="${MESSAGE_CHIP_CLASSES} ${CHIP_TONE_CLASSES.artifact} cursor-pointer hover:underline" title="${escapedArtifactId}">${FILE_ICON_SVG}<span class="truncate">${label}</span></button>`
 }
 
 function renderArtifactGroupLink(escapedLabel: string, escapedGroupId: string): string {
   const label = escapedLabel || escapedGroupId
-  return `<button type="button" data-artifact-group-id="${escapedGroupId}" class="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 align-baseline text-small font-medium text-accent hover:bg-hover hover:underline" title="${escapedGroupId}">${GROUP_ICON_SVG}<span class="truncate">${label}</span></button>`
+  return `<button type="button" data-artifact-group-id="${escapedGroupId}" class="${MESSAGE_CHIP_CLASSES} ${CHIP_TONE_CLASSES.group} cursor-pointer hover:underline" title="${escapedGroupId}">${GROUP_ICON_SVG}<span class="truncate">${label}</span></button>`
 }
 
 function highlightArtifactMentions(html: string, artifacts: readonly MentionArtifact[]): string {
@@ -251,7 +252,7 @@ function renderFileLink(label: string, escapedUrl: string): string {
   const fileName = pathOnly.split(/[\\/]/).filter(Boolean).at(-1) ?? (label || fullPath)
   const anchorHtml = anchor ? `<span class="text-muted">${anchor}</span>` : ''
 
-  return `<span data-file-link class="inline-flex max-w-full items-center gap-1 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 align-baseline font-mono text-small text-ink" title="${fullPath}">${FILE_ICON_SVG}<span class="truncate">${fileName}</span>${anchorHtml}</span>`
+  return `<span data-file-link class="${MESSAGE_CHIP_CLASSES} ${CHIP_TONE_CLASSES.file}" title="${fullPath}">${FILE_ICON_SVG}<span class="truncate">${fileName}</span>${anchorHtml}</span>`
 }
 
 function formatInline(

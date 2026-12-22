@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { RotateCcw } from 'lucide-vue-next'
+import { AlignLeft, RotateCcw } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiButton from '../../../ui/UiButton.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
+import UiTooltip from '../../../ui/UiTooltip.vue'
 import { splitChangedFilePath } from '../../workspaceTree/filePresentation'
 import TreeContextMenu from '../../workspaceTree/panel/TreeContextMenu.vue'
 import type { TreeMenuAction } from '../../workspaceTree/panel/treeMenuActions'
@@ -26,6 +27,8 @@ const { changes, git, scope } = props.page
 const tree = useWorkspaceTree()
 const listRoot = ref<HTMLElement>()
 const fileMenu = ref<InstanceType<typeof TreeContextMenu>>()
+const showDescription = ref(false)
+const descriptionVisible = computed(() => showDescription.value || git.commitDescription.value.length > 0)
 const entryPaths = computed(() => changes.entries.value.map((entry) => entry.path))
 const { onKeydown } = useFileListArrowKeys(listRoot, () => entryPaths.value, () => changes.selectedPath.value, (path) => void changes.selectFile(path))
 
@@ -72,18 +75,42 @@ function commit(): void {
 
   <TreeContextMenu ref="fileMenu" @deleted="page.refreshAll" />
 
-  <div class="flex flex-col gap-2 border-t border-line bg-surface-2/50 p-2.5" data-testid="diff-commit-box">
-    <input
-      v-model="git.commitSummary.value"
-      type="text"
-      :class="FIELD_CLASSES"
-      :placeholder="t('diffPage.commitSummaryPlaceholder')"
-      @keydown.ctrl.enter.prevent="commit"
+  <div class="flex flex-col gap-1.5 border-t border-line bg-surface-2/40 p-2" data-testid="diff-commit-box">
+    <div class="flex items-center gap-1">
+      <input
+        v-model="git.commitSummary.value"
+        type="text"
+        :class="['h-8 min-w-0 flex-1', FIELD_CLASSES]"
+        :placeholder="t('diffPage.commitSummaryPlaceholder')"
+        @keydown.ctrl.enter.prevent="commit"
+      />
+      <UiTooltip :text="t('diffPage.commitDescriptionPlaceholder')">
+        <button
+          type="button"
+          class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-sm border transition-colors"
+          :class="[
+            INK_FOCUS_CLASSES,
+            descriptionVisible ? 'border-graphite-soft bg-surface-2 text-ink' : 'border-line bg-surface text-muted hover:text-ink',
+          ]"
+          :aria-expanded="descriptionVisible"
+          :aria-label="t('diffPage.commitDescriptionPlaceholder')"
+          @click="showDescription = !showDescription"
+        >
+          <UiIcon :icon="AlignLeft" :size="13" />
+        </button>
+      </UiTooltip>
+    </div>
+    <textarea
+      v-if="descriptionVisible"
+      v-model="git.commitDescription.value"
+      rows="2"
+      :class="['resize-none', FIELD_CLASSES]"
+      :placeholder="t('diffPage.commitDescriptionPlaceholder')"
     />
-    <textarea v-model="git.commitDescription.value" rows="2" :class="['resize-none', FIELD_CLASSES]" :placeholder="t('diffPage.commitDescriptionPlaceholder')" />
     <UiButton
       variant="primary"
       size="sm"
+      class="w-full"
       :disabled="git.committing.value || !git.commitSummary.value.trim() || changes.selectedForCommit.value.size === 0"
       @press="commit"
     >
@@ -93,12 +120,13 @@ function commit(): void {
           : t('diffPage.commitToBranch', { count: changes.selectedForCommit.value.size, branch: changes.branch.value || DETACHED_BRANCH })
       }}
     </UiButton>
-    <div v-if="git.summary.value?.lastCommit" class="flex items-center justify-between gap-2 border-t border-line/60 pt-2 text-tiny text-muted">
+    <div v-if="git.summary.value?.lastCommit" class="flex items-center justify-between gap-2 border-t border-line/60 pt-1.5 text-tiny text-muted">
       <span class="min-w-0 truncate" :title="git.summary.value.lastCommit.summary">{{ git.summary.value.lastCommit.summary }}</span>
-      <UiButton variant="quiet" size="sm" :disabled="git.committing.value" @press="git.undoLastCommit">
-        <UiIcon :icon="RotateCcw" :size="12" />
-        {{ t('diffPage.undoCommit') }}
-      </UiButton>
+      <UiTooltip :text="t('diffPage.undoCommit')">
+        <UiButton variant="quiet" size="sm" class="px-1.5" :aria-label="t('diffPage.undoCommit')" :disabled="git.committing.value" @press="git.undoLastCommit">
+          <UiIcon :icon="RotateCcw" :size="12" />
+        </UiButton>
+      </UiTooltip>
     </div>
   </div>
 </template>

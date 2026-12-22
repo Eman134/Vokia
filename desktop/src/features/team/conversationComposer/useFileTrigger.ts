@@ -1,5 +1,6 @@
 import { computed, nextTick, type Ref } from 'vue'
 import { useWorkspaceTree } from '../../workspaceTree/useWorkspaceTree'
+import { fileToken } from '../draftTokens'
 import type { ComposerDraft } from '../composer/composerTypes'
 
 const FILE_TRIGGER = /(?:^|\s)\.\/([^\s]*)$/
@@ -46,7 +47,7 @@ export function useFileTrigger({ draft, caret, placeCaret, menuOpen }: FileTrigg
     const trigger = match.value
     if (!trigger) return
     const before = draft.value.slice(0, trigger.start)
-    const token = `\`${relativePath}\` `
+    const token = `${fileToken(relativePath)} `
     draft.value = `${before}${token}${draft.value.slice(caret.value)}`
     caret.value = before.length + token.length
     void placeCaret(caret.value)

@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { useI18n } from 'vue-i18n'
-import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import ProviderIcon from '../ProviderIcon.vue'
 import type { ProviderRailItem } from '../providerModelCatalog'
 import { QUOTA_BAR_CLASSES, STATUS_DOT_CLASSES, STATUS_TEXT_CLASSES } from './modelPickerStyle'
@@ -30,7 +31,7 @@ const { t } = useI18n()
       :aria-selected="selectedId === rail.id"
       :class="[
         `flex w-full cursor-pointer flex-col gap-1.5 rounded-md border px-2.5 py-2 text-left transition-colors ${INK_FOCUS_CLASSES}`,
-        selectedId === rail.id ? 'border-line bg-surface text-ink shadow-seg' : 'border-transparent text-muted hover:bg-hover hover:text-ink',
+        selectedId === rail.id ? [SELECTED_ROW_CLASSES, 'border-transparent'] : 'border-transparent text-muted hover:bg-surface-2 hover:text-ink',
       ]"
       @click="emit('select', rail.id)"
     >
@@ -43,7 +44,7 @@ const { t } = useI18n()
         </span>
         <div class="flex min-w-0 flex-1 flex-col">
           <span class="flex items-center gap-1.5">
-            <span class="truncate text-caption font-semibold text-ink">{{ rail.label }}</span>
+            <span class="truncate text-caption font-semibold">{{ rail.label }}</span>
             <span v-if="rail.isActive" class="size-1.5 shrink-0 rounded-full bg-accent" :title="t('providers.picker.selectedProviderTitle')" aria-hidden="true" />
           </span>
           <span class="flex items-center gap-1 text-tiny" :class="STATUS_TEXT_CLASSES[rail.status]">
@@ -69,6 +70,7 @@ const { t } = useI18n()
           />
         </div>
       </div>
+      <UiSelectionMark v-if="selectedId === rail.id" />
     </button>
   </aside>
 </template>

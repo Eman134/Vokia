@@ -6,8 +6,8 @@ import ChangesSidebar from './ChangesSidebar.vue'
 import HistorySidebar from './HistorySidebar.vue'
 import type { DiffPageState, DiffSidebarTab } from './useDiffPage'
 
-const TAB_CLASSES = 'flex cursor-pointer items-center justify-center gap-1.5 rounded-sm px-2 py-1 text-caption font-medium transition-colors'
-const ACTIVE_TAB_CLASSES = 'bg-surface text-ink shadow-xs'
+const TAB_CLASSES = 'flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-2 text-caption font-medium transition-colors'
+const ACTIVE_TAB_CLASSES = 'bg-surface text-ink shadow-seg'
 const IDLE_TAB_CLASSES = 'text-muted hover:text-ink'
 
 const props = defineProps<{ page: DiffPageState }>()

@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { MoreHorizontal, Plus } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import UiButton from '../../ui/UiButton.vue'
+import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
+import UiIcon from '../../ui/UiIcon.vue'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import type { Agent } from '../team/events'
 import { useRoster } from '../team/useRoster'
@@ -13,11 +16,11 @@ import TeamEditDialog, { type TeamEdit } from './TeamEditDialog.vue'
 import { forgetFlowDraft, peekFlowDraft } from './useFlowDraft'
 import { useOrchestration } from './useOrchestration'
 
-const ELLIPSIS_PATHS = ['M8 3h.01', 'M8 8h.01', 'M8 13h.01']
-const AVATAR_SIZE = 24
+const AVATAR_SIZE = 22
 
 type Dialog = { kind: 'edit'; team: OrchTeam | null } | { kind: 'delete'; team: OrchTeam }
 
+defineProps<{ hideCreateButton?: boolean }>()
 const emit = defineEmits<{ open: [teamId: string] }>()
 
 const orchestration = useOrchestration()
@@ -38,6 +41,8 @@ function toggleMenu(teamId: string): void {
 function openCreate(): void {
   dialog.value = { kind: 'edit', team: null }
 }
+
+defineExpose({ openCreate })
 
 function openEdit(team: OrchTeam): void {
   openMenuId.value = null
@@ -91,55 +96,64 @@ onUnmounted(() => window.removeEventListener('pointerdown', onPointerDown))
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-4">
-    <div class="flex justify-end">
-      <UiButton variant="primary" size="lg" @press="openCreate">{{ VIEW_COPY.newTeam }}</UiButton>
+  <section class="flex min-w-0 flex-col gap-3">
+    <div v-if="!hideCreateButton" class="flex justify-end">
+      <UiCreateButton @press="openCreate">{{ VIEW_COPY.newTeam }}</UiCreateButton>
     </div>
 
-    <UiEmpty v-if="teams.length === 0" :title="VIEW_COPY.noTeams" />
-    <ul v-else class="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3 p-0">
-      <li v-for="team in teams" :key="team.id" class="flex min-w-0 flex-col rounded-md border border-line bg-surface transition-colors hover:bg-surface-2 motion-reduce:transition-none">
-        <div class="flex min-w-0 items-center gap-2 px-4 pt-4">
+    <UiEmpty v-if="teams.length === 0" :title="VIEW_COPY.noTeams">
+      <template #action>
+        <UiButton variant="primary" size="sm" @press="openCreate">
+          <UiIcon :icon="Plus" :size="14" />
+          <span>{{ VIEW_COPY.newTeam }}</span>
+        </UiButton>
+      </template>
+    </UiEmpty>
+    <ul v-else class="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2.5 p-0">
+      <li
+        v-for="team in teams"
+        :key="team.id"
+        class="group flex min-w-0 flex-col rounded-md border border-line bg-surface transition-[border-color,box-shadow,background-color] duration-150 hover:border-graphite-soft hover:shadow-paper motion-reduce:transition-none"
+      >
+        <div class="flex min-w-0 items-center gap-2 px-3 pt-2.5">
           <button type="button" class="min-w-0 flex-1 cursor-pointer truncate text-left text-control font-semibold text-ink" @click="emit('open', team.id)">
             {{ team.name }}
           </button>
           <div class="relative shrink-0" data-team-menu>
-          <UiButton variant="quiet" size="sm" :aria-label="VIEW_COPY.teamMenu" :title="VIEW_COPY.teamMenu" @press="toggleMenu(team.id)">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              <path v-for="path in ELLIPSIS_PATHS" :key="path" :d="path" />
-            </svg>
-          </UiButton>
-          <div
-            v-if="openMenuId === team.id"
-            role="menu"
-            class="absolute right-0 top-full z-20 mt-1 flex min-w-40 flex-col gap-0.5 rounded-md border border-line bg-surface p-1 shadow-paper"
-          >
-            <button
-              type="button"
-              role="menuitem"
-              class="cursor-pointer rounded-md px-3 py-2 text-left text-control text-ink hover:bg-hover"
-              @click="openEdit(team)"
+            <UiButton variant="quiet" size="sm" class="px-1.5" :aria-label="VIEW_COPY.teamMenu" :title="VIEW_COPY.teamMenu" @press="toggleMenu(team.id)">
+              <UiIcon :icon="MoreHorizontal" :size="15" />
+            </UiButton>
+            <div
+              v-if="openMenuId === team.id"
+              role="menu"
+              class="absolute right-0 top-full z-20 mt-1 flex min-w-36 flex-col gap-0.5 rounded-md border border-line bg-surface p-1 shadow-paper"
             >
-              {{ VIEW_COPY.editTeam }}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              class="cursor-pointer rounded-md px-3 py-2 text-left text-control text-danger hover:bg-hover"
-              @click="openDelete(team)"
-            >
-              {{ VIEW_COPY.removeTeam }}
-            </button>
-          </div>
+              <button
+                type="button"
+                role="menuitem"
+                class="cursor-pointer rounded-sm px-2.5 py-1.5 text-left text-caption text-ink hover:bg-hover"
+                @click="openEdit(team)"
+              >
+                {{ VIEW_COPY.editTeam }}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="cursor-pointer rounded-sm px-2.5 py-1.5 text-left text-caption text-danger hover:bg-hover"
+                @click="openDelete(team)"
+              >
+                {{ VIEW_COPY.removeTeam }}
+              </button>
+            </div>
           </div>
         </div>
-        <button type="button" class="flex min-w-0 cursor-pointer flex-col gap-3 p-4 text-left" @click="emit('open', team.id)">
+        <button type="button" class="flex min-w-0 flex-1 cursor-pointer flex-col gap-2.5 px-3 pb-3 pt-2 text-left" @click="emit('open', team.id)">
           <TeamFlowThumb :draft="peekFlowDraft(team.id)" />
-          <span class="flex flex-wrap gap-x-3 gap-y-1 text-small text-muted">
-            <span>{{ leaderLabel(team.leaderAgent) }}</span>
-            <span>{{ agentCountLabel(flowAgentsOf(team.id).length) }}</span>
-          </span>
-          <span class="flex flex-wrap gap-1">
+          <div class="flex items-center justify-between gap-2 text-meta text-muted">
+            <span class="truncate">{{ leaderLabel(team.leaderAgent) }}</span>
+            <span class="shrink-0 tabular-nums">{{ agentCountLabel(flowAgentsOf(team.id).length) }}</span>
+          </div>
+          <span v-if="flowAgentsOf(team.id).length > 0" class="flex flex-wrap gap-1">
             <span v-for="agent in flowAgentsOf(team.id)" :key="agent" :title="roster.nameOf(agent)" class="inline-flex">
               <AgentPortrait :who="agent" :size="AVATAR_SIZE" />
             </span>

@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { ArrowLeftRight, Check, Folder, FolderKanban, FolderPlus, Inbox, MoreHorizontal, Pin, Plus, Search, Settings, Terminal, Trash2 } from 'lucide-vue-next'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { Check, ChevronDown, Folder, FolderKanban, FolderPlus, Inbox, MoreHorizontal, Pin, Search, Settings, Terminal, Trash2 } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import {
   PAGE_LABELS,
   PROJECT_LIST_PAGE,
-  projectToolsFor,
   RAIL_COLLAPSED_WIDTH,
   RAIL_EXPANDED_WIDTH,
+  VISIBLE_PROJECT_TOOLS,
   VISIBLE_WORKSPACE_ITEMS,
-  isProjectPage,
   type AppPage,
 } from './railNav'
 import { useNavigation } from './useNavigation'
@@ -33,6 +32,7 @@ import { useDecisions } from '../features/decisions/useDecisions'
 import { useLogs } from '../features/team/useLogs'
 import { PROJECTS_SECTION_TITLE } from '../features/settings/configuracoesSample'
 import { useConsole } from '../features/console/useConsole'
+import GlobalWorkSidebar from '../features/workHub/GlobalWorkSidebar.vue'
 
 const NEW_PROJECT_PAGE: AppPage = 'novo-projeto'
 const consoleStore = useConsole()
@@ -122,11 +122,7 @@ const ICON_SIZE = 14
 const SEARCH_SHORTCUT = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘K' : 'Ctrl+K'
 const TERMINAL_SHORTCUT = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘`' : 'Ctrl+`'
 const LABEL = 'overflow-hidden text-ellipsis text-caption'
-const PROJECT_LABEL = 'overflow-hidden text-ellipsis text-caption font-semibold text-ink'
 const RAIL_MOTION = 'duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]'
-const SUBLIST = `grid transition-[grid-template-rows,opacity] ${RAIL_MOTION}`
-const SUBLIST_OPEN = 'grid-rows-[1fr] opacity-100'
-const SUBLIST_CLOSED = 'grid-rows-[0fr] opacity-0'
 
 const { t } = useI18n()
 const navigation = useNavigation()
@@ -144,19 +140,9 @@ const workspaceTree = useWorkspaceTree()
 const feed = useFeed()
 const decisions = useDecisions()
 const logs = useLogs()
-const compactWorkspaceItems = computed(() =>
-  VISIBLE_WORKSPACE_ITEMS.filter((item) => item.page !== 'inbox' && item.page !== 'projetos'),
-)
 const inboxBadgeCount = computed(() => decisions.cards.length + logs.unreadCount)
-const openProject = ref<string | null>(projectsStore.selected?.name ?? null)
-watch(
-  () => projectsStore.selected?.name ?? null,
-  (name) => {
-    openProject.value = name
-  },
-)
 const itemSize = computed(() => [ITEM, expanded.value && ITEM_EXPANDED_PAD])
-const hasSingleProject = computed(() => projectsStore.projects.length === 1)
+const selectedProject = computed(() => projectsStore.selected)
 const visibleRailProjects = computed(() => {
   return [...projectsStore.projects].sort((a, b) => {
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
@@ -203,8 +189,15 @@ function closeSwitcher(restoreFocus = false): void {
 
 function onSwitcherPointerDown(event: PointerEvent): void {
   if (!switcherOpen.value) return
-  const target = event.target as Node | null
-  if (target && (switcherMenuRef.value?.contains(target) || switcherTriggerRef.value?.contains(target))) return
+  const target = event.target as HTMLElement | null
+  if (
+    target &&
+    (switcherMenuRef.value?.contains(target) ||
+      switcherTriggerRef.value?.contains(target) ||
+      target.closest('[data-testid="rail-project-switcher-top"]'))
+  ) {
+    return
+  }
   closeSwitcher()
 }
 
@@ -254,7 +247,16 @@ onUnmounted(() => {
 
 async function pickProjectFromSwitcher(project: Project): Promise<void> {
   closeSwitcher()
-  await enterProject(project)
+  try {
+    if (projectsStore.selected?.id !== project.id) {
+      await projectsStore.select(project.id)
+    }
+    if (navigation.page === NEW_PROJECT_PAGE) {
+      navigation.goTo(PROJECT_LIST_PAGE)
+    }
+  } catch (cause) {
+    feed.feed.push({ type: 'error', message: cause instanceof Error ? cause.message : String(cause) })
+  }
 }
 
 function canPinProject(project: Project): boolean {
@@ -284,52 +286,8 @@ const terminalsTabActive = computed(() => ptyTerminals.workspaceOpen && !ptyTerm
 
 function isActive(page: AppPage) {
   if (terminalsTabActive.value || workspaceTree.isEditorPageActive) return false
+  if (page === 'work-hub' && railPage.value === 'conversas') return true
   return page === railPage.value
-}
-
-function isOpen(projectName: string) {
-  return hasSingleProject.value || openProject.value === projectName
-}
-
-function isActiveSubpage(projectName: string, page: AppPage) {
-  return isOpen(projectName) && isActive(page)
-}
-
-function groupId(projectName: string) {
-  return `rail-projeto-${projectName}`
-}
-
-async function enterProject(project: Project) {
-  try {
-    await navigation.enterProject(project)
-  } catch (cause) {
-    feed.feed.push({ type: 'error', message: cause instanceof Error ? cause.message : String(cause) })
-  }
-}
-
-async function openProjectSubpage(project: Project, page: AppPage) {
-  try {
-    if (projectsStore.selected?.id !== project.id) {
-      await projectsStore.select(project.id)
-    }
-    openProject.value = project.name
-    navigation.goTo(page)
-  } catch (cause) {
-    feed.feed.push({ type: 'error', message: cause instanceof Error ? cause.message : String(cause) })
-  }
-}
-
-function toggleProject(project: Project) {
-  if (projectsStore.selected?.id === project.id && !isProjectPage(navigation.page)) {
-    openProject.value = project.name
-    navigation.goTo(navigation.rememberedPage(project.id))
-  } else if (isOpen(project.name) && !hasSingleProject.value) {
-    openProject.value = null
-  } else if (projectsStore.selected?.id === project.id) {
-    openProject.value = project.name
-  } else {
-    void enterProject(project)
-  }
 }
 </script>
 
@@ -383,8 +341,9 @@ function toggleProject(project: Project) {
       </button>
       <button
         type="button"
-        :class="[HEADER_ICON_BTN, 'size-7', isActive('projetos') || switcherOpen ? 'bg-surface-2 text-ink' : '']"
-        :aria-label="PAGE_LABELS.projetos"
+        data-testid="rail-project-switcher-top"
+        :class="[HEADER_ICON_BTN, 'size-7', switcherOpen ? 'bg-surface-2 text-ink' : '']"
+        :aria-label="t('app.topBar.switchProject')"
         :title="PAGE_LABELS.projetos"
         aria-haspopup="menu"
         :aria-expanded="switcherOpen"
@@ -394,27 +353,104 @@ function toggleProject(project: Project) {
       </button>
     </div>
 
-    <button
-      v-else
-      type="button"
-      data-testid="rail-global-search"
-      :class="[itemSize, ITEM_OFF, 'shrink-0']"
-      :aria-label="`${t('nav.search')} (${SEARCH_SHORTCUT})`"
-      :title="`${t('nav.search')} (${SEARCH_SHORTCUT})`"
-      @click="globalSearch.openDialog()"
-    >
-      <span :class="ICON_BOX">
-        <UiIcon class="flex-none" :icon="Search" :size="ICON_SIZE" />
-      </span>
-    </button>
+    <div v-else class="flex flex-col items-center gap-0.5 shrink-0">
+      <button
+        type="button"
+        data-testid="rail-project-switcher-top"
+        :class="[itemSize, ITEM_OFF, switcherOpen && 'bg-surface-2 text-ink']"
+        :aria-label="t('app.topBar.switchProject')"
+        :title="PAGE_LABELS.projetos"
+        aria-haspopup="menu"
+        :aria-expanded="switcherOpen"
+        @click="toggleProjectSwitcher($event)"
+      >
+        <span :class="ICON_BOX">
+          <UiIcon class="flex-none" :icon="FolderKanban" :size="ICON_SIZE" />
+        </span>
+      </button>
+      <button
+        type="button"
+        data-testid="rail-global-search"
+        :class="[itemSize, ITEM_OFF, 'shrink-0']"
+        :aria-label="`${t('nav.search')} (${SEARCH_SHORTCUT})`"
+        :title="`${t('nav.search')} (${SEARCH_SHORTCUT})`"
+        @click="globalSearch.openDialog()"
+      >
+        <span :class="ICON_BOX">
+          <UiIcon class="flex-none" :icon="Search" :size="ICON_SIZE" />
+        </span>
+      </button>
+    </div>
+
+    <div v-if="expanded" class="flex min-h-0 w-full flex-1 flex-col gap-1 overflow-hidden">
+      <div class="shrink-0">
+        <button
+          ref="switcherTriggerRef"
+          type="button"
+          data-testid="rail-project-switcher"
+          :class="[
+            itemSize,
+            'mb-0.5 w-full pr-1.5',
+            switcherOpen ? 'bg-surface-2 text-ink' : 'text-ink hover:bg-hover/70',
+          ]"
+          :aria-label="t('app.topBar.switchProject')"
+          :title="selectedProject ? `${t('app.topBar.switchProject')}: ${selectedProject.name}` : PAGE_LABELS.projetos"
+          aria-haspopup="menu"
+          :aria-expanded="switcherOpen"
+          @click="toggleProjectSwitcher($event)"
+        >
+          <span :class="ICON_BOX">
+            <ProjectIcon
+              v-if="selectedProject"
+              :icon="selectedProject.symbol"
+              :color="projectColorOf(selectedProject)"
+              :class="PROJECT_BADGE"
+            />
+            <UiIcon v-else class="flex-none text-muted" :icon="FolderKanban" :size="ICON_SIZE" />
+          </span>
+          <span class="min-w-0 flex-1 overflow-hidden text-ellipsis text-caption font-semibold text-ink">
+            {{ selectedProject ? selectedProject.name : t('nav.projects') }}
+          </span>
+          <ChevronDown class="size-3.5 shrink-0 text-faint" />
+        </button>
+
+        <nav
+          :aria-label="t('nav.workspace')"
+          :class="[GROUP, 'w-full']"
+          @keydown="onNavKeydown"
+        >
+          <button
+            v-for="item in VISIBLE_PROJECT_TOOLS"
+            :key="item.page"
+            type="button"
+            :class="[itemSize, isActive(item.page) ? ITEM_ON : ITEM_OFF]"
+            :aria-current="isActive(item.page) ? 'page' : undefined"
+            :aria-label="item.label"
+            :title="item.label"
+            @click="navigation.goTo(item.page)"
+          >
+            <span :class="ICON_BOX">
+              <UiIcon class="flex-none" :icon="item.icon" :size="ICON_SIZE" />
+            </span>
+            <span :class="LABEL">{{ item.label }}</span>
+            <UiHandLine :class="[RAIL_MARK_CLASSES, handReveal(isActive(item.page))]" />
+          </button>
+        </nav>
+      </div>
+
+      <div :class="SECTION_DIVIDER" class="my-1" aria-hidden="true" />
+
+      <GlobalWorkSidebar />
+    </div>
 
     <nav
+      v-else
       :aria-label="t('nav.workspace')"
-      :class="[GROUP, 'shrink-0', expanded && 'w-full']"
+      :class="[GROUP, 'min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden']"
       @keydown="onNavKeydown"
     >
       <button
-        v-for="item in (expanded ? compactWorkspaceItems : VISIBLE_WORKSPACE_ITEMS)"
+        v-for="item in VISIBLE_WORKSPACE_ITEMS"
         :key="item.page"
         type="button"
         :class="[itemSize, isActive(item.page) ? ITEM_ON : ITEM_OFF]"
@@ -426,135 +462,53 @@ function toggleProject(project: Project) {
         <span :class="ICON_BOX">
           <UiIcon class="flex-none" :icon="item.icon" :size="ICON_SIZE" />
         </span>
-        <span v-if="expanded" :class="LABEL">{{ item.label }}</span>
-        <UiHandLine v-if="expanded" :class="[RAIL_MARK_CLASSES, handReveal(isActive(item.page))]" />
         <span
-          v-if="item.page === 'inbox' && inboxBadgeCount > 0 && !expanded"
+          v-if="item.page === 'inbox' && inboxBadgeCount > 0"
           class="absolute top-1 right-1 grid min-w-3.5 place-items-center rounded-full bg-accent px-0.5 font-mono text-[9px] font-semibold text-accent-ink tabular-nums"
         >
           {{ inboxBadgeCount }}
         </span>
       </button>
-    </nav>
 
-    <div v-if="projectsStore.projects.length > 0 || projectsStore.loaded" :class="SECTION_DIVIDER" aria-hidden="true" />
-    <div v-if="expanded && projectsStore.loaded" class="flex w-full shrink-0 items-center justify-between px-1.5">
-      <span class="text-tiny font-semibold tracking-wider text-faint uppercase">{{ t('nav.projects') }}</span>
-      <div class="flex items-center gap-0.5">
-        <button
-          ref="switcherTriggerRef"
-          type="button"
-          data-testid="rail-project-switcher"
-          :class="HEADER_ICON_BTN"
-          :aria-label="t('app.topBar.switchProject')"
-          :aria-expanded="switcherOpen"
-          :title="t('app.topBar.switchProject')"
-          @click="toggleProjectSwitcher"
-        >
-          <UiIcon :icon="ArrowLeftRight" :size="13" />
-        </button>
-        <button
-          type="button"
-          :class="HEADER_ICON_BTN"
-          :aria-label="PAGE_LABELS[NEW_PROJECT_PAGE]"
-          :title="PAGE_LABELS[NEW_PROJECT_PAGE]"
-          @click="navigation.goTo(NEW_PROJECT_PAGE)"
-        >
-          <UiIcon :icon="Plus" :size="14" />
-        </button>
-      </div>
-    </div>
-    <nav
-      v-if="projectsStore.projects.length > 0"
-      :aria-label="t('nav.projects')"
-      :class="[GROUP, 'min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', expanded && 'w-full']"
-      @keydown="onNavKeydown"
-    >
-      <template v-for="(project, index) in visibleRailProjects" :key="project.id">
-        <div v-if="index > 0" class="my-0.5 h-px w-full shrink-0 bg-line/60" aria-hidden="true" />
-        <div
-          class="flex flex-col rounded-md transition-colors"
-          :class="isOpen(project.name) ? 'border border-line/70 bg-surface/75 p-0.5' : undefined"
-        >
-        <div class="group/proj relative flex items-center">
-          <button
-            type="button"
-            :class="[itemSize, ITEM_OFF, isOpen(project.name) && 'bg-surface-2/70', expanded && 'w-full', expanded && canPinProject(project) && 'pr-7']"
-            :aria-label="project.name"
-            :aria-expanded="isOpen(project.name)"
-            :aria-controls="groupId(project.name)"
-            :title="project.name"
-            @click="toggleProject(project)"
-          >
-            <span :class="ICON_BOX">
-              <ProjectIcon :icon="project.symbol" :color="projectColorOf(project)" :class="PROJECT_BADGE" />
-            </span>
-            <span v-if="expanded" :class="PROJECT_LABEL">{{ project.name }}</span>
-          </button>
-          <button
-            v-if="expanded && canPinProject(project)"
-            type="button"
-            data-testid="rail-project-pin"
-            :disabled="pinBusyId === project.id"
-            :class="[
-              'absolute right-1 grid size-5.5 place-items-center rounded-sm transition-opacity',
-              INK_FOCUS_CLASSES,
-              project.pinned
-                ? 'text-accent opacity-100 hover:bg-hover'
-                : 'text-faint opacity-0 group-hover/proj:opacity-100 focus-visible:opacity-100 hover:bg-hover hover:text-ink',
-            ]"
-            :aria-label="project.pinned ? t('nav.unpinProject', { name: project.name }) : t('nav.pinProject', { name: project.name })"
-            :title="project.pinned ? t('nav.unpinProject', { name: project.name }) : t('nav.pinProject', { name: project.name })"
-            :aria-pressed="project.pinned"
-            @click.stop="togglePinProject(project)"
-          >
-            <UiIcon :icon="Pin" :size="12" />
-          </button>
-        </div>
-        <div
-          :id="groupId(project.name)"
-          :class="[SUBLIST, isOpen(project.name) ? SUBLIST_OPEN : SUBLIST_CLOSED]"
-          :inert="!isOpen(project.name)"
-        >
-          <div class="flex min-h-0 flex-col gap-px overflow-hidden pl-0.5">
-            <div class="mx-2 my-0.5 h-px bg-line/60" aria-hidden="true" />
-            <button
-              v-for="item in projectToolsFor(project.id === projectsStore.selected?.id && workspaceTree.hasGit)"
-              :key="item.page"
-              type="button"
-              :class="[itemSize, isActiveSubpage(project.name, item.page) ? ITEM_ON : ITEM_OFF]"
-              :aria-current="isActiveSubpage(project.name, item.page) ? 'page' : undefined"
-              :aria-label="item.label"
-              :title="item.label"
-              @click="openProjectSubpage(project, item.page)"
-            >
-              <span :class="ICON_BOX">
-                <UiIcon class="flex-none" :icon="item.icon" :size="ICON_SIZE" />
-              </span>
-              <span v-if="expanded" :class="LABEL">{{ item.label }}</span>
-              <UiHandLine v-if="expanded" :class="[RAIL_MARK_CLASSES, handReveal(isActiveSubpage(project.name, item.page))]" />
-            </button>
-          </div>
-        </div>
-        </div>
-      </template>
+      <div :class="SECTION_DIVIDER" aria-hidden="true" />
+
+      <button
+        ref="switcherTriggerRef"
+        type="button"
+        data-testid="rail-project-switcher"
+        :class="[itemSize, 'mb-0.5', switcherOpen ? 'bg-surface-2 text-ink' : 'text-ink hover:bg-hover/70']"
+        :aria-label="t('app.topBar.switchProject')"
+        :title="selectedProject ? `${t('app.topBar.switchProject')}: ${selectedProject.name}` : PAGE_LABELS.projetos"
+        aria-haspopup="menu"
+        :aria-expanded="switcherOpen"
+        @click="toggleProjectSwitcher($event)"
+      >
+        <span :class="ICON_BOX">
+          <ProjectIcon
+            v-if="selectedProject"
+            :icon="selectedProject.symbol"
+            :color="projectColorOf(selectedProject)"
+            :class="PROJECT_BADGE"
+          />
+          <UiIcon v-else class="flex-none text-muted" :icon="FolderKanban" :size="ICON_SIZE" />
+        </span>
+      </button>
+
+      <button
+        v-for="item in VISIBLE_PROJECT_TOOLS"
+        :key="item.page"
+        type="button"
+        :class="[itemSize, isActive(item.page) ? ITEM_ON : ITEM_OFF]"
+        :aria-current="isActive(item.page) ? 'page' : undefined"
+        :aria-label="item.label"
+        :title="item.label"
+        @click="navigation.goTo(item.page)"
+      >
+        <span :class="ICON_BOX">
+          <UiIcon class="flex-none" :icon="item.icon" :size="ICON_SIZE" />
+        </span>
+      </button>
     </nav>
-    <div v-else class="min-h-0 flex-1">
-      <nav v-if="projectsStore.loaded" :aria-label="t('nav.projects')" :class="[GROUP, 'shrink-0', expanded && 'w-full']">
-        <button
-          type="button"
-          :class="[itemSize, ITEM_OFF]"
-          :aria-label="PAGE_LABELS[NEW_PROJECT_PAGE]"
-          :title="PAGE_LABELS[NEW_PROJECT_PAGE]"
-          @click="navigation.goTo(NEW_PROJECT_PAGE)"
-        >
-          <span :class="ICON_BOX">
-            <UiIcon class="flex-none" :icon="Plus" :size="ICON_SIZE" />
-          </span>
-          <span v-if="expanded" :class="LABEL">{{ PAGE_LABELS[NEW_PROJECT_PAGE] }}</span>
-        </button>
-      </nav>
-    </div>
     </div>
 
     <div class="mt-auto flex shrink-0 flex-col items-start gap-0.5 px-2 pb-2.5 pt-1" :class="expanded && 'w-full'">
@@ -613,7 +567,7 @@ function toggleProject(project: Project) {
       role="menu"
       data-testid="rail-project-switcher-menu"
       :style="switcherStyle"
-      class="fixed z-60 flex w-64 flex-col overflow-hidden rounded-md border-[1.5px] border-ink/85 bg-surface shadow-paper"
+      class="fixed z-60 flex w-64 flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper"
       @keydown="onSwitcherMenuKeydown"
     >
       <div class="flex items-center gap-2 border-b border-line bg-paper/80 px-2.5 py-2">

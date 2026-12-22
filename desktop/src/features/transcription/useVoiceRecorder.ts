@@ -41,10 +41,10 @@ export function insertDictationText(
   }
 }
 
-const STREAM_INTERVAL_MS = 1200
-const MIN_CHUNK_SAMPLES = TARGET_SAMPLE_RATE * 0.45 // 450 ms
-const MAX_WINDOW_SAMPLES = TARGET_SAMPLE_RATE * 8 // 8 s before committing
-const PAUSE_COMMIT_MS = 850
+const STREAM_INTERVAL_MS = 650
+const MIN_CHUNK_SAMPLES = TARGET_SAMPLE_RATE * 0.35 // 350 ms
+const MAX_WINDOW_SAMPLES = TARGET_SAMPLE_RATE * 5 // 5 s before committing
+const PAUSE_COMMIT_MS = 500
 const SPEECH_RMS_THRESHOLD = 0.0025
 const MIN_FINAL_SAMPLES = Math.floor(TARGET_SAMPLE_RATE * 0.2)
 const SCRIPT_BUFFER_SIZE = 4096

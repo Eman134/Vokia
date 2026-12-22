@@ -20,12 +20,12 @@ import RoleDialog from './RoleDialog.vue'
 import type { Role } from './rolesApi'
 import { useRoles } from './useRoles'
 
-const LIST_CLASSES = 'flex w-full min-w-0 flex-col gap-2.5 rounded-md bg-surface p-4'
+const LIST_CLASSES = 'flex w-full min-w-0 flex-col gap-2 rounded-md border border-line bg-surface p-3'
 const FICHA_CLASSES =
-  'flex w-full min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-4 @3xl/page:sticky @3xl/page:top-0'
-const ROW_BASE_CLASSES = 'flex cursor-pointer flex-col gap-0.5 rounded-md border-[1.5px] px-3 py-2 text-left'
+  'flex w-full min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-3.5 @3xl/page:sticky @3xl/page:top-0'
+const ROW_BASE_CLASSES = 'flex cursor-pointer flex-col gap-0.5 rounded-md border-[1.5px] px-2.5 py-1.5 text-left transition-colors'
 const ROW_ACTIVE_CLASSES = HAND_SELECTED_CLASSES
-const ROW_INACTIVE_CLASSES = 'border-transparent hover:bg-hover'
+const ROW_INACTIVE_CLASSES = 'border-transparent hover:border-line/70 hover:bg-surface-2/70'
 const NAME_CLASSES = 'truncate text-control font-semibold text-ink'
 const COLUMNS_CLASSES =
   'grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-4 overflow-y-auto pb-16 @3xl/page:grid-cols-[minmax(0,1fr)_minmax(0,360px)] @5xl/page:grid-cols-[minmax(0,1fr)_minmax(0,440px)]'
@@ -76,19 +76,24 @@ async function removeSelected(): Promise<void> {
 <template>
   <div :class="COLUMNS_CLASSES">
     <div :class="LIST_CLASSES">
-      <UiCreateButton class="self-start" @press="dialog = {}">{{ NEW_ROLE_LABEL }}</UiCreateButton>
-      <p v-if="roles.roles.length === 0" class="text-caption text-muted">{{ NO_ROLES_TEXT }}</p>
-      <button
-        v-for="role in roles.roles"
-        :key="role.id"
-        type="button"
-        :class="[ROW_BASE_CLASSES, selected?.id === role.id ? ROW_ACTIVE_CLASSES : ROW_INACTIVE_CLASSES]"
-        :aria-pressed="selected?.id === role.id"
-        @click="selectedId = role.id"
-      >
-        <b :class="NAME_CLASSES">{{ role.name }}</b>
-        <span class="truncate text-caption text-muted">{{ role.description || ROLE_EMPTY_DESCRIPTION }}</span>
-      </button>
+      <div class="flex items-center justify-between gap-2 border-b border-line/70 pb-2">
+        <span class="px-1 text-tiny font-semibold uppercase tracking-wider text-muted">{{ roles.roles.length }}</span>
+        <UiCreateButton @press="dialog = {}">{{ NEW_ROLE_LABEL }}</UiCreateButton>
+      </div>
+      <p v-if="roles.roles.length === 0" class="py-4 text-center text-caption text-muted">{{ NO_ROLES_TEXT }}</p>
+      <div v-else class="grid grid-cols-1 gap-1.5 @lg/page:grid-cols-2">
+        <button
+          v-for="role in roles.roles"
+          :key="role.id"
+          type="button"
+          :class="[ROW_BASE_CLASSES, selected?.id === role.id ? ROW_ACTIVE_CLASSES : ROW_INACTIVE_CLASSES]"
+          :aria-pressed="selected?.id === role.id"
+          @click="selectedId = role.id"
+        >
+          <b :class="NAME_CLASSES">{{ role.name }}</b>
+          <span class="truncate text-caption text-muted">{{ role.description || ROLE_EMPTY_DESCRIPTION }}</span>
+        </button>
+      </div>
     </div>
 
     <aside v-if="selected" :class="FICHA_CLASSES">

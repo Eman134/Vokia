@@ -101,6 +101,8 @@ const voice = useComposerVoice(draftState)
 const inline = useInlineAttachments({ draft, placeCaret, attachments: props.attachments, field: inputRef, disabled: () => false })
 const highlightSegments = useHighlightSegments(draft, props.attachments)
 const { placeholder, recipient } = useBarPlaceholder(() => props.railPage, recipientPicker.spans)
+// O corretor do navegador sublinharia o rótulo dos chips.
+const hasChips = computed(() => highlightSegments.value.some((segment) => segment.kind !== 'text'))
 const composerHidden = computed(() => !props.interacting || (props.inlinePermission && draft.value === ''))
 const showDeliveryToggle = computed(() => {
   const trimmed = draft.value.trim()
@@ -270,6 +272,7 @@ defineExpose({ isFocused, selectRecipient: recipientPicker.select })
         :aria-controls="menuOpen && menus.menuCount.value > 0 ? menus.listboxId : undefined"
         :aria-activedescendant="menus.activeOptionId.value"
         :class="INPUT_CLASSES"
+        :spellcheck="!hasChips"
         :placeholder="voice.voice.liveWords.value.length > 0 ? '' : placeholder"
         :disabled="locked"
         @keydown="menus.onKeydown"

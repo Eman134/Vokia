@@ -3,11 +3,14 @@ pub const SESSION_RECOVERY_LIMIT: u32 = 2;
 use crate::claude::TurnUsage;
 
 pub const SESSION_ROTATE_MESSAGES: u32 = 30;
+// Cada chamada relê o contexto inteiro; acima disso o pacote de passagem sai mais barato que seguir na mesma sessão,
+// mesmo quando a janela do modelo ainda comporta mais.
+pub const SESSION_ROTATE_CONTEXT_TOKENS: u64 = 150_000;
 const PERCENT_SCALE: u64 = 100;
 // Estimativa só para mostrar o tamanho do pacote de passagem; a contagem real é a do provedor.
 pub const CHARS_PER_TOKEN: usize = 4;
 
-// Quanto da janela de contexto a última chamada ocupou; sem janela informada pelo provedor, só vale a regra por mensagens.
+// Quanto da janela de contexto a última chamada ocupou; sem janela informada pelo provedor, não há percentual.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ContextLoad {
     pub tokens: u64,
@@ -31,6 +34,7 @@ impl ContextLoad {
 // Uma só decisão para os dois pontos que rotacionam: abrir sessão nova e montar o pacote de passagem.
 pub fn rotation_due(messages: u32, load: &ContextLoad, compact_percent: Option<u8>) -> bool {
     messages >= SESSION_ROTATE_MESSAGES
+        || load.tokens >= SESSION_ROTATE_CONTEXT_TOKENS
         || compact_percent.is_some_and(|limit| {
             load.percent()
                 .is_some_and(|used| used >= u64::from(limit))

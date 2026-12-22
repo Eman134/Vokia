@@ -110,7 +110,7 @@ function viewInArtifacts(): void {
       >
         <header class="flex min-w-0 items-start gap-3 pr-10">
           <div class="flex min-w-0 flex-col gap-0.5">
-            <h2 class="truncate text-control font-semibold text-ink">{{ artifact.title }}</h2>
+            <h2 class="truncate text-control font-bold text-ink">{{ artifact.title }}</h2>
             <p v-if="artifact.summary" class="line-clamp-2 text-meta text-muted">{{ artifact.summary }}</p>
           </div>
           <UiCloseButton ref="closeButton" class="absolute right-3 top-3" @press="close" />

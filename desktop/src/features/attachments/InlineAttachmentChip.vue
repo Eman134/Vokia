@@ -1,55 +1,51 @@
 <script setup lang="ts">
-import { attachmentIconPath } from './attachmentBlock'
-import UiIcon from '../../ui/UiIcon.vue'
+import { useI18n } from 'vue-i18n'
+import { CHIP_TONE_CLASSES, COMPOSER_CHIP_CLASSES } from '../team/mentionChips'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 
-defineProps<{
+const props = defineProps<{
   attachmentId: string
   name: string
-  markerText: string
-  previewSrc?: string | null
+  previewable: boolean
 }>()
 
 const emit = defineEmits<{
   expand: [id: string]
   remove: [id: string, name: string]
 }>()
+
+const { t } = useI18n()
+
+function expand(): void {
+  if (props.previewable) emit('expand', props.attachmentId)
+}
 </script>
 
 <template>
-  <span :data-attachment-inline="attachmentId" class="relative inline-block align-baseline">
-    <!-- Mantém exatamente a largura do marcador `[nome]` no espelho para não desalinhar o cursor. -->
-    <span class="invisible select-none">{{ markerText }}</span>
-    <span
-      class="pointer-events-auto absolute inset-y-0.5 inset-x-0 z-10 inline-flex items-center gap-1 rounded-full bg-surface px-1.5 text-caption text-ink shadow-seg"
+  <!-- O texto tem a mesma largura do marcador `[nome]` do campo; o botão de remover flutua sem ocupar espaço. -->
+  <span :data-attachment-inline="attachmentId" :class="[COMPOSER_CHIP_CLASSES, CHIP_TONE_CLASSES.attachment, 'group pointer-events-auto relative']"
+    ><span class="text-transparent">[</span
+    ><span
+      :role="previewable ? 'button' : undefined"
+      :tabindex="previewable ? 0 : undefined"
+      :class="previewable ? ['cursor-zoom-in underline decoration-dotted underline-offset-2', INK_FOCUS_CLASSES] : ''"
+      :title="previewable ? t('attachments.inline.expand', { name }) : name"
+      @mousedown.prevent
+      @click.stop="expand"
+      @keydown.enter.prevent="expand"
+      >{{ name }}</span
+    ><span class="text-transparent">]</span
+    ><button
+      type="button"
+      :aria-label="t('attachments.inline.remove', { name })"
+      :class="[
+        'absolute -top-1.5 -right-1.5 flex size-3.5 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-tiny leading-none text-muted opacity-0 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100',
+        INK_FOCUS_CLASSES,
+      ]"
+      @mousedown.prevent
+      @click.stop="emit('remove', attachmentId, name)"
     >
-      <button
-        v-if="previewSrc"
-        type="button"
-        class="flex min-w-0 flex-1 cursor-zoom-in items-center gap-1 rounded-full hover:text-accent"
-        :class="INK_FOCUS_CLASSES"
-        :aria-label="`Ampliar ${name}`"
-        :title="name"
-        @mousedown.prevent
-        @click.stop="emit('expand', attachmentId)"
-      >
-        <img :src="previewSrc" :alt="name" class="size-3.5 shrink-0 rounded-sm object-cover" />
-        <span class="min-w-0 truncate">{{ name }}</span>
-      </button>
-      <span v-else class="flex min-w-0 flex-1 items-center gap-1" :title="name">
-        <UiIcon :path="attachmentIconPath(name)" class="size-3 shrink-0 text-muted" />
-        <span class="min-w-0 truncate">{{ name }}</span>
-      </span>
-      <button
-        type="button"
-        :aria-label="`Remover ${name}`"
-        class="flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-hover hover:text-ink"
-        :class="INK_FOCUS_CLASSES"
-        @mousedown.prevent
-        @click.stop="emit('remove', attachmentId, name)"
-      >
-        ×
-      </button>
-    </span>
-  </span>
+      ×
+    </button></span
+  >
 </template>

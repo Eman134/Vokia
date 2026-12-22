@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SELECTED_CHOICE_CLASSES } from '../../ui/handDrawn'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ProjectIcon from './ProjectIcon.vue'
@@ -174,7 +175,7 @@ function clearCustomImage() {
       role="dialog"
       :aria-label="t('projects.avatar.popoverLabel')"
       :class="[
-        'absolute top-full z-40 mt-2 w-72 rounded-md border border-line bg-surface p-3 shadow-bar',
+        'absolute top-full z-40 mt-2 w-72 rounded-md border border-line bg-surface p-3 shadow-paper',
         align === 'right' ? 'right-0' : 'left-0',
       ]"
       data-testid="project-avatar-popover"
@@ -228,7 +229,7 @@ function clearCustomImage() {
             :key="key"
             type="button"
             class="grid size-7 cursor-pointer place-items-center rounded-md border transition-colors"
-            :class="symbol === key ? 'border-accent bg-accent-soft text-ink' : 'border-transparent text-muted hover:bg-surface-2 hover:text-ink'"
+            :class="symbol === key ? SELECTED_CHOICE_CLASSES : 'border-transparent text-muted hover:bg-surface-2 hover:text-ink'"
             :title="PROJECT_ICONS[key].label"
             :aria-label="PROJECT_ICONS[key].label"
             @click="selectIcon(key)"

@@ -238,60 +238,7 @@ pub async fn send_ephemeral_turn(
     prompt.push_str(&format!("Usuário: {clean_text}"));
 
     let exec_mode = execution_mode.as_deref().unwrap_or("auto");
-    let mut args = Vec::<String>::new();
-    match provider_id.as_str() {
-        "codex" => {
-            args.push("exec".to_string());
-            if exec_mode == "bypass" {
-                args.push("--dangerously-bypass-approvals-and-sandbox".to_string());
-            } else if exec_mode == "auto" {
-                args.push("--full-auto".to_string());
-            }
-            if let Some(m) = chosen_model.as_deref() {
-                args.push("--model".to_string());
-                args.push(m.to_string());
-            }
-            args.push(prompt);
-        }
-        "gemini" | "gemini-cli" => {
-            if exec_mode == "bypass" {
-                args.push("--yolo".to_string());
-            } else if exec_mode == "auto" {
-                args.push("--approval-mode".to_string());
-                args.push("auto_edit".to_string());
-            }
-            if let Some(m) = chosen_model.as_deref() {
-                args.push("-m".to_string());
-                args.push(m.to_string());
-            }
-            args.push("-p".to_string());
-            args.push(prompt);
-        }
-        "opencode" => {
-            args.push("run".to_string());
-            if let Some(m) = chosen_model.as_deref() {
-                args.push("-m".to_string());
-                args.push(m.to_string());
-            }
-            args.push(prompt);
-        }
-        _ => {
-            args.push("-p".to_string());
-            let perm_mode = match exec_mode {
-                "planejamento" => "plan",
-                "manual" => "default",
-                "bypass" => "bypassPermissions",
-                _ => "acceptEdits",
-            };
-            args.push("--permission-mode".to_string());
-            args.push(perm_mode.to_string());
-            if let Some(m) = chosen_model.as_deref() {
-                args.push("--model".to_string());
-                args.push(m.to_string());
-            }
-            args.push(prompt);
-        }
-    }
+    let args = build_ephemeral_cli_args(&provider_id, exec_mode, chosen_model.as_deref(), prompt);
 
     let output = tokio::process::Command::new(&command_name)
         .args(&args)
@@ -343,6 +290,88 @@ pub async fn send_ephemeral_turn(
     }
 }
 
+fn build_ephemeral_cli_args(
+    provider_id: &str,
+    exec_mode: &str,
+    chosen_model: Option<&str>,
+    prompt: String,
+) -> Vec<String> {
+    let mut args = Vec::<String>::new();
+    match provider_id {
+        "codex" => {
+            args.push("exec".to_string());
+            if exec_mode == "bypass" {
+                args.push("--dangerously-bypass-approvals-and-sandbox".to_string());
+            } else if exec_mode == "auto" {
+                args.push("--full-auto".to_string());
+            }
+            if let Some(m) = chosen_model {
+                args.push("--model".to_string());
+                args.push(m.to_string());
+            }
+            args.push(prompt);
+        }
+        "antigravity" | "agy" => {
+            if exec_mode == "bypass" {
+                args.push("--dangerously-skip-permissions".to_string());
+            } else {
+                args.push("--sandbox".to_string());
+                args.push("--mode".to_string());
+                let agy_mode = match exec_mode {
+                    "planejamento" | "manual" => "plan",
+                    _ => "accept-edits",
+                };
+                args.push(agy_mode.to_string());
+            }
+            if let Some(m) = chosen_model {
+                args.push("--model".to_string());
+                args.push(m.to_string());
+            }
+            args.push("-p".to_string());
+            args.push(prompt);
+        }
+        "gemini" | "gemini-cli" => {
+            if exec_mode == "bypass" {
+                args.push("--yolo".to_string());
+            } else if exec_mode == "auto" {
+                args.push("--approval-mode".to_string());
+                args.push("auto_edit".to_string());
+            }
+            if let Some(m) = chosen_model {
+                args.push("-m".to_string());
+                args.push(m.to_string());
+            }
+            args.push("-p".to_string());
+            args.push(prompt);
+        }
+        "opencode" => {
+            args.push("run".to_string());
+            if let Some(m) = chosen_model {
+                args.push("-m".to_string());
+                args.push(m.to_string());
+            }
+            args.push(prompt);
+        }
+        _ => {
+            args.push("-p".to_string());
+            let perm_mode = match exec_mode {
+                "planejamento" => "plan",
+                "manual" => "default",
+                "bypass" => "bypassPermissions",
+                _ => "acceptEdits",
+            };
+            args.push("--permission-mode".to_string());
+            args.push(perm_mode.to_string());
+            if let Some(m) = chosen_model {
+                args.push("--model".to_string());
+                args.push(m.to_string());
+            }
+            args.push(prompt);
+        }
+    }
+    args
+}
+
 fn scratch_dir_for(app: &AppHandle, room_id: &str) -> PathBuf {
     app.path()
         .app_data_dir()
@@ -392,4 +421,33 @@ pub fn promote_ephemeral_room(
     let scratch_dir = scratch_dir_for(&app, &room_id);
     let _ = std::fs::remove_dir_all(scratch_dir);
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::build_ephemeral_cli_args;
+
+    #[test]
+    fn antigravity_uses_agy_flags_instead_of_claude_permission_mode() {
+        let auto_args = build_ephemeral_cli_args("antigravity", "auto", Some("gemini-2.5-pro"), "eai".into());
+        assert_eq!(
+            auto_args,
+            vec![
+                "--sandbox",
+                "--mode",
+                "accept-edits",
+                "--model",
+                "gemini-2.5-pro",
+                "-p",
+                "eai",
+            ]
+        );
+        assert!(!auto_args.iter().any(|a| a == "--permission-mode" || a == "acceptEdits"));
+
+        let plan_args = build_ephemeral_cli_args("agy", "planejamento", None, "oi".into());
+        assert_eq!(plan_args, vec!["--sandbox", "--mode", "plan", "-p", "oi"]);
+
+        let bypass_args = build_ephemeral_cli_args("antigravity", "bypass", None, "oi".into());
+        assert_eq!(bypass_args, vec!["--dangerously-skip-permissions", "-p", "oi"]);
+    }
 }

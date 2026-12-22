@@ -11,6 +11,7 @@ import UiButton from '../../../ui/UiButton.vue'
 import UiHandLine from '../../../ui/UiHandLine.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
 import AgentMessageBody from './AgentMessageBody.vue'
+import AdvisorBadgeLine from './AdvisorBadgeLine.vue'
 import FallbackBadge from './FallbackBadge.vue'
 import MessageActions from './MessageActions.vue'
 import { AVATAR_SIZE, ERROR_ICON_PATH, ICON_SIZE } from './messageStyle'
@@ -42,6 +43,7 @@ const errorText = computed(() => errorSummary(props.message.text))
       <AgentPortrait :who="message.from" :size="AVATAR_SIZE" />
     </span>
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+      <AdvisorBadgeLine :message="message" />
       <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         <span :class="AUTHOR_CLASSES">{{ meta.speakerName(message.from) }}</span>
         <span v-if="meta.role.value" class="text-small text-muted">{{ meta.role.value }}</span>

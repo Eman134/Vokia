@@ -59,7 +59,7 @@ onUnmounted(() => {
       ref="menuRef"
       role="menu"
       :style="positionStyle"
-      class="fixed z-50 min-w-[200px] rounded-md border border-line bg-surface p-1.5 shadow-bar"
+      class="fixed z-50 min-w-[200px] rounded-md border border-line bg-surface p-1.5 shadow-paper"
       @contextmenu.prevent
     >
       <button

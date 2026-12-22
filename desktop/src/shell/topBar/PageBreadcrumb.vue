@@ -4,8 +4,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiIcon from '../../ui/UiIcon.vue'
-import { useWorkspaceTree } from '../../features/workspaceTree/useWorkspaceTree'
-import { isProjectPage, projectToolsFor, VISIBLE_WORKSPACE_ITEMS } from '../railNav'
+import { VISIBLE_PROJECT_TOOLS, VISIBLE_WORKSPACE_ITEMS } from '../railNav'
 import { useNavigation } from '../useNavigation'
 import { CHEVRON_CLASSES, CHEVRON_SIZE, MENU_PANEL_CLASSES } from './topBarClasses'
 import TopBarMenuItem from './TopBarMenuItem.vue'
@@ -20,8 +19,7 @@ const PAGE_ICON_SIZE = 14
 const { t } = useI18n()
 const navigation = useNavigation()
 const menu = useTopBarPopover()
-const workspaceTree = useWorkspaceTree()
-const siblingPages = computed(() => (isProjectPage(navigation.page) ? projectToolsFor(workspaceTree.hasGit) : VISIBLE_WORKSPACE_ITEMS))
+const siblingPages = computed(() => [...VISIBLE_WORKSPACE_ITEMS, ...VISIBLE_PROJECT_TOOLS])
 </script>
 
 <template>

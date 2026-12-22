@@ -90,7 +90,7 @@ function isAbovePace(window: ProviderUsageWindow): boolean {
     :id="panelId"
     role="dialog"
     :aria-label="PANEL_TITLE"
-    class="absolute bottom-0 z-40 flex max-h-[78vh] w-[420px] max-w-[calc(100vw-var(--rail-w,88px)-1.5rem)] flex-col gap-3 overflow-y-auto rounded-md border border-line bg-surface p-4 text-left text-ink shadow-bar"
+    class="absolute bottom-0 z-40 flex max-h-[78vh] w-[420px] max-w-[calc(100vw-var(--rail-w,88px)-1.5rem)] flex-col gap-3 overflow-y-auto rounded-md border border-line bg-surface p-4 text-left text-ink shadow-paper"
   >
     <div class="flex items-start justify-between gap-2 border-b border-line pb-3">
       <div class="flex min-w-0 flex-col gap-0.5">

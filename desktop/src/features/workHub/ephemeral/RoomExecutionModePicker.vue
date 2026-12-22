@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BypassWarning from '../../permissions/BypassWarning.vue'
@@ -9,7 +10,7 @@ import {
   type ExecutionMode,
 } from '../../permissions/executionModes'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
-import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 
 const props = withDefaults(
   defineProps<{
@@ -135,7 +136,7 @@ onUnmounted(() => {
             :aria-selected="option === activeMode"
             :class="[
               'flex w-full cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors',
-              option === activeMode ? 'bg-hover' : 'hover:bg-hover',
+              option === activeMode ? SELECTED_ROW_CLASSES : 'hover:bg-surface-2',
               INK_FOCUS_CLASSES,
             ]"
             @click="select(option)"
@@ -161,6 +162,7 @@ onUnmounted(() => {
               <span class="text-caption font-semibold text-ink">{{ EXECUTION_MODE_INFO[option].label }}</span>
               <span class="text-small text-muted">{{ EXECUTION_MODE_INFO[option].description }}</span>
             </span>
+            <UiSelectionMark v-if="option === activeMode" />
           </button>
         </li>
       </ul>

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { SELECTED_ROW_CLASSES } from '../../ui/handDrawn'
+import UiSelectionMark from '../../ui/UiSelectionMark.vue'
+import ComposerMenuFrame from './ComposerMenuFrame.vue'
 import { useMenuActiveScroll } from './bar/useMenuActiveScroll'
 import type { SlashCommand } from './slashCommands'
 
@@ -22,18 +25,13 @@ useMenuActiveScroll(containerRef, () => props.activeIndex, () => props.commands.
 </script>
 
 <template>
-  <div
-    class="absolute bottom-full z-40 mb-2 flex w-[25rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border-[1.5px] border-ink/85 bg-surface shadow-paper"
-    :style="{ left: `${left}px` }"
+  <ComposerMenuFrame
+    class="w-[25rem]" :style="{ left: `${left}px` }"
+    symbol="/"
+    :title="t('team.menus.commandsAria')"
+    :count="commands.length"
+    :action="t('team.menus.hintRun')"
   >
-    <div class="flex items-center justify-between border-b border-line bg-paper/80 px-2.5 py-1.5">
-      <span class="flex items-center gap-1.5 text-[11px] font-semibold tracking-tight text-ink">
-        <span class="grid size-4 place-items-center rounded-sm border border-line bg-surface font-mono text-[10px] font-bold text-ink">/</span>
-        <span>{{ t('team.menus.commandsAria') }}</span>
-      </span>
-      <span class="font-mono text-[10px] text-faint tabular-nums">{{ commands.length }}</span>
-    </div>
-
     <div ref="containerRef" class="max-h-68 overflow-y-auto p-1">
       <ul v-if="commands.length > 0" :id="id" role="listbox" :aria-label="t('team.menus.commandsAria')" class="flex flex-col gap-0.5">
         <li
@@ -45,9 +43,7 @@ useMenuActiveScroll(containerRef, () => props.activeIndex, () => props.commands.
           :aria-disabled="!command.enabled"
           :class="[
             'flex cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 transition-colors duration-100',
-            index === activeIndex
-              ? 'bg-surface-2 text-ink shadow-[inset_2px_0_0_var(--color-ink)]'
-              : 'text-ink hover:bg-hover/70',
+            index === activeIndex ? SELECTED_ROW_CLASSES : 'text-ink hover:bg-surface-2',
             command.enabled ? undefined : 'opacity-40',
           ]"
           @mousedown.prevent
@@ -57,22 +53,10 @@ useMenuActiveScroll(containerRef, () => props.activeIndex, () => props.commands.
             /{{ command.id }}
           </span>
           <span class="min-w-0 flex-1 truncate text-meta text-muted">{{ command.description }}</span>
-          <kbd
-            v-if="index === activeIndex"
-            class="shrink-0 rounded-sm border border-line bg-surface px-1 py-0.5 font-mono text-[10px] leading-none text-muted"
-            aria-hidden="true"
-          >↵</kbd>
+          <UiSelectionMark v-if="index === activeIndex" />
         </li>
       </ul>
       <p v-else class="px-2.5 py-3 text-center text-caption text-muted">{{ t('team.menus.noCommands') }}</p>
     </div>
-
-    <div class="flex items-center justify-between border-t border-line bg-paper/70 px-2.5 py-1 text-[10px] text-faint">
-      <span class="flex items-center gap-2">
-        <span class="inline-flex items-center gap-1"><kbd class="rounded-sm border border-line bg-surface px-1 font-mono leading-4 text-muted">↑↓</kbd> navegar</span>
-        <span class="inline-flex items-center gap-1"><kbd class="rounded-sm border border-line bg-surface px-1 font-mono leading-4 text-muted">↵</kbd> executar</span>
-      </span>
-      <span class="inline-flex items-center gap-1"><kbd class="rounded-sm border border-line bg-surface px-1 font-mono leading-4 text-muted">esc</kbd> fechar</span>
-    </div>
-  </div>
+  </ComposerMenuFrame>
 </template>

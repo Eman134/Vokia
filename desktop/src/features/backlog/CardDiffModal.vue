@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../ui/UiSelectionMark.vue'
+import { SELECTED_ROW_CLASSES } from '../../ui/handDrawn'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
@@ -181,7 +183,7 @@ async function acceptReview() {
     <div class="flex h-[82vh] w-full max-w-5xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
       <header class="flex items-center justify-between border-b border-line px-4 py-3">
         <div class="flex items-center gap-3">
-          <h2 class="text-card-title font-semibold text-ink">
+          <h2 class="text-control font-bold text-ink">
             {{ t('delivery.diff.title', { id: itemId }) }}
           </h2>
           <span v-if="report" class="font-mono text-caption text-muted">
@@ -217,7 +219,7 @@ async function acceptReview() {
             :key="file.path"
             type="button"
             class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-caption transition-colors"
-            :class="selectedFile?.path === file.path ? 'bg-accent-soft text-ink font-medium' : 'text-muted hover:bg-surface hover:text-ink'"
+            :class="selectedFile?.path === file.path ? SELECTED_ROW_CLASSES : 'text-muted hover:bg-surface-2 hover:text-ink'"
             @click="selectedPath = file.path"
           >
             <span class="truncate font-mono">{{ file.path }}</span>
@@ -225,6 +227,7 @@ async function acceptReview() {
               <span class="text-ok">+{{ file.additions }}</span>
               <span class="ml-1 text-danger">-{{ file.deletions }}</span>
             </span>
+            <UiSelectionMark v-if="selectedFile?.path === file.path" />
           </button>
         </aside>
 

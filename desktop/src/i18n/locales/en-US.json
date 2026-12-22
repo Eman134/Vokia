@@ -1,10 +1,22 @@
 {
   "workHub": {
+    "makePermanent": "Make permanent",
+    "roomSettings": "Settings",
+    "turnIntoCard": "Turn into card",
+    "turnIntoChannel": "Convert to channel",
+    "settingsProject": "Project",
+    "settingsExpiry": "Expire when inactive",
+    "convertProject": "Target project",
+    "convertCardName": "Card title",
+    "convertChannelName": "Channel name",
+    "convertCardHint": "Creates a Backlog card with this thread history and removes the thread.",
+    "convertChannelHint": "Creates a project channel with this thread history and removes the thread.",
+    "converting": "Converting...",
+    "cleanup": {"permanent": "Permanent", "h1": "1h inactive", "h6": "6h inactive", "h24": "24h inactive", "d3": "3 days inactive", "d7": "7 days inactive"},
     "searchPlaceholder": "Search...",
     "newThread": "New thread",
     "newChannel": "New channel",
     "roomActionsAria": "Thread actions",
-    "promote": "Promote",
     "discard": "Discard",
     "tempBadge": "temp",
     "emptyActiveThreads": "No active threads.",
@@ -328,6 +340,7 @@
     "cleanTree": "No uncommitted changes in the working tree.",
     "changedFiles": "Changed files ({count})",
     "clickLineHint": "Click any line to comment",
+    "toggleWrap": "Toggle line wrap",
     "loadingDiff": "Loading diff...",
     "noTextDiff": "No text diff available for this file.",
     "commentLine": "Comment on this line",
@@ -734,7 +747,7 @@
         "routing": "Model per step type",
         "routingHint": "research and simple steps use the light model (or a free one from the provider); large and returned steps move up a level",
         "autoCompact": "Compact context automatically",
-        "autoCompactHint": "past this share of the context window the agent's session restarts with a handoff packet (plan, current step, decisions, files and recent messages)",
+        "autoCompactHint": "past this share of the context window the agent's session restarts with a handoff packet (plan, current step, decisions, files and recent messages); it also restarts, whatever the percentage, when the context reaches 150k tokens",
         "economyConfig": "Customize economy mode",
         "economyConfigHint": "what Economy mode limits, on top of the team and map you built; applies only while it is on",
         "groupLimits": "Limits and economy",
@@ -998,6 +1011,11 @@
       "charCount": "{count} characters · Ctrl+Enter to send"
     },
     "menus": {
+      "hintNavigate": "navigate",
+      "hintClose": "close",
+      "hintInsert": "insert",
+      "hintRun": "run",
+      "hintLink": "link",
       "commandsAria": "Commands",
       "noCommands": "No commands",
       "agentsAria": "Agents",
@@ -4294,6 +4312,7 @@
     }
   },
   "attachments": {
+    "inline": { "expand": "Enlarge {name}", "remove": "Remove {name}" },
     "pendingFromOtherProject": "Pending attachments belong to #{project}. Send or remove them before attaching to another project.",
     "maxPerMessage": "Maximum of {max} attachments per message."
   },

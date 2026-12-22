@@ -163,7 +163,7 @@ const layoutKey = computed(() =>
 )
 const pillWidthClass = computed(() => {
   if (voiceCall.target) {
-    return EXPANDED_WIDTH_CLASS
+    return 'w-fit min-w-[min(22rem,92vw)] max-w-[min(34rem,92vw)]'
   }
   if (ultraExpanded.value) {
     return ULTRA_EXPANDED_WIDTH_CLASS

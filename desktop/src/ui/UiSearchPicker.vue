@@ -8,9 +8,10 @@ export interface SearchPickerOption {
 </script>
 
 <script setup lang="ts" generic="T extends SearchPickerOption">
+import UiSelectionMark from './UiSelectionMark.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { INK_FOCUS_CLASSES } from './handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from './handDrawn'
 
 const { t } = useI18n()
 
@@ -476,11 +477,8 @@ defineExpose({
           :data-testid="testId ? `${testId}-option-${item.id}` : undefined"
           :class="[
             OPTION_BASE_CLASSES,
-            index === activeIndex
-              ? 'bg-hover text-ink'
-              : isSelected(item)
-                ? 'bg-accent-soft/60 text-ink'
-                : 'text-ink enabled:hover:bg-hover',
+            index === activeIndex ? 'bg-surface-2' : 'enabled:hover:bg-surface-2',
+            isSelected(item) ? SELECTED_ROW_CLASSES : 'text-ink',
           ]"
           @mousedown.prevent
           @mouseenter="!item.disabled && (activeIndex = index)"
@@ -517,6 +515,7 @@ defineExpose({
               </svg>
             </span>
           </span>
+          <UiSelectionMark v-if="isSelected(item)" />
         </button>
       </div>
     </div>

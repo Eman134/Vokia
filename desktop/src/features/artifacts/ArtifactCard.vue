@@ -23,11 +23,11 @@ const PROTOTYPE_KIND = 'prototipo'
 <template>
   <button type="button" :class="CARD_CLASSES" :style="sheetTilt(summary.id)" :aria-label="t('artifacts.openArtifactAria', { title: summary.title })" @click="$emit('open')">
     <PrototypePreview v-if="summary.kind === PROTOTYPE_KIND" :id="summary.id" :title="summary.title" :updated-at="summary.updatedAt" />
-    <span :class="['min-w-0 text-lead text-ink', WRAP_CLASSES]">{{ summary.title }}</span>
-    <span v-if="summary.summary && summary.kind !== PROTOTYPE_KIND" :class="['text-small text-muted', SUMMARY_LINES_CLASSES, WRAP_CLASSES]">{{ plainSummary(summary.summary) }}</span>
+    <span :class="['min-w-0 text-control font-semibold text-ink', WRAP_CLASSES]">{{ summary.title }}</span>
+    <span v-if="summary.summary && summary.kind !== PROTOTYPE_KIND" :class="['text-tiny leading-snug text-muted', SUMMARY_LINES_CLASSES, WRAP_CLASSES]">{{ plainSummary(summary.summary) }}</span>
     <span v-else-if="summary.filePath && summary.kind !== PROTOTYPE_KIND" class="truncate font-mono text-tiny text-muted" :title="summary.filePath">{{ summary.filePath.split(/[\\/]/).filter(Boolean).pop() }}</span>
-    <span v-if="summary.tags.length" class="flex flex-wrap gap-1.5">
-      <UiMarker v-for="tag in summary.tags" :key="tag" :tone="tagMarkerTone(tag)" class="text-meta">{{ tagLabel(tag) }}</UiMarker>
+    <span v-if="summary.tags.length" class="flex flex-wrap gap-1">
+      <UiMarker v-for="tag in summary.tags" :key="tag" :tone="tagMarkerTone(tag)" class="text-tiny">{{ tagLabel(tag) }}</UiMarker>
     </span>
     <span :class="CARD_FOOTER_CLASSES">
       <template v-if="progress && progress.total > 0">
