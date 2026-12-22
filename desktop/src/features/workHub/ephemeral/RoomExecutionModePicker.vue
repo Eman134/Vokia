@@ -133,7 +133,7 @@ onUnmounted(() => {
       <div
         v-if="open"
         :class="[
-          'absolute right-0 z-30 w-72 rounded-md border border-line bg-surface p-1 shadow-paper',
+          'absolute right-0 z-50 w-72 rounded-md border border-line bg-surface p-1 shadow-paper',
           placement === 'down' ? 'top-full mt-1.5' : 'bottom-full mb-1.5',
         ]"
       >

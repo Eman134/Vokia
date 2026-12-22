@@ -18,7 +18,7 @@ const { t } = useI18n()
   <div
     role="listbox"
     data-testid="composer-file-mention-menu"
-    class="absolute bottom-full left-0 z-40 mb-2 flex w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper"
+    class="absolute bottom-full left-0 z-50 mb-2 flex w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper"
   >
     <div class="flex items-center justify-between border-b border-line bg-paper/80 px-2.5 py-1.5">
       <span class="text-[11px] font-semibold tracking-tight text-ink">{{ t('team.composer.fileMentionTitle') }}</span>

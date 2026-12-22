@@ -23,6 +23,7 @@ import ComposerCard from '../../team/composer/ComposerCard.vue'
 import HighlightSegments from '../../team/composer/HighlightSegments.vue'
 import { findAgentMentions } from '../../team/agentMentions'
 import { composerHighlightSegments, findTaskMentions } from '../../team/composerMentions'
+import ActionBar from '../../team/ActionBar.vue'
 import AgentPortrait from '../../team/AgentPortrait.vue'
 import MarkdownText from '../../team/MarkdownText.vue'
 import { useRoster } from '../../team/useRoster'
@@ -548,7 +549,8 @@ function onKeydown(event: KeyboardEvent): void {
     </div>
 
     <footer v-if="messages.length > 0" class="flex shrink-0 flex-col items-center gap-1.5 bg-paper px-4 pb-3 pt-1.5">
-      <div class="flex w-full flex-col gap-1.5">
+      <div class="flex w-full flex-col items-center gap-1.5">
+        <ActionBar docked />
         <ComposerCard>
           <template #menus>
             <MentionMenu

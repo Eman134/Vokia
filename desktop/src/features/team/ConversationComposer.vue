@@ -36,6 +36,8 @@ import TaskMentionMenu from './TaskMentionMenu.vue'
 import { useFeed } from './useFeed'
 import { useRoster } from './useRoster'
 import { useThreads } from './useThreads'
+import { useShellLayout } from '../../shell/useShellLayout'
+import ActionBar from './ActionBar.vue'
 import VokiaDecisionBadge from './VokiaDecisionBadge.vue'
 
 const FOOTER_CLASSES = 'flex shrink-0 flex-col items-center gap-1.5 bg-paper px-4 pb-3 pt-1.5'
@@ -56,6 +58,7 @@ const roster = useRoster()
 const channels = useChannels()
 const threads = useThreads()
 const navigation = useNavigation()
+const shellLayout = useShellLayout()
 const projects = useProjects()
 const composer = useConversationField()
 const { draft, menus, recipient, voice, inline, fileTrigger, taskCommand, drop } = composer
@@ -118,6 +121,7 @@ const btwTargetHint = computed(() => {
 <template>
   <div :class="FOOTER_CLASSES" data-testid="conversation-composer">
     <slot name="top" />
+    <ActionBar v-if="shellLayout.showActionBar" docked />
     <VokiaDecisionBadge :text="draft" />
     <p v-if="btwTargetHint" class="text-tiny text-muted" data-testid="btw-target-hint">
       {{ btwTargetHint }}

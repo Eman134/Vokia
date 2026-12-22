@@ -25,6 +25,7 @@ import { useGuidedTour } from './features/onboarding/useGuidedTour'
 import { useInterruptedRuns } from './features/panel/useInterruptedRuns'
 import SplashScreen from './features/system/SplashScreen.vue'
 import AppOverlays from './shell/AppOverlays.vue'
+import { useTrayActions } from './shell/useTrayActions'
 import WorkspaceEditorPane from './features/workspaceTree/WorkspaceEditorPane.vue'
 import WorkspaceTreeEdgeTab from './features/workspaceTree/WorkspaceTreeEdgeTab.vue'
 import WorkspaceTreePanel from './features/workspaceTree/WorkspaceTreePanel.vue'
@@ -33,6 +34,7 @@ import UiEmpty from './ui/UiEmpty.vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
+useTrayActions()
 
 const connection = useConnection()
 const providerProblems = useProviderProblems()
@@ -306,7 +308,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
     </div>
     <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && !workspaceTree.pinned" />
     <WorkspaceTreeEdgeTab v-if="shellLayout.showFilesEdgeTab" />
-    <ActionBar v-if="shellLayout.showActionBar && !terminalsVisible && navigation.page !== 'work-hub'" @compose="backlog.startRequest()" />
+    <ActionBar v-if="shellLayout.showActionBar && !terminalsVisible && navigation.page !== 'work-hub' && navigation.page !== 'conversas'" @compose="backlog.startRequest()" />
   </div>
   <SplashScreen v-else />
   <AppOverlays />

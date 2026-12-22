@@ -44,6 +44,7 @@ import { listenFileDrops } from '../attachments/attachmentsApi'
 import SubActionsBar from './bar/SubActionsBar.vue'
 import { useVoiceCallStore } from './bar/voiceCall/useVoiceCallStore'
 import VoiceCallIsland from './bar/voiceCall/VoiceCallIsland.vue'
+import { useWorkHub } from '../workHub/useWorkHub'
 
 const COMPACT_WIDTH_CLASS = 'w-fit max-w-[min(32rem,100%)]'
 const COLLAPSE_MS = BAR_COLLAPSE_TOTAL_MS
@@ -59,6 +60,9 @@ const STACK_CLASS = 'flex-col items-center gap-2'
 const CONVERSATION_EXPANDED_WIDTH_CLASS = 'w-fit max-w-full'
 const CONTENT_WIDTH_CLASS = 'w-fit max-w-full'
 
+const props = defineProps<{
+  docked?: boolean
+}>()
 const emit = defineEmits<{
   compose: [size: ComposeSize]
 }>()
@@ -81,9 +85,25 @@ const fieldHandoff = ref<FieldSelection | null>(null)
 const promptModalOpen = ref(false)
 const dictating = ref(false)
 const voiceCall = useVoiceCallStore()
+const workHub = useWorkHub()
 const { railPage } = usePageActions((size) => emit('compose', size))
 
-const isConversationPage = computed(() => railPage.value === 'conversas')
+async function openQuickGeneral(): Promise<void> {
+  await workHub.selectChannel(GENERAL_CHANNEL_NAME)
+}
+
+async function openQuickThread(itemId: string): Promise<void> {
+  const found = workHub.threads.find((entry) => entry.itemId === itemId)
+  if (found) {
+    await workHub.showRealThread(found)
+    return
+  }
+  workHub.selectedEphemeralId = null
+  workHub.selectedChannel = null
+  feed.showScreen({ kind: 'thread', itemId })
+}
+
+const isConversationPage = computed(() => props.docked || railPage.value === 'conversas' || railPage.value === 'work-hub')
 const hasDraft = computed(() => hasComposerContent(draft.value, attachments.attachments.value.length, confirmed.value.size))
 const activeDraft = computed(() => !isConversationPage.value && hasDraft.value)
 const interacting = computed(
@@ -253,8 +273,15 @@ function onPointerLeave(): void {
 </script>
 
 <template>
-  <div v-if="connection.online" :class="BAR_FADE_CLASSES" aria-hidden="true" data-testid="action-bar-fade" />
-  <div v-if="connection.online" :class="[BAR_WRAP_CLASSES, NARROW_WRAP_CLASS, STACK_CLASS]">
+  <div v-if="connection.online && !docked && !isConversationPage" :class="BAR_FADE_CLASSES" aria-hidden="true" data-testid="action-bar-fade" />
+  <div
+    v-if="connection.online"
+    :class="
+      docked
+        ? 'relative z-20 flex w-full flex-col items-center gap-1.5'
+        : [BAR_WRAP_CLASSES, NARROW_WRAP_CLASS, STACK_CLASS]
+    "
+  >
     <BtwWindow />
     <Balloon />
     <PanelShell v-if="!panelAnchoredToIcon" />
@@ -415,7 +442,7 @@ function onPointerLeave(): void {
                 : 'text-muted hover:bg-hover hover:text-ink'
             "
             :title="t('team.conversationBar.general')"
-            @click="feed.showScreen({ kind: 'channel', channel: GENERAL_CHANNEL_NAME })"
+            @click="void openQuickGeneral()"
           >
             {{ t('team.conversationBar.general') }}
           </button>
@@ -433,7 +460,7 @@ function onPointerLeave(): void {
                   : 'border-line/70 bg-surface/70 text-muted hover:bg-hover hover:text-ink'
               "
               :title="thread.title"
-              @click="feed.showScreen({ kind: 'thread', itemId: thread.itemId })"
+              @click="void openQuickThread(thread.itemId)"
             >
               <span
                 class="size-1.5 shrink-0 rounded-full"
