@@ -35,7 +35,7 @@ const run = createVisualRun({
   scriptName: 'prototipo-chamada.cdp.mjs',
   runCommand: 'cd desktop && bash e2e/prototipo-chamada-rodar.sh',
 })
-const { cdp, check, info, navigate, viewport, screenshot, sleep } = run
+const { cdp, check, info, navigate, openConversation, viewport, screenshot, sleep } = run
 const { evaluate, invoke, send, clickElement } = cdp
 const exists = (testId) => evaluate(`Boolean(${TESTID(testId)})`)
 const press = (testId) => evaluate(`${TESTID(testId)}.click()`)
@@ -177,7 +177,7 @@ async function checkStopFlushes() {
 async function checkChannelScope() {
   const other = await mustInvoke('create_channel', { projectId, name: OTHER_CHANNEL, members: [AGENT, SECOND_AGENT] })
   await evaluate(`${STORE_JS('channels')}.load(${projectId})`)
-  await navigate('conversas')
+  await openConversation()
   const show = async (channel) => {
     await evaluate(`${STORE_JS('feed')}.showScreen(${JSON.stringify({ kind: 'channel', channel })})`)
     await sleep(SETTLE_MS)
@@ -223,7 +223,7 @@ async function main() {
 
   await reopen()
   check('uma terceira chamada começa', await startCall())
-  await navigate('conversas')
+  await openConversation()
   check('sair do protótipo encerra a chamada', await vanishes('voice-call-island', SPEECH_TIMEOUT_MS))
 
   await reopen()

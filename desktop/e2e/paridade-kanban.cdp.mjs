@@ -501,7 +501,7 @@ async function pb7() {
   await clickElement(balloonButton('Ver conversa'))
   await sleep(SETTLE_MS)
   const afterView = await balloonView()
-  verify('crit 3: "Ver conversa" abre a página Conversas e fecha o balão', (await currentPage()) === 'conversas' && afterView.id === null && afterView.dom === null, { page: await currentPage(), balloon: afterView.id })
+  verify('crit 3: "Ver conversa" abre a página Conversas e fecha o balão', (await currentPage()) === 'work-hub' && afterView.id === null && afterView.dom === null, { page: await currentPage(), balloon: afterView.id })
   await waitIdle()
 
   // crit 4: Esc com o foco no campo e com o foco no corpo
@@ -939,7 +939,7 @@ async function pb7Offline() {
 }
 
 async function pb7SemProjeto() {
-  await goTo('conversas')
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   fake.reset({})
   const projects = await evaluate(`${STORE('projects')}.projects.length`)
   const refused = await refusedSend('sem projeto')
@@ -2060,7 +2060,7 @@ async function pb5() {
   verify('crit 4: o rodapé tem "Abrir conversas" e não tem "Ver replay"', footerLabels.includes('Abrir conversas') && !footerLabels.includes('Ver replay') && !(await modalText()).includes('Ver replay'), footerLabels)
   await clickElement(`[...${modalDialog}.querySelectorAll('footer button')].find((b) => b.textContent.trim() === 'Abrir conversas')`)
   await sleep(SETTLE_MS)
-  verify('crit 4: "Abrir conversas" fecha o modal e abre a página Conversas; sem diálogo preso na tela', (await evaluate(`${backlogStore}.openId`)) === null && (await currentPage()) === 'conversas' && (await evaluate(`Boolean(${modalDialog})`)) === false, { openId: await evaluate(`${backlogStore}.openId`), page: await currentPage() })
+  verify('crit 4: "Abrir conversas" fecha o modal e abre a página Conversas; sem diálogo preso na tela', (await evaluate(`${backlogStore}.openId`)) === null && (await currentPage()) === 'work-hub' && (await evaluate(`Boolean(${modalDialog})`)) === false, { openId: await evaluate(`${backlogStore}.openId`), page: await currentPage() })
   verify('falha: depois de "Abrir conversas" o foco não fica preso (nenhum elemento focado dentro de diálogo; Tab navega a página)', await evaluate(`!document.activeElement?.closest('[role="dialog"]')`), await focusedDescription())
   await openBacklog()
 
@@ -3047,7 +3047,7 @@ async function sampleCollapse(from) {
 
 async function layoutPart2(projectA) {
   await setViewport(1280)
-  await goTo('conversas')
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await sleep(SETTLE_MS * 2)
   await parkMouse()
   fake.reset({})
@@ -3232,7 +3232,7 @@ async function correcoes() {
   await waitUntilTrue(async () => (await allCards()).length === seeded.length, 'cartões semeados')
 
   // ===== 1) pílula minimizada sem vão à direita
-  await goTo('conversas')
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await sleep(SETTLE_MS * 2)
   await parkMouse()
   let gap = await pillGap()
@@ -3279,7 +3279,7 @@ async function correcoes() {
   verify('1) ao sair do hover a pílula volta sem vão e sem o botão', gap.decisionsButton === false && gap.rightGap <= TRAILING_GAP_PX, { leaveMs, gap })
 
   // ===== 2) balão "Mandado para X" não aparece com a aba Conversas aberta
-  await goTo('conversas')
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await sleep(SETTLE_MS * 2)
   await clearBalloons()
   fake.reset({ delayMs: 2500 })
@@ -3288,7 +3288,7 @@ async function correcoes() {
   await waitUntilTrue(async () => fakeSaw('pb correcoes na aba conversas') || (await teamSnapshot()).states.vexa !== 'idle', 'pedido da aba Conversas foi aceito', 30000)
   await sleep(SETTLE_MS * 4)
   let view = await balloonView()
-  verify('2) aba Conversas aberta: o pedido pela barra é aceito e NÃO mostra balão "Mandado para X" (atual e fila de balões vazios)', view.id === null && view.queued.length === 0 && view.dom === null && (await currentPage()) === 'conversas', { id: view.id, queued: view.queued, page: await currentPage(), queueBefore })
+  verify('2) aba Conversas aberta: o pedido pela barra é aceito e NÃO mostra balão "Mandado para X" (atual e fila de balões vazios)', view.id === null && view.queued.length === 0 && view.dom === null && (await currentPage()) === 'work-hub', { id: view.id, queued: view.queued, page: await currentPage(), queueBefore })
   verify('2) o pedido aparece na própria conversa (feed do time)', (await evaluate(`${STORE('team')}.feed.some((e) => e.type === 'message' && e.from === 'user' && e.text.includes('pb correcoes na aba conversas'))`)) === true, 'feed')
   await waitFlowQuiet()
   await goTo('backlog')
@@ -3298,7 +3298,7 @@ async function correcoes() {
   verify('2) fora da aba Conversas (backlog): o balão "Mandado para Vexa" aparece', view.title === 'Mandado para Vexa' && view.kind === 'request', { title: view.title, text: view.text, page: await currentPage() })
   await clearBalloons()
   await waitFlowQuiet()
-  await goTo('conversas')
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await clearBalloons()
   fake.reset({})
   await evaluate(`${STORE('agentControl')}.pause('vexa')`)

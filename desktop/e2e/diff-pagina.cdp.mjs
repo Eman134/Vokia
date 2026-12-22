@@ -138,7 +138,7 @@ async function checkReviewComment() {
   const sent = await evaluate('window.__sent')
   const prefix = await translate('diffPage.reviewPrefix')
   check('Enter manda o comentário com arquivo e linha para a conversa', Boolean(sent) && sent[0].startsWith(`[${prefix} · ${CODE_FILE}:2`) && sent[0].endsWith(REVIEW_NOTE), sent)
-  check('mandar o comentário leva para a conversa', (await evaluate(`${STORE_JS('navigation')}.page`)) === 'conversas')
+  check('mandar o comentário leva para a conversa', (await evaluate(`${STORE_JS('navigation')}.page`)) === 'work-hub')
   await navigate('diff')
   await waitUntil(async () => (await fileCount()) === 2, LOAD_TIMEOUT_MS)
 }

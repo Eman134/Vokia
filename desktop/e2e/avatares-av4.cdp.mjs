@@ -239,7 +239,7 @@ async function criar() {
   verify('o fallback por hash de "meu-robo" é outra arte (o teste distingue perfil de fallback)', fallback !== robotArt)
   const mapArt = await evaluate(`[...document.querySelectorAll('section[aria-label="Mapa"] svg[aria-label="Avatar de Bot"] g')].map((g) => g.innerHTML)`)
   verify('crit 3: o mapa mostra a arte da gota verde-água (não o fallback) para o Bot', mapArt.length === 1 && mapArt[0] === robotArt, mapArt.map((art) => art === fallback))
-  await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await sleep(SETTLE_MS)
   const listArt = await evaluate(`[...document.querySelectorAll('aside svg[aria-label="Avatar de Bot"] g')].map((g) => g.innerHTML)`)
   verify('crit 3: a lista de agentes (Conversas) mostra a arte do perfil', listArt.length === 1 && listArt[0] === robotArt, listArt.map((art) => art === fallback))

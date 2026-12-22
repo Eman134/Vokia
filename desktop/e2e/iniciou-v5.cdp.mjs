@@ -108,7 +108,7 @@ async function run() {
   await evaluate(`${PROJECTS}.load()`)
   await waitFor(`${PROJECTS}.selected?.name === ${JSON.stringify(SECOND_PROJECT)}`)
   check('troca de projeto: o projeto selecionado é o segundo', created.err === undefined && selected.err === undefined && (await evaluate(`${PROJECTS}.selected.name`)) === SECOND_PROJECT, { created, selected })
-  await evaluate(`${NAVIGATION}.goTo('conversas')`)
+  await evaluate(`${NAVIGATION}.openConversation()`)
   await sleep(SETTLE_MS * 2)
   await startedIn(SECOND_TITLE, 'projeto 2', 'atividade-iniciou-projeto-2.png')
 

@@ -170,7 +170,7 @@ const mounted = await waitUntil(
 )
 if (!mounted) throw new Error('app Vue não montou ou roster vazio')
 
-await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+await evaluate(`${STORE('navigation')}.openConversation()`)
 await waitUntil(() => evaluate(`Boolean(document.querySelector('form'))`), UI_TIMEOUT_MS)
 
 const artElenco = await expectedArt(ELENCO_AGENT)

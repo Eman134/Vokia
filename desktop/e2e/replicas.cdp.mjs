@@ -23,7 +23,7 @@ const WORK_ITEM_TITLES = ['Trabalho A', 'Trabalho B']
 // A linha do agente ocupado mostra "enviando" e depois "pensando"; o teste pode amostrar qualquer um dos dois.
 const BUSY_ROW_RE = /pensando|enviando/
 const AGENTS_TAB_LABEL = 'Agentes'
-const CONVERSATIONS_PAGE = 'conversas'
+const CONVERSATIONS_PAGE = 'work-hub'
 
 const kit = createKit({
   identifier: IDENTIFIER,
@@ -56,7 +56,7 @@ async function run() {
 
   const onConversations = await waitUntil(async () => {
     await evaluate(`${STORE('projects')}.load()`)
-    await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+    await evaluate(`${STORE('navigation')}.openConversation()`)
     return (await evaluate(`${STORE('navigation')}.page`)) === CONVERSATIONS_PAGE ? true : null
   }, NAVIGATION_TIMEOUT_MS)
   // A lista de agentes (com as cópias) fica na aba Agentes da barra lateral; a aba Canais abre primeiro.

@@ -182,7 +182,7 @@ Terceiro parágrafo`
     await push(longText, messageTime, projectId)
     await push(shortText, messageTime + 60000, projectId)
     await push('Mensagem sem projeto', messageTime + 120000, 'null')
-    await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+    await evaluate(`${STORE('navigation')}.openConversation()`)
     await waitUntilTrue(() => evaluate(`document.body.innerText.includes('Mensagem sem projeto')`), 'mensagens no feed')
     const turnButton = (marker) => `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(TURN_LABEL)} && b.closest('div.min-w-0')?.innerText.includes(${JSON.stringify(marker)}))`
 

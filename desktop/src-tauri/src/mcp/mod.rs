@@ -190,3 +190,7 @@ mod planning_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_search_workspace_tests.rs"]
 mod search_workspace_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_unread_tests.rs"]
+mod unread_tests;

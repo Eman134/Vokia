@@ -100,7 +100,7 @@ async function reloadToConversations() {
   await sleep(SETTLE_MS * 4)
   await waitForAppMount()
   await waitFor(`${PROJECTS}.projects.some((project) => project.selected)`, RELOAD_TIMEOUT_MS)
-  await evaluate(`${NAVIGATION}.goTo('conversas')`)
+  await evaluate(`${NAVIGATION}.openConversation()`)
   await waitFor(`${RUNS_JS}.length > 0`, RELOAD_TIMEOUT_MS)
   await sleep(SETTLE_MS)
 }

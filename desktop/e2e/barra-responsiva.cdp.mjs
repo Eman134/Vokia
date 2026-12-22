@@ -69,7 +69,7 @@ async function setupPending() {
   await evaluate(`${STORE('appPreferences')}.setActionBarMode('always-open')`)
   await evaluate(`localStorage.removeItem('${SIDEBAR_WIDTH_KEY}')`)
   await dismissCornerOverlays(evaluate)
-  await evaluate(`(async () => { const projects = ${STORE('projects')}; await projects.load(); await projects.select(${projectId}); ${STORE('navigation')}.goTo('conversas') })()`)
+  await evaluate(`(async () => { const projects = ${STORE('projects')}; await projects.load(); await projects.select(${projectId}); ${STORE('navigation')}.openConversation() })()`)
   const onPage = await waitUntil(() => evaluate(`!!document.querySelector('[role="separator"][aria-orientation="vertical"]')`), STEP_TIMEOUT_MS)
   check('preparo: página de conversas com a coluna de canais/threads', onPage === true, { onPage })
   const ready = await waitUntil(() => evaluate(`${STORE('learningSuggestions')}.pendingCount > 0 && ${STORE('decisions')}.pendingCount > 0`), STEP_TIMEOUT_MS)
