@@ -85,15 +85,13 @@ async function checkPageMenu() {
 async function checkConversationMenu() {
   check('na conversa o breadcrumb mostra o canal geral', (await evaluate(`${CONVERSATION_TRIGGER}?.textContent.trim() ?? null`)) === '#geral', await evaluate(`${CONVERSATION_TRIGGER}?.textContent.trim() ?? null`))
   await open(CONVERSATION_TRIGGER)
-  const agent = await evaluate(`JSON.parse(JSON.stringify(${STORE('roster')}.agents[0] ?? null))`)
   const items = `[...document.querySelectorAll('[data-testid=breadcrumb-conversation-menu] [role=menuitem]')]`
-  await clickElement(`${items}.find((b) => b.textContent.trim() === ${JSON.stringify(`@${agent.name}`)})`)
+  const labels = await evaluate(`${items}.map((b) => b.textContent.trim())`)
+  check('o menu lista o canal geral e nenhum agente', labels.some((label) => label.includes('geral')) && !labels.some((label) => label.startsWith('@')), labels)
+  await clickElement(`${items}.find((b) => b.textContent.includes('geral'))`)
   await sleep(SETTLE_MS)
   const screen = await evaluate(`JSON.parse(JSON.stringify(${STORE('feed')}.screen))`)
-  check('escolher um agente no menu abre a conversa com ele', screen.kind === 'agent' && screen.agent === agent.id && (await openMenus()) === 0, screen)
-  check('o breadcrumb passa a mostrar o agente', (await evaluate(`${CONVERSATION_TRIGGER}?.textContent.trim()`)) === `@${agent.name}`)
-  await evaluate(`${STORE('feed')}.showScreen({ kind: 'channel', channel: 'geral' })`)
-  await sleep(SETTLE_MS)
+  check('escolher o canal fecha o menu e mantém a conversa nele', screen.kind === 'channel' && (await openMenus()) === 0, screen)
 }
 
 async function checkAwakeMenu() {

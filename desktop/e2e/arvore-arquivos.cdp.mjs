@@ -1,5 +1,5 @@
 // E2E do painel da árvore de arquivos. Uso (via arvore-arquivos-rodar.sh): node e2e/arvore-arquivos.cdp.mjs
-// App Tauri real num projeto git descartável: popup e fixação, filtro, teclado, menu de contexto, alterados,
+// App Tauri real num projeto git descartável: coluna Files, filtro, teclado, menu de contexto, alterados,
 // editores abertos, arrasto de arquivo, redimensionamento e troca de idioma. Teclado e mouse reais do CDP.
 import { rmSync } from 'node:fs'
 import { waitUntil } from './cdp-comum.mjs'
@@ -78,26 +78,18 @@ async function typeText(text) {
   await sleep(SETTLE_MS)
 }
 
-async function openPopup() {
-  await evaluate(`${TREE_JS}.setPinned(false); ${TREE_JS}.closeFile(); ${TREE_JS}.open = true`)
+async function openColumn() {
+  await evaluate(`${TREE_JS}.closeAllFiles(); ${TREE_JS}.setOpen(true)`)
   await waitUntil(() => exists(NODE(NOTES_FILE)), LOAD_TIMEOUT_MS)
   await sleep(SETTLE_MS)
 }
 
-async function checkPopupAndHeader() {
-  await openPopup()
-  const position = await evaluate(`getComputedStyle(${PANEL}).position`)
-  check('solto, o painel abre como popup flutuante', position === 'fixed', position)
+async function checkColumnAndHeader() {
+  await openColumn()
   await waitUntil(() => evaluate(`${TREE_JS}.changedCount === 2`), LOAD_TIMEOUT_MS)
   const badge = await evaluate(`${BY_TESTID('workspace-tree-changed-count')}?.textContent.trim() ?? null`)
   check('o botão de alterados conta os dois arquivos', badge === '2', badge)
   check('sem worktrees o escopo é só o selo do projeto', !(await exists(BY_TESTID('workspace-tree-switch-scope'))) && (await evaluate(`${PANEL}.textContent.includes(${T_JS}('workspaceTree.projectBadge'))`)))
-  await screenshot('arvore-popup')
-}
-
-async function checkPinnedPlacement() {
-  await evaluate(`${TREE_JS}.setPinned(true)`)
-  await sleep(SETTLE_MS)
   const layout = await evaluate(`(() => {
     const box = (el) => el.getBoundingClientRect()
     const bar = box(${BY_TESTID('app-top-bar')})
@@ -106,11 +98,10 @@ async function checkPinnedPlacement() {
     const header = box(${PANEL}.querySelector('header'))
     return { barBottom: bar.bottom, barRight: bar.right, width: innerWidth, panelTop: panel.top, toggleTop: toggle.top, headerBottom: header.bottom, tabs: ${PANEL}.querySelectorAll('[role=tab]').length }
   })()`)
-  check('fixado, o painel fica abaixo da top bar', layout.panelTop >= layout.barBottom, layout)
+  check('a coluna Files fica abaixo da top bar', layout.panelTop >= layout.barBottom, layout)
   check('a top bar vai até a borda direita, com os botões de janela fixos', Math.abs(layout.barRight - layout.width) < 1, layout)
-  check('o painel não tem abas e o botão de alterados fica junto do escopo', layout.tabs === 0 && layout.toggleTop >= layout.headerBottom, layout)
-  await screenshot('arvore-fixado')
-  await evaluate(`${TREE_JS}.setPinned(false)`)
+  check('a coluna não tem abas e o botão de alterados fica junto do escopo', layout.tabs === 0 && layout.toggleTop < layout.headerBottom, layout)
+  await screenshot('arvore-coluna')
 }
 
 async function checkFilterAndKeyboard() {
@@ -138,7 +129,7 @@ async function checkContextMenu() {
   await pressArrowDown()
   check('setas percorrem os itens do menu', await evaluate(`document.activeElement === ${MENU_ACTION('openFull')}`))
   await pressEscape()
-  check('Esc fecha só o menu, devolve o foco ao arquivo e mantém o popup', !(await exists(MENU)) && (await activeTestId()) === `tree-node-${NOTES_FILE}` && (await exists(PANEL)))
+  check('Esc fecha só o menu, devolve o foco ao arquivo e mantém a coluna', !(await exists(MENU)) && (await activeTestId()) === `tree-node-${NOTES_FILE}` && (await exists(PANEL)))
   await rightClick(NODE(CODE_DIR))
   const dirFirst = await evaluate(`${MENU}?.querySelector('[role=menuitem]')?.textContent.trim() ?? null`)
   check('o menu de uma pasta aberta oferece recolher', dirFirst === (await translate('workspaceTree.treeMenu.collapse')), dirFirst)
@@ -151,8 +142,8 @@ async function checkOpenFromMenu() {
   await rightClick(NODE(NOTES_FILE))
   await clickElement(MENU_ACTION('open'))
   await waitUntil(() => evaluate(`${TREE_JS}.fileData?.relativePath === ${JSON.stringify(NOTES_FILE)}`), LOAD_TIMEOUT_MS)
-  info('estado após abrir pelo menu', await evaluate(`({ active: ${TREE_JS}.activeFilePath, pinned: ${TREE_JS}.pinned, open: [...${TREE_JS}.openFiles], items: ${OPEN_EDITOR_ITEMS}.map((b) => b.title) })`))
-  check('abrir pelo menu abre o arquivo e fixa o painel ao lado', (await evaluate(`${TREE_JS}.activeFilePath`)) === NOTES_FILE && (await evaluate(`${TREE_JS}.pinned`)))
+  info('estado após abrir pelo menu', await evaluate(`({ active: ${TREE_JS}.activeFilePath, open: [...${TREE_JS}.openFiles], items: ${OPEN_EDITOR_ITEMS}.map((b) => b.title) })`))
+  check('abrir pelo menu abre o arquivo no panel, com a coluna ao lado', (await evaluate(`${TREE_JS}.activeFilePath`)) === NOTES_FILE && (await exists(BY_TESTID('workspace-editor-pane'))) && (await exists(PANEL)))
   check('o arquivo aparece em editores abertos', (await evaluate(`${OPEN_EDITOR_ITEMS}.map((b) => b.title)`)).includes(NOTES_FILE))
   await rightClick(`${OPEN_EDITOR_ITEMS}.find((b) => b.title === ${JSON.stringify(NOTES_FILE)})`)
   check('o menu de um editor aberto traz fixar e fechar a aba', (await exists(MENU_ACTION('pinTab'))) && (await exists(MENU_ACTION('closeTab'))))
@@ -205,22 +196,19 @@ async function checkResize() {
   await mouse('mouseReleased', { x: handle.x - RESIZE_DELTA_PX, y: handle.y })
   await sleep(SETTLE_MS)
   const after = await evaluate(`${TREE_JS}.width`)
-  check('arrastar a borda fixada alarga o painel', after - before === RESIZE_DELTA_PX, { before, after })
+  check('arrastar a borda da coluna alarga o painel', after - before === RESIZE_DELTA_PX, { before, after })
   await evaluate(`${TREE_JS}.resetWidth()`)
 }
 
-async function checkPopupDismiss() {
-  await openPopup()
-  await evaluate(`document.body.focus()`)
-  await pressEscape()
-  check('Esc fecha o popup sem arquivo aberto', !(await exists(PANEL)))
-  await openPopup()
-  await clickAt({ x: 20, y: 300 })
-  check('clique fora fecha o popup', !(await exists(PANEL)))
+async function checkCloseButton() {
+  await openColumn()
+  await clickElement(BY_TESTID('workspace-tree-close'))
+  await sleep(SETTLE_MS)
+  check('o X fecha a coluna Files', !(await exists(PANEL)))
 }
 
 async function checkLiveLanguage() {
-  await openPopup()
+  await openColumn()
   await evaluate(`${I18N_JS}.locale = 'en-US'`)
   await sleep(SETTLE_MS)
   await rightClick(NODE(NOTES_FILE))
@@ -244,9 +232,8 @@ try {
   await evaluate(`${I18N_JS}.locale = 'pt-BR'`)
   await evaluate(`window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); window.addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)))`)
   await selectFolderProject(evaluate, { name: PROJECT_NAME, folder, storeJs: STORE_JS })
-  await checkPopupAndHeader()
-  await checkPinnedPlacement()
-  await openPopup()
+  await checkColumnAndHeader()
+    await openColumn()
   await checkFilterAndKeyboard()
   await checkContextMenu()
   await checkOpenFromMenu()
@@ -254,7 +241,7 @@ try {
   await checkDeleteClosesTab()
   await checkFileDrag()
   await checkResize()
-  await checkPopupDismiss()
+  await checkCloseButton()
   await checkLiveLanguage()
   const errors = await evaluate('window.__errs')
   check('sem exceções não tratadas no WebView', errors.length === 0, errors)

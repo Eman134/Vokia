@@ -1,6 +1,8 @@
 # Panel lateral adaptável: plano de implementação
 
-Estado: aguardando aprovação. Nada deste plano foi implementado.
+Estado: implementado na branch `feat/side-panel`.
+
+Ajuste pedido na aprovação: o botão do panel mostra as opções do que visualizar, com Files sugerido (quando não há abas a restaurar).
 
 ## 1. Objetivo
 
