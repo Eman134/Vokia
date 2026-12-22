@@ -161,7 +161,7 @@ fn relato_sem_card_vale_para_worker_e_responde_no_idioma_do_app() {
         .find(|tool| tool["name"] == "report_problem")
         .expect("report_problem no tools/list do worker");
     assert!(
-        report["description"].as_str().unwrap().starts_with("Reports to the user"),
+        report["description"].as_str().unwrap().starts_with("Reports blocking env issue"),
         "{report}"
     );
     assert_eq!(report["inputSchema"]["required"], json!(["problem"]));

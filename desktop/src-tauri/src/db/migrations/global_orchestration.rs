@@ -1,6 +1,6 @@
 use rusqlite::{OptionalExtension, Transaction};
 
-use super::columns::HAS_COLUMN;
+use super::columns::{table_exists, HAS_COLUMN};
 use super::runner::SCHEMA;
 
 // orch_rules só existe aqui para migrar: o banco por projeto ainda a tem, e a migração do fluxo a lê antes de apagá-la.
@@ -54,12 +54,12 @@ pub(super) const ORCH_COPY_SQL: &str = "
         FROM orch_rules_legacy WHERE project_id = {project_id};
 ";
 
-// Banco de versão anterior guarda a orquestração por projeto. A reconstrução roda só enquanto a coluna existir,
-// então reabrir o app não repete nada. schema.sql recria as tabelas globais porque os nomes ficam livres.
+// Banco de versão anterior guarda a orquestração por projeto, ainda com orch_rules: é a tabela que o separa do
+// formato atual, também escopado por projeto. Reabrir o app não repete nada. schema.sql recria as tabelas globais porque os nomes ficam livres.
 pub(super) fn make_orchestration_global(tx: &Transaction) -> rusqlite::Result<()> {
     let per_project: i64 =
         tx.query_row(HAS_COLUMN, ["orch_layers", "project_id"], |row| row.get(0))?;
-    if per_project == 0 {
+    if per_project == 0 || !table_exists(tx, "orch_rules")? {
         return Ok(());
     }
     let source: Option<i64> = tx

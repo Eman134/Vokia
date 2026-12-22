@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleAlert, Code2, Copy, Files, Play, Trash2 } from 'lucide-vue-next'
+import { CircleAlert, Code2, Copy, Files, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIcon from '../../ui/UiIcon.vue'
@@ -97,12 +97,6 @@ async function finishAssembly(): Promise<void> {
   await requestFrame(iframeRef.value, 'assemble-end')
 }
 
-async function replayAssembly(): Promise<void> {
-  if (assembling.value) return
-  const applied = await requestFrame<{ pieces: AssemblePiece[] }>(iframeRef.value, 'html', { html: html.value, assemble: true })
-  if (applied && typeof applied === 'object') void playAssembly(applied.pieces, live.lastAuthorOf(props.documentId))
-}
-
 function onWindowKeydown(event: KeyboardEvent): void {
   if (assembling.value && event.key === 'Escape') void finishAssembly()
 }
@@ -147,10 +141,26 @@ function emitSelection(data: Record<string, unknown>): void {
   if (payload) emit('select', payload)
 }
 
+async function startPendingAssemblyOnReady(): Promise<void> {
+  if (!props.animate || prefersReducedMotion()) return
+  const staged = live.takeAssembly(props.documentId, props.frame.id)
+  if (!staged) return
+  const applied = await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', {
+    html: html.value,
+    assemble: true,
+  })
+  if (applied && typeof applied === 'object') {
+    void playAssembly(applied.pieces, staged.author)
+  }
+}
+
 function onMessage(event: MessageEvent): void {
   const data = event.data as Record<string, unknown> | null
   if (!data || typeof data !== 'object' || event.source !== iframeRef.value?.contentWindow) return
-  if (data.type === 'vokia-proto-ready') postMode()
+  if (data.type === 'vokia-proto-ready') {
+    postMode()
+    void startPendingAssemblyOnReady()
+  }
   else if (data.type === 'vokia-proto-pan') emit('pan', { dx: Number(data.dx) || 0, dy: Number(data.dy) || 0 })
   else if (data.type === 'vokia-proto-zoom') emitZoom(data)
   else if (data.type === 'vokia-proto-select') emitSelection(data)
@@ -198,11 +208,12 @@ onMounted(() => {
 })
 onUnmounted(() => {
   assemblyRun += 1
+  emit('assembly', { frameId: props.frame.id, author: null, rect: null })
   window.removeEventListener('message', onMessage)
   window.removeEventListener('keydown', onWindowKeydown)
 })
 
-defineExpose({ selectBySelector, hoverBySelector, loadOutline, replayAssembly })
+defineExpose({ selectBySelector, hoverBySelector, loadOutline })
 </script>
 
 <template>
@@ -246,18 +257,6 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline, replayAssembly })
         >
           <UiIcon :icon="Code2" :size="13" />
           <span>HTML</span>
-        </button>
-        <button
-          type="button"
-          class="grid size-6 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-          :class="INK_FOCUS_CLASSES"
-          :title="t('prototype.replayAssembly')"
-          :aria-label="t('prototype.replayAssembly')"
-          :disabled="assembling"
-          data-testid="prototype-frame-replay"
-          @click="replayAssembly"
-        >
-          <UiIcon :icon="Play" :size="12.5" />
         </button>
         <button
           type="button"

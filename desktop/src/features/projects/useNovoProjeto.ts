@@ -25,10 +25,15 @@ import {
   applyImportBundle,
   cloneFromProject,
 } from '../portability/portabilityApi'
+import {
+  applyTeamPresetToProject,
+  presetById,
+  type ProjectPlaybook,
+} from './projectTeamPresets'
 import { useProjects } from './useProjects'
 
 export type WizardStep = 1 | 2 | 3
-export type ProjectPlaybook = 'general' | 'dev' | 'research' | 'ops'
+export type { ProjectPlaybook }
 export type TeamSetupMode = 'preset' | 'copy' | 'import'
 export type ErrorField = 'path' | 'repo' | 'parentDir' | 'branch' | 'symbol' | 'general'
 
@@ -91,19 +96,9 @@ export const useNovoProjeto = defineStore('newProject', () => {
 
   function selectPlaybook(nextPlaybook: ProjectPlaybook): void {
     playbook.value = nextPlaybook
-    if (nextPlaybook === 'research') {
-      permissionLevel.value = 'leitura'
-      autoScanGraph.value = true
-    } else if (nextPlaybook === 'dev') {
-      permissionLevel.value = 'edicao'
-      autoScanGraph.value = true
-    } else if (nextPlaybook === 'ops') {
-      permissionLevel.value = 'edicao'
-      autoScanGraph.value = false
-    } else {
-      permissionLevel.value = 'edicao'
-      autoScanGraph.value = false
-    }
+    const preset = presetById(nextPlaybook)
+    permissionLevel.value = preset.defaultPermission
+    autoScanGraph.value = preset.autoScanGraph
   }
   const firstRequest = ref('')
   const firstRequestAgent = ref<Agent | null>(null)
@@ -268,6 +263,10 @@ export const useNovoProjeto = defineStore('newProject', () => {
         await cloneFromProject(copySourceProjectId.value, created.id, 'all', [])
       } else if (teamSetupMode.value === 'import' && importBundleJson.value.trim() !== '') {
         await applyImportBundle(created.id, importBundleJson.value, 'clone')
+      } else if (teamSetupMode.value === 'preset') {
+        await applyTeamPresetToProject(created.id, playbook.value).catch((err) => {
+          console.warn('[newProject] falha ao aplicar preset de time:', err)
+        })
       }
       await projects.select(created.id)
       reset()

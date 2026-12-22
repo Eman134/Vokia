@@ -3,12 +3,13 @@ use std::collections::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::agents::AgentRegistry;
-use crate::db::DbState;
+use crate::agents::{Agent, AgentRegistry};
+use crate::db::{DbState, SETTING_AGENT_SECTIONS};
 
-const SETTING_AGENT_SECTIONS: &str = "agent_sections";
 const EVENT_AGENT_SECTIONS_CHANGED: &str = "agent-sections-changed";
 const SECTION_NAME_MAX_CHARS: usize = 40;
+const VOKIA_TEAM_ID: &str = "time-padrao";
+const VOKIA_TEAM_NAME: &str = "Vokia Team";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -77,6 +78,29 @@ fn make_section_id(name: &str, existing: &HashSet<String>) -> String {
     }
 }
 
+fn pinned_agents() -> [Agent; 2] {
+    [Agent::ember(), Agent::advisor()]
+}
+
+fn pin_vokia_team(state: &mut AgentSectionsState) {
+    match state.sections.iter_mut().find(|s| s.id == VOKIA_TEAM_ID) {
+        Some(team) => team.name = VOKIA_TEAM_NAME.to_string(),
+        None => state.sections.insert(
+            0,
+            AgentSection {
+                id: VOKIA_TEAM_ID.to_string(),
+                name: VOKIA_TEAM_NAME.to_string(),
+                collapsed: false,
+            },
+        ),
+    }
+    for agent in pinned_agents() {
+        state
+            .assignments
+            .insert(agent.to_string(), VOKIA_TEAM_ID.to_string());
+    }
+}
+
 fn sanitize_state(mut state: AgentSectionsState) -> AgentSectionsState {
     let mut valid_ids = HashSet::new();
     let mut cleaned_sections = Vec::with_capacity(state.sections.len());
@@ -96,6 +120,7 @@ fn sanitize_state(mut state: AgentSectionsState) -> AgentSectionsState {
     state
         .assignments
         .retain(|_, section_id| valid_ids.contains(section_id));
+    pin_vokia_team(&mut state);
     state
 }
 
@@ -103,11 +128,10 @@ pub(crate) fn get_agent_sections_exec(app: &AppHandle) -> Result<AgentSectionsSt
     let db_state = app.state::<DbState>();
     let db = db_state.require().map_err(|e| e.to_string())?;
     let settings = db.load_settings().map_err(|e| e.to_string())?;
-    let Some(raw) = settings.get(SETTING_AGENT_SECTIONS) else {
-        return Ok(AgentSectionsState::default());
-    };
-    let parsed: AgentSectionsState =
-        serde_json::from_str(raw).unwrap_or_else(|_| AgentSectionsState::default());
+    let parsed: AgentSectionsState = settings
+        .get(SETTING_AGENT_SECTIONS)
+        .and_then(|raw| serde_json::from_str(raw).ok())
+        .unwrap_or_default();
     Ok(sanitize_state(parsed))
 }
 
@@ -115,7 +139,8 @@ pub(crate) fn save_agent_sections_exec(
     app: &AppHandle,
     state: AgentSectionsState,
 ) -> Result<AgentSectionsState, String> {
-    let clean = sanitize_state(state);
+    let mut clean = sanitize_state(state);
+    clean.default_seeded = true;
     let json = serde_json::to_string(&clean).map_err(|e| e.to_string())?;
     let db_state = app.state::<DbState>();
     let db = db_state.require().map_err(|e| e.to_string())?;
@@ -146,6 +171,15 @@ pub(crate) fn assign_agent_section_exec(
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty());
+    let stays_in_team = target
+        .is_some_and(|raw| raw == VOKIA_TEAM_ID || raw.eq_ignore_ascii_case(VOKIA_TEAM_NAME));
+    if pinned_agents().contains(&agent) && !stays_in_team {
+        return Err(crate::i18n::format(
+            crate::i18n::locale_from_app(app),
+            "agents.sectionLocked",
+            &[("name", &args.agent), ("section", VOKIA_TEAM_NAME)],
+        ));
+    }
     match target {
         None => {
             state.assignments.remove(agent.as_str());

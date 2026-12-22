@@ -1,44 +1,32 @@
 <script setup lang="ts">
-import { FolderPlus, Search, Sparkles, X } from 'lucide-vue-next'
+import { FolderPlus, Search, X } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useNavigation } from '../../../shell/useNavigation'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiButton from '../../../ui/UiButton.vue'
 import UiCreateButton from '../../../ui/UiCreateButton.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
 import UiTooltip from '../../../ui/UiTooltip.vue'
-import { PROVIDERS_SECTION_TITLE } from '../../settings/configuracoesSample'
 import { normalizeName, useRoster } from '../../team/useRoster'
 import { groupAgentsBySection, SECTION_NAME_MAX_CHARS } from '../agentSections'
 import { useAgentSections } from '../useAgentSections'
 import { countByDomain, DOMAIN_FILTERS, matchesDomain, type DomainFilter } from './agentDomains'
-import AgentMiniCard from './AgentMiniCard.vue'
-import {
-  IDENTITY_INPUT_CLASSES,
-  MINI_CARDS_GRID_CLASSES,
-  ROW_ACTIVE_CLASSES,
-  ROW_BASE_CLASSES,
-  ROW_INACTIVE_CLASSES,
-} from './agentPanelClasses'
+import { IDENTITY_INPUT_CLASSES } from './agentPanelClasses'
 import AgentSectionGroup from './AgentSectionGroup.vue'
 import { sectionDropKey, type AgentSectionDrag } from './useAgentSectionDrag'
 import { useSectionEditing } from './useSectionEditing'
-import type { AgentSummaries } from './useAgentSummaries'
 
 const CHIP_CLASSES = 'inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-tiny font-medium transition-colors'
 const CHIP_ACTIVE_CLASSES = 'border-ink bg-ink text-paper'
 const CHIP_IDLE_CLASSES = 'border-line bg-surface text-muted hover:bg-surface-2 hover:text-ink'
 const SEARCH_CLASSES = `h-8 w-full min-w-0 rounded-md border border-line bg-surface pl-8 pr-7 text-caption text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
-const ROUTE_SEPARATOR = ' → '
 
-const props = defineProps<{ selectedId: string | null; drag: AgentSectionDrag; summaries: AgentSummaries }>()
+const props = defineProps<{ selectedId: string | null; drag: AgentSectionDrag }>()
 const emit = defineEmits<{ select: [agentId: string]; newAgent: [] }>()
 
 const { t } = useI18n()
 const roster = useRoster()
 const sections = useAgentSections()
-const navigation = useNavigation()
 const editing = useSectionEditing()
 
 const query = ref('')
@@ -63,12 +51,6 @@ const groups = computed(() =>
     searching: query.value.trim() !== '' || domainFilter.value !== 'all',
     keepEmptyUncategorized: props.drag.draggingId.value !== null,
   }),
-)
-
-const backupRoute = computed(() =>
-  props.summaries.backupProviders.value.length > 0
-    ? t('agents.panel.backupRoute', { route: props.summaries.backupProviders.value.join(ROUTE_SEPARATOR) })
-    : undefined,
 )
 </script>
 
@@ -111,18 +93,6 @@ const backupRoute = computed(() =>
           </button>
         </div>
 
-        <UiTooltip :text="backupRoute || `${t('agents.panel.primaryCompact')} ${summaries.primaryProvider.value}`">
-          <button
-            type="button"
-            class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface-2/60 px-2 text-tiny text-muted transition-colors hover:bg-surface-2 hover:text-ink"
-            data-testid="agents-primary-provider"
-            @click="navigation.openSettingsSection(PROVIDERS_SECTION_TITLE)"
-          >
-            <UiIcon :icon="Sparkles" :size="12" class="text-accent" />
-            <b class="max-w-28 truncate font-medium text-ink">{{ summaries.primaryProvider.value }}</b>
-          </button>
-        </UiTooltip>
-
         <span :ref="editing.newButtonWrap">
           <UiTooltip :text="t('agents.sections.newButton')">
             <UiButton
@@ -164,8 +134,7 @@ const backupRoute = computed(() =>
       <UiButton variant="quiet" size="sm" @press="editing.cancelCreate">{{ t('common.cancel') }}</UiButton>
     </form>
 
-    <p v-if="visible.length === 0 && !sections.hasSections" class="py-4 text-center text-caption text-muted">{{ t('agents.noAgents') }}</p>
-    <div v-else-if="sections.hasSections" class="flex flex-col gap-3" data-testid="agents-sectioned-list">
+    <div class="flex flex-col gap-3" data-testid="agents-sectioned-list">
       <p v-if="groups.length === 0" class="py-4 text-center text-caption text-muted">{{ t('agents.noAgents') }}</p>
       <AgentSectionGroup
         v-for="(group, index) in groups"
@@ -177,18 +146,6 @@ const backupRoute = computed(() =>
         :editing="editing"
         @select="emit('select', $event)"
       />
-    </div>
-    <div v-else :class="MINI_CARDS_GRID_CLASSES" data-testid="agents-mini-cards">
-      <button
-        v-for="agent in visible"
-        :key="agent.id"
-        type="button"
-        :class="[ROW_BASE_CLASSES, selectedId === agent.id ? ROW_ACTIVE_CLASSES : ROW_INACTIVE_CLASSES]"
-        :aria-pressed="selectedId === agent.id"
-        @click="emit('select', agent.id)"
-      >
-        <AgentMiniCard :agent="agent" />
-      </button>
     </div>
   </div>
 </template>

@@ -16,6 +16,7 @@ export interface PlacedCursor {
 }
 
 export interface PlacedAssembly {
+  frameId: string
   author: string | null
   rect: StageRect
 }
@@ -25,14 +26,7 @@ export interface PlacedPin {
   rect: StageRect
 }
 
-export interface FlowLink {
-  key: string
-  from: StageRect
-  to: StageRect
-}
-
 const REFRESH_DEBOUNCE_MS = 250
-const GO_TO_RE = /data-go-to\s*=\s*["']([^"']+)["']/g
 const FRAME_BOX_SELECTOR = '[data-proto-frame]'
 
 interface OverlaySources {
@@ -42,21 +36,12 @@ interface OverlaySources {
   documentId: ComputedRef<string>
 }
 
-function linksOf(proto: PrototypeDocument): { from: string; to: string }[] {
-  const ids = new Set(proto.frames.map((frame) => frame.id))
-  return proto.frames.flatMap((frame) => {
-    const targets = new Set(Array.from((frame.html ?? '').matchAll(GO_TO_RE), (match) => match[1]!))
-    return [...targets].filter((target) => target !== frame.id && target !== 'frame-design' && ids.has(target)).map((to) => ({ from: frame.id, to }))
-  })
-}
-
 // Mede frames e elementos dentro dos iframes em coordenadas do palco (sem zoom), para desenhar por cima deles.
 export function usePrototypeOverlays({ stage, zoom, proto, documentId }: OverlaySources) {
   const live = usePrototypeLive()
   const cursors = ref<PlacedCursor[]>([])
   const pins = ref<PlacedPin[]>([])
-  const links = ref<FlowLink[]>([])
-  const assembly = ref<PlacedAssembly | null>(null)
+  const assemblies = ref<PlacedAssembly[]>([])
   let timer: ReturnType<typeof setTimeout> | null = null
   // Painel de comparação, frames novos e redimensionamentos mudam onde cada frame está dentro do palco.
   const resizeObserver = new ResizeObserver(() => refresh())
@@ -86,10 +71,22 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
     return { x: frame.x + found.rect.left, y: frame.y + found.rect.top, width: found.rect.width, height: found.rect.height }
   }
 
-  // Posição do cursor durante a montagem animada: a peça medida no iframe, em coordenadas do palco.
+  // Posição do cursor durante a montagem animada: cada frame mantém seu próprio pointer em paralelo.
   function moveAssemblyCursor(frameId: string, author: string | null, rect: { left: number; top: number; width: number; height: number } | null): void {
     const frame = frameRect(frameId)
-    assembly.value = rect && frame ? { author, rect: { x: frame.x + rect.left, y: frame.y + rect.top, width: rect.width, height: rect.height } } : null
+    const rest = assemblies.value.filter((entry) => entry.frameId !== frameId)
+    if (rect && frame) {
+      assemblies.value = [
+        ...rest,
+        {
+          frameId,
+          author,
+          rect: { x: frame.x + rect.left, y: frame.y + rect.top, width: rect.width, height: rect.height },
+        },
+      ]
+    } else {
+      assemblies.value = rest
+    }
   }
 
   async function placeCursors(): Promise<void> {
@@ -112,19 +109,10 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
     pins.value = placed.filter((entry): entry is PlacedPin => entry !== null)
   }
 
-  function placeLinks(): void {
-    links.value = linksOf(proto.value).flatMap(({ from, to }) => {
-      const a = frameRect(from)
-      const b = frameRect(to)
-      return a && b ? [{ key: `${from}->${to}`, from: a, to: b }] : []
-    })
-  }
-
   function refresh(): void {
     if (timer !== null) clearTimeout(timer)
     timer = setTimeout(() => {
       timer = null
-      placeLinks()
       void placeCursors()
       void placePins()
     }, REFRESH_DEBOUNCE_MS)
@@ -142,5 +130,5 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
     if (timer !== null) clearTimeout(timer)
   })
 
-  return { cursors, pins, links, assembly, moveAssemblyCursor, frameRect, refresh }
+  return { cursors, pins, assemblies, moveAssemblyCursor, frameRect, refresh }
 }

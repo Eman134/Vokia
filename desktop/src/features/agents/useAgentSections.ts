@@ -3,11 +3,13 @@ import { listen } from '@tauri-apps/api/event'
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import {
-  DEFAULT_SECTION_ID,
+  hasUserSections,
+  isPinnedAgent,
   makeSectionId,
   normalizeSectionName,
   readStoredSections,
   sanitizeSectionsState,
+  VOKIA_TEAM_ID,
   writeStoredSections,
   type AgentSection,
   type AgentSectionsState,
@@ -18,7 +20,6 @@ export const useAgentSections = defineStore('agentSections', () => {
 
   const sections = computed<readonly AgentSection[]>(() => state.value.sections)
   const assignments = computed<Readonly<Record<string, string>>>(() => state.value.assignments)
-  const hasSections = computed(() => state.value.sections.length > 0)
 
   function applyLocal(next: AgentSectionsState): void {
     state.value = next
@@ -35,9 +36,8 @@ export const useAgentSections = defineStore('agentSections', () => {
   async function syncFromBackend(): Promise<void> {
     try {
       const remote = sanitizeSectionsState(await invoke<AgentSectionsState>('get_agent_sections'))
-      const remoteEmpty = remote.sections.length === 0 && Object.keys(remote.assignments).length === 0 && !remote.defaultSeeded
-      const localHasData = state.value.sections.length > 0 || Object.keys(state.value.assignments).length > 0
-      if (remoteEmpty && localHasData) {
+      const remoteNeverSaved = !remote.defaultSeeded && !hasUserSections(remote)
+      if (remoteNeverSaved && hasUserSections(state.value)) {
         await invoke<AgentSectionsState>('save_agent_sections', { state: state.value })
         return
       }
@@ -70,7 +70,7 @@ export const useAgentSections = defineStore('agentSections', () => {
 
   function renameSection(id: string, rawName: string): boolean {
     const name = normalizeSectionName(rawName)
-    if (!name) return false
+    if (!name || id === VOKIA_TEAM_ID) return false
     let changed = false
     const nextSections = state.value.sections.map((section) => {
       if (section.id !== id) return section
@@ -84,6 +84,7 @@ export const useAgentSections = defineStore('agentSections', () => {
   }
 
   function deleteSection(id: string): void {
+    if (id === VOKIA_TEAM_ID) return
     const nextSections = state.value.sections.filter((section) => section.id !== id)
     if (nextSections.length === state.value.sections.length) return
     const nextAssignments: Record<string, string> = {}
@@ -122,6 +123,7 @@ export const useAgentSections = defineStore('agentSections', () => {
   }
 
   function assignAgent(agentId: string, sectionId: string | null): void {
+    if (isPinnedAgent(agentId)) return
     const nextAssignments = { ...state.value.assignments }
     if (sectionId === null || !state.value.sections.some((section) => section.id === sectionId)) {
       if (!(agentId in nextAssignments)) return
@@ -133,22 +135,6 @@ export const useAgentSections = defineStore('agentSections', () => {
     commit({ ...state.value, assignments: nextAssignments })
   }
 
-  function seedDefaultSection(name: string, agentIds: readonly string[]): void {
-    if (state.value.defaultSeeded) return
-    const fresh = state.value.sections.length === 0 && Object.keys(state.value.assignments).length === 0
-    if (fresh && agentIds.length === 0) return
-    if (!fresh) {
-      commit({ ...state.value, defaultSeeded: true })
-      return
-    }
-    commit({
-      ...state.value,
-      sections: [{ id: DEFAULT_SECTION_ID, name: normalizeSectionName(name), collapsed: false }],
-      assignments: Object.fromEntries(agentIds.map((id) => [id, DEFAULT_SECTION_ID])),
-      defaultSeeded: true,
-    })
-  }
-
   function sectionOf(agentId: string): string | null {
     return state.value.assignments[agentId] ?? null
   }
@@ -157,14 +143,12 @@ export const useAgentSections = defineStore('agentSections', () => {
     state,
     sections,
     assignments,
-    hasSections,
     createSection,
     renameSection,
     deleteSection,
     moveSection,
     toggleCollapsed,
     assignAgent,
-    seedDefaultSection,
     sectionOf,
   }
 })

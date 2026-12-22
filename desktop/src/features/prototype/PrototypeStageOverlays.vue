@@ -4,12 +4,11 @@ import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import { useRoster } from '../team/useRoster'
-import type { FlowLink, PlacedAssembly, PlacedCursor, PlacedPin } from './usePrototypeOverlays'
+import type { PlacedAssembly, PlacedCursor, PlacedPin } from './usePrototypeOverlays'
 
-const props = defineProps<{ cursors: PlacedCursor[]; pins: PlacedPin[]; links: FlowLink[]; assembly: PlacedAssembly | null }>()
+const props = defineProps<{ cursors: PlacedCursor[]; pins: PlacedPin[]; assemblies: PlacedAssembly[] }>()
 const emit = defineEmits<{ resolve: [commentId: string]; remove: [commentId: string] }>()
 
-const ARROW_BEND_PX = 60
 const PIN_SIZE_PX = 22
 const PIN_ACTION_CLASSES = `cursor-pointer rounded-sm px-1.5 py-0.5 text-tiny font-medium text-muted hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`
 
@@ -17,31 +16,11 @@ const { t } = useI18n()
 const roster = useRoster()
 const openPin = ref<string | null>(null)
 
-// Curva da borda direita do frame de origem até a borda esquerda do destino (ou o inverso, se o destino está antes).
-function pathOf(link: FlowLink): string {
-  const forward = link.to.x >= link.from.x
-  const x1 = forward ? link.from.x + link.from.width : link.from.x
-  const x2 = forward ? link.to.x : link.to.x + link.to.width
-  const y1 = link.from.y + link.from.height / 2
-  const y2 = link.to.y + link.to.height / 2
-  const bend = forward ? ARROW_BEND_PX : -ARROW_BEND_PX
-  return `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`
-}
-
 const nameOf = (author: string) => (author === 'user' ? t('prototype.you') : roster.nameOf(author))
 const pinOf = computed(() => props.pins.find((pin) => pin.comment.id === openPin.value) ?? null)
 </script>
 
 <template>
-  <svg class="pointer-events-none absolute inset-0 z-10 overflow-visible" width="1" height="1" aria-hidden="true">
-    <defs>
-      <marker id="proto-flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M 0 0 L 10 5 L 0 10 z" class="fill-accent" />
-      </marker>
-    </defs>
-    <path v-for="link in links" :key="link.key" :d="pathOf(link)" class="fill-none stroke-accent" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#proto-flow-arrow)" />
-  </svg>
-
   <div
     v-for="placed in cursors"
     :key="placed.cursor.author"
@@ -56,7 +35,8 @@ const pinOf = computed(() => props.pins.find((pin) => pin.comment.id === openPin
   </div>
 
   <div
-    v-if="assembly"
+    v-for="assembly in assemblies"
+    :key="assembly.frameId"
     class="pointer-events-none absolute z-20 rounded-sm outline-2 outline-offset-2 outline-accent/70 transition-all duration-300 ease-out motion-reduce:transition-none"
     :style="{ left: `${assembly.rect.x}px`, top: `${assembly.rect.y}px`, width: `${assembly.rect.width}px`, height: `${assembly.rect.height}px` }"
     data-testid="prototype-assembly-cursor"

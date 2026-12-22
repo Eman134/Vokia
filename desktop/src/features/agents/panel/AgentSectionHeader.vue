@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { nextTick } from 'vue'
+import { nextTick, type Directive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import type { AgentProfile } from '../../team/teamApi'
-import { SECTION_NAME_MAX_CHARS, type GroupedAgentSection } from '../agentSections'
+import { SECTION_NAME_MAX_CHARS, VOKIA_TEAM_ID, type GroupedAgentSection } from '../agentSections'
 import { useAgentSections } from '../useAgentSections'
 import type { SectionEditing } from './useSectionEditing'
 
@@ -16,13 +16,13 @@ defineProps<{ group: GroupedAgentSection<AgentProfile>; index: number; editing: 
 const { t } = useI18n()
 const sections = useAgentSections()
 
-// O ref de função roda antes do v-model gravar o valor no campo: seleciona só depois, senão a seleção fica vazia.
-function focusRenameInput(element: unknown): void {
-  if (!(element instanceof HTMLInputElement)) return
-  void nextTick(() => {
-    element.focus()
-    element.select()
-  })
+// Só na montagem: um ref de função roda a cada tecla e reseleciona o texto. O nextTick espera o v-model preencher o campo.
+const vFocusSelect: Directive<HTMLInputElement> = {
+  mounted: (element) =>
+    void nextTick(() => {
+      element.focus()
+      element.select()
+    }),
 }
 </script>
 
@@ -30,7 +30,7 @@ function focusRenameInput(element: unknown): void {
   <header class="group/sec flex items-center gap-2">
     <input
       v-if="group.id !== null && editing.renamingId.value === group.id"
-      :ref="focusRenameInput"
+      v-focus-select
       v-model="editing.renameValue.value"
       type="text"
       :maxlength="SECTION_NAME_MAX_CHARS"
@@ -81,6 +81,7 @@ function focusRenameInput(element: unknown): void {
         </button>
       </template>
       <button
+        v-if="group.id !== VOKIA_TEAM_ID"
         type="button"
         :class="ACTION_BUTTON_CLASSES"
         :title="t('agents.sections.rename')"
@@ -90,6 +91,7 @@ function focusRenameInput(element: unknown): void {
         {{ GLYPHS.rename }}
       </button>
       <button
+        v-if="group.id !== VOKIA_TEAM_ID"
         type="button"
         :class="ACTION_BUTTON_CLASSES"
         :title="t('agents.sections.delete')"

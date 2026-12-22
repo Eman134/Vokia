@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::*;
 use crate::agents::{AgentDraft, AgentError, AgentRegistry};
-use crate::db::{Db, DbError, OrchestrationSettings};
+use crate::db::{Db, DbError, NewProject, OrchestrationSettings};
 use crate::providers::ProviderRegistry;
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
@@ -28,6 +28,21 @@ impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+// A orquestração é por projeto: sem um projeto ativo a semente não grava nada.
+fn open_db(dir: &TempDir) -> Db {
+    let db = Db::open(&dir.0).unwrap();
+    db.insert_project(&NewProject {
+        name: "base",
+        symbol: "folder",
+        description: "",
+        path: "C:/projetos/base",
+        origin_kind: "folder",
+        origin_repo: None,
+    })
+    .unwrap();
+    db
 }
 
 fn full_team(dir: &TempDir) -> Team {
@@ -151,7 +166,7 @@ fn semente_do_elenco_padrao_cria_tres_camadas_um_time_e_uma_posicao_por_agente()
 fn semente_sem_sentry_no_elenco_nao_posiciona_sentry_e_deixa_revisao_sem_agente() {
     let dir = TempDir::new();
     let leader = Agent::argo();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
 
     db.seed_orchestration(&build(&team_without(&dir, "vigil")))
         .unwrap();
@@ -171,7 +186,7 @@ fn semente_sem_sentry_no_elenco_nao_posiciona_sentry_e_deixa_revisao_sem_agente(
 #[test]
 fn semente_gravada_duas_vezes_no_mesmo_projeto_nao_duplica_nada() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let seed = build(&full_team(&dir));
 
     let first = db.seed_orchestration(&seed).unwrap();
@@ -193,7 +208,7 @@ fn semente_gravada_duas_vezes_no_mesmo_projeto_nao_duplica_nada() {
 #[test]
 fn semente_nao_roda_em_projeto_que_ja_tem_linha_de_configuracao() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let custom = OrchestrationSettings {
         enforcement: "on".to_string(),
         ..OrchestrationSettings::default()
@@ -213,7 +228,7 @@ fn semente_nao_roda_em_projeto_que_ja_tem_linha_de_configuracao() {
 #[test]
 fn duas_threads_semeando_o_mesmo_projeto_gravam_uma_unica_vez() {
     let dir = TempDir::new();
-    let db = Arc::new(Db::open(&dir.0).unwrap());
+    let db = Arc::new(open_db(&dir));
     let seed = Arc::new(build(&full_team(&dir)));
 
     let handles: Vec<_> = (0..2)
@@ -233,7 +248,7 @@ fn duas_threads_semeando_o_mesmo_projeto_gravam_uma_unica_vez() {
 #[test]
 fn semente_com_instrucoes_do_time_acima_do_limite_falha_e_nao_grava_nada() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let mut seed = build(&full_team(&dir));
     seed.team.instructions = Some("x".repeat(4001));
 
@@ -256,7 +271,7 @@ fn semente_com_instrucoes_do_time_acima_do_limite_falha_e_nao_grava_nada() {
 #[test]
 fn semente_que_falha_no_meio_desfaz_tudo_inclusive_a_linha_de_configuracao() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let mut seed = build(&full_team(&dir));
     seed.placements[0].layer_id = "inexistente".to_string();
 
@@ -280,7 +295,7 @@ fn semente_que_falha_no_meio_desfaz_tudo_inclusive_a_linha_de_configuracao() {
 #[test]
 fn agente_novo_criado_depois_da_semente_fica_sem_posicao_ate_alguem_posicionar() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let registry = AgentRegistry::load(&dir.0);
     db.seed_orchestration(&build(&registry.team().unwrap()))
         .unwrap();
@@ -470,7 +485,7 @@ fn axiom_e_vexa_sao_editaveis_e_ember_recusa_alteracao_com_builtin_locked() {
 #[test]
 fn remocao_de_axiom_bloqueada_enquanto_lider_ativo_com_posicao_no_banco() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let registry = AgentRegistry::load(&dir.0);
     let team = registry.team().unwrap();
     db.seed_orchestration(&build(&team)).unwrap();
@@ -500,7 +515,7 @@ fn remocao_de_axiom_bloqueada_enquanto_lider_ativo_com_posicao_no_banco() {
 #[test]
 fn remocao_de_vexa_sem_posicao_no_banco_tem_sucesso() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let registry = AgentRegistry::load(&dir.0);
 
     // Sem semear orquestração, Lumen não possui posições nem liderança

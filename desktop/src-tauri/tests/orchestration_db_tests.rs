@@ -30,7 +30,10 @@ impl TempDb {
     fn open() -> TempDb {
         let dir = temp_dir();
         let db = Db::open(&dir).expect("o banco de teste deveria abrir");
-        TempDb { dir, db }
+        let temp = TempDb { dir, db };
+        // A orquestração é por projeto: sem um projeto ativo não há o que ler nem gravar.
+        temp.project("base");
+        temp
     }
 
     fn project(&self, name: &str) -> i64 {

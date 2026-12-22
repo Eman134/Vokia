@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Check, ClipboardList, Hand, ShieldCheck, Zap } from 'lucide-vue-next'
 import BypassWarning from '../../permissions/BypassWarning.vue'
 import {
   DEFAULT_EXECUTION_MODE,
@@ -10,7 +10,14 @@ import {
   type ExecutionMode,
 } from '../../permissions/executionModes'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
-import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
+import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+
+const MODE_ICONS: Record<ExecutionMode, Component> = {
+  planejamento: ClipboardList,
+  manual: Hand,
+  auto: ShieldCheck,
+  bypass: Zap,
+}
 
 const props = withDefaults(
   defineProps<{
@@ -49,6 +56,7 @@ const activeMode = computed<ExecutionMode>(() =>
   props.projectId !== null ? store.modeOf(props.projectId) : props.modelValue || DEFAULT_EXECUTION_MODE,
 )
 const current = computed(() => EXECUTION_MODE_INFO[activeMode.value])
+const currentIcon = computed(() => MODE_ICONS[activeMode.value])
 
 function applyMode(next: ExecutionMode): void {
   emit('update:modelValue', next)
@@ -99,75 +107,90 @@ onUnmounted(() => {
   <div ref="rootRef" class="relative inline-flex items-center">
     <button
       type="button"
-      class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-tiny transition-colors hover:bg-hover"
-      :class="[current.colorClass, INK_FOCUS_CLASSES]"
+      class="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-tiny font-medium transition-colors duration-75 hover:bg-hover hover:text-ink"
+      :class="[
+        activeMode === 'bypass' ? 'text-danger' : 'text-muted',
+        open ? 'bg-hover text-ink' : '',
+        INK_FOCUS_CLASSES,
+      ]"
       :title="t('team.executionMode.buttonLabel', { label: current.label })"
       aria-haspopup="listbox"
       :aria-expanded="open"
       @click="open = !open"
     >
-      <svg
-        class="size-3.5 shrink-0"
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path :d="current.icon" />
-      </svg>
+      <component :is="currentIcon" class="size-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
       <span class="whitespace-nowrap">{{ current.label }}</span>
     </button>
 
-    <div
-      v-if="open"
-      :class="[
-        'absolute right-0 z-30 w-72 rounded-md border border-line bg-surface p-1.5 shadow-paper',
-        placement === 'down' ? 'top-full mt-1.5' : 'bottom-full mb-1.5',
-      ]"
+    <Transition
+      enter-active-class="transition duration-120 ease-out"
+      enter-from-class="opacity-0 scale-98 translate-y-1"
+      enter-to-class="opacity-100 scale-100 translate-y-0"
+      leave-active-class="transition duration-80 ease-in"
+      leave-from-class="opacity-100 scale-100 translate-y-0"
+      leave-to-class="opacity-0 scale-98 translate-y-1"
     >
-      <ul role="listbox" :aria-label="t('settings.executionModeLabel')" class="flex flex-col gap-0.5">
-        <li v-for="option in EXECUTION_MODES" :key="option" role="presentation">
-          <button
-            type="button"
-            role="option"
-            :aria-selected="option === activeMode"
-            :class="[
-              'flex w-full cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors',
-              option === activeMode ? SELECTED_ROW_CLASSES : 'hover:bg-surface-2',
-              INK_FOCUS_CLASSES,
-            ]"
-            @click="select(option)"
-          >
-            <span
-              class="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center"
-              :class="EXECUTION_MODE_INFO[option].colorClass"
+      <div
+        v-if="open"
+        :class="[
+          'absolute right-0 z-30 w-72 rounded-md border border-line bg-surface p-1 shadow-paper',
+          placement === 'down' ? 'top-full mt-1.5' : 'bottom-full mb-1.5',
+        ]"
+      >
+        <ul role="listbox" :aria-label="t('settings.executionModeLabel')" class="flex flex-col gap-0.5">
+          <li v-for="option in EXECUTION_MODES" :key="option" role="presentation">
+            <div v-if="option === 'bypass'" class="mx-1.5 my-1 h-px bg-line" aria-hidden="true" />
+            <button
+              type="button"
+              role="option"
+              :aria-selected="option === activeMode"
+              :class="[
+                'group/item flex w-full cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors duration-75',
+                option === activeMode ? 'bg-surface-2' : 'hover:bg-hover/70',
+                INK_FOCUS_CLASSES,
+              ]"
+              @click="select(option)"
             >
-              <svg
-                class="size-4 shrink-0"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
+              <component
+                :is="MODE_ICONS[option]"
+                class="mt-0.5 size-4 shrink-0 transition-colors duration-75"
+                :class="
+                  option === 'bypass'
+                    ? 'text-muted group-hover/item:text-danger'
+                    : option === activeMode
+                      ? 'text-ink'
+                      : 'text-muted group-hover/item:text-ink'
+                "
+                :stroke-width="1.5"
                 aria-hidden="true"
-              >
-                <path :d="EXECUTION_MODE_INFO[option].icon" />
-              </svg>
-            </span>
-            <span class="flex min-w-0 flex-col">
-              <span class="text-caption font-semibold text-ink">{{ EXECUTION_MODE_INFO[option].label }}</span>
-              <span class="text-small text-muted">{{ EXECUTION_MODE_INFO[option].description }}</span>
-            </span>
-            <UiSelectionMark v-if="option === activeMode" />
-          </button>
-        </li>
-      </ul>
-    </div>
+              />
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span
+                  class="text-caption leading-tight font-medium tracking-tight"
+                  :class="option === 'bypass' ? 'text-ink group-hover/item:text-danger' : 'text-ink'"
+                >
+                  {{ EXECUTION_MODE_INFO[option].label }}
+                </span>
+                <span class="text-[11px] leading-snug text-muted">
+                  {{ EXECUTION_MODE_INFO[option].description }}
+                </span>
+              </span>
+              <Check
+                v-if="option === activeMode"
+                class="mt-0.5 size-3.5 shrink-0"
+                :class="option === 'bypass' ? 'text-danger' : 'text-ink'"
+                :stroke-width="1.75"
+                aria-hidden="true"
+              />
+            </button>
+          </li>
+        </ul>
+      </div>
+    </Transition>
 
-    <BypassWarning v-model:open="warningOpen" @accept="acceptWarning" />
+    <BypassWarning
+      v-model:open="warningOpen"
+      @accept="acceptWarning"
+    />
   </div>
 </template>

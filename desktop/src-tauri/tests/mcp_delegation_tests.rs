@@ -432,8 +432,9 @@ mod map_rules {
         db.conn()
             .expect("conexão")
             .execute(
-                "INSERT INTO orch_flow_edges (team_id, from_node, to_node, sync_mode, when_event, action, kind, position) \
-                 VALUES (?1, 'argo', 'lumen', ?2, 'plano_aprovado', 'delegar', 'implementar', 0)",
+                "INSERT INTO orch_flow_edges (project_id, team_id, from_node, to_node, sync_mode, when_event, action, kind, position) \
+                 SELECT project_id, id, 'argo', 'lumen', ?2, 'plano_aprovado', 'delegar', 'implementar', 0 \
+                 FROM orch_teams WHERE id = ?1",
                 rusqlite::params![team, sync_mode],
             )
             .expect("ligação");

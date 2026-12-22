@@ -5,6 +5,9 @@ import UiButton from '../../ui/UiButton.vue'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiIcon from '../../ui/UiIcon.vue'
+import VokiaMascot from '../brand/VokiaMascot.vue'
+import { PROJECT_TEAM_PRESETS, applyTeamPresetToProject, type ProjectPlaybook } from '../projects/projectTeamPresets'
+import { useProjects } from '../projects/useProjects'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import type { Agent } from '../team/events'
 import { useRoster } from '../team/useRoster'
@@ -25,7 +28,25 @@ const emit = defineEmits<{ open: [teamId: string] }>()
 
 const orchestration = useOrchestration()
 const roster = useRoster()
+const projects = useProjects()
+const applyingPreset = ref<ProjectPlaybook | null>(null)
+const presetError = ref<string | null>(null)
 const teams = computed<OrchTeam[]>(() => orchestration.snapshot?.teams ?? [])
+
+async function applyPreset(playbook: ProjectPlaybook): Promise<void> {
+  const projectId = projects.selected?.id
+  if (!projectId || applyingPreset.value) return
+  applyingPreset.value = playbook
+  presetError.value = null
+  try {
+    await applyTeamPresetToProject(projectId, playbook)
+    await Promise.all([orchestration.load(), roster.load()])
+  } catch (err) {
+    presetError.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    applyingPreset.value = null
+  }
+}
 // Os agentes do card são os nós do fluxo do time, não o elenco inteiro do time.
 function flowAgentsOf(teamId: string): Agent[] {
   return peekFlowDraft(teamId)?.agents.value ?? []
@@ -101,12 +122,68 @@ onUnmounted(() => window.removeEventListener('pointerdown', onPointerDown))
       <UiCreateButton @press="openCreate">{{ VIEW_COPY.newTeam }}</UiCreateButton>
     </div>
 
-    <UiEmpty v-if="teams.length === 0" :title="VIEW_COPY.noTeams">
+    <UiEmpty
+      v-if="teams.length === 0"
+      class="py-6"
+      :title="VIEW_COPY.noTeams"
+      text="Escolha um time pré-configurado com flow, agentes e papéis prontos — ou crie um fluxo em branco."
+    >
+      <template #mascot>
+        <VokiaMascot look="tudo-em-dia" />
+      </template>
       <template #action>
-        <UiButton variant="primary" size="sm" @press="openCreate">
-          <UiIcon :icon="Plus" :size="14" />
-          <span>{{ VIEW_COPY.newTeam }}</span>
-        </UiButton>
+        <div class="mt-1 flex w-full max-w-[640px] flex-wrap items-center justify-center gap-2 rounded-md border border-line bg-surface/60 px-3 py-2 text-tiny">
+          <div class="flex items-center gap-1.5">
+            <span class="font-semibold text-ink">1. Preset</span>
+            <span class="text-muted">Escolher tipo de time</span>
+          </div>
+          <span class="text-faint" aria-hidden="true">→</span>
+          <div class="flex items-center gap-1.5">
+            <span class="font-semibold text-ink">2. Ajustar</span>
+            <span class="text-muted">Editar papéis e prompts</span>
+          </div>
+          <span class="text-faint" aria-hidden="true">→</span>
+          <div class="flex items-center gap-1.5">
+            <span class="font-semibold text-ink">3. Executar</span>
+            <span class="text-muted">Rodar tasks no fluxo</span>
+          </div>
+        </div>
+
+        <div class="mt-2 grid w-full max-w-[640px] grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <button
+            v-for="preset in PROJECT_TEAM_PRESETS"
+            :key="preset.id"
+            type="button"
+            :disabled="applyingPreset !== null"
+            class="group flex cursor-pointer flex-col items-start gap-2 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover disabled:cursor-wait disabled:opacity-60"
+            @click="applyPreset(preset.id)"
+          >
+            <div class="flex w-full items-center justify-between gap-2">
+              <span class="text-small font-semibold text-ink">{{ preset.label }}</span>
+              <div class="flex -space-x-1.5">
+                <AgentPortrait
+                  v-for="agent in preset.agents.slice(0, 4)"
+                  :key="agent.slug"
+                  :who="agent.avatar"
+                  :size="18"
+                />
+              </div>
+            </div>
+            <span class="line-clamp-2 text-tiny text-muted">{{ preset.hint }}</span>
+            <span class="font-mono text-[10px] text-faint">
+              {{ applyingPreset === preset.id ? 'Aplicando...' : `${preset.agents.length} agentes · ${preset.roles.length} roles` }}
+            </span>
+          </button>
+        </div>
+
+        <p v-if="presetError" role="alert" class="mt-2 text-tiny text-danger">{{ presetError }}</p>
+
+        <div class="mt-2">
+          <UiButton variant="quiet" size="sm" @press="openCreate">
+            <UiIcon :icon="Plus" :size="14" />
+            <span>{{ VIEW_COPY.newTeam }}</span>
+          </UiButton>
+        </div>
       </template>
     </UiEmpty>
     <ul v-else class="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2.5 p-0">

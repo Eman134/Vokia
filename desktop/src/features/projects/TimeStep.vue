@@ -14,14 +14,13 @@ import {
   SEGMENTED_OPTION_CLASSES,
 } from '../../ui/UiSegmented.vue'
 import AgentPortrait from '../team/AgentPortrait.vue'
-import { useRoster } from '../team/useRoster'
 import type { PermissionLevel } from './projectsApi'
-import { useNovoProjeto, type ProjectPlaybook, type TeamSetupMode } from './useNovoProjeto'
+import { PROJECT_TEAM_PRESETS, presetById } from './projectTeamPresets'
+import { useNovoProjeto, type TeamSetupMode } from './useNovoProjeto'
 import { useProjects } from './useProjects'
 
 const { t } = useI18n()
 const wizard = useNovoProjeto()
-const roster = useRoster()
 const projects = useProjects()
 const { permissionLevel, playbook, teamSetupMode, copySourceProjectId, importBundleJson, setupCommand, verificationCommands, autoScanGraph } = storeToRefs(wizard)
 
@@ -43,12 +42,16 @@ function onImportFile(event: Event): void {
   input.value = ''
 }
 
-const playbookOptions = computed<{ id: ProjectPlaybook; label: string; hint: string }[]>(() => [
-  { id: 'general', label: t('projects.wizard.playbooks.general.label'), hint: t('projects.wizard.playbooks.general.hint') },
-  { id: 'dev', label: t('projects.wizard.playbooks.dev.label'), hint: t('projects.wizard.playbooks.dev.hint') },
-  { id: 'research', label: t('projects.wizard.playbooks.research.label'), hint: t('projects.wizard.playbooks.research.hint') },
-  { id: 'ops', label: t('projects.wizard.playbooks.ops.label'), hint: t('projects.wizard.playbooks.ops.hint') },
-])
+const playbookOptions = computed(() =>
+  PROJECT_TEAM_PRESETS.map((preset) => ({
+    id: preset.id,
+    label: preset.label,
+    hint: preset.hint,
+    count: preset.agents.length,
+    flowName: preset.flowName,
+  })),
+)
+const activePreset = computed(() => presetById(playbook.value))
 
 const permissionOptions = computed<{ label: string; value: PermissionLevel; hint: string }[]>(() => [
   { label: t('projects.edit.permissionRead'), value: 'leitura', hint: t('projects.edit.permissionReadHint') },
@@ -172,18 +175,19 @@ const activeHint = computed(
         />
       </div>
 
-      <div v-else class="flex items-center gap-2 pt-1">
+      <div v-else class="flex flex-wrap items-center gap-2 pt-1">
         <div class="flex">
           <AgentPortrait
-            v-for="(agent, i) in roster.agents.slice(0, 6)"
-            :key="agent.id"
-            :who="agent.id"
+            v-for="(agent, i) in activePreset.agents"
+            :key="agent.slug"
+            :who="agent.avatar"
             :size="24"
             :class="i > 0 && '-ml-1.5'"
           />
         </div>
         <span class="text-caption text-muted">
-          {{ t('projects.wizard.teamCompactHint', { count: roster.agents.length }) }}
+          Flow <strong class="font-medium text-ink">{{ activePreset.flowName }}</strong> ·
+          {{ activePreset.agents.length }} agentes e {{ activePreset.roles.length }} roles prontos.
         </span>
       </div>
     </div>

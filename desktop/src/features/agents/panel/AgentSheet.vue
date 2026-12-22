@@ -9,11 +9,13 @@ import UiSelect from '../../../ui/UiSelect.vue'
 import UiSwitch from '../../../ui/UiSwitch.vue'
 import UiTooltip from '../../../ui/UiTooltip.vue'
 import { useLearningSuggestions } from '../../memory/useLearningSuggestions'
+import { useActiveLlm } from '../../providers/useActiveLlm'
 import type { AgentProfile, ModelTier } from '../../team/teamApi'
 import { useUsageAnalytics } from '../../usage/useUsageAnalytics'
 import { EFFORT_LEVEL_OPTIONS } from '../agentFormCopy'
 import AgentSettingsRow from '../AgentSettingsRow.vue'
 import type { AgentSubpanelId } from '../AgentSettingsSubpanel.vue'
+import { isPinnedAgent } from '../agentSections'
 import { useAgentSections } from '../useAgentSections'
 import AgentAdvancedModal from './AgentAdvancedModal.vue'
 import AgentIdentityForm from './AgentIdentityForm.vue'
@@ -22,7 +24,8 @@ import type { AgentEditing } from './useAgentEditing'
 import type { AgentSummaries } from './useAgentSummaries'
 
 const UNASSIGNED_SECTION_VALUE = ''
-const PRIMARY_TIER_VALUE = ''
+const NO_TIER_VALUE = ''
+const NO_TIER_PLACEHOLDER = '—'
 const MORE_OPTIONS_BASE_COUNT = 4
 
 const props = defineProps<{ agent: AgentProfile; editing: AgentEditing; summaries: AgentSummaries }>()
@@ -33,6 +36,7 @@ const sections = useAgentSections()
 const navigation = useNavigation()
 const usageAnalytics = useUsageAnalytics()
 const learning = useLearningSuggestions()
+const activeLlm = useActiveLlm()
 
 const showMore = ref(false)
 const showAdvanced = ref(false)
@@ -45,8 +49,9 @@ watch(
   },
 )
 
-// A escolha de seção só aparece quando há seções, e conta como mais uma opção.
-const moreOptionsCount = computed(() => MORE_OPTIONS_BASE_COUNT + (sections.hasSections ? 1 : 0))
+// A escolha de seção não vale para os agentes fixos no Vokia Team, e conta como mais uma opção.
+const canChangeSection = computed(() => !isPinnedAgent(props.agent.id))
+const moreOptionsCount = computed(() => MORE_OPTIONS_BASE_COUNT + (canChangeSection.value ? 1 : 0))
 
 const sectionOptions = computed(() => [
   { label: t('agents.sections.uncategorized'), value: UNASSIGNED_SECTION_VALUE },
@@ -58,14 +63,10 @@ const agentSection = computed<string>({
   set: (value) => sections.assignAgent(props.agent.id, value === UNASSIGNED_SECTION_VALUE ? null : value),
 })
 
-const followTierOptions = computed(() => [
-  { label: t('agents.subpanel.followTierPrimary'), value: PRIMARY_TIER_VALUE },
-  ...EFFORT_LEVEL_OPTIONS,
-])
-
 const followTier = computed<string>({
-  get: () => props.agent.modelTier ?? PRIMARY_TIER_VALUE,
-  set: (value) => void props.editing.setFollowTier(value === PRIMARY_TIER_VALUE ? null : (value as ModelTier)),
+  // Sem nível próprio o agente usa o do provedor principal; se este fixa um modelo, não há nível a mostrar.
+  get: () => props.agent.modelTier ?? activeLlm.active.modelTier ?? NO_TIER_VALUE,
+  set: (value) => void props.editing.setFollowTier(value as ModelTier),
 })
 
 function openUsage(): void {
@@ -108,7 +109,8 @@ function fromAdvanced(action: () => void): void {
         <span class="text-tiny font-medium text-muted">{{ t('agents.subpanel.followTierLabel') }}</span>
         <UiSelect
           v-model="followTier"
-          :options="followTierOptions"
+          :options="EFFORT_LEVEL_OPTIONS"
+          :placeholder="followTier ? undefined : NO_TIER_PLACEHOLDER"
           :label="t('agents.subpanel.followTierLabel')"
           :disabled="editing.saving.value"
           data-testid="agent-follow-tier-select"
@@ -131,7 +133,7 @@ function fromAdvanced(action: () => void): void {
       </button>
 
       <template v-if="showMore">
-        <div v-if="sections.hasSections" class="flex flex-col gap-1 rounded-md border border-line bg-surface px-3 py-2">
+        <div v-if="canChangeSection" class="flex flex-col gap-1 rounded-md border border-line bg-surface px-3 py-2">
           <span class="text-tiny font-medium text-muted">{{ t('agents.sections.fieldLabel') }}</span>
           <UiSelect v-model="agentSection" :options="sectionOptions" :label="t('agents.sections.fieldLabel')" data-testid="agent-section-select" />
         </div>

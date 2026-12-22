@@ -67,7 +67,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
             .unwrap()
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 44);
+        assert_eq!(version, 47);
 
         let project = db
             .insert_project(&NewProject {
@@ -89,7 +89,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
         project.id
     };
 
-    // Reabrir o banco já na versão 21: migrações não reexecutam, mas recovery de startup marca como interrompido.
+    // Reabrir o banco já atualizado: migrações não reexecutam, mas recovery de startup marca como interrompido.
     let state = DbState::open(&dir);
     let db = state.require().expect("reabrir banco 2");
     let run_state: String = db

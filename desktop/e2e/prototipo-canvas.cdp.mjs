@@ -72,11 +72,6 @@ async function openPrototype() {
   return frames[0].id
 }
 
-async function checkFlowArrow() {
-  const drawn = await waitUntil(() => exists(`document.querySelector('[data-testid=prototype-canvas-view] svg path[marker-end]')`), LOAD_TIMEOUT_MS)
-  check('o data-go-to entre telas vira uma seta de fluxo', drawn)
-}
-
 async function checkLiveRevision(loginId) {
   const srcdocBefore = await evaluate(`${FRAME_IFRAME(loginId)}.srcdoc`)
   await putFrame(loginId, 'Login', page('Olá de novo'))
@@ -381,7 +376,6 @@ try {
   projectId = await evaluate(`${STORE_JS('projects')}.selected.id`)
   const loginId = await openPrototype()
   await checkFitAndNewFrame()
-  await checkFlowArrow()
   await checkLiveRevision(loginId)
   await checkComment(loginId)
   await checkSelection(loginId)

@@ -113,6 +113,10 @@ mod firecrawl_tests;
 mod code_search_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_agent_sections_tests.rs"]
+mod agent_sections_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_proposal_tests.rs"]
 mod proposal_tests;
 

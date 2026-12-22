@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ArrowLeft, FolderPlus, Upload } from 'lucide-vue-next'
+import { ArrowLeft, FileText, FolderPlus, LayoutTemplate, MessageSquare, Upload } from 'lucide-vue-next'
+import VokiaMascot from '../brand/VokiaMascot.vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
@@ -227,7 +228,66 @@ function saved(document: ArtifactDocument): void {
         </div>
         <div v-else class="relative flex flex-1 items-center justify-center">
           <UiSkeleton v-if="artifacts.loading && total === 0" type="list-item-two-line" :count="4" class="w-full max-w-2xl" />
-          <UiEmpty v-else-if="total === 0" :title="t('artifacts.emptyTitle')" />
+          <UiEmpty
+            v-else-if="total === 0"
+            :title="t('artifacts.emptyTitle')"
+            text="Crie especificações, protótipos ou importe planos — ou peça para um agente gerar direto no Work."
+          >
+            <template #mascot>
+              <VokiaMascot look="tudo-em-dia" />
+            </template>
+            <template #action>
+              <div class="mt-2 grid w-full max-w-[540px] grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  :disabled="!projects.selected"
+                  class="group flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover disabled:opacity-50"
+                  @click="editor = {}"
+                >
+                  <span class="flex items-center gap-1.5 text-small font-semibold text-ink">
+                    <FileText class="size-3.5 text-muted group-hover:text-ink" />
+                    <span>Novo documento</span>
+                  </span>
+                  <span class="text-tiny text-muted">Escreva uma especificação, RFC ou documentação.</span>
+                </button>
+                <button
+                  type="button"
+                  :disabled="!projects.selected"
+                  class="group flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover disabled:opacity-50"
+                  @click="importing = true"
+                >
+                  <span class="flex items-center gap-1.5 text-small font-semibold text-ink">
+                    <Upload class="size-3.5 text-muted group-hover:text-ink" />
+                    <span>Importar plano</span>
+                  </span>
+                  <span class="text-tiny text-muted">Traga um plano ou documento existente para o projeto.</span>
+                </button>
+                <button
+                  type="button"
+                  :disabled="!projects.selected"
+                  class="group flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover disabled:opacity-50"
+                  @click="() => { if (projects.selected) { drafts.setText(composerDraftKey('conversation', projects.selected.id, feed.screen), 'Crie um protótipo de tela para '); navigation.goTo('work-hub') } }"
+                >
+                  <span class="flex items-center gap-1.5 text-small font-semibold text-ink">
+                    <LayoutTemplate class="size-3.5 text-muted group-hover:text-ink" />
+                    <span>Gerar protótipo</span>
+                  </span>
+                  <span class="text-tiny text-muted">Peça para um agente montar frames interativos.</span>
+                </button>
+                <button
+                  type="button"
+                  class="group flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover"
+                  @click="navigation.goTo('work-hub')"
+                >
+                  <span class="flex items-center gap-1.5 text-small font-semibold text-ink">
+                    <MessageSquare class="size-3.5 text-muted group-hover:text-ink" />
+                    <span>Pedir no Work</span>
+                  </span>
+                  <span class="text-tiny text-muted">Peça uma análise ou plano direto para um agente.</span>
+                </button>
+              </div>
+            </template>
+          </UiEmpty>
           <UiEmpty v-else :title="t('artifacts.nothingFound')">
             <template #action>
               <UiButton variant="quiet" size="sm" data-testid="artifacts-clear-filters" @press="browse.clearFilters">{{ t('artifacts.clearFilters') }}</UiButton>

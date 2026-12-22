@@ -607,11 +607,11 @@
         "whenToUse": "To inspect how agents are categorized into sections on the Agents page."
       },
       "save_agent_sections": {
-        "description": "Saves the full list of agent sections and assignments. Parameters: sections ([{id, name, collapsed}]), assignments ({agentId: sectionId}), uncategorizedCollapsed, defaultSeeded.",
+        "description": "Saves the full list of agent sections and assignments. Parameters: sections ([{id, name, collapsed}]), assignments ({agentId: sectionId}), uncategorizedCollapsed, defaultSeeded. The Vokia Team section (id time-padrao) and the membership of ember and advisor in it are always preserved.",
         "whenToUse": "To create, rename, reorder, or remove agent sections in bulk."
       },
       "assign_agent_section": {
-        "description": "Categorizes an agent into a section (creating the section if missing). Parameters: agent (name or id), section (name/id or null to unassign), createIfMissing (default true).",
+        "description": "Categorizes an agent into a section (creating the section if missing). Parameters: agent (name or id), section (name/id or null to unassign), createIfMissing (default true). ember and advisor are fixed in Vokia Team.",
         "whenToUse": "To assign or move an agent into a section/category on the Agents page."
       },
       "available_providers": {
@@ -2006,6 +2006,7 @@
     "manualUpdateRequired": "The automatic update of {label} failed and was turned off. Run '{command}' in a terminal; once updated, update notices resume as normal."
   },
   "agents": {
+    "sectionLocked": "{name} belongs to {section} and cannot change section.",
     "invalidName": "Invalid name: use {min} to {max} letters or digits, starting with a letter, without spaces, @, or :.",
     "reservedName": "The name {name} is reserved by the app.",
     "nameInUse": "An agent named {name} already exists.",

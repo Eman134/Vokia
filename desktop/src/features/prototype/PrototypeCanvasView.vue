@@ -310,8 +310,7 @@ onBeforeUnmount(() => {
         <PrototypeStageOverlays
           :cursors="overlays.cursors.value"
           :pins="overlays.pins.value"
-          :links="editor.tool === 'interact' ? [] : overlays.links.value"
-          :assembly="overlays.assembly.value"
+          :assemblies="overlays.assemblies.value"
           @resolve="actions.changeComment({ action: 'resolve', commentId: $event })"
           @remove="actions.changeComment({ action: 'delete', commentId: $event })"
         />

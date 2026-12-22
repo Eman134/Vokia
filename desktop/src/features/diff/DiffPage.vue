@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { useNavigation } from '../../shell/useNavigation'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
+import UiButton from '../../ui/UiButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
+import VokiaMascot from '../brand/VokiaMascot.vue'
 import { useProjects } from '../projects/useProjects'
 import DiffLinesPane from './page/DiffLinesPane.vue'
 import DiffScopeControls from './page/DiffScopeControls.vue'
@@ -9,6 +12,7 @@ import DiffSidebar from './page/DiffSidebar.vue'
 import { useDiffPage } from './page/useDiffPage'
 
 const { t } = useI18n()
+const navigation = useNavigation()
 const projects = useProjects()
 const page = useDiffPage()
 const { error, changes } = page
@@ -24,10 +28,27 @@ const { error, changes } = page
     </div>
 
     <div v-if="!projects.selected" class="flex flex-1 items-center justify-center">
-      <UiEmpty :title="t('diffPage.noProject')" />
+      <UiEmpty :title="t('diffPage.noProject')" text="Selecione ou crie um projeto para revisar alterações de código.">
+        <template #mascot>
+          <VokiaMascot look="tudo-em-dia" />
+        </template>
+        <template #action>
+          <UiButton variant="primary" size="sm" @press="navigation.goTo('novo-projeto')">Novo projeto</UiButton>
+        </template>
+      </UiEmpty>
     </div>
     <div v-else-if="!changes.isGitRepo.value" class="flex flex-1 items-center justify-center">
-      <UiEmpty :title="t('diffPage.notGitRepo')" />
+      <UiEmpty :title="t('diffPage.notGitRepo')" text="Este projeto ainda não é um repositório Git. Você ainda pode usar Tasks, Agents e Work normalmente.">
+        <template #mascot>
+          <VokiaMascot look="tudo-em-dia" />
+        </template>
+        <template #action>
+          <div class="flex items-center gap-2">
+            <UiButton variant="quiet" size="sm" @press="navigation.goTo('backlog')">Ir para Tasks</UiButton>
+            <UiButton variant="quiet" size="sm" @press="navigation.goTo('work-hub')">Ir para Work</UiButton>
+          </div>
+        </template>
+      </UiEmpty>
     </div>
     <div v-else class="flex min-h-0 flex-1 flex-col gap-2.5">
       <div v-if="error" role="alert" class="flex items-center justify-between gap-2 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-caption text-danger">

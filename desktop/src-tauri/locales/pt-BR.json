@@ -607,11 +607,11 @@
         "whenToUse": "Para consultar como os agentes estão categorizados em seções na página de Agentes."
       },
       "save_agent_sections": {
-        "description": "Salva a lista completa de seções de agentes e suas atribuições. Parâmetros: sections ([{id, name, collapsed}]), assignments ({agentId: sectionId}), uncategorizedCollapsed, defaultSeeded.",
+        "description": "Salva a lista completa de seções de agentes e suas atribuições. Parâmetros: sections ([{id, name, collapsed}]), assignments ({agentId: sectionId}), uncategorizedCollapsed, defaultSeeded. A seção Vokia Team (id time-padrao) e a presença de ember e advisor nela são sempre preservadas.",
         "whenToUse": "Para criar, renomear, reordenar ou remover seções de agentes em lote."
       },
       "assign_agent_section": {
-        "description": "Categoriza um agente em uma seção (criando a seção se faltar). Parâmetros: agent (nome ou id), section (nome/id ou null para remover), createIfMissing (padrão true).",
+        "description": "Categoriza um agente em uma seção (criando a seção se faltar). Parâmetros: agent (nome ou id), section (nome/id ou null para remover), createIfMissing (padrão true). ember e advisor ficam fixos no Vokia Team.",
         "whenToUse": "Para atribuir ou mover um agente para uma seção/categoria na página de Agentes."
       },
       "available_providers": {
@@ -2006,6 +2006,7 @@
     "manualUpdateRequired": "A atualização automática de {label} falhou e foi desativada. Rode '{command}' em um terminal; depois de atualizar, o aviso volta ao normal."
   },
   "agents": {
+    "sectionLocked": "{name} faz parte do {section} e não pode mudar de seção.",
     "invalidName": "Nome inválido: use de {min} a {max} letras ou dígitos, começando por letra, sem espaço, @ ou :.",
     "reservedName": "O nome {name} é reservado pelo app.",
     "nameInUse": "Já existe um agente chamado {name}.",

@@ -42,6 +42,11 @@ const isHighCost = computed(
   () => props.modelValue === 'high' || props.modelValue === 'xhigh' || props.modelValue === 'max',
 )
 
+const shortLabel = computed(() => {
+  const raw = EFFORT_LABELS[props.modelValue] ?? props.modelValue
+  return raw === 'Maximum' ? 'Max' : raw
+})
+
 const hintText = computed(() => {
   if (props.modelValue === 'low') return 'Respostas mais rápidas e econômicas'
   if (props.modelValue === 'medium') return 'Equilíbrio entre velocidade e qualidade'
@@ -115,10 +120,10 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <!-- Modo inline: compacto, elegante e arrastável bem ao lado do modelo -->
+  <!-- Modo inline: nativo do design Vokia (papel, borda sutil e laranja accent) -->
   <div
     v-if="inline"
-    class="inline-flex shrink-0 items-center gap-2 select-none"
+    class="inline-flex shrink-0 items-center gap-2 rounded-full border border-line/80 bg-paper px-1.5 py-0.5 select-none"
     :title="hintText"
     @click.stop
   >
@@ -131,7 +136,7 @@ function onKeydown(event: KeyboardEvent): void {
       :aria-valuenow="currentIndex"
       :aria-valuetext="EFFORT_LABELS[modelValue]"
       :aria-disabled="disabled"
-      class="relative flex h-5 w-24 cursor-pointer items-center rounded-full bg-surface-2 p-0.5 shadow-inner transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-feature-purple"
+      class="relative flex h-4 w-20 cursor-pointer items-center rounded-full border border-line bg-surface-2 p-px transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       :class="disabled ? 'cursor-not-allowed opacity-50' : ''"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
@@ -139,36 +144,48 @@ function onKeydown(event: KeyboardEvent): void {
       @pointercancel="onPointerUp"
       @keydown="onKeydown"
     >
-      <div
-        class="pointer-events-none relative h-full overflow-hidden rounded-full transition-[width] duration-150 ease-out"
-        :style="{
-          width: `max(16px, ${percent}%)`,
-          background: 'linear-gradient(90deg, #2563eb 0%, #6366f1 48%, #a855f7 100%)',
-        }"
-      >
-        <span class="absolute top-1 left-1/4 size-0.5 rounded-full bg-white/80" />
-        <span class="absolute bottom-1 left-[55%] size-0.5 rounded-full bg-white/65" />
-        <span class="absolute top-1.5 left-[78%] size-0.5 rounded-full bg-white/85" />
+      <!-- Discrete snap ticks -->
+      <div class="pointer-events-none absolute inset-x-1.5 top-1/2 flex -translate-y-1/2 items-center justify-between">
+        <span
+          v-for="(level, idx) in levels"
+          :key="level"
+          class="size-1 rounded-full transition-colors duration-150"
+          :class="idx <= currentIndex ? 'bg-white/45' : 'bg-faint/35'"
+        />
       </div>
 
+      <!-- Warm Vokia orange fill -->
+      <div
+        class="pointer-events-none relative h-full rounded-full transition-[width] duration-150 ease-out"
+        :style="{
+          width: `max(12px, ${percent}%)`,
+          background: 'linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 72%, #f59e0b) 0%, var(--color-accent) 100%)',
+        }"
+      />
+
+      <!-- Clean paper thumb without harsh outline -->
       <span
-        class="pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 rounded-full bg-white shadow-sm ring-1 ring-black/15 transition-[left,transform] duration-150 ease-out"
-        :class="dragging ? 'scale-115 shadow-md' : 'hover:scale-105'"
-        :style="{ left: `calc(${ratio} * (100% - 18px) + 1px)` }"
+        class="pointer-events-none absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full border border-ink/20 bg-surface shadow-sm transition-[left,transform,border-color] duration-150 ease-out"
+        :class="dragging ? 'scale-115 border-accent/60 shadow' : 'hover:scale-105'"
+        :style="{ left: `calc(${ratio} * (100% - 14px))` }"
       />
     </div>
 
     <span
-      class="w-14 text-right text-[10px] font-semibold transition-colors duration-150"
-      :class="isHighCost ? 'text-feature-purple' : 'text-muted'"
+      class="min-w-11 pr-0.5 text-right font-mono text-[10px] font-semibold tracking-tight transition-colors duration-150"
+      :class="isHighCost ? 'text-accent' : 'text-ink/80'"
     >
-      {{ EFFORT_LABELS[modelValue] }}
+      {{ shortLabel }}
     </span>
   </div>
 
-  <!-- Modo padrão / painel -->
+  <!-- Modo painel / expandido -->
   <div v-else class="flex flex-col gap-2 select-none" :class="compact ? 'w-full' : 'min-w-44'">
-    <div v-if="hintText" class="text-center text-[11px] font-medium transition-colors" :class="isHighCost ? 'text-feature-purple' : 'text-muted'">
+    <div
+      v-if="hintText"
+      class="text-center text-[11px] font-medium transition-colors"
+      :class="isHighCost ? 'text-accent' : 'text-muted'"
+    >
       {{ hintText }}
     </div>
 
@@ -181,7 +198,7 @@ function onKeydown(event: KeyboardEvent): void {
       :aria-valuenow="currentIndex"
       :aria-valuetext="EFFORT_LABELS[modelValue]"
       :aria-disabled="disabled"
-      class="relative flex h-7 cursor-pointer items-center rounded-full bg-surface-2 p-0.5 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-feature-purple"
+      class="relative flex h-6 cursor-pointer items-center rounded-full border border-line bg-surface-2 p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       :class="disabled ? 'cursor-not-allowed opacity-50' : ''"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
@@ -189,23 +206,27 @@ function onKeydown(event: KeyboardEvent): void {
       @pointercancel="onPointerUp"
       @keydown="onKeydown"
     >
-      <div
-        class="pointer-events-none relative h-full overflow-hidden rounded-full transition-[width] duration-150 ease-out"
-        :style="{
-          width: `max(24px, ${percent}%)`,
-          background: 'linear-gradient(90deg, #2563eb 0%, #6366f1 48%, #a855f7 100%)',
-        }"
-      >
-        <span class="absolute top-1.5 left-1/4 size-0.5 rounded-full bg-white/75" />
-        <span class="absolute bottom-2 left-[42%] size-0.5 rounded-full bg-white/60" />
-        <span class="absolute top-2 left-[60%] size-1 rounded-full bg-white/70" />
-        <span class="absolute bottom-1.5 left-[74%] size-0.5 rounded-full bg-white/80" />
+      <div class="pointer-events-none absolute inset-x-2.5 top-1/2 flex -translate-y-1/2 items-center justify-between">
+        <span
+          v-for="(level, idx) in levels"
+          :key="level"
+          class="size-1 rounded-full transition-colors duration-150"
+          :class="idx <= currentIndex ? 'bg-white/50' : 'bg-faint/40'"
+        />
       </div>
 
+      <div
+        class="pointer-events-none relative h-full rounded-full transition-[width] duration-150 ease-out"
+        :style="{
+          width: `max(20px, ${percent}%)`,
+          background: 'linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 72%, #f59e0b) 0%, var(--color-accent) 100%)',
+        }"
+      />
+
       <span
-        class="pointer-events-none absolute top-1/2 size-6 -translate-y-1/2 rounded-full bg-white shadow-md ring-1 ring-black/10 transition-[left,transform] duration-150 ease-out"
-        :class="dragging ? 'scale-110' : ''"
-        :style="{ left: `calc(${ratio} * (100% - 26px) + 1px)` }"
+        class="pointer-events-none absolute top-1/2 size-5 -translate-y-1/2 rounded-full border border-ink/20 bg-surface shadow-sm transition-[left,transform,border-color] duration-150 ease-out"
+        :class="dragging ? 'scale-110 border-accent/60 shadow' : ''"
+        :style="{ left: `calc(${ratio} * (100% - 20px))` }"
       />
     </div>
 
@@ -216,10 +237,10 @@ function onKeydown(event: KeyboardEvent): void {
         type="button"
         :disabled="disabled"
         class="cursor-pointer text-[10px] transition-colors disabled:cursor-not-allowed"
-        :class="idx === currentIndex ? 'font-semibold text-ink' : 'text-faint hover:text-muted'"
+        :class="idx === currentIndex ? 'font-semibold text-accent' : 'text-faint hover:text-muted'"
         @click="selectIndex(idx)"
       >
-        {{ EFFORT_LABELS[level] }}
+        {{ EFFORT_LABELS[level] === 'Maximum' ? 'Max' : EFFORT_LABELS[level] }}
       </button>
     </div>
   </div>
