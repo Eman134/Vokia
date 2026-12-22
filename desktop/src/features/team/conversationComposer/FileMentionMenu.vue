@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Folder } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import UiIcon from '../../../ui/UiIcon.vue'
 import { fileIconSpec, splitFileName } from '../../workspaceTree/filePresentation'
@@ -26,10 +27,14 @@ const { t } = useI18n()
     <div class="flex max-h-60 flex-col gap-0.5 overflow-y-auto p-1">
       <p v-if="paths.length === 0" class="px-2.5 py-3 text-center text-tiny text-muted">{{ t('team.composer.fileMentionEmpty') }}</p>
       <button v-for="path in paths" :key="path" type="button" role="option" :class="OPTION_CLASSES" @mousedown.prevent="emit('choose', path)">
-        <UiIcon :path="fileIconSpec(path).path" :size="FILE_ICON_SIZE" :class="['shrink-0', fileIconSpec(path).colorClass]" />
+        <Folder v-if="path.endsWith('/')" class="size-3.5 shrink-0 text-accent" />
+        <UiIcon v-else :path="fileIconSpec(path).path" :size="FILE_ICON_SIZE" :class="['shrink-0', fileIconSpec(path).colorClass]" />
         <span class="flex min-w-0 flex-1 items-baseline font-mono text-[12px]">
-          <span class="min-w-0 truncate">{{ splitFileName(path).stem }}</span>
-          <span v-if="splitFileName(path).ext" class="shrink-0 text-muted">{{ splitFileName(path).ext }}</span>
+          <span v-if="path.endsWith('/')" class="min-w-0 truncate">{{ path }}</span>
+          <template v-else>
+            <span class="min-w-0 truncate">{{ splitFileName(path).stem }}</span>
+            <span v-if="splitFileName(path).ext" class="shrink-0 text-muted">{{ splitFileName(path).ext }}</span>
+          </template>
         </span>
       </button>
     </div>

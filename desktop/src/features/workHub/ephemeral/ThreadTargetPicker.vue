@@ -2,7 +2,7 @@
 import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { Check, Plus, Search, Star, User, Users } from 'lucide-vue-next'
+import { Check, Clock, Plus, Search, User, Users } from 'lucide-vue-next'
 import ProviderIcon from '../../providers/ProviderIcon.vue'
 import EffortSlider from '../../providers/modelPicker/EffortSlider.vue'
 import { EFFORT_LABELS } from '../../providers/providerModelCatalog'
@@ -18,7 +18,41 @@ import {
 } from './useThreadTargetCatalog'
 
 const MAX_DEFAULT_MODELS = 6
+const MAX_RECENT_TARGETS = 8
+const RECENT_STORAGE_KEY = 'vokia.recentTargets.v1'
 const EFFORT_ORDER: readonly ReasoningEffort[] = ['low', 'medium', 'high', 'xhigh', 'max']
+
+interface RecentTargetEntry {
+  key: string
+  kind: 'team' | 'agent' | 'model'
+  label: string
+  subtitle?: string
+  providerId: string | null
+  model: string | null
+  effort: ReasoningEffort | null
+  members: EphemeralMember[]
+}
+
+function loadRecentTargets(): RecentTargetEntry[] {
+  if (typeof localStorage === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(RECENT_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.slice(0, MAX_RECENT_TARGETS) : []
+  } catch {
+    return []
+  }
+}
+
+function saveRecentTargets(entries: RecentTargetEntry[]): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(entries))
+  } catch {
+    // Ignora falha de quota/storage privado.
+  }
+}
 
 const props = withDefaults(
   defineProps<{
@@ -45,6 +79,27 @@ const activeRail = ref<string>('all')
 const query = ref('')
 const showAllModels = ref(false)
 const selectedEffort = ref<ReasoningEffort>('medium')
+const recentTargets = ref<RecentTargetEntry[]>(loadRecentTargets())
+
+function recordRecent(entry: RecentTargetEntry): void {
+  const next = [entry, ...recentTargets.value.filter((item) => item.key !== entry.key)].slice(0, MAX_RECENT_TARGETS)
+  recentTargets.value = next
+  saveRecentTargets(next)
+}
+
+function pickRecent(entry: RecentTargetEntry): void {
+  if (entry.effort) selectedEffort.value = entry.effort
+  emit('select', {
+    kind: entry.kind,
+    providerId: entry.providerId,
+    model: entry.model,
+    effort: entry.effort,
+    members: entry.members,
+    label: entry.label,
+  })
+  recordRecent(entry)
+  if (entry.kind !== 'model') close()
+}
 
 const rootEl = ref<HTMLElement>()
 const triggerEl = ref<HTMLButtonElement>()
@@ -152,32 +207,64 @@ function close(): void {
 }
 
 function pickTeam(team: ThreadTeamOption): void {
-  emit('select', {
+  const payload: ThreadModelSelection = {
     kind: 'team',
     providerId: null,
     model: null,
     effort: null,
     members: team.members,
     label: team.name,
+  }
+  recordRecent({
+    key: `team:${team.key}`,
+    kind: 'team',
+    label: team.name,
+    subtitle: `${team.projectName} · ${team.agentCount} agentes`,
+    providerId: null,
+    model: null,
+    effort: null,
+    members: team.members,
   })
+  emit('select', payload)
   close()
 }
 
 function pickAgent(item: ThreadAgentOption): void {
-  emit('select', {
+  const payload: ThreadModelSelection = {
     kind: 'agent',
     providerId: null,
     model: null,
     effort: null,
     members: [item.member],
     label: item.agent.name,
+  }
+  recordRecent({
+    key: `agent:${item.key}`,
+    kind: 'agent',
+    label: item.agent.name,
+    subtitle: item.agent.role || item.projectName,
+    providerId: null,
+    model: null,
+    effort: null,
+    members: [item.member],
   })
+  emit('select', payload)
   close()
 }
 
 function pickModel(providerId: string, modelId: string, displayName: string, effort?: ReasoningEffort): void {
   const finalEffort = effort ?? selectedEffort.value
   selectedEffort.value = finalEffort
+  recordRecent({
+    key: `model:${providerId}:${modelId}`,
+    kind: 'model',
+    label: displayName,
+    subtitle: providerId,
+    providerId,
+    model: modelId,
+    effort: finalEffort,
+    members: [],
+  })
   emit('select', {
     kind: 'model',
     providerId,
@@ -293,15 +380,15 @@ onBeforeUnmount(() => {
         <!-- Left vertical icon rail -->
         <aside class="flex w-11 shrink-0 flex-col items-center justify-between border-r border-line bg-surface-2/40 py-2">
           <div class="flex w-full flex-col items-center gap-1">
-            <!-- Star / All (Teams -> Agents -> Models) -->
+            <!-- Recentes -->
             <button
               type="button"
-              title="Todos (Flows, Agentes e Modelos)"
+              title="Recentes"
               class="relative flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-hover"
               :class="activeRail === 'all' ? 'text-ink-pen' : 'text-muted'"
               @click="switchRail('all')"
             >
-              <Star class="size-4 fill-current" />
+              <Clock class="size-4" />
               <UiSelectionMark v-if="activeRail === 'all'" class="left-1! w-6!" />
             </button>
 
@@ -374,6 +461,36 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 py-1.5">
+            <!-- 0. RECENTES -->
+            <template v-if="activeRail === 'all' && !normalizedQuery && recentTargets.length > 0">
+              <p class="px-2 pt-0.5 text-[10px] font-semibold tracking-wider text-faint uppercase">Recentes</p>
+              <button
+                v-for="item in recentTargets"
+                :key="item.key"
+                type="button"
+                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover text-ink"
+                @click="pickRecent(item)"
+              >
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <span v-if="item.kind === 'team' && item.members.length > 1" class="flex shrink-0 items-center -space-x-1.5">
+                    <span
+                      v-for="m in item.members.slice(0, 3)"
+                      :key="`${m.projectId}-${m.agentId}`"
+                      class="inline-flex shrink-0 overflow-hidden rounded-full border border-surface bg-surface-2"
+                    >
+                      <AgentPortrait :who="m.agentId" :size="18" />
+                    </span>
+                  </span>
+                  <AgentPortrait v-else-if="item.kind === 'agent' && item.members[0]" :who="item.members[0].agentId" :size="18" class="shrink-0" />
+                  <ProviderIcon v-else-if="item.providerId" :provider-id="item.providerId" :size="15" />
+                  <div class="flex min-w-0 flex-col">
+                    <span class="truncate text-caption font-medium text-ink">{{ item.label }}</span>
+                    <span v-if="item.subtitle" class="truncate text-[10px] text-faint">{{ item.subtitle }}</span>
+                  </div>
+                </div>
+              </button>
+            </template>
+
             <!-- 1. TIMES -->
             <template v-if="(activeRail === 'all' || activeRail === 'teams') && filteredTeams.length > 0">
               <p class="px-2 pt-0.5 text-[10px] font-semibold tracking-wider text-faint uppercase">Flows</p>

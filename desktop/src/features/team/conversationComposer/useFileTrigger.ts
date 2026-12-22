@@ -24,14 +24,21 @@ export function useFileTrigger({ draft, caret, placeCaret, menuOpen }: FileTrigg
   })
 
   function knownFiles(): string[] {
-    const files = new Set<string>()
-    for (const path of workspaceTree.openFiles) files.add(path)
-    for (const entry of workspaceTree.gitEntries) files.add(entry.path)
+    const items = new Set<string>()
+    for (const path of workspaceTree.openFiles) items.add(path)
+    for (const entry of workspaceTree.gitEntries) items.add(entry.path)
     for (const entries of Object.values(workspaceTree.childrenByDir)) {
-      for (const entry of entries) if (!entry.isDir) files.add(entry.relativePath)
+      for (const entry of entries) {
+        if (entry.isDir) {
+          items.add(entry.relativePath.endsWith('/') ? entry.relativePath : `${entry.relativePath}/`)
+        } else {
+          items.add(entry.relativePath)
+        }
+      }
     }
-    files.delete('')
-    return [...files]
+    items.delete('')
+    items.delete('/')
+    return [...items]
   }
 
   const matches = computed<string[]>(() => {

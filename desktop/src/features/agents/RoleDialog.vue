@@ -13,6 +13,9 @@ import {
   ROLE_INSTRUCTIONS_LABEL,
   ROLE_NAME_LABEL,
 } from './agentesCopy'
+import GlobalScopeToggle from '../orchestration/GlobalScopeToggle.vue'
+import { useGlobalCatalog } from '../orchestration/useGlobalCatalog'
+import { useProjects } from '../projects/useProjects'
 import type { Role } from './rolesApi'
 import { useRoles } from './useRoles'
 import { useRoster } from '../team/useRoster'
@@ -23,6 +26,8 @@ const emit = defineEmits<{ saved: [role: Role]; close: [] }>()
 
 const roles = useRoles()
 const roster = useRoster()
+const projects = useProjects()
+const globalCatalog = useGlobalCatalog()
 const { reportError } = useErrorBalloon()
 const titleId = useId()
 const dialog = ref<HTMLElement>()
@@ -31,6 +36,7 @@ const previousFocus = document.activeElement instanceof HTMLElement ? document.a
 const name = ref(props.role?.name ?? '')
 const description = ref(props.role?.description ?? '')
 const instructions = ref(props.role?.instructions ?? '')
+const isGlobal = ref(props.role ? globalCatalog.isGlobal('role', projects.selected?.id, props.role.id) : false)
 const submitting = ref(false)
 
 const TEXTAREA_CLASSES =
@@ -60,6 +66,7 @@ async function submit(): Promise<void> {
     const saved = props.role
       ? await updateRole(props.role)
       : await roles.create({ name: name.value, description: description.value, instructions: instructions.value })
+    globalCatalog.setGlobal('role', projects.selected?.id, saved.id, isGlobal.value)
     submitting.value = false
     previousFocus?.focus()
     emit('saved', saved)
@@ -98,6 +105,11 @@ onMounted(focusFirst)
           <span class="text-label font-medium text-muted">{{ ROLE_INSTRUCTIONS_LABEL }}</span>
           <textarea v-model="instructions" :class="TEXTAREA_CLASSES" rows="14" />
         </label>
+        <GlobalScopeToggle
+          v-model="isGlobal"
+          label="Role global (todos os projetos)"
+          hint="Quando ativo, esta role fica disponível em qualquer projeto."
+        />
       </fieldset>
       <div class="flex justify-end gap-2">
         <UiButton variant="quiet" size="lg" @press="close()">{{ CANCEL_LABEL }}</UiButton>

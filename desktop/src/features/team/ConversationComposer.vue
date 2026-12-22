@@ -38,12 +38,12 @@ import { useRoster } from './useRoster'
 import { useThreads } from './useThreads'
 import VokiaDecisionBadge from './VokiaDecisionBadge.vue'
 
-const FOOTER_CLASSES = 'flex shrink-0 flex-col gap-1.5 bg-paper px-4 pb-3 pt-1.5'
+const FOOTER_CLASSES = 'flex shrink-0 flex-col items-center gap-1.5 bg-paper px-4 pb-3 pt-1.5'
 const PILL_DRAG_OVER_CLASSES = 'border-dashed! border-ink-pen! bg-accent-soft/35! ring-2 ring-ink-pen/30'
 const PILL_DROP_TARGET_CLASSES = 'border-dashed! border-accent/60! bg-accent-soft/15!'
 const FIELD_WRAP_CLASSES = 'relative w-full min-w-0 overflow-hidden'
 const FIELD_TEXT_CLASSES = 'py-0.5 px-1 font-sans text-body leading-5 [overflow-wrap:break-word]'
-const FIELD_BASE_CLASSES = `relative block field-sizing-content min-h-8 w-full min-w-0 resize-none border-0 bg-transparent ${FIELD_TEXT_CLASSES} ${HIDDEN_SCROLLBAR_CLASSES} text-transparent caret-ink outline-none placeholder:text-faint selection:bg-accent/25 selection:text-transparent`
+const FIELD_BASE_CLASSES = `relative block field-sizing-content min-h-9 w-full min-w-0 resize-none border-0 bg-transparent ${FIELD_TEXT_CLASSES} ${HIDDEN_SCROLLBAR_CLASSES} text-transparent caret-ink outline-none placeholder:text-faint selection:bg-accent/25 selection:text-transparent`
 const FIELD_CLASSES = `${FIELD_BASE_CLASSES} max-h-36`
 const FIELD_EXPANDED_CLASSES = `${FIELD_BASE_CLASSES} max-h-48`
 const MIRROR_CLASSES = `pointer-events-none absolute inset-0 z-10 overflow-hidden whitespace-pre-wrap ${FIELD_TEXT_CLASSES}`

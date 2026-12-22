@@ -6,6 +6,9 @@ import UiCloseButton from '../../ui/UiCloseButton.vue'
 import { trapFocus } from '../backlog/dialogFocus'
 import { renderAvatarArt, resolveAvatarProfile } from '../identities/avatarProfiles'
 import { useAvatarProfiles } from '../identities/useAvatarProfiles'
+import GlobalScopeToggle from '../orchestration/GlobalScopeToggle.vue'
+import { useGlobalCatalog } from '../orchestration/useGlobalCatalog'
+import { useProjects } from '../projects/useProjects'
 import ProviderModelPickerModal from '../providers/ProviderModelPickerModal.vue'
 import type { AgentProfile } from '../team/teamApi'
 import { CANCEL_LABEL, CREATE_LABEL, DIALOG_TITLE, EDIT_TITLE, SAVE_LABEL } from './agentFormCopy'
@@ -21,12 +24,15 @@ const emit = defineEmits<{ saved: [profile: AgentProfile]; close: [] }>()
 
 const { t } = useI18n()
 const avatarProfiles = useAvatarProfiles()
+const projects = useProjects()
+const globalCatalog = useGlobalCatalog()
 const titleId = useId()
 const dialog = ref<HTMLElement>()
 const fallbackFields = ref<InstanceType<typeof AgentFallbackFields>>()
 const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
 const form = useAgentForm(props.agent)
 const choice = form.choice
+const isGlobal = ref(props.agent ? globalCatalog.isGlobal('agent', projects.selected?.id, props.agent.id) : false)
 
 const avatarProfile = computed(() => resolveAvatarProfile(form.avatar.value, avatarProfiles.profiles))
 const headerArt = computed(() => renderAvatarArt(avatarProfile.value))
@@ -50,6 +56,7 @@ function close(): void {
 async function submit(): Promise<void> {
   const profile = await form.save()
   if (profile) {
+    globalCatalog.setGlobal('agent', projects.selected?.id, profile.id, isGlobal.value)
     previousFocus?.focus()
     emit('saved', profile)
     emit('close')
@@ -96,6 +103,11 @@ onMounted(focusName)
       <div class="flex-1 overflow-y-auto px-6 py-5">
         <fieldset :disabled="form.submitting.value" class="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
           <AgentIdentitySection :form="form" :avatar-name="avatarProfile.nome" :id-prefix="titleId" @submit="submit()" />
+          <GlobalScopeToggle
+            v-model="isGlobal"
+            label="Agente global (todos os projetos)"
+            hint="Quando ativo, este agente aparece no seletor de todos os projetos."
+          />
           <section :class="SECTION_CLASSES">
             <h3 :class="SECTION_TITLE_CLASSES">{{ t('agents.form.modelSection') }}</h3>
             <label class="flex cursor-pointer items-start gap-2.5 rounded-md border border-line bg-surface px-3 py-2.5 text-caption text-ink hover:bg-hover/40">

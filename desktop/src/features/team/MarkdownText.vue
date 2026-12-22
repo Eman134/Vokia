@@ -4,6 +4,9 @@ import { useNavigation } from '../../shell/useNavigation'
 import { openArtifactFile } from '../artifacts/artifactApi'
 import { useArtifacts } from '../artifacts/useArtifacts'
 import { useProjects } from '../projects/useProjects'
+import { composerDraftKey, useConversationDrafts } from './useConversationDrafts'
+import { useFeed } from './useFeed'
+import { useRoster } from './useRoster'
 import { renderMarkdown } from './markdown'
 import { useMarkdownMentions } from './useMarkdownMentions'
 import { useRemovedArtifactMarks } from './useRemovedArtifactMarks'
@@ -26,6 +29,9 @@ const artifacts = useArtifacts()
 const mentions = useMarkdownMentions()
 const requests = useRequests()
 const backlog = useBacklog()
+const drafts = useConversationDrafts()
+const feed = useFeed()
+const roster = useRoster()
 
 const FILE_ARTIFACT_KINDS = new Set(['file', 'arquivo'])
 
@@ -73,7 +79,20 @@ function insertMention(event: MouseEvent): void {
   }
   const element = target?.closest<HTMLElement>(MENTION_SELECTOR)
   const agent = element?.dataset.mention
-  if (agent) requests.requestMention(agent)
+  if (agent) {
+    const label = roster.nameOf(agent) || agent
+    const mentionText = `@${label}`
+    const activeField = document.querySelector<HTMLTextAreaElement>('[data-testid="conversation-composer-field"]')
+    if (activeField) {
+      const key = composerDraftKey('conversation', projects.selected?.id, feed.screen)
+      const current = drafts.getText(key)
+      const sep = current.length > 0 && !/\s$/.test(current) ? ' ' : ''
+      drafts.setText(key, `${current}${sep}${mentionText} `)
+      activeField.focus()
+    } else {
+      requests.requestMention(agent)
+    }
+  }
 }
 
 function toggleTask(event: Event): void {

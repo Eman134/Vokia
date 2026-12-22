@@ -8,6 +8,7 @@ import UiIcon from '../../ui/UiIcon.vue'
 import VokiaMascot from '../brand/VokiaMascot.vue'
 import { PROJECT_TEAM_PRESETS, applyTeamPresetToProject, type ProjectPlaybook } from '../projects/projectTeamPresets'
 import { useProjects } from '../projects/useProjects'
+import { useGlobalCatalog } from './useGlobalCatalog'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import type { Agent } from '../team/events'
 import { useRoster } from '../team/useRoster'
@@ -29,6 +30,7 @@ const emit = defineEmits<{ open: [teamId: string] }>()
 const orchestration = useOrchestration()
 const roster = useRoster()
 const projects = useProjects()
+const globalCatalog = useGlobalCatalog()
 const applyingPreset = ref<ProjectPlaybook | null>(null)
 const presetError = ref<string | null>(null)
 const teams = computed<OrchTeam[]>(() => orchestration.snapshot?.teams ?? [])
@@ -85,7 +87,16 @@ function openDelete(team: OrchTeam): void {
 async function saveEdit(edit: TeamEdit): Promise<void> {
   if (dialog.value?.kind !== 'edit') return
   const draft = { id: dialog.value.team?.id ?? null, name: edit.name, instructions: edit.instructions }
-  if (await orchestration.saveTeam(draft, edit.leaderAgent)) dialog.value = null
+  if (await orchestration.saveTeam(draft, edit.leaderAgent)) {
+    const projectId = projects.selected?.id ?? null
+    const savedTeam = dialog.value.team?.id
+      ? dialog.value.team
+      : (orchestration.snapshot?.teams ?? []).find((item) => item.name === edit.name)
+    if (savedTeam) {
+      globalCatalog.setGlobal('flow', projectId, savedTeam.id, edit.isGlobal)
+    }
+    dialog.value = null
+  }
 }
 
 // Única porta de exclusão: só o modal de confirmação chama esta função.
@@ -245,6 +256,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onPointerDown))
       :initial-name="dialog.team?.name ?? ''"
       :initial-instructions="dialog.team?.instructions ?? ''"
       :initial-leader="dialog.team?.leaderAgent ?? null"
+      :initial-global="dialog.team ? globalCatalog.isGlobal('flow', projects.selected?.id, dialog.team.id) : false"
       :members="dialog.team === null ? [] : membersOf(dialog.team.id)"
       @save="saveEdit"
       @cancel="dialog = null"

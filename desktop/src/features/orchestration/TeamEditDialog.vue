@@ -6,6 +6,7 @@ import UiField from '../../ui/UiField.vue'
 import UiSelect from '../../ui/UiSelect.vue'
 import type { Agent } from '../team/events'
 import { useRoster } from '../team/useRoster'
+import GlobalScopeToggle from './GlobalScopeToggle.vue'
 import ModalPanel from './ModalPanel.vue'
 import { INSTRUCTIONS_MAX_CHARS, TEXTAREA_CLASSES } from './orchestrationForm'
 import { VIEW_COPY } from './orchestrationLabels'
@@ -16,6 +17,7 @@ export interface TeamEdit {
   name: string
   instructions: string
   leaderAgent: Agent | null
+  isGlobal: boolean
 }
 
 const props = defineProps<{
@@ -23,6 +25,7 @@ const props = defineProps<{
   initialName: string
   initialInstructions: string
   initialLeader: Agent | null
+  initialGlobal?: boolean
   // Agentes posicionados no time: só eles podem liderar. Vazio (time novo) esconde a escolha de líder.
   members: readonly Agent[]
 }>()
@@ -33,6 +36,7 @@ const roster = useRoster()
 const name = ref(props.initialName)
 const instructions = ref(props.initialInstructions)
 const leader = ref<string>(props.initialLeader ?? AUTOMATIC_LEADER)
+const isGlobal = ref(props.initialGlobal ?? false)
 
 const leaderOptions = computed(() => [
   { label: VIEW_COPY.leaderAutomatic, value: AUTOMATIC_LEADER },
@@ -47,6 +51,7 @@ function save(): void {
     name: name.value.trim(),
     instructions: instructions.value,
     leaderAgent: leader.value === AUTOMATIC_LEADER ? null : (leader.value as Agent),
+    isGlobal: isGlobal.value,
   })
 }
 </script>
@@ -67,6 +72,11 @@ function save(): void {
           </span>
           <textarea v-model="instructions" rows="6" :class="TEXTAREA_CLASSES" />
         </label>
+        <GlobalScopeToggle
+          v-model="isGlobal"
+          label="Flow global (todos os projetos)"
+          hint="Quando ativo, este flow aparece no seletor de todos os projetos."
+        />
       </fieldset>
       <div class="flex justify-end gap-2">
         <UiButton variant="quiet" size="lg" @press="emit('cancel')">{{ t('common.cancel') }}</UiButton>

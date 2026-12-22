@@ -20,7 +20,14 @@ import { useComposerMenus } from '../../team/bar/useComposerMenus'
 import CommandMenu from '../../team/CommandMenu.vue'
 import AttachFilesButton from '../../team/composer/AttachFilesButton.vue'
 import ComposerCard from '../../team/composer/ComposerCard.vue'
+import HighlightSegments from '../../team/composer/HighlightSegments.vue'
+import { findAgentMentions } from '../../team/agentMentions'
+import { composerHighlightSegments, findTaskMentions } from '../../team/composerMentions'
+import AgentPortrait from '../../team/AgentPortrait.vue'
+import MarkdownText from '../../team/MarkdownText.vue'
+import { useRoster } from '../../team/useRoster'
 import EmptyFeedGuide from '../../team/conversation/EmptyFeedGuide.vue'
+import { useBacklog } from '../../backlog/useBacklog'
 import FileMentionMenu from '../../team/conversationComposer/FileMentionMenu.vue'
 import { useFileTrigger } from '../../team/conversationComposer/useFileTrigger'
 import MentionMenu from '../../team/MentionMenu.vue'
@@ -48,6 +55,8 @@ const PROVIDERS = [
 
 const { t } = useI18n()
 const projects = useProjects()
+const backlog = useBacklog()
+const roster = useRoster()
 const ephemeral = useEphemeral()
 const draft = ref('')
 const emptyDraftInput = ref<HTMLTextAreaElement>()
@@ -62,6 +71,20 @@ const activeDraftInput = ref<HTMLTextAreaElement | null>(null)
 const caret = ref(0)
 const confirmed = ref<Set<string>>(new Set())
 const locked = computed(() => sending.value)
+
+const FIELD_WRAP_CLASSES = 'relative w-full min-w-0 overflow-hidden'
+const FIELD_TEXT_CLASSES = 'font-sans text-body leading-5 [overflow-wrap:break-word]'
+const FIELD_SHARED_CLASSES = `relative block w-full min-w-0 resize-none border-0 bg-transparent ${FIELD_TEXT_CLASSES} text-transparent caret-ink outline-none placeholder:text-faint selection:bg-accent/25 selection:text-transparent`
+const MIRROR_SHARED_CLASSES = `pointer-events-none absolute inset-0 z-10 overflow-hidden whitespace-pre-wrap ${FIELD_TEXT_CLASSES}`
+
+const highlightSegments = computed(() =>
+  composerHighlightSegments(draft.value, {
+    agents: findAgentMentions(draft.value, roster.agents).map(({ start, end, agent }) => ({ start, end, agent: agent.id })),
+    tasks: findTaskMentions(draft.value, backlog.items),
+    attachments: [],
+  }),
+)
+const hasChips = computed(() => highlightSegments.value.some((segment) => segment.kind !== 'text'))
 
 function currentInputEl(): HTMLTextAreaElement | null {
   return (messages.value.length === 0 ? emptyDraftInput.value : activeDraftInput.value) ?? null
@@ -118,6 +141,21 @@ async function toggleMic(): Promise<void> {
     const sep = draft.value.length > 0 && !/\s$/.test(draft.value) ? ' ' : ''
     draft.value = `${draft.value}${sep}${spoken.trim()}`
   }
+}
+
+function formatMsgTime(ts: number): string {
+  if (!ts) return ''
+  try {
+    const ms = ts < 1e12 ? ts * 1000 : ts
+    return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  } catch {
+    return ''
+  }
+}
+
+function agentRoleOf(agentId: string): string {
+  const found = roster.agents.find((a) => a.id === agentId || a.name.toLowerCase() === agentId.toLowerCase())
+  return found?.role ?? ''
 }
 
 const messages = computed(() => ephemeral.messagesByRoom[props.room.id] ?? [])
@@ -281,7 +319,7 @@ function onKeydown(event: KeyboardEvent): void {
             <EmptyFeedGuide intercept-apply @pick="applySuggestion" />
           </div>
 
-          <ComposerCard padding="roomy">
+          <ComposerCard>
             <template #menus>
               <MentionMenu
                 v-if="menus.menuOpen.value && menus.menuKind.value === 'mention'"
@@ -338,20 +376,31 @@ function onKeydown(event: KeyboardEvent): void {
             </template>
 
             <template #field>
-              <textarea
-                ref="emptyDraftInput"
-                v-model="draft"
-                rows="2"
-                :disabled="sending"
-                :placeholder="PLACEHOLDER"
-                class="w-full resize-none border-0 bg-transparent text-body text-ink outline-none placeholder:text-faint"
-                @keydown="onKeydown"
-                @input="syncCaret"
-                @click="syncCaret"
-                @keyup="syncCaret"
-                @select="syncCaret"
-                @blur="menus.dismissMenu"
-              />
+              <div :class="FIELD_WRAP_CLASSES">
+                <div aria-hidden="true" :class="MIRROR_SHARED_CLASSES">
+                  <HighlightSegments
+                    :segments="highlightSegments"
+                    :live-words="[]"
+                    :space-before-live="false"
+                    :preview-src-of="() => null"
+                  />
+                </div>
+                <textarea
+                  ref="emptyDraftInput"
+                  v-model="draft"
+                  rows="2"
+                  :disabled="sending"
+                  :spellcheck="!hasChips"
+                  :placeholder="PLACEHOLDER"
+                  :class="[FIELD_SHARED_CLASSES, 'min-h-9 max-h-40']"
+                  @keydown="onKeydown"
+                  @input="syncCaret"
+                  @click="syncCaret"
+                  @keyup="syncCaret"
+                  @select="syncCaret"
+                  @blur="menus.dismissMenu"
+                />
+              </div>
             </template>
 
             <template #left>
@@ -452,22 +501,37 @@ function onKeydown(event: KeyboardEvent): void {
         </div>
       </div>
 
-      <div v-else class="mx-auto flex w-full max-w-[78ch] flex-col gap-3">
-        <div
-          v-for="msg in messages"
-          :key="msg.id"
-          :class="[
-            'flex flex-col gap-1',
-            msg.fromAgent === 'user'
-              ? 'ml-auto max-w-2xl rounded-md bg-surface-2 px-3.5 py-2 text-ink'
-              : 'mr-auto w-full text-ink',
-          ]"
-        >
-          <span class="text-tiny font-medium text-muted">
-            {{ msg.fromAgent === 'user' ? 'Você' : msg.fromAgent }}
-          </span>
-          <p class="whitespace-pre-wrap text-body leading-relaxed">{{ msg.text }}</p>
-        </div>
+      <div v-else class="flex w-full flex-col gap-4">
+        <template v-for="msg in messages" :key="msg.id">
+          <!-- Mensagem do usuário (mesmo padrão da conversa real) -->
+          <div
+            v-if="msg.fromAgent === 'user'"
+            class="ml-auto flex max-w-[min(42rem,85%)] flex-col items-end gap-1"
+          >
+            <div class="flex items-center gap-1.5 text-tiny text-muted">
+              <span class="font-semibold text-ink">Você</span>
+              <span v-if="msg.createdAt">{{ formatMsgTime(msg.createdAt) }}</span>
+            </div>
+            <div class="rounded-md bg-surface-2 px-3.5 py-2 text-body text-ink">
+              <MarkdownText :text="msg.text" agent-mentions />
+            </div>
+          </div>
+
+          <!-- Mensagem do agente (mesmo padrão do AgentMessage.vue) -->
+          <div v-else class="group flex min-w-0 items-start gap-2">
+            <span class="mt-0.5 flex shrink-0" aria-hidden="true">
+              <AgentPortrait :who="msg.fromAgent" :size="28" />
+            </span>
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <span class="text-control font-semibold text-ink">{{ roster.nameOf(msg.fromAgent) || msg.fromAgent }}</span>
+                <span v-if="agentRoleOf(msg.fromAgent)" class="text-small text-muted">{{ agentRoleOf(msg.fromAgent) }}</span>
+                <span v-if="msg.createdAt" class="text-tiny text-faint">{{ formatMsgTime(msg.createdAt) }}</span>
+              </div>
+              <MarkdownText :text="msg.text" agent-mentions />
+            </div>
+          </div>
+        </template>
 
         <div v-if="sending" class="mr-auto flex items-center gap-2 text-caption text-muted">
           <Loader2 class="size-3.5 animate-spin text-accent" />
@@ -483,8 +547,8 @@ function onKeydown(event: KeyboardEvent): void {
       </div>
     </div>
 
-    <footer v-if="messages.length > 0" class="px-4 pb-3 pt-1">
-      <div class="mx-auto flex w-full max-w-[78ch] flex-col gap-1.5">
+    <footer v-if="messages.length > 0" class="flex shrink-0 flex-col items-center gap-1.5 bg-paper px-4 pb-3 pt-1.5">
+      <div class="flex w-full flex-col gap-1.5">
         <ComposerCard>
           <template #menus>
             <MentionMenu
@@ -542,20 +606,31 @@ function onKeydown(event: KeyboardEvent): void {
           </template>
 
           <template #field>
-            <textarea
-              ref="activeDraftInput"
-              v-model="draft"
-              rows="1"
-              :disabled="sending"
-              :placeholder="PLACEHOLDER"
-              class="max-h-40 w-full resize-none border-0 bg-transparent text-body text-ink outline-none placeholder:text-faint"
-              @keydown="onKeydown"
-              @input="syncCaret"
-              @click="syncCaret"
-              @keyup="syncCaret"
-              @select="syncCaret"
-              @blur="menus.dismissMenu"
-            />
+            <div :class="FIELD_WRAP_CLASSES">
+              <div aria-hidden="true" :class="MIRROR_SHARED_CLASSES">
+                <HighlightSegments
+                  :segments="highlightSegments"
+                  :live-words="[]"
+                  :space-before-live="false"
+                  :preview-src-of="() => null"
+                />
+              </div>
+              <textarea
+                ref="activeDraftInput"
+                v-model="draft"
+                rows="2"
+                :disabled="sending"
+                :spellcheck="!hasChips"
+                :placeholder="PLACEHOLDER"
+                :class="[FIELD_SHARED_CLASSES, 'min-h-9 max-h-40']"
+                @keydown="onKeydown"
+                @input="syncCaret"
+                @click="syncCaret"
+                @keyup="syncCaret"
+                @select="syncCaret"
+                @blur="menus.dismissMenu"
+              />
+            </div>
           </template>
 
           <template #left>

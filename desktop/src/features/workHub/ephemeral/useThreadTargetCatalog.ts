@@ -1,5 +1,7 @@
 import { computed, ref } from 'vue'
+import { useGlobalCatalog } from '../../orchestration/useGlobalCatalog'
 import { listProjectsCatalogSummary, type AgentCatalogItem, type ProjectCatalogSummary } from '../../portability/portabilityApi'
+import { useProjects } from '../../projects/useProjects'
 import { buildCollapsedModelSections, providerSourceFromStatus, type CollapsedModelItem } from '../../providers/providerModelCatalog'
 import { useProviders } from '../../providers/useProviders'
 import type { ReasoningEffort } from '../../team/teamApi'
@@ -72,6 +74,8 @@ function fallbackCollapsedModels(
 
 export function useThreadTargetCatalog() {
   const providersStore = useProviders()
+  const projects = useProjects()
+  const globalCatalog = useGlobalCatalog()
   const catalogs = ref<ProjectCatalogSummary[]>([])
   const loading = ref(false)
   let loadedOnce = false
@@ -96,9 +100,11 @@ export function useThreadTargetCatalog() {
   }
 
   const teams = computed<ThreadTeamOption[]>(() => {
+    const activeProjectId = projects.selected?.id ?? null
     const out: ThreadTeamOption[] = []
     for (const catalog of catalogs.value) {
       if (catalog.agents.length === 0) continue
+      const isCurrentProject = activeProjectId === null || catalog.projectId === activeProjectId
       const allMembers: EphemeralMember[] = catalog.agents.map((a) => ({
         projectId: catalog.projectId,
         agentId: a.id,
@@ -107,16 +113,18 @@ export function useThreadTargetCatalog() {
       }))
       if (catalog.flows.length > 0) {
         for (const flow of catalog.flows) {
+          const isGlobal = globalCatalog.isGlobal('flow', catalog.projectId, flow.id)
+          if (!isCurrentProject && !isGlobal) continue
           out.push({
             key: `flow:${catalog.projectId}:${flow.id}`,
             projectId: catalog.projectId,
-            projectName: catalog.projectName,
+            projectName: isGlobal ? 'Global' : catalog.projectName,
             name: flow.name,
             members: allMembers.slice(0, Math.max(flow.agentCount || allMembers.length, 1)),
             agentCount: flow.agentCount || allMembers.length,
           })
         }
-      } else {
+      } else if (isCurrentProject) {
         out.push({
           key: `project-team:${catalog.projectId}`,
           projectId: catalog.projectId,
@@ -131,15 +139,19 @@ export function useThreadTargetCatalog() {
   })
 
   const agents = computed<ThreadAgentOption[]>(() => {
+    const activeProjectId = projects.selected?.id ?? null
     const out: ThreadAgentOption[] = []
     let hasEmber = false
     for (const catalog of catalogs.value) {
+      const isCurrentProject = activeProjectId === null || catalog.projectId === activeProjectId
       for (const agent of catalog.agents) {
+        const isGlobal = globalCatalog.isGlobal('agent', catalog.projectId, agent.id)
+        if (!isCurrentProject && !isGlobal) continue
         if (agent.id === 'ember') hasEmber = true
         out.push({
           key: `agent:${catalog.projectId}:${agent.id}`,
           projectId: catalog.projectId,
-          projectName: catalog.projectName,
+          projectName: isGlobal ? 'Global' : catalog.projectName,
           agent,
           member: {
             projectId: catalog.projectId,
