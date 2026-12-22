@@ -187,7 +187,7 @@ async function run() {
     verify('Advisor: o editor aparece em Configurações › Advisor', editorShown === true, editorShown === true ? null : await evaluate(`location.href + ' | ' + document.body.innerText.slice(260, 1100)`))
     const reset = await call('set_advisor_config', { projectId: project.id })
     verify('Advisor: sem ajustes o projeto volta ao padrão', Object.keys(reset.projects).length === 0, reset)
-    await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+    await evaluate(`${STORE('navigation')}.openConversation()`)
 
     const planLines = (executor) => ['#plano-pronto', 'Resumo do plano', '#estimativa ~4h', '#lote 1|Migrar os dados|~2h|Mover tabelas', '#lote 2|Ajustar rotulos|~1h|Trocar texto', `#roteiro 1|quem:${executor}`, `#roteiro 2|quem:${executor}`].join(String.fromCharCode(10))
     const verdictReply = ['#veredito escalar a migração mexe no banco', '#etapa 1|advanced|high|toca o banco de dados', '#etapa 2|-|low|só troca de texto'].join(String.fromCharCode(10))

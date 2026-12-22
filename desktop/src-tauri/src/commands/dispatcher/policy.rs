@@ -112,6 +112,8 @@ pub(super) const fn default_policy_for(name: &str) -> CommandPolicy {
         "list_answered_decisions",
         "list_channels",
         "list_inbox_acks",
+        "list_unread",
+        "list_global_active_threads",
         "list_backlog",
         "list_git_refs",
         "card_workspace_options",
@@ -193,6 +195,7 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
         "send_request"
             | "list_workspace_dir"
             | "workspace_git_status"
+            | "git_checkout_branch"
             | "search_workspace_files"
             | "read_workspace_file"
             | "find_symbol"
@@ -216,6 +219,8 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
             | "list_channels"
             | "ack_inbox_item"
             | "list_inbox_acks"
+            | "list_unread"
+            | "list_global_active_threads"
             | "create_channel"
             | "update_channel"
             | "delete_channel"

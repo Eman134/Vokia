@@ -59,7 +59,7 @@ const SKIP_CLASSES = `cursor-pointer rounded-sm px-1 text-caption text-muted und
           v-if="tour.testStatus === 'done'"
           type="button"
           class="cursor-pointer text-caption font-medium text-ink underline underline-offset-2"
-          @click="navigation.goTo('conversas')"
+          @click="navigation.openConversation()"
         >
           {{ t('onboarding.tour.openConversation') }}
         </button>

@@ -1,0 +1,160 @@
+import { computed } from 'vue'
+import { defineStore } from 'pinia'
+import { useNavigation } from '../../../shell/useNavigation'
+import { useUnread } from '../../channels/useUnread'
+import { useAttention } from '../../decisions/useAttention'
+import { sortProjects } from '../../projects/projectOrder'
+import type { Project } from '../../projects/projectsApi'
+import { useProjects } from '../../projects/useProjects'
+import type { EphemeralRoom, GlobalActiveThread } from '../ephemeral/ephemeralApi'
+import { useEphemeral } from '../ephemeral/useEphemeral'
+import { useWorkHub } from '../useWorkHub'
+import { THREAD_STATUSES, type SidebarStatus } from './threadStatuses'
+import { useSidebarScope } from './useSidebarScope'
+
+const RECENT_LIMIT = 5
+const ALL_PROJECTS_LIMIT = 4
+const PROJECT_LIMIT = 8
+export const RECENT_SECTION = 'recent'
+export const NO_PROJECT_SECTION = 'no-project'
+
+interface EntryBase {
+  key: string
+  projectId: number | null
+  title: string
+  status: SidebarStatus
+  lastActivityAt: number
+  needsYou: boolean
+  unread: boolean
+  current: boolean
+}
+export type SidebarEntry = EntryBase & ({ kind: 'thread'; thread: GlobalActiveThread } | { kind: 'room'; room: EphemeralRoom })
+
+export interface SidebarSection {
+  id: string
+  project: Project | null
+  total: number
+  visible: SidebarEntry[]
+  hiddenCount: number
+  collapsible: boolean
+  open: boolean
+}
+
+function byRecency(a: SidebarEntry, b: SidebarEntry): number {
+  return b.lastActivityAt - a.lastActivityAt
+}
+
+function byStatusThenRecency(a: SidebarEntry, b: SidebarEntry): number {
+  return THREAD_STATUSES.indexOf(a.status) - THREAD_STATUSES.indexOf(b.status) || byRecency(a, b)
+}
+
+export const useSidebarThreads = defineStore('sidebarThreads', () => {
+  const navigation = useNavigation()
+  const projects = useProjects()
+  const workHub = useWorkHub()
+  const ephemeral = useEphemeral()
+  const unread = useUnread()
+  const attention = useAttention()
+  const scope = useSidebarScope()
+
+  function fromThread(thread: GlobalActiveThread): SidebarEntry {
+    return {
+      kind: 'thread',
+      thread,
+      key: `thread:${thread.projectId}:${thread.itemId}`,
+      projectId: thread.projectId,
+      title: thread.title,
+      status: thread.statusGroup,
+      lastActivityAt: thread.lastActivityAt,
+      needsYou: attention.threadWaits(thread.projectId, thread.itemId),
+      unread: unread.isUnread({ projectId: thread.projectId, kind: 'thread', reference: thread.itemId }),
+      current: workHub.isThreadOpen(thread),
+    }
+  }
+
+  function fromRoom(room: EphemeralRoom): SidebarEntry {
+    return {
+      kind: 'room',
+      room,
+      key: `room:${room.id}`,
+      projectId: room.projectId,
+      title: room.title,
+      status: 'chat',
+      lastActivityAt: room.lastActivityAt,
+      needsYou: false,
+      unread: unread.isUnread({ projectId: room.projectId, kind: 'room', reference: room.id }),
+      current: workHub.selectedRoom?.id === room.id,
+    }
+  }
+
+  const entries = computed<SidebarEntry[]>(() => [...ephemeral.rooms.map(fromRoom), ...workHub.threads.map(fromThread)])
+  const orderedProjects = computed(() => sortProjects(projects.projects))
+  const filtering = computed(() => scope.statuses.length > 0)
+
+  function matchesFilter(entry: SidebarEntry): boolean {
+    return !filtering.value || scope.statuses.includes(entry.status)
+  }
+
+  const statusCounts = computed<Record<SidebarStatus, number>>(() => {
+    const counts = Object.fromEntries(THREAD_STATUSES.map((status) => [status, 0])) as Record<SidebarStatus, number>
+    for (const entry of entries.value) {
+      if (scope.project === null || entry.projectId === scope.project.id) counts[entry.status] += 1
+    }
+    return counts
+  })
+
+  // O item aberto entra mesmo além do limite: a lista nunca esconde onde o usuário está.
+  function limited(list: SidebarEntry[], sectionId: string, limit: number, keepCurrent: boolean): SidebarEntry[] {
+    if (scope.expandedSections[sectionId]) return list
+    const shown = list.slice(0, limit)
+    const current = keepCurrent ? list.find((entry) => entry.current) : undefined
+    return current && !shown.includes(current) ? [...shown, current] : shown
+  }
+
+  const recent = computed<SidebarSection>(() => {
+    const list = entries.value.filter((entry) => (filtering.value ? matchesFilter(entry) : entry.status !== 'done')).sort(byRecency)
+    const visible = limited(list, RECENT_SECTION, RECENT_LIMIT, false)
+    return {
+      id: RECENT_SECTION,
+      project: null,
+      total: list.length,
+      visible,
+      hiddenCount: list.length - visible.length,
+      collapsible: true,
+      open: scope.openSections[RECENT_SECTION] ?? true,
+    }
+  })
+
+  function sectionOf(project: Project | null, single: boolean): SidebarSection {
+    const id = project === null ? NO_PROJECT_SECTION : `project:${project.id}`
+    const list = entries.value.filter((entry) => entry.projectId === (project?.id ?? null) && matchesFilter(entry)).sort(byStatusThenRecency)
+    const visible = limited(list, id, single ? PROJECT_LIMIT : ALL_PROJECTS_LIMIT, true)
+    const busy = list.some((entry) => entry.needsYou || entry.current || entry.status === 'in-progress')
+    return {
+      id,
+      project,
+      total: list.length,
+      visible,
+      hiddenCount: list.length - visible.length,
+      collapsible: !single,
+      open: single || (scope.openSections[id] ?? (filtering.value || project === null || busy)),
+    }
+  }
+
+  const sections = computed<SidebarSection[]>(() =>
+    scope.project !== null
+      ? [sectionOf(scope.project, true)]
+      : [...orderedProjects.value, null].map((project) => sectionOf(project, false)).filter((section) => section.total > 0),
+  )
+
+  function runningCount(projectId?: number): number {
+    return workHub.threads.filter((thread) => thread.statusGroup === 'in-progress' && (projectId === undefined || thread.projectId === projectId)).length
+  }
+
+  function open(entry: SidebarEntry): void {
+    if (entry.kind === 'thread') void workHub.openThread(entry.thread)
+    else navigation.openRoom(entry.room.id)
+  }
+
+  return { entries, orderedProjects, statusCounts, recent, sections, runningCount, open }
+})

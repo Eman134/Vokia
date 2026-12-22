@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use crate::i18n::{self, locale_from_app};
+use crate::state::AppState;
 
 use super::access::WorkspaceRoot;
 use super::git_parse::clean_git_ref;
@@ -150,9 +151,23 @@ pub async fn git_sync_action(app: AppHandle, args: GitSyncActionArgs) -> Result<
 
 #[tauri::command]
 pub async fn git_checkout_branch(app: AppHandle, args: GitCheckoutBranchArgs) -> Result<(), String> {
-    let root = WorkspaceRoot::authorize(&app, args.project_id, args.root_path.as_deref())?;
+    git_checkout_branch_exec(&app, args).await
+}
+
+pub(crate) async fn git_checkout_branch_exec(app: &AppHandle, args: GitCheckoutBranchArgs) -> Result<(), String> {
+    let root = WorkspaceRoot::authorize(app, args.project_id, args.root_path.as_deref())?;
+    // Trocar os arquivos embaixo de um agente em execução corromperia o trabalho dele.
+    if has_running_agent(app, args.project_id)? {
+        return Err(i18n::text(root.locale, "commands.workspaceTree.checkoutAgentRunning").to_string());
+    }
     let branch = clean_git_ref(root.locale, Some(&args.branch))?
         .ok_or_else(|| i18n::text(root.locale, "commands.workspaceTree.branchRequired").to_string())?;
     root.require_git()?.run_checked(&["checkout", branch]).await?;
     Ok(())
+}
+
+fn has_running_agent(app: &AppHandle, project_id: i64) -> Result<bool, String> {
+    let state = app.state::<AppState>();
+    let flow = state.flow.lock().map_err(|error| error.to_string())?;
+    Ok(flow.active_running_count(project_id) > 0)
 }

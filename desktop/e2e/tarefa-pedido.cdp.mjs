@@ -102,7 +102,7 @@ async function startedScenario() {
   await shot('atividade-sem-backlog-carregado.png')
   await evaluate(`${NAVIGATION}.goTo('backlog')`)
   await sleep(SETTLE_MS * 4)
-  await evaluate(`${NAVIGATION}.goTo('conversas')`)
+  await evaluate(`${NAVIGATION}.openConversation()`)
   await sleep(SETTLE_MS * 2)
   const rows = await moveAndRead(second)
   check(`(1) com o card conhecido pelo app, a atividade mostra "${STARTED_ROW}" (título do card, não o id)`, Array.isArray(rows) && rows.some((row) => row === STARTED_ROW), rows)
@@ -159,7 +159,7 @@ async function run() {
   const dismiss = `[...document.querySelectorAll('[data-testid="profile-dialog"] button')].find((button) => button.textContent.trim() === 'Agora não')`
   if (await evaluate(`Boolean(${dismiss})`)) await clickElement(dismiss)
   await sleep(SETTLE_MS)
-  await evaluate(`${NAVIGATION}.goTo('conversas')`)
+  await evaluate(`${NAVIGATION}.openConversation()`)
   await sleep(SETTLE_MS)
   await startedScenario()
   await proposalScenario()

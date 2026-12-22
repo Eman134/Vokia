@@ -36,14 +36,6 @@ export function isPendingState(state: AgentState): state is PendingState {
   return state === 'thinking' || state === 'sending'
 }
 
-// Pedido feito num canal só aparece nele; sem canal de origem (ou fora de canal) aparece em qualquer tela.
-export function isOriginInScreen(channelId: number | undefined, screen: ConversationScreen): boolean {
-  if (screen.kind !== 'channel' || channelId === undefined) {
-    return true
-  }
-  return channelId === (screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel)
-}
-
 export function selectPendingAgents(
   agents: readonly AgentProfile[],
   states: Record<Agent, AgentState>,

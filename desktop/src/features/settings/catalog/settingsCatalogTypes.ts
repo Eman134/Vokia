@@ -4,7 +4,6 @@ export type SettingsAction = { readonly label: string; variant: 'quiet' | 'dange
 
 export type SettingsControl =
   | { kind: 'theme' }
-  | { kind: 'rail-mode' }
   | { kind: 'app-language' }
   | { kind: 'actionbar-mode' }
   | { kind: 'actionbar-show-flame' }

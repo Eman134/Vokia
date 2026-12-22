@@ -10,7 +10,6 @@ import { TEAM_NAMES } from './time-fixture.mjs'
 const OUT_DIR = process.argv[2] ?? 'e2e/evidencias-mencoes'
 const SETTLE_MS = 400
 const CARD_VEXA_EL = `[...document.querySelectorAll('aside button')].find((button) => button.textContent.includes('Vexa'))`
-const CONVERSATIONS_PAGE = 'conversas'
 
 const cdp = createCdp({ port: 9222, appUrlPrefix: 'http://localhost:1420' })
 const composer = createComposer(cdp)
@@ -141,7 +140,7 @@ async function main() {
   await cdp.connect()
   await cdp.waitForAppMount()
   await composer.installRequestLog()
-  await evaluate(`${STORE('navigation')}.goTo('${CONVERSATIONS_PAGE}')`)
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await sleep(SETTLE_MS)
   await scenario('1', 'menu do @: abrir, setas, Esc, filtros e "Nenhum agente"', menuScenario)
   await scenario('2', 'Enter com a lista aberta escolhe e não envia', enterScenario)

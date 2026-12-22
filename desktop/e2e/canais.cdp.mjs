@@ -113,7 +113,7 @@ async function newProject(name) {
 
 async function goToConversations() {
   await send('Emulation.setDeviceMetricsOverride', VIEWPORT)
-  await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await waitUntilTrue(() => evaluate(`Boolean(${LIST})`), 'lista de conversas montada')
   await sleep(SETTLE_MS)
 }

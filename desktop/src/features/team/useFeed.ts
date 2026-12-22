@@ -188,6 +188,7 @@ export const useFeed = defineStore('feed', () => {
     itemOf: maps.itemOf,
     activeAgentsForItems: maps.activeAgentsForItems,
     sinceOf: maps.sinceOf,
+    running: maps.running,
     thinkingAgent: presence.thinkingAgent,
     pendingAgent: presence.pendingAgent,
     pendingSince: presence.pendingSince,

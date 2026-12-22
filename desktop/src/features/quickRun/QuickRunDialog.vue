@@ -50,7 +50,7 @@ async function submit(): Promise<void> {
 function openRunThread(quickId: string): void {
   quickRun.close()
   feed.showScreen({ kind: 'thread', itemId: quickId })
-  navigation.goTo('conversas')
+  navigation.openConversation()
 }
 </script>
 

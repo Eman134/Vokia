@@ -123,7 +123,7 @@ async function openConversation() {
   await send('Page.navigate', { url: APP_URL })
   await waitFor(`document.readyState === 'complete' && !!document.querySelector('#app')?.__vue_app__`, 'app montado')
   await waitFor(`${PINIA}.get('roster')?.agents.length === ${MANY_AGENTS.length}`, 'time grande carregado')
-  await evaluate(`${PINIA}.get('navigation').goTo('conversas')`)
+  await evaluate(`${PINIA}.get('navigation').openConversation()`)
   await evaluate(`${PINIA}.get('feed').showScreen({ kind: 'agent', agent: 'vexa' })`)
   await waitFor(`!!${FIELD}`, 'composer da conversa')
 }

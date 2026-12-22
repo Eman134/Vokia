@@ -108,7 +108,7 @@ async function run() {
   check('3 conversa: a mensagem traz "Card <id> criado: <título>."', card !== undefined && reply?.includes(`Card ${card.id} criado: ${CARD_TITLE}.`) === true, reply)
   check('4 backlog aberto: o card aparece em Backlog sem recarregar', (await waitUntil(async () => ((await columnTitles('Backlog')).some((text) => text.includes(CARD_TITLE)) ? true : null), UI_TIMEOUT_MS)) === true, await columnTitles('Backlog'))
 
-  await evaluate(`${NAVIGATION}.goTo('conversas')`)
+  await evaluate(`${NAVIGATION}.openConversation()`)
   await waitFor(`[...document.querySelectorAll('aside li button')].some((button) => button.getAttribute('aria-label') === 'Console de Ember')`)
   await clickElement(`[...document.querySelectorAll('aside li button')].find((button) => button.getAttribute('aria-label') === 'Console de Ember')`)
   await waitFor(`document.querySelector('section[aria-label="Terminal de Ember"]')`)

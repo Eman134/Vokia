@@ -165,7 +165,7 @@ async function checkArtifactLink() {
   const opened = await until(`${TREE_JS}.activeFilePath === ${JSON.stringify(`artifact:${target}`)}`)
   await sleep(SETTLE_MS)
   check('clicar num artefato citado abre no panel', opened === true && (await visible('artifact-pane-view')))
-  check('sem sair da tela em que se estava', (await evaluate(`${STORE_JS('navigation')}.page`)) === 'conversas' && (await evaluate(PAGE_VISIBLE)))
+  check('sem sair da tela em que se estava', (await evaluate(`${STORE_JS('navigation')}.page`)) === 'work-hub' && (await evaluate(PAGE_VISIBLE)))
 }
 
 async function checkWidths() {

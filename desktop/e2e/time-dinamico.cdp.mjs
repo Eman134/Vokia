@@ -36,7 +36,7 @@ const errorCount = async () => (await composer.errors()).length
 const svgOf = (index) => evaluate(`document.querySelectorAll(${JSON.stringify(AGENT_CARD_SELECTOR)})[${index}].querySelector('svg g').innerHTML`)
 
 async function goToConversations() {
-  await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await sleep(SETTLE_MS)
 }
 

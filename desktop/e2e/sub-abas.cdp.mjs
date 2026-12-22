@@ -99,7 +99,7 @@ const RUN = {
     resetFake()
     await selectBaseProject(evaluate)
     await send('Emulation.setDeviceMetricsOverride', WIDE)
-    await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+    await evaluate(`${STORE('navigation')}.openConversation()`)
     await waitFor(`document.querySelector('[data-testid="conversation-screen"]')`)
     await sleep(SETTLE_MS)
 
@@ -237,7 +237,7 @@ const RUN = {
     await waitForAppMount()
     await selectBaseProject(evaluate)
     await send('Emulation.setDeviceMetricsOverride', WIDE)
-    await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+    await evaluate(`${STORE('navigation')}.openConversation()`)
     await waitFor(`document.querySelector('[data-testid="conversation-screen"]')`)
     await openScreen('Ember')
     await openTab('Terminal')

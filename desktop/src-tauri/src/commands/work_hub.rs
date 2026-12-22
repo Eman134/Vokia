@@ -1,5 +1,5 @@
-use serde::Serialize;
-use tauri::State;
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager};
 
 use crate::db::{Db, DbState};
 
@@ -21,18 +21,34 @@ pub struct GlobalActiveThread {
     pub message_count: i64,
 }
 
-#[tauri::command]
-pub fn list_global_active_threads(
-    db: State<'_, DbState>,
-) -> Result<Vec<GlobalActiveThread>, String> {
-    global_active_threads(db.require().map_err(|e| e.to_string())?)
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ListGlobalActiveThreadsArgs {
+    #[serde(default)]
+    pub project_id: Option<i64>,
 }
 
-pub(crate) fn global_active_threads(db: &Db) -> Result<Vec<GlobalActiveThread>, String> {
+pub(crate) fn list_global_active_threads_exec(
+    app: &AppHandle,
+    args: ListGlobalActiveThreadsArgs,
+) -> Result<Vec<GlobalActiveThread>, String> {
+    let state = app.state::<DbState>();
+    global_active_threads(state.require().map_err(|e| e.to_string())?, args.project_id)
+}
+
+#[tauri::command]
+pub fn list_global_active_threads(app: AppHandle) -> Result<Vec<GlobalActiveThread>, String> {
+    list_global_active_threads_exec(&app, ListGlobalActiveThreadsArgs::default())
+}
+
+pub(crate) fn global_active_threads(
+    db: &Db,
+    project_id: Option<i64>,
+) -> Result<Vec<GlobalActiveThread>, String> {
     let projects = db.list_projects().map_err(|e| e.to_string())?;
     let mut threads = Vec::new();
 
-    for project in projects {
+    for project in projects.into_iter().filter(|project| project_id.is_none_or(|id| id == project.id)) {
         let backlog = match db.list_backlog(project.id) {
             Ok(snap) => snap,
             Err(_) => continue,
@@ -48,7 +64,10 @@ pub(crate) fn global_active_threads(db: &Db) -> Result<Vec<GlobalActiveThread>, 
             let column = item.column.clone().unwrap_or_else(|| "Backlog".to_string());
             let summary = summaries.iter().find(|s| s.item_id == item.id);
             let message_count = summary.map(|s| s.message_count as i64).unwrap_or(0);
-            let last_activity_at = summary.map(|s| s.last_activity as i64).unwrap_or(0);
+            let last_activity_at = summary
+                .map(|s| s.last_activity as i64)
+                .or(item.last_activity_at)
+                .unwrap_or(0);
             let last_preview = item.description.clone().unwrap_or_default();
 
             let status_group = match column.as_str() {
@@ -56,7 +75,7 @@ pub(crate) fn global_active_threads(db: &Db) -> Result<Vec<GlobalActiveThread>, 
                 "In review" => "in-review",
                 "Ready" => "ready",
                 "Done" if message_count > 0 => "done",
-                _ if message_count > 0 => "recent",
+                _ if message_count > 0 => "backlog",
                 _ => continue,
             };
 

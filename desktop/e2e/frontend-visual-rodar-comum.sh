@@ -22,9 +22,14 @@ done
 e2e_isolar "$IDENTIFIER"
 export CDP_PORT APP_URL="http://localhost:$VITE_PORT" OUT_DIR="$OUT"
 DATA_DIR="${APPDATA}/${IDENTIFIER}"
-case "$DATA_DIR" in *"$IDENTIFIER") rm -rf "$DATA_DIR" ;; *) echo "IDENTIFICADOR_INVALIDO" | tee -a "$LOG"; exit 9 ;; esac
+case "$DATA_DIR" in *"$IDENTIFIER") rm -rf "$DATA_DIR" "${LOCALAPPDATA}/${IDENTIFIER}" ;; *) echo "IDENTIFICADOR_INVALIDO" | tee -a "$LOG"; exit 9 ;; esac
 
-TAURI_CONFIG="{\"identifier\":\"$IDENTIFIER\",\"build\":{\"beforeDevCommand\":\"npx vite --port $VITE_PORT --strictPort\",\"devUrl\":\"http://localhost:$VITE_PORT\"}}"
+CAPABILITIES=""
+# E2E_EMIT_EVENTS=1: concede ao WebView a permissão de emitir eventos (só nesta execução), para o roteiro injetar eventos pelo canal do Tauri.
+if [ "${E2E_EMIT_EVENTS:-}" = "1" ]; then
+  CAPABILITIES=",\"app\":{\"security\":{\"capabilities\":[\"default\",{\"identifier\":\"e2e-emit\",\"windows\":[\"main\"],\"permissions\":[\"core:event:allow-emit\"]}]}}"
+fi
+TAURI_CONFIG="{\"identifier\":\"$IDENTIFIER\",\"build\":{\"beforeDevCommand\":\"npx vite --port $VITE_PORT --strictPort\",\"devUrl\":\"http://localhost:$VITE_PORT\"}$CAPABILITIES}"
 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=$CDP_PORT ${E2E_BROWSER_ARGS:-}" \
   npx tauri dev --no-watch --config src-tauri/tauri.dev.conf.json --config "$TAURI_CONFIG" > "$OUT/tauri.log" 2>&1 &
 APP_PID=$!

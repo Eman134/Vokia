@@ -23,6 +23,7 @@ export function createVisualRun({ outDir, resultPath, title, scriptName, runComm
   const info = (name, value) => console.log(`INFO           ${name} :: ${JSON.stringify(value)}`)
 
   const navigate = (page) => evaluate(`${STORE('navigation')}.goTo(${JSON.stringify(page)})`)
+  const openConversation = () => evaluate(`${STORE('navigation')}.openConversation()`)
   const viewport = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
   const pageText = () => evaluate(`document.body.innerText.replace(/\\s+/g, ' ')`)
   const buttonByLabel = (label) =>
@@ -76,6 +77,7 @@ export function createVisualRun({ outDir, resultPath, title, scriptName, runComm
     unverified,
     info,
     navigate,
+    openConversation,
     viewport,
     pageText,
     buttonByLabel,

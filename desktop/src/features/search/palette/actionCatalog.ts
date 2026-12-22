@@ -11,12 +11,11 @@ type Projects = ReturnType<typeof useProjects>
 export interface ActionCatalogContext {
   page: AppPage
   projects: Projects
-  railExpanded: boolean
 }
 
 // Prioridade menor aparece antes; a página atual e o que ela oferece sobem para o topo.
-const PRIORITY = { first: 0, providers: 1, pin: 3, pageBase: 5, toggleRail: 8, currentPage: 15, settingsBase: 20 } as const
-const PAGE_ENTRIES = ['conversas', 'backlog', 'canvas', 'projetos', 'agentes', 'mapa', 'estatisticas', 'memoria', 'config'] as const
+const PRIORITY = { first: 0, providers: 1, pin: 3, pageBase: 5, currentPage: 15, settingsBase: 20 } as const
+const PAGE_ENTRIES = ['work-hub', 'backlog', 'canvas', 'projetos', 'agentes', 'mapa', 'estatisticas', 'memoria', 'config'] as const
 const NON_RAIL_PAGES: readonly AppPage[] = ['novo-projeto', 'onboarding']
 const PAGE_ACTIONS_COVERED_ELSEWHERE = new Set(['novo-projeto', 'novo-pedido'])
 
@@ -24,7 +23,7 @@ function action(key: string, title: string, subtitle: string, keywords: string, 
   return { key, group: 'actions', badge, title, subtitle, keywords, target, priority }
 }
 
-function quickActions({ page, projects, railExpanded }: ActionCatalogContext): RankedItem[] {
+function quickActions({ page, projects }: ActionCatalogContext): RankedItem[] {
   const hasProject = projects.selected !== null
   return [
     action('action:quick-run', t('quickRun.title'), t('quickRun.subtitle'), 'quick run fast path rapido worktree ctrl shift k', { kind: 'action', actionId: 'quick-run' }, hasProject ? PRIORITY.first : 3),
@@ -34,7 +33,7 @@ function quickActions({ page, projects, railExpanded }: ActionCatalogContext): R
       hasProject ? t('search.actions.newRequestSubWithProject') : t('search.actions.newRequestSubNoProject'),
       'novo pedido criar card task feature backlog',
       { kind: 'action', actionId: 'new-request' },
-      page === 'backlog' || page === 'conversas' ? PRIORITY.first : 2,
+      page === 'backlog' || page === 'work-hub' ? PRIORITY.first : 2,
     ),
     action('action:new-project', t('nav.novoProjeto'), t('search.actions.newProjectSub'), 'novo projeto pasta repositorio github criar', { kind: 'page', page: 'novo-projeto' }, page === 'projetos' ? PRIORITY.first : 4),
     action(
@@ -45,14 +44,6 @@ function quickActions({ page, projects, railExpanded }: ActionCatalogContext): R
       { kind: 'providers' },
       PRIORITY.providers,
       t('search.badges.settings'),
-    ),
-    action(
-      'action:toggle-rail',
-      railExpanded ? t('nav.collapseMenu') : t('nav.expandMenu'),
-      t('search.actions.toggleRailSub'),
-      'menu lateral trilho sidebar recolher expandir',
-      { kind: 'action', actionId: 'toggle-rail' },
-      PRIORITY.toggleRail,
     ),
   ]
 }

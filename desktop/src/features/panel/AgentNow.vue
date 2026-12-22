@@ -29,14 +29,13 @@ import {
   YOU_LABEL,
 } from './nowCopy'
 import QueueCardLink from '../team/QueueCardLink.vue'
+import AgentCopiesList from './AgentCopiesList.vue'
 import { useAgentActivity } from './useAgentActivity'
 import { useAgentControl } from './useAgentControl'
 
 const props = defineProps<{ agent: Agent }>()
 
 const feed = useFeed()
-
-
 const requests = useRequests()
 const decisions = useDecisions()
 const control = useAgentControl()
@@ -99,6 +98,7 @@ async function submit(): Promise<void> {
       :status="turnPlanStatus"
       compact
     />
+    <AgentCopiesList :agent="agent" />
     <section :aria-label="RECENT_TITLE">
       <p class="text-caption text-muted">{{ RECENT_TITLE }}</p>
       <p v-if="recent.length === 0" class="text-label text-faint">{{ NO_RECENT_TEXT }}</p>

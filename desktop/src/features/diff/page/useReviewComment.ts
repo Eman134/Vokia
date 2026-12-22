@@ -55,7 +55,7 @@ export function useReviewComment({ scope, filePath, branch }: ReviewCommentArgs)
     const payload = `[${t('diffPage.reviewPrefix')}${SCOPE_SEPARATOR}${location}${scopeSuffix()}]\n${note}`
     const itemId = scope.worktree.value?.itemId ?? undefined
     cancel()
-    navigation.goTo('conversas')
+    navigation.openConversation()
     await requests.send(payload, null, { projectId: project.id, itemId })
   }
 

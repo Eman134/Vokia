@@ -63,7 +63,7 @@ export const useQuickRun = defineStore('quick-run', () => {
       await refresh()
       isOpen.value = false
       feed.showScreen({ kind: 'thread', itemId: result.quickRun.id })
-      navigation.goTo('conversas')
+      navigation.openConversation()
       return result.quickRun
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : String(cause)

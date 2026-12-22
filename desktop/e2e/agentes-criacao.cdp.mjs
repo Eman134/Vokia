@@ -250,7 +250,7 @@ async function criar() {
   verify('crit 3: o agents.json em disco tem a Bia com os mesmos dados', same([onDisk?.name, onDisk?.role, onDisk?.avatar, onDisk?.cli, onDisk?.model], ['Bia', 'Designer', 'onix', 'claude', 'sonnet']), onDisk)
 
   // "@Bia" sem reiniciar e pedido com --model sonnet.
-  await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await sleep(SETTLE_MS)
   await composer.focus()
   await composer.clear()
@@ -285,7 +285,7 @@ async function reinicio() {
   const profile = (await listed()).agents.find((agent) => agent.id === 'bia')
   verify('crit 5: list_agents devolve os mesmos dados da Bia (Designer, onix, claude, sonnet)', same([profile?.name, profile?.role, profile?.avatar, profile?.cli, profile?.model], ['Bia', 'Designer', 'onix', 'claude', 'sonnet']), profile)
   await composer.installRequestLog()
-  await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await sleep(SETTLE_MS)
   fake.reset({})
   const sent = await composer.sendText('@Bia retome')

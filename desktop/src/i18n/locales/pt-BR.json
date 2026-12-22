@@ -1,4 +1,90 @@
 {
+  "sidebar": {
+    "aria": "Navegação principal",
+    "conversationsAria": "Conversas",
+    "viewAria": "Conteúdo da barra lateral",
+    "threads": "Threads",
+    "channels": "Canais",
+    "archivedChannels": "Arquivados ({count})",
+    "needsYou": "Precisa de você",
+    "unread": "Não lida",
+    "needsYouCount": "{count} precisa de você | {count} precisam de você",
+    "runningCount": "{count} em execução",
+    "empty": "Nenhuma thread por aqui.",
+    "showLess": "Ver menos",
+    "seeMore": "Ver mais ({count})",
+    "recent": "Recentes",
+    "recentAll": "(todos)",
+    "recentAllHint": "Conversas recentes de todos os projetos",
+    "newThreadIn": "Nova thread em",
+    "currentProject": "atual",
+    "justConversation": "Só conversar",
+    "searchProjects": "Buscar projetos",
+    "noProjectFound": "Nenhum projeto encontrado.",
+    "projectActions": "Ações de {name}",
+    "status": {
+      "chat": "Chat",
+      "inProgress": "Em andamento",
+      "inReview": "Em revisão",
+      "ready": "Pronto",
+      "backlog": "Backlog",
+      "done": "Concluída"
+    },
+    "ago": {
+      "now": "agora",
+      "minutes": "{count} min",
+      "hours": "{count} h",
+      "days": "{count} d"
+    },
+    "filter": {
+      "label": "Filtrar",
+      "labelActive": "Filtrar ({count} ativo) | Filtrar ({count} ativos)",
+      "chooseProject": "Escolher projeto",
+      "active": "Filtros ativos",
+      "remove": "Remover filtro {name}",
+      "clearAll": "Limpar"
+    },
+    "category": {
+      "name": "Nome da categoria",
+      "create": "Nova categoria",
+      "rename": "Renomear categoria",
+      "remove": "Remover categoria",
+      "move": "Mover para"
+    },
+    "now": {
+      "title": "Agora, em todos os projetos",
+      "needsYou": "Precisa de você",
+      "running": "Em execução",
+      "nothingWaiting": "Nada esperando por você.",
+      "nothingRunning": "Nenhum agente trabalhando agora.",
+      "runningElsewhere": "{count} em execução em outros projetos",
+      "waiting": "{count} esperando",
+      "card": "Card",
+      "channel": "Canal"
+    }
+  },
+  "pages": {
+    "aria": "Páginas do projeto",
+    "chooseProject": "Escolher um projeto",
+    "openIn": "Abrir {page} em",
+    "switchBranch": "Trocar de branch",
+    "expand": "Expandir páginas",
+    "collapse": "Compactar páginas",
+    "placementTitle": "Mostrar páginas em",
+    "placement": {
+      "island": "Painel",
+      "subbar": "SubActionsBar",
+      "hidden": "Ocultas"
+    },
+    "placementHint": {
+      "island": "À direita, compacto por padrão",
+      "subbar": "Acima da ActionBar",
+      "hidden": "Traga de volta por este botão"
+    },
+    "visibleTitle": "Páginas",
+    "showPage": "Mostrar {page}",
+    "hidePage": "Ocultar {page}"
+  },
   "workHub": {
     "makePermanent": "Promover para permanente",
     "roomSettings": "Configurações",
@@ -16,10 +102,8 @@
     "searchPlaceholder": "Buscar...",
     "newThread": "Nova thread",
     "newChannel": "Novo canal",
-    "roomActionsAria": "Ações da thread",
     "discard": "Descartar",
     "tempBadge": "temp",
-    "emptyActiveThreads": "Nenhuma thread ativa.",
     "noProject": "Sem projeto",
     "projectContextAria": "Contexto de projeto",
     "headingProject": "O que vamos construir em {project}?",
@@ -46,7 +130,6 @@
       "toggleSidePanel": "Panel lateral",
       "toggleBreadcrumb": "Breadcrumb de navegação",
       "togglePageTitle": "Título da página",
-      "toggleConversationSidebar": "Lista de canais e agentes",
       "toggleActionBar": "Barra inferior de status",
       "focusMode": "Modo foco",
       "flowMode": "Fluxo",
@@ -341,6 +424,8 @@
     }
   },
   "diffPage": {
+    "goToTasks": "Ir para Tasks",
+    "goToWork": "Ir para Work",
     "refresh": "Atualizar",
     "noProject": "Selecione um projeto para inspecionar alterações.",
     "notGitRepo": "Este projeto não é um repositório Git.",
@@ -464,22 +549,17 @@
     "skills": "Skills",
     "mapa": "Fluxos",
     "backlog": "Tasks",
-    "conversas": "Work",
+    "workHub": "Work",
     "canvas": "Artefatos",
     "diff": "Diff e revisão",
     "memoria": "Memória e grafo",
     "config": "Configurações",
     "novoProjeto": "Novo projeto",
     "onboarding": "Onboarding",
-    "homeAria": "Vokia, início",
     "search": "Buscar",
-    "workspace": "Workspace",
     "projects": "Projetos",
     "pinProject": "Fixar {name}",
     "unpinProject": "Desafixar {name}",
-    "collapseMenu": "Recolher menu",
-    "expandMenu": "Expandir menu",
-    "collapse": "Recolher",
     "terminals": "Terminais"
   },
   "settings": {
@@ -607,12 +687,8 @@
       "general": {
         "description": "aparência e o básico do app",
         "theme": "Tema",
-        "railMode": "Menu lateral (trilho)",
-        "railModeHint": "expandido por padrão para mostrar projetos e ferramentas; recolhido deixa só ícones",
         "prototypeAssemble": "Montagem animada do protótipo",
         "prototypeAssembleHint": "mostra o agente montando cada tela, peça por peça, quando grava uma revisão",
-        "railExpanded": "Expandido",
-        "railCollapsed": "Recolhido",
         "language": "Idioma",
         "density": "Densidade",
         "densityHint": "compacta mostra mais cards no kanban e no mapa",
@@ -962,28 +1038,10 @@
       "sendShortcutTitle": "Enviar (Enter)"
     },
     "sidebar": {
-      "newChannel": "Novo canal",
-      "archivedChannels": "Arquivados ({count})",
-      "mention": "Mencionar",
       "threads": "Threads",
-      "threadsEmptyHint": "Threads nascem dos cards de Tasks",
-      "newCardThread": "Novo",
-      "newCardThreadHint": "Cria um card no backlog e abre a thread dele",
-      "copies": "Cópias",
-      "copyCount": "{count} cópia | {count} cópias",
-      "copiesOf": "Cópias de {name}",
-      "switchTabsAria": "Alternar entre canais e agentes",
-      "tabChannelsThreads": "Canais / Threads",
-      "tabAgentsCount": "Agentes ({count})",
       "channels": "Canais",
-      "openChannelAria": "Abrir canal #{name}",
       "openChannelRawAria": "Abrir canal {name}",
-      "openLogsAria": "Abrir canal #logs",
-      "agents": "Agentes",
-      "searchAndMention": "Buscar e mencionar agente",
-      "search": "Buscar",
-      "resizeAria": "Redimensionar barra lateral de conversas",
-      "channelsAndAgents": "Canais e agentes"
+      "openLogsAria": "Abrir canal #logs"
     },
     "queue": {
       "pendingLabel": "Mensagens pendentes",
@@ -1331,8 +1389,6 @@
       "nova-feature": "Nova feature",
       "novo-pedido": "Novo pedido",
       "triar-pendentes": "Triar pendentes",
-      "nova-conversa": "Nova conversa",
-      "pausar-todos": "Pausar todos",
       "novo-artefato": "Novo artefato",
       "gerar-cards": "Gerar cards",
       "revisar-fatos": "Revisar fatos",
@@ -1420,16 +1476,8 @@
       }
     },
     "threads": {
-      "categoryRecent": "Recentes",
-      "categoryNeedsYou": "Precisa de você",
-      "categoryInProgress": "Em andamento",
-      "categoryInReview": "Em revisão",
-      "categoryReady": "Pronto",
-      "categoryDone": "Concluídas",
       "openTask": "Abrir task",
       "resumeOrCheck": "Retomar / verificar",
-      "needsYouDot": "precisa de você",
-      "openThreadAria": "Abrir thread {title}",
       "subthreadCount": "{count} subthread(s)",
       "actionsAria": "Opções da thread {title}",
       "modalTitle": "Opções da thread",
@@ -4030,12 +4078,11 @@
       "newProjectSub": "Adicionar pasta local ou repositório GitHub",
       "providersTitle": "Provedores e LLMs",
       "providersSub": "Configurar CLIs, modelos padrão e fallback",
-      "toggleRailSub": "Alternar largura do trilho de navegação",
       "pinSub": "Manter projeto acessível como padrão entre trocas",
       "settingsTitle": "Configurações › {section}",
       "pageActionSub": "Ação da página {page} (⌥{index})",
       "pages": {
-        "conversas": "Chat com agentes, canais e threads",
+        "work-hub": "Chat com agentes, canais e threads",
         "backlog": "Quadro kanban e pedidos do projeto",
         "canvas": "Planos, especificações, checklists e decisões",
         "projetos": "Lista e gerenciamento de projetos",
@@ -4339,6 +4386,7 @@
     "openAgentPage": "Abrir página do agente"
   },
   "artifacts": {
+    "prototypeDraft": "Crie um protótipo de tela para ",
     "kinds": {
       "plano": "Plano"
     },
@@ -4764,10 +4812,11 @@
     "unarchiveChannel": "Desarquivar canal",
     "archivedBadge": "Arquivado",
     "deleteChannel": "Excluir canal",
-    "deleteMessage": "Apaga o canal. As mensagens dele voltam para #geral.",
-    "unreadMessages": "Mensagens não lidas"
+    "deleteMessage": "Apaga o canal e as mensagens dele. Não dá para desfazer."
   },
   "panel": {
+    "copiesOf": "Cópias de {name}",
+    "sameFolder": "mesma pasta do projeto",
     "closeTitle": "Fechar (Esc)",
     "noProjectPause": "Selecione um projeto para pausar ou retomar um agente.",
     "nowTab": "Acontecendo agora",

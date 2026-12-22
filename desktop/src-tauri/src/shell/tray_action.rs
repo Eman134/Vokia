@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-pub(super) const PAGE_CONVERSATIONS: &str = "conversas";
 pub(super) const PAGE_WORK: &str = "work-hub";
 pub(super) const PAGE_BACKLOG: &str = "backlog";
 pub(super) const PAGE_TERMINALS: &str = "terminais";

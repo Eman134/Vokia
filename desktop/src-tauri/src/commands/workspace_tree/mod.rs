@@ -8,6 +8,7 @@ mod git_repo;
 mod git_sync;
 mod git_sync_failure;
 mod git_sync_progress;
+mod git_totals;
 mod handlers;
 mod history;
 mod listing;

@@ -129,7 +129,7 @@ async function railShots() {
     await viewport({ width, height: 800 })
     for (const [themeName, theme] of THEMES) {
       await evaluate(`document.documentElement.dataset.theme = '${theme}'`)
-      await evaluate(`${NAVIGATION}.goTo('conversas')`)
+      await evaluate(`${NAVIGATION}.openConversation()`)
       for (const expanded of [false, true]) {
         await evaluate(`${RAIL}.expanded = ${expanded}`)
         await sleep(SETTLE_MS)
@@ -302,7 +302,7 @@ async function run() {
   await onboardingShots()
   await railShots()
   await viewport(CONVERSATION_VIEWPORT)
-  await evaluate(`${NAVIGATION}.goTo('conversas')`)
+  await evaluate(`${NAVIGATION}.openConversation()`)
   await sleep(SETTLE_MS)
   await tabsShots()
   await sendingShot()

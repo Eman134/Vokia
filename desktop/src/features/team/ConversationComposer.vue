@@ -106,7 +106,7 @@ const btwTargetHint = computed(() => {
   if (local?.action !== 'btw') return null
   const parsed = parseBtwTarget(local.arg, roster.agents)
   const dest = screenDestination(
-    navigation.page,
+    navigation.conversationOpen,
     feed.screen,
     channels.channels,
     rosterOrder.value,

@@ -1,97 +1,96 @@
-import { computed, ref } from 'vue'
+import { computed, reactive, toRefs } from 'vue'
 import { defineStore } from 'pinia'
 import { fetchSettings, saveSetting, SHELL_LAYOUT_SETTING_KEY } from '../features/settings/settingsApi'
 
 const STORAGE_KEY = 'vokia.shellLayout.v1'
 
-export interface ShellLayoutState {
+export const PAGES_PLACEMENTS = ['island', 'subbar', 'hidden'] as const
+export type PagesPlacement = (typeof PAGES_PLACEMENTS)[number]
+
+interface ShellToggles {
   showRail: boolean
   showBreadcrumb: boolean
   showPageTitle: boolean
-  showConversationSidebar: boolean
   showActionBar: boolean
+  islandExpanded: boolean
+}
+export type ShellToggle = keyof ShellToggles
+
+export interface ShellLayoutState extends ShellToggles {
+  pagesPlacement: PagesPlacement
+  hiddenPages: string[]
 }
 
-const DEFAULTS: ShellLayoutState = {
+const TOGGLE_DEFAULTS: ShellToggles = {
   showRail: true,
   showBreadcrumb: true,
   showPageTitle: true,
-  showConversationSidebar: true,
   showActionBar: true,
+  islandExpanded: false,
+}
+const TOGGLE_KEYS = Object.keys(TOGGLE_DEFAULTS) as ShellToggle[]
+
+function defaults(): ShellLayoutState {
+  return { ...TOGGLE_DEFAULTS, pagesPlacement: 'island', hiddenPages: [] }
+}
+
+function parseLayout(raw: string): Partial<ShellLayoutState> {
+  const parsed = JSON.parse(raw) as Partial<Record<keyof ShellLayoutState, unknown>>
+  const layout: Partial<ShellLayoutState> = {}
+  for (const key of TOGGLE_KEYS) {
+    const value = parsed[key]
+    if (typeof value === 'boolean') layout[key] = value
+  }
+  const placement = PAGES_PLACEMENTS.find((candidate) => candidate === parsed.pagesPlacement)
+  if (placement) layout.pagesPlacement = placement
+  if (Array.isArray(parsed.hiddenPages)) {
+    layout.hiddenPages = parsed.hiddenPages.filter((page): page is string => typeof page === 'string')
+  }
+  return layout
 }
 
 function readStored(): ShellLayoutState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { ...DEFAULTS }
-    const parsed = JSON.parse(raw) as Partial<ShellLayoutState>
-    return {
-      showRail: typeof parsed.showRail === 'boolean' ? parsed.showRail : DEFAULTS.showRail,
-      showBreadcrumb: typeof parsed.showBreadcrumb === 'boolean' ? parsed.showBreadcrumb : DEFAULTS.showBreadcrumb,
-      showPageTitle: typeof parsed.showPageTitle === 'boolean' ? parsed.showPageTitle : DEFAULTS.showPageTitle,
-      showConversationSidebar:
-        typeof parsed.showConversationSidebar === 'boolean'
-          ? parsed.showConversationSidebar
-          : DEFAULTS.showConversationSidebar,
-      showActionBar: typeof parsed.showActionBar === 'boolean' ? parsed.showActionBar : DEFAULTS.showActionBar,
-    }
+    return raw ? { ...defaults(), ...parseLayout(raw) } : defaults()
   } catch {
-    return { ...DEFAULTS }
+    return defaults()
   }
 }
 
 export const useShellLayout = defineStore('shellLayout', () => {
-  const initial = readStored()
-  const showRail = ref(initial.showRail)
-  const showBreadcrumb = ref(initial.showBreadcrumb)
-  const showPageTitle = ref(initial.showPageTitle)
-  const showConversationSidebar = ref(initial.showConversationSidebar)
-  const showActionBar = ref(initial.showActionBar)
+  const state = reactive<ShellLayoutState>(readStored())
   let layoutTouched = false
 
-  function currentPayload(): ShellLayoutState {
-    return {
-      showRail: showRail.value,
-      showBreadcrumb: showBreadcrumb.value,
-      showPageTitle: showPageTitle.value,
-      showConversationSidebar: showConversationSidebar.value,
-      showActionBar: showActionBar.value,
-    }
-  }
-
-  function persistLocal(payload: ShellLayoutState): void {
+  function persistLocal(): void {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
     } catch {
       // Ignora erro de armazenamento.
     }
   }
 
-  function persist(): void {
+  function saveRemote(): void {
+    void saveSetting(SHELL_LAYOUT_SETTING_KEY, JSON.stringify(state)).catch(() => {})
+  }
+
+  function patch(changes: Partial<ShellLayoutState>): void {
     layoutTouched = true
-    const payload = currentPayload()
-    persistLocal(payload)
-    void saveSetting(SHELL_LAYOUT_SETTING_KEY, JSON.stringify(payload)).catch(() => {})
+    Object.assign(state, changes)
+    persistLocal()
+    saveRemote()
   }
 
   async function loadFromDb(): Promise<void> {
     try {
-      const settings = await fetchSettings()
+      const raw = (await fetchSettings())[SHELL_LAYOUT_SETTING_KEY]
       if (layoutTouched) return
-      const raw = settings[SHELL_LAYOUT_SETTING_KEY]
       if (!raw) {
-        if (localStorage.getItem(STORAGE_KEY)) {
-          void saveSetting(SHELL_LAYOUT_SETTING_KEY, JSON.stringify(currentPayload())).catch(() => {})
-        }
+        if (localStorage.getItem(STORAGE_KEY)) saveRemote()
         return
       }
-      const parsed = JSON.parse(raw) as Partial<ShellLayoutState>
-      if (typeof parsed.showRail === 'boolean') showRail.value = parsed.showRail
-      if (typeof parsed.showBreadcrumb === 'boolean') showBreadcrumb.value = parsed.showBreadcrumb
-      if (typeof parsed.showPageTitle === 'boolean') showPageTitle.value = parsed.showPageTitle
-      if (typeof parsed.showConversationSidebar === 'boolean') showConversationSidebar.value = parsed.showConversationSidebar
-      if (typeof parsed.showActionBar === 'boolean') showActionBar.value = parsed.showActionBar
-      persistLocal(currentPayload())
+      Object.assign(state, parseLayout(raw))
+      persistLocal()
     } catch {
       // Ignora falha fora do runtime Tauri.
     }
@@ -99,62 +98,25 @@ export const useShellLayout = defineStore('shellLayout', () => {
 
   void loadFromDb()
 
-  function toggle(key: keyof ShellLayoutState): void {
-    const map = {
-      showRail,
-      showBreadcrumb,
-      showPageTitle,
-      showConversationSidebar,
-      showActionBar,
-    }
-    map[key].value = !map[key].value
-    persist()
+  function toggle(key: ShellToggle): void {
+    patch({ [key]: !state[key] })
   }
 
-  function set<K extends keyof ShellLayoutState>(key: K, value: ShellLayoutState[K]): void {
-    const map = {
-      showRail,
-      showBreadcrumb,
-      showPageTitle,
-      showConversationSidebar,
-      showActionBar,
-    }
-    map[key].value = value
-    persist()
+  function togglePageVisibility(page: string): void {
+    const hidden = state.hiddenPages.includes(page)
+    patch({ hiddenPages: hidden ? state.hiddenPages.filter((entry) => entry !== page) : [...state.hiddenPages, page] })
   }
 
-  const isFocusMode = computed(
-    () => !showRail.value && !showPageTitle.value && !showConversationSidebar.value && !showActionBar.value,
-  )
+  const isFocusMode = computed(() => !state.showRail && !state.showPageTitle && !state.showActionBar)
 
   function toggleFocusMode(): void {
-    const next = !isFocusMode.value
-    showRail.value = !next
-    showPageTitle.value = !next
-    showConversationSidebar.value = !next
-    showActionBar.value = !next
-    persist()
+    const visible = isFocusMode.value
+    patch({ showRail: visible, showPageTitle: visible, showActionBar: visible })
   }
 
   function reset(): void {
-    showRail.value = DEFAULTS.showRail
-    showBreadcrumb.value = DEFAULTS.showBreadcrumb
-    showPageTitle.value = DEFAULTS.showPageTitle
-    showConversationSidebar.value = DEFAULTS.showConversationSidebar
-    showActionBar.value = DEFAULTS.showActionBar
-    persist()
+    patch(defaults())
   }
 
-  return {
-    showRail,
-    showBreadcrumb,
-    showPageTitle,
-    showConversationSidebar,
-    showActionBar,
-    isFocusMode,
-    toggle,
-    set,
-    toggleFocusMode,
-    reset,
-  }
+  return { ...toRefs(state), isFocusMode, patch, toggle, togglePageVisibility, toggleFocusMode, reset }
 })

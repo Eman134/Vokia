@@ -1,0 +1,79 @@
+import { computed, ref, watch } from 'vue'
+import { defineStore } from 'pinia'
+import { useBacklog } from '../../features/backlog/useBacklog'
+import { useProjects } from '../../features/projects/useProjects'
+import { usePtyTerminals } from '../../features/terminal/usePtyTerminals'
+import { useSidebarScope } from '../../features/workHub/sidebar/useSidebarScope'
+import { useWorkHub } from '../../features/workHub/useWorkHub'
+import { useProjectGit } from '../../features/workspaceTree/useProjectGit'
+import { useWorkspaceTree } from '../../features/workspaceTree/useWorkspaceTree'
+import { VISIBLE_PROJECT_TOOLS, type AppPage } from '../railNav'
+import { useNavigation } from '../useNavigation'
+import { useShellLayout } from '../useShellLayout'
+
+const PAGES_WITHOUT_ISLAND: ReadonlySet<AppPage> = new Set(['config', 'novo-projeto', 'onboarding'])
+const GLOBAL_PAGES: ReadonlySet<AppPage> = new Set(['inbox', 'estatisticas', 'skills'])
+const DONE_COLUMN = 'Done'
+
+// Páginas do projeto mostradas na ilha ou na SubActionsBar, e o projeto a que elas se referem.
+export const useProjectPages = defineStore('projectPages', () => {
+  const navigation = useNavigation()
+  const layout = useShellLayout()
+  const projects = useProjects()
+  const scope = useSidebarScope()
+  const workHub = useWorkHub()
+  const backlog = useBacklog()
+  const terminals = usePtyTerminals()
+  const workspaceTree = useWorkspaceTree()
+  // Página pedida sem projeto definido: abre assim que o usuário escolher um.
+  const pendingPage = ref<AppPage | null>(null)
+
+  const project = computed(() => {
+    if (navigation.page === 'work-hub' && navigation.workView.kind === 'room') {
+      const roomProject = projects.projects.find((candidate) => candidate.id === workHub.selectedRoom?.projectId)
+      return roomProject ?? scope.project
+    }
+    const isGlobal = GLOBAL_PAGES.has(navigation.page) || (navigation.page === 'work-hub' && navigation.workView.kind === 'home')
+    return scope.allProjects && isGlobal ? null : projects.selected
+  })
+  const git = useProjectGit(project)
+
+  watch(git.branch, (_branch, previous) => {
+    if (previous !== null && project.value?.id === projects.selected?.id) void workspaceTree.refreshAll()
+  })
+
+  const pages = computed(() => VISIBLE_PROJECT_TOOLS.filter((item) => !layout.hiddenPages.includes(item.page)))
+  const available = computed(
+    () =>
+      projects.projects.length > 0 &&
+      !PAGES_WITHOUT_ISLAND.has(navigation.page) &&
+      !terminals.workspaceOpen &&
+      !workspaceTree.isEditorPageActive,
+  )
+  const openTasks = computed(() =>
+    project.value !== null && project.value.id === projects.selected?.id ? backlog.items.filter((item) => item.column !== DONE_COLUMN).length : 0,
+  )
+
+  async function open(page: AppPage): Promise<void> {
+    if (navigation.page === page) {
+      navigation.goTo('work-hub')
+      return
+    }
+    if (project.value === null) {
+      pendingPage.value = page
+      return
+    }
+    if (projects.selected?.id !== project.value.id) await projects.select(project.value.id)
+    navigation.goTo(page)
+  }
+
+  async function pickProject(projectId: number): Promise<void> {
+    const target = pendingPage.value
+    pendingPage.value = null
+    if (projects.selected?.id !== projectId) await projects.select(projectId)
+    if (target !== null) navigation.goTo(target)
+    else if (navigation.page === 'work-hub') navigation.openConversation()
+  }
+
+  return { project, git, pages, available, openTasks, pendingPage, open, pickProject }
+})

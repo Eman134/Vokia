@@ -48,7 +48,7 @@ const { error, changes } = page
         <template #action>
           <div class="flex items-center gap-2">
             <UiButton variant="quiet" size="sm" @press="navigation.goTo('backlog')">{{ t('diffPage.goToTasks') }}</UiButton>
-            <UiButton variant="quiet" size="sm" @press="navigation.goTo('work-hub')">{{ t('diffPage.goToWork') }}</UiButton>
+            <UiButton variant="quiet" size="sm" @press="navigation.openConversation()">{{ t('diffPage.goToWork') }}</UiButton>
           </div>
         </template>
       </UiEmpty>

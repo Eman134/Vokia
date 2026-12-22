@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { useConnection } from './features/team/useConnection'
-import AppRail from './shell/AppRail.vue'
+import ProjectPagesIsland from './shell/pagesIsland/ProjectPagesIsland.vue'
+import AppSidebar from './shell/sidebar/AppSidebar.vue'
+import { useSidebarVisibility } from './shell/sidebar/useSidebarVisibility'
 import AppTopBar from './shell/AppTopBar.vue'
 import WindowTitleBar from './shell/WindowTitleBar.vue'
-import { PAGE_LABELS, RAIL_COLLAPSED_WIDTH, RAIL_EXPANDED_WIDTH } from './shell/railNav'
+import { PAGE_LABELS } from './shell/railNav'
 import { useNavigation } from './shell/useNavigation'
 import { useShellLayout } from './shell/useShellLayout'
 import { useAppPreferences } from './features/settings/useAppPreferences'
-import { useRail } from './shell/useRail'
 import { PAGE_VIEWS } from './shell/pages'
 import ActionBar from './features/team/ActionBar.vue'
 import { useProviderProblems } from './features/providers/useProviderProblems'
@@ -33,6 +34,7 @@ import { useSidePanel } from './features/sidePanel/useSidePanel'
 import { useSplitResize } from './features/sidePanel/useSplitResize'
 import { useElementWidth } from './ui/useElementWidth'
 import WorkspaceTreePanel from './features/workspaceTree/WorkspaceTreePanel.vue'
+import { useWorkHub } from './features/workHub/useWorkHub'
 import { useWorkspaceTree } from './features/workspaceTree/useWorkspaceTree'
 import UiEmpty from './ui/UiEmpty.vue'
 import { useI18n } from 'vue-i18n'
@@ -45,7 +47,7 @@ const providerProblems = useProviderProblems()
 const navigation = useNavigation()
 const shellLayout = useShellLayout()
 const appPreferences = useAppPreferences()
-const rail = useRail()
+const sidebar = useSidebarVisibility()
 const backlog = useBacklog()
 const globalSearch = useGlobalSearch()
 const quickRun = useQuickRun()
@@ -59,8 +61,10 @@ const guidedTour = useGuidedTour()
 const interruptedRuns = useInterruptedRuns()
 const workspaceTree = useWorkspaceTree()
 const sidePanel = useSidePanel()
+const workHub = useWorkHub()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
-const showRail = computed(() => navigation.page !== 'onboarding' && shellLayout.showRail)
+// Conversas têm a barra embutida no campo de mensagem; a tela inicial usa a barra do app.
+const conversationHasOwnBar = computed(() => navigation.conversationOpen || (navigation.page === 'work-hub' && workHub.selectedRoom !== null))
 const workspaceReady = computed(
   () => connection.ready && !connection.startupError && navigation.page !== 'onboarding',
 )
@@ -71,20 +75,18 @@ watch(
   },
   { immediate: true },
 )
-const railWidth = computed(() => {
-  if (!showRail.value) return 0
-  return rail.expanded ? RAIL_EXPANDED_WIDTH : RAIL_COLLAPSED_WIDTH
-})
 // Publicada na raiz: o workspace de terminais e a paleta renderizam fora do container do shell.
-watchEffect(() => document.documentElement.style.setProperty('--rail-w', `${railWidth.value}px`))
+watchEffect(() => document.documentElement.style.setProperty('--rail-w', `${sidebar.reservedWidth}px`))
 
 const rowRef = ref<HTMLElement | null>(null)
 const editorAreaRef = ref<HTMLElement | null>(null)
 const treeColumn = ref<HTMLElement | null>(null)
+const islandColumn = ref<HTMLElement | null>(null)
+const islandWidth = useElementWidth(islandColumn)
 const rowWidth = useElementWidth(rowRef)
 const treeWidth = useElementWidth(treeColumn)
 const isEditorFull = computed(() => sidePanel.tabsShown && workspaceTree.editorLayout === 'full')
-const space = computed(() => panelSpace(rowWidth.value, sidePanel.filesShown ? treeWidth.value : 0, sidePanel.columnShown))
+const space = computed(() => panelSpace(rowWidth.value - islandWidth.value, sidePanel.filesShown ? treeWidth.value : 0, sidePanel.columnShown))
 const pageHidden = computed(() => isEditorFull.value || space.value.hidePage)
 // O editor em tela cheia cobre o workspace de terminais: a barra de ação volta a ficar disponível sobre ele.
 const terminalsVisible = computed(() => ptyTerminals.workspaceOpen && !isEditorFull.value)
@@ -147,11 +149,10 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
     </main>
   </div>
   <div v-else-if="connection.ready" class="flex h-dvh bg-bg text-ink">
-    <AppRail v-if="showRail" />
+    <AppSidebar v-if="sidebar.visible" />
     <div class="flex min-h-0 min-w-0 flex-1 flex-col">
       <AppTopBar />
-      <!-- A faixa reservada à direita é do menu flutuante da navegação, que nunca cobre o conteúdo. -->
-      <div ref="rowRef" class="relative flex min-h-0 min-w-0 flex-1 pr-[var(--edge-dock-w,0px)]">
+      <div ref="rowRef" class="relative flex min-h-0 min-w-0 flex-1">
         <div ref="editorAreaRef" class="relative flex min-h-0 min-w-0 flex-1">
           <div v-show="!pageHidden && !terminalsVisible" class="@container/page flex min-h-0 min-w-0 flex-1">
             <Transition
@@ -208,12 +209,21 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
             aria-hidden="true"
           />
         </div>
-        <div ref="treeColumn" class="flex min-h-0 shrink-0" :class="space.floatFiles ? 'absolute inset-y-0 right-[var(--edge-dock-w,0px)] z-30 shadow-paper' : ''">
+        <div ref="islandColumn" class="flex min-h-0 shrink-0 items-start">
+          <ProjectPagesIsland />
+        </div>
+        <!-- Flutuando, os arquivos param antes da ilha: a navegação nunca fica coberta. -->
+        <div
+          ref="treeColumn"
+          class="flex min-h-0 shrink-0"
+          :class="space.floatFiles ? 'absolute inset-y-0 z-30 shadow-paper' : ''"
+          :style="space.floatFiles ? { right: `${islandWidth}px` } : undefined"
+        >
           <WorkspaceTreePanel v-show="!terminalsVisible" />
         </div>
       </div>
     </div>
-    <ActionBar v-if="shellLayout.showActionBar && !terminalsVisible && navigation.page !== 'work-hub' && navigation.page !== 'conversas'" @compose="backlog.startRequest()" />
+    <ActionBar v-if="shellLayout.showActionBar && !terminalsVisible && !conversationHasOwnBar" @compose="backlog.startRequest()" />
   </div>
   <div v-else class="flex h-dvh flex-col bg-bg">
     <WindowTitleBar />

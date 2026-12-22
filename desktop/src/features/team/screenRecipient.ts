@@ -1,12 +1,10 @@
 import { t } from '../../i18n'
-import type { AppPage } from '../../shell/railNav'
 import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME, TRIAGE_CHANNEL_NAME } from '../channels/channelRouting'
 import type { Channel } from '../channels/channelsApi'
 import { DEFAULT_RECIPIENT } from './agents'
 import type { Agent } from './events'
 import type { ConversationScreen } from './timeline'
 
-export const CONVERSATIONS_PAGE: AppPage = 'conversas'
 export function generalScreenPlaceholder(): string {
   return t('team.screen.generalPlaceholder')
 }
@@ -15,7 +13,7 @@ export function triageScreenPlaceholder(): string {
   return t('team.screen.triagePlaceholder', { triage: TRIAGE_CHANNEL_NAME, general: GENERAL_CHANNEL_NAME })
 }
 
-// A tela aberta fica velha fora de Conversas; por isso o destino e o texto só valem nela.
+// A tela aberta fica velha fora da conversa; por isso o destino e o texto só valem nela.
 export interface ScreenDestination {
   to: Agent | null
   channelId: number | null
@@ -28,11 +26,11 @@ export function channelRecipient(channel: Channel, rosterOrder: readonly Agent[]
 }
 
 export function screenChannel(
-  page: AppPage | null,
+  conversationOpen: boolean,
   screen: ConversationScreen,
   channels: readonly Channel[],
 ): Channel | null {
-  if (page !== CONVERSATIONS_PAGE || screen.kind !== 'channel' || screen.channel === GENERAL_CHANNEL_NAME) return null
+  if (!conversationOpen || screen.kind !== 'channel' || screen.channel === GENERAL_CHANNEL_NAME) return null
   return channels.find((channel) => channel.id === screen.channel) ?? null
 }
 
@@ -43,7 +41,7 @@ export interface TriageTarget {
 }
 
 export function screenDestination(
-  page: AppPage | null,
+  conversationOpen: boolean,
   screen: ConversationScreen,
   channels: readonly Channel[],
   rosterOrder: readonly Agent[],
@@ -51,24 +49,24 @@ export function screenDestination(
   threadAssignee: Agent | null = null,
   triageTarget: TriageTarget | null = null,
 ): ScreenDestination {
-  if (page === CONVERSATIONS_PAGE && screen.kind === 'thread') {
+  if (conversationOpen && screen.kind === 'thread') {
     return {
       to: mention ?? screen.agent ?? threadAssignee ?? DEFAULT_RECIPIENT,
       channelId: null,
       itemId: screen.itemId,
     }
   }
-  if (page === CONVERSATIONS_PAGE && screen.kind === 'triage' && triageTarget !== null) {
+  if (conversationOpen && screen.kind === 'triage' && triageTarget !== null) {
     return {
       to: mention ?? triageTarget.agent ?? DEFAULT_RECIPIENT,
       channelId: null,
       itemId: triageTarget.itemId,
     }
   }
-  if (page === CONVERSATIONS_PAGE && screen.kind === 'channel' && screen.channel === GENERAL_CHANNEL_NAME) {
+  if (conversationOpen && screen.kind === 'channel' && screen.channel === GENERAL_CHANNEL_NAME) {
     return { to: mention ?? DEFAULT_RECIPIENT, channelId: GENERAL_CHANNEL_ID }
   }
-  const channel = screenChannel(page, screen, channels)
+  const channel = screenChannel(conversationOpen, screen, channels)
   if (channel !== null) {
     if (mention !== null) {
       return { to: mention, channelId: channel.id }
@@ -76,12 +74,12 @@ export function screenDestination(
     const to = channelRecipient(channel, rosterOrder)
     return to === null ? { to: null, channelId: null } : { to, channelId: channel.id }
   }
-  // Fora de um canal ou thread (ActionBar fora de Conversas, tela Todos) o pedido vai para #geral.
+  // Fora de um canal ou thread (ActionBar fora da conversa, tela Todos) o pedido vai para #geral.
   return { to: mention ?? DEFAULT_RECIPIENT, channelId: GENERAL_CHANNEL_ID }
 }
 
 export function screenPlaceholder(
-  page: AppPage | null,
+  conversationOpen: boolean,
   screen: ConversationScreen,
   nameOf: (agent: Agent) => string,
   channels: readonly Channel[] = [],
@@ -90,7 +88,7 @@ export function screenPlaceholder(
   triageTarget?: TriageTarget | null,
   threadAssignee: Agent | null = null,
 ): string | undefined {
-  if (page !== CONVERSATIONS_PAGE) return undefined
+  if (!conversationOpen) return undefined
   if (screen.kind === 'thread') {
     const agent = screen.agent ?? threadAssignee
     if (agent) {
@@ -101,7 +99,7 @@ export function screenPlaceholder(
     return threadTitle ? t('team.screen.threadTitle', { title: threadTitle }) : t('team.screen.thread')
   }
   if (screen.kind === 'logs') return t('team.screen.logsReadOnly')
-  const channel = screenChannel(page, screen, channels)
+  const channel = screenChannel(conversationOpen, screen, channels)
   if (channel !== null) {
     const to = channelRecipient(channel, rosterOrder)
     return to === null

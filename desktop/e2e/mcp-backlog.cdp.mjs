@@ -179,7 +179,7 @@ async function run() {
 }
 
 async function openTerminalOfEmber() {
-  await evaluate(`${NAVIGATION}.goTo('conversas')`)
+  await evaluate(`${NAVIGATION}.openConversation()`)
   await waitFor(`[...document.querySelectorAll('aside li button')].some((button) => button.getAttribute('aria-label') === 'Console de Ember')`)
   await clickElement(`[...document.querySelectorAll('aside li button')].find((button) => button.getAttribute('aria-label') === 'Console de Ember')`)
   await waitFor(`document.querySelector('section[aria-label="Terminal de Ember"]')`)

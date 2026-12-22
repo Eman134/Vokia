@@ -1,10 +1,14 @@
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import { useBacklog } from '../backlog/useBacklog'
 import { GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import { useProjects } from '../projects/useProjects'
+import { DEFAULT_RECIPIENT } from '../team/agents'
+import { onEvent } from '../team/eventRegistry'
 import { useFeed } from '../team/useFeed'
+import { useRoster } from '../team/useRoster'
 import {
   listGlobalActiveThreads,
   type EphemeralRoom,
@@ -13,335 +17,148 @@ import {
 } from './ephemeral/ephemeralApi'
 import { useEphemeral } from './ephemeral/useEphemeral'
 
-export interface ChannelCategory {
-  id: string
-  name: string
-  channelIds: number[]
-  includeGeneral?: boolean
-}
+const DEFAULT_ROOM_PROVIDER = 'claude'
+// Um turno emite vários eventos seguidos: a lista recarrega uma vez, depois do último.
+const RELOAD_DELAY_MS = 400
 
-const DEFAULT_CATEGORY_ID = 'default'
-const STORAGE_PREFIX = 'vokia.workHub.channelCategories.'
-
-function storageKey(projectId: number): string {
-  return `${STORAGE_PREFIX}${projectId}`
-}
-
-function loadCategoriesFromStorage(projectId: number | null): ChannelCategory[] {
-  if (projectId === null || typeof localStorage === 'undefined') return []
-  try {
-    const raw = localStorage.getItem(storageKey(projectId))
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (c): c is ChannelCategory =>
-        c &&
-        typeof c.id === 'string' &&
-        typeof c.name === 'string' &&
-        Array.isArray(c.channelIds),
-    )
-  } catch {
-    return []
-  }
-}
-
-function saveCategoriesToStorage(projectId: number | null, categories: ChannelCategory[]): void {
-  if (projectId === null || typeof localStorage === 'undefined') return
-  try {
-    localStorage.setItem(storageKey(projectId), JSON.stringify(categories))
-  } catch {
-    // Ignora falha de quota/storage privado.
-  }
-}
+type ThreadRef = Pick<GlobalActiveThread, 'projectId' | 'itemId'>
 
 export const useWorkHub = defineStore('workHub', () => {
   const projects = useProjects()
   const backlog = useBacklog()
   const navigation = useNavigation()
   const feed = useFeed()
+  const roster = useRoster()
   const ephemeral = useEphemeral()
 
   const threads = ref<GlobalActiveThread[]>([])
-  const selectedThread = ref<GlobalActiveThread | null>(null)
-  const selectedChannel = ref<number | typeof GENERAL_CHANNEL_NAME | null>(null)
-  const selectedEphemeralId = ref<string | null>(null)
-  const projectFilterId = ref<number | null>(null)
   const conversion = ref<{ room: EphemeralRoom; mode: 'task' | 'channel' } | null>(null)
   const settingsRoomId = ref<string | null>(null)
   const switchingProject = ref(false)
-  const initialized = ref(false)
+  let reloadTimer: ReturnType<typeof setTimeout> | undefined
 
-  // Categorias de canais (estilo Discord) por projeto.
-  const categoriesByProject = ref<Record<number, ChannelCategory[]>>({})
-  const defaultCategoryNames = ref<Record<number, string>>({})
+  const selectedRoom = computed(() => {
+    const view = navigation.workView
+    return view.kind === 'room' ? (ephemeral.rooms.find((room) => room.id === view.roomId) ?? null) : null
+  })
 
-  function ensureProjectCategories(projectId: number): ChannelCategory[] {
-    if (!(projectId in categoriesByProject.value)) {
-      categoriesByProject.value[projectId] = loadCategoriesFromStorage(projectId)
-    }
-    return categoriesByProject.value[projectId]
+  function isThreadOpen(thread: ThreadRef): boolean {
+    const screen = feed.screen
+    return navigation.conversationOpen && projects.selected?.id === thread.projectId && screen.kind === 'thread' && screen.itemId === thread.itemId
   }
 
-  function getDefaultCategoryName(projectId: number | null, fallback: string): string {
-    if (projectId === null) return fallback
-    if (projectId in defaultCategoryNames.value) return defaultCategoryNames.value[projectId]
+  async function reloadThreads(): Promise<void> {
+    threads.value = await listGlobalActiveThreads()
+  }
+
+  async function load(): Promise<void> {
     try {
-      const saved = localStorage.getItem(`${STORAGE_PREFIX}defaultName.${projectId}`)
-      if (saved && saved.trim()) {
-        defaultCategoryNames.value[projectId] = saved.trim()
-        return saved.trim()
-      }
-    } catch {
-      // Ignora erro de storage.
+      await Promise.all([reloadThreads(), ephemeral.loadRooms()])
+    } catch (error) {
+      console.warn('[work-hub] falha ao carregar as conversas:', error)
     }
-    return fallback
   }
 
-  function setDefaultCategoryName(projectId: number | null, name: string): void {
-    const clean = name.trim()
-    if (projectId === null || !clean) return
-    defaultCategoryNames.value = { ...defaultCategoryNames.value, [projectId]: clean }
+  function scheduleReload(): void {
+    clearTimeout(reloadTimer)
+    reloadTimer = setTimeout(() => {
+      reloadThreads().catch((error) => console.warn('[work-hub] falha ao atualizar as threads:', error))
+    }, RELOAD_DELAY_MS)
+  }
+
+  async function ensureProject(projectId: number): Promise<void> {
+    if (projects.selected?.id === projectId) return
+    switchingProject.value = true
     try {
-      localStorage.setItem(`${STORAGE_PREFIX}defaultName.${projectId}`, clean)
-    } catch {
-      // Ignora erro de storage.
+      await projects.select(projectId)
+    } finally {
+      switchingProject.value = false
     }
   }
 
-  function categoriesFor(projectId: number | null): ChannelCategory[] {
-    if (projectId === null) return []
-    return ensureProjectCategories(projectId)
-  }
-
-  function createCategory(projectId: number | null, name: string): ChannelCategory | null {
-    const clean = name.trim()
-    if (projectId === null || !clean) return null
-    const current = [...ensureProjectCategories(projectId)]
-    const created: ChannelCategory = {
-      id: `cat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      name: clean,
-      channelIds: [],
-    }
-    current.push(created)
-    categoriesByProject.value = { ...categoriesByProject.value, [projectId]: current }
-    saveCategoriesToStorage(projectId, current)
-    return created
-  }
-
-  function renameCategory(projectId: number | null, categoryId: string, name: string): void {
-    const clean = name.trim()
-    if (projectId === null || !clean) return
-    if (categoryId === DEFAULT_CATEGORY_ID) {
-      setDefaultCategoryName(projectId, clean)
-      return
-    }
-    const updated = ensureProjectCategories(projectId).map((cat) =>
-      cat.id === categoryId ? { ...cat, name: clean } : cat,
-    )
-    categoriesByProject.value = { ...categoriesByProject.value, [projectId]: updated }
-    saveCategoriesToStorage(projectId, updated)
-  }
-
-  function deleteCategory(projectId: number | null, categoryId: string): void {
-    if (projectId === null || categoryId === DEFAULT_CATEGORY_ID) return
-    const updated = ensureProjectCategories(projectId).filter((cat) => cat.id !== categoryId)
-    categoriesByProject.value = { ...categoriesByProject.value, [projectId]: updated }
-    saveCategoriesToStorage(projectId, updated)
-  }
-
-  function moveChannelToCategory(
-    projectId: number | null,
-    channelId: number,
-    targetCategoryId: string,
-  ): void {
-    if (projectId === null) return
-    const updated = ensureProjectCategories(projectId).map((cat) => {
-      const without = cat.channelIds.filter((id) => id !== channelId)
-      if (cat.id === targetCategoryId) {
-        return { ...cat, channelIds: [...without, channelId] }
-      }
-      return { ...cat, channelIds: without }
-    })
-    categoriesByProject.value = { ...categoriesByProject.value, [projectId]: updated }
-    saveCategoriesToStorage(projectId, updated)
-  }
-
-  const selectedThreadKey = computed(() =>
-    selectedThread.value ? `${selectedThread.value.projectId}:${selectedThread.value.itemId}` : null,
-  )
-  const selectedEphemeralRoom = computed(
-    () => ephemeral.rooms.find((r) => r.id === selectedEphemeralId.value) ?? null,
-  )
-
-  async function ensureWorkPage(): Promise<void> {
-    if (navigation.page !== 'work-hub') {
-      navigation.goTo('work-hub')
-    }
-  }
-
-  async function showRealThread(thread: GlobalActiveThread): Promise<void> {
-    selectedEphemeralId.value = null
-    selectedChannel.value = null
-    selectedThread.value = thread
-    await ensureWorkPage()
-    if (projects.selected?.id !== thread.projectId) {
-      switchingProject.value = true
-      try {
-        await projects.select(thread.projectId)
-      } finally {
-        switchingProject.value = false
-      }
-    }
+  async function openThread(thread: ThreadRef): Promise<void> {
+    await ensureProject(thread.projectId)
     feed.showScreen({ kind: 'thread', itemId: thread.itemId })
+    navigation.openConversation()
   }
 
-  async function selectChannel(target: number | typeof GENERAL_CHANNEL_NAME): Promise<void> {
-    selectedEphemeralId.value = null
-    selectedThread.value = null
-    selectedChannel.value = target
-    await ensureWorkPage()
+  async function openChannel(target: number | typeof GENERAL_CHANNEL_NAME, projectId?: number): Promise<void> {
+    if (projectId !== undefined) await ensureProject(projectId)
     feed.showScreen({ kind: 'channel', channel: target })
+    navigation.openConversation()
   }
 
-  async function selectEphemeral(room: EphemeralRoom): Promise<void> {
-    selectedThread.value = null
-    selectedChannel.value = null
-    selectedEphemeralId.value = room.id
-    await ensureWorkPage()
-  }
-
-  async function loadAll(autoSelect = false): Promise<void> {
-    const [loadedThreads] = await Promise.all([
-      listGlobalActiveThreads(),
-      ephemeral.loadRooms(),
-    ])
-    threads.value = loadedThreads
-    initialized.value = true
-    if (autoSelect && !selectedThread.value && !selectedEphemeralId.value && selectedChannel.value === null) {
-      if (ephemeral.rooms.length > 0) {
-        selectedEphemeralId.value = ephemeral.rooms[0].id
-      } else if (loadedThreads.length > 0) {
-        await showRealThread(loadedThreads[0])
-      } else {
-        await createInstant('chat')
-      }
-    }
-  }
-
-  async function createInstant(kind: 'chat' | 'channel'): Promise<void> {
+  async function createThread(projectId: number | null): Promise<void> {
+    if (projectId !== null) await ensureProject(projectId)
     const room = await ephemeral.create({
-      kind,
-      title: kind === 'channel' ? 'Novo canal' : 'Nova thread',
-      projectId: null,
-      members:
-        kind === 'chat'
-          ? [{ projectId: null, agentId: 'ember', agentName: 'Ember', avatar: 'ember' }]
-          : [],
+      kind: 'chat',
+      title: t('workHub.newThread'),
+      projectId,
+      members: [
+        { projectId: null, agentId: DEFAULT_RECIPIENT, agentName: roster.nameOf(DEFAULT_RECIPIENT), avatar: roster.avatarOf(DEFAULT_RECIPIENT) },
+      ],
       isTemporary: false,
-      providerId: 'claude',
+      providerId: DEFAULT_ROOM_PROVIDER,
       model: null,
     })
-    selectedThread.value = null
-    selectedChannel.value = null
-    selectedEphemeralId.value = room.id
-    await ensureWorkPage()
+    navigation.openRoom(room.id)
   }
 
   async function discardRoom(room: EphemeralRoom): Promise<void> {
+    const wasOpen = selectedRoom.value?.id === room.id
     await ephemeral.discard(room.id)
-    if (selectedEphemeralId.value === room.id) {
-      selectedEphemeralId.value = null
-    }
+    if (wasOpen) navigation.openHome()
   }
 
-  async function viewThreadCard(thread: GlobalActiveThread): Promise<void> {
-    if (projects.selected?.id !== thread.projectId) {
-      await projects.select(thread.projectId)
-    }
+  async function viewThreadCard(thread: ThreadRef): Promise<void> {
+    await ensureProject(thread.projectId)
     backlog.open(thread.itemId)
   }
 
-  function onThreadRenamed(thread: GlobalActiveThread, title: string): void {
-    const target = threads.value.find(
-      (item) => item.projectId === thread.projectId && item.itemId === thread.itemId,
-    )
+  function onThreadRenamed(thread: ThreadRef, title: string): void {
+    const target = threads.value.find((item) => item.projectId === thread.projectId && item.itemId === thread.itemId)
     if (target) target.title = title
-    if (
-      selectedThread.value?.projectId === thread.projectId &&
-      selectedThread.value?.itemId === thread.itemId
-    ) {
-      selectedThread.value = { ...selectedThread.value, title }
-    }
   }
 
-  async function onThreadStopped(): Promise<void> {
-    threads.value = await listGlobalActiveThreads()
-  }
-
-  async function onThreadDeleted(thread: GlobalActiveThread): Promise<void> {
-    threads.value = threads.value.filter(
-      (item) => !(item.projectId === thread.projectId && item.itemId === thread.itemId),
-    )
-    if (
-      selectedThread.value?.projectId === thread.projectId &&
-      selectedThread.value?.itemId === thread.itemId
-    ) {
-      selectedThread.value = null
-    }
-    threads.value = await listGlobalActiveThreads()
+  async function onThreadDeleted(thread: ThreadRef): Promise<void> {
+    if (isThreadOpen(thread)) feed.showScreen({ kind: 'channel', channel: GENERAL_CHANNEL_NAME })
+    await reloadThreads()
   }
 
   async function onPromoted(result: PromoteEphemeralResult): Promise<void> {
-    selectedEphemeralId.value = null
-    await loadAll(false)
-    const proj = projects.projects.find((p) => p.id === result.projectId)
-    if (!proj) return
-    await projects.select(proj.id)
-    if (result.channelId) {
-      await selectChannel(result.channelId)
-    } else if (result.itemId) {
-      const promoted = threads.value.find(
-        (t) => t.projectId === result.projectId && t.itemId === result.itemId,
-      )
-      if (promoted) {
-        await showRealThread(promoted)
-      } else {
-        await ensureWorkPage()
-        feed.showScreen({ kind: 'thread', itemId: result.itemId })
-      }
-    }
+    await reloadThreads()
+    if (result.channelId) await openChannel(result.channelId, result.projectId)
+    else if (result.itemId) await openThread({ projectId: result.projectId, itemId: result.itemId })
   }
 
+  // Excluir ou renomear um projeto não emite evento de backlog, e as listas guardam o nome e as conversas dele.
+  watch(
+    () => JSON.stringify(projects.projects.map(({ id, name }) => [id, name])),
+    () => void load(),
+  )
+
+  const unregister = [onEvent('backlog-changed', scheduleReload), onEvent('agent-state', scheduleReload), onEvent('message', scheduleReload)]
+  onScopeDispose(() => {
+    clearTimeout(reloadTimer)
+    unregister.forEach((off) => off())
+  })
+  void load()
+
   return {
-    DEFAULT_CATEGORY_ID,
     threads,
-    selectedThread,
-    selectedThreadKey,
-    selectedChannel,
-    selectedEphemeralId,
-    selectedEphemeralRoom,
-    projectFilterId,
+    selectedRoom,
     conversion,
     settingsRoomId,
     switchingProject,
-    initialized,
-    loadAll,
-    showRealThread,
-    selectChannel,
-    selectEphemeral,
-    createInstant,
+    isThreadOpen,
+    reloadThreads,
+    openThread,
+    openChannel,
+    createThread,
     discardRoom,
     viewThreadCard,
     onThreadRenamed,
-    onThreadStopped,
     onThreadDeleted,
     onPromoted,
-    categoriesFor,
-    getDefaultCategoryName,
-    createCategory,
-    renameCategory,
-    deleteCategory,
-    moveChannelToCategory,
   }
 })

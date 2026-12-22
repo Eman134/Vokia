@@ -134,7 +134,7 @@ async function jumpToDecisionProject(projectId: number | null, itemId?: string):
   }
   if (itemId) {
     feed.showScreen({ kind: 'thread', itemId })
-    navigation.goTo('conversas')
+    navigation.openConversation()
   }
 }
 
@@ -217,7 +217,7 @@ function onTabKeydown(event: KeyboardEvent): void {
 
 function openThread(itemId: string): void {
   feed.showScreen({ kind: 'thread', itemId })
-  navigation.goTo('conversas')
+  navigation.openConversation()
 }
 </script>
 

@@ -3,6 +3,7 @@ import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { GitBranch, Search } from 'lucide-vue-next'
+import { useProjectPages } from '../../../shell/pagesIsland/useProjectPages'
 import { fetchCardWorkspaceOptions, type CardWorkspaceOptions } from '../../backlog/cardWorkspaceApi'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 
@@ -22,6 +23,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const pages = useProjectPages()
 const open = ref(false)
 const query = ref('')
 const rootRef = ref<HTMLElement | null>(null)
@@ -67,6 +69,14 @@ watch(
     void loadOptions(id)
   },
   { immediate: true },
+)
+
+// A branch também muda pelo menu das páginas do projeto; a escolha manual do usuário é mantida.
+watch(
+  () => (pages.project?.id === props.projectId ? pages.git.branch : null),
+  (branch) => {
+    if (branch !== null && props.modelValue?.kind === 'current' && props.modelValue.label !== branch) void loadOptions(props.projectId)
+  },
 )
 
 const refsList = computed<SelectedGitRef[]>(() => {

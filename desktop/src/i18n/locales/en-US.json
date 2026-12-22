@@ -1,4 +1,90 @@
 {
+  "sidebar": {
+    "aria": "Main navigation",
+    "conversationsAria": "Conversations",
+    "viewAria": "Sidebar content",
+    "threads": "Threads",
+    "channels": "Channels",
+    "archivedChannels": "Archived ({count})",
+    "needsYou": "Needs you",
+    "unread": "Unread",
+    "needsYouCount": "{count} needs you | {count} need you",
+    "runningCount": "{count} running",
+    "empty": "No threads here.",
+    "showLess": "Show less",
+    "seeMore": "See more ({count})",
+    "recent": "Recent",
+    "recentAll": "(all)",
+    "recentAllHint": "Recent conversations from every project",
+    "newThreadIn": "New thread in",
+    "currentProject": "current",
+    "justConversation": "Just a conversation",
+    "searchProjects": "Search projects",
+    "noProjectFound": "No projects found.",
+    "projectActions": "{name} actions",
+    "status": {
+      "chat": "Chat",
+      "inProgress": "In progress",
+      "inReview": "In review",
+      "ready": "Ready",
+      "backlog": "Backlog",
+      "done": "Done"
+    },
+    "ago": {
+      "now": "now",
+      "minutes": "{count}m",
+      "hours": "{count}h",
+      "days": "{count}d"
+    },
+    "filter": {
+      "label": "Filter",
+      "labelActive": "Filter ({count} active) | Filter ({count} active)",
+      "chooseProject": "Choose project",
+      "active": "Active filters",
+      "remove": "Remove {name} filter",
+      "clearAll": "Clear"
+    },
+    "category": {
+      "name": "Category name",
+      "create": "New category",
+      "rename": "Rename category",
+      "remove": "Remove category",
+      "move": "Move to"
+    },
+    "now": {
+      "title": "Now, in all projects",
+      "needsYou": "Needs you",
+      "running": "Running now",
+      "nothingWaiting": "Nothing is waiting for you.",
+      "nothingRunning": "No agents are working right now.",
+      "runningElsewhere": "{count} running in other projects",
+      "waiting": "{count} waiting",
+      "card": "Card",
+      "channel": "Channel"
+    }
+  },
+  "pages": {
+    "aria": "Project pages",
+    "chooseProject": "Choose a project",
+    "openIn": "Open {page} in",
+    "switchBranch": "Switch branch",
+    "expand": "Expand pages",
+    "collapse": "Compact pages",
+    "placementTitle": "Show pages in",
+    "placement": {
+      "island": "Panel",
+      "subbar": "SubActionsBar",
+      "hidden": "Hidden"
+    },
+    "placementHint": {
+      "island": "On the right, compact by default",
+      "subbar": "Above the ActionBar",
+      "hidden": "Bring back from this button"
+    },
+    "visibleTitle": "Pages",
+    "showPage": "Show {page}",
+    "hidePage": "Hide {page}"
+  },
   "workHub": {
     "makePermanent": "Make permanent",
     "roomSettings": "Settings",
@@ -16,10 +102,8 @@
     "searchPlaceholder": "Search...",
     "newThread": "New thread",
     "newChannel": "New channel",
-    "roomActionsAria": "Thread actions",
     "discard": "Discard",
     "tempBadge": "temp",
-    "emptyActiveThreads": "No active threads.",
     "noProject": "No project",
     "projectContextAria": "Project context",
     "headingProject": "What should we build in {project}?",
@@ -46,7 +130,6 @@
       "toggleSidePanel": "Side panel",
       "toggleBreadcrumb": "Navigation breadcrumb",
       "togglePageTitle": "Page title",
-      "toggleConversationSidebar": "Channels & agents sidebar",
       "toggleActionBar": "Bottom status bar",
       "focusMode": "Focus mode",
       "flowMode": "Flow",
@@ -341,6 +424,8 @@
     }
   },
   "diffPage": {
+    "goToTasks": "Go to Tasks",
+    "goToWork": "Go to Work",
     "refresh": "Refresh",
     "noProject": "Select a project to inspect changes.",
     "notGitRepo": "This project is not a Git repository.",
@@ -464,22 +549,17 @@
     "skills": "Skills",
     "mapa": "Flows",
     "backlog": "Tasks",
-    "conversas": "Work",
+    "workHub": "Work",
     "canvas": "Artifacts",
     "diff": "Diff & review",
     "memoria": "Memory & graph",
     "config": "Settings",
     "novoProjeto": "New project",
     "onboarding": "Onboarding",
-    "homeAria": "Vokia, home",
     "search": "Search",
-    "workspace": "Workspace",
     "projects": "Projects",
     "pinProject": "Pin {name}",
     "unpinProject": "Unpin {name}",
-    "collapseMenu": "Collapse menu",
-    "expandMenu": "Expand menu",
-    "collapse": "Collapse",
     "terminals": "Terminals"
   },
   "settings": {
@@ -607,12 +687,8 @@
       "general": {
         "description": "appearance and app basics",
         "theme": "Theme",
-        "railMode": "Sidebar rail",
-        "railModeHint": "expanded by default to show projects and tools; collapsed shows icons only",
         "prototypeAssemble": "Animated prototype assembly",
         "prototypeAssembleHint": "shows the agent building each screen piece by piece when it writes a revision",
-        "railExpanded": "Expanded",
-        "railCollapsed": "Collapsed",
         "language": "Language",
         "density": "Density",
         "densityHint": "compact shows more cards on the kanban and map",
@@ -962,28 +1038,10 @@
       "sendShortcutTitle": "Send (Enter)"
     },
     "sidebar": {
-      "newChannel": "New channel",
-      "archivedChannels": "Archived ({count})",
-      "mention": "Mention",
       "threads": "Threads",
-      "threadsEmptyHint": "Threads are created from Tasks cards",
-      "newCardThread": "New",
-      "newCardThreadHint": "Creates a backlog card and opens its thread",
-      "copies": "Copies",
-      "copyCount": "{count} copy | {count} copies",
-      "copiesOf": "Copies of {name}",
-      "switchTabsAria": "Switch between channels and agents",
-      "tabChannelsThreads": "Channels / Threads",
-      "tabAgentsCount": "Agents ({count})",
       "channels": "Channels",
-      "openChannelAria": "Open channel #{name}",
       "openChannelRawAria": "Open channel {name}",
-      "openLogsAria": "Open channel #logs",
-      "agents": "Agents",
-      "searchAndMention": "Search and mention an agent",
-      "search": "Search",
-      "resizeAria": "Resize conversations sidebar",
-      "channelsAndAgents": "Channels & agents"
+      "openLogsAria": "Open channel #logs"
     },
     "queue": {
       "pendingLabel": "Pending messages",
@@ -1331,8 +1389,6 @@
       "nova-feature": "New feature",
       "novo-pedido": "New request",
       "triar-pendentes": "Triage pending",
-      "nova-conversa": "New conversation",
-      "pausar-todos": "Pause all",
       "novo-artefato": "New artifact",
       "gerar-cards": "Generate cards",
       "revisar-fatos": "Review facts",
@@ -1420,16 +1476,8 @@
       }
     },
     "threads": {
-      "categoryRecent": "Recent",
-      "categoryNeedsYou": "Needs you",
-      "categoryInProgress": "In progress",
-      "categoryInReview": "In review",
-      "categoryReady": "Ready",
-      "categoryDone": "Completed",
       "openTask": "Open task",
       "resumeOrCheck": "Resume / check",
-      "needsYouDot": "needs you",
-      "openThreadAria": "Open thread {title}",
       "subthreadCount": "{count} subthread(s)",
       "actionsAria": "Thread options for {title}",
       "modalTitle": "Thread options",
@@ -4030,12 +4078,11 @@
       "newProjectSub": "Add local folder or GitHub repository",
       "providersTitle": "Providers & LLMs",
       "providersSub": "Configure CLIs, default models, and fallback",
-      "toggleRailSub": "Toggle navigation rail width",
       "pinSub": "Keep project pinned as default across switches",
       "settingsTitle": "Settings › {section}",
       "pageActionSub": "Page action for {page} (⌥{index})",
       "pages": {
-        "conversas": "Chat with agents, channels, and threads",
+        "work-hub": "Chat with agents, channels, and threads",
         "backlog": "Kanban board and project requests",
         "canvas": "Plans, specs, checklists, and decisions",
         "projetos": "Project list and management",
@@ -4339,6 +4386,7 @@
     "openAgentPage": "Open agent page"
   },
   "artifacts": {
+    "prototypeDraft": "Create a screen prototype for ",
     "kinds": {
       "plano": "Plan"
     },
@@ -4764,10 +4812,11 @@
     "unarchiveChannel": "Unarchive channel",
     "archivedBadge": "Archived",
     "deleteChannel": "Delete channel",
-    "deleteMessage": "Deletes the channel. Its messages return to #general.",
-    "unreadMessages": "Unread messages"
+    "deleteMessage": "Deletes the channel and its messages. This cannot be undone."
   },
   "panel": {
+    "copiesOf": "Copies of {name}",
+    "sameFolder": "same folder as the project",
     "closeTitle": "Close (Esc)",
     "noProjectPause": "Select a project to pause or resume an agent.",
     "nowTab": "Happening now",

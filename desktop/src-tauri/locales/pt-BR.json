@@ -266,6 +266,18 @@
         "description": "Lista os itens da caixa de entrada já marcados como OK, apagando antes os vencidos.",
         "whenToUse": "projectId opcional (omita para todos os projetos). Devolve projectId, kind, reference, detail e ackedAt."
       },
+      "list_unread": {
+        "description": "Lista as conversas com mensagens de agentes ainda não lidas pelo usuário. Parâmetros: projectId (opcional). Devolve [{projectId, kind (channel|thread|room), reference, count, lastMessageAt}]; channel 0 é o #geral.",
+        "whenToUse": "Para saber quais respostas o usuário ainda não viu."
+      },
+      "mark_conversation_read": {
+        "description": "Marca uma conversa como lida pelo usuário. Uso exclusivo da interface.",
+        "whenToUse": "Nunca: só a interface sabe o que o usuário leu."
+      },
+      "list_global_active_threads": {
+        "description": "Lista as threads de cards com status, última atividade e agente. Parâmetros: projectId (opcional). Devolve [{projectId, projectName, itemId, publicId, title, column, statusGroup (in-progress|in-review|ready|backlog|done), activeAgent, lastActivityAt, messageCount}]; card em Backlog ou Done só entra se tiver conversa.",
+        "whenToUse": "Para ver o que está em andamento sem abrir o quadro."
+      },
       "list_channels": {
         "description": "Lista os canais de um projeto.",
         "whenToUse": "Para ver os canais de um projeto e seus membros."
@@ -279,7 +291,7 @@
         "whenToUse": "Para renomear um canal ou mudar seus membros; precisa do projectId e do id do canal."
       },
       "delete_channel": {
-        "description": "Exclui um canal de um projeto.",
+        "description": "Exclui um canal de um projeto e as mensagens dele; as de threads de card ficam.",
         "whenToUse": "Para excluir um canal de um projeto; ação destrutiva, exige confirmação do usuário."
       },
       "list_backlog": {
@@ -1085,8 +1097,12 @@
         "whenToUse": "Para localizar função, símbolo ou chamador antes de ler arquivos inteiros; depois leia só as linhas necessárias."
       },
       "workspace_git_status": {
-        "description": "Status git da pasta do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional). Devolve {isGitRepo, branch, entries [{path, status}]}.",
+        "description": "Status git da pasta do projeto ou de um worktree dele. Parâmetros: projectId, rootPath, baseRef, targetRef e includeTotals (opcionais). Devolve {isGitRepo, branch, entries [{path, status}]} e, com includeTotals, totals {additions, deletions}.",
         "whenToUse": "Para ver a branch atual e os arquivos alterados antes de ler ou editar."
+      },
+      "git_checkout_branch": {
+        "description": "Troca a branch da pasta do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional), branch. Recusa se houver agente trabalhando no projeto.",
+        "whenToUse": "Quando o usuário pedir para mudar de branch; exige a confirmação dele."
       },
       "read_workspace_file": {
         "description": "Lê um arquivo do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional), relativePath. Devolve conteúdo, prévia, indicadores (binário, grande, compactado), status git e linhas de diff.",
@@ -1625,7 +1641,7 @@
       },
       "delete_channel": {
         "title": "Excluir canal do projeto?",
-        "detail": "Um agente pediu para excluir este canal do projeto.{target}"
+        "detail": "Um agente pediu para excluir este canal e as mensagens dele.{target}"
       },
       "delete_sprint": {
         "title": "Excluir sprint do projeto?",
@@ -1847,6 +1863,9 @@
       "attachmentNotFound": "Anexo não encontrado.",
       "missingInput": "Informe `audioBase64`, `attachmentId` ou `filePath` para transcrever."
     },
+    "unread": {
+      "projectRequired": "Informe o projeto da conversa."
+    },
     "workspaceTree": {
       "noLocalFolder": "Projeto sem pasta local configurada.",
       "folderOutsideProject": "Pasta fora do escopo do projeto selecionado.",
@@ -1877,6 +1896,7 @@
         "network": "Não foi possível alcançar o remoto. Verifique a conexão e tente de novo.",
         "failed": "Falha ao executar git {action}."
       },
+      "checkoutAgentRunning": "Há um agente trabalhando neste projeto. Espere ou pare o trabalho antes de trocar de branch.",
       "branchRequired": "Informe a branch.",
       "commitShaRequired": "Informe o SHA do commit."
     }
@@ -2064,7 +2084,6 @@
     "trayOpen": "Abrir Vokia",
     "trayQuit": "Sair",
     "trayPages": "Ir para",
-    "trayPageConversations": "Conversas",
     "trayPageWork": "Trabalho",
     "trayPageBacklog": "Backlog",
     "trayPageTerminals": "Terminais",

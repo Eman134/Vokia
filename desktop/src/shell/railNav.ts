@@ -24,7 +24,6 @@ export type RailPage =
   | 'skills'
   | 'mapa'
   | 'backlog'
-  | 'conversas'
   | 'canvas'
   | 'diff'
   | 'memoria'
@@ -45,7 +44,7 @@ export const PAGE_LABELS: Record<AppPage, string> = {
     return i18n.global.t('nav.inbox')
   },
   get 'work-hub'() {
-    return i18n.global.t('nav.conversas')
+    return i18n.global.t('nav.workHub')
   },
   get projetos() {
     return i18n.global.t('nav.projetos')
@@ -64,9 +63,6 @@ export const PAGE_LABELS: Record<AppPage, string> = {
   },
   get backlog() {
     return i18n.global.t('nav.backlog')
-  },
-  get conversas() {
-    return i18n.global.t('nav.conversas')
   },
   get canvas() {
     return i18n.global.t('nav.canvas')
@@ -88,14 +84,13 @@ export const PAGE_LABELS: Record<AppPage, string> = {
   },
 }
 
-export const DEFAULT_PAGE: AppPage = 'work-hub'
+export const WORK_PAGE: AppPage = 'work-hub'
 
-export const PROJECT_LIST_PAGE: AppPage = 'work-hub'
+export const PROJECT_LIST_PAGE: AppPage = WORK_PAGE
 
 export const BACKLOG_ICON_PATH = 'M2.8 3.6 Q3.5 3.1 4.4 3.6 M2.7 8 Q3.5 7.5 4.4 8 M2.8 12.4 Q3.5 11.9 4.4 12.4 M6.8 3.5 Q10 3.1 13.4 3.6 M6.8 8 Q10.2 7.6 13.3 8.1 M6.8 12.4 Q9.8 12 13.2 12.4'
 
-export const RAIL_COLLAPSED_WIDTH = 56
-export const RAIL_EXPANDED_WIDTH = 252
+export const SIDEBAR_WIDTH = 252
 
 // Skills e Memória ficam fora do trilho até terem persistência completa; Diff entra como ferramenta de projeto.
 export const WORKSPACE_ITEMS: readonly RailItem[] = [
@@ -165,14 +160,6 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
     icon: ListTodo,
   },
   {
-    page: 'conversas',
-    get label() {
-      return PAGE_LABELS.conversas
-    },
-    path: 'M2.3 3.9 Q8 2.9 13.6 3.8 Q14.1 8 13.5 12.1 Q8 13 2.4 12.1 Q1.9 8 2.3 3.9 M8.8 5.1 L6.4 8.1 L8.3 8.1 L7.2 10.9 L9.9 7.6 L8 7.6 Z',
-    icon: MessagesSquare,
-  },
-  {
     page: 'agentes',
     get label() {
       return PAGE_LABELS.agentes
@@ -207,15 +194,9 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
   },
 ]
 
-export const VISIBLE_PROJECT_TOOLS: readonly RailItem[] = PROJECT_TOOLS.filter(
-  (item) => !item.hidden && item.page !== 'conversas',
-)
+export const VISIBLE_PROJECT_TOOLS: readonly RailItem[] = PROJECT_TOOLS.filter((item) => !item.hidden)
 
 const WORKSPACE_UNIFIED_PAGES: ReadonlySet<AppPage> = new Set(['inbox', 'work-hub', 'backlog', 'agentes', 'canvas', 'diff'])
-
-export function projectToolsFor(_hasGit: boolean): readonly RailItem[] {
-  return VISIBLE_PROJECT_TOOLS
-}
 
 export function isWorkspaceUnifiedPage(page: AppPage): boolean {
   return WORKSPACE_UNIFIED_PAGES.has(page)

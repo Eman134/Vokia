@@ -49,6 +49,7 @@ function toggleMemory(projectId: number): void {
       @click="tree.toggleOpen()"
     >
       <UiIcon :icon="FolderTree" :size="14" />
+      <span v-if="tree.changedCount > 0" data-testid="topbar-files-count" :class="[BADGE_CLASSES, 'bg-warn/20 text-warn-text']">{{ tree.changedCount }}</span>
     </button>
   </UiTooltip>
   <UiTooltip :text="t('sidePanel.toggle')">

@@ -322,7 +322,7 @@ const RUN = {
       check('UI: salvar no formulário grava edicao', (await levelOf(project.id)) === 'edicao', await levelOf(project.id))
 
       resetFake({})
-      await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+      await evaluate(`${STORE('navigation')}.openConversation()`)
       const busyUi = ask(project.id, 'vexa', `demore ${BUSY_DELAY_S}s ui`)
       await waitFor((snap) => !allIdle(snap), 'pedido em voo (UI) começar', REQUEST_TIMEOUT_MS)
       await evaluate(`${STORE('navigation')}.goTo('projetos')`)

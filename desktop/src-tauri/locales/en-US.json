@@ -266,6 +266,18 @@
         "description": "Lists the inbox items already marked OK, purging expired ones first.",
         "whenToUse": "Optional projectId (omit for all projects). Returns projectId, kind, reference, detail and ackedAt."
       },
+      "list_unread": {
+        "description": "Lists the conversations with agent messages the user has not read yet. Parameters: projectId (optional). Returns [{projectId, kind (channel|thread|room), reference, count, lastMessageAt}]; channel 0 is #general.",
+        "whenToUse": "To know which replies the user has not seen yet."
+      },
+      "mark_conversation_read": {
+        "description": "Marks a conversation as read by the user. Interface only.",
+        "whenToUse": "Never: only the interface knows what the user has read."
+      },
+      "list_global_active_threads": {
+        "description": "Lists card threads with status, last activity and agent. Parameters: projectId (optional). Returns [{projectId, projectName, itemId, publicId, title, column, statusGroup (in-progress|in-review|ready|backlog|done), activeAgent, lastActivityAt, messageCount}]; Backlog and Done cards are listed only when they have a conversation.",
+        "whenToUse": "To see what is under way without opening the board."
+      },
       "list_channels": {
         "description": "Lists a project's channels.",
         "whenToUse": "To inspect a project's channels and their members."
@@ -279,7 +291,7 @@
         "whenToUse": "To rename a channel or update its members; requires projectId and channel id."
       },
       "delete_channel": {
-        "description": "Deletes a channel from a project.",
+        "description": "Deletes a channel and its messages from a project; card thread messages are kept.",
         "whenToUse": "To delete a channel from a project; destructive action, requires user confirmation."
       },
       "list_backlog": {
@@ -1085,8 +1097,12 @@
         "whenToUse": "To locate a function, symbol or caller before reading whole files; then read only the needed lines."
       },
       "workspace_git_status": {
-        "description": "Git status of the project folder or of one of its worktrees. Parameters: projectId, rootPath (optional). Returns {isGitRepo, branch, entries [{path, status}]}.",
+        "description": "Git status of the project folder or of one of its worktrees. Parameters: projectId, rootPath, baseRef, targetRef and includeTotals (optional). Returns {isGitRepo, branch, entries [{path, status}]} and, with includeTotals, totals {additions, deletions}.",
         "whenToUse": "To see the current branch and changed files before reading or editing."
+      },
+      "git_checkout_branch": {
+        "description": "Switches the branch of the project folder or of one of its worktrees. Parameters: projectId, rootPath (optional), branch. Refused while an agent is working in the project.",
+        "whenToUse": "When the user asks to change branches; requires their confirmation."
       },
       "read_workspace_file": {
         "description": "Reads a file of the project or of one of its worktrees. Parameters: projectId, rootPath (optional), relativePath. Returns content, preview, flags (binary, large, compacted), git status and diff lines.",
@@ -1625,7 +1641,7 @@
       },
       "delete_channel": {
         "title": "Delete project channel?",
-        "detail": "An agent requested to delete this project channel.{target}"
+        "detail": "An agent requested to delete this project channel and its messages.{target}"
       },
       "delete_sprint": {
         "title": "Delete project sprint?",
@@ -1847,6 +1863,9 @@
       "attachmentNotFound": "Attachment not found.",
       "missingInput": "Provide `audioBase64`, `attachmentId`, or `filePath` to transcribe."
     },
+    "unread": {
+      "projectRequired": "Provide the project of the conversation."
+    },
     "workspaceTree": {
       "noLocalFolder": "Project has no local folder configured.",
       "folderOutsideProject": "Folder is outside the selected project scope.",
@@ -1877,6 +1896,7 @@
         "network": "Could not reach the remote. Check your connection and try again.",
         "failed": "git {action} failed."
       },
+      "checkoutAgentRunning": "An agent is working in this project. Wait or stop the work before switching branches.",
       "branchRequired": "Branch is required.",
       "commitShaRequired": "Commit SHA is required."
     }
@@ -2064,7 +2084,6 @@
     "trayOpen": "Open Vokia",
     "trayQuit": "Quit",
     "trayPages": "Go to",
-    "trayPageConversations": "Conversations",
     "trayPageWork": "Work",
     "trayPageBacklog": "Backlog",
     "trayPageTerminals": "Terminals",

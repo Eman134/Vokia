@@ -2,7 +2,7 @@ use tauri::menu::{CheckMenuItemBuilder, Menu, MenuItemBuilder, PredefinedMenuIte
 use tauri::{AppHandle, Manager, Wry};
 
 use super::tray_action::{
-    TrayAction, PAGE_BACKLOG, PAGE_CONVERSATIONS, PAGE_INBOX, PAGE_SETTINGS, PAGE_TERMINALS, PAGE_WORK,
+    TrayAction, PAGE_BACKLOG, PAGE_INBOX, PAGE_SETTINGS, PAGE_TERMINALS, PAGE_WORK,
 };
 use crate::awake::{AwakeConfig, AWAKE_PRESET_MINUTES};
 use crate::commands::work_hub::global_active_threads;
@@ -12,8 +12,7 @@ use crate::state::AppState;
 
 const RECENT_THREADS_LIMIT: usize = 8;
 const LABEL_MAX_CHARS: usize = 48;
-const PAGES: [(&str, &str); 5] = [
-    (PAGE_CONVERSATIONS, "shell.trayPageConversations"),
+const PAGES: [(&str, &str); 4] = [
     (PAGE_WORK, "shell.trayPageWork"),
     (PAGE_BACKLOG, "shell.trayPageBacklog"),
     (PAGE_TERMINALS, "shell.trayPageTerminals"),
@@ -97,7 +96,7 @@ impl MenuContext<'_> {
     }
 
     fn recent_threads(&self, db: &Db) -> tauri::Result<Submenu<Wry>> {
-        let entries = global_active_threads(db)
+        let entries = global_active_threads(db, None)
             .unwrap_or_default()
             .into_iter()
             .filter(|thread| thread.message_count > 0)

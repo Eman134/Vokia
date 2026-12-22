@@ -266,7 +266,7 @@ function saved(document: ArtifactDocument): void {
                   type="button"
                   :disabled="!projects.selected"
                   class="group flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover disabled:opacity-50"
-                  @click="() => { if (projects.selected) { drafts.setText(composerDraftKey('conversation', projects.selected.id, feed.screen), 'Crie um protótipo de tela para '); navigation.goTo('work-hub') } }"
+                  @click="() => { if (projects.selected) { drafts.setText(composerDraftKey('conversation', projects.selected.id, feed.screen), t('artifacts.prototypeDraft')); navigation.openConversation() } }"
                 >
                   <span class="flex items-center gap-1.5 text-small font-semibold text-ink">
                     <LayoutTemplate class="size-3.5 text-muted group-hover:text-ink" />
@@ -277,7 +277,7 @@ function saved(document: ArtifactDocument): void {
                 <button
                   type="button"
                   class="group flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover"
-                  @click="navigation.goTo('work-hub')"
+                  @click="navigation.openConversation()"
                 >
                   <span class="flex items-center gap-1.5 text-small font-semibold text-ink">
                     <MessageSquare class="size-3.5 text-muted group-hover:text-ink" />
