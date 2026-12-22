@@ -15,14 +15,27 @@ export interface VoiceCallTarget {
 export const useVoiceCallStore = defineStore('voiceCall', () => {
   const target = shallowRef<VoiceCallTarget | null>(null)
   const intent = ref<CallIntent>('balanced')
+  const muted = ref(false)
 
   function start(next: VoiceCallTarget): void {
-    target.value ??= next
+    if (!target.value) {
+      target.value = next
+      muted.value = false
+    }
+  }
+
+  function setMuted(next: boolean): void {
+    muted.value = next
+  }
+
+  function toggleMute(): void {
+    muted.value = !muted.value
   }
 
   function end(): void {
     target.value = null
+    muted.value = false
   }
 
-  return { target, intent, start, end }
+  return { target, intent, muted, start, setMuted, toggleMute, end }
 })

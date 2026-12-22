@@ -29,6 +29,7 @@ export function useVoiceCall(target: VoiceCallTarget) {
 
   const recorder = useVoiceRecorder({
     onSegment: (segment) => {
+      if (call.muted) return
       const text = cleanSegment(segment)
       if (text === null) return
       if (pending.value.length === 0) pendingSince = Date.now()
@@ -37,6 +38,16 @@ export function useVoiceCall(target: VoiceCallTarget) {
       sendWhenReady()
     },
   })
+
+  function toggleMute(): void {
+    const next = !call.muted
+    call.setMuted(next)
+    recorder.setMuted(next)
+    if (next) {
+      pending.value = []
+      held.value = false
+    }
+  }
 
   const heard = computed(() => {
     const partial = recorder.liveWords.value.filter((word) => !word.committed).map((word) => word.text)
@@ -84,7 +95,7 @@ export function useVoiceCall(target: VoiceCallTarget) {
   }
 
   function sendWhenReady(): void {
-    if (finishing.value || inFlight.value || held.value || pending.value.length === 0) return
+    if (finishing.value || call.muted || inFlight.value || held.value || pending.value.length === 0) return
     if (silenceElapsed()) void send()
   }
 
@@ -124,5 +135,5 @@ export function useVoiceCall(target: VoiceCallTarget) {
     call.end()
   })
 
-  return { recorder, heard, held, inFlight, finishing, begin, finish }
+  return { recorder, heard, held, inFlight, finishing, begin, finish, toggleMute }
 }

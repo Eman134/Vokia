@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PhoneOff } from 'lucide-vue-next'
+import { Mic, MicOff, PhoneOff } from 'lucide-vue-next'
 import { useBacklog } from '../../../backlog/useBacklog'
 import { formatClock } from '../../../transcription/clock'
 import WhisperSetupPopover from '../../../transcription/WhisperSetupPopover.vue'
@@ -21,7 +21,7 @@ const call = useVoiceCallStore()
 const feed = useFeed()
 const roster = useRoster()
 const backlog = useBacklog()
-const { recorder, heard, held, inFlight, finishing, begin, finish } = useVoiceCall(props.target)
+const { recorder, heard, held, inFlight, finishing, begin, finish, toggleMute } = useVoiceCall(props.target)
 const startedAt = Date.now()
 const root = ref<HTMLElement | null>(null)
 
@@ -38,6 +38,7 @@ const working = computed(() => inFlight.value || feed.stateOf(props.target.agent
 const status = computed(() => {
   if (finishing.value) return t('voiceCall.finishing')
   if (recorder.error.value) return recorder.error.value
+  if (call.muted) return 'Microfone mutado'
   if (held.value) return t('voiceCall.retry')
   if (heard.value) return heard.value
   if (working.value) {
@@ -54,12 +55,16 @@ const status = computed(() => {
 
 <template>
   <div ref="root" class="relative flex min-w-0 items-center gap-2 pl-1.5 pr-0.5" data-testid="voice-call-island">
-    <span class="size-2 shrink-0 rounded-full bg-danger motion-safe:animate-pulse" aria-hidden="true" />
+    <span
+      class="size-2 shrink-0 rounded-full"
+      :class="call.muted ? 'bg-faint' : 'bg-danger motion-safe:animate-pulse'"
+      aria-hidden="true"
+    />
     <span class="shrink-0 font-mono text-meta tabular-nums text-ink">{{ formatClock(recorder.elapsedSeconds.value) }}</span>
-    <VoiceWaveform :level="recorder.audioLevel.value" />
+    <VoiceWaveform :level="call.muted ? 0 : recorder.audioLevel.value" />
     <p
       class="min-w-0 max-w-52 flex-1 truncate text-label sm:max-w-64"
-      :class="recorder.error.value || held ? 'text-danger' : 'text-muted'"
+      :class="recorder.error.value || held ? 'text-danger' : call.muted ? 'text-warn' : 'text-muted'"
       :title="status"
       aria-live="polite"
       data-testid="voice-call-status"
@@ -67,6 +72,20 @@ const status = computed(() => {
       {{ status }}
     </p>
     <CallIntentMenu v-model="call.intent" />
+    <button
+      type="button"
+      class="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+      :class="call.muted ? 'bg-warn/20 text-warn hover:bg-warn/30' : 'bg-surface-2 text-muted hover:bg-hover hover:text-ink'"
+      :aria-pressed="call.muted"
+      :aria-label="call.muted ? 'Ativar microfone' : 'Mutar chamada'"
+      :title="call.muted ? 'Ativar microfone' : 'Mutar chamada'"
+      :disabled="finishing"
+      data-testid="voice-call-mute"
+      @click="toggleMute"
+    >
+      <MicOff v-if="call.muted" class="size-3.5" aria-hidden="true" />
+      <Mic v-else class="size-3.5" aria-hidden="true" />
+    </button>
     <button
       type="button"
       class="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full bg-danger/12 text-danger transition-colors hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-50"

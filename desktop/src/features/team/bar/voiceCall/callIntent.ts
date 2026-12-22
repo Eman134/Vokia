@@ -8,12 +8,91 @@ export const INTENT_SILENCE_MS: Record<CallIntent, number> = {
   careful: 2000,
 }
 
-// Frases que o Whisper costuma inventar sobre ruído.
-const NOISE_PHRASES = new Set(['', 'obrigado', 'obrigada', 'tchau', 'thank you', 'thanks for watching', 'you', 'bye'])
-const ANNOTATION_RE = /\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪/g
-const EDGE_PUNCTUATION_RE = /^[\s.,!?…-]+|[\s.,!?…-]+$/g
+// Frases que o Whisper costuma inventar sobre silêncio, ruído ou cliques de teclado.
+const NOISE_PHRASES = new Set([
+  '',
+  'obrigado',
+  'obrigada',
+  'obrigado por assistir',
+  'obrigada por assistir',
+  'inscreva-se',
+  'inscreva-se no canal',
+  'legendas pela comunidade',
+  'legendado por',
+  'tchau',
+  'thank you',
+  'thank you for watching',
+  'thanks for watching',
+  'please subscribe',
+  'subtitles by',
+  'amara org',
+  'mbc news',
+  'you',
+  'bye',
+  'oh',
+  'uh',
+  'um',
+  'ah',
+  'hm',
+  'hmm',
+  'hum',
+  'eh',
+  'é',
+])
+
+// Palavras curtas (1–2 letras) que ainda podem ser respostas/comandos reais.
+const VALID_SHORT_WORDS = new Set(['oi', 'ok', 'já', 'no', 'go', 'up'])
+
+const ANNOTATION_RE = /\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪|♫/g
+const EDGE_PUNCTUATION_RE = /^[\s.,!?…:;'"“”‘’()[\]{}\-—–/\\]+|[\s.,!?…:;'"“”‘’()[\]{}\-—–/\\]+$/g
+const FRACTION_OR_SYMBOL_ONLY_RE = /^[\d\s/\\.,:;!?…\-—–+*=#%&@()[\]{}]+$/
+const LETTER_RE = /\p{L}/gu
+const REPEATED_CHAR_RE = /^(.)\1{2,}$/i
+
+function hasRepetitionLoop(words: string[]): boolean {
+  if (words.length < 3) return false
+  let streak = 1
+  for (let i = 1; i < words.length; i++) {
+    const a = words[i].toLowerCase().replace(EDGE_PUNCTUATION_RE, '')
+    const b = words[i - 1].toLowerCase().replace(EDGE_PUNCTUATION_RE, '')
+    if (a && a === b) {
+      streak++
+      if (streak >= 3) return true
+    } else {
+      streak = 1
+    }
+  }
+  return false
+}
 
 export function cleanSegment(segment: string): string | null {
   const text = segment.replace(ANNOTATION_RE, ' ').replace(/\s+/g, ' ').trim()
-  return NOISE_PHRASES.has(text.replace(EDGE_PUNCTUATION_RE, '').toLowerCase()) ? null : text
+  const normalized = text.replace(EDGE_PUNCTUATION_RE, '').toLowerCase()
+
+  if (!normalized || NOISE_PHRASES.has(normalized)) return null
+  if (FRACTION_OR_SYMBOL_ONLY_RE.test(normalized)) return null
+
+  const letters = normalized.match(LETTER_RE) ?? []
+  if (letters.length < 2) return null
+
+  const words = normalized.split(/\s+/).filter(Boolean)
+  if (words.length === 0) return null
+
+  // Loop de alucinação (ex.: "sim sim sim", "o o o").
+  if (hasRepetitionLoop(words)) return null
+
+  // Ruído de uma única "palavra" (ex.: "1/2", "aaa", sílaba solta de 2 letras).
+  if (words.length === 1) {
+    const single = words[0].replace(EDGE_PUNCTUATION_RE, '')
+    if (REPEATED_CHAR_RE.test(single)) return null
+    if (single.length < 3 && !VALID_SHORT_WORDS.has(single)) return null
+    // Rejeita tokens que misturam dígitos/barras sem sentido (ex.: "a/2", "1x").
+    if (/\d|\//.test(single) && single.length <= 4) return null
+  }
+
+  // Fração no meio de nada ou muito mais dígitos/símbolos que letras (ex.: "1/2 3/4").
+  const nonSpaceLen = normalized.replace(/\s+/g, '').length
+  if (nonSpaceLen > 0 && letters.length / nonSpaceLen < 0.45) return null
+
+  return text
 }

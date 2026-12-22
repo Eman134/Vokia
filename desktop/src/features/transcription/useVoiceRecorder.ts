@@ -45,7 +45,7 @@ const STREAM_INTERVAL_MS = 650
 const MIN_CHUNK_SAMPLES = TARGET_SAMPLE_RATE * 0.35 // 350 ms
 const MAX_WINDOW_SAMPLES = TARGET_SAMPLE_RATE * 5 // 5 s before committing
 const PAUSE_COMMIT_MS = 500
-const SPEECH_RMS_THRESHOLD = 0.0025
+const SPEECH_RMS_THRESHOLD = 0.0045
 const MIN_FINAL_SAMPLES = Math.floor(TARGET_SAMPLE_RATE * 0.2)
 const SCRIPT_BUFFER_SIZE = 4096
 
@@ -80,6 +80,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
 
   let nextWordId = 1
   let stream: MediaStream | null = null
+  let isMuted = false
   let audioCtx: AudioContext | null = null
   let sourceNode: MediaStreamAudioSourceNode | null = null
   let processorNode: ScriptProcessorNode | null = null
@@ -262,6 +263,10 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
 
       processorNode.onaudioprocess = (event) => {
         if (state.value !== 'recording') return
+        if (isMuted) {
+          audioLevel.value = 0
+          return
+        }
         const input = event.inputBuffer.getChannelData(0)
         const rms = computeRms(input)
         audioLevel.value = Math.min(1, rms * 10)
@@ -319,8 +324,23 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
     }
   }
 
+  function setMuted(muted: boolean): void {
+    isMuted = muted
+    if (stream) {
+      for (const track of stream.getAudioTracks()) {
+        track.enabled = !muted
+      }
+    }
+    if (muted) {
+      audioLevel.value = 0
+      window16k.clear()
+      partialWords.value = []
+    }
+  }
+
   function cancel(): void {
     session++
+    isMuted = false
     teardownAudio()
     state.value = 'idle'
     resetLiveState()
@@ -339,8 +359,9 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
     needsSetup,
     liveWords,
     liveText,
-    hasPendingSpeech: () => window16k.hasSpeech,
+    hasPendingSpeech: () => !isMuted && window16k.hasSpeech,
     lastSpeechAt: () => window16k.lastSpeechAt,
+    setMuted,
     start,
     stop,
     cancel,
